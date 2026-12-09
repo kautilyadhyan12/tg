@@ -419,6 +419,8 @@ function namesOf(read: MovementRead): string[] {
       return [...read.from, ...read.less];
     case "apart":
       return [read.measure];
+    case "share":
+      return [read.of];
     default:
       return [];
   }
@@ -449,6 +451,9 @@ export function checkMovement(movement: Movement): void {
     ...movement.rules.flatMap((r) => {
       if (r.read.kind === "rise") return r.read.measures.filter((n) => !isHeight(n)).map((n) => `"${r.name}" rises on ${n}, not a height`);
       if (r.read.kind === "apart" && !isLeftAgainstRight(r.read.measure)) return [`"${r.name}" reads ${r.read.measure}, not left against right`];
+      // A share of a height standing apart, left against right, of a drive on a height: a rise as a share of a box's.
+      if (r.read.kind === "share" && !(isLeftAgainstRight(r.read.of) && UNIT.get(r.read.of) === "legs")) return [`"${r.name}" is a share of ${r.read.of}, not a height left against right`];
+      if (r.read.kind === "share" && !isHeight(movement.drive.measure)) return [`"${r.name}" is a share of a height, but the drive, ${movement.drive.measure}, is not one`];
       return [];
     }),
     ...(movement.side === undefined || isLeftAgainstRight(movement.side.measure) ? [] : [`its side is told by ${movement.side.measure}, not left against right`]),
@@ -550,6 +555,12 @@ interface Standing {
   readonly form: readonly (number | null)[];
   /** Which way the person faced the phone, the middle of the moment (`facing.ts`); null where not known. */
   readonly facing: number | null;
+  /** For each height a share of the drive is read against (`Movement` "share"), how far apart it stood, either way, the middle
+   *  of the moment: read where the rise is read, on the picture where the picture gives it, else in 3D. Never the smaller of
+   *  the two (round one, H1): Kd's second step-up woman reads her box in 3D at 0.53 to 0.89 of the picture's, and against
+   *  that a climb half way up the box read as all the way up. Not the picture's alone either: under eight pictures a second,
+   *  shaken points or a phone tilted 15 degrees her box went unread there, and her step-up was unseen. */
+  readonly apart: ReadonlyMap<string, number>;
 }
 
 interface Sample {
@@ -719,11 +730,21 @@ export class MovementMatcher {
   /** The movement's start position holds all through its rep (`Movement.startPosition`): its drive alone says where a
    *  rep is (`standsTall`, `judgedAs`). */
   private readonly drivesAlone: boolean;
+  /** The movement's start position is left only as a rep begins (`Movement.startPosition` "left as the rep begins", a
+   *  step-up): a rep begins only within a moment of the person being in it (`beginsHere`). */
+  private readonly fromPosition: boolean;
+  /** When the person was last in the start position with the drive read (`MatchFrame.poised`), ms; null before. */
+  private poisedAt: number | null = null;
   /** The drive is the heels' lift (`HEEL_MEASURES`), which facing the phone squarely is not read (`FACING_HIDES_HEELS`). */
   private readonly heelDrive: boolean;
   /** Whether the drive is a height: only then does standing ready wait for the feet on the floor line (the floor under
    *  a height). An angle stands on no floor: a lying trunk's lean is read wherever the feet are. */
   private readonly driveIsHeight: boolean;
+  /** Whether standing ready waits for the feet on the floor line: a drive on a height above the floor does; the hips' place
+   *  on the picture itself stands on no floor (54k-iii, a step-up: with one foot up on the box, the floor line settles
+   *  slowly, and Kd's reference woman stood still in her start position from 1.03 to 1.67 s read off it in every picture,
+   *  so her first step-up was never begun). */
+  private readonly waitsForFloor: boolean;
   /** Where the drive is read (`Movement.drive.read`): on the picture only, or on the picture where it gives it, else in 3D. */
   private readonly driveRead: "flat" | "either";
 
@@ -749,10 +770,12 @@ export class MovementMatcher {
     this.onTheMove = movement.counting === "fast rhythm" || movement.counting === "jump";
     this.sign = movement.drive.toward === "lower" ? 1 : -1;
     this.driveIsHeight = isHeight(movement.drive.measure);
+    this.waitsForFloor = this.driveIsHeight && movement.drive.measure !== HIPS_ON_PICTURE;
     this.driveRead = movement.drive.read ?? "flat";
     this.stillBy = movement.still?.at ?? (this.driveIsHeight ? limits.still : limits.stillAngle);
     this.facingOnly = movement.rules.some((r) => (r.read.kind === "spread" || r.read.kind === "outward") && r.atLeast !== undefined);
     this.drivesAlone = movement.startPosition === "held all through the rep";
+    this.fromPosition = movement.startPosition === "left as the rep begins";
     this.heelDrive = HEEL_MEASURES.has(movement.drive.measure);
   }
 
@@ -824,6 +847,7 @@ export class MovementMatcher {
     const allRead = this.movement.ready.every((c) => c.seen !== "when-seen" || readPosition(c.read, measured) !== null);
     const standDrive = onPicture ?? (allRead ? drive : null);
     this.poisedNow = ready && standDrive !== null && !this.sideOnNow;
+    if (this.poisedNow) this.poisedAt = t;
     this.recent.push({ t, drive: standDrive, ready, heights, feet, size: body.size, measured, facing });
     if (this.leadFor > 0) this.leading = [...this.leading.filter((x) => t - x.t <= this.leadFor), { t, heights }];
     // The last `stillFor` of frames, and the newest one older than that, so the window always spans `stillFor` of seen
@@ -871,7 +895,7 @@ export class MovementMatcher {
         if ((dropOnPicture !== null && dropOnPicture <= Math.min(L.startShare * this.depth, L.endShare * Math.max(this.depth, this.deepest(rep)))) || this.standsTall()) {
           rep.back = t;
         }
-      } else if (dropOnPicture !== null && dropOnPicture >= L.startShare * this.depth + this.stillBy && !this.standsTall()) {
+      } else if (dropOnPicture !== null && dropOnPicture >= L.startShare * this.depth + this.stillBy && !this.standsTall() && this.beginsHere(t)) {
         // The next rep began before this one's moment after: judge this one on what it had, and start the next. Only once
         // the hips are clearly past the line a rep starts at, by the shake of standing: a person back up to just that line
         // would otherwise begin a "next rep" one picture later, and a jump in the moment after would never be judged
@@ -933,7 +957,7 @@ export class MovementMatcher {
     const standing = this.standing;
     // Never while the person stands tall (`standsTall`): a body standing tall with the drive below the line is a standing
     // that reads lower than the one first taken, never a rep begun (52b-i).
-    if (standing !== null && drive !== null && onPicture !== null && standing.drive - onPicture >= L.startShare * this.depth && !this.standsTall()) {
+    if (standing !== null && drive !== null && onPicture !== null && standing.drive - onPicture >= L.startShare * this.depth && !this.standsTall() && this.beginsHere(t)) {
       const origin = this.originOf(standing);
       const fresh: Rep = { start: t, standing: origin, samples: [], lastSeen: t, back: null, seenAt: [], lost: [], placed: [], before: this.topRest(), narrowest: this.narrowest(), span: this.span(), lead: this.leadBefore(t), leadFrom: this.leadStart(t) };
       // The next rep's moment before is its own: never a picture from before this one began (round one).
@@ -1144,11 +1168,22 @@ export class MovementMatcher {
     this.hiddenNow = false;
     this.heelsHiddenNow = false;
     this.bottomSideOn = false;
+    this.poisedAt = null;
   }
 
   private end(t: number, result: RepResult): MatchFrame {
     this.rep = null;
     return this.frame(t, null, this.judgedAs(result));
+  }
+
+  /** Whether a rep may begin now: always, but for a movement whose start position is left as the rep begins (a step-up),
+   *  only within a moment (`lost`, half a second) of the person being in it: a rise from anywhere else is no rep of it,
+   *  however its standing was once taken. Kd's own floor video (usual_v12): a knee put on a chair read as a foot up on a box
+   *  and was taken as a standing; seconds later, stood up, he walked towards the raised phone, his hips rising up the
+   *  picture, and played 1.5 or 2 times as slowly that rise was a step-up lost from view, told "Keep your whole body in
+   *  view.". */
+  private beginsHere(t: number): boolean {
+    return !this.fromPosition || (this.poisedAt !== null && t - this.poisedAt <= this.limits.lost);
   }
 
   /** Keeps where the next rep's feet are read from (`sinceLowest`), as the rep just judged counted or not. */
@@ -1220,7 +1255,7 @@ export class MovementMatcher {
     // the feet up the picture until they stand still, and a standing taken meanwhile read his hips 0.12 to 0.19 of a leg
     // too high, so he was never back up between two squats (52a-ii-b-i, round one; without this line his walk-back set
     // done 1.5 or 2 times as slowly lost a squat).
-    if (!frames.every((f) => f.ready && f.drive !== null && f.size !== null && (!this.driveIsHeight || f.measured.onFloor))) return null;
+    if (!frames.every((f) => f.ready && f.drive !== null && f.size !== null && (!this.waitsForFloor || f.measured.onFloor))) return null;
     const drives = frames.map((f) => f.drive ?? 0);
     if (Math.max(...drives) - Math.min(...drives) > this.stillBy) return null;
     // Told by its drive alone (`drivesAlone`), the person stands only with the body still too: the hips' place on the
@@ -1288,10 +1323,20 @@ export class MovementMatcher {
       return v === null ? [] : [v];
     })));
     const facing = facingMiddle(frames.flatMap((f) => (f.facing === null ? [] : [f.facing])));
-    const partial: Standing = { t: last?.t ?? 0, drive, size, heights, feet, reads: {}, form, facing };
+    const apart = new Map<string, number>();
+    for (const rule of this.movement.rules) {
+      if (rule.read.kind !== "share") continue;
+      const of = rule.read.of;
+      const m = median(frames.flatMap((f) => {
+        const v = either(readingOf(f.measured, of));
+        return v === null ? [] : [Math.abs(v)];
+      }));
+      if (m !== null) apart.set(of, m);
+    }
+    const partial: Standing = { t: last?.t ?? 0, drive, size, heights, feet, reads: {}, form, facing, apart };
     const reads: Record<string, number | null> = {};
     for (const rule of this.movement.rules) {
-      reads[rule.name] = ["drop", "rise", "change", "lift", "travel", "spread", "outward", "time"].includes(rule.read.kind) ? 0 : median(frames.flatMap((f) => {
+      reads[rule.name] = ["drop", "rise", "change", "lift", "travel", "spread", "outward", "time", "share"].includes(rule.read.kind) ? 0 : median(frames.flatMap((f) => {
         const v = this.read(rule.read, f.measured, partial, f.feet, f.heights, null, null);
         return v === null ? [] : [v];
       }));
@@ -1513,6 +1558,12 @@ export class MovementMatcher {
       }
       case "time":
         return null;
+      case "share": {
+        // How far the drive went, against how far apart the height stood while the person stood ready (a step-up's box).
+        const d = this.driveOf(measured, this.driveRead);
+        const apart = standing?.apart.get(read.of);
+        return d === null || standing === null || apart === undefined || !(apart > 0) ? null : (standing.drive - d) / apart;
+      }
     }
   }
 

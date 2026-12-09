@@ -1,5 +1,5 @@
 // Made by voice-cut (packages/movement/scripts/voice-cut.ts) from the coach's lines (packages/movement/voice/lines.json,
-// version 12) and Kd's recording, every clip read back saying its own words: never edited by hand.
+// version 13) and Kd's recording, every clip read back saying its own words: never edited by hand.
 import clip_go_lower_1 from "../../assets/voice/go_lower_1.m4a";
 import clip_go_lower_2 from "../../assets/voice/go_lower_2.m4a";
 import clip_go_lower_3 from "../../assets/voice/go_lower_3.m4a";
@@ -15,6 +15,8 @@ import clip_arms_straight_1 from "../../assets/voice/arms_straight_1.m4a";
 import clip_arms_straight_2 from "../../assets/voice/arms_straight_2.m4a";
 import clip_rise_higher_1 from "../../assets/voice/rise_higher_1.m4a";
 import clip_rise_higher_2 from "../../assets/voice/rise_higher_2.m4a";
+import clip_stand_up_on_box_1 from "../../assets/voice/stand_up_on_box_1.m4a";
+import clip_stand_up_on_box_2 from "../../assets/voice/stand_up_on_box_2.m4a";
 import clip_whole_body_1 from "../../assets/voice/whole_body_1.m4a";
 import clip_whole_body_2 from "../../assets/voice/whole_body_2.m4a";
 import clip_chest_up_1 from "../../assets/voice/chest_up_1.m4a";
@@ -47,6 +49,10 @@ import clip_how_pvc_overhead_squat_1 from "../../assets/voice/how_pvc_overhead_s
 import clip_how_barbell_overhead_press_1 from "../../assets/voice/how_barbell_overhead_press_1.m4a";
 import clip_how_kettlebell_overhead_press_1 from "../../assets/voice/how_kettlebell_overhead_press_1.m4a";
 import clip_how_dumbbell_shoulder_press_1 from "../../assets/voice/how_dumbbell_shoulder_press_1.m4a";
+import clip_how_kettlebell_forward_lunge_1 from "../../assets/voice/how_kettlebell_forward_lunge_1.m4a";
+import clip_how_barbell_forward_lunge_1 from "../../assets/voice/how_barbell_forward_lunge_1.m4a";
+import clip_how_dumbbell_reverse_lunge_1 from "../../assets/voice/how_dumbbell_reverse_lunge_1.m4a";
+import clip_how_dumbbell_step_up_1 from "../../assets/voice/how_dumbbell_step_up_1.m4a";
 import clip_knees_out_1 from "../../assets/voice/knees_out_1.m4a";
 import clip_knees_out_2 from "../../assets/voice/knees_out_2.m4a";
 import clip_knees_out_3 from "../../assets/voice/knees_out_3.m4a";
@@ -85,7 +91,7 @@ import clip_workout_complete_1 from "../../assets/voice/workout_complete_1.m4a";
 import clip_workout_complete_2 from "../../assets/voice/workout_complete_2.m4a";
 
 /** The lines file's version the clips were recorded for. */
-export const VOICE_CLIPS_VERSION = 12;
+export const VOICE_CLIPS_VERSION = 13;
 
 /** Each line's clips, one a wording, in the line's own order, by the line's id. */
 export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
@@ -96,6 +102,7 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   press_higher: [clip_press_higher_1, clip_press_higher_2],
   arms_straight: [clip_arms_straight_1, clip_arms_straight_2],
   rise_higher: [clip_rise_higher_1, clip_rise_higher_2],
+  stand_up_on_box: [clip_stand_up_on_box_1, clip_stand_up_on_box_2],
   whole_body: [clip_whole_body_1, clip_whole_body_2],
   chest_up: [clip_chest_up_1, clip_chest_up_2, clip_chest_up_3],
   how_squat: [clip_how_squat_1],
@@ -125,6 +132,10 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   how_barbell_overhead_press: [clip_how_barbell_overhead_press_1],
   how_kettlebell_overhead_press: [clip_how_kettlebell_overhead_press_1],
   how_dumbbell_shoulder_press: [clip_how_dumbbell_shoulder_press_1],
+  how_kettlebell_forward_lunge: [clip_how_kettlebell_forward_lunge_1],
+  how_barbell_forward_lunge: [clip_how_barbell_forward_lunge_1],
+  how_dumbbell_reverse_lunge: [clip_how_dumbbell_reverse_lunge_1],
+  how_dumbbell_step_up: [clip_how_dumbbell_step_up_1],
   knees_out: [clip_knees_out_1, clip_knees_out_2, clip_knees_out_3],
   halfway: [clip_halfway_1, clip_halfway_2],
   two_more: [clip_two_more_1, clip_two_more_2],

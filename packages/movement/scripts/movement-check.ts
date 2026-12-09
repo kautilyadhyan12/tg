@@ -8,8 +8,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { FOOT_MEASURES } from "../src/index.js";
-import { FOOT_LEAST, LIFT_CEILING, MOVEMENTS, holds, openRow, proofTable, readMovement, replayTable, withNumbers, type Fitted } from "./movementCheck.js";
+import { FOOT_LEAST, LIFT_CEILING, MOVEMENTS, footDrive, holds, openRow, proofTable, readMovement, replayTable, withNumbers, type Fitted } from "./movementCheck.js";
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { write: { type: "boolean", default: false }, replays: { type: "boolean", default: false } } });
 const name = positionals[0] ?? "squat";
@@ -77,7 +76,7 @@ if (values.write) {
     const ceiling =
       rule?.read.kind === "lift" && rule.atMost !== undefined
         ? `, and no higher than an 8 cm jump seen at 8 pictures a second less 2 cm (LIFT_CEILING in scripts/movementCheck.ts, ${LIFT_CEILING.toFixed(3)})`
-        : rule?.role === "count" && rule.read.kind === "drop" && FOOT_MEASURES.has(movement.drive.measure)
+        : rule?.role === "count" && rule.read.kind === "drop" && footDrive(movement)
           ? `, never under FOOT_LEAST (scripts/movementCheck.ts, ${String(FOOT_LEAST)}: a rep starts above where the heel rests between reps)`
           : "";
     return `Set by movement-check from ${String(people.length)} people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), ${String(f.reps)} reps: ${how} (${num(Math.round(f.from * 100) / 100)}; standing ${num(Math.round(f.standing * 100) / 100)})${ceiling}.`;
