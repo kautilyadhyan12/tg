@@ -46,7 +46,11 @@ describe("each reference video, where members stand the phone: exact under every
     expect(wrong.map((r) => `${r.replay.name}: ${made(r.reps).join(",")} ${said(r.reps).join(" / ")} ${told(r.reps).join(" / ")}`)).toEqual([]);
     // Every rep counted, on the floor too; but the rep whose top a passer-by hides, legs and all, is not seen, so it is
     // another movement with no word ("legs still" must be seen), as the goblet squat's reference loses its hidden squat (54c).
-    expect(rows.filter((r) => r.count !== reps).map((r) => `${r.replay.name} ${String(r.count)}`)).toEqual([`passer-by at the bottom ${String(reps - 1)}`]);
+    // Since 54k-ii the press reads its legs over the half second before each press too, and a passer-by walking past between
+    // two presses hides that moment of the next, which is then another movement, silent (a push press a passer-by hid was
+    // counted): the press loses that one too.
+    const lost = label === "overhead_press_plate_3" ? [`passer-by ${String(reps - 1)}`, `passer-by at the bottom ${String(reps - 1)}`] : [`passer-by at the bottom ${String(reps - 1)}`];
+    expect(rows.filter((r) => r.count !== reps).map((r) => `${r.replay.name} ${String(r.count)}`)).toEqual(lost);
     const hidden = rows.find((r) => r.replay.name === "passer-by at the bottom");
     expect(hidden?.reps.filter((x) => x.verdict !== "counted").map((x) => [x.verdict, x.rule, x.reason])).toEqual([["other", "legs still", null]]);
   });

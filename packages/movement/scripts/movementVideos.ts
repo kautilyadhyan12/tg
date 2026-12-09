@@ -1414,7 +1414,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       },
       "overhead-press": {
         told:
-          "54h's review: his hands hold the Smith machine's bar at the top of the picture all through, his elbows bent and his upper arms raised, his head above the picture; done twice as slowly, as he rises onto his toes the model's guess of his elbows at the picture's edge swings, and his upper arms read 30 to 125 degrees, a press that reached overhead with its arms bent to 112, told \"Straighten your arms overhead.\"; never counted, and as filmed told nothing.",
+          "54h's review: his hands hold the Smith machine's bar at the top of the picture all through, his elbows bent and his upper arms raised, his head above the picture; done twice as slowly, as he rises onto his toes the model's guess of his elbows at the picture's edge swings, and his upper arms read 30 to 125 degrees, a press that reached overhead with its arms bent to 112, told \"Straighten your arms overhead.\"; never counted, and as filmed told nothing. Since 54k-ii, with the press's own stillness, also done 1.5 times as slowly (elbows 113).",
       },
     },
   },
