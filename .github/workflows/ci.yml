@@ -215,7 +215,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [squat-jump, squat-jack, lunge, floor-work, front-raise, overhead-press, person, rest]
+        part: [squat-jump, squat-jack, lunge, floor-work, front-raise, overhead-press, person, holds-floor, rest]
     steps:
       - uses: actions/checkout@v4
         with:
