@@ -116,11 +116,17 @@ export const movementRuleSchema = z
     standard: z.object({ at: z.number(), room: z.enum(["camera", "none"]), source: from }).strict().optional(),
     /** For a count rule: what the screen says when a rep that tried falls short of it. */
     short: words.optional(),
+    /** For a change over the whole rep: read over the moment before the rep began as well, up to this long before it, ms,
+     *  never before the person was first found standing still. A push press dips its knees just before the arms rise,
+     *  and the arms are what starts the rep (54k-ii: on 12 dips of Kd's push presses, his push jerk and two kettlebell
+     *  presses driven from the legs, the knees were bent deepest 0 to 0.33 s before the arms passed half way to a rep). */
+    before: z.number().int().positive().max(2000).optional(),
     /** For a rule the camera must see: what the screen says when it could not. */
     unseen: words.optional(),
     from,
   })
   .strict()
+  .refine((r) => r.before === undefined || (r.read.kind === "change" && r.at === "rep"), { message: "only a change over the whole rep reads the moment before it" })
   .refine((r) => (r.atLeast === undefined) !== (r.atMost === undefined), { message: "a rule has exactly one bound" })
   .refine((r) => r.read.kind !== "time" || r.at === "rep", { message: "a rep's time is read over the rep" })
   .refine((r) => (r.role === "count") === (r.short !== undefined), { message: "a count rule, and only a count rule, says what to do when a rep falls short of it" })
@@ -136,6 +142,10 @@ export const movementReadySchema = z
     read: movementReadSchema,
     atLeast: z.number().optional(),
     atMost: z.number().optional(),
+    /** "when-seen": held while the camera reads it, and no bar to standing ready where it cannot (54k-ii: side on, a
+     *  barbell's plate hides the near hand at the chest, so the elbow's angle is not read; the press's other rules still
+     *  ask straight arms overhead). Left out, the camera must read it. */
+    seen: z.literal("when-seen").optional(),
     from,
   })
   .strict()
@@ -179,10 +189,25 @@ export const movementSchema = z
      *  stops one beginning (the matcher's `standsTall`, 52b-i), and the drive alone does. Without it, standing tall again
      *  is back up: a squat's start position is left at its bottom. */
     startPosition: z.literal("held all through the rep").optional(),
+    /** How still the drive must stay to be still, in its own unit, over the matcher's still moment (`MatchLimits.stillFor`):
+     *  where a person stands ready before a set's first rep. Left out, the matcher's own (`still`, 0.03 of a leg for a
+     *  height; `stillAngle`, 3 degrees for an angle). Set from the movement's own people (54k-ii: proper pressers' arms
+     *  move 3 to 7 degrees in their stillest 0.2 s at the chest, and the shared 3 refused their first press). */
+    still: z.object({ at: z.number().positive().max(30), from }).strict().optional(),
     /** The measure whose move from the start position is the rep, read on the picture: a height (the squat's hips fall,
      *  the hip thrust's rise) or an angle (the sit-up's trunk lean falls as the trunk comes up from lying), `toward` the
      *  way the rep goes. Every rule that reads the drive ("drop") reads how far it went that way. */
-    drive: z.object({ measure: measureName, toward: z.enum(["lower", "higher"]) }).strict(),
+    drive: z
+      .object({
+        measure: measureName,
+        toward: z.enum(["lower", "higher"]),
+        /** Where the drive is read: on the picture only (the default: from the front a squat's 3D hips drift), or, "either",
+         *  on the picture where it gives it, else in 3D (54k-ii: a man pressing half turned to the phone, the bar overhead,
+         *  his upper arms refused on the picture for 1.3 s as it and his 3D points disagreed by more than 30 degrees, and
+         *  the press was lost). */
+        read: z.enum(["flat", "either"]).optional(),
+      })
+      .strict(),
     ready: z.array(movementReadySchema).min(1).max(8),
     rules: z.array(movementRuleSchema).min(1).max(24),
   })
