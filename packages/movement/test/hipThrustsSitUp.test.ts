@@ -77,7 +77,7 @@ describe("the worst thing next: no other movement is counted as a hip thrust or 
     expect(wrong.map((r) => [r.label, r.run.count, told(r.run.reps)])).toEqual([]);
   });
 
-  it("a decline crunch (Kd's second decline video: the engine's depth, the trunk's lean up from lying, reads 31.6 and 32.7 degrees, the research file's crunch) is not counted as a decline sit-up, and is told nothing", () => {
+  it("Kd's second decline video, written (Kd: \"LEAVE IT\"): the pose model puts his shoulders low, so his two sit-ups read 31.6 and 32.7 degrees by the engine's depth, under three quarters of 45; never counted, and told nothing", () => {
     const v = VIDEOS.find((x) => x.video.label === "decline_sit_up_2");
     expect(v?.entry.reps).toBeNull();
     if (v === undefined) return;

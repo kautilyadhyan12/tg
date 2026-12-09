@@ -3670,9 +3670,10 @@ replay that must hold and from a phone on the floor, nothing marked and nothing 
 hides, which is told "Keep your whole body in view." as any rep hidden from the camera is; under the new files every judged hip thrust
 (three people, 8 thrusts) and every judged sit-up (six people, 16 sit-ups, Kd's own straight-leg floor sit-ups among them) counts by eye,
 nothing marked, the coach saying only the count; every other video of Kd's folders counts 0 and is told nothing under each; the phone's
-own reading of every hip thrust and sit-up video counts, marks and says what the laptop's does. **A decline crunch:** Kd's second decline
-video (reported, never judged) comes up 31.6 and 32.7 degrees by the engine's depth, the research file's crunch, under three quarters
-of the sit-up's 45: each rise is a dip that never tried, with no count and no word; a rise the engine reads from 33.75 to 45 is told "Sit
+own reading of every hip thrust and sit-up video counts, marks and says what the laptop's does. **Kd's second decline video** (reported,
+never judged; Kd: "LEAVE IT"): by the video's own drawn line he comes up about 60 degrees from lying, two whole sit-ups, but the pose
+model puts his shoulders low, near his ribs, so the engine's depth reads 31.6 and 32.7, under three quarters of the sit-up's 45: each
+rise is a dip that never tried, with no count and no word. **A decline crunch:** a rise the engine reads from 33.75 to 45 is told "Sit
 up higher to count." once (drawn crunches in `hipThrustsSitUp.test.ts`), and twice when it pauses about 0.4 s at a top that still reads
 as lying back, the trunk 60 degrees or more from upright: the pause ends the rise and the way down reads as a second short rise (the
 sit-up's own counting since 52c-ii; written, open). **What the

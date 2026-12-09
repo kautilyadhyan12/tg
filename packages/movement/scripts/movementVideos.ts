@@ -805,7 +805,10 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     reps: null,
     sets: false,
     seen:
-      "2026-11-24 (52c-ii), 16 frames drawn with the model's points: the man on a decline bench in each, never the drawn muscle figure beside him; the video draws its own green arc and circles over his hips and shoulders. Reported, never judged: by the camera his trunk comes up 25 to 35 degrees from the bench in each, a decline crunch by Kd's research file's own measure (30 to 45 degrees of curl), and by eye his rises are hard to tell from one.",
+      "2026-11-24 (52c-ii), 16 frames drawn with the model's points: the man on a decline bench in each, never the drawn muscle figure beside him; the video draws its own green arc and circles over his hips and shoulders. Reported, never judged: by the camera his trunk comes up 25 to 35 degrees from the bench in each, a decline crunch by Kd's research file's own measure (30 to 45 degrees of curl), and by eye his rises are hard to tell from one. " +
+      "Looked at again 2026-12-09 (54k-iv): by the video's own drawn line from his hip to his shoulder he comes up about 60 degrees from " +
+      "lying, two whole sit-ups from 2.2 to 9.2 s; the pose model puts his shoulders low, near his ribs (at 3.6 s 40 pixels of 256 below " +
+      "them), so the camera reads 30 and counts 0. Kd, told so: \"LEAVE IT\".",
   },
   // ── The hip thrust (52c-ii), floor work: Kd's dumbbell, barbell and Smith machine hip thrusts, counted by eye from 16
   //    pictures drawn with the model's points. A hip thrust is from the hips low, up until the body is level, and back down.

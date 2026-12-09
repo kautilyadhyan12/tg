@@ -37,14 +37,17 @@ export const PROOF_FILES = [
   "test/phoneMovedProof.test.ts",
 ];
 
-/** GitHub runs the proof on ten machines at once (.github/workflows/ci.yml, PROOF_PART): the squat jump's (beside the squats with a weight's references, 54k-i), the squat
- *  jack's (54b), the lunge's, the step-up's (54k-iii), the front raise's and the overhead press's (54d) tables each alone (the press's beside the Smith machine's references, 54f and 54g), the sit-up's and the hip thrust's side by side, with their exercises' references ("floor-work", 52c-ii and 54k-iv), the lock's numbers
+/** GitHub runs the proof on eleven machines at once (.github/workflows/ci.yml, PROOF_PART): the squat jump's (beside the squats with a weight's references, 54k-i), the squat
+ *  jack's (54b), the calf raise's (54h, its own machine since 54k-iv), the lunge's, the step-up's (54k-iii), the front raise's and the overhead press's (54d) tables each alone (the press's beside the Smith machine's references, 54f and 54g), the sit-up's and the hip thrust's side by side, with their exercises' references ("floor-work", 52c-ii and 54k-iv), the lock's numbers
  *  set from every counted set and its replays, the proof's run against the camera's own, and every set under a still
  *  phone's real readings ("person", 52d-i and 53c; about 4, 3.5 and 1.5 minutes on the laptop, "rest" already 18 on GitHub, where a part past 25 is red), and "rest", every other proof file. "rest" is whatever the named parts leave, and a part named here has
  *  to be in ci.yml's matrix, or the proof refuses to start (vitest.proof.config.ts). */
 export const PROOF_PARTS: Record<string, string[]> = {
   "squat-jump": ["test/movementKindsReplaysSquatJump.test.ts", "test/weightedSquatsProof.test.ts"],
-  "squat-jack": ["test/movementKindsReplaysSquatJack.test.ts", "test/movementKindsReplaysCalfRaise.test.ts", "test/calfRaiseProof.test.ts"],
+  "squat-jack": ["test/movementKindsReplaysSquatJack.test.ts"],
+  // 54k-iv: the calf raise's replays and references, a machine of their own: beside the squat jack's replays that machine took
+  // 23.4 minutes on master and once ran past its 25 (the calf raise's two files 3.6 and 11.8 minutes on GitHub).
+  "calf-raise": ["test/movementKindsReplaysCalfRaise.test.ts", "test/calfRaiseProof.test.ts"],
   lunge: ["test/movementKindsReplaysLunge.test.ts", "test/weightPlatesProof.test.ts"],
   // 54k-iv: the hip thrusts' and the decline sit-up's references beside their movements' replays (this machine 10.4 minutes on
   // GitHub before them).
