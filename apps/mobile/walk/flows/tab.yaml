@@ -1,6 +1,17 @@
 # One tab of the walk: pressed by its own id (look/TabBar.tsx), pictured at its top and twice scrolled.
 appId: ${APP_ID}
 ---
+# Whatever page is still open over the tabs is left first, by its own Back or Close, as a person would.
+- repeat:
+    times: 3
+    while:
+      notVisible:
+        id: ${'tab-' + TAB}
+    commands:
+      - tapOn:
+          text: "Back|Close"
+          optional: true
+      - waitForAnimationToEnd
 - tapOn:
     id: ${'tab-' + TAB}
 - waitForAnimationToEnd

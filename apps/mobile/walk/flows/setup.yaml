@@ -1,5 +1,6 @@
 # The iPhone walk, part 3: setup, every screen answered by hand as a new member answers it (Kd, 2026-12-09: the walk is
-# done as a person does it, with hands and touches): pictured as it opens and once answered, then Continue.
+# done as a person does it, with hands and touches): pictured as it opens and once answered, then Continue. A choice is
+# pressed by what a screen reader says of it ("Lose weight" for the button reading "Lose").
 appId: ${APP_ID}
 ---
 - launchApp:
@@ -10,7 +11,7 @@ appId: ${APP_ID}
       id: "setup-goal"
     timeout: 60000
 - takeScreenshot: 10-setup-goal
-- tapOn: "Lose"
+- tapOn: "Lose weight"
 - waitForAnimationToEnd
 - takeScreenshot: 10-setup-goal-answered
 - tapOn: "Continue"
@@ -67,8 +68,8 @@ appId: ${APP_ID}
       id: "setup-week"
     timeout: 15000
 - takeScreenshot: 13-setup-week
-- tapOn: "3 days"
-- tapOn: "45 min"
+- tapOn: "3 days a week"
+- tapOn: "45 minutes"
 - scrollUntilVisible:
     element: "Mostly sitting.*"
     direction: DOWN
