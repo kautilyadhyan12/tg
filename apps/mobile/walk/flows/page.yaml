@@ -1,20 +1,24 @@
-# One page of the walk: opened by its words (OPEN), pictured as it opens (NAME) and once scrolled (NAME-lower), then left
-# by its own Back or Close. Each step may fail without stopping the walk: a page the walk cannot open is missing from the
-# pictures, and walk.mjs lists every picture it expected and did not get.
+# One page of the walk: opened by its words (OPEN) and pictured as it opens (NAME) and once scrolled (NAME-lower), then
+# left by its own Back or Close. Pictured only when it did open, which it shows by covering a word of the tab under it
+# (HIDES): a page the walk could not open has no picture under its name, and walk.mjs names it as missed.
 appId: ${APP_ID}
 ---
 - tapOn:
     text: ${OPEN}
     optional: true
 - waitForAnimationToEnd
-- takeScreenshot: ${NAME}
-- scroll
-- takeScreenshot: ${NAME + '-lower'}
-- tapOn:
-    text: "Back|Close"
-    optional: true
-- waitForAnimationToEnd
-# A box over the page scrolls the page under it: back to the page's top for the next.
+- runFlow:
+    when:
+      notVisible: ${HIDES}
+    commands:
+      - takeScreenshot: ${NAME}
+      - scroll
+      - takeScreenshot: ${NAME + '-lower'}
+      - tapOn:
+          text: "Back|Close"
+          optional: true
+      - waitForAnimationToEnd
+# Back to the tab's top for the next page, as a thumb would.
 - swipe:
     direction: DOWN
 - swipe:

@@ -6,7 +6,10 @@ appId: ${APP_ID}
 - tapOn:
     id: "code-box-0"
 - inputText: ${CODE}
-- tapOn: "Continue"
+# Six digits may send it by themselves before Continue can be pressed.
+- tapOn:
+    text: "Continue"
+    optional: true
 - extendedWaitUntil:
     visible: "Before you start"
     timeout: 45000

@@ -1,6 +1,6 @@
 # The iPhone walk, part 2: Before you start, as a person meets it. The wheels are turned far into the past, so the walker
-# is an adult; Agree and continue is pressed only when no parent's tick is asked. Whatever is left undone here, walk.mjs
-# finishes through the server, so the rest of the walk still runs.
+# is an adult; Agree and continue is pressed only when no parent's tick is asked. Left undone here, the walk goes red, and
+# walk.mjs finishes it through the server only so that the rest of the app can still be pictured.
 appId: ${APP_ID}
 ---
 - extendedWaitUntil:
@@ -9,7 +9,23 @@ appId: ${APP_ID}
 - takeScreenshot: 04-before-you-start
 - tapOn:
     id: "date-of-birth-box"
-- waitForAnimationToEnd
+# A press made while the page still settles can go unheard: pressed again, as a person would, if the wheels did not open.
+- extendedWaitUntil:
+    visible:
+      id: "wheel-Day"
+    timeout: 10000
+    optional: true
+- runFlow:
+    when:
+      notVisible:
+        id: "wheel-Day"
+    commands:
+      - tapOn:
+          id: "date-of-birth-box"
+- extendedWaitUntil:
+    visible:
+      id: "wheel-Day"
+    timeout: 10000
 - takeScreenshot: 05-date-of-birth-wheels
 - repeat:
     times: 2

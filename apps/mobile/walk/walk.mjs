@@ -23,6 +23,29 @@ const repo = join(here, "..", "..", "..");
  *  of a failure are named otherwise. */
 export const isWalkPicture = (file) => /^\d{2}-[a-z0-9-]+\.png$/.test(basename(file));
 
+/** Pictures a walk takes only when the app asks: never missed when absent. */
+const ASKED_ONLY = new Set(["02-email-return-key-did-nothing", "15-setup-your-gym", "19-notifications-ask"]);
+
+/** What each shared part pictures, from the NAME it is handed (flows/tab.yaml, page.yaml, long-page.yaml). */
+const PART_PICTURES = {
+  "tab.yaml": ["", "-lower", "-lowest"],
+  "page.yaml": ["", "-lower"],
+  "long-page.yaml": ["", "-2", "-3", "-4", "-5"],
+};
+
+/** Every picture the flows name, by their own words: each `takeScreenshot: 05-name` and each shared part's NAME. A page the
+ *  walk could not open is pictured under no name, so it is missing from what was taken. */
+export function expectedPictures(flows) {
+  const names = new Set();
+  for (const text of flows) {
+    for (const m of text.matchAll(/takeScreenshot: (\d{2}-[a-z0-9-]+)\s*$/gm)) names.add(m[1]);
+    for (const m of text.matchAll(/file: ([a-z-]+\.yaml),[^\n]*NAME: (\d{2}-[a-z0-9-]+)/g)) {
+      for (const end of PART_PICTURES[m[1]] ?? [""]) names.add(`${m[2]}${end}`);
+    }
+  }
+  return [...names].filter((name) => !ASKED_ONLY.has(name)).sort();
+}
+
 /** Kept files read as text, to be searched for the code before they are handed over. */
 const TEXT = new Set([".json", ".txt", ".log", ".xml", ".yaml", ".yml", ".html", ".md", ""]);
 
@@ -133,10 +156,10 @@ function walk() {
       failed = true;
       if (server("start") !== null) say("Before you start was finished through the server.");
     }
-    if (server("answers") === null) failed = true;
     if (!part("setup.yaml", true) || !state().setUp) {
       failed = true;
-      if (server("finish") !== null) say("Setup was finished through the server.");
+      // The walk is red already; the server answers in the person's place only so that the tabs can still be pictured.
+      if (server("answers") !== null && server("finish") !== null) say("Setup was finished through the server.");
     }
     if (server("gym") === null) failed = true;
     if (!part("tabs.yaml", true)) failed = true;
@@ -155,6 +178,12 @@ function walk() {
 
   const pictures = readdirSync(pics).filter(isWalkPicture).sort();
   say(`${String(pictures.length)} pictures: ${pictures.join(", ")}`);
+  const flows = readdirSync(join(here, "flows")).map((name) => readFileSync(join(here, "flows", name), "utf8"));
+  const missed = expectedPictures(flows).filter((name) => !pictures.includes(`${name}.png`));
+  if (missed.length > 0) {
+    failed = true;
+    say(`${String(missed.length)} pictures missed, each a screen the walk did not reach: ${missed.join(", ")}`);
+  }
   const leaked = holdingTheCode(pics, code);
   for (const file of leaked) rmSync(file, { force: true });
   if (leaked.length > 0) {

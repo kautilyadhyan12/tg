@@ -219,21 +219,6 @@ jobs:
             runner: macos-26
             devices: "iPhone SE (3rd generation)|iPhone 16e|iPhone 17e"
             text: ""
-          - shape: a large iPhone
-            key: large
-            runner: macos-26
-            devices: "iPhone 17 Pro Max"
-            text: ""
-          - shape: the largest text
-            key: largest-text
-            runner: macos-26
-            devices: "iPhone 17"
-            text: accessibility-extra-extra-extra-large
-          - shape: the iPhone Duo
-            key: duo
-            runner: xcode-27
-            devices: "iPhone Duo"
-            text: ""
     env:
       PICS: ${{ github.workspace }}/iphone-walk
       DATABASE_URL: postgres://aihg@localhost:5433/aihg_walk

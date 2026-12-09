@@ -1,8 +1,9 @@
 // THE IPHONE WALK'S SERVER SIDE (ROADMAP Stage 5 41b-i). GitHub's Mac signs a made-up walker in on a pretend iPhone and
-// takes a picture of every screen (apps/mobile/walk/walk.mjs). Between the walk's parts this does through the server what a
-// pretend iPhone's finger does badly: the setup answers before setup's screens are pictured (so each opens answered and its
-// Continue can be pressed), Before you start or setup finished when the walk could not finish them, and a business the
-// walker trains at, with a workout, so the Gym tab and Share have something to show.
+// takes a picture of every screen (apps/mobile/walk/walk.mjs), pressing every answer as a person does (Kd, 2026-12-09).
+// Between the walk's parts this makes through the server what a member never makes by hand: a business the walker trains
+// at (its owner makes it in the console) and a workout of yesterday's, so the Gym tab and Share have something to show.
+// When the walk could not finish Before you start or setup, the walk is red, and this finishes them only so that the rest
+// of the app can still be pictured.
 // It runs only on the empty database the walk made on that Mac (never one off the machine), as the walker alone: the
 // newest session the phone holds, as tools/local-api.ts's walks do. It prints no token, code or email.
 //   node --import tsx tools/iphone-walk.ts <answers|start|finish|gym|state> <the walker's email>
@@ -72,7 +73,7 @@ async function call(token: string, method: string, path: string, body?: unknown,
   return text === "" ? null : (JSON.parse(text) as unknown);
 }
 
-/** Every setup answer but none of Before you start's: each screen then opens answered, and its Continue can be pressed. */
+/** Every setup answer, for a walk that could not give them by hand. */
 async function answers(token: string): Promise<void> {
   const body = patchOnboardingRequestSchema.parse({
     displayName: "Sam Walker",

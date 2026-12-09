@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { holdingTheCode, isWalkPicture, withoutTheCode } from "../walk/walk.mjs";
+import { expectedPictures, holdingTheCode, isWalkPicture, withoutTheCode } from "../walk/walk.mjs";
 
 // The iPhone walk (ROADMAP Stage 5 41b-i): GitHub's Mac signs a made-up walker in on four pretend iPhones and pictures every
 // screen. The repository is public, so the pictures and every line kept are published: a sign-in code must never be in one.
@@ -100,6 +100,37 @@ describe("the walk's sign-in code never reaches the public download (the worst t
     expect(withoutTheCode('07:15:42.482913 Input text 482913, "482913" again; 1482913', "482913")).toBe(
       '07:15:42.482913 Input text ******, "******" again; 1482913',
     );
+  });
+});
+
+describe("a screen the walk did not reach is named, never pictured under its name", () => {
+  // The walk's third run pictured the Gym tab seven times under seven pages' names, green, its presses being optional.
+  const flows = ["tab.yaml", "page.yaml", "long-page.yaml", "tabs.yaml", "setup.yaml"].map((name) =>
+    text("apps", "mobile", "walk", "flows", name),
+  );
+
+  it("expects every page's pictures by the name its part is handed", () => {
+    const expected = expectedPictures(flows);
+    expect(expected).toEqual(expect.arrayContaining(["53-gym-classes", "53-gym-classes-lower", "20-dashboard-lowest", "65-me-settings-5"]));
+    expect(expected).toEqual(expect.arrayContaining(["10-setup-goal-answered", "14-setup-health-answered", "17-setup-finished"]));
+    // Asked only when the app asks: never missed when absent.
+    expect(expected).not.toContain("19-notifications-ask");
+  });
+
+  it("pictures a page only once it has opened, by what it covers", () => {
+    for (const part of ["page.yaml", "long-page.yaml"]) {
+      const steps = code(text("apps", "mobile", "walk", "flows", part));
+      expect(steps.indexOf("notVisible: ${HIDES}")).toBeGreaterThan(-1);
+      expect(steps.indexOf("notVisible: ${HIDES}")).toBeLessThan(steps.indexOf("takeScreenshot"));
+    }
+    expect(code(flows[3] ?? "")).not.toMatch(/file: (page|long-page)\.yaml(?![^\n]*HIDES)/);
+  });
+
+  it("answers setup by hand, never through the server before its screens", () => {
+    expect(code(flows[4] ?? "")).toContain('- tapOn: "Lose"');
+    expect(code(flows[4] ?? "")).toContain('- tapOn: "I have read and understood this"');
+    const order = [...walk.matchAll(/part\("([a-z-]+)\.yaml"|server\("([a-z]+)"\)/g)].map((m) => m[1] ?? m[2]);
+    expect(order.indexOf("answers")).toBeGreaterThan(order.indexOf("setup"));
   });
 });
 

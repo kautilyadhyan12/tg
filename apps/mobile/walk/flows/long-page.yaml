@@ -1,17 +1,25 @@
-# A long page of the walk, already open: pictured at its top and at each of four scrolls (NAME, NAME-2 to NAME-5), then
-# left by its own Back or Close.
+# A long page of the walk: opened by its words (OPEN), pictured at its top and at each of four scrolls (NAME, NAME-2 to
+# NAME-5) once it has opened, which it shows by covering a word of the tab under it (HIDES), then left by its Back or Close.
 appId: ${APP_ID}
 ---
-- takeScreenshot: ${NAME}
-- scroll
-- takeScreenshot: ${NAME + '-2'}
-- scroll
-- takeScreenshot: ${NAME + '-3'}
-- scroll
-- takeScreenshot: ${NAME + '-4'}
-- scroll
-- takeScreenshot: ${NAME + '-5'}
 - tapOn:
-    text: "Back|Close"
+    text: ${OPEN}
     optional: true
 - waitForAnimationToEnd
+- runFlow:
+    when:
+      notVisible: ${HIDES}
+    commands:
+      - takeScreenshot: ${NAME}
+      - scroll
+      - takeScreenshot: ${NAME + '-2'}
+      - scroll
+      - takeScreenshot: ${NAME + '-3'}
+      - scroll
+      - takeScreenshot: ${NAME + '-4'}
+      - scroll
+      - takeScreenshot: ${NAME + '-5'}
+      - tapOn:
+          text: "Back|Close"
+          optional: true
+      - waitForAnimationToEnd

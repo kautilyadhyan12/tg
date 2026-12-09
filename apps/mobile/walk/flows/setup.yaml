@@ -1,36 +1,118 @@
-# The iPhone walk, part 3: setup, every screen. walk.mjs has answered each through the server first, so setup opens on its
-# last screen, Your plan: the walk pictures it, goes Back through every screen with a picture of each, then Continue to the
-# plan again and Finish setup.
+# The iPhone walk, part 3: setup, every screen answered by hand as a new member answers it (Kd, 2026-12-09: the walk is
+# done as a person does it, with hands and touches): pictured as it opens and once answered, then Continue.
 appId: ${APP_ID}
 ---
 - launchApp:
     stopApp: true
+
 - extendedWaitUntil:
-    visible: "Finish setup"
+    visible:
+      id: "setup-goal"
     timeout: 60000
-- takeScreenshot: 10-setup-your-plan
-- scroll
-- takeScreenshot: 11-setup-your-plan-lower
-- evalScript: ${output.screen = 0}
-- repeat:
-    times: 15
-    while:
-      visible: "Back"
-    commands:
-      - tapOn: "Back"
-      - waitForAnimationToEnd
-      - evalScript: ${output.screen = output.screen + 1}
-      - takeScreenshot: ${'12-setup-back-' + output.screen}
-- repeat:
-    times: 15
-    while:
-      visible: "Continue"
-    commands:
-      - tapOn: "Continue"
-      - waitForAnimationToEnd
-- tapOn: "Finish setup"
+- takeScreenshot: 10-setup-goal
+- tapOn: "Lose"
 - waitForAnimationToEnd
-- takeScreenshot: 13-setup-finished
-- tapOn:
-    text: "Start"
-    optional: true
+- takeScreenshot: 10-setup-goal-answered
+- tapOn: "Continue"
+
+- extendedWaitUntil:
+    visible:
+      id: "setup-about"
+    timeout: 15000
+- takeScreenshot: 11-setup-about
+- tapOn: "Prefer not to say"
+- scrollUntilVisible:
+    element:
+      id: "Height scale"
+    direction: DOWN
+- swipe:
+    from:
+      id: "Height scale"
+    direction: LEFT
+    duration: 400
+- scrollUntilVisible:
+    element:
+      id: "Weight scale"
+    direction: DOWN
+- swipe:
+    from:
+      id: "Weight scale"
+    direction: LEFT
+    duration: 400
+- waitForAnimationToEnd
+- takeScreenshot: 11-setup-about-answered
+- tapOn: "Continue"
+
+# Lose weight: the target is lighter than the weight just given.
+- extendedWaitUntil:
+    visible:
+      id: "setup-target"
+    timeout: 15000
+- takeScreenshot: 12-setup-target
+- swipe:
+    from:
+      id: "Target weight scale"
+    direction: RIGHT
+    duration: 400
+- scrollUntilVisible:
+    element: "Steady.*"
+    direction: DOWN
+- tapOn: "Steady.*"
+- waitForAnimationToEnd
+- takeScreenshot: 12-setup-target-answered
+- tapOn: "Continue"
+
+- extendedWaitUntil:
+    visible:
+      id: "setup-week"
+    timeout: 15000
+- takeScreenshot: 13-setup-week
+- tapOn: "3 days"
+- tapOn: "45 min"
+- scrollUntilVisible:
+    element: "Mostly sitting.*"
+    direction: DOWN
+- tapOn: "Mostly sitting.*"
+- waitForAnimationToEnd
+- takeScreenshot: 13-setup-week-answered
+- tapOn: "Continue"
+
+- extendedWaitUntil:
+    visible:
+      id: "setup-health"
+    timeout: 15000
+- takeScreenshot: 14-setup-health
+- tapOn: "No"
+- scrollUntilVisible:
+    element: "I have read and understood this"
+    direction: DOWN
+- tapOn: "I have read and understood this"
+- waitForAnimationToEnd
+- takeScreenshot: 14-setup-health-answered
+- tapOn: "Continue"
+
+# A screen asking nothing ("Your gym", when a business invited the person) is pictured and passed.
+- runFlow:
+    when:
+      visible:
+        id: "setup-gym"
+    commands:
+      - takeScreenshot: 15-setup-your-gym
+      - tapOn: "Continue"
+
+- extendedWaitUntil:
+    visible:
+      id: "setup-plan"
+    timeout: 15000
+- takeScreenshot: 16-setup-your-plan
+- scrollUntilVisible:
+    element: "I have read and understood this"
+    direction: DOWN
+- takeScreenshot: 16-setup-your-plan-lower
+- tapOn: "I have read and understood this"
+- tapOn: "Finish setup"
+- extendedWaitUntil:
+    visible: "Start"
+    timeout: 20000
+- takeScreenshot: 17-setup-finished
+- tapOn: "Start"
