@@ -12,7 +12,7 @@ import type { ExerciseCamera } from "@app/shared";
 import { proofVideos, readExercise, readMovement, replayTable, runMovement } from "../scripts/movementCheck.js";
 import { REPLAYS } from "../scripts/replays.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
-import { phoneTable } from "../scripts/phoneCounts.js";
+import { asWritten, phoneTable } from "../scripts/phoneCounts.js";
 import { MOVEMENT_VIDEOS, forMovement, labelOf } from "../scripts/movementVideos.js";
 
 const PRESS = readMovement("overhead-press");
@@ -64,6 +64,9 @@ describe("every press video of the three, as the phone's own pose model read it"
     const file = readExercise(id, PRESS);
     const entries = press.map((e) => forMovement(e, PRESS.name));
     const rows = phoneTable(PRESS, entries, undefined, file);
-    expect(rows.map((r) => [r.label, r.verdict, r.why])).toEqual(entries.map((e) => [labelOf(e, e.file.split("/").pop() ?? ""), "same", []]));
+    expect(rows.map((r) => r.label)).toEqual(entries.map((e) => labelOf(e, e.file.split("/").pop() ?? "")));
+    // The same on both, but a difference written on its video (its `phoneOpen`), exactly as written.
+    expect(rows.filter((r) => r.verdict !== "same" && !(r.entry.phoneOpen !== undefined && asWritten(r))).map((r) => [r.label, r.why])).toEqual([]);
+    expect(rows.filter((r) => r.entry.phoneOpen !== undefined).map((r) => r.label)).toEqual(["strict_press_barbell_1 0-7.33 s"]);
   });
 });

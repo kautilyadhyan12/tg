@@ -22,9 +22,11 @@ describe("the worst thing: no other movement is counted as a squat however the w
     expect(r.count).toBe(0);
     // The worst thing of 52b-ii-b: another movement's dip told "Keep your chest up." (the squat's camera file rides along).
     expect(r.reps.filter((x) => x.verdict === "refused").map((x) => x.reason)).toEqual([]);
-    // The push press's dips, a quarter squat to the camera, are told to go lower as a quarter squat is (its video says so).
+    // The push presses' dips, a quarter squat to the camera, may be told to go lower as a quarter squat is (their videos say
+    // so), never anything else; a replay that hides or thins a dip may leave it told nothing (54k-ii's barbell push press at 8
+    // pictures a second and under a passer-by at the bottom).
     if (r.entry.told === undefined) expect(r.reps.filter((x) => x.verdict === "short").length).toBe(0);
-    else expect([...new Set(r.reps.filter((x) => x.verdict === "short").map((x) => x.reason))]).toEqual(["Go lower to count."]);
+    else expect(r.reps.filter((x) => x.verdict === "short" && x.reason !== "Go lower to count.").map((x) => x.reason)).toEqual([]);
     // Round one: a dip the camera could not judge says what it could not see; whatever else another movement does says
     // nothing (13 dips of 6 videos under all the held replays speak so, none as filmed: movementMatcher.test.ts).
     const spoken = r.reps.filter((x) => x.reason !== null && !(r.entry.told !== undefined && x.verdict === "short"));

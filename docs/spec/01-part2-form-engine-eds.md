@@ -3597,7 +3597,14 @@ at **11 degrees** (the strict press's research file, "ideally under about 5-10",
 up to 6.7), marked in the rep's form score and never spoken; leg drive, by "legs still". **What it does not, measured or seen (each
 on its page):** flared elbows (Kd's own proper dumbbell presses press with the elbows out), the soft lockout, the weight's path, the
 grip, the head, shrugging, the wrists, dropping, rushing, the weight and the core. The kettlebell press counts both arms together,
-never one arm (no video of one). Try the camera has the three new presses.
+never one arm (no video of one). Try the camera has the three new presses (seen on Kd's phone in its own shape, an opened fold, a
+small phone and the largest text; the Barbell Overhead Press's camera opens and plays its how-to). Under the calf raise two
+pressers coming up onto their toes at lockout are told "Rise higher onto your toes to count." under one replay each (`told`), and
+a rack take is played to 11.7 s, where its last press begins, cut off by the video's end. **The phone's own reading** (the 20 new
+videos on Kd's phone, 11 minutes, kept in `test/phone-points`): every press video counts, marks and says under the press what the
+laptop does but the rack's first take, whose hand the phone misreads behind the plate at his first press too (0 of 2 there, each
+another movement, silent); under the squat a push press's dip is told "Go lower to count." on both, by the squat's depth on the
+laptop and its knees on the phone (`phoneOpen`).
 
 ### 12.6 The coach's voice (added to §11.8)
 

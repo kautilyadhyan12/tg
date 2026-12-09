@@ -1092,19 +1092,30 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     reps: 2,
     sets: false,
     under: {
+      "calf-raise": {
+        told:
+          "54k-ii: at the top of each press he comes up onto his toes, and drawn farther from the phone the calf raise reads that rise " +
+          "short and tells it \"Rise higher onto your toes to count.\"; never counted, and as filmed told nothing.",
+      },
       "overhead-press": {
         open:
           "54k-ii, written: at the top of his second press his right hand passes behind a plate, and for four pictures (3.93 to 4.03 s) " +
           "the pose model reads it 0.4 to 0.66 of a leg below his left before hiding it, so \"hands level\" makes that press another " +
           "movement, with no word (1 of 2). Read over the press's upper half instead, a kettlebell halo's hands read level and it was " +
           "told to straighten its arms.",
+        phoneOpen: {
+          why:
+            "54k-ii: the phone's own reading misreads the same hand behind the plate at the top of his first press too (hands level 0.7 " +
+            "of a leg), so on the phone neither press counts (0 of 2), each another movement, with no word.",
+          differences: ["the laptop counts 1, the phone 0", "the phone does not say 0.5 s counted"],
+        },
       },
     },
     seen: "2026-12-08 (54k-ii), Barbell Strict Shoulder Press1, its first take: one man pressing in a rack, half turned to the phone, the rack's uprights and the plates across his arms. The bar at his chest at the start; two presses (the tops at 1.0 to 2.0 and 3.8 to 5.0 s), and a third reaches the top as the take changes at 7.37 s.",
   },
   {
     file: "movement-points/strict_press_barbell_1",
-    cut: [7.37, 13],
+    cut: [7.37, 11.7],
     movement: "overhead-press",
     person: "man, half turned, in a rack",
     view: "between",
@@ -1117,7 +1128,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
           "is never standing ready for the one whole press (8.7 to 11.3 s); 0 of 1. A member's own camera has no caption.",
       },
     },
-    seen: "2026-12-08 (54k-ii), Barbell Strict Shoulder Press1, its second take, the clip's source (Kd's PROMPTS.md: from 8.5 s): the same man, more side on. The bar at his chest to 8.7 s, one press to the top and back (9.2 to 11.3 s), and a last press overhead as the video ends.",
+    seen: "2026-12-08 (54k-ii), Barbell Strict Shoulder Press1, its second take, the clip's source (Kd's PROMPTS.md: from 8.5 s): the same man, more side on. The bar at his chest to 8.7 s, one press to the top and back (9.2 to 11.3 s); played to 11.7 s, as his last press begins, still overhead as the video ends (as 54k-i's overhead squat that ends rising).",
   },
   {
     file: "movement-points/strict_press_barbell_2",
@@ -1267,6 +1278,13 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     view: "side",
     reps: 1,
     sets: true,
+    under: {
+      "calf-raise": {
+        told:
+          "54k-ii: at the top of her press she comes up onto her toes, and under the phone's chip gap the calf raise reads that rise " +
+          "short and tells it \"Rise higher onto your toes to count.\"; never counted, and as filmed told nothing.",
+      },
+    },
     sha256: "2ed5deb8bf9c3d830df5468ba42b999af8438e82c1ad19e0c8c6cbca0550cd70",
     seen: "2026-12-08 (54k-ii), Dumbbell Strict Shoulder Press1, its side-on take to 3.1 s, as the picture begins to fade into the next take (Kd's side clip's source); 16 frames drawn with the model's points: the one woman side on. The dumbbells at her shoulders at the start; one press (the top at 0.7 to 1.9 s) back to her shoulders by 2.1 s, and a second begun as the fade begins.",
   },
@@ -1330,6 +1348,12 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     told:
       "54k-ii: a push press's dip is a quarter squat, her knees bent to 120 degrees side on: the squat tells it \"Go lower to count.\" " +
       "and counts nothing, as it would a quarter squat.",
+    phoneOpen: {
+      why:
+        "54k-ii: the squat tells her dip \"Go lower to count.\" on both, the laptop by its depth and the phone by its knees, the same " +
+        "words by two of the squat's rules; neither counts it.",
+      differences: ["the laptop says 4.8 s short (depth), the phone 4.8 s short (knees bent)"],
+    },
   },
   {
     ...other("movement-points/push_press_barbell_5", "man, shirtless, dark room", "front", "2026-12-08 (54k-ii), Kd's Barbell Push Press5: the shirtless man of the strict press, facing the phone, a dip of the knees before each of three presses."),
