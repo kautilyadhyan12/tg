@@ -161,19 +161,21 @@ jobs:
           xcrun simctl io "$DEVICE" screenshot "$OUT/opening.png"
           if ! kill -0 "$pid" 2>/dev/null; then echo "The app closed by itself within 30 s of opening."; exit 1; fi
           echo "The app is open after 30 s."
-          # -34018: the app may not use the phone's key store, where it keeps a person's sign-in.
+          # -34018: the app may not use the phone's key store, where it keeps a person's sign-in. Only the opened app's own
+          # lines: the trial's launch just before it would otherwise answer for it.
           xcrun simctl spawn "$DEVICE" log show --last 2m --style compact \
-            --predicate "process == \"$EXECUTABLE\"" > "$OUT/opening.log" 2>&1 || true
+            --predicate "processID == $pid" > "$OUT/opening.log" 2>&1 || true
           if ! grep -q "SecItem" "$OUT/opening.log"; then echo "The opening's log shows no use of the key store: nothing to judge."; exit 1; fi
           if grep -q -- "-34018" "$OUT/opening.log"; then echo "The app cannot use the key store in this build (-34018)."; exit 1; fi
-          echo "No key store error at opening."
+          echo "No key store error at opening: $(grep -c "SecItem" "$OUT/opening.log") key store calls, $(wc -l < "$OUT/opening.log") lines."
 
       - name: the app's own log
         if: ${{ always() && env.DEVICE != '' }}
         run: |
           xcrun simctl spawn "$DEVICE" log show --last 10m --style compact \
             --predicate "process == \"$EXECUTABLE\"" > "$OUT/app.log" 2>&1 || true
-          cp ~/Library/Logs/DiagnosticReports/*.ips "$OUT/" 2>/dev/null || true
+          # The app's own crash reports alone: the download is public, and the Mac keeps every process's.
+          cp ~/Library/Logs/DiagnosticReports/"$EXECUTABLE"-*.ips "$OUT/" 2>/dev/null || true
           wc -l "$OUT/app.log"
 
       - name: keep the picture, the trial and the logs

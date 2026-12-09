@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { setting } from "./iphoneSetting";
+import { insideTheIphoneCheck, setting } from "./iphoneSetting";
 import { IPHONE_ASKS, configFor, copyFor, storeConfig } from "../app.config";
 
 // What an iPhone shows under its question before KWAZO may use the camera, location, motion, Bluetooth and photos
@@ -140,6 +140,12 @@ describe("the pose library's hidden copy of Google's download helper", () => {
 const DEVELOPMENT_ONLY = ["NSLocalNetworkUsageDescription"];
 
 const built = setting("IPHONE_INFO_PLIST");
+
+// Inside the iPhone check this half is never skipped: a setting renamed on one side would otherwise leave the check green
+// without judging anything.
+it.runIf(insideTheIphoneCheck)("is handed its file by the iPhone check (IPHONE_INFO_PLIST)", () => {
+  expect(built).toBeDefined();
+});
 
 describe.runIf(built !== undefined)("the app the iPhone check built", () => {
   it("asks in KWAZO's sentences alone", () => {

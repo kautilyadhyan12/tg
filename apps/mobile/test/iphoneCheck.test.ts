@@ -38,6 +38,17 @@ describe("the iPhone check prints nothing private (the worst thing)", () => {
     expect(code(workflow)).not.toMatch(/\b(printenv|env\s*$|set -x|export -p)\b/m);
   });
 
+  it("keeps in its public download only the files it names, and only the app's own crash reports", () => {
+    const kept = [...code(workflow).matchAll(/"\$OUT\/([^"]+)"/g)].map((m) => m[1]);
+    expect(new Set(kept)).toEqual(new Set(["Info.json", "xcodebuild.log", "pose-trial.json", "opening.png", "opening.log", "app.log"]));
+    expect(code(workflow)).toContain('DiagnosticReports/"$EXECUTABLE"-*.ips "$OUT/"');
+    expect(code(workflow)).toMatch(/upload-artifact@v4\n\s+with:\n\s+name: iphone-check\n\s+path: iphone-check\//);
+  });
+
+  it("judges the opening by the opened app's own log lines, not the trial's before it", () => {
+    expect(code(workflow)).toContain('--predicate "processID == $pid" > "$OUT/opening.log"');
+  });
+
   it("builds a folder's copy, which talks to a laptop's server and never to the real one", () => {
     expect(code(workflow)).toMatch(/echo feature2 > \.copy/);
     expect(code(workflow)).not.toMatch(/KWAZO_BUILD|PHONE_SERVER|PHONE_WEBSITE/);
@@ -49,6 +60,12 @@ describe("what the iPhone check runs", () => {
     for (const path of ["apps/mobile/**", "packages/shared/**", "packages/movement/**", "patches/**", "pnpm-lock.yaml", ".github/workflows/iphone.yml"]) {
       expect(workflow.match(new RegExp(`- "${path.replace(/[.*]/g, (c) => `\\${c}`)}"`, "g"))).toHaveLength(2);
     }
+  });
+
+  it("hands the built app and the iPhone's reading to the very tests that judge them", () => {
+    expect(code(workflow)).toContain('IPHONE_INFO_PLIST="$OUT/Info.json" pnpm exec vitest run test/iphoneAsks.test.ts');
+    expect(code(workflow)).toContain('IPHONE_POSE_TRIAL="$OUT/pose-trial.json" pnpm exec vitest run test/poseTrial.test.ts');
+    expect(workflow).toMatch(/^name: iPhone$/m);
   });
 
   it("downloads the phone's own pose model, checked by its size and SHA-256", () => {
@@ -76,8 +93,11 @@ describe("the app people install holds none of the trial", () => {
     expect(podspec.replace(gated?.[0] ?? "", "")).not.toContain("MediaPipe");
   });
 
-  it("compiles the library's code only under KWAZO_POSE_TRIAL, so a build without it starts nothing", () => {
-    const outside = swift.replace(/#if KWAZO_POSE_TRIAL\n[\s\S]*?#endif\n/g, "");
+  it("compiles the library's code only under KWAZO_POSE_TRIAL, and only for the simulator, so no iPhone can start it", () => {
+    const gates = swift.match(/^\s*#if .*$/gm) ?? [];
+    expect(gates.length).toBeGreaterThanOrEqual(3);
+    for (const gate of gates) expect(gate.trim()).toBe("#if KWAZO_POSE_TRIAL && targetEnvironment(simulator)");
+    const outside = swift.replace(/#if KWAZO_POSE_TRIAL && targetEnvironment\(simulator\)\n[\s\S]*?#endif\n/g, "");
     expect(outside).not.toMatch(/MediaPipe|PoseTrial\.|AVFoundation/);
     expect(outside).toContain("return true");
   });

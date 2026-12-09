@@ -3,8 +3,10 @@
 // (libMediaPipeTasksCommon_*_graph.a: GTMSessionFetcher.o, GTMSessionFetcherService.o, GTMSessionUploadFetcher.o).
 // Google's sign-in package brings the helper too, at the version it is built for (5.3.1 on 2026-12-08), so the iPhone
 // app was refused at its last step: "ld: 199 duplicate symbols" (the iPhone check's second run, 2026-12-08). This takes
-// the pose library's copy out when the packages are fetched, so the app holds one, sign-in's own; the pose library
-// reads its model from a file and never downloads with it, which the iPhone check's pose trial proves at every change.
+// the pose library's copy out when the packages are fetched, so the app holds one, sign-in's own. The pose library reads
+// its model from a file; it uses the helper only to send Google its usage report (seen in the check's third run), which
+// 41g stops before the library reaches anybody's iPhone. The check's pose trial proves at every change that the library
+// still reads its clip on sign-in's copy.
 // Only where both are in the build: a build without the pose library, or without sign-in's helper, is left as it is.
 const { withPodfile } = require("expo/config-plugins");
 

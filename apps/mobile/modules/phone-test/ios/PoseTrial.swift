@@ -2,10 +2,11 @@
 // way the laptop's points.py reads it (the clip's own frames in order, its own times, one person, the three limits at
 // 0.5), and writes every frame's 33 points to a file the check compares with the laptop's
 // (apps/mobile/test/poseTrial.test.ts). Started only with the launch argument -kwazoPoseTrial, in a build made with
-// KWAZO_POSE_TRIAL=1 (PhoneTest.podspec); the clip and the model are put in the app's Documents by the check first.
+// KWAZO_POSE_TRIAL=1 (PhoneTest.podspec), and only in Apple's simulator, so no build for a real iPhone can start it even
+// if that setting were ever carried there. The clip and the model are put in the app's Documents by the check first.
 import ExpoModulesCore
 import UIKit
-#if KWAZO_POSE_TRIAL
+#if KWAZO_POSE_TRIAL && targetEnvironment(simulator)
 import AVFoundation
 import MediaPipeTasksVision
 #endif
@@ -16,7 +17,7 @@ public class PoseTrialAppDelegate: ExpoAppDelegateSubscriber {
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
-    #if KWAZO_POSE_TRIAL
+    #if KWAZO_POSE_TRIAL && targetEnvironment(simulator)
     if ProcessInfo.processInfo.arguments.contains(PoseTrial.argument) {
       DispatchQueue.global(qos: .userInitiated).async { PoseTrial.run() }
     }
@@ -25,7 +26,7 @@ public class PoseTrialAppDelegate: ExpoAppDelegateSubscriber {
   }
 }
 
-#if KWAZO_POSE_TRIAL
+#if KWAZO_POSE_TRIAL && targetEnvironment(simulator)
 enum PoseTrial {
   static let argument = "-kwazoPoseTrial"
   static let library = "MediaPipeTasksVision 1.0.0"

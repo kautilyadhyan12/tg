@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { setting } from "./iphoneSetting";
+import { insideTheIphoneCheck, setting } from "./iphoneSetting";
 import { IPHONE_LIBRARY, MEAN_LIMIT, WORST_LIMIT, judgeTrial, type LaptopReading } from "./poseTrial";
 
 // The iPhone check's pose trial (ROADMAP Stage 5 41a). The judging is tested here, on the laptop and on every push;
@@ -109,6 +109,12 @@ describe("judging the iPhone's reading", () => {
 });
 
 const fromTheIphone = setting("IPHONE_POSE_TRIAL");
+
+// Inside the iPhone check this half is never skipped: a setting renamed on one side would otherwise leave the check green
+// without judging anything.
+it.runIf(insideTheIphoneCheck)("is handed its file by the iPhone check (IPHONE_POSE_TRIAL)", () => {
+  expect(fromTheIphone).toBeDefined();
+});
 
 describe.runIf(fromTheIphone !== undefined)("the iPhone's own reading, in Apple's simulator", () => {
   it("agrees with the laptop's", () => {
