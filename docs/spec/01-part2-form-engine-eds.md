@@ -3629,9 +3629,11 @@ the straighter knee within 45 degrees of straight (the women 141 at the least), 
 above the floor. The knee's and the thigh's were added for two traps found on the way: a facing squat's bottom reads the ankles 0.18
 of a leg apart (its straighter knee 121 at most), a kettlebell push press's dip 0.19 to 0.24 apart with one knee at 137 (its thighs 5
 to 16 apart), and standing up from either was a step-up. **All the way up** is a new reading, a share (`share` in the movement's
-file): the rise as a share of how far apart the ankles stood in the start position, read as the start position reads them (both
-readings), so a low step and a high bench are each all the way up at 1; the line is three quarters of 1, the share every count line
-takes of its shallowest rep (fitted from the two women it would be 0.81, and 0.81 to 0.97 with one left out); "Stand all the way up on
+file): the rise as a share of how far apart the ankles stood in the start position, read where the rise is read (the picture's
+reading where it gives one, else the 3D reading; round one found the smaller of the two let a climb half way up count, the second
+woman's box reading in 3D at 0.53 to 0.89 of the picture's), so a low step and a high bench are each all the way up at 1; the line
+is three quarters of 1, the share every count line takes of its shallowest rep (the women's shallowest 0.87; fitted from the two it
+would be 0.65, and 0.65 to 0.97 with one left out); "Stand all the way up on
 the box to count." from three quarters of that. "Depth" 0.11, the least that allows on the lowest box, is the line a rep starts at (half
 of it) and comes back by. At the top the trunk within 20 degrees of upright ("chest up"), and the feet within a metre of where they
 stood, where the camera sees them ("feet stay by the box"; a trailing foot moved 0.62 m at most; a walk to the phone and back further).

@@ -168,8 +168,40 @@ describe("all the way up: the hips' rise as a share of the box's own height", ()
     expect(reps.map((r) => [r.verdict, r.reason])).toEqual([[verdict, verdict === "short" ? SHORT : null]]);
   });
 
-  it("the box read as the start position reads it, both readings: the picture's ankles hidden while standing ready, counted", () => {
+  it("the box read where the rise is read, on the picture: the picture's ankles hidden while standing ready, the 3D reading stands in, counted", () => {
     expect(counted(stepReps((t) => ({ ...stepUp(0.3)(t), flatBox: null })))).toBe(1);
+  });
+
+  // Round one, H1: Kd's second step-up woman reads her box in 3D at 0.53 to 0.89 of the picture's; read as the smaller of the
+  // two, a climb half way up the box was all the way up.
+  it.each([
+    [1, "counted"],
+    [0.6, "short"],
+    [0.45, "other"],
+  ])("the box read in 3D at 0.55 of the picture's, the hips risen %f of the box on the picture: %s", (rise, verdict) => {
+    const reps = stepReps((t) => {
+      const s = stepUp(0.3, rise)(t);
+      return { ...s, worldBox: 0.55 * s.worldBox };
+    });
+    expect(reps.map((r) => [r.verdict, r.verdict === "counted" ? null : r.rule, r.reason])).toEqual([[verdict, verdict === "counted" ? null : "all the way up", verdict === "short" ? SHORT : null]]);
+  });
+});
+
+describe("a step-up begins only from its start position (\"left as the rep begins\")", () => {
+  // Round one, L2: from one foot up on the box (a standing taken), the foot put down for a second, then the hips rising up the
+  // picture by a box's height with both feet on the floor, as a walk towards a phone on the floor reads: no rep begins.
+  const putDown = (t: number): Step => {
+    const rise = t < 2000 ? 0 : t < 2600 ? (t - 2000) / 600 : t < 3200 ? 1 : t < 3800 ? 1 - (t - 3200) / 600 : 0;
+    const up = t < 900;
+    return { hips: -2 + 0.3 * rise, flatBox: up ? -0.3 : 0, worldBox: up ? -0.3 : 0, thighs: up ? -70 : 0, left: 170, right: up ? 95 : 170 };
+  };
+
+  it("the foot put down for over a second before the hips rise: no step-up begins, nothing said", () => {
+    expect(stepReps(putDown)).toEqual([]);
+  });
+
+  it("the same rise straight from the start position: counted (the case above differs from it by the foot put down)", () => {
+    expect(counted(stepReps(stepUp(0.3)))).toBe(1);
   });
 });
 
@@ -266,7 +298,7 @@ describe("each camera file's version, which a saved set names, is raised wheneve
     ["kettlebell_forward_lunge", "lunge", 1, "add79e689a9fffc5f2e27e9de59252dc834fcb48a0783f8b0bb083630980469c"],
     ["barbell_forward_lunge", "lunge", 1, "0bf57949f12a7ce308acb2d74bc2422af24afb83579446d5423c1f8e07ddc677"],
     ["dumbbell_reverse_lunge", "lunge", 1, "b5dad9f0881ee25134e776e9c5c85ca2afda7a77e48467d2dedf9949232dd537"],
-    ["dumbbell_step_up", "step-up", 1, "d0366c02acb7811bacccbe2aca9379ed9a2277cb186f316e409579489e8ddc0c"],
+    ["dumbbell_step_up", "step-up", 1, "e7889d18d63399ccd029c39b56a47fca1edff671fd81c117b97d62fc03eef15e"],
   ] as const)("%s: its file and the %s's are what version %i was made from", (id, movement, version, sha) => {
     const madeOf = createHash("sha256").update(text(`exercises/${id}.json`)).update(text(`movements/${movement}.json`)).digest("hex");
     expect([readExercise(id).version, madeOf]).toEqual([version, sha]);

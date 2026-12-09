@@ -556,9 +556,10 @@ interface Standing {
   /** Which way the person faced the phone, the middle of the moment (`facing.ts`); null where not known. */
   readonly facing: number | null;
   /** For each height a share of the drive is read against (`Movement` "share"), how far apart it stood, either way, the middle
-   *  of the moment: read as standing ready reads it ("apart", both readings seeing the sides differ), so a box the start
-   *  position saw is always there to measure a step-up against (on the picture alone, under eight pictures a second, shaken
-   *  points or a phone tilted 15 degrees, Kd's second step-up woman's box went unread and her step-up was unseen). */
+   *  of the moment: read where the rise is read, on the picture where the picture gives it, else in 3D. Never the smaller of
+   *  the two (round one, H1): Kd's second step-up woman reads her box in 3D at 0.53 to 0.89 of the picture's, and against
+   *  that a climb half way up the box read as all the way up. Not the picture's alone either: under eight pictures a second,
+   *  shaken points or a phone tilted 15 degrees her box went unread there, and her step-up was unseen. */
   readonly apart: ReadonlyMap<string, number>;
 }
 
@@ -1327,8 +1328,8 @@ export class MovementMatcher {
       if (rule.read.kind !== "share") continue;
       const of = rule.read.of;
       const m = median(frames.flatMap((f) => {
-        const v = readPosition({ kind: "apart", measure: of }, f.measured);
-        return v === null ? [] : [v];
+        const v = either(readingOf(f.measured, of));
+        return v === null ? [] : [Math.abs(v)];
       }));
       if (m !== null) apart.set(of, m);
     }
