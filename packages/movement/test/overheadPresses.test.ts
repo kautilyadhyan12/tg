@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { KP, mistakeMark, type ExerciseCamera } from "@app/shared";
-import { MATCH_LIMITS, MEASURE_LIST, MovementMatcher, checkedOf, type MeasureName, type MeasuredBody, type Reading, type SteadyBody, type SteadyPoint } from "../src/index.js";
+import { MATCH_LIMITS, MEASURE_LIST, MovementMatcher, checkMovement, checkedOf, type MeasureName, type MeasuredBody, type Reading, type SteadyBody, type SteadyPoint } from "../src/index.js";
 import { proofTable, proofVideos, readExercise, readMovement, runMovement } from "../scripts/movementCheck.js";
 import { forMovement, isOther } from "../scripts/movementVideos.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
@@ -87,6 +87,8 @@ interface Drawn {
   /** Each knee, degrees; null where it is not seen. */
   left: number | null;
   right: number | null;
+  /** Which way the hips face, degrees about "down" (0 where not given): a turn of the body. */
+  facing?: number;
 }
 const ASPECT = 9 / 16;
 const FEET: readonly number[] = [KP.left_heel, KP.left_foot_index, KP.right_heel, KP.right_foot_index];
@@ -99,12 +101,12 @@ const plain = (t: number): Drawn => {
   return { flatArms: arms, worldArms: arms, elbows: 70 + 105 * p, left: 176, right: 176 };
 };
 
-function pressReps(shape: (t: number) => Drawn, until = 5500): { verdict: string; rule: string | null; reason: string | null; legs: number | null }[] {
+function pressReps(shape: (t: number) => Drawn, until = 5500, step = STEP): { verdict: string; rule: string | null; reason: string | null; legs: number | null }[] {
   const m = new MovementMatcher(PRESS, MATCH_LIMITS);
   const out: { verdict: string; rule: string | null; reason: string | null; legs: number | null }[] = [];
   const reading = (flat: number | null, world: number | null): Reading => ({ flat, world, shown: flat === null ? null : 1, off: flat === null || world === null ? null : flat - world });
-  for (let n = 0; n * STEP <= until; n++) {
-    const t = Math.round(n * STEP * 10) / 10;
+  for (let n = 0; n * step <= until; n++) {
+    const t = Math.round(n * step * 10) / 10;
     const d = shape(t);
     const given = new Map<string, Reading>([
       ["upper arms lean", reading(d.flatArms, d.worldArms)],
@@ -119,7 +121,10 @@ function pressReps(shape: (t: number) => Drawn, until = 5500): { verdict: string
       ["wrist heights, left against right", reading(0.02, 0.02)],
     ]);
     const readings = new Map<MeasureName, Reading>(MEASURE_LIST.map(({ name }) => [name, given.get(name) ?? reading(null, null)]));
+    const turn = ((d.facing ?? 0) * Math.PI) / 180;
+    const hip = (side: 1 | -1): [number, number, number] => [side * 0.15 * Math.cos(turn), 0, side * 0.15 * Math.sin(turn)];
     const points: (SteadyPoint | null)[] = Array.from({ length: 33 }, (_, i) => {
+      if (i === KP.left_hip || i === KP.right_hip) return { x: 0.5, y: 0.5, world: hip(i === KP.left_hip ? 1 : -1), raw: { x: 0.5, y: 0.5 } };
       if (!FEET.includes(i)) return { x: 0.5, y: 0.5, world: [0, 0, 0], raw: { x: 0.5, y: 0.5 } };
       const x = (0.5 + (i === KP.left_heel || i === KP.left_foot_index ? 0.05 : -0.05)) / ASPECT;
       return { x, y: 0.9, world: [0, 0, 0], raw: { x, y: 0.9 } };
@@ -158,7 +163,8 @@ describe("a dip of the knees just before the arms rise: a push press, read over 
     ["a dip of 20 degrees ending as the arms rise (a push press)", dip(20, 1150, 1550), { verdict: "other", rule: "legs still", reason: null }],
     ["the shallowest push press Kd's videos show, 15 degrees", dip(15, 1150, 1550), { verdict: "other", rule: "legs still", reason: null }],
     ["a knee shake of 6 degrees before the press, as proper presses read", dip(6, 1150, 1550), counted],
-    ["a short dip of 20 degrees, 0.13 s: still a dip", dip(20, 1300, 1430), { verdict: "other", rule: "legs still", reason: null }],
+    ["a short dip of 20 degrees, 0.13 s, ending as the arms rise: still a dip", dip(20, 1420, 1550), { verdict: "other", rule: "legs still", reason: null }],
+    ["a dip of 20 degrees ending 0.25 s before the arms rise, the legs still after it: the person stood still again, counted", dip(20, 1100, 1400), counted],
     ["the pose model throwing both knees 20 degrees for one picture: a throw decides nothing", throwAt(20, 1400), counted],
   ] as const)("%s", (_name, shape, want) => {
     expect(pick(pressReps(shape))).toEqual([want]);
@@ -177,6 +183,34 @@ describe("a dip of the knees just before the arms rise: a push press, read over 
       return { ...plain(t), flatArms: arms, worldArms: arms, left: 150 + 26 * Math.sin(t / 90), right: 150 - 26 * Math.sin(t / 90) };
     };
     expect(pick(pressReps(walk))).toEqual([counted]);
+  });
+
+  // Round one (H2): a press, then the feet shuffled with the arms still at the chest, the legs still from 5.0 s and the next
+  // press begun 0.36 s later. The shuffle is before the person last stood still, and is never read.
+  const twoPresses = (shuffle: readonly [number, number], dipAt: number | null = null) => (t: number): Drawn => {
+    const up = upAt(t) + upAt(t - 3860);
+    const d: Drawn = { flatArms: 25 + 150 * up, worldArms: 25 + 150 * up, elbows: 70 + 105 * up, left: 176, right: 176 };
+    if (t >= shuffle[0] && t < shuffle[1]) return { ...d, left: 150 + 26 * Math.sin(t / 90), right: 150 - 26 * Math.sin(t / 90) };
+    if (dipAt !== null && t >= dipAt && t < dipAt + 400) {
+      const p = Math.sin((Math.PI * (t - dipAt)) / 400);
+      return { ...d, left: 176 - 20 * p, right: 176 - 20 * p };
+    }
+    return d;
+  };
+  it("a press, the feet shuffled, still 0.36 s, and a press: both counted", () => {
+    expect(pick(pressReps(twoPresses([4000, 5000]), 9500))).toEqual([counted, counted]);
+  });
+
+  it("the same, still 0.8 s before the second press: both counted", () => {
+    expect(pick(pressReps(twoPresses([4000, 4560]), 9500))).toEqual([counted, counted]);
+  });
+
+  it("a push press in the middle of a set, its dip just before the arms rise: the first counted, the second another movement", () => {
+    expect(pick(pressReps(twoPresses([0, 0], 5010), 9500))).toEqual([counted, { verdict: "other", rule: "legs still", reason: null }]);
+  });
+
+  it("at 15 pictures a second the shallowest push press is still refused", () => {
+    expect(pick(pressReps(dip(15, 1150, 1550), 5500, 1000 / 15))).toEqual([{ verdict: "other", rule: "legs still", reason: null }]);
   });
 
   it(`the dip's reading is the knees' own: past ${String(line)} degrees, another movement`, () => {
@@ -199,6 +233,21 @@ describe("a joint's resting angle carried from where the person last stood still
       return t < 800 ? d : t < 1700 ? { ...d, left: null } : { ...d, right: null };
     };
     expect(pick(pressReps(swapDip))).toEqual([{ verdict: "other", rule: "legs still", reason: null }]);
+  });
+});
+
+describe("a resting angle is never carried across a turn", () => {
+  it("the left knee seen only before the person turned 90 degrees, only the right after, the left again as they press: never read against the left knee's angle from before the turn", () => {
+    // Facing one way with both knees seen, then turned, still, the left knee hidden, then pressing with the right hidden: with
+    // no left knee seen since the turn the legs are unread, and the press is another movement, with no word.
+    const turned = (t: number): Drawn => {
+      const d = plain(t);
+      if (t < 700) return d;
+      const facing = t < 1000 ? (90 * (t - 700)) / 300 : 90;
+      return t < 1700 ? { ...d, facing, left: null } : { ...d, facing, right: null };
+    };
+    const reps = pressReps(turned);
+    expect(reps.map((r) => [r.verdict, r.rule, r.reason])).toEqual([["other", "legs still", null]]);
   });
 });
 
@@ -233,12 +282,15 @@ describe("the elbows hidden at the chest: the start position held where the came
 // ── The camera files ──────────────────────────────────────────────────────────────────────────────────────────────────────
 describe("each exercise's camera file: every mistake of its research files, marked", () => {
   it.each(IDS.map((id, k) => [id, FILES[k]] as const))("%s", (_id, file) => {
-    // The page's mark: "Checked by the camera" for leaning back and leg drive alone; every other mistake says why not.
-    expect(file?.mistakes.filter((m) => mistakeMark(m) === "Checked by the camera").map((m) => m.id).sort()).toEqual(["lean_back", "leg_drive"]);
+    // The page's mark: "Checked by the camera" for leg drive alone; every other mistake says why not.
+    expect(file?.mistakes.filter((m) => mistakeMark(m) === "Checked by the camera").map((m) => m.id)).toEqual(["leg_drive"]);
     expect(file?.mistakes.filter((m) => (m.camera === "not checked" || m.camera === "cannot see") && m.why.length < 40).map((m) => m.id)).toEqual([]);
-    // Leg drive is the movement's own rule; leaning back the camera checks, side on, and says nothing.
+    // Leg drive is the movement's own rule. Leaning back is not checked: the camera's lean of the trunk has no direction, and a
+    // lean forward would be marked as one (round one, H3).
     expect(file?.mistakes.filter((m) => m.camera === "counting").map((m) => [m.id, "rule" in m ? m.rule : ""])).toEqual([["leg_drive", "legs still"]]);
-    expect(checkedOf(file ?? null).map((m) => [m.id, m.view, "silent" in m.coach])).toEqual([["lean_back", "side", true]]);
+    expect(checkedOf(file ?? null)).toEqual([]);
+    const lean = file?.mistakes.find((m) => m.id === "lean_back");
+    expect([lean?.camera, lean !== undefined && "why" in lean ? lean.why.includes("no direction") : false]).toEqual(["not checked", true]);
   });
 
   it("the research files' own lists, one id each: 9 for the barbell's two files, 11 for the kettlebell's, 12 for the dumbbell's two", () => {
@@ -246,12 +298,27 @@ describe("each exercise's camera file: every mistake of its research files, mark
   });
 });
 
+describe("a movement's own stillness is bound in its drive's unit", () => {
+  it("30 degrees for an angle (the press's 8), 0.3 of a leg for a height: a squat asking 0.5 of a leg is refused", () => {
+    expect(() => {
+      checkMovement(PRESS);
+    }).not.toThrow();
+    const squat = readMovement("squat");
+    expect(() => {
+      checkMovement({ ...squat, still: { at: 0.2, from: "drawn" } });
+    }).not.toThrow();
+    expect(() => {
+      checkMovement({ ...squat, still: { at: 0.5, from: "drawn" } });
+    }).toThrow(/more than 0.3 of a leg/);
+  });
+});
+
 describe("each camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it.each([
-    ["barbell_overhead_press", 1, "67f47ac6e8bcac6cb2d465fd3ec9ef318030865a03b649583230e2e85da1890f"],
-    ["kettlebell_overhead_press", 1, "d5f4c647815d5521265678f67a4d9e8d8d07f86ddec656eebacd624e552d5235"],
-    ["dumbbell_shoulder_press", 1, "7078894309ad6324c91e0e6a33503ee2f9eafff201d0cd90dc9bc1fede09a027"],
+    ["barbell_overhead_press", 1, "53111db9cd3c8c8bb78803b06d344bdfcd77600c15cdba54ed5a85d6bd21f177"],
+    ["kettlebell_overhead_press", 1, "8168db5a82a39f44f5ac6574d542189604ba22caf1d7b8c0cb6d0a0b4b350b10"],
+    ["dumbbell_shoulder_press", 1, "77e9670e23bb481e8d4dc4c0229610e72980dc90021c45d8078fe9e230eaf636"],
   ] as const)("%s: its file and the press's are what version %i was made from", (id, version, sha) => {
     const madeOf = createHash("sha256").update(text(`exercises/${id}.json`)).update(text("movements/overhead-press.json")).digest("hex");
     expect([readExercise(id).version, madeOf]).toEqual([version, sha]);

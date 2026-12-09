@@ -3564,7 +3564,8 @@ the phone counted 2 of 2, his barbell strict presses side on counted 0, and a ha
 - **A push press dips its knees before the arms rise**: on 12 dips (his push presses, the push jerk and two kettlebell presses driven
   from the legs) the knees are bent deepest 0 to 0.33 s before the arms pass half way to a rep, where the rep begins. "Legs still"
   now reads the half second before each rep too (`before`, 500 ms, a change over the whole rep only; never from before the person
-  was first found standing still), the middle over 0.1 s (at 8 pictures a second the middle of a 0.2 s break read the facing push
+  was first found standing still, nor from before the legs' last still moment, 0.2 s within 3 degrees: round one, a member who
+  shuffled their feet, stood still and pressed had that press refused), the middle over 0.1 s (at 8 pictures a second the middle of a 0.2 s break read the facing push
   press's first dip 7.1 degrees, 14.5 as filmed; at 30 a second it is still the middle of three, so one picture's throw decides
   nothing); knees unseen there longer than a break leave the rule unseen (a passer-by hid that dip, and it counted). Its line is
   set from the people, **10 degrees** (furthest proper press 8.76; 54d's 20, set by hand from the squat's quarter squat, let the
@@ -3578,7 +3579,7 @@ the phone counted 2 of 2, his barbell strict presses side on counted 0, and a ha
   standing still again), and where the person stands is read in 3D only while every condition of standing ready is read: read in
   3D at the top, the side-on woman's first lowering from overhead counted a press, her near hand hidden.
 - **The elbows at the chest checked where seen** (`seen` "when-seen" on a ready condition): side on, a barbell's plate hides the
-  near hand. **The press's own stillness** (`still`, 8 degrees): proper pressers' arms move 0.1 to 7.1 degrees in their stillest
+  near hand. **The press's own stillness** (`still`, 8 degrees; a height's is never more than 0.3 of a leg): proper pressers' arms move 0.1 to 7.1 degrees in their stillest
   0.2 s at the chest (26 rests), and the shared 3 refused the first press of three of them.
 - "Arms straight" stays **131** by hand (from the people 119, and there a kettlebell halo's bent arms, 112, and the Smith calf raise's
   hands at its bar, 113, would be told to straighten them; proper lockouts read 134.3 to 177.7, 29 presses); "hands level"
@@ -3592,10 +3593,10 @@ other movement too. Under every replay that must hold the 29 judged sets count b
 facing push press at 8 pictures a second (its first dip read 7.6, under the line: 1 of 2 refused) and a facing dumbbell take with
 pictures dropped unevenly (never still at the start, 0 of 1); from a phone on the floor (shown) every one counts. The small model's
 gap (the app does not use it) loses most presses to "legs still". Under the squat two push presses' dips, quarter squats, are told
-"Go lower to count." (`told`, as the kettlebell push press's). **What the camera checks:** leaning back, side on, on all four presses,
-at **11 degrees** (the strict press's research file, "ideally under about 5-10", moved by the camera's own room; proper presses lean
-up to 6.7), marked in the rep's form score and never spoken; leg drive, by "legs still". **What it does not, measured or seen (each
-on its page):** flared elbows (Kd's own proper dumbbell presses press with the elbows out), the soft lockout, the weight's path, the
+"Go lower to count." (`told`, as the kettlebell push press's). **What the camera checks:** leg drive, by "legs still". **What it
+does not, measured or seen (each on its page):** leaning back (the camera's lean of the trunk has no direction, and side on a lean
+forward at the top would be marked as one, round one; proper presses lean up to 6.7 degrees, the strict press's research file asks
+under about 5 to 10), flared elbows (Kd's own proper dumbbell presses press with the elbows out), the soft lockout, the weight's path, the
 grip, the head, shrugging, the wrists, dropping, rushing, the weight and the core. The kettlebell press counts both arms together,
 never one arm (no video of one). Try the camera has the three new presses (seen on Kd's phone in its own shape, an opened fold, a
 small phone and the largest text; the Barbell Overhead Press's camera opens and plays its how-to). Under the calf raise two

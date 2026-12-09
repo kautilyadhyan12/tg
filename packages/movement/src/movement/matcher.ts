@@ -452,6 +452,8 @@ export function checkMovement(movement: Movement): void {
       return [];
     }),
     ...(movement.side === undefined || isLeftAgainstRight(movement.side.measure) ? [] : [`its side is told by ${movement.side.measure}, not left against right`]),
+    // Its own stillness in the drive's own unit: at most 30 degrees for an angle (the schema's bound), 0.3 of a leg for a height.
+    ...(movement.still !== undefined && isHeight(movement.drive.measure) && movement.still.at > STILL_HEIGHT_MOST ? [`its stillness, ${String(movement.still.at)}, is more than ${String(STILL_HEIGHT_MOST)} of a leg`] : []),
   ];
   if (wrong.length > 0) throw new Error(`${movement.name}: ${wrong.join("; ")}.`);
 }
@@ -521,6 +523,9 @@ function mean(values: readonly (number | null)[]): number | null {
   const seen = values.filter((v): v is number => v !== null);
   return seen.length === 0 ? null : seen.reduce((a, b) => a + b, 0) / seen.length;
 }
+
+/** The most a height drive's own stillness may be, legs (`Movement.still`; an angle's is bound by the schema, 30 degrees). */
+const STILL_HEIGHT_MOST = 0.3;
 
 /** How long a reading of the moment before a rep is taken over, ms (`changeBefore`). */
 const DIP_HELD = 100;
@@ -1572,8 +1577,8 @@ export class MovementMatcher {
   private changeBefore(rule: MovementRule, rep: Rep, span: number): number | "unseen" | null {
     const before = rule.before;
     if (before === undefined || rule.read.kind !== "change") return null;
-    const from = Math.max(rep.leadFrom, rep.start - before);
     const names = rule.read.measures;
+    const from = this.lastStill(rep, names, Math.max(rep.leadFrom, rep.start - before));
     const read = rep.lead.flatMap((x) => {
       if (x.t < from) return [];
       const moved = names.flatMap((n) => {
@@ -1591,6 +1596,32 @@ export class MovementMatcher {
     // filmed. At 30 pictures a second it is still the middle of three, so one picture's throw decides nothing.
     const held = Math.min(span, DIP_HELD);
     return Math.max(...read.map((r) => median(read.filter((x) => x.t > r.t - held && x.t <= r.t).map((x) => x.v)) ?? r.v));
+  }
+
+  /**
+   * Where a moment before a rep begins: `from`, or later, the start of the last still moment of these measures before the
+   * rep (each read all through it within `stillAngle` over `stillFor`), so that what the legs did before the person last stood still is never
+   * read (round one: a member who shuffled their feet, stood still 0.2 s and pressed had that proper press refused). A push
+   * press's dip runs on until the arms rise, so the last still moment is the one before it, and the dip is read.
+   */
+  private lastStill(rep: Rep, names: readonly string[], from: number): number {
+    const L = this.limits;
+    const frames = rep.lead.filter((x) => x.t >= from);
+    let last = from;
+    for (const head of frames) {
+      if (rep.start - head.t < L.stillFor) break;
+      const span = frames.filter((x) => x.t >= head.t && x.t <= head.t + L.stillFor);
+      // The measures read in every picture of it (side on, the far knee is hidden), at least one, each still.
+      const read = names.filter((n) => span.every((x) => x.heights.has(n)));
+      const still =
+        read.length > 0 &&
+        read.every((n) => {
+          const seen = span.map((x) => x.heights.get(n) ?? 0);
+          return Math.max(...seen) - Math.min(...seen) <= L.stillAngle;
+        });
+      if (still) last = head.t;
+    }
+    return last;
   }
 
   /** Where the feet stand once the person is back up (54w): the middle, over the rep's moment after, of how far every foot

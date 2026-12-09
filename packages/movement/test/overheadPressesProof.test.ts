@@ -35,7 +35,7 @@ const made = (reps: readonly { verdict: string; form: readonly { mistake: string
 /** The reps each loses under a replay: only ever the one a passer-by hides, which is then another movement or unseen, and
  *  silent. */
 const LOST: Record<(typeof PLACES)[number]["label"], string[]> = {
-  fresh_overhead_press_barbell: ["passer-by 2", "passer-by at the bottom 2"],
+  fresh_overhead_press_barbell: ["passer-by at the bottom 2"],
   overhead_press_kettlebell: ["passer-by at the bottom 2"],
   "shoulder_press_dumbbell_1 2.2-7 s": ["passer-by at the bottom 0"],
   "strict_press_dumbbell_1 0-3.1 s": ["passer-by 0", "passer-by at the bottom 0"],

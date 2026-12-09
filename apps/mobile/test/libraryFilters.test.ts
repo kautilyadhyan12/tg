@@ -152,13 +152,12 @@ describe("the rule, case by case", () => {
       "smith-split-squat": "coaches",
       "sit-up": "counts",
       "weighted-sit-up": "counts",
-      // 54d: the plate front raise checks nothing yet, so the camera counts it only; the presses check leaning back, side on
-      // (54k-ii), the plate press with them.
+      // 54d and 54k-ii: the plate front raise and the four presses check nothing yet, so the camera counts them only.
       "plate-front-raise": "counts",
-      "plate-overhead-press": "coaches",
-      "barbell-overhead-press": "coaches",
-      "kettlebell-overhead-press": "coaches",
-      "dumbbell-shoulder-press": "coaches",
+      "plate-overhead-press": "counts",
+      "barbell-overhead-press": "counts",
+      "kettlebell-overhead-press": "counts",
+      "dumbbell-shoulder-press": "counts",
       "hip-thrust": "counts",
       "smith-hip-thrust": "counts",
       // 54h: the three calf raises check nothing yet, so the camera counts them only.

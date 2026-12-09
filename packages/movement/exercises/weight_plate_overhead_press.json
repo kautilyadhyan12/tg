@@ -13,25 +13,8 @@
       "id": "lean_back",
       "name": "Leaning back or over-arching",
       "source": "Research file: \"Leaning back or over-arching the lower back: This is the most common fault and strains the spine. Squeeze your glutes and keep your ribs down.\"",
-      "camera": "checked",
-      "read": {
-        "kind": "value",
-        "measures": [
-          "trunk lean"
-        ]
-      },
-      "at": "bottom",
-      "view": "side",
-      "against": "nothing",
-      "atMost": 11,
-      "standard": {
-        "at": 10,
-        "source": "Research file (Barbell Strict Shoulder Press), technique angles: \"Torso angle: Vertical, with at most a few degrees of lean (ideally under about 5-10°)\": a lean past 10 degrees is past what it asks."
-      },
-      "coach": {
-        "silent": "The research file's 5 to 10 degrees is an ideal, not a fault line, and no other source gives one: the camera marks a lean past it and past every proper press of Kd's people, side on, in the rep's form score, and says nothing (54k-ii); spoken once Kd rules it."
-      },
-      "from": "Set by form-check: the further out of the form standard, 10 (its source beside it), and the furthest proper rep that reads it, as filmed and as each replay that sets numbers (6.71; 9 reps as filmed, 5 people), plus the camera's own room: the same rep's change from as filmed to each such replay, in 99 reps of 100 (81 reps): 0.2; rounded outward."
+      "camera": "not checked",
+      "why": "The camera's lean of the trunk has no direction yet: side on, a lean forward at the top of a press would read as a lean back. Kd's side-on proper presses lean up to 6.7 degrees from upright at the top, and the strict press's research file asks under about 5 to 10; checked once the camera reads which way the trunk leans (54)."
     },
     {
       "id": "forward_arc",
