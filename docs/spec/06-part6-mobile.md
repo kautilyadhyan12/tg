@@ -530,7 +530,10 @@ version are gone), and the exercises, which are Part 2 §11. One Expo app for An
 iPhone from one code, the member's alone. Android first. The iPhone version, with Apple
 sign-in, is ROADMAP Stage 5 item 41 (Kd, 2026-12-05, `rulings/2026-12-05-iphone-plan.md`): built with no
 iPhone and no Mac, on GitHub's Mac and Apple's simulator, the copy for a real iPhone made in EAS's cloud,
-because his laptop is Windows; a borrowed iPhone proves the rest in one sitting. Google's closed test (12 testers, 14 days)
+because his laptop is Windows; a borrowed iPhone proves the rest in one sitting. Since 41a GitHub's Mac builds a folder's
+copy for the simulator at every phone change (`.github/workflows/iphone.yml`), opens it and keeps a picture of its first
+screen, has Google's pose library read one clip against the laptop's reading, and fails on any sentence before a
+permission that is not the app's own (`IPHONE_ASKS`, `apps/mobile/app.config.ts`). Google's closed test (12 testers, 14 days)
 starts when the app is completely built. From 2026-10-12 a member feature is built for
 the phone only.
 

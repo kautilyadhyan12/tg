@@ -1,0 +1,188 @@
+# The iPhone check (ROADMAP Stage 5 41a). Kd has no iPhone and no Mac: GitHub's Mac builds the app for Apple's
+# simulator at every phone change, opens it there and keeps a picture of its first screen; Google's pose library reads
+# one clip there and must agree with the laptop's reading of it; and the sentences the built app shows before the camera,
+# location, motion, Bluetooth and photos must be the app's own (apps/mobile/app.config.ts, IPHONE_ASKS).
+#
+# Its own file, not a part of ci.yml: master does not require it yet (41a's plan), and a red iPhone check must not make
+# ci.yml's run red, which would make "what changed" judge from an older green run.
+#
+# The repository is public, so every line this prints is public: it uses no secret, its token can only read, and a pull
+# request from a fork runs it with nothing more (apps/mobile/test/iphoneCheck.test.ts holds all three).
+name: iPhone
+
+on:
+  pull_request:
+    paths:
+      - "apps/mobile/**"
+      - "packages/shared/**"
+      - "packages/movement/**"
+      - "patches/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/iphone.yml"
+      - "!**/*.md"
+  push:
+    branches: [master]
+    paths:
+      - "apps/mobile/**"
+      - "packages/shared/**"
+      - "packages/movement/**"
+      - "patches/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/iphone.yml"
+      - "!**/*.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  iphone:
+    name: the iPhone app builds and opens
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      OUT: ${{ github.workspace }}/iphone-check
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: this machine
+        run: |
+          sw_vers
+          xcodebuild -version
+          echo "cores $(sysctl -n hw.ncpu), memory $(( $(sysctl -n hw.memsize) / 1073741824 )) GB, CocoaPods $(pod --version)"
+          mkdir -p "$OUT"
+
+      # Feature folder 2's copy: a copy talks to a laptop's server, so nothing here can reach a real person's data.
+      - name: the app's iPhone project
+        working-directory: apps/mobile
+        run: |
+          echo feature2 > .copy
+          pnpm exec expo prebuild --platform ios --no-install
+
+      - name: CocoaPods' downloads, kept between runs
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/CocoaPods
+          key: pods-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'apps/mobile/modules/*/ios/*.podspec') }}
+          restore-keys: pods-${{ runner.os }}-
+
+      # KWAZO_POSE_TRIAL brings the pose trial into this build alone (apps/mobile/modules/phone-test/ios/PhoneTest.podspec).
+      - name: the packages for iPhone
+        working-directory: apps/mobile/ios
+        env:
+          KWAZO_POSE_TRIAL: "1"
+        run: pod install
+
+      # Signed "to run here" (the identity "-"), which needs no Apple account: an unsigned app gets no key store in the
+      # simulator (-34018, the check's third run), and the app keeps its sign-in there.
+      - name: build for the simulator
+        working-directory: apps/mobile/ios
+        run: |
+          workspace=$(ls -d *.xcworkspace | head -1)
+          scheme="${workspace%.xcworkspace}"
+          started=$(date +%s)
+          if ! xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release -sdk iphonesimulator \
+              -destination "generic/platform=iOS Simulator" -derivedDataPath build \
+              ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO \
+              CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+              build > "$OUT/xcodebuild.log" 2>&1; then
+            grep -nE "error:|BUILD FAILED" "$OUT/xcodebuild.log" | head -60
+            tail -40 "$OUT/xcodebuild.log"
+            exit 1
+          fi
+          echo "built in $(( $(date +%s) - started )) s"
+          app=$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1)
+          echo "APP=$PWD/$app" >> "$GITHUB_ENV"
+          echo "BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")" >> "$GITHUB_ENV"
+          echo "EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Info.plist")" >> "$GITHUB_ENV"
+          du -sh "$app"
+
+      - name: what the built app asks before the camera, location, motion, Bluetooth and photos
+        working-directory: apps/mobile
+        run: |
+          plutil -convert json -o "$OUT/Info.json" "$APP/Info.plist"
+          IPHONE_INFO_PLIST="$OUT/Info.json" pnpm exec vitest run test/iphoneAsks.test.ts
+
+      - name: a pretend iPhone
+        run: |
+          device=$(xcrun simctl create kwazo-check "iPhone 17")
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$APP"
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
+          xcrun simctl list devices booted
+
+      # The phone's own model, as modules/pose-camera/android/build.gradle fetches it: its address, size and SHA-256.
+      - name: the pose library reads one clip
+        run: |
+          model="$RUNNER_TEMP/pose_landmarker_full.task"
+          curl -sSfL -o "$model" "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task"
+          test "$(stat -f %z "$model")" = "9398198"
+          echo "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1  $model" | shasum -a 256 -c -
+          data=$(xcrun simctl get_app_container "$DEVICE" "$BUNDLE" data)
+          mkdir -p "$data/Documents"
+          cp apps/mobile/test/fixtures/pose-trial/clip.mp4 "$data/Documents/pose-trial.mp4"
+          cp "$model" "$data/Documents/pose_landmarker_full.task"
+          started=$(date +%s)
+          xcrun simctl launch "$DEVICE" "$BUNDLE" -kwazoPoseTrial
+          for _ in $(seq 1 150); do
+            if [ -f "$data/Documents/pose-trial.json" ]; then break; fi
+            sleep 2
+          done
+          xcrun simctl terminate "$DEVICE" "$BUNDLE" || true
+          if [ ! -f "$data/Documents/pose-trial.json" ]; then echo "The trial wrote nothing in 300 s."; exit 1; fi
+          echo "read in $(( $(date +%s) - started )) s"
+          cp "$data/Documents/pose-trial.json" "$OUT/pose-trial.json"
+          cd apps/mobile
+          IPHONE_POSE_TRIAL="$OUT/pose-trial.json" pnpm exec vitest run test/poseTrial.test.ts
+
+      - name: the app opens
+        run: |
+          launched=$(xcrun simctl launch "$DEVICE" "$BUNDLE")
+          echo "$launched"
+          pid="${launched##*: }"
+          sleep 30
+          xcrun simctl io "$DEVICE" screenshot "$OUT/opening.png"
+          if ! kill -0 "$pid" 2>/dev/null; then echo "The app closed by itself within 30 s of opening."; exit 1; fi
+          echo "The app is open after 30 s."
+          # -34018: the app may not use the phone's key store, where it keeps a person's sign-in. Only the opened app's own
+          # lines: the trial's launch just before it would otherwise answer for it.
+          xcrun simctl spawn "$DEVICE" log show --last 2m --style compact \
+            --predicate "processID == $pid" > "$OUT/opening.log" 2>&1 || true
+          if ! grep -q "SecItem" "$OUT/opening.log"; then echo "The opening's log shows no use of the key store: nothing to judge."; exit 1; fi
+          if grep -q -- "-34018" "$OUT/opening.log"; then echo "The app cannot use the key store in this build (-34018)."; exit 1; fi
+          echo "No key store error at opening: $(grep -c "SecItem" "$OUT/opening.log") key store calls, $(wc -l < "$OUT/opening.log") lines."
+
+      - name: the app's own log
+        if: ${{ always() && env.DEVICE != '' }}
+        run: |
+          xcrun simctl spawn "$DEVICE" log show --last 10m --style compact \
+            --predicate "process == \"$EXECUTABLE\"" > "$OUT/app.log" 2>&1 || true
+          # The app's own crash reports alone: the download is public, and the Mac keeps every process's.
+          cp ~/Library/Logs/DiagnosticReports/"$EXECUTABLE"-*.ips "$OUT/" 2>/dev/null || true
+          wc -l "$OUT/app.log"
+
+      - name: keep the picture, the trial and the logs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: iphone-check
+          path: iphone-check/
+          retention-days: 14
+          if-no-files-found: ignore

@@ -94,6 +94,23 @@ export const PHOTO_READ_PERMISSIONS = [
   "android.permission.READ_MEDIA_AUDIO",
 ];
 
+/** What an iPhone shows under its question before KWAZO may use each thing (ROADMAP Stage 5 41a): one sentence, the
+ *  reason in the person's own words. Every plugin that writes one of these is handed the same sentence (appConfig),
+ *  since a plugin keeps a sentence already written only when it is handed none; the iPhone check reads the app it
+ *  built and fails on any other sentence (apps/mobile/test/iphoneAsks.test.ts). Location "always" is written because
+ *  the location package asks for it by name; whether the app ever asks for it is 41d's. Face ID and the microphone
+ *  are never asked, so they have no sentence. */
+export const IPHONE_ASKS = {
+  NSCameraUsageDescription:
+    "KWAZO uses the camera to count your reps and check your form, and to take photos of your meals, your gym's updates and your share cards.",
+  NSPhotoLibraryUsageDescription: "KWAZO opens only the photos you choose.",
+  NSPhotoLibraryAddUsageDescription: "KWAZO saves the cards you make to your Photos.",
+  NSLocationWhenInUseUsageDescription: "KWAZO uses your location to map and measure your runs.",
+  NSLocationAlwaysAndWhenInUseUsageDescription: "KWAZO uses your location to keep measuring your run while your screen is locked.",
+  NSMotionUsageDescription: "KWAZO uses your phone's motion to count your steps on an indoor run and to tell when you stop.",
+  NSBluetoothAlwaysUsageDescription: "KWAZO connects to your heart rate strap to show your heart rate during a run.",
+} as const;
+
 /** The KWAZO wizard (ROADMAP Stage 5 item 21g): every file the phone needs, and the night colour behind
  *  Android's icon shapes, so no edge can show whatever shape a phone maker cuts. */
 export const BRAND = {
@@ -216,9 +233,10 @@ function appConfig(build: Build): ExpoConfig {
     icon: BRAND.icon,
     // The picture is already a night scene, so iOS's dark look uses it as it is; the tinted look gets it in grey.
     ios: {
+      // The same id as Android's: a folder's copy's for the iPhone check, com.kwazo.app for the store's.
+      bundleIdentifier: build.applicationId,
       icon: { light: BRAND.icon, dark: BRAND.icon, tinted: BRAND.iosTinted },
-      // Save to phone (39a): an iPhone asks before an app adds to Photos, in these words.
-      infoPlist: { NSPhotoLibraryAddUsageDescription: "KWAZO saves the cards you make to your Photos." },
+      infoPlist: { ...IPHONE_ASKS },
     },
     android: {
       package: build.applicationId,
@@ -234,10 +252,18 @@ function appConfig(build: Build): ExpoConfig {
     // shortNativeBuild: C++ build folders kept under Windows' path limit (its own file says why).
     // The meal photo (ROADMAP Stage 5 33b-i): the camera and the photos the person picks, and never the
     // microphone, which no feature uses.
+    // An iPhone's sentences are IPHONE_ASKS', handed to each plugin that writes one; false takes a sentence away.
     plugins: [
-      "expo-secure-store",
-      ["expo-camera", { cameraPermission: "Allow $(PRODUCT_NAME) to take photos of your meals, your gym's updates and your share cards.", microphonePermission: false, recordAudioAndroid: false }],
-      ["expo-image-picker", { photosPermission: "Allow $(PRODUCT_NAME) to open the photos you pick.", microphonePermission: false }],
+      ["expo-secure-store", { faceIDPermission: false }],
+      ["expo-camera", { cameraPermission: IPHONE_ASKS.NSCameraUsageDescription, microphonePermission: false, recordAudioAndroid: false }],
+      [
+        "expo-image-picker",
+        {
+          photosPermission: IPHONE_ASKS.NSPhotoLibraryUsageDescription,
+          cameraPermission: IPHONE_ASKS.NSCameraUsageDescription,
+          microphonePermission: false,
+        },
+      ],
       // A gym's messages as notifications (18b-i): the small icon and its colour on Android's bar.
       ["expo-notifications", { icon: BRAND.notificationIcon, color: BRAND.violet }],
       // Record a run (37a): the location while the app is in use, kept through a locked screen by a
@@ -246,7 +272,11 @@ function appConfig(build: Build): ExpoConfig {
       [
         "expo-location",
         {
-          locationWhenInUsePermission: "Allow $(PRODUCT_NAME) to measure your runs.",
+          locationWhenInUsePermission: IPHONE_ASKS.NSLocationWhenInUseUsageDescription,
+          locationAlwaysAndWhenInUsePermission: IPHONE_ASKS.NSLocationAlwaysAndWhenInUseUsageDescription,
+          // The "always" key of iPhones before iOS 11, older than any iPhone the app runs on.
+          locationAlwaysPermission: false,
+          motionUsagePermission: IPHONE_ASKS.NSMotionUsageDescription,
           isAndroidBackgroundLocationEnabled: false,
           isAndroidForegroundServiceEnabled: true,
           isIosBackgroundLocationEnabled: false,
@@ -263,6 +293,13 @@ function appConfig(build: Build): ExpoConfig {
       "./plugins/noUsageReports.js",
       // Google's Health Connect library (runs from a watch, 40a) let into an app that runs from Android 7.
       "./plugins/healthConnect.js",
+      // The run's map (37a) on iPhone (41a): its setup adds the map library to the iPhone project, which has no other
+      // way to get it. Handed no Android settings, it changes nothing on Android.
+      "@maplibre/maplibre-react-native",
+      // Google's sign-in package on iPhone (41a): three of its parts set up as the package's own plugin does (its file).
+      "./plugins/googleSignInPods.js",
+      // The pose library's hidden copy of Google's download helper, taken out so sign-in's own is the one (its file).
+      "./plugins/mediapipeFetcher.js",
     ],
     extra,
   };
