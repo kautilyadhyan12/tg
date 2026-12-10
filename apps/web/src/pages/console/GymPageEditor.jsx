@@ -342,9 +342,12 @@ function Website({ org }) {
     const title = partTitle(part);
     panel = (
       <div className="flex flex-col gap-5" role="group" aria-label={`Change ${title.toLowerCase()}`}>
-        <button type="button" onClick={() => setPart(null)} className="c-btn c-btn-s c-btn-sm self-start">
-          <ArrowLeft aria-hidden="true" className="w-4 h-4" /> All of your website
-        </button>
+        {/* The way back stays at the top of the panel while a long box scrolls (Kd, 2026-12-10: "there is no option to go back"). */}
+        <div className="c-wb-partbar">
+          <button type="button" onClick={() => setPart(null)} className="c-btn c-btn-s c-btn-sm">
+            <ArrowLeft aria-hidden="true" className="w-4 h-4" /> All of your website
+          </button>
+        </div>
         <h1 className="c-h1">{title}</h1>
         {partControls[part]}
         {at >= 0 ? (
