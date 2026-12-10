@@ -204,7 +204,11 @@ export const gymPages = pgTable(
     check("gym_pages_about_len_check", sql`char_length(${t.about}) <= 1000`),
     check("gym_pages_look_check", sql`${t.look} IN ('clean','bold','photo','calm')`),
     check("gym_pages_colour_check", sql`${t.colour} IN ('orange','red','pink','purple','blue','teal','green','yellow','black')`),
-    check("gym_pages_parts_check", sql`${t.parts} <@ ARRAY['about','memberships','facilities','hours']::text[] AND cardinality(${t.parts}) <= 4`),
+    // No part named twice: with at most four, each against those after it (a CHECK takes no subquery).
+    check(
+      "gym_pages_parts_check",
+      sql`${t.parts} <@ ARRAY['about','memberships','facilities','hours']::text[] AND cardinality(${t.parts}) <= 4 AND NOT (${t.parts}[1] = ANY (${t.parts}[2:4]) OR ${t.parts}[2] = ANY (${t.parts}[3:4]) OR ${t.parts}[3] = ANY (${t.parts}[4:4]))`,
+    ),
     check("gym_pages_headline_check", sql`char_length(${t.headline}) <= 80`),
     check("gym_pages_facilities_check", sql`cardinality(${t.facilities}) <= 40`),
     check("gym_pages_own_facilities_check", sql`cardinality(${t.ownFacilities}) <= 10`),

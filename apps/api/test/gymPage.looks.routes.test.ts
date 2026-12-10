@@ -407,6 +407,11 @@ d("a business's page in a look and a colour (real Postgres)", () => {
       await expect(sql`UPDATE gym_pages SET look = 'neon' WHERE gym_id = ${gym.org.id}`).rejects.toThrow(/gym_pages_look_check/);
       await expect(sql`UPDATE gym_pages SET colour = 'gold' WHERE gym_id = ${gym.org.id}`).rejects.toThrow(/gym_pages_colour_check/);
       await expect(sql`UPDATE gym_pages SET parts = '{about,contact}' WHERE gym_id = ${gym.org.id}`).rejects.toThrow(/gym_pages_parts_check/);
+      // A part named twice, wherever in the list (round one's test gap); every order of the four, or fewer, is kept.
+      for (const twice of ["{about,about}", "{hours,about,hours}", "{about,memberships,facilities,facilities}", "{facilities,about,about,hours}"]) {
+        await expect(sql`UPDATE gym_pages SET parts = ${twice} WHERE gym_id = ${gym.org.id}`, twice).rejects.toThrow(/gym_pages_parts_check/);
+      }
+      for (const fine of ["{}", "{hours}", "{hours,facilities,memberships,about}"]) await sql`UPDATE gym_pages SET parts = ${fine} WHERE gym_id = ${gym.org.id}`;
       await expect(sql`UPDATE gym_pages SET headline = ${"x".repeat(81)} WHERE gym_id = ${gym.org.id}`).rejects.toThrow(/gym_pages_headline_check/);
     },
     TIMEOUT_MS,

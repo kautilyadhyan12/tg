@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { GYM_PAGE_PARTS } from '@app/shared';
 import { pageParts } from '../gymPageLooks';
-import { hiddenParts, hidePart, movePart, pageDraft, pageRequest, setupDraft, showPart } from './gymPageView';
+import { askDraft, hiddenParts, hidePart, movePart, pageDraft, pageRequest, showPart } from './gymPageView';
 
 const PAGE = { shown: false, headline: '', about: '', facilities: [], ownFacilities: [], photos: [], slug: 'canal-street-gym', mayChange: true, setUp: true };
 const draftOf = (parts) => ({ ...pageDraft({ ...PAGE, parts }), parts });
@@ -74,27 +74,41 @@ describe('what Save sends', () => {
   });
 });
 
-describe('the draft the questions start from', () => {
-  it('every membership ticked when none is; the ticked ones kept when some are', () => {
+describe('what a question fills in when it opens (round one, H2: only its own field, only while it is open)', () => {
+  const fresh = { ...PAGE, setUp: false };
+  const at = (key, page = fresh, gym = GYM) => askDraft(key, pageDraft(page), page, gym);
+
+  it('the draft before any question is the website as saved: nothing filled in, nothing ticked, not published', () => {
     const lines = [
       { typeId: 'a', shown: false },
       { typeId: 'b', shown: false },
     ];
-    expect(setupDraft({ ...PAGE, setUp: false, memberships: lines }, GYM).memberships).toEqual(['a', 'b']);
-    expect(setupDraft({ ...PAGE, setUp: false, memberships: [{ typeId: 'a', shown: false }, { typeId: 'b', shown: true }] }, GYM).memberships).toEqual(['b']);
+    expect(pageDraft({ ...fresh, memberships: lines })).toMatchObject({ headline: '', about: '', memberships: [], shown: false });
   });
 
-  it('never published: it goes online only when the owner presses Publish', () => {
-    expect(setupDraft({ ...PAGE, setUp: false }, GYM).shown).toBe(false);
+  it('every membership ticked when none is, at its own question only; the ticked ones kept when some are', () => {
+    const lines = [
+      { typeId: 'a', shown: false },
+      { typeId: 'b', shown: false },
+    ];
+    expect(at('memberships', { ...fresh, memberships: lines }).memberships).toEqual(['a', 'b']);
+    expect(at('about', { ...fresh, memberships: lines }).memberships).toEqual([]);
+    expect(at('memberships', { ...fresh, memberships: [{ typeId: 'a', shown: false }, { typeId: 'b', shown: true }] }).memberships).toEqual(['b']);
   });
 
-  it("the business's first headline and About us when it has none; its own words when it has", () => {
-    const fresh = setupDraft({ ...PAGE, setUp: false }, GYM);
-    expect(fresh.headline).toBe('A fully equipped gym in Leeds');
-    expect(fresh.about).toMatch(/^We provide a well-equipped training environment in Leeds,/);
-    const own = setupDraft({ ...PAGE, setUp: false, headline: 'Open all night', about: 'Our own words.' }, GYM);
-    expect(own).toMatchObject({ headline: 'Open all night', about: 'Our own words.' });
+  it("the business's first headline and About us, each at its own question, when it has none; its own words when it has", () => {
+    expect(at('headline')).toMatchObject({ headline: 'A fully equipped gym in Leeds', about: '' });
+    expect(at('about').about).toMatch(/^We provide a well-equipped training environment in Leeds,/);
+    expect(at('about').headline).toBe('');
+    const own = { ...fresh, headline: 'Open all night', about: 'Our own words.' };
+    expect(at('headline', own)).toMatchObject({ headline: 'Open all night', about: 'Our own words.' });
+    expect(at('about', own)).toMatchObject({ headline: 'Open all night', about: 'Our own words.' });
     // A town not given: the line without it.
-    expect(setupDraft({ ...PAGE, setUp: false }, { ...GYM, city: null }).headline).toBe('A fully equipped gym');
+    expect(at('headline', fresh, { ...GYM, city: null }).headline).toBe('A fully equipped gym');
+  });
+
+  it('the questions with nothing to offer leave the draft as it is, the same one', () => {
+    const draft = pageDraft(fresh);
+    for (const key of ['logo', 'main', 'facilities', 'look']) expect(askDraft(key, draft, fresh, GYM)).toBe(draft);
   });
 });

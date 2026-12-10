@@ -131,6 +131,26 @@ describe('the worst thing (Q3): a part the business hid, or its photos', () => {
     }
     // That the page's styles give each photo its own shape is gymPageLooks.test.js's (this file cannot read a file).
   });
+
+  // Round one's test gap: the full-size view, opened and stepped through to its end, holds only the photos drawn.
+  it.each([
+    ['hidden parts', ['hours'], ['Canal Street Gym']],
+    ['the business’s order', ['facilities', 'about', 'memberships', 'hours'], ['Canal Street Gym', 'Canal Street Gym, Facilities photo 1 of 1', 'Canal Street Gym, About us photo 1 of 1', 'Canal Street Gym, Memberships photo 1 of 1']],
+  ])('the full-size view steps only through the photos drawn, in the order they are drawn: %s', async (_, parts, seen) => {
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [GOLD], photos, parts } } });
+    draw();
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Canal Street Gym full size' }));
+    const shown = [];
+    for (let i = 0; i < 6; i += 1) {
+      shown.push(screen.getByRole('dialog').getAttribute('aria-label'));
+      const next = screen.queryByRole('button', { name: 'Next photo' });
+      if (next === null) break;
+      fireEvent.click(next);
+    }
+    // Next goes round: the first photo again after the last.
+    expect(shown.slice(0, seen.length)).toEqual(seen);
+    expect(new Set(shown)).toEqual(new Set(seen));
+  });
 });
 
 describe('the worst thing: the wrong gym, or telling who a gym has', () => {

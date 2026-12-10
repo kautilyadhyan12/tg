@@ -7383,12 +7383,17 @@ later as data, never as a new page. Ordinary (it saves on the server).
 - **Your website, built full screen by questions** (Kd, 2026-12-09 and 2026-12-10, at Q3's click-throughs; it
   replaces the Edit bars built first). **Your website** has its own line in the menu, under People, for whoever keeps
   leads; Leads' **Your website** opens it, and the console names it so everywhere (Memberships' **On your website**,
-  Leads' **From your website**). It fills the window, the console's menu covered, with **Console** to go back. A
+  Leads' **From your website**). Memberships says **On your website** only while the website is live and shows its
+  Memberships part; otherwise a ticked line reads **Ticked for your website**, and a line over the list says why (not
+  published, or Memberships hidden) with **Open Your website** for the owner and who can for everyone else. It fills the window, the console's menu covered, with **Console** to go back. A
   website never saved starts with **Let's build your website** (**Start**, **Skip the questions**), then seven
   questions one at a time, the website building beside them, each with Back, Skip (puts that question back as it
   was) and Next: the headline, the logo, the big photo at the top, About us, the memberships (all ticked), the
   facilities, the look and colour; then **Here is your website**. The headline and About us start from the
-  business's kind's own words (Kd's list, 2026-12-10), its town filled in, offered as ideas to change. From then on
+  business's kind's own words (Kd's list, 2026-12-10), its town filled in, offered as ideas to change. A suggestion,
+  and the memberships ticked, are filled in only when their own question opens and kept only with Next: a question
+  skipped, or **Skip the questions**, publishes no words or memberships the business did not choose. **Publish**
+  switches the website on after its photos and logo are sent. From then on
   Your website opens on the whole website, at a computer's width or a phone's; a part pressed opens its own box in
   the side panel (on a phone, scrolled into sight, and Done goes back down to the part), with Move up, Move down and
   Hide this part; a hidden part is listed under Hidden parts with Show. Nothing is online until **Publish**; **Save

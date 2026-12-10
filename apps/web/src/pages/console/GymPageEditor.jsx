@@ -25,7 +25,7 @@ import { pageSuggestions } from './pageWords';
 import { useConsoleOrg } from './useConsoleOrg';
 import { useGymPageDraft } from './useGymPageDraft';
 import { useLeaveGuard } from './useLeaveGuard';
-import { hiddenParts, hidePart, movePart, pageDraft, previewPage, setupDraft, showPart } from './gymPageView';
+import { askDraft, hiddenParts, hidePart, movePart, previewPage, showPart } from './gymPageView';
 
 // YOUR WEBSITE (ROADMAP Stage 2 item 29, Q3; spec Part 3 §16.11): the business's own website, built full screen, one
 // question at a time, with the real website building beside the questions (Kd, 2026-12-09: "like chatgpt ... it asks the
@@ -100,8 +100,7 @@ function useWholeWindow(ref) {
 function Website({ org }) {
   const readOnly = consoleIsReadOnly(org);
   const ideas = useMemo(() => pageSuggestions(org), [org]);
-  const start = useCallback((page) => (page.setUp === false && page.mayChange && !readOnly ? setupDraft(page, org) : pageDraft(page)), [readOnly, org]);
-  const g = useGymPageDraft(org.id, start);
+  const g = useGymPageDraft(org.id);
   const { page, draft } = g;
   const mayChange = page?.mayChange === true && !readOnly;
   const off = g.busy || g.preparing || g.preparingLogo || !mayChange;
@@ -180,8 +179,12 @@ function Website({ org }) {
   const link = page === null ? '' : gymPageUrl(origin, page.slug);
   const code = page === null ? '' : embedCode(origin, page.slug, org.name ?? '');
 
-  const goStep = (next) => {
-    setBegan({ step: next, draft: g.draft });
+  // A question opens with its suggestion in place where there is nothing yet; Skip puts back the draft from before it.
+  // `base`: the draft it opens on, the one a Skip has just put back included (this render's `g.draft` is from before it).
+  const goStep = (next, base = g.draft) => {
+    setBegan({ step: next, draft: base });
+    const filled = askDraft(QUESTIONS[next].key, base, page, org);
+    if (filled !== base) g.edit(filled);
     setStep(next);
   };
   const begin = () => {
@@ -193,7 +196,7 @@ function Website({ org }) {
     setFirstTime(true);
     setPart(null);
   };
-  const forward = () => (step === QUESTIONS.length - 1 ? finish() : goStep(step + 1));
+  const forward = (base = g.draft) => (step === QUESTIONS.length - 1 ? finish() : goStep(step + 1, base));
   const skip = () => {
     const was = began !== null && began.step === step ? began.draft : g.draft;
     const kept = Object.fromEntries(question.fields.map((field) => [field, was[field]]));
@@ -202,8 +205,9 @@ function Website({ org }) {
       const place = question.key === 'main' ? 'main' : question.part;
       kept.photos = [...g.draft.photos.filter((p) => p.place !== place), ...was.photos.filter((p) => p.place === place)];
     }
-    g.edit({ ...g.draft, ...kept });
-    forward();
+    const back = { ...g.draft, ...kept };
+    g.edit(back);
+    forward(back);
   };
 
   const controls = {
@@ -332,7 +336,7 @@ function Website({ org }) {
         <button type="button" onClick={skip} className="c-btn c-btn-s c-btn-lg">
           Skip
         </button>
-        <button type="button" onClick={forward} disabled={g.preparing || g.preparingLogo} className="c-btn c-btn-p c-btn-lg ml-auto">
+        <button type="button" onClick={() => forward()} disabled={g.preparing || g.preparingLogo} className="c-btn c-btn-p c-btn-lg ml-auto">
           {step === QUESTIONS.length - 1 ? 'See my website' : 'Next'}
         </button>
       </div>
@@ -392,6 +396,8 @@ function Website({ org }) {
           </p>
         </div>
         <LinkRow link={link} shown={page.shown} />
+        {/* The contact form's code, for everyone who opens Your website; the owner also finds it in Get in touch's box. */}
+        {!mayChange ? <ContactControls code={code} /> : null}
         {mayChange ? (
           <div className="c-field">
             <span className="c-label">Look</span>

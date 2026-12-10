@@ -205,10 +205,11 @@ export async function setGymPage(
   };
   const shownMemberships = body.shownMemberships ?? null;
   const saved = await deps.sql.begin(async (tx) => {
+    // The gym's lock, as a Join's own check takes it: a line unticked here, Memberships hidden or the website taken offline
+    // is never added to a lead after this commits.
+    await lockGym(tx, gymId);
     let membershipsChanged = 0;
     if (shownMemberships !== null) {
-      // The gym's lock, as a Join's own check takes it: a line unticked here is never added to a lead after this commits.
-      await lockGym(tx, gymId);
       // Every line named is a live one of this gym's: one archived or added elsewhere since is refused, never guessed at.
       const live = await repo.liveTypeIds(tx, gymId, shownMemberships);
       if (live.length !== shownMemberships.length) throw new OrgsError(409, "memberships_changed", GYM_PAGE_MEMBERSHIP_WORDS.changed);

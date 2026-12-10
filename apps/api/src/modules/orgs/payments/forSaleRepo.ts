@@ -148,7 +148,7 @@ export async function shownOnPageLine(sql: Sql | TransactionSql, gymId: string, 
   const [row] = await sql<{ kind: string; name: string }[]>`
     SELECT t.kind, t.name FROM gym_membership_types t
     WHERE t.gym_id = ${gymId} AND t.id = ${typeId} AND t.shown_on_page AND t.archived_at IS NULL
-      -- Not while the business has hidden its page's Memberships (Q3).
-      AND NOT EXISTS (SELECT 1 FROM gym_pages p WHERE p.gym_id = t.gym_id AND NOT ('memberships' = ANY (p.parts)))`;
+      -- Only while the business's website is live and shows its Memberships (Q3).
+      AND EXISTS (SELECT 1 FROM gym_pages p WHERE p.gym_id = t.gym_id AND p.shown AND 'memberships' = ANY (p.parts))`;
   return row ?? null;
 }

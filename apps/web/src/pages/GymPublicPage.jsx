@@ -375,7 +375,8 @@ const EMPTY_PART = {
  *  website's drawing of what is not saved yet, where nothing is sent. `editor`: in the website builder,
  *  `{ part(name, node, empty), top(node), contact(node) }`, which put each part in its own frame to press; a part with
  *  nothing in it is drawn there with a line saying so, never on the page visitors see. The parts come in the business's
- *  order, a hidden one not at all (Q3). Every photo on it is trimmed to its box, and a tap shows it whole (Kd, 2026-12-09). */
+ *  order, a hidden one not at all (Q3). Every photo on it is shown whole at its own shape, and a tap shows it full size (Kd,
+ *  2026-12-10). */
 export function GymPageView({ page, photos, logoSrc, send, preview = false, editor = null }) {
   const [viewing, setViewing] = useState(null);
   const { look, colour } = lookOf(page);
@@ -402,7 +403,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
       <ul className="pg-pics" data-count={list.length} aria-label={`${GYM_PAGE_PHOTO_PLACE_WORDS[place]} photos`}>
         {list.map((photo) => (
           <li key={photo.key}>
-            <button type="button" onClick={() => setViewing(photos.indexOf(photo))} aria-label={`Open ${photo.alt} full size`}>
+            <button type="button" onClick={() => setViewing(viewable.indexOf(photo))} aria-label={`Open ${photo.alt} full size`}>
               <img src={photo.src} alt={photo.alt} loading="lazy" />
             </button>
           </li>
@@ -411,6 +412,8 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
     );
   };
   const drawn = shows.filter((part) => has[part] || editor !== null);
+  // The photos the full-size view steps through: only those drawn, in the order they are drawn, the big one first (Q3).
+  const viewable = [...(main === undefined ? [] : [main]), ...drawn.flatMap((part) => (part === 'memberships' && lines.length === 0 ? [] : placed(part)))];
   // The menu's button: Join where a line can be joined, Book a trial where all are trials, else the form.
   const offer = lines.some((m) => m.ask === 'join') ? 'Join' : lines.length > 0 ? 'Book a trial' : null;
   const menu = [
@@ -520,7 +523,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
           </div>
         </div>
         {main !== undefined ? (
-          <button type="button" onClick={() => setViewing(photos.indexOf(main))} className="pg-photo-main" aria-label={`Open ${main.alt} full size`}>
+          <button type="button" onClick={() => setViewing(viewable.indexOf(main))} className="pg-photo-main" aria-label={`Open ${main.alt} full size`}>
             <img src={main.src} alt={main.alt} />
           </button>
         ) : null}
@@ -576,7 +579,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
           </div>
         </footer>
       </div>
-      {viewing !== null ? <PhotoViewer photos={photos} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} /> : null}
+      {viewing !== null ? <PhotoViewer photos={viewable} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} /> : null}
     </div>
   );
 }

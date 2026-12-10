@@ -2,14 +2,16 @@
 -- spec Part 3 §16.11). Hand-written, as `0016` onwards are; its journal entry is part of this commit.
 --
 -- One of four looks and one of nine colours, each a fixed list, and the parts the page shows in the business's order (a part
--- not listed is hidden). A page saved before this keeps how it looked: Clean, orange, every part in the first order.
+-- not listed is hidden, and none is listed twice). A page saved before this keeps how it looked: Clean, orange, every part in
+-- the first order.
 ALTER TABLE "gym_pages" ADD COLUMN "look" text NOT NULL DEFAULT 'clean', ADD COLUMN "colour" text NOT NULL DEFAULT 'orange',
   ADD COLUMN "parts" text[] NOT NULL DEFAULT '{about,memberships,facilities,hours}', ADD COLUMN "headline" text NOT NULL DEFAULT '';
 --> statement-breakpoint
 ALTER TABLE "gym_pages"
   ADD CONSTRAINT "gym_pages_look_check" CHECK ("look" IN ('clean','bold','photo','calm')),
   ADD CONSTRAINT "gym_pages_colour_check" CHECK ("colour" IN ('orange','red','pink','purple','blue','teal','green','yellow','black')),
-  ADD CONSTRAINT "gym_pages_parts_check" CHECK ("parts" <@ ARRAY['about','memberships','facilities','hours']::text[] AND cardinality("parts") <= 4),
+  ADD CONSTRAINT "gym_pages_parts_check" CHECK ("parts" <@ ARRAY['about','memberships','facilities','hours']::text[] AND cardinality("parts") <= 4
+    AND NOT ("parts"[1] = ANY ("parts"[2:4]) OR "parts"[2] = ANY ("parts"[3:4]) OR "parts"[3] = ANY ("parts"[4:4]))),
   ADD CONSTRAINT "gym_pages_headline_check" CHECK (char_length("headline") <= 80);
 --> statement-breakpoint
 -- Each photo's place: the big one at the top, or one of About us, Memberships and Facilities, three each (Kd, 2026-12-09).

@@ -41,6 +41,9 @@ export const PAGE_LOOKS = {
     ink: '#1A1916',
     muted: '#4A463F',
     bad: '#9B1C14',
+    // The plate behind a logo on a dark look, and a box's soft shadow on Calm: never written into the styles.
+    plate: '#FFFFFF',
+    shadow: 'rgba(60, 40, 10, 0.06)',
   },
   bold: {
     shade: 'dark',
@@ -55,6 +58,9 @@ export const PAGE_LOOKS = {
     ink: '#F4F3EF',
     muted: '#C2BFB7',
     bad: '#FF9B8F',
+    // The plate behind a logo on a dark look, and a box's soft shadow on Calm: never written into the styles.
+    plate: '#FFFFFF',
+    shadow: 'rgba(60, 40, 10, 0.06)',
   },
   photo: {
     shade: 'light',
@@ -69,6 +75,9 @@ export const PAGE_LOOKS = {
     ink: '#17171A',
     muted: '#46464D',
     bad: '#9B1C14',
+    // The plate behind a logo on a dark look, and a box's soft shadow on Calm: never written into the styles.
+    plate: '#FFFFFF',
+    shadow: 'rgba(60, 40, 10, 0.06)',
   },
   calm: {
     shade: 'light',
@@ -83,6 +92,9 @@ export const PAGE_LOOKS = {
     ink: '#2A231B',
     muted: '#574C3F',
     bad: '#9B1C14',
+    // The plate behind a logo on a dark look, and a box's soft shadow on Calm: never written into the styles.
+    plate: '#FFFFFF',
+    shadow: 'rgba(60, 40, 10, 0.06)',
   },
 };
 
@@ -123,6 +135,8 @@ export function pageColours(look, colour) {
     '--pg-fill': c.fill,
     '--pg-on-fill': c.on,
     '--pg-accent': c.ink,
+    '--pg-plate': l.plate,
+    '--pg-shadow': l.shadow,
   };
 }
 

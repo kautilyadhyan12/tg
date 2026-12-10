@@ -122,6 +122,45 @@ describe('the list', () => {
     const rows = screen.getAllByRole('listitem');
     expect(within(rows[0]).getByText('On your website')).toBeTruthy();
     expect(within(rows[1]).queryByText('On your website')).toBeNull();
+    expect(screen.queryByTestId('website-not-showing')).toBeNull();
+  });
+
+  // Q3 round one, H1: Memberships and Your website give one answer. A website not published, or with Memberships hidden,
+  // shows visitors none of the lines ticked for it.
+  const drawAs = (list, staffRole) =>
+    render(
+      <MemoryRouter>
+        <MembershipTypesPanel org={{ ...ORG, slug: 'iron-house', staffRole }} readOnly={false} />
+      </MemoryRouter>,
+    );
+  it.each([
+    ['not_published', 'Your website is not published, so visitors don’t see the memberships ticked for it.', 'The owner can publish it in Your website.'],
+    ['memberships_hidden', 'Memberships is hidden on your website, so visitors don’t see the memberships ticked for it.', 'The owner can show it again in Your website.'],
+  ])('a website %s: a ticked line never reads On your website, and the page says why, with the way to Your website', async (website, why, ask) => {
+    const list = listOf({ website, types: [type({ name: 'Gold Monthly', shownOnPage: true }), type({ name: 'Silver', shownOnPage: false })] });
+    orgService.getMembershipTypes.mockResolvedValue({ data: list });
+    drawAs(list, 'owner');
+    const rows = await screen.findAllByRole('listitem');
+    expect(screen.queryByText('On your website')).toBeNull();
+    expect(within(rows[0]).getByText('Ticked for your website')).toBeTruthy();
+    expect(within(rows[1]).queryByText('Ticked for your website')).toBeNull();
+    const box = screen.getByTestId('website-not-showing');
+    expect(within(box).getByText(why)).toBeTruthy();
+    expect(within(box).getByRole('link', { name: 'Open Your website' }).getAttribute('href')).toBe('/console/iron-house/page');
+    cleanup();
+    // Staff who cannot change the website are told who can, with no button.
+    orgService.getMembershipTypes.mockResolvedValue({ data: list });
+    drawAs(list, 'manager');
+    const box2 = await screen.findByTestId('website-not-showing');
+    expect(within(box2).queryByRole('link')).toBeNull();
+    expect(within(box2).getByText(ask)).toBeTruthy();
+  });
+
+  it('nothing ticked for the website: nothing said about it, live or not', async () => {
+    open(listOf({ website: 'not_published', types: [type({ name: 'Silver', shownOnPage: false })] }));
+    await screen.findByText('Silver', { selector: 'span.c-w6' });
+    expect(screen.queryByTestId('website-not-showing')).toBeNull();
+    expect(screen.queryByText(/your website/i)).toBeNull();
   });
 });
 

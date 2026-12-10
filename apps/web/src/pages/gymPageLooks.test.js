@@ -31,7 +31,7 @@ describe('the worst thing: words a visitor cannot read', () => {
 
   it('the page draws its colours only from the measured lists: each variable is one of them', () => {
     const measured = new Set([
-      ...Object.values(PAGE_LOOKS).flatMap((l) => [l.bg, l.surface, l.plan, l.field, l.footer, l.edge, l.fieldLine, l.ink, l.muted, l.bad]),
+      ...Object.values(PAGE_LOOKS).flatMap((l) => [l.bg, l.surface, l.plan, l.field, l.footer, l.edge, l.fieldLine, l.ink, l.muted, l.bad, l.plate, l.shadow]),
       ...Object.values(PAGE_COLOURS).flatMap((c) => [c.light.fill, c.light.on, c.light.ink, c.dark.fill, c.dark.on, c.dark.ink]),
     ]);
     for (const look of GYM_PAGE_LOOKS) {
@@ -63,6 +63,22 @@ describe('the lists', () => {
     expect(lookOf({ look: 'neon', colour: 'gold' })).toEqual({ look: 'clean', colour: 'orange' });
     expect(lookOf({ look: 'toString', colour: 'constructor' })).toEqual({ look: 'clean', colour: 'orange' });
     expect(lookOf({ look: 'calm', colour: 'teal' })).toEqual({ look: 'calm', colour: 'teal' });
+  });
+});
+
+describe('the page\'s styles (Q3 round one\'s test gaps)', () => {
+  const css = readFileSync(fileURLToPath(new URL('./gymPage.css', import.meta.url)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const markup = readFileSync(fileURLToPath(new URL('./GymPublicPage.jsx', import.meta.url)), 'utf8');
+
+  it('no words under 14 px (Kd, 2026-11-19): every size in pixels, 14 or more, and none set in the page\'s own markup', () => {
+    const sizes = [...css.matchAll(/font-size:\s*([^;}]+)/g)].map((m) => m[1].trim());
+    expect(sizes.length).toBeGreaterThan(20);
+    expect(sizes.filter((size) => !/^\d+px$/.test(size) || Number.parseInt(size, 10) < 14)).toEqual([]);
+    expect(markup.match(/fontSize|\btext-(xs|sm)\b|\bc-s1[23]\b/g) ?? []).toEqual([]);
+  });
+
+  it('no colour written into the styles: every one comes from the measured lists, through a variable', () => {
+    expect(css.match(/#[0-9a-f]{3,8}\b|\b(rgba?|hsla?)\(|:\s*(white|black)\b/gi) ?? []).toEqual([]);
   });
 });
 

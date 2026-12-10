@@ -35,19 +35,17 @@ export function pageDraft(page) {
   };
 }
 
-/** The questions start from the website as it is, with every live membership ticked when none is, and the first headline
- *  and About us of the business's kind where it has none (Kd's own list, 2026-12-10): what a business building its website
- *  for the first time wants, and changes in the questions if not (Q3). It is published only when the owner presses Publish. */
-export function setupDraft(page, gym) {
-  const draft = pageDraft(page);
-  const memberships = draft.memberships.length > 0 ? draft.memberships : (page?.memberships ?? []).map((m) => m.typeId);
+/** What a question fills in when it opens, where the website has nothing there yet (Q3): the first headline and About us of
+ *  the business's kind (Kd's own list, 2026-12-10), or every live membership ticked. It stays only if the owner presses Next
+ *  with it in place; Skip puts back what was there, so a skipped question, or the questions skipped, never publishes words
+ *  or memberships the business did not choose. The draft itself, unchanged, where there is nothing to fill. */
+export function askDraft(key, draft, page, gym) {
   const ideas = pageSuggestions(gym);
-  return {
-    ...draft,
-    memberships,
-    headline: draft.headline !== '' ? draft.headline : (ideas.headlines[0] ?? ''),
-    about: draft.about !== '' ? draft.about : (ideas.about[0] ?? ''),
-  };
+  if (key === 'headline' && draft.headline === '' && ideas.headlines.length > 0) return { ...draft, headline: ideas.headlines[0] };
+  if (key === 'about' && draft.about === '' && ideas.about.length > 0) return { ...draft, about: ideas.about[0] };
+  const lines = (page?.memberships ?? []).map((m) => m.typeId);
+  if (key === 'memberships' && draft.memberships.length === 0 && lines.length > 0) return { ...draft, memberships: lines };
+  return draft;
 }
 
 // ── THE PAGE'S PARTS (Q3) ─────────────────────────────────────────────────────

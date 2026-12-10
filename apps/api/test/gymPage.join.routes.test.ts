@@ -307,8 +307,17 @@ d("Join on a business's own page (real Postgres)", () => {
         },
       ]);
       // The price list says which lines the page shows: one answer on both pages.
-      const list = gymMembershipTypesResponseSchema.parse(JSON.parse((await get(`/v1/orgs/${gym.org.id}/membership-types`, owner.cookies)).body));
+      const priceList = async () => gymMembershipTypesResponseSchema.parse(JSON.parse((await get(`/v1/orgs/${gym.org.id}/membership-types`, owner.cookies)).body));
+      const list = await priceList();
       expect(list.types.filter((t) => t.shownOnPage).map((t) => t.id).sort()).toEqual([gold, trial, pack].sort());
+      // And whether the website shows them now (Q3 round one, H1): live with Memberships, Memberships hidden, not published.
+      expect(list.website).toBe("live");
+      expect((await put(pageUrl(gym.org.id), { ...PAGE_ON, parts: ["about", "facilities", "hours"] }, owner.cookies)).statusCode).toBe(200);
+      expect((await priceList()).website).toBe("memberships_hidden");
+      expect((await put(pageUrl(gym.org.id), { ...PAGE_ON, shown: false }, owner.cookies)).statusCode).toBe(200);
+      expect((await priceList()).website).toBe("not_published");
+      expect((await put(pageUrl(gym.org.id), { ...PAGE_ON, parts: ["about", "memberships", "facilities", "hours"] }, owner.cookies)).statusCode).toBe(200);
+      expect((await priceList()).website).toBe("live");
 
       // Another business's line cannot be ticked here, and nothing changes when it is tried.
       const refused = await put(pageUrl(gym.org.id), { ...PAGE_ON, shownMemberships: [gold, theirs] }, owner.cookies);
@@ -537,13 +546,18 @@ d("Join on a business's own page (real Postgres)", () => {
     TIMEOUT_MS,
   );
 
-  // Round one's test gap: the page's save takes the gym's lock, as a Join's own check does, so a line unticked is never
-  // kept on a lead after the save commits. Run for real: the lock held, the save and a Join queued behind it.
-  it(
-    "a line unticked while a Join for it waits is refused to that Join, never kept on a lead",
-    async () => {
-      const owner = await makeUser("lock-a");
-      const gym = await makeOrg(owner.cookies, `Join Lock ${RUN}`);
+  // Round one's test gap: the page's save takes the gym's lock, as a Join's own check does, so a line unticked, Memberships
+  // hidden or the website taken offline is never kept on a lead after the save commits (Q3 round one, L3). Run for real: the
+  // lock held, the save and a Join queued behind it.
+  it.each([
+    ["a line unticked", "U", (trial: string) => ({ ...PAGE_ON, shownMemberships: [trial] })],
+    ["Memberships hidden", "H", () => ({ ...PAGE_ON, parts: ["about", "facilities", "hours"] })],
+    ["the website taken offline", "O", () => ({ ...PAGE_ON, shown: false })],
+  ])(
+    "%s while a Join for a line waits: the Join is refused, never kept on a lead",
+    async (_what, tag, change) => {
+      const owner = await makeUser(`lock-${tag.toLowerCase()}`);
+      const gym = await makeOrg(owner.cookies, `Join Lock ${RUN} ${tag}`);
       const gold = await addType(gym.org.id, owner.cookies);
       const trial = await addType(gym.org.id, owner.cookies, TRIAL);
       await showOnPage(gym, owner.cookies, [gold, trial]);
@@ -571,7 +585,7 @@ d("Join on a business's own page (real Postgres)", () => {
         await held`SELECT 1 FROM gyms WHERE id = ${gym.org.id} FOR UPDATE`;
 
         let saved = false;
-        const saving = put(pageUrl(gym.org.id), { ...PAGE_ON, shownMemberships: [trial] }, owner.cookies).then((res) => {
+        const saving = put(pageUrl(gym.org.id), change(trial), owner.cookies).then((res) => {
           saved = true;
           return res;
         });

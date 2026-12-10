@@ -134,7 +134,8 @@ export function useGymPageDraft(gymId, start = pageDraft) {
   /** Save: the words, ticks, look and parts, then the photos removed, moved, added and ordered, then the logo. A photo
    *  refused part way leaves the website as the server has it, with the photos not yet sent still in the draft to try
    *  again. `shown`: Publish (true) or Take offline (false) saves with the website switched so, and everything else in the
-   *  draft with it. */
+   *  draft with it. Take offline switches it off first, with the words; Publish switches it on last, after the photos and
+   *  logo, so a step refused part way never leaves it live showing what the owner removed. */
   const save = (shown = draft.shown) => saveDraft({ ...draft, shown });
   /** `draft` here is what is saved: the draft, switched as Save, Publish or Take offline asked. */
   const saveDraft = async (draft) => {
@@ -144,8 +145,11 @@ export function useGymPageDraft(gymId, start = pageDraft) {
     let fresh = page;
     const idsByKey = {};
     try {
-      if (fieldsChanged(draft, page)) fresh = (await orgService.setGymPage(gymId, pageRequest(draft, page))).data.page;
       const plan = photoPlan(draft, page);
+      const logoStep = logoPlan(draft, page);
+      const onLast = draft.shown && !page.shown && (plan.remove.length > 0 || plan.move || plan.add.length > 0 || plan.reorder || logoStep !== null);
+      const first = onLast ? { ...draft, shown: page.shown } : draft;
+      if (fieldsChanged(first, page)) fresh = (await orgService.setGymPage(gymId, pageRequest(first, page))).data.page;
       for (const id of plan.remove) {
         try {
           await orgService.removeGymPagePhoto(gymId, id);
@@ -159,10 +163,11 @@ export function useGymPageDraft(gymId, start = pageDraft) {
         idsByKey[photo.key] = (await orgService.addGymPagePhoto(gymId, photo.base64, photo.uploadKey, photo.place)).data.photo.id;
       }
       if (plan.reorder) await orgService.orderGymPagePhotos(gymId, arranged(draft, idsByKey));
-      const logoStep = logoPlan(draft, page);
       if (logoStep === 'remove') await orgService.removeGymPageLogo(gymId);
       if (logoStep === 'set') await orgService.setGymPageLogo(gymId, draft.logo.base64);
-      if (photosChanged(draft, page) || logoStep !== null) fresh = (await orgService.getGymPage(gymId)).data.page;
+      // The save's reply holds the photos and logo as they now are.
+      if (onLast) fresh = (await orgService.setGymPage(gymId, pageRequest(draft, fresh))).data.page;
+      else if (photosChanged(draft, page) || logoStep !== null) fresh = (await orgService.getGymPage(gymId)).data.page;
       for (const photo of plan.add) URL.revokeObjectURL?.(photo.preview);
       if (logoStep === 'set') URL.revokeObjectURL?.(draft.logo.preview);
       setPage(fresh);

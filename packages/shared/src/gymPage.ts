@@ -176,7 +176,7 @@ export const GYM_PAGE_PHOTO_WORDS = {
   damaged: "We couldn't read this photo. Choose another, or save it again and add it.",
   too_many_pixels: "This photo is too large. Choose a smaller one.",
   full: "This part of your website has as many photos as it can show. Remove one to add another.",
-  changed: "Your photos were changed somewhere else. Close this panel and open it again.",
+  changed: "Your photos were changed somewhere else. Press Cancel changes and make your change again.",
   not_found: "This photo has already been removed.",
 } as const;
 
@@ -213,7 +213,7 @@ export const GYM_PAGE_LOGO_WORDS = {
   not_a_photo: "Choose a logo saved as PNG, JPEG or WebP.",
   damaged: "We couldn't read this logo. Choose another file, or save it again and choose it.",
   too_many_pixels: "This logo is too large. Choose a smaller file.",
-  not_found: "This logo has been changed or removed. Close this panel and open it again.",
+  not_found: "This logo has been changed or removed. Press Cancel changes and make your change again.",
 } as const;
 
 // ── MEMBERSHIPS ON THE PAGE, AND JOIN (ROADMAP Stage 2 item 29, Q1; spec Part 3 §16.11) ──

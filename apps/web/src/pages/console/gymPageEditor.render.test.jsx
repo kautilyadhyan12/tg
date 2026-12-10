@@ -279,6 +279,9 @@ describe('the worst thing: a website or a change put online that was never publi
     expect(screen.queryByTestId('page-setup')).toBeNull();
     expect(screen.getByLabelText('Link to your website').value).toBe(`${window.location.origin}/gyms/canal-street-gym`);
     expect(screen.getByRole('button', { name: 'Copy link' })).toBeTruthy();
+    // The contact form's code, to copy, as the old panel gave everyone who could open it (round one, L9).
+    expect(screen.getByLabelText('Code for another website').value).toContain('canal-street-gym');
+    expect(screen.getByRole('button', { name: 'Copy code' })).toBeTruthy();
     // The website itself, as saved.
     expect(frame().querySelector('.pg-in').className).toContain('pg-bold');
     expect(within(frame()).getAllByText('Open late.').length).toBeGreaterThan(0);
@@ -291,6 +294,7 @@ describe('the worst thing: a website or a change put online that was never publi
     drawPage({ consoleReadOnly: true });
     await screen.findByText('This gym needs a plan before anything here can be changed.');
     expect(screen.queryByText('Only the owner can change your website. You can copy its link.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Copy code' })).toBeTruthy();
     // No questions, no Change, no Publish.
     expect(screen.queryByTestId('page-setup')).toBeNull();
     expect(screen.queryAllByRole('button', { name: /^Change / })).toHaveLength(0);
@@ -343,7 +347,10 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     pickIn('Choose photos for About us', 'team.jpg');
     await waitFor(() => expect(within(frame()).queryByRole('img', { name: /About us, photo 1 of 1/ })).toBeTruthy());
     press('Skip');
+    // Skipped: the website has no About us words of the suggestion's either (round one, H2).
+    expect(within(frame()).queryByText(/^We provide a well-equipped training environment/)).toBeNull();
     press('Back');
+    // Opened again, it is offered again, and kept this time with Next.
     expect(heading()).toBe('About us');
     expect(screen.getByLabelText('About us').value).toMatch(/^We provide a well-equipped training environment in Leeds/);
     expect(within(frame()).queryByRole('img', { name: /About us, photo/ })).toBeNull();
@@ -382,9 +389,12 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
 
     press('Publish');
     await screen.findByText('Published. Your website is live.');
-    expect(api.setGymPage).toHaveBeenCalledTimes(1);
+    // The words first, still offline; the photos; then switched on last (round one, L1).
+    expect(api.setGymPage).toHaveBeenCalledTimes(2);
+    expect(api.setGymPage.mock.calls[1][1]).toMatchObject({ shown: true });
+    expect(api.addGymPagePhoto.mock.invocationCallOrder.every((at) => at < api.setGymPage.mock.invocationCallOrder[1])).toBe(true);
     expect(api.setGymPage.mock.calls[0][1]).toEqual({
-      shown: true,
+      shown: false,
       headline: 'Your space for strength and fitness in Leeds',
       about: expect.stringMatching(/^We provide a well-equipped training environment in Leeds/),
       facilities: ['showers'],
@@ -400,16 +410,49 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     ]);
   });
 
-  it('Skip the questions goes straight to the website; leaving with what the questions filled in asks first', async () => {
+  it('Skip the questions goes straight to the website, with nothing on it the business did not choose, and nothing to lose by leaving', async () => {
     api.getGymPage.mockResolvedValue({ data: { page: NEW_PAGE } });
+    api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...NEW_PAGE, ...body, setUp: true } } }));
     drawPage();
     await screen.findByRole('button', { name: 'Start' });
     press('Skip the questions');
     expect(heading()).toBe('Your website');
     expect(screen.getByTestId('page-frame')).toBeTruthy();
+    // No suggested headline or About us, no membership ticked (round one, H2).
+    expect(within(frame()).queryByText(/fully equipped gym|well-equipped training environment/)).toBeNull();
+    expect(within(frame()).queryAllByTestId('page-membership')).toHaveLength(0);
+    press('Publish');
+    await screen.findByText('Published. Your website is live.');
+    expect(api.setGymPage.mock.calls[0][1]).toEqual({ shown: true, headline: '', about: '', facilities: [], ownFacilities: [] });
+  });
+
+  it('before the first question, leaving asks nothing: nothing has been chosen yet (round one, L6)', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: NEW_PAGE } });
+    api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...NEW_PAGE, ...body, setUp: true } } }));
+    drawPage();
+    await screen.findByRole('button', { name: 'Start' });
+    // Nothing chosen yet: leaving asks nothing (round one, L6).
     fireEvent.click(screen.getByRole('link', { name: 'Leads' }));
-    expect(screen.getByText(LEAVE_LINE)).toBeTruthy();
-    expect(api.setGymPage).not.toHaveBeenCalled();
+    expect(screen.queryByText(LEAVE_LINE)).toBeNull();
+  });
+
+  it('a question skipped puts back what was there: the headline, About us and memberships offered are not kept', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: NEW_PAGE } });
+    api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...NEW_PAGE, ...body, setUp: true } } }));
+    drawPage();
+    await screen.findByRole('button', { name: 'Start' });
+    press('Start');
+    for (let i = 0; i < 7; i += 1) {
+      if (heading() === 'Your headline') expect(screen.getByLabelText('Headline').value).toBe('A fully equipped gym in Leeds');
+      if (heading() === 'Your memberships') expect(tick('Gold Monthly').getAttribute('aria-checked')).toBe('true');
+      press('Skip');
+    }
+    expect(heading()).toBe('Here is your website');
+    expect(within(frame()).queryByText(/fully equipped gym|well-equipped training environment/)).toBeNull();
+    expect(within(frame()).queryAllByTestId('page-membership')).toHaveLength(0);
+    press('Publish');
+    await screen.findByText('Published. Your website is live.');
+    expect(api.setGymPage.mock.calls[0][1]).toEqual({ shown: true, headline: '', about: '', facilities: [], ownFacilities: [] });
   });
 
   it('a website saved before opens straight on the website; a manager never sees the questions', async () => {
