@@ -90,7 +90,10 @@ describe("a link as a person types or shares it is kept", () => {
     // The business's own website, http made https.
     ["website", "www.ironhouse.com", "https://www.ironhouse.com/"],
     ["website", "http://ironhouse.co.uk/classes", "https://ironhouse.co.uk/classes"],
-    ["website", "https://ironhousegym.wixsite.com/home?lang=en#top", "https://ironhousegym.wixsite.com/home?lang=en"],
+    ["website", "https://ironhousegym.wixsite.com/home?lang=en#top", "https://ironhousegym.wixsite.com/home"],
+    ["website", "https://www.ironhouse.co.uk/?utm_source=instagram&fbclid=IwAR0abc", "https://www.ironhouse.co.uk/"],
+    // A page name in other letters, as Facebook writes it in its address.
+    ["facebook", "https://www.facebook.com/pages/Caf%C3%A9-Fit/123456789", "https://www.facebook.com/pages/Caf%C3%A9-Fit/123456789/"],
     ["website", "https://linktr.ee/ironhouse", "https://linktr.ee/ironhouse"],
     ["website", "münchen-fitness.de", "https://xn--mnchen-fitness-gsb.de/"],
   ])("%s %s", (link, typed, want) => {
@@ -152,6 +155,31 @@ describe("the worst thing: a link that would send a visitor somewhere else is ne
     ["website", "ironhouse", "not_a_website"],
     ["website", "https://bit.ly/3xYzAbC", "short_link"],
     ["website", "tinyurl.com/ironhouse", "short_link"],
+    // The website box (round one, H-2): an address copied from a post or a search goes through another site first. Each
+    // is a real form: Facebook's and Instagram's link shims, YouTube's and Google's redirects, Telegram's instant view.
+    ["website", "https://l.facebook.com/l.php?u=https%3A%2F%2Fevil.example%2F&h=AT0abc", "redirect"],
+    ["website", "https://lm.facebook.com/l.php?u=https%3A%2F%2Fevil.example", "redirect"],
+    ["website", "https://l.instagram.com/?u=https%3A%2F%2Fevil.example", "redirect"],
+    ["website", "https://www.youtube.com/redirect?q=https://evil.example", "redirect"],
+    ["website", "https://www.google.com/url?sa=t&url=https://evil.example", "redirect"],
+    ["website", "https://t.me/iv?url=https://evil.example", "redirect"],
+    // A path that carries another address.
+    ["website", "https://web.archive.org/web/2024/https://evil.example", "redirect"],
+    ["website", "https://go.example-tracker.net/out/https%3A%2F%2Fevil.example", "redirect"],
+    // A service's own page belongs in that service's box.
+    ["website", "https://www.facebook.com/ironhousegym", "social_link"],
+    ["website", "instagram.com/ironhouse", "social_link"],
+    ["website", "https://www.tiktok.com/@ironhouse", "social_link"],
+    ["website", "https://youtu.be/dQw4w9WgXcQ", "social_link"],
+    // Names that are no page (round one, L-2): nothing but dots, and %-codes that hide an address.
+    ["tiktok", "@..", "no_page"],
+    ["youtube", "@..-", "no_page"],
+    ["instagram", "https://www.instagram.com/.../", "no_page"],
+    ["instagram", "@iron..house", "no_page"],
+    ["instagram", "@ironhouse.", "no_page"],
+    ["youtube", "https://www.youtube.com/redirect%3Fq%3Dhttps%3A%2F%2Fexample.org", "no_page"],
+    ["facebook", "https://www.facebook.com/groups/l.php%3Fu%3Dhttps%3A%2F%2Fevil.example/", "no_page"],
+    ["facebook", "https://www.facebook.com/pages/x%2F..%2Fl.php/123456789", "no_page"],
   ])("%s %s → %s", (link, typed, want) => {
     expect(problem(link, typed)).toBe(want);
   });
@@ -174,6 +202,14 @@ describe("the worst thing: a link that would send a visitor somewhere else is ne
     ["tiktok", "https://www.instagram.com/ironhouse", "not_this_service"],
   ])("%s %s → %s", (link, typed, want) => {
     expect(problem(link, typed)).toBe(want);
+  });
+
+  it.each<[string, string]>([
+    ["https://href.li/?https://evil.example", "https://href.li/"],
+    ["https://jump.unknown-redirector.net/go?to=https%3A%2F%2Fevil.example", "https://jump.unknown-redirector.net/go"],
+    ["https://away.vk.com/away.php?to=https%3A%2F%2Fevil.example", "https://away.vk.com/away.php"],
+  ])("a redirect service no list knows keeps no query: %s", (typed, want) => {
+    expect(kept("website", typed)).toBe(want);
   });
 });
 
@@ -210,5 +246,7 @@ describe("what the business reads", () => {
     expect(pageLinkWords("facebook", "no_page")).toBe("Add the link to your own Facebook page, such as facebook.com/yourpage.");
     expect(pageLinkWords("website", "short_link")).toBe("Paste your website's full address, not a short link.");
     expect(pageLinkWords("website", "not_a_website")).toBe("Check your website's address. It should look like www.yourbusiness.com.");
+    expect(pageLinkWords("website", "redirect")).toBe("This link goes through another site first. Open your website and copy its address from the bar at the top.");
+    expect(pageLinkWords("website", "social_link")).toBe("This is a social media link. Paste it in its own box above, and your website's address here.");
   });
 });

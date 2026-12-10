@@ -35,6 +35,7 @@ import {
   readPageLink,
   shownPageLink,
   type GymPageLinks,
+  type GymPageContact,
   type GymPageReach,
   type PublicGymReach,
   type TypedGymPageLinks,
@@ -149,6 +150,7 @@ export async function getGymPage(deps: Pick<GymPageDeps, "sql">, userId: string,
   if (!(await limit())) return null;
   const saved = await repo.pageFor(deps.sql, gymId);
   const page = saved ?? repo.EMPTY_PAGE;
+  const contact = await repo.contactOf(deps.sql, gymId);
   return {
     setUp: saved !== null,
     shown: page.shown,
@@ -162,8 +164,8 @@ export async function getGymPage(deps: Pick<GymPageDeps, "sql">, userId: string,
     mayChange: privileges.includes("org.manage"),
     memberships: await membershipChoices(deps.sql, gymId),
     ...lookOf(page),
-    reach: page.reach,
-    contact: await repo.contactOf(deps.sql, gymId),
+    reach: withDetails(page.reach, contact),
+    contact: staffContact(contact, org.country),
     links: shownLinks(page.links),
   };
 }
@@ -195,20 +197,37 @@ function keptLinks(typed: TypedGymPageLinks): GymPageLinks {
   return kept;
 }
 
+type Details = Awaited<ReturnType<typeof repo.contactOf>>;
+
 /** The ticks as they are kept: WhatsApp only with the phone shown, since its link carries the number. */
 const keptReach = (reach: GymPageReach): GymPageReach => ({ ...reach, whatsapp: reach.whatsapp && reach.phone });
 
+/** The ticks with what Settings holds: a tick beside an empty detail is off, so the next detail typed there is never shown
+ *  by a tick pressed for an earlier one. */
+const withDetails = (reach: GymPageReach, details: Details): GymPageReach => {
+  const phone = reach.phone && details.phone !== null;
+  return { address: reach.address && details.address !== null, phone, whatsapp: reach.whatsapp && phone, email: reach.email && details.email !== null };
+};
+
+/** A phone's number for WhatsApp's link: read with the business's country, as a member list's numbers are, and written as
+ *  its digits with the country code. Null for a number that cannot be read so: it gets no WhatsApp button. */
+function whatsappOf(phone: string | null, country: string | null): string | null {
+  const e164 = phone === null ? null : readPhone(phone, readCountry(country)).e164;
+  return e164 === null ? null : e164.slice(1);
+}
+
+/** Settings' details as Your website's boxes read them, with the number WhatsApp's button would carry. */
+const staffContact = (details: Details, country: string | null): GymPageContact => ({ ...details, whatsapp: whatsappOf(details.phone, country) });
+
 /** What a visitor reads in Get in touch: what Settings has, each only while its own tick shows it. */
 function publicReach(page: repo.ShownPageRow): PublicGymReach {
-  const { reach, contact } = page;
+  const { contact } = page;
+  const reach = withDetails(page.reach, contact);
   const phone = reach.phone ? contact.phone : null;
-  // WhatsApp's link wants the number with its country code: read with the business's country, as a member list's numbers
-  // are. A number that cannot be read so gets no WhatsApp button.
-  const e164 = phone !== null && reach.whatsapp ? readPhone(phone, readCountry(page.country)).e164 : null;
   return {
     address: reach.address ? contact.address : null,
     phone,
-    whatsapp: e164 === null ? null : e164.slice(1),
+    whatsapp: reach.whatsapp ? whatsappOf(phone, page.country) : null,
     email: reach.email ? contact.email : null,
   };
 }
@@ -268,6 +287,8 @@ export async function setGymPage(
     // The gym's lock, as a Join's own check takes it: a line unticked here, Memberships hidden or the website taken offline
     // is never added to a lead after this commits.
     await lockGym(tx, gymId);
+    // Read under the lock Settings' own Save takes: a tick beside a detail Settings has not got is kept off.
+    const details = await repo.contactOf(tx, gymId);
     let membershipsChanged = 0;
     if (shownMemberships !== null) {
       // Every line named is a live one of this gym's: one archived or added elsewhere since is refused, never guessed at.
@@ -275,7 +296,7 @@ export async function setGymPage(
       if (live.length !== shownMemberships.length) throw new OrgsError(409, "memberships_changed", GYM_PAGE_MEMBERSHIP_WORDS.changed);
       membershipsChanged = await repo.setShownOnPage(tx, gymId, shownMemberships);
     }
-    const written = await repo.writePage(tx, gymId, page, deps.now());
+    const written = await repo.writePage(tx, gymId, page.reach === null ? page : { ...page, reach: withDetails(page.reach, details) }, deps.now());
     await insertAudit(tx, {
       actorUserId: userId,
       gymId,
@@ -292,17 +313,17 @@ export async function setGymPage(
         ...(shownMemberships === null ? {} : { memberships: String(shownMemberships.length), membershipsChanged: String(membershipsChanged) }),
       },
     });
-    return written;
+    return { written, details };
   });
   return {
     shown: page.shown,
-    headline: saved.headline,
+    headline: saved.written.headline,
     about: page.about,
     ownFacilities: page.ownFacilities,
-    ...lookOf(saved),
-    reach: saved.reach,
-    contact: await repo.contactOf(deps.sql, gymId),
-    links: shownLinks(saved.links),
+    ...lookOf(saved.written),
+    reach: withDetails(saved.written.reach, saved.details),
+    contact: staffContact(saved.details, org.country),
+    links: shownLinks(saved.written.links),
     setUp: true,
     facilities: known(page.facilities),
     photos: shownPhotos(await repo.photosFor(deps.sql, gymId)),

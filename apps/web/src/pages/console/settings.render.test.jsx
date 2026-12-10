@@ -453,7 +453,11 @@ describe('the gym’s own details', () => {
   });
 
   it('says under the postal address that the live website shows it too, and nothing while the website does not', async () => {
-    orgService.getGymPage.mockResolvedValueOnce({ data: { page: { shown: true, reach: { address: true, phone: false, whatsapp: false, email: false } } } });
+    const HELD = '12 High Street, Leeds LS1 1AA';
+    orgService.getMine.mockResolvedValue({ data: { orgs: [{ ...ORG, postalAddress: HELD }] } });
+    orgService.getGymPage.mockResolvedValueOnce({
+      data: { page: { shown: true, reach: { address: true, phone: false, whatsapp: false, email: false }, contact: { address: HELD, phone: null, email: null, whatsapp: null } } },
+    });
     await openSettings();
     await screen.findByText(/as the law asks\. You can't invite members until it's here\. Also shown on your website\.$/);
     expect(orgService.getGymPage).toHaveBeenCalledWith(ORG.id);
@@ -462,6 +466,17 @@ describe('the gym’s own details', () => {
     const reads = orgService.getGymPage.mock.calls.length;
     await openSettings();
     await waitFor(() => expect(orgService.getGymPage.mock.calls.length).toBeGreaterThan(reads));
+    await Promise.resolve();
+    expect(screen.getByText(/as the law asks\. You can't invite members until it's here\.$/)).toBeTruthy();
+    expect(screen.queryByText(/Also shown on your website/)).toBeNull();
+  });
+
+  it('says nothing of the website under an address Settings does not hold, though the website has its tick on', async () => {
+    orgService.getGymPage.mockResolvedValue({
+      data: { page: { shown: true, reach: { address: true, phone: false, whatsapp: false, email: false }, contact: { address: null, phone: null, email: null, whatsapp: null } } },
+    });
+    await openSettings();
+    await waitFor(() => expect(orgService.getGymPage).toHaveBeenCalledWith(ORG.id));
     await Promise.resolve();
     expect(screen.getByText(/as the law asks\. You can't invite members until it's here\.$/)).toBeTruthy();
     expect(screen.queryByText(/Also shown on your website/)).toBeNull();

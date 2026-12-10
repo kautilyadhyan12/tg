@@ -51,6 +51,7 @@ const HOME = "14 Elm Grove, Leeds LS6 2AB";
 const MOBILE = "07700 900123";
 const EMAIL = "sam.trainer@gmail.com";
 const NONE = { address: false, phone: false, whatsapp: false, email: false };
+const ALL = { address: true, phone: true, whatsapp: true, email: true };
 const NO_LINKS = { instagram: "", facebook: "", tiktok: "", youtube: "", website: "" };
 
 d("how people reach a business from its website (real Postgres)", () => {
@@ -200,6 +201,50 @@ d("how people reach a business from its website (real Postgres)", () => {
   );
 
   it(
+    "the worst thing: a detail emptied in Settings is unticked there and then, so one typed there later is shown only once its tick is pressed",
+    async () => {
+      const owner = await makeUser("emptied-owner");
+      const gym = await makeOrg(owner.cookies, "Emptied Details Gym");
+      const DESK = "hello.emptied@gmail.com";
+      await setContact(gym.org.id, owner.cookies, { postalAddress: "1 Canal Street, Leeds LS1 4AB", contactPhone: "0113 496 0000", contactEmail: DESK });
+      expect((await put(pageUrl(gym.org.id), { ...PAGE, reach: ALL }, owner.cookies)).statusCode).toBe(200);
+      const ticks = async () =>
+        (await sql<{ show_address: boolean; show_phone: boolean; phone_whatsapp: boolean; show_email: boolean }[]>`
+          SELECT show_address, show_phone, phone_whatsapp, show_email FROM gym_pages WHERE gym_id = ${gym.org.id}`)[0];
+
+      // The address and the phone emptied in Settings, the email kept: their ticks go with them, WhatsApp with the phone.
+      const emptied = await send("PATCH", `/v1/orgs/${gym.org.id}`, { postalAddress: "", contactPhone: "  " }, owner.cookies);
+      expect(emptied.statusCode, emptied.body).toBe(200);
+      expect(await ticks()).toEqual({ show_address: false, show_phone: false, phone_whatsapp: false, show_email: true });
+      expect((await staffSees(gym.org.id, owner.cookies)).reach).toEqual({ ...NONE, email: true });
+
+      // Later a home address and own mobile are typed in Settings, for the emails and the members' app: no visitor reads them.
+      await setContact(gym.org.id, owner.cookies, { postalAddress: HOME, contactPhone: MOBILE, contactEmail: DESK });
+      let seen = await visitorSees(gym.org.slug);
+      expect(seen.page.reach).toEqual({ address: null, phone: null, whatsapp: null, email: DESK });
+      for (const detail of [HOME, "07700", "900123"]) expect(seen.body).not.toContain(detail);
+
+      // A Save from a screen that still ticks an empty detail keeps that tick off.
+      expect((await send("PATCH", `/v1/orgs/${gym.org.id}`, { postalAddress: null }, owner.cookies)).statusCode).toBe(200);
+      const saved = await put(pageUrl(gym.org.id), { ...PAGE, reach: ALL }, owner.cookies);
+      expect(saved.statusCode, saved.body).toBe(200);
+      expect(gymPageResponseSchema.parse(JSON.parse(saved.body)).page.reach).toEqual({ ...ALL, address: false });
+      expect(await ticks()).toEqual({ show_address: false, show_phone: true, phone_whatsapp: true, show_email: true });
+
+      // A tick left on beside an empty detail (written straight into the database, as no route now can) reads as off, and a
+      // detail typed beside it in Settings comes in unticked.
+      await sql`UPDATE gym_pages SET show_address = true WHERE gym_id = ${gym.org.id}`;
+      expect((await staffSees(gym.org.id, owner.cookies)).reach.address).toBe(false);
+      await setContact(gym.org.id, owner.cookies, { postalAddress: HOME, contactPhone: MOBILE, contactEmail: DESK });
+      expect((await ticks())?.show_address).toBe(false);
+      seen = await visitorSees(gym.org.slug);
+      expect(seen.page.reach.address).toBeNull();
+      expect(seen.body).not.toContain(HOME);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
     "the worst thing: a link that would send a visitor elsewhere is refused, and the whole Save with it; a link written past the rule is never sent",
     async () => {
       const owner = await makeUser("links-owner");
@@ -214,6 +259,13 @@ d("how people reach a business from its website (real Postgres)", () => {
         ["tiktok", "https://tiktok.com.free-gift.io/@ironhouse", "This isn't a TikTok link."],
         ["website", "javascript:alert(1)", "Check your website's address."],
         ["website", "https://bit.ly/3xYzAbC", "not a short link"],
+        // Copied from a post or a search: an address that goes through another site first.
+        ["website", "https://l.facebook.com/l.php?u=https%3A%2F%2Ffree-gift.io%2F&h=AT0abc", "This link goes through another site first."],
+        ["website", "https://l.instagram.com/?u=https%3A%2F%2Ffree-gift.io", "This link goes through another site first."],
+        ["website", "https://www.youtube.com/redirect?q=https://free-gift.io", "This link goes through another site first."],
+        ["website", "https://www.google.com/url?sa=t&url=https://free-gift.io", "This link goes through another site first."],
+        ["website", "https://t.me/iv?url=https://free-gift.io", "This link goes through another site first."],
+        ["website", "https://www.facebook.com/ironhousegym", "This is a social media link."],
       ] as const) {
         const res = await put(pageUrl(gym.org.id), { ...PAGE, about: "Changed with a bad link.", links: { ...good, [link]: typed } }, owner.cookies);
         expect(res.statusCode, `${link} ${typed}`).toBe(400);
@@ -236,6 +288,21 @@ d("how people reach a business from its website (real Postgres)", () => {
       await sql`UPDATE gym_pages SET facebook = 'https://www.facebook.com/l.php' WHERE gym_id = ${gym.org.id}`;
       expect((await visitorSees(gym.org.slug)).page.links.facebook).toBeNull();
       expect((await staffSees(gym.org.id, owner.cookies)).links.facebook).toBeNull();
+
+      // And the database's own checks refuse what the rule never keeps: a website with anything after a "?", a name of dots,
+      // and a name whose %-codes hide another address.
+      for (const [column, value] of [
+        ["website", "https://l.facebook.com/l.php?u=https%3A%2F%2Ffree-gift.io"],
+        ["website", "https://ironhouse.co.uk/#top"],
+        ["instagram", "https://www.instagram.com/.../"],
+        ["instagram", "https://www.instagram.com/ironhouse./"],
+        ["tiktok", "https://www.tiktok.com/@.."],
+        ["youtube", "https://www.youtube.com/@..-"],
+        ["youtube", "https://www.youtube.com/redirect%3Fq%3Dhttps%3A%2F%2Ffree-gift.io"],
+        ["facebook", "https://www.facebook.com/groups/l.php%3Fu%3Dhttps%3A%2F%2Ffree-gift.io/"],
+      ] as const) {
+        await expect(sql`UPDATE gym_pages SET ${sql(column)} = ${value} WHERE gym_id = ${gym.org.id}`, `${column} ${value}`).rejects.toThrow(`gym_pages_${column}_check`);
+      }
     },
     TIMEOUT_MS,
   );
@@ -250,7 +317,7 @@ d("how people reach a business from its website (real Postgres)", () => {
         facebook: "https://en-gb.facebook.com/puregym/",
         tiktok: "https://www.tiktok.com/@corepoweryogaofficial?_r=1&_t=ZT-95XOYlXtYR3",
         youtube: "https://www.youtube.com/crunch",
-        website: "http://ironhouse.co.uk/classes",
+        website: "http://ironhouse.co.uk/classes?utm_source=instagram#timetable",
       };
       const saved = await put(pageUrl(gym.org.id), { ...PAGE, links: typed }, owner.cookies);
       expect(saved.statusCode, saved.body).toBe(200);
@@ -281,13 +348,15 @@ d("how people reach a business from its website (real Postgres)", () => {
       await setContact(gym.org.id, owner.cookies, { postalAddress: HOME, contactPhone: "+1 (512) 555-0142", contactEmail: EMAIL });
       expect((await put(pageUrl(gym.org.id), { ...PAGE, reach: { address: false, phone: true, whatsapp: true, email: false } }, owner.cookies)).statusCode).toBe(200);
       const staff = await staffSees(gym.org.id, owner.cookies);
-      expect(staff.contact).toEqual({ address: HOME, phone: "+1 (512) 555-0142", email: EMAIL });
+      // With the number WhatsApp's link would carry, so the console's preview draws the button only when a visitor gets it.
+      expect(staff.contact).toEqual({ address: HOME, phone: "+1 (512) 555-0142", email: EMAIL, whatsapp: "15125550142" });
       expect(staff.reach).toEqual({ address: false, phone: true, whatsapp: true, email: false });
       // A number written with its own country code is read so, whatever the business's country.
       expect((await visitorSees(gym.org.slug)).page.reach.whatsapp).toBe("15125550142");
       // A gym with no country and a number without its code: the phone shows, WhatsApp cannot open it, so no button.
       await sql`UPDATE gyms SET country = NULL, contact_phone = '0113 496 0000' WHERE id = ${gym.org.id}`;
       expect((await visitorSees(gym.org.slug)).page.reach).toEqual({ address: null, phone: "0113 496 0000", whatsapp: null, email: null });
+      expect((await staffSees(gym.org.id, owner.cookies)).contact.whatsapp).toBeNull();
     },
     TIMEOUT_MS,
   );

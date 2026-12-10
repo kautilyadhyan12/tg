@@ -224,17 +224,17 @@ export const gymPages = pgTable(
     check("gym_pages_facilities_check", sql`cardinality(${t.facilities}) <= 40`),
     check("gym_pages_own_facilities_check", sql`cardinality(${t.ownFacilities}) <= 10`),
     check("gym_pages_whatsapp_check", sql`NOT ${t.phoneWhatsapp} OR ${t.showPhone}`),
-    check("gym_pages_instagram_check", sql`${t.instagram} IS NULL OR ${t.instagram} ~ '^https://www\\.instagram\\.com/[A-Za-z0-9._]{1,30}/$'`),
+    check("gym_pages_instagram_check", sql`${t.instagram} IS NULL OR ${t.instagram} ~ '^https://www\\.instagram\\.com/(?=[A-Za-z0-9._]{1,30}/$)(?=[^/]*[A-Za-z0-9])[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*/$'`),
     check(
       "gym_pages_facebook_check",
-      sql`${t.facebook} IS NULL OR (char_length(${t.facebook}) <= 300 AND ${t.facebook} ~ '^https://www\\.facebook\\.com/(profile\\.php\\?id=[0-9]{5,20}|[A-Za-z0-9.%_/-]+)$')`,
+      sql`${t.facebook} IS NULL OR (char_length(${t.facebook}) <= 300 AND ${t.facebook} ~ '^https://www\\.facebook\\.com/(profile\\.php\\?id=[0-9]{5,20}|([A-Za-z0-9._/-]|%[89A-Fa-f][0-9A-Fa-f])+)$' AND ${t.facebook} ~ '[A-Za-z0-9][^/]*/?$')`,
     ),
-    check("gym_pages_tiktok_check", sql`${t.tiktok} IS NULL OR (char_length(${t.tiktok}) <= 300 AND ${t.tiktok} ~ '^https://(www|vm|vt)\\.tiktok\\.com/[A-Za-z0-9.@_/]+$')`),
+    check("gym_pages_tiktok_check", sql`${t.tiktok} IS NULL OR ${t.tiktok} ~ '^https://((vm|vt)\\.tiktok\\.com/[A-Za-z0-9]{5,20}/|www\\.tiktok\\.com/t/[A-Za-z0-9]{5,20}/|www\\.tiktok\\.com/@(?=[A-Za-z0-9._]*[A-Za-z0-9])[A-Za-z0-9._]{0,23}[A-Za-z0-9_])$'`),
     check(
       "gym_pages_youtube_check",
-      sql`${t.youtube} IS NULL OR (char_length(${t.youtube}) <= 300 AND ${t.youtube} ~ '^https://(www\\.youtube\\.com|youtu\\.be)/([A-Za-z0-9.@%_/-]+|watch\\?v=[A-Za-z0-9_-]{11})$')`,
+      sql`${t.youtube} IS NULL OR (char_length(${t.youtube}) <= 300 AND ${t.youtube} ~ '^https://(www\\.youtube\\.com|youtu\\.be)/(([A-Za-z0-9.@_/-]|%[89A-Fa-f][0-9A-Fa-f])+|watch\\?v=[A-Za-z0-9_-]{11})$' AND ${t.youtube} ~ '[A-Za-z0-9][^/]*/?$')`,
     ),
-    check("gym_pages_website_check", sql`${t.website} IS NULL OR (char_length(${t.website}) <= 300 AND ${t.website} ~ '^https://[a-z0-9.-]+\\.[a-z0-9-]+/[^[:space:]]*$')`),
+    check("gym_pages_website_check", sql`${t.website} IS NULL OR (char_length(${t.website}) <= 300 AND ${t.website} ~ '^https://[a-z0-9.-]+\\.[a-z0-9-]+/[^[:space:]?#]*$')`),
   ],
 );
 

@@ -58,8 +58,6 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
   // The words this panel speaks (roadmap 2b) — a studio owner edits a
   // studio's details, not a gym's.
   const words = orgWords(org?.orgType);
-  // A change to the address changes the business's website too, where it shows it (Q9-a).
-  const website = useWebsiteShows(org?.id);
 
   // `countryOptions` walks the shared supported list through `Intl` and depends
   // on nothing, so it is computed once.
@@ -108,6 +106,8 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
   // save, whichever is newer. Save, its line and the side list's Not saved compare the boxes with
   // this, never with the prop, which is behind the truth until the quiet re-read lands.
   const [serverOrg, setServerOrg] = useState(org);
+  // A change to the address changes the business's website too, where it shows it (Q9-a).
+  const website = useWebsiteShows(org?.id, { address: serverOrg?.postalAddress });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [saved, setSaved] = useState(false);

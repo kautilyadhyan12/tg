@@ -240,7 +240,7 @@ function Website({ org }) {
         <PhotoControls g={g} off={off} mayChange={mayChange} place="facilities" />
       </>
     ),
-    reach: <ReachControls g={g} off={off} />,
+    reach: <ReachControls g={g} off={off} gym={org} />,
     look: (
       <div className="flex flex-col gap-5">
         <div className="c-field">
@@ -272,7 +272,7 @@ function Website({ org }) {
     hours: <HoursNote gym={org} guard={g.changed} />,
     contact: (
       <>
-        <ReachControls g={g} off={off} />
+        <ReachControls g={g} off={off} gym={org} />
         <ContactControls code={code} />
       </>
     ),

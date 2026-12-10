@@ -34,6 +34,7 @@ import {
   toggleFacility,
   toggleMembership,
   toggleReach,
+  whatsappDigits,
 } from './gymPageView';
 
 // What the owner changes on Your website, one part at a time (ROADMAP 20c-iv-a, Q1 to Q3): the same controls in the
@@ -494,7 +495,7 @@ const LINK_HINTS = {
 
 /** How people reach you (Q9-a): the address, phone and email Settings keeps, each shown only once its own tick is pressed,
  *  and the business's links. A detail typed here is saved to Settings too, which the boxes say. */
-export function ReachControls({ g, off }) {
+export function ReachControls({ g, off, gym }) {
   const { draft, problems } = g;
   const empty = (key) => draft.contact[key].trim() === '';
   const box = (key, label, hint, field) => (
@@ -533,7 +534,11 @@ export function ReachControls({ g, off }) {
         <Tick
           checked={draft.reach.whatsapp}
           label="This number is on WhatsApp"
-          hint="Your website shows a WhatsApp button that opens a chat with this number."
+          hint={
+            draft.reach.whatsapp && whatsappDigits(draft, g.page, gym) === null
+              ? "Your website can't show a WhatsApp button for this number. Write it with its country code, starting with +."
+              : 'Your website shows a WhatsApp button that opens a chat with this number.'
+          }
           disabled={off || empty('phone')}
           onChange={() => g.edit(toggleReach(draft, 'whatsapp'))}
         />

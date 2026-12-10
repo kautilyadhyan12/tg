@@ -24,6 +24,7 @@ import { comeBackTooSoon } from "./atRisk/repo.js";
 import { decideTrialCheck, type TrialCheck } from "./trialFirstPeople.js";
 import { isOwnerAlertAction } from "./ownerAlerts/actions.js";
 import { recordAlerts } from "./ownerAlerts/repo.js";
+import { untickNewDetails } from "./gymPage/repo.js";
 import {
   ATTENDANCE_PAGE_LIMIT,
   ATTENDANCE_SUMMARY_LIMIT,
@@ -1264,6 +1265,14 @@ export async function updateOrg(
                 currency_display, clock_format, manual_attendance_enabled, status`;
     const raw = rows[0];
     if (raw === undefined) throw new Error("UPDATE gyms changed no row under the org lock");
+    // A detail emptied here, or typed into an empty box, comes off the business's website until its own tick is pressed
+    // there (Q9-a): never a home address or own mobile put online by a tick pressed for an earlier one.
+    const fresh = (before: string | null, after: string | null): boolean => before !== after && (before === null || after === null);
+    await untickNewDetails(tx, input.gymId, {
+      address: fresh(postalBefore, postalAfter),
+      phone: fresh(phoneBefore, phoneAfter),
+      email: fresh(emailBefore, emailAfter),
+    });
     // An event's instants were worked out in the zone the gym had (`events/repo.ts`), and
     // so were a trainer's time off's (`pt/repo.ts`).
     if (raw.timezone !== before.timezone) {

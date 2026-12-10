@@ -317,10 +317,17 @@ export const gymPageReachSchema = z.object({ address: z.boolean(), phone: z.bool
 export type GymPageReach = z.infer<typeof gymPageReachSchema>;
 export const GYM_PAGE_NO_REACH: GymPageReach = { address: false, phone: false, whatsapp: false, email: false };
 
-/** The business's address, phone and email as Settings keeps them, for Your website's boxes. */
-export const gymPageContactSchema = z.object({ address: z.string().nullable(), phone: z.string().nullable(), email: z.string().nullable() }).strict();
+/** WhatsApp's own link (`wa.me`) wants the number's digits with its country code. */
+const WHATSAPP_DIGITS = /^[1-9][0-9]{6,14}$/;
+
+/** The business's address, phone and email as Settings keeps them, for Your website's boxes; and the phone's number as
+ *  WhatsApp's link would carry it, read with the business's country (null where it cannot be), so the console's preview
+ *  draws a WhatsApp button only where a visitor gets one. */
+export const gymPageContactSchema = z
+  .object({ address: z.string().nullable(), phone: z.string().nullable(), email: z.string().nullable(), whatsapp: z.string().regex(WHATSAPP_DIGITS).nullable() })
+  .strict();
 export type GymPageContact = z.infer<typeof gymPageContactSchema>;
-export const GYM_PAGE_NO_CONTACT: GymPageContact = { address: null, phone: null, email: null };
+export const GYM_PAGE_NO_CONTACT: GymPageContact = { address: null, phone: null, email: null, whatsapp: null };
 
 /** What a visitor reads in Get in touch: only what the business ticked and has. */
 export const publicGymReachSchema = z
@@ -329,7 +336,7 @@ export const publicGymReachSchema = z
     phone: z.string().nullable(),
     /** The shown phone's number for WhatsApp's own link (`wa.me`): its digits with the country code; null when the phone
      *  is not shown, WhatsApp is not ticked, or the number cannot be read with its country. */
-    whatsapp: z.string().regex(/^[1-9][0-9]{6,14}$/).nullable(),
+    whatsapp: z.string().regex(WHATSAPP_DIGITS).nullable(),
     email: z.string().nullable(),
   })
   .strict();

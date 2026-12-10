@@ -4,8 +4,10 @@
 // Facebook, TikTok or YouTube is kept only as that service's own address, rebuilt here from the part that names the page:
 // the service's own host, the page's own path, and nothing else. No query is kept (an address that bounces visitors on
 // to another site carries the other site there: `l.php?u=`, `redirect?q=`), nor a name or password before the host, nor a
-// port. The business's own website is any proper https address of a public host. The console reads a typed link with
-// this, the server reads it again before keeping it, and the public page draws only a link this reads back unchanged.
+// port. The business's own website is any proper https address of a public host, kept the same way, with nothing after a
+// "?": never one that goes through another site first (a link copied from a post or a search: `l.facebook.com`,
+// `google.com/url`), nor a social media page, which has its own box. The console reads a typed link with this, the server
+// reads it again before keeping it, and the public page draws only a link this reads back unchanged.
 import { z } from "zod";
 
 export const GYM_PAGE_LINKS = ["instagram", "facebook", "tiktok", "youtube", "website"] as const;
@@ -22,19 +24,21 @@ export const GYM_PAGE_LINK_WORDS: Record<GymPageLink, string> = {
 export const GYM_PAGE_LINK_MAX_CHARS = 300;
 
 /** Why a typed link is not kept. */
-export type PageLinkProblem = "not_this_service" | "no_page" | "not_a_website" | "short_link";
+export type PageLinkProblem = "not_this_service" | "no_page" | "not_a_website" | "short_link" | "redirect" | "social_link";
 /** A typed link read: the address kept (null for an empty box), or why it is not. */
 export type PageLinkReading = { ok: true; url: string | null } | { ok: false; problem: PageLinkProblem };
 
 type Service = Exclude<GymPageLink, "website">;
 
 /** A name typed on its own, "@ironhouse" or "ironhouse": letters, digits, dots and underscores (and a YouTube handle's
- *  hyphens). One with a dot needs its "@", or it is read as an address ("iron.house" is a website's). */
+ *  hyphens), with at least one letter or digit. One with a dot needs its "@", or it is read as an address ("iron.house"
+ *  is a website's). Each service's own rules: an Instagram name neither starts nor ends with a dot, nor has two together;
+ *  a TikTok name does not end with one. */
 const HANDLE: Record<Service, RegExp> = {
-  instagram: /^[A-Za-z0-9._]{1,30}$/,
-  tiktok: /^[A-Za-z0-9._]{1,24}$/,
-  youtube: /^[A-Za-z0-9._-]{3,30}$/,
-  facebook: /^[A-Za-z0-9.]{1,80}$/,
+  instagram: /^(?=.*[A-Za-z0-9])(?!\.)(?!.*\.\.)(?!.*\.$)[A-Za-z0-9._]{1,30}$/,
+  tiktok: /^(?=.*[A-Za-z0-9])(?!.*\.$)[A-Za-z0-9._]{1,24}$/,
+  youtube: /^(?=.*[A-Za-z0-9])[A-Za-z0-9._-]{3,30}$/,
+  facebook: /^(?=.*[A-Za-z0-9])[A-Za-z0-9.]{1,80}$/,
 };
 
 /** Each service's own hosts. Nothing else is that service: "instagram.com.example.net", "l.instagram.com" (which bounces
@@ -69,16 +73,40 @@ const NOT_A_PAGE: Record<"instagram" | "facebook" | "youtube", ReadonlySet<strin
 const DIGITS = /^[0-9]{5,20}$/;
 const CODE = /^[A-Za-z0-9]{5,20}$/;
 const VIDEO = /^[A-Za-z0-9_-]{11}$/;
-/** A name in a Facebook page's address that carries its number ("Iron-House-Gym-100063…"), letters of other languages
- *  written as %-codes. */
-const FB_NAME = /^[A-Za-z0-9.%_-]{1,150}$/;
-const YT_NAME = /^[A-Za-z0-9._%-]{1,100}$/;
+/** A name in a Facebook page's address that carries its number ("Iron-House-Gym-100063…"), with at least one letter or
+ *  digit. Letters of other languages are written as %-codes, and only those: a %-code of a plain sign ("%3F" for "?",
+ *  "%2F" for "/") would hide another address in the name. */
+const FB_NAME = /^(?=.{1,150}$)(?=.*[A-Za-z0-9])(?:[A-Za-z0-9._-]|%[89A-Fa-f][0-9A-Fa-f])+$/;
+const YT_NAME = /^(?=.{1,100}$)(?=.*[A-Za-z0-9])(?:[A-Za-z0-9._-]|%[89A-Fa-f][0-9A-Fa-f])+$/;
 
 /** Hosts whose short links hide where they go. */
 const SHORT_LINK_HOSTS: ReadonlySet<string> = new Set([
   "bit.ly", "bitly.com", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "buff.ly", "rebrand.ly", "cutt.ly", "shorturl.at",
   "tiny.cc", "rb.gy", "bit.do", "t.ly", "s.id", "v.gd", "shorte.st", "adf.ly", "tiny.one", "lnkd.in", "qrco.de", "short.io",
 ]);
+/** Addresses that send a visitor on to another site: a link copied from a Facebook or Instagram post, a Google search
+ *  result, a YouTube description, a Telegram preview. A host that is one, or a host and the first word of its path. */
+const REDIRECT_HOSTS: ReadonlySet<string> = new Set(["l.facebook.com", "lm.facebook.com", "l.messenger.com", "l.instagram.com", "l.threads.net", "out.reddit.com"]);
+const REDIRECT_PATHS: readonly { host: RegExp; first: ReadonlySet<string> }[] = [
+  { host: /^((www|m)\.)?youtube\.com$/, first: new Set(["redirect", "attribution_link"]) },
+  { host: /^(www\.)?google\.[a-z]{2,3}(\.[a-z]{2})?$/, first: new Set(["url", "amp", "aclk", "imgres"]) },
+  { host: /^(www\.)?t\.me$/, first: new Set(["iv"]) },
+  { host: /^(www\.)?tiktok\.com$/, first: new Set(["link"]) },
+];
+/** Whether an address sends a visitor on: a redirect's own host or path, or a path that carries another address. */
+function isRedirect(url: URL): boolean {
+  if (REDIRECT_HOSTS.has(url.hostname)) return true;
+  const first = (partsOf(url)[0] ?? "").toLowerCase();
+  if (REDIRECT_PATHS.some((r) => r.host.test(url.hostname) && r.first.has(first))) return true;
+  let path = url.pathname;
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    // A broken %-code is left as it is.
+  }
+  return /https?:|\/\/[^/]*\./i.test(path);
+}
+
 /** Endings that never name a public website. */
 const PRIVATE_ENDINGS: ReadonlySet<string> = new Set(["localhost", "local", "internal", "test", "example", "invalid", "onion", "lan", "home", "corp", "intranet", "arpa"]);
 
@@ -197,8 +225,11 @@ function readWebsite(text: string): PageLinkReading {
   const url = asUrl(text);
   if (url === null || !isPublicHost(url.hostname)) return { ok: false, problem: "not_a_website" };
   if (SHORT_LINK_HOSTS.has(url.hostname.replace(/^www\./, ""))) return { ok: false, problem: "short_link" };
-  // Built, never changed in place: https, and nothing after a "#". A name, a password or a port was refused already.
-  const kept = `https://${url.hostname}${url.pathname}${url.search}`;
+  if (isRedirect(url)) return { ok: false, problem: "redirect" };
+  if (Object.values(HOSTS).some((isHost) => isHost(url.hostname))) return { ok: false, problem: "social_link" };
+  // Built, never changed in place: https, and nothing after a "?" or a "#", so no address another site reads from the
+  // query is carried. A name, a password or a port was refused already.
+  const kept = `https://${url.hostname}${url.pathname}`;
   return kept.length > GYM_PAGE_LINK_MAX_CHARS ? { ok: false, problem: "not_a_website" } : { ok: true, url: kept };
 }
 
@@ -249,9 +280,10 @@ const EXAMPLE: Record<Service, string> = {
 /** What the business reads under a box whose link is not kept. */
 export function pageLinkWords(link: GymPageLink, problem: PageLinkProblem): string {
   if (link === "website") {
-    return problem === "short_link"
-      ? "Paste your website's full address, not a short link."
-      : "Check your website's address. It should look like www.yourbusiness.com.";
+    if (problem === "short_link") return "Paste your website's full address, not a short link.";
+    if (problem === "redirect") return "This link goes through another site first. Open your website and copy its address from the bar at the top.";
+    if (problem === "social_link") return "This is a social media link. Paste it in its own box above, and your website's address here.";
+    return "Check your website's address. It should look like www.yourbusiness.com.";
   }
   return problem === "no_page"
     ? `Add the link to your own ${GYM_PAGE_LINK_WORDS[link]} page, such as ${EXAMPLE[link]}.`

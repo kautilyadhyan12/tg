@@ -122,16 +122,25 @@ export function contactPatch(draft, page) {
 
 export const contactChanged = (draft, page) => contactPatch(draft, page) !== null;
 
+/** The number WhatsApp's button carries, or null where visitors get no button. For the number Settings holds, the server's
+ *  own reading of it with the business's country. For one typed here and not saved yet, its digits where the server could
+ *  read it: written with its country code, or the business has a country. Saving brings the server's own reading. */
+export function whatsappDigits(draft, page, gym) {
+  const typed = draft.contact.phone.trim();
+  if (typed === '') return null;
+  if (typed === (page?.contact?.phone ?? '').trim()) return page?.contact?.whatsapp ?? null;
+  const digits = typed.replace(/[^0-9]/g, '');
+  return digits.length >= 7 && digits.length <= 15 && (typed.startsWith('+') || Boolean(gym?.country)) ? digits : null;
+}
+
 /** Get in touch as a visitor would read it with the draft saved: what Settings holds, each only while ticked. */
-function previewReach(draft) {
+function previewReach(draft, page, gym) {
   const text = (key) => (draft.reach[key] && draft.contact[key].trim() !== '' ? draft.contact[key].trim() : null);
   const phone = text('phone');
-  const digits = phone === null ? '' : phone.replace(/[^0-9]/g, '');
   return {
     address: text('address'),
     phone,
-    // The server reads the number with the business's country; here, the button is drawn as it will be.
-    whatsapp: phone !== null && draft.reach.whatsapp && digits.length >= 7 ? digits : null,
+    whatsapp: phone !== null && draft.reach.whatsapp ? whatsappDigits(draft, page, gym) : null,
     email: text('email'),
   };
 }
@@ -213,7 +222,7 @@ export function previewPage(draft, page, gym, hours) {
     colour: draft.colour,
     parts: [...draft.parts],
     robotCheckKey: null,
-    reach: previewReach(draft),
+    reach: previewReach(draft, page, gym),
     links: keptLinks(draft),
   };
 }

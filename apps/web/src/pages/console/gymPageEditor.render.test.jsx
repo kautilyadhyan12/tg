@@ -304,8 +304,9 @@ describe('the worst thing: a website or a change put online that was never publi
 });
 
 describe('how people reach you (Q9-a): nothing shown until it is ticked, and a link kept only as the service\'s own', () => {
-  // A personal trainer's own home, mobile and email, kept in Settings for the emails and the members' app.
-  const CONTACT = { address: '14 Elm Grove, Leeds LS6 2AB', phone: '07700 900123', email: 'sam.trainer@gmail.com' };
+  // A personal trainer's own home, mobile and email, kept in Settings for the emails and the members' app; and the mobile as
+  // the server reads it for WhatsApp's link, with the business's country.
+  const CONTACT = { address: '14 Elm Grove, Leeds LS6 2AB', phone: '07700 900123', email: 'sam.trainer@gmail.com', whatsapp: '447700900123' };
   const NONE = { address: false, phone: false, whatsapp: false, email: false };
   const NO_LINKS = { instagram: null, facebook: null, tiktok: null, youtube: null, website: null };
   const SITE = { ...PAGE, contact: CONTACT, reach: NONE, links: NO_LINKS };
@@ -365,6 +366,20 @@ describe('how people reach you (Q9-a): nothing shown until it is ticked, and a l
     save();
     await screen.findByText(SAVED_OFF);
     expect(api.setGymPage.mock.calls[0][1]).toEqual(sent({ reach: { address: true, phone: true, whatsapp: true, email: false } }));
+  });
+
+  it('a number the server cannot read for WhatsApp gets no button on the preview, as visitors get none, and the tick says what to do', async () => {
+    const DESK = { ...CONTACT, phone: '0113 496 0000', whatsapp: null };
+    answering({ ...SITE, contact: DESK, reach: { address: false, phone: true, whatsapp: true, email: false } });
+    drawPage();
+    const box = await open('contact');
+    expect(within(frame()).getByLabelText('Call 0113 496 0000')).toBeTruthy();
+    expect(within(frame()).queryByLabelText('Chat on WhatsApp')).toBeNull();
+    expect(whatsapp().textContent).toContain("Your website can't show a WhatsApp button for this number. Write it with its country code, starting with +.");
+    // Written with its country code, the button is drawn, and the tick says what it does.
+    fireEvent.change(within(box).getByLabelText('Phone'), { target: { value: '+44 113 496 0000' } });
+    expect(within(frame()).getByLabelText('Chat on WhatsApp')).toBeTruthy();
+    expect(whatsapp().textContent).toContain('Your website shows a WhatsApp button that opens a chat with this number.');
   });
 
   it('emptying a detail unticks it, and a detail with nothing typed cannot be ticked', async () => {

@@ -3,12 +3,13 @@
 // sends visitors somewhere else. So the first tests: every tick starts off, WhatsApp is never shown without the phone,
 // and an emptied detail is unticked.
 import { describe, expect, it } from 'vitest';
-import { contactPatch, editContact, editLink, pageChanged, pageDraft, pageRequest, previewPage, reachProblems, toggleReach } from './gymPageView';
+import { contactPatch, editContact, editLink, pageChanged, pageDraft, pageRequest, previewPage, reachProblems, toggleReach, whatsappDigits } from './gymPageView';
 import { websiteShows } from './useWebsiteShows';
 
 const NONE = { address: false, phone: false, whatsapp: false, email: false };
 const NO_LINKS = { instagram: null, facebook: null, tiktok: null, youtube: null, website: null };
-const CONTACT = { address: '14 Elm Grove, Leeds LS6 2AB', phone: '07700 900123', email: 'sam.trainer@gmail.com' };
+// `whatsapp` is the server's own reading of the phone with the business's country.
+const CONTACT = { address: '14 Elm Grove, Leeds LS6 2AB', phone: '07700 900123', email: 'sam.trainer@gmail.com', whatsapp: '447700900123' };
 const PAGE = { shown: true, headline: '', about: '', facilities: [], ownFacilities: [], photos: [], reach: NONE, links: NO_LINKS, contact: CONTACT };
 const GYM = { name: 'Sam Lee Training', city: 'Leeds', orgType: 'personal_trainer' };
 const draft = (over = {}) => ({ ...pageDraft(PAGE), ...over });
@@ -51,8 +52,26 @@ describe('the worst thing: nothing shown that was not ticked', () => {
       GYM,
       null,
     );
-    expect(shown.reach).toEqual({ address: null, phone: '07700 900123', whatsapp: '07700900123', email: null });
+    expect(shown.reach).toEqual({ address: null, phone: '07700 900123', whatsapp: '447700900123', email: null });
     expect(shown.links).toEqual({ ...NO_LINKS, youtube: 'https://www.youtube.com/@samleetraining' });
+  });
+});
+
+describe("the preview's WhatsApp button is the one visitors get", () => {
+  const withPhone = (typed, saved) => ({
+    draft: editContact(draft({ reach: ticked({ phone: true, whatsapp: true }) }), 'phone', typed),
+    page: { ...PAGE, contact: { ...CONTACT, ...saved } },
+  });
+  it.each([
+    ['the number Settings holds, as the server reads it', '07700 900123', {}, { country: 'GB' }, '447700900123'],
+    ['the number Settings holds, which the server cannot read: no button, as visitors get none', '0113 496 0000', { phone: '0113 496 0000', whatsapp: null }, { country: null }, null],
+    ['a number typed and not saved, with its country code', '+44 7700 900456', {}, { country: null }, '447700900456'],
+    ['a number typed and not saved, and the business has a country', '07700 900456', {}, { country: 'GB' }, '07700900456'],
+    ['a number typed and not saved, with no country code and no country', '07700 900456', {}, { country: null }, null],
+  ])('%s', (_name, typed, saved, gym, want) => {
+    const { draft: d, page } = withPhone(typed, saved);
+    expect(whatsappDigits(d, page, gym)).toBe(want);
+    expect(previewPage(d, page, { ...GYM, ...gym }, null).reach.whatsapp).toBe(want);
   });
 });
 
@@ -111,7 +130,10 @@ describe('the words under each box', () => {
 
 describe("Settings' line beside a detail the website shows", () => {
   it.each([
-    ['a live website with the phone ticked', { shown: true, reach: ticked({ phone: true }) }, { address: false, phone: true, email: false }],
+    ['a live website with the phone ticked', { shown: true, reach: ticked({ phone: true }), contact: CONTACT }, { address: false, phone: true, email: false }],
+    // A tick left on beside a detail Settings no longer has: the next one typed there is not on the website.
+    ['ticked, but Settings has none of them', { shown: true, reach: ticked({ address: true, phone: true, email: true }), contact: { address: null, phone: '  ', email: null } }, { address: false, phone: false, email: false }],
+    ['ticked, with no details read', { shown: true, reach: ticked({ address: true, phone: true, email: true }) }, { address: false, phone: false, email: false }],
     ['a website not published, though ticked', { shown: false, reach: ticked({ address: true, phone: true, email: true }) }, { address: false, phone: false, email: false }],
     ['no website yet', null, { address: false, phone: false, email: false }],
     ['a live website from before Q9-a', { shown: true }, { address: false, phone: false, email: false }],

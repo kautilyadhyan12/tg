@@ -131,6 +131,20 @@ export async function writePage(tx: TransactionSql, gymId: string, page: PageWri
 }
 
 /** The business's address, phone and email as Settings keeps them (Q9-a). */
+/** A detail emptied in Settings, or typed there into an empty box, comes off the website: its tick goes with it, and
+ *  WhatsApp with the phone. So a detail typed in Settings later is shown only once its own tick is pressed. Under the gym's
+ *  lock, which the website's own Save takes too. */
+export async function untickNewDetails(tx: TransactionSql, gymId: string, fresh: { address: boolean; phone: boolean; email: boolean }): Promise<void> {
+  if (!fresh.address && !fresh.phone && !fresh.email) return;
+  await tx`
+    UPDATE gym_pages SET
+      show_address = show_address AND NOT ${fresh.address},
+      show_phone = show_phone AND NOT ${fresh.phone},
+      phone_whatsapp = phone_whatsapp AND NOT ${fresh.phone},
+      show_email = show_email AND NOT ${fresh.email}
+    WHERE gym_id = ${gymId}`;
+}
+
 export async function contactOf(sql: SqlOrTx, gymId: string): Promise<{ address: string | null; phone: string | null; email: string | null }> {
   const rows = await sql<{ postal_address: string | null; contact_phone: string | null; contact_email: string | null }[]>`
     SELECT postal_address, contact_phone, contact_email FROM gyms WHERE id = ${gymId}`;

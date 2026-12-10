@@ -31,6 +31,10 @@ const sideLine = () => told.at(-1)?.line;
 const phone = () => screen.getByLabelText('Phone number');
 const email = () => screen.getByLabelText('Email address');
 const save = () => screen.getByRole('button', { name: 'Save changes' });
+/** The website as the server answers staff: its ticks, with the details Settings holds. */
+const website = (reach, contact = { address: null, phone: '(212) 555-0123', email: 'desk@ironhouse.com', whatsapp: '12125550123' }) => ({
+  data: { page: { shown: true, reach: { address: false, phone: false, whatsapp: false, email: false, ...reach }, contact } },
+});
 
 beforeEach(() => {
   told = [];
@@ -43,12 +47,45 @@ afterEach(cleanup);
 
 describe('How members reach you', () => {
   it('says beside the phone and the email that the live website shows them, and says nothing of one it does not show', async () => {
-    getGymPage.mockResolvedValue({ data: { page: { shown: true, reach: { address: true, phone: true, whatsapp: true, email: false } } } });
+    getGymPage.mockResolvedValue(website({ address: true, phone: true, whatsapp: true }));
     draw({ ...ORG, contactPhone: '(212) 555-0123', contactEmail: 'desk@ironhouse.com' });
     await waitFor(() => expect(screen.getAllByText('Also shown on your website.')).toHaveLength(1));
     expect(phone().closest('label').textContent).toContain('Also shown on your website.');
     expect(email().closest('label').textContent).not.toContain('Also shown on your website.');
     expect(getGymPage).toHaveBeenCalledWith('g1');
+  });
+
+  it('an emptied email loses its line once saved, since the server takes it off the website, and the website is read again', async () => {
+    getGymPage.mockResolvedValue(website({ email: true }));
+    updateOrg.mockResolvedValue(answer('(212) 555-0123', null));
+    draw({ ...ORG, contactPhone: '(212) 555-0123', contactEmail: 'desk@ironhouse.com' });
+    await waitFor(() => expect(email().closest('label').textContent).toContain('Also shown on your website.'));
+    getGymPage.mockResolvedValue(website({}, { address: null, phone: '(212) 555-0123', email: null, whatsapp: '12125550123' }));
+    fireEvent.change(email(), { target: { value: '' } });
+    fireEvent.click(save());
+    await screen.findByText('Saved.');
+    expect(screen.queryByText('Also shown on your website.')).toBeNull();
+    await waitFor(() => expect(getGymPage).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText('Also shown on your website.')).toBeNull();
+  });
+
+  it('never says it beside a detail the website has ticked but Settings does not hold', async () => {
+    getGymPage.mockResolvedValue(website({ phone: true, email: true }, { address: null, phone: null, email: null, whatsapp: null }));
+    draw({ ...ORG, contactPhone: null, contactEmail: null });
+    await waitFor(() => expect(getGymPage).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(screen.queryByText('Also shown on your website.')).toBeNull();
+  });
+
+  it('reads the website again when staff come back to the window, where Your website may have changed its ticks', async () => {
+    getGymPage.mockResolvedValue(website({}));
+    draw({ ...ORG, contactPhone: '(212) 555-0123', contactEmail: 'desk@ironhouse.com' });
+    await waitFor(() => expect(getGymPage).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText('Also shown on your website.')).toBeNull();
+    getGymPage.mockResolvedValue(website({ phone: true }));
+    fireEvent.focus(window);
+    await waitFor(() => expect(phone().closest('label').textContent).toContain('Also shown on your website.'));
+    expect(getGymPage).toHaveBeenCalledTimes(2);
   });
 
   it('says nothing of the website while it is not published, though its ticks are on', async () => {

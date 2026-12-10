@@ -658,7 +658,7 @@ d("a gym's own page and its enquiry form (real Postgres)", () => {
         parts: ["about", "memberships", "facilities", "hours"],
         setUp: false,
         reach: { address: false, phone: false, whatsapp: false, email: false },
-        contact: { address: null, phone: null, email: null },
+        contact: { address: null, phone: null, email: null, whatsapp: null },
         links: { instagram: null, facebook: null, tiktok: null, youtube: null, website: null },
       });
 

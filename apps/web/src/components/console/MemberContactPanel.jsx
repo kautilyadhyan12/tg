@@ -32,7 +32,7 @@ export default function MemberContactPanel({ org, readOnly }) {
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState(null);
   // A change here changes the business's website too, where it shows them (Q9-a).
-  const website = useWebsiteShows(org.id);
+  const website = useWebsiteShows(org.id, kept);
 
   // The console reads the gym again after any save on this page. The boxes follow it,
   // unless somebody is part-way through typing here.
