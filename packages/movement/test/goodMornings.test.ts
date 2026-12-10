@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { KP, mistakeMark, type ExerciseCamera, type Movement } from "@app/shared";
-import { MATCH_LIMITS, MEASURE_LIST, MovementMatcher, type MeasureName, type MeasuredBody, type Reading, type SteadyBody, type SteadyPoint } from "../src/index.js";
+import { MATCH_LIMITS, MEASURE_LIST, MovementMatcher, type MeasureName, type MeasuredBody, type Reading, type RepResult, type SteadyBody, type SteadyPoint } from "../src/index.js";
 import { proofTable, proofVideos, readExercise, readMovement, runMovement } from "../scripts/movementCheck.js";
 import { forMovement, isOther } from "../scripts/movementVideos.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
@@ -128,9 +128,10 @@ interface Rep {
   reason: string | null;
   made: string[];
 }
-function reps(movement: Movement, shape: (t: number) => Body, exercise: ExerciseCamera | null = null, until = 6000): Rep[] {
+/** Every rep the matcher gives for a drawn body, as it gives it. */
+function repResults(movement: Movement, shape: (t: number) => Body, exercise: ExerciseCamera | null = null, until = 6000): RepResult[] {
   const m = new MovementMatcher(movement, MATCH_LIMITS, exercise);
-  const out: Rep[] = [];
+  const out: RepResult[] = [];
   const reading = (v: number | null): Reading => ({ flat: v, world: v, shown: v === null ? null : 1, off: v === null ? null : 0 });
   for (let n = 0; n * STEP <= until; n++) {
     const t = Math.round(n * STEP * 10) / 10;
@@ -157,11 +158,14 @@ function reps(movement: Movement, shape: (t: number) => Body, exercise: Exercise
     const body: SteadyBody = { t, aspect: ASPECT, down: [0, 1, 0], size: 0.45, points, refused: points.map(() => null), fresh: false };
     const measured: MeasuredBody = { t, leg: 0.8, trunk: 0.5, onFloor: true, readings, fresh: false };
     const f = m.next(body, measured);
-    if (f.rep !== null) out.push({ verdict: f.rep.verdict, rule: f.rep.rule, reason: f.rep.reason, made: f.rep.form.filter((x) => x.status === "made").map((x) => x.mistake) });
+    if (f.rep !== null) out.push(f.rep);
   }
   const last = m.finish();
-  if (last?.rep) out.push({ verdict: last.rep.verdict, rule: last.rep.rule, reason: last.rep.reason, made: last.rep.form.filter((x) => x.status === "made").map((x) => x.mistake) });
+  if (last?.rep) out.push(last.rep);
   return out;
+}
+function reps(movement: Movement, shape: (t: number) => Body, exercise: ExerciseCamera | null = null, until = 6000): Rep[] {
+  return repResults(movement, shape, exercise, until).map((r) => ({ verdict: r.verdict, rule: r.rule, reason: r.reason, made: r.form.filter((x) => x.status === "made").map((x) => x.mistake) }));
 }
 const COUNTED: Rep[] = [{ verdict: "counted", rule: null, reason: null, made: [] }];
 const otherBy = (rule: string): Rep[] => [{ verdict: "other", rule, reason: null, made: [] }];
@@ -259,8 +263,54 @@ describe("the hip extension's checked mistake: leaning back past a straight line
     expect(r.map((x) => [x.verdict, x.made])).toEqual([["counted", want]]);
   });
 
-  it("read at the top only: the same lean back nowhere but at the bottom's way through is never marked", () => {
-    expect(reps(HIP_EXTENSION, extension(), file).map((x) => x.made)).toEqual([[]]);
+  // 54l-ii's review (H1): a rep is judged on its own top, never on the standing the matcher remembers, which a lean back once
+  // taken as the highest held for every later rep: a member who leaned back once and then did as the coach said was marked on
+  // every rep and told again. And (L1) a top passed through, never held still, is read too.
+  /** A set on the bench: at the top `tops[0]` degrees past the thighs' line for 1.5 s, then for each later top a rep down to
+   *  hanging (1.2 s), 0.3 s there, back up (1.2 s) to that top, held `hold` s. */
+  const set =
+    (tops: readonly number[], hold: number) =>
+    (t: number): Body => {
+      const lean = (past: number): number => 45 - past;
+      const shape = (trunk: number): Body => ({ ...extension()(0), trunk, hips: 178 - Math.max(0, trunk - lean(0)) * (88 / 90) });
+      let at = t - 1500;
+      if (at < 0) return shape(lean(tops[0] ?? 0));
+      for (let r = 1; r < tops.length; r++) {
+        const from = lean(tops[r - 1] ?? 0);
+        const to = lean(tops[r] ?? 0);
+        if (at < 1200) return shape(from + (135 - from) * (at / 1200));
+        if (at < 1500) return shape(135);
+        if (at < 2700) return shape(135 + (to - 135) * ((at - 1500) / 1200));
+        if (at < 2700 + hold * 1000) return shape(to);
+        at -= 2700 + hold * 1000;
+      }
+      return shape(lean(tops[tops.length - 1] ?? 0));
+    };
+  const until = (tops: readonly number[], hold: number): number => 1500 + (tops.length - 1) * (2700 + hold * 1000) + 1500;
+  const marks = (tops: readonly number[], hold: number) => {
+    const rs = repResults(HIP_EXTENSION, set(tops, hold), file, until(tops, hold));
+    return { reps: rs.map((r) => [r.verdict, r.form.filter((x) => x.status === "made").map((x) => x.mistake)]), said: saidOf(rs, speaking(file, HIP_EXTENSION)).map((x) => x.words) };
+  };
+  const FINE = ["counted", []];
+  const MADE = ["counted", ["leans_back_top"]];
+
+  it.each([
+    ["straight at every top, each held 0.4 s", [0, 0, 0, 0], 0.4, [FINE, FINE, FINE], []],
+    ["leant back 17 at the set-up, straight after", [17, 0, 0, 0], 0.4, [MADE, FINE, FINE], []],
+    ["leant back once, after the first rep, straight after", [0, 17, 0, 0, 0], 0.4, [FINE, MADE, FINE, FINE], []],
+    ["leant back once, then eight straight tops held 0.5 s", [0, 17, 0, 0, 0, 0, 0, 0, 0, 0], 0.5, [FINE, MADE, FINE, FINE, FINE, FINE, FINE, FINE, FINE], []],
+    ["leant back once, then straight tops held 0.9 s", [0, 17, 0, 0, 0], 0.9, [FINE, MADE, FINE, FINE], []],
+    ["leant back 17 at the set-up, then straight tops held 1.2 s", [17, 0, 0, 0], 1.2, [MADE, FINE, FINE], []],
+  ] as const)("%s: each rep is judged on its own top, and one lean back is never said", (_name, tops, hold, want, said) => {
+    expect(marks(tops, hold)).toEqual({ reps: want, said });
+  });
+
+  it("leant back at two tops running, each passed through in a tenth of a second, never held still: marked on both, said once", () => {
+    expect(marks([0, 17, 17, 0], 0.1)).toEqual({ reps: [FINE, MADE, MADE], said: [STRAIGHT_LINE] });
+  });
+
+  it("each rep is judged on the top before it, so a lean back at the set's last top is never read (a limit, in plain sight)", () => {
+    expect(marks([0, 0, 17], 0.4).reps).toEqual([FINE, FINE]);
   });
 });
 
@@ -289,7 +339,7 @@ describe("each camera file's version, which a saved set names, is raised wheneve
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it.each([
     [GM_FILE, "good-morning", 1, "89319bed8cfb2a31121e554bfc9711a491bdf70c799f9b6d01dc900db668f5c4"],
-    [HE_FILE, "hip-extension", 1, "f93bb673d8208b4fd3c53503a9436b891d9a7b94cf2fc31011b6f6097e219476"],
+    [HE_FILE, "hip-extension", 1, "a36bf183a88df43bb5b07e3d178640557b8bffef6a24e30b0185fb09455fb9d5"],
   ] as const)("%s on %s: its file and its movement's are what version %i was made from", (id, movement, version, sha) => {
     const madeOf = createHash("sha256").update(text(`exercises/${id}.json`)).update(text(`movements/${movement}.json`)).digest("hex");
     expect([readExercise(id).version, madeOf]).toEqual([version, sha]);

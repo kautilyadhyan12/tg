@@ -3804,11 +3804,16 @@ are one man, the third his wrong-form video (Kd: *"there is a wrong form video a
   hips moved past the left-out man's own reps).
 - **One mistake checked, leaning back past a straight line at the top** (the hip extension's research file: "Stop when your body
   is in a straight line ... Don't lean back past this"): the thighs' lean less the trunk's, side on, read **at the top**, a new
-  place to read a mistake: where the person last stood still before the rep, at that moment's own turn (`at` "top", the shared
-  file format; `Standing.formTurn`, the matcher), since a rep's own frames end as soon as it is back up, a moment before the lean
-  back. Kd's proper tops read -11 to +1 degrees, his wrong-form video +17.3 and +17.4; the line is at most 10, half way between
-  (only two people's proper tops set it, and a correction is never spoken in doubt), and the coach says "Stop when your body is
-  in a straight line." once two reps running show it. A video that shows a mistake (`MovementVideo.shows`) sets no line for it and
+  place to read a mistake: the rep's own top, the frames from where the rep before came back up (or the set began) to where
+  this one began, those within a quarter of the depth of their highest, the middle of them (`at` "top", the shared file format;
+  `topReading`, the form judge), since a rep's own frames end as soon as it is back up, a moment before the lean back. First
+  read from where the person last stood still: that standing, once a lean back was the highest, held for every later rep, so a
+  member who leant back once and then did as told was marked on every rep and told again (54l-ii's review, H1, measured on drawn
+  sets); and a top passed through, never held still, was never read (L1). Kd's proper tops read -11 to +1 degrees, his
+  wrong-form video +14 to +17 under the held replays; the line is at most 10, half way to that video (only two people's proper
+  tops set it, and a correction is never spoken in doubt; set from that very video, so it is no left-out proof of the line), and
+  the coach says "Stop when your body is in a straight line." once two reps running show it. A rep is judged on the top before
+  it, so a lean back is marked on the rep after it and the set's last top is never read. A video that shows a mistake (`MovementVideo.shows`) sets no line for it and
   is never a good-form video for it (`formCheck.ts` `shownRows`).
 - **Measured:** every judged set counts by eye as filmed, with each person left out, under every replay that must hold (a
   passer-by hides at most the rep it covers) and from a phone on the floor (shown), nothing marked and the coach saying only the

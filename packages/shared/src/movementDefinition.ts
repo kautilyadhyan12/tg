@@ -324,9 +324,9 @@ export const checkedMistakeSchema = z
     camera: z.literal("checked"),
     read: mistakeReadSchema,
     /** Read at the bottom of the rep (the middle of the frames nearest the deepest), on the way up from it (the most it
-     *  reaches there), over the whole rep wherever the picture gives it (its furthest), or at the top the person last stood
-     *  still at before it (54l-ii: a hip extension leant back past a straight line at the top, where a rep's own frames end
-     *  as soon as it is back up), the middle of that still moment. */
+     *  reaches there), over the whole rep wherever the picture gives it (its furthest), or at the rep's own top: the frames
+     *  from where the rep before came back up to where this one began, near their highest, the middle of them (54l-ii: a hip
+     *  extension leant back past a straight line at the top, where a rep's own frames end as soon as it is back up). */
     at: z.enum(["bottom", "way up", "rep", "top"]),
     /** Where the picture shows it: "side", a lean, only in frames where the body stands side on to the phone (a lean
      *  forward from the front points at the phone, and the picture shows a knee moving sideways as if it moved

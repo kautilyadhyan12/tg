@@ -196,6 +196,37 @@ function seenIn(frames: readonly FormFrame[], k: number): { t: number; v: number
   });
 }
 
+/** One frame between two reps, as a mistake read at the top reads it: the drive, signed so that the top is its highest,
+ *  each mistake's reading (null where it is not read at the top, or not seen) and how far from side on the body stood. */
+export interface TopFrame {
+  readonly t: number;
+  readonly drive: number | null;
+  readonly form: readonly (number | null)[];
+  readonly turn: number | null;
+}
+
+/**
+ * A mistake read at the top (`at` "top", 54l-ii): over the frames from where the rep before came back up, or the set began,
+ * to where this rep began, those whose drive lies within `band` of its highest there, the middle of the mistake's readings,
+ * at the middle of their turns, seen in at least `FORM_SEEN` of them; null when unseen. The top passed through is read as
+ * well as one held still, and it is this rep's own top: never the standing the matcher remembers, which a lean back past a
+ * straight line, once taken as the highest, held for every later rep (54l-ii's review, H1).
+ */
+export function topReading(frames: readonly TopFrame[], k: number, band: number): { reading: number; turn: number | null } | null {
+  const driven = frames.flatMap((f) => (f.drive === null ? [] : [{ ...f, drive: f.drive }]));
+  if (driven.length === 0) return null;
+  const top = Math.max(...driven.map((f) => f.drive));
+  const near = driven.filter((f) => f.drive >= top - band);
+  const seen = near.flatMap((f) => {
+    const v = f.form[k] ?? null;
+    return v === null ? [] : [{ v, turn: f.turn }];
+  });
+  const reading = median(seen.map((x) => x.v));
+  if (reading === null || seen.length < FORM_SEEN * near.length) return null;
+  const turns = seen.flatMap((x) => (x.turn === null ? [] : [x.turn]));
+  return { reading, turn: turns.length === seen.length ? median(turns) : null };
+}
+
 /**
  * One mistake in one counted rep. `frames` are the rep's, from its start to where it came back up; `k` the mistake's
  * place in each frame's `form`; `standing` its reading while the person stood ready before the rep (for a mistake taken
@@ -210,9 +241,8 @@ function seenIn(frames: readonly FormFrame[], k: number): { t: number; v: number
  *   - over the rep: seen for at least `FORM_SEEN_FOR`, its furthest wherever the picture gives it (from the front, the
  *     bottom of a squat points the thighs at the phone and the picture shows too little of them to read the knees' width
  *     there; on the way down and up it shows them);
- *   - at the top: `standing` itself, the top the person last stood still at before the rep, at that moment's own turn
- *     (`standingTurn`): a rep's frames end as soon as it is back up, before a hip extension leans back past a straight
- *     line there (54l-ii).
+ *   - at the top: `standing` is then the rep's own top (`topReading`), at its own turn (`standingTurn`): a rep's frames
+ *     end as soon as it is back up, before a hip extension leans back past a straight line there (54l-ii).
  * Made when the reading passes the line; fine only when the largest it could truly be at the body's turn (`trueMost`)
  * does not; otherwise unseen.
  */
