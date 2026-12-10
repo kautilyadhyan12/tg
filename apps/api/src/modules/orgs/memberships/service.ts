@@ -60,6 +60,7 @@ function toResponse(row: repo.PriceListRow): GymMembershipTypesResponse {
     billDay: row.billDay,
     agreements: row.agreements,
     defaultAgreement: row.defaultAgreement,
+    website: row.website,
   });
 }
 

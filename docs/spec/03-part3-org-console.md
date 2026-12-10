@@ -7313,7 +7313,7 @@ and never asked to stay. Milestone with no name opens "Congratulations!".
 Before 28b builds, each message that names something in the member's app (Events, booking a class, My
 membership, the pass) is read against the phone's own words, and the phone's word is used where they differ.
 
-### 16.11 A page people join from, and its card (ROADMAP Stage 2 item 29, Q1 to Q8; `rulings/2026-12-08-q-join-page-and-card.md`)
+### 16.11 A page people join from, and its card (ROADMAP Stage 2 item 29, Q1 to Q12; `rulings/2026-12-08-q-join-page-and-card.md`, `rulings/2026-12-09-q3.md`)
 
 *(ADDED 2026-12-08 as a plan. Nothing here is built yet. Each of Q1 to Q8 is built in a fresh terminal, and its
 own plan settles what this section leaves open.)*
@@ -7342,7 +7342,7 @@ pays online by UPI through Razorpay once 18f is built (Kd: *"moust people will u
 business uses Pay at the front desk.
 
 **Q1, memberships on the page, Join, and a free trial.**
-- *The business.* In **Your page**, a list of its memberships and packs, each with a tick **Show on your page**;
+- *The business.* In **Your website**, a list of its memberships and packs, each with a tick **Show on your page**;
   a trial it ticks is offered as a free trial. What the page says about a membership (its price and period, a
   joining fee, a minimum term, whether it renews) is worked out in ONE place, the one the phone's list of
   memberships sold in the app reads (18k-i), so the page, the phone and the console give one answer.
@@ -7363,7 +7363,7 @@ business uses Pay at the front desk.
   about the age the app is for (16 and over, 18 in India and where a country's law says so:
   `rulings/2026-12-05-14e-plan.md`).
 
-**Q2, the business's logo.** One picture, uploaded in Your page through the photos' own checks (the first
+**Q2, the business's logo.** One picture, uploaded in Your website through the photos' own checks (the first
 bytes, the size cap, the file rebuilt from what draws the picture, a key the server makes; 20c-iv-b), kept as
 `gyms.logo_key`, which exists and nothing writes yet. The page and the card show it; a business with none has
 its name in the logo's place. Risky (an upload). Where else the logo shows (the member's app, emails) is a
@@ -7374,10 +7374,51 @@ list, and sees its own page in that look before Save. Every colour in the list r
 every look, so no choice can make a page hard to read. The looks are drawn first, as pictures, with a real
 business's details at a phone's size and a laptop's, and Kd sees them before they are built (he asked for
 "very attractive"). `gym_pages` keeps the look and the colour, each text with a CHECK. More looks are added
-later as data, never as a new page. Screen or wording.
+later as data, never as a new page. Ordinary (it saves on the server).
+- *As built (2026-12-09):* the looks Clean, Bold, Big photo and Calm; the colours orange, red, pink, purple, blue,
+  teal, green, yellow and black; Clean and Orange until the business picks. Only the owner changes them, in Your
+  website, where they wait for Save or Publish. The page has a menu bar (the logo or the name, a link to each part the page has,
+  Join) and a footer with Back to top. A price comes to the page as its amount and its period, so the amount can be
+  drawn big.
+- **Your website, built full screen by questions** (Kd, 2026-12-09 and 2026-12-10, at Q3's click-throughs; it
+  replaces the Edit bars built first). **Your website** has its own line in the menu, under People, for whoever keeps
+  leads; Leads' **Your website** opens it, and the console names it so everywhere (Memberships' **On your website**,
+  Leads' **From your website**). Memberships says **On your website** only while the website is live and shows its
+  Memberships part; otherwise a ticked line reads **Ticked for your website**, and a line over the list says why (not
+  published, or Memberships hidden) with **Open Your website** for the owner and who can for everyone else. It fills the window, the console's menu covered, with **Console** to go back. A
+  website never saved starts with **Let's build your website** (**Start**, **Skip the questions**), then seven
+  questions one at a time, the website building beside them, each with Back, Skip (puts that question back as it
+  was) and Next: the headline, the logo, the big photo at the top, About us, the memberships (all ticked), the
+  facilities, the look and colour; then **Here is your website**. The headline and About us start from the
+  business's kind's own words (Kd's list, 2026-12-10), its town filled in, offered as ideas to change. A suggestion,
+  and the memberships ticked, are filled in only when their own question opens and kept only with Next: a question
+  skipped, or **Skip the questions**, publishes no words or memberships the business did not choose. **Publish**
+  switches the website on after its photos and logo are sent. From then on
+  Your website opens on the whole website, at a computer's width or a phone's; a part pressed opens its own box in
+  the side panel (on a phone, scrolled into sight, and Done goes back down to the part), with Move up, Move down and
+  Hide this part; a hidden part is listed under Hidden parts with Show. Nothing is online until **Publish**; **Save
+  for later** keeps it unpublished; once live, **Save changes**, **Cancel changes** and **Take offline** (asked
+  first). That bar is always in sight, under the panel or along the foot of a phone. Staff who keep leads but are not
+  the owner see the website and its link, nothing to change. The parts are About us, Memberships, Facilities and
+  Opening hours; the top (logo, name, headline, big photo) and Get in touch are always there. `gym_pages.parts`
+  keeps which are shown and in what order; `gym_pages.headline` the headline (80 characters, one line).
+- **Photos in their own part** (Kd, 2026-12-09: *"photos for a relevent section ... 2 3 photo for each section"*, each
+  skippable). Each photo has its place (`gym_page_photos.place`: the big one at the top, About us, Memberships or
+  Facilities, with a CHECK): one at the top, three in each part, counted under the business's lock and refused past
+  that in the part's own words. A part's photos sit under its words, one to three across; a part with photos and no
+  words still shows. Photos saved before had no place: the oldest became the big one, the next three Facilities',
+  then About us's, then Memberships'. A hidden part's photos are never sent nor served; the big one always is. The
+  old Photos part is gone.
+- *Photos on the public page* are shown at their own shape, whole, their frame the photo itself (Kd, 2026-12-10: *"it
+  should adjust to pic ... not leave boxes like that"*, replacing 2026-12-09's trim to fit): a tall photo stands tall and a
+  wide one lies wide, no higher than its place allows, with nothing around it or over it; a part's photos sit side by side
+  at one height and wrap; a tap opens one full size. The logo is never trimmed, and Your website's own boxes show each photo
+  the same way.
+  A part's box keeps **All of your website** pinned at the top of the panel while it scrolls. The website's menu bar names its
+  parts only where they fit beside the logo and Join (from 1,000 px wide); narrower, the logo and Join.
 
 **Q4, the card.**
-- **Get your card**, in Your page, offered only while the page is switched on; while it is off, the button that
+- **Get your card**, in Your website, offered only while the website is published; while it is off, the button that
   switches it on is there instead. Four shapes: a poster (A4 in India; Letter in the United States and Canada),
   a counter card, a square picture and a tall story picture. The card is drawn in the page's own look and
   colour: the logo or the name biggest, one line ("Scan to see our memberships and join"), the QR, the page's
@@ -7397,7 +7438,7 @@ later as data, never as a new page. Screen or wording.
 - *The worst thing:* a printed card that opens another business's page, or nothing. Ordinary.
 
 **Q5, where people came from.** Each shape's QR and the copied link carry a short word (`?from=poster`, from a
-fixed list; anything else is ignored). Your page says, for the last 30 days, how many times the page was
+fixed list; anything else is ignored). Your website says, for the last 30 days, how many times the page was
 opened and how many asked to join, by where they came from ("Poster 14 · Instagram story 31"). Counted as a
 number a day for each business and source: no address, no device and nothing about a person is kept. Ordinary.
 
@@ -7428,6 +7469,24 @@ app, Join offers **Pay online**.
   extra passes (CLAUDE.md §6) over Q1 and Q7 together before any real person pays. It waits for M11.
 
 **Q8, UPI in India.** Pay online through Razorpay's page for an Indian business, once 18f is built. Risky.
+
+**Q9 to Q12, what a professional site has** (Kd, 2026-12-09: *"yes add all nine also they should be able to publish
+photis of theur business , facilities , peoples, about them and other thing a professional site has"*). Built after
+Q3, in this order, then Q5 onwards. Each part shows on the page only when the business has filled it in, and its
+menu bar gains a link to it.
+- **Q9, the business's own words.** A headline under the name, up to four highlights, an offer with its end date
+  (gone from the page after it), questions and answers, and links to Instagram, Facebook, TikTok, YouTube and a
+  website; and the address, phone and email already in Settings, each with a **Show on your page** tick, the phone
+  with a "This number is on WhatsApp" tick. *The worst thing:* a link that sends visitors somewhere harmful: only a
+  proper https link to that service's own address is taken. Ordinary.
+- **Q10, photos in groups and sections of its own.** Up to 30 photos in groups (Our gym, Facilities, Classes, Our
+  people), a photo beside About us, and up to 6 sections of the business's own ("Kids classes"), each a title, words
+  and a photo. Risky (uploads).
+- **Q11, coaches.** A photo, a name, a role and a few lines each, linked to one of the business's staff or typed
+  for a coach with no account, shown only once a tick says the coach agreed to be on the page. Risky (a real
+  person's photo).
+- **Q12, classes and this week's timetable**, read from Classes; a coach's name shows only for a coach Q11 put on
+  the page. Ordinary.
 
 **M11 (item 27), bank transfer switched off on Square's payment page** (Kd, 2026-12-08: *"ok bank transfer off"*).
 - *What was found, planning Q7.* The payment page the app makes says no to Cash App Pay and Afterpay and says
@@ -7594,7 +7653,7 @@ are kept. A box that sends staff to Memberships reads again when they come back 
 |---|---|---|
 | Invite, and a person's page: the gym has no postal address | none: **Postal address** and **Save address**, there | nothing; the count is read again |
 | Memberships: the country is not set | Set your country | Settings, Gym details open, at the country |
-| Leads → Your gym page: its opening hours | Change opening hours (asks first while the page has changes not saved) | Settings, When we're open, open |
+| Your website → Opening hours, pressed | Change opening hours (asks first while the website has changes not saved) | Settings, When we're open, open |
 | A lead's follow-up: where replies go | Change reply address (asks first while the lead has typing not saved) | Settings, Follow-up emails to leads, open |
 | Settings → Follow-up emails: the rest wait on Leads | Open Leads (asks first while a change there is not saved) | Leads |
 | A person's Memberships box (a name with no price here; a type not given; no types to pick) | Open Memberships | Memberships |

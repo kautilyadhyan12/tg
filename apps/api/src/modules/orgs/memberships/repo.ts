@@ -6,7 +6,7 @@
 // row lock first, so the cap, the name check and the classes a type covers are
 // decided against a list nobody else is changing.
 import type { Sql, TransactionSql } from "postgres";
-import { MEMBERSHIP_ARCHIVED_PAGE, MEMBERSHIP_TYPES_MAX, SALES_TAX_PCM_MAX, memberCurrencyForCountry } from "@app/shared";
+import { MEMBERSHIP_ARCHIVED_PAGE, MEMBERSHIP_TYPES_MAX, SALES_TAX_PCM_MAX, gymWebsiteStateSchema, memberCurrencyForCountry, type GymWebsiteState } from "@app/shared";
 import { holdsLine } from "../payments/appPurchasesRepo.js";
 import { insertAudit, lockOrgRow } from "../repo.js";
 import { ratesOf, readRates, taxIncludedOf } from "../register/taxRepo.js";
@@ -72,6 +72,8 @@ export interface PriceListRow {
   agreements: { id: string; name: string; inUse: boolean }[];
   /** Its default agreement: never written, turned off, or in use. */
   defaultAgreement: "none" | "off" | "in_use";
+  /** Whether its website shows the lines ticked for it (Q3). */
+  website: GymWebsiteState;
 }
 
 interface RawType {
@@ -124,7 +126,13 @@ export async function readPriceList(sql: Sql, gymId: string): Promise<PriceListR
     LIMIT ${limit}`;
 
   const [gymRows, live, archived, totals, covered, classChoices, rates, taxIncluded, agreements] = await Promise.all([
-    sql<{ country: string | null; bills_day: number | null }[]>`SELECT country, bills_day FROM gyms WHERE id = ${gymId}`,
+    sql<{ country: string | null; bills_day: number | null; website: string }[]>`
+      SELECT g.country, g.bills_day,
+             CASE WHEN p.gym_id IS NULL OR NOT p.shown THEN 'not_published'
+                  WHEN NOT ('memberships' = ANY (p.parts)) THEN 'memberships_hidden'
+                  ELSE 'live' END AS website
+      FROM gyms g LEFT JOIN gym_pages p ON p.gym_id = g.id
+      WHERE g.id = ${gymId}`,
     readTypes(false, MEMBERSHIP_TYPES_MAX),
     readTypes(true, MEMBERSHIP_ARCHIVED_PAGE),
     sql<{ n: number }[]>`
@@ -202,6 +210,7 @@ export async function readPriceList(sql: Sql, gymId: string): Promise<PriceListR
     billDay: gym.bills_day,
     agreements: agreements.flatMap((a) => (a.name === null ? [] : [{ id: a.id, name: a.name, inUse: a.in_use === true }])),
     defaultAgreement: ((main) => (main === undefined || main.in_use === null ? "none" : main.in_use ? "in_use" : "off"))(agreements.find((a) => a.name === null)),
+    website: gymWebsiteStateSchema.parse(gym.website),
   };
 }
 

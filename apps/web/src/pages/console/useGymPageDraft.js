@@ -1,0 +1,222 @@
+import { useEffect, useRef, useState } from 'react';
+import { orgService, errorStatus, errorText, gymLogoUrl, gymPhotoUrl } from '../../api/orgsApi';
+import { pickProblem, preparePagePhoto } from './gymPagePhotos';
+import { logoProblem, prepareLogo, smallLogoLine } from './gymPageLogo';
+import { GYM_PAGE_PHOTO_PLACE_WORDS } from '@app/shared';
+import {
+  addPhotos,
+  arranged,
+  chooseLogo,
+  fieldsChanged,
+  keptLogo,
+  liveMemberships,
+  logoPlan,
+  pageChanged,
+  pageDraft,
+  pageRequest,
+  photoPlan,
+  photosChanged,
+  unsentPhotos,
+} from './gymPageView';
+
+// Your website's draft (ROADMAP 20c-iv-a, Q1 to Q3): the website as the server has it, what the owner changed, and the one
+// Save (or Publish) that sends all of it. Everything waits for it; nothing a visitor sees changes before it.
+
+/** What Save says once it is done: whether the website went live, went offline, or stayed as it was. */
+export function doneLine(was, now) {
+  if (now && !was) return 'Published. Your website is live.';
+  if (!now && was) return 'Your website is offline. Its link now shows that the page isn\u2019t available.';
+  return now ? 'Saved. Your website is live.' : 'Saved. Your website is not published yet.';
+}
+
+/** `start(page)` is the draft the page opens with (the first steps' own, for a page never saved). */
+export function useGymPageDraft(gymId, start = pageDraft) {
+  const startRef = useRef(start);
+  useEffect(() => {
+    startRef.current = start;
+  });
+  const [page, setPage] = useState(null);
+  const [draft, setDraft] = useState(pageDraft(null));
+  const [loadError, setLoadError] = useState(null);
+  const [error, setError] = useState(null);
+  const [done, setDone] = useState(null);
+  const [busy, setBusy] = useState(false);
+  /** Photos being made ready, and why some could not be added. */
+  const [preparing, setPreparing] = useState(false);
+  const [photoProblem, setPhotoProblem] = useState(null);
+  /** A logo being made ready, why a picked one could not be used, and the saved one's size once it has loaded (Q2). */
+  const [preparingLogo, setPreparingLogo] = useState(false);
+  const [logoNote, setLogoNote] = useState(null);
+  const [loadedLogo, setLoadedLogo] = useState(null);
+
+  useEffect(() => {
+    let gone = false;
+    orgService.getGymPage(gymId).then(
+      (res) => {
+        if (gone) return;
+        setPage(res.data.page);
+        setDraft(startRef.current(res.data.page));
+      },
+      (err) => {
+        if (!gone) setLoadError(errorText(err, "We couldn't load your website. Please try again."));
+      },
+    );
+    return () => {
+      gone = true;
+    };
+  }, [gymId]);
+
+  const changed = page !== null && pageChanged(draft, page);
+  const edit = (next) => {
+    setDone(null);
+    setError(null);
+    setDraft(next);
+  };
+
+  /** Each photo in the draft as the page shows it, with its place: a saved one from the server, a new one from the device
+   *  until Save. */
+  const photos = draft.photos.map((photo) => {
+    const same = draft.photos.filter((p) => p.place === photo.place);
+    const where = GYM_PAGE_PHOTO_PLACE_WORDS[photo.place] ?? '';
+    return {
+      key: photo.key,
+      place: photo.place,
+      src: photo.id === null ? photo.preview : gymPhotoUrl({ gymId, photoId: photo.id }),
+      alt: photo.place === 'main' ? where : `${where}, photo ${same.indexOf(photo) + 1} of ${same.length}`,
+    };
+  });
+  /** The logo as the page shows it: the saved one from the server, a new one from the device until Save. */
+  const logoSrc = draft.logo === null ? null : draft.logo.id === null ? draft.logo.preview : gymLogoUrl({ gymId, logoId: draft.logo.id });
+  const logoSize = draft.logo === null ? null : draft.logo.id === null ? draft.logo : loadedLogo?.src === logoSrc ? loadedLogo : null;
+
+  /** A logo picked from the device, trimmed and shrunk, put in the draft (it goes on Save). */
+  const pickLogo = async (file) => {
+    setLogoNote(null);
+    if (file.type === 'image/svg+xml') {
+      setLogoNote(logoProblem('unreadable', file.name));
+      return;
+    }
+    setPreparingLogo(true);
+    try {
+      const prepared = await prepareLogo(file);
+      if (draft.logo?.id === null) URL.revokeObjectURL?.(draft.logo.preview);
+      edit(chooseLogo(draft, prepared));
+    } catch (err) {
+      setLogoNote(logoProblem(err.message, file.name));
+    } finally {
+      setPreparingLogo(false);
+    }
+  };
+
+  /** Photos picked from the device for one place, shrunk and added to the draft (they go on Save). */
+  const pickPhotos = async (files, place) => {
+    setPhotoProblem(null);
+    setPreparing(true);
+    const prepared = [];
+    const unreadable = [];
+    const tooBig = [];
+    for (const file of files) {
+      try {
+        prepared.push(await preparePagePhoto(file));
+      } catch (err) {
+        (err.message === 'too_big' ? tooBig : unreadable).push(file.name);
+      }
+    }
+    setPreparing(false);
+    // A new big photo takes the old one's place; a part's photos are added to it.
+    const base = place === 'main' && prepared.length > 0 ? { ...draft, photos: draft.photos.filter((p) => p.place !== 'main') } : draft;
+    const added = addPhotos(base, prepared, place);
+    for (const unused of prepared.slice(prepared.length - added.left)) URL.revokeObjectURL?.(unused.preview);
+    edit(added.draft);
+    setPhotoProblem(pickProblem({ unreadable, tooBig, left: added.left, place }));
+  };
+
+  /** Save: the words, ticks, look and parts, then the photos removed, moved, added and ordered, then the logo. A photo
+   *  refused part way leaves the website as the server has it, with the photos not yet sent still in the draft to try
+   *  again. `shown`: Publish (true) or Take offline (false) saves with the website switched so, and everything else in the
+   *  draft with it. Take offline switches it off first, with the words; Publish switches it on last, after the photos and
+   *  logo, so a step refused part way never leaves it live showing what the owner removed. */
+  const save = (shown = draft.shown) => saveDraft({ ...draft, shown });
+  /** `draft` here is what is saved: the draft, switched as Save, Publish or Take offline asked. */
+  const saveDraft = async (draft) => {
+    if (busy || page === null || !pageChanged(draft, page)) return;
+    setBusy(true);
+    setError(null);
+    let fresh = page;
+    const idsByKey = {};
+    try {
+      const plan = photoPlan(draft, page);
+      const logoStep = logoPlan(draft, page);
+      const onLast = draft.shown && !page.shown && (plan.remove.length > 0 || plan.move || plan.add.length > 0 || plan.reorder || logoStep !== null);
+      const first = onLast ? { ...draft, shown: page.shown } : draft;
+      if (fieldsChanged(first, page)) fresh = (await orgService.setGymPage(gymId, pageRequest(first, page))).data.page;
+      for (const id of plan.remove) {
+        try {
+          await orgService.removeGymPagePhoto(gymId, id);
+        } catch (err) {
+          // Removed already, in another window: what Save wanted.
+          if (errorStatus(err) !== 404) throw err;
+        }
+      }
+      if (plan.move) await orgService.orderGymPagePhotos(gymId, plan.kept);
+      for (const photo of plan.add) {
+        idsByKey[photo.key] = (await orgService.addGymPagePhoto(gymId, photo.base64, photo.uploadKey, photo.place)).data.photo.id;
+      }
+      if (plan.reorder) await orgService.orderGymPagePhotos(gymId, arranged(draft, idsByKey));
+      if (logoStep === 'remove') await orgService.removeGymPageLogo(gymId);
+      if (logoStep === 'set') await orgService.setGymPageLogo(gymId, draft.logo.base64);
+      // The save's reply holds the photos and logo as they now are.
+      if (onLast) fresh = (await orgService.setGymPage(gymId, pageRequest(draft, fresh))).data.page;
+      else if (photosChanged(draft, page) || logoStep !== null) fresh = (await orgService.getGymPage(gymId)).data.page;
+      for (const photo of plan.add) URL.revokeObjectURL?.(photo.preview);
+      if (logoStep === 'set') URL.revokeObjectURL?.(draft.logo.preview);
+      setPage(fresh);
+      setDraft(pageDraft(fresh));
+      setDone(doneLine(page.shown, fresh.shown));
+    } catch (err) {
+      setError(errorText(err, "We couldn't save your website. Please try again."));
+      try {
+        fresh = (await orgService.getGymPage(gymId)).data.page;
+        const unsent = unsentPhotos(draft, fresh);
+        const kept = liveMemberships(fieldsChanged(draft, fresh) ? draft : pageDraft(fresh), fresh);
+        setPage(fresh);
+        setDraft({ ...kept, photos: [...pageDraft(fresh).photos, ...unsent], logo: keptLogo(draft, fresh) });
+      } catch {
+        // The page could not be read again: the draft stays as it was, and Save tries all of it.
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Cancel: the page as it is saved. */
+  const cancel = () => {
+    setLogoNote(null);
+    setPhotoProblem(null);
+    edit(pageDraft(page));
+  };
+
+  return {
+    page,
+    draft,
+    loadError,
+    error,
+    done,
+    busy,
+    preparing,
+    preparingLogo,
+    photoProblem,
+    logoNote,
+    changed,
+    photos,
+    logoSrc,
+    smallLogo: smallLogoLine(logoSize),
+    logoStep: page === null ? null : logoPlan(draft, page),
+    edit,
+    save,
+    cancel,
+    pickLogo,
+    pickPhotos,
+    setLoadedLogo,
+  };
+}

@@ -3983,3 +3983,124 @@ button.c-ov-money-who {
 @media (max-width: 767px) {
   .c-dp-cal { scroll-margin: 72px 0 84px; }
 }
+
+/* ── Your website (Q3): built full screen, a question at a time, with the website itself beside it ──
+   The bar along the top, the side panel with the question or the part's box and, pinned at its foot, Next or Publish;
+   the website on the right in its own frame, each part lit while it is asked about and pressed to change it. On a
+   phone the panel sits over the website, and the foot stays along the bottom of the window as both scroll. */
+.c-wb {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  background: var(--page);
+  color: var(--t1);
+}
+.c-wb-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--sheet);
+}
+.c-wb-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
+.c-wb-panel { display: flex; flex-direction: column; background: var(--sheet); border-bottom: 1px solid var(--line); }
+.c-wb-scroll { padding: 20px 16px; }
+/* A part's box: its way back stays at the top of the panel while the box scrolls. Edge sticks a bar under the scroller's
+   padding, so on a wide screen it is lifted by that padding to sit flush with the panel's top. */
+.c-wb-partbar { position: sticky; top: 0; z-index: 3; margin: -20px -16px 0; padding: 12px 16px; background: var(--sheet); border-bottom: 1px solid var(--line); }
+.c-wb-foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--sheet);
+  /* Over the website's own layers (its parts' press areas, its menu bar), so a press on the foot is the foot's. */
+  z-index: 30;
+}
+.c-wb-view { padding: 16px 12px 32px; }
+@media (min-width: 900px) {
+  .c-wb-body { display: grid; grid-template-columns: 440px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; }
+  .c-wb-panel { grid-column: 1; grid-row: 1; min-height: 0; border-bottom: 0; border-right: 1px solid var(--line); }
+  .c-wb-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 28px 28px 24px; }
+  .c-wb-partbar { top: -28px; margin: -28px -28px 0; padding: 14px 28px; }
+  .c-wb-foot { grid-column: 1; grid-row: 2; position: static; padding: 14px 28px; border-right: 1px solid var(--line); }
+  .c-wb-view { grid-column: 2; grid-row: 1 / 3; min-width: 0; min-height: 0; overflow-y: auto; padding: 24px 28px 40px; background: var(--raise); }
+}
+.c-wb-progress { height: 6px; border-radius: 999px; background: var(--raise); overflow: hidden; }
+.c-wb-progress > span { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+/* An idea to start from: the whole line pressed puts it in the box; the one in the box is ticked. */
+.c-wb-idea {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--ctl-line);
+  border-radius: 12px;
+  background: var(--sheet);
+  color: var(--t1);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.c-wb-idea > span { flex: 1 1 auto; min-width: 0; }
+.c-wb-idea:hover:not(:disabled) { border-color: var(--accent); }
+.c-wb-idea-on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.c-wb-idea-on > svg { color: var(--accent); }
+/* Each part of the website in its frame: lit while asked about or open; on the whole website, pressed to change it. */
+.c-pged-frame {
+  width: 100%;
+  margin: 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--sheet);
+}
+.c-pged-frame[data-size='phone'] { max-width: 390px; }
+.c-wb-part { position: relative; min-width: 0; border-radius: 14px; }
+.c-wb-part-on { box-shadow: 0 0 0 3px var(--accent); }
+.c-wb-hit {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  cursor: pointer;
+}
+.c-wb-hit:hover,
+.c-wb-hit:focus-visible { border-color: var(--accent); outline: none; }
+.c-wb-chip {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  opacity: 0;
+}
+.c-wb-hit:hover .c-wb-chip,
+.c-wb-hit:focus-visible .c-wb-chip { opacity: 1; }
+@media (pointer: coarse) {
+  .c-wb-chip { opacity: 1; }
+}

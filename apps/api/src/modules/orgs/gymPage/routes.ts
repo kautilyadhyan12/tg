@@ -307,7 +307,7 @@ export function registerGymPageRoutes(app: FastifyInstance, deps: GymPageRouteDe
     const body = parseOr400(addGymPagePhotoRequestSchema, req.body, req, reply);
     if (body === null) return;
     const bytes = new Uint8Array(Buffer.from(body.contentBase64, "base64"));
-    const photo = await service.addPhoto(pageDeps, requireUserId(req), params.gymId, bytes, body.uploadKey, spentBeforeTheBody);
+    const photo = await service.addPhoto(pageDeps, requireUserId(req), params.gymId, bytes, body.uploadKey, body.place, spentBeforeTheBody);
     if (photo === null) return;
     return reply.status(201).send({ photo });
   });
@@ -317,7 +317,7 @@ export function registerGymPageRoutes(app: FastifyInstance, deps: GymPageRouteDe
     if (params === null) return;
     const body = parseOr400(orderGymPagePhotosRequestSchema, req.body, req, reply);
     if (body === null) return;
-    const photos = await service.orderPhotos(pageDeps, requireUserId(req), params.gymId, body.photoIds, gate(photoWriteLimit)(req, reply));
+    const photos = await service.orderPhotos(pageDeps, requireUserId(req), params.gymId, body.photos, gate(photoWriteLimit)(req, reply));
     if (photos === null) return;
     return reply.status(200).send({ photos });
   });

@@ -5,7 +5,6 @@ import { orgWords } from '@app/shared';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
 import { SettingsSectionContext } from '../../components/console/settingsSectionState';
 import { Question } from '../../components/console/ConsoleBoxes';
-import { holdLeaving } from '../../components/console/leaveGuard';
 import GymDetailsPanel from '../../components/console/GymDetailsPanel';
 import OpeningHoursPanel from '../../components/console/OpeningHoursPanel';
 import MemberContactPanel from '../../components/console/MemberContactPanel';
@@ -21,6 +20,7 @@ import BookingSettingsPanel from '../../components/console/BookingSettingsPanel'
 import PaymentsPanel from '../../components/console/PaymentsPanel';
 import { BusinessTermsPanel } from '../../components/console/BusinessTerms';
 import { useConsoleOrg } from './useConsoleOrg';
+import { useLeaveGuard } from './useLeaveGuard';
 import { useSectionLink } from './useSectionLink';
 import { SETTINGS_SECTION, placeTo } from './consolePlaces';
 import { canManageSchedule } from './classesView';
@@ -94,40 +94,6 @@ export default function Settings() {
   return <SettingsPage key={org.id} org={org} orgSlug={orgSlug} section={section} />;
 }
 
-/** While `on`, a press on a link to another page of the app is held and handed to `ask` (its
- *  address), and closing or reloading the window asks the browser's own question. A link to this
- *  same page (another section) goes ahead: nothing is lost by it. What leaves by itself (a search
- *  result opened with Enter, Sign out) asks through `leaveGuard`. The browser's or phone's Back
- *  is not held: the app's router gives no way to stop it. */
-function useLeaveGuard(on, ask, here) {
-  useEffect(() => {
-    if (!on) return undefined;
-    const letGo = holdLeaving(ask);
-    const onUnload = (event) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    const onClick = (event) => {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
-      if (link === null || (link.target !== '' && link.target !== '_self')) return;
-      const to = new URL(link.href, window.location.href);
-      if (to.origin !== window.location.origin || to.pathname === here) return;
-      event.preventDefault();
-      event.stopPropagation();
-      const address = `${to.pathname}${to.search}${to.hash}`;
-      ask(address);
-    };
-    window.addEventListener('beforeunload', onUnload);
-    // Before the app's own handlers, so the link does not go before the question is answered.
-    document.addEventListener('click', onClick, true);
-    return () => {
-      letGo();
-      window.removeEventListener('beforeunload', onUnload);
-      document.removeEventListener('click', onClick, true);
-    };
-  }, [on, ask, here]);
-}
 
 const sameState = (a, b) => a !== undefined && a.line === b.line && a.attention === b.attention && a.unsaved === b.unsaved;
 /** A section's state as the side list reads it: its own line and mark, Not saved while any of its forms holds a change. */
