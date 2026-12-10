@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, Copy, ExternalLink, ImagePlus, Loader2, Plus, Star, Trash2, Undo2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Copy, Crosshair, ExternalLink, ImagePlus, Loader2, Plus, Star, Trash2, Undo2 } from 'lucide-react';
 import {
   GYM_PAGE_MAX_ABOUT_CHARS,
   GYM_PAGE_MAX_HEADLINE_CHARS,
@@ -23,6 +23,7 @@ import {
   removeOwnFacility,
   removePhoto,
   roomIn,
+  setPhotoFocus,
   toggleFacility,
   toggleMembership,
 } from './gymPageView';
@@ -251,9 +252,49 @@ export function AboutControls({ g, off, ideas = [] }) {
 
 /** One place's photos (Q3; Kd, 2026-12-09: "photos for a relevant section ... 2 3 photo for each section"): the big one at
  *  the top, or a part's own three, each to move, remove, or (a part's) make the big one; every one optional. */
+/** The photo whole, and the point of it that always shows on the website (Kd, 2026-12-10, at Q3's click-through: "i picked
+ *  a 9:16 photo the photo was cuted"). A tap on the photo moves the point; the arrow keys move it too. */
+function FocusChooser({ src, label, focus, notSaved = false, disabled, onChange }) {
+  const point = focus ?? { x: 50, y: 50 };
+  const tap = (e) => {
+    // A press from the keyboard has no place on the photo: the arrow keys move the point instead.
+    if (e.detail === 0) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) return;
+    onChange({ x: ((e.clientX - box.left) / box.width) * 100, y: ((e.clientY - box.top) / box.height) * 100 });
+  };
+  const STEPS = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, -5], ArrowDown: [0, 5] };
+  const nudge = (e) => {
+    const step = STEPS[e.key];
+    if (step === undefined) return;
+    e.preventDefault();
+    onChange({ x: point.x + step[0], y: point.y + step[1] });
+  };
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="c-hint">Tap the part of the photo that must always show. On every screen your website trims the edges and keeps it in view.</span>
+      <div className="relative self-start rounded-lg overflow-hidden" style={{ background: 'var(--raise)' }}>
+        <img src={src} alt={label} className="block" style={{ maxWidth: '100%', maxHeight: 300, width: 'auto', height: 'auto' }} />
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={tap}
+          onKeyDown={nudge}
+          className="c-focus-pick"
+          aria-label={`What always shows in ${label.toLowerCase()}: ${point.x}% across, ${point.y}% down. Tap the photo or use the arrow keys to move it.`}
+        />
+        <span aria-hidden="true" className="c-focus-dot" style={{ left: `${point.x}%`, top: `${point.y}%` }} />
+        {notSaved ? <span className="c-tag c-tag-plain absolute right-2 top-2 pointer-events-none">Not saved</span> : null}
+      </div>
+    </div>
+  );
+}
+
 export function PhotoControls({ g, off, mayChange, place }) {
   const pickerRef = useRef(null);
   const [viewing, setViewing] = useState(null);
+  /** The part's photo whose point is being chosen, by its key. The big photo's chooser is always open. */
+  const [pointing, setPointing] = useState(null);
   const { draft } = g;
   const mine = photosIn(draft, place);
   const most = GYM_PAGE_PHOTOS_PER_PLACE[place];
@@ -273,9 +314,21 @@ export function PhotoControls({ g, off, mayChange, place }) {
           {mine.map((photo, index) => {
             const label = top ? 'The big photo' : `Photo ${index + 1} of ${mine.length}`;
             return (
-              // One photo a row: the big one across the panel, a part's beside its own buttons.
-              <li key={photo.key} className={top ? 'flex flex-col gap-2 min-w-0' : 'flex items-start gap-3 min-w-0'}>
+              // One photo a row: the big one across the panel, a part's beside its own buttons; its point's chooser under it.
+              <li key={photo.key} className="flex flex-col gap-2 min-w-0">
+                {top && mayChange ? (
+                  <FocusChooser
+                    src={shown[index]?.src}
+                    label={label}
+                    focus={photo.focus}
+                    notSaved={photo.id === null}
+                    disabled={off}
+                    onChange={(focus) => g.edit(setPhotoFocus(draft, photo.key, focus))}
+                  />
+                ) : null}
+                <div className={top ? 'flex flex-col gap-2 min-w-0' : 'flex items-start gap-3 min-w-0'}>
                 {/* The whole photo here, never cropped; a tap opens it full size. */}
+                {top && mayChange ? null : (
                 <button
                   type="button"
                   onClick={() => setViewing(index)}
@@ -286,6 +339,7 @@ export function PhotoControls({ g, off, mayChange, place }) {
                   <img src={shown[index]?.src} alt={label} loading="lazy" className="absolute inset-0 w-full h-full object-contain" />
                   {photo.id === null ? <span className="c-tag c-tag-plain absolute right-2 top-2">Not saved</span> : null}
                 </button>
+                )}
                 {mayChange ? (
                   <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                     {!top && mine.length > 1 ? (
@@ -312,6 +366,32 @@ export function PhotoControls({ g, off, mayChange, place }) {
                         <Star aria-hidden="true" className="w-4 h-4" /> Make it the big photo
                       </button>
                     ) : null}
+                    {!top ? (
+                      <button
+                        type="button"
+                        disabled={off}
+                        aria-expanded={pointing === photo.key}
+                        onClick={() => setPointing(pointing === photo.key ? null : photo.key)}
+                        className="c-btn c-btn-sm c-btn-s"
+                        aria-label={`Choose what always shows in photo ${index + 1}`}
+                      >
+                        <Crosshair aria-hidden="true" className="w-4 h-4" /> Choose what shows
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+                </div>
+                {!top && mayChange && pointing === photo.key ? (
+                  <div className="flex flex-col gap-2">
+                    <FocusChooser src={shown[index]?.src} label={label} focus={photo.focus} disabled={off} onChange={(focus) => g.edit(setPhotoFocus(draft, photo.key, focus))} />
+                    <button
+                      type="button"
+                      onClick={() => setPointing(null)}
+                      className="c-btn c-btn-sm c-btn-s self-start"
+                      aria-label={`Done choosing what shows in ${label.toLowerCase()}`}
+                    >
+                      <Check aria-hidden="true" className="w-4 h-4" /> Done
+                    </button>
                   </div>
                 ) : null}
               </li>

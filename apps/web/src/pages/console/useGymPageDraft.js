@@ -81,6 +81,7 @@ export function useGymPageDraft(gymId, start = pageDraft) {
     return {
       key: photo.key,
       place: photo.place,
+      focus: photo.focus,
       src: photo.id === null ? photo.preview : gymPhotoUrl({ gymId, photoId: photo.id }),
       alt: photo.place === 'main' ? where : `${where}, photo ${same.indexOf(photo) + 1} of ${same.length}`,
     };
@@ -156,7 +157,7 @@ export function useGymPageDraft(gymId, start = pageDraft) {
       }
       if (plan.move) await orgService.orderGymPagePhotos(gymId, plan.kept);
       for (const photo of plan.add) {
-        idsByKey[photo.key] = (await orgService.addGymPagePhoto(gymId, photo.base64, photo.uploadKey, photo.place)).data.photo.id;
+        idsByKey[photo.key] = (await orgService.addGymPagePhoto(gymId, photo.base64, photo.uploadKey, photo.place, photo.focus)).data.photo.id;
       }
       if (plan.reorder) await orgService.orderGymPagePhotos(gymId, arranged(draft, idsByKey));
       const logoStep = logoPlan(draft, page);

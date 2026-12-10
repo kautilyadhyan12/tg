@@ -1,7 +1,7 @@
 // A gym's own page in the database (ROADMAP 20c-iv-a). Every statement names its gym;
 // the public reader finds it by the slug in the page's address.
 import type { Sql, TransactionSql } from "postgres";
-import { gymPagePhotoPlaceSchema, type GymPagePhotoPlace } from "@app/shared";
+import { gymPagePhotoPlaceSchema, type GymPagePhotoFocus, type GymPagePhotoPlace } from "@app/shared";
 
 type SqlOrTx = Sql | TransactionSql;
 
@@ -94,9 +94,20 @@ export interface PhotoRow {
   height: number;
   uploadKey: string;
   place: GymPagePhotoPlace;
+  focus: GymPagePhotoFocus;
 }
 
-type PhotoDbRow = { id: string; storage_key: string; content_type: string; width: number; height: number; upload_key: string; place: string };
+type PhotoDbRow = {
+  id: string;
+  storage_key: string;
+  content_type: string;
+  width: number;
+  height: number;
+  upload_key: string;
+  place: string;
+  focus_x: number;
+  focus_y: number;
+};
 const photoRow = (r: PhotoDbRow): PhotoRow => ({
   id: r.id,
   storageKey: r.storage_key,
@@ -106,12 +117,13 @@ const photoRow = (r: PhotoDbRow): PhotoRow => ({
   uploadKey: r.upload_key,
   // The column's own check holds it to the list.
   place: gymPagePhotoPlaceSchema.parse(r.place),
+  focus: { x: r.focus_x, y: r.focus_y },
 });
 
 /** A gym's photos in the page's order. */
 export async function photosFor(sql: SqlOrTx, gymId: string): Promise<PhotoRow[]> {
   const rows = await sql<PhotoDbRow[]>`
-    SELECT id, storage_key, content_type, width, height, upload_key, place
+    SELECT id, storage_key, content_type, width, height, upload_key, place, focus_x, focus_y
     FROM gym_page_photos WHERE gym_id = ${gymId}
     ORDER BY position`;
   return rows.map(photoRow);
@@ -120,7 +132,7 @@ export async function photosFor(sql: SqlOrTx, gymId: string): Promise<PhotoRow[]
 /** One of this gym's photos, or null — never another gym's. */
 export async function photoOf(sql: SqlOrTx, gymId: string, photoId: string): Promise<PhotoRow | null> {
   const rows = await sql<PhotoDbRow[]>`
-    SELECT id, storage_key, content_type, width, height, upload_key, place
+    SELECT id, storage_key, content_type, width, height, upload_key, place, focus_x, focus_y
     FROM gym_page_photos WHERE gym_id = ${gymId} AND id = ${photoId}`;
   const r = rows[0];
   return r === undefined ? null : photoRow(r);
@@ -129,7 +141,7 @@ export async function photoOf(sql: SqlOrTx, gymId: string, photoId: string): Pro
 /** The photo this gym already keeps under the browser's key, or null. */
 export async function photoByUploadKey(sql: SqlOrTx, gymId: string, uploadKey: string): Promise<PhotoRow | null> {
   const rows = await sql<PhotoDbRow[]>`
-    SELECT id, storage_key, content_type, width, height, upload_key, place
+    SELECT id, storage_key, content_type, width, height, upload_key, place, focus_x, focus_y
     FROM gym_page_photos WHERE gym_id = ${gymId} AND upload_key = ${uploadKey}`;
   const r = rows[0];
   return r === undefined ? null : photoRow(r);
@@ -148,14 +160,15 @@ export async function insertPhoto(
     position: number;
     uploadKey: string;
     place: GymPagePhotoPlace;
+    focus: GymPagePhotoFocus;
   },
   addedBy: string,
   at: Date,
 ): Promise<void> {
   await tx`
-    INSERT INTO gym_page_photos (id, gym_id, storage_key, content_type, byte_size, width, height, position, upload_key, place, added_by, created_at)
+    INSERT INTO gym_page_photos (id, gym_id, storage_key, content_type, byte_size, width, height, position, upload_key, place, focus_x, focus_y, added_by, created_at)
     VALUES (${photo.id}, ${gymId}, ${photo.storageKey}, ${photo.contentType}, ${photo.byteSize},
-            ${photo.width}, ${photo.height}, ${photo.position}, ${photo.uploadKey}, ${photo.place}, ${addedBy}, ${at})`;
+            ${photo.width}, ${photo.height}, ${photo.position}, ${photo.uploadKey}, ${photo.place}, ${photo.focus.x}, ${photo.focus.y}, ${addedBy}, ${at})`;
 }
 
 /** Deletes one of this gym's photos; its store key, or null when it had none. */
@@ -165,17 +178,24 @@ export async function deletePhoto(tx: TransactionSql, gymId: string, photoId: st
   return rows[0]?.storage_key ?? null;
 }
 
-/** Numbers this gym's photos 0, 1, 2… in the order given, which is every photo it has, each in the place given. The
+/** Numbers this gym's photos 0, 1, 2… in the order given, which is every photo it has, each in the place and with the
+ *  point that always shows given. The
  *  position rule is checked at commit, so two photos can swap places; the top's photo moves in last, after the one it
  *  replaces has moved out, since that rule is checked at once. */
-export async function setPhotoOrder(tx: TransactionSql, gymId: string, photos: readonly { id: string; place: GymPagePhotoPlace }[]): Promise<void> {
+export async function setPhotoOrder(
+  tx: TransactionSql,
+  gymId: string,
+  photos: readonly { id: string; place: GymPagePhotoPlace; focus: GymPagePhotoFocus }[],
+): Promise<void> {
   const ids = photos.map((p) => p.id);
   const places = photos.map((p) => p.place);
   const positions = photos.map((_, i) => i);
+  const xs = photos.map((p) => p.focus.x);
+  const ys = photos.map((p) => p.focus.y);
   for (const toMain of [false, true]) {
     await tx`
-      UPDATE gym_page_photos p SET position = o.position, place = o.place
-      FROM unnest(${ids}::uuid[], ${places}::text[], ${positions}::int[]) AS o(id, place, position)
+      UPDATE gym_page_photos p SET position = o.position, place = o.place, focus_x = o.x, focus_y = o.y
+      FROM unnest(${ids}::uuid[], ${places}::text[], ${positions}::int[], ${xs}::int[], ${ys}::int[]) AS o(id, place, position, x, y)
       WHERE p.gym_id = ${gymId} AND p.id = o.id AND (o.place = 'main') = ${toMain}`;
   }
 }

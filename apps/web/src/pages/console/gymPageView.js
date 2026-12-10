@@ -6,6 +6,7 @@ import {
   GYM_PAGE_PARTS,
   GYM_PAGE_MAX_OWN_FACILITIES,
   GYM_PAGE_MAX_OWN_FACILITY_CHARS,
+  GYM_PAGE_PHOTO_FOCUS_MIDDLE,
   GYM_PAGE_PHOTOS_PER_PLACE,
   typedFacility,
 } from '@app/shared';
@@ -21,9 +22,9 @@ export function pageDraft(page) {
     about: page?.about ?? '',
     facilities: [...(page?.facilities ?? [])],
     ownFacilities: [...(page?.ownFacilities ?? [])],
-    // A photo the page has is `{ key: its id, id, place }`; one added here and not yet saved
-    // is `{ key, id: null, place, uploadKey, base64, preview }` (20c-iv-b; its place, Q3).
-    photos: (page?.photos ?? []).map((photo) => ({ key: photo.id, id: photo.id, place: photo.place })),
+    // A photo the page has is `{ key: its id, id, place, focus }`; one added here and not yet saved
+    // is `{ key, id: null, place, focus, uploadKey, base64, preview }` (20c-iv-b; its place and the point that always shows, Q3).
+    photos: (page?.photos ?? []).map((photo) => ({ key: photo.id, id: photo.id, place: photo.place, focus: photo.focus ?? GYM_PAGE_PHOTO_FOCUS_MIDDLE })),
     // The price list's lines the page shows, by id (Q1).
     memberships: (page?.memberships ?? []).filter((m) => m.shown).map((m) => m.typeId),
     // The logo the page has is `{ id }`; one picked here and not yet saved is `{ id: null, base64, preview, width, height }` (Q2).
@@ -178,9 +179,31 @@ export const roomIn = (draft, place) => Math.max(0, (GYM_PAGE_PHOTOS_PER_PLACE[p
 export function addPhotos(draft, prepared, place) {
   const taken = prepared
     .slice(0, roomIn(draft, place))
-    .map((photo) => ({ key: photo.key, id: null, place, uploadKey: photo.uploadKey, base64: photo.base64, preview: photo.preview }));
+    .map((photo) => ({
+      key: photo.key,
+      id: null,
+      place,
+      focus: GYM_PAGE_PHOTO_FOCUS_MIDDLE,
+      uploadKey: photo.uploadKey,
+      base64: photo.base64,
+      preview: photo.preview,
+    }));
   return { draft: { ...draft, photos: [...draft.photos, ...taken] }, left: prepared.length - taken.length };
 }
+
+/** A point of a photo, as whole percentages across and down, held to the photo. */
+export const tidyFocus = ({ x, y }) => ({
+  x: Math.min(100, Math.max(0, Math.round(Number.isFinite(x) ? x : 50))),
+  y: Math.min(100, Math.max(0, Math.round(Number.isFinite(y) ? y : 50))),
+});
+
+/** The point of a photo that always shows on the website, whatever the screen trims (Kd, 2026-12-10). */
+export function setPhotoFocus(draft, key, focus) {
+  const point = tidyFocus(focus);
+  return { ...draft, photos: draft.photos.map((p) => (p.key === key ? { ...p, focus: point } : p)) };
+}
+
+const sameFocus = (a, b) => (a?.x ?? 50) === (b?.x ?? 50) && (a?.y ?? 50) === (b?.y ?? 50);
 
 export function removePhoto(draft, key) {
   return { ...draft, photos: draft.photos.filter((photo) => photo.key !== key) };
@@ -220,7 +243,11 @@ export function photoPlan(draft, page) {
   const keptIds = new Set(kept.map((p) => p.id));
   const remove = saved.map((p) => p.id).filter((id) => !keptIds.has(id));
   const add = draft.photos.filter((p) => p.id === null);
-  const move = kept.some((p) => saved.find((one) => one.id === p.id)?.place !== p.place);
+  // A kept photo moved to another place, or given another point: the kept ones are sent again first.
+  const move = kept.some((p) => {
+    const was = saved.find((one) => one.id === p.id);
+    return was?.place !== p.place || !sameFocus(was?.focus, p.focus);
+  });
   const keptOrder = move ? kept.map((p) => p.id) : saved.map((p) => p.id).filter((id) => keptIds.has(id));
   const serverOrder = [...keptOrder, ...add.map((p) => p.key)];
   return { remove, move, kept: arranged({ photos: kept }, {}), add, reorder: serverOrder.join() !== draft.photos.map((p) => p.key).join() };
@@ -233,9 +260,9 @@ export function unsentPhotos(draft, serverPage) {
   return draft.photos.filter((p) => p.id === null && !kept.has(p.uploadKey));
 }
 
-/** The draft's photos in order with their places, each new photo's key replaced by the id the server gave it. */
+/** The draft's photos in order with their places and points, each new photo's key replaced by the id the server gave it. */
 export function arranged(draft, idsByKey) {
-  return draft.photos.map((p) => ({ id: p.id ?? idsByKey[p.key], place: p.place }));
+  return draft.photos.map((p) => ({ id: p.id ?? idsByKey[p.key], place: p.place, focus: tidyFocus(p.focus ?? GYM_PAGE_PHOTO_FOCUS_MIDDLE) }));
 }
 
 /** The facilities in the list's own order, so a draft ticked in any order compares equal. */
@@ -303,7 +330,7 @@ export function fieldsChanged(draft, page) {
 }
 
 export function photosChanged(draft, page) {
-  const at = (p) => `${p.key ?? p.id}:${p.place}`;
+  const at = (p) => `${p.key ?? p.id}:${p.place}:${p.focus?.x ?? 50},${p.focus?.y ?? 50}`;
   return draft.photos.map(at).join() !== (page?.photos ?? []).map(at).join();
 }
 

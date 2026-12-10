@@ -265,6 +265,9 @@ export const gymPagePhotos = pgTable(
     uploadKey: uuid("upload_key").notNull(),
     /** Where it sits on the page: the big one at the top, or one of a part's three (0272; Q3). */
     place: text("place").notNull(),
+    /** The point that always shows, as percentages across and down (0272; Q3). */
+    focusX: smallint("focus_x").notNull().default(50),
+    focusY: smallint("focus_y").notNull().default(50),
     addedBy: uuid("added_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
@@ -278,6 +281,7 @@ export const gymPagePhotos = pgTable(
     check("gym_page_photos_height_check", sql`${t.height} BETWEEN 1 AND 8000`),
     check("gym_page_photos_position_check", sql`${t.position} BETWEEN 0 AND 9`),
     check("gym_page_photos_place_check", sql`${t.place} IN ('main','about','memberships','facilities')`),
+    check("gym_page_photos_focus_check", sql`${t.focusX} BETWEEN 0 AND 100 AND ${t.focusY} BETWEEN 0 AND 100`),
     uniqueIndex("gym_page_photos_one_main").on(t.gymId).where(sql`${t.place} = 'main'`),
   ],
 );

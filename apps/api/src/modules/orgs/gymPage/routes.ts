@@ -12,6 +12,7 @@ import { z } from "zod";
 import {
   addGymPagePhotoRequestSchema,
   ENQUIRY_WORDS,
+  GYM_PAGE_PHOTO_FOCUS_MIDDLE,
   GYM_PAGE_PHOTO_MAX_BYTES,
   gymEnquiryRequestSchema,
   inviteEnquiryRequestSchema,
@@ -307,7 +308,7 @@ export function registerGymPageRoutes(app: FastifyInstance, deps: GymPageRouteDe
     const body = parseOr400(addGymPagePhotoRequestSchema, req.body, req, reply);
     if (body === null) return;
     const bytes = new Uint8Array(Buffer.from(body.contentBase64, "base64"));
-    const photo = await service.addPhoto(pageDeps, requireUserId(req), params.gymId, bytes, body.uploadKey, body.place, spentBeforeTheBody);
+    const photo = await service.addPhoto(pageDeps, requireUserId(req), params.gymId, bytes, body.uploadKey, body.place, body.focus ?? GYM_PAGE_PHOTO_FOCUS_MIDDLE, spentBeforeTheBody);
     if (photo === null) return;
     return reply.status(201).send({ photo });
   });

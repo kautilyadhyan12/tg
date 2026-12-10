@@ -370,7 +370,10 @@ const EMPTY_PART = {
   hours: 'There are no opening hours to show here.',
 };
 
-/** The page in its look. `photos` are `{ key, src, alt, place }`: the big one at the top, or one of About us's,
+/** Where a trimmed photo sits in its box: the point the business chose stays in view (Q3). */
+const spotOf = (photo) => (photo?.focus ? { objectPosition: `${photo.focus.x}% ${photo.focus.y}%` } : undefined);
+
+/** The page in its look. `photos` are `{ key, src, alt, place, focus }`: the big one at the top, or one of About us's,
  *  Memberships' or Facilities' own (Q3); `logoSrc` the logo or null; `send(body)` posts the form. `preview`: Your
  *  website's drawing of what is not saved yet, where nothing is sent. `editor`: in the website builder,
  *  `{ part(name, node, empty), top(node), contact(node) }`, which put each part in its own frame to press; a part with
@@ -403,7 +406,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
         {list.map((photo) => (
           <li key={photo.key}>
             <button type="button" onClick={() => setViewing(photos.indexOf(photo))} aria-label={`Open ${photo.alt} full size`}>
-              <img src={photo.src} alt={photo.alt} loading="lazy" />
+              <img src={photo.src} alt={photo.alt} loading="lazy" style={spotOf(photo)} />
             </button>
           </li>
         ))}
@@ -521,7 +524,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
         </div>
         {main !== undefined ? (
           <button type="button" onClick={() => setViewing(photos.indexOf(main))} className="pg-photo-main" aria-label={`Open ${main.alt} full size`}>
-            <img src={main.src} alt={main.alt} />
+            <img src={main.src} alt={main.alt} style={spotOf(main)} />
           </button>
         ) : null}
       </div>
@@ -660,7 +663,7 @@ export default function GymPublicPage() {
   const photos = page.photos.map((photo) => {
     const same = page.photos.filter((p) => p.place === photo.place);
     const alt = photo.place === 'main' ? page.name : `${page.name}, ${GYM_PAGE_PHOTO_PLACE_WORDS[photo.place]} photo ${same.indexOf(photo) + 1} of ${same.length}`;
-    return { key: photo.id, place: photo.place, src: gymPhotoUrl({ slug, photoId: photo.id }), alt };
+    return { key: photo.id, place: photo.place, focus: photo.focus, src: gymPhotoUrl({ slug, photoId: photo.id }), alt };
   });
   return <GymPageView page={page} photos={photos} logoSrc={page.logo ? gymLogoUrl({ slug, logoId: page.logo.id }) : null} send={send} />;
 }

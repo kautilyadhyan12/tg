@@ -3,14 +3,37 @@
 // does.
 import { describe, expect, it } from 'vitest';
 import { GYM_PAGE_PHOTO_MAX_BYTES, GYM_PAGE_PHOTOS_PER_PLACE } from '@app/shared';
-import { addPhotos, arranged, makeTopPhoto, movePhoto, pageChanged, pageDraft, photoPlan, photosChanged, removePhoto, roomIn, unsentPhotos } from './gymPageView';
+import {
+  addPhotos,
+  arranged,
+  makeTopPhoto,
+  movePhoto,
+  pageChanged,
+  pageDraft,
+  photoPlan,
+  photosChanged,
+  removePhoto,
+  roomIn,
+  setPhotoFocus,
+  unsentPhotos,
+} from './gymPageView';
 import { pickProblem, preparePagePhoto, preparePostPhoto } from './gymPagePhotos';
 
 const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const C = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
-/** A saved website with these `[id, place]` photos. */
-const page = (photos) => ({ shown: true, about: '', facilities: [], ownFacilities: [], photos: photos.map(([id, place]) => ({ id, width: 800, height: 600, place })), slug: 's', mayChange: true });
+/** The middle of a photo: what always shows until the business chooses. */
+const M = { x: 50, y: 50 };
+/** A saved website with these `[id, place, focus?]` photos. */
+const page = (photos) => ({
+  shown: true,
+  about: '',
+  facilities: [],
+  ownFacilities: [],
+  photos: photos.map(([id, place, focus = M]) => ({ id, width: 800, height: 600, place, focus })),
+  slug: 's',
+  mayChange: true,
+});
 const fresh = (key) => ({ key, uploadKey: `k-${key}`, base64: `b64-${key}`, preview: `blob:${key}` });
 const at = (draft) => draft.photos.map((p) => [p.key, p.place]);
 
@@ -27,7 +50,7 @@ describe('the draft', () => {
     ]);
     const added = addPhotos(pageDraft(saved), [fresh('new-1'), fresh('new-2'), fresh('new-3')], 'about');
     expect(added.draft.photos.filter((p) => p.place === 'about')).toHaveLength(3);
-    expect(added.draft.photos.at(-1)).toEqual({ key: 'new-1', id: null, place: 'about', uploadKey: 'k-new-1', base64: 'b64-new-1', preview: 'blob:new-1' });
+    expect(added.draft.photos.at(-1)).toEqual({ key: 'new-1', id: null, place: 'about', focus: M, uploadKey: 'k-new-1', base64: 'b64-new-1', preview: 'blob:new-1' });
     expect(added.left).toBe(2);
     // Each part's room is its own.
     expect(roomIn(added.draft, 'about')).toBe(0);
@@ -113,8 +136,8 @@ describe('what Save sends', () => {
     expect(plan.add.map((p) => [p.key, p.place])).toEqual([['new-1', 'about']]);
     expect(plan.reorder).toBe(true);
     expect(arranged(first, { 'new-1': C })).toEqual([
-      { id: C, place: 'about' },
-      { id: A, place: 'about' },
+      { id: C, place: 'about', focus: M },
+      { id: A, place: 'about', focus: M },
     ]);
   });
 
@@ -141,9 +164,9 @@ describe('what Save sends', () => {
     const plan = photoPlan(draft, saved);
     expect(plan.move).toBe(true);
     expect(plan.kept).toEqual([
-      { id: A, place: 'facilities' },
-      { id: B, place: 'facilities' },
-      { id: C, place: 'main' },
+      { id: A, place: 'facilities', focus: M },
+      { id: B, place: 'facilities', focus: M },
+      { id: C, place: 'main', focus: M },
     ]);
     expect(plan.add.map((p) => [p.key, p.place])).toEqual([['new-1', 'about']]);
     expect(plan.reorder).toBe(false);
@@ -156,6 +179,63 @@ describe('what Save sends', () => {
       [C, 'facilities'],
     ]);
     expect(photoPlan(movePhoto(pageDraft(saved), C, -1), saved)).toMatchObject({ remove: [], move: false, add: [], reorder: true });
+  });
+});
+
+describe('the point of a photo that always shows (Kd, 2026-12-10: "i picked a 9:16 photo the photo was cuted")', () => {
+  it('the draft starts from the saved point, and from the middle when the website sent none', () => {
+    const saved = page([
+      [A, 'main', { x: 40, y: 10 }],
+      [B, 'about'],
+    ]);
+    expect(pageDraft(saved).photos.map((p) => p.focus)).toEqual([{ x: 40, y: 10 }, M]);
+    const older = { ...saved, photos: [{ id: C, width: 800, height: 600, place: 'about' }] };
+    expect(pageDraft(older).photos[0].focus).toEqual(M);
+  });
+
+  it('a point is whole percentages held to the photo, whatever the tap or key gave', () => {
+    const draft = pageDraft(page([[A, 'main']]));
+    const cases = [
+      [{ x: 33.3, y: 66.6 }, { x: 33, y: 67 }],
+      [{ x: -20, y: 140 }, { x: 0, y: 100 }],
+      [{ x: 100, y: 0 }, { x: 100, y: 0 }],
+      [{ x: Number.NaN, y: 12 }, { x: 50, y: 12 }],
+      [{ x: Infinity, y: -Infinity }, { x: 50, y: 50 }],
+    ];
+    for (const [given, kept] of cases) expect(setPhotoFocus(draft, A, given).photos[0].focus, JSON.stringify(given)).toEqual(kept);
+    // Another photo's key changes nothing.
+    expect(setPhotoFocus(draft, B, { x: 0, y: 0 }).photos[0].focus).toEqual(M);
+  });
+
+  it('a new point is a change that waits for Save, and the same point chosen again is none', () => {
+    const saved = page([
+      [A, 'main', { x: 40, y: 10 }],
+      [B, 'about'],
+    ]);
+    const moved = setPhotoFocus(pageDraft(saved), A, { x: 40, y: 80 });
+    expect(photosChanged(moved, saved)).toBe(true);
+    expect(pageChanged(moved, saved)).toBe(true);
+    const back = setPhotoFocus(moved, A, { x: 40, y: 10 });
+    expect(photosChanged(back, saved)).toBe(false);
+    expect(pageChanged(back, saved)).toBe(false);
+  });
+
+  it("Save sends a kept photo's new point with every kept photo's place, and a new photo's with the photo", () => {
+    const saved = page([
+      [A, 'main'],
+      [B, 'about'],
+    ]);
+    const draft = addPhotos(setPhotoFocus(pageDraft(saved), A, { x: 20, y: 5 }), [fresh('new-1')], 'about').draft;
+    const pointed = setPhotoFocus(draft, 'new-1', { x: 90, y: 90 });
+    const plan = photoPlan(pointed, saved);
+    expect(plan).toMatchObject({ remove: [], move: true, reorder: false });
+    expect(plan.kept).toEqual([
+      { id: A, place: 'main', focus: { x: 20, y: 5 } },
+      { id: B, place: 'about', focus: M },
+    ]);
+    expect(plan.add.map((p) => [p.key, p.focus])).toEqual([['new-1', { x: 90, y: 90 }]]);
+    // No point changed and nothing moved: the kept ones are not sent at all.
+    expect(photoPlan(pageDraft(saved), saved)).toMatchObject({ remove: [], move: false, add: [], reorder: false });
   });
 });
 

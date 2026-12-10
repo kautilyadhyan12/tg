@@ -253,11 +253,12 @@ d("a business's page in a look and a colour (real Postgres)", () => {
       expect(await served(about)).toBe(200);
       for (const id of [memberships, facilities]) expect(await served(id)).toBe(404);
       // The top's photo moved into a hidden part goes with it; the one moved up takes the top.
+      const middle = { x: 50, y: 50 };
       const order = [
-        { id: about, place: "main" },
-        { id: main, place: "facilities" },
-        { id: memberships, place: "memberships" },
-        { id: facilities, place: "facilities" },
+        { id: about, place: "main", focus: middle },
+        { id: main, place: "facilities", focus: middle },
+        { id: memberships, place: "memberships", focus: middle },
+        { id: facilities, place: "facilities", focus: middle },
       ];
       expect((await put(`${pageUrl(gym.org.id)}/photos/order`, { photos: order }, owner.cookies)).statusCode).toBe(200);
       expect((await read()).page.photos.map((p) => [p.id, p.place])).toEqual([[about, "main"]]);
