@@ -230,9 +230,9 @@ describe("what the walk keeps and talks to", () => {
     expect(walkJob).toContain("include: ${{ fromJSON(needs.iphone.outputs.iphones) }}");
     // Three Macs at a time: the account has five, and every other folder's iPhone check needs one.
     expect(walkJob).toContain("      fail-fast: false\n      max-parallel: 3\n");
-    // Only the Duo is owed (41b-ii): walked and pictured, named as owed, its red not the run's.
+    // Only the Duo is owed (41b-iii, Kd 2026-12-10): walked and pictured, named as owed, its red not the run's.
     expect(iphones.filter((iphone) => iphone.owed !== "").map((iphone) => iphone.key)).toEqual(["duo"]);
-    expect(iphones.find((iphone) => iphone.key === "duo")?.owed.startsWith("41b-ii: ")).toBe(true);
+    expect(iphones.find((iphone) => iphone.key === "duo")?.owed.startsWith("41b-iii: ")).toBe(true);
     expect(workflow).toContain("continue-on-error: ${{ matrix.owed != '' }}");
     expect(workflow).toContain("${{ matrix.owed != '' && ' (owed)' || '' }}");
     expect(code(workflow)).toContain(
