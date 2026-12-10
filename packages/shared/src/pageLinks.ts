@@ -197,9 +197,8 @@ function readWebsite(text: string): PageLinkReading {
   const url = asUrl(text);
   if (url === null || !isPublicHost(url.hostname)) return { ok: false, problem: "not_a_website" };
   if (SHORT_LINK_HOSTS.has(url.hostname.replace(/^www\./, ""))) return { ok: false, problem: "short_link" };
-  url.protocol = "https:";
-  url.hash = "";
-  const kept = url.href;
+  // Built, never changed in place: https, and nothing after a "#". A name, a password or a port was refused already.
+  const kept = `https://${url.hostname}${url.pathname}${url.search}`;
   return kept.length > GYM_PAGE_LINK_MAX_CHARS ? { ok: false, problem: "not_a_website" } : { ok: true, url: kept };
 }
 
