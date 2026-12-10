@@ -571,7 +571,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 29. **A page people join from, and its card** (Kd, 2026-12-08, `rulings/2026-12-08-q-join-page-and-card.md`; spec Part 3 §16.11): the business's public page gains its memberships and Join, four looks and a logo, and a card with a QR to print and post. Nobody becomes a member by scanning: only when staff add them or their payment is complete. The web folder's next jobs, before item 28 (Kd, 2026-12-08), each in a fresh terminal.
    - Q1. [x] **Memberships on the page, Join, and a free trial** · merged 2026-12-08 · PR #774
    - Q2. [x] **The business's logo** · merged 2026-12-09 · PR #777
-   - Q3. [ ] **Four looks and a colour for the page**: drawn first and shown to Kd, then built; the business sees its own page in a look before Save. Screen or wording; Opus high.
+   - Q3. [x] **Your website, built by questions, with four looks and a colour** · merged 2026-12-10 · PR #781
    - Q4. [ ] **The card with its QR**, in four shapes (poster, counter card, square, story). After Q2 and Q3; waits for the website's final address (Stage 4 item 1), since a printed QR is for good. Ordinary; Opus xhigh.
    - Q5. [ ] **Where people came from**: the page's visits and joins of the last 30 days, by poster, counter card, post, story or link; nothing about a person kept. After Q4. Ordinary; Opus high.
    - Q6. [ ] **The link looks right when shared, and Google can read it**: the page's name, picture and details for WhatsApp, Instagram and search. It changes how the website is served, so it is agreed with Stage 5 item 21's folder first. Risky; Opus xhigh.
