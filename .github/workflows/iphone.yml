@@ -264,8 +264,8 @@ jobs:
     continue-on-error: ${{ matrix.owed != '' }}
     strategy:
       fail-fast: false
-      # Two Macs at a time, never the account's five: a full walk once left none for any other folder's check.
-      max-parallel: 2
+      # Three Macs at a time, never the account's five: a full walk once left none for any other folder's check.
+      max-parallel: 3
       matrix:
         include: ${{ fromJSON(needs.iphone.outputs.iphones) }}
     env:
