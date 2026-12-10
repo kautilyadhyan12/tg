@@ -1,0 +1,62 @@
+{
+  "format": 1,
+  "id": "standing_ez_bar_curl",
+  "version": 1,
+  "movement": "curl",
+  "research": "Kd's research file, \"Standing EZ-Bar Biceps Curl\" (his folder, EZ curl bar/Standing EZ-Bar Biceps Curl), its seven common mistakes; its reference video, the one members are shown, is Standing EZ-Bar Biceps Curl2.mp4, filmed side on (54m-i, 2026-12-10).",
+  "cue": {
+    "words": "Hold the angled grips, elbows at your sides. Curl to your upper chest and lower it slowly.",
+    "source": "Research file, \"Standing EZ-Bar Biceps Curl\", setup and execution: hold the angled sections of the bar; keep your elbows pinned close to your sides; stop when the bar is near upper-chest or shoulder height; lower the bar slowly over about 2 to 3 seconds."
+  },
+  "mistakes": [
+    {
+      "id": "body_swings",
+      "name": "Swinging the body",
+      "source": "Research file: \"Swinging or using momentum: Leaning back and heaving the bar shifts the load off your biceps. Lower the weight and keep your torso still.\"",
+      "camera": "not checked",
+      "why": "The camera's lean of the trunk has no direction (54k-ii): side on, a lean back reads as a lean forward. No video in Kd's folders shows a swinging curl to set a line from; a swing past the movement's own \"trunk still\" is another movement, with no word."
+    },
+    {
+      "id": "elbows_drift",
+      "name": "Elbows drifting forward",
+      "source": "Research file: \"Elbows drifting forward: This brings the shoulders in and takes tension off the biceps. Keep your elbows pinned at your sides.\"",
+      "camera": "not checked",
+      "why": "Kd's two videos of it read the upper arm moving 57 and 42 degrees (seated) and past level (incline), where his proper curlers move it at most 42: one wrong rep reads as a proper one, so no line parts them. Past the curl's own line, 51 degrees, a curl is another movement, with no word: a front raise with bent elbows moves it as far (61 and 71)."
+    },
+    {
+      "id": "partial_range",
+      "name": "Cutting the range short",
+      "source": "Research file: \"Partial range of motion: Cutting off the bottom or top reduces results. Go from full extension to full contraction.\"",
+      "camera": "counting",
+      "rule": "depth"
+    },
+    {
+      "id": "bar_drops",
+      "name": "Dropping the weight on the way down",
+      "source": "Research file: \"Dropping the weight on the way down: Letting gravity do the work wastes the lowering phase.\"",
+      "camera": "not checked",
+      "why": "How fast a curl is lowered is not checked yet: Kd's proper curls are lowered at their own pace, and no video in his folders shows a dropped curl to set a line from."
+    },
+    {
+      "id": "wrists_bend",
+      "name": "Curling the wrists",
+      "source": "Research file: \"Curling the wrists: Bending your wrists toward your forearms strains the joint. Keep them straight and strong.\"",
+      "camera": "cannot see",
+      "why": "The pose model's hand points are not used for form: no measure reads the wrist's bend against the forearm."
+    },
+    {
+      "id": "grip_too_wide",
+      "name": "Gripping too wide on the bar",
+      "source": "Research file: \"Gripping too wide on the bar: This can pull your wrists into an awkward angle. Use the angled sections as they were designed.\"",
+      "camera": "cannot see",
+      "why": "The bar is not a body point, so where the hands hold it is not read; side on, the two hands lie one behind the other."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Going too heavy: Poor form mainly stresses the lower back and elbows.\"",
+      "camera": "cannot see",
+      "why": "The weight is not a body point: a weight too heavy shows as the other mistakes, each marked on its own."
+    }
+  ]
+}

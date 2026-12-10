@@ -39,6 +39,7 @@ export {
   FACING_HIDES_HEELS,
   MovementMatcher,
   checkMovement,
+  movementOnSide,
   PROMISED_JUMP,
   FOOT_ROOM,
   FOOT_ENDS_AGREE,

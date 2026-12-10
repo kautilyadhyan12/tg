@@ -16,7 +16,7 @@
 //   - a rep whose drive is not seen for longer than a moment, or that lasts longer than any rep, decides nothing.
 import type { CheckedMistake, ExerciseCamera, Movement, MovementRead, MovementReady, MovementRule } from "@app/shared";
 import { KP } from "@app/shared";
-import { HEEL_MEASURES, MEASURE_LIST, type MeasureName, type MeasuredBody, type Reading } from "../body/measures.js";
+import { BOTH_SIDES_MEASURES, HEEL_MEASURES, MEASURE_LIST, sideOf, type MeasureName, type MeasuredBody, type Reading } from "../body/measures.js";
 import { facingMiddle, facingOf, turnBetween } from "../body/facing.js";
 import type { SteadyBody } from "../body/steady.js";
 import { SIDE_ON, checkExercise, checkedOf, formOf, mistakeReading, turnOf, type FormCheck } from "./form.js";
@@ -459,8 +459,58 @@ export function checkMovement(movement: Movement): void {
     ...(movement.side === undefined || isLeftAgainstRight(movement.side.measure) ? [] : [`its side is told by ${movement.side.measure}, not left against right`]),
     // Its own stillness in the drive's own unit: at most 30 degrees for an angle (the schema's bound), 0.3 of a leg for a height.
     ...(movement.still !== undefined && isHeight(movement.drive.measure) && movement.still.at > STILL_HEIGHT_MOST ? [`its stillness, ${String(movement.still.at)}, is more than ${String(STILL_HEIGHT_MOST)} of a leg`] : []),
+    // Read on each side (`Movement.drive.sides`): a drive of both sides, and a rep that is either side's, never one told by side.
+    ...(movement.drive.sides === "each" && !BOTH_SIDES_MEASURES.has(movement.drive.measure) ? [`its drive is read on each side, but ${movement.drive.measure} is not a measure of both sides`] : []),
+    ...(movement.drive.sides === "each" && movement.counting === "one side at a time" ? ["its drive is read on each side, so it is not also counted one side at a time"] : []),
   ];
   if (wrong.length > 0) throw new Error(`${movement.name}: ${wrong.join("; ")}.`);
+}
+
+type Side = "left" | "right";
+
+/** A reading with every measure of both sides in it read on one side (`Movement.drive.sides` "each"). */
+function readOnSide(read: MovementRead, side: Side): MovementRead {
+  const on = (names: readonly string[]): string[] => names.map((n) => sideOf(n, side));
+  switch (read.kind) {
+    case "value":
+    case "most":
+    case "rise":
+    case "change":
+      return { ...read, measures: on(read.measures) };
+    case "gap":
+      return { ...read, from: on(read.from), less: on(read.less) };
+    case "apart":
+      return { ...read, measure: sideOf(read.measure, side) };
+    case "share":
+      return { ...read, of: sideOf(read.of, side) };
+    default:
+      return read;
+  }
+}
+
+/** One side of a movement driven by each side: its drive, every condition and every rule read on that side alone. */
+export function movementOnSide(movement: Movement, side: Side): Movement {
+  const drive = { measure: sideOf(movement.drive.measure, side), toward: movement.drive.toward, ...(movement.drive.read === undefined ? {} : { read: movement.drive.read }) };
+  return {
+    ...movement,
+    drive,
+    ready: movement.ready.map((c) => ({ ...c, read: readOnSide(c.read, side) })),
+    rules: movement.rules.map((r) => ({ ...r, read: readOnSide(r.read, side) })),
+  };
+}
+
+/** An exercise's camera file with each checked mistake read on one side, as its movement is (`movementOnSide`). */
+function exerciseOnSide(exercise: ExerciseCamera | null, side: Side): ExerciseCamera | null {
+  if (exercise === null) return null;
+  const on = (names: readonly string[]): string[] => names.map((n) => sideOf(n, side));
+  return {
+    ...exercise,
+    mistakes: exercise.mistakes.map((m) => {
+      if (m.camera !== "checked") return m;
+      const read = m.read.kind === "value" ? { ...m.read, measures: on(m.read.measures) } : { ...m.read, from: on(m.read.from), less: on(m.read.less) };
+      return { ...m, read };
+    }),
+  };
 }
 
 function isMeasure(name: string): name is MeasureName {
@@ -747,6 +797,9 @@ export class MovementMatcher {
   private readonly waitsForFloor: boolean;
   /** Where the drive is read (`Movement.drive.read`): on the picture only, or on the picture where it gives it, else in 3D. */
   private readonly driveRead: "flat" | "either";
+  /** For a movement driven by each side (`Movement.drive.sides` "each"): a matcher for each side, whose reps are joined; null
+   *  for any other, which this matcher reads itself. */
+  private readonly sides: BothSides | null;
 
   /** `exercise`: the exercise's camera file, whose checked mistakes are judged inside each counted rep; without one the
    *  matcher only counts (the measuring of a movement's own numbers). `countedBefore`: the set had already counted a rep
@@ -777,6 +830,18 @@ export class MovementMatcher {
     this.drivesAlone = movement.startPosition === "held all through the rep";
     this.fromPosition = movement.startPosition === "left as the rep begins";
     this.heelDrive = HEEL_MEASURES.has(movement.drive.measure);
+    this.sides = movement.drive.sides === "each" ? new BothSides(movement, limits, exercise, countedBefore) : null;
+  }
+
+  /** When the rep under way began (its drive past half the depth), ms, while it is down or in its moment after; null
+   *  between reps. */
+  get repStart(): number | null {
+    return this.rep?.start ?? null;
+  }
+
+  /** The set has counted a rep of this movement on its other side (`BothSides`): from now on, as `countedBefore`. */
+  markCounted(): void {
+    this.countedBefore = true;
   }
 
   /** The drive's reading this frame, turned the way the rep goes (`sign`): on the picture, or with `either`, on the
@@ -789,6 +854,7 @@ export class MovementMatcher {
   }
 
   next(body: SteadyBody, measured: MeasuredBody): MatchFrame {
+    if (this.sides !== null) return this.sides.next(body, measured);
     const t = measured.t;
     // A frame with the same time as the one before decides nothing (the possible-body check refuses it whole); only a
     // clock that went back, or a new person (`MeasuredBody.fresh`), is a new stream.
@@ -1079,6 +1145,7 @@ export class MovementMatcher {
    *  lately for a jump from its top to have shown, is not judged, but a rep held out where its movement's set may end
    *  (`heldOut`). */
   finish(): MatchFrame | null {
+    if (this.sides !== null) return this.sides.finish();
     // No new picture: the last one was already given.
     this.seenNow = false;
     const rep = this.rep;
@@ -1744,6 +1811,10 @@ export class MovementMatcher {
       const bound = r.atLeast ?? r.atMost;
       // A rule with no finite number asks nothing, so no dip falls short of it (the measuring run of movement-check).
       if (v === null || from === null || bound === undefined || !Number.isFinite(bound) || bound === from) return false;
+      // A start position already past the line asks nothing of how far the rep went, only where it ends (54m-i: a preacher
+      // curl's forearm rests forward on the pad, Kd's EZ-bar preacher curler's at 78 degrees from hanging, past the curl's
+      // "curled up" line before the curl begins, and his curl was read as never tried).
+      if (r.atLeast !== undefined ? from >= bound : from <= bound) return false;
       return (v - from) / (bound - from) < this.limits.tried;
     });
     if (untried !== undefined) return { verdict: "other", rule: untried.name, reason: null };
@@ -1863,5 +1934,158 @@ export class MovementMatcher {
     const readings: Record<string, number | null> = {};
     for (const rule of this.movement.rules) readings[rule.name] = this.statOf(rule, rep);
     return { start: rep.start, end: t, verdict: "other", rule: null, reason: null, readings, standing: rep.standing.reads, form: [], turn: this.turnAtBottom(rep), side: null };
+  }
+}
+
+/** How far along the camera judged a rep, for joining two that are one (`BothSides`): counted first, then a rep refused
+ *  for its mistake, one short of the movement's line, one the camera could not see, and another movement last. */
+const JUDGED: readonly Verdict[] = ["counted", "refused", "short", "unseen", "other"];
+
+/** Of two reps that are one (the two sides of `BothSides`), the one judged furthest along; of two judged alike, the one
+ *  whose drive went further (`depth`, the movement's rule on it): side on, the far arm, hidden behind the body, gives a few
+ *  readings that wobble while the near arm curls, and that wobble is never the rep; then the one whose checked mistakes the
+ *  camera saw more of. */
+function furthest(a: RepResult, b: RepResult, depth: string): RepResult {
+  const ka = JUDGED.indexOf(a.verdict);
+  const kb = JUDGED.indexOf(b.verdict);
+  if (ka !== kb) return ka < kb ? a : b;
+  const da = a.readings[depth] ?? null;
+  const db = b.readings[depth] ?? null;
+  if (da !== db) return db === null || (da !== null && da > db) ? a : b;
+  const seen = (r: RepResult): number => r.form.filter((f) => f.status !== "unseen").length;
+  return seen(b) > seen(a) ? b : a;
+}
+
+/** Whether two reps lie at the same time: each from where its drive passed half its depth to where it came back. */
+const together = (a: RepResult, b: RepResult): boolean => a.start <= b.end && b.start <= a.end;
+
+/**
+ * A movement driven by each side (`Movement.drive.sides` "each", 54m-i, the curl): a matcher for each side, every measure of
+ * both sides read on that side alone, and their reps joined. A rep of either side is a rep; a rep of each side at the same
+ * time (`together`) is one, judged as the side judged furthest along (`furthest`): two arms curling together count once,
+ * and one arm the camera reads short is never told so while the other counted. A side's rep judged while the other side is
+ * in a rep begun before it came back is held until that rep is judged, so both are joined before either is told. Every
+ * other frame is the two sides' together: in a rep while either is, seen while either is read, ready while either is.
+ */
+class BothSides {
+  private readonly matchers: readonly [MovementMatcher, MovementMatcher];
+  /** Reps judged on one side and held while the other side is in a rep begun before they came back. */
+  private held: { readonly rep: RepResult; readonly side: 0 | 1 }[] = [];
+  /** Reps joined, waiting to be told one a frame. */
+  private told: RepResult[] = [];
+  private count = 0;
+  private lastT: number | null = null;
+  /** The movement's rule on how far the drive goes (`furthest`). */
+  private readonly depth: string;
+
+  constructor(movement: Movement, limits: MatchLimits, exercise: ExerciseCamera | null, countedBefore: boolean) {
+    this.depth = movement.rules.find((r) => r.read.kind === "drop" && r.role === "count")?.name ?? "";
+    this.matchers = [
+      new MovementMatcher(movementOnSide(movement, "left"), limits, exerciseOnSide(exercise, "left"), countedBefore),
+      new MovementMatcher(movementOnSide(movement, "right"), limits, exerciseOnSide(exercise, "right"), countedBefore),
+    ];
+  }
+
+  next(body: SteadyBody, measured: MeasuredBody): MatchFrame {
+    const t = measured.t;
+    // As each side does (`MovementMatcher.next`): a new person, or a clock that went back, is a new stream.
+    if (measured.fresh || (this.lastT !== null && t < this.lastT)) {
+      this.held = [];
+      this.told = [];
+      this.count = 0;
+    }
+    this.lastT = t;
+    const frames = [this.matchers[0].next(body, measured), this.matchers[1].next(body, measured)] as const;
+    this.take(frames[0].rep, frames[1].rep);
+    this.release();
+    return this.joined(t, frames, this.give());
+  }
+
+  /** The set has ended: each side's last rep, joined with what is held, and everything left told now. Where two reps are
+   *  left (both sides' judged at once, never at the same time), both are counted and the frame tells the first. */
+  finish(): MatchFrame | null {
+    const last = this.lastT;
+    if (last === null) return null;
+    const ends = [this.matchers[0].finish(), this.matchers[1].finish()] as const;
+    this.take(ends[0]?.rep ?? null, ends[1]?.rep ?? null);
+    this.told.push(...this.held.map((h) => h.rep));
+    this.held = [];
+    const reps = this.told;
+    this.told = [];
+    const first = reps[0];
+    if (first === undefined) return null;
+    for (const r of reps) if (r.verdict === "counted") this.counted();
+    return { ...this.joined(last, [ends[0] ?? this.quiet(last), ends[1] ?? this.quiet(last)], first), seen: false };
+  }
+
+  /** Each side's rep judged this frame: joined with a held rep of the other side at the same time, held while the other side
+   *  is in a rep begun before it came back, or else told. */
+  private take(left: RepResult | null, right: RepResult | null): void {
+    // Both sides judged a rep in this frame, at the same time: they are one, the one judged furthest along kept.
+    if (left !== null && right !== null && together(left, right)) {
+      const one = furthest(left, right, this.depth);
+      this.take(one === left ? left : null, one === right ? right : null);
+      return;
+    }
+    [left, right].forEach((rep, k) => {
+      if (rep === null) return;
+      const side = k === 0 ? 0 : 1;
+      const other = side === 0 ? 1 : 0;
+      const pair = this.held.findIndex((h) => h.side === other && together(h.rep, rep));
+      const held = this.held[pair];
+      if (held !== undefined) {
+        this.held.splice(pair, 1);
+        this.told.push(furthest(held.rep, rep, this.depth));
+      } else if (this.inRep(other, rep.end)) this.held.push({ rep, side });
+      else this.told.push(rep);
+    });
+  }
+
+  /** Tells each held rep whose other side is no longer in a rep begun before it came back. */
+  private release(): void {
+    const free = this.held.filter((h) => !this.inRep(h.side === 0 ? 1 : 0, h.rep.end));
+    this.held = this.held.filter((h) => !free.includes(h));
+    this.told.push(...free.map((h) => h.rep));
+  }
+
+  /** Whether a side is in a rep that began by `end`. */
+  private inRep(side: 0 | 1, end: number): boolean {
+    const start = this.matchers[side].repStart;
+    return start !== null && start <= end;
+  }
+
+  /** The next joined rep to tell, counted as it is told. */
+  private give(): RepResult | null {
+    const rep = this.told.shift() ?? null;
+    if (rep?.verdict === "counted") this.counted();
+    return rep;
+  }
+
+  private counted(): void {
+    this.count++;
+    for (const m of this.matchers) m.markCounted();
+  }
+
+  /** A side's frame where its matcher gave none at the set's end. */
+  private quiet(t: number): MatchFrame {
+    return { t, state: "waiting", count: 0, progress: null, rep: null, seen: false, turned: null, poised: false, sideOn: false, heelsHidden: false };
+  }
+
+  private joined(t: number, frames: readonly [MatchFrame, MatchFrame], rep: RepResult | null): MatchFrame {
+    const [a, b] = frames;
+    const state: MatchState = a.state === "rep" || b.state === "rep" ? "rep" : a.state === "ready" || b.state === "ready" ? "ready" : "waiting";
+    const most = (x: number | null, y: number | null): number | null => (x === null ? y : y === null ? x : Math.max(x, y));
+    return {
+      t,
+      state,
+      count: this.count,
+      progress: most(a.progress, b.progress),
+      rep,
+      seen: a.seen || b.seen,
+      turned: most(a.turned, b.turned),
+      poised: a.poised || b.poised,
+      sideOn: a.sideOn || b.sideOn,
+      heelsHidden: a.heelsHidden || b.heelsHidden,
+    };
   }
 }

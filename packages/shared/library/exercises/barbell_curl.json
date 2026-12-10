@@ -54,8 +54,20 @@
           "says": "Elbows drift forward or out. Keep them close to your sides through the whole rep."
         },
         {
+          "id": "partial_range",
+          "says": "Curl stops short. Straighten your arms at the bottom and curl all the way up to your shoulders."
+        },
+        {
           "id": "bar_drops",
           "says": "Bar drops quickly. Lower it slowly and under control."
+        },
+        {
+          "id": "wrists_bend",
+          "says": "Wrists bend back or curl up. Keep them straight, in line with your forearms."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Bar is too heavy to lift without swinging. Choose a weight you can curl with only your forearms moving."
         }
       ],
       "cautions": []

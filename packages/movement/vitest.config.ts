@@ -19,6 +19,8 @@ export const PROOF_FILES = [
   "test/lungesStepUpProof.test.ts",
   "test/movementKindsReplaysDeadlift.test.ts",
   "test/deadliftsProof.test.ts",
+  "test/movementKindsReplaysCurl.test.ts",
+  "test/curlsProof.test.ts",
   "test/weightPlatesProof.test.ts",
   "test/movementKindsReplaysFrontRaise.test.ts",
   "test/movementKindsReplaysOverheadPress.test.ts",
@@ -39,8 +41,8 @@ export const PROOF_FILES = [
   "test/phoneMovedProof.test.ts",
 ];
 
-/** GitHub runs the proof on twelve machines at once (.github/workflows/ci.yml, PROOF_PART): the squat jump's (beside the squats with a weight's references, 54k-i), the squat
- *  jack's (54b), the calf raise's (54h, its own machine since 54k-iv), the lunge's, the step-up's (54k-iii), the deadlift's (54l), the front raise's and the overhead press's (54d) tables each alone (the press's beside the Smith machine's references, 54f and 54g), the sit-up's and the hip thrust's side by side, with their exercises' references ("floor-work", 52c-ii and 54k-iv), the lock's numbers
+/** GitHub runs the proof on thirteen machines at once (.github/workflows/ci.yml, PROOF_PART): the squat jump's (beside the squats with a weight's references, 54k-i), the squat
+ *  jack's (54b), the calf raise's (54h, its own machine since 54k-iv), the lunge's, the step-up's (54k-iii), the deadlift's (54l), the curl's (54m-i), the front raise's and the overhead press's (54d) tables each alone (the press's beside the Smith machine's references, 54f and 54g), the sit-up's and the hip thrust's side by side, with their exercises' references ("floor-work", 52c-ii and 54k-iv), the lock's numbers
  *  set from every counted set and its replays, the proof's run against the camera's own, and every set under a still
  *  phone's real readings ("person", 52d-i and 53c; about 4, 3.5 and 1.5 minutes on the laptop, "rest" already 18 on GitHub, where a part past 25 is red), and "rest", every other proof file. "rest" is whatever the named parts leave, and a part named here has
  *  to be in ci.yml's matrix, or the proof refuses to start (vitest.proof.config.ts). */
@@ -59,6 +61,8 @@ export const PROOF_PARTS: Record<string, string[]> = {
   "step-up": ["test/movementKindsReplaysStepUp.test.ts", "test/lungesStepUpProof.test.ts"],
   // 54l: the deadlift's replays and its seven exercises' references, a machine of their own, as each new movement since 54h.
   deadlift: ["test/movementKindsReplaysDeadlift.test.ts", "test/deadliftsProof.test.ts"],
+  // 54m-i: the curl's replays and its eight exercises' references, a machine of their own.
+  curl: ["test/movementKindsReplaysCurl.test.ts", "test/curlsProof.test.ts"],
   "front-raise": ["test/movementKindsReplaysFrontRaise.test.ts", "test/plateArmsProof.test.ts", "test/overheadPressesProof.test.ts"],
   "overhead-press": ["test/movementKindsReplaysOverheadPress.test.ts", "test/smithMachineProof.test.ts", "test/smithSplitSquatProof.test.ts"],
   person: ["test/onePersonProof.test.ts", "test/movementCamera.test.ts", "test/phoneMovedProof.test.ts"],

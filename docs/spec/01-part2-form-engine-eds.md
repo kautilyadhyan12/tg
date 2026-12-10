@@ -3765,6 +3765,62 @@ Romanian Deadlift2, half turned, is proven in its place). Judged: 20 sets of 19 
   Try the camera has the seven; the Library's Dumbbell Romanian Deadlift opens
   its camera file, and its page shows that file's seven mistakes, in its order (§13.3's one list).
 
+**As built, the curls (54m-i, 2026-12-10; `rulings/2026-12-10-54m-i.md`).** Kd's eight curl folders, eight exercises on one movement
+of their own (`movements/curl.json`), each a camera file of its research file's every mistake with its how-to (voice lines version 16,
+Kd's recording): the Barbell Curl (the Library's own), the Standing EZ-Bar Curl, the Seated Dumbbell Curl, the Incline Dumbbell Curl,
+the EZ-Bar Preacher Curl, the Dumbbell Preacher Curl, the Dumbbell Hammer Preacher Curl and the Cable Preacher Curl. Their references,
+each its clip's source: Barbell Biceps Curl.mp4, Standing EZ-Bar Biceps Curl2, Seated Dumbbell Biceps Curl correct and Incline Dumbbell
+Biceps Curlcorrect2 (side on), EZ-Bar Preacher Curl3 before its cut at 4.2 s (side on), Dumbbell Preacher Curl1 (from the front),
+Dumbbell Hammer Preacher Curl2 (three quarters) and Cable Preacher Curl2 (from the front left).
+- **Read on each arm by itself** (the engine's `Movement.drive.sides` "each"; `BothSides` in matcher.ts): a matcher for each arm, every
+  measure of both sides read on that arm alone, and their reps joined: a rep of either arm is a rep, and reps of both at the same time
+  (each from half way up to back down) are one, judged as the arm judged furthest along, of two alike the one whose drive went further.
+  A rep judged on one arm while the other is in a rep begun before it came back waits for that rep, so an arm read short is never told
+  so while the other counted. A one-arm preacher curl's other arm rests bent on the pad, its forearm as low as the working arm's at the
+  bottom (Dumbbell Preacher Curl1: 31 to 43 degrees from hanging, the working arm's 30 at its lowest), so the two arms read together
+  rose half as far. Two measures of both sides are new: "forearms lean" and "both elbows".
+- **The drive is the forearm's lean from hanging** (read "either"): side on, the elbow's angle is refused on the picture at the top of
+  most curls, where the forearm and the upper arm cross, but the forearm's lean is given. **Standing ready:** the forearm within 90
+  degrees of hanging (the hand below the elbow), the upper arm below level (80), and the elbow within 60 degrees of straight where it is
+  read (120: a preacher curl starts short of lockout), so the top of a curl is never a start and a weight held at the chest never ready.
+- **The rules,** set by `movement-check` from the 18 people as filmed and under the replays that set numbers (385 reps), each person
+  left out in turn: **depth**, the forearm rising at least 47 degrees from where it hung, and **curled up**, up to at least 71 from
+  hanging, both told "Curl all the way up to count." when short; and five match rules, another movement with no word when broken:
+  **elbow bends** to 133 at most at the top (a straight-arm raise), **upper arm stays** within 51 degrees of where it hung (a front
+  raise with bent elbows moves it 61 and 71, a hang clean 67), **trunk still** within 56 (a swing, a clean from the floor), **hips
+  stay** within 0.37 of a leg on the picture (`hips up the picture`, not over the floor: half way between the furthest proper curl,
+  0.33, and the least a squat with curled arms moves them, 0.42, Kd's sumo squat; at a preacher bench the pad hides the feet, and the
+  hips over the floor read up to 0.45 under a far phone), and **takes its time**, half a second at least from half way up to back down
+  (Kd's quickest curl 1.07 s; the hands on a barbell behind the neck flicker 0.1 to 0.3 s in the pose model's points).
+- **The engine's own fix:** a count rule whose start position is already past its line asks nothing of how far the rep went, only
+  where it ends (`verdictOf`). Kd's EZ-bar preacher curler's forearm rests forward on the pad at 78 degrees, past "curled up" before he
+  curls, and his curl was read as never tried.
+- **The tools:** a drive on the forearms is measured in steps of 40 degrees (`MEASURING_FOREARM`), not the trunk's 15: his facing
+  EZ-bar curler's forearm hangs at 3 degrees as his video begins and rests at 16 to 24 between curls, and with 15 two of his curls read
+  as one and a 20-degree wobble of the bar was taken as his third.
+- **Tried and not kept, each measured:** "legs still" on the knees (seated side on, his knees read moving past its 20 degrees and refused the
+  seated man's proper curls); "hips stay" over the floor (above); a rule that the upper arm stays below level ("upper arm stays" makes it needless); Kd's two curls with the elbows swinging forward (Seated Dumbbell Biceps Curl wrong, Incline Dumbbell Biceps Curlwrong form)
+  setting the numbers: their upper arms move 57 and 42 degrees and past level, as far as a front raise's, and set from them "upper arm
+  stays" let the front raise and the hang clean in. They are reported, never judged.
+- **Measured:** every judged set counts by eye as filmed (19 sets of 18 people, 39 curls), with each person left out but one (below),
+  nothing marked and the coach saying only the count; every other movement's video counts 0 under the curl and is told nothing, as
+  filmed, with every set of numbers, but the four written below. The videos: 23 of Kd's, 20 measured (three kept before as other
+  movements'), and his bicep curl reference of 2026-11-16; Barbell Biceps Curl1 (it ends half way down) and Incline Dumbbell Biceps
+  Curlcorrect1 (three takes, its camera moving) are reported; so is Curlcorrect3, whose forearm the pose model puts at 60 to 70 degrees
+  from hanging at the top of each curl where the pictures show the dumbbell at his shoulder.
+- **What the camera does not check** (each on its page, with why): every mistake of the eight files (60 in all), so the camera counts
+  the eight and coaches none yet; a curl cut short is the count's own rule ("Curl all the way up to count."). The elbows drifting
+  forward: one of Kd's wrong reps reads as a proper one, and past the curl's own line a curl is a front raise's movement. The swing (the
+  trunk's lean has no direction, 54k-ii), the lowering's pace, the wrists and the grip (the hand points are not used for form), the
+  shoulders, the head, the bench's slope and the seat's height, the weight and the stack.
+- **Limits and known cases, in plain sight:** four moments of Kd's own floor videos are a curl's movement with no weight, and the camera
+  cannot see a weight: facing the phone he lifts a forearm as he sinks into a squat (counted 1), after a squat he lifts a hand (1),
+  sitting cross-legged he raises a hand to his chin (2), with a knee on a chair he waves (5, and told "Curl all the way up to count."
+  four times); and two are told those words once with no count: getting up from a chair (a forearm up 44 degrees, the trunk 34, as far
+  as a proper preacher curler's trunk moves) and sitting up on a bed. No job removes them yet. With his own person left out, the incline curler of the split picture (Curlcorrect5) counts 2
+  of 4: "curled up" set from the others is 94, above his tops (86 to 95). At a preacher bench the trunk and the hips are read through the
+  pad, so a far or tilted phone may lose a rep there (the replays' proof says which).
+
 ### 12.6 The coach's voice (added to §11.8)
 
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say

@@ -181,6 +181,15 @@ describe("the rule, case by case", () => {
       "pvc-snatch-grip-deadlift": "counts",
       "barbell-romanian-deadlift": "counts",
       "dumbbell-romanian-deadlift": "counts",
+      // 54m-i: the eight curls check nothing yet, so the camera counts them only.
+      "barbell-curl": "counts",
+      "standing-ez-bar-curl": "counts",
+      "seated-dumbbell-curl": "counts",
+      "incline-dumbbell-curl": "counts",
+      "ez-bar-preacher-curl": "counts",
+      "dumbbell-preacher-curl": "counts",
+      "hammer-preacher-curl": "counts",
+      "cable-preacher-curl": "counts",
       "l-sit": "counts",
     });
     // The squat jump has a camera file now, its research file's every mistake marked, none checked yet.

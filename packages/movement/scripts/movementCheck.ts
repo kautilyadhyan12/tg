@@ -78,8 +78,16 @@ export const MEASURING_FOOT = 0.04;
  *  never told "Rise higher". */
 export const FOOT_LEAST = 0.05;
 
+/** The same for a drive on the forearms' lean (54m-i, the curl), degrees: a rep starts at half of it, 20 degrees, and is back
+ *  within 20 degrees of where the arm hung. Kd's curlers' forearms rise 65 to 168 degrees in a curl, and between curls one
+ *  rests further up than he hung as his video began (his facing EZ-bar curler: 3 degrees ready, 16 to 24 between curls on the
+ *  picture); measured with the trunk's 15, a rep was back only within 7.5 degrees of where his arm first hung, so two of his
+ *  curls read as one, and a wobble of the bar between them, 20 degrees, was taken as his third. */
+export const MEASURING_FOREARM = 40;
+
 /** The measuring depth in the drive's own unit. */
 export function measuringDepthOf(movement: Movement): number {
+  if (FOREARM_DRIVES.has(movement.drive.measure)) return MEASURING_FOREARM;
   if (isAngleDrive(movement)) return MEASURING_ANGLE;
   return footDrive(movement) ? MEASURING_FOOT : MEASURING_DEPTH;
 }
@@ -91,6 +99,9 @@ export function measuringDepthOf(movement: Movement): number {
 export function footDrive(movement: Movement): boolean {
   return FOOT_MEASURES.has(movement.drive.measure) && movement.drive.measure !== "hips up the picture";
 }
+
+/** The drives on a forearm's lean (`MEASURING_FOREARM`). */
+const FOREARM_DRIVES: ReadonlySet<string> = new Set(["forearms lean", "left forearm lean", "right forearm lean"]);
 
 /** Whether the movement's drive is an angle (degrees), not a height. */
 export function isAngleDrive(movement: Movement): boolean {
