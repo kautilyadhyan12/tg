@@ -2,7 +2,8 @@
 // with the other proof files (vitest.config.ts `PROOF_FILES`).
 //   - Where each exercise's phone stands: the video its clip is made from (the good morning's Barbell Good Morning1, turned a
 //     little from facing the phone; the hip extension's 45-Degree Hip Extension1, side on). Under every replay that must hold and
-//     from a phone on the floor: every rep counted by eye (a passer-by hides at most one), nothing marked, nothing said.
+//     from a phone on the floor: every rep counted by eye, nothing marked, nothing said, but the hip extension's one rep a passer-by at
+//     its bottom hides, told "Keep your whole body in view.".
 //   - The hip extension's checked mistake, leaning back past a straight line at the top, under every replay that must hold, with
 //     each person left out: never marked on a proper hip extension; on Kd's wrong-form video marked on every rep it counts, and
 //     no other, and said once two reps running show it.
@@ -32,12 +33,11 @@ const videoOf = (label: string) => {
 const made = (reps: readonly { verdict: string; form: readonly { mistake: string; status: string }[] }[]): string[] =>
   reps.flatMap((r) => (r.verdict === "counted" ? r.form.filter((f) => f.status === "made").map((f) => f.mistake) : []));
 
-/** The reps each loses under a replay (measured 2026-12-10). */
+/** What each loses under a replay, and what it is told there (measured 2026-12-10): only the hip extension's one rep, which a
+ *  passer-by at its bottom hides, which the camera could not see and says so, as the engine says of any rep hidden from it. */
 const LOST: Record<(typeof PLACES)[number]["label"], string[]> = {
-  // Each holds one whole rep: a passer-by between reps, with no pause between them, walks in front of it; at the bottom, it hides
-  // it. Hidden, never counted, nothing said.
-  fresh_good_morning_1: ["passer-by 0", "passer-by at the bottom 0"],
-  "hip_extension_1 0.53-6.37 s": ["passer-by 0", "passer-by at the bottom 0"],
+  fresh_good_morning_1: [],
+  "hip_extension_1 0.53-6.37 s": ["passer-by at the bottom 0: Keep your whole body in view."],
 };
 
 describe("where each exercise's phone stands: exact under every replay, on the floor and on the phone", () => {
@@ -52,9 +52,11 @@ describe("where each exercise's phone stands: exact under every replay, on the f
     expect([filmed.count, made(filmed.reps), said(filmed.reps), told(filmed.reps)]).toEqual([reps, [], [], []]);
     const rows = replayTable(movement, [v], REPLAYS.filter((r) => r.hold || r.name === "on the floor"), file);
     expect(rows.length).toBe(15);
-    const wrong = rows.filter((r) => r.count < r.least || r.count > r.most || made(r.reps).length > 0 || said(r.reps).length > 0 || told(r.reps).length > 0);
-    expect(wrong.map((r) => `${r.replay.name}: ${String(r.count)} ${made(r.reps).join(",")} ${said(r.reps).join(" / ")} ${told(r.reps).join(" / ")}`)).toEqual([]);
-    expect(rows.filter((r) => r.count !== reps).map((r) => `${r.replay.name} ${String(r.count)}`)).toEqual(LOST[label]);
+    // Every replay that must hold (a passer-by may hide one rep, never add one), and the phone on the floor: nothing marked.
+    expect(rows.filter((r) => r.count < r.least || r.count > r.most || made(r.reps).length > 0).map((r) => `${r.replay.name}: ${String(r.count)} ${made(r.reps).join(",")}`)).toEqual([]);
+    // Every rep counted, nothing said and nothing told, but what LOST writes, exactly.
+    const off = rows.filter((r) => r.count !== reps || said(r.reps).length > 0 || told(r.reps).length > 0);
+    expect(off.map((r) => `${r.replay.name} ${String(r.count)}: ${[...new Set([...said(r.reps), ...told(r.reps)])].join(" / ")}`)).toEqual(LOST[label]);
   });
 });
 

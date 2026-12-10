@@ -3812,10 +3812,12 @@ are one man, the third his wrong-form video (Kd: *"there is a wrong form video a
   is never a good-form video for it (`formCheck.ts` `shownRows`).
 - **Measured:** every judged set counts by eye as filmed, with each person left out, under every replay that must hold (a
   passer-by hides at most the rep it covers) and from a phone on the floor (shown), nothing marked and the coach saying only the
-  count on the proper ones; the wrong-form video marked on every rep it counts and told once, as filmed and under every held
+  count on the proper ones (but the hip extension's reference, whose one rep a passer-by at its bottom hides, told "Keep your
+  whole body in view.", as any rep hidden from the camera is); the wrong-form video marked on every rep it counts and told once, as filmed and under every held
   replay, each person left out (but a passer-by at the bottom of a rep, which leaves one rep and says nothing); every other
   movement's video counts 0 under both and is told nothing, as filmed and under every held replay, with every set of numbers,
   the other new movement's among them; and the good morning's and hip extension's videos count 0 under every other movement. The
+  phone's own reading of all 7 (the 4 new on Kd's phone, 152 s) counts, marks and says what the laptop's does under both. The
   small model's gap (shown, the app does not use it) loses one rep under each. Both movements' sets stay inside the lock's room
   (0.37 m and 1.20 times at most against 0.95 and 1.35) and are held inside it; the turn's number stays 50 with them (1,530 sets,
   the furthest 31.2 degrees), so neither is held inside the turn.
