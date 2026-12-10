@@ -66,13 +66,20 @@ describe('the lists', () => {
   });
 });
 
-describe('no photo is cut (Kd, 2026-12-10, at the click-through: "picture geting cut this is what i mean")', () => {
-  it('the page fills a photo\'s place by cutting nothing but the soft copy behind it: every photo itself is drawn whole', () => {
-    const css = readFileSync(fileURLToPath(new URL('./gymPage.css', import.meta.url)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    const fits = [...css.matchAll(/([^{}]+)\{[^}]*object-fit:\s*([a-z-]+)/g)].map((m) => [m[1].trim(), m[2]]);
-    expect(fits).toEqual([
-      ['.pg-whole', 'contain'],
-      ['.pg-fill', 'cover'],
-    ]);
+describe('no photo is cut or boxed (Kd, 2026-12-10, at the click-through: "it should adjust to pic ... not leave boxes like that")', () => {
+  const css = readFileSync(fileURLToPath(new URL('./gymPage.css', import.meta.url)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)].map((m) => [m[1].trim(), m[2]]);
+
+  it('each photo keeps its own shape: sized by itself, never stretched, trimmed or set in a shape of the page\'s', () => {
+    expect(rules.find(([at]) => at === '.pg-photo-main img, .pg-pics img')?.[1]).toMatch(/width: auto; height: auto; max-width: 100%; max-height: var\(--pg-pic-h\)/);
+    const shaped = rules.filter(([at, body]) => /pg-photo-main|pg-pics/.test(at) && /aspect-ratio|object-fit|(?<![-\w])(width|height):\s*\d/.test(body));
+    expect(shaped.map(([at]) => at)).toEqual([]);
+    expect(css).not.toMatch(/object-fit/);
+  });
+
+  it('its frame is the photo itself, and nothing lies over it: no fill behind it, no band pulled up over its foot', () => {
+    for (const at of ['.pg-photo-main', '.pg-pics button']) expect(rules.find(([one]) => one === at)?.[1], at).toMatch(/width: fit-content|max-width: 100%/);
+    expect(rules.filter(([at, body]) => /pg-photo-main|pg-pics/.test(at) && /background:(?!\s*none)/.test(body)).map(([at]) => at)).toEqual([]);
+    expect(rules.filter(([at, body]) => /pg-hero-text/.test(at) && /margin:\s*-/.test(body)).map(([at]) => at)).toEqual([]);
   });
 });

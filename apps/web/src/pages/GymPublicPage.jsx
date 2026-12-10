@@ -370,18 +370,6 @@ const EMPTY_PART = {
   hours: 'There are no opening hours to show here.',
 };
 
-/** A photo drawn whole, never cut (Kd, 2026-12-10, at Q3's click-through: "picture geting cut"). Where its shape is not its
- *  place's, a soft blurred copy of itself fills the rest, so there is no empty band; that copy is a picture nobody's screen
- *  reader announces. */
-function WholePhoto({ src, alt, lazy = true }) {
-  return (
-    <>
-      <img src={src} alt="" aria-hidden="true" className="pg-fill" {...(lazy ? { loading: 'lazy' } : {})} />
-      <img src={src} alt={alt} className="pg-whole" {...(lazy ? { loading: 'lazy' } : {})} />
-    </>
-  );
-}
-
 /** The page in its look. `photos` are `{ key, src, alt, place }`: the big one at the top, or one of About us's,
  *  Memberships' or Facilities' own (Q3); `logoSrc` the logo or null; `send(body)` posts the form. `preview`: Your
  *  website's drawing of what is not saved yet, where nothing is sent. `editor`: in the website builder,
@@ -415,7 +403,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
         {list.map((photo) => (
           <li key={photo.key}>
             <button type="button" onClick={() => setViewing(photos.indexOf(photo))} aria-label={`Open ${photo.alt} full size`}>
-              <WholePhoto src={photo.src} alt={photo.alt} />
+              <img src={photo.src} alt={photo.alt} loading="lazy" />
             </button>
           </li>
         ))}
@@ -533,7 +521,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
         </div>
         {main !== undefined ? (
           <button type="button" onClick={() => setViewing(photos.indexOf(main))} className="pg-photo-main" aria-label={`Open ${main.alt} full size`}>
-            <WholePhoto src={main.src} alt={main.alt} lazy={false} />
+            <img src={main.src} alt={main.alt} />
           </button>
         ) : null}
       </div>

@@ -843,15 +843,17 @@ describe('photos, each in its own part (20c-iv-b; Q3)', () => {
     await waitFor(() => expect(within(box).getAllByRole('img')).toHaveLength(1));
   });
 
-  it('every photo is shown whole in its box, and a tap opens it full size, a new one before Save too (Kd, click-through)', async () => {
+  it('every photo is shown whole at its own shape, and a tap opens it full size, a new one before Save too (Kd, click-throughs)', async () => {
     api.getGymPage.mockResolvedValue({ data: { page: withPhotos([photo(A, 'facilities'), photo(B, 'facilities')]) } });
     drawPage();
     const box = await open('facilities');
     pick(box, 'Choose photos for Facilities', 'front-desk.jpg');
     await within(box).findByText('Not saved');
     for (const img of within(box).getAllByRole('img')) {
-      expect(img.className).toContain('object-contain');
-      expect(img.className).not.toContain('object-cover');
+      // Its own shape (Kd, 2026-12-10: "it should adjust to pic"): sized by itself, never trimmed or set in a box of another shape.
+      expect(img.className).toContain('w-auto h-auto');
+      expect(img.className.split(' ').filter((one) => /^(object-|w-full$|h-full$)/.test(one))).toEqual([]);
+      expect(img.closest('button').getAttribute('style') ?? '').not.toMatch(/aspect-ratio|background/);
     }
     fireEvent.click(within(box).getByRole('button', { name: 'Open photo 3 of 3 full size' }));
     const viewer = screen.getByRole('dialog', { name: 'Facilities, photo 3 of 3' });

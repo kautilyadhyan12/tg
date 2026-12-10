@@ -7404,9 +7404,11 @@ later as data, never as a new page. Ordinary (it saves on the server).
   words still shows. Photos saved before had no place: the oldest became the big one, the next three Facilities',
   then About us's, then Memberships'. A hidden part's photos are never sent nor served; the big one always is. The
   old Photos part is gone.
-- *Photos on the public page* are never cut (Kd, 2026-12-10: *"picture geting cut this is what i mean"*, replacing
-  2026-12-09's trim to fit): each is drawn whole in its place, over a soft blurred copy of itself that fills what its own
-  shape leaves, and a tap opens it full size; the logo is never trimmed, and Your website's own boxes show each photo whole.
+- *Photos on the public page* are shown at their own shape, whole, their frame the photo itself (Kd, 2026-12-10: *"it
+  should adjust to pic ... not leave boxes like that"*, replacing 2026-12-09's trim to fit): a tall photo stands tall and a
+  wide one lies wide, no higher than its place allows, with nothing around it or over it; a part's photos sit side by side
+  at one height and wrap; a tap opens one full size. The logo is never trimmed, and Your website's own boxes show each photo
+  the same way.
   A part's box keeps **All of your website** pinned at the top of the panel while it scrolls. The website's menu bar names its
   parts only where they fit beside the logo and Join (from 1,000 px wide); narrower, the logo and Join.
 

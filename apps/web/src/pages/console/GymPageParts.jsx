@@ -275,17 +275,13 @@ export function PhotoControls({ g, off, mayChange, place }) {
             return (
               // One photo a row: the big one across the panel, a part's beside its own buttons.
               <li key={photo.key} className={top ? 'flex flex-col gap-2 min-w-0' : 'flex items-start gap-3 min-w-0'}>
-                {/* The whole photo here, never cropped; a tap opens it full size. */}
-                <button
-                  type="button"
-                  onClick={() => setViewing(index)}
-                  aria-label={`Open ${label.toLowerCase()} full size`}
-                  className="relative block rounded-lg overflow-hidden flex-none"
-                  style={{ aspectRatio: top ? '16 / 9' : '4 / 3', width: top ? '100%' : 132, background: 'var(--raise)' }}
-                >
-                  <img src={shown[index]?.src} alt={label} loading="lazy" className="absolute inset-0 w-full h-full object-contain" />
-                  {photo.id === null ? <span className="c-tag c-tag-plain absolute right-2 top-2">Not saved</span> : null}
-                </button>
+                {/* The whole photo at its own shape, as the website shows it, never cropped; a tap opens it full size. */}
+                <div className="flex flex-col items-start gap-1.5 flex-none max-w-full">
+                  <button type="button" onClick={() => setViewing(index)} aria-label={`Open ${label.toLowerCase()} full size`} className="block rounded-lg overflow-hidden max-w-full">
+                    <img src={shown[index]?.src} alt={label} loading="lazy" className="block w-auto h-auto" style={{ maxHeight: top ? 260 : 132, maxWidth: top ? '100%' : 132 }} />
+                  </button>
+                  {photo.id === null ? <span className="c-tag c-tag-plain">Not saved</span> : null}
+                </div>
                 {mayChange ? (
                   <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                     {!top && mine.length > 1 ? (
