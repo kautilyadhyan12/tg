@@ -3713,8 +3713,10 @@ Romanian Deadlift2, half turned, is proven in its place). Judged: 20 sets of 19 
   out in front, so neither is ever ready.
 - **The rules,** set by `movement-check` from the 19 people as filmed and under the replays that set numbers (388 reps), each
   person left out in turn: depth, the shoulders sunk at least 0.30 of a leg (the shallowest rep 0.40: the rack pull filmed facing
-  the phone), told "Go lower to count." from three quarters of it; and four match rules, another movement with no word when
-  broken: "trunk leans" at least 28 degrees at the bottom (a squat with the arms hanging), "arms hang" at most 43 degrees over
+  the phone), told "Go lower to count." from three quarters of it; and five match rules, another movement with no word when
+  broken: "trunk leans" at least 28 degrees at the bottom (a squat with the arms hanging), "trunk above level" at most 91 there
+  (Kd's own sit-and-stand video at 8 pictures a second ends with him folding down to his floor phone, his trunk at 128, and was told
+  "Keep your whole body in view."), "arms hang" at most 43 degrees over
   the rep and "arms straight" at least 114 (a swing, a row, every squat Kd's folders hold, a good morning), both read where the
   camera sees the arms (a barbell's plate stands in front of them side on), and "hips stay up" at least 0.63 of a leg at the
   bottom (sitting down).
