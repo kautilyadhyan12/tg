@@ -7508,7 +7508,8 @@ menu bar gains a link to it.
   blank in square brackets ("[price]") holds Next, Publish and Save until it is filled in or taken out, the bar naming
   the box with an Open button; the server refuses one too. The offer is words only (prices and Join stay as they are,
   and the box says to give it at the front desk); its last day is the business's today to a year ahead, picked on a
-  calendar. Visitors see it, as a band of the business's colour under the menu bar ("Ends 31 January"), through the
+  calendar. Visitors see it, as a band of the business's colour at the very top, over the logo and the menu ("Ends 31
+  January"; Kd, at the click-through: *"special offer coming below logo and other button"*), through the
   end of that day where the business is, and then it comes off by itself; Your website says "Your offer ended on …"
   and the box asks for a new last day or Remove the offer. Why choose us shows its highlights as ticked lines; each
   question opens to its answer. The menu bar names a part only once it has something in it, and shows its names only

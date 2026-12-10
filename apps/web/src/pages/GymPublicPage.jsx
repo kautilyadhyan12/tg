@@ -391,7 +391,8 @@ function EmptyOffer({ unseen }) {
   );
 }
 
-/** The special offer (Q9-b), a band under the menu bar: its title, its line and its last day. Words only. */
+/** The special offer (Q9-b), a band at the very top, over the logo and the menu: its title, its line and its last day. Words
+ *  only. */
 function OfferBand({ offer }) {
   return (
     <section id="pg-offer" className="pg-offer" aria-label="Special offer">
@@ -670,13 +671,17 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
     </header>
   );
 
-  // The special offer, under the menu bar: in Your website its place shows even while there is none (Q9-b).
+  // The special offer, at the very top over the logo and the menu, as a website's announcement bar is (Kd, 2026-12-10, at
+  // Q9-b's click-through: "special offer coming below logo and other button"); the menu bar still stays at the top of the
+  // window once it is scrolled past. In Your website its place shows even while there is none.
   let offerBand = page.offer ? <OfferBand offer={page.offer} /> : null;
   if (editor !== null) offerBand = editor.offer(offerBand ?? <EmptyOffer unseen={page.offerUnseen ?? null} />);
 
   return (
     <div className="pg" style={pageColours(look, colour)}>
       <div className={`pg-in pg-${look}${preview ? '' : ' pg-full'}${editor !== null ? ' pg-editing' : ''}`}>
+        {offerBand}
+
         <nav className="pg-nav" aria-label={`${page.name} menu`}>
           <div className="pg-nav-in">
             {/* The logo whole, at its own shape: never cropped, stretched or made bigger than it is. */}
@@ -695,8 +700,6 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
             </Jump>
           </div>
         </nav>
-
-        {offerBand}
 
         {editor === null ? top : editor.top(top)}
 

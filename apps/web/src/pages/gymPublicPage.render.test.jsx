@@ -697,7 +697,7 @@ describe('Why choose us, the special offer and the questions (Q9-b)', () => {
   };
   const ids = () => [...document.querySelectorAll('section[id^="pg-"]')].map((s) => s.id);
 
-  it('draws each part in the business’s order, the offer under the menu bar, and names them in the menu', async () => {
+  it('draws each part in the business’s order, the offer at the very top over the logo and the menu, and names them in the menu', async () => {
     api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, ...WORDS, parts: ['faq', 'about', 'highlights', 'facilities', 'hours'] } } });
     draw();
     await screen.findByRole('heading', { name: 'Why choose us' });
@@ -708,6 +708,9 @@ describe('Why choose us, the special offer and the questions (Q9-b)', () => {
     // In the visitor's own way of writing dates: 31 January or January 31.
     expect(within(offer).getByText(/^Ends (31 January|January 31)/)).toBeTruthy();
     const menu = screen.getByRole('navigation', { name: 'Canal Street Gym menu' });
+    // Kd, at the click-through: the offer above the logo and the menu's buttons, never under them.
+    expect(offer.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.querySelector('.pg-in').firstElementChild).toBe(offer);
     expect(within(menu).getAllByRole('link').map((a) => a.textContent)).toEqual(['Canal Street Gym', 'Questions', 'About us', 'Why choose us', 'Facilities', 'Get in touch']);
     // A highlight with no line is its title alone.
     const highlights = document.getElementById('pg-highlights');

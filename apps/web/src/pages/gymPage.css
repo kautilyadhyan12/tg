@@ -292,7 +292,7 @@ a.pg-reach-line:hover { border-color: var(--pg-ink); }
 }
 
 /* ── The business's own words (Q9-b) ──
-   The special offer is a band of the colour under the menu bar, its words the button's own (measured at 7 to 1 in every look
+   The special offer is a band of the colour at the very top, over the logo and the menu, its words the button's own (measured at 7 to 1 in every look
    and colour); Why choose us is up to four ticked lines with a bold title; the questions open one at a time. */
 .pg-offer { background: var(--pg-fill); color: var(--pg-on-fill); }
 .pg-offer-in { max-width: 1120px; margin: 0 auto; padding: 12px var(--pg-pad); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
@@ -304,8 +304,8 @@ a.pg-reach-line:hover { border-color: var(--pg-ink); }
 .pg-offer-none { background: var(--pg-surface); color: var(--pg-muted); border-bottom: 1px solid var(--pg-line); }
 .pg-bold .pg-offer-tag, .pg-bold .pg-offer-text b { font-family: var(--pg-head); text-transform: uppercase; letter-spacing: 0.03em; }
 .pg-calm .pg-offer-in { justify-content: center; text-align: center; }
-/* Big photo draws its name on a band of the colour: its offer is the page's ink with the page's own colour of words (the
-   measured pair of words on the page, turned round), so the two bands never run together. */
+/* Big photo draws its name on a band of the colour just under the menu: its offer is the page's ink with the page's own
+   colour of words (the measured pair of words on the page, turned round), so the page never opens on two bands of one colour. */
 .pg-photo .pg-offer { background: var(--pg-ink); color: var(--pg-bg); }
 .pg-calm .pg-offer-text { flex: 0 1 auto; justify-content: center; }
 
