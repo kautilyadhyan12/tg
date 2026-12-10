@@ -3,12 +3,14 @@
 //                                                                 it and checks it (iphoneStoreCheck.mjs)
 //   corepack pnpm --filter mobile iphone-version --check <id>     downloads and checks a build Expo already made
 //   corepack pnpm --filter mobile iphone-version --send           sends the newest checked build to Apple
-// Expo keeps KWAZO's iPhone signing and the key it sends to Apple with, under Kd's Expo account: nothing secret is on
-// this laptop or in git. The first build and the first send ask Kd to sign in to Apple, in his own window
-// (RUNBOOK/app-store.md); after that they ask nothing. Expo numbers each build itself (eas.json, appVersionSource).
+// Expo signs in to Apple with KWAZO's App Store Connect key, never Kd's Apple password: the key and its settings live in
+// ~/.kwazo (KWAZO_APP_STORE_CONNECT names another place), outside every folder, as Android's upload key does. Expo keeps
+// the certificate and the profile it makes with it. The first build asks Kd's yes to making them, in his own window
+// (RUNBOOK/app-store.md); after that nothing asks. Expo numbers each build itself (eas.json, appVersionSource).
 // Each file lands in store-builds/iphone-<build number>/, which git ignores.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -19,12 +21,33 @@ const builds = join(root, "store-builds");
 const eas = join(root, "tools", "eas", "node_modules", "eas-cli", "bin", "run");
 // Kd's own window answers Expo's and Apple's questions; anywhere else (a terminal's tools) nothing may wait on one.
 const asking = process.stdin.isTTY === true;
-const env = { ...process.env, KWAZO_BUILD: "store-iphone" };
-
 function stop(message) {
   console.error(`\n${message}\n`);
   process.exit(1);
 }
+
+/** KWAZO's App Store Connect key (a team key, Admin), as Expo's tool reads it: the file's path and its three numbers.
+ *  Only the .p8 file is secret; Apple shows it once, and Kd keeps a copy in his Google Drive. */
+function appStoreKey() {
+  const dir = process.env.KWAZO_APP_STORE_CONNECT ?? join(homedir(), ".kwazo");
+  const file = join(dir, "app-store-connect.json");
+  if (!existsSync(file)) stop(`KWAZO's App Store Connect key is not on this laptop (${file}). RUNBOOK/app-store.md, "The key".`);
+  const s = JSON.parse(readFileSync(file, "utf8"));
+  for (const name of ["keyFile", "keyId", "issuerId", "teamId", "teamType"]) {
+    if (typeof s[name] !== "string" || s[name] === "") stop(`${file} has no ${name}.`);
+  }
+  const keyPath = join(dir, s.keyFile);
+  if (!existsSync(keyPath)) stop(`The App Store Connect key's file is missing: ${keyPath}`);
+  return {
+    EXPO_ASC_API_KEY_PATH: keyPath,
+    EXPO_ASC_KEY_ID: s.keyId,
+    EXPO_ASC_ISSUER_ID: s.issuerId,
+    EXPO_APPLE_TEAM_ID: s.teamId,
+    EXPO_APPLE_TEAM_TYPE: s.teamType,
+  };
+}
+
+const env = { ...process.env, KWAZO_BUILD: "store-iphone", ...appStoreKey() };
 
 function easRun(args) {
   const done = spawnSync(process.execPath, [eas, ...args, ...(asking ? [] : ["--non-interactive"])], { cwd: root, stdio: "inherit", env });
