@@ -294,19 +294,26 @@ a.pg-reach-line:hover { border-color: var(--pg-ink); }
 /* ── The business's own words (Q9-b) ──
    The special offer is a band of the colour at the very top, over the logo and the menu, its words the button's own (measured at 7 to 1 in every look
    and colour); Why choose us is up to four ticked lines with a bold title; the questions open one at a time. */
-.pg-offer { background: var(--pg-fill); color: var(--pg-on-fill); }
-.pg-offer-in { max-width: 1120px; margin: 0 auto; padding: 12px var(--pg-pad); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.pg-offer { --pg-offer-bg: var(--pg-fill); --pg-offer-ink: var(--pg-on-fill); background: var(--pg-offer-bg); color: var(--pg-offer-ink); }
+/* The whole band is one press, to the menu's own button's place; its button at the end in the band's two colours turned round. */
+.pg-offer-in { max-width: 1120px; margin: 0 auto; padding: 12px var(--pg-pad); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px;
+  color: inherit; text-decoration: none; }
+a.pg-offer-in { display: flex; cursor: pointer; }
+a.pg-offer-in:focus-visible { outline: 3px solid var(--pg-offer-ink); outline-offset: -5px; }
+.pg-offer-go { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 16px; border-radius: var(--pg-r-btn);
+  background: var(--pg-offer-ink); color: var(--pg-offer-bg); font-size: 15px; font-weight: 750; white-space: nowrap; }
+a.pg-offer-in:hover .pg-offer-go { text-decoration: underline; }
 .pg-offer-tag { flex: none; font-size: 14px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; padding: 3px 10px;
   border: 2px solid currentColor; border-radius: var(--pg-r-btn); }
 .pg-offer-text { flex: 1 1 260px; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
 .pg-offer-text b { font-weight: 800; }
 .pg-offer-ends { flex: none; font-size: 15px; font-weight: 700; }
 .pg-offer-none { background: var(--pg-surface); color: var(--pg-muted); border-bottom: 1px solid var(--pg-line); }
-.pg-bold .pg-offer-tag, .pg-bold .pg-offer-text b { font-family: var(--pg-head); text-transform: uppercase; letter-spacing: 0.03em; }
+.pg-bold .pg-offer-tag, .pg-bold .pg-offer-text b, .pg-bold .pg-offer-go { font-family: var(--pg-head); text-transform: uppercase; letter-spacing: 0.03em; }
 .pg-calm .pg-offer-in { justify-content: center; text-align: center; }
 /* Big photo draws its name on a band of the colour just under the menu: its offer is the page's ink with the page's own
    colour of words (the measured pair of words on the page, turned round), so the page never opens on two bands of one colour. */
-.pg-photo .pg-offer { background: var(--pg-ink); color: var(--pg-bg); }
+.pg-photo .pg-offer { --pg-offer-bg: var(--pg-ink); --pg-offer-ink: var(--pg-bg); }
 .pg-calm .pg-offer-text { flex: 0 1 auto; justify-content: center; }
 
 .pg-highlights { display: grid; gap: 14px 24px; grid-template-columns: 1fr; }

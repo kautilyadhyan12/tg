@@ -717,6 +717,26 @@ describe('Why choose us, the special offer and the questions (Q9-b)', () => {
     expect(within(highlights).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Strength equipmentFree weights, racks and resistance machines', 'Open late']);
   });
 
+  // Kd, at the click-through: "nothing happens when cliking in the offer". The whole band is one press, to where the menu's
+  // own button goes, with that button's words at its end.
+  it.each([
+    ['a membership to join: Join, to the memberships', [GOLD], 'Join', '#pg-memberships'],
+    ['only a free trial: Book a trial, to the memberships', [{ ...GOLD, ask: 'trial', free: true }], 'Book a trial', '#pg-memberships'],
+    ['no membership shown: Get in touch, to the form', [], 'Get in touch', '#pg-contact'],
+  ])('pressing the offer: %s', async (_name, memberships, words, href) => {
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, ...WORDS, memberships } } });
+    draw();
+    const offer = await screen.findByRole('region', { name: 'Special offer' });
+    const link = within(offer).getByRole('link');
+    expect(link.getAttribute('href')).toBe(href);
+    expect(link.textContent).toContain('No joining fee in January');
+    expect(link.textContent.trim().endsWith(words)).toBe(true);
+    const target = document.querySelector(href);
+    target.scrollIntoView = vi.fn();
+    fireEvent.click(link);
+    expect(target.scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
   it('each question opens to its answer, its lines kept', async () => {
     api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, ...WORDS } } });
     draw();

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { Check, ChevronDown, Clock, Loader2, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, Clock, Loader2, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import {
   ENQUIRY_SOURCE_WORDS,
   ENQUIRY_WORDS,
@@ -392,18 +392,23 @@ function EmptyOffer({ unseen }) {
 }
 
 /** The special offer (Q9-b), a band at the very top, over the logo and the menu: its title, its line and its last day. Words
- *  only. */
-function OfferBand({ offer }) {
+ *  only. The whole band is pressed to act on it, as a website's announcement bar is (Kd, at the click-through: "nothing
+ *  happens when cliking in the offer"): `go` is the menu's own button, Join or Book a trial to the memberships, or Get in
+ *  touch to the form. */
+function OfferBand({ offer, go }) {
   return (
     <section id="pg-offer" className="pg-offer" aria-label="Special offer">
-      <div className="pg-offer-in">
+      <Jump to={go.to} className="pg-offer-in">
         <span className="pg-offer-tag">Special offer</span>
-        <p className="pg-offer-text">
+        <span className="pg-offer-text">
           <b>{offer.title}</b>
           {offer.line !== '' ? <span>{offer.line}</span> : null}
-        </p>
+        </span>
         <span className="pg-offer-ends">{offerEndsWords(offer.ends)}</span>
-      </div>
+        <span className="pg-offer-go">
+          {go.words} <ArrowRight aria-hidden="true" className="pg-ic" />
+        </span>
+      </Jump>
     </section>
   );
 }
@@ -674,7 +679,8 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
   // The special offer, at the very top over the logo and the menu, as a website's announcement bar is (Kd, 2026-12-10, at
   // Q9-b's click-through: "special offer coming below logo and other button"); the menu bar still stays at the top of the
   // window once it is scrolled past. In Your website its place shows even while there is none.
-  let offerBand = page.offer ? <OfferBand offer={page.offer} /> : null;
+  const offerGo = offer !== null ? { to: 'pg-memberships', words: offer } : { to: 'pg-contact', words: 'Get in touch' };
+  let offerBand = page.offer ? <OfferBand offer={page.offer} go={offerGo} /> : null;
   if (editor !== null) offerBand = editor.offer(offerBand ?? <EmptyOffer unseen={page.offerUnseen ?? null} />);
 
   return (
