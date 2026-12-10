@@ -913,7 +913,7 @@ function Summary({ run, units, kg, onSaved }: { run: LiveRun; units: Units; kg: 
   return (
     <View style={styles.summaryPage}>
       <ScrollView contentContainerStyle={[styles.summaryBody, { paddingBottom: 24 }]} keyboardShouldPersistTaps="handled" scrollEventThrottle={STRIP_THROTTLE} onScroll={clockStrip.onScroll}>
-        <View style={styles.bleed} onLayout={clockStrip.measure}>
+        <View style={styles.bleed}>
           <PictureTop
             picture="greekrun"
             tall={0.7}

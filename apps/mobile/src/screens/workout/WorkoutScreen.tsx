@@ -285,9 +285,7 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
         {/* The page's rule too: its own picture whole once it has come (small, it comes first), the clip over it. */}
         {own.picture !== null && ownUri !== null ? (
           <>
-            <View onLayout={clockStrip.measure}>
-              <OwnTop id={exercise.exercise} uri={ownUri} picture={own.picture} clip={reduced === false ? own.clip : null} playing={!run.paused} above={top} />
-            </View>
+            <OwnTop id={exercise.exercise} uri={ownUri} picture={own.picture} clip={reduced === false ? own.clip : null} playing={!run.paused} above={top} />
             <View style={styles.ownWords}>
               <Txt kind="eyebrow">{eyebrowWords(run)}</Txt>
               <Txt kind="h2">{exercise.name}</Txt>
@@ -295,16 +293,14 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
             </View>
           </>
         ) : (
-          <View onLayout={clockStrip.measure}>
-            <PictureTop
-              picture={exercisePicture(exercise.exercise, exercise.kind)}
-              tall={0.62}
-              above={top}
-              eyebrow={eyebrowWords(run)}
-              title={exercise.name}
-              {...(run.phase === "rest" ? { foot: <Txt kind="body" colour="text">{setLine(run, units)}</Txt> } : {})}
-            />
-          </View>
+          <PictureTop
+            picture={exercisePicture(exercise.exercise, exercise.kind)}
+            tall={0.62}
+            above={top}
+            eyebrow={eyebrowWords(run)}
+            title={exercise.name}
+            {...(run.phase === "rest" ? { foot: <Txt kind="body" colour="text">{setLine(run, units)}</Txt> } : {})}
+          />
         )}
         <View style={styles.body}>
           {pills}

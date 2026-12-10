@@ -86,11 +86,7 @@ export function Page({
       onScrollEndDrag={bar === undefined ? undefined : settled}
       onMomentumScrollEnd={bar === undefined ? undefined : settled}
     >
-      {hasTop ? (
-        <View testID="page-top" onLayout={strip.measure}>
-          {top}
-        </View>
-      ) : null}
+      {top}
       {bar === undefined ? null : (
         <View
           testID="page-bar"

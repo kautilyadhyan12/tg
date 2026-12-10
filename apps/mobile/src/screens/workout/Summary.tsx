@@ -154,7 +154,6 @@ export function Summary({ finished, keeping, waiting, effort, units, onDone, onN
   return (
     <View style={styles.page}>
       <ScrollView contentContainerStyle={styles.scroll} bounces={false} scrollEventThrottle={STRIP_THROTTLE} onScroll={clockStrip.onScroll}>
-        <View onLayout={clockStrip.measure}>
         <PictureTop
           picture="exhero"
           tall={0.7}
@@ -169,7 +168,6 @@ export function Summary({ finished, keeping, waiting, effort, units, onDone, onN
             </View>
           }
         />
-        </View>
         <View style={styles.body}>
           <Wall>
             <Tile label="Time" text={clock(finished.activeMs)} colour="ledAmber" />

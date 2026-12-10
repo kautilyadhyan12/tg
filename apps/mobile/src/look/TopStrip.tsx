@@ -1,21 +1,24 @@
 // Behind the phone's clock and battery once a page has moved (ROADMAP Stage 5 item 41b-ii). A page runs from the very top
 // of the phone, its own picture under the clock; scrolled, its boxes and words slid under the clock and battery and both
-// were printed over each other (every iPhone's pictures, and Android's the same). The page's own colour now comes in behind
-// them as the page's picture leaves, and is gone again at the top: the picture still runs edge to edge there.
+// were printed over each other (every iPhone's pictures, and Android's the same). As an iPhone's own bars do, the page's
+// own colour comes in behind them as soon as the page moves, and is gone again at the top, where the picture still runs
+// edge to edge. Coming in only once the picture had gone was too late: the picture's own title, at its foot, sat under the
+// clock first (the iPhone walk's My Workout, 41b-ii).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colours, sizes } from "./colours";
 import { Txt } from "./Txt";
 
-/** How much of the strip shows, from 0 to 1 in tenths, when a page is scrolled `y`. `foot`: how far down the page its own
- *  picture reaches (0 for a page with none, whose first box starts clear of the clock, `sizes.edge` under it). `top`: how
- *  tall the phone's clock and battery are. None while the picture still runs under the clock; all of it once the picture's
- *  foot, or the first box, reaches the clock's foot; coming in over the strip's own height before that. */
-export function stripShown(y: number, foot: number, top: number): number {
-  if (top <= 0 || !Number.isFinite(y)) return 0;
-  const full = Math.max(foot - top, sizes.edge);
-  const from = Math.max(0, full - top);
+/** How much of something shows, from 0 to 1 in tenths, when a page is scrolled `y`: none while `foot`, how far down the
+ *  page what it waits for reaches, is still under the strip's foot (`height` down the phone); all of it once that foot has
+ *  reached it, coming in over the strip's own height before that. With `foot` 0 (nothing to wait for) it comes in over
+ *  the page's first `sizes.edge` of scrolling: the strip's ground. With the picture's foot: a bar's title, which comes as the
+ *  picture's own title goes under the bar. */
+export function stripShown(y: number, foot: number, height: number): number {
+  if (height <= 0 || !Number.isFinite(y)) return 0;
+  const full = Math.max(foot - height, sizes.edge);
+  const from = Math.max(0, full - height);
   if (y <= from) return 0;
   if (y >= full) return 1;
   return Math.round(((y - from) / (full - from)) * 10) / 10;
@@ -26,7 +29,7 @@ interface TopStrip {
   scrolled: (y: number) => void;
   /** The scroller's own `onScroll`, where nothing else listens (with `scrollEventThrottle` {@link STRIP_THROTTLE}). */
   onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
-  /** The `onLayout` of the page's own top, its picture or drawing at the top of the scroller: how far down it reaches. */
+  /** For a bar's title: the `onLayout` of the page's own picture at the top of the scroller, how far down it reaches. */
   measure: (e: LayoutChangeEvent) => void;
   /** Drawn after the scroller, under anything held at the page's top (its ✕, its back, its bar). */
   strip: ReactNode;
@@ -46,16 +49,22 @@ export interface StripBar {
   right: number;
 }
 
+interface Shown {
+  ground: number;
+  title: number;
+}
+
 /** For one scrolling page: what to tell the strip, and the strip itself. Only the strip is drawn again as it comes in. */
 export function useTopStrip(bar?: StripBar): TopStrip {
   const insets = useSafeAreaInsets();
   const at = useRef({ y: 0, foot: 0 });
-  const tell = useRef<(shown: number) => void>(() => undefined);
+  const tell = useRef<(shown: Shown) => void>(() => undefined);
   // Where there is no clock bar and no button held, there is nothing to cover.
-  const top = insets.top <= 0 && bar === undefined ? 0 : insets.top + (bar?.below ?? 0);
+  const height = insets.top <= 0 && bar === undefined ? 0 : insets.top + (bar?.below ?? 0);
   const again = useCallback(() => {
-    tell.current(stripShown(at.current.y, at.current.foot, top));
-  }, [top]);
+    const { y, foot } = at.current;
+    tell.current({ ground: stripShown(y, 0, height), title: stripShown(y, foot, height) });
+  }, [height]);
   const scrolled = useCallback(
     (y: number) => {
       at.current.y = y;
@@ -79,25 +88,31 @@ export function useTopStrip(bar?: StripBar): TopStrip {
   const title = bar?.title;
   const left = bar?.left ?? 0;
   const right = bar?.right ?? 0;
-  const strip = useMemo(() => <Strip tell={tell} top={top} title={title} left={left} right={right} />, [top, title, left, right]);
+  const strip = useMemo(() => <Strip tell={tell} height={height} title={title} left={left} right={right} />, [height, title, left, right]);
   return { scrolled, onScroll, measure, strip };
 }
 
-function Strip({ tell, top, title, left, right }: { tell: RefObject<(shown: number) => void>; top: number; title: string | undefined; left: number; right: number }) {
-  const [shown, setShown] = useState(0);
+function Strip({ tell, height, title, left, right }: { tell: RefObject<(shown: Shown) => void>; height: number; title: string | undefined; left: number; right: number }) {
+  const [ground, setGround] = useState(0);
+  const [titleShown, setTitleShown] = useState(0);
   useEffect(() => {
-    tell.current = setShown;
+    tell.current = (shown) => {
+      setGround(shown.ground);
+      setTitleShown(shown.title);
+    };
     return () => {
       tell.current = () => undefined;
     };
   }, [tell]);
-  if (top <= 0) return null;
+  if (height <= 0) return null;
   return (
-    <View testID="top-strip" pointerEvents="none" aria-hidden style={[styles.strip, title === undefined ? null : [styles.bar, { paddingLeft: left, paddingRight: right }], { height: top, opacity: shown }]}>
+    <View testID="top-strip" pointerEvents="none" aria-hidden style={[styles.strip, title === undefined ? null : [styles.bar, { paddingLeft: left, paddingRight: right }], { height, opacity: ground }]}>
       {title === undefined ? null : (
-        <Txt kind="h3" numberOfLines={1}>
-          {title}
-        </Txt>
+        <View testID="top-strip-title" style={{ opacity: titleShown }}>
+          <Txt kind="h3" numberOfLines={1}>
+            {title}
+          </Txt>
+        </View>
       )}
     </View>
   );

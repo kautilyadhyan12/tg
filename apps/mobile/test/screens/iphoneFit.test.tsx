@@ -115,23 +115,24 @@ describe("a Field's Done bar", () => {
 });
 
 describe("the strip behind the phone's clock", () => {
-  // A picture 300 tall under a clock 47 tall: it reaches the clock's foot when the page is scrolled 253, and the strip
-  // comes in over the 47 before that.
+  // The strip's ground waits for nothing (foot 0): it is in over the page's first 16 of scrolling. A bar's title waits for
+  // the page's picture, 300 tall, under a bar 47 tall: in over the 47 before the picture's foot reaches the bar's foot, at
+  // 253.
   it.each([
-    ["at the top, the picture runs under the clock", 0, 300, CLOCK, 0],
-    ["the picture still under the clock", 206, 300, CLOCK, 0],
-    ["halfway in", 230, 300, CLOCK, 0.5],
-    ["the picture's foot at the clock's foot", 253, 300, CLOCK, 1],
-    ["far down", 2000, 300, CLOCK, 1],
+    ["the ground: at the top, the picture runs under the clock", 0, 0, CLOCK, 0],
+    ["the ground: halfway in", 8, 0, CLOCK, 0.5],
+    ["the ground: in once the page has moved its gap", 16, 0, CLOCK, 1],
+    ["the ground: far down", 2000, 0, CLOCK, 1],
+    ["a title: the picture still under the bar", 206, 300, CLOCK, 0],
+    ["a title: halfway in", 230, 300, CLOCK, 0.5],
+    ["a title: the picture's foot at the bar's foot", 253, 300, CLOCK, 1],
+    ["a title: far down", 2000, 300, CLOCK, 1],
     ["pulled down past the top", -40, 300, CLOCK, 0],
-    ["no picture: the first box meets the clock after its gap", 0, 0, CLOCK, 0],
-    ["no picture, halfway through the gap", 8, 0, CLOCK, 0.5],
-    ["no picture, the first box at the clock", 16, 0, CLOCK, 1],
-    ["a picture shorter than the clock", 16, 30, CLOCK, 1],
-    ["a phone with no clock bar: nothing to cover", 500, 300, 0, 0],
+    ["a picture shorter than the bar", 16, 30, CLOCK, 1],
+    ["a phone with no clock bar and no bar: nothing to cover", 500, 300, 0, 0],
     ["a scroll that is not a number", Number.NaN, 300, CLOCK, 0],
-  ])("%s", (_case, y, foot, top, shown) => {
-    expect(stripShown(y, foot, top)).toBe(shown);
+  ])("%s", (_case, y, foot, height, shown) => {
+    expect(stripShown(y, foot, height)).toBe(shown);
   });
 
   const stripStyle = () => StyleSheet.flatten(screen.getByTestId("top-strip", { includeHiddenElements: true }).props.style as StyleProp<ViewStyle>);
@@ -143,20 +144,21 @@ describe("the strip behind the phone's clock", () => {
     await fireEvent(screen.getByTestId(id), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 390, height } } });
   };
 
-  it("a tab's page: none at the top, all of it once its picture has gone under the clock, none again back at the top", async () => {
+  // As an iPhone's own bars: in as soon as the page moves, so nothing on the page, its picture's own title and greeting
+  // among them, is ever under the clock (the walk's My Workout had its title there, the strip waiting for the picture).
+  it("a tab's page: none at the top, where its picture runs under the clock; in as soon as the page moves; none back at the top", async () => {
     await render(
       <Page top={<View style={{ height: 300 }} />}>
         <Txt>Your goals</Txt>
       </Page>,
     );
-    await layOut("page-top", 300);
     const strip = screen.getByTestId("top-strip", { includeHiddenElements: true });
     expect(stripStyle().height).toBe(CLOCK);
     expect(strip.props.pointerEvents).toBe("none");
     expect(opacity()).toBe(0);
-    await scrollTo("page-boxes", 230);
+    await scrollTo("page-boxes", 8);
     expect(opacity()).toBe(0.5);
-    await scrollTo("page-boxes", 600);
+    await scrollTo("page-boxes", 40);
     expect(opacity()).toBe(1);
     await scrollTo("page-boxes", 0);
     expect(opacity()).toBe(0);
@@ -185,12 +187,18 @@ describe("the strip behind the phone's clock", () => {
     await layOut("cover-top", 300);
     expect(stripStyle().height).toBe(CLOCK + 60);
     expect(within(screen.getByTestId("top-strip", { includeHiddenElements: true })).getByText("Settings", { includeHiddenElements: true })).toBeTruthy();
+    const titleShown = () => StyleSheet.flatten(screen.getByTestId("top-strip-title", { includeHiddenElements: true }).props.style as StyleProp<ViewStyle>).opacity;
     expect(opacity()).toBe(0);
-    // The picture's foot reaches the bar's foot when scrolled 300 less 107.
-    await scrollTo("cover-body", 150);
-    expect(opacity()).toBe(0.6);
-    await scrollTo("cover-body", 193);
+    expect(titleShown()).toBe(0);
+    // The bar is in as soon as the page moves; its title waits while the picture's own title is still under the bar, and
+    // is in once the picture's foot reaches the bar's foot, scrolled 300 less 107.
+    await scrollTo("cover-body", 16);
     expect(opacity()).toBe(1);
+    expect(titleShown()).toBe(0);
+    await scrollTo("cover-body", 150);
+    expect(titleShown()).toBe(0.6);
+    await scrollTo("cover-body", 193);
+    expect(titleShown()).toBe(1);
     await fireEvent.press(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
