@@ -3,6 +3,8 @@
 // THE WORST THING THIS JOB COULD DO TO A REAL PERSON: a business picks a look and a colour, and its visitors cannot read
 // the price, the Join button or the form's words. So the first test measures every pair of words and background the page
 // draws, in every look and every colour, at 7 to 1 or more (Kd, 2026-11-19: never needing a magnifying glass).
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { GYM_PAGE_COLOURS, GYM_PAGE_LOOKS } from '@app/shared';
 import { COLOUR_CHOICES, LOOK_CHOICES, PAGE_COLOURS, PAGE_LOOKS, contrast, fieldEdges, lookOf, pageColours, robotCheckTheme, wordPairs } from './gymPageLooks';
@@ -61,5 +63,16 @@ describe('the lists', () => {
     expect(lookOf({ look: 'neon', colour: 'gold' })).toEqual({ look: 'clean', colour: 'orange' });
     expect(lookOf({ look: 'toString', colour: 'constructor' })).toEqual({ look: 'clean', colour: 'orange' });
     expect(lookOf({ look: 'calm', colour: 'teal' })).toEqual({ look: 'calm', colour: 'teal' });
+  });
+});
+
+describe('no photo is cut (Kd, 2026-12-10, at the click-through: "picture geting cut this is what i mean")', () => {
+  it('the page fills a photo\'s place by cutting nothing but the soft copy behind it: every photo itself is drawn whole', () => {
+    const css = readFileSync(fileURLToPath(new URL('./gymPage.css', import.meta.url)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const fits = [...css.matchAll(/([^{}]+)\{[^}]*object-fit:\s*([a-z-]+)/g)].map((m) => [m[1].trim(), m[2]]);
+    expect(fits).toEqual([
+      ['.pg-whole', 'contain'],
+      ['.pg-fill', 'cover'],
+    ]);
   });
 });

@@ -118,6 +118,20 @@ describe('the worst thing (Q3): a part the business hid, or its photos', () => {
     expect(inPart('pg-memberships')).toEqual(['Canal Street Gym, Memberships photo 1 of 1']);
     expect(inPart('pg-facilities')).toEqual(['Canal Street Gym, Facilities photo 1 of 1']);
   });
+
+  it('no photo is cut (Kd, 2026-12-10: "picture geting cut"): every one is drawn whole, and only its soft copy behind fills its place', async () => {
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [GOLD], photos, parts: ['about', 'memberships', 'facilities', 'hours'] } } });
+    draw();
+    await screen.findByRole('navigation', { name: 'Canal Street Gym menu' });
+    const named = screen.getAllByRole('img').filter((img) => img.closest('.pg-photo-main, .pg-pics'));
+    expect(named).toHaveLength(4);
+    for (const img of named) {
+      expect(img.className, img.alt).toBe('pg-whole');
+      const copies = [...img.parentElement.querySelectorAll('img')].filter((one) => one !== img);
+      expect(copies.map((one) => [one.className, one.getAttribute('src') === img.getAttribute('src'), one.alt, one.getAttribute('aria-hidden')]), img.alt).toEqual([['pg-fill', true, '', 'true']]);
+    }
+    // That the page's styles cut nothing but the copy is gymPageLooks.test.js's (this file cannot read a file).
+  });
 });
 
 describe('the worst thing: the wrong gym, or telling who a gym has', () => {
@@ -471,8 +485,11 @@ describe('photos, each in its own part (20c-iv-b; Q3)', () => {
     draw();
     const main = await screen.findByRole('img', { name: 'Canal Street Gym' });
     expect(main.getAttribute('src')).toMatch(new RegExp(`/v1/public/gyms/canal-street-gym/photos/${A}$`));
-    // Each in a box of the look's shape (gymPage.css trims it to fit).
+    // Each in a box of the look's shape, drawn whole in it (gymPage.css), over a copy of itself nobody's reader announces.
     expect(main.closest('button').className).toBe('pg-photo-main');
+    expect(main.className).toBe('pg-whole');
+    const fill = main.closest('button').querySelector('.pg-fill');
+    expect([fill.getAttribute('src'), fill.getAttribute('alt'), fill.getAttribute('aria-hidden')]).toEqual([main.getAttribute('src'), '', 'true']);
     expect(main.closest('header')).not.toBeNull();
     expect(within(document.getElementById('pg-about')).getByRole('img').getAttribute('alt')).toBe('Canal Street Gym, About us photo 1 of 1');
     const list = within(document.getElementById('pg-facilities')).getByRole('list', { name: 'Facilities photos' });
