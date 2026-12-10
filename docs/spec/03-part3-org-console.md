@@ -7403,10 +7403,7 @@ later as data, never as a new page. Ordinary (it saves on the server).
   that in the part's own words. A part's photos sit under its words, one to three across; a part with photos and no
   words still shows. Photos saved before had no place: the oldest became the big one, the next three Facilities',
   then About us's, then Memberships'. A hidden part's photos are never sent nor served; the big one always is. The
-  old Photos part is gone. Each photo has the point that always shows (Kd, 2026-12-10: *"i picked a 9:16 photo the photo
-  was cuted"*): the business taps it on the photo, shown whole in Your website (the big photo's chooser always open, a part's
-  photo behind **Choose what shows**), the middle until then; every place on the website trims the photo around it
-  (`gym_page_photos.focus_x` and `focus_y`, whole percentages, with a CHECK), sent with Save and to visitors.
+  old Photos part is gone.
 - *Photos on the public page* are trimmed to fit their place and a tap opens the whole photo (Kd, 2026-12-09);
   the logo is never trimmed, and Your website's own boxes show each photo whole. The website's menu bar names its
   parts only where they fit beside the logo and Join (from 1,000 px wide); narrower, the logo and Join.

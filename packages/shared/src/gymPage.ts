@@ -127,19 +127,8 @@ export const gymPagePhotoSchema = z
   })
   .strict();
 export type GymPagePhoto = z.infer<typeof gymPagePhotoSchema>;
-/** The point of a photo that always stays in view, as percentages across and down (Q3; Kd, 2026-12-10, at the click-through:
- *  "i picked a 9:16 photo the photo was cuted"). Its place trims the photo's edges to fit each screen, around this point;
- *  the middle until the business chooses. */
-export const gymPagePhotoFocusSchema = z
-  .object({
-    x: z.number().int().min(0).max(100),
-    y: z.number().int().min(0).max(100),
-  })
-  .strict();
-export type GymPagePhotoFocus = z.infer<typeof gymPagePhotoFocusSchema>;
-export const GYM_PAGE_PHOTO_FOCUS_MIDDLE: GymPagePhotoFocus = { x: 50, y: 50 };
-/** A page's photo with its place, and the point of it that always shows (Q3). */
-export const gymPagePlacedPhotoSchema = gymPagePhotoSchema.extend({ place: gymPagePhotoPlaceSchema, focus: gymPagePhotoFocusSchema }).strict();
+/** A page's photo with its place (Q3). */
+export const gymPagePlacedPhotoSchema = gymPagePhotoSchema.extend({ place: gymPagePhotoPlaceSchema }).strict();
 export type GymPagePlacedPhoto = z.infer<typeof gymPagePlacedPhotoSchema>;
 /** A photo as staff see it: with the key the browser sent it under, so a photo whose
  *  reply was lost is recognised as kept, never sent twice. */
@@ -158,8 +147,6 @@ export const addGymPagePhotoRequestSchema = z
     uploadKey: z.uuid(),
     /** Where it goes: it is put last there. */
     place: gymPagePhotoPlaceSchema,
-    /** The point that always shows; the middle when left out. */
-    focus: gymPagePhotoFocusSchema.optional(),
   })
   .strict();
 export type AddGymPagePhotoRequest = z.infer<typeof addGymPagePhotoRequestSchema>;
@@ -169,11 +156,11 @@ export const gymPagePhotoResponseSchema = z.object({ photo: gymPageStaffPhotoSch
 export const fitsPlaces = (places: readonly GymPagePhotoPlace[]): boolean =>
   GYM_PAGE_PHOTO_PLACES.every((place) => places.filter((one) => one === place).length <= GYM_PAGE_PHOTOS_PER_PLACE[place]);
 
-/** The page's photos in a new order and places, each with the point that always shows: every photo it has, each once. */
+/** The page's photos in a new order and places: every photo it has, each once. */
 export const orderGymPagePhotosRequestSchema = z
   .object({
     photos: z
-      .array(z.object({ id: z.uuid(), place: gymPagePhotoPlaceSchema, focus: gymPagePhotoFocusSchema }).strict())
+      .array(z.object({ id: z.uuid(), place: gymPagePhotoPlaceSchema }).strict())
       .max(GYM_PAGE_MAX_PHOTOS)
       .refine((list) => new Set(list.map((p) => p.id)).size === list.length, { message: "a photo twice" })
       .refine((list) => fitsPlaces(list.map((p) => p.place)), { message: "too many photos in one place" }),

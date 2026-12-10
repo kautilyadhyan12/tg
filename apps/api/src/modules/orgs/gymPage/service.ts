@@ -34,7 +34,6 @@ import {
   GYM_PAGE_PHOTOS_PER_PLACE,
   GYM_PAGE_PHOTO_WORDS,
   photoPlaceFullWords,
-  type GymPagePhotoFocus,
   type GymPagePhotoPlace,
   type GymPageLogo,
   type GymPagePlacedPhoto,
@@ -176,10 +175,9 @@ function knownParts(stored: readonly string[]): GymPagePart[] {
 
 /** The photos as staff see them, with each one's upload key. */
 const shownPhotos = (rows: readonly repo.PhotoRow[]): GymPageStaffPhoto[] =>
-  rows.map((r) => ({ id: r.id, width: r.width, height: r.height, place: r.place, focus: r.focus, uploadKey: r.uploadKey }));
-/** The photos as anybody sees them: the picture, its size, its place and the point that always shows, nothing else. */
-const publicPhotos = (rows: readonly repo.PhotoRow[]): GymPagePlacedPhoto[] =>
-  rows.map((r) => ({ id: r.id, width: r.width, height: r.height, place: r.place, focus: r.focus }));
+  rows.map((r) => ({ id: r.id, width: r.width, height: r.height, place: r.place, uploadKey: r.uploadKey }));
+/** The photos as anybody sees them: the picture, its size and its place, nothing else. */
+const publicPhotos = (rows: readonly repo.PhotoRow[]): GymPagePlacedPhoto[] => rows.map((r) => ({ id: r.id, width: r.width, height: r.height, place: r.place }));
 
 /** Whether visitors see a photo in this place: the top's always, a part's only while the page shows that part (Q3). */
 export const placeShown = (place: GymPagePhotoPlace, parts: readonly GymPagePart[]): boolean => place === "main" || parts.includes(place);
@@ -281,7 +279,6 @@ export async function addPhoto(
   bytes: Uint8Array,
   uploadKey: string,
   place: GymPagePhotoPlace,
-  focus: GymPagePhotoFocus,
   limit: Limit,
 ): Promise<GymPageStaffPhoto | null> {
   await requireWritablePrivilege(deps, gymId, userId, "org.manage");
@@ -306,20 +303,18 @@ export async function addPhoto(
       await lockGym(tx, gymId);
       // The same key sent twice at once: the second waits here and finds the first.
       const first = await repo.photoByUploadKey(tx, gymId, uploadKey);
-      if (first !== null) {
-        return { photo: { id: first.id, width: first.width, height: first.height, place: first.place, focus: first.focus, uploadKey }, twin: true };
-      }
+      if (first !== null) return { photo: { id: first.id, width: first.width, height: first.height, place: first.place, uploadKey }, twin: true };
       const now = await repo.photosFor(tx, gymId);
       if (isFull(now, place)) throw placeFull(place);
       await repo.insertPhoto(
         tx,
         gymId,
-        { id, storageKey: key, contentType: read.type, byteSize: read.bytes.length, width: read.width, height: read.height, position: now.length, uploadKey, place, focus },
+        { id, storageKey: key, contentType: read.type, byteSize: read.bytes.length, width: read.width, height: read.height, position: now.length, uploadKey, place },
         userId,
         deps.now(),
       );
       await insertAudit(tx, { actorUserId: userId, gymId, action: "org.page_photo_added", targetType: "gym", targetId: gymId, meta: { photo: id, place } });
-      return { photo: { id, width: read.width, height: read.height, place, focus, uploadKey }, twin: false };
+      return { photo: { id, width: read.width, height: read.height, place, uploadKey }, twin: false };
     });
   } catch (err) {
     await removeFiles(deps, [key]);
@@ -346,7 +341,7 @@ export async function removePhoto(deps: GymPageDeps, userId: string, gymId: stri
     await repo.setPhotoOrder(
       tx,
       gymId,
-      left.map((p) => ({ id: p.id, place: p.place, focus: p.focus })),
+      left.map((p) => ({ id: p.id, place: p.place })),
     );
     await insertAudit(tx, { actorUserId: userId, gymId, action: "org.page_photo_removed", targetType: "gym", targetId: gymId, meta: { photo: photoId } });
     return { key: removed, photos: left };
@@ -361,7 +356,7 @@ export async function orderPhotos(
   deps: GymPageDeps,
   userId: string,
   gymId: string,
-  order: readonly { id: string; place: GymPagePhotoPlace; focus: GymPagePhotoFocus }[],
+  order: readonly { id: string; place: GymPagePhotoPlace }[],
   limit: Limit,
 ): Promise<GymPageStaffPhoto[] | null> {
   await requireWritablePrivilege(deps, gymId, userId, "org.manage");

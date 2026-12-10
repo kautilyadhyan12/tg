@@ -25,8 +25,3 @@ ALTER TABLE "gym_page_photos" ALTER COLUMN "place" DROP DEFAULT,
   ADD CONSTRAINT "gym_page_photos_place_check" CHECK ("place" IN ('main','about','memberships','facilities'));
 --> statement-breakpoint
 CREATE UNIQUE INDEX "gym_page_photos_one_main" ON "gym_page_photos" ("gym_id") WHERE "place" = 'main';
---> statement-breakpoint
--- The point of each photo that always stays in view, as percentages across and down; the middle until the business chooses
--- (Kd, 2026-12-10, at Q3's click-through: a tall photo at the top of the page lost what mattered in it).
-ALTER TABLE "gym_page_photos" ADD COLUMN "focus_x" smallint NOT NULL DEFAULT 50, ADD COLUMN "focus_y" smallint NOT NULL DEFAULT 50,
-  ADD CONSTRAINT "gym_page_photos_focus_check" CHECK ("focus_x" BETWEEN 0 AND 100 AND "focus_y" BETWEEN 0 AND 100);

@@ -19,7 +19,6 @@ import { createMemoryRedis } from "../src/redis.js";
 import type { RobotCheck } from "../src/modules/orgs/gymPage/robotCheck.js";
 import {
   GYM_PAGE_MAX_PHOTOS,
-  GYM_PAGE_PHOTO_FOCUS_MIDDLE,
   GYM_PAGE_PHOTO_PLACES,
   GYM_PAGE_PHOTOS_PER_PLACE,
   photoPlaceFullWords,
@@ -49,9 +48,6 @@ type App = Awaited<ReturnType<typeof buildApp>>;
 
 const TIMEOUT_MS = 120_000;
 const LIVE_PLAN = "zz_gym_page_photos";
-
-/** The middle of a photo: what always shows until the business chooses. */
-const M = GYM_PAGE_PHOTO_FOCUS_MIDDLE;
 
 const photo = (name: string): string => readFileSync(new URL(`./fixtures/photos/${name}`, import.meta.url)).toString("base64");
 const IPHONE = photo("iphone16.jpg");
@@ -316,7 +312,7 @@ d("photos on a gym's page (real Postgres, real disk)", () => {
       expect(seen.headers["cache-control"]).toBe("private, no-store");
       expect((await post(photosUrl(gym.org.id), { contentBase64: PNG, uploadKey: randomUUID(), place: "facilities" }, manager.cookies)).statusCode).toBe(403);
       expect((await del(staffPhotoUrl(gym.org.id, mine.id), manager.cookies)).statusCode).toBe(403);
-      expect((await put(`${photosUrl(gym.org.id)}/order`, { photos: [{ id: mine.id, place: "facilities", focus: M }] }, manager.cookies)).statusCode).toBe(403);
+      expect((await put(`${photosUrl(gym.org.id)}/order`, { photos: [{ id: mine.id, place: "facilities" }] }, manager.cookies)).statusCode).toBe(403);
       // A trainer has no Leads gate at all.
       expect((await get(staffPhotoUrl(gym.org.id, mine.id), trainer.cookies)).statusCode).toBe(403);
       expect((await post(photosUrl(gym.org.id), { contentBase64: PNG, uploadKey: randomUUID(), place: "facilities" }, trainer.cookies)).statusCode).toBe(403);
@@ -325,13 +321,13 @@ d("photos on a gym's page (real Postgres, real disk)", () => {
         expect((await get(staffPhotoUrl(gym.org.id, mine.id), outsider.cookies)).statusCode).toBe(404);
         expect((await post(photosUrl(gym.org.id), { contentBase64: PNG, uploadKey: randomUUID(), place: "facilities" }, outsider.cookies)).statusCode).toBe(404);
         expect((await del(staffPhotoUrl(gym.org.id, mine.id), outsider.cookies)).statusCode).toBe(404);
-        expect((await put(`${photosUrl(gym.org.id)}/order`, { photos: [{ id: mine.id, place: "facilities", focus: M }] }, outsider.cookies)).statusCode).toBe(404);
+        expect((await put(`${photosUrl(gym.org.id)}/order`, { photos: [{ id: mine.id, place: "facilities" }] }, outsider.cookies)).statusCode).toBe(404);
       }
       // The rival reaching this gym's photo through their OWN gym's address finds nothing,
       // and cannot remove it or order it there.
       expect((await get(staffPhotoUrl(rivalGym.org.id, mine.id), rival.cookies)).statusCode).toBe(404);
       expect((await del(staffPhotoUrl(rivalGym.org.id, mine.id), rival.cookies)).statusCode).toBe(404);
-      expect((await put(`${photosUrl(rivalGym.org.id)}/order`, { photos: [{ id: mine.id, place: "facilities", focus: M }] }, rival.cookies)).statusCode).toBe(409);
+      expect((await put(`${photosUrl(rivalGym.org.id)}/order`, { photos: [{ id: mine.id, place: "facilities" }] }, rival.cookies)).statusCode).toBe(409);
 
       // Who is asking and whether they may come before a photo is read (21a-iii-c): a body
       // that is not even JSON gets each person's own refusal; read first, it would be 400.
@@ -573,7 +569,7 @@ d("photos on a gym's page (real Postgres, real disk)", () => {
       for (let round = 0; round < 3; round++) {
         for (const row of await stored(gym.org.id)) expect((await del(staffPhotoUrl(gym.org.id, row.id), owner.cookies)).statusCode).toBe(200);
         await fill(gym, owner.cookies, EVERY_PLACE);
-        const photos = (await stored(gym.org.id)).map((r) => ({ id: r.id, place: r.place, focus: M })).reverse();
+        const photos = (await stored(gym.org.id)).map((r) => ({ id: r.id, place: r.place })).reverse();
         expect((await put(`${photosUrl(gym.org.id)}/order`, { photos }, owner.cookies)).statusCode).toBe(200);
       }
       expect(await stored(gym.org.id)).toHaveLength(GYM_PAGE_MAX_PHOTOS);
@@ -610,9 +606,8 @@ d("photos on a gym's page (real Postgres, real disk)", () => {
       expect(again.statusCode).toBe(404);
       expect(JSON.parse(again.body)).toMatchObject({ error: "photo_not_found", message: "This photo has already been removed." });
 
-      const at = (id: string, place: GymPagePhotoPlace) => ({ id, place, focus: M });
       // Make the Samsung photo the big one at the top.
-      const moved = await put(`${photosUrl(gym.org.id)}/order`, { photos: [at(c.id, "main"), at(a.id, "facilities")] }, owner.cookies);
+      const moved = await put(`${photosUrl(gym.org.id)}/order`, { photos: [{ id: c.id, place: "main" }, { id: a.id, place: "facilities" }] }, owner.cookies);
       expect(moved.statusCode).toBe(200);
       const placed = [
         [c.id, "main"],
@@ -624,16 +619,17 @@ d("photos on a gym's page (real Postgres, real disk)", () => {
       const console_ = JSON.parse((await get(`/v1/orgs/${gym.org.id}/page`, owner.cookies)).body) as { page: GymPage };
       expect(console_.page.photos.map((p) => [p.id, p.place])).toEqual(placed);
       // Two top photos at once: swapped in one order, the one there before moves out first.
-      const swapped = await put(`${photosUrl(gym.org.id)}/order`, { photos: [at(a.id, "main"), at(c.id, "about")] }, owner.cookies);
+      const swapped = await put(`${photosUrl(gym.org.id)}/order`, { photos: [{ id: a.id, place: "main" }, { id: c.id, place: "about" }] }, owner.cookies);
       expect(swapped.statusCode, swapped.body).toBe(200);
       expect((await stored(gym.org.id)).map((r) => [r.id, r.place])).toEqual([
         [a.id, "main"],
         [c.id, "about"],
       ]);
-      expect((await put(`${photosUrl(gym.org.id)}/order`, { photos: [at(c.id, "main"), at(a.id, "facilities")] }, owner.cookies)).statusCode).toBe(200);
+      expect((await put(`${photosUrl(gym.org.id)}/order`, { photos: [{ id: c.id, place: "main" }, { id: a.id, place: "facilities" }] }, owner.cookies)).statusCode).toBe(200);
 
       // An order that leaves one out, names one twice, or names one removed meanwhile:
       // refused, and the order stands.
+      const at = (id: string, place: GymPagePhotoPlace) => ({ id, place });
       for (const photos of [[at(c.id, "main")], [at(c.id, "main"), at(a.id, "facilities"), at(b.id, "about")]]) {
         const res = await put(`${photosUrl(gym.org.id)}/order`, { photos }, owner.cookies);
         expect(res.statusCode).toBe(409);
@@ -641,15 +637,10 @@ d("photos on a gym's page (real Postgres, real disk)", () => {
       }
       // A photo twice, two at the top, four in one part, or a place not on the list: refused unread.
       const fourIn = [c.id, a.id, b.id, randomUUID()].map((id) => at(id, "about"));
-      for (const photos of [[at(c.id, "main"), at(c.id, "facilities")], [at(c.id, "main"), at(a.id, "main")], fourIn, [{ id: c.id, place: "photos", focus: M }]]) {
+      for (const photos of [[at(c.id, "main"), at(c.id, "facilities")], [at(c.id, "main"), at(a.id, "main")], fourIn, [{ id: c.id, place: "photos" }]]) {
         expect((await put(`${photosUrl(gym.org.id)}/order`, { photos }, owner.cookies)).statusCode, JSON.stringify(photos)).toBe(400);
       }
       expect((await stored(gym.org.id)).map((r) => r.id)).toEqual([c.id, a.id]);
-
-      // The point that always shows: kept as the order sends it.
-      const pointed = await put(`${photosUrl(gym.org.id)}/order`, { photos: [{ ...at(c.id, "main"), focus: { x: 50, y: 12 } }, at(a.id, "facilities")] }, owner.cookies);
-      expect(pointed.statusCode, pointed.body).toBe(200);
-      expect((JSON.parse(pointed.body) as { photos: GymPagePlacedPhoto[] }).photos.map((p) => p.focus)).toEqual([{ x: 50, y: 12 }, M]);
 
       // Each change is in the gym's own record of who did what.
       const audit = await sql<{ action: string }[]>`
@@ -662,56 +653,7 @@ d("photos on a gym's page (real Postgres, real disk)", () => {
         "org.page_photos_ordered",
         "org.page_photos_ordered",
         "org.page_photos_ordered",
-        "org.page_photos_ordered",
       ]);
-    },
-    TIMEOUT_MS,
-  );
-
-  // ── THE POINT THAT ALWAYS SHOWS (Kd, 2026-12-10, at Q3's click-through) ───────
-
-  it(
-    "each photo keeps the point the business chose: sent to staff and to visitors, the middle until chosen; a point off the photo is refused",
-    async () => {
-      const owner = await makeUser("focus-owner");
-      const gym = await makeOrg(owner.cookies, "Focus Gym");
-      await switchOn(gym, owner.cookies);
-      // Added with a point (a tall photo whose face is near its top), and added with none.
-      const chosen = await post(photosUrl(gym.org.id), { contentBase64: IPHONE, uploadKey: randomUUID(), place: "main", focus: { x: 40, y: 10 } }, owner.cookies);
-      expect(chosen.statusCode, chosen.body).toBe(201);
-      const top = (JSON.parse(chosen.body) as { photo: GymPagePlacedPhoto }).photo;
-      expect(top.focus).toEqual({ x: 40, y: 10 });
-      const plain = await add(gym, owner.cookies, WEBP, "about");
-      expect(plain.focus).toEqual(M);
-      const visitor = async () => (JSON.parse((await get(`/v1/public/gyms/${gym.org.slug}`)).body) as { page: PublicGymPage }).page.photos;
-      expect((await visitor()).map((p) => [p.id, p.focus])).toEqual([
-        [top.id, { x: 40, y: 10 }],
-        [plain.id, M],
-      ]);
-
-      // Changed with the order: the staff's reply, the visitor's page and the row agree.
-      const order = [
-        { id: top.id, place: "main", focus: { x: 0, y: 100 } },
-        { id: plain.id, place: "about", focus: { x: 100, y: 0 } },
-      ];
-      const moved = await put(`${photosUrl(gym.org.id)}/order`, { photos: order }, owner.cookies);
-      expect(moved.statusCode, moved.body).toBe(200);
-      const staff = JSON.parse((await get(`/v1/orgs/${gym.org.id}/page`, owner.cookies)).body) as { page: GymPage };
-      expect(staff.page.photos.map((p) => p.focus)).toEqual([{ x: 0, y: 100 }, { x: 100, y: 0 }]);
-      expect((await visitor()).map((p) => p.focus)).toEqual([{ x: 0, y: 100 }, { x: 100, y: 0 }]);
-
-      // Off the photo, not a whole number, missing from the order, or with more in it: refused unread, nothing changed.
-      for (const focus of [{ x: 101, y: 50 }, { x: -1, y: 50 }, { x: 50.5, y: 50 }, { x: 50 }, { x: 50, y: 50, z: 1 }, "50% 50%"]) {
-        const bad = [{ ...order[0], focus }, order[1]];
-        expect((await put(`${photosUrl(gym.org.id)}/order`, { photos: bad }, owner.cookies)).statusCode, JSON.stringify(focus)).toBe(400);
-      }
-      const noPoint = [{ id: top.id, place: "main" }, order[1]];
-      expect((await put(`${photosUrl(gym.org.id)}/order`, { photos: noPoint }, owner.cookies)).statusCode).toBe(400);
-      expect((await post(photosUrl(gym.org.id), { contentBase64: IPHONE, uploadKey: randomUUID(), place: "facilities", focus: { x: 200, y: 0 } }, owner.cookies)).statusCode).toBe(400);
-      expect((await visitor()).map((p) => p.focus)).toEqual([{ x: 0, y: 100 }, { x: 100, y: 0 }]);
-
-      // The database refuses one off the photo too, whoever writes it.
-      await expect(sql`UPDATE gym_page_photos SET focus_x = 101 WHERE id = ${top.id}`).rejects.toThrow(/gym_page_photos_focus_check/);
     },
     TIMEOUT_MS,
   );

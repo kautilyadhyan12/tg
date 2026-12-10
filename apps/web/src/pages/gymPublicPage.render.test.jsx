@@ -70,7 +70,7 @@ const B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const C = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const D = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 /** Photos as the server sends them: `[id, place]` each, in its order. */
-const placed = (list) => list.map(([id, place, focus = { x: 50, y: 50 }]) => ({ id, width: 2000, height: 1500, place, focus }));
+const placed = (list) => list.map(([id, place]) => ({ id, width: 2000, height: 1500, place }));
 const GOLD = { typeId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', name: 'Gold Monthly', description: null, ask: 'join', free: false, price: '£45.00 every month', amount: '£45.00', per: 'every month', details: [] };
 
 describe('the worst thing (Q3): a part the business hid, or its photos', () => {
@@ -117,21 +117,6 @@ describe('the worst thing (Q3): a part the business hid, or its photos', () => {
     expect(inPart('pg-about')).toEqual(['Canal Street Gym, About us photo 1 of 1']);
     expect(inPart('pg-memberships')).toEqual(['Canal Street Gym, Memberships photo 1 of 1']);
     expect(inPart('pg-facilities')).toEqual(['Canal Street Gym, Facilities photo 1 of 1']);
-  });
-
-  it("each photo is trimmed around the point the business chose, so a tall photo's face stays in view (Kd, 2026-12-10)", async () => {
-    const pointed = placed([
-      [A, 'main', { x: 50, y: 8 }],
-      [B, 'about', { x: 0, y: 100 }],
-      [D, 'facilities'],
-    ]);
-    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, photos: pointed, parts: ['about', 'facilities', 'hours'] } } });
-    draw();
-    await screen.findByRole('navigation', { name: 'Canal Street Gym menu' });
-    const spot = (alt) => screen.getByRole('img', { name: alt }).style.objectPosition;
-    expect(spot('Canal Street Gym')).toBe('50% 8%');
-    expect(spot('Canal Street Gym, About us photo 1 of 1')).toBe('0% 100%');
-    expect(spot('Canal Street Gym, Facilities photo 1 of 1')).toBe('50% 50%');
   });
 });
 

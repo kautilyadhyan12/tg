@@ -69,8 +69,6 @@ const HOURS = { mode: 'open_24h', timezone: 'Europe/London', clockFormat: '24h',
 const SAVED_OFF = 'Saved. Your website is not published yet.';
 const SAVED_ON = 'Saved. Your website is live.';
 const LEAVE_LINE = 'Your changes to your website are not saved. If you leave now, they will be lost.';
-/** The middle of a photo: what always shows until the business chooses. */
-const MIDDLE = { x: 50, y: 50 };
 
 beforeEach(() => {
   for (const fn of Object.values(api)) fn.mockReset();
@@ -713,17 +711,17 @@ describe('photos, each in its own part (20c-iv-b; Q3)', () => {
     expect(api.orderGymPagePhotos.mock.calls[0]).toEqual([
       GYM,
       [
-        { id: C, place: 'main', focus: MIDDLE },
-        { id: A, place: 'facilities', focus: MIDDLE },
+        { id: C, place: 'main' },
+        { id: A, place: 'facilities' },
       ],
     ]);
-    expect(api.addGymPagePhoto).toHaveBeenCalledWith(GYM, 'b64-front-desk.jpg', 'key-front-desk.jpg', 'facilities', MIDDLE);
+    expect(api.addGymPagePhoto).toHaveBeenCalledWith(GYM, 'b64-front-desk.jpg', 'key-front-desk.jpg', 'facilities');
     expect(api.orderGymPagePhotos.mock.calls[1]).toEqual([
       GYM,
       [
-        { id: NEW, place: 'facilities', focus: MIDDLE },
-        { id: C, place: 'main', focus: MIDDLE },
-        { id: A, place: 'facilities', focus: MIDDLE },
+        { id: NEW, place: 'facilities' },
+        { id: C, place: 'main' },
+        { id: A, place: 'facilities' },
       ],
     ]);
     const order = (fn, i = 0) => fn.mock.invocationCallOrder[i];
@@ -754,55 +752,6 @@ describe('photos, each in its own part (20c-iv-b; Q3)', () => {
     pick(top, 'Choose the big photo', 'new-floor.jpg');
     await waitFor(() => expect(within(frame()).getByRole('img', { name: 'The big photo at the top' }).getAttribute('src')).toBe('blob:new-floor.jpg'));
     expect(within(top).getAllByRole('img', { name: 'The big photo' })).toHaveLength(1);
-  });
-
-  it("the big photo's point (Kd, 2026-12-10: a 9:16 photo was cut): a tap moves it, the website keeps it in view, and Save sends it", async () => {
-    api.getGymPage.mockResolvedValue({ data: { page: withPhotos([photo(A, 'main'), photo(B, 'about')]) } });
-    api.orderGymPagePhotos.mockResolvedValue({ data: { photos: [] } });
-    drawPage();
-    const top = await open('top');
-    const bigOnSite = () => within(frame()).getByRole('img', { name: 'The big photo at the top' });
-    expect(bigOnSite().style.objectPosition).toBe('50% 50%');
-    const area = within(top).getByRole('button', { name: /^What always shows in the big photo: 50% across, 50% down\./ });
-    area.getBoundingClientRect = () => ({ left: 10, top: 20, width: 200, height: 400, right: 210, bottom: 420, x: 10, y: 20 });
-    // A tap a tenth of the way down the photo: that is what stays in view.
-    fireEvent.click(area, { detail: 1, clientX: 110, clientY: 60 });
-    expect(bigOnSite().style.objectPosition).toBe('50% 10%');
-    expect(within(top).getByRole('button', { name: /50% across, 10% down/ })).toBeTruthy();
-    // The arrow keys move it too; a press from the keyboard alone does not.
-    fireEvent.keyDown(area, { key: 'ArrowRight' });
-    fireEvent.click(area, { detail: 0 });
-    expect(bigOnSite().style.objectPosition).toBe('55% 10%');
-    expect(api.orderGymPagePhotos).not.toHaveBeenCalled();
-    save();
-    await screen.findByText(SAVED_OFF);
-    expect(api.orderGymPagePhotos).toHaveBeenCalledTimes(1);
-    expect(api.orderGymPagePhotos).toHaveBeenCalledWith(GYM, [
-      { id: A, place: 'main', focus: { x: 55, y: 10 } },
-      { id: B, place: 'about', focus: MIDDLE },
-    ]);
-  });
-
-  it("a part's photo: Choose what shows opens its point under it, Done closes it, and the website keeps that point", async () => {
-    api.getGymPage.mockResolvedValue({ data: { page: withPhotos([photo(B, 'about'), photo(C, 'about')]) } });
-    drawPage();
-    const box = await open('about');
-    const area = () => within(box).queryByRole('button', { name: /^What always shows in photo 2 of 2:/ });
-    expect(area()).toBeNull();
-    fireEvent.click(within(box).getByRole('button', { name: 'Choose what always shows in photo 2' }));
-    area().getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100, right: 100, bottom: 100, x: 0, y: 0 });
-    fireEvent.click(area(), { detail: 1, clientX: 25, clientY: 80 });
-    const onSite = within(within(frame()).getByRole('list', { name: 'About us photos' })).getAllByRole('img');
-    expect(onSite.map((img) => img.style.objectPosition)).toEqual(['50% 50%', '25% 80%']);
-    expect(screen.getByRole('button', { name: 'Cancel changes' })).toBeTruthy();
-    fireEvent.click(within(box).getByRole('button', { name: 'Done choosing what shows in photo 2 of 2' }));
-    expect(area()).toBeNull();
-    // Cancel changes puts the saved point back.
-    press('Cancel changes');
-    expect(within(within(frame()).getByRole('list', { name: 'About us photos' })).getAllByRole('img').map((img) => img.style.objectPosition)).toEqual([
-      '50% 50%',
-      '50% 50%',
-    ]);
   });
 
   it('a hidden part keeps its photos for the business, and none of them is drawn on the website', async () => {
@@ -857,7 +806,7 @@ describe('photos, each in its own part (20c-iv-b; Q3)', () => {
     save();
     await screen.findByText(SAVED_OFF);
     expect(api.addGymPagePhoto).toHaveBeenCalledTimes(1);
-    expect(api.addGymPagePhoto).toHaveBeenCalledWith(GYM, 'b64-two.jpg', 'key-two.jpg', 'facilities', MIDDLE);
+    expect(api.addGymPagePhoto).toHaveBeenCalledWith(GYM, 'b64-two.jpg', 'key-two.jpg', 'facilities');
   });
 
   it('while photos are being made ready, nothing else on the website can be changed, Cancel changes included (review L7)', async () => {

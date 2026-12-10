@@ -4104,12 +4104,3 @@ button.c-ov-money-who {
 @media (pointer: coarse) {
   .c-wb-chip { opacity: 1; }
 }
-
-/* Your website's photo point (Q3): the whole photo with a press area over it, and a ring where the point is. */
-.c-focus-pick { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; padding: 0; background: transparent; cursor: crosshair; }
-.c-focus-pick:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
-.c-focus-pick:disabled { cursor: default; }
-.c-focus-dot {
-  position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 999px; pointer-events: none;
-  border: 3px solid var(--accent); box-shadow: 0 0 0 2px var(--on-accent), inset 0 0 0 2px var(--on-accent);
-}
