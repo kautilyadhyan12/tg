@@ -1,11 +1,20 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { env } from "node:process";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { phoneAppExtraSchema } from "@app/shared";
 import config, { EXPO_PROJECT, IPHONE_ASKS, IPHONE_ASKS_ABOUT, STORE, iphoneStoreConfig } from "../app.config";
-import { expectedFrom, gather, iphoneStoreFaults, type IphoneFacts } from "../scripts/iphoneStoreCheck.mjs";
+import {
+  clearChecked,
+  expectedFrom,
+  gather,
+  iphoneStoreFaults,
+  markChecked,
+  readyToSend,
+  type IphoneFacts,
+} from "../scripts/iphoneStoreCheck.mjs";
 import { profilePlist, readPlist } from "../scripts/plist.mjs";
 
 // The store's iPhone app on TestFlight (ROADMAP Stage 5 41i): built in Expo's cloud, which keeps its signing, checked on
@@ -16,15 +25,31 @@ const repo = join(mobile, "..", "..");
 const fixtures = join(__dirname, "fixtures", "iphone-store");
 const read = (path: string): string => readFileSync(join(mobile, path), "utf8");
 
-/** Every file 41i adds that is not a test: what the public repository publishes. */
-const ADDED = [
-  "eas.json",
-  "scripts/iphoneStore.mjs",
-  "scripts/iphoneStoreCheck.mjs",
-  "scripts/plist.mjs",
-  "tools/eas/package.json",
-  "../../RUNBOOK/app-store.md",
-];
+/** What the public repository publishes of the iPhone's store jobs, read from git so a file added later is read too:
+ *  41i's settings and scripts, the store's guide, and every iPhone job's handoff and rulings. */
+const PUBLISHED = spawnSync(
+  "git",
+  [
+    "ls-files",
+    "--",
+    "apps/mobile/eas.json",
+    "apps/mobile/app.config.ts",
+    "apps/mobile/package.json",
+    "apps/mobile/scripts/iphoneStore*.mjs",
+    "apps/mobile/scripts/plist.mjs",
+    "apps/mobile/tools/eas/package.json",
+    "apps/mobile/test/fixtures/iphone-store/make.py",
+    "RUNBOOK/app-store.md",
+    "handoff/*-41*.md",
+    "rulings/*-41*.md",
+  ],
+  { cwd: repo, encoding: "utf8" },
+)
+  .stdout.split(/\r?\n/)
+  .filter((path) => path !== "");
+
+/** An address on a domain kept for examples (RFC 2606) is never a person's: the walk's made-up walker@example.com. */
+const A_PERSONS_ADDRESS = /[A-Za-z0-9._%+-]+@(?!example\.(?:com|org|net)\b)[A-Za-z0-9-]+\.[A-Za-z]{2,}/;
 
 interface EasJson {
   cli: { version: string; appVersionSource: string; requireCommit: boolean };
@@ -34,12 +59,23 @@ interface EasJson {
 const easJson = JSON.parse(read("eas.json")) as EasJson;
 
 describe("the worst thing: KWAZO's Apple signing or anybody's sign-in published (the repository is public)", () => {
-  it.each(ADDED)("%s holds no key, password, token or email address", (path) => {
-    const text = read(path);
+  it("reads every file it should, 41i's own among them", () => {
+    for (const own of ["apps/mobile/eas.json", "apps/mobile/scripts/iphoneStoreCheck.mjs", "RUNBOOK/app-store.md", "handoff/2026-12-10-41i.md", "rulings/2026-12-10-41i.md"]) {
+      expect(PUBLISHED).toContain(own);
+    }
+  });
+
+  it.each(PUBLISHED)("%s holds no key, password, token or person's email address", (path) => {
+    const text = readFileSync(join(repo, path), "utf8");
     expect(text).not.toMatch(/-----BEGIN [A-Z ]*(PRIVATE KEY|CERTIFICATE)-----/);
-    expect(text).not.toMatch(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}/);
+    expect(text).not.toMatch(A_PERSONS_ADDRESS);
     expect(text).not.toMatch(/\b(EXPO_TOKEN|EXPO_APPLE_PASSWORD|EXPO_APPLE_APP_SPECIFIC_PASSWORD|FASTLANE_PASSWORD)\s*[=:]\s*\S/);
     expect(text).not.toMatch(/AuthKey_[A-Z0-9]{10}\.p8/);
+  });
+
+  it("knows a person's address from an example's", () => {
+    expect("write to kd.someone@gmail.com").toMatch(A_PERSONS_ADDRESS);
+    expect("the walker walker@example.com signs in").not.toMatch(A_PERSONS_ADDRESS);
   });
 
   it("eas.json names no Apple sign-in and no key file: the key stays in ~/.kwazo and the signing with Expo, never in git", () => {
@@ -65,10 +101,19 @@ describe("the worst thing: KWAZO's Apple signing or anybody's sign-in published 
   it("git ignores Apple's signing files wherever one is downloaded, and every built app", () => {
     const ignored = spawnSync(
       "git",
-      ["check-ignore", "apps/mobile/AuthKey_ABCDE12345.p8", "dist.p12", "apps/mobile/x.mobileprovision", "apps/mobile/credentials.json", "apps/mobile/store-builds/iphone-7/kwazo-1.0.0-7.ipa"],
+      [
+        "check-ignore",
+        "apps/mobile/AuthKey_ABCDE12345.p8",
+        "dist.p12",
+        "apps/mobile/x.mobileprovision",
+        "apps/mobile/x.cer",
+        "apps/mobile/credentials.json",
+        "apps/mobile/credentials/ios/dist.p12",
+        "apps/mobile/store-builds/iphone-7/kwazo-1.0.0-7.ipa",
+      ],
       { cwd: repo, encoding: "utf8" },
     );
-    expect(ignored.stdout.trim().split(/\r?\n/)).toHaveLength(5);
+    expect(ignored.stdout.trim().split(/\r?\n/)).toHaveLength(7);
   });
 
   it("the built app talks to the online server alone, over https, naming no copy", () => {
@@ -163,48 +208,64 @@ function withInfo(change: (info: Info) => void): IphoneFacts {
   return facts;
 }
 
+const STORE_SERVER = { apiUrl: "https://api.getkwazo.com", webUrl: "https://getkwazo.com" };
+const SIGNED = { "application-identifier": "T.com.kwazo.app", "get-task-allow": false };
+
 describe("the check before an iPhone build goes to Apple", () => {
   it("passes the store's app as app.config.ts writes it", () => {
     expect(expected.version).toBe(STORE.version);
     expect(expected.asks).toEqual(IPHONE_ASKS);
     expect(iphoneStoreFaults(good(), expected)).toEqual([]);
+    expect(iphoneStoreFaults(good(), { ...expected, buildNumber: "7" })).toEqual([]);
   });
 
   it.each<[string, IphoneFacts, RegExp]>([
     ["another app's id", withInfo((i) => (i["CFBundleIdentifier"] = "com.aihomegym.dev.feature1")), /id is com\.aihomegym\.dev\.feature1/],
     ["another version", withInfo((i) => (i["CFBundleShortVersionString"] = "0.0.1")), /version is 0\.0\.1/],
     ["no build number", withInfo((i) => delete i["CFBundleVersion"]), /build number/],
+    ["build number 0", withInfo((i) => (i["CFBundleVersion"] = "0")), /build number is 0, not a whole number/],
+    ["a build number that is not words", withInfo((i) => (i["CFBundleVersion"] = 7)), /build number is 7, not a whole number/],
     ["the encryption question unanswered", withInfo((i) => delete i["ITSAppUsesNonExemptEncryption"]), /encryption/],
     ["plain http everywhere", withInfo((i) => (i["NSAppTransportSecurity"] = { NSAllowsArbitraryLoads: true })), /plain-http traffic \(NSAllowsArbitraryLoads\)/],
+    ["plain http in web pages", withInfo((i) => (i["NSAppTransportSecurity"] = { NSAllowsArbitraryLoadsInWebContent: true })), /\(NSAllowsArbitraryLoadsInWebContent\)/],
+    ["plain http for media", withInfo((i) => (i["NSAppTransportSecurity"] = { NSAllowsArbitraryLoadsForMedia: true })), /\(NSAllowsArbitraryLoadsForMedia\)/],
     [
       "plain http to one server",
       withInfo((i) => (i["NSAppTransportSecurity"] = { NSExceptionDomains: { "192.168.1.5": { NSExceptionAllowsInsecureHTTPLoads: true } } })),
       /plain-http traffic to 192\.168\.1\.5/,
+    ],
+    [
+      "plain http to one server, for now",
+      withInfo((i) => (i["NSAppTransportSecurity"] = { NSExceptionDomains: { "laptop.local": { NSTemporaryExceptionAllowsInsecureHTTPLoads: true } } })),
+      /plain-http traffic to laptop\.local/,
     ],
     ["a sentence KWAZO never wrote", withInfo((i) => (i["NSMicrophoneUsageDescription"] = "Allow $(PRODUCT_NAME) to access your microphone")), /never wrote, for NSMicrophoneUsageDescription/],
     ["a sentence changed by a package", withInfo((i) => (i["NSCameraUsageDescription"] = "Allow $(PRODUCT_NAME) to access your camera")), /sentence for NSCameraUsageDescription is not KWAZO's/],
     ["a sentence missing", withInfo((i) => delete i["NSMotionUsageDescription"]), /no sentence for NSMotionUsageDescription/],
     ["asking about another app", withInfo((i) => (i["LSApplicationQueriesSchemes"] = ["instagram-stories", "whatsapp"])), /ask the phone about instagram-stories, whatsapp/],
     ["a folder's copy's links", withInfo((i) => (i["CFBundleURLTypes"] = [{ CFBundleURLSchemes: ["kwazo", "aihomegym-feature1"] }])), /aihomegym-feature1/],
+    ["a folder's copy's id as a link", withInfo((i) => (i["CFBundleURLTypes"] = [{ CFBundleURLSchemes: ["kwazo", "com.aihomegym.dev.feature1"] }])), /com\.aihomegym\.dev\.feature1:\/\//],
     ["no kwazo:// links", withInfo((i) => (i["CFBundleURLTypes"] = [])), /kwazo:\/\/ links/],
-    ["a laptop's server", { ...good(), builtIn: { ios: { bundleIdentifier: "com.kwazo.app" }, extra: { apiUrl: "http://localhost:3000", webUrl: "https://getkwazo.com" } } }, /talks to http:\/\/localhost:3000/],
-    ["a folder's website", { ...good(), builtIn: { ios: { bundleIdentifier: "com.kwazo.app" }, extra: { apiUrl: "https://api.getkwazo.com", webUrl: "http://localhost:5173" } } }, /links open http:\/\/localhost:5173/],
-    [
-      "a folder's copy named",
-      { ...good(), builtIn: { ios: { bundleIdentifier: "com.kwazo.app" }, extra: { copyName: "Feature 1", apiUrl: "https://api.getkwazo.com", webUrl: "https://getkwazo.com" } } },
-      /names a folder's copy: "Feature 1"/,
-    ],
+    ["a laptop's server", { ...good(), builtIn: { ios: { bundleIdentifier: "com.kwazo.app" }, extra: { ...STORE_SERVER, apiUrl: "http://localhost:3000" } } }, /talks to http:\/\/localhost:3000/],
+    ["a folder's website", { ...good(), builtIn: { ios: { bundleIdentifier: "com.kwazo.app" }, extra: { ...STORE_SERVER, webUrl: "http://localhost:5173" } } }, /links open http:\/\/localhost:5173/],
+    ["a folder's copy named", { ...good(), builtIn: { ios: { bundleIdentifier: "com.kwazo.app" }, extra: { ...STORE_SERVER, copyName: "Feature 1" } } }, /names a folder's copy: "Feature 1"/],
+    ["settings built for another app", { ...good(), builtIn: { ios: { bundleIdentifier: "com.aihomegym.dev.feature1" }, extra: STORE_SERVER } }, /settings name com\.aihomegym\.dev\.feature1/],
     ["settings that cannot be read", { ...good(), builtIn: null }, /settings built into the app could not be read/],
     ["no code of its own", { ...good(), ownCode: false }, /laptop's bundler/],
-    ["signed for chosen devices", { ...good(), profile: { ProvisionedDevices: ["00008110-000A"], Entitlements: { "application-identifier": "T.com.kwazo.app", "get-task-allow": false } } }, /chosen devices/],
-    ["signed for debugging", { ...good(), profile: { Entitlements: { "application-identifier": "T.com.kwazo.app", "get-task-allow": true } } }, /debugging/],
-    ["signed for another app", { ...good(), profile: { Entitlements: { "application-identifier": "T.com.kwazo.app.dev", "get-task-allow": false } } }, /signed for T\.com\.kwazo\.app\.dev/],
-    ["Apple's practice notifications", { ...good(), profile: { Entitlements: { "application-identifier": "T.com.kwazo.app", "get-task-allow": false, "aps-environment": "development" } } }, /development ones/],
+    ["signed for chosen devices", { ...good(), profile: { ProvisionedDevices: ["00008110-000A"], Entitlements: SIGNED } }, /chosen devices/],
+    ["signed for every device of a company", { ...good(), profile: { ProvisionsAllDevices: true, Entitlements: SIGNED } }, /chosen devices/],
+    ["signed for debugging", { ...good(), profile: { Entitlements: { ...SIGNED, "get-task-allow": true } } }, /debugging/],
+    ["signed for another app", { ...good(), profile: { Entitlements: { ...SIGNED, "application-identifier": "T.com.kwazo.app.dev" } } }, /signed for T\.com\.kwazo\.app\.dev/],
+    ["Apple's practice notifications", { ...good(), profile: { Entitlements: { ...SIGNED, "aps-environment": "development" } } }, /development ones/],
     ["no signing profile", { ...good(), profile: null }, /signing profile could not be read/],
   ])("refuses %s", (_case, facts, fault) => {
     const faults = iphoneStoreFaults(facts, expected);
     expect(faults.some((f) => fault.test(f))).toBe(true);
     expect(faults).toHaveLength(1);
+  });
+
+  it("refuses a file whose build number is not the one Expo says it built", () => {
+    expect(iphoneStoreFaults(good(), { ...expected, buildNumber: "8" })).toEqual(["The build number inside is 7, but Expo says it built 8."]);
   });
 
   it("refuses an app whose Info.plist could not be read, with no other word", () => {
@@ -216,14 +277,69 @@ describe("the check before an iPhone build goes to Apple", () => {
     expect(facts.app).toBe("KWAZO.app");
     expect((facts.info as Info)["CFBundleIdentifier"]).toBe("com.kwazo.app");
     expect((facts.info as Info)["NSAppTransportSecurity"]).toEqual({ NSAllowsArbitraryLoads: false, NSAllowsLocalNetworking: true });
-    expect(facts.builtIn).toEqual({
-      name: "KWAZO",
-      slug: "ai-home-gym",
-      ios: { bundleIdentifier: "com.kwazo.app" },
-      extra: { apiUrl: "https://api.getkwazo.com", webUrl: "https://getkwazo.com" },
-    });
+    expect(facts.builtIn).toEqual({ name: "KWAZO", slug: "ai-home-gym", ios: { bundleIdentifier: "com.kwazo.app" }, extra: STORE_SERVER });
     expect(facts.profile).toMatchObject({ Entitlements: { "application-identifier": "ABCDE12345.com.kwazo.app", "get-task-allow": false } });
     expect(facts.ownCode).toBe(true);
+  });
+});
+
+// ── which build `--send` sends ──────────────────────────────────────────────
+
+describe("only the newest build, checked and unchanged since, is sent to Apple", () => {
+  let builds = "";
+  afterEach(() => {
+    rmSync(builds, { recursive: true, force: true });
+  });
+
+  /** A build folder as `iphone-version` leaves it: the .ipa, and checked.json when it passed. */
+  function aBuild(number: number, passed: boolean): string {
+    const folder = join(builds, `iphone-${String(number)}`);
+    mkdirSync(folder, { recursive: true });
+    const ipa = join(folder, `kwazo-1.0.0-${String(number)}.ipa`);
+    writeFileSync(ipa, `the app, build ${String(number)}`);
+    if (passed) markChecked(folder, `expo-build-${String(number)}`, String(number), ipa);
+    return folder;
+  }
+
+  function fresh(): void {
+    builds = mkdtempSync(join(tmpdir(), "kwazo-sends-"));
+  }
+
+  it("sends the newest build that passed", () => {
+    fresh();
+    aBuild(8, true);
+    aBuild(10, true);
+    aBuild(9, true);
+    expect(readyToSend(builds)).toEqual({ build: "expo-build-10", number: "10" });
+  });
+
+  it("refuses when no build passed, or none was made", () => {
+    fresh();
+    expect(() => readyToSend(join(builds, "none-here"))).toThrow(/No build has passed the check yet/);
+    aBuild(9, false);
+    expect(() => readyToSend(builds)).toThrow(/iphone-9, has not passed the check/);
+  });
+
+  it("refuses when the newest build did not pass, naming it, rather than sending an older one", () => {
+    fresh();
+    aBuild(9, true);
+    aBuild(10, false);
+    expect(() => readyToSend(builds)).toThrow(/The newest build, iphone-10, has not passed the check/);
+  });
+
+  it("refuses a file changed after it passed", () => {
+    fresh();
+    const folder = aBuild(9, true);
+    writeFileSync(join(folder, "kwazo-1.0.0-9.ipa"), "another app");
+    expect(() => readyToSend(builds)).toThrow(/iphone-9's file changed after it was checked/);
+  });
+
+  it("takes an earlier pass away before a build is checked again, so a refusal is never sent on an older word", () => {
+    fresh();
+    const folder = aBuild(9, true);
+    clearChecked(folder);
+    expect(() => readyToSend(builds)).toThrow(/iphone-9, has not passed the check/);
+    clearChecked(folder);
   });
 });
 
@@ -267,7 +383,7 @@ describe("reading Apple's property lists", () => {
   });
 
   it("refuses what is not a property list, and a binary one cut short", () => {
-    expect(() => readPlist(Buffer.from("{\"json\": true}"))).toThrow(/not a property list/);
+    expect(() => readPlist(Buffer.from('{"json": true}'))).toThrow(/not a property list/);
     const bplist = readFileSync(join(fixtures, "Info.bplist"));
     expect(() => readPlist(bplist.subarray(0, 30))).toThrow(/cut short/);
   });

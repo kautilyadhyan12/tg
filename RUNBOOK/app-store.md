@@ -29,7 +29,7 @@ Why a key and not Kd's Apple password: `rulings/2026-12-10-41i.md`.
 
 Expo makes the certificate and the profile only after a person says yes; a terminal's tools cannot answer it.
 
-1. Start → type **PowerShell** → Enter. Then: `cd D:Projectsai-home-gym` and `corepack pnpm --filter mobile iphone-version`.
+1. Start → type **PowerShell** → Enter. Then: `cd D:\Projects\ai-home-gym` and `corepack pnpm --filter mobile iphone-version`.
 2. Expo's questions: "Generate a new Apple Distribution Certificate?" → **Y**. "Generate a new Apple Provisioning Profile?"
    → **Y**. Anything about push notifications or a push key → **N** (notifications are 41j's). A question not on this
    list: copy its words to the terminal and wait.

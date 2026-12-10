@@ -7,7 +7,8 @@
 //   node scripts/iphoneStoreCheck.mjs <the .ipa>     (with KWAZO_BUILD=store-iphone, as `iphone-version` runs it)
 // The rules are iphoneStoreFaults(); gather() only reads the file.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,7 +30,8 @@ function isRecord(value) {
 }
 
 /** Every fault in what was gathered; none means the app may go to Apple.
- *  `expected`: the version, the sentences and the apps it may ask about, as app.config.ts writes them. */
+ *  `expected`: the version, the sentences and the apps it may ask about, as app.config.ts writes them, and the build
+ *  number Expo says it built (`buildNumber`), when the check is of a build Expo named. */
 export function iphoneStoreFaults(facts, expected) {
   const faults = [];
   const info = facts.info;
@@ -41,6 +43,8 @@ export function iphoneStoreFaults(facts, expected) {
   }
   if (typeof info.CFBundleVersion !== "string" || !/^[1-9]\d{0,8}$/.test(info.CFBundleVersion)) {
     faults.push(`The build number is ${String(info.CFBundleVersion)}, not a whole number.`);
+  } else if (expected.buildNumber !== undefined && info.CFBundleVersion !== expected.buildNumber) {
+    faults.push(`The build number inside is ${info.CFBundleVersion}, but Expo says it built ${expected.buildNumber}.`);
   }
   if (info.ITSAppUsesNonExemptEncryption !== false) faults.push("It does not answer Apple's question on encryption (ITSAppUsesNonExemptEncryption is not false).");
 
@@ -100,6 +104,45 @@ export function iphoneStoreFaults(facts, expected) {
     if (push !== undefined && push !== "production") faults.push(`Its notifications are Apple's ${String(push)} ones, not production.`);
   }
   return faults;
+}
+
+// ── which build may be sent ──────────────────────────────────────────────────
+
+/** A build's folder under store-builds/: `iphone-<build number>`. */
+const BUILD_FOLDER = /^iphone-([1-9]\d{0,8})$/;
+const CHECKED = "checked.json";
+
+export const sha256Of = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
+
+/** Takes away a build's earlier pass before it is checked again, so a build the newest check refuses is never sent on
+ *  an older check's word. */
+export function clearChecked(folder) {
+  rmSync(join(folder, CHECKED), { force: true });
+}
+
+/** Writes down that a build passed the check: Expo's id for it, its number and the hash of the file that passed. */
+export function markChecked(folder, build, number, ipa) {
+  writeFileSync(join(folder, CHECKED), `${JSON.stringify({ build, number, ipa: sha256Of(ipa) }, null, 2)}\n`);
+}
+
+/** The build `--send` sends: the newest one, only if it passed the check and its file is the one that passed. A newer
+ *  build that did not pass stops the send by name, never falling back to an older one without a word. */
+export function readyToSend(builds) {
+  const folders = existsSync(builds) ? readdirSync(builds).filter((name) => BUILD_FOLDER.test(name)) : [];
+  folders.sort((a, b) => Number(b.slice(7)) - Number(a.slice(7)));
+  const newest = folders[0];
+  if (newest === undefined) throw new Error("No build has passed the check yet: corepack pnpm --filter mobile iphone-version");
+  const record = join(builds, newest, CHECKED);
+  if (!existsSync(record)) {
+    throw new Error(`The newest build, ${newest}, has not passed the check. Put it right and build again, or check it again: --check <Expo's build id>.`);
+  }
+  const checked = JSON.parse(readFileSync(record, "utf8"));
+  const ipa = readdirSync(join(builds, newest)).find((name) => name.endsWith(".ipa"));
+  if (ipa === undefined || sha256Of(join(builds, newest, ipa)) !== checked.ipa) {
+    throw new Error(`${newest}'s file changed after it was checked. Check it again: --check ${String(checked.build)}`);
+  }
+  if (typeof checked.build !== "string" || `iphone-${String(checked.number)}` !== newest) throw new Error(`${record} is not this build's.`);
+  return { build: checked.build, number: String(checked.number) };
 }
 
 // ── gathering ────────────────────────────────────────────────────────────────
