@@ -28,6 +28,7 @@ export {
   BODY_MEASURES,
   FOOT_MEASURES,
   HEEL_MEASURES,
+  sideOf,
   type MeasureLimits,
   type MeasureName,
   type MeasuredBody,

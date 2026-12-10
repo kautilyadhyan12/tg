@@ -3783,7 +3783,7 @@ Dumbbell Hammer Preacher Curl2 (three quarters) and Cable Preacher Curl2 (from t
   most curls, where the forearm and the upper arm cross, but the forearm's lean is given. **Standing ready:** the forearm within 90
   degrees of hanging (the hand below the elbow), the upper arm below level (80), and the elbow within 60 degrees of straight where it is
   read (120: a preacher curl starts short of lockout), so the top of a curl is never a start and a weight held at the chest never ready.
-- **The rules,** set by `movement-check` from the 18 people as filmed and under the replays that set numbers (385 reps), each person
+- **The rules,** set by `movement-check` from the 17 people as filmed and under the replays that set numbers (365 reps), each person
   left out in turn: **depth**, the forearm rising at least 47 degrees from where it hung, and **curled up**, up to at least 71 from
   hanging, both told "Curl all the way up to count." when short; and five match rules, another movement with no word when broken:
   **elbow bends** to 133 at most at the top (a straight-arm raise), **upper arm stays** within 51 degrees of where it hung (a front
@@ -3802,11 +3802,11 @@ Dumbbell Hammer Preacher Curl2 (three quarters) and Cable Preacher Curl2 (from t
   seated man's proper curls); "hips stay" over the floor (above); a rule that the upper arm stays below level ("upper arm stays" makes it needless); Kd's two curls with the elbows swinging forward (Seated Dumbbell Biceps Curl wrong, Incline Dumbbell Biceps Curlwrong form)
   setting the numbers: their upper arms move 57 and 42 degrees and past level, as far as a front raise's, and set from them "upper arm
   stays" let the front raise and the hang clean in. They are reported, never judged.
-- **Measured:** every judged set counts by eye as filmed (19 sets of 18 people, 39 curls), with each person left out but one (below),
+- **Measured:** every judged set counts by eye as filmed (18 sets of 17 people, 37 curls), with each person left out but one (below),
   nothing marked and the coach saying only the count; every other movement's video counts 0 under the curl and is told nothing, as
   filmed, with every set of numbers, but the four written below. The videos: 23 of Kd's, 20 measured (three kept before as other
   movements'), and his bicep curl reference of 2026-11-16; Barbell Biceps Curl1 (it ends half way down) and Incline Dumbbell Biceps
-  Curlcorrect1 (three takes, its camera moving) are reported; so is Curlcorrect3, whose forearm the pose model puts at 60 to 70 degrees
+  Curlcorrect1 (three takes, its camera moving) are reported; so are Standing EZ-Bar Biceps Curl.mp4, whose camera follows him, sliding up to 10 cm a second, and Curlcorrect3, whose forearm the pose model puts at 60 to 70 degrees
   from hanging at the top of each curl where the pictures show the dumbbell at his shoulder.
 - **What the camera does not check** (each on its page, with why): every mistake of the eight files (60 in all), so the camera counts
   the eight and coaches none yet; a curl cut short is the count's own rule ("Curl all the way up to count."). The elbows drifting

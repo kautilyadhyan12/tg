@@ -11,7 +11,7 @@
   "mistakes": [
     {
       "id": "body_swings",
-      "name": "Swinging or leaning back",
+      "name": "Swinging the body",
       "source": "Research file: \"Swinging or leaning back to lift the weight. This means it's too heavy.\"",
       "camera": "not checked",
       "why": "The camera's lean of the trunk has no direction (54k-ii): side on, a lean back reads as a lean forward. No video in Kd's folders shows a swinging curl to set a line from; a swing past the movement's own \"trunk still\" is another movement, with no word."
@@ -24,7 +24,7 @@
       "why": "Kd's two videos of it read the upper arm moving 57 and 42 degrees (seated) and past level (incline), where his proper curlers move it at most 42: one wrong rep reads as a proper one, so no line parts them. Past the curl's own line, 51 degrees, a curl is another movement, with no word: a front raise with bent elbows moves it as far (61 and 71)."
     },
     {
-      "id": "shrugging",
+      "id": "shoulders_shrug",
       "name": "Shrugging the shoulders",
       "source": "Research file: \"Shrugging the shoulders during the lift.\"",
       "camera": "cannot see",

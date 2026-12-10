@@ -54,7 +54,7 @@
       "seen": "always",
       "short": "Curl all the way up to count.",
       "unseen": "Keep your whole body in view.",
-      "from": "Set by movement-check from 18 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 385 reps: a quarter of the way back towards standing from the shallowest rep (63.76; standing 0)."
+      "from": "Set by movement-check from 17 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 365 reps: a quarter of the way back towards standing from the shallowest rep (63.76; standing 0)."
     },
     {
       "name": "curled up",
@@ -70,7 +70,7 @@
       "seen": "always",
       "short": "Curl all the way up to count.",
       "unseen": "Keep your whole body in view.",
-      "from": "Set by movement-check from 18 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 385 reps: a quarter of the way back towards standing from the shallowest rep (85.89; standing 26.34)."
+      "from": "Set by movement-check from 17 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 365 reps: a quarter of the way back towards standing from the shallowest rep (85.89; standing 26.78)."
     },
     {
       "name": "elbow bends",
@@ -84,7 +84,7 @@
       },
       "atMost": 133,
       "seen": "when-seen",
-      "from": "Set by movement-check from 18 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 385 reps: half way to the nearest rep of another movement, as filmed, that only this rule keeps out (149.16: movementCheck.ts `keptOut`), nearer than the usual room (118.75; standing 166.37)."
+      "from": "Set by movement-check from 17 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 365 reps: half way to the nearest rep of another movement, as filmed, that only this rule keeps out (149.16: movementCheck.ts `keptOut`), nearer than the usual room (118.75; standing 166.58)."
     },
     {
       "name": "upper arm stays",
@@ -98,7 +98,7 @@
       },
       "atMost": 51,
       "seen": "when-seen",
-      "from": "Set by movement-check from 18 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 385 reps: half way to the nearest rep of another movement, as filmed, that only this rule keeps out (60.76: movementCheck.ts `keptOut`), nearer than the usual room (42.40; standing 0)."
+      "from": "Set by movement-check from 17 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 365 reps: half way to the nearest rep of another movement, as filmed, that only this rule keeps out (60.76: movementCheck.ts `keptOut`), nearer than the usual room (42.40; standing 0)."
     },
     {
       "name": "trunk still",
@@ -112,7 +112,7 @@
       },
       "atMost": 56,
       "seen": "when-seen",
-      "from": "Set by movement-check from 18 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 335 reps: beyond the furthest rep by half its distance from the middle rep (38.93; standing 0)."
+      "from": "Set by movement-check from 17 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 315 reps: beyond the furthest rep by half its distance from the middle rep (38.93; standing 0)."
     },
     {
       "name": "hips stay",

@@ -46,14 +46,14 @@
     },
     {
       "id": "seat_height",
-      "name": "Setting the seat too low or too high",
+      "name": "Setting the seat at the wrong height",
       "source": "Research file: \"Setting the seat too low or high, so the upper arm doesn't rest properly.\"",
       "camera": "cannot see",
       "why": "Where the pad meets the armpit is not a body point the camera reads against the pad, which is not a body point either."
     },
     {
       "id": "partial_range",
-      "name": "Cutting the range short at the bottom",
+      "name": "Cutting the range short",
       "source": "Research file: \"Cutting the range short at the bottom.\"",
       "camera": "counting",
       "rule": "depth"

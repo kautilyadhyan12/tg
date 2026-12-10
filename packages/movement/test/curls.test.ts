@@ -36,10 +36,10 @@ const judged = VIDEOS.filter((v) => {
 });
 
 describe("the worst thing: a proper curl is never miscounted, nor told to change its form", () => {
-  it("every curl set Kd's eight folders hold with a count by eye is tried: 19 sets of 18 people, 39 reps", () => {
-    expect(judged.length).toBe(19);
-    expect(new Set(judged.map((v) => v.entry.person)).size).toBe(18);
-    expect(judged.reduce((n, v) => n + (v.entry.reps ?? 0), 0)).toBe(39);
+  it("every curl set Kd's eight folders hold with a count by eye is tried: 18 sets of 17 people, 37 reps", () => {
+    expect(judged.length).toBe(18);
+    expect(new Set(judged.map((v) => v.entry.person)).size).toBe(17);
+    expect(judged.reduce((n, v) => n + (v.entry.reps ?? 0), 0)).toBe(37);
     // Each folder has its sets among them: standing with a barbell and an EZ bar, seated, on an incline bench, and the four at a
     // preacher bench, one arm and both.
     for (const kind of [/curl_barbell|fresh_curl_barbell/, /curl_ez_bar/, /curl_seated/, /curl_incline/, /preacher_curl_ez_bar/, /preacher_curl_dumbbell/, /preacher_curl_hammer/, /preacher_curl_cable/]) {
@@ -271,14 +271,14 @@ const OPEN_COUNTS = [
   ["usual_v12", 5],
 ];
 const VERSIONS = [
-    ["barbell_curl", 1, "f13c19e0ea4e5b7df78540e16f10c13a566a41e07b2530c9e432ed7e5efa89e2"],
-    ["standing_ez_bar_curl", 1, "a1d62006662d6ec7eb88a3170eb1fba3a60437027b33e6845f784396204c4959"],
-    ["seated_dumbbell_curl", 1, "859204376fae41951f82dd30fd25997764b8c6a7632520d88e285a2b48ec4937"],
-    ["incline_dumbbell_curl", 1, "9b1cfe98a1c62367ed4b80e4bb783015a04c6a69006a122f8950e592b52fc363"],
-    ["ez_bar_preacher_curl", 1, "a0f184ff7cdae922bf9a119f10633efc0646f764522fc78909d5d65067ebc6fe"],
-    ["dumbbell_preacher_curl", 1, "90262cad2f1aa21a1eee6eaad546839ff64755c73528ae92dc7f5acc55e703f5"],
-    ["dumbbell_hammer_preacher_curl", 1, "817db018dc5336582a62d95fce3251deb302e96fabd17c073177de1352bbbf81"],
-    ["cable_preacher_curl", 1, "eec210cbf1432bb63243c6a3a71b1a46e4ef0da30c0393608bb9339ddbc40ff2"],
+    ["barbell_curl", 1, "2b157d1186bd83afdd0b81e79e105c8f8be4f1ad9f53e7ebb574c7069ad86ee4"],
+    ["standing_ez_bar_curl", 1, "18bc252e2c0ab0e70653a9bb3aec6a02ffbd1c754e6ecdcbd28539ed24f1cf67"],
+    ["seated_dumbbell_curl", 1, "8026f59b3aab8797a89ab4d6018df7dbd5cf468e353ba78d534c09b2b56bd878"],
+    ["incline_dumbbell_curl", 1, "6e0ab1cf9dee0f87391aaf7e3aac97b1db96602d53c715b391b7dcb246802c58"],
+    ["ez_bar_preacher_curl", 1, "f19f8e0827861549ac1f272dd29a96789833cde271494c601000ad062d467796"],
+    ["dumbbell_preacher_curl", 1, "9864a16c13fb5822007f664af84cf84a3b34fe4386f984a35a360986afd03f8c"],
+    ["dumbbell_hammer_preacher_curl", 1, "d8b2fc295039e980c3039f497a826524e89f02cca9b87488c2452136735d94db"],
+    ["cable_preacher_curl", 1, "0fe7ce9e93bf3d6689cfd4f46a4a368204d772a68bf0390f96123b8c27f507e1"],
 ] as const;
 
 describe("each camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {

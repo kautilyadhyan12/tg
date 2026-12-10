@@ -1094,13 +1094,14 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     movement: "curl",
     person: "man, black T-shirt, grey shorts, EZ bar",
     view: "side",
-    reps: 2,
-    sets: true,
+    reps: null,
+    sets: false,
     sha256: "d872a56f8498d17bbbc2e0afc6d78361d037473e043d0b6f0111fdfed450caf5",
-    seen: 
+    seen:
       "2026-12-10 (54m-i; Kd's EZ curl bar/Standing EZ-Bar Biceps Curl; kept 2026-11-19 as another movement's): side on, facing the picture's right, a play " +
       "button over the first second. The bar at the thighs (0.3 s), curled (1.0 to 1.3), lowered (2.0 to 2.3), curled (3.0 to 3.3), lowered (4.0) and held at " +
-      "the thighs to the end (5.9): two curls.",
+      "the thighs to the end (5.9): two curls by eye. Reported, never judged: the camera follows him, drifting 10 cm over the first 4.2 s and sliding up to " +
+      "10 cm and turning up to 2.4 degrees a second from 3.3 to 5.3 s (the video check).",
   },
   {
     file: "movement-points/fresh_curl_ez_bar_1",
@@ -1350,7 +1351,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   {
     file: "movement-points/preacher_curl_cable_1",
     movement: "curl",
-    cut: [1.1, 8.4],
+    cut: [1.1, 7],
     person: "man, grey long sleeves, beard, cable",
     view: "between",
     reps: 1,
@@ -1359,7 +1360,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     seen:
       "2026-12-10 (54m-i; Kd's Dumbbells/Cable Preacher Curl1): seated at a preacher bench, a cable from a low pulley in front of him, half turned. The arms " +
       "extended (0 to 2.7 s), curled (3.3 to 4.0), lowered (5.0 to 6.0), curled (6.8 to 7.4) and half way down as it ends (8.4): played from 1.1 s, past the " +
-      "camera's first slide, one whole curl.",
+      "camera's first slide, to 7.0 s, before the picture changes from 7.1 s: one curl.",
     checked: { kinds: ["camera"], why: "After its first second the hand-held camera drifts 13 cm over 6 s, about 2 cm a second, under the angles the curl reads." },
   },
   {

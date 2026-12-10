@@ -10,7 +10,7 @@
   },
   "mistakes": [
     {
-      "id": "bar_drops",
+      "id": "drops_at_bottom",
       "name": "Dropping the bar quickly at the bottom",
       "source": "Research file: \"Dropping the bar quickly at the bottom: This puts heavy stress on the biceps tendon and elbow, and is the main injury risk in this lift.\"",
       "camera": "not checked",
@@ -32,14 +32,14 @@
     },
     {
       "id": "locks_out_hard",
-      "name": "Slamming into a locked-out bottom",
+      "name": "Locking out hard at the bottom",
       "source": "Research file: \"Slamming into a fully locked-out bottom position: Stop just before full extension.\"",
       "camera": "not checked",
       "why": "How hard the elbow straightens is its speed at the bottom: no video in Kd's folders shows it to set a line from, and the camera's elbow angle at the bottom of a preacher curl is not read finely enough to tell a slight bend from a lockout."
     },
     {
       "id": "seat_height",
-      "name": "Using a seat at the wrong height",
+      "name": "Setting the seat at the wrong height",
       "source": "Research file: \"Using a seat that's the wrong height: This changes the angle on your shoulders and elbows.\"",
       "camera": "cannot see",
       "why": "Where the pad meets the armpit is not a body point the camera reads against the pad, which is not a body point either."

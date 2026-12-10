@@ -18,7 +18,7 @@
     },
     {
       "id": "elbows_lift",
-      "name": "Lifting the elbows off the pad or leaning back",
+      "name": "Lifting the elbows off the pad",
       "source": "Research file: \"Lifting the elbows off the pad or leaning back to swing the weight up.\"",
       "camera": "not checked",
       "why": "Lifting the elbows off the pad is the upper arm rising from it: no video in Kd's folders shows it, so no line is set; an upper arm that moves far from where it rested is another movement, with no word (the movement's \"upper arm stays\")."
@@ -46,21 +46,21 @@
     },
     {
       "id": "shoulders_roll",
-      "name": "Letting the shoulders roll forward or the torso twist",
+      "name": "Rolling the shoulders forward",
       "source": "Research file: \"Letting the shoulders roll forward or the torso twist.\"",
       "camera": "cannot see",
       "why": "The pose model gives the shoulders as two points: a shoulder rolled forward over the chest is not a place it reads apart from the arms moving, and leaning over the pad the trunk's twist is not read."
     },
     {
       "id": "wrists_bend",
-      "name": "Bending the wrists back",
+      "name": "Bending the wrists",
       "source": "Research file: \"Bending the wrists back under the cable's pull.\"",
       "camera": "cannot see",
       "why": "The pose model's hand points are not used for form: no measure reads the wrist's bend against the forearm."
     },
     {
       "id": "partial_range",
-      "name": "Cutting the range short at the bottom",
+      "name": "Cutting the range short",
       "source": "Research file: \"Cutting the range short at the bottom.\"",
       "camera": "counting",
       "rule": "depth"

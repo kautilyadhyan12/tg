@@ -39,7 +39,7 @@
     },
     {
       "id": "wrists_bend",
-      "name": "Curling the wrists",
+      "name": "Bending the wrists",
       "source": "Research file: \"Curling the wrists: Bending your wrists toward your forearms strains the joint. Keep them straight and strong.\"",
       "camera": "cannot see",
       "why": "The pose model's hand points are not used for form: no measure reads the wrist's bend against the forearm."
