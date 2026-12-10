@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { walksAfter } from "../walk/afterMerge.mjs";
 import { expectedPictures, holdingTheCode, isWalkPicture, withoutTheCode } from "../walk/walk.mjs";
 
 // The iPhone walk (ROADMAP Stage 5 41b-i): GitHub's Mac signs a made-up walker in on four pretend iPhones and pictures every
@@ -242,12 +243,34 @@ describe("what the walk keeps and talks to", () => {
     expect(walkJob).toContain("- name: the walk\n        if: env.LINE != 'true'\n        timeout-minutes: ${{ matrix.owed != '' && 25 || 40 }}\n");
   });
 
-  // Kd, 2026-12-10 (41b-ii): the walk only when asked, before each iPhone job merges and before a build goes to people;
-  // a merge to master, which every folder's phone change is, takes no three Macs of the account's five.
-  it("walks only when asked, never at a push or a merge, while the built app's checks run at every phone change", () => {
-    expect(walkJob).toMatch(/^ {4}if: github\.event_name == 'workflow_dispatch'$/m);
-    expect(code(workflow).match(/^ {8}if: github\.event_name == 'workflow_dispatch'$/gm)).toHaveLength(2);
-    expect(code(workflow)).not.toContain("github.event_name != 'pull_request'");
+  // Kd, 2026-12-10 (41b-ii): the walk when asked, and at every merge to master but an iPhone job's (its branch's name starts
+  // with 41), which walked on its branch before its merge. The merges are this repository's own (git log origin/master).
+  it.each([
+    ["push", "Merge pull request #780 from kautilyadhyan12/41b-i", false],
+    ["push", "Merge pull request #776 from kautilyadhyan12/41a\n\n41a: The iPhone app builds and opens", false],
+    ["push", "Merge pull request #783 from kautilyadhyan12/hip-thrusts-sit-up", true],
+    ["push", "Merge pull request #779 from kautilyadhyan12/overhead-presses", true],
+    ["push", "Merge pull request #778 from kautilyadhyan12/business-prices-plan", true],
+    ["push", "Merge pull request #777 from kautilyadhyan12/q2-business-logo\n\nq2: the business's logo", true],
+    ["push", "Merge pull request #12 from kautilyadhyan12/4-week-plan", true],
+    ["push", "Merge pull request #900 from somebody-else/41b-ii", true],
+    ["push", "41b-ii: a commit of the job's own, not a merge", true],
+    ["workflow_dispatch", "", true],
+    ["pull_request", "Merge pull request #780 from kautilyadhyan12/41b-i", false],
+    ["pull_request", "Merge pull request #783 from kautilyadhyan12/hip-thrusts-sit-up", false],
+  ])("%s %j: the walk comes after, %s", (event, message, walks) => {
+    expect(walksAfter(event, message, "kautilyadhyan12")).toBe(walks);
+  });
+
+  it("walks as afterMerge says, the pushed message handed over as words, while the built app's checks run at every phone change", () => {
+    expect(walkJob).toMatch(/^ {4}if: needs\.iphone\.outputs\.walk == 'true'$/m);
+    expect(code(workflow)).toContain("walk: ${{ steps.after.outputs.go }}");
+    expect(code(workflow).match(/^ {8}if: steps\.after\.outputs\.go == 'true'$/gm)).toHaveLength(2);
+    expect(code(workflow)).toContain(
+      "        id: after\n        env:\n          EVENT: ${{ github.event_name }}\n          MESSAGE: ${{ github.event.head_commit.message }}\n          OWNER: ${{ github.repository_owner }}\n        run: node apps/mobile/walk/afterMerge.mjs\n",
+    );
+    // A message is somebody's words: only ever an env's value, never pasted into a script.
+    expect(code(workflow).match(/github\.event\.head_commit\.message/g)).toHaveLength(1);
     expect(code(workflow)).toContain("CHECKS: ${{ github.event_name != 'workflow_dispatch' || inputs.what == 'everything' }}");
     expect(code(workflow).match(/^ {8}if: env\.CHECKS == 'true'$/gm)).toHaveLength(5);
   });
