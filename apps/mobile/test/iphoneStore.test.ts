@@ -44,10 +44,15 @@ describe("the worst thing: KWAZO's Apple signing or anybody's sign-in published 
 
   it("eas.json names no Apple sign-in and no key file: the key stays in ~/.kwazo and the signing with Expo, never in git", () => {
     const submit = easJson.submit["store"]?.ios ?? {};
-    for (const field of ["appleId", "appleTeamId", "ascApiKeyPath", "ascApiKeyId", "ascApiKeyIssuerId", "appSpecificPassword"]) {
-      expect(submit).not.toHaveProperty(field);
-    }
-    expect(Object.keys(submit).filter((k) => k !== "ascAppId")).toEqual([]);
+    for (const field of ["appleId", "appleTeamId", "appSpecificPassword"]) expect(submit).not.toHaveProperty(field);
+    // The key's place and numbers come from the laptop's settings (iphoneStore.mjs, from ~/.kwazo), which Expo reads
+    // into these three: eas.json names the setting, never a value.
+    expect({ path: submit["ascApiKeyPath"], issuer: submit["ascApiKeyIssuerId"], id: submit["ascApiKeyId"] }).toEqual({
+      path: "$EXPO_ASC_API_KEY_PATH",
+      issuer: "$EXPO_ASC_ISSUER_ID",
+      id: "$EXPO_ASC_KEY_ID",
+    });
+    expect(Object.keys(submit).sort()).toEqual(["ascApiKeyId", "ascApiKeyIssuerId", "ascApiKeyPath", "ascAppId"]);
     // KWAZO's app in App Store Connect (App Information → Apple ID): a number, not a secret.
     expect(submit["ascAppId"]).toMatch(/^\d{9,10}$/);
     for (const profile of Object.values(easJson.build)) expect(profile.credentialsSource ?? "remote").toBe("remote");
