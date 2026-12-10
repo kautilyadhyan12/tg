@@ -382,6 +382,17 @@ describe('how people reach you (Q9-a): nothing shown until it is ticked, and a l
     expect(whatsapp().textContent).toContain('Your website shows a WhatsApp button that opens a chat with this number.');
   });
 
+  it('the Website box says what it will link to when it leaves out the part after a "?"', async () => {
+    answering(SITE);
+    drawPage();
+    const box = await open('contact');
+    fireEvent.change(within(box).getByLabelText('Website'), { target: { value: 'ironhouse.co.uk/?page_id=12' } });
+    expect(within(box).getByText('Your website will link to https://ironhouse.co.uk/, without the part after the ?.')).toBeTruthy();
+    expect(within(box).getByLabelText('Website').getAttribute('aria-describedby')).toBe('reach-website-note');
+    fireEvent.change(within(box).getByLabelText('Website'), { target: { value: 'ironhouse.co.uk/classes' } });
+    expect(within(box).queryByText(/without the part after the \?/)).toBeNull();
+  });
+
   it('emptying a detail unticks it, and a detail with nothing typed cannot be ticked', async () => {
     answering({ ...SITE, reach: { address: true, phone: true, whatsapp: true, email: true } });
     drawPage();

@@ -91,6 +91,14 @@ export function reachProblems(draft) {
   return problems;
 }
 
+/** Under the Website box, where the address kept leaves out what was typed after a "?" (which can name one page of a
+ *  site): the address the website will link to, so nobody finds out only after Save. Null otherwise. */
+export function websiteNote(draft) {
+  const typed = draft.links.website.trim().split('#')[0] ?? '';
+  const read = readPageLink('website', typed);
+  return read.ok && read.url !== null && typed.includes('?') ? `Your website will link to ${read.url}, without the part after the ?.` : null;
+}
+
 /** The links as the server keeps them, where they read: what the draft's website shows. */
 const keptLinks = (draft) =>
   Object.fromEntries(

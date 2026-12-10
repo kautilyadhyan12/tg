@@ -92,6 +92,9 @@ describe("a link as a person types or shares it is kept", () => {
     ["website", "http://ironhouse.co.uk/classes", "https://ironhouse.co.uk/classes"],
     ["website", "https://ironhousegym.wixsite.com/home?lang=en#top", "https://ironhousegym.wixsite.com/home"],
     ["website", "https://www.ironhouse.co.uk/?utm_source=instagram&fbclid=IwAR0abc", "https://www.ironhouse.co.uk/"],
+    // A doubled slash in a page's own path is the site's, not another address.
+    ["website", "https://ironhouse.co.uk/a//b.c", "https://ironhouse.co.uk/a//b.c"],
+    ["website", "https://ironhouse.co.uk/blog//post.html", "https://ironhouse.co.uk/blog//post.html"],
     // A page name in other letters, as Facebook writes it in its address.
     ["facebook", "https://www.facebook.com/pages/Caf%C3%A9-Fit/123456789", "https://www.facebook.com/pages/Caf%C3%A9-Fit/123456789/"],
     ["website", "https://linktr.ee/ironhouse", "https://linktr.ee/ironhouse"],
@@ -180,6 +183,11 @@ describe("the worst thing: a link that would send a visitor somewhere else is ne
     ["youtube", "https://www.youtube.com/redirect%3Fq%3Dhttps%3A%2F%2Fexample.org", "no_page"],
     ["facebook", "https://www.facebook.com/groups/l.php%3Fu%3Dhttps%3A%2F%2Fevil.example/", "no_page"],
     ["facebook", "https://www.facebook.com/pages/x%2F..%2Fl.php/123456789", "no_page"],
+    // %-codes of unseen characters, and a broken one: never a name somebody copied whole (re-check).
+    ["youtube", "https://www.youtube.com/c/%E2%80%AE", "no_page"],
+    ["youtube", "https://www.youtube.com/user/Iron%E2%80%8BHouse", "no_page"],
+    ["facebook", "https://www.facebook.com/p/Iron%C2%A0House/", "no_page"],
+    ["facebook", "https://www.facebook.com/groups/Iron%C3/", "no_page"],
   ])("%s %s → %s", (link, typed, want) => {
     expect(problem(link, typed)).toBe(want);
   });

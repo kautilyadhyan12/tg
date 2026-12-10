@@ -78,6 +78,16 @@ const VIDEO = /^[A-Za-z0-9_-]{11}$/;
  *  "%2F" for "/") would hide another address in the name. */
 const FB_NAME = /^(?=.{1,150}$)(?=.*[A-Za-z0-9])(?:[A-Za-z0-9._-]|%[89A-Fa-f][0-9A-Fa-f])+$/;
 const YT_NAME = /^(?=.{1,100}$)(?=.*[A-Za-z0-9])(?:[A-Za-z0-9._-]|%[89A-Fa-f][0-9A-Fa-f])+$/;
+/** A name read as its letters: one whose %-codes are broken, or stand for an unseen character, is no name. */
+function plainName(name: string): boolean {
+  try {
+    return !hasUnseen(decodeURIComponent(name));
+  } catch {
+    return false;
+  }
+}
+const fbName = (name: string): boolean => FB_NAME.test(name) && plainName(name);
+const ytName = (name: string): boolean => YT_NAME.test(name) && plainName(name);
 
 /** Hosts whose short links hide where they go. */
 const SHORT_LINK_HOSTS: ReadonlySet<string> = new Set([
@@ -104,7 +114,7 @@ function isRedirect(url: URL): boolean {
   } catch {
     // A broken %-code is left as it is.
   }
-  return /https?:|\/\/[^/]*\./i.test(path);
+  return /https?:/i.test(path);
 }
 
 /** Endings that never name a public website. */
@@ -177,11 +187,11 @@ function servicePage(service: Service, url: URL): string | null {
         if (/^[a-z]$/.test(second) && CODE.test(third) && parts.length === 3) return `https://www.facebook.com/share/${second}/${third}/`;
         return null;
       }
-      if (lower === "p") return FB_NAME.test(second) && parts.length === 2 ? `https://www.facebook.com/p/${second}/` : null;
+      if (lower === "p") return fbName(second) && parts.length === 2 ? `https://www.facebook.com/p/${second}/` : null;
       if (lower === "people" || lower === "pages") {
-        return FB_NAME.test(second) && DIGITS.test(third) && parts.length === 3 ? `https://www.facebook.com/${lower}/${second}/${third}/` : null;
+        return fbName(second) && DIGITS.test(third) && parts.length === 3 ? `https://www.facebook.com/${lower}/${second}/${third}/` : null;
       }
-      if (lower === "groups") return FB_NAME.test(second) && parts.length === 2 ? `https://www.facebook.com/groups/${second}/` : null;
+      if (lower === "groups") return fbName(second) && parts.length === 2 ? `https://www.facebook.com/groups/${second}/` : null;
       // "facebook.com/name", or a tab of it ("name/about"): the page.
       if (lower.endsWith(".php") || NOT_A_PAGE.facebook.has(lower) || !HANDLE.facebook.test(first)) return null;
       return `https://www.facebook.com/${first}`;
@@ -199,14 +209,14 @@ function servicePage(service: Service, url: URL): string | null {
       const lower = first.toLowerCase();
       if (first.startsWith("@")) return HANDLE.youtube.test(first.slice(1)) ? `https://www.youtube.com/${first}` : null;
       if (lower === "channel") return /^UC[A-Za-z0-9_-]{22}$/.test(second) ? `https://www.youtube.com/channel/${second}` : null;
-      if (lower === "c" || lower === "user") return YT_NAME.test(second) ? `https://www.youtube.com/${lower}/${second}` : null;
+      if (lower === "c" || lower === "user") return ytName(second) ? `https://www.youtube.com/${lower}/${second}` : null;
       if (lower === "watch") {
         const id = url.searchParams.get("v") ?? "";
         return VIDEO.test(id) && parts.length === 1 ? `https://www.youtube.com/watch?v=${id}` : null;
       }
       if (lower === "shorts") return VIDEO.test(second) && parts.length === 2 ? `https://www.youtube.com/shorts/${second}` : null;
       // An older channel's own name ("youtube.com/crunch").
-      return YT_NAME.test(first) && !NOT_A_PAGE.youtube.has(lower) ? `https://www.youtube.com/${first}` : null;
+      return ytName(first) && !NOT_A_PAGE.youtube.has(lower) ? `https://www.youtube.com/${first}` : null;
     }
   }
 }

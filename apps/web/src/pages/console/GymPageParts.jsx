@@ -34,6 +34,7 @@ import {
   toggleFacility,
   toggleMembership,
   toggleReach,
+  websiteNote,
   whatsappDigits,
 } from './gymPageView';
 
@@ -553,28 +554,37 @@ export function ReachControls({ g, off, gym }) {
         <span className="c-label">Your links</span>
         <span className="c-hint">Each link shows as a button on your website. Leave a box empty to show none.</span>
         <div className="flex flex-col gap-3 pt-1">
-          {GYM_PAGE_LINKS.map((link) => (
-            <div key={link} className="c-field">
-              <label className="c-field">
-                <span className="c-s15 c-w5 c-t1">{GYM_PAGE_LINK_WORDS[link]}</span>
-                <input
-                  aria-label={GYM_PAGE_LINK_WORDS[link]}
-                  inputMode="url"
-                  autoComplete="off"
-                  spellCheck={false}
-                  maxLength={GYM_PAGE_LINK_MAX_CHARS}
-                  value={draft.links[link]}
-                  disabled={off}
-                  onChange={(e) => g.edit(editLink(draft, link, e.target.value))}
-                  placeholder={LINK_HINTS[link]}
-                  aria-invalid={problems[link] !== undefined}
-                  aria-describedby={problems[link] !== undefined ? `reach-${link}-problem` : undefined}
-                  className="c-input"
-                />
-              </label>
-              <Problem id={`reach-${link}-problem`} text={problems[link]} />
-            </div>
-          ))}
+          {GYM_PAGE_LINKS.map((link) => {
+            const note = link === 'website' && problems[link] === undefined ? websiteNote(draft) : null;
+            const about = problems[link] !== undefined ? `reach-${link}-problem` : note !== null ? `reach-${link}-note` : undefined;
+            return (
+              <div key={link} className="c-field">
+                <label className="c-field">
+                  <span className="c-s15 c-w5 c-t1">{GYM_PAGE_LINK_WORDS[link]}</span>
+                  <input
+                    aria-label={GYM_PAGE_LINK_WORDS[link]}
+                    inputMode="url"
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={GYM_PAGE_LINK_MAX_CHARS}
+                    value={draft.links[link]}
+                    disabled={off}
+                    onChange={(e) => g.edit(editLink(draft, link, e.target.value))}
+                    placeholder={LINK_HINTS[link]}
+                    aria-invalid={problems[link] !== undefined}
+                    aria-describedby={about}
+                    className="c-input"
+                  />
+                </label>
+                <Problem id={`reach-${link}-problem`} text={problems[link]} />
+                {note !== null ? (
+                  <span id={`reach-${link}-note`} className="c-hint">
+                    {note}
+                  </span>
+                ) : null}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

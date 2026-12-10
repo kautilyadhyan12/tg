@@ -3,7 +3,7 @@
 // sends visitors somewhere else. So the first tests: every tick starts off, WhatsApp is never shown without the phone,
 // and an emptied detail is unticked.
 import { describe, expect, it } from 'vitest';
-import { contactPatch, editContact, editLink, pageChanged, pageDraft, pageRequest, previewPage, reachProblems, toggleReach, whatsappDigits } from './gymPageView';
+import { contactPatch, editContact, editLink, pageChanged, pageDraft, pageRequest, previewPage, reachProblems, toggleReach, websiteNote, whatsappDigits } from './gymPageView';
 import { websiteShows } from './useWebsiteShows';
 
 const NONE = { address: false, phone: false, whatsapp: false, email: false };
@@ -125,6 +125,18 @@ describe('the words under each box', () => {
   it('every box empty or right: no words', () => {
     expect(reachProblems(draft())).toEqual({});
     expect(reachProblems(editContact(editContact(editContact(draft(), 'address', ''), 'phone', ''), 'email', ''))).toEqual({});
+  });
+});
+
+describe('the Website box says what it will link to when it leaves out the part after a "?"', () => {
+  it.each([
+    ['a page named after a "?"', 'ironhouse.co.uk/?page_id=12', 'Your website will link to https://ironhouse.co.uk/, without the part after the ?.'],
+    ['a page with a path and a "?"', 'https://ironhouse.co.uk/classes?day=mon#top', 'Your website will link to https://ironhouse.co.uk/classes, without the part after the ?.'],
+    ['an address with no "?"', 'https://ironhouse.co.uk/classes#top', null],
+    ['an address that is refused says its problem instead', 'https://l.facebook.com/l.php?u=https%3A%2F%2Fevil.example', null],
+    ['an empty box', '  ', null],
+  ])('%s', (_name, typed, want) => {
+    expect(websiteNote(editLink(draft(), 'website', typed))).toBe(want);
   });
 });
 
