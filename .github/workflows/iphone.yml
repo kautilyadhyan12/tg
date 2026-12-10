@@ -103,12 +103,15 @@ jobs:
           echo "cores $(sysctl -n hw.ncpu), memory $(( $(sysctl -n hw.memsize) / 1073741824 )) GB, CocoaPods $(pod --version)"
           mkdir -p "$OUT"
 
-      # The pretend iPhones the walk takes (all, or the one asked for), each on a Mac of its own.
+      # The pretend iPhones the walk takes (all, or those asked for), each on a Mac of its own. A line is to one iPhone:
+      # the first named.
       - name: which pretend iPhones walk
         id: iphones
         env:
+          WHAT: ${{ inputs.what }}
           ONLY: ${{ inputs.what == 'line' && (inputs.iphone || 'small') || inputs.iphone }}
         run: |
+          if [ "$WHAT" = line ]; then ONLY="${ONLY%%,*}"; fi
           all=apps/mobile/walk/iphones.json
           list=$(jq -c --arg only "$ONLY" '($only | split(",")) as $keys | map(select($only == "" or (.key as $k | any($keys[]; . == $k))))' "$all")
           if [ "$list" = "[]" ]; then echo "No pretend iPhone is called \"$ONLY\": $(jq -r 'map(.key) | join(", ")' "$all")."; exit 1; fi

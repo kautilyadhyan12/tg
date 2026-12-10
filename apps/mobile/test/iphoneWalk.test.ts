@@ -264,6 +264,16 @@ describe("what the walk keeps and talks to", () => {
 });
 
 describe("the line to a pretend iPhone (the laptop drives it over SSH)", () => {
+  // The re-check, Low: a line asked for with several iPhones opened one on each, two Macs for one key.
+  it("opens to one pretend iPhone, the first named, however many are asked for", () => {
+    const pick = /- name: which pretend iPhones walk\n[\s\S]*?\n {8}run: \|\n([\s\S]*?)\n\n/.exec(code(workflow))?.[1] ?? "";
+    const lines = pick.split("\n").map((line) => line.trim());
+    const first = lines.indexOf('if [ "$WHAT" = line ]; then ONLY="${ONLY%%,*}"; fi');
+    expect(first).toBe(0);
+    expect(lines.findIndex((line) => line.startsWith("list=$(jq"))).toBeGreaterThan(first);
+    expect(code(workflow)).toContain("          WHAT: ${{ inputs.what }}\n");
+  });
+
   it("opens only when asked for by hand, as a line, and never on a pull request", () => {
     expect(walkJob).toContain("LINE: ${{ inputs.what == 'line' }}");
     expect(walkJob.match(/bash apps\/mobile\/walk\/line\.sh (door|open|hold)/g)).toHaveLength(7);
