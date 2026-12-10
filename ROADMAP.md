@@ -940,7 +940,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 41a. [x] **The iPhone app builds and opens** — merged 2026-12-09 (PR #776).
     - 41b. **Every screen on an iPhone**, in two (Kd, 2026-12-09, `rulings/2026-12-09-41b-i.md`): the pictures decide what is put right.
       - 41b-i. [x] **The iPhone walk and Instagram's story on iPhone** — merged 2026-12-10 (PR #780).
-      - 41b-ii. [ ] **What the iPhone pictures show, put right** (the notch, the bar at the bottom, the keyboard, the opened Duo, words that name Android's things), planned from 41b-i's pictures; the Duo first, owed by 41b-i (`apps/mobile/walk/iphones.json`). Screen.
+      - 41b-ii. [x] **What the iPhone pictures show, put right** — merged 2026-12-10 (PR #785).
       - 41b-iii. [ ] **The opened iPhone Duo filled** (Kd, 2026-12-10, `rulings/2026-12-10-41b-ii.md`): built with Xcode 27.1 and Apple's new start-up (`ios.enableSceneSupport`), which Apple requires from April 2027; sign-in, links and notifications checked again; the Duo's walk green. After 41h, before April 2027. Ordinary.
     - 41c. [ ] **The run's voice, motion and steps on iPhone** (`run-voice` and `run-motion` written for iPhone; the music lowered while a line is said, as on Android). Ordinary.
     - 41d. [ ] **A run goes on with the screen locked on iPhone**, outdoors and indoors (`run-service`; `run-battery` has no iPhone twin). An iPhone keeps no app awake by a service: the plan says how, and asks Kd first if only the "Always" location does it. Ordinary; proved at the sitting.
