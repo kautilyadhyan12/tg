@@ -52,7 +52,7 @@ on:
         options: [everything, walk, line]
         default: everything
       iphone:
-        description: "Only this pretend iPhone: small, large, largest-text or duo (apps/mobile/walk/iphones.json). Empty: all; a line takes small."
+        description: "Only these pretend iPhones, by key and comma: small, large, largest-text, duo (apps/mobile/walk/iphones.json). Empty: all; a line takes one, small when empty."
         type: string
         default: ""
       key:
@@ -110,7 +110,7 @@ jobs:
           ONLY: ${{ inputs.what == 'line' && (inputs.iphone || 'small') || inputs.iphone }}
         run: |
           all=apps/mobile/walk/iphones.json
-          list=$(jq -c --arg only "$ONLY" 'map(select($only == "" or .key == $only))' "$all")
+          list=$(jq -c --arg only "$ONLY" '($only | split(",")) as $keys | map(select($only == "" or (.key as $k | any($keys[]; . == $k))))' "$all")
           if [ "$list" = "[]" ]; then echo "No pretend iPhone is called \"$ONLY\": $(jq -r 'map(.key) | join(", ")' "$all")."; exit 1; fi
           echo "list=$list" >> "$GITHUB_OUTPUT"
           jq -r '.[].shape' <<< "$list"
@@ -391,8 +391,11 @@ jobs:
           echo "EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Info.plist")" >> "$GITHUB_ENV"
           echo "$(cat "$PICS/iphone.txt"), $(xcrun simctl ui "$DEVICE" content_size)"
 
+      # Ended by its own limit, never the job's: a walk the job's limit cuts off leaves its pictures half written, and
+      # the Duo's could not be kept (run 48378751848). An owed iPhone's walk (iphones.json) is given less.
       - name: the walk
         if: env.LINE != 'true'
+        timeout-minutes: ${{ matrix.owed != '' && 25 || 40 }}
         run: node apps/mobile/walk/walk.mjs
 
       # The line (apps/mobile/walk/line.sh): a door for the one key handed in, then a relay address for 60 minutes at a

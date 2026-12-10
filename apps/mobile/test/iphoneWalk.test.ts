@@ -198,7 +198,8 @@ describe("what the walk keeps and talks to", () => {
   it("puts a keyboard away by its own return key and answers the iPhone's own question, before any tab or page is pressed", () => {
     const asks = code(text("apps", "mobile", "walk", "flows", "iphone-asks.yaml"));
     expect(asks).toContain('      visible: "Enable Dictation.*"\n    commands:\n      - tapOn: "Not Now"');
-    expect(asks).toContain('      visible: "Dictate"\n    commands:\n      - tapOn: "return"');
+    // Pressed only where the keyboard has a return key: the sign-in code's number pad has none (run 48378751848).
+    expect(asks).toContain('      visible: "return"\n    commands:\n      - tapOn: "return"');
     expect(code(text("apps", "mobile", "walk", "flows", "leave.yaml"))).toMatch(/---\n- runFlow: iphone-asks\.yaml\n- repeat:/);
     const search = code(text("apps", "mobile", "walk", "flows", "screens", "30-workout.yaml"));
     expect(search.indexOf("- runFlow: ../iphone-asks.yaml")).toBeGreaterThan(search.indexOf("takeScreenshot: 30-workout-search-keyboard"));
@@ -234,7 +235,11 @@ describe("what the walk keeps and talks to", () => {
     expect(iphones.find((iphone) => iphone.key === "duo")?.owed.startsWith("41b-ii: ")).toBe(true);
     expect(workflow).toContain("continue-on-error: ${{ matrix.owed != '' }}");
     expect(workflow).toContain("${{ matrix.owed != '' && ' (owed)' || '' }}");
-    expect(code(workflow)).toContain(`list=$(jq -c --arg only "$ONLY" 'map(select($only == "" or .key == $only))' "$all")`);
+    expect(code(workflow)).toContain(
+      `list=$(jq -c --arg only "$ONLY" '($only | split(",")) as $keys | map(select($only == "" or (.key as $k | any($keys[]; . == $k))))' "$all")`,
+    );
+    // The walk ends by its own limit, under the job's, so its pictures are always kept.
+    expect(walkJob).toContain("- name: the walk\n        if: env.LINE != 'true'\n        timeout-minutes: ${{ matrix.owed != '' && 25 || 40 }}\n");
   });
 
   it("walks when asked and at the merge, never at every push, while the built app's checks run at every phone change", () => {
