@@ -1,0 +1,18 @@
+# The iPhone walk, part 4: the five tabs and the pages each opens, as the walker who trains at Harbour Strength and saved
+# a workout yesterday (walk.mjs made both through the server). One part a screen, run in this order by one start of
+# Maestro: a part that fails is named and the next one still runs, from the tabs (../start.yaml).
+flows:
+  - "*"
+executionOrder:
+  continueOnFailure: true
+  flowsOrder:
+    - 20-dashboard
+    - 21-share
+    - 30-workout
+    - 31-my-workout
+    - 32-running
+    - 40-food
+    - 50-gym
+    - 52-gym-pages
+    - 60-me
+    - 61-me-pages

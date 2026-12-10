@@ -27,6 +27,8 @@ export function TabBar({
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
             accessibilityLabel={dot === undefined ? label : `${label}, ${dot}`}
+            // The iPhone walk presses a tab by this (apps/mobile/walk), never by a word the page may also show.
+            testID={`tab-${route.name}`}
             onPress={() => {
               const press = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
               if (!on && !press.defaultPrevented) navigation.navigate(route.name);

@@ -1,0 +1,12 @@
+# The Workout tab's Running.
+appId: ${APP_ID}
+---
+- runFlow: ../start.yaml
+- tapOn:
+    id: "tab-Workout"
+- waitForAnimationToEnd
+- tapOn: "Running"
+- waitForAnimationToEnd
+- takeScreenshot: 32-workout-running
+- scroll
+- takeScreenshot: 32-workout-running-lower

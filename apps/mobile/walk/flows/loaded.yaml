@@ -1,0 +1,15 @@
+# A page as a person waits for it: still filling, it is given time to finish; a box that could not load ("Some of your
+# numbers couldn’t load.") is asked again by its own Try again, as a person would press it. Pictured before that, a page
+# showed grey bars where its numbers were coming (the line, 2026-12-09: the busy Mac's server answered after the app's
+# 15 s).
+appId: ${APP_ID}
+---
+- waitForAnimationToEnd:
+    timeout: 15000
+- runFlow:
+    when:
+      visible: ".*couldn.t load.*"
+    commands:
+      - tapOn: "Try again"
+      - waitForAnimationToEnd:
+          timeout: 15000

@@ -111,6 +111,10 @@ export const IPHONE_ASKS = {
   NSBluetoothAlwaysUsageDescription: "KWAZO connects to your heart rate strap to show your heart rate during a run.",
 } as const;
 
+/** The other apps an iPhone may be asked about (41b-i): Instagram's story screen alone, so the Share page offers Add to
+ *  Instagram story only where Instagram is there to take it. An iPhone answers no about any app not listed here. */
+export const IPHONE_ASKS_ABOUT = ["instagram-stories"] as const;
+
 /** The KWAZO wizard (ROADMAP Stage 5 item 21g): every file the phone needs, and the night colour behind
  *  Android's icon shapes, so no edge can show whatever shape a phone maker cuts. */
 export const BRAND = {
@@ -236,7 +240,7 @@ function appConfig(build: Build): ExpoConfig {
       // The same id as Android's: a folder's copy's for the iPhone check, com.kwazo.app for the store's.
       bundleIdentifier: build.applicationId,
       icon: { light: BRAND.icon, dark: BRAND.icon, tinted: BRAND.iosTinted },
-      infoPlist: { ...IPHONE_ASKS },
+      infoPlist: { ...IPHONE_ASKS, LSApplicationQueriesSchemes: [...IPHONE_ASKS_ABOUT] },
     },
     android: {
       package: build.applicationId,

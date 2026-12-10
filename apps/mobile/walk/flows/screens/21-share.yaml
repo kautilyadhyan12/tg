@@ -1,0 +1,28 @@
+# Yesterday's workout, from the Dashboard's recent list (a row is read as one: its name, then what it holds), and its
+# Share page with both cards, each pictured only once it shows.
+appId: ${APP_ID}
+---
+- runFlow: ../start.yaml
+- tapOn:
+    id: "tab-Dashboard"
+- runFlow: ../loaded.yaml
+- scrollUntilVisible: { element: "Leg day.*", direction: DOWN, centerElement: true, timeout: 60000 }
+- tapOn: "Leg day.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Share Leg day"
+    timeout: 15000
+- takeScreenshot: 21-dashboard-leg-day
+- tapOn: "Share Leg day"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Share your workout"
+    timeout: 15000
+- takeScreenshot: 22-share-your-photo
+# The next card, by a thumb's swipe across the cards.
+- swipe:
+    start: "85%, 40%"
+    end: "15%, 40%"
+    duration: 400
+- waitForAnimationToEnd
+- takeScreenshot: 23-share-sticker

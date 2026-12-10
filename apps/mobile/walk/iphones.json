@@ -1,0 +1,34 @@
+[
+  {
+    "key": "small",
+    "shape": "a small iPhone",
+    "runner": "macos-26",
+    "devices": "iPhone SE (3rd generation)|iPhone 16e|iPhone 17e",
+    "text": "",
+    "owed": ""
+  },
+  {
+    "key": "large",
+    "shape": "a large iPhone",
+    "runner": "macos-26",
+    "devices": "iPhone 17 Pro Max",
+    "text": "",
+    "owed": ""
+  },
+  {
+    "key": "largest-text",
+    "shape": "the largest text",
+    "runner": "macos-26",
+    "devices": "iPhone 17",
+    "text": "accessibility-extra-extra-extra-large",
+    "owed": ""
+  },
+  {
+    "key": "duo",
+    "shape": "the iPhone Duo",
+    "runner": "xcode-27",
+    "devices": "iPhone Duo",
+    "text": "",
+    "owed": "41b-ii: on the opened Duo the walk's presses miss (run 48327224853: the month's wheel never turned, Lose left Keep chosen)"
+  }
+]

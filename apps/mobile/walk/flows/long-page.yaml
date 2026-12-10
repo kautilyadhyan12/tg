@@ -1,0 +1,35 @@
+# A long page of the walk: from the tabs (start.yaml) and its own tab (TAB), once the tab has loaded (loaded.yaml), opened
+# by its words (OPEN), pictured at its top and at each of four scrolls (NAME, NAME-2 to NAME-5), then left by its Back or
+# Close. Pictured only when it did open, shown by both: the opened page's own Back or Close is on the screen, which no tab
+# has, and a word of the tab under it (HIDES) is covered.
+appId: ${APP_ID}
+---
+- runFlow: start.yaml
+- tapOn:
+    id: ${'tab-' + TAB}
+- runFlow: loaded.yaml
+- tapOn:
+    text: ${OPEN}
+    optional: true
+- extendedWaitUntil:
+    visible: "Back|Close"
+    timeout: 15000
+    optional: true
+- runFlow:
+    when:
+      visible: "Back|Close"
+      notVisible: ${HIDES}
+    commands:
+      - takeScreenshot: ${NAME}
+      - scroll
+      - takeScreenshot: ${NAME + '-2'}
+      - scroll
+      - takeScreenshot: ${NAME + '-3'}
+      - scroll
+      - takeScreenshot: ${NAME + '-4'}
+      - scroll
+      - takeScreenshot: ${NAME + '-5'}
+      - tapOn:
+          text: "Back|Close"
+          optional: true
+      - waitForAnimationToEnd

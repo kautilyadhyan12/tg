@@ -1,0 +1,21 @@
+# The Workout tab's Exercises, with the training questions the first time it opens, and the keyboard over the page: the
+# search pressed, nothing typed.
+appId: ${APP_ID}
+---
+- runFlow: ../start.yaml
+- tapOn:
+    id: "tab-Workout"
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: "Your training"
+    file: ../training-asked.yaml
+- runFlow: { file: ../tab.yaml, env: { TAB: Workout, NAME: 30-workout-exercises } }
+- tapOn: "Search exercises"
+- extendedWaitUntil:
+    visible: "Dictate"
+    timeout: 10000
+    optional: true
+- takeScreenshot: 30-workout-search-keyboard
+# The keyboard is put away by its own return key, as a thumb does (Maestro's Enter pressed nothing there).
+- runFlow: ../iphone-asks.yaml

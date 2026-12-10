@@ -1,6 +1,6 @@
-// A share card straight into an Instagram story (ROADMAP Stage 5 39d): this app's Android code in `modules/instagram-story`.
-// There is none on an iPhone yet (Stage 5 item 41), nor in the tests, which hand in their own (test/screens/setup.js);
-// a phone without it is offered no Instagram story.
+// A share card straight into an Instagram story: this app's own code in `modules/instagram-story`, Android's (39d) and the
+// iPhone's (41b-i). None in the tests, which hand in their own (test/screens/setup.js); a phone without it is offered no
+// Instagram story.
 import { requireOptionalNativeModule } from "expo";
 
 export interface StoryPictures {

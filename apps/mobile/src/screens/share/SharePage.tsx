@@ -1,6 +1,6 @@
 // Share your run, your workout or your meal (ROADMAP Stage 5 39a, 39b and 39c; Kd's ninth drawing, `reviews/39-drawing/cards9.html`):
 // two cards to swipe, Your photo and Sticker (Kd: no Poster, and no card of a workout's every exercise); Change photo and
-// Edit card under them; Share, which opens the phone's own share list, Save to phone, and, on an Android phone with Instagram,
+// Edit card under them; Share, which opens the phone's own share list, Save to phone, and, on a phone with Instagram,
 // Add to Instagram story (39d), the card's words as a sticker in Instagram's own story screen. A photo is chosen from the phone's photos or taken with the app's own camera, never the phone's camera
 // app: on Kd's phone Android closed the app while it was open and the photo was lost (39a's click-through). The card is drawn on the phone and made into a picture there: nothing new goes to the server.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -101,7 +101,7 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
   const noun = shareKind ?? "run";
 
   const open = shareId !== null;
-  // Instagram's own story screen (39d): offered on an Android phone with Instagram, asked as the page opens.
+  // Instagram's own story screen (39d; the iPhone's, 41b-i): offered on a phone with Instagram, asked as the page opens.
   const storyOffered = useMemo(() => {
     if (!open) return false;
     try {
