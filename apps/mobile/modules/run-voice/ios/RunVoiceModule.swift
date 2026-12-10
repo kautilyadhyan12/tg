@@ -47,6 +47,9 @@ private final class RunVoice: NSObject, AVSpeechSynthesizerDelegate {
   private static let secondsPerLetter: TimeInterval = 0.070
   /// A line handed over ahead stops at a pause this soon after it began (`hush`).
   private static let lateSeconds: TimeInterval = 1.5
+  /// The music asked back this many more times, this far apart, when the phone first refuses.
+  private static let giveBackTries = 4
+  private static let giveBackAgain: TimeInterval = 0.25
 
   private var synthesizer: AVSpeechSynthesizer?
   /// The lines given to Apple's speech and not yet ended, by number. The music stays lowered while there are any.
@@ -168,12 +171,24 @@ private final class RunVoice: NSObject, AVSpeechSynthesizerDelegate {
     }
   }
 
-  /// The music back up, and the app's own sound setting as it was.
-  private func giveTheMusicBack() {
+  /// The music back up, and the app's own sound setting as it was. Apple's speech can hold the sound a moment after its
+  /// line ends, and the phone then refuses: asked again shortly, unless a new line has begun, so the music is never left
+  /// lowered.
+  private func giveTheMusicBack(tries: Int = 0) {
     guard let was = before else { return }
-    before = nil
     let session = AVAudioSession.sharedInstance()
-    try? session.setActive(false, options: .notifyOthersOnDeactivation)
+    do {
+      try session.setActive(false, options: .notifyOthersOnDeactivation)
+    } catch {
+      if tries < RunVoice.giveBackTries {
+        DispatchQueue.main.asyncAfter(deadline: .now() + RunVoice.giveBackAgain) { [weak self] in
+          guard let self, self.lines.isEmpty else { return }
+          self.giveTheMusicBack(tries: tries + 1)
+        }
+        return
+      }
+    }
+    before = nil
     try? session.setCategory(was.category, mode: was.mode, options: was.options)
   }
 
