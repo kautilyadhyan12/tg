@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import { Keyboard, Platform } from "react-native";
 import { App } from "../../src/App";
+import { DONE_SAYS } from "../../src/look/DoneBar";
 import type { Ask, AskInit } from "../../src/session/calls";
 import { RAVI, fakeServer, kept, memoryStore, profile, tokens, type Reply } from "../kit";
 
@@ -78,6 +80,58 @@ const log = async (typed: Record<string, string>) => {
   for (const [label, value] of Object.entries(typed)) await fireEvent.changeText(within(box).getByLabelText(label), value);
   await fireEvent.press(within(box).getByRole("button", { name: "Save" }));
 };
+
+// An iPhone's number keypad has no key that puts it away (ROADMAP Stage 5 item 41b-ii): the worst thing is a member typing
+// their weight left with the keypad over Save. Jest's phone is an iPhone unless a test says Android.
+describe("Log measurements on an iPhone: the keypad always closes", () => {
+  const barOf = (input: ReturnType<typeof screen.getByLabelText>) => {
+    const id: unknown = input.props.inputAccessoryViewID;
+    if (typeof id !== "string") throw new Error(`${String(input.props.accessibilityLabel)} has no Done bar`);
+    return within(screen.getByTestId(id));
+  };
+  /** Every box to type in on the sheet: each says what it is and in which unit ("Weight · lb", "Waist · in"). */
+  const typedBoxes = (box: ReturnType<typeof within>) => box.getAllByLabelText(/ · /).filter((el) => typeof el.props.onChangeText === "function");
+
+  it("the worst thing: a member typing their weight on an iPhone closes the keypad with Done over it, and Save sends 154 lb", async () => {
+    const dismiss = jest.spyOn(Keyboard, "dismiss");
+    const s = bodyServer("imperial");
+    await openBody(s);
+    await fireEvent.press(screen.getByRole("button", { name: "Log measurements" }));
+    const box = within(await screen.findByTestId("sheet"));
+    // Every box the sheet asks a number in has a Done of its own over its keypad, never only the weight's.
+    const inputs = typedBoxes(box);
+    expect(inputs.length).toBeGreaterThan(1);
+    for (const input of inputs) expect(barOf(input).getByRole("button", { name: DONE_SAYS })).toBeTruthy();
+    await fireEvent.changeText(box.getByLabelText("Weight · lb"), "154");
+    await fireEvent.press(barOf(box.getByLabelText("Weight · lb")).getByRole("button", { name: DONE_SAYS }));
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    // What was typed stays, and Save sends it once.
+    expect(box.getByLabelText("Weight · lb").props.value).toBe("154");
+    await fireEvent.press(box.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Measurements saved.")).toBeTruthy();
+    await waitFor(() => {
+      expect(s.posts).toHaveLength(1);
+    });
+    expect((s.posts[0] as { weightKg: number }).weightKg).toBe(69.85);
+    dismiss.mockRestore();
+  });
+
+  it("on Android, whose own back closes any keyboard, the boxes have no bar", async () => {
+    const was = Platform.OS;
+    Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
+    try {
+      await openBody(bodyServer("imperial"));
+      await fireEvent.press(screen.getByRole("button", { name: "Log measurements" }));
+      const box = within(await screen.findByTestId("sheet"));
+      const inputs = typedBoxes(box);
+      expect(inputs.length).toBeGreaterThan(1);
+      for (const input of inputs) expect(input.props.inputAccessoryViewID).toBeUndefined();
+      expect(screen.queryAllByTestId(/^done-bar-/)).toEqual([]);
+    } finally {
+      Object.defineProperty(Platform, "OS", { value: was, configurable: true });
+    }
+  });
+});
 
 describe("Progress → Body → Log measurements", () => {
   it("the worst thing: 154 lb and a 32 in waist typed by a member in pounds are sent as 69.85 kg and 81.28 cm, once, under the phone's own id", async () => {

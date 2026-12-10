@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { AppState } from "react-native";
+import { AppState, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import { gymChallengesResponseSchema, gymPostsResponseSchema, memberGymChallengeSchema } from "@app/shared";
 import { App } from "../../src/App";
 import { NO_ANSWER } from "../../src/screens/SignIn";
@@ -324,6 +324,24 @@ describe("the list", () => {
     const server = fakeServer(routes(IRON, listOf(IRON, [one], { checkingIn })));
     await openChallenges(server.ask, IRON);
     expect(within(await screen.findByTestId(`challenge-${C1}`)).getByText(line)).toBeTruthy();
+  });
+
+  // The list's Back stays where it is: scrolled past the picture, it sits on a bar with the page's name, as a challenge's
+  // own page does, never on the rows (41b-ii).
+  it("scrolled past its picture, the list's Back sits on a bar named Challenges, and still goes back", async () => {
+    const server = fakeServer(routes(IRON, listOf(IRON, [challenge(C1, "October Six")])));
+    await openChallenges(server.ask, IRON);
+    await screen.findByText("October Six");
+    const bar = () => screen.getByTestId("top-strip", { includeHiddenElements: true });
+    expect(StyleSheet.flatten(bar().props.style as StyleProp<ViewStyle>).opacity).toBe(0);
+    await fireEvent.scroll(screen.getByTestId("challenges-list"), { nativeEvent: { contentOffset: { y: 2000 }, contentSize: { height: 3000, width: 400 }, layoutMeasurement: { height: 800, width: 400 } } });
+    expect(StyleSheet.flatten(bar().props.style as StyleProp<ViewStyle>).opacity).toBe(1);
+    expect(within(bar()).getByText("Challenges", { includeHiddenElements: true })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Back" }));
+    await waitFor(() => {
+      expect(screen.queryByTestId("challenges-list")).toBeNull();
+    });
+    expect(await screen.findByLabelText(`Challenges at ${IRON.name}`)).toBeTruthy();
   });
 
   it("no challenges, and a place on no plan, each say so", async () => {

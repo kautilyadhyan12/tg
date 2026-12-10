@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
 import type { RunDistanceFrom, Units } from "@app/shared";
 import { colours, sizes } from "../../look/colours";
+import { useDoneBar } from "../../look/DoneBar";
 import { Icon } from "../../look/Icon";
 import { fonts, Txt } from "../../look/Txt";
 import { indoorFromWords, treadmillWords, typedMetres } from "./indoorWords";
@@ -32,6 +33,7 @@ export function TreadmillCard({ units, stepsM, movingS, taken, onTyped }: {
   onTyped: (metres: number | null) => void;
 }) {
   const [typed, setTyped] = useState("");
+  const done = useDoneBar("decimal-pad");
   const metres = typedMetres(typed, units);
   useEffect(() => {
     onTyped(metres);
@@ -58,7 +60,9 @@ export function TreadmillCard({ units, stepsM, movingS, taken, onTyped }: {
           maxLength={8}
           style={styles.input}
           selectionColor={colours.orange}
+          {...done.input}
         />
+        {done.bar}
         <Txt kind="body" colour="textSoft">
           {unitWord(units)}
         </Txt>

@@ -4,6 +4,7 @@ import { bodyMeasurementListResponseSchema, type BodyMeasurement } from "@app/sh
 import { Button } from "../../look/Button";
 import { Chip } from "../../look/Chip";
 import { colours, shadows } from "../../look/colours";
+import { useDoneBar } from "../../look/DoneBar";
 import { MOST_TEXT_GROWTH } from "../../look/sizing";
 import { Field } from "../../look/Field";
 import { Icon } from "../../look/Icon";
@@ -317,6 +318,7 @@ function LogSheet({ open, units, last, onClose, onSave }: {
 /** The weight, first and big as the drawing has it: its box glows while it is typed in, the last
  *  weight on its right. */
 function WeightBox({ unit, last, example, value, error, onChange }: { unit: string; last: string | null; example: string; value: string; error: string | null; onChange: (v: string) => void }) {
+  const done = useDoneBar("decimal-pad");
   const [on, setOn] = useState(false);
   return (
     <View style={styles.weightWrap}>
@@ -343,7 +345,9 @@ function WeightBox({ unit, last, example, value, error, onChange }: { unit: stri
                 setOn(false);
               }}
               style={styles.weightInput}
+              {...done.input}
             />
+            {done.bar}
             <Txt kind="small">{unit}</Txt>
           </View>
         </View>

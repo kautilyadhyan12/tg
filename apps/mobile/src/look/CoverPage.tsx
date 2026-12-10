@@ -6,6 +6,7 @@ import { colours, sizes } from "./colours";
 import { Icon } from "./Icon";
 import type { PictureName, WholeTopName } from "./pictures";
 import { PictureTop, WholePictureTop } from "./PictureTop";
+import { STRIP_THROTTLE, useTopStrip } from "./TopStrip";
 import { Txt } from "./Txt";
 
 interface CoverPageProps {
@@ -36,13 +37,23 @@ interface CoverPageProps {
   onSeenHeight?: (height: number) => void;
 }
 
+/** The ✕'s gap from the phone's clock, and from the bar's foot under it. */
+const CLOSE_GAP = 8;
+/** Room at the bar's end for a button across from the ✕ (a run's Share). */
+const ACTION_ROOM = 140;
+
 /** How near the foot, in points, a scroll asks for the next part. */
 const NEAR_END = 600;
 
-/** A page that opens over the tab for one task, closed by its ✕, its action held at the bottom. */
+/** A page that opens over the tab for one task, closed by its ✕, its action held at the bottom. A page with its own picture
+ *  runs under the phone's clock: scrolled, the page's own colour comes in behind the clock (`TopStrip`, 41b-ii). */
 export function CoverPage({ open, title, onClose, children, foot, action, picture, tall = 0.62, whole, fade, hero, pictureAction, onNearEnd, onSeenHeight }: CoverPageProps) {
   const insets = useSafeAreaInsets();
   const top = hero !== undefined || picture !== undefined || whole !== undefined;
+  // Scrolled, its ✕ (and a button across from it) sit on a bar of their own with the page's title, never on the boxes.
+  // Its title in the middle, as this page's own bar has it where there is no picture (41b-ii's round one, L4).
+  const side = Math.max(CLOSE_GAP + sizes.press + 12, pictureAction === undefined ? 0 : ACTION_ROOM);
+  const strip = useTopStrip({ above: CLOSE_GAP, under: CLOSE_GAP, title, align: "centre", left: side, right: side });
   return (
     <Modal visible={open} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <KeyboardAvoidingView accessibilityViewIsModal behavior="padding" style={styles.page}>
@@ -64,40 +75,37 @@ export function CoverPage({ open, title, onClose, children, foot, action, pictur
           keyboardShouldPersistTaps="handled"
           {...(onSeenHeight === undefined ? {} : { onLayout: (e: LayoutChangeEvent) => { onSeenHeight(e.nativeEvent.layout.height); } })}
           contentContainerStyle={[styles.body, top ? styles.underPicture : null]}
-          {...(onNearEnd === undefined
+          {...(onNearEnd === undefined && !top
             ? {}
             : {
-                scrollEventThrottle: 250,
+                scrollEventThrottle: top ? STRIP_THROTTLE : 250,
                 onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
                   const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
-                  if (layoutMeasurement.height + contentOffset.y >= contentSize.height - NEAR_END) onNearEnd();
+                  if (top) strip.scrolled(contentOffset.y);
+                  if (onNearEnd !== undefined && layoutMeasurement.height + contentOffset.y >= contentSize.height - NEAR_END) onNearEnd();
                 },
               })}
         >
-          {hero !== undefined ? (
-            <View style={styles.bleed}>{hero}</View>
-          ) : whole !== undefined ? (
-            <View style={styles.bleed}>
-              <WholePictureTop picture={whole} title={title} fade={fade} />
+          {/* The page's whole top, its own drawing or its picture, is what may run under the clock. */}
+          {top ? (
+            <View testID="cover-top" style={styles.bleed} onLayout={strip.measure}>
+              {hero !== undefined ? hero : whole !== undefined ? <WholePictureTop picture={whole} title={title} fade={fade} /> : picture === undefined ? null : <PictureTop picture={picture} tall={tall} title={title} fade={fade} />}
             </View>
-          ) : picture === undefined ? null : (
-            <View style={styles.bleed}>
-              <PictureTop picture={picture} tall={tall} title={title} fade={fade} />
-            </View>
-          )}
+          ) : null}
           {children}
         </ScrollView>
+        {top ? strip.strip : null}
         {!top ? null : (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Close"
             onPress={onClose}
-            style={[styles.close, styles.onPicture, { top: insets.top + 8 }]}
+            style={[styles.close, styles.onPicture, { top: insets.top + CLOSE_GAP }]}
           >
             <Icon name="x" size={20} />
           </Pressable>
         )}
-        {!top || pictureAction === undefined ? null : <View style={[styles.onPictureEnd, { top: insets.top + 8 }]}>{pictureAction}</View>}
+        {!top || pictureAction === undefined ? null : <View style={[styles.onPictureEnd, { top: insets.top + CLOSE_GAP }]}>{pictureAction}</View>}
         {foot === undefined ? null : <View style={[styles.foot, { paddingBottom: insets.bottom + 12 }]}>{foot}</View>}
       </KeyboardAvoidingView>
     </Modal>

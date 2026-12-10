@@ -53,3 +53,6 @@ bca880529367457339cd708059cd7943763d8953:apps/api/test/nutrition.labels.routes.t
 
 # The dummy password of the change-email re-check test, before its marker.
 065dadba87379392726dabe5270b5d46f9d7fcc0:apps/api/test/users.changeEmail.routes.test.ts:generic-api-key:773
+
+# The walk's picture of Log measurements' weight keypad, a file name read as a key (41b-ii, its round one's walk step).
+577b8850e1b08b3d6a6d586046c28a610ec18abc:apps/mobile/test/iphoneWalk.test.ts:generic-api-key:138

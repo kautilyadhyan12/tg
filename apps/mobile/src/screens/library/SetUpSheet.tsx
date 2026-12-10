@@ -4,6 +4,7 @@ import { Animated, Pressable, ScrollView, StyleSheet, TextInput, View } from "re
 import Svg, { Circle } from "react-native-svg";
 import { Button } from "../../look/Button";
 import { colours, sizes, type ColourName } from "../../look/colours";
+import { useDoneBar } from "../../look/DoneBar";
 import { useMotion } from "../../look/Motion";
 import { Sheet } from "../../look/Sheet";
 import { fonts, Txt } from "../../look/Txt";
@@ -286,6 +287,7 @@ interface WeightBoxProps {
 }
 
 function WeightBox({ grams, units, press, can, typing, wrong, onStart, onTyped, onFinish }: WeightBoxProps) {
+  const done = useDoneBar("decimal-pad", false, onFinish);
   const [n, unit] = grams === null ? ["None", ""] : weightParts(grams, units);
   const unitWord = units === "imperial" ? "lb" : "kg";
   const motion = useMotion();
@@ -339,6 +341,7 @@ function WeightBox({ grams, units, press, can, typing, wrong, onStart, onTyped, 
                 placeholderTextColor={colours.textFaint}
                 accessibilityLabel={`Weight in ${unitWord}`}
                 style={styles.plateInput}
+                {...done.input}
               />
             )}
             {grams === null && typing === null ? null : (
@@ -354,6 +357,7 @@ function WeightBox({ grams, units, press, can, typing, wrong, onStart, onTyped, 
           </Txt>
         )}
         <Button label={typing === null ? "Type a weight" : "Set weight"} kind="link" icon={typing === null ? "pen" : "check"} style={styles.underPlate} onPress={typing === null ? onStart : onFinish} />
+        {typing === null ? null : done.bar}
       </View>
       <Round field="weight" by={1} say="weight" press={press} can={can} />
     </View>

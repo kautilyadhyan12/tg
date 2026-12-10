@@ -5,9 +5,11 @@
 # Since 41b-i: the iPhone half of Instagram's story is checked by itself first, the built app is kept between runs while
 # nothing it is built from changes, and the walk (below) pictures every screen on four pretend iPhones at once.
 #
-# When each part runs. The checks of the built app: at every phone change. The walk, which takes about 40 minutes and on
-# whose Macs Maestro sometimes fails to start by itself: when asked by hand and once at the merge, never at every push,
-# so a change elsewhere is never made red by it. Asked by hand (Run workflow): `everything`, the checks and the walk;
+# When each part runs. The checks of the built app: at every phone change. The walk, which takes about 40 minutes on three
+# of the account's five Macs: when asked by hand, and at every merge to master but an iPhone job's (its branch's name
+# starts with 41), which walked on its branch before it merged (Kd, 2026-12-10, rulings/2026-12-10-41b-ii.md; decided by
+# apps/mobile/walk/afterMerge.mjs). Never at a pull request's push. It is asked for before each iPhone job merges, and on
+# master before any build goes to testers or to Apple. Asked by hand (Run workflow): `everything`, the checks and the walk;
 # `walk`, the walk alone, with the app already built; `line`, a line to one pretend iPhone that the terminal on the
 # laptop drives itself over SSH (apps/mobile/walk/line.sh), for putting the walk right a press at a time.
 #
@@ -64,7 +66,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: iphone-${{ github.event.pull_request.number || github.ref }}-${{ inputs.what || 'check' }}
+  # A newer start replaces an older one of its kind, its walk covering both. But an iPhone job's merge to master (the
+  # merged branch's name starts with 41) walks nothing (afterMerge.mjs), so it runs in a queue of its own, by its commit,
+  # and never stops another merge's walk still going (41b-ii's round one, H1). The message is only read here, never run.
+  group: iphone-${{ github.event.pull_request.number || (github.event_name == 'push' && contains(github.event.head_commit.message, format(' from {0}/41', github.repository_owner)) && github.sha) || github.ref }}-${{ inputs.what || 'check' }}
   cancel-in-progress: true
 
 jobs:
@@ -79,11 +84,22 @@ jobs:
       CHECKS: ${{ github.event_name != 'workflow_dispatch' || inputs.what == 'everything' }}
     outputs:
       iphones: ${{ steps.iphones.outputs.list }}
+      walk: ${{ steps.after.outputs.go }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
           persist-credentials: false
+
+      # Whether the walk comes after this run (apps/mobile/walk/afterMerge.mjs): the message is handed over as words, never
+      # pasted into the script.
+      - name: whether the walk comes after
+        id: after
+        env:
+          EVENT: ${{ github.event_name }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+          OWNER: ${{ github.repository_owner }}
+        run: node apps/mobile/walk/afterMerge.mjs
 
       # The worst thing Instagram's story could do on an iPhone (41b-i): leave a person's photo on the clipboard for other
       # apps or their Mac. The rules, compiled with the Mac's own Swift, no simulator (modules/instagram-story/check/ios).
@@ -244,10 +260,10 @@ jobs:
 
       # For the walk's four Macs, within this run only. A folder's copy for the simulator: no secret is in it.
       - name: hand the app to the walk
-        if: github.event_name != 'pull_request'
+        if: steps.after.outputs.go == 'true'
         run: ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/iphone-app.zip"
       - uses: actions/upload-artifact@v4
-        if: github.event_name != 'pull_request'
+        if: steps.after.outputs.go == 'true'
         with:
           name: iphone-app
           path: ${{ runner.temp }}/iphone-app.zip
@@ -259,7 +275,8 @@ jobs:
   walk:
     name: the ${{ inputs.what == 'line' && 'line to' || 'walk on' }} ${{ matrix.shape }}${{ matrix.owed != '' && ' (owed)' || '' }}
     needs: iphone
-    if: github.event_name != 'pull_request'
+    # When asked, and at a merge to master but an iPhone job's (Kd, 2026-12-10): the iphone job says which.
+    if: needs.iphone.outputs.walk == 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ inputs.what == 'line' && 200 || 50 }}
     # A pretend iPhone marked owed (iphones.json) is walked and pictured, and its job's name says what it waits for:

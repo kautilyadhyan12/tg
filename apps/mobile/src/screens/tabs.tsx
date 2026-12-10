@@ -22,6 +22,7 @@ import { useMyWorkout } from "./library/useLibrary";
 import { useIsFocused } from "@react-navigation/native";
 import { AnswersLine, useAskFirstContext } from "./askFirst";
 import { useSetupComing } from "./setupFirst";
+import { healthStoreName } from "../watch/healthName";
 
 // Each tab's page as the look draws it (docs/design/phone/pages). Its own picture runs edge to
 // edge from the top and into the page, never a box of its own, with the page's first words over it.
@@ -269,7 +270,7 @@ function SettingsLink() {
           <Badge icon="settings" />
           <View style={styles.grow}>
             <Txt kind="strong">Settings</Txt>
-            <Txt kind="small">Name, units, heart rate monitor, Google Health Connect, notifications, privacy and account</Txt>
+            <Txt kind="small">{`Name, units, heart rate monitor, ${healthStoreName()}, notifications, privacy and account`}</Txt>
           </View>
           <Icon name="go" size={18} colour="textFaint" />
         </Card>

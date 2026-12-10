@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import { AppState, Linking, type AppStateStatus } from "react-native";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import { AppState, Linking, Platform, type AppStateStatus } from "react-native";
 import { heartSums, runSums, saveRunRequestSchema, type SaveRunRequest } from "@app/shared";
 import { App } from "../../src/App";
 import { HeartMonitorSheet } from "../../src/heart/HeartMonitor";
@@ -490,7 +490,7 @@ describe("I connect my chest strap once, and my runs show my heart rate", () => 
     expect(await phoneRunFiles.read(`heart-monitor-${RAVI.id}.json`)).toBeNull();
   });
 
-  it("says what stands in the way: Bluetooth off, Nearby devices not allowed, a phone with none", async () => {
+  it("says what stands in the way: Bluetooth off, Nearby devices not allowed", async () => {
     const s = runServer();
     await openRunning(s);
     strap.radio = "off";
@@ -504,6 +504,29 @@ describe("I connect my chest strap once, and my runs show my heart rate", () => 
     strap.allowed = true;
     expect(await screen.findByText("Wear your strap, or turn on your watch's heart rate broadcast.", {}, { timeout: 3000 })).toBeTruthy();
     expect(strap.scans).toBe(1);
+  });
+
+  // An iPhone's connecting is built in 41e: until then the box says it is coming, never that the phone can't (41b-ii).
+  it("a phone with no Bluetooth for it: an iPhone says Coming soon, an Android phone that it can't connect", async () => {
+    strap.radio = "none";
+    await openRunning(runServer());
+    await fireEvent.press(screen.getByRole("button", { name: "Connect a heart rate monitor" }));
+    const box = within(await screen.findByTestId("sheet"));
+    expect(box.getByText("Coming soon.")).toBeTruthy();
+    expect(screen.queryByText("This phone can't connect to a heart rate monitor.")).toBeNull();
+    expect(strap.scans).toBe(0);
+    await screen.unmount();
+    const was = Platform.OS;
+    Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
+    try {
+      await openRunning(runServer());
+      await fireEvent.press(screen.getByRole("button", { name: "Connect a heart rate monitor" }));
+      const androidBox = within(await screen.findByTestId("sheet"));
+      expect(androidBox.getByText("This phone can't connect to a heart rate monitor.")).toBeTruthy();
+      expect(androidBox.queryByText("Coming soon.")).toBeNull();
+    } finally {
+      Object.defineProperty(Platform, "OS", { value: was, configurable: true });
+    }
   });
 
   it("a run shows the heart rate live, No signal (never 0) with none, and its average and highest after; Save sends the readings", async () => {

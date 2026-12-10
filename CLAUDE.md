@@ -632,8 +632,8 @@ checkouts of the one repository:
 |---|---|---|
 | Feature folder 1 | `D:\Projects\ai-home-gym` | items 10 to 21: getting into the app, and the member's gym |
 | Feature folder 2 | `D:\Projects\ai-home-gym-b` | items 30 to 38: the member's own day |
-| Exercise folder 1 | `D:\Projects\ai-home-gym-ex1` | items 50 to 55: the camera and the form rules |
-| Exercise folder 2 | `D:\Projects\ai-home-gym-ex2` | items 60 to 65: the Exercise Library and the Workout section |
+| Exercise folder 1 | `D:\Projects\ai-home-gym-ex1` | items 50 to 55: the camera and the form rules; of job 54's families, since 2026-12-10, 54l-ii, 54s, 54t and 54u |
+| Exercise folder 2 | `D:\Projects\ai-home-gym-ex2` | items 60 to 65: the Exercise Library and the Workout section; since 2026-12-10 job 54's families 54m to 54r first (`rulings/2026-12-10-exercise-split.md`) |
 
 Everything above holds between them: a terminal takes the first unticked job of ITS
 folder's list whose needs are met, jobs merge ONE at a time, and a second migration is

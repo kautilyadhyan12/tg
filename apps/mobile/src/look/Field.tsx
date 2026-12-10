@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, TextInput, View, type TextInputProps } from "react-native";
 import { colours, shadows, sizes } from "./colours";
+import { useDoneBar } from "./DoneBar";
 import { Icon, type IconName } from "./Icon";
 import { MOST_TEXT_GROWTH } from "./sizing";
 import { fonts, Txt } from "./Txt";
@@ -41,6 +42,8 @@ interface FieldProps {
 export function Field({ label, bare = false, value, onChange, placeholder, keyboard, fills, maxLength, spaced = false, ready = false, onDone, name = false, lines, disabled = false, icon, iconBare = false, light = false }: FieldProps) {
   const many = lines !== undefined && lines > 1;
   const [on, setOn] = useState(false);
+  // An iPhone's number keypad, and a box of several lines, has no key that puts the keyboard away (41b-ii).
+  const done = useDoneBar(keyboard, many, onDone);
   return (
     <View style={styles.field}>
       {bare ? null : (
@@ -79,8 +82,10 @@ export function Field({ label, bare = false, value, onChange, placeholder, keybo
           }}
           selectionColor={colours.orange}
           style={[styles.input, icon === undefined ? null : styles.inputBeside, light ? styles.lightInput : null, many ? [styles.manyInput, { minHeight: LINE * lines }] : null, spaced && value !== "" ? styles.spaced : null]}
+          {...done.input}
         />
       </View>
+      {done.bar}
     </View>
   );
 }
