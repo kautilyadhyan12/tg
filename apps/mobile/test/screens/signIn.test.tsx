@@ -483,7 +483,8 @@ describe("signing in by email code", () => {
     const small = screen.getAllByText(/./).filter((line) => !((drawn(line).fontSize ?? 0) >= 11));
     expect(small.map((line: Drawn) => line.props.children)).toEqual([]);
     const pressed = [...screen.getAllByRole("button"), screen.getByLabelText("6-digit code")];
-    expect(pressed).toHaveLength(4);
+    // Continue, Resend, Use a different email, the code, and on an iPhone the Done over its keypad (41b-ii).
+    expect(pressed.map((one) => one.props.accessibilityLabel as unknown)).toEqual(["Close the keyboard", "Continue", "Resend code in 60s", "Use a different email", "6-digit code"]);
     expect(pressed.map((one) => Number(drawn(one).height ?? 0)).filter((height) => height < 44)).toEqual([]);
   });
 });

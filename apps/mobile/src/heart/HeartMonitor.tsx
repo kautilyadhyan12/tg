@@ -4,7 +4,7 @@
 // one place (`monitor.ts`), on both. A monitor whose address changes is paired as it is saved (37f-ii-b).
 import { useEffect, useReducer, useRef, useState } from "react";
 import { heartFoundSchema, type HeartFound } from "@app/shared";
-import { AppState, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Button } from "../look/Button";
 import { colours, sizes } from "../look/colours";
 import { Icon } from "../look/Icon";
@@ -365,7 +365,8 @@ function BluetoothProblem({ state, doing }: { state: BluetoothState; doing: "fin
   const [blocked, setBlocked] = useState(false);
   if (state === "on") return null;
   if (state === "none") {
-    return <Txt kind="body">This phone can't connect to a heart rate monitor.</Txt>;
+    // An iPhone's connecting is built in 41e: until then it is coming, never a phone that can't (41b-ii).
+    return <Txt kind="body">{Platform.OS === "ios" ? "Coming soon." : "This phone can't connect to a heart rate monitor."}</Txt>;
   }
   if (state === "denied") {
     return (

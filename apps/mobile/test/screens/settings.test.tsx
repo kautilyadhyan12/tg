@@ -660,3 +660,15 @@ describe("Google Health Connect", () => {
     expect(screen.queryByRole("button", { name: `Set up ${HC}` })).toBeNull();
   });
 });
+
+// What the iPhone's pictures showed (ROADMAP Stage 5 item 41b-ii): an iPhone never names Android's Health Connect. Its own,
+// Apple Health, is read from item 41f; until then it is coming. Jest's phone is an iPhone, with no such code.
+describe("Settings on an iPhone", () => {
+  it("names Apple Health, coming soon, on the Me page and in Settings, and never Google Health Connect", async () => {
+    await openSettings(fakeServer(routes()).ask);
+    expect(screen.getByText("Name, units, heart rate monitor, Apple Health, notifications, privacy and account")).toBeTruthy();
+    expect(await screen.findByText("Apple Health")).toBeTruthy();
+    expect(screen.getAllByText("Coming soon").length).toBeGreaterThan(0);
+    expect(screen.queryAllByText(/Health Connect/)).toEqual([]);
+  });
+});

@@ -332,7 +332,9 @@ describe("a phone with no step counter code of this app's (an iPhone, a copy bui
     await openRunning(s);
     await pickIndoor();
     await fireEvent.press(screen.getByRole("button", { name: "Start run" }));
-    expect(await screen.findByText("This phone can't count steps. Type the treadmill's distance after Finish.")).toBeTruthy();
+    // Jest's phone is an iPhone, whose step counting 41c builds: it is coming, never a phone that can't (41b-ii).
+    expect(await screen.findByText("Step counting is coming soon. Type the treadmill's distance after Finish.")).toBeTruthy();
+    expect(screen.queryByText("This phone can't count steps. Type the treadmill's distance after Finish.")).toBeNull();
     expect(runNow()).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Start without steps" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Start now" }));
