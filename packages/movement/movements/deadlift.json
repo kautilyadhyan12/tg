@@ -1,0 +1,121 @@
+{
+  "format": 1,
+  "name": "deadlift",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, the whole body and the weight in the picture: side-on, half turned, or from the front.",
+  "drive": {
+    "measure": "shoulders height",
+    "toward": "lower",
+    "read": "either"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "most",
+        "measures": [
+          "left knee",
+          "right knee"
+        ]
+      },
+      "atLeast": 160,
+      "from": "Standing tall with soft knees: the straighter knee within 20 degrees of straight (the usual definition, read on the straighter knee as the lunge's is; not fitted). The Romanian deadlift's research files start standing tall, \"knees soft (slightly bent)\", and the kettlebell reference's first picture reads her far knee 147 and her near 167 (measured 2026-12-10)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 20,
+      "from": "Standing tall: the trunk within 20 degrees of upright (the usual definition; not fitted)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "left upper arm lean",
+          "right upper arm lean"
+        ]
+      },
+      "atMost": 45,
+      "seen": "when-seen",
+      "from": "Standing with the weight in the hands, the arms hanging: the upper arms nearer hanging than level (45 degrees, half way; not fitted). Kd's deadlifters stand so at 5 degrees in the middle; a kettlebell snatch stands with the bell overhead (142 to 164 degrees on the right arm) and a swing with it held out in front, so neither is ever ready (measured 2026-12-10)."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 0.3,
+      "seen": "always",
+      "short": "Go lower to count.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from 19 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 388 reps: a quarter of the way back towards standing from the shallowest rep (0.40; standing 0)."
+    },
+    {
+      "name": "trunk leans",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atLeast": 28,
+      "seen": "always",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from 19 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 388 reps: half way to the nearest rep of another movement, as filmed, that only this rule keeps out (13.47: movementCheck.ts `keptOut`), nearer than the usual room (41.45; standing 4.38)."
+    },
+    {
+      "name": "arms hang",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "left upper arm lean",
+          "right upper arm lean"
+        ]
+      },
+      "atMost": 43,
+      "seen": "when-seen",
+      "from": "Set by movement-check from 19 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 388 reps: beyond the furthest rep by half its distance from the middle rep (35.98; standing 5.42)."
+    },
+    {
+      "name": "arms straight",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "left elbow",
+          "right elbow"
+        ]
+      },
+      "atLeast": 114,
+      "seen": "when-seen",
+      "from": "Set by movement-check from 19 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 388 reps: beyond the furthest rep by half its distance from the middle rep (128.64; standing 168.07)."
+    },
+    {
+      "name": "hips stay up",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "hips height"
+        ]
+      },
+      "atLeast": 0.63,
+      "seen": "always",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from 19 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 388 reps: half way to the nearest rep of another movement, as filmed, that only this rule keeps out (0.56: movementCheck.ts `keptOut`), nearer than the usual room (0.70; standing 1.11)."
+    }
+  ]
+}

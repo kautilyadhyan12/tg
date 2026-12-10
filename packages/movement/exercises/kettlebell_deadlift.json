@@ -1,0 +1,76 @@
+{
+  "format": 1,
+  "id": "kettlebell_deadlift",
+  "version": 1,
+  "movement": "deadlift",
+  "research": "Kd's research file, \"Kettlebell Deadlift\" (his folder, Kettlebells/Kettlebell Deadlift), its nine common mistakes; its reference video, the one members are shown, is Kettlebell Deadlift.mp4, filmed side on (54l, 2026-12-10).",
+  "cue": {
+    "words": "Bell between your feet. Push your hips back with a flat back, then stand tall.",
+    "source": "Research file, \"Kettlebell Deadlift\", setup and execution: place the bell on the floor between your feet; push your hips back and bend your knees slightly, keeping your spine flat; stand tall with your hips and knees fully extended."
+  },
+  "mistakes": [
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file: \"Rounding the lower back: This is the biggest fault and puts the load on your spine.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+    },
+    {
+      "id": "knees_bend_too_much",
+      "name": "Bending the knees too much",
+      "source": "Research file: \"Squatting the lift: Dropping your hips low and bending your knees too much turns it into a squat. It should be a hip hinge, with your hips pushed back.\"",
+      "camera": "not checked",
+      "why": "Kd's people bend their knees at the bottom to 126 to 164 degrees on his Romanian deadlifts, 134 to 155 on his kettlebell deadlifts and 101 to 115 on his PVC snatch-grip deadlifts, proper reps by eye (measured 2026-12-10): no source gives where a hinge's knee bend becomes a squat (the PVC file's 15 to 30 degrees of bend is a usual range, which its own videos pass), so a line would mark proper reps."
+    },
+    {
+      "id": "weights_drift_away",
+      "name": "Letting the weight drift away from the legs",
+      "source": "Research file: \"Bell drifting away from your body: This puts the load on your lower back. Keep the bell close to your shins.\"",
+      "camera": "not checked",
+      "why": "The weight is not a body point: the camera sees the hands that hold it, and no video in Kd's folders shows it drifting away from the legs to set a line from; side on, how far in front of the feet the hands hang is not read yet."
+    },
+    {
+      "id": "jerks_start",
+      "name": "Jerking the weight up",
+      "source": "Research file: \"Jerking the bell off the floor: Create tension first, then drive up smoothly.\"",
+      "camera": "cannot see",
+      "why": "Taking the slack out before the pull is tension felt in the arms and the back, not a place of the body; the bar is not a body point, and a proper pull leaves the floor at its own speed."
+    },
+    {
+      "id": "leans_back_top",
+      "name": "Leaning back at the top",
+      "source": "Research file: \"Leaning back at the top: Over-arching your lower back strains the spine. Finish tall, with your glutes squeezed and your ribs down.\"",
+      "camera": "not checked",
+      "why": "The camera's lean of the trunk has no direction, so side on a lean back at the top reads as a lean forward (54k-ii); standing tall at the top, the trunk within 20 degrees of upright, is the movement's own, and the lower back's arch is not in what the pose model gives."
+    },
+    {
+      "id": "looking_up",
+      "name": "Looking up",
+      "source": "Research file: \"Looking up or craning your neck: Keep your head in line with your spine and look at the floor a few feet ahead.\"",
+      "camera": "cannot see",
+      "why": "No measure reads the head: the pose model's face points are not used for form, and the neck's line against the back is not in what it gives."
+    },
+    {
+      "id": "heels_lift",
+      "name": "Heels lifting",
+      "source": "Research file: \"Rising onto your toes: Keep your weight in your mid-foot and heels.\"",
+      "camera": "cannot see",
+      "why": "On proper squats the heel point alone reads up to 11.5 cm above where it stood, its toes down, from a phone on the floor, and up to 5.1 cm from hip height: a heel lifted less than that cannot be told from the pose model's own wander (measured 2026-11-22). At the bottom of a deadlift the weight's plates or bell often stand in front of the feet."
+    },
+    {
+      "id": "dropping_bell",
+      "name": "Dropping the bell on the way down",
+      "source": "Research file: \"Dropping the bell on the way down: Control the lowering phase, and set the bell down softly.\"",
+      "camera": "not checked",
+      "why": "The camera times a whole rep, not its way down alone, yet."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Going too heavy: A heavy bell that rounds your back misses the purpose of the exercise.\"",
+      "camera": "cannot see",
+      "why": "The camera sees the body, not the weight. What a weight too heavy does to the body is under its own name."
+    }
+  ]
+}

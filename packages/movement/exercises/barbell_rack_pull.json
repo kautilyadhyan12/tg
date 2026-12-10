@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "id": "barbell_rack_pull",
+  "version": 1,
+  "movement": "deadlift",
+  "research": "Kd's research file, \"Barbell Rack Pull\" (his folder, Straight barbell (standard or Olympic)/Barbell Rack Pull), its six common mistakes; its reference video, the one members are shown, is Barbell Rack Pull1.mp4, filmed by a hand from his front left and a little above (54l, 2026-12-10).",
+  "cue": {
+    "words": "Bar on the pins at knee height. Keep it against your thighs and stand tall.",
+    "source": "Research file, \"Barbell Rack Pull\", setup and execution: set the safety pins so the bar sits at your chosen height, knee height to start; keep the bar against your thighs; finish standing tall."
+  },
+  "mistakes": [
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file: \"Rounding the lower or upper back under heavy weight\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+    },
+    {
+      "id": "jerks_start",
+      "name": "Jerking the weight up",
+      "source": "Research file: \"Jerking the bar off the pins instead of tightening first\"",
+      "camera": "cannot see",
+      "why": "Taking the slack out before the pull is tension felt in the arms and the back, not a place of the body; the bar is not a body point, and a proper pull leaves the floor at its own speed."
+    },
+    {
+      "id": "hips_rise_first",
+      "name": "Hips rising before the chest",
+      "source": "Research file: \"Hips rising too fast, turning the lift into a stiff-leg deadlift\"",
+      "camera": "not checked",
+      "why": "No video in Kd's deadlift folders shows the hips rising before the chest, so no line is set from one; the squat's own reading of it, the chest's lean half way up against the bottom, set no line either (52b-ii-a)."
+    },
+    {
+      "id": "leans_back_top",
+      "name": "Leaning back at the top",
+      "source": "Research file: \"Leaning back at lockout\"",
+      "camera": "not checked",
+      "why": "The camera's lean of the trunk has no direction, so side on a lean back at the top reads as a lean forward (54k-ii); standing tall at the top, the trunk within 20 degrees of upright, is the movement's own, and the lower back's arch is not in what the pose model gives."
+    },
+    {
+      "id": "bar_drifts",
+      "name": "Bar drifting forward",
+      "source": "Research file: \"Letting the bar drift forward away from the legs\"",
+      "camera": "not checked",
+      "why": "The bar is not a body point: the camera sees the hands that hold it, and no video in Kd's deadlift folders shows a bar drifting away from the legs to set a line from; side on, how far in front of the feet the hands hang is not read yet."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Going too heavy, which shortens the range and hides weak points\"",
+      "camera": "cannot see",
+      "why": "The camera sees the body, not the weight. What a weight too heavy does to the body is under its own name."
+    }
+  ]
+}

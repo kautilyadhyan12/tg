@@ -1,0 +1,62 @@
+{
+  "format": 1,
+  "id": "conventional_barbell_deadlift",
+  "version": 1,
+  "movement": "deadlift",
+  "research": "Kd's research file, \"Conventional Barbell Deadlift\" (his folder, Straight barbell (standard or Olympic)/Conventional Barbell Deadlift), its seven common mistakes; its reference video, the one members are shown, is Conventional Barbell Deadlift.mp4, filmed side on (54l, 2026-12-10).",
+  "cue": {
+    "words": "Bar over the middle of your feet, back flat. Push the floor away and stand tall.",
+    "source": "Research file, \"Conventional Barbell Deadlift\", setup and execution: stand with the bar over the middle of your feet; keep your spine neutral; drive through your whole foot, thinking \"leg press the floor\"; stand tall with your hips and knees fully extended."
+  },
+  "mistakes": [
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file: \"Rounding the lower back: The biggest risk.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+    },
+    {
+      "id": "bar_far_from_shins",
+      "name": "Starting with the bar too far from the shins",
+      "source": "Research file: \"Bar too far from the shins: The bar drifts forward and strains the lower back. Start with it nearly touching your shins.\"",
+      "camera": "not checked",
+      "why": "The bar is not a body point, and the shins and the hands at the bottom lie close together on the picture side on; no video in Kd's folders starts with the bar far from the shins to set a line from."
+    },
+    {
+      "id": "hips_rise_first",
+      "name": "Hips rising before the chest",
+      "source": "Research file: \"Hips shooting up first: This turns the lift into a stiff-leg deadlift and overloads your back. Keep your hips and shoulders rising together.\"",
+      "camera": "not checked",
+      "why": "No video in Kd's deadlift folders shows the hips rising before the chest, so no line is set from one; the squat's own reading of it, the chest's lean half way up against the bottom, set no line either (52b-ii-a)."
+    },
+    {
+      "id": "jerks_start",
+      "name": "Jerking the weight up",
+      "source": "Research file: \"Jerking the bar off the floor: Take the slack out first and build tension before pulling.\"",
+      "camera": "cannot see",
+      "why": "Taking the slack out before the pull is tension felt in the arms and the back, not a place of the body; the bar is not a body point, and a proper pull leaves the floor at its own speed."
+    },
+    {
+      "id": "leans_back_top",
+      "name": "Leaning back at the top",
+      "source": "Research file: \"Hyperextending at the top: Leaning back at lockout stresses the spine. Finish by squeezing your glutes, not by arching.\"",
+      "camera": "not checked",
+      "why": "The camera's lean of the trunk has no direction, so side on a lean back at the top reads as a lean forward (54k-ii); standing tall at the top, the trunk within 20 degrees of upright, is the movement's own, and the lower back's arch is not in what the pose model gives."
+    },
+    {
+      "id": "looking_up",
+      "name": "Looking up",
+      "source": "Research file: \"Looking up: Keep your neck neutral, with your gaze on the floor a few feet ahead.\"",
+      "camera": "cannot see",
+      "why": "No measure reads the head: the pose model's face points are not used for form, and the neck's line against the back is not in what it gives."
+    },
+    {
+      "id": "bar_drifts",
+      "name": "Bar drifting forward",
+      "source": "Research file: \"Letting the bar drift forward mid-pull: Think about dragging it up your legs.\"",
+      "camera": "not checked",
+      "why": "The bar is not a body point: the camera sees the hands that hold it, and no video in Kd's deadlift folders shows a bar drifting away from the legs to set a line from; side on, how far in front of the feet the hands hang is not read yet."
+    }
+  ]
+}

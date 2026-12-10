@@ -5,13 +5,18 @@ import barbellHipThrustCamera from "@app/movement/exercises/barbell_hip_thrust.j
 import barbellFrontSquatCamera from "@app/movement/exercises/barbell_front_squat.json";
 import barbellOverheadPressCamera from "@app/movement/exercises/barbell_overhead_press.json";
 import barbellOverheadSquatCamera from "@app/movement/exercises/barbell_overhead_squat.json";
+import barbellRackPullCamera from "@app/movement/exercises/barbell_rack_pull.json";
+import barbellRomanianDeadliftCamera from "@app/movement/exercises/barbell_romanian_deadlift.json";
 import zercherSquatCamera from "@app/movement/exercises/barbell_zercher_squat.json";
 import calfRaiseCamera from "@app/movement/exercises/calf_raise.json";
+import conventionalDeadliftCamera from "@app/movement/exercises/conventional_barbell_deadlift.json";
 import declineSitUpCamera from "@app/movement/exercises/decline_sit_up.json";
 import dumbbellHipThrustCamera from "@app/movement/exercises/dumbbell_hip_thrust.json";
 import dumbbellReverseLungeCamera from "@app/movement/exercises/dumbbell_reverse_lunge.json";
+import dumbbellRomanianDeadliftCamera from "@app/movement/exercises/dumbbell_romanian_deadlift.json";
 import dumbbellShoulderPressCamera from "@app/movement/exercises/dumbbell_shoulder_press.json";
 import dumbbellStepUpCamera from "@app/movement/exercises/dumbbell_step_up.json";
+import kettlebellDeadliftCamera from "@app/movement/exercises/kettlebell_deadlift.json";
 import kettlebellForwardLungeCamera from "@app/movement/exercises/kettlebell_forward_lunge.json";
 import kettlebellFrontSquatCamera from "@app/movement/exercises/kettlebell_front_squat.json";
 import kettlebellGobletCamera from "@app/movement/exercises/kettlebell_goblet_squat.json";
@@ -19,6 +24,7 @@ import kettlebellOverheadPressCamera from "@app/movement/exercises/kettlebell_ov
 import prisonerSquatCamera from "@app/movement/exercises/prisoner_squat.json";
 import pvcFrontSquatCamera from "@app/movement/exercises/pvc_front_squat.json";
 import pvcOverheadSquatCamera from "@app/movement/exercises/pvc_overhead_squat.json";
+import pvcSnatchGripDeadliftCamera from "@app/movement/exercises/pvc_snatch_grip_deadlift.json";
 import smithHipThrustCamera from "@app/movement/exercises/smith_machine_hip_thrust.json";
 import smithSplitSquatCamera from "@app/movement/exercises/smith_machine_split_squat.json";
 import smithSquatCamera from "@app/movement/exercises/smith_machine_squat.json";
@@ -27,6 +33,7 @@ import squatCamera from "@app/movement/exercises/squat.json";
 import squatJackCamera from "@app/movement/exercises/squat_jack.json";
 import squatJumpCamera from "@app/movement/exercises/squat_jump.json";
 import dumbbellCalfRaiseCamera from "@app/movement/exercises/standing_dumbbell_calf_raise.json";
+import sumoDeadliftCamera from "@app/movement/exercises/sumo_barbell_deadlift.json";
 import sumoSquatCamera from "@app/movement/exercises/sumo_squat.json";
 import plateLungeCamera from "@app/movement/exercises/weight_plate_forward_lunge.json";
 import plateFrontRaiseCamera from "@app/movement/exercises/weight_plate_front_raise.json";
@@ -34,6 +41,7 @@ import plateGobletCamera from "@app/movement/exercises/weight_plate_goblet_squat
 import plateOverheadPressCamera from "@app/movement/exercises/weight_plate_overhead_press.json";
 import plateSitUpCamera from "@app/movement/exercises/weight_plate_sit_up.json";
 import calfRaise from "@app/movement/movements/calf-raise.json";
+import deadlift from "@app/movement/movements/deadlift.json";
 import frontRaise from "@app/movement/movements/front-raise.json";
 import hipThrust from "@app/movement/movements/hip-thrust.json";
 import lSit from "@app/movement/movements/l-sit.json";
@@ -140,6 +148,15 @@ const dumbbellStepUpWithCamera = withCamera(stepUp, dumbbellStepUpCamera);
 const barbellHipThrustWithCamera = withCamera(hipThrust, barbellHipThrustCamera);
 const dumbbellHipThrustWithCamera = withCamera(hipThrust, dumbbellHipThrustCamera);
 const declineSitUpWithCamera = withCamera(sitUp, declineSitUpCamera);
+// The deadlifts and the Romanian deadlifts (54l), a movement of their own: from standing tall, the shoulders sink as the
+// trunk bends forward at the hips, the arms hanging, and back up. None checks a mistake yet, so the camera counts them only.
+const conventionalDeadliftWithCamera = withCamera(deadlift, conventionalDeadliftCamera);
+const sumoDeadliftWithCamera = withCamera(deadlift, sumoDeadliftCamera);
+const kettlebellDeadliftWithCamera = withCamera(deadlift, kettlebellDeadliftCamera);
+const rackPullWithCamera = withCamera(deadlift, barbellRackPullCamera);
+const pvcSnatchGripDeadliftWithCamera = withCamera(deadlift, pvcSnatchGripDeadliftCamera);
+const barbellRomanianDeadliftWithCamera = withCamera(deadlift, barbellRomanianDeadliftCamera);
+const dumbbellRomanianDeadliftWithCamera = withCamera(deadlift, dumbbellRomanianDeadliftCamera);
 
 export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "squat", name: "Squat", ...squatWithCamera, libraryId: "squat", picture: "squat", measuredIn: "reps", target: 10 },
@@ -180,6 +197,13 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "smith-calf-raise", name: "Smith Machine Standing Calf Raise", ...smithCalfRaiseWithCamera, libraryId: "smith_machine_standing_calf_raise", picture: null, measuredIn: "reps", target: 10 },
   { key: "calf-raise", name: "Calf Raise", ...calfRaiseWithCamera, libraryId: "calf_raise", picture: null, measuredIn: "reps", target: 10 },
   { key: "dumbbell-calf-raise", name: "Standing Dumbbell Calf Raise", ...dumbbellCalfRaiseWithCamera, libraryId: "standing_dumbbell_calf_raise", picture: null, measuredIn: "reps", target: 10 },
+  { key: "conventional-deadlift", name: "Conventional Barbell Deadlift", ...conventionalDeadliftWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "sumo-deadlift", name: "Sumo Barbell Deadlift", ...sumoDeadliftWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "kettlebell-deadlift", name: "Kettlebell Deadlift", ...kettlebellDeadliftWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "rack-pull", name: "Barbell Rack Pull", ...rackPullWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "pvc-snatch-grip-deadlift", name: "PVC Snatch-Grip Deadlift", ...pvcSnatchGripDeadliftWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "barbell-romanian-deadlift", name: "Barbell Romanian Deadlift", ...barbellRomanianDeadliftWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "dumbbell-romanian-deadlift", name: "Dumbbell Romanian Deadlift", ...dumbbellRomanianDeadliftWithCamera, libraryId: "dumbbell_romanian_deadlift", picture: null, measuredIn: "reps", target: 10 },
   { key: "l-sit", name: "L-sit", counts: counted(lSit), camera: null, libraryId: null, picture: null, measuredIn: "time", target: 20 },
 ];
 

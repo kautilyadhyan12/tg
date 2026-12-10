@@ -1,0 +1,97 @@
+{
+  "format": 1,
+  "id": "sumo_barbell_deadlift",
+  "version": 1,
+  "movement": "deadlift",
+  "research": "Kd's research file, \"Sumo Barbell Deadlift\" (his folder, crossfit/Sumo Barbell Deadlift), its twelve common mistakes; its reference video, the one members are shown, is Sumo Barbell Deadlift2.mp4, filmed half turned (54l, 2026-12-10).",
+  "cue": {
+    "words": "Wide stance, toes turned out, hands inside your knees. Push your knees out and stand tall.",
+    "source": "Research file, \"Sumo Barbell Deadlift\", setup and the pull: take a wide stance with the toes turned out about 30 to 45 degrees; grip just inside your knees; push the floor apart, driving your knees out over your toes; finish standing tall."
+  },
+  "mistakes": [
+    {
+      "id": "hips_rise_first",
+      "name": "Hips rising before the chest",
+      "source": "Research file: \"Hips shoot up first: the hips rise faster than the shoulders, turning it into a stiff-leg pull that overloads the lower back.\"",
+      "camera": "not checked",
+      "why": "No video in Kd's deadlift folders shows the hips rising before the chest, so no line is set from one; the squat's own reading of it, the chest's lean half way up against the bottom, set no line either (52b-ii-a)."
+    },
+    {
+      "id": "knees_cave_in",
+      "name": "Knees caving inward",
+      "source": "Research file: \"Knees cave inward: stresses the knees and wastes force. Fix: actively push the knees out over your toes.\"",
+      "camera": "not checked",
+      "why": "Read only facing the phone, as the squat's is; no video in Kd's folders shows a sumo deadlift's knees caving in, and the deadlift's own line is not set from its people yet, the squat's being set from squats."
+    },
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file: \"Rounded lower or upper back: spine flexion under load is a major injury risk.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+    },
+    {
+      "id": "bar_drifts",
+      "name": "Bar drifting forward",
+      "source": "Research file: \"Bar drifts away from the body: makes the lift harder and strains the back.\"",
+      "camera": "not checked",
+      "why": "The bar is not a body point: the camera sees the hands that hold it, and no video in Kd's deadlift folders shows a bar drifting away from the legs to set a line from; side on, how far in front of the feet the hands hang is not read yet."
+    },
+    {
+      "id": "hips_too_low",
+      "name": "Hips too low at the start",
+      "source": "Research file: \"Hips too low (squatting the deadlift): wastes energy and the bar gets stuck at the knees.\"",
+      "camera": "not checked",
+      "why": "Where the hips sit at the start is the bottom of each pull, which the camera reads; but the research file gives only \"above the knees but lower than in a conventional deadlift\", and no video in Kd's folders starts with the hips too low to set a line from."
+    },
+    {
+      "id": "hips_too_high",
+      "name": "Hips too high at the start",
+      "source": "Research file: \"Hips too high: the lift turns into a conventional deadlift or stiff-leg pull.\"",
+      "camera": "not checked",
+      "why": "Where the hips sit at the start is the bottom of each pull, which the camera reads; but the research file gives only \"above the knees but lower than in a conventional deadlift\", and no video in Kd's folders starts with the hips too high to set a line from."
+    },
+    {
+      "id": "stance_width",
+      "name": "Feet too narrow or too wide",
+      "source": "Research file: \"Stance too wide or too narrow: a too-wide stance limits leg drive; a too-narrow stance blocks the hips.\"",
+      "camera": "not checked",
+      "why": "The research file says the right width varies with the person (\"pick the one where you feel strong\"), so it gives no line to check."
+    },
+    {
+      "id": "toes_forward",
+      "name": "Toes pointing straight ahead",
+      "source": "Research file: \"Toes not turned out enough: knees can't track out, so the hips don't open.\"",
+      "camera": "cannot see",
+      "why": "The toes' turn-out is the line from the heel to the toes along the floor: facing the phone it points at the camera and shows a few centimetres on the picture, where the pose model's own foot points wander up to 5.1 cm from hip height (measured 2026-11-22)."
+    },
+    {
+      "id": "heels_lift",
+      "name": "Heels lifting",
+      "source": "Research file: \"Heels lifting or weight on the toes: reduces stability. Fix: keep weight on the whole foot, mid-foot to heel.\"",
+      "camera": "cannot see",
+      "why": "On proper squats the heel point alone reads up to 11.5 cm above where it stood, its toes down, from a phone on the floor, and up to 5.1 cm from hip height: a heel lifted less than that cannot be told from the pose model's own wander (measured 2026-11-22). At the bottom of a deadlift the weight's plates or bell often stand in front of the feet."
+    },
+    {
+      "id": "jerks_start",
+      "name": "Jerking the weight up",
+      "source": "Research file: \"Jerking the bar off the floor: causes a loose start and risks injury. Fix: pull the slack out first, build tension, then pull smoothly.\"",
+      "camera": "cannot see",
+      "why": "Taking the slack out before the pull is tension felt in the arms and the back, not a place of the body; the bar is not a body point, and a proper pull leaves the floor at its own speed."
+    },
+    {
+      "id": "leans_back_top",
+      "name": "Leaning back at the top",
+      "source": "Research file: \"Hyperextending at lockout: leaning back stresses the lumbar spine. Fix: finish with a glute squeeze and a vertical torso.\"",
+      "camera": "not checked",
+      "why": "The camera's lean of the trunk has no direction, so side on a lean back at the top reads as a lean forward (54k-ii); standing tall at the top, the trunk within 20 degrees of upright, is the movement's own, and the lower back's arch is not in what the pose model gives."
+    },
+    {
+      "id": "upper_back_rounds",
+      "name": "Rounding the upper back",
+      "source": "Research file: \"Losing upper-back tightness: the shoulders roll forward and the bar drifts. Fix: keep your lats engaged and your chest proud throughout.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine, only the shoulders and the hips: a rounded upper back moves no point it gives apart from the trunk's own lean, which a deadlift leans by design."
+    }
+  ]
+}

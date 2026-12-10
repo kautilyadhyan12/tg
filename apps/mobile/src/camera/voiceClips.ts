@@ -1,5 +1,5 @@
 // Made by voice-cut (packages/movement/scripts/voice-cut.ts) from the coach's lines (packages/movement/voice/lines.json,
-// version 14) and Kd's recording, every clip read back saying its own words: never edited by hand.
+// version 15) and Kd's recording, every clip read back saying its own words: never edited by hand.
 import clip_go_lower_1 from "../../assets/voice/go_lower_1.m4a";
 import clip_go_lower_2 from "../../assets/voice/go_lower_2.m4a";
 import clip_go_lower_3 from "../../assets/voice/go_lower_3.m4a";
@@ -56,6 +56,13 @@ import clip_how_dumbbell_step_up_1 from "../../assets/voice/how_dumbbell_step_up
 import clip_how_barbell_hip_thrust_1 from "../../assets/voice/how_barbell_hip_thrust_1.m4a";
 import clip_how_dumbbell_hip_thrust_1 from "../../assets/voice/how_dumbbell_hip_thrust_1.m4a";
 import clip_how_decline_sit_up_1 from "../../assets/voice/how_decline_sit_up_1.m4a";
+import clip_how_conventional_deadlift_1 from "../../assets/voice/how_conventional_deadlift_1.m4a";
+import clip_how_sumo_deadlift_1 from "../../assets/voice/how_sumo_deadlift_1.m4a";
+import clip_how_kettlebell_deadlift_1 from "../../assets/voice/how_kettlebell_deadlift_1.m4a";
+import clip_how_rack_pull_1 from "../../assets/voice/how_rack_pull_1.m4a";
+import clip_how_pvc_snatch_grip_deadlift_1 from "../../assets/voice/how_pvc_snatch_grip_deadlift_1.m4a";
+import clip_how_barbell_romanian_deadlift_1 from "../../assets/voice/how_barbell_romanian_deadlift_1.m4a";
+import clip_how_dumbbell_romanian_deadlift_1 from "../../assets/voice/how_dumbbell_romanian_deadlift_1.m4a";
 import clip_knees_out_1 from "../../assets/voice/knees_out_1.m4a";
 import clip_knees_out_2 from "../../assets/voice/knees_out_2.m4a";
 import clip_knees_out_3 from "../../assets/voice/knees_out_3.m4a";
@@ -94,7 +101,7 @@ import clip_workout_complete_1 from "../../assets/voice/workout_complete_1.m4a";
 import clip_workout_complete_2 from "../../assets/voice/workout_complete_2.m4a";
 
 /** The lines file's version the clips were recorded for. */
-export const VOICE_CLIPS_VERSION = 14;
+export const VOICE_CLIPS_VERSION = 15;
 
 /** Each line's clips, one a wording, in the line's own order, by the line's id. */
 export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
@@ -142,6 +149,13 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   how_barbell_hip_thrust: [clip_how_barbell_hip_thrust_1],
   how_dumbbell_hip_thrust: [clip_how_dumbbell_hip_thrust_1],
   how_decline_sit_up: [clip_how_decline_sit_up_1],
+  how_conventional_deadlift: [clip_how_conventional_deadlift_1],
+  how_sumo_deadlift: [clip_how_sumo_deadlift_1],
+  how_kettlebell_deadlift: [clip_how_kettlebell_deadlift_1],
+  how_rack_pull: [clip_how_rack_pull_1],
+  how_pvc_snatch_grip_deadlift: [clip_how_pvc_snatch_grip_deadlift_1],
+  how_barbell_romanian_deadlift: [clip_how_barbell_romanian_deadlift_1],
+  how_dumbbell_romanian_deadlift: [clip_how_dumbbell_romanian_deadlift_1],
   knees_out: [clip_knees_out_1, clip_knees_out_2, clip_knees_out_3],
   halfway: [clip_halfway_1, clip_halfway_2],
   two_more: [clip_two_more_1, clip_two_more_2],

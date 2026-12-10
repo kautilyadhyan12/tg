@@ -3687,6 +3687,63 @@ back, bouncing, the breath, rushing and the arms: the camera counts the three an
 from straight in front, 54h's untried place, is in none of Kd's folders (none added since 2026-12-04): still untried. Try the camera has
 the three.
 
+**As built, the deadlifts (54l-i, 2026-12-10; `rulings/2026-12-10-54l-i.md`).** Kd's five deadlift folders and his two Romanian
+deadlift folders, seven exercises on one movement of their own (`movements/deadlift.json`), each a camera file of its research
+file's every mistake with its how-to (voice lines version 15, Kd's recording): the Conventional Barbell Deadlift, the Sumo
+Barbell Deadlift, the Kettlebell Deadlift, the Barbell Rack Pull, the PVC Snatch-Grip Deadlift, the Barbell Romanian Deadlift
+and the Dumbbell Romanian Deadlift. **One movement, measured first:** at the deepest moment of each rep his kettlebell
+deadlifts bend the knees to 134 to 155 degrees and his Romanian deadlifts to 126 to 164, his conventional deadlifts to 79 to
+139, his PVC snatch-grip deadlifts to 101 to 115 and his sumo deadlifts to 89 to 154, so no knee line parts them, and by Kd's
+rule (one movement, one job, 54i) the two Romanian deadlift folders came in from 54l-ii; the good morning (the hands stay at
+the shoulders) and the 45-degree hip extension (on a bench) stay there. **The videos:** 21, 13 kept before as other movements'
+and 8 measured (the five sumo deadlifts, the second PVC and the second rack pull), each counted by eye from pictures three a
+second and drawn with the model's points, the one lifter followed in every picture. A video that begins at the bottom, the
+weight on the floor, is played from where the person first stands, as a live set begins; the kettlebell deadlift that flashes
+white in the middle of a rep is two sets; the PVC snatch-grip deadlift is played to its end screen, the rack pull's reference
+from 3.1 to 8.1 s, where its hand-held camera only drifts. Two barbell Romanian deadlifts whose camera slides 10 to 11 cm a
+second are reported, never judged (the barbell Romanian deadlift's reference among them, which holds no whole rep: Barbell
+Romanian Deadlift2, half turned, is proven in its place). Judged: 20 sets of 19 people, 39 reps.
+- **The drive is the shoulders' height falling** (`drive.read` "either", as the press's): from the front a trunk leaning
+  towards the phone shows on the picture upright and shorter, and its lean is refused there (a woman's PVC deadlift facing the
+  phone, the picture's lean given up from 46 degrees in 3D), so a rep driven by the trunk's lean never began; the shoulders'
+  height is read on the picture from every side until deep in the hinge. **Standing ready:** the straighter knee within 20
+  degrees of straight (the Romanian deadlifts' research files start standing with soft knees, and the kettlebell reference's
+  first picture reads her far knee 147 and her near 167), the trunk within 20 of upright, and the arms nearer hanging than level
+  where the camera sees them (45 degrees): a kettlebell snatch stands with the bell overhead (142 to 164) and a swing holds it
+  out in front, so neither is ever ready.
+- **The rules,** set by `movement-check` from the 19 people as filmed and under the replays that set numbers (388 reps), each
+  person left out in turn: depth, the shoulders sunk at least 0.30 of a leg (the shallowest rep 0.40: the rack pull filmed facing
+  the phone), told "Go lower to count." from three quarters of it; and four match rules, another movement with no word when
+  broken: "trunk leans" at least 28 degrees at the bottom (a squat with the arms hanging), "arms hang" at most 43 degrees over
+  the rep and "arms straight" at least 114 (a swing, a row, every squat Kd's folders hold, a good morning), both read where the
+  camera sees the arms (a barbell's plate stands in front of them side on), and "hips stay up" at least 0.63 of a leg at the
+  bottom (sitting down).
+- **Tried and not kept, each measured:** the trunk's lean as the drive (from the front no rep began); "hips bend more than the
+  knees" (a sumo deadlift facing the phone reads its knees and hips 15 to 17 degrees apart, as a squat does, and with him left
+  out his pulls counted 0); the feet staying down and in place (at the bottom of a pull the plates or the bell stand in front of
+  the feet: a conventional deadlift's feet read 10 to 12 cm lifted and a facing sumo woman's 49 to 53 cm moved, and
+  without either rule no other movement counts); a pace rule (a kettlebell snatch's hinge, filmed farther, lasts 0.87 s, and a line
+  set from the people at 0.9 s refused a facing sumo pull at 8 pictures a second and the PVC man's pull done faster with him left out).
+- **Measured:** every judged set counts by eye as filmed, with each person left out, under every replay that must hold (a
+  passer-by hides at most the rep it covers) and from a phone on the floor (shown), nothing marked and the coach saying only the
+  count; each reference exact under every held replay and from the floor, but the rack pull's one rep in its part played, which
+  the passer-by between reps hides, silently; every other video Kd's folders hold counts 0 under the deadlift and is told
+  nothing, as filmed and under every held replay, with every set of numbers; every other movement counts 0 and says nothing on
+  all 21 deadlift videos as filmed. The small model's gap (shown, the app does not use it) loses 5 of 39. The squat, the closest
+  movement, counts none of the sumo deadlifts. **The lock and the turn:** the deadlift's sets stay inside the lock's room (0.41 m
+  and 1.14 times at most against 0.95 and 1.35) and are held inside it, never widening it; a half-turned man's standing between
+  his Romanian deadlifts reads 35.8 degrees from his first, inside the turn's 50, and set from it the turn would be 55, so the
+  deadlift is held inside the turn too, as the calf raise is (54h). **What the camera does not check** (each on its page, with
+  why): every mistake of the seven files (57 in all), so the camera counts the seven and coaches none yet: the back's shape and
+  the head (no point on the spine, no measure of the head), the bar or bell drifting (not a body point; no video shows it), the
+  hips rising first and too low or too high at the start (no video shows them), bending the knees too much (Kd's proper reps bend
+  them 101 to 164 degrees, his PVC videos past the PVC file's own range), leaning back at the top (the trunk's lean has no
+  direction, 54k-ii), jerking the weight up, the stance, the toes, the heels, the grip, the elbows short of 114, shrugging, soft or
+  locked knees, rushing and the weight. **Limits, in plain sight:** with the arms hidden all through, the two arm rules decide
+  nothing, so a half squat leaning past 28 degrees, the hips above 0.63 of a leg, would count; the two moving-camera Romanian
+  deadlifts are no longer judged under any movement. Try the camera has the seven; the Library's Dumbbell Romanian Deadlift opens
+  its camera file, and its page shows that file's seven mistakes, in its order (§13.3's one list).
+
 ### 12.6 The coach's voice (added to §11.8)
 
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say
@@ -3782,8 +3839,8 @@ measurement, never read from this table.
 | 54k-ii | The overhead press's | Barbell Overhead Press (2) · Barbell Strict Shoulder Press (5) · Kettlebell Overhead Press (3) · Dumbbell Shoulder Press standing (4) · Dumbbell Strict Shoulder Press (3) | 5 | 17 |
 | 54k-iii | The lunge's; the step-up new | Kettlebell Forward Lunge (3) · Barbell Forward Lunge (2) · Dumbbell Reverse Lunge (2) · Dumbbell Step-Up (2) | 4 | 9 |
 | 54k-iv | The hip thrust's and the sit-up's (the calf raises made in 54h) | Barbell Hip Thrust (1) · dumbbell Hip Thrust (1) · decline sit up (2) | 3 | 4 |
-| 54l-i | The deadlift, new | Conventional Barbell Deadlift (2) · Sumo Barbell Deadlift (5) · Kettlebell Deadlift (3) · Barbell Rack Pull (2) · PVC Snatch-Grip Deadlift (2) | 5 | 14 |
-| 54l-ii | The hip hinge with the legs nearly straight, new | Barbell Romanian Deadlift (3) · Dumbbell Romanian Deadlift (4) · Barbell Good Morning (3) · 45-Degree Hip Extension (4) | 4 | 14 |
+| 54l-i | The deadlift, new, and the Romanian deadlift with it (one movement, measured 2026-12-10) | Conventional Barbell Deadlift (2) · Sumo Barbell Deadlift (5) · Kettlebell Deadlift (3) · Barbell Rack Pull (2) · PVC Snatch-Grip Deadlift (2) · Barbell Romanian Deadlift (3) · Dumbbell Romanian Deadlift (4) | 7 | 21 |
+| 54l-ii | The good morning and the hip extension on a bench, new | Barbell Good Morning (3) · 45-Degree Hip Extension (4) | 2 | 7 |
 | 54m-i | The curl, new: the elbow bends, the upper arm stays; tried as one movement standing, seated and at a preacher bench | Barbell Biceps Curl (2) · Standing EZ-Bar Biceps Curl (3) · Seated Dumbbell Biceps Curl (2) · Incline Dumbbell Biceps Curl (6) · EZ-Bar Preacher Curl (4) · Dumbbell Preacher Curl (2) · Dumbbell Hammer Preacher Curl (2) · Cable Preacher Curl (2) | 8 | 23 |
 | 54m-ii | The triceps extension, new | Dumbbell overhead Triceps Extension (3) · Incline Dumbbell Triceps Extension (4) · Lying EZ-Bar Triceps Extension (4) | 3 | 11 |
 | 54n-i | The bench press, new: lying, the arms press up | Flat Barbell Bench Press (1) · Incline Barbell Bench Press (1) · Incline Barbell Bench Press (with a suitable rack) (2) · Decline Barbell Bench Press (with a suitable rack) (3) · Decline Dumbbell Bench Press (3) · Close-Grip Kettlebell Floor Press (3) | 6 | 13 |

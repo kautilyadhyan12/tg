@@ -722,6 +722,328 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "steps up to stand on it (1.25 to 2.25 s), steps back down (2.75 s), puts that foot on the floor (3.5 s), stands, puts the other foot on the bench (4.5 s), steps up (5.25 s; on it 6.0 to 6.8 s), " +
       "steps back down (7.0 s) and puts that foot down too (8.0 s): two step-ups. From about 7.0 s the camera zooms out a little to the end; a taskbar's window shows at the bottom right from 1.25 to 1.75 s.",
   },
+  // ── The deadlift (54l), a movement of its own: Kd's five deadlift folders and his two Romanian deadlift folders (measured
+  //    2026-12-10 as one movement: his kettlebell deadlifts bend the knees to 134 to 155 degrees at the bottom, his Romanian
+  //    deadlifts to 126 to 165). Each video counted by eye from pictures three a second with their times, and drawn with the
+  //    model's points (8 or 16 pictures, the one lifter followed in each). A rep is from standing tall, the trunk bending
+  //    forward at the hips as the weight goes down, and back up to standing tall; a video that begins at the bottom, the
+  //    weight on the floor, is played from where the person first stands, as a live set begins. ──────────────────────────
+  {
+    file: "movement-points/fresh_deadlift_barbell_0",
+    movement: "deadlift",
+    person: "man, conventional deadlift, red shorts, white room",
+    view: "side",
+    reps: 3,
+    sets: true,
+    sha256: "7982afa10392480bfdb851608aa60ce310fca119734429c4b25922e17502ece4",
+    seen:
+      "2026-12-10 (54l; Kd's Straight barbell/Conventional Barbell Deadlift, the reference the clip members are shown was made from): the one man, side on, facing left, a barbell on the floor in front of him. " +
+      "He stands beside it in the first picture, bends down and grips it (0.7 to 2.3 s), pulls it up to stand tall (2.6 to 4.0), lowers it to the floor (4.3 to 5.6), stands (5.9 to 7.6), lowers it (7.9 to 9.6) and stands with it as the video ends (9.9 to 11.0): three pulls.",
+    checked: {
+      kinds: ["fade"],
+      why:
+        "54l, 2026-12-10: no fade of the room. From 9.8 s the video player's red bar and buttons go away while he stands up with the bar, and a taskbar shows in its last picture; drawn picture by picture from 9.5 s, " +
+        "the room and the man go on unbroken to the end.",
+    },
+  },
+  {
+    file: "movement-points/deadlift_barbell",
+    movement: "deadlift",
+    cut: [1.0, 10.3],
+    person: "woman, conventional deadlift, black top",
+    view: "between",
+    reps: 2,
+    sets: true,
+    sha256: "1efac041a1fe74fa1cb65ea4ea51a55e08bb61083b1f54900c9dcef9cde9e3bc",
+    seen:
+      "2026-12-10 (54l; Kd's Straight barbell/Conventional Barbell Deadlift1): the one woman, half turned, facing right, a barbell in front of her. She is at the bottom gripping it as the video begins, a play button over her " +
+      "(0 to 0.7 s), stands with it (1.0 to 2.3), lowers it to the floor (2.6 to 4.6), stands (5.0 to 6.6), lowers it (6.9 to 8.9) and stands as it ends (9.2 to 9.9): played from 1.0 s, where she first stands, two pulls.",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54l, 2026-12-10: the camera slides about 11 cm a second for a second (5.2 to 6.3 s) while she stands between her two pulls, never turning 2 degrees; the deadlift reads the trunk's lean, an angle a slide does not turn, " +
+        "and where her feet stand is read in the moment before each pull, after the slide.",
+    },
+  },
+  {
+    file: "movement-points/deadlift_sumo_1",
+    movement: "deadlift",
+    cut: [1.0, 11.0],
+    person: "man, sumo deadlift, red shorts, red shoes",
+    view: "between",
+    reps: 2,
+    sets: true,
+    sha256: "e65f760c8bcaa9ff9cb48d50653335f0453772f676bc4ed6b6e6c25b11e4e6b0",
+    seen:
+      "2026-12-10 (54l; Kd's crossfit/Sumo Barbell Deadlift1): the one man, half turned, facing left, feet wide, words over the top of the picture. He is coming up from the floor with the bar as the video begins (0 to 0.7 s), " +
+      "stands (1.0 to 2.3), lowers it to the floor (2.6 to 4.3), stands (4.6 to 6.0), lowers it (6.3 to 7.9), stands (8.2 to 9.6) and is lowering it again as it ends (9.9 to 11.0): played from 1.0 s, two pulls.",
+  },
+  {
+    file: "movement-points/deadlift_sumo_2",
+    movement: "deadlift",
+    cut: [2.7, 15.1],
+    person: "woman, sumo deadlift, green plates",
+    view: "between",
+    reps: 2,
+    sets: true,
+    sha256: "6643e3816768c4e883c83c619efe6c313dd3b6f53b8007415c1320e714212d6d",
+    seen:
+      "2026-12-10 (54l; Kd's crossfit/Sumo Barbell Deadlift2, the reference the clip members will be shown is made from): the one woman, half turned, facing right, feet wide, green plates, words at the bottom left. " +
+      "She is at the bottom gripping the bar as it begins (0 to 2.3 s), stands (2.6 to 3.3), lowers it to the floor and sets up there (3.6 to 6.9), stands (7.3 to 8.6), lowers it (8.9 to 12.5), stands (12.9 to 13.9) " +
+      "and is lowering it again as it ends (14.2 to 15.1): played from 2.7 s, where she first stands, two pulls.",
+  },
+  {
+    file: "movement-points/deadlift_sumo_3",
+    movement: "deadlift",
+    cut: [1.0, 8.1],
+    person: "man, sumo deadlift, black vest, dark gym",
+    view: "between",
+    reps: 2,
+    sets: true,
+    sha256: "fadfbe2b461f5f5e37caa7a15315706c727535f7159b998e6dcc466fb250bba0",
+    seen:
+      "2026-12-10 (54l; Kd's crossfit/Sumo Barbell Deadlift3): the one man, facing the phone and a little to his left, feet wide, other people far behind him; a player's red bar at the bottom from 4.4 s. " +
+      "He is coming up from the floor as it begins (0 to 0.7 s), stands (1.0 to 1.3), lowers the bar to the floor (2.0 to 3.3), stands (3.6 to 4.3), lowers it (4.6 to 6.3), stands (6.6 to 7.3) and is lowering it as it ends (7.6 to 8.0): " +
+      "played from 1.0 s, two pulls.",
+  },
+  {
+    file: "movement-points/deadlift_sumo_4",
+    movement: "deadlift",
+    cut: [0.7, 8.8],
+    person: "man, sumo deadlift, no shirt",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "2f84f341a6a27943cd46cbd491e62b78b664e720da322cff836af88fd07eabd9",
+    seen:
+      "2026-12-10 (54l; Kd's crossfit/Sumo Barbell Deadlift4): the one man, facing the phone, feet wide, green plates. A play button lies over him as it begins, the bar rising from the floor (0 to 0.3 s); he stands (0.7 to 1.3), " +
+      "lowers the bar to the floor (1.7 to 3.3), stands (3.6 to 4.6), lowers it (5.0 to 6.6), stands (6.9 to 8.2) and is lowering it as it ends (8.6): played from 0.7 s, two pulls.",
+  },
+  {
+    file: "movement-points/deadlift_sumo_5",
+    movement: "deadlift",
+    person: "woman, sumo deadlift, grey leggings",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "dc767b94db72f3fcf58fbbc14b02e24bfcf575993fdcbecd91ebc528b9fad990",
+    seen:
+      "2026-12-10 (54l; Kd's crossfit/Sumo Barbell Deadlift5): the one woman, facing the phone and a little to her right, small in the picture, words across the bottom. She stands with the bar (0 to 1.7 s), lowers it to the floor (2.0 to 4.0), " +
+      "stands (4.3 to 5.6), lowers it (5.9 to 7.9), stands (8.2 to 9.6) and is lowering it as it ends (9.9 to 10.5): two pulls.",
+  },
+  {
+    file: "movement-points/deadlift_kettlebell",
+    movement: "deadlift",
+    person: "woman, kettlebell deadlift, red racks",
+    view: "side",
+    reps: 3,
+    sets: true,
+    sha256: "41a70c83814f64a1c5ad04d638fc72846d0ece678dff8357632bf5a6e47549bc",
+    seen:
+      "2026-12-10 (54l; Kd's Kettlebells/Kettlebell Deadlift, the reference the clip members are shown was made from): the one woman, side on, facing right, small in the picture in a wide gym, a kettlebell held in both hands. " +
+      "She stands as it begins, bends at the hips, the bell to the floor between her feet (0.3 to 2.4 s), stands (3.0 to 3.6), bends (3.8 to 5.8), stands (6.6 to 7.0), bends (7.2 to 9.2) and stands as it ends (9.6 to 10.1): three.",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54l, 2026-12-10: filmed by a hand that drifts 8 cm and turns 2.0 degrees over the 10 s, slowly, second by second; the deadlift reads the trunk's lean, which a slow slide does not turn, and a 2-degree turn moves by 2 degrees at most.",
+    },
+  },
+  {
+    file: "movement-points/fresh_deadlift_kettlebell_1",
+    movement: "deadlift",
+    cut: [0, 6.67],
+    person: "woman, kettlebell deadlift, wooden floor",
+    view: "side",
+    reps: 1,
+    sets: true,
+    sha256: "36493df4310bb39d8f8b1ce9430bf8ac6389b04103f270003b11561832495ccb",
+    seen:
+      "2026-12-10 (54l; Kd's Kettlebells/Kettlebell Deadlift1, to the picture before it flashes white): the one woman, side on, facing right, a kettlebell held in both hands, words at the top left, a play button over her as it begins. " +
+      "She stands (0 to 1.7 s), bends at the hips, the bell nearly to the floor (2.0 to 3.6), stands (4.3 to 5.6) and is bending again (5.9 to 6.67): one. The picture flashes white from 7.7 to 8.2 s in the middle of her second, " +
+      "which a phone never does: the rest is a set of its own (below).",
+  },
+  {
+    file: "movement-points/fresh_deadlift_kettlebell_1",
+    movement: "deadlift",
+    cut: [9.3, 13.8],
+    person: "woman, kettlebell deadlift, wooden floor",
+    view: "side",
+    reps: 1,
+    sets: true,
+    sha256: "36493df4310bb39d8f8b1ce9430bf8ac6389b04103f270003b11561832495ccb",
+    seen:
+      "2026-12-10 (54l; Kd's Kettlebells/Kettlebell Deadlift1, after the white flash): the same woman coming up from the bottom of her second (9.3 to 9.6 s), standing (9.6 to 10.9), bending (11.2 to 13.2) and back up as it ends (13.5): one.",
+  },
+  {
+    file: "movement-points/fresh_deadlift_kettlebell_2",
+    movement: "deadlift",
+    person: "man, kettlebell deadlift, blue shorts",
+    view: "between",
+    reps: 2,
+    sets: true,
+    sha256: "d24f8cc6abbc211381bccf4b625fc73ddb079b07fce5c89c41fc8044fde0600a",
+    seen:
+      "2026-12-10 (54l; Kd's Kettlebells/Kettlebell Deadlift2): the one man, half turned to the phone, facing left, a kettlebell held in both hands, words at the top and the bottom, a play button over him at 1.0 to 1.3 s. " +
+      "He stands (0 to 0.7 s), bends at the hips, the bell to the floor (1.0 to 2.6), stands (3.0 to 3.6), bends (4.0 to 5.3) and stands as it ends (5.6): two.",
+  },
+  {
+    file: "movement-points/fresh_rack_pull_barbell",
+    movement: "deadlift",
+    cut: [3.1, 8.1],
+    person: "man, rack pull, grey T-shirt",
+    view: "between",
+    reps: 1,
+    sets: true,
+    sha256: "09fadc379949d613d3af46ef82fdd57070fc8a85bf03622f3ba59c890a67316b",
+    seen:
+      "2026-12-10 (54l; Kd's Straight barbell/Barbell Rack Pull1, the reference the clip members are shown was made from, filmed by a hand from his front left and a little above): the one man at a rack, yellow and blue plates. " +
+      "He stands as it begins (0 to 1.0 s), lowers the bar to the pins at his knees (1.3 to 3.0), stands (3.3 to 4.0), lowers it (4.3 to 6.0), stands (6.3 to 6.9) and is lowering it (7.3 to 7.9) as the video jumps to another take at 8.13 s. " +
+      "Played from 3.1 to 8.1 s, where the camera only drifts: one.",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54l, 2026-12-10: in the part played the hand drifts 10 cm over 5 s, slowly, never turning 2 degrees; the deadlift reads the trunk's lean, which a slow slide does not turn. Before 3.07 s the camera slides up to 16 cm a second, " +
+        "and the part played starts after it.",
+    },
+  },
+  {
+    file: "movement-points/rack_pull_barbell_2",
+    movement: "deadlift",
+    cut: [1.2, 9.0],
+    person: "man, rack pull, green floor",
+    view: "front",
+    reps: 1,
+    sets: true,
+    sha256: "4de5100bc2554fb042f7e0e2ea31fe6090a8e6b0a3ecd82820e77767366a0e4b",
+    seen:
+      "2026-12-10 (54l; Kd's Straight barbell/Barbell Rack Pull2): the one man facing the phone in a rack with blue uprights, a green floor. He is bent over the bar on the pins as it begins, a play button over him at 0.7 to 1.0 s, " +
+      "stands (1.3 to 2.6), lowers the bar to the pins at his knees (3.0 to 5.6), stands (5.9 to 7.3) and is lowering it as it ends (7.6 to 8.9): played from 1.2 s, where he first stands, one.",
+  },
+  {
+    file: "movement-points/deadlift_snatch_grip_pvc_1",
+    movement: "deadlift",
+    cut: [0, 4.4],
+    person: "man, PVC snatch-grip deadlift, black T-shirt",
+    view: "side",
+    reps: 1,
+    sets: true,
+    sha256: "19aa867dec38857966b71e43793034c52dd91004b0f497e0fd8335242e04e915",
+    seen:
+      "2026-12-10 (54l; Kd's crossfit/PVC Snatch-Grip Deadlift, the reference the clip members will be shown is made from): the one man, side on, facing right, a pipe in a wide grip, a word at the bottom left. " +
+      "He is bent over the pipe as it begins, a play button over him (0 to 1.0 s), stands (1.3 to 2.3), bends at the hips, the pipe below his knees (2.6 to 3.6), and stands (4.0 to 4.3) before the video jumps to the player's end screen at 4.43 s: " +
+      "played to 4.4 s, one.",
+  },
+  {
+    file: "movement-points/deadlift_snatch_grip_pvc_2",
+    movement: "deadlift",
+    cut: [2.5, 7.6],
+    person: "woman, PVC snatch-grip deadlift, red leggings",
+    view: "front",
+    reps: 1,
+    sets: true,
+    sha256: "2141e213bee3d765cd08aede13eb72f041c48fae1d6b627abe0054b79d0a57b9",
+    seen:
+      "2026-12-10 (54l; Kd's crossfit/PVC Snatch-Grip Deadlift2): the one woman, facing the phone, a pipe in a wide grip, words at the bottom left. She is bent over as it begins, a play button over her (0 to 2.3 s), " +
+      "stands (2.6 to 4.3), bends at the hips, the pipe below her knees (4.6 to 6.9) and stands (7.25 to 7.55) as the picture darkens to black (7.6 to 8.2): played from 2.5 to 7.6 s, one.",
+  },
+  {
+    file: "movement-points/romanian_deadlift_barbell",
+    movement: "deadlift",
+    person: "woman, barbell Romanian deadlift, white room",
+    view: "side",
+    reps: null,
+    sets: false,
+    seen:
+      "2026-12-10 (54l; Kd's Straight barbell/Barbell Romanian Deadlift1, the reference the clip members are shown was made from): the one woman, side on and a little to the phone, facing right, filmed by a hand. " +
+      "She is at the bottom as it begins (0 to 1.7 s), stands (2.0 to 4.0) and is bending again (4.3 to 5.6) as the picture fades to white (5.9): no whole rep from standing, and the camera slides up to 11 cm a second (1.0 to 3.5 s). Reported, never judged.",
+  },
+  {
+    file: "movement-points/fresh_romanian_deadlift_barbell_0",
+    movement: "deadlift",
+    person: "man, barbell Romanian deadlift, teal wall",
+    view: "between",
+    reps: null,
+    sets: false,
+    seen:
+      "2026-12-10 (54l; Kd's Straight barbell/Barbell Romanian Deadlift): the one man, half turned to the phone, green plates, filmed by a hand that slides up to 11 cm a second three times (4.2 to 11.5 s). " +
+      "He is bent over as it begins (0 to 2.6 s), stands (3.6 to 4.6), bends (5.0 to 7.0), stands (7.3 to 8.9), bends (9.2 to 10.6), stands (10.9 to 11.9) and is bending as it fades to black (12.2 to 13.5): reported, never judged.",
+  },
+  {
+    file: "movement-points/fresh_romanian_deadlift_barbell_2",
+    movement: "deadlift",
+    cut: [0, 17.6],
+    person: "man, barbell Romanian deadlift, grey T-shirt",
+    view: "between",
+    reps: 2,
+    sets: true,
+    sha256: "438d115cddb6b87e71f03a5373f80025a09a7d8f8d18a2ce8d56783b3b27888b",
+    seen:
+      "2026-12-10 (54l; Kd's Straight barbell/Barbell Romanian Deadlift2): the one man, half turned to the phone, facing right, a barbell with black plates. He stands with it (0.4 to 4.0 s), bends at the hips very slowly, " +
+      "the bar to below his knees (4.4 to 10.4), stands (11.2 to 14.0), bends (14.4 to 15.6), stands (16.0 to 16.4) and bends again (16.8 to 17.6) as the video jumps to another take at 17.67 s, him standing beside the bar on the floor: played to 17.6 s, two.",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54l, 2026-12-10: filmed by a hand that drifts 13 cm over the 17.6 s, under 1 cm a second, never turning 2 degrees; the deadlift reads the trunk's lean, which a slow slide does not turn.",
+    },
+  },
+  {
+    file: "movement-points/romanian_deadlift_dumbbell",
+    movement: "deadlift",
+    person: "man, dumbbell Romanian deadlift, black cap",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "b2b880bfeb4cda1cddfadc823b882905ed20370fefbc6ce76d6ab87a7ebce627",
+    seen:
+      "2026-12-10 (54l; Kd's Dumbbells/Dumbbell Romanian Deadlift2): the one man facing the phone, a dumbbell in each hand, a gym's name on the wall, a play button over him as it begins. " +
+      "He stands (0 to 1.6 s), bends at the hips, the dumbbells to his shins (2.0 to 3.6), stands (4.0 to 5.2), bends (5.6 to 7.2) and stands as it ends (7.6): two.",
+  },
+  {
+    file: "movement-points/fresh_romanian_deadlift_dumbbell_0",
+    movement: "deadlift",
+    person: "man, dumbbell Romanian deadlift, captions",
+    view: "side",
+    reps: 4,
+    sets: true,
+    sha256: "960da8f300886f86a8ec00725d57f1792165cc819dbc11f0fe1e8e015f17cc8f",
+    seen:
+      "2026-12-10 (54l; Kd's Dumbbells/Dumbbell Romanian Deadlift): the one man, side on, facing right, a dumbbell in each hand, captions over the top and the bottom. He stands (0 to 0.8 s), bends slowly at the hips (1.2 to 4.0), " +
+      "stands (4.4 to 5.2), bends (5.6 to 9.2), stands (9.6 to 10.4), bends (10.8 to 14.0), stands (14.4 to 15.2), bends (15.6 to 19.2) and stands as it ends (19.6): four.",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54l, 2026-12-10: filmed by a hand that drifts 4 cm over the 19.7 s, never turning 2 degrees; the deadlift reads the trunk's lean, which a slow slide does not turn.",
+    },
+  },
+  {
+    file: "movement-points/fresh_romanian_deadlift_dumbbell_1",
+    movement: "deadlift",
+    person: "woman, dumbbell Romanian deadlift, teal leggings",
+    view: "side",
+    reps: 3,
+    sets: true,
+    sha256: "26768fba2714d8abbb435c9652649d0dc47e89c7f1e2ba50a5cd0ef138f63ef5",
+    seen:
+      "2026-12-10 (54l; Kd's Dumbbells/Dumbbell Romanian Deadlift1, the reference the clip members are shown was made from): the one woman, side on, facing left, a dumbbell in each hand, words at the bottom left, " +
+      "a play button over her at 0.4 to 0.8 s. She stands (0 to 0.8 s), bends at the hips (1.2 to 3.2), stands (3.6 to 4.4), bends (4.8 to 7.2), stands (7.6 to 8.8), bends (9.2 to 11.6) and stands as it ends (12.0): three.",
+  },
+  {
+    file: "movement-points/fresh_romanian_deadlift_dumbbell_3",
+    movement: "deadlift",
+    person: "woman, dumbbell Romanian deadlift, green floor",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "80a94ffe057f120292adcdacaed6ab66af1859d27b0d536942457f0435947921",
+    seen:
+      "2026-12-10 (54l; Kd's Dumbbells/Dumbbell Romanian Deadlift3): the one woman, side on, facing right, a dumbbell in each hand, a green floor, a play button over her as it begins. " +
+      "She stands (0 to 0.4 s), bends slowly at the hips (0.8 to 4.0), stands (4.4 to 5.2), bends (5.6 to 9.2) and stands as it ends (9.6): two.",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54l, 2026-12-10: filmed by a hand that drifts 7 cm over the 9.7 s, never turning 2 degrees; the deadlift reads the trunk's lean, which a slow slide does not turn.",
+    },
+  },
   // ── The sit-up (52c-ii), floor work: Kd's weighted sit-ups and decline sit-ups (Weight plates/Weight-Plate Weighted
   //    Sit-Up, Parallel-Bar Dip/decline sit up), each a different person, counted by eye from 16 pictures drawn with the
   //    model's points. A sit-up is from lying back, up, and back down; a video that starts sat up does not count its first
@@ -1401,10 +1723,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   },
   other("movement-points/push_jerk_barbell_3", "man, push jerk", "front", "2026-12-08 (54k-ii), Kd's Barbell Push Jerk3: a man facing the phone, a dip and a drive, and a second dip to catch the bar overhead."),
   // ── Every other movement: 0 and silence ──────────────────────────────────────────────────────────────
-  other("movement-points/deadlift_kettlebell", "kettlebell deadlift", "side", "A kettlebell deadlift."),
-  other("movement-points/deadlift_barbell", "barbell deadlift", "side", "A conventional barbell deadlift."),
-  other("movement-points/romanian_deadlift_barbell", "barbell Romanian deadlift", "side", "A barbell Romanian deadlift."),
-  other("movement-points/romanian_deadlift_dumbbell", "dumbbell Romanian deadlift", "side", "A dumbbell Romanian deadlift."),
   other("movement-points/good_morning_barbell", "barbell good morning", "side", "A barbell good morning."),
   other("movement-points/swing_kettlebell", "kettlebell swing", "side", "A two-handed kettlebell swing."),
   other("movement-points/row_barbell", "barbell row", "side", "A bent-over barbell row."),
@@ -1587,8 +1905,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   other("body-points/bicycle_crunch_reference", "Kd's bicycle crunch", "side", "Kd's bicycle crunch reference, on the floor."),
   other("body-points/barbell_bench_press_reference", "Kd's barbell bench press", "between", "Kd's barbell bench press, filmed from the feet."),
   other("body-points/dumbbell_bench_press_reference_head_end", "Kd's dumbbell bench press", "between", "Kd's dumbbell bench press from the head end."),
-  other("movement-points/fresh_deadlift_kettlebell_1", "fresh: kettlebell deadlift, 1", "side", "Fresh: a kettlebell deadlift."),
-  other("movement-points/fresh_deadlift_kettlebell_2", "fresh: kettlebell deadlift, 2", "front", "Fresh: a kettlebell deadlift."),
   other("movement-points/fresh_swing_kettlebell_1", "fresh: two-handed kettlebell swing, 1", "between", "Fresh: a two-handed kettlebell swing."),
   other("movement-points/fresh_swing_kettlebell_2", "fresh: two-handed kettlebell swing, 2", "between", "Fresh: a two-handed kettlebell swing."),
   other("movement-points/fresh_swing_one_hand", "fresh: one-handed kettlebell swing, one", "side", "Fresh: a one-handed kettlebell swing."),
@@ -1603,12 +1919,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   other("movement-points/fresh_row_kettlebell", "fresh: one-arm kettlebell row, one", "side", "Fresh: a one-arm kettlebell row."),
   other("movement-points/fresh_good_morning_1", "fresh: barbell good morning, 1", "side", "Fresh: a barbell good morning."),
   other("movement-points/fresh_good_morning_2", "fresh: barbell good morning, 2", "side", "Fresh: a barbell good morning."),
-  other("movement-points/fresh_deadlift_barbell_0", "fresh: conventional barbell deadlift, 0", "between", "Fresh: a conventional barbell deadlift."),
-  other("movement-points/fresh_romanian_deadlift_barbell_0", "fresh: barbell Romanian deadlift, 0", "between", "Fresh: a barbell Romanian deadlift."),
-  other("movement-points/fresh_romanian_deadlift_barbell_2", "fresh: barbell Romanian deadlift, 2", "side", "Fresh: a barbell Romanian deadlift."),
-  other("movement-points/fresh_romanian_deadlift_dumbbell_0", "fresh: dumbbell Romanian deadlift, 0", "side", "Fresh: a dumbbell Romanian deadlift."),
-  other("movement-points/fresh_romanian_deadlift_dumbbell_1", "fresh: dumbbell Romanian deadlift, 1", "side", "Fresh: a dumbbell Romanian deadlift."),
-  other("movement-points/fresh_romanian_deadlift_dumbbell_3", "fresh: dumbbell Romanian deadlift, 3", "between", "Fresh: a dumbbell Romanian deadlift."),
   other("movement-points/fresh_step_up_dumbbell_0", "fresh: woman rowing a dumbbell by a box", "side", "Fresh (Kd's first Dumbbell Step-Up.mp4, no longer in his folder): a woman bent over beside a box rowing a dumbbell with one arm for most of it, stepping a foot onto the box in its last second."),
   {
     file: "movement-points/fresh_split_squat_smith_0",
@@ -1658,7 +1968,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "An open case under the lunge since 54g, judged under every other movement (0 each): the video check finds the camera moving, sliding up to 10 cm a second until 2.73 s and drifting 8 cm after, the room too plain to read from 6.2 s (a member's phone stands still). Side on, his far leg is hidden in most pictures, and both his dips read as another movement.",
   },
   other("movement-points/fresh_curl_barbell", "fresh: barbell biceps curl, one", "front", "Fresh: a barbell biceps curl."),
-  other("movement-points/fresh_rack_pull_barbell", "fresh: barbell rack pull, one", "between", "Fresh: a barbell rack pull."),
   other("movement-points/fresh_curl_ez_bar_1", "fresh: standing EZ-bar curl, 1", "front", "Fresh: a standing EZ-bar curl."),
   // Lying, seated or held on the bars (52c-ii): the movements nearest floor work and holds, never counted or timed.
   other("movement-points/floor_press_kettlebell_0", "kettlebell floor press, 0", "side", "A close-grip kettlebell floor press: lying, the knees bent and the feet flat, the arms pressing up."),
