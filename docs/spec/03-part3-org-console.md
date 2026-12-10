@@ -7479,6 +7479,20 @@ menu bar gains a link to it.
   website; and the address, phone and email already in Settings, each with a **Show on your page** tick, the phone
   with a "This number is on WhatsApp" tick. *The worst thing:* a link that sends visitors somewhere harmful: only a
   proper https link to that service's own address is taken. Ordinary.
+  *As built, Q9-a (2026-12-10; Q9 split in two, the highlights, the offer and the questions and answers are Q9-b):*
+  question 7 of 8, **How people reach you**, and the Get in touch part's box hold the address, phone and email as
+  Settings keeps them, each with a **Show on your website** tick (the page is "your website" since Q3) that starts
+  off and cannot be ticked while its box is empty; WhatsApp is shown only with the phone, its button opening a chat
+  with the number read in the business's country. A detail typed there is saved through Settings' own save, and its
+  checks, before the website. The five link boxes take a full link or a name (`@name`); each is kept only as that
+  service's own address, rebuilt from its parts with nothing after a `?`, so no link can send a visitor on
+  elsewhere (`packages/shared/src/pageLinks.ts`, tried on the links of eight real gym websites); a CHECK on each
+  column refuses any other form, and a page draws a link only if the same rule reads it back unchanged. A refused
+  link says under its box how to copy the right one, and holds Next, Publish and Save, the bar naming the box with
+  an Open Get in touch button. A visitor sees the ticked details in Get in touch (Directions to Google Maps, Call,
+  WhatsApp, the email) and the links as buttons there and again at the foot, each opening in a new tab; nothing is
+  sent to Google or WhatsApp unless the visitor presses it. Settings says "Also shown on your website." under a
+  detail the live website shows.
 - **Q10, photos in groups and sections of its own.** Up to 30 photos in groups (Our gym, Facilities, Classes, Our
   people), a photo beside About us, and up to 6 sections of the business's own ("Kids classes"), each a title, words
   and a photo. Risky (uploads).

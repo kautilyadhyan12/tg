@@ -50,7 +50,7 @@ export function Tick({ checked, label, hint = null, disabled, onChange }) {
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className="flex items-start gap-3 min-h-11 text-left disabled:opacity-60"
+      className="c-wb-tick flex items-start gap-3 min-h-11 text-left"
     >
       <span className={checked ? 'c-check c-check-on mt-px' : 'c-check mt-px'}>
         {checked ? <Check aria-hidden="true" className="w-3.5 h-3.5" strokeWidth={3} /> : null}
