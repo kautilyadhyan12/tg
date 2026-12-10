@@ -361,7 +361,7 @@ describe('email problems on the list (20c-v-b)', () => {
     api.getLeads.mockResolvedValue({ data: { ...PAGE.data, pageEmailsStopped: true, pageTurnedAway: 3 } });
     draw();
     await screen.findAllByTestId('lead-row');
-    expect(screen.getByTestId('leads-page-emails-stopped').textContent).toContain('people who asked on your page are paused');
+    expect(screen.getByTestId('leads-page-emails-stopped').textContent).toContain('people who asked on your website are paused');
     expect(screen.getByTestId('leads-page-turned-away').textContent).toContain('turned away 3 messages in the last hour');
   });
 

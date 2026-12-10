@@ -1,0 +1,122 @@
+import { Check, Monitor, Smartphone } from 'lucide-react';
+import { COLOUR_CHOICES, LOOK_CHOICES, PAGE_COLOURS, PAGE_LOOKS } from '../gymPageLooks';
+
+// The look and colour of a business's page, picked on Your page (ROADMAP Stage 2 item 29, Q3; spec Part 3 §16.11): four
+// looks, nine colours, and the width the page is drawn at.
+
+/** A small drawing of a look, in the colour picked: its background, its name, a line and a button. */
+function LookSample({ look, colour }) {
+  const l = PAGE_LOOKS[look];
+  const c = PAGE_COLOURS[colour][l.shade];
+  const round = look === 'photo' || look === 'calm' ? 99 : 2;
+  return (
+    <span
+      aria-hidden="true"
+      className="flex flex-col flex-none overflow-hidden rounded-md"
+      style={{ width: 72, height: 54, background: l.bg, border: '1px solid var(--line)', alignItems: look === 'calm' ? 'center' : 'flex-start' }}
+    >
+      {look === 'photo' ? <span style={{ alignSelf: 'stretch', height: 18, background: l.edge }} /> : null}
+      <span className="flex flex-col gap-1 p-1.5" style={{ alignItems: look === 'calm' ? 'center' : 'flex-start' }}>
+        <span style={{ width: look === 'bold' ? 46 : 34, height: look === 'bold' ? 8 : 6, borderRadius: 2, background: l.ink }} />
+        <span style={{ width: 26, height: 4, borderRadius: 2, background: l.muted }} />
+        <span style={{ width: 24, height: 9, borderRadius: round, background: c.fill }} />
+      </span>
+    </span>
+  );
+}
+
+/** The four looks as boxes to pick, each with its drawing and a line saying what it is. */
+export function LookPicker({ value, colour, disabled, onChange }) {
+  return (
+    <div role="radiogroup" aria-label="Look" className="c-choices">
+      {LOOK_CHOICES.map((choice) => {
+        const on = value === choice.key;
+        return (
+          <button
+            key={choice.key}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            disabled={disabled}
+            onClick={() => onChange(choice.key)}
+            className={`c-choice${on ? ' c-choice-on' : ''}`}
+            style={{ alignItems: 'center', textAlign: 'left', font: 'inherit' }}
+          >
+            <LookSample look={choice.key} colour={colour} />
+            <span className="flex flex-col gap-0.5 min-w-0">
+              <span className={`c-s15 c-w6 ${on ? 'c-ui' : 'c-t1'}`}>{choice.name}</span>
+              <span className="c-s14 c-t2">{choice.line}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The nine colours as round buttons, in the shade the look draws them; the one picked is ticked and named under them. */
+export function ColourPicker({ value, look, disabled, onChange }) {
+  const shade = PAGE_LOOKS[look].shade;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div role="radiogroup" aria-label="Colour" className="flex flex-wrap gap-2">
+        {COLOUR_CHOICES.map((choice) => {
+          const on = value === choice.key;
+          const c = PAGE_COLOURS[choice.key][shade];
+          return (
+            <button
+              key={choice.key}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              aria-label={choice.name}
+              title={choice.name}
+              disabled={disabled}
+              onClick={() => onChange(choice.key)}
+              className="flex items-center justify-center rounded-full flex-none"
+              style={{
+                width: 44,
+                height: 44,
+                background: c.fill,
+                color: c.on,
+                border: '1px solid var(--ctl-line)',
+                outline: on ? '3px solid var(--t1)' : 'none',
+                outlineOffset: 2,
+              }}
+            >
+              {on ? <Check aria-hidden="true" className="w-5 h-5" strokeWidth={3} /> : null}
+            </button>
+          );
+        })}
+      </div>
+      <span className="c-s14 c-t2">Colour: {COLOUR_CHOICES.find((c) => c.key === value)?.name}</span>
+    </div>
+  );
+}
+
+/** The four looks in one row, for the preview's bar. */
+export function LookSwitch({ value, disabled = false, onChange }) {
+  return (
+    <div role="radiogroup" aria-label="Look" className="c-seg2" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', width: 'min(400px, 100%)' }}>
+      {LOOK_CHOICES.map((choice) => (
+        <button key={choice.key} type="button" role="radio" aria-checked={value === choice.key} disabled={disabled} onClick={() => onChange(choice.key)} style={{ padding: '0 10px' }}>
+          {choice.name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Phone or Computer: the width Your website draws the website at. */
+export function ScreenSwitch({ value, onChange }) {
+  return (
+    <div role="radiogroup" aria-label="Screen" className="c-seg2" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', width: 'min(260px, 100%)' }}>
+      <button type="button" role="radio" aria-checked={value === 'phone'} onClick={() => onChange('phone')}>
+        <Smartphone aria-hidden="true" className="w-4 h-4" /> Phone
+      </button>
+      <button type="button" role="radio" aria-checked={value === 'computer'} onClick={() => onChange('computer')}>
+        <Monitor aria-hidden="true" className="w-4 h-4" /> Computer
+      </button>
+    </div>
+  );
+}

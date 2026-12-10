@@ -22,6 +22,7 @@ import {
   agreementFactSchema,
   agreementFacts,
   factsKeySchema,
+  membershipPriceParts,
   membershipPriceWords,
   membershipTaxWords,
   type AgreementFact,
@@ -411,6 +412,9 @@ export const pageMembershipSchema = z
     free: z.boolean(),
     /** "$45.00 every month", "$90.00 for 10 classes", "Free". */
     price: z.string().min(1),
+    /** The same price in two parts, the amount shown large (Q3): "$45.00" and "every month"; "Free" and "". */
+    amount: z.string().min(1),
+    per: z.string(),
     /** What it gives, how long it lasts, its joining fee, minimum term and renewal, a line each. */
     details: z.array(z.string().min(1).max(200)).max(10),
   })
@@ -441,6 +445,7 @@ export function pageMembership(input: Pick<ForSaleInput, "type" | "included" | "
     ask: t.kind === "trial" ? "trial" : "join",
     free: t.priceMinor === 0,
     price: membershipPriceWords({ ...t, taxes: [...taxes] }, taxIncluded),
+    ...membershipPriceParts({ ...t, taxes: [...taxes] }, taxIncluded),
     details: details.map((d) => d.slice(0, 200)).slice(0, 10),
   };
 }

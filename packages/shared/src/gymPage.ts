@@ -91,8 +91,21 @@ export const GYM_ENQUIRIES_KEPT_PER_LEAD = 20;
 
 // ── PHOTOS (20c-iv-b; RULINGS 2026-09-28: "just for people to see facilities") ──
 
-/** The most photos one page shows, and how big each may be once the browser has
- *  shrunk it. */
+/** Where a photo sits on the page (Q3; Kd, 2026-12-09: "photos for a relevant section not like photos stack together
+ *  somewhere ... like 2 3 photo for each section"): the big one at the top, or one of a part's own. */
+export const GYM_PAGE_PHOTO_PLACES = ["main", "about", "memberships", "facilities"] as const;
+export const gymPagePhotoPlaceSchema = z.enum(GYM_PAGE_PHOTO_PLACES);
+export type GymPagePhotoPlace = z.infer<typeof gymPagePhotoPlaceSchema>;
+/** How many photos each place shows: one at the top, three in a part. */
+export const GYM_PAGE_PHOTOS_PER_PLACE: Record<GymPagePhotoPlace, number> = { main: 1, about: 3, memberships: 3, facilities: 3 };
+export const GYM_PAGE_PHOTO_PLACE_WORDS: Record<GymPagePhotoPlace, string> = {
+  main: "The big photo at the top",
+  about: "About us",
+  memberships: "Memberships",
+  facilities: "Facilities",
+};
+
+/** The most photos one page shows (every place full), and how big each may be once the browser has shrunk it. */
 export const GYM_PAGE_MAX_PHOTOS = 10;
 export const GYM_PAGE_PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 /** Longest side the browser shrinks a photo to before it is sent. */
@@ -103,7 +116,7 @@ export const GYM_PAGE_PHOTO_MAX_PIXELS = 40_000_000;
 export const GYM_PAGE_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 export type GymPagePhotoType = (typeof GYM_PAGE_PHOTO_TYPES)[number];
 
-/** One photo on a page, in the page's order. Its picture is at
+/** One photo on a page, in the page's order (an event's poster and a post's photo are the same). Its picture is at
  *  `/v1/orgs/{gymId}/page/photos/{id}` for staff and `/v1/public/gyms/{slug}/photos/{id}`
  *  for anybody while the page is on. */
 export const gymPagePhotoSchema = z
@@ -114,9 +127,12 @@ export const gymPagePhotoSchema = z
   })
   .strict();
 export type GymPagePhoto = z.infer<typeof gymPagePhotoSchema>;
+/** A page's photo with its place (Q3). */
+export const gymPagePlacedPhotoSchema = gymPagePhotoSchema.extend({ place: gymPagePhotoPlaceSchema }).strict();
+export type GymPagePlacedPhoto = z.infer<typeof gymPagePlacedPhotoSchema>;
 /** A photo as staff see it: with the key the browser sent it under, so a photo whose
  *  reply was lost is recognised as kept, never sent twice. */
-export const gymPageStaffPhotoSchema = gymPagePhotoSchema.extend({ uploadKey: z.uuid() }).strict();
+export const gymPageStaffPhotoSchema = gymPagePlacedPhotoSchema.extend({ uploadKey: z.uuid() }).strict();
 export type GymPageStaffPhoto = z.infer<typeof gymPageStaffPhotoSchema>;
 
 /** The photo's bytes as base64 (the member file's transport: JSON, no multipart). */
@@ -129,18 +145,25 @@ export const addGymPagePhotoRequestSchema = z
       .regex(/^[A-Za-z0-9+/]+={0,2}$/),
     /** The browser's key for this one picked photo; the same key again is the same photo. */
     uploadKey: z.uuid(),
+    /** Where it goes: it is put last there. */
+    place: gymPagePhotoPlaceSchema,
   })
   .strict();
 export type AddGymPagePhotoRequest = z.infer<typeof addGymPagePhotoRequestSchema>;
 export const gymPagePhotoResponseSchema = z.object({ photo: gymPageStaffPhotoSchema }).strict();
 
-/** The page's photos in a new order: every photo it has, each once. */
+/** Each place's photos, no more than it shows. */
+export const fitsPlaces = (places: readonly GymPagePhotoPlace[]): boolean =>
+  GYM_PAGE_PHOTO_PLACES.every((place) => places.filter((one) => one === place).length <= GYM_PAGE_PHOTOS_PER_PLACE[place]);
+
+/** The page's photos in a new order and places: every photo it has, each once. */
 export const orderGymPagePhotosRequestSchema = z
   .object({
-    photoIds: z
-      .array(z.uuid())
+    photos: z
+      .array(z.object({ id: z.uuid(), place: gymPagePhotoPlaceSchema }).strict())
       .max(GYM_PAGE_MAX_PHOTOS)
-      .refine((ids) => new Set(ids).size === ids.length, { message: "a photo twice" }),
+      .refine((list) => new Set(list.map((p) => p.id)).size === list.length, { message: "a photo twice" })
+      .refine((list) => fitsPlaces(list.map((p) => p.place)), { message: "too many photos in one place" }),
   })
   .strict();
 export type OrderGymPagePhotosRequest = z.infer<typeof orderGymPagePhotosRequestSchema>;
@@ -152,10 +175,16 @@ export const GYM_PAGE_PHOTO_WORDS = {
   not_a_photo: "Choose a photo saved as JPEG, PNG or WebP.",
   damaged: "We couldn't read this photo. Choose another, or save it again and add it.",
   too_many_pixels: "This photo is too large. Choose a smaller one.",
-  full: `Your page has ${String(GYM_PAGE_MAX_PHOTOS)} photos, the most it can show. Remove one to add another.`,
-  changed: "Your photos were changed somewhere else. Close this panel and open it again.",
+  full: "This part of your website has as many photos as it can show. Remove one to add another.",
+  changed: "Your photos were changed somewhere else. Press Cancel changes and make your change again.",
   not_found: "This photo has already been removed.",
 } as const;
+
+/** What staff read when a place already has every photo it shows. */
+export const photoPlaceFullWords = (place: GymPagePhotoPlace): string =>
+  place === "main"
+    ? "Your website already has a big photo at the top. Remove it to add another."
+    : `${GYM_PAGE_PHOTO_PLACE_WORDS[place]} shows up to ${String(GYM_PAGE_PHOTOS_PER_PLACE[place])} photos. Remove one to add another.`;
 
 // ── THE BUSINESS'S LOGO (ROADMAP Stage 2 item 29, Q2; spec Part 3 §16.11) ──
 //
@@ -184,7 +213,7 @@ export const GYM_PAGE_LOGO_WORDS = {
   not_a_photo: "Choose a logo saved as PNG, JPEG or WebP.",
   damaged: "We couldn't read this logo. Choose another file, or save it again and choose it.",
   too_many_pixels: "This logo is too large. Choose a smaller file.",
-  not_found: "This logo has been changed or removed. Close this panel and open it again.",
+  not_found: "This logo has been changed or removed. Press Cancel changes and make your change again.",
 } as const;
 
 // ── MEMBERSHIPS ON THE PAGE, AND JOIN (ROADMAP Stage 2 item 29, Q1; spec Part 3 §16.11) ──
@@ -193,10 +222,9 @@ export const GYM_PAGE_LOGO_WORDS = {
 // a message on the business's leads like any other, saying what was asked for. Nobody becomes a member by it: staff add
 // them, and they pay at the front desk.
 
-/** A live line of the price list in Your page, for its "Show on your page" tick: its price as the page words it. */
-export const gymPageMembershipChoiceSchema = z
-  .object({ typeId: z.uuid(), name: z.string().min(1), price: z.string().min(1), ask: pageAskSchema, shown: z.boolean() })
-  .strict();
+/** A live line of the price list in Your page, for its "Show on your page" tick: worded as the page words it, so the
+ *  preview (Q3) shows it as visitors will. */
+export const gymPageMembershipChoiceSchema = pageMembershipSchema.extend({ shown: z.boolean() }).strict();
 export type GymPageMembershipChoice = z.infer<typeof gymPageMembershipChoiceSchema>;
 
 /** Join's own part of the form: what is asked for, and which line. */
@@ -225,15 +253,70 @@ export const GYM_PAGE_MEMBERSHIP_WORDS = {
   changed: "Your price list was changed somewhere else. Check the memberships ticked and press Save again.",
 } as const;
 
+// ── THE PAGE'S LOOK AND COLOUR (ROADMAP Stage 2 item 29, Q3; spec Part 3 §16.11) ──
+//
+// The business picks one of four looks and one colour. Every colour reads at 7 to 1 or more in every look: the shades
+// themselves are the web's (`apps/web/src/pages/gymPageLooks.js`), measured by its test. More looks are added here as data.
+
+export const GYM_PAGE_LOOKS = ["clean", "bold", "photo", "calm"] as const;
+export const gymPageLookSchema = z.enum(GYM_PAGE_LOOKS);
+export type GymPageLook = z.infer<typeof gymPageLookSchema>;
+export const GYM_PAGE_LOOK_WORDS: Record<GymPageLook, string> = { clean: "Clean", bold: "Bold", photo: "Big photo", calm: "Calm" };
+
+export const GYM_PAGE_COLOURS = ["orange", "red", "pink", "purple", "blue", "teal", "green", "yellow", "black"] as const;
+export const gymPageColourSchema = z.enum(GYM_PAGE_COLOURS);
+export type GymPageColour = z.infer<typeof gymPageColourSchema>;
+export const GYM_PAGE_COLOUR_WORDS: Record<GymPageColour, string> = {
+  orange: "Orange",
+  red: "Red",
+  pink: "Pink",
+  purple: "Purple",
+  blue: "Blue",
+  teal: "Teal",
+  green: "Green",
+  yellow: "Yellow",
+  black: "Black",
+};
+/** A page never given a look: what every page looked like before Q3. */
+export const GYM_PAGE_DEFAULT_LOOK: GymPageLook = "clean";
+export const GYM_PAGE_DEFAULT_COLOUR: GymPageColour = "orange";
+
+// ── THE PAGE'S PARTS (Q3) ──────────────────────────────────────────────────────
+//
+// The parts a business moves up and down its page, or hides, in the order it chose. The top (the headline, the main
+// photo) and Get in touch stay where they are. A part not in the list is hidden, with its photos. Later jobs add their
+// parts here (Q9 to Q12).
+
+export const GYM_PAGE_PARTS = ["about", "memberships", "facilities", "hours"] as const;
+export const gymPagePartSchema = z.enum(GYM_PAGE_PARTS);
+export type GymPagePart = z.infer<typeof gymPagePartSchema>;
+export const GYM_PAGE_PART_WORDS: Record<GymPagePart, string> = {
+  about: "About us",
+  memberships: "Memberships",
+  facilities: "Facilities",
+  hours: "Opening hours",
+};
+
+/** The big line at the top of the page, over its photo (Q3, from Q9). */
+export const GYM_PAGE_MAX_HEADLINE_CHARS = 80;
+/** A page never given an order: every part, as the page drew them before Q3. */
+export const GYM_PAGE_DEFAULT_PARTS: readonly GymPagePart[] = GYM_PAGE_PARTS;
+export const gymPagePartsSchema = z
+  .array(gymPagePartSchema)
+  .max(GYM_PAGE_PARTS.length)
+  .refine((list) => new Set(list).size === list.length, { message: "a part twice" });
+
 /** The gym's page as its staff see it in the console. */
 export const gymPageSchema = z
   .object({
     shown: z.boolean(),
+    /** The big line at the top; empty, the page's name stands alone. */
+    headline: z.string().max(GYM_PAGE_MAX_HEADLINE_CHARS).default(""),
     about: z.string().max(GYM_PAGE_MAX_ABOUT_CHARS),
     facilities: z.array(gymFacilitySchema).max(GYM_FACILITIES.length),
     /** The gym's own facilities, in the order it added them. */
     ownFacilities: z.array(z.string()).max(GYM_PAGE_MAX_OWN_FACILITIES),
-    /** The page's photos; the first is the large one. */
+    /** The page's photos, each in its place, in the page's order. */
     photos: z.array(gymPageStaffPhotoSchema).max(GYM_PAGE_MAX_PHOTOS),
     /** The business's logo (Q2), or null: the page shows its name alone. */
     logo: gymPageLogoSchema.nullable().default(null),
@@ -243,6 +326,13 @@ export const gymPageSchema = z
     mayChange: z.boolean(),
     /** The price list's live lines, each with whether the page shows it (Q1), in the page's order. */
     memberships: z.array(gymPageMembershipChoiceSchema).max(MEMBERSHIP_TYPES_MAX).default([]),
+    /** The page's look and colour (Q3). */
+    look: gymPageLookSchema.default(GYM_PAGE_DEFAULT_LOOK),
+    colour: gymPageColourSchema.default(GYM_PAGE_DEFAULT_COLOUR),
+    /** The parts the page shows, in its order (Q3). */
+    parts: gymPagePartsSchema.default([...GYM_PAGE_DEFAULT_PARTS]),
+    /** Whether the page has ever been saved: until it has, Your page starts with its first steps (Q3). */
+    setUp: z.boolean().default(true),
   })
   .strict();
 export type GymPage = z.infer<typeof gymPageSchema>;
@@ -252,6 +342,8 @@ export type GymPageResponse = z.infer<typeof gymPageResponseSchema>;
 export const setGymPageRequestSchema = z
   .object({
     shown: z.boolean(),
+    /** Left out, it stays as it is. */
+    headline: z.string().max(GYM_PAGE_MAX_HEADLINE_CHARS).optional(),
     about: z.string().max(GYM_PAGE_MAX_ABOUT_CHARS),
     facilities: z
       .array(gymFacilitySchema)
@@ -267,6 +359,11 @@ export const setGymPageRequestSchema = z
       .max(MEMBERSHIP_TYPES_MAX)
       .refine((ids) => new Set(ids).size === ids.length, { message: "a membership twice" })
       .optional(),
+    /** The page's look and colour (Q3). Left out, they stay as they are. */
+    look: gymPageLookSchema.optional(),
+    colour: gymPageColourSchema.optional(),
+    /** The parts the page shows, in its order (Q3). Left out, they stay as they are. */
+    parts: gymPagePartsSchema.optional(),
   })
   .strict();
 export type SetGymPageRequest = z.infer<typeof setGymPageRequestSchema>;
@@ -277,10 +374,12 @@ export const publicGymPageSchema = z
     name: z.string(),
     city: z.string().nullable(),
     orgType: orgTypeSchema,
+    headline: z.string().default(""),
     about: z.string(),
     facilities: z.array(gymFacilitySchema),
     ownFacilities: z.array(z.string()),
-    photos: z.array(gymPagePhotoSchema).max(GYM_PAGE_MAX_PHOTOS),
+    /** The photos of the parts it shows, each in its place; the top's always. */
+    photos: z.array(gymPagePlacedPhotoSchema).max(GYM_PAGE_MAX_PHOTOS),
     /** The business's logo (Q2), shown above its name; null shows the name alone. */
     logo: gymPageLogoSchema.nullable().default(null),
     hours: gymHoursSchema,
@@ -288,6 +387,11 @@ export const publicGymPageSchema = z
     robotCheckKey: z.string().min(1),
     /** The lines the business shows, each with Join (Q1). */
     memberships: z.array(pageMembershipSchema).max(MEMBERSHIP_TYPES_MAX).default([]),
+    /** The look and colour the business picked (Q3). */
+    look: gymPageLookSchema.default(GYM_PAGE_DEFAULT_LOOK),
+    colour: gymPageColourSchema.default(GYM_PAGE_DEFAULT_COLOUR),
+    /** The parts the page shows, in the business's order (Q3); one it hid is not here. */
+    parts: gymPagePartsSchema.default([...GYM_PAGE_DEFAULT_PARTS]),
   })
   .strict();
 export type PublicGymPage = z.infer<typeof publicGymPageSchema>;

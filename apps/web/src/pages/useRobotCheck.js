@@ -30,8 +30,9 @@ function loadTurnstile() {
 /** `{ boxRef, token, failed, blocked, reset }`: put `boxRef` on an empty div. `blocked`:
  *  Cloudflare's script never loaded (a blocker), so trying again cannot help. `onToken`
  *  hears each new token as it arrives. `appearance`: Cloudflare's own setting; 'interaction-only'
- *  shows the box only when the person must tap it. */
-export function useRobotCheck(siteKey, { action = 'enquiry', appearance = 'always', onToken } = {}) {
+ *  shows the box only when the person must tap it. `theme`: Cloudflare's 'light', 'dark' or 'auto' (the
+ *  visitor's own setting), so the box matches the page it is on (Q3). */
+export function useRobotCheck(siteKey, { action = 'enquiry', appearance = 'always', theme = 'auto', onToken } = {}) {
   const boxRef = useRef(null);
   const heard = useRef(onToken);
   useEffect(() => {
@@ -52,6 +53,7 @@ export function useRobotCheck(siteKey, { action = 'enquiry', appearance = 'alway
           sitekey: siteKey,
           action,
           appearance,
+          theme,
           callback: (value) => {
             setFailed(false);
             setToken(value);
@@ -73,7 +75,7 @@ export function useRobotCheck(siteKey, { action = 'enquiry', appearance = 'alway
       if (widgetId.current !== null && window.turnstile) window.turnstile.remove(widgetId.current);
       widgetId.current = null;
     };
-  }, [siteKey, action, appearance]);
+  }, [siteKey, action, appearance, theme]);
 
   const reset = useCallback(() => {
     setToken(null);

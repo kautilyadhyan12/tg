@@ -73,7 +73,7 @@ export const LEAD_EMAIL_NOT_SENT_WORDS: Record<LeadEmailNotSent, string> = {
   shared_address: "it's a shared address, like info@, which we don't email for you",
   no_mail_domain: "this address can't receive email",
   could_not_send: "our email service didn't take it",
-  page_emails_stopped: "emails to people who asked on your page are paused, because some bounced or were marked as spam",
+  page_emails_stopped: "emails to people who asked on your website are paused, because some bounced or were marked as spam",
 };
 
 /** The three follow-up emails' words, the same whoever sends them: the lead's panel
@@ -480,9 +480,9 @@ export const LEAD_JOIN_MAX_CANDIDATES = 10;
 /** Lines the Leads list says about the gym's page (the passes over 20c, 2026-09-30). */
 export const LEAD_LIST_WORDS = {
   pageEmailsStopped:
-    "Emails we send for you to people who asked on your page are paused, because some bounced or were marked as spam. Your other emails go on. Their follow-ups are in Email due, for you to send.",
+    "Emails we send for you to people who asked on your website are paused, because some bounced or were marked as spam. Your other emails go on. Their follow-ups are in Email due, for you to send.",
   pageTurnedAway: (n: number): string =>
-    `Your page turned away ${n === 1 ? "1 message" : `${n.toLocaleString("en")} messages`} in the last hour because it was getting a lot of them. They were asked to try again later.`,
+    `Your website turned away ${n === 1 ? "1 message" : `${n.toLocaleString("en")} messages`} in the last hour because it was getting a lot of them. They were asked to try again later.`,
 } as const;
 
 export const LEAD_WORDS = {

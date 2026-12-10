@@ -1183,19 +1183,19 @@ export const orgService = {
 
   /** GET …/page — the gym's own page as its staff see it (20c-iv-a). */
   getGymPage: (gymId) =>
-    readThrough(gymPageResponseSchema, 'your page', authApi.get(`/v1/orgs/${encodeURIComponent(gymId)}/page`)),
+    readThrough(gymPageResponseSchema, 'your website', authApi.get(`/v1/orgs/${encodeURIComponent(gymId)}/page`)),
 
   /** PUT …/page — the owner saves the whole page. */
   setGymPage: (gymId, body) =>
-    readThrough(gymPageResponseSchema, 'your page', authApi.put(`/v1/orgs/${encodeURIComponent(gymId)}/page`, body)),
+    readThrough(gymPageResponseSchema, 'your website', authApi.put(`/v1/orgs/${encodeURIComponent(gymId)}/page`, body)),
 
   /** POST …/page/photos — one photo, already shrunk by the browser (20c-iv-b), with the
    *  key it was picked under: sent again, it is the same photo. */
-  addGymPagePhoto: (gymId, contentBase64, uploadKey) =>
+  addGymPagePhoto: (gymId, contentBase64, uploadKey, place) =>
     readThrough(
       gymPagePhotoResponseSchema,
       'your photo',
-      authApi.post(`/v1/orgs/${encodeURIComponent(gymId)}/page/photos`, { contentBase64, uploadKey }),
+      authApi.post(`/v1/orgs/${encodeURIComponent(gymId)}/page/photos`, { contentBase64, uploadKey, place }),
     ),
 
   /** DELETE …/page/photos/:id — the page's photos left, in order. */
@@ -1215,8 +1215,8 @@ export const orgService = {
     readThrough(gymPageLogoResponseSchema, 'your logo', authApi.delete(`/v1/orgs/${encodeURIComponent(gymId)}/page/logo`)),
 
   /** PUT …/page/photos/order — every photo the page has, in its new order. */
-  orderGymPagePhotos: (gymId, photoIds) =>
-    readThrough(gymPagePhotosResponseSchema, 'your photos', authApi.put(`/v1/orgs/${encodeURIComponent(gymId)}/page/photos/order`, { photoIds })),
+  orderGymPagePhotos: (gymId, photos) =>
+    readThrough(gymPagePhotosResponseSchema, 'your photos', authApi.put(`/v1/orgs/${encodeURIComponent(gymId)}/page/photos/order`, { photos })),
 
   /** GET /v1/public/gyms/:slug — a gym's page as anybody with the link sees it. */
   getPublicGymPage: (slug) =>

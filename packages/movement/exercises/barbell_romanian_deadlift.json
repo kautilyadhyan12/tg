@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "id": "barbell_romanian_deadlift",
+  "version": 1,
+  "movement": "deadlift",
+  "research": "Kd's research file, \"Barbell Romanian Deadlift\" (his folder, Straight barbell (standard or Olympic)/Barbell Romanian Deadlift), its six common mistakes; its reference video, the one members are shown, is Barbell Romanian Deadlift1.mp4, side on by a moving hand (reported, never judged; Barbell Romanian Deadlift2.mp4, half turned, is proven in its place) (54l, 2026-12-10).",
+  "cue": {
+    "words": "Stand tall, knees soft. Push your hips back and slide the bar down your legs.",
+    "source": "Research file, \"Barbell Romanian Deadlift (RDL)\", setup and execution: stand tall with the bar against your upper thighs, knees soft; push your hips straight back; keep the bar in contact with, or very close to, your thighs and shins."
+  },
+  "mistakes": [
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file: \"Rounding the lower back: This is the biggest risk.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+    },
+    {
+      "id": "knees_bend_too_much",
+      "name": "Bending the knees too much",
+      "source": "Research file: \"Squatting the movement: Bending the knees too much turns it into a stiff-leg squat. Keep the knee angle fixed and drive the hips back.\"",
+      "camera": "not checked",
+      "why": "Kd's people bend their knees at the bottom to 126 to 164 degrees on his Romanian deadlifts, 134 to 155 on his kettlebell deadlifts and 101 to 115 on his PVC snatch-grip deadlifts, proper reps by eye (measured 2026-12-10): no source gives where a hinge's knee bend becomes a squat (the PVC file's 15 to 30 degrees of bend is a usual range, which its own videos pass), so a line would mark proper reps."
+    },
+    {
+      "id": "bar_drifts",
+      "name": "Bar drifting forward",
+      "source": "Research file: \"Bar drifting away from the body: This puts stress on your lower back. Keep it dragging along your legs.\"",
+      "camera": "not checked",
+      "why": "The bar is not a body point: the camera sees the hands that hold it, and no video in Kd's deadlift folders shows a bar drifting away from the legs to set a line from; side on, how far in front of the feet the hands hang is not read yet."
+    },
+    {
+      "id": "leans_back_top",
+      "name": "Leaning back at the top",
+      "source": "Research file: \"Hyperextending at the top: Leaning back at lockout strains the lumbar spine. Stop when your hips are fully extended.\"",
+      "camera": "not checked",
+      "why": "The camera's lean of the trunk has no direction, so side on a lean back at the top reads as a lean forward (54k-ii); standing tall at the top, the trunk within 20 degrees of upright, is the movement's own, and the lower back's arch is not in what the pose model gives."
+    },
+    {
+      "id": "looking_up",
+      "name": "Looking up",
+      "source": "Research file: \"Looking up or tucking the chin hard: Keep your neck neutral, with your gaze on the floor a few feet ahead.\"",
+      "camera": "cannot see",
+      "why": "No measure reads the head: the pose model's face points are not used for form, and the neck's line against the back is not in what it gives."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Going too heavy too soon: Form breaks down quickly. Build up gradually.\"",
+      "camera": "cannot see",
+      "why": "The camera sees the body, not the weight. What a weight too heavy does to the body is under its own name."
+    }
+  ]
+}

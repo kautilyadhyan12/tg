@@ -125,8 +125,8 @@ function PageMessages({ gymId, lead }) {
   }, [gymId, leadId, sentAt]);
 
   return (
-    <section className="flex flex-col gap-3" aria-label="Messages from your page" data-testid="page-messages">
-      <span className="c-label">Messages from your page</span>
+    <section className="flex flex-col gap-3" aria-label="Messages from your website" data-testid="page-messages">
+      <span className="c-label">Messages from your website</span>
       {state.loading ? (
         <p className="c-s14 c-t2 flex items-center gap-2">
           <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> Loading…

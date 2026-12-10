@@ -146,7 +146,7 @@ export function attentionLines(attention, orgSlug, privileges, orgType) {
       count: waiting,
       tone: 'warn',
       title: waiting === 1 ? '1 person wants to join' : `${n(waiting)} people want to join`,
-      note: 'From your page',
+      note: 'From your website',
       money: null,
       button: 'View',
       to: `${base}/leads?chip=wants`,

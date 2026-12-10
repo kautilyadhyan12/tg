@@ -85,6 +85,27 @@ describe("a line on the business's own page", () => {
     }
   });
 
+  it("shows the price as its amount and what it is for, the two parts joined being the price word for word (Q3)", () => {
+    const cases = [
+      [type({}), [], false, "$45.00", "every month", "$45.00 every month"],
+      [type({ termCount: 3 }), GST, false, "$45.00", "every 3 months, plus GST 5%", "$45.00 every 3 months, plus GST 5%"],
+      [type({}), GST, true, "$45.00", "every month, GST 5% included", "$45.00 every month, GST 5% included"],
+      [type({ kind: "one_time", priceMinor: 1500 }), [], false, "$15.00", "paid once", "$15.00, paid once"],
+      [type({ kind: "one_time", priceMinor: 1500 }), GST, false, "$15.00", "paid once, plus GST 5%", "$15.00, paid once, plus GST 5%"],
+      [type({ kind: "pack", priceMinor: 9000, termCount: null, termUnit: null, packClasses: 10, packDays: 60 }), [], false, "$90.00", "for 10 classes", "$90.00 for 10 classes"],
+      [type({ kind: "pack", priceMinor: 1500, termCount: null, termUnit: null, packClasses: 1, packDays: 1 }), GST, true, "$15.00", "for 1 class, GST 5% included", "$15.00 for 1 class, GST 5% included"],
+      [type({ kind: "trial", priceMinor: 1000, termCount: 1, termUnit: "week" }), [], false, "$10.00", "", "$10.00"],
+      [type({ kind: "trial", priceMinor: 1000, termCount: 1, termUnit: "week" }), GST, false, "$10.00", "plus GST 5%", "$10.00, plus GST 5%"],
+      [type({ kind: "trial", priceMinor: 0, termCount: 7, termUnit: "day" }), GST, false, "Free", "", "Free"],
+      [type({ priceMinor: 0 }), [], false, "Free", "", "Free"],
+      [type({ priceMinor: 149900, currency: "INR" }), [], false, "₹1,499.00", "every month", "₹1,499.00 every month"],
+    ] as const;
+    for (const [t, taxes, included, amount, per, price] of cases) {
+      const shown = page(t, [...taxes], included);
+      expect({ amount: shown.amount, per: shown.per, price: shown.price }, price).toEqual({ amount, per, price });
+    }
+  });
+
   it("keeps the business's description, and none for one left blank", () => {
     expect(page(type({ description: "  Our most popular plan.  " })).description).toBe("Our most popular plan.");
     expect(page(type({ description: "   " })).description).toBeNull();

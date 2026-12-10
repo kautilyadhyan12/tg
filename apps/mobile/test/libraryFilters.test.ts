@@ -173,6 +173,14 @@ describe("the rule, case by case", () => {
       "smith-calf-raise": "counts",
       "calf-raise": "counts",
       "dumbbell-calf-raise": "counts",
+      // 54l: the five deadlifts and the two Romanian deadlifts check nothing yet, so the camera counts them only.
+      "conventional-deadlift": "counts",
+      "sumo-deadlift": "counts",
+      "kettlebell-deadlift": "counts",
+      "rack-pull": "counts",
+      "pvc-snatch-grip-deadlift": "counts",
+      "barbell-romanian-deadlift": "counts",
+      "dumbbell-romanian-deadlift": "counts",
       "l-sit": "counts",
     });
     // The squat jump has a camera file now, its research file's every mistake marked, none checked yet.

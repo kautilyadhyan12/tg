@@ -1,29 +1,117 @@
-// The gym page's panel in the console (ROADMAP 20c-iv-a): what staff typed, whether it
-// changed, and the request that saves it. Everything in the panel waits for Save.
+// Your website in the console (ROADMAP 20c-iv-a; Q3): what the owner typed, whether it changed, and the requests that save
+// it. Everything waits for Save or Publish.
 import {
   GYM_FACILITIES,
   GYM_FACILITY_WORDS,
+  GYM_PAGE_PARTS,
   GYM_PAGE_MAX_OWN_FACILITIES,
   GYM_PAGE_MAX_OWN_FACILITY_CHARS,
-  GYM_PAGE_MAX_PHOTOS,
+  GYM_PAGE_PHOTOS_PER_PLACE,
   typedFacility,
 } from '@app/shared';
+import { lookOf, pageParts } from '../gymPageLooks';
+import { pageSuggestions } from './pageWords';
 
 export const FACILITY_CHOICES = GYM_FACILITIES.map((key) => ({ key, label: GYM_FACILITY_WORDS[key] }));
 
 export function pageDraft(page) {
   return {
     shown: page?.shown === true,
+    headline: page?.headline ?? '',
     about: page?.about ?? '',
     facilities: [...(page?.facilities ?? [])],
     ownFacilities: [...(page?.ownFacilities ?? [])],
-    // A photo the page has is `{ key: its id, id }`; one added here and not yet saved
-    // is `{ key, id: null, base64, preview }` (20c-iv-b).
-    photos: (page?.photos ?? []).map((photo) => ({ key: photo.id, id: photo.id })),
+    // A photo the page has is `{ key: its id, id, place }`; one added here and not yet saved
+    // is `{ key, id: null, place, uploadKey, base64, preview }` (20c-iv-b; its place, Q3).
+    photos: (page?.photos ?? []).map((photo) => ({ key: photo.id, id: photo.id, place: photo.place })),
     // The price list's lines the page shows, by id (Q1).
     memberships: (page?.memberships ?? []).filter((m) => m.shown).map((m) => m.typeId),
     // The logo the page has is `{ id }`; one picked here and not yet saved is `{ id: null, base64, preview, width, height }` (Q2).
     logo: page?.logo ? { id: page.logo.id } : null,
+    // The page's look and colour (Q3).
+    ...lookOf(page),
+    // The parts the page shows, in its order (Q3).
+    parts: partsOf(page),
+  };
+}
+
+/** What a question fills in when it opens, where the website has nothing there yet (Q3): the first headline and About us of
+ *  the business's kind (Kd's own list, 2026-12-10), or every live membership ticked. It stays only if the owner presses Next
+ *  with it in place; Skip puts back what was there, so a skipped question, or the questions skipped, never publishes words
+ *  or memberships the business did not choose. The draft itself, unchanged, where there is nothing to fill. */
+export function askDraft(key, draft, page, gym) {
+  const ideas = pageSuggestions(gym);
+  if (key === 'headline' && draft.headline === '' && ideas.headlines.length > 0) return { ...draft, headline: ideas.headlines[0] };
+  if (key === 'about' && draft.about === '' && ideas.about.length > 0) return { ...draft, about: ideas.about[0] };
+  const lines = (page?.memberships ?? []).map((m) => m.typeId);
+  if (key === 'memberships' && draft.memberships.length === 0 && lines.length > 0) return { ...draft, memberships: lines };
+  return draft;
+}
+
+// ── THE PAGE'S PARTS (Q3) ─────────────────────────────────────────────────────
+
+/** The page's parts in its order (`pageParts`, which the public page draws by). */
+export const partsOf = pageParts;
+
+export function partsChanged(draft, page) {
+  return draft.parts.join() !== partsOf(page).join();
+}
+
+/** The part moved one place up (`by` -1) or down (1); at an end it stays. */
+export function movePart(draft, part, by) {
+  const at = draft.parts.indexOf(part);
+  const to = at + by;
+  if (at < 0 || to < 0 || to >= draft.parts.length) return draft;
+  const parts = [...draft.parts];
+  [parts[at], parts[to]] = [parts[to], parts[at]];
+  return { ...draft, parts };
+}
+
+export function hidePart(draft, part) {
+  return { ...draft, parts: draft.parts.filter((p) => p !== part) };
+}
+
+/** A hidden part put back where Add section stands: at the end of the page's parts, or just above Opening hours when they
+ *  end the page, since the page draws them there beside Get in touch. */
+export function showPart(draft, part) {
+  if (draft.parts.includes(part) || !GYM_PAGE_PARTS.includes(part)) return draft;
+  const parts = [...draft.parts];
+  parts.splice(parts[parts.length - 1] === 'hours' ? parts.length - 1 : parts.length, 0, part);
+  return { ...draft, parts };
+}
+
+export function hiddenParts(draft) {
+  return GYM_PAGE_PARTS.filter((part) => !draft.parts.includes(part));
+}
+
+// ── THE LOOK AND COLOUR (Q3) ──────────────────────────────────────────────────
+
+export function lookChanged(draft, page) {
+  const saved = lookOf(page);
+  return draft.look !== saved.look || draft.colour !== saved.colour;
+}
+
+/** The page as visitors would see it with the draft saved: what Your page draws. `hours` are the business's opening
+ *  hours, or null while they load. */
+export function previewPage(draft, page, gym, hours) {
+  const ticked = new Set(draft.memberships);
+  return {
+    name: gym?.name ?? '',
+    city: gym?.city ?? null,
+    orgType: gym?.orgType ?? 'gym',
+    headline: tidyHeadline(draft.headline),
+    about: draft.about.trim(),
+    facilities: inOrder(draft.facilities),
+    ownFacilities: [...draft.ownFacilities],
+    hours,
+    // In the page's own order, as the server lists them.
+    memberships: (page?.memberships ?? [])
+      .filter((m) => ticked.has(m.typeId))
+      .map((m) => ({ typeId: m.typeId, name: m.name, description: m.description, ask: m.ask, free: m.free, price: m.price, amount: m.amount, per: m.per, details: m.details })),
+    look: draft.look,
+    colour: draft.colour,
+    parts: [...draft.parts],
+    robotCheckKey: null,
   };
 }
 
@@ -76,15 +164,19 @@ export function liveMemberships(draft, page) {
   return { ...draft, memberships: draft.memberships.filter((id) => live.has(id)) };
 }
 
-// ── PHOTOS (20c-iv-b) ─────────────────────────────────────────────────────────
+// ── PHOTOS (20c-iv-b; each in its place, Q3) ──────────────────────────────────
 
-/** Adds photos the browser has shrunk, up to the page's ten. `{ draft, left }`: how
- *  many did not fit. */
-export function addPhotos(draft, prepared) {
-  const room = Math.max(0, GYM_PAGE_MAX_PHOTOS - draft.photos.length);
+/** The draft's photos in one place, in the page's order. */
+export const photosIn = (draft, place) => draft.photos.filter((photo) => photo.place === place);
+
+/** Room left in a place: one at the top, three in a part (Kd, 2026-12-09: "2 3 photo for each section"). */
+export const roomIn = (draft, place) => Math.max(0, (GYM_PAGE_PHOTOS_PER_PLACE[place] ?? 0) - photosIn(draft, place).length);
+
+/** Adds photos the browser has shrunk to a place, up to its own count. `{ draft, left }`: how many did not fit. */
+export function addPhotos(draft, prepared, place) {
   const taken = prepared
-    .slice(0, room)
-    .map((photo) => ({ key: photo.key, id: null, uploadKey: photo.uploadKey, base64: photo.base64, preview: photo.preview }));
+    .slice(0, roomIn(draft, place))
+    .map((photo) => ({ key: photo.key, id: null, place, uploadKey: photo.uploadKey, base64: photo.base64, preview: photo.preview }));
   return { draft: { ...draft, photos: [...draft.photos, ...taken] }, left: prepared.length - taken.length };
 }
 
@@ -92,23 +184,44 @@ export function removePhoto(draft, key) {
   return { ...draft, photos: draft.photos.filter((photo) => photo.key !== key) };
 }
 
-/** The photo made the page's main one: first in the list. */
-export function makeMainPhoto(draft, key) {
+/** A photo moved one place earlier (`by` -1) or later (1) among its own place's photos; at an end it stays. */
+export function movePhoto(draft, key, by) {
   const photo = draft.photos.find((p) => p.key === key);
-  return photo === undefined ? draft : { ...draft, photos: [photo, ...draft.photos.filter((p) => p.key !== key)] };
+  if (photo === undefined) return draft;
+  const same = photosIn(draft, photo.place);
+  const other = same[same.indexOf(photo) + by];
+  if (other === undefined) return draft;
+  const photos = [...draft.photos];
+  const a = photos.indexOf(photo);
+  const b = photos.indexOf(other);
+  [photos[a], photos[b]] = [photos[b], photos[a]];
+  return { ...draft, photos };
 }
 
-/** What Save sends for the photos, in this order: the removals first (so ten on the page
- *  can be swapped for others), then the new ones, then the order, when the page's own
- *  order after the adds (kept ones as they were, new ones at the end) is not the draft's. */
+/** A part's photo made the big one at the top: the one there before takes its place in that part, so no part has more
+ *  than it shows. */
+export function makeTopPhoto(draft, key) {
+  const photo = draft.photos.find((p) => p.key === key);
+  if (photo === undefined || photo.place === 'main') return draft;
+  return {
+    ...draft,
+    photos: draft.photos.map((p) => (p.key === key ? { ...p, place: 'main' } : p.place === 'main' ? { ...p, place: photo.place } : p)),
+  };
+}
+
+/** What Save sends for the photos, in this order: the removals first (so a full place can be swapped for others), the
+ *  kept ones' new places when any moved (so the new ones fit where they go), then the new ones, then the order, when the
+ *  page's own order after the adds (new ones at the end) is not the draft's. */
 export function photoPlan(draft, page) {
-  const keep = new Set(draft.photos.filter((p) => p.id !== null).map((p) => p.id));
-  const remove = (page?.photos ?? []).map((p) => p.id).filter((id) => !keep.has(id));
+  const saved = page?.photos ?? [];
+  const kept = draft.photos.filter((p) => p.id !== null);
+  const keptIds = new Set(kept.map((p) => p.id));
+  const remove = saved.map((p) => p.id).filter((id) => !keptIds.has(id));
   const add = draft.photos.filter((p) => p.id === null);
-  const kept = (page?.photos ?? []).map((p) => p.id).filter((id) => keep.has(id));
-  const serverOrder = [...kept, ...add.map((p) => p.key)];
-  const wanted = draft.photos.map((p) => p.key);
-  return { remove, add, reorder: serverOrder.join() !== wanted.join() };
+  const move = kept.some((p) => saved.find((one) => one.id === p.id)?.place !== p.place);
+  const keptOrder = move ? kept.map((p) => p.id) : saved.map((p) => p.id).filter((id) => keptIds.has(id));
+  const serverOrder = [...keptOrder, ...add.map((p) => p.key)];
+  return { remove, move, kept: arranged({ photos: kept }, {}), add, reorder: serverOrder.join() !== draft.photos.map((p) => p.key).join() };
 }
 
 /** After a Save that stopped part way: the new photos the server does not have yet. One
@@ -118,9 +231,9 @@ export function unsentPhotos(draft, serverPage) {
   return draft.photos.filter((p) => p.id === null && !kept.has(p.uploadKey));
 }
 
-/** The draft's order, with each new photo's key replaced by the id the server gave it. */
-export function orderedIds(draft, idsByKey) {
-  return draft.photos.map((p) => p.id ?? idsByKey[p.key]);
+/** The draft's photos in order with their places, each new photo's key replaced by the id the server gave it. */
+export function arranged(draft, idsByKey) {
+  return draft.photos.map((p) => ({ id: p.id ?? idsByKey[p.key], place: p.place }));
 }
 
 /** The facilities in the list's own order, so a draft ticked in any order compares equal. */
@@ -154,25 +267,42 @@ export function removeOwnFacility(draft, name) {
   return { ...draft, ownFacilities: draft.ownFacilities.filter((own) => own !== name) };
 }
 
+/** The headline as the server keeps it: one line, its spaces tidied. */
+export const tidyHeadline = (typed) => typed.replace(/\s+/g, ' ').trim();
+
 export function pageRequest(draft, page = null) {
   const body = {
     shown: draft.shown,
+    headline: tidyHeadline(draft.headline),
     about: draft.about.trim(),
     facilities: inOrder(draft.facilities),
     ownFacilities: [...draft.ownFacilities],
   };
   // The memberships go only when their ticks changed: a line archived elsewhere never refuses a save of "About us".
   if (page !== null && membershipsChanged(draft, page)) body.shownMemberships = [...draft.memberships];
+  // The look and colour, likewise only when changed (Q3): the server keeps them when they are left out.
+  if (page !== null && lookChanged(draft, page)) {
+    body.look = draft.look;
+    body.colour = draft.colour;
+  }
+  // The parts and their order, likewise (Q3).
+  if (page !== null && partsChanged(draft, page)) body.parts = [...draft.parts];
   return body;
 }
 
-/** Whether the page's words, ticks or switch changed (what `setGymPage` saves). */
+/** Whether the page's words, ticks, look, parts or switch changed (what `setGymPage` saves). */
 export function fieldsChanged(draft, page) {
-  return membershipsChanged(draft, page) || JSON.stringify(pageRequest(draft)) !== JSON.stringify(pageRequest(pageDraft(page)));
+  return (
+    membershipsChanged(draft, page) ||
+    lookChanged(draft, page) ||
+    partsChanged(draft, page) ||
+    JSON.stringify(pageRequest(draft)) !== JSON.stringify(pageRequest(pageDraft(page)))
+  );
 }
 
 export function photosChanged(draft, page) {
-  return draft.photos.map((p) => p.key).join() !== (page?.photos ?? []).map((p) => p.id).join();
+  const at = (p) => `${p.key ?? p.id}:${p.place}`;
+  return draft.photos.map(at).join() !== (page?.photos ?? []).map(at).join();
 }
 
 export function pageChanged(draft, page) {

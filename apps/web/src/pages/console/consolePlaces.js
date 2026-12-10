@@ -69,6 +69,8 @@ const PLACES = {
   referrals: { path: `/settings#${SETTINGS_SECTION.referrals}`, may: canManageOrg },
   payments: { path: `/settings#${SETTINGS_SECTION.payments}`, may: canManageOrg },
   memberships: { path: '/memberships', may: canManageMemberships },
+  // Your website (Q3), where its memberships are ticked, the website published and its parts shown or hidden.
+  website: { path: '/page', may: canManageOrg },
   // The Discounts box on Memberships, where a promo code for a membership is made.
   membershipDiscounts: { path: '/memberships#discounts', may: canManageMemberships },
   // Billing rules on Memberships, where the grace period before a bill reads Overdue is set.
