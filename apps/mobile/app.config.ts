@@ -223,6 +223,40 @@ export function storeConfig(env: Readonly<Record<string, string | undefined>>, f
   });
 }
 
+/** The store's iPhone app (ROADMAP Stage 5 41i): KWAZO's id and the online server, as Android's store app has, built in
+ *  Expo's cloud (EAS Build, eas.json's `store` profile sets `KWAZO_BUILD=store-iphone`), which keeps its signing, and sent
+ *  to Apple (scripts/iphoneStore.mjs). It needs no Firebase file and no Android build number: an iPhone's notifications
+ *  are 41j's, and Expo numbers each iPhone build itself. Expo's project is KWAZO's, under Kd's Expo account. */
+export const EXPO_PROJECT = { owner: "dhyanathepro", projectId: "043ceeed-a9aa-485e-9044-0088a196b9ac" } as const;
+
+/** The store's iPhone app. Refused, never guessed: an Android build (its settings are storeConfig's) and a folder's
+ *  server address beside it. */
+export function iphoneStoreConfig(env: Readonly<Record<string, string | undefined>>): ExpoConfig {
+  if (setting(env, "EAS_BUILD_PLATFORM") === "android") {
+    throw new Error("KWAZO_BUILD=store-iphone is the iPhone's. Android's store app is built on the laptop: corepack pnpm --filter mobile store-version.");
+  }
+  for (const name of ["PHONE_SERVER", "PHONE_WEBSITE"] as const) {
+    if (setting(env, name) !== "") throw new Error(`${name} is for a folder's copy. The store's app talks to ${STORE.apiUrl} alone.`);
+  }
+  const config = appConfig({
+    name: STORE.name,
+    applicationId: STORE.applicationId,
+    scheme: STORE.scheme,
+    extra: { apiUrl: STORE.apiUrl, webUrl: STORE.webUrl },
+    version: STORE.version,
+    blockedPermissions: STORE_BLOCKED_PERMISSIONS,
+    firebase: false,
+    signedForTheStore: false,
+  });
+  return {
+    ...config,
+    owner: EXPO_PROJECT.owner,
+    // Apple asks at every upload whether the app uses encryption beyond the phone's own https: it does not.
+    ios: { ...config.ios, config: { usesNonExemptEncryption: false } },
+    extra: { ...config.extra, eas: { projectId: EXPO_PROJECT.projectId } },
+  };
+}
+
 function appConfig(build: Build): ExpoConfig {
   const { extra } = build;
   return {
@@ -313,15 +347,18 @@ function setting(env: Readonly<Record<string, string | undefined>>, name: string
   return env[name]?.trim() ?? "";
 }
 
-// The store's build says so (`KWAZO_BUILD=store`, set by scripts/store.mjs); every other build is a folder's
-// copy and must say which.
+// The store's build says so (`KWAZO_BUILD=store`, set by scripts/store.mjs; `store-iphone`, set by eas.json); every
+// other build is a folder's copy and must say which.
 export default function config(): ExpoConfig {
   const build = setting(process.env, "KWAZO_BUILD");
   if (build === "store") {
     const file = join(__dirname, GOOGLE_SERVICES_FILE);
     return storeConfig(process.env, existsSync(file) ? firebaseAppsIn(readFileSync(file, "utf8")) : []);
   }
-  if (build !== "") throw new Error(`KWAZO_BUILD is "store" for the store's app, or unset for a folder's copy. It holds "${build}".`);
+  if (build === "store-iphone") return iphoneStoreConfig(process.env);
+  if (build !== "") {
+    throw new Error(`KWAZO_BUILD is "store" or "store-iphone" for the store's app, or unset for a folder's copy. It holds "${build}".`);
+  }
   let written: string;
   try {
     written = readFileSync(join(__dirname, ".copy"), "utf8");

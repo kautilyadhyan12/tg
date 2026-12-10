@@ -7,6 +7,9 @@
     "phone": "node scripts/phone.mjs",
     "start": "node scripts/phone.mjs --start",
     "store-version": "node scripts/store.mjs",
+    "iphone-version": "node scripts/iphoneStore.mjs",
+    "eas-setup":"corepack pnpm --dir tools/eas install --frozen-lockfile --ignore-scripts --ignore-workspace",
+    "eas": "node tools/eas/node_modules/eas-cli/bin/run",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src test scripts walk plugins index.ts app.config.ts metro.config.js jest.config.js vitest.config.ts",
     "test": "vitest run && jest"
