@@ -1,5 +1,5 @@
 {
-  "version": 15,
+  "version": 16,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -506,6 +506,38 @@
       "by": "ggml-base.en",
       "sha256": "dbf0b449041dd0cdd0aff7bafeb82e727a6f5a917d8d3f6b7459ea0d634750e0",
       "seconds": 5.65
+    },
+    {
+      "file": "how_good_morning_1.m4a",
+      "words": "Bar across your upper back, knees soft. Push your hips back with a flat back, then stand tall.",
+      "heard": "Bar across your upper back, knees soft. Push your hips back with a flat back, then stand tall.",
+      "by": "ggml-base.en",
+      "sha256": "729604a7cc8077d37892e0ecb3170909a68bbdc6182f8cfdbf39405359f0e86e",
+      "seconds": 7
+    },
+    {
+      "file": "how_hip_extension_1.m4a",
+      "words": "Pad just below your hips, arms crossed. Bend at the hips, then rise until your body is straight.",
+      "heard": "Pad just below your hips, arms crossed. Bend at the hips, then rise until your body is straight.",
+      "by": "ggml-base.en",
+      "sha256": "b3a7b7dbd09fc5258cda3e41ab6f4cdf94f549ac887f683144e17fcb263901e7",
+      "seconds": 6.66
+    },
+    {
+      "file": "straight_line_top_1.m4a",
+      "words": "Stop when your body is in a straight line.",
+      "heard": "Stop when your body is in a straight line.",
+      "by": "ggml-base.en",
+      "sha256": "e4b14aacd4e76ffde2cd305120dbbd7affabeef1283f94258f5189c492127ba7",
+      "seconds": 2.56
+    },
+    {
+      "file": "straight_line_top_2.m4a",
+      "words": "Rise only until your body is straight.",
+      "heard": "Rise only until your body is straight.",
+      "by": "ggml-base.en",
+      "sha256": "eb87973415323538424b8426b0bef9bbaedfa6e2a3ad4ca8c04d97fea7d06a8c",
+      "seconds": 2.79
     },
     {
       "file": "knees_out_1.m4a",

@@ -209,12 +209,15 @@ function seenIn(frames: readonly FormFrame[], k: number): { t: number; v: number
  *     a break;
  *   - over the rep: seen for at least `FORM_SEEN_FOR`, its furthest wherever the picture gives it (from the front, the
  *     bottom of a squat points the thighs at the phone and the picture shows too little of them to read the knees' width
- *     there; on the way down and up it shows them).
+ *     there; on the way down and up it shows them);
+ *   - at the top: `standing` itself, the top the person last stood still at before the rep, at that moment's own turn
+ *     (`standingTurn`): a rep's frames end as soon as it is back up, before a hip extension leans back past a straight
+ *     line there (54l-ii).
  * Made when the reading passes the line; fine only when the largest it could truly be at the body's turn (`trueMost`)
  * does not; otherwise unseen.
  */
-export function formOf(mistake: CheckedMistake, k: number, frames: readonly FormFrame[], standing: number | null, band: number, longest: number): FormCheck {
-  const read = readingIn(mistake, k, frames, standing, band, longest);
+export function formOf(mistake: CheckedMistake, k: number, frames: readonly FormFrame[], standing: number | null, band: number, longest: number, standingTurn: number | null = null): FormCheck {
+  const read = readingIn(mistake, k, frames, standing, band, longest, standingTurn);
   const past = (v: number): boolean => (mistake.atLeast !== undefined && v < mistake.atLeast) || (mistake.atMost !== undefined && v > mistake.atMost);
   if (read === null) return { mistake: mistake.id, reading: null, status: "unseen" };
   if (past(read.reading) && madeAtAnyTurn(mistake, read.reading, read.could)) return { mistake: mistake.id, reading: read.reading, status: "made" };
@@ -236,9 +239,10 @@ function madeAtAnyTurn(mistake: CheckedMistake, reading: number, could: number |
 
 /** A mistake's reading in a rep, and the furthest it could truly be at the body's turn (null when the turn is not
  *  known); null when unseen. */
-function readingIn(mistake: CheckedMistake, k: number, frames: readonly FormFrame[], standing: number | null, band: number, longest: number): { reading: number; could: number | null } | null {
+function readingIn(mistake: CheckedMistake, k: number, frames: readonly FormFrame[], standing: number | null, band: number, longest: number, standingTurn: number | null): { reading: number; could: number | null } | null {
   const furthest = (values: readonly number[]): number => (mistake.atLeast !== undefined ? Math.min(...values) : Math.max(...values));
   const most = (values: readonly (number | null)[]): number | null => (values.some((v) => v === null) ? null : furthest(values.flatMap((v) => (v === null ? [] : [v]))));
+  if (mistake.at === "top") return standing === null ? null : { reading: standing, could: trueMost(mistake.view, standing, standingTurn) };
   const against = mistake.against === "standing" ? standing : 0;
   if (mistake.at === "rep") {
     const seen = seenIn(frames, k);

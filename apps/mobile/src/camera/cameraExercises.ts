@@ -3,6 +3,7 @@ import barbellBackSquatCamera from "@app/movement/exercises/barbell_back_squat.j
 import barbellForwardLungeCamera from "@app/movement/exercises/barbell_forward_lunge.json";
 import barbellHipThrustCamera from "@app/movement/exercises/barbell_hip_thrust.json";
 import barbellFrontSquatCamera from "@app/movement/exercises/barbell_front_squat.json";
+import barbellGoodMorningCamera from "@app/movement/exercises/barbell_good_morning.json";
 import barbellOverheadPressCamera from "@app/movement/exercises/barbell_overhead_press.json";
 import barbellOverheadSquatCamera from "@app/movement/exercises/barbell_overhead_squat.json";
 import barbellRackPullCamera from "@app/movement/exercises/barbell_rack_pull.json";
@@ -16,6 +17,7 @@ import dumbbellReverseLungeCamera from "@app/movement/exercises/dumbbell_reverse
 import dumbbellRomanianDeadliftCamera from "@app/movement/exercises/dumbbell_romanian_deadlift.json";
 import dumbbellShoulderPressCamera from "@app/movement/exercises/dumbbell_shoulder_press.json";
 import dumbbellStepUpCamera from "@app/movement/exercises/dumbbell_step_up.json";
+import hipExtensionCamera from "@app/movement/exercises/hip_extension_45_degree.json";
 import kettlebellDeadliftCamera from "@app/movement/exercises/kettlebell_deadlift.json";
 import kettlebellForwardLungeCamera from "@app/movement/exercises/kettlebell_forward_lunge.json";
 import kettlebellFrontSquatCamera from "@app/movement/exercises/kettlebell_front_squat.json";
@@ -43,6 +45,8 @@ import plateSitUpCamera from "@app/movement/exercises/weight_plate_sit_up.json";
 import calfRaise from "@app/movement/movements/calf-raise.json";
 import deadlift from "@app/movement/movements/deadlift.json";
 import frontRaise from "@app/movement/movements/front-raise.json";
+import goodMorning from "@app/movement/movements/good-morning.json";
+import hipExtension from "@app/movement/movements/hip-extension.json";
 import hipThrust from "@app/movement/movements/hip-thrust.json";
 import lSit from "@app/movement/movements/l-sit.json";
 import lunge from "@app/movement/movements/lunge.json";
@@ -157,6 +161,11 @@ const rackPullWithCamera = withCamera(deadlift, barbellRackPullCamera);
 const pvcSnatchGripDeadliftWithCamera = withCamera(deadlift, pvcSnatchGripDeadliftCamera);
 const barbellRomanianDeadliftWithCamera = withCamera(deadlift, barbellRomanianDeadliftCamera);
 const dumbbellRomanianDeadliftWithCamera = withCamera(deadlift, dumbbellRomanianDeadliftCamera);
+// The good morning and the 45-degree hip extension (54l-ii), a movement each: standing with a bar across the upper back,
+// the shoulders sink as the hips bend; on a 45-degree bench, the trunk turns down from the thighs' line. The good morning
+// checks no mistake yet, so the camera counts it only; the hip extension checks one, leaning back at the top.
+const goodMorningWithCamera = withCamera(goodMorning, barbellGoodMorningCamera);
+const hipExtensionWithCamera = withCamera(hipExtension, hipExtensionCamera);
 
 export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "squat", name: "Squat", ...squatWithCamera, libraryId: "squat", picture: "squat", measuredIn: "reps", target: 10 },
@@ -204,6 +213,8 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "pvc-snatch-grip-deadlift", name: "PVC Snatch-Grip Deadlift", ...pvcSnatchGripDeadliftWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "barbell-romanian-deadlift", name: "Barbell Romanian Deadlift", ...barbellRomanianDeadliftWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "dumbbell-romanian-deadlift", name: "Dumbbell Romanian Deadlift", ...dumbbellRomanianDeadliftWithCamera, libraryId: "dumbbell_romanian_deadlift", picture: null, measuredIn: "reps", target: 10 },
+  { key: "good-morning", name: "Barbell Good Morning", ...goodMorningWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "hip-extension", name: "45-Degree Hip Extension", ...hipExtensionWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "l-sit", name: "L-sit", counts: counted(lSit), camera: null, libraryId: null, picture: null, measuredIn: "time", target: 20 },
 ];
 

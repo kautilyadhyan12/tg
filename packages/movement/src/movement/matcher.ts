@@ -553,6 +553,9 @@ interface Standing {
   readonly reads: Readonly<Record<string, number | null>>;
   /** Each checked mistake's reading while standing ready, the middle of the moment; null where not seen. */
   readonly form: readonly (number | null)[];
+  /** How far from side on the body stood (`turnOf`), the middle of the frames each mistake was read in then: a reading at
+   *  the top (54l-ii) is judged at its own turn. Null where not known. */
+  readonly formTurn: readonly (number | null)[];
   /** Which way the person faced the phone, the middle of the moment (`facing.ts`); null where not known. */
   readonly facing: number | null;
   /** For each height a share of the drive is read against (`Movement` "share"), how far apart it stood, either way, the middle
@@ -1322,6 +1325,10 @@ export class MovementMatcher {
       const v = mistakeReading(m, f.measured);
       return v === null ? [] : [v];
     })));
+    const formTurn = this.mistakes.map((m) => median(frames.flatMap((f) => {
+      const turn = turnOf(f.measured);
+      return turn === null || mistakeReading(m, f.measured) === null ? [] : [turn];
+    })));
     const facing = facingMiddle(frames.flatMap((f) => (f.facing === null ? [] : [f.facing])));
     const apart = new Map<string, number>();
     for (const rule of this.movement.rules) {
@@ -1333,7 +1340,7 @@ export class MovementMatcher {
       }));
       if (m !== null) apart.set(of, m);
     }
-    const partial: Standing = { t: last?.t ?? 0, drive, size, heights, feet, reads: {}, form, facing, apart };
+    const partial: Standing = { t: last?.t ?? 0, drive, size, heights, feet, reads: {}, form, formTurn, facing, apart };
     const reads: Record<string, number | null> = {};
     for (const rule of this.movement.rules) {
       reads[rule.name] = ["drop", "rise", "change", "lift", "travel", "spread", "outward", "time", "share"].includes(rule.read.kind) ? 0 : median(frames.flatMap((f) => {
@@ -1777,7 +1784,7 @@ export class MovementMatcher {
   private formOf(rep: Rep): FormCheck[] {
     const frames = this.formFrames(rep);
     const longest = this.longestBreak(rep);
-    return this.mistakes.map((m, k) => formOf(m, k, frames, rep.standing.form[k] ?? null, this.limits.bottomBand, longest));
+    return this.mistakes.map((m, k) => formOf(m, k, frames, rep.standing.form[k] ?? null, this.limits.bottomBand, longest, rep.standing.formTurn[k] ?? null));
   }
 
   /**
@@ -1808,7 +1815,7 @@ export class MovementMatcher {
     const atRule: CheckedMistake | null =
       rule.atMost !== undefined ? { ...mistake, atMost: rule.atMost } : rule.atLeast !== undefined ? { ...mistake, atLeast: rule.atLeast } : null;
     if (atRule === null) return null;
-    const check = formOf(atRule, k, this.formFrames(rep), rep.standing.form[k] ?? null, this.limits.bottomBand, this.longestBreak(rep));
+    const check = formOf(atRule, k, this.formFrames(rep), rep.standing.form[k] ?? null, this.limits.bottomBand, this.longestBreak(rep), rep.standing.formTurn[k] ?? null);
     return check.status === "made" ? { rule: rule.name, words: refused.words, check } : null;
   }
 
