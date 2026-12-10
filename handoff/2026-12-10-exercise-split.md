@@ -9,3 +9,4 @@
 - **Not copied:** this folder's `measured/` (65,891 files, 33.2 GB); `keep-video-checks` passes over a kept video with no measuring folder.
 - **Open:** which two folders run at a time is Kd's; both exercise folders together leave no place for the iPhone folders on this laptop (6.9 GB free when measured that afternoon; 54l-i's proof passed Node's 4 GB). Whether folder 2's copy of the app on the phone holds `master`'s newest phone code is unverified: its first camera job checks, and builds it again if not, asking for the phone first.
 - **Next:** exercise folder 1, 54l-ii (the good morning and the 45-degree hip extension); exercise folder 2, 54m-i (curls).
+- **Merged** 2026-12-10 (PR #786) on Kd's *"merge"*, after `master` was taken in (41b-ii and q3; ROADMAP joined by git, nothing by hand); the checks green, the secrets scan alone, as for any records push.
