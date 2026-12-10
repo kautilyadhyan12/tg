@@ -1183,6 +1183,18 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   {
     file: "movement-points/curl_incline_dumbbell_3",
     movement: "curl",
+    under: {
+      curl: {
+        phoneOpen: {
+          why:
+            "Reported, never judged, on both (the pose model puts his forearm low at the top of each curl): the laptop's reading counts none of his three curls and the phone's one.",
+          differences: [
+            "the laptop counts 0, the phone 1",
+            "the phone also says 7.3 s counted",
+          ],
+        },
+      },
+    },
     person: "man, bald, shirtless, incline bench, red gym",
     view: "side",
     reps: null,
@@ -1199,6 +1211,15 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     movement: "curl",
     under: {
       curl: {
+        phoneOpen: {
+          why:
+            "The picture holds the same man twice, one above the other. At the top of his third curl the phone's pose model reads his elbow nearly straight in 3D for half a second, his forearm at 68 to 76 degrees, so his curl reads as back down there and its second half as one more.",
+          differences: [
+            "the laptop counts 4, the phone 5",
+            "the laptop says 10.3 s counted, the phone 7.7 s counted",
+            "the phone also says 10.3 s counted",
+          ],
+        },
         leftOutOpen: {
           count: 2,
           fewer: true,
@@ -1311,6 +1332,19 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   {
     file: "movement-points/preacher_curl_dumbbell_2",
     movement: "curl",
+    under: {
+      curl: {
+        phoneOpen: {
+          why:
+            "The video begins with him lowering the dumbbell and curling again at once, his arm still at the bottom for 0.13 s on the phone's reading, where a set's start needs 0.2: the laptop's reading found a still moment on the way down, the phone's did not, and his first curl has no start. A live set starts held still (the camera screen asks it).",
+          differences: [
+            "the laptop counts 2, the phone 1",
+            "the laptop says 2.1 s counted, the phone 5.8 s counted",
+            "the phone does not say 5.6 s counted",
+          ],
+        },
+      },
+    },
     person: "man, glasses, black vest, red shorts, one arm",
     view: "side",
     reps: 2,
