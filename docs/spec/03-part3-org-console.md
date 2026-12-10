@@ -7510,12 +7510,14 @@ menu bar gains a link to it.
   and the box says to give it at the front desk); its last day is the business's today to a year ahead, picked on a
   calendar. Visitors see it, as a band of the business's colour at the very top, over the logo and the menu ("Ends 31
   January"; Kd, at the click-through: *"special offer coming below logo and other button"*), the whole band one press to
-  where the menu's own button goes (Join or Book a trial to the memberships, else Get in touch to the form; Kd: *"nothing
+  where the menu's own button goes (Join or Book a trial to the memberships, else Ask about this offer to the form; Kd: *"nothing
   happens when cliking in the offer"*), through the
   end of that day where the business is, and then it comes off by itself; Your website says "Your offer ended on …"
   and the box asks for a new last day or Remove the offer. Why choose us shows its highlights as ticked lines; each
   question opens to its answer. The menu bar names a part only once it has something in it, and shows its names only
-  where they fit on one line (five from 1,000 px, six or seven from 1,240). Each look has fonts of its own, kept in the
+  where they fit on one line (five from 1,000 px, six or seven from 1,240). Get in touch is said once at the top: the
+  menu's link where it names its parts, else the top's own button (Kd: *"there are way too many get in touch multiple
+  time"*). Each look has fonts of its own, kept in the
   app so a visitor's browser asks nobody else for them (Kd, 2026-12-10: *"the txt fonts needs to be attractive not
   general fonts"*): Clean, Plus Jakarta Sans; Bold, Barlow Condensed over Barlow; Big photo, Archivo drawn wide over
   Manrope; Calm, Fraunces over Lora.

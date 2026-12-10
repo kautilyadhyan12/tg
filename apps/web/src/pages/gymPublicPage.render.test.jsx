@@ -722,7 +722,8 @@ describe('Why choose us, the special offer and the questions (Q9-b)', () => {
   it.each([
     ['a membership to join: Join, to the memberships', [GOLD], 'Join', '#pg-memberships'],
     ['only a free trial: Book a trial, to the memberships', [{ ...GOLD, ask: 'trial', free: true }], 'Book a trial', '#pg-memberships'],
-    ['no membership shown: Get in touch, to the form', [], 'Get in touch', '#pg-contact'],
+    // The menu's own button is Get in touch just under the band: the band's says what it is for.
+    ['no membership shown: Ask about this offer, to the form', [], 'Ask about this offer', '#pg-contact'],
   ])('pressing the offer: %s', async (_name, memberships, words, href) => {
     api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, ...WORDS, memberships } } });
     draw();
@@ -735,6 +736,26 @@ describe('Why choose us, the special offer and the questions (Q9-b)', () => {
     target.scrollIntoView = vi.fn();
     fireEvent.click(link);
     expect(target.scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  // Kd, at the click-through: "there are way too many get in touch multiple time". In sight at the top it is once: with no
+  // membership it is the menu's own button and the top has none; with one, the top's own gives way where the menu names its
+  // parts (gymPage.css, measured in the browser).
+  it('says Get in touch once at the top: the menu’s button, or the top’s second button where the menu does not name it', async () => {
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [] } } });
+    draw();
+    const menu = await screen.findByRole('navigation', { name: 'Canal Street Gym menu' });
+    expect(within(menu).getAllByRole('link', { name: 'Get in touch' })).toHaveLength(1);
+    const top = document.getElementById('pg-top');
+    expect(within(top).queryByRole('link', { name: 'Get in touch' })).toBeNull();
+    cleanup();
+
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [GOLD] } } });
+    draw();
+    await screen.findByRole('navigation', { name: 'Canal Street Gym menu' });
+    const withLines = document.getElementById('pg-top');
+    expect(within(withLines).getByRole('link', { name: 'See memberships' })).toBeTruthy();
+    expect(within(withLines).getByRole('link', { name: 'Get in touch' }).classList.contains('pg-top-touch')).toBe(true);
   });
 
   it('each question opens to its answer, its lines kept', async () => {

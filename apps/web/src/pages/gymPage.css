@@ -264,6 +264,14 @@ a.pg-reach-line:hover { border-color: var(--pg-ink); }
 @container (min-width: 1240px) {
   .pg-nav-links[data-count='6'], .pg-nav-links[data-count='7'] { display: flex; }
 }
+/* Get in touch once in sight at the top (Kd, at Q9-b's click-through: "way too many get in touch"): where the menu names its
+   parts, Get in touch among them, the top's own Get in touch button gives way; on a phone the menu names none, so it stays. */
+@container (min-width: 1000px) {
+  .pg-in:has(.pg-nav-links:not([data-count='6']):not([data-count='7'])) .pg-top-touch { display: none; }
+}
+@container (min-width: 1240px) {
+  .pg-top-touch { display: none; }
+}
 
 /* Your website (Q3): the website's menu bar stays at its top there, under the builder's own bar. */
 .pg-editing .pg-nav { position: static; }

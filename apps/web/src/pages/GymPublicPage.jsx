@@ -393,8 +393,8 @@ function EmptyOffer({ unseen }) {
 
 /** The special offer (Q9-b), a band at the very top, over the logo and the menu: its title, its line and its last day. Words
  *  only. The whole band is pressed to act on it, as a website's announcement bar is (Kd, at the click-through: "nothing
- *  happens when cliking in the offer"): `go` is the menu's own button, Join or Book a trial to the memberships, or Get in
- *  touch to the form. */
+ *  happens when cliking in the offer"): `go` is the menu's own button, Join or Book a trial to the memberships, or Ask
+ *  about this offer to the form. */
 function OfferBand({ offer, go }) {
   return (
     <section id="pg-offer" className="pg-offer" aria-label="Special offer">
@@ -650,22 +650,19 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
               ) : null}
             </p>
           ) : null}
-          <div className="pg-actions">
-            {lines.length > 0 ? (
-              <>
-                <Jump to="pg-memberships" className="pg-btn">
-                  See memberships
-                </Jump>
-                <Jump to="pg-contact" className="pg-btn pg-btn-2">
-                  Get in touch
-                </Jump>
-              </>
-            ) : (
-              <Jump to="pg-contact" className="pg-btn">
+          {/* Get in touch once in sight at the top (Kd, 2026-12-10, at Q9-b's click-through: "there are way too many get in
+              touch multiple time"): with no membership it is the menu's own button, so the top has none; with one, the
+              top's second button gives way where the menu names its parts, Get in touch among them (gymPage.css). */}
+          {lines.length > 0 ? (
+            <div className="pg-actions">
+              <Jump to="pg-memberships" className="pg-btn">
+                See memberships
+              </Jump>
+              <Jump to="pg-contact" className="pg-btn pg-btn-2 pg-top-touch">
                 Get in touch
               </Jump>
-            )}
-          </div>
+            </div>
+          ) : null}
         </div>
         {main !== undefined ? (
           <button type="button" onClick={() => setViewing(viewable.indexOf(main))} className="pg-photo-main" aria-label={`Open ${main.alt} full size`}>
@@ -679,7 +676,8 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
   // The special offer, at the very top over the logo and the menu, as a website's announcement bar is (Kd, 2026-12-10, at
   // Q9-b's click-through: "special offer coming below logo and other button"); the menu bar still stays at the top of the
   // window once it is scrolled past. In Your website its place shows even while there is none.
-  const offerGo = offer !== null ? { to: 'pg-memberships', words: offer } : { to: 'pg-contact', words: 'Get in touch' };
+  // With no membership the menu's own button is Get in touch, just under the band: the band's says what it is for.
+  const offerGo = offer !== null ? { to: 'pg-memberships', words: offer } : { to: 'pg-contact', words: 'Ask about this offer' };
   let offerBand = page.offer ? <OfferBand offer={page.offer} go={offerGo} /> : null;
   if (editor !== null) offerBand = editor.offer(offerBand ?? <EmptyOffer unseen={page.offerUnseen ?? null} />);
 
