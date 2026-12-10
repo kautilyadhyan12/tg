@@ -325,6 +325,22 @@ describe("the hip extension's checked mistake: leaning back past a straight line
     expect({ reps: rs.map((r) => [r.verdict, r.form.filter((x) => x.status === "made").map((x) => x.mistake)]), said: saidOf(rs, speaking(file, HIP_EXTENSION)).map((x) => x.words) }).toEqual({ reps: [FINE, FINE, FINE], said: [] });
   });
 
+  // The second re-check (L5): the climb onto the bench, once the thighs are on the pad but before the trunk tips down to their line,
+  // is no top either: the first rep's top is read only once the person has stood still in the start position.
+  it("getting on the bench, the thighs on the pad while the trunk is still 8 to 20 degrees from upright, then settled 2 s, and three straight reps: all fine, nothing said", () => {
+    const onBench = set([0, 0, 0, 0], 0.4);
+    const shape = (t: number): Body => {
+      if (t < 2000) return { ...extension()(0), trunk: 2, thighs: 14, hips: 178 };
+      if (t < 3000) {
+        const p = (t - 2000) / 1000;
+        return { ...extension()(0), trunk: p < 0.6 ? 2 + 18 * (p / 0.6) : 20 + 25 * ((p - 0.6) / 0.4), thighs: 14 + 31 * Math.min(1, p / 0.6), hips: 178 };
+      }
+      return onBench(t - 3000 + 1500 - 2000);
+    };
+    const rs = repResults(HIP_EXTENSION, shape, file, 3000 + 2000 + 3 * 3100 + 1500);
+    expect({ reps: rs.map((r) => [r.verdict, r.form.filter((x) => x.status === "made").map((x) => x.mistake)]), said: saidOf(rs, speaking(file, HIP_EXTENSION)).map((x) => x.words) }).toEqual({ reps: [FINE, FINE, FINE], said: [] });
+  });
+
   it("each rep is judged on the top before it, so a lean back at the set's last top is never read (a limit, in plain sight)", () => {
     expect(marks([0, 0, 17], 0.4).reps).toEqual([FINE, FINE]);
   });

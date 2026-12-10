@@ -3811,7 +3811,10 @@ are one man, the third his wrong-form video (Kd: *"there is a wrong form video a
   member who leant back once and then did as told was marked on every rep and told again (54l-ii's review, H1, measured on drawn
   sets); and a top passed through, never held still, was never read (L1). Only frames in the start position: read from every
   frame, a person standing beside the bench before getting on, the trunk upright, read higher than any top on it and was the
-  first rep's top (the re-check, H2). Kd's proper tops read -24 to +1.4 degrees, his wrong-form video 14.7 and 16.8 as filmed
+  first rep's top (the re-check, H2); and a set's first rep reads only the frames within that quarter of the depth of where the
+  person stood ready, so the climb onto the bench, the thighs on the pad before the trunk came down to their line, is no top (the
+  second re-check, L5; first tried as only frames after the person first stood still, which lost the wrong-form video's first
+  top under three held replays). Kd's proper tops read -24 to +1.4 degrees, his wrong-form video 14.7 and 16.8 as filmed
   (14.0 to 16.9 under the held replays); the line is at most 10, half way to that video (only two people's proper
   tops set it, and a correction is never spoken in doubt; set from that very video, so it is no left-out proof of the line), and
   the coach says "Stop when your body is in a straight line." once two reps running show it. A rep is judged on the top before

@@ -669,6 +669,8 @@ export class MovementMatcher {
   /** Each frame in the start position since the rep before came back up, or the set began, for a mistake read at the top
    *  (`topReading`, 54l-ii): kept only where the exercise reads one (`readsTop`), and never longer ago than the longest rep. */
   private topFrames: TopFrame[] = [];
+  /** Whether `topFrames` began at a rep's way back up; false for a set's first rep, whose top is read near its standing. */
+  private topAfterRep = false;
   private readonly readsTop: boolean;
   /** The longest moment before a rep any of the movement's rules reads, ms; 0 for none (`MovementRule.before`). */
   private readonly leadFor: number;
@@ -861,6 +863,7 @@ export class MovementMatcher {
     // (`topOf`). Never a frame out of it: standing beside the bench before getting on, the trunk upright reads higher than any
     // top on it, and was read as the first rep's top (54l-ii's re-check, H2).
     if (this.readsTop && inPosition && (this.rep === null || this.rep.back !== null)) {
+      if (this.rep !== null) this.topAfterRep = true;
       const form = this.mistakes.map((m) => (m.at === "top" ? mistakeReading(m, measured) : null));
       this.topFrames = [...this.topFrames.filter((x) => t - x.t <= L.longest), { t, drive, form, turn: turnOf(measured) }];
     }
@@ -922,7 +925,7 @@ export class MovementMatcher {
         }
         // Read on the move, the next rep stands where the person stood upright between the two (`movingStanding`).
         const origin = this.originOf(this.onTheMove ? (this.movingStanding() ?? rep.standing) : rep.standing);
-        const next: Rep = { start: t, standing: origin, samples: [], lastSeen: t, back: null, seenAt: [], lost: [], placed: [], before: this.topRest(), narrowest: this.narrowest(), span: this.span(), lead: this.leadBefore(t), leadFrom: this.leadStart(t), top: this.topOf() };
+        const next: Rep = { start: t, standing: origin, samples: [], lastSeen: t, back: null, seenAt: [], lost: [], placed: [], before: this.topRest(), narrowest: this.narrowest(), span: this.span(), lead: this.leadBefore(t), leadFrom: this.leadStart(t), top: this.topOf(origin.drive) };
         this.tops = [];
         this.spreads = [];
         const fromOrigin = drive === null ? null : origin.drive - drive;
@@ -973,7 +976,7 @@ export class MovementMatcher {
     // that reads lower than the one first taken, never a rep begun (52b-i).
     if (standing !== null && drive !== null && onPicture !== null && standing.drive - onPicture >= L.startShare * this.depth && !this.standsTall() && this.beginsHere(t)) {
       const origin = this.originOf(standing);
-      const fresh: Rep = { start: t, standing: origin, samples: [], lastSeen: t, back: null, seenAt: [], lost: [], placed: [], before: this.topRest(), narrowest: this.narrowest(), span: this.span(), lead: this.leadBefore(t), leadFrom: this.leadStart(t), top: this.topOf() };
+      const fresh: Rep = { start: t, standing: origin, samples: [], lastSeen: t, back: null, seenAt: [], lost: [], placed: [], before: this.topRest(), narrowest: this.narrowest(), span: this.span(), lead: this.leadBefore(t), leadFrom: this.leadStart(t), top: this.topOf(origin.drive) };
       // The next rep's moment before is its own: never a picture from before this one began (round one).
       this.tops = [];
       this.spreads = [];
@@ -1169,6 +1172,7 @@ export class MovementMatcher {
     this.recent = [];
     this.held = [];
     this.topFrames = [];
+    this.topAfterRep = false;
     this.standing = null;
     this.standingSince = null;
     this.leading = [];
@@ -1805,11 +1809,15 @@ export class MovementMatcher {
 
   /** Each checked mistake read at the top, from the frames since the rep before came back up (`topReading`, within a quarter
    *  of the depth of the highest, `endShare`); those frames are then this rep's, and the next rep's top begins at its own way
-   *  back up. */
-  private topOf(): Rep["top"] {
+   *  back up. A set's first rep reads only the frames within that quarter of where the person stood ready (`standing`, the
+   *  drive's own reading): getting on the bench, the thighs on the pad before the trunk came down to their line read higher
+   *  than the top the person settled at (54l-ii's second re-check, L5). */
+  private topOf(standing: number): Rep["top"] {
     const band = this.limits.endShare * this.depth;
-    const top = this.mistakes.map((m, k) => (m.at === "top" ? topReading(this.topFrames, k, band) : null));
+    const frames = this.topAfterRep ? this.topFrames : this.topFrames.filter((f) => f.drive !== null && Math.abs(f.drive - standing) <= band);
+    const top = this.mistakes.map((m, k) => (m.at === "top" ? topReading(frames, k, band) : null));
     this.topFrames = [];
+    this.topAfterRep = false;
     return top;
   }
 
