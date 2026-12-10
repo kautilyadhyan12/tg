@@ -1,7 +1,7 @@
 // A gym's own page in the database (ROADMAP 20c-iv-a). Every statement names its gym;
 // the public reader finds it by the slug in the page's address.
 import type { Sql, TransactionSql } from "postgres";
-import { gymPagePhotoPlaceSchema, type GymPagePhotoPlace } from "@app/shared";
+import { gymPagePhotoPlaceSchema, type GymPageLinks, type GymPagePhotoPlace, type GymPageReach } from "@app/shared";
 
 type SqlOrTx = Sql | TransactionSql;
 
@@ -19,7 +19,26 @@ export interface PageRow {
   colour: string;
   /** The parts the page shows, in its order, as stored (Q3). */
   parts: string[];
+  /** Which of the address, phone, WhatsApp and email Settings keeps the page shows (Q9-a). */
+  reach: GymPageReach;
+  /** Its links as stored (Q9-a); the service draws only those the rule reads back unchanged. */
+  links: GymPageLinks;
 }
+
+/** The columns a page's ticks and links are read from (Q9-a). */
+type ReachDbRow = {
+  show_address: boolean;
+  show_phone: boolean;
+  phone_whatsapp: boolean;
+  show_email: boolean;
+  instagram: string | null;
+  facebook: string | null;
+  tiktok: string | null;
+  youtube: string | null;
+  website: string | null;
+};
+const reachOf = (r: ReachDbRow): GymPageReach => ({ address: r.show_address, phone: r.show_phone, whatsapp: r.phone_whatsapp, email: r.show_email });
+const linksOf = (r: ReachDbRow): GymPageLinks => ({ instagram: r.instagram, facebook: r.facebook, tiktok: r.tiktok, youtube: r.youtube, website: r.website });
 
 export const EMPTY_PAGE: PageRow = {
   shown: false,
@@ -30,13 +49,17 @@ export const EMPTY_PAGE: PageRow = {
   look: "clean",
   colour: "orange",
   parts: ["about", "memberships", "facilities", "hours"],
+  reach: { address: false, phone: false, whatsapp: false, email: false },
+  links: { instagram: null, facebook: null, tiktok: null, youtube: null, website: null },
 };
 
 /** The gym's page, or null when it has never been saved. */
 export async function pageFor(sql: SqlOrTx, gymId: string): Promise<PageRow | null> {
   const rows = await sql<
-    { shown: boolean; headline: string; about: string; facilities: string[]; own_facilities: string[]; look: string; colour: string; parts: string[] }[]
-  >`SELECT shown, headline, about, facilities, own_facilities, look, colour, parts FROM gym_pages WHERE gym_id = ${gymId}`;
+    ({ shown: boolean; headline: string; about: string; facilities: string[]; own_facilities: string[]; look: string; colour: string; parts: string[] } & ReachDbRow)[]
+  >`SELECT shown, headline, about, facilities, own_facilities, look, colour, parts,
+           show_address, show_phone, phone_whatsapp, show_email, instagram, facebook, tiktok, youtube, website
+    FROM gym_pages WHERE gym_id = ${gymId}`;
   const row = rows[0];
   return row === undefined
     ? null
@@ -49,39 +72,70 @@ export async function pageFor(sql: SqlOrTx, gymId: string): Promise<PageRow | nu
         look: row.look,
         colour: row.colour,
         parts: row.parts,
+        reach: reachOf(row),
+        links: linksOf(row),
       };
 }
 
-/** What Save writes: a headline, look, colour or list of parts of null stays as it is (a new page's: the column's own). */
-export type PageWrite = Omit<PageRow, "headline" | "look" | "colour" | "parts"> & {
+/** What Save writes: a headline, look, colour, list of parts, set of ticks or set of links of null stays as it is (a new
+ *  page's: the column's own). */
+export type PageWrite = Omit<PageRow, "headline" | "look" | "colour" | "parts" | "reach" | "links"> & {
   headline: string | null;
   look: string | null;
   colour: string | null;
   parts: string[] | null;
+  reach: GymPageReach | null;
+  links: GymPageLinks | null;
 };
 
-/** Writes the page and answers its headline, look, colour and parts as they now are. */
-export async function writePage(
-  tx: TransactionSql,
-  gymId: string,
-  page: PageWrite,
-  at: Date,
-): Promise<{ headline: string; look: string; colour: string; parts: string[] }> {
-  const rows = await tx<{ headline: string; look: string; colour: string; parts: string[] }[]>`
-    INSERT INTO gym_pages (gym_id, shown, headline, about, facilities, own_facilities, look, colour, parts, updated_at)
+export interface WrittenPage {
+  headline: string;
+  look: string;
+  colour: string;
+  parts: string[];
+  reach: GymPageReach;
+  links: GymPageLinks;
+}
+
+/** Writes the page and answers its headline, look, colour, parts, ticks and links as they now are. */
+export async function writePage(tx: TransactionSql, gymId: string, page: PageWrite, at: Date): Promise<WrittenPage> {
+  const r = page.reach;
+  const l = page.links;
+  const rows = await tx<({ headline: string; look: string; colour: string; parts: string[] } & ReachDbRow)[]>`
+    INSERT INTO gym_pages (gym_id, shown, headline, about, facilities, own_facilities, look, colour, parts,
+                           show_address, show_phone, phone_whatsapp, show_email, instagram, facebook, tiktok, youtube, website, updated_at)
     VALUES (${gymId}, ${page.shown}, COALESCE(${page.headline}::text, ''), ${page.about}, ${page.facilities}::text[], ${page.ownFacilities}::text[],
             COALESCE(${page.look}::text, 'clean'), COALESCE(${page.colour}::text, 'orange'),
-            COALESCE(${page.parts}::text[], '{about,memberships,facilities,hours}'::text[]), ${at})
+            COALESCE(${page.parts}::text[], '{about,memberships,facilities,hours}'::text[]),
+            ${r?.address ?? false}, ${r?.phone ?? false}, ${r?.whatsapp ?? false}, ${r?.email ?? false},
+            ${l?.instagram ?? null}, ${l?.facebook ?? null}, ${l?.tiktok ?? null}, ${l?.youtube ?? null}, ${l?.website ?? null}, ${at})
     ON CONFLICT (gym_id) DO UPDATE
     SET shown = EXCLUDED.shown, about = EXCLUDED.about, facilities = EXCLUDED.facilities,
         own_facilities = EXCLUDED.own_facilities, headline = COALESCE(${page.headline}::text, gym_pages.headline),
         look = COALESCE(${page.look}::text, gym_pages.look), colour = COALESCE(${page.colour}::text, gym_pages.colour),
         parts = COALESCE(${page.parts}::text[], gym_pages.parts),
+        show_address = CASE WHEN ${r !== null} THEN EXCLUDED.show_address ELSE gym_pages.show_address END,
+        show_phone = CASE WHEN ${r !== null} THEN EXCLUDED.show_phone ELSE gym_pages.show_phone END,
+        phone_whatsapp = CASE WHEN ${r !== null} THEN EXCLUDED.phone_whatsapp ELSE gym_pages.phone_whatsapp END,
+        show_email = CASE WHEN ${r !== null} THEN EXCLUDED.show_email ELSE gym_pages.show_email END,
+        instagram = CASE WHEN ${l !== null} THEN EXCLUDED.instagram ELSE gym_pages.instagram END,
+        facebook = CASE WHEN ${l !== null} THEN EXCLUDED.facebook ELSE gym_pages.facebook END,
+        tiktok = CASE WHEN ${l !== null} THEN EXCLUDED.tiktok ELSE gym_pages.tiktok END,
+        youtube = CASE WHEN ${l !== null} THEN EXCLUDED.youtube ELSE gym_pages.youtube END,
+        website = CASE WHEN ${l !== null} THEN EXCLUDED.website ELSE gym_pages.website END,
         updated_at = EXCLUDED.updated_at
-    RETURNING headline, look, colour, parts`;
+    RETURNING headline, look, colour, parts, show_address, show_phone, phone_whatsapp, show_email, instagram, facebook, tiktok, youtube, website`;
   const row = rows[0];
   if (row === undefined) throw new Error("gym_pages: the write answered no row");
-  return row;
+  return { headline: row.headline, look: row.look, colour: row.colour, parts: row.parts, reach: reachOf(row), links: linksOf(row) };
+}
+
+/** The business's address, phone and email as Settings keeps them (Q9-a). */
+export async function contactOf(sql: SqlOrTx, gymId: string): Promise<{ address: string | null; phone: string | null; email: string | null }> {
+  const rows = await sql<{ postal_address: string | null; contact_phone: string | null; contact_email: string | null }[]>`
+    SELECT postal_address, contact_phone, contact_email FROM gyms WHERE id = ${gymId}`;
+  const row = rows[0];
+  return { address: row?.postal_address ?? null, phone: row?.contact_phone ?? null, email: row?.contact_email ?? null };
 }
 
 // ── PHOTOS (20c-iv-b) ─────────────────────────────────────────────────────────
@@ -189,12 +243,14 @@ export interface ShownPageRow extends PageRow {
   timezone: string;
   /** The business's logo in the photo store, or null (Q2). */
   logoKey: string | null;
+  /** The address, phone and email Settings keeps; the service sends only those the page's ticks show (Q9-a). */
+  contact: { address: string | null; phone: string | null; email: string | null };
 }
 
 /** A page that is switched on, of a gym that is open, by the slug in its address. */
 export async function shownPageBySlug(sql: SqlOrTx, slug: string): Promise<ShownPageRow | null> {
   const rows = await sql<
-    {
+    ({
       gym_id: string;
       name: string;
       city: string | null;
@@ -209,10 +265,15 @@ export async function shownPageBySlug(sql: SqlOrTx, slug: string): Promise<Shown
       look: string;
       colour: string;
       parts: string[];
-    }[]
+      postal_address: string | null;
+      contact_phone: string | null;
+      contact_email: string | null;
+    } & ReachDbRow)[]
   >`
     SELECT g.id AS gym_id, g.name, g.city, g.org_type, g.country, g.timezone,
-           p.headline, p.about, p.facilities, p.own_facilities, g.logo_key, p.look, p.colour, p.parts
+           p.headline, p.about, p.facilities, p.own_facilities, g.logo_key, p.look, p.colour, p.parts,
+           g.postal_address, g.contact_phone, g.contact_email,
+           p.show_address, p.show_phone, p.phone_whatsapp, p.show_email, p.instagram, p.facebook, p.tiktok, p.youtube, p.website
     FROM gyms g
     JOIN gym_pages p ON p.gym_id = g.id
     WHERE g.slug = ${slug} AND p.shown AND g.status = 'active'`;
@@ -234,6 +295,9 @@ export async function shownPageBySlug(sql: SqlOrTx, slug: string): Promise<Shown
     look: row.look,
     colour: row.colour,
     parts: row.parts,
+    reach: reachOf(row),
+    links: linksOf(row),
+    contact: { address: row.postal_address, phone: row.contact_phone, email: row.contact_email },
   };
 }
 

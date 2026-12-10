@@ -29,7 +29,15 @@ import {
   type PageAsk,
   type PageMembership,
   GYM_FACILITIES,
+  GYM_PAGE_LINKS,
   GYM_PAGE_LOGO_WORDS,
+  pageLinkWords,
+  readPageLink,
+  shownPageLink,
+  type GymPageLinks,
+  type GymPageReach,
+  type PublicGymReach,
+  type TypedGymPageLinks,
   GYM_PAGE_MAX_HEADLINE_CHARS,
   GYM_PAGE_PHOTOS_PER_PLACE,
   GYM_PAGE_PHOTO_WORDS,
@@ -52,6 +60,7 @@ import { dayInTz } from "../../gamification/streak.js";
 import { getGymHours, gymHasLivePlan, insertAudit } from "../repo.js";
 import { OrgsError, requirePrivilege, requireWritablePrivilege, toGymHours } from "../service.js";
 import { holdsCard } from "../memberList/byHand.js";
+import { readCountry, readPhone } from "../memberList/phone.js";
 import { lockGym } from "../memberList/repo.js";
 import * as leadsRepo from "../leads/repo.js";
 import { cleanContact, followUpValues } from "../leads/service.js";
@@ -153,6 +162,54 @@ export async function getGymPage(deps: Pick<GymPageDeps, "sql">, userId: string,
     mayChange: privileges.includes("org.manage"),
     memberships: await membershipChoices(deps.sql, gymId),
     ...lookOf(page),
+    reach: page.reach,
+    contact: await repo.contactOf(deps.sql, gymId),
+    links: shownLinks(page.links),
+  };
+}
+
+// ── HOW PEOPLE REACH THE BUSINESS (Q9-a; spec Part 3 §16.11) ──
+//
+// The worst thing here: a visitor sent somewhere harmful by a link on the page, or a trainer's home address or own mobile
+// put online by a tick nobody pressed. So a link is kept only as its service's own address (`readPageLink`), and drawn only
+// while it still reads back as itself; and the address, phone and email Settings keeps reach a visitor only while the
+// business's own tick shows each, WhatsApp only with the phone.
+
+/** The links as the page shows them: one the rule no longer reads back unchanged is left out. */
+const shownLinks = (links: GymPageLinks): GymPageLinks => ({
+  instagram: shownPageLink("instagram", links.instagram),
+  facebook: shownPageLink("facebook", links.facebook),
+  tiktok: shownPageLink("tiktok", links.tiktok),
+  youtube: shownPageLink("youtube", links.youtube),
+  website: shownPageLink("website", links.website),
+});
+
+/** The typed links as they are kept: each its service's own address, or refused in the business's own words. */
+function keptLinks(typed: TypedGymPageLinks): GymPageLinks {
+  const kept: GymPageLinks = { instagram: null, facebook: null, tiktok: null, youtube: null, website: null };
+  for (const link of GYM_PAGE_LINKS) {
+    const read = readPageLink(link, typed[link]);
+    if (!read.ok) throw new OrgsError(400, "bad_link", pageLinkWords(link, read.problem));
+    kept[link] = read.url;
+  }
+  return kept;
+}
+
+/** The ticks as they are kept: WhatsApp only with the phone shown, since its link carries the number. */
+const keptReach = (reach: GymPageReach): GymPageReach => ({ ...reach, whatsapp: reach.whatsapp && reach.phone });
+
+/** What a visitor reads in Get in touch: what Settings has, each only while its own tick shows it. */
+function publicReach(page: repo.ShownPageRow): PublicGymReach {
+  const { reach, contact } = page;
+  const phone = reach.phone ? contact.phone : null;
+  // WhatsApp's link wants the number with its country code: read with the business's country, as a member list's numbers
+  // are. A number that cannot be read so gets no WhatsApp button.
+  const e164 = phone !== null && reach.whatsapp ? readPhone(phone, readCountry(page.country)).e164 : null;
+  return {
+    address: reach.address ? contact.address : null,
+    phone,
+    whatsapp: e164 === null ? null : e164.slice(1),
+    email: reach.email ? contact.email : null,
   };
 }
 
@@ -202,6 +259,9 @@ export async function setGymPage(
     look: body.look ?? null,
     colour: body.colour ?? null,
     parts: body.parts ?? null,
+    reach: body.reach === undefined ? null : keptReach(body.reach),
+    // Read before anything is written: a link refused leaves the whole page as it was.
+    links: body.links === undefined ? null : keptLinks(body.links),
   };
   const shownMemberships = body.shownMemberships ?? null;
   const saved = await deps.sql.begin(async (tx) => {
@@ -227,6 +287,8 @@ export async function setGymPage(
         look: written.look,
         colour: written.colour,
         parts: written.parts.join(" "),
+        ...(page.reach === null ? {} : { reach: (["address", "phone", "whatsapp", "email"] as const).filter((k) => written.reach[k]).join(" ") }),
+        ...(page.links === null ? {} : { links: GYM_PAGE_LINKS.filter((link) => written.links[link] !== null).join(" ") }),
         ...(shownMemberships === null ? {} : { memberships: String(shownMemberships.length), membershipsChanged: String(membershipsChanged) }),
       },
     });
@@ -238,6 +300,9 @@ export async function setGymPage(
     about: page.about,
     ownFacilities: page.ownFacilities,
     ...lookOf(saved),
+    reach: saved.reach,
+    contact: await repo.contactOf(deps.sql, gymId),
+    links: shownLinks(saved.links),
     setUp: true,
     facilities: known(page.facilities),
     photos: shownPhotos(await repo.photosFor(deps.sql, gymId)),
@@ -536,6 +601,8 @@ export async function publicPage(deps: Pick<GymPageDeps, "sql" | "robotCheck" | 
     look,
     colour,
     parts,
+    reach: publicReach(page),
+    links: shownLinks(page.links),
   };
 }
 
