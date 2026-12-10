@@ -20,6 +20,8 @@ interface Steps {
   can: boolean;
   old: boolean;
   answer: string;
+  ask: string;
+  asked: number;
   reading: boolean;
   starts: number;
   stops: number;
@@ -325,16 +327,83 @@ describe("Physical activity, asked at an indoor Start on Android", () => {
   });
 });
 
-describe("a phone with no step counter code of this app's (an iPhone, a copy built before 37q-ii-a)", () => {
+describe("Motion & Fitness, asked at an indoor Start on an iPhone (41c)", () => {
+  let was: typeof Platform.OS;
+  beforeEach(() => {
+    was = Platform.OS;
+    Object.defineProperty(Platform, "OS", { value: "ios", configurable: true });
+  });
+  afterEach(() => {
+    Object.defineProperty(Platform, "OS", { value: was, configurable: true });
+    jest.restoreAllMocks();
+  });
+
+  it("allowed: the iPhone's own question once, then the run starts and counts its steps; Android's is never asked", async () => {
+    const request = jest.spyOn(PermissionsAndroid, "request");
+    const s = runServer();
+    await openRunning(s);
+    await pickIndoor();
+    await startIndoor();
+    expect(motion.steps.asked).toBe(1);
+    expect(request).not.toHaveBeenCalled();
+    expect(going().indoor?.stepsOff).toBe(false);
+    expect(motion.steps.reading).toBe(true);
+  });
+
+  it("said no: Motion & Fitness named as the iPhone names it, Open settings and Start without steps; never Allow", async () => {
+    motion.steps.ask = "settings";
+    const s = runServer();
+    await openRunning(s);
+    await pickIndoor();
+    await fireEvent.press(screen.getByRole("button", { name: "Start run" }));
+    expect(await screen.findByText("Motion & Fitness is off for this app. Turn it on in Settings to count your steps.")).toBeTruthy();
+    expect(screen.queryByText("Physical activity is off for this app. Turn it on in Settings to count your steps.")).toBeNull();
+    expect(screen.getByRole("button", { name: "Open settings" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Allow physical activity" })).toBeNull();
+    expect(runNow()).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Start without steps" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Start now" }));
+    await waitFor(() => {
+      expect(runNow()?.indoor?.stepsOff).toBe(true);
+    });
+    expect(motion.steps.starts).toBe(0);
+  });
+
+  it("an iPhone that counts no steps (Apple's simulator) says so before it asks anything", async () => {
+    motion.steps.can = false;
+    const s = runServer();
+    await openRunning(s);
+    await pickIndoor();
+    await fireEvent.press(screen.getByRole("button", { name: "Start run" }));
+    expect(await screen.findByText("This phone can't count steps. Type the treadmill's distance after Finish.")).toBeTruthy();
+    expect(motion.steps.asked).toBe(0);
+    expect(screen.getByRole("button", { name: "Start without steps" })).toBeTruthy();
+  });
+
+  it("the question answered with no counter after all: the same words, and nothing asked again at Start without steps", async () => {
+    motion.steps.ask = "none";
+    const s = runServer();
+    await openRunning(s);
+    await pickIndoor();
+    await fireEvent.press(screen.getByRole("button", { name: "Start run" }));
+    expect(await screen.findByText("This phone can't count steps. Type the treadmill's distance after Finish.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Start without steps" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Start now" }));
+    await waitFor(() => {
+      expect(runNow()?.indoor?.stepsOff).toBe(true);
+    });
+    expect(motion.steps.asked).toBe(1);
+  });
+});
+
+describe("a phone with no step counter code of this app's (a copy built before 37q-ii-a)", () => {
   it("says so before Start, as a phone with no counter does, and Start without steps records the time (round one, L3)", async () => {
     motion.steps.old = true;
     const s = runServer();
     await openRunning(s);
     await pickIndoor();
     await fireEvent.press(screen.getByRole("button", { name: "Start run" }));
-    // Jest's phone is an iPhone, whose step counting 41c builds: it is coming, never a phone that can't (41b-ii).
-    expect(await screen.findByText("Step counting is coming soon. Type the treadmill's distance after Finish.")).toBeTruthy();
-    expect(screen.queryByText("This phone can't count steps. Type the treadmill's distance after Finish.")).toBeNull();
+    expect(await screen.findByText("This phone can't count steps. Type the treadmill's distance after Finish.")).toBeTruthy();
     expect(runNow()).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Start without steps" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Start now" }));

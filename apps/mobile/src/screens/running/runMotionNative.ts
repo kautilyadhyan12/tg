@@ -1,6 +1,6 @@
-// The phone's motion during a run (ROADMAP Stage 5 item 37i): this app's Android code in `modules/run-motion`.
-// There is none on an iPhone yet (Stage 5 item 21), nor in the tests, which hand in their own
-// (test/screens/setup.js); a phone without it records a run exactly as before, with no motion.
+// The phone's motion during a run (ROADMAP Stage 5 item 37i): this app's own code in `modules/run-motion`, Android's and,
+// since 41c, the iPhone's, which hands over the same things. The tests hand in their own (test/screens/setup.js); a phone
+// without it (a copy built before it) records a run exactly as before, with no motion.
 import { requireOptionalNativeModule } from "expo";
 
 export interface RunMotionNative {
@@ -20,7 +20,12 @@ export interface RunMotionNative {
   /** The phone's own step counter for an indoor run (37q-ii-a); a copy built before 37q-ii-a has none of these. Whether
    *  the phone has one at all. */
   stepsCan?(): boolean;
-  /** Start reading it: "ok", "denied" (Physical activity not allowed) or "none" (no counter). Twice is one listener. */
+  /** An iPhone's alone (41c): asks for Motion & Fitness, the first time with the iPhone's own question. "ok"; "settings"
+   *  where the person said no or may not change it, so only Settings turns it on; "none" on a phone that counts no steps.
+   *  Android asks for Physical activity in the app's own code (RunLayer's askActivity). */
+  stepsAsk?(): Promise<string>;
+  /** Start reading it: "ok", "denied" (Physical activity or Motion & Fitness not allowed) or "none" (no counter). Twice
+   *  is one listener. */
   stepsStart?(): string;
   stepsStop?(): void;
   /** The readings since the last take (read through phoneStepsSchema, turned into steps since Start in indoorSteps.ts). */

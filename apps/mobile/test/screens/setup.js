@@ -465,9 +465,11 @@ jest.mock("../../src/screens/running/runVoiceNative", () => {
 // The phone's own step counter for an indoor run (37q-ii-a): `motion.stepTo(at, total)` hands one reading over as the
 // Android code would (the counter's total since the phone was switched on); `steps.answer` is what starting it says ("ok",
 // "denied", "none"), `steps.can` whether the phone has one, `steps.old` a copy built before 37q-ii-a (no step functions).
+// An iPhone's Motion & Fitness question (41c): `steps.ask` is what it answers ("ok", "settings", "none"), `steps.asked`
+// counts the questions.
 jest.mock("../../src/screens/running/runMotionNative", () => {
   const freshCompass = () => ({ none: false, old: false, reading: false, starts: 0, stops: 0, places: [], listeners: [] });
-  const freshSteps = () => ({ can: true, old: false, answer: "ok", reading: false, starts: 0, stops: 0, waiting: [] });
+  const freshSteps = () => ({ can: true, old: false, answer: "ok", ask: "ok", asked: 0, reading: false, starts: 0, stops: 0, waiting: [] });
   const fresh = () => ({ missing: false, fails: false, reading: false, starts: 0, stops: 0, waiting: [], compass: freshCompass(), steps: freshSteps() });
   const motion = { ...fresh() };
   motion.send = (at, sd, n = 25) => {
@@ -489,6 +491,10 @@ jest.mock("../../src/screens/running/runMotionNative", () => {
   motion.reset = () => Object.assign(motion, fresh());
   const stepsNative = {
     stepsCan: () => motion.steps.can,
+    stepsAsk: () => {
+      motion.steps.asked += 1;
+      return Promise.resolve(motion.steps.ask);
+    },
     stepsStart: () => {
       motion.steps.starts += 1;
       if (motion.steps.answer === "ok") motion.steps.reading = true;
