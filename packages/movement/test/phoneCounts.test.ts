@@ -170,13 +170,15 @@ describe("every proof video, as the phone's chosen set-up read it (51b-ii; kept 
     expect(allSame(rows)).toBe(false);
   });
 
-  it("the open cases are four, two of a man's own floor squats, his sit-and-stand on a chair and a Smith machine squat filmed by a moving camera, and on the phone no other movement is counted", () => {
+  it("the open cases are five, two of a man's own floor squats, his sit-and-stand on a chair, a Smith machine squat filmed by a moving camera and a push press told the same words by another rule, and on the phone no other movement is counted", () => {
     // Since 52d-i his walk-back set counts 3 of 3 on the phone as on the laptop: the lock forgets the body learned while he
     // was at the lens, whose knee the body check refused until 4.9 s. His sit-and-stand on a chair (usual_v08) counts its
     // chair squat on both, open for 54 (scripts/movementVideos.ts). Since 54f a Smith machine squat whose camera moves, reported,
     // counts its first squat on the phone alone.
     const open = rows.filter((r) => r.entry.phoneOpen !== undefined);
-    expect(open.map((r) => r.label).sort()).toEqual(["floor_phone_test 13.9-21.1 s", "smith_squat_2", "usual_v04 9.8-17.5 s", "usual_v08"]);
+    // Since 54k-ii a push press's dip, told "Go lower to count." on both, by the squat's depth on the laptop, by its knees on
+    // the phone.
+    expect(open.map((r) => r.label).sort()).toEqual(["floor_phone_test 13.9-21.1 s", "push_press_barbell_4", "smith_squat_2", "usual_v04 9.8-17.5 s", "usual_v08"]);
     for (const r of rows.filter((x) => x.entry.movement !== "squat" && x.entry.open === undefined)) expect([r.label, r.phone?.count]).toEqual([r.label, 0]);
     // Every video in the list (video-counts) reads the same on both but the open cases named above.
     expect(rows.filter((r) => r.verdict === "same").length).toBe(countOf("proof videos") - open.length);

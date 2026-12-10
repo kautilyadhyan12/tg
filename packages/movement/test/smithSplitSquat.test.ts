@@ -105,7 +105,7 @@ describe("a rep starts from the split stance too (54g): the straighter knee, the
 
 describe("what it checks, and why the rest is not checked", () => {
   it("it sits on the lunge's movement and checks the lunge's lean side on, to the plate lunge's line", () => {
-    expect(exercisesOf(LUNGE).map((f) => f.id)).toEqual(["smith_machine_split_squat", "weight_plate_forward_lunge"]);
+    expect(exercisesOf(LUNGE).map((f) => f.id)).toEqual(["barbell_forward_lunge", "dumbbell_reverse_lunge", "kettlebell_forward_lunge", "smith_machine_split_squat", "weight_plate_forward_lunge"]);
     expect(checkedOf(FILE).map((m) => [m.id, m.view])).toEqual([["lean_forward", "side"]]);
     const setting = VIDEOS.filter((v) => v.entry.movement === "lunge" && v.video.sets);
     const line = (file: ExerciseCamera): number | undefined => fitForm(LUNGE, file, setting).find((f) => f.mistake === "lean_forward")?.bound;

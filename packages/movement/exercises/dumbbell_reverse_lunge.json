@@ -1,0 +1,97 @@
+{
+  "format": 1,
+  "id": "dumbbell_reverse_lunge",
+  "version": 1,
+  "movement": "lunge",
+  "research": "Kd's research file, \"Dumbbell Reverse Lunge\" (his folder, 1 Dumbbells (fixed or adjustable) (continued)/Dumbbell Reverse Lunge), its nine common mistakes; its reference video, the one members are shown, is Dumbbell Reverse Lunge.mp4, filmed side on (54k-iii, 2026-12-09).",
+  "cue": {
+    "words": "Dumbbells at your sides. Step back and lower straight down, your front shin upright.",
+    "source": "Research file, \"Dumbbell Reverse Lunge\": hold one dumbbell in each hand at your sides; take a controlled step backward; bend both knees and sink straight down, your front shin roughly vertical."
+  },
+  "mistakes": [
+    {
+      "id": "step_too_short",
+      "name": "Step too short",
+      "source": "Research file: \"Stepping back too short: The front knee travels too far forward and loads the knee. Take a longer step.\"",
+      "camera": "not checked",
+      "why": "The research file's own measure is the front shin, roughly vertical at the bottom. The form judge reads a measure of both legs together, and a lunge's two shins are meant to differ (the back one lies near flat), so the front shin alone is not read yet (54, with a reading of the rep's own front leg)."
+    },
+    {
+      "id": "step_too_far",
+      "name": "Step too long",
+      "source": "Research file: \"Stepping back too far: Your stance gets unstable and you lean forward. Find a distance where both knees reach about 90 degrees.\"",
+      "camera": "not checked",
+      "why": "Its sign is the lean, which the camera checks; a step's length is the front shin's, not read alone yet (54, with a reading of the rep's own front leg). The knees' bend reads both legs together, and the lunge's shallowest proper lunges bend them to 104 degrees (movements/lunge.json, \"knees bent\"), so about 90 is no line to tell a step too far by."
+    },
+    {
+      "id": "back_foot_push",
+      "name": "Pushing off the back foot",
+      "source": "Research file: \"Pushing off the back leg: The back leg should only help with balance. Drive with the front leg to get the full glute and quad work.\"",
+      "camera": "cannot see",
+      "why": "Which leg does the work is a force through the feet; the pose model gives where the body is, not what pushes it, and the back foot moves the same way either way."
+    },
+    {
+      "id": "front_heel_lifts",
+      "name": "Front heel lifting",
+      "source": "Research file: \"Front heel lifting: Keep your weight in the heel and mid-foot.\"",
+      "camera": "cannot see",
+      "why": "On proper squats the heel point alone reads up to 5.1 cm above where it stood from hip height and 11.5 cm from a phone on the floor (measured 2026-11-22, 72 feet of 43 reps): a heel lifted less than that cannot be told from the pose model's own wander, and in a lunge the back heel lifts by design."
+    },
+    {
+      "id": "knees_cave_in",
+      "name": "Front knee caving inward",
+      "source": "Research file: \"Front knee caving inward: Push the knee out in line with your toes.\"",
+      "camera": "not checked",
+      "why": "In a lunge the knees and feet stand apart front to back as well as side to side, and the picture's width mixes the two: the squat's own reading puts a proper kettlebell lunge 0.39 of a trunk past standing, the wrong way. Facing the phone it would read the knee, but no lunge video is filmed so (measured 2026-12-02)."
+    },
+    {
+      "id": "back_heel_lands",
+      "name": "Landing on the back foot's heel",
+      "source": "Research file: \"Landing on the back foot's heel: Keep the back heel raised, with your weight on the ball of the foot.\"",
+      "camera": "cannot see",
+      "why": "Where the back foot's weight lies is a force; and a heel raised a few centimetres against one down differs by less than the pose model's own wander of the heel point (up to 5.1 cm from hip height, 11.5 from a phone on the floor, measured 2026-11-22)."
+    },
+    {
+      "id": "feet_in_line",
+      "name": "Feet on a tightrope",
+      "source": "Research file: \"Narrow 'tightrope' stance: If your feet land in a straight line, widen them slightly (hip-width apart) for better balance.\"",
+      "camera": "cannot see",
+      "why": "Side on, as the reference video is filmed, the feet's distance across the picture is the step's length (1.5 to 1.7 of a trunk at the bottom of the lunge videos), and the width between their two lines points at the phone (measured 2026-12-02)."
+    },
+    {
+      "id": "lean_forward",
+      "name": "Leaning too far forward",
+      "source": "Research file: \"Torso collapsing forward: This is usually a sign that the weight is too heavy or your core isn't braced.\" Its execution: stay upright, or lean forward very slightly from the hips.",
+      "camera": "checked",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "at": "bottom",
+      "view": "side",
+      "against": "nothing",
+      "atMost": 47,
+      "standard": {
+        "at": 45,
+        "source": "The squat's research file, key angles: torso lean about 30 to 45 degrees from vertical. A lunge stands as upright as a squat or more (this file: your torso stays upright), so that is the furthest it may lean. From the lunge's people alone the line rests on one woman, whose proper reverse lunges lean 25 to 28: without her it is 18 and marks them (measured 2026-12-02)."
+      },
+      "refused": {
+        "rule": "chest up",
+        "words": "Keep your chest up."
+      },
+      "coach": {
+        "silent": "The research file asks for an upright torso and gives no lean as a number, and no published source names a lunge's lean as a mistake; the line is the squat's range, which a lunge should not pass. Spoken once Kd rules it or a proper source gives one (54)."
+      },
+      "from": "The lunge's line (exercises/weight_plate_forward_lunge.json), set by form-check from the lunge's people: a lunge's lean is the movement's, whatever is held. Read side on only, at the bottom."
+    },
+    {
+      "id": "knee_slams",
+      "name": "Slamming the back knee into the floor",
+      "source": "Research file: \"Slamming the back knee into the floor: Lower with control and touch lightly or hover just above the ground.\"",
+      "camera": "cannot see",
+      "why": "A knee stopped a few centimetres above the floor and one touching it differ by less than the pose model's own wander at the floor (up to 5.1 cm from hip height, 11.5 from a phone on the floor, measured 2026-11-22), and the impact itself is not in the body's points."
+    }
+  ]
+}

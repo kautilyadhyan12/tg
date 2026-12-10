@@ -59,6 +59,11 @@ export const movementReadSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("outward"), points: z.literal("feet") }).strict(),
   /** How long the rep took, from passing half its depth on the way down to back up, seconds. Read over the rep. */
   z.object({ kind: z.literal("time") }).strict(),
+  /** How far the drive went from where the person stood ready, as a share of how far apart this left-against-right height
+   *  stood then, either way (54k-iii, a step-up: the hips rise as high as the box the working foot stood on, whatever the
+   *  box, so a low step and a high bench are each all the way up at 1). The height is read as the drive is, on the picture
+   *  where the picture gives it, else in 3D; none while it was not read standing. */
+  z.object({ kind: z.literal("share"), of: measureName }).strict(),
 ]);
 
 /** Where a number came from, in a line: which videos and which rule, or which source. */
@@ -116,11 +121,17 @@ export const movementRuleSchema = z
     standard: z.object({ at: z.number(), room: z.enum(["camera", "none"]), source: from }).strict().optional(),
     /** For a count rule: what the screen says when a rep that tried falls short of it. */
     short: words.optional(),
+    /** For a change over the whole rep: read over the moment before the rep began as well, up to this long before it, ms,
+     *  never before the person was first found standing still. A push press dips its knees just before the arms rise,
+     *  and the arms are what starts the rep (54k-ii: on 12 dips of Kd's push presses, his push jerk and two kettlebell
+     *  presses driven from the legs, the knees were bent deepest 0 to 0.33 s before the arms passed half way to a rep). */
+    before: z.number().int().positive().max(2000).optional(),
     /** For a rule the camera must see: what the screen says when it could not. */
     unseen: words.optional(),
     from,
   })
   .strict()
+  .refine((r) => r.before === undefined || (r.read.kind === "change" && r.at === "rep"), { message: "only a change over the whole rep reads the moment before it" })
   .refine((r) => (r.atLeast === undefined) !== (r.atMost === undefined), { message: "a rule has exactly one bound" })
   .refine((r) => r.read.kind !== "time" || r.at === "rep", { message: "a rep's time is read over the rep" })
   .refine((r) => (r.role === "count") === (r.short !== undefined), { message: "a count rule, and only a count rule, says what to do when a rep falls short of it" })
@@ -136,6 +147,10 @@ export const movementReadySchema = z
     read: movementReadSchema,
     atLeast: z.number().optional(),
     atMost: z.number().optional(),
+    /** "when-seen": held while the camera reads it, and no bar to standing ready where it cannot (54k-ii: side on, a
+     *  barbell's plate hides the near hand at the chest, so the elbow's angle is not read; the press's other rules still
+     *  ask straight arms overhead). Left out, the camera must read it. */
+    seen: z.literal("when-seen").optional(),
     from,
   })
   .strict()
@@ -177,12 +192,30 @@ export const movementSchema = z
     /** The start position holds all through the rep (54h, a calf raise: the knees straight and the trunk upright from the
      *  heels' lowest to their highest), so standing tall tells nothing of where the rep is: it neither ends a rep nor
      *  stops one beginning (the matcher's `standsTall`, 52b-i), and the drive alone does. Without it, standing tall again
-     *  is back up: a squat's start position is left at its bottom. */
-    startPosition: z.literal("held all through the rep").optional(),
+     *  is back up: a squat's start position is left at its bottom. "Left as the rep begins" (54k-iii, a step-up: one foot up
+     *  on the box until the person steps up onto it): a rep begins only within a moment of the person being in the start
+     *  position, never against a standing taken before they last left it (Kd's own floor video: he put a knee on a chair,
+     *  stood, then walked towards the phone, his hips rising up the picture as he came nearer). */
+    startPosition: z.enum(["held all through the rep", "left as the rep begins"]).optional(),
+    /** How still the drive must stay to be still, in its own unit, over the matcher's still moment (`MatchLimits.stillFor`):
+     *  where a person stands ready before a set's first rep. Left out, the matcher's own (`still`, 0.03 of a leg for a
+     *  height; `stillAngle`, 3 degrees for an angle). Set from the movement's own people (54k-ii: proper pressers' arms
+     *  move 3 to 7 degrees in their stillest 0.2 s at the chest, and the shared 3 refused their first press). */
+    still: z.object({ at: z.number().positive().max(30), from }).strict().optional(),
     /** The measure whose move from the start position is the rep, read on the picture: a height (the squat's hips fall,
      *  the hip thrust's rise) or an angle (the sit-up's trunk lean falls as the trunk comes up from lying), `toward` the
      *  way the rep goes. Every rule that reads the drive ("drop") reads how far it went that way. */
-    drive: z.object({ measure: measureName, toward: z.enum(["lower", "higher"]) }).strict(),
+    drive: z
+      .object({
+        measure: measureName,
+        toward: z.enum(["lower", "higher"]),
+        /** Where the drive is read: on the picture only (the default: from the front a squat's 3D hips drift), or, "either",
+         *  on the picture where it gives it, else in 3D (54k-ii: a man pressing half turned to the phone, the bar overhead,
+         *  his upper arms refused on the picture for 1.3 s as it and his 3D points disagreed by more than 30 degrees, and
+         *  the press was lost). */
+        read: z.enum(["flat", "either"]).optional(),
+      })
+      .strict(),
     ready: z.array(movementReadySchema).min(1).max(8),
     rules: z.array(movementRuleSchema).min(1).max(24),
   })

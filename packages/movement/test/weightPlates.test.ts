@@ -92,7 +92,7 @@ describe("what each one checks, and why the rest is not checked", () => {
   });
 
   it("the lunge checks its lean side on, as its reference video is filmed, its line no nearer than the squat's range (45 degrees), and past the lunge's own chest rule says \"Keep your chest up.\"", () => {
-    expect(exercisesOf(LUNGE).map((f) => f.id)).toEqual(["smith_machine_split_squat", "weight_plate_forward_lunge"]);
+    expect(exercisesOf(LUNGE).map((f) => f.id)).toEqual(["barbell_forward_lunge", "dumbbell_reverse_lunge", "kettlebell_forward_lunge", "smith_machine_split_squat", "weight_plate_forward_lunge"]);
     const [lean, ...rest] = checkedOf(fileOf("weight_plate_forward_lunge"));
     expect(rest).toEqual([]);
     expect([lean?.id, lean?.view, lean?.at, lean?.atMost, lean?.standard?.at, lean?.refused]).toEqual(["lean_forward", "side", "bottom", 47, 45, { rule: "chest up", words: "Keep your chest up." }]);
@@ -102,7 +102,7 @@ describe("what each one checks, and why the rest is not checked", () => {
   });
 
   it("the weighted sit-up checks nothing yet: the camera counts it only (§12.3's second level)", () => {
-    expect(exercisesOf(SIT_UP).map((f) => f.id)).toEqual(["weight_plate_sit_up"]);
+    expect(exercisesOf(SIT_UP).map((f) => f.id)).toEqual(["decline_sit_up", "weight_plate_sit_up"]);
     expect(checkedOf(fileOf("weight_plate_sit_up"))).toEqual([]);
   });
 

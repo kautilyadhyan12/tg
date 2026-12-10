@@ -81,7 +81,15 @@ export const FOOT_LEAST = 0.05;
 /** The measuring depth in the drive's own unit. */
 export function measuringDepthOf(movement: Movement): number {
   if (isAngleDrive(movement)) return MEASURING_ANGLE;
-  return FOOT_MEASURES.has(movement.drive.measure) ? MEASURING_FOOT : MEASURING_DEPTH;
+  return footDrive(movement) ? MEASURING_FOOT : MEASURING_DEPTH;
+}
+
+/** Whether the drive is a foot's own small measure (54h: the heels' lift over the toes), whose reps are a tenth of a squat's.
+ *  Not the hips' place on the picture (54k-iii, a step-up): it moves the hips as far as the box is high, 0.37 to 0.55 of a leg
+ *  on Kd's two step-up videos, and found with a calf raise's step every sway of a person standing with a foot on the box
+ *  would be a rep to set numbers from. */
+export function footDrive(movement: Movement): boolean {
+  return FOOT_MEASURES.has(movement.drive.measure) && movement.drive.measure !== "hips up the picture";
 }
 
 /** Whether the movement's drive is an angle (degrees), not a height. */
@@ -317,7 +325,7 @@ function step(rule: MovementRule, movement: Movement): number {
       return unit(rule.read.measure) === "degrees" ? 1 : 0.01;
     case "drop":
       // A foot's own drive to a half hundredth of a leg (54h): its reps are a tenth of a squat's.
-      return isAngleDrive(movement) ? 1 : FOOT_MEASURES.has(movement.drive.measure) ? 0.005 : 0.01;
+      return isAngleDrive(movement) ? 1 : footDrive(movement) ? 0.005 : 0.01;
     case "travel":
       // The feet's travel to a half hundredth of a metre (54w), as a foot's own drive is (54h): its reps read 1 to 4.4 cm,
       // and rounded towards them by a whole hundredth the room beyond the furthest rep (1.5 cm) lost 0.9 cm of itself; a
@@ -526,7 +534,7 @@ export function fitAfresh(movement: Movement, videos: readonly ProofVideo[], als
     // pictures skipped where "hips and knees together" was 34.24, and was counted (52a-ii-b-i).
     const bound = rounded(raw, step(rule, movement), rule.role === "count" ? !atLeast : atLeast);
     // On a foot's own measure the drive's count line is never under `FOOT_LEAST`.
-    const footLeast = rule.role === "count" && rule.read.kind === "drop" && FOOT_MEASURES.has(movement.drive.measure) ? Math.max(bound, FOOT_LEAST) : bound;
+    const footLeast = rule.role === "count" && rule.read.kind === "drop" && footDrive(movement) ? Math.max(bound, FOOT_LEAST) : bound;
     return {
       rule: rule.name,
       bound: rule.read.kind === "lift" && !atLeast ? Math.min(bound, rounded(LIFT_CEILING, step(rule, movement), false)) : footLeast,

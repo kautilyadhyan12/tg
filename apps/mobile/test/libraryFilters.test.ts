@@ -150,12 +150,24 @@ describe("the rule, case by case", () => {
       "plate-lunge": "coaches",
       // 54g: the Smith machine split squat checks the lunge's lean side on.
       "smith-split-squat": "coaches",
+      // 54k-iii: the three lunges check the lunge's lean side on; the step-up checks nothing yet, so the camera counts it only.
+      "kettlebell-forward-lunge": "coaches",
+      "barbell-forward-lunge": "coaches",
+      "dumbbell-reverse-lunge": "coaches",
+      "dumbbell-step-up": "counts",
       "sit-up": "counts",
       "weighted-sit-up": "counts",
-      // 54d: the plate front raise and overhead press check nothing yet, so the camera counts them only.
+      // 54k-iv: the decline sit-up and the two hip thrusts check nothing yet, so the camera counts them only.
+      "decline-sit-up": "counts",
+      // 54d and 54k-ii: the plate front raise and the four presses check nothing yet, so the camera counts them only.
       "plate-front-raise": "counts",
       "plate-overhead-press": "counts",
+      "barbell-overhead-press": "counts",
+      "kettlebell-overhead-press": "counts",
+      "dumbbell-shoulder-press": "counts",
       "hip-thrust": "counts",
+      "barbell-hip-thrust": "counts",
+      "dumbbell-hip-thrust": "counts",
       "smith-hip-thrust": "counts",
       // 54h: the three calf raises check nothing yet, so the camera counts them only.
       "smith-calf-raise": "counts",

@@ -1,0 +1,62 @@
+{
+  "format": 1,
+  "id": "barbell_hip_thrust",
+  "version": 1,
+  "movement": "hip-thrust",
+  "research": "Kd's research file, \"Barbell Hip Thrust\" (his folder, Straight barbell (standard or Olympic)/Barbell Hip Thrust), its seven common mistakes; its reference video, the one its clip is made from, is filmed from in front of his feet and above (Kd's \"Barbell Hip Thrust.mp4\").",
+  "cue": {
+    "words": "Upper back on the bench, bar in your hip crease. Drive your hips up until your body is level.",
+    "source": "Research file, \"Barbell Hip Thrust\", setup and execution: your upper back against the edge of a bench; roll the barbell until it sits in the crease of your hips; lift your hips until your torso is parallel to the floor."
+  },
+  "mistakes": [
+    {
+      "id": "back_arch",
+      "name": "Arching the lower back at the top",
+      "source": "Research file: \"Over-arching the lower back: Flaring your ribs at the top shifts work from the glutes to the lumbar spine. Tuck your chin, keep your ribs down, and finish with a slight pelvic tilt.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine, on the ribs or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+    },
+    {
+      "id": "feet_distance",
+      "name": "Feet too close or too far away",
+      "source": "Research file: \"Feet too close or too far: Feet too close in loads the quads, and too far out loads the hamstrings. Adjust until you feel it most in your glutes, with shins vertical at the top.\"",
+      "camera": "not checked",
+      "why": "The knee's angle at the top tells it (the research file: about 90 degrees, the shins vertical), but no source gives how far from it is a mistake, and the proper hip thrusts of Kd's three people already read 87 to 127 degrees at the knee near their tops (flat, each thrust's frames within 5 degrees of its most open hips; measured 2026-12-09), so they set no line of their own."
+    },
+    {
+      "id": "toes_push",
+      "name": "Pushing through the toes",
+      "source": "Research file: \"Pushing through the toes: This reduces glute involvement. Keep your whole foot planted.\"",
+      "camera": "cannot see",
+      "why": "Pushing through the toes with the foot still flat moves no point at all, and the pose model's heel point wanders further than a heel lifts: on proper squats it alone reads up to 11.5 cm above where it stood, its toes down, from a phone on the floor (measured 2026-11-22)."
+    },
+    {
+      "id": "knees_cave_in",
+      "name": "Knees caving inward",
+      "source": "Research file: \"Knees caving in: Push your knees slightly outward in line with your toes.\"",
+      "camera": "not checked",
+      "why": "The squat's own line is set from people standing, their knees above their feet; a hip thrust's knees lie far nearer the phone than its feet, filmed from in front of the feet as the reference video is, and three people's hip thrusts set no line of their own."
+    },
+    {
+      "id": "neck_crank",
+      "name": "Looking up and cranking the neck",
+      "source": "Research file: \"Looking up at the ceiling: This encourages an arched back. Keep your gaze forward.\"",
+      "camera": "not checked",
+      "why": "The pose model gives the nose, the eyes and the ears, but the camera reads no measure of the head against the trunk yet, and no source gives an angle of it that is a mistake."
+    },
+    {
+      "id": "lockout_short",
+      "name": "Cutting the lockout short",
+      "source": "Research file: \"Incomplete lockout: Hips that don't reach full extension waste the hardest part of the lift for the glutes.\"",
+      "camera": "counting",
+      "rule": "hips open"
+    },
+    {
+      "id": "bar_rolls",
+      "name": "Bar rolling or bench sliding",
+      "source": "Research file: \"Bar rolling or bench sliding: Secure the bench against a wall or rack, and use a bar pad.\"",
+      "camera": "cannot see",
+      "why": "The bar, its pad and the bench are not among the body's points: the camera sees only the body."
+    }
+  ]
+}
