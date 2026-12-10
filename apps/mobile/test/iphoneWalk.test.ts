@@ -242,8 +242,12 @@ describe("what the walk keeps and talks to", () => {
     expect(walkJob).toContain("- name: the walk\n        if: env.LINE != 'true'\n        timeout-minutes: ${{ matrix.owed != '' && 25 || 40 }}\n");
   });
 
-  it("walks when asked and at the merge, never at every push, while the built app's checks run at every phone change", () => {
-    expect(walkJob).toMatch(/^ {4}if: github\.event_name != 'pull_request'$/m);
+  // Kd, 2026-12-10 (41b-ii): the walk only when asked, before each iPhone job merges and before a build goes to people;
+  // a merge to master, which every folder's phone change is, takes no three Macs of the account's five.
+  it("walks only when asked, never at a push or a merge, while the built app's checks run at every phone change", () => {
+    expect(walkJob).toMatch(/^ {4}if: github\.event_name == 'workflow_dispatch'$/m);
+    expect(code(workflow).match(/^ {8}if: github\.event_name == 'workflow_dispatch'$/gm)).toHaveLength(2);
+    expect(code(workflow)).not.toContain("github.event_name != 'pull_request'");
     expect(code(workflow)).toContain("CHECKS: ${{ github.event_name != 'workflow_dispatch' || inputs.what == 'everything' }}");
     expect(code(workflow).match(/^ {8}if: env\.CHECKS == 'true'$/gm)).toHaveLength(5);
   });
