@@ -1,5 +1,5 @@
 {
-  "version": 14,
+  "version": 15,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -450,6 +450,62 @@
       "by": "ggml-base.en",
       "sha256": "dfc62465edd35d14cbf33fb10535c50487f8e2f05170013f99be6667251c9384",
       "seconds": 6.75
+    },
+    {
+      "file": "how_conventional_deadlift_1.m4a",
+      "words": "Bar over the middle of your feet, back flat. Push the floor away and stand tall.",
+      "heard": "Bar over the middle of your feet, back flat. Push the floor away and stand tall.",
+      "by": "ggml-base.en",
+      "sha256": "c3f303c22ac1fcffdf2938ecac51d22ab10604b3603a91729355f37304562839",
+      "seconds": 5.33
+    },
+    {
+      "file": "how_sumo_deadlift_1.m4a",
+      "words": "Wide stance, toes turned out, hands inside your knees. Push your knees out and stand tall.",
+      "heard": "Wide stance, toes turned out, hands inside your knees. Push your knees out and stand tall.",
+      "by": "ggml-base.en",
+      "sha256": "d0d66e40cb52918379ddc5e3cc7446090c1509567a4e04a5714bfe120542fd51",
+      "seconds": 5.99
+    },
+    {
+      "file": "how_kettlebell_deadlift_1.m4a",
+      "words": "Bell between your feet. Push your hips back with a flat back, then stand tall.",
+      "heard": "Bell between your feet. Push your hips back with a flat back, then stand tall.",
+      "by": "ggml-base.en",
+      "sha256": "f9f91c3e8e6ee516ca9ba87a088329150e2a0e9b39881dec5d19683de074b136",
+      "seconds": 4.97
+    },
+    {
+      "file": "how_rack_pull_1.m4a",
+      "words": "Bar on the pins at knee height. Keep it against your thighs and stand tall.",
+      "heard": "Bar on the pins at knee height. Keep it against your thighs and stand tall.",
+      "by": "ggml-base.en",
+      "sha256": "e87f27506c2df38784f8d4e03f26d889bbe22a28b720ba61b3f7f7ed6499ae26",
+      "seconds": 4.65
+    },
+    {
+      "file": "how_pvc_snatch_grip_deadlift_1.m4a",
+      "words": "Wide grip, the pipe at your hip crease. Push your hips back and slide it down your thighs.",
+      "heard": "Wide grip, the pipe at your hip crease. Push your hips back and slide it down your thighs.",
+      "by": "ggml-base.en",
+      "sha256": "7e9e50a0a27f9e50f8a2f9c9343619aecfaeb0d497a276d2d2cc8573b746532e",
+      "seconds": 5.64
+    },
+    {
+      "file": "how_barbell_romanian_deadlift_1.m4a",
+      "words": "Stand tall, knees soft. Push your hips back and slide the bar down your legs.",
+      "heard": "Stand tall, knees soft. Push your hips back and slide the bar down your legs.",
+      "by": "ggml-base.en",
+      "sha256": "e4bc9836c006d47c56ade130b14139693151f29323f384dd58f2d081fc8c4e82",
+      "seconds": 5.29
+    },
+    {
+      "file": "how_dumbbell_romanian_deadlift_1.m4a",
+      "words": "Knees soft, weights against your thighs. Push your hips back and keep them close to your legs.",
+      "heard": "Knees soft, weights against your thighs. Push your hips back and keep them close to your legs.",
+      "by": "ggml-base.en",
+      "sha256": "dbf0b449041dd0cdd0aff7bafeb82e727a6f5a917d8d3f6b7459ea0d634750e0",
+      "seconds": 5.65
     },
     {
       "file": "knees_out_1.m4a",

@@ -67,12 +67,20 @@
           "says": "Dumbbells drift away from your legs. Keep them close to your thighs and shins on the way down and up."
         },
         {
-          "id": "too_heavy",
-          "says": "Dumbbells are too heavy to keep your back flat. Choose a weight you can lower with a flat back on every rep."
+          "id": "leans_back_top",
+          "says": "Leaning back at the top. Stop when your hips are fully extended and stand tall with your glutes squeezed."
+        },
+        {
+          "id": "shrugging",
+          "says": "Shoulders shrug or roll forward. Keep your shoulder blades set back and down as you hinge."
         },
         {
           "id": "looking_up",
           "says": "You look up or into the mirror. Keep your neck in line with your back and look at the floor as you hinge."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Dumbbells are too heavy to keep your back flat. Choose a weight you can lower with a flat back on every rep."
         }
       ],
       "cautions": [

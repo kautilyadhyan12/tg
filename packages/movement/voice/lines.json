@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 14,
+  "version": 15,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -51,6 +51,13 @@
     { "id": "how_barbell_hip_thrust", "when": "rule", "wordings": ["Upper back on the bench, bar in your hip crease. Drive your hips up until your body is level."] },
     { "id": "how_dumbbell_hip_thrust", "when": "rule", "wordings": ["Dumbbell in your hip crease, upper back on the bench. Drive your hips up until your body is level."] },
     { "id": "how_decline_sit_up", "when": "rule", "wordings": ["Hook your feet under the pads, knees bent. Curl up until your torso is upright, then lower slowly."] },
+    { "id": "how_conventional_deadlift", "when": "rule", "wordings": ["Bar over the middle of your feet, back flat. Push the floor away and stand tall."] },
+    { "id": "how_sumo_deadlift", "when": "rule", "wordings": ["Wide stance, toes turned out, hands inside your knees. Push your knees out and stand tall."] },
+    { "id": "how_kettlebell_deadlift", "when": "rule", "wordings": ["Bell between your feet. Push your hips back with a flat back, then stand tall."] },
+    { "id": "how_rack_pull", "when": "rule", "wordings": ["Bar on the pins at knee height. Keep it against your thighs and stand tall."] },
+    { "id": "how_pvc_snatch_grip_deadlift", "when": "rule", "wordings": ["Wide grip, the pipe at your hip crease. Push your hips back and slide it down your thighs."] },
+    { "id": "how_barbell_romanian_deadlift", "when": "rule", "wordings": ["Stand tall, knees soft. Push your hips back and slide the bar down your legs."] },
+    { "id": "how_dumbbell_romanian_deadlift", "when": "rule", "wordings": ["Knees soft, weights against your thighs. Push your hips back and keep them close to your legs."] },
     {
       "id": "knees_out",
       "when": "rule",
