@@ -9,7 +9,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { profilePlist, readPlist } from "./plist.mjs";
 
@@ -156,7 +156,9 @@ export function expectedFrom(config) {
 
 export function readExpected(env = process.env) {
   if (env.KWAZO_BUILD !== "store-iphone") throw new Error("Run it with KWAZO_BUILD=store-iphone, as `iphone-version` does.");
-  const done = spawnSync("corepack pnpm exec expo config --json --type prebuild", { encoding: "utf8", shell: true, env, maxBuffer: 16 * 1024 * 1024 });
+  // From the phone app's own folder, wherever the check is started from.
+  const cwd = join(dirname(fileURLToPath(import.meta.url)), "..");
+  const done = spawnSync("corepack pnpm exec expo config --json --type prebuild", { cwd, encoding: "utf8", shell: true, env, maxBuffer: 16 * 1024 * 1024 });
   const text = `${done.stdout ?? ""}`;
   if (done.status !== 0) throw new Error(`Expo could not read app.config.ts:\n${text}${done.stderr ?? ""}`);
   return expectedFrom(JSON.parse(text.slice(text.indexOf("{"))));
