@@ -1,0 +1,16 @@
+# The iPhone walk, part 2: the walk's code typed and sent. No picture is taken here, and walk.mjs keeps none of this part's
+# own record: no picture or line of the public download ever holds a sign-in code.
+appId: ${APP_ID}
+---
+- runFlow: iphone-asks.yaml
+# The first box, pressed as a person would: a new Maestro session may find the code's field no longer the one typed in.
+- tapOn:
+    id: "code-box-0"
+- inputText: ${CODE}
+# Six digits may send it by themselves before Continue can be pressed.
+- tapOn:
+    text: "Continue"
+    optional: true
+- extendedWaitUntil:
+    visible: "Before you start"
+    timeout: 45000

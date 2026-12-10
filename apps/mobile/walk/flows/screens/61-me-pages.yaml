@@ -1,0 +1,7 @@
+# The pages the Me tab opens, each from the tab.
+appId: ${APP_ID}
+---
+- runFlow: { file: ../page.yaml, env: { TAB: Me, OPEN: "Your plan", NAME: 61-me-your-plan, HIDES: "Sign out" } }
+- runFlow: { file: ../page.yaml, env: { TAB: Me, OPEN: "Progress", NAME: 62-me-progress, HIDES: "Sign out" } }
+- runFlow: { file: ../page.yaml, env: { TAB: Me, OPEN: "Achievements", NAME: 63-me-achievements, HIDES: "Sign out" } }
+- runFlow: { file: ../long-page.yaml, env: { TAB: Me, OPEN: "Settings", NAME: 65-me-settings, HIDES: "Sign out" } }

@@ -11,6 +11,7 @@ import { MODELS, modelUrl } from "../../../packages/movement/scripts/phoneRun";
 const repo = join(__dirname, "..", "..", "..");
 const text = (...path: string[]): string => readFileSync(join(repo, ...path), "utf8").replace(/\r\n/g, "\n");
 const workflow = text(".github", "workflows", "iphone.yml");
+const build = text("apps", "mobile", "scripts", "iphone-build.sh");
 const podspec = text("apps", "mobile", "modules", "phone-test", "ios", "PhoneTest.podspec");
 const swift = text("apps", "mobile", "modules", "phone-test", "ios", "PoseTrial.swift");
 
@@ -39,7 +40,7 @@ describe("the iPhone check prints nothing private (the worst thing)", () => {
   });
 
   it("keeps in its public download only the files it names, and only the app's own crash reports", () => {
-    const kept = [...code(workflow).matchAll(/"\$OUT\/([^"]+)"/g)].map((m) => m[1]);
+    const kept = [...`${code(workflow)}\n${code(build)}`.matchAll(/"\$OUT\/([^"]+)"/g)].map((m) => m[1]);
     expect(new Set(kept)).toEqual(new Set(["Info.json", "xcodebuild.log", "pose-trial.json", "opening.png", "opening.log", "app.log"]));
     expect(code(workflow)).toContain('DiagnosticReports/"$EXECUTABLE"-*.ips "$OUT/"');
     expect(code(workflow)).toMatch(/upload-artifact@v4\n\s+with:\n\s+name: iphone-check\n\s+path: iphone-check\//);
@@ -50,14 +51,15 @@ describe("the iPhone check prints nothing private (the worst thing)", () => {
   });
 
   it("builds a folder's copy, which talks to a laptop's server and never to the real one", () => {
-    expect(code(workflow)).toMatch(/echo feature2 > \.copy/);
-    expect(code(workflow)).not.toMatch(/KWAZO_BUILD|PHONE_SERVER|PHONE_WEBSITE/);
+    expect(code(build)).toMatch(/^echo feature2 > \.copy$/m);
+    expect(code(workflow)).toContain("run: bash apps/mobile/scripts/iphone-build.sh");
+    for (const file of [workflow, build]) expect(code(file)).not.toMatch(/KWAZO_BUILD|PHONE_SERVER|PHONE_WEBSITE/);
   });
 });
 
 describe("what the iPhone check runs", () => {
   it("runs at every change to the phone app and what it is built from", () => {
-    for (const path of ["apps/mobile/**", "packages/shared/**", "packages/movement/**", "patches/**", "pnpm-lock.yaml", ".github/workflows/iphone.yml"]) {
+    for (const path of ["apps/mobile/**", "apps/api/tools/iphone-walk.ts", "packages/shared/**", "packages/movement/**", "patches/**", "pnpm-lock.yaml", ".github/workflows/iphone.yml"]) {
       expect(workflow.match(new RegExp(`- "${path.replace(/[.*]/g, (c) => `\\${c}`)}"`, "g"))).toHaveLength(2);
     }
   });
@@ -102,9 +104,10 @@ describe("the app people install holds none of the trial", () => {
     expect(outside).toContain("return true");
   });
 
-  it("is asked for by the iPhone check alone, on its packages step", () => {
-    expect(code(workflow).match(/KWAZO_POSE_TRIAL/g)).toHaveLength(1);
-    expect(code(workflow)).toMatch(/env:\n\s+KWAZO_POSE_TRIAL: "1"\n\s+run: pod install/);
+  it("is asked for by the iPhone check's build alone, on its packages step", () => {
+    expect(code(workflow)).not.toContain("KWAZO_POSE_TRIAL");
+    expect(code(build).match(/KWAZO_POSE_TRIAL/g)).toHaveLength(1);
+    expect(code(build)).toMatch(/^KWAZO_POSE_TRIAL=1 pod install$/m);
     for (const file of ["store.mjs", "phone.mjs"]) expect(text("apps", "mobile", "scripts", file)).not.toContain("KWAZO_POSE_TRIAL");
   });
 });
