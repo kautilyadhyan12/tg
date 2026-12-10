@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen, within } from "@testing-library/react-native";
 import { Keyboard, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { CoverPage } from "../../src/look/CoverPage";
 import { DONE_SAYS, needsDoneBar } from "../../src/look/DoneBar";
@@ -173,18 +173,36 @@ describe("the strip behind the phone's clock", () => {
     expect(opacity()).toBe(1);
   });
 
-  it("a page opened over the tab with its own picture: the same, under its ✕", async () => {
+  // As the gym pages' own bars: scrolled, the ✕ that stays where it is sits on a bar with the page's title, never on the
+  // boxes (Android's walk found it over "Breakfast"). The bar is the strip, reaching under the ✕: 8, the ✕'s 44, 8.
+  it("a page opened over the tab with its own picture: its ✕ comes to sit on a bar with the page's title, and still closes", async () => {
+    const onClose = jest.fn();
     await render(
-      <CoverPage open title="Settings" onClose={() => undefined} hero={<View style={{ height: 300 }} />}>
+      <CoverPage open title="Settings" onClose={onClose} hero={<View style={{ height: 300 }} />}>
         <Txt>Your name</Txt>
       </CoverPage>,
     );
     await layOut("cover-top", 300);
+    expect(stripStyle().height).toBe(CLOCK + 60);
+    expect(within(screen.getByTestId("top-strip", { includeHiddenElements: true })).getByText("Settings", { includeHiddenElements: true })).toBeTruthy();
     expect(opacity()).toBe(0);
-    await scrollTo("cover-body", 260);
+    // The picture's foot reaches the bar's foot when scrolled 300 less 107.
+    await scrollTo("cover-body", 150);
+    expect(opacity()).toBe(0.6);
+    await scrollTo("cover-body", 193);
     expect(opacity()).toBe(1);
-    // The ✕ stays above the strip, and still closes.
-    expect(screen.getByRole("button", { name: "Close" })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("a tab's page has no bar: the strip is the clock's height alone, with no title", async () => {
+    await render(
+      <Page top={<View style={{ height: 300 }} />}>
+        <Txt>Your goals</Txt>
+      </Page>,
+    );
+    expect(stripStyle().height).toBe(CLOCK);
+    expect(within(screen.getByTestId("top-strip", { includeHiddenElements: true })).queryByText(/./, { includeHiddenElements: true })).toBeNull();
   });
 
   it("a page opened over the tab with a bar of its own never runs under the clock: no strip", async () => {
