@@ -1031,8 +1031,8 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
         - 54k-iii. [x] **Lunges and the step-up** — merged 2026-12-09 (PR #782).
         - 54k-iv. [x] **Hip thrusts and the decline sit-up** — merged 2026-12-09 (PR #783).
     - 54l. **Bending at the hips:**
-        - 54l-i. [ ] **Deadlifts** (5): conventional, sumo, kettlebell, rack pull, PVC snatch-grip.
-        - 54l-ii. [ ] **Romanian deadlifts, the good morning and the 45-degree hip extension** (4).
+        - 54l-i. [x] **Deadlifts and the Romanian deadlifts** — merged 2026-12-10 (PR #784).
+        - 54l-ii. [ ] **The good morning and the 45-degree hip extension** (2): the Romanian deadlifts were built in 54l-i.
     - 54m. **The elbow alone:**
         - 54m-i. [ ] **Curls** (8): barbell, EZ-bar, seated and incline dumbbell, and the four preacher curls, tried as one movement.
         - 54m-ii. [ ] **Triceps extensions** (3): dumbbell overhead, incline dumbbell, lying EZ-bar.

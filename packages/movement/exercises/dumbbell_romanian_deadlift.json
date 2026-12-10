@@ -1,0 +1,62 @@
+{
+  "format": 1,
+  "id": "dumbbell_romanian_deadlift",
+  "version": 1,
+  "movement": "deadlift",
+  "research": "Kd's research file, \"Dumbbell Romanian Deadlift\" (his folder, 1 Dumbbells (fixed or adjustable) (continued)/Dumbbell Romanian Deadlift), its seven common mistakes; its reference video, the one members are shown, is Dumbbell Romanian Deadlift1.mp4, filmed side on (54l, 2026-12-10).",
+  "cue": {
+    "words": "Knees soft, weights against your thighs. Push your hips back and keep them close to your legs.",
+    "source": "Research file, \"Dumbbell Romanian Deadlift (RDL)\", setup and execution: stand tall with the weights resting against the front of your thighs, knees soft; push your hips straight back; let the weights slide down the fronts of your thighs and shins, close to your legs."
+  },
+  "mistakes": [
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file: \"Rounding the lower back: The biggest risk.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+    },
+    {
+      "id": "knees_bend_too_much",
+      "name": "Bending the knees too much",
+      "source": "Research file: \"Squatting the movement: Bending the knees too much turns it into a stiff-leg squat. Keep the knee angle fixed and send the hips back.\"",
+      "camera": "not checked",
+      "why": "Kd's people bend their knees at the bottom to 126 to 164 degrees on his Romanian deadlifts, 134 to 155 on his kettlebell deadlifts and 101 to 115 on his PVC snatch-grip deadlifts, proper reps by eye (measured 2026-12-10): no source gives where a hinge's knee bend becomes a squat (the PVC file's 15 to 30 degrees of bend is a usual range, which its own videos pass), so a line would mark proper reps."
+    },
+    {
+      "id": "weights_drift_away",
+      "name": "Letting the weight drift away from the legs",
+      "source": "Research file: \"Dumbbells drifting forward: This stresses the lower back. Keep them dragging along your legs.\"",
+      "camera": "not checked",
+      "why": "The weight is not a body point: the camera sees the hands that hold it, and no video in Kd's folders shows it drifting away from the legs to set a line from; side on, how far in front of the feet the hands hang is not read yet."
+    },
+    {
+      "id": "leans_back_top",
+      "name": "Leaning back at the top",
+      "source": "Research file: \"Hyperextending at the top: Leaning back at lockout strains the lumbar spine. Stop when your hips are fully extended.\"",
+      "camera": "not checked",
+      "why": "The camera's lean of the trunk has no direction, so side on a lean back at the top reads as a lean forward (54k-ii); standing tall at the top, the trunk within 20 degrees of upright, is the movement's own, and the lower back's arch is not in what the pose model gives."
+    },
+    {
+      "id": "shrugging",
+      "name": "Rounded shoulders or shrugging",
+      "source": "Research file: \"Shrugging or letting the shoulders roll forward: Keep your shoulder blades set back and down.\"",
+      "camera": "not checked",
+      "why": "The pose model gives one point for each shoulder, which moves as the upper arm turns; the shoulders against the neck and ears are not measured yet, so a shrug of a few centimetres is not told apart."
+    },
+    {
+      "id": "looking_up",
+      "name": "Looking up",
+      "source": "Research file: \"Looking up or tucking the chin hard: Keep your neck neutral, with your gaze on the floor a few feet ahead.\"",
+      "camera": "cannot see",
+      "why": "No measure reads the head: the pose model's face points are not used for form, and the neck's line against the back is not in what it gives."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Going too heavy: Form breaks down quickly, especially in the lower back and grip.\"",
+      "camera": "cannot see",
+      "why": "The camera sees the body, not the weight. What a weight too heavy does to the body is under its own name."
+    }
+  ]
+}

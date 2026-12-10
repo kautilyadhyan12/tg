@@ -1,0 +1,83 @@
+{
+  "format": 1,
+  "id": "pvc_snatch_grip_deadlift",
+  "version": 1,
+  "movement": "deadlift",
+  "research": "Kd's research file, \"PVC Snatch-Grip Deadlift\" (his folder, crossfit/PVC Snatch-Grip Deadlift), its ten common mistakes; its reference video, the one members are shown, is PVC Snatch-Grip Deadlift.mp4, filmed side on (54l, 2026-12-10).",
+  "cue": {
+    "words": "Wide grip, the pipe at your hip crease. Push your hips back and slide it down your thighs.",
+    "source": "Research file, \"PVC Snatch-Grip Deadlift\", setup and descent: take a wide overhand grip, the bar at your hip crease when you stand tall; push your hips straight back first; slide the bar down your thighs."
+  },
+  "mistakes": [
+    {
+      "id": "spine_rounds",
+      "name": "Rounding the back",
+      "source": "Research file: \"Rounding the lower or upper back: stop the descent earlier and brace harder.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so neither the lower back's shape nor the upper back's is in what it sees."
+    },
+    {
+      "id": "knees_bend_too_much",
+      "name": "Bending the knees too much",
+      "source": "Research file: \"Squatting it instead of hinging: the knees bend too much and the hips drop. Send the hips back.\"",
+      "camera": "not checked",
+      "why": "Kd's people bend their knees at the bottom to 126 to 164 degrees on his Romanian deadlifts, 134 to 155 on his kettlebell deadlifts and 101 to 115 on his PVC snatch-grip deadlifts, proper reps by eye (measured 2026-12-10): no source gives where a hinge's knee bend becomes a squat (the PVC file's 15 to 30 degrees of bend is a usual range, which its own videos pass), so a line would mark proper reps."
+    },
+    {
+      "id": "bar_drifts",
+      "name": "Bar drifting forward",
+      "source": "Research file: \"Bar drifting away from the legs: this increases back strain. Keep it dragging along the thighs.\"",
+      "camera": "not checked",
+      "why": "The bar is not a body point: the camera sees the hands that hold it, and no video in Kd's deadlift folders shows a bar drifting away from the legs to set a line from; side on, how far in front of the feet the hands hang is not read yet."
+    },
+    {
+      "id": "narrow_grip",
+      "name": "Grip too narrow",
+      "source": "Research file: \"Grip too narrow for the drill: the bar sits above the hip crease and the position loses its purpose.\"",
+      "camera": "not checked",
+      "why": "The research file gives the grip as wide enough for the pipe to sit in the crease of the hips standing tall, a width that follows the arms' own length; no source gives it in the body's measures, and no narrow grip is filmed."
+    },
+    {
+      "id": "elbows_bent",
+      "name": "Bending the elbows",
+      "source": "Research file: \"Bending the elbows: keep the arms straight and let the lats do the work.\"",
+      "camera": "not checked",
+      "why": "Bent past 114 degrees the rep is another movement and is not counted (the movement's own \"arms straight\"); a smaller bend is not marked: Kd's people's straight arms read 129 degrees at the least over a rep, as filmed and under the replays that set the numbers (measured 2026-12-10), and no video of bent elbows sets a line between."
+    },
+    {
+      "id": "shrugging",
+      "name": "Rounded shoulders or shrugging",
+      "source": "Research file: \"Shoulders rolling forward or shrugging: keep the shoulder blades down and back.\"",
+      "camera": "not checked",
+      "why": "The pose model gives one point for each shoulder, which moves as the upper arm turns; the shoulders against the neck and ears are not measured yet, so a shrug of a few centimetres is not told apart."
+    },
+    {
+      "id": "stiff_knees",
+      "name": "Locking the knees stiff",
+      "source": "Research file: \"Locking the knees stiff: keep a soft bend.\"",
+      "camera": "not checked",
+      "why": "Soft or locked knees differ by a few degrees at the knee, and no source gives the line between: standing ready asks only that the straighter knee be within 20 degrees of straight."
+    },
+    {
+      "id": "leans_back_top",
+      "name": "Leaning back at the top",
+      "source": "Research file: \"Hyperextending the lower back at the top: finish tall without leaning back.\"",
+      "camera": "not checked",
+      "why": "The camera's lean of the trunk has no direction, so side on a lean back at the top reads as a lean forward (54k-ii); standing tall at the top, the trunk within 20 degrees of upright, is the movement's own, and the lower back's arch is not in what the pose model gives."
+    },
+    {
+      "id": "looking_up",
+      "name": "Looking up",
+      "source": "Research file: \"Looking up or tucking the chin hard: keep the neck neutral.\"",
+      "camera": "cannot see",
+      "why": "No measure reads the head: the pose model's face points are not used for form, and the neck's line against the back is not in what it gives."
+    },
+    {
+      "id": "rushing",
+      "name": "Rushing the reps",
+      "source": "Research file: \"Rushing the reps or holding your breath.\"",
+      "camera": "not checked",
+      "why": "The research file's slow reps and 2 to 3 seconds down are a tempo for training, not where too quick starts; Kd's people's proper reps take 1.4 s at the least from half way down to back up, as filmed and played faster (measured 2026-12-10), and no source gives a line. Holding the breath is not seen."
+    }
+  ]
+}

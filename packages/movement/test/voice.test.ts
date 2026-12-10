@@ -120,14 +120,17 @@ describe("the lines file and the movement files agree", () => {
     expect(voiceGaps(VOICE, ruleWords(readFiles()))).toEqual([]);
   });
 
-  it("the sentences the files give, today: each exercise's how-to among them (54a; the squat jack's, 54b; the weight plates', 54c and 54d; the Smith machine's, 54f and 54g; the calf raises', 54h; the squats with a weight's, 54k-i; the overhead presses', 54k-ii; the lunges' and the step-up's, 54k-iii; the hip thrusts' and the decline sit-up's, 54k-iv)", () => {
+  it("the sentences the files give, today: each exercise's how-to among them (54a; the squat jack's, 54b; the weight plates', 54c and 54d; the Smith machine's, 54f and 54g; the calf raises', 54h; the squats with a weight's, 54k-i; the overhead presses', 54k-ii; the lunges' and the step-up's, 54k-iii; the hip thrusts' and the decline sit-up's, 54k-iv; the deadlifts', 54l)", () => {
     expect(ruleWords(readFiles())).toEqual([
       "Balls of your feet on the step, heels hanging off. Rise as high as you can, then lower slowly.",
       "Bar across your upper back, feet shoulder-width. Push your hips back and keep your chest up.",
       "Bar across your upper back. Step forward and lower your hips straight down, chest up.",
       "Bar in the crooks of your elbows, hands together. Sit your hips down between your heels, chest up.",
       "Bar on the front of your shoulders, elbows high. Sit straight down, keeping your chest tall.",
+      "Bar on the pins at knee height. Keep it against your thighs and stand tall.",
       "Bar on your upper chest, grip just outside your shoulders. Press straight up and lock out overhead.",
+      "Bar over the middle of your feet, back flat. Push the floor away and stand tall.",
+      "Bell between your feet. Push your hips back with a flat back, then stand tall.",
       "Bells at your chest, elbows tucked in. Push your hips back and bend your knees together.",
       "Bells at your shoulders, elbows tucked in. Press straight up until your arms are locked out.",
       "Curl up until your torso is upright, then lower back down slowly.",
@@ -148,6 +151,7 @@ describe("the lines file and the movement files agree", () => {
       "Keep your chest up.",
       "Keep your knees in line with your toes.",
       "Keep your whole body in view.",
+      "Knees soft, weights against your thighs. Push your hips back and keep them close to your legs.",
       "Pipe across the front of your shoulders, elbows up. Bend your knees and push your hips back together.",
       "Plant your whole foot on the box. Drive through your heel and stand tall on top.",
       "Plate against your chest. Push your hips back and keep your chest up.",
@@ -160,6 +164,7 @@ describe("the lines file and the movement files agree", () => {
       "Sink into a half squat, then jump straight up. Land softly with bent knees.",
       "Sit up higher to count.",
       "Stand all the way up on the box to count.",
+      "Stand tall, knees soft. Push your hips back and slide the bar down your legs.",
       "Straighten your arms overhead.",
       "Take a long step forward. Lower your hips straight down, chest up.",
       "Take a wide stance, toes turned out. Keep your chest up as you sit down.",
@@ -167,6 +172,8 @@ describe("the lines file and the movement files agree", () => {
       "Upper back on the bench. Drive your hips up until your body is level.",
       "Wide grip, arms locked overhead. Sit down between your heels, keeping the bar over your feet.",
       "Wide grip, pipe locked overhead in line with your ears. Push your hips back, chest up.",
+      "Wide grip, the pipe at your hip crease. Push your hips back and slide it down your thighs.",
+      "Wide stance, toes turned out, hands inside your knees. Push your knees out and stand tall.",
     ]);
   });
 
@@ -176,10 +183,10 @@ describe("the lines file and the movement files agree", () => {
 
   it("the script: every wording once, in parts of at most 12 as even as they can be, a pause written for Eleven v4 between two", () => {
     const parts = scriptParts(VOICE);
-    expect(parts.map((p) => p.length)).toEqual([12, 12, 12, 12, 12, 12, 12, 8]);
+    expect(parts.map((p) => p.length)).toEqual([11, 11, 11, 11, 11, 11, 11, 11, 11]);
     expect(parts.flat().map((w) => w.words)).toEqual(wordingsOf(VOICE).map((w) => w.words));
     const text = scriptText(parts[0] ?? []);
-    expect(text.split(PAUSE).length).toBe(12);
+    expect(text.split(PAUSE).length).toBe(11);
     expect(text).not.toMatch(/<break/);
   });
 });

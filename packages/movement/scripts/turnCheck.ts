@@ -86,8 +86,10 @@ export interface TurnNumber {
 /** The movements whose sets are held inside the turn's number (onePersonProof.test.ts) but never widen it (54h): the calf
  *  raise, whose facing, read from straight behind at 15 pictures a second, wobbles 46 degrees between reps where the man
  *  never turns (Kd's third Smith machine calf raise). Set from it too, the number would be 70, and a person who turned
- *  between squats would be read against their old standing 20 degrees longer. */
-export const TURN_HELD_INSIDE: readonly string[] = ["calf-raise"];
+ *  between squats would be read against their old standing 20 degrees longer. The deadlift (54l) too: a half-turned man's
+ *  standing between his barbell Romanian deadlifts reads up to 35.8 degrees from his first (Barbell Romanian Deadlift2, under the
+ *  replays), inside the turn's 50, and set from it the number would be 55 (measured 2026-12-10). */
+export const TURN_HELD_INSIDE: readonly string[] = ["calf-raise", "deadlift"];
 
 /** The turn's number by the rule above, from the sets of every movement but those held inside it (`TURN_HELD_INSIDE`). */
 export function turnNumber(rows: readonly TurnRow[]): TurnNumber {
