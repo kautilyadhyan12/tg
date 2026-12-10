@@ -666,8 +666,8 @@ export class MovementMatcher {
   private standingSince: number | null = null;
   /** The watched measures of each frame over the longest moment before a rep any rule reads (`leadFor`). */
   private leading: Leading[] = [];
-  /** Each frame since the rep before came back up, or the set began, for a mistake read at the top (`topReading`, 54l-ii):
-   *  kept only where the exercise reads one (`readsTop`), and never longer ago than the longest rep. */
+  /** Each frame in the start position since the rep before came back up, or the set began, for a mistake read at the top
+   *  (`topReading`, 54l-ii): kept only where the exercise reads one (`readsTop`), and never longer ago than the longest rep. */
   private topFrames: TopFrame[] = [];
   private readonly readsTop: boolean;
   /** The longest moment before a rep any of the movement's rules reads, ms; 0 for none (`MovementRule.before`). */
@@ -857,8 +857,10 @@ export class MovementMatcher {
     if (this.poisedNow) this.poisedAt = t;
     this.recent.push({ t, drive: standDrive, ready, heights, feet, size: body.size, measured, facing });
     if (this.leadFor > 0) this.leading = [...this.leading.filter((x) => t - x.t <= this.leadFor), { t, heights }];
-    // Between two reps, from the rep before's way back up: the frames a mistake read at the top reads (`topOf`).
-    if (this.readsTop && (this.rep === null || this.rep.back !== null)) {
+    // Between two reps, from the rep before's way back up, in the start position: the frames a mistake read at the top reads
+    // (`topOf`). Never a frame out of it: standing beside the bench before getting on, the trunk upright reads higher than any
+    // top on it, and was read as the first rep's top (54l-ii's re-check, H2).
+    if (this.readsTop && inPosition && (this.rep === null || this.rep.back !== null)) {
       const form = this.mistakes.map((m) => (m.at === "top" ? mistakeReading(m, measured) : null));
       this.topFrames = [...this.topFrames.filter((x) => t - x.t <= L.longest), { t, drive, form, turn: turnOf(measured) }];
     }

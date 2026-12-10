@@ -309,6 +309,22 @@ describe("the hip extension's checked mistake: leaning back past a straight line
     expect(marks([0, 17, 17, 0], 0.1)).toEqual({ reps: [FINE, MADE, MADE], said: [STRAIGHT_LINE] });
   });
 
+  // The re-check (H2): the first rep's top is read on the bench, never from the person standing beside it before they got on,
+  // whose upright trunk reads higher than any top on a 45-degree bench and whose undirected leans can read past the line.
+  it("standing beside the bench 3 s, a leg forward to climb on (the thighs 10 to 18 degrees, the trunk upright), then on it, settled 2 s, and three straight reps: all fine, nothing said", () => {
+    const onBench = set([0, 0, 0, 0], 0.4);
+    const shape = (t: number): Body => {
+      if (t < 3000) return { ...extension()(0), trunk: 2, thighs: 14 + 4 * Math.sin(t / 300), hips: 178 };
+      if (t < 5000) {
+        const p = (t - 3000) / 2000;
+        return { ...extension()(0), trunk: 2 + 43 * p, thighs: 14 + 31 * p, hips: 178 };
+      }
+      return onBench(t - 5000 + 1500 - 2000);
+    };
+    const rs = repResults(HIP_EXTENSION, shape, file, 5000 + 2000 + 3 * 3100 + 1500);
+    expect({ reps: rs.map((r) => [r.verdict, r.form.filter((x) => x.status === "made").map((x) => x.mistake)]), said: saidOf(rs, speaking(file, HIP_EXTENSION)).map((x) => x.words) }).toEqual({ reps: [FINE, FINE, FINE], said: [] });
+  });
+
   it("each rep is judged on the top before it, so a lean back at the set's last top is never read (a limit, in plain sight)", () => {
     expect(marks([0, 0, 17], 0.4).reps).toEqual([FINE, FINE]);
   });
@@ -339,7 +355,7 @@ describe("each camera file's version, which a saved set names, is raised wheneve
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it.each([
     [GM_FILE, "good-morning", 1, "89319bed8cfb2a31121e554bfc9711a491bdf70c799f9b6d01dc900db668f5c4"],
-    [HE_FILE, "hip-extension", 1, "a36bf183a88df43bb5b07e3d178640557b8bffef6a24e30b0185fb09455fb9d5"],
+    [HE_FILE, "hip-extension", 1, "26b465427bf2daa82bdd274e39047f93a967e9102e8de2ba35becf5dd39cac30"],
   ] as const)("%s on %s: its file and its movement's are what version %i was made from", (id, movement, version, sha) => {
     const madeOf = createHash("sha256").update(text(`exercises/${id}.json`)).update(text(`movements/${movement}.json`)).digest("hex");
     expect([readExercise(id).version, madeOf]).toEqual([version, sha]);

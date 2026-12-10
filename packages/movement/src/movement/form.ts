@@ -206,8 +206,8 @@ export interface TopFrame {
 }
 
 /**
- * A mistake read at the top (`at` "top", 54l-ii): over the frames from where the rep before came back up, or the set began,
- * to where this rep began, those whose drive lies within `band` of its highest there, the middle of the mistake's readings,
+ * A mistake read at the top (`at` "top", 54l-ii): over the frames in the start position from where the rep before came back
+ * up, or the set began, to where this rep began, those whose drive lies within `band` of its highest there, the middle of the mistake's readings,
  * at the middle of their turns, seen in at least `FORM_SEEN` of them; null when unseen. The top passed through is read as
  * well as one held still, and it is this rep's own top: never the standing the matcher remembers, which a lean back past a
  * straight line, once taken as the highest, held for every later rep (54l-ii's review, H1).

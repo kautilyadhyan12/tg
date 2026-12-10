@@ -3809,8 +3809,10 @@ are one man, the third his wrong-form video (Kd: *"there is a wrong form video a
   `topReading`, the form judge), since a rep's own frames end as soon as it is back up, a moment before the lean back. First
   read from where the person last stood still: that standing, once a lean back was the highest, held for every later rep, so a
   member who leant back once and then did as told was marked on every rep and told again (54l-ii's review, H1, measured on drawn
-  sets); and a top passed through, never held still, was never read (L1). Kd's proper tops read -11 to +1 degrees, his
-  wrong-form video +14 to +17 under the held replays; the line is at most 10, half way to that video (only two people's proper
+  sets); and a top passed through, never held still, was never read (L1). Only frames in the start position: read from every
+  frame, a person standing beside the bench before getting on, the trunk upright, read higher than any top on it and was the
+  first rep's top (the re-check, H2). Kd's proper tops read -24 to +1.4 degrees, his wrong-form video 14.7 and 16.8 as filmed
+  (14.0 to 16.9 under the held replays); the line is at most 10, half way to that video (only two people's proper
   tops set it, and a correction is never spoken in doubt; set from that very video, so it is no left-out proof of the line), and
   the coach says "Stop when your body is in a straight line." once two reps running show it. A rep is judged on the top before
   it, so a lean back is marked on the rep after it and the set's last top is never read. A video that shows a mistake (`MovementVideo.shows`) sets no line for it and
