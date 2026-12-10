@@ -154,9 +154,9 @@ export function expectedFrom(config) {
   };
 }
 
-export function readExpected() {
-  if (process.env.KWAZO_BUILD !== "store-iphone") throw new Error("Run it with KWAZO_BUILD=store-iphone, as `iphone-version` does.");
-  const done = spawnSync("corepack pnpm exec expo config --json --type prebuild", { encoding: "utf8", shell: true, maxBuffer: 16 * 1024 * 1024 });
+export function readExpected(env = process.env) {
+  if (env.KWAZO_BUILD !== "store-iphone") throw new Error("Run it with KWAZO_BUILD=store-iphone, as `iphone-version` does.");
+  const done = spawnSync("corepack pnpm exec expo config --json --type prebuild", { encoding: "utf8", shell: true, env, maxBuffer: 16 * 1024 * 1024 });
   const text = `${done.stdout ?? ""}`;
   if (done.status !== 0) throw new Error(`Expo could not read app.config.ts:\n${text}${done.stderr ?? ""}`);
   return expectedFrom(JSON.parse(text.slice(text.indexOf("{"))));

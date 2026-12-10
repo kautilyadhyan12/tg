@@ -42,12 +42,14 @@ describe("the worst thing: KWAZO's Apple signing or anybody's sign-in published 
     expect(text).not.toMatch(/AuthKey_[A-Z0-9]{10}\.p8/);
   });
 
-  it("eas.json names no Apple sign-in and no key file: Expo keeps them, so nothing secret is on the laptop or in git", () => {
+  it("eas.json names no Apple sign-in and no key file: the key stays in ~/.kwazo and the signing with Expo, never in git", () => {
     const submit = easJson.submit["store"]?.ios ?? {};
     for (const field of ["appleId", "appleTeamId", "ascApiKeyPath", "ascApiKeyId", "ascApiKeyIssuerId", "appSpecificPassword"]) {
       expect(submit).not.toHaveProperty(field);
     }
     expect(Object.keys(submit).filter((k) => k !== "ascAppId")).toEqual([]);
+    // KWAZO's app in App Store Connect (App Information → Apple ID): a number, not a secret.
+    expect(submit["ascAppId"]).toMatch(/^\d{9,10}$/);
     for (const profile of Object.values(easJson.build)) expect(profile.credentialsSource ?? "remote").toBe("remote");
   });
 

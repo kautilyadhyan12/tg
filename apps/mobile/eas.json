@@ -17,7 +17,9 @@
   },
   "submit": {
     "store": {
-      "ios": {}
+      "ios": {
+        "ascAppId": "6845547595"
+      }
     }
   }
 }

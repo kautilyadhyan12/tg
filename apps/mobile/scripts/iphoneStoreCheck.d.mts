@@ -19,4 +19,4 @@ export interface IphoneExpected {
 export function iphoneStoreFaults(facts: IphoneFacts, expected: IphoneExpected): string[];
 export function gather(ipa: string): IphoneFacts;
 export function expectedFrom(config: unknown): IphoneExpected;
-export function readExpected(): IphoneExpected;
+export function readExpected(env?: Readonly<Record<string, string | undefined>>): IphoneExpected;

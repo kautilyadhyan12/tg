@@ -55,7 +55,9 @@ function easRun(args) {
 }
 
 function easJson(args) {
-  const done = spawnSync(process.execPath, [eas, ...args, "--json", "--non-interactive"], { cwd: root, encoding: "utf8", env, maxBuffer: 16 * 1024 * 1024 });
+  // build:view asks nothing and refuses --non-interactive; build:list needs it beside --json.
+  const quiet = args[0] === "build:view" ? [] : ["--non-interactive"];
+  const done = spawnSync(process.execPath, [eas, ...args, "--json", ...quiet], { cwd: root, encoding: "utf8", env, maxBuffer: 16 * 1024 * 1024 });
   const text = done.stdout ?? "";
   if (done.status !== 0) stop(`Expo's tool stopped (eas ${args.join(" ")}):\n${text}${done.stderr ?? ""}`);
   return JSON.parse(text.slice(Math.min(...["[", "{"].map((c) => text.indexOf(c)).filter((i) => i >= 0))));
@@ -85,7 +87,7 @@ async function downloadAndCheck(build) {
   writeFileSync(join(out, "BUILT.txt"), `KWAZO ${String(build.appVersion)} (${number}) for iPhone\nExpo build ${build.id}\ncommit ${String(build.gitCommitHash)}\n`);
 
   const facts = gather(ipa);
-  const faults = iphoneStoreFaults(facts, readExpected());
+  const faults = iphoneStoreFaults(facts, readExpected(env));
   console.log(`\nChecked ${facts.app}: ${String(facts.info?.CFBundleIdentifier)} ${String(facts.info?.CFBundleShortVersionString)} (${String(facts.info?.CFBundleVersion)}), ${String(Math.round(statSync(ipa).size / 1048576))} MB.`);
   if (faults.length > 0) stop(`Not ready for Apple (${ipa}):\n${faults.map((f) => `  - ${f}`).join("\n")}`);
   writeFileSync(join(out, "checked.json"), `${JSON.stringify({ build: build.id, number, ipa: sha256(ipa) }, null, 2)}\n`);
