@@ -577,7 +577,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - Q6. [ ] **The link looks right when shared, and Google can read it**: the page's name, picture and details for WhatsApp, Instagram and search. It changes how the website is served, so it is agreed with Stage 5 item 21's folder first. Risky; Opus xhigh.
    - Q7. [ ] **Pay online when joining**, on Square's own page (cards, Apple Pay, Google Pay, and Cash App Pay in the United States), the email proved by a code first; a member only once Square says paid. After Q1 and M11. Risky; Opus xhigh; then the two extra passes over Q1 and Q7 before any real person pays.
    - Q8. [ ] **UPI in India** through Razorpay's page. After Q7 and 18f. Risky; Opus xhigh.
-   - Q9-a. [ ] **How people reach the business**: its address, phone, WhatsApp and email each behind a Show on your website tick, and its Instagram, Facebook, TikTok, YouTube and website links, each kept only as that service's own address (§16.11). After Q3. Ordinary; Opus xhigh.
+   - Q9-a. [x] **How people reach the business** · merged 2026-12-10 · PR #787
    - Q9-b. [ ] **The business's own words on its website**: up to four highlights, an offer with its end date, and questions and answers (§16.11; the headline went into Q3). After Q9-a. Ordinary; Opus xhigh.
    - Q10. [ ] **Sections of its own**: up to 6, such as Kids classes, each with its words and up to 3 photos (photos in each part went into Q3). After Q9. Risky (uploads); Opus xhigh.
    - Q11. [ ] **Coaches on the page**, each linked to a staff member or typed, shown once a tick says they agreed. After Q10. Risky; Opus xhigh.
