@@ -679,3 +679,66 @@ describe('photos, each in its own part (20c-iv-b; Q3)', () => {
     expect(screen.queryAllByRole('img')).toHaveLength(0);
   });
 });
+
+// The business's own words (Q9-b). The server sends the offer only through its last day and the parts only when shown
+// (apps/api/test/gymPage.words.routes.test.ts); the page draws what it is sent, in the business's order, and nothing for a
+// hidden part whatever arrives.
+describe('Why choose us, the special offer and the questions (Q9-b)', () => {
+  const WORDS = {
+    highlights: [
+      { title: 'Strength equipment', line: 'Free weights, racks and resistance machines' },
+      { title: 'Open late', line: '' },
+    ],
+    questions: [
+      { question: 'Can I visit before joining?', answer: 'Yes. Ask at the front desk for a free tour.' },
+      { question: 'Is there parking?', answer: 'Free parking behind the gym.\n\nIt is lit at night.' },
+    ],
+    offer: { title: 'No joining fee in January', line: 'Join before the end of the month.', ends: '2027-01-31' },
+  };
+  const ids = () => [...document.querySelectorAll('section[id^="pg-"]')].map((s) => s.id);
+
+  it('draws each part in the business’s order, the offer under the menu bar, and names them in the menu', async () => {
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, ...WORDS, parts: ['faq', 'about', 'highlights', 'facilities', 'hours'] } } });
+    draw();
+    await screen.findByRole('heading', { name: 'Why choose us' });
+    expect(ids()).toEqual(['pg-offer', 'pg-faq', 'pg-about', 'pg-highlights', 'pg-facilities', 'pg-contact']);
+    const offer = screen.getByRole('region', { name: 'Special offer' });
+    expect(within(offer).getByText('No joining fee in January')).toBeTruthy();
+    expect(within(offer).getByText('Join before the end of the month.')).toBeTruthy();
+    // In the visitor's own way of writing dates: 31 January or January 31.
+    expect(within(offer).getByText(/^Ends (31 January|January 31)/)).toBeTruthy();
+    const menu = screen.getByRole('navigation', { name: 'Canal Street Gym menu' });
+    expect(within(menu).getAllByRole('link').map((a) => a.textContent)).toEqual(['Canal Street Gym', 'Questions', 'About us', 'Why choose us', 'Facilities', 'Get in touch']);
+    // A highlight with no line is its title alone.
+    const highlights = document.getElementById('pg-highlights');
+    expect(within(highlights).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Strength equipmentFree weights, racks and resistance machines', 'Open late']);
+  });
+
+  it('each question opens to its answer, its lines kept', async () => {
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, ...WORDS } } });
+    draw();
+    const faq = await screen.findByRole('heading', { name: 'Questions and answers' });
+    const section = faq.closest('section');
+    const parking = within(section).getByText('Is there parking?').closest('details');
+    expect(parking.open).toBe(false);
+    fireEvent.click(within(parking).getByText('Is there parking?'));
+    expect(parking.open).toBe(true);
+    expect(within(parking).getByText(/Free parking behind the gym\./).textContent).toBe('Free parking behind the gym.\n\nIt is lit at night.');
+  });
+
+  it('a hidden part is drawn nowhere, its words sent or not; no offer, no band', async () => {
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, ...WORDS, offer: null, parts: ['about', 'hours'] } } });
+    draw();
+    await screen.findByText('Friendly gym by the canal.');
+    expect(ids()).toEqual(['pg-about', 'pg-contact']);
+    for (const words of ['Why choose us', 'Strength equipment', 'Questions and answers', 'Can I visit before joining?', 'Special offer', 'No joining fee in January']) {
+      expect(screen.queryByText(words)).toBeNull();
+    }
+  });
+
+  it('a page sent before Q9-b, with none of the three, draws as it did', async () => {
+    draw();
+    await screen.findByText('Friendly gym by the canal.');
+    expect(ids()).toEqual(['pg-about', 'pg-facilities', 'pg-contact']);
+  });
+});

@@ -3,6 +3,7 @@ import { orgService, errorStatus, errorText, gymLogoUrl, gymPhotoUrl } from '../
 import { pickProblem, preparePagePhoto } from './gymPagePhotos';
 import { logoProblem, prepareLogo, smallLogoLine } from './gymPageLogo';
 import { GYM_PAGE_PHOTO_PLACE_WORDS } from '@app/shared';
+import { gymToday } from './hoursView';
 import {
   addPhotos,
   arranged,
@@ -17,7 +18,7 @@ import {
   pageRequest,
   photoPlan,
   photosChanged,
-  reachProblems,
+  draftProblems,
   unsentPhotos,
 } from './gymPageView';
 
@@ -31,8 +32,9 @@ export function doneLine(was, now) {
   return now ? 'Saved. Your website is live.' : 'Saved. Your website is not published yet.';
 }
 
-/** `start(page)` is the draft the page opens with (the first steps' own, for a page never saved). */
-export function useGymPageDraft(gymId, start = pageDraft) {
+/** `timezone` is the business's own, for the special offer's last day (Q9-b). `start(page)` is the draft the page opens with
+ *  (the first steps' own, for a page never saved). */
+export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
   const startRef = useRef(start);
   useEffect(() => {
     startRef.current = start;
@@ -69,8 +71,10 @@ export function useGymPageDraft(gymId, start = pageDraft) {
   }, [gymId]);
 
   const changed = page !== null && pageChanged(draft, page);
-  /** A link or detail that cannot be saved as typed, each said under its own box (Q9-a): Save waits until none is left. */
-  const problems = reachProblems(draft);
+  /** A link, detail or word that cannot be saved as typed, each said under its own box (Q9-a, Q9-b): Save waits until none is
+   *  left. */
+  const today = gymToday(timezone);
+  const problems = page === null ? {} : draftProblems(draft, page, today);
   const blocked = Object.keys(problems).length > 0;
   const edit = (next) => {
     setDone(null);
@@ -144,7 +148,7 @@ export function useGymPageDraft(gymId, start = pageDraft) {
   const save = (shown = draft.shown) => saveDraft({ ...draft, shown });
   /** `draft` here is what is saved: the draft, switched as Save, Publish or Take offline asked. */
   const saveDraft = async (draft) => {
-    if (busy || page === null || !pageChanged(draft, page) || Object.keys(reachProblems(draft)).length > 0) return;
+    if (busy || page === null || !pageChanged(draft, page) || Object.keys(draftProblems(draft, page, gymToday(timezone))).length > 0) return;
     setBusy(true);
     setError(null);
     let fresh = page;
@@ -221,6 +225,7 @@ export function useGymPageDraft(gymId, start = pageDraft) {
     changed,
     problems,
     blocked,
+    today,
     photos,
     logoSrc,
     smallLogo: smallLogoLine(logoSize),

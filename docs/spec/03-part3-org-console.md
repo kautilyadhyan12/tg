@@ -7498,6 +7498,24 @@ menu bar gains a link to it.
   WhatsApp, the email) and the links as buttons there and again at the foot, each opening in a new tab; nothing is
   sent to Google or WhatsApp unless the visitor presses it. Settings says "Also shown on your website." under a
   detail the live website shows, read again after its own save and when staff come back to the window.
+  *As built, Q9-b (2026-12-10):* three more questions, 11 in all, each skippable and each its part's own box on the
+  whole website: **Why choose us** (after About us; up to 4 highlights, a title of 40 characters and a line of 120),
+  **A special offer** (after the memberships; a title of 60, a line of 200 and its last day) and **Questions and
+  answers** (after the facilities; up to 8, a question of 150 and an answer of 600 that keeps its lines). Why choose us
+  and Questions and answers are parts like the others, moved and hidden the same way; a page saved before has them
+  in place, empty, so nothing new shows until the business fills them in. Nothing is written for the business: the
+  ideas of Kd's list for its kind (six highlights and five questions; none for a clinic) are buttons it presses, and a
+  blank in square brackets ("[price]") holds Next, Publish and Save until it is filled in or taken out, the bar naming
+  the box with an Open button; the server refuses one too. The offer is words only (prices and Join stay as they are,
+  and the box says to give it at the front desk); its last day is the business's today to a year ahead, picked on a
+  calendar. Visitors see it, as a band of the business's colour under the menu bar ("Ends 31 January"), through the
+  end of that day where the business is, and then it comes off by itself; Your website says "Your offer ended on …"
+  and the box asks for a new last day or Remove the offer. Why choose us shows its highlights as ticked lines; each
+  question opens to its answer. The menu bar names a part only once it has something in it, and shows its names only
+  where they fit on one line (five from 1,000 px, six or seven from 1,240). Each look has fonts of its own, kept in the
+  app so a visitor's browser asks nobody else for them (Kd, 2026-12-10: *"the txt fonts needs to be attractive not
+  general fonts"*): Clean, Plus Jakarta Sans; Bold, Barlow Condensed over Barlow; Big photo, Archivo drawn wide over
+  Manrope; Calm, Fraunces over Lora.
 - **Q10, photos in groups and sections of its own.** Up to 30 photos in groups (Our gym, Facilities, Classes, Our
   people), a photo beside About us, and up to 6 sections of the business's own ("Kids classes"), each a title, words
   and a photo. Risky (uploads).

@@ -4056,6 +4056,12 @@ button.c-ov-money-who {
 .c-wb-idea:hover:not(:disabled) { border-color: var(--accent); }
 .c-wb-idea-on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .c-wb-idea-on > svg { color: var(--accent); }
+/* An idea that cannot be added (the list is full): its words in the switched-off colour, 4.5 to 1. One added stays lit. */
+.c-wb-idea:disabled { cursor: default; }
+.c-wb-idea:disabled:not(.c-wb-idea-on) .c-t1,
+.c-wb-idea:disabled:not(.c-wb-idea-on) .c-t2 { color: var(--dis-t); }
+/* One highlight or question being written (Q9-b): its boxes and buttons together in a frame. */
+.c-wb-item { padding: 14px; border: 1px solid var(--ctl-line); border-radius: 12px; background: var(--sheet); }
 /* A tick that cannot be pressed yet (the address's while its box is empty, Q9-a): its square greyed, its words in the
    switched-off colour, 4.5 to 1, never faded below it. */
 .c-wb-tick:disabled { cursor: default; }

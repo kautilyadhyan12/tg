@@ -100,7 +100,17 @@ const drawPage = (org = {}) => {
 const tick = (name, inside = document.body) => within(inside).getByRole('checkbox', { name });
 const frame = () => screen.getByTestId('page-frame');
 const drawnParts = () => [...frame().querySelectorAll('[data-part]')].map((el) => el.dataset.part);
-const TITLES = { top: 'the top of your website', about: 'about us', memberships: 'memberships', facilities: 'facilities', hours: 'opening hours', contact: 'get in touch' };
+const TITLES = {
+  top: 'the top of your website',
+  offer: 'special offer',
+  about: 'about us',
+  highlights: 'why choose us',
+  memberships: 'memberships',
+  facilities: 'facilities',
+  faq: 'questions and answers',
+  hours: 'opening hours',
+  contact: 'get in touch',
+};
 /** Press a part of the website; its own box, in the side panel. */
 const open = async (part) => {
   fireEvent.click(await within(await screen.findByTestId('page-frame')).findByRole('button', { name: `Change ${TITLES[part]}` }));
@@ -185,19 +195,19 @@ describe('the worst thing: a website or a change put online that was never publi
     api.getGymPage.mockResolvedValue({ data: { page: FULL } });
     api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...FULL, ...body } } }));
     drawPage();
-    await waitFor(() => expect(drawnParts()).toEqual(['top', 'about', 'memberships', 'facilities', 'hours', 'contact']));
+    await waitFor(() => expect(drawnParts()).toEqual(['offer', 'top', 'about', 'memberships', 'facilities', 'hours', 'contact']));
     expect(within(frame()).getByRole('link', { name: 'About us' })).toBeTruthy();
 
     await open('facilities');
     press('Move up');
     await open('about');
     press('Hide this part');
-    expect(drawnParts()).toEqual(['top', 'facilities', 'memberships', 'hours', 'contact']);
+    expect(drawnParts()).toEqual(['offer', 'top', 'facilities', 'memberships', 'hours', 'contact']);
     // A hidden part leaves the website and its menu, its words still kept, and the panel offers it back.
     expect(within(frame()).queryAllByText('Open late.')).toHaveLength(0);
     expect(within(frame()).queryByRole('link', { name: 'About us' })).toBeNull();
     press('Show About us');
-    expect(drawnParts()).toEqual(['top', 'facilities', 'memberships', 'about', 'hours', 'contact']);
+    expect(drawnParts()).toEqual(['offer', 'top', 'facilities', 'memberships', 'about', 'hours', 'contact']);
     expect(api.setGymPage).not.toHaveBeenCalled();
 
     save();
@@ -223,7 +233,7 @@ describe('the worst thing: a website or a change put online that was never publi
     expect(screen.getByRole('button', { name: 'Move down' }).disabled).toBe(true);
     press('Hide this part');
     press('Cancel changes');
-    expect(drawnParts()).toEqual(['top', 'about', 'memberships', 'facilities', 'hours', 'contact']);
+    expect(drawnParts()).toEqual(['offer', 'top', 'about', 'memberships', 'facilities', 'hours', 'contact']);
     expect(api.setGymPage).not.toHaveBeenCalled();
   });
 
@@ -325,7 +335,7 @@ describe('how people reach you (Q9-a): nothing shown until it is ticked, and a l
     await screen.findByRole('button', { name: 'Start' });
     press('Start');
     while (heading() !== 'How people reach you') press('Skip');
-    expect(screen.getByText('Question 7 of 8')).toBeTruthy();
+    expect(screen.getByText('Question 10 of 11')).toBeTruthy();
     const asked = within(screen.getByTestId('page-setup'));
     expect([asked.getByLabelText('Address').value, asked.getByLabelText('Phone').value, asked.getByLabelText('Email').value]).toEqual([CONTACT.address, CONTACT.phone, CONTACT.email]);
     expect(shows().map((box) => box.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false']);
@@ -468,7 +478,7 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
   const next = () => press('Next');
   const pickIn = (label, ...names) => fireEvent.change(screen.getByLabelText(label), { target: { files: names.map((name) => new File(['x'], name, { type: 'image/jpeg' })) } });
 
-  it('eight questions, one at a time, each skippable; the website is shown at the end and nothing is sent until Publish', async () => {
+  it('eleven questions, one at a time, each skippable; the website is shown at the end and nothing is sent until Publish', async () => {
     // After Publish the server has it live, and its photos.
     api.getGymPage.mockResolvedValueOnce({ data: { page: NEW_PAGE } }).mockResolvedValue({ data: { page: { ...NEW_PAGE, setUp: true, shown: true } } });
     api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...NEW_PAGE, ...body, setUp: true } } }));
@@ -478,7 +488,7 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     press('Start');
 
     // 1. The headline: the business's own kind's first idea is in the box, its town filled in.
-    expect(screen.getByText('Question 1 of 8')).toBeTruthy();
+    expect(screen.getByText('Question 1 of 11')).toBeTruthy();
     expect(heading()).toBe('Your headline');
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     expect(screen.getByLabelText('Headline').value).toBe('A fully equipped gym in Leeds');
@@ -515,24 +525,50 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     expect(within(frame()).getByRole('button', { name: /^Open The big photo at the top full size/ })).toBeTruthy();
     next();
 
-    // 5. What the app knows is filled in: every membership ticked.
+    // 5. Why choose us: nothing added until an idea is pressed; one with a blank waits for it to be filled in.
+    expect(heading()).toBe('Why choose us');
+    expect(screen.queryByLabelText('Title of highlight 1')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Strength equipment/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Extended access/ }));
+    expect(screen.getByRole('button', { name: /^Extended access/ }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('Fill in the words in square brackets, or take them out.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Next' }).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Line under highlight 2'), { target: { value: 'Open 5am to 11pm, every day' } });
+    expect(screen.getByRole('button', { name: 'Next' }).disabled).toBe(false);
+    expect(within(frame()).getByText('Open 5am to 11pm, every day')).toBeTruthy();
+    next();
+
+    // 6. What the app knows is filled in: every membership ticked.
     expect(heading()).toBe('Your memberships');
     expect(tick('Gold Monthly').getAttribute('aria-checked')).toBe('true');
     expect(tick('Day pass').getAttribute('aria-checked')).toBe('true');
     next();
 
-    // 6. Facilities, with a photo of them.
+    // 7. A special offer: none until added; its title shows in the band at the top.
+    expect(heading()).toBe('A special offer');
+    expect(within(frame()).getByText('No special offer. Visitors don’t see this until you add one.')).toBeTruthy();
+    press('Add an offer');
+    expect(within(frame()).getByText('Your offer shows here once it has a title.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Title of the offer'), { target: { value: 'No joining fee this month' } });
+    expect(within(frame()).getByText('No joining fee this month')).toBeTruthy();
+    next();
+
+    // 8. Facilities, with a photo of them.
     expect(heading()).toBe('Your facilities');
     fireEvent.click(tick('Showers'));
     pickIn('Choose photos for Facilities', 'showers.jpg');
     await waitFor(() => expect(within(frame()).getByRole('img', { name: 'Facilities, photo 1 of 1' })).toBeTruthy());
     next();
 
-    // 7. How people reach you: nothing ticked, nothing typed; Next.
+    // 9. Questions and answers, skipped.
+    expect(heading()).toBe('Questions and answers');
+    press('Skip');
+
+    // 10. How people reach you: nothing ticked, nothing typed; Next.
     expect(heading()).toBe('How people reach you');
     next();
 
-    // 8. The look.
+    // 11. The look.
     expect(heading()).toBe('Pick a look');
     fireEvent.click(within(screen.getByTestId('page-setup')).getByRole('radio', { name: /^Bold/ }));
     expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
@@ -563,6 +599,11 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
       shownMemberships: [GOLD, STAFF],
       look: 'bold',
       colour: 'orange',
+      highlights: [
+        { title: 'Strength equipment', line: 'Free weights, racks and resistance machines' },
+        { title: 'Extended access', line: 'Open 5am to 11pm, every day' },
+      ],
+      offer: { title: 'No joining fee this month', line: '', ends: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
     });
     // Each photo sent once, to its own place.
     expect(api.addGymPagePhoto.mock.calls.map((call) => [call[1], call[3]])).toEqual([
@@ -603,7 +644,7 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     drawPage();
     await screen.findByRole('button', { name: 'Start' });
     press('Start');
-    for (let i = 0; i < 8; i += 1) {
+    for (let i = 0; i < 11; i += 1) {
       if (heading() === 'Your headline') expect(screen.getByLabelText('Headline').value).toBe('A fully equipped gym in Leeds');
       if (heading() === 'Your memberships') expect(tick('Gold Monthly').getAttribute('aria-checked')).toBe('true');
       press('Skip');
@@ -623,13 +664,51 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     expect(screen.queryByTestId('page-setup')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
     press('Answer the questions again');
-    expect(screen.getByText('Question 1 of 8')).toBeTruthy();
+    expect(screen.getByText('Question 1 of 11')).toBeTruthy();
     cleanup();
     api.getGymPage.mockResolvedValue({ data: { page: { ...NEW_PAGE, mayChange: false } } });
     drawPage({ privileges: ['members.confirm'] });
     await screen.findByTestId('page-frame');
     expect(screen.queryByTestId('page-setup')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
+  });
+});
+
+describe('the business’s own words (Q9-b)', () => {
+  it('an idea’s blank stops Save, and the bar opens Why choose us, where it is', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: PAGE } });
+    api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...PAGE, ...body } } }));
+    drawPage();
+    const box = await open('highlights');
+    fireEvent.click(within(box).getByRole('button', { name: /^On-site parking/ }));
+    expect(within(box).getByText('Fill in the words in square brackets, or take them out.')).toBeTruthy();
+    expect(screen.getByText('Your website can’t be saved until a box in Why choose us is fixed.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save for later' }).disabled).toBe(true);
+    press('All of your website');
+    press('Open Why choose us');
+    const again = screen.getByRole('group', { name: 'Change why choose us' });
+    fireEvent.change(within(again).getByLabelText('Line under highlight 1'), { target: { value: 'Free parking behind the gym' } });
+    save();
+    await screen.findByText(SAVED_OFF);
+    expect(api.setGymPage.mock.calls[0][1]).toEqual({ shown: false, headline: '', about: '', facilities: [], ownFacilities: [], highlights: [{ title: 'On-site parking', line: 'Free parking behind the gym' }] });
+  });
+
+  it('an offer whose last day has passed is said to have ended, is not drawn, and needs a new last day to be changed', async () => {
+    const ended = { title: 'No joining fee in January', line: '', ends: '2020-01-31' };
+    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, offer: ended } } });
+    drawPage({ timezone: 'Europe/London' });
+    await screen.findByText(/^Your offer ended on .+\. Visitors no longer see it\.$/);
+    expect(within(frame()).queryByText('No joining fee in January')).toBeNull();
+    const box = await open('offer');
+    expect(within(box).getByText('This offer ended on Fri 31 Jan 2020. Visitors no longer see it. Pick a new last day or remove it.')).toBeTruthy();
+    // Kept as it is, nothing stops other changes being saved.
+    expect(screen.queryByText(/can’t be saved/)).toBeNull();
+    fireEvent.change(within(box).getByLabelText('Title of the offer'), { target: { value: 'No joining fee in February' } });
+    expect(within(box).getByText('Pick today or a later day.')).toBeTruthy();
+    expect(screen.getByText('Your website can’t be saved until a box in Special offer is fixed.')).toBeTruthy();
+    press('Remove the offer');
+    expect(screen.queryByText(/can’t be saved/)).toBeNull();
+    expect(within(frame()).getByText('No special offer. Visitors don’t see this until you add one.')).toBeTruthy();
   });
 });
 

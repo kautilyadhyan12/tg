@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { Check, Clock, Loader2, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
+import { Check, ChevronDown, Clock, Loader2, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import {
   ENQUIRY_SOURCE_WORDS,
   ENQUIRY_WORDS,
@@ -14,7 +14,7 @@ import {
   joinButtonWords,
 } from '@app/shared';
 import { orgService, errorCode, errorStatus, errorText, gymLogoUrl, gymPhotoUrl } from '../api/orgsApi';
-import { EMPTY_ENQUIRY, PUBLIC_PAGE_INK, enquiryBody, enquiryProblem, facilityLines, hoursView, pageLinkList } from './gymPublicView';
+import { EMPTY_ENQUIRY, PUBLIC_PAGE_INK, dayWords, enquiryBody, enquiryProblem, facilityLines, hoursView, offerEndsWords, pageLinkList } from './gymPublicView';
 import { lookOf, pageColours, pageParts, robotCheckTheme } from './gymPageLooks';
 import { useRobotCheck } from './useRobotCheck';
 import PhotoViewer from '../components/common/PhotoViewer';
@@ -367,10 +367,45 @@ const PART_TITLES = { ...GYM_PAGE_PART_WORDS, memberships: JOIN_WORDS.heading };
 /** What Your website says in a part with nothing in it yet: visitors never see the part until it has something (Q3). */
 const EMPTY_PART = {
   about: 'Nothing written yet. Visitors don’t see this part until you write something or add a photo.',
+  highlights: 'No highlights yet. Visitors don’t see this part until you add one.',
   memberships: 'No memberships ticked. Visitors don’t see this part until you tick one.',
   facilities: 'No facilities ticked. Visitors don’t see this part until you tick one or add a photo.',
+  faq: 'No questions yet. Visitors don’t see this part until you add one.',
   hours: 'There are no opening hours to show here.',
 };
+
+/** The menu's shorter names, where a part's own heading is long. */
+const MENU_TITLES = { ...PART_TITLES, faq: 'Questions' };
+
+/** Your website's place for the offer while visitors see none: no offer, one with no title yet, or one that has ended. */
+function EmptyOffer({ unseen }) {
+  let words = 'No special offer. Visitors don’t see this until you add one.';
+  if (unseen?.ended) words = `Your offer ended on ${dayWords(unseen.ends)}. Visitors no longer see it.`;
+  else if (unseen) words = 'Your offer shows here once it has a title.';
+  return (
+    <section id="pg-offer" className="pg-offer pg-offer-none">
+      <div className="pg-offer-in">
+        <p className="pg-offer-text">{words}</p>
+      </div>
+    </section>
+  );
+}
+
+/** The special offer (Q9-b), a band under the menu bar: its title, its line and its last day. Words only. */
+function OfferBand({ offer }) {
+  return (
+    <section id="pg-offer" className="pg-offer" aria-label="Special offer">
+      <div className="pg-offer-in">
+        <span className="pg-offer-tag">Special offer</span>
+        <p className="pg-offer-text">
+          <b>{offer.title}</b>
+          {offer.line !== '' ? <span>{offer.line}</span> : null}
+        </p>
+        <span className="pg-offer-ends">{offerEndsWords(offer.ends)}</span>
+      </div>
+    </section>
+  );
+}
 
 /** The page in its look. `photos` are `{ key, src, alt, place }`: the big one at the top, or one of About us's,
  *  Memberships' or Facilities' own (Q3); `logoSrc` the logo or null; `send(body)` posts the form. `preview`: Your
@@ -455,10 +490,14 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
   const hasWeek = hours !== null && hours.week.length > 0;
   const main = photos.find((photo) => photo.place === 'main');
   const placed = (place) => photos.filter((photo) => photo.place === place);
+  const highlights = shows.includes('highlights') ? (page.highlights ?? []) : [];
+  const questions = shows.includes('faq') ? (page.questions ?? []) : [];
   const has = {
     about: hasAbout || placed('about').length > 0,
+    highlights: highlights.length > 0,
     memberships: lines.length > 0,
     facilities: facilities.length > 0 || placed('facilities').length > 0,
+    faq: questions.length > 0,
     hours: hasWeek,
   };
   /** A part's own photos, one to three across. */
@@ -485,7 +524,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
   const menu = [
     ...shows
       .filter((part) => has[part])
-      .map((part) => [`pg-${part}`, PART_TITLES[part]]),
+      .map((part) => [`pg-${part}`, MENU_TITLES[part]]),
     ...(offer !== null ? [['pg-contact', 'Get in touch']] : []),
   ];
   const empty = (part) => (
@@ -502,7 +541,39 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
         {pictures('about')}
       </section>
     ) : null,
+    highlights: has.highlights ? (
+      <section id="pg-highlights" className="pg-sec">
+        <h2 className="pg-h2">{PART_TITLES.highlights}</h2>
+        <ul className="pg-highlights" data-count={highlights.length}>
+          {highlights.map((h, i) => (
+            <li key={`${String(i)}:${h.title}`} className="pg-highlight">
+              <Check aria-hidden="true" className="pg-ic" strokeWidth={2.6} />
+              <span className="pg-highlight-text">
+                <b className="pg-h3">{h.title}</b>
+                {h.line !== '' ? <span className="pg-text">{h.line}</span> : null}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ) : null,
     memberships: <Memberships page={{ ...page, memberships: lines }} send={send} preview={preview} pictures={pictures('memberships')} />,
+    faq: has.faq ? (
+      <section id="pg-faq" className="pg-sec">
+        <h2 className="pg-h2">{PART_TITLES.faq}</h2>
+        <div className="pg-faq">
+          {questions.map((q, i) => (
+            <details key={`${String(i)}:${q.question}`} className="pg-qa">
+              <summary>
+                <span>{q.question}</span>
+                <ChevronDown aria-hidden="true" className="pg-ic pg-qa-ic" />
+              </summary>
+              <p className="pg-text">{q.answer}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+    ) : null,
     facilities: has.facilities ? (
       <section id="pg-facilities" className="pg-sec">
         <h2 className="pg-h2">Facilities</h2>
@@ -599,6 +670,10 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
     </header>
   );
 
+  // The special offer, under the menu bar: in Your website its place shows even while there is none (Q9-b).
+  let offerBand = page.offer ? <OfferBand offer={page.offer} /> : null;
+  if (editor !== null) offerBand = editor.offer(offerBand ?? <EmptyOffer unseen={page.offerUnseen ?? null} />);
+
   return (
     <div className="pg" style={pageColours(look, colour)}>
       <div className={`pg-in pg-${look}${preview ? '' : ' pg-full'}${editor !== null ? ' pg-editing' : ''}`}>
@@ -608,7 +683,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
             <Jump to="pg-top" className="pg-nav-logo">
               {logoSrc !== null ? <img src={logoSrc} alt={`${page.name} logo`} className="object-contain" /> : <span className="pg-nav-name">{page.name}</span>}
             </Jump>
-            <div className="pg-nav-links">
+            <div className="pg-nav-links" data-count={menu.length}>
               {menu.map(([to, words]) => (
                 <Jump key={to} to={to}>
                   {words}
@@ -620,6 +695,8 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
             </Jump>
           </div>
         </nav>
+
+        {offerBand}
 
         {editor === null ? top : editor.top(top)}
 

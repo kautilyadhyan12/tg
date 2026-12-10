@@ -13,11 +13,14 @@ import {
   ContactControls,
   FacilityControls,
   HeadlineControls,
+  HighlightControls,
   HoursNote,
   LinkRow,
   LogoControls,
   MembershipControls,
+  OfferControls,
   PhotoControls,
+  QuestionControls,
   ReachControls,
   TopNote,
 } from './GymPageParts';
@@ -26,7 +29,7 @@ import { pageSuggestions } from './pageWords';
 import { useConsoleOrg } from './useConsoleOrg';
 import { useGymPageDraft } from './useGymPageDraft';
 import { useLeaveGuard } from './useLeaveGuard';
-import { askDraft, hiddenParts, hidePart, movePart, previewPage, showPart } from './gymPageView';
+import { askDraft, hiddenParts, hidePart, movePart, previewPage, problemPart, showPart } from './gymPageView';
 
 // YOUR WEBSITE (ROADMAP Stage 2 item 29, Q3; spec Part 3 §16.11): the business's own website, built full screen, one
 // question at a time, with the real website building beside the questions (Kd, 2026-12-09: "like chatgpt ... it asks the
@@ -41,8 +44,23 @@ const QUESTIONS = [
   { key: 'logo', part: 'top', title: 'Your logo', line: 'It goes in the bar at the top of your website. No logo? Skip this, and your name is shown there.', fields: ['logo'] },
   { key: 'main', part: 'top', title: 'The big photo at the top', line: 'The first photo people see. No photo? Skip this.', fields: ['photos'] },
   { key: 'about', part: 'about', title: 'About us', line: 'A few lines about your business, and up to 3 photos. Pick an idea and change it as you like.', fields: ['about', 'photos'] },
+  {
+    key: 'highlights',
+    part: 'highlights',
+    title: 'Why choose us',
+    line: 'Up to 4 things that make your business stand out. Press an idea to add it, or write your own.',
+    fields: ['highlights'],
+  },
   { key: 'memberships', part: 'memberships', title: 'Your memberships', line: 'Each one you tick shows with a button to join or book a trial. Add up to 3 photos too.', fields: ['memberships', 'photos'] },
+  { key: 'offer', part: 'offer', title: 'A special offer', line: 'Running an offer? It shows at the top of your website until its last day. No offer? Skip this.', fields: ['offer'] },
   { key: 'facilities', part: 'facilities', title: 'Your facilities', line: 'What people will find when they visit, with up to 3 photos.', fields: ['facilities', 'ownFacilities', 'photos'] },
+  {
+    key: 'questions',
+    part: 'faq',
+    title: 'Questions and answers',
+    line: 'Answer what people ask before they join. Press a question to add it, then fill in its answer.',
+    fields: ['questions'],
+  },
   {
     key: 'reach',
     part: 'contact',
@@ -108,7 +126,7 @@ function useWholeWindow(ref) {
 function Website({ org }) {
   const readOnly = consoleIsReadOnly(org);
   const ideas = useMemo(() => pageSuggestions(org), [org]);
-  const g = useGymPageDraft(org.id);
+  const g = useGymPageDraft(org.id, org.timezone);
   const { page, draft } = g;
   const mayChange = page?.mayChange === true && !readOnly;
   const off = g.busy || g.preparing || g.preparingLogo || !mayChange;
@@ -241,6 +259,9 @@ function Website({ org }) {
       </>
     ),
     reach: <ReachControls g={g} off={off} gym={org} />,
+    highlights: <HighlightControls g={g} off={off} ideas={ideas.highlights} />,
+    offer: <OfferControls g={g} off={off} />,
+    questions: <QuestionControls g={g} off={off} ideas={ideas.questions} />,
     look: (
       <div className="flex flex-col gap-5">
         <div className="c-field">
@@ -270,6 +291,9 @@ function Website({ org }) {
     memberships: controls.memberships,
     facilities: controls.facilities,
     hours: <HoursNote gym={org} guard={g.changed} />,
+    highlights: controls.highlights,
+    offer: controls.offer,
+    faq: controls.questions,
     contact: (
       <>
         <ReachControls g={g} off={off} gym={org} />
@@ -277,7 +301,12 @@ function Website({ org }) {
       </>
     ),
   };
-  const partTitle = (name) => (name === 'top' ? 'The top of your website' : name === 'contact' ? 'Get in touch' : GYM_PAGE_PART_WORDS[name]);
+  const partTitle = (name) =>
+    name === 'top' ? 'The top of your website' : name === 'contact' ? 'Get in touch' : name === 'offer' ? 'Special offer' : GYM_PAGE_PART_WORDS[name];
+  /** The part whose box holds the first words that cannot be saved, for the bar's button that opens it. */
+  const blockedPart = g.blocked ? problemPart(Object.keys(g.problems)[0]) : null;
+  /** Whether a question has a box that cannot be saved as typed: Next waits for it, Skip puts it back. */
+  const questionBlocked = (q) => Object.keys(g.problems).some((key) => problemPart(key) === (q.key === 'reach' ? 'contact' : q.part));
 
   /** Each part of the website in its own frame: lit while it is asked about or open, and pressed to change it. */
   const framed = (name, node) => (
@@ -292,7 +321,12 @@ function Website({ org }) {
       ) : null}
     </div>
   );
-  const editor = { top: (node) => framed('top', node), part: (name, node) => framed(name, node), contact: (node) => framed('contact', node) };
+  const editor = {
+    top: (node) => framed('top', node),
+    offer: (node) => framed('offer', node),
+    part: (name, node) => framed(name, node),
+    contact: (node) => framed('contact', node),
+  };
 
   let panel;
   let foot = null;
@@ -354,7 +388,7 @@ function Website({ org }) {
         <button
           type="button"
           onClick={() => forward()}
-          disabled={g.preparing || g.preparingLogo || (question.key === 'reach' && g.blocked)}
+          disabled={g.preparing || g.preparingLogo || questionBlocked(question)}
           className="c-btn c-btn-p c-btn-lg ml-auto"
         >
           {step === QUESTIONS.length - 1 ? 'See my website' : 'Next'}
@@ -404,7 +438,15 @@ function Website({ org }) {
         </button>
       </div>
     );
-    foot = <PublishBar g={g} off={off} onOffline={() => setOffline(true)} onFix={part === 'contact' ? null : () => setPart('contact')} />;
+    foot = (
+      <PublishBar
+        g={g}
+        off={off}
+        onOffline={() => setOffline(true)}
+        fixTitle={blockedPart === null ? null : partTitle(blockedPart)}
+        onFix={part === blockedPart ? null : () => setPart(blockedPart)}
+      />
+    );
   } else {
     const hidden = hiddenParts(draft);
     panel = (
@@ -449,7 +491,11 @@ function Website({ org }) {
         ) : null}
       </div>
     );
-    if (mayChange) foot = <PublishBar g={g} off={off} onOffline={() => setOffline(true)} onFix={() => setPart('contact')} />;
+    if (mayChange) {
+      foot = (
+        <PublishBar g={g} off={off} onOffline={() => setOffline(true)} fixTitle={blockedPart === null ? null : partTitle(blockedPart)} onFix={() => setPart(blockedPart)} />
+      );
+    }
   }
 
   const shown = page === null ? null : previewPage(draft, page, org, hours.value);
@@ -517,12 +563,13 @@ function Website({ org }) {
 }
 
 /** Publish, Save changes and Take offline, at the foot of the side panel, with a line saying where the website stands. */
-function PublishBar({ g, off, onOffline, onFix = null }) {
+function PublishBar({ g, off, onOffline, fixTitle = null, onFix = null }) {
   const { page } = g;
   const live = page.shown;
+  const where = fixTitle ?? 'Get in touch';
   const status =
     g.error ??
-    (g.blocked ? 'Your website can\u2019t be saved until a box in Get in touch is fixed.' : null) ??
+    (g.blocked ? `Your website can\u2019t be saved until a box in ${where} is fixed.` : null) ??
     g.done ??
     (live
       ? g.changed
@@ -542,7 +589,7 @@ function PublishBar({ g, off, onOffline, onFix = null }) {
       </p>
       {g.blocked && onFix !== null ? (
         <button type="button" onClick={onFix} className="c-btn c-btn-s">
-          Open Get in touch
+          Open {where}
         </button>
       ) : null}
       {g.changed ? (

@@ -230,6 +230,7 @@ export function registerOrgRoutes(
     robotCheck: deps.robotCheck,
     photos: deps.photos,
     addressKey: deps.invites?.hmacKey ?? null,
+    ...(overrides.now === undefined ? {} : { now: overrides.now }),
   });
 
   // The members' leaderboard and Hide me (Part 3 §15.5).

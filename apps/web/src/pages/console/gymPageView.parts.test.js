@@ -21,8 +21,8 @@ describe('the parts, as the website reads them', () => {
     expect(pageParts({ parts })).toEqual(drawn);
   });
 
-  it('the parts are About us, Memberships, Facilities and Opening hours', () => {
-    expect(GYM_PAGE_PARTS).toEqual(['about', 'memberships', 'facilities', 'hours']);
+  it('the parts are About us, Why choose us, Memberships, Facilities, Questions and answers and Opening hours', () => {
+    expect(GYM_PAGE_PARTS).toEqual(['about', 'highlights', 'memberships', 'facilities', 'faq', 'hours']);
   });
 });
 
@@ -39,9 +39,11 @@ describe('moving, hiding and showing again', () => {
   });
 
   it('hides a part, and lists what is hidden in the first order', () => {
-    const hid = hidePart(hidePart(draftOf(ALL), 'facilities'), 'about');
-    expect(hid.parts).toEqual(['memberships', 'hours']);
+    const hid = hidePart(hidePart(draftOf([...GYM_PAGE_PARTS]), 'facilities'), 'about');
+    expect(hid.parts).toEqual(['highlights', 'memberships', 'faq', 'hours']);
     expect(hiddenParts(hid)).toEqual(['about', 'facilities']);
+    // A website of the four first parts lists the two new ones as hidden, to show when the business wants them.
+    expect(hiddenParts(draftOf(ALL))).toEqual(['highlights', 'faq']);
   });
 
   it.each([
