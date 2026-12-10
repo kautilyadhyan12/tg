@@ -15,7 +15,6 @@ import {
   GYM_PAYMENTS_CHANNEL,
   GYM_MESSAGES_CHANNEL,
   GYM_PLACES_CHANNEL,
-  HEALTH_CONNECT,
   LEGAL_FACTS,
   START_WORDS,
   TRAINING_PROGRESS_CHANNEL,
@@ -42,6 +41,7 @@ import { Sheet } from "../look/Sheet";
 import { Tick } from "../look/Tick";
 import { Txt } from "../look/Txt";
 import { usePhoneAllows } from "../notifications/Notifications";
+import { healthStoreName } from "../watch/healthName";
 import { appVersion } from "../appExtra";
 import { phoneLanguageTag, phoneTimeZone } from "../session/phoneTimeZone";
 import { TurnedAwayStore, turnedAwayHere } from "./BeforeYouStart";
@@ -324,10 +324,11 @@ function UnitsPart({ saves }: { saves: RefObject<number> }) {
 }
 
 /** Google Health Connect (40b; Kd, 2026-12-04): the one Set up for runs and steps, and its Disconnect, beside the heart rate
- *  monitor; the same set up as the Steps box's and Runs from a watch's, both on the Running page. */
+ *  monitor; the same set up as the Steps box's and Runs from a watch's, both on the Running page. On an iPhone, Apple Health,
+ *  coming with 41f (41b-ii). */
 function HealthConnectPart() {
   return (
-    <Part title={HEALTH_CONNECT} icon="footprints">
+    <Part title={healthStoreName()} icon="footprints">
       <HealthConnectRow />
     </Part>
   );

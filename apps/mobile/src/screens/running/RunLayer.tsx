@@ -26,6 +26,7 @@ import { Icon, type IconName } from "../../look/Icon";
 import { Modal } from "../../look/Modal";
 import { PictureTop } from "../../look/PictureTop";
 import { Sheet } from "../../look/Sheet";
+import { STRIP_THROTTLE, useTopStrip } from "../../look/TopStrip";
 import { fonts, Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { useHeartMax } from "../../heart/heartMax";
@@ -98,6 +99,11 @@ export const START_PROBLEM_WORDS: Record<StartProblem, string> = {
   activitySettings: "Physical activity is off for this app. Turn it on in Settings to count your steps.",
   noCounter: "This phone can't count steps. Type the treadmill's distance after Finish.",
 };
+
+/** A Start problem's words on this phone: an iPhone's step counting is built in 41c, so until then it is coming, never a
+ *  phone that can't (41b-ii). */
+export const startProblemWords = (problem: StartProblem, os: string = Platform.OS): string =>
+  problem === "noCounter" && os === "ios" ? "Step counting is coming soon. Type the treadmill's distance after Finish." : START_PROBLEM_WORDS[problem];
 
 /** The run just saved, for the Running tab to say whether it is on the server yet or waiting to be sent. */
 export type RunDone = { name: string; runId: string } | null;
@@ -838,6 +844,7 @@ function RoundButton({ label, kind, onPress, busy }: { label: "Pause" | "Resume"
 function Summary({ run, units, kg, onSaved }: { run: LiveRun; units: Units; kg: number; onSaved: (name: string, runId: string) => void }) {
   const { outbox, view } = useRunOutbox();
   const insets = useSafeAreaInsets();
+  const clockStrip = useTopStrip();
   const finished = run.finishedMs ?? 0;
   const indoor = run.indoor ?? null;
   // The treadmill's distance typed after Finish (37q-ii-a), in metres; null with none.
@@ -905,7 +912,7 @@ function Summary({ run, units, kg, onSaved }: { run: LiveRun; units: Units; kg: 
 
   return (
     <View style={styles.summaryPage}>
-      <ScrollView contentContainerStyle={[styles.summaryBody, { paddingBottom: 24 }]} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.summaryBody, { paddingBottom: 24 }]} keyboardShouldPersistTaps="handled" scrollEventThrottle={STRIP_THROTTLE} onScroll={clockStrip.onScroll}>
         <View style={styles.bleed}>
           <PictureTop
             picture="greekrun"
@@ -987,6 +994,7 @@ function Summary({ run, units, kg, onSaved }: { run: LiveRun; units: Units; kg: 
         <FeelCard effort={effort} onPick={setEffort} />
         <NoteCard note={note} onChange={setNote} />
       </ScrollView>
+      {clockStrip.strip}
       {/* Save and Discard always on screen, under the run however long its page: a finished run is
           never left unsaved because its buttons were out of sight (Kd, 2026-11-26). */}
       <View style={[styles.summaryFoot, { paddingBottom: insets.bottom + 12 }]}>

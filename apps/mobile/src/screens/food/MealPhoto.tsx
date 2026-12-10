@@ -35,6 +35,7 @@ import { Icon } from "../../look/Icon";
 import { pictures } from "../../look/pictures";
 import { Sheet } from "../../look/Sheet";
 import { pictureTopHeight } from "../../look/sizing";
+import { STRIP_THROTTLE, useTopStrip } from "../../look/TopStrip";
 import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { NOT_KNOWN } from "../dashboard/words";
@@ -747,6 +748,8 @@ function Review({
   const { outbox } = useMealOutbox();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
+  // The meal's own photo runs under the phone's clock: scrolled, the page's colour comes in behind it (41b-ii).
+  const clockStrip = useTopStrip();
   const [priced, setPriced] = useState<Priced>({ kind: "none" });
   const [priceTry, setPriceTry] = useState(0);
   const priceTriesFrom = useRef(0);
@@ -856,7 +859,7 @@ function Review({
   const changingGrams = changing === null ? null : (numbers?.items[rows.indexOf(changing)]?.gramsPoint ?? null);
   return (
     <View style={styles.page}>
-      <ScrollView contentContainerStyle={styles.reviewList} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={styles.reviewList} keyboardShouldPersistTaps="handled" scrollEventThrottle={STRIP_THROTTLE} onScroll={clockStrip.onScroll}>
         <View style={[styles.band, { height: pictureTopHeight(width, height, PHOTO_TALL) }]}>
           {/* The picture alone is cut to the band, as a page's own picture is (look/PictureTop). */}
           <View style={[StyleSheet.absoluteFill, styles.band]}>
@@ -966,6 +969,7 @@ function Review({
           <Credits sources={new Set(rows.map((r) => r.source))} />
         </View>
       </ScrollView>
+      {clockStrip.strip}
       <View style={[styles.reviewFoot, { paddingBottom: insets.bottom + 14 }]}>
         {numbers === null ? null : <MealCards totals={numbers.totals} say={totalsWords(numbers.totals)} />}
         {unfinished === undefined ? null : (

@@ -6,6 +6,7 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HEIGHT_MAP_CREDITS, type RunDistanceFrom, type RunSplit, type Units } from "@app/shared";
 import { colours, orangeGradient, shadows, sizes } from "../../look/colours";
+import { useDoneBar } from "../../look/DoneBar";
 import { Icon } from "../../look/Icon";
 import { Modal } from "../../look/Modal";
 import { Sheet } from "../../look/Sheet";
@@ -279,6 +280,7 @@ export function FeelCard({ effort, onPick }: { effort: number | null; onPick: (e
 
 /** The run's private note. */
 export function NoteCard({ note, onChange }: { note: string; onChange: (note: string) => void }) {
+  const done = useDoneBar(undefined, true);
   return (
     <View style={styles.card}>
       <View style={styles.between}>
@@ -297,7 +299,9 @@ export function NoteCard({ note, onChange }: { note: string; onChange: (note: st
         multiline
         style={styles.note}
         selectionColor={colours.orange}
+        {...done.input}
       />
+      {done.bar}
     </View>
   );
 }
