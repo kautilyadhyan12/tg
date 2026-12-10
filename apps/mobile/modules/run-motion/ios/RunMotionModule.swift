@@ -233,13 +233,17 @@ private final class Compass: NSObject, CLLocationManagerDelegate {
 }
 
 /// The steps of an indoor run (37q-ii-a's, on Android). An iPhone's step count (CMPedometer) is asked for each second, from
-/// the start of the day the reading began, so its totals behave as Android's counter's, and the steps taken while the app
-/// was closed are in the next one. Only a higher total reaches the app, as Android's counter hands one over only at a step
-/// (StepTotals). How soon an iPhone's count catches up with a step is not known before a real iPhone.
+/// the moment the run's steps were first read, kept on the phone until the run ends (StepStart), so its totals behave as
+/// Android's counter's: the app opened again goes on from the same moment, and the steps taken while it was closed are in
+/// the next one. Only a higher total reaches the app, as Android's counter hands one over only at a step (StepTotals). How
+/// soon an iPhone's count catches up with a step is not known before a real iPhone.
 private final class Steps {
   static let shared = Steps()
   private static let lookEvery = DispatchTimeInterval.seconds(1)
   private static let mostWaiting = 900
+  /// Kept on the phone only until the run ends: the moment counted from, and the last total kept from it.
+  private static let fromKey = "kwazo.runSteps.from"
+  private static let lastKey = "kwazo.runSteps.last"
   private let pedometer = CMPedometer()
   private let lock = NSLock()
   private var waiting = StepQueue(most: Steps.mostWaiting)
@@ -273,8 +277,14 @@ private final class Steps {
     default:
       break
     }
-    let start = Calendar.current.startOfDay(for: Date())
-    let listener = totals.restart()
+    let kept = UserDefaults.standard
+    let keptFrom = kept.object(forKey: Steps.fromKey) as? Double
+    let from = StepStart.from(kept: keptFrom, now: Date().timeIntervalSince1970)
+    let floor = keptFrom == from ? kept.object(forKey: Steps.lastKey) as? Double : nil
+    kept.set(from, forKey: Steps.fromKey)
+    if floor == nil { kept.removeObject(forKey: Steps.lastKey) }
+    let start = Date(timeIntervalSince1970: from)
+    let listener = totals.restart(floor: floor)
     let look = DispatchSource.makeTimerSource(queue: DispatchQueue.global(qos: .utility))
     look.schedule(deadline: .now(), repeating: Steps.lookEvery)
     look.setEventHandler { [weak self] in self?.look(from: start, listener: listener) }
@@ -290,6 +300,9 @@ private final class Steps {
     timer = nil
     _ = totals.restart()
     waiting.clear()
+    // The run has ended: its next Start counts from its own moment.
+    UserDefaults.standard.removeObject(forKey: Steps.fromKey)
+    UserDefaults.standard.removeObject(forKey: Steps.lastKey)
   }
 
   func take() -> [[String: Any]] {
@@ -305,7 +318,10 @@ private final class Steps {
       let at = data.endDate.timeIntervalSince1970 * 1000
       self.lock.lock()
       defer { self.lock.unlock() }
-      if self.totals.keep(at: at, total: total, asked: listener) { self.waiting.add(at: at, steps: total) }
+      if self.totals.keep(at: at, total: total, asked: listener) {
+        self.waiting.add(at: at, steps: total)
+        UserDefaults.standard.set(total, forKey: Steps.lastKey)
+      }
     }
   }
 }

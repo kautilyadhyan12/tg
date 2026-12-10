@@ -191,6 +191,25 @@ check(
   "listener \(old) then \(again.listener)"
 )
 
+// The app opened again during the run (the re-check's Low): counted from the same moment, the first answer must pass the
+// last total kept before it closed. A first answer a little low, read by the app as a phone switched off and on, would add
+// every step the run had counted so far a second time.
+var reopened = StepTotals()
+_ = reopened.restart(floor: 3_000)
+check(
+  "opened again: a first answer below the last kept total is let go; the next higher one carries the steps taken meanwhile",
+  reaching([(10_000, 2_990), (11_000, 3_000), (12_000, 3_400)], &reopened) == [3_400],
+  "kept 3,000 before closing; answers 2,990, 3,000, 3,400"
+)
+
+let hour = 3_600.0
+let nowS = 1_765_000_000.0
+check("a run's first Start counts from now, never the start of the day", StepStart.from(kept: nil, now: nowS) == nowS, "nothing kept")
+check("opened again: the same moment as before", StepStart.from(kept: nowS - 2 * hour, now: nowS) == nowS - 2 * hour, "two hours ago")
+check("a moment the iPhone no longer answers for (over six and a half days) is not used", StepStart.from(kept: nowS - 7 * 24 * hour, now: nowS) == nowS, "seven days ago")
+check("a moment ahead of the phone's clock is not used", StepStart.from(kept: nowS + hour, now: nowS) == nowS, "an hour ahead")
+check("a moment that is not a number is not used", StepStart.from(kept: .nan, now: nowS) == nowS, "NaN")
+
 // ── The step queue: Android's own cases (check/StepQueueCheck.kt) ──
 
 func fill(_ queue: inout StepQueue, _ readings: [StepReading]) -> [StepReading] {

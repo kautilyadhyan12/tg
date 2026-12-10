@@ -140,9 +140,21 @@ describe("an iPhone's step answers (round one's H1)", () => {
 
   it("the module hands the app only what StepTotals keeps, each listener's answers by its own number", () => {
     const module = read("modules/run-motion/ios/RunMotionModule.swift");
-    expect(module).toContain("if self.totals.keep(at: at, total: total, asked: listener) { self.waiting.add(at: at, steps: total) }");
+    expect(module).toContain(
+      "if self.totals.keep(at: at, total: total, asked: listener) {\n        self.waiting.add(at: at, steps: total)\n        UserDefaults.standard.set(total, forKey: Steps.lastKey)",
+    );
     expect(module.match(/waiting\.add\(/g)).toHaveLength(1);
-    expect(module.match(/totals\.restart\(\)/g)).toHaveLength(2);
+    // Start, with the floor kept from the same moment; and stop.
+    expect(module).toContain("let listener = totals.restart(floor: floor)");
+    expect(module.match(/totals\.restart\(/g)).toHaveLength(2);
+  });
+
+  it("counted from a moment kept until the run ends, never the start of the day (the re-check's Low)", () => {
+    const module = read("modules/run-motion/ios/RunMotionModule.swift");
+    expect(module).not.toContain("startOfDay");
+    expect(module).toContain("let from = StepStart.from(kept: keptFrom, now: Date().timeIntervalSince1970)");
+    const stop = module.slice(module.indexOf("  func stop() {\n    lock.lock()\n    defer { lock.unlock() }\n    timer?.cancel()"));
+    expect(stop.slice(0, stop.indexOf("\n  }\n"))).toContain("UserDefaults.standard.removeObject(forKey: Steps.fromKey)");
   });
 });
 
