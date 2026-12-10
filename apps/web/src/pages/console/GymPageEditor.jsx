@@ -18,6 +18,7 @@ import {
   LogoControls,
   MembershipControls,
   PhotoControls,
+  ReachControls,
   TopNote,
 } from './GymPageParts';
 import { consoleIsReadOnly, readOnlyNote } from './billingView';
@@ -42,6 +43,13 @@ const QUESTIONS = [
   { key: 'about', part: 'about', title: 'About us', line: 'A few lines about your business, and up to 3 photos. Pick an idea and change it as you like.', fields: ['about', 'photos'] },
   { key: 'memberships', part: 'memberships', title: 'Your memberships', line: 'Each one you tick shows with a button to join or book a trial. Add up to 3 photos too.', fields: ['memberships', 'photos'] },
   { key: 'facilities', part: 'facilities', title: 'Your facilities', line: 'What people will find when they visit, with up to 3 photos.', fields: ['facilities', 'ownFacilities', 'photos'] },
+  {
+    key: 'reach',
+    part: 'contact',
+    title: 'How people reach you',
+    line: 'Tick what your website shows. Nothing here is shown until you tick it. Add your links too.',
+    fields: ['reach', 'links', 'contact'],
+  },
   { key: 'look', part: 'top', title: 'Pick a look', line: 'How your website looks, and its colour. You can change both at any time.', fields: ['look', 'colour'] },
 ];
 
@@ -232,6 +240,7 @@ function Website({ org }) {
         <PhotoControls g={g} off={off} mayChange={mayChange} place="facilities" />
       </>
     ),
+    reach: <ReachControls g={g} off={off} gym={org} />,
     look: (
       <div className="flex flex-col gap-5">
         <div className="c-field">
@@ -261,7 +270,12 @@ function Website({ org }) {
     memberships: controls.memberships,
     facilities: controls.facilities,
     hours: <HoursNote gym={org} guard={g.changed} />,
-    contact: <ContactControls code={code} />,
+    contact: (
+      <>
+        <ReachControls g={g} off={off} gym={org} />
+        <ContactControls code={code} />
+      </>
+    ),
   };
   const partTitle = (name) => (name === 'top' ? 'The top of your website' : name === 'contact' ? 'Get in touch' : GYM_PAGE_PART_WORDS[name]);
 
@@ -336,7 +350,13 @@ function Website({ org }) {
         <button type="button" onClick={skip} className="c-btn c-btn-s c-btn-lg">
           Skip
         </button>
-        <button type="button" onClick={() => forward()} disabled={g.preparing || g.preparingLogo} className="c-btn c-btn-p c-btn-lg ml-auto">
+        {/* A box whose words cannot be kept says why under it; Next waits for it, Skip puts the question back. */}
+        <button
+          type="button"
+          onClick={() => forward()}
+          disabled={g.preparing || g.preparingLogo || (question.key === 'reach' && g.blocked)}
+          className="c-btn c-btn-p c-btn-lg ml-auto"
+        >
           {step === QUESTIONS.length - 1 ? 'See my website' : 'Next'}
         </button>
       </div>
@@ -384,7 +404,7 @@ function Website({ org }) {
         </button>
       </div>
     );
-    foot = <PublishBar g={g} off={off} onOffline={() => setOffline(true)} />;
+    foot = <PublishBar g={g} off={off} onOffline={() => setOffline(true)} onFix={part === 'contact' ? null : () => setPart('contact')} />;
   } else {
     const hidden = hiddenParts(draft);
     panel = (
@@ -429,7 +449,7 @@ function Website({ org }) {
         ) : null}
       </div>
     );
-    if (mayChange) foot = <PublishBar g={g} off={off} onOffline={() => setOffline(true)} />;
+    if (mayChange) foot = <PublishBar g={g} off={off} onOffline={() => setOffline(true)} onFix={() => setPart('contact')} />;
   }
 
   const shown = page === null ? null : previewPage(draft, page, org, hours.value);
@@ -497,11 +517,12 @@ function Website({ org }) {
 }
 
 /** Publish, Save changes and Take offline, at the foot of the side panel, with a line saying where the website stands. */
-function PublishBar({ g, off, onOffline }) {
+function PublishBar({ g, off, onOffline, onFix = null }) {
   const { page } = g;
   const live = page.shown;
   const status =
     g.error ??
+    (g.blocked ? 'Your website can\u2019t be saved until a box in Get in touch is fixed.' : null) ??
     g.done ??
     (live
       ? g.changed
@@ -514,11 +535,16 @@ function PublishBar({ g, off, onOffline }) {
     <div className="c-wb-foot">
       <p
         className="c-s14 c-w5 w-full"
-        role={g.error !== null ? 'alert' : 'status'}
-        style={{ color: g.error !== null ? 'var(--bad)' : g.done !== null ? 'var(--good)' : 'var(--t2)' }}
+        role={g.error !== null || g.blocked ? 'alert' : 'status'}
+        style={{ color: g.error !== null || g.blocked ? 'var(--bad)' : g.done !== null ? 'var(--good)' : 'var(--t2)' }}
       >
         {status}
       </p>
+      {g.blocked && onFix !== null ? (
+        <button type="button" onClick={onFix} className="c-btn c-btn-s">
+          Open Get in touch
+        </button>
+      ) : null}
       {g.changed ? (
         <button type="button" onClick={() => g.cancel()} disabled={g.busy || g.preparing} className="c-btn c-btn-s">
           Cancel changes
@@ -530,12 +556,12 @@ function PublishBar({ g, off, onOffline }) {
         </button>
       ) : null}
       {!live && g.changed ? (
-        <button type="button" onClick={() => void g.save(false)} disabled={off} className="c-btn c-btn-s">
+        <button type="button" onClick={() => void g.save(false)} disabled={off || g.blocked} className="c-btn c-btn-s">
           Save for later
         </button>
       ) : null}
       {!live || g.changed ? (
-        <button type="button" onClick={() => void g.save(true)} disabled={off} className="c-btn c-btn-p c-btn-lg ml-auto">
+        <button type="button" onClick={() => void g.save(true)} disabled={off || g.blocked} className="c-btn c-btn-p c-btn-lg ml-auto">
           {g.busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
           {live ? 'Save changes' : 'Publish'}
         </button>

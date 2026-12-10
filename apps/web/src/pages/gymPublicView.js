@@ -1,8 +1,12 @@
 // What a gym's own page says (ROADMAP 20c-iv-a; spec Part 3 §16.3), worked out apart
 // from the screen so each line can be tested. Every day and time is the gym's own,
 // never the visitor's browser's.
-import { ENQUIRY_WORDS, GYM_FACILITY_WORDS } from '@app/shared';
+import { ENQUIRY_WORDS, GYM_FACILITY_WORDS, GYM_PAGE_LINKS, shownPageLink } from '@app/shared';
 import { WEEKDAYS, dayLine, gymToday, isoWeekdayOfDay } from './console/hoursView';
+
+/** The business's links the page draws: only those the link rule reads back unchanged, in the boxes' order. */
+export const pageLinkList = (page) =>
+  GYM_PAGE_LINKS.map((link) => [link, shownPageLink(link, page.links?.[link] ?? null)]).filter(([, href]) => href !== null);
 
 /** The public page's own background and words' colour: light, whatever the console's look. Your page shows the logo on
  *  them, as visitors will see it (Q2). */

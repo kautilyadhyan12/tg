@@ -28,6 +28,8 @@ vi.mock('../../api/orgsApi', async (importOriginal) => {
   return {
     ...actual,
     orgService: {
+      // Settings says beside the phone, email and address when the website shows them (Q9-a); here it shows none.
+      getGymPage: vi.fn(() => Promise.resolve({ data: { page: { shown: false } } })),
       getMine: vi.fn(),
       getMembers: vi.fn(),
       getCodes: vi.fn(),
