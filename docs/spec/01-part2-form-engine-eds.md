@@ -3732,7 +3732,13 @@ Romanian Deadlift2, half turned, is proven in its place). Judged: 20 sets of 19 
   the passer-by between reps hides, silently; every other video Kd's folders hold counts 0 under the deadlift and is told
   nothing, as filmed and under every held replay, with every set of numbers; every other movement counts 0 and says nothing on
   all 21 deadlift videos as filmed. The small model's gap (shown, the app does not use it) loses 5 of 39. The squat, the closest
-  movement, counts none of the sumo deadlifts. **The lock and the turn:** the deadlift's sets stay inside the lock's room (0.41 m
+  movement, counted one sumo deadlift filmed facing the phone with pictures dropped unevenly: its knees, hips and chest move as
+  a squat's do, and only its feet, the plates in front of them, had kept it out as filmed. So the squat has a backstop, as "feet stay in
+  line" is (54b): "forearms raised", at least 45 degrees from hanging at the bottom where the camera sees them, half way from
+  hanging to level, set by its reason (every counted squat holds them at 63.5 or more as filmed, and no squat set counts otherwise under any held replay; a
+  deadlifter's hang at 36 at the most, that sumo deadlift's at 6 to 10; fitted from the squat's nine people it would be 66 and refuse a
+  proper plate goblet squat). No other number of the squat moves, every squat set counts as before under every held replay, and the
+  thirteen camera files on the squat's movement are raised one version. **The lock and the turn:** the deadlift's sets stay inside the lock's room (0.41 m
   and 1.14 times at most against 0.95 and 1.35) and are held inside it, never widening it; a half-turned man's standing between
   his Romanian deadlifts reads 35.8 degrees from his first, inside the turn's 50, and set from it the turn would be 55, so the
   deadlift is held inside the turn too, as the calf raise is (54h). **What the camera does not check** (each on its page, with

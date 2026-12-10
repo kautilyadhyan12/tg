@@ -194,6 +194,26 @@
       "atMost": 43,
       "seen": "when-seen",
       "from": "Set by movement-check from 9 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 375 reps: beyond the furthest rep by half its distance from the middle rep (31; standing 3.22)."
+    },
+    {
+      "name": "forearms raised",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "left forearm lean",
+          "right forearm lean"
+        ]
+      },
+      "atLeast": 45,
+      "seen": "when-seen",
+      "from": "54l: a backstop, as \"feet stay in line\" is (54b): a sumo deadlift filmed facing the phone moves its knees, hips and chest as a squat does, and with pictures dropped unevenly it counted as one. Set by its standard, 45 (its source beside it), used as it is.",
+      "standard": {
+        "at": 45,
+        "room": "none",
+        "source": "A deadlift hangs the forearms straight down, and every squat in Kd's folders raises them (a bell or a plate at the chest, a bar on the shoulders, hands behind the head, arms forward or overhead): half way from hanging to level, not fitted. From the nine people it would be 66, refusing a proper plate goblet squat (63.5); his deadlifters' read 35.5 at most (2026-12-10)."
+      }
     }
   ]
 }
