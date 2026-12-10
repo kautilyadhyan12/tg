@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 12,
+  "version": 14,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -14,6 +14,7 @@
     { "id": "press_higher", "when": "rule", "wordings": ["Press all the way up.", "Press a little higher."] },
     { "id": "arms_straight", "when": "rule", "wordings": ["Straighten your arms overhead.", "Fully extend your arms overhead."] },
     { "id": "rise_higher", "when": "rule", "wordings": ["Rise higher onto your toes to count.", "Lift your heels a little higher to count."] },
+    { "id": "stand_up_on_box", "when": "rule", "wordings": ["Stand all the way up on the box to count.", "Stand up tall on the box to count."] },
     { "id": "whole_body", "when": "rule", "wordings": ["Keep your whole body in view.", "Make sure the camera can see your whole body."] },
     { "id": "chest_up", "when": "rule", "wordings": ["Keep your chest up.", "Lift your chest.", "Chest up."] },
     { "id": "how_squat", "when": "rule", "wordings": ["Feet shoulder-width apart. Push your hips back and keep your chest up."] },
@@ -43,6 +44,13 @@
     { "id": "how_barbell_overhead_press", "when": "rule", "wordings": ["Bar on your upper chest, grip just outside your shoulders. Press straight up and lock out overhead."] },
     { "id": "how_kettlebell_overhead_press", "when": "rule", "wordings": ["Bells at your shoulders, elbows tucked in. Press straight up until your arms are locked out."] },
     { "id": "how_dumbbell_shoulder_press", "when": "rule", "wordings": ["Dumbbells at your shoulders, elbows slightly forward. Press straight up and lock out overhead."] },
+    { "id": "how_kettlebell_forward_lunge", "when": "rule", "wordings": ["Hold the bell at your chest. Step forward and lower your hips straight down, chest up."] },
+    { "id": "how_barbell_forward_lunge", "when": "rule", "wordings": ["Bar across your upper back. Step forward and lower your hips straight down, chest up."] },
+    { "id": "how_dumbbell_reverse_lunge", "when": "rule", "wordings": ["Dumbbells at your sides. Step back and lower straight down, your front shin upright."] },
+    { "id": "how_dumbbell_step_up", "when": "rule", "wordings": ["Plant your whole foot on the box. Drive through your heel and stand tall on top."] },
+    { "id": "how_barbell_hip_thrust", "when": "rule", "wordings": ["Upper back on the bench, bar in your hip crease. Drive your hips up until your body is level."] },
+    { "id": "how_dumbbell_hip_thrust", "when": "rule", "wordings": ["Dumbbell in your hip crease, upper back on the bench. Drive your hips up until your body is level."] },
+    { "id": "how_decline_sit_up", "when": "rule", "wordings": ["Hook your feet under the pads, knees bent. Curl up until your torso is upright, then lower slowly."] },
     {
       "id": "knees_out",
       "when": "rule",

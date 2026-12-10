@@ -59,6 +59,11 @@ export const movementReadSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("outward"), points: z.literal("feet") }).strict(),
   /** How long the rep took, from passing half its depth on the way down to back up, seconds. Read over the rep. */
   z.object({ kind: z.literal("time") }).strict(),
+  /** How far the drive went from where the person stood ready, as a share of how far apart this left-against-right height
+   *  stood then, either way (54k-iii, a step-up: the hips rise as high as the box the working foot stood on, whatever the
+   *  box, so a low step and a high bench are each all the way up at 1). The height is read as the drive is, on the picture
+   *  where the picture gives it, else in 3D; none while it was not read standing. */
+  z.object({ kind: z.literal("share"), of: measureName }).strict(),
 ]);
 
 /** Where a number came from, in a line: which videos and which rule, or which source. */
@@ -187,8 +192,11 @@ export const movementSchema = z
     /** The start position holds all through the rep (54h, a calf raise: the knees straight and the trunk upright from the
      *  heels' lowest to their highest), so standing tall tells nothing of where the rep is: it neither ends a rep nor
      *  stops one beginning (the matcher's `standsTall`, 52b-i), and the drive alone does. Without it, standing tall again
-     *  is back up: a squat's start position is left at its bottom. */
-    startPosition: z.literal("held all through the rep").optional(),
+     *  is back up: a squat's start position is left at its bottom. "Left as the rep begins" (54k-iii, a step-up: one foot up
+     *  on the box until the person steps up onto it): a rep begins only within a moment of the person being in the start
+     *  position, never against a standing taken before they last left it (Kd's own floor video: he put a knee on a chair,
+     *  stood, then walked towards the phone, his hips rising up the picture as he came nearer). */
+    startPosition: z.enum(["held all through the rep", "left as the rep begins"]).optional(),
     /** How still the drive must stay to be still, in its own unit, over the matcher's still moment (`MatchLimits.stillFor`):
      *  where a person stands ready before a set's first rep. Left out, the matcher's own (`still`, 0.03 of a leg for a
      *  height; `stillAngle`, 3 degrees for an angle). Set from the movement's own people (54k-ii: proper pressers' arms

@@ -1,0 +1,5 @@
+# The Me tab.
+appId: ${APP_ID}
+---
+- runFlow: ../start.yaml
+- runFlow: { file: ../tab.yaml, env: { TAB: Me, NAME: 60-me } }

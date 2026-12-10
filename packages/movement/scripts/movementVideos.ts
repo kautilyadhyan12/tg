@@ -609,7 +609,9 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       kinds: ["camera"],
       why:
         "54j, 2026-12-03: the camera follows him as he walks, up to 39 cm a second, the whole video, so where his feet land and how far he " +
-        "goes are not his own. Told Kd that day: he kept it setting numbers, and 54k-iii measures it beside the new lunge people.",
+        "goes are not his own. Told Kd that day: he kept it setting numbers, and 54k-iii measures it beside the new lunge people. " +
+        "54k-iii, 2026-12-09, measured: without the two moving-camera parts (Barbell Forward Lunge1 and the rooftop man's first take) only the lunge's \"knees bent\" moves, " +
+        "119 to 110 (the shallowest lunge, 103.84 degrees, is theirs), a joint's own angle, which a camera sliding along beside a person does not change; both keep setting numbers.",
     },
   },
   {
@@ -627,7 +629,9 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       kinds: ["camera"],
       why:
         "54j, 2026-12-03: in the part played the camera follows him for its first 1.5 s, up to 15 cm a second, then stands. Told Kd that day: " +
-        "he kept it setting numbers, and 54k-iii measures it beside the new lunge people.",
+        "he kept it setting numbers, and 54k-iii measures it beside the new lunge people. " +
+        "54k-iii, 2026-12-09, measured: without the two moving-camera parts (Barbell Forward Lunge1 and the rooftop man's first take) only the lunge's \"knees bent\" moves, " +
+        "119 to 110 (the shallowest lunge, 103.84 degrees, is theirs), a joint's own angle, which a camera sliding along beside a person does not change; both keep setting numbers.",
     },
   },
   {
@@ -686,6 +690,37 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     },
     sets: false,
     seen: "2026-11-23 (52c-i), judged, never setting a number: the one woman, half turned, facing left. In the first picture she has already stepped forward, upright, then goes down and back up (a lunge: first counted as begun low from pictures at 2 a second, put right from pictures drawn at 0, 0.1, 0.2, 0.3, 0.43 and 0.6 s), then two more, each with her left leg in front (the near leg, its foot lowest on the picture); she is stepping back up out of the last, her hips up, as the video ends.",
+  },
+  // ── The step-up (54k-iii), a movement of its own: Kd's Dumbbell Step-Up folder, two women, each counted by eye from pictures
+  //    four a second with their times and drawn with the model's points (8 pictures each, the one woman followed in each). A
+  //    step-up is from one foot up on the box, up to stand on it, and back down to the foot on the box; between step-ups a
+  //    woman may put that foot down too. Which leg is not told (the pose model swaps the second woman's legs from picture to
+  //    picture while she stands split: her ankles' places on the picture change sides at 0.1, 0.5, 0.7, 3.0, 3.2 and 3.4 s). ──
+  {
+    file: "movement-points/fresh_step_up_dumbbell_1",
+    movement: "step-up",
+    person: "woman, dumbbells, red box",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "f476299fce7a7a31ad3e247861773415c2f6b8a30060f0181302d632f817d02f",
+    seen:
+      "2026-12-09 (54k-iii; Kd's Dumbbell Step-Up1, the clip's source): the one woman, side on, facing right, a low red box in front of her. She stands, puts her right foot on the box (0.75 s), " +
+      "steps up to stand on it (2.0 to 3.25 s), steps back down to her right foot on the box (3.5 s), puts it on the floor (4.75 to 5.5 s), puts it back (5.75 s), steps up again (7.0 to 8.75 s) " +
+      "and back down to it (9.0 s), and puts it on the floor as the video ends (10.25 s): two step-ups, each on her right leg (her right hip the nearer, by the 3D points). A play button lies over her for its first half second.",
+  },
+  {
+    file: "movement-points/step_up_dumbbell",
+    movement: "step-up",
+    person: "woman, dumbbells, black bench",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "b647180ec5a625881db51e1c547fb7cc80f98ab9fa32efb25949a512ff242c5e",
+    seen:
+      "2026-12-09 (54k-iii; Kd's Dumbbell Step-Up2): the one woman, side on, facing left, a low black bench in front of her. In the first picture she stands with one foot on the bench (a play button over her knee for 0.25 s), " +
+      "steps up to stand on it (1.25 to 2.25 s), steps back down (2.75 s), puts that foot on the floor (3.5 s), stands, puts the other foot on the bench (4.5 s), steps up (5.25 s; on it 6.0 to 6.8 s), " +
+      "steps back down (7.0 s) and puts that foot down too (8.0 s): two step-ups. From about 7.0 s the camera zooms out a little to the end; a taskbar's window shows at the bottom right from 1.25 to 1.75 s.",
   },
   // ── The sit-up (52c-ii), floor work: Kd's weighted sit-ups and decline sit-ups (Weight plates/Weight-Plate Weighted
   //    Sit-Up, Parallel-Bar Dip/decline sit up), each a different person, counted by eye from 16 pictures drawn with the
@@ -770,7 +805,10 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     reps: null,
     sets: false,
     seen:
-      "2026-11-24 (52c-ii), 16 frames drawn with the model's points: the man on a decline bench in each, never the drawn muscle figure beside him; the video draws its own green arc and circles over his hips and shoulders. Reported, never judged: by the camera his trunk comes up 25 to 35 degrees from the bench in each, a decline crunch by Kd's research file's own measure (30 to 45 degrees of curl), and by eye his rises are hard to tell from one.",
+      "2026-11-24 (52c-ii), 16 frames drawn with the model's points: the man on a decline bench in each, never the drawn muscle figure beside him; the video draws its own green arc and circles over his hips and shoulders. Reported, never judged: by the camera his trunk comes up 25 to 35 degrees from the bench in each, a decline crunch by Kd's research file's own measure (30 to 45 degrees of curl), and by eye his rises are hard to tell from one. " +
+      "Looked at again 2026-12-09 (54k-iv): by the video's own drawn line from his hip to his shoulder he comes up about 60 degrees from " +
+      "lying, two whole sit-ups from 2.2 to 9.2 s; the pose model puts his shoulders low, near his ribs (at 3.6 s 40 pixels of 256 below " +
+      "them), so the camera reads 30 and counts 0. Kd, told so: \"LEAVE IT\".",
   },
   // ── The hip thrust (52c-ii), floor work: Kd's dumbbell, barbell and Smith machine hip thrusts, counted by eye from 16
   //    pictures drawn with the model's points. A hip thrust is from the hips low, up until the body is level, and back down.
@@ -1385,7 +1423,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "She starts at the bottom (not a rep, begun low), stands, then one split squat with her left leg in front (the bottom at 2.3 to 3.2 s; the legs drawn left and right at 1.2, 2.8 and 4.3 s), stands again at 4.1 to 4.6 s, and is half way up from her second as it ends at 6.83 s (her knees 110 degrees): a rep counts once back up, so it is a set of one. " +
       "Until 54g its entry said two, going down again as it ends: the pictures at 6.4 and 6.8 s show her rising. The video check finds it clean.",
   },
-  other("movement-points/step_up_dumbbell", "dumbbell step-up", "side", "Dumbbell step-ups onto a box."),
   // ── The calf raise (54h): Kd's Smith machine, plain and dumbbell calf raises, nine people. Each video's feet drawn four
   //    times a second and its pictures drawn with the model's points (2026-12-04); a rep is from the heels down, up onto the
   //    toes and down again, so a video that starts with the heels up, or ends on the way down, does not count that one.
@@ -1572,8 +1609,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   other("movement-points/fresh_romanian_deadlift_dumbbell_0", "fresh: dumbbell Romanian deadlift, 0", "side", "Fresh: a dumbbell Romanian deadlift."),
   other("movement-points/fresh_romanian_deadlift_dumbbell_1", "fresh: dumbbell Romanian deadlift, 1", "side", "Fresh: a dumbbell Romanian deadlift."),
   other("movement-points/fresh_romanian_deadlift_dumbbell_3", "fresh: dumbbell Romanian deadlift, 3", "between", "Fresh: a dumbbell Romanian deadlift."),
-  other("movement-points/fresh_step_up_dumbbell_0", "fresh: Dumbbell step-ups, 0", "side", "Fresh: Dumbbell step-ups."),
-  other("movement-points/fresh_step_up_dumbbell_1", "fresh: Dumbbell step-ups, 1", "between", "Fresh: Dumbbell step-ups."),
+  other("movement-points/fresh_step_up_dumbbell_0", "fresh: woman rowing a dumbbell by a box", "side", "Fresh (Kd's first Dumbbell Step-Up.mp4, no longer in his folder): a woman bent over beside a box rowing a dumbbell with one arm for most of it, stepping a foot onto the box in its last second."),
   {
     file: "movement-points/fresh_split_squat_smith_0",
     cut: [0, 8.63],

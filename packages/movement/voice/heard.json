@@ -1,5 +1,5 @@
 {
-  "version": 12,
+  "version": 14,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -122,6 +122,22 @@
       "by": "ggml-base.en",
       "sha256": "06501421089ab56bb20f068d0e9a15b49e81752b9e35913569c3ec25b4b09394",
       "seconds": 2.49
+    },
+    {
+      "file": "stand_up_on_box_1.m4a",
+      "words": "Stand all the way up on the box to count.",
+      "heard": "Stand all the way up on the box to count.",
+      "by": "ggml-base.en",
+      "sha256": "75cade09b96e59a44fd27779f87316e803cd6f8973fa205d1b8d25a95c7a8ea1",
+      "seconds": 2.69
+    },
+    {
+      "file": "stand_up_on_box_2.m4a",
+      "words": "Stand up tall on the box to count.",
+      "heard": "Stand up tall on the box to count.",
+      "by": "ggml-base.en",
+      "sha256": "d8bc4c85d4e3ba9ce157537838199c2a4708f88be1361bacf24c47194ac210c4",
+      "seconds": 2.31
     },
     {
       "file": "whole_body_1.m4a",
@@ -378,6 +394,62 @@
       "by": "ggml-base.en",
       "sha256": "e47defacbc1e1b5641f0ae864b3c66f2b9b48a980e433ffe499ccbd7911928d1",
       "seconds": 6.09
+    },
+    {
+      "file": "how_kettlebell_forward_lunge_1.m4a",
+      "words": "Hold the bell at your chest. Step forward and lower your hips straight down, chest up.",
+      "heard": "Hold the bell at your chest. Step forward and lower your hips straight down, chest up.",
+      "by": "ggml-base.en",
+      "sha256": "62afb3545f149f65922e94ca51e5980c57a2e55a4677a62cbe00d1d433ee4dd9",
+      "seconds": 5.89
+    },
+    {
+      "file": "how_barbell_forward_lunge_1.m4a",
+      "words": "Bar across your upper back. Step forward and lower your hips straight down, chest up.",
+      "heard": "Bar across your upper back. Step forward and lower your hips straight down, chest up.",
+      "by": "ggml-base.en",
+      "sha256": "b96206b622cad4a699a1267b67dca0c94dca5f16eca35db0f7a2144956219429",
+      "seconds": 5.94
+    },
+    {
+      "file": "how_dumbbell_reverse_lunge_1.m4a",
+      "words": "Dumbbells at your sides. Step back and lower straight down, your front shin upright.",
+      "heard": "Dumbbells at your sides. Step back and lower straight down your front shin upright.",
+      "by": "ggml-base.en",
+      "sha256": "5548e54d09e001ee17aa18355075fadb8d89a5395986728b55f073d761e06a00",
+      "seconds": 5.63
+    },
+    {
+      "file": "how_dumbbell_step_up_1.m4a",
+      "words": "Plant your whole foot on the box. Drive through your heel and stand tall on top.",
+      "heard": "Plant your whole foot on the box. Drive through your heel and stand tall on top.",
+      "by": "ggml-base.en",
+      "sha256": "d52d7c978905758cb85d57eb326a0ac7d210a101fb155d042ecf85064f47ba3f",
+      "seconds": 4.94
+    },
+    {
+      "file": "how_barbell_hip_thrust_1.m4a",
+      "words": "Upper back on the bench, bar in your hip crease. Drive your hips up until your body is level.",
+      "heard": "Upper back on the bench, bar in your hip crease. Drive your hips up until your body is level.",
+      "by": "ggml-small.en",
+      "sha256": "fc2b53ff05cec663e12f11d0eeea97ba48fb0659575061497f842f05266fca5c",
+      "seconds": 5.99
+    },
+    {
+      "file": "how_dumbbell_hip_thrust_1.m4a",
+      "words": "Dumbbell in your hip crease, upper back on the bench. Drive your hips up until your body is level.",
+      "heard": "Dumbbell in your hip crease, upper back on the bench. Drive your hips up until your body is level.",
+      "by": "ggml-base.en",
+      "sha256": "de71934b9b3d88f13936cdbfdb7cbabe34b23725bec86ca1ab511806701b1a47",
+      "seconds": 6.13
+    },
+    {
+      "file": "how_decline_sit_up_1.m4a",
+      "words": "Hook your feet under the pads, knees bent. Curl up until your torso is upright, then lower slowly.",
+      "heard": "Hook your feet under the pads, knees bent. Curl up until your torso is upright, then lower slowly.",
+      "by": "ggml-base.en",
+      "sha256": "dfc62465edd35d14cbf33fb10535c50487f8e2f05170013f99be6667251c9384",
+      "seconds": 6.75
     },
     {
       "file": "knees_out_1.m4a",

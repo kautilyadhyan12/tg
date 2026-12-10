@@ -1,0 +1,9 @@
+# The Food tab, and the food questions the first time the food pages need them.
+appId: ${APP_ID}
+---
+- runFlow: ../start.yaml
+- runFlow: { file: ../tab.yaml, env: { TAB: Food, NAME: 40-food } }
+- runFlow:
+    when:
+      visible: "No restrictions.*"
+    file: ../food-asked.yaml

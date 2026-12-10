@@ -1,0 +1,83 @@
+{
+  "format": 1,
+  "id": "barbell_forward_lunge",
+  "version": 1,
+  "movement": "lunge",
+  "research": "Kd's research file, \"Barbell Forward Lunge\" (his folder, Straight barbell (standard or Olympic)/Barbell Forward Lunge), its seven common mistakes; its reference video, the one members are shown, is Barbell Forward Lunge2's second take, filmed a little turned from side on (54k-iii, 2026-12-09).",
+  "cue": {
+    "words": "Bar across your upper back. Step forward and lower your hips straight down, chest up.",
+    "source": "Research file, \"Barbell Forward Lunge\": place the bar across your upper back; step forward with one leg in a controlled stride; lower straight down, bending both knees; keep your torso upright."
+  },
+  "mistakes": [
+    {
+      "id": "step_too_short",
+      "name": "Step too short",
+      "source": "Research file: \"Stride too short, which overloads the knee and lifts the front heel\"; its tips: take a stride long enough that the front shin stays near vertical at the bottom.",
+      "camera": "not checked",
+      "why": "The research file's own measure is the front shin, roughly vertical at the bottom. The form judge reads a measure of both legs together, and a lunge's two shins are meant to differ (the back one lies near flat), so the front shin alone is not read yet (54, with a reading of the rep's own front leg)."
+    },
+    {
+      "id": "feet_in_line",
+      "name": "Feet on a tightrope",
+      "source": "Research file: \"Narrow 'tightrope' stance, which hurts balance\".",
+      "camera": "cannot see",
+      "why": "Side on, as the reference video is filmed, the feet's distance across the picture is the step's length (1.5 to 1.7 of a trunk at the bottom of the lunge videos), and the width between their two lines points at the phone (measured 2026-12-02)."
+    },
+    {
+      "id": "lean_forward",
+      "name": "Leaning too far forward",
+      "source": "Research file: \"Leaning the torso too far forward, which strains the lower back\"; its tips: keep your torso upright.",
+      "camera": "checked",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "at": "bottom",
+      "view": "side",
+      "against": "nothing",
+      "atMost": 47,
+      "standard": {
+        "at": 45,
+        "source": "The squat's research file, key angles: torso lean about 30 to 45 degrees from vertical. A lunge stands as upright as a squat or more (this file: your torso stays upright), so that is the furthest it may lean. From the lunge's people alone the line rests on one woman, whose proper reverse lunges lean 25 to 28: without her it is 18 and marks them (measured 2026-12-02)."
+      },
+      "refused": {
+        "rule": "chest up",
+        "words": "Keep your chest up."
+      },
+      "coach": {
+        "silent": "The research file asks for an upright torso and gives no lean as a number, and no published source names a lunge's lean as a mistake; the line is the squat's range, which a lunge should not pass. Spoken once Kd rules it or a proper source gives one (54)."
+      },
+      "from": "The lunge's line (exercises/weight_plate_forward_lunge.json), set by form-check from the lunge's people: a lunge's lean is the movement's, whatever is held. Read side on only, at the bottom."
+    },
+    {
+      "id": "knees_cave_in",
+      "name": "Front knee caving inward",
+      "source": "Research file: \"Front knee collapsing inward\"; its tips: don't let it cave inward or collapse.",
+      "camera": "not checked",
+      "why": "In a lunge the knees and feet stand apart front to back as well as side to side, and the picture's width mixes the two: the squat's own reading puts a proper kettlebell lunge 0.39 of a trunk past standing, the wrong way. Facing the phone it would read the knee, but no lunge video is filmed so (measured 2026-12-02)."
+    },
+    {
+      "id": "back_foot_push",
+      "name": "Pushing off the back foot",
+      "source": "Research file: \"Pushing off the back foot instead of driving through the front leg\".",
+      "camera": "cannot see",
+      "why": "Which leg does the work is a force through the feet; the pose model gives where the body is, not what pushes it, and the back foot moves the same way either way."
+    },
+    {
+      "id": "knee_slams",
+      "name": "Slamming the back knee into the floor",
+      "source": "Research file: \"Bouncing the back knee off the floor\"; its tips: control the descent, don't drop into the bottom or bounce off the back knee.",
+      "camera": "cannot see",
+      "why": "A knee stopped a few centimetres above the floor and one touching it differ by less than the pose model's own wander at the floor (up to 5.1 cm from hip height, 11.5 from a phone on the floor, measured 2026-11-22), and the impact itself is not in the body's points."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Going too heavy, which ruins balance and form\".",
+      "camera": "cannot see",
+      "why": "The camera sees the body, not the bar's weight. What a bar too heavy does to the body, the chest falling forward, is the lean's to check."
+    }
+  ]
+}

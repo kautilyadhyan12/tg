@@ -1,0 +1,32 @@
+# The iPhone walk, part 1 (ROADMAP Stage 5 41b-i): a made-up walker asks for a code. Nothing here holds the code, so this
+# part's own record is kept; the code is typed in the next part, whose record never is.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+    permissions:
+      all: allow
+- extendedWaitUntil:
+    visible: "Continue with Google"
+    timeout: 90000
+- takeScreenshot: 01-get-started
+- tapOn: "Email address"
+- inputText: ${EMAIL}
+- takeScreenshot: 02-email-and-keyboard
+# The keyboard's own return key sends it, as a person's thumb would; where that does nothing, Continue.
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Use a different email"
+    timeout: 15000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "Use a different email"
+    commands:
+      - takeScreenshot: 02-email-return-key-did-nothing
+      - tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Use a different email"
+    timeout: 30000
+- takeScreenshot: 03-code-step

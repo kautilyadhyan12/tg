@@ -1,0 +1,12 @@
+# The pages the Gym tab opens, each from the tab. Each of the business's buttons is read with the business's name
+# ("Updates at Harbour Strength").
+appId: ${APP_ID}
+---
+- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Inbox.*", NAME: 52-gym-inbox, HIDES: "Show my pass" } }
+- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Updates.*", NAME: 52-gym-updates, HIDES: "Show my pass" } }
+- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Classes.*", NAME: 53-gym-classes, HIDES: "Show my pass" } }
+- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Events.*", NAME: 54-gym-events, HIDES: "Show my pass" } }
+- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Leaderboard.*", NAME: 55-gym-leaderboard, HIDES: "Show my pass" } }
+- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Challenges.*", NAME: 56-gym-challenges, HIDES: "Show my pass" } }
+- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Personal training.*", NAME: 57-gym-personal-training, HIDES: "Show my pass" } }
+- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "My membership.*", NAME: 58-gym-my-membership, HIDES: "Show my pass" } }

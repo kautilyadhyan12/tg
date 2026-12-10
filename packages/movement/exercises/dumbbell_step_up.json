@@ -1,0 +1,69 @@
+{
+  "format": 1,
+  "id": "dumbbell_step_up",
+  "version": 1,
+  "movement": "step-up",
+  "research": "Kd's research file, \"Dumbbell Step-Up\" (his folder, 1 Dumbbells (fixed or adjustable) (continued)/Dumbbell Step-Up), its eight common mistakes; its reference video, the one members are shown, is Dumbbell Step-Up1, filmed side on (54k-iii, 2026-12-09).",
+  "cue": {
+    "words": "Plant your whole foot on the box. Drive through your heel and stand tall on top.",
+    "source": "Research file, \"Dumbbell Step-Up\": put your whole working foot flat on the box; push through the heel and mid-foot of the working leg, straightening the hip and knee to stand on top of the box; keep your torso upright."
+  },
+  "mistakes": [
+    {
+      "id": "trail_leg_push",
+      "name": "Pushing off the trailing leg",
+      "source": "Research file: \"Pushing off the trailing leg: If you spring from the bottom foot, the working leg isn't doing the job. Keep most of your weight on the leg on the box.\"",
+      "camera": "cannot see",
+      "why": "Which leg does the work is a force through the feet; the pose model gives where the body is, not what pushes it, and the trailing foot leaves the floor the same way either way."
+    },
+    {
+      "id": "box_too_high",
+      "name": "Box too high",
+      "source": "Research file: \"Box too high: The torso collapses forward and the hips twist. Lower the box until you can keep good form.\" Its setup: a height where your thigh is about parallel to the floor, or slightly below, with your foot on top.",
+      "camera": "not checked",
+      "why": "The camera reads the box's height from the feet (Kd's two boxes stand the working ankle 0.31 and 0.45 to 0.51 of a leg above the other), but the right height is the person's own thigh with the foot on top, and no step-up video of a box too high exists to set a line from (54k-iii, 2026-12-09)."
+    },
+    {
+      "id": "lean_forward",
+      "name": "Leaning too far forward",
+      "source": "Research file: \"Leaning forward excessively: Stay mostly upright, with at most a slight hinge from the hips.\"",
+      "camera": "not checked",
+      "why": "\"A slight hinge\" gives no line, and two women set none: a line from them alone would rest on how far each happens to lean. Standing tall on the box at the top is the movement's own (\"chest up\", within 20 degrees of upright)."
+    },
+    {
+      "id": "knees_cave_in",
+      "name": "Knees caving inward",
+      "source": "Research file: \"Knee caving inward: Push the working knee out in line with your toes.\"",
+      "camera": "not checked",
+      "why": "A knee moving inward is seen only facing the phone, and both step-up videos are filmed side on, where the knee's width points at the phone."
+    },
+    {
+      "id": "part_foot_on_box",
+      "name": "Only part of the foot on the box",
+      "source": "Research file: \"Only part of the foot on the box: Plant the full foot to stay stable.\"",
+      "camera": "cannot see",
+      "why": "The box is not a body point: the camera sees where the foot is, never where the box's edge lies under it."
+    },
+    {
+      "id": "drops_down",
+      "name": "Dropping down quickly",
+      "source": "Research file: \"Dropping down quickly: Control the descent. The lowering phase builds strength and protects your knees.\" Its tips: a 2 to 3 second lowering phase increases time under tension.",
+      "camera": "not checked",
+      "why": "A speed. The two women's proper step-ups lower in under a second (filmed at 30 pictures a second, 2026-12-09), so the tips' 2 to 3 seconds is a tempo for training, not where too quick starts, and no source gives that line."
+    },
+    {
+      "id": "dumbbells_swing",
+      "name": "Dumbbells swinging",
+      "source": "Research file: \"Dumbbells swinging: Hold them steady at your sides, and use lighter weight if they pull you off balance.\"",
+      "camera": "not checked",
+      "why": "The arms are all the camera sees of the dumbbells, and no video of them swinging exists to set a line from; held steady they hang, as both women's do."
+    },
+    {
+      "id": "hips_shift",
+      "name": "Hips rotating or shifting sideways",
+      "source": "Research file: \"Hips rotating or shifting sideways: Keep your hips square and level as you climb.\"",
+      "camera": "not checked",
+      "why": "Side on, as both step-up videos are filmed, the hips' line points at the phone, so a shift sideways moves them towards or away from it, and a turn of a few degrees is within the facing's own wobble."
+    }
+  ]
+}
