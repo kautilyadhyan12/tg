@@ -5,7 +5,6 @@ import { LEAD_EMAIL_SETTINGS_WORDS, LEAD_FILE_WORDS, LEAD_LIST_WORDS, LEAD_QUERY
 import { orgService, errorStatus, errorText } from '../../api/orgsApi';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
 import ScrollJump from '../../components/console/ScrollJump';
-import GymPageSheet from './GymPageSheet';
 import LeadFileImport from './LeadFileImport';
 import LeadSheet from './LeadSheet';
 import LeadsDelete from './LeadsDelete';
@@ -43,7 +42,7 @@ import {
 // "Want to join" (Q1) keeps those who pressed Join or Book a trial on the page and are waiting for staff; Overview opens it
 // (`?chip=wants`).
 // Import leads (20c-iii) reads a file and adds its people after staff have seen who.
-// "Your gym page" (20c-iv-a) opens the gym's own page, whose form adds people here.
+// "Your website" (20c-iv-a; Q3) opens the business's own website, whose form adds people here.
 // A long list keeps its tools on screen: search and chips pinned, Back to top and Go to the
 // bottom (RULINGS 2026-09-28, the rule Members set).
 // Delete many at once (20c-vii): a tick box on every row and on the heading, "Select all 1,240
@@ -78,7 +77,6 @@ export default function Leads() {
   /** undefined: no panel · null: adding · an id: that lead. */
   const [openId, setOpenId] = useState(undefined);
   const [importing, setImporting] = useState(false);
-  const [pageOpen, setPageOpen] = useState(false);
   /** "Tom Reid is on your leads.", after Add lead closes. */
   const [notice, setNotice] = useState(null);
   /** The newest request for a page: an answer to an older one is dropped. */
@@ -341,17 +339,10 @@ export default function Leads() {
         </div>
         {!page.refused ? (
           <div className="flex flex-wrap gap-2 w-full md:w-auto">
-            <button
-              type="button"
-              onClick={() => {
-                setNotice(null);
-                setPageOpen(true);
-              }}
-              className="c-btn c-btn-s flex-1 md:flex-none"
-            >
+            <Link to={`/console/${org.slug}/page`} className="c-btn c-btn-s flex-1 md:flex-none">
               <Globe aria-hidden="true" className="w-4 h-4" />
-              {`Your ${words.it} page`}
-            </button>
+              Your website
+            </Link>
             <button
               type="button"
               onClick={() => {
@@ -616,7 +607,6 @@ export default function Leads() {
         />
       ) : null}
 
-      {pageOpen ? <GymPageSheet gymId={gymId} gym={org} words={words} readOnly={readOnly} onClose={() => setPageOpen(false)} /> : null}
 
       {importing ? (
         <LeadFileImport

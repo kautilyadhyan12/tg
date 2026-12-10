@@ -274,18 +274,31 @@ export function membershipTaxWords(taxes: readonly { name: string; pcm: number }
   return included ? `, ${rates} included` : `, plus ${rates}`;
 }
 
-/** The price as the agreement's Price line says it; the business's own page says it the same (Q1). */
-export function membershipPriceWords(
-  m: Pick<AgreementFactsInput["membership"], "priceMinor" | "currency" | "kind" | "termCount" | "termUnit" | "packClasses" | "taxes">,
-  taxIncluded: boolean,
-): string {
-  if (m.priceMinor === 0) return "Free";
-  const price = formatMinor(m.priceMinor, m.currency);
+type PricedMembership = Pick<AgreementFactsInput["membership"], "priceMinor" | "currency" | "kind" | "termCount" | "termUnit" | "packClasses" | "taxes">;
+
+/** What a price is for: "every month", "for 10 classes", "paid once", or nothing. */
+function pricePeriod(m: PricedMembership): string {
+  if (m.kind === "recurring" && m.termCount !== null && m.termUnit !== null) return `every ${plural(m.termCount, m.termUnit)}`;
+  if (m.kind === "pack" && m.packClasses !== null) return `for ${m.packClasses === 1 ? "1 class" : `${String(m.packClasses)} classes`}`;
+  if (m.kind === "one_time") return "paid once";
+  return "";
+}
+
+/** The price in two parts, for the business's own page, which shows the amount large (Q3): "$45.00" and "every month, plus
+ *  GST 5%"; "Free" and nothing. Joined, they are `membershipPriceWords`. */
+export function membershipPriceParts(m: PricedMembership, taxIncluded: boolean): { amount: string; per: string } {
+  if (m.priceMinor === 0) return { amount: "Free", per: "" };
   const tax = membershipTaxWords(m.taxes, taxIncluded);
-  if (m.kind === "recurring" && m.termCount !== null && m.termUnit !== null) return `${price} every ${plural(m.termCount, m.termUnit)}${tax}`;
-  if (m.kind === "pack" && m.packClasses !== null) return `${price} for ${m.packClasses === 1 ? "1 class" : `${String(m.packClasses)} classes`}${tax}`;
-  if (m.kind === "one_time") return `${price}, paid once${tax}`;
-  return `${price}${tax}`;
+  const period = pricePeriod(m);
+  return { amount: formatMinor(m.priceMinor, m.currency), per: period === "" ? tax.replace(/^, /, "") : `${period}${tax}` };
+}
+
+/** The price as the agreement's Price line says it; the business's own page says it the same (Q1). */
+export function membershipPriceWords(m: PricedMembership, taxIncluded: boolean): string {
+  const { amount, per } = membershipPriceParts(m, taxIncluded);
+  if (per === "") return amount;
+  // "every month" and "for 10 classes" follow the amount; "paid once", and a tax on a price with no period, follow a comma.
+  return m.kind === "one_time" || pricePeriod(m) === "" ? `${amount}, ${per}` : `${amount} ${per}`;
 }
 
 /** A renewing membership in one line, for the Terminal's card agreement (18d-vi-c). */

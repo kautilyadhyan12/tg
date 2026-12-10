@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { walksAfter } from "../walk/afterMerge.mjs";
 import { expectedPictures, holdingTheCode, isWalkPicture, withoutTheCode } from "../walk/walk.mjs";
 
 // The iPhone walk (ROADMAP Stage 5 41b-i): GitHub's Mac signs a made-up walker in on four pretend iPhones and pictures every
@@ -133,6 +134,17 @@ describe("a screen the walk did not reach is named, never pictured under its nam
     expect(expected).toEqual(expect.arrayContaining(["10-setup-goal-answered", "14-setup-health-answered", "17-setup-finished"]));
     // Asked only when the app asks: never missed when absent.
     expect(expected).not.toContain("19-notifications-ask");
+    // The weight's keypad inside Log measurements' box, with Done over it, and once Done has put it away (41b-ii).
+    expect(expected).toEqual(expect.arrayContaining(["62-me-body-keypad", "62-me-body-keypad-closed"]));
+  });
+
+  // Kd, 2026-12-10: the walk visits and pictures, and does none of the member's tasks; Log measurements is opened and left.
+  it("opens Log measurements and pictures its weight's keypad, saving nothing, last of its part", () => {
+    const steps = code(text("apps", "mobile", "walk", "flows", "screens", "61-me-pages.yaml"));
+    const keypad = steps.slice(steps.indexOf('- tapOn: "Log measurements"'));
+    expect(keypad).not.toMatch(/Save|inputText/);
+    expect(keypad).toContain('- tapOn: "Close the keyboard"');
+    expect(steps.indexOf('- tapOn: "Log measurements"')).toBeGreaterThan(steps.indexOf("65-me-settings"));
   });
 
   // Round one, H1: a tab still loading draws neither the page's button nor the word it is said to cover, so "a word is
@@ -230,9 +242,9 @@ describe("what the walk keeps and talks to", () => {
     expect(walkJob).toContain("include: ${{ fromJSON(needs.iphone.outputs.iphones) }}");
     // Three Macs at a time: the account has five, and every other folder's iPhone check needs one.
     expect(walkJob).toContain("      fail-fast: false\n      max-parallel: 3\n");
-    // Only the Duo is owed (41b-ii): walked and pictured, named as owed, its red not the run's.
+    // Only the Duo is owed (41b-iii, Kd 2026-12-10): walked and pictured, named as owed, its red not the run's.
     expect(iphones.filter((iphone) => iphone.owed !== "").map((iphone) => iphone.key)).toEqual(["duo"]);
-    expect(iphones.find((iphone) => iphone.key === "duo")?.owed.startsWith("41b-ii: ")).toBe(true);
+    expect(iphones.find((iphone) => iphone.key === "duo")?.owed.startsWith("41b-iii: ")).toBe(true);
     expect(workflow).toContain("continue-on-error: ${{ matrix.owed != '' }}");
     expect(workflow).toContain("${{ matrix.owed != '' && ' (owed)' || '' }}");
     expect(code(workflow)).toContain(
@@ -242,10 +254,51 @@ describe("what the walk keeps and talks to", () => {
     expect(walkJob).toContain("- name: the walk\n        if: env.LINE != 'true'\n        timeout-minutes: ${{ matrix.owed != '' && 25 || 40 }}\n");
   });
 
-  it("walks when asked and at the merge, never at every push, while the built app's checks run at every phone change", () => {
-    expect(walkJob).toMatch(/^ {4}if: github\.event_name != 'pull_request'$/m);
+  // Kd, 2026-12-10 (41b-ii): the walk when asked, and at every merge to master but an iPhone job's (its branch's name starts
+  // with 41), which walked on its branch before its merge. The merges are this repository's own (git log origin/master).
+  it.each([
+    ["push", "Merge pull request #780 from kautilyadhyan12/41b-i", false],
+    ["push", "Merge pull request #776 from kautilyadhyan12/41a\n\n41a: The iPhone app builds and opens", false],
+    ["push", "Merge pull request #783 from kautilyadhyan12/hip-thrusts-sit-up", true],
+    ["push", "Merge pull request #779 from kautilyadhyan12/overhead-presses", true],
+    ["push", "Merge pull request #778 from kautilyadhyan12/business-prices-plan", true],
+    ["push", "Merge pull request #777 from kautilyadhyan12/q2-business-logo\n\nq2: the business's logo", true],
+    ["push", "Merge pull request #12 from kautilyadhyan12/4-week-plan", true],
+    ["push", "Merge pull request #900 from somebody-else/41b-ii", true],
+    ["push", "41b-ii: a commit of the job's own, not a merge", true],
+    ["workflow_dispatch", "", true],
+    ["pull_request", "Merge pull request #780 from kautilyadhyan12/41b-i", false],
+    ["pull_request", "Merge pull request #783 from kautilyadhyan12/hip-thrusts-sit-up", false],
+  ])("%s %j: the walk comes after, %s", (event, message, walks) => {
+    expect(walksAfter(event, message, "kautilyadhyan12")).toBe(walks);
+  });
+
+  it("walks as afterMerge says, the pushed message handed over as words, while the built app's checks run at every phone change", () => {
+    expect(walkJob).toMatch(/^ {4}if: needs\.iphone\.outputs\.walk == 'true'$/m);
+    expect(code(workflow)).toContain("walk: ${{ steps.after.outputs.go }}");
+    expect(code(workflow).match(/^ {8}if: steps\.after\.outputs\.go == 'true'$/gm)).toHaveLength(2);
+    expect(code(workflow)).toContain(
+      "        id: after\n        env:\n          EVENT: ${{ github.event_name }}\n          MESSAGE: ${{ github.event.head_commit.message }}\n          OWNER: ${{ github.repository_owner }}\n        run: node apps/mobile/walk/afterMerge.mjs\n",
+    );
+    // A message is somebody's words: an env's value and the queue's name, never pasted into a script.
+    expect(code(workflow).match(/github\.event\.head_commit\.message/g)).toHaveLength(2);
+    expect(code(workflow).split("\n").filter((line) => line.includes("head_commit") && /^\s*(run:|- run:)/.test(line))).toEqual([]);
     expect(code(workflow)).toContain("CHECKS: ${{ github.event_name != 'workflow_dispatch' || inputs.what == 'everything' }}");
     expect(code(workflow).match(/^ {8}if: env\.CHECKS == 'true'$/gm)).toHaveLength(5);
+  });
+
+  // Round one's H1: an iPhone job's merge walks nothing, so it must never stop another merge's walk still going on master;
+  // every other start keeps replacing an older one of its kind, whose walk the newer one covers.
+  it("an iPhone job's merge to master runs in a queue of its own, by its commit; every other start in its kind's", () => {
+    expect(code(workflow)).toContain(
+      "concurrency:\n  group: iphone-${{ github.event.pull_request.number || (github.event_name == 'push' && contains(github.event.head_commit.message, format(' from {0}/41', github.repository_owner)) && github.sha) || github.ref }}-${{ inputs.what || 'check' }}\n  cancel-in-progress: true\n",
+    );
+    // The queue's own test of a merge agrees with afterMerge's wherever afterMerge skips the walk: GitHub's merge line
+    // holds " from <owner>/41".
+    for (const message of ["Merge pull request #780 from kautilyadhyan12/41b-i", "Merge pull request #776 from kautilyadhyan12/41a\n\n41a: The iPhone app builds and opens"]) {
+      expect(walksAfter("push", message, "kautilyadhyan12")).toBe(false);
+      expect(message.includes(" from kautilyadhyan12/41")).toBe(true);
+    }
   });
 
   it("runs the screens after setup as parts of their own, in order, each from the tabs, carrying on past one that fails", () => {

@@ -1,0 +1,545 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { ArrowDown, ArrowLeft, ArrowUp, Check, Eye, EyeOff, Loader2, Pencil } from 'lucide-react';
+import { GYM_PAGE_PART_WORDS } from '@app/shared';
+import { orgService } from '../../api/orgsApi';
+import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
+import { Question } from '../../components/console/ConsoleBoxes';
+import { GymPageView } from '../GymPublicPage';
+import { embedCode, gymPageUrl } from '../gymPublicView';
+import { ColourPicker, LookPicker, LookSwitch, ScreenSwitch } from './GymPageLook';
+import {
+  AboutControls,
+  ContactControls,
+  FacilityControls,
+  HeadlineControls,
+  HoursNote,
+  LinkRow,
+  LogoControls,
+  MembershipControls,
+  PhotoControls,
+  TopNote,
+} from './GymPageParts';
+import { consoleIsReadOnly, readOnlyNote } from './billingView';
+import { pageSuggestions } from './pageWords';
+import { useConsoleOrg } from './useConsoleOrg';
+import { useGymPageDraft } from './useGymPageDraft';
+import { useLeaveGuard } from './useLeaveGuard';
+import { askDraft, hiddenParts, hidePart, movePart, previewPage, showPart } from './gymPageView';
+
+// YOUR WEBSITE (ROADMAP Stage 2 item 29, Q3; spec Part 3 §16.11): the business's own website, built full screen, one
+// question at a time, with the real website building beside the questions (Kd, 2026-12-09: "like chatgpt ... it asks the
+// business one question at a time and the site builds beside it ... at the end here is your website ... press any part to
+// change it"). Every question can be skipped, and each part has its own photos (Kd, 2026-12-09). Then, and every time
+// after, the website is shown whole: pressing a part opens its own box in the side panel, where it also moves up or down
+// or is hidden. Nothing is online until Publish; Save changes and Take offline after. Only the owner changes it (the
+// server's `org.manage`); other staff who keep leads see it and copy its link.
+
+const QUESTIONS = [
+  { key: 'headline', part: 'top', title: 'Your headline', line: 'The big words at the top of your website. Pick an idea and change it as you like.', fields: ['headline'] },
+  { key: 'logo', part: 'top', title: 'Your logo', line: 'It goes in the bar at the top of your website. No logo? Skip this, and your name is shown there.', fields: ['logo'] },
+  { key: 'main', part: 'top', title: 'The big photo at the top', line: 'The first photo people see. No photo? Skip this.', fields: ['photos'] },
+  { key: 'about', part: 'about', title: 'About us', line: 'A few lines about your business, and up to 3 photos. Pick an idea and change it as you like.', fields: ['about', 'photos'] },
+  { key: 'memberships', part: 'memberships', title: 'Your memberships', line: 'Each one you tick shows with a button to join or book a trial. Add up to 3 photos too.', fields: ['memberships', 'photos'] },
+  { key: 'facilities', part: 'facilities', title: 'Your facilities', line: 'What people will find when they visit, with up to 3 photos.', fields: ['facilities', 'ownFacilities', 'photos'] },
+  { key: 'look', part: 'top', title: 'Pick a look', line: 'How your website looks, and its colour. You can change both at any time.', fields: ['look', 'colour'] },
+];
+
+/** The console's own menu and bars, covered while the website is built full screen: nothing behind it can be pressed. */
+const CONSOLE_FRAME = '.c-rail, .c-topbar, .c-pagebar, .c-tabbar';
+
+export default function ConsoleGymPage() {
+  const { orgSlug } = useParams();
+  const { loading, error, org, notFound, reload } = useConsoleOrg(orgSlug);
+  if (loading) {
+    return (
+      <div className="c-page">
+        <ConsoleLoading label="Loading your website…" newLook />
+      </div>
+    );
+  }
+  if (error !== null) {
+    return (
+      <div className="c-page">
+        <ConsoleFailed message={error} onRetry={reload} newLook />
+      </div>
+    );
+  }
+  if (notFound) {
+    return (
+      <div className="c-page">
+        <section className="c-card p-5 md:p-6 flex flex-col gap-3">
+          <p className="c-s15 c-t2">We couldn&apos;t find an organisation you run at this address.</p>
+          <Link to="/console" className="c-s15 c-w6 c-lk self-start">
+            Your organisations
+          </Link>
+        </section>
+      </div>
+    );
+  }
+  return <Website key={org.id} org={org} />;
+}
+
+/** The whole window for the website: the console's menu and bars stay covered and the page behind does not scroll. */
+function useWholeWindow(ref) {
+  useEffect(() => {
+    const own = ref.current;
+    const frame = own?.closest('.c-console')?.querySelectorAll(CONSOLE_FRAME) ?? [];
+    const covered = [...frame].filter((el) => !el.contains(own) && !el.inert);
+    for (const el of covered) el.inert = true;
+    const root = document.documentElement;
+    const scroll = root.style.overflow;
+    root.style.overflow = 'hidden';
+    return () => {
+      for (const el of covered) el.inert = false;
+      root.style.overflow = scroll;
+    };
+  }, [ref]);
+}
+
+function Website({ org }) {
+  const readOnly = consoleIsReadOnly(org);
+  const ideas = useMemo(() => pageSuggestions(org), [org]);
+  const g = useGymPageDraft(org.id);
+  const { page, draft } = g;
+  const mayChange = page?.mayChange === true && !readOnly;
+  const off = g.busy || g.preparing || g.preparingLogo || !mayChange;
+
+  /** `welcome`, `ask` (the questions) or `site` (the whole website); a website never saved starts with the questions. */
+  const [chosen, setChosen] = useState(null);
+  const stage = chosen ?? (page === null ? null : page.setUp === false && mayChange ? 'welcome' : 'site');
+  const [step, setStep] = useState(0);
+  /** What each question changes, put back as it was when the question began if it is skipped. */
+  const [began, setBegan] = useState(null);
+  /** The part pressed on the website, whose box is open in the side panel, or null. */
+  const [part, setPart] = useState(null);
+  const [firstTime, setFirstTime] = useState(false);
+  const [offline, setOffline] = useState(false);
+
+  const shellRef = useRef(null);
+  const viewRef = useRef(null);
+  useWholeWindow(shellRef);
+
+  // Leaving with changes not saved asks first, in the middle of the window.
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const [leaving, setLeaving] = useState(null);
+  const ask = useCallback((to) => setLeaving({ go: typeof to === 'function' ? to : null, to: typeof to === 'string' ? to : null }), []);
+  useLeaveGuard(mayChange && g.changed, ask, pathname);
+
+  /** Phone or Computer, on a screen wide enough to draw a computer's website; a phone's screen draws the phone's. */
+  const [wide] = useState(() => typeof window === 'undefined' || window.innerWidth >= 900);
+  const [size, setSize] = useState(wide ? 'computer' : 'phone');
+
+  /** The business's opening hours, which the website shows and Settings holds. */
+  const [hours, setHours] = useState({ value: null, failed: false });
+  useEffect(() => {
+    let gone = false;
+    orgService.getHours(org.id).then(
+      (res) => {
+        if (!gone) setHours({ value: res.data.hours, failed: false });
+      },
+      () => {
+        if (!gone) setHours({ value: null, failed: true });
+      },
+    );
+    return () => {
+      gone = true;
+    };
+  }, [org.id]);
+
+  const question = stage === 'ask' ? QUESTIONS[step] : null;
+  /** The part the website shows lit: the one the question is about, or the one whose box is open. */
+  const lit = question !== null ? question.part : stage === 'site' ? part : null;
+
+  // Where the person looks. On a wide screen the website, beside the panel, scrolls by itself to the part asked about or
+  // open, so its change is seen as it is made. On a phone the panel sits over the website: a part pressed brings its box
+  // into sight, and Done goes back down to the part, to see the change.
+  const lastPart = useRef(null);
+  useEffect(() => {
+    const view = viewRef.current;
+    const body = view?.parentElement ?? null;
+    const was = lastPart.current;
+    lastPart.current = part;
+    if (view === null || body === null) return;
+    const partEl = (name) => (name === null || name === 'top' ? null : view.querySelector(`[data-part="${name}"]`));
+    const below = (el, scroller) => el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    if (getComputedStyle(view).overflowY !== 'visible') {
+      if (lit === null) return;
+      const target = partEl(lit);
+      view.scrollTo?.({ top: target === null ? 0 : Math.max(0, below(target, view) - 16), behavior: 'smooth' });
+    } else if (stage === 'site' && part !== null) {
+      body.scrollTo?.({ top: 0, behavior: 'smooth' });
+    } else if (stage === 'site' && was !== null) {
+      body.scrollTo?.({ top: Math.max(0, below(partEl(was) ?? view, body) - 12), behavior: 'smooth' });
+    }
+  }, [lit, stage, part]);
+
+  const origin = typeof window === 'undefined' ? '' : window.location.origin;
+  const link = page === null ? '' : gymPageUrl(origin, page.slug);
+  const code = page === null ? '' : embedCode(origin, page.slug, org.name ?? '');
+
+  // A question opens with its suggestion in place where there is nothing yet; Skip puts back the draft from before it.
+  // `base`: the draft it opens on, the one a Skip has just put back included (this render's `g.draft` is from before it).
+  const goStep = (next, base = g.draft) => {
+    setBegan({ step: next, draft: base });
+    const filled = askDraft(QUESTIONS[next].key, base, page, org);
+    if (filled !== base) g.edit(filled);
+    setStep(next);
+  };
+  const begin = () => {
+    setChosen('ask');
+    goStep(0);
+  };
+  const finish = () => {
+    setChosen('site');
+    setFirstTime(true);
+    setPart(null);
+  };
+  const forward = (base = g.draft) => (step === QUESTIONS.length - 1 ? finish() : goStep(step + 1, base));
+  const skip = () => {
+    const was = began !== null && began.step === step ? began.draft : g.draft;
+    const kept = Object.fromEntries(question.fields.map((field) => [field, was[field]]));
+    // A photo skipped is only this question's: the other places' photos stay as they are now.
+    if (question.fields.includes('photos')) {
+      const place = question.key === 'main' ? 'main' : question.part;
+      kept.photos = [...g.draft.photos.filter((p) => p.place !== place), ...was.photos.filter((p) => p.place === place)];
+    }
+    const back = { ...g.draft, ...kept };
+    g.edit(back);
+    forward(back);
+  };
+
+  const controls = {
+    headline: <HeadlineControls g={g} off={off} ideas={ideas.headlines} />,
+    logo: <LogoControls g={g} gym={org} off={off} mayChange={mayChange} />,
+    main: <PhotoControls g={g} off={off} mayChange={mayChange} place="main" />,
+    about: (
+      <>
+        <AboutControls g={g} off={off} ideas={ideas.about} />
+        <PhotoControls g={g} off={off} mayChange={mayChange} place="about" />
+      </>
+    ),
+    memberships: (
+      <>
+        <MembershipControls g={g} gym={org} off={off} guard={g.changed} />
+        <PhotoControls g={g} off={off} mayChange={mayChange} place="memberships" />
+      </>
+    ),
+    facilities: (
+      <>
+        <FacilityControls g={g} off={off} mayChange={mayChange} />
+        <PhotoControls g={g} off={off} mayChange={mayChange} place="facilities" />
+      </>
+    ),
+    look: (
+      <div className="flex flex-col gap-5">
+        <div className="c-field">
+          <span className="c-label">Look</span>
+          <LookPicker value={draft.look} colour={draft.colour} disabled={off} onChange={(look) => g.edit({ ...draft, look })} />
+        </div>
+        <div className="c-field">
+          <span className="c-label">Colour</span>
+          <span className="c-hint">Used for your buttons and highlights.</span>
+          <ColourPicker value={draft.colour} look={draft.look} disabled={off} onChange={(colour) => g.edit({ ...draft, colour })} />
+        </div>
+      </div>
+    ),
+  };
+
+  /** A part's own box, when it is pressed on the website. */
+  const partControls = {
+    top: (
+      <>
+        <HeadlineControls g={g} off={off} ideas={ideas.headlines} />
+        <PhotoControls g={g} off={off} mayChange={mayChange} place="main" />
+        <LogoControls g={g} gym={org} off={off} mayChange={mayChange} />
+        <TopNote gym={org} guard={g.changed} />
+      </>
+    ),
+    about: controls.about,
+    memberships: controls.memberships,
+    facilities: controls.facilities,
+    hours: <HoursNote gym={org} guard={g.changed} />,
+    contact: <ContactControls code={code} />,
+  };
+  const partTitle = (name) => (name === 'top' ? 'The top of your website' : name === 'contact' ? 'Get in touch' : GYM_PAGE_PART_WORDS[name]);
+
+  /** Each part of the website in its own frame: lit while it is asked about or open, and pressed to change it. */
+  const framed = (name, node) => (
+    <div className={`c-wb-part${lit === name ? ' c-wb-part-on' : ''}`} data-part={name}>
+      {node}
+      {mayChange && stage === 'site' ? (
+        <button type="button" className="c-wb-hit" aria-label={`Change ${partTitle(name).toLowerCase()}`} onClick={() => setPart(name)}>
+          <span className="c-wb-chip">
+            <Pencil aria-hidden="true" className="w-4 h-4" /> Change
+          </span>
+        </button>
+      ) : null}
+    </div>
+  );
+  const editor = { top: (node) => framed('top', node), part: (name, node) => framed(name, node), contact: (node) => framed('contact', node) };
+
+  let panel;
+  let foot = null;
+  if (g.loadError !== null) {
+    panel = <p className="c-s15 c-t2">{g.loadError}</p>;
+  } else if (page === null) {
+    panel = (
+      <p className="c-s15 c-t2 flex items-center gap-2">
+        <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> Loading…
+      </p>
+    );
+  } else if (stage === 'welcome') {
+    panel = (
+      <div className="flex flex-col gap-4" data-testid="page-setup">
+        <h1 className="c-h1">Let&apos;s build your website</h1>
+        <p className="c-sub">
+          Answer a few short questions. Your website changes as you answer, and nobody sees it until you press Publish. Every question can be
+          skipped.
+        </p>
+        <div className="flex flex-wrap gap-3 pt-2">
+          <button type="button" onClick={begin} className="c-btn c-btn-p c-btn-lg">
+            Start
+          </button>
+          <button type="button" onClick={() => setChosen('site')} className="c-btn c-btn-s c-btn-lg">
+            Skip the questions
+          </button>
+        </div>
+      </div>
+    );
+  } else if (stage === 'ask') {
+    panel = (
+      <div className="flex flex-col gap-5" data-testid="page-setup" aria-label={`Question ${step + 1} of ${QUESTIONS.length}`} role="group">
+        <div className="flex flex-col gap-2">
+          <p className="c-eyebrow">
+            Question {step + 1} of {QUESTIONS.length}
+          </p>
+          <div className="c-wb-progress" aria-hidden="true">
+            <span style={{ width: `${((step + 1) / QUESTIONS.length) * 100}%` }} />
+          </div>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <h1 className="c-h1">{question.title}</h1>
+          <p className="c-sub">{question.line}</p>
+        </div>
+        {controls[question.key]}
+      </div>
+    );
+    foot = (
+      <div className="c-wb-foot">
+        {step > 0 ? (
+          <button type="button" onClick={() => goStep(step - 1)} className="c-btn c-btn-s c-btn-lg">
+            Back
+          </button>
+        ) : null}
+        <button type="button" onClick={skip} className="c-btn c-btn-s c-btn-lg">
+          Skip
+        </button>
+        <button type="button" onClick={() => forward()} disabled={g.preparing || g.preparingLogo} className="c-btn c-btn-p c-btn-lg ml-auto">
+          {step === QUESTIONS.length - 1 ? 'See my website' : 'Next'}
+        </button>
+      </div>
+    );
+  } else if (part !== null && mayChange) {
+    const at = draft.parts.indexOf(part);
+    const title = partTitle(part);
+    panel = (
+      <div className="flex flex-col gap-5" role="group" aria-label={`Change ${title.toLowerCase()}`}>
+        {/* The way back stays at the top of the panel while a long box scrolls (Kd, 2026-12-10: "there is no option to go back"). */}
+        <div className="c-wb-partbar">
+          <button type="button" onClick={() => setPart(null)} className="c-btn c-btn-s c-btn-sm">
+            <ArrowLeft aria-hidden="true" className="w-4 h-4" /> All of your website
+          </button>
+        </div>
+        <h1 className="c-h1">{title}</h1>
+        {partControls[part]}
+        {at >= 0 ? (
+          <div className="c-field">
+            <span className="c-label">Where it is</span>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={off || at <= 0} onClick={() => g.edit(movePart(draft, part, -1))} className="c-btn c-btn-s c-btn-sm">
+                <ArrowUp aria-hidden="true" className="w-4 h-4" /> Move up
+              </button>
+              <button type="button" disabled={off || at >= draft.parts.length - 1} onClick={() => g.edit(movePart(draft, part, 1))} className="c-btn c-btn-s c-btn-sm">
+                <ArrowDown aria-hidden="true" className="w-4 h-4" /> Move down
+              </button>
+              <button
+                type="button"
+                disabled={off}
+                onClick={() => {
+                  g.edit(hidePart(draft, part));
+                  setPart(null);
+                }}
+                className="c-btn c-btn-s c-btn-sm"
+              >
+                <EyeOff aria-hidden="true" className="w-4 h-4" /> Hide this part
+              </button>
+            </div>
+            <span className="c-hint">A hidden part and its photos are not shown to visitors. You can show it again here, under Hidden parts.</span>
+          </div>
+        ) : null}
+        <button type="button" onClick={() => setPart(null)} className="c-btn c-btn-p c-btn-sm self-start">
+          <Check aria-hidden="true" className="w-4 h-4" /> Done
+        </button>
+      </div>
+    );
+    foot = <PublishBar g={g} off={off} onOffline={() => setOffline(true)} />;
+  } else {
+    const hidden = hiddenParts(draft);
+    panel = (
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="c-h1">{firstTime ? 'Here is your website' : 'Your website'}</h1>
+          <p className="c-sub">
+            {mayChange ? 'Press any part of your website to change it.' : page.mayChange ? readOnlyNote(org.orgType) : 'Only the owner can change your website. You can copy its link.'}
+          </p>
+        </div>
+        <LinkRow link={link} shown={page.shown} />
+        {/* The contact form's code, for everyone who opens Your website; the owner also finds it in Get in touch's box. */}
+        {!mayChange ? <ContactControls code={code} /> : null}
+        {mayChange ? (
+          <div className="c-field">
+            <span className="c-label">Look</span>
+            <LookSwitch value={draft.look} disabled={off} onChange={(look) => g.edit({ ...draft, look })} />
+            <span className="c-label pt-2">Colour</span>
+            <ColourPicker value={draft.colour} look={draft.look} disabled={off} onChange={(colour) => g.edit({ ...draft, colour })} />
+          </div>
+        ) : null}
+        {mayChange && hidden.length > 0 ? (
+          <div className="c-field">
+            <span className="c-label">Hidden parts</span>
+            <ul className="flex flex-col gap-2">
+              {hidden.map((name) => (
+                <li key={name} className="flex flex-wrap items-center gap-3">
+                  <span className="c-s15 c-w5 c-t1 mr-auto">{GYM_PAGE_PART_WORDS[name]}</span>
+                  <button type="button" disabled={off} onClick={() => g.edit(showPart(draft, name))} aria-label={`Show ${GYM_PAGE_PART_WORDS[name]}`} className="c-btn c-btn-s c-btn-sm">
+                    <Eye aria-hidden="true" className="w-4 h-4" /> Show
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        {hours.failed ? <p className="c-s14 c-t2">Your opening hours could not be loaded, so they are left out here.</p> : null}
+        {mayChange ? (
+          <button type="button" onClick={begin} disabled={off} className="c-btn c-btn-s c-btn-sm self-start">
+            Answer the questions again
+          </button>
+        ) : null}
+      </div>
+    );
+    if (mayChange) foot = <PublishBar g={g} off={off} onOffline={() => setOffline(true)} />;
+  }
+
+  const shown = page === null ? null : previewPage(draft, page, org, hours.value);
+
+  return (
+    <div ref={shellRef} className="c-wb" data-testid="website-builder">
+      <header className="c-wb-bar">
+        <Link to={`/console/${org.slug}`} className="c-btn c-btn-s c-btn-sm">
+          <ArrowLeft aria-hidden="true" className="w-4 h-4" /> Console
+        </Link>
+        <span className="c-s16 c-w6 c-t1 c-ell">Your website</span>
+        {page !== null ? <span className={page.shown ? 'c-tag c-tag-good' : 'c-tag c-tag-plain'}>{page.shown ? 'Live' : 'Not published'}</span> : null}
+        {wide && page !== null ? (
+          <span className="ml-auto">
+            <ScreenSwitch value={size} onChange={setSize} />
+          </span>
+        ) : null}
+      </header>
+      <div className="c-wb-body">
+        <aside className="c-wb-panel" aria-label="Build your website">
+          <div className="c-wb-scroll">{panel}</div>
+        </aside>
+        <div ref={viewRef} className="c-wb-view">
+          {shown !== null ? (
+            <div className="c-pged-frame" data-testid="page-frame" data-size={size}>
+              <GymPageView page={shown} photos={g.photos} logoSrc={g.logoSrc} send={null} preview editor={editor} />
+            </div>
+          ) : null}
+        </div>
+        {/* Next or Publish, always in sight: under the panel on a wide screen, along the foot of the window on a phone. */}
+        {foot}
+      </div>
+      {offline ? (
+        <Question
+          title="Take your website offline?"
+          confirmLabel="Take offline"
+          cancelLabel="Keep it live"
+          busy={g.busy}
+          onConfirm={async () => {
+            await g.save(false);
+            setOffline(false);
+          }}
+          onCancel={() => setOffline(false)}
+        >
+          <p className="c-s15 c-t2">Anyone who opens its link is told the page isn&apos;t available. Your website stays here, ready to publish again.</p>
+        </Question>
+      ) : null}
+      {leaving !== null ? (
+        <Question
+          title="Leave your website?"
+          confirmLabel="Leave without saving"
+          cancelLabel="Stay here"
+          onConfirm={() => {
+            setLeaving(null);
+            if (leaving.go !== null) leaving.go();
+            else navigate(leaving.to);
+          }}
+          onCancel={() => setLeaving(null)}
+        >
+          <p className="c-s15 c-t2">Your changes to your website are not saved. If you leave now, they will be lost.</p>
+        </Question>
+      ) : null}
+    </div>
+  );
+}
+
+/** Publish, Save changes and Take offline, at the foot of the side panel, with a line saying where the website stands. */
+function PublishBar({ g, off, onOffline }) {
+  const { page } = g;
+  const live = page.shown;
+  const status =
+    g.error ??
+    g.done ??
+    (live
+      ? g.changed
+        ? 'Not saved yet. Press Save changes to put them on your website.'
+        : 'Your website is live.'
+      : g.changed
+        ? 'Not published yet. Press Publish to put your website online.'
+        : 'Not published yet. Press Publish to put it online.');
+  return (
+    <div className="c-wb-foot">
+      <p
+        className="c-s14 c-w5 w-full"
+        role={g.error !== null ? 'alert' : 'status'}
+        style={{ color: g.error !== null ? 'var(--bad)' : g.done !== null ? 'var(--good)' : 'var(--t2)' }}
+      >
+        {status}
+      </p>
+      {g.changed ? (
+        <button type="button" onClick={() => g.cancel()} disabled={g.busy || g.preparing} className="c-btn c-btn-s">
+          Cancel changes
+        </button>
+      ) : null}
+      {live && !g.changed ? (
+        <button type="button" onClick={onOffline} disabled={off} className="c-btn c-btn-s">
+          Take offline
+        </button>
+      ) : null}
+      {!live && g.changed ? (
+        <button type="button" onClick={() => void g.save(false)} disabled={off} className="c-btn c-btn-s">
+          Save for later
+        </button>
+      ) : null}
+      {!live || g.changed ? (
+        <button type="button" onClick={() => void g.save(true)} disabled={off} className="c-btn c-btn-p c-btn-lg ml-auto">
+          {g.busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
+          {live ? 'Save changes' : 'Publish'}
+        </button>
+      ) : null}
+    </div>
+  );
+}

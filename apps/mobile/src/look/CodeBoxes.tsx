@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
 import { colours, shadows } from "./colours";
+import { useDoneBar } from "./DoneBar";
 import { MOST_TEXT_GROWTH } from "./sizing";
 import { fonts, Txt } from "./Txt";
 
@@ -22,6 +23,9 @@ export function CodeBoxes({ label, value, onChange, length, onDone }: CodeBoxesP
   const [on, setOn] = useState(false);
   const digits = Array.from({ length }, (_, at) => value[at] ?? "");
   const next = Math.min(value.length, length - 1);
+  // On an iPhone, Done is the only way to put the keypad away and reach Use a different email: it sends a whole code
+  // only, and otherwise just closes the keypad, never a telling-off for a code not yet typed (41b-ii's round one, L1).
+  const done = useDoneBar("number-pad", false, value.length === length ? onDone : undefined);
   return (
     <View style={styles.row}>
       {digits.map((digit, at) => (
@@ -49,7 +53,9 @@ export function CodeBoxes({ label, value, onChange, length, onDone }: CodeBoxesP
           setOn(false);
         }}
         style={styles.input}
+        {...done.input}
       />
+      {done.bar}
     </View>
   );
 }

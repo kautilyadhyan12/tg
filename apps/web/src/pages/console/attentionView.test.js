@@ -58,7 +58,7 @@ describe('the bell: a line only for what the server sent and what waits', () => 
       [{ appCancels: { count: 1 } }, { key: 'app-cancels', tone: 'plain', note: 'Last 30 days', to: '/console/iron-house#app-cancels' }],
       [{ newLeads: { count: 5 } }, { key: 'new-leads', tone: 'plain', title: '5 new leads', note: 'Not contacted yet', to: '/console/iron-house/leads?status=new' }],
       [{ newLeads: { count: 1 } }, { title: '1 new lead' }],
-      [{ wantToJoin: { count: 3 } }, { key: 'want-to-join', tone: 'warn', title: '3 people want to join', note: 'From your page', button: 'View', to: '/console/iron-house/leads?chip=wants' }],
+      [{ wantToJoin: { count: 3 } }, { key: 'want-to-join', tone: 'warn', title: '3 people want to join', note: 'From your website', button: 'View', to: '/console/iron-house/leads?chip=wants' }],
       [{ wantToJoin: { count: 1 } }, { title: '1 person wants to join', count: 1 }],
       [{ wantToJoin: { count: 1200 } }, { title: '1,200 people want to join' }],
     ];

@@ -351,7 +351,7 @@ d("a business's logo on its page (real Postgres, real disk)", () => {
       expect((await get(publicLogoUrl(gym.org.slug, first.id))).statusCode).toBe(404);
       const old = await get(staffLogoUrl(gym.org.id, first.id), owner.cookies);
       expect(old.statusCode).toBe(404);
-      expect(JSON.parse(old.body)).toMatchObject({ error: "logo_not_found", message: "This logo has been changed or removed. Close this panel and open it again." });
+      expect(JSON.parse(old.body)).toMatchObject({ error: "logo_not_found", message: "This logo has been changed or removed. Press Cancel changes and make your change again." });
 
       // A manager sees it, served as a picture and nothing else; a trainer has no Leads gate.
       const seen = await get(staffLogoUrl(gym.org.id, next.id), manager.cookies);

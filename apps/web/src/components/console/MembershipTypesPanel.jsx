@@ -903,7 +903,7 @@ function RowNote({ error, done }) {
  *  who gets this type, while it is open. `note`: what the last press about this type did. */
 // `agreementLine`: which of the business's agreements it is signed with, once it has more than
 // one (18u-ii-a); `agreementTo`: Settings, for whoever may open it there.
-function TypeRow({ type, orgType, taxLine = null, agreementLine = null, agreementTo = null, sell = null, readOnly, busy, formOpen, ties, note = null, onEdit, onArchive, onGive, onUndo }) {
+function TypeRow({ type, orgType, website = 'live', taxLine = null, agreementLine = null, agreementTo = null, sell = null, readOnly, busy, formOpen, ties, note = null, onEdit, onArchive, onGive, onUndo }) {
   const [asking, setAsking] = useState(false);
   // Sold in the app (18k-i): the tag while members can buy it; while Square still has to be set up, why not, and the
   // button to that place for whoever may.
@@ -927,13 +927,13 @@ function TypeRow({ type, orgType, taxLine = null, agreementLine = null, agreemen
                 <span className="c-s14 c-t2">{sold.tag}</span>
               </>
             ) : null}
-            {/* Ticked in Your page (Q1): the page shows it with Join. */}
+            {/* Ticked in Your website (Q1): on it, with Join, only while the website is live and shows Memberships (Q3). */}
             {type.shownOnPage === true && type.archivedAt === null ? (
               <>
                 <span className="c-s14 c-t2" aria-hidden="true">
                   ·
                 </span>
-                <span className="c-s14 c-t2">On your page</span>
+                <span className="c-s14 c-t2">{website === 'live' ? 'On your website' : 'Ticked for your website'}</span>
               </>
             ) : null}
           </p>
@@ -1050,6 +1050,27 @@ function Notes({ error, listError, done }) {
  *  here); the price list without one. */
 /** `typePage`: the address of a type's page, from the Memberships page ({ open, set }), so the browser's Back closes it
  *  as Cancel does; null where there is no address (the tests that draw the panel alone). */
+/** Memberships ticked for the website that visitors do not see (Q3): the website is not published, or hides its Memberships
+ *  part. Says why, with the button to Your website for whoever may change it, and who can for everyone else. */
+const WEBSITE_NOT_SHOWING = {
+  not_published: { line: 'Your website is not published, so visitors don’t see the memberships ticked for it.', ask: 'The owner can publish it in Your website.' },
+  memberships_hidden: {
+    line: 'Memberships is hidden on your website, so visitors don’t see the memberships ticked for it.',
+    ask: 'The owner can show it again in Your website.',
+  },
+};
+
+export function WebsiteNotShowing({ website, ticked, to }) {
+  const why = ticked && Object.hasOwn(WEBSITE_NOT_SHOWING, website) ? WEBSITE_NOT_SHOWING[website] : null;
+  if (why === null) return null;
+  return (
+    <div className="c-callout flex-col items-start mx-4 mb-4 md:mx-6" data-testid="website-not-showing">
+      <p className="c-s15 m-0">{why.line}</p>
+      {to !== null ? <PlaceLink to={to}>Open Your website</PlaceLink> : <p className="c-s14 c-t2 m-0">{why.ask}</p>}
+    </div>
+  );
+}
+
 export default function MembershipTypesPanel({ org, readOnly, openBox = null, onBoxOpened, section = null, typePage = null }) {
   const gymId = org.id;
   const tabsId = useId();
@@ -1340,6 +1361,7 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, on
   // for whoever may change them: its button opens Settings there, at that box.
   const countryTo = placeFor(org.slug, viewerPrivileges(org), 'country');
   const agreementTo = placeFor(org.slug, viewerPrivileges(org), 'agreement');
+  const websiteTo = placeFor(org.slug, viewerPrivileges(org), 'website');
   const canSetCountry = countryTo !== null;
   const details = `${orgWords(org.orgType).itCap} details`;
 
@@ -1429,6 +1451,7 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, on
               <h2 className="c-h2">What you sell</h2>
               {summary ? <span className="c-s14 c-t3">{summary}</span> : null}
             </div>
+            <WebsiteNotShowing website={list.website ?? 'live'} ticked={list.types.some((t) => t.shownOnPage === true)} to={websiteTo} />
             {list.types.length > 0 ? (
               <ul className="c-items px-4 pb-4 md:px-6 md:pb-6">
                 {list.types.map((type) => (
@@ -1436,6 +1459,7 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, on
                     key={type.id}
                     type={type}
                     orgType={org.orgType}
+                    website={list.website ?? 'live'}
                     taxLine={typeTaxLine(type, list)}
                     agreementLine={priceAgreementLine(list, type)}
                     agreementTo={agreementTo}

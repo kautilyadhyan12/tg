@@ -11,6 +11,7 @@ import { PictureTop } from "../../look/PictureTop";
 import { PictureGround } from "../../look/PictureGround";
 import { workoutPictureHeight } from "../../look/sizing";
 import { Sheet } from "../../look/Sheet";
+import { STRIP_THROTTLE, useTopStrip } from "../../look/TopStrip";
 import { fonts, Txt } from "../../look/Txt";
 import { exercisePicture } from "../../library/pictures";
 import { weightParts, type Units } from "../../library/records";
@@ -125,6 +126,7 @@ function SoundPill({ sound }: { sound: SoundSwitch }) {
 
 function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: WorkoutRun; units: Units; sound: SoundSwitch; press: (p: Press) => void; onPutAway: () => void; onDiscard: () => void; keep: CameraKeep }) {
   const insets = useSafeAreaInsets();
+  const clockStrip = useTopStrip();
   const heart: { monitor: Monitor | null; bpm: number | null; bluetooth: BluetoothState } = useHeartNow(true);
   const [asking, setAsking] = useState(false);
   const askEnd = useCallback(() => {
@@ -279,7 +281,7 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
   const offerCamera = inSet && !run.paused && !askingWay(run) && exercise.camera === true && PoseCameraView !== null && (run.cam === undefined || run.cam.left === null);
   return (
     <View style={styles.page}>
-      <ScrollView contentContainerStyle={styles.scroll} bounces={false}>
+      <ScrollView contentContainerStyle={styles.scroll} bounces={false} scrollEventThrottle={STRIP_THROTTLE} onScroll={clockStrip.onScroll}>
         {/* The page's rule too: its own picture whole once it has come (small, it comes first), the clip over it. */}
         {own.picture !== null && ownUri !== null ? (
           <>
@@ -409,6 +411,7 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
           ) : null}
         </View>
       </ScrollView>
+      {clockStrip.strip}
       <View style={[styles.foot, { paddingBottom: insets.bottom + 10 }]}>
         <Button
           label={mainWords(run)}

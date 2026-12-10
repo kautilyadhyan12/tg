@@ -1,0 +1,185 @@
+// The looks and colours of a business's own page (ROADMAP Stage 2 item 29, Q3; spec Part 3 §16.11). Every colour the page
+// draws comes from here, as a CSS variable on the page's root: gymPage.css only names them, so the test that measures this
+// data measures what visitors see. The lists themselves are the server's (`GYM_PAGE_LOOKS`, `GYM_PAGE_COLOURS`).
+import {
+  GYM_PAGE_COLOURS,
+  GYM_PAGE_COLOUR_WORDS,
+  GYM_PAGE_DEFAULT_COLOUR,
+  GYM_PAGE_DEFAULT_LOOK,
+  GYM_PAGE_LOOKS,
+  GYM_PAGE_LOOK_WORDS,
+  GYM_PAGE_PARTS,
+} from '@app/shared';
+
+/** Each colour in two shades: `light` for the three light looks, `dark` for Bold. `fill` is a button's colour and `on` its
+ *  words; `ink` is the colour used for words and icons on the page itself. */
+export const PAGE_COLOURS = {
+  orange: { light: { fill: '#F97316', on: '#000000', ink: '#8A3306' }, dark: { fill: '#FB923C', on: '#0E0E10', ink: '#FB923C' } },
+  red: { light: { fill: '#9C151E', on: '#FFFFFF', ink: '#9C151E' }, dark: { fill: '#F98E8E', on: '#0E0E10', ink: '#F98E8E' } },
+  pink: { light: { fill: '#98154F', on: '#FFFFFF', ink: '#98154F' }, dark: { fill: '#F68AB9', on: '#0E0E10', ink: '#F68AB9' } },
+  purple: { light: { fill: '#6D2AA7', on: '#FFFFFF', ink: '#6D2AA7' }, dark: { fill: '#C59BED', on: '#0E0E10', ink: '#C59BED' } },
+  blue: { light: { fill: '#1A46AE', on: '#FFFFFF', ink: '#1A46AE' }, dark: { fill: '#8BABF6', on: '#0E0E10', ink: '#8BABF6' } },
+  teal: { light: { fill: '#0B5856', on: '#FFFFFF', ink: '#0B5856' }, dark: { fill: '#2DD4BF', on: '#0E0E10', ink: '#2DD4BF' } },
+  green: { light: { fill: '#145A32', on: '#FFFFFF', ink: '#145A32' }, dark: { fill: '#4ADE80', on: '#0E0E10', ink: '#4ADE80' } },
+  yellow: { light: { fill: '#FACC15', on: '#000000', ink: '#654B00' }, dark: { fill: '#FACC15', on: '#0E0E10', ink: '#FACC15' } },
+  black: { light: { fill: '#1C1B19', on: '#FFFFFF', ink: '#1C1B19' }, dark: { fill: '#F2F1ED', on: '#0E0E10', ink: '#F2F1ED' } },
+};
+
+/** Each look's own colours. `bg` the page, `surface` a box on it, `plan` a membership's card, `field` a box to type in, with
+ *  `fieldLine` its edge, `footer` the foot of the page; `ink` and `muted` the words, `bad` what went wrong in a form. */
+export const PAGE_LOOKS = {
+  clean: {
+    shade: 'light',
+    line: 'Light and simple: your words first, your main photo beside them.',
+    bg: '#F7F6F3',
+    surface: '#FFFFFF',
+    plan: '#FFFFFF',
+    field: '#FFFFFF',
+    footer: '#FFFFFF',
+    edge: '#E4E1DA',
+    fieldLine: '#8C877D',
+    ink: '#1A1916',
+    muted: '#4A463F',
+    bad: '#9B1C14',
+    // The plate behind a logo on a dark look, and a box's soft shadow on Calm: never written into the styles.
+    plate: '#FFFFFF',
+    shadow: 'rgba(60, 40, 10, 0.06)',
+  },
+  bold: {
+    shade: 'dark',
+    line: 'A dark page with big capital letters.',
+    bg: '#0E0E10',
+    surface: '#19191C',
+    plan: '#202024',
+    field: '#0E0E10',
+    footer: '#000000',
+    edge: '#2C2C31',
+    fieldLine: '#77737E',
+    ink: '#F4F3EF',
+    muted: '#C2BFB7',
+    bad: '#FF9B8F',
+    // The plate behind a logo on a dark look, and a box's soft shadow on Calm: never written into the styles.
+    plate: '#FFFFFF',
+    shadow: 'rgba(60, 40, 10, 0.06)',
+  },
+  photo: {
+    shade: 'light',
+    line: 'Your main photo across the top, your name over it.',
+    bg: '#FFFFFF',
+    surface: '#F4F3F0',
+    plan: '#F4F3F0',
+    field: '#FFFFFF',
+    footer: '#F4F3F0',
+    edge: '#E2E0DB',
+    fieldLine: '#8C877D',
+    ink: '#17171A',
+    muted: '#46464D',
+    bad: '#9B1C14',
+    // The plate behind a logo on a dark look, and a box's soft shadow on Calm: never written into the styles.
+    plate: '#FFFFFF',
+    shadow: 'rgba(60, 40, 10, 0.06)',
+  },
+  calm: {
+    shade: 'light',
+    line: 'Soft cream with round corners, everything centred.',
+    bg: '#F6EFE4',
+    surface: '#FFFCF7',
+    plan: '#FFFCF7',
+    field: '#FFFFFF',
+    footer: '#FFFCF7',
+    edge: '#E6DCCB',
+    fieldLine: '#8C877D',
+    ink: '#2A231B',
+    muted: '#574C3F',
+    bad: '#9B1C14',
+    // The plate behind a logo on a dark look, and a box's soft shadow on Calm: never written into the styles.
+    plate: '#FFFFFF',
+    shadow: 'rgba(60, 40, 10, 0.06)',
+  },
+};
+
+/** The looks and colours in the order the business picks from, with their names. */
+export const LOOK_CHOICES = GYM_PAGE_LOOKS.map((key) => ({ key, name: GYM_PAGE_LOOK_WORDS[key], line: PAGE_LOOKS[key].line }));
+export const COLOUR_CHOICES = GYM_PAGE_COLOURS.map((key) => ({ key, name: GYM_PAGE_COLOUR_WORDS[key], swatch: PAGE_COLOURS[key].light.fill }));
+
+/** The page's look and colour; one this web does not know yet is the first page's. */
+export function lookOf(page) {
+  return {
+    look: Object.hasOwn(PAGE_LOOKS, page?.look ?? '') ? page.look : GYM_PAGE_DEFAULT_LOOK,
+    colour: Object.hasOwn(PAGE_COLOURS, page?.colour ?? '') ? page.colour : GYM_PAGE_DEFAULT_COLOUR,
+  };
+}
+
+/** The page's parts in the business's order: the ones the list knows, each once; a page never given an order shows every
+ *  part (Q3). */
+export function pageParts(page) {
+  const stored = Array.isArray(page?.parts) ? page.parts : GYM_PAGE_PARTS;
+  return stored.filter((part, i) => GYM_PAGE_PARTS.includes(part) && stored.indexOf(part) === i);
+}
+
+/** The page root's colours, as CSS variables. */
+export function pageColours(look, colour) {
+  const l = PAGE_LOOKS[look] ?? PAGE_LOOKS[GYM_PAGE_DEFAULT_LOOK];
+  const c = (PAGE_COLOURS[colour] ?? PAGE_COLOURS[GYM_PAGE_DEFAULT_COLOUR])[l.shade];
+  return {
+    '--pg-bg': l.bg,
+    '--pg-surface': l.surface,
+    '--pg-plan': l.plan,
+    '--pg-field': l.field,
+    '--pg-footer': l.footer,
+    '--pg-line': l.edge,
+    '--pg-field-line': l.fieldLine,
+    '--pg-ink': l.ink,
+    '--pg-muted': l.muted,
+    '--pg-bad': l.bad,
+    '--pg-fill': c.fill,
+    '--pg-on-fill': c.on,
+    '--pg-accent': c.ink,
+    '--pg-plate': l.plate,
+    '--pg-shadow': l.shadow,
+  };
+}
+
+/** Cloudflare's robot check, drawn to match: dark on Bold, light on the rest. */
+export const robotCheckTheme = (look) => ((PAGE_LOOKS[look] ?? PAGE_LOOKS[GYM_PAGE_DEFAULT_LOOK]).shade === 'dark' ? 'dark' : 'light');
+
+const channel = (c) => {
+  const v = c / 255;
+  return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+};
+const luminance = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => channel(parseInt(hex.slice(i, i + 2), 16)));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+/** WCAG's contrast between two colours, 1 to 21. */
+export function contrast(a, b) {
+  const x = luminance(a);
+  const y = luminance(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+/** Every pair the page draws words with, in every look and colour: `[what, words, behind]`. */
+export function wordPairs() {
+  const out = [];
+  for (const [lookKey, l] of Object.entries(PAGE_LOOKS)) {
+    for (const behind of ['bg', 'surface', 'plan', 'field', 'footer']) {
+      for (const words of ['ink', 'muted']) out.push([`${lookKey}: ${words} on ${behind}`, l[words], l[behind]]);
+    }
+    for (const behind of ['bg', 'surface', 'field']) out.push([`${lookKey}: a form's problem on ${behind}`, l.bad, l[behind]]);
+    for (const [colourKey, colour] of Object.entries(PAGE_COLOURS)) {
+      const c = colour[l.shade];
+      out.push([`${lookKey} ${colourKey}: a button's words`, c.on, c.fill]);
+      for (const behind of ['bg', 'surface', 'plan']) out.push([`${lookKey} ${colourKey}: the colour's words on ${behind}`, c.ink, l[behind]]);
+    }
+  }
+  return out;
+}
+
+/** The edge of every box to type in, against what is inside and around it: `[what, edge, behind]`. */
+export function fieldEdges() {
+  const out = [];
+  for (const [lookKey, l] of Object.entries(PAGE_LOOKS)) {
+    for (const behind of ['field', 'bg', 'surface']) out.push([`${lookKey}: a field's edge on ${behind}`, l.fieldLine, l[behind]]);
+  }
+  return out;
+}

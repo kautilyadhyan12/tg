@@ -35,6 +35,7 @@ import ConsoleMembersReview from './pages/console/MembersReview';
 import ConsoleMembersDuplicates from './pages/console/MembersDuplicates';
 import ConsoleMembersSentMessages from './pages/console/MembersSentMessages';
 import ConsoleAttendance from './pages/console/Attendance';
+import ConsoleGymPage from './pages/console/GymPageEditor';
 import ConsoleClasses  from './pages/console/Classes';
 import ConsolePersonalTraining from './pages/console/PersonalTraining';
 import ConsoleLeads    from './pages/console/Leads';
@@ -171,6 +172,13 @@ export function AppRoutes() {
             <Route path="/console/:orgSlug/leads" element={
               <ProtectedRoute>
                 <ConsoleLayout><ConsoleLeads /></ConsoleLayout>
+              </ProtectedRoute>
+            } />
+            {/* THE BUSINESS'S OWN PAGE (Q3): set up and changed on the page itself. The nav draws the tab
+                for `members.confirm`; only the owner changes it, and the server is the enforcement. */}
+            <Route path="/console/:orgSlug/page" element={
+              <ProtectedRoute>
+                <ConsoleLayout><ConsoleGymPage /></ConsoleLayout>
               </ProtectedRoute>
             } />
             <Route path="/console/:orgSlug/attendance" element={
