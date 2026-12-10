@@ -116,7 +116,7 @@ interface BodyProps {
 function Body({ place, firstOpen, onClose, onChanged, top, bottom }: BodyProps) {
   const { session } = useSession();
   // Scrolled, Back sits on a bar of its own, as the other gym pages' (41b-ii).
-  const clockStrip = useTopStrip({ below: BACK_BAR, title: "Challenges", left: sizes.edge + sizes.press + 12, right: sizes.edge });
+  const clockStrip = useTopStrip({ above: BACK_TOP, under: BACK_BAR - BACK_TOP - sizes.press, title: "Challenges", align: "start", left: sizes.edge + sizes.press + 12, right: sizes.edge });
   const [held, setHeld] = useState<Held>({ kind: "loading" });
   const [openId, setOpenId] = useState<string | null>(firstOpen);
   const [busy, setBusy] = useState<{ id: string; doing: Doing } | null>(null);

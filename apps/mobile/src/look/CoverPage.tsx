@@ -51,7 +51,9 @@ export function CoverPage({ open, title, onClose, children, foot, action, pictur
   const insets = useSafeAreaInsets();
   const top = hero !== undefined || picture !== undefined || whole !== undefined;
   // Scrolled, its ✕ (and a button across from it) sit on a bar of their own with the page's title, never on the boxes.
-  const strip = useTopStrip({ below: CLOSE_GAP + sizes.press + CLOSE_GAP, title, left: CLOSE_GAP + sizes.press + 12, right: pictureAction === undefined ? sizes.edge : ACTION_ROOM });
+  // Its title in the middle, as this page's own bar has it where there is no picture (41b-ii's round one, L4).
+  const side = Math.max(CLOSE_GAP + sizes.press + 12, pictureAction === undefined ? 0 : ACTION_ROOM);
+  const strip = useTopStrip({ above: CLOSE_GAP, under: CLOSE_GAP, title, align: "centre", left: side, right: side });
   return (
     <Modal visible={open} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <KeyboardAvoidingView accessibilityViewIsModal behavior="padding" style={styles.page}>

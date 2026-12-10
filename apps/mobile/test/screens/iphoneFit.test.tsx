@@ -48,33 +48,77 @@ describe("which keyboards an iPhone cannot put away", () => {
     expect(needsDoneBar(os, keyboard, many)).toBe(needed);
   });
 
-  // The class, not the cases: every box typed in, in the whole app, whose keyboard has no key that puts it away carries the
-  // bar. A box drawn later without it fails here, before an iPhone shows it.
-  it("every box in the app with a number keypad or several lines is tied to a Done bar", () => {
-    const files: string[] = [];
-    const walk = (dir: string) => {
-      for (const entry of readdirSync(dir, { withFileTypes: true })) {
-        const path = join(dir, entry.name);
-        if (entry.isDirectory()) walk(path);
-        else if (path.endsWith(".tsx")) files.push(path);
-      }
-    };
-    walk(join(__dirname, "..", "..", "src"));
+  // The class, not the cases: every box typed in, in the whole app, whose keyboard has no key that puts it away is tied to
+  // a bar its file draws, for that same keypad. A box drawn later without it fails here, before an iPhone shows it; so does
+  // a box whose keypad this cannot read (round one's weak test 1).
+  it("every box in the app with a number keypad or several lines is tied to a Done bar its file draws, for its own keypad", () => {
     const needing: string[] = [];
     const missing: string[] = [];
-    for (const file of files) {
-      for (const box of readFileSync(file, "utf8").matchAll(/<TextInput\b[\s\S]*?\/>/g)) {
+    const unread: string[] = [];
+    for (const file of sourceFiles()) {
+      const whole = readFileSync(file, "utf8");
+      for (const box of whole.matchAll(/<(?:Animated\.)?TextInput\b[\s\S]*?\/>/g)) {
         const words = box[0];
-        if (!/keyboardType=(\{keyboard\}|"(number-pad|decimal-pad|numeric|phone-pad)")|\bmultiline\b/.test(words)) continue;
         const where = `${file.slice(file.indexOf("src"))}: ${/accessibilityLabel=\{?"?`?([^"`}\n]*)/.exec(words)?.[1] ?? "?"}`;
+        const keypad = /keyboardType=(\S+)/.exec(words)?.[1];
+        // A keypad said any way but a plain word or Field's own pass-through, a keypad by inputMode, or props spread in
+        // that could carry one: this cannot tell whether it needs the bar.
+        const spread = [...words.matchAll(/\{\.\.\.([^}]+)\}/g)].map((m) => m[1]).filter((name) => name !== "done.input");
+        if ((keypad !== undefined && !/^("[a-z-]+"|\{keyboard\})$/.test(keypad)) || /\binputMode=/.test(words) || spread.length > 0) {
+          unread.push(where);
+          continue;
+        }
+        const many = /\bmultiline\b/.test(words);
+        const kind = keypad?.replace(/"/g, "");
+        if (!many && kind !== "{keyboard}" && !["number-pad", "decimal-pad", "numeric", "phone-pad"].includes(kind ?? "")) continue;
         needing.push(where);
-        if (!words.includes("{...done.input}")) missing.push(where);
+        // Tied to it, the bar drawn in the same file, and asked for this keypad (or for several lines).
+        const asked = kind === "{keyboard}" ? /useDoneBar\(keyboard, many/.test(whole) : many ? /useDoneBar\([^,)]*, true\b/.test(whole) : whole.includes(`useDoneBar("${kind ?? ""}"`);
+        if (!words.includes("{...done.input}") || !/done\.bar\}/.test(whole) || !asked) missing.push(where);
       }
     }
     // Field (every Field with a keypad or lines), the code boxes, an amount, a set's weight, the body's weight, a
     // treadmill's distance and a run's note.
     expect(needing.length).toBeGreaterThanOrEqual(7);
+    expect(unread).toEqual([]);
     expect(missing).toEqual([]);
+  });
+});
+
+/** Every screen file of the app. */
+function sourceFiles(): string[] {
+  const files: string[] = [];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (path.endsWith(".tsx")) files.push(path);
+    }
+  };
+  walk(join(__dirname, "..", "..", "src"));
+  return files;
+}
+
+// The class again: a screen that draws its own picture at its top, under the phone's clock, gets the strip once it
+// scrolls, unless the picture is a tab page's or a page opened over a tab (Page and CoverPage draw it), or the screen
+// draws its own bar once scrolled (the gym pages). A strip or its scroll taken out of one fails here (round one's weak
+// test 4).
+describe("every picture under the phone's clock", () => {
+  // Pictures at the top that never scroll (the camera's first screen is one picture and its buttons), and pictures drawn
+  // as a Page's or a CoverPage's own top by another file: Food's (`top` of Food.tsx's Page), Achievements' and Progress'
+  // (the `hero` of their CoverPages).
+  const STILL = ["CameraFirst.tsx", "FoodTop.tsx", join("achievements", "parts.tsx"), join("progress", "parts.tsx")];
+  it("is a Page's or a CoverPage's, has a bar of its own, or draws the strip with its scroll", () => {
+    const bare: string[] = [];
+    for (const file of sourceFiles()) {
+      const whole = readFileSync(file, "utf8");
+      if (!/<PictureTop\b|<WholePictureTop\b|<OwnTop\b|pictureTopHeight\(/.test(whole)) continue;
+      if (/look[\\/](PictureTop|Page|CoverPage)\.tsx$/.test(file) || STILL.some((name) => file.endsWith(name))) continue;
+      if (/<Page\b|<CoverPage\b/.test(whole) || /setScrolled\(/.test(whole)) continue;
+      const strip = /const (\w+) = useTopStrip\(/.exec(whole)?.[1];
+      if (strip === undefined || !whole.includes(`{${strip}.strip}`) || !whole.includes(`onScroll={${strip}.onScroll}`)) bare.push(file.slice(file.indexOf("src")));
+    }
+    expect(bare).toEqual([]);
   });
 });
 
@@ -187,7 +231,11 @@ describe("the strip behind the phone's clock", () => {
     await layOut("cover-top", 300);
     expect(stripStyle().height).toBe(CLOCK + 60);
     expect(within(screen.getByTestId("top-strip", { includeHiddenElements: true })).getByText("Settings", { includeHiddenElements: true })).toBeTruthy();
-    const titleShown = () => StyleSheet.flatten(screen.getByTestId("top-strip-title", { includeHiddenElements: true }).props.style as StyleProp<ViewStyle>).opacity;
+    const titleRow = () => StyleSheet.flatten(screen.getByTestId("top-strip-title", { includeHiddenElements: true }).props.style as StyleProp<ViewStyle>);
+    const titleShown = () => titleRow().opacity;
+    // The title on the ✕'s own row, level with it whatever the text's size, and in the middle as the page's own bar has
+    // it where there is no picture (round one's L3 and L4).
+    expect(titleRow()).toMatchObject({ top: CLOCK + 8, height: 44, justifyContent: "center", alignItems: "center", left: 64, right: 64 });
     expect(opacity()).toBe(0);
     expect(titleShown()).toBe(0);
     // The bar is in as soon as the page moves; its title waits while the picture's own title is still under the bar, and
@@ -201,6 +249,30 @@ describe("the strip behind the phone's clock", () => {
     expect(titleShown()).toBe(1);
     await fireEvent.press(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  // The Library's bar, once it holds at the page's top, lies over the strip, so the strip never covers its search (round
+  // one's weak test 3): what is drawn later is drawn over.
+  it("a page whose bar holds at its top draws that bar over the strip", async () => {
+    await render(
+      <Page top={<View style={{ height: 300 }} />} bar={() => <Txt>Search exercises</Txt>}>
+        <Txt>Squat</Txt>
+      </Page>,
+    );
+    const order: string[] = [];
+    const visit = (node: unknown): void => {
+      if (node === null || typeof node !== "object") return;
+      if (Array.isArray(node)) {
+        node.forEach(visit);
+        return;
+      }
+      const drawn = node as { props?: { testID?: unknown }; children?: unknown };
+      if (typeof drawn.props?.testID === "string") order.push(drawn.props.testID);
+      visit(drawn.children);
+    };
+    visit(screen.toJSON());
+    expect(order.indexOf("top-strip")).toBeGreaterThan(-1);
+    expect(order.indexOf("page-bar-kept")).toBeGreaterThan(order.indexOf("top-strip"));
   });
 
   it("a tab's page has no bar: the strip is the clock's height alone, with no title", async () => {

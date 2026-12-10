@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { AppState, StyleSheet, type AppStateStatus, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { AppState, Keyboard, StyleSheet, type AppStateStatus, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { App } from "../../src/App";
+import { DONE_SAYS } from "../../src/look/DoneBar";
 import type { AskGoogle, GoogleAnswer } from "../../src/session/google";
 import { GOOGLE_FAILED, NO_ANSWER } from "../../src/screens/SignIn";
 import { pictures } from "../../src/look/pictures";
@@ -74,6 +75,26 @@ describe("the worst thing, on the screen", () => {
     await press("Continue");
     expect(await screen.findByRole("header", { name: "Ravi" })).toBeTruthy();
     expect(server.paths().filter((path) => path.startsWith("/v1/auth/code/"))).toEqual(["/v1/auth/code/send", "/v1/auth/code/verify"]);
+  });
+
+  // On an iPhone, Done over the code's keypad is the only way to put the keypad away (41b-ii, its round one's L1): with
+  // the code not yet whole it just closes the keypad, so Use a different email is reached with no telling-off; with the
+  // whole code it signs in, as Continue does. Jest's phone is an iPhone.
+  it("Done over the code's keypad closes it with the code half typed, and signs in with the whole code", async () => {
+    const dismiss = jest.spyOn(Keyboard, "dismiss");
+    const { server } = await openApp({ "/v1/auth/code/send": sent, "/v1/auth/code/verify": signsIn() });
+    await askForCode();
+    await type("6-digit code", "4815");
+    await press(DONE_SAYS);
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Enter the 6-digit code.")).toBeNull();
+    expect(server.paths().filter((path) => path === "/v1/auth/code/verify")).toEqual([]);
+    expect(screen.getByRole("button", { name: "Use a different email" })).toBeTruthy();
+    await type("6-digit code", "481516");
+    await press(DONE_SAYS);
+    expect(await screen.findByRole("header", { name: "Ravi" })).toBeTruthy();
+    expect(server.paths().filter((path) => path === "/v1/auth/code/verify")).toEqual(["/v1/auth/code/verify"]);
+    dismiss.mockRestore();
   });
 
   it("opened with no internet, a signed-in person is on their tabs, never the sign-in screen", async () => {

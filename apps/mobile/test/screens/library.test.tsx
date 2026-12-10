@@ -10,6 +10,7 @@ import { AccessibilityInfo, AppState, ScrollView, StyleSheet, TextInput, type Ap
 import { Directory, File, Paths } from "expo-file-system";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { App } from "../../src/App";
+import { DONE_SAYS } from "../../src/look/DoneBar";
 import { Gesture, State } from "react-native-gesture-handler";
 import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 import { FIGURES, type FigureName } from "../../src/library/figures";
@@ -1457,6 +1458,21 @@ describe("setting up My Workout's sets (64a-i)", () => {
     expect(screen.getByRole("button", { name: "Set 4: 11 reps, 40 kg, rest 1:00" })).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Done" }));
     expect(await screen.findByText("4 × 11 reps · 35 to 40 kg · rest 1:00")).toBeTruthy();
+  });
+
+  // On an iPhone the weight's keypad has no key of its own: Done over it sets the weight, as Set weight and Android's own
+  // key do (41b-ii, round one's weak test 2). Jest's phone is an iPhone.
+  it("on an iPhone, Done over the weight's keypad sets the weight, as Set weight does", async () => {
+    await openLibrary(libraryServer().ask);
+    await add(/^Plank,/);
+    await openMine();
+    await fireEvent.press(await row("Plank"));
+    await fireEvent.press(screen.getByRole("button", { name: "Type a weight" }));
+    await fireEvent.changeText(screen.getByLabelText("Weight in kg"), "12.5");
+    await fireEvent.press(screen.getByRole("button", { name: DONE_SAYS }));
+    expect(screen.getByLabelText("Weight, 12.5 kg")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Set 3: 30 s, 12.5 kg, rest 1:00" })).toBeTruthy();
+    expect(screen.queryByLabelText("Weight in kg")).toBeNull();
   });
 
   it("a weight can be typed: on every set, or on the set picked; a weight that cannot be read is said", async () => {

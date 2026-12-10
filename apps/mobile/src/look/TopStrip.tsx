@@ -41,9 +41,14 @@ export const STRIP_THROTTLE = 32;
 /** A page whose ✕ or Back stays where it is while the page scrolls: the strip reaches under it, a bar holding the page's
  *  title beside it, so the button never lies on the boxes (as the gym pages' own bars, Leaderboard's). */
 export interface StripBar {
-  /** How far under the phone's clock the bar reaches: the button's gap above it, the button, a gap under it. */
-  below: number;
+  /** The held button's gap under the phone's clock, and the bar's under the button: the bar reaches the button's
+   *  `sizes.press` and both gaps under the clock. */
+  above: number;
+  under: number;
+  /** The title, level with the button on its row, at every size of the phone's text (41b-ii's round one, L3). */
   title: string;
+  /** "centre" as a page opened over a tab names itself in its own bar; "start", beside Back, as the gym pages' bars. */
+  align: "centre" | "start";
   /** Room kept clear at the bar's sides for the buttons held there. */
   left: number;
   right: number;
@@ -60,7 +65,7 @@ export function useTopStrip(bar?: StripBar): TopStrip {
   const at = useRef({ y: 0, foot: 0 });
   const tell = useRef<(shown: Shown) => void>(() => undefined);
   // Where there is no clock bar and no button held, there is nothing to cover.
-  const height = insets.top <= 0 && bar === undefined ? 0 : insets.top + (bar?.below ?? 0);
+  const height = insets.top <= 0 && bar === undefined ? 0 : insets.top + (bar === undefined ? 0 : bar.above + sizes.press + bar.under);
   const again = useCallback(() => {
     const { y, foot } = at.current;
     tell.current({ ground: stripShown(y, 0, height), title: stripShown(y, foot, height) });
@@ -85,14 +90,28 @@ export function useTopStrip(bar?: StripBar): TopStrip {
     },
     [again],
   );
+  // The bar's title row, held as plain values so a page drawn again with the same bar keeps the same strip.
+  const rowTop = bar === undefined ? 0 : insets.top + bar.above;
   const title = bar?.title;
+  const align = bar?.align ?? "start";
   const left = bar?.left ?? 0;
   const right = bar?.right ?? 0;
-  const strip = useMemo(() => <Strip tell={tell} height={height} title={title} left={left} right={right} />, [height, title, left, right]);
+  const strip = useMemo(
+    () => <Strip tell={tell} height={height} row={title === undefined ? null : { top: rowTop, title, align, left, right }} />,
+    [height, rowTop, title, align, left, right],
+  );
   return { scrolled, onScroll, measure, strip };
 }
 
-function Strip({ tell, height, title, left, right }: { tell: RefObject<(shown: Shown) => void>; height: number; title: string | undefined; left: number; right: number }) {
+interface Row {
+  top: number;
+  title: string;
+  align: StripBar["align"];
+  left: number;
+  right: number;
+}
+
+function Strip({ tell, height, row }: { tell: RefObject<(shown: Shown) => void>; height: number; row: Row | null }) {
   const [ground, setGround] = useState(0);
   const [titleShown, setTitleShown] = useState(0);
   useEffect(() => {
@@ -106,11 +125,14 @@ function Strip({ tell, height, title, left, right }: { tell: RefObject<(shown: S
   }, [tell]);
   if (height <= 0) return null;
   return (
-    <View testID="top-strip" pointerEvents="none" aria-hidden style={[styles.strip, title === undefined ? null : [styles.bar, { paddingLeft: left, paddingRight: right }], { height, opacity: ground }]}>
-      {title === undefined ? null : (
-        <View testID="top-strip-title" style={{ opacity: titleShown }}>
+    <View testID="top-strip" pointerEvents="none" aria-hidden style={[styles.strip, row === null ? null : styles.bar, { height, opacity: ground }]}>
+      {row === null ? null : (
+        <View
+          testID="top-strip-title"
+          style={[styles.row, { top: row.top, left: row.left, right: row.right, alignItems: row.align === "centre" ? "center" : "flex-start", opacity: titleShown }]}
+        >
           <Txt kind="h3" numberOfLines={1}>
-            {title}
+            {row.title}
           </Txt>
         </View>
       )}
@@ -120,6 +142,7 @@ function Strip({ tell, height, title, left, right }: { tell: RefObject<(shown: S
 
 const styles = StyleSheet.create({
   strip: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: colours.page },
-  // As the gym pages' bars: the title level with the button, a line under it.
-  bar: { justifyContent: "flex-end", paddingBottom: 8 + (sizes.press - 20) / 2, borderBottomWidth: 1, borderBottomColor: colours.lineStrong },
+  // As the gym pages' bars: a line under it; its title on the held button's own row, level with it.
+  bar: { borderBottomWidth: 1, borderBottomColor: colours.lineStrong },
+  row: { position: "absolute", height: sizes.press, justifyContent: "center" },
 });
