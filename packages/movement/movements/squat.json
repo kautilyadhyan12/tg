@@ -196,23 +196,27 @@
       "from": "Set by movement-check from 9 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 375 reps: beyond the furthest rep by half its distance from the middle rep (31; standing 3.22)."
     },
     {
-      "name": "forearms raised",
+      "name": "hands above the hips",
       "role": "match",
       "at": "bottom",
       "read": {
-        "kind": "value",
-        "measures": [
-          "left forearm lean",
-          "right forearm lean"
+        "kind": "gap",
+        "from": [
+          "left wrist height",
+          "right wrist height"
+        ],
+        "less": [
+          "hips height",
+          "hips height"
         ]
       },
-      "atLeast": 45,
+      "atLeast": -0.24,
       "seen": "when-seen",
-      "from": "54l: a backstop, as \"feet stay in line\" is (54b): a sumo deadlift filmed facing the phone moves its knees, hips and chest as a squat does, and with pictures dropped unevenly it counted as one. Set by its standard, 45 (its source beside it), used as it is.",
+      "from": "54l: a backstop, as \"feet stay in line\" is (54b): a sumo deadlift filmed facing the phone moves its knees, hips and chest as a squat does, and with pictures dropped unevenly it counted as one. Set by its standard, -0.24 (its source beside it), used as it is.",
       "standard": {
-        "at": 45,
+        "at": -0.24,
         "room": "none",
-        "source": "A deadlift hangs the forearms straight down, and every squat in Kd's folders raises them (a bell or a plate at the chest, a bar on the shoulders, hands behind the head, arms forward or overhead): half way from hanging to level, not fitted. From the nine people it would be 66, refusing a proper plate goblet squat (63.5); his deadlifters' read 35.5 at most (2026-12-10)."
+        "source": "At the bottom a deadlift hangs the hands a third of a leg or more below its hips (0.32 to 0.56 on Kd's 21 deadlift videos) and no squat of his folders more than 0.15 (a plate goblet squat; hands at the chest, on a bar, forward, overhead or on the hips sit higher): half way, not fitted (2026-12-10). Set from the nine people it would be 0.01 and refuse proper goblet and Zercher squats."
       }
     }
   ]

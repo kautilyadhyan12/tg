@@ -3734,10 +3734,11 @@ Romanian Deadlift2, half turned, is proven in its place). Judged: 20 sets of 19 
   all 21 deadlift videos as filmed. The small model's gap (shown, the app does not use it) loses 5 of 39. The squat, the closest
   movement, counted one sumo deadlift filmed facing the phone with pictures dropped unevenly: its knees, hips and chest move as
   a squat's do, and only its feet, the plates in front of them, had kept it out as filmed. So the squat has a backstop, as "feet stay in
-  line" is (54b): "forearms raised", at least 45 degrees from hanging at the bottom where the camera sees them, half way from
-  hanging to level, set by its reason (every counted squat holds them at 63.5 or more as filmed, and no squat set counts otherwise under any held replay; a
-  deadlifter's hang at 36 at the most, that sumo deadlift's at 6 to 10; fitted from the squat's nine people it would be 66 and refuse a
-  proper plate goblet squat). No other number of the squat moves, every squat set counts as before under every held replay, and the
+  line" is (54b): "hands above the hips", the hands at most 0.24 of a leg below the hips at the bottom where the camera sees
+  them, half way, set by its reason (no squat of Kd's folders hangs them more than 0.15 below, a plate goblet squat; every deadlift
+  0.32 to 0.56; fitted from the squat's nine people it would be 0.01 and refuse proper goblet and Zercher squats). A forearm line
+  tried first refused his own sit-and-stand on a chair at 15 pictures a second, sat with his arms hanging, and would refuse a squat
+  with the hands on the hips; the hands' height against the hips leaves both. No other number of the squat moves, and the
   thirteen camera files on the squat's movement are raised one version. **The lock and the turn:** the deadlift's sets stay inside the lock's room (0.41 m
   and 1.14 times at most against 0.95 and 1.35) and are held inside it, never widening it; a half-turned man's standing between
   his Romanian deadlifts reads 35.8 degrees from his first, inside the turn's 50, and set from it the turn would be 55, so the
@@ -3749,7 +3750,9 @@ Romanian Deadlift2, half turned, is proven in its place). Judged: 20 sets of 19 
   direction, 54k-ii), jerking the weight up, the stance, the toes, the heels, the grip, the elbows short of 114, shrugging, soft or
   locked knees, rushing and the weight. **Limits, in plain sight:** with the arms hidden all through, the two arm rules decide
   nothing, so a half squat leaning past 28 degrees, the hips above 0.63 of a leg, would count; the two moving-camera Romanian
-  deadlifts are no longer judged under any movement. Try the camera has the seven; the Library's Dumbbell Romanian Deadlift opens
+  deadlifts are no longer judged under any movement. **The phone's own reading** (the 8 new videos on Kd's phone, 5 minutes, kept in
+  `test/phone-points`): on all 21 deadlift videos it counts, marks and says what the laptop's does under each of the seven files.
+  Try the camera has the seven; the Library's Dumbbell Romanian Deadlift opens
   its camera file, and its page shows that file's seven mistakes, in its order (§13.3's one list).
 
 ### 12.6 The coach's voice (added to §11.8)
