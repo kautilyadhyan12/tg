@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSynthe
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomRoom } from "./BottomRoom";
 import { colours, shadows, sizes } from "./colours";
+import { STRIP_THROTTLE, useTopStrip } from "./TopStrip";
 
 /** A tab's page: the near-black page, its boxes one under another. `top` is its own picture, edge to
  *  edge from the top of the phone; a page with none starts clear of the phone's own top bar. `scroller` lets the page take the person to one of its boxes (another page's
@@ -19,7 +20,9 @@ import { colours, shadows, sizes } from "./colours";
  *  in one place while presses went to another for as long as the app was busy (round one's review). The page checks again
  *  where it is when a scroll comes to rest, and a screen must not keep the app busy as the page crosses the line (the
  *  Library's cards were all drawn again there, which left the bar over its picture for about a second: Kd's "the bar is
- *  like stuck", 65b). */
+ *  like stuck", 65b).
+ *  Scrolled, the page's own colour comes in behind the phone's clock and battery, so the boxes never print over them
+ *  (`TopStrip`, 41b-ii); the fixed bar, once it has taken over, lies over the strip. */
 export function Page({
   top,
   bar,
@@ -52,7 +55,9 @@ export function Page({
   const [viewHeight, setViewHeight] = useState(0);
   const [stuck, setStuck] = useState(false);
   const stuckNow = useRef(false);
+  const strip = useTopStrip();
   const scrolled = (y: number) => {
+    strip.scrolled(y);
     onScrolled?.(y);
     if (bar === undefined || barAt.current === null) return;
     const from = barAt.current - (keptTop - flowTop);
@@ -76,8 +81,8 @@ export function Page({
       keyboardDismissMode={bar === undefined ? undefined : "on-drag"}
       onLayout={bar === undefined ? undefined : (e) => { setViewHeight(e.nativeEvent.layout.height); }}
       onScrollBeginDrag={onDrag}
-      scrollEventThrottle={bar !== undefined ? 16 : onScrolled !== undefined ? 32 : undefined}
-      onScroll={bar !== undefined || onScrolled !== undefined ? settled : undefined}
+      scrollEventThrottle={bar !== undefined ? 16 : STRIP_THROTTLE}
+      onScroll={settled}
       onScrollEndDrag={bar === undefined ? undefined : settled}
       onMomentumScrollEnd={bar === undefined ? undefined : settled}
     >
@@ -109,10 +114,18 @@ export function Page({
       </View>
     </ScrollView>
   );
-  if (bar === undefined) return page;
+  if (bar === undefined) {
+    return (
+      <View style={styles.page}>
+        {page}
+        {strip.strip}
+      </View>
+    );
+  }
   return (
     <View style={styles.page}>
       {page}
+      {strip.strip}
       <View
         testID="page-bar-kept"
         aria-hidden={!stuck}

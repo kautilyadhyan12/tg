@@ -10,6 +10,7 @@ import { Icon } from "../../look/Icon";
 import { Rise, useGrow, useMotion } from "../../look/Motion";
 import { PictureTop } from "../../look/PictureTop";
 import { pictures } from "../../look/pictures";
+import { STRIP_THROTTLE, useTopStrip } from "../../look/TopStrip";
 import { Txt } from "../../look/Txt";
 import { libraryFile } from "../../library/files";
 import type { Units } from "../../library/records";
@@ -118,6 +119,7 @@ interface Props {
 
 export function Summary({ finished, keeping, waiting, effort, units, onDone, onNewWorkout }: Props) {
   const insets = useSafeAreaInsets();
+  const clockStrip = useTopStrip();
   const id = finished.workoutId;
   const refused = waiting.refused.some((r) => r.workoutId === id);
   const waits = waiting.waiting.some((w) => w.workoutId === id);
@@ -151,7 +153,7 @@ export function Summary({ finished, keeping, waiting, effort, units, onDone, onN
 
   return (
     <View style={styles.page}>
-      <ScrollView contentContainerStyle={styles.scroll} bounces={false}>
+      <ScrollView contentContainerStyle={styles.scroll} bounces={false} scrollEventThrottle={STRIP_THROTTLE} onScroll={clockStrip.onScroll}>
         <PictureTop
           picture="exhero"
           tall={0.7}
@@ -330,6 +332,7 @@ export function Summary({ finished, keeping, waiting, effort, units, onDone, onN
           ) : null}
         </View>
       </ScrollView>
+      {clockStrip.strip}
       <View style={[styles.foot, { paddingBottom: insets.bottom + 10 }]}>
         <Button label="New workout" kind="link" onPress={onNewWorkout} />
         <View style={styles.grow}>

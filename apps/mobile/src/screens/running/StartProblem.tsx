@@ -4,7 +4,7 @@ import { Linking, StyleSheet, View } from "react-native";
 import * as Location from "expo-location";
 import { Button } from "../../look/Button";
 import { Txt } from "../../look/Txt";
-import { openAppSettings, START_PROBLEM_WORDS, type StartProblem } from "./RunLayer";
+import { openAppSettings, startProblemWords, type StartProblem } from "./RunLayer";
 import { openBatterySettings } from "./BatteryLimit";
 
 /** The phone's location turned on in Android's own box (Google's, as the GPS light asks); its
@@ -83,7 +83,7 @@ export function StartProblemBox({ problem, onAgain, onAnyway, onWithoutSteps }: 
   return (
     <View style={styles.problem}>
       <Txt kind="small" colour="badText">
-        {START_PROBLEM_WORDS[problem]}
+        {startProblemWords(problem)}
       </Txt>
       <AgainButtons problem={problem} onAgain={onAgain} onAnyway={onAnyway} onWithoutSteps={onWithoutSteps} />
     </View>

@@ -20,6 +20,7 @@ import { PictureTop } from "../../look/PictureTop";
 import { Steps } from "../../look/Progress";
 import { Sheet } from "../../look/Sheet";
 import { pictureTopHeight } from "../../look/sizing";
+import { STRIP_THROTTLE, useTopStrip } from "../../look/TopStrip";
 import { fonts, Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { NO_ANSWER } from "../SignIn";
@@ -114,6 +115,8 @@ interface BodyProps {
 
 function Body({ place, firstOpen, onClose, onChanged, top, bottom }: BodyProps) {
   const { session } = useSession();
+  // Scrolled, Back sits on a bar of its own, as the other gym pages' (41b-ii).
+  const clockStrip = useTopStrip({ above: BACK_TOP, under: BACK_BAR - BACK_TOP - sizes.press, title: "Challenges", align: "start", left: sizes.edge + sizes.press + 12, right: sizes.edge });
   const [held, setHeld] = useState<Held>({ kind: "loading" });
   const [openId, setOpenId] = useState<string | null>(firstOpen);
   const [busy, setBusy] = useState<{ id: string; doing: Doing } | null>(null);
@@ -207,7 +210,13 @@ function Body({ place, firstOpen, onClose, onChanged, top, bottom }: BodyProps) 
         contentContainerStyle={[styles.list, { paddingBottom: bottom + 24 }]}
         data={list === null || paused ? [] : list.challenges}
         keyExtractor={(c) => c.id}
-        ListHeaderComponent={<PictureTop picture="weeklychallenges" tall={LIST_PICTURE_TALL} eyebrow={place.name} title="Challenges" />}
+        scrollEventThrottle={STRIP_THROTTLE}
+        onScroll={clockStrip.onScroll}
+        ListHeaderComponent={
+          <View onLayout={clockStrip.measure}>
+            <PictureTop picture="weeklychallenges" tall={LIST_PICTURE_TALL} eyebrow={place.name} title="Challenges" />
+          </View>
+        }
         ListEmptyComponent={<View style={styles.edge}>{empty}</View>}
         renderItem={({ item }) =>
           list === null ? null : (
@@ -223,6 +232,7 @@ function Body({ place, firstOpen, onClose, onChanged, top, bottom }: BodyProps) 
           )
         }
       />
+      {clockStrip.strip}
       <BackButton top={top} onPress={onClose} />
       <Modal
         visible={openId !== null}

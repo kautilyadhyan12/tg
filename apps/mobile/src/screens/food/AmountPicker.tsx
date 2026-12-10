@@ -4,6 +4,7 @@ import { STANDARD_DISHES, standardDish, dishwarePageSchema, dishwareResponseSche
 import { Button } from "../../look/Button";
 import { Chip } from "../../look/Chip";
 import { colours, sizes } from "../../look/colours";
+import { useDoneBar } from "../../look/DoneBar";
 import { Field } from "../../look/Field";
 import { FillDish } from "../../look/FillDish";
 import { Icon } from "../../look/Icon";
@@ -109,6 +110,7 @@ export function AmountPicker({
 }) {
   const [all, setAll] = useState(false);
   const [panel, setPanelState] = useState<Panel>("pick");
+  const done = useDoneBar("decimal-pad");
   const setPanel = (next: Panel) => {
     setPanelState(next);
     onPanel(next !== "pick");
@@ -174,7 +176,9 @@ export function AmountPicker({
             maxFontSizeMultiplier={MOST_TEXT_GROWTH}
             selectionColor={colours.orange}
             style={styles.amount}
+            {...done.input}
           />
+          {done.bar}
           <Pressable accessibilityRole="button" accessibilityLabel="More" onPress={() => { onAmount(stepped(amount, 1)); }} style={styles.step}>
             <Icon name="plus" size={18} />
           </Pressable>
