@@ -12,6 +12,8 @@ vi.mock('../../api/orgsApi', async (importOriginal) => {
   return {
     ...actual,
     orgService: {
+      // Settings says beside the phone, email and address when the website shows them (Q9-a); here it shows none.
+      getGymPage: vi.fn(() => Promise.resolve({ data: { page: { shown: false } } })),
       getMine: vi.fn(),
       updateOrg: vi.fn(),
       /** Staff left Settings for Members → Staff (23c-ii): these three are here so a
@@ -448,6 +450,36 @@ describe('the gym’s own details', () => {
     await waitFor(() => expect(orgService.updateOrg).toHaveBeenCalledWith(ORG.id, { postalAddress: '12 High Street\nLeeds LS1 1AA' }));
     expect(await screen.findByText('Saved.')).toBeTruthy();
     expect(screen.getByLabelText('Postal address').value).toBe('12 High Street, Leeds LS1 1AA');
+  });
+
+  it('says under the postal address that the live website shows it too, and nothing while the website does not', async () => {
+    const HELD = '12 High Street, Leeds LS1 1AA';
+    orgService.getMine.mockResolvedValue({ data: { orgs: [{ ...ORG, postalAddress: HELD }] } });
+    orgService.getGymPage.mockResolvedValueOnce({
+      data: { page: { shown: true, reach: { address: true, phone: false, whatsapp: false, email: false }, contact: { address: HELD, phone: null, email: null, whatsapp: null } } },
+    });
+    await openSettings();
+    await screen.findByText(/as the law asks\. You can't invite members until it's here\. Also shown on your website\.$/);
+    expect(orgService.getGymPage).toHaveBeenCalledWith(ORG.id);
+    cleanup();
+    resetConsoleOrgs();
+    const reads = orgService.getGymPage.mock.calls.length;
+    await openSettings();
+    await waitFor(() => expect(orgService.getGymPage.mock.calls.length).toBeGreaterThan(reads));
+    await Promise.resolve();
+    expect(screen.getByText(/as the law asks\. You can't invite members until it's here\.$/)).toBeTruthy();
+    expect(screen.queryByText(/Also shown on your website/)).toBeNull();
+  });
+
+  it('says nothing of the website under an address Settings does not hold, though the website has its tick on', async () => {
+    orgService.getGymPage.mockResolvedValue({
+      data: { page: { shown: true, reach: { address: true, phone: false, whatsapp: false, email: false }, contact: { address: null, phone: null, email: null, whatsapp: null } } },
+    });
+    await openSettings();
+    await waitFor(() => expect(orgService.getGymPage).toHaveBeenCalledWith(ORG.id));
+    await Promise.resolve();
+    expect(screen.getByText(/as the law asks\. You can't invite members until it's here\.$/)).toBeTruthy();
+    expect(screen.queryByText(/Also shown on your website/)).toBeNull();
   });
 
   it("shows an Indian gym's billing staff the owner's mobile for payments, saves it as typed, and keeps the server's form", async () => {

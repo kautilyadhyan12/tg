@@ -1,6 +1,12 @@
 import { useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Copy, ExternalLink, ImagePlus, Loader2, Plus, Star, Trash2, Undo2 } from 'lucide-react';
 import {
+  GYM_CONTACT_EMAIL_MAX_CHARS,
+  GYM_CONTACT_PHONE_MAX_CHARS,
+  GYM_PAGE_LINKS,
+  GYM_PAGE_LINK_MAX_CHARS,
+  GYM_PAGE_LINK_WORDS,
+  GYM_POSTAL_ADDRESS_MAX_CHARS,
   GYM_PAGE_MAX_ABOUT_CHARS,
   GYM_PAGE_MAX_HEADLINE_CHARS,
   GYM_PAGE_MAX_OWN_FACILITY_CHARS,
@@ -15,6 +21,8 @@ import { PUBLIC_PAGE_BACKGROUND, PUBLIC_PAGE_INK } from '../gymPublicView';
 import {
   FACILITY_CHOICES,
   addFacility,
+  editContact,
+  editLink,
   keepSavedLogo,
   makeTopPhoto,
   movePhoto,
@@ -25,6 +33,9 @@ import {
   roomIn,
   toggleFacility,
   toggleMembership,
+  toggleReach,
+  websiteNote,
+  whatsappDigits,
 } from './gymPageView';
 
 // What the owner changes on Your website, one part at a time (ROADMAP 20c-iv-a, Q1 to Q3): the same controls in the
@@ -41,7 +52,7 @@ export function Tick({ checked, label, hint = null, disabled, onChange }) {
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className="flex items-start gap-3 min-h-11 text-left disabled:opacity-60"
+      className="c-wb-tick flex items-start gap-3 min-h-11 text-left"
     >
       <span className={checked ? 'c-check c-check-on mt-px' : 'c-check mt-px'}>
         {checked ? <Check aria-hidden="true" className="w-3.5 h-3.5" strokeWidth={3} /> : null}
@@ -461,6 +472,121 @@ export function TopNote({ gym, guard }) {
           Change business details
         </PlaceLink>
       )}
+    </div>
+  );
+}
+
+/** What a box says is wrong with what was typed in it. */
+function Problem({ id, text }) {
+  if (text === undefined) return null;
+  return (
+    <span id={id} className="c-hint" role="alert" style={{ color: 'var(--bad)' }}>
+      {text}
+    </span>
+  );
+}
+
+const LINK_HINTS = {
+  instagram: 'instagram.com/yourname or @yourname',
+  facebook: 'facebook.com/yourpage',
+  tiktok: 'tiktok.com/@yourname',
+  youtube: 'youtube.com/@yourname',
+  website: 'www.yourbusiness.com',
+};
+
+/** How people reach you (Q9-a): the address, phone and email Settings keeps, each shown only once its own tick is pressed,
+ *  and the business's links. A detail typed here is saved to Settings too, which the boxes say. */
+export function ReachControls({ g, off, gym }) {
+  const { draft, problems } = g;
+  const empty = (key) => draft.contact[key].trim() === '';
+  const box = (key, label, hint, field) => (
+    <div className="c-field">
+      <label className="c-field">
+        <span className="c-label">{label}</span>
+        {field}
+      </label>
+      <span className="c-hint">{hint}</span>
+      <Problem id={`reach-${key}-problem`} text={problems[key]} />
+      <Tick checked={draft.reach[key]} label="Show on your website" disabled={off || empty(key)} onChange={() => g.edit(toggleReach(draft, key))} />
+    </div>
+  );
+  const typed = (key) => ({
+    value: draft.contact[key],
+    disabled: off,
+    onChange: (e) => g.edit(editContact(draft, key, e.target.value)),
+    'aria-invalid': problems[key] !== undefined,
+    'aria-describedby': problems[key] !== undefined ? `reach-${key}-problem` : undefined,
+  });
+  return (
+    <div className="flex flex-col gap-6">
+      {box(
+        'address',
+        'Address',
+        'Your business address in Settings. It is also printed at the foot of the emails you send.',
+        <textarea aria-label="Address" rows={2} maxLength={GYM_POSTAL_ADDRESS_MAX_CHARS} className="c-area" placeholder="Street, town and postcode" {...typed('address')} />,
+      )}
+      <div className="flex flex-col gap-1">
+        {box(
+          'phone',
+          'Phone',
+          'Your business phone in Settings. Members also press it in the app to call you.',
+          <input aria-label="Phone" type="tel" autoComplete="off" maxLength={GYM_CONTACT_PHONE_MAX_CHARS} className="c-input" placeholder="+1 512 555 0142" {...typed('phone')} />,
+        )}
+        <Tick
+          checked={draft.reach.whatsapp}
+          label="This number is on WhatsApp"
+          hint={
+            draft.reach.whatsapp && whatsappDigits(draft, g.page, gym) === null
+              ? "Your website can't show a WhatsApp button for this number. Write it with its country code, starting with +."
+              : 'Your website shows a WhatsApp button that opens a chat with this number.'
+          }
+          disabled={off || empty('phone')}
+          onChange={() => g.edit(toggleReach(draft, 'whatsapp'))}
+        />
+      </div>
+      {box(
+        'email',
+        'Email',
+        'Your business email in Settings. Members also see it in the app.',
+        <input aria-label="Email" type="email" autoComplete="off" maxLength={GYM_CONTACT_EMAIL_MAX_CHARS} className="c-input" placeholder="hello@yourbusiness.com" {...typed('email')} />,
+      )}
+      <div className="c-field">
+        <span className="c-label">Your links</span>
+        <span className="c-hint">Each link shows as a button on your website. Leave a box empty to show none.</span>
+        <div className="flex flex-col gap-3 pt-1">
+          {GYM_PAGE_LINKS.map((link) => {
+            const note = link === 'website' && problems[link] === undefined ? websiteNote(draft) : null;
+            const about = problems[link] !== undefined ? `reach-${link}-problem` : note !== null ? `reach-${link}-note` : undefined;
+            return (
+              <div key={link} className="c-field">
+                <label className="c-field">
+                  <span className="c-s15 c-w5 c-t1">{GYM_PAGE_LINK_WORDS[link]}</span>
+                  <input
+                    aria-label={GYM_PAGE_LINK_WORDS[link]}
+                    inputMode="url"
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={GYM_PAGE_LINK_MAX_CHARS}
+                    value={draft.links[link]}
+                    disabled={off}
+                    onChange={(e) => g.edit(editLink(draft, link, e.target.value))}
+                    placeholder={LINK_HINTS[link]}
+                    aria-invalid={problems[link] !== undefined}
+                    aria-describedby={about}
+                    className="c-input"
+                  />
+                </label>
+                <Problem id={`reach-${link}-problem`} text={problems[link]} />
+                {note !== null ? (
+                  <span id={`reach-${link}-note`} className="c-hint">
+                    {note}
+                  </span>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }

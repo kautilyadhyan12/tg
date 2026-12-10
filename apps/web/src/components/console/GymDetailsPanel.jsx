@@ -19,6 +19,7 @@ import { refreshConsoleOrgsAfterChange } from '../../pages/console/consoleOrgs';
 import { SETTINGS_SECTION } from '../../pages/console/consolePlaces';
 import { detailsLine } from '../../pages/console/settingsView';
 import { orgService, errorText } from '../../api/orgsApi';
+import { SHOWN_ON_WEBSITE, useWebsiteShows } from '../../pages/console/useWebsiteShows';
 
 // A GYM CAN FINALLY FIX ITS OWN DETAILS — the web half of `PATCH /v1/orgs/:gymId`.
 //
@@ -105,6 +106,8 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
   // save, whichever is newer. Save, its line and the side list's Not saved compare the boxes with
   // this, never with the prop, which is behind the truth until the quiet re-read lands.
   const [serverOrg, setServerOrg] = useState(org);
+  // A change to the address changes the business's website too, where it shows it (Q9-a).
+  const website = useWebsiteShows(org?.id, { address: serverOrg?.postalAddress });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [saved, setSaved] = useState(false);
@@ -304,7 +307,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
         <Field
           label="Postal address"
           id={SETTINGS_SECTION.postalAddress}
-          hint={`Printed at the foot of every invitation email, as the law asks. You can't invite ${words.people} until it's here.`}
+          hint={`Printed at the foot of every invitation email, as the law asks. You can't invite ${words.people} until it's here.${website.address ? ` ${SHOWN_ON_WEBSITE}` : ''}`}
         >
           <textarea
             value={draft.postalAddress}

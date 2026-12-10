@@ -668,6 +668,15 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     expect(declarations('.c-setbk-choice input:disabled').opacity).toBe('0.5');
   });
 
+  // Q9-a: a tick on Your website that cannot be pressed yet keeps words a person can read, in the switched-off colour
+  // (4.5 to 1, measured above); only its square is greyed.
+  it('a website tick that cannot be pressed yet keeps its words readable: only its square is greyed', () => {
+    expect(declarations('.c-wb-tick:disabled').opacity).toBeUndefined();
+    expect(declarations('.c-wb-tick:disabled .c-check').opacity).toBe('0.5');
+    expect(declarations('.c-wb-tick:disabled .c-t1').color).toBe('var(--dis-t)');
+    expect(declarations('.c-wb-tick:disabled .c-hint').color).toBe('var(--dis-t)');
+  });
+
   // V11-e: the other agreements, the memberships to tick (up to 60) and the kept forms (50 a page, Show more) each
   // scroll inside their own box, never taller than the window; with an agreement open its list grows to nearly the
   // window's height and the form's Save is pinned at the box's foot; a signed form's terms scroll inside it.

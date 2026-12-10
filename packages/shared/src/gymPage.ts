@@ -17,6 +17,7 @@ import {
   MEMBER_LIST_MAX_TYPED_PHONE_CHARS,
 } from "./memberList.js";
 import { gymHoursSchema, orgTypeSchema } from "./orgs.js";
+import { GYM_PAGE_LINK_MAX_CHARS, GYM_PAGE_NO_LINKS, gymPageLinksSchema } from "./pageLinks.js";
 import { ROBOT_CHECK_TOKEN_MAX_CHARS } from "./robotCheck.js";
 
 /** The facilities a gym may tick, in the order the page lists them. The amenity
@@ -306,6 +307,55 @@ export const gymPagePartsSchema = z
   .max(GYM_PAGE_PARTS.length)
   .refine((list) => new Set(list).size === list.length, { message: "a part twice" });
 
+// ── HOW PEOPLE REACH THE BUSINESS (ROADMAP Stage 2 item 29, Q9-a; spec Part 3 §16.11) ──
+//
+// The address, phone and email are the business's own, kept in Settings (where members and emails read them too). The
+// website shows each only while its own tick says so, and every tick starts off: a trainer's home address or own mobile
+// is never put online by a tick nobody pressed. WhatsApp is the shown phone's, so it is never on without it.
+
+export const gymPageReachSchema = z.object({ address: z.boolean(), phone: z.boolean(), whatsapp: z.boolean(), email: z.boolean() }).strict();
+export type GymPageReach = z.infer<typeof gymPageReachSchema>;
+export const GYM_PAGE_NO_REACH: GymPageReach = { address: false, phone: false, whatsapp: false, email: false };
+
+/** WhatsApp's own link (`wa.me`) wants the number's digits with its country code. */
+const WHATSAPP_DIGITS = /^[1-9][0-9]{6,14}$/;
+
+/** The business's address, phone and email as Settings keeps them, for Your website's boxes; and the phone's number as
+ *  WhatsApp's link would carry it, read with the business's country (null where it cannot be), so the console's preview
+ *  draws a WhatsApp button only where a visitor gets one. */
+export const gymPageContactSchema = z
+  .object({ address: z.string().nullable(), phone: z.string().nullable(), email: z.string().nullable(), whatsapp: z.string().regex(WHATSAPP_DIGITS).nullable() })
+  .strict();
+export type GymPageContact = z.infer<typeof gymPageContactSchema>;
+export const GYM_PAGE_NO_CONTACT: GymPageContact = { address: null, phone: null, email: null, whatsapp: null };
+
+/** What a visitor reads in Get in touch: only what the business ticked and has. */
+export const publicGymReachSchema = z
+  .object({
+    address: z.string().nullable(),
+    phone: z.string().nullable(),
+    /** The shown phone's number for WhatsApp's own link (`wa.me`): its digits with the country code; null when the phone
+     *  is not shown, WhatsApp is not ticked, or the number cannot be read with its country. */
+    whatsapp: z.string().regex(WHATSAPP_DIGITS).nullable(),
+    email: z.string().nullable(),
+  })
+  .strict();
+export type PublicGymReach = z.infer<typeof publicGymReachSchema>;
+export const PUBLIC_GYM_NO_REACH: PublicGymReach = { address: null, phone: null, whatsapp: null, email: null };
+
+/** The links as Your website sends them, as typed: an empty one clears it. The server keeps each only as its service's own
+ *  address (`readPageLink`). */
+export const typedGymPageLinksSchema = z
+  .object({
+    instagram: z.string().max(GYM_PAGE_LINK_MAX_CHARS),
+    facebook: z.string().max(GYM_PAGE_LINK_MAX_CHARS),
+    tiktok: z.string().max(GYM_PAGE_LINK_MAX_CHARS),
+    youtube: z.string().max(GYM_PAGE_LINK_MAX_CHARS),
+    website: z.string().max(GYM_PAGE_LINK_MAX_CHARS),
+  })
+  .strict();
+export type TypedGymPageLinks = z.infer<typeof typedGymPageLinksSchema>;
+
 /** The gym's page as its staff see it in the console. */
 export const gymPageSchema = z
   .object({
@@ -333,6 +383,12 @@ export const gymPageSchema = z
     parts: gymPagePartsSchema.default([...GYM_PAGE_DEFAULT_PARTS]),
     /** Whether the page has ever been saved: until it has, Your page starts with its first steps (Q3). */
     setUp: z.boolean().default(true),
+    /** Which of the address, phone, WhatsApp and email the page shows (Q9-a). */
+    reach: gymPageReachSchema.default(GYM_PAGE_NO_REACH),
+    /** The address, phone and email as Settings keeps them (Q9-a). */
+    contact: gymPageContactSchema.default(GYM_PAGE_NO_CONTACT),
+    /** The business's links, each its service's own address (Q9-a). */
+    links: gymPageLinksSchema.default(GYM_PAGE_NO_LINKS),
   })
   .strict();
 export type GymPage = z.infer<typeof gymPageSchema>;
@@ -364,6 +420,10 @@ export const setGymPageRequestSchema = z
     colour: gymPageColourSchema.optional(),
     /** The parts the page shows, in its order (Q3). Left out, they stay as they are. */
     parts: gymPagePartsSchema.optional(),
+    /** Which of the address, phone, WhatsApp and email the page shows (Q9-a). Left out, they stay as they are. */
+    reach: gymPageReachSchema.optional(),
+    /** The links as typed (Q9-a). Left out, they stay as they are. */
+    links: typedGymPageLinksSchema.optional(),
   })
   .strict();
 export type SetGymPageRequest = z.infer<typeof setGymPageRequestSchema>;
@@ -392,6 +452,10 @@ export const publicGymPageSchema = z
     colour: gymPageColourSchema.default(GYM_PAGE_DEFAULT_COLOUR),
     /** The parts the page shows, in the business's order (Q3); one it hid is not here. */
     parts: gymPagePartsSchema.default([...GYM_PAGE_DEFAULT_PARTS]),
+    /** The address, phone, WhatsApp and email the business ticked (Q9-a). */
+    reach: publicGymReachSchema.default(PUBLIC_GYM_NO_REACH),
+    /** The business's links (Q9-a): the page draws only one `shownPageLink` reads back unchanged. */
+    links: gymPageLinksSchema.default(GYM_PAGE_NO_LINKS),
   })
   .strict();
 export type PublicGymPage = z.infer<typeof publicGymPageSchema>;
