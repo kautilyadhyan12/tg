@@ -119,14 +119,14 @@ describe('people who asked to join on the page (Q1)', () => {
     await waitFor(() => expect(api.getLeads).toHaveBeenCalled());
     expect(String(api.getLeads.mock.calls[0][1])).toContain('followUp=wants');
     expect(row('Riya Patel').textContent).toContain('Wants to join · Gold Monthly');
-    expect(row('Riya Patel').textContent).not.toContain('From your page');
+    expect(row('Riya Patel').textContent).not.toContain('From your website');
   });
 
-  it('an answered ask is tagged only From your page; no chip while nobody waits', async () => {
+  it('an answered ask is tagged only From your website; no chip while nobody waits', async () => {
     api.getLeads.mockResolvedValue({ data: { leads: [answered], total: 1, cursor: null, counts: { ...COUNTS, wants: 0 } } });
     draw();
     await screen.findByText('Tom Reid');
-    expect(row('Tom Reid').textContent).toContain('From your page');
+    expect(row('Tom Reid').textContent).toContain('From your website');
     expect(row('Tom Reid').textContent).not.toContain('Wants');
     expect(screen.queryByRole('button', { name: /Want to join/ })).toBeNull();
   });
@@ -228,10 +228,10 @@ describe('the boxes open where the board draws them', () => {
     expect(screen.getByText('2 leads added.')).toBeTruthy();
   });
 
-  it('Your gym page goes to Your page, where the page is set up and changed (Q3)', async () => {
+  it('Your website goes to the website builder, where the website is set up and changed (Q3)', async () => {
     draw();
     await screen.findAllByTestId('lead-row');
-    const link = screen.getByRole('link', { name: 'Your gym page' });
+    const link = screen.getByRole('link', { name: 'Your website' });
     expect(link.getAttribute('href')).toMatch(/^\/console\/[^/]+\/page$/);
     expect(api.getGymPage).not.toHaveBeenCalled();
   });

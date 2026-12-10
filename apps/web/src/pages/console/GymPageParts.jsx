@@ -1,16 +1,36 @@
 import { useRef, useState } from 'react';
-import { Check, Copy, ExternalLink, ImagePlus, Loader2, Plus, Star, Trash2, Undo2 } from 'lucide-react';
-import { GYM_PAGE_MAX_ABOUT_CHARS, GYM_PAGE_MAX_OWN_FACILITY_CHARS, GYM_PAGE_MAX_PHOTOS } from '@app/shared';
+import { ArrowLeft, ArrowRight, Check, Copy, ExternalLink, ImagePlus, Loader2, Plus, Star, Trash2, Undo2 } from 'lucide-react';
+import {
+  GYM_PAGE_MAX_ABOUT_CHARS,
+  GYM_PAGE_MAX_HEADLINE_CHARS,
+  GYM_PAGE_MAX_OWN_FACILITY_CHARS,
+  GYM_PAGE_PHOTO_PLACE_WORDS,
+  GYM_PAGE_PHOTOS_PER_PLACE,
+} from '@app/shared';
 import PhotoViewer from '../../components/common/PhotoViewer';
 import PlaceLink from '../../components/console/PlaceLink';
 import { viewerPrivileges } from './consoleView';
 import { placeFor } from './consolePlaces';
 import { PUBLIC_PAGE_BACKGROUND, PUBLIC_PAGE_INK } from '../gymPublicView';
-import { FACILITY_CHOICES, addFacility, keepSavedLogo, makeMainPhoto, removeLogo, removeOwnFacility, removePhoto, toggleFacility, toggleMembership } from './gymPageView';
+import {
+  FACILITY_CHOICES,
+  addFacility,
+  keepSavedLogo,
+  makeTopPhoto,
+  movePhoto,
+  photosIn,
+  removeLogo,
+  removeOwnFacility,
+  removePhoto,
+  roomIn,
+  toggleFacility,
+  toggleMembership,
+} from './gymPageView';
 
-// What the owner changes on Your page, one part at a time (ROADMAP 20c-iv-a, Q1 to Q3): the same controls in the first
-// steps and in each part's Edit box. `g` is the page's draft (`useGymPageDraft`); `off` holds every control while a
-// Save is on its way or the person may not change the page; `guard` asks before a link leaves changes not saved.
+// What the owner changes on Your website, one part at a time (ROADMAP 20c-iv-a, Q1 to Q3): the same controls in the
+// builder's questions and in the panel that opens when a part is pressed. `g` is the website's draft (`useGymPageDraft`);
+// `off` holds every control while a Save is on its way or the person may not change it; `guard` asks before a link
+// leaves changes not saved.
 
 export function Tick({ checked, label, hint = null, disabled, onChange }) {
   return (
@@ -53,26 +73,13 @@ export function CopyButton({ text, label }) {
   );
 }
 
-/** Whether anyone with the link sees the page. */
-export function ShowTick({ g, off }) {
-  return (
-    <Tick
-      checked={g.draft.shown}
-      label="Show my page"
-      hint={g.draft.shown ? 'Anyone with the link can see it and send you a message.' : 'While it is off, the link shows "This page isn\'t available."'}
-      disabled={off}
-      onChange={(shown) => g.edit({ ...g.draft, shown })}
-    />
-  );
-}
-
-/** The page's link, to copy, and to open while the page is on. */
+/** The website's link, to copy, and to open while it is live. */
 export function LinkRow({ link, shown }) {
   return (
     <div className="c-field">
-      <span className="c-label">Link to your page</span>
+      <span className="c-label">Link to your website</span>
       <div className="flex flex-wrap items-center gap-2">
-        <input aria-label="Link to your page" readOnly value={link} className="c-input flex-grow min-w-0" style={{ width: 'auto' }} onFocus={(e) => e.target.select()} />
+        <input aria-label="Link to your website" readOnly value={link} className="c-input flex-grow min-w-0" style={{ width: 'auto' }} onFocus={(e) => e.target.select()} />
         <CopyButton text={link} label="Copy link" />
         {shown ? (
           <a href={link} target="_blank" rel="noopener noreferrer" className="c-btn c-btn-sm c-btn-s">
@@ -80,7 +87,7 @@ export function LinkRow({ link, shown }) {
           </a>
         ) : null}
       </div>
-      <span className="c-hint">Put it in your Instagram bio, a WhatsApp message or on your website.</span>
+      <span className="c-hint">Put it in your Instagram bio, a WhatsApp message or your Google listing.</span>
     </div>
   );
 }
@@ -93,7 +100,7 @@ export function LogoControls({ g, gym, off, mayChange }) {
     <div className="c-field">
       <span className="c-label">Logo</span>
       <span className="c-hint">
-        Shown in the bar at the top of your page, in place of your name. A PNG with a see-through background looks best.
+        Shown in the bar at the top of your website, in place of your name. A PNG with a see-through background looks best.
         {logoSrc !== null ? ' Select your logo to see it full size.' : ''}
       </span>
       <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -119,7 +126,7 @@ export function LogoControls({ g, gym, off, mayChange }) {
       </div>
       {logoSrc === null ? (
         <span className="c-s14 c-t2">
-          {g.logoStep === 'remove' ? 'Your logo will be removed when you save. Your page will then show your name.' : 'No logo yet. Your page shows your name.'}
+          {g.logoStep === 'remove' ? 'Your logo will be removed when you save. Your website will then show your name.' : 'No logo yet. Your website shows your name.'}
         </span>
       ) : null}
       {mayChange ? (
@@ -171,102 +178,167 @@ export function LogoControls({ g, gym, off, mayChange }) {
   );
 }
 
-export function AboutControls({ g, off }) {
+/** Ideas to start from (Kd's own list for the business's kind): a press puts one in the box, to change as the owner likes. */
+function Ideas({ ideas, value, disabled, onPick, label }) {
+  if (ideas.length === 0) return null;
   return (
-    <label className="c-field">
-      <span className="c-label">About us</span>
-      <textarea
-        aria-label="About us"
-        rows={5}
-        maxLength={GYM_PAGE_MAX_ABOUT_CHARS}
-        value={g.draft.about}
-        disabled={off}
-        onChange={(e) => g.edit({ ...g.draft, about: e.target.value })}
-        placeholder="What your members like about you: the space, the coaches, the classes."
-        className="c-area"
-      />
-      <span className="c-hint">
-        {g.draft.about.length.toLocaleString('en')} of {GYM_PAGE_MAX_ABOUT_CHARS.toLocaleString('en')} characters
-      </span>
-    </label>
+    <div className="flex flex-col gap-2" role="group" aria-label={label}>
+      <span className="c-s14 c-w6 c-t1">{label}</span>
+      <ul className="flex flex-col gap-2">
+        {ideas.map((idea) => {
+          const on = value.trim() === idea;
+          return (
+            <li key={idea}>
+              <button type="button" disabled={disabled} aria-pressed={on} onClick={() => onPick(idea)} className={`c-wb-idea${on ? ' c-wb-idea-on' : ''}`}>
+                <span className="c-s15 c-t1">{idea}</span>
+                {on ? <Check aria-hidden="true" className="w-4 h-4 flex-none" strokeWidth={3} /> : null}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
-export function PhotoControls({ g, off, mayChange }) {
+/** The big line at the top of the website (Q3). */
+export function HeadlineControls({ g, off, ideas }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <label className="c-field">
+        <span className="c-label">Headline</span>
+        <input
+          aria-label="Headline"
+          value={g.draft.headline}
+          maxLength={GYM_PAGE_MAX_HEADLINE_CHARS}
+          disabled={off}
+          onChange={(e) => g.edit({ ...g.draft, headline: e.target.value })}
+          placeholder="A fully equipped gym in your town"
+          className="c-input"
+        />
+        <span className="c-hint">
+          {g.draft.headline.length} of {GYM_PAGE_MAX_HEADLINE_CHARS} characters. Leave it empty to show only your name.
+        </span>
+      </label>
+      <Ideas ideas={ideas} value={g.draft.headline} disabled={off} label="Ideas to start from" onPick={(headline) => g.edit({ ...g.draft, headline })} />
+    </div>
+  );
+}
+
+export function AboutControls({ g, off, ideas = [] }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <label className="c-field">
+        <span className="c-label">About us</span>
+        <textarea
+          aria-label="About us"
+          rows={6}
+          maxLength={GYM_PAGE_MAX_ABOUT_CHARS}
+          value={g.draft.about}
+          disabled={off}
+          onChange={(e) => g.edit({ ...g.draft, about: e.target.value })}
+          placeholder="What your members like about you: the space, the coaches, the classes."
+          className="c-area"
+        />
+        <span className="c-hint">
+          {g.draft.about.length.toLocaleString('en')} of {GYM_PAGE_MAX_ABOUT_CHARS.toLocaleString('en')} characters
+        </span>
+      </label>
+      <Ideas ideas={ideas} value={g.draft.about} disabled={off} label="Ideas to start from" onPick={(about) => g.edit({ ...g.draft, about })} />
+    </div>
+  );
+}
+
+/** One place's photos (Q3; Kd, 2026-12-09: "photos for a relevant section ... 2 3 photo for each section"): the big one at
+ *  the top, or a part's own three, each to move, remove, or (a part's) make the big one; every one optional. */
+export function PhotoControls({ g, off, mayChange, place }) {
   const pickerRef = useRef(null);
   const [viewing, setViewing] = useState(null);
   const { draft } = g;
+  const mine = photosIn(draft, place);
+  const most = GYM_PAGE_PHOTOS_PER_PLACE[place];
+  const top = place === 'main';
+  const where = GYM_PAGE_PHOTO_PLACE_WORDS[place];
+  const shown = g.photos.filter((photo) => photo.place === place);
   return (
     <div className="c-field">
-      <span className="c-label">Photos</span>
+      <span className="c-label">{top ? 'The big photo at the top' : `Photos for ${where}`}</span>
       <span className="c-hint">
-        Show people your place: the floor, the equipment, the changing rooms. The main photo is the big one at the top of your page. On your
-        page each photo is trimmed to fit its place; select one to see it whole.
+        {top
+          ? 'Optional. The first thing people see, under your headline. No photo? Leave this empty.'
+          : `Optional. Up to ${most} photos of ${place === 'about' ? 'your place and your people' : place === 'memberships' ? 'what members get' : 'your facilities'}. No photos? Leave this empty.`}
       </span>
-      {draft.photos.length > 0 ? (
-        <ul className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1" aria-label="Your photos">
-          {draft.photos.map((photo, index) => {
-            const label = `Photo ${index + 1} of ${draft.photos.length}`;
+      {mine.length > 0 ? (
+        <ul className="flex flex-col gap-3 pt-1" aria-label={top ? 'The big photo' : `Photos for ${where}`}>
+          {mine.map((photo, index) => {
+            const label = top ? 'The big photo' : `Photo ${index + 1} of ${mine.length}`;
             return (
-              <li key={photo.key} className="flex flex-col gap-1.5">
+              // One photo a row: the big one across the panel, a part's beside its own buttons.
+              <li key={photo.key} className={top ? 'flex flex-col gap-2 min-w-0' : 'flex items-start gap-3 min-w-0'}>
                 {/* The whole photo here, never cropped; a tap opens it full size. */}
                 <button
                   type="button"
                   onClick={() => setViewing(index)}
-                  aria-label={`Open photo ${index + 1} full size`}
-                  className="relative block w-full rounded-lg overflow-hidden"
-                  style={{ aspectRatio: '4 / 3', background: 'var(--raise)' }}
+                  aria-label={`Open ${label.toLowerCase()} full size`}
+                  className="relative block rounded-lg overflow-hidden flex-none"
+                  style={{ aspectRatio: top ? '16 / 9' : '4 / 3', width: top ? '100%' : 132, background: 'var(--raise)' }}
                 >
-                  <img src={g.photos[index].src} alt={index === 0 ? `${label}, the main photo` : label} loading="lazy" className="absolute inset-0 w-full h-full object-contain" />
-                  {index === 0 ? <span className="c-tag c-tag-soft absolute left-2 top-2">Main photo</span> : null}
+                  <img src={shown[index]?.src} alt={label} loading="lazy" className="absolute inset-0 w-full h-full object-contain" />
                   {photo.id === null ? <span className="c-tag c-tag-plain absolute right-2 top-2">Not saved</span> : null}
                 </button>
                 {mayChange ? (
-                  <div className="flex flex-col items-start gap-1.5">
-                    {/* Every tile two rows, so the grid stays even: the main photo says so where the others have the button. */}
-                    {index > 0 ? (
-                      <button type="button" disabled={off} onClick={() => g.edit(makeMainPhoto(draft, photo.key))} className="c-btn c-btn-sm c-btn-s" aria-label={`Make photo ${index + 1} the main photo`}>
-                        <Star aria-hidden="true" className="w-4 h-4" /> Make main photo
-                      </button>
-                    ) : (
-                      <span className="c-s14 c-t2 flex items-center gap-1.5 h-8">
-                        <Star aria-hidden="true" className="w-4 h-4" /> The main photo
-                      </span>
-                    )}
-                    <button type="button" disabled={off} onClick={() => g.edit(removePhoto(draft, photo.key))} className="c-btn c-btn-sm c-btn-s" aria-label={`Remove photo ${index + 1}`}>
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                    {!top && mine.length > 1 ? (
+                      <>
+                        <button type="button" disabled={off || index === 0} onClick={() => g.edit(movePhoto(draft, photo.key, -1))} className="c-btn c-btn-sm c-btn-s" aria-label={`Move photo ${index + 1} earlier`}>
+                          <ArrowLeft aria-hidden="true" className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={off || index === mine.length - 1}
+                          onClick={() => g.edit(movePhoto(draft, photo.key, 1))}
+                          className="c-btn c-btn-sm c-btn-s"
+                          aria-label={`Move photo ${index + 1} later`}
+                        >
+                          <ArrowRight aria-hidden="true" className="w-4 h-4" />
+                        </button>
+                      </>
+                    ) : null}
+                    <button type="button" disabled={off} onClick={() => g.edit(removePhoto(draft, photo.key))} className="c-btn c-btn-sm c-btn-s" aria-label={top ? 'Remove the big photo' : `Remove photo ${index + 1}`}>
                       <Trash2 aria-hidden="true" className="w-4 h-4" /> Remove
                     </button>
+                    {!top ? (
+                      <button type="button" disabled={off} onClick={() => g.edit(makeTopPhoto(draft, photo.key))} className="c-btn c-btn-sm c-btn-s" aria-label={`Make photo ${index + 1} the big photo at the top`}>
+                        <Star aria-hidden="true" className="w-4 h-4" /> Make it the big photo
+                      </button>
+                    ) : null}
                   </div>
                 ) : null}
               </li>
             );
           })}
         </ul>
-      ) : (
-        <p className="c-s14 c-t2">No photos yet.</p>
-      )}
+      ) : null}
       {mayChange ? (
         <div className="flex flex-wrap items-center gap-3 pt-1">
           <input
             ref={pickerRef}
             type="file"
             accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
-            multiple
+            multiple={!top}
             hidden
-            aria-label="Choose photos"
+            aria-label={top ? 'Choose the big photo' : `Choose photos for ${where}`}
             onChange={(e) => {
               const files = [...(e.target.files ?? [])];
               e.target.value = '';
-              if (files.length > 0) void g.pickPhotos(files);
+              if (files.length > 0) void g.pickPhotos(files, place);
             }}
           />
-          <button type="button" onClick={() => pickerRef.current?.click()} disabled={off || g.preparing || draft.photos.length >= GYM_PAGE_MAX_PHOTOS} className="c-btn c-btn-sm c-btn-s">
+          <button type="button" onClick={() => pickerRef.current?.click()} disabled={off || g.preparing || (!top && roomIn(draft, place) === 0)} className="c-btn c-btn-sm c-btn-s">
             {g.preparing ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : <ImagePlus aria-hidden="true" className="w-4 h-4" />}
-            {g.preparing ? 'Getting photos ready…' : 'Add photos'}
+            {g.preparing ? 'Getting photos ready…' : top ? (mine.length === 0 ? 'Choose a photo' : 'Change photo') : 'Add photos'}
           </button>
-          <span className="c-hint">
-            {draft.photos.length} of {GYM_PAGE_MAX_PHOTOS} photos
-          </span>
+          {top ? null : <span className="c-hint">{`${mine.length} of ${most} photos`}</span>}
         </div>
       ) : null}
       {g.photoProblem !== null ? (
@@ -274,7 +346,7 @@ export function PhotoControls({ g, off, mayChange }) {
           {g.photoProblem}
         </span>
       ) : null}
-      {viewing !== null ? <PhotoViewer photos={g.photos} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} /> : null}
+      {viewing !== null ? <PhotoViewer photos={shown} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} /> : null}
     </div>
   );
 }
@@ -286,8 +358,8 @@ export function MembershipControls({ g, gym, off, guard }) {
     <div className="c-field">
       <span className="c-label">Memberships</span>
       <span className="c-hint">
-        Ticked ones show on your page, each with a button to join or book a trial. People who press it are added to your leads. They pay when
-        they visit.
+        Ticked ones show on your website, each with a button to join or book a trial. People who press it are added to your leads. They pay
+        when they visit.
       </span>
       {lines.length > 0 ? (
         <div className="flex flex-col" role="group" aria-label="Memberships">
@@ -370,7 +442,7 @@ export function HoursNote({ gym, guard }) {
   const place = placeFor(gym?.slug, viewerPrivileges(gym), 'openingHours');
   return (
     <div className="flex flex-col gap-2">
-      <p className="c-s14 c-t2">Your page shows your opening hours, and on a day you close, that day&apos;s closure note.</p>
+      <p className="c-s14 c-t2">Your website shows your opening hours, and on a day you close, that day&apos;s closure note.</p>
       {place === null ? (
         <p className="c-s14 c-t2">The owner sets them in Settings.</p>
       ) : (
@@ -382,12 +454,12 @@ export function HoursNote({ gym, guard }) {
   );
 }
 
-/** The top of the page: the name and town come from the business's details; the big photo is the main photo. */
+/** The top of the website: the name and town come from the business's details. */
 export function TopNote({ gym, guard }) {
   const place = placeFor(gym?.slug, viewerPrivileges(gym), 'gymDetails');
   return (
     <div className="flex flex-col gap-2">
-      <p className="c-s14 c-t2">Your name and town come from your business details. The big photo is your main photo: choose it under Photos.</p>
+      <p className="c-s14 c-t2">Your name and town come from your business details.</p>
       {place === null ? null : (
         <PlaceLink to={place} guard={guard}>
           Change business details
@@ -402,14 +474,14 @@ export function ContactControls({ code }) {
   return (
     <div className="c-field">
       <p className="c-s14 c-t2">People who send this form are added to your leads.</p>
-      <span className="c-label pt-2">Show the form on your own website</span>
-      <textarea aria-label="Code for your website" readOnly rows={4} value={code} className="c-area" onFocus={(e) => e.target.select()} style={{ fontFamily: 'monospace', fontSize: 14 }} />
+      <span className="c-label pt-2">Show this form on another website</span>
+      <textarea aria-label="Code for another website" readOnly rows={4} value={code} className="c-area" onFocus={(e) => e.target.select()} style={{ fontFamily: 'monospace', fontSize: 14 }} />
       <div className="flex flex-wrap items-center gap-2">
         <CopyButton text={code} label="Copy code" />
       </div>
       <span className="c-hint">
-        Paste it into your website where the form should appear. Website builders such as Wix, Squarespace and WordPress have an &ldquo;Embed&rdquo;
-        or &ldquo;HTML&rdquo; block for this. The form works only while your page is on.
+        Paste it into the other website where the form should appear. Website builders such as Wix, Squarespace and WordPress have an &ldquo;Embed&rdquo;
+        or &ldquo;HTML&rdquo; block for this. The form works only while your website is live.
       </span>
     </div>
   );

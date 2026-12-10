@@ -1,11 +1,12 @@
-// Your page (ROADMAP Stage 2 item 29, Q3; 20c-iv-a to Q2 before it): the business's page, set up and changed on the page
-// itself, and what Leads shows of its form.
+// Your website (ROADMAP Stage 2 item 29, Q3; 20c-iv-a to Q2 before it): the business's own website, built full screen a
+// question at a time beside the website itself, then changed by pressing its parts; and what Leads shows of its form.
 //
-// THE WORST THING THIS SCREEN COULD DO: show visitors a part the business hid, or changes it never saved — or switch a
-// page on by mistake, or let staff who may not change it believe they have. So the first tests: moving, hiding and adding
-// back are sent only with Save, in the order on screen; nothing is saved until Save, and Save sends exactly what is on
-// screen; a manager sees the page with nothing to change. (That a hidden part is never drawn for a visitor, its words
-// present or not, is gymPublicPage.render.test.jsx's first test; that the server never sends it, the api's.)
+// THE WORST THING THIS SCREEN COULD DO: put a website online, or a change on it, that the business never published or
+// saved; show visitors a part (or its photos) the business hid; or let staff who may not change it believe they have. So
+// the first tests: nothing is sent until Publish or Save, and then exactly what is on screen; moving, hiding and showing a
+// part again are sent only with Save, in the order on screen; a manager sees the website with nothing to change. (That a
+// hidden part and its photos are never drawn for a visitor is gymPublicPage.render.test.jsx's first test; that the server
+// never sends them, the api's.)
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -58,12 +59,16 @@ const LeadSheet = (await import('./LeadSheet')).default;
 
 const GYM = '11111111-1111-4111-8111-111111111111';
 const WORDS = { it: 'gym', people: 'members', person: 'member', peopleCap: 'Members' };
-const ORG = { id: GYM, name: 'Canal Street Gym', slug: 'canal-street', orgType: 'gym', privileges: ['org.manage', 'members.confirm'] };
-// As the server sends it: a page saved before (`setUp`), its parts in the order it was given.
-const PAGE = { shown: false, about: '', facilities: [], ownFacilities: [], photos: [], slug: 'canal-street-gym', mayChange: true, setUp: true };
+const ORG = { id: GYM, name: 'Canal Street Gym', slug: 'canal-street', city: 'Leeds', orgType: 'gym', privileges: ['org.manage', 'members.confirm'] };
+// As the server sends it: a website saved before (`setUp`), not published, its parts in the first order.
+const PAGE = { shown: false, headline: '', about: '', facilities: [], ownFacilities: [], photos: [], slug: 'canal-street-gym', mayChange: true, setUp: true };
 /** A price line as the server sends it to staff (`gymPageMembershipChoiceSchema`). */
 const line = (typeId, name, over = {}) => ({ typeId, name, description: null, ask: 'join', free: false, price: '£45.00 every month', amount: '£45.00', per: 'every month', details: [], shown: true, ...over });
 const HOURS = { mode: 'open_24h', timezone: 'Europe/London', clockFormat: '24h', week: [], savedWeek: [], closures: [] };
+/** What a Save of an unpublished website says, and of a live one. */
+const SAVED_OFF = 'Saved. Your website is not published yet.';
+const SAVED_ON = 'Saved. Your website is live.';
+const LEAVE_LINE = 'Your changes to your website are not saved. If you leave now, they will be lost.';
 
 beforeEach(() => {
   for (const fn of Object.values(api)) fn.mockReset();
@@ -71,7 +76,7 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
-/** Your page, as its address opens it, with a link to Leads beside it (the menu's, which the leave guard holds). */
+/** Your website, as its address opens it, with a link to Leads beside it (the menu's, which the leave guard holds). */
 const drawPage = (org = {}) => {
   current.org = { ...ORG, ...org };
   return render(
@@ -94,125 +99,159 @@ const drawPage = (org = {}) => {
 const tick = (name, inside = document.body) => within(inside).getByRole('checkbox', { name });
 const frame = () => screen.getByTestId('page-frame');
 const drawnParts = () => [...frame().querySelectorAll('[data-part]')].map((el) => el.dataset.part);
-const barOf = (part) => frame().querySelector(`[data-part="${part}"] .c-pged-bar`);
-/** Press Edit on a part of the page; its box, under its bar. */
+const TITLES = { top: 'the top of your website', about: 'about us', memberships: 'memberships', facilities: 'facilities', hours: 'opening hours', contact: 'get in touch' };
+/** Press a part of the website; its own box, in the side panel. */
 const open = async (part) => {
-  await waitFor(() => expect(barOf(part)).toBeTruthy());
-  fireEvent.click(within(barOf(part)).getByRole('button', { name: 'Edit' }));
-  return frame().querySelector(`[data-part="${part}"] .c-pged-box`);
+  fireEvent.click(await within(await screen.findByTestId('page-frame')).findByRole('button', { name: `Change ${TITLES[part]}` }));
+  return screen.getByRole('group', { name: `Change ${TITLES[part]}` });
 };
-const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+const press = (name) => fireEvent.click(screen.getByRole('button', { name }));
+/** Save, for a website not published: it stays unpublished. */
+const save = () => press('Save for later');
 const addOwn = (box, text) => {
   fireEvent.change(within(box).getByLabelText('Add a facility'), { target: { value: text } });
   fireEvent.click(within(box).getByRole('button', { name: 'Add' }));
 };
 
-describe('the worst thing: a part shown that was hidden, or a change sent before Save', () => {
-  const FULL = { ...PAGE, about: 'Open late.', facilities: ['showers'], parts: ['about', 'memberships', 'facilities', 'photos', 'hours'] };
+describe('the worst thing: a website or a change put online that was never published or saved', () => {
+  const FULL = { ...PAGE, about: 'Open late.', facilities: ['showers'], parts: ['about', 'memberships', 'facilities', 'hours'] };
 
-  it('moving, hiding and adding back are drawn at once and sent only with Save, in the order on screen', async () => {
-    api.getGymPage.mockResolvedValue({ data: { page: FULL } });
-    api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...FULL, ...body } } }));
-    drawPage();
-    await waitFor(() => expect(drawnParts()).toEqual(['top', 'about', 'memberships', 'facilities', 'photos', 'add', 'hours', 'contact']));
-    expect(within(frame()).getByRole('link', { name: 'About us' })).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Move Facilities up' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Hide Photos' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Hide About us' }));
-    expect(drawnParts()).toEqual(['top', 'facilities', 'memberships', 'add', 'hours', 'contact']);
-    // A hidden part leaves the page and its menu, its words still kept.
-    expect(within(frame()).queryAllByText('Open late.')).toHaveLength(0);
-    expect(within(frame()).queryByRole('link', { name: 'About us' })).toBeNull();
-
-    // Add section offers what is hidden, and puts it where the button is.
-    fireEvent.click(screen.getByRole('button', { name: 'Add section' }));
-    const adding = screen.getByRole('region', { name: 'Add section' });
-    expect(within(adding).getAllByRole('button', { name: /^Add / }).map((b) => b.getAttribute('aria-label'))).toEqual(['Add About us', 'Add Photos']);
-    fireEvent.click(within(adding).getByRole('button', { name: 'Add Photos' }));
-    expect(drawnParts()).toEqual(['top', 'facilities', 'memberships', 'photos', 'add', 'hours', 'contact']);
-    expect(api.setGymPage).not.toHaveBeenCalled();
-    expect(screen.getByText('Not saved yet. Press Save to put your changes on your page.')).toBeTruthy();
-
-    save();
-    await screen.findByText('Saved. Your page is off.');
-    expect(api.setGymPage).toHaveBeenCalledTimes(1);
-    expect(api.setGymPage).toHaveBeenCalledWith(GYM, { shown: false, about: 'Open late.', facilities: ['showers'], ownFacilities: [], parts: ['facilities', 'memberships', 'photos', 'hours'] });
-  });
-
-  it('the first part cannot go up nor the last down; Cancel puts the saved order back', async () => {
-    api.getGymPage.mockResolvedValue({ data: { page: FULL } });
-    drawPage();
-    await screen.findByRole('button', { name: 'Move About us up' });
-    expect(screen.getByRole('button', { name: 'Move About us up' }).disabled).toBe(true);
-    expect(screen.getByRole('button', { name: 'Move Opening hours down' }).disabled).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Move About us down' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Hide Opening hours' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(drawnParts()).toEqual(['top', 'about', 'memberships', 'facilities', 'photos', 'add', 'hours', 'contact']);
-    expect(api.setGymPage).not.toHaveBeenCalled();
-  });
-
-  it('nothing is saved until Save, and Save sends exactly what is on screen', async () => {
+  it('nothing is sent until Publish, and Publish sends exactly what is on screen, switched on', async () => {
     api.getGymPage.mockResolvedValue({ data: { page: PAGE } });
     api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...PAGE, ...body } } }));
     drawPage();
-    await screen.findByRole('checkbox', { name: 'Show my page' });
-    expect(screen.getByRole('button', { name: 'Save' }).disabled).toBe(true);
-
-    fireEvent.click(tick('Show my page'));
+    await screen.findByText('Not published yet. Press Publish to put it online.');
+    expect(screen.getByText('Not published')).toBeTruthy();
     const about = await open('about');
     fireEvent.change(within(about).getByLabelText('About us'), { target: { value: '  Open late.  ' } });
-    // The page follows what is typed, before Save.
+    // The website follows what is typed, before anything is sent.
     expect(within(frame()).getAllByText('Open late.').length).toBeGreaterThan(0);
     const facilities = await open('facilities');
     // One box at a time.
-    expect(screen.queryByRole('region', { name: 'Edit About us' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Change about us' })).toBeNull();
     fireEvent.click(tick('Showers', facilities));
     fireEvent.click(tick('Free weights', facilities));
     addOwn(facilities, 'Boxing ring');
     expect(api.setGymPage).not.toHaveBeenCalled();
+    expect(screen.getByText('Not published yet. Press Publish to put your website online.')).toBeTruthy();
 
-    save();
-    await screen.findByText('Saved. Your page is on.');
+    press('Publish');
+    await screen.findByText('Published. Your website is live.');
     expect(api.setGymPage).toHaveBeenCalledTimes(1);
     expect(api.setGymPage).toHaveBeenCalledWith(GYM, {
       shown: true,
+      headline: '',
       about: 'Open late.',
       facilities: ['free_weights', 'showers'],
       ownFacilities: ['Boxing ring'],
     });
+    expect(screen.getByText('Live')).toBeTruthy();
   });
 
-  it('Cancel puts back what was saved, and leaving with changes asks first', async () => {
+  it('Save for later keeps it unpublished; a live website saves with Save changes and goes offline only when asked twice', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: PAGE } });
+    api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...PAGE, ...body } } }));
+    drawPage();
+    const about = await open('about');
+    fireEvent.change(within(about).getByLabelText('About us'), { target: { value: 'Open late.' } });
+    save();
+    await screen.findByText(SAVED_OFF);
+    expect(api.setGymPage.mock.calls[0][1]).toMatchObject({ shown: false, about: 'Open late.' });
+    cleanup();
+
+    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, shown: true, about: 'Open late.' } } });
+    api.setGymPage.mockClear();
+    drawPage();
+    await screen.findByText('Your website is live.');
+    expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
+    fireEvent.change(within(await open('about')).getByLabelText('About us'), { target: { value: 'Open early.' } });
+    expect(screen.queryByRole('button', { name: 'Take offline' })).toBeNull();
+    press('Save changes');
+    await screen.findByText(SAVED_ON);
+    expect(api.setGymPage.mock.calls[0][1]).toMatchObject({ shown: true, about: 'Open early.' });
+
+    press('Take offline');
+    expect(screen.getByRole('alertdialog', { name: 'Take your website offline?' })).toBeTruthy();
+    press('Keep it live');
+    expect(api.setGymPage).toHaveBeenCalledTimes(1);
+    press('Take offline');
+    fireEvent.click(within(screen.getByRole('alertdialog', { name: 'Take your website offline?' })).getByRole('button', { name: 'Take offline' }));
+    await screen.findByText('Your website is offline. Its link now shows that the page isn’t available.');
+    expect(api.setGymPage.mock.calls[1][1]).toMatchObject({ shown: false, about: 'Open early.' });
+  });
+
+  it('moving, hiding and showing a part again are drawn at once and sent only with Save, in the order on screen', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: FULL } });
+    api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...FULL, ...body } } }));
+    drawPage();
+    await waitFor(() => expect(drawnParts()).toEqual(['top', 'about', 'memberships', 'facilities', 'hours', 'contact']));
+    expect(within(frame()).getByRole('link', { name: 'About us' })).toBeTruthy();
+
+    await open('facilities');
+    press('Move up');
+    await open('about');
+    press('Hide this part');
+    expect(drawnParts()).toEqual(['top', 'facilities', 'memberships', 'hours', 'contact']);
+    // A hidden part leaves the website and its menu, its words still kept, and the panel offers it back.
+    expect(within(frame()).queryAllByText('Open late.')).toHaveLength(0);
+    expect(within(frame()).queryByRole('link', { name: 'About us' })).toBeNull();
+    press('Show About us');
+    expect(drawnParts()).toEqual(['top', 'facilities', 'memberships', 'about', 'hours', 'contact']);
+    expect(api.setGymPage).not.toHaveBeenCalled();
+
+    save();
+    await screen.findByText(SAVED_OFF);
+    expect(api.setGymPage).toHaveBeenCalledTimes(1);
+    expect(api.setGymPage).toHaveBeenCalledWith(GYM, {
+      shown: false,
+      headline: '',
+      about: 'Open late.',
+      facilities: ['showers'],
+      ownFacilities: [],
+      parts: ['facilities', 'memberships', 'about', 'hours'],
+    });
+  });
+
+  it('the first part cannot go up nor the last down; Cancel changes puts the saved order back', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: FULL } });
+    drawPage();
+    await open('about');
+    expect(screen.getByRole('button', { name: 'Move up' }).disabled).toBe(true);
+    press('Move down');
+    await open('hours');
+    expect(screen.getByRole('button', { name: 'Move down' }).disabled).toBe(true);
+    press('Hide this part');
+    press('Cancel changes');
+    expect(drawnParts()).toEqual(['top', 'about', 'memberships', 'facilities', 'hours', 'contact']);
+    expect(api.setGymPage).not.toHaveBeenCalled();
+  });
+
+  it('leaving with changes asks first; Leave without saving leaves and saves nothing', async () => {
     api.getGymPage.mockResolvedValue({ data: { page: PAGE } });
     drawPage();
-    await screen.findByRole('checkbox', { name: 'Show my page' });
-    fireEvent.click(tick('Show my page'));
+    fireEvent.change(within(await open('about')).getByLabelText('About us'), { target: { value: 'Open late.' } });
     fireEvent.click(screen.getByRole('link', { name: 'Leads' }));
-    expect(screen.getByText('Your changes to your page are not saved. If you leave now, they will be lost.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Stay here' }));
+    expect(screen.getByText(LEAVE_LINE)).toBeTruthy();
+    press('Stay here');
     expect(screen.queryByText('The Leads page')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(tick('Show my page').getAttribute('aria-checked')).toBe('false');
-    // Nothing left to lose: the link goes at once.
     fireEvent.click(screen.getByRole('link', { name: 'Leads' }));
+    press('Leave without saving');
     expect(await screen.findByText('The Leads page')).toBeTruthy();
     expect(api.setGymPage).not.toHaveBeenCalled();
   });
 
-  it('Leave this page leaves, and saves nothing', async () => {
+  it('Cancel changes puts back what was saved; with nothing left to lose, a link goes at once', async () => {
     api.getGymPage.mockResolvedValue({ data: { page: PAGE } });
     drawPage();
-    await screen.findByRole('checkbox', { name: 'Show my page' });
-    fireEvent.click(tick('Show my page'));
+    fireEvent.change(within(await open('about')).getByLabelText('About us'), { target: { value: 'Open late.' } });
+    press('Cancel changes');
+    expect(screen.getByLabelText('About us').value).toBe('');
     fireEvent.click(screen.getByRole('link', { name: 'Leads' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Leave this page' }));
     expect(await screen.findByText('The Leads page')).toBeTruthy();
     expect(api.setGymPage).not.toHaveBeenCalled();
   });
 
-  it('a manager sees the page and its link, and nothing to change: no Edit, no Save', async () => {
+  it('a manager sees the website and its link, and nothing to change: no Change, no Publish', async () => {
     const LOGO = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
     const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
     api.getGymPage.mockResolvedValue({
@@ -224,7 +263,7 @@ describe('the worst thing: a part shown that was hidden, or a change sent before
           facilities: ['showers'],
           ownFacilities: ['Boxing ring'],
           logo: { id: LOGO },
-          photos: [{ id: A, width: 800, height: 600 }],
+          photos: [{ id: A, width: 800, height: 600, place: 'main', uploadKey: `key-${A}` }],
           mayChange: false,
           look: 'bold',
           colour: 'red',
@@ -232,145 +271,181 @@ describe('the worst thing: a part shown that was hidden, or a change sent before
       },
     });
     drawPage({ privileges: ['members.confirm'] });
-    await screen.findByText('Only the owner can change this page. You can copy its link.');
-    expect(screen.getByText('Your page as visitors see it.')).toBeTruthy();
-    expect(screen.queryAllByRole('button', { name: 'Edit' })).toHaveLength(0);
-    expect(screen.queryByRole('button', { name: /^Hide |^Move |Add section/ })).toBeNull();
-    expect(screen.queryByRole('checkbox', { name: 'Show my page' })).toBeNull();
+    await screen.findByText('Only the owner can change your website. You can copy its link.');
+    expect(screen.queryAllByRole('button', { name: /^Change / })).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: /^Move |^Hide |^Publish|^Save|^Take offline/ })).toBeNull();
     expect(screen.queryByRole('radiogroup', { name: 'Look' })).toBeNull();
     expect(screen.queryByRole('radiogroup', { name: 'Colour' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-    expect(screen.getByLabelText('Link to your page').value).toBe(`${window.location.origin}/gyms/canal-street-gym`);
+    expect(screen.queryByTestId('page-setup')).toBeNull();
+    expect(screen.getByLabelText('Link to your website').value).toBe(`${window.location.origin}/gyms/canal-street-gym`);
     expect(screen.getByRole('button', { name: 'Copy link' })).toBeTruthy();
-    // The page itself, as saved.
+    // The website itself, as saved.
     expect(frame().querySelector('.pg-in').className).toContain('pg-bold');
     expect(within(frame()).getAllByText('Open late.').length).toBeGreaterThan(0);
     expect(within(frame()).getByText('Boxing ring')).toBeTruthy();
     expect(within(frame()).getByRole('img', { name: 'Canal Street Gym logo' }).getAttribute('src')).toContain(`/page/logo/${LOGO}`);
   });
 
-  it('a gym whose plan has ended sees its page and is told why it cannot change it', async () => {
+  it('a gym whose plan has ended sees its website and is told why it cannot change it', async () => {
     api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, setUp: false } } });
     drawPage({ consoleReadOnly: true });
     await screen.findByText('This gym needs a plan before anything here can be changed.');
-    expect(screen.queryByText('Only the owner can change this page. You can copy its link.')).toBeNull();
-    // No first steps, no Edit, no Save.
+    expect(screen.queryByText('Only the owner can change your website. You can copy its link.')).toBeNull();
+    // No questions, no Change, no Publish.
     expect(screen.queryByTestId('page-setup')).toBeNull();
-    expect(screen.queryAllByRole('button', { name: 'Edit' })).toHaveLength(0);
-    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.queryAllByRole('button', { name: /^Change / })).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
   });
 });
 
-describe('the first steps, for a page never saved', () => {
+describe('the questions, for a website never saved (Kd, 2026-12-09: one question at a time, the website beside them)', () => {
   const GOLD = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
   const STAFF = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
   const LINES = [line(GOLD, 'Gold Monthly', { shown: false }), line(STAFF, 'Day pass', { price: '£10.00', amount: '£10.00', per: 'once', shown: false })];
   const NEW_PAGE = { ...PAGE, setUp: false, memberships: LINES };
   const heading = () => document.querySelector('.c-h1').textContent;
-  const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  const next = () => press('Next');
+  const pickIn = (label, ...names) => fireEvent.change(screen.getByLabelText(label), { target: { files: names.map((name) => new File(['x'], name, { type: 'image/jpeg' })) } });
 
-  it('six steps, one at a time; Skip puts the step back; the page is shown at the end and nothing is sent until Save', async () => {
-    api.getGymPage.mockResolvedValue({ data: { page: NEW_PAGE } });
+  it('seven questions, one at a time, each skippable; the website is shown at the end and nothing is sent until Publish', async () => {
+    // After Publish the server has it live, and its photos.
+    api.getGymPage.mockResolvedValueOnce({ data: { page: NEW_PAGE } }).mockResolvedValue({ data: { page: { ...NEW_PAGE, setUp: true, shown: true } } });
     api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...NEW_PAGE, ...body, setUp: true } } }));
+    api.addGymPagePhoto.mockImplementation((_gym, _b64, uploadKey, place) => Promise.resolve({ data: { photo: { id: '99999999-9999-4999-8999-999999999999', width: 800, height: 600, place, uploadKey } } }));
     drawPage();
-    await screen.findByText('Set up your page · Step 1 of 6');
-    expect(heading()).toBe('Pick a look');
+    await screen.findByText("Let's build your website");
+    press('Start');
+
+    // 1. The headline: the business's own kind's first idea is in the box, its town filled in.
+    expect(screen.getByText('Question 1 of 7')).toBeTruthy();
+    expect(heading()).toBe('Your headline');
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
-    fireEvent.click(within(screen.getByTestId('page-setup')).getByRole('radio', { name: /^Bold/ }));
+    expect(screen.getByLabelText('Headline').value).toBe('A fully equipped gym in Leeds');
+    expect(within(frame()).getByRole('heading', { level: 1 }).textContent).toBe('A fully equipped gym in Leeds');
+    fireEvent.click(screen.getByRole('button', { name: 'Your space for strength and fitness in Leeds' }));
+    expect(within(frame()).getByRole('heading', { level: 1 }).textContent).toBe('Your space for strength and fitness in Leeds');
     next();
 
-    expect(screen.getByText('Set up your page · Step 2 of 6')).toBeTruthy();
-    expect(heading()).toBe('Add your logo');
-    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    // 2. The logo, skipped.
+    expect(heading()).toBe('Your logo');
+    press('Skip');
 
-    expect(heading()).toBe('Tell people about you');
+    // 3. The big photo: one picked.
+    expect(heading()).toBe('The big photo at the top');
+    pickIn('Choose the big photo', 'floor.jpg');
+    await screen.findByText('Not saved');
+    next();
+
+    // 4. About us: typed, a photo added, then skipped: both put back as they were when the question began.
+    expect(heading()).toBe('About us');
+    expect(screen.getByLabelText('About us').value).toMatch(/^We provide a well-equipped training environment in Leeds/);
     fireEvent.change(screen.getByLabelText('About us'), { target: { value: 'Not this.' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
-    // Skipped: what was typed in the step is put back. Back shows it so.
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(heading()).toBe('Tell people about you');
-    expect(screen.getByLabelText('About us').value).toBe('');
+    pickIn('Choose photos for About us', 'team.jpg');
+    await waitFor(() => expect(within(frame()).queryByRole('img', { name: /About us, photo 1 of 1/ })).toBeTruthy());
+    press('Skip');
+    press('Back');
+    expect(heading()).toBe('About us');
+    expect(screen.getByLabelText('About us').value).toMatch(/^We provide a well-equipped training environment in Leeds/);
+    expect(within(frame()).queryByRole('img', { name: /About us, photo/ })).toBeNull();
+    // The big photo picked before it stays.
+    expect(within(frame()).getByRole('button', { name: /^Open The big photo at the top full size/ })).toBeTruthy();
     next();
 
-    // What the app knows is filled in: every membership ticked.
-    expect(heading()).toBe('Choose the memberships to show');
+    // 5. What the app knows is filled in: every membership ticked.
+    expect(heading()).toBe('Your memberships');
     expect(tick('Gold Monthly').getAttribute('aria-checked')).toBe('true');
     expect(tick('Day pass').getAttribute('aria-checked')).toBe('true');
     next();
 
-    expect(heading()).toBe('Tick your facilities');
+    // 6. Facilities, with a photo of them.
+    expect(heading()).toBe('Your facilities');
     fireEvent.click(tick('Showers'));
+    pickIn('Choose photos for Facilities', 'showers.jpg');
+    await waitFor(() => expect(within(frame()).getByRole('img', { name: 'Facilities, photo 1 of 1' })).toBeTruthy());
     next();
 
-    expect(heading()).toBe('Add photos');
+    // 7. The look.
+    expect(heading()).toBe('Pick a look');
+    fireEvent.click(within(screen.getByTestId('page-setup')).getByRole('radio', { name: /^Bold/ }));
     expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'See my page' }));
+    press('See my website');
 
-    // The page, as visitors will see it, with the Edit bars; nothing sent yet.
+    // The whole website, to press any part of; nothing sent yet.
     expect(screen.queryByTestId('page-setup')).toBeNull();
-    expect(heading()).toBe('Your page');
+    expect(heading()).toBe('Here is your website');
+    expect(screen.getByText('Press any part of your website to change it.')).toBeTruthy();
     expect(frame().querySelector('.pg-in').className).toContain('pg-bold');
     expect(within(frame()).getAllByTestId('page-membership')).toHaveLength(2);
     expect(within(frame()).getByText('Showers')).toBeTruthy();
-    expect(screen.getByText('Not saved yet. Press Save to set up your page.')).toBeTruthy();
     expect(api.setGymPage).not.toHaveBeenCalled();
+    expect(api.addGymPagePhoto).not.toHaveBeenCalled();
 
-    save();
-    await screen.findByText('Saved. Your page is on.');
+    press('Publish');
+    await screen.findByText('Published. Your website is live.');
     expect(api.setGymPage).toHaveBeenCalledTimes(1);
     expect(api.setGymPage.mock.calls[0][1]).toEqual({
       shown: true,
-      about: '',
+      headline: 'Your space for strength and fitness in Leeds',
+      about: expect.stringMatching(/^We provide a well-equipped training environment in Leeds/),
       facilities: ['showers'],
       ownFacilities: [],
       shownMemberships: [GOLD, STAFF],
       look: 'bold',
       colour: 'orange',
     });
+    // Each photo sent once, to its own place.
+    expect(api.addGymPagePhoto.mock.calls.map((call) => [call[1], call[3]])).toEqual([
+      ['b64-floor.jpg', 'main'],
+      ['b64-showers.jpg', 'facilities'],
+    ]);
   });
 
-  it('Skip to my page leaves the steps at once; leaving with what the steps filled in asks first', async () => {
+  it('Skip the questions goes straight to the website; leaving with what the questions filled in asks first', async () => {
     api.getGymPage.mockResolvedValue({ data: { page: NEW_PAGE } });
     drawPage();
-    await screen.findByText('Set up your page · Step 1 of 6');
-    fireEvent.click(screen.getByRole('button', { name: 'Skip to my page' }));
-    expect(heading()).toBe('Your page');
+    await screen.findByRole('button', { name: 'Start' });
+    press('Skip the questions');
+    expect(heading()).toBe('Your website');
     expect(screen.getByTestId('page-frame')).toBeTruthy();
     fireEvent.click(screen.getByRole('link', { name: 'Leads' }));
-    expect(screen.getByText('Your changes to your page are not saved. If you leave now, they will be lost.')).toBeTruthy();
+    expect(screen.getByText(LEAVE_LINE)).toBeTruthy();
     expect(api.setGymPage).not.toHaveBeenCalled();
   });
 
-  it('a page saved before opens straight on the page; a manager never sees the steps', async () => {
+  it('a website saved before opens straight on the website; a manager never sees the questions', async () => {
     api.getGymPage.mockResolvedValue({ data: { page: { ...NEW_PAGE, setUp: true } } });
     drawPage();
     await screen.findByTestId('page-frame');
     expect(screen.queryByTestId('page-setup')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Save' }).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
+    press('Answer the questions again');
+    expect(screen.getByText('Question 1 of 7')).toBeTruthy();
     cleanup();
     api.getGymPage.mockResolvedValue({ data: { page: { ...NEW_PAGE, mayChange: false } } });
     drawPage({ privileges: ['members.confirm'] });
     await screen.findByTestId('page-frame');
     expect(screen.queryByTestId('page-setup')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
   });
 });
 
-describe('the parts of the page that are not sections', () => {
-  it('the opening hours it shows have a button to where they are set, which asks first once the page has changes not saved (23d)', async () => {
+describe('the parts of the website that are not sections', () => {
+  it('the opening hours it shows have a button to where they are set, which asks first once the website has changes not saved (23d)', async () => {
     api.getGymPage.mockResolvedValue({ data: { page: PAGE } });
     drawPage();
     const hours = await open('hours');
-    expect(within(hours).getByText("Your page shows your opening hours, and on a day you close, that day's closure note.")).toBeTruthy();
+    expect(within(hours).getByText("Your website shows your opening hours, and on a day you close, that day's closure note.")).toBeTruthy();
     const link = within(hours).getByRole('link', { name: 'Change opening hours' });
     expect(link.getAttribute('href')).toBe('/console/canal-street/settings#opening-hours');
     expect(link.getAttribute('target')).toBeNull();
-    // With a change to the page not saved, the press asks before it leaves.
-    fireEvent.click(tick('Show my page'));
-    expect(within(hours).queryByRole('link', { name: 'Change opening hours' })).toBeNull();
-    fireEvent.click(within(hours).getByRole('button', { name: 'Change opening hours' }));
+    // With a change to the website not saved, the press asks before it leaves.
+    fireEvent.change(within(await open('top')).getByLabelText('Headline'), { target: { value: 'Open all night' } });
+    const box = await open('hours');
+    expect(within(box).queryByRole('link', { name: 'Change opening hours' })).toBeNull();
+    fireEvent.click(within(box).getByRole('button', { name: 'Change opening hours' }));
     expect(screen.getByText("You'll leave this page, and what you typed here won't be saved.")).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Leave this page' }).getAttribute('href')).toBe('/console/canal-street/settings#opening-hours');
-    fireEvent.click(screen.getByRole('button', { name: 'Stay here' }));
+    press('Stay here');
     expect(screen.queryByRole('link', { name: 'Leave this page' })).toBeNull();
     expect(api.setGymPage).not.toHaveBeenCalled();
   });
@@ -379,12 +454,12 @@ describe('the parts of the page that are not sections', () => {
     api.getGymPage.mockResolvedValue({ data: { page: PAGE } });
     drawPage({ privileges: ['members.confirm', 'members.manage'] });
     const hours = await open('hours');
-    expect(within(hours).getByText(/Your page shows your opening hours/)).toBeTruthy();
+    expect(within(hours).getByText(/Your website shows your opening hours/)).toBeTruthy();
     expect(within(hours).getByText('The owner sets them in Settings.')).toBeTruthy();
     expect(within(hours).queryByRole('link', { name: /opening hours/ })).toBeNull();
   });
 
-  it('the opening hours are drawn on the page from Settings; hours that cannot be read are left out, and it says so', async () => {
+  it('the opening hours are drawn on the website from Settings; hours that cannot be read are left out, and it says so', async () => {
     api.getGymPage.mockResolvedValue({ data: { page: PAGE } });
     api.getHours.mockResolvedValue({ data: { hours: HOURS } });
     drawPage();
@@ -401,16 +476,16 @@ describe('the parts of the page that are not sections', () => {
     api.getGymPage.mockResolvedValue({ data: { page: PAGE } });
     drawPage();
     const contact = await open('contact');
-    const code = within(contact).getByLabelText('Code for your website');
+    const code = within(contact).getByLabelText('Code for another website');
     expect(code.value).toContain(`src="${window.location.origin}/gyms/canal-street-gym?embed=1"`);
     expect(code.value).toContain('title="Get in touch with Canal Street Gym"');
   });
 
-  it("the page's forms are checked as a visitor's are, and say nothing was sent", async () => {
+  it("the website's forms are checked as a visitor's are, and say nothing was sent (a manager's, with nothing over them)", async () => {
     const GOLD = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
     const LINES = [line(GOLD, 'Gold Monthly')];
-    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: LINES } } });
-    drawPage();
+    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: LINES, mayChange: false } } });
+    drawPage({ privileges: ['members.confirm'] });
     const page = await screen.findByTestId('page-frame');
     fireEvent.change(within(page).getByLabelText('Name'), { target: { value: 'Asha Rao' } });
     fireEvent.change(within(page).getByLabelText('Email'), { target: { value: 'asha@example.com' } });
@@ -434,8 +509,8 @@ describe('the look and colour (Q3)', () => {
     api.getGymPage.mockResolvedValue({ data: { page: PAGE } });
     api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...PAGE, ...body } } }));
     drawPage();
-    await screen.findByRole('checkbox', { name: 'Show my page' });
-    // A page never given a look shows the one it has: Clean, orange.
+    await screen.findByRole('radiogroup', { name: 'Look' });
+    // A website never given a look shows the one it has: Clean, orange.
     expect(look('Clean').getAttribute('aria-checked')).toBe('true');
     expect(colour('Orange').getAttribute('aria-checked')).toBe('true');
     expect(screen.getByText('Colour: Orange')).toBeTruthy();
@@ -447,38 +522,55 @@ describe('the look and colour (Q3)', () => {
     expect(look('Bold').getAttribute('aria-checked')).toBe('true');
     expect(frame().querySelector('.pg-in').className).toContain('pg-bold');
     expect(screen.getByText('Colour: Blue')).toBeTruthy();
-    expect(screen.getByText('Not saved yet. Press Save to put your changes on your page.')).toBeTruthy();
     expect(api.setGymPage).not.toHaveBeenCalled();
     save();
-    await screen.findByText('Saved. Your page is off.');
+    await screen.findByText(SAVED_OFF);
     expect(api.setGymPage).toHaveBeenCalledTimes(1);
-    expect(api.setGymPage).toHaveBeenCalledWith(GYM, { shown: false, about: '', facilities: [], ownFacilities: [], look: 'bold', colour: 'blue' });
+    expect(api.setGymPage).toHaveBeenCalledWith(GYM, { shown: false, headline: '', about: '', facilities: [], ownFacilities: [], look: 'bold', colour: 'blue' });
 
-    const about = await open('about');
-    fireEvent.change(within(about).getByLabelText('About us'), { target: { value: 'Open late.' } });
+    fireEvent.change(within(await open('about')).getByLabelText('About us'), { target: { value: 'Open late.' } });
     save();
     await waitFor(() => expect(api.setGymPage).toHaveBeenCalledTimes(2));
-    expect(api.setGymPage.mock.calls[1][1]).toEqual({ shown: false, about: 'Open late.', facilities: [], ownFacilities: [] });
+    expect(api.setGymPage.mock.calls[1][1]).toEqual({ shown: false, headline: '', about: 'Open late.', facilities: [], ownFacilities: [] });
   });
 
-  it('Cancel puts back the saved look and colour', async () => {
+  it('Cancel changes puts back the saved look and colour', async () => {
     api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, look: 'calm', colour: 'teal' } } });
     drawPage();
-    await screen.findByRole('checkbox', { name: 'Show my page' });
+    await screen.findByRole('radiogroup', { name: 'Look' });
     expect(look('Calm').getAttribute('aria-checked')).toBe('true');
     fireEvent.click(colour('Pink'));
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    press('Cancel changes');
     expect(colour('Teal').getAttribute('aria-checked')).toBe('true');
     expect(api.setGymPage).not.toHaveBeenCalled();
   });
 
-  it('the page is drawn at a phone’s width or a computer’s', async () => {
+  it('the website is drawn at a phone’s width or a computer’s', async () => {
     api.getGymPage.mockResolvedValue({ data: { page: PAGE } });
     drawPage();
     await screen.findByTestId('page-frame');
     expect(frame().dataset.size).toBe('computer');
     fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Screen' })).getByRole('radio', { name: 'Phone' }));
     expect(frame().dataset.size).toBe('phone');
+  });
+});
+
+describe('the headline (Q3)', () => {
+  it('is drawn at once as the big line, with the name over it; an empty one leaves the name alone; sent tidied with Save', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: PAGE } });
+    api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...PAGE, ...body } } }));
+    drawPage();
+    const top = await open('top');
+    expect(within(frame()).getByRole('heading', { level: 1 }).textContent).toBe('Canal Street Gym');
+    fireEvent.change(within(top).getByLabelText('Headline'), { target: { value: '  Strength   in Leeds ' } });
+    expect(within(frame()).getByRole('heading', { level: 1 }).textContent).toBe('Strength in Leeds');
+    expect(within(frame()).getByText('Canal Street Gym', { selector: '.pg-kicker' })).toBeTruthy();
+    // Ideas are the business's own kind's, its town filled in; the one in the box is ticked.
+    fireEvent.click(within(top).getByRole('button', { name: 'A fully equipped gym in Leeds' }));
+    expect(within(top).getByRole('button', { name: 'A fully equipped gym in Leeds' }).getAttribute('aria-pressed')).toBe('true');
+    save();
+    await screen.findByText(SAVED_OFF);
+    expect(api.setGymPage.mock.calls[0][1]).toMatchObject({ headline: 'A fully equipped gym in Leeds' });
   });
 });
 
@@ -513,7 +605,7 @@ describe("the gym's own facilities", () => {
   });
 });
 
-describe('memberships on the page (Q1)', () => {
+describe('memberships on the website (Q1)', () => {
   const GOLD = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
   const TRIAL = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
   const LINES = [line(GOLD, 'Gold Monthly'), line(TRIAL, '7-day trial', { ask: 'trial', free: true, price: 'Free', amount: 'Free', per: '7 days', shown: false })];
@@ -527,10 +619,9 @@ describe('memberships on the page (Q1)', () => {
     expect(tick('Gold Monthly', box).getAttribute('aria-checked')).toBe('true');
     expect(tick('7-day trial', box).getAttribute('aria-checked')).toBe('false');
     expect(within(box).getByText('£45.00 every month')).toBeTruthy();
-    const about = await open('about');
-    fireEvent.change(within(about).getByLabelText('About us'), { target: { value: 'Open late.' } });
+    fireEvent.change(within(await open('about')).getByLabelText('About us'), { target: { value: 'Open late.' } });
     save();
-    await screen.findByText('Saved. Your page is off.');
+    await screen.findByText(SAVED_OFF);
     expect(api.setGymPage.mock.calls[0][1]).not.toHaveProperty('shownMemberships');
 
     cleanup();
@@ -541,11 +632,11 @@ describe('memberships on the page (Q1)', () => {
     fireEvent.click(tick('Gold Monthly', box));
     expect(api.setGymPage).not.toHaveBeenCalled();
     save();
-    await screen.findByText('Saved. Your page is off.');
-    expect(api.setGymPage.mock.calls[0][1]).toEqual({ shown: false, about: '', facilities: [], ownFacilities: [], shownMemberships: [TRIAL] });
+    await screen.findByText(SAVED_OFF);
+    expect(api.setGymPage.mock.calls[0][1]).toEqual({ shown: false, headline: '', about: '', facilities: [], ownFacilities: [], shownMemberships: [TRIAL] });
   });
 
-  it('a line archived elsewhere: the save is refused in words, and the page keeps only lines that still exist', async () => {
+  it('a line archived elsewhere: the save is refused in words, and the website keeps only lines that still exist', async () => {
     const changed = { response: { status: 409, data: { error: 'memberships_changed', message: 'Your price list was changed somewhere else. Check the memberships ticked and press Save again.' } } };
     api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, memberships: LINES } } }).mockResolvedValue({ data: { page: { ...PAGE, memberships: [LINES[0]] } } });
     api.setGymPage.mockRejectedValueOnce(Object.assign(new Error('409'), changed));
@@ -556,7 +647,8 @@ describe('memberships on the page (Q1)', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Your price list was changed somewhere else. Check the memberships ticked and press Save again.');
     await waitFor(() => expect(screen.queryByRole('checkbox', { name: '7-day trial' })).toBeNull());
     // Nothing left to save: the trial is gone, and Gold Monthly is as saved.
-    expect(screen.getByRole('button', { name: 'Save' }).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Save for later' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cancel changes' })).toBeNull();
   });
 
   it('no memberships yet: a button to the place to add them, for whoever may; a line saying who can, for whoever may not', async () => {
@@ -573,92 +665,151 @@ describe('memberships on the page (Q1)', () => {
   });
 });
 
-describe('photos (20c-iv-b)', () => {
+describe('photos, each in its own part (20c-iv-b; Q3)', () => {
   const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
   const B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
-  const NEW = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
-  const withPhotos = (ids, over = {}) => ({ ...PAGE, photos: ids.map((id) => ({ id, width: 800, height: 600, uploadKey: `key-${id}` })), ...over });
-  const pick = (box, ...names) =>
-    fireEvent.change(within(box).getByLabelText('Choose photos'), { target: { files: names.map((name) => new File(['x'], name, { type: 'image/jpeg' })) } });
+  const C = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const NEW = '12121212-1212-4121-8121-121212121212';
+  const photo = (id, place) => ({ id, width: 800, height: 600, place, uploadKey: `key-${id}` });
+  const withPhotos = (photos, over = {}) => ({ ...PAGE, about: 'Open late.', facilities: ['showers'], photos, ...over });
+  const pick = (box, label, ...names) =>
+    fireEvent.change(within(box).getByLabelText(label), { target: { files: names.map((name) => new File(['x'], name, { type: 'image/jpeg' })) } });
 
-  it('nothing is sent until Save; then the removed one goes, the new one is added, and the new main photo is put first', async () => {
-    api.getGymPage.mockResolvedValueOnce({ data: { page: withPhotos([A, B]) } });
-    api.removeGymPagePhoto.mockResolvedValue({ data: { photos: [{ id: B, width: 800, height: 600 }] } });
-    api.addGymPagePhoto.mockResolvedValue({ data: { photo: { id: NEW, width: 2000, height: 1500 } } });
+  it('a photo is drawn in its own part at once; nothing is sent until Save; then removed, moved, added and ordered, each to its place', async () => {
+    api.getGymPage.mockResolvedValueOnce({ data: { page: withPhotos([photo(A, 'main'), photo(B, 'facilities'), photo(C, 'facilities')]) } });
+    api.removeGymPagePhoto.mockResolvedValue({ data: { photos: [] } });
+    api.addGymPagePhoto.mockResolvedValue({ data: { photo: { id: NEW, width: 2000, height: 1500, place: 'facilities', uploadKey: 'key-front-desk.jpg' } } });
     api.orderGymPagePhotos.mockResolvedValue({ data: { photos: [] } });
     drawPage();
-    const box = await open('photos');
-    expect(within(box).getByRole('img', { name: 'Photo 1 of 2, the main photo' }).getAttribute('src')).toContain(`/v1/orgs/${GYM}/page/photos/${A}`);
-    expect(within(box).getByText('2 of 10 photos')).toBeTruthy();
+    const box = await open('facilities');
+    expect(within(box).getByText('2 of 3 photos')).toBeTruthy();
+    expect(within(box).getByRole('img', { name: 'Photo 1 of 2' }).getAttribute('src')).toContain(`/v1/orgs/${GYM}/page/photos/${B}`);
+    // On the website: the big one at the top, the two in Facilities.
+    expect(within(frame()).getByRole('img', { name: 'The big photo at the top' }).getAttribute('src')).toContain(A);
+    expect(within(within(frame()).getByRole('list', { name: 'Facilities photos' })).getAllByRole('img')).toHaveLength(2);
 
-    fireEvent.click(within(box).getByRole('button', { name: 'Remove photo 1' }));
-    pick(box, 'front-desk.jpg');
+    // Photo 2 made the big one: the big one before takes its place in Facilities, so no part has more than it shows.
+    fireEvent.click(within(box).getByRole('button', { name: 'Make photo 2 the big photo at the top' }));
+    expect(within(frame()).getByRole('img', { name: 'The big photo at the top' }).getAttribute('src')).toContain(C);
+    expect(within(box).getByRole('img', { name: 'Photo 1 of 2' }).getAttribute('src')).toContain(A);
+    fireEvent.click(within(box).getByRole('button', { name: 'Remove photo 2' }));
+    pick(box, 'Choose photos for Facilities', 'front-desk.jpg');
     await within(box).findByText('Not saved');
-    fireEvent.click(within(box).getByRole('button', { name: 'Make photo 2 the main photo' }));
-    expect(within(box).getByRole('img', { name: 'Photo 1 of 2, the main photo' }).getAttribute('src')).toBe('blob:front-desk.jpg');
+    fireEvent.click(within(box).getByRole('button', { name: 'Move photo 2 earlier' }));
+    expect(within(box).getByRole('img', { name: 'Photo 1 of 2' }).getAttribute('src')).toBe('blob:front-desk.jpg');
     expect(api.removeGymPagePhoto).not.toHaveBeenCalled();
     expect(api.addGymPagePhoto).not.toHaveBeenCalled();
+    expect(api.orderGymPagePhotos).not.toHaveBeenCalled();
 
-    api.getGymPage.mockResolvedValueOnce({ data: { page: withPhotos([NEW, B]) } });
+    api.getGymPage.mockResolvedValueOnce({ data: { page: withPhotos([photo(NEW, 'facilities'), photo(C, 'main'), photo(A, 'facilities')]) } });
     save();
-    await screen.findByText('Saved. Your page is off.');
+    await screen.findByText(SAVED_OFF);
     expect(api.setGymPage).not.toHaveBeenCalled();
-    expect(api.removeGymPagePhoto).toHaveBeenCalledWith(GYM, A);
-    expect(api.addGymPagePhoto).toHaveBeenCalledWith(GYM, 'b64-front-desk.jpg', 'key-front-desk.jpg');
-    expect(api.orderGymPagePhotos).toHaveBeenCalledWith(GYM, [NEW, B]);
-    // Removed before added, added before ordered.
-    const order = (fn) => fn.mock.invocationCallOrder[0];
-    expect(order(api.removeGymPagePhoto)).toBeLessThan(order(api.addGymPagePhoto));
-    expect(order(api.addGymPagePhoto)).toBeLessThan(order(api.orderGymPagePhotos));
+    expect(api.removeGymPagePhoto).toHaveBeenCalledTimes(1);
+    expect(api.removeGymPagePhoto).toHaveBeenCalledWith(GYM, B);
+    // The kept ones in their new places first, so the new one fits where it goes; then the new one; then the order.
+    expect(api.orderGymPagePhotos.mock.calls[0]).toEqual([
+      GYM,
+      [
+        { id: C, place: 'main' },
+        { id: A, place: 'facilities' },
+      ],
+    ]);
+    expect(api.addGymPagePhoto).toHaveBeenCalledWith(GYM, 'b64-front-desk.jpg', 'key-front-desk.jpg', 'facilities');
+    expect(api.orderGymPagePhotos.mock.calls[1]).toEqual([
+      GYM,
+      [
+        { id: NEW, place: 'facilities' },
+        { id: C, place: 'main' },
+        { id: A, place: 'facilities' },
+      ],
+    ]);
+    const order = (fn, i = 0) => fn.mock.invocationCallOrder[i];
+    expect(order(api.removeGymPagePhoto)).toBeLessThan(order(api.orderGymPagePhotos));
+    expect(order(api.orderGymPagePhotos)).toBeLessThan(order(api.addGymPagePhoto));
+    expect(order(api.addGymPagePhoto)).toBeLessThan(order(api.orderGymPagePhotos, 1));
     expect(screen.queryByText('Not saved')).toBeNull();
   });
 
-  it('a refused photo leaves what was saved on screen, and the photos not yet sent to try again', async () => {
-    api.getGymPage.mockResolvedValueOnce({ data: { page: withPhotos([A]) } });
-    api.addGymPagePhoto
-      .mockResolvedValueOnce({ data: { photo: { id: NEW, width: 2000, height: 1500 } } })
-      .mockRejectedValueOnce({ response: { status: 409, data: { error: 'photos_full', message: 'Your page has 10 photos, the most it can show. Remove one to add another.' } } });
+  it('a part holds three: Add photos cannot be pressed then, and photos picked past three are said and left out', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: withPhotos([photo(A, 'about'), photo(B, 'about')]) } });
     drawPage();
-    const box = await open('photos');
-    pick(box, 'one.jpg', 'two.jpg');
+    const box = await open('about');
+    pick(box, 'Choose photos for About us', 'one.jpg', 'two.jpg', 'three.jpg');
+    expect((await within(box).findByRole('alert')).textContent).toBe('About us shows up to 3 photos, so 2 photos were not added.');
+    expect(within(box).getByText('3 of 3 photos')).toBeTruthy();
+    expect(within(box).getByRole('button', { name: 'Add photos' }).disabled).toBe(true);
+    // Another part's room is its own.
+    const facilities = await open('facilities');
+    expect(within(facilities).getByRole('button', { name: 'Add photos' }).disabled).toBe(false);
+  });
+
+  it('a new big photo takes the old one’s place in one press', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: withPhotos([photo(A, 'main')]) } });
+    drawPage();
+    const top = await open('top');
+    expect(within(top).getByRole('button', { name: 'Change photo' })).toBeTruthy();
+    pick(top, 'Choose the big photo', 'new-floor.jpg');
+    await waitFor(() => expect(within(frame()).getByRole('img', { name: 'The big photo at the top' }).getAttribute('src')).toBe('blob:new-floor.jpg'));
+    expect(within(top).getAllByRole('img', { name: 'The big photo' })).toHaveLength(1);
+  });
+
+  it('a hidden part keeps its photos for the business, and none of them is drawn on the website', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: withPhotos([photo(A, 'main'), photo(B, 'about')]) } });
+    drawPage();
+    await open('about');
+    expect(within(frame()).getByRole('img', { name: 'About us, photo 1 of 1' })).toBeTruthy();
+    press('Hide this part');
+    expect(within(frame()).queryByRole('img', { name: /About us/ })).toBeNull();
+    expect(within(frame()).getByRole('img', { name: 'The big photo at the top' })).toBeTruthy();
+    press('Show About us');
+    expect(within(frame()).getByRole('img', { name: 'About us, photo 1 of 1' })).toBeTruthy();
+  });
+
+  it('a refused photo leaves what was saved on screen, and the photos not yet sent to try again', async () => {
+    api.getGymPage.mockResolvedValueOnce({ data: { page: withPhotos([photo(A, 'about')]) } });
+    api.addGymPagePhoto
+      .mockResolvedValueOnce({ data: { photo: { id: NEW, width: 2000, height: 1500, place: 'about', uploadKey: 'key-one.jpg' } } })
+      .mockRejectedValueOnce({ response: { status: 409, data: { error: 'photos_full', message: 'About us shows up to 3 photos. Remove one to add another.' } } });
+    drawPage();
+    const box = await open('about');
+    pick(box, 'Choose photos for About us', 'one.jpg', 'two.jpg');
     await within(box).findAllByText('Not saved');
     // The server keeps "one.jpg" under the key it was sent with.
-    api.getGymPage.mockResolvedValueOnce({
-      data: { page: { ...PAGE, photos: [...withPhotos([A]).photos, { id: NEW, width: 2000, height: 1500, uploadKey: 'key-one.jpg' }] } },
-    });
+    api.getGymPage.mockResolvedValueOnce({ data: { page: withPhotos([photo(A, 'about'), { ...photo(NEW, 'about'), uploadKey: 'key-one.jpg' }]) } });
     save();
-    await screen.findByText('Your page has 10 photos, the most it can show. Remove one to add another.');
+    await screen.findByText('About us shows up to 3 photos. Remove one to add another.');
     expect(within(box).getAllByRole('img')).toHaveLength(3);
     expect(within(box).getAllByText('Not saved')).toHaveLength(1);
     expect(within(box).getByRole('img', { name: 'Photo 3 of 3' }).getAttribute('src')).toBe('blob:two.jpg');
   });
 
   it('a photo kept whose reply was lost is shown once, as saved, and never sent again (review L3)', async () => {
-    api.getGymPage.mockResolvedValueOnce({ data: { page: withPhotos([A]) } });
+    api.getGymPage.mockResolvedValueOnce({ data: { page: withPhotos([photo(A, 'facilities')]) } });
     // The server kept "one.jpg", and the phone's network lost its reply.
     api.addGymPagePhoto.mockRejectedValueOnce(new Error('Network Error'));
     drawPage();
-    const box = await open('photos');
-    pick(box, 'one.jpg', 'two.jpg');
+    const box = await open('facilities');
+    pick(box, 'Choose photos for Facilities', 'one.jpg', 'two.jpg');
     await within(box).findAllByText('Not saved');
-    const kept = { id: NEW, width: 2000, height: 1500, uploadKey: 'key-one.jpg' };
-    api.getGymPage.mockResolvedValueOnce({ data: { page: { ...withPhotos([A]), photos: [...withPhotos([A]).photos, kept] } } });
+    const kept = { ...photo(NEW, 'facilities'), uploadKey: 'key-one.jpg' };
+    api.getGymPage.mockResolvedValueOnce({ data: { page: withPhotos([photo(A, 'facilities'), kept]) } });
     save();
     await waitFor(() => expect(within(box).getAllByRole('img')).toHaveLength(3));
     expect(within(box).getAllByText('Not saved')).toHaveLength(1);
     expect(within(box).getByRole('img', { name: 'Photo 2 of 3' }).getAttribute('src')).toContain(`/page/photos/${NEW}`);
     expect(within(box).getByRole('img', { name: 'Photo 3 of 3' }).getAttribute('src')).toBe('blob:two.jpg');
-    // Save again sends only the one not kept, under its own key.
+    // Save again sends only the one not kept, under its own key, to its place.
     api.addGymPagePhoto.mockReset();
-    api.addGymPagePhoto.mockResolvedValue({ data: { photo: { id: B, width: 2000, height: 1500, uploadKey: 'key-two.jpg' } } });
-    api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, photos: [...withPhotos([A]).photos, kept, { id: B, width: 2000, height: 1500, uploadKey: 'key-two.jpg' }] } } });
+    api.addGymPagePhoto.mockResolvedValue({ data: { photo: { ...photo(B, 'facilities'), uploadKey: 'key-two.jpg' } } });
+    api.getGymPage.mockResolvedValueOnce({ data: { page: withPhotos([photo(A, 'facilities'), kept, { ...photo(B, 'facilities'), uploadKey: 'key-two.jpg' }]) } });
     save();
-    await screen.findByText('Saved. Your page is off.');
+    await screen.findByText(SAVED_OFF);
     expect(api.addGymPagePhoto).toHaveBeenCalledTimes(1);
-    expect(api.addGymPagePhoto).toHaveBeenCalledWith(GYM, 'b64-two.jpg', 'key-two.jpg');
+    expect(api.addGymPagePhoto).toHaveBeenCalledWith(GYM, 'b64-two.jpg', 'key-two.jpg', 'facilities');
   });
 
-  it('while photos are being made ready, nothing else on the page can be changed, Cancel included (review L7)', async () => {
+  it('while photos are being made ready, nothing else on the website can be changed, Cancel changes included (review L7)', async () => {
     const { preparePagePhoto } = await import('./gymPagePhotos');
     let finish = () => undefined;
     preparePagePhoto.mockImplementationOnce(
@@ -669,65 +820,55 @@ describe('photos (20c-iv-b)', () => {
     );
     api.getGymPage.mockResolvedValue({ data: { page: PAGE } });
     drawPage();
-    fireEvent.click(tick('Showers', await open('facilities')));
-    const box = await open('photos');
-    expect(within(box).getByText('No photos yet.')).toBeTruthy();
-    pick(box, 'slow.jpg');
+    const box = await open('facilities');
+    fireEvent.click(tick('Showers', box));
+    pick(box, 'Choose photos for Facilities', 'slow.jpg');
     await within(box).findByText('Getting photos ready…');
-    expect(screen.getByRole('button', { name: 'Cancel' }).disabled).toBe(true);
-    expect(tick('Show my page').disabled).toBe(true);
-    expect(screen.getByRole('button', { name: 'Hide About us' }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Cancel changes' }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Publish' }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Hide this part' }).disabled).toBe(true);
     finish();
     await within(box).findByText('Not saved');
-    expect(screen.getByRole('button', { name: 'Cancel' }).disabled).toBe(false);
+    expect(screen.getByRole('button', { name: 'Cancel changes' }).disabled).toBe(false);
     // What was ticked before the photo is still ticked: nothing was undone behind the wait.
-    expect(tick('Showers', await open('facilities')).getAttribute('aria-checked')).toBe('true');
+    expect(tick('Showers', box).getAttribute('aria-checked')).toBe('true');
   });
 
   it('says which photos could not be opened, and adds the rest', async () => {
     api.getGymPage.mockResolvedValue({ data: { page: PAGE } });
     drawPage();
-    const box = await open('photos');
-    pick(box, 'IMG_2041.heic', 'squat-rack.jpg');
+    const box = await open('about');
+    pick(box, 'Choose photos for About us', 'IMG_2041.heic', 'squat-rack.jpg');
     expect((await within(box).findByRole('alert')).textContent).toBe("We couldn't open “IMG_2041.heic”. Choose a JPEG, PNG or WebP photo.");
     await waitFor(() => expect(within(box).getAllByRole('img')).toHaveLength(1));
   });
 
-  it('every photo is shown whole, and a tap opens it full size, a new one before Save too (Kd, click-through)', async () => {
-    api.getGymPage.mockResolvedValue({ data: { page: withPhotos([A, B]) } });
+  it('every photo is shown whole in its box, and a tap opens it full size, a new one before Save too (Kd, click-through)', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: withPhotos([photo(A, 'facilities'), photo(B, 'facilities')]) } });
     drawPage();
-    const box = await open('photos');
-    pick(box, 'front-desk.jpg');
+    const box = await open('facilities');
+    pick(box, 'Choose photos for Facilities', 'front-desk.jpg');
     await within(box).findByText('Not saved');
     for (const img of within(box).getAllByRole('img')) {
       expect(img.className).toContain('object-contain');
       expect(img.className).not.toContain('object-cover');
     }
-    fireEvent.click(within(box).getByRole('button', { name: 'Open photo 3 full size' }));
-    const viewer = screen.getByRole('dialog', { name: 'Photo 3 of 3' });
+    fireEvent.click(within(box).getByRole('button', { name: 'Open photo 3 of 3 full size' }));
+    const viewer = screen.getByRole('dialog', { name: 'Facilities, photo 3 of 3' });
     expect(within(viewer).getByRole('img').getAttribute('src')).toBe('blob:front-desk.jpg');
     fireEvent.click(within(viewer).getByRole('button', { name: 'Next photo' }));
-    expect(within(screen.getByRole('dialog', { name: 'Photo 1 of 3' })).getByRole('img').getAttribute('src')).toContain(`/page/photos/${A}`);
+    expect(within(screen.getByRole('dialog', { name: 'Facilities, photo 1 of 3' })).getByRole('img').getAttribute('src')).toContain(`/page/photos/${A}`);
     expect(document.activeElement.getAttribute('aria-label')).toBe('Close');
     fireEvent.keyDown(document.activeElement, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: /Photo/ })).toBeNull();
-    expect(screen.queryByText('Your changes to your page are not saved. If you leave now, they will be lost.')).toBeNull();
-    // Still on Your page, the box open, and nothing was sent.
-    expect(screen.getByRole('region', { name: 'Edit Photos' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: /photo/ })).toBeNull();
+    expect(screen.queryByText(LEAVE_LINE)).toBeNull();
+    // Still on the part's box, and nothing was sent.
+    expect(screen.getByRole('group', { name: 'Change facilities' })).toBeTruthy();
     expect(api.addGymPagePhoto).not.toHaveBeenCalled();
-  });
-
-  it('ten photos: Add photos cannot be pressed', async () => {
-    const ten = Array.from({ length: 10 }, (_, i) => `00000000-0000-4000-8000-0000000000${String(i).padStart(2, '0')}`);
-    api.getGymPage.mockResolvedValue({ data: { page: withPhotos(ten) } });
-    drawPage();
-    const box = await open('photos');
-    expect(within(box).getByText('10 of 10 photos')).toBeTruthy();
-    expect(within(box).getByRole('button', { name: 'Add photos' }).disabled).toBe(true);
   });
 });
 
-describe('the logo (Q2), at the top of the page', () => {
+describe('the logo (Q2), at the top of the website', () => {
   const LOGO = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
   const NEXT = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
   const pickLogo = (box, name, type = 'image/png') => fireEvent.change(within(box).getByLabelText('Choose a logo'), { target: { files: [new File(['x'], name, { type })] } });
@@ -738,28 +879,27 @@ describe('the logo (Q2), at the top of the page', () => {
     api.setGymPageLogo.mockResolvedValue({ data: { logo: { id: LOGO } } });
     drawPage();
     const box = await open('top');
-    expect(within(box).getByText('No logo yet. Your page shows your name.')).toBeTruthy();
+    expect(within(box).getByText('No logo yet. Your website shows your name.')).toBeTruthy();
     expect(within(box).queryByRole('button', { name: 'Remove logo' })).toBeNull();
 
     pickLogo(box, 'harbour.png');
     await within(box).findByText('Not saved');
     expect(logoImg(box).getAttribute('src')).toBe('blob:harbour.png');
-    // The page's own bar shows it before Save.
+    // The website's own bar shows it before Save.
     expect(within(frame()).getAllByRole('img', { name: 'Canal Street Gym logo' }).map((img) => img.getAttribute('src'))).toContain('blob:harbour.png');
     expect(within(box).getByRole('button', { name: 'Change logo' })).toBeTruthy();
     expect(api.setGymPageLogo).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Save' }).disabled).toBe(false);
 
     api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, logo: { id: LOGO } } } });
     save();
-    await screen.findByText('Saved. Your page is off.');
+    await screen.findByText(SAVED_OFF);
     expect(api.setGymPageLogo).toHaveBeenCalledTimes(1);
     expect(api.setGymPageLogo).toHaveBeenCalledWith(GYM, 'b64-harbour.png');
     expect(api.setGymPage).not.toHaveBeenCalled();
     expect(api.removeGymPageLogo).not.toHaveBeenCalled();
     expect(within(box).queryByText('Not saved')).toBeNull();
     expect(logoImg(box).getAttribute('src')).toContain(`/v1/orgs/${GYM}/page/logo/${LOGO}`);
-    expect(screen.getByRole('button', { name: 'Save' }).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Save for later' })).toBeNull();
   });
 
   it('Remove logo takes it off on Save, and the name shows in its place', async () => {
@@ -770,27 +910,26 @@ describe('the logo (Q2), at the top of the page', () => {
     await waitFor(() => expect(logoImg(box)).toBeTruthy());
     fireEvent.click(within(box).getByRole('button', { name: 'Remove logo' }));
     expect(logoImg(box)).toBeNull();
-    // The page still shows it until Save, so the box says what Save will do, never "No logo yet".
+    // The website still shows it until Save, so the box says what Save will do, never "No logo yet".
     expect(within(box).getByText('Not saved')).toBeTruthy();
-    expect(within(box).getByText('Your logo will be removed when you save. Your page will then show your name.')).toBeTruthy();
-    expect(within(box).queryByText('No logo yet. Your page shows your name.')).toBeNull();
+    expect(within(box).getByText('Your logo will be removed when you save. Your website will then show your name.')).toBeTruthy();
+    expect(within(box).queryByText('No logo yet. Your website shows your name.')).toBeNull();
     expect(api.removeGymPageLogo).not.toHaveBeenCalled();
 
     api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, logo: null } } });
     save();
-    await screen.findByText('Saved. Your page is off.');
+    await screen.findByText(SAVED_OFF);
     expect(api.removeGymPageLogo).toHaveBeenCalledWith(GYM);
     expect(api.setGymPageLogo).not.toHaveBeenCalled();
     expect(within(box).getByRole('button', { name: 'Choose logo' })).toBeTruthy();
     expect(within(box).queryByText('Not saved')).toBeNull();
-    expect(within(box).getByText('No logo yet. Your page shows your name.')).toBeTruthy();
+    expect(within(box).getByText('No logo yet. Your website shows your name.')).toBeTruthy();
   });
 
   it('a new logo chosen over the saved one can be dropped for the saved one, the rest kept; Remove then removes the saved one', async () => {
     api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, logo: { id: LOGO } } } });
     drawPage();
-    const about = await open('about');
-    fireEvent.change(within(about).getByLabelText('About us'), { target: { value: 'Open early.' } });
+    fireEvent.change(within(await open('about')).getByLabelText('About us'), { target: { value: 'Open early.' } });
     const box = await open('top');
     await waitFor(() => expect(logoImg(box)).toBeTruthy());
     // Nothing chosen yet: nothing to go back to.
@@ -806,18 +945,18 @@ describe('the logo (Q2), at the top of the page', () => {
     expect(within(frame()).getAllByText('Open early.').length).toBeGreaterThan(0);
 
     fireEvent.click(within(box).getByRole('button', { name: 'Remove logo' }));
-    expect(within(box).getByText('Your logo will be removed when you save. Your page will then show your name.')).toBeTruthy();
+    expect(within(box).getByText('Your logo will be removed when you save. Your website will then show your name.')).toBeTruthy();
     api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...PAGE, ...body } } }));
     api.removeGymPageLogo.mockResolvedValue({ data: { logo: null } });
     api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, about: 'Open early.', logo: null } } });
     save();
-    await screen.findByText('Saved. Your page is off.');
+    await screen.findByText(SAVED_OFF);
     expect(api.setGymPage).toHaveBeenCalledWith(GYM, expect.objectContaining({ about: 'Open early.' }));
     expect(api.removeGymPageLogo).toHaveBeenCalledWith(GYM);
     expect(api.setGymPageLogo).not.toHaveBeenCalled();
   });
 
-  it('a new logo on a page with none has no Keep the saved logo: Remove drops the choice', async () => {
+  it('a new logo on a website with none has no Keep the saved logo: Remove drops the choice', async () => {
     api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, logo: null } } });
     drawPage();
     const box = await open('top');
@@ -826,7 +965,7 @@ describe('the logo (Q2), at the top of the page', () => {
     expect(within(box).queryByRole('button', { name: 'Keep the saved logo' })).toBeNull();
     fireEvent.click(within(box).getByRole('button', { name: 'Remove logo' }));
     expect(within(box).queryByText('Not saved')).toBeNull();
-    expect(within(box).getByText('No logo yet. Your page shows your name.')).toBeTruthy();
+    expect(within(box).getByText('No logo yet. Your website shows your name.')).toBeTruthy();
   });
 
   it('a small logo says it may print blurry; a big one says nothing', async () => {
@@ -861,7 +1000,7 @@ describe('the logo (Q2), at the top of the page', () => {
     pickLogo(box, 'broken.png');
     await within(box).findByText('We couldn\'t open “broken.png”. Choose a PNG, JPEG or WebP logo.');
     expect(logoImg(box).getAttribute('src')).toContain(`/page/logo/${LOGO}`);
-    expect(screen.getByRole('button', { name: 'Save' }).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Save for later' })).toBeNull();
   });
 
   it('a refused save says why and keeps the picked logo, to send again with the next Save', async () => {
@@ -882,12 +1021,12 @@ describe('the logo (Q2), at the top of the page', () => {
 
     api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, logo: { id: NEXT } } } });
     save();
-    await screen.findByText('Saved. Your page is off.');
+    await screen.findByText(SAVED_OFF);
     expect(api.setGymPageLogo).toHaveBeenCalledTimes(2);
     expect(logoImg(box).getAttribute('src')).toContain(`/page/logo/${NEXT}`);
   });
 
-  it("a tap on the logo opens it full size on the page's own light colour, a new one before Save too (Kd, click-through)", async () => {
+  it("a tap on the logo opens it full size on the website's own light colour, a new one before Save too (Kd, click-through)", async () => {
     api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, logo: { id: LOGO } } } });
     drawPage();
     const box = await open('top');
@@ -898,13 +1037,13 @@ describe('the logo (Q2), at the top of the page', () => {
     expect(within(big).getByText('Your logo')).toBeTruthy();
     const shown = within(big).getByRole('img', { name: 'Canal Street Gym logo' });
     expect(shown.getAttribute('src')).toContain(`/page/logo/${LOGO}`);
-    // Never dark on dark: the light colour the page itself draws it on.
+    // Never dark on dark: the light colour the website itself draws it on.
     expect(shown.parentElement.style.background).toBe('rgb(246, 245, 242)');
     expect(PUBLIC_PAGE_BACKGROUND).toBe('#F6F5F2');
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: 'Canal Street Gym logo' })).toBeNull();
     // The box is still open, the logo as it was.
-    expect(screen.getByRole('region', { name: 'Edit Top of your page' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Change the top of your website' })).toBeTruthy();
 
     pickLogo(box, 'harbour.png');
     await within(box).findByText('Not saved');
@@ -916,7 +1055,7 @@ describe('the logo (Q2), at the top of the page', () => {
     api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, logo: null } } });
     drawPage();
     const box = await open('top');
-    expect(within(box).getByText('No logo yet. Your page shows your name.')).toBeTruthy();
+    expect(within(box).getByText('No logo yet. Your website shows your name.')).toBeTruthy();
     expect(within(box).queryByRole('button', { name: 'Open your logo full size' })).toBeNull();
     expect(within(box).queryByText(/Select your logo/)).toBeNull();
   });

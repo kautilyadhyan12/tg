@@ -156,9 +156,6 @@
 .pg-facilities li { display: flex; gap: 10px; align-items: flex-start; font-size: 16px; line-height: 1.4; }
 .pg-facilities .pg-ic { color: var(--pg-accent); margin-top: 2px; }
 
-.pg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.pg-grid button { display: block; width: 100%; aspect-ratio: 1 / 1; border: 0; padding: 0; border-radius: calc(var(--pg-r) * 0.5); overflow: hidden; background: var(--pg-line); cursor: zoom-in; }
-.pg-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 .pg-hours { display: grid; grid-template-columns: auto 1fr; gap: 8px 28px; font-size: 16px; }
 .pg-hours dt { color: var(--pg-muted); }
@@ -192,8 +189,6 @@
   .pg-two { display: grid; grid-template-columns: 2fr 3fr; gap: 28px; align-items: start; }
   .pg-amount { font-size: 34px; }
   .pg-bold .pg-amount { font-size: 46px; }
-  .pg-grid { grid-template-columns: repeat(4, 1fr); gap: 12px; }
-  .pg-nav-links { display: flex; }
   .pg-nav-logo img { max-height: 44px; }
   .pg-footer-in { flex-direction: row; align-items: center; justify-content: space-between; }
 
@@ -222,5 +217,33 @@
   .pg-calm .pg-about .pg-text { margin: 0 auto; }
 }
 
-/* Your page (Q3): the page's menu bar stays at its top there, under the console's own bar. */
+/* The menu bar names the parts only where the logo, five names and Join fit on one line beside each other (Q3: from
+   760 px a wide logo slid under the first name); narrower, it is the logo and Join, and the page scrolls to each part. */
+@container (min-width: 1000px) {
+  .pg-nav-links { display: flex; }
+}
+
+/* Your website (Q3): the website's menu bar stays at its top there, under the builder's own bar. */
 .pg-editing .pg-nav { position: static; }
+
+/* ── The headline and each part's own photos (Q3) ──
+   The headline is the big line at the top, the business's name a small one over it. A part's photos sit under its words,
+   one to three across, each trimmed to its box; a tap shows it whole. */
+.pg-kicker { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.pg-headline { font-size: 32px; line-height: 1.1; }
+.pg-bold .pg-headline { font-size: 42px; line-height: 1; }
+.pg-calm .pg-headline { font-size: 34px; }
+.pg-photo .pg-headline { font-size: 30px; }
+.pg-pics { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pg-pics[data-count='1'] { grid-template-columns: minmax(0, 1fr); }
+.pg-pics[data-count='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pg-pics button { display: block; width: 100%; aspect-ratio: 4 / 3; border: 0; padding: 0; border-radius: calc(var(--pg-r) * 0.6); overflow: hidden; background: var(--pg-line); cursor: zoom-in; }
+.pg-pics[data-count='1'] button { aspect-ratio: 16 / 9; }
+.pg-pics img { width: 100%; height: 100%; object-fit: cover; display: block; }
+@container (min-width: 760px) {
+  .pg-headline { font-size: 48px; }
+  .pg-bold .pg-headline { font-size: 72px; }
+  .pg-calm .pg-headline { font-size: 52px; }
+  .pg-photo .pg-headline { font-size: 44px; }
+  .pg-pics { gap: 12px; }
+}

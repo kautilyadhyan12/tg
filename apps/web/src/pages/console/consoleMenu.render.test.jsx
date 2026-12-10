@@ -204,7 +204,7 @@ describe('the menu in five groups (spec Part 3 §17.10 rule 7)', () => {
     await openMore('owner', [...ROLE_PRIVILEGES.owner]);
     expect(railGroups()).toEqual([
       ['Today', ['Attendance', 'Classes', 'Personal training']],
-      ['People', ['Members & staff', 'Leads', 'Your page', 'At risk']],
+      ['People', ['Members & staff', 'Leads', 'Your website', 'At risk']],
       ['Money', ['Payments overview', 'Sell', 'Memberships', 'Failed payments']],
       ['Community', ['Updates', 'Events', 'Fitness plans', 'Challenges', 'Leaderboard']],
       ['Manage', ['Reports', 'Settings']],

@@ -42,7 +42,7 @@ import {
 // "Want to join" (Q1) keeps those who pressed Join or Book a trial on the page and are waiting for staff; Overview opens it
 // (`?chip=wants`).
 // Import leads (20c-iii) reads a file and adds its people after staff have seen who.
-// "Your gym page" (20c-iv-a) opens the gym's own page, whose form adds people here.
+// "Your website" (20c-iv-a; Q3) opens the business's own website, whose form adds people here.
 // A long list keeps its tools on screen: search and chips pinned, Back to top and Go to the
 // bottom (RULINGS 2026-09-28, the rule Members set).
 // Delete many at once (20c-vii): a tick box on every row and on the heading, "Select all 1,240
@@ -341,7 +341,7 @@ export default function Leads() {
           <div className="flex flex-wrap gap-2 w-full md:w-auto">
             <Link to={`/console/${org.slug}/page`} className="c-btn c-btn-s flex-1 md:flex-none">
               <Globe aria-hidden="true" className="w-4 h-4" />
-              {`Your ${words.it} page`}
+              Your website
             </Link>
             <button
               type="button"

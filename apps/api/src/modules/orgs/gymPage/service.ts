@@ -30,10 +30,13 @@ import {
   type PageMembership,
   GYM_FACILITIES,
   GYM_PAGE_LOGO_WORDS,
-  GYM_PAGE_MAX_PHOTOS,
+  GYM_PAGE_MAX_HEADLINE_CHARS,
+  GYM_PAGE_PHOTOS_PER_PLACE,
   GYM_PAGE_PHOTO_WORDS,
+  photoPlaceFullWords,
+  type GymPagePhotoPlace,
   type GymPageLogo,
-  type GymPagePhoto,
+  type GymPagePlacedPhoto,
   type GymPageStaffPhoto,
   LEADS_MAX_PER_GYM,
   orgTypeSchema,
@@ -140,6 +143,7 @@ export async function getGymPage(deps: Pick<GymPageDeps, "sql">, userId: string,
   return {
     setUp: saved !== null,
     shown: page.shown,
+    headline: page.headline,
     about: page.about,
     facilities: known(page.facilities),
     ownFacilities: page.ownFacilities,
@@ -171,9 +175,15 @@ function knownParts(stored: readonly string[]): GymPagePart[] {
 
 /** The photos as staff see them, with each one's upload key. */
 const shownPhotos = (rows: readonly repo.PhotoRow[]): GymPageStaffPhoto[] =>
-  rows.map((r) => ({ id: r.id, width: r.width, height: r.height, uploadKey: r.uploadKey }));
-/** The photos as anybody sees them: the picture and its size, nothing else. */
-const publicPhotos = (rows: readonly repo.PhotoRow[]): GymPagePhoto[] => rows.map((r) => ({ id: r.id, width: r.width, height: r.height }));
+  rows.map((r) => ({ id: r.id, width: r.width, height: r.height, place: r.place, uploadKey: r.uploadKey }));
+/** The photos as anybody sees them: the picture, its size and its place, nothing else. */
+const publicPhotos = (rows: readonly repo.PhotoRow[]): GymPagePlacedPhoto[] => rows.map((r) => ({ id: r.id, width: r.width, height: r.height, place: r.place }));
+
+/** Whether visitors see a photo in this place: the top's always, a part's only while the page shows that part (Q3). */
+export const placeShown = (place: GymPagePhotoPlace, parts: readonly GymPagePart[]): boolean => place === "main" || parts.includes(place);
+
+/** The headline as it is kept: one line, its spaces tidied. */
+const tidyHeadline = (typed: string): string => typed.replace(/\s+/g, " ").trim().slice(0, GYM_PAGE_MAX_HEADLINE_CHARS);
 
 export async function setGymPage(
   deps: Pick<GymPageDeps, "sql" | "now">,
@@ -184,7 +194,15 @@ export async function setGymPage(
 ): Promise<GymPage | null> {
   const { org } = await requireWritablePrivilege(deps, gymId, userId, "org.manage");
   if (!(await limit())) return null;
-  const page: repo.PageWrite = { shown: body.shown, about: body.about.trim(), ...facilitiesFrom(body), look: body.look ?? null, colour: body.colour ?? null, parts: body.parts ?? null };
+  const page: repo.PageWrite = {
+    shown: body.shown,
+    headline: body.headline === undefined ? null : tidyHeadline(body.headline),
+    about: body.about.trim(),
+    ...facilitiesFrom(body),
+    look: body.look ?? null,
+    colour: body.colour ?? null,
+    parts: body.parts ?? null,
+  };
   const shownMemberships = body.shownMemberships ?? null;
   const saved = await deps.sql.begin(async (tx) => {
     let membershipsChanged = 0;
@@ -215,6 +233,7 @@ export async function setGymPage(
   });
   return {
     shown: page.shown,
+    headline: saved.headline,
     about: page.about,
     ownFacilities: page.ownFacilities,
     ...lookOf(saved),
@@ -259,6 +278,7 @@ export async function addPhoto(
   gymId: string,
   bytes: Uint8Array,
   uploadKey: string,
+  place: GymPagePhotoPlace,
   limit: Limit,
 ): Promise<GymPageStaffPhoto | null> {
   await requireWritablePrivilege(deps, gymId, userId, "org.manage");
@@ -271,11 +291,9 @@ export async function addPhoto(
     const problem = PHOTO_PROBLEM_STATUS[read.problem];
     throw new OrgsError(400, problem.code, problem.message);
   }
-  // A quick answer for a full page before the file is written; the count under the lock
+  // A quick answer for a full place before the file is written; the count under the lock
   // below is the one that decides.
-  if ((await repo.photosFor(deps.sql, gymId)).length >= GYM_PAGE_MAX_PHOTOS) {
-    throw new OrgsError(409, "photos_full", GYM_PAGE_PHOTO_WORDS.full);
-  }
+  if (isFull(await repo.photosFor(deps.sql, gymId), place)) throw placeFull(place);
   const id = randomUUID();
   const key = photoKey(gymId, id, read.type);
   await deps.photos.put(key, read.bytes);
@@ -285,18 +303,18 @@ export async function addPhoto(
       await lockGym(tx, gymId);
       // The same key sent twice at once: the second waits here and finds the first.
       const first = await repo.photoByUploadKey(tx, gymId, uploadKey);
-      if (first !== null) return { photo: { id: first.id, width: first.width, height: first.height, uploadKey }, twin: true };
-      const count = (await repo.photosFor(tx, gymId)).length;
-      if (count >= GYM_PAGE_MAX_PHOTOS) throw new OrgsError(409, "photos_full", GYM_PAGE_PHOTO_WORDS.full);
+      if (first !== null) return { photo: { id: first.id, width: first.width, height: first.height, place: first.place, uploadKey }, twin: true };
+      const now = await repo.photosFor(tx, gymId);
+      if (isFull(now, place)) throw placeFull(place);
       await repo.insertPhoto(
         tx,
         gymId,
-        { id, storageKey: key, contentType: read.type, byteSize: read.bytes.length, width: read.width, height: read.height, position: count, uploadKey },
+        { id, storageKey: key, contentType: read.type, byteSize: read.bytes.length, width: read.width, height: read.height, position: now.length, uploadKey, place },
         userId,
         deps.now(),
       );
-      await insertAudit(tx, { actorUserId: userId, gymId, action: "org.page_photo_added", targetType: "gym", targetId: gymId, meta: { photo: id } });
-      return { photo: { id, width: read.width, height: read.height, uploadKey }, twin: false };
+      await insertAudit(tx, { actorUserId: userId, gymId, action: "org.page_photo_added", targetType: "gym", targetId: gymId, meta: { photo: id, place } });
+      return { photo: { id, width: read.width, height: read.height, place, uploadKey }, twin: false };
     });
   } catch (err) {
     await removeFiles(deps, [key]);
@@ -306,6 +324,11 @@ export async function addPhoto(
   if (saved.twin) await removeFiles(deps, [key]);
   return saved.photo;
 }
+
+/** Whether this place already has every photo it shows. */
+const isFull = (photos: readonly repo.PhotoRow[], place: GymPagePhotoPlace): boolean =>
+  photos.filter((p) => p.place === place).length >= GYM_PAGE_PHOTOS_PER_PLACE[place];
+const placeFull = (place: GymPagePhotoPlace): OrgsError => new OrgsError(409, "photos_full", photoPlaceFullWords(place));
 
 export async function removePhoto(deps: GymPageDeps, userId: string, gymId: string, photoId: string, limit: Limit): Promise<GymPageStaffPhoto[] | null> {
   await requireWritablePrivilege(deps, gymId, userId, "org.manage");
@@ -318,7 +341,7 @@ export async function removePhoto(deps: GymPageDeps, userId: string, gymId: stri
     await repo.setPhotoOrder(
       tx,
       gymId,
-      left.map((p) => p.id),
+      left.map((p) => ({ id: p.id, place: p.place })),
     );
     await insertAudit(tx, { actorUserId: userId, gymId, action: "org.page_photo_removed", targetType: "gym", targetId: gymId, meta: { photo: photoId } });
     return { key: removed, photos: left };
@@ -327,18 +350,24 @@ export async function removePhoto(deps: GymPageDeps, userId: string, gymId: stri
   return shownPhotos(photos);
 }
 
-/** The page's photos in a new order. The list must be exactly the photos the page has
- *  now: one added or removed elsewhere in the meantime is refused, never guessed at. */
-export async function orderPhotos(deps: GymPageDeps, userId: string, gymId: string, photoIds: readonly string[], limit: Limit): Promise<GymPageStaffPhoto[] | null> {
+/** The page's photos in a new order and places (the request's schema holds each place to its most). The list must be
+ *  exactly the photos the page has now: one added or removed elsewhere in the meantime is refused, never guessed at. */
+export async function orderPhotos(
+  deps: GymPageDeps,
+  userId: string,
+  gymId: string,
+  order: readonly { id: string; place: GymPagePhotoPlace }[],
+  limit: Limit,
+): Promise<GymPageStaffPhoto[] | null> {
   await requireWritablePrivilege(deps, gymId, userId, "org.manage");
   if (!(await limit())) return null;
   const photos = await deps.sql.begin(async (tx) => {
     await lockGym(tx, gymId);
     const now = await repo.photosFor(tx, gymId);
     // Every photo named, and (the request's schema refuses an id twice) no other.
-    const same = now.length === photoIds.length && now.every((p) => photoIds.includes(p.id));
+    const same = now.length === order.length && now.every((p) => order.some((o) => o.id === p.id));
     if (!same) throw new OrgsError(409, "photos_changed", GYM_PAGE_PHOTO_WORDS.changed);
-    await repo.setPhotoOrder(tx, gymId, photoIds);
+    await repo.setPhotoOrder(tx, gymId, order);
     await insertAudit(tx, { actorUserId: userId, gymId, action: "org.page_photos_ordered", targetType: "gym", targetId: gymId, meta: {} });
     return await repo.photosFor(tx, gymId);
   });
@@ -350,8 +379,7 @@ export interface PhotoFile {
   bytes: Uint8Array;
 }
 
-async function fileFor(deps: Pick<GymPageDeps, "sql" | "photos">, gymId: string, photoId: string): Promise<PhotoFile | null> {
-  const photo = await repo.photoOf(deps.sql, gymId, photoId);
+async function fileFor(deps: Pick<GymPageDeps, "photos">, photo: repo.PhotoRow | null): Promise<PhotoFile | null> {
   if (photo === null) return null;
   const bytes = await deps.photos.get(photo.storageKey);
   return bytes === null ? null : { contentType: photo.contentType, bytes };
@@ -361,7 +389,7 @@ async function fileFor(deps: Pick<GymPageDeps, "sql" | "photos">, gymId: string,
 export async function staffPhoto(deps: GymPageDeps, userId: string, gymId: string, photoId: string, limit: Limit): Promise<PhotoFile | null> {
   await requirePrivilege(deps, gymId, userId, "members.confirm");
   if (!(await limit())) return null;
-  const file = await fileFor(deps, gymId, photoId);
+  const file = await fileFor(deps, await repo.photoOf(deps.sql, gymId, photoId));
   if (file === null) throw new OrgsError(404, "photo_not_found", GYM_PAGE_PHOTO_WORDS.not_found);
   return file;
 }
@@ -370,9 +398,10 @@ export async function staffPhoto(deps: GymPageDeps, userId: string, gymId: strin
 export async function publicPhoto(deps: GymPageDeps, slug: string, photoId: string): Promise<PhotoFile> {
   const page = await livePage(deps.sql, slug);
   if (page === null) throw notFound();
-  // Photos hidden (Q3): only the main photo, the top's, is the page's to show.
-  if (!lookOf(page).parts.includes("photos") && (await repo.photosFor(deps.sql, page.gymId))[0]?.id !== photoId) throw notFound();
-  const file = await fileFor(deps, page.gymId, photoId);
+  // A hidden part's photos are not the page's to show (Q3): the top's always is.
+  const photo = await repo.photoOf(deps.sql, page.gymId, photoId);
+  if (photo === null || !placeShown(photo.place, lookOf(page).parts)) throw notFound();
+  const file = await fileFor(deps, photo);
   if (file === null) throw notFound();
   return file;
 }
@@ -482,8 +511,8 @@ export async function publicPage(deps: Pick<GymPageDeps, "sql" | "robotCheck" | 
   if (hours === null) throw notFound();
   const gymHours = toGymHours(hours);
   const today = dayInTz(deps.now(), page.timezone);
-  // A part the business hid is not sent at all, only left out of the drawing (Q3). The main photo is the top's, so it
-  // stays when Photos is hidden; the opening hours give the top its "Open today" line.
+  // A part the business hid is not sent at all, with its photos, not only left out of the drawing (Q3). The main photo
+  // is the top's, so it always stays; the opening hours give the top its "Open today" line.
   const { look, colour, parts } = lookOf(page);
   const showing = (part: GymPagePart): boolean => parts.includes(part);
   const photos = publicPhotos(await repo.photosFor(deps.sql, page.gymId));
@@ -491,10 +520,11 @@ export async function publicPage(deps: Pick<GymPageDeps, "sql" | "robotCheck" | 
     name: page.name,
     city: page.city,
     orgType: orgTypeSchema.parse(page.orgType),
+    headline: page.headline,
     about: showing("about") ? page.about : "",
     facilities: showing("facilities") ? known(page.facilities) : [],
     ownFacilities: showing("facilities") ? page.ownFacilities : [],
-    photos: showing("photos") ? photos : photos.slice(0, 1),
+    photos: photos.filter((photo) => placeShown(photo.place, parts)),
     logo: logoOf(page.logoKey),
     // The week as the gym's members see it; the week a gym open all day keeps
     // aside for later is the console's alone.

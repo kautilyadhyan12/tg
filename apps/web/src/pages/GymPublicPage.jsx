@@ -1,7 +1,16 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { Check, Clock, Loader2, MapPin } from 'lucide-react';
-import { ENQUIRY_SOURCE_WORDS, ENQUIRY_WORDS, GYM_ENQUIRY_MAX_MESSAGE_CHARS, GYM_PAGE_PART_WORDS, JOIN_WORDS, LEAD_SOURCES, joinButtonWords } from '@app/shared';
+import {
+  ENQUIRY_SOURCE_WORDS,
+  ENQUIRY_WORDS,
+  GYM_ENQUIRY_MAX_MESSAGE_CHARS,
+  GYM_PAGE_PART_WORDS,
+  GYM_PAGE_PHOTO_PLACE_WORDS,
+  JOIN_WORDS,
+  LEAD_SOURCES,
+  joinButtonWords,
+} from '@app/shared';
 import { orgService, errorCode, errorStatus, errorText, gymLogoUrl, gymPhotoUrl } from '../api/orgsApi';
 import { EMPTY_ENQUIRY, PUBLIC_PAGE_INK, enquiryBody, enquiryProblem, facilityLines, hoursView } from './gymPublicView';
 import { lookOf, pageColours, pageParts, robotCheckTheme } from './gymPageLooks';
@@ -10,8 +19,9 @@ import PhotoViewer from '../components/common/PhotoViewer';
 import './gymPage.css';
 
 // A gym's own page, `/gyms/{slug}` (ROADMAP 20c-iv-a; spec Part 3 §16.3): a menu bar with the gym's logo (Q2) or name, its
-// name, town and today's hours, its main photo, "About us", the memberships it shows with Join (Q1, §16.11), facilities,
-// the rest of its photos (20c-iv-b), the week's opening hours, and a form that makes the person one of its leads. Drawn in
+// headline, name, town and today's hours, its big photo, "About us", the memberships it shows with Join (Q1, §16.11),
+// facilities, each of those three with its own photos (20c-iv-b; Q3), the week's opening hours, and a form that makes the
+// person one of its leads. Drawn in
 // the look and colour the business picked (Q3). Public: no sign-in. `?embed=1` is the form alone, for the frame a gym puts
 // in its own website. Whatever happened to the message, a sent form says the same thanks. `GymPageView` draws it, here and
 // in Your page's preview.
@@ -267,7 +277,7 @@ function Jump({ to, className, children }) {
 
 /** The memberships the business shows (Q1), each with its button; the one pressed opens its form under it. Sent, the
  *  form says so in the same place. Nobody becomes a member by it: staff add them, and they pay at the front desk. */
-function Memberships({ page, send, preview }) {
+function Memberships({ page, send, preview, pictures = null }) {
   const [open, setOpen] = useState(null);
   /** The line whose form was sent: its box keeps only the done line. */
   const [sent, setSent] = useState(null);
@@ -276,6 +286,7 @@ function Memberships({ page, send, preview }) {
   return (
     <section id="pg-memberships" className="pg-sec pg-open" aria-label={JOIN_WORDS.heading}>
       <h2 className="pg-h2">{JOIN_WORDS.heading}</h2>
+      {pictures}
       <ul className="pg-plans">
         {lines.map((m) => {
           const opened = open === m.typeId;
@@ -351,18 +362,18 @@ function Memberships({ page, send, preview }) {
 /** Each part's heading, as the menu and the part both say it. */
 const PART_TITLES = { ...GYM_PAGE_PART_WORDS, memberships: JOIN_WORDS.heading };
 
-/** What Your page says in a part with nothing in it yet: visitors never see the part until it has something (Q3). */
+/** What Your website says in a part with nothing in it yet: visitors never see the part until it has something (Q3). */
 const EMPTY_PART = {
-  about: 'Nothing written yet. Visitors don’t see this part until you write something.',
+  about: 'Nothing written yet. Visitors don’t see this part until you write something or add a photo.',
   memberships: 'No memberships ticked. Visitors don’t see this part until you tick one.',
-  facilities: 'No facilities ticked. Visitors don’t see this part until you tick one.',
-  photos: 'Your first photo is the big one at the top. Visitors see this part once you add a second photo.',
+  facilities: 'No facilities ticked. Visitors don’t see this part until you tick one or add a photo.',
   hours: 'There are no opening hours to show here.',
 };
 
-/** The page in its look. `photos` are `{ key, src, alt }`, the main one first; `logoSrc` the logo or null; `send(body)`
- *  posts the form. `preview`: Your page's drawing of what is not saved yet, where nothing is sent. `editor`: on Your page,
- *  `{ part(name, node, empty), top(node), contact(node), add() }`, which put each part's Edit bar around it; a part with
+/** The page in its look. `photos` are `{ key, src, alt, place }`: the big one at the top, or one of About us's,
+ *  Memberships' or Facilities' own (Q3); `logoSrc` the logo or null; `send(body)` posts the form. `preview`: Your
+ *  website's drawing of what is not saved yet, where nothing is sent. `editor`: in the website builder,
+ *  `{ part(name, node, empty), top(node), contact(node) }`, which put each part in its own frame to press; a part with
  *  nothing in it is drawn there with a line saying so, never on the page visitors see. The parts come in the business's
  *  order, a hidden one not at all (Q3). Every photo on it is trimmed to its box, and a tap shows it whole (Kd, 2026-12-09). */
 export function GymPageView({ page, photos, logoSrc, send, preview = false, editor = null }) {
@@ -375,8 +386,30 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
   const lines = shows.includes('memberships') ? (page.memberships ?? []) : [];
   const hasAbout = (page.about ?? '').trim() !== '';
   const hasWeek = hours !== null && hours.week.length > 0;
-  const [main, ...rest] = photos;
-  const has = { about: hasAbout, memberships: lines.length > 0, facilities: facilities.length > 0, photos: rest.length > 0, hours: hasWeek };
+  const main = photos.find((photo) => photo.place === 'main');
+  const placed = (place) => photos.filter((photo) => photo.place === place);
+  const has = {
+    about: hasAbout || placed('about').length > 0,
+    memberships: lines.length > 0,
+    facilities: facilities.length > 0 || placed('facilities').length > 0,
+    hours: hasWeek,
+  };
+  /** A part's own photos, one to three across. */
+  const pictures = (place) => {
+    const list = placed(place);
+    if (list.length === 0) return null;
+    return (
+      <ul className="pg-pics" data-count={list.length} aria-label={`${GYM_PAGE_PHOTO_PLACE_WORDS[place]} photos`}>
+        {list.map((photo) => (
+          <li key={photo.key}>
+            <button type="button" onClick={() => setViewing(photos.indexOf(photo))} aria-label={`Open ${photo.alt} full size`}>
+              <img src={photo.src} alt={photo.alt} loading="lazy" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    );
+  };
   const drawn = shows.filter((part) => has[part] || editor !== null);
   // The menu's button: Join where a line can be joined, Book a trial where all are trials, else the form.
   const offer = lines.some((m) => m.ask === 'join') ? 'Join' : lines.length > 0 ? 'Book a trial' : null;
@@ -393,17 +426,18 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
     </section>
   );
   const sections = {
-    about: hasAbout ? (
+    about: has.about ? (
       <section id="pg-about" className="pg-sec pg-about">
         <h2 className="pg-h2">About us</h2>
-        <p className="pg-text">{page.about}</p>
+        {hasAbout ? <p className="pg-text">{page.about}</p> : null}
+        {pictures('about')}
       </section>
     ) : null,
-    memberships: <Memberships page={page} send={send} preview={preview} />,
-    facilities:
-      facilities.length > 0 ? (
-        <section id="pg-facilities" className="pg-sec">
-          <h2 className="pg-h2">Facilities</h2>
+    memberships: <Memberships page={{ ...page, memberships: lines }} send={send} preview={preview} pictures={pictures('memberships')} />,
+    facilities: has.facilities ? (
+      <section id="pg-facilities" className="pg-sec">
+        <h2 className="pg-h2">Facilities</h2>
+        {facilities.length > 0 ? (
           <ul className="pg-facilities">
             {facilities.map((line) => (
               <li key={line}>
@@ -412,23 +446,10 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
               </li>
             ))}
           </ul>
-        </section>
-      ) : null,
-    photos:
-      rest.length > 0 ? (
-        <section id="pg-photos" className="pg-sec pg-open" aria-label="Photos">
-          <h2 className="pg-h2">Photos</h2>
-          <ul className="pg-grid">
-            {rest.map((photo, i) => (
-              <li key={photo.key}>
-                <button type="button" onClick={() => setViewing(i + 1)} aria-label={`Open ${photo.alt} full size`}>
-                  <img src={photo.src} alt={photo.alt} loading="lazy" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null,
+        ) : null}
+        {pictures('facilities')}
+      </section>
+    ) : null,
     hours: hasWeek ? (
       <section id="pg-hours" className="pg-sec">
         <h2 className="pg-h2">Opening hours</h2>
@@ -458,7 +479,15 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
     <header id="pg-top" className="pg-top">
       <div className={main !== undefined ? 'pg-hero pg-has-photo' : 'pg-hero'}>
         <div className="pg-hero-text">
-          <h1 className="pg-name">{page.name}</h1>
+          {/* The headline is the big line, with the business's name over it; with none, the name is (Q3). */}
+          {(page.headline ?? '') !== '' ? (
+            <>
+              <p className="pg-kicker">{page.name}</p>
+              <h1 className="pg-name pg-headline">{page.headline}</h1>
+            </>
+          ) : (
+            <h1 className="pg-name">{page.name}</h1>
+          )}
           {page.city || hours !== null ? (
             <p className="pg-meta">
               {page.city ? (
@@ -491,7 +520,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
           </div>
         </div>
         {main !== undefined ? (
-          <button type="button" onClick={() => setViewing(0)} className="pg-photo-main" aria-label={`Open ${main.alt} full size`}>
+          <button type="button" onClick={() => setViewing(photos.indexOf(main))} className="pg-photo-main" aria-label={`Open ${main.alt} full size`}>
             <img src={main.src} alt={main.alt} />
           </button>
         ) : null}
@@ -527,7 +556,6 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
           {(paired ? drawn.slice(0, -1) : drawn).map((name) => (
             <Fragment key={name}>{part(name)}</Fragment>
           ))}
-          {editor === null ? null : editor.add()}
           {paired ? (
             <div className="pg-two">
               {part('hours')}
@@ -629,7 +657,10 @@ export default function GymPublicPage() {
     );
   }
 
-  const count = page.photos.length;
-  const photos = page.photos.map((photo, i) => ({ key: photo.id, src: gymPhotoUrl({ slug, photoId: photo.id }), alt: `${page.name}, photo ${i + 1} of ${count}` }));
+  const photos = page.photos.map((photo) => {
+    const same = page.photos.filter((p) => p.place === photo.place);
+    const alt = photo.place === 'main' ? page.name : `${page.name}, ${GYM_PAGE_PHOTO_PLACE_WORDS[photo.place]} photo ${same.indexOf(photo) + 1} of ${same.length}`;
+    return { key: photo.id, place: photo.place, src: gymPhotoUrl({ slug, photoId: photo.id }), alt };
+  });
   return <GymPageView page={page} photos={photos} logoSrc={page.logo ? gymLogoUrl({ slug, logoId: page.logo.id }) : null} send={send} />;
 }

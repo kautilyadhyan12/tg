@@ -927,13 +927,13 @@ function TypeRow({ type, orgType, taxLine = null, agreementLine = null, agreemen
                 <span className="c-s14 c-t2">{sold.tag}</span>
               </>
             ) : null}
-            {/* Ticked in Your page (Q1): the page shows it with Join. */}
+            {/* Ticked in Your website (Q1): the website shows it with Join. */}
             {type.shownOnPage === true && type.archivedAt === null ? (
               <>
                 <span className="c-s14 c-t2" aria-hidden="true">
                   ·
                 </span>
-                <span className="c-s14 c-t2">On your page</span>
+                <span className="c-s14 c-t2">On your website</span>
               </>
             ) : null}
           </p>

@@ -3,7 +3,14 @@
 // fits the page's 2 MB and its location tags stay on the phone. The server cleans every
 // photo again whatever the browser did. The drawing takes its window, so a test can
 // hand it a fake one.
-import { GYM_PAGE_PHOTO_MAX_BYTES, GYM_PAGE_PHOTO_SEND_SIDE, GYM_POST_PHOTO_MAX_BYTES, GYM_POST_PHOTO_SEND_SIDE } from '@app/shared';
+import {
+  GYM_PAGE_PHOTO_MAX_BYTES,
+  GYM_PAGE_PHOTO_PLACE_WORDS,
+  GYM_PAGE_PHOTO_SEND_SIDE,
+  GYM_PAGE_PHOTOS_PER_PLACE,
+  GYM_POST_PHOTO_MAX_BYTES,
+  GYM_POST_PHOTO_SEND_SIDE,
+} from '@app/shared';
 import { shrinkPhoto } from '../../utils/shrinkPhoto';
 import { bytesToBase64 } from './memberListView';
 
@@ -46,14 +53,21 @@ async function prepare(file, dom, maxEdge, maxBytes) {
 }
 
 /** What staff read about photos that could not be added, by name. */
-export function pickProblem({ unreadable, tooBig, left }) {
+export function pickProblem({ unreadable, tooBig, left, place }) {
   const lines = [];
   if (unreadable.length > 0) {
     lines.push(`We couldn't open ${namesOf(unreadable)}. Choose a JPEG, PNG or WebP photo.`);
   }
   if (tooBig.length > 0) lines.push(`${namesOf(tooBig)} ${tooBig.length === 1 ? 'is' : 'are'} too large even made smaller. Choose a smaller photo.`);
-  if (left > 0) lines.push(`Your page shows up to 10 photos, so ${left === 1 ? '1 photo was' : `${left} photos were`} not added.`);
+  if (left > 0) lines.push(placeFullLine(place, left));
   return lines.length === 0 ? null : lines.join(' ');
+}
+
+/** Photos that did not fit their place: one at the top, three in a part (Q3). */
+function placeFullLine(place, left) {
+  const were = left === 1 ? '1 photo was' : `${left} photos were`;
+  if (place === 'main') return `The top of your website has one big photo, so ${were} not added.`;
+  return `${GYM_PAGE_PHOTO_PLACE_WORDS[place] ?? 'This part'} shows up to ${GYM_PAGE_PHOTOS_PER_PLACE[place] ?? 3} photos, so ${were} not added.`;
 }
 
 function namesOf(names) {

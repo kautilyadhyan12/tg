@@ -469,7 +469,7 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     '../../pages/console/LeadSheet.jsx',
     '../../pages/console/LeadsDelete.jsx',
     '../../pages/console/LeadFileImport.jsx',
-    // Q3: Your page, set up and changed on the page itself, its look and colour, and what its parts are changed with.
+    // Q3: Your website, built full screen a question at a time, its look and colour, and what its parts are changed with.
     '../../pages/console/GymPageEditor.jsx',
     '../../pages/console/GymPageParts.jsx',
     '../../pages/console/GymPageLook.jsx',

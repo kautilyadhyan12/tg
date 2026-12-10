@@ -319,7 +319,7 @@ export const PROBLEM_CHIP_LABEL = 'Email problems';
 export const EMAIL_PROBLEM_TAG = { bounced: 'Email bounces', refused: "Can't be emailed", complained: 'Marked as spam' };
 
 /** The tag on a lead who sent the form on the gym's own page (20c-iv-a). */
-export const FROM_PAGE_TAG = 'From your page';
+export const FROM_PAGE_TAG = 'From your website';
 
 /** The chip for leads who pressed Join or Book a trial on the page and are still waiting for staff (Q1), and each such
  *  row's tag, with the membership they asked for. The server says who is waiting. */

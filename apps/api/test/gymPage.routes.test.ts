@@ -300,6 +300,7 @@ d("a gym's own page and its enquiry form (real Postgres)", () => {
         "city",
         "colour",
         "facilities",
+        "headline",
         "hours",
         "logo",
         "look",
@@ -638,6 +639,7 @@ d("a gym's own page and its enquiry form (real Postgres)", () => {
       expect(empty.statusCode).toBe(200);
       expect((JSON.parse(empty.body) as { page: GymPage }).page).toEqual({
         shown: false,
+        headline: "",
         about: "",
         facilities: [],
         ownFacilities: [],
@@ -648,7 +650,7 @@ d("a gym's own page and its enquiry form (real Postgres)", () => {
         memberships: [],
         look: "clean",
         colour: "orange",
-        parts: ["about", "memberships", "facilities", "photos", "hours"],
+        parts: ["about", "memberships", "facilities", "hours"],
         setUp: false,
       });
 

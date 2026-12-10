@@ -116,12 +116,12 @@ describe('the list', () => {
     expect(within(rows[2]).getByText('$20.00 every month')).toBeTruthy();
   });
 
-  it('a line ticked in Your page says On your page (Q1)', async () => {
+  it('a line ticked in Your website says On your website (Q1)', async () => {
     open(listOf({ types: [type({ name: 'Gold Monthly', shownOnPage: true }), type({ name: 'Silver', shownOnPage: false })] }));
     await screen.findByText('Silver', { selector: 'span.c-w6' });
     const rows = screen.getAllByRole('listitem');
-    expect(within(rows[0]).getByText('On your page')).toBeTruthy();
-    expect(within(rows[1]).queryByText('On your page')).toBeNull();
+    expect(within(rows[0]).getByText('On your website')).toBeTruthy();
+    expect(within(rows[1]).queryByText('On your website')).toBeNull();
   });
 });
 

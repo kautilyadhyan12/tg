@@ -95,11 +95,11 @@ export function ColourPicker({ value, look, disabled, onChange }) {
 }
 
 /** The four looks in one row, for the preview's bar. */
-export function LookSwitch({ value, onChange }) {
+export function LookSwitch({ value, disabled = false, onChange }) {
   return (
     <div role="radiogroup" aria-label="Look" className="c-seg2" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', width: 'min(400px, 100%)' }}>
       {LOOK_CHOICES.map((choice) => (
-        <button key={choice.key} type="button" role="radio" aria-checked={value === choice.key} onClick={() => onChange(choice.key)} style={{ padding: '0 10px' }}>
+        <button key={choice.key} type="button" role="radio" aria-checked={value === choice.key} disabled={disabled} onClick={() => onChange(choice.key)} style={{ padding: '0 10px' }}>
           {choice.name}
         </button>
       ))}
@@ -107,7 +107,7 @@ export function LookSwitch({ value, onChange }) {
   );
 }
 
-/** Phone or Computer: the width Your page draws the page at. */
+/** Phone or Computer: the width Your website draws the website at. */
 export function ScreenSwitch({ value, onChange }) {
   return (
     <div role="radiogroup" aria-label="Screen" className="c-seg2" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', width: 'min(260px, 100%)' }}>

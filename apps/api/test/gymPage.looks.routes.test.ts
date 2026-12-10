@@ -52,7 +52,7 @@ interface CreatedOrg {
 }
 
 const PAGE = { shown: true, about: "Strength training for everyone.", facilities: ["showers"], ownFacilities: [] };
-const EVERY_PART = ["about", "memberships", "facilities", "photos", "hours"];
+const EVERY_PART = ["about", "memberships", "facilities", "hours"];
 const photo = (name: string): string => readFileSync(new URL(`./fixtures/photos/${name}`, import.meta.url)).toString("base64");
 const GOLD = {
   name: "Gold Monthly",
@@ -176,53 +176,68 @@ d("a business's page in a look and a colour (real Postgres)", () => {
   }, TIMEOUT_MS);
 
   it(
-    "a part the business hid never reaches a visitor: not its words, its ticks, its other photos or its Join, and shown again it is back",
+    "a part the business hid never reaches a visitor: not its words, its ticks, its photos or its Join; the top's photo always does, and shown again it is back",
     async () => {
       const owner = await makeUser("hidden-owner");
       const gym = await makeOrg(owner.cookies, "Hidden Parts Gym");
       const made = await post(`/v1/orgs/${gym.org.id}/membership-types`, GOLD, owner.cookies);
       expect(made.statusCode, made.body).toBe(201);
       const gold = gymMembershipTypesResponseSchema.parse(JSON.parse(made.body)).types.find((t) => t.name === "Gold Monthly")?.id ?? "";
-      const photoIds: string[] = [];
-      for (const name of ["iphone16.jpg", "samsung-a56-meta.jpg"]) {
-        const res = await post(`${pageUrl(gym.org.id)}/photos`, { contentBase64: photo(name), uploadKey: randomUUID() }, owner.cookies);
+      // One photo in each place: the top's, and one in each part.
+      const ids: Record<string, string> = {};
+      for (const [place, name] of [
+        ["main", "iphone16.jpg"],
+        ["about", "samsung-a56-meta.jpg"],
+        ["memberships", "iphone16.jpg"],
+        ["facilities", "samsung-a56-meta.jpg"],
+      ] as const) {
+        const res = await post(`${pageUrl(gym.org.id)}/photos`, { contentBase64: photo(name), uploadKey: randomUUID(), place }, owner.cookies);
         expect(res.statusCode, res.body).toBe(201);
-        photoIds.push((JSON.parse(res.body) as { photo: { id: string } }).photo.id);
+        ids[place] = (JSON.parse(res.body) as { photo: { id: string } }).photo.id;
       }
-      const [main = "", second = ""] = photoIds;
+      const { main = "", about = "", memberships = "", facilities = "" } = ids;
       const full = { ...PAGE, ownFacilities: ["Boxing ring"], shownMemberships: [gold] };
       expect((await put(pageUrl(gym.org.id), full, owner.cookies)).statusCode).toBe(200);
       const joinAsk = () =>
         post(`${publicUrl(gym.org.slug)}/enquiries`, { fullName: "Sam Stranger", email: `sam-${randomUUID()}@example.com`, robotToken: "ok", ask: { kind: "join", typeId: gold } });
+      const served = async (id: string) => (await anyone(`${publicUrl(gym.org.slug)}/photos/${id}`)).statusCode;
+      const read = async () => {
+        const res = await get(publicUrl(gym.org.slug));
+        return { body: res.body, page: publicGymPageResponseSchema.parse(JSON.parse(res.body)).page };
+      };
 
-      // Every part shown: everything is there.
-      const before = publicGymPageResponseSchema.parse(JSON.parse((await get(publicUrl(gym.org.slug))).body)).page;
+      // Every part shown: everything is there, each photo in its place.
+      const before = (await read()).page;
       expect(before.parts).toEqual(EVERY_PART);
       expect(before.about).toBe(PAGE.about);
       expect(before.memberships.map((m) => m.typeId)).toEqual([gold]);
-      expect(before.photos.map((p) => p.id)).toEqual([main, second]);
-      expect((await anyone(`${publicUrl(gym.org.slug)}/photos/${second}`)).statusCode).toBe(200);
+      expect(before.photos.map((p) => [p.id, p.place])).toEqual([
+        [main, "main"],
+        [about, "about"],
+        [memberships, "memberships"],
+        [facilities, "facilities"],
+      ]);
+      for (const id of [main, about, memberships, facilities]) expect(await served(id)).toBe(200);
 
-      // Hidden, each part is gone from what a visitor's browser receives, not only from what it draws.
+      // Hidden, each part is gone from what a visitor's browser receives, with its photos, not only from what it draws.
       const hidden = await put(pageUrl(gym.org.id), { ...PAGE, ownFacilities: ["Boxing ring"], parts: ["hours"] }, owner.cookies);
       expect(hidden.statusCode, hidden.body).toBe(200);
-      const res = await get(publicUrl(gym.org.slug));
-      expect(res.body).not.toContain(PAGE.about);
-      expect(res.body).not.toContain("Boxing ring");
-      expect(res.body).not.toContain("Gold Monthly");
-      expect(res.body).not.toContain(second);
-      const after = publicGymPageResponseSchema.parse(JSON.parse(res.body)).page;
-      expect(after.parts).toEqual(["hours"]);
-      expect({ about: after.about, facilities: after.facilities, ownFacilities: after.ownFacilities, memberships: after.memberships }).toEqual({
+      const after = await read();
+      expect(after.body).not.toContain(PAGE.about);
+      expect(after.body).not.toContain("Boxing ring");
+      expect(after.body).not.toContain("Gold Monthly");
+      for (const id of [about, memberships, facilities]) expect(after.body).not.toContain(id);
+      expect(after.page.parts).toEqual(["hours"]);
+      expect({ about: after.page.about, facilities: after.page.facilities, ownFacilities: after.page.ownFacilities, memberships: after.page.memberships }).toEqual({
         about: "",
         facilities: [],
         ownFacilities: [],
         memberships: [],
       });
-      // The main photo is the top's, so it stays; the others are not served at all.
-      expect(after.photos.map((p) => p.id)).toEqual([main]);
-      expect((await anyone(`${publicUrl(gym.org.slug)}/photos/${main}`)).statusCode).toBe(200);
-      expect((await anyone(`${publicUrl(gym.org.slug)}/photos/${second}`)).statusCode).toBe(404);
+      // The top's photo stays; a hidden part's are not served at all, asked for by their own address.
+      expect(after.page.photos.map((p) => p.id)).toEqual([main]);
+      expect(await served(main)).toBe(200);
+      for (const id of [about, memberships, facilities]) expect(await served(id)).toBe(404);
       // A Join from a page opened before the business hid its memberships is refused, and makes nobody a lead.
       const refused = await joinAsk();
       expect(refused.statusCode, refused.body).toBe(409);
@@ -230,18 +245,35 @@ d("a business's page in a look and a colour (real Postgres)", () => {
       expect((await sql`SELECT 1 FROM gym_leads WHERE gym_id = ${gym.org.id}`).length).toBe(0);
       // Staff still see all of it, to show it again.
       const staff = gymPageResponseSchema.parse(JSON.parse((await get(pageUrl(gym.org.id), owner.cookies)).body)).page;
-      expect({ parts: staff.parts, about: staff.about, photos: staff.photos.length }).toEqual({ parts: ["hours"], about: PAGE.about, photos: 2 });
+      expect({ parts: staff.parts, about: staff.about, photos: staff.photos.length }).toEqual({ parts: ["hours"], about: PAGE.about, photos: 4 });
+
+      // About us alone shown: its photo is back, and the others' still are not.
+      expect((await put(pageUrl(gym.org.id), { ...PAGE, parts: ["about"] }, owner.cookies)).statusCode).toBe(200);
+      expect((await read()).page.photos.map((p) => p.id)).toEqual([main, about]);
+      expect(await served(about)).toBe(200);
+      for (const id of [memberships, facilities]) expect(await served(id)).toBe(404);
+      // The top's photo moved into a hidden part goes with it; the one moved up takes the top.
+      const order = [
+        { id: about, place: "main" },
+        { id: main, place: "facilities" },
+        { id: memberships, place: "memberships" },
+        { id: facilities, place: "facilities" },
+      ];
+      expect((await put(`${pageUrl(gym.org.id)}/photos/order`, { photos: order }, owner.cookies)).statusCode).toBe(200);
+      expect((await read()).page.photos.map((p) => [p.id, p.place])).toEqual([[about, "main"]]);
+      expect(await served(main)).toBe(404);
+      expect(await served(about)).toBe(200);
 
       // Shown again, in a new order: back, in that order, and Join works.
-      expect((await put(pageUrl(gym.org.id), { ...PAGE, ownFacilities: ["Boxing ring"], parts: ["photos", "memberships", "about"] }, owner.cookies)).statusCode).toBe(200);
-      const again = publicGymPageResponseSchema.parse(JSON.parse((await get(publicUrl(gym.org.slug))).body)).page;
-      expect(again.parts).toEqual(["photos", "memberships", "about"]);
+      expect((await put(pageUrl(gym.org.id), { ...PAGE, ownFacilities: ["Boxing ring"], parts: ["facilities", "memberships", "about"] }, owner.cookies)).statusCode).toBe(200);
+      const again = (await read()).page;
+      expect(again.parts).toEqual(["facilities", "memberships", "about"]);
       expect({ about: again.about, memberships: again.memberships.map((m) => m.typeId), photos: again.photos.length }).toEqual({
         about: PAGE.about,
         memberships: [gold],
-        photos: 2,
+        photos: 4,
       });
-      expect((await anyone(`${publicUrl(gym.org.slug)}/photos/${second}`)).statusCode).toBe(200);
+      for (const id of [main, about, memberships, facilities]) expect(await served(id)).toBe(200);
       expect((await joinAsk()).statusCode).toBe(202);
     },
     TIMEOUT_MS,
@@ -292,17 +324,17 @@ d("a business's page in a look and a colour (real Postgres)", () => {
         setUp: false,
       });
 
-      const saved = await put(pageUrl(gym.org.id), { ...PAGE, look: "calm", colour: "teal", parts: ["photos", "about"] }, owner.cookies);
+      const saved = await put(pageUrl(gym.org.id), { ...PAGE, look: "calm", colour: "teal", parts: ["facilities", "about"] }, owner.cookies);
       expect(saved.statusCode).toBe(200);
       const answer = gymPageResponseSchema.parse(JSON.parse(saved.body)).page;
       expect({ look: answer.look, colour: answer.colour, parts: answer.parts, setUp: answer.setUp }).toEqual({
         look: "calm",
         colour: "teal",
-        parts: ["photos", "about"],
+        parts: ["facilities", "about"],
         setUp: true,
       });
       const read = gymPageResponseSchema.parse(JSON.parse((await get(pageUrl(gym.org.id), owner.cookies)).body)).page;
-      expect({ look: read.look, colour: read.colour, parts: read.parts, setUp: read.setUp }).toEqual({ look: "calm", colour: "teal", parts: ["photos", "about"], setUp: true });
+      expect({ look: read.look, colour: read.colour, parts: read.parts, setUp: read.setUp }).toEqual({ look: "calm", colour: "teal", parts: ["facilities", "about"], setUp: true });
       expect(await publicLook(gym.org.slug)).toEqual({ look: "calm", colour: "teal" });
 
       // Only the about changes: the look and the parts stay.
@@ -313,13 +345,24 @@ d("a business's page in a look and a colour (real Postgres)", () => {
         about: "Open every day.",
         look: "calm",
         colour: "teal",
-        parts: ["photos", "about"],
+        parts: ["facilities", "about"],
       });
-      expect(await stored(gym.org.id)).toEqual({ look: "calm", colour: "teal", parts: ["photos", "about"] });
+      expect(await stored(gym.org.id)).toEqual({ look: "calm", colour: "teal", parts: ["facilities", "about"] });
       // Every part hidden is a page with its top and Get in touch alone, never every part back.
       expect((await put(pageUrl(gym.org.id), { ...PAGE, parts: [] }, owner.cookies)).statusCode).toBe(200);
       expect((await stored(gym.org.id))?.parts).toEqual([]);
-      expect((await put(pageUrl(gym.org.id), { ...PAGE, parts: ["photos", "about"] }, owner.cookies)).statusCode).toBe(200);
+      expect((await put(pageUrl(gym.org.id), { ...PAGE, parts: ["facilities", "about"] }, owner.cookies)).statusCode).toBe(200);
+
+      // The headline: one line, its spaces tidied, on the public page; a Save that leaves it out keeps it, and an empty one
+      // takes it away.
+      expect((await put(pageUrl(gym.org.id), { ...PAGE, headline: "  A fully   equipped gym\nin Leeds " }, owner.cookies)).statusCode).toBe(200);
+      const headlineOf = async () => publicGymPageResponseSchema.parse(JSON.parse((await get(publicUrl(gym.org.slug))).body)).page.headline;
+      expect(await headlineOf()).toBe("A fully equipped gym in Leeds");
+      expect((await put(pageUrl(gym.org.id), { ...PAGE, about: "Open daily." }, owner.cookies)).statusCode).toBe(200);
+      expect(await headlineOf()).toBe("A fully equipped gym in Leeds");
+      expect(gymPageResponseSchema.parse(JSON.parse((await get(pageUrl(gym.org.id), owner.cookies)).body)).page.headline).toBe("A fully equipped gym in Leeds");
+      expect((await put(pageUrl(gym.org.id), { ...PAGE, headline: "" }, owner.cookies)).statusCode).toBe(200);
+      expect(await headlineOf()).toBe("");
 
       // Only the colour changes: the look stays.
       expect((await put(pageUrl(gym.org.id), { ...PAGE, colour: "yellow" }, owner.cookies)).statusCode).toBe(200);
@@ -328,7 +371,7 @@ d("a business's page in a look and a colour (real Postgres)", () => {
       // Staff activity says what the page now looks like.
       const [audit] = await sql<{ meta: Record<string, string> }[]>`
         SELECT meta FROM audit_log WHERE gym_id = ${gym.org.id} AND action = 'org.page_changed' ORDER BY at DESC, id DESC LIMIT 1`;
-      expect(audit?.meta).toMatchObject({ look: "calm", colour: "yellow", parts: "photos about" });
+      expect(audit?.meta).toMatchObject({ look: "calm", colour: "yellow", parts: "facilities about" });
     },
     TIMEOUT_MS,
   );
@@ -352,6 +395,9 @@ d("a business's page in a look and a colour (real Postgres)", () => {
         { parts: "about" },
         { parts: null },
         { parts: [...EVERY_PART, "about"] },
+        { parts: ["photos"] },
+        { headline: "x".repeat(81) },
+        { headline: null },
       ];
       for (const wrong of wrongs) {
         expect((await put(pageUrl(gym.org.id), { ...PAGE, ...wrong }, owner.cookies)).statusCode, JSON.stringify(wrong)).toBe(400);
@@ -361,6 +407,7 @@ d("a business's page in a look and a colour (real Postgres)", () => {
       await expect(sql`UPDATE gym_pages SET look = 'neon' WHERE gym_id = ${gym.org.id}`).rejects.toThrow(/gym_pages_look_check/);
       await expect(sql`UPDATE gym_pages SET colour = 'gold' WHERE gym_id = ${gym.org.id}`).rejects.toThrow(/gym_pages_colour_check/);
       await expect(sql`UPDATE gym_pages SET parts = '{about,contact}' WHERE gym_id = ${gym.org.id}`).rejects.toThrow(/gym_pages_parts_check/);
+      await expect(sql`UPDATE gym_pages SET headline = ${"x".repeat(81)} WHERE gym_id = ${gym.org.id}`).rejects.toThrow(/gym_pages_headline_check/);
     },
     TIMEOUT_MS,
   );
