@@ -73,6 +73,21 @@
       "from": "Set by movement-check from 19 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 388 reps: half way to the nearest rep of another movement, as filmed, that only this rule keeps out (13.47: movementCheck.ts `keptOut`), nearer than the usual room (41.45; standing 4.38)."
     },
     {
+      "name": "trunk above level",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 91,
+      "seen": "always",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from 19 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 388 reps: beyond the furthest rep by half its distance from the middle rep (84.39; standing 4.38)."
+    },
+    {
       "name": "arms hang",
       "role": "match",
       "at": "rep",

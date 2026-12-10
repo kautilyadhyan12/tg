@@ -5,4 +5,5 @@
 // (vitest.config.ts).
 import { underEveryHeldReplay } from "./helpers/kindsReplays.js";
 
-underEveryHeldReplay("deadlift", 20);
+// Three men fill the picture, head to feet, and cannot be drawn nearer (the replay grows a body only while it stays whole).
+underEveryHeldReplay("deadlift", 20, [], ["nearer: deadlift_sumo_3 1-8.1 s", "nearer: fresh_deadlift_kettlebell_2", "nearer: romanian_deadlift_dumbbell"]);

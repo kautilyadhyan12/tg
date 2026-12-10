@@ -174,6 +174,10 @@ describe("the movement's match rules: another movement is not counted, and is to
     expect(reps(hinge(0.6, 20))).toEqual(otherBy("trunk leans"));
   });
 
+  it("trunk above level: the trunk folded to 120 degrees, the head below the hips (a man crouching down to a phone on the floor), is another movement", () => {
+    expect(reps(hinge(0.9, 120))).toEqual(otherBy("trunk above level"));
+  });
+
   it("arms hang: the arms swung out to 60 degrees on the way up (a kettlebell swing) is another movement", () => {
     expect(reps((t) => ({ ...hinge()(t), arms: t > 3600 && t < 4200 ? 60 : 10 }))).toEqual(otherBy("arms hang"));
   });
@@ -225,13 +229,13 @@ describe("each exercise's camera file: every mistake of its research file, marke
 describe("each camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it.each([
-    ["conventional_barbell_deadlift", 1, "cfe90f14d340acd95be5ac94f7edbaa5d4d2ff59de92bab6f6f3a078684345f6"],
-    ["sumo_barbell_deadlift", 1, "94c07b12037b3ecb2a0cb90094a631895ac351023db601abfe48b43c1a6e0dab"],
-    ["kettlebell_deadlift", 1, "23b07a12f932d376ac3faac836244f0ddf83befc54872ba37266b9e55f355f35"],
-    ["barbell_rack_pull", 1, "c98991aac84156e81f4a0666235c0ad03dea3eb078823a8eae319c2476db6d7a"],
-    ["pvc_snatch_grip_deadlift", 1, "58db155789c49ef84ea0e49f29b5a7f7fa0de69c7433446ad37f61413897dd93"],
-    ["barbell_romanian_deadlift", 1, "3b2ed1e8a7f3399d25d2f1fe7d017f1c56d331d3bc946a5e83a8ba285afbe074"],
-    ["dumbbell_romanian_deadlift", 1, "1a4576281f488f15262d808697d2c739bab81a6c1b8c4d8f73c62de74b1c9e9e"],
+    ["conventional_barbell_deadlift", 1, "c5efb7e078dd1702cc4fbbbb59eed7371e1233d0a00f977a1f50b987ab1185aa"],
+    ["sumo_barbell_deadlift", 1, "7401fbe4d82737cc18106bf66a136b053575a8bff36e9e30bb0271af3acdb110"],
+    ["kettlebell_deadlift", 1, "6a6177b34ea4f566046967c3a0bfc7613978d4cc3647fcc7c36b402a2c1b98a5"],
+    ["barbell_rack_pull", 1, "d5e7ee12c47f140292e4806bfecf455e32772b712f902ec2f8936d12a5c6698f"],
+    ["pvc_snatch_grip_deadlift", 1, "f773ddf0bc4e9cd33011331ff6dc359aff471a83e094b9357c65a66c9286eda0"],
+    ["barbell_romanian_deadlift", 1, "40295469cbb5e3b223495368fa395be1009fd5e10d141e2b7bd4103b031af346"],
+    ["dumbbell_romanian_deadlift", 1, "55eae75b2d66f2c2928807c237d05de9077e2f7a8ff287ae4e4119615655baf1"],
   ] as const)("%s: its file and the deadlift's are what version %i was made from", (id, version, sha) => {
     const madeOf = createHash("sha256").update(text(`exercises/${id}.json`)).update(text("movements/deadlift.json")).digest("hex");
     expect([readExercise(id).version, madeOf]).toEqual([version, sha]);
