@@ -953,7 +953,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 41l. [ ] **Paying through the App Store**, after 21e-i and 21e-ii: the two prices, Buy, Restore, and a purchase told by Apple changes the plan once. What a business sells its members stays as it is: the plan quotes Apple's rule for it. Risky.
     - 41m. [ ] **The App Store page and Apple's review**: the pictures, Apple's privacy answers, the reviewers' sign-in and notes, then sent. After the sitting. Ordinary.
 
-**Exercise folder 1 — `D:\Projects\ai-home-gym-ex1`: the camera and the form rules** (spec Part 2 §12, which wins over §11 where they differ). **Re-planned 2026-11-16** (Kd; `rulings/2026-11-16-movement-engine.md`): the counting and the form check are made fresh, beside the old engine, which only the web's old workout pages keep. Each job is built in a fresh terminal.
+**Exercise folder 1 — `D:\Projects\ai-home-gym-ex1`: the camera and the form rules** (spec Part 2 §12, which wins over §11 where they differ). **Re-planned 2026-11-16** (Kd; `rulings/2026-11-16-movement-engine.md`): the counting and the form check are made fresh, beside the old engine, which only the web's old workout pages keep. Each job is built in a fresh terminal. **Since 2026-12-10 job 54's families are built in two folders at once** (Kd; `rulings/2026-12-10-exercise-split.md`): this folder builds 54l-ii, 54s, 54t and 54u; exercise folder 2 builds 54m to 54r.
 
 50. **The measuring line on the laptop.** It needs no phone.
     - 50a. [x] **True proportions** — merged 2026-10-31 (PR #413).
@@ -1019,6 +1019,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54v. [x] **The proof keeps what it has read** — merged 2026-12-04 (PR #736).
     - 54h. [x] **The calf raises** (Smith machine, plain and dumbbell) — merged 2026-12-04 (PR #739).
     - **After 54h, one movement a job, with all its exercises, in this order** (54i, 2026-12-03, `rulings/2026-12-03-54i.md`; spec Part 2 §12.8 "The families" names every folder and its videos):
+    - **Since 2026-12-10, in two folders at once** (Kd; `rulings/2026-12-10-exercise-split.md`; spec Part 2 §12.8 "Two folders"): exercise folder 1 builds 54l-ii, 54s-i, 54s-ii, 54t-i, 54t-ii, 54t-iii and 54u, in that order; exercise folder 2 builds 54m-i, 54m-ii, 54n-i, 54n-ii, 54o-i, 54o-ii, 54p, 54q-i, 54q-ii and 54r, in that order. Folder 1, done first, takes folder 2's from the bottom (54r, 54q-ii, 54q-i). The folder that merges second mends a clash, and a mend made after the review goes back to that reviewer.
     - 54k. **On movements the camera already counts:**
         - 54k-i. [x] **Squats with a weight** — merged 2026-12-08 (PR #768).
         - 54w. [x] **A low phone's foot points** — merged 2026-12-08 (PR #775).
@@ -1028,20 +1029,20 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54l. **Bending at the hips:**
         - 54l-i. [x] **Deadlifts and the Romanian deadlifts** — merged 2026-12-10 (PR #784).
         - 54l-ii. [ ] **The good morning and the 45-degree hip extension** (2): the Romanian deadlifts were built in 54l-i.
-    - 54m. **The elbow alone:**
+    - 54m. **The elbow alone** (exercise folder 2)**:**
         - 54m-i. [ ] **Curls** (8): barbell, EZ-bar, seated and incline dumbbell, and the four preacher curls, tried as one movement.
         - 54m-ii. [ ] **Triceps extensions** (3): dumbbell overhead, incline dumbbell, lying EZ-bar.
-    - 54n. **Pressing from a bench:**
+    - 54n. **Pressing from a bench** (exercise folder 2)**:**
         - 54n-i. [ ] **Bench presses** (6 folders): flat, incline (two folders) and decline barbell, decline dumbbell, the kettlebell floor press; the flat dumbbell bench press's one video once Kd adds its research file.
         - 54n-ii. [ ] **Chest flies and the machine chest press** (4).
-    - 54o. **Pulling:**
+    - 54o. **Pulling** (exercise folder 2)**:**
         - 54o-i. [ ] **Rows** (5): bent-over barbell, one-arm kettlebell, the three seated rows.
         - 54o-ii. [ ] **Pulls from above** (4): lat pulldown, reverse-grip, straight-arm, cable face pull.
-    - 54p. [ ] **Straight arms** (4): the weight-plate halo (54e until 2026-12-03) and the kettlebell halo, the PVC pass-through, the chest-supported reverse fly.
-    - 54q. **On the bars and the captain's chair:**
+    - 54p. [ ] **Straight arms** (4; exercise folder 2): the weight-plate halo (54e until 2026-12-03) and the kettlebell halo, the PVC pass-through, the chest-supported reverse fly.
+    - 54q. **On the bars and the captain's chair** (exercise folder 2)**:**
         - 54q-i. [ ] **Leg raises** (6): three on the captain's chair, two on the bars, the decline-bench reverse crunch.
         - 54q-ii. [ ] **Dips and holds** (5): the dip, band-assisted and weighted; the support hold and the tuck L-sit.
-    - 54r. [ ] **Leg machines** (4): leg extension, lying leg curl, standing leg curl, leg press.
+    - 54r. [ ] **Leg machines** (4; exercise folder 2): leg extension, lying leg curl, standing leg curl, leg press.
     - 54s. **The legs drive, the arms press:**
         - 54s-i. [ ] **Push presses and jerks** (4): barbell and kettlebell push press, push jerk, split jerk.
         - 54s-ii. [ ] **The squat into a press** (3): barbell and kettlebell thruster, the Sots press.
@@ -1052,7 +1053,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54u. [ ] **The bar-facing burpee** (1).
 55. Folded into 54 on 2026-11-16.
 
-**Exercise folder 2 — `D:\Projects\ai-home-gym-ex2`: the Exercise Library and the Workout section** (spec Part 2 §13, which wins over §11 where they differ and never over §12). **Re-planned 2026-11-16** (Kd; `rulings/2026-11-16-exercise-library.md`): made fresh; new code never uses the old exercise code, which only the web's old pages keep; nothing a member can do today is lost (§13.8). Built in this order: 60, 61, 63, 64a, 62, 64b, with 65 alongside from 60.
+**Exercise folder 2 — `D:\Projects\ai-home-gym-ex2`: the Exercise Library and the Workout section** (spec Part 2 §13, which wins over §11 where they differ and never over §12). **Re-planned 2026-11-16** (Kd; `rulings/2026-11-16-exercise-library.md`): made fresh; new code never uses the old exercise code, which only the web's old pages keep; nothing a member can do today is lost (§13.8). Built in this order: 60, 61, 63, 64a, 62, 64b, with 65 alongside from 60. **Since 2026-12-10 it builds job 54's families 54m to 54r first** (Kd; `rulings/2026-12-10-exercise-split.md`; the list is under item 54, and spec Part 2 §12 is read whole before any plan): its own open jobs, 62c, 63d, 64d and 65, wait until those are done.
 
 60. **The exercise list, made fresh** (§13.2 to §13.4). It needs no phone.
     - 60a. [x] **One file for each exercise, and the check** — merged 2026-11-17 (PR #571).
@@ -1064,7 +1065,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 62. **The clip line** (after 60; split 2026-11-24 by its terminal in three, `handoff/2026-11-24-62a.md` keeps its line as first written).
     - 62a. [x] **Each exercise's own picture, and the clip line** — merged 2026-11-25 (PR #640).
     - 62b. [x] **The clip plays** — merged 2026-11-25 (PR #643).
-    - 62c. [ ] **Each clip checked against its exercise's camera rules**: once exercise folder 1 has that exercise's rules (job 54).
+    - 62c. [ ] **Each clip checked against its exercise's camera rules**: once job 54 has that exercise's rules.
 63. **The Exercise Library on the phone** (§13.6; after 60). Split 2026-11-19 by its terminal, after Kd's drawings, in three.
     - 63a. [x] **The Library and an exercise's page** — merged 2026-11-19 (PR #596).
     - 63b. [x] **Find exercises** — merged 2026-11-20 (PR #599).
@@ -1088,7 +1089,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 64b-ii-b. [x] **The form score after the workout and in History** — merged 2026-11-29 (PR #681).
     - 64c. [x] **A workout saves by itself** — merged 2026-12-02 (PR #716).
     - 64d. [ ] **A hand-counted workout's time can be corrected** (Kd, 2026-12-06, `rulings/2026-12-06-39-share-plan.md`): Change beside the time after a workout and on a past workout's page (a wheel), "How long was your workout?" when its sets were ticked too fast to be real, and when it was done; its calories follow the corrected time. Never for a set the camera or a timer counted. Ordinary; a rule that thresholds.
-65. [ ] **Each exercise's Library page**, towards about 200 (§13.2; alongside, from 60): written and checked, never copied across from the old text; Kd's list of names. All camera rules are exercise folder 1's job 54.
+65. [ ] **Each exercise's Library page**, towards about 200 (§13.2; alongside, from 60): written and checked, never copied across from the old text; Kd's list of names. All camera rules are job 54's.
     - 65a. [x] **The squat's family in the Library** — merged 2026-12-03 (PR #718).
     - 65b. [x] **The Smith machine's four exercises and the plain Calf Raise in the Library** — merged 2026-12-05 (PR #749).
 

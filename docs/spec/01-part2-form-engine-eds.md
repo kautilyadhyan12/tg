@@ -3885,6 +3885,28 @@ Strict Shoulder Press), Kd's to settle in each pair's job; one video, `Flat Dumb
 exercise folder with no research file, and "seated row variation look at vid" has no research file either; the weight-plate
 halo, 54e until this job, is one of 54p's four.
 
+**Two folders (Kd, 2026-12-10; `rulings/2026-12-10-exercise-split.md`).** The 17 families left after 54l-i are built in two folders at once, sorted so
+that movements that look alike are measured in one folder, one after the other:
+
+| Folder | Its families, in order | Jobs | Exercises | Videos |
+|---|---|---|---|---|
+| Exercise folder 1: standing, the whole body, fast | 54l-ii · 54s-i · 54s-ii · 54t-i · 54t-ii · 54t-iii · 54u | 7 | 21 | 86 |
+| Exercise folder 2: the arms, a bench, cables, bars and machines | 54m-i · 54m-ii · 54n-i · 54n-ii · 54o-i · 54o-ii · 54p · 54q-i · 54q-ii · 54r | 10 | 49 | 142 |
+
+- Folder 1's are fewer and the hardest. Done first, it takes folder 2's from the bottom (54r, then 54q-ii, then 54q-i:
+  they look like nothing left in its own list), where no branch or pull request is open for that job.
+- Two pairs that look alike lie across the folders, and the order keeps them apart: the curl (first in folder 2) is on
+  `master` before the clean (fifth in folder 1), and the good morning (first in folder 1) before the bent-over row (fifth in
+  folder 2).
+- What keeps one folder's movement from counting the other's exercise is what keeps any movement from it: each
+  movement's proof reads every kept video by itself (§12.5), and `master` takes a branch only when it holds the newest
+  `master` and that proof is green. So the folder that merges second finds a clash, and mends it, in whichever movement
+  the mend belongs, and says so in its handoff.
+- A mend that changes a movement's numbers or the engine after the job's review goes back to that same reviewer
+  terminal before the merge: it is the one change the split would otherwise let through unread.
+- The voice lines keep one version number (`voice/lines.json`): the folder that merges second takes `master`'s and adds one.
+- Each folder measures its own videos into its own `measured/` folder; nothing is copied between them.
+
 ### 12.9 Not measured yet
 
 How the phone counts what its own live camera sees, rather than the laptop's pictures of a video (job 53; on the laptop's
