@@ -1,0 +1,121 @@
+// How people reach the business (Q9-a): the ticks, the details kept in Settings and the links, in the draft and in what
+// Save sends. THE WORST THING: a trainer's home address or own mobile put online by a tick nobody pressed, or a link that
+// sends visitors somewhere else. So the first tests: every tick starts off, WhatsApp is never shown without the phone,
+// and an emptied detail is unticked.
+import { describe, expect, it } from 'vitest';
+import { contactPatch, editContact, editLink, pageChanged, pageDraft, pageRequest, previewPage, reachProblems, toggleReach } from './gymPageView';
+import { websiteShows } from './useWebsiteShows';
+
+const NONE = { address: false, phone: false, whatsapp: false, email: false };
+const NO_LINKS = { instagram: null, facebook: null, tiktok: null, youtube: null, website: null };
+const CONTACT = { address: '14 Elm Grove, Leeds LS6 2AB', phone: '07700 900123', email: 'sam.trainer@gmail.com' };
+const PAGE = { shown: true, headline: '', about: '', facilities: [], ownFacilities: [], photos: [], reach: NONE, links: NO_LINKS, contact: CONTACT };
+const GYM = { name: 'Sam Lee Training', city: 'Leeds', orgType: 'personal_trainer' };
+const draft = (over = {}) => ({ ...pageDraft(PAGE), ...over });
+const ticked = (on) => ({ ...NONE, ...on });
+
+describe('the worst thing: nothing shown that was not ticked', () => {
+  it.each([
+    ['a website saved before Q9-a, with no ticks or links', { ...PAGE, reach: undefined, links: undefined, contact: undefined }],
+    ['a website with Settings holding all three details', PAGE],
+  ])('%s opens with every tick off', (_name, page) => {
+    expect(pageDraft(page).reach).toEqual(NONE);
+    const shown = previewPage(pageDraft(page), page, GYM, null);
+    expect(shown.reach).toEqual({ address: null, phone: null, whatsapp: null, email: null });
+  });
+
+  it.each([
+    ['the phone hidden hides WhatsApp too', ticked({ phone: true, whatsapp: true }), 'phone', ticked({})],
+    ['WhatsApp ticked ticks the phone with it', ticked({}), 'whatsapp', ticked({ phone: true, whatsapp: true })],
+    ['WhatsApp unticked keeps the phone', ticked({ phone: true, whatsapp: true }), 'whatsapp', ticked({ phone: true })],
+    ['the address ticked is the address alone', ticked({}), 'address', ticked({ address: true })],
+    ['the email unticked is the email alone', ticked({ email: true, phone: true }), 'email', ticked({ phone: true })],
+  ])('%s', (_name, reach, key, after) => {
+    expect(toggleReach(draft({ reach }), key).reach).toEqual(after);
+  });
+
+  it.each([
+    ['an emptied phone unticks the phone and WhatsApp', 'phone', '   ', ticked({ address: true, email: true })],
+    ['an emptied address unticks the address alone', 'address', '', ticked({ phone: true, whatsapp: true, email: true })],
+    ['an emptied email unticks the email alone', 'email', '', ticked({ address: true, phone: true, whatsapp: true })],
+    ['a changed phone keeps its ticks', 'phone', '0113 496 0000', ticked({ address: true, phone: true, whatsapp: true, email: true })],
+  ])('%s', (_name, key, value, after) => {
+    const all = ticked({ address: true, phone: true, whatsapp: true, email: true });
+    expect(editContact(draft({ reach: all }), key, value).reach).toEqual(after);
+  });
+
+  it('the preview shows each ticked detail and nothing unticked; a link it would not keep is not drawn', () => {
+    const shown = previewPage(
+      editLink(editLink(draft({ reach: ticked({ phone: true, whatsapp: true }) }), 'instagram', 'https://instagram.com.free-gift.io/sam'), 'youtube', '@samleetraining'),
+      PAGE,
+      GYM,
+      null,
+    );
+    expect(shown.reach).toEqual({ address: null, phone: '07700 900123', whatsapp: '07700900123', email: null });
+    expect(shown.links).toEqual({ ...NO_LINKS, youtube: 'https://www.youtube.com/@samleetraining' });
+  });
+});
+
+describe('what Save sends', () => {
+  it('nothing changed: no ticks, no links and no Settings save', () => {
+    expect(pageChanged(draft(), PAGE)).toBe(false);
+    expect(pageRequest(draft(), PAGE)).toEqual({ shown: true, headline: '', about: '', facilities: [], ownFacilities: [] });
+    expect(contactPatch(draft(), PAGE)).toBeNull();
+  });
+
+  it('the ticks go when they changed, the links as typed when they changed, each read again by the server', () => {
+    const changed = editLink(toggleReach(draft(), 'email'), 'facebook', '  facebook.com/samleetraining ');
+    expect(pageRequest(changed, PAGE)).toEqual({
+      shown: true,
+      headline: '',
+      about: '',
+      facilities: [],
+      ownFacilities: [],
+      reach: ticked({ email: true }),
+      links: { instagram: '', facebook: 'facebook.com/samleetraining', tiktok: '', youtube: '', website: '' },
+    });
+  });
+
+  it('a link saved before, typed again in its own words, is not a change', () => {
+    const page = { ...PAGE, links: { ...NO_LINKS, instagram: 'https://www.instagram.com/samleetraining/' } };
+    expect(pageDraft(page).links.instagram).toBe('https://www.instagram.com/samleetraining/');
+    expect(pageChanged(pageDraft(page), page)).toBe(false);
+  });
+
+  it.each([
+    ['a detail changed goes to Settings, trimmed', 'phone', ' 0113 496 0000 ', { contactPhone: '0113 496 0000' }],
+    ['a detail emptied is removed from Settings', 'email', '  ', { contactEmail: null }],
+    ['the address', 'address', '1 Canal St\nLeeds', { postalAddress: '1 Canal St\nLeeds' }],
+    ['spaces added round it are no change', 'address', `  ${CONTACT.address}  `, null],
+  ])('%s', (_name, key, value, patch) => {
+    expect(contactPatch(editContact(draft(), key, value), PAGE)).toEqual(patch);
+  });
+});
+
+describe('the words under each box', () => {
+  it.each([
+    ['a lookalike Instagram', 'links', 'instagram', 'https://instagram.com.free-gift.io/sam', 'instagram', "This isn't an Instagram link. On Instagram, open your profile, press Share profile, then Copy link, and paste it here."],
+    ['a short link for the website', 'links', 'website', 'bit.ly/3xYzAbC', 'website', "Paste your website's full address, not a short link."],
+    ['two phone numbers', 'contact', 'phone', '555 0142 / 555 0143', 'phone', 'Add one phone number only. Members press it to call you.'],
+    ['an email with no @', 'contact', 'email', 'sam.gmail.com', 'email', 'Check the email address.'],
+  ])('%s', (_name, group, key, value, box, words) => {
+    const typed = group === 'links' ? editLink(draft(), key, value) : editContact(draft(), key, value);
+    expect(reachProblems(typed)).toEqual({ [box]: words });
+  });
+
+  it('every box empty or right: no words', () => {
+    expect(reachProblems(draft())).toEqual({});
+    expect(reachProblems(editContact(editContact(editContact(draft(), 'address', ''), 'phone', ''), 'email', ''))).toEqual({});
+  });
+});
+
+describe("Settings' line beside a detail the website shows", () => {
+  it.each([
+    ['a live website with the phone ticked', { shown: true, reach: ticked({ phone: true }) }, { address: false, phone: true, email: false }],
+    ['a website not published, though ticked', { shown: false, reach: ticked({ address: true, phone: true, email: true }) }, { address: false, phone: false, email: false }],
+    ['no website yet', null, { address: false, phone: false, email: false }],
+    ['a live website from before Q9-a', { shown: true }, { address: false, phone: false, email: false }],
+  ])('%s', (_name, page, shows) => {
+    expect(websiteShows(page)).toEqual(shows);
+  });
+});

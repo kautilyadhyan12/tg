@@ -4,9 +4,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { GYM_CONTACT_WORDS } from '@app/shared';
 
 const updateOrg = vi.fn();
+/** The business's website, which Settings reads to say beside a box that the website shows it too (Q9-a). */
+const getGymPage = vi.fn();
 const refresh = vi.fn();
 vi.mock('../../api/orgsApi', () => ({
-  orgService: { updateOrg },
+  orgService: { updateOrg, getGymPage },
   errorText: (err, fallback) => err?.response?.data?.message ?? fallback,
 }));
 vi.mock('./consoleOrgs', () => ({ refreshConsoleOrgsAfterChange: refresh }));
@@ -34,10 +36,29 @@ beforeEach(() => {
   told = [];
   updateOrg.mockReset();
   refresh.mockReset();
+  getGymPage.mockReset();
+  getGymPage.mockResolvedValue({ data: { page: { shown: false, reach: { address: false, phone: false, whatsapp: false, email: false } } } });
 });
 afterEach(cleanup);
 
 describe('How members reach you', () => {
+  it('says beside the phone and the email that the live website shows them, and says nothing of one it does not show', async () => {
+    getGymPage.mockResolvedValue({ data: { page: { shown: true, reach: { address: true, phone: true, whatsapp: true, email: false } } } });
+    draw({ ...ORG, contactPhone: '(212) 555-0123', contactEmail: 'desk@ironhouse.com' });
+    await waitFor(() => expect(screen.getAllByText('Also shown on your website.')).toHaveLength(1));
+    expect(phone().closest('label').textContent).toContain('Also shown on your website.');
+    expect(email().closest('label').textContent).not.toContain('Also shown on your website.');
+    expect(getGymPage).toHaveBeenCalledWith('g1');
+  });
+
+  it('says nothing of the website while it is not published, though its ticks are on', async () => {
+    getGymPage.mockResolvedValue({ data: { page: { shown: false, reach: { address: true, phone: true, whatsapp: false, email: true } } } });
+    draw({ ...ORG, contactPhone: '(212) 555-0123', contactEmail: 'desk@ironhouse.com' });
+    await waitFor(() => expect(getGymPage).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(screen.queryByText('Also shown on your website.')).toBeNull();
+  });
+
   it('opens empty for a gym that added neither, says who will see them, and shows no number the gym did not type here', () => {
     draw();
     expect(screen.getByText('How members reach you')).toBeTruthy();

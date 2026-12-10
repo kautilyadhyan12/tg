@@ -19,6 +19,7 @@ import { refreshConsoleOrgsAfterChange } from '../../pages/console/consoleOrgs';
 import { SETTINGS_SECTION } from '../../pages/console/consolePlaces';
 import { detailsLine } from '../../pages/console/settingsView';
 import { orgService, errorText } from '../../api/orgsApi';
+import { SHOWN_ON_WEBSITE, useWebsiteShows } from '../../pages/console/useWebsiteShows';
 
 // A GYM CAN FINALLY FIX ITS OWN DETAILS — the web half of `PATCH /v1/orgs/:gymId`.
 //
@@ -57,6 +58,8 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
   // The words this panel speaks (roadmap 2b) — a studio owner edits a
   // studio's details, not a gym's.
   const words = orgWords(org?.orgType);
+  // A change to the address changes the business's website too, where it shows it (Q9-a).
+  const website = useWebsiteShows(org?.id);
 
   // `countryOptions` walks the shared supported list through `Intl` and depends
   // on nothing, so it is computed once.
@@ -304,7 +307,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
         <Field
           label="Postal address"
           id={SETTINGS_SECTION.postalAddress}
-          hint={`Printed at the foot of every invitation email, as the law asks. You can't invite ${words.people} until it's here.`}
+          hint={`Printed at the foot of every invitation email, as the law asks. You can't invite ${words.people} until it's here.${website.address ? ` ${SHOWN_ON_WEBSITE}` : ''}`}
         >
           <textarea
             value={draft.postalAddress}

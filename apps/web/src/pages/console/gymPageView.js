@@ -1,12 +1,19 @@
 // Your website in the console (ROADMAP 20c-iv-a; Q3): what the owner typed, whether it changed, and the requests that save
 // it. Everything waits for Save or Publish.
 import {
+  GYM_CONTACT_WORDS,
   GYM_FACILITIES,
   GYM_FACILITY_WORDS,
+  GYM_PAGE_LINKS,
   GYM_PAGE_PARTS,
   GYM_PAGE_MAX_OWN_FACILITIES,
   GYM_PAGE_MAX_OWN_FACILITY_CHARS,
   GYM_PAGE_PHOTOS_PER_PLACE,
+  GYM_POSTAL_ADDRESS_MAX_CHARS,
+  cleanGymContactEmail,
+  gymContactPhoneProblem,
+  pageLinkWords,
+  readPageLink,
   typedFacility,
 } from '@app/shared';
 import { lookOf, pageParts } from '../gymPageLooks';
@@ -32,6 +39,100 @@ export function pageDraft(page) {
     ...lookOf(page),
     // The parts the page shows, in its order (Q3).
     parts: partsOf(page),
+    // Which of the address, phone, WhatsApp and email it shows, the links as typed, and the details as Settings keeps them
+    // (Q9-a): a detail changed here is saved to Settings too.
+    reach: { ...NO_REACH, ...(page?.reach ?? {}) },
+    links: Object.fromEntries(GYM_PAGE_LINKS.map((link) => [link, page?.links?.[link] ?? ''])),
+    contact: { address: page?.contact?.address ?? '', phone: page?.contact?.phone ?? '', email: page?.contact?.email ?? '' },
+  };
+}
+
+// ── HOW PEOPLE REACH THE BUSINESS (Q9-a) ──────────────────────────────────────
+//
+// Every tick starts off, and nothing is ticked for the business when a question opens: a trainer's home address or own
+// mobile is never put online by a tick nobody pressed. WhatsApp goes with the phone, and a detail emptied here is unticked.
+
+const NO_REACH = { address: false, phone: false, whatsapp: false, email: false };
+
+/** One tick pressed. WhatsApp only with the phone shown; the phone hidden hides WhatsApp too. */
+export function toggleReach(draft, key) {
+  const on = !draft.reach[key];
+  const reach = { ...draft.reach, [key]: on };
+  if (key === 'phone' && !on) reach.whatsapp = false;
+  if (key === 'whatsapp' && on) reach.phone = true;
+  return { ...draft, reach };
+}
+
+/** A detail typed in its box: emptied, its tick (and the phone's WhatsApp) goes off. */
+export function editContact(draft, key, value) {
+  const contact = { ...draft.contact, [key]: value };
+  if (value.trim() !== '') return { ...draft, contact };
+  const reach = { ...draft.reach, [key]: false };
+  if (key === 'phone') reach.whatsapp = false;
+  return { ...draft, contact, reach };
+}
+
+export function editLink(draft, link, value) {
+  return { ...draft, links: { ...draft.links, [link]: value } };
+}
+
+/** What is wrong with each box, in the business's own words: `{ instagram: '…', phone: '…' }`, empty when nothing is. */
+export function reachProblems(draft) {
+  const problems = {};
+  for (const link of GYM_PAGE_LINKS) {
+    const read = readPageLink(link, draft.links[link]);
+    if (!read.ok) problems[link] = pageLinkWords(link, read.problem);
+  }
+  const { address, phone, email } = draft.contact;
+  if (address.trim().length > GYM_POSTAL_ADDRESS_MAX_CHARS) problems.address = `Keep the address to ${GYM_POSTAL_ADDRESS_MAX_CHARS} characters.`;
+  const phoneProblem = phone.trim() === '' ? null : gymContactPhoneProblem(phone);
+  if (phoneProblem !== null) problems.phone = GYM_CONTACT_WORDS[phoneProblem];
+  if (email.trim() !== '' && cleanGymContactEmail(email) === null) problems.email = GYM_CONTACT_WORDS.bad_contact_email;
+  return problems;
+}
+
+/** The links as the server keeps them, where they read: what the draft's website shows. */
+const keptLinks = (draft) =>
+  Object.fromEntries(
+    GYM_PAGE_LINKS.map((link) => {
+      const read = readPageLink(link, draft.links[link]);
+      return [link, read.ok ? read.url : null];
+    }),
+  );
+
+export function reachChanged(draft, page) {
+  const saved = pageDraft(page);
+  return Object.keys(NO_REACH).some((key) => draft.reach[key] !== saved.reach[key]);
+}
+
+export function linksChanged(draft, page) {
+  const saved = pageDraft(page);
+  return GYM_PAGE_LINKS.some((link) => draft.links[link].trim() !== saved.links[link]);
+}
+
+/** The details changed here, as Settings' own save takes them (`contactPhone`, …); null when none changed. */
+export function contactPatch(draft, page) {
+  const saved = pageDraft(page).contact;
+  const patch = {};
+  if (draft.contact.address.trim() !== saved.address.trim()) patch.postalAddress = draft.contact.address.trim() === '' ? null : draft.contact.address.trim();
+  if (draft.contact.phone.trim() !== saved.phone.trim()) patch.contactPhone = draft.contact.phone.trim() === '' ? null : draft.contact.phone.trim();
+  if (draft.contact.email.trim() !== saved.email.trim()) patch.contactEmail = draft.contact.email.trim() === '' ? null : draft.contact.email.trim();
+  return Object.keys(patch).length === 0 ? null : patch;
+}
+
+export const contactChanged = (draft, page) => contactPatch(draft, page) !== null;
+
+/** Get in touch as a visitor would read it with the draft saved: what Settings holds, each only while ticked. */
+function previewReach(draft) {
+  const text = (key) => (draft.reach[key] && draft.contact[key].trim() !== '' ? draft.contact[key].trim() : null);
+  const phone = text('phone');
+  const digits = phone === null ? '' : phone.replace(/[^0-9]/g, '');
+  return {
+    address: text('address'),
+    phone,
+    // The server reads the number with the business's country; here, the button is drawn as it will be.
+    whatsapp: phone !== null && draft.reach.whatsapp && digits.length >= 7 ? digits : null,
+    email: text('email'),
   };
 }
 
@@ -112,6 +213,8 @@ export function previewPage(draft, page, gym, hours) {
     colour: draft.colour,
     parts: [...draft.parts],
     robotCheckKey: null,
+    reach: previewReach(draft),
+    links: keptLinks(draft),
   };
 }
 
@@ -287,6 +390,9 @@ export function pageRequest(draft, page = null) {
   }
   // The parts and their order, likewise (Q3).
   if (page !== null && partsChanged(draft, page)) body.parts = [...draft.parts];
+  // The ticks and the links, likewise (Q9-a): the links as typed, each read again by the server.
+  if (page !== null && reachChanged(draft, page)) body.reach = { ...draft.reach };
+  if (page !== null && linksChanged(draft, page)) body.links = Object.fromEntries(GYM_PAGE_LINKS.map((link) => [link, draft.links[link].trim()]));
   return body;
 }
 
@@ -296,6 +402,8 @@ export function fieldsChanged(draft, page) {
     membershipsChanged(draft, page) ||
     lookChanged(draft, page) ||
     partsChanged(draft, page) ||
+    reachChanged(draft, page) ||
+    linksChanged(draft, page) ||
     JSON.stringify(pageRequest(draft)) !== JSON.stringify(pageRequest(pageDraft(page)))
   );
 }
@@ -306,5 +414,5 @@ export function photosChanged(draft, page) {
 }
 
 export function pageChanged(draft, page) {
-  return fieldsChanged(draft, page) || photosChanged(draft, page) || logoChanged(draft, page);
+  return fieldsChanged(draft, page) || photosChanged(draft, page) || logoChanged(draft, page) || contactChanged(draft, page);
 }

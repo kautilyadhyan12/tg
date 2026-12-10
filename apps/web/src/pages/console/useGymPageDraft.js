@@ -7,6 +7,7 @@ import {
   addPhotos,
   arranged,
   chooseLogo,
+  contactPatch,
   fieldsChanged,
   keptLogo,
   liveMemberships,
@@ -16,6 +17,7 @@ import {
   pageRequest,
   photoPlan,
   photosChanged,
+  reachProblems,
   unsentPhotos,
 } from './gymPageView';
 
@@ -67,6 +69,9 @@ export function useGymPageDraft(gymId, start = pageDraft) {
   }, [gymId]);
 
   const changed = page !== null && pageChanged(draft, page);
+  /** A link or detail that cannot be saved as typed, each said under its own box (Q9-a): Save waits until none is left. */
+  const problems = reachProblems(draft);
+  const blocked = Object.keys(problems).length > 0;
   const edit = (next) => {
     setDone(null);
     setError(null);
@@ -139,12 +144,16 @@ export function useGymPageDraft(gymId, start = pageDraft) {
   const save = (shown = draft.shown) => saveDraft({ ...draft, shown });
   /** `draft` here is what is saved: the draft, switched as Save, Publish or Take offline asked. */
   const saveDraft = async (draft) => {
-    if (busy || page === null || !pageChanged(draft, page)) return;
+    if (busy || page === null || !pageChanged(draft, page) || Object.keys(reachProblems(draft)).length > 0) return;
     setBusy(true);
     setError(null);
     let fresh = page;
     const idsByKey = {};
     try {
+      // The address, phone or email changed here are Settings' own (Q9-a): saved first, through Settings' own save and its
+      // own checks, so the website never shows a detail Settings refused.
+      const contact = contactPatch(draft, page);
+      if (contact !== null) await orgService.updateOrg(gymId, contact);
       const plan = photoPlan(draft, page);
       const logoStep = logoPlan(draft, page);
       const onLast = draft.shown && !page.shown && (plan.remove.length > 0 || plan.move || plan.add.length > 0 || plan.reorder || logoStep !== null);
@@ -167,7 +176,7 @@ export function useGymPageDraft(gymId, start = pageDraft) {
       if (logoStep === 'set') await orgService.setGymPageLogo(gymId, draft.logo.base64);
       // The save's reply holds the photos and logo as they now are.
       if (onLast) fresh = (await orgService.setGymPage(gymId, pageRequest(draft, fresh))).data.page;
-      else if (photosChanged(draft, page) || logoStep !== null) fresh = (await orgService.getGymPage(gymId)).data.page;
+      else if (photosChanged(draft, page) || logoStep !== null || contact !== null) fresh = (await orgService.getGymPage(gymId)).data.page;
       for (const photo of plan.add) URL.revokeObjectURL?.(photo.preview);
       if (logoStep === 'set') URL.revokeObjectURL?.(draft.logo.preview);
       setPage(fresh);
@@ -180,7 +189,9 @@ export function useGymPageDraft(gymId, start = pageDraft) {
         const unsent = unsentPhotos(draft, fresh);
         const kept = liveMemberships(fieldsChanged(draft, fresh) ? draft : pageDraft(fresh), fresh);
         setPage(fresh);
-        setDraft({ ...kept, photos: [...pageDraft(fresh).photos, ...unsent], logo: keptLogo(draft, fresh) });
+        // A detail Settings refused stays as typed, under its box, to be put right.
+        const contact = contactPatch(draft, fresh) === null ? pageDraft(fresh).contact : draft.contact;
+        setDraft({ ...kept, contact, photos: [...pageDraft(fresh).photos, ...unsent], logo: keptLogo(draft, fresh) });
       } catch {
         // The page could not be read again: the draft stays as it was, and Save tries all of it.
       }
@@ -208,6 +219,8 @@ export function useGymPageDraft(gymId, start = pageDraft) {
     photoProblem,
     logoNote,
     changed,
+    problems,
+    blocked,
     photos,
     logoSrc,
     smallLogo: smallLogoLine(logoSize),

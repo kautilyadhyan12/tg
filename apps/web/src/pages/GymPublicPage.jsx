@@ -1,18 +1,20 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { Check, Clock, Loader2, MapPin } from 'lucide-react';
+import { Check, Clock, Loader2, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import {
   ENQUIRY_SOURCE_WORDS,
   ENQUIRY_WORDS,
   GYM_ENQUIRY_MAX_MESSAGE_CHARS,
+  GYM_PAGE_LINK_WORDS,
   GYM_PAGE_PART_WORDS,
   GYM_PAGE_PHOTO_PLACE_WORDS,
   JOIN_WORDS,
   LEAD_SOURCES,
+  gymContactTel,
   joinButtonWords,
 } from '@app/shared';
 import { orgService, errorCode, errorStatus, errorText, gymLogoUrl, gymPhotoUrl } from '../api/orgsApi';
-import { EMPTY_ENQUIRY, PUBLIC_PAGE_INK, enquiryBody, enquiryProblem, facilityLines, hoursView } from './gymPublicView';
+import { EMPTY_ENQUIRY, PUBLIC_PAGE_INK, enquiryBody, enquiryProblem, facilityLines, hoursView, pageLinkList } from './gymPublicView';
 import { lookOf, pageColours, pageParts, robotCheckTheme } from './gymPageLooks';
 import { useRobotCheck } from './useRobotCheck';
 import PhotoViewer from '../components/common/PhotoViewer';
@@ -377,6 +379,70 @@ const EMPTY_PART = {
  *  nothing in it is drawn there with a line saying so, never on the page visitors see. The parts come in the business's
  *  order, a hidden one not at all (Q3). Every photo on it is shown whole at its own shape, and a tap shows it full size (Kd,
  *  2026-12-10). */
+// ── HOW PEOPLE REACH THE BUSINESS (Q9-a; spec Part 3 §16.11) ──
+
+/** A press that opens something outside the page: a link for visitors, the same words drawn and nothing opened in the
+ *  console's preview. */
+function Out({ href, preview, external = false, className, label = undefined, children }) {
+  if (preview) {
+    return (
+      <span className={className} aria-label={label}>
+        {children}
+      </span>
+    );
+  }
+  return (
+    <a href={href} className={className} aria-label={label} {...(external ? { target: '_blank', rel: 'noopener noreferrer nofollow' } : {})}>
+      {children}
+    </a>
+  );
+}
+
+/** The address, phone, WhatsApp and email the business ticked, each one press away, and its links. */
+function ReachLines({ page, preview }) {
+  const reach = page.reach ?? {};
+  const lines = [
+    reach.address
+      ? { key: 'address', Icon: MapPin, text: reach.address, act: 'Directions', label: `Get directions to ${reach.address}`, href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(reach.address)}`, external: true }
+      : null,
+    reach.phone ? { key: 'phone', Icon: Phone, text: reach.phone, act: 'Call', label: `Call ${reach.phone}`, href: gymContactTel(reach.phone) } : null,
+    reach.whatsapp ? { key: 'whatsapp', Icon: MessageCircle, text: 'WhatsApp', act: 'Chat', label: 'Chat on WhatsApp', href: `https://wa.me/${reach.whatsapp}`, external: true } : null,
+    reach.email ? { key: 'email', Icon: Mail, text: reach.email, act: 'Email', label: `Email ${reach.email}`, href: `mailto:${reach.email}` } : null,
+  ].filter((line) => line !== null);
+  const links = pageLinkList(page);
+  if (lines.length === 0 && links.length === 0) return null;
+  return (
+    <div className="pg-reach">
+      {lines.length > 0 ? (
+        <ul className="pg-reach-lines" aria-label={`How to reach ${page.name}`}>
+          {lines.map(({ key, Icon, text, act, label, href, external }) => (
+            <li key={key}>
+              <Out href={href} preview={preview} external={external} className="pg-reach-line" label={label}>
+                <Icon aria-hidden="true" className="pg-ic" />
+                <span className="pg-reach-text">{text}</span>
+                <span className="pg-reach-act" aria-hidden="true">
+                  {act}
+                </span>
+              </Out>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {links.length > 0 ? (
+        <ul className="pg-links" aria-label={`${page.name} online`}>
+          {links.map(([link, href]) => (
+            <li key={link}>
+              <Out href={href} preview={preview} external className="pg-btn pg-btn-2 pg-btn-sm">
+                {GYM_PAGE_LINK_WORDS[link]}
+              </Out>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 export function GymPageView({ page, photos, logoSrc, send, preview = false, editor = null }) {
   const [viewing, setViewing] = useState(null);
   const { look, colour } = lookOf(page);
@@ -473,11 +539,13 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
   const contactSection = (
     <section id="pg-contact" className={paired ? 'pg-sec' : 'pg-sec pg-alone'}>
       <h2 className="pg-h2">Get in touch</h2>
+      <ReachLines page={page} preview={preview} />
       <EnquiryForm page={page} send={send} preview={preview} />
     </section>
   );
   const contact = editor === null ? contactSection : editor.contact(contactSection);
   const footLine = [page.city, hours?.headline].filter(Boolean).join(' · ');
+  const footLinks = pageLinkList(page);
   const top = (
     <header id="pg-top" className="pg-top">
       <div className={main !== undefined ? 'pg-hero pg-has-photo' : 'pg-hero'}>
@@ -575,6 +643,17 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
               <b>{page.name}</b>
               {footLine !== '' ? <span>{footLine}</span> : null}
             </p>
+            {footLinks.length > 0 ? (
+              <ul className="pg-footer-links" aria-label={`${page.name} online`}>
+                {footLinks.map(([link, href]) => (
+                  <li key={link}>
+                    <Out href={href} preview={preview} external>
+                      {GYM_PAGE_LINK_WORDS[link]}
+                    </Out>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
             <Jump to="pg-top">Back to top</Jump>
           </div>
         </footer>

@@ -176,6 +176,82 @@ describe('the worst thing: the wrong gym, or telling who a gym has', () => {
   });
 });
 
+describe('the worst thing (Q9-a): a detail the business did not tick, or a link that sends visitors elsewhere', () => {
+  const NO_LINKS = { instagram: null, facebook: null, tiktok: null, youtube: null, website: null };
+  const NO_REACH = { address: null, phone: null, whatsapp: null, email: null };
+
+  it('draws only the details the server sends, each one press away, and nothing at all when none is sent', async () => {
+    draw();
+    await screen.findByRole('heading', { name: 'Canal Street Gym' });
+    // A page from before Q9-a, and one with nothing ticked: no list of ways to reach the business.
+    expect(screen.queryByRole('list', { name: 'How to reach Canal Street Gym' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Canal Street Gym online' })).toBeNull();
+    cleanup();
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, reach: { ...NO_REACH, phone: '0113 496 0000', whatsapp: '441134960000' }, links: NO_LINKS } } });
+    draw();
+    const list = await screen.findByRole('list', { name: 'How to reach Canal Street Gym' });
+    expect(within(list).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['tel:01134960000', 'https://wa.me/441134960000']);
+    expect(within(list).getByRole('link', { name: 'Chat on WhatsApp' }).getAttribute('target')).toBe('_blank');
+    expect(screen.queryByRole('link', { name: /^Get directions/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Email/ })).toBeNull();
+  });
+
+  it('the address opens directions, the email a new message, and the links open in a new tab that cannot reach back to the page', async () => {
+    api.getPublicGymPage.mockResolvedValue({
+      data: {
+        page: {
+          ...PAGE,
+          reach: { address: '1 Canal St, Leeds LS1 4AB', phone: null, whatsapp: null, email: 'desk@canalstreet.co.uk' },
+          links: { ...NO_LINKS, instagram: 'https://www.instagram.com/canalstreetgym/', website: 'https://canalstreet.co.uk/' },
+        },
+      },
+    });
+    draw();
+    const list = await screen.findByRole('list', { name: 'How to reach Canal Street Gym' });
+    expect(within(list).getByRole('link', { name: 'Get directions to 1 Canal St, Leeds LS1 4AB' }).getAttribute('href')).toBe(
+      'https://www.google.com/maps/search/?api=1&query=1%20Canal%20St%2C%20Leeds%20LS1%204AB',
+    );
+    expect(within(list).getByRole('link', { name: 'Email desk@canalstreet.co.uk' }).getAttribute('href')).toBe('mailto:desk@canalstreet.co.uk');
+    // The links twice: as buttons in Get in touch, and at the foot.
+    const online = screen.getAllByRole('list', { name: 'Canal Street Gym online' });
+    expect(online).toHaveLength(2);
+    for (const each of online) {
+      const links = within(each).getAllByRole('link');
+      expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+        ['Instagram', 'https://www.instagram.com/canalstreetgym/'],
+        ['Website', 'https://canalstreet.co.uk/'],
+      ]);
+      for (const a of links) {
+        expect(a.getAttribute('target')).toBe('_blank');
+        expect(a.getAttribute('rel')).toBe('noopener noreferrer nofollow');
+      }
+    }
+  });
+
+  it('a link the rule would not keep is never drawn, whatever arrives', async () => {
+    api.getPublicGymPage.mockResolvedValue({
+      data: {
+        page: {
+          ...PAGE,
+          reach: NO_REACH,
+          links: {
+            instagram: 'https://instagram.com.free-gift.io/canalstreetgym/',
+            facebook: 'https://l.facebook.com/l.php?u=https%3A%2F%2Fevil.example',
+            tiktok: 'javascript:alert(1)',
+            youtube: 'https://www.youtube.com/redirect?q=https://evil.example',
+            website: 'https://canalstreet.co.uk/',
+          },
+        },
+      },
+    });
+    draw();
+    await screen.findByRole('heading', { name: 'Canal Street Gym' });
+    const hrefs = [...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href'));
+    expect(hrefs.filter((href) => /free-gift|l\.php|javascript:|redirect/.test(href))).toEqual([]);
+    expect(hrefs.filter((href) => href === 'https://canalstreet.co.uk/')).toHaveLength(2);
+  });
+});
+
 describe('the page', () => {
   it('shows the gym, its facilities and hours, and never asks anyone to sign in', async () => {
     draw();

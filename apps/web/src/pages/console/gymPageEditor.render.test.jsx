@@ -24,6 +24,7 @@ const api = {
   setGymPageLogo: vi.fn(),
   removeGymPageLogo: vi.fn(),
   getHours: vi.fn(),
+  updateOrg: vi.fn(),
 };
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -302,6 +303,136 @@ describe('the worst thing: a website or a change put online that was never publi
   });
 });
 
+describe('how people reach you (Q9-a): nothing shown until it is ticked, and a link kept only as the service\'s own', () => {
+  // A personal trainer's own home, mobile and email, kept in Settings for the emails and the members' app.
+  const CONTACT = { address: '14 Elm Grove, Leeds LS6 2AB', phone: '07700 900123', email: 'sam.trainer@gmail.com' };
+  const NONE = { address: false, phone: false, whatsapp: false, email: false };
+  const NO_LINKS = { instagram: null, facebook: null, tiktok: null, youtube: null, website: null };
+  const SITE = { ...PAGE, contact: CONTACT, reach: NONE, links: NO_LINKS };
+  const heading = () => document.querySelector('.c-h1').textContent;
+  const shows = () => screen.getAllByRole('checkbox', { name: 'Show on your website' });
+  const whatsapp = () => tick('This number is on WhatsApp');
+  const sent = (over = {}) => ({ shown: false, headline: '', about: '', facilities: [], ownFacilities: [], ...over });
+  const answering = (page) => {
+    api.getGymPage.mockResolvedValue({ data: { page } });
+    api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...page, ...body, setUp: true } } }));
+  };
+
+  it('the worst thing: the question opens with every tick off and Settings\' details in their boxes, and Next shows and sends none of them', async () => {
+    answering({ ...SITE, setUp: false });
+    drawPage();
+    await screen.findByRole('button', { name: 'Start' });
+    press('Start');
+    while (heading() !== 'How people reach you') press('Skip');
+    expect(screen.getByText('Question 7 of 8')).toBeTruthy();
+    const asked = within(screen.getByTestId('page-setup'));
+    expect([asked.getByLabelText('Address').value, asked.getByLabelText('Phone').value, asked.getByLabelText('Email').value]).toEqual([CONTACT.address, CONTACT.phone, CONTACT.email]);
+    expect(shows().map((box) => box.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false']);
+    expect(whatsapp().getAttribute('aria-checked')).toBe('false');
+    for (const detail of Object.values(CONTACT)) expect(frame().textContent).not.toContain(detail);
+    press('Next');
+    press('See my website');
+    for (const detail of Object.values(CONTACT)) expect(frame().textContent).not.toContain(detail);
+    press('Publish');
+    await screen.findByText('Published. Your website is live.');
+    expect(api.setGymPage.mock.calls[0][1]).toEqual(sent({ shown: true }));
+    expect(api.updateOrg).not.toHaveBeenCalled();
+  });
+
+  it('a tick shows its own detail on the website at once, and only that one; WhatsApp goes with the phone; Save sends the ticks', async () => {
+    answering(SITE);
+    drawPage();
+    const box = await open('contact');
+    fireEvent.click(shows()[1]);
+    expect(within(frame()).getByLabelText('Call 07700 900123')).toBeTruthy();
+    expect(frame().textContent).not.toContain(CONTACT.address);
+    expect(frame().textContent).not.toContain(CONTACT.email);
+    expect(within(frame()).queryByLabelText('Chat on WhatsApp')).toBeNull();
+    fireEvent.click(whatsapp());
+    expect(within(frame()).getByLabelText('Chat on WhatsApp')).toBeTruthy();
+    // The phone hidden hides WhatsApp with it: its link carries the number.
+    fireEvent.click(shows()[1]);
+    expect(whatsapp().getAttribute('aria-checked')).toBe('false');
+    expect(within(frame()).queryByLabelText('Chat on WhatsApp')).toBeNull();
+    // WhatsApp ticked on its own shows the phone too, so nothing is shown that is not said.
+    fireEvent.click(whatsapp());
+    expect(shows()[1].getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(shows()[0]);
+    expect(within(frame()).getByLabelText(`Get directions to ${CONTACT.address}`)).toBeTruthy();
+    // In the console nothing on the website opens: the words are drawn, with no link.
+    expect(frame().querySelector('a[href^="tel:"], a[href*="wa.me"], a[href*="google.com/maps"]')).toBeNull();
+    expect(within(box).getByText('Your business phone in Settings. Members also press it in the app to call you.')).toBeTruthy();
+    save();
+    await screen.findByText(SAVED_OFF);
+    expect(api.setGymPage.mock.calls[0][1]).toEqual(sent({ reach: { address: true, phone: true, whatsapp: true, email: false } }));
+  });
+
+  it('emptying a detail unticks it, and a detail with nothing typed cannot be ticked', async () => {
+    answering({ ...SITE, reach: { address: true, phone: true, whatsapp: true, email: true } });
+    drawPage();
+    const box = await open('contact');
+    fireEvent.change(within(box).getByLabelText('Phone'), { target: { value: '  ' } });
+    expect(shows()[1].getAttribute('aria-checked')).toBe('false');
+    expect(shows()[1].disabled).toBe(true);
+    expect(whatsapp().getAttribute('aria-checked')).toBe('false');
+    expect(whatsapp().disabled).toBe(true);
+    expect(shows()[0].getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('a link that is not the service\'s own says why under its box and holds Save, with a button back to the box; put right, it is saved as typed', async () => {
+    answering(SITE);
+    drawPage();
+    let box = await open('contact');
+    fireEvent.change(within(box).getByLabelText('Instagram'), { target: { value: 'https://instagram.com.free-gift.io/ironhouse' } });
+    expect(within(box).getByText("This isn't an Instagram link. On Instagram, open your profile, press Share profile, then Copy link, and paste it here.")).toBeTruthy();
+    expect(within(box).getByLabelText('Instagram').getAttribute('aria-invalid')).toBe('true');
+    expect(frame().textContent).not.toContain('Instagram');
+    expect(screen.getByText('Your website can\u2019t be saved until a box in Get in touch is fixed.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save for later' }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Publish' }).disabled).toBe(true);
+    // Back on the whole website, the bar's button opens the box that needs it.
+    press('All of your website');
+    press('Open Get in touch');
+    box = screen.getByRole('group', { name: 'Change get in touch' });
+    fireEvent.change(within(box).getByLabelText('Instagram'), { target: { value: '@ironhouse' } });
+    fireEvent.change(within(box).getByLabelText('Website'), { target: { value: 'bit.ly/3xYzAbC' } });
+    expect(within(box).getByText("Paste your website's full address, not a short link.")).toBeTruthy();
+    fireEvent.change(within(box).getByLabelText('Website'), { target: { value: 'ironhouse.co.uk' } });
+    expect(within(frame()).getAllByText('Instagram').length).toBeGreaterThan(0);
+    expect(within(frame()).getAllByText('Website').length).toBeGreaterThan(0);
+    expect(frame().querySelector('a[href*="instagram.com"]')).toBeNull();
+    save();
+    await screen.findByText(SAVED_OFF);
+    expect(api.setGymPage.mock.calls[0][1]).toEqual(sent({ links: { instagram: '@ironhouse', facebook: '', tiktok: '', youtube: '', website: 'ironhouse.co.uk' } }));
+  });
+
+  it('a detail typed here is saved through Settings\' own save first; refused there, the website is not saved and the typed detail stays', async () => {
+    answering({ ...SITE, contact: { address: '', phone: '', email: '' } });
+    drawPage();
+    const box = await open('contact');
+    fireEvent.change(within(box).getByLabelText('Phone'), { target: { value: 'call me' } });
+    expect(within(box).getByText('Check the phone number. Use digits, with spaces or a + at the start if you like.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save for later' }).disabled).toBe(true);
+    fireEvent.change(within(box).getByLabelText('Phone'), { target: { value: '0113 496 0000' } });
+    fireEvent.click(shows()[1]);
+    // Settings refuses it (the server's own check): nothing of the website is saved, and the number stays to put right.
+    api.updateOrg.mockRejectedValueOnce({ response: { status: 400, data: { code: 'two_contact_phones', message: 'Add one phone number only. Members press it to call you.' } } });
+    save();
+    await screen.findByText('Add one phone number only. Members press it to call you.');
+    expect(api.setGymPage).not.toHaveBeenCalled();
+    expect(within(screen.getByRole('group', { name: 'Change get in touch' })).getByLabelText('Phone').value).toBe('0113 496 0000');
+    // Taken: Settings first, then the website with its tick.
+    api.updateOrg.mockResolvedValueOnce({ data: { contactPhone: '0113 496 0000' } });
+    api.getGymPage.mockResolvedValue({ data: { page: { ...SITE, contact: { address: '', phone: '0113 496 0000', email: '' }, reach: { ...NONE, phone: true } } } });
+    save();
+    await screen.findByText(SAVED_OFF);
+    expect(api.updateOrg).toHaveBeenLastCalledWith(GYM, { contactPhone: '0113 496 0000' });
+    expect(api.updateOrg.mock.invocationCallOrder.at(-1)).toBeLessThan(api.setGymPage.mock.invocationCallOrder[0]);
+    expect(api.setGymPage.mock.calls[0][1]).toEqual(sent({ reach: { ...NONE, phone: true } }));
+    expect(within(screen.getByRole('group', { name: 'Change get in touch' })).getByLabelText('Phone').value).toBe('0113 496 0000');
+  });
+});
+
 describe('the questions, for a website never saved (Kd, 2026-12-09: one question at a time, the website beside them)', () => {
   const GOLD = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
   const STAFF = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
@@ -311,7 +442,7 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
   const next = () => press('Next');
   const pickIn = (label, ...names) => fireEvent.change(screen.getByLabelText(label), { target: { files: names.map((name) => new File(['x'], name, { type: 'image/jpeg' })) } });
 
-  it('seven questions, one at a time, each skippable; the website is shown at the end and nothing is sent until Publish', async () => {
+  it('eight questions, one at a time, each skippable; the website is shown at the end and nothing is sent until Publish', async () => {
     // After Publish the server has it live, and its photos.
     api.getGymPage.mockResolvedValueOnce({ data: { page: NEW_PAGE } }).mockResolvedValue({ data: { page: { ...NEW_PAGE, setUp: true, shown: true } } });
     api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...NEW_PAGE, ...body, setUp: true } } }));
@@ -321,7 +452,7 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     press('Start');
 
     // 1. The headline: the business's own kind's first idea is in the box, its town filled in.
-    expect(screen.getByText('Question 1 of 7')).toBeTruthy();
+    expect(screen.getByText('Question 1 of 8')).toBeTruthy();
     expect(heading()).toBe('Your headline');
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     expect(screen.getByLabelText('Headline').value).toBe('A fully equipped gym in Leeds');
@@ -371,7 +502,11 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     await waitFor(() => expect(within(frame()).getByRole('img', { name: 'Facilities, photo 1 of 1' })).toBeTruthy());
     next();
 
-    // 7. The look.
+    // 7. How people reach you: nothing ticked, nothing typed; Next.
+    expect(heading()).toBe('How people reach you');
+    next();
+
+    // 8. The look.
     expect(heading()).toBe('Pick a look');
     fireEvent.click(within(screen.getByTestId('page-setup')).getByRole('radio', { name: /^Bold/ }));
     expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
@@ -442,7 +577,7 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     drawPage();
     await screen.findByRole('button', { name: 'Start' });
     press('Start');
-    for (let i = 0; i < 7; i += 1) {
+    for (let i = 0; i < 8; i += 1) {
       if (heading() === 'Your headline') expect(screen.getByLabelText('Headline').value).toBe('A fully equipped gym in Leeds');
       if (heading() === 'Your memberships') expect(tick('Gold Monthly').getAttribute('aria-checked')).toBe('true');
       press('Skip');
@@ -462,7 +597,7 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     expect(screen.queryByTestId('page-setup')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
     press('Answer the questions again');
-    expect(screen.getByText('Question 1 of 7')).toBeTruthy();
+    expect(screen.getByText('Question 1 of 8')).toBeTruthy();
     cleanup();
     api.getGymPage.mockResolvedValue({ data: { page: { ...NEW_PAGE, mayChange: false } } });
     drawPage({ privileges: ['members.confirm'] });

@@ -16,6 +16,7 @@ import {
 import { ConsoleFailed } from './ConsoleStates';
 import { SettingsCard } from './SettingsSection';
 import { useSettingsState } from './settingsSectionState';
+import { SHOWN_ON_WEBSITE, useWebsiteShows } from '../../pages/console/useWebsiteShows';
 
 // HOW MEMBERS REACH YOU (ROADMAP 20a-iii): the phone number and email address a gym's
 // members see in the app, under Contact the gym in their Inbox. Both wait for Save, as
@@ -30,6 +31,8 @@ export default function MemberContactPanel({ org, readOnly }) {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState(null);
+  // A change here changes the business's website too, where it shows them (Q9-a).
+  const website = useWebsiteShows(org.id);
 
   // The console reads the gym again after any save on this page. The boxes follow it,
   // unless somebody is part-way through typing here.
@@ -92,6 +95,7 @@ export default function MemberContactPanel({ org, readOnly }) {
             aria-label="Phone number"
             className="c-input"
           />
+          {website.phone ? <span className="c-hint">{SHOWN_ON_WEBSITE}</span> : null}
         </label>
 
         <label className="c-field">
@@ -107,6 +111,7 @@ export default function MemberContactPanel({ org, readOnly }) {
             aria-label="Email address"
             className="c-input"
           />
+          {website.email ? <span className="c-hint">{SHOWN_ON_WEBSITE}</span> : null}
         </label>
 
         {problem !== null && changed ? (

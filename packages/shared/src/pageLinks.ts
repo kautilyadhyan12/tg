@@ -84,18 +84,22 @@ const PRIVATE_ENDINGS: ReadonlySet<string> = new Set(["localhost", "local", "int
 
 /** Spaces, control characters, and the unseen ones that change how an address reads (zero-width marks, direction marks). */
 function hasUnseen(text: string): boolean {
-  return [...text].some((ch) => {
-    const code = ch.codePointAt(0) ?? 0;
-    return (
-      /\s/.test(ch) ||
+  // Each one is a single UTF-16 unit, so each unit is read on its own.
+  for (let at = 0; at < text.length; at += 1) {
+    const code = text.charCodeAt(at);
+    if (
+      /\s/.test(text.charAt(at)) ||
       code < 0x20 ||
       (code >= 0x7f && code <= 0x9f) ||
       (code >= 0x200b && code <= 0x200f) ||
       (code >= 0x2028 && code <= 0x202e) ||
       (code >= 0x2066 && code <= 0x2069) ||
       code === 0xfeff
-    );
-  });
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /** A typed address as a URL, https or http with nothing before the host and no port; null for anything else. */
