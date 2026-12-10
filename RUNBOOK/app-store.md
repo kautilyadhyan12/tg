@@ -52,6 +52,8 @@ Expo makes the certificate and the profile only after a person says yes; a termi
    with no person, and emails Kd when it is ready in TestFlight, or what it refused.
 
 Verify: App Store Connect → **Apps** → **KWAZO** → **TestFlight** lists the build as ready (not "Invalid Binary").
+Apple's email after an upload lists warnings too ("Although delivery was successful"): each is read, and one with a
+date (ITMS-90725, the Xcode version from April 2027) is handled before that date.
 
 ## When the app changes, what changes with it
 
