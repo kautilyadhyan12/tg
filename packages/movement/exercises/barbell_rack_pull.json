@@ -10,18 +10,18 @@
   },
   "mistakes": [
     {
-      "id": "back_rounds",
-      "name": "Rounding the lower back",
+      "id": "spine_rounds",
+      "name": "Rounding the back",
       "source": "Research file: \"Rounding the lower or upper back under heavy weight\"",
       "camera": "cannot see",
-      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so neither the lower back's shape nor the upper back's is in what it sees."
     },
     {
       "id": "jerks_start",
       "name": "Jerking the weight up",
       "source": "Research file: \"Jerking the bar off the pins instead of tightening first\"",
       "camera": "cannot see",
-      "why": "Taking the slack out before the pull is tension felt in the arms and the back, not a place of the body; the bar is not a body point, and a proper pull leaves the floor at its own speed."
+      "why": "Taking the slack out before the pull is tension felt in the arms and the back, not a place of the body; the weight is not a body point, and a proper pull leaves the floor at its own speed."
     },
     {
       "id": "hips_rise_first",

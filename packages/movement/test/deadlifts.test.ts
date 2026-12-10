@@ -65,9 +65,11 @@ describe("the worst thing: a proper deadlift is never miscounted, nor told to ch
 describe("the worst thing next: no other movement is counted as a deadlift, nor told anything", () => {
   const others = TABLE.rows.filter((r) => isOther(r.entry, DEADLIFT.name) && r.entry.open === undefined);
 
-  it("every other video of Kd's folders is tried: the squats, the sumo squats, the swings and the snatch, the rows, the good mornings, the lunges, the step-ups and his own floor videos among them", () => {
+  // 54l's review (L6): every other movement's video measured from Kd's folders, and the pulls nearest a deadlift among them, from the
+  // folders of later jobs (two sumo deadlift high pulls and a hang power clean).
+  it("every other movement's video measured is tried: the squats, the swings and the snatches, the high pulls and a hang clean, the rows, the good mornings, the lunges, the step-ups and his own floor videos among them", () => {
     const labels = others.map((r) => r.label);
-    for (const kind of [/^squat_normal/, /^sumo_squat/, /^prisoner_squat/, /swing/, /snatch_kettlebell/, /row/, /good_morning/, /lunge/, /step_up/, /^usual_v/, /^floor_phone_test/]) {
+    for (const kind of [/^squat_normal/, /^sumo_squat/, /^prisoner_squat/, /swing/, /snatch_kettlebell/, /high_pull/, /hang_power_clean/, /row/, /good_morning/, /lunge/, /step_up/, /^usual_v/, /^floor_phone_test/]) {
       expect([kind.source, labels.some((l) => kind.test(l))]).toEqual([kind.source, true]);
     }
   });
@@ -93,6 +95,8 @@ interface Hinge {
   hips: number;
   /** The straighter and the more bent knee, degrees. */
   knees: readonly [number, number];
+  /** Both wrists' height above the floor, legs; null (the default) where the camera does not read them. */
+  wrists?: number | null;
 }
 const ASPECT = 9 / 16;
 const SIZE = 0.45;
@@ -130,6 +134,8 @@ function reps(shape: (t: number) => Hinge, until = 6000): Rep[] {
       ["hips height", reading(d.hips)],
       ["left knee", reading(d.knees[0])],
       ["right knee", reading(d.knees[1])],
+      ["left wrist height", reading(d.wrists ?? null)],
+      ["right wrist height", reading(d.wrists ?? null)],
     ]);
     const readings = new Map<MeasureName, Reading>(MEASURE_LIST.map(({ name }) => [name, given.get(name) ?? reading(null)]));
     const points: (SteadyPoint | null)[] = Array.from({ length: 33 }, (_, i) => {
@@ -186,16 +192,30 @@ describe("the movement's match rules: another movement is not counted, and is to
     expect(reps((t) => ({ ...hinge()(t), elbows: t > 2700 && t < 3000 ? 80 : 168 }))).toEqual(otherBy("arms straight"));
   });
 
+  it.each([
+    [0.29, COUNTED],
+    [0.31, otherBy("hands stay low")],
+  ] as const)("hands stay low: the hands raised %f of a leg above where they hung standing, just after the pull (a clean, a snatch, a high pull)", (rise, want) => {
+    expect(reps((t) => ({ ...hinge()(t), wrists: t < 4000 ? 0.85 - 0.4 * downAt(t) : 0.85 + rise * Math.min(1, (t - 4000) / 150) }))).toEqual(want);
+  });
+
   it("hips stay up: the hips down to half a leg at the bottom (sitting down) is another movement", () => {
     expect(reps((t) => ({ ...hinge()(t), hips: 1.05 - 0.55 * downAt(t) }))).toEqual(otherBy("hips stay up"));
   });
 
-  it("the arms not seen all through (a barbell's plate in front of them, side on): the arms' two rules decide nothing, and the deadlift counts", () => {
-    expect(reps((t) => ({ ...hinge()(t), arms: null, elbows: null }))).toEqual(COUNTED);
+  it("the arms and hands not seen all through (a barbell's plate in front of them, side on): their rules decide nothing, and the deadlift counts", () => {
+    expect(reps((t) => ({ ...hinge()(t), arms: null, elbows: null, wrists: null }))).toEqual(COUNTED);
+  });
+
+  it.each([
+    [42, COUNTED],
+    [44, otherBy("arms hang")],
+  ] as const)("arms hang: the arms %i degrees from hanging all through the rep: counted to 43, another movement past it", (arms, want) => {
+    expect(reps((t) => ({ ...hinge()(t), arms }))).toEqual(want);
   });
 });
 
-describe("standing ready: standing tall with soft knees, the arms hanging", () => {
+describe("standing ready: standing tall with soft knees, the hands hanging at the hips", () => {
   it("the straighter knee at 167 and the other at 147, as the kettlebell reference's first picture reads her: the deadlift counts", () => {
     expect(reps((t) => ({ ...hinge()(t), knees: [167, 147] }))).toEqual(COUNTED);
   });
@@ -204,8 +224,21 @@ describe("standing ready: standing tall with soft knees, the arms hanging", () =
     expect(reps((t) => ({ ...hinge()(t), knees: [150, 150] }))).toEqual([]);
   });
 
-  it("the arm held overhead while standing tall (a kettlebell snatch's top, 150 degrees) is never ready: nothing begins, nothing said", () => {
-    expect(reps((t) => ({ ...hinge()(t), arms: downAt(t) === 0 ? 150 : 10 }))).toEqual([]);
+  // 54l's review (H2): standing ready reads where the hands hang against the hips, never the arms' angle, which a wide grip spreads
+  // out to the sides (Kd's PVC snatch-grip deadlift facing the phone: her arms 33 degrees out standing, 35 over the rep).
+  it("a wide snatch grip facing the phone, the arms 33 degrees out standing and 35 at the bottom, the hands at the hip crease: counted", () => {
+    expect(reps((t) => ({ ...hinge()(t), arms: downAt(t) === 0 ? 33 : 35, wrists: 1.18 - 0.7 * downAt(t) }))).toEqual(COUNTED);
+  });
+
+  it.each([
+    [0.32, COUNTED],
+    [0.34, []],
+  ] as const)("standing with the hands %f of a leg above the hips (a clean racked high, a good morning's bar): counted up to a third of a leg, never ready past it", (above, want) => {
+    expect(reps((t) => ({ ...hinge()(t), wrists: downAt(t) === 0 ? 1.05 + above : 0.6 }))).toEqual(want);
+  });
+
+  it("the bar held overhead while standing tall (a snatch's top, the hands 0.95 of a leg above the hips) is never ready: nothing begins, nothing said", () => {
+    expect(reps((t) => ({ ...hinge()(t), arms: downAt(t) === 0 ? 150 : 10, wrists: downAt(t) === 0 ? 2.0 : 0.6 }))).toEqual([]);
   });
 });
 
@@ -229,13 +262,13 @@ describe("each exercise's camera file: every mistake of its research file, marke
 describe("each camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it.each([
-    ["conventional_barbell_deadlift", 1, "c5efb7e078dd1702cc4fbbbb59eed7371e1233d0a00f977a1f50b987ab1185aa"],
-    ["sumo_barbell_deadlift", 1, "7401fbe4d82737cc18106bf66a136b053575a8bff36e9e30bb0271af3acdb110"],
-    ["kettlebell_deadlift", 1, "6a6177b34ea4f566046967c3a0bfc7613978d4cc3647fcc7c36b402a2c1b98a5"],
-    ["barbell_rack_pull", 1, "d5e7ee12c47f140292e4806bfecf455e32772b712f902ec2f8936d12a5c6698f"],
-    ["pvc_snatch_grip_deadlift", 1, "f773ddf0bc4e9cd33011331ff6dc359aff471a83e094b9357c65a66c9286eda0"],
-    ["barbell_romanian_deadlift", 1, "40295469cbb5e3b223495368fa395be1009fd5e10d141e2b7bd4103b031af346"],
-    ["dumbbell_romanian_deadlift", 1, "55eae75b2d66f2c2928807c237d05de9077e2f7a8ff287ae4e4119615655baf1"],
+    ["conventional_barbell_deadlift", 1, "b203763b05ab4d190aee07cce94b3c49b1290310883594c672b9fb61f131c071"],
+    ["sumo_barbell_deadlift", 1, "b19a1999fa0ed0e8e0fc1ab2d45c13dd9df676efec1dffb975fdea12c2a40117"],
+    ["kettlebell_deadlift", 1, "66d418990eb2be134cfb1b29b1af4280d9ff0e7aaaf317a99bf05c0314616773"],
+    ["barbell_rack_pull", 1, "3dda9ecfa6702c98931683ff356327bc92696056f46fee70159f85374b1a086e"],
+    ["pvc_snatch_grip_deadlift", 1, "7c944233eeeeff7fee026fc38367bcdbf589df3538ed1ad99017f1d6a814965c"],
+    ["barbell_romanian_deadlift", 1, "81e5284beff13bec898b816fc332f4ffa13020766e3fea0d8918a4de26eb3aea"],
+    ["dumbbell_romanian_deadlift", 1, "abe4d8e5df7a8e9d92a8fe62bb38d9cba7659fa1051760082ff308a12df9df84"],
   ] as const)("%s: its file and the deadlift's are what version %i was made from", (id, version, sha) => {
     const madeOf = createHash("sha256").update(text(`exercises/${id}.json`)).update(text("movements/deadlift.json")).digest("hex");
     expect([readExercise(id).version, madeOf]).toEqual([version, sha]);

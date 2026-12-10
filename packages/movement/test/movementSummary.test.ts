@@ -110,7 +110,7 @@ describe("the camera file's version, which a saved set names, is raised whenever
     // movement's "feet stay in line", a squat jack's feet never counted as a squat.
     const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
     const made = createHash("sha256").update(text("exercises/squat.json")).update(text("movements/squat.json")).digest("hex");
-    expect([EXERCISE.version, made]).toEqual([7, "4b4b3d59eec5239ad0783e56eb5211ac0b64ea11bbca33c6403a52210748f08f"]);
+    expect([EXERCISE.version, made]).toEqual([6, "b8f13ea6ff1b47cb92430e1534779ccd2cc914dcb548dfb2d38696bd9ea7ea47"]);
   });
 });
 

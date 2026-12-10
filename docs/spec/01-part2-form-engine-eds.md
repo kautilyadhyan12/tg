@@ -3708,38 +3708,46 @@ Romanian Deadlift2, half turned, is proven in its place). Judged: 20 sets of 19 
   phone, the picture's lean given up from 46 degrees in 3D), so a rep driven by the trunk's lean never began; the shoulders'
   height is read on the picture from every side until deep in the hinge. **Standing ready:** the straighter knee within 20
   degrees of straight (the Romanian deadlifts' research files start standing with soft knees, and the kettlebell reference's
-  first picture reads her far knee 147 and her near 167), the trunk within 20 of upright, and the arms nearer hanging than level
-  where the camera sees them (45 degrees): a kettlebell snatch stands with the bell overhead (142 to 164) and a swing holds it
-  out in front, so neither is ever ready.
+  first picture reads her far knee 147 and her near 167), the trunk within 20 of upright, and the hands no more than a third of a
+  leg above the hips where the camera sees them, half way from his deadlifters' highest (0.22; a wide snatch grip holds the bar at
+  the hip crease) to a good morning's lowest (0.45): a clean racked at the shoulders, a swing's top and a snatch overhead hold them
+  0.6 to 1.26 above, so none is ever ready. First built on the arms' angle (at most 45 degrees from hanging), which a wide grip
+  spreads out to the sides: his PVC deadlift facing the phone stands with the arms 33 degrees out (54l's review, H2).
 - **The rules,** set by `movement-check` from the 19 people as filmed and under the replays that set numbers (388 reps), each
   person left out in turn: depth, the shoulders sunk at least 0.30 of a leg (the shallowest rep 0.40: the rack pull filmed facing
-  the phone), told "Go lower to count." from three quarters of it; and five match rules, another movement with no word when
-  broken: "trunk leans" at least 28 degrees at the bottom (a squat with the arms hanging), "trunk above level" at most 91 there
+  the phone), told "Go lower to count." from three quarters of it; and six match rules, another movement with no word when
+  broken: "trunk leans" at least 27 degrees at the bottom (a squat with the arms hanging), "trunk above level" at most 91 there
   (Kd's own sit-and-stand video at 8 pictures a second ends with him folding down to his floor phone, his trunk at 128, and was told
   "Keep your whole body in view."), "arms hang" at most 43 degrees over
   the rep and "arms straight" at least 114 (a swing, a row, every squat Kd's folders hold, a good morning), both read where the
-  camera sees the arms (a barbell's plate stands in front of them side on), and "hips stay up" at least 0.63 of a leg at the
+  camera sees the arms (a barbell's plate stands in front of them side on), "hands stay low", the hands no more than 0.30 of a
+  leg above where they hung standing, over the rep and the moment after it, where the camera sees them, set by its reason (a
+  deadlift ends with the weight hanging where it hung, his deadlifters' hands rising 0.09 at the most; a clean, a snatch or a high
+  pull raises them 0.64 to 1.1 just after the pull: about a third of the way), and "hips stay up" at least 0.57 of a leg at the
   bottom (sitting down).
 - **Tried and not kept, each measured:** the trunk's lean as the drive (from the front no rep began); "hips bend more than the
   knees" (a sumo deadlift facing the phone reads its knees and hips 15 to 17 degrees apart, as a squat does, and with him left
   out his pulls counted 0); the feet staying down and in place (at the bottom of a pull the plates or the bell stand in front of
-  the feet: a conventional deadlift's feet read 10 to 12 cm lifted and a facing sumo woman's 49 to 53 cm moved, and
+  the feet: a conventional deadlift's feet read 10 to 12 cm lifted and a half-turned sumo woman's 49 to 53 cm moved, and
   without either rule no other movement counts); a pace rule (a kettlebell snatch's hinge, filmed farther, lasts 0.87 s, and a line
-  set from the people at 0.9 s refused a facing sumo pull at 8 pictures a second and the PVC man's pull done faster with him left out).
+  set from the people at 0.9 s refused a facing sumo pull at 8 pictures a second and the PVC man's pull done faster with him left out);
+  both arm lines at 60 degrees, for wider grips (slowed kettlebell swings then counted 2 and 3); the arms' change from standing
+  (proper deadlifts move them up to 34 degrees, and with one person left out her pulls counted 0).
 - **Measured:** every judged set counts by eye as filmed, with each person left out, under every replay that must hold (a
   passer-by hides at most the rep it covers) and from a phone on the floor (shown), nothing marked and the coach saying only the
   count; each reference exact under every held replay and from the floor, but the rack pull's one rep in its part played, which
-  the passer-by between reps hides, silently; every other video Kd's folders hold counts 0 under the deadlift and is told
-  nothing, as filmed and under every held replay, with every set of numbers; every other movement counts 0 and says nothing on
+  the passer-by between reps hides, silently; every other movement's video measured from Kd's folders counts 0 under the deadlift and is told
+  nothing, as filmed and under every held replay, with every set of numbers, the pulls nearest a deadlift among them (two sumo
+  deadlift high pulls and a hang power clean from 54t's folders, measured at 54l's review); every other movement counts 0 and says nothing on
   all 21 deadlift videos as filmed. The small model's gap (shown, the app does not use it) loses 5 of 39. The squat, the closest
-  movement, counted one sumo deadlift filmed facing the phone with pictures dropped unevenly: its knees, hips and chest move as
-  a squat's do, and only its feet, the plates in front of them, had kept it out as filmed. So the squat has a backstop, as "feet stay in
-  line" is (54b): "hands above the hips", the hands at most 0.24 of a leg below the hips at the bottom where the camera sees
-  them, half way, set by its reason (no squat of Kd's folders hangs them more than 0.15 below, a plate goblet squat; every deadlift
-  0.32 to 0.56; fitted from the squat's nine people it would be 0.01 and refuse proper goblet and Zercher squats). A forearm line
-  tried first refused his own sit-and-stand on a chair at 15 pictures a second, sat with his arms hanging, and would refuse a squat
-  with the hands on the hips; the hands' height against the hips leaves both. No other number of the squat moves, and the
-  thirteen camera files on the squat's movement are raised one version. **The lock and the turn:** the deadlift's sets stay inside the lock's room (0.41 m
+  movement, counts one sumo deadlift filmed facing the phone with pictures dropped unevenly: his pulls, the hips low, move as a
+  sumo squat holding a weight between the legs does, and only his feet, the plates in front of them, keep it out as filmed. It is
+  written on his video as the squat's known case (`replayOpen`), until such a sumo squat is filmed (54, the squat's twins). A
+  backstop on the hands hanging below the hips was built and taken out at 54l's review (H1): the sumo squat's own research file
+  holds a dumbbell or kettlebell between the legs, which it would have refused. Three more pulls from 54t's folders were measured
+  at the review and left out of the list for 54t: under the deadlift as first built Kd's Barbell Power Snatch1 counted one pull,
+  his hands rising overhead just after it (now refused by "hands stay low"); under the squat it and his Barbell Hang Power Clean1
+  count one each, their catch a quarter squat, and his Dumbbell Power Clean1 is told "Go lower to count.". **The lock and the turn:** the deadlift's sets stay inside the lock's room (0.41 m
   and 1.14 times at most against 0.95 and 1.35) and are held inside it, never widening it; a half-turned man's standing between
   his Romanian deadlifts reads 35.8 degrees from his first, inside the turn's 50, and set from it the turn would be 55, so the
   deadlift is held inside the turn too, as the calf raise is (54h). **What the camera does not check** (each on its page, with
@@ -3748,8 +3756,10 @@ Romanian Deadlift2, half turned, is proven in its place). Judged: 20 sets of 19 
   hips rising first and too low or too high at the start (no video shows them), bending the knees too much (Kd's proper reps bend
   them 101 to 164 degrees, his PVC videos past the PVC file's own range), leaning back at the top (the trunk's lean has no
   direction, 54k-ii), jerking the weight up, the stance, the toes, the heels, the grip, the elbows short of 114, shrugging, soft or
-  locked knees, rushing and the weight. **Limits, in plain sight:** with the arms hidden all through, the two arm rules decide
-  nothing, so a half squat leaning past 28 degrees, the hips above 0.63 of a leg, would count; the two moving-camera Romanian
+  locked knees, rushing and the weight. **Limits, in plain sight:** with the arms and the hands hidden all through, their rules
+  decide nothing, so a half squat leaning past 27 degrees, the hips above 0.57 of a leg, would count; a snatch grip wider than his
+  facing woman's, filmed facing the phone, may read the arms past 43 degrees out and be refused, silently (side on, where the PVC
+  deadlift's clip stands the phone, his grip reads 15 to 18); the two moving-camera Romanian
   deadlifts are no longer judged under any movement. **The phone's own reading** (the 8 new videos on Kd's phone, 5 minutes, kept in
   `test/phone-points`): on all 21 deadlift videos it counts, marks and says what the laptop's does under each of the seven files.
   Try the camera has the seven; the Library's Dumbbell Romanian Deadlift opens

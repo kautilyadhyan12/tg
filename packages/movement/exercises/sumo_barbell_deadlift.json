@@ -24,11 +24,11 @@
       "why": "Read only facing the phone, as the squat's is; no video in Kd's folders shows a sumo deadlift's knees caving in, and the deadlift's own line is not set from its people yet, the squat's being set from squats."
     },
     {
-      "id": "back_rounds",
-      "name": "Rounding the lower back",
+      "id": "spine_rounds",
+      "name": "Rounding the back",
       "source": "Research file: \"Rounded lower or upper back: spine flexion under load is a major injury risk.\"",
       "camera": "cannot see",
-      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so neither the lower back's shape nor the upper back's is in what it sees."
     },
     {
       "id": "bar_drifts",
@@ -77,7 +77,7 @@
       "name": "Jerking the weight up",
       "source": "Research file: \"Jerking the bar off the floor: causes a loose start and risks injury. Fix: pull the slack out first, build tension, then pull smoothly.\"",
       "camera": "cannot see",
-      "why": "Taking the slack out before the pull is tension felt in the arms and the back, not a place of the body; the bar is not a body point, and a proper pull leaves the floor at its own speed."
+      "why": "Taking the slack out before the pull is tension felt in the arms and the back, not a place of the body; the weight is not a body point, and a proper pull leaves the floor at its own speed."
     },
     {
       "id": "leans_back_top",

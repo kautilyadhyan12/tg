@@ -724,7 +724,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   },
   // ── The deadlift (54l), a movement of its own: Kd's five deadlift folders and his two Romanian deadlift folders (measured
   //    2026-12-10 as one movement: his kettlebell deadlifts bend the knees to 134 to 155 degrees at the bottom, his Romanian
-  //    deadlifts to 126 to 165). Each video counted by eye from pictures three a second with their times, and drawn with the
+  //    deadlifts to 126 to 164). Each video counted by eye from pictures three a second with their times, and drawn with the
   //    model's points (8 or 16 pictures, the one lifter followed in each). A rep is from standing tall, the trunk bending
   //    forward at the hips as the weight goes down, and back up to standing tall; a video that begins at the bottom, the
   //    weight on the floor, is played from where the person first stands, as a live set begins. ──────────────────────────
@@ -796,6 +796,14 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     file: "movement-points/deadlift_sumo_3",
     movement: "deadlift",
     cut: [1.0, 8.1],
+    replayOpen: {
+      replays: ["uneven"],
+      why:
+        "54 (the squat's twins), when a sumo squat holding a weight between the legs is filmed: his pulls, the hips low, move as such a squat " +
+        "does (knees 67 to 82 degrees, hips and knees 7 to 17 apart, the chest 46 to 48), and with pictures dropped unevenly his feet read still " +
+        "and the squat counts his first. A backstop on the hands hanging below the hips was tried in 54l and taken out at its review: the sumo " +
+        "squat's own research file holds a dumbbell or kettlebell between the legs, which it would have refused.",
+    },
     person: "man, sumo deadlift, black vest, dark gym",
     view: "between",
     reps: 2,
@@ -823,12 +831,12 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     file: "movement-points/deadlift_sumo_5",
     movement: "deadlift",
     person: "woman, sumo deadlift, grey leggings",
-    view: "front",
+    view: "between",
     reps: 2,
     sets: true,
     sha256: "dc767b94db72f3fcf58fbbc14b02e24bfcf575993fdcbecd91ebc528b9fad990",
     seen:
-      "2026-12-10 (54l; Kd's crossfit/Sumo Barbell Deadlift5): the one woman, facing the phone and a little to her right, small in the picture, words across the bottom. She stands with the bar (0 to 1.7 s), lowers it to the floor (2.0 to 4.0), " +
+      "2026-12-10 (54l; Kd's crossfit/Sumo Barbell Deadlift5): the one woman, half turned to the phone, facing her right, small in the picture, words across the bottom. She stands with the bar (0 to 1.7 s), lowers it to the floor (2.0 to 4.0), " +
       "stands (4.3 to 5.6), lowers it (5.9 to 7.9), stands (8.2 to 9.6) and is lowering it as it ends (9.9 to 10.5): two pulls.",
   },
   {
@@ -1044,6 +1052,13 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
         "54l, 2026-12-10: filmed by a hand that drifts 7 cm over the 9.7 s, never turning 2 degrees; the deadlift reads the trunk's lean, which a slow slide does not turn.",
     },
   },
+  // ── The pulls nearest a deadlift (54l's review, L6), from the folders of later jobs (54t): each pulls a weight from the floor or
+  //    the thigh and then raises it with the arms; under the deadlift and every other movement each counts 0 and says nothing. Three
+  //    more were measured and left out of the list for 54t: the squat counts Kd's Barbell Hang Power Clean1 and Barbell Power Snatch1
+  //    once each, their catch a quarter squat, and tells his Dumbbell Power Clean1 "Go lower to count." (54l's handoff). ──────────
+  other("movement-points/sumo_deadlift_high_pull_1", "man, sumo deadlift high pull, half turned", "between", "54l, 2026-12-10 (Kd's crossfit/Barbell Sumo Deadlift High Pull1): a man half turned to the phone pulls a barbell from the floor in a wide stance up to his chin, three times; the video jumps to another take at 3.03 s."),
+  other("movement-points/sumo_deadlift_high_pull_2", "man, sumo deadlift high pull, facing", "front", "54l, 2026-12-10 (Kd's crossfit/Barbell Sumo Deadlift High Pull2): a man facing the phone, small in the picture, pulls a barbell from the floor in a wide stance up to his chin; filmed by a hand that drifts 17 cm."),
+  other("movement-points/hang_power_clean_barbell_2", "woman, hang power clean, facing", "front", "54l, 2026-12-10 (Kd's crossfit/Barbell Hang Power Clean2): a woman facing the phone hinges with the bar at her thighs and cleans it to her shoulders; a play button over her as it begins."),
   // ── The sit-up (52c-ii), floor work: Kd's weighted sit-ups and decline sit-ups (Weight plates/Weight-Plate Weighted
   //    Sit-Up, Parallel-Bar Dip/decline sit up), each a different person, counted by eye from 16 pictures drawn with the
   //    model's points. A sit-up is from lying back, up, and back down; a video that starts sat up does not count its first

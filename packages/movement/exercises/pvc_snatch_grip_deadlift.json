@@ -10,11 +10,11 @@
   },
   "mistakes": [
     {
-      "id": "back_rounds",
-      "name": "Rounding the lower back",
+      "id": "spine_rounds",
+      "name": "Rounding the back",
       "source": "Research file: \"Rounding the lower or upper back: stop the descent earlier and brace harder.\"",
       "camera": "cannot see",
-      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so neither the lower back's shape nor the upper back's is in what it sees."
     },
     {
       "id": "knees_bend_too_much",

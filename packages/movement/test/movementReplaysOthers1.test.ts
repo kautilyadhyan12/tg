@@ -39,7 +39,10 @@ describe("the worst thing: no other movement is counted as a squat however the w
 
   it("the rows open today are listed here, each with the job that closes it, and say nothing", () => {
     const open = ROWS.filter(openRow);
-    expect(open.map((r) => `${r.replay.name}: ${r.label}`)).toEqual([]);
+    // 54l's review (H1): a sumo deadlift filmed facing the phone, its hips low, moves as a sumo squat holding a weight between the legs
+    // does, and with pictures dropped unevenly the squat counts its first pull; written on the video until such a squat is filmed (54).
+    expect(open.map((r) => `${r.replay.name}: ${r.label}`)).toEqual(["uneven: deadlift_sumo_3 1-8.1 s"]);
+    for (const r of open) expect(r.count).toBeLessThanOrEqual(1);
     for (const r of open) expect(r.reps.filter((x) => x.verdict === "short" || x.verdict === "refused").length).toBe(0);
   });
 });

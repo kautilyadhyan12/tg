@@ -32,15 +32,19 @@
     },
     {
       "read": {
-        "kind": "value",
-        "measures": [
-          "left upper arm lean",
-          "right upper arm lean"
+        "kind": "gap",
+        "from": [
+          "left wrist height",
+          "right wrist height"
+        ],
+        "less": [
+          "hips height",
+          "hips height"
         ]
       },
-      "atMost": 45,
+      "atMost": 0.33,
       "seen": "when-seen",
-      "from": "Standing with the weight in the hands, the arms hanging: the upper arms nearer hanging than level (45 degrees, half way; not fitted). Kd's deadlifters stand so at 5 degrees in the middle; a kettlebell snatch stands with the bell overhead (142 to 164 degrees on the right arm) and a swing with it held out in front, so neither is ever ready (measured 2026-12-10)."
+      "from": "Standing with the weight hanging: the hands at most a third of a leg above the hips where the camera sees them, half way from Kd's deadlifters' highest (0.22; a wide snatch grip holds the bar at the hip crease) to a good morning's lowest (0.45), not fitted. A clean racked at the shoulders, a swing's top and a snatch overhead hold them 0.6 to 1.26 above (measured 2026-12-10)."
     }
   ],
   "rules": [
@@ -67,10 +71,10 @@
           "trunk lean"
         ]
       },
-      "atLeast": 28,
+      "atLeast": 27,
       "seen": "always",
       "unseen": "Keep your whole body in view.",
-      "from": "Set by movement-check from 19 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 388 reps: half way to the nearest rep of another movement, as filmed, that only this rule keeps out (13.47: movementCheck.ts `keptOut`), nearer than the usual room (41.45; standing 4.38)."
+      "from": "Set by movement-check from 19 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 388 reps: beyond the furthest rep by half its distance from the middle rep (41.45; standing 4.38)."
     },
     {
       "name": "trunk above level",
@@ -118,6 +122,26 @@
       "from": "Set by movement-check from 19 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 388 reps: beyond the furthest rep by half its distance from the middle rep (128.64; standing 168.07)."
     },
     {
+      "name": "hands stay low",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "rise",
+        "measures": [
+          "left wrist height",
+          "right wrist height"
+        ]
+      },
+      "atMost": 0.3,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.3,
+        "room": "none",
+        "source": "A deadlift ends with the weight hanging where it hung before: Kd's deadlifters' hands rise at most 0.09 of a leg above their standing place, and a clean, a snatch or a high pull raises them 0.64 to 1.1 just after the pull (his videos, measured 2026-12-10): about a third of the way, not fitted."
+      },
+      "from": "Set by movement-check from its standard, 0.3 (its source beside it), used as it is. The people's furthest rep reads 0.09."
+    },
+    {
       "name": "hips stay up",
       "role": "match",
       "at": "bottom",
@@ -127,10 +151,10 @@
           "hips height"
         ]
       },
-      "atLeast": 0.63,
+      "atLeast": 0.57,
       "seen": "always",
       "unseen": "Keep your whole body in view.",
-      "from": "Set by movement-check from 19 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 388 reps: half way to the nearest rep of another movement, as filmed, that only this rule keeps out (0.56: movementCheck.ts `keptOut`), nearer than the usual room (0.70; standing 1.11)."
+      "from": "Set by movement-check from 19 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 388 reps: beyond the furthest rep by half its distance from the middle rep (0.70; standing 1.11)."
     }
   ]
 }

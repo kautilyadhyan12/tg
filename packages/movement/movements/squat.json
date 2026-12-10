@@ -194,30 +194,6 @@
       "atMost": 43,
       "seen": "when-seen",
       "from": "Set by movement-check from 9 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 375 reps: beyond the furthest rep by half its distance from the middle rep (31; standing 3.22)."
-    },
-    {
-      "name": "hands above the hips",
-      "role": "match",
-      "at": "bottom",
-      "read": {
-        "kind": "gap",
-        "from": [
-          "left wrist height",
-          "right wrist height"
-        ],
-        "less": [
-          "hips height",
-          "hips height"
-        ]
-      },
-      "atLeast": -0.24,
-      "seen": "when-seen",
-      "from": "54l: a backstop, as \"feet stay in line\" is (54b): a sumo deadlift filmed facing the phone moves its knees, hips and chest as a squat does, and with pictures dropped unevenly it counted as one. Set by its standard, -0.24 (its source beside it), used as it is.",
-      "standard": {
-        "at": -0.24,
-        "room": "none",
-        "source": "At the bottom a deadlift hangs the hands a third of a leg or more below its hips (0.32 to 0.56 on Kd's 21 deadlift videos) and no squat of his folders more than 0.15 (a plate goblet squat; hands at the chest, on a bar, forward, overhead or on the hips sit higher): half way, not fitted (2026-12-10). Set from the nine people it would be 0.01 and refuse proper goblet and Zercher squats."
-      }
     }
   ]
 }
