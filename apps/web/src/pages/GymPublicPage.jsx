@@ -374,8 +374,6 @@ const EMPTY_PART = {
   hours: 'There are no opening hours to show here.',
 };
 
-/** The menu's shorter names, where a part's own heading is long. */
-const MENU_TITLES = { ...PART_TITLES, faq: 'Questions' };
 
 /** Your website's place for the offer while visitors see none: no offer, one with no title yet, or one that has ended. */
 function EmptyOffer({ unseen }) {
@@ -530,7 +528,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
   const menu = [
     ...shows
       .filter((part) => has[part])
-      .map((part) => [`pg-${part}`, MENU_TITLES[part]]),
+      .map((part) => [`pg-${part}`, PART_TITLES[part]]),
     ...(offer !== null ? [['pg-contact', 'Get in touch']] : []),
   ];
   const empty = (part) => (
@@ -782,6 +780,28 @@ export default function GymPublicPage() {
     );
     return () => {
       gone = true;
+    };
+  }, [slug]);
+
+  // A tab left open, overnight say, reads the page again when the visitor comes back to it, at most once a minute: an offer
+  // whose last day has passed comes off as the server sends it (Q9-b). Not read, the page stays as it was.
+  useEffect(() => {
+    let readAt = Date.now();
+    let gone = false;
+    const back = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - readAt < 60_000) return;
+      readAt = Date.now();
+      orgService.getPublicGymPage(slug).then(
+        (res) => {
+          if (!gone) setState((s) => (s.page === null ? s : { ...s, page: res.data.page }));
+        },
+        () => {},
+      );
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => {
+      gone = true;
+      document.removeEventListener('visibilitychange', back);
     };
   }, [slug]);
 

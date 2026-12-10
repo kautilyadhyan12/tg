@@ -805,7 +805,7 @@ export function OfferControls({ g, off }) {
         <span className="c-hint">Visitors see it until the end of this day, then it comes off your website by itself.</span>
         <Problem id="offer-ends-problem" text={problems['offer-ends']} />
         {ended && problems['offer-ends'] === undefined ? (
-          <span className="c-hint" role="status" style={{ color: 'var(--bad)' }}>
+          <span className="c-err" role="status">
             This offer ended on {closureDateLabel(offer.ends)}. Visitors no longer see it. Pick a new last day or remove it.
           </span>
         ) : null}

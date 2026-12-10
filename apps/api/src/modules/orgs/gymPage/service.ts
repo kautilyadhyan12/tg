@@ -348,6 +348,10 @@ export async function setGymPage(
 ): Promise<GymPage | null> {
   const { org } = await requireWritablePrivilege(deps, gymId, userId, "org.manage");
   if (!(await limit())) return null;
+  const today = dayInTz(deps.now(), org.timezone);
+  // An offer whose last day has passed is refused, unless it is the one already kept, sent back unchanged: that one is left
+  // as it is (read under the lock, below).
+  const pastOffer = body.offer !== undefined && body.offer !== null && offerProblem(body.offer, today) === "offer_past" ? tidyOffer(body.offer) : null;
   const page: repo.PageWrite = {
     shown: body.shown,
     headline: body.headline === undefined ? null : tidyHeadline(body.headline),
@@ -362,13 +366,19 @@ export async function setGymPage(
     // Likewise the business's own words (Q9-b); the offer's last day is read in the business's own time zone.
     highlights: body.highlights === undefined ? null : keptHighlights(body.highlights),
     questions: body.questions === undefined ? null : keptQuestions(body.questions),
-    offer: body.offer === undefined ? null : { set: keptOffer(body.offer, dayInTz(deps.now(), org.timezone)) },
+    offer: body.offer === undefined || pastOffer !== null ? null : { set: keptOffer(body.offer, today) },
   };
   const shownMemberships = body.shownMemberships ?? null;
   const saved = await deps.sql.begin(async (tx) => {
     // The gym's lock, as a Join's own check takes it: a line unticked here, Memberships hidden or the website taken offline
     // is never added to a lead after this commits.
     await lockGym(tx, gymId);
+    if (pastOffer !== null) {
+      const kept = (await repo.pageFor(tx, gymId))?.words.offer ?? null;
+      if (kept === null || kept.title !== pastOffer.title || kept.line !== pastOffer.line || kept.ends !== pastOffer.ends) {
+        throw ownWordsRefused("offer_past");
+      }
+    }
     // Read under the lock Settings' own Save takes: a tick beside a detail Settings has not got is kept off.
     const details = await repo.contactOf(tx, gymId);
     let membershipsChanged = 0;

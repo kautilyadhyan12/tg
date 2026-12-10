@@ -150,7 +150,7 @@ describe('Why choose us', () => {
   });
 });
 
-describe('Questions and answers', () => {
+describe('FAQ: the questions and answers', () => {
   const IDEA = { question: 'Can I visit the gym before joining?', answer: 'Yes. We offer [gym tours]. Arrange your visit by [how to book].' };
 
   it('an idea is added only when pressed, once, and never past eight', () => {

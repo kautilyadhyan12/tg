@@ -7500,9 +7500,9 @@ menu bar gains a link to it.
   detail the live website shows, read again after its own save and when staff come back to the window.
   *As built, Q9-b (2026-12-10):* three more questions, 11 in all, each skippable and each its part's own box on the
   whole website: **Why choose us** (after About us; up to 4 highlights, a title of 40 characters and a line of 120),
-  **A special offer** (after the memberships; a title of 60, a line of 200 and its last day) and **Questions and
-  answers** (after the facilities; up to 8, a question of 150 and an answer of 600 that keeps its lines). Why choose us
-  and Questions and answers are parts like the others, moved and hidden the same way; a page saved before has them
+  **A special offer** (after the memberships; a title of 60, a line of 200 and its last day) and the **FAQ**, its
+  questions and answers (after the facilities; up to 8, a question of 150 and an answer of 600 that keeps its lines; one
+  name, FAQ, in the menu, on the website and in Your website). Why choose us and the FAQ are parts like the others, moved and hidden the same way; a page saved before has them
   in place, empty, so nothing new shows until the business fills them in. Nothing is written for the business: the
   ideas of Kd's list for its kind (six highlights and five questions; none for a clinic) are buttons it presses, and a
   blank in square brackets ("[price]") holds Next, Publish and Save until it is filled in or taken out, the bar naming

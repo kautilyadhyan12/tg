@@ -46,7 +46,7 @@ describe('pageSuggestions', () => {
 // Why choose us and the questions people ask (Q9-b): each kind's own ideas from Kd's list, buttons the owner presses. An
 // idea fits its box whole, and one with a blank to fill in is caught by the same check that stops Save, so a "[price]" is
 // never put on a website.
-describe('the ideas for Why choose us and Questions and answers', () => {
+describe('the ideas for Why choose us and the FAQ', () => {
   it('every kind but a clinic has six highlights and five questions, each fitting its box, none twice', () => {
     for (const orgType of orgTypeSchema.options) {
       const { highlights, questions } = pageSuggestions({ name: 'Canal Street', city: 'Leeds', orgType });

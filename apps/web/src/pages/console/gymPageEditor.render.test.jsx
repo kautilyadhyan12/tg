@@ -107,7 +107,8 @@ const TITLES = {
   highlights: 'why choose us',
   memberships: 'memberships',
   facilities: 'facilities',
-  faq: 'questions and answers',
+  // Inside a sentence a name in capitals stays so.
+  faq: 'FAQ',
   hours: 'opening hours',
   contact: 'get in touch',
 };
@@ -560,8 +561,8 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     await waitFor(() => expect(within(frame()).getByRole('img', { name: 'Facilities, photo 1 of 1' })).toBeTruthy());
     next();
 
-    // 9. Questions and answers, skipped.
-    expect(heading()).toBe('Questions and answers');
+    // 9. FAQ, skipped.
+    expect(heading()).toBe('FAQ');
     press('Skip');
 
     // 10. How people reach you: nothing ticked, nothing typed; Next.
@@ -709,6 +710,32 @@ describe('the business’s own words (Q9-b)', () => {
     press('Remove the offer');
     expect(screen.queryByText(/can’t be saved/)).toBeNull();
     expect(within(frame()).getByText('No special offer. Visitors don’t see this until you add one.')).toBeTruthy();
+  });
+
+  it('the FAQ opens from its own Change, its name kept in capitals', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, questions: [{ question: 'Can I visit before joining?', answer: 'Yes.' }] } } });
+    drawPage();
+    const box = await open('faq');
+    expect(within(box).getByLabelText('Question 1').value).toBe('Can I visit before joining?');
+  });
+
+  it('a Save pressed after midnight on an offer changed on its last day is held, and the bar names the box', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-31T22:00:00Z') });
+    try {
+      api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, offer: { title: 'No joining fee in January', line: '', ends: '2027-01-31' } } } });
+      drawPage({ timezone: 'Europe/London' });
+      const box = await open('offer');
+      fireEvent.change(within(box).getByLabelText('Title of the offer'), { target: { value: 'No joining fee this January' } });
+      expect(screen.queryByText(/can’t be saved/)).toBeNull();
+      // 00:30 in London, 1 February: nothing has drawn the page since.
+      vi.setSystemTime(new Date('2027-02-01T00:30:00Z'));
+      save();
+      expect(await screen.findByText('Your website can’t be saved until a box in Special offer is fixed.')).toBeTruthy();
+      expect(within(box).getByText('Pick today or a later day.')).toBeTruthy();
+      expect(api.setGymPage).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

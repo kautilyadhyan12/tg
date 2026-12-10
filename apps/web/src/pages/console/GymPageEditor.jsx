@@ -57,7 +57,7 @@ const QUESTIONS = [
   {
     key: 'questions',
     part: 'faq',
-    title: 'Questions and answers',
+    title: 'FAQ',
     line: 'Answer what people ask before they join. Press a question to add it, then fill in its answer.',
     fields: ['questions'],
   },
@@ -73,6 +73,9 @@ const QUESTIONS = [
 
 /** The console's own menu and bars, covered while the website is built full screen: nothing behind it can be pressed. */
 const CONSOLE_FRAME = '.c-rail, .c-topbar, .c-pagebar, .c-tabbar';
+
+/** A part's name inside a sentence ("Change opening hours"): a word in capitals, FAQ, stays so. */
+const inSentence = (title) => title.split(' ').map((w) => (w === w.toUpperCase() ? w : w.toLowerCase())).join(' ');
 
 export default function ConsoleGymPage() {
   const { orgSlug } = useParams();
@@ -313,7 +316,7 @@ function Website({ org }) {
     <div className={`c-wb-part${lit === name ? ' c-wb-part-on' : ''}`} data-part={name}>
       {node}
       {mayChange && stage === 'site' ? (
-        <button type="button" className="c-wb-hit" aria-label={`Change ${partTitle(name).toLowerCase()}`} onClick={() => setPart(name)}>
+        <button type="button" className="c-wb-hit" aria-label={`Change ${inSentence(partTitle(name))}`} onClick={() => setPart(name)}>
           <span className="c-wb-chip">
             <Pencil aria-hidden="true" className="w-4 h-4" /> Change
           </span>
@@ -399,7 +402,7 @@ function Website({ org }) {
     const at = draft.parts.indexOf(part);
     const title = partTitle(part);
     panel = (
-      <div className="flex flex-col gap-5" role="group" aria-label={`Change ${title.toLowerCase()}`}>
+      <div className="flex flex-col gap-5" role="group" aria-label={`Change ${inSentence(title)}`}>
         {/* The way back stays at the top of the panel while a long box scrolls (Kd, 2026-12-10: "there is no option to go back"). */}
         <div className="c-wb-partbar">
           <button type="button" onClick={() => setPart(null)} className="c-btn c-btn-s c-btn-sm">

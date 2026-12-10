@@ -21,7 +21,7 @@ describe('the parts, as the website reads them', () => {
     expect(pageParts({ parts })).toEqual(drawn);
   });
 
-  it('the parts are About us, Why choose us, Memberships, Facilities, Questions and answers and Opening hours', () => {
+  it('the parts are About us, Why choose us, Memberships, Facilities, FAQ and Opening hours', () => {
     expect(GYM_PAGE_PARTS).toEqual(['about', 'highlights', 'memberships', 'facilities', 'faq', 'hours']);
   });
 });

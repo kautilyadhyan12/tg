@@ -59,8 +59,14 @@ describe("a blank left from an idea", () => {
   it.each(OWN_WORDS)("%s has none", (text) => {
     expect(hasBlank(text)).toBe(false);
   });
-  it("a bracket pair across two lines is two lone brackets, not a blank", () => {
-    expect(hasBlank("Bring [a towel\nand water]")).toBe(false);
+  // An answer keeps its lines, and an owner splits a long idea with Enter, inside its blank too: still a blank, never online.
+  it.each([
+    "We offer [monthly,\nannual or off-peak] memberships, starting from [price].",
+    "Memberships start from [price\n].",
+    "Bring [a towel\nand water]",
+  ])("a blank broken over lines is still a blank: %j", (text) => {
+    expect(hasBlank(text)).toBe(true);
+    expect(questionProblem({ question: "What membership options are available?", answer: text })).toBe("blank");
   });
 });
 

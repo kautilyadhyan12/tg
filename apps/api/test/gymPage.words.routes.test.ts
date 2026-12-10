@@ -220,6 +220,15 @@ d("the business's own words on its website (real Postgres)", () => {
       await saved(la.org.id, { ...PAGE, offer: jan31 }, laOwner.cookies);
       expect((await visitorSees(la.org.slug)).page.offer).toEqual(jan31);
       await refused(india.org.id, { ...PAGE, offer: jan31 }, inOwner.cookies, OWN_WORDS.offer_past);
+      // The next day in Los Angeles: the kept offer sent back unchanged is left as it is, and still not on the website; one
+      // word of it changed, it is a new offer, and its past day is refused.
+      moment = new Date("2027-02-02T12:00:00Z");
+      expect((await saved(la.org.id, { ...PAGE, about: "Sent back with the ended offer.", offer: jan31 }, laOwner.cookies)).offer).toEqual(jan31);
+      expect((await visitorSees(la.org.slug)).page.offer).toBeNull();
+      await refused(la.org.id, { ...PAGE, offer: { ...jan31, line: "Another line." } }, laOwner.cookies, OWN_WORDS.offer_past);
+      await refused(la.org.id, { ...PAGE, offer: { ...jan31, ends: "2027-02-01" } }, laOwner.cookies, OWN_WORDS.offer_past);
+      expect((await staffSees(la.org.id, laOwner.cookies)).offer).toEqual(jan31);
+      moment = new Date("2027-02-01T05:00:00Z");
       // A year from today is the furthest: India's today is 1 February 2027.
       await saved(india.org.id, { ...PAGE, offer: { ...OFFER, ends: "2028-02-01" } }, inOwner.cookies);
       await refused(india.org.id, { ...PAGE, offer: { ...OFFER, ends: "2028-02-02" } }, inOwner.cookies, OWN_WORDS.offer_far);
@@ -252,6 +261,9 @@ d("the business's own words on its website (real Postgres)", () => {
       const changed = { ...PAGE, about: "Words that must not be kept." };
       await refused(gym.org.id, { ...changed, highlights: [...HIGHLIGHTS, blankHighlight] }, owner.cookies, OWN_WORDS.blank);
       await refused(gym.org.id, { ...changed, questions: [blankQuestion] }, owner.cookies, OWN_WORDS.blank);
+      // Enter pressed inside a blank of the answer: still a blank.
+      const splitBlank = { question: "What membership options are available?", answer: "We offer [monthly,\nannual or off-peak] memberships, starting from [price\n]." };
+      await refused(gym.org.id, { ...changed, questions: [splitBlank] }, owner.cookies, OWN_WORDS.blank);
       await refused(gym.org.id, { ...changed, offer: blankOffer }, owner.cookies, OWN_WORDS.blank);
       await refused(gym.org.id, { ...changed, highlights: [{ title: " ", line: "A line with no title" }] }, owner.cookies, OWN_WORDS.needs_title);
       await refused(gym.org.id, { ...changed, questions: [{ question: "Do you have showers?", answer: "  " }] }, owner.cookies, OWN_WORDS.needs_answer);
@@ -267,7 +279,7 @@ d("the business's own words on its website (real Postgres)", () => {
       const after = await staffSees(gym.org.id, owner.cookies);
       expect(after).toEqual(before);
       const seen = await visitorSees(gym.org.slug);
-      for (const blank of ["[location]", "[price]", "[number]"]) expect(seen.body).not.toContain(blank);
+      for (const blank of ["[location]", "[price]", "[number]", "[monthly", "[price\\n]"]) expect(seen.body).not.toContain(blank);
       expect(seen.body).not.toContain("must not be kept");
       moment = null;
     },

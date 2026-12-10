@@ -296,7 +296,7 @@ export const GYM_PAGE_PART_WORDS: Record<GymPagePart, string> = {
   highlights: "Why choose us",
   memberships: "Memberships",
   facilities: "Facilities",
-  faq: "Questions and answers",
+  faq: "FAQ",
   hours: "Opening hours",
 };
 
@@ -388,7 +388,7 @@ export const OWN_WORDS: Record<OwnWordsProblem, string> = {
 };
 
 /** Words in square brackets, left from an idea to fill in. */
-export const hasBlank = (text: string): boolean => /\[[^[\]\n]*\]/.test(text);
+export const hasBlank = (text: string): boolean => /\[[^[\]]*\]/.test(text);
 
 /** One line as it is kept: its spaces tidied. */
 export const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim();

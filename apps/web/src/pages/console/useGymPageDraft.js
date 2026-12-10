@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { orgService, errorStatus, errorText, gymLogoUrl, gymPhotoUrl } from '../../api/orgsApi';
 import { pickProblem, preparePagePhoto } from './gymPagePhotos';
 import { logoProblem, prepareLogo, smallLogoLine } from './gymPageLogo';
@@ -43,6 +43,8 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
   const [draft, setDraft] = useState(pageDraft(null));
   const [loadError, setLoadError] = useState(null);
   const [error, setError] = useState(null);
+  /** Draws the page again: Save, finding a day has turned since it was last drawn, has the bar name the box to put right. */
+  const [, redraw] = useReducer((n) => n + 1, 0);
   const [done, setDone] = useState(null);
   const [busy, setBusy] = useState(false);
   /** Photos being made ready, and why some could not be added. */
@@ -148,7 +150,13 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
   const save = (shown = draft.shown) => saveDraft({ ...draft, shown });
   /** `draft` here is what is saved: the draft, switched as Save, Publish or Take offline asked. */
   const saveDraft = async (draft) => {
-    if (busy || page === null || !pageChanged(draft, page) || Object.keys(draftProblems(draft, page, gymToday(timezone))).length > 0) return;
+    if (busy || page === null || !pageChanged(draft, page)) return;
+    // Read on the business's day as it is now: an offer whose last day passed at midnight, after the page was last drawn,
+    // holds Save, and the bar says which box (the page drawn again).
+    if (Object.keys(draftProblems(draft, page, gymToday(timezone))).length > 0) {
+      redraw();
+      return;
+    }
     setBusy(true);
     setError(null);
     let fresh = page;
