@@ -1,0 +1,221 @@
+// The iPhone motion code's own check (ROADMAP Stage 5 41c), run on GitHub's Mac by the iPhone check
+// (.github/workflows/iphone.yml, "the run's motion on iPhone"): the real ShakeSeconds.swift, CompassMatrix.swift and
+// StepQueue.swift, compiled with the Mac's own Swift, no iPhone and no simulator (which has no motion sensor at all). Not
+// built into the app (only modules/run-motion/ios is).
+//
+//   swiftc -o run-motion-check ios/ShakeSeconds.swift ios/CompassMatrix.swift ios/StepQueue.swift check/ios/main.swift
+//   ./run-motion-check check/motionsense-seconds.json check/compass-holds.json
+//
+// The worst thing first (41c's plan): a runner on an iPhone paused by Auto-pause while running, the run saved shorter than
+// they ran, because an iPhone gives its acceleration in g where Android gives m/s². So real iPhone recordings from outside
+// the code (MotionSense: iPhones in a pocket, tools/iphone-shake-fixture.mjs) must give each second the number 37i's tool
+// gives it, the number Auto-pause's limits were measured in, and a jog and a walk must feel moving, standing and sitting
+// still.
+
+import Foundation
+
+var failed = 0
+
+func check(_ name: String, _ ok: Bool, _ said: String) {
+  print("\(ok ? "PASS" : "FAIL")  \(name)  (\(said))")
+  if !ok { failed += 1 }
+}
+
+func readJSON(_ path: String) -> [String: Any] {
+  guard let data = FileManager.default.contents(atPath: path),
+    let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+  else {
+    print("FAIL  cannot read \(path)")
+    exit(1)
+  }
+  return object
+}
+
+let arguments = CommandLine.arguments
+guard arguments.count == 3 else {
+  print("Name the two fixtures: check/motionsense-seconds.json check/compass-holds.json")
+  exit(1)
+}
+
+// ── The worst thing: real iPhone seconds ──
+
+/// Auto-pause's limits (src/screens/running/autoPause.ts, FEEL_STILL_BELOW and FEEL_MOVING_ABOVE), in m/s²; the app's own
+/// test holds these two numbers to the ones there (test/iphoneRunPieces.test.ts).
+let feelStillBelow = 0.71
+let feelMovingAbove = 2.27
+/// A whole second on the phone's clock, where the readings begin.
+let startMs = 1_765_000_000_000.0
+
+let shakes = readJSON(arguments[1])
+let rate = (shakes["readingsPerSecond"] as? Int) ?? 0
+let clips = (shakes["clips"] as? [[String: Any]]) ?? []
+check("the fixture holds real iPhone seconds", rate == 25 && clips.count == 24, "\(clips.count) clips at \(rate) a second")
+
+var worstGap = 0.0
+for clip in clips {
+  let person = (clip["person"] as? String) ?? "?"
+  let activity = (clip["activity"] as? String) ?? "?"
+  let g = ((clip["g"] as? [NSNumber]) ?? []).map(\.doubleValue)
+  let expected = ((clip["sd"] as? [NSNumber]) ?? []).map(\.doubleValue)
+  var seconds = ShakeSeconds()
+  let readings = g.count / 3
+  for i in 0..<readings {
+    seconds.add(atMs: startMs + Double(i) * 1000 / Double(rate), x: g[i * 3], y: g[i * 3 + 1], z: g[i * 3 + 2])
+  }
+  // The next second's first reading closes the last one, as the phone's next reading does.
+  seconds.add(atMs: startMs + Double(readings) * 1000 / Double(rate), x: 0, y: 0, z: -1)
+  let got = seconds.take()
+  let sds = got.map(\.sd)
+  let gap = zip(sds, expected).map { abs($0 - $1) }.max() ?? .infinity
+  worstGap = max(worstGap, gap)
+  check(
+    "\(person), \(activity): each second's number is 37i's, in m/s²",
+    got.count == expected.count && gap < 1e-9 && got.allSatisfy { $0.n == rate },
+    sds.map { String(format: "%.2f", $0) }.joined(separator: " ")
+  )
+  check(
+    "\(person), \(activity): each second ends on the phone's clock",
+    got.map(\.at) == (1...expected.count).map { startMs + Double($0) * 1000 },
+    "\(got.first.map { $0.at - startMs } ?? -1) ms to the first"
+  )
+  switch activity {
+  case "jogging", "walking":
+    check("\(person), \(activity): every second feels moving, so Auto-pause never stops the run", sds.allSatisfy { $0 > feelMovingAbove }, "lowest \(String(format: "%.2f", sds.min() ?? 0))")
+  default:
+    check("\(person), \(activity): every second feels still", sds.allSatisfy { $0 < feelStillBelow }, "highest \(String(format: "%.2f", sds.max() ?? 0))")
+  }
+}
+print("      the largest gap from 37i's numbers: \(worstGap) m/s²")
+
+// ── The shake's other rules, as Android's ──
+
+var few = ShakeSeconds()
+for i in 0..<9 { few.add(atMs: startMs + Double(i) * 40, x: 0, y: 0, z: -1) }
+few.add(atMs: startMs + 1000, x: 0, y: 0, z: -1)
+check("a second with fewer than ten readings is not known, never still", few.take().isEmpty, "9 readings")
+
+var still = ShakeSeconds()
+for i in 0...25 { still.add(atMs: startMs + Double(i) * 40, x: 0, y: 0, z: -1) }
+let stillSecond = still.take()
+check("a phone lying still reads 0", stillSecond.count == 1 && stillSecond[0].sd < 1e-12, "\(stillSecond.map(\.sd))")
+check("taken once: nothing left", still.take().isEmpty, "after a take")
+
+var long = ShakeSeconds()
+for s in 0...1000 {
+  for i in 0..<12 { long.add(atMs: startMs + Double(s) * 1000 + Double(i) * 80, x: 0, y: 0, z: -1) }
+}
+let kept = long.take()
+check("at most 900 seconds wait, the newest kept", kept.count == 900 && kept.last?.at == startMs + 1000 * 1000, "\(kept.count) kept")
+
+var cleared = ShakeSeconds()
+for i in 0..<30 { cleared.add(atMs: startMs + Double(i) * 40, x: 0.1 * Double(i % 2), y: 0, z: -1) }
+cleared.clear()
+for i in 0...25 { cleared.add(atMs: startMs + 5000 + Double(i) * 40, x: 0, y: 0, z: -1) }
+check("stopped: what was not taken is forgotten", cleared.take().map(\.at) == [startMs + 6000], "after clear")
+
+// ── The compass: an iPhone's two readings give Android's matrix back ──
+
+let holds = (readJSON(arguments[2])["holds"] as? [[String: Any]]) ?? []
+check("the fixture holds the ways a phone is held", holds.count == 9, "\(holds.count) holds")
+/// The earth's field in east, north and up (microtesla): north of the equator it dips down, south of it up.
+let fields: [(String, Double, Double, Double)] = [("north of the equator", 0, 30, -40), ("south of it", 0, 25, 30), ("at it", 0, 40, -1)]
+for hold in holds {
+  let name = (hold["name"] as? String) ?? "?"
+  let r = ((hold["r"] as? [NSNumber]) ?? []).map(\.doubleValue)
+  guard r.count == 9 else {
+    check("\(name): a matrix of nine", false, "\(r.count)")
+    continue
+  }
+  // Apple's gravity, in the phone's axes, points down: minus the up row (a phone face up reads z = -1 g).
+  let gravity = (x: -r[6], y: -r[7], z: -r[8])
+  for (place, e, n, u) in fields {
+    // The phone's axes see the field as the matrix turned back: its columns, weighted.
+    let field = (x: r[0] * e + r[3] * n + r[6] * u, y: r[1] * e + r[4] * n + r[7] * u, z: r[2] * e + r[5] * n + r[8] * u)
+    let got = CompassMatrix.rotation(gravity: gravity, field: field)
+    let gap = got.map { zip($0, r).map { abs($0 - $1) }.max() ?? .infinity } ?? .infinity
+    check("\(name), \(place): Android's matrix", gap < 1e-9, "largest gap \(gap)")
+  }
+}
+check("a phone falling has no way down", CompassMatrix.rotation(gravity: (0, 0, -0.05), field: (0, 30, -40)) == nil, "0.05 g")
+check("a field along gravity gives no way on the ground", CompassMatrix.rotation(gravity: (0, 0, -1), field: (0, 0, -50)) == nil, "straight down")
+check("a reading that is not a number is no reading", CompassMatrix.rotation(gravity: (0, 0, -1), field: (.nan, 30, -40)) == nil, "NaN")
+check(
+  "Apple's calibration on Android's scale",
+  [-1, 0, 1, 2, 7].map { CompassMatrix.status(calibration: $0) } == [0, 1, 2, 3, 3],
+  "uncalibrated, low, medium, high, other"
+)
+let gaps: [(Double, Double, Double?)] = [(10, 8, 2), (1, 359, 2), (359, 1, -2), (90, 90, 0), (-1, 80, nil), (100, -1, nil), (185, 0, -175)]
+for (trueHeading, magnetic, expected) in gaps {
+  let got = CompassMatrix.declination(trueHeading: trueHeading, magneticHeading: magnetic)
+  let ok = expected.map { want in got.map { abs($0 - want) < 1e-9 } ?? false } ?? (got == nil)
+  check("true \(trueHeading) against magnetic \(magnetic): magnetic north \(expected.map { "\($0)" } ?? "not known") east of true", ok, "\(String(describing: got))")
+}
+
+// ── The step queue: Android's own cases (check/StepQueueCheck.kt) ──
+
+func fill(_ queue: inout StepQueue, _ readings: [StepReading]) -> [StepReading] {
+  for r in readings { queue.add(at: r.at, steps: r.steps) }
+  return queue.take()
+}
+
+/// One reading a step at `perMinute`, from `from` ms for `seconds`, the count starting at `total`.
+func walk(_ from: Double, _ seconds: Int, _ total: Double, _ perMinute: Int = 170) -> [StepReading] {
+  let every = 60_000.0 / Double(perMinute)
+  let count = Int(Double(seconds) * 1000 / every)
+  return (1...count).map { StepReading(at: from + Double($0) * every, steps: total + Double($0)) }
+}
+
+func gapsOf(_ kept: [StepReading]) -> [Double] { zip(kept.dropFirst(), kept).map { $0.at - $1.at } }
+
+func inOrder(_ kept: [StepReading]) -> Bool { zip(kept.dropFirst(), kept).allSatisfy { $0.at >= $1.at && $0.steps >= $1.steps } }
+
+func shape(_ name: String, _ readings: [StepReading], _ stands: [Double]) {
+  var queue = StepQueue(most: 900)
+  let kept = fill(&queue, readings)
+  check("\(name): no more than 900 kept", kept.count <= 900, "\(readings.count) readings, \(kept.count) kept")
+  check("\(name): the first reading kept", kept.first == readings.first, "\(String(describing: kept.first))")
+  check("\(name): the last total kept, so every step counts", kept.last == readings.last, "\(String(describing: kept.last))")
+  check("\(name): in order, totals never fall", inOrder(kept), "checked \(kept.count - 1) pairs")
+  let long = gapsOf(kept).filter { $0 >= 10_000 }
+  check("\(name): one gap of ten seconds or more for each stand", long.count == stands.count, "found \(long.map { $0 / 1000 }) s")
+  for (i, stand) in stands.enumerated() {
+    let g = i < long.count ? long[i] : .nan
+    check("\(name): stand \(i + 1) keeps its length (within 2 s)", g >= stand && g <= stand + 2_000, "\(g / 1000) s for \(stand / 1000) s")
+  }
+  let walking = gapsOf(kept).sorted(by: >).dropFirst(stands.count).first ?? 0
+  check("\(name): no new gap of ten seconds while walking", walking < 10_000, String(format: "longest %.2f s", walking / 1000))
+}
+
+var under = StepQueue(most: 900)
+let small = walk(0, 60, 8_000)
+check("under the limit: every reading handed over", fill(&under, small) == small, "\(small.count) readings")
+check("under the limit: empty after a take", under.count == 0, "\(under.count) left")
+
+let a = walk(0, 12 * 60, 8_000)
+let b = walk(a[a.count - 1].at + 120_000, 11 * 60, a[a.count - 1].steps)
+shape("walk, stand, walk", a + b, [120_000])
+
+shape("a stand straight after the first reading", [StepReading(at: 0, steps: 8_000)] + walk(300_000, 15 * 60, 8_000), [300_000])
+
+let p = walk(0, 20 * 60, 8_000, 100)
+let q = walk(p[p.count - 1].at + 60_000, 20 * 60, p[p.count - 1].steps, 100)
+let third = walk(q[q.count - 1].at + 30_000, 20 * 60, q[q.count - 1].steps, 100)
+shape("an hour with two stands", p + q + third, [60_000, 30_000])
+
+var hours = StepQueue(most: 900)
+let fourHours = walk(0, 4 * 3600, 8_000)
+let unlooked = fill(&hours, fourHours)
+check("four hours nobody looked: no more than 900 kept", unlooked.count <= 900, "\(unlooked.count) kept")
+check("four hours nobody looked: the first and the last kept", unlooked.first == fourHours.first && unlooked.last == fourHours.last, "first and last")
+check("four hours nobody looked: in order", inOrder(unlooked), "pairs")
+check(
+  "four hours nobody looked: the gaps grow evenly, none past half a minute",
+  (gapsOf(unlooked).max() ?? 0) < 30_000,
+  String(format: "longest %.2f s", (gapsOf(unlooked).max() ?? 0) / 1000)
+)
+
+let batch = (1...1_000).map { StepReading(at: $0 <= 200 ? 5_000 : 5_000 + Double($0 - 200) * 400, steps: 8_000 + Double($0)) }
+shape("a batch at one moment, then walking", batch, [])
+
+print(failed == 0 ? "All passed." : "\(failed) failed.")
+exit(failed == 0 ? 0 : 1)

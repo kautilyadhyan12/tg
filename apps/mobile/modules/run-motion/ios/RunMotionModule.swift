@@ -1,0 +1,312 @@
+import CoreLocation
+import CoreMotion
+import ExpoModulesCore
+
+// The phone's motion during a run on an iPhone (ROADMAP Stage 5 41c; Android's is in android/, 37i, 37p, 37q-ii-a): the same
+// functions under the same name, handing over the same things, so the app's own code decides on both phones alike: whether
+// the person moves (src/screens/running/autoPause.ts), the way the phone points (compassHeading.ts), and the steps of an
+// indoor run (indoorSteps.ts). The sums are in ShakeSeconds.swift, CompassMatrix.swift and StepQueue.swift, which the Mac
+// checks by themselves (check/ios/main.swift). Read while the app runs: with the screen locked, 41d's.
+
+/// Apple's advice is one motion manager for the whole app: the shake and the compass share it.
+private let motionManager = CMMotionManager()
+
+public class RunMotionModule: Module {
+  public func definition() -> ModuleDefinition {
+    Name("RunMotion")
+
+    /// Start reading the accelerometer: false on a phone with none (Apple's simulator). Started twice, it is one reading.
+    Function("start") { () -> Bool in Shake.shared.start() }
+
+    /// Stop reading it, and forget what was not taken.
+    Function("stop") { Shake.shared.stop() }
+
+    /// The seconds finished since the last take, oldest first: { at, sd, n }.
+    Function("take") { () -> [[String: Any]] in Shake.shared.take() }
+
+    Events("heading")
+
+    /// Start reading the compass while a run's map is on screen: false on a phone with none. Each reading is sent as
+    /// "heading": { r, rotation, declination, accuracy, status }, as Android sends it.
+    Function("compassStart") { () -> Bool in
+      Compass.shared.start { [weak self] said in self?.sendEvent("heading", said) }
+    }
+
+    /// Stop reading the compass.
+    Function("compassStop") { Compass.shared.stop() }
+
+    /// Android works out true north from the place handed here; an iPhone works it out itself (Compass, CLHeading).
+    Function("compassPlace") { (_: Double, _: Double) in }
+
+    /// Whether the phone counts steps at all.
+    Function("stepsCan") { () -> Bool in CMPedometer.isStepCountingAvailable() }
+
+    /// Ask for Motion & Fitness before an indoor run (Android asks for Physical activity in the app's own code): "ok";
+    /// "settings" where the person said no, or may not change it, so only Settings can turn it on; "none" on a phone that
+    /// counts no steps. The iPhone asks once, the first time.
+    AsyncFunction("stepsAsk") { (promise: Promise) in
+      Steps.shared.ask { answer in promise.resolve(answer) }
+    }
+
+    /// Start reading the steps for an indoor run: "ok"; "denied" where Motion & Fitness is not allowed; "none" on a phone
+    /// that counts no steps. Started twice, it is one reading.
+    Function("stepsStart") { () -> String in Steps.shared.start() }
+
+    /// Stop reading them, and forget what was not taken.
+    Function("stepsStop") { Steps.shared.stop() }
+
+    /// The readings since the last take, oldest first: { at, steps }.
+    Function("stepsTake") { () -> [[String: Any]] in Steps.shared.take() }
+
+    OnDestroy {
+      Shake.shared.stop()
+      Compass.shared.stop()
+      Steps.shared.stop()
+    }
+  }
+}
+
+/// The time on the phone's clock (ms since 1970) of a reading Apple times in seconds since the phone was switched on
+/// (CMLogItem.timestamp, on the same clock as ProcessInfo.systemUptime).
+private func clockMs(ofUptime seconds: TimeInterval) -> Double {
+  (Date().timeIntervalSince1970 - (ProcessInfo.processInfo.systemUptime - seconds)) * 1000
+}
+
+private func readingQueue(_ name: String) -> OperationQueue {
+  let queue = OperationQueue()
+  queue.name = name
+  queue.maxConcurrentOperationCount = 1
+  queue.qualityOfService = .utility
+  return queue
+}
+
+/// The accelerometer, 25 readings a second, each second's shake kept for the app to take (37i's, on Android).
+private final class Shake {
+  static let shared = Shake()
+  private let lock = NSLock()
+  private var seconds = ShakeSeconds()
+  private var reading = false
+
+  func start() -> Bool {
+    lock.lock()
+    defer { lock.unlock() }
+    if reading { return true }
+    guard motionManager.isAccelerometerAvailable else { return false }
+    motionManager.accelerometerUpdateInterval = 1.0 / 25
+    motionManager.startAccelerometerUpdates(to: readingQueue("run-motion")) { [weak self] data, _ in
+      guard let self, let data else { return }
+      let at = clockMs(ofUptime: data.timestamp)
+      self.lock.lock()
+      defer { self.lock.unlock() }
+      // A reading already on its way when the run stopped is no run's.
+      guard self.reading else { return }
+      self.seconds.add(atMs: at, x: data.acceleration.x, y: data.acceleration.y, z: data.acceleration.z)
+    }
+    reading = true
+    return true
+  }
+
+  func stop() {
+    lock.lock()
+    defer { lock.unlock() }
+    if reading { motionManager.stopAccelerometerUpdates() }
+    reading = false
+    seconds.clear()
+  }
+
+  func take() -> [[String: Any]] {
+    lock.lock()
+    defer { lock.unlock() }
+    return seconds.take().map { ["at": $0.at, "sd": $0.sd, "n": $0.n] }
+  }
+}
+
+/// The compass for the beam on a run's map (37p's, on Android): about 20 readings a second while the map is on screen, as
+/// Android's rotation matrix (CompassMatrix), and how far magnetic north lies from true north where the person is, from the
+/// iPhone's own two headings. Nothing is kept.
+private final class Compass: NSObject, CLLocationManagerDelegate {
+  static let shared = Compass()
+  /// Never handed over more often than this, however the readings come.
+  private static let leastSeconds = 0.045
+  private let lock = NSLock()
+  private var send: (([String: Any]) -> Void)?
+  private var reading = false
+  private var lastAt = -Double.infinity
+  private var declination = 0.0
+  /// Made and let go on the main thread, where Core Location answers it.
+  private var headings: CLLocationManager?
+
+  func start(_ onReading: @escaping ([String: Any]) -> Void) -> Bool {
+    lock.lock()
+    defer { lock.unlock() }
+    send = onReading
+    if reading { return true }
+    guard motionManager.isDeviceMotionAvailable,
+      CMMotionManager.availableAttitudeReferenceFrames().contains(.xMagneticNorthZVertical)
+    else { return false }
+    motionManager.deviceMotionUpdateInterval = 1.0 / 20
+    // The magnetic frame, so the field it hands over is calibrated (an arbitrary frame reads none).
+    motionManager.startDeviceMotionUpdates(using: .xMagneticNorthZVertical, to: readingQueue("run-compass")) { [weak self] motion, _ in
+      if let self, let motion { self.read(motion) }
+    }
+    reading = true
+    DispatchQueue.main.async { self.startHeadings() }
+    return true
+  }
+
+  func stop() {
+    lock.lock()
+    if reading { motionManager.stopDeviceMotionUpdates() }
+    reading = false
+    send = nil
+    lastAt = -Double.infinity
+    lock.unlock()
+    DispatchQueue.main.async { self.stopHeadings() }
+  }
+
+  private func read(_ motion: CMDeviceMotion) {
+    let now = ProcessInfo.processInfo.systemUptime
+    let gravity = motion.gravity
+    let field = motion.magneticField
+    lock.lock()
+    // A reading already on its way when the map closed is nobody's.
+    guard reading, let send, now - lastAt >= Compass.leastSeconds,
+      let r = CompassMatrix.rotation(gravity: (gravity.x, gravity.y, gravity.z), field: (field.field.x, field.field.y, field.field.z))
+    else {
+      lock.unlock()
+      return
+    }
+    lastAt = now
+    let said: [String: Any] = [
+      // The app runs upright on an iPhone, its natural way up.
+      "r": r, "rotation": 0, "declination": declination,
+      // No estimate of the error in degrees on an iPhone: the app reads the calibration instead.
+      "accuracy": -1.0, "status": CompassMatrix.status(calibration: Int(field.accuracy.rawValue)),
+    ]
+    lock.unlock()
+    send(said)
+  }
+
+  private func startHeadings() {
+    guard headings == nil, CLLocationManager.headingAvailable() else { return }
+    lock.lock()
+    let on = reading
+    lock.unlock()
+    guard on else { return }
+    let manager = CLLocationManager()
+    manager.delegate = self
+    // The gap to true north changes with the place, not the turn: a reading each few degrees is plenty.
+    manager.headingFilter = 5
+    manager.startUpdatingHeading()
+    headings = manager
+  }
+
+  private func stopHeadings() {
+    lock.lock()
+    let on = reading
+    lock.unlock()
+    // Started again before this ran: the map is back.
+    guard !on else { return }
+    headings?.stopUpdatingHeading()
+    headings?.delegate = nil
+    headings = nil
+  }
+
+  func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
+    guard let gap = CompassMatrix.declination(trueHeading: newHeading.trueHeading, magneticHeading: newHeading.magneticHeading) else { return }
+    lock.lock()
+    declination = gap
+    lock.unlock()
+  }
+
+  /// Apple's own calibration screen is never put over the run.
+  func locationManagerShouldDisplayHeadingCalibration(_ manager: CLLocationManager) -> Bool { false }
+}
+
+/// The steps of an indoor run (37q-ii-a's, on Android). An iPhone's step count (CMPedometer) is asked for each second, from
+/// the start of the day the reading began, so its totals behave as Android's counter's: they only rise, and the steps taken
+/// while the app was closed are in the next one. A reading is kept only when the total has changed, as Android's counter
+/// hands one over only at a step. How soon an iPhone's count catches up with a step is not known before a real iPhone.
+private final class Steps {
+  static let shared = Steps()
+  private static let lookEvery = DispatchTimeInterval.seconds(1)
+  private static let mostWaiting = 900
+  private let pedometer = CMPedometer()
+  private let lock = NSLock()
+  private var waiting = StepQueue(most: Steps.mostWaiting)
+  private var timer: DispatchSourceTimer?
+  /// Where this reading's totals count from; a new one for each start, so an answer from an older one is let go.
+  private var from: Date?
+  private var lastTotal: Double?
+  private var lastAt = -Double.infinity
+
+  func ask(_ answer: @escaping (String) -> Void) {
+    guard CMPedometer.isStepCountingAvailable() else { return answer("none") }
+    switch CMPedometer.authorizationStatus() {
+    case .authorized:
+      answer("ok")
+    case .denied, .restricted:
+      answer("settings")
+    default:
+      // Not yet asked: the first look at the steps brings the iPhone's own question, and answers once it is answered.
+      let now = Date()
+      pedometer.queryPedometerData(from: now.addingTimeInterval(-60), to: now) { _, _ in
+        answer(CMPedometer.authorizationStatus() == .authorized ? "ok" : "settings")
+      }
+    }
+  }
+
+  func start() -> String {
+    lock.lock()
+    defer { lock.unlock() }
+    if timer != nil { return "ok" }
+    guard CMPedometer.isStepCountingAvailable() else { return "none" }
+    switch CMPedometer.authorizationStatus() {
+    case .denied, .restricted:
+      return "denied"
+    default:
+      break
+    }
+    let start = Calendar.current.startOfDay(for: Date())
+    from = start
+    lastTotal = nil
+    lastAt = -Double.infinity
+    let look = DispatchSource.makeTimerSource(queue: DispatchQueue.global(qos: .utility))
+    look.schedule(deadline: .now(), repeating: Steps.lookEvery)
+    look.setEventHandler { [weak self] in self?.look(from: start) }
+    look.resume()
+    timer = look
+    return "ok"
+  }
+
+  func stop() {
+    lock.lock()
+    defer { lock.unlock() }
+    timer?.cancel()
+    timer = nil
+    from = nil
+    waiting.clear()
+  }
+
+  func take() -> [[String: Any]] {
+    lock.lock()
+    defer { lock.unlock() }
+    return waiting.take().map { ["at": $0.at, "steps": $0.steps] }
+  }
+
+  private func look(from start: Date) {
+    pedometer.queryPedometerData(from: start, to: Date()) { [weak self] data, error in
+      guard let self, let data, error == nil else { return }
+      let total = data.numberOfSteps.doubleValue
+      let at = data.endDate.timeIntervalSince1970 * 1000
+      guard total.isFinite, total >= 0, at.isFinite else { return }
+      self.lock.lock()
+      defer { self.lock.unlock() }
+      // Stopped or started again since it was asked; or an answer older than one already kept.
+      guard self.from == start, at > self.lastAt, total != self.lastTotal else { return }
+      self.lastAt = at
+      self.lastTotal = total
+      self.waiting.add(at: at, steps: total)
+    }
+  }
+}
