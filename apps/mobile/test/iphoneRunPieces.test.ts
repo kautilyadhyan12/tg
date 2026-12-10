@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { headingOf } from "../src/screens/running/compassHeading";
 import { FEEL_MOVING_ABOVE, FEEL_STILL_BELOW } from "../src/screens/running/autoPause";
+import { tallyStep, type StepTally } from "../src/screens/running/indoorSteps";
 
 const here = join(__dirname, "..");
 const read = (path: string): string => readFileSync(join(here, path), "utf8");
@@ -90,9 +91,10 @@ describe("every function the app calls is in both phones' code", () => {
     const ios = read(piece.ios);
     const android = read(piece.android);
     for (const name of names) {
-      expect(ios, `${name} on an iPhone`).toMatch(new RegExp(`Function\\("${name}"\\)`));
+      // A definition's own line, never a name in a comment (round one).
+      expect(ios, `${name} on an iPhone`).toMatch(new RegExp(`^\\s*(Async)?Function\\("${name}"\\)`, "m"));
       // The question for Motion & Fitness is an iPhone's alone: Android asks in the app's own code.
-      if (name !== "stepsAsk") expect(android, `${name} on Android`).toMatch(new RegExp(`Function\\("${name}"\\)`));
+      if (name !== "stepsAsk") expect(android, `${name} on Android`).toMatch(new RegExp(`^\\s*(Async)?Function\\("${name}"\\)`, "m"));
     }
   });
 
@@ -119,6 +121,39 @@ describe("every function the app calls is in both phones' code", () => {
     expect(voice).toBeGreaterThan(motion);
     expect(build).toBeGreaterThan(voice);
     expect(workflow).toContain('"$RUNNER_TEMP/run-motion-check" check/motionsense-seconds.json check/compass-holds.json');
+    expect(workflow).toContain("ios/StepTotals.swift check/ios/main.swift");
     expect(workflow).toContain('"$RUNNER_TEMP/run-voice-check"');
+  });
+});
+
+describe("an iPhone's step answers (round one's H1)", () => {
+  /** The run's steps the app's own tallyStep makes of the totals one listener hands over. */
+  const runSteps = (totals: number[]): number =>
+    totals.reduce<StepTally>((tally, raw, i) => tallyStep(tally, raw, i === 0), { raw: null, steps: 0 }).steps;
+
+  it("one answer of 0 among a treadmill start's would make the day's 9,000 steps the run's: why the iPhone lets a fall go", () => {
+    expect(runSteps([9_000, 9_010, 9_020, 0, 9_030])).toBe(9_050);
+    // What StepTotals keeps of the same answers (the Mac's check: "a total that falls once is let go").
+    expect(runSteps([9_000, 9_010, 9_020, 9_030])).toBe(30);
+    expect(read("modules/run-motion/check/ios/main.swift")).toContain("(4_000, 0), (5_000, 9_030)], &day) == [9_000, 9_010, 9_020, 9_030]");
+  });
+
+  it("the module hands the app only what StepTotals keeps, each listener's answers by its own number", () => {
+    const module = read("modules/run-motion/ios/RunMotionModule.swift");
+    expect(module).toContain("if self.totals.keep(at: at, total: total, asked: listener) { self.waiting.add(at: at, steps: total) }");
+    expect(module.match(/waiting\.add\(/g)).toHaveLength(1);
+    expect(module.match(/totals\.restart\(\)/g)).toHaveLength(2);
+  });
+});
+
+describe("true north on an iPhone (round one's H2)", () => {
+  it("the compass's manager also reads where the phone is, and lets it go with the map", () => {
+    const module = read("modules/run-motion/ios/RunMotionModule.swift");
+    const start = module.slice(module.indexOf("private func startHeadings()"), module.indexOf("private func stopHeadings()"));
+    const stop = module.slice(module.indexOf("private func stopHeadings()"), module.indexOf("func locationManager("));
+    expect(start).toContain("manager.startUpdatingHeading()");
+    expect(start).toContain("manager.startUpdatingLocation()");
+    expect(stop).toContain("headings?.stopUpdatingHeading()");
+    expect(stop).toContain("headings?.stopUpdatingLocation()");
   });
 });

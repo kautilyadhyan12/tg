@@ -118,7 +118,7 @@ jobs:
         working-directory: apps/mobile/modules/run-motion
         run: |
           swiftc -o "$RUNNER_TEMP/run-motion-check" ios/ShakeSeconds.swift ios/CompassMatrix.swift ios/StepQueue.swift \
-            check/ios/main.swift
+            ios/StepTotals.swift check/ios/main.swift
           "$RUNNER_TEMP/run-motion-check" check/motionsense-seconds.json check/compass-holds.json
 
       # The run's voice on an iPhone (41c): a Western English voice, never a novelty one (modules/run-voice/check/ios).

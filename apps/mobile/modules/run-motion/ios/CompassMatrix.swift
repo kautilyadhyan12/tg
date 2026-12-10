@@ -6,7 +6,10 @@ import Foundation
 /// right edge, y to the top, z out of the screen): the pull of gravity (CMDeviceMotion.gravity, in g) and the earth's
 /// magnetic field (CMDeviceMotion.magneticField, in microtesla), with Android's own sums (SensorManager.getRotationMatrix).
 /// Apple's gravity points down, where Android's accelerometer reads up (a phone lying face up: Apple z = -1 g, Android
-/// z = +9.81 m/s²), so it is turned over first. Plain Swift with no iPhone in it, so the Mac checks it with no simulator.
+/// z = +9.81 m/s²), so it is turned over first. From outside this code: Expo's own motion module reports Apple's
+/// `(userAcceleration + gravity) × g` on an iPhone and, to match it, Android's `accelerometer − 2 × gravity`, Android's
+/// gravity pointing up (expo/expo, packages/expo-sensors, DeviceMotionModule.swift and .kt, read 2026-12-10); a real iPhone
+/// lying face up confirms it at the sitting. Plain Swift with no iPhone in it, so the Mac checks it with no simulator.
 enum CompassMatrix {
   /// Under this much pull (in m/s², squared) the phone is falling and has no way down: Android's own limit.
   static let freeFallSquared = 0.01 * 9.80665 * 9.80665

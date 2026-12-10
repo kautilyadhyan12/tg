@@ -1,9 +1,10 @@
 // The iPhone motion code's own check (ROADMAP Stage 5 41c), run on GitHub's Mac by the iPhone check
-// (.github/workflows/iphone.yml, "the run's motion on iPhone"): the real ShakeSeconds.swift, CompassMatrix.swift and
-// StepQueue.swift, compiled with the Mac's own Swift, no iPhone and no simulator (which has no motion sensor at all). Not
-// built into the app (only modules/run-motion/ios is).
+// (.github/workflows/iphone.yml, "the run's motion on iPhone"): the real ShakeSeconds.swift, CompassMatrix.swift,
+// StepTotals.swift and StepQueue.swift, compiled with the Mac's own Swift, no iPhone and no simulator (which has no motion
+// sensor at all). Not built into the app (only modules/run-motion/ios is).
 //
-//   swiftc -o run-motion-check ios/ShakeSeconds.swift ios/CompassMatrix.swift ios/StepQueue.swift check/ios/main.swift
+//   swiftc -o run-motion-check ios/ShakeSeconds.swift ios/CompassMatrix.swift ios/StepQueue.swift ios/StepTotals.swift \
+//     check/ios/main.swift
 //   ./run-motion-check check/motionsense-seconds.json check/compass-holds.json
 //
 // The worst thing first (41c's plan): a runner on an iPhone paused by Auto-pause while running, the run saved shorter than
@@ -150,6 +151,45 @@ for (trueHeading, magnetic, expected) in gaps {
   let ok = expected.map { want in got.map { abs($0 - want) < 1e-9 } ?? false } ?? (got == nil)
   check("true \(trueHeading) against magnetic \(magnetic): magnetic north \(expected.map { "\($0)" } ?? "not known") east of true", ok, "\(String(describing: got))")
 }
+
+// ── Which step answers reach the app (StepTotals; round one's H1 and L1) ──
+
+/// The totals that reach the app of a listener's answers, each answer (ms, total) asked by `asked` (this listener by default).
+func reaching(_ answers: [(Double, Double)], _ totals: inout StepTotals, asked: Int? = nil) -> [Double] {
+  let listener = asked ?? totals.listener
+  return answers.filter { totals.keep(at: $0.0, total: $0.1, asked: listener) }.map(\.1)
+}
+
+var day = StepTotals()
+_ = day.restart()
+// Round one's trace: one answer of 0 among a treadmill start's. Kept, the app would read a phone switched off and on and
+// make the day's 9,000 steps the run's (test/iphoneRunPieces.test.ts runs the app's own tallyStep over both).
+check(
+  "a total that falls once is let go: the run keeps its 30 steps, never the day's 9,000",
+  reaching([(1_000, 9_000), (2_000, 9_010), (3_000, 9_020), (4_000, 0), (5_000, 9_030)], &day) == [9_000, 9_010, 9_020, 9_030],
+  "9,000, 9,010, 9,020, 0, 9,030"
+)
+var same = StepTotals()
+_ = same.restart()
+check("the same total again is no step", reaching([(1_000, 500), (2_000, 500), (3_000, 501)], &same) == [500, 501], "500, 500, 501")
+var late = StepTotals()
+_ = late.restart()
+check("an answer older than one kept is let go", reaching([(2_000, 500), (1_500, 510), (3_000, 520)], &late) == [500, 520], "out of order")
+var first = StepTotals()
+_ = first.restart()
+check("a listener's first answer is kept whatever it is: where the run's steps begin", reaching([(1_000, 12_345)], &first) == [12_345], "12,345")
+var bad = StepTotals()
+_ = bad.restart()
+check("an answer that is not a number, or below nothing, is let go", reaching([(1_000, .nan), (2_000, -3), (.infinity, 5), (3_000, 7)], &bad) == [7], "NaN, -3, no time")
+var again = StepTotals()
+let old = again.restart()
+_ = reaching([(1_000, 9_000)], &again)
+_ = again.restart()
+check(
+  "Finish, then a new indoor Start the same day: the old listener's late answer is let go, the new one's first is kept",
+  reaching([(2_000, 9_050)], &again, asked: old).isEmpty && reaching([(2_500, 9_060)], &again) == [9_060],
+  "listener \(old) then \(again.listener)"
+)
 
 // ── The step queue: Android's own cases (check/StepQueueCheck.kt) ──
 

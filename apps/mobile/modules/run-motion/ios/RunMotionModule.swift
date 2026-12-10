@@ -198,6 +198,14 @@ private final class Compass: NSObject, CLLocationManagerDelegate {
     // The gap to true north changes with the place, not the turn: a reading each few degrees is plenty.
     manager.headingFilter = 5
     manager.startUpdatingHeading()
+    // Apple gives true north only to a manager that also reads where the phone is (CLHeading.trueHeading; round one's
+    // H2): the place to within kilometres, from Wi-Fi and the phone network, is enough for it. A run's map has the
+    // location already allowed; without it the beam keeps magnetic north.
+    if manager.authorizationStatus == .authorizedWhenInUse || manager.authorizationStatus == .authorizedAlways {
+      manager.desiredAccuracy = kCLLocationAccuracyThreeKilometers
+      manager.distanceFilter = 1000
+      manager.startUpdatingLocation()
+    }
     headings = manager
   }
 
@@ -208,6 +216,7 @@ private final class Compass: NSObject, CLLocationManagerDelegate {
     // Started again before this ran: the map is back.
     guard !on else { return }
     headings?.stopUpdatingHeading()
+    headings?.stopUpdatingLocation()
     headings?.delegate = nil
     headings = nil
   }
@@ -224,9 +233,9 @@ private final class Compass: NSObject, CLLocationManagerDelegate {
 }
 
 /// The steps of an indoor run (37q-ii-a's, on Android). An iPhone's step count (CMPedometer) is asked for each second, from
-/// the start of the day the reading began, so its totals behave as Android's counter's: they only rise, and the steps taken
-/// while the app was closed are in the next one. A reading is kept only when the total has changed, as Android's counter
-/// hands one over only at a step. How soon an iPhone's count catches up with a step is not known before a real iPhone.
+/// the start of the day the reading began, so its totals behave as Android's counter's, and the steps taken while the app
+/// was closed are in the next one. Only a higher total reaches the app, as Android's counter hands one over only at a step
+/// (StepTotals). How soon an iPhone's count catches up with a step is not known before a real iPhone.
 private final class Steps {
   static let shared = Steps()
   private static let lookEvery = DispatchTimeInterval.seconds(1)
@@ -235,10 +244,7 @@ private final class Steps {
   private let lock = NSLock()
   private var waiting = StepQueue(most: Steps.mostWaiting)
   private var timer: DispatchSourceTimer?
-  /// Where this reading's totals count from; a new one for each start, so an answer from an older one is let go.
-  private var from: Date?
-  private var lastTotal: Double?
-  private var lastAt = -Double.infinity
+  private var totals = StepTotals()
 
   func ask(_ answer: @escaping (String) -> Void) {
     guard CMPedometer.isStepCountingAvailable() else { return answer("none") }
@@ -268,12 +274,10 @@ private final class Steps {
       break
     }
     let start = Calendar.current.startOfDay(for: Date())
-    from = start
-    lastTotal = nil
-    lastAt = -Double.infinity
+    let listener = totals.restart()
     let look = DispatchSource.makeTimerSource(queue: DispatchQueue.global(qos: .utility))
     look.schedule(deadline: .now(), repeating: Steps.lookEvery)
-    look.setEventHandler { [weak self] in self?.look(from: start) }
+    look.setEventHandler { [weak self] in self?.look(from: start, listener: listener) }
     look.resume()
     timer = look
     return "ok"
@@ -284,7 +288,7 @@ private final class Steps {
     defer { lock.unlock() }
     timer?.cancel()
     timer = nil
-    from = nil
+    _ = totals.restart()
     waiting.clear()
   }
 
@@ -294,19 +298,14 @@ private final class Steps {
     return waiting.take().map { ["at": $0.at, "steps": $0.steps] }
   }
 
-  private func look(from start: Date) {
+  private func look(from start: Date, listener: Int) {
     pedometer.queryPedometerData(from: start, to: Date()) { [weak self] data, error in
       guard let self, let data, error == nil else { return }
       let total = data.numberOfSteps.doubleValue
       let at = data.endDate.timeIntervalSince1970 * 1000
-      guard total.isFinite, total >= 0, at.isFinite else { return }
       self.lock.lock()
       defer { self.lock.unlock() }
-      // Stopped or started again since it was asked; or an answer older than one already kept.
-      guard self.from == start, at > self.lastAt, total != self.lastTotal else { return }
-      self.lastAt = at
-      self.lastTotal = total
-      self.waiting.add(at: at, steps: total)
+      if self.totals.keep(at: at, total: total, asked: listener) { self.waiting.add(at: at, steps: total) }
     }
   }
 }

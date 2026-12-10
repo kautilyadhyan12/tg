@@ -1,5 +1,5 @@
 {
- "about": "Ways of holding a phone (ROADMAP Stage 5 41c), each as Android's rotation matrix, row by row: the phone's x (to its right edge), y (to its top) and z (out of its screen) in east, north and up. Read by modules/run-motion/check/ios/main.swift (an iPhone's gravity and field for each hold must give the same matrix back) and by test/iphoneCompass.test.ts (the beam's way for each matrix, in degrees clockwise from true north).",
+ "about": "Ways of holding a phone (ROADMAP Stage 5 41c), each as Android's rotation matrix, row by row: the phone's x (to its right edge), y (to its top) and z (out of its screen) in east, north and up. Read by modules/run-motion/check/ios/main.swift (an iPhone's gravity and field for each hold must give the same matrix back) and by test/iphoneRunPieces.test.ts (the beam's way for each matrix, in degrees clockwise from true north).",
  "holds": [
   {
    "name": "flat, face up, its top to the north",

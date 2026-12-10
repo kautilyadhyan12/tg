@@ -369,6 +369,29 @@ describe("Motion & Fitness, asked at an indoor Start on an iPhone (41c)", () => 
     expect(motion.steps.starts).toBe(0);
   });
 
+  it("the question itself failing never stops Start: the run starts, and the steps are read if they are allowed", async () => {
+    motion.steps.ask = "fails";
+    const s = runServer();
+    await openRunning(s);
+    await pickIndoor();
+    await startIndoor();
+    expect(motion.steps.asked).toBe(1);
+    expect(going().indoor?.stepsOff).toBe(false);
+  });
+
+  it("the question failing on an iPhone where Motion & Fitness is off: the run goes on, its Steps read Off", async () => {
+    motion.steps.ask = "fails";
+    motion.steps.answer = "denied";
+    const s = runServer();
+    await openRunning(s);
+    await pickIndoor();
+    await startIndoor();
+    await waitFor(() => {
+      expect(going().indoor?.stepsOff).toBe(true);
+    });
+    expect(await screen.findByText("Off")).toBeTruthy();
+  });
+
   it("an iPhone that counts no steps (Apple's simulator) says so before it asks anything", async () => {
     motion.steps.can = false;
     const s = runServer();
