@@ -1041,7 +1041,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
         - 54l-i. [x] **Deadlifts and the Romanian deadlifts** — merged 2026-12-10 (PR #784).
         - 54l-ii. [x] **The good morning and the 45-degree hip extension** — merged 2026-12-11 (PR #791).
     - 54m. **The elbow alone** (exercise folder 2)**:**
-        - 54m-i. [ ] **Curls** (8): barbell, EZ-bar, seated and incline dumbbell, and the four preacher curls, tried as one movement.
+        - 54m-i. [x] **Curls** — merged 2026-12-11 (PR #792).
         - 54m-i-b. [ ] **The curls' elbows correction**: "Keep your elbows at your sides." on the four curls without a pad (Kd, 2026-12-11).
         - 54m-ii. [ ] **Triceps extensions** (3): dumbbell overhead, incline dumbbell, lying EZ-bar.
     - 54n. **Pressing from a bench** (exercise folder 2)**:**
