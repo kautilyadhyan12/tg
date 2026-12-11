@@ -994,9 +994,10 @@ describe("Filters and Find by muscle (63b)", () => {
     expect(screen.getByRole("checkbox", { name: "Intermediate, 2 exercises" })).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "No equipment, 2 exercises" })).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "Barbell, 1 exercise" })).toBeTruthy();
-    expect(screen.getByRole("checkbox", { name: "Live form check, 1 exercise" })).toBeTruthy();
-    // 54m-i: the barbell curl is counted by the camera, its form not checked yet.
-    expect(screen.getByRole("checkbox", { name: "Automatic rep counts, 1 exercise" })).toBeTruthy();
+    // Since 54m-i-b the barbell curl's form is checked too (its elbows drifting forward), so no exercise of these is counted
+    // by the camera alone, and that choice is not offered.
+    expect(screen.getByRole("checkbox", { name: "Live form check, 2 exercises" })).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: /^Automatic rep counts/ })).toBeNull();
     expect(screen.getByRole("checkbox", { name: "Manual tracking, 1 exercise" })).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "Strength, 3 exercises" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Show 3 exercises" })).toBeTruthy();

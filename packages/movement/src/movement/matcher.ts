@@ -610,6 +610,10 @@ interface Standing {
   readonly reads: Readonly<Record<string, number | null>>;
   /** Each checked mistake's reading while standing ready, the middle of the moment; null where not seen. */
   readonly form: readonly (number | null)[];
+  /** How much of the body's line from left to right the picture showed in the frames that gave each reading of `form`
+   *  (form.ts `turnOf`), the middle of them; null where not seen: a lean read side on against standing is shown short of
+   *  itself at the standing's own turn too (54m-i-b). */
+  readonly formTurn: readonly (number | null)[];
   /** Which way the person faced the phone, the middle of the moment (`facing.ts`); null where not known. */
   readonly facing: number | null;
   /** For each height a share of the drive is read against (`Movement` "share"), how far apart it stood, either way, the middle
@@ -1417,10 +1421,12 @@ export class MovementMatcher {
     });
     const drive = median(drives) ?? 0;
     const size = median(frames.map((f) => f.size ?? 0)) ?? 0;
-    const form = this.mistakes.map((m) => median(frames.flatMap((f) => {
+    const formSeen = this.mistakes.map((m) => frames.flatMap((f) => {
       const v = mistakeReading(m, f.measured);
-      return v === null ? [] : [v];
-    })));
+      return v === null ? [] : [{ v, turn: turnOf(f.measured) }];
+    }));
+    const form = formSeen.map((seen) => median(seen.map((x) => x.v)));
+    const formTurn = formSeen.map((seen) => (seen.some((x) => x.turn === null) ? null : median(seen.flatMap((x) => (x.turn === null ? [] : [x.turn])))));
     const facing = facingMiddle(frames.flatMap((f) => (f.facing === null ? [] : [f.facing])));
     const apart = new Map<string, number>();
     for (const rule of this.movement.rules) {
@@ -1432,7 +1438,7 @@ export class MovementMatcher {
       }));
       if (m !== null) apart.set(of, m);
     }
-    const partial: Standing = { t: last?.t ?? 0, drive, size, heights, feet, reads: {}, form, facing, apart };
+    const partial: Standing = { t: last?.t ?? 0, drive, size, heights, feet, reads: {}, form, formTurn, facing, apart };
     const reads: Record<string, number | null> = {};
     for (const rule of this.movement.rules) {
       reads[rule.name] = ["drop", "rise", "change", "lift", "travel", "spread", "outward", "time", "share"].includes(rule.read.kind) ? 0 : median(frames.flatMap((f) => {
@@ -1884,9 +1890,9 @@ export class MovementMatcher {
   }
 
   /** One checked mistake in a rep: read at the top, from the rep's own top (`Rep.top`); otherwise against where the person
-   *  stood ready (`Standing.form`). */
+   *  stood ready (`Standing.form`), at the turn they stood at (`Standing.formTurn`). */
   private judgeOne(m: CheckedMistake, k: number, frames: readonly Sample[], rep: Rep, longest: number): FormCheck {
-    if (m.at !== "top") return formOf(m, k, frames, rep.standing.form[k] ?? null, this.limits.bottomBand, longest);
+    if (m.at !== "top") return formOf(m, k, frames, rep.standing.form[k] ?? null, this.limits.bottomBand, longest, rep.standing.formTurn[k] ?? null);
     const top = rep.top[k] ?? null;
     return formOf(m, k, frames, top?.reading ?? null, this.limits.bottomBand, longest, top?.turn ?? null);
   }

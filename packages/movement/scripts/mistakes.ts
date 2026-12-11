@@ -9,7 +9,10 @@
 // What each drawing does, in words Kd can read:
 //   - leaning further forward: everything above the hips (the trunk, the head and the arms) turned forward about the
 //     hips by the angle given, the way the person faces;
-//   - knees caving in: each knee carried towards the other by the distance given, the feet where they were.
+//   - knees caving in: each knee carried towards the other by the distance given, the feet where they were;
+//   - the elbows drifting forward (54m-i-b): each upper arm, with its forearm and hand, turned forward about its shoulder by
+//     the angle given, the way the hand lies; it grows with that elbow's bend (`curlOf`), none with the arm straight, all of
+//     it curled, so a curl's upper arm swings forward as it curls up and comes back as it is lowered.
 import type { ExerciseCamera, Movement, MovementFrame, SeenPerson } from "@app/shared";
 import type { Video } from "./bodyCheck.js";
 import { LEAD_IN, runMovement } from "./movementCheck.js";
@@ -79,10 +82,11 @@ function turnedAbout(p: readonly number[], about: readonly number[], axis: reado
   return plus(about, turned);
 }
 
-/** The frames with each body moved by `move` in 3D (its world points and how far through its bend it is; "down" in
- *  the same axes) and on the picture by how far each moved point's 3D place moves there. A frame with no 3D points, or
- *  not placed, is left as it was. Only the person the model follows is moved. */
-export function drawn(frames: Frames, move: (world: World, bend: number, down: V3, t: number) => World): MovementFrame[] {
+/** The frames with each body moved by `move` in 3D (its world points and how far through its bend it is, `bendBy`, the
+ *  knees' unless said; "down" in the same axes) and on the picture by how far each moved point's 3D place moves there. A
+ *  frame with no 3D points, or not placed, or not bent at all, is left as it was. Only the person the model follows is
+ *  moved. */
+export function drawn(frames: Frames, move: (world: World, bend: number, down: V3, t: number) => World, bendBy: (world: World) => number = bendOf): MovementFrame[] {
   const first = frames[0];
   if (first === undefined) return [];
   const focal = focalOf(first.aspect);
@@ -91,7 +95,7 @@ export function drawn(frames: Frames, move: (world: World, bend: number, down: V
     const p = f.people[0];
     const q = placed[k] ?? null;
     if (p === undefined || p.world === null || q === null) return f;
-    const bend = bendOf(p.world);
+    const bend = bendBy(p.world);
     if (bend === 0) return f;
     const down: V3 = f.down === null ? [0, 1, 0] : [f.down[0], f.down[1], f.down[2]];
     const world = move(p.world, bend, down, f.t);
@@ -145,6 +149,67 @@ export function kneesIn(metres: Size) {
         return [w[0], w[1], w[2]];
       });
     });
+}
+
+const SHOULDER = [11, 12] as const;
+const ELBOW = [13, 14] as const;
+/** Each arm's wrist and hand points (wrist, little finger, first finger, thumb), carried with the forearm. */
+const HAND = [
+  [15, 17, 19, 21],
+  [16, 18, 20, 22],
+] as const;
+/** An elbow straight at this (degrees, in 3D) or more, the elbows' drawing adds nothing; bent to `CURLED` or less, all of
+ *  it: Kd's curlers hang at 160 to 175 and curl to 40 to 70. */
+const ARM_STRAIGHT = 160;
+const CURLED = 70;
+
+/** How far through its curl each arm is, 0 to 1, from that elbow's angle in 3D; 0 where the arm is not seen. */
+export function curlOf(world: World): [number, number] {
+  const of = (s: 0 | 1): number => {
+    const sh = world[SHOULDER[s]];
+    const el = world[ELBOW[s]];
+    const wr = world[HAND[s][0]];
+    return sh === undefined || el === undefined || wr === undefined ? 0 : Math.min(1, Math.max(0, (ARM_STRAIGHT - angle(sh, el, wr)) / (ARM_STRAIGHT - CURLED)));
+  };
+  return [of(0), of(1)];
+}
+
+/** Each elbow drifting forward by `degrees` with that arm curled up (`curlOf`): the upper arm, forearm and hand turned
+ *  about the shoulder, about the line through both shoulders, the way that carries the elbow towards where the hand
+ *  lies in front of it. */
+export function elbowsForward(degrees: Size) {
+  return (frames: Frames): MovementFrame[] =>
+    drawn(
+      frames,
+      (world, _bend, down, t) => {
+        const ls = world[SHOULDER[0]];
+        const rs = world[SHOULDER[1]];
+        if (ls === undefined || rs === undefined) return world;
+        const axis = unit(minus(rs, ls));
+        if (axis === null) return world;
+        const ahead = unit(cross(axis, down));
+        if (ahead === null) return world;
+        const curls = curlOf(world);
+        const out = world.map((w): V3 => [w[0], w[1], w[2]]);
+        for (const s of [0, 1] as const) {
+          const sh = world[SHOULDER[s]];
+          const el = world[ELBOW[s]];
+          const wr = world[HAND[s][0]];
+          const curl = curls[s];
+          if (sh === undefined || el === undefined || wr === undefined || curl === 0) continue;
+          // Forward is where the hand lies in front of the elbow as the arm curls.
+          const forward = dot(minus(wr, el), ahead) >= 0 ? ahead : times(ahead, -1);
+          const radians = (degrees(t) * curl * Math.PI) / 180;
+          const way = dot(minus(turnedAbout(el, sh, axis, radians), el), forward) >= dot(minus(turnedAbout(el, sh, axis, -radians), el), forward) ? 1 : -1;
+          for (const i of [ELBOW[s], ...HAND[s]]) {
+            const w = world[i];
+            if (w !== undefined) out[i] = turnedAbout(w, sh, axis, way * radians);
+          }
+        }
+        return out;
+      },
+      (world) => Math.max(...curlOf(world)),
+    );
 }
 
 /** The body's own trunk in 3D, metres: the middle over the video of its shoulders' middle to its hips' middle. */

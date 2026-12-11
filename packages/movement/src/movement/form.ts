@@ -81,19 +81,21 @@ const isLean = (name: string): boolean => UNIT.get(name) === "degrees" && name.e
 const isWidth = (name: string): boolean => UNIT.get(name) === "trunks" && name.endsWith(" apart");
 
 /** Why a checked mistake may not name this rule as the one that refuses it past its line (`refused`), or null: the rule
- *  must be one of the movement's "match" rules, read where the mistake is read, as the same value of the same measures,
- *  the mistake taken against nothing, and its line further out the same way, so that a rep past the rule is past the
- *  mistake too. */
+ *  must be one of the movement's "match" rules, read where the mistake is read, the same measures read the same way (as
+ *  they are, the mistake taken against nothing: the squat's chest past "chest up"; or as a change from where the person
+ *  stood ready, the mistake taken against standing: the curl's upper arm past "upper arm stays", 54m-i-b), and its line
+ *  further out the same way, so that a rep past the rule is past the mistake too. */
 function refusedWrong(m: CheckedMistake, movement: Movement): string | null {
   const named = m.refused?.rule;
   if (named === undefined) return null;
   const rule = movement.rules.find((r) => r.name === named);
   if (rule === undefined) return `"${m.id}" is refused by the rule "${named}", which ${movement.name} does not have`;
   const same = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((x) => b.includes(x));
-  const reads = rule.read.kind === "value" && m.read.kind === "value" && same(rule.read.measures, m.read.measures);
+  const measures = m.read.kind === "value" && (rule.read.kind === "value" || rule.read.kind === "change") && same(rule.read.measures, m.read.measures);
+  const reads = measures && ((rule.read.kind === "value" && m.against === "nothing") || (rule.read.kind === "change" && m.against === "standing"));
   const further =
     (m.atMost !== undefined && rule.atMost !== undefined && rule.atMost >= m.atMost) || (m.atLeast !== undefined && rule.atLeast !== undefined && rule.atLeast <= m.atLeast);
-  if (rule.role !== "match" || rule.at !== m.at || !reads || m.against !== "nothing" || !further) {
+  if (rule.role !== "match" || rule.at !== m.at || !reads || !further) {
     return `"${m.id}" is refused by "${named}", which must be a match rule read as the mistake is read, its line further out`;
   }
   return null;
@@ -101,8 +103,9 @@ function refusedWrong(m: CheckedMistake, movement: Movement): string | null {
 
 /** Refuses an exercise the engine cannot read rightly: on another movement, naming a measure the engine does not have,
  *  leaving a mistake to a rule the movement does not have, reading from a side what that side does not shorten as the
- *  judge allows for (side on, leans only, as they are or against the bottom; facing the phone, widths only), or naming
- *  as a mistake's refusing rule one that does not read it (`refusedWrong`); two mistakes refused by one rule. */
+ *  judge allows for (side on, leans only, as they are, against the bottom or, since 54m-i-b, against standing; facing the
+ *  phone, widths only), or naming as a mistake's refusing rule one that does not read it (`refusedWrong`); two mistakes
+ *  refused by one rule. */
 export function checkExercise(exercise: ExerciseCamera, movement: Movement): void {
   if (exercise.movement !== movement.name) throw new Error(`${exercise.id} uses the movement ${exercise.movement}, not ${movement.name}.`);
   const refusing = checkedOf(exercise).flatMap((m) => (m.refused === undefined ? [] : [m.refused.rule]));
@@ -112,7 +115,7 @@ export function checkExercise(exercise: ExerciseCamera, movement: Movement): voi
       const names = namesOf(m.read);
       const unknown = names.filter((n) => !KNOWN.has(n)).map((n) => `"${m.id}" reads ${n}, which the engine does not have`);
       if (unknown.length > 0) return unknown;
-      if (m.view === "side" && (!names.every(isLean) || m.against === "standing")) return [`"${m.id}" is read side on, which takes leans only, never against standing`];
+      if (m.view === "side" && !names.every(isLean)) return [`"${m.id}" is read side on, which takes leans only`];
       if (m.view === "front" && !names.every(isWidth)) return [`"${m.id}" is read facing the phone, which takes widths only`];
       const refused = refusedWrong(m, movement);
       return refused === null ? [] : [refused];
@@ -243,15 +246,22 @@ export function topReading(frames: readonly TopFrame[], k: number, band: number)
  *     there; on the way down and up it shows them);
  *   - at the top: `standing` is then the rep's own top (`topReading`), at its own turn (`standingTurn`): a rep's frames
  *     end as soon as it is back up, before a hip extension leans back past a straight line there (54l-ii).
- * Made when the reading passes the line; fine only when the largest it could truly be at the body's turn (`trueMost`)
- * does not; otherwise unseen.
+ * A lean read side on against standing (54m-i-b: the curl's upper arm, from where it hung) is a change of two leans, each
+ * shown short of itself at its own turn: `standingTurn` is then the standing's.
+ * Made when the reading passes the line, and passes it at whatever turn the body stood; fine only when the largest it
+ * could truly be at the body's turn (`trueMost`) does not; otherwise unseen.
  */
 export function formOf(mistake: CheckedMistake, k: number, frames: readonly FormFrame[], standing: number | null, band: number, longest: number, standingTurn: number | null = null): FormCheck {
   const read = readingIn(mistake, k, frames, standing, band, longest, standingTurn);
   const past = (v: number): boolean => (mistake.atLeast !== undefined && v < mistake.atLeast) || (mistake.atMost !== undefined && v > mistake.atMost);
   if (read === null) return { mistake: mistake.id, reading: null, status: "unseen" };
-  if (past(read.reading) && madeAtAnyTurn(mistake, read.reading, read.could)) return { mistake: mistake.id, reading: read.reading, status: "made" };
-  if (past(read.reading)) return { mistake: mistake.id, reading: read.reading, status: "unseen" };
+  // A change of two leans: past only when even its least true size is, and also its furthest (a line it must reach).
+  const made =
+    read.least === undefined
+      ? past(read.reading) && madeAtAnyTurn(mistake, read.reading, read.could)
+      : read.least !== null && past(read.least) && read.could !== null && past(read.could);
+  if (made) return { mistake: mistake.id, reading: read.reading, status: "made" };
+  if (past(read.reading) || read.least === null || (read.least !== undefined && past(read.least))) return { mistake: mistake.id, reading: read.reading, status: "unseen" };
   if (read.could === null || past(read.could)) return { mistake: mistake.id, reading: read.reading, status: "unseen" };
   return { mistake: mistake.id, reading: read.reading, status: "fine" };
 }
@@ -267,16 +277,39 @@ function madeAtAnyTurn(mistake: CheckedMistake, reading: number, could: number |
   return mistake.atMost !== undefined ? reading >= 0 : reading <= 0;
 }
 
-/** A mistake's reading in a rep, and the furthest it could truly be at the body's turn (null when the turn is not
- *  known); null when unseen. */
-function readingIn(mistake: CheckedMistake, k: number, frames: readonly FormFrame[], standing: number | null, band: number, longest: number, standingTurn: number | null): { reading: number; could: number | null } | null {
+/** A mistake's reading in a rep; the furthest it could truly be at the body's turn (`could`, null when the turn is not
+ *  known); and, for a change of two leans read side on (`least`), the least it could truly be (null when the standing's
+ *  turn is not known). Null when unseen. */
+interface Read {
+  readonly reading: number;
+  readonly could: number | null;
+  readonly least?: number | null;
+}
+
+function readingIn(mistake: CheckedMistake, k: number, frames: readonly FormFrame[], standing: number | null, band: number, longest: number, standingTurn: number | null): Read | null {
   const furthest = (values: readonly number[]): number => (mistake.atLeast !== undefined ? Math.min(...values) : Math.max(...values));
   const most = (values: readonly (number | null)[]): number | null => (values.some((v) => v === null) ? null : furthest(values.flatMap((v) => (v === null ? [] : [v]))));
   if (mistake.at === "top") return standing === null ? null : { reading: standing, could: trueMost(mistake.view, standing, standingTurn) };
   const against = mistake.against === "standing" ? standing : 0;
+  // Side on against standing, a change of two leans: the picture shows each short of itself (`trueMost`), so the truth
+  // lies from each reading less the furthest the standing could be (`least`) out to the furthest each reading could be
+  // less the standing as read (`could`).
+  const change = mistake.view === "side" && mistake.against === "standing" && standing !== null;
+  const standingMost = change ? trueMost(mistake.view, standing, standingTurn) : null;
+  const ofChange = (seen: readonly { v: number; turn: number | null }[], s: number): Read => ({
+    reading: furthest(seen.map((x) => x.v - s)),
+    could: most(
+      seen.map((x) => {
+        const v = trueMost(mistake.view, x.v, x.turn);
+        return v === null ? null : v - s;
+      }),
+    ),
+    least: standingMost === null ? null : furthest(seen.map((x) => x.v - standingMost)),
+  });
   if (mistake.at === "rep") {
     const seen = seenIn(frames, k);
     if (against === null || seen.length === 0 || seenFor(frames, k, longest) < FORM_SEEN_FOR) return null;
+    if (change) return ofChange(seen, against);
     return { reading: furthest(seen.map((s) => s.v - against)), could: most(seen.map((s) => trueMost(mistake.view, s.v - against, s.turn))) };
   }
   const deepest = Math.max(...frames.map((f) => f.drop ?? Number.NEGATIVE_INFINITY));
@@ -287,6 +320,7 @@ function readingIn(mistake: CheckedMistake, k: number, frames: readonly FormFram
   if (atBottom === null || seenAtBottom.length < FORM_SEEN * bottom.length) return null;
   const turns = seenAtBottom.flatMap((s) => (s.turn === null ? [] : [s.turn]));
   const turn = turns.length === seenAtBottom.length ? median(turns) : null;
+  if (mistake.at === "bottom" && change && against !== null) return ofChange([{ v: atBottom, turn }], against);
   if (mistake.at === "bottom") return against === null ? null : { reading: atBottom - against, could: trueMost(mistake.view, atBottom - against, turn) };
   const rest = frames.slice(frames.findIndex((f) => f.drop === deepest));
   const half = rest.findIndex((f) => f.drop !== null && f.drop < OUT_OF_BOTTOM * deepest);
