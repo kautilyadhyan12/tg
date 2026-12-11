@@ -9,7 +9,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { readingFiles } from "../scripts/keptReadings.js";
+import { readingFiles, takenBy } from "../scripts/keptReadings.js";
 import { CLIPS_MODULE } from "../scripts/voiceClips.js";
 import { CLIPS } from "../scripts/voiceLines.js";
 import { PULL_REQUEST_FILES } from "./fixtures/pullRequestFiles.js";
@@ -76,21 +76,34 @@ function codeFiles(): string[] {
 }
 
 /** Every file of the repository that a test of this package runs code from, the proof's files and both settings files
- *  included: each test's imports followed the way the kept readings' key follows them (keptReadings.ts). An import
- *  written as a path is followed to its end; one of a package of this repository goes to that package's folder. */
+ *  included: each test's imports followed by the kept readings' own reader (keptReadings.ts). An import written as a
+ *  path is followed to its end. A package of this repository is followed whole, from its entry, as Node runs it:
+ *  that reader alone goes only to the file that defines each name, so every package a file names is imported here
+ *  again by its name alone, until no new one turns up. */
 function filesTestsRun(): string[] {
   const tests = codeFiles().filter((f) => f.endsWith(".test.ts"));
   const every = join(PACKAGE, "test", "every-test.ts");
-  const imports = [...tests, join(PACKAGE, "vitest.config.ts"), join(PACKAGE, "vitest.proof.config.ts")].map((f) => `./${relative(join(PACKAGE, "test"), f).replace(/\\/g, "/").replace(/\.ts$/, ".js")}`);
-  const text = imports.map((from) => `import ${JSON.stringify(from)};`).join("\n");
-  const files = readingFiles(every, (f) => (f === every ? text : readFileSync(f, "utf8"))).filter((f) => f !== every);
+  const own = [...tests, join(PACKAGE, "vitest.config.ts"), join(PACKAGE, "vitest.proof.config.ts")].map((f) => `./${relative(join(PACKAGE, "test"), f).replace(/\\/g, "/").replace(/\.ts$/, ".js")}`);
+  const followed = (imports: readonly string[]): string[] => {
+    const text = imports.map((from) => `import ${JSON.stringify(from)};`).join("\n");
+    return readingFiles(every, (f) => (f === every ? text : readFileSync(f, "utf8"))).filter((f) => f !== every);
+  };
+  let packages: string[] = [];
+  let files = followed(own);
+  for (;;) {
+    const named = [...new Set(files.flatMap((f) => takenBy(readFileSync(f, "utf8")).map((taken) => taken.from)).filter((from) => from.startsWith("@app/")))].sort();
+    if (named.length === packages.length) break;
+    packages = named;
+    files = followed([...own, ...packages]);
+  }
   expect(tests.length).toBeGreaterThan(90);
   expect(files.length).toBeGreaterThan(tests.length);
+  expect(packages).toContain("@app/shared");
   return files.map(inRepo);
 }
 
-/** The folders ci.yml says the movement never reads, as a piece of a path written in the code. */
-const INTO_THOSE_FOLDERS = /(^|[\\/])(apps|docs|infra)([\\/]|$)|iphone\.yml/;
+/** The folders ci.yml says the movement never reads, and a records file, as a piece of a path written in the code. */
+const INTO_THOSE_FOLDERS = /(^|[\\/])(apps|docs|infra)([\\/]|$)|iphone\.yml|\.md\b/;
 /** The package's files whose code holds such a piece, in any string (a comment is not code). */
 function filesNamingThoseFolders(): string[] {
   const own = [import.meta.filename, join(import.meta.dirname, "fixtures", "pullRequestFiles.ts")];
@@ -112,6 +125,8 @@ describe("what the movement's tests and proof read", () => {
     const outside = run.filter((f) => !f.startsWith("packages/movement/"));
     expect(outside.length).toBeGreaterThan(0);
     expect(outside.filter((f) => !f.startsWith("packages/"))).toEqual([]);
+    // A shared file the movement names nothing from: its tests run it all the same, through the shared entry.
+    expect(outside).toContain("packages/shared/src/memberBills.ts");
     expect(["packages/shared/src/index.ts", "packages/shared/src/memberBills.ts", "packages/shared/test/pose.test.ts", "packages/engine/src/index.ts", "packages/config/eslint-base.js", "packages/new/a.ts"].filter(neverRead)).toEqual([]);
   }, 60_000);
 
@@ -122,12 +137,15 @@ describe("what the movement's tests and proof read", () => {
     "test/measurePoints.test.ts": "folders the measuring tool must refuse: named, never opened",
     "scripts/phone-live.ts": "a command for the phone on the cable: no test runs it",
     "scripts/phone-test.ts": "a command for the phone on the cable: no test runs it",
+    "scripts/movementVideos.ts": "notes on the kept videos that name a ruling's file: words, never opened",
+    "scripts/video-check.ts": "a command that writes table.md beside its own results: no test runs it",
   };
-  it("the files that build a path into those folders are the ones named here, and a test runs only two of them", () => {
+  it("the files that build a path into those folders, or name a records file, are the ones named here", () => {
     const naming = filesNamingThoseFolders();
     expect(naming).toEqual(Object.keys(BUILDS_A_PATH).sort());
     const run = filesTestsRun().map((f) => f.replace(/^packages\/movement\//, ""));
-    expect(naming.filter((f) => run.includes(f))).toEqual(["scripts/voiceLines.ts", "test/measurePoints.test.ts"]);
+    // Those a test's code runs: each opens nothing there but what MOVEMENT_READS holds.
+    expect(naming.filter((f) => run.includes(f))).toEqual(["scripts/movementVideos.ts", "scripts/voiceLines.ts", "test/measurePoints.test.ts"]);
   }, 60_000);
 
   it("the phone's files a test opens are in MOVEMENT_READS", () => {

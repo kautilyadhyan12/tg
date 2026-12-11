@@ -129,7 +129,8 @@ line, next to the model and effort. When in doubt, the bigger size.
    Records ride on the job's own pull request, never a pull request of their own: a
    push that changes only `.md` files runs just the secrets scan, and every code push
    runs every check, but for the movement's own tests and proof, which a pull request
-   that changed only the website, the server or the phone app leaves out (Kd, 2026-12-11,
+   that changed only the website, the server or the phone app (but the coach's clips)
+   leaves out (Kd, 2026-12-11,
    `rulings/2026-12-11-proof-when-read.md`) — the `what changed` job in
    `.github/workflows/ci.yml` decides, not the terminal.
 
