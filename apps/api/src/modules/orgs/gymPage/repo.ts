@@ -380,19 +380,28 @@ export interface CoachRow {
   name: string;
   role: string;
   words: string;
-  /** When the business ticked that they agreed to be on its website; null: not agreed, and shown to nobody. */
+  /** When the business ticked that they agreed to be on its website; null: not agreed, and shown to nobody. For a member of
+   *  staff, a tick given before they left and were taken on again is read as null: it was not given in this membership. */
   agreedAt: Date | null;
+  /** What staff read and a Save sends back: twice the version kept, less one while the tick stands, so a tick made void by
+   *  a new staff membership reads as a change too, and a window loaded before it is refused. A Save over a void tick counts the
+   *  kept version up, so this only ever grows. */
+  version: number;
+  /** The tick is there but was given before they left the staff and were taken on again: it does not count. */
+  tickVoid: boolean;
   /** False for one linked to somebody no longer on the business's staff, or whose account is not active: shown to nobody. */
   onStaff: boolean;
 }
 
 /** The business's coaches in the website's order. A linked one is on its staff while the business has them as staff and their
- *  account is active, as the timetable names a class's coach. */
+ *  account is active, as the timetable names a class's coach; their tick counts only in the staff membership it was given in.
+ *  One who has left keeps theirs, read with `onStaff` false, so Your website says why they are not shown. */
 export async function coachesFor(sql: SqlOrTx, gymId: string): Promise<CoachRow[]> {
   const rows = await sql<
-    { id: string; staff_user_id: string | null; name: string; role: string; words: string; agreed_at: Date | null; on_staff: boolean }[]
+    { id: string; staff_user_id: string | null; name: string; role: string; words: string; agreed_at: Date | null; version: number; tick_void: boolean; on_staff: boolean }[]
   >`
-    SELECT c.id, c.staff_user_id, c.name, c.role, c.words, c.agreed_at,
+    SELECT c.id, c.staff_user_id, c.name, c.role, c.words, c.agreed_at, c.version,
+           (c.agreed_at IS NOT NULL AND s.user_id IS NOT NULL AND c.agreed_staff_since IS DISTINCT FROM s.created_at) AS tick_void,
            (c.staff_user_id IS NULL OR u.id IS NOT NULL) AS on_staff
     FROM gym_page_coaches c
     LEFT JOIN gym_staff s ON s.gym_id = c.gym_id AND s.user_id = c.staff_user_id
@@ -405,12 +414,15 @@ export async function coachesFor(sql: SqlOrTx, gymId: string): Promise<CoachRow[
     name: r.name,
     role: r.role,
     words: r.words,
-    agreedAt: r.agreed_at,
+    agreedAt: r.tick_void ? null : r.agreed_at,
+    version: r.version * 2 - (r.tick_void ? 0 : 1),
+    tickVoid: r.tick_void,
     onStaff: r.on_staff,
   }));
 }
 
-/** A coach as Save writes it: `agreedAt` null when not agreed. */
+/** A coach as Save writes it: `agreedAt` null when not agreed; `changed` when anything but their place in the order differs
+ *  from the coach kept, or a void tick is written over, which counts their version up. */
 export interface CoachWrite {
   id: string;
   staffUserId: string | null;
@@ -418,27 +430,37 @@ export interface CoachWrite {
   role: string;
   words: string;
   agreedAt: Date | null;
+  changed: boolean;
 }
 
 /** Writes these coaches of this business in the order given, and answers how many were written: one whose id is already
  *  another business's is never touched, and not counted. A member of staff is one coach at most, so the links of those
- *  written are let go first, and two coaches can swap who they are in one Save. */
+ *  written are let go first, and two coaches can swap who they are in one Save. A ticked member of staff's tick is tied to
+ *  the staff membership they have now; the version of each one changed is counted up. */
 export async function writeCoaches(tx: TransactionSql, gymId: string, coaches: readonly CoachWrite[], at: Date): Promise<number> {
   if (coaches.length === 0) return 0;
   const ids = coaches.map((one) => one.id);
-  await tx`UPDATE gym_page_coaches SET staff_user_id = NULL WHERE gym_id = ${gymId} AND id = ANY(${ids}::uuid[]) AND staff_user_id IS NOT NULL`;
+  await tx`
+    UPDATE gym_page_coaches SET staff_user_id = NULL, agreed_staff_since = NULL
+    WHERE gym_id = ${gymId} AND id = ANY(${ids}::uuid[]) AND staff_user_id IS NOT NULL`;
   const rows = await tx<{ id: string }[]>`
-    INSERT INTO gym_page_coaches (id, gym_id, staff_user_id, name, role, words, position, agreed_at, created_at, updated_at)
-    SELECT c.id, ${gymId}, NULLIF(c.staff, '')::uuid, c.name, c.role, c.words, (c.n - 1)::smallint, NULLIF(c.agreed, '')::timestamptz, ${at}, ${at}
+    INSERT INTO gym_page_coaches (id, gym_id, staff_user_id, name, role, words, position, agreed_at, agreed_staff_since, created_at, updated_at)
+    SELECT c.id, ${gymId}, NULLIF(c.staff, '')::uuid, c.name, c.role, c.words, (c.n - 1)::smallint, NULLIF(c.agreed, '')::timestamptz,
+           CASE WHEN c.agreed = '' OR c.staff = '' THEN NULL
+                ELSE (SELECT s.created_at FROM gym_staff s WHERE s.gym_id = ${gymId} AND s.user_id = c.staff::uuid) END,
+           ${at}, ${at}
     FROM unnest(${ids}::uuid[], ${coaches.map((one) => one.staffUserId ?? "")}::text[], ${coaches.map((one) => one.name)}::text[],
                 ${coaches.map((one) => one.role)}::text[], ${coaches.map((one) => one.words)}::text[],
                 ${coaches.map((one) => one.agreedAt?.toISOString() ?? "")}::text[])
       WITH ORDINALITY AS c(id, staff, name, role, words, agreed, n)
     ORDER BY c.n
     ON CONFLICT (id) DO UPDATE SET staff_user_id = EXCLUDED.staff_user_id, name = EXCLUDED.name, role = EXCLUDED.role,
-      words = EXCLUDED.words, position = EXCLUDED.position, agreed_at = EXCLUDED.agreed_at, updated_at = EXCLUDED.updated_at
+      words = EXCLUDED.words, position = EXCLUDED.position, agreed_at = EXCLUDED.agreed_at,
+      agreed_staff_since = EXCLUDED.agreed_staff_since, updated_at = EXCLUDED.updated_at
       WHERE gym_page_coaches.gym_id = EXCLUDED.gym_id
     RETURNING id`;
+  const changed = coaches.filter((one) => one.changed).map((one) => one.id);
+  if (changed.length > 0) await tx`UPDATE gym_page_coaches SET version = version + 1 WHERE gym_id = ${gymId} AND id = ANY(${changed}::uuid[])`;
   return rows.length;
 }
 

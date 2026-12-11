@@ -5,6 +5,10 @@
 -- business's staff (`staff_user_id`) or a name typed for somebody without an account (NULL). `agreed_at` is when the business
 -- ticked that the coach agreed to be on its website: NULL is not agreed, and such a coach is shown to nobody. A member of
 -- staff is one coach at most. The id is made by the browser when the coach is added, so a photo can name it in the same Save.
+-- `version` is counted up each time the coach is changed: a Save names the version it loaded, and one older is refused, so a
+-- window loaded before can never put back a tick taken off since. `agreed_staff_since` is when the staff membership the tick
+-- was given in began (`gym_staff.created_at`): somebody who leaves and is taken on again starts a new one, and the tick they
+-- gave before does not count until the business ticks it again.
 -- A user row is never deleted (an erasure keeps it, anonymised), so `ON DELETE CASCADE` on the link is a backstop: a coach
 -- never turns into a typed one, shown under a name nobody agreed to.
 CREATE TABLE "gym_page_coaches" (
@@ -16,9 +20,13 @@ CREATE TABLE "gym_page_coaches" (
   "words" text NOT NULL DEFAULT '',
   "position" smallint NOT NULL,
   "agreed_at" timestamptz,
+  "agreed_staff_since" timestamptz,
+  "version" integer NOT NULL DEFAULT 1,
   "created_at" timestamptz NOT NULL DEFAULT now(),
   "updated_at" timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT "gym_page_coaches_gym_uq" UNIQUE ("gym_id", "id"),
+  CONSTRAINT "gym_page_coaches_version_check" CHECK ("version" >= 1),
+  CONSTRAINT "gym_page_coaches_agreed_staff_check" CHECK ("agreed_staff_since" IS NULL OR ("agreed_at" IS NOT NULL AND "staff_user_id" IS NOT NULL)),
   CONSTRAINT "gym_page_coaches_name_check" CHECK (char_length("name") BETWEEN 1 AND 60),
   CONSTRAINT "gym_page_coaches_role_check" CHECK (char_length("role") <= 40),
   CONSTRAINT "gym_page_coaches_words_check" CHECK (char_length("words") <= 300),

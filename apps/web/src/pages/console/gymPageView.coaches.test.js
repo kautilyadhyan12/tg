@@ -32,8 +32,8 @@ const KIM_USER = '55555555-eeee-4eee-8eee-eeeeeeeeeeee';
 const LEFT_USER = '66666666-ffff-4fff-8fff-ffffffffffff';
 const GYM = { name: 'Canal Street Gym', city: 'Leeds', orgType: 'gym', timezone: 'Europe/London' };
 
-const SAM = { id: SAM_ID, staffUserId: SAM_USER, name: 'Sam O.', role: 'Head coach', words: 'Spin.', agreed: true, onStaff: true };
-const JO = { id: JO_ID, staffUserId: null, name: 'Jo', role: '', words: '', agreed: false, onStaff: true };
+const SAM = { id: SAM_ID, staffUserId: SAM_USER, name: 'Sam O.', role: 'Head coach', words: 'Spin.', agreed: true, version: 3, onStaff: true };
+const JO = { id: JO_ID, staffUserId: null, name: 'Jo', role: '', words: '', agreed: false, version: 1, onStaff: true };
 const STAFF = [
   { userId: SAM_USER, name: 'Samira Okafor' },
   { userId: KIM_USER, name: 'Kim Lee' },
@@ -139,7 +139,7 @@ describe('adding, naming and removing', () => {
     const hidden = { ...draft(), parts: ['about'] };
     const added = addCoach(hidden, () => NEW_ID);
     expect(added.id).toBe(NEW_ID);
-    expect(added.draft.coaches.at(-1)).toEqual({ id: NEW_ID, staffUserId: null, name: '', role: '', words: '', agreed: false });
+    expect(added.draft.coaches.at(-1)).toEqual({ id: NEW_ID, staffUserId: null, name: '', role: '', words: '', agreed: false, version: null });
     expect(added.draft.parts).toEqual(['about', 'coaches']);
     let full = draft();
     for (let i = full.coaches.length; i < GYM_PAGE_MAX_COACHES; i++) full = addCoach(full, () => `${NEW_ID.slice(0, -2)}${String(i).padStart(2, '0')}`).draft;
@@ -194,14 +194,16 @@ describe('Save', () => {
     const changed = addCoach(removeCoach(draft(), JO_ID), () => NEW_ID).draft;
     const sent = pageRequest(editCoach(changed, NEW_ID, 'words', 'Line one  \n\n\n\nLine two'), PAGE);
     expect(sent).toMatchObject({ coachesRemoved: [JO_ID], coachesAdded: [NEW_ID] });
-    expect(sent.coaches[1]).toEqual({ id: NEW_ID, staffUserId: null, name: '', role: '', words: 'Line one\n\nLine two', agreed: false });
-    // What the browser does not keep is never sent: whether somebody is on the staff is the server's to say.
+    expect(sent.coaches[1]).toEqual({ id: NEW_ID, staffUserId: null, name: '', role: '', words: 'Line one\n\nLine two', agreed: false, version: null });
+    // What the browser does not keep is never sent: whether somebody is on the staff is the server's to say. Each coach goes
+    // with the version this window loaded, so the server can refuse a Save from a window older than a change since.
     expect(sent.coaches[0]).not.toHaveProperty('onStaff');
+    expect(sent.coaches[0]).toMatchObject({ id: SAM_ID, version: 3 });
   });
 
   it('after a refused Save: a coach removed elsewhere leaves with their photo, one added elsewhere comes in, this window’s stay', () => {
     const base = PAGE;
-    const KAI = { id: NEW_ID, staffUserId: null, name: 'Kai', role: '', words: '', agreed: true, onStaff: true };
+    const KAI = { id: NEW_ID, staffUserId: null, name: 'Kai', role: '', words: '', agreed: true, version: 1, onStaff: true };
     // Elsewhere: Jo removed, Kai added. Here: Sam's words changed.
     const fresh = { ...PAGE, coaches: [SAM, KAI], photos: [{ id: 'p-sam', place: coachSpot(SAM_ID) }] };
     const mine = editCoach(draft(), SAM_ID, 'words', 'Spin and strength.');
@@ -222,6 +224,32 @@ describe('Save', () => {
     expect(kept.photos.map((p) => p.key)).toEqual(['p-sam', 'k1']);
     // The sections' merge keeps the coaches' photos: they are not a section's.
     expect(rebaseSections(withPhoto, base, PAGE).photos.map((p) => p.key)).toEqual(['p-sam', 'k1']);
+  });
+
+  it('after a refused Save: only what this window changed is laid on a coach changed elsewhere; a tick taken off there is never put back', () => {
+    // Elsewhere, after this window loaded: Sam's tick taken off and Sam's role changed; Jo ticked.
+    const fresh = { ...PAGE, coaches: [{ ...SAM, agreed: false, role: 'Spin coach', version: 4 }, { ...JO, agreed: true, version: 2 }] };
+    // Here: only Jo's words changed. Sam comes back as they now are, not as this window loaded them, and Jo keeps the tick.
+    const mine = editCoach(draft(), JO_ID, 'words', 'Yoga on Sundays.');
+    const merged = rebaseCoaches(mine, PAGE, fresh);
+    expect(merged.coaches).toEqual([
+      { id: SAM_ID, staffUserId: SAM_USER, name: 'Sam O.', role: 'Spin coach', words: 'Spin.', agreed: false, version: 4 },
+      { id: JO_ID, staffUserId: null, name: 'Jo', role: '', words: 'Yoga on Sundays.', agreed: true, version: 2 },
+    ]);
+    // Pressing Save again sends the versions there now, so it is not refused, and Sam stays unticked.
+    expect(pageRequest(merged, fresh).coaches.map((c) => [c.id, c.agreed, c.version])).toEqual([
+      [SAM_ID, false, 4],
+      [JO_ID, true, 2],
+    ]);
+    // Who a coach is and their tick go together: a tick given here stays where nobody changed them elsewhere, but a coach
+    // made somebody else there keeps that, unticked, whatever was ticked here.
+    const ticked = toggleCoachAgreed(draft(), JO_ID);
+    expect(rebaseCoaches(ticked, PAGE, { ...PAGE, coaches: [SAM, { ...JO, role: 'Yoga', version: 2 }] }).coaches[1]).toMatchObject({ agreed: true, role: 'Yoga', version: 2 });
+    const theirs = { ...PAGE, coaches: [SAM, { ...JO, staffUserId: KIM_USER, version: 2 }] };
+    expect(rebaseCoaches(ticked, PAGE, theirs).coaches[1]).toMatchObject({ staffUserId: KIM_USER, agreed: false });
+    // A name typed with spaces only is not a change here: the name given elsewhere is kept.
+    const spaced = editCoach(draft(), SAM_ID, 'name', '  Sam   O. ');
+    expect(rebaseCoaches(spaced, PAGE, { ...PAGE, coaches: [{ ...SAM, name: 'Samira', version: 4 }, JO] }).coaches[0]).toMatchObject({ name: 'Samira' });
   });
 
   it('a coach’s new photo, picked before a Save that stopped, still takes the saved one’s place', () => {

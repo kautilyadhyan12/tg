@@ -145,6 +145,9 @@ export const gymPageCoachSchema = z
     role: z.string().max(GYM_PAGE_COACH_ROLE_CHARS),
     words: z.string().max(GYM_PAGE_COACH_WORDS_CHARS),
     agreed: z.boolean(),
+    /** The coach as this window loaded them, counted up each time they are changed: a Save sending an older one is refused, so
+     *  a window loaded before can never put back a tick taken off since. Null for one added in this window. */
+    version: z.number().int().min(1).nullable(),
   })
   .strict();
 export type GymPageCoach = z.infer<typeof gymPageCoachSchema>;
@@ -160,7 +163,7 @@ export const gymPageCoachesSchema = z
     { message: "one member of staff twice" },
   );
 /** A coach as staff read it: `onStaff` false for one linked to somebody no longer on the business's staff, who is not shown. */
-export const gymPageStaffCoachSchema = gymPageCoachSchema.extend({ onStaff: z.boolean() }).strict();
+export const gymPageStaffCoachSchema = gymPageCoachSchema.extend({ version: z.number().int().min(1), onStaff: z.boolean() }).strict();
 export type GymPageStaffCoach = z.infer<typeof gymPageStaffCoachSchema>;
 /** A coach as a visitor reads them: nothing about their account, only what the business wrote. */
 export const publicGymCoachSchema = z

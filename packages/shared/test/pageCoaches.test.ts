@@ -26,7 +26,7 @@ import {
 const ID = "3f1c2a4e-1b2c-4d5e-8f90-1234567890ab";
 const OTHER = "9a8b7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d";
 const STAFF = "0b6f3d7e-2a1c-4e5f-9a8b-7c6d5e4f3a2b";
-const coach = (more: Partial<GymPageCoach> = {}): GymPageCoach => ({ id: ID, staffUserId: null, name: "Sam", role: "", words: "", agreed: false, ...more });
+const coach = (more: Partial<GymPageCoach> = {}): GymPageCoach => ({ id: ID, staffUserId: null, name: "Sam", role: "", words: "", agreed: false, version: null, ...more });
 
 describe("coaches", () => {
   it("each kind of business has its own word for them, and a kind the list does not have reads as a gym's", () => {
@@ -52,6 +52,9 @@ describe("coaches", () => {
     expect(gymPageCoachesSchema.safeParse(many).success).toBe(false);
     // An id in capitals is not one the database writes back.
     expect(gymPageCoachesSchema.safeParse([coach({ id: ID.toUpperCase() })]).success).toBe(false);
+    // Each coach goes with the version the window loaded (none for one added there); a Save without it is refused.
+    expect(gymPageCoachesSchema.safeParse([coach({ version: 4 })]).success).toBe(true);
+    for (const version of [0, 1.5, "4", undefined]) expect(gymPageCoachesSchema.safeParse([{ ...coach(), version }]).success).toBe(false);
   });
 
   it("a coach is kept tidied, and one with no name cannot be kept", () => {

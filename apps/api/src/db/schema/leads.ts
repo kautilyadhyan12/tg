@@ -375,6 +375,10 @@ export const gymPageCoaches = pgTable(
     words: text("words").notNull().default(""),
     position: smallint("position").notNull(),
     agreedAt: timestamp("agreed_at", { withTimezone: true }),
+    /** When the staff membership the tick was given in began: one begun since (they left and came back) voids the tick. */
+    agreedStaffSince: timestamp("agreed_staff_since", { withTimezone: true }),
+    /** Counted up each time the coach is changed; a Save naming an older one is refused. */
+    version: integer("version").notNull().default(1),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -384,6 +388,11 @@ export const gymPageCoaches = pgTable(
     check("gym_page_coaches_role_check", sql`char_length(${t.role}) <= 40`),
     check("gym_page_coaches_words_check", sql`char_length(${t.words}) <= 300`),
     check("gym_page_coaches_position_check", sql`${t.position} BETWEEN 0 AND 11`),
+    check("gym_page_coaches_version_check", sql`${t.version} >= 1`),
+    check(
+      "gym_page_coaches_agreed_staff_check",
+      sql`${t.agreedStaffSince} IS NULL OR (${t.agreedAt} IS NOT NULL AND ${t.staffUserId} IS NOT NULL)`,
+    ),
     uniqueIndex("gym_page_coaches_staff_uq").on(t.gymId, t.staffUserId).where(sql`${t.staffUserId} IS NOT NULL`),
     index("gym_page_coaches_gym_idx").on(t.gymId, t.position),
   ],

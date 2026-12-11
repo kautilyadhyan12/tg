@@ -26,6 +26,7 @@ import {
   type GymPage,
   type GymPageCoach,
   type GymPagePlacedPhoto,
+  type GymPageStaffCoach,
   type PublicGymPage,
 } from "@app/shared";
 import { AGREED_TERMS } from "./agreedTerms.js";
@@ -64,7 +65,7 @@ interface CreatedOrg {
   joinCode: { code: string; label: string };
 }
 
-/** A coach as the browser makes one: its own id, in small letters. */
+/** A coach as the browser makes one: its own id, in small letters, and no version until the business has them. */
 const coach = (name: string, more: Partial<GymPageCoach> = {}): GymPageCoach => ({
   id: randomUUID(),
   staffUserId: null,
@@ -72,7 +73,18 @@ const coach = (name: string, more: Partial<GymPageCoach> = {}): GymPageCoach => 
   role: "",
   words: "",
   agreed: false,
+  version: null,
   ...more,
+});
+/** A coach as a window that loaded Your website sends them back: as it read them, version included. */
+const asLoaded = (one: GymPageStaffCoach): GymPageCoach => ({
+  id: one.id,
+  staffUserId: one.staffUserId,
+  name: one.name,
+  role: one.role,
+  words: one.words,
+  agreed: one.agreed,
+  version: one.version,
 });
 
 /** Every part, Coaches and Classes shown. */
@@ -156,12 +168,16 @@ d("coaches and the timetable on a business's website (real Postgres, real disk)"
 
   type More = { coaches?: GymPageCoach[]; coachesRemoved?: string[]; coachesAdded?: string[]; parts?: string[] };
   /** Save the website: switched on, with these coaches, those removed and this list of parts (each left out stays as it is).
-   *  The coaches added are named as a window that loaded the page just now names them, unless the test names its own. */
+   *  The coaches added are named, and each coach's version sent, as a window that loaded the page just now has them, unless
+   *  the test gives its own. */
   const save = async (org: CreatedOrg, cookies: Record<string, string>, more: More = {}) => {
     const have = (await coachesOf(org.org.id)).map((one) => one.id);
     const added = more.coaches?.map((one) => one.id).filter((id) => !have.includes(id)) ?? [];
     const named = more.coachesAdded === undefined && added.length > 0 ? { coachesAdded: added } : {};
-    return await put(pageUrl(org.org.id), { shown: true, about: "", facilities: [], ownFacilities: [], ...named, ...more }, cookies);
+    const read = await get(pageUrl(org.org.id), cookies);
+    const loaded = read.statusCode === 200 ? (JSON.parse(read.body) as { page: GymPage }).page.coaches : [];
+    const coaches = more.coaches?.map((one) => (one.version !== null ? one : { ...one, version: loaded.find((r) => r.id === one.id)?.version ?? null }));
+    return await put(pageUrl(org.org.id), { shown: true, about: "", facilities: [], ownFacilities: [], ...named, ...more, ...(coaches === undefined ? {} : { coaches }) }, cookies);
   };
   const saved = async (org: CreatedOrg, cookies: Record<string, string>, more: More = {}): Promise<GymPage> => {
     const res = await save(org, cookies, more);
@@ -180,8 +196,16 @@ d("coaches and the timetable on a business's website (real Postgres, real disk)"
   };
   const photoStatus = async (org: CreatedOrg, photoId: string): Promise<number> => (await get(publicPhotoUrl(org.org.slug, photoId))).statusCode;
   const coachesOf = async (gymId: string) =>
-    await sql<{ id: string; name: string; staff_user_id: string | null; agreed_at: Date | null; position: number }[]>`
-      SELECT id, name, staff_user_id, agreed_at, position FROM gym_page_coaches WHERE gym_id = ${gymId} ORDER BY position, id`;
+    await sql<{ id: string; name: string; role: string; staff_user_id: string | null; agreed_at: Date | null; position: number; version: number }[]>`
+      SELECT id, name, role, staff_user_id, agreed_at, position, version FROM gym_page_coaches WHERE gym_id = ${gymId} ORDER BY position, id`;
+  /** The coaches as Your website reads them, for the business's staff. */
+  const staffCoaches = async (org: CreatedOrg, cookies: Record<string, string>): Promise<GymPageStaffCoach[]> =>
+    (JSON.parse((await get(pageUrl(org.org.id), cookies)).body) as { page: GymPage }).page.coaches;
+  const loadedCoach = (list: readonly GymPageStaffCoach[], id: string): GymPageStaffCoach => {
+    const one = list.find((c) => c.id === id);
+    if (one === undefined) throw new Error(`no coach ${id}`);
+    return one;
+  };
   const stored = async (gymId: string) =>
     await sql<{ id: string; storage_key: string; position: number; place: string; coach_id: string | null }[]>`
       SELECT id, storage_key, position, place, coach_id FROM gym_page_photos WHERE gym_id = ${gymId} ORDER BY position`;
@@ -406,6 +430,136 @@ d("coaches and the timetable on a business's website (real Postgres, real disk)"
     },
     TIMEOUT_MS,
   );
+
+  it(
+    "an older window never puts back a tick taken off since, nor undoes any other change to a coach: refused, and the newer kept",
+    async () => {
+      const owner = await makeUser("stale-owner");
+      const gym = await makeOrg(owner.cookies, "Stale Window Gym");
+      const ana = coach("Ana Stale", { agreed: true, role: "Spin coach" });
+      const ben = coach("Ben Stale", { agreed: true, role: "Strength coach" });
+      await saved(gym, owner.cookies, { coaches: [ana, ben], parts: ALL });
+      const anaPhoto = await add(gym, owner.cookies, coachSpot(ana.id));
+      // The laptop's window loads Your website in the morning.
+      const morning = await staffCoaches(gym, owner.cookies);
+      const anaThen = loadedCoach(morning, ana.id);
+      const benThen = loadedCoach(morning, ben.id);
+
+      // On the phone, later: Ana withdrew her agreement, so her tick is taken off. Ben, not changed, keeps his version.
+      await saved(gym, owner.cookies, { coaches: [{ ...ana, agreed: false }, ben] });
+      expect((await publicPage(gym)).page.coaches.map((c) => c.name)).toEqual(["Ben Stale"]);
+      expect(await photoStatus(gym, anaPhoto.id)).toBe(404);
+      expect(loadedCoach(await staffCoaches(gym, owner.cookies), ben.id).version).toBe(benThen.version);
+
+      // The morning's window changes only Ben's role and saves, sending Ana as it loaded her: refused, and Ana stays off.
+      const stale = await save(gym, owner.cookies, { coaches: [asLoaded(anaThen), { ...asLoaded(benThen), role: "Boxing coach" }] });
+      expect(stale.statusCode).toBe(409);
+      expect(JSON.parse(stale.body)).toMatchObject({ error: "coaches_changed", message: COACH_WORDS.changed });
+      const { page, body } = await publicPage(gym);
+      expect(page.coaches.map((c) => c.name)).toEqual(["Ben Stale"]);
+      expect(body).not.toContain("Ana Stale");
+      expect(await photoStatus(gym, anaPhoto.id)).toBe(404);
+      expect((await coachesOf(gym.org.id)).map((c) => [c.name, c.role, c.agreed_at === null])).toEqual([
+        ["Ana Stale", "Spin coach", true],
+        ["Ben Stale", "Strength coach", false],
+      ]);
+      // Any other change since is kept too: Ana's role changed on the phone, the morning's window refused for it.
+      await saved(gym, owner.cookies, { coaches: [{ ...ana, agreed: false, role: "Yoga coach" }, ben] });
+      const now = await staffCoaches(gym, owner.cookies);
+      const roleOnly = await save(gym, owner.cookies, { coaches: [{ ...asLoaded(anaThen), agreed: false }, asLoaded(loadedCoach(now, ben.id))] });
+      expect(roleOnly.statusCode).toBe(409);
+      expect((await coachesOf(gym.org.id)).map((c) => c.role)).toEqual(["Yoga coach", "Strength coach"]);
+
+      // Laid on the page as it now is (the browser's merge), Save again: Ben's new role kept, Ana still off.
+      await saved(gym, owner.cookies, { coaches: [asLoaded(loadedCoach(now, ana.id)), { ...asLoaded(loadedCoach(now, ben.id)), role: "Boxing coach" }] });
+      expect((await coachesOf(gym.org.id)).map((c) => [c.name, c.role, c.agreed_at === null])).toEqual([
+        ["Ana Stale", "Yoga coach", true],
+        ["Ben Stale", "Boxing coach", false],
+      ]);
+      expect((await publicPage(gym)).page.coaches.map((c) => c.name)).toEqual(["Ben Stale"]);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    "somebody who left the staff and is taken on again is not back on the website until ticked again; a deleted account is never shown nor linked",
+    async () => {
+      const owner = await makeUser("again-owner");
+      const gym = await makeOrg(owner.cookies, "Again Gym");
+      const ana = await makeStaff(gym, owner.cookies, "again-ana", "Ana Account");
+      const kim = await makeStaff(gym, owner.cookies, "again-kim", "Kim Account");
+      const spin = await kindOf(gym.org.id, "Spin");
+      await classOn(gym.org.id, spin, 1, 7 * 60, { coachId: ana.id });
+      const anaCoach = coach("Ana A.", { staffUserId: ana.id, agreed: true });
+      const kimCoach = coach("Kim K.", { staffUserId: kim.id, agreed: true });
+      await saved(gym, owner.cookies, { coaches: [anaCoach, kimCoach], parts: ALL });
+      const photo = await add(gym, owner.cookies, coachSpot(anaCoach.id));
+      expect((await publicPage(gym)).page.coaches.map((c) => c.name)).toEqual(["Ana A.", "Kim K."]);
+      // A window loaded now, while Ana's tick stands.
+      const before = await staffCoaches(gym, owner.cookies);
+      const staleSave = async () => {
+        const res = await save(gym, owner.cookies, { coaches: [asLoaded(loadedCoach(before, anaCoach.id)), { ...asLoaded(loadedCoach(before, kimCoach.id)), role: "Spin" }] });
+        expect(res.statusCode, res.body).toBe(409);
+        expect(JSON.parse(res.body)).toMatchObject({ error: "coaches_changed" });
+        expect((await publicPage(gym)).page.coaches.map((c) => c.name)).not.toContain("Ana A.");
+      };
+
+      // Ana leaves, then is taken on again: the tick she gave before she left is not her agreement now.
+      expect((await send("DELETE", `/v1/orgs/${gym.org.id}/staff/${ana.id}`, undefined, owner.cookies)).statusCode).toBe(200);
+      const hired = await post(`/v1/orgs/${gym.org.id}/staff`, { email: ana.email, role: "trainer" }, owner.cookies);
+      expect(hired.statusCode, hired.body).toBe(201);
+      const { page, body } = await publicPage(gym);
+      expect(page.coaches.map((c) => c.name)).toEqual(["Kim K."]);
+      expect(body).not.toContain("Ana A.");
+      expect(page.timetable?.classes.map((c) => c.coach)).toEqual([null]);
+      expect(await photoStatus(gym, photo.id)).toBe(404);
+      // Your website says so: on the staff, not ticked.
+      expect(loadedCoach(await staffCoaches(gym, owner.cookies), anaCoach.id)).toMatchObject({ agreed: false, onStaff: true });
+      // The window loaded before she left, saving something else with her ticked as it read her, cannot put the tick back.
+      await staleSave();
+      // A Save of something else leaves her off; that older window still cannot tick her; ticked again, she is back.
+      await saved(gym, owner.cookies, { coaches: [{ ...anaCoach, agreed: false }, { ...kimCoach, role: "Yoga" }] });
+      expect((await publicPage(gym)).page.coaches.map((c) => c.name)).toEqual(["Kim K."]);
+      await staleSave();
+      await saved(gym, owner.cookies, { coaches: [anaCoach, { ...kimCoach, role: "Yoga" }] });
+      expect((await publicPage(gym)).page.coaches.map((c) => c.name)).toEqual(["Ana A.", "Kim K."]);
+      expect((await publicPage(gym)).page.timetable?.classes.map((c) => c.coach)).toEqual(["Ana A."]);
+
+      // Kim's account is deleted while Kim is still on the staff: off the website, and nobody can link Kim again.
+      await sql`UPDATE users SET status = 'deleted' WHERE id = ${kim.id}`;
+      expect((await publicPage(gym)).page.coaches.map((c) => c.name)).toEqual(["Ana A."]);
+      expect(loadedCoach(await staffCoaches(gym, owner.cookies), kimCoach.id)).toMatchObject({ onStaff: false });
+      const relink = await save(gym, owner.cookies, { coaches: [anaCoach, coach("Kim again", { staffUserId: kim.id, agreed: true })], coachesRemoved: [kimCoach.id] });
+      expect(relink.statusCode).toBe(400);
+      expect(JSON.parse(relink.body)).toMatchObject({ error: "coach_not_staff" });
+      expect((await publicPage(gym)).page.coaches.map((c) => c.name)).toEqual(["Ana A."]);
+    },
+    TIMEOUT_MS,
+  );
+
+  it("a coach's photo stays with its coach: two swapped, or one moved to another part, is refused, never a fault", async () => {
+    const owner = await makeUser("swap-owner");
+    const gym = await makeOrg(owner.cookies, "Swap Gym");
+    const ana = coach("Ana Swap", { agreed: true });
+    const ben = coach("Ben Swap", { agreed: true });
+    await saved(gym, owner.cookies, { coaches: [ana, ben], parts: ALL });
+    const anaPhoto = await add(gym, owner.cookies, coachSpot(ana.id));
+    const benPhoto = await add(gym, owner.cookies, coachSpot(ben.id), WEBP);
+    const before = await stored(gym.org.id);
+    const order = (photos: { id: string; place: string }[]) => put(`${photosUrl(gym.org.id)}/order`, { photos }, owner.cookies);
+    for (const photos of [
+      [{ id: anaPhoto.id, place: coachSpot(ben.id) }, { id: benPhoto.id, place: coachSpot(ana.id) }],
+      [{ id: anaPhoto.id, place: "about" }, { id: benPhoto.id, place: coachSpot(ben.id) }],
+    ]) {
+      const res = await order(photos);
+      expect(res.statusCode, res.body).toBe(409);
+      expect(JSON.parse(res.body)).toMatchObject({ error: "photos_changed" });
+    }
+    expect(await stored(gym.org.id)).toEqual(before);
+    // In their own places, in another order: kept.
+    const kept = await order([{ id: benPhoto.id, place: coachSpot(ben.id) }, { id: anaPhoto.id, place: coachSpot(ana.id) }]);
+    expect(kept.statusCode, kept.body).toBe(200);
+  }, TIMEOUT_MS);
 
   // ── WHAT A SAVE TAKES, AND WHO MAY ──
 

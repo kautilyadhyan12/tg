@@ -83,7 +83,7 @@ export function pageDraft(page) {
   };
 }
 
-const draftCoach = (c) => ({ id: c.id, staffUserId: c.staffUserId, name: c.name, role: c.role, words: c.words, agreed: c.agreed });
+const draftCoach = (c) => ({ id: c.id, staffUserId: c.staffUserId, name: c.name, role: c.role, words: c.words, agreed: c.agreed, version: c.version });
 
 // ── SECTIONS OF THE BUSINESS'S OWN (Q10) ──────────────────────────────────────
 //
@@ -162,7 +162,7 @@ const newCoachId = () => globalThis.crypto.randomUUID();
 export function addCoach(draft, makeId = newCoachId) {
   if (draft.coaches.length >= GYM_PAGE_MAX_COACHES) return { draft, id: null };
   const id = makeId();
-  const coach = { id, staffUserId: null, name: '', role: '', words: '', agreed: false };
+  const coach = { id, staffUserId: null, name: '', role: '', words: '', agreed: false, version: null };
   return { draft: showPart({ ...draft, coaches: [...draft.coaches, coach] }, 'coaches'), id };
 }
 
@@ -198,15 +198,35 @@ export function removeCoach(draft, id) {
   return { ...draft, coaches: draft.coaches.filter((c) => c.id !== id), photos: draft.photos.filter((photo) => photo.place !== coachSpot(id)) };
 }
 
+/** A coach both windows have: what this window changed (`mine`, against `was`, as it loaded them) laid on the coach as they now
+ *  are (`there`), and nothing else. Who they are and their tick go together, taken from this window only where it changed them
+ *  and the other did not: a tick taken off elsewhere, or a tick on somebody else, is never put back. */
+function mergeCoach(mine, was, there) {
+  const ours = tidyCoach(mine);
+  const then = tidyCoach(was);
+  const now = draftCoach(there);
+  const text = (key) => (ours[key] !== then[key] ? mine[key] : now[key]);
+  const moved = (c) => c.staffUserId !== then.staffUserId || c.agreed !== then.agreed;
+  const person = moved(ours) && !moved(now) ? mine : now;
+  return { ...now, name: text('name'), role: text('role'), words: text('words'), staffUserId: person.staffUserId, agreed: person.agreed };
+}
+
 /** After a Save that failed, as `rebaseSections` does for the sections: this window's coaches laid on the page as it now is
  *  (`fresh`), merged against the page this window loaded (`base`). One removed in another window leaves with its photo; one
- *  added there comes in; one added or removed here stays so. */
+ *  added there comes in; one added or removed here stays so; one changed in both keeps only what this window changed. */
 export function rebaseCoaches(draft, base, fresh) {
-  const had = new Set((base.coaches ?? []).map((c) => c.id));
+  const loaded = new Map((base.coaches ?? []).map((c) => [c.id, c]));
+  const had = new Set(loaded.keys());
   const mine = new Map(draft.coaches.map((c) => [c.id, c]));
   const now = fresh.coaches ?? [];
+  const laid = (there) => {
+    const ours = mine.get(there.id);
+    const was = loaded.get(there.id);
+    if (ours === undefined) return draftCoach(there);
+    return was === undefined ? { ...ours, version: there.version } : mergeCoach(ours, was, there);
+  };
   const coaches = [
-    ...now.filter((c) => mine.has(c.id) || !had.has(c.id)).map((c) => mine.get(c.id) ?? draftCoach(c)),
+    ...now.filter((c) => mine.has(c.id) || !had.has(c.id)).map(laid),
     ...draft.coaches.filter((c) => !had.has(c.id) && !now.some((there) => there.id === c.id)),
   ];
   const keep = new Set(coaches.map((c) => c.id));

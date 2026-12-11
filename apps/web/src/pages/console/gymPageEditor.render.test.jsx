@@ -665,7 +665,7 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
       sections: [{ id: expect.stringMatching(UUID), title: 'Kids classes', words: 'Saturdays, ages 6 to 12.' }],
       sectionsAdded: [expect.stringMatching(UUID)],
       // The trainer, ticked as agreed, sent before their photo (Q11).
-      coaches: [{ id: expect.stringMatching(UUID), staffUserId: SAM_USER, name: 'Sam O.', role: '', words: '', agreed: true }],
+      coaches: [{ id: expect.stringMatching(UUID), staffUserId: SAM_USER, name: 'Sam O.', role: '', words: '', agreed: true, version: null }],
       coachesAdded: [expect.stringMatching(UUID)],
       parts: ['about', 'highlights', 'memberships', 'classes', 'facilities', 'coaches', 'faq', expect.stringMatching(UUID), 'hours'],
     });
@@ -1713,8 +1713,8 @@ describe('the coaches and the classes (Q11)', () => {
   const SAM_ID = '88888888-3333-4888-8888-888888888888';
   const JO_ID = '88888888-4444-4888-8888-888888888888';
   const SAM_PHOTO = '88888888-5555-4888-8888-888888888888';
-  const SAM = { id: SAM_ID, staffUserId: SAM_USER, name: 'Sam O.', role: 'Head coach', words: '', agreed: true, onStaff: true };
-  const JO = { id: JO_ID, staffUserId: null, name: 'Jo', role: '', words: '', agreed: true, onStaff: true };
+  const SAM = { id: SAM_ID, staffUserId: SAM_USER, name: 'Sam O.', role: 'Head coach', words: '', agreed: true, version: 2, onStaff: true };
+  const JO = { id: JO_ID, staffUserId: null, name: 'Jo', role: '', words: '', agreed: true, version: 1, onStaff: true };
   const one = (over) => ({ day: '2027-01-11', startMinute: 1080, minutes: 45, name: 'Spin', cancelled: false, online: false, coachUserId: SAM_USER, ...over });
   const SAVED = {
     ...PAGE,
@@ -1769,9 +1769,10 @@ describe('the coaches and the classes (Q11)', () => {
     expect(api.removeGymPagePhoto).not.toHaveBeenCalled();
   });
 
-  it('another window changed the coaches: Save is refused in words, theirs come in, and Save pressed again keeps both', async () => {
-    const KAI = { id: '88888888-7777-4888-8888-888888888888', staffUserId: null, name: 'Kai', role: '', words: '', agreed: true, onStaff: true };
-    const THERE = { ...SAVED, coaches: [SAM, JO, KAI] };
+  it('another window changed the coaches: Save is refused in words, theirs come in, and Save pressed again keeps both, never a tick taken off there', async () => {
+    const KAI = { id: '88888888-7777-4888-8888-888888888888', staffUserId: null, name: 'Kai', role: '', words: '', agreed: true, version: 1, onStaff: true };
+    // There, Kai was added and Sam's tick taken off.
+    const THERE = { ...SAVED, coaches: [{ ...SAM, agreed: false, version: 3 }, JO, KAI] };
     api.getGymPage.mockResolvedValueOnce({ data: { page: SAVED } }).mockResolvedValue({ data: { page: THERE } });
     api.setGymPage.mockRejectedValueOnce(refused()).mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...THERE, ...body } } }));
     drawPage();
@@ -1787,10 +1788,10 @@ describe('the coaches and the classes (Q11)', () => {
     const again = api.setGymPage.mock.calls[1][1];
     expect(again).not.toHaveProperty('coachesRemoved');
     expect(again).not.toHaveProperty('coachesAdded');
-    expect(again.coaches.map((c) => [c.name, c.role])).toEqual([
-      ['Sam O.', 'Head coach'],
-      ['Jo', 'Yoga teacher'],
-      ['Kai', ''],
+    expect(again.coaches.map((c) => [c.name, c.role, c.agreed, c.version])).toEqual([
+      ['Sam O.', 'Head coach', false, 3],
+      ['Jo', 'Yoga teacher', true, 1],
+      ['Kai', '', true, 1],
     ]);
   });
 

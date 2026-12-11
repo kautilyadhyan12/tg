@@ -7549,8 +7549,10 @@ menu bar gains a link to it.
   word: "Your trainers", "Your team") after the facilities, 14 in all; both are parts moved, hidden and shown like the
   others. Up to 12 coaches (`gym_page_coaches`, migration 0276), each picked from the staff or typed, a name of up to 60,
   a role of up to 40, words of up to 300 and one photo (`coach:<id>`), shown only while ticked as agreed, the part
-  shown and, for one linked to the staff, still on it with an active account; a Save names the coaches it removes and adds,
-  and another window's change is refused in words as sections' are. The timetable is the next 7 days from the business's
+  shown and, for one linked to the staff, still on it with an active account and ticked since they last joined it (one who
+  leaves and is taken on again is ticked again); a Save names the coaches it removes and adds and each coach's version as
+  loaded, and another window's change is refused in words as sections' are, never written over. A coach's photo stays
+  with its coach. The timetable is the next 7 days from the business's
   own today, read live: no class already over, none of an archived kind, at most 100 a day (a fuller day says so), the
   descriptions of the kinds listed, Cancelled and Online said and no video link sent; a coach is named only where shown.
   A website saved before keeps Classes hidden and gets an empty Coaches above its FAQ. The menu bar names as many parts

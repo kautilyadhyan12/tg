@@ -227,6 +227,7 @@ const staffCoach = (c: repo.CoachRow): GymPageStaffCoach => ({
   role: c.role,
   words: c.words,
   agreed: c.agreedAt !== null,
+  version: c.version,
   onStaff: c.onStaff,
 });
 
@@ -267,7 +268,8 @@ const coachesChanged = (): OrgsError => new OrgsError(409, "coaches_changed", CO
 
 /** Under the business's lock: the coaches become those sent, in that order (null: as they are), each one named removed going
  *  with its photo. Refused as the sections are when they were changed somewhere else since the page was loaded: one the
- *  business has that is neither sent nor named removed, or one sent that it no longer has and that is not named added. A
+ *  business has that is neither sent nor named removed, or one sent that it no longer has and that is not named added; and
+ *  one sent whose version is not the one kept, so a window loaded before never writes back over a tick taken off since. A
  *  coach newly linked to a member of staff must be on its staff now; one keeping the link it had is kept, and shown only while
  *  that person is on its staff. A tick kept on the same person keeps when it was given; a tick on somebody else is given now.
  *  Answers how many were removed and ticked, and the removed photos' files. */
@@ -286,6 +288,7 @@ async function writeTeam(
   if (gone.some((id) => !change.removed.includes(id))) throw coachesChanged();
   if (ids.some((id) => !had.includes(id) && !change.added.includes(id))) throw coachesChanged();
   const was = (id: string): repo.CoachRow | undefined => before.find((one) => one.id === id);
+  if (coaches.some((one) => { const kept = was(one.id); return kept !== undefined && kept.version !== one.version; })) throw coachesChanged();
   const linked = coaches.flatMap((one) => (one.staffUserId !== null && was(one.id)?.staffUserId !== one.staffUserId ? [one.staffUserId] : []));
   const onStaff = await repo.onStaffNow(tx, gymId, linked);
   if (linked.some((userId) => !onStaff.includes(userId))) throw new OrgsError(400, "coach_not_staff", COACH_WORDS.not_staff);
@@ -295,7 +298,15 @@ async function writeTeam(
   const writes = coaches.map((one) => {
     const kept = was(one.id);
     const same = kept !== undefined && kept.staffUserId === one.staffUserId && kept.agreedAt !== null;
-    return { id: one.id, staffUserId: one.staffUserId, name: one.name, role: one.role, words: one.words, agreedAt: !one.agreed ? null : same ? kept.agreedAt : at };
+    const changed =
+      kept !== undefined &&
+      (kept.tickVoid ||
+        kept.staffUserId !== one.staffUserId ||
+        kept.name !== one.name ||
+        kept.role !== one.role ||
+        kept.words !== one.words ||
+        (kept.agreedAt !== null) !== one.agreed);
+    return { id: one.id, staffUserId: one.staffUserId, name: one.name, role: one.role, words: one.words, agreedAt: !one.agreed ? null : same ? kept.agreedAt : at, changed };
   });
   // An id that is another business's is never written: the whole Save is refused.
   if ((await repo.writeCoaches(tx, gymId, writes, at)) !== coaches.length) throw coachesChanged();
@@ -752,9 +763,13 @@ export async function orderPhotos(
     // A photo moved into a section only of this business's own: one removed in the meantime, or another's, is refused.
     const named = [...new Set(order.map((o) => o.place).filter((place) => !isPhotoPlace(place) && coachOfSpot(place) === null))];
     if ((await repo.ownSectionIds(tx, gymId, named)).length !== named.length) throw new OrgsError(409, "photos_changed", GYM_PAGE_PHOTO_WORDS.changed);
-    // Likewise a coach's photo, onto a coach of this business's own (Q11).
-    const team = [...new Set(order.flatMap((o) => { const coach = coachOfSpot(o.place); return coach === null ? [] : [coach]; }))];
-    if ((await repo.ownCoachIds(tx, gymId, team)).length !== team.length) throw new OrgsError(409, "photos_changed", GYM_PAGE_PHOTO_WORDS.changed);
+    // A coach's photo stays with its coach (Q11): never moved to another coach or another part, and none moved onto a coach.
+    const placeOf = new Map(now.map((p) => [p.id, p.place]));
+    const moved = order.some((o) => {
+      const was = placeOf.get(o.id);
+      return (coachOfSpot(o.place) !== null || (was !== undefined && coachOfSpot(was) !== null)) && o.place !== was;
+    });
+    if (moved) throw new OrgsError(409, "photos_changed", GYM_PAGE_PHOTO_WORDS.changed);
     await repo.setPhotoOrder(tx, gymId, order);
     await insertAudit(tx, { actorUserId: userId, gymId, action: "org.page_photos_ordered", targetType: "gym", targetId: gymId, meta: {} });
     return await repo.photosFor(tx, gymId);
