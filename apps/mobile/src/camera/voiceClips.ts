@@ -1,5 +1,5 @@
 // Made by voice-cut (packages/movement/scripts/voice-cut.ts) from the coach's lines (packages/movement/voice/lines.json,
-// version 15) and Kd's recording, every clip read back saying its own words: never edited by hand.
+// version 16) and Kd's recording, every clip read back saying its own words: never edited by hand.
 import clip_go_lower_1 from "../../assets/voice/go_lower_1.m4a";
 import clip_go_lower_2 from "../../assets/voice/go_lower_2.m4a";
 import clip_go_lower_3 from "../../assets/voice/go_lower_3.m4a";
@@ -63,6 +63,10 @@ import clip_how_rack_pull_1 from "../../assets/voice/how_rack_pull_1.m4a";
 import clip_how_pvc_snatch_grip_deadlift_1 from "../../assets/voice/how_pvc_snatch_grip_deadlift_1.m4a";
 import clip_how_barbell_romanian_deadlift_1 from "../../assets/voice/how_barbell_romanian_deadlift_1.m4a";
 import clip_how_dumbbell_romanian_deadlift_1 from "../../assets/voice/how_dumbbell_romanian_deadlift_1.m4a";
+import clip_how_good_morning_1 from "../../assets/voice/how_good_morning_1.m4a";
+import clip_how_hip_extension_1 from "../../assets/voice/how_hip_extension_1.m4a";
+import clip_straight_line_top_1 from "../../assets/voice/straight_line_top_1.m4a";
+import clip_straight_line_top_2 from "../../assets/voice/straight_line_top_2.m4a";
 import clip_knees_out_1 from "../../assets/voice/knees_out_1.m4a";
 import clip_knees_out_2 from "../../assets/voice/knees_out_2.m4a";
 import clip_knees_out_3 from "../../assets/voice/knees_out_3.m4a";
@@ -101,7 +105,7 @@ import clip_workout_complete_1 from "../../assets/voice/workout_complete_1.m4a";
 import clip_workout_complete_2 from "../../assets/voice/workout_complete_2.m4a";
 
 /** The lines file's version the clips were recorded for. */
-export const VOICE_CLIPS_VERSION = 15;
+export const VOICE_CLIPS_VERSION = 16;
 
 /** Each line's clips, one a wording, in the line's own order, by the line's id. */
 export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
@@ -156,6 +160,9 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   how_pvc_snatch_grip_deadlift: [clip_how_pvc_snatch_grip_deadlift_1],
   how_barbell_romanian_deadlift: [clip_how_barbell_romanian_deadlift_1],
   how_dumbbell_romanian_deadlift: [clip_how_dumbbell_romanian_deadlift_1],
+  how_good_morning: [clip_how_good_morning_1],
+  how_hip_extension: [clip_how_hip_extension_1],
+  straight_line_top: [clip_straight_line_top_1, clip_straight_line_top_2],
   knees_out: [clip_knees_out_1, clip_knees_out_2, clip_knees_out_3],
   halfway: [clip_halfway_1, clip_halfway_2],
   two_more: [clip_two_more_1, clip_two_more_2],
