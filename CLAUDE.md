@@ -128,8 +128,10 @@ line, next to the model and effort. When in doubt, the bigger size.
    No cards, no essays, no review-round history anywhere, including code comments.
    Records ride on the job's own pull request, never a pull request of their own: a
    push that changes only `.md` files runs just the secrets scan, and every code push
-   runs every check — the `what changed` job in `.github/workflows/ci.yml` decides,
-   not the terminal.
+   runs every check, but for the movement's own tests and proof, which a pull request
+   that changed nothing they read leaves out (Kd, 2026-12-11,
+   `rulings/2026-12-11-proof-when-read.md`) — the `what changed` job in
+   `.github/workflows/ci.yml` decides, not the terminal.
 
 ## 3. Writing for Kd
 
