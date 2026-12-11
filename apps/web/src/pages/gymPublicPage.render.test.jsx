@@ -679,3 +679,142 @@ describe('photos, each in its own part (20c-iv-b; Q3)', () => {
     expect(screen.queryAllByRole('img')).toHaveLength(0);
   });
 });
+
+// The business's own words (Q9-b). The server sends the offer only through its last day and the parts only when shown
+// (apps/api/test/gymPage.words.routes.test.ts); the page draws what it is sent, in the business's order, and nothing for a
+// hidden part whatever arrives.
+describe('Why choose us, the special offer and the questions (Q9-b)', () => {
+  const WORDS = {
+    highlights: [
+      { title: 'Strength equipment', line: 'Free weights, racks and resistance machines' },
+      { title: 'Open late', line: '' },
+    ],
+    questions: [
+      { question: 'Can I visit before joining?', answer: 'Yes. Ask at the front desk for a free tour.' },
+      { question: 'Is there parking?', answer: 'Free parking behind the gym.\n\nIt is lit at night.' },
+    ],
+    offer: { title: 'No joining fee in January', line: 'Join before the end of the month.', ends: '2027-01-31' },
+  };
+  const ids = () => [...document.querySelectorAll('section[id^="pg-"]')].map((s) => s.id);
+
+  it('draws each part in the business’s order, the offer at the very top over the logo and the menu, and names them in the menu', async () => {
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, ...WORDS, parts: ['faq', 'about', 'highlights', 'facilities', 'hours'] } } });
+    draw();
+    await screen.findByRole('heading', { name: 'Why choose us' });
+    expect(ids()).toEqual(['pg-offer', 'pg-faq', 'pg-about', 'pg-highlights', 'pg-facilities', 'pg-contact']);
+    const offer = screen.getByRole('region', { name: 'Special offer' });
+    expect(within(offer).getByText('No joining fee in January')).toBeTruthy();
+    expect(within(offer).getByText('Join before the end of the month.')).toBeTruthy();
+    // In the visitor's own way of writing dates: 31 January or January 31.
+    expect(within(offer).getByText(/^Ends (31 January|January 31)/)).toBeTruthy();
+    const menu = screen.getByRole('navigation', { name: 'Canal Street Gym menu' });
+    // Kd, at the click-through: the offer above the logo and the menu's buttons, never under them.
+    expect(offer.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.querySelector('.pg-in').firstElementChild).toBe(offer);
+    expect(within(menu).getAllByRole('link').map((a) => a.textContent)).toEqual(['Canal Street Gym', 'FAQ', 'About us', 'Why choose us', 'Facilities', 'Get in touch']);
+    // A highlight with no line is its title alone.
+    const highlights = document.getElementById('pg-highlights');
+    expect(within(highlights).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Strength equipmentFree weights, racks and resistance machines', 'Open late']);
+  });
+
+  // Kd, at the click-through: "nothing happens when cliking in the offer". The whole band is one press, to where the menu's
+  // own button goes, with that button's words at its end.
+  it.each([
+    ['a membership to join: Join, to the memberships', [GOLD], 'Join', '#pg-memberships'],
+    ['only a free trial: Book a trial, to the memberships', [{ ...GOLD, ask: 'trial', free: true }], 'Book a trial', '#pg-memberships'],
+    // The menu's own button is Get in touch just under the band: the band's says what it is for.
+    ['no membership shown: Ask about this offer, to the form', [], 'Ask about this offer', '#pg-contact'],
+  ])('pressing the offer: %s', async (_name, memberships, words, href) => {
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, ...WORDS, memberships } } });
+    draw();
+    const offer = await screen.findByRole('region', { name: 'Special offer' });
+    const link = within(offer).getByRole('link');
+    expect(link.getAttribute('href')).toBe(href);
+    expect(link.textContent).toContain('No joining fee in January');
+    expect(link.textContent.trim().endsWith(words)).toBe(true);
+    const target = document.querySelector(href);
+    target.scrollIntoView = vi.fn();
+    fireEvent.click(link);
+    expect(target.scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  // A tab left open past the offer's last day: coming back to it reads the page again, at most once a minute.
+  it('a tab the visitor comes back to reads the page again: an offer the server no longer sends comes off', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-31T22:00:00Z') });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+    try {
+      api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, ...WORDS } } });
+      draw();
+      await screen.findByRole('region', { name: 'Special offer' });
+      api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, ...WORDS, offer: null } } });
+      // Back within the minute: not read again.
+      vi.setSystemTime(new Date('2027-01-31T22:00:30Z'));
+      act(() => document.dispatchEvent(new Event('visibilitychange')));
+      expect(api.getPublicGymPage).toHaveBeenCalledTimes(1);
+      // Back the next morning: read again, and the offer is gone; the rest of the page stays.
+      vi.setSystemTime(new Date('2027-02-01T08:00:00Z'));
+      act(() => document.dispatchEvent(new Event('visibilitychange')));
+      await waitFor(() => expect(screen.queryByRole('region', { name: 'Special offer' })).toBeNull());
+      expect(api.getPublicGymPage).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole('heading', { level: 1, name: 'Canal Street Gym' })).toBeTruthy();
+      // Not read (the visitor offline): the page stays as it was.
+      api.getPublicGymPage.mockRejectedValue(new Error('offline'));
+      vi.setSystemTime(new Date('2027-02-01T09:00:00Z'));
+      act(() => document.dispatchEvent(new Event('visibilitychange')));
+      await waitFor(() => expect(api.getPublicGymPage).toHaveBeenCalledTimes(3));
+      expect(screen.getByRole('heading', { level: 1, name: 'Canal Street Gym' })).toBeTruthy();
+    } finally {
+      // The page's own answer again, from Document.
+      delete document.visibilityState;
+      vi.useRealTimers();
+    }
+  });
+
+  // Kd, at the click-through: "there are way too many get in touch multiple time". In sight at the top it is once: with no
+  // membership it is the menu's own button and the top has none; with one, the top's own gives way where the menu names its
+  // parts (gymPage.css, measured in the browser).
+  it('says Get in touch once at the top: the menu’s button, or the top’s second button where the menu does not name it', async () => {
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [] } } });
+    draw();
+    const menu = await screen.findByRole('navigation', { name: 'Canal Street Gym menu' });
+    expect(within(menu).getAllByRole('link', { name: 'Get in touch' })).toHaveLength(1);
+    const top = document.getElementById('pg-top');
+    expect(within(top).queryByRole('link', { name: 'Get in touch' })).toBeNull();
+    cleanup();
+
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [GOLD] } } });
+    draw();
+    await screen.findByRole('navigation', { name: 'Canal Street Gym menu' });
+    const withLines = document.getElementById('pg-top');
+    expect(within(withLines).getByRole('link', { name: 'See memberships' })).toBeTruthy();
+    expect(within(withLines).getByRole('link', { name: 'Get in touch' }).classList.contains('pg-top-touch')).toBe(true);
+  });
+
+  it('each question opens to its answer, its lines kept', async () => {
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, ...WORDS } } });
+    draw();
+    const faq = await screen.findByRole('heading', { name: 'FAQ' });
+    const section = faq.closest('section');
+    const parking = within(section).getByText('Is there parking?').closest('details');
+    expect(parking.open).toBe(false);
+    fireEvent.click(within(parking).getByText('Is there parking?'));
+    expect(parking.open).toBe(true);
+    expect(within(parking).getByText(/Free parking behind the gym\./).textContent).toBe('Free parking behind the gym.\n\nIt is lit at night.');
+  });
+
+  it('a hidden part is drawn nowhere, its words sent or not; no offer, no band', async () => {
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, ...WORDS, offer: null, parts: ['about', 'hours'] } } });
+    draw();
+    await screen.findByText('Friendly gym by the canal.');
+    expect(ids()).toEqual(['pg-about', 'pg-contact']);
+    for (const words of ['Why choose us', 'Strength equipment', 'FAQ', 'Can I visit before joining?', 'Special offer', 'No joining fee in January']) {
+      expect(screen.queryByText(words)).toBeNull();
+    }
+  });
+
+  it('a page sent before Q9-b, with none of the three, draws as it did', async () => {
+    draw();
+    await screen.findByText('Friendly gym by the canal.');
+    expect(ids()).toEqual(['pg-about', 'pg-facilities', 'pg-contact']);
+  });
+});

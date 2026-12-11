@@ -1912,6 +1912,13 @@
       "when": 1791072000273,
       "tag": "0273_page_reach",
       "breakpoints": true
+    },
+    {
+      "idx": 273,
+      "version": "7",
+      "when": 1791072000274,
+      "tag": "0274_page_own_words",
+      "breakpoints": true
     }
   ]
 }

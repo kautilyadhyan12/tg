@@ -1,6 +1,6 @@
 // What a gym's own page says (ROADMAP 20c-iv-a).
 import { describe, expect, it } from 'vitest';
-import { EMPTY_ENQUIRY, embedCode, enquiryBody, enquiryProblem, facilityLines, gymPageUrl, hoursView } from './gymPublicView';
+import { EMPTY_ENQUIRY, dayWords, embedCode, enquiryBody, enquiryProblem, facilityLines, gymPageUrl, hoursView, offerEndsWords } from './gymPublicView';
 
 // Wednesday 30 September 2026, 10:00 in London.
 const NOW = new Date('2026-09-30T09:00:00.000Z');
@@ -100,5 +100,22 @@ describe('the link and the code for a gym\'s website', () => {
     expect(code).toContain('title="Get in touch with Joe\'s &quot;Best&quot; &lt;Gym> &amp; Co"');
     // Six attributes, two quote marks each: the name adds none.
     expect(code.match(/"/g)).toHaveLength(12);
+  });
+});
+
+describe('the offer’s last day, as the visitor reads dates (Q9-b)', () => {
+  const NOW = new Date('2027-01-10T12:00:00Z');
+  it.each([
+    ['this year: no year', '2027-01-31', /^(31 January|January 31)$/],
+    ['next year: with its year', '2028-01-04', /^(4 January 2028|January 4, 2028)$/],
+    ['the last day of a leap February', '2028-02-29', /^(29 February 2028|February 29, 2028)$/],
+  ])('%s', (_name, day, words) => {
+    expect(dayWords(day, NOW)).toMatch(words);
+    expect(offerEndsWords(day, NOW)).toBe(`Ends ${dayWords(day, NOW)}`);
+  });
+
+  it.each([[''], [null], [undefined], ['31/01/2027'], ['2027-1-31']])('%s is no day, and no words', (day) => {
+    expect(dayWords(day, NOW)).toBe('');
+    expect(offerEndsWords(day, NOW)).toBe('');
   });
 });
