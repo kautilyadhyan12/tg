@@ -405,8 +405,97 @@ describe("both upper arms as one lean (54d): the arms the picture shows, flat an
 
   it("is read from its sides, so the engine's own limits are set from the measures read from the body alone, the list before it", () => {
     const own = ["left heel lift", "right heel lift", "left hip over toes", "right hip over toes", "hips up the picture"];
-    expect(MEASURE_LIST.map((m) => m.name).filter((n) => !BODY_MEASURES.some((b) => b.name === n))).toEqual([...own, "upper arms lean", "both hips", "heels lift", "hips over toes", "forearms lean", "both elbows"]);
-    expect(BODY_MEASURES.length).toBe(MEASURE_LIST.length - 11);
+    expect(MEASURE_LIST.map((m) => m.name).filter((n) => !BODY_MEASURES.some((b) => b.name === n))).toEqual([
+      ...own,
+      "upper arms lean",
+      "both hips",
+      "heels lift",
+      "hips over toes",
+      "forearms lean",
+      "both elbows",
+      "higher upper arm lean",
+      "higher arm elbow",
+    ]);
+    expect(BODY_MEASURES.length).toBe(MEASURE_LIST.length - 13);
+  });
+});
+
+describe("the arm raised higher, read whole (54s-i): its lean and that same arm's elbow, never the other arm's", () => {
+  // Side on, the left arm pressed straight overhead and the right held straight out forward at level for balance, as a
+  // one-arm kettlebell push press holds the free arm.
+  const oneArmUp = (bent = false): P[] => {
+    const body = standingSide();
+    body[KP.left_elbow] = bent ? [-0.1, -0.78, -0.1] : [0, -0.78, -0.1];
+    body[KP.left_wrist] = bent ? [-0.33, -0.86, -0.1] : [0, -1.03, -0.1];
+    body[KP.right_elbow] = [-0.28, -0.5, 0.1];
+    body[KP.right_wrist] = [-0.53, -0.5, 0.1];
+    return body;
+  };
+
+  it("one arm overhead, the free arm out at level: the higher arm's lean is the raised arm's, not the middle of the two", () => {
+    const m = once(oneArmUp());
+    expect(read(m, "left upper arm lean").flat).toBeCloseTo(180, 6);
+    expect(read(m, "right upper arm lean").flat).toBeCloseTo(90, 6);
+    expect(read(m, "upper arms lean").flat).toBeCloseTo(135, 6);
+    expect(read(m, "higher upper arm lean").flat).toBeCloseTo(180, 6);
+    expect(read(m, "higher upper arm lean").world).toBeCloseTo(180, 6);
+  });
+
+  it("the raised arm's elbow bent while the free arm is held straight: the higher arm's elbow is the bent one, never the straighter", () => {
+    const m = once(oneArmUp(true));
+    const raised = read(m, "left elbow");
+    expect(read(m, "right elbow").flat).toBeCloseTo(180, 6);
+    expect(raised.flat).toBeLessThan(130);
+    expect(read(m, "higher arm elbow")).toEqual(raised);
+  });
+
+  it("the raised arm refused on the picture (pointing at the camera): no flat reading of it, never the free arm's on the picture", () => {
+    const body = oneArmUp();
+    // The left arm raised straight towards the camera instead, read in 3D only; the free arm lies across the picture.
+    body[KP.left_elbow] = [0, -0.56, -0.28];
+    body[KP.left_wrist] = [0, -0.62, -0.53];
+    const m = once(body);
+    const raised = read(m, "left upper arm lean");
+    expect(raised.flat).toBeNull();
+    expect(raised.world ?? 0).toBeGreaterThan(100);
+    expect(read(m, "higher upper arm lean")).toEqual(raised);
+    expect(read(m, "higher arm elbow")).toEqual(read(m, "left elbow"));
+  });
+
+  it("neither arm seen at all: nothing", () => {
+    const m = once(oneArmUp(), { hidden: [KP.left_elbow, KP.right_elbow] });
+    expect(read(m, "higher upper arm lean")).toEqual({ flat: null, world: null, shown: null, off: null });
+    expect(read(m, "higher arm elbow")).toEqual({ flat: null, world: null, shown: null, off: null });
+  });
+
+  it("the raised arm unread for a moment while the free arm is read: no reading, never the free arm's; past half a second, the free arm", () => {
+    const hidden = { hidden: [KP.left_elbow, KP.left_wrist] };
+    const frames = [frame(0, oneArmUp()), frame(100, oneArmUp(), hidden), frame(300, oneArmUp(), hidden), frame(400, oneArmUp()), frame(500, oneArmUp(), hidden), frame(1100, oneArmUp(), hidden)];
+    const lean = measure(frames).map((m) => read(m, "higher upper arm lean").flat);
+    expect(lean[0]).toBeCloseTo(180, 6);
+    expect([lean[1], lean[2]]).toEqual([null, null]);
+    expect(lean[3]).toBeCloseTo(180, 6);
+    expect(lean[4]).toBeNull();
+    // Unread for 0.7 s since it was last read: the free arm, out at level.
+    expect(lean[5]).toBeCloseTo(90, 6);
+  });
+
+  it("both arms overhead holding one bar, 2 degrees apart, the higher one unread for a moment: the other arm at once, never a moment unread (round one, L1)", () => {
+    const bothUp = oneArmUp();
+    // The right arm at 178 from hanging, its elbow and wrist straight up from its shoulder (0, -0.5, 0.1) but 2 degrees back.
+    bothUp[KP.right_elbow] = [-0.0098, -0.7798, 0.1];
+    bothUp[KP.right_wrist] = [-0.0185, -1.0297, 0.1];
+    const lean = measure([frame(0, bothUp), frame(100, bothUp, { hidden: [KP.left_elbow, KP.left_wrist] })]).map((m) => read(m, "higher upper arm lean").flat);
+    expect(lean[0]).toBeCloseTo(180, 6);
+    expect(lean[1]).toBeCloseTo(178, 1);
+  });
+
+  it("both arms read, the raised one lowered below the free arm: the free arm, at once", () => {
+    const lowered = oneArmUp();
+    lowered[KP.left_elbow] = [0, -0.22, -0.1];
+    lowered[KP.left_wrist] = [0.02, 0.04, -0.1];
+    const lean = measure([frame(0, oneArmUp()), frame(100, lowered)]).map((m) => read(m, "higher upper arm lean").flat);
+    expect(lean[1]).toBeCloseTo(90, 6);
   });
 });
 

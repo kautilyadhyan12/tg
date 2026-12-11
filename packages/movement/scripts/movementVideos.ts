@@ -2046,12 +2046,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     sets: false,
     seen: "2026-12-08 (54k-ii), Barbell Overhead Press1: a camera that slides up to 31 cm a second and a picture that ends at his hips, so his knees are never seen: reported, never judged; the camera counts nothing and says nothing.",
   },
-  other(
-    "movement-points/overhead_press_kettlebell_1",
-    "man, one kettlebell in both hands",
-    "front",
-    "2026-12-08 (54k-ii), Kettlebell Overhead Press1, from Kd's kettlebell press folder: one man facing the phone pressing one bell with both hands; before each press he dips both knees (seen at ten pictures a second, 0.8 to 1.3 s) and drives up from his legs, the research file's \"using leg drive\": a push press, never counted as a press.",
-  ),
   {
     file: "movement-points/overhead_press_kettlebell_2",
     movement: "overhead-press",
@@ -2168,9 +2162,75 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     sha256: "228272e3cc26e155146333c0542ee27f13d6274d2ea8d7197c821f7e1720bacf",
     seen: "2026-12-08 (54k-ii), 16 frames drawn with the model's points: the same man side on. The dumbbells at his shoulders to 1.5 s; one press held overhead for 4.5 s (1.7 to 6.2 s), back to his shoulders by 6.5 s.",
   },
+  // ── The push press (54s-i), a movement of its own, with the jerks on it: Kd's Barbell Push Press, Kettlebell Push Press,
+  //    Barbell Push Jerk and Barbell Split Jerk folders (measured 2026-12-11 as one movement: the bar or bell in the rack at
+  //    the shoulders, the knees dip and drive, the arms finish straight overhead; a jerk bends the knees again, or splits the
+  //    feet, to catch it), and the kettlebell press video whose man drives each press with his legs. Each video counted by eye
+  //    from pictures three a second with their times, and drawn with the model's points (16 pictures, the one lifter followed
+  //    in each). A rep is from the rack, the dip, the arms overhead, and back down. Kd's kettlebell push presses all press one
+  //    bell with one arm, the free arm held out. A video that begins in a dip or with the weight overhead is played from where
+  //    the weight first rests at the shoulders, as a live set begins (Kd, 2026-12-08, of 54k-i's). ─────────────────────────
   {
-    ...other("movement-points/push_press_barbell_3", "woman, red top, push press", "front", "2026-12-08 (54k-ii), Kd's Barbell Push Press3: a woman facing the phone, a small dip of the knees before each press (her knees bend 14.5 and 19.5 degrees against her standing on the picture, the shallowest push press Kd's videos show)."),
+    file: "movement-points/push_press_barbell_1",
+    movement: "push-press",
+    cut: [2.1, 8.73],
+    person: "woman, push press, grey top",
+    view: "between",
+    reps: 3,
+    sets: true,
+    sha256: "b217c3a4f7c8c971d8489c393a7f521bedfcc89ea3b83251088984b8d3cf49b3",
+    seen:
+      "2026-12-11 (54s-i; Kd's crossfit/Barbell Push Press1, the video the clip members are shown was made from): the one woman, turned a little from side on, facing right, a barbell, a round " +
+      "\"FUNCTIONAL\" sign behind her, the player's bar over her feet from 4.4 to 5.5 s. She begins in a dip (0 to 0.3 s) and presses (0.4 to 1.9), the bar back at her shoulders at 2.1, " +
+      "where it is played from; then she dips and presses with no pause between (2.3, 4.5 and 6.6 s), the bar overhead at 3.0 to 3.7, 5.2 to 5.6 and 7.2 to 8.0, and back on her " +
+      "shoulders in a dip as it ends: three.",
+  },
+  {
+    file: "movement-points/push_press_barbell_2",
+    movement: "push-press",
+    cut: [1.63, 9.3],
+    person: "man, push press, bandana",
+    view: "front",
+    reps: 3,
+    sets: true,
+    sha256: "833a70845d18aca8ea82ad4f566b234ecbc38510272b0fcd1de60f929dc9cdf8",
+    seen:
+      "2026-12-11 (54s-i; Kd's crossfit/Barbell Push Press2): the one man facing the phone, shirtless, a bandana, a rack behind him, a logo in the bottom corner. The bar overhead as it " +
+      "begins, at his shoulders at 1.63 s, where it is played from (at 1.6 s the phone's reading still has his arm above level); he dips as the bar lands and presses with no pause between (1.8, 4.2 and 6.8 s), overhead at 2.6 to 3.4, 5.0 to 5.8 and " +
+      "7.6 to 8.4, and dips with the bar on his shoulders as it ends: three.",
+    told:
+      "54s-i: a push press's dip is a quarter squat to the camera, which reads no arms: the squat tells it \"Go lower to count.\" and counts " +
+      "nothing, as it would a quarter squat (52b-i, Kd's ruling: keep it).",
+  },
+  {
+    file: "movement-points/push_press_barbell_3",
+    movement: "push-press",
+    person: "woman, red top, push press",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "5d7f830597f4e7f6c679e1ee4fae3d8db256f12684770d1bfb33ff5ab34224a3",
+    seen:
+      "2026-12-11 (54s-i; Kd's crossfit/Barbell Push Press3, kept since 54k-ii): the one woman facing the phone, a red top, a white room, \"RESS\" in the top corner. The bar at her shoulders " +
+      "to 0.5 s, a small dip (her knees 14 degrees on the picture), overhead from 1.0 to 2.7, back at her shoulders 3.3 to 5.6, a dip, overhead 6.0 to 8.0, and back as it ends: two.",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54s-i, 2026-12-11: the room is white but for a caption and the bar's plates, which rise with her first press as the check reads a slide " +
+        "(0 to 1 s); her planted feet stay within 1 in 100 of the picture's height there, so the camera stands still.",
+    },
     under: {
+      "push-press": {
+        leftOutOpen: {
+          count: 1,
+          fewer: true,
+          why:
+            "54s-i, written: she dips the least of Kd's 17 people, her knees 16 and 21 degrees as filmed (from the front a knee bending towards " +
+            "the phone reads straighter on the picture), so with her own video left out \"knees dip\" is set at 17, half way from the nearest " +
+            "strict press to the next shallowest push press, and her first push press reads as another movement. With every person's numbers " +
+            "(12) she counts 2 of 2.",
+        },
+      },
       "overhead-press": {
         replayOpen: {
           replays: ["8 a second"],
@@ -2183,7 +2243,17 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     },
   },
   {
-    ...other("movement-points/push_press_barbell_4", "woman, push press, side on", "side", "2026-12-08 (54k-ii), Kd's Barbell Push Press4: a woman side on, a dip of the knees before the press."),
+    file: "movement-points/push_press_barbell_4",
+    movement: "push-press",
+    person: "woman, push press, side on",
+    view: "side",
+    reps: 1,
+    sets: true,
+    sha256: "fc4c38fdd13862e67c518f1d4306e018ce19910e3ad5a61fd400a7641c40497b",
+    seen:
+      "2026-12-11 (54s-i; Kd's crossfit/Barbell Push Press4, kept since 54k-ii): the one woman side on, facing right, a red top, a white room, words at the left edge. The bar overhead as " +
+      "it begins (a press before the video), lowered to her shoulders with a bend of the knees at 2.3 to 2.7 s, at rest there 3.0 to 4.3, a dip at 4.7, overhead 5.0 to 7.0, and back to her " +
+      "shoulders with a bend of the knees as it ends: one.",
     told:
       "54k-ii: a push press's dip is a quarter squat, her knees bent to 120 degrees side on: the squat tells it \"Go lower to count.\" " +
       "and counts nothing, as it would a quarter squat.",
@@ -2195,12 +2265,324 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     },
   },
   {
-    ...other("movement-points/push_press_barbell_5", "man, shirtless, dark room", "front", "2026-12-08 (54k-ii), Kd's Barbell Push Press5: the shirtless man of the strict press, facing the phone, a dip of the knees before each of three presses."),
+    file: "movement-points/push_press_barbell_5",
+    movement: "push-press",
+    cut: [2.3, 8.6],
+    person: "man, shirtless, dark room",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "50ec7821e0935c02a029d5a856ee3c745cbf01a1cac3e801cba1217b01c30731",
+    seen:
+      "2026-12-11 (54s-i; Kd's crossfit/Barbell Push Press5, kept since 54k-ii): the shirtless man of the strict press, facing the phone in a dark room. He begins in a dip (0 to 0.3 s) " +
+      "and presses (0.7 to 1.7), the bar at his shoulders from 2.3 s, where it is played from; a dip, overhead 4.0 to 4.7, back at 5.0, a dip at 6.0 to 6.3, overhead 7.0 to 7.7, and back " +
+      "at 8.3; an end card from 8.67 s, not played: two.",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54s-i, 2026-12-11: a dark room whose only corners outside him are the bar's plates, which rise and fall with each press as the check " +
+        "reads slides (2.5 to 3.9 and 5.5 to 6.9 s, his presses); his planted feet move about 2 cm across the picture there and 5 cm over the part " +
+        "played, slowly. Every rule of the push press reads a joint's angle, which so slow a drift does not change.",
+    },
     told:
       "54k-ii: a push press's dip is a quarter squat, his knees bent to about 128 degrees: the squat tells it \"Go lower to count.\" and " +
       "counts nothing, as it would a quarter squat.",
   },
-  other("movement-points/push_jerk_barbell_3", "man, push jerk", "front", "2026-12-08 (54k-ii), Kd's Barbell Push Jerk3: a man facing the phone, a dip and a drive, and a second dip to catch the bar overhead."),
+  {
+    file: "movement-points/push_press_kettlebell_1",
+    movement: "push-press",
+    person: "woman, kettlebell push press, green",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "ebf8b64d5a591edd8ad8b73425d1d7f81251d0c44b87a5b19610f2ec0318286a",
+    seen:
+      "2026-12-11 (54s-i; Kd's Kettlebells/Kettlebell Push Press1): the one woman facing the phone and turned a little, green leggings, one kettlebell in her right hand, her left arm out " +
+      "for balance, a play button over her as it begins. The bell at her shoulder to 0.9 s, a dip at 1.0 to 1.3, overhead 1.6 to 2.9, back at her shoulder 3.4, at rest 4.0 to 4.6, a dip " +
+      "at 4.8 to 5.0, overhead 5.4 to 6.6, and back at her shoulder at 7.5 as it ends: two.",
+    told:
+      "54s-i: a push press's dip is a quarter squat to the camera, which reads no arms: the squat tells it \"Go lower to count.\" and counts " +
+      "nothing, as it would a quarter squat (52b-i, Kd's ruling: keep it).",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54s-i, 2026-12-11: filmed by a hand that drifts 7 cm over the 8 s, slowly, second by second, never turning 2 degrees. Every rule of the push " +
+        "press reads a joint's angle, which a camera drifting beside her does not change.",
+    },
+  },
+  {
+    file: "movement-points/push_press_kettlebell_2",
+    movement: "push-press",
+    person: "woman, kettlebell push press, red frame gym",
+    view: "front",
+    reps: 4,
+    sets: true,
+    sha256: "f47f88bfc4e61b7fdc56b415bf296950b6dbc85181f75234741946ab21a612b7",
+    seen:
+      "2026-12-11 (54s-i; Kd's Kettlebells/Kettlebell Push Press2, the video the clip members are shown was made from): the one woman facing the phone and turned a little, one kettlebell " +
+      "in her left hand, her right arm out for balance, red frames and rings behind her, filmed by a hand that drifts. The bell at her shoulder, a dip at 0.5 to 0.8 s, overhead 1.2 to 1.6, " +
+      "back 2.0, a dip 2.2 to 2.4, overhead 2.8 to 3.2, back 3.6, a dip 3.8 to 4.2, overhead 4.6 to 5.0, back 5.4, a dip 5.6 to 6.0, and overhead from 6.4 as it ends: four, the last " +
+      "held overhead at the end.",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54s-i, 2026-12-11: filmed by a hand that drifts 10 cm over the 6.7 s, slowly, second by second, never turning 2 degrees. Every rule of the push press reads a joint's angle " +
+        "(the arm's lean, the elbow, the knees), which a camera drifting beside her does not change, and its lock and turn stay inside their room.",
+    },
+  },
+  {
+    file: "movement-points/fresh_push_press_kettlebell",
+    movement: "push-press",
+    person: "man, kettlebell push press, shirtless",
+    view: "side",
+    reps: 4,
+    sets: true,
+    sha256: "58dfa32f2300eddefc1307016cd4c58d9410422c7704e019794d793151092bc3",
+    seen:
+      "2026-12-11 (54s-i; Kd's Kettlebells/Kettlebell Push Press.mp4, kept since 52a as a fresh video): the one man side on, facing right, shirtless, one kettlebell in his right hand, " +
+      "his left arm held straight out for balance, a play button over him as it begins. The bell at his shoulder to 1.6 s, a dip 1.8 to 2.4, overhead 2.8 to 3.8, back 4.2, a dip 5.2 to " +
+      "5.8, overhead 6.2 to 7.4, back 7.6, a dip 8.0 to 8.2, overhead 8.6 to 9.4, back 9.6, a dip 9.8 to 10.2, and overhead from 10.6 as it ends: four, the last held overhead at the end.",
+    under: {
+      "push-press": {
+        replayOpen: {
+          replays: ["8 a second", "uneven"],
+          why:
+            "54s-i, written: counts 3 of 4. With fewer pictures his bell comes back down to his shoulder for his fourth press read in 3D only, " +
+            "and he dips into the next press at once, so his third and fourth presses run together as one: a " +
+            "rep comes back down only on the picture or once he stands tall. A live set that pauses in the rack, as the research file asks, stands tall there.",
+        },
+      },
+    },
+    told:
+      "Its dip bends the knees to 120 to 127 degrees, a quarter squat by the squat's own form standard (110 to 140), so it counts 0 since 52b-i (3 of 4 " +
+      "dips before); the squat's movement does not read the arms, so to the camera the dips that went most of the way are a quarter squat, told " +
+      "\"Go lower to count.\", as a quarter squat is.",
+  },
+  {
+    file: "movement-points/overhead_press_kettlebell_1",
+    movement: "push-press",
+    person: "man, one kettlebell in both hands",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "e96b0325e5708d6a2df8bb302527d74138e55ae69c3a3b339c1300bccc8ef0de",
+    seen:
+      "2026-12-11 (54s-i; Kd's Kettlebells/Kettlebell Overhead Press1, kept since 54k-ii as another movement): one man facing the phone, a grey studio, words over his chest, pressing one " +
+      "bell held in both hands; before each press he dips both knees (1.0 to 1.3 s and 6.0 to 6.4) and drives up from his legs, the research file's \"using leg drive\": a push press. " +
+      "Overhead 1.8 to 3.8 and 6.6 to 8.5, the bell at his chest between and at the end: two.",
+  },
+  {
+    file: "movement-points/push_jerk_barbell_1",
+    movement: "push-press",
+    cut: [3.0, 8.6],
+    person: "man, push jerk, platform",
+    view: "front",
+    reps: 1,
+    sets: true,
+    sha256: "92ebd9efd411e115844ba41a0a691c0d8452d1f8d81d29afd6c80000d58c2c63",
+    seen:
+      "2026-12-11 (54s-i; Kd's crossfit/Barbell Push Jerk1, the video the clip members are shown was made from, from 4.5 s): the one man facing the phone on a wooden platform, a blue " +
+      "\"TRAIN LIKE ONE\" banner behind him. A jerk begun before the video is caught as it begins and lowered at 2.4 s; the bar at his shoulders from 3.0 s, where it is played from; a dip " +
+      "at 5.0 to 5.2, the catch in a quarter squat with straight arms at 5.6 to 6.4, standing 6.6 to 8.0, and the bar back at his shoulders at 8.6, where it is played to: the camera " +
+      "slides from 8.63 s, through his next jerk (10.2 to 12.4): one.",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54s-i, 2026-12-11: filmed by a camera that drifts 5 cm over the part played, slowly, never turning 2 degrees; where it slides, from 8.63 s, is not played. Every rule of the " +
+        "push press reads a joint's angle, which such a drift does not change.",
+    },
+  },
+  {
+    file: "movement-points/push_jerk_barbell_2",
+    movement: "push-press",
+    cut: [1.53, 4.6],
+    person: "man, push jerk, caption",
+    view: "between",
+    reps: 2,
+    sets: true,
+    sha256: "929b22e50a6a7c0f82e043b70618f1f9fcd3466510aa47b77dd946320cd67688",
+    seen:
+      "2026-12-11 (54s-i; Kd's crossfit/Barbell Push Jerk2): the one man turned a little from facing the phone, shirtless, a gym, \"CYCLING THE PUSH JERK\" over the top and a caption " +
+      "at the bottom. The bar overhead as it begins, lowered to his shoulders at 1.5 s, where it is played from; he dips as it lands (1.7 to 1.9), catches it overhead in a quarter squat " +
+      "(2.1 to 2.4), stands, lowers it (3.2 to 3.6), dips and catches it again (3.7 to 4.3), and the video jumps to another take at 4.63 s, not played: two, the last overhead as it ends.",
+  },
+  {
+    file: "movement-points/push_jerk_barbell_3",
+    movement: "push-press",
+    person: "man, push jerk, OPEX",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "73deee549a48c7054aced14f3cf2e856c5e773b6ac5a746c06795cbf0604497c",
+    seen:
+      "2026-12-11 (54s-i; Kd's crossfit/Barbell Push Jerk3, kept since 54k-ii): the one man facing the phone, an \"OPEX\" wall, \"PUSH JERK\" in the bottom corner. The bar at his " +
+      "shoulders to 1.3 s, a dip at 1.4 to 1.8, the catch overhead in a quarter squat 2.2 to 2.4, standing 2.6 to 3.0, lowered 3.2 to 3.8, at his shoulders 4.4 to 5.6, a dip at 5.8 to " +
+      "6.0, the catch 6.4 to 6.8, standing 7.0 to 7.4, lowered 7.6 to 8.2, his knees bending to take it as it ends (8.4 to 8.8): two.",
+    under: {
+      "push-press": {
+        open:
+          "54s-i, written: counts 1 of 2. His second jerk's bar comes back to his shoulders in the video's last half second, his upper arms pointing at the phone so only the " +
+          "3D points read them, and he bends his knees to take it as the video ends: a rep comes back down only on the picture or once he stands tall, and neither happens " +
+          "before the end. A live set would count it as he stands up.",
+      },
+    },
+  },
+  {
+    file: "movement-points/split_jerk_barbell_1",
+    movement: "push-press",
+    person: "man, split jerk, black",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "95add8735d5a09cbe67600be37f8c64da3a5489066e6149fdf47b9129fcf5708",
+    seen:
+      "2026-12-11 (54s-i; Kd's crossfit/Barbell Split Jerk1): the one man facing the phone, dressed in black, a rack behind him, a play button and a logo in the corners. The bar at his " +
+      "shoulders, a dip at 0.8 s, the split catch with straight arms 1.6 to 2.0, the feet back together 2.4 to 3.2, lowered 3.6 to 4.0, at his shoulders 4.4 to 5.6, a dip at 6.0, the split " +
+      "6.4 to 7.2, the feet together 7.6 to 8.4, and the bar overhead as it ends: two.",
+  },
+  {
+    file: "movement-points/split_jerk_barbell_2",
+    movement: "push-press",
+    cut: [0.45, 4.76],
+    person: "woman, split jerk, Rogue rack",
+    view: "between",
+    reps: 1,
+    sets: true,
+    sha256: "794152fde8197803ef74df5e2b8fde3e3bd242da76c1bf9948a1bb934a872500",
+    seen:
+      "2026-12-11 (54s-i; Kd's crossfit/Barbell Split Jerk2, the video the clip members are shown was made from, from its fifth picture): the one woman turned a little from side on, " +
+      "facing left, a \"ROGUE\" rack beside her, a play button over her as it begins. She begins at the bottom of her dip (her knees 96 and 104 degrees) and drives up through standing at " +
+      "0.45 s, where it is played from, as a live set begins standing; the split catch with straight arms 0.7 to 2.7, the bar lowered 2.9 to 3.6, her feet back together, at her " +
+      "shoulders to the end: one. Played so, the knees' bend the camera reads for her rep is her split, her dip being before it.",
+  },
+  {
+    file: "movement-points/split_jerk_barbell_3",
+    movement: "push-press",
+    cut: [0, 5.2],
+    person: "man, split jerk, Rogue rack",
+    view: "between",
+    reps: 1,
+    sets: true,
+    sha256: "21187dc5d8bed2f7924033324cd6807b8ca0343a15646013629bc7609e67c38f",
+    seen:
+      "2026-12-11 (54s-i; Kd's crossfit/Barbell Split Jerk3): the one man turned a little from side on, facing left, the same \"ROGUE\" rack, a play button over him as it begins. The bar at " +
+      "his shoulders to 0.8 s, a deep dip at 1.0 to 1.4, the split catch 1.8 to 3.8, lowered 4.2 to 4.6, at his shoulders at 5.0, and a dip at 5.4 to 5.9 as it ends, the jerk after it " +
+      "not done: played to 5.2 s, before that dip, as a video cut off in a rep is: one.",
+    under: {
+      "squat-jump": {
+        open:
+          "54t-ii, written 54s-i: counts 1. His dip to 102 degrees and his feet jumping 17 cm into the split are a squat jump to the squat jump, which reads " +
+          "no arms: the bar driven overhead with straight arms comes after its rep is back up. The clean and jerk splits the feet the same way (54t-ii).",
+      },
+    },
+  },
+  {
+    file: "movement-points/split_jerk_barbell_4",
+    movement: "push-press",
+    person: "woman, split jerk, far",
+    view: "side",
+    reps: null,
+    sets: false,
+    seen:
+      "2026-12-11 (54s-i; Kd's crossfit/Barbell Split Jerk4): a woman side on, far from the phone in a wide gym, her near arm all the model reads. The video begins as she drives up out of " +
+      "her dip, so no standing comes before her one split jerk (0.3 to 2.0 s), as none does before a live set's first rep: reported, never judged.",
+  },
+  {
+    file: "movement-points/split_jerk_barbell_5",
+    movement: "push-press",
+    person: "man, split jerk, white top",
+    view: "between",
+    reps: 3,
+    sets: true,
+    sha256: "87528e5611e368dfd82e1bde79687aa60af0b58a8375ff5d0edd53f593bca93d",
+    seen:
+      "2026-12-11 (54s-i; Kd's crossfit/Barbell Split Jerk5): the one man turned a little from facing the phone, a white top, a wooden platform, filmed by a hand that drifts, a play " +
+      "button over him as it begins. The bar at his shoulders, a dip at 0.4 s, the split 0.8 to 2.4, the feet together 2.8 to 3.6, lowered 4.0, at his shoulders to 5.4, a dip at 5.6, the " +
+      "split 6.0 to 7.6, the feet together 8.0 to 8.4, lowered 8.8, at his shoulders to 9.8, a dip at 10.0, the split 10.4 to 12.4, and the bar overhead as it ends: three.",
+    under: {
+      "squat-jump": {
+        open:
+          "54t-ii, written 54s-i: counts 1. His first dip and his feet jumping 12 cm into the split are a squat jump to the squat jump, which reads no arms " +
+          "(his arms 173 degrees overhead over that rep, a squat jumper's swing at most 104). The clean and jerk splits the feet the same way (54t-ii).",
+        phoneOpen: {
+          why: "54t-ii, written 54s-i: the phone's reading of his first split lands it a little lower, and the squat jump counts nothing there; the laptop's count is the open case above.",
+          differences: ["the laptop counts 1, the phone 0", "the phone does not say 1.0 s counted"],
+        },
+      },
+      lunge: {
+        told:
+          "54s-i: his split landings, the front knee bent and the back leg long, are a lunge not deep enough to the lunge, which reads no arms: told " +
+          "\"Go lower to count.\", never counted.",
+        replayOpen: {
+          replays: ["15 a second", "8 a second", "uneven", "passer-by", "passer-by at the bottom"],
+          why: "54t-ii, written 54s-i: with fewer or uneven pictures, or a passer-by, one of his split landings reads deep enough for a lunge and counts 1, as on the phone's reading (below).",
+        },
+        phoneOpen: {
+          why:
+            "54t-ii, written 54s-i: on the phone's reading his second split lands deep enough for a lunge, which reads no arms (the bar is overhead), " +
+            "and counts 1 there; the laptop's reading stops it just short. The clean and jerk splits the feet the same way: the lunge and the squat " +
+            "jump learn to read a bar held overhead there (54t-ii).",
+          differences: [
+            "the laptop counts 0, the phone 1",
+            "the laptop says 10.5 s short (knees bent), the phone 6.1 s counted",
+            "the phone also says 10.5 s short (knees bent)",
+            "the coach says \"Go lower to count.\" on the laptop, \"Go lower to count. / That one counts. / Go lower to count.\" on the phone",
+          ],
+        },
+      },
+      "squat-jack": {
+        told:
+          "54s-i: his split landings read to the squat jack as wide squats not deep enough: told \"Go lower to count.\", never counted.",
+        replayOpen: {
+          replays: ["15 a second", "uneven"],
+          why: "54t-ii, written 54s-i: with fewer or uneven pictures one of his split landings reads as a wide squat deep enough and counts 1; the squat jack reads no arms, and his bar is overhead.",
+        },
+        phoneOpen: {
+          why: "54s-i: the phone's reading tells two more of his split landings \"Go lower to count.\"; neither counts.",
+          differences: [
+            "the laptop says 10.5 s short (knees bent), the phone 1.0 s short (knees bent)",
+            "the phone also says 6.1 s short (knees bent)",
+            "the phone also says 10.5 s short (knees bent)",
+            "the coach says \"Go lower to count.\" on the laptop, \"Go lower to count. / Go lower to count.\" on the phone",
+          ],
+        },
+      },
+    },
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54s-i, 2026-12-11: filmed by a hand that drifts 7 cm over the 13 s, slowly, second by second, never turning 2 degrees. Every rule of the push press reads a joint's angle, which " +
+        "such a drift does not change.",
+    },
+  },
+  {
+    file: "movement-points/split_jerk_barbell_6",
+    movement: "push-press",
+    cut: [0, 1.97],
+    person: "man, split jerk, Paramount",
+    view: "front",
+    reps: 1,
+    sets: true,
+    sha256: "7b065a55b7af0cd822a9378214b7e90de498c9443fc6efd1e11428e9a8a902c8",
+    seen:
+      "2026-12-11 (54s-i; Kd's crossfit/Barbell Split Jerk6): the one man facing the phone on a wooden platform, a \"PARAMOUNT\" wall, a play button over him as it begins. The bar at his " +
+      "shoulders, a dip at 0.1 to 0.4 s, the split catch with straight arms from 0.8, held overhead to 1.97 s, where the video jumps to him dropping the bar, not played: one, overhead as " +
+      "it ends.",
+    told:
+      "54s-i: a push press's dip is a quarter squat to the camera, which reads no arms: the squat tells it \"Go lower to count.\" and counts " +
+      "nothing, as it would a quarter squat (52b-i, Kd's ruling: keep it).",
+  },
+  {
+    file: "movement-points/split_jerk_barbell_7",
+    movement: "push-press",
+    person: "woman, split jerk, striped socks",
+    view: "side",
+    reps: null,
+    sets: false,
+    seen:
+      "2026-12-11 (54s-i; Kd's crossfit/Barbell Split Jerk7): a woman side on, facing left, striped socks; her one split jerk (1.0 to 3.0 s) is filmed by a camera that slides up to 11 cm " +
+      "a second until 2.0 s, and she drops the bar at the end: reported, never judged, as a moving camera's video is.",
+  },
   // ── Every other movement: 0 and silence ──────────────────────────────────────────────────────────────
   other("movement-points/swing_kettlebell", "kettlebell swing", "side", "A two-handed kettlebell swing."),
   other("movement-points/row_barbell", "barbell row", "side", "A bent-over barbell row."),
@@ -2384,13 +2766,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   other("movement-points/fresh_swing_kettlebell_1", "fresh: two-handed kettlebell swing, 1", "between", "Fresh: a two-handed kettlebell swing."),
   other("movement-points/fresh_swing_kettlebell_2", "fresh: two-handed kettlebell swing, 2", "between", "Fresh: a two-handed kettlebell swing."),
   other("movement-points/fresh_swing_one_hand", "fresh: one-handed kettlebell swing, one", "side", "Fresh: a one-handed kettlebell swing."),
-  {
-    ...other("movement-points/fresh_push_press_kettlebell", "fresh: kettlebell push press, one", "between", "Fresh: a kettlebell push press."),
-    told:
-      "Its dip bends the knees to 120 to 127 degrees, a quarter squat by the squat's own form standard (110 to 140), so it counts 0 since 52b-i (3 of 4 " +
-      "dips before); the squat's movement does not read the arms, so to the camera the dips that went most of the way are a quarter squat, told " +
-      "\"Go lower to count.\", as a quarter squat is.",
-  },
   other("movement-points/fresh_snatch_kettlebell", "fresh: kettlebell snatch, one", "side", "Fresh: a kettlebell snatch."),
   other("movement-points/fresh_row_kettlebell", "fresh: one-arm kettlebell row, one", "side", "Fresh: a one-arm kettlebell row."),
   other("movement-points/fresh_step_up_dumbbell_0", "fresh: woman rowing a dumbbell by a box", "side", "Fresh (Kd's first Dumbbell Step-Up.mp4, no longer in his folder): a woman bent over beside a box rowing a dumbbell with one arm for most of it, stepping a foot onto the box in its last second."),

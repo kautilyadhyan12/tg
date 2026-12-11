@@ -27,6 +27,9 @@ export const movementReadSchema = z.discriminatedUnion("kind", [
   /** The largest of the measures read, each as "value" reads it: a split stance's front knee, the straighter of the two,
    *  where the back knee stays bent (a split squat between reps, 54g). */
   z.object({ kind: z.literal("most"), measures }).strict(),
+  /** The smallest of the measures read, each as "value" reads it: the more bent of two elbows, a one-arm push press racking
+   *  one bell at the shoulder while the free arm is held out straight for balance (54s-i). */
+  z.object({ kind: z.literal("least"), measures }).strict(),
   /** Pair by pair, `from` less `less` (the first of each with the first of the other), the mean of the pairs read. */
   z
     .object({ kind: z.literal("gap"), from: measures, less: measures })
@@ -39,6 +42,13 @@ export const movementReadSchema = z.discriminatedUnion("kind", [
   /** The most any of these measures moved from its own value while the person stood ready, either way, on the
    *  picture: read only where the picture shows it. */
   z.object({ kind: z.literal("change"), measures }).strict(),
+  /** The most any of these measures fell below the highest it was before, on the picture: read only where the picture shows
+   *  it, and only over the moment before the rep and the rep to its bottom (`at` "before the bottom"). A joint bending from
+   *  its straightest, never one straightening, and never from where a standing happened to be taken (54s-i: a push press's
+   *  knees dip; a strict presser who stands with his knees bent 11 degrees and straightens them as he presses moves them as
+   *  far the other way; a woman's shallow dip kept her knees past 160, standing ready, and her standing was taken at its
+   *  bottom). */
+  z.object({ kind: z.literal("fall"), measures }).strict(),
   /** How far the body's feet rose on the picture, along "down", above the lowest place each reached during the same
    *  rep: a foot's heel and toes both, and both feet where both are seen (the lesser each time), metres against the
    *  body's size while standing: a hop or a jump, whatever the body's size reading does meanwhile. */
@@ -101,8 +111,10 @@ export const movementRuleSchema = z
     /** Read at the bottom of the rep (the middle of the frames nearest the deepest), over its lower half (the middle of
      *  the frames at least half as deep as the deepest: a lunge's legs are split all through it, and at the very bottom
      *  the back knee is often hidden), or over the whole rep, its worst frame (the rep includes a moment after it, so a
-     *  jump from the top is seen). */
-    at: z.enum(["bottom", "lower half", "rep"]),
+     *  jump from the top is seen); or "before the bottom", over the moment before the rep began (`before` long) and the
+     *  rep until its bottom, its furthest: a push press dips its knees and drives before the arms reach the top, the dip
+     *  begun before the arms rise or as they start to (54s-i: a one-arm kettlebell presser lifts his elbows into the dip). */
+    at: z.enum(["bottom", "lower half", "rep", "before the bottom"]),
     read: movementReadSchema,
     atLeast: z.number().optional(),
     atMost: z.number().optional(),
@@ -131,7 +143,11 @@ export const movementRuleSchema = z
     from,
   })
   .strict()
-  .refine((r) => r.before === undefined || (r.read.kind === "change" && r.at === "rep"), { message: "only a change over the whole rep reads the moment before it" })
+  .refine((r) => r.before === undefined || ((r.read.kind === "change" || r.read.kind === "fall") && (r.at === "rep" || r.at === "before the bottom")), {
+    message: "only a change or a fall over the whole rep, or up to its bottom, reads the moment before it",
+  })
+  .refine((r) => r.at !== "before the bottom" || r.before !== undefined, { message: "a rule read before the bottom says how long before the rep" })
+  .refine((r) => r.read.kind !== "fall" || r.at === "before the bottom", { message: "a fall is read from the moment before the rep to its bottom" })
   .refine((r) => (r.atLeast === undefined) !== (r.atMost === undefined), { message: "a rule has exactly one bound" })
   .refine((r) => r.read.kind !== "time" || r.at === "rep", { message: "a rep's time is read over the rep" })
   .refine((r) => (r.role === "count") === (r.short !== undefined), { message: "a count rule, and only a count rule, says what to do when a rep falls short of it" })
@@ -154,7 +170,7 @@ export const movementReadySchema = z
     from,
   })
   .strict()
-  .refine((r) => r.read.kind === "value" || r.read.kind === "most" || r.read.kind === "gap" || r.read.kind === "apart", { message: "standing ready reads a body measure" })
+  .refine((r) => r.read.kind === "value" || r.read.kind === "most" || r.read.kind === "least" || r.read.kind === "gap" || r.read.kind === "apart", { message: "standing ready reads a body measure" })
   .refine((r) => (r.atLeast === undefined) !== (r.atMost === undefined), { message: "a condition has exactly one bound" });
 
 /** The kinds of counting by reps (spec §12.3; ROADMAP 52c-i and 52c-ii):

@@ -594,10 +594,32 @@ const BOTH_SIDES = [
   readonly sides: readonly ((typeof DEFS)[number]["name"] | (typeof FOOT_DEFS)[number]["name"])[];
 }[];
 
-export type MeasureName = (typeof DEFS)[number]["name"] | (typeof FOOT_DEFS)[number]["name"] | (typeof BOTH_SIDES)[number]["name"];
+/**
+ * The arm raised higher, read whole (54s-i): a one-arm push press drives one bell overhead while the free arm is held out
+ * for balance, anywhere from hanging to level (Kd's three kettlebell push presses: the free arm 4 to 90 degrees from
+ * hanging, the bell's arm 138 to 179 at the top), so the middle of the two arms (`upper arms lean`) reads a one-arm press
+ * at about half its height. "higher upper arm lean": the larger of the two upper arms' leans; "higher arm elbow": the elbow
+ * of that same arm, never the straighter elbow (the free arm held straight out would vouch for a bell's arm left bent).
+ * A barbell's two arms rise together, and either is the higher.
+ */
+const HIGHER_ARM = [
+  { name: "higher upper arm lean", unit: "degrees" },
+  { name: "higher arm elbow", unit: "degrees" },
+] as const satisfies readonly { readonly name: string; readonly unit: Unit }[];
+
+const ARMS: readonly { readonly lean: (typeof DEFS)[number]["name"]; readonly elbow: (typeof DEFS)[number]["name"] }[] = [
+  { lean: "left upper arm lean", elbow: "left elbow" },
+  { lean: "right upper arm lean", elbow: "right elbow" },
+];
+
+export type MeasureName =
+  | (typeof DEFS)[number]["name"]
+  | (typeof FOOT_DEFS)[number]["name"]
+  | (typeof BOTH_SIDES)[number]["name"]
+  | (typeof HIGHER_ARM)[number]["name"];
 
 /** The fixed list, in order, with each measure's unit. */
-export const MEASURE_LIST: readonly { readonly name: MeasureName; readonly unit: Unit }[] = [...DEFS, ...FOOT_DEFS, ...BOTH_SIDES].map((m) => ({ name: m.name, unit: m.unit }));
+export const MEASURE_LIST: readonly { readonly name: MeasureName; readonly unit: Unit }[] = [...DEFS, ...FOOT_DEFS, ...BOTH_SIDES, ...HIGHER_ARM].map((m) => ({ name: m.name, unit: m.unit }));
 
 /** The measures of both sides (`BOTH_SIDES`), by name. */
 export const BOTH_SIDES_MEASURES: ReadonlySet<string> = new Set<string>(BOTH_SIDES.map((b) => b.name));
@@ -638,6 +660,31 @@ function bothSides(sides: readonly Reading[]): Reading {
   const shown = Math.min(...pictured.map((r) => r.shown ?? 0));
   return { flat, world, shown, off: flat === null || world === null ? null : Math.abs(flat - world) };
 }
+
+/** The arm raised higher and that arm's elbow (`HIGHER_ARM`), from each arm's own readings: the arm whose lean reads higher,
+ *  each on the picture where the picture gives it, else in 3D, and that arm's readings as they are. So where the picture
+ *  refuses the raised arm it gives no flat reading of it, never the other arm's (a one-arm push press's bell arm, read in 3D
+ *  only as it rose, had the free arm's 33 degrees on the picture, and the rep read as back down half way up). Nothing where
+ *  no arm is read. */
+function higherArm(readings: ReadonlyMap<MeasureName, Reading>): { lean: Reading; elbow: Reading; side: number; at: number } | null {
+  const best = (r: Reading): number | null => r.flat ?? r.world;
+  const arms = ARMS.flatMap((a, side) => {
+    const lean = readings.get(a.lean);
+    const elbow = readings.get(a.elbow);
+    const at = lean === undefined ? null : best(lean);
+    return lean === undefined || elbow === undefined || at === null ? [] : [{ lean, elbow, at, side }];
+  });
+  if (arms.length === 0) return null;
+  return arms.reduce((a, b) => (b.at > a.at ? b : a));
+}
+
+/** How long the arm last read as the higher one holds that place while it goes unread (`BodyMeasures.higherNow`), ms. */
+const HIGHER_HOLD = 500;
+/** How much lower the arm read instead must be for the hold to take (`BodyMeasures.higherNow`), degrees (round one, L1). Two arms
+ *  holding one bar read within a few degrees at the top of a press (Kd's push pressers and jerkers 0.2 to 2.5 apart there, the
+ *  higher one unread for a moment), and holding them blanked the drive for no cause; a one-arm kettlebell presser's free arm reads
+ *  tens of degrees below her bell's arm (54 to 67 from hanging, her bell's arm 166 to 178, Kettlebell Push Press2). */
+const HIGHER_GAP = 10;
 
 export interface MeasuredBody {
   readonly t: number;
@@ -833,6 +880,8 @@ function lowestFeet(points: readonly (Vec | null)[], down: Vec | null): (number 
 export class BodyMeasures {
   private readonly limits: MeasureLimits;
   private lastT: number | null = null;
+  /** The arm last read as the higher one, when, and how high (`higherNow`). */
+  private higherLast: { readonly side: number; readonly t: number; readonly at: number } | null = null;
   private lengths = new Map<number, Memory>();
   private readonly flatFloor = new Floor();
   private readonly worldFloor = new Floor();
@@ -844,10 +893,29 @@ export class BodyMeasures {
     this.limits = limits;
   }
 
+  /** The arm raised higher (`higherArm`), holding its place while it goes unread for a moment: with one bell overhead and the
+   *  free arm out, a passer-by hid the person and the bell's arm came back unread for two pictures while the free arm (48
+   *  degrees) was read, and the press read as back down at its top and counted twice (Kettlebell Push Press2, the passer-by at
+   *  the bottom of a rep). So while the arm last read as the higher one is unread, within `HIGHER_HOLD` of when it was, there is
+   *  no reading, unless the other arm reads higher than it did. */
+  private higherNow(t: number, readings: ReadonlyMap<MeasureName, Reading>): { lean: Reading; elbow: Reading } | null {
+    const found = higherArm(readings);
+    const last = this.higherLast;
+    const lastArm = last === null ? undefined : ARMS[last.side];
+    const lastLean = lastArm === undefined ? undefined : readings.get(lastArm.lean);
+    const lastRead = lastLean !== undefined && (lastLean.flat ?? lastLean.world) !== null;
+    // Held: the arm last read as the higher one is unread now, a moment ago, and the arm read instead reads well below it.
+    const held = found !== null && last !== null && found.side !== last.side && !lastRead && t - last.t <= HIGHER_HOLD && found.at < last.at - HIGHER_GAP;
+    if (held) return null;
+    if (found !== null) this.higherLast = { side: found.side, t, at: found.at };
+    return found;
+  }
+
   next(body: SteadyBody): MeasuredBody {
     const { t, aspect, size: perMetre, points, fresh } = body;
     const limits = this.limits;
     if (fresh || (this.lastT !== null && t < this.lastT)) {
+      this.higherLast = null;
       this.lengths = new Map();
       this.flatFloor.reset();
       this.worldFloor.reset();
@@ -928,6 +996,10 @@ export class BodyMeasures {
       readings.set(m.name, { flat: onPicture, world: inWorld, shown, off });
     }
     for (const b of BOTH_SIDES) readings.set(b.name, bothSides(b.sides.flatMap((s) => readings.get(s) ?? [])));
+    const higher = this.higherNow(t, readings);
+    const none: Reading = { flat: null, world: null, shown: null, off: null };
+    readings.set("higher upper arm lean", higher?.lean ?? none);
+    readings.set("higher arm elbow", higher?.elbow ?? none);
     return { t, leg, trunk, onFloor: flatSpace !== null && this.flatFloor.settled, readings, fresh };
   }
 

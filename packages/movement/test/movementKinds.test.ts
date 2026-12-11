@@ -4,33 +4,33 @@
 // under each, with its own numbers and with every set of numbers made with one person left out; and every lunge counted,
 // given the leg the pictures show in front.
 import { beforeAll, describe, expect, it } from "vitest";
-import { movementSchema, type Movement, type MovementFrame, type SeenPerson } from "@app/shared/movement";
-import { MovementMatcher, checkMovement, type RepResult } from "../src/index.js";
+import { movementSchema, type Movement, type MovementFrame } from "@app/shared/movement";
+import { MovementMatcher, checkMovement } from "../src/index.js";
 import type { Video } from "../scripts/bodyCheck.js";
 import { LEAD_IN, proofTable, proofVideos, readExercise, readMovement, runMovement } from "../scripts/movementCheck.js";
 import { MOVEMENT_VIDEOS, isOther } from "../scripts/movementVideos.js";
-import { phoneRowsFor, type PhoneRow } from "../scripts/phoneCounts.js";
+import { asWritten, phoneRowsFor, type PhoneRow } from "../scripts/phoneCounts.js";
 import { editPeople } from "./helpers/body.js";
 
 const SQUAT_JUMP = readMovement("squat-jump");
 const SQUAT_JACK = readMovement("squat-jack");
 const LUNGE = readMovement("lunge");
-const CALF_RAISE = readMovement("calf-raise");
 const VIDEOS = proofVideos();
-const TABLES = new Map([SQUAT_JUMP, SQUAT_JACK, LUNGE, CALF_RAISE].map((m) => [m.name, proofTable(m, VIDEOS)]));
+// The lunge's and the calf raise's tables are a file of their own (movementKindsLunge.test.ts) since 54s-i: the four tables held
+// together ran this file's worker past its 4 GB once the push presses' 19 videos joined every table.
+const TABLES = new Map([SQUAT_JUMP, SQUAT_JACK].map((m) => [m.name, proofTable(m, VIDEOS)]));
 const tableOf = (m: Movement) => {
   const t = TABLES.get(m.name);
   if (t === undefined) throw new Error(`no table for ${m.name}`);
   return t;
 };
-const counted = (r: { readonly reps: readonly RepResult[] }): RepResult[] => r.reps.filter((x) => x.verdict === "counted");
 const videoOf = (label: string): Video => {
   const v = VIDEOS.find((x) => x.video.label === label);
   if (v === undefined) throw new Error(`no video ${label}`);
   return v.video;
 };
 
-describe.each([SQUAT_JUMP, SQUAT_JACK, LUNGE, CALF_RAISE])("the worst thing: no other movement is counted as a $name, or told anything", (movement) => {
+describe.each([SQUAT_JUMP, SQUAT_JACK])("the worst thing: no other movement is counted as a $name, or told anything", (movement) => {
   const rows = tableOf(movement).rows;
   const others = rows.filter((r) => isOther(r.entry, movement.name));
 
@@ -45,9 +45,14 @@ describe.each([SQUAT_JUMP, SQUAT_JACK, LUNGE, CALF_RAISE])("the worst thing: no 
     expect(wrong).toEqual([]);
   });
 
-  it("and each is told nothing at all, its open cases included: no word for a dip of another movement", () => {
-    const said = others.flatMap((r) => r.reps.filter((x) => x.reason !== null).map((x) => [r.label, (x.start - LEAD_IN) / 1000, x.reason]));
+  it("and each is told nothing at all, its open cases included: no word for a dip of another movement, but the one written on its video", () => {
+    const said = others.filter((r) => r.entry.told === undefined).flatMap((r) => r.reps.filter((x) => x.reason !== null).map((x) => [r.label, (x.start - LEAD_IN) / 1000, x.reason]));
     expect(said).toEqual([]);
+    // Written (54s-i): a split jerk's split landing, told this movement's own words for a rep short of its line, never counted.
+    const shorts = new Set(movement.rules.flatMap((r) => (r.role === "count" && r.short !== undefined ? [r.short] : [])));
+    for (const r of others.filter((x) => x.entry.told !== undefined)) {
+      expect([r.label, r.count, r.reps.flatMap((x) => (x.reason === null || shorts.has(x.reason) ? [] : [x.reason]))]).toEqual([r.label, 0, []]);
+    }
   });
 
   it("with every set of numbers made with one person left out, too", () => {
@@ -56,8 +61,12 @@ describe.each([SQUAT_JUMP, SQUAT_JACK, LUNGE, CALF_RAISE])("the worst thing: no 
 });
 
 describe("the open cases, each in plain sight", () => {
-  it("the squat jump and the squat jack have none: Kd's squat jacks, counted 3 and 2 as squat jumps until 54b, count 0 under it, their feet seen going wide", () => {
-    for (const m of [SQUAT_JUMP, SQUAT_JACK]) expect([m.name, tableOf(m).rows.filter((r) => r.entry.open !== undefined).map((r) => r.label)]).toEqual([m.name, []]);
+  it("the squat jack has none, the squat jump two since 54s-i: Kd's squat jacks, counted 3 and 2 as squat jumps until 54b, count 0 under it, their feet seen going wide", () => {
+    // Two split jerks: the dip and the feet jumping into the split are a squat jump to it, which reads no arms (54t-ii).
+    expect([SQUAT_JUMP, SQUAT_JACK].map((m) => [m.name, tableOf(m).rows.filter((r) => r.entry.open !== undefined).map((r) => [r.label, r.count])])).toEqual([
+      [SQUAT_JUMP.name, [["split_jerk_barbell_3 0-5.2 s", 1], ["split_jerk_barbell_5", 1]]],
+      [SQUAT_JACK.name, []],
+    ]);
     const jacks = tableOf(SQUAT_JUMP).rows.filter((r) => r.entry.movement === SQUAT_JACK.name);
     expect(jacks.map((r) => [r.label, r.count])).toEqual([
       ["squat_jack_1", 0],
@@ -65,43 +74,10 @@ describe("the open cases, each in plain sight", () => {
     ]);
   });
 
-  it("the lunge has one since 54g, the split squat whose camera moves: a rep starts from the split stance too, so the Smith machine split squats, which never stand tall between reps, count every rep by eye", () => {
-    expect(tableOf(LUNGE).rows.filter((r) => r.entry.open !== undefined).map((r) => r.label)).toEqual(["fresh_split_squat_smith_3"]);
-    const split = tableOf(LUNGE).rows.filter((r) => r.label.includes("split_squat_smith"));
-    expect(split.map((r) => [r.label, r.entry.reps, r.count])).toEqual([
-      ["split_squat_smith", 1, 1],
-      ["fresh_split_squat_smith_0 0-8.63 s", 3, 3],
-      ["fresh_split_squat_smith_2", 3, 3],
-      // Its camera moving (54j's video check), his far leg hidden: open, and nothing counted.
-      ["fresh_split_squat_smith_3", 2, 0],
-    ]);
-  });
 });
 
-describe("every lunge counted is given the leg in front, as the pictures show it", () => {
-  const lunges = tableOf(LUNGE).rows.filter((r) => r.entry.movement === "lunge" && r.entry.sides !== undefined);
-
-  it("eight people's lunges, both legs, some taking turns and some one leg each time", () => {
-    expect(lunges.length).toBeGreaterThanOrEqual(9);
-    const sides = lunges.flatMap((r) => r.entry.sides ?? []);
-    expect(sides.filter((s) => s === "left").length).toBeGreaterThanOrEqual(8);
-    expect(sides.filter((s) => s === "right").length).toBeGreaterThanOrEqual(8);
-  });
-
-  it.each(lunges.map((r) => [r.label, r] as const))("%s: each counted lunge's leg", (_label, r) => {
-    expect(counted(r).map((x) => x.side)).toEqual(r.entry.sides);
-  });
-
-  it("in a mirror (the selfie camera's picture, as the phone gives it to the model) every leg is the other: the side is the picture's own, and the camera screen turns it back (53)", () => {
-    const label = "fresh_lunge_forward_kettlebell_0";
-    const r = lunges.find((x) => x.label === label);
-    const mirrored = runMovement(LUNGE, mirror(videoOf(label)));
-    expect(counted(mirrored).map((x) => x.side)).toEqual((r?.entry.sides ?? []).map((s) => (s === "left" ? "right" : "left")));
-  });
-});
-
-describe("the squat jump, the squat jack and the lunge count every rep a person counts by eye", () => {
-  it.each([SQUAT_JUMP, SQUAT_JACK, LUNGE].flatMap((m) => tableOf(m).rows.filter((r) => r.entry.movement === m.name && r.entry.reps !== null && r.entry.open === undefined).map((r) => [m.name, r.label, r] as const)))(
+describe("the squat jump and the squat jack count every rep a person counts by eye", () => {
+  it.each([SQUAT_JUMP, SQUAT_JACK].flatMap((m) => tableOf(m).rows.filter((r) => r.entry.movement === m.name && r.entry.reps !== null && r.entry.open === undefined).map((r) => [m.name, r.label, r] as const)))(
     "%s: %s",
     (_name, _label, r) => {
       expect(r.count).toBe(r.entry.reps);
@@ -118,23 +94,19 @@ describe("the squat jump, the squat jack and the lunge count every rep a person 
     expect(fewer).toEqual([["squat_jump_1 0.69-6.7 s", 4, 1]]);
   });
 
-  it("the narrowest side-on lunger, who counted 0 with his own videos left out until 54g, counts both: the split squats set \"legs split\" without him", () => {
-    const row = tableOf(LUNGE).rows.find((r) => r.label === "lunge_forward_barbell");
-    expect([row?.count, row?.leftOut]).toEqual([2, 2]);
-  });
 });
 
 describe("the phone's own runs of every proof video (test/phone-points), judged under each by what a person would be told", () => {
   const rowsOf = new Map<string, PhoneRow[]>();
   beforeAll(() => {
-    for (const m of [SQUAT_JUMP, SQUAT_JACK, LUNGE]) rowsOf.set(m.name, phoneRowsFor(m));
+    for (const m of [SQUAT_JUMP, SQUAT_JACK]) rowsOf.set(m.name, phoneRowsFor(m));
   }, 600_000);
 
   // Under the squat jump the phone counted Kd's two squat jacks 4 and 1 where the laptop counted 3 and 2, until 54b: now 0 on both.
-  it.each([SQUAT_JUMP, SQUAT_JACK, LUNGE].map((m) => [m.name]))("under the %s the phone counts and says what the laptop does on every video", (name) => {
+  it.each([SQUAT_JUMP, SQUAT_JACK].map((m) => [m.name]))("under the %s the phone counts and says what the laptop does on every video", (name) => {
     const rows = rowsOf.get(name) ?? [];
     expect(rows).toHaveLength(MOVEMENT_VIDEOS.length);
-    expect(rows.filter((r) => r.verdict !== "same").map((r) => [r.label, r.laptop.count, r.phone?.count])).toEqual([]);
+    expect(rows.filter((r) => r.verdict !== "same" && !(r.entry.phoneOpen !== undefined && asWritten(r))).map((r) => [r.label, r.laptop.count, r.phone?.count])).toEqual([]);
   });
 
   it("the squat jack's own two videos count 5 and 4 on the phone, as by eye", () => {
@@ -240,23 +212,3 @@ describe("a movement file says its kind of counting, and the engine refuses one 
     expect(() => new MovementMatcher(m)).toThrow();
   });
 });
-
-/** A video as a mirror shows it: the picture flipped left to right and the model's left and right swapped, in the picture
- *  and in 3D, as the pose model gives a mirrored picture. */
-function mirror(video: Video): Video {
-  const swap = [0, 4, 5, 6, 1, 2, 3, 8, 7, 10, 9, 12, 11, 14, 13, 16, 15, 18, 17, 20, 19, 22, 21, 24, 23, 26, 25, 28, 27, 30, 29, 32, 31];
-  const flip = (p: SeenPerson): SeenPerson => ({
-    points: swap.map((k) => {
-      const [x, y, z, v, pr] = p.points[k] ?? [0, 0, 0, 0, 0];
-      return [1 - x, y, z, v, pr];
-    }),
-    world:
-      p.world === null
-        ? null
-        : swap.map((k) => {
-            const [x, y, z] = p.world?.[k] ?? [0, 0, 0];
-            return [-x, y, z];
-          }),
-  });
-  return { ...video, frames: video.frames.map((f): MovementFrame => ({ ...f, down: f.down === null ? null : [-f.down[0], f.down[1], f.down[2]], people: f.people.map(flip) })) };
-}

@@ -415,15 +415,18 @@ const OPEN_COUNTS = [
   ["usual_v05", 2],
   ["usual_v12", 4],
 ];
+// Each raised once more by 54s-i: the curl gained "arms stay low", so a one-arm kettlebell push press's free arm, bending for
+// balance while the other arm presses overhead, is never a curl (the four 54m-i-b gave "elbows at your sides" to 3, the
+// preacher curls to 2).
 const VERSIONS = [
-    ["barbell_curl", 2, "b813cbedd865788d32532d162d68795d82426de417f96691e69515cec1caaec4"],
-    ["standing_ez_bar_curl", 2, "abba97e506961440e79baa1ac6fd270c6d6dd37a3701ff11975af5a7addaaaf8"],
-    ["seated_dumbbell_curl", 2, "d01a3359c2d59d3985afd326024d39f5719a84f558c5ca7dfb38d90d7f4098d3"],
-    ["incline_dumbbell_curl", 2, "7d23c5058b729c5a25ceade6aaaa147e6215ce4341281ed7d3044b64f72a5d34"],
-    ["ez_bar_preacher_curl", 1, "7afc7605dd3fa432956e5bb1a4cdef71499d7461047eeae570a0bf421576f09c"],
-    ["dumbbell_preacher_curl", 1, "0daeded3b384a3e9df0ab15eefcfa369a9173d51f301bf043271c5b869b584e4"],
-    ["dumbbell_hammer_preacher_curl", 1, "96433c26e97c439ebb3897f65423690c6e1ecc4946eb3239d959575e8987f63a"],
-    ["cable_preacher_curl", 1, "d42e93f6a51b8d8612e71c294d651f6180d98635aec820b01fb9fd0d4566da71"],
+    ["barbell_curl", 3, "0ef83217a3722181f36d9bc250322fd03069d8747b934b1fd15f83d6a1f9c82a"],
+    ["standing_ez_bar_curl", 3, "2fbf6e9d006571bc7c97aa645a4cd9a13f2bf23484426bb70ad6fff00cd01a7d"],
+    ["seated_dumbbell_curl", 3, "934d742249a327b349ce086602a519e1a9303bf7f3fffddd9a4c9f2882601c9d"],
+    ["incline_dumbbell_curl", 3, "0907a244881193f26ab6886e4d91ade86fb77b5e4e1de46ef74725af0d123c0a"],
+    ["ez_bar_preacher_curl", 2, "675ca4a0f3e842eb5e2af059eaa59f5c216edf37f7223915c69085b3a92810e3"],
+    ["dumbbell_preacher_curl", 2, "dfa67b7100aec4f0f956c403feb5ac6e85225777aa7507b81ad6d9a622e9f6cd"],
+    ["dumbbell_hammer_preacher_curl", 2, "530bc4102bd04ab3fd7444bdb7af137258ccfbd575371c2eeaf8cae4826e8fba"],
+    ["cable_preacher_curl", 2, "06b626f183c108070f224cd897496af83475aa628355f9ae08cddd9cb9e59c81"],
 ] as const;
 
 describe("each camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {

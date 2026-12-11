@@ -1,0 +1,97 @@
+{
+  "format": 1,
+  "id": "kettlebell_push_press",
+  "version": 1,
+  "movement": "push-press",
+  "research": "Kd's research file \"Kettlebell Push Press\", the standing one-arm push press from the rack; its clip is made from Kettlebell Push Press2.mp4, filmed from the front and a little turned (54s-i).",
+  "cue": {
+    "words": "Bell at your shoulder, free arm out. Dip your knees a little, drive up and punch the bell overhead.",
+    "source": "Research file, setup and execution: the bell in the rack at your shoulder, the free hand at your side or out for balance; a short, quick dip; drive the floor away; \"dip, drive, punch\" the bell overhead."
+  },
+  "mistakes": [
+    {
+      "id": "dip_too_deep",
+      "name": "Dipping too deep",
+      "source": "Research file: \"Dipping too deep: A deep dip turns it into a squat, loses the elastic rebound, and lets your torso lean forward. Keep it short, about 4-6 inches.\"",
+      "camera": "not checked",
+      "why": "The dip's depth is the knees' bend at its bottom: Kd's 17 push press and jerk people dip their knees to 98 to 163 degrees (the knee the picture gives most bent, measured 2026-12-11), 9 of them past the research files' 120 on proper reps, and from the front a knee bending towards the phone reads straighter. A line from them would mark proper dips. A squat's depth is a thruster's (54s-ii)."
+    },
+    {
+      "id": "dip_pause",
+      "name": "Pausing at the bottom of the dip",
+      "source": "Research file: \"Pausing at the bottom of the dip: This kills the momentum from your legs. Dip and drive in one smooth motion.\"",
+      "camera": "not checked",
+      "why": "A pause is a time at the dip's bottom, and no source gives one; every one of Kd's people reverses the dip at once, as the research files ask, so no video shows a pause to set a line from."
+    },
+    {
+      "id": "presses_early",
+      "name": "Pressing before the legs finish",
+      "source": "Research file: \"Pressing before the legs finish: Arms and legs working separately weaken the movement.\"",
+      "camera": "not checked",
+      "why": "This is the order of the knees straightening and the arms rising, a tenth of a second apart; no video of Kd's shows it done wrong, and proper reps alone set no line."
+    },
+    {
+      "id": "dip_lean_forward",
+      "name": "Leaning forward in the dip",
+      "source": "Research file: \"Leaning forward during the dip: Shifting your weight onto your toes pulls you out of balance. Keep your torso vertical and your heels flat.\"",
+      "camera": "not checked",
+      "why": "The camera's lean of the trunk has no direction yet (54k-ii): side on, a lean back would read as a lean forward. And two of Kd's 17 people are filmed side on, where a lean shows (Barbell Push Press4 and the kettlebell man): no line can be set from two."
+    },
+    {
+      "id": "leans_away",
+      "name": "Leaning back or away from the bell",
+      "source": "Research file: \"Leaning back or sideways: Bending away from the bell strains your lower back.\"",
+      "camera": "not checked",
+      "why": "The camera's lean of the trunk has no direction yet (54k-ii), and a lean to the side would be read only facing the phone: no line can be set from Kd's three proper one-arm pressers alone."
+    },
+    {
+      "id": "forward_arc",
+      "name": "Pressing forward in an arc",
+      "source": "Research file: \"Pressing the bell forward in an arc: The bell should travel in a straight line up, close to your face. Keep your elbow under the bell.\"",
+      "camera": "not checked",
+      "why": "The bell's path is the hand's place against the shoulder at each height of the press, which no measure reads yet."
+    },
+    {
+      "id": "bell_crash",
+      "name": "Bell crashing onto your forearm or wrist",
+      "source": "Research file: \"Bell crashing onto your forearm or wrist: This bruises the skin and bone.\"",
+      "camera": "cannot see",
+      "why": "The pose model reads the body, not the bell: the bell turning over onto the forearm is not a point it gives."
+    },
+    {
+      "id": "bent_wrists",
+      "name": "Bent wrists",
+      "source": "Research file: \"Bent wrist: Letting the bell pull your wrist back strains the joint.\"",
+      "camera": "cannot see",
+      "why": "A wrist's bend is a few degrees between the forearm and the hand, and the hand is round the bar or the handle: the pose model's hand points are not read well enough there to measure it."
+    },
+    {
+      "id": "soft_lockout",
+      "name": "Soft lockout",
+      "source": "Research file: \"Soft lockout: Fully extend your elbow and finish with your biceps by your ear for a stable shoulder.\"",
+      "camera": "not checked",
+      "why": "A soft lockout stops a few degrees short of straight, and the higher arm's elbow at the top of Kd's people's proper reps reads 154.5 degrees at the least (as filmed and replayed, 327 reps): a line short of straight would refuse them. The camera refuses only a press stopped about half way, the elbow under 131: \"Straighten your arms overhead.\""
+    },
+    {
+      "id": "shrugging_top",
+      "name": "Shrugging at the top",
+      "source": "Research file: \"Shrugging heavily at the top: Tilting your shoulder up toward your ear weakens your overhead position.\"",
+      "camera": "not checked",
+      "why": "A shrug lifts the shoulder a few centimetres towards the ear, and no video of Kd's shows a heavy shrug: no line can be set from proper reps alone."
+    },
+    {
+      "id": "grip",
+      "name": "Loose or death grip",
+      "source": "Research file: \"Loose or death grip: A loose grip lets the bell shift, and a crushing grip tires your forearm.\"",
+      "camera": "cannot see",
+      "why": "How hard a hand grips the handle is not seen: the pose model gives where a hand is, never how hard it holds."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Going too heavy: A bell that's too heavy twists your torso and pulls your form apart.\"",
+      "camera": "cannot see",
+      "why": "The camera sees the body, not the weight. What a weight too heavy does to the body, leaning away from it or pressing in an arc, is listed under its own name."
+    }
+  ]
+}

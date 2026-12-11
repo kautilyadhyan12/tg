@@ -20,7 +20,10 @@ const TABLE = proofTable(PRESS, VIDEOS);
 const IDS = ["barbell_overhead_press", "kettlebell_overhead_press", "dumbbell_shoulder_press"] as const;
 const FILES: readonly ExerciseCamera[] = IDS.map((id) => readExercise(id, PRESS));
 /** The push presses and the push jerk of Kd's 54s folders, and the kettlebell press driven from a dip of the knees. */
-const DRIVEN = ["push_press_barbell_3", "push_press_barbell_4", "push_press_barbell_5", "push_jerk_barbell_3", "fresh_push_press_kettlebell", "overhead_press_kettlebell_1"];
+/** Every push press and jerk, the push press's own videos since 54s-i (each a press driven from the legs), the reported ones aside. */
+const DRIVEN = proofVideos()
+  .filter((v) => v.entry.movement === "push-press" && v.entry.reps !== null)
+  .map((v) => v.video.label);
 
 const made = (reps: readonly { verdict: string; form: readonly { mistake: string; status: string }[] }[]): string[] =>
   reps.flatMap((r) => (r.verdict === "counted" ? r.form.filter((f) => f.status === "made").map((f) => f.mistake) : []));
@@ -51,16 +54,19 @@ describe("the worst thing next: a press driven from the legs, a jerk or a halo i
   const rows = TABLE.rows.filter((r) => isOther(r.entry, PRESS.name));
 
   it("every push press, the push jerk and the kettlebell press driven from a dip are tried, with the halos", () => {
+    expect(DRIVEN.length).toBe(17);
     expect([...DRIVEN, "halo_plate", "halo_kettlebell"].filter((l) => !rows.some((r) => r.label === l))).toEqual([]);
   });
 
   it.each(DRIVEN)("%s counts 0, every press refused as another movement by the legs, with no word", (label) => {
     const row = rows.find((r) => r.label === label);
     expect(row?.count).toBe(0);
+    expect(row?.reps.filter((x) => x.reason !== null).map((x) => x.reason)).toEqual([]);
+    // A press that reached overhead by the middle of both arms is refused by the legs; a one-arm press (the free arm out low)
+    // reads half way up by that middle, and never gets so far (54s-i).
     const tried = row?.reps.filter((x) => x.verdict !== "other" || x.rule !== "arms overhead") ?? [];
-    expect(tried.length).toBeGreaterThan(0);
     expect(tried.map((x) => [x.verdict, x.reason])).toEqual(tried.map(() => ["other", null]));
-    expect(tried.some((x) => x.rule === "legs still")).toBe(true);
+    if (tried.length > 0) expect(tried.some((x) => x.rule === "legs still")).toBe(true);
   });
 
   it("with every set of numbers made with one person left out, too", () => {

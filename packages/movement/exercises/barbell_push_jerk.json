@@ -1,0 +1,118 @@
+{
+  "format": 1,
+  "id": "barbell_push_jerk",
+  "version": 1,
+  "movement": "push-press",
+  "research": "Kd's research file \"Barbell Push Jerk\"; its clip is made from Barbell Push Jerk1.mp4 from 4.5 s, filmed from the front (54s-i).",
+  "cue": {
+    "words": "Bar on your shoulders. Dip and drive, drop under the bar with straight arms, then stand tall.",
+    "source": "Research file, timing cue: dip, drive, punch, catch, stand: a short dip, drive the bar off the shoulders, punch under it into a quarter squat with locked arms, then stand up."
+  },
+  "mistakes": [
+    {
+      "id": "dip_too_deep",
+      "name": "Dipping too deep",
+      "source": "Research file: \"Dipping too deep: it becomes a squat, slows the rebound, and wastes energy.\"",
+      "camera": "not checked",
+      "why": "The dip's depth is the knees' bend at its bottom: Kd's 17 push press and jerk people dip their knees to 98 to 163 degrees (the knee the picture gives most bent, measured 2026-12-11), 9 of them past the research files' 120 on proper reps, and from the front a knee bending towards the phone reads straighter. A line from them would mark proper dips. A squat's depth is a thruster's (54s-ii)."
+    },
+    {
+      "id": "dip_lean_forward",
+      "name": "Leaning forward in the dip",
+      "source": "Research file: \"Leaning forward in the dip or drive: the bar drifts forward and you chase it.\"",
+      "camera": "not checked",
+      "why": "The camera's lean of the trunk has no direction yet (54k-ii): side on, a lean back would read as a lean forward. And two of Kd's 17 people are filmed side on, where a lean shows (Barbell Push Press4 and the kettlebell man): no line can be set from two."
+    },
+    {
+      "id": "dip_pause",
+      "name": "Pausing at the bottom of the dip",
+      "source": "Research file: \"Pausing at the bottom of the dip: the rebound is lost.\"",
+      "camera": "not checked",
+      "why": "A pause is a time at the dip's bottom, and no source gives one; every one of Kd's people reverses the dip at once, as the research files ask, so no video shows a pause to set a line from."
+    },
+    {
+      "id": "presses_out",
+      "name": "Pressing the bar up instead of dropping under it",
+      "source": "Research file: \"Pressing out instead of punching under: the bar is pressed up by the arms and you never drop beneath it, which turns it into a slow push press.\"",
+      "camera": "not checked",
+      "why": "Pressed up with no drop under the bar, a jerk is a push press, this movement's twin (spec §12.3), so the camera counts it either way; every one of Kd's jerkers drops under the bar, so no video shows the fault."
+    },
+    {
+      "id": "soft_catch_elbows",
+      "name": "Soft elbows at the catch",
+      "source": "Research file: \"Soft elbows at the catch: the arms bend under a heavy bar and the lift is lost.\"",
+      "camera": "not checked",
+      "why": "The camera refuses only arms stopped about half way at the top, the elbow under 131 (\"Straighten your arms overhead.\"); Kd's jerkers lock out at 154.5 degrees or straighter, and a line just short of straight would refuse proper catches."
+    },
+    {
+      "id": "re_dip_early",
+      "name": "Dropping under before the drive finishes",
+      "source": "Research file: \"Re-dipping too early (before the drive finishes): the leg power is wasted.\"",
+      "camera": "not checked",
+      "why": "This is the order of the knees straightening and the arms rising, a tenth of a second apart; no video of Kd's shows it done wrong, and proper reps alone set no line."
+    },
+    {
+      "id": "catch_too_deep",
+      "name": "Catching too deep",
+      "source": "Research file: \"Re-dipping too deep: you land in a deep squat and struggle to recover. Fix: catch in a quarter squat only.\"",
+      "camera": "not checked",
+      "why": "Kd's push jerkers catch with the knees at 129 to 139 degrees, his split jerkers' front knee at 90 to 132 (measured 2026-12-11), inside the research files' ranges or at their deep end: no video shows a catch too deep, and a line from proper catches alone would be a guess."
+    },
+    {
+      "id": "stance_width",
+      "name": "Feet too narrow or too wide",
+      "source": "Research file: \"Feet too narrow or too wide on the landing: this makes you unstable and strains the hips and knees.\"",
+      "camera": "not checked",
+      "why": "The feet's width is read only facing the phone (54b), and no line can be set from Kd's three push jerkers' proper landings alone."
+    },
+    {
+      "id": "feet_jump_high",
+      "name": "Jumping the feet too far or too high",
+      "source": "Research file: \"Jumping the feet too far or too high: you lose balance and control.\"",
+      "camera": "not checked",
+      "why": "A jump of the feet is the feet's lift (52a), and none of Kd's jerk videos shows the feet jumped too far or too high; near the floor the foot points themselves wander up to 4 cm (52a-ii-a), so no line is set from proper catches alone."
+    },
+    {
+      "id": "heels_lift",
+      "name": "Heels lifting",
+      "source": "Research file: \"Heels lifting or weight shifting to the toes: this pushes the bar forward.\"",
+      "camera": "cannot see",
+      "why": "On proper squats the heel point alone reads up to 11.5 cm above where it stood from a phone on the floor (52b-ii-a), and a strong drive ends up on the toes, as the kettlebell push press's research file asks: the camera cannot tell a fault from the finish."
+    },
+    {
+      "id": "bar_forward_catch",
+      "name": "Bar landing in front of the head",
+      "source": "Research file: \"Bar lands forward of the head: the arms and shoulders have to fight the load.\"",
+      "camera": "not checked",
+      "why": "The bar is not a body point, and the hands against the back of the head at the catch is read by no measure; side on, the near arm covers the head."
+    },
+    {
+      "id": "lean_back",
+      "name": "Leaning back or over-arching",
+      "source": "Research file: \"Over-arching the lower back: this strains the lumbar spine.\"",
+      "camera": "not checked",
+      "why": "The camera's lean of the trunk has no direction yet: side on, a lean forward at the top would read as a lean back (54k-ii). Checked once the camera reads which way the trunk leans (54)."
+    },
+    {
+      "id": "knees_cave_in",
+      "name": "Knees caving inward",
+      "source": "Research file: \"Knees caving inward on the drive or catch: this stresses the knee joint.\"",
+      "camera": "not checked",
+      "why": "The squat reads it from the knees' width against the feet's, facing the phone, its line set from squatters bending the knees past 90 degrees; a dip bends them 17 to 82 degrees (Kd's 17 people), and none of his push presses or jerks shows the knees caving, so no line is set."
+    },
+    {
+      "id": "stands_before_lockout",
+      "name": "Standing up before the arms lock out",
+      "source": "Research file: \"Not locking out fully before standing: an unstable bar overhead makes the recovery dangerous.\"",
+      "camera": "not checked",
+      "why": "This is the order of the arms locking and the knees straightening at the catch, a fraction of a second apart; no video of Kd's shows it done wrong, and proper reps alone set no line."
+    },
+    {
+      "id": "stiff_catch",
+      "name": "Landing stiffly in the catch",
+      "source": "Research file: \"Stiff landing: the legs lock and the bar jolts the shoulders and wrists. Fix: absorb the catch with slightly bent knees.\"",
+      "camera": "not checked",
+      "why": "Landing on locked knees is a catch with no bend: every one of Kd's jerkers bends the knees to take the bar, and a jerk caught standing straight is a push press, this movement's twin, so it counts either way."
+    }
+  ]
+}
