@@ -7524,6 +7524,14 @@ menu bar gains a link to it.
 - **Q10, photos in groups and sections of its own.** Up to 30 photos in groups (Our gym, Facilities, Classes, Our
   people), a photo beside About us, and up to 6 sections of the business's own ("Kids classes"), each a title, words
   and a photo. Risky (uploads).
+  *As built, Q10 (2026-12-11; the photos in each part went into Q3):* up to 6 sections of the business's own, each a
+  title of up to 40 characters (its heading and its name in the menu), words of up to 1,000 that keep their lines, and
+  up to 3 photos, drawn at their own shape. Asked after the FAQ ("Sections of your own", question 10 of 12, skippable;
+  the ideas for its kind are titles it presses, none for a clinic) and added on the whole website with Add a section.
+  Each is a part like the others, moved, hidden and shown again the same way; one with no title holds Save, the bar
+  naming it. Remove *its title* asks first, and on Save its words, photos and their files go. Its photos stay in it
+  (none is made the big photo). Visitors see only the sections the parts name; the menu names the parts only where
+  their names fit on one line, worked out from the names' length, so a long title leaves the names out.
 - **Q11, coaches.** A photo, a name, a role and a few lines each, linked to one of the business's staff or typed
   for a coach with no account, shown only once a tick says the coach agreed to be on the page. Risky (a real
   person's photo).
