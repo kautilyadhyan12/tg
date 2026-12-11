@@ -298,6 +298,7 @@ d("a gym's own page and its enquiry form (real Postgres)", () => {
       expect(Object.keys(page).sort()).toEqual([
         "about",
         "city",
+        "coaches",
         "colour",
         "facilities",
         "headline",
@@ -317,12 +318,15 @@ d("a gym's own page and its enquiry form (real Postgres)", () => {
         "reach",
         "robotCheckKey",
         "sections",
+        "timetable",
       ]);
       // Nothing of the business's own words until it writes them (Q9-b).
       expect(page.highlights).toEqual([]);
       expect(page.offer).toBeNull();
-      // Nor any section of its own (Q10).
+      // Nor any section of its own (Q10), any coach, or a timetable while Classes has none (Q11).
       expect(page.sections).toEqual([]);
+      expect(page.coaches).toEqual([]);
+      expect(page.timetable).toMatchObject({ cutDays: [], kinds: [], classes: [] });
       expect(page.questions).toEqual([]);
       // Nothing of how to reach the business until it ticks it, and no links until it adds them (Q9-a).
       expect(page.reach).toEqual({ address: null, phone: null, whatsapp: null, email: null });
@@ -652,7 +656,12 @@ d("a gym's own page and its enquiry form (real Postgres)", () => {
 
       const empty = await get(pageUrl(gym.org.id), owner.cookies);
       expect(empty.statusCode).toBe(200);
-      expect((JSON.parse(empty.body) as { page: GymPage }).page).toEqual({
+      const { coaches, staff, timetable, ...first } = (JSON.parse(empty.body) as { page: GymPage }).page;
+      // No coach yet; the staff a coach can be linked to, by name; the next seven days of Classes, none yet (Q11).
+      expect(coaches).toEqual([]);
+      expect(staff.length).toBeGreaterThan(0);
+      expect(timetable).toMatchObject({ clockFormat: "24h", cutDays: [], kinds: [], classes: [] });
+      expect(first).toEqual({
         shown: false,
         headline: "",
         about: "",
@@ -665,7 +674,7 @@ d("a gym's own page and its enquiry form (real Postgres)", () => {
         memberships: [],
         look: "clean",
         colour: "orange",
-        parts: ["about", "highlights", "memberships", "facilities", "faq", "hours"],
+        parts: ["about", "highlights", "memberships", "classes", "facilities", "coaches", "faq", "hours"],
         setUp: false,
         reach: { address: false, phone: false, whatsapp: false, email: false },
         contact: { address: null, phone: null, email: null, whatsapp: null },

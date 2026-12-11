@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowDown, ArrowLeft, ArrowUp, Check, Eye, EyeOff, Loader2, Pencil } from 'lucide-react';
-import { GYM_PAGE_PART_WORDS, gymPageSectionIdSchema, isPhotoPlace } from '@app/shared';
+import { GYM_PAGE_PART_WORDS, coachesWords, gymPageSectionIdSchema, isCoachSpot, isPhotoPlace, partWords } from '@app/shared';
 import { orgService } from '../../api/orgsApi';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
 import { Question } from '../../components/console/ConsoleBoxes';
@@ -11,6 +11,8 @@ import { ColourPicker, LookPicker, LookSwitch, ScreenSwitch } from './GymPageLoo
 import {
   AboutControls,
   AddSection,
+  ClassesControls,
+  CoachesControls,
   ContactControls,
   FacilityControls,
   HeadlineControls,
@@ -56,7 +58,23 @@ const QUESTIONS = [
   },
   { key: 'memberships', part: 'memberships', title: 'Your memberships', line: 'Each one you tick shows with a button to join or book a trial. Add up to 3 photos too.', fields: ['memberships', 'photos'] },
   { key: 'offer', part: 'offer', title: 'A special offer', line: 'Running an offer? It shows at the top of your website until its last day. No offer? Skip this.', fields: ['offer'] },
+  {
+    key: 'classes',
+    part: 'classes',
+    title: 'Your classes',
+    line: 'Your website can show your timetable for the next 7 days, straight from Classes. There is nothing to type here.',
+    fields: ['parts'],
+  },
   { key: 'facilities', part: 'facilities', title: 'Your facilities', line: 'What people will find when they visit, with up to 3 photos.', fields: ['facilities', 'ownFacilities', 'photos'] },
+  {
+    key: 'coaches',
+    part: 'coaches',
+    // Called by the business's kind's own word (Q11): "Your trainers", "Your teachers", "Your team".
+    title: (gym) => (gym?.orgType === 'clinic' ? 'Your team' : `Your ${coachesWords(gym?.orgType).title.toLowerCase()}`),
+    line: (gym) =>
+      `Add each ${coachesWords(gym?.orgType).one} with a photo and a few lines, up to 12. Nobody is shown until you tick that they agreed. Rather not? Skip this.`,
+    fields: ['coaches', 'parts', 'photos'],
+  },
   {
     key: 'questions',
     part: 'faq',
@@ -250,7 +268,8 @@ function Website({ org }) {
     // the photos of every section of the business's own.
     if (question.fields.includes('photos')) {
       const place = question.key === 'main' ? 'main' : question.part;
-      const mine = (p) => (question.key === 'sections' ? !isPhotoPlace(p.place) : p.place === place);
+      const mine = (p) =>
+        question.key === 'sections' ? !isPhotoPlace(p.place) && !isCoachSpot(p.place) : question.key === 'coaches' ? isCoachSpot(p.place) : p.place === place;
       kept.photos = [...g.draft.photos.filter((p) => !mine(p)), ...was.photos.filter(mine)];
     }
     const back = { ...g.draft, ...kept };
@@ -285,6 +304,8 @@ function Website({ org }) {
     offer: <OfferControls g={g} off={off} />,
     questions: <QuestionControls g={g} off={off} ideas={ideas.questions} />,
     sections: <SectionsControls g={g} off={off} mayChange={mayChange} ideas={ideas.sections} />,
+    classes: <ClassesControls g={g} gym={org} off={off} guard={g.changed} asked />,
+    coaches: <CoachesControls g={g} gym={org} off={off} mayChange={mayChange} />,
     look: (
       <div className="flex flex-col gap-5">
         <div className="c-field">
@@ -314,6 +335,8 @@ function Website({ org }) {
     memberships: controls.memberships,
     facilities: controls.facilities,
     hours: <HoursNote gym={org} guard={g.changed} />,
+    classes: <ClassesControls g={g} gym={org} off={off} guard={g.changed} />,
+    coaches: controls.coaches,
     highlights: controls.highlights,
     offer: controls.offer,
     faq: controls.questions,
@@ -336,7 +359,9 @@ function Website({ org }) {
         ? 'Get in touch'
         : name === 'offer'
           ? 'Special offer'
-          : (GYM_PAGE_PART_WORDS[name] ?? sectionTitle(name) ?? '');
+          : Object.hasOwn(GYM_PAGE_PART_WORDS, name)
+            ? partWords(name, org.orgType)
+            : (sectionTitle(name) ?? '');
   /** A part's box: a named part's own, or a section's (Q10). */
   const boxOf = (name) =>
     partControls[name] ?? (sectionOf(draft, name) !== null ? <SectionControls g={g} off={off} mayChange={mayChange} id={name} onRemoved={() => setPart(null)} /> : null);
@@ -406,8 +431,8 @@ function Website({ org }) {
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
-          <h1 className="c-h1">{question.title}</h1>
-          <p className="c-sub">{question.line}</p>
+          <h1 className="c-h1">{typeof question.title === 'function' ? question.title(org) : question.title}</h1>
+          <p className="c-sub">{typeof question.line === 'function' ? question.line(org) : question.line}</p>
         </div>
         {controls[question.key]}
       </div>

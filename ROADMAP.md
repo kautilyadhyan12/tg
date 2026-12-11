@@ -580,7 +580,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - Q9-a. [x] **How people reach the business** · merged 2026-12-10 · PR #787
    - Q9-b. [x] **The business's own words on its website** · merged 2026-12-11 · PR #790
    - Q10. [x] **Sections of its own** · merged 2026-12-11 · PR #793
-   - Q11. [ ] **Coaches, and classes with this week's timetable, on the page** (Q12 joined 2026-12-11, `rulings/2026-12-11-web-jobs-joined.md`): coaches, each linked to a staff member or typed, shown once a tick says they agreed; and classes and this week's timetable, from Classes, a coach's name shown only for a coach put on the page. After Q10. Risky; Opus xhigh.
+   - Q11. [x] **Coaches, and classes with this week's timetable, on the page** (Q12 joined in) · merged 2026-12-11 · PR #799
    - Q12. Joined into Q11 on 2026-12-11 (`rulings/2026-12-11-web-jobs-joined.md`). Nothing dropped.
    - Q13. **The website's styles**, the ten of Kd's video (Kd, 2026-12-10, `rulings/2026-12-09-q3.md`), in four jobs, not ten (Kd, 2026-12-11, `rulings/2026-12-11-web-jobs-joined.md`), the two 3D worlds last; each kind of business with its own pictures. After Q3. Screen or wording, each; Opus high.
      - Q13-a. [ ] **The first style, with what every style shares**: the scroll-driven comic, the business choosing its style, and each kind of business's own pictures.

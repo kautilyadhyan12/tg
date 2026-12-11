@@ -231,7 +231,7 @@ export const KEPT_AFTER_DELETION = [
   },
   {
     id: "business_content",
-    what: "Information created or configured by a user while acting as business staff, including posts, events, classes, challenges, meal plans, and run plans",
+    what: "Information created or configured by a user while acting as business staff, including posts, events, classes, challenges, meal plans, run plans, and the business's website, with the coaches it shows there",
     howLong: "Retained for as long as the participating business continues to maintain the relevant information.",
   },
   {
@@ -586,7 +586,12 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("The personal KWAZO accounts of business owners and staff are subject to the same privacy practices as those of other users."),
           h3("8.2. Personal Information Controlled by a Business"),
           p("Information that a participating business enters or keeps about other individuals remains under the control and responsibility of that business. This includes:"),
-          list("Member lists and associated member information.", "Information about prospective members and enquiries.", "Payment records."),
+          list(
+            "Member lists and associated member information.",
+            "Information about prospective members and enquiries.",
+            "Payment records.",
+            "The coaches and other team members a business shows on its website: the name, role, description, and photograph it enters for each. A business shows a person only after confirming that the person agreed to appear there. A team member linked to a staff account is removed from the website as soon as they no longer work for the business or delete their KWAZO account.",
+          ),
           p("The business is responsible for obtaining the permissions required from the individuals whose information it collects, imports, or keeps, and KWAZO requires the business to confirm that such permission has been obtained when it imports records or invites individuals to the Application."),
           p("A business may not enter the categories of information that the KWAZO Business Terms prohibit, such as payment card numbers, government identification numbers, or medical records, and member-list imports discard columns that appear to contain them."),
           p("KWAZO processes and stores this information only to provide the Services to the business."),
