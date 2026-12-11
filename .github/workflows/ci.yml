@@ -190,16 +190,17 @@ jobs:
       - name: definition linter (Part 2 §9.2)
         run: pnpm --filter @app/engine lint:defs
   movement-tests:
-    name: movement tests (${{ matrix.part }} of 2)
+    name: movement tests (${{ matrix.part }} of 3)
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    # Two machines since 54k-ii: one took 16 to 25 minutes as the proof videos grew, and a part past 25 is red.
+    # Two machines since 54k-ii: one took 16 to 25 minutes as the proof videos grew, and a part past 25 is red. Three since
+    # 54m-i: the second of two took 18.5 to 22.8 minutes, then 25.2 on the curls' merge to master, and was cut off.
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -210,7 +211,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @app/movement exec vitest run --shard=${{ matrix.part }}/2
+      - run: pnpm --filter @app/movement exec vitest run --shard=${{ matrix.part }}/3
   movement-proof:
     name: the movement proof, ${{ matrix.part }} (Part 2 §12.5)
     needs: changes
