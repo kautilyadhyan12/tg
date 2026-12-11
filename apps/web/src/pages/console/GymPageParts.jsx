@@ -960,8 +960,8 @@ export function SectionControls({ g, off, mayChange, id, onRemoved = null }) {
       </label>
       <PhotoControls g={g} off={off} mayChange={mayChange} place={id} title={one.title} />
       {mayChange ? (
-        <button type="button" disabled={off} onClick={() => setAsking(true)} className="c-btn c-btn-s c-btn-sm self-start" aria-label={`Remove ${named}`}>
-          <Trash2 aria-hidden="true" className="w-4 h-4" /> Remove this section
+        <button type="button" disabled={off} onClick={() => setAsking(true)} className="c-btn c-btn-s c-btn-sm c-btn-w self-start max-w-full">
+          <Trash2 aria-hidden="true" className="w-4 h-4" /> Remove {named}
         </button>
       ) : null}
       {asking ? (
