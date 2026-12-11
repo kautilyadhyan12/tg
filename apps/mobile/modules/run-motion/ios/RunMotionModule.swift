@@ -236,11 +236,14 @@ private final class Compass: NSObject, CLLocationManagerDelegate {
 /// the moment the run's steps were first read, kept on the phone until the run ends (StepStart), so its totals behave as
 /// Android's counter's: the app opened again goes on from the same moment, and the steps taken while it was closed are in
 /// the next one. Only a higher total reaches the app, as Android's counter hands one over only at a step (StepTotals). How
-/// soon an iPhone's count catches up with a step is not known before a real iPhone.
+/// soon an iPhone's count catches up with a step is not known before a real iPhone. With the screen locked the iPhone stops
+/// the app; the steps it counted meanwhile come with the first answer after, spread across the time asleep (StepGaps, 41d).
 private final class Steps {
   static let shared = Steps()
   private static let lookEvery = DispatchTimeInterval.seconds(1)
-  private static let mostWaiting = 900
+  /// Room for the readings of a sleep as long as the longest run (StepGaps.mostReadings), and the ones around it, under
+  /// the app's own limit of 10,000 a take (phoneStepsSchema).
+  private static let mostWaiting = 9_500
   /// Kept on the phone only until the run ends: the moment counted from, and the last total kept from it.
   private static let fromKey = "kwazo.runSteps.from"
   private static let lastKey = "kwazo.runSteps.last"
@@ -249,6 +252,7 @@ private final class Steps {
   private var waiting = StepQueue(most: Steps.mostWaiting)
   private var timer: DispatchSourceTimer?
   private var totals = StepTotals()
+  private var gaps = StepGaps()
 
   func ask(_ answer: @escaping (String) -> Void) {
     guard CMPedometer.isStepCountingAvailable() else { return answer("none") }
@@ -285,6 +289,7 @@ private final class Steps {
     if floor == nil { kept.removeObject(forKey: Steps.lastKey) }
     let start = Date(timeIntervalSince1970: from)
     let listener = totals.restart(floor: floor)
+    gaps.restart()
     let look = DispatchSource.makeTimerSource(queue: DispatchQueue.global(qos: .utility))
     look.schedule(deadline: .now(), repeating: Steps.lookEvery)
     look.setEventHandler { [weak self] in self?.look(from: start, listener: listener) }
@@ -299,6 +304,7 @@ private final class Steps {
     timer?.cancel()
     timer = nil
     _ = totals.restart()
+    gaps.restart()
     waiting.clear()
     // The run has ended: its next Start counts from its own moment.
     UserDefaults.standard.removeObject(forKey: Steps.fromKey)
@@ -318,10 +324,13 @@ private final class Steps {
       let at = data.endDate.timeIntervalSince1970 * 1000
       self.lock.lock()
       defer { self.lock.unlock() }
-      if self.totals.keep(at: at, total: total, asked: listener) {
-        self.waiting.add(at: at, steps: total)
-        UserDefaults.standard.set(total, forKey: Steps.lastKey)
+      guard listener == self.totals.listener else { return }
+      var kept: Double?
+      for reading in self.gaps.readings(at: at, total: total) where self.totals.keep(at: reading.at, total: reading.steps, asked: listener) {
+        self.waiting.add(at: reading.at, steps: reading.steps)
+        kept = reading.steps
       }
+      if let kept { UserDefaults.standard.set(kept, forKey: Steps.lastKey) }
     }
   }
 }

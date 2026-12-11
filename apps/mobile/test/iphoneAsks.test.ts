@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { insideTheIphoneCheck, setting } from "./iphoneSetting";
-import { IPHONE_ASKS, IPHONE_ASKS_ABOUT, configFor, copyFor, storeConfig } from "../app.config";
+import { IPHONE_ASKS, IPHONE_ASKS_ABOUT, IPHONE_BACKGROUND, configFor, copyFor, storeConfig } from "../app.config";
 
 // What an iPhone shows under its question before KWAZO may use the camera, location, motion, Bluetooth and photos
 // (ROADMAP Stage 5 41a). Each plugin that writes a sentence keeps one already written only when handed none, so every
@@ -40,8 +40,9 @@ describe("the iPhone's sentences", () => {
   });
 
   it("are in every build's settings, the store's too", () => {
-    expect(copy.ios?.infoPlist).toEqual({ ...IPHONE_ASKS, LSApplicationQueriesSchemes: ["instagram-stories"] });
-    expect(store.ios?.infoPlist).toEqual({ ...IPHONE_ASKS, LSApplicationQueriesSchemes: ["instagram-stories"] });
+    const plist = { ...IPHONE_ASKS, LSApplicationQueriesSchemes: ["instagram-stories"], UIBackgroundModes: ["audio", "location"] };
+    expect(copy.ios?.infoPlist).toEqual(plist);
+    expect(store.ios?.infoPlist).toEqual(plist);
   });
 
   it("ask the phone about Instagram's story screen alone (41b-i), never about any other app", () => {
@@ -60,7 +61,7 @@ describe("the iPhone's sentences", () => {
       locationAlwaysAndWhenInUsePermission: IPHONE_ASKS.NSLocationAlwaysAndWhenInUseUsageDescription,
       locationAlwaysPermission: false,
       motionUsagePermission: IPHONE_ASKS.NSMotionUsageDescription,
-      isIosBackgroundLocationEnabled: false,
+      isIosBackgroundLocationEnabled: true,
     });
     // The key store never asks for Face ID, so it has no sentence.
     expect(optionsOf("expo-secure-store")).toEqual({ faceIDPermission: false });
@@ -164,5 +165,30 @@ describe.runIf(built !== undefined)("the app the iPhone check built", () => {
   it("may ask the phone about Instagram's story screen, and no other app", () => {
     const plist = JSON.parse(readFileSync(built ?? "", "utf8")) as Record<string, unknown>;
     expect(plist["LSApplicationQueriesSchemes"]).toEqual(["instagram-stories"]);
+  });
+
+  // The worst thing first (41d's plan): a runner locks their iPhone and the run stops measuring without a word. Without
+  // "location" the location package refuses a run's start outright, and the run never begins on an iPhone; without "audio"
+  // the run's voice is not heard with the screen locked. Nothing else goes on with the screen locked.
+  it("goes on with the screen locked for a run's location and its voice, and for nothing else", () => {
+    const plist = JSON.parse(readFileSync(built ?? "", "utf8")) as Record<string, unknown>;
+    const modes = plist["UIBackgroundModes"];
+    expect(Array.isArray(modes) ? [...(modes as string[])].sort() : modes).toEqual(["audio", "location"]);
+  });
+});
+
+describe("a run with an iPhone's screen locked (41d)", () => {
+  it("goes on for the run's location and its voice alone, in every build", () => {
+    expect([...IPHONE_BACKGROUND]).toEqual(["audio", "location"]);
+    expect(copy.ios?.infoPlist?.["UIBackgroundModes"]).toEqual(["audio", "location"]);
+    expect(store.ios?.infoPlist?.["UIBackgroundModes"]).toEqual(["audio", "location"]);
+  });
+
+  it("never asks for the location all the time: no screen asks for it, and Android's setup does not add it", () => {
+    const files = readdirSync(join(__dirname, "..", "src"), { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f));
+    expect(files.length).toBeGreaterThan(100);
+    const asking = files.filter((f) => readFileSync(join(__dirname, "..", "src", f), "utf8").includes("requestBackgroundPermissionsAsync"));
+    expect(asking).toEqual([]);
+    expect(optionsOf("expo-location")).toMatchObject({ isAndroidBackgroundLocationEnabled: false, locationAlwaysPermission: false });
   });
 });

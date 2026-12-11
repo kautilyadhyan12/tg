@@ -1,6 +1,6 @@
 // The iPhone voice's own check (ROADMAP Stage 5 41c), run on GitHub's Mac by the iPhone check (.github/workflows/iphone.yml,
-// "the run's voice on iPhone"): the real VoicePick.swift, compiled with the Mac's own Swift, no iPhone. Not built into the
-// app (only modules/run-voice/ios is). Kd, 2026-11-06, of Android's: a phone in Indian English said the run in a thick
+// "the run's voice on iPhone"): the real VoicePick.swift and LateLine.swift (41d), compiled with the Mac's own Swift, no
+// iPhone. Not built into the app (only modules/run-voice/ios is). Kd, 2026-11-06, of Android's: a phone in Indian English said the run in a thick
 // Indian accent, "it should be western". The voice ids are Apple's own, as an iPhone lists them; then the Mac's own voices,
 // read from the Mac itself, which Apple's speech shares with the iPhone.
 
@@ -67,6 +67,18 @@ check(
   mac.isEmpty || (picked.map { (western ? ["en-US", "en-GB"].contains($0.language) : $0.language.hasPrefix("en")) && !$0.novelty } ?? false),
   "\(picked.map { "\($0.id), \($0.language), quality \($0.quality)" } ?? "none")"
 )
+
+// ── A line the iPhone slept through (LateLine, 41d) ──
+
+// An indoor run with the screen locked: the app stopped, every line handed over ahead falls due meanwhile, and all of them
+// would be said at once when it is opened, each about a step already past.
+let dueAt = 1_765_000_000.0
+check("a line at its time is said", LateLine.said(due: dueAt, now: dueAt), "on time")
+check("a line a few seconds late (the phone busy) is still said", LateLine.said(due: dueAt, now: dueAt + 4.9), "4.9 s late")
+check("a line just past five seconds late is let go", !LateLine.said(due: dueAt, now: dueAt + 5.1), "5.1 s late")
+check("lines the iPhone slept through, minutes ago, are let go", !LateLine.said(due: dueAt, now: dueAt + 25 * 60), "25 minutes late")
+check("a line not yet due, the clock set back, is said", LateLine.said(due: dueAt, now: dueAt - 60), "a minute early")
+check("a time that is not a number is no line", !LateLine.said(due: .nan, now: dueAt) && !LateLine.said(due: dueAt, now: .infinity), "NaN")
 
 print(failed == 0 ? "All passed." : "\(failed) failed.")
 exit(failed == 0 ? 0 : 1)

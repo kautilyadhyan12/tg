@@ -1,10 +1,10 @@
 // The iPhone motion code's own check (ROADMAP Stage 5 41c), run on GitHub's Mac by the iPhone check
 // (.github/workflows/iphone.yml, "the run's motion on iPhone"): the real ShakeSeconds.swift, CompassMatrix.swift,
-// StepTotals.swift and StepQueue.swift, compiled with the Mac's own Swift, no iPhone and no simulator (which has no motion
-// sensor at all). Not built into the app (only modules/run-motion/ios is).
+// StepTotals.swift, StepQueue.swift and StepGaps.swift (41d), compiled with the Mac's own Swift, no iPhone and no simulator
+// (which has no motion sensor at all). Not built into the app (only modules/run-motion/ios is).
 //
 //   swiftc -o run-motion-check ios/ShakeSeconds.swift ios/CompassMatrix.swift ios/StepQueue.swift ios/StepTotals.swift \
-//     check/ios/main.swift
+//     ios/StepGaps.swift check/ios/main.swift
 //   ./run-motion-check check/motionsense-seconds.json check/compass-holds.json
 //
 // The worst thing first (41c's plan): a runner on an iPhone paused by Auto-pause while running, the run saved shorter than
@@ -275,6 +275,96 @@ check(
 
 let batch = (1...1_000).map { StepReading(at: $0 <= 200 ? 5_000 : 5_000 + Double($0 - 200) * 400, steps: 8_000 + Double($0)) }
 shape("a batch at one moment, then walking", batch, [])
+
+// ── The steps of a locked iPhone (StepGaps, 41d) ──
+
+// The worst thing first (41d's plan): a runner on a treadmill locks their iPhone, the app is stopped, and at unlock every
+// step of the locked minutes comes in one answer. Handed over as one reading, the app reads the minutes before it as a stand
+// and Auto-pause takes them off the run's time (test/screens/iphoneLocked.test.tsx runs the app's own recorder over both).
+
+/// The readings a listener's answers (ms, total) become, through StepGaps and then StepTotals, as the module hands them over.
+func handed(_ answers: [(Double, Double)], _ gaps: inout StepGaps, _ totals: inout StepTotals) -> [StepReading] {
+  let listener = totals.listener
+  return answers.flatMap { gaps.readings(at: $0.0, total: $0.1) }.filter { totals.keep(at: $0.at, total: $0.steps, asked: listener) }
+}
+
+let unlockMs = 61_000 + 25 * 60_000.0
+var lockedGaps = StepGaps()
+var lockedTotals = StepTotals()
+_ = lockedTotals.restart()
+// A minute on screen, three steps a second, then 25 minutes locked at the same pace, then opened.
+let onScreen = (1...61).map { (Double($0) * 1_000, 9_000 + Double($0 - 1) * 3) }
+let afterLock = handed(onScreen + [(unlockMs, 9_180 + 4_500)], &lockedGaps, &lockedTotals)
+let lockedPart = afterLock.filter { $0.at > 61_000 }
+check(
+  "locked 25 minutes: the steps come spread across them, a reading every 5 s, never one at the unlock",
+  lockedPart.count == 300 && (gapsOf(lockedPart).max() ?? .infinity) <= 5_000 && (lockedPart.first?.at ?? 0) <= 66_000,
+  "\(lockedPart.count) readings, longest gap \((gapsOf(lockedPart).max() ?? 0) / 1000) s"
+)
+check(
+  "locked 25 minutes: no gap of ten seconds or more, which the app would read as a stand",
+  (gapsOf(afterLock).max() ?? .infinity) < 10_000,
+  "longest \((gapsOf(afterLock).max() ?? 0) / 1000) s"
+)
+check(
+  "locked 25 minutes: every step is there, the last reading the iPhone's own answer, the totals whole and rising",
+  afterLock.last == StepReading(at: unlockMs, steps: 13_680) && inOrder(afterLock) && afterLock.allSatisfy { $0.steps == $0.steps.rounded() },
+  "last \(String(describing: afterLock.last))"
+)
+
+var stoodGaps = StepGaps()
+var stoodTotals = StepTotals()
+_ = stoodTotals.restart()
+let stood = handed([(1_000, 500), (2_000, 503), (602_000, 503)], &stoodGaps, &stoodTotals)
+check("locked with no step taken: nothing made up, so the app sees the stand", stood.map(\.steps) == [500, 503], "\(stood.count) readings")
+
+var onGaps = StepGaps()
+check(
+  "the screen on, an answer each second: each is one reading, as it came",
+  [(1_000.0, 10.0), (2_000, 13), (3_000, 16), (5_900, 20)].map { onGaps.readings(at: $0.0, total: $0.1).count } == [1, 1, 1, 1],
+  "2.9 s is not asleep"
+)
+
+var longGaps = StepGaps()
+_ = longGaps.readings(at: 0, total: 0)
+let wholeDay = longGaps.readings(at: 24 * 3_600_000, total: 100_000)
+check(
+  "asleep a whole day, the longest run: no more readings than the app takes, the last the answer's own",
+  wholeDay.count <= StepGaps.mostReadings && wholeDay.last == StepReading(at: 24 * 3_600_000, steps: 100_000),
+  "\(wholeDay.count) readings"
+)
+check(
+  "asleep a whole day: still no gap of ten seconds between readings",
+  (gapsOf(wholeDay).max() ?? .infinity) < 10_000,
+  "longest \((gapsOf(wholeDay).max() ?? 0) / 1000) s"
+)
+
+var fewGaps = StepGaps()
+_ = fewGaps.readings(at: 0, total: 1_000)
+let few = fewGaps.readings(at: 600_000, total: 1_040)
+check(
+  "40 steps across 10 minutes asleep: a reading only where the total rises, all 40 there",
+  few.count == 40 && inOrder(few) && few.last?.steps == 1_040,
+  "\(few.count) readings"
+)
+
+var restarted = StepGaps()
+_ = restarted.readings(at: 1_000, total: 500)
+restarted.restart()
+check("a new listener: its first answer is one reading, nothing spread from the last listener's", restarted.readings(at: 900_000, total: 4_000).count == 1, "one")
+
+var outOfOrder = StepGaps()
+_ = outOfOrder.readings(at: 10_000, total: 500)
+let older = outOfOrder.readings(at: 9_000, total: 498)
+let spreadFrom = outOfOrder.readings(at: 70_000, total: 680)
+check(
+  "an answer older than the last one changes nothing: the next sleep is spread from the last answer",
+  older.count == 1 && spreadFrom.count == 12 && spreadFrom.first?.at == 15_000,
+  "\(spreadFrom.count) readings from \(String(describing: spreadFrom.first?.at))"
+)
+
+var notNumbers = StepGaps()
+check("an answer that is not a number is no reading", notNumbers.readings(at: .nan, total: 5).isEmpty && notNumbers.readings(at: 1_000, total: .infinity).isEmpty, "NaN")
 
 print(failed == 0 ? "All passed." : "\(failed) failed.")
 exit(failed == 0 ? 0 : 1)

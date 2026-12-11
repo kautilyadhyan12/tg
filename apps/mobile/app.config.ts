@@ -98,8 +98,9 @@ export const PHOTO_READ_PERMISSIONS = [
  *  reason in the person's own words. Every plugin that writes one of these is handed the same sentence (appConfig),
  *  since a plugin keeps a sentence already written only when it is handed none; the iPhone check reads the app it
  *  built and fails on any other sentence (apps/mobile/test/iphoneAsks.test.ts). Location "always" is written because
- *  the location package asks for it by name; whether the app ever asks for it is 41d's. Face ID and the microphone
- *  are never asked, so they have no sentence. */
+ *  the location package asks for it by name; the app never asks for it (41d): a run started on screen goes on with the
+ *  screen locked on "While Using the App" (IPHONE_BACKGROUND). Face ID and the microphone are never asked, so they have
+ *  no sentence. */
 export const IPHONE_ASKS = {
   NSCameraUsageDescription:
     "KWAZO uses the camera to count your reps and check your form, and to take photos of your meals, your gym's updates and your share cards.",
@@ -114,6 +115,14 @@ export const IPHONE_ASKS = {
 /** The other apps an iPhone may be asked about (41b-i): Instagram's story screen alone, so the Share page offers Add to
  *  Instagram story only where Instagram is there to take it. An iPhone answers no about any app not listed here. */
 export const IPHONE_ASKS_ABOUT = ["instagram-stories"] as const;
+
+/** What an iPhone lets the app go on doing with its screen locked (41d), and nothing else. "location": a run's location,
+ *  started while the app is on screen, keeps coming with "While Using the App", the iPhone showing its location mark at
+ *  the top (Apple's page on allowsBackgroundLocationUpdates); without it the location package refuses a run's start
+ *  outright. "audio": the run's voice is heard while the screen is locked. An indoor run asks for no location, so a locked
+ *  iPhone stops the app until it is opened again, and the steps the iPhone counted meanwhile are taken in then (Kd,
+ *  2026-12-11, rulings/2026-12-11-41d.md). */
+export const IPHONE_BACKGROUND = ["audio", "location"] as const;
 
 /** The KWAZO wizard (ROADMAP Stage 5 item 21g): every file the phone needs, and the night colour behind
  *  Android's icon shapes, so no edge can show whatever shape a phone maker cuts. */
@@ -274,7 +283,7 @@ function appConfig(build: Build): ExpoConfig {
       // The same id as Android's: a folder's copy's for the iPhone check, com.kwazo.app for the store's.
       bundleIdentifier: build.applicationId,
       icon: { light: BRAND.icon, dark: BRAND.icon, tinted: BRAND.iosTinted },
-      infoPlist: { ...IPHONE_ASKS, LSApplicationQueriesSchemes: [...IPHONE_ASKS_ABOUT] },
+      infoPlist: { ...IPHONE_ASKS, LSApplicationQueriesSchemes: [...IPHONE_ASKS_ABOUT], UIBackgroundModes: [...IPHONE_BACKGROUND] },
     },
     android: {
       package: build.applicationId,
@@ -317,7 +326,8 @@ function appConfig(build: Build): ExpoConfig {
           motionUsagePermission: IPHONE_ASKS.NSMotionUsageDescription,
           isAndroidBackgroundLocationEnabled: false,
           isAndroidForegroundServiceEnabled: true,
-          isIosBackgroundLocationEnabled: false,
+          // A run's location with the screen locked on an iPhone (41d): the package refuses to start a run without it.
+          isIosBackgroundLocationEnabled: true,
         },
       ],
       // The opening screen (21g): the wizard and his ring on the night colour, centred at every size. Android 12 and

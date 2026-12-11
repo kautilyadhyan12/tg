@@ -1518,12 +1518,15 @@ export function startRunTask(): void {
 
 // ── What the person presses ───────────────────────────────────────────────────────────────────
 
-/** Asked of Android: the most exact location, once a second, through the service and its notification. */
+/** Asked of Android: the most exact location, once a second, through the service and its notification. Of an iPhone (41d):
+ *  the same, never paused by the iPhone itself, going on with the screen locked (the app's IPHONE_BACKGROUND) with the
+ *  iPhone's location mark at the top. */
 export const RUN_LOCATION_OPTIONS: Location.LocationTaskOptions = {
   accuracy: Location.Accuracy.BestForNavigation,
   timeInterval: 1000,
   distanceInterval: 0,
   pausesUpdatesAutomatically: false,
+  showsBackgroundLocationIndicator: true,
   activityType: Location.ActivityType.Fitness,
   foregroundService: {
     notificationTitle: RUN_NOTIFICATION.title,

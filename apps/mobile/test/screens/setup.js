@@ -359,8 +359,15 @@ jest.mock("expo-secure-store", () => {
 // reads what was asked of it; the points themselves are handed in by the test, as Android hands them
 // to the run's task.
 jest.mock("expo-location", () => {
-  const state = { services: true, granted: true, canAskAgain: true, accuracy: "fine", asked: 0, started: [], running: false, watching: 0, watcher: null, acceptsTurnOn: true, whileStopping: null, refusesStart: false, lastKnown: null, lastKnownAsked: [] };
-  const answer = () => ({ granted: state.granted, canAskAgain: state.canAskAgain, status: state.granted ? "granted" : "denied", android: { accuracy: state.granted ? state.accuracy : "none" } });
+  // `iosAccuracy`: an iPhone's Precise Location, "full" or "reduced" (41d), read only where the test is an iPhone.
+  const state = { services: true, granted: true, canAskAgain: true, accuracy: "fine", iosAccuracy: "full", asked: 0, started: [], running: false, watching: 0, watcher: null, acceptsTurnOn: true, whileStopping: null, refusesStart: false, lastKnown: null, lastKnownAsked: [] };
+  const answer = () => ({
+    granted: state.granted,
+    canAskAgain: state.canAskAgain,
+    status: state.granted ? "granted" : "denied",
+    android: { accuracy: state.granted ? state.accuracy : "none" },
+    ios: { scope: state.granted ? "whenInUse" : "none", accuracy: state.iosAccuracy },
+  });
   return {
     state,
     Accuracy: { BestForNavigation: 6 },
