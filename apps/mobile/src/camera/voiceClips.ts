@@ -65,6 +65,10 @@ import clip_how_barbell_romanian_deadlift_1 from "../../assets/voice/how_barbell
 import clip_how_dumbbell_romanian_deadlift_1 from "../../assets/voice/how_dumbbell_romanian_deadlift_1.m4a";
 import clip_how_good_morning_1 from "../../assets/voice/how_good_morning_1.m4a";
 import clip_how_hip_extension_1 from "../../assets/voice/how_hip_extension_1.m4a";
+import clip_how_push_press_1 from "../../assets/voice/how_push_press_1.m4a";
+import clip_how_kettlebell_push_press_1 from "../../assets/voice/how_kettlebell_push_press_1.m4a";
+import clip_how_push_jerk_1 from "../../assets/voice/how_push_jerk_1.m4a";
+import clip_how_split_jerk_1 from "../../assets/voice/how_split_jerk_1.m4a";
 import clip_straight_line_top_1 from "../../assets/voice/straight_line_top_1.m4a";
 import clip_straight_line_top_2 from "../../assets/voice/straight_line_top_2.m4a";
 import clip_how_barbell_curl_1 from "../../assets/voice/how_barbell_curl_1.m4a";
@@ -174,6 +178,10 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   how_dumbbell_romanian_deadlift: [clip_how_dumbbell_romanian_deadlift_1],
   how_good_morning: [clip_how_good_morning_1],
   how_hip_extension: [clip_how_hip_extension_1],
+  how_push_press: [clip_how_push_press_1],
+  how_kettlebell_push_press: [clip_how_kettlebell_push_press_1],
+  how_push_jerk: [clip_how_push_jerk_1],
+  how_split_jerk: [clip_how_split_jerk_1],
   straight_line_top: [clip_straight_line_top_1, clip_straight_line_top_2],
   how_barbell_curl: [clip_how_barbell_curl_1],
   how_ez_bar_curl: [clip_how_ez_bar_curl_1],

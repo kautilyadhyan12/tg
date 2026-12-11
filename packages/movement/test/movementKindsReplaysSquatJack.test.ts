@@ -4,4 +4,12 @@
 // out; every other movement Kd's folders hold counts 0 and is told nothing. One of the proof files (vitest.config.ts).
 import { underEveryHeldReplay } from "./helpers/kindsReplays.js";
 
-underEveryHeldReplay("squat-jack", 2);
+// A split jerk's landing (54s-i), a wide squat to it: told "Go lower to count." under eight replays, and counted 1 under two,
+// each written on its video for 54t-ii.
+underEveryHeldReplay(
+  "squat-jack",
+  2,
+  ["15 a second: split_jerk_barbell_5", "uneven: split_jerk_barbell_5"],
+  undefined,
+  ["farther: split_jerk_barbell_5", "tilted right: split_jerk_barbell_5", "8 a second: split_jerk_barbell_5", "uneven: split_jerk_barbell_5", "shaky: split_jerk_barbell_5", "chip's gap: split_jerk_barbell_5", "passer-by: split_jerk_barbell_5", "faster: split_jerk_barbell_5"],
+);

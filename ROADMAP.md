@@ -1056,7 +1056,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
         - 54q-ii. [ ] **Dips and holds** (5): the dip, band-assisted and weighted; the support hold and the tuck L-sit.
     - 54r. [ ] **Leg machines** (4; exercise folder 2): leg extension, lying leg curl, standing leg curl, leg press.
     - 54s. **The legs drive, the arms press:**
-        - 54s-i. [ ] **Push presses and jerks** (4): barbell and kettlebell push press, push jerk, split jerk.
+        - 54s-i. [x] **Push presses and jerks** — merged 2026-12-12 (PR #801).
         - 54s-ii. [ ] **The squat into a press** (3): barbell and kettlebell thruster, the Sots press.
     - 54t. **The fast lifts:**
         - 54t-i. [ ] **Kettlebell swings and the kettlebell snatch** (3).

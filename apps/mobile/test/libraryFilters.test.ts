@@ -196,6 +196,11 @@ describe("the rule, case by case", () => {
       "dumbbell-preacher-curl": "counts",
       "hammer-preacher-curl": "counts",
       "cable-preacher-curl": "counts",
+      // 54s-i: the push presses and the jerks check nothing yet, so the camera counts them only.
+      "barbell-push-press": "counts",
+      "kettlebell-push-press": "counts",
+      "barbell-push-jerk": "counts",
+      "barbell-split-jerk": "counts",
       "l-sit": "counts",
     });
     // The squat jump has a camera file now, its research file's every mistake marked, none checked yet.

@@ -326,6 +326,7 @@ function step(rule: MovementRule, movement: Movement): number {
       return 0.05;
     case "value":
     case "most":
+    case "least":
     case "gap":
       return [...(rule.read.kind === "gap" ? [...rule.read.from, ...rule.read.less] : rule.read.measures)].every((n) => unit(n) === "degrees") ? 1 : 0.01;
     case "apart":
@@ -342,7 +343,9 @@ function step(rule: MovementRule, movement: Movement): number {
       // a line of 5 there.
       return 0.005;
     case "change":
-      // A change of an angle (the sit-up's thighs) to a whole degree, of a height or a width to a hundredth.
+    case "fall":
+      // A change of an angle (the sit-up's thighs; a push press's knees bending, 54s-i) to a whole degree, of a height or a
+      // width to a hundredth.
       return rule.read.measures.every((n) => unit(n) === "degrees") ? 1 : 0.01;
     default:
       return 0.01;

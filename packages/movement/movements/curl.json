@@ -106,6 +106,20 @@
       "from": "Set by movement-check from 17 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 365 reps: half way to the nearest rep of another movement, as filmed, that only this rule keeps out (60.76: movementCheck.ts `keptOut`), nearer than the usual room (42.40; standing 0)."
     },
     {
+      "name": "arms stay low",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "higher upper arm lean"
+        ]
+      },
+      "atMost": 96,
+      "seen": "when-seen",
+      "from": "Set by movement-check from 17 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 365 reps: beyond the furthest rep by half its distance from the middle rep (77.07; standing 16.36)."
+    },
+    {
       "name": "trunk still",
       "role": "match",
       "at": "rep",

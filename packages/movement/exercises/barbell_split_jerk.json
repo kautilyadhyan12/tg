@@ -1,0 +1,132 @@
+{
+  "format": 1,
+  "id": "barbell_split_jerk",
+  "version": 1,
+  "movement": "push-press",
+  "research": "Kd's research file \"Barbell Split Jerk\"; its clip is made from Barbell Split Jerk2.mp4 from its fifth picture, filmed half turned (54s-i).",
+  "cue": {
+    "words": "Bar on your shoulders. Dip and drive, split your feet as you punch under, then step them together.",
+    "source": "Research file, timing cue: dip, drive, split and punch, catch, recover front foot first, then back foot: a short dip, drive, split the feet front and back as the arms lock, then bring the feet together."
+  },
+  "mistakes": [
+    {
+      "id": "dip_too_deep",
+      "name": "Dipping too deep",
+      "source": "Research file: \"Dipping too deep: it turns into a squat and slows the rebound.\"",
+      "camera": "not checked",
+      "why": "The dip's depth is the knees' bend at its bottom: Kd's 17 push press and jerk people dip their knees to 98 to 163 degrees (the knee the picture gives most bent, measured 2026-12-11), 9 of them past the research files' 120 on proper reps, and from the front a knee bending towards the phone reads straighter. A line from them would mark proper dips. A squat's depth is a thruster's (54s-ii)."
+    },
+    {
+      "id": "dip_lean_forward",
+      "name": "Leaning forward in the dip",
+      "source": "Research file: \"Leaning forward in the dip or drive: the bar drifts forward and you chase it.\"",
+      "camera": "not checked",
+      "why": "The camera's lean of the trunk has no direction yet (54k-ii): side on, a lean back would read as a lean forward. And two of Kd's 17 people are filmed side on, where a lean shows (Barbell Push Press4 and the kettlebell man): no line can be set from two."
+    },
+    {
+      "id": "dip_pause",
+      "name": "Pausing at the bottom of the dip",
+      "source": "Research file: \"Pausing at the bottom of the dip: the rebound is lost.\"",
+      "camera": "not checked",
+      "why": "A pause is a time at the dip's bottom, and no source gives one; every one of Kd's people reverses the dip at once, as the research files ask, so no video shows a pause to set a line from."
+    },
+    {
+      "id": "presses_out",
+      "name": "Pressing the bar up instead of dropping under it",
+      "source": "Research file: \"Pressing the bar instead of punching under: you press the bar up with your arms and never move beneath it.\"",
+      "camera": "not checked",
+      "why": "Pressed up with no drop under the bar, a jerk is a push press, this movement's twin (spec §12.3), so the camera counts it either way; every one of Kd's jerkers drops under the bar, so no video shows the fault."
+    },
+    {
+      "id": "soft_catch_elbows",
+      "name": "Soft elbows at the catch",
+      "source": "Research file: \"Soft or bent elbows at the catch: the bar collapses overhead.\"",
+      "camera": "not checked",
+      "why": "The camera refuses only arms stopped about half way at the top, the elbow under 131 (\"Straighten your arms overhead.\"); Kd's jerkers lock out at 154.5 degrees or straighter, and a line just short of straight would refuse proper catches."
+    },
+    {
+      "id": "stance_too_short",
+      "name": "Stance too short",
+      "source": "Research file: \"Front foot too short (shin too far back): this strains the knee and the lunge feels cramped.\"",
+      "camera": "not checked",
+      "why": "The split's length shows as the feet's distance front to back side on, and none of Kd's judged split jerkers is filmed side on (the two side-on videos are reported: one opens in its dip, one's camera slides): no line is set."
+    },
+    {
+      "id": "stance_too_long",
+      "name": "Stance too long",
+      "source": "Research file: \"Front foot too long (shin too far forward): you land on your heel with a hyperextended rear leg, losing power and stability.\"",
+      "camera": "not checked",
+      "why": "The split's length shows as the feet's distance front to back side on, and none of Kd's judged split jerkers is filmed side on: no line is set."
+    },
+    {
+      "id": "rear_knee_locked",
+      "name": "Back knee locked straight",
+      "source": "Research file: \"Rear leg locked straight: this stresses the hip flexors and back, and you lose balance.\"",
+      "camera": "not checked",
+      "why": "The back knee at the catch is read where the back leg shows, and no video of Kd's shows it locked: no line can be set from proper catches alone."
+    },
+    {
+      "id": "feet_in_line",
+      "name": "Feet on a tightrope",
+      "source": "Research file: \"Narrow tightrope stance: your feet land in one line, so you wobble sideways.\"",
+      "camera": "not checked",
+      "why": "The feet's distance across the picture at the catch shows facing the phone, and two of Kd's judged split jerkers face the phone: no line can be set from two people's proper catches."
+    },
+    {
+      "id": "split_too_wide",
+      "name": "Feet too wide apart sideways",
+      "source": "Research file: \"Feet too wide laterally: this strains the groin and hips.\"",
+      "camera": "not checked",
+      "why": "The feet's distance across the picture at the catch shows facing the phone, and two of Kd's judged split jerkers face the phone: no line can be set from two people's proper catches."
+    },
+    {
+      "id": "front_foot_flat",
+      "name": "Front foot not flat on landing",
+      "source": "Research file: \"Landing on the toes or heel of the front foot: the front foot slides or loses grip.\"",
+      "camera": "cannot see",
+      "why": "A foot flat or on its toes is its heel against its toes, and the heel point alone wanders up to 11.5 cm on proper squats from a phone on the floor (52b-ii-a)."
+    },
+    {
+      "id": "back_foot_slides",
+      "name": "Back foot sliding or its heel dropping",
+      "source": "Research file: \"Back foot sliding or heel dropping: this makes the catch unstable.\"",
+      "camera": "cannot see",
+      "why": "The back foot's heel against its toes and a slide of a few centimetres are inside the foot points' own wander near the floor (52a-ii-a, 52b-ii-a)."
+    },
+    {
+      "id": "bar_forward_catch",
+      "name": "Bar landing in front of the head",
+      "source": "Research file: \"Bar lands forward of the head: the arms and shoulders must fight the load.\"",
+      "camera": "not checked",
+      "why": "The bar is not a body point, and the hands against the back of the head at the catch is read by no measure; side on, the near arm covers the head."
+    },
+    {
+      "id": "lean_back",
+      "name": "Leaning back or over-arching",
+      "source": "Research file: \"Over-arching the lower back: this strains the lumbar spine.\"",
+      "camera": "not checked",
+      "why": "The camera's lean of the trunk has no direction yet: side on, a lean forward at the top would read as a lean back (54k-ii). Checked once the camera reads which way the trunk leans (54)."
+    },
+    {
+      "id": "knees_cave_in",
+      "name": "Knees caving inward",
+      "source": "Research file: \"Knees caving inward: this stresses the knee joint, especially the front knee.\"",
+      "camera": "not checked",
+      "why": "The squat reads it from the knees' width against the feet's, facing the phone, its line set from squatters bending the knees past 90 degrees; a dip bends them 17 to 82 degrees (Kd's 17 people), and none of his push presses or jerks shows the knees caving, so no line is set."
+    },
+    {
+      "id": "wrong_foot_first",
+      "name": "Recovering the back foot first",
+      "source": "Research file: \"Recovering the wrong foot first (back foot): this unbalances the lift. Fix: step the front foot back first, then bring the rear foot forward.\"",
+      "camera": "not checked",
+      "why": "Which foot steps first is each foot's place on the picture between the catch and standing, which no measure reads yet."
+    },
+    {
+      "id": "feet_jump_high",
+      "name": "Jumping the feet too far or too high",
+      "source": "Research file: \"Jumping the feet too far or too high: you lose control of the catch.\"",
+      "camera": "not checked",
+      "why": "A jump of the feet is the feet's lift (52a), and none of Kd's jerk videos shows the feet jumped too far or too high; near the floor the foot points themselves wander up to 4 cm (52a-ii-a), so no line is set from proper catches alone."
+    }
+  ]
+}
