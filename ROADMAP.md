@@ -948,7 +948,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 41b-i. [x] **The iPhone walk and Instagram's story on iPhone** — merged 2026-12-10 (PR #780).
       - 41b-ii. [x] **What the iPhone pictures show, put right** — merged 2026-12-10 (PR #785).
       - 41b-iii. [ ] **The opened iPhone Duo filled** (Kd, 2026-12-10, `rulings/2026-12-10-41b-ii.md`): built with Xcode 27.1 and Apple's new start-up (`ios.enableSceneSupport`), which Apple requires from April 2027; sign-in, links and notifications checked again; the Duo's walk green. After 41h, before April 2027. Ordinary.
-    - 41c. [ ] **The run's voice, motion and steps on iPhone** (`run-voice` and `run-motion` written for iPhone; the music lowered while a line is said, as on Android). Ordinary.
+    - 41c. [x] **The run's voice, motion and steps on iPhone** — merged 2026-12-11 (PR #789).
     - 41d. [ ] **A run goes on with the screen locked on iPhone**, outdoors and indoors (`run-service`; `run-battery` has no iPhone twin). An iPhone keeps no app awake by a service: the plan says how, and asks Kd first if only the "Always" location does it. Ordinary; proved at the sitting.
     - 41e. [ ] **The heart strap on iPhone** (`heart-rate`), kept through a locked screen. Ordinary.
     - 41f. [ ] **Apple Health** (`health-connect`'s twin): what item 40 brings from a watch by then, read from Apple Health; the privacy policy names it. Risky.

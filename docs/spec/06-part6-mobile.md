@@ -533,7 +533,11 @@ iPhone and no Mac, on GitHub's Mac and Apple's simulator, the copy for a real iP
 because his laptop is Windows; a borrowed iPhone proves the rest in one sitting. Since 41a GitHub's Mac builds a folder's
 copy for the simulator at every phone change (`.github/workflows/iphone.yml`), opens it and keeps a picture of its first
 screen, has Google's pose library read one clip against the laptop's reading, and fails on any sentence before a
-permission that is not the app's own (`IPHONE_ASKS`, `apps/mobile/app.config.ts`). Google's closed test (12 testers, 14 days)
+permission that is not the app's own (`IPHONE_ASKS`, `apps/mobile/app.config.ts`). Since 41c a run's voice, its motion,
+its compass and an indoor run's steps have an iPhone half of their own (`modules/run-voice/ios`, `modules/run-motion/ios`)
+that hands the shared code what Android's hands it (the shake in m/s², Android's rotation matrix, a step total that only
+rises; Motion & Fitness asked before an indoor run); their sums are checked on GitHub's Mac against real iPhone recordings,
+and the borrowed iPhone proves the rest. Google's closed test (12 testers, 14 days)
 starts when the app is completely built. From 2026-10-12 a member feature is built for
 the phone only.
 
