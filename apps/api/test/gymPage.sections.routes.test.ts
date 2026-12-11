@@ -339,7 +339,7 @@ d("sections of a business's own on its website (real Postgres, real disk)", () =
       expect(page.sections[0]?.words).toBe("Saturdays 9 till 11.\n\nAges 6 to 12.");
       expect(page.parts).toHaveLength(DEFAULT.length + GYM_PAGE_MAX_SECTIONS);
       // A Save that leaves the sections and parts out keeps both.
-      const kept = await saved(gym, owner.cookies, { parts: undefined, sections: undefined });
+      const kept = await saved(gym, owner.cookies);
       expect(kept.sections).toEqual(page.sections);
       expect(kept.parts).toEqual(page.parts);
       // Sending the sections without one removes it, from the list of parts too when the parts are left out.
