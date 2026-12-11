@@ -125,3 +125,12 @@ reviews/
 
 # An exercise's pictures and clips, made small on the laptop by apps/api/tools/library-media.ts (job 62a): never in git.
 /media/
+
+# Apple's signing (ROADMAP Stage 5 41i): Expo keeps KWAZO's iPhone certificate, profile and App Store Connect key, so none
+# is ever on a laptop; were one downloaded, it stays out of git. Expo's own file of local signing (credentials.json) too.
+*.p8
+*.p12
+*.mobileprovision
+*.cer
+apps/mobile/credentials.json
+apps/mobile/credentials/
