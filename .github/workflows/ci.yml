@@ -221,7 +221,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [squat-jump, squat-jack, calf-raise, lunge, step-up, deadlift, good-morning, hip-extension, curl, push-press, sit-up, hip-thrust, front-raise, overhead-press, person, holds-floor, rest]
+        part: [squat-jump, squat-jack, calf-raise, lunge, weight-plates, step-up, deadlift, good-morning, hip-extension, curl, push-press, sit-up, hip-thrust, front-raise, overhead-press, person, holds-floor, rest]
     steps:
       - uses: actions/checkout@v4
         with:
