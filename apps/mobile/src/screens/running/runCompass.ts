@@ -1,7 +1,7 @@
 // The way the phone points, for the beam at the front of a run's map (ROADMAP Stage 5 item 37p), as Strava's and
-// Google Maps' beam turns with the phone. Read from this app's Android code (modules/run-motion) only while the map
-// is on screen and the app is in front; shown, never kept or sent. A phone with no compass, an iPhone (Stage 5 item
-// 21) and a copy built before 37p have none, and the beam shows the way travelled as before.
+// Google Maps' beam turns with the phone. Read from this app's own code (modules/run-motion, Android's, and an iPhone's
+// since 41c) only while the map is on screen and the app is in front; shown, never kept or sent. A phone with no compass
+// (Apple's simulator) and a copy built before 37p have none, and the beam shows the way travelled as before.
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 import { phoneCompassSchema } from "@app/shared";
