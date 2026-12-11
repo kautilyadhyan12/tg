@@ -3213,7 +3213,7 @@ hips the picture gives), no longer the hips' height: facing the feet the picture
 half a second at the top of a thrust (the reference, played slower, lost a thrust), and from in front and above for more
 than a second (the barbell man, reported until now), where the hips' angle breaks off for 0.1 s at most. A thrust counts
 when the hips open 35 degrees from the seated start and past 147; "back on the bench" is set from the research file's level
-trunk, 40 from upright (not fitted: from the front a level trunk reads 57.6 at the least on the picture, and fitted with the
+trunk, 40 from upright (49 since 54m-i, "As built, the curls"; not fitted: from the front a level trunk reads 57.6 at the least on the picture, and fitted with the
 reference left out it is 62 and refuses her). Of other movements' reps that reach the thrust's depth and hips open, the
 furthest reads 34.5 (Kd standing up from a chair, the phone on the floor), and the least any moves its shoulders is 0.288,
 past "shoulders stay" (0.21; a counted thrust 0.164 at the most): both rooms are held by a test. The reference ends two pictures early: at 8.27 s her video jumps to another take for two
@@ -3840,6 +3840,102 @@ are one man, the third his wrong-form video (Kd: *"there is a wrong form video a
   So the camera counts the good morning only and coaches the hip extension's one. **Limits, in plain sight:** the hip extension's
   numbers rest on two people, three of its videos one man; the leaning-back line on two people's proper tops. Try the camera has
   the two; neither has a Library page yet.
+**As built, the curls (54m-i, 2026-12-10; `rulings/2026-12-10-54m-i.md`).** Kd's eight curl folders, eight exercises on one movement
+of their own (`movements/curl.json`), each a camera file of its research file's every mistake with its how-to (voice lines version 17,
+Kd's recording): the Barbell Curl (the Library's own), the Standing EZ-Bar Curl, the Seated Dumbbell Curl, the Incline Dumbbell Curl,
+the EZ-Bar Preacher Curl, the Dumbbell Preacher Curl, the Dumbbell Hammer Preacher Curl and the Cable Preacher Curl. Their references,
+each its clip's source: Barbell Biceps Curl.mp4, Standing EZ-Bar Biceps Curl2, Seated Dumbbell Biceps Curl correct and Incline Dumbbell
+Biceps Curlcorrect2 (side on), EZ-Bar Preacher Curl3 before its cut at 4.2 s (side on), Dumbbell Preacher Curl1 (from the front),
+Dumbbell Hammer Preacher Curl2 (three quarters) and Cable Preacher Curl2 (from the front left).
+- **Read on each arm by itself** (the engine's `Movement.drive.sides` "each"; `BothSides` in matcher.ts): a matcher for each arm, every
+  measure of both sides read on that arm alone, and their reps joined: a rep of either arm is a rep, and reps of both lying together
+  (each from half way up to back down) for at least 0.7 of the shorter are one (`MatchLimits.together`, since round one: any overlap
+  at all joined arms taking turns, so that six alternating curls counted three), judged as the arm judged furthest along, of two alike
+  the one whose drive went further. Measured on every curl video under every held replay and every other movement's video, two arms'
+  reps that count or say something lie together for 0.96 of the shorter at the least; arms taking turns, the next starting as the
+  other reaches its top, for under 0.45. A rep judged on one arm while the other is in a rep that could still be one with it waits for
+  that rep, or until it can no longer be, so an arm read short is never told so while the other counted, and a curl taking its turn is
+  told as it comes back. The set's end gives what is left a rep a call. A one-arm preacher curl's other arm rests bent on the pad, its forearm as low as the working arm's at the
+  bottom (Dumbbell Preacher Curl1: 31 to 43 degrees from hanging, the working arm's 30 at its lowest), so the two arms read together
+  rose half as far. Two measures of both sides are new: "forearms lean" and "both elbows".
+- **The drive is the forearm's lean from hanging** (read "either"): side on, the elbow's angle is refused on the picture at the top of
+  most curls, where the forearm and the upper arm cross, but the forearm's lean is given. **Standing ready:** the forearm within 90
+  degrees of hanging (the hand below the elbow), the upper arm below level (80), and the elbow within 60 degrees of straight where it is
+  read (120: a preacher curl starts short of lockout), so the top of a curl is never a start and a weight held at the chest never ready.
+- **The rules,** set by `movement-check` from the 17 people as filmed and under the replays that set numbers (365 reps), each person
+  left out in turn: **depth**, the forearm rising at least 47 degrees from where it hung, and **curled up**, up to at least 78 from
+  hanging (since round one not fitted: half way between the shallowest proper curl, 85.89 as filmed and under every held replay, and
+  the furthest other movement's rep it refuses, 70.90, Kd getting up from a chair; fitted it was 71, and 94 with an incline curler left
+  out, who was then told to curl higher on two of his four curls), both told "Curl all the way up to count." when short; and five match rules, another movement with no word when broken:
+  **elbow bends** to 133 at most at the top (a straight-arm raise), **upper arm stays** within 51 degrees of where it hung (a front
+  raise with bent elbows moves it 61 and 71, a hang clean 67), **trunk still** within 47 (a swing, a clean from the floor; since round
+  one not fitted: half way between the furthest proper curl, 42.58, and Kd sitting up on a bed, 51.91, under every held replay), **hips
+  stay** within 0.37 of a leg on the picture (`hips up the picture`, not over the floor: half way between the furthest proper curl,
+  0.33, and the least a squat with curled arms moves them, 0.42, Kd's sumo squat; at a preacher bench the pad hides the feet, and the
+  hips over the floor read up to 0.45 under a far phone), and **takes its time**, half a second at least from half way up to back down
+  (Kd's quickest curl 1.07 s; the hands on a barbell behind the neck flicker 0.1 to 0.3 s in the pose model's points).
+- **The engine's own fix:** a count rule whose start position is already past its line asks nothing of how far the rep went, only
+  where it ends (`verdictOf`). Kd's EZ-bar preacher curler's forearm rests forward on the pad at 78 degrees, past "curled up" before he
+  curls, and his curl was read as never tried.
+- **Since 54s-i, a sixth match rule, arms stay low** (`rulings/2026-12-11-54s-i.md`): over a curl neither arm goes past 96 degrees from
+  hanging ("higher upper arm lean", the arm raised higher, read whole on each side's curl; the curlers' highest 77.07, 84 to 96 with
+  each person left out). The kettlebell push press's reference counted 2 curls on its free arm, held out for balance and bending
+  (its elbow 164 to 111 degrees, its forearm 30 to 125 from hanging) while the other arm drove the bell overhead (171), each arm read
+  alone. "Elbow bends" 133 and "upper arm stays" 51 are the tool's again once her reps are kept out; the eight camera files are
+  version 2.
+- **The tools:** a drive on the forearms is measured in steps of 40 degrees (`MEASURING_FOREARM`), not the trunk's 15: his facing
+  EZ-bar curler's forearm hangs at 3 degrees as his video begins and rests at 16 to 24 between curls, and with 15 two of his curls read
+  as one and a 20-degree wobble of the bar was taken as his third.
+- **Tried and not kept, each measured:** "legs still" on the knees (seated side on, his knees read moving past its 20 degrees and refused the
+  seated man's proper curls); "hips stay" over the floor (above); a rule that the upper arm stays below level ("upper arm stays" makes it needless); Kd's two curls with the elbows swinging forward (Seated Dumbbell Biceps Curl wrong, Incline Dumbbell Biceps Curlwrong form)
+  setting the numbers: their upper arms move 57 and 42 degrees and past level, as far as a front raise's, and set from them "upper arm
+  stays" let the front raise and the hang clean in. They are reported, never judged.
+- **Measured:** every judged set counts by eye as filmed (18 sets of 17 people, 37 curls), with each person left out too,
+  nothing marked and the coach saying only the count; every other movement's video counts 0 under the curl and is told nothing, as
+  filmed, with every set of numbers, but four moments of Kd's floor videos, written below. The videos: 23 of Kd's, 20 measured (three kept before as other
+  movements'), and his bicep curl reference of 2026-11-16; Barbell Biceps Curl1 (it ends half way down) and Incline Dumbbell Biceps
+  Curlcorrect1 (three takes, its camera moving) are reported; so are Standing EZ-Bar Biceps Curl.mp4, whose camera follows him, sliding up to 10 cm a second, and Curlcorrect3, whose forearm the pose model puts at 60 to 70 degrees
+  from hanging at the top of each curl where the pictures show the dumbbell at his shoulder.
+- **What the camera does not check** (each on its page, with why): every mistake of the eight files (60 in all), so the camera counts
+  the eight and coaches none yet; a curl cut short is the count's own rule ("Curl all the way up to count."). The elbows drifting
+  forward: one of Kd's wrong reps reads as a proper one, and past the curl's own line a curl is a front raise's movement. The swing (the
+  trunk's lean has no direction, 54k-ii), the lowering's pace, the wrists and the grip (the hand points are not used for form), the
+  shoulders, the head, the bench's slope and the seat's height, the weight and the stack.
+- **Limits and known cases, in plain sight:** four moments of Kd's own floor videos are a curl's movement with no weight, and the camera
+  cannot see a weight: facing the phone he lifts a forearm as he sinks into a squat (counted 1), after a squat he lifts a hand (1),
+  sitting cross-legged he raises a hand to his chin (2), with a knee on a chair he waves (4, and told "Curl all the way up to count."
+  four times and "Keep your whole body in view." once). Since round one no other video is told anything as filmed (getting up from a
+  chair and sitting up on a bed were told the curl's words: "curled up" at 78 leaves their forearms short of three quarters of the way,
+  never tried, and "trunk still" at 47 refuses the bed's sitting up). No job removes them yet; the curls are published counting
+  with them written, Kd's ruling at round one. At a preacher bench the trunk and the hips are read through the pad. **Each reference** counts every curl as filmed, under every replay that must hold and from a phone on the floor, nothing marked
+  and nothing said, but three, each written: the EZ-bar preacher reference's one curl in its part played is the one the passer-by
+  between reps hides; the hammer preacher reference begins mid-set, his arm turning at the bottom with no pause, and at 15 and 8
+  pictures a second, with pictures dropped unevenly or the curl done faster, his one curl has no start (a live set begins held
+  still); the cable reference, filmed close with her hips and legs below the picture, loses both curls redrawn from the floor.
+  **The phone's own reading** (the 20 new videos on Kd's phone, 11 minutes, kept in `test/phone-points` by `keep-phone-points`, which
+  now keeps another folder's phone files as written where this folder's measuring does not hold their runs): on every curl video it
+  counts, marks and says what the laptop's does under each of the eight files, but three, written: the dumbbell preacher curler of
+  Preacher Curl2 holds still at the bottom 0.13 s before his first curl, where a start needs 0.2, and the phone finds no start
+  there; the split-picture incline curler's elbow is read nearly straight in 3D at the top of his third curl, which the phone counts
+  twice; and on the reported Curlcorrect3 the phone tells one curl to curl higher (since round one; its forearm read low at the
+  top).
+- **Under the replays,** each written on its video (`replayOpen` under the curl), no job yet: the hammer and dumbbell preacher videos
+  begin mid-set, the arm turning at the bottom with no pause, and with fewer, uneven or chip-moved pictures, or the curl done faster,
+  their first curl has no start; and curl-shaped arm movements with no weight, which last a curl's half second only played 1.5 or 2
+  times as slowly, shaken, moved by the chip's gap or passed in front of, count 1 to 4 on six other videos: the hands on a barbell
+  behind the neck (a barbell lunge) or across the back (a back squat), an arm swung while he turns round, between squats, or as he sits
+  up on the floor or a bed (Kd's floor videos). A tighter time than half a second would lose his quickest curl played faster (0.8 s).
+  Told the curl's words under some replays, never as filmed, each written (`told`): getting up from a chair and sitting up on a bed
+  ("Curl all the way up to count."), turning round, an arm going out of sight ("Keep your whole body in view.").
+- **From a phone on the floor** (the redraw, shown, not held, `curlsProof.test.ts`): every judged set counts by eye, nothing said, but
+  four, written there with the rule that loses each: the incline curler of Curlcorrect5 3 of 4 and the cable reference 0 of 2 ("hips
+  stay"), EZ-Bar Preacher Curl1 1 of 2 ("elbow bends"), and Dumbbell Preacher Curl2 0 of 2 (it begins mid-set: no curl begins).
+- **The hip thrust, moved by a curl video:** Kd's close cable preacher curl (Cable Preacher Curl1), its legs out of the picture,
+  reaches the hip thrust's depth and hips open, moves its shoulders 0.189 (under "shoulders stay", 0.21) and, at 15 pictures a
+  second, reads 41.0 on "back on the bench" (40 until then): every line held, it was told "Keep your whole body in view." only
+  because the legs left the picture. "Back on the bench" is now 49, half way between it and the hip thrust's own least under every
+  held replay (57.0), 8 from each; the three hip thrust camera files are raised to version 2. As filmed it reads 21.1, refused by
+  that line alone.
 
 **As built, the push press and the jerks (54s-i, 2026-12-11; `rulings/2026-12-11-54s-i.md`).** Kd's Barbell Push Press, Kettlebell
 Push Press, Barbell Push Jerk and Barbell Split Jerk folders, four exercises on one movement of their own (`movements/push-press.json`),
@@ -3898,12 +3994,13 @@ before it, and one whose camera slides. Judged: 16 sets of 16 people, 34 reps; 1
   rack's 100, and he was never ready). The small model's gap (shown; the app does not use it) loses 8 of 34 and counts strict
   presses and a halo. **Under the other movements:** the squat tells six push presses' dips "Go lower to count." (a quarter squat
   to it; 52b-i, kept), written on each; the squat jump counts the drive of two split jerks, the feet jumping 12 and 17 cm into the
-  split, and the lunge on the phone's reading counts one split landing deep enough (the laptop's stops just short, told "Go lower
-  to count."), each written open for 54t-ii, whose clean and jerk splits the same way: the lunge and the squat jump read no arms,
-  and a bar held overhead tells a jerk from them; the squat jack tells one split landing "Go lower to count.", written. A split
-  jerk whose video ends in the dip of a jerk it cuts off is played to before that dip, as such a video is (the squat counted it).
-  **Two of GitHub's machines more:** the movement tests on three (the second of two took 18.5 minutes on master), and the sit-up's
-  and the hip thrust's proof each on a machine of its own (together 23 minutes on master before the push presses' videos joined
+  split, and the lunge counts one split landing deep enough on the phone's reading and under five replays (15 and 8 pictures a
+  second, uneven, a passer-by, one at the bottom; as filmed the laptop's stops just short, told "Go lower to count."), each
+  written open for 54t-ii, whose clean and jerk splits the same way: the lunge and the squat jump read no arms, and a bar held
+  overhead tells a jerk from them; the squat jack tells split landings "Go lower to count." and counts one under two replays
+  (15 a second, uneven), written; the curl counted the kettlebell push press's free arm, and gained "arms stay low" (the curls'
+  section above). A split jerk whose video ends in the dip of a jerk it cuts off is played to before that dip, as such a video is
+  (the squat counted it). **Two of GitHub's machines more:** the sit-up's and the hip thrust's proof each on a machine of its own (together 23 minutes on master before the push presses' videos joined
   every table); the squat jump's and squat jack's kinds tests and the lunge's and calf raise's are two files (`movementKinds`,
   `movementKindsLunge`): the four tables together took 3.4 GB of a test's 4 GB as GitHub builds them, and more on the laptop,
   where it ran out.

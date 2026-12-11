@@ -71,6 +71,16 @@ import clip_how_push_jerk_1 from "../../assets/voice/how_push_jerk_1.m4a";
 import clip_how_split_jerk_1 from "../../assets/voice/how_split_jerk_1.m4a";
 import clip_straight_line_top_1 from "../../assets/voice/straight_line_top_1.m4a";
 import clip_straight_line_top_2 from "../../assets/voice/straight_line_top_2.m4a";
+import clip_how_barbell_curl_1 from "../../assets/voice/how_barbell_curl_1.m4a";
+import clip_how_ez_bar_curl_1 from "../../assets/voice/how_ez_bar_curl_1.m4a";
+import clip_how_seated_dumbbell_curl_1 from "../../assets/voice/how_seated_dumbbell_curl_1.m4a";
+import clip_how_incline_dumbbell_curl_1 from "../../assets/voice/how_incline_dumbbell_curl_1.m4a";
+import clip_how_ez_bar_preacher_curl_1 from "../../assets/voice/how_ez_bar_preacher_curl_1.m4a";
+import clip_how_dumbbell_preacher_curl_1 from "../../assets/voice/how_dumbbell_preacher_curl_1.m4a";
+import clip_how_hammer_preacher_curl_1 from "../../assets/voice/how_hammer_preacher_curl_1.m4a";
+import clip_how_cable_preacher_curl_1 from "../../assets/voice/how_cable_preacher_curl_1.m4a";
+import clip_curl_higher_1 from "../../assets/voice/curl_higher_1.m4a";
+import clip_curl_higher_2 from "../../assets/voice/curl_higher_2.m4a";
 import clip_knees_out_1 from "../../assets/voice/knees_out_1.m4a";
 import clip_knees_out_2 from "../../assets/voice/knees_out_2.m4a";
 import clip_knees_out_3 from "../../assets/voice/knees_out_3.m4a";
@@ -171,6 +181,15 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   how_push_jerk: [clip_how_push_jerk_1],
   how_split_jerk: [clip_how_split_jerk_1],
   straight_line_top: [clip_straight_line_top_1, clip_straight_line_top_2],
+  how_barbell_curl: [clip_how_barbell_curl_1],
+  how_ez_bar_curl: [clip_how_ez_bar_curl_1],
+  how_seated_dumbbell_curl: [clip_how_seated_dumbbell_curl_1],
+  how_incline_dumbbell_curl: [clip_how_incline_dumbbell_curl_1],
+  how_ez_bar_preacher_curl: [clip_how_ez_bar_preacher_curl_1],
+  how_dumbbell_preacher_curl: [clip_how_dumbbell_preacher_curl_1],
+  how_hammer_preacher_curl: [clip_how_hammer_preacher_curl_1],
+  how_cable_preacher_curl: [clip_how_cable_preacher_curl_1],
+  curl_higher: [clip_curl_higher_1, clip_curl_higher_2],
   knees_out: [clip_knees_out_1, clip_knees_out_2, clip_knees_out_3],
   halfway: [clip_halfway_1, clip_halfway_2],
   two_more: [clip_two_more_1, clip_two_more_2],

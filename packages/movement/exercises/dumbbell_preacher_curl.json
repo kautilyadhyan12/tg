@@ -1,0 +1,62 @@
+{
+  "format": 1,
+  "id": "dumbbell_preacher_curl",
+  "version": 2,
+  "movement": "curl",
+  "research": "Kd's research file, \"Dumbbell Preacher Curl\" (his folder, Dumbbells/Dumbbell Preacher Curl), its seven common mistakes; its reference video, the one members are shown, is Dumbbell Preacher Curl1.mp4, filmed from the front (54m-i, 2026-12-10).",
+  "cue": {
+    "words": "Upper arm flat on the pad. Curl the weight up, then lower it slowly without locking out.",
+    "source": "Research file, \"Dumbbell Preacher Curl\", setup and execution: your upper arm lies flat on the pad; keep it pressed into the pad and let only the forearm move; lower the dumbbell over 2 to 3 seconds until your arm is nearly straight."
+  },
+  "mistakes": [
+    {
+      "id": "weight_drops",
+      "name": "Dropping the weight and snapping the elbow straight",
+      "source": "Research file: \"Dropping the weight fast and snapping the elbow straight. This is the biggest injury risk, because the biceps tendon is most vulnerable here.\"",
+      "camera": "not checked",
+      "why": "How fast a curl is lowered is not checked yet: Kd's proper curls are lowered at their own pace, and no video in his folders shows a dropped curl to set a line from."
+    },
+    {
+      "id": "elbow_lifts",
+      "name": "Lifting the elbow off the pad or leaning back",
+      "source": "Research file: \"Lifting the elbow off the pad or leaning back to cheat the weight up.\"",
+      "camera": "not checked",
+      "why": "Lifting the elbows off the pad is the upper arm rising from it: no video in Kd's folders shows it, so no line is set; an upper arm that moves far from where it rested is another movement, with no word (the movement's \"upper arm stays\")."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Going too heavy, which causes bouncing out of the bottom.\"",
+      "camera": "cannot see",
+      "why": "The weight is not a body point: a weight too heavy shows as the other mistakes, each marked on its own."
+    },
+    {
+      "id": "seat_height",
+      "name": "Setting the seat at the wrong height",
+      "source": "Research file: \"Setting the seat too low or high, so the upper arm doesn't rest properly on the pad.\"",
+      "camera": "cannot see",
+      "why": "Where the pad meets the armpit is not a body point the camera reads against the pad, which is not a body point either."
+    },
+    {
+      "id": "shoulder_rolls",
+      "name": "Letting the shoulder roll forward or the torso twist",
+      "source": "Research file: \"Letting the shoulder roll forward or the torso twist.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives the shoulders as two points: a shoulder rolled forward over the chest is not a place it reads apart from the arm moving, and leaning over the pad the trunk's twist is not read."
+    },
+    {
+      "id": "wrist_bends",
+      "name": "Bending the wrist back",
+      "source": "Research file: \"Bending the wrist back under the weight.\"",
+      "camera": "cannot see",
+      "why": "The pose model's hand points are not used for form: no measure reads the wrist's bend against the forearm."
+    },
+    {
+      "id": "partial_range",
+      "name": "Cutting the range short",
+      "source": "Research file: \"Cutting the range short at the bottom.\"",
+      "camera": "counting",
+      "rule": "depth"
+    }
+  ]
+}

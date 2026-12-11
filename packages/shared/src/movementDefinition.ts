@@ -230,6 +230,13 @@ export const movementSchema = z
          *  his upper arms refused on the picture for 1.3 s as it and his 3D points disagreed by more than 30 degrees, and
          *  the press was lost). */
         read: z.enum(["flat", "either"]).optional(),
+        /** "each": a drive on a measure of both sides is read side by side (54m-i, the curl), each side its own drive from its
+         *  own start position, and every measure of both sides the movement or its exercise reads is read on that side alone:
+         *  a rep of either side is a rep, and reps of both sides at once are one. A one-arm preacher curl's other arm rests
+         *  bent on the pad, its forearm as low as the working arm's at the bottom (Kd's Dumbbell Preacher Curl1: 31 to 43
+         *  degrees from hanging, the working arm's 30 at its lowest and up to 130 at the top), so the two arms read together
+         *  rise half as far. */
+        sides: z.literal("each").optional(),
       })
       .strict(),
     ready: z.array(movementReadySchema).min(1).max(8),

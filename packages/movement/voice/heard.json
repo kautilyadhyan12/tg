@@ -572,6 +572,86 @@
       "seconds": 2.79
     },
     {
+      "file": "how_barbell_curl_1.m4a",
+      "words": "Elbows pinned to your sides. Curl the bar to your shoulders, then lower it slowly.",
+      "heard": "Elbows pinned to your sides. Curl the bar to your shoulders, then lower it slowly.",
+      "by": "ggml-base.en",
+      "sha256": "bd4f80d82c2753e1b5120d66f91db67c3363da0945d463c0b4e0e3bb3f3a0f70",
+      "seconds": 5.26
+    },
+    {
+      "file": "how_ez_bar_curl_1.m4a",
+      "words": "Hold the angled grips, elbows at your sides. Curl to your upper chest and lower it slowly.",
+      "heard": "Hold the angled grips, elbows at your sides. Curl to your upper chest and lower it slowly.",
+      "by": "ggml-base.en",
+      "sha256": "a11931c658234e8bf79f5b9be04f56aa0698a3a2572b5bccc2bf48fd7dca5542",
+      "seconds": 6.05
+    },
+    {
+      "file": "how_seated_dumbbell_curl_1.m4a",
+      "words": "Sit tall, elbows close to your body. Curl the weights up, then lower them slowly.",
+      "heard": "Sit tall, elbows close to your body. Curl the weights up, then lower them slowly.",
+      "by": "ggml-base.en",
+      "sha256": "094d723cf42615572960f2a604d9baa86a5cae85a421f998f630d254a27c4890",
+      "seconds": 5.73
+    },
+    {
+      "file": "how_incline_dumbbell_curl_1.m4a",
+      "words": "Lie back on the bench, arms hanging straight. Keep your upper arms still and curl up.",
+      "heard": "Lie back on the bench, arms hanging straight. Keep your upper arms still and curl up.",
+      "by": "ggml-base.en",
+      "sha256": "641cf54266db34175cb3a7d46cca6598718a9b91c4d1d2698ab0b1ae0423a98f",
+      "seconds": 5.61
+    },
+    {
+      "file": "how_ez_bar_preacher_curl_1.m4a",
+      "words": "Armpits at the top of the pad. Curl the bar up, and lower it slowly without locking out.",
+      "heard": "Armpits at the top of the pad. Curl the bar up and lower it slowly without locking out.",
+      "by": "ggml-small.en",
+      "sha256": "37462412b27519faa9d01605bf0f8a10b99d3a305139f35fb701b302187b3607",
+      "seconds": 5.76
+    },
+    {
+      "file": "how_dumbbell_preacher_curl_1.m4a",
+      "words": "Upper arm flat on the pad. Curl the weight up, then lower it slowly without locking out.",
+      "heard": "Upper arm flat on the pad. Curl the weight up, then lower it slowly without locking out.",
+      "by": "ggml-base.en",
+      "sha256": "c46926144abe73bb87d882cef0c245cda0eb8134abd3e04da90dbe19847b5c67",
+      "seconds": 5.69
+    },
+    {
+      "file": "how_hammer_preacher_curl_1.m4a",
+      "words": "Thumb up, upper arm on the pad. Curl up and lower slowly, keeping the grip the same.",
+      "heard": "Thumb up, upper arm on the pad. Curl up and lower slowly, keeping the grip the same.",
+      "by": "ggml-base.en",
+      "sha256": "3f362849131d2034d470dfa1ad5aa6628982eb7662e9f038ed0d4a18500e855c",
+      "seconds": 5.91
+    },
+    {
+      "file": "how_cable_preacher_curl_1.m4a",
+      "words": "Upper arms flat on the pad. Curl the bar up, and lower it slowly without resting the stack.",
+      "heard": "Upper arms flat on the pad. Curl the bar up and lower it slowly without resting the stack.",
+      "by": "ggml-base.en",
+      "sha256": "b6e1d7b188df8b066fc60ad08433efad99dc50eb8a5ff15ad7c768add0f48415",
+      "seconds": 6.03
+    },
+    {
+      "file": "curl_higher_1.m4a",
+      "words": "Curl all the way up to count.",
+      "heard": "Curl all the way up to count.",
+      "by": "ggml-base.en",
+      "sha256": "ee367705af575141abf49b2cadb89b34eaca6ec74834424ae19b35b325aeadab",
+      "seconds": 1.93
+    },
+    {
+      "file": "curl_higher_2.m4a",
+      "words": "Curl a little higher to count.",
+      "heard": "Curl a little higher to count.",
+      "by": "ggml-base.en",
+      "sha256": "54e279d82433d4c1f667eda9ec299a40e3441e8db2855029104ab50c471ec577",
+      "seconds": 1.95
+    },
+    {
       "file": "knees_out_1.m4a",
       "words": "Keep your knees in line with your toes.",
       "heard": "Keep your knees in line with your toes.",

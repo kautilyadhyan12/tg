@@ -109,9 +109,10 @@ describe("the rule, case by case", () => {
     ["a word this phone does not know is still a choice", { ...NO_FILTERS, kind: ["conditioning"] }, ["sled_push"]],
     ["a choice that leaves nothing shows nothing", { ...NO_FILTERS, kind: ["mobility"], equipment: ["barbell"] }, []],
     // The one list the workout reads (64b-ii): the squat's form is checked by the camera; a made-up "goblet_squat" is no Library id.
-    ["all but the squat are counted by hand", { ...NO_FILTERS, counted: ["hand"] }, LIST.map((e) => e.id).filter((id) => id !== "squat").sort()],
+    ["all but the squat and the barbell curl are counted by hand", { ...NO_FILTERS, counted: ["hand"] }, LIST.map((e) => e.id).filter((id) => id !== "squat" && id !== "barbell_curl").sort()],
     ["the squat is the one the camera checks", { ...NO_FILTERS, counted: ["camera_coaches"] }, ["squat"]],
-    ["none here is counted by the camera with no form rules", { ...NO_FILTERS, counted: ["camera_counts"] }, []],
+    // 54m-i: the barbell curl's camera file checks no mistake yet, so the camera counts it only.
+    ["the barbell curl is counted by the camera with no form rules", { ...NO_FILTERS, counted: ["camera_counts"] }, ["barbell_curl"]],
   ])("%s", (_name, filters, expected) => {
     expect(ids(filters)).toEqual(expected);
   });
@@ -185,6 +186,15 @@ describe("the rule, case by case", () => {
       // the top, and coaches it.
       "good-morning": "counts",
       "hip-extension": "coaches",
+      // 54m-i: the eight curls check nothing yet, so the camera counts them only.
+      "barbell-curl": "counts",
+      "standing-ez-bar-curl": "counts",
+      "seated-dumbbell-curl": "counts",
+      "incline-dumbbell-curl": "counts",
+      "ez-bar-preacher-curl": "counts",
+      "dumbbell-preacher-curl": "counts",
+      "hammer-preacher-curl": "counts",
+      "cable-preacher-curl": "counts",
       // 54s-i: the push presses and the jerks check nothing yet, so the camera counts them only.
       "barbell-push-press": "counts",
       "kettlebell-push-press": "counts",
@@ -209,7 +219,7 @@ describe("the rule, case by case", () => {
     expect(choicesOf(LIST, "equipment", true)).toEqual([NO_EQUIPMENT, "barbell", "dumbbell", "kettlebell", "bench", "mat", "sled"]);
     expect(choicesOf(LIST, "level", true)).toEqual(["beginner", "intermediate", "advanced", "elite"]);
     expect(choicesOf(LIST, "kind", true)).toEqual(["strength", "mobility", "pilates", "conditioning"]);
-    expect(choicesOf(LIST, "counted", true)).toEqual(["camera_coaches", "hand"]);
+    expect(choicesOf(LIST, "counted", true)).toEqual(["camera_coaches", "camera_counts", "hand"]);
     expect(choicesOf(REAL, "muscle", true)).toEqual(expect.arrayContaining(["abs", "biceps", "vastus_lateralis", "glute_max"]));
     expect(choicesOf(REAL, "muscle", true)).not.toContain("transverse_abdominis");
   });

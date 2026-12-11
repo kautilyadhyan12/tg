@@ -53,7 +53,7 @@ describe.each([SIT_UP, HIP_THRUST])("the worst thing: no other movement is count
   });
 });
 
-describe("what reaches the hip thrust's depth and its hips' opening, but is no hip thrust, is held apart by two lines, each with room (54f)", () => {
+describe("what reaches the hip thrust's depth and its hips' opening, but is no hip thrust, is held apart by two lines, each with room (54f), but one rep by one line, with room (54m-i)", () => {
   const lineOf = (name: string) => HIP_THRUST.rules.find((r) => r.name === name);
   const reached = (rows: ReturnType<typeof tableOf>["rows"]) => rows.flatMap((r) => r.reps.flatMap((x) => {
     const depth = x.readings["depth"] ?? null;
@@ -71,6 +71,11 @@ describe("what reaches the hip thrust's depth and its hips' opening, but is no h
   const CHAIR_STAND_BENCH = 34.5; // Kd's own sit-and-stand on a chair, the phone on the floor, side on (usual_v10)
   const REFERENCE_BENCH = 57.6; // Kd's Smith machine reference, from the front (hip_thrust_smith_1)
   const KNEE_RAISE_SHOULDERS = 0.288; // a knee raise on bars (knee_raise_bars)
+  // 54m-i: a cable preacher curl seen close, its legs out of the picture, moves its shoulders less than the line and is held
+  // apart by the bench line alone, by far: 21.1 as filmed (41.0 under every held replay, movementFloorWorkReplaysHipThrust).
+  const CABLE_CURL = "preacher_curl_cable_1 1.1-7 s";
+  const CABLE_CURL_SHOULDERS = 0.189;
+  const CABLE_CURL_BENCH = 21.1;
   const BARBELL_SHOULDERS = 0.164; // the barbell man, from in front and above (hip_thrust_barbell)
 
   it("such reps are found on other movements' videos, standing up from a chair among them, and every one is refused", () => {
@@ -79,16 +84,19 @@ describe("what reaches the hip thrust's depth and its hips' opening, but is no h
     expect(others.filter((x) => x.verdict === "counted")).toEqual([]);
   });
 
-  it("\"back on the bench\" (40): the furthest such rep reads 34.5, a counted hip thrust 57.6 at the least", () => {
+  it("\"back on the bench\" (49): the furthest such rep reads 34.5, a counted hip thrust 57.6 at the least", () => {
     const line = lineOf("back on the bench")?.atLeast ?? Number.NaN;
     expect(most(others.map((x) => x.bench))).toBeCloseTo(CHAIR_STAND_BENCH, 1);
     expect(least(thrusts.map((x) => x.bench))).toBeCloseTo(REFERENCE_BENCH, 1);
     expect([CHAIR_STAND_BENCH < line, line < REFERENCE_BENCH]).toEqual([true, true]);
   });
 
-  it("\"shoulders stay\" (0.21): such a rep moves its shoulders 0.288 at the least, a counted hip thrust 0.164 at the most", () => {
+  it("\"shoulders stay\" (0.21): such a rep moves its shoulders 0.288 at the least, a counted hip thrust 0.164 at the most, but the cable preacher curl, held by the bench line alone", () => {
     const line = lineOf("shoulders stay")?.atMost ?? Number.NaN;
-    expect(least(others.map((x) => x.shoulders))).toBeCloseTo(KNEE_RAISE_SHOULDERS, 3);
+    const curl = others.filter((x) => x.label === CABLE_CURL);
+    expect(curl.map((x) => [x.shoulders?.toFixed(3), x.bench?.toFixed(1), x.verdict])).toEqual([[CABLE_CURL_SHOULDERS.toFixed(3), CABLE_CURL_BENCH.toFixed(1), "other"]]);
+    expect([CABLE_CURL_SHOULDERS < line, CABLE_CURL_BENCH < (lineOf("back on the bench")?.atLeast ?? Number.NaN)]).toEqual([true, true]);
+    expect(least(others.filter((x) => x.label !== CABLE_CURL).map((x) => x.shoulders))).toBeCloseTo(KNEE_RAISE_SHOULDERS, 3);
     expect(most(thrusts.map((x) => x.shoulders))).toBeCloseTo(BARBELL_SHOULDERS, 3);
     expect([BARBELL_SHOULDERS < line, line < KNEE_RAISE_SHOULDERS]).toEqual([true, true]);
   });

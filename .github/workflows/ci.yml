@@ -196,7 +196,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     # Two machines since 54k-ii: one took 16 to 25 minutes as the proof videos grew, and a part past 25 is red. Three since
-    # 54s-i: the second of two took 18.5 minutes on master before the push presses' videos joined every table.
+    # 54m-i: the second of two took 18.5 to 22.8 minutes, then 25.2 on the curls' merge to master, and was cut off.
     strategy:
       fail-fast: false
       matrix:
@@ -221,7 +221,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [squat-jump, squat-jack, calf-raise, lunge, step-up, deadlift, good-morning, hip-extension, push-press, sit-up, hip-thrust, front-raise, overhead-press, person, holds-floor, rest]
+        part: [squat-jump, squat-jack, calf-raise, lunge, step-up, deadlift, good-morning, hip-extension, curl, push-press, sit-up, hip-thrust, front-raise, overhead-press, person, holds-floor, rest]
     steps:
       - uses: actions/checkout@v4
         with:

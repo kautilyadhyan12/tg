@@ -50,9 +50,25 @@ function runFile(label: string, run: string): { folder: string; path: string } |
 }
 
 const manifest: PhonePointsManifest = { files: {} };
+/** The manifest as written before this run, its entries read through its schema; empty when there is none. */
+const MANIFEST = join(TEST, "phone-points", "manifest.json");
+const written: PhonePointsManifest = existsSync(MANIFEST) ? phonePointsManifestSchema.parse(JSON.parse(readFileSync(MANIFEST, "utf8"))) : { files: {} };
+
+/** Since 2026-12-10 each exercise folder measures its own videos into its own measured/ folder (rulings/2026-12-10-exercise-split.md):
+ *  a video whose phone run this folder does not hold keeps the phone file already kept, its manifest entry as written, while that entry
+ *  names the very kept file the tests read; else there is nothing to keep it by. */
+function keptBefore(name: string, keptBytes: Uint8Array): boolean {
+  const entry = written.files[name];
+  if (entry === undefined || entry.kept !== sha256(keptBytes) || !existsSync(join(TEST, "phone-points", name))) return false;
+  manifest.files[name] = entry;
+  console.log(`${name}: kept as written (its run is another folder's)`);
+  return true;
+}
+
 function keep(keptPath: string, label: string, run: string): void {
   const keptBytes = new Uint8Array(readFileSync(keptPath));
   const found = runFile(label, run);
+  if (found === null && keptBefore(`${label}.${run}.bodypoints`, keptBytes)) return;
   if (found === null) throw new Error(`${label}.${run}: no phone run`);
   const phone = readPhoneRun(readFileSync(found.path, "utf8"));
   const { header, frames } = phoneBodyPoints(decodeBodyPoints(keptBytes), phone, label, run, planOf(found.folder));
@@ -69,8 +85,9 @@ const missing: string[] = [];
 // A video of several sets (`cut`) is one file and one phone run.
 for (const entry of MOVEMENT_VIDEOS.filter((e, k, all) => all.findIndex((x) => x.file === e.file) === k)) {
   const label = basename(entry.file);
-  if (runFile(label, CHOSEN) === null) missing.push(label);
-  else keep(join(TEST, `${entry.file}.bodypoints`), label, CHOSEN);
+  const keptPath = join(TEST, `${entry.file}.bodypoints`);
+  if (runFile(label, CHOSEN) === null && !keptBefore(`${label}.${CHOSEN}.bodypoints`, new Uint8Array(readFileSync(keptPath)))) missing.push(label);
+  else if (runFile(label, CHOSEN) !== null) keep(keptPath, label, CHOSEN);
 }
 const sorted = { files: Object.fromEntries(Object.entries(manifest.files).sort(([a], [b]) => a.localeCompare(b))) };
 writeFileSync(join(TEST, "phone-points", "manifest.json"), `${JSON.stringify(phonePointsManifestSchema.parse(sorted), null, 1)}\n`);
