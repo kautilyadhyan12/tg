@@ -1,12 +1,18 @@
 // The only file of the store plans that touches the database. A person's store plan is ONE row of
-// `subscriptions`: `owner_type` 'user', `provider` 'revenuecat', and `provider_ref` the person's own
-// id, which is their app user id at RevenueCat; the unique (provider, provider_ref) keeps it one.
-// Every write runs under the person's own lock, so two workers reading RevenueCat at once write in
-// turn, and the older answer is refused (`rule.ts`).
+// `subscriptions`: `owner_type` 'user', `owner_id` the person, `provider` 'revenuecat', and `provider_ref`
+// the RevenueCat record it comes from (its `original_app_user_id`, `rule.ts` `ownerOf`); the unique
+// (provider, provider_ref) keeps one record one person's. Every write runs under the record's lock and
+// then the person's, always in that order, so two workers reading RevenueCat at once write in turn, and
+// the older answer is refused (`rule.ts`).
 import type { Sql, TransactionSql } from "postgres";
 import type { StorePlan, StorePlanCode, StoreRow, StoreTarget } from "./rule.js";
 
 type SqlOrTx = Sql | TransactionSql;
+
+/** Held to the end of the transaction; taken before the person's. */
+export async function lockRecord(tx: TransactionSql, recordId: string): Promise<void> {
+  await tx`SELECT pg_advisory_xact_lock(hashtext(${`store-record:${recordId}`}))`;
+}
 
 /** Held to the end of the transaction. */
 export async function lockPerson(tx: TransactionSql, userId: string): Promise<void> {
@@ -36,8 +42,9 @@ export async function readStoreRow(sql: SqlOrTx, userId: string): Promise<StoreR
   >`
     SELECT s.id, s.status, p.code, s.current_period_end, s.cancel_at_period_end, s.provider_updated_at
     FROM subscriptions s JOIN plans p ON p.id = s.plan_id
-    WHERE s.owner_type = 'user' AND s.owner_id = ${userId}
-      AND s.provider = 'revenuecat' AND s.provider_ref = ${userId}`;
+    WHERE s.owner_type = 'user' AND s.owner_id = ${userId} AND s.provider = 'revenuecat'
+    ORDER BY s.created_at DESC, s.id
+    LIMIT 1`;
   const row = rows[0];
   if (row === undefined) return null;
   return {
@@ -48,6 +55,14 @@ export async function readStoreRow(sql: SqlOrTx, userId: string): Promise<StoreR
     cancelAtPeriodEnd: row.cancel_at_period_end,
     answeredAt: row.provider_updated_at,
   };
+}
+
+/** Who of our people holds this RevenueCat record already, if anybody. */
+export async function recordClaim(sql: SqlOrTx, recordId: string): Promise<string | null> {
+  const rows = await sql<{ owner_id: string }[]>`
+    SELECT owner_id FROM subscriptions
+    WHERE provider = 'revenuecat' AND provider_ref = ${recordId} AND owner_type = 'user'`;
+  return rows[0]?.owner_id ?? null;
 }
 
 /** A live plan of the person's own that is not their store plan. */
@@ -69,7 +84,7 @@ async function planId(tx: TransactionSql, code: string): Promise<string> {
 
 export async function insertStoreRow(
   tx: TransactionSql,
-  input: { userId: string; plan: StorePlan & { planCode: StorePlanCode }; now: Date },
+  input: { userId: string; recordId: string; plan: StorePlan & { planCode: StorePlanCode }; now: Date },
 ): Promise<string> {
   const { plan } = input;
   const rows = await tx<{ id: string }[]>`
@@ -78,7 +93,7 @@ export async function insertStoreRow(
        provider, provider_ref, provider_updated_at, past_due_since)
     VALUES
       ('user', ${input.userId}, ${await planId(tx, plan.planCode)}, ${plan.status}, ${plan.periodEnd},
-       ${plan.cancelAtPeriodEnd}, 'revenuecat', ${input.userId}, ${plan.answeredAt},
+       ${plan.cancelAtPeriodEnd}, 'revenuecat', ${input.recordId}, ${plan.answeredAt},
        ${plan.status === "past_due" ? input.now : null})
     RETURNING id`;
   const id = rows[0]?.id;
@@ -87,10 +102,11 @@ export async function insertStoreRow(
 }
 
 /** Writes the target onto the row. `ended_at` is when the plan stopped granting (set as it ends,
- *  cleared as it starts again); `past_due_since` when the store began retrying a payment. */
+ *  cleared as it starts again); `past_due_since` when the store began retrying a payment. `recordId`:
+ *  the RevenueCat record the plan now comes from, when it is the person's own (null keeps the row's). */
 export async function updateStoreRow(
   tx: TransactionSql,
-  input: { rowId: string; userId: string; to: StoreTarget; now: Date },
+  input: { rowId: string; userId: string; to: StoreTarget; now: Date; recordId: string | null },
 ): Promise<boolean> {
   const { to } = input;
   const plan = to.planCode === null ? null : await planId(tx, to.planCode);
@@ -98,6 +114,7 @@ export async function updateStoreRow(
     UPDATE subscriptions SET
       status = ${to.status},
       plan_id = COALESCE(${plan}::uuid, plan_id),
+      provider_ref = COALESCE(${input.recordId}::text, provider_ref),
       current_period_end = ${to.periodEnd},
       cancel_at_period_end = ${to.cancelAtPeriodEnd},
       provider_updated_at = ${to.answeredAt},

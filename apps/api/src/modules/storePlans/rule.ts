@@ -38,9 +38,8 @@ export type Reading =
   | { kind: "plan"; plan: StorePlan }
   /** RevenueCat holds no plan for the person, now or ever. */
   | { kind: "none"; answeredAt: Date }
-  /** The record RevenueCat answered with is another customer's: RevenueCat answers an id it holds
-   *  as an alias with the record of the customer it was first known as (21e-i round one, run on Kd's
-   *  project). The person asked about holds nothing of their own; one purchase is one person's. */
+  /** The record RevenueCat answered with belongs to another of our people (`ownerOf`): the person asked
+   *  about holds nothing of it; one purchase is one person's. Made by the caller, never by `readStorePlan`. */
   | { kind: "another"; owner: string; answeredAt: Date }
   /** A plan with no end (a lifetime gift): this server sells none, and changes nothing. */
   | { kind: "unknown"; why: "no_end"; productId: string; answeredAt: Date };
@@ -48,11 +47,24 @@ export type Reading =
 const later = (a: Date, b: Date | null): Date => (b !== null && b.getTime() > a.getTime() ? b : a);
 const at = (iso: string | null | undefined): Date | null => (iso === null || iso === undefined ? null : new Date(iso));
 
-/** What RevenueCat's answer, asked about `userId`, says that person has. */
-export function readStorePlan(customer: RevenueCatCustomer, userId: string): Reading {
+/** Which of our people a RevenueCat record belongs to (21e-i round one's H1 and its re-check's H5, both
+ *  run on Kd's project). RevenueCat answers an id it holds as an alias with the record of the customer it
+ *  was first known as, `original_app_user_id`; that first id is one of ours when the person was signed in
+ *  from the start, or RevenueCat's own anonymous id when the phone used RevenueCat before sign-in. So:
+ *  a record first known by one of our ids is that person's; any other record is the first of our people
+ *  it was read for (`claimedBy`, kept on the row as `provider_ref`, unique), or the person asking when
+ *  nobody has it yet. One purchase is one person's. */
+export function ownerOf(input: { recordId: string; askedFor: string; claimedBy: string | null; recordIsOurs: boolean }): string {
+  if (input.recordIsOurs) return input.recordId;
+  return input.claimedBy ?? input.askedFor;
+}
+
+/** When RevenueCat answered, whatever the reading. */
+export const answeredAtOf = (reading: Reading): Date => (reading.kind === "plan" ? reading.plan.answeredAt : reading.answeredAt);
+
+/** What RevenueCat's record says its owner has (`ownerOf` says who that is). */
+export function readStorePlan(customer: RevenueCatCustomer): Reading {
   const answeredAt = new Date(customer.request_date_ms);
-  const owner = customer.subscriber.original_app_user_id;
-  if (owner !== userId) return { kind: "another", owner, answeredAt };
   const entitlement = customer.subscriber.entitlements[STORE_ENTITLEMENT];
   if (entitlement === undefined) return { kind: "none", answeredAt };
   const productId = entitlement.product_identifier;

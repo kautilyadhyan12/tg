@@ -11,7 +11,7 @@ import { bustEntitlements } from "../entitlements/service.js";
 import * as webhooks from "../webhooks/repo.js";
 import type { RevenueCatApi } from "./revenuecat.js";
 import * as repo from "./repo.js";
-import { decideStoreRow, readStorePlan, type StoreDecision } from "./rule.js";
+import { answeredAtOf, decideStoreRow, ownerOf, readStorePlan, type Reading, type StoreDecision } from "./rule.js";
 
 export interface StorePlanLog {
   info(obj: object, msg: string): void;
@@ -47,9 +47,9 @@ export const STORE_EVENTS = {
 
 export type ApplyOutcome = "applied" | "unchanged" | "retry" | "not_ours" | "beside_other";
 
-/** Ask RevenueCat about one person and write its answer. When RevenueCat answers with another of our
- *  people's record (the id is held as an alias of theirs), this person gets nothing of it and the
- *  record is written onto its owner instead, once. */
+/** Ask RevenueCat about one person and write its answer. When the record RevenueCat answers with belongs
+ *  to another of our people (`ownerOf`), this person gets nothing of it and the record is written onto
+ *  its owner instead, once. */
 export async function applyStorePlan(deps: StorePlanDeps, userId: string, followOwner = true): Promise<ApplyOutcome> {
   if (!(await repo.personExists(deps.sql, userId))) {
     deps.log.warn({ event: "store_plan.unknown_person" }, "RevenueCat named a person this server does not have");
@@ -63,52 +63,62 @@ export async function applyStorePlan(deps: StorePlanDeps, userId: string, follow
     else deps.log.warn(fields, "RevenueCat could not be asked about a plan");
     return "retry";
   }
-  const reading = readStorePlan(answer.customer, userId);
+  const recordId = answer.customer.subscriber.original_app_user_id;
+  const recorded = readStorePlan(answer.customer);
   // Somebody may have paid for something this server does not sell, or been given it for life: Kd must look.
-  if (reading.kind === "unknown") {
-    deps.log.error({ event: "store_plan.unreadable_plan", why: reading.why, productId: reading.productId }, "a store plan this server cannot read");
+  if (recorded.kind === "unknown") {
+    deps.log.error({ event: "store_plan.unreadable_plan", why: recorded.why, productId: recorded.productId }, "a store plan this server cannot read");
   }
-  if (reading.kind === "plan" && reading.plan.unknownProduct !== null) {
-    deps.log.error({ event: "store_plan.unreadable_plan", why: "product", productId: reading.plan.unknownProduct }, "a store plan this server cannot read");
-  }
-  // One purchase, one person: a record that is another customer's never reaches this person. RevenueCat
-  // links two ids only by an alias (a restore set to alias, or a log-in from an anonymous id), so this is
-  // also how a paying person could stay on the free plan: Sentry hears of it.
-  if (reading.kind === "another") {
-    deps.log.error({ event: "store_plan.alias_of_another" }, "RevenueCat answered with another customer's record");
+  if (recorded.kind === "plan" && recorded.plan.unknownProduct !== null) {
+    deps.log.error({ event: "store_plan.unreadable_plan", why: "product", productId: recorded.plan.unknownProduct }, "a store plan this server cannot read");
   }
   const now = deps.now();
-  const decision = await deps.sql.begin(async (tx): Promise<StoreDecision & { rowId?: string }> => {
+  const decision = await deps.sql.begin(async (tx): Promise<{ decided: StoreDecision; reading: Reading }> => {
+    // The record's lock first, then the person's: one record is claimed by one person, in turn.
+    await repo.lockRecord(tx, recordId);
     await repo.lockPerson(tx, userId);
+    const owner = ownerOf({
+      recordId,
+      askedFor: userId,
+      claimedBy: await repo.recordClaim(tx, recordId),
+      recordIsOurs: storeUserIdSchema.safeParse(recordId).success,
+    });
+    const reading: Reading = owner === userId ? recorded : { kind: "another", owner, answeredAt: answeredAtOf(recorded) };
     const row = await repo.readStoreRow(tx, userId);
     const otherLive = await repo.otherLiveOwnPlan(tx, userId);
     const decided = decideStoreRow({ row, reading, otherLive });
     if (decided.kind === "insert") {
-      const rowId = await repo.insertStoreRow(tx, { userId, plan: decided.plan, now });
+      const rowId = await repo.insertStoreRow(tx, { userId, recordId, plan: decided.plan, now });
       await repo.noteChange(tx, { rowId, event: decided.event, planCode: decided.plan.planCode, status: decided.plan.status, sandbox: decided.plan.sandbox });
-      return { ...decided, rowId };
+      return { decided, reading };
     }
     if (decided.kind === "update" && row !== null) {
-      const written = await repo.updateStoreRow(tx, { rowId: row.id, userId, to: decided.to, now });
+      const own = reading.kind === "plan" ? recordId : null;
+      const written = await repo.updateStoreRow(tx, { rowId: row.id, userId, to: decided.to, now, recordId: own });
       if (!written) throw new Error("the store plan row changed under its lock");
       const sandbox = reading.kind === "plan" ? reading.plan.sandbox : null;
       await repo.noteChange(tx, { rowId: row.id, event: decided.event, planCode: decided.to.planCode, status: decided.to.status, sandbox });
-      return { ...decided, rowId: row.id };
     }
-    return decided;
+    return { decided, reading };
   });
+  const { reading } = decision;
+  // One purchase, one person: this person is held by RevenueCat in a record another of ours has. That
+  // happens only by an alias between two of our ids (a restore set to alias), so Sentry hears of it.
+  if (reading.kind === "another") {
+    deps.log.error({ event: "store_plan.record_of_another" }, "RevenueCat answered with a record another person of ours holds");
+  }
   let outcome: ApplyOutcome = "unchanged";
-  if (decision.kind === "ignore") {
-    if (decision.reason === "beside_other") {
+  if (decision.decided.kind === "ignore") {
+    if (decision.decided.reason === "beside_other") {
       deps.log.error({ event: "store_plan.beside_other" }, "a store plan was not written: the person has another plan of their own");
       outcome = "beside_other";
     }
   } else {
     await bustEntitlements(deps.redis, userId);
-    deps.log.info({ event: `store_plan.${decision.event}` }, "a store plan changed");
+    deps.log.info({ event: `store_plan.${decision.decided.event}` }, "a store plan changed");
     outcome = "applied";
   }
-  if (reading.kind === "another" && followOwner && storeUserIdSchema.safeParse(reading.owner).success) {
+  if (reading.kind === "another" && followOwner) {
     const owners = await applyStorePlan(deps, reading.owner, false);
     if (owners === "retry") return "retry";
     if (owners === "applied" && outcome === "unchanged") return "applied";

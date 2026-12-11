@@ -287,6 +287,60 @@ d("a plan bought on Google Play reaches the server (real Postgres, RevenueCat's 
     expect(await rows(maya)).toHaveLength(1);
   });
 
+  /** RevenueCat's own anonymous id, as its samples write one: the phone used RevenueCat before sign-in. */
+  const anonymous = () => `$RCAnonymousID:${String(Date.now())}${String(seq++)}c58069238dce29853916d6`;
+  const storeRows = (recordId: string) =>
+    sql<{ owner_id: string; status: string }[]>`SELECT owner_id, status FROM subscriptions WHERE provider = 'revenuecat' AND provider_ref = ${recordId}`;
+
+  it("WORST THING: Ana pays after signing in on a phone that used RevenueCat before: hers, though RevenueCat names the record after its anonymous id", async () => {
+    const ana = await person("Ana");
+    const anon = anonymous();
+    // As the re-check ran it on Kd's project: anonymous, then log-in (identify) to Ana, then Ana buys; asked about
+    // Ana, RevenueCat answers with the record whose `original_app_user_id` is the anonymous id.
+    records.set(ana, () => customer(anon, "kwazo_pro:monthly", {}, { expires: Date.now() + 30 * DAY }));
+    await send(event("INITIAL_PURCHASE", { app_user_id: ana, original_app_user_id: anon, aliases: [anon, ana] }));
+    await runWorker();
+    expect((await plan(ana)).source).toBe("own_subscription");
+    expect(await storeRows(anon)).toEqual([{ owner_id: ana, status: "active" }]);
+  });
+
+  it("WORST THING: Sam buys before signing in, then signs in: his once his id is named", async () => {
+    const sam = await person("Sam");
+    const anon = anonymous();
+    // Bought while anonymous: the message names nobody of ours, so it is dropped.
+    await send(event("INITIAL_PURCHASE", { app_user_id: anon, original_app_user_id: anon, aliases: [anon] }));
+    expect(await kept()).toEqual([]);
+    // Signed in: RevenueCat holds Sam in the anonymous record; the next message naming him is read.
+    records.set(sam, () => customer(anon, "kwazo_pro:monthly", {}, { expires: Date.now() + 30 * DAY }));
+    await send(event("RENEWAL", { app_user_id: sam, original_app_user_id: anon, aliases: [anon, sam] }));
+    await runWorker();
+    expect((await plan(sam)).source).toBe("own_subscription");
+  });
+
+  it("WORST THING: two of ours in one anonymous record, read by two workers at once: one plan, the first to claim it", async () => {
+    const ana = await person("Ana");
+    const ben = await person("Ben");
+    const anon = anonymous();
+    const record = customer(anon, "kwazo_pro:monthly", {}, { expires: Date.now() + 30 * DAY });
+    records.set(ana, () => record);
+    records.set(ben, () => record);
+    await send(event("INITIAL_PURCHASE", { app_user_id: ana }));
+    await send(event("INITIAL_PURCHASE", { app_user_id: ben }));
+    await Promise.all([runWorker(), runWorker()]);
+    await runWorker();
+    const held = await storeRows(anon);
+    expect(held).toHaveLength(1);
+    const winner = held[0]?.owner_id;
+    const other = winner === ana ? ben : ana;
+    expect((await plan(winner ?? "")).source).toBe("own_subscription");
+    expect((await plan(other)).source).toBe("free");
+    // And a later message about the other still gives them nothing.
+    await send(event("RENEWAL", { app_user_id: other }));
+    await runWorker();
+    expect((await plan(other)).source).toBe("free");
+    expect(await storeRows(anon)).toHaveLength(1);
+  });
+
   // ---- what the store says, as the person lives it ----------------------------------------------
 
   it("cancelled in Google Play: paid to the end, then free", async () => {

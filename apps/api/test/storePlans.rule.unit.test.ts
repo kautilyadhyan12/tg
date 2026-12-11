@@ -4,7 +4,7 @@
 // page's own sample, word for word: a customer whose entitlement is another app's grants nothing here.
 import { revenueCatCustomerSchema, storeUsersNamed, revenueCatWebhookBodySchema, type RevenueCatCustomer } from "@app/shared";
 import { describe, expect, it } from "vitest";
-import { decideStoreRow, readStorePlan, type Reading, type StoreRow } from "../src/modules/storePlans/rule.js";
+import { decideStoreRow, ownerOf, readStorePlan, type Reading, type StoreRow } from "../src/modules/storePlans/rule.js";
 
 /** RevenueCat's own sample answer (the customer info model page), verbatim. */
 const REVENUECAT_SAMPLE = {
@@ -117,16 +117,23 @@ describe("what RevenueCat's answer says a person has", () => {
   const plan = (r: Reading) => (r.kind === "plan" ? r.plan : null);
 
   it("RevenueCat's own sample answer: another app's entitlement is no plan here", () => {
-    expect(readStorePlan(revenueCatCustomerSchema.parse(REVENUECAT_SAMPLE), "XXX-XXXXX-XXXXX-XX").kind).toBe("none");
+    expect(readStorePlan(revenueCatCustomerSchema.parse(REVENUECAT_SAMPLE)).kind).toBe("none");
   });
 
-  it("an answer that is another customer's record is nobody's plan here (an alias, as RevenueCat really answers)", () => {
-    // Round one ran this on Kd's project: asked about Leo, held as an alias of Maya, RevenueCat answered with
-    // Maya's record, `original_app_user_id` Maya's id and her entitlement.
-    const maya = "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6";
-    expect(readStorePlan(answer("kwazo_pro:monthly", {}, { owner: maya }), ME)).toEqual({ kind: "another", owner: maya, answeredAt: new Date(NOW) });
-    expect(readStorePlan(revenueCatCustomerSchema.parse(REVENUECAT_SAMPLE), ME).kind).toBe("another");
-    expect(readStorePlan(answer("kwazo_pro:monthly", {}, { owner: ME.toUpperCase() }), ME).kind).toBe("another");
+  // Whose record it is, as RevenueCat really answered on Kd's project (round one and its re-check): asked about
+  // Leo, held as an alias of Maya, the record of Maya (`original_app_user_id` hers); asked about Ana, who signed in
+  // after the phone had used RevenueCat, a record first known by RevenueCat's anonymous id.
+  it.each([
+    ["a record first known by the person themselves", ME, ME, null, ME],
+    ["a record first known by another of ours (Leo held as Maya's alias)", ME, "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6", null, "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6"],
+    ["...even if somebody else claimed it before", ME, "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6", "77777777-4b5c-4d6e-8f70-81a2b3c4d5e6", "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6"],
+    ["an anonymous record nobody has yet (Ana, signed in after the phone used RevenueCat)", ME, "$RCAnonymousID:87c6049c58069238dce29853916d624c", null, ME],
+    ["an anonymous record the person has already", ME, "$RCAnonymousID:87c6049c58069238dce29853916d624c", ME, ME],
+    ["an anonymous record another of ours has", ME, "$RCAnonymousID:87c6049c58069238dce29853916d624c", "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6", "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6"],
+    ["our id in capitals is not ours: as anonymous, the first to read it", ME, ME.toUpperCase(), null, ME],
+  ])("%s", (_name, askedFor, recordId, claimedBy, owner) => {
+    const recordIsOurs = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(recordId);
+    expect(ownerOf({ recordId, askedFor, claimedBy, recordIsOurs })).toBe(owner);
   });
 
   it.each([
@@ -145,7 +152,7 @@ describe("what RevenueCat's answer says a person has", () => {
     ["a lifetime gift: no end", answer("rc_promo_pro_lifetime", { store: "promotional" }, { entitlementExpires: null }), "unknown"],
     ["another entitlement's gift", answer("rc_promo_premium_monthly", { store: "promotional" }), "unsold"],
   ])("%s", (_name, customer, kind) => {
-    const reading = readStorePlan(customer, ME);
+    const reading = readStorePlan(customer);
     // "unsold": its dates are read, its plan is none of ours, and the product is named for the error log.
     if (kind === "unsold") {
       expect(reading.kind === "plan" ? [reading.plan.planCode, reading.plan.unknownProduct] : reading.kind).toEqual([null, customer.subscriber.entitlements["pro"]?.product_identifier]);
@@ -184,7 +191,7 @@ describe("what RevenueCat's answer says a person has", () => {
     ["a gift", answer("rc_promo_pro_monthly", { store: "promotional" }), "active", "pro_us_m", false, NOW + 20 * DAY],
     ["a gift with an end date (rc_promo_pro_custom)", answer("rc_promo_pro_custom", { store: "promotional" }), "active", "pro_us_m", false, NOW + 20 * DAY],
   ])("%s", (_name, customer, status, planCode, cancel, end) => {
-    const p = plan(readStorePlan(customer, ME));
+    const p = plan(readStorePlan(customer));
     expect(p?.status).toBe(status);
     expect(p?.planCode).toBe(planCode);
     expect(p?.cancelAtPeriodEnd).toBe(cancel);
@@ -193,21 +200,22 @@ describe("what RevenueCat's answer says a person has", () => {
   });
 
   it("a store tester's purchase is a plan, marked as a test", () => {
-    expect(plan(readStorePlan(answer("kwazo_pro:monthly", { is_sandbox: true }), ME))?.sandbox).toBe(true);
-    expect(plan(readStorePlan(answer("kwazo_pro:monthly"), ME))?.sandbox).toBe(false);
+    expect(plan(readStorePlan(answer("kwazo_pro:monthly", { is_sandbox: true })))?.sandbox).toBe(true);
+    expect(plan(readStorePlan(answer("kwazo_pro:monthly")))?.sandbox).toBe(false);
   });
 
   it("an entitlement whose subscription is not in the answer is read from the entitlement alone", () => {
     const raw = answer("kwazo_pro:monthly");
     const customer = revenueCatCustomerSchema.parse({ ...raw, subscriber: { ...raw.subscriber, subscriptions: {} } });
-    const p = plan(readStorePlan(customer, ME));
+    const p = plan(readStorePlan(customer));
     expect(p).toMatchObject({ status: "active", planCode: "pro_us_m", cancelAtPeriodEnd: false, sandbox: false, store: null });
   });
 });
 
 describe("what is written", () => {
   const T = (ms: number) => new Date(ms);
-  const read = (customer: RevenueCatCustomer) => readStorePlan(customer, ME);
+  const read = (customer: RevenueCatCustomer) => readStorePlan(customer);
+  const another = (owner: string): Reading => ({ kind: "another", owner, answeredAt: T(NOW) });
   const row = (over: Partial<StoreRow> = {}): StoreRow => ({
     status: "active",
     planCode: "pro_us_m",
@@ -254,8 +262,9 @@ describe("what is written", () => {
     ["a product this server does not sell grants nothing anew", null, read(answer("com.subscription.weekly")), false, "ignore:unknown"],
     ["...nor brings an ended plan back", row({ status: "expired", periodEnd: T(NOW - 30 * DAY) }), read(answer("com.subscription.weekly")), false, "ignore:unknown"],
     ["a lifetime gift changes nothing", row(), read(answer("rc_promo_pro_lifetime", { store: "promotional" }, { entitlementExpires: null })), false, "ignore:unknown"],
-    ["another customer's record ends this person's live plan", row(), read(answer("kwazo_pro:monthly", {}, { owner: "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6" })), false, "update:ended"],
-    ["another customer's record gives this person nothing", null, read(answer("kwazo_pro:monthly", {}, { owner: "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6" })), false, "ignore:nothing"],
+    ["a record another of ours holds ends this person's live plan", row(), another("0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6"), false, "update:ended"],
+    ["a record another of ours holds gives this person nothing", null, another("0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6"), false, "ignore:nothing"],
+    ["...nor an older answer of it", row({ answeredAt: T(NOW + 1000) }), another("0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6"), false, "ignore:stale"],
   ])("%s", (_name, r, reading, otherLive, expected) => {
     expect(kindOf(decide(r, reading, otherLive))).toBe(expected);
   });
