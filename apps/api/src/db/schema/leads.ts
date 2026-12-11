@@ -222,11 +222,9 @@ export const gymPages = pgTable(
     check("gym_pages_about_len_check", sql`char_length(${t.about}) <= 1000`),
     check("gym_pages_look_check", sql`${t.look} IN ('clean','bold','photo','calm')`),
     check("gym_pages_colour_check", sql`${t.colour} IN ('orange','red','pink','purple','blue','teal','green','yellow','black')`),
-    // No part named twice: with at most six, each against those after it (a CHECK takes no subquery).
-    check(
-      "gym_pages_parts_check",
-      sql`${t.parts} <@ ARRAY['about','highlights','memberships','facilities','faq','hours']::text[] AND cardinality(${t.parts}) <= 6 AND NOT (${t.parts}[1] = ANY (${t.parts}[2:6]) OR ${t.parts}[2] = ANY (${t.parts}[3:6]) OR ${t.parts}[3] = ANY (${t.parts}[4:6]) OR ${t.parts}[4] = ANY (${t.parts}[5:6]) OR ${t.parts}[5] = ANY (${t.parts}[6:6]))`,
-    ),
+    // The six named parts and the business's own sections by their ids, each once, at most twelve: the function is
+    // `0275_page_own_sections.sql`'s (a CHECK takes no subquery).
+    check("gym_pages_parts_check", sql`gym_page_parts_ok(${t.parts})`),
     check("gym_pages_highlights_check", sql`jsonb_typeof(${t.highlights}) = 'array' AND jsonb_array_length(${t.highlights}) <= 4`),
     check("gym_pages_questions_check", sql`jsonb_typeof(${t.questions}) = 'array' AND jsonb_array_length(${t.questions}) <= 8`),
     check(
@@ -303,8 +301,11 @@ export const gymPagePhotos = pgTable(
     height: integer("height").notNull(),
     position: smallint("position").notNull(),
     uploadKey: uuid("upload_key").notNull(),
-    /** Where it sits on the page: the big one at the top, or one of a part's three (0272; Q3). */
+    /** Where it sits on the page: the big one at the top, or one of a part's three (0272; Q3), or one of a section's three,
+     *  'own' (0275; Q10). */
     place: text("place").notNull(),
+    /** The business's own section it is in, with place 'own'; one of the same business's, and it goes with it (0275; Q10). */
+    sectionId: uuid("section_id"),
     addedBy: uuid("added_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
@@ -316,8 +317,36 @@ export const gymPagePhotos = pgTable(
     check("gym_page_photos_size_check", sql`${t.byteSize} BETWEEN 1 AND 2097152`),
     check("gym_page_photos_width_check", sql`${t.width} BETWEEN 1 AND 8000`),
     check("gym_page_photos_height_check", sql`${t.height} BETWEEN 1 AND 8000`),
-    check("gym_page_photos_position_check", sql`${t.position} BETWEEN 0 AND 9`),
-    check("gym_page_photos_place_check", sql`${t.place} IN ('main','about','memberships','facilities')`),
+    check("gym_page_photos_position_check", sql`${t.position} BETWEEN 0 AND 27`),
+    check(
+      "gym_page_photos_place_check",
+      sql`${t.place} IN ('main','about','memberships','facilities','own') AND (${t.place} = 'own') = (${t.sectionId} IS NOT NULL)`,
+    ),
     uniqueIndex("gym_page_photos_one_main").on(t.gymId).where(sql`${t.place} = 'main'`),
+    foreignKey({ name: "gym_page_photos_section_fk", columns: [t.gymId, t.sectionId], foreignColumns: [gymPageSections.gymId, gymPageSections.id] }).onDelete(
+      "cascade",
+    ),
+    index("gym_page_photos_section_idx").on(t.gymId, t.sectionId).where(sql`${t.sectionId} IS NOT NULL`),
+  ],
+);
+
+/** The business's own sections on its website, such as Kids classes: up to six, each a title and its words, its photos in
+ *  `gym_page_photos` (0275; Q10). The id is the browser's, made when the section is added. */
+export const gymPageSections = pgTable(
+  "gym_page_sections",
+  {
+    id: uuid("id").primaryKey(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    words: text("words").notNull().default(""),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("gym_page_sections_gym_uq").on(t.gymId, t.id),
+    check("gym_page_sections_title_check", sql`char_length(${t.title}) BETWEEN 1 AND 40`),
+    check("gym_page_sections_words_check", sql`char_length(${t.words}) <= 1000`),
   ],
 );

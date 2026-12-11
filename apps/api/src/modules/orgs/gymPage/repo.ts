@@ -3,12 +3,14 @@
 import type { Sql, TransactionSql } from "postgres";
 import {
   gymPagePhotoPlaceSchema,
+  isPhotoPlace,
   type GymPageHighlight,
   type GymPageLinks,
   type GymPageOffer,
-  type GymPagePhotoPlace,
+  type GymPagePhotoSpot,
   type GymPageQuestion,
   type GymPageReach,
+  type GymPageSection,
 } from "@app/shared";
 
 type SqlOrTx = Sql | TransactionSql;
@@ -209,10 +211,20 @@ export interface PhotoRow {
   width: number;
   height: number;
   uploadKey: string;
-  place: GymPagePhotoPlace;
+  /** Its place, or the id of the business's own section it is in (Q10). */
+  place: GymPagePhotoSpot;
 }
 
-type PhotoDbRow = { id: string; storage_key: string; content_type: string; width: number; height: number; upload_key: string; place: string };
+type PhotoDbRow = {
+  id: string;
+  storage_key: string;
+  content_type: string;
+  width: number;
+  height: number;
+  upload_key: string;
+  place: string;
+  section_id: string | null;
+};
 const photoRow = (r: PhotoDbRow): PhotoRow => ({
   id: r.id,
   storageKey: r.storage_key,
@@ -220,14 +232,18 @@ const photoRow = (r: PhotoDbRow): PhotoRow => ({
   width: r.width,
   height: r.height,
   uploadKey: r.upload_key,
-  // The column's own check holds it to the list.
-  place: gymPagePhotoPlaceSchema.parse(r.place),
+  // The column's own check holds it to the list, and a section's photo ('own') to its section.
+  place: r.section_id ?? gymPagePhotoPlaceSchema.parse(r.place),
 });
+
+/** A place or section as the photo's two columns keep it: a section's photo is in the place 'own', with its section. */
+const columnsOf = (spot: GymPagePhotoSpot): { place: string; sectionId: string | null } =>
+  isPhotoPlace(spot) ? { place: spot, sectionId: null } : { place: "own", sectionId: spot };
 
 /** A gym's photos in the page's order. */
 export async function photosFor(sql: SqlOrTx, gymId: string): Promise<PhotoRow[]> {
   const rows = await sql<PhotoDbRow[]>`
-    SELECT id, storage_key, content_type, width, height, upload_key, place
+    SELECT id, storage_key, content_type, width, height, upload_key, place, section_id
     FROM gym_page_photos WHERE gym_id = ${gymId}
     ORDER BY position`;
   return rows.map(photoRow);
@@ -236,7 +252,7 @@ export async function photosFor(sql: SqlOrTx, gymId: string): Promise<PhotoRow[]
 /** One of this gym's photos, or null — never another gym's. */
 export async function photoOf(sql: SqlOrTx, gymId: string, photoId: string): Promise<PhotoRow | null> {
   const rows = await sql<PhotoDbRow[]>`
-    SELECT id, storage_key, content_type, width, height, upload_key, place
+    SELECT id, storage_key, content_type, width, height, upload_key, place, section_id
     FROM gym_page_photos WHERE gym_id = ${gymId} AND id = ${photoId}`;
   const r = rows[0];
   return r === undefined ? null : photoRow(r);
@@ -245,7 +261,7 @@ export async function photoOf(sql: SqlOrTx, gymId: string, photoId: string): Pro
 /** The photo this gym already keeps under the browser's key, or null. */
 export async function photoByUploadKey(sql: SqlOrTx, gymId: string, uploadKey: string): Promise<PhotoRow | null> {
   const rows = await sql<PhotoDbRow[]>`
-    SELECT id, storage_key, content_type, width, height, upload_key, place
+    SELECT id, storage_key, content_type, width, height, upload_key, place, section_id
     FROM gym_page_photos WHERE gym_id = ${gymId} AND upload_key = ${uploadKey}`;
   const r = rows[0];
   return r === undefined ? null : photoRow(r);
@@ -263,15 +279,16 @@ export async function insertPhoto(
     height: number;
     position: number;
     uploadKey: string;
-    place: GymPagePhotoPlace;
+    place: GymPagePhotoSpot;
   },
   addedBy: string,
   at: Date,
 ): Promise<void> {
+  const { place, sectionId } = columnsOf(photo.place);
   await tx`
-    INSERT INTO gym_page_photos (id, gym_id, storage_key, content_type, byte_size, width, height, position, upload_key, place, added_by, created_at)
+    INSERT INTO gym_page_photos (id, gym_id, storage_key, content_type, byte_size, width, height, position, upload_key, place, section_id, added_by, created_at)
     VALUES (${photo.id}, ${gymId}, ${photo.storageKey}, ${photo.contentType}, ${photo.byteSize},
-            ${photo.width}, ${photo.height}, ${photo.position}, ${photo.uploadKey}, ${photo.place}, ${addedBy}, ${at})`;
+            ${photo.width}, ${photo.height}, ${photo.position}, ${photo.uploadKey}, ${place}, ${sectionId}, ${addedBy}, ${at})`;
 }
 
 /** Deletes one of this gym's photos; its store key, or null when it had none. */
@@ -284,16 +301,61 @@ export async function deletePhoto(tx: TransactionSql, gymId: string, photoId: st
 /** Numbers this gym's photos 0, 1, 2… in the order given, which is every photo it has, each in the place given. The
  *  position rule is checked at commit, so two photos can swap places; the top's photo moves in last, after the one it
  *  replaces has moved out, since that rule is checked at once. */
-export async function setPhotoOrder(tx: TransactionSql, gymId: string, photos: readonly { id: string; place: GymPagePhotoPlace }[]): Promise<void> {
+export async function setPhotoOrder(tx: TransactionSql, gymId: string, photos: readonly { id: string; place: GymPagePhotoSpot }[]): Promise<void> {
   const ids = photos.map((p) => p.id);
-  const places = photos.map((p) => p.place);
+  const columns = photos.map((p) => columnsOf(p.place));
+  const places = columns.map((c) => c.place);
+  // A section's id as text, '' for none (an array of uuids with gaps in it is sent as text).
+  const sections = columns.map((c) => c.sectionId ?? "");
   const positions = photos.map((_, i) => i);
   for (const toMain of [false, true]) {
     await tx`
-      UPDATE gym_page_photos p SET position = o.position, place = o.place
-      FROM unnest(${ids}::uuid[], ${places}::text[], ${positions}::int[]) AS o(id, place, position)
+      UPDATE gym_page_photos p SET position = o.position, place = o.place, section_id = NULLIF(o.section, '')::uuid
+      FROM unnest(${ids}::uuid[], ${places}::text[], ${sections}::text[], ${positions}::int[]) AS o(id, place, section, position)
       WHERE p.gym_id = ${gymId} AND p.id = o.id AND (o.place = 'main') = ${toMain}`;
   }
+}
+
+// ── SECTIONS OF THE BUSINESS'S OWN (Q10) ──
+
+/** The business's own sections, oldest first; the page's list of parts says which are shown, and where. */
+export async function sectionsFor(sql: SqlOrTx, gymId: string): Promise<GymPageSection[]> {
+  const rows = await sql<GymPageSection[]>`
+    SELECT id, title, words FROM gym_page_sections WHERE gym_id = ${gymId} ORDER BY created_at, id`;
+  return rows.map((r) => ({ id: r.id, title: r.title, words: r.words }));
+}
+
+/** Writes these sections of this business, new ones in the order given, and answers how many were written: one whose id
+ *  is already another business's is never touched, and not counted. */
+export async function writeSections(tx: TransactionSql, gymId: string, sections: readonly GymPageSection[], at: Date): Promise<number> {
+  if (sections.length === 0) return 0;
+  const rows = await tx<{ id: string }[]>`
+    INSERT INTO gym_page_sections (id, gym_id, title, words, created_at, updated_at)
+    SELECT s.id, ${gymId}, s.title, s.words, ${at}::timestamptz + s.n * interval '1 microsecond', ${at}
+    FROM unnest(${sections.map((one) => one.id)}::uuid[], ${sections.map((one) => one.title)}::text[], ${sections.map((one) => one.words)}::text[])
+      WITH ORDINALITY AS s(id, title, words, n)
+    ORDER BY s.n
+    ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, words = EXCLUDED.words, updated_at = EXCLUDED.updated_at
+      WHERE gym_page_sections.gym_id = EXCLUDED.gym_id
+    RETURNING id`;
+  return rows.length;
+}
+
+/** Of these ids, the ones that are this business's sections. */
+export async function ownSectionIds(tx: TransactionSql, gymId: string, ids: readonly string[]): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const rows = await tx<{ id: string }[]>`SELECT id FROM gym_page_sections WHERE gym_id = ${gymId} AND id = ANY(${[...ids]}::uuid[])`;
+  return rows.map((r) => r.id);
+}
+
+/** Deletes these sections of this business with their photos, and answers the photos' store keys, for their files to go
+ *  after the commit. */
+export async function deleteSections(tx: TransactionSql, gymId: string, ids: readonly string[]): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const photos = await tx<{ storage_key: string }[]>`
+    DELETE FROM gym_page_photos WHERE gym_id = ${gymId} AND section_id = ANY(${[...ids]}::uuid[]) RETURNING storage_key`;
+  await tx`DELETE FROM gym_page_sections WHERE gym_id = ${gymId} AND id = ANY(${[...ids]}::uuid[])`;
+  return photos.map((r) => r.storage_key);
 }
 
 export interface ShownPageRow extends PageRow {

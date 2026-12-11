@@ -59,10 +59,16 @@ import {
   type GymPageOffer,
   type GymPageQuestion,
   type OwnWordsProblem,
-  GYM_PAGE_PHOTOS_PER_PLACE,
   GYM_PAGE_PHOTO_WORDS,
+  SECTION_WORDS,
+  isPhotoPlace,
+  isSectionPart,
   photoPlaceFullWords,
-  type GymPagePhotoPlace,
+  photosPerSpot,
+  sectionProblem,
+  tidySection,
+  type GymPagePhotoSpot,
+  type GymPageSection,
   type GymPageLogo,
   type GymPagePlacedPhoto,
   type GymPageStaffPhoto,
@@ -170,6 +176,7 @@ export async function getGymPage(deps: Pick<GymPageDeps, "sql">, userId: string,
   const saved = await repo.pageFor(deps.sql, gymId);
   const page = saved ?? repo.EMPTY_PAGE;
   const contact = await repo.contactOf(deps.sql, gymId);
+  const sections = await repo.sectionsFor(deps.sql, gymId);
   return {
     setUp: saved !== null,
     shown: page.shown,
@@ -182,11 +189,12 @@ export async function getGymPage(deps: Pick<GymPageDeps, "sql">, userId: string,
     slug: org.slug,
     mayChange: privileges.includes("org.manage"),
     memberships: await membershipChoices(deps.sql, gymId),
-    ...lookOf(page),
+    ...lookOf(page, sections),
     reach: withDetails(page.reach, contact),
     contact: staffContact(contact, org.country),
     links: shownLinks(page.links),
     ...ownWords(page.words),
+    sections,
   };
 }
 
@@ -311,18 +319,21 @@ function publicReach(page: repo.ShownPageRow): PublicGymReach {
 }
 
 /** The page's look, colour and parts; a look or colour the lists no longer have is the first page's, and a part they no
- *  longer have, or one named twice, is left out (Q3). */
-const lookOf = (page: { look: string; colour: string; parts: readonly string[] }): { look: GymPageLook; colour: GymPageColour; parts: GymPagePart[] } => ({
+ *  longer have, one named twice, or a section that is not one of the business's own (Q10) is left out (Q3). */
+const lookOf = (
+  page: { look: string; colour: string; parts: readonly string[] },
+  sections: readonly Pick<GymPageSection, "id">[],
+): { look: GymPageLook; colour: GymPageColour; parts: string[] } => ({
   look: gymPageLookSchema.catch(GYM_PAGE_DEFAULT_LOOK).parse(page.look),
   colour: gymPageColourSchema.catch(GYM_PAGE_DEFAULT_COLOUR).parse(page.colour),
-  parts: knownParts(page.parts),
+  parts: knownParts(page.parts, sections),
 });
 
-function knownParts(stored: readonly string[]): GymPagePart[] {
-  const parts: GymPagePart[] = [];
+function knownParts(stored: readonly string[], sections: readonly Pick<GymPageSection, "id">[]): string[] {
+  const parts: string[] = [];
   for (const one of stored) {
-    const read = gymPagePartSchema.safeParse(one);
-    if (read.success && !parts.includes(read.data)) parts.push(read.data);
+    const known = isSectionPart(one) ? sections.some((section) => section.id === one) : gymPagePartSchema.safeParse(one).success;
+    if (known && !parts.includes(one)) parts.push(one);
   }
   return parts;
 }
@@ -333,14 +344,32 @@ const shownPhotos = (rows: readonly repo.PhotoRow[]): GymPageStaffPhoto[] =>
 /** The photos as anybody sees them: the picture, its size and its place, nothing else. */
 const publicPhotos = (rows: readonly repo.PhotoRow[]): GymPagePlacedPhoto[] => rows.map((r) => ({ id: r.id, width: r.width, height: r.height, place: r.place }));
 
-/** Whether visitors see a photo in this place: the top's always, a part's only while the page shows that part (Q3). */
-export const placeShown = (place: GymPagePhotoPlace, parts: readonly GymPagePart[]): boolean => place === "main" || parts.includes(place);
+/** Whether visitors see a photo in this place: the top's always, a part's or a section's only while the page shows it (Q3,
+ *  Q10). */
+export const placeShown = (place: GymPagePhotoSpot, parts: readonly string[]): boolean => place === "main" || parts.includes(place);
+
+// ── SECTIONS OF THE BUSINESS'S OWN (Q10; spec Part 3 §16.11) ──
+//
+// The worst thing here: a section the business removed or hid still showing its words or photos to visitors, or one
+// business's photo put in another business's section. So a Save sends every section the business keeps, and one it left out
+// goes in the same transaction with its photos (their files after the commit); a hidden section is sent to nobody and its
+// photos are not served; and a photo names a section only of its own business, which the database holds too.
+
+/** The sections as they are kept: tidied, one without a title refused. */
+function keptSections(typed: readonly GymPageSection[]): GymPageSection[] {
+  for (const section of typed) {
+    if (sectionProblem(section) !== null) throw new OrgsError(400, "section_needs_title", SECTION_WORDS.needs_title);
+  }
+  return typed.map(tidySection);
+}
+
+const sectionsChanged = (): OrgsError => new OrgsError(409, "sections_changed", SECTION_WORDS.changed);
 
 /** The headline as it is kept: one line, its spaces tidied. */
 const tidyHeadline = (typed: string): string => typed.replace(/\s+/g, " ").trim().slice(0, GYM_PAGE_MAX_HEADLINE_CHARS);
 
 export async function setGymPage(
-  deps: Pick<GymPageDeps, "sql" | "now">,
+  deps: Pick<GymPageDeps, "sql" | "now" | "photos" | "log">,
   userId: string,
   gymId: string,
   body: SetGymPageRequest,
@@ -368,6 +397,8 @@ export async function setGymPage(
     questions: body.questions === undefined ? null : keptQuestions(body.questions),
     offer: body.offer === undefined || pastOffer !== null ? null : { set: keptOffer(body.offer, today) },
   };
+  // Likewise the sections (Q10): every one the business keeps, one left out removed with its photos.
+  const sections = body.sections === undefined ? null : keptSections(body.sections);
   const shownMemberships = body.shownMemberships ?? null;
   const saved = await deps.sql.begin(async (tx) => {
     // The gym's lock, as a Join's own check takes it: a line unticked here, Memberships hidden or the website taken offline
@@ -381,6 +412,11 @@ export async function setGymPage(
     }
     // Read under the lock Settings' own Save takes: a tick beside a detail Settings has not got is kept off.
     const details = await repo.contactOf(tx, gymId);
+    const own = await writeSections(tx, gymId, sections, deps.now());
+    // A section the list of parts names is one of the business's own; a section removed leaves the list too.
+    let parts = page.parts;
+    if (parts !== null && parts.some((part) => isSectionPart(part) && !own.ids.includes(part))) throw sectionsChanged();
+    if (parts === null && own.removed > 0) parts = ((await repo.pageFor(tx, gymId))?.parts ?? []).filter((part) => !isSectionPart(part) || own.ids.includes(part));
     let membershipsChanged = 0;
     if (shownMemberships !== null) {
       // Every line named is a live one of this gym's: one archived or added elsewhere since is refused, never guessed at.
@@ -388,7 +424,7 @@ export async function setGymPage(
       if (live.length !== shownMemberships.length) throw new OrgsError(409, "memberships_changed", GYM_PAGE_MEMBERSHIP_WORDS.changed);
       membershipsChanged = await repo.setShownOnPage(tx, gymId, shownMemberships);
     }
-    const written = await repo.writePage(tx, gymId, page.reach === null ? page : { ...page, reach: withDetails(page.reach, details) }, deps.now());
+    const written = await repo.writePage(tx, gymId, { ...page, parts, reach: page.reach === null ? null : withDetails(page.reach, details) }, deps.now());
     await insertAudit(tx, {
       actorUserId: userId,
       gymId,
@@ -405,17 +441,21 @@ export async function setGymPage(
         ...(page.highlights === null ? {} : { highlights: String(page.highlights.length) }),
         ...(page.questions === null ? {} : { questions: String(page.questions.length) }),
         ...(page.offer === null ? {} : { offer: page.offer.set === null ? "none" : `ends ${page.offer.set.ends}` }),
+        ...(sections === null ? {} : { sections: String(sections.length), sectionsRemoved: String(own.removed) }),
         ...(shownMemberships === null ? {} : { memberships: String(shownMemberships.length), membershipsChanged: String(membershipsChanged) }),
       },
     });
-    return { written, details };
+    return { written, details, files: own.files };
   });
+  // A removed section's photo files go after the commit, so the business's lock is not held across storage.
+  await removeFiles(deps, saved.files);
+  const kept = await repo.sectionsFor(deps.sql, gymId);
   return {
     shown: page.shown,
     headline: saved.written.headline,
     about: page.about,
     ownFacilities: page.ownFacilities,
-    ...lookOf(saved.written),
+    ...lookOf(saved.written, kept),
     reach: withDetails(saved.written.reach, saved.details),
     contact: staffContact(saved.details, org.country),
     links: shownLinks(saved.written.links),
@@ -427,7 +467,28 @@ export async function setGymPage(
     slug: org.slug,
     mayChange: true,
     memberships: await membershipChoices(deps.sql, gymId),
+    sections: kept,
   };
+}
+
+/** Under the business's lock: the sections become exactly those sent (null: as they are), one left out going with its
+ *  photos. Answers the business's section ids now, how many went, and their photos' files. */
+async function writeSections(
+  tx: TransactionSql,
+  gymId: string,
+  sections: readonly GymPageSection[] | null,
+  at: Date,
+): Promise<{ ids: string[]; removed: number; files: string[] }> {
+  const before = (await repo.sectionsFor(tx, gymId)).map((one) => one.id);
+  if (sections === null) return { ids: before, removed: 0, files: [] };
+  const ids = sections.map((one) => one.id);
+  const gone = before.filter((id) => !ids.includes(id));
+  const files = await repo.deleteSections(tx, gymId, gone);
+  // The photos left are numbered again from 0, so the next one added goes last.
+  if (files.length > 0) await repo.setPhotoOrder(tx, gymId, (await repo.photosFor(tx, gymId)).map((p) => ({ id: p.id, place: p.place })));
+  // An id that is another business's is never written: the whole Save is refused.
+  if ((await repo.writeSections(tx, gymId, sections, at)) !== sections.length) throw sectionsChanged();
+  return { ids, removed: gone.length, files };
 }
 
 // ── PHOTOS (20c-iv-b) ─────────────────────────────────────────────────────────
@@ -461,7 +522,7 @@ export async function addPhoto(
   gymId: string,
   bytes: Uint8Array,
   uploadKey: string,
-  place: GymPagePhotoPlace,
+  place: GymPagePhotoSpot,
   limit: Limit,
 ): Promise<GymPageStaffPhoto | null> {
   await requireWritablePrivilege(deps, gymId, userId, "org.manage");
@@ -474,9 +535,10 @@ export async function addPhoto(
     const problem = PHOTO_PROBLEM_STATUS[read.problem];
     throw new OrgsError(400, problem.code, problem.message);
   }
-  // A quick answer for a full place before the file is written; the count under the lock
-  // below is the one that decides.
-  if (isFull(await repo.photosFor(deps.sql, gymId), place)) throw placeFull(place);
+  // A quick answer for a full place, or a section that is not the business's, before the file is written; the count under
+  // the lock below is the one that decides.
+  const title = await spotTitle(deps.sql, gymId, place);
+  if (isFull(await repo.photosFor(deps.sql, gymId), place)) throw placeFull(place, title);
   const id = randomUUID();
   const key = photoKey(gymId, id, read.type);
   await deps.photos.put(key, read.bytes);
@@ -487,8 +549,9 @@ export async function addPhoto(
       // The same key sent twice at once: the second waits here and finds the first.
       const first = await repo.photoByUploadKey(tx, gymId, uploadKey);
       if (first !== null) return { photo: { id: first.id, width: first.width, height: first.height, place: first.place, uploadKey }, twin: true };
+      const named = await spotTitle(tx, gymId, place);
       const now = await repo.photosFor(tx, gymId);
-      if (isFull(now, place)) throw placeFull(place);
+      if (isFull(now, place)) throw placeFull(place, named);
       await repo.insertPhoto(
         tx,
         gymId,
@@ -508,10 +571,18 @@ export async function addPhoto(
   return saved.photo;
 }
 
-/** Whether this place already has every photo it shows. */
-const isFull = (photos: readonly repo.PhotoRow[], place: GymPagePhotoPlace): boolean =>
-  photos.filter((p) => p.place === place).length >= GYM_PAGE_PHOTOS_PER_PLACE[place];
-const placeFull = (place: GymPagePhotoPlace): OrgsError => new OrgsError(409, "photos_full", photoPlaceFullWords(place));
+/** Whether this place or section already has every photo it shows. */
+const isFull = (photos: readonly repo.PhotoRow[], place: GymPagePhotoSpot): boolean => photos.filter((p) => p.place === place).length >= photosPerSpot(place);
+const placeFull = (place: GymPagePhotoSpot, title: string | undefined): OrgsError => new OrgsError(409, "photos_full", photoPlaceFullWords(place, title));
+
+/** A section's title, for the words of a full one; a place has none. A section that is not this business's own (removed,
+ *  or never its) is refused. */
+async function spotTitle(sql: Sql | TransactionSql, gymId: string, place: GymPagePhotoSpot): Promise<string | undefined> {
+  if (isPhotoPlace(place)) return undefined;
+  const section = (await repo.sectionsFor(sql, gymId)).find((one) => one.id === place);
+  if (section === undefined) throw new OrgsError(404, "section_not_found", SECTION_WORDS.not_found);
+  return section.title;
+}
 
 export async function removePhoto(deps: GymPageDeps, userId: string, gymId: string, photoId: string, limit: Limit): Promise<GymPageStaffPhoto[] | null> {
   await requireWritablePrivilege(deps, gymId, userId, "org.manage");
@@ -539,7 +610,7 @@ export async function orderPhotos(
   deps: GymPageDeps,
   userId: string,
   gymId: string,
-  order: readonly { id: string; place: GymPagePhotoPlace }[],
+  order: readonly { id: string; place: GymPagePhotoSpot }[],
   limit: Limit,
 ): Promise<GymPageStaffPhoto[] | null> {
   await requireWritablePrivilege(deps, gymId, userId, "org.manage");
@@ -550,6 +621,9 @@ export async function orderPhotos(
     // Every photo named, and (the request's schema refuses an id twice) no other.
     const same = now.length === order.length && now.every((p) => order.some((o) => o.id === p.id));
     if (!same) throw new OrgsError(409, "photos_changed", GYM_PAGE_PHOTO_WORDS.changed);
+    // A photo moved into a section only of this business's own: one removed in the meantime, or another's, is refused.
+    const named = [...new Set(order.map((o) => o.place).filter((place) => !isPhotoPlace(place)))];
+    if ((await repo.ownSectionIds(tx, gymId, named)).length !== named.length) throw new OrgsError(409, "photos_changed", GYM_PAGE_PHOTO_WORDS.changed);
     await repo.setPhotoOrder(tx, gymId, order);
     await insertAudit(tx, { actorUserId: userId, gymId, action: "org.page_photos_ordered", targetType: "gym", targetId: gymId, meta: {} });
     return await repo.photosFor(tx, gymId);
@@ -583,7 +657,7 @@ export async function publicPhoto(deps: GymPageDeps, slug: string, photoId: stri
   if (page === null) throw notFound();
   // A hidden part's photos are not the page's to show (Q3): the top's always is.
   const photo = await repo.photoOf(deps.sql, page.gymId, photoId);
-  if (photo === null || !placeShown(photo.place, lookOf(page).parts)) throw notFound();
+  if (photo === null || !placeShown(photo.place, lookOf(page, isPhotoPlace(photo.place) ? [] : [{ id: photo.place }]).parts)) throw notFound();
   const file = await fileFor(deps, photo);
   if (file === null) throw notFound();
   return file;
@@ -696,7 +770,8 @@ export async function publicPage(deps: Pick<GymPageDeps, "sql" | "robotCheck" | 
   const today = dayInTz(deps.now(), page.timezone);
   // A part the business hid is not sent at all, with its photos, not only left out of the drawing (Q3). The main photo
   // is the top's, so it always stays; the opening hours give the top its "Open today" line.
-  const { look, colour, parts } = lookOf(page);
+  const sections = await repo.sectionsFor(deps.sql, page.gymId);
+  const { look, colour, parts } = lookOf(page, sections);
   const showing = (part: GymPagePart): boolean => parts.includes(part);
   const photos = publicPhotos(await repo.photosFor(deps.sql, page.gymId));
   const words = ownWords(page.words);
@@ -725,6 +800,8 @@ export async function publicPage(deps: Pick<GymPageDeps, "sql" | "robotCheck" | 
     questions: showing("faq") ? words.questions : [],
     // Through its last day in the business's own time zone, never after (Q9-b).
     offer: offerShows(words.offer, today) ? words.offer : null,
+    // A section hidden is not sent, words or photos (Q10).
+    sections: sections.filter((section) => parts.includes(section.id)),
   };
 }
 

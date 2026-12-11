@@ -18,7 +18,7 @@ import { createDiskPhotoStore } from "../src/modules/orgs/gymPage/photoStore.js"
 import { createMemoryRedis } from "../src/redis.js";
 import type { RobotCheck } from "../src/modules/orgs/gymPage/robotCheck.js";
 import {
-  GYM_PAGE_MAX_PHOTOS,
+  GYM_PAGE_MAX_PLACE_PHOTOS,
   GYM_PAGE_PHOTO_PLACES,
   GYM_PAGE_PHOTOS_PER_PLACE,
   photoPlaceFullWords,
@@ -424,7 +424,7 @@ d("photos on a gym's page (real Postgres, real disk)", () => {
     async () => {
       const owner = await makeUser("full-owner");
       const gym = await makeOrg(owner.cookies, "Full Gym");
-      expect(EVERY_PLACE).toHaveLength(GYM_PAGE_MAX_PHOTOS);
+      expect(EVERY_PLACE).toHaveLength(GYM_PAGE_MAX_PLACE_PHOTOS);
       // Every place full but About us's last.
       await fill(gym, owner.cookies, EVERY_PLACE.slice(0, 3));
       await fill(gym, owner.cookies, EVERY_PLACE.slice(4));
@@ -465,7 +465,7 @@ d("photos on a gym's page (real Postgres, real disk)", () => {
       // The database holds one top photo whatever writes it, and only the four places.
       await expect(sql`UPDATE gym_page_photos SET place = 'main' WHERE gym_id = ${gym.org.id}`).rejects.toThrow(/gym_page_photos_one_main/);
       await expect(sql`UPDATE gym_page_photos SET place = 'photos' WHERE gym_id = ${gym.org.id}`).rejects.toThrow(/gym_page_photos_place_check/);
-      expect(await stored(gym.org.id)).toHaveLength(GYM_PAGE_MAX_PHOTOS);
+      expect(await stored(gym.org.id)).toHaveLength(GYM_PAGE_MAX_PLACE_PHOTOS);
     },
     TIMEOUT_MS,
   );
@@ -514,7 +514,7 @@ d("photos on a gym's page (real Postgres, real disk)", () => {
       const tenthKey = randomUUID();
       const tenth = await post(photosUrl(gym.org.id), { contentBase64: PNG, uploadKey: tenthKey, place: "main" }, owner.cookies);
       expect(tenth.statusCode).toBe(201);
-      expect(await stored(gym.org.id)).toHaveLength(GYM_PAGE_MAX_PHOTOS);
+      expect(await stored(gym.org.id)).toHaveLength(GYM_PAGE_MAX_PLACE_PHOTOS);
       const putsBefore = puts;
       const replay = await post(photosUrl(gym.org.id), { contentBase64: PNG, uploadKey: tenthKey, place: "main" }, owner.cookies);
       expect(replay.statusCode, replay.body).toBe(201);
@@ -572,7 +572,7 @@ d("photos on a gym's page (real Postgres, real disk)", () => {
         const photos = (await stored(gym.org.id)).map((r) => ({ id: r.id, place: r.place })).reverse();
         expect((await put(`${photosUrl(gym.org.id)}/order`, { photos }, owner.cookies)).statusCode).toBe(200);
       }
-      expect(await stored(gym.org.id)).toHaveLength(GYM_PAGE_MAX_PHOTOS);
+      expect(await stored(gym.org.id)).toHaveLength(GYM_PAGE_MAX_PLACE_PHOTOS);
     },
     TIMEOUT_MS,
   );
