@@ -15,7 +15,9 @@
 //     coach says it; just short of it, counted, nothing marked, nothing said.
 import { describe, expect, it } from "vitest";
 import type { ExerciseCamera } from "@app/shared";
-import { proofVideos, readExercise, readMovement, replayTable, runMovement } from "../scripts/movementCheck.js";
+import { MATCH_LIMITS, MovementMatcher } from "../src/index.js";
+import { runOf } from "../scripts/measureCheck.js";
+import { proofVideos, readExercise, readMovement, replayTable, runMovement, withLeadIn } from "../scripts/movementCheck.js";
 import { REPLAYS } from "../scripts/replays.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
 import { asWritten, phoneTable } from "../scripts/phoneCounts.js";
@@ -138,13 +140,27 @@ describe("the elbows drifting forward, drawn on Kd's proper side-on curls (54m-i
   });
 
   it.each(["barbell_curl", "standing_ez_bar_curl", "seated_dumbbell_curl", "incline_dumbbell_curl"])(
-    "the worst thing: under %s, no other movement's video, as filmed, is told the words (nothing is told before a curl has counted)",
+    "the worst thing: under %s, no other movement's video, as filmed, is told the words, even with the set taken as having counted a curl already",
     (id) => {
       const own = readExercise(id, CURL);
       const others = VIDEOS.filter((v) => v.entry.movement !== CURL.name);
       expect(others.length).toBeGreaterThan(150);
-      const toldIt = others.flatMap((v) => runMovement(CURL, v.video, own).reps.flatMap((r) => (r.reason === ELBOWS || r.verdict === "refused" ? [`${v.video.label} ${String(r.start)}`] : [])));
-      expect(toldIt).toEqual([]);
+      // Taken as having counted (the matcher's `countedBefore`, as when the phone stands again in a counted set): the gate
+      // "a curl has counted" is open, so every rule the refusal reads is tried. As filmed with it shut, too.
+      const toldIn = (reps: readonly { reason: string | null; verdict: string; start: number }[], label: string): string[] =>
+        reps.flatMap((r) => (r.reason === ELBOWS || r.verdict === "refused" ? [`${label} ${String(r.start)}`] : []));
+      const opened = others.flatMap((v) => {
+        const { steady, measured } = runOf(withLeadIn(v.video));
+        const m = new MovementMatcher(CURL, MATCH_LIMITS, own, true);
+        const reps = steady.flatMap((body, i) => {
+          const at = measured[i];
+          const rep = at === undefined ? null : m.next(body, at).rep;
+          return rep === null ? [] : [rep];
+        });
+        return toldIn(reps, v.video.label);
+      });
+      expect(opened).toEqual([]);
+      expect(others.flatMap((v) => toldIn(runMovement(CURL, v.video, own).reps, v.video.label))).toEqual([]);
     },
   );
 

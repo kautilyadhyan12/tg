@@ -130,8 +130,9 @@ function reps(shape: (t: number) => Pose, until = 6000): Rep[] {
 }
 /** Every rep judged, with `exercise`'s checked mistakes; `turn`, how much of the hips' line the picture shows (side on,
  *  0.2: form.ts `SIDE_ON` is 0.57). */
-function curlsOf(shape: (t: number) => Pose, until = 6000, exercise: ExerciseCamera | null = null, turn = 0.2): RepResult[] {
+function curlsOf(shape: (t: number) => Pose, until = 6000, exercise: ExerciseCamera | null = null, turn: number | ((t: number) => number) = 0.2): RepResult[] {
   const m = new MovementMatcher(CURL, MATCH_LIMITS, exercise);
+  const turnAt = (t: number): number => (typeof turn === "number" ? turn : turn(t));
   const out: RepResult[] = [];
   const reading = (v: number | null): Reading => ({ flat: v, world: v, shown: v === null ? null : 1, off: v === null ? null : 0 });
   for (let n = 0; n * STEP <= until; n++) {
@@ -146,7 +147,7 @@ function curlsOf(shape: (t: number) => Pose, until = 6000, exercise: ExerciseCam
       ["right upper arm lean", reading(d.right.upper)],
       ["trunk lean", reading(d.trunk)],
       ["hips up the picture", reading(d.hips)],
-      ["hips apart", { flat: turn * 0.3, world: 0.3, shown: turn, off: 0 }],
+      ["hips apart", { flat: turnAt(t) * 0.3, world: 0.3, shown: turnAt(t), off: 0 }],
     ]);
     const readings = new Map<MeasureName, Reading>(MEASURE_LIST.map(({ name }) => [name, given.get(name) ?? reading(null)]));
     const points: (SteadyPoint | null)[] = Array.from({ length: 33 }, (_, i) => {
@@ -283,6 +284,22 @@ describe("the elbows drifting forward (54m-i-b): told only past the curl's own l
     expect(curlsOf(twoCurls(60), 9000, file, 0.9).map((r) => [r.verdict, r.reason])).toEqual([
       ["counted", null],
       ["other", null],
+    ]);
+  });
+
+  // Standing.formTurn: the standing's own turn is the one its lean is allowed for. Standing half turned (0.5), the upper arm's 10
+  // may truly be 11.5, so a curl read 52 from it may truly be 50.5: not past 51, nothing said. Taken at the rep's turn (0.2) it
+  // would read at least 51.8, and be told.
+  it("a second curl read 52 from a standing half turned (0.5), the curl itself side on (0.2): it may truly be inside the line, so another movement, no word", () => {
+    const halfTurnedStanding = (t: number): number => (upAt(t >= 4000 ? t - 4000 : t) === 0 ? 0.5 : 0.2);
+    expect(curlsOf(twoCurls(52), 9000, file, halfTurnedStanding).map((r) => [r.verdict, r.reason])).toEqual([
+      ["counted", null],
+      ["other", null],
+    ]);
+    // The same curl from a standing side on: told.
+    expect(curlsOf(twoCurls(52), 9000, file, 0.2).map((r) => [r.verdict, r.reason])).toEqual([
+      ["counted", null],
+      ["refused", ELBOWS],
     ]);
   });
 

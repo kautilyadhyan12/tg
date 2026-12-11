@@ -3953,7 +3953,8 @@ it counts with nothing said. The four files are version 2, and the Library's Bar
   inside the curl parts them, and only a swing past the curl's own line is called.
 - **Measured:** as filmed, every curl video under each of the eight files counts as before with nothing marked or said (on a side-on
   proper curl the elbows read fine: the barbell reference 14 and 9, the seated reference 25 and 42); no other movement's video is told
-  the words under any of the four files, as filmed, nor under any of the 18 replays with the barbell curl's (197 videos, 3,168 runs,
+  the words under any of the four files, as filmed, nor with the set taken as having counted a curl already (round one: the gate
+  "a curl has counted" open), nor under any of the 18 replays with the barbell curl's (197 videos, 3,168 runs,
   measured once); each reference under every replay that must hold and from a phone on the floor, and the phone's own readings of
   every curl video under each file, as before. Drawn on the curls after the first of five side-on proper sets (the barbell, EZ-bar,
   seated and incline references and Incline Dumbbell Biceps Curlcorrect5), each swung to read 53 is refused and told the words, and
