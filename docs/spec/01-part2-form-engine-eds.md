@@ -3765,8 +3765,83 @@ Romanian Deadlift2, half turned, is proven in its place). Judged: 20 sets of 19 
   Try the camera has the seven; the Library's Dumbbell Romanian Deadlift opens
   its camera file, and its page shows that file's seven mistakes, in its order (§13.3's one list).
 
+**As built, the good morning and the hip extension (54l-ii, 2026-12-10; `rulings/2026-12-10-54l-ii.md`).** Kd's Barbell Good
+Morning folder and his 45-Degree Hip Extension folder, two exercises on two movements of their own (`movements/good-morning.json`,
+`movements/hip-extension.json`), each a camera file of its research file's every mistake with its how-to (voice lines version 16,
+Kd's recording): the Barbell Good Morning (`exercises/barbell_good_morning.json`, 8: the research file's last mistake split in two)
+and the 45-Degree Hip Extension (`exercises/hip_extension_45_degree.json`, 14). **Two movements, measured first:** the hips fold
+in both, the knees nearly straight, the hands at the shoulders or the chest, but a good morning's shoulders sink 0.26 to 0.65 of
+a leg and a hip extension's 0.76 to 1.03, and a depth line low enough for the lighter good mornings merged the hip extension's
+reps whose top between them sits 0.1 of a leg lower than the first: so a movement each, in one job. **The videos:** 7, the 3
+good mornings kept before as every other movement's (54l's), and the 4 hip extensions measured; 5 people, 14 reps by eye from
+pictures three a second, drawn with the model's points (8 or 16 pictures, the one lifter followed in each, the right-hand whole
+man of the good morning filmed as two views side by side). The good morning's clip was made from Barbell Good Morning1, whose
+first picture is only the start of the bow, nearly standing: one rep. 45-Degree Hip Extension1 jumps to another take at 0.53 and
+6.40 s and is played between; the second begins under a play button and is played from 0.4 s. Three of the four hip extensions
+are one man, the third his wrong-form video (Kd: *"there is a wrong form video as well delibaretley"*).
+- **The good morning** is the shoulders' height falling (`drive.read` "either", as the deadlift's); standing ready, the
+  straighter knee within 20 degrees of straight, the trunk within 20 of upright and the hands at most half a leg below the
+  shoulders where seen (a bar across the upper back holds them level; a deadlift's or a swing's hang most of an arm below, so
+  neither is ever ready). Every line is set from a reason, not fitted, so leaving one of three people out moves none: depth 0.16
+  of a leg (the research file's lightest, the torso "just below 45 degrees from horizontal": 1 - cos 45 degrees of a trunk 0.56 to
+  0.65 of the leg), told "Go lower to count." from three quarters of it; "hips bend" at most 134 at the bottom, "knees stay
+  straight" at least 116 there, "hands stay high" at most 0.5 below the shoulders over the rep and "legs stay still" at most 75
+  degrees of the thighs' tilt, each about half way from Kd's people's furthest proper rep (111, 131, 0.22, 42 as filmed and 48 from
+  the floor) to the nearest other movement it keeps out (a press's dip 157, a squat's or a lunge's knees 101 across 147 reps, a
+  kettlebell swing's hands 0.70, a captain's chair straight-leg raise's thighs 105, which only a slowed replay brought in).
+- **The hip extension** is the trunk's lean turning down (`drive` "trunk lean", toward higher, "either"): on the bench the
+  heights need a foot in the picture and the wrong-form man's feet sit in its corner, so his video tilted 15 degrees lost its
+  height; and leaning back past straight only makes the lean smaller. Standing ready, the knees straight, the hips open within
+  30 degrees, the thighs on the pad 25 to 65 degrees from hanging (45 give or take 20; lying flat reads 80 or more) and the hands
+  at the chest. Depth 58 (the research file's "about 60-90 degrees of hip bend", the thighs held still so the trunk turns as far,
+  less the camera's room of 1), told "Go lower to count." from three quarters of it; "hips bend" at most 120 (the research file's
+  60 degrees), "legs stay still" at most 20 (about three times the most Kd's people's thighs moved, 7) and "hands stay high" at most 0.5.
+- **Tried and not kept, each measured:** one movement for both (above); the hips' angle as the rep (it reads the man facing the
+  phone fairly, but has no direction, so his leaning back past straight at the top read as the hips bending again and lost a
+  rep); the trunk's lean as the good morning's rep (from the front no rep began, as the deadlift found); the good morning's hips'
+  height kept up (from a phone on the floor his proper good mornings read the hips sinking 0.23 to 0.26, past its 0.21; the knees
+  alone keep every squat out); every line fitted from the people (with one of three or two left out, the depth, the hands and the
+  hips moved past the left-out man's own reps).
+- **One mistake checked, leaning back past a straight line at the top** (the hip extension's research file: "Stop when your body
+  is in a straight line ... Don't lean back past this"): the thighs' lean less the trunk's, side on, read **at the top**, a new
+  place to read a mistake: the rep's own top, the frames from where the rep before came back up (or the set began) to where
+  this one began, those within a quarter of the depth of their highest, the middle of them (`at` "top", the shared file format;
+  `topReading`, the form judge), since a rep's own frames end as soon as it is back up, a moment before the lean back. First
+  read from where the person last stood still: that standing, once a lean back was the highest, held for every later rep, so a
+  member who leant back once and then did as told was marked on every rep and told again (54l-ii's review, H1, measured on drawn
+  sets); and a top passed through, never held still, was never read (L1). Only frames in the start position: read from every
+  frame, a person standing beside the bench before getting on, the trunk upright, read higher than any top on it and was the
+  first rep's top (the re-check, H2); and a set's first rep reads only the frames within that quarter of the depth of where the
+  person stood ready, so the climb onto the bench, the thighs on the pad before the trunk came down to their line, is no top (the
+  second re-check, L5; first tried as only frames after the person first stood still, which lost the wrong-form video's first
+  top under three held replays). Kd's proper tops read -24 to +1.4 degrees, his wrong-form video 14.7 and 16.8 as filmed
+  (14.0 to 16.9 under the held replays); the line is at most 10, half way to that video (only two people's proper
+  tops set it, and a correction is never spoken in doubt; set from that very video, so it is no left-out proof of the line), and
+  the coach says "Stop when your body is in a straight line." once two reps running show it. A rep is judged on the top before
+  it, so a lean back is marked on the rep after it and the set's last top is never read. A video that shows a mistake (`MovementVideo.shows`) sets no line for it and
+  is never a good-form video for it (`formCheck.ts` `shownRows`).
+- **Measured:** every judged set counts by eye as filmed, with each person left out, under every replay that must hold (a
+  passer-by hides at most the rep it covers) and from a phone on the floor (shown), nothing marked and the coach saying only the
+  count on the proper ones (but the hip extension's reference, whose one rep a passer-by at its bottom hides, told "Keep your
+  whole body in view.", as any rep hidden from the camera is); the wrong-form video marked on every rep it counts and told once, as filmed and under every held
+  replay, each person left out (but a passer-by at the bottom of a rep, which leaves one rep and says nothing); every other
+  movement's video counts 0 under both and is told nothing, as filmed and under every held replay, with every set of numbers,
+  the other new movement's among them; and the good morning's and hip extension's videos count 0 under every other movement. The
+  phone's own reading of all 7 (the 4 new on Kd's phone, 152 s) counts, marks and says what the laptop's does under both. The
+  small model's gap (shown, the app does not use it) loses one rep under each. Both movements' sets stay inside the lock's room
+  (0.37 m and 1.20 times at most against 0.95 and 1.35) and are held inside it; the turn's number stays 50 with them (1,530 sets,
+  the furthest 31.2 degrees), so neither is held inside the turn.
+- **What the camera does not check** (each on its page, with why): the good morning's eight but its depth ("Cutting the range
+  short", the count's own rule): the back's shape, the head, the weight and the bar (no point for any), the knees' bend (Kd's
+  proper reps 131 to 168 degrees, past the research file's 10 to 20), leaning back at the top (the trunk's lean has no direction
+  standing, 54k-ii) and dropping too fast (no source gives a pace); the hip extension's thirteen others: the pad and the ankle
+  rollers, the back's and the shoulders' shape, the head and the neck, the weight, the breath, a hard knee lock (it reads as a
+  straight one), momentum, rushing and lowering too fast (Kd's people lower in 1.3 to 2.7 seconds, the research file asks 2 to 3).
+  So the camera counts the good morning only and coaches the hip extension's one. **Limits, in plain sight:** the hip extension's
+  numbers rest on two people, three of its videos one man; the leaning-back line on two people's proper tops. Try the camera has
+  the two; neither has a Library page yet.
 **As built, the curls (54m-i, 2026-12-10; `rulings/2026-12-10-54m-i.md`).** Kd's eight curl folders, eight exercises on one movement
-of their own (`movements/curl.json`), each a camera file of its research file's every mistake with its how-to (voice lines version 16,
+of their own (`movements/curl.json`), each a camera file of its research file's every mistake with its how-to (voice lines version 17,
 Kd's recording): the Barbell Curl (the Library's own), the Standing EZ-Bar Curl, the Seated Dumbbell Curl, the Incline Dumbbell Curl,
 the EZ-Bar Preacher Curl, the Dumbbell Preacher Curl, the Dumbbell Hammer Preacher Curl and the Cable Preacher Curl. Their references,
 each its clip's source: Barbell Biceps Curl.mp4, Standing EZ-Bar Biceps Curl2, Seated Dumbbell Biceps Curl correct and Incline Dumbbell
@@ -3933,7 +4008,7 @@ measurement, never read from this table.
 | 54k-iii | The lunge's; the step-up new | Kettlebell Forward Lunge (3) · Barbell Forward Lunge (2) · Dumbbell Reverse Lunge (2) · Dumbbell Step-Up (2) | 4 | 9 |
 | 54k-iv | The hip thrust's and the sit-up's (the calf raises made in 54h) | Barbell Hip Thrust (1) · dumbbell Hip Thrust (1) · decline sit up (2) | 3 | 4 |
 | 54l-i | The deadlift, new, and the Romanian deadlift with it (one movement, measured 2026-12-10) | Conventional Barbell Deadlift (2) · Sumo Barbell Deadlift (5) · Kettlebell Deadlift (3) · Barbell Rack Pull (2) · PVC Snatch-Grip Deadlift (2) · Barbell Romanian Deadlift (3) · Dumbbell Romanian Deadlift (4) | 7 | 21 |
-| 54l-ii | The good morning and the hip extension on a bench, new | Barbell Good Morning (3) · 45-Degree Hip Extension (4) | 2 | 7 |
+| 54l-ii | The good morning and the hip extension on a bench, new: two movements (measured 2026-12-10) | Barbell Good Morning (3) · 45-Degree Hip Extension (4) | 2 | 7 |
 | 54m-i | The curl, new: the elbow bends, the upper arm stays; tried as one movement standing, seated and at a preacher bench | Barbell Biceps Curl (2) · Standing EZ-Bar Biceps Curl (3) · Seated Dumbbell Biceps Curl (2) · Incline Dumbbell Biceps Curl (6) · EZ-Bar Preacher Curl (4) · Dumbbell Preacher Curl (2) · Dumbbell Hammer Preacher Curl (2) · Cable Preacher Curl (2) | 8 | 23 |
 | 54m-ii | The triceps extension, new | Dumbbell overhead Triceps Extension (3) · Incline Dumbbell Triceps Extension (4) · Lying EZ-Bar Triceps Extension (4) | 3 | 11 |
 | 54n-i | The bench press, new: lying, the arms press up | Flat Barbell Bench Press (1) · Incline Barbell Bench Press (1) · Incline Barbell Bench Press (with a suitable rack) (2) · Decline Barbell Bench Press (with a suitable rack) (3) · Decline Dumbbell Bench Press (3) · Close-Grip Kettlebell Floor Press (3) | 6 | 13 |

@@ -4,6 +4,7 @@ import barbellBackSquatCamera from "@app/movement/exercises/barbell_back_squat.j
 import barbellForwardLungeCamera from "@app/movement/exercises/barbell_forward_lunge.json";
 import barbellHipThrustCamera from "@app/movement/exercises/barbell_hip_thrust.json";
 import barbellFrontSquatCamera from "@app/movement/exercises/barbell_front_squat.json";
+import barbellGoodMorningCamera from "@app/movement/exercises/barbell_good_morning.json";
 import barbellOverheadPressCamera from "@app/movement/exercises/barbell_overhead_press.json";
 import barbellOverheadSquatCamera from "@app/movement/exercises/barbell_overhead_squat.json";
 import barbellRackPullCamera from "@app/movement/exercises/barbell_rack_pull.json";
@@ -21,6 +22,7 @@ import dumbbellRomanianDeadliftCamera from "@app/movement/exercises/dumbbell_rom
 import dumbbellShoulderPressCamera from "@app/movement/exercises/dumbbell_shoulder_press.json";
 import dumbbellStepUpCamera from "@app/movement/exercises/dumbbell_step_up.json";
 import ezBarPreacherCurlCamera from "@app/movement/exercises/ez_bar_preacher_curl.json";
+import hipExtensionCamera from "@app/movement/exercises/hip_extension_45_degree.json";
 import inclineDumbbellCurlCamera from "@app/movement/exercises/incline_dumbbell_curl.json";
 import kettlebellDeadliftCamera from "@app/movement/exercises/kettlebell_deadlift.json";
 import kettlebellForwardLungeCamera from "@app/movement/exercises/kettlebell_forward_lunge.json";
@@ -52,6 +54,8 @@ import calfRaise from "@app/movement/movements/calf-raise.json";
 import curl from "@app/movement/movements/curl.json";
 import deadlift from "@app/movement/movements/deadlift.json";
 import frontRaise from "@app/movement/movements/front-raise.json";
+import goodMorning from "@app/movement/movements/good-morning.json";
+import hipExtension from "@app/movement/movements/hip-extension.json";
 import hipThrust from "@app/movement/movements/hip-thrust.json";
 import lSit from "@app/movement/movements/l-sit.json";
 import lunge from "@app/movement/movements/lunge.json";
@@ -166,6 +170,11 @@ const rackPullWithCamera = withCamera(deadlift, barbellRackPullCamera);
 const pvcSnatchGripDeadliftWithCamera = withCamera(deadlift, pvcSnatchGripDeadliftCamera);
 const barbellRomanianDeadliftWithCamera = withCamera(deadlift, barbellRomanianDeadliftCamera);
 const dumbbellRomanianDeadliftWithCamera = withCamera(deadlift, dumbbellRomanianDeadliftCamera);
+// The good morning and the 45-degree hip extension (54l-ii), a movement each: standing with a bar across the upper back,
+// the shoulders sink as the hips bend; on a 45-degree bench, the trunk turns down from the thighs' line. The good morning
+// checks no mistake yet, so the camera counts it only; the hip extension checks one, leaning back at the top.
+const goodMorningWithCamera = withCamera(goodMorning, barbellGoodMorningCamera);
+const hipExtensionWithCamera = withCamera(hipExtension, hipExtensionCamera);
 
 // The curls (54m-i), a movement of their own read on each arm by itself: from the arm extended, the forearm rises as the elbow
 // bends, the upper arm staying where it is, and back down; standing, seated, on an incline bench or at a preacher bench, both
@@ -225,6 +234,8 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "pvc-snatch-grip-deadlift", name: "PVC Snatch-Grip Deadlift", ...pvcSnatchGripDeadliftWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "barbell-romanian-deadlift", name: "Barbell Romanian Deadlift", ...barbellRomanianDeadliftWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "dumbbell-romanian-deadlift", name: "Dumbbell Romanian Deadlift", ...dumbbellRomanianDeadliftWithCamera, libraryId: "dumbbell_romanian_deadlift", picture: null, measuredIn: "reps", target: 10 },
+  { key: "good-morning", name: "Barbell Good Morning", ...goodMorningWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "hip-extension", name: "45-Degree Hip Extension", ...hipExtensionWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "barbell-curl", name: "Barbell Curl", ...barbellCurlWithCamera, libraryId: "barbell_curl", picture: null, measuredIn: "reps", target: 10 },
   { key: "standing-ez-bar-curl", name: "Standing EZ-Bar Curl", ...standingEzBarCurlWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "seated-dumbbell-curl", name: "Seated Dumbbell Curl", ...seatedDumbbellCurlWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },

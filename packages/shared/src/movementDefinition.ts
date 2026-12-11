@@ -331,8 +331,10 @@ export const checkedMistakeSchema = z
     camera: z.literal("checked"),
     read: mistakeReadSchema,
     /** Read at the bottom of the rep (the middle of the frames nearest the deepest), on the way up from it (the most it
-     *  reaches there), or over the whole rep wherever the picture gives it (its furthest). */
-    at: z.enum(["bottom", "way up", "rep"]),
+     *  reaches there), over the whole rep wherever the picture gives it (its furthest), or at the rep's own top: the frames
+     *  from where the rep before came back up to where this one began, near their highest, the middle of them (54l-ii: a hip
+     *  extension leant back past a straight line at the top, where a rep's own frames end as soon as it is back up). */
+    at: z.enum(["bottom", "way up", "rep", "top"]),
     /** Where the picture shows it: "side", a lean, only in frames where the body stands side on to the phone (a lean
      *  forward from the front points at the phone, and the picture shows a knee moving sideways as if it moved
      *  forward); "front", a width across the body, wherever the picture shows the body's line from left to right. Either
@@ -363,7 +365,8 @@ export const checkedMistakeSchema = z
   .refine((m) => m.refused === undefined || !("words" in m.coach) || m.coach.words === m.refused.words, {
     message: "one phrase for one thing: a mistake's correction and the words of a rep it refuses are the same",
   })
-  .refine((m) => (m.against === "bottom") === (m.at === "way up"), { message: "a reading on the way up is taken against the bottom, and only it" });
+  .refine((m) => (m.against === "bottom") === (m.at === "way up"), { message: "a reading on the way up is taken against the bottom, and only it" })
+  .refine((m) => m.at !== "top" || m.against === "nothing", { message: "a reading at the top is the top's own, taken against nothing" });
 
 export const exerciseMistakeSchema = z.union([
   checkedMistakeSchema,

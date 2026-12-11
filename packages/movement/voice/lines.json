@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 16,
+  "version": 17,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -58,6 +58,9 @@
     { "id": "how_pvc_snatch_grip_deadlift", "when": "rule", "wordings": ["Wide grip, the pipe at your hip crease. Push your hips back and slide it down your thighs."] },
     { "id": "how_barbell_romanian_deadlift", "when": "rule", "wordings": ["Stand tall, knees soft. Push your hips back and slide the bar down your legs."] },
     { "id": "how_dumbbell_romanian_deadlift", "when": "rule", "wordings": ["Knees soft, weights against your thighs. Push your hips back and keep them close to your legs."] },
+    { "id": "how_good_morning", "when": "rule", "wordings": ["Bar across your upper back, knees soft. Push your hips back with a flat back, then stand tall."] },
+    { "id": "how_hip_extension", "when": "rule", "wordings": ["Pad just below your hips, arms crossed. Bend at the hips, then rise until your body is straight."] },
+    { "id": "straight_line_top", "when": "rule", "wordings": ["Stop when your body is in a straight line.", "Rise only until your body is straight."] },
     { "id": "how_barbell_curl", "when": "rule", "wordings": ["Elbows pinned to your sides. Curl the bar to your shoulders, then lower it slowly."] },
     { "id": "how_ez_bar_curl", "when": "rule", "wordings": ["Hold the angled grips, elbows at your sides. Curl to your upper chest and lower it slowly."] },
     { "id": "how_seated_dumbbell_curl", "when": "rule", "wordings": ["Sit tall, elbows close to your body. Curl the weights up, then lower them slowly."] },
