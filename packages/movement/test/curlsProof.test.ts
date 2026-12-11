@@ -137,6 +137,17 @@ describe("the elbows drifting forward, drawn on Kd's proper side-on curls (54m-i
     expect(said).toContain(ELBOWS);
   });
 
+  it.each(["barbell_curl", "standing_ez_bar_curl", "seated_dumbbell_curl", "incline_dumbbell_curl"])(
+    "the worst thing: under %s, no other movement's video, as filmed, is told the words (nothing is told before a curl has counted)",
+    (id) => {
+      const own = readExercise(id, CURL);
+      const others = VIDEOS.filter((v) => v.entry.movement !== CURL.name);
+      expect(others.length).toBeGreaterThan(150);
+      const toldIt = others.flatMap((v) => runMovement(CURL, v.video, own).reps.flatMap((r) => (r.reason === ELBOWS || r.verdict === "refused" ? [`${v.video.label} ${String(r.start)}`] : [])));
+      expect(toldIt).toEqual([]);
+    },
+  );
+
   it.each(SIDE_ON)("%s: each later curl swung to read 49 (short of 51) counts, nothing marked, nothing said", (label) => {
     const { reps, said } = drawnSet(label, 49, "counted");
     expect(reps.map((r) => [r.verdict, r.made, (r.reading ?? 0) > 47])).toEqual(reps.map(() => ["counted", [], true]));
