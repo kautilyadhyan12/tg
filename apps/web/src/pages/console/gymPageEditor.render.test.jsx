@@ -915,7 +915,10 @@ describe('sections of the business’s own (Q10)', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(SECTION_WORDS.changed);
     // Kids classes is gone from the website and its box closed; with nothing left of this window's own, nothing to save.
     await waitFor(() => expect(within(frame()).queryByRole('heading', { level: 2, name: 'Kids classes' })).toBeNull());
-    expect(screen.queryByRole('group', { name: 'Change kids classes' })).toBeNull();
+    // Its box closed: the panel is the whole website's again, never an empty box with no title.
+    expect(screen.queryByRole('group', { name: /^Change/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'All of your website' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add a section' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
     expect(api.setGymPage).toHaveBeenCalledTimes(1);
   });

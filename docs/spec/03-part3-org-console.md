@@ -7531,8 +7531,9 @@ menu bar gains a link to it.
   Each is a part like the others, moved, hidden and shown again the same way; one with no title holds Save, the bar
   naming it. Remove *its title* asks first, and on Save its words, photos and their files go: a Save names the sections
   it removes and those it adds, and one changed in another window since (added there and not sent, or removed there and
-  sent again) refuses the Save, "Your sections were changed somewhere else". Its photos stay in it (none is made the big
-  photo). Visitors see only the sections the parts name; the menu names the parts only where
+  sent again) refuses the Save, "Your sections were changed somewhere else, and now show those changes. Check them and
+  press Save again.": the builder lays this window's changes on the page as it now is, so Save pressed again does only
+  what this window did. Its photos stay in it (none is made the big photo). Visitors see only the sections the parts name; the menu names the parts only where
   their names fit on one line, worked out from the names' length, so a long title leaves the names out.
 - **Q11, coaches.** A photo, a name, a role and a few lines each, linked to one of the business's staff or typed
   for a coach with no account, shown only once a tick says the coach agreed to be on the page. Risky (a real
