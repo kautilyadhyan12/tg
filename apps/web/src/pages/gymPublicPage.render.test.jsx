@@ -818,3 +818,67 @@ describe('Why choose us, the special offer and the questions (Q9-b)', () => {
     expect(ids()).toEqual(['pg-about', 'pg-facilities', 'pg-contact']);
   });
 });
+
+describe('sections of the business’s own (Q10)', () => {
+  const KIDS = '11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const LADIES = '22222222-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const HIDDEN = '33333333-cccc-4ccc-8ccc-cccccccccccc';
+  const SECTIONS = [
+    { id: KIDS, title: 'Kids classes', words: 'Saturdays 9 till 11.\n\nAges 6 to 12.' },
+    { id: LADIES, title: 'Ladies hours', words: '' },
+    { id: HIDDEN, title: 'Hidden one', words: 'Not for visitors.' },
+  ];
+  const ids = () => [...document.querySelectorAll('section[id^="pg-"]')].map((s) => s.id);
+
+  it('the worst thing: a section is drawn only where the parts name it, with its own words and photos; one hidden is drawn nowhere, whatever else arrives', async () => {
+    // The server sends a hidden section to nobody; sent anyway, with a photo of it, it is still drawn nowhere.
+    const photos = placed([
+      [A, KIDS],
+      [B, HIDDEN],
+    ]);
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, parts: ['about', KIDS, 'facilities', LADIES], sections: SECTIONS, photos } } });
+    draw();
+    await screen.findByRole('heading', { level: 2, name: 'Kids classes' });
+    // Ladies hours has no words and no photo yet: not drawn, nor named in the menu.
+    expect(ids()).toEqual(['pg-about', `pg-${KIDS}`, 'pg-facilities', 'pg-contact']);
+    const kids = document.getElementById(`pg-${KIDS}`);
+    expect(within(kids).getByText(/^Saturdays 9 till 11\./).textContent).toBe('Saturdays 9 till 11.\n\nAges 6 to 12.');
+    expect(within(kids).getByRole('img', { name: 'Canal Street Gym, Kids classes photo 1 of 1' }).getAttribute('src')).toContain(A);
+    expect(within(kids).getByRole('list', { name: 'Kids classes photos' })).toBeTruthy();
+    expect(screen.queryByText(/Hidden one|Not for visitors|Ladies hours/)).toBeNull();
+    expect(screen.getAllByRole('img').map((img) => img.getAttribute('src')).some((src) => src.includes(B))).toBe(false);
+    const menu = screen.getByRole('navigation', { name: 'Canal Street Gym menu' });
+    expect(within(menu).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Canal Street Gym', '#pg-top'],
+      ['About us', '#pg-about'],
+      ['Kids classes', `#pg-${KIDS}`],
+      ['Facilities', '#pg-facilities'],
+      ['Get in touch', '#pg-contact'],
+    ]);
+    // A part the parts name that is not one of the business's sections is nothing.
+    cleanup();
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, parts: ['about', HIDDEN], sections: [] } } });
+    draw();
+    await screen.findByText('Friendly gym by the canal.');
+    expect(ids()).toEqual(['pg-about', 'pg-contact']);
+  });
+
+  it('the menu names the parts only where they fit: a long title of a section leaves the names out, on any screen', async () => {
+    const long = { id: KIDS, title: 'Saturday morning gymnastics for children', words: 'Ages 6 to 12.' };
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, parts: ['about', KIDS, 'facilities'], sections: [{ ...long, title: 'Kids classes' }] } } });
+    draw();
+    const menu = await screen.findByRole('navigation', { name: 'Canal Street Gym menu' });
+    expect(menu.querySelector('.pg-nav-links').dataset.fit).toBe('wide');
+    cleanup();
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, parts: ['about', KIDS, LADIES, 'facilities'], sections: [long, { id: LADIES, title: 'Ladies hours', words: 'Ten till twelve.' }] } } });
+    draw();
+    const longMenu = await screen.findByRole('navigation', { name: 'Canal Street Gym menu' });
+    expect(longMenu.querySelector('.pg-nav-links').dataset.fit).toBe('wider');
+    cleanup();
+    const more = [long, { id: LADIES, title: 'Women-only hours every weekday morning', words: 'Ten till twelve.' }];
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, parts: ['about', KIDS, LADIES, 'facilities'], sections: more } } });
+    draw();
+    const full = await screen.findByRole('navigation', { name: 'Canal Street Gym menu' });
+    expect(full.querySelector('.pg-nav-links').dataset.fit).toBe('none');
+  });
+});

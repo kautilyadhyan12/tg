@@ -15,7 +15,7 @@ import {
 } from '@app/shared';
 import { orgService, errorCode, errorStatus, errorText, gymLogoUrl, gymPhotoUrl } from '../api/orgsApi';
 import { EMPTY_ENQUIRY, PUBLIC_PAGE_INK, dayWords, enquiryBody, enquiryProblem, facilityLines, hoursView, offerEndsWords, pageLinkList } from './gymPublicView';
-import { lookOf, pageColours, pageParts, robotCheckTheme } from './gymPageLooks';
+import { lookOf, menuFit, pageColours, pageParts, robotCheckTheme } from './gymPageLooks';
 import { useRobotCheck } from './useRobotCheck';
 import PhotoViewer from '../components/common/PhotoViewer';
 import './gymPage.css';
@@ -372,7 +372,10 @@ const EMPTY_PART = {
   facilities: 'No facilities ticked. Visitors don’t see this part until you tick one or add a photo.',
   faq: 'No questions yet. Visitors don’t see this part until you add one.',
   hours: 'There are no opening hours to show here.',
+  section: 'Nothing written yet. Visitors don’t see this section until you write something or add a photo.',
 };
+/** A section of the business's own with no title yet, in Your website only: Save waits for one. */
+const UNTITLED_SECTION = 'Your section';
 
 
 /** Your website's place for the offer while visitors see none: no offer, one with no title yet, or one that has ended. */
@@ -496,6 +499,9 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
   const placed = (place) => photos.filter((photo) => photo.place === place);
   const highlights = shows.includes('highlights') ? (page.highlights ?? []) : [];
   const questions = shows.includes('faq') ? (page.questions ?? []) : [];
+  // The business's own sections (Q10), by id: each a part of the page with its title, words and photos.
+  const own = new Map((page.sections ?? []).filter((one) => shows.includes(one.id)).map((one) => [one.id, one]));
+  const titleOf = (part) => (own.has(part) ? own.get(part).title || UNTITLED_SECTION : PART_TITLES[part]);
   const has = {
     about: hasAbout || placed('about').length > 0,
     highlights: highlights.length > 0,
@@ -503,13 +509,14 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
     facilities: facilities.length > 0 || placed('facilities').length > 0,
     faq: questions.length > 0,
     hours: hasWeek,
+    ...Object.fromEntries([...own.values()].map((one) => [one.id, one.words !== '' || placed(one.id).length > 0])),
   };
   /** A part's own photos, one to three across. */
   const pictures = (place) => {
     const list = placed(place);
     if (list.length === 0) return null;
     return (
-      <ul className="pg-pics" data-count={list.length} aria-label={`${GYM_PAGE_PHOTO_PLACE_WORDS[place]} photos`}>
+      <ul className="pg-pics" data-count={list.length} aria-label={`${GYM_PAGE_PHOTO_PLACE_WORDS[place] ?? titleOf(place)} photos`}>
         {list.map((photo) => (
           <li key={photo.key}>
             <button type="button" onClick={() => setViewing(viewable.indexOf(photo))} aria-label={`Open ${photo.alt} full size`}>
@@ -528,13 +535,14 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
   const menu = [
     ...shows
       .filter((part) => has[part])
-      .map((part) => [`pg-${part}`, PART_TITLES[part]]),
+      .map((part) => [`pg-${part}`, titleOf(part)]),
     ...(offer !== null ? [['pg-contact', 'Get in touch']] : []),
   ];
+  const fit = menuFit(menu.map(([, words]) => words));
   const empty = (part) => (
     <section id={`pg-${part}`} className="pg-sec">
-      <h2 className="pg-h2">{PART_TITLES[part]}</h2>
-      <p className="pg-text">{EMPTY_PART[part]}</p>
+      <h2 className="pg-h2">{titleOf(part)}</h2>
+      <p className="pg-text">{EMPTY_PART[own.has(part) ? 'section' : part]}</p>
     </section>
   );
   const sections = {
@@ -594,6 +602,18 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
         {pictures('facilities')}
       </section>
     ) : null,
+    ...Object.fromEntries(
+      [...own.values()].map((one) => [
+        one.id,
+        has[one.id] ? (
+          <section id={`pg-${one.id}`} className="pg-sec pg-own">
+            <h2 className="pg-h2">{titleOf(one.id)}</h2>
+            {one.words !== '' ? <p className="pg-text">{one.words}</p> : null}
+            {pictures(one.id)}
+          </section>
+        ) : null,
+      ]),
+    ),
     hours: hasWeek ? (
       <section id="pg-hours" className="pg-sec">
         <h2 className="pg-h2">Opening hours</h2>
@@ -690,7 +710,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
             <Jump to="pg-top" className="pg-nav-logo">
               {logoSrc !== null ? <img src={logoSrc} alt={`${page.name} logo`} className="object-contain" /> : <span className="pg-nav-name">{page.name}</span>}
             </Jump>
-            <div className="pg-nav-links" data-count={menu.length}>
+            <div className="pg-nav-links" data-count={menu.length} data-fit={fit}>
               {menu.map(([to, words]) => (
                 <Jump key={to} to={to}>
                   {words}
@@ -845,7 +865,8 @@ export default function GymPublicPage() {
 
   const photos = page.photos.map((photo) => {
     const same = page.photos.filter((p) => p.place === photo.place);
-    const alt = photo.place === 'main' ? page.name : `${page.name}, ${GYM_PAGE_PHOTO_PLACE_WORDS[photo.place]} photo ${same.indexOf(photo) + 1} of ${same.length}`;
+    const where = GYM_PAGE_PHOTO_PLACE_WORDS[photo.place] ?? (page.sections ?? []).find((one) => one.id === photo.place)?.title ?? '';
+    const alt = photo.place === 'main' ? page.name : `${page.name}, ${where} photo ${same.indexOf(photo) + 1} of ${same.length}`;
     return { key: photo.id, place: photo.place, src: gymPhotoUrl({ slug, photoId: photo.id }), alt };
   });
   return <GymPageView page={page} photos={photos} logoSrc={page.logo ? gymLogoUrl({ slug, logoId: page.logo.id }) : null} send={send} />;

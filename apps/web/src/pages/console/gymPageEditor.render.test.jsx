@@ -68,6 +68,8 @@ const line = (typeId, name, over = {}) => ({ typeId, name, description: null, as
 const HOURS = { mode: 'open_24h', timezone: 'Europe/London', clockFormat: '24h', week: [], savedWeek: [], closures: [] };
 /** What a Save of an unpublished website says, and of a live one. */
 const SAVED_OFF = 'Saved. Your website is not published yet.';
+/** A section's id as the browser makes it. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const SAVED_ON = 'Saved. Your website is live.';
 const LEAVE_LINE = 'Your changes to your website are not saved. If you leave now, they will be lost.';
 
@@ -336,7 +338,7 @@ describe('how people reach you (Q9-a): nothing shown until it is ticked, and a l
     await screen.findByRole('button', { name: 'Start' });
     press('Start');
     while (heading() !== 'How people reach you') press('Skip');
-    expect(screen.getByText('Question 10 of 11')).toBeTruthy();
+    expect(screen.getByText('Question 11 of 12')).toBeTruthy();
     const asked = within(screen.getByTestId('page-setup'));
     expect([asked.getByLabelText('Address').value, asked.getByLabelText('Phone').value, asked.getByLabelText('Email').value]).toEqual([CONTACT.address, CONTACT.phone, CONTACT.email]);
     expect(shows().map((box) => box.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false']);
@@ -479,7 +481,7 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
   const next = () => press('Next');
   const pickIn = (label, ...names) => fireEvent.change(screen.getByLabelText(label), { target: { files: names.map((name) => new File(['x'], name, { type: 'image/jpeg' })) } });
 
-  it('eleven questions, one at a time, each skippable; the website is shown at the end and nothing is sent until Publish', async () => {
+  it('twelve questions, one at a time, each skippable; the website is shown at the end and nothing is sent until Publish', async () => {
     // After Publish the server has it live, and its photos.
     api.getGymPage.mockResolvedValueOnce({ data: { page: NEW_PAGE } }).mockResolvedValue({ data: { page: { ...NEW_PAGE, setUp: true, shown: true } } });
     api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...NEW_PAGE, ...body, setUp: true } } }));
@@ -489,7 +491,7 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     press('Start');
 
     // 1. The headline: the business's own kind's first idea is in the box, its town filled in.
-    expect(screen.getByText('Question 1 of 11')).toBeTruthy();
+    expect(screen.getByText('Question 1 of 12')).toBeTruthy();
     expect(heading()).toBe('Your headline');
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     expect(screen.getByLabelText('Headline').value).toBe('A fully equipped gym in Leeds');
@@ -565,11 +567,30 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     expect(heading()).toBe('FAQ');
     press('Skip');
 
-    // 10. How people reach you: nothing ticked, nothing typed; Next.
+    // 10. Sections of your own (Q10): one with no title holds Next and is removed, asked first; one added from an idea, with
+    // its words and a photo of it, is drawn on the website at once.
+    expect(heading()).toBe('Sections of your own');
+    press('Add a section');
+    expect(screen.getByText('Give this section a title, or remove it.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Next' }).disabled).toBe(true);
+    press('Remove this section');
+    expect(screen.getByText('Its words and photos come off your website when you save.')).toBeTruthy();
+    press('Remove section');
+    expect(screen.getByRole('button', { name: 'Next' }).disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Kids classes' }));
+    expect(screen.getByRole('button', { name: 'Kids classes' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.change(screen.getByLabelText('What Kids classes says'), { target: { value: 'Saturdays, ages 6 to 12.' } });
+    pickIn('Choose photos for Kids classes', 'kids.jpg');
+    await waitFor(() => expect(within(frame()).getByRole('img', { name: 'Kids classes, photo 1 of 1' })).toBeTruthy());
+    expect(within(frame()).getByRole('heading', { level: 2, name: 'Kids classes' })).toBeTruthy();
+    expect(within(frame()).getByText('Saturdays, ages 6 to 12.')).toBeTruthy();
+    next();
+
+    // 11. How people reach you: nothing ticked, nothing typed; Next.
     expect(heading()).toBe('How people reach you');
     next();
 
-    // 11. The look.
+    // 12. The look.
     expect(heading()).toBe('Pick a look');
     fireEvent.click(within(screen.getByTestId('page-setup')).getByRole('radio', { name: /^Bold/ }));
     expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
@@ -605,12 +626,19 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
         { title: 'Extended access', line: 'Open 5am to 11pm, every day' },
       ],
       offer: { title: 'No joining fee this month', line: '', ends: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
+      // The section, sent before its photo, placed where Add section stands: above Opening hours, which end the page.
+      sections: [{ id: expect.stringMatching(UUID), title: 'Kids classes', words: 'Saturdays, ages 6 to 12.' }],
+      parts: ['about', 'highlights', 'memberships', 'facilities', 'faq', expect.stringMatching(UUID), 'hours'],
     });
-    // Each photo sent once, to its own place.
+    const kids = api.setGymPage.mock.calls[0][1].sections[0].id;
+    expect(api.setGymPage.mock.calls[0][1].parts[5]).toBe(kids);
+    // Each photo sent once, to its own place, the section's to the section's own id.
     expect(api.addGymPagePhoto.mock.calls.map((call) => [call[1], call[3]])).toEqual([
       ['b64-floor.jpg', 'main'],
       ['b64-showers.jpg', 'facilities'],
+      ['b64-kids.jpg', kids],
     ]);
+    expect(api.addGymPagePhoto.mock.invocationCallOrder[2]).toBeGreaterThan(api.setGymPage.mock.invocationCallOrder[0]);
   });
 
   it('Skip the questions goes straight to the website, with nothing on it the business did not choose, and nothing to lose by leaving', async () => {
@@ -645,12 +673,20 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     drawPage();
     await screen.findByRole('button', { name: 'Start' });
     press('Start');
-    for (let i = 0; i < 11; i += 1) {
+    for (let i = 0; i < 12; i += 1) {
       if (heading() === 'Your headline') expect(screen.getByLabelText('Headline').value).toBe('A fully equipped gym in Leeds');
       if (heading() === 'Your memberships') expect(tick('Gold Monthly').getAttribute('aria-checked')).toBe('true');
+      // A section added, with a photo of it, then skipped: neither is kept (Q10).
+      if (heading() === 'Sections of your own') {
+        press('Kids classes');
+        pickIn('Choose photos for Kids classes', 'kids.jpg');
+        await waitFor(() => expect(within(frame()).getByRole('img', { name: 'Kids classes, photo 1 of 1' })).toBeTruthy());
+      }
       press('Skip');
     }
     expect(heading()).toBe('Here is your website');
+    expect(within(frame()).queryByText('Kids classes')).toBeNull();
+    expect(within(frame()).queryByRole('img', { name: /Kids classes/ })).toBeNull();
     expect(within(frame()).queryByText(/fully equipped gym|well-equipped training environment/)).toBeNull();
     expect(within(frame()).queryAllByTestId('page-membership')).toHaveLength(0);
     press('Publish');
@@ -665,7 +701,7 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     expect(screen.queryByTestId('page-setup')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
     press('Answer the questions again');
-    expect(screen.getByText('Question 1 of 11')).toBeTruthy();
+    expect(screen.getByText('Question 1 of 12')).toBeTruthy();
     cleanup();
     api.getGymPage.mockResolvedValue({ data: { page: { ...NEW_PAGE, mayChange: false } } });
     drawPage({ privileges: ['members.confirm'] });
@@ -808,6 +844,118 @@ describe('the parts of the website that are not sections', () => {
     fireEvent.click(within(join).getByRole('button', { name: 'Join' }));
     expect(within(join).getByText('This is a preview, so nothing was sent.')).toBeTruthy();
     expect(api.setGymPage).not.toHaveBeenCalled();
+  });
+});
+
+describe('sections of the business’s own (Q10)', () => {
+  const KIDS = 'aaaaaaaa-1111-4aaa-8aaa-aaaaaaaaaaaa';
+  const LADIES = 'bbbbbbbb-2222-4bbb-8bbb-bbbbbbbbbbbb';
+  const KIDS_PHOTO = 'cccccccc-3333-4ccc-8ccc-cccccccccccc';
+  const SAVED = {
+    ...PAGE,
+    shown: true,
+    sections: [
+      { id: KIDS, title: 'Kids classes', words: 'Saturdays, ages 6 to 12.' },
+      { id: LADIES, title: 'Ladies hours', words: 'Weekdays 10 till 12.' },
+    ],
+    // Ladies hours is hidden.
+    parts: ['about', KIDS, 'memberships', 'facilities', 'hours'],
+    photos: [{ id: KIDS_PHOTO, width: 800, height: 600, place: KIDS, uploadKey: 'dddddddd-4444-4ddd-8ddd-dddddddddddd' }],
+  };
+
+  it('the worst thing: a section removed goes from the website with its photo on Save, asked first; a hidden one is drawn nowhere', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: SAVED } });
+    api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...SAVED, ...body, photos: [] } } }));
+    drawPage();
+    await screen.findByTestId('page-frame');
+    // Kids classes is drawn with its words and photo, in its place; Ladies hours, hidden, nowhere on the website.
+    expect(drawnParts()).toEqual(['offer', 'top', 'about', KIDS, 'memberships', 'facilities', 'hours', 'contact']);
+    expect(within(frame()).getByRole('heading', { level: 2, name: 'Kids classes' })).toBeTruthy();
+    expect(within(frame()).getByRole('img', { name: 'Kids classes, photo 1 of 1' })).toBeTruthy();
+    expect(within(frame()).queryByText(/Ladies hours|Weekdays 10 till 12/)).toBeNull();
+    // It is listed under Hidden parts by its title.
+    expect(screen.getByRole('button', { name: 'Show Ladies hours' })).toBeTruthy();
+
+    // Pressed, Kids classes opens its own box; Remove asks first, and Keep it keeps it.
+    fireEvent.click(within(frame()).getByRole('button', { name: 'Change kids classes' }));
+    const box = screen.getByRole('group', { name: 'Change kids classes' });
+    expect(within(box).getByLabelText('Title of Kids classes').value).toBe('Kids classes');
+    expect(within(box).getByRole('button', { name: 'Move up' })).toBeTruthy();
+    // Its photos stay in it: none is made the big photo at the top (Q10).
+    expect(within(box).getByRole('button', { name: 'Remove photo 1' })).toBeTruthy();
+    expect(within(box).queryByRole('button', { name: /the big photo at the top/ })).toBeNull();
+    fireEvent.click(within(box).getByRole('button', { name: 'Remove Kids classes' }));
+    expect(screen.getByText('Remove Kids classes?')).toBeTruthy();
+    press('Keep it');
+    expect(within(frame()).getByRole('heading', { level: 2, name: 'Kids classes' })).toBeTruthy();
+    fireEvent.click(within(box).getByRole('button', { name: 'Remove Kids classes' }));
+    press('Remove section');
+    // The box closes, and the section and its photo are off the website at once; nothing is sent until Save.
+    expect(screen.queryByRole('group', { name: 'Change kids classes' })).toBeNull();
+    expect(within(frame()).queryByText(/Kids classes|Saturdays, ages 6 to 12/)).toBeNull();
+    expect(within(frame()).queryByRole('img', { name: /Kids classes/ })).toBeNull();
+    expect(api.setGymPage).not.toHaveBeenCalled();
+
+    // The server, read again after Save: the section and its photo gone.
+    api.getGymPage.mockResolvedValue({ data: { page: { ...SAVED, sections: [SAVED.sections[1]], parts: ['about', 'memberships', 'facilities', 'hours'], photos: [] } } });
+    press('Save changes');
+    await screen.findByText(SAVED_ON);
+    // Every section kept is sent, so the one left out is removed with its photo; the parts no longer name it.
+    expect(api.setGymPage.mock.calls[0][1]).toMatchObject({
+      sections: [{ id: LADIES, title: 'Ladies hours', words: 'Weekdays 10 till 12.' }],
+      parts: ['about', 'memberships', 'facilities', 'hours'],
+    });
+    // The server removes the section's photo with it, in the same save: it is not asked to again.
+    expect(api.removeGymPagePhoto).not.toHaveBeenCalled();
+    expect(api.addGymPagePhoto).not.toHaveBeenCalled();
+    expect(api.orderGymPagePhotos).not.toHaveBeenCalled();
+    expect(screen.queryByText(/couldn.t save/)).toBeNull();
+    expect(within(frame()).queryByText(/Kids classes/)).toBeNull();
+  });
+
+  it('Add a section opens its own box; Save waits for its title, the bar naming it; shown again from Hidden parts it goes where Add section stands', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: SAVED } });
+    api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...SAVED, ...body } } }));
+    drawPage();
+    await screen.findByTestId('page-frame');
+    expect(screen.getByText('2 of 6 sections of your own')).toBeTruthy();
+    press('Add a section');
+    const box = screen.getByRole('group', { name: 'Change new section' });
+    expect(within(box).getByLabelText('Title of the new section').value).toBe('');
+    // Drawn on the website at once, above Opening hours, as Your section until it has a title.
+    expect(drawnParts().at(-3)).toMatch(UUID);
+    expect(within(frame()).getByRole('heading', { level: 2, name: 'Your section' })).toBeTruthy();
+    expect(within(box).getByText('Give this section a title, or remove it.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save changes' }).disabled).toBe(true);
+    fireEvent.click(within(box).getByRole('button', { name: 'All of your website' }));
+    expect(screen.getByText('Your website can’t be saved until a box in New section is fixed.')).toBeTruthy();
+    press('Open New section');
+    const again = screen.getByRole('group', { name: 'Change new section' });
+    fireEvent.change(within(again).getByLabelText('Title of the new section'), { target: { value: '  Personal   training ' } });
+    fireEvent.change(within(again).getByLabelText('What Personal training says'), { target: { value: 'One to one.\n\n\n\nBook at the desk.' } });
+    expect(within(frame()).getByRole('heading', { level: 2, name: 'Personal training' })).toBeTruthy();
+    fireEvent.click(within(again).getByRole('button', { name: 'Done' }));
+    // Ladies hours shown again: it goes where Add section stands too.
+    press('Show Ladies hours');
+    press('Save changes');
+    await screen.findByText(SAVED_ON);
+    const sent = api.setGymPage.mock.calls[0][1];
+    const added = sent.sections[2]?.id;
+    expect(added).toMatch(UUID);
+    expect(sent.sections).toEqual([...SAVED.sections, { id: added, title: 'Personal training', words: 'One to one.\n\nBook at the desk.' }]);
+    expect(sent.parts).toEqual(['about', KIDS, 'memberships', 'facilities', added, LADIES, 'hours']);
+  });
+
+  it('a seventh cannot be added; the ideas are titles for the business’s kind, one added once', async () => {
+    const six = Array.from({ length: 6 }, (_, i) => ({ id: `eeeeeeee-000${i}-4eee-8eee-eeeeeeeeeeee`, title: `Section ${i + 1}`, words: '' }));
+    api.getGymPage.mockResolvedValue({ data: { page: { ...SAVED, sections: six, parts: ['about', ...six.map((one) => one.id)], photos: [] } } });
+    drawPage();
+    await screen.findByTestId('page-frame');
+    expect(screen.getByRole('button', { name: 'Add a section' }).disabled).toBe(true);
+    expect(screen.getByText('Your website shows up to 6 sections of your own. Remove one to add another.')).toBeTruthy();
+    const ideas = screen.getByRole('group', { name: 'Section ideas' });
+    expect(within(ideas).getAllByRole('button').map((b) => b.textContent)).toEqual(['Personal training', 'Group classes', 'Kids classes', 'Women-only hours', 'Corporate memberships']);
+    for (const b of within(ideas).getAllByRole('button')) expect(b.disabled).toBe(true);
   });
 });
 

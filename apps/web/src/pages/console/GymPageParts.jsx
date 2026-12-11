@@ -21,8 +21,13 @@ import {
   GYM_PAGE_MAX_HEADLINE_CHARS,
   GYM_PAGE_MAX_OWN_FACILITY_CHARS,
   GYM_PAGE_PHOTO_PLACE_WORDS,
-  GYM_PAGE_PHOTOS_PER_PLACE,
+  GYM_PAGE_MAX_SECTIONS,
+  GYM_PAGE_SECTION_TITLE_CHARS,
+  GYM_PAGE_SECTION_WORDS_CHARS,
+  oneLine,
+  photosPerSpot,
 } from '@app/shared';
+import { Question } from '../../components/console/ConsoleBoxes';
 import PhotoViewer from '../../components/common/PhotoViewer';
 import DatePick from '../../components/console/DatePick';
 import PlaceLink from '../../components/console/PlaceLink';
@@ -35,13 +40,16 @@ import {
   addFacility,
   addHighlight,
   addQuestion,
+  addSection,
   editContact,
+  editSection,
   editHighlight,
   editLink,
   editOffer,
   editQuestion,
   hasHighlight,
   hasQuestion,
+  hasSection,
   keepSavedLogo,
   makeTopPhoto,
   moveItem,
@@ -54,7 +62,9 @@ import {
   removeOwnFacility,
   removePhoto,
   removeQuestion,
+  removeSection,
   roomIn,
+  sectionOf,
   startOffer,
   toggleFacility,
   toggleMembership,
@@ -287,14 +297,16 @@ export function AboutControls({ g, off, ideas = [] }) {
 
 /** One place's photos (Q3; Kd, 2026-12-09: "photos for a relevant section ... 2 3 photo for each section"): the big one at
  *  the top, or a part's own three, each to move, remove, or (a part's) make the big one; every one optional. */
-export function PhotoControls({ g, off, mayChange, place }) {
+export function PhotoControls({ g, off, mayChange, place, title = null }) {
   const pickerRef = useRef(null);
   const [viewing, setViewing] = useState(null);
   const { draft } = g;
   const mine = photosIn(draft, place);
-  const most = GYM_PAGE_PHOTOS_PER_PLACE[place];
+  const most = photosPerSpot(place);
   const top = place === 'main';
-  const where = GYM_PAGE_PHOTO_PLACE_WORDS[place];
+  // A section of the business's own is named by its title (Q10).
+  const section = !Object.hasOwn(GYM_PAGE_PHOTO_PLACE_WORDS, place);
+  const where = section ? (title !== null && oneLine(title) !== '' ? oneLine(title) : 'this section') : GYM_PAGE_PHOTO_PLACE_WORDS[place];
   const shown = g.photos.filter((photo) => photo.place === place);
   return (
     <div className="c-field">
@@ -302,7 +314,7 @@ export function PhotoControls({ g, off, mayChange, place }) {
       <span className="c-hint">
         {top
           ? 'Optional. The first thing people see, under your headline. No photo? Leave this empty.'
-          : `Optional. Up to ${most} photos of ${place === 'about' ? 'your place and your people' : place === 'memberships' ? 'what members get' : 'your facilities'}. No photos? Leave this empty.`}
+          : `Optional. Up to ${most} photos of ${section ? 'what this section is about' : place === 'about' ? 'your place and your people' : place === 'memberships' ? 'what members get' : 'your facilities'}. No photos? Leave this empty.`}
       </span>
       {mine.length > 0 ? (
         <ul className="flex flex-col gap-3 pt-1" aria-label={top ? 'The big photo' : `Photos for ${where}`}>
@@ -339,7 +351,8 @@ export function PhotoControls({ g, off, mayChange, place }) {
                     <button type="button" disabled={off} onClick={() => g.edit(removePhoto(draft, photo.key))} className="c-btn c-btn-sm c-btn-s" aria-label={top ? 'Remove the big photo' : `Remove photo ${index + 1}`}>
                       <Trash2 aria-hidden="true" className="w-4 h-4" /> Remove
                     </button>
-                    {!top ? (
+                    {/* A section's photos stay in it (Q10): removing the section removes exactly its own photos. */}
+                    {!top && !section ? (
                       <button type="button" disabled={off} onClick={() => g.edit(makeTopPhoto(draft, photo.key))} className="c-btn c-btn-sm c-btn-s" aria-label={`Make photo ${index + 1} the big photo at the top`}>
                         <Star aria-hidden="true" className="w-4 h-4" /> Make it the big photo
                       </button>
@@ -899,6 +912,141 @@ export function QuestionControls({ g, off, ideas = [] }) {
 }
 
 /** Get in touch: the form adds people to Leads, and the same form can sit on the business's own website. */
+// ── SECTIONS OF THE BUSINESS'S OWN (Q10) ──────────────────────────────────────
+
+/** One section of the business's own: its title, its words and up to three photos, and Remove, asked first. `onRemoved` is
+ *  told once it is gone from the draft (the part's box closes). */
+export function SectionControls({ g, off, mayChange, id, onRemoved = null }) {
+  const { draft, problems } = g;
+  const [asking, setAsking] = useState(false);
+  const one = sectionOf(draft, id);
+  if (one === null) return null;
+  const title = oneLine(one.title);
+  const problem = problems[`section-${id}`];
+  const named = title === '' ? 'this section' : title;
+  return (
+    <div className="flex flex-col gap-4">
+      <label className="c-field">
+        <span className="c-label">Title</span>
+        <input
+          aria-label={title === '' ? 'Title of the new section' : `Title of ${title}`}
+          value={one.title}
+          maxLength={GYM_PAGE_SECTION_TITLE_CHARS}
+          disabled={off}
+          onChange={(e) => g.edit(editSection(draft, id, 'title', e.target.value))}
+          placeholder="Kids classes"
+          aria-invalid={problem !== undefined}
+          aria-describedby={problem !== undefined ? `section-${id}-problem` : undefined}
+          className="c-input"
+        />
+        <span className="c-hint">Its heading on your website, and its name in your website&apos;s menu.</span>
+        <Problem id={`section-${id}-problem`} text={problem} />
+      </label>
+      <label className="c-field">
+        <span className="c-label">What it says</span>
+        <textarea
+          aria-label={`What ${named} says`}
+          rows={5}
+          maxLength={GYM_PAGE_SECTION_WORDS_CHARS}
+          value={one.words}
+          disabled={off}
+          onChange={(e) => g.edit(editSection(draft, id, 'words', e.target.value))}
+          placeholder="Who it is for, the days and times, and how to join in."
+          className="c-area"
+        />
+        <span className="c-hint">
+          {one.words.length.toLocaleString('en')} of {GYM_PAGE_SECTION_WORDS_CHARS.toLocaleString('en')} characters
+        </span>
+      </label>
+      <PhotoControls g={g} off={off} mayChange={mayChange} place={id} title={one.title} />
+      {mayChange ? (
+        <button type="button" disabled={off} onClick={() => setAsking(true)} className="c-btn c-btn-s c-btn-sm self-start" aria-label={`Remove ${named}`}>
+          <Trash2 aria-hidden="true" className="w-4 h-4" /> Remove this section
+        </button>
+      ) : null}
+      {asking ? (
+        <Question
+          title={title === '' ? 'Remove this section?' : `Remove ${title}?`}
+          confirmLabel="Remove section"
+          cancelLabel="Keep it"
+          onConfirm={() => {
+            setAsking(false);
+            g.edit(removeSection(draft, id));
+            onRemoved?.();
+          }}
+          onCancel={() => setAsking(false)}
+        >
+          <p className="c-s15 c-t2">Its words and photos come off your website when you save.</p>
+        </Question>
+      ) : null}
+    </div>
+  );
+}
+
+/** Add a section: one of the ideas for the business's kind (a title only), or one of its own. `onAdded(id)` is told the new
+ *  section's id. */
+export function AddSection({ g, off, ideas = [], onAdded = null }) {
+  const { draft } = g;
+  const full = draft.sections.length >= GYM_PAGE_MAX_SECTIONS;
+  const add = (title) => {
+    const added = addSection(draft, title);
+    if (added.id === null) return;
+    g.edit(added.draft);
+    onAdded?.(added.id);
+  };
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" disabled={off || full} onClick={() => add('')} className="c-btn c-btn-sm c-btn-s">
+          <Plus aria-hidden="true" className="w-4 h-4" /> Add a section
+        </button>
+        <span className="c-hint">
+          {full
+            ? `Your website shows up to ${GYM_PAGE_MAX_SECTIONS} sections of your own. Remove one to add another.`
+            : `${draft.sections.length} of ${GYM_PAGE_MAX_SECTIONS} sections of your own`}
+        </span>
+      </div>
+      {ideas.length > 0 ? (
+        <div className="flex flex-col gap-2" role="group" aria-label="Section ideas">
+          <span className="c-s14 c-w6 c-t1">Ideas to add</span>
+          <ul className="flex flex-col gap-2">
+            {ideas.map((idea) => {
+              const added = hasSection(draft, idea);
+              return (
+                <li key={idea}>
+                  <button type="button" disabled={off || added || full} aria-pressed={added} onClick={() => add(idea)} className={`c-wb-idea${added ? ' c-wb-idea-on' : ''}`}>
+                    <span className="c-s15 c-w6 c-t1">{idea}</span>
+                    {added ? <Check aria-hidden="true" className="w-4 h-4 flex-none" strokeWidth={3} /> : <Plus aria-hidden="true" className="w-4 h-4 flex-none" />}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** The question "More sections": every section of the business's own, each in its own box, and Add a section. */
+export function SectionsControls({ g, off, mayChange, ideas = [] }) {
+  const { draft } = g;
+  return (
+    <div className="flex flex-col gap-5">
+      {draft.sections.length > 0 ? (
+        <ol className="flex flex-col gap-4" aria-label="Your sections">
+          {draft.sections.map((one) => (
+            <li key={one.id} className="c-wb-item">
+              <SectionControls g={g} off={off} mayChange={mayChange} id={one.id} />
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      {mayChange ? <AddSection g={g} off={off} ideas={ideas} /> : null}
+    </div>
+  );
+}
+
 export function ContactControls({ code }) {
   return (
     <div className="c-field">

@@ -110,11 +110,22 @@ export function lookOf(page) {
   };
 }
 
-/** The page's parts in the business's order: the ones the list knows, each once; a page never given an order shows every
- *  part (Q3). */
+/** The page's parts in the business's order: the ones the list knows and the business's own sections the page has (Q10),
+ *  each once; a page never given an order shows every part (Q3). */
 export function pageParts(page) {
   const stored = Array.isArray(page?.parts) ? page.parts : GYM_PAGE_PARTS;
-  return stored.filter((part, i) => GYM_PAGE_PARTS.includes(part) && stored.indexOf(part) === i);
+  const sections = Array.isArray(page?.sections) ? page.sections : [];
+  const known = (part) => GYM_PAGE_PARTS.includes(part) || sections.some((one) => one.id === part);
+  return stored.filter((part, i) => known(part) && stored.indexOf(part) === i);
+}
+
+/** Where the menu bar has room to name the page's parts beside the logo and Join, from how long the names are: `wide` from
+ *  1,000 px, `wider` from 1,240 px, `none` never (the logo and Join alone, as on a phone). Each name counts its letters and
+ *  three for the space around it: the five longest of the named parts (74) fit from 1,000 px, and all seven (91) from 1,240
+ *  px (Q9-b's walk). A section's own title counts the same way (Q10), so a long one leaves the names out rather than spill. */
+export function menuFit(names) {
+  const room = names.reduce((sum, name) => sum + name.length + 3, 0);
+  return room <= 74 ? 'wide' : room <= 91 ? 'wider' : 'none';
 }
 
 /** The page root's colours, as CSS variables. */

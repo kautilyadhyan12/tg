@@ -245,5 +245,8 @@ describe('a picked photo made ready', () => {
     );
     expect(pickProblem({ unreadable: [], tooBig: [], left: 1, place: 'memberships' })).toBe('Memberships shows up to 3 photos, so 1 photo was not added.');
     expect(pickProblem({ unreadable: [], tooBig: [], left: 1, place: 'main' })).toBe('The top of your website has one big photo, so 1 photo was not added.');
+    // A section of the business's own is named by its title (Q10).
+    expect(pickProblem({ unreadable: [], tooBig: [], left: 2, place: '11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa', section: ' Kids classes ' })).toBe('Kids classes shows up to 3 photos, so 2 photos were not added.');
+    expect(pickProblem({ unreadable: [], tooBig: [], left: 1, place: '11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa', section: '' })).toBe('This section shows up to 3 photos, so 1 photo was not added.');
   });
 });

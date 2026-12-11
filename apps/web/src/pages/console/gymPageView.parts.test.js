@@ -3,7 +3,24 @@
 import { describe, expect, it } from 'vitest';
 import { GYM_PAGE_PARTS } from '@app/shared';
 import { pageParts } from '../gymPageLooks';
-import { askDraft, hiddenParts, hidePart, movePart, pageDraft, pageRequest, showPart } from './gymPageView';
+import {
+  addSection,
+  askDraft,
+  draftProblems,
+  editSection,
+  hasSection,
+  hiddenParts,
+  hidePart,
+  makeTopPhoto,
+  movePart,
+  pageDraft,
+  pageRequest,
+  photoPlan,
+  previewPage,
+  removeSection,
+  sectionProblems,
+  showPart,
+} from './gymPageView';
 
 const PAGE = { shown: false, headline: '', about: '', facilities: [], ownFacilities: [], photos: [], slug: 'canal-street-gym', mayChange: true, setUp: true };
 const draftOf = (parts) => ({ ...pageDraft({ ...PAGE, parts }), parts });
@@ -112,5 +129,111 @@ describe('what a question fills in when it opens (round one, H2: only its own fi
   it('the questions with nothing to offer leave the draft as it is, the same one', () => {
     const draft = pageDraft(fresh);
     for (const key of ['logo', 'main', 'facilities', 'look']) expect(askDraft(key, draft, fresh, GYM)).toBe(draft);
+  });
+});
+
+describe('sections of the business’s own (Q10)', () => {
+  const KIDS = '11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const LADIES = '22222222-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const NEW = '33333333-cccc-4ccc-8ccc-cccccccccccc';
+  const P1 = '44444444-dddd-4ddd-8ddd-dddddddddddd';
+  const P2 = '55555555-eeee-4eee-8eee-eeeeeeeeeeee';
+  const P3 = '66666666-ffff-4fff-8fff-ffffffffffff';
+  const SAVED = {
+    ...PAGE,
+    sections: [
+      { id: KIDS, title: 'Kids classes', words: 'Saturdays.' },
+      { id: LADIES, title: 'Ladies hours', words: '' },
+    ],
+    parts: ['about', KIDS, 'hours'],
+    photos: [
+      { id: P1, width: 800, height: 600, place: KIDS, uploadKey: P1 },
+      { id: P2, width: 800, height: 600, place: 'about', uploadKey: P2 },
+      { id: P3, width: 800, height: 600, place: 'main', uploadKey: P3 },
+    ],
+  };
+  const saved = () => pageDraft(SAVED);
+
+  it('the worst thing: a section removed leaves the parts, its own photos and what Save sends, and nothing else of the website', () => {
+    const draft = removeSection(saved(), KIDS);
+    expect(draft.sections.map((one) => one.id)).toEqual([LADIES]);
+    expect(draft.parts).toEqual(['about', 'hours']);
+    expect(draft.photos.map((p) => p.id)).toEqual([P2, P3]);
+    // Every section kept is sent, so the server removes the one left out, with its photos.
+    expect(pageRequest(draft, SAVED)).toMatchObject({ sections: [{ id: LADIES, title: 'Ladies hours', words: '' }], parts: ['about', 'hours'] });
+    // Its photo is not removed again one by one; a photo the business removed itself still is.
+    expect(photoPlan(draft, SAVED).remove).toEqual([]);
+    const both = { ...draft, photos: draft.photos.filter((p) => p.id !== P2) };
+    expect(photoPlan(both, SAVED).remove).toEqual([P2]);
+    // A hidden one removed: the parts did not name it, and stay as they were.
+    const hidden = removeSection(saved(), LADIES);
+    expect(pageRequest(hidden, SAVED)).toMatchObject({ sections: [{ id: KIDS, title: 'Kids classes', words: 'Saturdays.' }] });
+    expect(pageRequest(hidden, SAVED)).not.toHaveProperty('parts');
+    // The preview has neither.
+    const shown = previewPage(draft, SAVED, GYM, null);
+    expect(shown.sections.map((one) => one.id)).toEqual([LADIES]);
+    expect(shown.parts).not.toContain(KIDS);
+  });
+
+  it.each([
+    ['at the end', ['about', 'memberships'], ['about', 'memberships', NEW]],
+    ['above Opening hours when they end the website', ['about', 'hours'], ['about', NEW, 'hours']],
+    ['into a website with nothing shown', [], [NEW]],
+  ])('adds one %s, with the title of an idea or none', (_name, parts, after) => {
+    const added = addSection({ ...saved(), parts }, 'Personal training', () => NEW);
+    expect(added.id).toBe(NEW);
+    expect(added.draft.parts).toEqual(after);
+    expect(added.draft.sections.at(-1)).toEqual({ id: NEW, title: 'Personal training', words: '' });
+    expect(addSection(saved(), undefined, () => NEW).draft.sections.at(-1).title).toBe('');
+  });
+
+  it('a seventh is not added; the id is the browser’s own', () => {
+    let draft = { ...saved(), sections: [] };
+    for (let i = 0; i < 6; i++) draft = addSection(draft, `Section ${i + 1}`).draft;
+    expect(draft.sections).toHaveLength(6);
+    for (const one of draft.sections) expect(one.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(new Set(draft.sections.map((one) => one.id)).size).toBe(6);
+    const seventh = addSection(draft, 'Seventh', () => NEW);
+    expect(seventh.id).toBeNull();
+    expect(seventh.draft).toBe(draft);
+  });
+
+  it.each([
+    ['no title', '', true],
+    ['spaces only', '   ', true],
+    ['a line break only', '\n', true],
+    ['a title', 'Kids classes', false],
+    ['one letter', 'K', false],
+  ])('%s: Save waits for one, the box named', (_name, title, waits) => {
+    const draft = editSection(saved(), LADIES, 'title', title);
+    expect(sectionProblems(draft)).toEqual(waits ? { [`section-${LADIES}`]: 'Give this section a title, or remove it.' } : {});
+    expect(Object.keys(draftProblems(draft, SAVED, '2026-12-11')).includes(`section-${LADIES}`)).toBe(waits);
+  });
+
+  it('hidden ones are listed with the hidden parts; shown again from there, one goes where Add section stands', () => {
+    expect(hiddenParts(saved())).toEqual(['highlights', 'memberships', 'facilities', 'faq', LADIES]);
+    expect(showPart(saved(), LADIES).parts).toEqual(['about', KIDS, LADIES, 'hours']);
+    // Not one of the business's sections: nothing changes.
+    expect(showPart(saved(), NEW).parts).toEqual(['about', KIDS, 'hours']);
+  });
+
+  it('Save sends the sections only when they changed, each tidied as the server keeps it', () => {
+    expect(pageRequest(saved(), SAVED)).not.toHaveProperty('sections');
+    const typed = editSection(editSection(saved(), KIDS, 'title', '  Kids \n classes '), KIDS, 'words', 'Saturdays.');
+    expect(pageRequest(typed, SAVED)).not.toHaveProperty('sections');
+    const changed = editSection(saved(), KIDS, 'words', 'Saturdays.\n\n\n\nAges 6 to 12.  ');
+    expect(pageRequest(changed, SAVED).sections[0]).toEqual({ id: KIDS, title: 'Kids classes', words: 'Saturdays.\n\nAges 6 to 12.' });
+  });
+
+  it('a section’s photos stay in it: none is made the big photo, and an idea already added shows so, by any capitals', () => {
+    const draft = saved();
+    expect(makeTopPhoto(draft, draft.photos[0].key)).toBe(draft);
+    expect(makeTopPhoto(draft, draft.photos[1].key).photos.map((p) => [p.id, p.place])).toEqual([
+      [P1, KIDS],
+      [P2, 'main'],
+      [P3, 'about'],
+    ]);
+    expect(hasSection(draft, 'kids classes')).toBe(true);
+    expect(hasSection(draft, 'Kids yoga')).toBe(false);
   });
 });

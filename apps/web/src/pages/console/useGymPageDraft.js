@@ -88,7 +88,7 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
    *  until Save. */
   const photos = draft.photos.map((photo) => {
     const same = draft.photos.filter((p) => p.place === photo.place);
-    const where = GYM_PAGE_PHOTO_PLACE_WORDS[photo.place] ?? '';
+    const where = GYM_PAGE_PHOTO_PLACE_WORDS[photo.place] ?? draft.sections.find((one) => one.id === photo.place)?.title ?? '';
     return {
       key: photo.key,
       place: photo.place,
@@ -139,7 +139,7 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
     const added = addPhotos(base, prepared, place);
     for (const unused of prepared.slice(prepared.length - added.left)) URL.revokeObjectURL?.(unused.preview);
     edit(added.draft);
-    setPhotoProblem(pickProblem({ unreadable, tooBig, left: added.left, place }));
+    setPhotoProblem(pickProblem({ unreadable, tooBig, left: added.left, place, section: draft.sections.find((one) => one.id === place)?.title ?? null }));
   };
 
   /** Save: the words, ticks, look and parts, then the photos removed, moved, added and ordered, then the logo. A photo
