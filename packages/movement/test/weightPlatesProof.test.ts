@@ -5,12 +5,13 @@
 //     nothing marked, nothing said.
 //   - The lunge's lean, its one new check: its line is what form-check sets; no proper lunge is marked under any replay,
 //     with each person left out too; drawn onto the real lunges just past its line it is marked, just short of it it is
-//     not, and past the lunge's own "chest up" the rep is told "Keep your chest up." once the set has counted one.
+//     not, and past the lunge's own "chest up" the rep is told "Keep your chest up." once the set has counted one. Every
+//     other movement under the lunge, under every replay, is a file of its own since 54s-i (weightPlatesOthersProof.test.ts).
 import { describe, expect, it } from "vitest";
 import type { ExerciseCamera, Movement } from "@app/shared";
 import { fitForm, formRows } from "../scripts/formCheck.js";
 import { drawnTo, leanForward, type DrawnRep } from "../scripts/mistakes.js";
-import { LEAD_IN, proofVideos, readExercise, readMovement, replayTable, runMovement } from "../scripts/movementCheck.js";
+import { proofVideos, readExercise, readMovement, replayTable, runMovement } from "../scripts/movementCheck.js";
 import { REPLAYS } from "../scripts/replays.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
 import { phoneTable } from "../scripts/phoneCounts.js";
@@ -130,14 +131,5 @@ describe("the lunge's lean: never marked on a proper lunge, marked past its line
       ["lunge_forward_barbell 3.6 s", "counted", null],
       ["fresh_lunge_forward_barbell_2 4.33-11.3 s 7.1 s", "other", null],
     ]);
-  });
-
-  it("every other movement under the lunge, as filmed and under every replay, held or shown: never told to keep the chest up", () => {
-    const others = VIDEOS.filter((v) => forMovement(v.entry, "lunge").movement !== "lunge");
-    expect(others.length).toBeGreaterThan(100);
-    const asFilmed = others.flatMap((v) => runMovement(LUNGE, v.video, LUNGE_FILE).reps.filter((r) => r.verdict === "refused").map((r) => `${v.video.label} ${String(r.start - LEAD_IN)}`));
-    expect(asFilmed).toEqual([]);
-    const replayed = replayTable(LUNGE, others, REPLAYS, LUNGE_FILE);
-    expect(replayed.flatMap((r) => r.reps.filter((x) => x.verdict === "refused").map((x) => `${r.replay.name}: ${r.label} ${((x.start - LEAD_IN) / 1000).toFixed(2)} s`))).toEqual([]);
   });
 });

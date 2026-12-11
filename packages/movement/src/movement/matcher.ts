@@ -1851,8 +1851,21 @@ export class MovementMatcher {
     const known = this.fallRefs.get(rep)?.get(rule.name);
     if (known !== undefined) return known;
     const from = this.leadFromOf(rule, rep) ?? rep.start;
+    const names = rule.read.kind === "fall" ? rule.read.measures : [];
     const ref = new Map(rep.standing.heights);
-    for (const [n, v] of this.stillTops(rep, rule.read.kind === "fall" ? rule.read.measures : [], from)) ref.set(n, Math.max(ref.get(n) ?? v, v));
+    for (const [n, v] of this.stillTops(rep, names, from)) ref.set(n, Math.max(ref.get(n) ?? v, v));
+    // Never straighter than the joint read at all over the moment before (the re-check, L4): below standing ready's 160 no new
+    // standing is taken, and knees held bent there for seconds read every press from the one taken before they bent. A standing
+    // seconds old still counts reps done one after another without standing still between them (11 of the 29 counted on Kd's
+    // push presses as filmed began on a standing over a second old), its knees read straight again in each moment before.
+    for (const n of names) {
+      const seen = rep.lead.flatMap((x) => {
+        const v = x.t >= from ? x.heights.get(n) : undefined;
+        return v === undefined ? [] : [v];
+      });
+      const r = ref.get(n);
+      if (seen.length > 0 && r !== undefined) ref.set(n, Math.min(r, Math.max(...seen)));
+    }
     const forRep = this.fallRefs.get(rep) ?? new Map<string, ReadonlyMap<string, number>>();
     forRep.set(rule.name, ref);
     this.fallRefs.set(rep, forRep);

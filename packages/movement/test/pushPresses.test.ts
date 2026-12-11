@@ -281,6 +281,20 @@ describe("a push press drawn as Kd's people do one, and the one rule that each c
     expect(reps(shape, 9500, STRICT_PRESS).map((r) => r.verdict)).toEqual(["counted", "counted", "counted"]);
   });
 
+  // The re-check (L4): below standing ready's 160 no new standing is taken, so a fall was read from the one taken seconds before.
+  it.each([158, 160])("knees locked (179) to 0.5 s, then held at %i, three presses with no dip: another movement each", (soft) => {
+    const knee = (t: number): number => (t < 500 ? 179 : t < 800 ? 179 - (179 - soft) * ((t - 500) / 300) : soft);
+    const shape = (t: number): Body => {
+      const s = t - 2500;
+      const n = Math.floor(s / 2000);
+      const p = s - n * 2000;
+      const a = s < 0 || n > 2 ? 0 : p < 600 ? p / 600 : p < 900 ? 1 : p < 1500 ? 1 - (p - 900) / 600 : 0;
+      const elbow = RACK_ELBOW + (172 - RACK_ELBOW) * a;
+      return { ...RACK, arm: RACK_ARM + (165 - RACK_ARM) * a, elbow, elbows: [elbow, elbow + 2], knees: [knee(t), knee(t) - 1] };
+    };
+    expect(reps(shape, 9500)).toEqual([...otherBy("knees dip"), ...otherBy("knees dip"), ...otherBy("knees dip")]);
+  });
+
   it("one arm: the free arm held straight out at level (its elbow 170) while the bell's arm racks, its elbow at 80: ready, and the press counts", () => {
     expect(reps((t) => ({ ...press()(t), elbows: [press()(t).elbow ?? 0, 170] }))).toEqual(COUNTED);
   });

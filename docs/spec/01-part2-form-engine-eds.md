@@ -3979,7 +3979,9 @@ before it, and one whose camera slides. Judged: 16 sets of 16 people, 34 reps; 1
   person stands still again only with the arms at rest where they stood ready and the knees within the rule's line of their
   straightest (`lastStill`). Set by `movement-check` half way from the nearest strict press, as filmed, to the shallowest push press
   (the nearest strict press 8.4 degrees, the shallowest push press 13.9, as filmed and under the replays that set numbers; 12 to 18 with one person left out); the press refuses a rep whose knees bend past 10 (54k-ii), read over its own moment, so between 10 and 12 a rep is
-  neither, and a drawn strict press on soft knees, locked first or not, is the press's and never the push press's. A dip already seen past its line stands
+  neither, and a drawn strict press on soft knees, locked first or not, is never the push press's: a fall's reference is never
+  straighter than the joint read over the moment before (the re-check: knees held at 158 or 160, below standing ready's line, so that
+  no new standing was taken, read three strict presses from the standing of seconds before as dips of 19 and 21, all counted). A dip already seen past its line stands
   where the knees are lost after it; one never seen deep enough is unseen, another movement.
 - **Two mends every movement gets:** a count rule the person already met standing asks nothing of how far a rep tried (a facing
   man's bar in the rack read on the arm whose elbow the 3D points gave at 134 degrees, past "arms straight", and every push press
