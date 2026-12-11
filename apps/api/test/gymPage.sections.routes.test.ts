@@ -135,10 +135,11 @@ d("sections of a business's own on its website (real Postgres, real disk)", () =
   const photosUrl = (gymId: string) => `${pageUrl(gymId)}/photos`;
   const publicUrl = (slug: string) => `/v1/public/gyms/${slug}`;
   const publicPhotoUrl = (slug: string, id: string) => `${publicUrl(slug)}/photos/${id}`;
-  /** Save the website: switched on, with these sections and this list of parts (each left out stays as it is). */
-  const save = (org: CreatedOrg, cookies: Record<string, string>, more: { sections?: GymPageSection[]; parts?: string[] } = {}) =>
+  /** Save the website: switched on, with these sections, those removed and this list of parts (each left out stays as it is). */
+  type More = { sections?: GymPageSection[]; sectionsRemoved?: string[]; parts?: string[] };
+  const save = (org: CreatedOrg, cookies: Record<string, string>, more: More = {}) =>
     put(pageUrl(org.org.id), { shown: true, about: "", facilities: [], ownFacilities: [], ...more }, cookies);
-  const saved = async (org: CreatedOrg, cookies: Record<string, string>, more: { sections?: GymPageSection[]; parts?: string[] } = {}): Promise<GymPage> => {
+  const saved = async (org: CreatedOrg, cookies: Record<string, string>, more: More = {}): Promise<GymPage> => {
     const res = await save(org, cookies, more);
     expect(res.statusCode, res.body).toBe(200);
     return (JSON.parse(res.body) as { page: GymPage }).page;
@@ -215,7 +216,7 @@ d("sections of a business's own on its website (real Postgres, real disk)", () =
       for (const photo of [kidsPhoto, ladiesPhoto, boxingPhoto]) expect((await get(publicPhotoUrl(gym.org.slug, photo.id))).statusCode).toBe(200);
 
       // Ladies hours hidden, Boxing removed: one Save.
-      const after = await saved(gym, owner.cookies, { sections: [kids, ladies], parts: [kids.id, ...DEFAULT] });
+      const after = await saved(gym, owner.cookies, { sections: [kids, ladies], sectionsRemoved: [boxing.id], parts: [kids.id, ...DEFAULT] });
       expect(after.sections.map((s) => s.title)).toEqual(["Kids classes", "Ladies hours"]);
       expect(after.parts).toEqual([kids.id, ...DEFAULT]);
       const { page, body } = await publicPage(gym);
@@ -342,8 +343,8 @@ d("sections of a business's own on its website (real Postgres, real disk)", () =
       const kept = await saved(gym, owner.cookies);
       expect(kept.sections).toEqual(page.sections);
       expect(kept.parts).toEqual(page.parts);
-      // Sending the sections without one removes it, from the list of parts too when the parts are left out.
-      const fewer = await saved(gym, owner.cookies, { sections: page.sections.slice(1) });
+      // Sending the sections without one, named removed, removes it, from the list of parts too when the parts are left out.
+      const fewer = await saved(gym, owner.cookies, { sections: page.sections.slice(1), sectionsRemoved: [first.id] });
       expect(fewer.sections.map((s) => s.title)).toEqual(["Ladies hours", "Boxing", "Physio", "Corporate", "Café"]);
       expect(fewer.parts).toEqual(page.parts.filter((part) => part !== first.id));
       // The audit says how many sections the Save kept and how many went.
@@ -403,7 +404,7 @@ d("sections of a business's own on its website (real Postgres, real disk)", () =
       expect((await put(`${photosUrl(gym.org.id)}/order`, { photos: order.map((o) => ({ ...o, place: kids.id })) }, owner.cookies)).statusCode).toBe(400);
 
       // Boxing removed in another window: a photo sent for it, or moved into it, is refused, and nothing is kept.
-      await saved(gym, owner.cookies, { sections: [kids], parts: [...DEFAULT, kids.id] });
+      await saved(gym, owner.cookies, { sections: [kids], sectionsRemoved: [boxing.id], parts: [...DEFAULT, kids.id] });
       const filesBefore = await filesOf(gym.org.id);
       const late = await post(photosUrl(gym.org.id), { contentBase64: PNG, uploadKey: randomUUID(), place: boxing.id }, owner.cookies);
       expect(late.statusCode).toBe(404);
@@ -417,6 +418,85 @@ d("sections of a business's own on its website (real Postgres, real disk)", () =
       await add(gym, owner.cookies, kids.id);
       expect((await stored(gym.org.id)).map((r) => r.position)).toEqual([0, 1, 2, 3]);
       expect(GYM_PAGE_MAX_PHOTOS).toBe(28);
+    },
+    TIMEOUT_MS,
+  );
+
+  // ── TWO WINDOWS, AND A PHOTO THAT WAITS ─────────────────────────────────────
+
+  it(
+    "a Save from a window opened before another added a section never removes that section: it is refused, and nothing changes",
+    async () => {
+      const owner = await makeUser("windows-owner");
+      const gym = await makeOrg(owner.cookies, "Windows Gym");
+      const kids = section("Kids classes", "Saturdays.");
+      const ladies = section("Ladies hours", "Weekdays.");
+      await saved(gym, owner.cookies, { sections: [kids, ladies], parts: [...DEFAULT, kids.id, ladies.id] });
+      // Window A loaded the page here. In window B (or on the phone) Boxing is added, shown, and given a photo.
+      const boxing = section("Boxing", "Pads and bags.");
+      await saved(gym, owner.cookies, { sections: [kids, ladies, boxing], parts: [...DEFAULT, kids.id, ladies.id, boxing.id] });
+      const photo = await add(gym, owner.cookies, boxing.id);
+      const files = await filesOf(gym.org.id);
+      // Back in window A, a word changed in Kids classes and saved: Boxing is neither sent nor named removed.
+      const stale = await save(gym, owner.cookies, { sections: [{ ...kids, words: "Saturday mornings." }, ladies] });
+      expect(stale.statusCode).toBe(409);
+      expect(JSON.parse(stale.body)).toMatchObject({ error: "sections_changed", message: SECTION_WORDS.changed });
+      // Window A removing Ladies hours names that one only: Boxing is still not named, so it is refused too.
+      expect((await save(gym, owner.cookies, { sections: [kids], sectionsRemoved: [ladies.id] })).statusCode).toBe(409);
+      // Nothing changed: the three sections, Boxing's photo, its row and its file, and what visitors see.
+      expect((await sectionsOf(gym.org.id)).map((one) => [one.title, one.words])).toEqual([
+        ["Kids classes", "Saturdays."],
+        ["Ladies hours", "Weekdays."],
+        ["Boxing", "Pads and bags."],
+      ]);
+      expect((await stored(gym.org.id)).map((r) => r.id)).toEqual([photo.id]);
+      expect(await filesOf(gym.org.id)).toEqual(files);
+      expect((await publicPage(gym)).page.sections.map((one) => one.title)).toEqual(["Kids classes", "Ladies hours", "Boxing"]);
+      // Loaded again (Cancel changes), the same change saves; a section removed on purpose goes, its photo and file with it.
+      const fresh = await saved(gym, owner.cookies, { sections: [{ ...kids, words: "Saturday mornings." }, ladies, boxing] });
+      expect(fresh.sections.map((one) => one.words)).toEqual(["Saturday mornings.", "Weekdays.", "Pads and bags."]);
+      const gone = await saved(gym, owner.cookies, { sections: [kids, ladies], sectionsRemoved: [boxing.id] });
+      expect(gone.sections.map((one) => one.title)).toEqual(["Kids classes", "Ladies hours"]);
+      expect(gone.parts).toEqual([...DEFAULT, kids.id, ladies.id]);
+      expect(await stored(gym.org.id)).toEqual([]);
+      expect(await filesOf(gym.org.id)).toEqual([]);
+      // One named removed that has gone already (removed in the other window too) is no trouble.
+      expect((await save(gym, owner.cookies, { sections: [kids], sectionsRemoved: [ladies.id, boxing.id] })).statusCode).toBe(200);
+      expect((await sectionsOf(gym.org.id)).map((one) => one.title)).toEqual(["Kids classes"]);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    "a photo for a section removed while the photo waits for the business's lock is refused in its own words, and keeps no file",
+    async () => {
+      const owner = await makeUser("race-owner");
+      const gym = await makeOrg(owner.cookies, "Race Gym");
+      const boxing = section("Boxing", "Pads.");
+      await saved(gym, owner.cookies, { sections: [boxing], parts: [...DEFAULT, boxing.id] });
+      const files = await filesOf(gym.org.id);
+      type Reply = Awaited<ReturnType<typeof get>>;
+      const race: { sent: Promise<Reply> | null; waited: boolean } = { sent: null, waited: false };
+      await sql.begin(async (tx) => {
+        // The business's lock, held lightly, as a Save holding it would.
+        await tx`SELECT 1 FROM gyms WHERE id = ${gym.org.id} FOR NO KEY UPDATE`;
+        const [holder] = await tx<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+        // The photo passes the quick check outside the lock, Boxing being there still, and waits for the lock.
+        race.sent = post(photosUrl(gym.org.id), { contentBase64: PNG, uploadKey: randomUUID(), place: boxing.id }, owner.cookies).then((res) => res);
+        for (let i = 0; i < 400 && !race.waited; i++) {
+          const [blocked] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE ${holder?.pid ?? 0}::int = ANY(pg_blocking_pids(pid))`;
+          race.waited = (blocked?.n ?? 0) > 0;
+          if (!race.waited) await new Promise((done) => setTimeout(done, 50));
+        }
+        // Meanwhile Boxing is removed.
+        await tx`DELETE FROM gym_page_sections WHERE id = ${boxing.id}`;
+      });
+      expect(race.waited).toBe(true);
+      const late = await (race.sent ?? Promise.reject(new Error("the photo was never sent")));
+      expect(late.statusCode, late.body).toBe(404);
+      expect(JSON.parse(late.body)).toMatchObject({ error: "section_not_found", message: SECTION_WORDS.not_found });
+      expect(await stored(gym.org.id)).toEqual([]);
+      expect(await filesOf(gym.org.id)).toEqual(files);
     },
     TIMEOUT_MS,
   );

@@ -159,15 +159,15 @@ describe('sections of the business’s own (Q10)', () => {
     expect(draft.sections.map((one) => one.id)).toEqual([LADIES]);
     expect(draft.parts).toEqual(['about', 'hours']);
     expect(draft.photos.map((p) => p.id)).toEqual([P2, P3]);
-    // Every section kept is sent, so the server removes the one left out, with its photos.
-    expect(pageRequest(draft, SAVED)).toMatchObject({ sections: [{ id: LADIES, title: 'Ladies hours', words: '' }], parts: ['about', 'hours'] });
+    // Every section kept is sent, and the one removed named, so the server removes it, with its photos, and nothing else.
+    expect(pageRequest(draft, SAVED)).toMatchObject({ sections: [{ id: LADIES, title: 'Ladies hours', words: '' }], sectionsRemoved: [KIDS], parts: ['about', 'hours'] });
     // Its photo is not removed again one by one; a photo the business removed itself still is.
     expect(photoPlan(draft, SAVED).remove).toEqual([]);
     const both = { ...draft, photos: draft.photos.filter((p) => p.id !== P2) };
     expect(photoPlan(both, SAVED).remove).toEqual([P2]);
     // A hidden one removed: the parts did not name it, and stay as they were.
     const hidden = removeSection(saved(), LADIES);
-    expect(pageRequest(hidden, SAVED)).toMatchObject({ sections: [{ id: KIDS, title: 'Kids classes', words: 'Saturdays.' }] });
+    expect(pageRequest(hidden, SAVED)).toMatchObject({ sections: [{ id: KIDS, title: 'Kids classes', words: 'Saturdays.' }], sectionsRemoved: [LADIES] });
     expect(pageRequest(hidden, SAVED)).not.toHaveProperty('parts');
     // The preview has neither.
     const shown = previewPage(draft, SAVED, GYM, null);
@@ -223,6 +223,12 @@ describe('sections of the business’s own (Q10)', () => {
     expect(pageRequest(typed, SAVED)).not.toHaveProperty('sections');
     const changed = editSection(saved(), KIDS, 'words', 'Saturdays.\n\n\n\nAges 6 to 12.  ');
     expect(pageRequest(changed, SAVED).sections[0]).toEqual({ id: KIDS, title: 'Kids classes', words: 'Saturdays.\n\nAges 6 to 12.' });
+    // Nothing removed here: none is named removed, so a section another window added since is never taken (round one, H).
+    expect(pageRequest(changed, SAVED)).not.toHaveProperty('sectionsRemoved');
+    const added = addSection(saved(), 'Boxing', () => NEW).draft;
+    expect(pageRequest(added, SAVED)).not.toHaveProperty('sectionsRemoved');
+    // Only those of the page as loaded: one added here and removed again is not named.
+    expect(pageRequest(removeSection(removeSection(added, NEW), KIDS), SAVED).sectionsRemoved).toEqual([KIDS]);
   });
 
   it('a section’s photos stay in it: none is made the big photo, and an idea already added shows so, by any capitals', () => {

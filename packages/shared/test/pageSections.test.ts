@@ -76,6 +76,19 @@ describe("the sections a Save sends", () => {
     expect(request.sections).toBeUndefined();
   });
 
+  // Round one, High: a Save names what it removes, so one added in another window is never removed unseen.
+  it.each([
+    ["none named", undefined, true],
+    ["one removed", [KIDS], true],
+    ["six removed", Array.from({ length: GYM_PAGE_MAX_SECTIONS }, (_, i) => `${String(i)}1111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa`), true],
+    ["seven", Array.from({ length: GYM_PAGE_MAX_SECTIONS + 1 }, (_, i) => `${String(i)}1111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa`), false],
+    ["an id in capitals", [KIDS.toUpperCase()], false],
+    ["a part's name", ["about"], false],
+  ])("the sections removed: %s", (_name, sectionsRemoved, kept) => {
+    const base = { shown: false, headline: "", about: "", facilities: [], ownFacilities: [], sections: [] };
+    expect(setGymPageRequestSchema.safeParse(sectionsRemoved === undefined ? base : { ...base, sectionsRemoved }).success).toBe(kept);
+  });
+
   it.each([
     ["no title", "", "needs_title"],
     ["spaces", "   ", "needs_title"],

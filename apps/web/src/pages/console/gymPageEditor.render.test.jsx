@@ -576,7 +576,7 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     expect(screen.getByText('Give this section a title, or remove it.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Next' }).disabled).toBe(true);
     press('Remove this section');
-    expect(screen.getByText('Its words and photos come off your website when you save.')).toBeTruthy();
+    expect(screen.getByText('Its words and photos are deleted for good when you save. Hiding it instead keeps them for later.')).toBeTruthy();
     press('Remove section');
     expect(screen.getByRole('button', { name: 'Next' }).disabled).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Kids classes' }));

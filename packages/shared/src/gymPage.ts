@@ -585,9 +585,13 @@ export const setGymPageRequestSchema = z
     highlights: z.array(gymPageHighlightSchema).max(GYM_PAGE_MAX_HIGHLIGHTS).optional(),
     offer: gymPageOfferSchema.nullable().optional(),
     questions: z.array(gymPageQuestionSchema).max(GYM_PAGE_MAX_QUESTIONS).optional(),
-    /** Every section of the business's own, as typed (Q10): one left out is removed, with its photos. Left out, they stay as
-     *  they are. The list of parts names a section only if it is here, or kept. */
+    /** Every section of the business's own, as typed (Q10). Left out, they stay as they are. The list of parts names a
+     *  section only if it is here, or kept. */
     sections: gymPageSectionsSchema.optional(),
+    /** The sections the business removed since it loaded the page, by id: only these go, with their photos. A section the
+     *  business has that is neither sent nor named here refuses the Save, so a window opened earlier never removes one
+     *  added somewhere else since. Read only with `sections`. */
+    sectionsRemoved: z.array(gymPageSectionIdSchema).max(GYM_PAGE_MAX_SECTIONS).optional(),
   })
   .strict();
 export type SetGymPageRequest = z.infer<typeof setGymPageRequestSchema>;

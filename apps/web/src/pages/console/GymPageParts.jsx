@@ -976,7 +976,7 @@ export function SectionControls({ g, off, mayChange, id, onRemoved = null }) {
           }}
           onCancel={() => setAsking(false)}
         >
-          <p className="c-s15 c-t2">Its words and photos come off your website when you save.</p>
+          <p className="c-s15 c-t2">Its words and photos are deleted for good when you save. Hiding it instead keeps them for later.</p>
         </Question>
       ) : null}
     </div>
