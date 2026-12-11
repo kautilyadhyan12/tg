@@ -1068,14 +1068,16 @@ describe('the coaches and the classes (Q11)', () => {
     draw();
     const part = (await screen.findByRole('heading', { name: 'Classes', level: 2 })).closest('section');
     const days = within(part).getByRole('group', { name: 'Pick a day' });
+    // The date in the visitor's own order (the day or the month first), as the day's heading has it.
+    const short = (d) => (/^Today, Monday 11 January$/.test(within(part).getAllByRole('heading', { level: 3 })[0].textContent) ? `${d} Jan` : `Jan ${d}`);
     expect(within(days).getAllByRole('button').map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([
-      ['Today11 Jan', 'true'],
-      ['Tomorrow12 Jan', 'false'],
-      ['Wed13 Jan', 'false'],
-      ['Thu14 Jan', 'false'],
-      ['Fri15 Jan', 'false'],
-      ['Sat16 Jan', 'false'],
-      ['Sun17 Jan', 'false'],
+      [`Today${short(11)}`, 'true'],
+      [`Tomorrow${short(12)}`, 'false'],
+      [`Wed${short(13)}`, 'false'],
+      [`Thu${short(14)}`, 'false'],
+      [`Fri${short(15)}`, 'false'],
+      [`Sat${short(16)}`, 'false'],
+      [`Sun${short(17)}`, 'false'],
     ]);
     const rows = () => within(part).getAllByRole('listitem').filter((li) => li.classList.contains('pg-class')).map((li) => li.textContent);
     expect(rows()).toEqual(['07:00–07:45Spin45 min · with Sam O.', '18:00–18:45Boxing45 minCancelled', '19:00–20:00Yoga online1 hrOnline']);

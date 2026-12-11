@@ -2,7 +2,7 @@
 // from the screen so each line can be tested. Every day and time is the gym's own,
 // never the visitor's browser's.
 import { ENQUIRY_WORDS, GYM_FACILITY_WORDS, GYM_PAGE_LINKS, shownPageLink } from '@app/shared';
-import { MONTH_SHORT, WEEKDAYS, addDays, clockLabel, dayLine, gymToday, isoWeekdayOfDay } from './console/hoursView';
+import { WEEKDAYS, addDays, clockLabel, dayLine, gymToday, isoWeekdayOfDay } from './console/hoursView';
 
 /** The business's links the page draws: only those the link rule reads back unchanged, in the boxes' order. */
 export const pageLinkList = (page) =>
@@ -99,6 +99,15 @@ export function dayWords(day, now = new Date()) {
   return new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }), timeZone: 'UTC' }).format(date);
 }
 
+/** A day short, as the visitor reads dates ("31 Jan", or "Jan 31" where the month comes first): the order `dayWords` uses,
+ *  so a day's button and its heading never read the other way round from each other. */
+export function shortDayWords(day) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day ?? '');
+  if (m === null) return '';
+  const date = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(date);
+}
+
 /** The offer's last day, as its band says it ("Ends 31 January"). */
 export function offerEndsWords(ends, now = new Date()) {
   const words = dayWords(ends, now);
@@ -134,13 +143,11 @@ export function weekView(timetable, now = new Date()) {
   return Array.from({ length: 7 }, (_, i) => {
     const day = addDays(timetable.today, i);
     const weekday = WEEKDAYS[(isoWeekdayOfDay(day) ?? 1) - 1];
-    const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(day);
-    const date = m === null ? '' : `${Number(m[2])} ${MONTH_SHORT[Number(m[1]) - 1]}`;
     const name = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : weekday.label;
     return {
       day,
       label: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : weekday.short,
-      date,
+      date: shortDayWords(day),
       full: `${name}, ${i < 2 ? `${weekday.label} ` : ''}${dayWords(day, now)}`,
       cut: cut.has(day),
       classes: timetable.classes

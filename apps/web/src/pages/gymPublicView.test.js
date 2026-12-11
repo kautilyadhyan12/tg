@@ -147,16 +147,19 @@ describe('the next seven days of classes (Q11)', () => {
 
   it('seven days from the business’s today, across a month’s end: Today, Tomorrow, then the weekday over the date', () => {
     const week = weekView(TABLE, READ_AT);
-    expect(week.map((d) => [d.day, d.label, d.date])).toEqual([
-      ['2027-01-31', 'Today', '31 Jan'],
-      ['2027-02-01', 'Tomorrow', '1 Feb'],
-      ['2027-02-02', 'Tue', '2 Feb'],
-      ['2027-02-03', 'Wed', '3 Feb'],
-      ['2027-02-04', 'Thu', '4 Feb'],
-      ['2027-02-05', 'Fri', '5 Feb'],
-      ['2027-02-06', 'Sat', '6 Feb'],
-    ]);
+    // The date in the visitor's own order, the day first or the month first, and the button's the same as the heading's.
+    const dayFirst = /^Today, Sunday 31 January$/.test(week[0].full);
     expect(week[0].full).toMatch(/^Today, Sunday 31 January$|^Today, Sunday January 31$/);
+    const short = (d, mon) => (dayFirst ? `${d} ${mon}` : `${mon} ${d}`);
+    expect(week.map((d) => [d.day, d.label, d.date])).toEqual([
+      ['2027-01-31', 'Today', short(31, 'Jan')],
+      ['2027-02-01', 'Tomorrow', short(1, 'Feb')],
+      ['2027-02-02', 'Tue', short(2, 'Feb')],
+      ['2027-02-03', 'Wed', short(3, 'Feb')],
+      ['2027-02-04', 'Thu', short(4, 'Feb')],
+      ['2027-02-05', 'Fri', short(5, 'Feb')],
+      ['2027-02-06', 'Sat', short(6, 'Feb')],
+    ]);
     expect(week.map((d) => d.cut)).toEqual([false, false, true, false, false, false, false]);
   });
 
