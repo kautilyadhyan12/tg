@@ -954,7 +954,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 41f. [ ] **Apple Health** (`health-connect`'s twin): what item 40 brings from a watch by then, read from Apple Health; the privacy policy names it. Risky.
     - 41g. [ ] **The camera on iPhone** (`pose-camera`): the same model file, the selfie camera, the same body points handed to the same counting. Ordinary. Exercise folder 1 owns the Android piece: which folder builds 41g and 41h is Kd's word when they are reached.
     - 41h. [ ] **The iPhone's reading matches Android's**: Kd's exercise videos, uploaded to a place of their own that the check reads (Kd, 2026-12-05), are read in the simulator, and the body points and counts must agree with Android's kept readings within a stated limit: the proof for every exercise, each being data. Ordinary.
-    - 41i. [ ] **KWAZO on TestFlight, set up**: the app's id at Apple, its signing kept by Expo, the store build for iPhone checked and accepted by Apple; no testers yet (Kd, 2026-12-10). Ordinary.
+    - 41i. [x] **KWAZO on TestFlight, set up** — merged 2026-12-11 (PR #788).
     - 41j. [ ] **Notifications on iPhone**: Apple's key, and the server sends to iPhones as it does to Android. Risky.
     - 41k. [ ] **Sign in with Apple and with Google on iPhone**, the server's half with it; deleting an account tells Apple; then friends with iPhones are asked in to TestFlight, Apple reviewing the test once (41i's). Risky; a new package.
     - 41l. [ ] **Paying through the App Store**, after 21e-i and 21e-ii: the two prices, Buy, Restore, and a purchase told by Apple changes the plan once. What a business sells its members stays as it is: the plan quotes Apple's rule for it. Risky.
