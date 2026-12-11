@@ -1,0 +1,10 @@
+# A line just scrolled to sits at the bottom edge, where the bar with Continue can cover it: lifted a quarter of the
+# screen, slowly, so it is pressed and not the bar. Where the page ends first it cannot move, and is already above the bar
+# (41c: centring it instead, as first built, gave up at the largest text on every page that ends before its middle).
+appId: ${APP_ID}
+---
+- swipe:
+    start: "50%, 72%"
+    end: "50%, 47%"
+    duration: 800
+- waitForAnimationToEnd

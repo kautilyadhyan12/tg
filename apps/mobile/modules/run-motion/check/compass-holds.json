@@ -1,0 +1,140 @@
+{
+ "about": "Ways of holding a phone (ROADMAP Stage 5 41c), each as Android's rotation matrix, row by row: the phone's x (to its right edge), y (to its top) and z (out of its screen) in east, north and up. Read by modules/run-motion/check/ios/main.swift (an iPhone's gravity and field for each hold must give the same matrix back) and by test/iphoneRunPieces.test.ts (the beam's way for each matrix, in degrees clockwise from true north).",
+ "holds": [
+  {
+   "name": "flat, face up, its top to the north",
+   "r": [
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "beam": 0
+  },
+  {
+   "name": "flat, face up, its top to the east",
+   "r": [
+    0,
+    1,
+    0,
+    -1,
+    0,
+    0,
+    0,
+    0,
+    1
+   ],
+   "beam": 90
+  },
+  {
+   "name": "raised 40 degrees to be read, its top to the south-west",
+   "r": [
+    -0.707106781187,
+    -0.54167522042,
+    0.454519477672,
+    0.707106781187,
+    -0.54167522042,
+    0.454519477672,
+    0,
+    0.642787609687,
+    0.766044443119
+   ],
+   "beam": 225
+  },
+  {
+   "name": "upright in front of the face, its back to the north",
+   "r": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    -1,
+    0,
+    1,
+    0
+   ],
+   "beam": 0
+  },
+  {
+   "name": "upright in front of the face, its back to the west",
+   "r": [
+    0,
+    0,
+    1,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0
+   ],
+   "beam": 270
+  },
+  {
+   "name": "face down, its top to the west",
+   "r": [
+    0,
+    -1,
+    0,
+    -1,
+    0,
+    0,
+    0,
+    0,
+    -1
+   ],
+   "beam": 270
+  },
+  {
+   "name": "on its side and upright, its back to the east",
+   "r": [
+    0,
+    0,
+    -1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    0
+   ],
+   "beam": 90
+  },
+  {
+   "name": "flat, tipped 30 degrees sideways in the hand, its top to the north",
+   "r": [
+    0.866025403784,
+    0,
+    0.5,
+    0,
+    1,
+    0,
+    -0.5,
+    0,
+    0.866025403784
+   ],
+   "beam": 0
+  },
+  {
+   "name": "raised 70 degrees, its top to the south-east",
+   "r": [
+    -0.707106781187,
+    0.241844762648,
+    -0.664463024389,
+    -0.707106781187,
+    -0.241844762648,
+    0.664463024389,
+    0,
+    0.939692620786,
+    0.342020143326
+   ],
+   "beam": 135
+  }
+ ]
+}

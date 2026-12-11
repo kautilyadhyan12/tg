@@ -61,7 +61,7 @@ appId: ${APP_ID}
 - scrollUntilVisible:
     element: "Steady.*"
     direction: DOWN
-    centerElement: true
+- runFlow: lift.yaml
 - tapOn: "Steady.*"
 - waitForAnimationToEnd
 - takeScreenshot: 12-setup-target-answered
@@ -77,7 +77,7 @@ appId: ${APP_ID}
 - scrollUntilVisible:
     element: "Mostly sitting.*"
     direction: DOWN
-    centerElement: true
+- runFlow: lift.yaml
 - tapOn: "Mostly sitting.*"
 - waitForAnimationToEnd
 - takeScreenshot: 13-setup-week-answered
@@ -92,7 +92,7 @@ appId: ${APP_ID}
 - scrollUntilVisible:
     element: "I have read and understood this"
     direction: DOWN
-    centerElement: true
+- runFlow: lift.yaml
 - tapOn: "I have read and understood this"
 - waitForAnimationToEnd
 - takeScreenshot: 14-setup-health-answered
@@ -115,7 +115,7 @@ appId: ${APP_ID}
 - scrollUntilVisible:
     element: "I have read and understood this"
     direction: DOWN
-    centerElement: true
+- runFlow: lift.yaml
 - takeScreenshot: 16-setup-your-plan-lower
 - tapOn: "I have read and understood this"
 - tapOn: "Finish setup"
