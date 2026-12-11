@@ -15,6 +15,7 @@ import { forMovement, isOther } from "../scripts/movementVideos.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
 
 const PUSH_PRESS = readMovement("push-press");
+const STRICT_PRESS = readMovement("overhead-press");
 const VIDEOS = proofVideos();
 /** Each exercise and the sets of its own folder, by their labels in the proof. */
 const FILES = {
@@ -262,6 +263,22 @@ describe("a push press drawn as Kd's people do one, and the one rule that each c
     const knee = (t: number): number => (t > 900 && t < 1300 ? 180 - 12 * Math.abs(t - 1100) / 200 : 168);
     const lift = (t: number): number => (t > 900 && t < 1300 ? 20 * (1 - Math.abs(t - 1100) / 200) : 0);
     expect(reps((t) => ({ ...press(0)(t), arm: (press(0)(t).arm ?? 0) + lift(t), knees: [knee(t), knee(t)] }))).toEqual(otherBy("knees dip"));
+  });
+
+  // Round one (H1): the knees' straightest was kept for as long as the person stood there, so knees once locked and then
+  // softened read every later strict press as a dip of 13.
+  it("knees locked (179) for 1.2 s after unracking, then softened to 166 and three strict presses with no dip: another movement each, and the strict press counts all three", () => {
+    const knee = (t: number): number => (t < 1200 ? 179 : t < 1500 ? 179 - 13 * ((t - 1200) / 300) : 166);
+    const shape = (t: number): Body => {
+      const s = t - 2500;
+      const n = Math.floor(s / 2000);
+      const p = s - n * 2000;
+      const a = s < 0 || n > 2 ? 0 : p < 600 ? p / 600 : p < 900 ? 1 : p < 1500 ? 1 - (p - 900) / 600 : 0;
+      const elbow = RACK_ELBOW + (172 - RACK_ELBOW) * a;
+      return { ...RACK, arm: RACK_ARM + (165 - RACK_ARM) * a, elbow, elbows: [elbow, elbow + 2], knees: [knee(t), knee(t) - 1] };
+    };
+    expect(reps(shape, 9500)).toEqual([...otherBy("knees dip"), ...otherBy("knees dip"), ...otherBy("knees dip")]);
+    expect(reps(shape, 9500, STRICT_PRESS).map((r) => r.verdict)).toEqual(["counted", "counted", "counted"]);
   });
 
   it("one arm: the free arm held straight out at level (its elbow 170) while the bell's arm racks, its elbow at 80: ready, and the press counts", () => {

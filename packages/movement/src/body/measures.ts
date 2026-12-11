@@ -680,6 +680,11 @@ function higherArm(readings: ReadonlyMap<MeasureName, Reading>): { lean: Reading
 
 /** How long the arm last read as the higher one holds that place while it goes unread (`BodyMeasures.higherNow`), ms. */
 const HIGHER_HOLD = 500;
+/** How much lower the arm read instead must be for the hold to take (`BodyMeasures.higherNow`), degrees (round one, L1). Two arms
+ *  holding one bar read within a few degrees at the top of a press (Kd's push pressers and jerkers 0.2 to 2.5 apart there, the
+ *  higher one unread for a moment), and holding them blanked the drive for no cause; a one-arm kettlebell presser's free arm reads
+ *  tens of degrees below her bell's arm (54 to 67 from hanging, her bell's arm 166 to 178, Kettlebell Push Press2). */
+const HIGHER_GAP = 10;
 
 export interface MeasuredBody {
   readonly t: number;
@@ -899,8 +904,8 @@ export class BodyMeasures {
     const lastArm = last === null ? undefined : ARMS[last.side];
     const lastLean = lastArm === undefined ? undefined : readings.get(lastArm.lean);
     const lastRead = lastLean !== undefined && (lastLean.flat ?? lastLean.world) !== null;
-    // Held: the arm last read as the higher one is unread now, a moment ago, and the arm read instead reads lower than it did.
-    const held = found !== null && last !== null && found.side !== last.side && !lastRead && t - last.t <= HIGHER_HOLD && found.at < last.at;
+    // Held: the arm last read as the higher one is unread now, a moment ago, and the arm read instead reads well below it.
+    const held = found !== null && last !== null && found.side !== last.side && !lastRead && t - last.t <= HIGHER_HOLD && found.at < last.at - HIGHER_GAP;
     if (held) return null;
     if (found !== null) this.higherLast = { side: found.side, t, at: found.at };
     return found;

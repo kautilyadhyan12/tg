@@ -480,6 +480,16 @@ describe("the arm raised higher, read whole (54s-i): its lean and that same arm'
     expect(lean[5]).toBeCloseTo(90, 6);
   });
 
+  it("both arms overhead holding one bar, 2 degrees apart, the higher one unread for a moment: the other arm at once, never a moment unread (round one, L1)", () => {
+    const bothUp = oneArmUp();
+    // The right arm at 178 from hanging, its elbow and wrist straight up from its shoulder (0, -0.5, 0.1) but 2 degrees back.
+    bothUp[KP.right_elbow] = [-0.0098, -0.7798, 0.1];
+    bothUp[KP.right_wrist] = [-0.0185, -1.0297, 0.1];
+    const lean = measure([frame(0, bothUp), frame(100, bothUp, { hidden: [KP.left_elbow, KP.left_wrist] })]).map((m) => read(m, "higher upper arm lean").flat);
+    expect(lean[0]).toBeCloseTo(180, 6);
+    expect(lean[1]).toBeCloseTo(178, 1);
+  });
+
   it("both arms read, the raised one lowered below the free arm: the free arm, at once", () => {
     const lowered = oneArmUp();
     lowered[KP.left_elbow] = [0, -0.22, -0.1];

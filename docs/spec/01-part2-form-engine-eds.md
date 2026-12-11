@@ -3972,18 +3972,20 @@ before it, and one whose camera slides. Judged: 16 sets of 16 people, 34 reps; 1
   press under two replays (farther, tilted right), so a fall, which reads him 7.5. A woman's shallow dip kept her knees past standing
   tall's 160 while her arms sank with the bar, and a man's held its bottom with his bell settled, so each standing was taken at the
   dip's bottom: a new standing now keeps a fall's knees where they stood when it finds them bent more than half the rule's line below
-  (`carried`), and a fall is read from the straightest the knees were held still in the moment before or where the person stood
+  the straightest it found them standing over the rule's second before, never from longer ago (`carried`; round one: knees locked
+  for 1.2 s after unracking and then held soft read three later strict presses as dips of 13, all counted), and a fall is read from the straightest the knees were held still in the moment before or where the person stood
   (`fallFrom`; a passing straightening, a strict presser's knees snapped straight for a third of a second as he re-racked, is no
   reference). Done twice as slowly, a push press's knees straighten and hold still while the arms are still rising, so for this rule a
   person stands still again only with the arms at rest where they stood ready and the knees within the rule's line of their
   straightest (`lastStill`). Set by `movement-check` half way from the nearest strict press, as filmed, to the shallowest push press
-  (the nearest strict press 8.4 degrees, the shallowest push press 13.9, as filmed and under the replays that set numbers; 12 to 17 with one person left out); the press refuses a rep whose knees bend past 10 (54k-ii), so no rep is both. A dip already seen past its line stands
+  (the nearest strict press 8.4 degrees, the shallowest push press 13.9, as filmed and under the replays that set numbers; 12 to 18 with one person left out); the press refuses a rep whose knees bend past 10 (54k-ii), read over its own moment, so between 10 and 12 a rep is
+  neither, and a drawn strict press on soft knees, locked first or not, is the press's and never the push press's. A dip already seen past its line stands
   where the knees are lost after it; one never seen deep enough is unseen, another movement.
 - **Two mends every movement gets:** a count rule the person already met standing asks nothing of how far a rep tried (a facing
   man's bar in the rack read on the arm whose elbow the 3D points gave at 134 degrees, past "arms straight", and every push press
   of his was silent); and a set may end with the weight held overhead (`lastRep`, as the sit-up's), four of his videos ending so.
 - **Measured:** as filmed every judged set counts by eye, with each person left out but the one written (the woman who dips the
-  least, 16 and 21 degrees facing the phone, 1 of 2 with herself left out, the line then 17), nothing marked and the coach saying
+  least, 16 and 21 degrees facing the phone, 1 of 2 with herself left out, the line then 18), nothing marked and the coach saying
   only the count; every other movement's video counts 0 under the push press and is told nothing, as filmed and under every held
   replay, with every set of numbers, the strict presses, the halos, the front raises, the squats, lunges, deadlifts, swings, the
   snatch, the clean and the high pulls among them; under every held replay every judged set counts by eye (a passer-by hides at

@@ -802,8 +802,11 @@ export class MovementMatcher {
   /** For each measure a fall reads, how far below where the person stood a new standing may find it and still be taken: half
    *  the least line of the falls that read it (`carried`). */
   private readonly fallSettle: ReadonlyMap<string, number>;
-  /** For each measure a fall reads, the straightest it has stood since the standing was last taken whole (`carried`). */
-  private readonly fallHigh = new Map<string, number>();
+  /** For each measure a fall reads, the longest moment before of the falls that read it, ms (`carried`). */
+  private readonly fallSpan: ReadonlyMap<string, number>;
+  /** For each measure a fall reads, its readings in the standings found still over that moment (`fallSpan`), as found, never as
+   *  carried (`carried`). */
+  private fallSeen = new Map<string, { readonly t: number; readonly v: number }[]>();
   /** Each rep's reference for a fall, by rule (`fallFrom`), worked out once. */
   private readonly fallRefs = new WeakMap<Rep, Map<string, ReadonlyMap<string, number>>>();
   /** The frames of the last `moving` in which the person stood upright on the floor, for a movement read on the move. */
@@ -863,11 +866,16 @@ export class MovementMatcher {
     this.gap = breakOf(movement, limits);
     this.onTheMove = movement.counting === "fast rhythm" || movement.counting === "jump";
     const settle = new Map<string, number>();
+    const span = new Map<string, number>();
     for (const r of movement.rules) {
       if (r.read.kind !== "fall") continue;
-      for (const n of r.read.measures) settle.set(n, Math.min(settle.get(n) ?? Number.POSITIVE_INFINITY, (r.atLeast ?? 0) / 2));
+      for (const n of r.read.measures) {
+        settle.set(n, Math.min(settle.get(n) ?? Number.POSITIVE_INFINITY, (r.atLeast ?? 0) / 2));
+        span.set(n, Math.max(span.get(n) ?? 0, r.before ?? 0));
+      }
     }
     this.fallSettle = settle;
+    this.fallSpan = span;
     this.sign = movement.drive.toward === "lower" ? 1 : -1;
     this.driveIsHeight = isHeight(movement.drive.measure);
     this.waitsForFloor = this.driveIsHeight && movement.drive.measure !== HIPS_ON_PICTURE;
@@ -1080,14 +1088,14 @@ export class MovementMatcher {
     if (still !== null) {
       const before = this.standing;
       const whole = turned || before === null;
-      const taken = whole ? still : this.carried(still, before);
-      this.standing = taken;
-      // The straightest each measure a fall reads has stood since this standing was taken whole (`carried`).
-      for (const n of this.fallSettle.keys()) {
-        const v = taken.heights.get(n);
-        if (v === undefined) continue;
-        this.fallHigh.set(n, whole ? v : Math.max(this.fallHigh.get(n) ?? v, v));
+      // Each measure a fall reads, as this standing was found, over its falls' moment before (`carried`).
+      for (const [n, span] of this.fallSpan) {
+        const kept = whole ? [] : (this.fallSeen.get(n) ?? []).filter((x) => t - x.t <= span);
+        const v = still.heights.get(n);
+        if (v !== undefined) kept.push({ t, v });
+        this.fallSeen.set(n, kept);
       }
+      this.standing = whole ? still : this.carried(still, before);
     }
     // Never still, read on the move (a fast rhythm, a jump): where the person stood upright on the floor (`movingStanding`).
     if (found === null && this.onTheMove) this.standing = this.movingStanding() ?? this.standing;
@@ -1121,17 +1129,20 @@ export class MovementMatcher {
     // A measure a fall reads (54s-i), found bent further than half its rule's line below where the person stood: a standing
     // taken in the middle of a dip, the arms settled with the weight while the knees still read past standing tall's 160 (a
     // two-handed kettlebell presser's left knee 146 at his dip's bottom, 173 as he stood), keeps the knees where they stood.
-    // Against the straightest it has stood since this standing was taken whole, never the standing a frame before: a dip
-    // read picture by picture moved it a few degrees a frame, each within the room (his knee 173 to 147 in 0.4 s).
-    const settled = [...this.fallSettle].filter(([n, room]) => {
+    // Against the straightest it was found standing over its falls' moment before (`fallSeen`), never the standing a frame
+    // before: a dip read picture by picture moved it a few degrees a frame, each within the room (his knee 173 to 147 in 0.4 s).
+    // Never from longer ago (round one, H1): knees locked for a moment after unracking and then softened would read every later
+    // strict press as a dip.
+    const settled = [...this.fallSettle].flatMap(([n, room]) => {
       const now = still.heights.get(n);
-      const then = this.fallHigh.get(n) ?? before.heights.get(n);
-      return now !== undefined && then !== undefined && now < then - room;
+      const seen = this.fallSeen.get(n) ?? [];
+      const then = seen.length === 0 ? undefined : Math.max(...seen.map((x) => x.v));
+      return now !== undefined && then !== undefined && now < then - room ? [[n, then] as const] : [];
     });
     if (missing.length === 0 && settled.length === 0) return still;
     const heights = new Map(still.heights);
     for (const n of missing) heights.set(n, before.heights.get(n) ?? 0);
-    for (const [n] of settled) heights.set(n, this.fallHigh.get(n) ?? before.heights.get(n) ?? 0);
+    for (const [n, then] of settled) heights.set(n, then);
     return { ...still, heights };
   }
 
@@ -1308,6 +1319,7 @@ export class MovementMatcher {
     this.topAfterRep = false;
     this.standing = null;
     this.standingSince = null;
+    this.fallSeen = new Map();
     this.leading = [];
     this.upright = [];
     this.lastMoving = null;
@@ -1902,9 +1914,9 @@ export class MovementMatcher {
     const L = this.limits;
     const frames = rep.lead.filter((x) => x.t >= from);
     // Each measure's straightest where it was held still in the moment before, or where the person stood ready (a rule read up
-    // to the rep's bottom, `bent` its own line).
-    const held = this.stillTops(rep, names, rep.leadFrom);
-    const top = new Map(names.map((n) => [n, Math.max(rep.standing.heights.get(n) ?? Number.NEGATIVE_INFINITY, held.get(n) ?? Number.NEGATIVE_INFINITY)]));
+    // to the rep's bottom, `bent` its own line; no other rule asks it).
+    const held = bent === null ? null : this.stillTops(rep, names, rep.leadFrom);
+    const top = held === null ? null : new Map(names.map((n) => [n, Math.max(rep.standing.heights.get(n) ?? Number.NEGATIVE_INFINITY, held.get(n) ?? Number.NEGATIVE_INFINITY)]));
     let last = from;
     for (const head of frames) {
       if (rep.start - head.t < L.stillFor) break;
@@ -1924,6 +1936,7 @@ export class MovementMatcher {
       const drives = span.map((x) => x.drive);
       const standing =
         bent === null ||
+        top === null ||
         (drives.every((d) => d !== null && Math.abs(d - rep.standing.drive) <= this.stillBy) &&
           Math.max(...drives.map((d) => d ?? 0)) - Math.min(...drives.map((d) => d ?? 0)) <= this.stillBy &&
           read.every((n) => span.every((x) => (x.heights.get(n) ?? 0) > (top.get(n) ?? 0) - bent)));
