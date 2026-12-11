@@ -3900,8 +3900,8 @@ Dumbbell Hammer Preacher Curl2 (three quarters) and Cable Preacher Curl2 (from t
   sitting cross-legged he raises a hand to his chin (2), with a knee on a chair he waves (4, and told "Curl all the way up to count."
   four times and "Keep your whole body in view." once). Since round one no other video is told anything as filmed (getting up from a
   chair and sitting up on a bed were told the curl's words: "curled up" at 78 leaves their forearms short of three quarters of the way,
-  never tried, and "trunk still" at 47 refuses the bed's sitting up). No job removes them yet; whether the curls are published counting
-  with them written is Kd's (54m-i's handoff). At a preacher bench the trunk and the hips are read through the pad. **Each reference** counts every curl as filmed, under every replay that must hold and from a phone on the floor, nothing marked
+  never tried, and "trunk still" at 47 refuses the bed's sitting up). No job removes them yet; the curls are published counting
+  with them written, Kd's ruling at round one. At a preacher bench the trunk and the hips are read through the pad. **Each reference** counts every curl as filmed, under every replay that must hold and from a phone on the floor, nothing marked
   and nothing said, but three, each written: the EZ-bar preacher reference's one curl in its part played is the one the passer-by
   between reps hides; the hammer preacher reference begins mid-set, his arm turning at the bottom with no pause, and at 15 and 8
   pictures a second, with pictures dropped unevenly or the curl done faster, his one curl has no start (a live set begins held
