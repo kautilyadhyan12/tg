@@ -7171,7 +7171,8 @@ and act on them together, as the sign says.
 
 ### 16.10 Ready-made messages (ROADMAP Stage 2 item 28; `rulings/2026-12-08-28-ready-made-messages.md`)
 
-*(ADDED 2026-12-08 as a plan. Nothing here is built yet: 28a, 28b and 28c build it, each in a fresh terminal.)*
+*(ADDED 2026-12-08 as a plan. Nothing here is built yet: 28a, then 28b and 28c together as one job (joined 2026-12-11,
+`rulings/2026-12-11-web-jobs-joined.md`), build it, each in a fresh terminal.)*
 
 Kd asked how AI could save a business time. Most of what was offered was already built (At risk, the
 automatic messages, the lead follow-up emails, the weekly summary, the import), and what was left was the one
@@ -7317,6 +7318,10 @@ membership, the pass) is read against the phone's own words, and the phone's wor
 
 *(ADDED 2026-12-08 as a plan. Nothing here is built yet. Each of Q1 to Q8 is built in a fresh terminal, and its
 own plan settles what this section leaves open.)*
+
+*(Since 2026-12-11, `rulings/2026-12-11-web-jobs-joined.md`: fewer jobs, the same things built. Q5 is built in Q4's
+job, M11 in Q7's as its first step, Q12 in Q11's, and the ten styles (Q13) in four jobs. Each part below is still
+built whole, with its own worst thing as a first test.)*
 
 **Kd's idea.** Each business gets an attractive card with a QR code, to print and put up and to post on social
 media. Scanning it opens a page of ours that describes the business (what it offers, its memberships, its
@@ -7466,7 +7471,7 @@ app, Join offers **Pay online**.
 - **Cash App Pay** is switched on for a business in the United States: the payment reads "Paid with Cash App",
   and its refund is proved in Square's test area first. **Bank transfer stays off** (M11). Afterpay stays off.
 - *The worst thing:* money taken and no membership, or a membership given and no money. Risky, with the two
-  extra passes (CLAUDE.md §6) over Q1 and Q7 together before any real person pays. It waits for M11.
+  extra passes (CLAUDE.md §6) over Q1 and Q7 together before any real person pays. M11 is built in this job, first (joined 2026-12-11).
 
 **Q8, UPI in India.** Pay online through Razorpay's page for an Indian business, once 18f is built. Risky.
 
