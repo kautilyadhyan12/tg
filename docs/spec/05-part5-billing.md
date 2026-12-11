@@ -280,10 +280,15 @@ product, or a plan with no end, changes nothing and is logged as an error.
 The plan ends at the store's date, or at the end of the store's grace
 while a payment is retried (`past_due`); a refund ends it at once; a cancel
 keeps it to its date (`cancel_at_period_end`). One row a person:
-`owner_type` 'user', `provider` 'revenuecat', `provider_ref` the person's
-id, written under the person's lock, an older answer never over a newer
-one (`provider_updated_at` holds RevenueCat's `request_date_ms`). A
-transfer is two people's records read again. A live row past its end by an
+`owner_type` 'user', `provider` 'revenuecat', `provider_ref` the RevenueCat
+record it comes from (its `original_app_user_id`), unique, so one record is
+one person's. Whose a record is: a record first known by one of our ids is
+that person's (an id RevenueCat holds as an alias of it gets nothing); any
+other record, first known by RevenueCat's anonymous id because the phone used
+RevenueCat before sign-in, is the first of our people it was read for.
+Written under the record's lock, then the person's, an older answer never
+over a newer one (`provider_updated_at` holds RevenueCat's
+`request_date_ms`). A transfer is two people's records read again. A live row past its end by an
 hour with no newer answer is asked about again by itself. The gym plans'
 2-day grace never touches these rows. Store testers' purchases (sandbox)
 grant the plan; nothing on our side counts them as money.
