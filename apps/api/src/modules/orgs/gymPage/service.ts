@@ -40,6 +40,25 @@ import {
   type PublicGymReach,
   type TypedGymPageLinks,
   GYM_PAGE_MAX_HEADLINE_CHARS,
+  GYM_PAGE_MAX_HIGHLIGHTS,
+  GYM_PAGE_MAX_QUESTIONS,
+  OWN_WORDS,
+  emptyHighlight,
+  emptyQuestion,
+  gymPageHighlightSchema,
+  gymPageOfferSchema,
+  gymPageQuestionSchema,
+  highlightProblem,
+  offerProblem,
+  offerShows,
+  questionProblem,
+  tidyHighlight,
+  tidyOffer,
+  tidyQuestion,
+  type GymPageHighlight,
+  type GymPageOffer,
+  type GymPageQuestion,
+  type OwnWordsProblem,
   GYM_PAGE_PHOTOS_PER_PLACE,
   GYM_PAGE_PHOTO_WORDS,
   photoPlaceFullWords,
@@ -167,7 +186,66 @@ export async function getGymPage(deps: Pick<GymPageDeps, "sql">, userId: string,
     reach: withDetails(page.reach, contact),
     contact: staffContact(contact, org.country),
     links: shownLinks(page.links),
+    ...ownWords(page.words),
   };
+}
+
+// ── THE BUSINESS'S OWN WORDS (Q9-b; spec Part 3 §16.11) ──
+//
+// The worst thing here: a special offer still on the website after its last day, so somebody comes in for a price the
+// business no longer gives. So the public page sends the offer only through its last day in the business's own time zone
+// (`offerShows`), and a Save refuses a last day already gone there. Nothing with a [blank] left from an idea is kept.
+
+/** The items of a stored list its schema reads, up to `max`; anything else is left out. */
+function readList<T>(schema: { safeParse: (v: unknown) => { success: true; data: T } | { success: false } }, raw: unknown, max: number): T[] {
+  if (!Array.isArray(raw)) return [];
+  const read: T[] = [];
+  for (const item of raw) {
+    const one = schema.safeParse(item);
+    if (one.success) read.push(one.data);
+  }
+  return read.slice(0, max);
+}
+
+/** The business's own words as staff and visitors read them. */
+function ownWords(words: repo.OwnWordsRow): { highlights: GymPageHighlight[]; questions: GymPageQuestion[]; offer: GymPageOffer | null } {
+  const offer = gymPageOfferSchema.safeParse(words.offer);
+  return {
+    highlights: readList(gymPageHighlightSchema, words.highlights, GYM_PAGE_MAX_HIGHLIGHTS),
+    questions: readList(gymPageQuestionSchema, words.questions, GYM_PAGE_MAX_QUESTIONS),
+    offer: offer.success ? offer.data : null,
+  };
+}
+
+const ownWordsRefused = (problem: OwnWordsProblem): OrgsError => new OrgsError(400, problem, OWN_WORDS[problem]);
+
+/** The highlights as they are kept: tidied, an empty one dropped, one with no title or a [blank] refused. */
+function keptHighlights(typed: readonly GymPageHighlight[]): GymPageHighlight[] {
+  const kept = typed.filter((h) => !emptyHighlight(h));
+  for (const h of kept) {
+    const problem = highlightProblem(h);
+    if (problem !== null) throw ownWordsRefused(problem);
+  }
+  return kept.map(tidyHighlight);
+}
+
+/** The questions as they are kept: tidied, an empty one dropped, one without its question or answer, or with a [blank],
+ *  refused. */
+function keptQuestions(typed: readonly GymPageQuestion[]): GymPageQuestion[] {
+  const kept = typed.filter((q) => !emptyQuestion(q));
+  for (const q of kept) {
+    const problem = questionProblem(q);
+    if (problem !== null) throw ownWordsRefused(problem);
+  }
+  return kept.map(tidyQuestion);
+}
+
+/** The offer as it is kept, read on `today`, the business's own day: its last day from today to a year on. */
+function keptOffer(typed: GymPageOffer | null, today: string): GymPageOffer | null {
+  if (typed === null) return null;
+  const problem = offerProblem(typed, today);
+  if (problem !== null) throw ownWordsRefused(problem);
+  return tidyOffer(typed);
 }
 
 // ── HOW PEOPLE REACH THE BUSINESS (Q9-a; spec Part 3 §16.11) ──
@@ -270,6 +348,10 @@ export async function setGymPage(
 ): Promise<GymPage | null> {
   const { org } = await requireWritablePrivilege(deps, gymId, userId, "org.manage");
   if (!(await limit())) return null;
+  const today = dayInTz(deps.now(), org.timezone);
+  // An offer whose last day has passed is refused, unless it is the one already kept, sent back unchanged: that one is left
+  // as it is (read under the lock, below).
+  const pastOffer = body.offer !== undefined && body.offer !== null && offerProblem(body.offer, today) === "offer_past" ? tidyOffer(body.offer) : null;
   const page: repo.PageWrite = {
     shown: body.shown,
     headline: body.headline === undefined ? null : tidyHeadline(body.headline),
@@ -281,12 +363,22 @@ export async function setGymPage(
     reach: body.reach === undefined ? null : keptReach(body.reach),
     // Read before anything is written: a link refused leaves the whole page as it was.
     links: body.links === undefined ? null : keptLinks(body.links),
+    // Likewise the business's own words (Q9-b); the offer's last day is read in the business's own time zone.
+    highlights: body.highlights === undefined ? null : keptHighlights(body.highlights),
+    questions: body.questions === undefined ? null : keptQuestions(body.questions),
+    offer: body.offer === undefined || pastOffer !== null ? null : { set: keptOffer(body.offer, today) },
   };
   const shownMemberships = body.shownMemberships ?? null;
   const saved = await deps.sql.begin(async (tx) => {
     // The gym's lock, as a Join's own check takes it: a line unticked here, Memberships hidden or the website taken offline
     // is never added to a lead after this commits.
     await lockGym(tx, gymId);
+    if (pastOffer !== null) {
+      const kept = (await repo.pageFor(tx, gymId))?.words.offer ?? null;
+      if (kept === null || kept.title !== pastOffer.title || kept.line !== pastOffer.line || kept.ends !== pastOffer.ends) {
+        throw ownWordsRefused("offer_past");
+      }
+    }
     // Read under the lock Settings' own Save takes: a tick beside a detail Settings has not got is kept off.
     const details = await repo.contactOf(tx, gymId);
     let membershipsChanged = 0;
@@ -310,6 +402,9 @@ export async function setGymPage(
         parts: written.parts.join(" "),
         ...(page.reach === null ? {} : { reach: (["address", "phone", "whatsapp", "email"] as const).filter((k) => written.reach[k]).join(" ") }),
         ...(page.links === null ? {} : { links: GYM_PAGE_LINKS.filter((link) => written.links[link] !== null).join(" ") }),
+        ...(page.highlights === null ? {} : { highlights: String(page.highlights.length) }),
+        ...(page.questions === null ? {} : { questions: String(page.questions.length) }),
+        ...(page.offer === null ? {} : { offer: page.offer.set === null ? "none" : `ends ${page.offer.set.ends}` }),
         ...(shownMemberships === null ? {} : { memberships: String(shownMemberships.length), membershipsChanged: String(membershipsChanged) }),
       },
     });
@@ -324,6 +419,7 @@ export async function setGymPage(
     reach: withDetails(saved.written.reach, saved.details),
     contact: staffContact(saved.details, org.country),
     links: shownLinks(saved.written.links),
+    ...ownWords(saved.written.words),
     setUp: true,
     facilities: known(page.facilities),
     photos: shownPhotos(await repo.photosFor(deps.sql, gymId)),
@@ -603,6 +699,7 @@ export async function publicPage(deps: Pick<GymPageDeps, "sql" | "robotCheck" | 
   const { look, colour, parts } = lookOf(page);
   const showing = (part: GymPagePart): boolean => parts.includes(part);
   const photos = publicPhotos(await repo.photosFor(deps.sql, page.gymId));
+  const words = ownWords(page.words);
   return {
     name: page.name,
     city: page.city,
@@ -624,6 +721,10 @@ export async function publicPage(deps: Pick<GymPageDeps, "sql" | "robotCheck" | 
     parts,
     reach: publicReach(page),
     links: shownLinks(page.links),
+    highlights: showing("highlights") ? words.highlights : [],
+    questions: showing("faq") ? words.questions : [],
+    // Through its last day in the business's own time zone, never after (Q9-b).
+    offer: offerShows(words.offer, today) ? words.offer : null,
   };
 }
 
