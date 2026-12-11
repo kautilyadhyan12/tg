@@ -22,6 +22,7 @@ import { EMPTY_ENQUIRY, PUBLIC_PAGE_INK, dayWords, enquiryBody, enquiryProblem, 
 import { lookOf, menuPlan, pageColours, pageParts, robotCheckTheme } from './gymPageLooks';
 import { useRobotCheck } from './useRobotCheck';
 import PhotoViewer from '../components/common/PhotoViewer';
+import PageLinkIcon from './PageLinkIcon';
 import './gymPage.css';
 
 // A gym's own page, `/gyms/{slug}` (ROADMAP 20c-iv-a; spec Part 3 §16.3): a menu bar with the gym's logo (Q2) or name, its
@@ -633,6 +634,7 @@ function ReachLines({ page, preview }) {
           {links.map(([link, href]) => (
             <li key={link}>
               <Out href={href} preview={preview} external className="pg-btn pg-btn-2 pg-btn-sm">
+                <PageLinkIcon link={link} />
                 {GYM_PAGE_LINK_WORDS[link]}
               </Out>
             </li>
@@ -963,6 +965,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
                     {footLinks.map(([link, href]) => (
                       <li key={link}>
                         <Out href={href} preview={preview} external className="pg-footer-a">
+                          <PageLinkIcon link={link} />
                           {GYM_PAGE_LINK_WORDS[link]}
                         </Out>
                       </li>

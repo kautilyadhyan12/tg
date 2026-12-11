@@ -225,7 +225,37 @@ describe('the worst thing (Q9-a): a detail the business did not tick, or a link 
         expect(a.getAttribute('target')).toBe('_blank');
         expect(a.getAttribute('rel')).toBe('noopener noreferrer nofollow');
       }
+      // Each beside its own service's mark (Kd, at Q11's click-through), which a screen reader skips: the name says it.
+      expect(links.map((a) => a.querySelector('svg')?.dataset.mark ?? a.querySelector('svg')?.getAttribute('class'))).toEqual(['instagram', expect.stringContaining('lucide-globe')]);
+      expect(links.every((a) => a.querySelector('svg').getAttribute('aria-hidden') === 'true')).toBe(true);
+      expect(within(each).getByRole('link', { name: 'Instagram' })).toBeTruthy();
     }
+  });
+
+  it('every service the website links to has its own mark, never another’s', async () => {
+    api.getPublicGymPage.mockResolvedValue({
+      data: {
+        page: {
+          ...PAGE,
+          links: {
+            instagram: 'https://www.instagram.com/canalstreetgym/',
+            facebook: 'https://www.facebook.com/canalstreetgym',
+            tiktok: 'https://www.tiktok.com/@canalstreetgym',
+            youtube: 'https://www.youtube.com/@canalstreetgym',
+            website: 'https://canalstreet.co.uk/',
+          },
+        },
+      },
+    });
+    draw();
+    const [buttons] = await screen.findAllByRole('list', { name: 'Canal Street Gym online' });
+    expect(within(buttons).getAllByRole('link').map((a) => [a.textContent, a.querySelector('svg')?.dataset.mark ?? 'globe'])).toEqual([
+      ['Instagram', 'instagram'],
+      ['Facebook', 'facebook'],
+      ['TikTok', 'tiktok'],
+      ['YouTube', 'youtube'],
+      ['Website', 'globe'],
+    ]);
   });
 
   it('a link the rule would not keep is never drawn, whatever arrives', async () => {
