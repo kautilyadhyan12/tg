@@ -48,15 +48,21 @@ jobs:
           BASE: ${{ github.base_ref }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           # The movement tests and the movement proof (19 of a run's 28 working parts, 252 of its 309 minutes on
-          # 2026-12-11, when GitHub ran 20 parts at a time for every folder together) run on a pull request only when it changed
-          # something they read. MOVEMENT_READS: what they read outside packages/movement, which is the shared
-          # files the movement's code names and every file those take from, and the coach's clips in the phone app.
-          # MOVEMENT_NEVER_READS: the folders they read nothing else from. A file in neither (packages/movement,
-          # the package list, this file, a folder nobody has named here) runs them, and so does every push to
-          # master. packages/movement/test/whatChanged.test.ts works both lists out from the code again and is red
-          # when the movement reads a file they do not hold.
-          MOVEMENT_READS: '^packages/shared/src/(index|events|movement|movementDefinition|pose|voice|library/exerciseFile|library/words)\.ts$|^apps/mobile/(assets/voice/|src/camera/voiceClips\.ts$)'
-          MOVEMENT_NEVER_READS: '\.md$|^apps/(api|web|mobile)/|^packages/shared/(src|test)/|^docs/|^infra/|^\.github/workflows/iphone\.yml$'
+          # 2026-12-11, when GitHub ran 20 parts at a time for every folder together) are left out of a pull
+          # request only when every file it changed is in a folder they read nothing from. MOVEMENT_NEVER_READS: those
+          # folders. No package is among them: the movement's code imports @app/shared, whose one entry runs every
+          # file of it. MOVEMENT_READS: the files inside those folders that a movement test does open, the coach's
+          # clips and the app's list of them. A file in neither (any package, the package list, a folder nobody
+          # has named here) runs them; so does a change to this file, an error in either list, and every push to
+          # master. packages/movement/test/whatChanged.test.ts runs the lines below as they stand, follows every
+          # movement test's imports and is red when one leads into those folders, and holds the names of the files
+          # that build a path into them.
+          MOVEMENT_READS: '^apps/mobile/(assets/voice/|src/camera/voiceClips\.ts$)'
+          MOVEMENT_NEVER_READS: '\.md$|^apps/(api|web|mobile)/|^docs/|^infra/|^\.github/workflows/iphone\.yml$'
+          # The green runs of this repository's own, never a fork's whose branch has the same name.
+          RUNS_OF_OURS: '.workflow_runs[] | select(.head_repository.full_name == env.REPO) | .head_sha'
+          # One line each: the status, the file count, then the files, a moved file under both its names.
+          FILES_CHANGED: '.status, (.files | length), (.files[] | .filename, (.previous_filename // empty))'
         run: |
           set +e
           code=true
@@ -66,8 +72,13 @@ jobs:
           decide() {
             if [ -z "$files" ] || ! grep -qvE '\.md$' <<<"$files"; then code=false; fi
             if ! grep -qE '^apps/api/drizzle/' <<<"$files"; then migrations=false; fi
-            if [ "$EVENT" = pull_request ] && ! grep -qvE "$MOVEMENT_NEVER_READS" <<<"$files" &&
-              ! grep -qE "$MOVEMENT_READS" <<<"$files"; then movement=false; fi
+            # grep answers 1 for "no such line" and 2 for a list it cannot read: only three plain 1s leave them out.
+            local own outside opened
+            grep -qxF '.github/workflows/ci.yml' <<<"$files"; own=$?
+            grep -qvE "$MOVEMENT_NEVER_READS" <<<"$files"; outside=$?
+            grep -qE "$MOVEMENT_READS" <<<"$files"; opened=$?
+            if [ "$EVENT" = pull_request ] && [ -n "$MOVEMENT_NEVER_READS" ] && [ -n "$MOVEMENT_READS" ] &&
+              [ "$own" -eq 1 ] && [ "$outside" -eq 1 ] && [ "$opened" -eq 1 ]; then movement=false; fi
           }
           # decide-from-files:end
           # Judge the head against the newest green run of `$2` pushes on branch
@@ -77,11 +88,9 @@ jobs:
             local shas sha cmp status files
             shas=$(gh api -X GET "repos/$REPO/actions/workflows/ci.yml/runs" \
               -f branch="$1" -f event="$2" -f status=success -F per_page=20 \
-              --jq '.workflow_runs[].head_sha') || return 0
+              --jq "$RUNS_OF_OURS") || return 0
             for sha in $shas; do
-              # One line each: the status, the file count, then the files, a moved file under both its names.
-              cmp=$(gh api "repos/$REPO/compare/$sha...$HEAD" \
-                --jq '.status, (.files | length), (.files[] | .filename, (.previous_filename // empty))') || return 0
+              cmp=$(gh api "repos/$REPO/compare/$sha...$HEAD" --jq "$FILES_CHANGED") || return 0
               status=$(sed -n 1p <<<"$cmp")
               # Only a commit this one grew from counts; anything else is an
               # older or rewritten line, and the next older green run is tried.
@@ -109,7 +118,7 @@ jobs:
   # typecheck, lint, seven packages' tests at the same time and the movement proof, one after another: 51 minutes on
   # 2026-11-24, and tests that timed out only because the machine was busy (20 failed test steps in 100 runs).
   # Every test runs on every code push but the movement's own (its tests and its proof), which a pull request that
-  # changed nothing they read leaves out (`changes`, MOVEMENT_READS; Kd, 2026-12-11). Nothing else is skipped by
+  # changed only folders they read nothing from leaves out (`changes`, MOVEMENT_READS; Kd, 2026-12-11). Nothing else is skipped by
   # what a push touched, and nothing is remembered from an earlier run, because tests in one package read files
   # in another.
   # Each part has a time limit of 25 minutes: a part that grows past it goes red and is split again.

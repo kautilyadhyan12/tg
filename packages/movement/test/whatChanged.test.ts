@@ -1,10 +1,13 @@
 // Which pull requests leave the movement's tests and proof out (.github/workflows/ci.yml, `changes`; Kd, 2026-12-11).
-// The worst this could do: a pull request changes a file the count reads and the proof never runs on it. So the two
-// lists in ci.yml are worked out again here from the code itself, the lines that decide are run as they stand, on
-// the files of real pull requests, and the check master requires is run on what GitHub would hand it.
+// The worst this could do: a pull request changes a file the count reads and the proof never runs on it. So ci.yml's
+// own lines are run here as they stand, on the files of real pull requests and on lists gone wrong; every movement
+// test's imports are followed, and none may lead into a folder ci.yml says they never read; the files that build a
+// path into such a folder are named one by one; and the check master requires is run on what GitHub would hand it.
+// What this cannot see: a path into those folders put together from pieces that name none of them.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { readingFiles } from "../scripts/keptReadings.js";
 import { CLIPS_MODULE } from "../scripts/voiceClips.js";
@@ -15,6 +18,7 @@ const REPO = resolve(import.meta.dirname, "../../..");
 const PACKAGE = resolve(import.meta.dirname, "..");
 const CI = readFileSync(join(REPO, ".github/workflows/ci.yml"), "utf8").replace(/\r\n/g, "\n");
 const inRepo = (file: string): string => relative(REPO, file).replace(/\\/g, "/");
+const inPackage = (file: string): string => relative(PACKAGE, file).replace(/\\/g, "/");
 
 function setting(name: string): string {
   const found = new RegExp(`^ +${name}: '(.+)'$`, "m").exec(CI)?.[1];
@@ -28,6 +32,8 @@ function lines(marker: string): string {
 }
 const READS = setting("MOVEMENT_READS");
 const NEVER_READS = setting("MOVEMENT_NEVER_READS");
+/** Whether ci.yml's two lists, as they stand, take a file for one the movement's tests never read. */
+const neverRead = (file: string): boolean => new RegExp(NEVER_READS).test(file) && !new RegExp(READS).test(file);
 
 // The laptop's bash is Git's; its PATH's own `bash` can be Windows' empty one.
 const GIT_BASH = "C:/Program Files/Git/bin/bash.exe";
@@ -36,13 +42,21 @@ const works = (command: string): boolean => spawnSync(BASH, ["-c", command], { e
 const HAS_BASH = works("grep -qE b <<<abc");
 const HAS_JQ = HAS_BASH && works("jq -n 1");
 
+it("on GitHub nothing here is skipped: its machines have bash and jq", () => {
+  if ((process.env.CI ?? "") !== "") expect([HAS_BASH, HAS_JQ]).toEqual([true, true]);
+});
+
+interface Lists {
+  readonly reads?: string;
+  readonly neverReads?: string;
+}
 /** What `changes` decides for these files, by ci.yml's own lines. */
-function decide(files: string[], event = "pull_request"): { code: string; migrations: string; movement: string } {
+function decide(files: readonly string[], event = "pull_request", lists: Lists = {}): { code: string; migrations: string; movement: string } {
   const script = `set +e\ncode=true\nmigrations=true\nmovement=true\n${lines("decide-from-files")}\nfiles=$(cat)\ndecide\necho "$code $migrations $movement"`;
   const run = spawnSync(BASH, ["-c", script], {
     encoding: "utf8",
     input: files.join("\n"),
-    env: { ...process.env, EVENT: event, MOVEMENT_READS: READS, MOVEMENT_NEVER_READS: NEVER_READS },
+    env: { ...process.env, EVENT: event, MOVEMENT_READS: lists.reads ?? READS, MOVEMENT_NEVER_READS: lists.neverReads ?? NEVER_READS },
   });
   const [code, migrations, movement] = run.stdout.trim().split(" ");
   if (run.status !== 0 || code === undefined || migrations === undefined || movement === undefined) {
@@ -51,52 +65,77 @@ function decide(files: string[], event = "pull_request"): { code: string; migrat
   return { code, migrations, movement };
 }
 
-/** Every file outside this package whose code a test of it runs, the proof's files and both settings files included:
- *  each test's imports followed the way the kept readings' key follows them (keptReadings.ts), so from @app/shared only
- *  the file that defines each name taken, and what that file imports in turn. */
-function readOutside(): string[] {
-  const tests = readdirSync(join(PACKAGE, "test"), { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".test.ts"));
+/** The package's own code files, by folder, node_modules left out. */
+function codeFiles(): string[] {
+  const inFolders = ["src", "test", "scripts"].flatMap((folder) =>
+    readdirSync(join(PACKAGE, folder), { recursive: true, encoding: "utf8" })
+      .filter((f) => f.endsWith(".ts") && !f.includes("node_modules"))
+      .map((f) => join(PACKAGE, folder, f)),
+  );
+  return [...inFolders, join(PACKAGE, "vitest.config.ts"), join(PACKAGE, "vitest.proof.config.ts")];
+}
+
+/** Every file of the repository that a test of this package runs code from, the proof's files and both settings files
+ *  included: each test's imports followed the way the kept readings' key follows them (keptReadings.ts). An import
+ *  written as a path is followed to its end; one of a package of this repository goes to that package's folder. */
+function filesTestsRun(): string[] {
+  const tests = codeFiles().filter((f) => f.endsWith(".test.ts"));
   const every = join(PACKAGE, "test", "every-test.ts");
-  const imports = [...tests.map((f) => `./${f.replace(/\\/g, "/").replace(/\.ts$/, ".js")}`), "../vitest.config.js", "../vitest.proof.config.js"];
+  const imports = [...tests, join(PACKAGE, "vitest.config.ts"), join(PACKAGE, "vitest.proof.config.ts")].map((f) => `./${relative(join(PACKAGE, "test"), f).replace(/\\/g, "/").replace(/\.ts$/, ".js")}`);
   const text = imports.map((from) => `import ${JSON.stringify(from)};`).join("\n");
-  const files = readingFiles(every, (f) => (f === every ? text : readFileSync(f, "utf8")));
+  const files = readingFiles(every, (f) => (f === every ? text : readFileSync(f, "utf8"))).filter((f) => f !== every);
   expect(tests.length).toBeGreaterThan(90);
   expect(files.length).toBeGreaterThan(tests.length);
-  return files.map(inRepo).filter((f) => !f.startsWith("packages/movement/"));
+  return files.map(inRepo);
+}
+
+/** The folders ci.yml says the movement never reads, as a piece of a path written in the code. */
+const INTO_THOSE_FOLDERS = /(^|[\\/])(apps|docs|infra)([\\/]|$)|iphone\.yml/;
+/** The package's files whose code holds such a piece, in any string (a comment is not code). */
+function filesNamingThoseFolders(): string[] {
+  const own = [import.meta.filename, join(import.meta.dirname, "fixtures", "pullRequestFiles.ts")];
+  const names = (node: ts.Node): boolean =>
+    ((ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) && INTO_THOSE_FOLDERS.test(node.text)) ||
+    (ts.forEachChild(node, names) ?? false);
+  return codeFiles()
+    .filter((file) => !own.includes(file))
+    .filter((file) => names(ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, false, ts.ScriptKind.TS)))
+    .map(inPackage)
+    .sort();
 }
 
 describe("what the movement's tests and proof read", () => {
-  it("every file outside the package that a test's code runs is in MOVEMENT_READS, and the list names nothing else", () => {
-    const outside = readOutside();
+  it("no import of a movement test leads into a folder ci.yml says they never read", () => {
+    const run = filesTestsRun();
+    expect(run.filter(neverRead)).toEqual([]);
+    // What they run outside their own package is other packages' code, and no package is in that list.
+    const outside = run.filter((f) => !f.startsWith("packages/movement/"));
     expect(outside.length).toBeGreaterThan(0);
-    expect(outside.filter((f) => !new RegExp(READS).test(f))).toEqual([]);
-    expect(outside.filter((f) => !f.startsWith("packages/shared/src/"))).toEqual([]);
-    // The shared index is listed too: every name the movement takes comes through it.
-    const listed = /^\^packages\/shared\/src\/\(([^)]+)\)/.exec(READS)?.[1]?.split("|") ?? [];
-    expect([...listed].sort()).toEqual(["index", ...outside.map((f) => f.replace(/^packages\/shared\/src\/|\.ts$/g, ""))].sort());
+    expect(outside.filter((f) => !f.startsWith("packages/"))).toEqual([]);
+    expect(["packages/shared/src/index.ts", "packages/shared/src/memberBills.ts", "packages/shared/test/pose.test.ts", "packages/engine/src/index.ts", "packages/config/eslint-base.js", "packages/new/a.ts"].filter(neverRead)).toEqual([]);
+  }, 60_000);
+
+  // A file that builds a path into those folders is named here with what it does there. A new one is red until
+  // somebody has looked: what a test opens goes into MOVEMENT_READS, the rest is named here.
+  const BUILDS_A_PATH: Readonly<Record<string, string>> = {
+    "scripts/voiceLines.ts": "the coach's clips, which voice.test.ts opens: in MOVEMENT_READS, below",
+    "test/measurePoints.test.ts": "folders the measuring tool must refuse: named, never opened",
+    "scripts/phone-live.ts": "a command for the phone on the cable: no test runs it",
+    "scripts/phone-test.ts": "a command for the phone on the cable: no test runs it",
+  };
+  it("the files that build a path into those folders are the ones named here, and a test runs only two of them", () => {
+    const naming = filesNamingThoseFolders();
+    expect(naming).toEqual(Object.keys(BUILDS_A_PATH).sort());
+    const run = filesTestsRun().map((f) => f.replace(/^packages\/movement\//, ""));
+    expect(naming.filter((f) => run.includes(f))).toEqual(["scripts/voiceLines.ts", "test/measurePoints.test.ts"]);
   }, 60_000);
 
   it("the phone's files a test opens are in MOVEMENT_READS", () => {
-    expect(new RegExp(READS).test(`${inRepo(CLIPS)}/breathe_out_0.m4a`)).toBe(true);
-    expect(new RegExp(READS).test(inRepo(CLIPS_MODULE))).toBe(true);
     expect(inRepo(CLIPS)).toBe("apps/mobile/assets/voice");
-  });
-
-  it("this package, the package list and the checks' own file are in neither list, so a change to one runs everything", () => {
-    for (const file of [
-      "packages/movement/src/index.ts",
-      "packages/movement/exercises/barbell_curl.json",
-      "packages/movement/test/fixtures/a.json",
-      "packages/movement/vitest.config.ts",
-      "packages/config/tsconfig.base.json",
-      "packages/shared/package.json",
-      "packages/shared/library/exercises/calf_raise.json",
-      "pnpm-lock.yaml",
-      "package.json",
-      ".github/workflows/ci.yml",
-    ]) {
-      expect(new RegExp(NEVER_READS).test(file), file).toBe(false);
-    }
+    expect(inRepo(CLIPS_MODULE)).toBe("apps/mobile/src/camera/voiceClips.ts");
+    expect([`${inRepo(CLIPS)}/breathe_out_0.m4a`, inRepo(CLIPS_MODULE)].filter(neverRead)).toEqual([]);
+    // Beside them, what a movement test opens by a path of its own lies in no folder of the list.
+    expect(["packages/shared/library/exercises/squat.json", ".github/workflows/ci.yml", ".gitattributes", ".gitignore", "packages/shared/package.json"].filter(neverRead)).toEqual([]);
   });
 });
 
@@ -109,13 +148,15 @@ describe.skipIf(!HAS_BASH)("which pull requests leave the movement's tests and p
   // Real merged pull requests, by GitHub's own lists of their files (fixtures/pullRequestFiles.ts). What each should
   // do is said here from what the job WAS, never worked out from the lists.
   it.each<[string, number, "true" | "false"]>([
-    ["Q11, a website job with shared files of its own", 799, "false"],
-    ["the old password sign-in, server and website", 742, "false"],
+    ["the old password sign-in, the server and the website", 742, "false"],
     ["39b, share cards on the phone", 760, "false"],
     ["41a, an iPhone job with its own checks file", 776, "false"],
+    ["41b-i, an iPhone job", 780, "false"],
     ["the top pictures, the phone and a drawing", 744, "false"],
-    ["14f, the phone, the server and shared files of its own", 766, "false"],
     ["a store release of the phone app", 759, "false"],
+    ["Q11, a website job with shared files of its own", 799, "true"],
+    ["14f, the phone, the server and shared files of its own", 766, "true"],
+    ["14e-i, 117 files, the shared index past GitHub's first hundred", 750, "true"],
     ["54m-i, the curls", 792, "true"],
     ["54w, the low phone's feet, the movement alone", 775, "true"],
     ["Q9-a, a website job that adds a line to the shared index", 787, "true"],
@@ -124,38 +165,54 @@ describe.skipIf(!HAS_BASH)("which pull requests leave the movement's tests and p
     ["the movement tests on three machines, this checks file alone", 797, "true"],
     ["41i, an iPhone job that changes what git ignores", 788, "true"],
     ["the front page's new look, with a root tool", 764, "true"],
-    ["42, the server's move, with the checks file and the shared voice file", 773, "true"],
+    ["42, the server's move, with the checks file and shared files", 773, "true"],
   ])("%s (#%i)", (_name, number, movement) => {
     expect(decide(pull(number))).toMatchObject({ code: "true", movement });
   });
 
   // Names no list here has heard of, and the edges of the ones it has.
-  const WEBSITE = pull(799);
+  const SERVER_AND_WEBSITE = pull(742);
   it.each<[string, string[], "true" | "false"]>([
-    ["one movement file among a website job's", [...WEBSITE, "packages/movement/src/movement/summary.ts"], "true"],
-    ["one exercise's file among a website job's", [...WEBSITE, "packages/movement/exercises/barbell_curl.json"], "true"],
-    ["a server job that changes the pose's shared file", ["apps/api/src/routes/sync.ts", "packages/shared/src/pose.ts"], "true"],
-    ["the exercise file's own shape", ["packages/shared/src/library/exerciseFile.ts"], "true"],
+    ["one movement file among a server job's", [...SERVER_AND_WEBSITE, "packages/movement/src/movement/summary.ts"], "true"],
+    ["one exercise's file among a server job's", [...SERVER_AND_WEBSITE, "packages/movement/exercises/barbell_curl.json"], "true"],
+    ["one shared file the movement names nothing from, among a server job's", [...SERVER_AND_WEBSITE, "packages/shared/src/memberBills.ts"], "true"],
+    ["a shared test", ["packages/shared/test/publicSite.test.ts"], "true"],
+    ["the pose's shared file", ["apps/api/src/routes/sync.ts", "packages/shared/src/pose.ts"], "true"],
     ["a coach's clip recorded again", ["apps/mobile/assets/voice/breathe_out_0.m4a"], "true"],
     ["the app's list of clips", ["apps/mobile/src/camera/voiceClips.ts"], "true"],
     ["the old engine", ["packages/engine/src/counter.ts"], "true"],
     ["the shared settings", ["packages/config/eslint-base.js"], "true"],
-    ["the shared package's own list", ["packages/shared/package.json"], "true"],
+    ["this checks file among a server job's", [...SERVER_AND_WEBSITE, ".github/workflows/ci.yml"], "true"],
     ["a folder nobody has named", ["apps/watch/src/index.ts"], "true"],
     ["a new package nobody has named", ["packages/payments/src/index.ts"], "true"],
     ["a file moved out of the movement into the website, under both its names", ["apps/web/src/moved.ts", "packages/movement/src/moved.ts"], "true"],
     ["a name that only looks like the website's", ["xapps/web/a.ts"], "true"],
     ["a records-like name that is code", ["notes.md.ts"], "true"],
-    ["a shared file whose name only begins like one the movement reads", ["packages/shared/src/poseNotes.ts"], "false"],
-    ["a shared file in a folder, named like one the movement reads", ["packages/shared/src/library/pose.ts"], "false"],
-    ["a shared test", ["packages/shared/test/publicSite.test.ts"], "false"],
     ["the phone's other camera files", ["apps/mobile/src/camera/CameraScreen.tsx"], "false"],
+    ["a file whose name only begins like the app's list of clips", ["apps/mobile/src/camera/voiceClips.tsx"], "false"],
+    ["the iPhone's checks file alone", [".github/workflows/iphone.yml"], "false"],
   ])("%s", (_name, files, movement) => {
     expect(decide(files)).toMatchObject({ code: "true", movement });
   });
 
+  // A list gone wrong must run everything, on the very pull request that broke it and on every one after.
+  it.each<[string, Lists]>([
+    ["a bracket never closed in the never-read list", { neverReads: `${NEVER_READS}|^tools/(` }],
+    ["a bracket never closed in the read list", { reads: `${READS}|(` }],
+    ["an empty never-read list", { neverReads: "" }],
+    ["an empty read list", { reads: "" }],
+  ])("%s runs them for a server job", (_name, lists) => {
+    expect(decide(SERVER_AND_WEBSITE, "pull_request", lists).movement).toBe("true");
+    expect(decide(pull(775), "pull_request", lists).movement).toBe("true");
+  });
+  it("a never-read list that takes every file is caught on its own pull request, which holds this checks file", () => {
+    const takesAll = { neverReads: `${NEVER_READS}|` };
+    expect(decide(["packages/movement/src/index.ts"], "pull_request", takesAll).movement).toBe("false");
+    expect(decide([".github/workflows/ci.yml", "packages/movement/src/index.ts"], "pull_request", takesAll).movement).toBe("true");
+  });
+
   it("a push to master runs them whatever it holds", () => {
-    expect(decide(WEBSITE, "push")).toMatchObject({ code: "true", movement: "true" });
+    expect(decide(SERVER_AND_WEBSITE, "push")).toMatchObject({ code: "true", movement: "true" });
     expect(decide(["apps/api/src/routes/auth.ts"], "push").movement).toBe("true");
   });
 
@@ -164,6 +221,19 @@ describe.skipIf(!HAS_BASH)("which pull requests leave the movement's tests and p
     expect(decide([])).toMatchObject({ code: "false" });
     expect(decide(["apps/api/drizzle/0101_coaches.sql", "apps/api/src/db/schema.ts"])).toEqual({ code: "true", migrations: "true", movement: "false" });
     expect(decide(["apps/api/src/routes/auth.ts"]).migrations).toBe("false");
+  });
+});
+
+describe.skipIf(!HAS_JQ)("the files `changes` takes from GitHub's reply", () => {
+  it("a moved file is listed under both its names", () => {
+    // GitHub's own reply for a commit that moved a file (1933b6b), its other fields left out.
+    const reply = join(import.meta.dirname, "fixtures", "compareWithMovedFile.json");
+    const run = spawnSync(BASH, ["-c", 'jq -r "$FILES_CHANGED" "$REPLY_FILE"'], { encoding: "utf8", env: { ...process.env, FILES_CHANGED: setting("FILES_CHANGED"), REPLY_FILE: reply } });
+    const [status, count, ...files] = run.stdout.trim().split(/\r?\n/);
+    expect([run.status, status, count]).toEqual([0, "ahead", "6"]);
+    expect(files).toHaveLength(7);
+    expect(files).toContain("apps/mobile/walk/flows/sign-in-email.yaml");
+    expect(files).toContain("apps/mobile/walk/flows/sign-in.yaml");
   });
 });
 
