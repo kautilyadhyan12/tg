@@ -143,7 +143,7 @@ describe("the special offer's last day, in the business's own calendar", () => {
 
 describe("the parts", () => {
   it("Why choose us follows About us, and the questions come before the opening hours", () => {
-    expect(GYM_PAGE_PARTS).toEqual(["about", "highlights", "memberships", "facilities", "faq", "hours"]);
+    expect(GYM_PAGE_PARTS).toEqual(["about", "highlights", "memberships", "classes", "facilities", "coaches", "faq", "hours"]);
   });
   it("no more than four highlights and eight questions are taken", () => {
     const base = { shown: true, about: "", facilities: [], ownFacilities: [] };

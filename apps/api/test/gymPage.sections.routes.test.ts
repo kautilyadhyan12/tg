@@ -362,10 +362,11 @@ d("sections of a business's own on its website (real Postgres, real disk)", () =
       expect(hidden.sections.map((s) => s.id)).toContain(later.id);
       expect(hidden.parts).not.toContain(later.id);
       expect((await publicPage(gym)).body).not.toContain("Hidden one");
-      // The database holds the rule too: a part it does not know, one twice, or more than twelve.
+      // The database holds the rule too: a part it does not know, one twice, or more than fourteen (the eight named parts since
+      // Q11, and six sections).
       await expect(sql`UPDATE gym_pages SET parts = '{about,kids}' WHERE gym_id = ${gym.org.id}`).rejects.toThrow(/gym_pages_parts_check/);
       await expect(sql`UPDATE gym_pages SET parts = ${[later.id, later.id]}::text[] WHERE gym_id = ${gym.org.id}`).rejects.toThrow(/gym_pages_parts_check/);
-      await expect(sql`UPDATE gym_pages SET parts = ${[...DEFAULT, ...Array.from({ length: 7 }, () => randomUUID())]}::text[] WHERE gym_id = ${gym.org.id}`).rejects.toThrow(
+      await expect(sql`UPDATE gym_pages SET parts = ${[...DEFAULT, "classes", "coaches", ...Array.from({ length: 7 }, () => randomUUID())]}::text[] WHERE gym_id = ${gym.org.id}`).rejects.toThrow(
         /gym_pages_parts_check/,
       );
       await expect(sql`UPDATE gym_pages SET parts = ${[later.id.toUpperCase()]}::text[] WHERE gym_id = ${gym.org.id}`).rejects.toThrow(/gym_pages_parts_check/);
@@ -422,7 +423,8 @@ d("sections of a business's own on its website (real Postgres, real disk)", () =
       expect((await stored(gym.org.id)).map((r) => r.position)).toEqual([0, 1, 2]);
       await add(gym, owner.cookies, kids.id);
       expect((await stored(gym.org.id)).map((r) => r.position)).toEqual([0, 1, 2, 3]);
-      expect(GYM_PAGE_MAX_PHOTOS).toBe(28);
+      // Every place and section full, and a photo for each of twelve coaches (Q11): the database's own position check.
+      expect(GYM_PAGE_MAX_PHOTOS).toBe(40);
     },
     TIMEOUT_MS,
   );
