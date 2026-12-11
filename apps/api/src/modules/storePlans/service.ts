@@ -43,14 +43,23 @@ export const STORE_EVENTS = {
   overdueQuietMs: 60 * 60 * 1000,
   /** A purchase held back beside another plan of the person's own is asked about again this long after. */
   besideOtherAgainMs: 24 * 60 * 60 * 1000,
+  /** A record nobody holds waits this long after its message for the buyer to claim it before anybody else
+   *  it names may (the re-check's L6). RevenueCat delivers a purchase's own message within seconds. */
+  claimWaitMs: 10 * 60 * 1000,
 } as const;
 
-export type ApplyOutcome = "applied" | "unchanged" | "retry" | "not_ours" | "beside_other";
+/** `wait`: the record is nobody's yet and this person is not its buyer; asked about again after the wait. */
+export type ApplyOutcome = "applied" | "unchanged" | "retry" | "not_ours" | "beside_other" | "wait";
 
 /** Ask RevenueCat about one person and write its answer. When the record RevenueCat answers with belongs
  *  to another of our people (`ownerOf`), this person gets nothing of it and the record is written onto
  *  its owner instead, once. */
-export async function applyStorePlan(deps: StorePlanDeps, userId: string, followOwner = true): Promise<ApplyOutcome> {
+export async function applyStorePlan(
+  deps: StorePlanDeps,
+  userId: string,
+  opts: { followOwner?: boolean; mayClaim?: boolean } = {},
+): Promise<ApplyOutcome> {
+  const followOwner = opts.followOwner ?? true;
   if (!(await repo.personExists(deps.sql, userId))) {
     deps.log.warn({ event: "store_plan.unknown_person" }, "RevenueCat named a person this server does not have");
     return "not_ours";
@@ -73,7 +82,7 @@ export async function applyStorePlan(deps: StorePlanDeps, userId: string, follow
     deps.log.error({ event: "store_plan.unreadable_plan", why: "product", productId: recorded.plan.unknownProduct }, "a store plan this server cannot read");
   }
   const now = deps.now();
-  const decision = await deps.sql.begin(async (tx): Promise<{ decided: StoreDecision; reading: Reading }> => {
+  const decision = await deps.sql.begin(async (tx): Promise<{ decided: StoreDecision; reading: Reading } | null> => {
     // The record's lock first, then the person's: one record is claimed by one person, in turn.
     await repo.lockRecord(tx, recordId);
     await repo.lockPerson(tx, userId);
@@ -82,7 +91,10 @@ export async function applyStorePlan(deps: StorePlanDeps, userId: string, follow
       askedFor: userId,
       claimedBy: await repo.recordClaim(tx, recordId),
       recordIsOurs: storeUserIdSchema.safeParse(recordId).success,
+      mayClaim: opts.mayClaim ?? true,
     });
+    // Nobody holds the record yet and this person is not its buyer: nothing is written until the buyer claims it.
+    if (owner === null) return null;
     const reading: Reading = owner === userId ? recorded : { kind: "another", owner, answeredAt: answeredAtOf(recorded) };
     const row = await repo.readStoreRow(tx, userId);
     const otherLive = await repo.otherLiveOwnPlan(tx, userId);
@@ -101,6 +113,7 @@ export async function applyStorePlan(deps: StorePlanDeps, userId: string, follow
     }
     return { decided, reading };
   });
+  if (decision === null) return "wait";
   const { reading } = decision;
   // One purchase, one person: this person is held by RevenueCat in a record another of ours has. That
   // happens only by an alias between two of our ids (a restore set to alias), so Sentry hears of it.
@@ -119,7 +132,7 @@ export async function applyStorePlan(deps: StorePlanDeps, userId: string, follow
     outcome = "applied";
   }
   if (reading.kind === "another" && followOwner) {
-    const owners = await applyStorePlan(deps, reading.owner, false);
+    const owners = await applyStorePlan(deps, reading.owner, { followOwner: false });
     if (owners === "retry") return "retry";
     if (owners === "applied" && outcome === "unchanged") return "applied";
   }
@@ -146,7 +159,7 @@ export async function processStoreEvents(deps: StorePlanDeps): Promise<StoreEven
     // so a plan past its end is never left on for want of an answer.
     await webhooks.keepOrRearmRevenueCatEvent(deps.sql, {
       eventId: `due:${plan.userId}:${String(plan.periodEnd.getTime())}`,
-      payload: { type: "OVERDUE", userIds: [plan.userId] },
+      payload: { type: "OVERDUE", userIds: [plan.userId], buyer: plan.userId },
       now: deps.now(),
       quietMs: STORE_EVENTS.overdueQuietMs,
     });
@@ -163,18 +176,23 @@ export async function processStoreEvents(deps: StorePlanDeps): Promise<StoreEven
       continue;
     }
     let retry = false;
+    let wait = false;
     let applied = false;
+    // The buyer a purchase's message names claims a record nobody holds at once; anybody else it names, once
+    // the wait is over. An event with no buyer (the store's other messages) waits too.
+    const waited = deps.now().getTime() - event.receivedAt.getTime() >= STORE_EVENTS.claimWaitMs;
     try {
       for (const userId of event.payload.userIds) {
-        const outcome = await applyStorePlan(deps, userId);
+        const outcome = await applyStorePlan(deps, userId, { mayClaim: waited || event.payload.buyer === userId });
         if (outcome === "retry") retry = true;
+        if (outcome === "wait") wait = true;
         if (outcome === "applied") applied = true;
         if (outcome === "beside_other") {
           // Written once the other plan has ended: asked about again the next day, and each day after.
           const at = new Date(deps.now().getTime() + STORE_EVENTS.besideOtherAgainMs);
           await webhooks.keepRevenueCatEvent(deps.sql, {
             eventId: `beside:${userId}:${at.toISOString().slice(0, 10)}`,
-            payload: { type: "BESIDE_OTHER", userIds: [userId] },
+            payload: { type: "BESIDE_OTHER", userIds: [userId], buyer: userId },
             notBefore: at,
           });
         }
@@ -183,6 +201,12 @@ export async function processStoreEvents(deps: StorePlanDeps): Promise<StoreEven
       // One person's failed write never stops the minute: this event is tried again, and given up in time.
       deps.log.error({ event: "store_plan.event_failed", webhookEventId: event.id, errName: err instanceof Error ? err.name : typeof err }, "a RevenueCat event could not be written");
       retry = true;
+    }
+    if (wait && !retry) {
+      // Taken up again once the wait for the buyer is over; no try is spent.
+      await webhooks.deferEvent(deps.sql, event, new Date(event.receivedAt.getTime() + STORE_EVENTS.claimWaitMs), false);
+      run.deferred += 1;
+      continue;
     }
     if (retry) {
       if (event.tries + 1 >= STORE_EVENTS.maxTries) {

@@ -313,8 +313,28 @@ d("a plan bought on Google Play reaches the server (real Postgres, RevenueCat's 
     // Signed in: RevenueCat holds Sam in the anonymous record; the next message naming him is read.
     records.set(sam, () => customer(anon, "kwazo_pro:monthly", {}, { expires: Date.now() + 30 * DAY }));
     await send(event("RENEWAL", { app_user_id: sam, original_app_user_id: anon, aliases: [anon, sam] }));
-    await runWorker();
+    // Not a purchase made now, so no buyer: it waits ten minutes for one to claim the record, then Sam does.
+    expect(await runWorker()).toMatchObject({ deferred: 1, applied: 0 });
+    expect((await plan(sam)).source).toBe("free");
+    await runWorker(11 * 60 * 1000);
     expect((await plan(sam)).source).toBe("own_subscription");
+  });
+
+  it("two of ours in one anonymous record: the one who bought gets it, even when the other's message comes first (the re-check's L6)", async () => {
+    const sam = await person("Sam");
+    const leo = await person("Leo");
+    const anon = anonymous();
+    const record = customer(anon, "kwazo_pro:monthly", {}, { expires: Date.now() + 30 * DAY });
+    records.set(sam, () => record);
+    records.set(leo, () => record);
+    await send(event("RENEWAL", { app_user_id: leo, original_app_user_id: anon, aliases: [anon, sam, leo] }));
+    await send(event("INITIAL_PURCHASE", { app_user_id: sam, original_app_user_id: anon, aliases: [anon, sam] }));
+    await Promise.all([runWorker(), runWorker()]);
+    expect(await storeRows(anon)).toEqual([{ owner_id: sam, status: "active" }]);
+    await runWorker(11 * 60 * 1000); // Leo's message, after its wait: the record is Sam's
+    expect((await plan(sam)).source).toBe("own_subscription");
+    expect((await plan(leo)).source).toBe("free");
+    expect(await storeRows(anon)).toEqual([{ owner_id: sam, status: "active" }]);
   });
 
   it("WORST THING: two of ours in one anonymous record, read by two workers at once: one plan, the first to claim it", async () => {
@@ -506,7 +526,7 @@ d("a plan bought on Google Play reaches the server (real Postgres, RevenueCat's 
   it("only the type and our people are kept; the price, the country and the email are not", async () => {
     const maya = await person("Maya");
     await send(event("INITIAL_PURCHASE", { app_user_id: maya, aliases: ["$RCAnonymousID:87c6049c58069238dce29853916d624c", maya] }, "evt-kept"));
-    expect(await kept()).toEqual([{ event_id: "evt:evt-kept", payload: { type: "INITIAL_PURCHASE", userIds: [maya] } }]);
+    expect(await kept()).toEqual([{ event_id: "evt:evt-kept", payload: { type: "INITIAL_PURCHASE", userIds: [maya], buyer: maya } }]);
   });
 
   it.each([

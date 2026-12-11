@@ -124,16 +124,18 @@ describe("what RevenueCat's answer says a person has", () => {
   // Leo, held as an alias of Maya, the record of Maya (`original_app_user_id` hers); asked about Ana, who signed in
   // after the phone had used RevenueCat, a record first known by RevenueCat's anonymous id.
   it.each([
-    ["a record first known by the person themselves", ME, ME, null, ME],
-    ["a record first known by another of ours (Leo held as Maya's alias)", ME, "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6", null, "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6"],
-    ["...even if somebody else claimed it before", ME, "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6", "77777777-4b5c-4d6e-8f70-81a2b3c4d5e6", "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6"],
-    ["an anonymous record nobody has yet (Ana, signed in after the phone used RevenueCat)", ME, "$RCAnonymousID:87c6049c58069238dce29853916d624c", null, ME],
-    ["an anonymous record the person has already", ME, "$RCAnonymousID:87c6049c58069238dce29853916d624c", ME, ME],
-    ["an anonymous record another of ours has", ME, "$RCAnonymousID:87c6049c58069238dce29853916d624c", "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6", "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6"],
-    ["our id in capitals is not ours: as anonymous, the first to read it", ME, ME.toUpperCase(), null, ME],
-  ])("%s", (_name, askedFor, recordId, claimedBy, owner) => {
+    // name, asked about, the record's first id, who holds it already, may this person claim it, the owner
+    ["a record first known by the person themselves", ME, ME, null, false, ME],
+    ["a record first known by another of ours (Leo held as Maya's alias)", ME, "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6", null, true, "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6"],
+    ["...even if somebody else claimed it before", ME, "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6", "77777777-4b5c-4d6e-8f70-81a2b3c4d5e6", true, "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6"],
+    ["an anonymous record nobody has yet, read for its buyer (Ana, signed in after the phone used RevenueCat)", ME, "$RCAnonymousID:87c6049c58069238dce29853916d624c", null, true, ME],
+    ["...read for somebody else it names, before the wait is over: nobody's yet", ME, "$RCAnonymousID:87c6049c58069238dce29853916d624c", null, false, null],
+    ["an anonymous record the person has already", ME, "$RCAnonymousID:87c6049c58069238dce29853916d624c", ME, false, ME],
+    ["an anonymous record another of ours has", ME, "$RCAnonymousID:87c6049c58069238dce29853916d624c", "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6", true, "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6"],
+    ["our id in capitals is not ours: as anonymous, its buyer's", ME, ME.toUpperCase(), null, true, ME],
+  ])("%s", (_name, askedFor, recordId, claimedBy, mayClaim, owner) => {
     const recordIsOurs = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(recordId);
-    expect(ownerOf({ recordId, askedFor, claimedBy, recordIsOurs })).toBe(owner);
+    expect(ownerOf({ recordId, askedFor, claimedBy, recordIsOurs, mayClaim })).toBe(owner);
   });
 
   it.each([

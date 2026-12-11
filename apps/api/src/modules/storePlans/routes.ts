@@ -5,7 +5,7 @@
 //
 // Kept: the event's type and our people it names. Never kept or logged: prices, the country, the
 // store's transaction ids, the person's attributes (an email among them, RevenueCat's samples show).
-import { revenueCatWebhookBodySchema, storeUsersNamed } from "@app/shared";
+import { revenueCatWebhookBodySchema, storeUserIdSchema, storeUsersNamed } from "@app/shared";
 import type { FastifyInstance } from "fastify";
 import type { Sql } from "postgres";
 import * as webhooks from "../webhooks/repo.js";
@@ -17,6 +17,9 @@ import {
 } from "./signature.js";
 
 export const REVENUECAT_WEBHOOK_PATH = "/v1/webhooks/revenuecat";
+
+/** Messages of a purchase made now: their `app_user_id` ("last seen App User ID") is the one who made it. */
+const PURCHASES_MADE_NOW = new Set(["INITIAL_PURCHASE", "NON_RENEWING_PURCHASE"]);
 
 /** RevenueCat's bodies are a few kilobytes; this leaves room and no more. */
 const BODY_LIMIT = 64 * 1024;
@@ -72,7 +75,11 @@ export function registerStorePlanRoutes(
           req.log.info({ event: "webhook.revenuecat_dropped", type: event.type }, "a RevenueCat event that names nobody of ours");
           return reply.status(200).send();
         }
-        await webhooks.keepRevenueCatEvent(deps.sql, { eventId: `evt:${event.id}`, payload: { type: event.type, userIds } });
+        const buyer = PURCHASES_MADE_NOW.has(event.type) ? storeUserIdSchema.safeParse(event.app_user_id) : null;
+        await webhooks.keepRevenueCatEvent(deps.sql, {
+          eventId: `evt:${event.id}`,
+          payload: { type: event.type, userIds, ...(buyer?.success === true ? { buyer: buyer.data } : {}) },
+        });
         return reply.status(200).send();
       },
     );

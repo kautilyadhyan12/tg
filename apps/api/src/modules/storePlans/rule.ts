@@ -54,9 +54,19 @@ const at = (iso: string | null | undefined): Date | null => (iso === null || iso
  *  a record first known by one of our ids is that person's; any other record is the first of our people
  *  it was read for (`claimedBy`, kept on the row as `provider_ref`, unique), or the person asking when
  *  nobody has it yet. One purchase is one person's. */
-export function ownerOf(input: { recordId: string; askedFor: string; claimedBy: string | null; recordIsOurs: boolean }): string {
+export function ownerOf(input: {
+  recordId: string;
+  askedFor: string;
+  claimedBy: string | null;
+  recordIsOurs: boolean;
+  /** The person asked about may claim a record nobody holds: the buyer a purchase's message names, or anybody
+   *  once the wait for the buyer is over (the re-check's L6: two of ours in one anonymous record). */
+  mayClaim: boolean;
+}): string | null {
   if (input.recordIsOurs) return input.recordId;
-  return input.claimedBy ?? input.askedFor;
+  if (input.claimedBy !== null) return input.claimedBy;
+  // Null: nobody holds it yet, and this person waits for its buyer to claim it.
+  return input.mayClaim ? input.askedFor : null;
 }
 
 /** When RevenueCat answered, whatever the reading. */
