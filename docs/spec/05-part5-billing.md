@@ -285,7 +285,9 @@ record it comes from (its `original_app_user_id`), unique, so one record is
 one person's. Whose a record is: a record first known by one of our ids is
 that person's (an id RevenueCat holds as an alias of it gets nothing); any
 other record, first known by RevenueCat's anonymous id because the phone used
-RevenueCat before sign-in, is the first of our people it was read for.
+RevenueCat before sign-in, is the first of our people it was read for: the
+buyer a purchase's message names (`INITIAL_PURCHASE`, `NON_RENEWING_PURCHASE`,
+its `app_user_id`) at once, anybody else only ten minutes after the message.
 Written under the record's lock, then the person's, an older answer never
 over a newer one (`provider_updated_at` holds RevenueCat's
 `request_date_ms`). A transfer is two people's records read again. A live row past its end by an
