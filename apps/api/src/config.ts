@@ -194,6 +194,13 @@ const envSchema = z.object({
   RAZORPAY_KEY_SECRET: z.string().regex(/^[A-Za-z0-9]{20,40}$/, "RAZORPAY_KEY_SECRET must be a Razorpay key secret").optional(),
   // Chosen by Kd when the webhook is added in Razorpay's dashboard.
   RAZORPAY_WEBHOOK_SECRET: z.string().regex(/^[\x21-\x7e]{12,200}$/,"RAZORPAY_WEBHOOK_SECRET must be 12 to 200 visible characters").optional(),
+  // RevenueCat reads a person's own plan bought through Google Play for us (ROADMAP Stage 5 21e-i;
+  // Kd, 2026-12-05). The secret API key (`sk_…`, the dashboard's API keys page) lets the worker ask
+  // RevenueCat for a person's plan; the signing secret is the webhook's HMAC secret, shown once when
+  // signing is switched on. Neither leaves the server. Unset: the webhook answers 503 and RevenueCat
+  // keeps the messages; nobody's plan changes.
+  REVENUECAT_SECRET_KEY: z.string().regex(/^sk_[A-Za-z0-9]{20,64}$/, "REVENUECAT_SECRET_KEY must be a RevenueCat secret API key (sk_…)").optional(),
+  REVENUECAT_WEBHOOK_SECRET: z.string().regex(/^[\x21-\x7e]{16,200}$/, "REVENUECAT_WEBHOOK_SECRET must be 16 to 200 visible characters").optional(),
   // Square, which a gym connects for its members' card payments (ROADMAP 18d-i): our own
   // application's id and secret, from Square's Developer Console, set together. Sandbox ids
   // start `sandbox-sq0idb-`, production ones `sq0idp-`; each is checked against the
@@ -339,6 +346,10 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
         message: "RAZORPAY_WEBHOOK_SECRET is required in production when Razorpay is set up (renewals and failed payments arrive by webhook)",
       },
     )
+    .refine((c) => (c.REVENUECAT_SECRET_KEY === undefined) === (c.REVENUECAT_WEBHOOK_SECRET === undefined), {
+      path: ["REVENUECAT_WEBHOOK_SECRET"],
+      message: "REVENUECAT_SECRET_KEY and REVENUECAT_WEBHOOK_SECRET are set together (a message is acted on only by asking RevenueCat)",
+    })
     .refine((c) => (c.SQUARE_APPLICATION_ID === undefined) === (c.SQUARE_APPLICATION_SECRET === undefined), {
       path: ["SQUARE_APPLICATION_SECRET"],
       message: "SQUARE_APPLICATION_ID and SQUARE_APPLICATION_SECRET are set together",

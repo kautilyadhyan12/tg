@@ -72,6 +72,7 @@ import type { PaddleApi } from "./modules/billing/paddle.js";
 import type { RazorpayApi } from "./modules/billing/razorpay.js";
 import { registerBillingRoutes } from "./modules/billing/routes.js";
 import { paddleSettings, razorpaySettings } from "./modules/billing/settings.js";
+import { registerStorePlanRoutes } from "./modules/storePlans/routes.js";
 import { registerPaymentRoutes } from "./modules/orgs/payments/routes.js";
 import { squareSettings } from "./modules/orgs/payments/settings.js";
 import type { SquareApi } from "./modules/orgs/payments/square.js";
@@ -540,6 +541,13 @@ export async function buildApp(
     ...billing,
     webhookSecret: config.PADDLE_WEBHOOK_SECRET,
     razorpayWebhookSecret: config.RAZORPAY_WEBHOOK_SECRET,
+    nowSeconds: () => Math.floor(Date.now() / 1000),
+  });
+  // A person's own plan bought through Google Play: RevenueCat's messages, signed, kept once, acted
+  // on by the worker, which asks RevenueCat itself (ROADMAP Stage 5 21e-i).
+  registerStorePlanRoutes(app, {
+    sql,
+    webhookSecret: config.REVENUECAT_WEBHOOK_SECRET,
     nowSeconds: () => Math.floor(Date.now() / 1000),
   });
 

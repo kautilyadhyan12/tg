@@ -213,8 +213,8 @@ d("0001_init on a real database", () => {
     const consumer: [string, number, string, string, number][] = [
       // code, price_minor, currency, interval, trial_days
       ["free", 0, "USD", "month", 0],
-      ["pro_us_m", 1000, "USD", "month", 0],
-      ["pro_us_y", 11000, "USD", "year", 0],
+      ["pro_us_m", 799, "USD", "month", 0],
+      ["pro_us_y", 6999, "USD", "year", 0],
     ];
     for (const [code, minor, currency, interval, trialDays] of consumer) {
       const r = row(code);

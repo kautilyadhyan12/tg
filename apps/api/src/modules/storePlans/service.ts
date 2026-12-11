@@ -1,0 +1,153 @@
+// The worker's half of RevenueCat's messages (ROADMAP Stage 5 21e-i): each kept message names
+// people; for each, RevenueCat is asked for the person's plan and its answer is written through
+// the one rule (`rule.ts`). Safe to run twice and side by side: an event is leased and finished by
+// its lease, each person's write holds their lock, and an older answer never overwrites a newer.
+// A live plan whose paid time has ended with no word from RevenueCat is asked about again, so a
+// message lost after RevenueCat's last retry never leaves a plan on.
+import type { Sql } from "postgres";
+import type { RedisLike } from "../../redis.js";
+import { bustEntitlements } from "../entitlements/service.js";
+import * as webhooks from "../webhooks/repo.js";
+import type { RevenueCatApi } from "./revenuecat.js";
+import * as repo from "./repo.js";
+import { decideStoreRow, readStorePlan, type StoreDecision } from "./rule.js";
+
+export interface StorePlanLog {
+  info(obj: object, msg: string): void;
+  warn(obj: object, msg: string): void;
+  error(obj: object, msg: string): void;
+}
+
+export interface StorePlanDeps {
+  sql: Sql;
+  /** The api's own Redis: a changed plan clears the person's 60-second memory of what they get. */
+  redis: RedisLike;
+  revenueCat: RevenueCatApi;
+  log: StorePlanLog;
+  now: () => Date;
+}
+
+export const STORE_EVENTS = {
+  perRun: 200,
+  leaseMs: 5 * 60 * 1000,
+  /** RevenueCat could not be asked: try again this long after. */
+  retryAfterMs: [60_000, 5 * 60_000, 15 * 60_000, 60 * 60_000, 3 * 60 * 60_000],
+  maxTries: 12,
+  keepDays: 90,
+  /** A live plan this long past its end with no newer answer is asked about again: Google Play
+   *  renews at the end of the paid time and RevenueCat's own message normally arrives in minutes. */
+  overdueAfterMs: 60 * 60 * 1000,
+  overduePerRun: 200,
+} as const;
+
+export type ApplyOutcome = "applied" | "unchanged" | "retry" | "not_ours";
+
+/** Ask RevenueCat about one person and write its answer. */
+export async function applyStorePlan(deps: StorePlanDeps, userId: string): Promise<ApplyOutcome> {
+  if (!(await repo.personExists(deps.sql, userId))) {
+    deps.log.warn({ event: "store_plan.unknown_person" }, "RevenueCat named a person this server does not have");
+    return "not_ours";
+  }
+  const answer = await deps.revenueCat.customer(userId);
+  if (answer.kind !== "ok") {
+    const fields = { event: "store_plan.revenuecat_unavailable", status: answer.status, why: answer.why };
+    // A refused key or an answer that no longer parses will not mend itself: Sentry hears of it.
+    if (answer.why === "refused" || answer.why === "unreadable") deps.log.error(fields, "RevenueCat could not be asked about a plan");
+    else deps.log.warn(fields, "RevenueCat could not be asked about a plan");
+    return "retry";
+  }
+  const reading = readStorePlan(answer.customer);
+  if (reading.kind === "unknown") {
+    // Somebody may have paid for something this server does not sell: Kd must look.
+    deps.log.error({ event: "store_plan.unreadable_plan", why: reading.why, productId: reading.productId }, "a store plan this server cannot read");
+  }
+  const now = deps.now();
+  const decision = await deps.sql.begin(async (tx): Promise<StoreDecision & { rowId?: string }> => {
+    await repo.lockPerson(tx, userId);
+    const row = await repo.readStoreRow(tx, userId);
+    const otherLive = await repo.otherLiveOwnPlan(tx, userId);
+    const decided = decideStoreRow({ row, reading, otherLive });
+    if (decided.kind === "insert") {
+      const rowId = await repo.insertStoreRow(tx, { userId, plan: decided.plan, now });
+      await repo.noteChange(tx, { rowId, event: decided.event, planCode: decided.plan.planCode, status: decided.plan.status, sandbox: decided.plan.sandbox });
+      return { ...decided, rowId };
+    }
+    if (decided.kind === "update" && row !== null) {
+      const written = await repo.updateStoreRow(tx, { rowId: row.id, userId, to: decided.to, now });
+      if (!written) throw new Error("the store plan row changed under its lock");
+      const sandbox = reading.kind === "plan" ? reading.plan.sandbox : null;
+      await repo.noteChange(tx, { rowId: row.id, event: decided.event, planCode: decided.to.planCode, status: decided.to.status, sandbox });
+      return { ...decided, rowId: row.id };
+    }
+    return decided;
+  });
+  if (decision.kind === "ignore") {
+    if (decision.reason === "beside_other") {
+      deps.log.error({ event: "store_plan.beside_other" }, "a store plan was not written: the person has another plan of their own");
+    }
+    return "unchanged";
+  }
+  await bustEntitlements(deps.redis, userId);
+  deps.log.info({ event: `store_plan.${decision.event}` }, "a store plan changed");
+  return "applied";
+}
+
+export interface StoreEventsRun {
+  applied: number;
+  unchanged: number;
+  deferred: number;
+  givenUp: number;
+  forgotten: number;
+  /** Live plans past their end, queued to be asked about again. */
+  overdue: number;
+}
+
+/** The worker's minute: overdue plans queued, then every due event, then old events forgotten. */
+export async function processStoreEvents(deps: StorePlanDeps): Promise<StoreEventsRun> {
+  const run: StoreEventsRun = { applied: 0, unchanged: 0, deferred: 0, givenUp: 0, forgotten: 0, overdue: 0 };
+  const overdue = await repo.overdueStorePlans(deps.sql, { now: deps.now(), slackMs: STORE_EVENTS.overdueAfterMs, limit: STORE_EVENTS.overduePerRun });
+  for (const plan of overdue) {
+    // One per person and paid time: kept once however many runs find it.
+    await webhooks.keepRevenueCatEvent(deps.sql, {
+      eventId: `due:${plan.userId}:${String(plan.periodEnd.getTime())}`,
+      payload: { type: "OVERDUE", userIds: [plan.userId] },
+    });
+  }
+  run.overdue = overdue.length;
+
+  for (let taken = 0; taken < STORE_EVENTS.perRun; taken++) {
+    const event = await webhooks.claimDueRevenueCatEvent(deps.sql, deps.now(), STORE_EVENTS.leaseMs);
+    if (event === null) break;
+    if (event.payload === null) {
+      await webhooks.finishEvent(deps.sql, event, "failed", deps.now());
+      deps.log.warn({ event: "store_plan.event_unreadable", webhookEventId: event.id }, "a kept RevenueCat event no longer parses");
+      run.givenUp += 1;
+      continue;
+    }
+    let retry = false;
+    let applied = false;
+    for (const userId of event.payload.userIds) {
+      const outcome = await applyStorePlan(deps, userId);
+      if (outcome === "retry") retry = true;
+      if (outcome === "applied") applied = true;
+    }
+    if (retry) {
+      if (event.tries + 1 >= STORE_EVENTS.maxTries) {
+        await webhooks.finishEvent(deps.sql, event, "failed", deps.now());
+        deps.log.error({ event: "store_plan.event_given_up", webhookEventId: event.id }, "RevenueCat could not be asked about an event; given up");
+        run.givenUp += 1;
+      } else {
+        const wait = STORE_EVENTS.retryAfterMs[Math.min(event.tries, STORE_EVENTS.retryAfterMs.length - 1)] ?? 60_000;
+        await webhooks.deferEvent(deps.sql, event, new Date(deps.now().getTime() + wait), true);
+        run.deferred += 1;
+      }
+      continue;
+    }
+    await webhooks.finishEvent(deps.sql, event, "done", deps.now());
+    if (applied) run.applied += 1;
+    else run.unchanged += 1;
+  }
+  const keepSince = new Date(deps.now().getTime() - STORE_EVENTS.keepDays * 24 * 60 * 60 * 1000);
+  run.forgotten = await webhooks.forgetOldRevenueCatEvents(deps.sql, keepSince, 1000);
+  return run;
+}
