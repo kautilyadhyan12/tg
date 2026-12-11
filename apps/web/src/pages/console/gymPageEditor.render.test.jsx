@@ -199,7 +199,8 @@ describe('the worst thing: a website or a change put online that was never publi
     api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...FULL, ...body } } }));
     drawPage();
     await waitFor(() => expect(drawnParts()).toEqual(['offer', 'top', 'about', 'memberships', 'facilities', 'hours', 'contact']));
-    expect(within(frame()).getByRole('link', { name: 'About us' })).toBeTruthy();
+    // In the menu and in the foot's quick links.
+    expect(within(frame()).getAllByRole('link', { name: 'About us' })).toHaveLength(2);
 
     await open('facilities');
     press('Move up');
@@ -358,12 +359,13 @@ describe('how people reach you (Q9-a): nothing shown until it is ticked, and a l
     drawPage();
     const box = await open('contact');
     fireEvent.click(shows()[1]);
-    expect(within(frame()).getByLabelText('Call 07700 900123')).toBeTruthy();
+    // Each detail twice, read from one list: in Get in touch and in the foot of the page.
+    expect(within(frame()).getAllByLabelText('Call 07700 900123')).toHaveLength(2);
     expect(frame().textContent).not.toContain(CONTACT.address);
     expect(frame().textContent).not.toContain(CONTACT.email);
     expect(within(frame()).queryByLabelText('Chat on WhatsApp')).toBeNull();
     fireEvent.click(whatsapp());
-    expect(within(frame()).getByLabelText('Chat on WhatsApp')).toBeTruthy();
+    expect(within(frame()).getAllByLabelText('Chat on WhatsApp')).toHaveLength(2);
     // The phone hidden hides WhatsApp with it: its link carries the number.
     fireEvent.click(shows()[1]);
     expect(whatsapp().getAttribute('aria-checked')).toBe('false');
@@ -372,7 +374,7 @@ describe('how people reach you (Q9-a): nothing shown until it is ticked, and a l
     fireEvent.click(whatsapp());
     expect(shows()[1].getAttribute('aria-checked')).toBe('true');
     fireEvent.click(shows()[0]);
-    expect(within(frame()).getByLabelText(`Get directions to ${CONTACT.address}`)).toBeTruthy();
+    expect(within(frame()).getAllByLabelText(`Get directions to ${CONTACT.address}`)).toHaveLength(2);
     // In the console nothing on the website opens: the words are drawn, with no link.
     expect(frame().querySelector('a[href^="tel:"], a[href*="wa.me"], a[href*="google.com/maps"]')).toBeNull();
     expect(within(box).getByText('Your business phone in Settings. Members also press it in the app to call you.')).toBeTruthy();
@@ -386,12 +388,12 @@ describe('how people reach you (Q9-a): nothing shown until it is ticked, and a l
     answering({ ...SITE, contact: DESK, reach: { address: false, phone: true, whatsapp: true, email: false } });
     drawPage();
     const box = await open('contact');
-    expect(within(frame()).getByLabelText('Call 0113 496 0000')).toBeTruthy();
+    expect(within(frame()).getAllByLabelText('Call 0113 496 0000')).toHaveLength(2);
     expect(within(frame()).queryByLabelText('Chat on WhatsApp')).toBeNull();
     expect(whatsapp().textContent).toContain("Your website can't show a WhatsApp button for this number. Write it with its country code, starting with +.");
     // Written with its country code, the button is drawn, and the tick says what it does.
     fireEvent.change(within(box).getByLabelText('Phone'), { target: { value: '+44 113 496 0000' } });
-    expect(within(frame()).getByLabelText('Chat on WhatsApp')).toBeTruthy();
+    expect(within(frame()).getAllByLabelText('Chat on WhatsApp')).toHaveLength(2);
     expect(whatsapp().textContent).toContain('Your website shows a WhatsApp button that opens a chat with this number.');
   });
 
