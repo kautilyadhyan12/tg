@@ -605,6 +605,13 @@ describe('the look and colour the business picked (Q3)', () => {
     const words = email.querySelector('.pg-reach-text');
     expect(words.firstChild.textContent).toBe('desk@');
     expect(words.querySelector('wbr')).not.toBeNull();
+    // Kd: 'now it is way too much big'. The four short fields two to a row where there is room, a shorter message box, and
+    // the robot check's box only for those who must tap it, as at sign-in.
+    const row = within(contact).getByLabelText('Name').closest('.grid');
+    expect(['Email', 'Phone', 'How did you hear about us?'].map((name) => row.contains(within(contact).getByLabelText(name)))).toEqual([true, true, true]);
+    expect(within(contact).getByLabelText('Message (optional)').getAttribute('rows')).toBe('3');
+    await waitFor(() => expect(turnstile.render).toHaveBeenCalled());
+    expect(turnstile.render.mock.calls[0][1]).toMatchObject({ appearance: 'interaction-only' });
   });
 
   it('the foot names only the parts the page draws, a section of its own by its title, and the same details as Get in touch', async () => {

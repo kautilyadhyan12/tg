@@ -71,7 +71,8 @@ function Field({ label, hint, children, htmlFor }) {
  *  `send` posts to that link and "How did you hear about us?" is not asked. `page` gives
  *  the business's name and the robot check's key. Under a membership's Join (Q1) it asks no
  *  message, and `doneText` is what it says once sent. `idPrefix` keeps two forms on one page apart.
- *  `preview`: in Your page's preview (Q3), where the form is checked as visitors' is and nothing is sent. */
+ *  `preview`: in Your page's preview (Q3), where the form is checked as visitors' is and nothing is sent. `wide`: in the
+ *  website's Get in touch, its short fields two to a row and a shorter message box (Q10). */
 export function EnquiryForm({
   page,
   send: post,
@@ -83,6 +84,7 @@ export function EnquiryForm({
   idPrefix = 'enq',
   onSent = () => undefined,
   preview = false,
+  wide = false,
 }) {
   const [form, setForm] = useState(EMPTY_ENQUIRY);
   const [problem, setProblem] = useState(null);
@@ -96,13 +98,14 @@ export function EnquiryForm({
     doneRef.current.scrollIntoView?.({ block: 'center' });
     doneRef.current.focus?.({ preventScroll: true });
   }, [sentTo]);
+  // As at sign-in: most people pass the robot check without a tap, and its box shows only for those who must.
   const {
     boxRef,
     token: robotToken,
     failed: robotFailed,
     blocked: robotBlocked,
     reset: resetRobot,
-  } = useRobotCheck(preview ? null : page.robotCheckKey, { theme: robotCheckTheme(lookOf(page).look) });
+  } = useRobotCheck(preview ? null : page.robotCheckKey, { appearance: 'interaction-only', theme: robotCheckTheme(lookOf(page).look) });
   const set = (key) => (e) => {
     const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     setForm((f) => ({ ...f, [key]: value }));
@@ -163,51 +166,74 @@ export function EnquiryForm({
   }
 
   const noEmail = form.email.trim() === '';
+  const nameField = (
+    <Field label="Name" htmlFor={`${idPrefix}-name`}>
+      <input id={`${idPrefix}-name`} autoComplete="name" maxLength={120} value={form.fullName} onChange={set('fullName')} className={inputClass} style={inputStyle} />
+    </Field>
+  );
+  const emailField = (
+    <Field label={requireEmail ? 'Email *' : 'Email'} htmlFor={`${idPrefix}-email`}>
+      <input
+        id={`${idPrefix}-email`}
+        type="email"
+        aria-required={requireEmail || undefined}
+        autoComplete="email"
+        maxLength={254}
+        value={form.email}
+        onChange={set('email')}
+        className={inputClass}
+        style={inputStyle}
+      />
+    </Field>
+  );
+  const phoneField = (
+    <Field label={requireEmail ? 'Phone (optional)' : 'Phone'} htmlFor={`${idPrefix}-phone`}>
+      <input id={`${idPrefix}-phone`} type="tel" autoComplete="tel" maxLength={40} value={form.phone} onChange={set('phone')} className={inputClass} style={inputStyle} />
+    </Field>
+  );
+  const sourceField = askSource ? (
+    <Field label="How did you hear about us?" htmlFor={`${idPrefix}-source`}>
+      <select id={`${idPrefix}-source`} value={form.source} onChange={set('source')} className={inputClass} style={inputStyle}>
+        <option value="">Choose one (optional)</option>
+        {LEAD_SOURCES.map((source) => (
+          <option key={source} value={source}>
+            {ENQUIRY_SOURCE_WORDS[source]}
+          </option>
+        ))}
+      </select>
+    </Field>
+  ) : null;
   return (
     <form onSubmit={send} noValidate className="flex flex-col gap-4">
-      <Field label="Name" htmlFor={`${idPrefix}-name`}>
-        <input id={`${idPrefix}-name`} autoComplete="name" maxLength={120} value={form.fullName} onChange={set('fullName')} className={inputClass} style={inputStyle} />
-      </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={requireEmail ? 'Email *' : 'Email'} htmlFor={`${idPrefix}-email`}>
-          <input
-            id={`${idPrefix}-email`}
-            type="email"
-            aria-required={requireEmail || undefined}
-            autoComplete="email"
-            maxLength={254}
-            value={form.email}
-            onChange={set('email')}
-            className={inputClass}
-            style={inputStyle}
-          />
-        </Field>
-        <Field label={requireEmail ? 'Phone (optional)' : 'Phone'} htmlFor={`${idPrefix}-phone`}>
-          <input id={`${idPrefix}-phone`} type="tel" autoComplete="tel" maxLength={40} value={form.phone} onChange={set('phone')} className={inputClass} style={inputStyle} />
-        </Field>
-      </div>
+      {/* On the website's Get in touch the four short fields sit two to a row where there is room, so the part is no taller
+          than it need be (Kd, 2026-12-11: "now it is way too much big"); elsewhere the name has a row of its own. */}
+      {wide ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {nameField}
+          {emailField}
+          {phoneField}
+          {sourceField}
+        </div>
+      ) : (
+        <>
+          {nameField}
+          <div className="grid gap-4 sm:grid-cols-2">
+            {emailField}
+            {phoneField}
+          </div>
+        </>
+      )}
       {requireEmail ? null : (
         <p className="text-[14px] -mt-2" style={{ color: V.muted }}>
           An email address or a phone number, so they can reach you.
         </p>
       )}
-      {askSource ? (
-        <Field label="How did you hear about us?" htmlFor={`${idPrefix}-source`}>
-          <select id={`${idPrefix}-source`} value={form.source} onChange={set('source')} className={inputClass} style={inputStyle}>
-            <option value="">Choose one (optional)</option>
-            {LEAD_SOURCES.map((source) => (
-              <option key={source} value={source}>
-                {ENQUIRY_SOURCE_WORDS[source]}
-              </option>
-            ))}
-          </select>
-        </Field>
-      ) : null}
+      {wide ? null : sourceField}
       {askMessage ? (
         <Field label="Message (optional)" htmlFor={`${idPrefix}-message`}>
           <textarea
             id={`${idPrefix}-message`}
-            rows={4}
+            rows={wide ? 3 : 4}
             maxLength={GYM_ENQUIRY_MAX_MESSAGE_CHARS}
             value={form.message}
             onChange={set('message')}
@@ -661,7 +687,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
         <ReachLines page={page} preview={preview} />
       </div>
       <div className="pg-contact-form">
-        <EnquiryForm page={page} send={send} preview={preview} />
+        <EnquiryForm page={page} send={send} preview={preview} wide />
       </div>
     </section>
   );
