@@ -29,6 +29,7 @@ import {
   type KeptRunState,
   type MapColours,
   type RunPoint,
+  type RunSums,
   type Units,
 } from "@app/shared";
 import { colours } from "../../look/colours";
@@ -393,13 +394,21 @@ function markNow(run: LiveRun, settled: boolean): string[] {
   const at = lastMarkAt(run);
   // Couch to 5K says its walks and runs, not the kilometres, as the NHS app does.
   if (!choices.voice || at === undefined || run.guide?.walkRun === true) return [];
-  const result = voiceCheck(voice, at, choices.units, () => sumsAt(run, at, 0), settled);
+  let sums: RunSums | null = null;
+  const sumsNow = (): RunSums => (sums ??= sumsAt(run, at, 0));
+  const result = voiceCheck(voice, at, choices.units, sumsNow, settled);
   voice = result.state;
   if (result.line === null) return [];
+  // An indoor run's mark passed while an iPhone was locked, its steps come in at the unlock (41d's round one, L1): long
+  // past, it is never said late. Said as they come, a mark waits SETTLE_S (and a check) at most.
+  if (run.indoor != null && result.mark !== null && sumsNow().movingS - result.mark.timeS > LATE_MARK_S) return [];
   // The heart rate now from the person's own monitor (37f-ii-b), said at the moment the mark is.
   const heart = heartLine(savedHeartNow(Date.now()), runHeartMaxFor(run.userId));
   return [heart === null ? result.line : `${result.line} ${heart}`];
 }
+
+/** A mark found this long after it was passed is not said (41d's round one, L1). */
+const LATE_MARK_S = 60;
 
 // ── Today's planned run (37d-ii) ──────────────────────────────────────────────────────────────
 
@@ -520,6 +529,7 @@ export function resetRecorder(withFiles: RunFiles = phoneRunFiles): void {
   stopMotion();
   stopIndoor();
   stepsUnwritten = 0;
+  unsettledSince = null;
   lastFullLook = 0;
   writtenAt = 0;
   tell();
@@ -762,6 +772,48 @@ function stopIndoor(): void {
   releaseRunService();
 }
 
+/** How long the app waits at most for an iPhone's steps of a sleep to come in (`stepsSettled`, 41d's round one, H3) before
+ *  it decides from what it has: half an hour asleep is 360 totals asked of the iPhone, 200 at a time; how long that takes
+ *  is the borrowed iPhone's to measure. */
+const STEPS_SETTLE_MOST_MS = 30_000;
+/** Pause or Finish pressed straight after the screen is unlocked: the steps of the time locked waited for this long at most. */
+const STEPS_SETTLE_PRESS_MS = 5_000;
+/** When the phone first said its readings were not up to now; null while they are. */
+let unsettledSince: number | null = null;
+
+/** Whether the phone's step readings are up to now: an iPhone's are not while the steps of a sleep are being asked of it
+ *  (41d). A phone that does not say (Android) always is. Not, for longer than STEPS_SETTLE_MOST_MS: decided from what
+ *  there is. */
+function stepsSettledNow(now: number): boolean {
+  let settled = true;
+  try {
+    settled = runMotionNative?.stepsSettled?.() ?? true;
+  } catch {
+    // A phone that cannot say is not waited for.
+  }
+  if (settled) {
+    unsettledSince = null;
+    return true;
+  }
+  unsettledSince ??= now;
+  return Math.abs(now - unsettledSince) > STEPS_SETTLE_MOST_MS;
+}
+
+/** Whether the phone's step counter answers for the time the app was closed (an iPhone's, 41d's round one, H1): a run read
+ *  back running then goes on with those steps filled in, never paused where the app last saw it (B1). */
+function stepsAnswerForTimeAway(): boolean {
+  return typeof runMotionNative?.stepsSettled === "function";
+}
+
+/** Pause or Finish pressed on an iPhone: the steps of a sleep that just ended waited for, briefly. */
+async function untilStepsSettled(run: LiveRun | null): Promise<void> {
+  if (run?.indoor == null || run.phase === "finished" || !stepsAnswerForTimeAway()) return;
+  const from = Date.now();
+  while (!stepsSettledNow(Date.now()) && Date.now() - from < STEPS_SETTLE_PRESS_MS) {
+    await new Promise<void>((done) => setTimeout(done, 100));
+  }
+}
+
 /** The counter's readings since the last look; none from a phone without it. */
 function stepReadings(): { at: number; steps: number }[] {
   try {
@@ -903,6 +955,10 @@ export async function takeSteps(now: number = Date.now()): Promise<void> {
   const mine = generation;
   const run = current;
   if (run === null || run.indoor == null || run.phase === "finished" || mine !== generation) return;
+  // An iPhone back from a sleep (the screen locked, or the app closed): nothing taken or decided until the steps of that
+  // time are in, so a gap that is only the app's sleep is never read as a stand (41d's round one, H3: "Auto-paused. Run
+  // resumed." said to somebody who never stopped).
+  if (!stepsSettledNow(now)) return;
   const indoor = run.indoor;
   const was = run.phase;
   let resumedFrom: number | null = null;
@@ -1132,6 +1188,9 @@ const INDOOR_AWAY_MS = 30_000;
 function indoorAwayFrom(run: LiveRun, seen: number | null, now: number): number | null {
   const indoor = run.indoor;
   if (indoor == null || run.phase !== "running" || seen === null || now - run.startedAt - seen <= INDOOR_AWAY_MS) return null;
+  // An iPhone answers for the steps of the time the app was closed, mark by mark (41d's round one, H1): the run goes on,
+  // its stands Auto-pause's as they were.
+  if (stepsAnswerForTimeAway()) return null;
   return Math.max(seen, lastOpenEnd(run), indoor.counts[indoor.counts.length - 1]?.[0] ?? 0);
 }
 
@@ -1518,12 +1577,15 @@ export function startRunTask(): void {
 
 // ── What the person presses ───────────────────────────────────────────────────────────────────
 
-/** Asked of Android: the most exact location, once a second, through the service and its notification. */
+/** Asked of Android: the most exact location, once a second, through the service and its notification. Of an iPhone (41d):
+ *  the same, never paused by the iPhone itself, going on with the screen locked (the app's IPHONE_BACKGROUND) with the
+ *  iPhone's location mark at the top. */
 export const RUN_LOCATION_OPTIONS: Location.LocationTaskOptions = {
   accuracy: Location.Accuracy.BestForNavigation,
   timeInterval: 1000,
   distanceInterval: 0,
   pausesUpdatesAutomatically: false,
+  showsBackgroundLocationIndicator: true,
   activityType: Location.ActivityType.Fitness,
   foregroundService: {
     notificationTitle: RUN_NOTIFICATION.title,
@@ -1616,6 +1678,7 @@ export async function startRun(
 }
 
 export async function pauseRun(now: number = Date.now()): Promise<void> {
+  await untilStepsSettled(current);
   const run = current;
   if (run === null || run.phase === "finished") return;
   const was = run.phase;
@@ -1746,6 +1809,7 @@ async function stopLocations(): Promise<void> {
 
 /** Finish: the location stops; the run waits on the phone for Save or Discard. */
 export async function finishRun(now: number = Date.now()): Promise<LiveRun | null> {
+  await untilStepsSettled(current);
   const run = current;
   if (run === null) return null;
   if (run.phase === "finished") {

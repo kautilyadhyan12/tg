@@ -5,6 +5,7 @@ import { App } from "../../src/App";
 import { chooseVoice, loadRun, movingMsOf, phoneRunFiles, resetRecorder, runNow, skipStep, startRun, takeLocations } from "../../src/screens/running/recorder";
 import { guideOf, leftOf } from "../../src/screens/running/runGuide";
 import { phoneToday } from "../../src/screens/running/RunPlanBox";
+import { startProblemWords } from "../../src/screens/running/RunLayer";
 import { RAVI, fakeServer, kept, memoryStore, profile, tokens } from "../kit";
 
 // Today's planned run with the voice (ROADMAP Stage 5 37d-ii), through the whole app. The worst thing
@@ -130,14 +131,16 @@ describe("the worst thing: a beginner told to keep running when the plan says wa
     Object.assign(location, { services: false });
     await openRunning(BEGINNER());
     await fireEvent.press(within(screen.getByTestId("run-plan-box")).getByRole("button", { name: "Start today’s run, with each step said" }));
+    // The phone's own words for it (an iPhone's since 41d): where they are said is what this checks.
+    const off = startProblemWords("off");
     const under = await screen.findByTestId("problem-under-plan");
-    expect(within(under).getByText("Turn on your phone's location to record your run.")).toBeTruthy();
-    expect(screen.getAllByText("Turn on your phone's location to record your run.")).toHaveLength(1);
+    expect(within(under).getByText(off)).toBeTruthy();
+    expect(screen.getAllByText(off)).toHaveLength(1);
     await fireEvent.press(screen.getByRole("button", { name: "Start run" }));
     await waitFor(() => {
       expect(screen.queryByTestId("problem-under-plan")).toBeNull();
     });
-    expect(screen.getAllByText("Turn on your phone's location to record your run.")).toHaveLength(1);
+    expect(screen.getAllByText(off)).toHaveLength(1);
   });
 
   it("Android refusing today's run after 3, 2, 1: said under the plan box, not above START, and Start again starts today's run (37h)", async () => {

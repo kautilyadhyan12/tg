@@ -93,7 +93,12 @@ private final class RunVoice: NSObject, AVSpeechSynthesizerDelegate {
     timed.removeAll()
     guard !texts.isEmpty, texts.count == inMs.count else { return }
     for (text, ms) in zip(texts, inMs) {
-      let item = DispatchWorkItem { [weak self] in self?.say(text, timedOne: true) }
+      let due = Date().timeIntervalSince1970 + max(0, ms) / 1000
+      // A line the iPhone slept through (the screen locked on an indoor run) is let go, never said late (LateLine, 41d).
+      let item = DispatchWorkItem { [weak self] in
+        guard LateLine.said(due: due, now: Date().timeIntervalSince1970) else { return }
+        self?.say(text, timedOne: true)
+      }
       timed.append(item)
       // By the wall clock, which goes on while the phone sleeps.
       DispatchQueue.main.asyncAfter(wallDeadline: .now() + max(0, ms) / 1000, execute: item)

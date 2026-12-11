@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { AppState, Linking } from "react-native";
+import { AppState, Linking, Platform } from "react-native";
 import type { StyleSpecification } from "@maplibre/maplibre-react-native";
 import { GPS_WORST_ACCURACY_M, HEIGHT_MAP_CREDITS, OPENFREEMAP, RUN_MAX_POINTS, geodesicMetres, runSums, saveRunRequestSchema, type MapSource, type RunClimb, type RunPoint, type RunRecords, type SaveRunRequest } from "@app/shared";
 import { App } from "../../src/App";
@@ -32,7 +32,7 @@ const PATH = "/v1/geo/runs";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 // The phone's location, as the setup's stand-in holds it.
-const location = jest.requireMock<{ state: { services: boolean; granted: boolean; canAskAgain: boolean; accuracy: string; asked: number; started: { task: string; options: { foregroundService?: { notificationTitle: string } } }[]; running: boolean; acceptsTurnOn: boolean; refusesStart: boolean; lastKnown: { coords: { latitude: number; longitude: number } } | null; lastKnownAsked: unknown[]; watcher: ((where: { timestamp: number; coords: { latitude: number; longitude: number; accuracy: number } }) => void) | null } }>("expo-location").state;
+const location = jest.requireMock<{ state: { services: boolean; granted: boolean; canAskAgain: boolean; accuracy: string; iosAccuracy: string; asked: number; started: { task: string; options: { foregroundService?: { notificationTitle: string }; showsBackgroundLocationIndicator?: boolean; pausesUpdatesAutomatically?: boolean } }[]; running: boolean; acceptsTurnOn: boolean; refusesStart: boolean; lastKnown: { coords: { latitude: number; longitude: number } } | null; lastKnownAsked: unknown[]; watcher: ((where: { timestamp: number; coords: { latitude: number; longitude: number; accuracy: number } }) => void) | null } }>("expo-location").state;
 
 // Each map drawn, as the setup's stand-in keeps it (37b-i).
 type DrawnMap = {
@@ -89,7 +89,7 @@ beforeEach(async () => {
     handlers.push(handler);
     return { remove: () => undefined };
   });
-  Object.assign(location, { services: true, granted: true, canAskAgain: true, accuracy: "fine", asked: 0, started: [], running: false, acceptsTurnOn: true, refusesStart: false, lastKnown: null, lastKnownAsked: [] });
+  Object.assign(location, { services: true, granted: true, canAskAgain: true, accuracy: "fine", iosAccuracy: "full", asked: 0, started: [], running: false, acceptsTurnOn: true, refusesStart: false, lastKnown: null, lastKnownAsked: [] });
   stopping.whileStopping = null;
   for (const name of ["run-now.json", "run-now.next.json", "run-now-0.json", "run-now-1.json", "run-settings.json", "run-map.json"]) phoneRunFiles.remove(name);
   resetRecorder();
@@ -922,6 +922,16 @@ describe("a run, Start to Save", () => {
 });
 
 describe("the location, before a run", () => {
+  // Android's words and buttons: jest draws an iPhone unless told (an iPhone's are below, 41d).
+  let was: typeof Platform.OS;
+  beforeEach(() => {
+    was = Platform.OS;
+    Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
+  });
+  afterEach(() => {
+    Object.defineProperty(Platform, "OS", { value: was, configurable: true });
+  });
+
   it.each([
     ["not allowed", { granted: false, canAskAgain: true }, "Allow location to record your run.", "Allow location"],
     ["turned off for the app", { granted: false, canAskAgain: false }, "Location is off for this app. Turn it on in Settings.", "Open settings"],
@@ -979,6 +989,54 @@ describe("the location, before a run", () => {
     expect(location.running).toBe(true);
     await fireEvent.press(screen.getByRole("button", { name: "Back to the app" }));
     expect(screen.queryByText("Your run couldn't start. Try again.")).toBeNull();
+  });
+});
+
+describe("the location, before a run on an iPhone (41d)", () => {
+  let was: typeof Platform.OS;
+  beforeEach(() => {
+    was = Platform.OS;
+    Object.defineProperty(Platform, "OS", { value: "ios", configurable: true });
+  });
+  afterEach(() => {
+    Object.defineProperty(Platform, "OS", { value: was, configurable: true });
+  });
+
+  it("allowed While Using the App: the run starts, its location going on with the screen locked and the iPhone's mark at the top", async () => {
+    const s = runServer();
+    await openRunning(s);
+    await startRunning();
+    expect(location.running).toBe(true);
+    expect(location.started[0]?.options).toMatchObject({ showsBackgroundLocationIndicator: true, pausesUpdatesAutomatically: false });
+  });
+
+  it("Precise Location off: named as the iPhone names it, Open settings (the app's own page, where it is turned on), and nothing starts", async () => {
+    location.iosAccuracy = "reduced";
+    const opened = jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
+    const s = runServer();
+    await openRunning(s);
+    await fireEvent.press(screen.getByRole("button", { name: "Start run" }));
+    expect(await screen.findByText("Precise Location is off for this app. Turn it on in Settings to measure your run.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Allow precise location" })).toBeNull();
+    opened.mockClear();
+    await fireEvent.press(screen.getByRole("button", { name: "Open settings" }));
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Get ready")).toBeNull();
+    expect(location.started).toHaveLength(0);
+  });
+
+  it("Location Services off: the way to it named (no app can open it), no button that opens elsewhere, and nothing starts", async () => {
+    location.services = false;
+    const s = runServer();
+    await openRunning(s);
+    await fireEvent.press(screen.getByRole("button", { name: "Start run" }));
+    expect(
+      await screen.findByText("Location Services is off on this iPhone. Turn it on in Settings > Privacy & Security > Location Services to record your run."),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Turn on location" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open settings" })).toBeNull();
+    expect(screen.queryByText("Get ready")).toBeNull();
+    expect(location.started).toHaveLength(0);
   });
 });
 

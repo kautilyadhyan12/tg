@@ -1,6 +1,6 @@
 // What stood in the way of Start, with its one button, under the button that was pressed: the
 // Running page's START and plan box, and the Dashboard's Start run (37d-iii-a).
-import { Linking, StyleSheet, View } from "react-native";
+import { Linking, Platform, StyleSheet, View } from "react-native";
 import * as Location from "expo-location";
 import { Button } from "../../look/Button";
 import { Txt } from "../../look/Txt";
@@ -22,8 +22,13 @@ export async function turnOnLocation(): Promise<boolean> {
 /** The one thing to press for each problem. A switch over every kind: a new kind will not build until
  *  it is given its own button here. */
 function AgainButtons({ problem, onAgain, onAnyway, onWithoutSteps }: { problem: StartProblem; onAgain: () => void; onAnyway: () => void; onWithoutSteps: () => void }) {
+  // An iPhone (41d): Precise Location is turned on in the app's own page in Settings (the app does not ask for it for one
+  // session, which needs a sentence of its own); Location Services under Privacy & Security, which no app can open, so its
+  // words name the way and Start is pressed again.
+  const iphone = Platform.OS === "ios";
   switch (problem) {
     case "approximate":
+      if (iphone) return <Button kind="link" label="Open settings" onPress={openAppSettings} />;
       return (
         <View style={styles.choices}>
           <Button kind="link" label="Allow precise location" onPress={onAgain} />
@@ -35,6 +40,7 @@ function AgainButtons({ problem, onAgain, onAnyway, onWithoutSteps }: { problem:
     case "denied":
       return <Button kind="link" label="Allow location" onPress={onAgain} />;
     case "off":
+      if (iphone) return null;
       return (
         <Button
           kind="link"

@@ -7,7 +7,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { headingOf } from "../src/screens/running/compassHeading";
 import { FEEL_MOVING_ABOVE, FEEL_STILL_BELOW } from "../src/screens/running/autoPause";
-import { tallyStep, type StepTally } from "../src/screens/running/indoorSteps";
+import { STEP_PAUSE_MS, tallyStep, type StepTally } from "../src/screens/running/indoorSteps";
+import { RUN_MAX_ELAPSED_MS, phoneStepsSchema } from "@app/shared";
 
 const here = join(__dirname, "..");
 const read = (path: string): string => readFileSync(join(here, path), "utf8");
@@ -93,8 +94,9 @@ describe("every function the app calls is in both phones' code", () => {
     for (const name of names) {
       // A definition's own line, never a name in a comment (round one).
       expect(ios, `${name} on an iPhone`).toMatch(new RegExp(`^\\s*(Async)?Function\\("${name}"\\)`, "m"));
-      // The question for Motion & Fitness is an iPhone's alone: Android asks in the app's own code.
-      if (name !== "stepsAsk") expect(android, `${name} on Android`).toMatch(new RegExp(`^\\s*(Async)?Function\\("${name}"\\)`, "m"));
+      // The question for Motion & Fitness is an iPhone's alone: Android asks in the app's own code. So is whether the steps
+      // of a sleep are in (41d): Android's counter goes on with the screen off through the run's service.
+      if (name !== "stepsAsk" && name !== "stepsSettled") expect(android, `${name} on Android`).toMatch(new RegExp(`^\\s*(Async)?Function\\("${name}"\\)`, "m"));
     }
   });
 
@@ -120,8 +122,9 @@ describe("every function the app calls is in both phones' code", () => {
     expect(motion).toBeGreaterThan(0);
     expect(voice).toBeGreaterThan(motion);
     expect(build).toBeGreaterThan(voice);
-    expect(workflow).toContain('"$RUNNER_TEMP/run-motion-check" check/motionsense-seconds.json check/compass-holds.json');
-    expect(workflow).toContain("ios/StepTotals.swift check/ios/main.swift");
+    expect(workflow).toContain('"$RUNNER_TEMP/run-motion-check" check/motionsense-seconds.json check/compass-holds.json check/locked-runs.json');
+    expect(workflow).toContain("ios/StepTotals.swift ios/StepGaps.swift check/ios/main.swift");
+    expect(workflow).toContain("ios/VoicePick.swift ios/LateLine.swift check/ios/main.swift");
     expect(workflow).toContain('"$RUNNER_TEMP/run-voice-check"');
   });
 });
@@ -141,12 +144,14 @@ describe("an iPhone's step answers (round one's H1)", () => {
   it("the module hands the app only what StepTotals keeps, each listener's answers by its own number", () => {
     const module = read("modules/run-motion/ios/RunMotionModule.swift");
     expect(module).toContain(
-      "if self.totals.keep(at: at, total: total, asked: listener) {\n        self.waiting.add(at: at, steps: total)\n        UserDefaults.standard.set(total, forKey: Steps.lastKey)",
+      "for reading in readings where totals.keep(at: reading.at, total: reading.steps, asked: listener) {\n      waiting.add(at: reading.at, steps: reading.steps)",
     );
     expect(module.match(/waiting\.add\(/g)).toHaveLength(1);
-    // Start, with the floor kept from the same moment; and stop.
+    // Start, with the floor kept from the same moment; and stop. The last reading kept goes with them (41d).
     expect(module).toContain("let listener = totals.restart(floor: floor)");
+    expect(module).toContain("gaps.restart(from: away)");
     expect(module.match(/totals\.restart\(/g)).toHaveLength(2);
+    expect(module.match(/gaps\.restart\(/g)).toHaveLength(2);
   });
 
   it("counted from a moment kept until the run ends, never the start of the day (the re-check's Low)", () => {
@@ -167,5 +172,52 @@ describe("true north on an iPhone (round one's H2)", () => {
     expect(start).toContain("manager.startUpdatingLocation()");
     expect(stop).toContain("headings?.stopUpdatingHeading()");
     expect(stop).toContain("headings?.stopUpdatingLocation()");
+  });
+});
+
+describe("a locked iPhone's steps and lines (41d)", () => {
+  const gaps = read("modules/run-motion/ios/StepGaps.swift");
+  const number = (name: string): number => {
+    const found = new RegExp(`static let ${name} = ([\\d_.]+)`).exec(gaps)?.[1];
+    if (found === undefined) throw new Error(`${name} is not in StepGaps.swift`);
+    return Number(found.replaceAll("_", ""));
+  };
+  const module = read("modules/run-motion/ios/RunMotionModule.swift");
+
+  it("the marks of a sleep are closer than the app's stand, for as long as a run can last", () => {
+    expect(number("everyMs")).toBeLessThan(STEP_PAUSE_MS);
+    expect(RUN_MAX_ELAPSED_MS / number("mostReadings")).toBeLessThan(STEP_PAUSE_MS);
+    expect(number("asleepAfterMs")).toBeGreaterThan(1000);
+    // The fixture's maker writes its marks with the same rule (the Mac checks the readings themselves).
+    const maker = read("tools/locked-runs-fixture.mjs");
+    expect(maker).toContain(`const EVERY_MS = ${String(number("everyMs")).replace(/(\d)(\d{3})$/, "$1_$2")};`);
+    expect(maker).toContain(`const MOST_READINGS = ${String(number("mostReadings")).replace(/(\d)(\d{3})$/, "$1_$2")};`);
+    expect(maker).toContain(`const MOST_STEPS_PER_SECOND = ${String(number("mostStepsPerSecond"))};`);
+  });
+
+  it("a whole sleep's readings fit the module's queue, and the queue the app's own limit a take", () => {
+    const waiting = Number(/private static let mostWaiting = ([\d_]+)/.exec(module)?.[1]?.replaceAll("_", "") ?? Number.NaN);
+    expect(waiting).toBeGreaterThan(number("mostReadings"));
+    const atTheLimit = Array.from({ length: waiting }, (_, i) => ({ at: i * 5000, steps: i }));
+    expect(phoneStepsSchema.safeParse(atTheLimit).success).toBe(true);
+  });
+
+  it("the app is told when the steps of a sleep are in, under the name it asks for, and only an iPhone tells it", () => {
+    expect(module).toMatch(/^\s*Function\("stepsSettled"\)/m);
+    expect(read("src/screens/running/runMotionNative.ts")).toContain("stepsSettled?(): boolean;");
+    expect(read("modules/run-motion/android/src/main/java/expo/modules/runmotion/RunMotionModule.kt")).not.toContain("stepsSettled");
+    // The last reading kept, with its time, is what a reopened app fills the time away from (round one, H1).
+    expect(module).toContain("UserDefaults.standard.set(last.at, forKey: Steps.lastAtKey)");
+    expect(module.match(/removeObject\(forKey: Steps\.lastAtKey\)/g)).toHaveLength(2);
+    // A stopped run's fill never clears a new run's (the re-check's L5).
+    expect(module).toContain("guard listener == totals.listener else { return }\n      filling = false\n      hand(readings, listener: listener)");
+  });
+
+  it("a line the iPhone slept through is let go at the lateness the app says a step by what is left of it", () => {
+    const late = Number(/static let mostLateSeconds = ([\d.]+)/.exec(read("modules/run-voice/ios/LateLine.swift"))?.[1]);
+    const appLate = Number(/const LATE_LINE_MS = ([\d_]+);/.exec(read("src/screens/running/recorder.ts"))?.[1]?.replaceAll("_", ""));
+    expect(late * 1000).toBe(appLate);
+    expect(appLate).toBeGreaterThan(0);
+    expect(read("modules/run-voice/ios/RunVoiceModule.swift")).toContain("guard LateLine.said(due: due, now: Date().timeIntervalSince1970) else { return }");
   });
 });
