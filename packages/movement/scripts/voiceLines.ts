@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkedOf, parseExercise, parseMovementFile } from "../src/index.js";
-import { clipName, voiceHeardSchema, voiceSchema, type MovementFile, type Voice, type VoiceHeard, type VoiceLine } from "@app/shared";
+import { clipName, voiceHeardSchema, voiceSchema, type MovementFile, type Voice, type VoiceHeard, type VoiceLine } from "@app/shared/movement";
 
 const PACKAGE = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const VOICE_FILE = join(PACKAGE, "voice", "lines.json");

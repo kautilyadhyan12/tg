@@ -18,7 +18,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { phoneLiveProgressSchema, type PhoneLiveProgress } from "@app/shared";
+import { phoneLiveProgressSchema, type PhoneLiveProgress } from "@app/shared/movement";
 import { KD_VIDEOS, assertFolderStaysOutOfGit } from "./outFolder.js";
 import { adb, appIdOf, fetchModel } from "./phoneAdb.js";
 import { LADDER, LIVE, STILL, judgeFiles, liveFiles, makeLivePlan, readLiveFailure, readLiveRun, stepWords, type StepFiles } from "./phoneLive.js";

@@ -10,7 +10,7 @@
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { extname, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { videoCheckRecordSchema, type VideoCheckRecord } from "@app/shared";
+import { videoCheckRecordSchema, type VideoCheckRecord } from "@app/shared/movement";
 import { KEPT_MODEL } from "./keptVideos.js";
 import { TOOL_VERSION, checkLabel, readMeasurement } from "./measurePoints.js";
 import { isFinal, prepareOutFolder } from "./outFolder.js";

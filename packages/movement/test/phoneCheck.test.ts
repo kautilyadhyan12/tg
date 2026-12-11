@@ -9,7 +9,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { KP, type MovementFrame, type PhoneRunFrame, type SeenPerson } from "@app/shared";
+import { KP, type MovementFrame, type PhoneRunFrame, type SeenPerson } from "@app/shared/movement";
 import { decodeBodyPoints, type BodyPoints } from "../scripts/bodyPoints.js";
 import {
   CORES_TAKEN,

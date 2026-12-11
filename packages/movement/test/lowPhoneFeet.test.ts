@@ -5,7 +5,7 @@
 // out as a person goes down, a squat jack's wide stance) pass as a squat's planted feet. So the first tests draw such moves
 // onto real squats, from the low camera, from the floor man's phone on the floor and raised, and from about hip height, on
 // every foot the camera reads there, and none may count.
-import type { MovementFrame } from "@app/shared";
+import type { MovementFrame } from "@app/shared/movement";
 import { describe, expect, it } from "vitest";
 import { runChecks, runSteady, type Video } from "../scripts/bodyCheck.js";
 import { runOf } from "../scripts/measureCheck.js";

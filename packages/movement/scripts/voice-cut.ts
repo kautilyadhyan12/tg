@@ -17,7 +17,7 @@ import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { clipName, type VoiceHeard } from "@app/shared";
+import { clipName, type VoiceHeard } from "@app/shared/movement";
 import { CLIPS, HEARD_FILE, newWordings, readHeard, readVoice, scriptParts, wordingsOf, type Wording } from "./voiceLines.js";
 import { heardOf, loudnessOf, QUIET_DB, QUIET_S, saysIt, silencesOf, silentClip, spansOf, type Span } from "./voiceCut.js";
 import { CLIPS_MODULE, clipsModule } from "./voiceClips.js";

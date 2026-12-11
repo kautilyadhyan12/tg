@@ -26,7 +26,7 @@
 // clips in his `final` folders, which show the member where to stand the phone and are never measured.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { keptVideoCheckSchema, type KeptVideoCheck, type MovementFrame, type VideoCheckRow, type VideoCheckSignals } from "@app/shared";
+import { keptVideoCheckSchema, type KeptVideoCheck, type MovementFrame, type VideoCheckRow, type VideoCheckSignals } from "@app/shared/movement";
 import { LIMITS, bodySize } from "../src/index.js";
 import { inCut } from "./movementVideos.js";
 

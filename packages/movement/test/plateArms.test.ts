@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { KP, mistakeMark, type ExerciseCamera, type Movement } from "@app/shared";
+import { KP, mistakeMark, type ExerciseCamera, type Movement } from "@app/shared/movement";
 import { Coach, MATCH_LIMITS, MEASURE_LIST, MovementMatcher, checkedOf, coachWords, type MeasureName, type MeasuredBody, type Reading, type SteadyBody, type SteadyPoint } from "../src/index.js";
 import { LEAD_IN, proofTable, proofVideos, readExercise, readMovement, runMovement } from "../scripts/movementCheck.js";
 import { forMovement, isOther } from "../scripts/movementVideos.js";

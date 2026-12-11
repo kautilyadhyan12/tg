@@ -1,7 +1,7 @@
 // People put into a member's set as the phone would see them when the pose model, asked for one person, follows somebody
 // else or the member moves (52d-i, 52d-ii): another person's real frames laid where they would stand, a member's own set
 // further back, and a stranger's pictures spliced into a member's set.
-import { KP, type Movement, type MovementFrame, type SeenPerson } from "@app/shared";
+import { KP, type Movement, type MovementFrame, type SeenPerson } from "@app/shared/movement";
 import { lookAt, type Look, type RepResult } from "../../src/index.js";
 import type { Video } from "../../scripts/bodyCheck.js";
 import { LEAD_IN, runMovement } from "../../scripts/movementCheck.js";

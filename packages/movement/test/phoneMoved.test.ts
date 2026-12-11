@@ -3,7 +3,7 @@
 // proper rep lost, is played over every proof set in phoneMovedProof.test.ts). Then the rule itself, on Kd's phone's own gyroscope readings (test/phone-motion, 2026-11-28): lying still on a
 // desk, picked up and held in a hand, laid back down and the desk tapped beside it.
 import { describe, expect, it } from "vitest";
-import type { Movement, MovementFrame, SeenPerson, Spin } from "@app/shared";
+import type { Movement, MovementFrame, SeenPerson, Spin } from "@app/shared/movement";
 import { CameraSet, MATCH_LIMITS, MovementMatcher, PHONE_LIMITS, PhoneMotion, type PhoneFrame } from "../src/index.js";
 import type { Video } from "../scripts/bodyCheck.js";
 import { runOf } from "../scripts/measureCheck.js";

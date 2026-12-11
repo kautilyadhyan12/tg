@@ -15,7 +15,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import v8 from "node:v8";
 import { gunzipSync, gzipSync } from "node:zlib";
 import ts from "typescript";
-import type { MovementFrame } from "@app/shared";
+import type { MovementFrame } from "@app/shared/movement";
 import type { MeasuredBody } from "../src/body/measures.js";
 import type { CheckedBody } from "../src/body/possible.js";
 import type { SteadyBody } from "../src/body/steady.js";
@@ -31,6 +31,8 @@ export const KEPT_MOST = 4e9;
 export const READING_FILE = join(import.meta.dirname, "bodyReading.ts");
 const THIS_FILE = join(import.meta.dirname, "keptReadings.ts");
 const REPO = resolve(import.meta.dirname, "../../..");
+/** An import of this repository's own code by a package's name: every "@app/..." but a data file. */
+const OWN_CODE = /^@app\/(?!.*\.json$)/;
 
 /** Whether readings are kept: on the laptop, unless MOVEMENT_KEEP is "off"; never on GitHub (CI set). */
 export function keepingOn(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
@@ -184,7 +186,8 @@ function exportedHere(s: ts.Statement): string[] {
   return [];
 }
 
-/** The repository's own packages, by name: their entry file. */
+/** The repository's own packages, by the name an import gives: their entry file, and each further door a package opens
+ *  beside it ("@app/shared/movement"). A door of many files ("./movements/*.json") holds no code and is left out. */
 function packagesOf(): ReadonlyMap<string, string> {
   const out = new Map<string, string>();
   for (const dir of readdirSync(join(REPO, "packages"))) {
@@ -194,6 +197,11 @@ function packagesOf(): ReadonlyMap<string, string> {
     if (typeof pkg !== "object" || pkg === null || !("name" in pkg) || typeof pkg.name !== "string") continue;
     const main = "main" in pkg && typeof pkg.main === "string" ? pkg.main : "./src/index.ts";
     out.set(pkg.name, join(REPO, "packages", dir, main));
+    const doors: unknown = "exports" in pkg ? pkg.exports : null;
+    if (typeof doors !== "object" || doors === null) continue;
+    for (const [door, file] of Object.entries(doors)) {
+      if (door !== "." && !door.includes("*") && typeof file === "string" && file.endsWith(".ts")) out.set(`${pkg.name}${door.slice(1)}`, join(REPO, "packages", dir, file));
+    }
   }
   return out;
 }
@@ -243,7 +251,11 @@ export function readingFiles(start: string = READING_FILE, read: (f: string) => 
         continue;
       }
       const entry = packages.get(taken.from);
-      if (entry === undefined) continue;
+      if (entry === undefined) {
+        // A door of this repository that nobody opened is a mistake, never a package from outside to pass over.
+        if (OWN_CODE.test(taken.from)) throw new Error(`keptReadings: ${taken.from}, imported by ${relative(REPO, file)}, is no door of a package here`);
+        continue;
+      }
       if (taken.names === "all") {
         visit(entry);
         continue;

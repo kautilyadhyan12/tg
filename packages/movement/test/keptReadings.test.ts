@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
-import { KEYPOINT_COUNT, KP, type MovementFrame, type SeenPoint } from "@app/shared";
+import { KEYPOINT_COUNT, KP, type MovementFrame, type SeenPoint } from "@app/shared/movement";
 import { MATCH_LIMITS, MovementMatcher, type RepResult } from "../src/index.js";
 import { readBody, type Run } from "../scripts/bodyReading.js";
 import { KEPT_DIR, KEPT_FORMAT, READING_FILE, codeFiles, codeKey, contentKey, framesKey, keep, keepingOn, keptOf, readingFiles, readingOf, takenBy, type Place } from "../scripts/keptReadings.js";

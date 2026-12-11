@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { mistakeMark, type CheckedMistake, type ExerciseCamera } from "@app/shared";
+import { mistakeMark, type CheckedMistake, type ExerciseCamera } from "@app/shared/movement";
 import { Coach, checkedOf, coachWords } from "../src/index.js";
 import { exercisesOf } from "../scripts/formCheck.js";
 import { EXERCISES, proofVideos, readExercise, readMovement, runMovement } from "../scripts/movementCheck.js";

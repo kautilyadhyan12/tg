@@ -12,7 +12,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { phonePointsManifestSchema, phoneTestPlanSchema, type PhonePointsManifest } from "@app/shared";
+import { phonePointsManifestSchema, phoneTestPlanSchema, type PhonePointsManifest } from "@app/shared/movement";
 import { encodeBodyPoints, decodeBodyPoints } from "./bodyPoints.js";
 import { MOVEMENT_VIDEOS } from "./movementVideos.js";
 import { phoneBodyPoints, type KeptPlan } from "./phoneKeep.js";

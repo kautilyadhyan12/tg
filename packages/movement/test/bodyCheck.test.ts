@@ -3,7 +3,7 @@
 // limits set from five people hold on the sixth; and the same video at half the frames a
 // second gets the same answers.
 import { describe, expect, it } from "vitest";
-import { KP } from "@app/shared";
+import { KP } from "@app/shared/movement";
 import { LIMITS, MAIN_JOINTS, STEADY, type CheckedBody } from "../src/index.js";
 import {
   BEHIND_ALLOWED,

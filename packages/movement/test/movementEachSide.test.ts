@@ -3,7 +3,7 @@
 // lost because the other arm rests bent on the pad, or an arm the camera reads short told so while the other counted. Drawn
 // on a small movement of its own, so that no curl number moves these.
 import { describe, expect, it } from "vitest";
-import { KP, movementSchema, type ExerciseCamera, type Movement } from "@app/shared";
+import { KP, movementSchema, type ExerciseCamera, type Movement } from "@app/shared/movement";
 import { MATCH_LIMITS, MEASURE_LIST, MovementMatcher, checkMovement, movementOnSide, parseExercise, type MeasureName, type MeasuredBody, type Reading, type SteadyBody, type SteadyPoint } from "../src/index.js";
 
 const CURL: Movement = movementSchema.parse({

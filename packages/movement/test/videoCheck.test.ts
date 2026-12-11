@@ -1,7 +1,7 @@
 // The video check (ROADMAP 54j; scripts/videoCheck.ts), every class of case made up here from nothing: a still room, a
 // jump to another take, a caption that changes, the same picture repeated, a fade, a camera that slides, zooms, turns or
 // shakes, a plain wall, feet outside the picture, a person filling the picture. Kd's real videos are judged in videoCheckVideos.test.ts.
-import type { MovementFrame, VideoCheckRow, VideoCheckSignals } from "@app/shared";
+import type { MovementFrame, VideoCheckRow, VideoCheckSignals } from "@app/shared/movement";
 import { describe, expect, it } from "vitest";
 import { FAULTS, VIDEO_CHECK_LIMITS as L, judgeVideo, roundSignals, verdictLine, type VideoVerdict } from "../scripts/videoCheck.js";
 import { ASPECT, SIZE, feed, numbers, standing } from "./helpers/body.js";

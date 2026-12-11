@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { SHOWN_MOST, SPOKEN_MOST, exerciseCameraSchema, mistakeMark, movementRuleSchema, voiceLineSchema, type ExerciseCamera } from "@app/shared";
+import { SHOWN_MOST, SPOKEN_MOST, exerciseCameraSchema, mistakeMark, movementRuleSchema, voiceLineSchema, type ExerciseCamera } from "@app/shared/movement";
 import { Coach, FACING_HIDES_HEELS, MovementMatcher, coachWords, parseMovement } from "../src/index.js";
 import { runOf } from "../scripts/measureCheck.js";
 import { FOOT_LEAST, LEAD_IN, MEASURING_FOOT, alsoOf, fit, proofVideos, readExercise, readMovement, replayTable, runMovement } from "../scripts/movementCheck.js";

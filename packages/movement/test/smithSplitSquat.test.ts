@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { mistakeMark, type ExerciseCamera, type Movement } from "@app/shared";
+import { mistakeMark, type ExerciseCamera, type Movement } from "@app/shared/movement";
 import { Coach, checkedOf, coachWords, readPosition, type MeasuredBody } from "../src/index.js";
 import { exercisesOf, fitForm } from "../scripts/formCheck.js";
 import { proofVideos, readExercise, readMovement, runMovement } from "../scripts/movementCheck.js";

@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { checkedMistakeSchema, exerciseCameraSchema, exerciseFileSchema, mistakeMark, type CheckedMistake } from "@app/shared";
+import { checkedMistakeSchema, exerciseCameraSchema, exerciseFileSchema, mistakeMark, type CheckedMistake } from "@app/shared/movement";
 import { FORM_SEEN_FOR, MATCH_LIMITS, checkedOf, formOf, parseExercise, type FormFrame } from "../src/index.js";
 import { formRows } from "../scripts/formCheck.js";
 import { proofVideos, readExercise, readMovement, runMovement } from "../scripts/movementCheck.js";

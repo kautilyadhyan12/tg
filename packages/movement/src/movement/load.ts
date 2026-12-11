@@ -1,6 +1,6 @@
 // A movement file, or an exercise's camera file, parsed before the engine trusts it (CLAUDE.md §4, "Parse, don't
 // trust"): the shape by its schema, then every measure it names checked against the engine's own list.
-import { exerciseCameraSchema, holdMovementSchema, movementFileSchema, movementSchema, type ExerciseCamera, type HoldMovement, type Movement, type MovementFile } from "@app/shared";
+import { exerciseCameraSchema, holdMovementSchema, movementFileSchema, movementSchema, type ExerciseCamera, type HoldMovement, type Movement, type MovementFile } from "@app/shared/movement";
 import { checkExercise } from "./form.js";
 import { checkHold } from "./hold.js";
 import { checkMovement } from "./matcher.js";

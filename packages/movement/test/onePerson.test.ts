@@ -3,7 +3,7 @@
 // another person's real reps put into it as the phone would see them when the model, asked for one person, follows them
 // instead (a passer-by nearer the phone, somebody further back, a neighbour beside, a reflection).
 import { describe, expect, it } from "vitest";
-import { type HoldMovement, type MovementFrame, type SeenPerson } from "@app/shared";
+import { type HoldMovement, type MovementFrame, type SeenPerson } from "@app/shared/movement";
 import { BodyMeasures, CameraSet, OnePerson, PERSON_LIMITS, PossibleBody, SteadyPoints, fromPlace, lookAt, type MeasuredBody } from "../src/index.js";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

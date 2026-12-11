@@ -13,7 +13,7 @@
 // and turning side on), and a standing found facing the new way is wanted there. That it costs no rep there is held by the
 // walk-back proof (movementWalkBack.test.ts: his sets begun at every picture of his walk back count every squat; round
 // one's H1, when the standing was forgotten at the turn instead of replaced, lost one from six of them).
-import type { Movement } from "@app/shared";
+import type { Movement } from "@app/shared/movement";
 import { MATCH_LIMITS, MovementMatcher, type MatchLimits } from "../src/index.js";
 import type { Video } from "./bodyCheck.js";
 import { readMovementFile } from "./holdCheck.js";

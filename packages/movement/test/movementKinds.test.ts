@@ -4,7 +4,7 @@
 // under each, with its own numbers and with every set of numbers made with one person left out; and every lunge counted,
 // given the leg the pictures show in front.
 import { beforeAll, describe, expect, it } from "vitest";
-import { movementSchema, type Movement, type MovementFrame, type SeenPerson } from "@app/shared";
+import { movementSchema, type Movement, type MovementFrame, type SeenPerson } from "@app/shared/movement";
 import { MovementMatcher, checkMovement, type RepResult } from "../src/index.js";
 import type { Video } from "../scripts/bodyCheck.js";
 import { LEAD_IN, proofTable, proofVideos, readExercise, readMovement, runMovement } from "../scripts/movementCheck.js";

@@ -4,7 +4,7 @@
 // left out, but the cases written on them, and a written case never counts more than by eye; every other movement Kd's
 // folders hold counts 0 and is told nothing. One table a proof file, each about eight minutes (vitest.config.ts, PROOF_PARTS).
 import { beforeAll, describe, expect, it } from "vitest";
-import type { Movement } from "@app/shared";
+import type { Movement } from "@app/shared/movement";
 import { holds, openRow, proofVideos, replayTable, type ReplayRow } from "../../scripts/movementCheck.js";
 import { isOther } from "../../scripts/movementVideos.js";
 import { REPLAYS } from "../../scripts/replays.js";
