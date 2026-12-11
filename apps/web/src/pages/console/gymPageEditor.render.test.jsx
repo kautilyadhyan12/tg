@@ -122,6 +122,25 @@ const open = async (part) => {
   return screen.getByRole('group', { name: `Change ${TITLES[part]}` });
 };
 const press = (name) => fireEvent.click(screen.getByRole('button', { name }));
+/** `setGymPage` answering as the server does for the coaches (Q11): each comes back with its version, 1 when added and counted
+ *  up when changed, and a Save sending a coach with another version than the one last answered is refused, as another
+ *  window's change is. The rest of the page is the reply `{ ...start, ...body, ...after }`. */
+const coachServer = (start, after = {}) => {
+  let kept = start.coaches ?? [];
+  const same = (a, b) => ['staffUserId', 'name', 'role', 'words', 'agreed'].every((key) => a[key] === b[key]);
+  return (_gym, body) => {
+    const sent = body.coaches;
+    if (sent !== undefined) {
+      const stale = sent.some((c) => (kept.find((k) => k.id === c.id)?.version ?? null) !== c.version);
+      if (stale) return Promise.reject(Object.assign(new Error('409'), { response: { status: 409, data: { error: 'coaches_changed', message: COACH_WORDS.changed } } }));
+      kept = sent.map((c) => {
+        const was = kept.find((k) => k.id === c.id);
+        return { ...c, version: was === undefined ? 1 : same(was, c) ? was.version : was.version + 1, onStaff: true };
+      });
+    }
+    return Promise.resolve({ data: { page: { ...start, ...body, ...after, coaches: kept } } });
+  };
+};
 /** Save, for a website not published: it stays unpublished. */
 const save = () => press('Save for later');
 const addOwn = (box, text) => {
@@ -492,7 +511,7 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
   it('fourteen questions, one at a time, each skippable; the website is shown at the end and nothing is sent until Publish', async () => {
     // After Publish the server has it live, and its photos.
     api.getGymPage.mockResolvedValueOnce({ data: { page: NEW_PAGE } }).mockResolvedValue({ data: { page: { ...NEW_PAGE, setUp: true, shown: true } } });
-    api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...NEW_PAGE, ...body, setUp: true } } }));
+    api.setGymPage.mockImplementation(coachServer(NEW_PAGE, { setUp: true }));
     api.addGymPagePhoto.mockImplementation((_gym, _b64, uploadKey, place) => Promise.resolve({ data: { photo: { id: '99999999-9999-4999-8999-999999999999', width: 800, height: 600, place, uploadKey } } }));
     drawPage();
     await screen.findByText("Let's build your website");
@@ -646,6 +665,8 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     // The words first, still offline; the photos; then switched on last (round one, L1).
     expect(api.setGymPage).toHaveBeenCalledTimes(2);
     expect(api.setGymPage.mock.calls[1][1]).toMatchObject({ shown: true });
+    // The trainer went with the first: the last sends them no more, so it is never refused as changed elsewhere (Q11).
+    expect(api.setGymPage.mock.calls[1][1]).not.toHaveProperty('coaches');
     expect(api.addGymPagePhoto.mock.invocationCallOrder.every((at) => at < api.setGymPage.mock.invocationCallOrder[1])).toBe(true);
     expect(api.setGymPage.mock.calls[0][1]).toEqual({
       shown: false,
@@ -1744,6 +1765,27 @@ describe('the coaches and the classes (Q11)', () => {
     fireEvent.change(within(box).getByLabelText('Who Sam O. is'), { target: { value: KIM_USER } });
     expect(tick('Sam O. agreed to be on our website', box).getAttribute('aria-checked')).toBe('false');
     expect(within(frame()).queryByText('Sam O.')).toBeNull();
+  });
+
+  it('Publish of a website offline, a coach changed and a photo added: one save of the coaches, then switched on, never refused', async () => {
+    const OFF = { ...SAVED, shown: false };
+    api.getGymPage.mockResolvedValue({ data: { page: OFF } });
+    api.setGymPage.mockImplementation(coachServer(OFF));
+    api.addGymPagePhoto.mockImplementation((_gym, _b64, uploadKey, place) => Promise.resolve({ data: { photo: { id: '99999999-9999-4999-8999-999999999999', width: 800, height: 600, place, uploadKey } } }));
+    drawPage();
+    await screen.findByTestId('page-frame');
+    const box = await open('coaches');
+    fireEvent.change(within(box).getByLabelText('Role of Sam O.'), { target: { value: 'Spin coach' } });
+    fireEvent.change(screen.getByLabelText('Choose a photo of Jo'), { target: { files: [new File(['x'], 'jo.jpg', { type: 'image/jpeg' })] } });
+    await waitFor(() => expect(within(frame()).getByRole('img', { name: 'Jo' })).toBeTruthy());
+    press('Publish');
+    await screen.findByText('Published. Your website is live.');
+    expect(screen.queryByText(COACH_WORDS.changed)).toBeNull();
+    expect(api.setGymPage).toHaveBeenCalledTimes(2);
+    expect(api.setGymPage.mock.calls[0][1]).toMatchObject({ shown: false, coaches: [{ id: SAM_ID, role: 'Spin coach', version: 2 }, { id: JO_ID, version: 1 }] });
+    expect(api.setGymPage.mock.calls[1][1]).toMatchObject({ shown: true });
+    expect(api.setGymPage.mock.calls[1][1]).not.toHaveProperty('coaches');
+    expect(api.addGymPagePhoto.mock.calls.map((call) => call[3])).toEqual([`coach:${JO_ID}`]);
   });
 
   it('a coach removed goes, with their photo, asked first; Save sends them as removed, and never their photo on its own', async () => {

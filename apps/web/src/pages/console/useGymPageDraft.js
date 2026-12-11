@@ -192,8 +192,9 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
       if (plan.reorder) await orgService.orderGymPagePhotos(gymId, arranged(draft, idsByKey));
       if (logoStep === 'remove') await orgService.removeGymPageLogo(gymId);
       if (logoStep === 'set') await orgService.setGymPageLogo(gymId, draft.logo.base64);
-      // The save's reply holds the photos and logo as they now are.
-      if (onLast) fresh = (await orgService.setGymPage(gymId, pageRequest(draft, fresh))).data.page;
+      // The save's reply holds the photos and logo as they now are. The coaches went with the first save: the last takes them
+      // as the server now has them, versions and all, so it sends none and is never refused as changed elsewhere (Q11).
+      if (onLast) fresh = (await orgService.setGymPage(gymId, pageRequest({ ...draft, coaches: pageDraft(fresh).coaches }, fresh))).data.page;
       else if (photosChanged(draft, page) || logoStep !== null || contact !== null) fresh = (await orgService.getGymPage(gymId)).data.page;
       for (const photo of plan.add) URL.revokeObjectURL?.(photo.preview);
       if (logoStep === 'set') URL.revokeObjectURL?.(draft.logo.preview);
