@@ -285,86 +285,98 @@ shape("a batch at one moment, then walking", batch, [])
 /// The readings a listener's answers (ms, total) become, through StepGaps and then StepTotals, as the module hands them over.
 func handed(_ answers: [(Double, Double)], _ gaps: inout StepGaps, _ totals: inout StepTotals) -> [StepReading] {
   let listener = totals.listener
-  return answers.flatMap { gaps.readings(at: $0.0, total: $0.1) }.filter { totals.keep(at: $0.at, total: $0.steps, asked: listener) }
+  var out: [StepReading] = []
+  for answer in answers {
+    for reading in gaps.readings(at: answer.0, total: answer.1) where totals.keep(at: reading.at, total: reading.steps, asked: listener) {
+      out.append(reading)
+    }
+  }
+  return out
 }
 
-let unlockMs = 61_000 + 25 * 60_000.0
+let unlockMs: Double = 61_000 + 25 * 60_000
 var lockedGaps = StepGaps()
 var lockedTotals = StepTotals()
 _ = lockedTotals.restart()
 // A minute on screen, three steps a second, then 25 minutes locked at the same pace, then opened.
-let onScreen = (1...61).map { (Double($0) * 1_000, 9_000 + Double($0 - 1) * 3) }
-let afterLock = handed(onScreen + [(unlockMs, 9_180 + 4_500)], &lockedGaps, &lockedTotals)
-let lockedPart = afterLock.filter { $0.at > 61_000 }
+let onScreen: [(Double, Double)] = (1...61).map { (i: Int) -> (Double, Double) in (Double(i) * 1_000, 9_000 + Double(i - 1) * 3) }
+let unlockAnswer: (Double, Double) = (unlockMs, 13_680)
+let afterLock: [StepReading] = handed(onScreen + [unlockAnswer], &lockedGaps, &lockedTotals)
+let lockedPart: [StepReading] = afterLock.filter { $0.at > 61_000 }
+let lockedLongest: Double = gapsOf(lockedPart).max() ?? .infinity
+let lockedFirst: Double = lockedPart.first?.at ?? 0
 check(
   "locked 25 minutes: the steps come spread across them, a reading every 5 s, never one at the unlock",
-  lockedPart.count == 300 && (gapsOf(lockedPart).max() ?? .infinity) <= 5_000 && (lockedPart.first?.at ?? 0) <= 66_000,
-  "\(lockedPart.count) readings, longest gap \((gapsOf(lockedPart).max() ?? 0) / 1000) s"
+  lockedPart.count == 300 && lockedLongest <= 5_000 && lockedFirst <= 66_000,
+  "\(lockedPart.count) readings, longest gap \(lockedLongest / 1000) s"
 )
-check(
-  "locked 25 minutes: no gap of ten seconds or more, which the app would read as a stand",
-  (gapsOf(afterLock).max() ?? .infinity) < 10_000,
-  "longest \((gapsOf(afterLock).max() ?? 0) / 1000) s"
-)
+let allLongest: Double = gapsOf(afterLock).max() ?? .infinity
+check("locked 25 minutes: no gap of ten seconds or more, which the app would read as a stand", allLongest < 10_000, "longest \(allLongest / 1000) s")
+let lastIsTheAnswer: Bool = afterLock.last == StepReading(at: unlockMs, steps: 13_680)
+let wholeAndRising: Bool = inOrder(afterLock) && afterLock.allSatisfy { $0.steps == $0.steps.rounded() }
 check(
   "locked 25 minutes: every step is there, the last reading the iPhone's own answer, the totals whole and rising",
-  afterLock.last == StepReading(at: unlockMs, steps: 13_680) && inOrder(afterLock) && afterLock.allSatisfy { $0.steps == $0.steps.rounded() },
+  lastIsTheAnswer && wholeAndRising,
   "last \(String(describing: afterLock.last))"
 )
 
 var stoodGaps = StepGaps()
 var stoodTotals = StepTotals()
 _ = stoodTotals.restart()
-let stood = handed([(1_000, 500), (2_000, 503), (602_000, 503)], &stoodGaps, &stoodTotals)
-check("locked with no step taken: nothing made up, so the app sees the stand", stood.map(\.steps) == [500, 503], "\(stood.count) readings")
+let stoodAnswers: [(Double, Double)] = [(1_000, 500), (2_000, 503), (602_000, 503)]
+let stood: [Double] = handed(stoodAnswers, &stoodGaps, &stoodTotals).map(\.steps)
+check("locked with no step taken: nothing made up, so the app sees the stand", stood == [500, 503], "\(stood.count) readings")
 
 var onGaps = StepGaps()
-check(
-  "the screen on, an answer each second: each is one reading, as it came",
-  [(1_000.0, 10.0), (2_000, 13), (3_000, 16), (5_900, 20)].map { onGaps.readings(at: $0.0, total: $0.1).count } == [1, 1, 1, 1],
-  "2.9 s is not asleep"
-)
+let onAnswers: [(Double, Double)] = [(1_000, 10), (2_000, 13), (3_000, 16), (5_900, 20)]
+var onCounts: [Int] = []
+for answer in onAnswers { onCounts.append(onGaps.readings(at: answer.0, total: answer.1).count) }
+check("the screen on, an answer each second: each is one reading, as it came", onCounts == [1, 1, 1, 1], "2.9 s is not asleep")
 
 var longGaps = StepGaps()
 _ = longGaps.readings(at: 0, total: 0)
-let wholeDay = longGaps.readings(at: 24 * 3_600_000, total: 100_000)
+let dayMs: Double = 24 * 3_600_000
+let wholeDay: [StepReading] = longGaps.readings(at: dayMs, total: 100_000)
+let dayLastIsTheAnswer: Bool = wholeDay.last == StepReading(at: dayMs, steps: 100_000)
 check(
   "asleep a whole day, the longest run: no more readings than the app takes, the last the answer's own",
-  wholeDay.count <= StepGaps.mostReadings && wholeDay.last == StepReading(at: 24 * 3_600_000, steps: 100_000),
+  wholeDay.count <= StepGaps.mostReadings && dayLastIsTheAnswer,
   "\(wholeDay.count) readings"
 )
-check(
-  "asleep a whole day: still no gap of ten seconds between readings",
-  (gapsOf(wholeDay).max() ?? .infinity) < 10_000,
-  "longest \((gapsOf(wholeDay).max() ?? 0) / 1000) s"
-)
+let dayLongest: Double = gapsOf(wholeDay).max() ?? .infinity
+check("asleep a whole day: still no gap of ten seconds between readings", dayLongest < 10_000, "longest \(dayLongest / 1000) s")
 
 var fewGaps = StepGaps()
 _ = fewGaps.readings(at: 0, total: 1_000)
-let few = fewGaps.readings(at: 600_000, total: 1_040)
+let fortySteps: [StepReading] = fewGaps.readings(at: 600_000, total: 1_040)
+let fortyLast: Double = fortySteps.last?.steps ?? 0
 check(
   "40 steps across 10 minutes asleep: a reading only where the total rises, all 40 there",
-  few.count == 40 && inOrder(few) && few.last?.steps == 1_040,
-  "\(few.count) readings"
+  fortySteps.count == 40 && inOrder(fortySteps) && fortyLast == 1_040,
+  "\(fortySteps.count) readings"
 )
 
 var restarted = StepGaps()
 _ = restarted.readings(at: 1_000, total: 500)
 restarted.restart()
-check("a new listener: its first answer is one reading, nothing spread from the last listener's", restarted.readings(at: 900_000, total: 4_000).count == 1, "one")
+let afterRestart: [StepReading] = restarted.readings(at: 900_000, total: 4_000)
+check("a new listener: its first answer is one reading, nothing spread from the last listener's", afterRestart.count == 1, "one")
 
 var outOfOrder = StepGaps()
 _ = outOfOrder.readings(at: 10_000, total: 500)
-let older = outOfOrder.readings(at: 9_000, total: 498)
-let spreadFrom = outOfOrder.readings(at: 70_000, total: 680)
+let older: [StepReading] = outOfOrder.readings(at: 9_000, total: 498)
+let spreadFrom: [StepReading] = outOfOrder.readings(at: 70_000, total: 680)
+let spreadStart: Double = spreadFrom.first?.at ?? 0
 check(
   "an answer older than the last one changes nothing: the next sleep is spread from the last answer",
-  older.count == 1 && spreadFrom.count == 12 && spreadFrom.first?.at == 15_000,
-  "\(spreadFrom.count) readings from \(String(describing: spreadFrom.first?.at))"
+  older.count == 1 && spreadFrom.count == 12 && spreadStart == 15_000,
+  "\(spreadFrom.count) readings from \(spreadStart)"
 )
 
 var notNumbers = StepGaps()
-check("an answer that is not a number is no reading", notNumbers.readings(at: .nan, total: 5).isEmpty && notNumbers.readings(at: 1_000, total: .infinity).isEmpty, "NaN")
+let noTime: [StepReading] = notNumbers.readings(at: .nan, total: 5)
+let noTotal: [StepReading] = notNumbers.readings(at: 1_000, total: .infinity)
+check("an answer that is not a number is no reading", noTime.isEmpty && noTotal.isEmpty, "NaN")
 
 print(failed == 0 ? "All passed." : "\(failed) failed.")
 exit(failed == 0 ? 0 : 1)
