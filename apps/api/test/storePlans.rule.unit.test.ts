@@ -125,6 +125,8 @@ describe("what RevenueCat's answer says a person has", () => {
     ["an App Store product (41l's, not sold yet)", answer("kwazo_pro_monthly", { store: "app_store" }), "unknown"],
     ["Kd's monthly gift from the dashboard", answer("rc_promo_pro_monthly", { store: "promotional" }), "plan"],
     ["Kd's yearly gift", answer("rc_promo_pro_yearly", { store: "promotional" }), "plan"],
+    // What RevenueCat really answered on 2026-12-11 for a gift given with an end date (21e-i's run on Kd's project).
+    ["Kd's gift with an end date, as RevenueCat really names it", answer("rc_promo_pro_custom", { store: "promotional" }), "plan"],
     ["a lifetime gift: no end", answer("rc_promo_pro_lifetime", { store: "promotional" }, { entitlementExpires: null }), "unknown"],
     ["another entitlement's gift", answer("rc_promo_premium_monthly", { store: "promotional" }), "unknown"],
   ])("%s", (_name, customer, kind) => {
@@ -158,6 +160,7 @@ describe("what RevenueCat's answer says a person has", () => {
     ["a failed payment with time still paid", answer("kwazo_pro:monthly", { billing_issues_detected_at: iso(NOW - DAY) }), "past_due", "pro_us_m", false, NOW + 20 * DAY],
     ["refunded: over at once, whatever the date", answer("kwazo_pro:monthly", { refunded_at: iso(NOW - 1000) }), "expired", "pro_us_m", false, NOW + 20 * DAY],
     ["a gift", answer("rc_promo_pro_monthly", { store: "promotional" }), "active", "pro_us_m", false, NOW + 20 * DAY],
+    ["a gift with an end date (rc_promo_pro_custom)", answer("rc_promo_pro_custom", { store: "promotional" }), "active", "pro_us_m", false, NOW + 20 * DAY],
   ])("%s", (_name, customer, status, planCode, cancel, end) => {
     const p = plan(readStorePlan(customer));
     expect(p?.status).toBe(status);
