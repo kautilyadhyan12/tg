@@ -10,6 +10,9 @@
 //     reading is.
 //   - Every judged curl set redrawn as a phone on the floor would see it (shown, not held: movementFloorView.test.ts): each
 //     counts by eye but the four written here with the rule that loses each, and nothing is said.
+//   - 54m-i-b: the elbows drifting forward drawn on Kd's proper side-on curls (scripts/mistakes.ts `elbowsForward`), each curl
+//     after the set's first: swung just past the curl's own line, refused and told "Keep your elbows at your sides.", and the
+//     coach says it; just short of it, counted, nothing marked, nothing said.
 import { describe, expect, it } from "vitest";
 import type { ExerciseCamera } from "@app/shared";
 import { proofVideos, readExercise, readMovement, replayTable, runMovement } from "../scripts/movementCheck.js";
@@ -17,6 +20,7 @@ import { REPLAYS } from "../scripts/replays.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
 import { asWritten, phoneTable } from "../scripts/phoneCounts.js";
 import { MOVEMENT_VIDEOS, forMovement, labelOf } from "../scripts/movementVideos.js";
+import { drawnTo, elbowsForward, perRep } from "../scripts/mistakes.js";
 
 const CURL = readMovement("curl");
 const VIDEOS = proofVideos();
@@ -109,5 +113,33 @@ describe("every curl video, as the phone's own pose model read it", () => {
     expect(rows.map((r) => r.label)).toEqual(entries.map((e) => labelOf(e, e.file.split("/").pop() ?? "")));
     // The same on both, but a difference written on its video (its `phoneOpen`), exactly as written.
     expect(rows.filter((r) => r.verdict !== "same" && !(r.entry.phoneOpen !== undefined && asWritten(r))).map((r) => [r.label, r.why])).toEqual([]);
+  });
+});
+
+describe("the elbows drifting forward, drawn on Kd's proper side-on curls (54m-i-b)", () => {
+  const ELBOWS = "Keep your elbows at your sides.";
+  // The four curls without a pad read the elbows alike (curls.test.ts): the barbell curl's file stands for them.
+  const file = readExercise("barbell_curl", CURL);
+  /** Each counted curl after the set's first drawn to read `target`; then the set as the coach hears it. */
+  const drawnSet = (label: string, target: number, want: "counted" | "refused") => {
+    const v = videoOf(label);
+    const reps = drawnTo(CURL, file, v.video, "elbows_drift", elbowsForward, target, 120, 1.5, want, 1);
+    const frames = elbowsForward(perRep(reps.map((r) => ({ start: r.start, end: r.end, size: r.size }))))(v.video.frames);
+    const run = runMovement(CURL, { ...v.video, frames }, file);
+    return { reps, said: saidOf(run.reps, file).map((x) => x.words) };
+  };
+  const SIDE_ON = ["fresh_curl_barbell", "curl_ez_bar_2", "curl_seated_dumbbell_1", "curl_incline_dumbbell_2", "curl_incline_dumbbell_5"];
+
+  it.each(SIDE_ON)("%s: each later curl swung to read 53 (past 51) is not counted and is told the words, and the coach says them", (label) => {
+    const { reps, said } = drawnSet(label, 53, "refused");
+    expect(reps.length).toBe((videoOf(label).entry.reps ?? 0) - 1);
+    expect(reps.map((r) => [r.verdict, r.rule, r.reason, r.made])).toEqual(reps.map(() => ["refused", "upper arm stays", ELBOWS, ["elbows_drift"]]));
+    expect(said).toContain(ELBOWS);
+  });
+
+  it.each(SIDE_ON)("%s: each later curl swung to read 49 (short of 51) counts, nothing marked, nothing said", (label) => {
+    const { reps, said } = drawnSet(label, 49, "counted");
+    expect(reps.map((r) => [r.verdict, r.made, (r.reading ?? 0) > 47])).toEqual(reps.map(() => ["counted", [], true]));
+    expect(said).toEqual([]);
   });
 });

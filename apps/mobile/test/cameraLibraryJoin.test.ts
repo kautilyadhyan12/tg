@@ -129,9 +129,9 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     expect(new Set(names).size).toBe(names.length);
   });
 
-  it("54m-i: the Library's Barbell Curl opens its own camera file, which counts, its page showing that file's six mistakes", () => {
+  it("54m-i: the Library's Barbell Curl opens its own camera file, which coaches since 54m-i-b (its elbows), its page showing that file's six mistakes", () => {
     const e = cameraFor("barbell_curl", "reps");
-    expect([e?.key, e?.camera?.id, e === null ? "hand" : coaches(e) ? "coaches" : "counts"]).toEqual(["barbell-curl", "barbell_curl", "counts"]);
+    expect([e?.key, e?.camera?.id, e === null ? "hand" : coaches(e) ? "coaches" : "counts"]).toEqual(["barbell-curl", "barbell_curl", "coaches"]);
     expect(LIBRARY.find((l) => l.id === "barbell_curl")?.text.en.mistakes.map((m) => m.id)).toEqual(e?.camera?.mistakes.map((m) => m.id));
     expect(e?.camera?.mistakes).toHaveLength(6);
   });

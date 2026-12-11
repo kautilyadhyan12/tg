@@ -206,6 +206,73 @@ describe("the judge", () => {
   });
 });
 
+// 54m-i-b: a lean read side on against standing, a change of two leans (the curl's upper arm from where it hung). The picture
+// shows each lean short of itself at its own turn (`trueMost`: a lean's forward line √(1 − turn²) of itself), so the change is
+// made only when even its least true size is past the line (the reading less the furthest the standing could be), and fine only
+// when even its furthest (the furthest the reading could be less the standing as read) is inside it.
+describe("the judge, a lean side on against standing", () => {
+  const drift = mistake({ read: { kind: "value", measures: ["upper arms lean"] }, at: "rep", against: "standing", atMost: 51 });
+  const atBottom = mistake({ read: { kind: "value", measures: ["upper arms lean"] }, against: "standing", atMost: 51 });
+  // A line the change must reach is read at the bottom: over the whole rep its least is where the rep began.
+  const raise = mistake({ read: { kind: "value", measures: ["upper arms lean"] }, against: "standing" }, 20);
+  /** The upper arm from `from` degrees, swinging `by` more at the curl's top (the rep's bottom). */
+  const swing = (from: number, by: number) => rep((_t, d) => from + by * (d / 0.5));
+  const at = (m: CheckedMistake, frames: readonly FormFrame[], standing: number | null, standingTurn: number | null) =>
+    formOf(m, 0, frames, standing, MATCH_LIMITS.bottomBand, 100, standingTurn);
+  const most = (v: number, turn: number): number => (Math.atan(Math.tan((v * Math.PI) / 180) / Math.sqrt(1 - turn * turn)) * 180) / Math.PI;
+
+  it.each([
+    ["square side on, the arm swung 55 from 10: made, 55", drift, swing(10, 55), 10, 0, "made", 55],
+    ["square side on, swung 50: fine", drift, swing(10, 50), 10, 0, "fine", 50],
+    ["square side on, swung exactly to the line: fine", drift, swing(10, 51), 10, 0, "fine", 51],
+    // Turned 0.5 at the rep, square at standing: the furthest it could truly be is past 51, so it is not called fine.
+    ["turned 0.5 at the rep, read 49 from 10: unseen (it may truly be past)", drift, rep((_t, d) => 10 + 49 * (d / 0.5), 0.5), 10, 0, "unseen", 49],
+    ["turned 0.5 at the rep, read 30 from 10: fine (inside even at its truest)", drift, rep((_t, d) => 10 + 30 * (d / 0.5), 0.5), 10, 0, "fine", 30],
+    // The standing turned 0.5: it may truly have hung further forward than read, so the change may be smaller.
+    ["read 52 from a standing turned 0.5 at 30: unseen (it may truly be inside)", drift, swing(30, 52), 30, 0.5, "unseen", 52],
+    ["read past the line by more than the standing could hide, from a standing turned 0.5 at 30: made", drift, swing(30, 60), 30, 0.5, "made", 60],
+    ["the standing's turn not known: unseen, past the line or not", drift, swing(10, 60), 10, null, "unseen", 60],
+    ["the standing's turn not known, well inside: unseen", drift, swing(10, 5), 10, null, "unseen", 5],
+    ["never stood ready seen: unseen", drift, swing(10, 60), null, 0, "unseen", null],
+    ["read at the bottom: the same change, made", atBottom, swing(10, 55), 10, 0, "made", 55],
+    ["read at the bottom, inside: fine", atBottom, swing(10, 40), 10, 0, "fine", 40],
+    // A line the change must reach (at least): made only when even its furthest falls short.
+    ["at least 20, read 10 square on: made", raise, swing(10, 10), 10, 0, "made", 10],
+    ["at least 20, read 25 square on: fine", raise, swing(10, 25), 10, 0, "fine", 25],
+    ["at least 20, read 22 from a standing turned 0.5 at 30: unseen (it may truly be 18.3)", raise, swing(30, 22), 30, 0.5, "unseen", 22],
+    ["at least 20, read 25 from a standing turned 0.5 at 30: fine (it is truly at least 21.3)", raise, swing(30, 25), 30, 0.5, "fine", 25],
+  ])("%s", (_name, m, frames, standing, standingTurn, status, reading) => {
+    const got = at(m, frames, standing, standingTurn);
+    expect(got.status).toBe(status);
+    if (reading === null) expect(got.reading).toBeNull();
+    else expect(got.reading).toBeCloseTo(reading, 6);
+  });
+
+  it("the cases above lie where they do: the bounds as trueMost gives them", () => {
+    // From a standing turned 0.5 at 30, the standing may truly be 33.7, so a reading of 82 (52 more) may truly be 48.3 more.
+    expect(most(30, 0.5)).toBeCloseTo(33.69, 2);
+    expect(30 + 52 - most(30, 0.5)).toBeLessThan(51);
+    expect(30 + 60 - most(30, 0.5)).toBeGreaterThan(51);
+    // Turned 0.5 at the rep, a reading of 59 may truly be 62.6: 52.6 from 10, past 51.
+    expect(most(59, 0.5) - 10).toBeGreaterThan(51);
+    expect(most(40, 0.5) - 10).toBeLessThan(51);
+  });
+});
+
+describe("the judge, the lean against standing never changes a reading taken any other way", () => {
+  it("a lean side on against nothing reads as before, whatever the standing's turn", () => {
+    const m = mistake({});
+    const frames = rep((_t, d) => (d >= 0.45 ? 45 : 20));
+    expect(formOf(m, 0, frames, null, MATCH_LIMITS.bottomBand, 100, 0.5)).toEqual(formOf(m, 0, frames, null, MATCH_LIMITS.bottomBand, 100));
+  });
+
+  it("a width facing the phone against standing reads as before, whatever the standing's turn", () => {
+    const m = mistake({ ...across, against: "standing" }, -0.06);
+    const frames = rep(() => 0.25, 0.7);
+    expect(formOf(m, 0, frames, 0.3, MATCH_LIMITS.bottomBand, 100, 0.2)).toEqual(formOf(m, 0, frames, 0.3, MATCH_LIMITS.bottomBand, 100));
+  });
+});
+
 // ── A camera file the engine cannot read rightly is refused ───────────────────────────────────────────────────────
 describe("a camera file the engine cannot read rightly is refused", () => {
   const json = exerciseCameraSchema.parse(JSON.parse(JSON.stringify(EXERCISE)));
@@ -239,14 +306,48 @@ describe("a camera file the engine cannot read rightly is refused", () => {
     ["a mistake left to a rule the movement does not have", { ...json, mistakes: json.mistakes.map((m) => (m.id === "quarter_reps" ? { ...m, rule: "depth of soul" } : m)) }, /depth of soul/],
     ["a file on another movement", { ...json, movement: "lunge" }, /lunge/],
     ["a width read side on", lean({ read: { kind: "value", measures: ["knees apart"] } }), /side on/],
-    ["a lean read side on against standing", lean({ against: "standing" }), /side on/],
     ["a lean read facing the phone", lean({ view: "front" }), /facing the phone/],
     ["refused by a rule the movement does not have", lean({ refused: { rule: "chest down", words: "Keep your chest up." } }), /chest down/],
     ["refused by a count rule", lean({ refused: { rule: "knees bent", words: "Keep your chest up." } }), /must be a match rule/],
     ["refused by a rule that reads another measure", lean({ refused: { rule: "hips and knees together", words: "Keep your chest up." } }), /must be a match rule/],
     ["refused by a rule nearer than the mistake's own line", lean({ atMost: 55 }), /must be a match rule/],
     ["two mistakes refused by one rule", { ...json, mistakes: [...json.mistakes, { ...json.mistakes[0], id: "lean_again" }] }, /two mistakes are refused by "chest up"/],
+    // 54m-i-b: a rule read as it is pairs only with a mistake taken against nothing.
+    ["refused by a rule read as it is, the mistake taken against standing", lean({ against: "standing" }), /must be a match rule/],
   ])("%s", (_name, bad, message) => {
     expect(() => parseExercise(bad, SQUAT)).toThrow(message);
+  });
+
+  it("a lean read side on against standing, refused by nothing, is read (54m-i-b)", () => {
+    // Its refusal taken away (JSON leaves out a key set to undefined).
+    const file: unknown = JSON.parse(JSON.stringify(lean({ refused: undefined, against: "standing", coach: { silent: "test" } })));
+    expect(checkedOf(parseExercise(file, SQUAT)).find((m) => m.id === "lean_forward")?.against).toBe("standing");
+  });
+});
+
+// 54m-i-b: a mistake taken against standing may be refused by a rule read as a change from standing, of the same measures,
+// where the mistake is read, its line no nearer than the mistake's: the curl's elbows past "upper arm stays".
+describe("a curl's elbows refused by the change its movement reads", () => {
+  const CURL = readMovement("curl");
+  const own = exerciseCameraSchema.parse(JSON.parse(JSON.stringify(readExercise("barbell_curl", CURL))));
+  const elbows = (over: Record<string, unknown>): unknown => ({ ...own, mistakes: own.mistakes.map((m) => (m.id === "elbows_drift" ? { ...m, ...over } : m)) });
+
+  it("the barbell curl's own file is read", () => {
+    expect(checkedOf(parseExercise(own, CURL)).map((m) => [m.id, m.against, m.refused?.rule])).toEqual([["elbows_drift", "standing", "upper arm stays"]]);
+  });
+
+  it.each([
+    ["taken against nothing", elbows({ against: "nothing" })],
+    ["read at the bottom, where the rule is read over the rep", elbows({ at: "bottom" })],
+    ["refused by a change of another measure", elbows({ refused: { rule: "trunk still", words: "Keep your elbows at your sides." } })],
+    ["its line further than the rule's", elbows({ atMost: 52 })],
+    ["read as a gap", elbows({ read: { kind: "gap", from: ["upper arms lean"], less: ["trunk lean"] } })],
+    ["refused by a count rule", elbows({ refused: { rule: "curled up", words: "Keep your elbows at your sides." } })],
+  ])("refused: %s", (_name, bad) => {
+    expect(() => parseExercise(bad, CURL)).toThrow(/must be a match rule/);
+  });
+
+  it("its line nearer than the rule's is read: a rep past the rule is past it too", () => {
+    expect(checkedOf(parseExercise(elbows({ atMost: 45 }), CURL))[0]?.atMost).toBe(45);
   });
 });

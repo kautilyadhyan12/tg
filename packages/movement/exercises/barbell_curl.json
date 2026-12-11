@@ -1,7 +1,7 @@
 {
   "format": 1,
   "id": "barbell_curl",
-  "version": 1,
+  "version": 2,
   "movement": "curl",
   "research": "Kd's research file, \"Barbell Biceps Curl (Standing Curl)\" (his folder, Straight barbell/Barbell Biceps Curl), its six common mistakes; its reference video, the one members are shown, is Barbell Biceps Curl.mp4, filmed side on (54m-i, 2026-12-10).",
   "cue": {
@@ -20,8 +20,25 @@
       "id": "elbows_drift",
       "name": "Elbows drifting forward",
       "source": "Research file: \"Elbows drifting forward: This brings the shoulders in and takes tension off the biceps. Keep your elbows pinned at your sides.\"",
-      "camera": "not checked",
-      "why": "Kd's two videos of it read the upper arm moving 57 and 42 degrees (seated) and past level (incline), where his proper curlers move it at most 42: one wrong rep reads as a proper one, so no line parts them. Past the curl's own line, 51 degrees, a curl is another movement, with no word: a front raise with bent elbows moves it as far (61 and 71)."
+      "camera": "checked",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "at": "rep",
+      "view": "side",
+      "against": "standing",
+      "atMost": 51,
+      "refused": {
+        "rule": "upper arm stays",
+        "words": "Keep your elbows at your sides."
+      },
+      "coach": {
+        "words": "Keep your elbows at your sides."
+      },
+      "from": "Not fitted: the curl's own \"upper arm stays\", 51. form-check fits 45 (Kd's seated curler's proper 42.4, plus the camera's room, 2.32), and 40 with him left out, which marks his own proper curl (41.51): proper curls move the upper arm as far as Kd's wrong-form curls (41.8, 56.6), so no line inside the curl parts them; only a swing past the curl's own line is called (54m-i-b)."
     },
     {
       "id": "partial_range",
