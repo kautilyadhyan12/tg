@@ -269,7 +269,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
         "rule, as the phone's reading does as filmed: half turned on the shiny floor his toe point lies on the floor's reflection, up to 8 cm down the " +
         "picture, and his heel 5 cm up from the first moment of that squat.",
     } },
-  { file: "movement-points/floor_phone_test", cut: [22.3, 31.4], floor: true, movement: "squat", person: FLOOR_PERSON, view: "front", reps: 3, sets: true, sha256: "023bdc68c259df01ea372e9cb1be961e3c56be8c7e3ca9fb0b8797511a0920a1",
+  { file: "movement-points/floor_phone_test", cut: [22.3, 31.4], floor: true, movement: "squat", under: { curl: { open: "Counted 1 under the curl: facing the phone he lifts his left forearm from hanging to 155 degrees in 0.7 s as he sinks, the upper arm still, his hips not yet moving on the picture: a curl's movement with no weight (54m-i's limit, no job yet (its handoff, for Kd): the camera cannot see a weight in the hand)." } }, person: FLOOR_PERSON, view: "front", reps: 3, sets: true, sha256: "023bdc68c259df01ea372e9cb1be961e3c56be8c7e3ca9fb0b8797511a0920a1",
     seen: "2026-11-20 (52a-ii-b-i), 16 frames of the set drawn with the model's points: the one man, followed in each. The phone on a shiny floor: three squats facing it." },
   { file: "movement-points/usual_v04", cut: [0, 9.2], floor: true, movement: "squat", person: FLOOR_PERSON, view: "front", reps: null, sets: false,
     seen: "The phone on a dull floor: one deep squat held about 5 s facing the phone, hands to the floor (3.6 to 9.0 s). Reported, never judged: a hold is not a rep." },
@@ -284,11 +284,11 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
         "more of 810 count: neither was kept.",
       differences: ["the laptop counts 2, the phone 1", "the phone does not say 15.6 s counted"],
     } },
-  { file: "movement-points/usual_v04", cut: [19.2, 23.2], floor: true, movement: "squat", person: FLOOR_PERSON, view: "side", reps: 1, sets: true, sha256: "490c374accbcd5e80d72c67af894dfbd4045fff42c1ce8f90becc99cfa65375f",
+  { file: "movement-points/usual_v04", cut: [19.2, 23.2], floor: true, movement: "squat", under: { curl: { open: "Counted 1 under the curl: after his last squat he lifts a hand, the forearm rising 85 degrees with the upper arm still: a curl's movement with no weight (54m-i's limit, no job yet (its handoff, for Kd): the camera cannot see a weight in the hand)." } }, person: FLOOR_PERSON, view: "side", reps: 1, sets: true, sha256: "490c374accbcd5e80d72c67af894dfbd4045fff42c1ce8f90becc99cfa65375f",
     seen: "2026-11-20 (52a-ii-b-i), 16 frames drawn with the model's points over 9.8 to 23.2 s, this set and the one before: the one man, followed in each. The phone on a dull floor: after turning round he squats once side on, facing the other way (52a-ii-b-ii-b-ii)." },
   { file: "movement-points/usual_v11", cut: [1.3, 7.4], movement: "squat", person: FLOOR_PERSON, view: "between", reps: 2, sets: true, sha256: "e9f6f3f98f7b27d7b5737c32734a3ad8025a0e88af06d0ca668c485f42e36707",
     seen: "2026-11-20 (52a-ii-b-i), 16 frames of the set drawn with the model's points: the one man, followed in each. The phone raised to about his knees or hips (not measured), upright; barefoot: two squats half turned." },
-  { file: "movement-points/usual_v11", cut: [8.3, 14.2], movement: "squat", person: FLOOR_PERSON, view: "side", reps: 2, sets: true, sha256: "e9f6f3f98f7b27d7b5737c32734a3ad8025a0e88af06d0ca668c485f42e36707",
+  { file: "movement-points/usual_v11", cut: [8.3, 14.2], movement: "squat", under: { curl: { replayOpen: { replays: ["twice as slow"], why: "Between squats a forearm rises 75 degrees with the upper arm still: played twice as slowly it lasts a curl's time and counts 1. No job yet (54m-i's handoff, for Kd)." } } }, person: FLOOR_PERSON, view: "side", reps: 2, sets: true, sha256: "e9f6f3f98f7b27d7b5737c32734a3ad8025a0e88af06d0ca668c485f42e36707",
     seen: "2026-11-20 (52a-ii-b-i), 16 frames of the set drawn with the model's points: the one man, followed in each. The phone raised: two squats side on." },
   { file: "movement-points/usual_v11", cut: [15.3, 21.6], movement: "squat", person: FLOOR_PERSON, view: "front", reps: 2, sets: true, sha256: "e9f6f3f98f7b27d7b5737c32734a3ad8025a0e88af06d0ca668c485f42e36707",
     seen: "2026-11-20 (52a-ii-b-i), 16 frames of the set drawn with the model's points: the one man, followed in each. The phone raised: two squats facing it." },
@@ -415,7 +415,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     seen: "2026-12-08 (54k-i), pictures 3 a second: Barbell Back Squat1, the back squat's clip source: the one man, bare-chested, facing the phone and turned to the picture's left, the bar on his upper back. He stands, then two squats (the bottoms at 3.3 to 3.6 and 6.6 to 7.0 s), and a third ends at its bottom as the video does (10.9 s). Reported, never judged: the camera moves through each squat (the video check: it slides up to 33 cm a second at 1.7 to 2.7, 4.2 to 6.1 and 8.5 to 9.6 s), so his feet are read moving where they never moved (0 of 2); a member's phone stands still." },
   { file: "movement-points/back_squat_barbell_2", movement: "squat", person: "man, barbell on the back, red wall", view: "between", reps: 2, sets: false,
     seen: "2026-12-08 (54k-i), pictures 3 a second: Barbell Back Squat2, where the back squat's phone stands proven (its clip source's camera moves): the one man, half turned to the picture's right, the bar on his upper back; a play button and a player's bar over him in the first second. He stands, then two squats (the bottoms at 2.9 to 3.1 and 6.2 to 6.4 s), standing as it ends at 7.8 s." },
-  { file: "movement-points/back_squat_barbell_3", movement: "squat", person: "drawn man, barbell on the back, white room", view: "side", reps: 3, sets: false,
+  { file: "movement-points/back_squat_barbell_3", movement: "squat", under: { curl: { replayOpen: { replays: ["shaky"], why: "The hands on a barbell across his back: with every point shaken 1 cm a forearm reads rising 55 degrees as a curl's, the upper arm still, and counts 1. No job yet (54m-i's handoff, for Kd)." } } }, person: "drawn man, barbell on the back, white room", view: "side", reps: 3, sets: false,
     seen: "2026-12-08 (54k-i), pictures 3 a second: Barbell Back Squat3: a drawn, computer-made man, side on facing the picture's left, the bar on his upper back, in a plain white room. He stands, then three squats (the bottoms at 2.3 to 3.0, 6.0 to 6.3 and 9.0 to 9.6 s), standing again at 10.3 s; the picture fades as it ends (the video check: from 9.9 s)." },
   { file: "movement-points/front_squat_barbell_1", movement: "squat", person: "man, barbell in front, black clothes", view: "between", reps: 2, sets: false,
     seen: "2026-12-08 (54k-i), pictures 3 a second: Barbell Front Squat1, the front squat's reference: the one man in black, facing the phone and turned to the picture's left, the bar in the front rack. It starts at the bottom of a squat and he stands at 1.6 s (not a rep, begun low); then two squats (the bottoms at 2.6 to 3.3 and 5.0 to 5.6 s), standing as it ends at 8.1 s; a pause sign over him at 6.6 to 7.0 s." },
@@ -642,6 +642,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     file: "movement-points/fresh_lunge_forward_barbell_2",
     cut: [4.33, 11.3],
     movement: "lunge",
+    under: { curl: { replayOpen: { replays: ["chip's gap", "passer-by", "slower", "twice as slow"], why: "The hands on a barbell behind his neck: the pose model's hand points flicker, the forearm reading 160 to 178 degrees up, in 0.1 to 0.3 s, under the curl's half second; moved by the chip's gap or played slower they last longer and count 1 to 4. No job yet (54m-i's handoff, for Kd)." } } },
     person: "man, barbell, rooftop",
     view: "side",
     reps: 3,
@@ -1160,6 +1161,367 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "2026-12-10 (54l-ii; Kd's Parallel-Bar Dip/45-Degree Hip Extension4): the one man on a 45-degree bench, side on from a little behind, facing right, a dark vest and red shorts, a red and white gym, a play " +
       "button and the player's bar over him as it begins (0 to 0.4 s). At the top (0 to 0.7), down slowly to the bottom (2.0 to 3.7), up (4.0 to 6.3), down (6.7 to 9.0), up (9.3 to 11.0), down (11.3 to 13.0) and " +
       "up (13.3 to 14.4) as it ends: three.",
+  },
+  // ── The curl (54m-i), a movement of its own driven by each arm: Kd's eight curl folders, standing, seated, on an incline
+  //    bench and at a preacher bench. Each video counted by eye from pictures three a second with their times, and drawn
+  //    with the model's points (8 pictures, the one person followed in each). A rep is from the arm extended, the forearm
+  //    rising as the elbow bends, and back down to the arm extended; a video that begins with the weight up, or ends on
+  //    the way down, does not count that one. ────────────────────────────────────────────────────────────────────────
+  {
+    file: "movement-points/fresh_curl_barbell",
+    movement: "curl",
+    person: "man, bald, red shorts, barbell",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "fc7aa65c9ff74d2d454f7eea32d6eb75956f98e26688fb408f29c3578b44f234",
+    seen:
+      "2026-12-10 (54m-i; Kd's Straight barbell/Barbell Biceps Curl, the reference the clip members will be shown is made from; kept 2026-11-19 as " +
+      "another movement's): side on, facing the picture's left, a play button, a green glow on the arm and a red arc drawn over the picture. The bar at " +
+      "his thighs as it begins (0 s), curled to the shoulders (0.7 to 1.3 s), lowered to the thighs (2.3 to 3.0), curled (4.0 to 4.6) and lowered " +
+      "(5.7); it ends on its way up again: two curls.",
+  },
+  {
+    file: "movement-points/curl_barbell_1",
+    movement: "curl",
+    person: "man, black cap backwards, black vest, barbell",
+    view: "between",
+    reps: null,
+    sets: false,
+    seen: 
+      "2026-12-10 (54m-i; Kd's Straight barbell/Barbell Biceps Curl1): the one man half turned towards the phone, his feet in view. The bar is up as it " +
+      "begins, lowered to the thighs (1.3 to 1.9 s), curled up (2.5 to 2.9) and half way down as the video ends (3.9): no whole curl. Reported, never judged.",
+  },
+  {
+    file: "movement-points/curl_ez_bar",
+    movement: "curl",
+    person: "man, black T-shirt, grey shorts, EZ bar",
+    view: "side",
+    reps: null,
+    sets: false,
+    sha256: "d872a56f8498d17bbbc2e0afc6d78361d037473e043d0b6f0111fdfed450caf5",
+    seen:
+      "2026-12-10 (54m-i; Kd's EZ curl bar/Standing EZ-Bar Biceps Curl; kept 2026-11-19 as another movement's): side on, facing the picture's right, a play " +
+      "button over the first second. The bar at the thighs (0.3 s), curled (1.0 to 1.3), lowered (2.0 to 2.3), curled (3.0 to 3.3), lowered (4.0) and held at " +
+      "the thighs to the end (5.9): two curls by eye. Reported, never judged: the camera follows him, drifting 10 cm over the first 4.2 s and sliding up to " +
+      "10 cm and turning up to 2.4 degrees a second from 3.3 to 5.3 s (the video check).",
+  },
+  {
+    file: "movement-points/fresh_curl_ez_bar_1",
+    movement: "curl",
+    person: "man, white T-shirt, green shorts, EZ bar",
+    view: "front",
+    reps: 3,
+    sets: true,
+    sha256: "4fcc8e435fe42d960a7c2f2092d9ee3caadb73daf7fb81df2f2f0cadbb2b0085",
+    seen: 
+      "2026-12-10 (54m-i; Kd's EZ curl bar/Standing EZ-Bar Biceps Curl1; kept 2026-11-19 as another movement's): facing the phone, words along the bottom. " +
+      "Curls at 0.9, 2.7, 4.5 and 6.3 s, the bar at the thighs between (1.8 to 2.1, 3.6 to 3.9, 5.1 to 5.7); the last ends with the video: three curls.",
+  },
+  {
+    file: "movement-points/curl_ez_bar_2",
+    movement: "curl",
+    person: "man, blue cap, black vest, blue shorts, EZ bar",
+    view: "side",
+    reps: 3,
+    sets: true,
+    sha256: "dd10c833943931800d4f61f566e802b30cd3480d3e36af9714cfd34aa36bae44",
+    seen: 
+      "2026-12-10 (54m-i; Kd's EZ curl bar/Standing EZ-Bar Biceps Curl2, the reference): side on, facing the picture's left, a green tick, the video's own " +
+      "green lines drawn on his arm. Curls at 1.0 to 1.3, 3.7 to 4.3 and 6.7 to 7.3 s, the bar at the thighs between (2.0 to 2.7, 5.0 to 6.0) and at the end " +
+      "(8.4): three curls.",
+  },
+  {
+    file: "movement-points/curl_seated_dumbbell_1",
+    movement: "curl",
+    person: "man, cap, headphones, beard, dark top, seated",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "dd1bc8e9bf3f7a750182d2e01a2e4b3e8e73506bfcbf52f3c42130d0db853104",
+    seen: 
+      "2026-12-10 (54m-i; Kd's Dumbbells/Seated Dumbbell Biceps Curl correct, the reference): seated on an upright bench, side on, facing the picture's left, " +
+      "a green tick and words at the bottom. Both dumbbells hang at his sides as it begins, curled (1.0 to 2.0 s), lowered (3.0 to 4.3), curled (5.3 to 6.0) " +
+      "and lowered (7.0 to 7.7): two curls.",
+  },
+  {
+    file: "movement-points/curl_seated_dumbbell_wrong",
+    movement: "curl",
+    person: "man, cap, headphones, beard, dark top, seated",
+    view: "side",
+    reps: null,
+    sets: false,
+    sha256: "8746ce1e802e967918768adf10a6f1fe2c83c24302b8670d6b2f18c7314865f9",
+    seen:
+      "2026-12-10 (54m-i; Kd's Dumbbells/Seated Dumbbell Biceps Curl wrong): the same man and bench, a warning sign and the words \"Most flexion is coming " +
+      "from shoulder\": each curl swings the upper arms forward. Hanging as it begins, curled (1.3 to 1.9 s), lowered (2.7 to 3.5), curled (4.3 to 4.8), " +
+      "lowered (5.6). Reported, never judged: the camera reads his upper arms moving 57 and 42 degrees in the two, so his first is past the curl's own line " +
+      "(another movement, no word) and his second reads as a proper curl; the drift is a mistake the camera does not check (seated_dumbbell_curl.json says " +
+      "why).",
+  },
+  {
+    file: "movement-points/curl_incline_dumbbell_1",
+    movement: "curl",
+    person: "man, black cap, black vest, incline bench",
+    view: "side",
+    reps: null,
+    sets: false,
+    seen: 
+      "2026-12-10 (54m-i; Kd's Dumbbells/Incline Dumbbell Biceps Curlcorrect1): two takes: a close one with lines drawn on him (0 to 1.3 s), a fade, then a " +
+      "wider one from 1.7 s whose camera moves until 3.5 s, and at 4.7 s a third take of him sitting upright. Reported, never judged.",
+  },
+  {
+    file: "movement-points/curl_incline_dumbbell_2",
+    movement: "curl",
+    person: "man, incline bench, clean side view",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "41b6470c645f34fea16217dccce73c0248ebaa4980879492cfa7a60735f0903e",
+    seen: 
+      "2026-12-10 (54m-i; Kd's Dumbbells/Incline Dumbbell Biceps Curlcorrect2, the reference): lying back on an incline bench, side on, his head to the " +
+      "picture's right. The dumbbells hang as it begins, curled (0.9 to 1.8 s), lowered (2.7 to 3.6), curled (4.8 to 5.1), lowered (6.3 to 6.9) and curled " +
+      "again as it ends (8.1): two curls.",
+  },
+  {
+    file: "movement-points/curl_incline_dumbbell_3",
+    movement: "curl",
+    under: {
+      curl: {
+        phoneOpen: {
+          why:
+            "Reported, never judged, on both (the pose model puts his forearm 60 to 70 degrees from hanging at the top of each curl, the " +
+            "dumbbell at his shoulder): the laptop's reading tells none of his three curls anything, and since round one's \"curled up\" at " +
+            "78 the phone's tells one to curl higher. No job yet: the pose model's reading of an incline curl's top (54m-i's handoff).",
+          differences: [
+            "the phone also says 7.3 s short (curled up)",
+            "the coach says \"\" on the laptop, \"Curl all the way up to count.\" on the phone",
+          ],
+        },
+      },
+    },
+    person: "man, bald, shirtless, incline bench, red gym",
+    view: "side",
+    reps: null,
+    sets: false,
+    sha256: "815d7d9a5298ea3cc6f685296519f99ee9ac82a9fa64e1ead30e701e1f98e9a3",
+    seen: 
+      "2026-12-10 (54m-i; Kd's Dumbbells/Incline Dumbbell Biceps Curlcorrect3): lying back on an incline bench, side on, a green arc and a green tick drawn " +
+      "over him, a blue bar at the top. Hanging (0), curled (0.7 to 1.3 s), lowered (2.3 to 3.3), curled (4.3 to 4.7), lowered (5.7 to 6.3), curled (7.7 to " +
+      "8.3) and lowered (9.3): three curls by eye. Reported, never judged: the pose model puts his forearm low at the top of each, " +
+      "60 to 70 degrees from hanging where the pictures show the dumbbell at his shoulder, so his curls read as rises of 40 to 60 degrees.",
+  },
+  {
+    file: "movement-points/curl_incline_dumbbell_5",
+    movement: "curl",
+    under: {
+      curl: {
+        phoneOpen: {
+          why:
+            "The picture holds the same man twice, one above the other. At the top of his third curl the phone's pose model reads his elbow nearly straight in 3D for half a second, his forearm at 68 to 76 degrees, so his curl reads as back down there and its second half as one more.",
+          differences: [
+            "the laptop counts 4, the phone 5",
+            "the laptop says 10.3 s counted, the phone 7.7 s counted",
+            "the phone also says 10.3 s counted",
+          ],
+        },
+      },
+    },
+    person: "man, navy T-shirt, black trousers, incline bench",
+    view: "side",
+    reps: 4,
+    sets: true,
+    sha256: "ac6f6f21a080b109cfd8338d4fe7dc1e09ac04bcb0cad19cfce058244abe9ad9",
+    seen: 
+      "2026-12-10 (54m-i; Kd's Dumbbells/Incline Dumbbell Biceps Curlcorrect5): the same take twice, one above the other, with a drawn figure and green " +
+      "marks; the model follows the upper one. Curls at 1.3 to 1.7, 4.7 to 5.3, 7.0 to 7.7 and 11.0 to 11.3 s, the arms hanging between: four curls.",
+  },
+  {
+    file: "movement-points/curl_incline_dumbbell_6",
+    movement: "curl",
+    person: "man, maroon cap, white T-shirt, incline bench",
+    view: "side",
+    reps: 1,
+    sets: true,
+    sha256: "7172d041a0cb422a57d2462218760162a35b5f76c7b71980d755ae827c3225f7",
+    seen: 
+      "2026-12-10 (54m-i; Kd's Dumbbells/Incline Dumbbell Biceps Curlcorrect6): lying back on an incline bench, side on, the video's own green lines on his " +
+      "arm. Curled as it begins (0 to 0.3 s), lowered (1.7 to 2.3), curled (3.3 to 4.0), lowered (5.0 to 5.7) and curled again as it ends (7.0): one curl.",
+  },
+  {
+    file: "movement-points/curl_incline_dumbbell_wrong",
+    movement: "curl",
+    person: "man, bald, shirtless, incline bench, red gym",
+    view: "side",
+    reps: null,
+    sets: false,
+    sha256: "24ebe0bdfac87de06ebc85e102d727d37ffd3ed82a64e0eac99fc22b3bb89f31",
+    seen:
+      "2026-12-10 (54m-i; Kd's Dumbbells/Incline Dumbbell Biceps Curlwrong form): the same man and bench as Curlcorrect3, a red arc and a red cross: each " +
+      "curl swings the upper arm forward. Curled as it begins (0 to 1.7 s), lowered (2.7 to 3.0), curled (4.0 to 5.3), lowered (6.3 to 6.7), curled (7.7 to " +
+      "8.7) and lowered (9.7). Reported, never judged: his upper arm swings forward past level, past the curl's own line (another movement, no word); the " +
+      "drift is a mistake the camera does not check (incline_dumbbell_curl.json says why).",
+  },
+  {
+    file: "movement-points/preacher_curl_ez_bar_0",
+    movement: "curl",
+    person: "man, sleeveless, grey shorts, preacher bench",
+    view: "between",
+    reps: 4,
+    sets: true,
+    sha256: "49a6130aeab982bd74ff95fd1a8ad289daf26d8a0eabc249dbf832f7f043ed85",
+    seen: 
+      "2026-12-10 (54m-i; Kd's EZ curl bar/EZ-Bar Preacher Curl): seated at a preacher bench, half turned towards the phone, a play button over the first " +
+      "second. The bar low, the arms extended, as it begins, curled (1.0 to 2.0 s), lowered (3.0 to 4.3), curled (5.0 to 5.7), lowered (6.7 to 7.7), curled " +
+      "(8.3 to 9.3), lowered (10.3 to 10.7), curled (11.7 to 12.3) and lowered (13.0 to 14.0): four curls.",
+  },
+  {
+    file: "movement-points/preacher_curl_ez_bar_1",
+    movement: "curl",
+    person: "man, khaki T-shirt, preacher bench, green floor",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "890cba1c53f6ea09de5352cea9169d0bdd6bdf1fd9e6b09cd9419519f1b74c36",
+    seen: 
+      "2026-12-10 (54m-i; Kd's EZ curl bar/EZ-Bar Preacher Curl1): seated at a preacher bench facing the phone, words at the bottom left. Curled as it begins " +
+      "(0 to 1.3 s), lowered (2.3 to 3.3), curled (4.0 to 4.3), lowered (5.3 to 6.3), curled (7.0 to 7.3) and lowered (8.3): two curls.",
+  },
+  {
+    file: "movement-points/preacher_curl_ez_bar_2",
+    movement: "curl",
+    person: "man, grey T-shirt, preacher bench, head out of the picture",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "7aa354022689ea29e1f78b1da0a5d8a78bfbd52c7448048286a0c358de69d3ee",
+    seen: 
+      "2026-12-10 (54m-i; Kd's EZ curl bar/EZ-Bar Preacher Curl2): seated at a preacher bench facing the phone, his head above the picture, a play button " +
+      "over the first second. The bar low as it begins, curled (0.7 to 1.3 s), lowered (2.3 to 3.3), curled (4.0 to 4.7), lowered (5.7 to 6.3) and curled " +
+      "again as it ends (7.3): two curls.",
+  },
+  {
+    file: "movement-points/preacher_curl_ez_bar_3",
+    movement: "curl",
+    cut: [0, 4.2],
+    person: "man, bald, shirtless, red preacher bench",
+    view: "side",
+    reps: 1,
+    sets: true,
+    sha256: "8522053adc8da613593de10c55149da117cee29156c700b1eeac3b1a88908f1d",
+    seen: 
+      "2026-12-10 (54m-i; Kd's EZ curl bar/EZ-Bar Preacher Curl3, the reference): side on at a red preacher bench, green lines and a white ball drawn beside " +
+      "him. The bar low (0 to 1.0 s), curled (2.0 to 2.3), lowered (4.0); the video jumps to another take at 4.3 s, the bar up: played to 4.2 s, one curl.",
+  },
+  {
+    file: "movement-points/preacher_curl_dumbbell_1",
+    movement: "curl",
+    person: "man, long hair, beard, black vest, red shoes, one arm",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "dcdf4e6464314445848e6478cea20deee64d1b8448a59504d9fffb6c4edcd28b",
+    seen: 
+      "2026-12-10 (54m-i; Kd's Dumbbells/Dumbbell Preacher Curl1, the reference): seated at a preacher bench facing the phone, curling one dumbbell with his " +
+      "right arm, his left resting bent on the pad; a white box over the top left corner from 1.0 to 1.7 s and a fade to black at the end. Curled as it " +
+      "begins (0.5 to 1.1 s), lowered (2.1 to 2.4), curled (3.5 to 4.0), lowered (5.1 to 5.3), curled (6.4 to 7.2) and lowered (8.3): two curls.",
+    checked: { kinds: ["fade"], why: "Not a fade: a white box over the top left corner of the picture from 1.0 to 1.7 s, the room the same before and after it (8 pictures drawn); and the video fades to black over its last 0.2 s, the man still read." },
+  },
+  {
+    file: "movement-points/preacher_curl_dumbbell_2",
+    movement: "curl",
+    under: {
+      curl: {
+        replayOpen: { replays: ["uneven"], why: "The video begins with him lowering the dumbbell and curling again at once, still at the bottom for about 0.13 s: with pictures dropped unevenly his first curl has no start, silently. A live set begins held still. No job yet (54m-i's handoff, for Kd)." },
+        phoneOpen: {
+          why:
+            "The video begins with him lowering the dumbbell and curling again at once, his arm still at the bottom for 0.13 s on the phone's reading, where a set's start needs 0.2: the laptop's reading found a still moment on the way down, the phone's did not, and his first curl has no start. A live set starts held still (the camera screen asks it).",
+          differences: [
+            "the laptop counts 2, the phone 1",
+            "the laptop says 2.1 s counted, the phone 5.8 s counted",
+            "the phone does not say 5.6 s counted",
+          ],
+        },
+      },
+    },
+    person: "man, glasses, black vest, red shorts, one arm",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "3adca32cc0e27179f0e172e17e9f7dcb2364bb0d5a32037804b609d21ed18856",
+    seen: 
+      "2026-12-10 (54m-i; Kd's Dumbbells/Dumbbell Preacher Curl2): leaning over a preacher pad side on, facing the picture's right, curling one dumbbell with " +
+      "his right arm, his left resting on the pad. Lowering as it begins, the arm extended (1.1 to 1.9 s), curled (2.7 to 3.2), lowered (5.1 to 5.3), curled " +
+      "(6.1 to 6.9) and lowered (8.3): two curls.",
+    checked: { kinds: ["camera"], why: "The camera zooms up to 8% a second from 2.0 to 3.9 s and drifts 4 cm after: a zoom changes no angle the curl reads." },
+  },
+  {
+    file: "movement-points/preacher_curl_hammer_1",
+    movement: "curl",
+    under: { curl: { replayOpen: { replays: ["chip's gap"], why: "The video begins with the dumbbell up and his arm turns at the bottom with no pause before his first curl: moved by the phone chip's gap, the counter finds no still moment there and that curl has no start, silently. A live set begins held still. No job yet (54m-i's handoff, for Kd)." } } },
+    person: "man, long hair, beard, black vest, red shoes, one arm",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "ed2404a61fcccb8a9f2f6daf4b41409f3109eb7a7cc40766bd02dfedf6b34424",
+    seen: 
+      "2026-12-10 (54m-i; Kd's Dumbbells/Dumbbell Hammer Preacher Curl): the man of Dumbbell Preacher Curl1, at the same bench facing the phone, curling one " +
+      "dumbbell thumb up with his right arm, his left resting on the pad. Curled as it begins (0 to 0.7 s), lowered (2.0 to 2.3), curled (3.0 to 4.0), " +
+      "lowered (5.0 to 5.7), curled (6.3 to 7.3) and lowered (8.3): two curls.",
+  },
+  {
+    file: "movement-points/preacher_curl_hammer_2",
+    movement: "curl",
+    under: { curl: { replayOpen: { replays: ["15 a second", "8 a second", "uneven", "faster"], why: "The video begins mid-set, the dumbbell up, and his arm turns at the bottom with no pause before his one curl: at 30 pictures a second the counter finds him still there, with fewer pictures, pictures dropped unevenly or the curl done faster it does not, and the curl has no start, silently. A live set begins held still. No job yet (54m-i's handoff, for Kd)." } } },
+    person: "man, red T-shirt, one arm",
+    view: "between",
+    reps: 1,
+    sets: true,
+    sha256: "3121e9a2ee62d1a3110385ffeaf61e5581d8bf4d1ab5b25668f96940218ed437",
+    seen: 
+      "2026-12-10 (54m-i; Kd's Dumbbells/Dumbbell Hammer Preacher Curl2, the reference): leaning over a preacher pad, three quarters to the phone, facing the " +
+      "picture's left, curling one dumbbell thumb up with his right arm, his left resting on the pad. Curled as it begins (0.7 to 1.0 s), lowered (2.3 to " +
+      "2.7), curled (3.3 to 4.0) and lowered (5.0): one curl.",
+  },
+  {
+    file: "movement-points/preacher_curl_cable_1",
+    movement: "curl",
+    cut: [1.1, 7],
+    person: "man, grey long sleeves, beard, cable",
+    view: "between",
+    reps: 1,
+    sets: true,
+    sha256: "45ab771c7e57b7960e29cf5539167003cd5b71f9db3df7209096e443605d213e",
+    seen:
+      "2026-12-10 (54m-i; Kd's Dumbbells/Cable Preacher Curl1): seated at a preacher bench, a cable from a low pulley in front of him, half turned. The arms " +
+      "extended (0 to 2.7 s), curled (3.3 to 4.0), lowered (5.0 to 6.0), curled (6.8 to 7.4) and half way down as it ends (8.4): played from 1.1 s, past the " +
+      "camera's first slide, to 7.0 s, before the picture changes from 7.1 s: one curl.",
+    checked: { kinds: ["camera"], why: "After its first second the hand-held camera drifts 13 cm over 6 s, about 2 cm a second, under the angles the curl reads." },
+  },
+  {
+    file: "movement-points/preacher_curl_cable_2",
+    movement: "curl",
+    person: "woman, short fair hair, blue top, cable",
+    view: "between",
+    reps: 2,
+    sets: true,
+    sha256: "40a9af3bf091b45ae39d6a8d4b964fd6d7deff4d3f79808ec9395be3b1ebed7b",
+    seen: 
+      "2026-12-10 (54m-i; Kd's Dumbbells/Cable Preacher Curl2, the reference): seated at a preacher bench, from her front left about 45 degrees and close, " +
+      "her hips below the picture, a play button over the first second. The arms extended (0 to 0.3 s), curled (1.0 to 2.3), lowered (3.3 to 4.3), curled " +
+      "(5.0 to 6.3) and lowered (7.3): two curls.",
+  },
+  {
+    file: "body-points/bicep_curl_reference",
+    movement: "curl",
+    person: "man, Kd's bicep curl reference",
+    view: "side",
+    reps: 1,
+    sets: true,
+    sha256: "ce6f8351f78f82755f174841d19e5aa34b5658a54f4da66fac2008056fc2b49d",
+    seen: 
+      "2026-12-10 (54m-i; Kd's bicep curl reference, kept 2026-11-16): side on, his feet below the picture. The dumbbell hangs (0.7 to 1.7 s), curled (2.7 to " +
+      "3.0), lowered (4.3 to 4.7), and curled again as it ends (5.7): one curl.",
   },
   // ── The sit-up (52c-ii), floor work: Kd's weighted sit-ups and decline sit-ups (Weight plates/Weight-Plate Weighted
   //    Sit-Up, Parallel-Bar Dip/decline sit up), each a different person, counted by eye from 16 pictures drawn with the
@@ -2016,8 +2378,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   },
   other("movement-points/halo_kettlebell", "kettlebell halo", "front", "A kettlebell halo."),
   other("movement-points/halo_plate", "weight-plate halo", "front", "2026-12-02 (54d), 16 frames drawn: Kd's Weight-Plate Halo, the one woman facing the phone, the plate circled round her head with her elbows bent, its sides at her chest between circles."),
-  other("movement-points/curl_ez_bar", "EZ-bar curl", "side", "A standing EZ-bar curl."),
-  other("body-points/bicep_curl_reference", "Kd's bicep curl", "side", "Kd's bicep curl reference."),
   other("body-points/bicycle_crunch_reference", "Kd's bicycle crunch", "side", "Kd's bicycle crunch reference, on the floor."),
   other("body-points/barbell_bench_press_reference", "Kd's barbell bench press", "between", "Kd's barbell bench press, filmed from the feet."),
   other("body-points/dumbbell_bench_press_reference_head_end", "Kd's dumbbell bench press", "between", "Kd's dumbbell bench press from the head end."),
@@ -2081,8 +2441,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "2026-11-23 (52c-i; Kd's smith machines/Smith-Machine Split Squat3), counted by eye from pictures at 2 and 4 a second. Side on, his back half to the phone: he sets up until 3.5 s, steps back, then two split squats (the bottoms at 4.3 and 6.8 s). " +
       "An open case under the lunge since 54g, judged under every other movement (0 each): the video check finds the camera moving, sliding up to 10 cm a second until 2.73 s and drifting 8 cm after, the room too plain to read from 6.2 s (a member's phone stands still). Side on, his far leg is hidden in most pictures, and both his dips read as another movement.",
   },
-  other("movement-points/fresh_curl_barbell", "fresh: barbell biceps curl, one", "front", "Fresh: a barbell biceps curl."),
-  other("movement-points/fresh_curl_ez_bar_1", "fresh: standing EZ-bar curl, 1", "front", "Fresh: a standing EZ-bar curl."),
   // Lying, seated or held on the bars (52c-ii): the movements nearest floor work and holds, never counted or timed.
   other("movement-points/floor_press_kettlebell_0", "kettlebell floor press, 0", "side", "A close-grip kettlebell floor press: lying, the knees bent and the feet flat, the arms pressing up."),
   other("movement-points/floor_press_kettlebell_2", "kettlebell floor press, 2", "side", "A close-grip kettlebell floor press: lying, the knees bent and the feet flat, the arms pressing up, filmed from above."),
@@ -2094,11 +2452,12 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   other("movement-points/straight_leg_raise_chair", "captain's chair straight-leg raise", "between", "A captain's chair straight-leg raise: the forearms on the pads, the straight legs raised and lowered."),
   // ── A phone on the floor or raised, the usual positions of other exercises (52a-ii-b-i): no squat in any ───────────
   floorOther("usual_v02", "floor", "front", "The phone on the floor, upright: he stands and turns round slowly."),
-  floorOther("usual_v03", "floor", "front", "The phone on the floor, on its long side: he stands and turns round."),
-  floorOther("usual_v05", "floor", "front", "The phone on the floor, upright: he sits cross-legged and turns round."),
+  { ...floorOther("usual_v03", "floor", "front", "The phone on the floor, on its long side: he stands and turns round."), under: { curl: { replayOpen: { replays: ["slower", "twice as slow"], why: "He stands and turns round, an arm swinging up 116 degrees with the elbow bent: played 1.5 or 2 times as slowly it lasts a curl's time and counts 1. No job yet (54m-i's handoff, for Kd)." } } } },
+  { ...floorOther("usual_v05", "floor", "front", "The phone on the floor, upright: he sits cross-legged and turns round."), under: { curl: { open: "Counted 2 under the curl: sitting cross-legged on the floor he raises a hand to his chin twice, the forearm rising 93 and 132 degrees with the upper arm still, his legs hidden: a curl's movement with no weight (54m-i's limit, no job yet (its handoff, for Kd): the camera cannot see a weight in the hand)." } } },
   floorOther("usual_v06", "floor", "side", "The phone on the floor, on its long side: on all fours, he turns round."),
   {
     ...floorOther("usual_v07", "floor", "side", "The phone on the floor, on its long side: he lies on the floor, raises a leg, sits up."),
+    under: { curl: { replayOpen: { replays: ["twice as slow"], why: "Sitting up from the floor a forearm rises 134 degrees with the elbow bent: played twice as slowly it counts 1. No job yet (54m-i's handoff, for Kd)." } } },
     movement: "sit-up",
     reps: 2,
     seen:
@@ -2106,6 +2465,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   },
   {
     ...floorOther("usual_v08", "floor", "side", "The phone on the floor, upright; barefoot: he sits on a chair side on, gets up, sits (a chair squat's movement: 54)."),
+    under: { curl: { told: "Told \"Curl all the way up to count.\" under the curl with 15 or 8 pictures a second, pictures dropped unevenly, the chip's gap, or played slower or twice as slowly, never as filmed: getting up from the chair he swings a forearm up to 63 to 66 degrees from hanging, short of the curl's line, 78 (54m-i's limit, no job yet: its handoff, for Kd)." } },
     open:
       "54, where the chair squat is made on the squat: sitting down on a chair and getting up is a chair squat's movement, which this list " +
       "counts as a twin of the squat (chair_squat_reference). Drawn 2026-11-25 (52d-i), a picture a second: he walks from the phone, sits at " +
@@ -2131,10 +2491,11 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     },
   },
   floorOther("usual_v09", "floor", "side", "The phone on the floor, upright: he stands at a chair, one leg lifted and bent."),
-  floorOther("usual_v10", "floor", "side", "The phone on the floor, on its long side: he sits on a chair, gets up, sits (54)."),
-  floorOther("usual_v12", "raised", "between", "The phone raised, upright: he sits on a chair from the front and the side, stands, puts one knee on the chair."),
+  { ...floorOther("usual_v10", "floor", "side", "The phone on the floor, on its long side: he sits on a chair, gets up, sits (54)."), under: { curl: { told: "Told \"Curl all the way up to count.\" once under the curl with pictures dropped unevenly, or played slower or twice as slowly, never as filmed: as he gets up from the chair a forearm rises to 71 from hanging, the elbow bent, short of the curl's line, 78. No job yet (54m-i's handoff, for Kd)." } } },
+  { ...floorOther("usual_v12", "raised", "between", "The phone raised, upright: he sits on a chair from the front and the side, stands, puts one knee on the chair."), under: { curl: { open: "Counted 4 under the curl: standing with one knee on the chair he waves his left hand, the forearm rising 79 to 154 degrees with the upper arm still: a curl's movement with no weight, and told \"Curl all the way up to count.\" four times as his hand rises short of the curl's line and \"Keep your whole body in view.\" once (54m-i's limit, no job yet (its handoff, for Kd): the camera cannot see a weight in the hand).", told: "Told \"Curl all the way up to count.\" four times under the curl as he waves his hand, the forearm rising short of the curl's line, and \"Keep your whole body in view.\" once as it goes out of sight (54m-i's limit, no job yet: its handoff, for Kd)." } } },
   {
     ...floorOther("usual_v13", "raised", "side", "The phone raised, on its long side: he lies on a bed, raises a leg, sits up."),
+    under: { curl: { told: "Told \"Curl all the way up to count.\" once under the curl at 8 pictures a second, never as filmed: sitting up on the bed a forearm rises to 76 from hanging with the upper arm still, short of the curl's line, 78 (54m-i's limit, no job yet: its handoff, for Kd).", replayOpen: { replays: ["uneven"], why: "Sitting up on the bed a forearm rises to 78 from hanging with the upper arm still, a curl's movement with no weight: with unevenly dropped pictures it lasts the curl's half second and counts 1. No job yet (54m-i's handoff, for Kd)." } } },
     movement: "sit-up",
     reps: 2,
     seen:
@@ -2143,6 +2504,12 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   {
     ...floorOther("usual_v14", "raised", "front", "The phone raised, upright: he stands and turns round."),
     under: {
+      curl: {
+        told:
+          "Told \"Keep your whole body in view.\" under the curl, tilted, with pictures dropped unevenly and played twice as slowly: as he turns " +
+          "round an arm rises 131 to 147 degrees like a curl and goes out of sight behind his body before it comes down, a curl lost from view." +
+          " No job yet (54m-i's handoff, for Kd).",
+      },
       "calf-raise": {
         told:
           "54k-iv, with more calf raise videos: done twice as slowly, as he turns he rises onto his toes, his heels 0.043 of a leg over them, his hips 0.050 up the picture, his knees straight and his feet travelling 6 cm, a calf raise short of its line by every reading, and is told \"Rise higher onto your toes to count.\"; never counted, and as filmed told nothing.",

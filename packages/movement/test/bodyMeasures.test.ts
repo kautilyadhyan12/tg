@@ -3,7 +3,7 @@
 // changed in one way only (the phone tilted, the picture's shape, nearer, smaller, a foot lifted).
 import { describe, expect, it } from "vitest";
 import { KP, type Down } from "@app/shared";
-import { BODY_MEASURES, BodyMeasures, FOOT_MEASURES, MEASURE_LIMITS, MEASURE_LIST, type MeasureName, type MeasuredBody, type Reading, type SteadyBody } from "../src/index.js";
+import { BODY_MEASURES, BodyMeasures, FOOT_MEASURES, MEASURE_LIMITS, MEASURE_LIST, sideOf, type MeasureName, type MeasuredBody, type Reading, type SteadyBody } from "../src/index.js";
 
 type P = [number, number, number];
 
@@ -405,8 +405,37 @@ describe("both upper arms as one lean (54d): the arms the picture shows, flat an
 
   it("is read from its sides, so the engine's own limits are set from the measures read from the body alone, the list before it", () => {
     const own = ["left heel lift", "right heel lift", "left hip over toes", "right hip over toes", "hips up the picture"];
-    expect(MEASURE_LIST.map((m) => m.name).filter((n) => !BODY_MEASURES.some((b) => b.name === n))).toEqual([...own, "upper arms lean", "both hips", "heels lift", "hips over toes"]);
-    expect(BODY_MEASURES.length).toBe(MEASURE_LIST.length - 9);
+    expect(MEASURE_LIST.map((m) => m.name).filter((n) => !BODY_MEASURES.some((b) => b.name === n))).toEqual([...own, "upper arms lean", "both hips", "heels lift", "hips over toes", "forearms lean", "both elbows"]);
+    expect(BODY_MEASURES.length).toBe(MEASURE_LIST.length - 11);
+  });
+});
+
+describe("both forearms and both elbows (54m-i): each read from its sides, and each side its own measure", () => {
+  // Side on, the left arm curled, its forearm level in front of the body, and the right hanging.
+  const curledSide = (): P[] => {
+    const body = standingSide();
+    body[KP.left_wrist] = [-0.25, -0.25 + 0.3, -0.1];
+    return body;
+  };
+
+  it("both arms on the picture: the middle of the two, and each side's own", () => {
+    const m = once(curledSide());
+    const left = read(m, "left forearm lean").flat ?? Number.NaN;
+    const right = read(m, "right forearm lean").flat ?? Number.NaN;
+    expect(read(m, "forearms lean").flat).toBeCloseTo((left + right) / 2, 6);
+    const le = read(m, "left elbow").flat ?? Number.NaN;
+    const re = read(m, "right elbow").flat ?? Number.NaN;
+    expect(read(m, "both elbows").flat).toBeCloseTo((le + re) / 2, 6);
+  });
+
+  it("one measure of both sides names its sides' own, and any other measure is itself", () => {
+    expect([sideOf("forearms lean", "left"), sideOf("forearms lean", "right"), sideOf("both elbows", "left"), sideOf("upper arms lean", "right"), sideOf("trunk lean", "left")]).toEqual([
+      "left forearm lean",
+      "right forearm lean",
+      "left elbow",
+      "right upper arm lean",
+      "trunk lean",
+    ]);
   });
 });
 

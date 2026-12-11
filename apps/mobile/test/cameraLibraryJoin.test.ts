@@ -52,6 +52,7 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
         "calf_raise",
         "standing_dumbbell_calf_raise",
         "dumbbell_romanian_deadlift",
+        "barbell_curl",
       ]),
     );
     for (const e of joined) {
@@ -126,6 +127,13 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     const calves = ["smith_machine_standing_calf_raise", "calf_raise", "standing_dumbbell_calf_raise"].map((id) => LIBRARY.find((l) => l.id === id));
     const names = calves.flatMap((e) => [e?.text.en.name, ...(e?.text.en.otherNames ?? [])].map((n) => n?.toLowerCase()));
     expect(new Set(names).size).toBe(names.length);
+  });
+
+  it("54m-i: the Library's Barbell Curl opens its own camera file, which counts, its page showing that file's six mistakes", () => {
+    const e = cameraFor("barbell_curl", "reps");
+    expect([e?.key, e?.camera?.id, e === null ? "hand" : coaches(e) ? "coaches" : "counts"]).toEqual(["barbell-curl", "barbell_curl", "counts"]);
+    expect(LIBRARY.find((l) => l.id === "barbell_curl")?.text.en.mistakes.map((m) => m.id)).toEqual(e?.camera?.mistakes.map((m) => m.id));
+    expect(e?.camera?.mistakes).toHaveLength(6);
   });
 
   it("54l: the Library's Dumbbell Romanian Deadlift opens its own camera file, which counts, its page showing that file's seven mistakes", () => {

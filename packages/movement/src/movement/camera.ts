@@ -128,9 +128,13 @@ export class CameraSet {
     return { person, match, hold, phone };
   }
 
-  /** The set has ended: a rep held at its far end, or a hold going on, is judged at the last frame. */
-  finish(): { readonly match: MatchFrame | null; readonly hold: HoldFrame | null } {
-    return { match: this.carry(this.stages.matcher?.finish() ?? null), hold: this.carryHold(this.stages.holder?.finish() ?? null) };
+  /** The set has ended: a rep held at its far end, or a hold going on, is judged at the last frame. `matches`: every frame
+   *  the end gives, a rep each (two arms' last reps, of a movement driven by each side, may be two); `match`: the last. */
+  finish(): { readonly match: MatchFrame | null; readonly matches: readonly MatchFrame[]; readonly hold: HoldFrame | null } {
+    const matches: MatchFrame[] = [];
+    const matcher = this.stages.matcher;
+    if (matcher !== null) for (let m = this.carry(matcher.finish()); m !== null; m = this.carry(matcher.finish())) matches.push(m);
+    return { match: matches[matches.length - 1] ?? null, matches, hold: this.carryHold(this.stages.holder?.finish() ?? null) };
   }
 
   private carry(match: MatchFrame | null): MatchFrame | null {
