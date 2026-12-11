@@ -105,7 +105,7 @@ export const COLLECTED = [
     required: false,
     ephemeral: false,
     purposes: ["App functionality"],
-    what: "Memberships and other things bought from a business in the app, their payments and receipts.",
+    what: "Memberships and other things bought from a business in the app, their payments and receipts; a KWAZO plan bought through Google Play, with its dates, so the app gives its features.",
   },
   {
     type: "Health info",
@@ -177,6 +177,7 @@ export const OUTSIDE = {
   sentry: { exception: null, why: "The server's errors only, with no names, addresses or what people wrote; the app sends it nothing." },
   square: { exception: NOT_SHARING.userInitiated, why: "Only when the person pays a business or saves a card for it, in Square's own form." },
   paddle_razorpay: { exception: null, why: "A business paying KWAZO, on the website; the app sends it nothing." },
+  revenuecat: { exception: NOT_SHARING.serviceProvider, why: "Records a plan bought through Google Play for KWAZO, on KWAZO's instructions, and tells KWAZO's server which plan a person has." },
 };
 
 /** A business the person joins sees what the join screen names (the privacy policy's section 7): the person's own
@@ -204,6 +205,7 @@ export const POLICY_PARTS = {
   "3.17. Application Usage Information": ["App interactions"],
   "3.18. Communications": { none: "Emails the person sends KWAZO's support address, outside the app." },
   "3.19. Payments to Fitness Businesses": ["User payment info", "Purchase history"],
+  "3.20. KWAZO Plans Bought in the Application": ["Purchase history"],
 };
 
 const NOTHING_LEAVES = "Works on the phone itself; nothing it reaches leaves the phone.";
