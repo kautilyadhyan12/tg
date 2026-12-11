@@ -578,6 +578,35 @@ describe('the look and colour the business picked (Q3)', () => {
     ]);
   });
 
+  // Kd, 2026-12-11, at Q10's click-through: "get in touch box seems long out of context shape". Get in touch is as wide as
+  // every other part, its details beside its form on a wide page; the week's hours are a part of their own above it.
+  it('Get in touch is a part of its own, under Opening hours, says what to do, and an email address breaks only after its @', async () => {
+    api.getPublicGymPage.mockResolvedValue({
+      data: {
+        page: {
+          ...PAGE,
+          parts: ['about', 'hours'],
+          hours: { ...PAGE.hours, mode: 'scheduled' },
+          reach: { address: null, phone: null, whatsapp: null, email: 'desk@canalstreet.co.uk' },
+        },
+      },
+    });
+    draw();
+    await screen.findByRole('heading', { name: 'Get in touch' });
+    const contact = document.getElementById('pg-contact');
+    const week = document.getElementById('pg-hours');
+    expect(week).not.toBeNull();
+    expect(contact.parentElement.tagName).toBe('MAIN');
+    expect(week.parentElement).toBe(contact.parentElement);
+    expect(week.nextElementSibling).toBe(contact);
+    expect(within(contact).getByText('Have a question? Send a message and Canal Street Gym will get back to you.')).toBeTruthy();
+    const email = within(contact).getByLabelText('Email desk@canalstreet.co.uk');
+    expect(email.textContent).toContain('desk@canalstreet.co.uk');
+    const words = email.querySelector('.pg-reach-text');
+    expect(words.firstChild.textContent).toBe('desk@');
+    expect(words.querySelector('wbr')).not.toBeNull();
+  });
+
   it('the foot names only the parts the page draws, a section of its own by its title, and the same details as Get in touch', async () => {
     const KIDS = '11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
     const HIDDEN = '22222222-bbbb-4bbb-8bbb-bbbbbbbbbbbb';

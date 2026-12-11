@@ -155,8 +155,8 @@
 .pg-calm .pg-sec { border: 0; box-shadow: 0 1px 2px var(--pg-shadow); padding: 26px 22px; }
 .pg-sec.pg-open { background: transparent; border: 0; box-shadow: none; padding: 8px 0 0; }
 .pg-photo .pg-sec { border: 0; background: transparent; padding: 22px 0 6px; border-radius: 0; border-top: 1px solid var(--pg-line); }
-.pg-calm .pg-sec > .pg-h2 { text-align: center; }
-.pg-bold .pg-sec > .pg-h2::before { content: ''; display: inline-block; width: 10px; height: 10px; background: var(--pg-accent); margin-right: 10px; vertical-align: 0.12em; }
+.pg-calm .pg-sec > .pg-h2, .pg-calm .pg-contact-side > .pg-h2, .pg-calm .pg-contact-line { text-align: center; }
+.pg-bold .pg-sec > .pg-h2::before, .pg-bold .pg-contact-side > .pg-h2::before { content: ''; display: inline-block; width: 10px; height: 10px; background: var(--pg-accent); margin-right: 10px; vertical-align: 0.12em; }
 
 /* Memberships: a card each, the price big; the one whose Join is open takes the whole row for its form. */
 .pg-plans { display: grid; gap: 12px; }
@@ -186,9 +186,11 @@
 .pg-hours dt { color: var(--pg-muted); }
 .pg-hours .pg-today { font-weight: 700; color: var(--pg-ink); }
 
-.pg-two { display: flex; flex-direction: column; gap: 20px; }
-.pg-alone { max-width: 760px; width: 100%; }
-.pg-calm .pg-alone { margin: 0 auto; }
+/* Get in touch: its heading, a line and how to reach the business, then the form; side by side on a wide page. */
+.pg-sec.pg-contact { gap: 22px; }
+.pg-contact-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.pg-contact-line { font-size: 16px; line-height: 1.5; color: var(--pg-muted); }
+.pg-contact-form { min-width: 0; }
 
 /* ── the foot of the page ──────────────────────────────────────────────── */
 .pg-footer { background: var(--pg-footer); border-top: 1px solid var(--pg-line); }
@@ -207,7 +209,7 @@
 .pg-footer-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
 .pg-footer-a { display: inline-flex; align-items: center; gap: 10px; min-height: 36px; font-size: 15px; color: var(--pg-muted); text-decoration: none; }
 a.pg-footer-a:hover { color: var(--pg-ink); text-decoration: underline; text-underline-offset: 3px; }
-.pg-footer-wrap { min-width: 0; overflow-wrap: anywhere; }
+.pg-footer-wrap { min-width: 0; overflow-wrap: break-word; }
 .pg-footer-base { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 24px; margin-top: 36px;
   padding: 12px 0 20px; border-top: 1px solid var(--pg-line); font-size: 14px; color: var(--pg-muted); }
 .pg-footer-base .pg-footer-a { font-size: 14px; font-weight: 700; color: var(--pg-ink); }
@@ -218,7 +220,7 @@ a.pg-footer-a:hover { color: var(--pg-ink); text-decoration: underline; text-und
 .pg-reach-line { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 14px; border: 1px solid var(--pg-line);
   border-radius: 12px; color: var(--pg-ink); font-size: 16px; text-decoration: none; }
 a.pg-reach-line:hover { border-color: var(--pg-ink); }
-.pg-reach-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.pg-reach-text { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
 .pg-reach-act { flex: none; font-size: 15px; font-weight: 700; color: var(--pg-ink); }
 .pg-links { display: flex; flex-wrap: wrap; gap: 8px; }
 
@@ -236,7 +238,6 @@ a.pg-reach-line:hover { border-color: var(--pg-ink); }
   .pg-plans:has(> li:nth-child(2):last-child) { max-width: 760px; }
   .pg-calm .pg-plans { width: 100%; margin: 0 auto; }
   .pg-facilities { grid-template-columns: repeat(3, 1fr); }
-  .pg-two { display: grid; grid-template-columns: 2fr 3fr; gap: 28px; align-items: start; }
   .pg-amount { font-size: 34px; }
   .pg-bold .pg-amount { font-size: 46px; }
   .pg-nav-logo img { max-height: 44px; }
@@ -277,6 +278,9 @@ a.pg-reach-line:hover { border-color: var(--pg-ink); }
 @container (min-width: 1000px) {
   .pg-nav-links[data-fit='wide'] { display: flex; }
   .pg-highlights[data-count='4'] { grid-template-columns: repeat(4, 1fr); }
+  /* Get in touch: how to reach the business on the left, the form on the right. */
+  .pg-sec.pg-contact { display: grid; grid-template-columns: minmax(0, 9fr) minmax(0, 11fr); gap: 48px; align-items: start; }
+  .pg-calm .pg-contact-side > .pg-h2, .pg-calm .pg-contact-line { text-align: left; }
 }
 @container (min-width: 1240px) {
   .pg-nav-links[data-fit='wider'] { display: flex; }

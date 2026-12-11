@@ -370,7 +370,7 @@ export function hidePart(draft, part) {
 }
 
 /** A hidden part put back where Add section stands: at the end of the page's parts, or just above Opening hours when they
- *  end the page, since the page draws them there beside Get in touch. A section of the business's own too (Q10). */
+ *  end the page, so they stay just above Get in touch. A section of the business's own too (Q10). */
 export function showPart(draft, part) {
   if (draft.parts.includes(part) || !(GYM_PAGE_PARTS.includes(part) || sectionOf(draft, part) !== null)) return draft;
   const parts = [...draft.parts];

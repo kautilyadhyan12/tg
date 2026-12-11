@@ -454,6 +454,19 @@ function reachList(page) {
   ].filter((line) => line !== null);
 }
 
+/** An email address that may break after its @ where the line is short, rather than in the middle of a word. */
+function Breakable({ text }) {
+  const at = text.indexOf('@');
+  if (at < 0) return text;
+  return (
+    <>
+      {text.slice(0, at + 1)}
+      <wbr />
+      {text.slice(at + 1)}
+    </>
+  );
+}
+
 /** The address, phone, WhatsApp and email the business ticked, each one press away, and its links. */
 function ReachLines({ page, preview }) {
   const lines = reachList(page);
@@ -467,7 +480,9 @@ function ReachLines({ page, preview }) {
             <li key={key}>
               <Out href={href} preview={preview} external={external} className="pg-reach-line" label={label}>
                 <Icon aria-hidden="true" className="pg-ic" />
-                <span className="pg-reach-text">{text}</span>
+                <span className="pg-reach-text">
+                  <Breakable text={text} />
+                </span>
                 <span className="pg-reach-act" aria-hidden="true">
                   {act}
                 </span>
@@ -635,13 +650,19 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
     ) : null,
   };
   const part = (name) => (editor === null ? sections[name] : editor.part(name, has[name] ? sections[name] : empty(name), !has[name]));
-  // The week's hours, when they are the last part, sit beside Get in touch.
-  const paired = drawn[drawn.length - 1] === 'hours';
+  // Get in touch as wide as every other part, as a business website's contact part is (Kd, 2026-12-11, at Q10's
+  // click-through: "get in touch box seems long out of context shape"): its heading and how to reach the business on the
+  // left, the form on the right; one under the other on a phone.
   const contactSection = (
-    <section id="pg-contact" className={paired ? 'pg-sec' : 'pg-sec pg-alone'}>
-      <h2 className="pg-h2">Get in touch</h2>
-      <ReachLines page={page} preview={preview} />
-      <EnquiryForm page={page} send={send} preview={preview} />
+    <section id="pg-contact" className="pg-sec pg-contact">
+      <div className="pg-contact-side">
+        <h2 className="pg-h2">Get in touch</h2>
+        <p className="pg-contact-line">Have a question? Send a message and {page.name} will get back to you.</p>
+        <ReachLines page={page} preview={preview} />
+      </div>
+      <div className="pg-contact-form">
+        <EnquiryForm page={page} send={send} preview={preview} />
+      </div>
     </section>
   );
   const contact = editor === null ? contactSection : editor.contact(contactSection);
@@ -735,17 +756,10 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
         {editor === null ? top : editor.top(top)}
 
         <main className="pg-wrap">
-          {(paired ? drawn.slice(0, -1) : drawn).map((name) => (
+          {drawn.map((name) => (
             <Fragment key={name}>{part(name)}</Fragment>
           ))}
-          {paired ? (
-            <div className="pg-two">
-              {part('hours')}
-              {contact}
-            </div>
-          ) : (
-            contact
-          )}
+          {contact}
         </main>
 
         {/* The foot of the page, as a business's own website has it (Kd, 2026-12-11, at Q10's click-through: "not looking
@@ -779,7 +793,9 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
                       <li key={key}>
                         <Out href={href} preview={preview} external={external} className="pg-footer-a" label={label}>
                           <Icon aria-hidden="true" className="pg-ic" />
-                          <span className="pg-footer-wrap">{text}</span>
+                          <span className="pg-footer-wrap">
+                            <Breakable text={text} />
+                          </span>
                         </Out>
                       </li>
                     ))}
