@@ -52,7 +52,7 @@ interface CreatedOrg {
 }
 
 const PAGE = { shown: true, about: "Strength training for everyone.", facilities: ["showers"], ownFacilities: [] };
-const EVERY_PART = ["about", "highlights", "memberships", "facilities", "faq", "hours"];
+const EVERY_PART = ["about", "highlights", "memberships", "classes", "facilities", "coaches", "faq", "hours"];
 const photo = (name: string): string => readFileSync(new URL(`./fixtures/photos/${name}`, import.meta.url)).toString("base64");
 const GOLD = {
   name: "Gold Monthly",

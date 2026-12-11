@@ -10,14 +10,19 @@ import {
   GYM_PAGE_PHOTO_PLACE_WORDS,
   JOIN_WORDS,
   LEAD_SOURCES,
+  coachOfSpot,
+  coachSpot,
   gymContactTel,
+  isCoachSpot,
   joinButtonWords,
+  partWords,
 } from '@app/shared';
 import { orgService, errorCode, errorStatus, errorText, gymLogoUrl, gymPhotoUrl } from '../api/orgsApi';
-import { EMPTY_ENQUIRY, PUBLIC_PAGE_INK, dayWords, enquiryBody, enquiryProblem, facilityLines, hoursView, offerEndsWords, pageLinkList } from './gymPublicView';
-import { lookOf, menuFit, pageColours, pageParts, robotCheckTheme } from './gymPageLooks';
+import { EMPTY_ENQUIRY, PUBLIC_PAGE_INK, dayWords, enquiryBody, enquiryProblem, facilityLines, hoursView, offerEndsWords, pageLinkList, weekView } from './gymPublicView';
+import { lookOf, menuPlan, pageColours, pageParts, robotCheckTheme } from './gymPageLooks';
 import { useRobotCheck } from './useRobotCheck';
 import PhotoViewer from '../components/common/PhotoViewer';
+import PageLinkIcon from './PageLinkIcon';
 import './gymPage.css';
 
 // A gym's own page, `/gyms/{slug}` (ROADMAP 20c-iv-a; spec Part 3 §16.3): a menu bar with the gym's logo (Q2) or name, its
@@ -387,6 +392,110 @@ function Memberships({ page, send, preview, pictures = null }) {
   );
 }
 
+/** A person's initials, where they have no photo. */
+const initials = (name) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .filter((_, i, all) => i === 0 || i === all.length - 1)
+    .map((word) => word[0].toUpperCase())
+    .join('');
+
+/** The coaches the business shows (Q11): each with their photo, whole at its own shape, or their initials, their name, role
+ *  and a few lines. */
+function Coaches({ title, coaches, photos, onOpen }) {
+  return (
+    <section id="pg-coaches" className="pg-sec">
+      <h2 className="pg-h2">{title}</h2>
+      <ul className="pg-team" data-count={coaches.length}>
+        {coaches.map((c) => {
+          const photo = photos.find((one) => one.place === coachSpot(c.id));
+          return (
+            <li key={c.id} className="pg-coach">
+              {photo !== undefined ? (
+                <button type="button" className="pg-coach-pic" onClick={() => onOpen(photo)} aria-label={`Open the photo of ${c.name} full size`}>
+                  <img src={photo.src} alt={c.name} loading="lazy" />
+                </button>
+              ) : (
+                <span className="pg-coach-initials" aria-hidden="true">
+                  {initials(c.name)}
+                </span>
+              )}
+              <div className="pg-coach-text">
+                <h3 className="pg-h3">{c.name}</h3>
+                {c.role !== '' ? <p className="pg-coach-role">{c.role}</p> : null}
+                {c.words !== '' ? <p className="pg-text">{c.words}</p> : null}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** The next seven days of classes (Q11): a button for each day, today's open, and that day's classes in time order, each with
+ *  its time on the business's own clock, how long it runs and its coach where the website shows them. */
+function Timetable({ title, timetable }) {
+  const [at, setAt] = useState(0);
+  const week = weekView(timetable);
+  const day = week[at] ?? week[0];
+  return (
+    <section id="pg-classes" className="pg-sec">
+      <h2 className="pg-h2">{title}</h2>
+      <div className="pg-days" role="group" aria-label="Pick a day">
+        {week.map((d, i) => (
+          <button key={d.day} type="button" aria-pressed={i === at} aria-label={d.full} onClick={() => setAt(i)} className={i === at ? 'pg-day pg-day-on' : 'pg-day'}>
+            <span className="pg-day-name">{d.label}</span>
+            <span className="pg-day-date">{d.date}</span>
+          </button>
+        ))}
+      </div>
+      <h3 className="pg-h3 pg-day-head" aria-live="polite">
+        {day.full}
+      </h3>
+      {day.classes.length === 0 ? (
+        <p className="pg-text">{at === 0 ? 'No more classes today.' : 'No classes on this day.'}</p>
+      ) : (
+        <ul className="pg-classes" data-clock={timetable.clockFormat} aria-label={`Classes on ${day.full}`}>
+          {day.classes.map((c) => (
+            <li key={c.key} className={c.cancelled ? 'pg-class pg-class-off' : 'pg-class'}>
+              <span className="pg-class-time">{c.time}</span>
+              <span className="pg-class-main">
+                <b className="pg-class-name">{c.name}</b>
+                <span className="pg-class-meta">{[c.length, c.coach !== null ? `with ${c.coach}` : null].filter(Boolean).join(' · ')}</span>
+              </span>
+              {c.cancelled || c.online ? (
+                <span className="pg-class-tags">
+                  {c.cancelled ? <span className="pg-tag pg-tag-bad">Cancelled</span> : null}
+                  {c.online ? <span className="pg-tag">Online</span> : null}
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+      {day.cut ? <p className="pg-text">This day has more classes than are shown here. Get in touch to ask about the rest.</p> : null}
+      {(timetable.kinds ?? []).length > 0 ? (
+        <div className="pg-kinds">
+          <h3 className="pg-h3">About our classes</h3>
+          <dl className="pg-kinds-list">
+            {timetable.kinds.map((kind) => (
+              <div key={kind.name}>
+                <dt>{kind.name}</dt>
+                <dd className="pg-text">{kind.description}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ) : null}
+      <Jump to="pg-contact" className="pg-btn pg-btn-2 pg-btn-sm pg-classes-ask">
+        Ask about a class
+      </Jump>
+    </section>
+  );
+}
+
 /** Each part's heading, as the menu and the part both say it. */
 const PART_TITLES = { ...GYM_PAGE_PART_WORDS, memberships: JOIN_WORDS.heading };
 
@@ -398,6 +507,9 @@ const EMPTY_PART = {
   facilities: 'No facilities ticked. Visitors don’t see this part until you tick one or add a photo.',
   faq: 'No questions yet. Visitors don’t see this part until you add one.',
   hours: 'There are no opening hours to show here.',
+  classes: 'No classes in the next 7 days. Visitors don’t see this part until there are some in Classes.',
+  coaches: 'Nobody added yet. Visitors don’t see this part until you add someone and tick that they agreed to be on your website.',
+  coachesUnseen: 'Nobody here is shown to visitors yet. Each person is shown once you tick that they agreed to be on your website.',
   section: 'Nothing written yet. Visitors don’t see this section until you write something or add a photo.',
 };
 /** A section of the business's own with no title yet, in Your website only: Save waits for one. */
@@ -522,6 +634,7 @@ function ReachLines({ page, preview }) {
           {links.map(([link, href]) => (
             <li key={link}>
               <Out href={href} preview={preview} external className="pg-btn pg-btn-2 pg-btn-sm">
+                <PageLinkIcon link={link} />
                 {GYM_PAGE_LINK_WORDS[link]}
               </Out>
             </li>
@@ -548,7 +661,15 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
   const questions = shows.includes('faq') ? (page.questions ?? []) : [];
   // The business's own sections (Q10), by id: each a part of the page with its title, words and photos.
   const own = new Map((page.sections ?? []).filter((one) => shows.includes(one.id)).map((one) => [one.id, one]));
-  const titleOf = (part) => (own.has(part) ? own.get(part).title || UNTITLED_SECTION : PART_TITLES[part]);
+  const titleOf = (part) => (own.has(part) ? own.get(part).title || UNTITLED_SECTION : part === 'coaches' ? partWords('coaches', page.orgType) : PART_TITLES[part]);
+  // The coaches the server sends are those it shows (Q11), and only while their part is; the next seven days of Classes too.
+  const team = shows.includes('coaches') ? (page.coaches ?? []) : [];
+  // A class's coach is named only by the name of a coach the page draws: the server sends no other, and the page never
+  // draws one that arrives.
+  const shownNames = new Set(team.map((c) => c.name));
+  const sent = shows.includes('classes') ? (page.timetable ?? null) : null;
+  const timetable = sent === null ? null : { ...sent, classes: sent.classes.map((c) => (c.coach !== null && !shownNames.has(c.coach) ? { ...c, coach: null } : c)) };
+  const teamPhotos = photos.filter((photo) => isCoachSpot(photo.place) && team.some((c) => c.id === coachOfSpot(photo.place)));
   const has = {
     about: hasAbout || placed('about').length > 0,
     highlights: highlights.length > 0,
@@ -556,6 +677,8 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
     facilities: facilities.length > 0 || placed('facilities').length > 0,
     faq: questions.length > 0,
     hours: hasWeek,
+    classes: timetable !== null && timetable.classes.length > 0,
+    coaches: team.length > 0,
     ...Object.fromEntries([...own.values()].map((one) => [one.id, one.words !== '' || placed(one.id).length > 0])),
   };
   /** A part's own photos, one to three across. */
@@ -576,20 +699,24 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
   };
   const drawn = shows.filter((part) => has[part] || editor !== null);
   // The photos the full-size view steps through: only those drawn, in the order they are drawn, the big one first (Q3).
-  const viewable = [...(main === undefined ? [] : [main]), ...drawn.flatMap((part) => (part === 'memberships' && lines.length === 0 ? [] : placed(part)))];
+  const viewable = [
+    ...(main === undefined ? [] : [main]),
+    ...drawn.flatMap((part) => (part === 'memberships' && lines.length === 0 ? [] : part === 'coaches' ? teamPhotos : placed(part))),
+  ];
   // The menu's button: Join where a line can be joined, Book a trial where all are trials, else the form.
   const offer = lines.some((m) => m.ask === 'join') ? 'Join' : lines.length > 0 ? 'Book a trial' : null;
-  const menu = [
-    ...shows
-      .filter((part) => has[part])
-      .map((part) => [`pg-${part}`, titleOf(part)]),
-    ...(offer !== null ? [['pg-contact', 'Get in touch']] : []),
-  ];
-  const fit = menuFit(menu.map(([, words]) => words));
+  // Every part the page draws, and in the menu bar those whose names fit, Get in touch always (Q11).
+  const partLinks = shows.filter((part) => has[part]).map((part) => [`pg-${part}`, titleOf(part)]);
+  const touch = offer !== null ? [['pg-contact', 'Get in touch']] : [];
+  const marks = menuPlan(
+    partLinks.map(([, words]) => words),
+    touch.map(([, words]) => words),
+  );
+  const menu = [...partLinks.map(([to, words], i) => [to, words, marks[i]]).filter(([, , mark]) => mark !== null), ...touch.map(([to, words]) => [to, words, 'wide'])];
   const empty = (part) => (
     <section id={`pg-${part}`} className="pg-sec">
       <h2 className="pg-h2">{titleOf(part)}</h2>
-      <p className="pg-text">{EMPTY_PART[own.has(part) ? 'section' : part]}</p>
+      <p className="pg-text">{EMPTY_PART[own.has(part) ? 'section' : part === 'coaches' && (page.coachesUnseen ?? 0) > 0 ? 'coachesUnseen' : part]}</p>
     </section>
   );
   const sections = {
@@ -617,6 +744,8 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
       </section>
     ) : null,
     memberships: <Memberships page={{ ...page, memberships: lines }} send={send} preview={preview} pictures={pictures('memberships')} />,
+    classes: has.classes ? <Timetable title={titleOf('classes')} timetable={timetable} /> : null,
+    coaches: has.coaches ? <Coaches title={titleOf('coaches')} coaches={team} photos={teamPhotos} onOpen={(photo) => setViewing(viewable.indexOf(photo))} /> : null,
     faq: has.faq ? (
       <section id="pg-faq" className="pg-sec">
         <h2 className="pg-h2">{PART_TITLES.faq}</h2>
@@ -694,8 +823,9 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
   const contact = editor === null ? contactSection : editor.contact(contactSection);
   const footLinks = pageLinkList(page);
   const footReach = reachList(page);
-  // The foot's quick links: the parts the page draws, then Get in touch, which every page has.
-  const quick = [...menu.filter(([to]) => to !== 'pg-contact'), ['pg-contact', 'Get in touch']];
+  // The foot's quick links: every part the page draws, those the menu bar has no room for included, then Get in touch, which
+  // every page has.
+  const quick = [...partLinks, ['pg-contact', 'Get in touch']];
   const year = new Date().getFullYear();
   const top = (
     <header id="pg-top" className="pg-top">
@@ -766,9 +896,9 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
             <Jump to="pg-top" className="pg-nav-logo">
               {logoSrc !== null ? <img src={logoSrc} alt={`${page.name} logo`} className="object-contain" /> : <span className="pg-nav-name">{page.name}</span>}
             </Jump>
-            <div className="pg-nav-links" data-count={menu.length} data-fit={fit}>
-              {menu.map(([to, words]) => (
-                <Jump key={to} to={to}>
+            <div className="pg-nav-links" data-count={menu.length}>
+              {menu.map(([to, words, mark]) => (
+                <Jump key={to} to={to} className={mark === 'wider' ? 'pg-nav-wider' : undefined}>
                   {words}
                 </Jump>
               ))}
@@ -835,6 +965,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
                     {footLinks.map(([link, href]) => (
                       <li key={link}>
                         <Out href={href} preview={preview} external className="pg-footer-a">
+                          <PageLinkIcon link={link} />
                           {GYM_PAGE_LINK_WORDS[link]}
                         </Out>
                       </li>
@@ -958,6 +1089,8 @@ export default function GymPublicPage() {
   }
 
   const photos = page.photos.map((photo) => {
+    const coach = isCoachSpot(photo.place) ? ((page.coaches ?? []).find((c) => c.id === coachOfSpot(photo.place))?.name ?? null) : null;
+    if (coach !== null) return { key: photo.id, place: photo.place, src: gymPhotoUrl({ slug, photoId: photo.id }), alt: coach };
     const same = page.photos.filter((p) => p.place === photo.place);
     const where = GYM_PAGE_PHOTO_PLACE_WORDS[photo.place] ?? (page.sections ?? []).find((one) => one.id === photo.place)?.title ?? '';
     const alt = photo.place === 'main' ? page.name : `${page.name}, ${where} photo ${same.indexOf(photo) + 1} of ${same.length}`;
