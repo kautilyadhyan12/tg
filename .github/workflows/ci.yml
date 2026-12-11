@@ -37,6 +37,7 @@ jobs:
     outputs:
       code: ${{ steps.decide.outputs.code }}
       migrations: ${{ steps.decide.outputs.migrations }}
+      movement: ${{ steps.decide.outputs.movement }}
     steps:
       - id: decide
         env:
@@ -46,10 +47,40 @@ jobs:
           BRANCH: ${{ github.head_ref || github.ref_name }}
           BASE: ${{ github.base_ref }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          # The movement tests and the movement proof (19 of a run's 28 working parts, 252 of its 309 minutes on
+          # 2026-12-11, when GitHub ran 20 parts at a time for every folder together) are left out of a pull
+          # request only when every file it changed is in a folder they read nothing from. MOVEMENT_NEVER_READS: those
+          # folders. No package is among them: the movement's code imports @app/shared, whose one entry runs every
+          # file of it. MOVEMENT_READS: the files inside those folders that a movement test does open, the coach's
+          # clips and the app's list of them. A file in neither (any package, the package list, a folder nobody
+          # has named here) runs them; so does a change to this file, an error in either list, and every push to
+          # master. packages/movement/test/whatChanged.test.ts runs the lines below as they stand, follows every
+          # movement test's imports and is red when one leads into those folders, and holds the names of the files
+          # that build a path into them.
+          MOVEMENT_READS: '^apps/mobile/(assets/voice/|src/camera/voiceClips\.ts$)'
+          MOVEMENT_NEVER_READS: '\.md$|^apps/(api|web|mobile)/|^docs/|^infra/|^\.github/workflows/iphone\.yml$'
+          # The green runs of this repository's own, never a fork's whose branch has the same name.
+          RUNS_OF_OURS: '.workflow_runs[] | select(.head_repository.full_name == env.REPO) | .head_sha'
+          # One line each: the status, the file count, then the files, a moved file under both its names.
+          FILES_CHANGED: '.status, (.files | length), (.files[] | .filename, (.previous_filename // empty))'
         run: |
           set +e
           code=true
           migrations=true
+          movement=true
+          # decide-from-files:start (whatChanged.test.ts runs these lines as they stand)
+          decide() {
+            if [ -z "$files" ] || ! grep -qvE '\.md$' <<<"$files"; then code=false; fi
+            if ! grep -qE '^apps/api/drizzle/' <<<"$files"; then migrations=false; fi
+            # grep answers 1 for "no such line" and 2 for a list it cannot read: only three plain 1s leave them out.
+            local own outside opened
+            grep -qxF '.github/workflows/ci.yml' <<<"$files"; own=$?
+            grep -qvE "$MOVEMENT_NEVER_READS" <<<"$files"; outside=$?
+            grep -qE "$MOVEMENT_READS" <<<"$files"; opened=$?
+            if [ "$EVENT" = pull_request ] && [ -n "$MOVEMENT_NEVER_READS" ] && [ -n "$MOVEMENT_READS" ] &&
+              [ "$own" -eq 1 ] && [ "$outside" -eq 1 ] && [ "$opened" -eq 1 ]; then movement=false; fi
+          }
+          # decide-from-files:end
           # Judge the head against the newest green run of `$2` pushes on branch
           # `$1` that it grew from. Returns 1 when that branch has no such run;
           # 0 when it judged, or when an API error leaves the defaults standing.
@@ -57,11 +88,9 @@ jobs:
             local shas sha cmp status files
             shas=$(gh api -X GET "repos/$REPO/actions/workflows/ci.yml/runs" \
               -f branch="$1" -f event="$2" -f status=success -F per_page=20 \
-              --jq '.workflow_runs[].head_sha') || return 0
+              --jq "$RUNS_OF_OURS") || return 0
             for sha in $shas; do
-              # One line each: the status, the file count, then the files.
-              cmp=$(gh api "repos/$REPO/compare/$sha...$HEAD" \
-                --jq '.status, (.files | length), .files[].filename') || return 0
+              cmp=$(gh api "repos/$REPO/compare/$sha...$HEAD" --jq "$FILES_CHANGED") || return 0
               status=$(sed -n 1p <<<"$cmp")
               # Only a commit this one grew from counts; anything else is an
               # older or rewritten line, and the next older green run is tried.
@@ -70,8 +99,7 @@ jobs:
               files=$(sed -n '3,$p' <<<"$cmp")
               echo "changed since the green run on $sha ($status):"
               echo "$files" | sed 's/^/  /'
-              if [ -z "$files" ] || ! grep -qvE '\.md$' <<<"$files"; then code=false; fi
-              if ! grep -qE '^apps/api/drizzle/' <<<"$files"; then migrations=false; fi
+              decide
               return 0
             done
             return 1
@@ -83,13 +111,16 @@ jobs:
             echo "no earlier green run that this commit grew from"
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "migrations=$migrations" >> "$GITHUB_OUTPUT"
-          echo "::notice::code checks: $code · migration check: $migrations"
+          echo "movement=$movement" >> "$GITHUB_OUTPUT"
+          echo "::notice::code checks: $code · migration check: $migrations · movement tests and proof: $movement"
 
   # The code checks, each on a machine of its own, all at once (2026-11-25). Until then ONE machine of 4 cores did
   # typecheck, lint, seven packages' tests at the same time and the movement proof, one after another: 51 minutes on
   # 2026-11-24, and tests that timed out only because the machine was busy (20 failed test steps in 100 runs).
-  # EVERY test still runs on every code push: nothing here is skipped by what a push touched, and nothing is
-  # remembered from an earlier run, because tests in one package read files in another.
+  # Every test runs on every code push but the movement's own (its tests and its proof), which a pull request that
+  # changed only folders they read nothing from leaves out (`changes`, MOVEMENT_READS; Kd, 2026-12-11). Nothing else is skipped by
+  # what a push touched, and nothing is remembered from an earlier run, because tests in one package read files
+  # in another.
   # Each part has a time limit of 25 minutes: a part that grows past it goes red and is split again.
   # `gate` below is the check master requires; it is green only when every part is.
   static:
@@ -192,7 +223,7 @@ jobs:
   movement-tests:
     name: movement tests (${{ matrix.part }} of 3)
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && needs.changes.outputs.movement != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     # Two machines since 54k-ii: one took 16 to 25 minutes as the proof videos grew, and a part past 25 is red. Three since
@@ -215,7 +246,7 @@ jobs:
   movement-proof:
     name: the movement proof, ${{ matrix.part }} (Part 2 §12.5)
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && needs.changes.outputs.movement != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -241,8 +272,8 @@ jobs:
           # run unless that is every part they name and "rest", so a part named there and not in the matrix is red.
           PROOF_LEGS: ${{ strategy.job-total }}
   # The check master requires. A part that failed, was cancelled or timed out is red here; a part that did not run is
-  # green ONLY when `changes` said this push holds no code. `always()`, never `!cancelled()`: a required check that
-  # is skipped counts as passed, so this one is never skipped.
+  # green ONLY when `changes` said this push holds no code, or, for the movement's two, nothing the movement reads.
+  # `always()`, never `!cancelled()`: a required check that is skipped counts as passed, so this one is never skipped.
   gate:
     name: typecheck / lint / test
     needs: [changes, static, web-tests, phone-tests, small-tests, movement-tests, movement-proof]
@@ -253,10 +284,12 @@ jobs:
       - env:
           NEEDS: ${{ toJSON(needs) }}
         run: |
+          # gate-verdict:start (whatChanged.test.ts runs these lines as they stand)
           changes=$(jq -r '.changes.result' <<<"$NEEDS")
           code=$(jq -r '.changes.outputs.code // ""' <<<"$NEEDS")
+          movement=$(jq -r '.changes.outputs.movement // ""' <<<"$NEEDS")
           parts=$(jq -r 'to_entries[] | select(.key != "changes") | "\(.key)=\(.value.result)"' <<<"$NEEDS")
-          echo "what changed: $changes (code: $code)"
+          echo "what changed: $changes (code: $code, movement: $movement)"
           echo "$parts"
           want=success
           if [ "$changes" = success ] && [ "$code" = false ]; then want=skipped; fi
@@ -264,10 +297,15 @@ jobs:
           bad=0
           for p in $parts; do
             r=${p#*=}
+            w=$want
+            if [ "$changes" = success ] && [ "$movement" = false ]; then
+              case "${p%%=*}" in movement-tests | movement-proof) w=skipped ;; esac
+            fi
             if [ "$r" = cancelled ]; then echo "::error::${p%%=*} was cancelled: a newer push, a stop by hand, or past its 25-minute limit (see that part's log). Run it again; if it hit the limit, split it"; bad=1
-            elif [ "$r" != "$want" ]; then echo "::error::${p%%=*} ended $r, not $want"; bad=1; fi
+            elif [ "$r" != "$w" ]; then echo "::error::${p%%=*} ended $r, not $w"; bad=1; fi
           done
           exit $bad
+          # gate-verdict:end
 
   engine-purity:
     name: engine banned-token grep (R5.1)

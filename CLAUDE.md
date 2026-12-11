@@ -128,8 +128,11 @@ line, next to the model and effort. When in doubt, the bigger size.
    No cards, no essays, no review-round history anywhere, including code comments.
    Records ride on the job's own pull request, never a pull request of their own: a
    push that changes only `.md` files runs just the secrets scan, and every code push
-   runs every check — the `what changed` job in `.github/workflows/ci.yml` decides,
-   not the terminal.
+   runs every check, but for the movement's own tests and proof, which a pull request
+   that changed only the website, the server or the phone app (but the coach's clips)
+   leaves out (Kd, 2026-12-11,
+   `rulings/2026-12-11-proof-when-read.md`) — the `what changed` job in
+   `.github/workflows/ci.yml` decides, not the terminal.
 
 ## 3. Writing for Kd
 
@@ -469,7 +472,8 @@ battery, the api's lint took 199.9 s and its typecheck 133.9 s. The remembering 
 re-read only what changed: 5.4 s and 17.2 s when nothing had. On the laptop a terminal
 runs the remembering ones, while a job is being built and before every push, for every
 package the job touched, with the job's own tests. The plain run from zero is GitHub's, on
-every push, with the whole repository's tests, and `master` refuses a merge until its six
+every push, with the whole repository's tests (but the movement's, on a pull request that
+changed only folders they read nothing from, §2.8), and `master` refuses a merge until its six
 checks pass. **After every push, read GitHub's checks and fix whatever is red before
 saying the job is ready**: a remembered lint does not re-read a file nobody touched, so a
 fault that a change elsewhere causes in it shows there first. Measured on 2026-10-12:
