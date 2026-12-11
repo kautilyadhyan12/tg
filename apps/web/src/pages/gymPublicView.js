@@ -2,7 +2,7 @@
 // from the screen so each line can be tested. Every day and time is the gym's own,
 // never the visitor's browser's.
 import { ENQUIRY_WORDS, GYM_FACILITY_WORDS, GYM_PAGE_LINKS, shownPageLink } from '@app/shared';
-import { WEEKDAYS, dayLine, gymToday, isoWeekdayOfDay } from './console/hoursView';
+import { MONTH_SHORT, WEEKDAYS, addDays, clockLabel, dayLine, gymToday, isoWeekdayOfDay } from './console/hoursView';
 
 /** The business's links the page draws: only those the link rule reads back unchanged, in the boxes' order. */
 export const pageLinkList = (page) =>
@@ -103,4 +103,57 @@ export function dayWords(day, now = new Date()) {
 export function offerEndsWords(ends, now = new Date()) {
   const words = dayWords(ends, now);
   return words === '' ? '' : `Ends ${words}`;
+}
+
+// ── The timetable (Q11) ──
+
+/** How long a class runs, as a timetable prints it: "45 min", "1 hr", "1 hr 30 min". */
+export function lengthWords(minutes) {
+  if (!Number.isInteger(minutes) || minutes < 1) return '';
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h === 0) return `${m} min`;
+  return m === 0 ? `${h} hr` : `${h} hr ${m} min`;
+}
+
+/** When a class runs on the business's own clock: "18:00–18:45", or "6:00 PM–6:45 PM". One past midnight ends on the next
+ *  day's clock. */
+export function classTime(startMinute, minutes, clockFormat) {
+  const start = clockLabel(startMinute, clockFormat);
+  if (start === '' || !Number.isInteger(minutes) || minutes < 1) return start;
+  return `${start}–${clockLabel((startMinute + minutes) % 1440, clockFormat)}`;
+}
+
+/** The next seven days of a timetable as the page draws them, from the business's own today: each day's button ("Today",
+ *  "Tomorrow", then "Sat" over "13 Dec"), its whole name for the list's heading, whether it has more classes than the page
+ *  lists, and its classes in time order. Null when the page has no timetable. */
+export function weekView(timetable, now = new Date()) {
+  if (timetable === null || timetable === undefined) return null;
+  const clock = timetable.clockFormat ?? '24h';
+  const cut = new Set(timetable.cutDays ?? []);
+  return Array.from({ length: 7 }, (_, i) => {
+    const day = addDays(timetable.today, i);
+    const weekday = WEEKDAYS[(isoWeekdayOfDay(day) ?? 1) - 1];
+    const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(day);
+    const date = m === null ? '' : `${Number(m[2])} ${MONTH_SHORT[Number(m[1]) - 1]}`;
+    const name = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : weekday.label;
+    return {
+      day,
+      label: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : weekday.short,
+      date,
+      full: `${name}, ${i < 2 ? `${weekday.label} ` : ''}${dayWords(day, now)}`,
+      cut: cut.has(day),
+      classes: timetable.classes
+        .filter((c) => c.day === day)
+        .map((c, n) => ({
+          key: `${day}:${n}`,
+          time: classTime(c.startMinute, c.minutes, clock),
+          length: lengthWords(c.minutes),
+          name: c.name,
+          coach: c.coach ?? null,
+          cancelled: c.cancelled === true,
+          online: c.online === true,
+        })),
+    };
+  });
 }

@@ -24,6 +24,13 @@ import {
   GYM_PAGE_MAX_SECTIONS,
   GYM_PAGE_SECTION_TITLE_CHARS,
   GYM_PAGE_SECTION_WORDS_CHARS,
+  GYM_PAGE_COACH_NAME_CHARS,
+  GYM_PAGE_COACH_ROLE_CHARS,
+  GYM_PAGE_COACH_WORDS_CHARS,
+  GYM_PAGE_MAX_COACHES,
+  coachSpot,
+  coachesWords,
+  isCoachSpot,
   oneLine,
   photosPerSpot,
 } from '@app/shared';
@@ -40,7 +47,12 @@ import {
   addFacility,
   addHighlight,
   addQuestion,
+  addCoach,
   addSection,
+  coachOf,
+  coachOnStaff,
+  coachSeen,
+  editCoach,
   editContact,
   editSection,
   editHighlight,
@@ -50,12 +62,15 @@ import {
   hasHighlight,
   hasQuestion,
   hasSection,
+  hidePart,
   keepSavedLogo,
   makeTopPhoto,
   moveItem,
   movePhoto,
   offerEnded,
   photosIn,
+  pickCoachPerson,
+  removeCoach,
   removeHighlight,
   removeLogo,
   removeOffer,
@@ -65,7 +80,9 @@ import {
   removeSection,
   roomIn,
   sectionOf,
+  showPart,
   startOffer,
+  toggleCoachAgreed,
   toggleFacility,
   toggleMembership,
   toggleReach,
@@ -304,22 +321,28 @@ export function PhotoControls({ g, off, mayChange, place, title = null }) {
   const mine = photosIn(draft, place);
   const most = photosPerSpot(place);
   const top = place === 'main';
-  // A section of the business's own is named by its title (Q10).
-  const section = !Object.hasOwn(GYM_PAGE_PHOTO_PLACE_WORDS, place);
-  const where = section ? (title !== null && oneLine(title) !== '' ? oneLine(title) : 'this section') : GYM_PAGE_PHOTO_PLACE_WORDS[place];
+  // A coach has one photo, changed as the top's is (Q11).
+  const coach = isCoachSpot(place);
+  const single = top || coach;
+  // A section of the business's own is named by its title (Q10), a coach by their name.
+  const section = !coach && !Object.hasOwn(GYM_PAGE_PHOTO_PLACE_WORDS, place);
+  const named = title !== null && oneLine(title) !== '' ? oneLine(title) : null;
+  const where = coach ? (named ?? 'this person') : section ? (named ?? 'this section') : GYM_PAGE_PHOTO_PLACE_WORDS[place];
   const shown = g.photos.filter((photo) => photo.place === place);
   return (
     <div className="c-field">
-      <span className="c-label">{top ? 'The big photo at the top' : `Photos for ${where}`}</span>
+      <span className="c-label">{top ? 'The big photo at the top' : coach ? `Photo of ${where}` : `Photos for ${where}`}</span>
       <span className="c-hint">
         {top
           ? 'Optional. The first thing people see, under your headline. No photo? Leave this empty.'
-          : `Optional. Up to ${most} photos of ${section ? 'what this section is about' : place === 'about' ? 'your place and your people' : place === 'memberships' ? 'what members get' : 'your facilities'}. No photos? Leave this empty.`}
+          : coach
+            ? 'Optional. A clear photo of their face, which they agreed to. With no photo, their initials are shown.'
+            : `Optional. Up to ${most} photos of ${section ? 'what this section is about' : place === 'about' ? 'your place and your people' : place === 'memberships' ? 'what members get' : 'your facilities'}. No photos? Leave this empty.`}
       </span>
       {mine.length > 0 ? (
         <ul className="flex flex-col gap-3 pt-1" aria-label={top ? 'The big photo' : `Photos for ${where}`}>
           {mine.map((photo, index) => {
-            const label = top ? 'The big photo' : `Photo ${index + 1} of ${mine.length}`;
+            const label = top ? 'The big photo' : coach ? `The photo of ${where}` : `Photo ${index + 1} of ${mine.length}`;
             return (
               // One photo a row: the big one across the panel, a part's beside its own buttons.
               <li key={photo.key} className={top ? 'flex flex-col gap-2 min-w-0' : 'flex items-start gap-3 min-w-0'}>
@@ -348,11 +371,11 @@ export function PhotoControls({ g, off, mayChange, place, title = null }) {
                         </button>
                       </>
                     ) : null}
-                    <button type="button" disabled={off} onClick={() => g.edit(removePhoto(draft, photo.key))} className="c-btn c-btn-sm c-btn-s" aria-label={top ? 'Remove the big photo' : `Remove photo ${index + 1}`}>
+                    <button type="button" disabled={off} onClick={() => g.edit(removePhoto(draft, photo.key))} className="c-btn c-btn-sm c-btn-s" aria-label={top ? 'Remove the big photo' : coach ? `Remove the photo of ${where}` : `Remove photo ${index + 1}`}>
                       <Trash2 aria-hidden="true" className="w-4 h-4" /> Remove
                     </button>
                     {/* A section's photos stay in it (Q10): removing the section removes exactly its own photos. */}
-                    {!top && !section ? (
+                    {!top && !section && !coach ? (
                       <button type="button" disabled={off} onClick={() => g.edit(makeTopPhoto(draft, photo.key))} className="c-btn c-btn-sm c-btn-s" aria-label={`Make photo ${index + 1} the big photo at the top`}>
                         <Star aria-hidden="true" className="w-4 h-4" /> Make it the big photo
                       </button>
@@ -370,20 +393,20 @@ export function PhotoControls({ g, off, mayChange, place, title = null }) {
             ref={pickerRef}
             type="file"
             accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
-            multiple={!top}
+            multiple={!single}
             hidden
-            aria-label={top ? 'Choose the big photo' : `Choose photos for ${where}`}
+            aria-label={top ? 'Choose the big photo' : coach ? `Choose a photo of ${where}` : `Choose photos for ${where}`}
             onChange={(e) => {
               const files = [...(e.target.files ?? [])];
               e.target.value = '';
               if (files.length > 0) void g.pickPhotos(files, place);
             }}
           />
-          <button type="button" onClick={() => pickerRef.current?.click()} disabled={off || g.preparing || (!top && roomIn(draft, place) === 0)} className="c-btn c-btn-sm c-btn-s">
+          <button type="button" onClick={() => pickerRef.current?.click()} disabled={off || g.preparing || (!single && roomIn(draft, place) === 0)} className="c-btn c-btn-sm c-btn-s">
             {g.preparing ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : <ImagePlus aria-hidden="true" className="w-4 h-4" />}
-            {g.preparing ? 'Getting photos ready…' : top ? (mine.length === 0 ? 'Choose a photo' : 'Change photo') : 'Add photos'}
+            {g.preparing ? 'Getting photos ready…' : single ? (mine.length === 0 ? 'Choose a photo' : 'Change photo') : 'Add photos'}
           </button>
-          {top ? null : <span className="c-hint">{`${mine.length} of ${most} photos`}</span>}
+          {single ? null : <span className="c-hint">{`${mine.length} of ${most} photos`}</span>}
         </div>
       ) : null}
       {g.photoProblem !== null ? (
@@ -1060,6 +1083,208 @@ export function ContactControls({ code }) {
         Paste it into the other website where the form should appear. Website builders such as Wix, Squarespace and WordPress have an &ldquo;Embed&rdquo;
         or &ldquo;HTML&rdquo; block for this. The form works only while your website is live.
       </span>
+    </div>
+  );
+}
+
+/** The person a part's words are about, inside a sentence: "a trainer", "a team member". */
+const aOne = (one) => (/^[aeiou]/i.test(one) ? `an ${one}` : `a ${one}`);
+
+/** One coach (Q11): who they are, from the staff or typed, the name, role and words the website shows, their photo, and the
+ *  tick that they agreed to be on the website, without which nobody sees them. */
+export function CoachControls({ g, gym, off, mayChange, id, index, count }) {
+  const { draft, page, problems } = g;
+  const [asking, setAsking] = useState(false);
+  const c = coachOf(draft, id);
+  if (c === null) return null;
+  const words = coachesWords(gym?.orgType);
+  const staff = page?.staff ?? [];
+  const name = oneLine(c.name);
+  const who = name === '' ? `this ${words.one}` : name;
+  const problem = problems[`coach-${id}`];
+  const onStaff = coachOnStaff(c, page);
+  const seen = draft.parts.includes('coaches') && coachSeen(c, page);
+  // Somebody linked who has left, and is not on the list any more, is still named in the list as they were.
+  const listed = c.staffUserId === null || staff.some((s) => s.userId === c.staffUserId);
+  let status = 'Shown on your website';
+  if (!onStaff) status = 'Not shown: no longer on your staff';
+  else if (!c.agreed) status = 'Not shown until you tick that they agreed';
+  else if (name === '') status = 'Not shown until it has a name';
+  else if (!draft.parts.includes('coaches')) status = `Not shown: ${words.title} is hidden`;
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="c-s16 c-w6 c-t1 mr-auto">{name === '' ? `New ${words.one}` : name}</span>
+        <span className={seen ? 'c-tag c-tag-good' : 'c-tag c-tag-plain'}>{seen ? 'Shown' : 'Not shown'}</span>
+      </div>
+      {!seen ? <p className="c-s14 c-t2">{status}.</p> : null}
+      <label className="c-field">
+        <span className="c-label">Who is it</span>
+        <select
+          className="c-sel"
+          aria-label={`Who ${who} is`}
+          value={c.staffUserId ?? ''}
+          disabled={off}
+          onChange={(e) => {
+            const person = staff.find((s) => s.userId === e.target.value) ?? null;
+            g.edit(pickCoachPerson(draft, id, person, staff));
+          }}
+        >
+          <option value="">Someone not on your staff list</option>
+          {!listed ? <option value={c.staffUserId}>{name === '' ? 'Somebody who has left' : `${name} (has left)`}</option> : null}
+          {staff.map((s) => (
+            <option key={s.userId} value={s.userId}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+        <span className="c-hint">
+          {c.staffUserId === null
+            ? `Pick them if they are on your staff, so they come off your website when they leave.`
+            : 'They come off your website by themselves if they leave your staff.'}
+        </span>
+      </label>
+      <label className="c-field">
+        <span className="c-label">Name on your website</span>
+        <input
+          className="c-input"
+          aria-label={name === '' ? `Name of the new ${words.one}` : `Name of ${name}`}
+          value={c.name}
+          maxLength={GYM_PAGE_COACH_NAME_CHARS}
+          disabled={off}
+          placeholder="Sam O."
+          onChange={(e) => g.edit(editCoach(draft, id, 'name', e.target.value))}
+          aria-invalid={problem !== undefined}
+          aria-describedby={problem !== undefined ? `coach-${id}-problem` : undefined}
+        />
+        <span className="c-hint">As visitors will read it. A first name and an initial is enough.</span>
+        <Problem id={`coach-${id}-problem`} text={problem} />
+      </label>
+      <label className="c-field">
+        <span className="c-label">Role</span>
+        <input
+          className="c-input"
+          aria-label={`Role of ${who}`}
+          value={c.role}
+          maxLength={GYM_PAGE_COACH_ROLE_CHARS}
+          disabled={off}
+          placeholder={`Head ${words.one}`}
+          onChange={(e) => g.edit(editCoach(draft, id, 'role', e.target.value))}
+        />
+        <span className="c-hint">Optional.</span>
+      </label>
+      <label className="c-field">
+        <span className="c-label">About them</span>
+        <textarea
+          className="c-area"
+          aria-label={`About ${who}`}
+          rows={3}
+          value={c.words}
+          maxLength={GYM_PAGE_COACH_WORDS_CHARS}
+          disabled={off}
+          placeholder="What they teach, and how long they have done it."
+          onChange={(e) => g.edit(editCoach(draft, id, 'words', e.target.value))}
+        />
+        <span className="c-hint">
+          Optional. {c.words.length.toLocaleString('en')} of {GYM_PAGE_COACH_WORDS_CHARS.toLocaleString('en')} characters
+        </span>
+      </label>
+      <PhotoControls g={g} off={off} mayChange={mayChange} place={coachSpot(id)} title={c.name} />
+      <Tick
+        checked={c.agreed}
+        label={`${name === '' ? `This ${words.one}` : name} agreed to be on our website`}
+        hint="Ask them first. Until this is ticked, visitors don’t see them."
+        disabled={off}
+        onChange={() => g.edit(toggleCoachAgreed(draft, id))}
+      />
+      {mayChange ? (
+        <ItemButtons index={index} count={count} name={who} off={off} onMove={(by) => g.edit(moveItem(draft, 'coaches', index, by))} onRemove={() => setAsking(true)} />
+      ) : null}
+      {asking ? (
+        <Question
+          title={name === '' ? `Remove this ${words.one}?` : `Remove ${name}?`}
+          confirmLabel="Remove"
+          cancelLabel="Keep them"
+          onConfirm={() => {
+            setAsking(false);
+            g.edit(removeCoach(draft, id));
+          }}
+          onCancel={() => setAsking(false)}
+        >
+          <p className="c-s15 c-t2">Their name, words and photo come off your website and are deleted when you save.</p>
+        </Question>
+      ) : null}
+    </div>
+  );
+}
+
+/** The question and the part's box for the coaches (Q11): each coach in a box of their own, and Add. */
+export function CoachesControls({ g, gym, off, mayChange }) {
+  const { draft } = g;
+  const words = coachesWords(gym?.orgType);
+  const full = draft.coaches.length >= GYM_PAGE_MAX_COACHES;
+  const add = () => {
+    const added = addCoach(draft);
+    if (added.id !== null) g.edit(added.draft);
+  };
+  return (
+    <div className="flex flex-col gap-5">
+      {draft.coaches.length > 0 ? (
+        <ol className="flex flex-col gap-4" aria-label={words.title}>
+          {draft.coaches.map((c, index) => (
+            <li key={c.id} className="c-wb-item">
+              <CoachControls g={g} gym={gym} off={off} mayChange={mayChange} id={c.id} index={index} count={draft.coaches.length} />
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      {mayChange ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" disabled={off || full} onClick={add} className="c-btn c-btn-sm c-btn-s">
+            <Plus aria-hidden="true" className="w-4 h-4" /> Add {aOne(words.one)}
+          </button>
+          <span className="c-hint">
+            {full
+              ? `Your website shows up to ${GYM_PAGE_MAX_COACHES} people here. Remove one to add another.`
+              : `${draft.coaches.length} of ${GYM_PAGE_MAX_COACHES} people`}
+          </span>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** The classes (Q11): the next seven days of the timetable, read from Classes, with nothing to type here. `asked`: in the
+ *  questions, where the tick shows or hides the part (the part's own box has Hide this part). */
+export function ClassesControls({ g, gym, off, guard, asked = false }) {
+  const { draft, page } = g;
+  const count = page?.timetable?.classes.length ?? 0;
+  const words = coachesWords(gym?.orgType);
+  const place = placeFor(gym?.slug, viewerPrivileges(gym), count === 0 ? 'addClass' : 'classes');
+  const shown = draft.parts.includes('classes');
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="c-s15 c-t2">
+        {count === 0
+          ? 'You have no classes in the next 7 days. Visitors don’t see this part until there are some.'
+          : 'Your website shows your classes for the next 7 days, as Classes has them, and moves on by itself each day.'}
+      </p>
+      <p className="c-s14 c-t2">{`A class’s ${words.one} is named only if they are shown under ${words.title}. Video links of online classes are never shown.`}</p>
+      {place === null ? (
+        <p className="c-s14 c-t2">Staff who manage the timetable add classes in Classes.</p>
+      ) : (
+        <PlaceLink to={place} guard={guard}>
+          {count === 0 ? 'Add a class' : 'Open Classes'}
+        </PlaceLink>
+      )}
+      {asked ? (
+        <Tick
+          checked={shown}
+          label="Show your classes on your website"
+          disabled={off}
+          onChange={() => g.edit(shown ? hidePart(draft, 'classes') : showPart(draft, 'classes'))}
+        />
+      ) : null}
     </div>
   );
 }

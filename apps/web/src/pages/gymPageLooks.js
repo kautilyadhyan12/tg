@@ -119,13 +119,19 @@ export function pageParts(page) {
   return stored.filter((part, i) => known(part) && stored.indexOf(part) === i);
 }
 
-/** Where the menu bar has room to name the page's parts beside the logo and Join, from how long the names are: `wide` from
- *  1,000 px, `wider` from 1,240 px, `none` never (the logo and Join alone, as on a phone). Each name counts its letters and
- *  three for the space around it: the five longest of the named parts (74) fit from 1,000 px, and all seven (91) from 1,240
- *  px (Q9-b's walk). A section's own title counts the same way (Q10), so a long one leaves the names out rather than spill. */
-export function menuFit(names) {
-  const room = names.reduce((sum, name) => sum + name.length + 3, 0);
-  return room <= 74 ? 'wide' : room <= 91 ? 'wider' : 'none';
+/** Where the menu bar names each of the page's parts beside the logo and Join, from how long the names are: as many as fit
+ *  in the page's order, after the names that are always there (`last`: Get in touch). Each name counts its letters and three
+ *  for the space around it; the bar has room for 74 from 1,000 px and 91 from 1,240 px (Q9-b's walk). Each part's mark:
+ *  `wide` (named from 1,000 px), `wider` (from 1,240 px) or null (not in the bar: the page scrolls to it, and the foot of the
+ *  page links it). Narrower than 1,000 px the bar is the logo and Join, as on a phone. A section's own title counts the
+ *  same way (Q10). Before Q11 the bar named all the parts or none; with Classes and the coaches a full page would have named
+ *  none. */
+export function menuPlan(names, last = []) {
+  let used = last.reduce((sum, name) => sum + name.length + 3, 0);
+  return names.map((name) => {
+    used += name.length + 3;
+    return used <= 74 ? 'wide' : used <= 91 ? 'wider' : null;
+  });
 }
 
 /** The page root's colours, as CSS variables. */

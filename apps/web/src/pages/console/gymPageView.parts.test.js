@@ -39,8 +39,8 @@ describe('the parts, as the website reads them', () => {
     expect(pageParts({ parts })).toEqual(drawn);
   });
 
-  it('the parts are About us, Why choose us, Memberships, Facilities, FAQ and Opening hours', () => {
-    expect(GYM_PAGE_PARTS).toEqual(['about', 'highlights', 'memberships', 'facilities', 'faq', 'hours']);
+  it('the parts are About us, Why choose us, Memberships, Classes, Facilities, the coaches, FAQ and Opening hours', () => {
+    expect(GYM_PAGE_PARTS).toEqual(['about', 'highlights', 'memberships', 'classes', 'facilities', 'coaches', 'faq', 'hours']);
   });
 });
 
@@ -58,10 +58,10 @@ describe('moving, hiding and showing again', () => {
 
   it('hides a part, and lists what is hidden in the first order', () => {
     const hid = hidePart(hidePart(draftOf([...GYM_PAGE_PARTS]), 'facilities'), 'about');
-    expect(hid.parts).toEqual(['highlights', 'memberships', 'faq', 'hours']);
+    expect(hid.parts).toEqual(['highlights', 'memberships', 'classes', 'coaches', 'faq', 'hours']);
     expect(hiddenParts(hid)).toEqual(['about', 'facilities']);
-    // A website of the four first parts lists the two new ones as hidden, to show when the business wants them.
-    expect(hiddenParts(draftOf(ALL))).toEqual(['highlights', 'faq']);
+    // A website of the four first parts lists the newer ones as hidden, to show when the business wants them.
+    expect(hiddenParts(draftOf(ALL))).toEqual(['highlights', 'classes', 'coaches', 'faq']);
   });
 
   it.each([
@@ -212,7 +212,7 @@ describe('sections of the business’s own (Q10)', () => {
   });
 
   it('hidden ones are listed with the hidden parts; shown again from there, one goes where Add section stands', () => {
-    expect(hiddenParts(saved())).toEqual(['highlights', 'memberships', 'facilities', 'faq', LADIES]);
+    expect(hiddenParts(saved())).toEqual(['highlights', 'memberships', 'classes', 'facilities', 'coaches', 'faq', LADIES]);
     expect(showPart(saved(), LADIES).parts).toEqual(['about', KIDS, LADIES, 'hours']);
     // Not one of the business's sections: nothing changes.
     expect(showPart(saved(), NEW).parts).toEqual(['about', KIDS, 'hours']);

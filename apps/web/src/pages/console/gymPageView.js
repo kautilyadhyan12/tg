@@ -1,10 +1,12 @@
 // Your website in the console (ROADMAP 20c-iv-a; Q3): what the owner typed, whether it changed, and the requests that save
 // it. Everything waits for Save or Publish.
 import {
+  COACH_WORDS,
   GYM_CONTACT_WORDS,
   GYM_FACILITIES,
   GYM_FACILITY_WORDS,
   GYM_PAGE_LINKS,
+  GYM_PAGE_MAX_COACHES,
   GYM_PAGE_PARTS,
   GYM_PAGE_MAX_OWN_FACILITIES,
   GYM_PAGE_MAX_OWN_FACILITY_CHARS,
@@ -14,11 +16,15 @@ import {
   GYM_POSTAL_ADDRESS_MAX_CHARS,
   OWN_WORDS,
   cleanGymContactEmail,
+  coachOfSpot,
+  coachProblem,
+  coachSpot,
   dayAfter,
   emptyHighlight,
   emptyQuestion,
   gymContactPhoneProblem,
   highlightProblem,
+  isCoachSpot,
   isPhotoPlace,
   isSectionPart,
   offerProblem,
@@ -30,6 +36,7 @@ import {
   readPageLink,
   sectionProblem,
   SECTION_WORDS,
+  tidyCoach,
   tidySection,
   tidyHighlight,
   tidyOffer,
@@ -71,8 +78,12 @@ export function pageDraft(page) {
     questions: (page?.questions ?? []).map((q) => ({ question: q.question, answer: q.answer })),
     // The business's own sections, shown or hidden (Q10): the parts say which, and where.
     sections: (page?.sections ?? []).map((one) => ({ id: one.id, title: one.title, words: one.words })),
+    // The coaches (Q11), each linked to a member of staff or typed, and whether the business ticked that they agreed.
+    coaches: (page?.coaches ?? []).map(draftCoach),
   };
 }
+
+const draftCoach = (c) => ({ id: c.id, staffUserId: c.staffUserId, name: c.name, role: c.role, words: c.words, agreed: c.agreed });
 
 // ── SECTIONS OF THE BUSINESS'S OWN (Q10) ──────────────────────────────────────
 //
@@ -121,7 +132,7 @@ export function rebaseSections(draft, base, fresh) {
   (fresh.parts ?? []).forEach((part, at) => {
     if (isSectionPart(part) && !had.has(part) && keep.has(part) && !parts.includes(part)) parts.splice(Math.min(at, parts.length), 0, part);
   });
-  return { ...draft, sections, parts, photos: draft.photos.filter((photo) => isPhotoPlace(photo.place) || keep.has(photo.place)) };
+  return { ...draft, sections, parts, photos: draft.photos.filter((photo) => isPhotoPlace(photo.place) || isCoachSpot(photo.place) || keep.has(photo.place)) };
 }
 
 export const sectionOf = (draft, id) => draft.sections.find((one) => one.id === id) ?? null;
@@ -137,6 +148,106 @@ export function sectionProblems(draft) {
   const problems = {};
   for (const one of draft.sections) if (sectionProblem(one) !== null) problems[`section-${one.id}`] = SECTION_WORDS.needs_title;
   return problems;
+}
+
+// ── THE COACHES (Q11) ─────────────────────────────────────────────────────────
+//
+// Up to twelve, each a member of staff or the name of somebody without an account, with a role, a few lines and one photo.
+// Nobody is on the website until the business ticks that they agreed to be: a coach added, or changed to another person,
+// starts unticked. The browser makes a coach's id when it is added, so its photo can name it in the same Save.
+
+const newCoachId = () => globalThis.crypto.randomUUID();
+
+/** A coach added at the end, not ticked, and the part shown. `{ draft, id }`; at the most the website shows, no id. */
+export function addCoach(draft, makeId = newCoachId) {
+  if (draft.coaches.length >= GYM_PAGE_MAX_COACHES) return { draft, id: null };
+  const id = makeId();
+  const coach = { id, staffUserId: null, name: '', role: '', words: '', agreed: false };
+  return { draft: showPart({ ...draft, coaches: [...draft.coaches, coach] }, 'coaches'), id };
+}
+
+export const coachOf = (draft, id) => draft.coaches.find((c) => c.id === id) ?? null;
+
+/** The name, role or words typed for a coach. */
+export function editCoach(draft, id, key, value) {
+  return { ...draft, coaches: draft.coaches.map((c) => (c.id === id ? { ...c, [key]: value } : c)) };
+}
+
+/** Who the coach is: somebody on the staff (`{ userId, name }` from `page.staff`) or somebody without an account (null). A
+ *  different person takes the tick off, since it was the last person who agreed; their name fills the box where it was
+ *  empty or the last person's. */
+export function pickCoachPerson(draft, id, person, staff) {
+  return {
+    ...draft,
+    coaches: draft.coaches.map((c) => {
+      const userId = person?.userId ?? null;
+      if (c.id !== id || userId === c.staffUserId) return c;
+      const before = staff.find((s) => s.userId === c.staffUserId)?.name ?? null;
+      const theirs = c.name.trim() === '' || (before !== null && oneLine(c.name) === oneLine(before));
+      return { ...c, staffUserId: userId, name: theirs ? (person?.name ?? '') : c.name, agreed: false };
+    }),
+  };
+}
+
+export function toggleCoachAgreed(draft, id) {
+  return { ...draft, coaches: draft.coaches.map((c) => (c.id === id ? { ...c, agreed: !c.agreed } : c)) };
+}
+
+/** A coach taken off the website with their photo: on Save the server removes them both. */
+export function removeCoach(draft, id) {
+  return { ...draft, coaches: draft.coaches.filter((c) => c.id !== id), photos: draft.photos.filter((photo) => photo.place !== coachSpot(id)) };
+}
+
+/** After a Save that failed, as `rebaseSections` does for the sections: this window's coaches laid on the page as it now is
+ *  (`fresh`), merged against the page this window loaded (`base`). One removed in another window leaves with its photo; one
+ *  added there comes in; one added or removed here stays so. */
+export function rebaseCoaches(draft, base, fresh) {
+  const had = new Set((base.coaches ?? []).map((c) => c.id));
+  const mine = new Map(draft.coaches.map((c) => [c.id, c]));
+  const now = fresh.coaches ?? [];
+  const coaches = [
+    ...now.filter((c) => mine.has(c.id) || !had.has(c.id)).map((c) => mine.get(c.id) ?? draftCoach(c)),
+    ...draft.coaches.filter((c) => !had.has(c.id) && !now.some((there) => there.id === c.id)),
+  ];
+  const keep = new Set(coaches.map((c) => c.id));
+  return { ...draft, coaches, photos: draft.photos.filter((photo) => !isCoachSpot(photo.place) || keep.has(coachOfSpot(photo.place))) };
+}
+
+/** The coaches as the server keeps them. */
+const keptCoaches = (draft) => draft.coaches.map(tidyCoach);
+export const coachesChanged = (draft, page) => JSON.stringify(keptCoaches(draft)) !== JSON.stringify(keptCoaches(pageDraft(page)));
+
+/** A coach with no name, keyed `coach-{id}`: Save waits for one. */
+export function coachProblems(draft) {
+  const problems = {};
+  for (const c of draft.coaches) if (coachProblem(c) !== null) problems[`coach-${c.id}`] = COACH_WORDS.needs_name;
+  return problems;
+}
+
+/** Whether somebody linked to the staff still works here: as the server last said for the same person, and for somebody
+ *  picked here, whether they are on the staff list. Somebody typed has no account to leave. */
+export function coachOnStaff(coach, page) {
+  if (coach.staffUserId === null) return true;
+  const saved = (page?.coaches ?? []).find((c) => c.id === coach.id);
+  if (saved !== undefined && saved.staffUserId === coach.staffUserId) return saved.onStaff !== false;
+  return (page?.staff ?? []).some((s) => s.userId === coach.staffUserId);
+}
+
+/** Whether visitors see the coach with the draft saved: ticked as agreed, named, and still on the staff where linked to it. */
+export const coachSeen = (coach, page) => coach.agreed && oneLine(coach.name) !== '' && coachOnStaff(coach, page);
+
+/** The next seven days of classes as visitors would read them: a class's coach named only for a coach the website shows,
+ *  by the name it shows them under. */
+function previewTimetable(timetable, team) {
+  if (timetable === null || timetable === undefined) return null;
+  const names = new Map(team.filter((c) => c.staffUserId !== null).map((c) => [c.staffUserId, c.name]));
+  return {
+    today: timetable.today,
+    clockFormat: timetable.clockFormat,
+    cutDays: timetable.cutDays,
+    kinds: timetable.kinds,
+    classes: timetable.classes.map(({ coachUserId, ...one }) => ({ ...one, coach: coachUserId === null ? null : (names.get(coachUserId) ?? null) })),
+  };
 }
 
 // ── THE BUSINESS'S OWN WORDS (Q9-b) ───────────────────────────────────────────
@@ -234,6 +345,7 @@ export function ownWordsProblems(draft, page, today) {
 /** The part of Your website a box with a problem sits in, for the bar's button that opens it. */
 export function problemPart(key) {
   if (key.startsWith('section-')) return key.slice('section-'.length);
+  if (key.startsWith('coach-')) return 'coaches';
   if (key.startsWith('highlight-')) return 'highlights';
   if (key.startsWith('question-')) return 'faq';
   if (key.startsWith('offer')) return 'offer';
@@ -290,7 +402,7 @@ export function reachProblems(draft) {
 /** Every box whose words cannot be saved as typed, each said under its own box: the links and details (Q9-a) and the
  *  business's own words (Q9-b). Save waits until none is left. `today` is the business's own day. */
 export function draftProblems(draft, page, today) {
-  return { ...reachProblems(draft), ...ownWordsProblems(draft, page, today), ...sectionProblems(draft) };
+  return { ...reachProblems(draft), ...ownWordsProblems(draft, page, today), ...sectionProblems(draft), ...coachProblems(draft) };
 }
 
 /** Under the Website box, where the address kept leaves out what was typed after a "?" (which can name one page of a
@@ -416,6 +528,8 @@ export function lookChanged(draft, page) {
  *  hours, or null while they load. */
 export function previewPage(draft, page, gym, hours) {
   const ticked = new Set(draft.memberships);
+  // The coaches visitors would see (Q11): none while the part is hidden.
+  const team = draft.parts.includes('coaches') ? draft.coaches.filter((c) => coachSeen(c, page)).map(tidyCoach) : [];
   const today = gymToday(gym?.timezone);
   const offerSeen = draft.offer !== null && offerShows(draft.offer, today) && oneLine(draft.offer.title) !== '';
   return {
@@ -443,6 +557,11 @@ export function previewPage(draft, page, gym, hours) {
     offer: offerSeen ? keptOffer(draft) : null,
     // The business's own sections, a title still to write included (Q10): the parts say which are drawn.
     sections: keptSections(draft),
+    // The coaches visitors would see, and the next seven days of Classes with their coaches' names (Q11).
+    coaches: team.map(({ id, name, role, words }) => ({ id, name, role, words })),
+    timetable: draft.parts.includes('classes') ? previewTimetable(page?.timetable, team) : null,
+    // Your website only: how many coaches visitors do not see yet (not ticked as agreed, or no longer on the staff).
+    coachesUnseen: draft.coaches.length - team.length,
     // Your website only: an offer visitors do not see, and why (its last day has passed, or it has no title yet).
     offerUnseen: draft.offer === null || offerSeen ? null : { ended: offerEnded(draft.offer, today), ends: draft.offer.ends },
   };
@@ -552,12 +671,21 @@ export function photoPlan(draft, page) {
   const keptIds = new Set(kept.map((p) => p.id));
   // A section removed takes its photos with it in the words' save (Q10): they are not removed again one by one.
   const gone = new Set((page?.sections ?? []).map((one) => one.id).filter((id) => sectionOf(draft, id) === null));
+  // A coach removed likewise takes their photo with them (Q11).
+  for (const c of page?.coaches ?? []) if (coachOf(draft, c.id) === null) gone.add(coachSpot(c.id));
   const remove = saved.filter((p) => !keptIds.has(p.id) && !gone.has(p.place)).map((p) => p.id);
   const add = draft.photos.filter((p) => p.id === null);
   const move = kept.some((p) => saved.find((one) => one.id === p.id)?.place !== p.place);
   const keptOrder = move ? kept.map((p) => p.id) : saved.map((p) => p.id).filter((id) => keptIds.has(id));
   const serverOrder = [...keptOrder, ...add.map((p) => p.key)];
   return { remove, move, kept: arranged({ photos: kept }, {}), add, reorder: serverOrder.join() !== draft.photos.map((p) => p.key).join() };
+}
+
+/** After a Save that stopped part way: where a place holds one photo (the top, a coach), a new one picked here still takes the
+ *  saved one's place, as it did when it was picked. */
+export function newPhotoReplaces(draft) {
+  const picked = new Set(draft.photos.filter((p) => p.id === null && photosPerSpot(p.place) === 1).map((p) => p.place));
+  return { ...draft, photos: draft.photos.filter((p) => p.id === null || !picked.has(p.place)) };
 }
 
 /** After a Save that stopped part way: the new photos the server does not have yet. One
@@ -642,6 +770,16 @@ export function pageRequest(draft, page = null) {
     if (removed.length > 0) body.sectionsRemoved = removed;
     if (added.length > 0) body.sectionsAdded = added;
   }
+  // The coaches, likewise (Q11): every one kept, and by id those removed here, with their photos, and those added here.
+  if (page !== null && coachesChanged(draft, page)) {
+    body.coaches = keptCoaches(draft);
+    const kept = new Set(body.coaches.map((c) => c.id));
+    const loaded = (page.coaches ?? []).map((c) => c.id);
+    const removed = loaded.filter((id) => !kept.has(id));
+    const added = body.coaches.map((c) => c.id).filter((id) => !loaded.includes(id));
+    if (removed.length > 0) body.coachesRemoved = removed;
+    if (added.length > 0) body.coachesAdded = added;
+  }
   return body;
 }
 
@@ -657,6 +795,7 @@ export function fieldsChanged(draft, page) {
     questionsChanged(draft, page) ||
     offerChanged(draft, page) ||
     sectionsChanged(draft, page) ||
+    coachesChanged(draft, page) ||
     JSON.stringify(pageRequest(draft)) !== JSON.stringify(pageRequest(pageDraft(page)))
   );
 }

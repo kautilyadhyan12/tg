@@ -949,22 +949,158 @@ describe('sections of the business’s own (Q10)', () => {
     expect(ids()).toEqual(['pg-about', 'pg-contact']);
   });
 
-  it('the menu names the parts only where they fit: a long title of a section leaves the names out, on any screen', async () => {
+  it('the menu names as many parts as fit, in the page’s order: those after a long title from 1,240 px or only in the foot', async () => {
     const long = { id: KIDS, title: 'Saturday morning gymnastics for children', words: 'Ages 6 to 12.' };
+    /** The bar's names, each with the width it is named from: a link marked `pg-nav-wider` waits for 1,240 px. */
+    const bar = (menu) => [...menu.querySelectorAll('.pg-nav-links a')].map((a) => [a.textContent, a.classList.contains('pg-nav-wider') ? 'wider' : 'wide']);
+    const foot = () => within(screen.getByRole('navigation', { name: 'Canal Street Gym quick links' })).getAllByRole('link').map((a) => a.textContent);
     api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, parts: ['about', KIDS, 'facilities'], sections: [{ ...long, title: 'Kids classes' }] } } });
     draw();
     const menu = await screen.findByRole('navigation', { name: 'Canal Street Gym menu' });
-    expect(menu.querySelector('.pg-nav-links').dataset.fit).toBe('wide');
+    // No membership: the bar's own button is Get in touch, so the names have the room it would take.
+    expect(bar(menu)).toEqual([
+      ['About us', 'wide'],
+      ['Kids classes', 'wide'],
+      ['Facilities', 'wide'],
+    ]);
     cleanup();
     api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, parts: ['about', KIDS, LADIES, 'facilities'], sections: [long, { id: LADIES, title: 'Ladies hours', words: 'Ten till twelve.' }] } } });
     draw();
     const longMenu = await screen.findByRole('navigation', { name: 'Canal Street Gym menu' });
-    expect(longMenu.querySelector('.pg-nav-links').dataset.fit).toBe('wider');
+    expect(bar(longMenu)).toEqual([
+      ['About us', 'wide'],
+      ['Saturday morning gymnastics for children', 'wide'],
+      ['Ladies hours', 'wide'],
+      ['Facilities', 'wider'],
+    ]);
     cleanup();
     const more = [long, { id: LADIES, title: 'Women-only hours every weekday morning', words: 'Ten till twelve.' }];
     api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, parts: ['about', KIDS, LADIES, 'facilities'], sections: more } } });
     draw();
     const full = await screen.findByRole('navigation', { name: 'Canal Street Gym menu' });
-    expect(full.querySelector('.pg-nav-links').dataset.fit).toBe('none');
+    expect(bar(full)).toEqual([
+      ['About us', 'wide'],
+      ['Saturday morning gymnastics for children', 'wide'],
+    ]);
+    // Those the bar has no room for are in the foot of the page, with every other part.
+    expect(foot()).toEqual(['About us', 'Saturday morning gymnastics for children', 'Women-only hours every weekday morning', 'Facilities', 'Get in touch']);
+  });
+});
+
+describe('the coaches and the classes (Q11)', () => {
+  const SAM = { id: A, name: 'Sam O.', role: 'Head coach', words: 'Spin and strength since 2015.' };
+  const JO = { id: B, name: 'Jo Ann Ward', role: '', words: '' };
+  const coach = (id) => `coach:${id}`;
+  const one = (over) => ({ day: '2027-01-11', startMinute: 420, minutes: 45, name: 'Spin', cancelled: false, online: false, coach: null, ...over });
+  const TIMETABLE = {
+    today: '2027-01-11',
+    clockFormat: '24h',
+    cutDays: ['2027-01-12'],
+    kinds: [{ name: 'Spin', description: 'Forty-five minutes on the bike, to music.' }],
+    classes: [
+      one({ coach: 'Sam O.' }),
+      one({ startMinute: 1080, name: 'Boxing', cancelled: true }),
+      one({ startMinute: 1140, minutes: 60, name: 'Yoga online', online: true }),
+      one({ day: '2027-01-12', startMinute: 600, name: 'Pilates' }),
+    ],
+  };
+  const TEAM_PAGE = {
+    ...PAGE,
+    parts: ['about', 'classes', 'coaches'],
+    coaches: [SAM, JO],
+    timetable: TIMETABLE,
+    photos: placed([
+      [C, coach(A)],
+      [D, 'about'],
+    ]),
+  };
+
+  it('the worst thing: the coaches drawn are only those sent, while their part is shown, each with only their own photo', async () => {
+    // A photo for a coach the server did not send (one it does not show) is drawn nowhere, nor is anybody while the part is
+    // hidden, whatever else arrives.
+    api.getPublicGymPage.mockResolvedValue({
+      data: { page: { ...TEAM_PAGE, coaches: [JO], photos: placed([[C, coach(A)]]) } },
+    });
+    draw();
+    const part = await screen.findByRole('heading', { name: 'Trainers' });
+    expect(within(part.closest('section')).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Jo Ann Ward']);
+    expect(screen.queryByRole('img', { name: 'Sam O.' })).toBeNull();
+    expect(document.body.innerHTML).not.toContain(C);
+    // Nor named on the timetable, though the class arrived with the name.
+    expect(screen.getByText('Spin', { selector: 'b' })).toBeTruthy();
+    expect(screen.queryByText(/Sam O\./)).toBeNull();
+    cleanup();
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...TEAM_PAGE, parts: ['about', 'classes'] } } });
+    draw();
+    await screen.findByText('Friendly gym by the canal.');
+    expect(document.getElementById('pg-coaches')).toBeNull();
+    expect(screen.queryByText(/Sam O\.|Jo Ann Ward|Head coach/)).toBeNull();
+    // Hidden, the timetable names nobody: the server sends it without them, and a coach's name that arrives is not drawn.
+    expect(screen.getByText('Spin', { selector: 'b' })).toBeTruthy();
+    expect(screen.queryByText(/Sam O\./)).toBeNull();
+    expect(document.body.innerHTML).not.toContain(C);
+  });
+
+  it('each coach with their photo or initials, their name, role and words, under the business kind’s word, and in the menu', async () => {
+    api.getPublicGymPage.mockResolvedValue({ data: { page: TEAM_PAGE } });
+    draw();
+    const part = (await screen.findByRole('heading', { name: 'Trainers' })).closest('section');
+    expect(part.id).toBe('pg-coaches');
+    expect(within(part).getByRole('img', { name: 'Sam O.' }).getAttribute('src')).toContain(C);
+    expect(within(part).getByText('Head coach')).toBeTruthy();
+    expect(within(part).getByText('Spin and strength since 2015.')).toBeTruthy();
+    // No photo: their initials, first and last names.
+    expect(within(part).getByText('JW')).toBeTruthy();
+    const menu = screen.getByRole('navigation', { name: 'Canal Street Gym menu' });
+    expect(within(menu).getByRole('link', { name: 'Trainers' }).getAttribute('href')).toBe('#pg-coaches');
+    cleanup();
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...TEAM_PAGE, orgType: 'yoga_studio' } } });
+    draw();
+    expect((await screen.findByRole('heading', { name: 'Teachers' })).closest('section').id).toBe('pg-coaches');
+    cleanup();
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...TEAM_PAGE, orgType: 'clinic' } } });
+    draw();
+    expect(await screen.findByRole('heading', { name: 'Our team' })).toBeTruthy();
+  });
+
+  it('the classes: today’s first, each with its time, length and coach; cancelled and online said; another day one press away', async () => {
+    api.getPublicGymPage.mockResolvedValue({ data: { page: TEAM_PAGE } });
+    draw();
+    const part = (await screen.findByRole('heading', { name: 'Classes', level: 2 })).closest('section');
+    const days = within(part).getByRole('group', { name: 'Pick a day' });
+    expect(within(days).getAllByRole('button').map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([
+      ['Today11 Jan', 'true'],
+      ['Tomorrow12 Jan', 'false'],
+      ['Wed13 Jan', 'false'],
+      ['Thu14 Jan', 'false'],
+      ['Fri15 Jan', 'false'],
+      ['Sat16 Jan', 'false'],
+      ['Sun17 Jan', 'false'],
+    ]);
+    const rows = () => within(part).getAllByRole('listitem').filter((li) => li.classList.contains('pg-class')).map((li) => li.textContent);
+    expect(rows()).toEqual(['07:00–07:45Spin45 min · with Sam O.', '18:00–18:45Boxing45 minCancelled', '19:00–20:00Yoga online1 hrOnline']);
+    expect(within(part).getByText('Forty-five minutes on the bike, to music.')).toBeTruthy();
+    expect(within(part).queryByText(/more classes than are shown/)).toBeNull();
+    fireEvent.click(within(days).getByRole('button', { name: /^Tomorrow/ }));
+    expect(rows()).toEqual(['10:00–10:45Pilates45 min']);
+    // A day with more classes than the page lists says so.
+    expect(within(part).getByText('This day has more classes than are shown here. Get in touch to ask about the rest.')).toBeTruthy();
+    fireEvent.click(within(days).getByRole('button', { name: /^Wednesday/ }));
+    expect(within(part).getByText('No classes on this day.')).toBeTruthy();
+    expect(within(part).getByRole('link', { name: 'Ask about a class' }).getAttribute('href')).toBe('#pg-contact');
+  });
+
+  it('no classes this week, or the part hidden: no Classes part and no name for it in the menu', async () => {
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...TEAM_PAGE, timetable: { ...TIMETABLE, classes: [], kinds: [] } } } });
+    draw();
+    await screen.findByText('Friendly gym by the canal.');
+    expect(document.getElementById('pg-classes')).toBeNull();
+    expect(within(screen.getByRole('navigation', { name: 'Canal Street Gym menu' })).queryByRole('link', { name: 'Classes' })).toBeNull();
+    cleanup();
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...TEAM_PAGE, parts: ['about', 'coaches'] } } });
+    draw();
+    await screen.findByText('Friendly gym by the canal.');
+    expect(document.getElementById('pg-classes')).toBeNull();
+    expect(screen.queryByText('Spin')).toBeNull();
   });
 });

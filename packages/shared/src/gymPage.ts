@@ -177,9 +177,9 @@ export type GymPageStaffChoice = z.infer<typeof gymPageStaffChoiceSchema>;
 export const COACH_WORDS = {
   needs_name: "Add this person's name, or remove them.",
   not_staff: "Pick somebody on your staff, or type the name of somebody without an account.",
-  changed: "Your coaches were changed somewhere else, and now show those changes. Check them and press Save again.",
+  changed: "The people on your website were changed somewhere else, and now show those changes. Check them and press Save again.",
   /** The same refusal when the page could not be read again, so the builder cannot show those changes. */
-  changed_unread: "Your coaches were changed somewhere else. Refresh this page to see those changes.",
+  changed_unread: "The people on your website were changed somewhere else. Refresh this page to see those changes.",
   not_found: "This person has been removed. Press Cancel changes and make your change again.",
 } as const;
 

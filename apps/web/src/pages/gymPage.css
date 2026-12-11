@@ -272,26 +272,25 @@ a.pg-reach-line:hover { border-color: var(--pg-ink); }
 }
 
 /* The menu bar names the parts only where the logo, its names and Join fit on one line beside each other (Q3: from
-   760 px a wide logo slid under the first name): short names from 1,000 px, longer ones from 1,240 px, by how long the
-   names are together (`menuFit`: Q9-b's five from 1,000 and seven from 1,240, a section's own title counted too, Q10);
-   narrower, or too long for one line, it is the logo and Join, and the page scrolls to each part. */
+   760 px a wide logo slid under the first name): from 1,000 px those whose names fit, in the page's order, more of them from
+   1,240 px (`menuPlan`: Q9-b's room, a section's own title counted too, Q10; as many as fit since Q11, where it was all or
+   none). Narrower, it is the logo and Join, and the page scrolls to each part; the foot of the page links every part. */
 @container (min-width: 1000px) {
-  .pg-nav-links[data-fit='wide'] { display: flex; }
+  .pg-nav-links { display: flex; }
+  .pg-nav-links .pg-nav-wider { display: none; }
   .pg-highlights[data-count='4'] { grid-template-columns: repeat(4, 1fr); }
   /* Get in touch: how to reach the business on the left, the form on the right. */
   .pg-sec.pg-contact { display: grid; grid-template-columns: minmax(0, 9fr) minmax(0, 11fr); gap: 48px; align-items: start; }
   .pg-calm .pg-contact-side > .pg-h2, .pg-calm .pg-contact-line { text-align: left; }
 }
 @container (min-width: 1240px) {
-  .pg-nav-links[data-fit='wider'] { display: flex; }
+  .pg-nav-links .pg-nav-wider { display: inline; }
 }
 /* Get in touch once in sight at the top (Kd, at Q9-b's click-through: "way too many get in touch"): where the menu names its
-   parts, Get in touch among them, the top's own Get in touch button gives way; on a phone the menu names none, so it stays. */
+   parts, it names Get in touch too, so the top's own Get in touch button gives way; on a phone the menu names none, so it
+   stays. */
 @container (min-width: 1000px) {
-  .pg-in:has(.pg-nav-links[data-fit='wide']) .pg-top-touch { display: none; }
-}
-@container (min-width: 1240px) {
-  .pg-in:has(.pg-nav-links[data-fit='wider']) .pg-top-touch { display: none; }
+  .pg-top-touch { display: none; }
 }
 
 /* Your website (Q3): the website's menu bar stays at its top there, under the builder's own bar. */
@@ -372,4 +371,72 @@ a.pg-offer-in:hover .pg-offer-go { text-decoration: underline; }
   .pg-highlights[data-count='3'] { grid-template-columns: repeat(3, 1fr); }
   .pg-highlight .pg-ic { width: 26px; height: 26px; }
   .pg-qa summary { font-size: 18px; }
+}
+
+/* ── The coaches and the classes (Q11) ──
+   The coaches: a card each, their photo whole at its own shape (never cut, as every photo on the page), or their initials on
+   the colour; the name, the role in the colour, a few lines. The classes: a button for each of the next seven days, the
+   picked one in the colour, then that day's classes one a row, the time first. Every pair of colours is one the page's own
+   test measures: the page's words on its boxes, the colour's words on them, a button's words on the colour. */
+.pg-team { display: grid; gap: 12px; grid-template-columns: 1fr; }
+.pg-coach { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 18px; background: var(--pg-plan);
+  border: 1px solid var(--pg-line); border-radius: calc(var(--pg-r) * 0.75); }
+.pg-bold .pg-coach, .pg-photo .pg-coach { border-color: var(--pg-plan); }
+.pg-calm .pg-coach { border-color: var(--pg-plan); box-shadow: 0 1px 2px var(--pg-shadow); align-items: center; text-align: center; }
+.pg-coach-pic { display: block; align-self: flex-start; max-width: 100%; border: 0; padding: 0; border-radius: calc(var(--pg-r) * 0.6); overflow: hidden;
+  background: none; cursor: zoom-in; line-height: 0; }
+.pg-calm .pg-coach-pic { align-self: center; }
+.pg-coach-pic img { display: block; width: auto; height: auto; max-width: 100%; max-height: 300px; }
+.pg-coach-initials { display: inline-flex; align-items: center; justify-content: center; width: 72px; height: 72px; border-radius: 999px;
+  background: var(--pg-fill); color: var(--pg-on-fill); font-family: var(--pg-head); font-size: 26px; font-weight: 800; }
+.pg-coach-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pg-coach-text .pg-h3 { font-family: var(--pg-head); color: var(--pg-ink); }
+.pg-bold .pg-coach-text .pg-h3 { text-transform: uppercase; letter-spacing: 0.02em; font-size: 20px; }
+.pg-coach-role { font-size: 15px; font-weight: 700; color: var(--pg-accent); overflow-wrap: anywhere; }
+.pg-bold .pg-coach-role { text-transform: uppercase; letter-spacing: 0.04em; }
+.pg-coach-text .pg-text { margin-top: 4px; }
+
+.pg-days { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.pg-day { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 76px; min-height: 60px;
+  padding: 8px 12px; border: 1.5px solid var(--pg-line); border-radius: calc(var(--pg-r-btn) * 0.75 + 4px); background: transparent; color: var(--pg-ink);
+  font: inherit; cursor: pointer; }
+.pg-day:hover { border-color: var(--pg-ink); }
+.pg-day-name { font-size: 15px; font-weight: 750; line-height: 1.2; }
+.pg-day-date { font-size: 14px; line-height: 1.2; }
+.pg-day-on, .pg-day-on:hover { background: var(--pg-fill); border-color: var(--pg-fill); color: var(--pg-on-fill); }
+.pg-bold .pg-day-name { font-family: var(--pg-head); text-transform: uppercase; letter-spacing: 0.03em; font-size: 16px; }
+.pg-day-head { color: var(--pg-ink); padding-top: 4px; }
+.pg-classes { display: flex; flex-direction: column; }
+.pg-class { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'time tags' 'main main'; gap: 4px 12px; align-items: center;
+  padding: 14px 0; border-top: 1px solid var(--pg-line); }
+.pg-class:last-child { border-bottom: 1px solid var(--pg-line); }
+.pg-class-time { grid-area: time; font-size: 16px; font-weight: 700; color: var(--pg-ink); font-variant-numeric: tabular-nums; }
+.pg-class-main { grid-area: main; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pg-class-name { font-size: 17px; font-weight: 700; color: var(--pg-ink); overflow-wrap: anywhere; }
+.pg-class-meta { font-size: 15px; color: var(--pg-muted); overflow-wrap: anywhere; }
+.pg-class-off .pg-class-time, .pg-class-off .pg-class-name { color: var(--pg-muted); }
+.pg-class-tags { grid-area: tags; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.pg-tag { font-size: 14px; font-weight: 750; line-height: 1.2; padding: 3px 10px; border: 1.5px solid currentColor; border-radius: 999px; color: var(--pg-accent);
+  white-space: nowrap; }
+.pg-tag-bad { color: var(--pg-bad); }
+.pg-kinds { display: flex; flex-direction: column; gap: 10px; padding-top: 6px; }
+.pg-kinds .pg-h3 { color: var(--pg-ink); }
+.pg-kinds-list { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.pg-kinds-list dt { font-size: 16px; font-weight: 700; color: var(--pg-ink); }
+.pg-classes-ask { align-self: flex-start; }
+.pg-calm .pg-classes-ask { align-self: center; }
+
+@container (min-width: 760px) {
+  .pg-team { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .pg-team[data-count='1'] { grid-template-columns: minmax(0, 380px); }
+  .pg-calm .pg-team[data-count='1'] { justify-content: center; }
+  /* The times one column, as wide as the clock's longest ("18:00–18:45", or "10:30 AM–11:15 AM"). */
+  .pg-class { grid-template-columns: 7.5em minmax(0, 1fr) auto; grid-template-areas: 'time main tags'; gap: 4px 20px; padding: 16px 0; }
+  .pg-classes[data-clock='12h'] .pg-class { grid-template-columns: 11em minmax(0, 1fr) auto; }
+  .pg-day { min-width: 92px; }
+}
+@container (min-width: 1000px) {
+  .pg-team { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pg-team[data-count='2'] { grid-template-columns: repeat(2, minmax(0, 380px)); }
+  .pg-team[data-count='4'] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
