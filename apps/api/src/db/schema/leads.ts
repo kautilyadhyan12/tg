@@ -6,7 +6,7 @@
 // table is on `USER_LINKED_NOT_PURGED_TABLES`, and a closed gym's leads are deleted
 // with its list (`archiveSweep.ts`).
 import { sql } from "drizzle-orm";
-import { boolean, check, date, foreignKey, index, integer, pgTable, smallint, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, foreignKey, index, integer, jsonb, pgTable, smallint, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { citext, createdAt } from "./common.js";
 import { users } from "./identity.js";
 import { gyms } from "./tenancy.js";
@@ -196,7 +196,7 @@ export const gymPages = pgTable(
     /** The page's look and colour, picked from fixed lists, the parts it shows in its order, and its headline (0272; Q3). */
     look: text("look").notNull().default("clean"),
     colour: text("colour").notNull().default("orange"),
-    parts: text("parts").array().notNull().default(sql`'{about,memberships,facilities,hours}'`),
+    parts: text("parts").array().notNull().default(sql`'{about,highlights,memberships,facilities,faq,hours}'`),
     headline: text("headline").notNull().default(""),
     /** Whether the page shows the address, phone and email Settings keeps, and that the phone is on WhatsApp: every tick off
      *  until the business presses it, and its links, each its service's own address (0273; Q9-a). */
@@ -209,16 +209,27 @@ export const gymPages = pgTable(
     tiktok: text("tiktok"),
     youtube: text("youtube"),
     website: text("website"),
+    /** Why choose us (up to four), the questions and answers (up to eight), and the special offer: its title and last day
+     *  together or neither (0274; Q9-b). */
+    highlights: jsonb("highlights").notNull().default(sql`'[]'::jsonb`),
+    questions: jsonb("questions").notNull().default(sql`'[]'::jsonb`),
+    offerTitle: text("offer_title"),
+    offerLine: text("offer_line").notNull().default(""),
+    offerEnds: date("offer_ends"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     check("gym_pages_about_len_check", sql`char_length(${t.about}) <= 1000`),
     check("gym_pages_look_check", sql`${t.look} IN ('clean','bold','photo','calm')`),
     check("gym_pages_colour_check", sql`${t.colour} IN ('orange','red','pink','purple','blue','teal','green','yellow','black')`),
-    // No part named twice: with at most four, each against those after it (a CHECK takes no subquery).
+    // The six named parts and the business's own sections by their ids, each once, at most twelve: the function is
+    // `0275_page_own_sections.sql`'s (a CHECK takes no subquery).
+    check("gym_pages_parts_check", sql`gym_page_parts_ok(${t.parts})`),
+    check("gym_pages_highlights_check", sql`jsonb_typeof(${t.highlights}) = 'array' AND jsonb_array_length(${t.highlights}) <= 4`),
+    check("gym_pages_questions_check", sql`jsonb_typeof(${t.questions}) = 'array' AND jsonb_array_length(${t.questions}) <= 8`),
     check(
-      "gym_pages_parts_check",
-      sql`${t.parts} <@ ARRAY['about','memberships','facilities','hours']::text[] AND cardinality(${t.parts}) <= 4 AND NOT (${t.parts}[1] = ANY (${t.parts}[2:4]) OR ${t.parts}[2] = ANY (${t.parts}[3:4]) OR ${t.parts}[3] = ANY (${t.parts}[4:4]))`,
+      "gym_pages_offer_check",
+      sql`(${t.offerTitle} IS NULL) = (${t.offerEnds} IS NULL) AND char_length(${t.offerTitle}) <= 60 AND char_length(${t.offerLine}) <= 200 AND (${t.offerTitle} IS NOT NULL OR ${t.offerLine} = '')`,
     ),
     check("gym_pages_headline_check", sql`char_length(${t.headline}) <= 80`),
     check("gym_pages_facilities_check", sql`cardinality(${t.facilities}) <= 40`),
@@ -290,8 +301,11 @@ export const gymPagePhotos = pgTable(
     height: integer("height").notNull(),
     position: smallint("position").notNull(),
     uploadKey: uuid("upload_key").notNull(),
-    /** Where it sits on the page: the big one at the top, or one of a part's three (0272; Q3). */
+    /** Where it sits on the page: the big one at the top, or one of a part's three (0272; Q3), or one of a section's three,
+     *  'own' (0275; Q10). */
     place: text("place").notNull(),
+    /** The business's own section it is in, with place 'own'; one of the same business's, and it goes with it (0275; Q10). */
+    sectionId: uuid("section_id"),
     addedBy: uuid("added_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
@@ -303,8 +317,36 @@ export const gymPagePhotos = pgTable(
     check("gym_page_photos_size_check", sql`${t.byteSize} BETWEEN 1 AND 2097152`),
     check("gym_page_photos_width_check", sql`${t.width} BETWEEN 1 AND 8000`),
     check("gym_page_photos_height_check", sql`${t.height} BETWEEN 1 AND 8000`),
-    check("gym_page_photos_position_check", sql`${t.position} BETWEEN 0 AND 9`),
-    check("gym_page_photos_place_check", sql`${t.place} IN ('main','about','memberships','facilities')`),
+    check("gym_page_photos_position_check", sql`${t.position} BETWEEN 0 AND 27`),
+    check(
+      "gym_page_photos_place_check",
+      sql`${t.place} IN ('main','about','memberships','facilities','own') AND (${t.place} = 'own') = (${t.sectionId} IS NOT NULL)`,
+    ),
     uniqueIndex("gym_page_photos_one_main").on(t.gymId).where(sql`${t.place} = 'main'`),
+    foreignKey({ name: "gym_page_photos_section_fk", columns: [t.gymId, t.sectionId], foreignColumns: [gymPageSections.gymId, gymPageSections.id] }).onDelete(
+      "cascade",
+    ),
+    index("gym_page_photos_section_idx").on(t.gymId, t.sectionId).where(sql`${t.sectionId} IS NOT NULL`),
+  ],
+);
+
+/** The business's own sections on its website, such as Kids classes: up to six, each a title and its words, its photos in
+ *  `gym_page_photos` (0275; Q10). The id is the browser's, made when the section is added. */
+export const gymPageSections = pgTable(
+  "gym_page_sections",
+  {
+    id: uuid("id").primaryKey(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    words: text("words").notNull().default(""),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("gym_page_sections_gym_uq").on(t.gymId, t.id),
+    check("gym_page_sections_title_check", sql`char_length(${t.title}) BETWEEN 1 AND 40`),
+    check("gym_page_sections_words_check", sql`char_length(${t.words}) <= 1000`),
   ],
 );

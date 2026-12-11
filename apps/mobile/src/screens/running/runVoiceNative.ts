@@ -1,6 +1,6 @@
-// The phone's own voice for a run (ROADMAP Stage 5 item 37a-ii): this app's Android code in
-// `modules/run-voice`. There is none on an iPhone yet (Stage 5 item 21), nor in the tests, which hand
-// in their own (test/screens/setup.js); a phone without it is a phone that cannot speak.
+// The phone's own voice for a run (ROADMAP Stage 5 item 37a-ii): this app's own code in `modules/run-voice`, Android's
+// and, since 41c, the iPhone's. The tests hand in their own (test/screens/setup.js); a phone without it (a copy built
+// before it) is a phone that cannot speak.
 import { requireOptionalNativeModule } from "expo";
 
 /** Whether the phone can speak: "off" is no text-to-speech that starts, "noEnglish" one with no

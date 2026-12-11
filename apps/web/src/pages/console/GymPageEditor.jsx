@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowDown, ArrowLeft, ArrowUp, Check, Eye, EyeOff, Loader2, Pencil } from 'lucide-react';
-import { GYM_PAGE_PART_WORDS } from '@app/shared';
+import { GYM_PAGE_PART_WORDS, gymPageSectionIdSchema, isPhotoPlace } from '@app/shared';
 import { orgService } from '../../api/orgsApi';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
 import { Question } from '../../components/console/ConsoleBoxes';
@@ -10,15 +10,21 @@ import { embedCode, gymPageUrl } from '../gymPublicView';
 import { ColourPicker, LookPicker, LookSwitch, ScreenSwitch } from './GymPageLook';
 import {
   AboutControls,
+  AddSection,
   ContactControls,
   FacilityControls,
   HeadlineControls,
+  HighlightControls,
   HoursNote,
   LinkRow,
   LogoControls,
   MembershipControls,
+  OfferControls,
   PhotoControls,
+  QuestionControls,
   ReachControls,
+  SectionControls,
+  SectionsControls,
   TopNote,
 } from './GymPageParts';
 import { consoleIsReadOnly, readOnlyNote } from './billingView';
@@ -26,7 +32,7 @@ import { pageSuggestions } from './pageWords';
 import { useConsoleOrg } from './useConsoleOrg';
 import { useGymPageDraft } from './useGymPageDraft';
 import { useLeaveGuard } from './useLeaveGuard';
-import { askDraft, hiddenParts, hidePart, movePart, previewPage, showPart } from './gymPageView';
+import { askDraft, hiddenParts, hidePart, movePart, previewPage, problemPart, sectionOf, showPart } from './gymPageView';
 
 // YOUR WEBSITE (ROADMAP Stage 2 item 29, Q3; spec Part 3 §16.11): the business's own website, built full screen, one
 // question at a time, with the real website building beside the questions (Kd, 2026-12-09: "like chatgpt ... it asks the
@@ -41,8 +47,30 @@ const QUESTIONS = [
   { key: 'logo', part: 'top', title: 'Your logo', line: 'It goes in the bar at the top of your website. No logo? Skip this, and your name is shown there.', fields: ['logo'] },
   { key: 'main', part: 'top', title: 'The big photo at the top', line: 'The first photo people see. No photo? Skip this.', fields: ['photos'] },
   { key: 'about', part: 'about', title: 'About us', line: 'A few lines about your business, and up to 3 photos. Pick an idea and change it as you like.', fields: ['about', 'photos'] },
+  {
+    key: 'highlights',
+    part: 'highlights',
+    title: 'Why choose us',
+    line: 'Up to 4 things that make your business stand out. Press an idea to add it, or write your own.',
+    fields: ['highlights'],
+  },
   { key: 'memberships', part: 'memberships', title: 'Your memberships', line: 'Each one you tick shows with a button to join or book a trial. Add up to 3 photos too.', fields: ['memberships', 'photos'] },
+  { key: 'offer', part: 'offer', title: 'A special offer', line: 'Running an offer? It shows at the top of your website until its last day. No offer? Skip this.', fields: ['offer'] },
   { key: 'facilities', part: 'facilities', title: 'Your facilities', line: 'What people will find when they visit, with up to 3 photos.', fields: ['facilities', 'ownFacilities', 'photos'] },
+  {
+    key: 'questions',
+    part: 'faq',
+    title: 'FAQ',
+    line: 'Answer what people ask before they join. Press a question to add it, then fill in its answer.',
+    fields: ['questions'],
+  },
+  {
+    key: 'sections',
+    part: 'sections',
+    title: 'Sections of your own',
+    line: 'Anything else to show, such as kids classes? Add up to 6 sections, each with its words and up to 3 photos. Nothing to add? Skip this.',
+    fields: ['sections', 'parts', 'photos'],
+  },
   {
     key: 'reach',
     part: 'contact',
@@ -55,6 +83,9 @@ const QUESTIONS = [
 
 /** The console's own menu and bars, covered while the website is built full screen: nothing behind it can be pressed. */
 const CONSOLE_FRAME = '.c-rail, .c-topbar, .c-pagebar, .c-tabbar';
+
+/** A part's name inside a sentence ("Change opening hours"): a word in capitals, FAQ, stays so. */
+const inSentence = (title) => title.split(' ').map((w) => (w === w.toUpperCase() ? w : w.toLowerCase())).join(' ');
 
 export default function ConsoleGymPage() {
   const { orgSlug } = useParams();
@@ -108,7 +139,7 @@ function useWholeWindow(ref) {
 function Website({ org }) {
   const readOnly = consoleIsReadOnly(org);
   const ideas = useMemo(() => pageSuggestions(org), [org]);
-  const g = useGymPageDraft(org.id);
+  const g = useGymPageDraft(org.id, org.timezone);
   const { page, draft } = g;
   const mayChange = page?.mayChange === true && !readOnly;
   const off = g.busy || g.preparing || g.preparingLogo || !mayChange;
@@ -119,13 +150,16 @@ function Website({ org }) {
   const [step, setStep] = useState(0);
   /** What each question changes, put back as it was when the question began if it is skipped. */
   const [began, setBegan] = useState(null);
-  /** The part pressed on the website, whose box is open in the side panel, or null. */
-  const [part, setPart] = useState(null);
+  /** The part pressed on the website, whose box is open in the side panel, or null. A section removed in another window,
+   *  found when a Save is refused, closes its box (Q10). */
+  const [pressed, setPart] = useState(null);
+  const part = pressed !== null && gymPageSectionIdSchema.safeParse(pressed).success && sectionOf(draft, pressed) === null ? null : pressed;
   const [firstTime, setFirstTime] = useState(false);
   const [offline, setOffline] = useState(false);
 
   const shellRef = useRef(null);
   const viewRef = useRef(null);
+  const panelRef = useRef(null);
   useWholeWindow(shellRef);
 
   // Leaving with changes not saved asks first, in the middle of the window.
@@ -157,8 +191,10 @@ function Website({ org }) {
   }, [org.id]);
 
   const question = stage === 'ask' ? QUESTIONS[step] : null;
-  /** The part the website shows lit: the one the question is about, or the one whose box is open. */
-  const lit = question !== null ? question.part : stage === 'site' ? part : null;
+  /** The part the website shows lit: the one the question is about (for the sections, the newest one), or the one whose box
+   *  is open. */
+  const asked = question === null ? null : question.key === 'sections' ? (draft.sections.at(-1)?.id ?? null) : question.part;
+  const lit = question !== null ? asked : stage === 'site' ? part : null;
 
   // Where the person looks. On a wide screen the website, beside the panel, scrolls by itself to the part asked about or
   // open, so its change is seen as it is made. On a phone the panel sits over the website: a part pressed brings its box
@@ -173,6 +209,8 @@ function Website({ org }) {
     const partEl = (name) => (name === null || name === 'top' ? null : view.querySelector(`[data-part="${name}"]`));
     const below = (el, scroller) => el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
     if (getComputedStyle(view).overflowY !== 'visible') {
+      // A box opened starts at its top, wherever the panel was scrolled to (Add a section sits low in it; Q10).
+      if (stage === 'site' && part !== null && part !== was) panelRef.current?.scrollTo?.({ top: 0 });
       if (lit === null) return;
       const target = partEl(lit);
       view.scrollTo?.({ top: target === null ? 0 : Math.max(0, below(target, view) - 16), behavior: 'smooth' });
@@ -208,10 +246,12 @@ function Website({ org }) {
   const skip = () => {
     const was = began !== null && began.step === step ? began.draft : g.draft;
     const kept = Object.fromEntries(question.fields.map((field) => [field, was[field]]));
-    // A photo skipped is only this question's: the other places' photos stay as they are now.
+    // A photo skipped is only this question's: the other places' photos stay as they are now. The sections' question's are
+    // the photos of every section of the business's own.
     if (question.fields.includes('photos')) {
       const place = question.key === 'main' ? 'main' : question.part;
-      kept.photos = [...g.draft.photos.filter((p) => p.place !== place), ...was.photos.filter((p) => p.place === place)];
+      const mine = (p) => (question.key === 'sections' ? !isPhotoPlace(p.place) : p.place === place);
+      kept.photos = [...g.draft.photos.filter((p) => !mine(p)), ...was.photos.filter(mine)];
     }
     const back = { ...g.draft, ...kept };
     g.edit(back);
@@ -241,6 +281,10 @@ function Website({ org }) {
       </>
     ),
     reach: <ReachControls g={g} off={off} gym={org} />,
+    highlights: <HighlightControls g={g} off={off} ideas={ideas.highlights} />,
+    offer: <OfferControls g={g} off={off} />,
+    questions: <QuestionControls g={g} off={off} ideas={ideas.questions} />,
+    sections: <SectionsControls g={g} off={off} mayChange={mayChange} ideas={ideas.sections} />,
     look: (
       <div className="flex flex-col gap-5">
         <div className="c-field">
@@ -270,6 +314,9 @@ function Website({ org }) {
     memberships: controls.memberships,
     facilities: controls.facilities,
     hours: <HoursNote gym={org} guard={g.changed} />,
+    highlights: controls.highlights,
+    offer: controls.offer,
+    faq: controls.questions,
     contact: (
       <>
         <ReachControls g={g} off={off} gym={org} />
@@ -277,14 +324,34 @@ function Website({ org }) {
       </>
     ),
   };
-  const partTitle = (name) => (name === 'top' ? 'The top of your website' : name === 'contact' ? 'Get in touch' : GYM_PAGE_PART_WORDS[name]);
+  /** A section of the business's own is called by its title, or "New section" until it has one (Q10). */
+  const sectionTitle = (name) => {
+    const one = sectionOf(draft, name);
+    return one === null ? null : one.title.trim() === '' ? 'New section' : one.title.trim();
+  };
+  const partTitle = (name) =>
+    name === 'top'
+      ? 'The top of your website'
+      : name === 'contact'
+        ? 'Get in touch'
+        : name === 'offer'
+          ? 'Special offer'
+          : (GYM_PAGE_PART_WORDS[name] ?? sectionTitle(name) ?? '');
+  /** A part's box: a named part's own, or a section's (Q10). */
+  const boxOf = (name) =>
+    partControls[name] ?? (sectionOf(draft, name) !== null ? <SectionControls g={g} off={off} mayChange={mayChange} id={name} onRemoved={() => setPart(null)} /> : null);
+  /** The part whose box holds the first words that cannot be saved, for the bar's button that opens it. */
+  const blockedPart = g.blocked ? problemPart(Object.keys(g.problems)[0]) : null;
+  /** Whether a question has a box that cannot be saved as typed: Next waits for it, Skip puts it back. */
+  const questionBlocked = (q) =>
+    Object.keys(g.problems).some((key) => (q.key === 'sections' ? key.startsWith('section-') : problemPart(key) === (q.key === 'reach' ? 'contact' : q.part)));
 
   /** Each part of the website in its own frame: lit while it is asked about or open, and pressed to change it. */
   const framed = (name, node) => (
     <div className={`c-wb-part${lit === name ? ' c-wb-part-on' : ''}`} data-part={name}>
       {node}
       {mayChange && stage === 'site' ? (
-        <button type="button" className="c-wb-hit" aria-label={`Change ${partTitle(name).toLowerCase()}`} onClick={() => setPart(name)}>
+        <button type="button" className="c-wb-hit" aria-label={`Change ${inSentence(partTitle(name))}`} onClick={() => setPart(name)}>
           <span className="c-wb-chip">
             <Pencil aria-hidden="true" className="w-4 h-4" /> Change
           </span>
@@ -292,7 +359,12 @@ function Website({ org }) {
       ) : null}
     </div>
   );
-  const editor = { top: (node) => framed('top', node), part: (name, node) => framed(name, node), contact: (node) => framed('contact', node) };
+  const editor = {
+    top: (node) => framed('top', node),
+    offer: (node) => framed('offer', node),
+    part: (name, node) => framed(name, node),
+    contact: (node) => framed('contact', node),
+  };
 
   let panel;
   let foot = null;
@@ -354,7 +426,7 @@ function Website({ org }) {
         <button
           type="button"
           onClick={() => forward()}
-          disabled={g.preparing || g.preparingLogo || (question.key === 'reach' && g.blocked)}
+          disabled={g.preparing || g.preparingLogo || questionBlocked(question)}
           className="c-btn c-btn-p c-btn-lg ml-auto"
         >
           {step === QUESTIONS.length - 1 ? 'See my website' : 'Next'}
@@ -365,7 +437,7 @@ function Website({ org }) {
     const at = draft.parts.indexOf(part);
     const title = partTitle(part);
     panel = (
-      <div className="flex flex-col gap-5" role="group" aria-label={`Change ${title.toLowerCase()}`}>
+      <div className="flex flex-col gap-5" role="group" aria-label={`Change ${inSentence(title)}`}>
         {/* The way back stays at the top of the panel while a long box scrolls (Kd, 2026-12-10: "there is no option to go back"). */}
         <div className="c-wb-partbar">
           <button type="button" onClick={() => setPart(null)} className="c-btn c-btn-s c-btn-sm">
@@ -373,7 +445,7 @@ function Website({ org }) {
           </button>
         </div>
         <h1 className="c-h1">{title}</h1>
-        {partControls[part]}
+        {boxOf(part)}
         {at >= 0 ? (
           <div className="c-field">
             <span className="c-label">Where it is</span>
@@ -404,7 +476,15 @@ function Website({ org }) {
         </button>
       </div>
     );
-    foot = <PublishBar g={g} off={off} onOffline={() => setOffline(true)} onFix={part === 'contact' ? null : () => setPart('contact')} />;
+    foot = (
+      <PublishBar
+        g={g}
+        off={off}
+        onOffline={() => setOffline(true)}
+        fixTitle={blockedPart === null ? null : partTitle(blockedPart)}
+        onFix={part === blockedPart ? null : () => setPart(blockedPart)}
+      />
+    );
   } else {
     const hidden = hiddenParts(draft);
     panel = (
@@ -426,14 +506,21 @@ function Website({ org }) {
             <ColourPicker value={draft.colour} look={draft.look} disabled={off} onChange={(colour) => g.edit({ ...draft, colour })} />
           </div>
         ) : null}
+        {mayChange ? (
+          <div className="c-field">
+            <span className="c-label">Sections of your own</span>
+            <span className="c-hint">Anything else to show, such as kids classes, with its words and up to 3 photos.</span>
+            <AddSection g={g} off={off} ideas={ideas.sections} onAdded={(id) => setPart(id)} />
+          </div>
+        ) : null}
         {mayChange && hidden.length > 0 ? (
           <div className="c-field">
             <span className="c-label">Hidden parts</span>
             <ul className="flex flex-col gap-2">
               {hidden.map((name) => (
                 <li key={name} className="flex flex-wrap items-center gap-3">
-                  <span className="c-s15 c-w5 c-t1 mr-auto">{GYM_PAGE_PART_WORDS[name]}</span>
-                  <button type="button" disabled={off} onClick={() => g.edit(showPart(draft, name))} aria-label={`Show ${GYM_PAGE_PART_WORDS[name]}`} className="c-btn c-btn-s c-btn-sm">
+                  <span className="c-s15 c-w5 c-t1 mr-auto">{partTitle(name)}</span>
+                  <button type="button" disabled={off} onClick={() => g.edit(showPart(draft, name))} aria-label={`Show ${partTitle(name)}`} className="c-btn c-btn-s c-btn-sm">
                     <Eye aria-hidden="true" className="w-4 h-4" /> Show
                   </button>
                 </li>
@@ -449,7 +536,11 @@ function Website({ org }) {
         ) : null}
       </div>
     );
-    if (mayChange) foot = <PublishBar g={g} off={off} onOffline={() => setOffline(true)} onFix={() => setPart('contact')} />;
+    if (mayChange) {
+      foot = (
+        <PublishBar g={g} off={off} onOffline={() => setOffline(true)} fixTitle={blockedPart === null ? null : partTitle(blockedPart)} onFix={() => setPart(blockedPart)} />
+      );
+    }
   }
 
   const shown = page === null ? null : previewPage(draft, page, org, hours.value);
@@ -470,7 +561,9 @@ function Website({ org }) {
       </header>
       <div className="c-wb-body">
         <aside className="c-wb-panel" aria-label="Build your website">
-          <div className="c-wb-scroll">{panel}</div>
+          <div ref={panelRef} className="c-wb-scroll">
+            {panel}
+          </div>
         </aside>
         <div ref={viewRef} className="c-wb-view">
           {shown !== null ? (
@@ -517,12 +610,13 @@ function Website({ org }) {
 }
 
 /** Publish, Save changes and Take offline, at the foot of the side panel, with a line saying where the website stands. */
-function PublishBar({ g, off, onOffline, onFix = null }) {
+function PublishBar({ g, off, onOffline, fixTitle = null, onFix = null }) {
   const { page } = g;
   const live = page.shown;
+  const where = fixTitle ?? 'Get in touch';
   const status =
     g.error ??
-    (g.blocked ? 'Your website can\u2019t be saved until a box in Get in touch is fixed.' : null) ??
+    (g.blocked ? `Your website can\u2019t be saved until a box in ${where} is fixed.` : null) ??
     g.done ??
     (live
       ? g.changed
@@ -542,7 +636,7 @@ function PublishBar({ g, off, onOffline, onFix = null }) {
       </p>
       {g.blocked && onFix !== null ? (
         <button type="button" onClick={onFix} className="c-btn c-btn-s">
-          Open Get in touch
+          Open {where}
         </button>
       ) : null}
       {g.changed ? (

@@ -87,3 +87,20 @@ export function embedCode(origin, slug, gymName) {
   const title = `Get in touch with ${gymName}`.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   return `<iframe src="${gymPageUrl(origin, slug)}?embed=1" title="${title}" width="100%" height="900" style="border:0;max-width:560px" loading="lazy"></iframe>`;
 }
+
+// ── The special offer (Q9-b) ──
+
+/** A day as the visitor reads dates ("31 January"), with its year when it is not this year's. */
+export function dayWords(day, now = new Date()) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day ?? '');
+  if (m === null) return '';
+  const date = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  const sameYear = Number(m[1]) === now.getFullYear();
+  return new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }), timeZone: 'UTC' }).format(date);
+}
+
+/** The offer's last day, as its band says it ("Ends 31 January"). */
+export function offerEndsWords(ends, now = new Date()) {
+  const words = dayWords(ends, now);
+  return words === '' ? '' : `Ends ${words}`;
+}

@@ -7,7 +7,7 @@ import {
   GYM_PAGE_PHOTO_MAX_BYTES,
   GYM_PAGE_PHOTO_PLACE_WORDS,
   GYM_PAGE_PHOTO_SEND_SIDE,
-  GYM_PAGE_PHOTOS_PER_PLACE,
+  photosPerSpot,
   GYM_POST_PHOTO_MAX_BYTES,
   GYM_POST_PHOTO_SEND_SIDE,
 } from '@app/shared';
@@ -52,22 +52,24 @@ async function prepare(file, dom, maxEdge, maxBytes) {
   throw new Error('too_big');
 }
 
-/** What staff read about photos that could not be added, by name. */
-export function pickProblem({ unreadable, tooBig, left, place }) {
+/** What staff read about photos that could not be added, by name. `section` is the title of the business's own section the
+ *  photos were for (Q10). */
+export function pickProblem({ unreadable, tooBig, left, place, section = null }) {
   const lines = [];
   if (unreadable.length > 0) {
     lines.push(`We couldn't open ${namesOf(unreadable)}. Choose a JPEG, PNG or WebP photo.`);
   }
   if (tooBig.length > 0) lines.push(`${namesOf(tooBig)} ${tooBig.length === 1 ? 'is' : 'are'} too large even made smaller. Choose a smaller photo.`);
-  if (left > 0) lines.push(placeFullLine(place, left));
+  if (left > 0) lines.push(placeFullLine(place, left, section));
   return lines.length === 0 ? null : lines.join(' ');
 }
 
-/** Photos that did not fit their place: one at the top, three in a part (Q3). */
-function placeFullLine(place, left) {
+/** Photos that did not fit their place: one at the top, three in a part or a section (Q3, Q10). */
+function placeFullLine(place, left, section) {
   const were = left === 1 ? '1 photo was' : `${left} photos were`;
   if (place === 'main') return `The top of your website has one big photo, so ${were} not added.`;
-  return `${GYM_PAGE_PHOTO_PLACE_WORDS[place] ?? 'This part'} shows up to ${GYM_PAGE_PHOTOS_PER_PLACE[place] ?? 3} photos, so ${were} not added.`;
+  const where = GYM_PAGE_PHOTO_PLACE_WORDS[place] ?? (section !== null && section.trim() !== '' ? section.trim() : 'This section');
+  return `${where} shows up to ${photosPerSpot(place)} photos, so ${were} not added.`;
 }
 
 function namesOf(names) {

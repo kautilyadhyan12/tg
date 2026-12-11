@@ -110,6 +110,25 @@ jobs:
             apps/mobile/modules/instagram-story/check/ios/main.swift
           "$RUNNER_TEMP/story-check"
 
+      # The worst thing the run's motion could do on an iPhone (41c): read an iPhone's g as Android's m/s², so a runner's
+      # shake is 9.8 times smaller and Auto-pause stops the run. Real iPhone recordings, every hold of the compass and the
+      # step queue's cases, compiled with the Mac's own Swift, no simulator (modules/run-motion/check/ios).
+      - name: the run's motion on iPhone
+        if: env.CHECKS == 'true'
+        working-directory: apps/mobile/modules/run-motion
+        run: |
+          swiftc -o "$RUNNER_TEMP/run-motion-check" ios/ShakeSeconds.swift ios/CompassMatrix.swift ios/StepQueue.swift \
+            ios/StepTotals.swift check/ios/main.swift
+          "$RUNNER_TEMP/run-motion-check" check/motionsense-seconds.json check/compass-holds.json
+
+      # The run's voice on an iPhone (41c): a Western English voice, never a novelty one (modules/run-voice/check/ios).
+      - name: the run's voice on iPhone
+        if: env.CHECKS == 'true'
+        working-directory: apps/mobile/modules/run-voice
+        run: |
+          swiftc -o "$RUNNER_TEMP/run-voice-check" ios/VoicePick.swift check/ios/main.swift
+          "$RUNNER_TEMP/run-voice-check"
+
       - name: this machine
         id: machine
         run: |

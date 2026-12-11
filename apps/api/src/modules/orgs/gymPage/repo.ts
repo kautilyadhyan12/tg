@@ -1,7 +1,17 @@
 // A gym's own page in the database (ROADMAP 20c-iv-a). Every statement names its gym;
 // the public reader finds it by the slug in the page's address.
 import type { Sql, TransactionSql } from "postgres";
-import { gymPagePhotoPlaceSchema, type GymPageLinks, type GymPagePhotoPlace, type GymPageReach } from "@app/shared";
+import {
+  gymPagePhotoPlaceSchema,
+  isPhotoPlace,
+  type GymPageHighlight,
+  type GymPageLinks,
+  type GymPageOffer,
+  type GymPagePhotoSpot,
+  type GymPageQuestion,
+  type GymPageReach,
+  type GymPageSection,
+} from "@app/shared";
 
 type SqlOrTx = Sql | TransactionSql;
 
@@ -23,7 +33,26 @@ export interface PageRow {
   reach: GymPageReach;
   /** Its links as stored (Q9-a); the service draws only those the rule reads back unchanged. */
   links: GymPageLinks;
+  /** Why choose us, the questions and answers and the special offer as stored (Q9-b); the service keeps only what its
+   *  schemas read. */
+  words: OwnWordsRow;
 }
+
+/** The business's own words as stored (Q9-b). */
+export interface OwnWordsRow {
+  highlights: unknown;
+  questions: unknown;
+  offer: GymPageOffer | null;
+}
+
+/** The columns the business's own words are read from (Q9-b): the offer's last day as its ISO day. */
+type WordsDbRow = { highlights: unknown; questions: unknown; offer_title: string | null; offer_line: string; offer_ends: string | null };
+const wordsOf = (r: WordsDbRow): OwnWordsRow => ({
+  highlights: r.highlights,
+  questions: r.questions,
+  offer: r.offer_title === null || r.offer_ends === null ? null : { title: r.offer_title, line: r.offer_line, ends: r.offer_ends },
+});
+const NO_WORDS: OwnWordsRow = { highlights: [], questions: [], offer: null };
 
 /** The columns a page's ticks and links are read from (Q9-a). */
 type ReachDbRow = {
@@ -48,17 +77,20 @@ export const EMPTY_PAGE: PageRow = {
   ownFacilities: [],
   look: "clean",
   colour: "orange",
-  parts: ["about", "memberships", "facilities", "hours"],
+  parts: ["about", "highlights", "memberships", "facilities", "faq", "hours"],
   reach: { address: false, phone: false, whatsapp: false, email: false },
   links: { instagram: null, facebook: null, tiktok: null, youtube: null, website: null },
+  words: NO_WORDS,
 };
 
 /** The gym's page, or null when it has never been saved. */
 export async function pageFor(sql: SqlOrTx, gymId: string): Promise<PageRow | null> {
   const rows = await sql<
-    ({ shown: boolean; headline: string; about: string; facilities: string[]; own_facilities: string[]; look: string; colour: string; parts: string[] } & ReachDbRow)[]
+    ({ shown: boolean; headline: string; about: string; facilities: string[]; own_facilities: string[]; look: string; colour: string; parts: string[] } & ReachDbRow &
+      WordsDbRow)[]
   >`SELECT shown, headline, about, facilities, own_facilities, look, colour, parts,
-           show_address, show_phone, phone_whatsapp, show_email, instagram, facebook, tiktok, youtube, website
+           show_address, show_phone, phone_whatsapp, show_email, instagram, facebook, tiktok, youtube, website,
+           highlights, questions, offer_title, offer_line, offer_ends::text AS offer_ends
     FROM gym_pages WHERE gym_id = ${gymId}`;
   const row = rows[0];
   return row === undefined
@@ -74,18 +106,23 @@ export async function pageFor(sql: SqlOrTx, gymId: string): Promise<PageRow | nu
         parts: row.parts,
         reach: reachOf(row),
         links: linksOf(row),
+        words: wordsOf(row),
       };
 }
 
 /** What Save writes: a headline, look, colour, list of parts, set of ticks or set of links of null stays as it is (a new
- *  page's: the column's own). */
-export type PageWrite = Omit<PageRow, "headline" | "look" | "colour" | "parts" | "reach" | "links"> & {
+ *  page's: the column's own); so do the highlights and questions of null, and an offer of null (`{ set: null }` takes it
+ *  away). */
+export type PageWrite = Omit<PageRow, "headline" | "look" | "colour" | "parts" | "reach" | "links" | "words"> & {
   headline: string | null;
   look: string | null;
   colour: string | null;
   parts: string[] | null;
   reach: GymPageReach | null;
   links: GymPageLinks | null;
+  highlights: GymPageHighlight[] | null;
+  questions: GymPageQuestion[] | null;
+  offer: { set: GymPageOffer | null } | null;
 };
 
 export interface WrittenPage {
@@ -95,20 +132,27 @@ export interface WrittenPage {
   parts: string[];
   reach: GymPageReach;
   links: GymPageLinks;
+  words: OwnWordsRow;
 }
 
-/** Writes the page and answers its headline, look, colour, parts, ticks and links as they now are. */
+/** Writes the page and answers its headline, look, colour, parts, ticks, links and own words as they now are. */
 export async function writePage(tx: TransactionSql, gymId: string, page: PageWrite, at: Date): Promise<WrittenPage> {
   const r = page.reach;
   const l = page.links;
-  const rows = await tx<({ headline: string; look: string; colour: string; parts: string[] } & ReachDbRow)[]>`
+  const highlights = page.highlights === null ? null : tx.json(page.highlights);
+  const questions = page.questions === null ? null : tx.json(page.questions);
+  const offer = page.offer?.set ?? null;
+  const rows = await tx<({ headline: string; look: string; colour: string; parts: string[] } & ReachDbRow & WordsDbRow)[]>`
     INSERT INTO gym_pages (gym_id, shown, headline, about, facilities, own_facilities, look, colour, parts,
-                           show_address, show_phone, phone_whatsapp, show_email, instagram, facebook, tiktok, youtube, website, updated_at)
+                           show_address, show_phone, phone_whatsapp, show_email, instagram, facebook, tiktok, youtube, website,
+                           highlights, questions, offer_title, offer_line, offer_ends, updated_at)
     VALUES (${gymId}, ${page.shown}, COALESCE(${page.headline}::text, ''), ${page.about}, ${page.facilities}::text[], ${page.ownFacilities}::text[],
             COALESCE(${page.look}::text, 'clean'), COALESCE(${page.colour}::text, 'orange'),
-            COALESCE(${page.parts}::text[], '{about,memberships,facilities,hours}'::text[]),
+            COALESCE(${page.parts}::text[], '{about,highlights,memberships,facilities,faq,hours}'::text[]),
             ${r?.address ?? false}, ${r?.phone ?? false}, ${r?.whatsapp ?? false}, ${r?.email ?? false},
-            ${l?.instagram ?? null}, ${l?.facebook ?? null}, ${l?.tiktok ?? null}, ${l?.youtube ?? null}, ${l?.website ?? null}, ${at})
+            ${l?.instagram ?? null}, ${l?.facebook ?? null}, ${l?.tiktok ?? null}, ${l?.youtube ?? null}, ${l?.website ?? null},
+            COALESCE(${highlights}::jsonb, '[]'::jsonb), COALESCE(${questions}::jsonb, '[]'::jsonb),
+            ${offer?.title ?? null}, ${offer?.line ?? ""}, ${offer?.ends ?? null}::date, ${at})
     ON CONFLICT (gym_id) DO UPDATE
     SET shown = EXCLUDED.shown, about = EXCLUDED.about, facilities = EXCLUDED.facilities,
         own_facilities = EXCLUDED.own_facilities, headline = COALESCE(${page.headline}::text, gym_pages.headline),
@@ -123,11 +167,17 @@ export async function writePage(tx: TransactionSql, gymId: string, page: PageWri
         tiktok = CASE WHEN ${l !== null} THEN EXCLUDED.tiktok ELSE gym_pages.tiktok END,
         youtube = CASE WHEN ${l !== null} THEN EXCLUDED.youtube ELSE gym_pages.youtube END,
         website = CASE WHEN ${l !== null} THEN EXCLUDED.website ELSE gym_pages.website END,
+        highlights = COALESCE(${highlights}::jsonb, gym_pages.highlights),
+        questions = COALESCE(${questions}::jsonb, gym_pages.questions),
+        offer_title = CASE WHEN ${page.offer !== null} THEN EXCLUDED.offer_title ELSE gym_pages.offer_title END,
+        offer_line = CASE WHEN ${page.offer !== null} THEN EXCLUDED.offer_line ELSE gym_pages.offer_line END,
+        offer_ends = CASE WHEN ${page.offer !== null} THEN EXCLUDED.offer_ends ELSE gym_pages.offer_ends END,
         updated_at = EXCLUDED.updated_at
-    RETURNING headline, look, colour, parts, show_address, show_phone, phone_whatsapp, show_email, instagram, facebook, tiktok, youtube, website`;
+    RETURNING headline, look, colour, parts, show_address, show_phone, phone_whatsapp, show_email, instagram, facebook, tiktok, youtube, website,
+              highlights, questions, offer_title, offer_line, offer_ends::text AS offer_ends`;
   const row = rows[0];
   if (row === undefined) throw new Error("gym_pages: the write answered no row");
-  return { headline: row.headline, look: row.look, colour: row.colour, parts: row.parts, reach: reachOf(row), links: linksOf(row) };
+  return { headline: row.headline, look: row.look, colour: row.colour, parts: row.parts, reach: reachOf(row), links: linksOf(row), words: wordsOf(row) };
 }
 
 /** The business's address, phone and email as Settings keeps them (Q9-a). */
@@ -161,10 +211,20 @@ export interface PhotoRow {
   width: number;
   height: number;
   uploadKey: string;
-  place: GymPagePhotoPlace;
+  /** Its place, or the id of the business's own section it is in (Q10). */
+  place: GymPagePhotoSpot;
 }
 
-type PhotoDbRow = { id: string; storage_key: string; content_type: string; width: number; height: number; upload_key: string; place: string };
+type PhotoDbRow = {
+  id: string;
+  storage_key: string;
+  content_type: string;
+  width: number;
+  height: number;
+  upload_key: string;
+  place: string;
+  section_id: string | null;
+};
 const photoRow = (r: PhotoDbRow): PhotoRow => ({
   id: r.id,
   storageKey: r.storage_key,
@@ -172,14 +232,18 @@ const photoRow = (r: PhotoDbRow): PhotoRow => ({
   width: r.width,
   height: r.height,
   uploadKey: r.upload_key,
-  // The column's own check holds it to the list.
-  place: gymPagePhotoPlaceSchema.parse(r.place),
+  // The column's own check holds it to the list, and a section's photo ('own') to its section.
+  place: r.section_id ?? gymPagePhotoPlaceSchema.parse(r.place),
 });
+
+/** A place or section as the photo's two columns keep it: a section's photo is in the place 'own', with its section. */
+const columnsOf = (spot: GymPagePhotoSpot): { place: string; sectionId: string | null } =>
+  isPhotoPlace(spot) ? { place: spot, sectionId: null } : { place: "own", sectionId: spot };
 
 /** A gym's photos in the page's order. */
 export async function photosFor(sql: SqlOrTx, gymId: string): Promise<PhotoRow[]> {
   const rows = await sql<PhotoDbRow[]>`
-    SELECT id, storage_key, content_type, width, height, upload_key, place
+    SELECT id, storage_key, content_type, width, height, upload_key, place, section_id
     FROM gym_page_photos WHERE gym_id = ${gymId}
     ORDER BY position`;
   return rows.map(photoRow);
@@ -188,7 +252,7 @@ export async function photosFor(sql: SqlOrTx, gymId: string): Promise<PhotoRow[]
 /** One of this gym's photos, or null — never another gym's. */
 export async function photoOf(sql: SqlOrTx, gymId: string, photoId: string): Promise<PhotoRow | null> {
   const rows = await sql<PhotoDbRow[]>`
-    SELECT id, storage_key, content_type, width, height, upload_key, place
+    SELECT id, storage_key, content_type, width, height, upload_key, place, section_id
     FROM gym_page_photos WHERE gym_id = ${gymId} AND id = ${photoId}`;
   const r = rows[0];
   return r === undefined ? null : photoRow(r);
@@ -197,7 +261,7 @@ export async function photoOf(sql: SqlOrTx, gymId: string, photoId: string): Pro
 /** The photo this gym already keeps under the browser's key, or null. */
 export async function photoByUploadKey(sql: SqlOrTx, gymId: string, uploadKey: string): Promise<PhotoRow | null> {
   const rows = await sql<PhotoDbRow[]>`
-    SELECT id, storage_key, content_type, width, height, upload_key, place
+    SELECT id, storage_key, content_type, width, height, upload_key, place, section_id
     FROM gym_page_photos WHERE gym_id = ${gymId} AND upload_key = ${uploadKey}`;
   const r = rows[0];
   return r === undefined ? null : photoRow(r);
@@ -215,15 +279,16 @@ export async function insertPhoto(
     height: number;
     position: number;
     uploadKey: string;
-    place: GymPagePhotoPlace;
+    place: GymPagePhotoSpot;
   },
   addedBy: string,
   at: Date,
 ): Promise<void> {
+  const { place, sectionId } = columnsOf(photo.place);
   await tx`
-    INSERT INTO gym_page_photos (id, gym_id, storage_key, content_type, byte_size, width, height, position, upload_key, place, added_by, created_at)
+    INSERT INTO gym_page_photos (id, gym_id, storage_key, content_type, byte_size, width, height, position, upload_key, place, section_id, added_by, created_at)
     VALUES (${photo.id}, ${gymId}, ${photo.storageKey}, ${photo.contentType}, ${photo.byteSize},
-            ${photo.width}, ${photo.height}, ${photo.position}, ${photo.uploadKey}, ${photo.place}, ${addedBy}, ${at})`;
+            ${photo.width}, ${photo.height}, ${photo.position}, ${photo.uploadKey}, ${place}, ${sectionId}, ${addedBy}, ${at})`;
 }
 
 /** Deletes one of this gym's photos; its store key, or null when it had none. */
@@ -236,16 +301,61 @@ export async function deletePhoto(tx: TransactionSql, gymId: string, photoId: st
 /** Numbers this gym's photos 0, 1, 2… in the order given, which is every photo it has, each in the place given. The
  *  position rule is checked at commit, so two photos can swap places; the top's photo moves in last, after the one it
  *  replaces has moved out, since that rule is checked at once. */
-export async function setPhotoOrder(tx: TransactionSql, gymId: string, photos: readonly { id: string; place: GymPagePhotoPlace }[]): Promise<void> {
+export async function setPhotoOrder(tx: TransactionSql, gymId: string, photos: readonly { id: string; place: GymPagePhotoSpot }[]): Promise<void> {
   const ids = photos.map((p) => p.id);
-  const places = photos.map((p) => p.place);
+  const columns = photos.map((p) => columnsOf(p.place));
+  const places = columns.map((c) => c.place);
+  // A section's id as text, '' for none (an array of uuids with gaps in it is sent as text).
+  const sections = columns.map((c) => c.sectionId ?? "");
   const positions = photos.map((_, i) => i);
   for (const toMain of [false, true]) {
     await tx`
-      UPDATE gym_page_photos p SET position = o.position, place = o.place
-      FROM unnest(${ids}::uuid[], ${places}::text[], ${positions}::int[]) AS o(id, place, position)
+      UPDATE gym_page_photos p SET position = o.position, place = o.place, section_id = NULLIF(o.section, '')::uuid
+      FROM unnest(${ids}::uuid[], ${places}::text[], ${sections}::text[], ${positions}::int[]) AS o(id, place, section, position)
       WHERE p.gym_id = ${gymId} AND p.id = o.id AND (o.place = 'main') = ${toMain}`;
   }
+}
+
+// ── SECTIONS OF THE BUSINESS'S OWN (Q10) ──
+
+/** The business's own sections, oldest first; the page's list of parts says which are shown, and where. */
+export async function sectionsFor(sql: SqlOrTx, gymId: string): Promise<GymPageSection[]> {
+  const rows = await sql<GymPageSection[]>`
+    SELECT id, title, words FROM gym_page_sections WHERE gym_id = ${gymId} ORDER BY created_at, id`;
+  return rows.map((r) => ({ id: r.id, title: r.title, words: r.words }));
+}
+
+/** Writes these sections of this business, new ones in the order given, and answers how many were written: one whose id
+ *  is already another business's is never touched, and not counted. */
+export async function writeSections(tx: TransactionSql, gymId: string, sections: readonly GymPageSection[], at: Date): Promise<number> {
+  if (sections.length === 0) return 0;
+  const rows = await tx<{ id: string }[]>`
+    INSERT INTO gym_page_sections (id, gym_id, title, words, created_at, updated_at)
+    SELECT s.id, ${gymId}, s.title, s.words, ${at}::timestamptz + s.n * interval '1 microsecond', ${at}
+    FROM unnest(${sections.map((one) => one.id)}::uuid[], ${sections.map((one) => one.title)}::text[], ${sections.map((one) => one.words)}::text[])
+      WITH ORDINALITY AS s(id, title, words, n)
+    ORDER BY s.n
+    ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, words = EXCLUDED.words, updated_at = EXCLUDED.updated_at
+      WHERE gym_page_sections.gym_id = EXCLUDED.gym_id
+    RETURNING id`;
+  return rows.length;
+}
+
+/** Of these ids, the ones that are this business's sections. */
+export async function ownSectionIds(tx: TransactionSql, gymId: string, ids: readonly string[]): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const rows = await tx<{ id: string }[]>`SELECT id FROM gym_page_sections WHERE gym_id = ${gymId} AND id = ANY(${[...ids]}::uuid[])`;
+  return rows.map((r) => r.id);
+}
+
+/** Deletes these sections of this business with their photos, and answers the photos' store keys, for their files to go
+ *  after the commit. */
+export async function deleteSections(tx: TransactionSql, gymId: string, ids: readonly string[]): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const photos = await tx<{ storage_key: string }[]>`
+    DELETE FROM gym_page_photos WHERE gym_id = ${gymId} AND section_id = ANY(${[...ids]}::uuid[]) RETURNING storage_key`;
+  await tx`DELETE FROM gym_page_sections WHERE gym_id = ${gymId} AND id = ANY(${[...ids]}::uuid[])`;
+  return photos.map((r) => r.storage_key);
 }
 
 export interface ShownPageRow extends PageRow {
@@ -282,12 +392,14 @@ export async function shownPageBySlug(sql: SqlOrTx, slug: string): Promise<Shown
       postal_address: string | null;
       contact_phone: string | null;
       contact_email: string | null;
-    } & ReachDbRow)[]
+    } & ReachDbRow &
+      WordsDbRow)[]
   >`
     SELECT g.id AS gym_id, g.name, g.city, g.org_type, g.country, g.timezone,
            p.headline, p.about, p.facilities, p.own_facilities, g.logo_key, p.look, p.colour, p.parts,
            g.postal_address, g.contact_phone, g.contact_email,
-           p.show_address, p.show_phone, p.phone_whatsapp, p.show_email, p.instagram, p.facebook, p.tiktok, p.youtube, p.website
+           p.show_address, p.show_phone, p.phone_whatsapp, p.show_email, p.instagram, p.facebook, p.tiktok, p.youtube, p.website,
+           p.highlights, p.questions, p.offer_title, p.offer_line, p.offer_ends::text AS offer_ends
     FROM gyms g
     JOIN gym_pages p ON p.gym_id = g.id
     WHERE g.slug = ${slug} AND p.shown AND g.status = 'active'`;
@@ -311,6 +423,7 @@ export async function shownPageBySlug(sql: SqlOrTx, slug: string): Promise<Shown
     parts: row.parts,
     reach: reachOf(row),
     links: linksOf(row),
+    words: wordsOf(row),
     contact: { address: row.postal_address, phone: row.contact_phone, email: row.contact_email },
   };
 }

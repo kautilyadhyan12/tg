@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
-import { orgService, errorStatus, errorText, gymLogoUrl, gymPhotoUrl } from '../../api/orgsApi';
+import { useEffect, useReducer, useRef, useState } from 'react';
+import { orgService, errorCode, errorStatus, errorText, gymLogoUrl, gymPhotoUrl } from '../../api/orgsApi';
 import { pickProblem, preparePagePhoto } from './gymPagePhotos';
 import { logoProblem, prepareLogo, smallLogoLine } from './gymPageLogo';
-import { GYM_PAGE_PHOTO_PLACE_WORDS } from '@app/shared';
+import { GYM_PAGE_PHOTO_PLACE_WORDS, SECTION_WORDS } from '@app/shared';
+import { gymToday } from './hoursView';
 import {
   addPhotos,
   arranged,
@@ -16,8 +17,9 @@ import {
   pageDraft,
   pageRequest,
   photoPlan,
+  rebaseSections,
   photosChanged,
-  reachProblems,
+  draftProblems,
   unsentPhotos,
 } from './gymPageView';
 
@@ -31,8 +33,9 @@ export function doneLine(was, now) {
   return now ? 'Saved. Your website is live.' : 'Saved. Your website is not published yet.';
 }
 
-/** `start(page)` is the draft the page opens with (the first steps' own, for a page never saved). */
-export function useGymPageDraft(gymId, start = pageDraft) {
+/** `timezone` is the business's own, for the special offer's last day (Q9-b). `start(page)` is the draft the page opens with
+ *  (the first steps' own, for a page never saved). */
+export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
   const startRef = useRef(start);
   useEffect(() => {
     startRef.current = start;
@@ -41,6 +44,8 @@ export function useGymPageDraft(gymId, start = pageDraft) {
   const [draft, setDraft] = useState(pageDraft(null));
   const [loadError, setLoadError] = useState(null);
   const [error, setError] = useState(null);
+  /** Draws the page again: Save, finding a day has turned since it was last drawn, has the bar name the box to put right. */
+  const [, redraw] = useReducer((n) => n + 1, 0);
   const [done, setDone] = useState(null);
   const [busy, setBusy] = useState(false);
   /** Photos being made ready, and why some could not be added. */
@@ -69,8 +74,10 @@ export function useGymPageDraft(gymId, start = pageDraft) {
   }, [gymId]);
 
   const changed = page !== null && pageChanged(draft, page);
-  /** A link or detail that cannot be saved as typed, each said under its own box (Q9-a): Save waits until none is left. */
-  const problems = reachProblems(draft);
+  /** A link, detail or word that cannot be saved as typed, each said under its own box (Q9-a, Q9-b): Save waits until none is
+   *  left. */
+  const today = gymToday(timezone);
+  const problems = page === null ? {} : draftProblems(draft, page, today);
   const blocked = Object.keys(problems).length > 0;
   const edit = (next) => {
     setDone(null);
@@ -82,7 +89,7 @@ export function useGymPageDraft(gymId, start = pageDraft) {
    *  until Save. */
   const photos = draft.photos.map((photo) => {
     const same = draft.photos.filter((p) => p.place === photo.place);
-    const where = GYM_PAGE_PHOTO_PLACE_WORDS[photo.place] ?? '';
+    const where = GYM_PAGE_PHOTO_PLACE_WORDS[photo.place] ?? draft.sections.find((one) => one.id === photo.place)?.title ?? '';
     return {
       key: photo.key,
       place: photo.place,
@@ -133,7 +140,7 @@ export function useGymPageDraft(gymId, start = pageDraft) {
     const added = addPhotos(base, prepared, place);
     for (const unused of prepared.slice(prepared.length - added.left)) URL.revokeObjectURL?.(unused.preview);
     edit(added.draft);
-    setPhotoProblem(pickProblem({ unreadable, tooBig, left: added.left, place }));
+    setPhotoProblem(pickProblem({ unreadable, tooBig, left: added.left, place, section: draft.sections.find((one) => one.id === place)?.title ?? null }));
   };
 
   /** Save: the words, ticks, look and parts, then the photos removed, moved, added and ordered, then the logo. A photo
@@ -144,7 +151,13 @@ export function useGymPageDraft(gymId, start = pageDraft) {
   const save = (shown = draft.shown) => saveDraft({ ...draft, shown });
   /** `draft` here is what is saved: the draft, switched as Save, Publish or Take offline asked. */
   const saveDraft = async (draft) => {
-    if (busy || page === null || !pageChanged(draft, page) || Object.keys(reachProblems(draft)).length > 0) return;
+    if (busy || page === null || !pageChanged(draft, page)) return;
+    // Read on the business's day as it is now: an offer whose last day passed at midnight, after the page was last drawn,
+    // holds Save, and the bar says which box (the page drawn again).
+    if (Object.keys(draftProblems(draft, page, gymToday(timezone))).length > 0) {
+      redraw();
+      return;
+    }
     setBusy(true);
     setError(null);
     let fresh = page;
@@ -191,9 +204,12 @@ export function useGymPageDraft(gymId, start = pageDraft) {
         setPage(fresh);
         // A detail Settings refused stays as typed, under its box, to be put right.
         const contact = contactPatch(draft, fresh) === null ? pageDraft(fresh).contact : draft.contact;
-        setDraft({ ...kept, contact, photos: [...pageDraft(fresh).photos, ...unsent], logo: keptLogo(draft, fresh) });
+        // The sections merged with any change made in another window, so pressing Save again does only what this one did.
+        setDraft(rebaseSections({ ...kept, contact, photos: [...pageDraft(fresh).photos, ...unsent], logo: keptLogo(draft, fresh) }, page, fresh));
       } catch {
-        // The page could not be read again: the draft stays as it was, and Save tries all of it.
+        // The page could not be read again: the draft stays as it was, and Save tries all of it. A refusal over the sections
+        // cannot say they now show the other window's changes: it says how to see them.
+        if (errorCode(err) === 'sections_changed') setError(SECTION_WORDS.changed_unread);
       }
     } finally {
       setBusy(false);
@@ -221,6 +237,7 @@ export function useGymPageDraft(gymId, start = pageDraft) {
     changed,
     problems,
     blocked,
+    today,
     photos,
     logoSrc,
     smallLogo: smallLogoLine(logoSize),

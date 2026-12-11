@@ -256,8 +256,9 @@ describe('the page', () => {
   it('shows the gym, its facilities and hours, and never asks anyone to sign in', async () => {
     draw();
     await screen.findByRole('heading', { name: 'Canal Street Gym' });
-    expect(screen.getByText('Leeds')).toBeTruthy();
-    expect(screen.getByText('Open 24 hours')).toBeTruthy();
+    const top = document.getElementById('pg-top');
+    expect(within(top).getByText('Leeds')).toBeTruthy();
+    expect(within(top).getByText('Open 24 hours')).toBeTruthy();
     expect(screen.getByText('Friendly gym by the canal.')).toBeTruthy();
     for (const line of ['Free weights', 'Showers', 'Boxing ring']) expect(screen.getByText(line)).toBeTruthy();
     expect(screen.queryByText(/sign in/i)).toBeNull();
@@ -553,13 +554,98 @@ describe('the look and colour the business picked (Q3)', () => {
     ]);
   });
 
-  it("the foot of the page says the business's name, its town and today's hours", async () => {
+  // Kd, 2026-12-11, at Q10's click-through: "not looking good not professional footer". The foot is a business website's:
+  // the business, its quick links, how to reach it and where it is online, each only where it has something, and the
+  // copyright and Back to top along the bottom.
+  it("the foot of the page says the business's name, its town and today's hours, its parts, and Back to top", async () => {
     draw();
     await screen.findByRole('heading', { level: 1, name: 'Canal Street Gym' });
     const foot = screen.getByRole('contentinfo');
-    expect(foot.textContent).toContain('Canal Street Gym');
-    expect(within(foot).getByText('Leeds · Open 24 hours')).toBeTruthy();
+    expect(within(foot).getByText('Canal Street Gym')).toBeTruthy();
+    expect(within(foot).getByText('Leeds')).toBeTruthy();
+    expect(within(foot).getByText('Open 24 hours')).toBeTruthy();
+    expect(within(foot).getByText(`© ${new Date().getFullYear()} Canal Street Gym`)).toBeTruthy();
     expect(within(foot).getByRole('link', { name: 'Back to top' }).getAttribute('href')).toBe('#pg-top');
+    // Nothing ticked to show and no links: no Contact and no Find us online.
+    expect(within(foot).queryByText('Contact')).toBeNull();
+    expect(within(foot).queryByText('Find us online')).toBeNull();
+    const quick = within(foot).getByRole('navigation', { name: 'Canal Street Gym quick links' });
+    expect(within(quick).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['About us', '#pg-about'],
+      ['Facilities', '#pg-facilities'],
+      // Opening hours of 24 hours with no week are said at the top, not drawn as a part: not listed.
+      ['Get in touch', '#pg-contact'],
+    ]);
+  });
+
+  // Kd, 2026-12-11, at Q10's click-through: "get in touch box seems long out of context shape". Get in touch is as wide as
+  // every other part, its details beside its form on a wide page; the week's hours are a part of their own above it.
+  it('Get in touch is a part of its own, under Opening hours, says what to do, and an email address breaks only after its @', async () => {
+    api.getPublicGymPage.mockResolvedValue({
+      data: {
+        page: {
+          ...PAGE,
+          parts: ['about', 'hours'],
+          hours: { ...PAGE.hours, mode: 'scheduled' },
+          reach: { address: null, phone: null, whatsapp: null, email: 'desk@canalstreet.co.uk' },
+        },
+      },
+    });
+    draw();
+    await screen.findByRole('heading', { name: 'Get in touch' });
+    const contact = document.getElementById('pg-contact');
+    const week = document.getElementById('pg-hours');
+    expect(week).not.toBeNull();
+    expect(contact.parentElement.tagName).toBe('MAIN');
+    expect(week.parentElement).toBe(contact.parentElement);
+    expect(week.nextElementSibling).toBe(contact);
+    expect(within(contact).getByText('Have a question? Send a message and Canal Street Gym will get back to you.')).toBeTruthy();
+    const email = within(contact).getByLabelText('Email desk@canalstreet.co.uk');
+    expect(email.textContent).toContain('desk@canalstreet.co.uk');
+    const words = email.querySelector('.pg-reach-text');
+    expect(words.firstChild.textContent).toBe('desk@');
+    expect(words.querySelector('wbr')).not.toBeNull();
+    // Kd: 'now it is way too much big'. The four short fields two to a row where there is room, a shorter message box, and
+    // the robot check's box only for those who must tap it, as at sign-in.
+    const row = within(contact).getByLabelText('Name').closest('.grid');
+    expect(['Email', 'Phone', 'How did you hear about us?'].map((name) => row.contains(within(contact).getByLabelText(name)))).toEqual([true, true, true]);
+    expect(within(contact).getByLabelText('Message (optional)').getAttribute('rows')).toBe('3');
+    await waitFor(() => expect(turnstile.render).toHaveBeenCalled());
+    expect(turnstile.render.mock.calls[0][1]).toMatchObject({ appearance: 'interaction-only' });
+  });
+
+  it('the foot names only the parts the page draws, a section of its own by its title, and the same details as Get in touch', async () => {
+    const KIDS = '11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const HIDDEN = '22222222-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const NO_LINKS = { instagram: null, facebook: null, tiktok: null, youtube: null, website: null };
+    api.getPublicGymPage.mockResolvedValue({
+      data: {
+        page: {
+          ...PAGE,
+          parts: ['about', KIDS, 'hours'],
+          sections: [
+            { id: KIDS, title: 'Kids classes', words: 'Saturdays.' },
+            { id: HIDDEN, title: 'Hidden one', words: 'Not for visitors.' },
+          ],
+          reach: { address: '1 Canal St, Leeds LS1 4AB', phone: null, whatsapp: null, email: 'desk@canalstreet.co.uk' },
+          links: { ...NO_LINKS, instagram: 'https://www.instagram.com/canalstreetgym/' },
+        },
+      },
+    });
+    draw();
+    const foot = await screen.findByRole('contentinfo');
+    await within(foot).findByText('Kids classes');
+    const quick = within(foot).getByRole('navigation', { name: 'Canal Street Gym quick links' });
+    expect(within(quick).getAllByRole('link').map((a) => a.textContent)).toEqual(['About us', 'Kids classes', 'Get in touch']);
+    expect(foot.textContent).not.toContain('Hidden one');
+    expect(foot.textContent).not.toContain('Facilities');
+    const reach = (name) => within(screen.getByRole('list', { name })).getAllByRole('link').map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')]);
+    expect(reach('Contact Canal Street Gym')).toEqual(reach('How to reach Canal Street Gym'));
+    expect(reach('Contact Canal Street Gym')).toEqual([
+      ['Get directions to 1 Canal St, Leeds LS1 4AB', 'https://www.google.com/maps/search/?api=1&query=1%20Canal%20St%2C%20Leeds%20LS1%204AB'],
+      ['Email desk@canalstreet.co.uk', 'mailto:desk@canalstreet.co.uk'],
+    ]);
+    expect(within(foot).getByText('Find us online')).toBeTruthy();
   });
 });
 
@@ -677,5 +763,208 @@ describe('photos, each in its own part (20c-iv-b; Q3)', () => {
     draw('/gyms/canal-street-gym?embed=1');
     await screen.findByRole('heading', { name: 'Get in touch with Canal Street Gym' });
     expect(screen.queryAllByRole('img')).toHaveLength(0);
+  });
+});
+
+// The business's own words (Q9-b). The server sends the offer only through its last day and the parts only when shown
+// (apps/api/test/gymPage.words.routes.test.ts); the page draws what it is sent, in the business's order, and nothing for a
+// hidden part whatever arrives.
+describe('Why choose us, the special offer and the questions (Q9-b)', () => {
+  const WORDS = {
+    highlights: [
+      { title: 'Strength equipment', line: 'Free weights, racks and resistance machines' },
+      { title: 'Open late', line: '' },
+    ],
+    questions: [
+      { question: 'Can I visit before joining?', answer: 'Yes. Ask at the front desk for a free tour.' },
+      { question: 'Is there parking?', answer: 'Free parking behind the gym.\n\nIt is lit at night.' },
+    ],
+    offer: { title: 'No joining fee in January', line: 'Join before the end of the month.', ends: '2027-01-31' },
+  };
+  const ids = () => [...document.querySelectorAll('section[id^="pg-"]')].map((s) => s.id);
+
+  it('draws each part in the business’s order, the offer at the very top over the logo and the menu, and names them in the menu', async () => {
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, ...WORDS, parts: ['faq', 'about', 'highlights', 'facilities', 'hours'] } } });
+    draw();
+    await screen.findByRole('heading', { name: 'Why choose us' });
+    expect(ids()).toEqual(['pg-offer', 'pg-faq', 'pg-about', 'pg-highlights', 'pg-facilities', 'pg-contact']);
+    const offer = screen.getByRole('region', { name: 'Special offer' });
+    expect(within(offer).getByText('No joining fee in January')).toBeTruthy();
+    expect(within(offer).getByText('Join before the end of the month.')).toBeTruthy();
+    // In the visitor's own way of writing dates: 31 January or January 31.
+    expect(within(offer).getByText(/^Ends (31 January|January 31)/)).toBeTruthy();
+    const menu = screen.getByRole('navigation', { name: 'Canal Street Gym menu' });
+    // Kd, at the click-through: the offer above the logo and the menu's buttons, never under them.
+    expect(offer.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.querySelector('.pg-in').firstElementChild).toBe(offer);
+    expect(within(menu).getAllByRole('link').map((a) => a.textContent)).toEqual(['Canal Street Gym', 'FAQ', 'About us', 'Why choose us', 'Facilities', 'Get in touch']);
+    // A highlight with no line is its title alone.
+    const highlights = document.getElementById('pg-highlights');
+    expect(within(highlights).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Strength equipmentFree weights, racks and resistance machines', 'Open late']);
+  });
+
+  // Kd, at the click-through: "nothing happens when cliking in the offer". The whole band is one press, to where the menu's
+  // own button goes, with that button's words at its end.
+  it.each([
+    ['a membership to join: Join, to the memberships', [GOLD], 'Join', '#pg-memberships'],
+    ['only a free trial: Book a trial, to the memberships', [{ ...GOLD, ask: 'trial', free: true }], 'Book a trial', '#pg-memberships'],
+    // The menu's own button is Get in touch just under the band: the band's says what it is for.
+    ['no membership shown: Ask about this offer, to the form', [], 'Ask about this offer', '#pg-contact'],
+  ])('pressing the offer: %s', async (_name, memberships, words, href) => {
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, ...WORDS, memberships } } });
+    draw();
+    const offer = await screen.findByRole('region', { name: 'Special offer' });
+    const link = within(offer).getByRole('link');
+    expect(link.getAttribute('href')).toBe(href);
+    expect(link.textContent).toContain('No joining fee in January');
+    expect(link.textContent.trim().endsWith(words)).toBe(true);
+    const target = document.querySelector(href);
+    target.scrollIntoView = vi.fn();
+    fireEvent.click(link);
+    expect(target.scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  // A tab left open past the offer's last day: coming back to it reads the page again, at most once a minute.
+  it('a tab the visitor comes back to reads the page again: an offer the server no longer sends comes off', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-31T22:00:00Z') });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+    try {
+      api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, ...WORDS } } });
+      draw();
+      await screen.findByRole('region', { name: 'Special offer' });
+      api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, ...WORDS, offer: null } } });
+      // Back within the minute: not read again.
+      vi.setSystemTime(new Date('2027-01-31T22:00:30Z'));
+      act(() => document.dispatchEvent(new Event('visibilitychange')));
+      expect(api.getPublicGymPage).toHaveBeenCalledTimes(1);
+      // Back the next morning: read again, and the offer is gone; the rest of the page stays.
+      vi.setSystemTime(new Date('2027-02-01T08:00:00Z'));
+      act(() => document.dispatchEvent(new Event('visibilitychange')));
+      await waitFor(() => expect(screen.queryByRole('region', { name: 'Special offer' })).toBeNull());
+      expect(api.getPublicGymPage).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole('heading', { level: 1, name: 'Canal Street Gym' })).toBeTruthy();
+      // Not read (the visitor offline): the page stays as it was.
+      api.getPublicGymPage.mockRejectedValue(new Error('offline'));
+      vi.setSystemTime(new Date('2027-02-01T09:00:00Z'));
+      act(() => document.dispatchEvent(new Event('visibilitychange')));
+      await waitFor(() => expect(api.getPublicGymPage).toHaveBeenCalledTimes(3));
+      expect(screen.getByRole('heading', { level: 1, name: 'Canal Street Gym' })).toBeTruthy();
+    } finally {
+      // The page's own answer again, from Document.
+      delete document.visibilityState;
+      vi.useRealTimers();
+    }
+  });
+
+  // Kd, at the click-through: "there are way too many get in touch multiple time". In sight at the top it is once: with no
+  // membership it is the menu's own button and the top has none; with one, the top's own gives way where the menu names its
+  // parts (gymPage.css, measured in the browser).
+  it('says Get in touch once at the top: the menu’s button, or the top’s second button where the menu does not name it', async () => {
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [] } } });
+    draw();
+    const menu = await screen.findByRole('navigation', { name: 'Canal Street Gym menu' });
+    expect(within(menu).getAllByRole('link', { name: 'Get in touch' })).toHaveLength(1);
+    const top = document.getElementById('pg-top');
+    expect(within(top).queryByRole('link', { name: 'Get in touch' })).toBeNull();
+    cleanup();
+
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [GOLD] } } });
+    draw();
+    await screen.findByRole('navigation', { name: 'Canal Street Gym menu' });
+    const withLines = document.getElementById('pg-top');
+    expect(within(withLines).getByRole('link', { name: 'See memberships' })).toBeTruthy();
+    expect(within(withLines).getByRole('link', { name: 'Get in touch' }).classList.contains('pg-top-touch')).toBe(true);
+  });
+
+  it('each question opens to its answer, its lines kept', async () => {
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, ...WORDS } } });
+    draw();
+    const faq = await screen.findByRole('heading', { name: 'FAQ' });
+    const section = faq.closest('section');
+    const parking = within(section).getByText('Is there parking?').closest('details');
+    expect(parking.open).toBe(false);
+    fireEvent.click(within(parking).getByText('Is there parking?'));
+    expect(parking.open).toBe(true);
+    expect(within(parking).getByText(/Free parking behind the gym\./).textContent).toBe('Free parking behind the gym.\n\nIt is lit at night.');
+  });
+
+  it('a hidden part is drawn nowhere, its words sent or not; no offer, no band', async () => {
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, ...WORDS, offer: null, parts: ['about', 'hours'] } } });
+    draw();
+    await screen.findByText('Friendly gym by the canal.');
+    expect(ids()).toEqual(['pg-about', 'pg-contact']);
+    for (const words of ['Why choose us', 'Strength equipment', 'FAQ', 'Can I visit before joining?', 'Special offer', 'No joining fee in January']) {
+      expect(screen.queryByText(words)).toBeNull();
+    }
+  });
+
+  it('a page sent before Q9-b, with none of the three, draws as it did', async () => {
+    draw();
+    await screen.findByText('Friendly gym by the canal.');
+    expect(ids()).toEqual(['pg-about', 'pg-facilities', 'pg-contact']);
+  });
+});
+
+describe('sections of the business’s own (Q10)', () => {
+  const KIDS = '11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const LADIES = '22222222-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const HIDDEN = '33333333-cccc-4ccc-8ccc-cccccccccccc';
+  const SECTIONS = [
+    { id: KIDS, title: 'Kids classes', words: 'Saturdays 9 till 11.\n\nAges 6 to 12.' },
+    { id: LADIES, title: 'Ladies hours', words: '' },
+    { id: HIDDEN, title: 'Hidden one', words: 'Not for visitors.' },
+  ];
+  const ids = () => [...document.querySelectorAll('section[id^="pg-"]')].map((s) => s.id);
+
+  it('the worst thing: a section is drawn only where the parts name it, with its own words and photos; one hidden is drawn nowhere, whatever else arrives', async () => {
+    // The server sends a hidden section to nobody; sent anyway, with a photo of it, it is still drawn nowhere.
+    const photos = placed([
+      [A, KIDS],
+      [B, HIDDEN],
+    ]);
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, parts: ['about', KIDS, 'facilities', LADIES], sections: SECTIONS, photos } } });
+    draw();
+    await screen.findByRole('heading', { level: 2, name: 'Kids classes' });
+    // Ladies hours has no words and no photo yet: not drawn, nor named in the menu.
+    expect(ids()).toEqual(['pg-about', `pg-${KIDS}`, 'pg-facilities', 'pg-contact']);
+    const kids = document.getElementById(`pg-${KIDS}`);
+    expect(within(kids).getByText(/^Saturdays 9 till 11\./).textContent).toBe('Saturdays 9 till 11.\n\nAges 6 to 12.');
+    expect(within(kids).getByRole('img', { name: 'Canal Street Gym, Kids classes photo 1 of 1' }).getAttribute('src')).toContain(A);
+    expect(within(kids).getByRole('list', { name: 'Kids classes photos' })).toBeTruthy();
+    expect(screen.queryByText(/Hidden one|Not for visitors|Ladies hours/)).toBeNull();
+    expect(screen.getAllByRole('img').map((img) => img.getAttribute('src')).some((src) => src.includes(B))).toBe(false);
+    const menu = screen.getByRole('navigation', { name: 'Canal Street Gym menu' });
+    expect(within(menu).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Canal Street Gym', '#pg-top'],
+      ['About us', '#pg-about'],
+      ['Kids classes', `#pg-${KIDS}`],
+      ['Facilities', '#pg-facilities'],
+      ['Get in touch', '#pg-contact'],
+    ]);
+    // A part the parts name that is not one of the business's sections is nothing.
+    cleanup();
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, parts: ['about', HIDDEN], sections: [] } } });
+    draw();
+    await screen.findByText('Friendly gym by the canal.');
+    expect(ids()).toEqual(['pg-about', 'pg-contact']);
+  });
+
+  it('the menu names the parts only where they fit: a long title of a section leaves the names out, on any screen', async () => {
+    const long = { id: KIDS, title: 'Saturday morning gymnastics for children', words: 'Ages 6 to 12.' };
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, parts: ['about', KIDS, 'facilities'], sections: [{ ...long, title: 'Kids classes' }] } } });
+    draw();
+    const menu = await screen.findByRole('navigation', { name: 'Canal Street Gym menu' });
+    expect(menu.querySelector('.pg-nav-links').dataset.fit).toBe('wide');
+    cleanup();
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, parts: ['about', KIDS, LADIES, 'facilities'], sections: [long, { id: LADIES, title: 'Ladies hours', words: 'Ten till twelve.' }] } } });
+    draw();
+    const longMenu = await screen.findByRole('navigation', { name: 'Canal Street Gym menu' });
+    expect(longMenu.querySelector('.pg-nav-links').dataset.fit).toBe('wider');
+    cleanup();
+    const more = [long, { id: LADIES, title: 'Women-only hours every weekday morning', words: 'Ten till twelve.' }];
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, parts: ['about', KIDS, LADIES, 'facilities'], sections: more } } });
+    draw();
+    const full = await screen.findByRole('navigation', { name: 'Canal Street Gym menu' });
+    expect(full.querySelector('.pg-nav-links').dataset.fit).toBe('none');
   });
 });

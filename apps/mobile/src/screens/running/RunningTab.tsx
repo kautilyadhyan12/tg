@@ -123,7 +123,7 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
     void readRunChoices();
   }, []);
   const canSpeak = useCanSpeak(focused && voiceOn);
-  // No voice code of this app's on this phone (an iPhone, until Stage 5 item 21): the row stays.
+  // No voice code of this app's on this phone (a copy built before it): the row stays, Coming soon.
   const noVoiceYet = runVoiceNative === null;
   const [problem, setProblem] = useState<StartProblem | null>(null);
   // Back from the phone's battery settings with the limit lifted (37l): said where the box was, until the next Start.

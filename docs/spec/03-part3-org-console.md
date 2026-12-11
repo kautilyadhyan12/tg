@@ -7171,7 +7171,8 @@ and act on them together, as the sign says.
 
 ### 16.10 Ready-made messages (ROADMAP Stage 2 item 28; `rulings/2026-12-08-28-ready-made-messages.md`)
 
-*(ADDED 2026-12-08 as a plan. Nothing here is built yet: 28a, 28b and 28c build it, each in a fresh terminal.)*
+*(ADDED 2026-12-08 as a plan. Nothing here is built yet: 28a, then 28b and 28c together as one job (joined 2026-12-11,
+`rulings/2026-12-11-web-jobs-joined.md`), build it, each in a fresh terminal.)*
 
 Kd asked how AI could save a business time. Most of what was offered was already built (At risk, the
 automatic messages, the lead follow-up emails, the weekly summary, the import), and what was left was the one
@@ -7317,6 +7318,10 @@ membership, the pass) is read against the phone's own words, and the phone's wor
 
 *(ADDED 2026-12-08 as a plan. Nothing here is built yet. Each of Q1 to Q8 is built in a fresh terminal, and its
 own plan settles what this section leaves open.)*
+
+*(Since 2026-12-11, `rulings/2026-12-11-web-jobs-joined.md`: fewer jobs, the same things built. Q5 is built in Q4's
+job, M11 in Q7's as its first step, Q12 in Q11's, and the ten styles (Q13) in four jobs. Each part below is still
+built whole, with its own worst thing as a first test.)*
 
 **Kd's idea.** Each business gets an attractive card with a QR code, to print and put up and to post on social
 media. Scanning it opens a page of ours that describes the business (what it offers, its memberships, its
@@ -7466,7 +7471,7 @@ app, Join offers **Pay online**.
 - **Cash App Pay** is switched on for a business in the United States: the payment reads "Paid with Cash App",
   and its refund is proved in Square's test area first. **Bank transfer stays off** (M11). Afterpay stays off.
 - *The worst thing:* money taken and no membership, or a membership given and no money. Risky, with the two
-  extra passes (CLAUDE.md §6) over Q1 and Q7 together before any real person pays. It waits for M11.
+  extra passes (CLAUDE.md §6) over Q1 and Q7 together before any real person pays. M11 is built in this job, first (joined 2026-12-11).
 
 **Q8, UPI in India.** Pay online through Razorpay's page for an Indian business, once 18f is built. Risky.
 
@@ -7498,9 +7503,43 @@ menu bar gains a link to it.
   WhatsApp, the email) and the links as buttons there and again at the foot, each opening in a new tab; nothing is
   sent to Google or WhatsApp unless the visitor presses it. Settings says "Also shown on your website." under a
   detail the live website shows, read again after its own save and when staff come back to the window.
+  *As built, Q9-b (2026-12-10):* three more questions, 11 in all, each skippable and each its part's own box on the
+  whole website: **Why choose us** (after About us; up to 4 highlights, a title of 40 characters and a line of 120),
+  **A special offer** (after the memberships; a title of 60, a line of 200 and its last day) and the **FAQ**, its
+  questions and answers (after the facilities; up to 8, a question of 150 and an answer of 600 that keeps its lines; one
+  name, FAQ, in the menu, on the website and in Your website). Why choose us and the FAQ are parts like the others, moved and hidden the same way; a page saved before has them
+  in place, empty, so nothing new shows until the business fills them in. Nothing is written for the business: the
+  ideas of Kd's list for its kind (six highlights and five questions; none for a clinic) are buttons it presses, and a
+  blank in square brackets ("[price]") holds Next, Publish and Save until it is filled in or taken out, the bar naming
+  the box with an Open button; the server refuses one too. The offer is words only (prices and Join stay as they are,
+  and the box says to give it at the front desk); its last day is the business's today to a year ahead, picked on a
+  calendar. Visitors see it, as a band of the business's colour at the very top, over the logo and the menu ("Ends 31
+  January"; Kd, at the click-through: *"special offer coming below logo and other button"*), the whole band one press to
+  where the menu's own button goes (Join or Book a trial to the memberships, else Ask about this offer to the form; Kd: *"nothing
+  happens when cliking in the offer"*), through the
+  end of that day where the business is, and then it comes off by itself; Your website says "Your offer ended on …"
+  and the box asks for a new last day or Remove the offer. Why choose us shows its highlights as ticked lines; each
+  question opens to its answer. The menu bar names a part only once it has something in it, and shows its names only
+  where they fit on one line (five from 1,000 px, six or seven from 1,240). Get in touch is said once at the top: the
+  menu's link where it names its parts, else the top's own button (Kd: *"there are way too many get in touch multiple
+  time"*). Each look has fonts of its own, kept in the
+  app so a visitor's browser asks nobody else for them (Kd, 2026-12-10: *"the txt fonts needs to be attractive not
+  general fonts"*): Clean, Plus Jakarta Sans; Bold, Barlow Condensed over Barlow; Big photo, Archivo drawn wide over
+  Manrope; Calm, Fraunces over Lora.
 - **Q10, photos in groups and sections of its own.** Up to 30 photos in groups (Our gym, Facilities, Classes, Our
   people), a photo beside About us, and up to 6 sections of the business's own ("Kids classes"), each a title, words
   and a photo. Risky (uploads).
+  *As built, Q10 (2026-12-11; the photos in each part went into Q3):* up to 6 sections of the business's own, each a
+  title of up to 40 characters (its heading and its name in the menu), words of up to 1,000 that keep their lines, and
+  up to 3 photos, drawn at their own shape. Asked after the FAQ ("Sections of your own", question 10 of 12, skippable;
+  the ideas for its kind are titles it presses, none for a clinic) and added on the whole website with Add a section.
+  Each is a part like the others, moved, hidden and shown again the same way; one with no title holds Save, the bar
+  naming it. Remove *its title* asks first, and on Save its words, photos and their files go: a Save names the sections
+  it removes and those it adds, and one changed in another window since (added there and not sent, or removed there and
+  sent again) refuses the Save, "Your sections were changed somewhere else, and now show those changes. Check them and
+  press Save again.": the builder lays this window's changes on the page as it now is, so Save pressed again does only
+  what this window did. Its photos stay in it (none is made the big photo). Visitors see only the sections the parts name; the menu names the parts only where
+  their names fit on one line, worked out from the names' length, so a long title leaves the names out.
 - **Q11, coaches.** A photo, a name, a role and a few lines each, linked to one of the business's staff or typed
   for a coach with no account, shown only once a tick says the coach agreed to be on the page. Risky (a real
   person's photo).

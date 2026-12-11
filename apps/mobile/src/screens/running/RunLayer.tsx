@@ -100,10 +100,15 @@ export const START_PROBLEM_WORDS: Record<StartProblem, string> = {
   noCounter: "This phone can't count steps. Type the treadmill's distance after Finish.",
 };
 
-/** A Start problem's words on this phone: an iPhone's step counting is built in 41c, so until then it is coming, never a
- *  phone that can't (41b-ii). */
+/** Where an iPhone's words differ (41c): it names what Android calls Physical activity "Motion & Fitness", in its own
+ *  question and on the app's page in Settings. It asks once, so after a no only Settings is left (never "activity"). */
+const IPHONE_PROBLEM_WORDS: Partial<Record<StartProblem, string>> = {
+  activitySettings: "Motion & Fitness is off for this app. Turn it on in Settings to count your steps.",
+};
+
+/** A Start problem's words on this phone. */
 export const startProblemWords = (problem: StartProblem, os: string = Platform.OS): string =>
-  problem === "noCounter" && os === "ios" ? "Step counting is coming soon. Type the treadmill's distance after Finish." : START_PROBLEM_WORDS[problem];
+  (os === "ios" ? IPHONE_PROBLEM_WORDS[problem] : undefined) ?? START_PROBLEM_WORDS[problem];
 
 /** The run just saved, for the Running tab to say whether it is on the server yet or waiting to be sent. */
 export type RunDone = { name: string; runId: string } | null;
@@ -146,13 +151,23 @@ function useMyRun(me: string | null): LiveRun | null {
   return run !== null && run.userId === me ? run : null;
 }
 
-/** Asks Android for Physical activity, for an indoor run's steps (37q-ii-a), and says what stands in the way. Android
- *  9 and earlier count steps with no permission; an iPhone has no counter of this app's yet (Stage 5 item 21). */
+/** Asks for Physical activity (Android) or Motion & Fitness (an iPhone, 41c), for an indoor run's steps (37q-ii-a), and
+ *  says what stands in the way. Android 9 and earlier count steps with no permission. An iPhone asks once: after a no,
+ *  only Settings turns it on. */
 export async function askActivity(): Promise<StartProblem | null> {
-  // No step counter code of this app's (an iPhone, a copy built before 37q-ii-a): said before Start (round one, L3).
+  // No step counter code of this app's (a copy built before 37q-ii-a): said before Start (round one, L3).
   if (runMotionNative?.stepsStart === undefined) return "noCounter";
-  if (Platform.OS !== "android") return null;
   if (runMotionNative.stepsCan?.() === false) return "noCounter";
+  if (Platform.OS === "ios") {
+    let answer = "ok";
+    try {
+      answer = (await runMotionNative.stepsAsk?.()) ?? "ok";
+    } catch {
+      // Not asked: Start reads the steps, and says so if they are not allowed.
+    }
+    return answer === "none" ? "noCounter" : answer === "settings" ? "activitySettings" : null;
+  }
+  if (Platform.OS !== "android") return null;
   if (Platform.Version < 29) return null;
   const permission = PermissionsAndroid.PERMISSIONS.ACTIVITY_RECOGNITION;
   if (await PermissionsAndroid.check(permission)) return null;
