@@ -389,8 +389,10 @@ private final class Steps {
       let readings = StepGaps.filled(sleep, totals: asked.totals())
       lock.lock()
       defer { lock.unlock() }
-      filling = false
+      // A fill of a run stopped since is no one's: Stop and the next Start each set `filling` themselves, and a new
+      // Start's own fill may be going (the re-check's L5).
       guard listener == totals.listener else { return }
+      filling = false
       hand(readings, listener: listener)
       answeredAt = Date().timeIntervalSince1970 * 1000
       return

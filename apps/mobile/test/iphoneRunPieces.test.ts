@@ -209,6 +209,8 @@ describe("a locked iPhone's steps and lines (41d)", () => {
     // The last reading kept, with its time, is what a reopened app fills the time away from (round one, H1).
     expect(module).toContain("UserDefaults.standard.set(last.at, forKey: Steps.lastAtKey)");
     expect(module.match(/removeObject\(forKey: Steps\.lastAtKey\)/g)).toHaveLength(2);
+    // A stopped run's fill never clears a new run's (the re-check's L5).
+    expect(module).toContain("guard listener == totals.listener else { return }\n      filling = false\n      hand(readings, listener: listener)");
   });
 
   it("a line the iPhone slept through is let go at the lateness the app says a step by what is left of it", () => {
