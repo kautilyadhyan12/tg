@@ -32,7 +32,8 @@ const made = (reps: readonly { verdict: string; form: readonly { mistake: string
 const told = (reps: readonly { reason: string | null }[]): string[] => reps.flatMap((r) => (r.reason === null ? [] : [r.reason]));
 const judged = VIDEOS.filter((v) => {
   const e = forMovement(v.entry, CURL.name);
-  return e.movement === CURL.name && e.reps !== null && e.open === undefined && e.replayOpen === undefined;
+  // A video with a replay written on it (`replayOpen`) counts by eye as filmed all the same: only the replays named are its known cases.
+  return e.movement === CURL.name && e.reps !== null && e.open === undefined;
 });
 
 describe("the worst thing: a proper curl is never miscounted, nor told to change its form", () => {
