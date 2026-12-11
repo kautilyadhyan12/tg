@@ -1,0 +1,28 @@
+{
+  "cli": {
+    "version": "27.11.0",
+    "appVersionSource": "remote",
+    "requireCommit": true
+  },
+  "build": {
+    "store": {
+      "distribution": "store",
+      "autoIncrement": true,
+      "node": "22.23.5",
+      "pnpm": "9.15.4",
+      "env": {
+        "KWAZO_BUILD": "store-iphone"
+      }
+    }
+  },
+  "submit": {
+    "store": {
+      "ios": {
+        "ascAppId": "6845547595",
+        "ascApiKeyPath": "$EXPO_ASC_API_KEY_PATH",
+        "ascApiKeyIssuerId": "$EXPO_ASC_ISSUER_ID",
+        "ascApiKeyId": "$EXPO_ASC_KEY_ID"
+      }
+    }
+  }
+}
