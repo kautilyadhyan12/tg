@@ -3830,6 +3830,12 @@ Dumbbell Hammer Preacher Curl2 (three quarters) and Cable Preacher Curl2 (from t
   Preacher Curl2 holds still at the bottom 0.13 s before his first curl, where a start needs 0.2, and the phone finds no start
   there; the split-picture incline curler's elbow is read nearly straight in 3D at the top of his third curl, which the phone counts
   twice; and the reported Curlcorrect3 counts one on the phone.
+- **Under the replays,** each written on its video (`replayOpen` under the curl), no job yet: the hammer and dumbbell preacher videos
+  begin mid-set, the arm turning at the bottom with no pause, and with fewer, uneven or chip-moved pictures, or the curl done faster,
+  their first curl has no start; and curl-shaped arm movements with no weight, which last a curl's half second only played 1.5 or 2
+  times as slowly, shaken, moved by the chip's gap or passed in front of, count 1 to 4 on seven other videos: the hands on a barbell
+  behind the neck (a barbell lunge) or across the back (a back squat), an arm swung while he turns round, gets up from a chair or sits
+  up on the floor or a bed (Kd's floor videos). A tighter time than half a second would lose his quickest curl played faster (0.8 s).
 
 ### 12.6 The coach's voice (added to §11.8)
 

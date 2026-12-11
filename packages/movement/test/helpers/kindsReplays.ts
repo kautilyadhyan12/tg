@@ -48,7 +48,8 @@ export function underEveryHeldReplay(name: string, videos = 4, open: readonly st
       expect(others.filter((r) => r.entry.told !== undefined && r.reps.some((x) => x.reason !== null)).map((r) => `${r.replay.name}: ${r.label}`)).toEqual(told);
       // A row written as told is told only this movement's own words for a rep short of its line, never another line
       // (54h's review): "Keep your whole body in view." there would be a rep the camera could not see, not the dip written.
-      const shorts = new Set(movement.rules.flatMap((r) => (r.role === "count" && r.short !== undefined ? [r.short] : [])));
+      // Or its own words for a rep lost from view (`unseen`, 54m-i: an arm rising like a curl as a man turns round, then out of sight).
+      const shorts = new Set(movement.rules.flatMap((r) => (r.role === "count" ? [...(r.short === undefined ? [] : [r.short]), ...(r.unseen === undefined ? [] : [r.unseen])] : [])));
       expect(others.filter((r) => r.entry.told !== undefined).flatMap((r) => r.reps.flatMap((x) => (x.reason === null || shorts.has(x.reason) ? [] : [[r.replay.name, r.label, x.reason]])))).toEqual([]);
     });
 

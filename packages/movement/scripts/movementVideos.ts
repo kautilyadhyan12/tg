@@ -284,7 +284,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     seen: "2026-11-20 (52a-ii-b-i), 16 frames drawn with the model's points over 9.8 to 23.2 s, this set and the one before: the one man, followed in each. The phone on a dull floor: after turning round he squats once side on, facing the other way (52a-ii-b-ii-b-ii)." },
   { file: "movement-points/usual_v11", cut: [1.3, 7.4], movement: "squat", person: FLOOR_PERSON, view: "between", reps: 2, sets: true, sha256: "e9f6f3f98f7b27d7b5737c32734a3ad8025a0e88af06d0ca668c485f42e36707",
     seen: "2026-11-20 (52a-ii-b-i), 16 frames of the set drawn with the model's points: the one man, followed in each. The phone raised to about his knees or hips (not measured), upright; barefoot: two squats half turned." },
-  { file: "movement-points/usual_v11", cut: [8.3, 14.2], movement: "squat", person: FLOOR_PERSON, view: "side", reps: 2, sets: true, sha256: "e9f6f3f98f7b27d7b5737c32734a3ad8025a0e88af06d0ca668c485f42e36707",
+  { file: "movement-points/usual_v11", cut: [8.3, 14.2], movement: "squat", under: { curl: { replayOpen: { replays: ["twice as slow"], why: "Between squats a forearm rises 75 degrees with the upper arm still: played twice as slowly it lasts a curl's time and counts 1. No job yet (54m-i's handoff, for Kd)." } } }, person: FLOOR_PERSON, view: "side", reps: 2, sets: true, sha256: "e9f6f3f98f7b27d7b5737c32734a3ad8025a0e88af06d0ca668c485f42e36707",
     seen: "2026-11-20 (52a-ii-b-i), 16 frames of the set drawn with the model's points: the one man, followed in each. The phone raised: two squats side on." },
   { file: "movement-points/usual_v11", cut: [15.3, 21.6], movement: "squat", person: FLOOR_PERSON, view: "front", reps: 2, sets: true, sha256: "e9f6f3f98f7b27d7b5737c32734a3ad8025a0e88af06d0ca668c485f42e36707",
     seen: "2026-11-20 (52a-ii-b-i), 16 frames of the set drawn with the model's points: the one man, followed in each. The phone raised: two squats facing it." },
@@ -411,7 +411,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     seen: "2026-12-08 (54k-i), pictures 3 a second: Barbell Back Squat1, the back squat's clip source: the one man, bare-chested, facing the phone and turned to the picture's left, the bar on his upper back. He stands, then two squats (the bottoms at 3.3 to 3.6 and 6.6 to 7.0 s), and a third ends at its bottom as the video does (10.9 s). Reported, never judged: the camera moves through each squat (the video check: it slides up to 33 cm a second at 1.7 to 2.7, 4.2 to 6.1 and 8.5 to 9.6 s), so his feet are read moving where they never moved (0 of 2); a member's phone stands still." },
   { file: "movement-points/back_squat_barbell_2", movement: "squat", person: "man, barbell on the back, red wall", view: "between", reps: 2, sets: false,
     seen: "2026-12-08 (54k-i), pictures 3 a second: Barbell Back Squat2, where the back squat's phone stands proven (its clip source's camera moves): the one man, half turned to the picture's right, the bar on his upper back; a play button and a player's bar over him in the first second. He stands, then two squats (the bottoms at 2.9 to 3.1 and 6.2 to 6.4 s), standing as it ends at 7.8 s." },
-  { file: "movement-points/back_squat_barbell_3", movement: "squat", person: "drawn man, barbell on the back, white room", view: "side", reps: 3, sets: false,
+  { file: "movement-points/back_squat_barbell_3", movement: "squat", under: { curl: { replayOpen: { replays: ["shaky"], why: "The hands on a barbell across his back: with every point shaken 1 cm a forearm reads rising 55 degrees as a curl's, the upper arm still, and counts 1. No job yet (54m-i's handoff, for Kd)." } } }, person: "drawn man, barbell on the back, white room", view: "side", reps: 3, sets: false,
     seen: "2026-12-08 (54k-i), pictures 3 a second: Barbell Back Squat3: a drawn, computer-made man, side on facing the picture's left, the bar on his upper back, in a plain white room. He stands, then three squats (the bottoms at 2.3 to 3.0, 6.0 to 6.3 and 9.0 to 9.6 s), standing again at 10.3 s; the picture fades as it ends (the video check: from 9.9 s)." },
   { file: "movement-points/front_squat_barbell_1", movement: "squat", person: "man, barbell in front, black clothes", view: "between", reps: 2, sets: false,
     seen: "2026-12-08 (54k-i), pictures 3 a second: Barbell Front Squat1, the front squat's reference: the one man in black, facing the phone and turned to the picture's left, the bar in the front rack. It starts at the bottom of a squat and he stands at 1.6 s (not a rep, begun low); then two squats (the bottoms at 2.6 to 3.3 and 5.0 to 5.6 s), standing as it ends at 8.1 s; a pause sign over him at 6.6 to 7.0 s." },
@@ -638,6 +638,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     file: "movement-points/fresh_lunge_forward_barbell_2",
     cut: [4.33, 11.3],
     movement: "lunge",
+    under: { curl: { replayOpen: { replays: ["chip's gap", "passer-by", "slower", "twice as slow"], why: "The hands on a barbell behind his neck: the pose model's hand points flicker, the forearm reading 160 to 178 degrees up, in 0.1 to 0.3 s, under the curl's half second; moved by the chip's gap or played slower they last longer and count 1 to 4. No job yet (54m-i's handoff, for Kd)." } } },
     person: "man, barbell, rooftop",
     view: "side",
     reps: 3,
@@ -842,6 +843,13 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   {
     file: "movement-points/deadlift_kettlebell",
     movement: "deadlift",
+    under: {
+      curl: {
+        told:
+          "Told \"Curl all the way up to count.\" once under the curl played twice as slowly: as she stands with the bell her forearm swings " +
+          "up 45 degrees, short of the curl's line, the upper arm still. No job yet (54m-i's handoff, for Kd).",
+      },
+    },
     person: "woman, kettlebell deadlift, red racks",
     view: "side",
     reps: 3,
@@ -1334,6 +1342,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     movement: "curl",
     under: {
       curl: {
+        replayOpen: { replays: ["uneven"], why: "The video begins with him lowering the dumbbell and curling again at once, still at the bottom for about 0.13 s: with pictures dropped unevenly his first curl has no start, silently. A live set begins held still. No job yet (54m-i's handoff, for Kd)." },
         phoneOpen: {
           why:
             "The video begins with him lowering the dumbbell and curling again at once, his arm still at the bottom for 0.13 s on the phone's reading, where a set's start needs 0.2: the laptop's reading found a still moment on the way down, the phone's did not, and his first curl has no start. A live set starts held still (the camera screen asks it).",
@@ -1359,6 +1368,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   {
     file: "movement-points/preacher_curl_hammer_1",
     movement: "curl",
+    under: { curl: { replayOpen: { replays: ["chip's gap"], why: "The video begins with the dumbbell up and his arm turns at the bottom with no pause before his first curl: moved by the phone chip's gap, the counter finds no still moment there and that curl has no start, silently. A live set begins held still. No job yet (54m-i's handoff, for Kd)." } } },
     person: "man, long hair, beard, black vest, red shoes, one arm",
     view: "front",
     reps: 2,
@@ -1372,6 +1382,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   {
     file: "movement-points/preacher_curl_hammer_2",
     movement: "curl",
+    under: { curl: { replayOpen: { replays: ["15 a second", "8 a second", "uneven", "faster"], why: "The video begins mid-set, the dumbbell up, and his arm turns at the bottom with no pause before his one curl: at 30 pictures a second the counter finds him still there, with fewer pictures, pictures dropped unevenly or the curl done faster it does not, and the curl has no start, silently. A live set begins held still. No job yet (54m-i's handoff, for Kd)." } } },
     person: "man, red T-shirt, one arm",
     view: "between",
     reps: 1,
@@ -2354,11 +2365,12 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   other("movement-points/straight_leg_raise_chair", "captain's chair straight-leg raise", "between", "A captain's chair straight-leg raise: the forearms on the pads, the straight legs raised and lowered."),
   // ── A phone on the floor or raised, the usual positions of other exercises (52a-ii-b-i): no squat in any ───────────
   floorOther("usual_v02", "floor", "front", "The phone on the floor, upright: he stands and turns round slowly."),
-  floorOther("usual_v03", "floor", "front", "The phone on the floor, on its long side: he stands and turns round."),
+  { ...floorOther("usual_v03", "floor", "front", "The phone on the floor, on its long side: he stands and turns round."), under: { curl: { replayOpen: { replays: ["slower", "twice as slow"], why: "He stands and turns round, an arm swinging up 116 degrees with the elbow bent: played 1.5 or 2 times as slowly it lasts a curl's time and counts 1. No job yet (54m-i's handoff, for Kd)." } } } },
   { ...floorOther("usual_v05", "floor", "front", "The phone on the floor, upright: he sits cross-legged and turns round."), under: { curl: { open: "Counted 2 under the curl: sitting cross-legged on the floor he raises a hand to his chin twice, the forearm rising 93 and 132 degrees with the upper arm still, his legs hidden: a curl's movement with no weight (54m-i's limit, no job yet (its handoff, for Kd): the camera cannot see a weight in the hand)." } } },
   floorOther("usual_v06", "floor", "side", "The phone on the floor, on its long side: on all fours, he turns round."),
   {
     ...floorOther("usual_v07", "floor", "side", "The phone on the floor, on its long side: he lies on the floor, raises a leg, sits up."),
+    under: { curl: { replayOpen: { replays: ["twice as slow"], why: "Sitting up from the floor a forearm rises 134 degrees with the elbow bent: played twice as slowly it counts 1. No job yet (54m-i's handoff, for Kd)." } } },
     movement: "sit-up",
     reps: 2,
     seen:
@@ -2366,7 +2378,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   },
   {
     ...floorOther("usual_v08", "floor", "side", "The phone on the floor, upright; barefoot: he sits on a chair side on, gets up, sits (a chair squat's movement: 54)."),
-    under: { curl: { told: "Told \"Curl all the way up to count.\" once under the curl: getting up from the chair he swings a forearm up 44 degrees, his trunk rising 34, as far as a proper preacher curler's moves (54m-i's limit, no job yet: its handoff, for Kd)." } },
+    under: { curl: { told: "Told \"Curl all the way up to count.\" under the curl, as filmed and under most replays: getting up from the chair he swings a forearm up 44 degrees, his trunk rising 34, as far as a proper preacher curler's moves (54m-i's limit, no job yet: its handoff, for Kd)." } },
     open:
       "54, where the chair squat is made on the squat: sitting down on a chair and getting up is a chair squat's movement, which this list " +
       "counts as a twin of the squat (chair_squat_reference). Drawn 2026-11-25 (52d-i), a picture a second: he walks from the phone, sits at " +
@@ -2392,11 +2404,11 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     },
   },
   floorOther("usual_v09", "floor", "side", "The phone on the floor, upright: he stands at a chair, one leg lifted and bent."),
-  floorOther("usual_v10", "floor", "side", "The phone on the floor, on its long side: he sits on a chair, gets up, sits (54)."),
+  { ...floorOther("usual_v10", "floor", "side", "The phone on the floor, on its long side: he sits on a chair, gets up, sits (54)."), under: { curl: { replayOpen: { replays: ["slower", "twice as slow"], why: "Getting up from a chair a forearm rises 69 degrees, the elbow bent: played 1.5 or 2 times as slowly it counts 1. No job yet (54m-i's handoff, for Kd)." }, told: "Told \"Curl all the way up to count.\" once under the curl with pictures dropped unevenly, as he gets up from the chair a forearm rising 67 degrees to 71 from hanging, the line. No job yet (54m-i's handoff, for Kd)." } } },
   { ...floorOther("usual_v12", "raised", "between", "The phone raised, upright: he sits on a chair from the front and the side, stands, puts one knee on the chair."), under: { curl: { open: "Counted 5 under the curl: standing with one knee on the chair he waves his left hand, the forearm rising 71 to 153 degrees with the upper arm still: a curl's movement with no weight, and told \"Curl all the way up to count.\" four times as his hand rises short of the curl's line (54m-i's limit, no job yet (its handoff, for Kd): the camera cannot see a weight in the hand).", told: "Told \"Curl all the way up to count.\" four times under the curl as he waves his hand, the forearm rising short of the curl's line (54m-i's limit, no job yet: its handoff, for Kd)." } } },
   {
     ...floorOther("usual_v13", "raised", "side", "The phone raised, on its long side: he lies on a bed, raises a leg, sits up."),
-    under: { curl: { told: "Told \"Curl all the way up to count.\" once under the curl: sitting up on the bed a forearm rises 38 degrees, his trunk rising 55 (54m-i's limit, no job yet: its handoff, for Kd)." } },
+    under: { curl: { told: "Told \"Curl all the way up to count.\" under the curl, as filmed and under most replays: sitting up on the bed a forearm rises 38 degrees, his trunk rising 55 (54m-i's limit, no job yet: its handoff, for Kd).", replayOpen: { replays: ["8 a second", "uneven"], why: "Sitting up on the bed a forearm rises 72 degrees with the upper arm still, a curl's movement with no weight: with fewer or unevenly dropped pictures it lasts the curl's half second and counts 1. No job yet (54m-i's handoff, for Kd)." } } },
     movement: "sit-up",
     reps: 2,
     seen:
@@ -2405,6 +2417,12 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   {
     ...floorOther("usual_v14", "raised", "front", "The phone raised, upright: he stands and turns round."),
     under: {
+      curl: {
+        told:
+          "Told \"Keep your whole body in view.\" under the curl, tilted, with pictures dropped unevenly and played twice as slowly: as he turns " +
+          "round an arm rises 131 to 147 degrees like a curl and goes out of sight behind his body before it comes down, a curl lost from view." +
+          " No job yet (54m-i's handoff, for Kd).",
+      },
       "calf-raise": {
         told:
           "54k-iv, with more calf raise videos: done twice as slowly, as he turns he rises onto his toes, his heels 0.043 of a leg over them, his hips 0.050 up the picture, his knees straight and his feet travelling 6 cm, a calf raise short of its line by every reading, and is told \"Rise higher onto your toes to count.\"; never counted, and as filmed told nothing.",
