@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Movement, MovementFrame, Spin } from "@app/shared";
+import type { Movement, MovementFrame, Spin } from "@app/shared/movement";
 import { CameraSet, type PhoneFrame, type RepResult } from "../../src/index.js";
 import type { Run } from "../../scripts/movementCheck.js";
 

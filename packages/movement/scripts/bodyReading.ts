@@ -4,7 +4,7 @@
 // never on a movement, its numbers or an exercise's file: so a reading can be kept on the laptop's disk (keptReadings.ts),
 // whose key follows this file's imports. Import from the engine's own files here, never from its index: the index names
 // the whole engine, and every change to the matcher would make every kept reading stale.
-import type { MovementFrame } from "@app/shared";
+import type { MovementFrame } from "@app/shared/movement";
 import { BodyMeasures, MEASURE_LIMITS, type MeasureLimits, type MeasuredBody } from "../src/body/measures.js";
 import { OnePerson, type PersonFrame } from "../src/body/person.js";
 import { LIMITS, PossibleBody, type CheckedBody, type Limits } from "../src/body/possible.js";

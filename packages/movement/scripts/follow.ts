@@ -5,7 +5,7 @@
 // from his reflection, or from the model finding him twice. Since 51c the kept files are asked
 // for one person, as the phone asks, so the model itself follows one body and this picks the
 // only one; whether that body stays the same is `bodyChanges`'s plain sign, below.
-import type { MovementFrame, SeenPerson } from "@app/shared";
+import type { MovementFrame, SeenPerson } from "@app/shared/movement";
 import { LIMITS, PERSON_LIMITS, bodyChange, bodySize, trunkMiddle, type Look } from "../src/index.js";
 
 /** A point the model is less sure of than the possible-body check trusts gives the size nothing. */

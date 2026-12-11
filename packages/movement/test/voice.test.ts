@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { clipName, voiceHeardSchema } from "@app/shared";
+import { clipName, voiceHeardSchema } from "@app/shared/movement";
 import { CLIPS, HEARD_FILE, PAUSE, readFiles, readVoice, ruleWords, scriptParts, scriptText, voiceGaps, wordingsOf } from "../scripts/voiceLines.js";
 import { heardOf, LEAST_GAP, loudnessOf, saysIt, silencesOf, silentClip, spansOf, wordsOf } from "../scripts/voiceCut.js";
 import { CLIPS_MODULE, clipsModule } from "../scripts/voiceClips.js";

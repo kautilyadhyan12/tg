@@ -6,7 +6,7 @@
 // that were fine, out of 100. A mistake the camera could not see from where the phone stands counts neither way: it is
 // never taken as good form, and never as bad. A rep in which the camera could see none of them has no score, so the set's
 // scores hold only the reps that were judged; a set with none has no form score at all (null), never a good one.
-import type { EngineSetSummary, ExerciseCamera, HoldMovement, Movement, View } from "@app/shared";
+import type { EngineSetSummary, ExerciseCamera, HoldMovement, Movement, View } from "@app/shared/movement";
 import { SIDE_ON } from "./form.js";
 import type { HoldFrame } from "./hold.js";
 import { MATCH_LIMITS, type MatchFrame, type RepResult } from "./matcher.js";

@@ -14,7 +14,7 @@
 //     after the set's first: swung just past the curl's own line, refused and told "Keep your elbows at your sides.", and the
 //     coach says it; just short of it, counted, nothing marked, nothing said.
 import { describe, expect, it } from "vitest";
-import type { ExerciseCamera } from "@app/shared";
+import type { ExerciseCamera } from "@app/shared/movement";
 import { MATCH_LIMITS, MovementMatcher } from "../src/index.js";
 import { runOf } from "../scripts/measureCheck.js";
 import { proofVideos, readExercise, readMovement, replayTable, runMovement, withLeadIn } from "../scripts/movementCheck.js";

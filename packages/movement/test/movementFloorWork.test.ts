@@ -4,7 +4,7 @@
 // tests are every other movement Kd's folders hold, standing and lying, which must count 0 and be told nothing under
 // each, with its own numbers and with every set of numbers made with one person left out.
 import { beforeAll, describe, expect, it } from "vitest";
-import { movementSchema, type Movement } from "@app/shared";
+import { movementSchema, type Movement } from "@app/shared/movement";
 import { MATCH_LIMITS, MovementMatcher, checkMovement, type RepResult } from "../src/index.js";
 import { LEAD_IN, proofTable, proofVideos, readMovement, runMovement, withLeadIn } from "../scripts/movementCheck.js";
 import { runOf } from "../scripts/measureCheck.js";

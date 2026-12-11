@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
-import { KEYPOINT_COUNT, KP, type MovementFrame, type SeenPoint } from "@app/shared";
+import { KEYPOINT_COUNT, KP, type MovementFrame, type SeenPoint } from "@app/shared/movement";
 import { MATCH_LIMITS, MovementMatcher, type RepResult } from "../src/index.js";
 import { readBody, type Run } from "../scripts/bodyReading.js";
 import { KEPT_DIR, KEPT_FORMAT, READING_FILE, codeFiles, codeKey, contentKey, framesKey, keep, keepingOn, keptOf, readingFiles, readingOf, takenBy, type Place } from "../scripts/keptReadings.js";
@@ -192,6 +192,7 @@ describe("the worst thing: a kept reading is never used for other pictures or ol
     for (const f of elsewhere) expect([f, loadedBy(f).filter((x) => !key.includes(x))]).toEqual([f, []]);
     // From @app/shared the key holds only the files that define what the body reading takes: those must be the very
     // values the package gives.
+    // eslint-disable-next-line no-restricted-syntax -- the shared pose file by its own path, to hold it against what the package gives; whatChanged.test.ts names this file for it
     const pose: unknown = await import(pathToFileURL(resolve(movement, "../shared/src/pose.ts")).href);
     expect(key.filter((f) => f.includes(join("packages", "shared")))).toEqual([resolve(movement, "../shared/src/pose.ts")]);
     const same = typeof pose === "object" && pose !== null && "KP" in pose && "KEYPOINT_COUNT" in pose ? [pose.KP === KP, pose.KEYPOINT_COUNT === KEYPOINT_COUNT] : [];

@@ -14,7 +14,7 @@
 //     and what was not seen then is never counted. So a hold's time can be a little more than the time the camera read the
 //     person (a set's `watchedMs`), never more than the set's own length;
 //   - a clock that goes back is a new set: nothing of the old one is carried, its time held included.
-import type { HoldMovement } from "@app/shared";
+import type { HoldMovement } from "@app/shared/movement";
 import type { MeasuredBody } from "../body/measures.js";
 import { readPosition, unknownMeasures, within } from "./matcher.js";
 

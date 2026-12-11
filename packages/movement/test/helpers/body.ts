@@ -3,7 +3,7 @@
 // teleported, left and right swapped), each changed in one way only.
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import type { MovementFrame, SeenPerson } from "@app/shared";
+import type { MovementFrame, SeenPerson } from "@app/shared/movement";
 import { readKept, videoOf, type Video } from "../../scripts/bodyCheck.js";
 
 const KEPT = join(import.meta.dirname, "../body-points");

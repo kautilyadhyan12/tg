@@ -33,7 +33,7 @@
 //     filmed from the floor. It sets no number: the squat's numbers stay as 52a-ii-b-i set them.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Down, MovementFrame, SeenPerson } from "@app/shared";
+import type { Down, MovementFrame, SeenPerson } from "@app/shared/movement";
 import { LIMITS, MAIN_JOINTS, bodySize } from "../src/index.js";
 import { decodeBodyPoints } from "./bodyPoints.js";
 import { median } from "./middle.js";

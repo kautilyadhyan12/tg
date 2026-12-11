@@ -37,7 +37,7 @@
 // people apart. So what it cannot do: a body of the person's size whose trunk lies within `room` of their place when the
 // model changes to it (a neighbour less than about a stride away), or that stays there for `takeOver`, is taken for them,
 // and followed wherever it then walks.
-import { KP, type Down, type MovementFrame, type SeenPerson } from "@app/shared";
+import { KP, type Down, type MovementFrame, type SeenPerson } from "@app/shared/movement";
 import { LIMITS } from "./possible.js";
 import { TRUNK } from "./points.js";
 import { bodySize } from "./size.js";

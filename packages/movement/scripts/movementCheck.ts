@@ -33,7 +33,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { exerciseCameraSchema, type ExerciseCamera, type Movement, type MovementFrame, type MovementRule } from "@app/shared";
+import { exerciseCameraSchema, type ExerciseCamera, type Movement, type MovementFrame, type MovementRule } from "@app/shared/movement";
 import {
   CAMERA_SETTINGS,
   CameraSet,

@@ -19,7 +19,7 @@
 // table is all the same only when every video has a judged phone run and each is the same.
 import { existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { phonePointsManifestSchema, type ExerciseCamera, type Movement, type PhonePointsManifest } from "@app/shared";
+import { phonePointsManifestSchema, type ExerciseCamera, type Movement, type PhonePointsManifest } from "@app/shared/movement";
 import type { RepResult } from "../src/index.js";
 import { KEPT_MODEL } from "./keptVideos.js";
 import { readKept, type KeptFile, type Video } from "./bodyCheck.js";

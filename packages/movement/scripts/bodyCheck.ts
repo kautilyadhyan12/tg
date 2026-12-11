@@ -12,7 +12,7 @@
 // every frame, and no sign that the body followed changed (follow.ts). Every other video is
 // tried, never used to set a number.
 import { createHash } from "node:crypto";
-import type { MovementFrame, SeenPerson } from "@app/shared";
+import type { MovementFrame, SeenPerson } from "@app/shared/movement";
 import { LIMITS, MAIN_JOINTS, OnePerson, POINT_NAMES, STEADY, bodySize, type CheckedBody, type Refusal, type Smoothing, type SteadyBody } from "../src/index.js";
 import { lockedOf, runChecks, runSteady } from "./bodyReading.js";
 import { decodeBodyPoints, type BodyPoints } from "./bodyPoints.js";

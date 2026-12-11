@@ -7,7 +7,7 @@
 //   - Every push press and jerk video, as the phone's own pose model read it (test/phone-points): counted, marked and said as
 //     the laptop's reading is.
 import { describe, expect, it } from "vitest";
-import type { ExerciseCamera } from "@app/shared";
+import type { ExerciseCamera } from "@app/shared/movement";
 import { proofVideos, readExercise, readMovement, replayTable, runMovement } from "../scripts/movementCheck.js";
 import { REPLAYS } from "../scripts/replays.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";

@@ -2,7 +2,7 @@
 // could do is pick a set-up from a run that was not fair (on the charger, short, the camera not seeing the body), so
 // that every member's count later rests on a phone that stutters. That is the first test.
 import { createHash } from "node:crypto";
-import { phoneLiveHeaderSchema, type PhoneHeat } from "@app/shared";
+import { phoneLiveHeaderSchema, type PhoneHeat } from "@app/shared/movement";
 import { describe, expect, it } from "vitest";
 import { BodyPointsError } from "../scripts/bodyPoints.js";
 import { LADDER, LIVE, judgeFiles, judgeLive, liveFiles, makeLivePlan, pickLive, readLiveRun, stillShake, type LiveJudgement, type LiveStep } from "../scripts/phoneLive.js";

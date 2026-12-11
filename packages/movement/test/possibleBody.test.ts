@@ -7,7 +7,7 @@
 // four videos that set numbers, real bodies the model really measured, make them into those people,
 // and require every verdict on the rest of the body to stay what it was.
 import { describe, expect, it } from "vitest";
-import { KP, type MovementFrame, type SeenPerson } from "@app/shared";
+import { KP, type MovementFrame, type SeenPerson } from "@app/shared/movement";
 import { BONES, LIMITS, MAIN_JOINTS, PARENT, PossibleBody, bodySize, type CheckedBody, type Refusal } from "../src/index.js";
 import { runChecks } from "../scripts/bodyCheck.js";
 import { ASPECT, SET_FROM, SIZE, VIDEOS, editPeople, feed, numbers, type Feed } from "./helpers/body.js";

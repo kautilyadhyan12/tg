@@ -49,16 +49,20 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           # The movement tests and the movement proof (19 of a run's 28 working parts, 252 of its 309 minutes on
           # 2026-12-11, when GitHub ran 20 parts at a time for every folder together) are left out of a pull
-          # request only when every file it changed is in a folder they read nothing from. MOVEMENT_NEVER_READS: those
-          # folders. No package is among them: the movement's code imports @app/shared, whose one entry runs every
-          # file of it. MOVEMENT_READS: the files inside those folders that a movement test does open, the coach's
-          # clips and the app's list of them. A file in neither (any package, the package list, a folder nobody
-          # has named here) runs them; so does a change to this file, an error in either list, and every push to
+          # request only when every file it changed is one they read nothing from. MOVEMENT_NEVER_READS: the folders
+          # they read nothing from but for a few files, the shared package among them since 2026-12-12: the movement
+          # comes into it by a door of its own (@app/shared/movement, packages/shared/src/movementEntry.ts), never
+          # by the entry that runs every file of it. MOVEMENT_READS: the files inside those folders that a movement
+          # test does run or open: the coach's clips and the app's list of them, and in the shared package that
+          # door, the files it leads to under any ending (a .js file beside one of them would run in its place),
+          # the package's own list of doors, its compiler settings and the Library's exercise files. A file
+          # in neither (any other package, the package list, a folder nobody has named here) runs them; so does a
+          # change to this file, an error in either list, and every push to
           # master. packages/movement/test/whatChanged.test.ts runs the lines below as they stand, follows every
-          # movement test's imports and is red when one leads into those folders, and holds the names of the files
-          # that build a path into them.
-          MOVEMENT_READS: '^apps/mobile/(assets/voice/|src/camera/voiceClips\.ts$)'
-          MOVEMENT_NEVER_READS: '\.md$|^apps/(api|web|mobile)/|^docs/|^infra/|^\.github/workflows/iphone\.yml$'
+          # movement test's imports and is red when one leads to a never-read file, and holds the names of the files
+          # that build a path into those folders.
+          MOVEMENT_READS: '^apps/mobile/(assets/voice/|src/camera/voiceClips\.ts$)|^packages/shared/((package|tsconfig)\.json$|library/|src/(movementEntry|pose|movement|movementDefinition|voice|events)\.[^/]+$|src/library/(exerciseFile|words)\.[^/]+$)'
+          MOVEMENT_NEVER_READS: '\.md$|^apps/(api|web|mobile)/|^packages/shared/|^docs/|^infra/|^\.github/workflows/iphone\.yml$'
           # The green runs of this repository's own, never a fork's whose branch has the same name.
           RUNS_OF_OURS: '.workflow_runs[] | select(.head_repository.full_name == env.REPO) | .head_sha'
           # One line each: the status, the file count, then the files, a moved file under both its names.
@@ -118,7 +122,7 @@ jobs:
   # typecheck, lint, seven packages' tests at the same time and the movement proof, one after another: 51 minutes on
   # 2026-11-24, and tests that timed out only because the machine was busy (20 failed test steps in 100 runs).
   # Every test runs on every code push but the movement's own (its tests and its proof), which a pull request that
-  # changed only folders they read nothing from leaves out (`changes`, MOVEMENT_READS; Kd, 2026-12-11). Nothing else is skipped by
+  # changed only files they read nothing from leaves out (`changes`, MOVEMENT_READS; Kd, 2026-12-11). Nothing else is skipped by
   # what a push touched, and nothing is remembered from an earlier run, because tests in one package read files
   # in another.
   # Each part has a time limit of 25 minutes: a part that grows past it goes red and is split again.

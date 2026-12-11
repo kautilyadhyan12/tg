@@ -8,7 +8,7 @@
 //     not, and past the lunge's own "chest up" the rep is told "Keep your chest up." once the set has counted one. Every
 //     other movement under the lunge, under every replay, is a file of its own since 54s-i (weightPlatesOthersProof.test.ts).
 import { describe, expect, it } from "vitest";
-import type { ExerciseCamera, Movement } from "@app/shared";
+import type { ExerciseCamera, Movement } from "@app/shared/movement";
 import { fitForm, formRows } from "../scripts/formCheck.js";
 import { drawnTo, leanForward, type DrawnRep } from "../scripts/mistakes.js";
 import { proofVideos, readExercise, readMovement, replayTable, runMovement } from "../scripts/movementCheck.js";

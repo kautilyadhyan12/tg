@@ -10,7 +10,7 @@
 // larger or smaller. Each set gives its furthest. The bound is beyond the furthest set by half its distance from the
 // middle set, as a movement's match rule is (movementCheck.ts), rounded up to 0.05 m and 0.05 times: a body further than
 // that from the person's place, or larger or smaller than that, is never the person.
-import type { HoldMovement, Movement } from "@app/shared";
+import type { HoldMovement, Movement } from "@app/shared/movement";
 import { HoldMatcher, LIMITS, MovementMatcher, PERSON_LIMITS, fromPlace, lookAt, type Look } from "../src/index.js";
 import type { Video } from "./bodyCheck.js";
 import { readMovementFile } from "./holdCheck.js";

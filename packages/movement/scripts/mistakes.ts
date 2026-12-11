@@ -13,7 +13,7 @@
 //   - the elbows drifting forward (54m-i-b): each upper arm, with its forearm and hand, turned forward about its shoulder by
 //     the angle given, the way the hand lies; it grows with that elbow's bend (`curlOf`), none with the arm straight, all of
 //     it curled, so a curl's upper arm swings forward as it curls up and comes back as it is lowered.
-import type { ExerciseCamera, Movement, MovementFrame, SeenPerson } from "@app/shared";
+import type { ExerciseCamera, Movement, MovementFrame, SeenPerson } from "@app/shared/movement";
 import type { Video } from "./bodyCheck.js";
 import { LEAD_IN, runMovement } from "./movementCheck.js";
 import { focalOf, fromCamera, project, type V3 } from "./replays.js";

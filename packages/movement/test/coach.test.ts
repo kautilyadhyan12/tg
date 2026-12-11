@@ -3,7 +3,7 @@
 // change, and another movement is never told anything.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { voiceSchema, type ExerciseCamera } from "@app/shared";
+import { voiceSchema, type ExerciseCamera } from "@app/shared/movement";
 import { COACH_LIMITS, Coach, coachWords, parseExercise, type FormStatus, type HoldFrame, type RepResult, type Say } from "../src/index.js";
 import { readExercise, readMovement } from "../scripts/movementCheck.js";
 import { VOICE_FILE } from "../scripts/voiceLines.js";

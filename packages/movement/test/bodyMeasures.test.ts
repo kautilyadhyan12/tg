@@ -2,7 +2,7 @@
 // the right answer is known: each body is drawn on the picture exactly as its 3D points lie, then
 // changed in one way only (the phone tilted, the picture's shape, nearer, smaller, a foot lifted).
 import { describe, expect, it } from "vitest";
-import { KP, type Down } from "@app/shared";
+import { KP, type Down } from "@app/shared/movement";
 import { BODY_MEASURES, BodyMeasures, FOOT_MEASURES, MEASURE_LIMITS, MEASURE_LIST, sideOf, type MeasureName, type MeasuredBody, type Reading, type SteadyBody } from "../src/index.js";
 
 type P = [number, number, number];

@@ -1,6 +1,6 @@
 // The coach on the proof's own reps (ROADMAP 53b-i; spec Part 2 §12.5: "each mistake video plays its own line, and no
 // correction plays on a good-form video"): what it would say over a set's judged reps, every rep in its order.
-import type { ExerciseCamera, Movement } from "@app/shared";
+import type { ExerciseCamera, Movement } from "@app/shared/movement";
 import { COACH_LIMITS, Coach, coachWords, checkedOf, parseExercise, type CoachLimits, type RepResult, type SayKind } from "../src/index.js";
 import { readVoice } from "./voiceLines.js";
 

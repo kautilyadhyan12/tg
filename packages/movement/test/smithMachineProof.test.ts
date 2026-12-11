@@ -4,7 +4,7 @@
 //     "make sure things from these direction is proper accurate"), under every replay that must hold, from a phone on the
 //     floor and on the phone's own reading: every rep counted by eye, nothing marked, nothing said.
 import { describe, expect, it } from "vitest";
-import type { ExerciseCamera, Movement } from "@app/shared";
+import type { ExerciseCamera, Movement } from "@app/shared/movement";
 import { proofVideos, readExercise, readMovement, replayTable, runMovement } from "../scripts/movementCheck.js";
 import { REPLAYS } from "../scripts/replays.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";

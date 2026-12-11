@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { movementSchema, type MovementFrame } from "@app/shared";
+import { movementSchema, type MovementFrame } from "@app/shared/movement";
 import { MovementMatcher, PROMISED_JUMP, checkMovement, hopTime, parseMovement } from "../src/index.js";
 import { runChecks, runSteady, type Video } from "../scripts/bodyCheck.js";
 import { runMeasures } from "../scripts/measureCheck.js";

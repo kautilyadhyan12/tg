@@ -38,7 +38,7 @@
 //     flat picture shows it as much as it shows the body's own line from left to right (the
 //     shoulders for the hands, the hips for the feet and the knees);
 //   - left against right: the left's reading less the right's.
-import { KP } from "@app/shared";
+import { KP } from "@app/shared/movement";
 import { LongMemory, Memory } from "./memory.js";
 import type { SteadyBody } from "./steady.js";
 

@@ -1,7 +1,7 @@
 // The pose model's 33 points (the same order as `KP` in @app/shared), and the pairs of them
 // that a real body keeps at one length whatever it does: the bones the possible-body check
 // measures (spec Part 2 §12.2, stage 2). Nothing here names an exercise.
-import { KP, KEYPOINT_COUNT } from "@app/shared";
+import { KP, KEYPOINT_COUNT } from "@app/shared/movement";
 
 export const POINTS = KEYPOINT_COUNT;
 

@@ -6,7 +6,7 @@
 //     own reading: every rep counted by eye, nothing marked, nothing said.
 //   - The kettlebell front squat's clip source, with no whole squat in it, counts 0 and says nothing under each.
 import { describe, expect, it } from "vitest";
-import type { ExerciseCamera, Movement } from "@app/shared";
+import type { ExerciseCamera, Movement } from "@app/shared/movement";
 import { proofVideos, readExercise, readMovement, replayTable, runMovement } from "../scripts/movementCheck.js";
 import { REPLAYS } from "../scripts/replays.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";

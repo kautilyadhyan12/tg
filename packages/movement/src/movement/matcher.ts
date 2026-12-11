@@ -14,8 +14,8 @@
 //   - then a moment more, so a jump from the top is seen (only leaving the floor reads it), and the rep is judged by
 //     every rule;
 //   - a rep whose drive is not seen for longer than a moment, or that lasts longer than any rep, decides nothing.
-import type { CheckedMistake, ExerciseCamera, Movement, MovementRead, MovementReady, MovementRule } from "@app/shared";
-import { KP } from "@app/shared";
+import type { CheckedMistake, ExerciseCamera, Movement, MovementRead, MovementReady, MovementRule } from "@app/shared/movement";
+import { KP } from "@app/shared/movement";
 import { BOTH_SIDES_MEASURES, HEEL_MEASURES, MEASURE_LIST, sideOf, type MeasureName, type MeasuredBody, type Reading } from "../body/measures.js";
 import { facingMiddle, facingOf, turnBetween } from "../body/facing.js";
 import type { SteadyBody } from "../body/steady.js";

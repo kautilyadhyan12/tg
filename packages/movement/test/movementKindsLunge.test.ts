@@ -4,7 +4,7 @@
 // movement, which must count 0 and be told nothing under each (but a split jerk's landing, written on its video), with its own
 // numbers and with every set of numbers made with one person left out; and every lunge counted, given the leg the pictures show in front.
 import { beforeAll, describe, expect, it } from "vitest";
-import type { MovementFrame, SeenPerson } from "@app/shared";
+import type { MovementFrame, SeenPerson } from "@app/shared/movement";
 import type { RepResult } from "../src/index.js";
 import type { Video } from "../scripts/bodyCheck.js";
 import { LEAD_IN, proofTable, proofVideos, readMovement, runMovement } from "../scripts/movementCheck.js";

@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import type { MovementFrame } from "@app/shared";
+import type { MovementFrame } from "@app/shared/movement";
 import type { RepResult } from "../src/index.js";
 import { readKept, type KeptFile } from "../scripts/bodyCheck.js";
 import { LEAD_IN, countedTimes, readMovement } from "../scripts/movementCheck.js";

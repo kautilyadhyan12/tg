@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { MovementFrame } from "@app/shared";
+import type { MovementFrame } from "@app/shared/movement";
 import { bodySize } from "../src/index.js";
 import { readKept, videoOf } from "../scripts/bodyCheck.js";
 import { MOVEMENT_VIDEOS } from "../scripts/movementVideos.js";

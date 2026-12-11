@@ -3,7 +3,7 @@
 // from it, for a child and for a tall man. The pose model gives each point twice, on the
 // picture and in metres; the 3D points, seen from the camera's side, are laid on the
 // picture's by one size and one shift, using the joints the model is sure of.
-import type { SeenPerson } from "@app/shared";
+import type { SeenPerson } from "@app/shared/movement";
 import { MAIN_JOINTS } from "./points.js";
 
 /** Fewer sure joints than this give no size: four points fix a size and a shift with room to spare. */

@@ -13,7 +13,7 @@
 // "fine" only when even the largest the mistake could truly be, at that turn, stays inside its line; otherwise it is
 // unseen. And it is "made" only when the truth is past the line at any turn: for a lean or a closing gap the truth lies
 // further past than the picture, but feet that only look too narrow may be a wide stance seen turned (`madeAtAnyTurn`).
-import type { CheckedMistake, ExerciseCamera, MistakeRead, Movement } from "@app/shared";
+import type { CheckedMistake, ExerciseCamera, MistakeRead, Movement } from "@app/shared/movement";
 import { MEASURE_LIST, type MeasureName, type MeasuredBody } from "../body/measures.js";
 
 /** What the judge found of one mistake in one counted rep: made (the reading went past the mistake's line), fine, or

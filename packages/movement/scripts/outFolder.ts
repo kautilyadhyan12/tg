@@ -4,7 +4,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { measurePointsRecordSchema, type MeasurePointsRecord } from "@app/shared";
+import { measurePointsRecordSchema, type MeasurePointsRecord } from "@app/shared/movement";
 
 export const MARKER = ".measure-points.json";
 // Kd's own folder is read, never changed (Part 2 §11.7).
