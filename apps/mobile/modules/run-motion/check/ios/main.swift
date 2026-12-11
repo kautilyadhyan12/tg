@@ -5,7 +5,7 @@
 //
 //   swiftc -o run-motion-check ios/ShakeSeconds.swift ios/CompassMatrix.swift ios/StepQueue.swift ios/StepTotals.swift \
 //     ios/StepGaps.swift check/ios/main.swift
-//   ./run-motion-check check/motionsense-seconds.json check/compass-holds.json
+//   ./run-motion-check check/motionsense-seconds.json check/compass-holds.json check/locked-runs.json
 //
 // The worst thing first (41c's plan): a runner on an iPhone paused by Auto-pause while running, the run saved shorter than
 // they ran, because an iPhone gives its acceleration in g where Android gives m/s². So real iPhone recordings from outside
@@ -33,8 +33,8 @@ func readJSON(_ path: String) -> [String: Any] {
 }
 
 let arguments = CommandLine.arguments
-guard arguments.count == 3 else {
-  print("Name the two fixtures: check/motionsense-seconds.json check/compass-holds.json")
+guard arguments.count == 4 else {
+  print("Name the three fixtures: check/motionsense-seconds.json check/compass-holds.json check/locked-runs.json")
   exit(1)
 }
 
@@ -280,103 +280,108 @@ shape("a batch at one moment, then walking", batch, [])
 
 // The worst thing first (41d's plan): a runner on a treadmill locks their iPhone, the app is stopped, and at unlock every
 // step of the locked minutes comes in one answer. Handed over as one reading, the app reads the minutes before it as a stand
-// and Auto-pause takes them off the run's time (test/screens/iphoneLocked.test.tsx runs the app's own recorder over both).
+// and Auto-pause takes them, and their steps, off the run. So the iPhone is asked for its own total at each mark of the time
+// asleep. The cases are the contract with the app's own test (check/locked-runs.json, tools/locked-runs-fixture.mjs;
+// test/screens/iphoneLocked.test.tsx feeds the recorder exactly these readings): the Swift must make every one of them.
 
-/// The readings a listener's answers (ms, total) become, through StepGaps and then StepTotals, as the module hands them over.
-func handed(_ answers: [(Double, Double)], _ gaps: inout StepGaps, _ totals: inout StepTotals) -> [StepReading] {
-  let listener = totals.listener
-  var out: [StepReading] = []
-  for answer in answers {
-    for reading in gaps.readings(at: answer.0, total: answer.1) where totals.keep(at: reading.at, total: reading.steps, asked: listener) {
-      out.append(reading)
-    }
+/// The readings an answer becomes, StepGaps' sleep filled from `totals` (the iPhone's answers at its marks).
+func readingsOf(_ answer: StepAnswer, totals: [Double?]) -> [StepReading] {
+  switch answer {
+  case .readings(let readings): return readings
+  case .slept(let sleep): return StepGaps.filled(sleep, totals: totals)
   }
-  return out
 }
 
-let unlockMs: Double = 61_000 + 25 * 60_000
-var lockedGaps = StepGaps()
-var lockedTotals = StepTotals()
-_ = lockedTotals.restart()
-// A minute on screen, three steps a second, then 25 minutes locked at the same pace, then opened.
-let onScreen: [(Double, Double)] = (1...61).map { (i: Int) -> (Double, Double) in (Double(i) * 1_000, 9_000 + Double(i - 1) * 3) }
-let unlockAnswer: (Double, Double) = (unlockMs, 13_680)
-let afterLock: [StepReading] = handed(onScreen + [unlockAnswer], &lockedGaps, &lockedTotals)
-let lockedPart: [StepReading] = afterLock.filter { $0.at > 61_000 }
-let lockedLongest: Double = gapsOf(lockedPart).max() ?? .infinity
-let lockedFirst: Double = lockedPart.first?.at ?? 0
+func marksOf(_ answer: StepAnswer) -> [Double] {
+  if case .slept(let sleep) = answer { return sleep.marks }
+  return []
+}
+
+let locked = readJSON(arguments[3])
+let lockedCases = (locked["cases"] as? [[String: Any]]) ?? []
+check("the fixture holds the locked runs", lockedCases.count == 4 && (locked["everyMs"] as? Double) == StepGaps.everyMs, "\(lockedCases.count) cases")
+for lockedCase in lockedCases {
+  let name = (lockedCase["name"] as? String) ?? "?"
+  let from = ((lockedCase["from"] as? [NSNumber]) ?? []).map(\.doubleValue)
+  let to = ((lockedCase["to"] as? [NSNumber]) ?? []).map(\.doubleValue)
+  let asked: [Double?] = ((lockedCase["totals"] as? [Any]) ?? []).map { ($0 as? NSNumber)?.doubleValue }
+  let expected: [StepReading] = ((lockedCase["readings"] as? [[NSNumber]]) ?? []).map { StepReading(at: $0[0].doubleValue, steps: $0[1].doubleValue) }
+  guard from.count == 2, to.count == 2 else {
+    check("\(name): read", false, "no from or to")
+    continue
+  }
+  var gaps = StepGaps()
+  _ = gaps.answer(at: from[0], total: from[1])
+  let answer = gaps.answer(at: to[0], total: to[1])
+  check("\(name): a sleep with a mark every 5 s, as many as the iPhone answered for", marksOf(answer).count == asked.count, "\(marksOf(answer).count) marks")
+  let made = readingsOf(answer, totals: asked)
+  check("\(name): exactly the readings the app's test is fed", made == expected, "\(made.count) readings, \(expected.count) expected")
+  check("\(name): the totals whole and rising, the last the iPhone's own", inOrder(made) && made.allSatisfy { $0.steps == $0.steps.rounded() } && (made.last?.steps ?? 0) <= to[1], "last \(String(describing: made.last))")
+}
+
+let runningCase: [StepReading] = ((lockedCases.first?["readings"] as? [[NSNumber]]) ?? []).map { StepReading(at: $0[0].doubleValue, steps: $0[1].doubleValue) }
+let runningLongest: Double = gapsOf(runningCase).max() ?? .infinity
+check("running all 25 minutes: no gap of ten seconds, which the app would read as a stand", runningLongest < 10_000, "longest \(runningLongest / 1000) s")
+let standingCase: [StepReading] = ((lockedCases.count > 1 ? lockedCases[1]["readings"] as? [[NSNumber]] : nil) ?? []).map { StepReading(at: $0[0].doubleValue, steps: $0[1].doubleValue) }
+let standingLast: Double = standingCase.last?.at ?? 0
 check(
-  "locked 25 minutes: the steps come spread across them, a reading every 5 s, never one at the unlock",
-  lockedPart.count == 300 && lockedLongest < 5_001 && lockedFirst < 66_001,
-  "\(lockedPart.count) readings, longest gap \(lockedLongest / 1000) s"
-)
-let allLongest: Double = gapsOf(afterLock).max() ?? .infinity
-check("locked 25 minutes: no gap of ten seconds or more, which the app would read as a stand", allLongest < 10_000, "longest \(allLongest / 1000) s")
-let lastIsTheAnswer: Bool = afterLock.last == StepReading(at: unlockMs, steps: 13_680)
-let wholeAndRising: Bool = inOrder(afterLock) && afterLock.allSatisfy { $0.steps == $0.steps.rounded() }
-check(
-  "locked 25 minutes: every step is there, the last reading the iPhone's own answer, the totals whole and rising",
-  lastIsTheAnswer && wholeAndRising,
-  "last \(String(describing: afterLock.last))"
+  "10 minutes running then 15 standing: the readings stop at the 10 minutes (round one, H2), never spread across the stand",
+  standingCase.count == 120 && abs(standingLast - (1_765_000_061_000 + 600_000)) < 1,
+  "\(standingCase.count) readings, the last at \((standingLast - 1_765_000_061_000) / 1000) s"
 )
 
 var stoodGaps = StepGaps()
-var stoodTotals = StepTotals()
-_ = stoodTotals.restart()
-let stoodAnswers: [(Double, Double)] = [(1_000, 500), (2_000, 503), (602_000, 503)]
-let stood: [Double] = handed(stoodAnswers, &stoodGaps, &stoodTotals).map(\.steps)
-check("locked with no step taken: nothing made up, so the app sees the stand", stood == [500, 503], "\(stood.count) readings")
+_ = stoodGaps.answer(at: 1_000, total: 500)
+let stoodAnswer = stoodGaps.answer(at: 601_000, total: 500)
+check("locked with no step taken: one answer, nothing to fill, so the app sees the stand", stoodAnswer == .readings([StepReading(at: 601_000, steps: 500)]), "\(stoodAnswer)")
 
 var onGaps = StepGaps()
 let onAnswers: [(Double, Double)] = [(1_000, 10), (2_000, 13), (3_000, 16), (5_900, 20)]
-var onCounts: [Int] = []
-for answer in onAnswers { onCounts.append(onGaps.readings(at: answer.0, total: answer.1).count) }
-check("the screen on, an answer each second: each is one reading, as it came", onCounts == [1, 1, 1, 1], "2.9 s is not asleep")
+var onSleeps = 0
+for answer in onAnswers {
+  if case .slept = onGaps.answer(at: answer.0, total: answer.1) { onSleeps += 1 }
+}
+check("the screen on, an answer each second: no sleep, each as it came", onSleeps == 0, "2.9 s is not asleep")
 
-var longGaps = StepGaps()
-_ = longGaps.readings(at: 0, total: 0)
+var dayGaps = StepGaps()
+_ = dayGaps.answer(at: 0, total: 0)
 let dayMs: Double = 24 * 3_600_000
-let wholeDay: [StepReading] = longGaps.readings(at: dayMs, total: 100_000)
-let dayLastIsTheAnswer: Bool = wholeDay.last == StepReading(at: dayMs, steps: 100_000)
+let dayMarks: [Double] = marksOf(dayGaps.answer(at: dayMs, total: 100_000))
+let dayLongest: Double = gapsOf(dayMarks.map { StepReading(at: $0, steps: 0) }).max() ?? .infinity
 check(
-  "asleep a whole day, the longest run: no more readings than the app takes, the last the answer's own",
-  wholeDay.count <= StepGaps.mostReadings && dayLastIsTheAnswer,
-  "\(wholeDay.count) readings"
-)
-let dayLongest: Double = gapsOf(wholeDay).max() ?? .infinity
-check("asleep a whole day: still no gap of ten seconds between readings", dayLongest < 10_000, "longest \(dayLongest / 1000) s")
-
-var fewGaps = StepGaps()
-_ = fewGaps.readings(at: 0, total: 1_000)
-let fortySteps: [StepReading] = fewGaps.readings(at: 600_000, total: 1_040)
-let fortyLast: Double = fortySteps.last?.steps ?? 0
-check(
-  "40 steps across 10 minutes asleep: a reading only where the total rises, all 40 there",
-  fortySteps.count == 40 && inOrder(fortySteps) && fortyLast == 1_040,
-  "\(fortySteps.count) readings"
+  "asleep a whole day, the longest run: no more marks than readings the app takes, none ten seconds apart",
+  dayMarks.count < StepGaps.mostReadings && dayLongest < 10_000,
+  "\(dayMarks.count) marks, \(dayLongest / 1000) s apart"
 )
 
-var restarted = StepGaps()
-_ = restarted.readings(at: 1_000, total: 500)
-restarted.restart()
-let afterRestart: [StepReading] = restarted.readings(at: 900_000, total: 4_000)
-check("a new listener: its first answer is one reading, nothing spread from the last listener's", afterRestart.count == 1, "one")
+// The app opened again after the iPhone closed it while locked (round one, H1): the last reading kept before it closed is
+// where the time away is filled from, never a new listener's single reading carrying every step.
+var reopenedGaps = StepGaps()
+reopenedGaps.restart(from: StepReading(at: 1_765_000_061_000, steps: 9_180))
+let reopenedAnswer = reopenedGaps.answer(at: 1_765_001_561_000, total: 13_680)
+check("opened again after the iPhone closed it: the time away is a sleep to fill", marksOf(reopenedAnswer).count == 299, "\(marksOf(reopenedAnswer).count) marks")
+var freshGaps = StepGaps()
+freshGaps.restart()
+check("a new Start: its first answer is one reading, nothing filled from before it", freshGaps.answer(at: 900_000, total: 4_000) == .readings([StepReading(at: 900_000, steps: 4_000)]), "one")
 
 var outOfOrder = StepGaps()
-_ = outOfOrder.readings(at: 10_000, total: 500)
-let older: [StepReading] = outOfOrder.readings(at: 9_000, total: 498)
-let spreadFrom: [StepReading] = outOfOrder.readings(at: 70_000, total: 680)
-let spreadStart: Double = spreadFrom.first?.at ?? 0
+_ = outOfOrder.answer(at: 10_000, total: 500)
+let older = outOfOrder.answer(at: 9_000, total: 498)
+let laterMarks: [Double] = marksOf(outOfOrder.answer(at: 70_000, total: 680))
 check(
-  "an answer older than the last one changes nothing: the next sleep is spread from the last answer",
-  older.count == 1 && spreadFrom.count == 12 && spreadStart == 15_000,
-  "\(spreadFrom.count) readings from \(spreadStart)"
+  "an answer older than the last one changes nothing: the next sleep is filled from the last answer",
+  older == .readings([StepReading(at: 9_000, steps: 498)]) && laterMarks.count == 11 && laterMarks.first == 15_000,
+  "\(laterMarks.count) marks from \(String(describing: laterMarks.first))"
 )
 
 var notNumbers = StepGaps()
-let noTime: [StepReading] = notNumbers.readings(at: .nan, total: 5)
-let noTotal: [StepReading] = notNumbers.readings(at: 1_000, total: .infinity)
-check("an answer that is not a number is no reading", noTime.isEmpty && noTotal.isEmpty, "NaN")
+check("an answer that is not a number is no reading", notNumbers.answer(at: .nan, total: 5) == .readings([]) && notNumbers.answer(at: 1_000, total: .infinity) == .readings([]), "NaN")
+
+let shortSleep = StepSleep(from: StepReading(at: 0, steps: 100), to: StepReading(at: 4_000, steps: 112), marks: [])
+check("a sleep shorter than a mark: the answer itself", StepGaps.filled(shortSleep, totals: []) == [StepReading(at: 4_000, steps: 112)], "4 s")
+let missing = StepSleep(from: StepReading(at: 0, steps: 100), to: StepReading(at: 15_000, steps: 130), marks: [5_000, 10_000])
+check("a mark the iPhone gave no total for: spread evenly", StepGaps.filled(missing, totals: [110, nil]) == StepGaps.spread(missing), "nil")
+check("a total lower than the one before (the count catching up): held at the one before", StepGaps.filled(missing, totals: [115, 112]) == [StepReading(at: 5_000, steps: 115), StepReading(at: 15_000, steps: 130)], "115, 112")
 
 print(failed == 0 ? "All passed." : "\(failed) failed.")
 exit(failed == 0 ? 0 : 1)

@@ -169,11 +169,12 @@ describe.runIf(built !== undefined)("the app the iPhone check built", () => {
 
   // The worst thing first (41d's plan): a runner locks their iPhone and the run stops measuring without a word. Without
   // "location" the location package refuses a run's start outright, and the run never begins on an iPhone; without "audio"
-  // the run's voice is not heard with the screen locked. Nothing else goes on with the screen locked.
+  // the run's voice is not heard with the screen locked. "fetch" is the task package's own, added by itself and in the app
+  // before 41d (master's run 48742992138); the app asks for no background fetch. Nothing else.
   it("goes on with the screen locked for a run's location and its voice, and for nothing else", () => {
     const plist = JSON.parse(readFileSync(built ?? "", "utf8")) as Record<string, unknown>;
     const modes = plist["UIBackgroundModes"];
-    expect(Array.isArray(modes) ? [...(modes as string[])].sort() : modes).toEqual(["audio", "location"]);
+    expect(Array.isArray(modes) ? [...(modes as string[])].sort() : modes).toEqual(["audio", "fetch", "location"]);
   });
 });
 

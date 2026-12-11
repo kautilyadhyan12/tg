@@ -1010,22 +1010,31 @@ describe("the location, before a run on an iPhone (41d)", () => {
     expect(location.started[0]?.options).toMatchObject({ showsBackgroundLocationIndicator: true, pausesUpdatesAutomatically: false });
   });
 
-  it.each([
-    ["Precise Location off", { iosAccuracy: "reduced" }, "Precise Location is off for this app. Turn it on in Settings to measure your run."],
-    ["Location Services off", { services: false }, "Location Services is off on this iPhone. Turn it on in Settings to record your run."],
-  ] as const)("%s: named as the iPhone names it, Open settings its one button, and nothing starts", async (_, answer, words) => {
-    Object.assign(location, answer);
+  it("Precise Location off: named as the iPhone names it, Open settings (the app's own page, where it is turned on), and nothing starts", async () => {
+    location.iosAccuracy = "reduced";
     const opened = jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
     const s = runServer();
     await openRunning(s);
     await fireEvent.press(screen.getByRole("button", { name: "Start run" }));
-    expect(await screen.findByText(words)).toBeTruthy();
-    // An iPhone never asks again for Precise Location, and no app turns its Location Services on: Android's buttons never.
+    expect(await screen.findByText("Precise Location is off for this app. Turn it on in Settings to measure your run.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Allow precise location" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Turn on location" })).toBeNull();
     opened.mockClear();
     await fireEvent.press(screen.getByRole("button", { name: "Open settings" }));
     expect(opened).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Get ready")).toBeNull();
+    expect(location.started).toHaveLength(0);
+  });
+
+  it("Location Services off: the way to it named (no app can open it), no button that opens elsewhere, and nothing starts", async () => {
+    location.services = false;
+    const s = runServer();
+    await openRunning(s);
+    await fireEvent.press(screen.getByRole("button", { name: "Start run" }));
+    expect(
+      await screen.findByText("Location Services is off on this iPhone. Turn it on in Settings > Privacy & Security > Location Services to record your run."),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Turn on location" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open settings" })).toBeNull();
     expect(screen.queryByText("Get ready")).toBeNull();
     expect(location.started).toHaveLength(0);
   });

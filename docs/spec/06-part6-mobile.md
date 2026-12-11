@@ -539,9 +539,10 @@ that hands the shared code what Android's hands it (the shake in m/s², Android'
 rises; Motion & Fitness asked before an indoor run); their sums are checked on GitHub's Mac against real iPhone recordings,
 and the borrowed iPhone proves the rest. Since 41d an outdoor run goes on with an iPhone's screen locked, on location
 "While Using the App" alone (never "Always"; the "location" and "audio" background modes, the iPhone's location mark at
-the top); an indoor run asks for no location, so a locked iPhone stops the app, and at unlock the steps the iPhone counted
-meanwhile come spread across the time it slept and the lines due meanwhile are let go: the result is right at unlock,
-the voice quiet while locked (Kd, 2026-12-11, `rulings/2026-12-11-41d.md`). Google's closed test (12 testers, 14 days)
+the top); an indoor run asks for no location, so a locked iPhone stops the app (or closes it), and at unlock the steps of
+that time are asked of the iPhone's own count every five seconds, nothing decided until they are in, and the lines due
+meanwhile are let go: the result is right at unlock, the voice quiet while locked (Kd, 2026-12-11,
+`rulings/2026-12-11-41d.md`). Google's closed test (12 testers, 14 days)
 starts when the app is completely built. From 2026-10-12 a member feature is built for
 the phone only.
 

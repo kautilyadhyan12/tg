@@ -476,7 +476,8 @@ jest.mock("../../src/screens/running/runVoiceNative", () => {
 // question that throws), `steps.asked` counts the questions.
 jest.mock("../../src/screens/running/runMotionNative", () => {
   const freshCompass = () => ({ none: false, old: false, reading: false, starts: 0, stops: 0, places: [], listeners: [] });
-  const freshSteps = () => ({ can: true, old: false, answer: "ok", ask: "ok", asked: 0, reading: false, starts: 0, stops: 0, waiting: [] });
+  // `iphone`: the counter is an iPhone's (41d), which says whether its readings are up to now (`settled`).
+  const freshSteps = () => ({ can: true, old: false, answer: "ok", ask: "ok", asked: 0, reading: false, starts: 0, stops: 0, waiting: [], iphone: false, settled: true });
   const fresh = () => ({ missing: false, fails: false, reading: false, starts: 0, stops: 0, waiting: [], compass: freshCompass(), steps: freshSteps() });
   const motion = { ...fresh() };
   motion.send = (at, sd, n = 25) => {
@@ -568,7 +569,8 @@ jest.mock("../../src/screens/running/runMotionNative", () => {
     motion,
     get runMotionNative() {
       if (motion.missing) return null;
-      const withSteps = motion.steps.old ? native : { ...native, ...stepsNative };
+      const iphoneSteps = motion.steps.iphone ? { stepsSettled: () => motion.steps.settled } : {};
+      const withSteps = motion.steps.old ? native : { ...native, ...stepsNative, ...iphoneSteps };
       return motion.compass.old ? withSteps : { ...withSteps, ...compassNative };
     },
   };

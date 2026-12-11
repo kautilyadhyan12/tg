@@ -112,15 +112,15 @@ jobs:
 
       # The worst thing the run's motion could do on an iPhone (41c): read an iPhone's g as Android's m/s², so a runner's
       # shake is 9.8 times smaller and Auto-pause stops the run. Real iPhone recordings, every hold of the compass and the
-      # step queue's cases, and the steps of a locked iPhone spread across the time it slept (41d), compiled with the Mac's
-      # own Swift, no simulator (modules/run-motion/check/ios).
+      # step queue's cases, and the steps of a locked iPhone filled from its own count, exactly as the app's test is fed
+      # them (41d, check/locked-runs.json), compiled with the Mac's own Swift, no simulator (modules/run-motion/check/ios).
       - name: the run's motion on iPhone
         if: env.CHECKS == 'true'
         working-directory: apps/mobile/modules/run-motion
         run: |
           swiftc -o "$RUNNER_TEMP/run-motion-check" ios/ShakeSeconds.swift ios/CompassMatrix.swift ios/StepQueue.swift \
             ios/StepTotals.swift ios/StepGaps.swift check/ios/main.swift
-          "$RUNNER_TEMP/run-motion-check" check/motionsense-seconds.json check/compass-holds.json
+          "$RUNNER_TEMP/run-motion-check" check/motionsense-seconds.json check/compass-holds.json check/locked-runs.json
 
       # The run's voice on an iPhone (41c): a Western English voice, never a novelty one; a line the iPhone slept through let
       # go, never said late (41d) (modules/run-voice/check/ios).

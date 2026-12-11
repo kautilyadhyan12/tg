@@ -58,6 +58,10 @@ public class RunMotionModule: Module {
     /// The readings since the last take, oldest first: { at, steps }.
     Function("stepsTake") { () -> [[String: Any]] in Steps.shared.take() }
 
+    /// Whether the readings are up to now (41d): false from the moment the app slept (the screen locked, or the app closed)
+    /// until the steps of that time are in the next take, so the app decides nothing from a gap that is only its sleep.
+    Function("stepsSettled") { () -> Bool in Steps.shared.settled() }
+
     OnDestroy {
       Shake.shared.stop()
       Compass.shared.stop()
@@ -237,22 +241,30 @@ private final class Compass: NSObject, CLLocationManagerDelegate {
 /// Android's counter's: the app opened again goes on from the same moment, and the steps taken while it was closed are in
 /// the next one. Only a higher total reaches the app, as Android's counter hands one over only at a step (StepTotals). How
 /// soon an iPhone's count catches up with a step is not known before a real iPhone. With the screen locked the iPhone stops
-/// the app; the steps it counted meanwhile come with the first answer after, spread across the time asleep (StepGaps, 41d).
+/// the app, or closes it; the steps it counted meanwhile are asked of its own count, mark by mark across the time asleep
+/// (StepGaps, 41d), and the app is told they are not yet in (`settled`) until they are.
 private final class Steps {
   static let shared = Steps()
   private static let lookEvery = DispatchTimeInterval.seconds(1)
   /// Room for the readings of a sleep as long as the longest run (StepGaps.mostReadings), and the ones around it, under
   /// the app's own limit of 10,000 a take (phoneStepsSchema).
   private static let mostWaiting = 9_500
-  /// Kept on the phone only until the run ends: the moment counted from, and the last total kept from it.
+  /// A sleep's marks asked of the iPhone this many at a time.
+  private static let asksAtOnce = 200
+  /// Kept on the phone only until the run ends: the moment counted from, and the last total kept from it and its time.
   private static let fromKey = "kwazo.runSteps.from"
   private static let lastKey = "kwazo.runSteps.last"
+  private static let lastAtKey = "kwazo.runSteps.lastAt"
   private let pedometer = CMPedometer()
   private let lock = NSLock()
   private var waiting = StepQueue(most: Steps.mostWaiting)
   private var timer: DispatchSourceTimer?
   private var totals = StepTotals()
   private var gaps = StepGaps()
+  /// A sleep's marks being asked of the iPhone: no other answer is taken meanwhile.
+  private var filling = false
+  /// When the last answer came (ms since 1970): long ago, the app has slept since.
+  private var answeredAt = 0.0
 
   func ask(_ answer: @escaping (String) -> Void) {
     guard CMPedometer.isStepCountingAvailable() else { return answer("none") }
@@ -285,11 +297,20 @@ private final class Steps {
     let keptFrom = kept.object(forKey: Steps.fromKey) as? Double
     let from = StepStart.from(kept: keptFrom, now: Date().timeIntervalSince1970)
     let floor = keptFrom == from ? kept.object(forKey: Steps.lastKey) as? Double : nil
+    let floorAt = floor == nil ? nil : kept.object(forKey: Steps.lastAtKey) as? Double
     kept.set(from, forKey: Steps.fromKey)
-    if floor == nil { kept.removeObject(forKey: Steps.lastKey) }
+    if floor == nil {
+      kept.removeObject(forKey: Steps.lastKey)
+      kept.removeObject(forKey: Steps.lastAtKey)
+    }
     let start = Date(timeIntervalSince1970: from)
     let listener = totals.restart(floor: floor)
-    gaps.restart()
+    // Opened again during the run (the iPhone closed the app while locked): the time it was away is filled from the last
+    // reading kept, and the app is told the steps are not in until it is (round one, H1).
+    let away = floor.flatMap { total in floorAt.map { StepReading(at: $0, steps: total) } }
+    gaps.restart(from: away)
+    filling = false
+    answeredAt = away?.at ?? Date().timeIntervalSince1970 * 1000
     let look = DispatchSource.makeTimerSource(queue: DispatchQueue.global(qos: .utility))
     look.schedule(deadline: .now(), repeating: Steps.lookEvery)
     look.setEventHandler { [weak self] in self?.look(from: start, listener: listener) }
@@ -305,10 +326,12 @@ private final class Steps {
     timer = nil
     _ = totals.restart()
     gaps.restart()
+    filling = false
     waiting.clear()
     // The run has ended: its next Start counts from its own moment.
     UserDefaults.standard.removeObject(forKey: Steps.fromKey)
     UserDefaults.standard.removeObject(forKey: Steps.lastKey)
+    UserDefaults.standard.removeObject(forKey: Steps.lastAtKey)
   }
 
   func take() -> [[String: Any]] {
@@ -317,20 +340,108 @@ private final class Steps {
     return waiting.take().map { ["at": $0.at, "steps": $0.steps] }
   }
 
+  /// Whether the readings are up to now: nothing being read, or an answer within the last few seconds and no sleep being
+  /// filled.
+  func settled() -> Bool {
+    lock.lock()
+    defer { lock.unlock() }
+    if timer == nil { return true }
+    return !filling && Date().timeIntervalSince1970 * 1000 - answeredAt <= StepGaps.asleepAfterMs
+  }
+
   private func look(from start: Date, listener: Int) {
+    lock.lock()
+    let busy = filling
+    lock.unlock()
+    if busy { return }
     pedometer.queryPedometerData(from: start, to: Date()) { [weak self] data, error in
-      guard let self, let data, error == nil else { return }
+      guard let self else { return }
+      self.lock.lock()
+      guard listener == self.totals.listener, !self.filling else {
+        self.lock.unlock()
+        return
+      }
+      // An answer that failed is still an answer: the app is awake, and a phone that will not count is not waited for.
+      self.answeredAt = Date().timeIntervalSince1970 * 1000
+      guard let data, error == nil else {
+        self.lock.unlock()
+        return
+      }
       let total = data.numberOfSteps.doubleValue
       let at = data.endDate.timeIntervalSince1970 * 1000
-      self.lock.lock()
-      defer { self.lock.unlock() }
-      guard listener == self.totals.listener else { return }
-      var kept: Double?
-      for reading in self.gaps.readings(at: at, total: total) where self.totals.keep(at: reading.at, total: reading.steps, asked: listener) {
-        self.waiting.add(at: reading.at, steps: reading.steps)
-        kept = reading.steps
+      switch self.gaps.answer(at: at, total: total) {
+      case .readings(let readings):
+        self.hand(readings, listener: listener)
+        self.lock.unlock()
+      case .slept(let sleep):
+        self.filling = true
+        self.lock.unlock()
+        let asked = Asked(count: sleep.marks.count)
+        self.fill(sleep, asked: asked, fromMark: 0, start: start, listener: listener)
       }
-      if let kept { UserDefaults.standard.set(kept, forKey: Steps.lastKey) }
     }
+  }
+
+  /// A sleep's marks asked of the iPhone, `asksAtOnce` at a time, then its readings handed over together.
+  private func fill(_ sleep: StepSleep, asked: Asked, fromMark first: Int, start: Date, listener: Int) {
+    let end = min(sleep.marks.count, first + Steps.asksAtOnce)
+    guard first < end else {
+      let readings = StepGaps.filled(sleep, totals: asked.totals())
+      lock.lock()
+      defer { lock.unlock() }
+      filling = false
+      guard listener == totals.listener else { return }
+      hand(readings, listener: listener)
+      answeredAt = Date().timeIntervalSince1970 * 1000
+      return
+    }
+    let group = DispatchGroup()
+    for i in first..<end {
+      group.enter()
+      let mark = Date(timeIntervalSince1970: sleep.marks[i] / 1000)
+      pedometer.queryPedometerData(from: start, to: mark) { data, error in
+        if error == nil, let data { asked.set(i, data.numberOfSteps.doubleValue) }
+        group.leave()
+      }
+    }
+    group.notify(queue: DispatchQueue.global(qos: .utility)) { [weak self] in
+      self?.fill(sleep, asked: asked, fromMark: end, start: start, listener: listener)
+    }
+  }
+
+  /// Readings handed to the app: only those StepTotals keeps, and the last kept, with its time, kept on the phone until
+  /// the run ends. Called with `lock` held.
+  private func hand(_ readings: [StepReading], listener: Int) {
+    var last: StepReading?
+    for reading in readings where totals.keep(at: reading.at, total: reading.steps, asked: listener) {
+      waiting.add(at: reading.at, steps: reading.steps)
+      last = reading
+    }
+    if let last {
+      UserDefaults.standard.set(last.steps, forKey: Steps.lastKey)
+      UserDefaults.standard.set(last.at, forKey: Steps.lastAtKey)
+    }
+  }
+}
+
+/// The iPhone's totals at a sleep's marks, as they come back, each on its own time.
+private final class Asked {
+  private let lock = NSLock()
+  private var answers: [Double?]
+
+  init(count: Int) {
+    answers = Array(repeating: nil, count: count)
+  }
+
+  func set(_ i: Int, _ total: Double) {
+    lock.lock()
+    defer { lock.unlock() }
+    answers[i] = total
+  }
+
+  func totals() -> [Double?] {
+    lock.lock()
+    defer { lock.unlock() }
+    return answers
   }
 }

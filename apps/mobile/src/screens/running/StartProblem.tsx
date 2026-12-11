@@ -22,7 +22,9 @@ export async function turnOnLocation(): Promise<boolean> {
 /** The one thing to press for each problem. A switch over every kind: a new kind will not build until
  *  it is given its own button here. */
 function AgainButtons({ problem, onAgain, onAnyway, onWithoutSteps }: { problem: StartProblem; onAgain: () => void; onAnyway: () => void; onWithoutSteps: () => void }) {
-  // An iPhone never asks again for Precise Location, and no app can turn its Location Services on (41d): its Settings.
+  // An iPhone (41d): Precise Location is turned on in the app's own page in Settings (the app does not ask for it for one
+  // session, which needs a sentence of its own); Location Services under Privacy & Security, which no app can open, so its
+  // words name the way and Start is pressed again.
   const iphone = Platform.OS === "ios";
   switch (problem) {
     case "approximate":
@@ -38,7 +40,7 @@ function AgainButtons({ problem, onAgain, onAnyway, onWithoutSteps }: { problem:
     case "denied":
       return <Button kind="link" label="Allow location" onPress={onAgain} />;
     case "off":
-      if (iphone) return <Button kind="link" label="Open settings" onPress={openAppSettings} />;
+      if (iphone) return null;
       return (
         <Button
           kind="link"
