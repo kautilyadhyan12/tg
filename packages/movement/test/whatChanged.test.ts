@@ -5,7 +5,8 @@
 // path into such a folder are named one by one; and the check master requires is run on what GitHub would hand it.
 // What this cannot see: a path into those folders put together from pieces that name none of them.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -104,13 +105,14 @@ function filesTestsRun(): string[] {
   return files.map(inRepo);
 }
 
-/** The folders ci.yml says the movement never reads, and a records file, as a piece of a path written in the code. */
-const INTO_THOSE_FOLDERS = /(^|[\\/])(apps|docs|infra)([\\/]|$)|iphone\.yml|\.md\b/;
+/** The folders ci.yml says the movement never reads, and a records file, as a piece of a path written in the code. The
+ *  shared package is one of them; its name inside an import by a package's name ("@app/shared/movement") is no path. */
+const INTO_THOSE_FOLDERS = /(^|[\\/])(apps|docs|infra|shared)([\\/]|$)|^shared$|iphone\.yml|\.md\b/;
 /** The package's files whose code holds such a piece, in any string (a comment is not code). */
 function filesNamingThoseFolders(): string[] {
   const own = [import.meta.filename, join(import.meta.dirname, "fixtures", "pullRequestFiles.ts")];
   const names = (node: ts.Node): boolean =>
-    ((ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) && INTO_THOSE_FOLDERS.test(node.text)) ||
+    ((ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) && !node.text.startsWith("@app/") && INTO_THOSE_FOLDERS.test(node.text)) ||
     (ts.forEachChild(node, names) ?? false);
   return codeFiles()
     .filter((file) => !own.includes(file))
@@ -151,7 +153,9 @@ describe("what the movement's tests and proof read", () => {
     // no other: a file one of these comes to import is red here until it is in both.
     expect(outside.filter((f) => f.startsWith("packages/shared/"))).toEqual(SHARED_FILES_RUN);
     // The rest of the shared package is left out; no other package is.
-    expect(["packages/shared/src/index.ts", "packages/shared/src/memberBills.ts", "packages/shared/test/pose.test.ts", "packages/shared/tsconfig.json"].filter((f) => !neverRead(f))).toEqual([]);
+    expect(["packages/shared/src/index.ts", "packages/shared/src/memberBills.ts", "packages/shared/test/pose.test.ts", "packages/shared/eslint.config.js"].filter((f) => !neverRead(f))).toEqual([]);
+    // The compiler settings beside the door's files are read when those are run (vitest takes each file's nearest).
+    expect(neverRead("packages/shared/tsconfig.json")).toBe(false);
     expect(["packages/engine/src/index.ts", "packages/config/eslint-base.js", "packages/new/a.ts"].filter(neverRead)).toEqual([]);
   }, 60_000);
 
@@ -164,14 +168,36 @@ describe("what the movement's tests and proof read", () => {
     "scripts/phone-test.ts": "a command for the phone on the cable: no test runs it",
     "scripts/movementVideos.ts": "notes on the kept videos that name a ruling's file: words, never opened",
     "scripts/video-check.ts": "a command that writes table.md beside its own results: no test runs it",
+    "test/movementForm.test.ts": "the Library's squat file, which it opens: library/ is in MOVEMENT_READS",
+    "test/keptReadings.test.ts": "the shared pose file, which it loads: in MOVEMENT_READS",
   };
   it("the files that build a path into those folders, or name a records file, are the ones named here", () => {
     const naming = filesNamingThoseFolders();
     expect(naming).toEqual(Object.keys(BUILDS_A_PATH).sort());
     const run = filesTestsRun().map((f) => f.replace(/^packages\/movement\//, ""));
-    // Those a test's code runs: each opens nothing there but what MOVEMENT_READS holds.
-    expect(naming.filter((f) => run.includes(f))).toEqual(["scripts/movementVideos.ts", "scripts/voiceLines.ts", "test/measurePoints.test.ts"]);
+    // Those a test's code runs: each opens nothing there but what MOVEMENT_READS holds (BUILDS_A_PATH says what).
+    expect(naming.filter((f) => run.includes(f))).toEqual(["scripts/movementVideos.ts", "scripts/voiceLines.ts", "test/keptReadings.test.ts", "test/measurePoints.test.ts", "test/movementForm.test.ts"]);
   }, 60_000);
+
+  it("a real .js file beside the .ts one an import names is the file followed, as it is the file that runs", () => {
+    const dir = mkdtempSync(join(tmpdir(), "followed-"));
+    try {
+      writeFileSync(join(dir, "start.ts"), 'import "./beside.js";\nimport "./alone.js";\n');
+      for (const name of ["beside.ts", "beside.js", "alone.ts"]) writeFileSync(join(dir, name), "export {};\n");
+      expect(readingFiles(join(dir, "start.ts")).map((f) => relative(dir, f)).sort()).toEqual(["alone.ts", "beside.js", "start.ts"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("an import by a package's name that is no door of a package here stops the follower, a data file of another package too", () => {
+    const from = (spec: string): (() => string[]) => () => readingFiles(join(PACKAGE, "test", "one.ts"), (f) => (f.endsWith("one.ts") ? `import ${JSON.stringify(spec)};` : readFileSync(f, "utf8")));
+    expect(from("@app/shared/data/x.json")).toThrow(/no door/);
+    expect(from("@app/shared/src/memberBills.ts")).toThrow(/no door/);
+    expect(from("@app/nothing")).toThrow(/no door/);
+    expect(from("@app/movement/movements/squat.json")()).toHaveLength(1);
+    expect(from("zod")()).toHaveLength(1);
+  });
 
   it("the phone's files a test opens are in MOVEMENT_READS", () => {
     expect(inRepo(CLIPS)).toBe("apps/mobile/assets/voice");
@@ -225,7 +251,10 @@ describe.skipIf(!HAS_BASH)("which pull requests leave the movement's tests and p
     ["the shared package's list of doors", ["packages/shared/package.json"], "true"],
     ["the words an exercise file is checked against", ["packages/shared/src/library/words.ts"], "true"],
     ["one of the Library's exercise files", ["packages/shared/library/exercises/squat.json"], "true"],
-    ["shared files whose names only begin or end like the movement's", ["packages/shared/src/movementExtra.ts", "packages/shared/src/poseNotes.ts", "packages/shared/src/gym/voice.ts", "packages/shared/src/library/words.tsx"], "false"],
+    ["shared files whose names only begin or end like the movement's", ["packages/shared/src/movementExtra.ts", "packages/shared/src/poseNotes.ts", "packages/shared/src/gym/voice.ts", "packages/shared/src/library/wordsList.ts", "packages/shared/src/pose/notes.ts"], "false"],
+    ["a .js file beside the pose's shared file, which would run in its place", ["packages/shared/src/pose.js"], "true"],
+    ["a data file beside the Library's words, under their name", ["packages/shared/src/library/words.json"], "true"],
+    ["the shared package's compiler settings", ["packages/shared/tsconfig.json"], "true"],
     ["a shared file moved out from under the movement's door, under both its names", ["packages/shared/src/gymVoice.ts", "packages/shared/src/voice.ts"], "true"],
     ["a coach's clip recorded again", ["apps/mobile/assets/voice/breathe_out_0.m4a"], "true"],
     ["the app's list of clips", ["apps/mobile/src/camera/voiceClips.ts"], "true"],

@@ -54,13 +54,14 @@ jobs:
           # comes into it by a door of its own (@app/shared/movement, packages/shared/src/movementEntry.ts), never
           # by the entry that runs every file of it. MOVEMENT_READS: the files inside those folders that a movement
           # test does run or open: the coach's clips and the app's list of them, and in the shared package that
-          # door, the files it leads to, the package's own list of doors and the Library's exercise files. A file
+          # door, the files it leads to under any ending (a .js file beside one of them would run in its place),
+          # the package's own list of doors, its compiler settings and the Library's exercise files. A file
           # in neither (any other package, the package list, a folder nobody has named here) runs them; so does a
           # change to this file, an error in either list, and every push to
           # master. packages/movement/test/whatChanged.test.ts runs the lines below as they stand, follows every
           # movement test's imports and is red when one leads to a never-read file, and holds the names of the files
           # that build a path into those folders.
-          MOVEMENT_READS: '^apps/mobile/(assets/voice/|src/camera/voiceClips\.ts$)|^packages/shared/(package\.json$|library/|src/(movementEntry|pose|movement|movementDefinition|voice|events)\.ts$|src/library/(exerciseFile|words)\.ts$)'
+          MOVEMENT_READS: '^apps/mobile/(assets/voice/|src/camera/voiceClips\.ts$)|^packages/shared/((package|tsconfig)\.json$|library/|src/(movementEntry|pose|movement|movementDefinition|voice|events)\.[^/]+$|src/library/(exerciseFile|words)\.[^/]+$)'
           MOVEMENT_NEVER_READS: '\.md$|^apps/(api|web|mobile)/|^packages/shared/|^docs/|^infra/|^\.github/workflows/iphone\.yml$'
           # The green runs of this repository's own, never a fork's whose branch has the same name.
           RUNS_OF_OURS: '.workflow_runs[] | select(.head_repository.full_name == env.REPO) | .head_sha'

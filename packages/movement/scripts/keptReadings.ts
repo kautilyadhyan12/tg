@@ -31,8 +31,9 @@ export const KEPT_MOST = 4e9;
 export const READING_FILE = join(import.meta.dirname, "bodyReading.ts");
 const THIS_FILE = join(import.meta.dirname, "keptReadings.ts");
 const REPO = resolve(import.meta.dirname, "../../..");
-/** An import of this repository's own code by a package's name: every "@app/..." but a data file. */
-const OWN_CODE = /^@app\/(?!.*\.json$)/;
+/** An import of this repository's own by a package's name: every "@app/..." but the movement's own data files, which
+ *  lie in this package and hold no code. A data file of another package has no door here, so it stops the follower. */
+const OWN_CODE = /^@app\/(?!movement\/.+\.json$)/;
 
 /** Whether readings are kept: on the laptop, unless MOVEMENT_KEEP is "off"; never on GitHub (CI set). */
 export function keepingOn(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
@@ -206,10 +207,10 @@ function packagesOf(): ReadonlyMap<string, string> {
   return out;
 }
 
-/** A relative import's file: "./x.js" is ./x.ts. */
+/** A relative import's file: "./x.js" is ./x.ts, unless a real x.js lies beside it, which is the one that runs. */
 function fileOf(from: string, spec: string): string {
   const base = resolve(dirname(from), spec);
-  for (const f of [base.replace(/\.js$/, ".ts"), base, `${base}.ts`, join(base, "index.ts")]) if (existsSync(f) && statSync(f).isFile()) return f;
+  for (const f of [base, base.replace(/\.js$/, ".ts"), `${base}.ts`, join(base, "index.ts")]) if (existsSync(f) && statSync(f).isFile()) return f;
   throw new Error(`keptReadings: ${spec}, imported by ${relative(REPO, from)}, is no file`);
 }
 

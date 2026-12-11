@@ -13,7 +13,18 @@ const whole = { name: "@app/shared", message: "Import from @app/shared/movement 
 const [, engineImports] = restrictions.rules["no-restricted-imports"];
 const door = [
   { files: ["src/**/*.ts"], rules: { "no-restricted-imports": ["error", { ...engineImports, paths: [whole] }] } },
-  { files: ["test/**/*.ts", "scripts/**/*.ts"], rules: { "no-restricted-imports": ["error", { paths: [whole] }] } },
+  {
+    files: ["test/**/*.ts", "scripts/**/*.ts"],
+    rules: {
+      "no-restricted-imports": ["error", { paths: [whole] }],
+      // The ways into a package that the rule above and the import follower (scripts/keptReadings.ts) cannot see.
+      "no-restricted-syntax": [
+        "error",
+        { selector: "CallExpression[callee.object.name='vi'][callee.property.name=/^(mock|doMock|importActual|importMock)$/]", message: "No vi.mock or vi.import* here: the import follower cannot see what it loads." },
+        { selector: "ImportExpression:not([source.type='Literal'])", message: "import() takes a plain string here: the import follower cannot see a name built from pieces." },
+      ],
+    },
+  },
 ];
 
 export default [...base, { ...restrictions, files: ["src/**/*.ts"] }, ...door];
