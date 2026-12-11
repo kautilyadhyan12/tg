@@ -1,0 +1,156 @@
+{
+  "format": 1,
+  "name": "good-morning",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, the whole body in the picture: in front of you and turned a little, side-on, or from the front.",
+  "drive": {
+    "measure": "shoulders height",
+    "toward": "lower",
+    "read": "either"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "most",
+        "measures": [
+          "left knee",
+          "right knee"
+        ]
+      },
+      "atLeast": 160,
+      "from": "At the top with the knees soft: the straighter knee within 20 degrees of straight (the usual definition, as the deadlift's; not fitted). The good morning's research file unlocks the knees to a slight bend, 10 to 20 degrees; the hip extension's keeps them straight or bent 0 to 15."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 20,
+      "from": "Standing tall: the trunk within 20 degrees of upright (the usual definition, as the deadlift's; not fitted)."
+    },
+    {
+      "read": {
+        "kind": "gap",
+        "from": [
+          "shoulders height",
+          "shoulders height"
+        ],
+        "less": [
+          "left wrist height",
+          "right wrist height"
+        ]
+      },
+      "atMost": 0.5,
+      "seen": "when-seen",
+      "from": "The hands at the shoulders: at most half a leg below them where the camera sees them (not fitted). A bar across the upper back holds them level with the shoulders (Kd's people 0 to 0.2 below); a weight hanging from the hands, most of an arm below, so a deadlift or a swing is never ready."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 0.16,
+      "seen": "always",
+      "standard": {
+        "at": 0.16,
+        "room": "none",
+        "source": "The research file's lightest good morning, the torso \"just below 45 degrees from horizontal\": the shoulders sink 1 - cos 45 degrees of the trunk, 0.16 to 0.19 of a leg on Kd's people (trunk 0.56 to 0.65 of the leg, measured 2026-12-10)."
+      },
+      "short": "Go lower to count.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from the form standard, 0.16 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 0.26."
+    },
+    {
+      "name": "hips bend",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "most",
+        "measures": [
+          "left hip",
+          "right hip"
+        ]
+      },
+      "atMost": 134,
+      "seen": "always",
+      "standard": {
+        "at": 134,
+        "room": "none",
+        "source": "Half way from Kd's people's most open hips at the bottom of a rep counted by eye, as filmed (111) to the least bent hips of a press or a push press's dip in his folders that this rule alone keeps out (157; measured 2026-12-10), not fitted. A dip of the man facing the phone between his two reps reads up to 144 and is not counted."
+      },
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from its standard, 134 (its source beside it), used as it is. The people's furthest rep reads 144.43."
+    },
+    {
+      "name": "knees stay straight",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "left knee",
+          "right knee"
+        ]
+      },
+      "atLeast": 116,
+      "seen": "always",
+      "standard": {
+        "at": 116,
+        "room": "none",
+        "source": "Half way from Kd's people's most bent knees at the bottom of a rep (131, a man facing the phone) to the straightest knees at the bottom of his 147 squats and lunges' reps that it keeps out (101; measured 2026-12-10), not fitted."
+      },
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from its standard, 116 (its source beside it), used as it is. The people's furthest rep reads 131.09."
+    },
+    {
+      "name": "hands stay high",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "shoulders height",
+          "shoulders height"
+        ],
+        "less": [
+          "left wrist height",
+          "right wrist height"
+        ]
+      },
+      "atMost": 0.5,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.5,
+        "room": "none",
+        "source": "About half way from the lowest Kd's good mornings held their hands below the shoulders over a rep (0.22, the bar across the upper back) to a kettlebell swing's, which this rule alone keeps out (0.70; measured 2026-12-10), not fitted: the hip extension's line too."
+      },
+      "from": "Set by movement-check from its standard, 0.5 (its source beside it), used as it is. The people's furthest rep reads 0.22."
+    },
+    {
+      "name": "legs stay still",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "left thigh lean",
+          "right thigh lean"
+        ]
+      },
+      "atMost": 75,
+      "seen": "when-seen",
+      "standard": {
+        "at": 75,
+        "room": "none",
+        "source": "Half way from the most Kd's people's thighs tilted over a rep (42 as filmed, 48 from a phone on the floor) to a captain's chair straight-leg raise's, which this rule alone keeps out when it is slowed (105; measured 2026-12-10), not fitted."
+      },
+      "from": "Set by movement-check from its standard, 75 (its source beside it), used as it is. The people's furthest rep reads 42.62."
+    }
+  ]
+}

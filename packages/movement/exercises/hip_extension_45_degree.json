@@ -1,0 +1,133 @@
+{
+  "format": 1,
+  "id": "hip_extension_45_degree",
+  "version": 1,
+  "movement": "hip-extension",
+  "research": "Kd's research file, \"45-Degree Back Extension\" (his folder, Parallel-Bar Dip/45-Degree Hip Extension), its fourteen common mistakes; its reference video, the one members are shown, was made from 45-Degree Hip Extension1.mp4, side on (54l-ii, 2026-12-10).",
+  "cue": {
+    "words": "Pad just below your hips, arms crossed. Bend at the hips, then rise until your body is straight.",
+    "source": "Research file, \"45-Degree Back Extension\", setup and correct technique: the pad's top edge just below your hip crease; cross your arms over your chest; bend at the hips and lower your torso; drive up and stop when your body is in a straight line."
+  },
+  "mistakes": [
+    {
+      "id": "leans_back_top",
+      "name": "Leaning back at the top",
+      "source": "Research file: \"Hyperextending past a straight line at the top\", which \"compresses the lower-back joints and discs, with no extra benefit\"; its technique: \"Stop when your body is in a straight line ... Don't lean back past this.\"",
+      "camera": "checked",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "left thigh lean",
+          "right thigh lean"
+        ],
+        "less": [
+          "trunk lean",
+          "trunk lean"
+        ]
+      },
+      "at": "top",
+      "view": "side",
+      "against": "nothing",
+      "atMost": 10,
+      "standard": {
+        "at": 9,
+        "source": "The research file's top, \"head to heels in a straight line\" and \"Don't lean back past this\", allowed about half way from Kd's proper tops (+1.4 at most) to his wrong-form video's lean back past it (14.7 and 16.8 as filmed): only two people's proper tops set it (measured 2026-12-10), and a correction is never spoken in doubt. Set from that very video, so no left-out proof of the line."
+      },
+      "coach": {
+        "words": "Stop when your body is in a straight line."
+      },
+      "from": "Set by form-check: the further out of the form standard, 9 (its source beside it), and the furthest proper rep that reads it, as filmed and as each replay that sets numbers (1.41; 4 reps as filmed, 2 people), plus the camera's own room: the same rep's change from as filmed to each such replay, in 99 reps of 100 (36 reps): 0.8; rounded outward."
+    },
+    {
+      "id": "pad_too_high",
+      "name": "Pad set too high",
+      "source": "Research file: \"Pad set too high: blocks the hip hinge and forces you to bend at the spine\".",
+      "camera": "cannot see",
+      "why": "The pad is not a body point: the camera sees the hips, never where the pad meets them."
+    },
+    {
+      "id": "pad_too_low",
+      "name": "Pad set too low",
+      "source": "Research file: \"Pad set too low: reduces stability and makes the exercise feel awkward\".",
+      "camera": "cannot see",
+      "why": "The pad is not a body point: the camera sees the hips, never where the pad meets them."
+    },
+    {
+      "id": "momentum",
+      "name": "Using momentum",
+      "source": "Research file: \"Swinging or using momentum: takes tension off the target muscles and jerks the spine\".",
+      "camera": "not checked",
+      "why": "No source gives a speed that is a swing, and Kd's people rise in 1 to 2 seconds on proper reps by eye, so a line would be the terminal's own and could mark proper reps."
+    },
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file: \"Rounding the lower back at the bottom: loads the discs and ligaments, especially with weight\".",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Weights too heavy: the form breaks down and the lower back takes the strain\".",
+      "camera": "cannot see",
+      "why": "The camera sees the body, not the weight. What a weight too heavy does to the body is under its own name."
+    },
+    {
+      "id": "pulls_neck",
+      "name": "Pulling on the head or neck",
+      "source": "Research file: \"Pulling on the head or neck: strains the neck and ruins alignment\".",
+      "camera": "cannot see",
+      "why": "No body measure reads the head: the body check cannot refuse a wrong head at a right distance from the shoulders (spec Part 2 §12.2), so where the head points is not trusted to judge anyone."
+    },
+    {
+      "id": "looking_up",
+      "name": "Looking up",
+      "source": "Research file: \"Looking straight up or tucking the chin hard: misaligns the neck\".",
+      "camera": "cannot see",
+      "why": "No body measure reads the head: the body check cannot refuse a wrong head at a right distance from the shoulders (spec Part 2 §12.2), so where the head points is not trusted to judge anyone."
+    },
+    {
+      "id": "knees_locked",
+      "name": "Locking the knees hard",
+      "source": "Research file: \"Locking the knees hard: strains the knees and hamstrings\".",
+      "camera": "not checked",
+      "why": "Kd's people's knees read 171 to 180 degrees through their proper reps (measured 2026-12-10), the research file's \"straight, or a soft bend of 0-15\": a knee locked hard and one held straight read the same angle."
+    },
+    {
+      "id": "ankles_loose",
+      "name": "Not securing the ankles",
+      "source": "Research file: \"Not securing the ankles: you slide or lose control\".",
+      "camera": "cannot see",
+      "why": "The ankle rollers are not body points: the camera sees the feet, never whether the rollers hold them."
+    },
+    {
+      "id": "lowers_fast",
+      "name": "Lowering too fast",
+      "source": "Research file: \"Lowering too fast: wastes the stretch and the control phase\"; its technique: lower your torso for 2-3 seconds.",
+      "camera": "not checked",
+      "why": "Kd's people lower in 1.3 to 2.7 seconds on proper reps by eye (the reference man in 1.3 to 1.7, the man in red shorts in 2.3 to 2.7), so a line at the research file's 2 to 3 seconds would mark the reference man's own reps; tried again with more people."
+    },
+    {
+      "id": "rushing",
+      "name": "Rushing the reps",
+      "source": "Research file: \"Rushing the reps: reduces time under tension\".",
+      "camera": "not checked",
+      "why": "No source gives a pace for a whole rep, so a line would be the terminal's own and could mark proper reps."
+    },
+    {
+      "id": "holds_breath",
+      "name": "Holding your breath",
+      "source": "Research file: \"Holding your breath for long: raises pressure in the head and neck\".",
+      "camera": "cannot see",
+      "why": "Breathing is not in what the pose model gives."
+    },
+    {
+      "id": "shoulders_round_shrug",
+      "name": "Shrugging or rounding the shoulders",
+      "source": "Research file: \"Shrugging or rounding the shoulders: shifts tension to the upper traps and weakens posture\".",
+      "camera": "cannot see",
+      "why": "The pose model gives the shoulders' points but no point on the upper back or the neck, so a shrug or a round upper back is not in what it sees."
+    }
+  ]
+}
