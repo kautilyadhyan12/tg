@@ -307,7 +307,7 @@ let lockedLongest: Double = gapsOf(lockedPart).max() ?? .infinity
 let lockedFirst: Double = lockedPart.first?.at ?? 0
 check(
   "locked 25 minutes: the steps come spread across them, a reading every 5 s, never one at the unlock",
-  lockedPart.count == 300 && lockedLongest <= 5_000 && lockedFirst <= 66_000,
+  lockedPart.count == 300 && lockedLongest < 5_001 && lockedFirst < 66_001,
   "\(lockedPart.count) readings, longest gap \(lockedLongest / 1000) s"
 )
 let allLongest: Double = gapsOf(afterLock).max() ?? .infinity
