@@ -230,11 +230,32 @@ export const storedRevenueCatEventSchema = z
   .strict();
 export type StoredRevenueCatEvent = z.infer<typeof storedRevenueCatEventSchema>;
 
-export async function keepRevenueCatEvent(sql: SqlOrTx, event: { eventId: string; payload: StoredRevenueCatEvent }): Promise<void> {
+/** Keep an event; the same id again is ignored. `notBefore`: not acted on before then (the worker's
+ *  own next-day check, 21e-i round one's L4). */
+export async function keepRevenueCatEvent(
+  sql: SqlOrTx,
+  event: { eventId: string; payload: StoredRevenueCatEvent; notBefore?: Date },
+): Promise<void> {
   await sql`
-    INSERT INTO webhook_events (provider, event_id, payload)
-    VALUES ('revenuecat', ${event.eventId}, ${sql.json(event.payload)})
+    INSERT INTO webhook_events (provider, event_id, payload, not_before)
+    VALUES ('revenuecat', ${event.eventId}, ${sql.json(event.payload)}, COALESCE(${event.notBefore ?? null}::timestamptz, now()))
     ON CONFLICT (provider, event_id) DO NOTHING`;
+}
+
+/** Keep an event, or, when one with its id was finished (done or given up) more than `quietMs` ago,
+ *  take it up again from its first try: a plan past its end is asked about until RevenueCat answers,
+ *  never given up for good (21e-i round one's H2). One still pending is left as it is. */
+export async function keepOrRearmRevenueCatEvent(
+  sql: SqlOrTx,
+  event: { eventId: string; payload: StoredRevenueCatEvent; now: Date; quietMs: number },
+): Promise<void> {
+  await sql`
+    INSERT INTO webhook_events (provider, event_id, payload, not_before)
+    VALUES ('revenuecat', ${event.eventId}, ${sql.json(event.payload)}, ${event.now})
+    ON CONFLICT (provider, event_id) DO UPDATE
+      SET status = 'pending', tries = 0, not_before = ${event.now}, processed_at = NULL
+      WHERE webhook_events.status <> 'pending'
+        AND webhook_events.processed_at < ${new Date(event.now.getTime() - event.quietMs)}`;
 }
 
 export interface ClaimedRevenueCatEvent {

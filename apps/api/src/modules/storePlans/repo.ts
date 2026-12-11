@@ -4,7 +4,7 @@
 // Every write runs under the person's own lock, so two workers reading RevenueCat at once write in
 // turn, and the older answer is refused (`rule.ts`).
 import type { Sql, TransactionSql } from "postgres";
-import type { StorePlan, StoreRow, StoreTarget } from "./rule.js";
+import type { StorePlan, StorePlanCode, StoreRow, StoreTarget } from "./rule.js";
 
 type SqlOrTx = Sql | TransactionSql;
 
@@ -67,7 +67,10 @@ async function planId(tx: TransactionSql, code: string): Promise<string> {
   return id;
 }
 
-export async function insertStoreRow(tx: TransactionSql, input: { userId: string; plan: StorePlan; now: Date }): Promise<string> {
+export async function insertStoreRow(
+  tx: TransactionSql,
+  input: { userId: string; plan: StorePlan & { planCode: StorePlanCode }; now: Date },
+): Promise<string> {
   const { plan } = input;
   const rows = await tx<{ id: string }[]>`
     INSERT INTO subscriptions

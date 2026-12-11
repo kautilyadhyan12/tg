@@ -18,7 +18,11 @@ export type StorePlanCode = "pro_us_m" | "pro_us_y";
 export type StoreStatus = "active" | "past_due" | "expired";
 
 export interface StorePlan {
-  planCode: StorePlanCode;
+  /** Null for a product this server does not sell: a plan we already hold then follows the store's
+   *  dates and keeps its own plan, and no plan is granted anew from it. */
+  planCode: StorePlanCode | null;
+  /** The product, when it is not one this server sells (logged as an error: Kd must look). */
+  unknownProduct: string | null;
   status: StoreStatus;
   /** The end of what is paid for, or of the store's grace while it retries a payment. */
   periodEnd: Date;
@@ -34,20 +38,25 @@ export type Reading =
   | { kind: "plan"; plan: StorePlan }
   /** RevenueCat holds no plan for the person, now or ever. */
   | { kind: "none"; answeredAt: Date }
-  /** A plan this server cannot read: a product it does not sell, or one with no end. Nothing changes. */
-  | { kind: "unknown"; why: "product" | "no_end"; productId: string; answeredAt: Date };
+  /** The record RevenueCat answered with is another customer's: RevenueCat answers an id it holds
+   *  as an alias with the record of the customer it was first known as (21e-i round one, run on Kd's
+   *  project). The person asked about holds nothing of their own; one purchase is one person's. */
+  | { kind: "another"; owner: string; answeredAt: Date }
+  /** A plan with no end (a lifetime gift): this server sells none, and changes nothing. */
+  | { kind: "unknown"; why: "no_end"; productId: string; answeredAt: Date };
 
 const later = (a: Date, b: Date | null): Date => (b !== null && b.getTime() > a.getTime() ? b : a);
 const at = (iso: string | null | undefined): Date | null => (iso === null || iso === undefined ? null : new Date(iso));
 
-/** What RevenueCat's answer says the person has. */
-export function readStorePlan(customer: RevenueCatCustomer): Reading {
+/** What RevenueCat's answer, asked about `userId`, says that person has. */
+export function readStorePlan(customer: RevenueCatCustomer, userId: string): Reading {
   const answeredAt = new Date(customer.request_date_ms);
+  const owner = customer.subscriber.original_app_user_id;
+  if (owner !== userId) return { kind: "another", owner, answeredAt };
   const entitlement = customer.subscriber.entitlements[STORE_ENTITLEMENT];
   if (entitlement === undefined) return { kind: "none", answeredAt };
   const productId = entitlement.product_identifier;
   const planCode = STORE_PLAN_PRODUCTS[productId] ?? promotionalPlanCode(productId);
-  if (planCode === null) return { kind: "unknown", why: "product", productId, answeredAt };
   const expires = at(entitlement.expires_date);
   if (expires === null) return { kind: "unknown", why: "no_end", productId, answeredAt };
   const subscription = customer.subscriber.subscriptions[productId];
@@ -61,6 +70,7 @@ export function readStorePlan(customer: RevenueCatCustomer): Reading {
     kind: "plan",
     plan: {
       planCode,
+      unknownProduct: planCode === null ? productId : null,
       status,
       periodEnd,
       cancelAtPeriodEnd: status !== "expired" && at(subscription?.unsubscribe_detected_at) !== null,
@@ -101,7 +111,7 @@ export interface StoreTarget {
 }
 
 export type StoreDecision =
-  | { kind: "insert"; plan: StorePlan; event: "activated" }
+  | { kind: "insert"; plan: StorePlan & { planCode: StorePlanCode }; event: "activated" }
   | { kind: "update"; to: StoreTarget; event: StoreEvent }
   | {
       kind: "ignore";
@@ -127,7 +137,7 @@ export function decideStoreRow(input: { row: StoreRow | null; reading: Reading; 
   }
   const rowLive = row !== null && LIVE.has(row.status);
 
-  if (reading.kind === "none") {
+  if (reading.kind === "none" || reading.kind === "another") {
     if (row === null || !rowLive) return { kind: "ignore", reason: "nothing" };
     return {
       kind: "update",
@@ -140,9 +150,12 @@ export function decideStoreRow(input: { row: StoreRow | null; reading: Reading; 
   const wantLive = plan.status !== "expired";
   if (row === null) {
     if (!wantLive) return { kind: "ignore", reason: "nothing" };
+    // A product this server does not sell grants nothing anew.
+    if (plan.planCode === null) return { kind: "ignore", reason: "unknown" };
     if (otherLive) return { kind: "ignore", reason: "beside_other" };
-    return { kind: "insert", plan, event: "activated" };
+    return { kind: "insert", plan: { ...plan, planCode: plan.planCode }, event: "activated" };
   }
+  if (!rowLive && wantLive && plan.planCode === null) return { kind: "ignore", reason: "unknown" };
   if (!rowLive && wantLive && otherLive) return { kind: "ignore", reason: "beside_other" };
 
   const to: StoreTarget = {
@@ -163,14 +176,14 @@ function change(row: StoreRow, rowLive: boolean, to: StoreTarget): StoreEvent | 
   const sameEnd = (row.periodEnd?.getTime() ?? null) === (to.periodEnd?.getTime() ?? null);
   const same =
     (row.status === to.status || (row.status === "trialing" && to.status === "active")) &&
-    row.planCode === to.planCode &&
+    (to.planCode === null || row.planCode === to.planCode) &&
     sameEnd &&
     row.cancelAtPeriodEnd === to.cancelAtPeriodEnd;
   if (same) return null;
   if (!wantLive) return "updated";
   if (row.status !== "past_due" && to.status === "past_due") return "payment_failed";
   if (row.status === "past_due" && to.status === "active") return "recovered";
-  if (row.planCode !== to.planCode) return "plan_changed";
+  if (to.planCode !== null && row.planCode !== to.planCode) return "plan_changed";
   if (!row.cancelAtPeriodEnd && to.cancelAtPeriodEnd) return "cancel_scheduled";
   if (row.cancelAtPeriodEnd && !to.cancelAtPeriodEnd) return "cancel_withdrawn";
   const was = row.periodEnd?.getTime() ?? null;

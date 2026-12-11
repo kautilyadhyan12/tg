@@ -72,16 +72,22 @@ const REVENUECAT_SAMPLE = {
 };
 
 const NOW = Date.parse("2026-12-11T10:00:00Z");
+/** The person every answer below is about: its first owner at RevenueCat. */
+const ME = "5f0c7c0e-6a3b-4f7e-9a51-2d3b4c5d6e7f";
 const iso = (ms: number) => new Date(ms).toISOString();
 const DAY = 24 * 60 * 60 * 1000;
 
 /** One person's answer: entitlement `pro` from `product`, its subscription with these fields. */
-function answer(product: string | null, sub: Record<string, unknown> = {}, opts: { at?: number; entitlementExpires?: string | null; grace?: string | null } = {}): RevenueCatCustomer {
+function answer(
+  product: string | null,
+  sub: Record<string, unknown> = {},
+  opts: { at?: number; entitlementExpires?: string | null; grace?: string | null; owner?: string } = {},
+): RevenueCatCustomer {
   const expires = opts.entitlementExpires === undefined ? iso(NOW + 20 * DAY) : opts.entitlementExpires;
   const raw = {
     request_date_ms: opts.at ?? NOW,
     subscriber: {
-      original_app_user_id: "5f0c7c0e-6a3b-4f7e-9a51-2d3b4c5d6e7f",
+      original_app_user_id: opts.owner ?? ME,
       entitlements:
         product === null
           ? {}
@@ -111,26 +117,42 @@ describe("what RevenueCat's answer says a person has", () => {
   const plan = (r: Reading) => (r.kind === "plan" ? r.plan : null);
 
   it("RevenueCat's own sample answer: another app's entitlement is no plan here", () => {
-    expect(readStorePlan(revenueCatCustomerSchema.parse(REVENUECAT_SAMPLE)).kind).toBe("none");
+    expect(readStorePlan(revenueCatCustomerSchema.parse(REVENUECAT_SAMPLE), "XXX-XXXXX-XXXXX-XX").kind).toBe("none");
+  });
+
+  it("an answer that is another customer's record is nobody's plan here (an alias, as RevenueCat really answers)", () => {
+    // Round one ran this on Kd's project: asked about Leo, held as an alias of Maya, RevenueCat answered with
+    // Maya's record, `original_app_user_id` Maya's id and her entitlement.
+    const maya = "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6";
+    expect(readStorePlan(answer("kwazo_pro:monthly", {}, { owner: maya }), ME)).toEqual({ kind: "another", owner: maya, answeredAt: new Date(NOW) });
+    expect(readStorePlan(revenueCatCustomerSchema.parse(REVENUECAT_SAMPLE), ME).kind).toBe("another");
+    expect(readStorePlan(answer("kwazo_pro:monthly", {}, { owner: ME.toUpperCase() }), ME).kind).toBe("another");
   });
 
   it.each([
     ["a new customer, nothing bought (RevenueCat's 201)", answer(null), "none"],
     ["the monthly plan", answer("kwazo_pro:monthly"), "plan"],
     ["the yearly plan", answer("kwazo_pro:yearly"), "plan"],
-    ["a product we do not sell, under our entitlement", answer("com.subscription.weekly"), "unknown"],
-    ["RevenueCat's sample products under our entitlement", answer("annual"), "unknown"],
-    ["our subscription without its base plan", answer("kwazo_pro"), "unknown"],
-    ["the base plan in capitals", answer("kwazo_pro:MONTHLY"), "unknown"],
-    ["an App Store product (41l's, not sold yet)", answer("kwazo_pro_monthly", { store: "app_store" }), "unknown"],
+    ["a product we do not sell, under our entitlement", answer("com.subscription.weekly"), "unsold"],
+    ["RevenueCat's sample products under our entitlement", answer("annual"), "unsold"],
+    ["our subscription without its base plan", answer("kwazo_pro"), "unsold"],
+    ["the base plan in capitals", answer("kwazo_pro:MONTHLY"), "unsold"],
+    ["an App Store product (41l's, not sold yet)", answer("kwazo_pro_monthly", { store: "app_store" }), "unsold"],
     ["Kd's monthly gift from the dashboard", answer("rc_promo_pro_monthly", { store: "promotional" }), "plan"],
     ["Kd's yearly gift", answer("rc_promo_pro_yearly", { store: "promotional" }), "plan"],
     // What RevenueCat really answered on 2026-12-11 for a gift given with an end date (21e-i's run on Kd's project).
     ["Kd's gift with an end date, as RevenueCat really names it", answer("rc_promo_pro_custom", { store: "promotional" }), "plan"],
     ["a lifetime gift: no end", answer("rc_promo_pro_lifetime", { store: "promotional" }, { entitlementExpires: null }), "unknown"],
-    ["another entitlement's gift", answer("rc_promo_premium_monthly", { store: "promotional" }), "unknown"],
+    ["another entitlement's gift", answer("rc_promo_premium_monthly", { store: "promotional" }), "unsold"],
   ])("%s", (_name, customer, kind) => {
-    expect(readStorePlan(customer).kind).toBe(kind);
+    const reading = readStorePlan(customer, ME);
+    // "unsold": its dates are read, its plan is none of ours, and the product is named for the error log.
+    if (kind === "unsold") {
+      expect(reading.kind === "plan" ? [reading.plan.planCode, reading.plan.unknownProduct] : reading.kind).toEqual([null, customer.subscriber.entitlements["pro"]?.product_identifier]);
+    } else {
+      expect(reading.kind).toBe(kind);
+      if (reading.kind === "plan") expect(reading.plan.unknownProduct).toBeNull();
+    }
   });
 
   it.each([
@@ -162,7 +184,7 @@ describe("what RevenueCat's answer says a person has", () => {
     ["a gift", answer("rc_promo_pro_monthly", { store: "promotional" }), "active", "pro_us_m", false, NOW + 20 * DAY],
     ["a gift with an end date (rc_promo_pro_custom)", answer("rc_promo_pro_custom", { store: "promotional" }), "active", "pro_us_m", false, NOW + 20 * DAY],
   ])("%s", (_name, customer, status, planCode, cancel, end) => {
-    const p = plan(readStorePlan(customer));
+    const p = plan(readStorePlan(customer, ME));
     expect(p?.status).toBe(status);
     expect(p?.planCode).toBe(planCode);
     expect(p?.cancelAtPeriodEnd).toBe(cancel);
@@ -171,21 +193,21 @@ describe("what RevenueCat's answer says a person has", () => {
   });
 
   it("a store tester's purchase is a plan, marked as a test", () => {
-    expect(plan(readStorePlan(answer("kwazo_pro:monthly", { is_sandbox: true })))?.sandbox).toBe(true);
-    expect(plan(readStorePlan(answer("kwazo_pro:monthly")))?.sandbox).toBe(false);
+    expect(plan(readStorePlan(answer("kwazo_pro:monthly", { is_sandbox: true }), ME))?.sandbox).toBe(true);
+    expect(plan(readStorePlan(answer("kwazo_pro:monthly"), ME))?.sandbox).toBe(false);
   });
 
   it("an entitlement whose subscription is not in the answer is read from the entitlement alone", () => {
     const raw = answer("kwazo_pro:monthly");
     const customer = revenueCatCustomerSchema.parse({ ...raw, subscriber: { ...raw.subscriber, subscriptions: {} } });
-    const p = plan(readStorePlan(customer));
+    const p = plan(readStorePlan(customer, ME));
     expect(p).toMatchObject({ status: "active", planCode: "pro_us_m", cancelAtPeriodEnd: false, sandbox: false, store: null });
   });
 });
 
 describe("what is written", () => {
   const T = (ms: number) => new Date(ms);
-  const read = (customer: RevenueCatCustomer) => readStorePlan(customer);
+  const read = (customer: RevenueCatCustomer) => readStorePlan(customer, ME);
   const row = (over: Partial<StoreRow> = {}): StoreRow => ({
     status: "active",
     planCode: "pro_us_m",
@@ -226,8 +248,14 @@ describe("what is written", () => {
     ["still over, a later end", row({ status: "expired", periodEnd: T(NOW - DAY) }), read(answer("kwazo_pro:monthly", {}, { entitlementExpires: iso(NOW - 1000) })), false, "update:updated"],
     ["an older answer after a newer one", row({ answeredAt: T(NOW + 1000) }), read(answer("kwazo_pro:monthly", {}, { entitlementExpires: iso(NOW - 1000) })), false, "ignore:stale"],
     ["an older 'nothing' after a newer plan", row({ answeredAt: T(NOW + 1000) }), read(answer(null)), false, "ignore:stale"],
-    ["an answer this server cannot read leaves a live plan alone", row(), read(answer("com.subscription.weekly")), false, "ignore:unknown"],
-    ["an answer this server cannot read grants nothing", null, read(answer("com.subscription.weekly")), false, "ignore:unknown"],
+    ["a product this server does not sell keeps a live plan on while the store says so", row(), read(answer("com.subscription.weekly")), false, "ignore:unchanged"],
+    ["...and ends it when the store says it has ended", row(), read(answer("com.subscription.weekly", {}, { entitlementExpires: iso(NOW - 1000) })), false, "update:ended"],
+    ["...and moves its date on, keeping its plan", row({ periodEnd: T(NOW - DAY) }), read(answer("com.subscription.weekly")), false, "update:renewed"],
+    ["a product this server does not sell grants nothing anew", null, read(answer("com.subscription.weekly")), false, "ignore:unknown"],
+    ["...nor brings an ended plan back", row({ status: "expired", periodEnd: T(NOW - 30 * DAY) }), read(answer("com.subscription.weekly")), false, "ignore:unknown"],
+    ["a lifetime gift changes nothing", row(), read(answer("rc_promo_pro_lifetime", { store: "promotional" }, { entitlementExpires: null })), false, "ignore:unknown"],
+    ["another customer's record ends this person's live plan", row(), read(answer("kwazo_pro:monthly", {}, { owner: "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6" })), false, "update:ended"],
+    ["another customer's record gives this person nothing", null, read(answer("kwazo_pro:monthly", {}, { owner: "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6" })), false, "ignore:nothing"],
   ])("%s", (_name, r, reading, otherLive, expected) => {
     expect(kindOf(decide(r, reading, otherLive))).toBe(expected);
   });

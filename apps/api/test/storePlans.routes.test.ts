@@ -56,11 +56,15 @@ d("a plan bought on Google Play reaches the server (real Postgres, RevenueCat's 
     const body = records.get(id)?.() ?? customer(id, null);
     return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
   };
-  const revenueCat = createRevenueCatApi({ secretKey: KEY, fetchImpl });
+  const real = createRevenueCatApi({ secretKey: KEY, fetchImpl });
+  /** People whose question fails with an error nobody expected (not a refusal: a throw). */
+  const throwFor = new Set<string>();
+  const revenueCat = { customer: (id: string) => (throwFor.has(id) ? Promise.reject(new Error("a fault nobody expected")) : real.customer(id)) };
   /** One run of the worker's minute, a second ahead (an event's not_before is Postgres's clock). */
   const runWorker = (aheadMs = 1000) => processStoreEvents({ sql, redis, revenueCat, log: silent, now: () => new Date(Date.now() + aheadMs) });
 
   function customer(id: string, product: string | null, sub: Record<string, unknown> = {}, ent: { expires?: number; grace?: number | null } = {}) {
+    // RevenueCat answers about an id with the record of the customer it was first known as.
     const expires = new Date(ent.expires ?? Date.now() + 30 * DAY).toISOString();
     const grace = ent.grace === undefined || ent.grace === null ? null : new Date(ent.grace).toISOString();
     return {
@@ -176,6 +180,7 @@ d("a plan bought on Google Play reaches the server (real Postgres, RevenueCat's 
     records.clear();
     asked.length = 0;
     revenueCatDown = false;
+    throwFor.clear();
     await sql`DELETE FROM webhook_events WHERE provider = 'revenuecat'`;
   });
 
@@ -253,6 +258,33 @@ d("a plan bought on Google Play reaches the server (real Postgres, RevenueCat's 
     expect((await plan(maya)).source).toBe("own_subscription");
     expect((await plan(leo)).source).toBe("free");
     expect(await rows(leo)).toEqual([]);
+  });
+
+  it("WORST THING: RevenueCat holding Leo as an alias of Maya answers with her record: one payment is one plan, hers", async () => {
+    const maya = await person("Maya");
+    const leo = await person("Leo");
+    pays(maya);
+    // As RevenueCat really answered round one's run on Kd's project: asked about Leo, Maya's record.
+    const hers = records.get(maya);
+    if (hers === undefined) throw new Error("no record");
+    records.set(leo, hers);
+    expect((await send(event("INITIAL_PURCHASE", { app_user_id: leo, original_app_user_id: maya, aliases: [maya, leo] }))).statusCode).toBe(200);
+    await runWorker();
+    expect((await plan(leo)).source).toBe("free");
+    expect(await rows(leo)).toEqual([]);
+    expect((await plan(maya)).source).toBe("own_subscription");
+    // And a plan Leo held before RevenueCat joined him to Maya ends: it was never his own record.
+    const leo2 = await person("Leo two");
+    pays(leo2);
+    await send(event("INITIAL_PURCHASE", { app_user_id: leo2 }));
+    await runWorker();
+    expect((await plan(leo2)).source).toBe("own_subscription");
+    records.set(leo2, hers);
+    await send(event("TRANSFER", { transferred_from: [leo2], transferred_to: [maya] }));
+    await runWorker();
+    expect((await plan(leo2)).source).toBe("free");
+    expect((await plan(maya)).source).toBe("own_subscription");
+    expect(await rows(maya)).toHaveLength(1);
   });
 
   // ---- what the store says, as the person lives it ----------------------------------------------
@@ -333,6 +365,60 @@ d("a plan bought on Google Play reaches the server (real Postgres, RevenueCat's 
     asked.length = 0;
     expect((await runWorker()).overdue).toBe(0);
     expect(asked).toEqual([]);
+  });
+
+  it("a plan past its end is never given up: RevenueCat refusing for a day and more, then answering, ends it", async () => {
+    const maya = await person("Maya");
+    pays(maya);
+    await send(event("INITIAL_PURCHASE", { app_user_id: maya }));
+    await runWorker();
+    await sql`UPDATE subscriptions SET current_period_end = ${new Date(Date.now() - 2 * 60 * 60 * 1000)}, provider_updated_at = ${new Date(Date.now() - 3 * DAY)} WHERE owner_type = 'user' AND owner_id = ${maya}`;
+    pays(maya, {}, { expires: Date.now() - 2 * 60 * 60 * 1000 });
+    revenueCatDown = true; // a key rotated in the dashboard, or RevenueCat down: every question refused
+    const HOUR = 60 * 60 * 1000;
+    let ahead = 1000;
+    // Twelve tries, each run four hours after the last, past each wait: the check is given up at the twelfth.
+    for (let i = 0; i < 12; i++, ahead += 4 * HOUR) await runWorker(ahead);
+    const given = await sql<{ status: string }[]>`SELECT status FROM webhook_events WHERE provider = 'revenuecat' AND event_id LIKE ${`due:${maya}:%`}`;
+    expect(given).toEqual([{ status: "failed" }]);
+    expect((await plan(maya)).source).toBe("own_subscription"); // still on while nothing could be asked
+    revenueCatDown = false;
+    asked.length = 0;
+    await runWorker(ahead + 2 * HOUR); // the given-up check is taken up again
+    await runWorker(ahead + 2 * HOUR + 1000);
+    expect(asked).toContain(maya);
+    expect((await plan(maya)).source).toBe("free");
+  });
+
+  it("one message whose write fails never stops the others, and is tried again with its tries counted", async () => {
+    const maya = await person("Maya");
+    const bad = await person("Bad");
+    pays(maya);
+    throwFor.add(bad);
+    await send(event("INITIAL_PURCHASE", { app_user_id: bad }, "evt-the-bad-one"));
+    await send(event("INITIAL_PURCHASE", { app_user_id: maya }));
+    const run = await runWorker();
+    expect(run).toMatchObject({ applied: 1, deferred: 1 });
+    expect((await plan(maya)).source).toBe("own_subscription");
+    expect(await sql`SELECT status, tries FROM webhook_events WHERE provider = 'revenuecat' AND event_id = 'evt:evt-the-bad-one'`).toEqual([{ status: "pending", tries: 1 }]);
+  });
+
+  it("a purchase made beside another plan of the person's own is written the day after that plan ends", async () => {
+    const maya = await person("Maya");
+    await sql`INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider) VALUES ('user', ${maya}, (SELECT id FROM plans WHERE code = 'pro_us_y'), 'active', 'pilot')`;
+    pays(maya);
+    await send(event("INITIAL_PURCHASE", { app_user_id: maya }));
+    await runWorker();
+    expect(await rows(maya)).toEqual([expect.objectContaining({ code: "pro_us_y", status: "active" })]); // the other plan only
+    await sql`UPDATE subscriptions SET status = 'expired', ended_at = now() WHERE owner_type = 'user' AND owner_id = ${maya} AND provider = 'pilot'`;
+    asked.length = 0;
+    await runWorker(60 * 60 * 1000); // not yet: an hour later
+    expect(asked).toEqual([]);
+    await runWorker(25 * 60 * 60 * 1000);
+    expect(asked).toEqual([maya]);
+    expect((await sql`SELECT s.status, s.provider FROM subscriptions s WHERE s.owner_type = 'user' AND s.owner_id = ${maya} AND s.status = 'active'`)).toEqual([
+      { status: "active", provider: "revenuecat" },
+    ]);
   });
 
   it("RevenueCat down: nothing changes, the message waits, and is acted on when it answers", async () => {

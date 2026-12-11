@@ -4,6 +4,7 @@
 // its lease, each person's write holds their lock, and an older answer never overwrites a newer.
 // A live plan whose paid time has ended with no word from RevenueCat is asked about again, so a
 // message lost after RevenueCat's last retry never leaves a plan on.
+import { storeUserIdSchema } from "@app/shared";
 import type { Sql } from "postgres";
 import type { RedisLike } from "../../redis.js";
 import { bustEntitlements } from "../entitlements/service.js";
@@ -38,12 +39,18 @@ export const STORE_EVENTS = {
    *  renews at the end of the paid time and RevenueCat's own message normally arrives in minutes. */
   overdueAfterMs: 60 * 60 * 1000,
   overduePerRun: 200,
+  /** An overdue check that finished without settling the plan is taken up again this long after. */
+  overdueQuietMs: 60 * 60 * 1000,
+  /** A purchase held back beside another plan of the person's own is asked about again this long after. */
+  besideOtherAgainMs: 24 * 60 * 60 * 1000,
 } as const;
 
-export type ApplyOutcome = "applied" | "unchanged" | "retry" | "not_ours";
+export type ApplyOutcome = "applied" | "unchanged" | "retry" | "not_ours" | "beside_other";
 
-/** Ask RevenueCat about one person and write its answer. */
-export async function applyStorePlan(deps: StorePlanDeps, userId: string): Promise<ApplyOutcome> {
+/** Ask RevenueCat about one person and write its answer. When RevenueCat answers with another of our
+ *  people's record (the id is held as an alias of theirs), this person gets nothing of it and the
+ *  record is written onto its owner instead, once. */
+export async function applyStorePlan(deps: StorePlanDeps, userId: string, followOwner = true): Promise<ApplyOutcome> {
   if (!(await repo.personExists(deps.sql, userId))) {
     deps.log.warn({ event: "store_plan.unknown_person" }, "RevenueCat named a person this server does not have");
     return "not_ours";
@@ -56,10 +63,19 @@ export async function applyStorePlan(deps: StorePlanDeps, userId: string): Promi
     else deps.log.warn(fields, "RevenueCat could not be asked about a plan");
     return "retry";
   }
-  const reading = readStorePlan(answer.customer);
+  const reading = readStorePlan(answer.customer, userId);
+  // Somebody may have paid for something this server does not sell, or been given it for life: Kd must look.
   if (reading.kind === "unknown") {
-    // Somebody may have paid for something this server does not sell: Kd must look.
     deps.log.error({ event: "store_plan.unreadable_plan", why: reading.why, productId: reading.productId }, "a store plan this server cannot read");
+  }
+  if (reading.kind === "plan" && reading.plan.unknownProduct !== null) {
+    deps.log.error({ event: "store_plan.unreadable_plan", why: "product", productId: reading.plan.unknownProduct }, "a store plan this server cannot read");
+  }
+  // One purchase, one person: a record that is another customer's never reaches this person. RevenueCat
+  // links two ids only by an alias (a restore set to alias, or a log-in from an anonymous id), so this is
+  // also how a paying person could stay on the free plan: Sentry hears of it.
+  if (reading.kind === "another") {
+    deps.log.error({ event: "store_plan.alias_of_another" }, "RevenueCat answered with another customer's record");
   }
   const now = deps.now();
   const decision = await deps.sql.begin(async (tx): Promise<StoreDecision & { rowId?: string }> => {
@@ -81,15 +97,23 @@ export async function applyStorePlan(deps: StorePlanDeps, userId: string): Promi
     }
     return decided;
   });
+  let outcome: ApplyOutcome = "unchanged";
   if (decision.kind === "ignore") {
     if (decision.reason === "beside_other") {
       deps.log.error({ event: "store_plan.beside_other" }, "a store plan was not written: the person has another plan of their own");
+      outcome = "beside_other";
     }
-    return "unchanged";
+  } else {
+    await bustEntitlements(deps.redis, userId);
+    deps.log.info({ event: `store_plan.${decision.event}` }, "a store plan changed");
+    outcome = "applied";
   }
-  await bustEntitlements(deps.redis, userId);
-  deps.log.info({ event: `store_plan.${decision.event}` }, "a store plan changed");
-  return "applied";
+  if (reading.kind === "another" && followOwner && storeUserIdSchema.safeParse(reading.owner).success) {
+    const owners = await applyStorePlan(deps, reading.owner, false);
+    if (owners === "retry") return "retry";
+    if (owners === "applied" && outcome === "unchanged") return "applied";
+  }
+  return outcome;
 }
 
 export interface StoreEventsRun {
@@ -107,10 +131,14 @@ export async function processStoreEvents(deps: StorePlanDeps): Promise<StoreEven
   const run: StoreEventsRun = { applied: 0, unchanged: 0, deferred: 0, givenUp: 0, forgotten: 0, overdue: 0 };
   const overdue = await repo.overdueStorePlans(deps.sql, { now: deps.now(), slackMs: STORE_EVENTS.overdueAfterMs, limit: STORE_EVENTS.overduePerRun });
   for (const plan of overdue) {
-    // One per person and paid time: kept once however many runs find it.
-    await webhooks.keepRevenueCatEvent(deps.sql, {
+    // One per person and paid time, kept once however many runs find it; one that finished without
+    // settling the plan (given up, or an answer that changed nothing) is taken up again an hour later,
+    // so a plan past its end is never left on for want of an answer.
+    await webhooks.keepOrRearmRevenueCatEvent(deps.sql, {
       eventId: `due:${plan.userId}:${String(plan.periodEnd.getTime())}`,
       payload: { type: "OVERDUE", userIds: [plan.userId] },
+      now: deps.now(),
+      quietMs: STORE_EVENTS.overdueQuietMs,
     });
   }
   run.overdue = overdue.length;
@@ -126,10 +154,25 @@ export async function processStoreEvents(deps: StorePlanDeps): Promise<StoreEven
     }
     let retry = false;
     let applied = false;
-    for (const userId of event.payload.userIds) {
-      const outcome = await applyStorePlan(deps, userId);
-      if (outcome === "retry") retry = true;
-      if (outcome === "applied") applied = true;
+    try {
+      for (const userId of event.payload.userIds) {
+        const outcome = await applyStorePlan(deps, userId);
+        if (outcome === "retry") retry = true;
+        if (outcome === "applied") applied = true;
+        if (outcome === "beside_other") {
+          // Written once the other plan has ended: asked about again the next day, and each day after.
+          const at = new Date(deps.now().getTime() + STORE_EVENTS.besideOtherAgainMs);
+          await webhooks.keepRevenueCatEvent(deps.sql, {
+            eventId: `beside:${userId}:${at.toISOString().slice(0, 10)}`,
+            payload: { type: "BESIDE_OTHER", userIds: [userId] },
+            notBefore: at,
+          });
+        }
+      }
+    } catch (err) {
+      // One person's failed write never stops the minute: this event is tried again, and given up in time.
+      deps.log.error({ event: "store_plan.event_failed", webhookEventId: event.id, errName: err instanceof Error ? err.name : typeof err }, "a RevenueCat event could not be written");
+      retry = true;
     }
     if (retry) {
       if (event.tries + 1 >= STORE_EVENTS.maxTries) {
