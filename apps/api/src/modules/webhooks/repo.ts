@@ -1,6 +1,6 @@
 // `webhook_events`: every provider event kept once by its own id (Part 4 §3.3), so a
 // webhook answers at once and the worker acts on each event, however often it arrives.
-import { paddleSubscriptionIdSchema, razorpaySubscriptionIdSchema, resendEmailEventTypeSchema, squareCardIdSchema, squareObjectIdSchema, squareDisputeIdSchema, squareRefundIdSchema } from "@app/shared";
+import { paddleSubscriptionIdSchema, razorpaySubscriptionIdSchema, resendEmailEventTypeSchema, squareCardIdSchema, squareObjectIdSchema, squareDisputeIdSchema, squareRefundIdSchema, storeUserIdSchema } from "@app/shared";
 import type { Sql, TransactionSql } from "postgres";
 import { z } from "zod";
 
@@ -64,7 +64,7 @@ export async function claimDueEvent(
 
 async function claimDue(
   sql: Sql,
-  provider: "resend" | "paddle" | "razorpay" | "square",
+  provider: "resend" | "paddle" | "razorpay" | "square" | "revenuecat",
   now: Date,
   leaseMs: number,
   eventIds: readonly string[] | null = null,
@@ -217,6 +217,76 @@ export async function forgetOldSquareEvents(sql: SqlOrTx, before: Date, limit: n
     WHERE id IN (
       SELECT id FROM webhook_events
       WHERE provider = 'square' AND status <> 'pending' AND processed_at < ${before}
+      LIMIT ${limit})
+    RETURNING id`;
+  return rows.length;
+}
+
+/** What is kept of a RevenueCat event (ROADMAP Stage 5 21e-i): its type and our people it names, and,
+ *  for a purchase made now, the one of ours who made it (`buyer`), who alone may claim a record nobody
+ *  holds at once. The worker asks RevenueCat for each person's plan before acting; the event's own words
+ *  (its prices, its country, the person's attributes) are never kept. */
+export const storedRevenueCatEventSchema = z
+  .object({
+    type: z.string().min(1).max(60),
+    userIds: z.array(storeUserIdSchema).min(1).max(100),
+    buyer: storeUserIdSchema.optional(),
+  })
+  .strict();
+export type StoredRevenueCatEvent = z.infer<typeof storedRevenueCatEventSchema>;
+
+/** Keep an event; the same id again is ignored. `notBefore`: not acted on before then (the worker's
+ *  own next-day check, 21e-i round one's L4). */
+export async function keepRevenueCatEvent(
+  sql: SqlOrTx,
+  event: { eventId: string; payload: StoredRevenueCatEvent; notBefore?: Date },
+): Promise<void> {
+  await sql`
+    INSERT INTO webhook_events (provider, event_id, payload, not_before)
+    VALUES ('revenuecat', ${event.eventId}, ${sql.json(event.payload)}, COALESCE(${event.notBefore ?? null}::timestamptz, now()))
+    ON CONFLICT (provider, event_id) DO NOTHING`;
+}
+
+/** Keep an event, or, when one with its id was finished (done or given up) more than `quietMs` ago,
+ *  take it up again from its first try: a plan past its end is asked about until RevenueCat answers,
+ *  never given up for good (21e-i round one's H2). One still pending is left as it is. */
+export async function keepOrRearmRevenueCatEvent(
+  sql: SqlOrTx,
+  event: { eventId: string; payload: StoredRevenueCatEvent; now: Date; quietMs: number },
+): Promise<void> {
+  await sql`
+    INSERT INTO webhook_events (provider, event_id, payload, not_before)
+    VALUES ('revenuecat', ${event.eventId}, ${sql.json(event.payload)}, ${event.now})
+    ON CONFLICT (provider, event_id) DO UPDATE
+      SET status = 'pending', tries = 0, not_before = ${event.now}, processed_at = NULL
+      WHERE webhook_events.status <> 'pending'
+        AND webhook_events.processed_at < ${new Date(event.now.getTime() - event.quietMs)}`;
+}
+
+export interface ClaimedRevenueCatEvent {
+  id: string;
+  attempts: number;
+  tries: number;
+  receivedAt: Date;
+  payload: StoredRevenueCatEvent | null;
+}
+
+/** `eventIds`: only these events, for a test that shares its database with other suites;
+ *  production passes null. */
+export async function claimDueRevenueCatEvent(sql: Sql, now: Date, leaseMs: number, eventIds: readonly string[] | null = null): Promise<ClaimedRevenueCatEvent | null> {
+  const row = await claimDue(sql, "revenuecat", now, leaseMs, eventIds);
+  if (row === null) return null;
+  const payload = storedRevenueCatEventSchema.safeParse(row.payload);
+  return { ...row, payload: payload.success ? payload.data : null };
+}
+
+/** Forget RevenueCat's finished events after 90 days (Part 4 §5.1). */
+export async function forgetOldRevenueCatEvents(sql: SqlOrTx, before: Date, limit: number): Promise<number> {
+  const rows = await sql<{ id: string }[]>`
+    DELETE FROM webhook_events
+    WHERE id IN (
+      SELECT id FROM webhook_events
+      WHERE provider = 'revenuecat' AND status <> 'pending' AND processed_at < ${before}
       LIMIT ${limit})
     RETURNING id`;
   return rows.length;

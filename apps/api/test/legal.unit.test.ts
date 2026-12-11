@@ -95,6 +95,8 @@ const SERVICE_SWITCHES: Record<string, OutsideServiceId> = {
   RAZORPAY_KEY_ID: "paddle_razorpay",
   RAZORPAY_KEY_SECRET: "paddle_razorpay",
   RAZORPAY_WEBHOOK_SECRET: "paddle_razorpay",
+  REVENUECAT_SECRET_KEY: "revenuecat",
+  REVENUECAT_WEBHOOK_SECRET: "revenuecat",
 };
 
 /** Settings that send nothing about a person to anyone outside, each with why. */

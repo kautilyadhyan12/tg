@@ -263,6 +263,38 @@ restore-purchases and transfers deterministic). Store receipts, prices,
 and proration are the stores' problem; we mirror state and never compute
 money for IAP.
 
+**As built (ROADMAP Stage 5 21e-i, 2026-12-11; `apps/api/src/modules/storePlans`).**
+The mapping above is not read event by event: RevenueCat's own advice is
+to call `GET /v1/subscribers/{app_user_id}` after any webhook, so every
+event, whatever its type, only names people, and the worker asks
+RevenueCat for each one's record and mirrors it. The webhook checks
+RevenueCat's HMAC (`X-RevenueCat-Webhook-Signature: t=…,v1=…` over
+`<t>.<raw body>`, five minutes either way), keeps the event once by its id
+(`webhook_events`, provider `revenuecat`, only the type and our people),
+answers 200, and drops the dashboard's `TEST` and anything naming nobody of
+ours (an id of ours is our user uuid exactly as Postgres writes it). The
+record is read through entitlement `pro`: its product is
+`kwazo_pro:monthly` (`pro_us_m`, $7.99) or `kwazo_pro:yearly` (`pro_us_y`,
+$69.99), or Kd's own dashboard grant `rc_promo_pro_<duration>`; any other
+product, or a plan with no end, changes nothing and is logged as an error.
+The plan ends at the store's date, or at the end of the store's grace
+while a payment is retried (`past_due`); a refund ends it at once; a cancel
+keeps it to its date (`cancel_at_period_end`). One row a person:
+`owner_type` 'user', `provider` 'revenuecat', `provider_ref` the RevenueCat
+record it comes from (its `original_app_user_id`), unique, so one record is
+one person's. Whose a record is: a record first known by one of our ids is
+that person's (an id RevenueCat holds as an alias of it gets nothing); any
+other record, first known by RevenueCat's anonymous id because the phone used
+RevenueCat before sign-in, is the first of our people it was read for: the
+buyer a purchase's message names (`INITIAL_PURCHASE`, `NON_RENEWING_PURCHASE`,
+its `app_user_id`) at once, anybody else only ten minutes after the message.
+Written under the record's lock, then the person's, an older answer never
+over a newer one (`provider_updated_at` holds RevenueCat's
+`request_date_ms`). A transfer is two people's records read again. A live row past its end by an
+hour with no newer answer is asked about again by itself. The gym plans'
+2-day grace never touches these rows. Store testers' purchases (sandbox)
+grant the plan; nothing on our side counts them as money.
+
 ## 5. Checkout & payment-method flows
 
 **5.1 Consumer web IN:** paywall (plan cards, annual pre-selected) → `POST

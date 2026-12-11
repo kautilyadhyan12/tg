@@ -81,6 +81,7 @@ export * from "./personalTraining.js";
 export * from "./membershipWords.js";
 export * from "./billing.js";
 export * from "./razorpay.js";
+export * from "./storePlans.js";
 export * from "./leads.js";
 export * from "./leadImport.js";
 export * from "./gymPage.js";

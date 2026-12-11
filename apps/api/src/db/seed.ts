@@ -68,7 +68,7 @@ const freeEntitlements = {
 type PlanSeed = typeof plans.$inferInsert;
 
 // An individual has no trial (Kd, RULINGS 2026-09-22): the free plan is the
-// way in, and the $10 plan starts paid.
+// way in, and the paid plan starts paid.
 const CONSUMER_TRIAL_DAYS = 0;
 
 // Prices in integer minor units (R6.1) — $79 is 7900, ₹7,500 is 750000. No
@@ -89,8 +89,10 @@ const consumerRows: PlanSeed[] = [
     code: "pro_us_m",
     audience: "consumer",
     nameKey: "plan.pro_us_m",
-    // $10 a month in every country (Kd, RULINGS 2026-09-22: "10 dollar worldwide").
-    priceMinor: 1000,
+    // $7.99 a month in every country, bought through Google Play or the App Store (Kd, 2026-12-05,
+    // rulings/2026-12-05-21e-plan.md: "7.99 monthly is decided"; replaces RULINGS 2026-09-22's $10).
+    // The store charges the person; this row is what the plan is, for our records.
+    priceMinor: 799,
     currency: "USD",
     interval: "month",
     trialDays: CONSUMER_TRIAL_DAYS,
@@ -101,7 +103,7 @@ const consumerRows: PlanSeed[] = [
     code: "pro_us_y",
     audience: "consumer",
     nameKey: "plan.pro_us_y",
-    priceMinor: 11000, // $110/yr = $10 × 11, one month free (Kd, 2026-08-25)
+    priceMinor: 6999, // $69.99 a year (Kd, 2026-12-05: "69.99"; replaces 2026-08-25's $110)
     currency: "USD",
     interval: "year",
     trialDays: CONSUMER_TRIAL_DAYS,

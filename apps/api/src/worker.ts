@@ -83,6 +83,8 @@ import { sendDueCardNotices } from "./modules/orgs/payments/cardNotices.js";
 import { createIoRedis, createMemoryRedis } from "./redis.js";
 import { sentryOptions } from "./sentry.js";
 import { scrubbedForSentry } from "./logSafety.js";
+import { createRevenueCatApi } from "./modules/storePlans/revenuecat.js";
+import { processStoreEvents } from "./modules/storePlans/service.js";
 
 const config = loadConfig(process.env);
 const log = pino({ level: config.LOG_LEVEL });
@@ -885,6 +887,54 @@ if (paddle !== null || razorpay !== null) {
   });
 }
 
+// A PERSON'S OWN PLAN BOUGHT THROUGH GOOGLE PLAY (ROADMAP Stage 5 21e-i). Its own queue, every
+// minute: each message RevenueCat's webhook kept names people; RevenueCat is asked for each one's plan
+// and the answer is written through the one rule; a live plan past its end is asked about again. Only
+// when RevenueCat's secret key is set.
+export const STORE_PLANS_QUEUE = "store_plans";
+export const STORE_PLANS_EVENTS_JOB = "store_plans.events";
+
+let storePlansQueue: Queue | null = null;
+let storePlansWorker: Worker | null = null;
+if (config.REVENUECAT_SECRET_KEY === undefined) {
+  log.warn({ event: "worker.store_plans_off" }, "plans bought in the app are not read: REVENUECAT_SECRET_KEY is missing");
+} else {
+  const revenueCat = createRevenueCatApi({ secretKey: config.REVENUECAT_SECRET_KEY });
+  storePlansQueue = new Queue(STORE_PLANS_QUEUE, { connection });
+  try {
+    await storePlansQueue.upsertJobScheduler(
+      STORE_PLANS_EVENTS_JOB,
+      { every: 60_000 },
+      {
+        name: STORE_PLANS_EVENTS_JOB,
+        // Each event is leased and finished by its lease, each person's write holds their lock and
+        // an older answer is refused, so a retry or a second run at once changes nothing twice.
+        opts: { attempts: 1, removeOnComplete: { count: 50 }, removeOnFail: { count: 200 } },
+      },
+    );
+  } catch (err) {
+    log.fatal({ err }, "failed to register the store plans schedule");
+    process.exit(1);
+  }
+  storePlansWorker = new Worker(
+    STORE_PLANS_QUEUE,
+    async (job) => {
+      if (job.name !== STORE_PLANS_EVENTS_JOB) throw new Error(`unknown job on ${STORE_PLANS_QUEUE}: ${job.name}`);
+      const startedAt = Date.now();
+      // The api's own Redis, so a changed plan clears the person's 60-second memory there.
+      const run = await processStoreEvents({ sql, redis: seamRedis, revenueCat, log, now: () => new Date() });
+      if (run.applied + run.unchanged + run.deferred + run.givenUp + run.forgotten + run.overdue > 0) {
+        log.info({ ...run, durationMs: Date.now() - startedAt, event: "job.finished", job: job.name }, "job finished");
+      }
+    },
+    { connection },
+  );
+  storePlansWorker.on("failed", (job, err) => {
+    Sentry.captureException(scrubbedForSentry(err), { tags: { job: job?.name ?? "unknown", queue: STORE_PLANS_QUEUE } });
+    log.error({ errName: err.name, errMessage: err.message, event: "job.failed", job: job?.name, jobId: job?.id }, "job failed");
+  });
+}
+
 // A GYM'S OWN SQUARE ACCOUNT (ROADMAP 18d-i). Its own queue, every minute: Square's messages
 // that a gym took the app off its account or that a saved card changed (18d-ii), checked with
 // Square; tokens owed a revoke and cards owed a stop; the renewals that are due. Only when
@@ -1403,11 +1453,13 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
       await invitesWorker?.close();
       await billingWorker?.close();
       await paymentsWorker?.close();
+      await storePlansWorker?.close();
       await pushWorker?.close();
       await queue.close();
       await invitesQueue?.close();
       await billingQueue?.close();
       await paymentsQueue?.close();
+      await storePlansQueue?.close();
       await pushQueue?.close();
       await connection.quit();
       await sql.end();
