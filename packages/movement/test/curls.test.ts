@@ -3,12 +3,16 @@
 // (`Movement.drive.sides` "each"). The worst thing: a proper curl refused or told to change its form, or a front raise, a press,
 // a row, a squat or a triceps extension counted as a curl. The real videos first; then each rule the job added, drawn on its own
 // by its own name.
+// 54m-i-b, the elbows correction on the four curls without a pad: "Keep your elbows at your sides." once a curl has counted, for a
+// curl whose upper arm swings past the curl's own "upper arm stays". Its worst thing: a proper curl refused or told to keep its
+// elbows in, or another movement told it. The real videos above hold it as filmed, under all eight files; drawn below on its own,
+// and on real curls in curlsProof.test.ts.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { KP, mistakeMark, type ExerciseCamera } from "@app/shared";
-import { MATCH_LIMITS, MEASURE_LIST, MovementMatcher, type MeasureName, type MeasuredBody, type Reading, type SteadyBody, type SteadyPoint } from "../src/index.js";
+import { MATCH_LIMITS, MEASURE_LIST, MovementMatcher, type MeasureName, type MeasuredBody, type Reading, type RepResult, type SteadyBody, type SteadyPoint } from "../src/index.js";
 import { proofTable, proofVideos, readExercise, readMovement, runMovement } from "../scripts/movementCheck.js";
 import { forMovement, isOther } from "../scripts/movementVideos.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
@@ -122,8 +126,14 @@ interface Rep {
   reason: string | null;
 }
 function reps(shape: (t: number) => Pose, until = 6000): Rep[] {
-  const m = new MovementMatcher(CURL, MATCH_LIMITS);
-  const out: Rep[] = [];
+  return curlsOf(shape, until).map((r) => ({ verdict: r.verdict, rule: r.rule, reason: r.reason }));
+}
+/** Every rep judged, with `exercise`'s checked mistakes; `turn`, how much of the hips' line the picture shows (side on,
+ *  0.2: form.ts `SIDE_ON` is 0.57). */
+function curlsOf(shape: (t: number) => Pose, until = 6000, exercise: ExerciseCamera | null = null, turn: number | ((t: number) => number) = 0.2): RepResult[] {
+  const m = new MovementMatcher(CURL, MATCH_LIMITS, exercise);
+  const turnAt = (t: number): number => (typeof turn === "number" ? turn : turn(t));
+  const out: RepResult[] = [];
   const reading = (v: number | null): Reading => ({ flat: v, world: v, shown: v === null ? null : 1, off: v === null ? null : 0 });
   for (let n = 0; n * STEP <= until; n++) {
     const t = Math.round(n * STEP * 10) / 10;
@@ -137,6 +147,7 @@ function reps(shape: (t: number) => Pose, until = 6000): Rep[] {
       ["right upper arm lean", reading(d.right.upper)],
       ["trunk lean", reading(d.trunk)],
       ["hips up the picture", reading(d.hips)],
+      ["hips apart", { flat: turnAt(t) * 0.3, world: 0.3, shown: turnAt(t), off: 0 }],
     ]);
     const readings = new Map<MeasureName, Reading>(MEASURE_LIST.map(({ name }) => [name, given.get(name) ?? reading(null)]));
     const points: (SteadyPoint | null)[] = Array.from({ length: 33 }, (_, i) => {
@@ -147,10 +158,10 @@ function reps(shape: (t: number) => Pose, until = 6000): Rep[] {
     const body: SteadyBody = { t, aspect: ASPECT, down: [0, 1, 0], size: 0.45, points, refused: points.map(() => null), fresh: false };
     const measured: MeasuredBody = { t, leg: 0.9, trunk: 0.5, onFloor: true, readings, fresh: false };
     const f = m.next(body, measured);
-    if (f.rep !== null) out.push({ verdict: f.rep.verdict, rule: f.rep.rule, reason: f.rep.reason });
+    if (f.rep !== null) out.push(f.rep);
   }
   const last = m.finish();
-  if (last?.rep) out.push({ verdict: last.rep.verdict, rule: last.rep.rule, reason: last.rep.reason });
+  if (last?.rep) out.push(last.rep);
   return out;
 }
 const COUNTED: Rep[] = [{ verdict: "counted", rule: null, reason: null }];
@@ -225,6 +236,119 @@ describe("the movement's match rules: another movement is not counted, and is to
   });
 });
 
+// ── 54m-i-b: "Keep your elbows at your sides." ──────────────────────────────────────────────────────────────────────────
+const NO_PAD = ["barbell_curl", "standing_ez_bar_curl", "seated_dumbbell_curl", "incline_dumbbell_curl"] as const;
+const ELBOWS = "Keep your elbows at your sides.";
+/** Two curls 4 s apart: the first as Kd's people do one, the upper arm still at 10; the second's upper arm moving `second`
+ *  degrees as it curls up and back as it is lowered (the first's `first`). */
+const twoCurls =
+  (second: number, first = 0) =>
+  (t: number): Pose => {
+    const later = t >= 4000;
+    const p = upAt(later ? t - 4000 : t);
+    return { left: { forearm: 15 + 125 * p, elbow: 165 - 105 * p, upper: 10 + (later ? second : first) * p }, right: HIDDEN, trunk: 4, hips: 0.6 };
+  };
+const said = (rs: readonly RepResult[], file: ExerciseCamera): string[] => saidOf(rs, speaking(file, CURL)).map((x) => x.words);
+const elbowsOf = (r: RepResult): string | null => r.form.find((f) => f.mistake === "elbows_drift")?.status ?? null;
+
+describe("the elbows drifting forward (54m-i-b): told only past the curl's own line, once a curl has counted", () => {
+  const file = readExercise("barbell_curl", CURL);
+
+  it("the worst thing first: a second curl whose upper arm moves 50 degrees (Kd's proper curlers move it up to 42) counts, its elbows fine, nothing said", () => {
+    const rs = curlsOf(twoCurls(50), 9000, file);
+    expect(rs.map((r) => [r.verdict, r.reason, elbowsOf(r)])).toEqual([
+      ["counted", null, "fine"],
+      ["counted", null, "fine"],
+    ]);
+    expect(said(rs, file).filter((w) => w === ELBOWS)).toEqual([]);
+  });
+
+  it.each([52, 60, 75])("a second curl whose upper arm swings %i degrees forward: not counted, told the words, and the coach says them", (moved) => {
+    const rs = curlsOf(twoCurls(moved), 9000, file);
+    expect(rs.map((r) => [r.verdict, r.rule, r.reason])).toEqual([
+      ["counted", null, null],
+      ["refused", "upper arm stays", ELBOWS],
+    ]);
+    expect(rs[1]?.form.map((f) => [f.mistake, f.status])).toEqual([["elbows_drift", "made"]]);
+    expect(said(rs, file)).toContain(ELBOWS);
+  });
+
+  it("the set's first curl swinging 60 degrees: another movement, no word (nothing is told before a curl has counted, as \"Keep your chest up.\")", () => {
+    expect(curlsOf(twoCurls(0, 60), 9000, file).map((r) => [r.verdict, r.reason])).toEqual([
+      ["other", null],
+      ["counted", null],
+    ]);
+  });
+
+  it("facing the phone, the second curl swinging 60 degrees: another movement, no word (the swing points at the phone, the picture cannot read it)", () => {
+    expect(curlsOf(twoCurls(60), 9000, file, 0.9).map((r) => [r.verdict, r.reason])).toEqual([
+      ["counted", null],
+      ["other", null],
+    ]);
+  });
+
+  // Standing.formTurn: the standing's own turn is the one its lean is allowed for. Standing half turned (0.5), the upper arm's 10
+  // may truly be 11.5, so a curl read 52 from it may truly be 50.5: not past 51, nothing said. Taken at the rep's turn (0.2) it
+  // would read at least 51.8, and be told.
+  it("a second curl read 52 from a standing half turned (0.5), the curl itself side on (0.2): it may truly be inside the line, so another movement, no word", () => {
+    const halfTurnedStanding = (t: number): number => (upAt(t >= 4000 ? t - 4000 : t) === 0 ? 0.5 : 0.2);
+    expect(curlsOf(twoCurls(52), 9000, file, halfTurnedStanding).map((r) => [r.verdict, r.reason])).toEqual([
+      ["counted", null],
+      ["other", null],
+    ]);
+    // The same curl from a standing side on: told.
+    expect(curlsOf(twoCurls(52), 9000, file, 0.2).map((r) => [r.verdict, r.reason])).toEqual([
+      ["counted", null],
+      ["refused", ELBOWS],
+    ]);
+  });
+
+  it("past the line and broken by another rule too (the trunk swinging 60 degrees: a kettlebell swing's): another movement, no word", () => {
+    const shape = (t: number): Pose => ({ ...twoCurls(60)(t), trunk: t >= 4000 ? 4 + 60 * upAt(t - 4000) : 4 });
+    expect(curlsOf(shape, 9000, file).map((r) => [r.verdict, r.rule, r.reason])).toEqual([
+      ["counted", null, null],
+      ["other", "upper arm stays", null],
+    ]);
+  });
+
+  it("both arms seen, both swinging 60 degrees on the second curl: one curl refused, told once", () => {
+    const both = (t: number): Pose => ({ ...twoCurls(60)(t), right: twoCurls(60)(t).left });
+    expect(curlsOf(both, 9000, file).map((r) => [r.verdict, r.reason])).toEqual([
+      ["counted", null],
+      ["refused", ELBOWS],
+    ]);
+  });
+
+  it("both arms seen, one swinging 60 degrees and the other curling still: one curl, counted as the arm judged furthest along, nothing said", () => {
+    const one = (t: number): Pose => ({ ...twoCurls(60)(t), right: twoCurls(0)(t).left });
+    const rs = curlsOf(one, 9000, file);
+    expect(rs.map((r) => [r.verdict, r.reason])).toEqual([
+      ["counted", null],
+      ["counted", null],
+    ]);
+    expect(said(rs, file).filter((w) => w === ELBOWS)).toEqual([]);
+  });
+
+  it("Kd's seated curler filmed with the elbows swinging forward (Seated Dumbbell Biceps Curl wrong): his first curl swings 57 degrees, the set's first, so another movement with no word; his second reads 42, as far as a proper curl, counted with nothing said", () => {
+    const v = VIDEOS.find((x) => x.video.label === "curl_seated_dumbbell_wrong");
+    if (v === undefined) throw new Error("no curl_seated_dumbbell_wrong");
+    const seated = readExercise("seated_dumbbell_curl", CURL);
+    const run = runMovement(CURL, v.video, seated);
+    expect(run.reps.map((r) => [r.verdict, r.rule, r.reason, elbowsOf(r)])).toEqual([
+      ["other", "upper arm stays", null, null],
+      ["counted", null, null, "fine"],
+    ]);
+    expect(said(run.reps, seated)).toEqual([]);
+  });
+
+  it("a preacher curl, whose file does not check the elbows (the pad holds them), swinging 60 degrees: another movement, no word", () => {
+    expect(curlsOf(twoCurls(60), 9000, readExercise("ez_bar_preacher_curl", CURL)).map((r) => [r.verdict, r.reason])).toEqual([
+      ["counted", null],
+      ["other", null],
+    ]);
+  });
+});
+
 describe("standing ready: the arm extended, the hand below the elbow, the upper arm below level", () => {
   it("the elbow at 130 as the curl begins (soft at the bottom of a preacher curl): counted", () => {
     expect(reps(leftArm(curl(), (a, t) => ({ elbow: upAt(t) === 0 ? 130 : a.elbow })))).toEqual(COUNTED);
@@ -248,12 +372,34 @@ describe("each exercise's camera file: every mistake of its research file, marke
     expect(IDS.map((id) => readExercise(id, CURL).mistakes.length)).toEqual([6, 7, 5, 12, 8, 7, 7, 8]);
   });
 
-  it.each(IDS)("%s checks nothing yet, so the camera counts it only; every mistake says why not", (id) => {
+  it.each(IDS)("%s: the four without a pad check the elbows drifting forward (54m-i-b), the four at a preacher pad nothing; every mistake not checked says why", (id) => {
     const file = readExercise(id, CURL);
-    expect(file.mistakes.filter((m) => m.camera === "checked").map((m) => m.id)).toEqual([]);
+    const pad = !(NO_PAD as readonly string[]).includes(id);
+    expect(file.mistakes.filter((m) => m.camera === "checked").map((m) => m.id)).toEqual(pad ? [] : ["elbows_drift"]);
     expect(file.mistakes.filter((m) => (m.camera === "not checked" || m.camera === "cannot see") && m.why.length < 40).map((m) => m.id)).toEqual([]);
     // A curl cut short is the count's own rule: the camera does check that one.
-    expect(file.mistakes.filter((m) => mistakeMark(m) === "Checked by the camera").map((m) => m.id)).toEqual(["partial_range"]);
+    expect(file.mistakes.filter((m) => mistakeMark(m) === "Checked by the camera").map((m) => m.id).sort()).toEqual(pad ? ["partial_range"] : ["elbows_drift", "partial_range"]);
+  });
+
+  it("the four without a pad read the elbows the same way, past the curl's own line, refused by it with the words a coach says", () => {
+    // Each keeps its own research file's words for it (`source`); everything the camera reads is the same.
+    const of = (id: string): unknown => {
+      const m = readExercise(id, CURL).mistakes.find((x) => x.id === "elbows_drift");
+      return m === undefined ? undefined : { ...m, source: null };
+    };
+    for (const id of NO_PAD) expect([id, of(id)]).toEqual([id, of("barbell_curl")]);
+    const rule = CURL.rules.find((r) => r.name === "upper arm stays");
+    expect(of("barbell_curl")).toMatchObject({
+      camera: "checked",
+      read: { kind: "value", measures: ["upper arms lean"] },
+      at: "rep",
+      view: "side",
+      against: "standing",
+      atMost: rule?.atMost,
+      refused: { rule: "upper arm stays", words: ELBOWS },
+      coach: { words: ELBOWS },
+    });
+    expect(rule?.atMost).toBe(51);
   });
 
   it("the Library's Barbell Curl keeps its own ids for the mistakes it already had (spec §13.3)", () => {
@@ -269,13 +415,14 @@ const OPEN_COUNTS = [
   ["usual_v05", 2],
   ["usual_v12", 4],
 ];
-// Version 2 (54s-i): the curl gained "arms stay low", so a one-arm kettlebell push press's free arm, bending for balance
-// while the other arm presses overhead, is never a curl.
+// Each raised once more by 54s-i: the curl gained "arms stay low", so a one-arm kettlebell push press's free arm, bending for
+// balance while the other arm presses overhead, is never a curl (the four 54m-i-b gave "elbows at your sides" to 3, the
+// preacher curls to 2).
 const VERSIONS = [
-    ["barbell_curl", 2, "27d037622d8b0c4931e81c36d73a28fb5ad10e312d6a1e00fdd0f74b1f475897"],
-    ["standing_ez_bar_curl", 2, "13281c7fc269b5aa1213cdd9a1ce261c01b43a88323aaaead5309802d38956bf"],
-    ["seated_dumbbell_curl", 2, "65a272b37260ff2e918f19d11f0c2f47f842fd2700c1b3d9830c3ece74e1a4af"],
-    ["incline_dumbbell_curl", 2, "20a2417fa09868ed0dfd1ce11bc45ba5d96c337eddbabce89ae054e0389dbea3"],
+    ["barbell_curl", 3, "0ef83217a3722181f36d9bc250322fd03069d8747b934b1fd15f83d6a1f9c82a"],
+    ["standing_ez_bar_curl", 3, "2fbf6e9d006571bc7c97aa645a4cd9a13f2bf23484426bb70ad6fff00cd01a7d"],
+    ["seated_dumbbell_curl", 3, "934d742249a327b349ce086602a519e1a9303bf7f3fffddd9a4c9f2882601c9d"],
+    ["incline_dumbbell_curl", 3, "0907a244881193f26ab6886e4d91ade86fb77b5e4e1de46ef74725af0d123c0a"],
     ["ez_bar_preacher_curl", 2, "675ca4a0f3e842eb5e2af059eaa59f5c216edf37f7223915c69085b3a92810e3"],
     ["dumbbell_preacher_curl", 2, "dfa67b7100aec4f0f956c403feb5ac6e85225777aa7507b81ad6d9a622e9f6cd"],
     ["dumbbell_hammer_preacher_curl", 2, "530bc4102bd04ab3fd7444bdb7af137258ccfbd575371c2eeaf8cae4826e8fba"],

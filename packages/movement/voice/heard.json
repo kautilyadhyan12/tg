@@ -1,5 +1,5 @@
 {
-  "version": 17,
+  "version": 18,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -650,6 +650,22 @@
       "by": "ggml-base.en",
       "sha256": "54e279d82433d4c1f667eda9ec299a40e3441e8db2855029104ab50c471ec577",
       "seconds": 1.95
+    },
+    {
+      "file": "elbows_at_sides_1.m4a",
+      "words": "Keep your elbows at your sides.",
+      "heard": "Keep your elbows at your sides.",
+      "by": "ggml-base.en",
+      "sha256": "b96bf7115002f06316a1c7ac5cb6d489830daf7108c754973bfb36d5337d053c",
+      "seconds": 1.91
+    },
+    {
+      "file": "elbows_at_sides_2.m4a",
+      "words": "Keep your upper arms still.",
+      "heard": "Keep your upper arms still.",
+      "by": "ggml-base.en",
+      "sha256": "7e002af9eba309a8b6deaed34ad27a2e32e4d4b3e427531770127d36e32f9545",
+      "seconds": 1.9
     },
     {
       "file": "knees_out_1.m4a",

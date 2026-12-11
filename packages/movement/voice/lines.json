@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 17,
+  "version": 18,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -74,6 +74,7 @@
     { "id": "how_hammer_preacher_curl", "when": "rule", "wordings": ["Thumb up, upper arm on the pad. Curl up and lower slowly, keeping the grip the same."] },
     { "id": "how_cable_preacher_curl", "when": "rule", "wordings": ["Upper arms flat on the pad. Curl the bar up, and lower it slowly without resting the stack."] },
     { "id": "curl_higher", "when": "rule", "wordings": ["Curl all the way up to count.", "Curl a little higher to count."] },
+    { "id": "elbows_at_sides", "when": "rule", "wordings": ["Keep your elbows at your sides.", "Keep your upper arms still."] },
     {
       "id": "knees_out",
       "when": "rule",

@@ -110,9 +110,9 @@ describe("the rule, case by case", () => {
     ["a choice that leaves nothing shows nothing", { ...NO_FILTERS, kind: ["mobility"], equipment: ["barbell"] }, []],
     // The one list the workout reads (64b-ii): the squat's form is checked by the camera; a made-up "goblet_squat" is no Library id.
     ["all but the squat and the barbell curl are counted by hand", { ...NO_FILTERS, counted: ["hand"] }, LIST.map((e) => e.id).filter((id) => id !== "squat" && id !== "barbell_curl").sort()],
-    ["the squat is the one the camera checks", { ...NO_FILTERS, counted: ["camera_coaches"] }, ["squat"]],
-    // 54m-i: the barbell curl's camera file checks no mistake yet, so the camera counts it only.
-    ["the barbell curl is counted by the camera with no form rules", { ...NO_FILTERS, counted: ["camera_counts"] }, ["barbell_curl"]],
+    // 54m-i-b: the barbell curl's camera file checks its elbows drifting forward, so the camera coaches it as it does the squat.
+    ["the squat and the barbell curl are the ones the camera checks", { ...NO_FILTERS, counted: ["camera_coaches"] }, ["barbell_curl", "squat"]],
+    ["none of the Library's is counted by the camera with no form rules", { ...NO_FILTERS, counted: ["camera_counts"] }, []],
   ])("%s", (_name, filters, expected) => {
     expect(ids(filters)).toEqual(expected);
   });
@@ -186,11 +186,12 @@ describe("the rule, case by case", () => {
       // the top, and coaches it.
       "good-morning": "counts",
       "hip-extension": "coaches",
-      // 54m-i: the eight curls check nothing yet, so the camera counts them only.
-      "barbell-curl": "counts",
-      "standing-ez-bar-curl": "counts",
-      "seated-dumbbell-curl": "counts",
-      "incline-dumbbell-curl": "counts",
+      // 54m-i: the eight curls checked nothing; since 54m-i-b the four without a pad check the elbows drifting forward, and
+      // the four at a preacher pad, which holds the elbows, still count only.
+      "barbell-curl": "coaches",
+      "standing-ez-bar-curl": "coaches",
+      "seated-dumbbell-curl": "coaches",
+      "incline-dumbbell-curl": "coaches",
       "ez-bar-preacher-curl": "counts",
       "dumbbell-preacher-curl": "counts",
       "hammer-preacher-curl": "counts",
@@ -219,7 +220,8 @@ describe("the rule, case by case", () => {
     expect(choicesOf(LIST, "equipment", true)).toEqual([NO_EQUIPMENT, "barbell", "dumbbell", "kettlebell", "bench", "mat", "sled"]);
     expect(choicesOf(LIST, "level", true)).toEqual(["beginner", "intermediate", "advanced", "elite"]);
     expect(choicesOf(LIST, "kind", true)).toEqual(["strength", "mobility", "pilates", "conditioning"]);
-    expect(choicesOf(LIST, "counted", true)).toEqual(["camera_coaches", "camera_counts", "hand"]);
+    // No exercise of these is counted by the camera alone since 54m-i-b (the barbell curl's form is checked), so that choice is not offered.
+    expect(choicesOf(LIST, "counted", true)).toEqual(["camera_coaches", "hand"]);
     expect(choicesOf(REAL, "muscle", true)).toEqual(expect.arrayContaining(["abs", "biceps", "vastus_lateralis", "glute_max"]));
     expect(choicesOf(REAL, "muscle", true)).not.toContain("transverse_abdominis");
   });

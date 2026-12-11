@@ -3882,7 +3882,7 @@ Dumbbell Hammer Preacher Curl2 (three quarters) and Cable Preacher Curl2 (from t
   each person left out). The kettlebell push press's reference counted 2 curls on its free arm, held out for balance and bending
   (its elbow 164 to 111 degrees, its forearm 30 to 125 from hanging) while the other arm drove the bell overhead (171), each arm read
   alone. "Elbow bends" 133 and "upper arm stays" 51 are the tool's again once her reps are kept out; the eight camera files are
-  version 2.
+  raised once more, the four that check the elbows (54m-i-b, below) to 3 and the four preacher curls to 2.
 - **The tools:** a drive on the forearms is measured in steps of 40 degrees (`MEASURING_FOREARM`), not the trunk's 15: his facing
   EZ-bar curler's forearm hangs at 3 degrees as his video begins and rests at 16 to 24 between curls, and with 15 two of his curls read
   as one and a 20-degree wobble of the bar was taken as his third.
@@ -3896,7 +3896,8 @@ Dumbbell Hammer Preacher Curl2 (three quarters) and Cable Preacher Curl2 (from t
   movements'), and his bicep curl reference of 2026-11-16; Barbell Biceps Curl1 (it ends half way down) and Incline Dumbbell Biceps
   Curlcorrect1 (three takes, its camera moving) are reported; so are Standing EZ-Bar Biceps Curl.mp4, whose camera follows him, sliding up to 10 cm a second, and Curlcorrect3, whose forearm the pose model puts at 60 to 70 degrees
   from hanging at the top of each curl where the pictures show the dumbbell at his shoulder.
-- **What the camera does not check** (each on its page, with why): every mistake of the eight files (60 in all), so the camera counts
+- **What the camera does not check** (each on its page, with why; since 54m-i-b the four curls without a pad check the elbows
+  drifting forward, below): every mistake of the eight files (60 in all), so the camera counts
   the eight and coaches none yet; a curl cut short is the count's own rule ("Curl all the way up to count."). The elbows drifting
   forward: one of Kd's wrong reps reads as a proper one, and past the curl's own line a curl is a front raise's movement. The swing (the
   trunk's lean has no direction, 54k-ii), the lowering's pace, the wrists and the grip (the hand points are not used for form), the
@@ -3937,9 +3938,42 @@ Dumbbell Hammer Preacher Curl2 (three quarters) and Cable Preacher Curl2 (from t
   held replay (57.0), 8 from each; the three hip thrust camera files are raised to version 2. As filmed it reads 21.1, refused by
   that line alone.
 
+**As built, the curls' elbows correction (54m-i-b, 2026-12-11; `rulings/2026-12-11-54m-i-b.md`).** The Barbell Curl, the Standing
+EZ-Bar Curl, the Seated Dumbbell Curl and the Incline Dumbbell Curl check "Elbows drifting forward" (`elbows_drift`); the four preacher
+curls do not, their pad holding the elbows. Once a curl of the set has counted, a curl whose upper arm swings forward past the curl's
+own "upper arm stays" (51 degrees from where it hung), the curl in every other way, is not counted and is told "Keep your elbows at your
+sides." (voice lines version 18, its two wordings cut from Kd's recording of 2026-12-10, each heard saying its words); a drift short of
+it counts with nothing said. The four files are version 2 (3 since 54s-i's "arms stay low"), and the Library's Barbell Curl reads "Live form check".
+- **Every exercise gets:** a lean read side on may be taken against standing, the change from where the person stood ready
+  (`checkExercise`). Both leans are shown short of themselves at their own turns (`trueMost`), so the judge keeps the standing's turn
+  beside its reading (`Standing.formTurn`, the middle of the turns of the frames that gave it) and reads the change as made only when
+  even its least true size (each reading less the furthest the standing could be) is past the line, fine only when even its furthest
+  (the furthest each reading could be, less the standing as read) is inside it, and otherwise unseen; a standing whose turn is not
+  known decides nothing. A movement's "change" rule may refuse a mistake taken against standing on the same measures, read where it is
+  read, its line no nearer (`refusedWrong`), as a rule read as it is refuses one taken against nothing. Readings taken any other way are
+  as before. `scripts/mistakes.ts` draws the elbows drifting (`elbowsForward`: each upper arm, its forearm and hand turned forward about
+  the shoulder, growing with that elbow's bend).
+- **The line is the curl's own, not fitted:** `form-check` fits 45 from the furthest proper rep (42.4, Kd's seated curler, as filmed
+  and under the replays that set numbers) plus the camera's room (2.32 on 179 reps), and 40 with him left out, which then marks his
+  own proper curl (41.51). A proper curl moves the upper arm as far as Kd's two wrong-form curls (41.8 counted, and 56.6), so no line
+  inside the curl parts them, and only a swing past the curl's own line is called.
+- **Measured:** as filmed, every curl video under each of the eight files counts as before with nothing marked or said (on a side-on
+  proper curl the elbows read fine: the barbell reference 14 and 9, the seated reference 25 and 42); no other movement's video is told
+  the words under any of the four files, as filmed, nor with the set taken as having counted a curl already (round one: the gate
+  "a curl has counted" open), nor under any of the 18 replays with the barbell curl's (197 videos, 3,168 runs,
+  measured once); each reference under every replay that must hold and from a phone on the floor, and the phone's own readings of
+  every curl video under each file, as before. Drawn on the curls after the first of five side-on proper sets (the barbell, EZ-bar,
+  seated and incline references and Incline Dumbbell Biceps Curlcorrect5), each swung to read 53 is refused and told the words, and
+  the coach says them; each swung to read 49 counts, nothing marked, nothing said (`curlsProof.test.ts`).
+- **Kd's two wrong-form videos:** the seated curler's first curl swings 57 degrees, the set's first, so another movement with no word;
+  his second reads 42 and counts, fine. The incline one is another movement by "hips stay" as before.
+- **Limits, in plain sight:** nothing is told before a curl has counted, as "Keep your chest up." (a front raise with bent elbows
+  moves the upper arm 61 and 71, Kd's floor videos raise and wave a hand); a drift short of 51 is never called; facing the phone the
+  swing points at the camera and is not read; with both arms seen, one swung past the line and the other within it, the two are one
+  curl judged as the arm judged furthest along: counted, nothing said.
 **As built, the push press and the jerks (54s-i, 2026-12-11; `rulings/2026-12-11-54s-i.md`).** Kd's Barbell Push Press, Kettlebell
 Push Press, Barbell Push Jerk and Barbell Split Jerk folders, four exercises on one movement of their own (`movements/push-press.json`),
-each a camera file of its research file's every mistake with its how-to (voice lines version 17, Kd's recording): the Barbell Push
+each a camera file of its research file's every mistake with its how-to (voice lines version 18 with the curls' elbows correction, Kd's recording): the Barbell Push
 Press (`exercises/barbell_push_press.json`, 12), the Kettlebell Push Press (`kettlebell_push_press.json`, 12), the Barbell Push Jerk
 (`barbell_push_jerk.json`, 15) and the Barbell Split Jerk (`barbell_split_jerk.json`, 17). **One movement, measured first:** from the
 rack the knees dip and drive and the arms finish straight overhead; a jerk bends the knees again, or splits the feet, to catch the
