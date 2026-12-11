@@ -135,10 +135,15 @@ d("sections of a business's own on its website (real Postgres, real disk)", () =
   const photosUrl = (gymId: string) => `${pageUrl(gymId)}/photos`;
   const publicUrl = (slug: string) => `/v1/public/gyms/${slug}`;
   const publicPhotoUrl = (slug: string, id: string) => `${publicUrl(slug)}/photos/${id}`;
-  /** Save the website: switched on, with these sections, those removed and this list of parts (each left out stays as it is). */
-  type More = { sections?: GymPageSection[]; sectionsRemoved?: string[]; parts?: string[] };
-  const save = (org: CreatedOrg, cookies: Record<string, string>, more: More = {}) =>
-    put(pageUrl(org.org.id), { shown: true, about: "", facilities: [], ownFacilities: [], ...more }, cookies);
+  /** Save the website: switched on, with these sections, those removed and this list of parts (each left out stays as it is).
+   *  The sections added are named as a window that loaded the page just now names them, unless the test names its own. */
+  type More = { sections?: GymPageSection[]; sectionsRemoved?: string[]; sectionsAdded?: string[]; parts?: string[] };
+  const save = async (org: CreatedOrg, cookies: Record<string, string>, more: More = {}) => {
+    const have = (await sectionsOf(org.org.id)).map((one) => one.id);
+    const added = more.sections?.map((one) => one.id).filter((id) => !have.includes(id)) ?? [];
+    const named = more.sectionsAdded === undefined && added.length > 0 ? { sectionsAdded: added } : {};
+    return await put(pageUrl(org.org.id), { shown: true, about: "", facilities: [], ownFacilities: [], ...named, ...more }, cookies);
+  };
   const saved = async (org: CreatedOrg, cookies: Record<string, string>, more: More = {}): Promise<GymPage> => {
     const res = await save(org, cookies, more);
     expect(res.statusCode, res.body).toBe(200);
@@ -463,6 +468,39 @@ d("sections of a business's own on its website (real Postgres, real disk)", () =
       // One named removed that has gone already (removed in the other window too) is no trouble.
       expect((await save(gym, owner.cookies, { sections: [kids], sectionsRemoved: [ladies.id, boxing.id] })).statusCode).toBe(200);
       expect((await sectionsOf(gym.org.id)).map((one) => one.title)).toEqual(["Kids classes"]);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    "a Save from a window opened before a section was removed elsewhere never puts it back: it is refused, and visitors still do not see it",
+    async () => {
+      const owner = await makeUser("back-owner");
+      const gym = await makeOrg(owner.cookies, "Back Gym");
+      const kids = section("Kids classes", "Saturdays.");
+      const boxing = section("Boxing", "Pads and bags with a coach.");
+      await saved(gym, owner.cookies, { sections: [kids, boxing], parts: [...DEFAULT, kids.id, boxing.id] });
+      // Window A loaded the page here. In window B Boxing is removed, asked first.
+      await saved(gym, owner.cookies, { sections: [kids], sectionsRemoved: [boxing.id] });
+      expect((await publicPage(gym)).page.sections.map((one) => one.title)).toEqual(["Kids classes"]);
+      // Back in window A, a word changed in Kids classes and Boxing moved up, saved: Boxing is sent and not named added.
+      const changed = { ...kids, words: "Saturday mornings." };
+      const moved = await save(gym, owner.cookies, { sections: [changed, boxing], sectionsAdded: [], parts: [...DEFAULT, boxing.id, kids.id] });
+      expect(moved.statusCode).toBe(409);
+      expect(JSON.parse(moved.body)).toMatchObject({ error: "sections_changed", message: SECTION_WORDS.changed });
+      // With the parts left as they were, refused too: it does not come back hidden either.
+      expect((await save(gym, owner.cookies, { sections: [changed, boxing], sectionsAdded: [] })).statusCode).toBe(409);
+      // Nothing changed: Kids classes alone with its words as they were, and not a word of Boxing to visitors.
+      expect((await sectionsOf(gym.org.id)).map((one) => [one.title, one.words])).toEqual([["Kids classes", "Saturdays."]]);
+      const { page, body } = await publicPage(gym);
+      expect(page.parts).toEqual([...DEFAULT, kids.id]);
+      expect(body).not.toContain("Pads and bags");
+      // A section added in this window is named added, and saves; the same Save sent twice (its reply lost) changes nothing.
+      const swim = section("Swimming", "Lane hours.");
+      const twice = { sections: [kids, swim], sectionsAdded: [swim.id], parts: [...DEFAULT, kids.id, swim.id] };
+      expect((await saved(gym, owner.cookies, twice)).sections.map((one) => one.title)).toEqual(["Kids classes", "Swimming"]);
+      expect((await save(gym, owner.cookies, twice)).statusCode).toBe(200);
+      expect((await sectionsOf(gym.org.id)).map((one) => one.title)).toEqual(["Kids classes", "Swimming"]);
     },
     TIMEOUT_MS,
   );

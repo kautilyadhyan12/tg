@@ -399,7 +399,7 @@ export async function setGymPage(
   };
   // Likewise the sections (Q10): every one the business keeps, and those it removed, which go with their photos.
   const sections = body.sections === undefined ? null : keptSections(body.sections);
-  const sectionsRemoved = body.sectionsRemoved ?? [];
+  const sectionsChange = { removed: body.sectionsRemoved ?? [], added: body.sectionsAdded ?? [] };
   const shownMemberships = body.shownMemberships ?? null;
   const saved = await deps.sql.begin(async (tx) => {
     // The gym's lock, as a Join's own check takes it: a line unticked here, Memberships hidden or the website taken offline
@@ -413,7 +413,7 @@ export async function setGymPage(
     }
     // Read under the lock Settings' own Save takes: a tick beside a detail Settings has not got is kept off.
     const details = await repo.contactOf(tx, gymId);
-    const own = await writeSections(tx, gymId, sections, sectionsRemoved, deps.now());
+    const own = await writeSections(tx, gymId, sections, sectionsChange, deps.now());
     // A section the list of parts names is one of the business's own; a section removed leaves the list too.
     let parts = page.parts;
     if (parts !== null && parts.some((part) => isSectionPart(part) && !own.ids.includes(part))) throw sectionsChanged();
@@ -473,21 +473,23 @@ export async function setGymPage(
 }
 
 /** Under the business's lock: the sections become those sent (null: as they are), each one named removed going with its
- *  photos. One the business has that is neither sent nor named removed was added somewhere else since this Save's page was
- *  loaded: the Save is refused rather than remove it unseen. Answers the business's section ids now, how many went, and
- *  their photos' files. */
+ *  photos. The Save is refused when the sections were changed somewhere else since its page was loaded: one the business
+ *  has that is neither sent nor named removed (added elsewhere: never removed unseen), or one sent that the business no
+ *  longer has and that is not named added (removed elsewhere: never put back). Answers the business's section ids now, how
+ *  many went, and their photos' files. */
 async function writeSections(
   tx: TransactionSql,
   gymId: string,
   sections: readonly GymPageSection[] | null,
-  removed: readonly string[],
+  change: { removed: readonly string[]; added: readonly string[] },
   at: Date,
 ): Promise<{ ids: string[]; removed: number; files: string[] }> {
   const before = (await repo.sectionsFor(tx, gymId)).map((one) => one.id);
   if (sections === null) return { ids: before, removed: 0, files: [] };
   const ids = sections.map((one) => one.id);
   const gone = before.filter((id) => !ids.includes(id));
-  if (gone.some((id) => !removed.includes(id))) throw sectionsChanged();
+  if (gone.some((id) => !change.removed.includes(id))) throw sectionsChanged();
+  if (ids.some((id) => !before.includes(id) && !change.added.includes(id))) throw sectionsChanged();
   const files = await repo.deleteSections(tx, gymId, gone);
   // The photos left are numbered again from 0, so the next one added goes last.
   if (files.length > 0) await repo.setPhotoOrder(tx, gymId, (await repo.photosFor(tx, gymId)).map((p) => ({ id: p.id, place: p.place })));

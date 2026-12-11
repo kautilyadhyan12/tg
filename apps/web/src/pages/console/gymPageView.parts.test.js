@@ -227,8 +227,16 @@ describe('sections of the business’s own (Q10)', () => {
     expect(pageRequest(changed, SAVED)).not.toHaveProperty('sectionsRemoved');
     const added = addSection(saved(), 'Boxing', () => NEW).draft;
     expect(pageRequest(added, SAVED)).not.toHaveProperty('sectionsRemoved');
-    // Only those of the page as loaded: one added here and removed again is not named.
-    expect(pageRequest(removeSection(removeSection(added, NEW), KIDS), SAVED).sectionsRemoved).toEqual([KIDS]);
+    // One added here is named added, so a section removed in another window is never put back (re-check, H).
+    expect(pageRequest(added, SAVED).sectionsAdded).toEqual([NEW]);
+    expect(pageRequest(changed, SAVED)).not.toHaveProperty('sectionsAdded');
+    // Only against the page as loaded: one added here and removed again is named neither way.
+    const undone = pageRequest(removeSection(removeSection(added, NEW), KIDS), SAVED);
+    expect(undone.sectionsRemoved).toEqual([KIDS]);
+    expect(undone).not.toHaveProperty('sectionsAdded');
+    // Once saved, the page as loaded has it: the next Save does not name it added again.
+    const after = { ...SAVED, sections: [...SAVED.sections, { id: NEW, title: 'Boxing', words: '' }] };
+    expect(pageRequest(editSection(added, NEW, 'words', 'Pads.'), after)).not.toHaveProperty('sectionsAdded');
   });
 
   it('a section’s photos stay in it: none is made the big photo, and an idea already added shows so, by any capitals', () => {

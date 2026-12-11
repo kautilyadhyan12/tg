@@ -608,13 +608,17 @@ export function pageRequest(draft, page = null) {
   if (page !== null && highlightsChanged(draft, page)) body.highlights = keptHighlights(draft);
   if (page !== null && questionsChanged(draft, page)) body.questions = keptQuestions(draft);
   if (page !== null && offerChanged(draft, page)) body.offer = keptOffer(draft);
-  // The sections, likewise (Q10): every one kept, and by id those removed here, which go with their photos. Only those named
-  // go, so a Save from this window never removes a section added in another one since this page was loaded.
+  // The sections, likewise (Q10): every one kept, and by id those removed here, which go with their photos, and those added
+  // here. So a Save from this window never removes a section added in another one since this page was loaded, nor puts back
+  // one removed in another.
   if (page !== null && sectionsChanged(draft, page)) {
     body.sections = keptSections(draft);
     const kept = new Set(body.sections.map((one) => one.id));
-    const removed = (page.sections ?? []).map((one) => one.id).filter((id) => !kept.has(id));
+    const loaded = (page.sections ?? []).map((one) => one.id);
+    const removed = loaded.filter((id) => !kept.has(id));
+    const added = body.sections.map((one) => one.id).filter((id) => !loaded.includes(id));
     if (removed.length > 0) body.sectionsRemoved = removed;
+    if (added.length > 0) body.sectionsAdded = added;
   }
   return body;
 }

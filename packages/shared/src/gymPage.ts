@@ -592,6 +592,10 @@ export const setGymPageRequestSchema = z
      *  business has that is neither sent nor named here refuses the Save, so a window opened earlier never removes one
      *  added somewhere else since. Read only with `sections`. */
     sectionsRemoved: z.array(gymPageSectionIdSchema).max(GYM_PAGE_MAX_SECTIONS).optional(),
+    /** The sections added in this window since it loaded the page, by id. A section sent that the business no longer has
+     *  and that is not named here was removed somewhere else since: the Save is refused rather than put it back. Read only
+     *  with `sections`. */
+    sectionsAdded: z.array(gymPageSectionIdSchema).max(GYM_PAGE_MAX_SECTIONS).optional(),
   })
   .strict();
 export type SetGymPageRequest = z.infer<typeof setGymPageRequestSchema>;

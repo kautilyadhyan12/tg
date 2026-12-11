@@ -630,9 +630,11 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
       offer: { title: 'No joining fee this month', line: '', ends: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
       // The section, sent before its photo, placed where Add section stands: above Opening hours, which end the page.
       sections: [{ id: expect.stringMatching(UUID), title: 'Kids classes', words: 'Saturdays, ages 6 to 12.' }],
+      sectionsAdded: [expect.stringMatching(UUID)],
       parts: ['about', 'highlights', 'memberships', 'facilities', 'faq', expect.stringMatching(UUID), 'hours'],
     });
     const kids = api.setGymPage.mock.calls[0][1].sections[0].id;
+    expect(api.setGymPage.mock.calls[0][1].sectionsAdded).toEqual([kids]);
     expect(api.setGymPage.mock.calls[0][1].parts[5]).toBe(kids);
     // Each photo sent once, to its own place, the section's to the section's own id.
     expect(api.addGymPagePhoto.mock.calls.map((call) => [call[1], call[3]])).toEqual([
@@ -902,9 +904,10 @@ describe('sections of the business’s own (Q10)', () => {
     api.getGymPage.mockResolvedValue({ data: { page: { ...SAVED, sections: [SAVED.sections[1]], parts: ['about', 'memberships', 'facilities', 'hours'], photos: [] } } });
     press('Save changes');
     await screen.findByText(SAVED_ON);
-    // Every section kept is sent, so the one left out is removed with its photo; the parts no longer name it.
+    // Every section kept is sent and the one removed named, so it is removed with its photo; the parts no longer name it.
     expect(api.setGymPage.mock.calls[0][1]).toMatchObject({
       sections: [{ id: LADIES, title: 'Ladies hours', words: 'Weekdays 10 till 12.' }],
+      sectionsRemoved: [KIDS],
       parts: ['about', 'memberships', 'facilities', 'hours'],
     });
     // The server removes the section's photo with it, in the same save: it is not asked to again.

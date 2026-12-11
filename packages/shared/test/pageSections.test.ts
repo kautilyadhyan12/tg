@@ -84,9 +84,11 @@ describe("the sections a Save sends", () => {
     ["seven", Array.from({ length: GYM_PAGE_MAX_SECTIONS + 1 }, (_, i) => `${String(i)}1111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa`), false],
     ["an id in capitals", [KIDS.toUpperCase()], false],
     ["a part's name", ["about"], false],
-  ])("the sections removed: %s", (_name, sectionsRemoved, kept) => {
+  ])("the sections removed or added: %s", (_name, sectionsRemoved, kept) => {
     const base = { shown: false, headline: "", about: "", facilities: [], ownFacilities: [], sections: [] };
     expect(setGymPageRequestSchema.safeParse(sectionsRemoved === undefined ? base : { ...base, sectionsRemoved }).success).toBe(kept);
+    // The re-check's High: so are those added, so one removed in another window is never put back.
+    expect(setGymPageRequestSchema.safeParse(sectionsRemoved === undefined ? base : { ...base, sectionsAdded: sectionsRemoved }).success).toBe(kept);
   });
 
   it.each([
