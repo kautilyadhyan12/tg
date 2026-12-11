@@ -902,6 +902,18 @@ describe('sections of the business’s own (Q10)', () => {
     ]);
   });
 
+  it('the page cannot be read again after the refusal: the words say how to see the changes, never that they are shown', async () => {
+    api.getGymPage.mockResolvedValueOnce({ data: { page: SAVED } }).mockRejectedValue(new Error('offline'));
+    api.setGymPage.mockRejectedValueOnce(refused());
+    drawPage();
+    await screen.findByTestId('page-frame');
+    typeKids('Saturday mornings.');
+    press('Save changes');
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(SECTION_WORDS.changed_unread));
+    // The draft stays as typed, to be saved once the page is read again.
+    expect(within(frame()).getByText('Saturday mornings.')).toBeTruthy();
+  });
+
   it('another window removed the section being changed: Save is refused in words, its box closes, and it is not put back', async () => {
     const THERE = { ...SAVED, sections: [SAVED.sections[1]], parts: ['about', 'memberships', 'facilities', 'hours'], photos: [] };
     api.getGymPage.mockResolvedValueOnce({ data: { page: SAVED } }).mockResolvedValue({ data: { page: THERE } });

@@ -1,8 +1,8 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { orgService, errorStatus, errorText, gymLogoUrl, gymPhotoUrl } from '../../api/orgsApi';
+import { orgService, errorCode, errorStatus, errorText, gymLogoUrl, gymPhotoUrl } from '../../api/orgsApi';
 import { pickProblem, preparePagePhoto } from './gymPagePhotos';
 import { logoProblem, prepareLogo, smallLogoLine } from './gymPageLogo';
-import { GYM_PAGE_PHOTO_PLACE_WORDS } from '@app/shared';
+import { GYM_PAGE_PHOTO_PLACE_WORDS, SECTION_WORDS } from '@app/shared';
 import { gymToday } from './hoursView';
 import {
   addPhotos,
@@ -207,7 +207,9 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
         // The sections merged with any change made in another window, so pressing Save again does only what this one did.
         setDraft(rebaseSections({ ...kept, contact, photos: [...pageDraft(fresh).photos, ...unsent], logo: keptLogo(draft, fresh) }, page, fresh));
       } catch {
-        // The page could not be read again: the draft stays as it was, and Save tries all of it.
+        // The page could not be read again: the draft stays as it was, and Save tries all of it. A refusal over the sections
+        // cannot say they now show the other window's changes: it says how to see them.
+        if (errorCode(err) === 'sections_changed') setError(SECTION_WORDS.changed_unread);
       }
     } finally {
       setBusy(false);

@@ -136,6 +136,8 @@ export const photosPerSpot = (spot: string): number => (isPhotoPlace(spot) ? GYM
 export const SECTION_WORDS = {
   needs_title: "Give this section a title, or remove it.",
   changed: "Your sections were changed somewhere else, and now show those changes. Check them and press Save again.",
+  /** The same refusal when the page could not be read again, so the builder cannot show those changes. */
+  changed_unread: "Your sections were changed somewhere else. Refresh this page to see those changes.",
   not_found: "This section has been removed. Press Cancel changes and make your change again.",
 } as const;
 
