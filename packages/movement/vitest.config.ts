@@ -22,6 +22,8 @@ export const PROOF_FILES = [
   "test/movementKindsReplaysGoodMorning.test.ts",
   "test/movementKindsReplaysHipExtension.test.ts",
   "test/goodMorningsProof.test.ts",
+  "test/movementKindsReplaysPushPress.test.ts",
+  "test/pushPressesProof.test.ts",
   "test/weightPlatesProof.test.ts",
   "test/movementKindsReplaysFrontRaise.test.ts",
   "test/movementKindsReplaysOverheadPress.test.ts",
@@ -42,8 +44,8 @@ export const PROOF_FILES = [
   "test/phoneMovedProof.test.ts",
 ];
 
-/** GitHub runs the proof on fourteen machines at once (.github/workflows/ci.yml, PROOF_PART): the squat jump's (beside the squats with a weight's references, 54k-i), the squat
- *  jack's (54b), the calf raise's (54h, its own machine since 54k-iv), the lunge's, the step-up's (54k-iii), the deadlift's (54l), the good morning's and the hip extension's (54l-ii, a machine each), the front raise's and the overhead press's (54d) tables each alone (the press's beside the Smith machine's references, 54f and 54g), the sit-up's and the hip thrust's side by side, with their exercises' references ("floor-work", 52c-ii and 54k-iv), the lock's numbers
+/** GitHub runs the proof on sixteen machines at once (.github/workflows/ci.yml, PROOF_PART): the squat jump's (beside the squats with a weight's references, 54k-i), the squat
+ *  jack's (54b), the calf raise's (54h, its own machine since 54k-iv), the lunge's, the step-up's (54k-iii), the deadlift's (54l), the good morning's and the hip extension's (54l-ii, a machine each), the push press's (54s-i), the front raise's and the overhead press's (54d) tables each alone (the press's beside the Smith machine's references, 54f and 54g), the sit-up's and the hip thrust's, a machine each since 54s-i, with their exercises' references (52c-ii and 54k-iv), the lock's numbers
  *  set from every counted set and its replays, the proof's run against the camera's own, and every set under a still
  *  phone's real readings ("person", 52d-i and 53c; about 4, 3.5 and 1.5 minutes on the laptop, "rest" already 18 on GitHub, where a part past 25 is red), and "rest", every other proof file. "rest" is whatever the named parts leave, and a part named here has
  *  to be in ci.yml's matrix, or the proof refuses to start (vitest.proof.config.ts). */
@@ -55,8 +57,10 @@ export const PROOF_PARTS: Record<string, string[]> = {
   "calf-raise": ["test/movementKindsReplaysCalfRaise.test.ts", "test/calfRaiseProof.test.ts"],
   lunge: ["test/movementKindsReplaysLunge.test.ts", "test/weightPlatesProof.test.ts"],
   // 54k-iv: the hip thrusts' and the decline sit-up's references beside their movements' replays (this machine 10.4 minutes on
-  // GitHub before them).
-  "floor-work": ["test/movementFloorWorkReplaysSitUp.test.ts", "test/movementFloorWorkReplaysHipThrust.test.ts", "test/hipThrustsSitUpProof.test.ts"],
+  // GitHub before them). 54s-i: the sit-up's and the hip thrust's on a machine each: the two together took 23 minutes on master
+  // before the push presses' videos joined every table, too near its 25.
+  "sit-up": ["test/movementFloorWorkReplaysSitUp.test.ts", "test/hipThrustsSitUpProof.test.ts"],
+  "hip-thrust": ["test/movementFloorWorkReplaysHipThrust.test.ts"],
   // 54k-iii: the step-up's replays and the lunges' and step-up's references, a machine of their own: beside the sit-up's and the
   // hip thrust's they took that machine past its 25 minutes (10.2 and 5.1 minutes on GitHub, where nothing read is kept).
   "step-up": ["test/movementKindsReplaysStepUp.test.ts", "test/lungesStepUpProof.test.ts"],
@@ -66,6 +70,8 @@ export const PROOF_PARTS: Record<string, string[]> = {
   // three on one machine took 23.6 minutes on GitHub, too near its 25.
   "good-morning": ["test/movementKindsReplaysGoodMorning.test.ts", "test/goodMorningsProof.test.ts"],
   "hip-extension": ["test/movementKindsReplaysHipExtension.test.ts"],
+  // 54s-i: the push press's replays and its four exercises' references, a machine of their own, as each new movement since 54h.
+  "push-press": ["test/movementKindsReplaysPushPress.test.ts", "test/pushPressesProof.test.ts"],
   "front-raise": ["test/movementKindsReplaysFrontRaise.test.ts", "test/plateArmsProof.test.ts", "test/overheadPressesProof.test.ts"],
   "overhead-press": ["test/movementKindsReplaysOverheadPress.test.ts", "test/smithMachineProof.test.ts", "test/smithSplitSquatProof.test.ts"],
   person: ["test/onePersonProof.test.ts", "test/movementCamera.test.ts", "test/phoneMovedProof.test.ts"],

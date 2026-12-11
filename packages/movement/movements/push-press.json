@@ -1,0 +1,147 @@
+{
+  "format": 1,
+  "name": "push-press",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, facing or half turned, the whole body in the picture with room above the head for the arms.",
+  "lastRep": "may end at the far end",
+  "still": {
+    "at": 8,
+    "from": "The press's own (54k-ii), not fitted: the arms at rest in the rack move a few degrees, and the matcher's 3 refused proper pressers' first press."
+  },
+  "drive": {
+    "measure": "higher upper arm lean",
+    "toward": "higher",
+    "read": "either"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "left knee",
+          "right knee"
+        ]
+      },
+      "atLeast": 160,
+      "from": "Standing tall: the knees within 20 degrees of straight (the usual definition; not fitted)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 20,
+      "from": "Standing tall: the trunk within 20 degrees of upright (the usual definition; not fitted)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "hips height"
+        ]
+      },
+      "atLeast": 0.6,
+      "from": "Standing: the hips more than half a leg above the floor (the press's, not fitted): a person sitting on the floor is never ready."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "higher upper arm lean"
+        ]
+      },
+      "atMost": 100,
+      "from": "The weight in the rack: the higher upper arm at most a little above level (not fitted), since a one-arm push press holds the free arm out up to level. Measured (54s-i): where each of Kd's 17 people stood ready, 15 to 92 degrees (the push jerk man as the bar landed, 92); overhead starts at 123."
+    },
+    {
+      "read": {
+        "kind": "least",
+        "measures": [
+          "left elbow",
+          "right elbow"
+        ]
+      },
+      "atMost": 120,
+      "seen": "when-seen",
+      "from": "A hand at the shoulder: the more bent elbow bent past 120 degrees (the press's line, not fitted), so arms hanging (160 or more) are never ready."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 60,
+      "seen": "always",
+      "standard": {
+        "at": 60,
+        "room": "none",
+        "source": "The press's (54d), not fitted: from the rack, the upper arm at most level, to past arms overhead (123)."
+      },
+      "short": "Press all the way up.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from the form standard, 60 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 70.72."
+    },
+    {
+      "name": "arms straight",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "higher arm elbow"
+        ]
+      },
+      "atLeast": 131,
+      "seen": "always",
+      "standard": {
+        "at": 131,
+        "room": "none",
+        "source": "The press's (54d), not fitted."
+      },
+      "short": "Straighten your arms overhead.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from the form standard, 131 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 154.54."
+    },
+    {
+      "name": "arms overhead",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "higher upper arm lean"
+        ]
+      },
+      "atLeast": 123,
+      "seen": "when-seen",
+      "standard": {
+        "at": 123,
+        "room": "none",
+        "source": "The press's (54d), not fitted: straight arms pass the top of the head 33 degrees above level."
+      },
+      "from": "Set by movement-check from its standard, 123 (its source beside it), used as it is. The people's furthest rep reads 140.73."
+    },
+    {
+      "name": "knees dip",
+      "role": "match",
+      "at": "before the bottom",
+      "read": {
+        "kind": "fall",
+        "measures": [
+          "left knee",
+          "right knee"
+        ]
+      },
+      "atLeast": 12,
+      "seen": "or another movement",
+      "before": 1000,
+      "from": "Set by movement-check from 17 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 327 reps: half way to the nearest rep of another movement, as filmed, that only this rule keeps out (8.43: movementCheck.ts `keptOut`), nearer than the usual room (13.85; standing 0)."
+    }
+  ]
+}
