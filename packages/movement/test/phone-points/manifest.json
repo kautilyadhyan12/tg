@@ -360,6 +360,22 @@
    "kept": "7590a2a7d93a62e6602485e04b186175c72768b389bd5d53e3b5524fd4e7b428",
    "pictures": "8a2c1b8846e75c88302bad0c494b117b35a07a6f118856c4697fe3cbeabe6e8c"
   },
+  "hip_extension_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "75514de76060146bfa829fbcb6172ef785dcc38462af7240a9f2a4b7b9e24238",
+   "pictures": "cbcddf65913afb1f35552fd87ee24e1b13794ef6177024b3254dd4cddee315d0"
+  },
+  "hip_extension_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "2e5b3ff91c68fcd74aa9ab5e4e49a969d23dad3480c08885640ccb8d6672e66f",
+   "pictures": "8acca832080c9ba4caa58000142df3ae78642a7f3afebc902fb71c0541b4d692"
+  },
+  "hip_extension_3.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "1f12cf7492219ec1073550f9961e6749b7d05ed6ac8eaf957602b2b0f2153b2d",
+   "pictures": "38efff4df7b826458040a4c1e4b3681d40a227893ee089e6d4f172abfc4b2d73"
+  },
+  "hip_extension_4.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "efeb08a5c361237567ca6f5729ef7a23c39bc94ea311ac3086e05b845f31594f",
+   "pictures": "24178b73a7a24da5281aabbda145363f1c1e209c04dd292db2d057149183cfc9"
+  },
   "hip_thrust_barbell.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "9b077f4e7ca15af72fd12a2adda4bcd39edc71148485f81c482a8f2c3fdca672",
    "pictures": "6452cadfbdc53c2a3cf5a73adcf70f4669c1d71287be8b98e8ede2fffae0b8a0"

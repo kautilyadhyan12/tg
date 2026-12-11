@@ -3907,4 +3907,50 @@ d("0125 empties the chat coach's leftovers (real Postgres)", () => {
         throw err;
       });
   });
+
+  /** MIGRATION `0274`: two new parts in every website saved before, each page's own order and hidden parts kept. Why choose us
+   *  goes after About us (first where About us is hidden), FAQ before the opening hours when they end the page, else last.
+   *  Run from the file itself on a copy, so a change to either CASE is read here. */
+  it("0274 puts Why choose us after About us and FAQ before closing hours, in every saved order", async () => {
+    const migration = await readFile(new URL("../drizzle/0274_page_own_words.sql", import.meta.url), "utf8");
+    const updates = migration
+      .split("--> statement-breakpoint")
+      .map((chunk) => chunk.split("\n").filter((line) => !line.trimStart().startsWith("--")).join("\n").trim())
+      .filter((chunk) => /^UPDATE\b/.test(chunk))
+      .map((chunk) => chunk.replaceAll('"gym_pages"', '"gp_0274"'));
+    if (updates.length !== 2) throw new Error(`0274 no longer holds exactly two UPDATE statements (found ${String(updates.length)})`);
+    const cases: [string[], string[]][] = [
+      [[], ["highlights", "faq"]],
+      [["about"], ["about", "highlights", "faq"]],
+      [["hours"], ["highlights", "faq", "hours"]],
+      [["about", "hours"], ["about", "highlights", "faq", "hours"]],
+      [["hours", "about"], ["hours", "about", "highlights", "faq"]],
+      [["about", "memberships", "facilities", "hours"], ["about", "highlights", "memberships", "facilities", "faq", "hours"]],
+      [["memberships", "facilities", "hours", "about"], ["memberships", "facilities", "hours", "about", "highlights", "faq"]],
+      [["facilities"], ["highlights", "facilities", "faq"]],
+      [["hours", "memberships"], ["highlights", "hours", "memberships", "faq"]],
+      [["memberships", "about", "facilities"], ["memberships", "about", "highlights", "facilities", "faq"]],
+    ];
+    await sql
+      .begin(async (tx) => {
+        await tx`CREATE TEMP TABLE gp_0274 (n int PRIMARY KEY, parts text[] NOT NULL) ON COMMIT DROP`;
+        for (const [i, [before]] of cases.entries()) await tx`INSERT INTO gp_0274 (n, parts) VALUES (${i}, ${before}::text[])`;
+        for (const statement of updates) await tx.unsafe(statement);
+        const after = await tx<{ n: number; parts: string[] }[]>`SELECT n, parts FROM gp_0274 ORDER BY n`;
+        expect(after.map((r) => r.parts)).toEqual(cases.map(([, want]) => want));
+        // Each one is a list the new CHECK accepts.
+        for (const r of after) {
+          const ok = await tx<{ ok: boolean }[]>`
+            SELECT (${r.parts}::text[] <@ ARRAY['about','highlights','memberships','facilities','faq','hours']::text[]
+              AND cardinality(${r.parts}::text[]) <= 6) AS ok`;
+          expect(ok[0]?.ok, r.parts.join(" ")).toBe(true);
+          expect(new Set(r.parts).size, r.parts.join(" ")).toBe(r.parts.length);
+        }
+        throw new Error("ROLLBACK-0274-FIXTURE");
+      })
+      .catch((err: unknown) => {
+        if (err instanceof Error && err.message === "ROLLBACK-0274-FIXTURE") return;
+        throw err;
+      });
+  });
 });

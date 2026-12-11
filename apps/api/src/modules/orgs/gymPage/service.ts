@@ -29,8 +29,36 @@ import {
   type PageAsk,
   type PageMembership,
   GYM_FACILITIES,
+  GYM_PAGE_LINKS,
   GYM_PAGE_LOGO_WORDS,
+  pageLinkWords,
+  readPageLink,
+  shownPageLink,
+  type GymPageLinks,
+  type GymPageContact,
+  type GymPageReach,
+  type PublicGymReach,
+  type TypedGymPageLinks,
   GYM_PAGE_MAX_HEADLINE_CHARS,
+  GYM_PAGE_MAX_HIGHLIGHTS,
+  GYM_PAGE_MAX_QUESTIONS,
+  OWN_WORDS,
+  emptyHighlight,
+  emptyQuestion,
+  gymPageHighlightSchema,
+  gymPageOfferSchema,
+  gymPageQuestionSchema,
+  highlightProblem,
+  offerProblem,
+  offerShows,
+  questionProblem,
+  tidyHighlight,
+  tidyOffer,
+  tidyQuestion,
+  type GymPageHighlight,
+  type GymPageOffer,
+  type GymPageQuestion,
+  type OwnWordsProblem,
   GYM_PAGE_PHOTOS_PER_PLACE,
   GYM_PAGE_PHOTO_WORDS,
   photoPlaceFullWords,
@@ -52,6 +80,7 @@ import { dayInTz } from "../../gamification/streak.js";
 import { getGymHours, gymHasLivePlan, insertAudit } from "../repo.js";
 import { OrgsError, requirePrivilege, requireWritablePrivilege, toGymHours } from "../service.js";
 import { holdsCard } from "../memberList/byHand.js";
+import { readCountry, readPhone } from "../memberList/phone.js";
 import { lockGym } from "../memberList/repo.js";
 import * as leadsRepo from "../leads/repo.js";
 import { cleanContact, followUpValues } from "../leads/service.js";
@@ -140,6 +169,7 @@ export async function getGymPage(deps: Pick<GymPageDeps, "sql">, userId: string,
   if (!(await limit())) return null;
   const saved = await repo.pageFor(deps.sql, gymId);
   const page = saved ?? repo.EMPTY_PAGE;
+  const contact = await repo.contactOf(deps.sql, gymId);
   return {
     setUp: saved !== null,
     shown: page.shown,
@@ -153,6 +183,130 @@ export async function getGymPage(deps: Pick<GymPageDeps, "sql">, userId: string,
     mayChange: privileges.includes("org.manage"),
     memberships: await membershipChoices(deps.sql, gymId),
     ...lookOf(page),
+    reach: withDetails(page.reach, contact),
+    contact: staffContact(contact, org.country),
+    links: shownLinks(page.links),
+    ...ownWords(page.words),
+  };
+}
+
+// ── THE BUSINESS'S OWN WORDS (Q9-b; spec Part 3 §16.11) ──
+//
+// The worst thing here: a special offer still on the website after its last day, so somebody comes in for a price the
+// business no longer gives. So the public page sends the offer only through its last day in the business's own time zone
+// (`offerShows`), and a Save refuses a last day already gone there. Nothing with a [blank] left from an idea is kept.
+
+/** The items of a stored list its schema reads, up to `max`; anything else is left out. */
+function readList<T>(schema: { safeParse: (v: unknown) => { success: true; data: T } | { success: false } }, raw: unknown, max: number): T[] {
+  if (!Array.isArray(raw)) return [];
+  const read: T[] = [];
+  for (const item of raw) {
+    const one = schema.safeParse(item);
+    if (one.success) read.push(one.data);
+  }
+  return read.slice(0, max);
+}
+
+/** The business's own words as staff and visitors read them. */
+function ownWords(words: repo.OwnWordsRow): { highlights: GymPageHighlight[]; questions: GymPageQuestion[]; offer: GymPageOffer | null } {
+  const offer = gymPageOfferSchema.safeParse(words.offer);
+  return {
+    highlights: readList(gymPageHighlightSchema, words.highlights, GYM_PAGE_MAX_HIGHLIGHTS),
+    questions: readList(gymPageQuestionSchema, words.questions, GYM_PAGE_MAX_QUESTIONS),
+    offer: offer.success ? offer.data : null,
+  };
+}
+
+const ownWordsRefused = (problem: OwnWordsProblem): OrgsError => new OrgsError(400, problem, OWN_WORDS[problem]);
+
+/** The highlights as they are kept: tidied, an empty one dropped, one with no title or a [blank] refused. */
+function keptHighlights(typed: readonly GymPageHighlight[]): GymPageHighlight[] {
+  const kept = typed.filter((h) => !emptyHighlight(h));
+  for (const h of kept) {
+    const problem = highlightProblem(h);
+    if (problem !== null) throw ownWordsRefused(problem);
+  }
+  return kept.map(tidyHighlight);
+}
+
+/** The questions as they are kept: tidied, an empty one dropped, one without its question or answer, or with a [blank],
+ *  refused. */
+function keptQuestions(typed: readonly GymPageQuestion[]): GymPageQuestion[] {
+  const kept = typed.filter((q) => !emptyQuestion(q));
+  for (const q of kept) {
+    const problem = questionProblem(q);
+    if (problem !== null) throw ownWordsRefused(problem);
+  }
+  return kept.map(tidyQuestion);
+}
+
+/** The offer as it is kept, read on `today`, the business's own day: its last day from today to a year on. */
+function keptOffer(typed: GymPageOffer | null, today: string): GymPageOffer | null {
+  if (typed === null) return null;
+  const problem = offerProblem(typed, today);
+  if (problem !== null) throw ownWordsRefused(problem);
+  return tidyOffer(typed);
+}
+
+// ── HOW PEOPLE REACH THE BUSINESS (Q9-a; spec Part 3 §16.11) ──
+//
+// The worst thing here: a visitor sent somewhere harmful by a link on the page, or a trainer's home address or own mobile
+// put online by a tick nobody pressed. So a link is kept only as its service's own address (`readPageLink`), and drawn only
+// while it still reads back as itself; and the address, phone and email Settings keeps reach a visitor only while the
+// business's own tick shows each, WhatsApp only with the phone.
+
+/** The links as the page shows them: one the rule no longer reads back unchanged is left out. */
+const shownLinks = (links: GymPageLinks): GymPageLinks => ({
+  instagram: shownPageLink("instagram", links.instagram),
+  facebook: shownPageLink("facebook", links.facebook),
+  tiktok: shownPageLink("tiktok", links.tiktok),
+  youtube: shownPageLink("youtube", links.youtube),
+  website: shownPageLink("website", links.website),
+});
+
+/** The typed links as they are kept: each its service's own address, or refused in the business's own words. */
+function keptLinks(typed: TypedGymPageLinks): GymPageLinks {
+  const kept: GymPageLinks = { instagram: null, facebook: null, tiktok: null, youtube: null, website: null };
+  for (const link of GYM_PAGE_LINKS) {
+    const read = readPageLink(link, typed[link]);
+    if (!read.ok) throw new OrgsError(400, "bad_link", pageLinkWords(link, read.problem));
+    kept[link] = read.url;
+  }
+  return kept;
+}
+
+type Details = Awaited<ReturnType<typeof repo.contactOf>>;
+
+/** The ticks as they are kept: WhatsApp only with the phone shown, since its link carries the number. */
+const keptReach = (reach: GymPageReach): GymPageReach => ({ ...reach, whatsapp: reach.whatsapp && reach.phone });
+
+/** The ticks with what Settings holds: a tick beside an empty detail is off, so the next detail typed there is never shown
+ *  by a tick pressed for an earlier one. */
+const withDetails = (reach: GymPageReach, details: Details): GymPageReach => {
+  const phone = reach.phone && details.phone !== null;
+  return { address: reach.address && details.address !== null, phone, whatsapp: reach.whatsapp && phone, email: reach.email && details.email !== null };
+};
+
+/** A phone's number for WhatsApp's link: read with the business's country, as a member list's numbers are, and written as
+ *  its digits with the country code. Null for a number that cannot be read so: it gets no WhatsApp button. */
+function whatsappOf(phone: string | null, country: string | null): string | null {
+  const e164 = phone === null ? null : readPhone(phone, readCountry(country)).e164;
+  return e164 === null ? null : e164.slice(1);
+}
+
+/** Settings' details as Your website's boxes read them, with the number WhatsApp's button would carry. */
+const staffContact = (details: Details, country: string | null): GymPageContact => ({ ...details, whatsapp: whatsappOf(details.phone, country) });
+
+/** What a visitor reads in Get in touch: what Settings has, each only while its own tick shows it. */
+function publicReach(page: repo.ShownPageRow): PublicGymReach {
+  const { contact } = page;
+  const reach = withDetails(page.reach, contact);
+  const phone = reach.phone ? contact.phone : null;
+  return {
+    address: reach.address ? contact.address : null,
+    phone,
+    whatsapp: reach.whatsapp ? whatsappOf(phone, page.country) : null,
+    email: reach.email ? contact.email : null,
   };
 }
 
@@ -194,6 +348,10 @@ export async function setGymPage(
 ): Promise<GymPage | null> {
   const { org } = await requireWritablePrivilege(deps, gymId, userId, "org.manage");
   if (!(await limit())) return null;
+  const today = dayInTz(deps.now(), org.timezone);
+  // An offer whose last day has passed is refused, unless it is the one already kept, sent back unchanged: that one is left
+  // as it is (read under the lock, below).
+  const pastOffer = body.offer !== undefined && body.offer !== null && offerProblem(body.offer, today) === "offer_past" ? tidyOffer(body.offer) : null;
   const page: repo.PageWrite = {
     shown: body.shown,
     headline: body.headline === undefined ? null : tidyHeadline(body.headline),
@@ -202,12 +360,27 @@ export async function setGymPage(
     look: body.look ?? null,
     colour: body.colour ?? null,
     parts: body.parts ?? null,
+    reach: body.reach === undefined ? null : keptReach(body.reach),
+    // Read before anything is written: a link refused leaves the whole page as it was.
+    links: body.links === undefined ? null : keptLinks(body.links),
+    // Likewise the business's own words (Q9-b); the offer's last day is read in the business's own time zone.
+    highlights: body.highlights === undefined ? null : keptHighlights(body.highlights),
+    questions: body.questions === undefined ? null : keptQuestions(body.questions),
+    offer: body.offer === undefined || pastOffer !== null ? null : { set: keptOffer(body.offer, today) },
   };
   const shownMemberships = body.shownMemberships ?? null;
   const saved = await deps.sql.begin(async (tx) => {
     // The gym's lock, as a Join's own check takes it: a line unticked here, Memberships hidden or the website taken offline
     // is never added to a lead after this commits.
     await lockGym(tx, gymId);
+    if (pastOffer !== null) {
+      const kept = (await repo.pageFor(tx, gymId))?.words.offer ?? null;
+      if (kept === null || kept.title !== pastOffer.title || kept.line !== pastOffer.line || kept.ends !== pastOffer.ends) {
+        throw ownWordsRefused("offer_past");
+      }
+    }
+    // Read under the lock Settings' own Save takes: a tick beside a detail Settings has not got is kept off.
+    const details = await repo.contactOf(tx, gymId);
     let membershipsChanged = 0;
     if (shownMemberships !== null) {
       // Every line named is a live one of this gym's: one archived or added elsewhere since is refused, never guessed at.
@@ -215,7 +388,7 @@ export async function setGymPage(
       if (live.length !== shownMemberships.length) throw new OrgsError(409, "memberships_changed", GYM_PAGE_MEMBERSHIP_WORDS.changed);
       membershipsChanged = await repo.setShownOnPage(tx, gymId, shownMemberships);
     }
-    const written = await repo.writePage(tx, gymId, page, deps.now());
+    const written = await repo.writePage(tx, gymId, page.reach === null ? page : { ...page, reach: withDetails(page.reach, details) }, deps.now());
     await insertAudit(tx, {
       actorUserId: userId,
       gymId,
@@ -227,17 +400,26 @@ export async function setGymPage(
         look: written.look,
         colour: written.colour,
         parts: written.parts.join(" "),
+        ...(page.reach === null ? {} : { reach: (["address", "phone", "whatsapp", "email"] as const).filter((k) => written.reach[k]).join(" ") }),
+        ...(page.links === null ? {} : { links: GYM_PAGE_LINKS.filter((link) => written.links[link] !== null).join(" ") }),
+        ...(page.highlights === null ? {} : { highlights: String(page.highlights.length) }),
+        ...(page.questions === null ? {} : { questions: String(page.questions.length) }),
+        ...(page.offer === null ? {} : { offer: page.offer.set === null ? "none" : `ends ${page.offer.set.ends}` }),
         ...(shownMemberships === null ? {} : { memberships: String(shownMemberships.length), membershipsChanged: String(membershipsChanged) }),
       },
     });
-    return written;
+    return { written, details };
   });
   return {
     shown: page.shown,
-    headline: saved.headline,
+    headline: saved.written.headline,
     about: page.about,
     ownFacilities: page.ownFacilities,
-    ...lookOf(saved),
+    ...lookOf(saved.written),
+    reach: withDetails(saved.written.reach, saved.details),
+    contact: staffContact(saved.details, org.country),
+    links: shownLinks(saved.written.links),
+    ...ownWords(saved.written.words),
     setUp: true,
     facilities: known(page.facilities),
     photos: shownPhotos(await repo.photosFor(deps.sql, gymId)),
@@ -517,6 +699,7 @@ export async function publicPage(deps: Pick<GymPageDeps, "sql" | "robotCheck" | 
   const { look, colour, parts } = lookOf(page);
   const showing = (part: GymPagePart): boolean => parts.includes(part);
   const photos = publicPhotos(await repo.photosFor(deps.sql, page.gymId));
+  const words = ownWords(page.words);
   return {
     name: page.name,
     city: page.city,
@@ -536,6 +719,12 @@ export async function publicPage(deps: Pick<GymPageDeps, "sql" | "robotCheck" | 
     look,
     colour,
     parts,
+    reach: publicReach(page),
+    links: shownLinks(page.links),
+    highlights: showing("highlights") ? words.highlights : [],
+    questions: showing("faq") ? words.questions : [],
+    // Through its last day in the business's own time zone, never after (Q9-b).
+    offer: offerShows(words.offer, today) ? words.offer : null,
   };
 }
 

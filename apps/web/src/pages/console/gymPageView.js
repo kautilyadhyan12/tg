@@ -1,15 +1,37 @@
 // Your website in the console (ROADMAP 20c-iv-a; Q3): what the owner typed, whether it changed, and the requests that save
 // it. Everything waits for Save or Publish.
 import {
+  GYM_CONTACT_WORDS,
   GYM_FACILITIES,
   GYM_FACILITY_WORDS,
+  GYM_PAGE_LINKS,
   GYM_PAGE_PARTS,
   GYM_PAGE_MAX_OWN_FACILITIES,
   GYM_PAGE_MAX_OWN_FACILITY_CHARS,
   GYM_PAGE_PHOTOS_PER_PLACE,
+  GYM_PAGE_MAX_HIGHLIGHTS,
+  GYM_PAGE_MAX_QUESTIONS,
+  GYM_POSTAL_ADDRESS_MAX_CHARS,
+  OWN_WORDS,
+  cleanGymContactEmail,
+  dayAfter,
+  emptyHighlight,
+  emptyQuestion,
+  gymContactPhoneProblem,
+  highlightProblem,
+  offerProblem,
+  offerShows,
+  oneLine,
+  pageLinkWords,
+  questionProblem,
+  readPageLink,
+  tidyHighlight,
+  tidyOffer,
+  tidyQuestion,
   typedFacility,
 } from '@app/shared';
 import { lookOf, pageParts } from '../gymPageLooks';
+import { gymToday } from './hoursView';
 import { pageSuggestions } from './pageWords';
 
 export const FACILITY_CHOICES = GYM_FACILITIES.map((key) => ({ key, label: GYM_FACILITY_WORDS[key] }));
@@ -32,6 +54,230 @@ export function pageDraft(page) {
     ...lookOf(page),
     // The parts the page shows, in its order (Q3).
     parts: partsOf(page),
+    // Which of the address, phone, WhatsApp and email it shows, the links as typed, and the details as Settings keeps them
+    // (Q9-a): a detail changed here is saved to Settings too.
+    reach: { ...NO_REACH, ...(page?.reach ?? {}) },
+    links: Object.fromEntries(GYM_PAGE_LINKS.map((link) => [link, page?.links?.[link] ?? ''])),
+    contact: { address: page?.contact?.address ?? '', phone: page?.contact?.phone ?? '', email: page?.contact?.email ?? '' },
+    // Why choose us, the special offer and the questions and answers, as typed (Q9-b).
+    highlights: (page?.highlights ?? []).map((h) => ({ title: h.title, line: h.line })),
+    offer: page?.offer ? { title: page.offer.title, line: page.offer.line, ends: page.offer.ends } : null,
+    questions: (page?.questions ?? []).map((q) => ({ question: q.question, answer: q.answer })),
+  };
+}
+
+// ── THE BUSINESS'S OWN WORDS (Q9-b) ───────────────────────────────────────────
+//
+// Nothing is added for the business: an idea is a button it presses. An idea's blanks ("[price]") stay until it fills them
+// in, and Save waits until none is left. The offer is words only, shown through its last day in the business's own time zone.
+
+const EMPTY_HIGHLIGHT = { title: '', line: '' };
+const EMPTY_QUESTION = { question: '', answer: '' };
+
+/** A highlight added at the end: an idea's words, or empty boxes. Never past the most the website shows. */
+export function addHighlight(draft, idea = EMPTY_HIGHLIGHT) {
+  if (draft.highlights.length >= GYM_PAGE_MAX_HIGHLIGHTS) return draft;
+  return { ...draft, highlights: [...draft.highlights, { title: idea.title, line: idea.line }] };
+}
+
+export function editHighlight(draft, index, key, value) {
+  return { ...draft, highlights: draft.highlights.map((h, i) => (i === index ? { ...h, [key]: value } : h)) };
+}
+
+export function removeHighlight(draft, index) {
+  return { ...draft, highlights: draft.highlights.filter((_, i) => i !== index) };
+}
+
+/** A question added at the end: an idea's question and answer, or empty boxes. */
+export function addQuestion(draft, idea = EMPTY_QUESTION) {
+  if (draft.questions.length >= GYM_PAGE_MAX_QUESTIONS) return draft;
+  return { ...draft, questions: [...draft.questions, { question: idea.question, answer: idea.answer }] };
+}
+
+export function editQuestion(draft, index, key, value) {
+  return { ...draft, questions: draft.questions.map((q, i) => (i === index ? { ...q, [key]: value } : q)) };
+}
+
+export function removeQuestion(draft, index) {
+  return { ...draft, questions: draft.questions.filter((_, i) => i !== index) };
+}
+
+/** One item of a list moved one place earlier (`by` -1) or later (1); at an end it stays. */
+export function moveItem(draft, list, index, by) {
+  const to = index + by;
+  if (to < 0 || to >= draft[list].length) return draft;
+  const items = [...draft[list]];
+  [items[index], items[to]] = [items[to], items[index]];
+  return { ...draft, [list]: items };
+}
+
+/** An offer started with its last day a week on from `today`, the business's own day; the owner changes it. */
+export function startOffer(draft, today) {
+  return { ...draft, offer: { title: '', line: '', ends: dayAfter(today, 7) } };
+}
+
+export function editOffer(draft, key, value) {
+  return draft.offer === null ? draft : { ...draft, offer: { ...draft.offer, [key]: value } };
+}
+
+export function removeOffer(draft) {
+  return { ...draft, offer: null };
+}
+
+/** Whether an idea is in the list already, so its button shows it added. */
+export const hasHighlight = (draft, idea) => draft.highlights.some((h) => oneLine(h.title) === idea.title);
+export const hasQuestion = (draft, idea) => draft.questions.some((q) => oneLine(q.question) === idea.question);
+
+/** The words as the server keeps them: tidied, empty ones dropped. */
+const keptHighlights = (draft) => draft.highlights.filter((h) => !emptyHighlight(h)).map(tidyHighlight);
+const keptQuestions = (draft) => draft.questions.filter((q) => !emptyQuestion(q)).map(tidyQuestion);
+const keptOffer = (draft) => (draft.offer === null ? null : tidyOffer(draft.offer));
+
+export const highlightsChanged = (draft, page) => JSON.stringify(keptHighlights(draft)) !== JSON.stringify(keptHighlights(pageDraft(page)));
+export const questionsChanged = (draft, page) => JSON.stringify(keptQuestions(draft)) !== JSON.stringify(keptQuestions(pageDraft(page)));
+export const offerChanged = (draft, page) => JSON.stringify(keptOffer(draft)) !== JSON.stringify(keptOffer(pageDraft(page)));
+
+/** What is wrong with each of the business's own words, keyed by where it is said (`highlight-0`, `question-2`, `offer`,
+ *  `offer-ends`). An offer kept as it was saved is not read again: one whose last day has passed stays until it is changed
+ *  or removed, and the website no longer shows it. */
+export function ownWordsProblems(draft, page, today) {
+  const problems = {};
+  draft.highlights.forEach((h, i) => {
+    const problem = emptyHighlight(h) ? null : highlightProblem(h);
+    if (problem !== null) problems[`highlight-${i}`] = OWN_WORDS[problem];
+  });
+  draft.questions.forEach((q, i) => {
+    const problem = emptyQuestion(q) ? null : questionProblem(q);
+    if (problem !== null) problems[`question-${i}`] = OWN_WORDS[problem];
+  });
+  if (draft.offer !== null && offerChanged(draft, page)) {
+    const problem = offerProblem(draft.offer, today);
+    if (problem === 'offer_past' || problem === 'offer_far') problems['offer-ends'] = OWN_WORDS[problem];
+    else if (problem !== null) problems.offer = OWN_WORDS[problem];
+  }
+  return problems;
+}
+
+/** The part of Your website a box with a problem sits in, for the bar's button that opens it. */
+export function problemPart(key) {
+  if (key.startsWith('highlight-')) return 'highlights';
+  if (key.startsWith('question-')) return 'faq';
+  if (key.startsWith('offer')) return 'offer';
+  return 'contact';
+}
+
+/** Whether the offer has had its last day, on `today`, the business's own day: the website no longer shows it. */
+export const offerEnded = (offer, today) => offer !== null && !offerShows(offer, today);
+
+// ── HOW PEOPLE REACH THE BUSINESS (Q9-a) ──────────────────────────────────────
+//
+// Every tick starts off, and nothing is ticked for the business when a question opens: a trainer's home address or own
+// mobile is never put online by a tick nobody pressed. WhatsApp goes with the phone, and a detail emptied here is unticked.
+
+const NO_REACH = { address: false, phone: false, whatsapp: false, email: false };
+
+/** One tick pressed. WhatsApp only with the phone shown; the phone hidden hides WhatsApp too. */
+export function toggleReach(draft, key) {
+  const on = !draft.reach[key];
+  const reach = { ...draft.reach, [key]: on };
+  if (key === 'phone' && !on) reach.whatsapp = false;
+  if (key === 'whatsapp' && on) reach.phone = true;
+  return { ...draft, reach };
+}
+
+/** A detail typed in its box: emptied, its tick (and the phone's WhatsApp) goes off. */
+export function editContact(draft, key, value) {
+  const contact = { ...draft.contact, [key]: value };
+  if (value.trim() !== '') return { ...draft, contact };
+  const reach = { ...draft.reach, [key]: false };
+  if (key === 'phone') reach.whatsapp = false;
+  return { ...draft, contact, reach };
+}
+
+export function editLink(draft, link, value) {
+  return { ...draft, links: { ...draft.links, [link]: value } };
+}
+
+/** What is wrong with each box, in the business's own words: `{ instagram: '…', phone: '…' }`, empty when nothing is. */
+export function reachProblems(draft) {
+  const problems = {};
+  for (const link of GYM_PAGE_LINKS) {
+    const read = readPageLink(link, draft.links[link]);
+    if (!read.ok) problems[link] = pageLinkWords(link, read.problem);
+  }
+  const { address, phone, email } = draft.contact;
+  if (address.trim().length > GYM_POSTAL_ADDRESS_MAX_CHARS) problems.address = `Keep the address to ${GYM_POSTAL_ADDRESS_MAX_CHARS} characters.`;
+  const phoneProblem = phone.trim() === '' ? null : gymContactPhoneProblem(phone);
+  if (phoneProblem !== null) problems.phone = GYM_CONTACT_WORDS[phoneProblem];
+  if (email.trim() !== '' && cleanGymContactEmail(email) === null) problems.email = GYM_CONTACT_WORDS.bad_contact_email;
+  return problems;
+}
+
+/** Every box whose words cannot be saved as typed, each said under its own box: the links and details (Q9-a) and the
+ *  business's own words (Q9-b). Save waits until none is left. `today` is the business's own day. */
+export function draftProblems(draft, page, today) {
+  return { ...reachProblems(draft), ...ownWordsProblems(draft, page, today) };
+}
+
+/** Under the Website box, where the address kept leaves out what was typed after a "?" (which can name one page of a
+ *  site): the address the website will link to, so nobody finds out only after Save. Null otherwise. */
+export function websiteNote(draft) {
+  const typed = draft.links.website.trim().split('#')[0] ?? '';
+  const read = readPageLink('website', typed);
+  return read.ok && read.url !== null && typed.includes('?') ? `Your website will link to ${read.url}, without the part after the ?.` : null;
+}
+
+/** The links as the server keeps them, where they read: what the draft's website shows. */
+const keptLinks = (draft) =>
+  Object.fromEntries(
+    GYM_PAGE_LINKS.map((link) => {
+      const read = readPageLink(link, draft.links[link]);
+      return [link, read.ok ? read.url : null];
+    }),
+  );
+
+export function reachChanged(draft, page) {
+  const saved = pageDraft(page);
+  return Object.keys(NO_REACH).some((key) => draft.reach[key] !== saved.reach[key]);
+}
+
+export function linksChanged(draft, page) {
+  const saved = pageDraft(page);
+  return GYM_PAGE_LINKS.some((link) => draft.links[link].trim() !== saved.links[link]);
+}
+
+/** The details changed here, as Settings' own save takes them (`contactPhone`, …); null when none changed. */
+export function contactPatch(draft, page) {
+  const saved = pageDraft(page).contact;
+  const patch = {};
+  if (draft.contact.address.trim() !== saved.address.trim()) patch.postalAddress = draft.contact.address.trim() === '' ? null : draft.contact.address.trim();
+  if (draft.contact.phone.trim() !== saved.phone.trim()) patch.contactPhone = draft.contact.phone.trim() === '' ? null : draft.contact.phone.trim();
+  if (draft.contact.email.trim() !== saved.email.trim()) patch.contactEmail = draft.contact.email.trim() === '' ? null : draft.contact.email.trim();
+  return Object.keys(patch).length === 0 ? null : patch;
+}
+
+export const contactChanged = (draft, page) => contactPatch(draft, page) !== null;
+
+/** The number WhatsApp's button carries, or null where visitors get no button. For the number Settings holds, the server's
+ *  own reading of it with the business's country. For one typed here and not saved yet, its digits where the server could
+ *  read it: written with its country code, or the business has a country. Saving brings the server's own reading. */
+export function whatsappDigits(draft, page, gym) {
+  const typed = draft.contact.phone.trim();
+  if (typed === '') return null;
+  if (typed === (page?.contact?.phone ?? '').trim()) return page?.contact?.whatsapp ?? null;
+  const digits = typed.replace(/[^0-9]/g, '');
+  return digits.length >= 7 && digits.length <= 15 && (typed.startsWith('+') || Boolean(gym?.country)) ? digits : null;
+}
+
+/** Get in touch as a visitor would read it with the draft saved: what Settings holds, each only while ticked. */
+function previewReach(draft, page, gym) {
+  const text = (key) => (draft.reach[key] && draft.contact[key].trim() !== '' ? draft.contact[key].trim() : null);
+  const phone = text('phone');
+  return {
+    address: text('address'),
+    phone,
+    whatsapp: phone !== null && draft.reach.whatsapp ? whatsappDigits(draft, page, gym) : null,
+    email: text('email'),
   };
 }
 
@@ -95,6 +341,8 @@ export function lookChanged(draft, page) {
  *  hours, or null while they load. */
 export function previewPage(draft, page, gym, hours) {
   const ticked = new Set(draft.memberships);
+  const today = gymToday(gym?.timezone);
+  const offerSeen = draft.offer !== null && offerShows(draft.offer, today) && oneLine(draft.offer.title) !== '';
   return {
     name: gym?.name ?? '',
     city: gym?.city ?? null,
@@ -112,6 +360,14 @@ export function previewPage(draft, page, gym, hours) {
     colour: draft.colour,
     parts: [...draft.parts],
     robotCheckKey: null,
+    reach: previewReach(draft, page, gym),
+    links: keptLinks(draft),
+    // As typed and tidied, so a blank still to fill is seen where it would be (Q9-b); the offer only while visitors see it.
+    highlights: keptHighlights(draft),
+    questions: keptQuestions(draft),
+    offer: offerSeen ? keptOffer(draft) : null,
+    // Your website only: an offer visitors do not see, and why (its last day has passed, or it has no title yet).
+    offerUnseen: draft.offer === null || offerSeen ? null : { ended: offerEnded(draft.offer, today), ends: draft.offer.ends },
   };
 }
 
@@ -287,6 +543,13 @@ export function pageRequest(draft, page = null) {
   }
   // The parts and their order, likewise (Q3).
   if (page !== null && partsChanged(draft, page)) body.parts = [...draft.parts];
+  // The ticks and the links, likewise (Q9-a): the links as typed, each read again by the server.
+  if (page !== null && reachChanged(draft, page)) body.reach = { ...draft.reach };
+  if (page !== null && linksChanged(draft, page)) body.links = Object.fromEntries(GYM_PAGE_LINKS.map((link) => [link, draft.links[link].trim()]));
+  // The business's own words, likewise (Q9-b): tidied as the server keeps them, an empty one left out.
+  if (page !== null && highlightsChanged(draft, page)) body.highlights = keptHighlights(draft);
+  if (page !== null && questionsChanged(draft, page)) body.questions = keptQuestions(draft);
+  if (page !== null && offerChanged(draft, page)) body.offer = keptOffer(draft);
   return body;
 }
 
@@ -296,6 +559,11 @@ export function fieldsChanged(draft, page) {
     membershipsChanged(draft, page) ||
     lookChanged(draft, page) ||
     partsChanged(draft, page) ||
+    reachChanged(draft, page) ||
+    linksChanged(draft, page) ||
+    highlightsChanged(draft, page) ||
+    questionsChanged(draft, page) ||
+    offerChanged(draft, page) ||
     JSON.stringify(pageRequest(draft)) !== JSON.stringify(pageRequest(pageDraft(page)))
   );
 }
@@ -306,5 +574,5 @@ export function photosChanged(draft, page) {
 }
 
 export function pageChanged(draft, page) {
-  return fieldsChanged(draft, page) || photosChanged(draft, page) || logoChanged(draft, page);
+  return fieldsChanged(draft, page) || photosChanged(draft, page) || logoChanged(draft, page) || contactChanged(draft, page);
 }

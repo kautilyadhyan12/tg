@@ -6,7 +6,7 @@
 // table is on `USER_LINKED_NOT_PURGED_TABLES`, and a closed gym's leads are deleted
 // with its list (`archiveSweep.ts`).
 import { sql } from "drizzle-orm";
-import { boolean, check, date, foreignKey, index, integer, pgTable, smallint, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, foreignKey, index, integer, jsonb, pgTable, smallint, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { citext, createdAt } from "./common.js";
 import { users } from "./identity.js";
 import { gyms } from "./tenancy.js";
@@ -196,22 +196,58 @@ export const gymPages = pgTable(
     /** The page's look and colour, picked from fixed lists, the parts it shows in its order, and its headline (0272; Q3). */
     look: text("look").notNull().default("clean"),
     colour: text("colour").notNull().default("orange"),
-    parts: text("parts").array().notNull().default(sql`'{about,memberships,facilities,hours}'`),
+    parts: text("parts").array().notNull().default(sql`'{about,highlights,memberships,facilities,faq,hours}'`),
     headline: text("headline").notNull().default(""),
+    /** Whether the page shows the address, phone and email Settings keeps, and that the phone is on WhatsApp: every tick off
+     *  until the business presses it, and its links, each its service's own address (0273; Q9-a). */
+    showAddress: boolean("show_address").notNull().default(false),
+    showPhone: boolean("show_phone").notNull().default(false),
+    phoneWhatsapp: boolean("phone_whatsapp").notNull().default(false),
+    showEmail: boolean("show_email").notNull().default(false),
+    instagram: text("instagram"),
+    facebook: text("facebook"),
+    tiktok: text("tiktok"),
+    youtube: text("youtube"),
+    website: text("website"),
+    /** Why choose us (up to four), the questions and answers (up to eight), and the special offer: its title and last day
+     *  together or neither (0274; Q9-b). */
+    highlights: jsonb("highlights").notNull().default(sql`'[]'::jsonb`),
+    questions: jsonb("questions").notNull().default(sql`'[]'::jsonb`),
+    offerTitle: text("offer_title"),
+    offerLine: text("offer_line").notNull().default(""),
+    offerEnds: date("offer_ends"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     check("gym_pages_about_len_check", sql`char_length(${t.about}) <= 1000`),
     check("gym_pages_look_check", sql`${t.look} IN ('clean','bold','photo','calm')`),
     check("gym_pages_colour_check", sql`${t.colour} IN ('orange','red','pink','purple','blue','teal','green','yellow','black')`),
-    // No part named twice: with at most four, each against those after it (a CHECK takes no subquery).
+    // No part named twice: with at most six, each against those after it (a CHECK takes no subquery).
     check(
       "gym_pages_parts_check",
-      sql`${t.parts} <@ ARRAY['about','memberships','facilities','hours']::text[] AND cardinality(${t.parts}) <= 4 AND NOT (${t.parts}[1] = ANY (${t.parts}[2:4]) OR ${t.parts}[2] = ANY (${t.parts}[3:4]) OR ${t.parts}[3] = ANY (${t.parts}[4:4]))`,
+      sql`${t.parts} <@ ARRAY['about','highlights','memberships','facilities','faq','hours']::text[] AND cardinality(${t.parts}) <= 6 AND NOT (${t.parts}[1] = ANY (${t.parts}[2:6]) OR ${t.parts}[2] = ANY (${t.parts}[3:6]) OR ${t.parts}[3] = ANY (${t.parts}[4:6]) OR ${t.parts}[4] = ANY (${t.parts}[5:6]) OR ${t.parts}[5] = ANY (${t.parts}[6:6]))`,
+    ),
+    check("gym_pages_highlights_check", sql`jsonb_typeof(${t.highlights}) = 'array' AND jsonb_array_length(${t.highlights}) <= 4`),
+    check("gym_pages_questions_check", sql`jsonb_typeof(${t.questions}) = 'array' AND jsonb_array_length(${t.questions}) <= 8`),
+    check(
+      "gym_pages_offer_check",
+      sql`(${t.offerTitle} IS NULL) = (${t.offerEnds} IS NULL) AND char_length(${t.offerTitle}) <= 60 AND char_length(${t.offerLine}) <= 200 AND (${t.offerTitle} IS NOT NULL OR ${t.offerLine} = '')`,
     ),
     check("gym_pages_headline_check", sql`char_length(${t.headline}) <= 80`),
     check("gym_pages_facilities_check", sql`cardinality(${t.facilities}) <= 40`),
     check("gym_pages_own_facilities_check", sql`cardinality(${t.ownFacilities}) <= 10`),
+    check("gym_pages_whatsapp_check", sql`NOT ${t.phoneWhatsapp} OR ${t.showPhone}`),
+    check("gym_pages_instagram_check", sql`${t.instagram} IS NULL OR ${t.instagram} ~ '^https://www\\.instagram\\.com/(?=[A-Za-z0-9._]{1,30}/$)(?=[^/]*[A-Za-z0-9])[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*/$'`),
+    check(
+      "gym_pages_facebook_check",
+      sql`${t.facebook} IS NULL OR (char_length(${t.facebook}) <= 300 AND ${t.facebook} ~ '^https://www\\.facebook\\.com/(profile\\.php\\?id=[0-9]{5,20}|([A-Za-z0-9._/-]|%[89A-Fa-f][0-9A-Fa-f])+)$' AND ${t.facebook} ~ '[A-Za-z0-9][^/]*/?$')`,
+    ),
+    check("gym_pages_tiktok_check", sql`${t.tiktok} IS NULL OR ${t.tiktok} ~ '^https://((vm|vt)\\.tiktok\\.com/[A-Za-z0-9]{5,20}/|www\\.tiktok\\.com/t/[A-Za-z0-9]{5,20}/|www\\.tiktok\\.com/@(?=[A-Za-z0-9._]*[A-Za-z0-9])[A-Za-z0-9._]{0,23}[A-Za-z0-9_])$'`),
+    check(
+      "gym_pages_youtube_check",
+      sql`${t.youtube} IS NULL OR (char_length(${t.youtube}) <= 300 AND ${t.youtube} ~ '^https://(www\\.youtube\\.com|youtu\\.be)/(([A-Za-z0-9.@_/-]|%[89A-Fa-f][0-9A-Fa-f])+|watch\\?v=[A-Za-z0-9_-]{11})$' AND ${t.youtube} ~ '[A-Za-z0-9][^/]*/?$')`,
+    ),
+    check("gym_pages_website_check", sql`${t.website} IS NULL OR (char_length(${t.website}) <= 300 AND ${t.website} ~ '^https://[a-z0-9.-]+\\.[a-z0-9-]+/[^[:space:]?#]*$')`),
   ],
 );
 

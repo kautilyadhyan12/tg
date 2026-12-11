@@ -1,0 +1,9 @@
+{
+  "name": "kwazo-eas",
+  "private": true,
+  "description": "Expo's build tool for the iPhone store build (ROADMAP Stage 5 41i). Outside the workspace, so no check installs it: corepack pnpm --filter mobile eas-setup",
+  "packageManager": "pnpm@9.15.4",
+  "dependencies": {
+    "eas-cli": "27.11.0"
+  }
+}

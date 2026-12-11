@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { orgService, errorStatus, errorText, gymLogoUrl, gymPhotoUrl } from '../../api/orgsApi';
 import { pickProblem, preparePagePhoto } from './gymPagePhotos';
 import { logoProblem, prepareLogo, smallLogoLine } from './gymPageLogo';
 import { GYM_PAGE_PHOTO_PLACE_WORDS } from '@app/shared';
+import { gymToday } from './hoursView';
 import {
   addPhotos,
   arranged,
   chooseLogo,
+  contactPatch,
   fieldsChanged,
   keptLogo,
   liveMemberships,
@@ -16,6 +18,7 @@ import {
   pageRequest,
   photoPlan,
   photosChanged,
+  draftProblems,
   unsentPhotos,
 } from './gymPageView';
 
@@ -29,8 +32,9 @@ export function doneLine(was, now) {
   return now ? 'Saved. Your website is live.' : 'Saved. Your website is not published yet.';
 }
 
-/** `start(page)` is the draft the page opens with (the first steps' own, for a page never saved). */
-export function useGymPageDraft(gymId, start = pageDraft) {
+/** `timezone` is the business's own, for the special offer's last day (Q9-b). `start(page)` is the draft the page opens with
+ *  (the first steps' own, for a page never saved). */
+export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
   const startRef = useRef(start);
   useEffect(() => {
     startRef.current = start;
@@ -39,6 +43,8 @@ export function useGymPageDraft(gymId, start = pageDraft) {
   const [draft, setDraft] = useState(pageDraft(null));
   const [loadError, setLoadError] = useState(null);
   const [error, setError] = useState(null);
+  /** Draws the page again: Save, finding a day has turned since it was last drawn, has the bar name the box to put right. */
+  const [, redraw] = useReducer((n) => n + 1, 0);
   const [done, setDone] = useState(null);
   const [busy, setBusy] = useState(false);
   /** Photos being made ready, and why some could not be added. */
@@ -67,6 +73,11 @@ export function useGymPageDraft(gymId, start = pageDraft) {
   }, [gymId]);
 
   const changed = page !== null && pageChanged(draft, page);
+  /** A link, detail or word that cannot be saved as typed, each said under its own box (Q9-a, Q9-b): Save waits until none is
+   *  left. */
+  const today = gymToday(timezone);
+  const problems = page === null ? {} : draftProblems(draft, page, today);
+  const blocked = Object.keys(problems).length > 0;
   const edit = (next) => {
     setDone(null);
     setError(null);
@@ -140,11 +151,21 @@ export function useGymPageDraft(gymId, start = pageDraft) {
   /** `draft` here is what is saved: the draft, switched as Save, Publish or Take offline asked. */
   const saveDraft = async (draft) => {
     if (busy || page === null || !pageChanged(draft, page)) return;
+    // Read on the business's day as it is now: an offer whose last day passed at midnight, after the page was last drawn,
+    // holds Save, and the bar says which box (the page drawn again).
+    if (Object.keys(draftProblems(draft, page, gymToday(timezone))).length > 0) {
+      redraw();
+      return;
+    }
     setBusy(true);
     setError(null);
     let fresh = page;
     const idsByKey = {};
     try {
+      // The address, phone or email changed here are Settings' own (Q9-a): saved first, through Settings' own save and its
+      // own checks, so the website never shows a detail Settings refused.
+      const contact = contactPatch(draft, page);
+      if (contact !== null) await orgService.updateOrg(gymId, contact);
       const plan = photoPlan(draft, page);
       const logoStep = logoPlan(draft, page);
       const onLast = draft.shown && !page.shown && (plan.remove.length > 0 || plan.move || plan.add.length > 0 || plan.reorder || logoStep !== null);
@@ -167,7 +188,7 @@ export function useGymPageDraft(gymId, start = pageDraft) {
       if (logoStep === 'set') await orgService.setGymPageLogo(gymId, draft.logo.base64);
       // The save's reply holds the photos and logo as they now are.
       if (onLast) fresh = (await orgService.setGymPage(gymId, pageRequest(draft, fresh))).data.page;
-      else if (photosChanged(draft, page) || logoStep !== null) fresh = (await orgService.getGymPage(gymId)).data.page;
+      else if (photosChanged(draft, page) || logoStep !== null || contact !== null) fresh = (await orgService.getGymPage(gymId)).data.page;
       for (const photo of plan.add) URL.revokeObjectURL?.(photo.preview);
       if (logoStep === 'set') URL.revokeObjectURL?.(draft.logo.preview);
       setPage(fresh);
@@ -180,7 +201,9 @@ export function useGymPageDraft(gymId, start = pageDraft) {
         const unsent = unsentPhotos(draft, fresh);
         const kept = liveMemberships(fieldsChanged(draft, fresh) ? draft : pageDraft(fresh), fresh);
         setPage(fresh);
-        setDraft({ ...kept, photos: [...pageDraft(fresh).photos, ...unsent], logo: keptLogo(draft, fresh) });
+        // A detail Settings refused stays as typed, under its box, to be put right.
+        const contact = contactPatch(draft, fresh) === null ? pageDraft(fresh).contact : draft.contact;
+        setDraft({ ...kept, contact, photos: [...pageDraft(fresh).photos, ...unsent], logo: keptLogo(draft, fresh) });
       } catch {
         // The page could not be read again: the draft stays as it was, and Save tries all of it.
       }
@@ -208,6 +231,9 @@ export function useGymPageDraft(gymId, start = pageDraft) {
     photoProblem,
     logoNote,
     changed,
+    problems,
+    blocked,
+    today,
     photos,
     logoSrc,
     smallLogo: smallLogoLine(logoSize),

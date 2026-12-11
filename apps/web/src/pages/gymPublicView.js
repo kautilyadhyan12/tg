@@ -1,8 +1,12 @@
 // What a gym's own page says (ROADMAP 20c-iv-a; spec Part 3 §16.3), worked out apart
 // from the screen so each line can be tested. Every day and time is the gym's own,
 // never the visitor's browser's.
-import { ENQUIRY_WORDS, GYM_FACILITY_WORDS } from '@app/shared';
+import { ENQUIRY_WORDS, GYM_FACILITY_WORDS, GYM_PAGE_LINKS, shownPageLink } from '@app/shared';
 import { WEEKDAYS, dayLine, gymToday, isoWeekdayOfDay } from './console/hoursView';
+
+/** The business's links the page draws: only those the link rule reads back unchanged, in the boxes' order. */
+export const pageLinkList = (page) =>
+  GYM_PAGE_LINKS.map((link) => [link, shownPageLink(link, page.links?.[link] ?? null)]).filter(([, href]) => href !== null);
 
 /** The public page's own background and words' colour: light, whatever the console's look. Your page shows the logo on
  *  them, as visitors will see it (Q2). */
@@ -82,4 +86,21 @@ export function gymPageUrl(origin, slug) {
 export function embedCode(origin, slug, gymName) {
   const title = `Get in touch with ${gymName}`.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   return `<iframe src="${gymPageUrl(origin, slug)}?embed=1" title="${title}" width="100%" height="900" style="border:0;max-width:560px" loading="lazy"></iframe>`;
+}
+
+// ── The special offer (Q9-b) ──
+
+/** A day as the visitor reads dates ("31 January"), with its year when it is not this year's. */
+export function dayWords(day, now = new Date()) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day ?? '');
+  if (m === null) return '';
+  const date = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  const sameYear = Number(m[1]) === now.getFullYear();
+  return new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }), timeZone: 'UTC' }).format(date);
+}
+
+/** The offer's last day, as its band says it ("Ends 31 January"). */
+export function offerEndsWords(ends, now = new Date()) {
+  const words = dayWords(ends, now);
+  return words === '' ? '' : `Ends ${words}`;
 }

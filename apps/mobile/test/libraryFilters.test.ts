@@ -181,6 +181,10 @@ describe("the rule, case by case", () => {
       "pvc-snatch-grip-deadlift": "counts",
       "barbell-romanian-deadlift": "counts",
       "dumbbell-romanian-deadlift": "counts",
+      // 54l-ii: the good morning checks nothing yet, so the camera counts it only; the hip extension checks leaning back at
+      // the top, and coaches it.
+      "good-morning": "counts",
+      "hip-extension": "coaches",
       "l-sit": "counts",
     });
     // The squat jump has a camera file now, its research file's every mistake marked, none checked yet.

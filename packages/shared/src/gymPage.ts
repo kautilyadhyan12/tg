@@ -17,6 +17,7 @@ import {
   MEMBER_LIST_MAX_TYPED_PHONE_CHARS,
 } from "./memberList.js";
 import { gymHoursSchema, orgTypeSchema } from "./orgs.js";
+import { GYM_PAGE_LINK_MAX_CHARS, GYM_PAGE_NO_LINKS, gymPageLinksSchema } from "./pageLinks.js";
 import { ROBOT_CHECK_TOKEN_MAX_CHARS } from "./robotCheck.js";
 
 /** The facilities a gym may tick, in the order the page lists them. The amenity
@@ -284,16 +285,18 @@ export const GYM_PAGE_DEFAULT_COLOUR: GymPageColour = "orange";
 // ── THE PAGE'S PARTS (Q3) ──────────────────────────────────────────────────────
 //
 // The parts a business moves up and down its page, or hides, in the order it chose. The top (the headline, the main
-// photo) and Get in touch stay where they are. A part not in the list is hidden, with its photos. Later jobs add their
-// parts here (Q9 to Q12).
+// photo, the special offer) and Get in touch stay where they are. A part not in the list is hidden, with its photos. Later
+// jobs add their parts here (Q10 to Q12).
 
-export const GYM_PAGE_PARTS = ["about", "memberships", "facilities", "hours"] as const;
+export const GYM_PAGE_PARTS = ["about", "highlights", "memberships", "facilities", "faq", "hours"] as const;
 export const gymPagePartSchema = z.enum(GYM_PAGE_PARTS);
 export type GymPagePart = z.infer<typeof gymPagePartSchema>;
 export const GYM_PAGE_PART_WORDS: Record<GymPagePart, string> = {
   about: "About us",
+  highlights: "Why choose us",
   memberships: "Memberships",
   facilities: "Facilities",
+  faq: "FAQ",
   hours: "Opening hours",
 };
 
@@ -305,6 +308,152 @@ export const gymPagePartsSchema = z
   .array(gymPagePartSchema)
   .max(GYM_PAGE_PARTS.length)
   .refine((list) => new Set(list).size === list.length, { message: "a part twice" });
+
+// ── HOW PEOPLE REACH THE BUSINESS (ROADMAP Stage 2 item 29, Q9-a; spec Part 3 §16.11) ──
+//
+// The address, phone and email are the business's own, kept in Settings (where members and emails read them too). The
+// website shows each only while its own tick says so, and every tick starts off: a trainer's home address or own mobile
+// is never put online by a tick nobody pressed. WhatsApp is the shown phone's, so it is never on without it.
+
+export const gymPageReachSchema = z.object({ address: z.boolean(), phone: z.boolean(), whatsapp: z.boolean(), email: z.boolean() }).strict();
+export type GymPageReach = z.infer<typeof gymPageReachSchema>;
+export const GYM_PAGE_NO_REACH: GymPageReach = { address: false, phone: false, whatsapp: false, email: false };
+
+/** WhatsApp's own link (`wa.me`) wants the number's digits with its country code. */
+const WHATSAPP_DIGITS = /^[1-9][0-9]{6,14}$/;
+
+/** The business's address, phone and email as Settings keeps them, for Your website's boxes; and the phone's number as
+ *  WhatsApp's link would carry it, read with the business's country (null where it cannot be), so the console's preview
+ *  draws a WhatsApp button only where a visitor gets one. */
+export const gymPageContactSchema = z
+  .object({ address: z.string().nullable(), phone: z.string().nullable(), email: z.string().nullable(), whatsapp: z.string().regex(WHATSAPP_DIGITS).nullable() })
+  .strict();
+export type GymPageContact = z.infer<typeof gymPageContactSchema>;
+export const GYM_PAGE_NO_CONTACT: GymPageContact = { address: null, phone: null, email: null, whatsapp: null };
+
+/** What a visitor reads in Get in touch: only what the business ticked and has. */
+export const publicGymReachSchema = z
+  .object({
+    address: z.string().nullable(),
+    phone: z.string().nullable(),
+    /** The shown phone's number for WhatsApp's own link (`wa.me`): its digits with the country code; null when the phone
+     *  is not shown, WhatsApp is not ticked, or the number cannot be read with its country. */
+    whatsapp: z.string().regex(WHATSAPP_DIGITS).nullable(),
+    email: z.string().nullable(),
+  })
+  .strict();
+export type PublicGymReach = z.infer<typeof publicGymReachSchema>;
+export const PUBLIC_GYM_NO_REACH: PublicGymReach = { address: null, phone: null, whatsapp: null, email: null };
+
+// ── THE BUSINESS'S OWN WORDS (ROADMAP Stage 2 item 29, Q9-b; spec Part 3 §16.11) ──
+//
+// Up to four highlights (Why choose us), one special offer with its last day, and up to eight questions and answers. The
+// ideas Your website offers for each kind of business are pressed to be added, never added for it, and some carry blanks in
+// square brackets ("[price]"): nothing with a blank left in it is kept, so a visitor never reads one. The offer is words
+// only (prices and Join stay as the price list has them), shown through its last day in the business's own time zone.
+
+export const GYM_PAGE_MAX_HIGHLIGHTS = 4;
+export const GYM_PAGE_HIGHLIGHT_TITLE_CHARS = 40;
+export const GYM_PAGE_HIGHLIGHT_LINE_CHARS = 120;
+export const GYM_PAGE_MAX_QUESTIONS = 8;
+export const GYM_PAGE_QUESTION_CHARS = 150;
+export const GYM_PAGE_ANSWER_CHARS = 600;
+export const GYM_PAGE_OFFER_TITLE_CHARS = 60;
+export const GYM_PAGE_OFFER_LINE_CHARS = 200;
+/** The furthest an offer's last day may be: a year from today. */
+export const GYM_PAGE_OFFER_MAX_DAYS = 365;
+
+export const gymPageHighlightSchema = z
+  .object({ title: z.string().max(GYM_PAGE_HIGHLIGHT_TITLE_CHARS), line: z.string().max(GYM_PAGE_HIGHLIGHT_LINE_CHARS) })
+  .strict();
+export type GymPageHighlight = z.infer<typeof gymPageHighlightSchema>;
+export const gymPageQuestionSchema = z.object({ question: z.string().max(GYM_PAGE_QUESTION_CHARS), answer: z.string().max(GYM_PAGE_ANSWER_CHARS) }).strict();
+export type GymPageQuestion = z.infer<typeof gymPageQuestionSchema>;
+/** The special offer: its title, a line, and its last day (a day in the business's own calendar). */
+export const gymPageOfferSchema = z
+  .object({ title: z.string().max(GYM_PAGE_OFFER_TITLE_CHARS), line: z.string().max(GYM_PAGE_OFFER_LINE_CHARS), ends: z.iso.date() })
+  .strict();
+export type GymPageOffer = z.infer<typeof gymPageOfferSchema>;
+
+/** Why a highlight, a question or the offer cannot be kept as typed. */
+export type OwnWordsProblem = "needs_title" | "needs_question" | "needs_answer" | "blank" | "offer_needs_title" | "offer_past" | "offer_far";
+export const OWN_WORDS: Record<OwnWordsProblem, string> = {
+  needs_title: "Give this highlight a title, or remove it.",
+  needs_question: "Write the question, or remove it.",
+  needs_answer: "Write the answer, or remove this question.",
+  blank: "Fill in the words in square brackets, or take them out.",
+  offer_needs_title: "Give your offer a title, or remove the offer.",
+  offer_past: "Pick today or a later day.",
+  offer_far: "Pick a day within a year from today.",
+};
+
+/** Words in square brackets, left from an idea to fill in. */
+export const hasBlank = (text: string): boolean => /\[[^[\]]*\]/.test(text);
+
+/** One line as it is kept: its spaces tidied. */
+export const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim();
+/** An answer as it is kept: each line's spaces tidied, no more than one empty line between two. */
+export const tidyAnswer = (text: string): string =>
+  text
+    .split(/\r\n|\r|\n/)
+    .map((line) => line.replace(/\s+/g, " ").trim())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+export const tidyHighlight = (h: GymPageHighlight): GymPageHighlight => ({ title: oneLine(h.title), line: oneLine(h.line) });
+export const tidyQuestion = (q: GymPageQuestion): GymPageQuestion => ({ question: oneLine(q.question), answer: tidyAnswer(q.answer) });
+export const tidyOffer = (o: GymPageOffer): GymPageOffer => ({ title: oneLine(o.title), line: oneLine(o.line), ends: o.ends });
+
+/** An empty highlight or question is dropped, not refused: the owner pressed Add and wrote nothing. */
+export const emptyHighlight = (h: GymPageHighlight): boolean => oneLine(h.title) === "" && oneLine(h.line) === "";
+export const emptyQuestion = (q: GymPageQuestion): boolean => oneLine(q.question) === "" && oneLine(q.answer) === "";
+
+export function highlightProblem(typed: GymPageHighlight): OwnWordsProblem | null {
+  const h = tidyHighlight(typed);
+  if (h.title === "") return "needs_title";
+  return hasBlank(h.title) || hasBlank(h.line) ? "blank" : null;
+}
+
+export function questionProblem(typed: GymPageQuestion): OwnWordsProblem | null {
+  const q = tidyQuestion(typed);
+  if (q.question === "") return "needs_question";
+  if (q.answer === "") return "needs_answer";
+  return hasBlank(q.question) || hasBlank(q.answer) ? "blank" : null;
+}
+
+/** A day `days` after an ISO day (`2026-12-10`), as an ISO day. */
+export function dayAfter(day: string, days: number): string {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, (d ?? 1) + days)).toISOString().slice(0, 10);
+}
+
+/** What is wrong with the offer when it is saved on `today`, the business's own day; null when nothing is. Its last day
+ *  may be today, and no further than a year on. */
+export function offerProblem(typed: GymPageOffer, today: string): OwnWordsProblem | null {
+  const o = tidyOffer(typed);
+  if (o.title === "") return "offer_needs_title";
+  if (hasBlank(o.title) || hasBlank(o.line)) return "blank";
+  if (o.ends < today) return "offer_past";
+  if (o.ends > dayAfter(today, GYM_PAGE_OFFER_MAX_DAYS)) return "offer_far";
+  return null;
+}
+
+/** Whether visitors see the offer on `today`, the business's own day: through its last day, never after. */
+export const offerShows = (offer: GymPageOffer | null, today: string): boolean => offer !== null && today <= offer.ends;
+
+/** The links as Your website sends them, as typed: an empty one clears it. The server keeps each only as its service's own
+ *  address (`readPageLink`). */
+export const typedGymPageLinksSchema = z
+  .object({
+    instagram: z.string().max(GYM_PAGE_LINK_MAX_CHARS),
+    facebook: z.string().max(GYM_PAGE_LINK_MAX_CHARS),
+    tiktok: z.string().max(GYM_PAGE_LINK_MAX_CHARS),
+    youtube: z.string().max(GYM_PAGE_LINK_MAX_CHARS),
+    website: z.string().max(GYM_PAGE_LINK_MAX_CHARS),
+  })
+  .strict();
+export type TypedGymPageLinks = z.infer<typeof typedGymPageLinksSchema>;
 
 /** The gym's page as its staff see it in the console. */
 export const gymPageSchema = z
@@ -333,6 +482,16 @@ export const gymPageSchema = z
     parts: gymPagePartsSchema.default([...GYM_PAGE_DEFAULT_PARTS]),
     /** Whether the page has ever been saved: until it has, Your page starts with its first steps (Q3). */
     setUp: z.boolean().default(true),
+    /** Which of the address, phone, WhatsApp and email the page shows (Q9-a). */
+    reach: gymPageReachSchema.default(GYM_PAGE_NO_REACH),
+    /** The address, phone and email as Settings keeps them (Q9-a). */
+    contact: gymPageContactSchema.default(GYM_PAGE_NO_CONTACT),
+    /** The business's links, each its service's own address (Q9-a). */
+    links: gymPageLinksSchema.default(GYM_PAGE_NO_LINKS),
+    /** Why choose us, the special offer (or null; kept after its last day, until changed) and the questions and answers (Q9-b). */
+    highlights: z.array(gymPageHighlightSchema).max(GYM_PAGE_MAX_HIGHLIGHTS).default([]),
+    offer: gymPageOfferSchema.nullable().default(null),
+    questions: z.array(gymPageQuestionSchema).max(GYM_PAGE_MAX_QUESTIONS).default([]),
   })
   .strict();
 export type GymPage = z.infer<typeof gymPageSchema>;
@@ -364,6 +523,15 @@ export const setGymPageRequestSchema = z
     colour: gymPageColourSchema.optional(),
     /** The parts the page shows, in its order (Q3). Left out, they stay as they are. */
     parts: gymPagePartsSchema.optional(),
+    /** Which of the address, phone, WhatsApp and email the page shows (Q9-a). Left out, they stay as they are. */
+    reach: gymPageReachSchema.optional(),
+    /** The links as typed (Q9-a). Left out, they stay as they are. */
+    links: typedGymPageLinksSchema.optional(),
+    /** Why choose us, the special offer (null: none) and the questions and answers, as typed (Q9-b). Each left out stays as
+     *  it is. */
+    highlights: z.array(gymPageHighlightSchema).max(GYM_PAGE_MAX_HIGHLIGHTS).optional(),
+    offer: gymPageOfferSchema.nullable().optional(),
+    questions: z.array(gymPageQuestionSchema).max(GYM_PAGE_MAX_QUESTIONS).optional(),
   })
   .strict();
 export type SetGymPageRequest = z.infer<typeof setGymPageRequestSchema>;
@@ -392,6 +560,15 @@ export const publicGymPageSchema = z
     colour: gymPageColourSchema.default(GYM_PAGE_DEFAULT_COLOUR),
     /** The parts the page shows, in the business's order (Q3); one it hid is not here. */
     parts: gymPagePartsSchema.default([...GYM_PAGE_DEFAULT_PARTS]),
+    /** The address, phone, WhatsApp and email the business ticked (Q9-a). */
+    reach: publicGymReachSchema.default(PUBLIC_GYM_NO_REACH),
+    /** The business's links (Q9-a): the page draws only one `shownPageLink` reads back unchanged. */
+    links: gymPageLinksSchema.default(GYM_PAGE_NO_LINKS),
+    /** Why choose us and the questions and answers, empty while their part is hidden; the special offer only through its
+     *  last day (Q9-b). */
+    highlights: z.array(gymPageHighlightSchema).max(GYM_PAGE_MAX_HIGHLIGHTS).default([]),
+    offer: gymPageOfferSchema.nullable().default(null),
+    questions: z.array(gymPageQuestionSchema).max(GYM_PAGE_MAX_QUESTIONS).default([]),
   })
   .strict();
 export type PublicGymPage = z.infer<typeof publicGymPageSchema>;

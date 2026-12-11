@@ -1,10 +1,16 @@
 // Gym details for a gym stored in a country a business can no longer be in (ROADMAP 18s):
 // the line under the picker names the country and asks for the right one.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ROLE_PRIVILEGES } from '@app/shared';
 import GymDetailsPanel from './GymDetailsPanel';
+
+// Settings reads the website to say beside the address that it shows it too (Q9-a); here it shows nothing.
+vi.mock('../../pages/console/useWebsiteShows', async (importOriginal) => ({
+  ...(await importOriginal()),
+  useWebsiteShows: () => ({ address: false, phone: false, email: false }),
+}));
 
 afterEach(cleanup);
 

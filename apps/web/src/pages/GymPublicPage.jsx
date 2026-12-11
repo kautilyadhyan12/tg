@@ -1,18 +1,20 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { Check, Clock, Loader2, MapPin } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, Clock, Loader2, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import {
   ENQUIRY_SOURCE_WORDS,
   ENQUIRY_WORDS,
   GYM_ENQUIRY_MAX_MESSAGE_CHARS,
+  GYM_PAGE_LINK_WORDS,
   GYM_PAGE_PART_WORDS,
   GYM_PAGE_PHOTO_PLACE_WORDS,
   JOIN_WORDS,
   LEAD_SOURCES,
+  gymContactTel,
   joinButtonWords,
 } from '@app/shared';
 import { orgService, errorCode, errorStatus, errorText, gymLogoUrl, gymPhotoUrl } from '../api/orgsApi';
-import { EMPTY_ENQUIRY, PUBLIC_PAGE_INK, enquiryBody, enquiryProblem, facilityLines, hoursView } from './gymPublicView';
+import { EMPTY_ENQUIRY, PUBLIC_PAGE_INK, dayWords, enquiryBody, enquiryProblem, facilityLines, hoursView, offerEndsWords, pageLinkList } from './gymPublicView';
 import { lookOf, pageColours, pageParts, robotCheckTheme } from './gymPageLooks';
 import { useRobotCheck } from './useRobotCheck';
 import PhotoViewer from '../components/common/PhotoViewer';
@@ -365,10 +367,49 @@ const PART_TITLES = { ...GYM_PAGE_PART_WORDS, memberships: JOIN_WORDS.heading };
 /** What Your website says in a part with nothing in it yet: visitors never see the part until it has something (Q3). */
 const EMPTY_PART = {
   about: 'Nothing written yet. Visitors don’t see this part until you write something or add a photo.',
+  highlights: 'No highlights yet. Visitors don’t see this part until you add one.',
   memberships: 'No memberships ticked. Visitors don’t see this part until you tick one.',
   facilities: 'No facilities ticked. Visitors don’t see this part until you tick one or add a photo.',
+  faq: 'No questions yet. Visitors don’t see this part until you add one.',
   hours: 'There are no opening hours to show here.',
 };
+
+
+/** Your website's place for the offer while visitors see none: no offer, one with no title yet, or one that has ended. */
+function EmptyOffer({ unseen }) {
+  let words = 'No special offer. Visitors don’t see this until you add one.';
+  if (unseen?.ended) words = `Your offer ended on ${dayWords(unseen.ends)}. Visitors no longer see it.`;
+  else if (unseen) words = 'Your offer shows here once it has a title.';
+  return (
+    <section id="pg-offer" className="pg-offer pg-offer-none">
+      <div className="pg-offer-in">
+        <p className="pg-offer-text">{words}</p>
+      </div>
+    </section>
+  );
+}
+
+/** The special offer (Q9-b), a band at the very top, over the logo and the menu: its title, its line and its last day. Words
+ *  only. The whole band is pressed to act on it, as a website's announcement bar is (Kd, at the click-through: "nothing
+ *  happens when cliking in the offer"): `go` is the menu's own button, Join or Book a trial to the memberships, or Ask
+ *  about this offer to the form. */
+function OfferBand({ offer, go }) {
+  return (
+    <section id="pg-offer" className="pg-offer" aria-label="Special offer">
+      <Jump to={go.to} className="pg-offer-in">
+        <span className="pg-offer-tag">Special offer</span>
+        <span className="pg-offer-text">
+          <b>{offer.title}</b>
+          {offer.line !== '' ? <span>{offer.line}</span> : null}
+        </span>
+        <span className="pg-offer-ends">{offerEndsWords(offer.ends)}</span>
+        <span className="pg-offer-go">
+          {go.words} <ArrowRight aria-hidden="true" className="pg-ic" />
+        </span>
+      </Jump>
+    </section>
+  );
+}
 
 /** The page in its look. `photos` are `{ key, src, alt, place }`: the big one at the top, or one of About us's,
  *  Memberships' or Facilities' own (Q3); `logoSrc` the logo or null; `send(body)` posts the form. `preview`: Your
@@ -377,6 +418,70 @@ const EMPTY_PART = {
  *  nothing in it is drawn there with a line saying so, never on the page visitors see. The parts come in the business's
  *  order, a hidden one not at all (Q3). Every photo on it is shown whole at its own shape, and a tap shows it full size (Kd,
  *  2026-12-10). */
+// ── HOW PEOPLE REACH THE BUSINESS (Q9-a; spec Part 3 §16.11) ──
+
+/** A press that opens something outside the page: a link for visitors, the same words drawn and nothing opened in the
+ *  console's preview. */
+function Out({ href, preview, external = false, className, label = undefined, children }) {
+  if (preview) {
+    return (
+      <span className={className} aria-label={label}>
+        {children}
+      </span>
+    );
+  }
+  return (
+    <a href={href} className={className} aria-label={label} {...(external ? { target: '_blank', rel: 'noopener noreferrer nofollow' } : {})}>
+      {children}
+    </a>
+  );
+}
+
+/** The address, phone, WhatsApp and email the business ticked, each one press away, and its links. */
+function ReachLines({ page, preview }) {
+  const reach = page.reach ?? {};
+  const lines = [
+    reach.address
+      ? { key: 'address', Icon: MapPin, text: reach.address, act: 'Directions', label: `Get directions to ${reach.address}`, href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(reach.address)}`, external: true }
+      : null,
+    reach.phone ? { key: 'phone', Icon: Phone, text: reach.phone, act: 'Call', label: `Call ${reach.phone}`, href: gymContactTel(reach.phone) } : null,
+    reach.whatsapp ? { key: 'whatsapp', Icon: MessageCircle, text: 'WhatsApp', act: 'Chat', label: 'Chat on WhatsApp', href: `https://wa.me/${reach.whatsapp}`, external: true } : null,
+    reach.email ? { key: 'email', Icon: Mail, text: reach.email, act: 'Email', label: `Email ${reach.email}`, href: `mailto:${reach.email}` } : null,
+  ].filter((line) => line !== null);
+  const links = pageLinkList(page);
+  if (lines.length === 0 && links.length === 0) return null;
+  return (
+    <div className="pg-reach">
+      {lines.length > 0 ? (
+        <ul className="pg-reach-lines" aria-label={`How to reach ${page.name}`}>
+          {lines.map(({ key, Icon, text, act, label, href, external }) => (
+            <li key={key}>
+              <Out href={href} preview={preview} external={external} className="pg-reach-line" label={label}>
+                <Icon aria-hidden="true" className="pg-ic" />
+                <span className="pg-reach-text">{text}</span>
+                <span className="pg-reach-act" aria-hidden="true">
+                  {act}
+                </span>
+              </Out>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {links.length > 0 ? (
+        <ul className="pg-links" aria-label={`${page.name} online`}>
+          {links.map(([link, href]) => (
+            <li key={link}>
+              <Out href={href} preview={preview} external className="pg-btn pg-btn-2 pg-btn-sm">
+                {GYM_PAGE_LINK_WORDS[link]}
+              </Out>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 export function GymPageView({ page, photos, logoSrc, send, preview = false, editor = null }) {
   const [viewing, setViewing] = useState(null);
   const { look, colour } = lookOf(page);
@@ -389,10 +494,14 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
   const hasWeek = hours !== null && hours.week.length > 0;
   const main = photos.find((photo) => photo.place === 'main');
   const placed = (place) => photos.filter((photo) => photo.place === place);
+  const highlights = shows.includes('highlights') ? (page.highlights ?? []) : [];
+  const questions = shows.includes('faq') ? (page.questions ?? []) : [];
   const has = {
     about: hasAbout || placed('about').length > 0,
+    highlights: highlights.length > 0,
     memberships: lines.length > 0,
     facilities: facilities.length > 0 || placed('facilities').length > 0,
+    faq: questions.length > 0,
     hours: hasWeek,
   };
   /** A part's own photos, one to three across. */
@@ -436,7 +545,39 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
         {pictures('about')}
       </section>
     ) : null,
+    highlights: has.highlights ? (
+      <section id="pg-highlights" className="pg-sec">
+        <h2 className="pg-h2">{PART_TITLES.highlights}</h2>
+        <ul className="pg-highlights" data-count={highlights.length}>
+          {highlights.map((h, i) => (
+            <li key={`${String(i)}:${h.title}`} className="pg-highlight">
+              <Check aria-hidden="true" className="pg-ic" strokeWidth={2.6} />
+              <span className="pg-highlight-text">
+                <b className="pg-h3">{h.title}</b>
+                {h.line !== '' ? <span className="pg-text">{h.line}</span> : null}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ) : null,
     memberships: <Memberships page={{ ...page, memberships: lines }} send={send} preview={preview} pictures={pictures('memberships')} />,
+    faq: has.faq ? (
+      <section id="pg-faq" className="pg-sec">
+        <h2 className="pg-h2">{PART_TITLES.faq}</h2>
+        <div className="pg-faq">
+          {questions.map((q, i) => (
+            <details key={`${String(i)}:${q.question}`} className="pg-qa">
+              <summary>
+                <span>{q.question}</span>
+                <ChevronDown aria-hidden="true" className="pg-ic pg-qa-ic" />
+              </summary>
+              <p className="pg-text">{q.answer}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+    ) : null,
     facilities: has.facilities ? (
       <section id="pg-facilities" className="pg-sec">
         <h2 className="pg-h2">Facilities</h2>
@@ -473,11 +614,13 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
   const contactSection = (
     <section id="pg-contact" className={paired ? 'pg-sec' : 'pg-sec pg-alone'}>
       <h2 className="pg-h2">Get in touch</h2>
+      <ReachLines page={page} preview={preview} />
       <EnquiryForm page={page} send={send} preview={preview} />
     </section>
   );
   const contact = editor === null ? contactSection : editor.contact(contactSection);
   const footLine = [page.city, hours?.headline].filter(Boolean).join(' · ');
+  const footLinks = pageLinkList(page);
   const top = (
     <header id="pg-top" className="pg-top">
       <div className={main !== undefined ? 'pg-hero pg-has-photo' : 'pg-hero'}>
@@ -505,22 +648,19 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
               ) : null}
             </p>
           ) : null}
-          <div className="pg-actions">
-            {lines.length > 0 ? (
-              <>
-                <Jump to="pg-memberships" className="pg-btn">
-                  See memberships
-                </Jump>
-                <Jump to="pg-contact" className="pg-btn pg-btn-2">
-                  Get in touch
-                </Jump>
-              </>
-            ) : (
-              <Jump to="pg-contact" className="pg-btn">
+          {/* Get in touch once in sight at the top (Kd, 2026-12-10, at Q9-b's click-through: "there are way too many get in
+              touch multiple time"): with no membership it is the menu's own button, so the top has none; with one, the
+              top's second button gives way where the menu names its parts, Get in touch among them (gymPage.css). */}
+          {lines.length > 0 ? (
+            <div className="pg-actions">
+              <Jump to="pg-memberships" className="pg-btn">
+                See memberships
+              </Jump>
+              <Jump to="pg-contact" className="pg-btn pg-btn-2 pg-top-touch">
                 Get in touch
               </Jump>
-            )}
-          </div>
+            </div>
+          ) : null}
         </div>
         {main !== undefined ? (
           <button type="button" onClick={() => setViewing(viewable.indexOf(main))} className="pg-photo-main" aria-label={`Open ${main.alt} full size`}>
@@ -531,16 +671,26 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
     </header>
   );
 
+  // The special offer, at the very top over the logo and the menu, as a website's announcement bar is (Kd, 2026-12-10, at
+  // Q9-b's click-through: "special offer coming below logo and other button"); the menu bar still stays at the top of the
+  // window once it is scrolled past. In Your website its place shows even while there is none.
+  // With no membership the menu's own button is Get in touch, just under the band: the band's says what it is for.
+  const offerGo = offer !== null ? { to: 'pg-memberships', words: offer } : { to: 'pg-contact', words: 'Ask about this offer' };
+  let offerBand = page.offer ? <OfferBand offer={page.offer} go={offerGo} /> : null;
+  if (editor !== null) offerBand = editor.offer(offerBand ?? <EmptyOffer unseen={page.offerUnseen ?? null} />);
+
   return (
     <div className="pg" style={pageColours(look, colour)}>
       <div className={`pg-in pg-${look}${preview ? '' : ' pg-full'}${editor !== null ? ' pg-editing' : ''}`}>
+        {offerBand}
+
         <nav className="pg-nav" aria-label={`${page.name} menu`}>
           <div className="pg-nav-in">
             {/* The logo whole, at its own shape: never cropped, stretched or made bigger than it is. */}
             <Jump to="pg-top" className="pg-nav-logo">
               {logoSrc !== null ? <img src={logoSrc} alt={`${page.name} logo`} className="object-contain" /> : <span className="pg-nav-name">{page.name}</span>}
             </Jump>
-            <div className="pg-nav-links">
+            <div className="pg-nav-links" data-count={menu.length}>
               {menu.map(([to, words]) => (
                 <Jump key={to} to={to}>
                   {words}
@@ -575,6 +725,17 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
               <b>{page.name}</b>
               {footLine !== '' ? <span>{footLine}</span> : null}
             </p>
+            {footLinks.length > 0 ? (
+              <ul className="pg-footer-links" aria-label={`${page.name} online`}>
+                {footLinks.map(([link, href]) => (
+                  <li key={link}>
+                    <Out href={href} preview={preview} external>
+                      {GYM_PAGE_LINK_WORDS[link]}
+                    </Out>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
             <Jump to="pg-top">Back to top</Jump>
           </div>
         </footer>
@@ -619,6 +780,28 @@ export default function GymPublicPage() {
     );
     return () => {
       gone = true;
+    };
+  }, [slug]);
+
+  // A tab left open, overnight say, reads the page again when the visitor comes back to it, at most once a minute: an offer
+  // whose last day has passed comes off as the server sends it (Q9-b). Not read, the page stays as it was.
+  useEffect(() => {
+    let readAt = Date.now();
+    let gone = false;
+    const back = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - readAt < 60_000) return;
+      readAt = Date.now();
+      orgService.getPublicGymPage(slug).then(
+        (res) => {
+          if (!gone) setState((s) => (s.page === null ? s : { ...s, page: res.data.page }));
+        },
+        () => {},
+      );
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => {
+      gone = true;
+      document.removeEventListener('visibilitychange', back);
     };
   }, [slug]);
 

@@ -1,6 +1,22 @@
 import { useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, Copy, ExternalLink, ImagePlus, Loader2, Plus, Star, Trash2, Undo2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Copy, ExternalLink, ImagePlus, Loader2, Plus, Star, Trash2, Undo2 } from 'lucide-react';
 import {
+  GYM_CONTACT_EMAIL_MAX_CHARS,
+  GYM_CONTACT_PHONE_MAX_CHARS,
+  GYM_PAGE_ANSWER_CHARS,
+  GYM_PAGE_HIGHLIGHT_LINE_CHARS,
+  GYM_PAGE_HIGHLIGHT_TITLE_CHARS,
+  GYM_PAGE_MAX_HIGHLIGHTS,
+  GYM_PAGE_MAX_QUESTIONS,
+  GYM_PAGE_OFFER_LINE_CHARS,
+  GYM_PAGE_OFFER_MAX_DAYS,
+  GYM_PAGE_OFFER_TITLE_CHARS,
+  GYM_PAGE_QUESTION_CHARS,
+  dayAfter,
+  GYM_PAGE_LINKS,
+  GYM_PAGE_LINK_MAX_CHARS,
+  GYM_PAGE_LINK_WORDS,
+  GYM_POSTAL_ADDRESS_MAX_CHARS,
   GYM_PAGE_MAX_ABOUT_CHARS,
   GYM_PAGE_MAX_HEADLINE_CHARS,
   GYM_PAGE_MAX_OWN_FACILITY_CHARS,
@@ -8,23 +24,43 @@ import {
   GYM_PAGE_PHOTOS_PER_PLACE,
 } from '@app/shared';
 import PhotoViewer from '../../components/common/PhotoViewer';
+import DatePick from '../../components/console/DatePick';
 import PlaceLink from '../../components/console/PlaceLink';
 import { viewerPrivileges } from './consoleView';
 import { placeFor } from './consolePlaces';
+import { closureDateLabel } from './hoursView';
 import { PUBLIC_PAGE_BACKGROUND, PUBLIC_PAGE_INK } from '../gymPublicView';
 import {
   FACILITY_CHOICES,
   addFacility,
+  addHighlight,
+  addQuestion,
+  editContact,
+  editHighlight,
+  editLink,
+  editOffer,
+  editQuestion,
+  hasHighlight,
+  hasQuestion,
   keepSavedLogo,
   makeTopPhoto,
+  moveItem,
   movePhoto,
+  offerEnded,
   photosIn,
+  removeHighlight,
   removeLogo,
+  removeOffer,
   removeOwnFacility,
   removePhoto,
+  removeQuestion,
   roomIn,
+  startOffer,
   toggleFacility,
   toggleMembership,
+  toggleReach,
+  websiteNote,
+  whatsappDigits,
 } from './gymPageView';
 
 // What the owner changes on Your website, one part at a time (ROADMAP 20c-iv-a, Q1 to Q3): the same controls in the
@@ -41,7 +77,7 @@ export function Tick({ checked, label, hint = null, disabled, onChange }) {
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className="flex items-start gap-3 min-h-11 text-left disabled:opacity-60"
+      className="c-wb-tick flex items-start gap-3 min-h-11 text-left"
     >
       <span className={checked ? 'c-check c-check-on mt-px' : 'c-check mt-px'}>
         {checked ? <Check aria-hidden="true" className="w-3.5 h-3.5" strokeWidth={3} /> : null}
@@ -461,6 +497,403 @@ export function TopNote({ gym, guard }) {
           Change business details
         </PlaceLink>
       )}
+    </div>
+  );
+}
+
+/** What a box says is wrong with what was typed in it. */
+function Problem({ id, text }) {
+  if (text === undefined) return null;
+  return (
+    <span id={id} className="c-hint" role="alert" style={{ color: 'var(--bad)' }}>
+      {text}
+    </span>
+  );
+}
+
+const LINK_HINTS = {
+  instagram: 'instagram.com/yourname or @yourname',
+  facebook: 'facebook.com/yourpage',
+  tiktok: 'tiktok.com/@yourname',
+  youtube: 'youtube.com/@yourname',
+  website: 'www.yourbusiness.com',
+};
+
+/** How people reach you (Q9-a): the address, phone and email Settings keeps, each shown only once its own tick is pressed,
+ *  and the business's links. A detail typed here is saved to Settings too, which the boxes say. */
+export function ReachControls({ g, off, gym }) {
+  const { draft, problems } = g;
+  const empty = (key) => draft.contact[key].trim() === '';
+  const box = (key, label, hint, field) => (
+    <div className="c-field">
+      <label className="c-field">
+        <span className="c-label">{label}</span>
+        {field}
+      </label>
+      <span className="c-hint">{hint}</span>
+      <Problem id={`reach-${key}-problem`} text={problems[key]} />
+      <Tick checked={draft.reach[key]} label="Show on your website" disabled={off || empty(key)} onChange={() => g.edit(toggleReach(draft, key))} />
+    </div>
+  );
+  const typed = (key) => ({
+    value: draft.contact[key],
+    disabled: off,
+    onChange: (e) => g.edit(editContact(draft, key, e.target.value)),
+    'aria-invalid': problems[key] !== undefined,
+    'aria-describedby': problems[key] !== undefined ? `reach-${key}-problem` : undefined,
+  });
+  return (
+    <div className="flex flex-col gap-6">
+      {box(
+        'address',
+        'Address',
+        'Your business address in Settings. It is also printed at the foot of the emails you send.',
+        <textarea aria-label="Address" rows={2} maxLength={GYM_POSTAL_ADDRESS_MAX_CHARS} className="c-area" placeholder="Street, town and postcode" {...typed('address')} />,
+      )}
+      <div className="flex flex-col gap-1">
+        {box(
+          'phone',
+          'Phone',
+          'Your business phone in Settings. Members also press it in the app to call you.',
+          <input aria-label="Phone" type="tel" autoComplete="off" maxLength={GYM_CONTACT_PHONE_MAX_CHARS} className="c-input" placeholder="+1 512 555 0142" {...typed('phone')} />,
+        )}
+        <Tick
+          checked={draft.reach.whatsapp}
+          label="This number is on WhatsApp"
+          hint={
+            draft.reach.whatsapp && whatsappDigits(draft, g.page, gym) === null
+              ? "Your website can't show a WhatsApp button for this number. Write it with its country code, starting with +."
+              : 'Your website shows a WhatsApp button that opens a chat with this number.'
+          }
+          disabled={off || empty('phone')}
+          onChange={() => g.edit(toggleReach(draft, 'whatsapp'))}
+        />
+      </div>
+      {box(
+        'email',
+        'Email',
+        'Your business email in Settings. Members also see it in the app.',
+        <input aria-label="Email" type="email" autoComplete="off" maxLength={GYM_CONTACT_EMAIL_MAX_CHARS} className="c-input" placeholder="hello@yourbusiness.com" {...typed('email')} />,
+      )}
+      <div className="c-field">
+        <span className="c-label">Your links</span>
+        <span className="c-hint">Each link shows as a button on your website. Leave a box empty to show none.</span>
+        <div className="flex flex-col gap-3 pt-1">
+          {GYM_PAGE_LINKS.map((link) => {
+            const note = link === 'website' && problems[link] === undefined ? websiteNote(draft) : null;
+            const about = problems[link] !== undefined ? `reach-${link}-problem` : note !== null ? `reach-${link}-note` : undefined;
+            return (
+              <div key={link} className="c-field">
+                <label className="c-field">
+                  <span className="c-s15 c-w5 c-t1">{GYM_PAGE_LINK_WORDS[link]}</span>
+                  <input
+                    aria-label={GYM_PAGE_LINK_WORDS[link]}
+                    inputMode="url"
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={GYM_PAGE_LINK_MAX_CHARS}
+                    value={draft.links[link]}
+                    disabled={off}
+                    onChange={(e) => g.edit(editLink(draft, link, e.target.value))}
+                    placeholder={LINK_HINTS[link]}
+                    aria-invalid={problems[link] !== undefined}
+                    aria-describedby={about}
+                    className="c-input"
+                  />
+                </label>
+                <Problem id={`reach-${link}-problem`} text={problems[link]} />
+                {note !== null ? (
+                  <span id={`reach-${link}-note`} className="c-hint">
+                    {note}
+                  </span>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── THE BUSINESS'S OWN WORDS (Q9-b) ───────────────────────────────────────────
+
+/** Ideas from Kd's list, each added by a press, never for the owner; one added already says so. */
+function AddIdeas({ ideas, label, has, full, disabled, onAdd, words }) {
+  if (ideas.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-2" role="group" aria-label={label}>
+      <span className="c-s14 c-w6 c-t1">{label}</span>
+      <span className="c-hint">Words in [square brackets] are for you to fill in.</span>
+      <ul className="flex flex-col gap-2">
+        {ideas.map((idea) => {
+          const added = has(idea);
+          const [first, second] = words(idea);
+          return (
+            <li key={first}>
+              <button type="button" disabled={disabled || added || full} aria-pressed={added} onClick={() => onAdd(idea)} className={`c-wb-idea${added ? ' c-wb-idea-on' : ''}`}>
+                <span className="flex flex-col gap-0.5 text-left min-w-0">
+                  <span className="c-s15 c-w6 c-t1">{first}</span>
+                  <span className="c-s14 c-t2">{second}</span>
+                </span>
+                {added ? <Check aria-hidden="true" className="w-4 h-4 flex-none" strokeWidth={3} /> : <Plus aria-hidden="true" className="w-4 h-4 flex-none" />}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** Move up, Move down and Remove for one item of a list. */
+function ItemButtons({ index, count, name, off, onMove, onRemove }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {count > 1 ? (
+        <>
+          <button type="button" disabled={off || index === 0} onClick={() => onMove(-1)} className="c-btn c-btn-sm c-btn-s" aria-label={`Move ${name} up`}>
+            <ArrowUp aria-hidden="true" className="w-4 h-4" />
+          </button>
+          <button type="button" disabled={off || index === count - 1} onClick={() => onMove(1)} className="c-btn c-btn-sm c-btn-s" aria-label={`Move ${name} down`}>
+            <ArrowDown aria-hidden="true" className="w-4 h-4" />
+          </button>
+        </>
+      ) : null}
+      <button type="button" disabled={off} onClick={onRemove} className="c-btn c-btn-sm c-btn-s" aria-label={`Remove ${name}`}>
+        <Trash2 aria-hidden="true" className="w-4 h-4" /> Remove
+      </button>
+    </div>
+  );
+}
+
+/** Why choose us (Q9-b): up to four highlights, each a short title and one line. */
+export function HighlightControls({ g, off, ideas = [] }) {
+  const { draft, problems } = g;
+  const full = draft.highlights.length >= GYM_PAGE_MAX_HIGHLIGHTS;
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="c-field">
+        <span className="c-label">Your highlights</span>
+        <span className="c-hint">
+          {draft.highlights.length} of {GYM_PAGE_MAX_HIGHLIGHTS}. Each shows on your website with its title in bold.
+        </span>
+        {draft.highlights.length > 0 ? (
+          <ol className="flex flex-col gap-4 pt-1" aria-label="Your highlights">
+            {draft.highlights.map((h, i) => {
+              const name = `highlight ${i + 1}`;
+              const problem = problems[`highlight-${i}`];
+              return (
+                <li key={i} className="c-wb-item flex flex-col gap-2">
+                  <label className="c-field">
+                    <span className="c-s15 c-w5 c-t1">Title</span>
+                    <input
+                      aria-label={`Title of ${name}`}
+                      value={h.title}
+                      maxLength={GYM_PAGE_HIGHLIGHT_TITLE_CHARS}
+                      disabled={off}
+                      onChange={(e) => g.edit(editHighlight(draft, i, 'title', e.target.value))}
+                      placeholder="Strength equipment"
+                      aria-invalid={problem !== undefined}
+                      aria-describedby={problem !== undefined ? `highlight-${i}-problem` : undefined}
+                      className="c-input"
+                    />
+                  </label>
+                  <label className="c-field">
+                    <span className="c-s15 c-w5 c-t1">Line under it (optional)</span>
+                    <input
+                      aria-label={`Line under ${name}`}
+                      value={h.line}
+                      maxLength={GYM_PAGE_HIGHLIGHT_LINE_CHARS}
+                      disabled={off}
+                      onChange={(e) => g.edit(editHighlight(draft, i, 'line', e.target.value))}
+                      placeholder="Free weights, racks and resistance machines"
+                      className="c-input"
+                    />
+                  </label>
+                  <Problem id={`highlight-${i}-problem`} text={problem} />
+                  <ItemButtons
+                    index={i}
+                    count={draft.highlights.length}
+                    name={name}
+                    off={off}
+                    onMove={(by) => g.edit(moveItem(draft, 'highlights', i, by))}
+                    onRemove={() => g.edit(removeHighlight(draft, i))}
+                  />
+                </li>
+              );
+            })}
+          </ol>
+        ) : null}
+        <div className="flex flex-wrap items-center gap-3 pt-1">
+          <button type="button" disabled={off || full} onClick={() => g.edit(addHighlight(draft))} className="c-btn c-btn-sm c-btn-s">
+            <Plus aria-hidden="true" className="w-4 h-4" /> Add a highlight
+          </button>
+          {full ? <span className="c-hint">Your website shows up to {GYM_PAGE_MAX_HIGHLIGHTS}. Remove one to add another.</span> : null}
+        </div>
+      </div>
+      <AddIdeas
+        ideas={ideas}
+        label="Ideas to add"
+        has={(idea) => hasHighlight(draft, idea)}
+        full={full}
+        disabled={off}
+        words={(idea) => [idea.title, idea.line]}
+        onAdd={(idea) => g.edit(addHighlight(draft, idea))}
+      />
+    </div>
+  );
+}
+
+/** The special offer (Q9-b): a title, a line and its last day. Words only: prices and Join stay as they are. */
+export function OfferControls({ g, off }) {
+  const { draft, problems, today } = g;
+  const offer = draft.offer;
+  if (offer === null) {
+    return (
+      <div className="c-field">
+        <span className="c-label">Special offer</span>
+        <span className="c-hint">For example, no joining fee until the end of the month. It shows at the top of your website until its last day.</span>
+        <button type="button" disabled={off} onClick={() => g.edit(startOffer(draft, today))} className="c-btn c-btn-sm c-btn-s self-start">
+          <Plus aria-hidden="true" className="w-4 h-4" /> Add an offer
+        </button>
+      </div>
+    );
+  }
+  const ended = offerEnded(offer, today);
+  return (
+    <div className="flex flex-col gap-4">
+      <label className="c-field">
+        <span className="c-label">Title</span>
+        <input
+          aria-label="Title of the offer"
+          value={offer.title}
+          maxLength={GYM_PAGE_OFFER_TITLE_CHARS}
+          disabled={off}
+          onChange={(e) => g.edit(editOffer(draft, 'title', e.target.value))}
+          placeholder="No joining fee this month"
+          aria-invalid={problems.offer !== undefined}
+          aria-describedby={problems.offer !== undefined ? 'offer-problem' : undefined}
+          className="c-input"
+        />
+      </label>
+      <label className="c-field">
+        <span className="c-label">More about it (optional)</span>
+        <input
+          aria-label="More about the offer"
+          value={offer.line}
+          maxLength={GYM_PAGE_OFFER_LINE_CHARS}
+          disabled={off}
+          onChange={(e) => g.edit(editOffer(draft, 'line', e.target.value))}
+          placeholder="Join before the end of the month and pay no joining fee."
+          className="c-input"
+        />
+      </label>
+      <Problem id="offer-problem" text={problems.offer} />
+      <div className="c-field">
+        <span className="c-label">Last day of the offer</span>
+        <DatePick
+          label="Last day of the offer"
+          value={offer.ends}
+          min={today}
+          max={dayAfter(today, GYM_PAGE_OFFER_MAX_DAYS)}
+          today={today}
+          onChange={(ends) => g.edit(editOffer(draft, 'ends', ends))}
+          disabled={off}
+          newLook
+        />
+        <span className="c-hint">Visitors see it until the end of this day, then it comes off your website by itself.</span>
+        <Problem id="offer-ends-problem" text={problems['offer-ends']} />
+        {ended && problems['offer-ends'] === undefined ? (
+          <span className="c-err" role="status">
+            This offer ended on {closureDateLabel(offer.ends)}. Visitors no longer see it. Pick a new last day or remove it.
+          </span>
+        ) : null}
+      </div>
+      <p className="c-s14 c-t2">Your prices stay as they are. Give the offer when people join at the front desk.</p>
+      <button type="button" disabled={off} onClick={() => g.edit(removeOffer(draft))} className="c-btn c-btn-sm c-btn-s self-start">
+        <Trash2 aria-hidden="true" className="w-4 h-4" /> Remove the offer
+      </button>
+    </div>
+  );
+}
+
+/** Questions and answers (Q9-b): up to eight, in the order visitors read them. */
+export function QuestionControls({ g, off, ideas = [] }) {
+  const { draft, problems } = g;
+  const full = draft.questions.length >= GYM_PAGE_MAX_QUESTIONS;
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="c-field">
+        <span className="c-label">Your questions and answers</span>
+        <span className="c-hint">
+          {draft.questions.length} of {GYM_PAGE_MAX_QUESTIONS}. Visitors press a question to read its answer.
+        </span>
+        {draft.questions.length > 0 ? (
+          <ol className="flex flex-col gap-4 pt-1" aria-label="Your questions and answers">
+            {draft.questions.map((q, i) => {
+              const name = `question ${i + 1}`;
+              const problem = problems[`question-${i}`];
+              return (
+                <li key={i} className="c-wb-item flex flex-col gap-2">
+                  <label className="c-field">
+                    <span className="c-s15 c-w5 c-t1">Question</span>
+                    <input
+                      aria-label={`Question ${i + 1}`}
+                      value={q.question}
+                      maxLength={GYM_PAGE_QUESTION_CHARS}
+                      disabled={off}
+                      onChange={(e) => g.edit(editQuestion(draft, i, 'question', e.target.value))}
+                      placeholder="Can I visit before joining?"
+                      aria-invalid={problem !== undefined}
+                      aria-describedby={problem !== undefined ? `question-${i}-problem` : undefined}
+                      className="c-input"
+                    />
+                  </label>
+                  <label className="c-field">
+                    <span className="c-s15 c-w5 c-t1">Answer</span>
+                    <textarea
+                      aria-label={`Answer to question ${i + 1}`}
+                      rows={3}
+                      value={q.answer}
+                      maxLength={GYM_PAGE_ANSWER_CHARS}
+                      disabled={off}
+                      onChange={(e) => g.edit(editQuestion(draft, i, 'answer', e.target.value))}
+                      aria-invalid={problem !== undefined}
+                      aria-describedby={problem !== undefined ? `question-${i}-problem` : undefined}
+                      className="c-area"
+                    />
+                  </label>
+                  <Problem id={`question-${i}-problem`} text={problem} />
+                  <ItemButtons
+                    index={i}
+                    count={draft.questions.length}
+                    name={name}
+                    off={off}
+                    onMove={(by) => g.edit(moveItem(draft, 'questions', i, by))}
+                    onRemove={() => g.edit(removeQuestion(draft, i))}
+                  />
+                </li>
+              );
+            })}
+          </ol>
+        ) : null}
+        <div className="flex flex-wrap items-center gap-3 pt-1">
+          <button type="button" disabled={off || full} onClick={() => g.edit(addQuestion(draft))} className="c-btn c-btn-sm c-btn-s">
+            <Plus aria-hidden="true" className="w-4 h-4" /> Add a question
+          </button>
+          {full ? <span className="c-hint">Your website shows up to {GYM_PAGE_MAX_QUESTIONS}. Remove one to add another.</span> : null}
+        </div>
+      </div>
+      <AddIdeas
+        ideas={ideas}
+        label="Questions people often ask"
+        has={(idea) => hasQuestion(draft, idea)}
+        full={full}
+        disabled={off}
+        words={(idea) => [idea.question, idea.answer]}
+        onAdd={(idea) => g.edit(addQuestion(draft, idea))}
+      />
     </div>
   );
 }
