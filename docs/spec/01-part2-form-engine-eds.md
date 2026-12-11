@@ -3213,7 +3213,7 @@ hips the picture gives), no longer the hips' height: facing the feet the picture
 half a second at the top of a thrust (the reference, played slower, lost a thrust), and from in front and above for more
 than a second (the barbell man, reported until now), where the hips' angle breaks off for 0.1 s at most. A thrust counts
 when the hips open 35 degrees from the seated start and past 147; "back on the bench" is set from the research file's level
-trunk, 40 from upright (not fitted: from the front a level trunk reads 57.6 at the least on the picture, and fitted with the
+trunk, 40 from upright (49 since 54m-i, "As built, the curls"; not fitted: from the front a level trunk reads 57.6 at the least on the picture, and fitted with the
 reference left out it is 62 and refuses her). Of other movements' reps that reach the thrust's depth and hips open, the
 furthest reads 34.5 (Kd standing up from a chair, the phone on the floor), and the least any moves its shoulders is 0.288,
 past "shoulders stay" (0.21; a counted thrust 0.164 at the most): both rooms are held by a test. The reference ends two pictures early: at 8.27 s her video jumps to another take for two
@@ -3911,6 +3911,12 @@ Dumbbell Hammer Preacher Curl2 (three quarters) and Cable Preacher Curl2 (from t
   times as slowly, shaken, moved by the chip's gap or passed in front of, count 1 to 4 on seven other videos: the hands on a barbell
   behind the neck (a barbell lunge) or across the back (a back squat), an arm swung while he turns round, gets up from a chair or sits
   up on the floor or a bed (Kd's floor videos). A tighter time than half a second would lose his quickest curl played faster (0.8 s).
+- **The hip thrust, moved by a curl video:** Kd's close cable preacher curl (Cable Preacher Curl1), its legs out of the picture,
+  reaches the hip thrust's depth and hips open, moves its shoulders 0.189 (under "shoulders stay", 0.21) and, at 15 pictures a
+  second, reads 41.0 on "back on the bench" (40 until then): every line held, it was told "Keep your whole body in view." only
+  because the legs left the picture. "Back on the bench" is now 49, half way between it and the hip thrust's own least under every
+  held replay (57.0), 8 from each; the three hip thrust camera files are raised to version 2. As filmed it reads 21.1, refused by
+  that line alone.
 
 ### 12.6 The coach's voice (added to §11.8)
 
