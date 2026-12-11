@@ -945,7 +945,7 @@ export function SectionControls({ g, off, mayChange, id, onRemoved = null }) {
       <label className="c-field">
         <span className="c-label">What it says</span>
         <textarea
-          aria-label={`What ${named} says`}
+          aria-label={`What it says about ${named}`}
           rows={5}
           maxLength={GYM_PAGE_SECTION_WORDS_CHARS}
           value={one.words}
@@ -960,7 +960,7 @@ export function SectionControls({ g, off, mayChange, id, onRemoved = null }) {
       </label>
       <PhotoControls g={g} off={off} mayChange={mayChange} place={id} title={one.title} />
       {mayChange ? (
-        <button type="button" disabled={off} onClick={() => setAsking(true)} className="c-btn c-btn-s c-btn-sm c-btn-w self-start max-w-full">
+        <button type="button" disabled={off} onClick={() => setAsking(true)} className="c-btn c-btn-s c-btn-sm c-btn-wrap self-start">
           <Trash2 aria-hidden="true" className="w-4 h-4" /> Remove {named}
         </button>
       ) : null}

@@ -579,7 +579,7 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     expect(screen.getByRole('button', { name: 'Next' }).disabled).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Kids classes' }));
     expect(screen.getByRole('button', { name: 'Kids classes' }).getAttribute('aria-pressed')).toBe('true');
-    fireEvent.change(screen.getByLabelText('What Kids classes says'), { target: { value: 'Saturdays, ages 6 to 12.' } });
+    fireEvent.change(screen.getByLabelText('What it says about Kids classes'), { target: { value: 'Saturdays, ages 6 to 12.' } });
     pickIn('Choose photos for Kids classes', 'kids.jpg');
     await waitFor(() => expect(within(frame()).getByRole('img', { name: 'Kids classes, photo 1 of 1' })).toBeTruthy());
     expect(within(frame()).getByRole('heading', { level: 2, name: 'Kids classes' })).toBeTruthy();
@@ -932,7 +932,7 @@ describe('sections of the business’s own (Q10)', () => {
     press('Open New section');
     const again = screen.getByRole('group', { name: 'Change new section' });
     fireEvent.change(within(again).getByLabelText('Title of the new section'), { target: { value: '  Personal   training ' } });
-    fireEvent.change(within(again).getByLabelText('What Personal training says'), { target: { value: 'One to one.\n\n\n\nBook at the desk.' } });
+    fireEvent.change(within(again).getByLabelText('What it says about Personal training'), { target: { value: 'One to one.\n\n\n\nBook at the desk.' } });
     expect(within(frame()).getByRole('heading', { level: 2, name: 'Personal training' })).toBeTruthy();
     fireEvent.click(within(again).getByRole('button', { name: 'Done' }));
     // Ladies hours shown again: it goes where Add section stands too.

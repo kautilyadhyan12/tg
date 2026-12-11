@@ -157,6 +157,7 @@ function Website({ org }) {
 
   const shellRef = useRef(null);
   const viewRef = useRef(null);
+  const panelRef = useRef(null);
   useWholeWindow(shellRef);
 
   // Leaving with changes not saved asks first, in the middle of the window.
@@ -206,6 +207,8 @@ function Website({ org }) {
     const partEl = (name) => (name === null || name === 'top' ? null : view.querySelector(`[data-part="${name}"]`));
     const below = (el, scroller) => el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
     if (getComputedStyle(view).overflowY !== 'visible') {
+      // A box opened starts at its top, wherever the panel was scrolled to (Add a section sits low in it; Q10).
+      if (stage === 'site' && part !== null && part !== was) panelRef.current?.scrollTo?.({ top: 0 });
       if (lit === null) return;
       const target = partEl(lit);
       view.scrollTo?.({ top: target === null ? 0 : Math.max(0, below(target, view) - 16), behavior: 'smooth' });
@@ -556,7 +559,9 @@ function Website({ org }) {
       </header>
       <div className="c-wb-body">
         <aside className="c-wb-panel" aria-label="Build your website">
-          <div className="c-wb-scroll">{panel}</div>
+          <div ref={panelRef} className="c-wb-scroll">
+            {panel}
+          </div>
         </aside>
         <div ref={viewRef} className="c-wb-view">
           {shown !== null ? (

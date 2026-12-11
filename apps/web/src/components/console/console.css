@@ -1461,6 +1461,8 @@
    narrowest folding phone and with the largest text, never past the box. */
 .c-btn-w { height: auto; min-height: 44px; padding-top: 8px; padding-bottom: 8px; white-space: normal; text-align: center; }
 .c-btn-lg.c-btn-w { min-height: 48px; }
+/* A button sized to its words that wraps them rather than run past a narrow screen (a section's long title; Q10). */
+.c-btn-wrap { height: auto; min-height: 32px; max-width: 100%; padding-top: 6px; padding-bottom: 6px; white-space: normal; text-align: left; }
 /* Change size, a size chosen: what it costs and its Confirm and Back, together in the pinned foot. */
 .c-plan-foot { flex: 1 1 100%; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 /* A box in the middle with nothing to put at its foot (a list of sizes before one is chosen). */
