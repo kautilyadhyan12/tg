@@ -633,8 +633,9 @@ Redis number and ports; the two lists are in ROADMAP Stage 2's header.
 
 **Since 2026-10-12 (RULINGS that day; ROADMAP Stage 2's header and Stage 5).** The gym's
 web part was built on a borrowed laptop in three web folders (A, B, C) until 2026-10-16,
-then in web folders 1 and 2 on Kd's own laptop, and since 2026-10-26 in ONE web folder on
-a second laptop (ROADMAP Stage 2's header; its own `FOLDER.md`). Kd's
+then in web folders 1 and 2 on Kd's own laptop, from 2026-10-26 in ONE web folder on a
+second laptop, and since 2026-12-12 in two there, the web folder and the second web folder,
+whose heavy steps take turns (ROADMAP Stage 2's header; each its own `FOLDER.md`). Kd's
 own laptop builds the phone app and the exercises in FOUR folders, two running at a time
 (Kd, 2026-11-08), each in its own PowerShell window, not VS Code, all
 checkouts of the one repository:
