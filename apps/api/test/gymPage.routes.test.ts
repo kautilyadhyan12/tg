@@ -316,10 +316,13 @@ d("a gym's own page and its enquiry form (real Postgres)", () => {
         "questions",
         "reach",
         "robotCheckKey",
+        "sections",
       ]);
       // Nothing of the business's own words until it writes them (Q9-b).
       expect(page.highlights).toEqual([]);
       expect(page.offer).toBeNull();
+      // Nor any section of its own (Q10).
+      expect(page.sections).toEqual([]);
       expect(page.questions).toEqual([]);
       // Nothing of how to reach the business until it ticks it, and no links until it adds them (Q9-a).
       expect(page.reach).toEqual({ address: null, phone: null, whatsapp: null, email: null });
@@ -670,6 +673,7 @@ d("a gym's own page and its enquiry form (real Postgres)", () => {
         highlights: [],
         offer: null,
         questions: [],
+        sections: [],
       });
 
       const saved = await put(pageUrl(gym.org.id), { ...PAGE_ON, about: "  Open late.  " }, owner.cookies);

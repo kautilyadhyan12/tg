@@ -7,7 +7,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { GYM_PAGE_COLOURS, GYM_PAGE_LOOKS } from '@app/shared';
-import { COLOUR_CHOICES, LOOK_CHOICES, PAGE_COLOURS, PAGE_LOOKS, contrast, fieldEdges, lookOf, pageColours, robotCheckTheme, wordPairs } from './gymPageLooks';
+import { GYM_PAGE_PART_WORDS, JOIN_WORDS } from '@app/shared';
+import { COLOUR_CHOICES, LOOK_CHOICES, PAGE_COLOURS, PAGE_LOOKS, contrast, fieldEdges, lookOf, menuFit, pageColours, pageParts, robotCheckTheme, wordPairs } from './gymPageLooks';
 
 describe('the worst thing: words a visitor cannot read', () => {
   it('every word on the page is 7 to 1 or more on what it sits on, in every look and every colour', () => {
@@ -97,5 +98,35 @@ describe('no photo is cut or boxed (Kd, 2026-12-10, at the click-through: "it sh
     for (const at of ['.pg-photo-main', '.pg-pics button']) expect(rules.find(([one]) => one === at)?.[1], at).toMatch(/width: fit-content|max-width: 100%/);
     expect(rules.filter(([at, body]) => /pg-photo-main|pg-pics/.test(at) && /background:(?!\s*none)/.test(body)).map(([at]) => at)).toEqual([]);
     expect(rules.filter(([at, body]) => /pg-hero-text/.test(at) && /margin:\s*-/.test(body)).map(([at]) => at)).toEqual([]);
+  });
+});
+
+describe('the menu’s room for its names (Q10)', () => {
+  // The menu's names as the page says them: the named parts, Memberships as Join's heading, and Get in touch.
+  const NAMED = [...Object.entries(GYM_PAGE_PART_WORDS).map(([part, words]) => (part === 'memberships' ? JOIN_WORDS.heading : words)), 'Get in touch'];
+
+  it('every set of the named parts fits as before sections: up to five from 1,000 px, six or seven from 1,240 px', () => {
+    expect(NAMED).toHaveLength(7);
+    for (let mask = 0; mask < 1 << NAMED.length; mask++) {
+      const names = NAMED.filter((_, i) => mask & (1 << i));
+      expect(menuFit(names), names.join(', ')).toBe(names.length <= 5 ? 'wide' : 'wider');
+    }
+  });
+
+  it('a section’s own title counts by its length: a short one like a named part, a long one leaves the names out', () => {
+    expect(menuFit(['About us', 'Kids classes', 'Facilities', 'Get in touch'])).toBe('wide');
+    expect(menuFit(['About us', 'Saturday morning gymnastics for children', 'Facilities'])).toBe('wide');
+    expect(menuFit(['About us', 'Saturday morning gymnastics for children', 'Facilities', 'Get in touch'])).toBe('wider');
+    expect(menuFit(['About us', 'Saturday morning gymnastics for children', 'Women-only hours every weekday morning'])).toBe('none');
+    // Six sections of the most a title holds, alone: never on one line.
+    expect(menuFit(Array.from({ length: 6 }, () => 'x'.repeat(40)))).toBe('none');
+    expect(menuFit([])).toBe('wide');
+  });
+
+  it('the parts are the named ones and the business’s own sections the page has, each once', () => {
+    const KIDS = '11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const GONE = '22222222-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    expect(pageParts({ parts: ['about', KIDS, GONE, 'kids', KIDS, 'hours'], sections: [{ id: KIDS, title: 'Kids classes', words: '' }] })).toEqual(['about', KIDS, 'hours']);
+    expect(pageParts({ parts: [KIDS] })).toEqual([]);
   });
 });

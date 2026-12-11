@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Check, ChevronDown, Clock, Loader2, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
+import { ArrowRight, ArrowUp, Check, ChevronDown, Clock, Loader2, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import {
   ENQUIRY_SOURCE_WORDS,
   ENQUIRY_WORDS,
@@ -15,7 +15,7 @@ import {
 } from '@app/shared';
 import { orgService, errorCode, errorStatus, errorText, gymLogoUrl, gymPhotoUrl } from '../api/orgsApi';
 import { EMPTY_ENQUIRY, PUBLIC_PAGE_INK, dayWords, enquiryBody, enquiryProblem, facilityLines, hoursView, offerEndsWords, pageLinkList } from './gymPublicView';
-import { lookOf, pageColours, pageParts, robotCheckTheme } from './gymPageLooks';
+import { lookOf, menuFit, pageColours, pageParts, robotCheckTheme } from './gymPageLooks';
 import { useRobotCheck } from './useRobotCheck';
 import PhotoViewer from '../components/common/PhotoViewer';
 import './gymPage.css';
@@ -71,7 +71,8 @@ function Field({ label, hint, children, htmlFor }) {
  *  `send` posts to that link and "How did you hear about us?" is not asked. `page` gives
  *  the business's name and the robot check's key. Under a membership's Join (Q1) it asks no
  *  message, and `doneText` is what it says once sent. `idPrefix` keeps two forms on one page apart.
- *  `preview`: in Your page's preview (Q3), where the form is checked as visitors' is and nothing is sent. */
+ *  `preview`: in Your page's preview (Q3), where the form is checked as visitors' is and nothing is sent. `wide`: in the
+ *  website's Get in touch, its short fields two to a row and a shorter message box (Q10). */
 export function EnquiryForm({
   page,
   send: post,
@@ -83,6 +84,7 @@ export function EnquiryForm({
   idPrefix = 'enq',
   onSent = () => undefined,
   preview = false,
+  wide = false,
 }) {
   const [form, setForm] = useState(EMPTY_ENQUIRY);
   const [problem, setProblem] = useState(null);
@@ -96,13 +98,14 @@ export function EnquiryForm({
     doneRef.current.scrollIntoView?.({ block: 'center' });
     doneRef.current.focus?.({ preventScroll: true });
   }, [sentTo]);
+  // As at sign-in: most people pass the robot check without a tap, and its box shows only for those who must.
   const {
     boxRef,
     token: robotToken,
     failed: robotFailed,
     blocked: robotBlocked,
     reset: resetRobot,
-  } = useRobotCheck(preview ? null : page.robotCheckKey, { theme: robotCheckTheme(lookOf(page).look) });
+  } = useRobotCheck(preview ? null : page.robotCheckKey, { appearance: 'interaction-only', theme: robotCheckTheme(lookOf(page).look) });
   const set = (key) => (e) => {
     const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     setForm((f) => ({ ...f, [key]: value }));
@@ -163,51 +166,74 @@ export function EnquiryForm({
   }
 
   const noEmail = form.email.trim() === '';
+  const nameField = (
+    <Field label="Name" htmlFor={`${idPrefix}-name`}>
+      <input id={`${idPrefix}-name`} autoComplete="name" maxLength={120} value={form.fullName} onChange={set('fullName')} className={inputClass} style={inputStyle} />
+    </Field>
+  );
+  const emailField = (
+    <Field label={requireEmail ? 'Email *' : 'Email'} htmlFor={`${idPrefix}-email`}>
+      <input
+        id={`${idPrefix}-email`}
+        type="email"
+        aria-required={requireEmail || undefined}
+        autoComplete="email"
+        maxLength={254}
+        value={form.email}
+        onChange={set('email')}
+        className={inputClass}
+        style={inputStyle}
+      />
+    </Field>
+  );
+  const phoneField = (
+    <Field label={requireEmail ? 'Phone (optional)' : 'Phone'} htmlFor={`${idPrefix}-phone`}>
+      <input id={`${idPrefix}-phone`} type="tel" autoComplete="tel" maxLength={40} value={form.phone} onChange={set('phone')} className={inputClass} style={inputStyle} />
+    </Field>
+  );
+  const sourceField = askSource ? (
+    <Field label="How did you hear about us?" htmlFor={`${idPrefix}-source`}>
+      <select id={`${idPrefix}-source`} value={form.source} onChange={set('source')} className={inputClass} style={inputStyle}>
+        <option value="">Choose one (optional)</option>
+        {LEAD_SOURCES.map((source) => (
+          <option key={source} value={source}>
+            {ENQUIRY_SOURCE_WORDS[source]}
+          </option>
+        ))}
+      </select>
+    </Field>
+  ) : null;
   return (
     <form onSubmit={send} noValidate className="flex flex-col gap-4">
-      <Field label="Name" htmlFor={`${idPrefix}-name`}>
-        <input id={`${idPrefix}-name`} autoComplete="name" maxLength={120} value={form.fullName} onChange={set('fullName')} className={inputClass} style={inputStyle} />
-      </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={requireEmail ? 'Email *' : 'Email'} htmlFor={`${idPrefix}-email`}>
-          <input
-            id={`${idPrefix}-email`}
-            type="email"
-            aria-required={requireEmail || undefined}
-            autoComplete="email"
-            maxLength={254}
-            value={form.email}
-            onChange={set('email')}
-            className={inputClass}
-            style={inputStyle}
-          />
-        </Field>
-        <Field label={requireEmail ? 'Phone (optional)' : 'Phone'} htmlFor={`${idPrefix}-phone`}>
-          <input id={`${idPrefix}-phone`} type="tel" autoComplete="tel" maxLength={40} value={form.phone} onChange={set('phone')} className={inputClass} style={inputStyle} />
-        </Field>
-      </div>
+      {/* On the website's Get in touch the four short fields sit two to a row where there is room, so the part is no taller
+          than it need be (Kd, 2026-12-11: "now it is way too much big"); elsewhere the name has a row of its own. */}
+      {wide ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {nameField}
+          {emailField}
+          {phoneField}
+          {sourceField}
+        </div>
+      ) : (
+        <>
+          {nameField}
+          <div className="grid gap-4 sm:grid-cols-2">
+            {emailField}
+            {phoneField}
+          </div>
+        </>
+      )}
       {requireEmail ? null : (
         <p className="text-[14px] -mt-2" style={{ color: V.muted }}>
           An email address or a phone number, so they can reach you.
         </p>
       )}
-      {askSource ? (
-        <Field label="How did you hear about us?" htmlFor={`${idPrefix}-source`}>
-          <select id={`${idPrefix}-source`} value={form.source} onChange={set('source')} className={inputClass} style={inputStyle}>
-            <option value="">Choose one (optional)</option>
-            {LEAD_SOURCES.map((source) => (
-              <option key={source} value={source}>
-                {ENQUIRY_SOURCE_WORDS[source]}
-              </option>
-            ))}
-          </select>
-        </Field>
-      ) : null}
+      {wide ? null : sourceField}
       {askMessage ? (
         <Field label="Message (optional)" htmlFor={`${idPrefix}-message`}>
           <textarea
             id={`${idPrefix}-message`}
-            rows={4}
+            rows={wide ? 3 : 4}
             maxLength={GYM_ENQUIRY_MAX_MESSAGE_CHARS}
             value={form.message}
             onChange={set('message')}
@@ -372,7 +398,10 @@ const EMPTY_PART = {
   facilities: 'No facilities ticked. Visitors don’t see this part until you tick one or add a photo.',
   faq: 'No questions yet. Visitors don’t see this part until you add one.',
   hours: 'There are no opening hours to show here.',
+  section: 'Nothing written yet. Visitors don’t see this section until you write something or add a photo.',
 };
+/** A section of the business's own with no title yet, in Your website only: Save waits for one. */
+const UNTITLED_SECTION = 'Your section';
 
 
 /** Your website's place for the offer while visitors see none: no offer, one with no title yet, or one that has ended. */
@@ -437,10 +466,11 @@ function Out({ href, preview, external = false, className, label = undefined, ch
   );
 }
 
-/** The address, phone, WhatsApp and email the business ticked, each one press away, and its links. */
-function ReachLines({ page, preview }) {
+/** The address, phone, WhatsApp and email the business ticked, each with where a press takes the visitor: one list, read by
+ *  Get in touch and by the foot of the page, so the two never differ. */
+function reachList(page) {
   const reach = page.reach ?? {};
-  const lines = [
+  return [
     reach.address
       ? { key: 'address', Icon: MapPin, text: reach.address, act: 'Directions', label: `Get directions to ${reach.address}`, href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(reach.address)}`, external: true }
       : null,
@@ -448,6 +478,24 @@ function ReachLines({ page, preview }) {
     reach.whatsapp ? { key: 'whatsapp', Icon: MessageCircle, text: 'WhatsApp', act: 'Chat', label: 'Chat on WhatsApp', href: `https://wa.me/${reach.whatsapp}`, external: true } : null,
     reach.email ? { key: 'email', Icon: Mail, text: reach.email, act: 'Email', label: `Email ${reach.email}`, href: `mailto:${reach.email}` } : null,
   ].filter((line) => line !== null);
+}
+
+/** An email address that may break after its @ where the line is short, rather than in the middle of a word. */
+function Breakable({ text }) {
+  const at = text.indexOf('@');
+  if (at < 0) return text;
+  return (
+    <>
+      {text.slice(0, at + 1)}
+      <wbr />
+      {text.slice(at + 1)}
+    </>
+  );
+}
+
+/** The address, phone, WhatsApp and email the business ticked, each one press away, and its links. */
+function ReachLines({ page, preview }) {
+  const lines = reachList(page);
   const links = pageLinkList(page);
   if (lines.length === 0 && links.length === 0) return null;
   return (
@@ -458,7 +506,9 @@ function ReachLines({ page, preview }) {
             <li key={key}>
               <Out href={href} preview={preview} external={external} className="pg-reach-line" label={label}>
                 <Icon aria-hidden="true" className="pg-ic" />
-                <span className="pg-reach-text">{text}</span>
+                <span className="pg-reach-text">
+                  <Breakable text={text} />
+                </span>
                 <span className="pg-reach-act" aria-hidden="true">
                   {act}
                 </span>
@@ -496,6 +546,9 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
   const placed = (place) => photos.filter((photo) => photo.place === place);
   const highlights = shows.includes('highlights') ? (page.highlights ?? []) : [];
   const questions = shows.includes('faq') ? (page.questions ?? []) : [];
+  // The business's own sections (Q10), by id: each a part of the page with its title, words and photos.
+  const own = new Map((page.sections ?? []).filter((one) => shows.includes(one.id)).map((one) => [one.id, one]));
+  const titleOf = (part) => (own.has(part) ? own.get(part).title || UNTITLED_SECTION : PART_TITLES[part]);
   const has = {
     about: hasAbout || placed('about').length > 0,
     highlights: highlights.length > 0,
@@ -503,13 +556,14 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
     facilities: facilities.length > 0 || placed('facilities').length > 0,
     faq: questions.length > 0,
     hours: hasWeek,
+    ...Object.fromEntries([...own.values()].map((one) => [one.id, one.words !== '' || placed(one.id).length > 0])),
   };
   /** A part's own photos, one to three across. */
   const pictures = (place) => {
     const list = placed(place);
     if (list.length === 0) return null;
     return (
-      <ul className="pg-pics" data-count={list.length} aria-label={`${GYM_PAGE_PHOTO_PLACE_WORDS[place]} photos`}>
+      <ul className="pg-pics" data-count={list.length} aria-label={`${GYM_PAGE_PHOTO_PLACE_WORDS[place] ?? titleOf(place)} photos`}>
         {list.map((photo) => (
           <li key={photo.key}>
             <button type="button" onClick={() => setViewing(viewable.indexOf(photo))} aria-label={`Open ${photo.alt} full size`}>
@@ -528,13 +582,14 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
   const menu = [
     ...shows
       .filter((part) => has[part])
-      .map((part) => [`pg-${part}`, PART_TITLES[part]]),
+      .map((part) => [`pg-${part}`, titleOf(part)]),
     ...(offer !== null ? [['pg-contact', 'Get in touch']] : []),
   ];
+  const fit = menuFit(menu.map(([, words]) => words));
   const empty = (part) => (
     <section id={`pg-${part}`} className="pg-sec">
-      <h2 className="pg-h2">{PART_TITLES[part]}</h2>
-      <p className="pg-text">{EMPTY_PART[part]}</p>
+      <h2 className="pg-h2">{titleOf(part)}</h2>
+      <p className="pg-text">{EMPTY_PART[own.has(part) ? 'section' : part]}</p>
     </section>
   );
   const sections = {
@@ -594,6 +649,18 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
         {pictures('facilities')}
       </section>
     ) : null,
+    ...Object.fromEntries(
+      [...own.values()].map((one) => [
+        one.id,
+        has[one.id] ? (
+          <section id={`pg-${one.id}`} className="pg-sec pg-own">
+            <h2 className="pg-h2">{titleOf(one.id)}</h2>
+            {one.words !== '' ? <p className="pg-text">{one.words}</p> : null}
+            {pictures(one.id)}
+          </section>
+        ) : null,
+      ]),
+    ),
     hours: hasWeek ? (
       <section id="pg-hours" className="pg-sec">
         <h2 className="pg-h2">Opening hours</h2>
@@ -609,18 +676,27 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
     ) : null,
   };
   const part = (name) => (editor === null ? sections[name] : editor.part(name, has[name] ? sections[name] : empty(name), !has[name]));
-  // The week's hours, when they are the last part, sit beside Get in touch.
-  const paired = drawn[drawn.length - 1] === 'hours';
+  // Get in touch as wide as every other part, as a business website's contact part is (Kd, 2026-12-11, at Q10's
+  // click-through: "get in touch box seems long out of context shape"): its heading and how to reach the business on the
+  // left, the form on the right; one under the other on a phone.
   const contactSection = (
-    <section id="pg-contact" className={paired ? 'pg-sec' : 'pg-sec pg-alone'}>
-      <h2 className="pg-h2">Get in touch</h2>
-      <ReachLines page={page} preview={preview} />
-      <EnquiryForm page={page} send={send} preview={preview} />
+    <section id="pg-contact" className="pg-sec pg-contact">
+      <div className="pg-contact-side">
+        <h2 className="pg-h2">Get in touch</h2>
+        <p className="pg-contact-line">Have a question? Send a message and {page.name} will get back to you.</p>
+        <ReachLines page={page} preview={preview} />
+      </div>
+      <div className="pg-contact-form">
+        <EnquiryForm page={page} send={send} preview={preview} wide />
+      </div>
     </section>
   );
   const contact = editor === null ? contactSection : editor.contact(contactSection);
-  const footLine = [page.city, hours?.headline].filter(Boolean).join(' · ');
   const footLinks = pageLinkList(page);
+  const footReach = reachList(page);
+  // The foot's quick links: the parts the page draws, then Get in touch, which every page has.
+  const quick = [...menu.filter(([to]) => to !== 'pg-contact'), ['pg-contact', 'Get in touch']];
+  const year = new Date().getFullYear();
   const top = (
     <header id="pg-top" className="pg-top">
       <div className={main !== undefined ? 'pg-hero pg-has-photo' : 'pg-hero'}>
@@ -690,7 +766,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
             <Jump to="pg-top" className="pg-nav-logo">
               {logoSrc !== null ? <img src={logoSrc} alt={`${page.name} logo`} className="object-contain" /> : <span className="pg-nav-name">{page.name}</span>}
             </Jump>
-            <div className="pg-nav-links" data-count={menu.length}>
+            <div className="pg-nav-links" data-count={menu.length} data-fit={fit}>
               {menu.map(([to, words]) => (
                 <Jump key={to} to={to}>
                   {words}
@@ -706,37 +782,75 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
         {editor === null ? top : editor.top(top)}
 
         <main className="pg-wrap">
-          {(paired ? drawn.slice(0, -1) : drawn).map((name) => (
+          {drawn.map((name) => (
             <Fragment key={name}>{part(name)}</Fragment>
           ))}
-          {paired ? (
-            <div className="pg-two">
-              {part('hours')}
-              {contact}
-            </div>
-          ) : (
-            contact
-          )}
+          {contact}
         </main>
 
+        {/* The foot of the page, as a business's own website has it (Kd, 2026-12-11, at Q10's click-through: "not looking
+            good not professional footer"): the business, the parts, how to reach it and where it is online, each a column
+            of its own where it has something, then the copyright and Back to top along the bottom. */}
         <footer className="pg-footer">
           <div className="pg-footer-in">
-            <p className="pg-footer-name">
-              <b>{page.name}</b>
-              {footLine !== '' ? <span>{footLine}</span> : null}
-            </p>
-            {footLinks.length > 0 ? (
-              <ul className="pg-footer-links" aria-label={`${page.name} online`}>
-                {footLinks.map(([link, href]) => (
-                  <li key={link}>
-                    <Out href={href} preview={preview} external>
-                      {GYM_PAGE_LINK_WORDS[link]}
-                    </Out>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            <Jump to="pg-top">Back to top</Jump>
+            <div className="pg-footer-cols" data-cols={2 + (footReach.length > 0 ? 1 : 0) + (footLinks.length > 0 ? 1 : 0)}>
+              <div className="pg-footer-col">
+                <p className="pg-footer-name">{page.name}</p>
+                {page.city ? <p className="pg-footer-text">{page.city}</p> : null}
+                {hours?.headline ? <p className="pg-footer-text">{hours.headline}</p> : null}
+              </div>
+              <nav className="pg-footer-col" aria-label={`${page.name} quick links`}>
+                <p className="pg-footer-h">Quick links</p>
+                <ul className="pg-footer-list pg-footer-two">
+                  {quick.map(([to, words]) => (
+                    <li key={to}>
+                      <Jump to={to} className="pg-footer-a">
+                        {words}
+                      </Jump>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+              {footReach.length > 0 ? (
+                <div className="pg-footer-col">
+                  <p className="pg-footer-h">Contact</p>
+                  <ul className="pg-footer-list" aria-label={`Contact ${page.name}`}>
+                    {footReach.map(({ key, Icon, text, label, href, external }) => (
+                      <li key={key}>
+                        <Out href={href} preview={preview} external={external} className="pg-footer-a" label={label}>
+                          <Icon aria-hidden="true" className="pg-ic" />
+                          <span className="pg-footer-wrap">
+                            <Breakable text={text} />
+                          </span>
+                        </Out>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {footLinks.length > 0 ? (
+                <div className="pg-footer-col">
+                  <p className="pg-footer-h">Find us online</p>
+                  <ul className="pg-footer-list" aria-label={`${page.name} online`}>
+                    {footLinks.map(([link, href]) => (
+                      <li key={link}>
+                        <Out href={href} preview={preview} external className="pg-footer-a">
+                          {GYM_PAGE_LINK_WORDS[link]}
+                        </Out>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </div>
+            <div className="pg-footer-base">
+              <p>
+                © {year} {page.name}
+              </p>
+              <Jump to="pg-top" className="pg-footer-a">
+                <ArrowUp aria-hidden="true" className="pg-ic" /> Back to top
+              </Jump>
+            </div>
           </div>
         </footer>
       </div>
@@ -845,7 +959,8 @@ export default function GymPublicPage() {
 
   const photos = page.photos.map((photo) => {
     const same = page.photos.filter((p) => p.place === photo.place);
-    const alt = photo.place === 'main' ? page.name : `${page.name}, ${GYM_PAGE_PHOTO_PLACE_WORDS[photo.place]} photo ${same.indexOf(photo) + 1} of ${same.length}`;
+    const where = GYM_PAGE_PHOTO_PLACE_WORDS[photo.place] ?? (page.sections ?? []).find((one) => one.id === photo.place)?.title ?? '';
+    const alt = photo.place === 'main' ? page.name : `${page.name}, ${where} photo ${same.indexOf(photo) + 1} of ${same.length}`;
     return { key: photo.id, place: photo.place, src: gymPhotoUrl({ slug, photoId: photo.id }), alt };
   });
   return <GymPageView page={page} photos={photos} logoSrc={page.logo ? gymLogoUrl({ slug, logoId: page.logo.id }) : null} send={send} />;

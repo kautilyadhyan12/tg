@@ -224,6 +224,19 @@ const IDEAS = {
   },
 };
 
+/** Titles for a section of the business's own (Q10; Kd, 2026-12-09: "some extra section like kids class"): the sections a
+ *  business of each kind's own website commonly has beside the ones every website here has. A title only, pressed to add an
+ *  empty section; the business writes its words. None for a clinic, as its list has none. */
+const SECTION_IDEAS = {
+  gym: ['Personal training', 'Group classes', 'Kids classes', 'Women-only hours', 'Corporate memberships'],
+  studio: ['Private sessions', 'Beginners’ course', 'Kids classes', 'Workshops', 'Corporate classes'],
+  crossfit_box: ['Beginners’ course', 'Kids classes', 'Open gym', 'Competitions', 'Personal coaching'],
+  yoga_studio: ['Beginners’ course', 'Private sessions', 'Workshops', 'Retreats', 'Kids yoga'],
+  pilates_studio: ['Private sessions', 'Reformer classes', 'Mat classes', 'Pregnancy and postnatal', 'Beginners’ course'],
+  personal_trainer: ['Online coaching', 'Small-group training', 'Outdoor sessions', 'Corporate wellness', 'Nutrition coaching'],
+  clinic: [],
+};
+
 /** One line filled in for this business: null when it needs a town the business has not given. */
 function filled(line, town, name) {
   const pick = typeof line === 'string' ? line : town !== '' ? line[0] : line[1];
@@ -243,5 +256,6 @@ export function pageSuggestions(gym) {
     about: fill(words.about),
     highlights: ideas.highlights.map(([title, line]) => ({ title, line })),
     questions: ideas.questions.map(([question, answer]) => ({ question, answer })),
+    sections: SECTION_IDEAS[gym?.orgType] ?? SECTION_IDEAS.gym,
   };
 }

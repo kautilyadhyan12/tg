@@ -1,8 +1,8 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { orgService, errorStatus, errorText, gymLogoUrl, gymPhotoUrl } from '../../api/orgsApi';
+import { orgService, errorCode, errorStatus, errorText, gymLogoUrl, gymPhotoUrl } from '../../api/orgsApi';
 import { pickProblem, preparePagePhoto } from './gymPagePhotos';
 import { logoProblem, prepareLogo, smallLogoLine } from './gymPageLogo';
-import { GYM_PAGE_PHOTO_PLACE_WORDS } from '@app/shared';
+import { GYM_PAGE_PHOTO_PLACE_WORDS, SECTION_WORDS } from '@app/shared';
 import { gymToday } from './hoursView';
 import {
   addPhotos,
@@ -17,6 +17,7 @@ import {
   pageDraft,
   pageRequest,
   photoPlan,
+  rebaseSections,
   photosChanged,
   draftProblems,
   unsentPhotos,
@@ -88,7 +89,7 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
    *  until Save. */
   const photos = draft.photos.map((photo) => {
     const same = draft.photos.filter((p) => p.place === photo.place);
-    const where = GYM_PAGE_PHOTO_PLACE_WORDS[photo.place] ?? '';
+    const where = GYM_PAGE_PHOTO_PLACE_WORDS[photo.place] ?? draft.sections.find((one) => one.id === photo.place)?.title ?? '';
     return {
       key: photo.key,
       place: photo.place,
@@ -139,7 +140,7 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
     const added = addPhotos(base, prepared, place);
     for (const unused of prepared.slice(prepared.length - added.left)) URL.revokeObjectURL?.(unused.preview);
     edit(added.draft);
-    setPhotoProblem(pickProblem({ unreadable, tooBig, left: added.left, place }));
+    setPhotoProblem(pickProblem({ unreadable, tooBig, left: added.left, place, section: draft.sections.find((one) => one.id === place)?.title ?? null }));
   };
 
   /** Save: the words, ticks, look and parts, then the photos removed, moved, added and ordered, then the logo. A photo
@@ -203,9 +204,12 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
         setPage(fresh);
         // A detail Settings refused stays as typed, under its box, to be put right.
         const contact = contactPatch(draft, fresh) === null ? pageDraft(fresh).contact : draft.contact;
-        setDraft({ ...kept, contact, photos: [...pageDraft(fresh).photos, ...unsent], logo: keptLogo(draft, fresh) });
+        // The sections merged with any change made in another window, so pressing Save again does only what this one did.
+        setDraft(rebaseSections({ ...kept, contact, photos: [...pageDraft(fresh).photos, ...unsent], logo: keptLogo(draft, fresh) }, page, fresh));
       } catch {
-        // The page could not be read again: the draft stays as it was, and Save tries all of it.
+        // The page could not be read again: the draft stays as it was, and Save tries all of it. A refusal over the sections
+        // cannot say they now show the other window's changes: it says how to see them.
+        if (errorCode(err) === 'sections_changed') setError(SECTION_WORDS.changed_unread);
       }
     } finally {
       setBusy(false);

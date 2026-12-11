@@ -579,7 +579,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - Q8. [ ] **UPI in India** through Razorpay's page. After Q7 and 18f. Risky; Opus xhigh.
    - Q9-a. [x] **How people reach the business** · merged 2026-12-10 · PR #787
    - Q9-b. [x] **The business's own words on its website** · merged 2026-12-11 · PR #790
-   - Q10. [ ] **Sections of its own**: up to 6, such as Kids classes, each with its words and up to 3 photos (photos in each part went into Q3). After Q9. Risky (uploads); Opus xhigh.
+   - Q10. [x] **Sections of its own** · merged 2026-12-11 · PR #793
    - Q11. [ ] **Coaches on the page**, each linked to a staff member or typed, shown once a tick says they agreed. After Q10. Risky; Opus xhigh.
    - Q12. [ ] **Classes and this week's timetable on the page**, from Classes. After Q11. Ordinary; Opus xhigh.
    - Q13. [ ] **The website's styles**, the ten of Kd's video, one a job, the two 3D worlds last (Kd, 2026-12-10, `rulings/2026-12-09-q3.md`); each kind of business with its own pictures. After Q3. Screen or wording, each; Opus high.

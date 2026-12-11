@@ -155,8 +155,8 @@
 .pg-calm .pg-sec { border: 0; box-shadow: 0 1px 2px var(--pg-shadow); padding: 26px 22px; }
 .pg-sec.pg-open { background: transparent; border: 0; box-shadow: none; padding: 8px 0 0; }
 .pg-photo .pg-sec { border: 0; background: transparent; padding: 22px 0 6px; border-radius: 0; border-top: 1px solid var(--pg-line); }
-.pg-calm .pg-sec > .pg-h2 { text-align: center; }
-.pg-bold .pg-sec > .pg-h2::before { content: ''; display: inline-block; width: 10px; height: 10px; background: var(--pg-accent); margin-right: 10px; vertical-align: 0.12em; }
+.pg-calm .pg-sec > .pg-h2, .pg-calm .pg-contact-side > .pg-h2, .pg-calm .pg-contact-line { text-align: center; }
+.pg-bold .pg-sec > .pg-h2::before, .pg-bold .pg-contact-side > .pg-h2::before { content: ''; display: inline-block; width: 10px; height: 10px; background: var(--pg-accent); margin-right: 10px; vertical-align: 0.12em; }
 
 /* Memberships: a card each, the price big; the one whose Join is open takes the whole row for its form. */
 .pg-plans { display: grid; gap: 12px; }
@@ -186,16 +186,33 @@
 .pg-hours dt { color: var(--pg-muted); }
 .pg-hours .pg-today { font-weight: 700; color: var(--pg-ink); }
 
-.pg-two { display: flex; flex-direction: column; gap: 20px; }
-.pg-alone { max-width: 760px; width: 100%; }
-.pg-calm .pg-alone { margin: 0 auto; }
+/* Get in touch: its heading, a line and how to reach the business, then the form; side by side on a wide page. */
+.pg-sec.pg-contact { gap: 22px; }
+.pg-contact-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.pg-contact-line { font-size: 16px; line-height: 1.5; color: var(--pg-muted); }
+.pg-contact-form { min-width: 0; }
 
 /* ── the foot of the page ──────────────────────────────────────────────── */
 .pg-footer { background: var(--pg-footer); border-top: 1px solid var(--pg-line); }
-.pg-footer-in { max-width: 1120px; margin: 0 auto; padding: 32px var(--pg-pad) 40px; display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
-.pg-footer-name { display: flex; flex-direction: column; gap: 4px; font-size: 15px; color: var(--pg-muted); }
-.pg-footer-name b { font-size: 18px; color: var(--pg-ink); }
-.pg-footer a { color: var(--pg-ink); font-size: 15px; font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; }
+.pg-footer-in { max-width: 1120px; margin: 0 auto; padding: 44px var(--pg-pad) 0; }
+.pg-footer-cols { display: grid; gap: 32px; }
+.pg-footer-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pg-footer-name { font-family: var(--pg-head); font-weight: 800; font-size: 22px; line-height: 1.2; color: var(--pg-ink); margin-bottom: 4px; overflow-wrap: anywhere; }
+.pg-bold .pg-footer-name { text-transform: uppercase; }
+.pg-photo .pg-footer-name { font-stretch: 118%; }
+.pg-calm .pg-footer-name { font-style: italic; font-weight: 600; }
+.pg-footer-text { font-size: 15px; line-height: 1.5; color: var(--pg-muted); }
+/* A column's heading: the page's ink in small capitals over lines in its quieter colour, told apart at a glance. */
+.pg-footer-h { font-size: 14px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--pg-ink); margin-bottom: 6px; }
+.pg-footer-list { display: flex; flex-direction: column; }
+/* On a phone the quick links sit two to a row, so the foot stays short. */
+.pg-footer-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
+.pg-footer-a { display: inline-flex; align-items: center; gap: 10px; min-height: 36px; font-size: 15px; color: var(--pg-muted); text-decoration: none; }
+a.pg-footer-a:hover { color: var(--pg-ink); text-decoration: underline; text-underline-offset: 3px; }
+.pg-footer-wrap { min-width: 0; overflow-wrap: break-word; }
+.pg-footer-base { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 24px; margin-top: 36px;
+  padding: 12px 0 20px; border-top: 1px solid var(--pg-line); font-size: 14px; color: var(--pg-muted); }
+.pg-footer-base .pg-footer-a { font-size: 14px; font-weight: 700; color: var(--pg-ink); }
 /* How people reach the business (Q9-a): each detail it ticked one press away, and its links as buttons. Words in the
    page ink, as the parts headings are. */
 .pg-reach { display: flex; flex-direction: column; gap: 14px; }
@@ -203,11 +220,9 @@
 .pg-reach-line { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 14px; border: 1px solid var(--pg-line);
   border-radius: 12px; color: var(--pg-ink); font-size: 16px; text-decoration: none; }
 a.pg-reach-line:hover { border-color: var(--pg-ink); }
-.pg-reach-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.pg-reach-text { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
 .pg-reach-act { flex: none; font-size: 15px; font-weight: 700; color: var(--pg-ink); }
 .pg-links { display: flex; flex-wrap: wrap; gap: 8px; }
-.pg-footer-links { display: flex; flex-wrap: wrap; gap: 0 18px; }
-.pg-footer-links span { color: var(--pg-ink); font-size: 15px; font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; }
 
 /* ── a computer's width ────────────────────────────────────────────────── */
 @container (min-width: 760px) {
@@ -223,11 +238,14 @@ a.pg-reach-line:hover { border-color: var(--pg-ink); }
   .pg-plans:has(> li:nth-child(2):last-child) { max-width: 760px; }
   .pg-calm .pg-plans { width: 100%; margin: 0 auto; }
   .pg-facilities { grid-template-columns: repeat(3, 1fr); }
-  .pg-two { display: grid; grid-template-columns: 2fr 3fr; gap: 28px; align-items: start; }
   .pg-amount { font-size: 34px; }
   .pg-bold .pg-amount { font-size: 46px; }
   .pg-nav-logo img { max-height: 44px; }
-  .pg-footer-in { flex-direction: row; align-items: center; justify-content: space-between; }
+  /* The business's own column and the contact details (an email address is long) wider than the lists of links. */
+  .pg-footer-two { display: flex; flex-direction: column; }
+  .pg-footer-cols[data-cols='2'] { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .pg-footer-cols[data-cols='3'] { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(0, 3fr); gap: 40px; }
+  .pg-footer-cols[data-cols='4'] { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(0, 4fr) minmax(0, 2fr); gap: 40px; }
 
   .pg-clean .pg-has-photo { display: grid; grid-template-columns: 5fr 6fr; gap: 48px; align-items: center; }
   .pg-clean .pg-actions .pg-btn { flex: 0 0 auto; }
@@ -254,23 +272,26 @@ a.pg-reach-line:hover { border-color: var(--pg-ink); }
 }
 
 /* The menu bar names the parts only where the logo, its names and Join fit on one line beside each other (Q3: from
-   760 px a wide logo slid under the first name): five names from 1,000 px, six or seven from 1,240 px (Q9-b added two
-   parts); narrower, it is the logo and Join, and the page scrolls to each part. */
+   760 px a wide logo slid under the first name): short names from 1,000 px, longer ones from 1,240 px, by how long the
+   names are together (`menuFit`: Q9-b's five from 1,000 and seven from 1,240, a section's own title counted too, Q10);
+   narrower, or too long for one line, it is the logo and Join, and the page scrolls to each part. */
 @container (min-width: 1000px) {
-  .pg-nav-links { display: flex; }
-  .pg-nav-links[data-count='6'], .pg-nav-links[data-count='7'] { display: none; }
+  .pg-nav-links[data-fit='wide'] { display: flex; }
   .pg-highlights[data-count='4'] { grid-template-columns: repeat(4, 1fr); }
+  /* Get in touch: how to reach the business on the left, the form on the right. */
+  .pg-sec.pg-contact { display: grid; grid-template-columns: minmax(0, 9fr) minmax(0, 11fr); gap: 48px; align-items: start; }
+  .pg-calm .pg-contact-side > .pg-h2, .pg-calm .pg-contact-line { text-align: left; }
 }
 @container (min-width: 1240px) {
-  .pg-nav-links[data-count='6'], .pg-nav-links[data-count='7'] { display: flex; }
+  .pg-nav-links[data-fit='wider'] { display: flex; }
 }
 /* Get in touch once in sight at the top (Kd, at Q9-b's click-through: "way too many get in touch"): where the menu names its
    parts, Get in touch among them, the top's own Get in touch button gives way; on a phone the menu names none, so it stays. */
 @container (min-width: 1000px) {
-  .pg-in:has(.pg-nav-links:not([data-count='6']):not([data-count='7'])) .pg-top-touch { display: none; }
+  .pg-in:has(.pg-nav-links[data-fit='wide']) .pg-top-touch { display: none; }
 }
 @container (min-width: 1240px) {
-  .pg-top-touch { display: none; }
+  .pg-in:has(.pg-nav-links[data-fit='wider']) .pg-top-touch { display: none; }
 }
 
 /* Your website (Q3): the website's menu bar stays at its top there, under the builder's own bar. */

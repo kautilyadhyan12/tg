@@ -99,6 +99,53 @@ export const gymPagePhotoPlaceSchema = z.enum(GYM_PAGE_PHOTO_PLACES);
 export type GymPagePhotoPlace = z.infer<typeof gymPagePhotoPlaceSchema>;
 /** How many photos each place shows: one at the top, three in a part. */
 export const GYM_PAGE_PHOTOS_PER_PLACE: Record<GymPagePhotoPlace, number> = { main: 1, about: 3, memberships: 3, facilities: 3 };
+
+// ── SECTIONS OF THE BUSINESS'S OWN (ROADMAP Stage 2 item 29, Q10; spec Part 3 §16.11) ──
+//
+// Up to six, such as Kids classes (Kd, 2026-12-09: "will the gym be able to add some extra section like kids class ... may be
+// we should give upto a limit"), each a title, its words and up to three photos. A section is a part of the page like the
+// others: named in the page's list of parts by its id, moved, hidden, and its photos shown only while it is.
+
+export const GYM_PAGE_MAX_SECTIONS = 6;
+export const GYM_PAGE_SECTION_TITLE_CHARS = 40;
+export const GYM_PAGE_SECTION_WORDS_CHARS = 1000;
+export const GYM_PAGE_PHOTOS_PER_SECTION = 3;
+
+/** A section's id: the browser makes it when the section is added, so its photos can name it in the same Save. Written in
+ *  small letters, as the database writes it back. */
+export const gymPageSectionIdSchema = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+export const gymPageSectionSchema = z
+  .object({ id: gymPageSectionIdSchema, title: z.string().max(GYM_PAGE_SECTION_TITLE_CHARS), words: z.string().max(GYM_PAGE_SECTION_WORDS_CHARS) })
+  .strict();
+export type GymPageSection = z.infer<typeof gymPageSectionSchema>;
+export const gymPageSectionsSchema = z
+  .array(gymPageSectionSchema)
+  .max(GYM_PAGE_MAX_SECTIONS)
+  .refine((list) => new Set(list.map((one) => one.id)).size === list.length, { message: "a section twice" });
+
+/** Where a photo is: one of the places above, or one of the business's own sections by its id. */
+export const gymPagePhotoSpotSchema = z.union([gymPagePhotoPlaceSchema, gymPageSectionIdSchema]);
+/** A fixed place's name, or a section's id. */
+export type GymPagePhotoSpot = GymPagePhotoPlace | (string & {});
+/** Whether a spot is one of the fixed places, not a section. */
+export const isPhotoPlace = (spot: string): spot is GymPagePhotoPlace => (GYM_PAGE_PHOTO_PLACES as readonly string[]).includes(spot);
+/** How many photos a spot shows: a section three, a fixed place its own number. */
+export const photosPerSpot = (spot: string): number => (isPhotoPlace(spot) ? GYM_PAGE_PHOTOS_PER_PLACE[spot] : GYM_PAGE_PHOTOS_PER_SECTION);
+
+/** What staff read when a section cannot be kept or found. */
+export const SECTION_WORDS = {
+  needs_title: "Give this section a title, or remove it.",
+  changed: "Your sections were changed somewhere else, and now show those changes. Check them and press Save again.",
+  /** The same refusal when the page could not be read again, so the builder cannot show those changes. */
+  changed_unread: "Your sections were changed somewhere else. Refresh this page to see those changes.",
+  not_found: "This section has been removed. Press Cancel changes and make your change again.",
+} as const;
+
+/** A section as it is kept: its title one line, its words with their lines. */
+export const tidySection = (s: GymPageSection): GymPageSection => ({ id: s.id, title: oneLine(s.title), words: tidyAnswer(s.words) });
+/** Why a section cannot be kept: one with no title has no heading and no name in the menu. */
+export const sectionProblem = (s: GymPageSection): "needs_title" | null => (oneLine(s.title) === "" ? "needs_title" : null);
+
 export const GYM_PAGE_PHOTO_PLACE_WORDS: Record<GymPagePhotoPlace, string> = {
   main: "The big photo at the top",
   about: "About us",
@@ -106,8 +153,10 @@ export const GYM_PAGE_PHOTO_PLACE_WORDS: Record<GymPagePhotoPlace, string> = {
   facilities: "Facilities",
 };
 
-/** The most photos one page shows (every place full), and how big each may be once the browser has shrunk it. */
-export const GYM_PAGE_MAX_PHOTOS = 10;
+/** The most photos one page shows (every place and every section full), and how big each may be once the browser has shrunk
+ *  it. */
+export const GYM_PAGE_MAX_PLACE_PHOTOS = GYM_PAGE_PHOTO_PLACES.reduce((sum, place) => sum + GYM_PAGE_PHOTOS_PER_PLACE[place], 0);
+export const GYM_PAGE_MAX_PHOTOS = GYM_PAGE_MAX_PLACE_PHOTOS + GYM_PAGE_MAX_SECTIONS * GYM_PAGE_PHOTOS_PER_SECTION;
 export const GYM_PAGE_PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 /** Longest side the browser shrinks a photo to before it is sent. */
 export const GYM_PAGE_PHOTO_SEND_SIDE = 2000;
@@ -128,8 +177,8 @@ export const gymPagePhotoSchema = z
   })
   .strict();
 export type GymPagePhoto = z.infer<typeof gymPagePhotoSchema>;
-/** A page's photo with its place (Q3). */
-export const gymPagePlacedPhotoSchema = gymPagePhotoSchema.extend({ place: gymPagePhotoPlaceSchema }).strict();
+/** A page's photo with its place (Q3), or the id of the section it is in (Q10). */
+export const gymPagePlacedPhotoSchema = gymPagePhotoSchema.extend({ place: gymPagePhotoSpotSchema }).strict();
 export type GymPagePlacedPhoto = z.infer<typeof gymPagePlacedPhotoSchema>;
 /** A photo as staff see it: with the key the browser sent it under, so a photo whose
  *  reply was lost is recognised as kept, never sent twice. */
@@ -146,22 +195,21 @@ export const addGymPagePhotoRequestSchema = z
       .regex(/^[A-Za-z0-9+/]+={0,2}$/),
     /** The browser's key for this one picked photo; the same key again is the same photo. */
     uploadKey: z.uuid(),
-    /** Where it goes: it is put last there. */
-    place: gymPagePhotoPlaceSchema,
+    /** Where it goes, a place or a section already saved: it is put last there. */
+    place: gymPagePhotoSpotSchema,
   })
   .strict();
 export type AddGymPagePhotoRequest = z.infer<typeof addGymPagePhotoRequestSchema>;
 export const gymPagePhotoResponseSchema = z.object({ photo: gymPageStaffPhotoSchema }).strict();
 
-/** Each place's photos, no more than it shows. */
-export const fitsPlaces = (places: readonly GymPagePhotoPlace[]): boolean =>
-  GYM_PAGE_PHOTO_PLACES.every((place) => places.filter((one) => one === place).length <= GYM_PAGE_PHOTOS_PER_PLACE[place]);
+/** Each place's and each section's photos, no more than it shows. */
+export const fitsPlaces = (places: readonly string[]): boolean => places.every((spot) => places.filter((one) => one === spot).length <= photosPerSpot(spot));
 
 /** The page's photos in a new order and places: every photo it has, each once. */
 export const orderGymPagePhotosRequestSchema = z
   .object({
     photos: z
-      .array(z.object({ id: z.uuid(), place: gymPagePhotoPlaceSchema }).strict())
+      .array(z.object({ id: z.uuid(), place: gymPagePhotoSpotSchema }).strict())
       .max(GYM_PAGE_MAX_PHOTOS)
       .refine((list) => new Set(list.map((p) => p.id)).size === list.length, { message: "a photo twice" })
       .refine((list) => fitsPlaces(list.map((p) => p.place)), { message: "too many photos in one place" }),
@@ -181,11 +229,11 @@ export const GYM_PAGE_PHOTO_WORDS = {
   not_found: "This photo has already been removed.",
 } as const;
 
-/** What staff read when a place already has every photo it shows. */
-export const photoPlaceFullWords = (place: GymPagePhotoPlace): string =>
+/** What staff read when a place already has every photo it shows; a section is named by its title. */
+export const photoPlaceFullWords = (place: GymPagePhotoSpot, sectionTitle = "This section"): string =>
   place === "main"
     ? "Your website already has a big photo at the top. Remove it to add another."
-    : `${GYM_PAGE_PHOTO_PLACE_WORDS[place]} shows up to ${String(GYM_PAGE_PHOTOS_PER_PLACE[place])} photos. Remove one to add another.`;
+    : `${isPhotoPlace(place) ? GYM_PAGE_PHOTO_PLACE_WORDS[place] : sectionTitle} shows up to ${String(photosPerSpot(place))} photos. Remove one to add another.`;
 
 // ── THE BUSINESS'S LOGO (ROADMAP Stage 2 item 29, Q2; spec Part 3 §16.11) ──
 //
@@ -286,7 +334,7 @@ export const GYM_PAGE_DEFAULT_COLOUR: GymPageColour = "orange";
 //
 // The parts a business moves up and down its page, or hides, in the order it chose. The top (the headline, the main
 // photo, the special offer) and Get in touch stay where they are. A part not in the list is hidden, with its photos. Later
-// jobs add their parts here (Q10 to Q12).
+// jobs add their parts here (Q11, Q12). The business's own sections (Q10) are in the same list, each by its id.
 
 export const GYM_PAGE_PARTS = ["about", "highlights", "memberships", "facilities", "faq", "hours"] as const;
 export const gymPagePartSchema = z.enum(GYM_PAGE_PARTS);
@@ -304,9 +352,14 @@ export const GYM_PAGE_PART_WORDS: Record<GymPagePart, string> = {
 export const GYM_PAGE_MAX_HEADLINE_CHARS = 80;
 /** A page never given an order: every part, as the page drew them before Q3. */
 export const GYM_PAGE_DEFAULT_PARTS: readonly GymPagePart[] = GYM_PAGE_PARTS;
+/** A part in the page's list: one of the parts above, or one of the business's own sections by its id (Q10). */
+export const gymPageListedPartSchema = z.union([gymPagePartSchema, gymPageSectionIdSchema]);
+export type GymPageListedPart = GymPagePart | (string & {});
+/** Whether a part in the list is a section of the business's own. */
+export const isSectionPart = (part: string): boolean => !(GYM_PAGE_PARTS as readonly string[]).includes(part);
 export const gymPagePartsSchema = z
-  .array(gymPagePartSchema)
-  .max(GYM_PAGE_PARTS.length)
+  .array(gymPageListedPartSchema)
+  .max(GYM_PAGE_PARTS.length + GYM_PAGE_MAX_SECTIONS)
   .refine((list) => new Set(list).size === list.length, { message: "a part twice" });
 
 // ── HOW PEOPLE REACH THE BUSINESS (ROADMAP Stage 2 item 29, Q9-a; spec Part 3 §16.11) ──
@@ -492,6 +545,8 @@ export const gymPageSchema = z
     highlights: z.array(gymPageHighlightSchema).max(GYM_PAGE_MAX_HIGHLIGHTS).default([]),
     offer: gymPageOfferSchema.nullable().default(null),
     questions: z.array(gymPageQuestionSchema).max(GYM_PAGE_MAX_QUESTIONS).default([]),
+    /** The business's own sections (Q10), shown or hidden: the list of parts says which, and where. */
+    sections: z.array(gymPageSectionSchema).max(GYM_PAGE_MAX_SECTIONS).default([]),
   })
   .strict();
 export type GymPage = z.infer<typeof gymPageSchema>;
@@ -532,6 +587,17 @@ export const setGymPageRequestSchema = z
     highlights: z.array(gymPageHighlightSchema).max(GYM_PAGE_MAX_HIGHLIGHTS).optional(),
     offer: gymPageOfferSchema.nullable().optional(),
     questions: z.array(gymPageQuestionSchema).max(GYM_PAGE_MAX_QUESTIONS).optional(),
+    /** Every section of the business's own, as typed (Q10). Left out, they stay as they are. The list of parts names a
+     *  section only if it is here, or kept. */
+    sections: gymPageSectionsSchema.optional(),
+    /** The sections the business removed since it loaded the page, by id: only these go, with their photos. A section the
+     *  business has that is neither sent nor named here refuses the Save, so a window opened earlier never removes one
+     *  added somewhere else since. Read only with `sections`. */
+    sectionsRemoved: z.array(gymPageSectionIdSchema).max(GYM_PAGE_MAX_SECTIONS).optional(),
+    /** The sections added in this window since it loaded the page, by id. A section sent that the business no longer has
+     *  and that is not named here was removed somewhere else since: the Save is refused rather than put it back. Read only
+     *  with `sections`. */
+    sectionsAdded: z.array(gymPageSectionIdSchema).max(GYM_PAGE_MAX_SECTIONS).optional(),
   })
   .strict();
 export type SetGymPageRequest = z.infer<typeof setGymPageRequestSchema>;
@@ -569,6 +635,8 @@ export const publicGymPageSchema = z
     highlights: z.array(gymPageHighlightSchema).max(GYM_PAGE_MAX_HIGHLIGHTS).default([]),
     offer: gymPageOfferSchema.nullable().default(null),
     questions: z.array(gymPageQuestionSchema).max(GYM_PAGE_MAX_QUESTIONS).default([]),
+    /** The business's own sections the page shows (Q10); one it hid is not here. */
+    sections: z.array(gymPageSectionSchema).max(GYM_PAGE_MAX_SECTIONS).default([]),
   })
   .strict();
 export type PublicGymPage = z.infer<typeof publicGymPageSchema>;
