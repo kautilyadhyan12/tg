@@ -58,6 +58,10 @@ export interface MovementVideo {
    *  by eye: the kinds of fault found there, and why it stands or the job that settles it. A fault of a kind not listed
    *  fails the check's test, and so does a kind listed that the check no longer finds. */
   readonly checked?: Checked;
+  /** The mistakes, by their camera files' ids, this video shows on every rep as filmed (54l-ii: Kd's wrong-form hip
+   *  extension, filmed to show it): its reps set no line for them and it is never a good-form video for them; the judge
+   *  must mark them, and no other, and the coach say their words (formCheck.ts `shownRows`). Its reps still count. */
+  readonly shows?: readonly string[];
   /** A known wrong count, kept in the table in plain sight until the job named here fixes it. */
   readonly open?: string;
   /** Another movement whose dips the squat's own words reach, counted 0: why, in plain sight. Every other movement says
@@ -1059,6 +1063,104 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   other("movement-points/sumo_deadlift_high_pull_1", "man, sumo deadlift high pull, half turned", "between", "54l, 2026-12-10 (Kd's crossfit/Barbell Sumo Deadlift High Pull1): a man half turned to the phone pulls a barbell from the floor in a wide stance up to his chin, three times; the video jumps to another take at 3.03 s."),
   other("movement-points/sumo_deadlift_high_pull_2", "man, sumo deadlift high pull, facing", "front", "54l, 2026-12-10 (Kd's crossfit/Barbell Sumo Deadlift High Pull2): a man facing the phone, small in the picture, pulls a barbell from the floor in a wide stance up to his chin; filmed by a hand that drifts 17 cm."),
   other("movement-points/hang_power_clean_barbell_2", "woman, hang power clean, facing", "front", "54l, 2026-12-10 (Kd's crossfit/Barbell Hang Power Clean2): a woman facing the phone hinges with the bar at her thighs and cleans it to her shoulders; a play button over her as it begins."),
+  // ── The good morning (54l-ii), a movement of its own, with the 45-degree hip extension on it: Kd's Barbell Good Morning folder
+  //    and his 45-Degree Hip Extension folder (measured 2026-12-10 as one movement: the hips fold while the knees stay nearly
+  //    straight and the hands stay at the shoulders or the chest; standing in a good morning, the thighs resting on the bench's
+  //    pad at about 45 degrees in a hip extension). Each video counted by eye from pictures three a second with their times, and
+  //    drawn with the model's points (8 or 16 pictures, the one lifter followed in each). A rep is from the top, the hips open,
+  //    the trunk bending forward at the hips, and back up to the top. ─────────────────────────────────────────────────────────
+  {
+    file: "movement-points/fresh_good_morning_1",
+    movement: "good-morning",
+    person: "man, good morning, black zip top",
+    view: "between",
+    reps: 1,
+    sets: true,
+    sha256: "7d29b9ce0206ecfabd29ba0948a9e18f8a64fb8efd1710c80f9dfef690418d2d",
+    seen:
+      "2026-12-10 (54l-ii; Kd's Straight barbell/Barbell Good Morning1, the video the clip members are shown was made from): the one man, turned a little from facing the phone, facing left, a barbell across his " +
+      "upper back, \"Good morning\" over the top. He stands, only just beginning to bow, his head a little lower than when he stands at the end, a play button over him (0 s), bends to the bottom (1.0 to 2.0) and stands (3.0 to 3.6) as it ends: one.",
+  },
+  {
+    file: "movement-points/fresh_good_morning_2",
+    movement: "good-morning",
+    person: "man, good morning, green T-shirt",
+    view: "between",
+    reps: 3,
+    sets: true,
+    sha256: "f0450127ae4c6c67c285919f4b2b37773f9a8eff5804c4168025cedd115d7b70",
+    seen:
+      "2026-12-10 (54l-ii; Kd's Straight barbell/Barbell Good Morning2, filmed from about where the clip stands the phone): the one man, turned a little from facing the phone, facing left, a barbell across his upper " +
+      "back, a \"STUDIO\" sign and a green floor, a play button over him as it begins. He stands (0 to 0.3 s), bends (0.7 to 2.7), stands (3.7 to 5.0), bends (5.3 to 7.7), stands (8.7 to 10.0), bends (10.3 to 12.3) and " +
+      "stands (13.0 to 13.6) as it ends: three.",
+  },
+  {
+    file: "movement-points/good_morning_barbell",
+    movement: "good-morning",
+    person: "man, good morning, split screen",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "e4533196c8f3379c57c9a21ab9b230a543e1e336bcdea9f3a2006b653ed2c320",
+    seen:
+      "2026-12-10 (54l-ii; Kd's Straight barbell/Barbell Good Morning3): two views side by side, the left half a close-up of him from behind, the right half the whole man facing the phone, a barbell across his " +
+      "upper back; the model follows the whole man on the right in all 16 pictures drawn. He stands (0 to 0.3 s, a play button), bends (0.7 to 1.7), stands (2.0 to 3.7), bends (4.0 to 5.3) and stands (6.0 to 6.6) " +
+      "as it ends: two.",
+  },
+  {
+    file: "movement-points/hip_extension_1",
+    movement: "hip-extension",
+    cut: [0.53, 6.37],
+    person: "man, hip extension, cap and white vest",
+    view: "side",
+    reps: 1,
+    sets: true,
+    sha256: "75514de76060146bfa829fbcb6172ef785dcc38462af7240a9f2a4b7b9e24238",
+    seen:
+      "2026-12-10 (54l-ii; Kd's Parallel-Bar Dip/45-Degree Hip Extension1, the video the clip members are shown was made from): the one man on a 45-degree bench, side on, facing left, a cap, green lines drawn " +
+      "over his back and a green tick, the player's buttons over the top left as it begins. Another take until 0.53 s and from 6.40; played from 0.53, where he is rising from the bottom (0.53 to 1.3), at the top " +
+      "(1.7 to 2.0), down (2.3 to 3.7), up (4.0 to 4.7), and down to the bottom as the part ends (5.0 to 6.3): one.",
+  },
+  {
+    file: "movement-points/hip_extension_2",
+    movement: "hip-extension",
+    cut: [0.4, 6.57],
+    person: "man, hip extension, cap and white vest",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "2e5b3ff91c68fcd74aa9ab5e4e49a969d23dad3480c08885640ccb8d6672e66f",
+    seen:
+      "2026-12-10 (54l-ii; Kd's Parallel-Bar Dip/45-Degree Hip Extension2): the same man on the same bench, side on, facing left, a purple curve drawn over his back and a green tick, a play button over him as it " +
+      "begins (0 to 0.33 s). At the top (0 to 0.7 s), down (1.0 to 2.3), up (2.7 to 3.7), down (4.0 to 5.3) and up (5.7 to 6.3) as it ends: played from 0.4 s, where the play button has gone, two.",
+  },
+  {
+    file: "movement-points/hip_extension_3",
+    movement: "hip-extension",
+    person: "man, hip extension, cap and white vest",
+    view: "side",
+    reps: 2,
+    shows: ["leans_back_top"],
+    sets: true,
+    sha256: "1f12cf7492219ec1073550f9961e6749b7d05ed6ac8eaf957602b2b0f2153b2d",
+    seen:
+      "2026-12-10 (54l-ii; Kd's Parallel-Bar Dip/45-Degree Hip Extension3 wrong form, his wrong-form video): the same man on the same bench, side on, facing left, a red cross, a red patch over his lower back and " +
+      "a red arrow at the top. At the bottom as it begins (0 to 0.7 s), up and on past a straight line, leaning back (1.3 to 2.0), down (2.3 to 3.3), up leaning back (4.0 to 4.7), down (5.0 to 6.3) and up " +
+      "leaning back (7.0 to 7.8) as it ends: two, each top past a straight line.",
+  },
+  {
+    file: "movement-points/hip_extension_4",
+    movement: "hip-extension",
+    person: "man, hip extension, red shorts",
+    view: "side",
+    reps: 3,
+    sets: true,
+    sha256: "efeb08a5c361237567ca6f5729ef7a23c39bc94ea311ac3086e05b845f31594f",
+    seen:
+      "2026-12-10 (54l-ii; Kd's Parallel-Bar Dip/45-Degree Hip Extension4): the one man on a 45-degree bench, side on from a little behind, facing right, a dark vest and red shorts, a red and white gym, a play " +
+      "button and the player's bar over him as it begins (0 to 0.4 s). At the top (0 to 0.7), down slowly to the bottom (2.0 to 3.7), up (4.0 to 6.3), down (6.7 to 9.0), up (9.3 to 11.0), down (11.3 to 13.0) and " +
+      "up (13.3 to 14.4) as it ends: three.",
+  },
   // ── The sit-up (52c-ii), floor work: Kd's weighted sit-ups and decline sit-ups (Weight plates/Weight-Plate Weighted
   //    Sit-Up, Parallel-Bar Dip/decline sit up), each a different person, counted by eye from 16 pictures drawn with the
   //    model's points. A sit-up is from lying back, up, and back down; a video that starts sat up does not count its first
@@ -1738,7 +1840,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   },
   other("movement-points/push_jerk_barbell_3", "man, push jerk", "front", "2026-12-08 (54k-ii), Kd's Barbell Push Jerk3: a man facing the phone, a dip and a drive, and a second dip to catch the bar overhead."),
   // ── Every other movement: 0 and silence ──────────────────────────────────────────────────────────────
-  other("movement-points/good_morning_barbell", "barbell good morning", "side", "A barbell good morning."),
   other("movement-points/swing_kettlebell", "kettlebell swing", "side", "A two-handed kettlebell swing."),
   other("movement-points/row_barbell", "barbell row", "side", "A bent-over barbell row."),
   {
@@ -1932,8 +2033,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   },
   other("movement-points/fresh_snatch_kettlebell", "fresh: kettlebell snatch, one", "side", "Fresh: a kettlebell snatch."),
   other("movement-points/fresh_row_kettlebell", "fresh: one-arm kettlebell row, one", "side", "Fresh: a one-arm kettlebell row."),
-  other("movement-points/fresh_good_morning_1", "fresh: barbell good morning, 1", "side", "Fresh: a barbell good morning."),
-  other("movement-points/fresh_good_morning_2", "fresh: barbell good morning, 2", "side", "Fresh: a barbell good morning."),
   other("movement-points/fresh_step_up_dumbbell_0", "fresh: woman rowing a dumbbell by a box", "side", "Fresh (Kd's first Dumbbell Step-Up.mp4, no longer in his folder): a woman bent over beside a box rowing a dumbbell with one arm for most of it, stepping a foot onto the box in its last second."),
   {
     file: "movement-points/fresh_split_squat_smith_0",

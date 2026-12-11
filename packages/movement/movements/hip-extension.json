@@ -1,0 +1,159 @@
+{
+  "format": 1,
+  "name": "hip-extension",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, side-on to the bench, the whole body and the bench in the picture.",
+  "drive": {
+    "measure": "trunk lean",
+    "toward": "higher",
+    "read": "either"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "most",
+        "measures": [
+          "left knee",
+          "right knee"
+        ]
+      },
+      "atLeast": 160,
+      "from": "At the top the legs are straight: the straighter knee within 20 degrees of straight (the usual definition; not fitted). The research file keeps the knees straight or bent 0 to 15 degrees."
+    },
+    {
+      "read": {
+        "kind": "most",
+        "measures": [
+          "left hip",
+          "right hip"
+        ]
+      },
+      "atLeast": 150,
+      "from": "At the top the hips are open, one line from head to heels: the more open hip within 30 degrees of straight (not fitted)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "left thigh lean",
+          "right thigh lean"
+        ]
+      },
+      "atLeast": 25,
+      "from": "The thighs rest on a 45-degree bench's pad: at least 25 degrees from hanging, 45 give or take 20 (not fitted). Kd's people's read 44 to 54."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "left thigh lean",
+          "right thigh lean"
+        ]
+      },
+      "atMost": 65,
+      "from": "The thighs rest on a 45-degree bench's pad: at most 65 degrees from hanging, 45 give or take 20 (not fitted). Lying along the floor or a flat bench they read 80 or more."
+    },
+    {
+      "read": {
+        "kind": "gap",
+        "from": [
+          "shoulders height",
+          "shoulders height"
+        ],
+        "less": [
+          "left wrist height",
+          "right wrist height"
+        ]
+      },
+      "atMost": 0.5,
+      "seen": "when-seen",
+      "from": "The hands at the chest or the temples, as the research file has them: at most half a leg below the shoulders where the camera sees them (not fitted); Kd's people's arms crossed on the chest hold them 0.14 to 0.34 below."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 58,
+      "seen": "always",
+      "standard": {
+        "at": 60,
+        "room": "camera",
+        "source": "The research file's shallowest bottom, \"about 60-90 degrees of hip bend\": the thighs held on the pad, the trunk turns as far as the hips bend, so at least 60 degrees from the top."
+      },
+      "short": "Go lower to count.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from the form standard, 60 (its source beside it), minus the camera's own room on this reading: the same rep's change from as filmed to each replay that sets numbers, in 99 reps of 100 (54 reps, 2 people): 1.91; rounded the forgiving way. Their shallowest rep reads 72.67."
+    },
+    {
+      "name": "hips bend",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "most",
+        "measures": [
+          "left hip",
+          "right hip"
+        ]
+      },
+      "atMost": 120,
+      "seen": "always",
+      "standard": {
+        "at": 120,
+        "room": "none",
+        "source": "The research file's shallowest bottom, \"about 60-90 degrees of hip bend\": the hips at most 120 degrees, not fitted. Kd's people's bend them to 88 to 103 at the bottom (measured 2026-12-10)."
+      },
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from its standard, 120 (its source beside it), used as it is. The people's furthest rep reads 102.36."
+    },
+    {
+      "name": "legs stay still",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "left thigh lean",
+          "right thigh lean"
+        ]
+      },
+      "atMost": 20,
+      "seen": "always",
+      "standard": {
+        "at": 20,
+        "room": "none",
+        "source": "The thighs rest on the bench's pad and the ankles under its rollers (the research file): at most 20 degrees of movement, about three times the most Kd's people's thighs moved over a rep (7; measured 2026-12-10), not fitted. A leg raise moves them 60 or more."
+      },
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from its standard, 20 (its source beside it), used as it is. The people's furthest rep reads 7.38."
+    },
+    {
+      "name": "hands stay high",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "shoulders height",
+          "shoulders height"
+        ],
+        "less": [
+          "left wrist height",
+          "right wrist height"
+        ]
+      },
+      "atMost": 0.5,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.5,
+        "room": "none",
+        "source": "Half way from the lowest Kd's people held their hands below the shoulders over a rep (0.34, arms crossed on the chest) to a kettlebell swing's (0.70; measured 2026-12-10), not fitted."
+      },
+      "from": "Set by movement-check from its standard, 0.5 (its source beside it), used as it is. The people's furthest rep reads 0.36."
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "format": 1,
+  "id": "barbell_good_morning",
+  "version": 1,
+  "movement": "good-morning",
+  "research": "Kd's research file, \"Barbell Good Morning\" (his folder, Straight barbell (standard or Olympic)/Barbell Good Morning), its seven common mistakes; its reference video, the one members are shown, was made from Barbell Good Morning1.mp4, turned a little from facing the phone (54l-ii, 2026-12-10).",
+  "cue": {
+    "words": "Bar across your upper back, knees soft. Push your hips back with a flat back, then stand tall.",
+    "source": "Research file, \"Barbell Good Morning\", setup and execution: the bar across your upper back, knees unlocked to a slight bend; hinge back, pushing your hips straight back with a neutral spine; drive back up and finish standing tall."
+  },
+  "mistakes": [
+    {
+      "id": "spine_rounds",
+      "name": "Rounding the back",
+      "source": "Research file: \"Rounding the lower or upper back under load, which is the biggest injury risk\".",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+    },
+    {
+      "id": "knees_bend_too_much",
+      "name": "Bending the knees too much",
+      "source": "Research file: \"Squatting the movement with too much knee bend, which reduces hamstring and back work\".",
+      "camera": "not checked",
+      "why": "Kd's people's knees read 131 to 168 degrees at the bottom of their proper reps (measured 2026-12-10), more bent than the research file's slight bend of 10 to 20 degrees, so a line there would mark proper reps; a rep with the knees bent past 116 degrees is not counted, with no word (another movement: a squat)."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Going too heavy, which causes form to break down quickly\".",
+      "camera": "cannot see",
+      "why": "The camera sees the body, not the weight. What a weight too heavy does to the body is under its own name."
+    },
+    {
+      "id": "looking_up",
+      "name": "Looking up",
+      "source": "Research file: \"Looking up too far, which strains the neck\".",
+      "camera": "cannot see",
+      "why": "No body measure reads the head: the body check cannot refuse a wrong head at a right distance from the shoulders (spec Part 2 §12.2), so where the head points is not trusted to judge anyone."
+    },
+    {
+      "id": "leans_back_top",
+      "name": "Leaning back at the top",
+      "source": "Research file: \"Hyperextending at the top by leaning back at lockout\".",
+      "camera": "not checked",
+      "why": "The camera's lean of the trunk has no direction, so a lean back at the top of a standing lift reads as a lean forward (54k-ii); standing tall at the top, the trunk within 20 degrees of upright, is the movement's own."
+    },
+    {
+      "id": "bar_slides_on_back",
+      "name": "Letting the bar slide",
+      "source": "Research file: \"Letting the bar slide because of a loose upper back\".",
+      "camera": "cannot see",
+      "why": "The bar is not a body point: the camera sees the hands that hold it, never the bar against the back."
+    },
+    {
+      "id": "range_short",
+      "name": "Cutting the range short",
+      "source": "Research file: \"Cutting the range short or dropping too fast without control\".",
+      "camera": "counting",
+      "rule": "depth"
+    },
+    {
+      "id": "drops_fast",
+      "name": "Dropping too fast",
+      "source": "Research file: \"Cutting the range short or dropping too fast without control\".",
+      "camera": "not checked",
+      "why": "No source gives a pace for the way down (the research file asks for control and a slow lift, never a time), so a line would be the terminal's own and could mark proper reps."
+    }
+  ]
+}

@@ -68,10 +68,24 @@ export interface FormFitted {
   readonly fromStandard: number | null;
 }
 
-/** Sets every checked mistake's line from the reps of the videos given (those that may set numbers). */
+/** Whether a video shows this mistake on every rep (`MovementVideo.shows`): it is the mistake, never good form for it. */
+export const showsMistake = (v: ProofVideo, id: string): boolean => (v.entry.shows ?? []).includes(id);
+
+/** Sets every checked mistake's line from the reps of the videos given (those that may set numbers), but a video that
+ *  shows that mistake (54l-ii): its reps are the mistake itself. */
 export function fitForm(movement: Movement, exercise: ExerciseCamera, videos: readonly ProofVideo[]): FormFitted[] {
-  const reps = repsOf(movement, videos.flatMap((v) => [v, ...asReplayed(v)]), exercise);
+  const read = new Map<string, RepResult[]>();
+  const repsFor = (good: readonly ProofVideo[]): RepResult[] => {
+    const key = good.map((v) => v.video.label).join("\n");
+    const known = read.get(key);
+    if (known !== undefined) return known;
+    const made = repsOf(movement, good.flatMap((v) => [v, ...asReplayed(v)]), exercise);
+    read.set(key, made);
+    return made;
+  };
   return checkedOf(exercise).map((m) => {
+    const good = videos.filter((v) => !showsMistake(v, m.id));
+    const reps = repsFor(good);
     const up = m.atMost !== undefined;
     const values = reps.flatMap((r) => {
       const v = readingOf(r, m.id);
@@ -79,12 +93,12 @@ export function fitForm(movement: Movement, exercise: ExerciseCamera, videos: re
     });
     if (values.length === 0) throw new Error(`No rep of ${exercise.id} read "${m.id}": nothing to set it from.`);
     const furthest = up ? Math.max(...values) : Math.min(...values);
-    const room = roomOfReading(movement, videos, (r) => readingOf(r, m.id), up, exercise);
+    const room = roomOfReading(movement, good, (r) => readingOf(r, m.id), up, exercise);
     const signed = up ? room.size : -room.size;
     const fromStandard = m.standard === undefined ? null : m.standard.at + signed;
     const fromReps = furthest + signed;
     const raw = fromStandard === null ? fromReps : up ? Math.max(fromStandard, fromReps) : Math.min(fromStandard, fromReps);
-    const asFilmed = videos.map((v) => ({ person: v.entry.person, reading: repsOf(movement, [v], exercise).filter((r) => readingOf(r, m.id) !== null).length }));
+    const asFilmed = good.map((v) => ({ person: v.entry.person, reading: repsOf(movement, [v], exercise).filter((r) => readingOf(r, m.id) !== null).length }));
     const filmed = asFilmed.reduce((n, v) => n + v.reading, 0);
     const people = [...new Set(asFilmed.filter((v) => v.reading > 0).map((v) => v.person))];
     return { mistake: m.id, bound: outward(raw, stepOf(m), up), filmed, people, furthest, middle: median(values), reps: values.length, room, fromStandard };
@@ -133,7 +147,21 @@ const toldOf = (reps: readonly RepResult[]): Made[] =>
  *  the exercise's own lines and, for a video whose person sets numbers, with that person left out of every number: the mistakes
  *  the judge marked made. On a good-form video there must be none. */
 export function formRows(movement: Movement, exercise: ExerciseCamera, replays: readonly Replay[] = REPLAYS.filter((r) => r.hold), videos: readonly ProofVideo[] = proofVideos()): FormRow[] {
-  const judged = videos.filter((v) => v.entry.movement === movement.name && v.entry.reps !== null && v.entry.open === undefined);
+  return rowsOf(movement, exercise, replays, videos, (v) => !showsAny(v, exercise));
+}
+
+/** Whether a video shows one of the mistakes this exercise has the camera check (`MovementVideo.shows`). */
+const showsAny = (v: ProofVideo, exercise: ExerciseCamera): boolean => checkedOf(exercise).some((m) => showsMistake(v, m.id));
+
+/** Every video of the movement that shows one of the exercise's checked mistakes (54l-ii: Kd's wrong-form hip extension),
+ *  read as `formRows` reads the good-form ones: on each, the judge marks the mistakes it shows and no other, and the coach
+ *  says their words. */
+export function shownRows(movement: Movement, exercise: ExerciseCamera, replays: readonly Replay[] = REPLAYS.filter((r) => r.hold), videos: readonly ProofVideo[] = proofVideos()): FormRow[] {
+  return rowsOf(movement, exercise, replays, videos, (v) => showsAny(v, exercise));
+}
+
+function rowsOf(movement: Movement, exercise: ExerciseCamera, replays: readonly Replay[], videos: readonly ProofVideo[], wanted: (v: ProofVideo) => boolean): FormRow[] {
+  const judged = videos.filter((v) => v.entry.movement === movement.name && v.entry.reps !== null && v.entry.open === undefined && wanted(v));
   const setting = videos.filter((v) => v.entry.movement === movement.name && v.video.sets);
   const folds = new Map<string, { movement: Movement; exercise: ExerciseCamera }>();
   // The movement with this person left out is set as its own proof sets it, its shared rules from the other movement's

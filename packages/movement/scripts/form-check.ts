@@ -7,7 +7,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { checkedOf } from "../src/index.js";
-import { fitForm, formRows, withFormNumbers, type FormFitted } from "./formCheck.js";
+import { fitForm, formRows, shownRows, withFormNumbers, type FormFitted } from "./formCheck.js";
 import { EXERCISES, proofVideos, readExercise, readMovement } from "./movementCheck.js";
 import { REPLAYS } from "./replays.js";
 
@@ -40,6 +40,14 @@ const marked = rows.filter((r) => r.made.length > 0);
 console.log(`\nGood-form videos${values.replays ? ", as filmed and under every held replay" : ", as filmed"}, with their person left out too: ${String(rows.length)} runs, ${String(marked.length)} with a mistake marked`);
 for (const r of marked) {
   console.log(`  ${r.label.padEnd(40)} ${(r.replay?.name ?? "as filmed").padEnd(24)} ${r.leftOut ? "left out" : "        "} ${r.made.map((x) => `${(x.at / 1000).toFixed(1)}s ${x.mistake} ${x.reading === null ? "" : r2(x.reading)}`).join("; ")}`);
+}
+
+// A video filmed to show a mistake (54l-ii): it must be marked with the mistakes it shows, every counted rep, and no other.
+const shown = shownRows(movement, checked, values.replays ? REPLAYS.filter((r) => r.hold) : [], videos);
+if (shown.length > 0) console.log(`
+Videos that show a mistake${values.replays ? ", as filmed and under every held replay" : ", as filmed"}, with their person left out too: ${String(shown.length)} runs`);
+for (const r of shown) {
+  console.log(`  ${r.label.padEnd(40)} ${(r.replay?.name ?? "as filmed").padEnd(24)} ${r.leftOut ? "left out" : "        "} counted ${String(r.counted)}; ${r.made.map((x) => `${(x.at / 1000).toFixed(1)}s ${x.mistake} ${x.reading === null ? "" : r2(x.reading)}`).join("; ")}; said: ${r.said.map((x) => JSON.stringify(x)).join(" ")}`);
 }
 
 if (values.write) {
