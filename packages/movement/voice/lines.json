@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 16,
+  "version": 17,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -60,6 +60,10 @@
     { "id": "how_dumbbell_romanian_deadlift", "when": "rule", "wordings": ["Knees soft, weights against your thighs. Push your hips back and keep them close to your legs."] },
     { "id": "how_good_morning", "when": "rule", "wordings": ["Bar across your upper back, knees soft. Push your hips back with a flat back, then stand tall."] },
     { "id": "how_hip_extension", "when": "rule", "wordings": ["Pad just below your hips, arms crossed. Bend at the hips, then rise until your body is straight."] },
+    { "id": "how_push_press", "when": "rule", "wordings": ["Bar on your shoulders, elbows forward. Dip your knees a little, drive up and press the bar overhead."] },
+    { "id": "how_kettlebell_push_press", "when": "rule", "wordings": ["Bell at your shoulder, free arm out. Dip your knees a little, drive up and punch the bell overhead."] },
+    { "id": "how_push_jerk", "when": "rule", "wordings": ["Bar on your shoulders. Dip and drive, drop under the bar with straight arms, then stand tall."] },
+    { "id": "how_split_jerk", "when": "rule", "wordings": ["Bar on your shoulders. Dip and drive, split your feet as you punch under, then step them together."] },
     { "id": "straight_line_top", "when": "rule", "wordings": ["Stop when your body is in a straight line.", "Rise only until your body is straight."] },
     {
       "id": "knees_out",

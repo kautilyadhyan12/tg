@@ -1,5 +1,5 @@
 {
-  "version": 16,
+  "version": 17,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -522,6 +522,38 @@
       "by": "ggml-base.en",
       "sha256": "b3a7b7dbd09fc5258cda3e41ab6f4cdf94f549ac887f683144e17fcb263901e7",
       "seconds": 6.66
+    },
+    {
+      "file": "how_push_press_1.m4a",
+      "words": "Bar on your shoulders, elbows forward. Dip your knees a little, drive up and press the bar overhead.",
+      "heard": "Bar on your shoulders, elbows forward. Dip your knees a little, drive up and press the bar overhead.",
+      "by": "ggml-base.en",
+      "sha256": "8137c9bc5711aa7deff793a9d429b7b1ff62628d1cb7705032713553be956ab6",
+      "seconds": 6.55
+    },
+    {
+      "file": "how_kettlebell_push_press_1.m4a",
+      "words": "Bell at your shoulder, free arm out. Dip your knees a little, drive up and punch the bell overhead.",
+      "heard": "Bell at your shoulder, free arm out. Dip your knees a little, drive up, and punch the bell overhead.",
+      "by": "ggml-base.en",
+      "sha256": "59a6a84b2d0acec679e47e5e0210d4a3fb539093b408e6924c699f8aab9de923",
+      "seconds": 6.38
+    },
+    {
+      "file": "how_push_jerk_1.m4a",
+      "words": "Bar on your shoulders. Dip and drive, drop under the bar with straight arms, then stand tall.",
+      "heard": "Bar on your shoulders. Dip and drive. Drop under the bar with straight arms, then stand tall.",
+      "by": "ggml-base.en",
+      "sha256": "dea90df6804541ded5c66bd8450a4348cdddbc679c955f126afe972c3271104a",
+      "seconds": 6.18
+    },
+    {
+      "file": "how_split_jerk_1.m4a",
+      "words": "Bar on your shoulders. Dip and drive, split your feet as you punch under, then step them together.",
+      "heard": "Bar on your shoulders. Dip and drive, split your feet as you punch under, then step them together.",
+      "by": "ggml-base.en",
+      "sha256": "c9d0e2b919d845959d8065d3fc3629c6ae8bbae4f6761c324ce8395164efe6e6",
+      "seconds": 6.34
     },
     {
       "file": "straight_line_top_1.m4a",
