@@ -135,7 +135,7 @@ export const photosPerSpot = (spot: string): number => (isPhotoPlace(spot) ? GYM
 /** What staff read when a section cannot be kept or found. */
 export const SECTION_WORDS = {
   needs_title: "Give this section a title, or remove it.",
-  changed: "Your sections were changed somewhere else. Press Cancel changes and make your change again.",
+  changed: "Your sections were changed somewhere else, and now show those changes. Check them and press Save again.",
   not_found: "This section has been removed. Press Cancel changes and make your change again.",
 } as const;
 

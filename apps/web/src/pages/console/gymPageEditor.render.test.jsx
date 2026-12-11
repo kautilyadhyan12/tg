@@ -10,7 +10,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
-import { leadSchema } from '@app/shared';
+import { SECTION_WORDS, leadSchema } from '@app/shared';
 import { PUBLIC_PAGE_BACKGROUND } from '../gymPublicView';
 
 const api = {
@@ -866,6 +866,59 @@ describe('sections of the business’s own (Q10)', () => {
     parts: ['about', KIDS, 'memberships', 'facilities', 'hours'],
     photos: [{ id: KIDS_PHOTO, width: 800, height: 600, place: KIDS, uploadKey: 'dddddddd-4444-4ddd-8ddd-dddddddddddd' }],
   };
+
+  // Second re-check, H: a Save refused because the sections were changed in another window. The builder shows those changes
+  // with this window's own, and Save pressed again does only what this window did.
+  const refused = () => Object.assign(new Error('409'), { response: { status: 409, data: { error: 'sections_changed', message: SECTION_WORDS.changed } } });
+  const typeKids = (words) => {
+    fireEvent.click(within(frame()).getByRole('button', { name: 'Change kids classes' }));
+    const box = screen.getByRole('group', { name: 'Change kids classes' });
+    fireEvent.change(within(box).getByLabelText('What it says about Kids classes'), { target: { value: words } });
+    return box;
+  };
+
+  it('another window added a section: Save is refused in words, the section comes in, and Save pressed again keeps it', async () => {
+    const BOXING = { id: 'eeeeeeee-5555-4eee-8eee-eeeeeeeeeeee', title: 'Boxing', words: 'Pads and bags.' };
+    const THERE = { ...SAVED, sections: [...SAVED.sections, BOXING], parts: ['about', KIDS, BOXING.id, 'memberships', 'facilities', 'hours'] };
+    api.getGymPage.mockResolvedValueOnce({ data: { page: SAVED } }).mockResolvedValue({ data: { page: THERE } });
+    api.setGymPage.mockRejectedValueOnce(refused()).mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...THERE, ...body } } }));
+    drawPage();
+    await screen.findByTestId('page-frame');
+    typeKids('Saturday mornings.');
+    press('Save changes');
+    expect((await screen.findByRole('alert')).textContent).toBe(SECTION_WORDS.changed);
+    // Boxing, added in the other window, is on the website here now; Kids classes keeps the words typed here.
+    await waitFor(() => expect(within(frame()).getByRole('heading', { level: 2, name: 'Boxing' })).toBeTruthy());
+    expect(within(frame()).getByText('Saturday mornings.')).toBeTruthy();
+    press('Save changes');
+    await screen.findByText(SAVED_ON);
+    const again = api.setGymPage.mock.calls[1][1];
+    expect(again).not.toHaveProperty('sectionsRemoved');
+    expect(again).not.toHaveProperty('sectionsAdded');
+    expect(again.sections.map((one) => [one.id, one.words])).toEqual([
+      [KIDS, 'Saturday mornings.'],
+      [LADIES, 'Weekdays 10 till 12.'],
+      [BOXING.id, 'Pads and bags.'],
+    ]);
+  });
+
+  it('another window removed the section being changed: Save is refused in words, its box closes, and it is not put back', async () => {
+    const THERE = { ...SAVED, sections: [SAVED.sections[1]], parts: ['about', 'memberships', 'facilities', 'hours'], photos: [] };
+    api.getGymPage.mockResolvedValueOnce({ data: { page: SAVED } }).mockResolvedValue({ data: { page: THERE } });
+    api.setGymPage.mockRejectedValueOnce(refused()).mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...THERE, ...body } } }));
+    drawPage();
+    await screen.findByTestId('page-frame');
+    // This window changes Kids classes' words and moves it up.
+    const box = typeKids('Saturday mornings.');
+    fireEvent.click(within(box).getByRole('button', { name: 'Move up' }));
+    press('Save changes');
+    expect((await screen.findByRole('alert')).textContent).toBe(SECTION_WORDS.changed);
+    // Kids classes is gone from the website and its box closed; with nothing left of this window's own, nothing to save.
+    await waitFor(() => expect(within(frame()).queryByRole('heading', { level: 2, name: 'Kids classes' })).toBeNull());
+    expect(screen.queryByRole('group', { name: 'Change kids classes' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+    expect(api.setGymPage).toHaveBeenCalledTimes(1);
+  });
 
   it('the worst thing: a section removed goes from the website with its photo on Save, asked first; a hidden one is drawn nowhere', async () => {
     api.getGymPage.mockResolvedValue({ data: { page: SAVED } });

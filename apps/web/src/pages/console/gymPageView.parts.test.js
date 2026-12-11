@@ -17,6 +17,7 @@ import {
   pageRequest,
   photoPlan,
   previewPage,
+  rebaseSections,
   removeSection,
   sectionProblems,
   showPart,
@@ -237,6 +238,63 @@ describe('sections of the business’s own (Q10)', () => {
     // Once saved, the page as loaded has it: the next Save does not name it added again.
     const after = { ...SAVED, sections: [...SAVED.sections, { id: NEW, title: 'Boxing', words: '' }] };
     expect(pageRequest(editSection(added, NEW, 'words', 'Pads.'), after)).not.toHaveProperty('sectionsAdded');
+  });
+
+  // Second re-check, H: after a refused Save the builder reads the page again; pressing Save again must do only what this
+  // window did, never remove a section another window added nor put back one it removed.
+  describe('a Save refused, then pressed again: this window\u2019s sections merged with the page as it now is', () => {
+    const BOXING = { id: NEW, title: 'Boxing', words: 'Pads.' };
+    const BOXING_PHOTO = { id: '77777777-aaaa-4aaa-8aaa-777777777777', width: 800, height: 600, place: NEW, uploadKey: 'b' };
+    const merged = (draft, fresh) => {
+      const kept = rebaseSections({ ...draft, photos: pageDraft(fresh).photos }, SAVED, fresh);
+      return { kept, sent: pageRequest(kept, fresh) };
+    };
+
+    it('added in another window: it comes in, shown where that window put it, with its photo; the next Save keeps it', () => {
+      const fresh = { ...SAVED, sections: [...SAVED.sections, BOXING], parts: ['about', KIDS, NEW, 'hours'], photos: [...SAVED.photos, BOXING_PHOTO] };
+      const typed = editSection(saved(), KIDS, 'words', 'Saturday mornings.');
+      const { kept, sent } = merged(typed, fresh);
+      expect(kept.sections.map((one) => [one.id, one.words])).toEqual([
+        [KIDS, 'Saturday mornings.'],
+        [LADIES, ''],
+        [NEW, 'Pads.'],
+      ]);
+      expect(kept.parts).toEqual(['about', KIDS, NEW, 'hours']);
+      expect(kept.photos.map((p) => p.id)).toContain(BOXING_PHOTO.id);
+      expect(sent).not.toHaveProperty('sectionsRemoved');
+      expect(sent).not.toHaveProperty('sectionsAdded');
+      expect(sent.sections.map((one) => one.id)).toEqual([KIDS, LADIES, NEW]);
+      expect(photoPlan(kept, fresh).remove).toEqual([]);
+    });
+
+    it('removed in another window: it leaves this one, its place and its photos with it; the next Save does not send it', () => {
+      const fresh = { ...SAVED, sections: [SAVED.sections[1]], parts: ['about', 'hours'], photos: SAVED.photos.filter((p) => p.place !== KIDS) };
+      // This window had moved Kids classes up and changed its words.
+      const typed = editSection({ ...saved(), parts: [KIDS, 'about', 'hours'] }, KIDS, 'words', 'Saturday mornings.');
+      const { kept, sent } = merged(typed, fresh);
+      expect(kept.sections.map((one) => one.id)).toEqual([LADIES]);
+      expect(kept.parts).toEqual(['about', 'hours']);
+      expect(kept.photos.map((p) => p.place)).not.toContain(KIDS);
+      expect(sent).not.toHaveProperty('sections');
+      expect(sent).not.toHaveProperty('sectionsAdded');
+    });
+
+    it('this window\u2019s own changes stay: one added here, one removed here, and words typed here', () => {
+      const fresh = { ...SAVED, sections: [...SAVED.sections, BOXING], parts: ['about', KIDS, NEW, 'hours'], photos: [...SAVED.photos, BOXING_PHOTO] };
+      const ADDED = '88888888-bbbb-4bbb-8bbb-888888888888';
+      const typed = editSection(removeSection(addSection(saved(), 'Swimming', () => ADDED).draft, LADIES), ADDED, 'words', 'Lanes.');
+      const { kept, sent } = merged(typed, fresh);
+      expect(kept.sections.map((one) => one.id)).toEqual([KIDS, NEW, ADDED]);
+      expect(sent.sectionsRemoved).toEqual([LADIES]);
+      expect(sent.sectionsAdded).toEqual([ADDED]);
+      expect(kept.parts).toContain(ADDED);
+      expect(kept.parts).toContain(NEW);
+    });
+
+    it('nothing changed elsewhere: the draft is as it was', () => {
+      const typed = editSection(saved(), KIDS, 'words', 'Saturday mornings.');
+      expect(rebaseSections(typed, SAVED, SAVED)).toEqual(typed);
+    });
   });
 
   it('a section’s photos stay in it: none is made the big photo, and an idea already added shows so, by any capitals', () => {

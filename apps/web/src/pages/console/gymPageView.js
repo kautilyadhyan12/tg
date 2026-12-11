@@ -20,6 +20,7 @@ import {
   gymContactPhoneProblem,
   highlightProblem,
   isPhotoPlace,
+  isSectionPart,
   offerProblem,
   offerShows,
   oneLine,
@@ -100,6 +101,27 @@ export function removeSection(draft, id) {
     parts: draft.parts.filter((part) => part !== id),
     photos: draft.photos.filter((photo) => photo.place !== id),
   };
+}
+
+/** After a Save that failed, refused because the sections were changed in another window or stopped part way (Q10): this
+ *  window's sections laid on the page as it now is (`fresh`), merged against the page this window loaded (`base`). Words
+ *  typed here are kept; a section added here stays, and one removed here stays removed; one removed elsewhere leaves, from
+ *  the parts and with its photos; one added elsewhere comes in, shown where the page shows it. So the next Save names only
+ *  what this window did, and never removes or puts back what another did. */
+export function rebaseSections(draft, base, fresh) {
+  const had = new Set((base.sections ?? []).map((one) => one.id));
+  const mine = new Map(draft.sections.map((one) => [one.id, one]));
+  const now = fresh.sections ?? [];
+  const sections = [
+    ...now.filter((one) => mine.has(one.id) || !had.has(one.id)).map((one) => mine.get(one.id) ?? one),
+    ...draft.sections.filter((one) => !had.has(one.id) && !now.some((there) => there.id === one.id)),
+  ];
+  const keep = new Set(sections.map((one) => one.id));
+  const parts = draft.parts.filter((part) => !isSectionPart(part) || keep.has(part));
+  (fresh.parts ?? []).forEach((part, at) => {
+    if (isSectionPart(part) && !had.has(part) && keep.has(part) && !parts.includes(part)) parts.splice(Math.min(at, parts.length), 0, part);
+  });
+  return { ...draft, sections, parts, photos: draft.photos.filter((photo) => isPhotoPlace(photo.place) || keep.has(photo.place)) };
 }
 
 export const sectionOf = (draft, id) => draft.sections.find((one) => one.id === id) ?? null;

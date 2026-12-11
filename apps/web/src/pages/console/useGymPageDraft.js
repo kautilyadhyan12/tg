@@ -17,6 +17,7 @@ import {
   pageDraft,
   pageRequest,
   photoPlan,
+  rebaseSections,
   photosChanged,
   draftProblems,
   unsentPhotos,
@@ -203,7 +204,8 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
         setPage(fresh);
         // A detail Settings refused stays as typed, under its box, to be put right.
         const contact = contactPatch(draft, fresh) === null ? pageDraft(fresh).contact : draft.contact;
-        setDraft({ ...kept, contact, photos: [...pageDraft(fresh).photos, ...unsent], logo: keptLogo(draft, fresh) });
+        // The sections merged with any change made in another window, so pressing Save again does only what this one did.
+        setDraft(rebaseSections({ ...kept, contact, photos: [...pageDraft(fresh).photos, ...unsent], logo: keptLogo(draft, fresh) }, page, fresh));
       } catch {
         // The page could not be read again: the draft stays as it was, and Save tries all of it.
       }

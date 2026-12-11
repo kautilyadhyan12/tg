@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowDown, ArrowLeft, ArrowUp, Check, Eye, EyeOff, Loader2, Pencil } from 'lucide-react';
-import { GYM_PAGE_PART_WORDS, isPhotoPlace } from '@app/shared';
+import { GYM_PAGE_PART_WORDS, gymPageSectionIdSchema, isPhotoPlace } from '@app/shared';
 import { orgService } from '../../api/orgsApi';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
 import { Question } from '../../components/console/ConsoleBoxes';
@@ -150,8 +150,10 @@ function Website({ org }) {
   const [step, setStep] = useState(0);
   /** What each question changes, put back as it was when the question began if it is skipped. */
   const [began, setBegan] = useState(null);
-  /** The part pressed on the website, whose box is open in the side panel, or null. */
-  const [part, setPart] = useState(null);
+  /** The part pressed on the website, whose box is open in the side panel, or null. A section removed in another window,
+   *  found when a Save is refused, closes its box (Q10). */
+  const [pressed, setPart] = useState(null);
+  const part = pressed !== null && gymPageSectionIdSchema.safeParse(pressed).success && sectionOf(draft, pressed) === null ? null : pressed;
   const [firstTime, setFirstTime] = useState(false);
   const [offline, setOffline] = useState(false);
 
