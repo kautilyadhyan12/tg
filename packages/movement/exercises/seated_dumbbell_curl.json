@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "id": "seated_dumbbell_curl",
+  "version": 1,
+  "movement": "curl",
+  "research": "Kd's research file, \"Seated Dumbbell Biceps Curl\" (his folder, Dumbbells/Seated Dumbbell Biceps Curl), its five common mistakes; its reference video, the one members are shown, is Seated Dumbbell Biceps Curl correct.mp4, filmed side on (54m-i, 2026-12-10).",
+  "cue": {
+    "words": "Sit tall, elbows close to your body. Curl the weights up, then lower them slowly.",
+    "source": "Research file, \"Seated Dumbbell Biceps Curl\", setup and execution: keep your chest up; elbows close to your torso; curl the dumbbells toward your shoulders, letting only the forearms move; lower the weights over 2 to 3 seconds."
+  },
+  "mistakes": [
+    {
+      "id": "body_swings",
+      "name": "Swinging the body",
+      "source": "Research file: \"Swinging or leaning back to lift the weight. This means it's too heavy.\"",
+      "camera": "not checked",
+      "why": "The camera's lean of the trunk has no direction (54k-ii): side on, a lean back reads as a lean forward. No video in Kd's folders shows a swinging curl to set a line from; a swing past the movement's own \"trunk still\" is another movement, with no word."
+    },
+    {
+      "id": "elbows_drift",
+      "name": "Elbows drifting forward",
+      "source": "Research file: \"Moving the elbows forward, which turns the exercise into a shoulder movement.\"",
+      "camera": "not checked",
+      "why": "Kd's two videos of it read the upper arm moving 57 and 42 degrees (seated) and past level (incline), where his proper curlers move it at most 42: one wrong rep reads as a proper one, so no line parts them. Past the curl's own line, 51 degrees, a curl is another movement, with no word: a front raise with bent elbows moves it as far (61 and 71)."
+    },
+    {
+      "id": "shoulders_shrug",
+      "name": "Shrugging the shoulders",
+      "source": "Research file: \"Shrugging the shoulders during the lift.\"",
+      "camera": "cannot see",
+      "why": "No measure reads the shoulders against the head: the pose model's face points are not used for form."
+    },
+    {
+      "id": "weights_drop",
+      "name": "Dropping the weights quickly",
+      "source": "Research file: \"Dropping the weights quickly and losing the eccentric benefit.\"",
+      "camera": "not checked",
+      "why": "How fast a curl is lowered is not checked yet: Kd's proper curls are lowered at their own pace, and no video in his folders shows a dropped curl to set a line from."
+    },
+    {
+      "id": "partial_range",
+      "name": "Cutting the range short",
+      "source": "Research file: \"Cutting the range short, especially at the bottom.\"",
+      "camera": "counting",
+      "rule": "depth"
+    }
+  ]
+}

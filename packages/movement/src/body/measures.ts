@@ -584,6 +584,10 @@ const BOTH_SIDES = [
   { name: "both hips", unit: "degrees", sides: ["left hip", "right hip"] },
   { name: "heels lift", unit: "legs", sides: ["left heel lift", "right heel lift"] },
   { name: "hips over toes", unit: "legs", sides: ["left hip over toes", "right hip over toes"] },
+  // The curl's arms (54m-i): a forearm rising from hanging as its elbow bends, each arm read by itself where a movement is
+  // driven by each side (`Movement.drive.sides`), a one-arm preacher curl's other arm resting bent on the pad.
+  { name: "forearms lean", unit: "degrees", sides: ["left forearm lean", "right forearm lean"] },
+  { name: "both elbows", unit: "degrees", sides: ["left elbow", "right elbow"] },
 ] as const satisfies readonly {
   readonly name: string;
   readonly unit: Unit;
@@ -594,6 +598,16 @@ export type MeasureName = (typeof DEFS)[number]["name"] | (typeof FOOT_DEFS)[num
 
 /** The fixed list, in order, with each measure's unit. */
 export const MEASURE_LIST: readonly { readonly name: MeasureName; readonly unit: Unit }[] = [...DEFS, ...FOOT_DEFS, ...BOTH_SIDES].map((m) => ({ name: m.name, unit: m.unit }));
+
+/** The measures of both sides (`BOTH_SIDES`), by name. */
+export const BOTH_SIDES_MEASURES: ReadonlySet<string> = new Set<string>(BOTH_SIDES.map((b) => b.name));
+
+/** One side's own measure of a measure of both sides (`BOTH_SIDES`: "forearms lean", the left, is "left forearm lean");
+ *  any other measure is itself. */
+export function sideOf(name: string, side: "left" | "right"): string {
+  const both = BOTH_SIDES.find((b) => b.name === name);
+  return both === undefined ? name : both.sides[side === "left" ? 0 : 1];
+}
 
 /** A foot's own measures and those of both feet together (54h): a heel or a hip over its own toes, or the hips' place on the
  *  picture, never over the floor. A calf raise moves them a tenth of what a squat moves the hips, so the tool that sets a

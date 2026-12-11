@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 16,
+  "version": 17,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -61,6 +61,15 @@
     { "id": "how_good_morning", "when": "rule", "wordings": ["Bar across your upper back, knees soft. Push your hips back with a flat back, then stand tall."] },
     { "id": "how_hip_extension", "when": "rule", "wordings": ["Pad just below your hips, arms crossed. Bend at the hips, then rise until your body is straight."] },
     { "id": "straight_line_top", "when": "rule", "wordings": ["Stop when your body is in a straight line.", "Rise only until your body is straight."] },
+    { "id": "how_barbell_curl", "when": "rule", "wordings": ["Elbows pinned to your sides. Curl the bar to your shoulders, then lower it slowly."] },
+    { "id": "how_ez_bar_curl", "when": "rule", "wordings": ["Hold the angled grips, elbows at your sides. Curl to your upper chest and lower it slowly."] },
+    { "id": "how_seated_dumbbell_curl", "when": "rule", "wordings": ["Sit tall, elbows close to your body. Curl the weights up, then lower them slowly."] },
+    { "id": "how_incline_dumbbell_curl", "when": "rule", "wordings": ["Lie back on the bench, arms hanging straight. Keep your upper arms still and curl up."] },
+    { "id": "how_ez_bar_preacher_curl", "when": "rule", "wordings": ["Armpits at the top of the pad. Curl the bar up, and lower it slowly without locking out."] },
+    { "id": "how_dumbbell_preacher_curl", "when": "rule", "wordings": ["Upper arm flat on the pad. Curl the weight up, then lower it slowly without locking out."] },
+    { "id": "how_hammer_preacher_curl", "when": "rule", "wordings": ["Thumb up, upper arm on the pad. Curl up and lower slowly, keeping the grip the same."] },
+    { "id": "how_cable_preacher_curl", "when": "rule", "wordings": ["Upper arms flat on the pad. Curl the bar up, and lower it slowly without resting the stack."] },
+    { "id": "curl_higher", "when": "rule", "wordings": ["Curl all the way up to count.", "Curl a little higher to count."] },
     {
       "id": "knees_out",
       "when": "rule",
