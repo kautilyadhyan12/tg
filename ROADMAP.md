@@ -1042,7 +1042,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
         - 54l-ii. [x] **The good morning and the 45-degree hip extension** — merged 2026-12-11 (PR #791).
     - 54m. **The elbow alone** (exercise folder 2)**:**
         - 54m-i. [x] **Curls** — merged 2026-12-11 (PR #792).
-        - 54m-i-b. [ ] **The curls' elbows correction**: "Keep your elbows at your sides." on the four curls without a pad (Kd, 2026-12-11).
+        - 54m-i-b. [x] **The curls' elbows correction** — merged 2026-12-12 (PR #798).
         - 54m-ii. [ ] **Triceps extensions** (3): dumbbell overhead, incline dumbbell, lying EZ-bar.
     - 54n. **Pressing from a bench** (exercise folder 2)**:**
         - 54n-i. [ ] **Bench presses** (6 folders): flat, incline (two folders) and decline barbell, decline dumbbell, the kettlebell floor press; the flat dumbbell bench press's one video once Kd adds its research file.
