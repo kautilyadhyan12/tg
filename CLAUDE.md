@@ -129,9 +129,10 @@ line, next to the model and effort. When in doubt, the bigger size.
    Records ride on the job's own pull request, never a pull request of their own: a
    push that changes only `.md` files runs just the secrets scan, and every code push
    runs every check, but for the movement's own tests and proof, which a pull request
-   that changed only the website, the server or the phone app (but the coach's clips)
-   leaves out (Kd, 2026-12-11,
-   `rulings/2026-12-11-proof-when-read.md`) — the `what changed` job in
+   that changed only the website, the server, the phone app (but the coach's clips) or
+   the shared package's files that the movement does not use leaves out (Kd, 2026-12-11
+   and 2026-12-12, `rulings/2026-12-11-proof-when-read.md`,
+   `rulings/2026-12-12-movement-own-door.md`) — the `what changed` job in
    `.github/workflows/ci.yml` decides, not the terminal.
 
 ## 3. Writing for Kd
@@ -473,14 +474,20 @@ re-read only what changed: 5.4 s and 17.2 s when nothing had. On the laptop a te
 runs the remembering ones, while a job is being built and before every push, for every
 package the job touched, with the job's own tests. The plain run from zero is GitHub's, on
 every push, with the whole repository's tests (but the movement's, on a pull request that
-changed only folders they read nothing from, §2.8), and `master` refuses a merge until its six
+changed only files they read nothing from, §2.8), and `master` refuses a merge until its six
 checks pass. **After every push, read GitHub's checks and fix whatever is red before
 saying the job is ready**: a remembered lint does not re-read a file nobody touched, so a
 fault that a change elsewhere causes in it shows there first. Measured on 2026-10-12:
 three plain runs before three pushes cost one job 25 minutes on the laptop, GitHub's own
 run took about 11 then (11.2 minutes on 2026-11-25, its checks' parts each on a machine of its own, after 26 to 55 on
 one machine; a part past 25 minutes goes red and is split again), and it was GitHub that caught that job's failing
-database test. What
+database test. **One push a round** (Kd, 2026-12-12, `rulings/2026-12-12-movement-own-door.md`): a
+push made while the branch's own checks are running throws that run away and starts it again, and on 2026-12-11 that
+was 23 of 68 runs and 3,363 of 14,643 minutes of GitHub's machines. So a round's code and its records go up in ONE
+push, and a terminal does not push again while its run is going, but to mend that run's own red part or to take
+`master` in. **The movement takes the shared package by its own door** (the same ruling): code in
+`packages/movement` imports `@app/shared/movement`, never `@app/shared`; a shared file the movement comes to need
+is added to `packages/shared/src/movementEntry.ts` and to `MOVEMENT_READS` in `ci.yml` in the same pull request. What
 the remembering ones keep is under each package's `node_modules/.cache`, which git
 ignores; delete that folder if a remembered result ever looks wrong.
 
