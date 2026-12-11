@@ -75,11 +75,9 @@ describe("the worst thing next: no other movement is counted as a curl, nor told
 
   it("each counts 0 and is told nothing, but the moments written on Kd's floor videos (54m-i's limit: the camera cannot see a weight)", () => {
     expect(others.filter((r) => r.count !== 0 || (told(r.reps).length > 0 && r.entry.told === undefined)).map((r) => [r.label, r.count, told(r.reps)])).toEqual([]);
-    // Written: his chair and his bed, each told the curl's own words once, never another line.
-    expect(others.filter((r) => told(r.reps).length > 0).map((r) => [r.label, told(r.reps)])).toEqual([
-      ["usual_v08", ["Curl all the way up to count."]],
-      ["usual_v13", ["Curl all the way up to count."]],
-    ]);
+    // As filmed none is told anything: since round one, "curled up" at 78 leaves his chair's and his bed's forearms (60) short of
+    // three quarters of the way, never tried, and "trunk still" at 47 refuses his trunk sitting up on the bed (55).
+    expect(others.filter((r) => told(r.reps).length > 0).map((r) => [r.label, told(r.reps)])).toEqual([]);
     // And counted, so written as open: his four curl-shaped moments with no weight.
     expect(TABLE.rows.filter((r) => isOther(r.entry, CURL.name) && r.entry.open !== undefined && r.count > 0).map((r) => [r.label, r.count])).toEqual(OPEN_COUNTS);
   });
@@ -179,11 +177,11 @@ describe("a curl drawn as Kd's people do one, and the one rule that each case be
   });
 });
 
-describe("the count's two rules: the forearm rises at least 47 degrees, and up to at least 71 from hanging", () => {
+describe("the count's two rules: the forearm rises at least 47 degrees, and up to at least 78 from hanging", () => {
   it.each([
     [140, "counted", null],
-    [72, "counted", null],
-    [66, "short", "Curl all the way up to count."],
+    [80, "counted", null],
+    [72, "short", "Curl all the way up to count."],
   ] as const)("the forearm up to %i degrees: %s", (top, verdict, reason) => {
     expect(reps(curl(top, 70)).map((r) => [r.verdict, r.reason])).toEqual([[verdict, reason]]);
   });
@@ -269,17 +267,17 @@ const OPEN_COUNTS = [
   ["floor_phone_test 22.3-31.4 s", 1],
   ["usual_v04 19.2-23.2 s", 1],
   ["usual_v05", 2],
-  ["usual_v12", 5],
+  ["usual_v12", 4],
 ];
 const VERSIONS = [
-    ["barbell_curl", 1, "2b157d1186bd83afdd0b81e79e105c8f8be4f1ad9f53e7ebb574c7069ad86ee4"],
-    ["standing_ez_bar_curl", 1, "18bc252e2c0ab0e70653a9bb3aec6a02ffbd1c754e6ecdcbd28539ed24f1cf67"],
-    ["seated_dumbbell_curl", 1, "8026f59b3aab8797a89ab4d6018df7dbd5cf468e353ba78d534c09b2b56bd878"],
-    ["incline_dumbbell_curl", 1, "6e0ab1cf9dee0f87391aaf7e3aac97b1db96602d53c715b391b7dcb246802c58"],
-    ["ez_bar_preacher_curl", 1, "f19f8e0827861549ac1f272dd29a96789833cde271494c601000ad062d467796"],
-    ["dumbbell_preacher_curl", 1, "9864a16c13fb5822007f664af84cf84a3b34fe4386f984a35a360986afd03f8c"],
-    ["dumbbell_hammer_preacher_curl", 1, "d8b2fc295039e980c3039f497a826524e89f02cca9b87488c2452136735d94db"],
-    ["cable_preacher_curl", 1, "0fe7ce9e93bf3d6689cfd4f46a4a368204d772a68bf0390f96123b8c27f507e1"],
+    ["barbell_curl", 1, "f8c6c05965b6570e56464a60403be0d56d551ab7da04211b62d01a3345dacf57"],
+    ["standing_ez_bar_curl", 1, "d7e1ab9a1f5bee89c57c7afd285a4d5ce4371c45d0a09409aebb2fda86a216d1"],
+    ["seated_dumbbell_curl", 1, "5690ff57d5fed5d74a07851e1d06dc99eeb16ffe70dafb51c737e45396750118"],
+    ["incline_dumbbell_curl", 1, "d437a8f9cb75d1944eec0afaf4d73e7623983d83b52b903cbdab17b7d0c97dfe"],
+    ["ez_bar_preacher_curl", 1, "7afc7605dd3fa432956e5bb1a4cdef71499d7461047eeae570a0bf421576f09c"],
+    ["dumbbell_preacher_curl", 1, "0daeded3b384a3e9df0ab15eefcfa369a9173d51f301bf043271c5b869b584e4"],
+    ["dumbbell_hammer_preacher_curl", 1, "96433c26e97c439ebb3897f65423690c6e1ecc4946eb3239d959575e8987f63a"],
+    ["cable_preacher_curl", 1, "d42e93f6a51b8d8612e71c294d651f6180d98635aec820b01fb9fd0d4566da71"],
 ] as const;
 
 describe("each camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {

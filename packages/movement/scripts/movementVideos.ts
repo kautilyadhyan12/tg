@@ -847,13 +847,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   {
     file: "movement-points/deadlift_kettlebell",
     movement: "deadlift",
-    under: {
-      curl: {
-        told:
-          "Told \"Curl all the way up to count.\" once under the curl played twice as slowly: as she stands with the bell her forearm swings " +
-          "up 45 degrees, short of the curl's line, the upper arm still. No job yet (54m-i's handoff, for Kd).",
-      },
-    },
     person: "woman, kettlebell deadlift, red racks",
     view: "side",
     reps: 3,
@@ -1297,10 +1290,12 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       curl: {
         phoneOpen: {
           why:
-            "Reported, never judged, on both (the pose model puts his forearm low at the top of each curl): the laptop's reading counts none of his three curls and the phone's one.",
+            "Reported, never judged, on both (the pose model puts his forearm 60 to 70 degrees from hanging at the top of each curl, the " +
+            "dumbbell at his shoulder): the laptop's reading tells none of his three curls anything, and since round one's \"curled up\" at " +
+            "78 the phone's tells one to curl higher. No job yet: the pose model's reading of an incline curl's top (54m-i's handoff).",
           differences: [
-            "the laptop counts 0, the phone 1",
-            "the phone also says 7.3 s counted",
+            "the phone also says 7.3 s short (curled up)",
+            "the coach says \"\" on the laptop, \"Curl all the way up to count.\" on the phone",
           ],
         },
       },
@@ -1329,13 +1324,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
             "the laptop says 10.3 s counted, the phone 7.7 s counted",
             "the phone also says 10.3 s counted",
           ],
-        },
-        leftOutOpen: {
-          count: 2,
-          fewer: true,
-          why:
-            "With him left out of the numbers, \"curled up\" is set from the others at 94 degrees, above his tops (86 to 95: his forearm ends lower " +
-            "on the incline than theirs): two of his four curls read short. No job yet: an incline curl's top set from more incline curlers (54m-i's handoff).",
         },
       },
     },
@@ -2477,7 +2465,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   },
   {
     ...floorOther("usual_v08", "floor", "side", "The phone on the floor, upright; barefoot: he sits on a chair side on, gets up, sits (a chair squat's movement: 54)."),
-    under: { curl: { told: "Told \"Curl all the way up to count.\" under the curl, as filmed and under most replays: getting up from the chair he swings a forearm up 44 degrees, his trunk rising 34, as far as a proper preacher curler's moves (54m-i's limit, no job yet: its handoff, for Kd)." } },
+    under: { curl: { told: "Told \"Curl all the way up to count.\" under the curl with 15 or 8 pictures a second, pictures dropped unevenly, the chip's gap, or played slower or twice as slowly, never as filmed: getting up from the chair he swings a forearm up to 63 to 66 degrees from hanging, short of the curl's line, 78 (54m-i's limit, no job yet: its handoff, for Kd)." } },
     open:
       "54, where the chair squat is made on the squat: sitting down on a chair and getting up is a chair squat's movement, which this list " +
       "counts as a twin of the squat (chair_squat_reference). Drawn 2026-11-25 (52d-i), a picture a second: he walks from the phone, sits at " +
@@ -2503,11 +2491,11 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     },
   },
   floorOther("usual_v09", "floor", "side", "The phone on the floor, upright: he stands at a chair, one leg lifted and bent."),
-  { ...floorOther("usual_v10", "floor", "side", "The phone on the floor, on its long side: he sits on a chair, gets up, sits (54)."), under: { curl: { replayOpen: { replays: ["slower", "twice as slow"], why: "Getting up from a chair a forearm rises 69 degrees, the elbow bent: played 1.5 or 2 times as slowly it counts 1. No job yet (54m-i's handoff, for Kd)." }, told: "Told \"Curl all the way up to count.\" once under the curl with pictures dropped unevenly, as he gets up from the chair a forearm rising 67 degrees to 71 from hanging, the line. No job yet (54m-i's handoff, for Kd)." } } },
-  { ...floorOther("usual_v12", "raised", "between", "The phone raised, upright: he sits on a chair from the front and the side, stands, puts one knee on the chair."), under: { curl: { open: "Counted 5 under the curl: standing with one knee on the chair he waves his left hand, the forearm rising 71 to 153 degrees with the upper arm still: a curl's movement with no weight, and told \"Curl all the way up to count.\" four times as his hand rises short of the curl's line (54m-i's limit, no job yet (its handoff, for Kd): the camera cannot see a weight in the hand).", told: "Told \"Curl all the way up to count.\" four times under the curl as he waves his hand, the forearm rising short of the curl's line (54m-i's limit, no job yet: its handoff, for Kd)." } } },
+  { ...floorOther("usual_v10", "floor", "side", "The phone on the floor, on its long side: he sits on a chair, gets up, sits (54)."), under: { curl: { told: "Told \"Curl all the way up to count.\" once under the curl with pictures dropped unevenly, or played slower or twice as slowly, never as filmed: as he gets up from the chair a forearm rises to 71 from hanging, the elbow bent, short of the curl's line, 78. No job yet (54m-i's handoff, for Kd)." } } },
+  { ...floorOther("usual_v12", "raised", "between", "The phone raised, upright: he sits on a chair from the front and the side, stands, puts one knee on the chair."), under: { curl: { open: "Counted 4 under the curl: standing with one knee on the chair he waves his left hand, the forearm rising 79 to 154 degrees with the upper arm still: a curl's movement with no weight, and told \"Curl all the way up to count.\" four times as his hand rises short of the curl's line and \"Keep your whole body in view.\" once (54m-i's limit, no job yet (its handoff, for Kd): the camera cannot see a weight in the hand).", told: "Told \"Curl all the way up to count.\" four times under the curl as he waves his hand, the forearm rising short of the curl's line, and \"Keep your whole body in view.\" once as it goes out of sight (54m-i's limit, no job yet: its handoff, for Kd)." } } },
   {
     ...floorOther("usual_v13", "raised", "side", "The phone raised, on its long side: he lies on a bed, raises a leg, sits up."),
-    under: { curl: { told: "Told \"Curl all the way up to count.\" under the curl, as filmed and under most replays: sitting up on the bed a forearm rises 38 degrees, his trunk rising 55 (54m-i's limit, no job yet: its handoff, for Kd).", replayOpen: { replays: ["8 a second", "uneven"], why: "Sitting up on the bed a forearm rises 72 degrees with the upper arm still, a curl's movement with no weight: with fewer or unevenly dropped pictures it lasts the curl's half second and counts 1. No job yet (54m-i's handoff, for Kd)." } } },
+    under: { curl: { told: "Told \"Curl all the way up to count.\" once under the curl at 8 pictures a second, never as filmed: sitting up on the bed a forearm rises to 76 from hanging with the upper arm still, short of the curl's line, 78 (54m-i's limit, no job yet: its handoff, for Kd).", replayOpen: { replays: ["uneven"], why: "Sitting up on the bed a forearm rises to 78 from hanging with the upper arm still, a curl's movement with no weight: with unevenly dropped pictures it lasts the curl's half second and counts 1. No job yet (54m-i's handoff, for Kd)." } } },
     movement: "sit-up",
     reps: 2,
     seen:

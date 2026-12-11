@@ -3848,10 +3848,14 @@ each its clip's source: Barbell Biceps Curl.mp4, Standing EZ-Bar Biceps Curl2, S
 Biceps Curlcorrect2 (side on), EZ-Bar Preacher Curl3 before its cut at 4.2 s (side on), Dumbbell Preacher Curl1 (from the front),
 Dumbbell Hammer Preacher Curl2 (three quarters) and Cable Preacher Curl2 (from the front left).
 - **Read on each arm by itself** (the engine's `Movement.drive.sides` "each"; `BothSides` in matcher.ts): a matcher for each arm, every
-  measure of both sides read on that arm alone, and their reps joined: a rep of either arm is a rep, and reps of both at the same time
-  (each from half way up to back down) are one, judged as the arm judged furthest along, of two alike the one whose drive went further.
-  A rep judged on one arm while the other is in a rep begun before it came back waits for that rep, so an arm read short is never told
-  so while the other counted. A one-arm preacher curl's other arm rests bent on the pad, its forearm as low as the working arm's at the
+  measure of both sides read on that arm alone, and their reps joined: a rep of either arm is a rep, and reps of both lying together
+  (each from half way up to back down) for at least 0.7 of the shorter are one (`MatchLimits.together`, since round one: any overlap
+  at all joined arms taking turns, so that six alternating curls counted three), judged as the arm judged furthest along, of two alike
+  the one whose drive went further. Measured on every curl video under every held replay and every other movement's video, two arms'
+  reps that count or say something lie together for 0.96 of the shorter at the least; arms taking turns, the next starting as the
+  other reaches its top, for under 0.45. A rep judged on one arm while the other is in a rep that could still be one with it waits for
+  that rep, or until it can no longer be, so an arm read short is never told so while the other counted, and a curl taking its turn is
+  told as it comes back. The set's end gives what is left a rep a call. A one-arm preacher curl's other arm rests bent on the pad, its forearm as low as the working arm's at the
   bottom (Dumbbell Preacher Curl1: 31 to 43 degrees from hanging, the working arm's 30 at its lowest), so the two arms read together
   rose half as far. Two measures of both sides are new: "forearms lean" and "both elbows".
 - **The drive is the forearm's lean from hanging** (read "either"): side on, the elbow's angle is refused on the picture at the top of
@@ -3859,10 +3863,13 @@ Dumbbell Hammer Preacher Curl2 (three quarters) and Cable Preacher Curl2 (from t
   degrees of hanging (the hand below the elbow), the upper arm below level (80), and the elbow within 60 degrees of straight where it is
   read (120: a preacher curl starts short of lockout), so the top of a curl is never a start and a weight held at the chest never ready.
 - **The rules,** set by `movement-check` from the 17 people as filmed and under the replays that set numbers (365 reps), each person
-  left out in turn: **depth**, the forearm rising at least 47 degrees from where it hung, and **curled up**, up to at least 71 from
-  hanging, both told "Curl all the way up to count." when short; and five match rules, another movement with no word when broken:
+  left out in turn: **depth**, the forearm rising at least 47 degrees from where it hung, and **curled up**, up to at least 78 from
+  hanging (since round one not fitted: half way between the shallowest proper curl, 85.89 as filmed and under every held replay, and
+  the furthest other movement's rep it refuses, 70.90, Kd getting up from a chair; fitted it was 71, and 94 with an incline curler left
+  out, who was then told to curl higher on two of his four curls), both told "Curl all the way up to count." when short; and five match rules, another movement with no word when broken:
   **elbow bends** to 133 at most at the top (a straight-arm raise), **upper arm stays** within 51 degrees of where it hung (a front
-  raise with bent elbows moves it 61 and 71, a hang clean 67), **trunk still** within 56 (a swing, a clean from the floor), **hips
+  raise with bent elbows moves it 61 and 71, a hang clean 67), **trunk still** within 47 (a swing, a clean from the floor; since round
+  one not fitted: half way between the furthest proper curl, 42.58, and Kd sitting up on a bed, 51.91, under every held replay), **hips
   stay** within 0.37 of a leg on the picture (`hips up the picture`, not over the floor: half way between the furthest proper curl,
   0.33, and the least a squat with curled arms moves them, 0.42, Kd's sumo squat; at a preacher bench the pad hides the feet, and the
   hips over the floor read up to 0.45 under a far phone), and **takes its time**, half a second at least from half way up to back down
@@ -3877,9 +3884,9 @@ Dumbbell Hammer Preacher Curl2 (three quarters) and Cable Preacher Curl2 (from t
   seated man's proper curls); "hips stay" over the floor (above); a rule that the upper arm stays below level ("upper arm stays" makes it needless); Kd's two curls with the elbows swinging forward (Seated Dumbbell Biceps Curl wrong, Incline Dumbbell Biceps Curlwrong form)
   setting the numbers: their upper arms move 57 and 42 degrees and past level, as far as a front raise's, and set from them "upper arm
   stays" let the front raise and the hang clean in. They are reported, never judged.
-- **Measured:** every judged set counts by eye as filmed (18 sets of 17 people, 37 curls), with each person left out but one (below),
+- **Measured:** every judged set counts by eye as filmed (18 sets of 17 people, 37 curls), with each person left out too,
   nothing marked and the coach saying only the count; every other movement's video counts 0 under the curl and is told nothing, as
-  filmed, with every set of numbers, but the four written below. The videos: 23 of Kd's, 20 measured (three kept before as other
+  filmed, with every set of numbers, but four moments of Kd's floor videos, written below. The videos: 23 of Kd's, 20 measured (three kept before as other
   movements'), and his bicep curl reference of 2026-11-16; Barbell Biceps Curl1 (it ends half way down) and Incline Dumbbell Biceps
   Curlcorrect1 (three takes, its camera moving) are reported; so are Standing EZ-Bar Biceps Curl.mp4, whose camera follows him, sliding up to 10 cm a second, and Curlcorrect3, whose forearm the pose model puts at 60 to 70 degrees
   from hanging at the top of each curl where the pictures show the dumbbell at his shoulder.
@@ -3890,11 +3897,11 @@ Dumbbell Hammer Preacher Curl2 (three quarters) and Cable Preacher Curl2 (from t
   shoulders, the head, the bench's slope and the seat's height, the weight and the stack.
 - **Limits and known cases, in plain sight:** four moments of Kd's own floor videos are a curl's movement with no weight, and the camera
   cannot see a weight: facing the phone he lifts a forearm as he sinks into a squat (counted 1), after a squat he lifts a hand (1),
-  sitting cross-legged he raises a hand to his chin (2), with a knee on a chair he waves (5, and told "Curl all the way up to count."
-  four times); and two are told those words once with no count: getting up from a chair (a forearm up 44 degrees, the trunk 34, as far
-  as a proper preacher curler's trunk moves) and sitting up on a bed. No job removes them yet. With his own person left out, the incline curler of the split picture (Curlcorrect5) counts 2
-  of 4: "curled up" set from the others is 94, above his tops (86 to 95). At a preacher bench the trunk and the hips are read through the
-  pad. **Each reference** counts every curl as filmed, under every replay that must hold and from a phone on the floor, nothing marked
+  sitting cross-legged he raises a hand to his chin (2), with a knee on a chair he waves (4, and told "Curl all the way up to count."
+  four times and "Keep your whole body in view." once). Since round one no other video is told anything as filmed (getting up from a
+  chair and sitting up on a bed were told the curl's words: "curled up" at 78 leaves their forearms short of three quarters of the way,
+  never tried, and "trunk still" at 47 refuses the bed's sitting up). No job removes them yet; whether the curls are published counting
+  with them written is Kd's (54m-i's handoff). At a preacher bench the trunk and the hips are read through the pad. **Each reference** counts every curl as filmed, under every replay that must hold and from a phone on the floor, nothing marked
   and nothing said, but three, each written: the EZ-bar preacher reference's one curl in its part played is the one the passer-by
   between reps hides; the hammer preacher reference begins mid-set, his arm turning at the bottom with no pause, and at 15 and 8
   pictures a second, with pictures dropped unevenly or the curl done faster, his one curl has no start (a live set begins held
@@ -3904,13 +3911,19 @@ Dumbbell Hammer Preacher Curl2 (three quarters) and Cable Preacher Curl2 (from t
   counts, marks and says what the laptop's does under each of the eight files, but three, written: the dumbbell preacher curler of
   Preacher Curl2 holds still at the bottom 0.13 s before his first curl, where a start needs 0.2, and the phone finds no start
   there; the split-picture incline curler's elbow is read nearly straight in 3D at the top of his third curl, which the phone counts
-  twice; and the reported Curlcorrect3 counts one on the phone.
+  twice; and on the reported Curlcorrect3 the phone tells one curl to curl higher (since round one; its forearm read low at the
+  top).
 - **Under the replays,** each written on its video (`replayOpen` under the curl), no job yet: the hammer and dumbbell preacher videos
   begin mid-set, the arm turning at the bottom with no pause, and with fewer, uneven or chip-moved pictures, or the curl done faster,
   their first curl has no start; and curl-shaped arm movements with no weight, which last a curl's half second only played 1.5 or 2
-  times as slowly, shaken, moved by the chip's gap or passed in front of, count 1 to 4 on seven other videos: the hands on a barbell
-  behind the neck (a barbell lunge) or across the back (a back squat), an arm swung while he turns round, gets up from a chair or sits
+  times as slowly, shaken, moved by the chip's gap or passed in front of, count 1 to 4 on six other videos: the hands on a barbell
+  behind the neck (a barbell lunge) or across the back (a back squat), an arm swung while he turns round, between squats, or as he sits
   up on the floor or a bed (Kd's floor videos). A tighter time than half a second would lose his quickest curl played faster (0.8 s).
+  Told the curl's words under some replays, never as filmed, each written (`told`): getting up from a chair and sitting up on a bed
+  ("Curl all the way up to count."), turning round, an arm going out of sight ("Keep your whole body in view.").
+- **From a phone on the floor** (the redraw, shown, not held, `curlsProof.test.ts`): every judged set counts by eye, nothing said, but
+  four, written there with the rule that loses each: the incline curler of Curlcorrect5 3 of 4 and the cable reference 0 of 2 ("hips
+  stay"), EZ-Bar Preacher Curl1 1 of 2 ("elbow bends"), and Dumbbell Preacher Curl2 0 of 2 (it begins mid-set: no curl begins).
 - **The hip thrust, moved by a curl video:** Kd's close cable preacher curl (Cable Preacher Curl1), its legs out of the picture,
   reaches the hip thrust's depth and hips open, moves its shoulders 0.189 (under "shoulders stay", 0.21) and, at 15 pictures a
   second, reads 41.0 on "back on the bench" (40 until then): every line held, it was told "Keep your whole body in view." only

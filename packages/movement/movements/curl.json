@@ -66,11 +66,16 @@
           "forearms lean"
         ]
       },
-      "atLeast": 71,
+      "atLeast": 78,
       "seen": "always",
+      "standard": {
+        "at": 78,
+        "room": "none",
+        "source": "Not fitted: half way between the shallowest proper curl, 85.89 as filmed and under every held replay, and the furthest other movement's rep the line refuses, 70.90 (Kd getting up from a chair, pictures dropped unevenly). Fitted from the people it was 71, and 94 with an incline curler left out, who was then told to curl higher on two of his four curls."
+      },
       "short": "Curl all the way up to count.",
       "unseen": "Keep your whole body in view.",
-      "from": "Set by movement-check from 17 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 365 reps: a quarter of the way back towards standing from the shallowest rep (85.89; standing 26.78)."
+      "from": "Set by movement-check from its standard, 78 (its source beside it), used as it is. The people's shallowest rep reads 85.89."
     },
     {
       "name": "elbow bends",
@@ -110,9 +115,14 @@
           "trunk lean"
         ]
       },
-      "atMost": 56,
+      "atMost": 47,
       "seen": "when-seen",
-      "from": "Set by movement-check from 17 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 315 reps: beyond the furthest rep by half its distance from the middle rep (38.93; standing 0)."
+      "standard": {
+        "at": 47,
+        "room": "none",
+        "source": "Not fitted: half way between the furthest a proper curl moves the trunk, 42.58 as filmed and under every held replay, and the least Kd sitting up on a bed does, 51.91 under every held replay (told the curl's words): the people's own room, 56, let it in."
+      },
+      "from": "Set by movement-check from its standard, 47 (its source beside it), used as it is. The people's furthest rep reads 38.93."
     },
     {
       "name": "hips stay",

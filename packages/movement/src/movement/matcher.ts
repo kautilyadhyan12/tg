@@ -114,6 +114,9 @@ export interface MatchLimits {
   /** Between reps, a standing found facing further than this from the way the person faced when the highest standing was
    *  taken replaces it at once, higher or lower: the person has turned, degrees (`facing.ts`). */
   readonly turned: number;
+  /** For a movement driven by each side (`BothSides`): a rep of each side is one rep when they lie at the same time for at
+   *  least this share of the shorter one. */
+  readonly together: number;
 }
 
 /**
@@ -138,7 +141,10 @@ export interface MatchLimits {
  * 0.1 s, three frames at 30 a second, until 52c-i: no movement then lacked "feet stay down", and the squat jump's feet
  * were lost at every such gap. `lower`: a second, longer than any
  * pause at the bottom of a rep on Kd's videos. `tried`: three quarters of the way: advice is strict (§12.1), so a dip in doubt is silent (a
- * barbell good morning's knees went exactly half way).
+ * barbell good morning's knees went exactly half way). `together` (54m-i, round one): measured on every curl video under every
+ * held replay and on every other movement's video, the two arms' reps that count or say something lie together for 0.96 of
+ * the shorter at the least; arms taking turns, the next one starting as the other reaches its top, for under 0.45. 0.7 lies
+ * half way: any overlap at all joined arms taking turns, so that six curls counted three.
  */
 export const MATCH_LIMITS: MatchLimits = {
   still: 0.03,
@@ -155,6 +161,7 @@ export const MATCH_LIMITS: MatchLimits = {
   tried: 0.75,
   moving: 2000,
   turned: 50,
+  together: 0.7,
 };
 
 export type Verdict =
@@ -848,6 +855,11 @@ export class MovementMatcher {
     return this.rep?.start ?? null;
   }
 
+  /** Where the rep in progress came back, ms; null while it is still out or when there is none (`BothSides`). */
+  get repBack(): number | null {
+    return this.rep?.back ?? null;
+  }
+
   /** The set has counted a rep of this movement on its other side (`BothSides`): from now on, as `countedBefore`. */
   markCounted(): void {
     this.countedBefore = true;
@@ -1160,7 +1172,8 @@ export class MovementMatcher {
 
   /** The set has ended: a rep back up for the whole moment after is judged now; one still down, or back up too
    *  lately for a jump from its top to have shown, is not judged, but a rep held out where its movement's set may end
-   *  (`heldOut`). */
+   *  (`heldOut`). Called again it gives null; for a movement driven by each side it gives what is left a rep a call,
+   *  then null (`BothSides.finish`): call it until it gives null. */
   finish(): MatchFrame | null {
     if (this.sides !== null) return this.sides.finish();
     // No new picture: the last one was already given.
@@ -1997,15 +2010,16 @@ function furthest(a: RepResult, b: RepResult, depth: string): RepResult {
   return seen(b) > seen(a) ? b : a;
 }
 
-/** Whether two reps lie at the same time: each from where its drive passed half its depth to where it came back. */
-const together = (a: RepResult, b: RepResult): boolean => a.start <= b.end && b.start <= a.end;
+/** How long two reps lie at the same time, each from where its drive passed half its depth to where it came back, ms. */
+const overlapOf = (a: RepResult, b: RepResult): number => Math.min(a.end, b.end) - Math.max(a.start, b.start);
 
 /**
  * A movement driven by each side (`Movement.drive.sides` "each", 54m-i, the curl): a matcher for each side, every measure of
  * both sides read on that side alone, and their reps joined. A rep of either side is a rep; a rep of each side at the same
- * time (`together`) is one, judged as the side judged furthest along (`furthest`): two arms curling together count once,
- * and one arm the camera reads short is never told so while the other counted. A side's rep judged while the other side is
- * in a rep begun before it came back is held until that rep is judged, so both are joined before either is told. Every
+ * time (`together`: for most of the shorter, `MatchLimits.together`) is one, judged as the side judged furthest along
+ * (`furthest`): two arms curling together count once, two taking turns count twice, and one arm the camera reads short is
+ * never told so while the other counted. A side's rep judged while the other side is in a rep that could still be one with
+ * it (`joinable`) is held until that rep is judged or can no longer be, so both are joined before either is told. Every
  * other frame is the two sides' together: in a rep while either is, seen while either is read, ready while either is.
  */
 class BothSides {
@@ -2018,8 +2032,13 @@ class BothSides {
   private lastT: number | null = null;
   /** The movement's rule on how far the drive goes (`furthest`). */
   private readonly depth: string;
+  /** The share of the shorter rep two reps lie together for to be one (`MatchLimits.together`). */
+  private readonly share: number;
+  /** The set has ended (`finish`): each side's last frame, while what is left is given a rep a call. */
+  private ended: readonly [MatchFrame, MatchFrame] | null = null;
 
   constructor(movement: Movement, limits: MatchLimits, exercise: ExerciseCamera | null, countedBefore: boolean) {
+    this.share = limits.together;
     this.depth = movement.rules.find((r) => r.read.kind === "drop" && r.role === "count")?.name ?? "";
     this.matchers = [
       new MovementMatcher(movementOnSide(movement, "left"), limits, exerciseOnSide(exercise, "left"), countedBefore),
@@ -2035,64 +2054,79 @@ class BothSides {
       this.told = [];
       this.count = 0;
     }
+    this.ended = null;
     this.lastT = t;
     const frames = [this.matchers[0].next(body, measured), this.matchers[1].next(body, measured)] as const;
-    this.take(frames[0].rep, frames[1].rep);
-    this.release();
+    this.take(frames[0].rep, frames[1].rep, t);
+    this.release(t);
     return this.joined(t, frames, this.give());
   }
 
-  /** The set has ended: each side's last rep, joined with what is held, and everything left told now. Where two reps are
-   *  left (both sides' judged at once, never at the same time), both are counted and the frame tells the first. */
+  /** The set has ended: each side's last rep, joined with what is held, and everything left given a rep a call, each
+   *  counted as it is given, until none is left (null): two reps may be left, of two sides at two times. */
   finish(): MatchFrame | null {
     const last = this.lastT;
     if (last === null) return null;
-    const ends = [this.matchers[0].finish(), this.matchers[1].finish()] as const;
-    this.take(ends[0]?.rep ?? null, ends[1]?.rep ?? null);
-    this.told.push(...this.held.map((h) => h.rep));
-    this.held = [];
-    const reps = this.told;
-    this.told = [];
-    const first = reps[0];
-    if (first === undefined) return null;
-    for (const r of reps) if (r.verdict === "counted") this.counted();
-    return { ...this.joined(last, [ends[0] ?? this.quiet(last), ends[1] ?? this.quiet(last)], first), seen: false };
+    if (this.ended === null) {
+      const ends = [this.matchers[0].finish(), this.matchers[1].finish()] as const;
+      this.take(ends[0]?.rep ?? null, ends[1]?.rep ?? null, last);
+      this.told.push(...this.held.map((h) => h.rep));
+      this.held = [];
+      this.ended = [ends[0] ?? this.quiet(last), ends[1] ?? this.quiet(last)];
+    }
+    const rep = this.give();
+    return rep === null ? null : { ...this.joined(last, this.ended, rep), seen: false };
   }
 
-  /** Each side's rep judged this frame: joined with a held rep of the other side at the same time, held while the other side
-   *  is in a rep begun before it came back, or else told. */
-  private take(left: RepResult | null, right: RepResult | null): void {
-    // Both sides judged a rep in this frame, at the same time: they are one, the one judged furthest along kept.
-    if (left !== null && right !== null && together(left, right)) {
-      const one = furthest(left, right, this.depth);
-      this.take(one === left ? left : null, one === right ? right : null);
+  /** Whether two reps of the two sides are one: they lie at the same time for `share` of the shorter at the least. */
+  private together(a: RepResult, b: RepResult): boolean {
+    return overlapOf(a, b) >= this.share * Math.min(a.end - a.start, b.end - b.start);
+  }
+
+  /** Each side's rep judged this frame: joined with a held rep of the other side at the same time, then with the other side's
+   *  rep judged in this frame, held while the other side is in a rep that could still be one with it, or else told. */
+  private take(left: RepResult | null, right: RepResult | null, t: number): void {
+    const judged = [
+      { rep: left, side: 0 as const },
+      { rep: right, side: 1 as const },
+    ].flatMap(({ rep, side }) => (rep === null ? [] : [{ rep, side }]));
+    const rest = judged.filter(({ rep, side }) => {
+      const pair = this.held.findIndex((h) => h.side !== side && this.together(h.rep, rep));
+      const held = this.held[pair];
+      if (held === undefined) return true;
+      this.held.splice(pair, 1);
+      this.told.push(furthest(held.rep, rep, this.depth));
+      return false;
+    });
+    const [a, b] = rest;
+    if (a !== undefined && b !== undefined && this.together(a.rep, b.rep)) {
+      this.told.push(furthest(a.rep, b.rep, this.depth));
       return;
     }
-    [left, right].forEach((rep, k) => {
-      if (rep === null) return;
-      const side = k === 0 ? 0 : 1;
-      const other = side === 0 ? 1 : 0;
-      const pair = this.held.findIndex((h) => h.side === other && together(h.rep, rep));
-      const held = this.held[pair];
-      if (held !== undefined) {
-        this.held.splice(pair, 1);
-        this.told.push(furthest(held.rep, rep, this.depth));
-      } else if (this.inRep(other, rep.end)) this.held.push({ rep, side });
-      else this.told.push(rep);
-    });
+    for (const r of rest) {
+      if (this.joinable(r.rep, r.side, t)) this.held.push(r);
+      else this.told.push(r.rep);
+    }
   }
 
-  /** Tells each held rep whose other side is no longer in a rep begun before it came back. */
-  private release(): void {
-    const free = this.held.filter((h) => !this.inRep(h.side === 0 ? 1 : 0, h.rep.end));
+  /** Tells each held rep that can no longer be one with the other side's rep in progress. */
+  private release(t: number): void {
+    const free = this.held.filter((h) => !this.joinable(h.rep, h.side, t));
     this.held = this.held.filter((h) => !free.includes(h));
     this.told.push(...free.map((h) => h.rep));
   }
 
-  /** Whether a side is in a rep that began by `end`. */
-  private inRep(side: 0 | 1, end: number): boolean {
-    const start = this.matchers[side].repStart;
-    return start !== null && start <= end;
+  /** Whether a side's judged rep could still be one with the other side's rep in progress at `t`: that rep began before this
+   *  one came back, and, still out, has not yet lasted so long that their time together is less than `share` of the shorter
+   *  (still out, it lasts past this one's end, so their time together is already known and only its length grows). One back
+   *  and waiting to be judged is waited for. */
+  private joinable(rep: RepResult, side: 0 | 1, t: number): boolean {
+    const other = this.matchers[side === 0 ? 1 : 0];
+    const start = other.repStart;
+    if (start === null || start > rep.end) return false;
+    if (other.repBack !== null) return true;
+    const overlap = rep.end - Math.max(rep.start, start);
+    return overlap >= this.share * Math.min(rep.end - rep.start, t - start);
   }
 
   /** The next joined rep to tell, counted as it is told. */

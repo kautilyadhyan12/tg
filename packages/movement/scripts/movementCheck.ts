@@ -216,8 +216,7 @@ export function runMovement(movement: Movement, video: Video, exercise: Exercise
     if (counted === null && frame.rep?.verdict === "counted") counted = i;
   }
   if (counted !== null && !lockAgrees(lead.frames, counted)) return cameraRun(movement, lead, exercise, limits);
-  const last = matcher.finish();
-  if (last !== null) {
+  for (let last = matcher.finish(); last !== null; last = matcher.finish()) {
     count = last.count;
     if (last.rep !== null) reps.push(last.rep);
   }
@@ -235,8 +234,7 @@ export function cameraRun(movement: Movement, video: Video, exercise: ExerciseCa
     count = match.count;
     if (match.rep !== null) reps.push(match.rep);
   }
-  const last = set.finish().match;
-  if (last !== null) {
+  for (const last of set.finish().matches) {
     count = last.count;
     if (last.rep !== null) reps.push(last.rep);
   }

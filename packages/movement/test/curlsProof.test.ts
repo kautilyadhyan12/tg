@@ -8,6 +8,8 @@
 //     counted by eye (a passer-by hides at most one), nothing marked, nothing said.
 //   - Every curl video, as the phone's own pose model read it (test/phone-points): counted, marked and said as the laptop's
 //     reading is.
+//   - Every judged curl set redrawn as a phone on the floor would see it (shown, not held: movementFloorView.test.ts): each
+//     counts by eye but the four written here with the rule that loses each, and nothing is said.
 import { describe, expect, it } from "vitest";
 import type { ExerciseCamera } from "@app/shared";
 import { proofVideos, readExercise, readMovement, replayTable, runMovement } from "../scripts/movementCheck.js";
@@ -70,6 +72,32 @@ describe("where each curl's phone stands: exact under every replay, on the floor
     const wrong = rows.filter((r) => (!lost(r) && (r.count < r.least || r.count > r.most)) || made(r.reps).length > 0 || said(r.reps).length > 0 || told(r.reps).length > 0);
     expect(wrong.map((r) => `${r.replay.name}: ${String(r.count)} ${made(r.reps).join(",")} ${said(r.reps).join(" / ")} ${told(r.reps).join(" / ")}`)).toEqual([]);
     expect(rows.filter((r) => r.count !== reps).map((r) => `${r.replay.name} ${String(r.count)}`)).toEqual(LOST[label]);
+  });
+});
+
+/** Of every judged curl set, the reps a phone on the floor loses, each "<label> <count of eye>" with the rule that loses it
+ *  (measured 2026-12-11, round one). The floor's redraw is shown, not held (movementFloorView.test.ts); written here so that
+ *  none is lost unseen. No job yet: an incline and a preacher bench seen from the floor (54m-i's handoff). */
+const FLOOR_LOST = [
+  // From the floor the incline bench's angle carries his hips up the picture past "hips stay" (0.37) on his first curl.
+  "curl_incline_dumbbell_5 3 of 4: hips stay",
+  // From below, his second curl's elbow is read straighter at its top than "elbow bends" (133) allows.
+  "preacher_curl_ez_bar_1 1 of 2: elbow bends",
+  // The video begins mid-set with no pause at the bottom (as under fewer pictures, `replayOpen`): from the floor no curl begins.
+  "preacher_curl_dumbbell_2 0 of 2: no curl begins",
+  // Her hips and legs below the picture (LOST above): her hips move past "hips stay".
+  "preacher_curl_cable_2 0 of 2: hips stay",
+];
+
+describe("every judged curl set from a phone on the floor (shown, not held)", () => {
+  it("counts every curl by eye, but the four written, and says nothing", () => {
+    const floor = REPLAYS.filter((r) => r.name === "on the floor");
+    const judged = VIDEOS.filter((v) => v.entry.movement === CURL.name && v.entry.reps !== null && v.video.sets && v.entry.floor !== true);
+    const rows = replayTable(CURL, judged, floor);
+    const why = (r: (typeof rows)[number]): string => r.reps.find((x) => x.verdict !== "counted")?.rule ?? "no curl begins";
+    expect(rows.filter((r) => r.count < r.most).map((r) => `${r.label} ${String(r.count)} of ${String(r.most)}: ${why(r)}`)).toEqual(FLOOR_LOST);
+    expect(rows.filter((r) => r.count > r.most).map((r) => r.label)).toEqual([]);
+    expect(rows.flatMap((r) => r.reps.flatMap((x) => (x.reason === null ? [] : [`${r.label}: ${x.reason}`])))).toEqual([]);
   });
 });
 
