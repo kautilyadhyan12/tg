@@ -333,8 +333,8 @@ d("the business's own words on its website (real Postgres)", () => {
       const owner = await makeUser("parts-owner");
       const gym = await makeOrg(owner.cookies, "Parts Gym", LEEDS);
       moment = new Date("2027-01-10T12:00:00Z");
-      // A new website has every part, the two new ones in their places.
-      expect((await staffSees(gym.org.id, owner.cookies)).parts).toEqual(["about", "highlights", "memberships", "facilities", "faq", "hours"]);
+      // A new website has every part, the two new ones in their places (and Q11's Classes and Coaches).
+      expect((await staffSees(gym.org.id, owner.cookies)).parts).toEqual(["about", "highlights", "memberships", "classes", "facilities", "coaches", "faq", "hours"]);
       await saved(gym.org.id, { ...PAGE, highlights: HIGHLIGHTS, questions: QUESTIONS, offer: OFFER }, owner.cookies);
       let seen = await visitorSees(gym.org.slug);
       expect(seen.page.highlights).toEqual(HIGHLIGHTS);

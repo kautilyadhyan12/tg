@@ -113,7 +113,8 @@ describe("photos in a section", () => {
     expect(photosPerSpot("main")).toBe(1);
     expect(fitsPlaces([KIDS, KIDS, KIDS, LADIES])).toBe(true);
     expect(fitsPlaces([KIDS, KIDS, KIDS, KIDS])).toBe(false);
-    expect(GYM_PAGE_MAX_PHOTOS).toBe(GYM_PAGE_MAX_PLACE_PHOTOS + GYM_PAGE_MAX_SECTIONS * 3);
+    // And one for each coach (Q11).
+    expect(GYM_PAGE_MAX_PHOTOS).toBe(GYM_PAGE_MAX_PLACE_PHOTOS + GYM_PAGE_MAX_SECTIONS * 3 + 12);
     expect(isPhotoPlace(KIDS)).toBe(false);
     expect(isPhotoPlace("about")).toBe(true);
     expect(isSectionPart(KIDS)).toBe(true);

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { GYM_PAGE_COLOURS, GYM_PAGE_LOOKS } from '@app/shared';
 import { GYM_PAGE_PART_WORDS, JOIN_WORDS } from '@app/shared';
-import { COLOUR_CHOICES, LOOK_CHOICES, PAGE_COLOURS, PAGE_LOOKS, contrast, fieldEdges, lookOf, menuFit, pageColours, pageParts, robotCheckTheme, wordPairs } from './gymPageLooks';
+import { COLOUR_CHOICES, LOOK_CHOICES, PAGE_COLOURS, PAGE_LOOKS, contrast, fieldEdges, lookOf, menuPlan, pageColours, pageParts, robotCheckTheme, wordPairs } from './gymPageLooks';
 
 describe('the worst thing: words a visitor cannot read', () => {
   it('every word on the page is 7 to 1 or more on what it sits on, in every look and every colour', () => {
@@ -101,26 +101,47 @@ describe('no photo is cut or boxed (Kd, 2026-12-10, at the click-through: "it sh
   });
 });
 
-describe('the menu’s room for its names (Q10)', () => {
-  // The menu's names as the page says them: the named parts, Memberships as Join's heading, and Get in touch.
-  const NAMED = [...Object.entries(GYM_PAGE_PART_WORDS).map(([part, words]) => (part === 'memberships' ? JOIN_WORDS.heading : words)), 'Get in touch'];
+describe('the menu’s room for its names (Q10, Q11)', () => {
+  // The menu's names as the page says them: the named parts, Memberships as Join's heading, the coaches by the longest of the
+  // kinds' words (Instructors); and Get in touch, always there.
+  const NAMED = Object.entries(GYM_PAGE_PART_WORDS).map(([part, words]) => (part === 'memberships' ? JOIN_WORDS.heading : part === 'coaches' ? 'Instructors' : words));
+  const TOUCH = ['Get in touch'];
+  const room = (names) => names.reduce((sum, name) => sum + name.length + 3, 0);
 
-  it('every set of the named parts fits as before sections: up to five from 1,000 px, six or seven from 1,240 px', () => {
-    expect(NAMED).toHaveLength(7);
+  it('every set of the named parts: as many as fit, in the page’s order, from 1,000 px, more from 1,240 px, Get in touch always', () => {
+    expect(NAMED).toHaveLength(8);
     for (let mask = 0; mask < 1 << NAMED.length; mask++) {
       const names = NAMED.filter((_, i) => mask & (1 << i));
-      expect(menuFit(names), names.join(', ')).toBe(names.length <= 5 ? 'wide' : 'wider');
+      const marks = menuPlan(names, TOUCH);
+      const said = names.join(', ');
+      names.forEach((_, i) => {
+        const used = room([...TOUCH, ...names.slice(0, i + 1)]);
+        expect(marks[i], said).toBe(used <= 74 ? 'wide' : used <= 91 ? 'wider' : null);
+      });
+      // Never a part left out with a later one named: the names stay in the page's order.
+      expect(marks.join(), said).toMatch(/^(wide,?)*(wider,?)*(,?)*$/);
+      // The sets Q10 named whole still are: five from 1,000 px, seven from 1,240 px.
+      if (names.length + 1 <= 5 && !names.includes('Classes') && !names.includes('Instructors')) expect(marks.every((m) => m === 'wide'), said).toBe(true);
     }
   });
 
-  it('a section’s own title counts by its length: a short one like a named part, a long one leaves the names out', () => {
-    expect(menuFit(['About us', 'Kids classes', 'Facilities', 'Get in touch'])).toBe('wide');
-    expect(menuFit(['About us', 'Saturday morning gymnastics for children', 'Facilities'])).toBe('wide');
-    expect(menuFit(['About us', 'Saturday morning gymnastics for children', 'Facilities', 'Get in touch'])).toBe('wider');
-    expect(menuFit(['About us', 'Saturday morning gymnastics for children', 'Women-only hours every weekday morning'])).toBe('none');
-    // Six sections of the most a title holds, alone: never on one line.
-    expect(menuFit(Array.from({ length: 6 }, () => 'x'.repeat(40)))).toBe('none');
-    expect(menuFit([])).toBe('wide');
+  it('a whole website: four names from 1,000 px, six from 1,240 px, the last two in the foot of the page', () => {
+    const full = ['About us', 'Why choose us', 'Memberships', 'Classes', 'Facilities', 'Trainers', 'FAQ', 'Opening hours'];
+    expect(menuPlan(full, TOUCH)).toEqual(['wide', 'wide', 'wide', 'wide', 'wider', 'wider', null, null]);
+    // Before Q11, this page named all seven of its parts from 1,240 px; it still does.
+    const before = ['About us', 'Why choose us', 'Memberships', 'Facilities', 'FAQ', 'Opening hours'];
+    expect(menuPlan(before, TOUCH).every((m) => m !== null)).toBe(true);
+  });
+
+  it('a section’s own title counts by its length: a short one like a named part, a long one leaves the names after it out', () => {
+    expect(menuPlan(['About us', 'Kids classes', 'Facilities'], TOUCH)).toEqual(['wide', 'wide', 'wide']);
+    expect(menuPlan(['About us', 'Saturday morning gymnastics for children', 'Facilities'], TOUCH)).toEqual(['wide', 'wide', 'wider']);
+    expect(menuPlan(['About us', 'Saturday morning gymnastics for children', 'Women-only hours every weekday morning'], TOUCH)).toEqual(['wide', 'wide', null]);
+    // Six sections of the most a title holds: one fits, then none.
+    expect(menuPlan(Array.from({ length: 6 }, () => 'x'.repeat(40)), TOUCH)).toEqual(['wide', null, null, null, null, null]);
+    expect(menuPlan([], TOUCH)).toEqual([]);
+    // With no Get in touch in the bar (no membership: the bar's own button is Get in touch), the room is the parts'.
+    expect(menuPlan(['About us', 'Saturday morning gymnastics for children', 'Facilities'])).toEqual(['wide', 'wide', 'wide']);
   });
 
   it('the parts are the named ones and the business’s own sections the page has, each once', () => {

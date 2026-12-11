@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef, useState } from 'react';
 import { orgService, errorCode, errorStatus, errorText, gymLogoUrl, gymPhotoUrl } from '../../api/orgsApi';
 import { pickProblem, preparePagePhoto } from './gymPagePhotos';
 import { logoProblem, prepareLogo, smallLogoLine } from './gymPageLogo';
-import { GYM_PAGE_PHOTO_PLACE_WORDS, SECTION_WORDS } from '@app/shared';
+import { COACH_WORDS, GYM_PAGE_PHOTO_PLACE_WORDS, SECTION_WORDS, coachOfSpot, isCoachSpot } from '@app/shared';
 import { gymToday } from './hoursView';
 import {
   addPhotos,
@@ -16,7 +16,9 @@ import {
   pageChanged,
   pageDraft,
   pageRequest,
+  newPhotoReplaces,
   photoPlan,
+  rebaseCoaches,
   rebaseSections,
   photosChanged,
   draftProblems,
@@ -90,11 +92,13 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
   const photos = draft.photos.map((photo) => {
     const same = draft.photos.filter((p) => p.place === photo.place);
     const where = GYM_PAGE_PHOTO_PLACE_WORDS[photo.place] ?? draft.sections.find((one) => one.id === photo.place)?.title ?? '';
+    // A coach's one photo is called by their name (Q11).
+    const coach = isCoachSpot(photo.place) ? (draft.coaches.find((c) => c.id === coachOfSpot(photo.place))?.name.trim() ?? '') : null;
     return {
       key: photo.key,
       place: photo.place,
       src: photo.id === null ? photo.preview : gymPhotoUrl({ gymId, photoId: photo.id }),
-      alt: photo.place === 'main' ? where : `${where}, photo ${same.indexOf(photo) + 1} of ${same.length}`,
+      alt: coach !== null ? coach : photo.place === 'main' ? where : `${where}, photo ${same.indexOf(photo) + 1} of ${same.length}`,
     };
   });
   /** The logo as the page shows it: the saved one from the server, a new one from the device until Save. */
@@ -135,8 +139,9 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
       }
     }
     setPreparing(false);
-    // A new big photo takes the old one's place; a part's photos are added to it.
-    const base = place === 'main' && prepared.length > 0 ? { ...draft, photos: draft.photos.filter((p) => p.place !== 'main') } : draft;
+    // A new big photo, or a coach's new photo (Q11), takes the old one's place; a part's photos are added to it.
+    const one = place === 'main' || isCoachSpot(place);
+    const base = one && prepared.length > 0 ? { ...draft, photos: draft.photos.filter((p) => p.place !== place) } : draft;
     const added = addPhotos(base, prepared, place);
     for (const unused of prepared.slice(prepared.length - added.left)) URL.revokeObjectURL?.(unused.preview);
     edit(added.draft);
@@ -187,8 +192,9 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
       if (plan.reorder) await orgService.orderGymPagePhotos(gymId, arranged(draft, idsByKey));
       if (logoStep === 'remove') await orgService.removeGymPageLogo(gymId);
       if (logoStep === 'set') await orgService.setGymPageLogo(gymId, draft.logo.base64);
-      // The save's reply holds the photos and logo as they now are.
-      if (onLast) fresh = (await orgService.setGymPage(gymId, pageRequest(draft, fresh))).data.page;
+      // The save's reply holds the photos and logo as they now are. The coaches went with the first save: the last takes them
+      // as the server now has them, versions and all, so it sends none and is never refused as changed elsewhere (Q11).
+      if (onLast) fresh = (await orgService.setGymPage(gymId, pageRequest({ ...draft, coaches: pageDraft(fresh).coaches }, fresh))).data.page;
       else if (photosChanged(draft, page) || logoStep !== null || contact !== null) fresh = (await orgService.getGymPage(gymId)).data.page;
       for (const photo of plan.add) URL.revokeObjectURL?.(photo.preview);
       if (logoStep === 'set') URL.revokeObjectURL?.(draft.logo.preview);
@@ -204,12 +210,15 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
         setPage(fresh);
         // A detail Settings refused stays as typed, under its box, to be put right.
         const contact = contactPatch(draft, fresh) === null ? pageDraft(fresh).contact : draft.contact;
-        // The sections merged with any change made in another window, so pressing Save again does only what this one did.
-        setDraft(rebaseSections({ ...kept, contact, photos: [...pageDraft(fresh).photos, ...unsent], logo: keptLogo(draft, fresh) }, page, fresh));
+        // The sections and coaches merged with any change made in another window, so pressing Save again does only what this
+        // one did.
+        const merged = rebaseSections({ ...kept, contact, photos: [...pageDraft(fresh).photos, ...unsent], logo: keptLogo(draft, fresh) }, page, fresh);
+        setDraft(newPhotoReplaces(rebaseCoaches(merged, page, fresh)));
       } catch {
         // The page could not be read again: the draft stays as it was, and Save tries all of it. A refusal over the sections
         // cannot say they now show the other window's changes: it says how to see them.
         if (errorCode(err) === 'sections_changed') setError(SECTION_WORDS.changed_unread);
+        if (errorCode(err) === 'coaches_changed') setError(COACH_WORDS.changed_unread);
       }
     } finally {
       setBusy(false);
