@@ -103,13 +103,14 @@ describe('the form', () => {
 describe('the link and the code for a gym\'s website', () => {
   it('points at the page, and the form alone for the website', () => {
     expect(gymPageUrl('https://app.example', 'canal-gym')).toBe('https://app.example/gyms/canal-gym');
-    expect(embedCode('https://app.example', 'canal-gym', 'Canal Gym')).toBe(
-      '<iframe src="https://app.example/gyms/canal-gym?embed=1" title="Get in touch with Canal Gym" width="100%" height="900" style="border:0;max-width:560px" loading="lazy"></iframe>',
+    // The website's own address, as the server sends it (Q6).
+    expect(embedCode('https://kwazo.fyi/canal-gym', 'Canal Gym')).toBe(
+      '<iframe src="https://kwazo.fyi/canal-gym?embed=1" title="Get in touch with Canal Gym" width="100%" height="900" style="border:0;max-width:560px" loading="lazy"></iframe>',
     );
   });
 
   it('a gym name with quotes or a bracket cannot break out of the code', () => {
-    const code = embedCode('https://app.example', 'joes', 'Joe\'s "Best" <Gym> & Co');
+    const code = embedCode('https://kwazo.fyi/joes', 'Joe\'s "Best" <Gym> & Co');
     expect(code).toContain('title="Get in touch with Joe\'s &quot;Best&quot; &lt;Gym> &amp; Co"');
     // Six attributes, two quote marks each: the name adds none.
     expect(code.match(/"/g)).toHaveLength(12);
@@ -187,5 +188,25 @@ describe('the next seven days of classes (Q11)', () => {
 
   it('a class’s time is its start alone when it has no length', () => {
     expect(classTime(600, 0, '24h')).toBe('10:00');
+  });
+});
+
+describe('a website on its own address (Q6)', () => {
+  it('reads the business from the address: one name, with the form alone for ?embed=1; anything else is no business', async () => {
+    const { websiteAt } = await import('./gymPublicView');
+    expect(websiteAt({ pathname: '/iron-house', search: '' })).toEqual({ slug: 'iron-house', embedded: false });
+    expect(websiteAt({ pathname: '/iron-house/', search: '?embed=1&from=poster' })).toEqual({ slug: 'iron-house', embedded: true });
+    // A business named "Gyms" is /gyms; an address of two parts, or none, names no business.
+    expect(websiteAt({ pathname: '/gyms', search: '' }).slug).toBe('gyms');
+    expect(websiteAt({ pathname: '/gyms/iron-house', search: '' }).slug).toBe('');
+    expect(websiteAt({ pathname: '/', search: '' }).slug).toBe('');
+    expect(websiteAt({ pathname: '/%E0%A4', search: '' }).slug).toBe('');
+  });
+
+  it("Report this page's email names the page, to the complaints address", async () => {
+    const { reportMailto } = await import('./gymPublicView');
+    const href = reportMailto('https://kwazo.fyi/iron-house');
+    expect(href.startsWith('mailto:support@getkwazo.com?subject=Report%3A%20https%3A%2F%2Fkwazo.fyi%2Firon-house&body=')).toBe(true);
+    expect(decodeURIComponent(href.split('&body=')[1])).toBe('Page: https://kwazo.fyi/iron-house\n\nWhat is wrong:\n');
   });
 });

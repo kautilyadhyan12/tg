@@ -213,6 +213,13 @@ a.pg-footer-a:hover { color: var(--pg-ink); text-decoration: underline; text-und
 .pg-footer-base { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 24px; margin-top: 36px;
   padding: 12px 0 20px; border-top: 1px solid var(--pg-line); font-size: 14px; color: var(--pg-muted); }
 .pg-footer-base .pg-footer-a { font-size: 14px; font-weight: 700; color: var(--pg-ink); }
+/* Report this page (Q6): its box opens under the foot's row, the whole width of it. */
+.pg-report { display: contents; }
+.pg-report > button { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
+.pg-report-box { order: 3; flex: 1 0 100%; display: flex; flex-direction: column; gap: 8px; margin: 8px 0 4px; padding: 18px;
+  border: 1px solid var(--pg-line); border-radius: var(--pg-r); background: var(--pg-surface); }
+.pg-report-h { font-size: 16px; font-weight: 800; color: var(--pg-ink); }
+.pg-report-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
 /* How people reach the business (Q9-a): each detail it ticked one press away, and its links as buttons. Words in the
    page ink, as the parts headings are. */
 .pg-reach { display: flex; flex-direction: column; gap: 14px; }

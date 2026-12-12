@@ -216,6 +216,8 @@ export const gymPages = pgTable(
     offerTitle: text("offer_title"),
     offerLine: text("offer_line").notNull().default(""),
     offerEnds: date("offer_ends"),
+    /** When KWAZO took the website offline from the admin page (0277; Q6), or null. Set, nobody sees it. */
+    takenDownAt: timestamp("taken_down_at", { withTimezone: true }),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -309,6 +311,10 @@ export const gymPagePhotos = pgTable(
     /** The coach it is the photo of, with place 'coach'; one of the same business's, one photo each, and it goes with them
      *  (0276; Q11). */
     coachId: uuid("coach_id"),
+    /** Its small copy, beside it under its key with `-small` (0277; Q6): type and size, or all three null. */
+    smallType: text("small_type"),
+    smallWidth: integer("small_width"),
+    smallHeight: integer("small_height"),
     addedBy: uuid("added_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
@@ -318,6 +324,10 @@ export const gymPagePhotos = pgTable(
     unique("gym_page_photos_upload_key_uq").on(t.gymId, t.uploadKey),
     check("gym_page_photos_type_check", sql`${t.contentType} IN ('image/jpeg','image/png','image/webp')`),
     check("gym_page_photos_size_check", sql`${t.byteSize} BETWEEN 1 AND 2097152`),
+    check(
+      "gym_page_photos_small_check",
+      sql`(${t.smallType} IS NULL AND ${t.smallWidth} IS NULL AND ${t.smallHeight} IS NULL) OR (${t.smallType} IN ('image/jpeg','image/png','image/webp') AND ${t.smallWidth} BETWEEN 1 AND 1200 AND ${t.smallHeight} BETWEEN 1 AND 1200 AND ${t.smallWidth} <= ${t.width} AND ${t.smallHeight} <= ${t.height})`,
+    ),
     check("gym_page_photos_width_check", sql`${t.width} BETWEEN 1 AND 8000`),
     check("gym_page_photos_height_check", sql`${t.height} BETWEEN 1 AND 8000`),
     check("gym_page_photos_position_check", sql`${t.position} BETWEEN 0 AND 39`),

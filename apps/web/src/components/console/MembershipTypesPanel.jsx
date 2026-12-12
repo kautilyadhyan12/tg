@@ -1058,6 +1058,10 @@ const WEBSITE_NOT_SHOWING = {
     line: 'Memberships is hidden on your website, so visitors don’t see the memberships ticked for it.',
     ask: 'The owner can show it again in Your website.',
   },
+  taken_down: {
+    line: 'KWAZO took your website offline, so visitors don’t see the memberships ticked for it.',
+    ask: 'The owner can find out why in Your website.',
+  },
 };
 
 export function WebsiteNotShowing({ website, ticked, to }) {

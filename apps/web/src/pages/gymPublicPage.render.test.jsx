@@ -10,9 +10,13 @@ import { act, render, screen, cleanup, fireEvent, waitFor, within } from '@testi
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 const api = { getPublicGymPage: vi.fn(), sendGymEnquiry: vi.fn() };
-vi.mock('../api/orgsApi', async (importOriginal) => {
+// The website's own client (Q6): its page and its form stand in; its picture addresses are its own.
+vi.mock('../api/publicPageApi', async (importOriginal) => {
   const actual = await importOriginal();
-  return { ...actual, orgService: api };
+  return {
+    ...actual,
+    websiteApi: (base) => ({ ...actual.websiteApi(base), getPage: (slug) => api.getPublicGymPage(slug), sendEnquiry: (slug, body) => api.sendGymEnquiry(slug, body) }),
+  };
 });
 
 const GymPublicPage = (await import('./GymPublicPage')).default;
@@ -682,6 +686,36 @@ describe('the look and colour the business picked (Q3)', () => {
 describe('photos, each in its own part (20c-iv-b; Q3)', () => {
   const withPhotos = (list) => ({ ...PAGE, photos: placed(list) });
 
+  it('a photo with a small copy is drawn from it on a small screen, the photo beside it for a wide one, and opens whole (Q6)', async () => {
+    api.getPublicGymPage.mockResolvedValue({
+      data: {
+        page: {
+          ...PAGE,
+          photos: [
+            { id: A, width: 2000, height: 1500, place: 'main', small: { width: 1200, height: 900 } },
+            { id: B, width: 2000, height: 1500, place: 'facilities', small: null },
+          ],
+          logo: { id: D, small: true },
+        },
+      },
+    });
+    draw();
+    const main = await screen.findByRole('img', { name: 'Canal Street Gym' });
+    expect(main.getAttribute('src')).toMatch(new RegExp(`/photos/${A}/small$`));
+    expect(main.getAttribute('srcset')).toMatch(new RegExp(`/photos/${A}/small 1200w, .*/photos/${A} 2000w$`));
+    expect(main.getAttribute('sizes')).not.toBeNull();
+    // A photo added before Q6 has none: the photo itself, nothing else.
+    const plain = within(document.getElementById('pg-facilities')).getByRole('img');
+    expect(plain.getAttribute('src')).toMatch(new RegExp(`/photos/${B}$`));
+    expect(plain.getAttribute('srcset')).toBeNull();
+    // The logo is drawn small, from its small copy.
+    expect(screen.getByRole('img', { name: 'Canal Street Gym logo' }).getAttribute('src')).toMatch(new RegExp(`/logo/${D}/small$`));
+    // Opened full size: the photo itself, never its small copy.
+    fireEvent.click(main.closest('button'));
+    const whole = within(screen.getByRole('dialog', { name: 'Canal Street Gym' })).getByRole('img');
+    expect(whole.getAttribute('src')).toMatch(new RegExp(`/photos/${A}$`));
+  });
+
   it("the big photo is at the top and each part's own sit in that part, each from this page's own address; a tap opens it full size", async () => {
     api.getPublicGymPage.mockResolvedValue({
       data: {
@@ -1134,5 +1168,27 @@ describe('the coaches and the classes (Q11)', () => {
     await screen.findByText('Friendly gym by the canal.');
     expect(document.getElementById('pg-classes')).toBeNull();
     expect(screen.queryByText('Spin')).toBeNull();
+  });
+});
+
+describe('Report this page (Q6; Kd, 2026-12-12)', () => {
+  it('is at the foot of every business page, and opens under itself a box naming who takes complaints, with an email ready', async () => {
+    draw();
+    const report = await screen.findByRole('button', { name: 'Report this page' });
+    expect(report.closest('footer')).not.toBeNull();
+    expect(report.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(report);
+    expect(report.getAttribute('aria-expanded')).toBe('true');
+    const box = screen.getByRole('region', { name: 'Report this page to KWAZO' });
+    expect(box.textContent).toContain('KWAZO hosts this website for the business.');
+    expect(box.textContent).toContain('Complaints are handled by our Grievance Officer, Kautilya Darshan Baruah.');
+    expect(box.textContent).toContain('Email support@getkwazo.com with this page');
+    const email = within(box).getByRole('link', { name: 'Email us' });
+    const href = email.getAttribute('href');
+    expect(href.startsWith('mailto:support@getkwazo.com?subject=')).toBe(true);
+    // The email names this page, so the complaint can be acted on.
+    expect(decodeURIComponent(href)).toContain(`Report: ${window.location.origin}${window.location.pathname}`);
+    fireEvent.click(within(box).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('region', { name: 'Report this page to KWAZO' })).toBeNull();
   });
 });

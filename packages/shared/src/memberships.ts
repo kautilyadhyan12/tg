@@ -285,9 +285,9 @@ export type GymMembershipType = z.infer<typeof gymMembershipTypeSchema>;
 /** The whole price list. `currency` is what a NEW type would be priced in, null
  *  where the gym's country has none; `classChoices` are the gym's live classes,
  *  for "which classes it covers". */
-/** Whether the business's website shows the lines ticked for it (Q3): live with its Memberships part, not published, or
- *  live with Memberships hidden. Only `live` puts them in front of visitors. */
-export const GYM_WEBSITE_STATES = ["live", "not_published", "memberships_hidden"] as const;
+/** Whether the business's website shows the lines ticked for it (Q3): live with its Memberships part, not published, live
+ *  with Memberships hidden, or taken offline by KWAZO (Q6). Only `live` puts them in front of visitors. */
+export const GYM_WEBSITE_STATES = ["live", "not_published", "memberships_hidden", "taken_down"] as const;
 export const gymWebsiteStateSchema = z.enum(GYM_WEBSITE_STATES);
 export type GymWebsiteState = z.infer<typeof gymWebsiteStateSchema>;
 

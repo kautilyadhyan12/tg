@@ -29,6 +29,9 @@ import {
   isSectionPart,
   offerProblem,
   offerShows,
+  paymentDetailIn,
+  paymentDetailWords,
+  websitePaymentDetails,
   oneLine,
   pageLinkWords,
   questionProblem,
@@ -362,8 +365,27 @@ export function ownWordsProblems(draft, page, today) {
   return problems;
 }
 
+/** Payment details in any of the website's boxes (Q6; Kd, 2026-12-12), keyed as each box's problem: what was found, quoted,
+ *  and why it cannot stay. Save waits, as the server refuses them too. */
+export function paymentProblems(draft) {
+  const found = websitePaymentDetails({
+    headline: draft.headline,
+    about: draft.about,
+    ownFacilities: draft.ownFacilities,
+    highlights: draft.highlights,
+    questions: draft.questions,
+    offer: draft.offer,
+    sections: draft.sections,
+    coaches: draft.coaches,
+  });
+  return Object.fromEntries(Object.entries(found).map(([key, detail]) => [key, paymentDetailWords(detail)]));
+}
+
 /** The part of Your website a box with a problem sits in, for the bar's button that opens it. */
 export function problemPart(key) {
+  if (key === 'headline') return 'top';
+  if (key === 'about') return 'about';
+  if (key === 'own-facilities') return 'facilities';
   if (key.startsWith('section-')) return key.slice('section-'.length);
   if (key.startsWith('coach-')) return 'coaches';
   if (key.startsWith('highlight-')) return 'highlights';
@@ -422,7 +444,8 @@ export function reachProblems(draft) {
 /** Every box whose words cannot be saved as typed, each said under its own box: the links and details (Q9-a) and the
  *  business's own words (Q9-b). Save waits until none is left. `today` is the business's own day. */
 export function draftProblems(draft, page, today) {
-  return { ...reachProblems(draft), ...ownWordsProblems(draft, page, today), ...sectionProblems(draft), ...coachProblems(draft) };
+  // A box's own problem (a blank, a missing title) is said before a payment detail in it: both hold Save.
+  return { ...paymentProblems(draft), ...reachProblems(draft), ...ownWordsProblems(draft, page, today), ...sectionProblems(draft), ...coachProblems(draft) };
 }
 
 /** Under the Website box, where the address kept leaves out what was typed after a "?" (which can name one page of a
@@ -590,7 +613,10 @@ export function previewPage(draft, page, gym, hours) {
 // ── THE LOGO (Q2) ─────────────────────────────────────────────────────────────
 
 export function chooseLogo(draft, prepared) {
-  return { ...draft, logo: { id: null, base64: prepared.base64, preview: prepared.preview, width: prepared.width, height: prepared.height } };
+  return {
+    ...draft,
+    logo: { id: null, base64: prepared.base64, smallBase64: prepared.smallBase64 ?? null, preview: prepared.preview, width: prepared.width, height: prepared.height },
+  };
 }
 
 export function removeLogo(draft) {
@@ -648,7 +674,7 @@ export const roomIn = (draft, place) => Math.max(0, photosPerSpot(place) - photo
 export function addPhotos(draft, prepared, place) {
   const taken = prepared
     .slice(0, roomIn(draft, place))
-    .map((photo) => ({ key: photo.key, id: null, place, uploadKey: photo.uploadKey, base64: photo.base64, preview: photo.preview }));
+    .map((photo) => ({ key: photo.key, id: null, place, uploadKey: photo.uploadKey, base64: photo.base64, smallBase64: photo.smallBase64 ?? null, preview: photo.preview }));
   return { draft: { ...draft, photos: [...draft.photos, ...taken] }, left: prepared.length - taken.length };
 }
 
@@ -738,6 +764,9 @@ export function addFacility(draft, typed) {
     return { draft: { ...draft, facilities }, problem: null };
   }
   if (draft.ownFacilities.some((name) => name.toLowerCase() === read.name.toLowerCase())) return { draft, problem: null };
+  // Payment details never go on a website (Q6).
+  const payment = paymentDetailIn(read.name);
+  if (payment !== null) return { draft, problem: paymentDetailWords(payment) };
   if (read.name.length > GYM_PAGE_MAX_OWN_FACILITY_CHARS) {
     return { draft, problem: `Keep it to ${GYM_PAGE_MAX_OWN_FACILITY_CHARS} characters.` };
   }

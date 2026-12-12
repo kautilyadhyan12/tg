@@ -229,6 +229,8 @@ export const publicInviteSchema = z
     friendGift: referralGiftSchema.nullable(),
     /** The business's own page, where it has one switched on; null otherwise. */
     pageSlug: z.string().nullable(),
+    /** That page's own address (Q6: `kwazo.fyi/{slug}`), with `pageSlug`; null otherwise. */
+    pageAddress: z.string().nullable().default(null),
     robotCheckKey: z.string().min(1),
   })
   .strict();

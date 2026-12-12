@@ -43,6 +43,12 @@
 		X-Content-Type-Options "nosniff"
 	}
 
+	# A business's website is never served on this address (Q6; Kd, 2026-12-12): its page, its list for Google, and its
+	# page's data, photos and form are on the websites' own address (PAGES_DOMAIN, `Caddyfile.selfhost`), so a warning one
+	# business brings on its page never reaches the console, the app, sign-in or payments. The api refuses them here too.
+	@websites path /v1/public/pages/* /v1/public/sitemap.xml /v1/public/robots.txt /v1/public/gyms/*
+	respond @websites 404
+
 	# A photo is held to its limit here too, before it reaches the api.
 	@photos path /v1/nutrition/analyze-photo /v1/nutrition/labels/read
 	request_body @photos {

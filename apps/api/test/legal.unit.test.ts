@@ -118,6 +118,8 @@ const SENDS_NOTHING_ABOUT_A_PERSON: Record<string, string> = {
   JOIN_CODES: "the server's own",
   MEMBER_TAP: "the server's own",
   PHOTO_DIR: "our own disk",
+  PAGES_ORIGIN: "our own address: the business websites', which show only what each business publishes",
+  WEBSITE_PAGE_FILE: "our own disk: the built page a business's website is written into",
   LIBRARY_MEDIA_DIR: "our own disk: the app's own exercise pictures and clips, nobody's data",
   SUPPORT_EMAIL: "our own address",
   REVIEW_EMAIL: "our own address, for Google's reviewers",

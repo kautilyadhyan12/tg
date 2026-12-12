@@ -9,6 +9,7 @@
 // `google.com/url`), nor a social media page, which has its own box. The console reads a typed link with this, the server
 // reads it again before keeping it, and the public page draws only a link this reads back unchanged.
 import { z } from "zod";
+import { isPaymentHost, PAYMENT_DETAILS_WORDS } from "./paymentDetails.js";
 
 export const GYM_PAGE_LINKS = ["instagram", "facebook", "tiktok", "youtube", "website"] as const;
 export const gymPageLinkSchema = z.enum(GYM_PAGE_LINKS);
@@ -24,7 +25,7 @@ export const GYM_PAGE_LINK_WORDS: Record<GymPageLink, string> = {
 export const GYM_PAGE_LINK_MAX_CHARS = 300;
 
 /** Why a typed link is not kept. */
-export type PageLinkProblem = "not_this_service" | "no_page" | "not_a_website" | "short_link" | "redirect" | "social_link";
+export type PageLinkProblem = "not_this_service" | "no_page" | "not_a_website" | "short_link" | "redirect" | "social_link" | "payment_link";
 /** A typed link read: the address kept (null for an empty box), or why it is not. */
 export type PageLinkReading = { ok: true; url: string | null } | { ok: false; problem: PageLinkProblem };
 
@@ -237,6 +238,8 @@ function readWebsite(text: string): PageLinkReading {
   if (SHORT_LINK_HOSTS.has(url.hostname.replace(/^www\./, ""))) return { ok: false, problem: "short_link" };
   if (isRedirect(url)) return { ok: false, problem: "redirect" };
   if (Object.values(HOSTS).some((isHost) => isHost(url.hostname))) return { ok: false, problem: "social_link" };
+  // A page that takes money for whoever made the link is a payment detail, which never goes on a website (Q6).
+  if (isPaymentHost(url.hostname)) return { ok: false, problem: "payment_link" };
   // Built, never changed in place: https, and nothing after a "?" or a "#", so no address another site reads from the
   // query is carried. A name, a password or a port was refused already.
   const kept = `https://${url.hostname}${url.pathname}`;
@@ -293,6 +296,7 @@ export function pageLinkWords(link: GymPageLink, problem: PageLinkProblem): stri
     if (problem === "short_link") return "Paste your website's full address, not a short link.";
     if (problem === "redirect") return "This link goes through another site first. Open your website and copy its address from the bar at the top.";
     if (problem === "social_link") return "This is a social media link. Paste it in its own box above, and your website's address here.";
+    if (problem === "payment_link") return `This is a payment link. ${PAYMENT_DETAILS_WORDS.refused}`;
     return "Check your website's address. It should look like www.yourbusiness.com.";
   }
   return problem === "no_page"

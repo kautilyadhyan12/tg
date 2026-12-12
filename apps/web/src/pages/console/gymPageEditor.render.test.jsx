@@ -1317,7 +1317,7 @@ describe('photos, each in its own part (20c-iv-b; Q3)', () => {
         { id: A, place: 'facilities' },
       ],
     ]);
-    expect(api.addGymPagePhoto).toHaveBeenCalledWith(GYM, 'b64-front-desk.jpg', 'key-front-desk.jpg', 'facilities');
+    expect(api.addGymPagePhoto).toHaveBeenCalledWith(GYM, 'b64-front-desk.jpg', 'key-front-desk.jpg', 'facilities', null);
     expect(api.orderGymPagePhotos.mock.calls[1]).toEqual([
       GYM,
       [
@@ -1408,7 +1408,7 @@ describe('photos, each in its own part (20c-iv-b; Q3)', () => {
     save();
     await screen.findByText(SAVED_OFF);
     expect(api.addGymPagePhoto).toHaveBeenCalledTimes(1);
-    expect(api.addGymPagePhoto).toHaveBeenCalledWith(GYM, 'b64-two.jpg', 'key-two.jpg', 'facilities');
+    expect(api.addGymPagePhoto).toHaveBeenCalledWith(GYM, 'b64-two.jpg', 'key-two.jpg', 'facilities', null);
   });
 
   it('while photos are being made ready, nothing else on the website can be changed, Cancel changes included (review L7)', async () => {
@@ -1498,7 +1498,7 @@ describe('the logo (Q2), at the top of the website', () => {
     save();
     await screen.findByText(SAVED_OFF);
     expect(api.setGymPageLogo).toHaveBeenCalledTimes(1);
-    expect(api.setGymPageLogo).toHaveBeenCalledWith(GYM, 'b64-harbour.png');
+    expect(api.setGymPageLogo).toHaveBeenCalledWith(GYM, 'b64-harbour.png', null);
     expect(api.setGymPage).not.toHaveBeenCalled();
     expect(api.removeGymPageLogo).not.toHaveBeenCalled();
     expect(within(box).queryByText('Not saved')).toBeNull();
@@ -1851,5 +1851,39 @@ describe('the coaches and the classes (Q11)', () => {
     expect(within(frame()).getByText('No classes in the next 7 days. Visitors don’t see this part until there are some in Classes.')).toBeTruthy();
     const empty = await open('classes');
     expect(within(empty).getByRole('link', { name: 'Add a class' }).getAttribute('href')).toBe('/console/canal-street/classes?open=add');
+  });
+});
+
+describe('the website on its own address, safe (Q6)', () => {
+  it('the link is the website’s own address as the server sends it, with Copy link and where to put it so Google finds it', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, shown: true, address: 'https://kwazo.fyi/canal-street-gym', takenDownAt: null } } });
+    drawPage();
+    const link = await screen.findByLabelText('Link to your website');
+    expect(link.value).toBe('https://kwazo.fyi/canal-street-gym');
+    expect(screen.getByRole('link', { name: 'Open' }).getAttribute('href')).toBe('https://kwazo.fyi/canal-street-gym');
+    expect(screen.getByText(/On your Google Business Profile, add it as your website, so people who search for you on Google find it\./)).toBeTruthy();
+  });
+
+  it('taken down by KWAZO: Your website says so and how to ask about it, has no Open, and keeps what is saved for when it is back', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, shown: true, address: 'https://kwazo.fyi/canal-street-gym', takenDownAt: '2026-12-12T10:00:00.000Z' } } });
+    drawPage({ timezone: 'Asia/Kolkata' });
+    const note = await screen.findByTestId('website-taken-down');
+    expect(note.textContent).toContain("KWAZO took your website offline on 12 December 2026. Visitors who open its link read that the page isn't available.");
+    expect(note.textContent).toContain('To find out why, or to ask for it back, email support@getkwazo.com.');
+    expect(screen.queryByRole('link', { name: 'Open' })).toBeNull();
+    expect(screen.getByText('Your website is offline: KWAZO took it down. What you save is kept for when it is back.')).toBeTruthy();
+  });
+
+  it('payment details in About us are said under its box, hold Save, and the bar opens About us (Kd, 2026-12-12)', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: PAGE } });
+    drawPage();
+    const box = await open('about');
+    fireEvent.change(within(box).getByLabelText('About us'), { target: { value: 'Pay your fees to ironfit@okaxis on Google Pay.' } });
+    expect(within(box).getByText('“ironfit@okaxis” looks like a UPI ID. Payment details can\'t go on your website. Members pay at your front desk or through KWAZO.')).toBeTruthy();
+    expect(screen.getByText('Your website can’t be saved until a box in About us is fixed.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save for later' }).disabled).toBe(true);
+    fireEvent.change(within(box).getByLabelText('About us'), { target: { value: 'We accept UPI, cards and cash at the front desk.' } });
+    expect(within(box).queryByText(/looks like a UPI ID/)).toBeNull();
+    expect(api.setGymPage).not.toHaveBeenCalled();
   });
 });

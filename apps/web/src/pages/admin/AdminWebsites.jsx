@@ -1,0 +1,156 @@
+import { useState } from 'react';
+import { Search } from 'lucide-react';
+import { WEBSITE_TAKEN_DOWN_WORDS as W } from '@app/shared';
+import { adminService, isDoorShut } from '../../api/adminApi';
+import { errorText } from '../../api/apiErrors';
+import { dateWords } from './adminView';
+
+// BUSINESS WEBSITES (ROADMAP Stage 2 item 29, Q6; Kd, 2026-12-12): a complaint about a business's website is acted on here in
+// a minute. Kd pastes the website's address from the complaint, or types the business's name, and takes the website down:
+// visitors then read that the page isn't available, Google drops it, and its owners are emailed. Only he puts it back. Each
+// press asks first, in a box under the business, and says what happened in the same place.
+
+const STATUS_CLASS = { live: 'c-tag c-tag-good', not_live: 'c-tag', taken_down: 'c-tag c-tag-bad' };
+
+function Row({ page, onChanged, onShut }) {
+  // The box under the business: the question, or what happened.
+  const [box, setBox] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const down = page.status === 'taken_down';
+  const act = async () => {
+    setBusy(true);
+    try {
+      if (down) {
+        const done = await adminService.putBack(page.gymId);
+        onChanged(done.page);
+        setBox({ kind: 'done', text: W.putDone(page.name) });
+      } else {
+        const done = await adminService.takeDown(page.gymId);
+        onChanged(done.page);
+        setBox({ kind: 'done', text: done.took ? W.takenDone(page.name, done.owners, done.emailed) : W.alreadyDown(page.name) });
+      }
+    } catch (err) {
+      if (isDoorShut(err)) onShut();
+      setBox({ kind: 'error', text: errorText(err, "That didn't save. Nothing was changed; please try again.") });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <li className="c-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, flexGrow: 1 }}>
+          <span className="c-s15 c-w6">
+            {page.name}
+            {page.city ? <span className="c-t2 c-w4">{` · ${page.city}`}</span> : null}
+          </span>
+          <a className="c-s14 c-t2" href={page.address} style={{ overflowWrap: 'anywhere' }}>
+            {page.address}
+          </a>
+        </div>
+        <span className={STATUS_CLASS[page.status]}>
+          {W.status[page.status]}
+          {down && page.takenDownAt ? ` · ${dateWords(page.takenDownAt)}` : ''}
+        </span>
+        <button
+          type="button"
+          className={`c-btn c-btn-sm ${down ? 'c-btn-s' : 'c-btn-d'}`}
+          disabled={busy}
+          aria-expanded={box?.kind === 'ask'}
+          onClick={() => setBox({ kind: 'ask' })}
+        >
+          {down ? W.put : W.take}
+        </button>
+      </div>
+      {box?.kind === 'ask' ? (
+        <div className="c-callout flex-col items-start" role="group" aria-label={down ? W.putAsk(page.name) : W.takeAsk(page.name)}>
+          <p className="c-s15 c-w6 m-0">{down ? W.putAsk(page.name) : W.takeAsk(page.name)}</p>
+          <p className="c-s14 c-t2 m-0">{down ? W.putWill : W.takeWill}</p>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className={`c-btn c-btn-sm ${down ? 'c-btn-p' : 'c-btn-d'}`} disabled={busy} onClick={() => void act()}>
+              {down ? W.put : W.take}
+            </button>
+            <button type="button" className="c-btn c-btn-sm c-btn-s" disabled={busy} onClick={() => setBox(null)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {box !== null && box.kind !== 'ask' ? (
+        <p className="c-s14 m-0" role={box.kind === 'error' ? 'alert' : 'status'} style={{ color: box.kind === 'error' ? 'var(--bad)' : undefined }}>
+          {box.text}
+        </p>
+      ) : null}
+    </li>
+  );
+}
+
+export default function AdminWebsites({ onShut }) {
+  const [typed, setTyped] = useState('');
+  const [found, setFound] = useState(null);
+  const [problem, setProblem] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const find = async (e) => {
+    e.preventDefault();
+    const q = typed.trim();
+    if (q === '') return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      setFound({ q, ...(await adminService.websites(q)) });
+    } catch (err) {
+      if (isDoorShut(err)) onShut();
+      setProblem(errorText(err, "We couldn't search. Please try again."));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const changed = (page) => setFound((was) => (was === null ? was : { ...was, pages: was.pages.map((one) => (one.gymId === page.gymId ? page : one)) }));
+  return (
+    <section style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div>
+        <h2 className="c-s16 c-w6" style={{ margin: 0 }}>
+          {W.heading}
+        </h2>
+        <p className="c-hint" style={{ margin: '4px 0 0' }}>
+          {W.line}
+        </p>
+      </div>
+      <form onSubmit={(e) => void find(e)} style={{ display: 'flex', flexDirection: 'column', gap: 6, maxWidth: 560 }}>
+        <label className="c-label" htmlFor="admin-website-search">
+          {W.searchLabel}
+        </label>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <input
+            id="admin-website-search"
+            className="c-input"
+            type="search"
+            value={typed}
+            maxLength={200}
+            onChange={(e) => setTyped(e.target.value)}
+            style={{ flexGrow: 1, minWidth: 0, width: 'auto' }}
+          />
+          <button type="submit" className="c-btn c-btn-p c-btn-sm" disabled={busy || typed.trim() === ''}>
+            <Search size={16} aria-hidden="true" />
+            {W.search}
+          </button>
+        </div>
+        <span className="c-hint">{W.searchHint}</span>
+      </form>
+      {problem !== null ? (
+        <p className="c-s14 m-0" role="alert" style={{ color: 'var(--bad)' }}>
+          {problem}
+        </p>
+      ) : null}
+      {found !== null && found.pages.length === 0 ? <p className="c-s15 m-0">{W.none(found.q)}</p> : null}
+      {found !== null && found.pages.length > 0 ? (
+        <ul style={{ display: 'flex', flexDirection: 'column', gap: 10, listStyle: 'none', padding: 0, margin: 0 }}>
+          {found.pages.map((page) => (
+            <Row key={page.gymId} page={page} onChanged={changed} onShut={onShut} />
+          ))}
+        </ul>
+      ) : null}
+      {found?.more ? <p className="c-s14 c-t2 m-0">{W.more}</p> : null}
+    </section>
+  );
+}

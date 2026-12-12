@@ -13,6 +13,7 @@ import {
   addGymPagePhotoRequestSchema,
   ENQUIRY_WORDS,
   GYM_PAGE_PHOTO_MAX_BYTES,
+  GYM_PAGE_SMALL_MAX_BYTES,
   gymEnquiryRequestSchema,
   inviteEnquiryRequestSchema,
   orderGymPagePhotosRequestSchema,
@@ -31,6 +32,7 @@ import type { RobotCheck } from "./robotCheck.js";
 import * as referrals from "../referrals/service.js";
 import * as service from "./service.js";
 import { pageTurnedAwayKey } from "./service.js";
+import { registerWebsiteRoutes, type WebsiteServing } from "./websiteRoutes.js";
 
 /** The slug in a page's address: what `slugifyName` makes, and nothing else. */
 const slugParamsSchema = z.object({ slug: z.string().regex(/^[a-z0-9-]{1,100}$/) }).strict();
@@ -86,6 +88,8 @@ export interface GymPageRouteDeps {
   addressKey: Buffer | null;
   /** Tests move the clock (a special offer's last day, Q9-b); production uses the real one. */
   now?: () => Date;
+  /** The business websites' own address and the built page they are written into (Q6). */
+  website: WebsiteServing;
 }
 
 /** An invite link's code; one the schema refuses is the same 404 as one that is not there. */
@@ -101,9 +105,12 @@ const publicPhotoParamsSchema = slugParamsSchema.extend({ photoId: z.uuid() }).s
 const logoParamsSchema = z.object({ gymId: z.uuid(), logoId: z.uuid() }).strict();
 const publicLogoParamsSchema = slugParamsSchema.extend({ logoId: z.uuid() }).strict();
 
-/** A photo's base64 and JSON's own punctuation; the app's default body limit is small
- *  on purpose, so this door alone takes a photo. */
-const PHOTO_BODY_LIMIT = Math.ceil(GYM_PAGE_PHOTO_MAX_BYTES / 3) * 4 + 1024;
+/** A photo's base64 with its small copy's (Q6), and JSON's own punctuation; the app's default body limit is small on purpose,
+ *  so this door alone takes a photo. */
+const PHOTO_BODY_LIMIT = Math.ceil(GYM_PAGE_PHOTO_MAX_BYTES / 3) * 4 + Math.ceil(GYM_PAGE_SMALL_MAX_BYTES / 3) * 4 + 1024;
+
+/** A small copy sent with a photo or a logo (Q6), as bytes; null for none. */
+const smallBytesOf = (base64: string | undefined): Uint8Array | null => (base64 === undefined ? null : new Uint8Array(Buffer.from(base64, "base64")));
 
 /** A photo is served as a picture and nothing else: its checked type, never sniffed,
  *  and no script or style can run from it. */
@@ -118,7 +125,15 @@ function sendPhoto(reply: FastifyReply, file: service.PhotoFile, cache: string):
 }
 
 export function registerGymPageRoutes(app: FastifyInstance, deps: GymPageRouteDeps): void {
-  const pageDeps: service.GymPageDeps = { sql: deps.sql, now: deps.now ?? (() => new Date()), robotCheck: deps.robotCheck, photos: deps.photos, log: app.log, addressKey: deps.addressKey };
+  const pageDeps: service.GymPageDeps = {
+    sql: deps.sql,
+    now: deps.now ?? (() => new Date()),
+    robotCheck: deps.robotCheck,
+    photos: deps.photos,
+    log: app.log,
+    addressKey: deps.addressKey,
+    pageAddress: deps.website.address,
+  };
 
   const gate =
     (limit: (req: FastifyRequest, reply: FastifyReply) => Promise<void>) =>
@@ -309,7 +324,7 @@ export function registerGymPageRoutes(app: FastifyInstance, deps: GymPageRouteDe
     const body = parseOr400(addGymPagePhotoRequestSchema, req.body, req, reply);
     if (body === null) return;
     const bytes = new Uint8Array(Buffer.from(body.contentBase64, "base64"));
-    const photo = await service.addPhoto(pageDeps, requireUserId(req), params.gymId, bytes, body.uploadKey, body.place, spentBeforeTheBody);
+    const photo = await service.addPhoto(pageDeps, requireUserId(req), params.gymId, bytes, smallBytesOf(body.smallBase64), body.uploadKey, body.place, spentBeforeTheBody);
     if (photo === null) return;
     return reply.status(201).send({ photo });
   });
@@ -340,16 +355,19 @@ export function registerGymPageRoutes(app: FastifyInstance, deps: GymPageRouteDe
     return sendPhoto(reply, file, "private, no-store");
   });
 
-  app.get("/v1/public/gyms/:slug/photos/:photoId", async (req, reply) => {
-    await publicPhotoLimit(req, reply);
-    if (reply.sent) return;
-    const parsed = publicPhotoParamsSchema.safeParse(req.params);
-    if (!parsed.success) return notFound(req, reply);
-    const file = await service.publicPhoto(pageDeps, parsed.data.slug, parsed.data.photoId);
-    // A few minutes in a browser's cache: a page switched off takes its photos with it
-    // soon after, not only for the next visitor.
-    return sendPhoto(reply, file, "public, max-age=300");
-  });
+  // A photo, and its small copy (Q6): what a phone's screen and a shared link's preview show.
+  for (const small of [false, true]) {
+    app.get(`/v1/public/gyms/:slug/photos/:photoId${small ? "/small" : ""}`, async (req, reply) => {
+      await publicPhotoLimit(req, reply);
+      if (reply.sent) return;
+      const parsed = publicPhotoParamsSchema.safeParse(req.params);
+      if (!parsed.success) return notFound(req, reply);
+      const file = await service.publicPhoto(pageDeps, parsed.data.slug, parsed.data.photoId, small);
+      // A few minutes in a browser's cache: a page switched off takes its photos with it
+      // soon after, not only for the next visitor.
+      return sendPhoto(reply, file, "public, max-age=300");
+    });
+  }
 
   // ── THE LOGO (Q2) ──
 
@@ -360,7 +378,7 @@ export function registerGymPageRoutes(app: FastifyInstance, deps: GymPageRouteDe
     const body = parseOr400(setGymPageLogoRequestSchema, req.body, req, reply);
     if (body === null) return;
     const bytes = new Uint8Array(Buffer.from(body.contentBase64, "base64"));
-    const logo = await service.setLogo(pageDeps, requireUserId(req), params.gymId, bytes, spentBeforeTheBody);
+    const logo = await service.setLogo(pageDeps, requireUserId(req), params.gymId, bytes, smallBytesOf(body.smallBase64), spentBeforeTheBody);
     if (logo === null) return;
     return reply.status(200).send({ logo });
   });
@@ -381,14 +399,16 @@ export function registerGymPageRoutes(app: FastifyInstance, deps: GymPageRouteDe
     return sendPhoto(reply, file, "private, no-store");
   });
 
-  app.get("/v1/public/gyms/:slug/logo/:logoId", async (req, reply) => {
-    await publicPhotoLimit(req, reply);
-    if (reply.sent) return;
-    const parsed = publicLogoParamsSchema.safeParse(req.params);
-    if (!parsed.success) return notFound(req, reply);
-    const file = await service.publicLogo(pageDeps, parsed.data.slug, parsed.data.logoId);
-    return sendPhoto(reply, file, "public, max-age=300");
-  });
+  for (const small of [false, true]) {
+    app.get(`/v1/public/gyms/:slug/logo/:logoId${small ? "/small" : ""}`, async (req, reply) => {
+      await publicPhotoLimit(req, reply);
+      if (reply.sent) return;
+      const parsed = publicLogoParamsSchema.safeParse(req.params);
+      if (!parsed.success) return notFound(req, reply);
+      const file = await service.publicLogo(pageDeps, parsed.data.slug, parsed.data.logoId, small);
+      return sendPhoto(reply, file, "public, max-age=300");
+    });
+  }
 
   app.get("/v1/public/gyms/:slug", async (req, reply) => {
     await publicReadLimit(req, reply);
@@ -414,6 +434,9 @@ export function registerGymPageRoutes(app: FastifyInstance, deps: GymPageRouteDe
     return reply.status(202).send({ received: true });
   });
 
+  // ── THE WEBSITE ITSELF, ON ITS OWN ADDRESS (Q6) ──
+  registerWebsiteRoutes(app, { pageDeps, serving: deps.website, redis: deps.redis });
+
   // ── A MEMBER'S INVITE LINK (20e-ii-a): every business has this page, its own page or not ──
 
   app.get("/v1/public/invites/:code", async (req, reply) => {
@@ -425,7 +448,7 @@ export function registerGymPageRoutes(app: FastifyInstance, deps: GymPageRouteDe
     if (found === null) return missed(req, reply);
     inviteGym.set(req, found.gymId);
     if (!(await gate(inviteAddressLimit)(req, reply)())) return;
-    const invite = await referrals.publicInvite({ sql: deps.sql, now: pageDeps.now, robotCheckKey: deps.robotCheck.siteKey }, parsed.data.code);
+    const invite = await referrals.publicInvite({ sql: deps.sql, now: pageDeps.now, robotCheckKey: deps.robotCheck.siteKey, pageAddress: deps.website.address }, parsed.data.code);
     return reply.status(200).header("cache-control", "no-store").send({ invite });
   });
 

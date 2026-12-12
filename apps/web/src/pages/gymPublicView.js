@@ -1,7 +1,7 @@
 // What a gym's own page says (ROADMAP 20c-iv-a; spec Part 3 §16.3), worked out apart
 // from the screen so each line can be tested. Every day and time is the gym's own,
 // never the visitor's browser's.
-import { ENQUIRY_WORDS, GYM_FACILITY_WORDS, GYM_PAGE_LINKS, shownPageLink } from '@app/shared';
+import { COMPLAINTS_CONTACT, ENQUIRY_WORDS, GYM_FACILITY_WORDS, GYM_PAGE_LINKS, REPORT_PAGE_WORDS, shownPageLink } from '@app/shared';
 import { WEEKDAYS, addDays, clockLabel, dayLine, gymToday, isoWeekdayOfDay } from './console/hoursView';
 
 /** The business's links the page draws: only those the link rule reads back unchanged, in the boxes' order. */
@@ -77,15 +77,45 @@ export function enquiryBody(form, robotToken) {
   return body;
 }
 
-/** The page's own address, for the link a gym shares. */
+/** The slug in the address, `/{slug}` (a business named "Gyms" is `/gyms`). */
+export function websiteAt(location) {
+  const parts = location.pathname.split('/').filter((part) => part !== '');
+  const slug = parts.length === 1 ? (parts[0] ?? '') : '';
+  let name = '';
+  try {
+    name = decodeURIComponent(slug);
+  } catch {
+    // An address no browser makes: no page, said as for one that is not there.
+  }
+  return { slug: name, embedded: new URLSearchParams(location.search).get('embed') === '1' };
+}
+
+/** A photo as the website draws it (Q6): its small copy where it has one, chosen by the browser for the screen with the
+ *  photo itself beside it, and the photo itself when opened full size. `api`: `publicPageApi.js`'s. */
+export function drawnPhoto(api, slug, photo) {
+  const full = api.photoUrl(slug, photo.id);
+  if (photo.small === null || photo.small === undefined) return { src: full, full };
+  const small = api.photoUrl(slug, photo.id, true);
+  return { src: small, full, srcSet: `${small} ${photo.small.width}w, ${full} ${photo.width}w` };
+}
+
+/** Report this page's email (Q6): to the complaints address, naming the page, for the visitor to finish. */
+export function reportMailto(address) {
+  const subject = encodeURIComponent(REPORT_PAGE_WORDS.subject(address));
+  const body = encodeURIComponent(REPORT_PAGE_WORDS.body(address));
+  return `mailto:${COMPLAINTS_CONTACT.email}?subject=${subject}&body=${body}`;
+}
+
+/** The page's own address on this console, `/gyms/{slug}`: where the server has no websites' address of its own. */
 export function gymPageUrl(origin, slug) {
   return `${origin}/gyms/${encodeURIComponent(slug)}`;
 }
 
-/** The code a gym pastes into its own website: the form alone, in a frame. */
-export function embedCode(origin, slug, gymName) {
+/** The code a gym pastes into its own website: the form alone, in a frame. `address`: the website's own (Q6). */
+export function embedCode(address, gymName) {
   const title = `Get in touch with ${gymName}`.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-  return `<iframe src="${gymPageUrl(origin, slug)}?embed=1" title="${title}" width="100%" height="900" style="border:0;max-width:560px" loading="lazy"></iframe>`;
+  const src = address.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  return `<iframe src="${src}?embed=1" title="${title}" width="100%" height="900" style="border:0;max-width:560px" loading="lazy"></iframe>`;
 }
 
 // ── The special offer (Q9-b) ──

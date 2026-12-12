@@ -19,6 +19,7 @@ import {
 import { CLASS_TYPES_MAX } from "./classes.js";
 import { gymClockFormatSchema, gymHoursSchema, orgTypeSchema } from "./orgs.js";
 import { GYM_PAGE_LINK_MAX_CHARS, GYM_PAGE_NO_LINKS, gymPageLinksSchema } from "./pageLinks.js";
+import { paymentDetailInAny, type PaymentDetail } from "./paymentDetails.js";
 import { ROBOT_CHECK_TOKEN_MAX_CHARS } from "./robotCheck.js";
 
 /** The facilities a gym may tick, in the order the page lists them. The amenity
@@ -256,6 +257,13 @@ export const GYM_PAGE_PHOTO_SEND_SIDE = 2000;
 /** What the server takes from anything that did not go through the browser's shrink. */
 export const GYM_PAGE_PHOTO_MAX_SIDE = 8000;
 export const GYM_PAGE_PHOTO_MAX_PIXELS = 40_000_000;
+/** The small copy the browser makes of each photo as it is added (Q6): what a phone's screen and a shared link's preview show.
+ *  At most 1,200 px on its longest side and 300 KB: WhatsApp's guide asks for a link's picture under 600 KB, and 300 KB is
+ *  the size its previews are found to show every time. A photo added before Q6 has none and is sent whole. */
+export const GYM_PAGE_SMALL_SIDE = 1200;
+export const GYM_PAGE_SMALL_MAX_BYTES = 300 * 1024;
+/** The logo's small copy: the website draws it a few hundred pixels wide at most. */
+export const GYM_LOGO_SMALL_SIDE = 600;
 export const GYM_PAGE_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 export type GymPagePhotoType = (typeof GYM_PAGE_PHOTO_TYPES)[number];
 
@@ -270,8 +278,12 @@ export const gymPagePhotoSchema = z
   })
   .strict();
 export type GymPagePhoto = z.infer<typeof gymPagePhotoSchema>;
-/** A page's photo with its place (Q3), or the id of the section it is in (Q10). */
-export const gymPagePlacedPhotoSchema = gymPagePhotoSchema.extend({ place: gymPagePhotoSpotSchema }).strict();
+/** A photo's small copy (Q6): its size; its picture is at the photo's own address with `/small` after it. */
+export const gymPagePhotoSmallSchema = z.object({ width: z.number().int().positive(), height: z.number().int().positive() }).strict();
+/** A page's photo with its place (Q3), or the id of the section it is in (Q10), and its small copy, or null (Q6). */
+export const gymPagePlacedPhotoSchema = gymPagePhotoSchema
+  .extend({ place: gymPagePhotoSpotSchema, small: gymPagePhotoSmallSchema.nullable().default(null) })
+  .strict();
 export type GymPagePlacedPhoto = z.infer<typeof gymPagePlacedPhotoSchema>;
 /** A photo as staff see it: with the key the browser sent it under, so a photo whose
  *  reply was lost is recognised as kept, never sent twice. */
@@ -290,6 +302,13 @@ export const addGymPagePhotoRequestSchema = z
     uploadKey: z.uuid(),
     /** Where it goes, a place or a section already saved: it is put last there. */
     place: gymPagePhotoSpotSchema,
+    /** Its small copy, made by the browser (Q6); a browser that could not make one sends none. */
+    smallBase64: z
+      .string()
+      .min(4)
+      .max(Math.ceil(GYM_PAGE_SMALL_MAX_BYTES / 3) * 4)
+      .regex(/^[A-Za-z0-9+/]+={0,2}$/)
+      .optional(),
   })
   .strict();
 export type AddGymPagePhotoRequest = z.infer<typeof addGymPagePhotoRequestSchema>;
@@ -342,11 +361,17 @@ export const GYM_LOGO_SHARP_SIDE = 500;
 
 /** The page's logo. Its picture is at `/v1/orgs/{gymId}/page/logo/{id}` for staff and `/v1/public/gyms/{slug}/logo/{id}` while
  *  the page is on. */
-export const gymPageLogoSchema = z.object({ id: z.uuid() }).strict();
+export const gymPageLogoSchema = z
+  .object({
+    id: z.uuid(),
+    /** Whether it has a small copy (Q6), at its address with `/small` after it. */
+    small: z.boolean().default(false),
+  })
+  .strict();
 export type GymPageLogo = z.infer<typeof gymPageLogoSchema>;
 
 /** A logo's bytes as base64, as a photo's are sent. A new one takes the old one's place. */
-export const setGymPageLogoRequestSchema = addGymPagePhotoRequestSchema.pick({ contentBase64: true }).strict();
+export const setGymPageLogoRequestSchema = addGymPagePhotoRequestSchema.pick({ contentBase64: true, smallBase64: true }).strict();
 export type SetGymPageLogoRequest = z.infer<typeof setGymPageLogoRequestSchema>;
 export const gymPageLogoResponseSchema = z.object({ logo: gymPageLogoSchema.nullable() }).strict();
 export type GymPageLogoResponse = z.infer<typeof gymPageLogoResponseSchema>;
@@ -594,6 +619,42 @@ export function offerProblem(typed: GymPageOffer, today: string): OwnWordsProble
   return null;
 }
 
+/** The website's words a business types, as Your website holds them and as a Save sends them: each left out is not read. */
+export interface WebsiteWords {
+  headline?: string | undefined;
+  about?: string | undefined;
+  ownFacilities?: readonly string[] | undefined;
+  highlights?: readonly GymPageHighlight[] | undefined;
+  questions?: readonly GymPageQuestion[] | undefined;
+  offer?: GymPageOffer | null | undefined;
+  sections?: readonly GymPageSection[] | undefined;
+  coaches?: readonly GymPageCoach[] | undefined;
+}
+
+/** The payment details in a website's words (Q6; Kd, 2026-12-12), each by the box it is in, keyed as Your website says a
+ *  box's problem: `headline`, `about`, `own-facilities`, `highlight-{i}`, `question-{i}`, `offer`, `section-{id}`,
+ *  `coach-{id}`. Empty when there is none. The server refuses a Save with any; Your website holds Save under its box. */
+export function websitePaymentDetails(words: WebsiteWords): Record<string, PaymentDetail> {
+  const found: Record<string, PaymentDetail> = {};
+  const look = (key: string, texts: readonly string[]): void => {
+    const one = paymentDetailInAny(texts);
+    if (one !== null) found[key] = one;
+  };
+  if (words.headline !== undefined) look("headline", [words.headline]);
+  if (words.about !== undefined) look("about", [words.about]);
+  if (words.ownFacilities !== undefined) look("own-facilities", words.ownFacilities);
+  words.highlights?.forEach((h, i) => {
+    look(`highlight-${String(i)}`, [h.title, h.line]);
+  });
+  words.questions?.forEach((q, i) => {
+    look(`question-${String(i)}`, [q.question, q.answer]);
+  });
+  if (words.offer !== undefined && words.offer !== null) look("offer", [words.offer.title, words.offer.line]);
+  for (const one of words.sections ?? []) look(`section-${one.id}`, [one.title, one.words]);
+  for (const one of words.coaches ?? []) look(`coach-${one.id}`, [one.name, one.role, one.words]);
+  return found;
+}
+
 /** Whether visitors see the offer on `today`, the business's own day: through its last day, never after. */
 export const offerShows = (offer: GymPageOffer | null, today: string): boolean => offer !== null && today <= offer.ends;
 
@@ -673,8 +734,14 @@ export const gymPageSchema = z
     photos: z.array(gymPageStaffPhotoSchema).max(GYM_PAGE_MAX_PHOTOS),
     /** The business's logo (Q2), or null: the page shows its name alone. */
     logo: gymPageLogoSchema.nullable().default(null),
-    /** The page's address is `/gyms/{slug}`. */
+    /** The name in the website's address. */
     slug: z.string().min(1),
+    /** The website's own address (Q6): `https://kwazo.fyi/{slug}` where the server has the websites' address, this console's
+     *  own `/gyms/{slug}` where it has not. */
+    address: z.string().default(""),
+    /** When KWAZO took the website offline (Q6), or null. Until KWAZO puts it back, visitors read that the page is not
+     *  available, whatever the business saves or publishes. */
+    takenDownAt: z.string().nullable().default(null),
     /** This person may change the page (the owner's `org.manage`); others see it. */
     mayChange: z.boolean(),
     /** The price list's live lines, each with whether the page shows it (Q1), in the page's order. */

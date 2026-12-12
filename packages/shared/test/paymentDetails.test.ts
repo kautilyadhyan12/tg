@@ -1,0 +1,148 @@
+// Payment details on a business's website (Q6; Kd, 2026-12-12). The worst thing this rule can do is let a fake business's
+// UPI ID or account number reach visitors, or refuse a real business's ordinary words. Both lists come from outside this
+// code: payment details as their own owners print them, and real gyms' own websites' words.
+import { describe, expect, it } from "vitest";
+import { isPaymentQr, paymentDetailIn, paymentDetailInAny, paymentDetailWords } from "../src/paymentDetails.js";
+
+/** Refused, with what each is. */
+const REFUSED: [string, string, string][] = [
+  // Razorpay's test cards (razorpay.com/docs/payments/payments/test-card-details/, read 2026-12-12), as printed.
+  ["Visa debit", "Pay by card 4100 2800 0000 1007 at the desk", "card"],
+  ["Mastercard business", "5555 5100 0008 1006", "card"],
+  ["Mastercard prepaid", "Card: 5180 2872 0009 1001", "card"],
+  ["RuPay", "RuPay 6527 6589 0000 1005", "card"],
+  ["Diners, 4-6-4", "3608 280009 1007", "card"],
+  ["Amex, 4-6-5", "3402 560004 01007", "card"],
+  ["Visa international", "4012 8888 8888 1881", "card"],
+  ["Visa subscription", "4718-6091-0820-4366", "card"],
+  ["a card with no spaces", "Send to 4100280000001007 today", "card"],
+  // UPI IDs with the handles NPCI's list of apps and the apps' own help print (okaxis, ybl, paytm, oksbi, ibl, okhdfcbank,
+  // apl, upi, kotak, icici, axl, sbi); the names are a business's.
+  ["Google Pay, Axis", "Pay on GPay: ironfit@okaxis", "upi"],
+  ["PhonePe, a phone number's", "9876543210@ybl", "upi"],
+  ["Paytm", "Fees to fitzone@paytm before the 5th", "upi"],
+  ["Google Pay, SBI, with a dot", "gym.owner@oksbi", "upi"],
+  ["PhonePe, ICICI, with a hyphen", "yoga-studio@ibl.", "upi"],
+  ["in capitals", "IRONFIT@OKHDFCBANK", "upi"],
+  ["Amazon Pay", "studio@apl", "upi"],
+  ["BHIM", "power.house@upi", "upi"],
+  ["Kotak", "ironfit@kotak", "upi"],
+  ["iMobile", "ironfit@icici", "upi"],
+  ["PhonePe, Axis", "Send ₹1,200 to ironfit@axl and show the screenshot", "upi"],
+  ["SBI", "ironfit@sbi", "upi"],
+  ["a handle not on the list, with UPI named", "UPI ID: ironfit@newbank", "upi"],
+  ["a handle not on the list, with PhonePe named", "Pay on PhonePe to ironfit@slicebank", "upi"],
+  ["a phone number at a handle not on the list", "9123456789@anybank", "upi"],
+  // A UPI app's own payment link, and payment links' hosts.
+  ["a UPI link", "upi://pay?pa=ironfit@okaxis&pn=Iron%20Fit&am=1200", "link"],
+  ["Razorpay link", "Pay online: rzp.io/l/ironfit", "link"],
+  ["Razorpay.me", "https://razorpay.me/@ironfit", "link"],
+  ["PayPal.me", "paypal.me/ironfitgym", "link"],
+  ["Cash App", "cash.app/$ironfit", "link"],
+  ["Stripe", "https://buy.stripe.com/test_00g5kW", "link"],
+  ["Instamojo", "www.instamojo.com/@ironfit", "link"],
+  // IBANs: Wikipedia's "International Bank Account Number" examples, as printed.
+  ["Ireland, in groups", "IE64 IRCE 9205 0112 3456 78", "iban"],
+  ["Ireland, run together", "IBAN IE64IRCE92050112345678", "iban"],
+  ["Burundi, groups of five", "BI13 20001 10001 00001234567 89", "iban"],
+  ["the UK example", "GB82 WEST 1234 5698 7654 32 for transfers", "iban"],
+  // An IFSC code in RBI's form (four letters, a zero, six), and the account numbers written beside one.
+  ["IFSC", "IFSC: SBIN0000691", "ifsc"],
+  ["IFSC in small letters", "ifsc hdfc0001234", "ifsc"],
+  ["A/c No", "A/c No: 50100123456789", "account"],
+  ["Account number", "Account Number - 1234 5678 9012", "account"],
+  ["Acct #", "Acct # 001234567890", "account"],
+  ["Bank details", "Bank details: 123456789012, Iron Fit Gym", "account"],
+  ["Routing number", "Routing number 021000021", "account"],
+];
+
+/** Kept: real gyms' own websites' words, copied 2026-12-12, and what a business writes about how it is paid. */
+const KEPT: [string, string][] = [
+  // cult.fit and cult.fit/sku/elite
+  ["cult.fit's price", "₹1,198/mo*"],
+  ["cult.fit's price with a space", "₹ 7,344 (₹7,344/mo*)"],
+  ["cult.fit's offer", "Exclusive Welcome Offer: Extra ₹500 OFF Applied"],
+  ["cult.fit's percentage", "15% OFF* on cult activewear"],
+  ["cult.fit's programme", "6-week in-center weight loss program"],
+  ["cult.fit's pause", "30 days of membership pause"],
+  ["cult.fit's phone, as its link writes it", "Call us on +919240270668"],
+  // goldsgym.in, its membership and contact pages
+  ["Gold's Gym's price", "Gold’s Gym Faridabad Sector 31 ₹25,000"],
+  ["Gold's Gym's biggest price", "Gold’s Gym Pune Chakan ₹100,000"],
+  ["Gold's Gym's email", "Email: customer.care@goldsgym.in"],
+  ["Gold's Gym's reply time", "RESPOND WITHIN 24 HOURS ON WEEKDAYS AND 48 HOURS ON WEEKENDS"],
+  // anytimefitness.com/en-in
+  ["Anytime Fitness's hours", "Open 24 hours"],
+  ["Anytime Fitness's gyms", "Access to 6,000+ gyms"],
+  ["Anytime Fitness's Instagram", "https://www.instagram.com/anytimefitnesssin/"],
+  // How a business says it is paid, which is not a payment detail.
+  ["the ways it is paid", "We accept UPI, cards and cash at the front desk."],
+  ["the apps it takes", "Pay with Google Pay, PhonePe or Paytm at reception."],
+  // The terminal's own: words shaped like one of the above that are not.
+  ["an Indian mobile with spaces", "Call 98765 43210 to book"],
+  ["two phones", "98765 43210 / 91234 56789"],
+  ["a US phone", "+1 (416) 555-0199"],
+  ["a phone with its country's code and no spaces", "WhatsApp +919876543210"],
+  ["a programme with an @", "Try our Yoga@Home classes"],
+  ["an Instagram name", "Follow us @ironfit.gym"],
+  ["an email at a bank's name", "Write to ironfit@kotak.com"],
+  ["an email ending a sentence", "Mail info@ironfit.in."],
+  ["your account", "Your account: call 98765 43210 to change it"],
+  ["a date and a time", "Open 2026-12-31 from 6:00 to 22:00"],
+  ["a word with a zero", "Studio0Plus"],
+  ["a gym's own website", "www.ironfitgym.in/pricing"],
+];
+
+describe("payment details on a business's website", () => {
+  it.each(REFUSED)("refuses %s", (_name, text, kind) => {
+    const found = paymentDetailIn(text);
+    expect(found?.kind).toBe(kind);
+  });
+
+  it.each(KEPT)("keeps %s", (_name, text) => {
+    expect(paymentDetailIn(text)).toBeNull();
+  });
+
+  it("finds one in the second of several boxes", () => {
+    expect(paymentDetailInAny(["Iron Fit", "Pay to ironfit@ybl"])?.kind).toBe("upi");
+    expect(paymentDetailInAny(["Iron Fit", "Open 24 hours"])).toBeNull();
+  });
+
+  it("quotes what it found, and says why, in the box's own words", () => {
+    expect(paymentDetailWords({ kind: "upi", text: "ironfit@okaxis" })).toBe(
+      "“ironfit@okaxis” looks like a UPI ID. Payment details can't go on your website. Members pay at your front desk or through KWAZO.",
+    );
+    const long = paymentDetailWords({ kind: "link", text: `upi://pay?pa=${"a".repeat(80)}` });
+    expect(long.startsWith("“upi://pay?pa=")).toBe(true);
+    expect(long).toContain("…” looks like a payment link.");
+  });
+
+  it("reads a long box only as far as a website's longest words, and never slowly", () => {
+    const started = process.hrtime.bigint();
+    const text = `${"12 ".repeat(600)}${"a@".repeat(600)}`;
+    expect(paymentDetailIn(text)).toBeNull();
+    expect(Number(process.hrtime.bigint() - started) / 1e6).toBeLessThan(200);
+  });
+});
+
+describe("a payment QR code in a photo", () => {
+  it.each([
+    ["a UPI QR", "upi://pay?pa=ironfit@okaxis&pn=Iron%20Fit&cu=INR"],
+    ["a UPI QR in capitals", "UPI://PAY?PA=IRONFIT@YBL"],
+    // EMVCo's merchant QR (Bharat QR among them) opens with its payload format indicator, "00" "02" "01".
+    ["a Bharat QR", "00020101021226850014A0000005240101ironfit@okaxis5204799953033565802IN5907IronFit6009Guwahati6304ABCD"],
+    ["a payment link", "https://rzp.io/l/ironfit"],
+    ["a UPI ID alone", "ironfit@okaxis"],
+  ])("refuses %s", (_name, words) => {
+    expect(isPaymentQr(words)).toBe(true);
+  });
+
+  it.each([
+    ["the gym's website", "https://www.ironfitgym.in/"],
+    ["its Instagram", "https://www.instagram.com/anytimefitnesssin/"],
+    ["Wi-Fi details", "WIFI:S:IronFit Guest;T:WPA;P:welcome123;;"],
+    ["a phone number", "tel:+919240270668"],
+  ])("keeps %s", (_name, words) => {
+    expect(isPaymentQr(words)).toBe(false);
+  });
+});

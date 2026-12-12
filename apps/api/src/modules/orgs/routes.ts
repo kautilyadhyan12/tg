@@ -52,6 +52,7 @@ import { registerLeadRoutes } from "./leads/routes.js";
 import { registerSearchRoutes } from "./search/routes.js";
 import { registerLeaderboardRoutes } from "./leaderboard/routes.js";
 import { registerGymPageRoutes } from "./gymPage/routes.js";
+import { websiteServingOf } from "./gymPage/websiteRoutes.js";
 import { registerPostCommentRoutes } from "./posts/commentRoutes.js";
 import { registerPostRoutes } from "./posts/routes.js";
 import { registerEventRoutes } from "./events/routes.js";
@@ -230,6 +231,7 @@ export function registerOrgRoutes(
     robotCheck: deps.robotCheck,
     photos: deps.photos,
     addressKey: deps.invites?.hmacKey ?? null,
+    website: websiteServingOf(deps.config),
     ...(overrides.now === undefined ? {} : { now: overrides.now }),
   });
 

@@ -12,6 +12,7 @@ import {
   BACKUP_MOST_DAYS,
   KWAZO_PARTY,
   LEGAL_FACTS,
+  LEGAL_OWNER,
   LEGAL_PATHS,
   OUTSIDE_SERVICES,
   type LegalBlock,
@@ -41,7 +42,13 @@ export const BUSINESS_TERMS_NOTICE_DAYS = 30;
  *  its own day is never fewer than 31 whole days after that (`businessTerms/notice.ts`), so the document's date holds
  *  for everybody told on time. */
 export const BUSINESS_DOCUMENTS: Readonly<Record<BusinessDocumentKey, BusinessDocumentFacts>> = {
-  businessTerms: { version: "1", updatedOn: "2026-12-04", changes: null },
+  // Version 2 (Q6; Kd, 2026-12-12, rulings/2026-12-12-q6-plan.md): the website a business publishes.
+  businessTerms: {
+    version: "2",
+    updatedOn: "2027-01-18",
+    changes:
+      "Adds Section 5.6 on the website a business publishes through KWAZO: the business answers for what is on it, payment details are not allowed on it, and KWAZO may take it offline after a complaint.",
+  },
   dataAgreement: { version: "1", updatedOn: "2026-12-04", changes: null },
 };
 
@@ -174,6 +181,7 @@ export function businessTerms(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "Use the Services for any unlawful purpose.",
           ),
           p("5.5. Accurate information. Customer will keep its business details, including its name, country, and contact details, accurate and up to date."),
+          p("5.6. Customer's website. If Customer publishes a website through the Services, Customer is responsible for everything on it, including its words, photos, logo, prices, and offers. Customer confirms that it owns that content or has permission to use it, that the content is accurate and lawful, and that the website does not show payment details, such as bank account numbers, UPI IDs, card numbers, or payment QR codes. KWAZO may refuse content that breaks this Section, and may take Customer's website offline, without notice where necessary, if KWAZO receives a complaint about it or reasonably believes that it breaks these Terms or Applicable Laws. KWAZO will tell the Account Owner when it does so, and will restore the website once the issue is resolved."),
         ],
       },
       {
@@ -268,7 +276,10 @@ export function businessTerms(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
       {
         id: "contact",
         heading: "14. Contact",
-        blocks: [p(`14.1. Questions about these Terms may be sent to ${support}.`)],
+        blocks: [
+          p(`14.1. Questions about these Terms may be sent to ${support}.`),
+          p(`14.2. Complaints about a website published through the Services, or other content on KWAZO, may be sent to KWAZO's Grievance Officer, ${LEGAL_OWNER}, at ${support}. KWAZO acknowledges a complaint within 24 hours and resolves it within 15 days.`),
+        ],
       },
       {
         id: "definitions",
