@@ -4,6 +4,20 @@
 // left out; every other movement Kd's folders hold counts 0 and is told nothing. One of the proof files (vitest.config.ts).
 import { underEveryHeldReplay } from "./helpers/kindsReplays.js";
 
-// Six videos' worth of rows at least: its seven judged sets, but a replay that cannot change a video (nearer, on a body that already
-// fills its picture) leaves that row untried, and GitHub tried 92 of its rows under the 14 held replays (2026-12-12).
-underEveryHeldReplay("triceps-extension", 6, [], undefined, [], true);
+// Its seven judged sets, 98 rows under the 14 held replays: exactly these six are left untried, "nearer" on a body that already
+// fills its picture (measured 2026-12-12, round one's re-check, L3), and every other row is tried.
+underEveryHeldReplay(
+  "triceps-extension",
+  7,
+  [],
+  [
+    "nearer: triceps_overhead_dumbbell_2",
+    "nearer: triceps_incline_dumbbell_1 0.4-7.98 s",
+    "nearer: triceps_incline_dumbbell_3 0-9.27 s",
+    "nearer: triceps_incline_dumbbell_4",
+    "nearer: triceps_lying_ez_wrong",
+    "nearer: triceps_lying_ez_1 0-4.47 s",
+  ],
+  [],
+  true,
+);
