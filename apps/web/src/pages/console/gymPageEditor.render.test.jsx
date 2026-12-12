@@ -1871,7 +1871,22 @@ describe('the website on its own address, safe (Q6)', () => {
     expect(note.textContent).toContain("KWAZO took your website offline on 12 December 2026. Visitors who open its link read that the page isn't available.");
     expect(note.textContent).toContain('To find out why, or to ask for it back, email support@getkwazo.com.');
     expect(screen.queryByRole('link', { name: 'Open' })).toBeNull();
+    // Never called Live while visitors see nothing.
+    expect(screen.getByText('Taken down')).toBeTruthy();
+    expect(screen.queryByText('Live')).toBeNull();
     expect(screen.getByText('Your website is offline: KWAZO took it down. What you save is kept for when it is back.')).toBeTruthy();
+  });
+
+  it('a Save while taken down says it stays offline, never that it is live', async () => {
+    const down = { ...PAGE, shown: true, address: 'https://kwazo.fyi/canal-street-gym', takenDownAt: '2026-12-12T10:00:00.000Z' };
+    api.getGymPage.mockResolvedValue({ data: { page: down } });
+    api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...down, ...body } } }));
+    drawPage();
+    const box = await open('about');
+    fireEvent.change(within(box).getByLabelText('About us'), { target: { value: 'Open early, closed late.' } });
+    press('Save changes');
+    expect(await screen.findByText('Saved. Your website stays offline until KWAZO puts it back.')).toBeTruthy();
+    expect(screen.queryByText(/Your website is live/)).toBeNull();
   });
 
   it('payment details in About us are said under its box, hold Save, and the bar opens About us (Kd, 2026-12-12)', async () => {

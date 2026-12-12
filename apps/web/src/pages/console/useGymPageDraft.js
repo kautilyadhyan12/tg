@@ -28,8 +28,10 @@ import {
 // Your website's draft (ROADMAP 20c-iv-a, Q1 to Q3): the website as the server has it, what the owner changed, and the one
 // Save (or Publish) that sends all of it. Everything waits for it; nothing a visitor sees changes before it.
 
-/** What Save says once it is done: whether the website went live, went offline, or stayed as it was. */
-export function doneLine(was, now) {
+/** What Save says once it is done: whether the website went live, went offline, or stayed as it was. Taken down by KWAZO
+ *  (Q6), it is never said to be live: what is saved waits for it to be back. */
+export function doneLine(was, now, takenDown = false) {
+  if (takenDown) return 'Saved. Your website stays offline until KWAZO puts it back.';
   if (now && !was) return 'Published. Your website is live.';
   if (!now && was) return 'Your website is offline. Its link now shows that the page isn\u2019t available.';
   return now ? 'Saved. Your website is live.' : 'Saved. Your website is not published yet.';
@@ -201,7 +203,7 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
       if (logoStep === 'set') URL.revokeObjectURL?.(draft.logo.preview);
       setPage(fresh);
       setDraft(pageDraft(fresh));
-      setDone(doneLine(page.shown, fresh.shown));
+      setDone(doneLine(page.shown, fresh.shown, Boolean(fresh.takenDownAt)));
     } catch (err) {
       setError(errorText(err, "We couldn't save your website. Please try again."));
       try {

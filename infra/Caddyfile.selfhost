@@ -132,13 +132,12 @@ import Caddyfile.api
 	handle {
 		respond "Not found" 404
 	}
-	# The api not there at all: the built page for a website, as it is.
+	# The api not there at all: the built page for a website, as it is (here the address is the one the visitor asked;
+	# tried on this laptop with Caddy 2.11.9 and the api stopped).
 	handle_errors {
-		@websiteDown {
-			expression {err.status_code} >= 502
-			path_regexp ^/[a-z0-9-]{1,100}/?$
-		}
+		@websiteDown path_regexp ^/[a-z0-9-]{1,100}/?$
 		handle @websiteDown {
+			root * /srv/web
 			rewrite * /gym.html
 			header Cache-Control "no-cache"
 			file_server

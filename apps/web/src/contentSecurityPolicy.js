@@ -97,13 +97,13 @@ export function frontPageContentSecurityPolicy({ dev = false } = {}) {
 
 /**
  * A BUSINESS'S WEBSITE'S POLICY (ROADMAP Stage 2 item 29, Q6): its own page (`gym.html`) on its own address. It runs only its
- * own script and Cloudflare's robot check (its form's), reads the page, its photos and sends its form to its own address (the
- * api's too on a laptop), takes no payment and frames nothing but the robot check. The looks set colours on elements, so a
+ * own script and Cloudflare's robot check (its form's), reads the page, its photos and sends its form to its own address alone
+ * (the api's only on Vite's own server), takes no payment and frames nothing but the robot check. The looks set colours on elements, so a
  * style may be written on one. A business's words are only ever text: no script of theirs can run.
  */
 export function websitePageContentSecurityPolicy({ apiAddresses = [], dev = false } = {}) {
-  const apis = [...new Set(apiAddresses.map(originOf).filter((o) => o !== null))];
-  const webApis = apis.filter((o) => o.startsWith('http'));
+  // Built, the page asks only its own address; Vite's own server on a laptop serves it from another, so the api's is let in there.
+  const webApis = dev ? [...new Set(apiAddresses.map(originOf).filter((o) => o !== null && o.startsWith('http')))] : [];
   const directives = {
     'default-src': ["'self'"],
     'script-src': ["'self'", ...(dev ? ["'unsafe-inline'"] : []), ...CLOUDFLARE],

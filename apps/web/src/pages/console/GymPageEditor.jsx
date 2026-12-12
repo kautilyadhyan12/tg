@@ -584,7 +584,12 @@ function Website({ org }) {
           <ArrowLeft aria-hidden="true" className="w-4 h-4" /> Console
         </Link>
         <span className="c-s16 c-w6 c-t1 c-ell">Your website</span>
-        {page !== null ? <span className={page.shown ? 'c-tag c-tag-good' : 'c-tag c-tag-plain'}>{page.shown ? 'Live' : 'Not published'}</span> : null}
+        {/* Taken down by KWAZO (Q6) is never called Live: visitors see nothing. */}
+        {page !== null ? (
+          <span className={page.takenDownAt ? 'c-tag c-tag-bad' : page.shown ? 'c-tag c-tag-good' : 'c-tag c-tag-plain'}>
+            {page.takenDownAt ? 'Taken down' : page.shown ? 'Live' : 'Not published'}
+          </span>
+        ) : null}
         {wide && page !== null ? (
           <span className="ml-auto">
             <ScreenSwitch value={size} onChange={setSize} />

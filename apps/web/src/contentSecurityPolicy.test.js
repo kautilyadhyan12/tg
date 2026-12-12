@@ -73,8 +73,11 @@ describe("a business's website's own policy (Q6)", () => {
     }
     expect(built['object-src']).toEqual(["'none'"]);
     expect(built['worker-src']).toEqual(["'none'"]);
-    // Its pictures and its form on its own address; the api's only where the build names one (a laptop's).
-    expect(built['connect-src']).toEqual(["'self'", 'https://api.kwazo.example', 'https://challenges.cloudflare.com']);
+    // Its pictures and its form on its own address alone, built: never the api's (getkwazo.com); Vite's own server adds it.
+    expect(built['connect-src']).toEqual(["'self'", 'https://challenges.cloudflare.com']);
+    expect(built['img-src']).toEqual(["'self'", 'data:']);
+    const dev = directivesOf(websitePageContentSecurityPolicy({ apiAddresses: ['http://localhost:3000'], dev: true }));
+    expect(dev['connect-src']).toContain('http://localhost:3000');
   });
 
   it('is the one written into gym.html, and only there', () => {
