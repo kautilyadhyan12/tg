@@ -65,11 +65,24 @@ describe("the worst thing: no other movement is ever counted as a squat", () => 
     expect(r.count).toBe(0);
   });
 
-  it("one other video is open, his sit-and-stand on a chair, a chair squat (54); the kettlebell push press, counted 3 until the depth was set from the squat's form standard, counts 0", () => {
-    // Since 52d-i his second sit-and-stand counts, a chair squat by eye, the squat's twin: scripts/movementVideos.ts.
-    // Since 54w it counts 0 as filmed: his knees never bent past 90 degrees, his feet read as given, 6.8 cm moved as he sat
-    // down facing the other way. The low camera of 54k-i, 1 of its 5 squats counted then, counts 5 (lowPhoneFeet.test.ts).
-    expect(TABLE.rows.filter((r) => r.entry.open !== undefined).map((r) => [r.label, r.count])).toEqual([["usual_v08", 0]]);
+  it("the open cases: each thruster, whose squat counts as a squat (54s-ii, Kd's ruling), and his sit-and-stand on a chair, a chair squat (54); the kettlebell push press, counted 3 until the depth was set from the squat's form standard, counts 0", () => {
+    // 54s-ii: without the bar the camera cannot tell a thruster from a squat whose arms rise overhead as the person stands (his own,
+    // usual_v11 30 to 39 s), and Kd ruled that his squat counts: a thruster's squat counts too, never more than its reps (two whose
+    // legs a caption covers count none). Since 52d-i his second sit-and-stand counts, a chair squat by eye, the squat's twin:
+    // scripts/movementVideos.ts. Since 54w it counts 0 as filmed: his knees never bent past 90 degrees, his feet read as given, 6.8 cm
+    // moved as he sat down facing the other way. The low camera of 54k-i, 1 of its 5 squats counted then, counts 5 (lowPhoneFeet.test.ts).
+    expect(TABLE.rows.filter((r) => r.entry.open !== undefined).map((r) => [r.label, r.count])).toEqual([
+      ["thruster_barbell_1 1.6-10.6 s", 3],
+      ["thruster_barbell_2 2.3-7.94 s", 0],
+      ["thruster_barbell_3 2.3-16.6 s", 4],
+      ["thruster_barbell_4 0.3-7.2 s", 0],
+      ["thruster_barbell_5 2-10.7 s", 4],
+      ["thruster_barbell_6 3.6-12.8 s", 3],
+      ["thruster_kettlebell_1 0.6-6.72 s", 3],
+      ["thruster_kettlebell_2", 3],
+      ["usual_v08", 0],
+    ]);
+    expect(TABLE.rows.filter((r) => r.entry.open !== undefined && r.count > (r.entry.reps ?? 0)).map((r) => r.label)).toEqual([]);
     expect(row("fresh_push_press_kettlebell").count).toBe(0);
   });
 
@@ -148,10 +161,11 @@ describe("the worst thing: no other movement is ever counted as a squat", () => 
     expect(deep.map((r) => [r.verdict, r.rule])).toEqual(deep.map(() => ["other", "feet stay in place"]));
   });
 
-  it("no other movement is given a word as filmed, but the one written on its video: nothing short, nothing said", () => {
+  it("no other movement is given a word as filmed, but the ones written on their videos: nothing short, nothing said", () => {
     // Round one: every word counted, what the camera could not see included (under some replays an unseen dip speaks:
-    // movementReplaysOthers1 and 2).
-    for (const r of others.filter((x) => x.entry.told === undefined)) {
+    // movementReplaysOthers1 and 2). The thrusters, whose squat counts (54s-ii), say only what the camera could not see:
+    // thrusters.test.ts.
+    for (const r of others.filter((x) => x.entry.told === undefined && x.entry.open === undefined)) {
       expect([r.label, r.reps.filter((x) => x.verdict === "short" || x.reason !== null).map((x) => x.reason)]).toEqual([r.label, []]);
     }
   });
