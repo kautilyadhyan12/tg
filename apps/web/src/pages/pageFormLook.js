@@ -13,6 +13,7 @@ export const V = {
   muted: `var(--pg-muted, ${MUTED})`,
   field: 'var(--pg-field, #fff)',
   fieldLine: `var(--pg-field-line, ${LINE})`,
+  line: `var(--pg-line, ${LINE})`,
   fill: `var(--pg-fill, ${ACCENT})`,
   onFill: 'var(--pg-on-fill, #fff)',
   accent: `var(--pg-accent, ${ACCENT})`,

@@ -11,7 +11,7 @@ import { Field } from './pageForm';
 import { V, inputClass, inputStyle } from './pageFormLook';
 import { leaveFor } from './leavePage';
 import { useRobotCheck } from './useRobotCheck';
-import { EMPTY_PAY_ONLINE, codeProblem, payBody, payOnlineProblem, returnWords, thenWords, todayWords } from './websiteJoinView';
+import { EMPTY_PAY_ONLINE, codeProblem, dueToday, payBody, payOnlineProblem, returnWords, thenWords } from './websiteJoinView';
 
 const newKey = () => crypto.randomUUID();
 
@@ -108,6 +108,7 @@ function PayOnlineForm({ page, m, join, idPrefix, quote, setQuote }) {
   const email = form.email.trim().toLowerCase();
   const howPaid = quote.cashApp ? WEBSITE_JOIN_WORDS.cashApp : WEBSITE_JOIN_WORDS.noCashApp;
   const then = thenWords(shown, page.name);
+  const due = dueToday(shown);
 
   /** What they are joining changed while they typed: the box shows it as it is now, to read and tick again. */
   const startAgain = (fresh, words) => {
@@ -190,10 +191,20 @@ function PayOnlineForm({ page, m, join, idPrefix, quote, setQuote }) {
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4" data-testid="pay-online">
-      <div className="flex flex-col gap-1">
-        <p className="text-[16px] font-semibold" style={{ color: V.ink }}>
-          {todayWords(shown)}
-        </p>
+      <div className="flex flex-col gap-1 py-3 border-y" style={{ borderColor: V.line }}>
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="text-[16px] font-semibold" style={{ color: V.ink }}>
+            {WEBSITE_JOIN_WORDS.dueToday}
+          </p>
+          <p className="text-[20px] font-bold" style={{ color: V.ink }} data-testid="due-today">
+            {due.amount}
+          </p>
+        </div>
+        {due.detail !== null ? (
+          <p className="text-[15px]" style={{ color: V.muted }}>
+            {due.detail}
+          </p>
+        ) : null}
         {then !== null ? (
           <p className="text-[15px]" style={{ color: V.muted }}>
             {then}
@@ -283,7 +294,7 @@ function PayOnlineForm({ page, m, join, idPrefix, quote, setQuote }) {
         </p>
       ) : null}
       {step === 'code' ? (
-        <PrimaryButton busy={busy} busyWords={leaving ? 'Opening Square’s secure page…' : 'Checking…'}>
+        <PrimaryButton busy={busy} busyWords={leaving ? WEBSITE_JOIN_WORDS.toSquare : 'Checking…'}>
           <Lock aria-hidden="true" className="w-4 h-4" />
           {WEBSITE_JOIN_WORDS.pay(formatMinor(shown.firstPayment.amountMinor, shown.currency))}
         </PrimaryButton>
@@ -293,7 +304,7 @@ function PayOnlineForm({ page, m, join, idPrefix, quote, setQuote }) {
         </PrimaryButton>
       )}
       <p className="text-[14px]" style={{ color: V.muted }}>
-        {step === 'code' ? howPaid : `We email you a code to confirm it’s you. ${howPaid}`}
+        {step === 'code' ? howPaid : `${WEBSITE_JOIN_WORDS.codeFirst} ${howPaid}`}
       </p>
       {step === 'code' ? (
         <div className="flex flex-wrap gap-x-5 gap-y-2">
@@ -414,10 +425,10 @@ export function JoinReturn({ paymentId, status, onClose }) {
       <div role="dialog" aria-modal="true" aria-labelledby="pg-paid-title" className="w-full max-w-md flex flex-col gap-3 p-6 rounded-2xl" style={{ background: 'var(--pg-surface, #fff)', color: V.ink }}>
         <h2 id="pg-paid-title" ref={headRef} tabIndex={-1} className="pg-h3 outline-none flex items-center gap-2" role="status">
           {waiting && !waitedOut ? <Loader2 aria-hidden="true" className="w-5 h-5 animate-spin" /> : null}
-          {waiting && waitedOut ? 'Your payment is still being confirmed' : words.title}
+          {waiting && waitedOut ? WEBSITE_JOIN_WORDS.stillConfirming : words.title}
         </h2>
         {words.line !== null ? <p className="pg-text">{words.line}</p> : null}
-        {waiting && waitedOut ? <p className="pg-text">Square hasn’t confirmed it yet. Check again in a minute.</p> : null}
+        {waiting && waitedOut ? <p className="pg-text">{WEBSITE_JOIN_WORDS.stillConfirmingLine}</p> : null}
         <div className="flex flex-wrap gap-3 pt-1">
           {waiting && waitedOut ? (
             <button

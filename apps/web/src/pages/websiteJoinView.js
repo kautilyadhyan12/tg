@@ -22,12 +22,12 @@ export function payOnlineProblem(form, agreement) {
 export const codeProblem = (code) => (/^\d{6}$/.test(code.trim()) ? null : 'Enter the 6-digit code from the email.');
 
 /** What they pay today: "$135.00 today, with a $45.00 joining fee", or "$30.00 today for 18 to 31 January". */
-export function todayWords(line) {
+export function dueToday(line) {
   const fp = line.firstPayment;
-  const money = formatMinor(fp.amountMinor, line.currency);
-  const span = fp.part && fp.covers !== null ? ` for ${dayWords(fp.covers.from)} to ${dayWords(fp.covers.to)}` : '';
-  const fee = fp.joiningFeeMinor > 0 ? `, with a ${formatMinor(fp.joiningFeeMinor, line.currency)} joining fee` : '';
-  return `You pay ${money} today${span}${fee}.`;
+  const parts = [];
+  if (fp.part && fp.covers !== null) parts.push(`For ${dayWords(fp.covers.from)} to ${dayWords(fp.covers.to)}.`);
+  if (fp.joiningFeeMinor > 0) parts.push(`Includes a ${formatMinor(fp.joiningFeeMinor, line.currency)} joining fee.`);
+  return { amount: formatMinor(fp.amountMinor, line.currency), detail: parts.length > 0 ? parts.join(' ') : null };
 }
 
 /** A renewing membership's later payments, and where they are paid; null for one paid once. */

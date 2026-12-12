@@ -22,6 +22,7 @@ import { createMemoryRedis } from "../src/redis.js";
 import { loadConfig } from "../src/config.js";
 import { squareSettings } from "../src/modules/orgs/payments/settings.js";
 import { processSquareWork } from "../src/modules/orgs/payments/work.js";
+import { inviteSettings } from "../src/modules/orgs/invites/settings.js";
 import type { RobotCheck } from "../src/modules/orgs/gymPage/robotCheck.js";
 import { account, fakeSquare, type Account } from "./fakeSquareTerminal.js";
 import { recordingHub } from "./liveNewsRecorder.js";
@@ -103,7 +104,8 @@ d("Pay online when joining from the website: given once, on the right record, on
   const OWNERS = "wjoin-t-%@example.com";
   const mineSql = sql`SELECT id FROM gyms WHERE owner_user_id IN (SELECT id FROM users WHERE email LIKE ${OWNERS})`;
   const mine = async (): Promise<string[]> => (await sql<{ id: string }[]>`SELECT id FROM gyms WHERE owner_user_id IN (SELECT id FROM users WHERE email LIKE ${OWNERS})`).map((r) => r.id);
-  const work = async () => processSquareWork({ sql, square: squareSettings(config(), square.api), log: quiet, now: () => clock }, [], await mine());
+  // As the worker runs it (`worker.ts`): with the invitations, so a payment it finishes invites as the return does.
+  const work = async () => processSquareWork({ sql, square: squareSettings(config(), square.api), log: quiet, now: () => clock, invites: inviteSettings(config()) }, [], await mine());
   const cleanup = async () => {
     const myUsers = sql`SELECT id FROM users WHERE email LIKE ${OWNERS} OR email LIKE 'wjoin-v-%@gmail.com'`;
     await sql`DELETE FROM gym_app_payments WHERE gym_id IN (${mineSql})`;
@@ -523,6 +525,45 @@ d("Pay online when joining from the website: given once, on the right record, on
     const liv = { name: "Liv Roy", email: visitor() };
     const livOpen = parsed(await pay(ca, caQ, { ...liv, code: await askCode(ca, liv.email) }));
     expect((JSON.parse(linkOf(livOpen.payment.id)?.body ?? "{}") as { cashApp: boolean }).cashApp).toBe(false);
+  });
+
+  // Kd, 2026-12-12: a bus booking site took his money, then spun or said "failed" once he was sent back. Here Square's own
+  // record decides, not the return: somebody who pays and never comes back is made a member by the server alone, and a page
+  // paid in its last second is paid, never "not completed".
+  it("paid on Square and never back on the website, or paid in the page's last second: a member all the same, never 'not completed'", async () => {
+    clock = new Date();
+    const gym = await makeGym("Web Join Gone", account(`WJGO${uniq().slice(-6)}`));
+    const pack = await addType(gym, { name: "10-class pack" });
+    await showOnPage(gym, [pack]);
+
+    const ava = { name: "Ava Lund", email: visitor() };
+    const avaOpen = parsed(await pay(gym, await quote(gym, pack, ava.name), { ...ava, code: await askCode(gym, ava.email) }));
+    expect(square.payLink(linkOf(avaOpen.payment.id)?.id ?? "")).toBe(true);
+    // She closes the tab on Square's page. Nobody asks how it went but the server's own minute.
+    clock = new Date(clock.getTime() + 60_000);
+    await work();
+    const records = await recordsWith(gym.id, ava.email);
+    expect(records.map((r) => [r.full_name, r.source])).toEqual([["Ava Lund", "website"]]);
+    expect((await paymentsOn(gym.id, records[0]?.id ?? "")).map((p) => [p.amount_minor, p.method])).toEqual([[9000, "online"]]);
+    expect(await invitesTo(gym.id)).toBe(1);
+    // Back hours later from her history: it says paid.
+    clock = new Date(clock.getTime() + 3 * 3600_000);
+    expect((await status(gym, avaOpen.payment.id)).payment).toMatchObject({ state: "paid", invited: true });
+
+    // Ben pays one second before his page's 15 minutes end; the server closes the page after them and finds the money.
+    clock = new Date();
+    const ben = { name: "Ben Ross", email: visitor() };
+    const benOpen = parsed(await pay(gym, await quote(gym, pack, ben.name), { ...ben, code: await askCode(gym, ben.email) }));
+    const opened = clock.getTime();
+    clock = new Date(opened + 15 * 60_000 - 1000);
+    expect(square.payLink(linkOf(benOpen.payment.id)?.id ?? "")).toBe(true);
+    clock = new Date(opened + 16 * 60_000);
+    await work();
+    expect((await status(gym, benOpen.payment.id)).payment.state).toBe("paid");
+    const benRecords = await recordsWith(gym.id, ben.email);
+    expect(benRecords.map((r) => r.full_name)).toEqual(["Ben Ross"]);
+    expect((await paymentsOn(gym.id, benRecords[0]?.id ?? "")).map((p) => p.amount_minor)).toEqual([9000]);
+    expect(await heldCount(gym.id)).toBe(2);
   });
 
   it("an enquiry with the same email and name is marked Joined once they pay", async () => {

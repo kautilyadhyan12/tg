@@ -79,10 +79,13 @@ export const WEBSITE_JOIN_WORDS = {
   agree: (agreement: string): string => `I have read and agree to ${agreement}`,
   agreementName: (gym: string, name: string | null): string => name ?? `${gym}'s membership agreement`,
   sendCode: "Email me a code",
+  codeFirst: "We'll email you a code to confirm your email address.",
+  dueToday: "Due today",
   codeSent: (email: string): string => `We sent a 6-digit code to ${email}. Enter it to pay.`,
   pay: (amount: string): string => `Pay ${amount}`,
-  cashApp: "Pay by card, Apple Pay, Google Pay or Cash App on Square's secure page.",
-  noCashApp: "Pay by card, Apple Pay or Google Pay on Square's secure page.",
+  cashApp: "Pay by card, Apple Pay, Google Pay or Cash App. Payments are processed securely by Square.",
+  noCashApp: "Pay by card, Apple Pay or Google Pay. Payments are processed securely by Square.",
+  toSquare: "Taking you to Square…",
   /** The answers to Pay. */
   not_offered: (gym: string): string => `${gym} doesn't take payments online right now. Visit ${gym} to pay and join.`,
   in_app: (gym: string): string => `You're already a member of ${gym} in the KWAZO app. Buy this in the app.`,
@@ -100,6 +103,9 @@ export const WEBSITE_JOIN_WORDS = {
   square_down: "We couldn't reach Square. Please try again in a minute.",
   /** The website's page once Square sends them back. */
   waiting: "Checking your payment…",
+  /** Past 90 seconds with no word from Square: the server goes on asking Square without them (Kd, 2026-12-12). */
+  stillConfirming: "Your payment is still being confirmed",
+  stillConfirmingLine: "You can close this page. Square emails your receipt, and you'll be a member as soon as your payment is confirmed.",
   paid: (gym: string, name: string): string => `You're a member of ${gym}. ${name} is yours.`,
   invited: "We've emailed you an invitation to the KWAZO app.",
   notInvited: (gym: string): string => `Ask ${gym} about the KWAZO app.`,

@@ -107,7 +107,9 @@ async function openGold() {
   await screen.findByRole('heading', { name: 'Memberships' });
   fireEvent.click(within(line('Gold Monthly')).getByRole('button', { name: 'Join' }));
   const box = within(line('Gold Monthly')).getByTestId('join-box');
-  await within(box).findByText('You pay $135.00 today, with a $45.00 joining fee.');
+  await within(box).findByText('Includes a $45.00 joining fee.');
+  expect(within(box).getByText('Due today')).toBeTruthy();
+  expect(within(box).getByTestId('due-today').textContent).toBe('$135.00');
   return box;
 }
 function fill(box, { name = 'Vera Ortiz', email = 'Vera@gmail.com', adult = true, agree = true } = {}) {
@@ -304,6 +306,24 @@ describe('back from Square', () => {
     draw();
     const gone = await screen.findByRole('dialog');
     await within(gone).findByText('We couldn\'t find that payment.');
+  });
+
+  // Kd, 2026-12-12: a page that spins for ever after paying, as a bus booking site did to him, would be a disaster.
+  it('past 90 seconds with no word from Square it stops turning, says they can close the page, and Check again asks once more', async () => {
+    back();
+    let t = 1_000_000;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => (t += 91_000));
+    api.joinStatus.mockResolvedValueOnce(payment('open')).mockResolvedValue(payment('paid'));
+    draw();
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByText('Your payment is still being confirmed');
+    expect(dialog.textContent).toContain("You can close this page. Square emails your receipt, and you'll be a member as soon as your payment is confirmed.");
+    expect(dialog.querySelector('.animate-spin')).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toBeTruthy();
+    expect(api.joinStatus).toHaveBeenCalledTimes(1);
+    clock.mockRestore();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Check again' }));
+    await within(dialog).findByText("You're a member of Canal Street Gym. Gold Monthly is yours.");
   });
 
   it('no payment in the address, no box and no question to the server', async () => {

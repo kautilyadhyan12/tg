@@ -1,7 +1,7 @@
 // Pay online on a business's website (Q7): the box's checks, what it says they pay, what Pay sends, and the page Square
 // sends them back to.
 import { describe, expect, it } from 'vitest';
-import { EMPTY_PAY_ONLINE, codeProblem, paidParam, payBody, payOnlineProblem, returnWords, thenWords, todayWords } from './websiteJoinView';
+import { EMPTY_PAY_ONLINE, codeProblem, paidParam, payBody, payOnlineProblem, returnWords, thenWords, dueToday } from './websiteJoinView';
 
 const LINE = {
   typeId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
@@ -52,11 +52,12 @@ describe('the box asks for what is missing before a code is sent', () => {
 });
 
 describe('what they pay', () => {
-  it('today, with its joining fee or the days a part month covers', () => {
-    expect(todayWords(LINE)).toBe('You pay $135.00 today, with a $45.00 joining fee.');
-    expect(todayWords({ ...LINE, firstPayment: { amountMinor: 9000, joiningFeeMinor: 0, part: false, covers: null } })).toBe('You pay $90.00 today.');
-    const part = todayWords({ ...LINE, firstPayment: { amountMinor: 3000, joiningFeeMinor: 0, part: true, covers: { from: '2026-01-18', to: '2026-01-31' } } });
-    expect(part).toMatch(/^You pay \$30\.00 today for (18 January|January 18) to (31 January|January 31)/);
+  it('due today, as a checkout shows it: the amount, then its joining fee or the days a part month covers', () => {
+    expect(dueToday(LINE)).toEqual({ amount: '$135.00', detail: 'Includes a $45.00 joining fee.' });
+    expect(dueToday({ ...LINE, firstPayment: { amountMinor: 9000, joiningFeeMinor: 0, part: false, covers: null } })).toEqual({ amount: '$90.00', detail: null });
+    const part = dueToday({ ...LINE, firstPayment: { amountMinor: 7500, joiningFeeMinor: 4500, part: true, covers: { from: '2026-01-18', to: '2026-01-31' } } });
+    expect(part.amount).toBe('$75.00');
+    expect(part.detail).toMatch(/^For (18 January|January 18) to (31 January|January 31)\. Includes a \$45\.00 joining fee\.$/);
   });
   it('after: a renewing one says how much, how often, from when and where it is paid; one paid once says nothing', () => {
     expect(thenWords(LINE, 'Canal Street Gym')).toBeNull();
