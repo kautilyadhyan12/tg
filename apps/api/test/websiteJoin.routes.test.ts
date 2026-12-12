@@ -661,11 +661,12 @@ d("Pay online when joining from the website: given once, on the right record, on
     const sender = invites?.sender ?? null;
     if (invites === null || sender === null) throw new Error("sending is off in the test config");
     const outbox: InviteEmail[] = [];
-    const sendNow = async () =>
+    // `room`: how many more of the business's own list may go today; 0 is every limit used up.
+    const sendNow = async (room = 0) =>
       await sendDueInvites({
         sql,
         log: quiet,
-        settings: { ...invites, perDay: 0 },
+        settings: { ...invites, perDay: room === 0 ? 0 : invites.perDay },
         sender,
         transport: {
           send: (message) => {
@@ -676,7 +677,7 @@ d("Pay online when joining from the website: given once, on the right record, on
         mailDomain: () => Promise.resolve("accepts"),
         now: () => new Date(Date.now() + 1000),
         sleep: () => Promise.resolve(),
-        limits: { gymPerDay: 0, trialGymPerDay: 0 },
+        limits: { gymPerDay: room, trialGymPerDay: room },
         gymIds: [gym.id],
       });
     // While the business's sending is stopped (bounces or a complaint), not even theirs.
@@ -692,10 +693,14 @@ d("Pay online when joining from the website: given once, on the right record, on
       expect(message.text).toContain("Your payment receipt comes from Square in a separate email.");
       expect(message.text).not.toContain("member list");
     }
+    // Kd, 2026-12-13: "business has fixed invite messages then how 300 invitation reaches ?" The business's day is its
+    // list's: the two welcomes never used it up, so with room for one more today, one of the list goes.
+    expect(await sendNow(1)).toMatchObject({ sent: 1 });
+    expect(outbox).toHaveLength(3);
     const [line] = await sql<{ proved: number; waiting: number }[]>`
       SELECT count(*) FILTER (WHERE proved)::int AS proved, count(*) FILTER (WHERE NOT proved AND state = 'queued')::int AS waiting
       FROM gym_invite_sends WHERE gym_id = ${gym.id}`;
-    expect(line).toEqual({ proved: 2, waiting: 2 });
+    expect(line).toEqual({ proved: 2, waiting: 1 });
   });
 
   it("an enquiry with the same email and name is marked Joined once they pay", async () => {

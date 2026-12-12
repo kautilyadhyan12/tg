@@ -602,7 +602,8 @@ export async function gateFacts(sql: SqlOrTx, now: Date): Promise<{ gymId: strin
            g.invites_stopped_at IS NOT NULL AS stopped,
            (SELECT count(*)::int FROM (
               SELECT 1 FROM gym_invite_sends x
-              WHERE x.gym_id = g.id
+              -- The wait judges the business's own list, never welcomes to addresses proved by people who paid (Q7).
+              WHERE x.gym_id = g.id AND NOT x.proved
                 AND ((x.state = 'sent' AND x.finished_at >= coalesce(g.invites_counted_from, '-infinity'::timestamptz))
                      OR (x.state = 'sending' AND x.lease_until >= ${now}))
               LIMIT ${INVITE_STANDING.firstBatch}) n) AS sent_or_sending,
@@ -615,7 +616,7 @@ export async function gateFacts(sql: SqlOrTx, now: Date): Promise<{ gymId: strin
              max(b.finished_at) AS last_sent_at
       FROM (
         SELECT x.result, x.finished_at FROM gym_invite_sends x
-        WHERE x.gym_id = g.id AND x.state = 'sent'
+        WHERE x.gym_id = g.id AND x.state = 'sent' AND NOT x.proved
           AND x.finished_at >= coalesce(g.invites_counted_from, '-infinity'::timestamptz)
         ORDER BY x.finished_at, x.id
         LIMIT ${INVITE_STANDING.firstBatch}
@@ -708,8 +709,10 @@ export async function claimNextSend(sql: Sql, limits: ClaimLimits): Promise<Clai
       WITH busy AS (
         SELECT x.gym_id, count(*) AS n
         FROM gym_invite_sends x
-        WHERE (x.state = 'sent' AND x.finished_at > ${dayAgo})
-           OR (x.state = 'sending' AND x.lease_until >= ${limits.now})
+        -- A business's day is its list's: welcomes to people who paid online never use it up (Kd, 2026-12-13).
+        WHERE NOT x.proved
+          AND ((x.state = 'sent' AND x.finished_at > ${dayAgo})
+               OR (x.state = 'sending' AND x.lease_until >= ${limits.now}))
         GROUP BY x.gym_id
       ),
       capped AS (
