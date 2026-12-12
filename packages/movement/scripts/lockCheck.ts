@@ -21,7 +21,7 @@ import { forMovement } from "./movementVideos.js";
 import { REPLAYS, type Replay } from "./replays.js";
 
 /** The movements the camera counts or times (the support hold is timed only: the camera judges nothing). */
-export const LOCKED_MOVEMENTS = ["squat", "squat-jump", "squat-jack", "lunge", "sit-up", "hip-thrust", "l-sit", "front-raise", "overhead-press", "calf-raise", "step-up", "deadlift", "good-morning", "hip-extension", "push-press"] as const;
+export const LOCKED_MOVEMENTS = ["squat", "squat-jump", "squat-jack", "lunge", "sit-up", "hip-thrust", "l-sit", "front-raise", "overhead-press", "calf-raise", "step-up", "deadlift", "good-morning", "hip-extension", "push-press", "thruster", "sots-press"] as const;
 
 /** The movements whose sets are held inside the lock's room like every other (onePersonProof.test.ts) but never widen it.
  *  The squat jack (54b): set from them too, the size room would be 1.40, by one set alone (Kd's first squat jack with a
@@ -29,9 +29,9 @@ export const LOCKED_MOVEMENTS = ["squat", "squat-jump", "squat-jack", "lunge", "
  *  follows a man's reflection on the six-person barbell file and keeps a man found again smaller after walking back unseen
  *  (onePerson.test.ts). The front raise and the overhead press (54d), and the calf raise (54h), the same way: the lock's
  *  numbers stay what every movement proven before them was proven under. The step-up (54k-iii), the deadlift (54l), the good
- *  morning and the hip extension (54l-ii), and the push press (54s-i) too.
+ *  morning and the hip extension (54l-ii), the push press (54s-i), and the thruster and the Sots press (54s-ii) too.
  */
-const HELD_INSIDE: readonly string[] = ["squat-jack", "front-raise", "overhead-press", "calf-raise", "step-up", "deadlift", "good-morning", "hip-extension", "push-press"];
+const HELD_INSIDE: readonly string[] = ["squat-jack", "front-raise", "overhead-press", "calf-raise", "step-up", "deadlift", "good-morning", "hip-extension", "push-press", "thruster", "sots-press"];
 
 /** The movements whose sets set the lock's numbers: all of `LOCKED_MOVEMENTS` but those held inside (`HELD_INSIDE`). */
 export const LOCK_SETTERS: readonly string[] = LOCKED_MOVEMENTS.filter((m) => !HELD_INSIDE.includes(m));

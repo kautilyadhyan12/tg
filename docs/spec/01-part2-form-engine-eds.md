@@ -4204,6 +4204,91 @@ before it, and one whose camera slides. Judged: 16 sets of 16 people, 34 reps; 1
   dropped unevenly (`replayOpen`); a live set that pauses in the rack, as both research files ask, stands tall there. A thruster's deep
   squat into a press is 54s-ii's, measured against this movement there. Try the camera has the four; none has a Library page yet.
 
+**As built, the thrusters and the Sots press (54s-ii, 2026-12-12; `rulings/2026-12-12-54s-ii.md`).** Kd's Barbell Thruster, Kettlebell
+Thruster and Barbell Sots Press Behind The Neck folders, three exercises on two movements of their own (`movements/thruster.json`,
+`movements/sots-press.json`), each a camera file of its research file's every mistake with its how-to (voice lines version 19, Kd's
+recording): the Barbell Thruster (`exercises/barbell_thruster.json`, 12), the Kettlebell Thruster (`kettlebell_thruster.json`, 13: his
+three videos each hold one bell by the horns at the chest, the research file's goblet thruster) and the Barbell Sots Press
+(`barbell_sots_press.json`, 11). Their references, each its clip's source: Barbell Thruster1 (half turned), Kettlebell Thruster.mp4 and
+Sots Press Behind The Neck2 (from the front, a little turned). **The videos:** 11, all measured for this job, each counted by eye from
+pictures three a second and drawn with the model's points (16 pictures, the one lifter followed in each): 9 thruster videos of 9 people,
+26 thrusters judged (Kettlebell Thruster2, filmed from the floor with her feet below the picture, reported, never judged; Barbell
+Thruster4, a caption over his shins and feet all through, judged and setting no number), 2 Sots press videos of 2 men, 4 presses. A video
+that begins in a squat, with the weight overhead or with a clean from the floor is played from where the weight first rests at the
+shoulders; Barbell Thruster2 from 2.3 s, past the play button that sits over his legs for its first second, where the model read a leg
+split and the lunge and the squat jack each counted his first squat.
+- **Measured first, the worst thing:** before this job the squat counted 20 of the thrusters as squats (it reads no arms) and the push
+  press 12 (its dip has no floor), each as filmed. Of the push press's 19 sets the deepest dip sinks the hips 0.39 of a leg (a split jerk),
+  the shallowest thruster squat 0.45 (the knees overlap: a split jerk bends them 79 degrees, a thruster 75); a squat's arms climb from its
+  bottom at most 79.25 degrees within its moment after, a thruster's at least 87.66, rack to overhead.
+- **The thruster is counted as a squat is**, from the hips (`drive` the hips' height), standing tall wherever the weight is: five of the
+  nine people lower the bar straight into the next squat and never stand still with it at the shoulders, and their standing is taken at
+  lockout. A thruster counts when the hips sink 0.42 of a leg (half way from the deepest push press dip to the shallowest thruster; the
+  research files: at least parallel; "Go lower to count." from three quarters of it), the arm climbs at least 89 degrees from the bottom
+  ("arms climb", half way from the most another movement climbs, Kd's own squat with his arms raised overhead as he stood, 86.2, to the
+  least a thruster does, 92.72), finishes overhead (123) and the elbow straight (131, "Straighten your arms overhead."), the press's lines.
+  The squat's own match rules keep their reasons, set from the thruster's people and the squat's (`alsoFrom`, as the squat jump's), but
+  "knees and hips together", the squat's own -57 (fitted it refused a heavy thruster of Barbell Thruster4, -50.3). Left out, each measured:
+  "feet stay down" (at lockout some come up onto their toes, and its reading wanders 5 to 12 cm over the thruster's second), "feet stay in
+  place" (over that second people step after their reps: Kd's squatters' feet read 0.18) and "feet stay in line": a split jerk, a jump or
+  a jack climbs its arms too little.
+- **What every movement gets, in the engine and the file format:** a reading `climb`, how far measures rose from the rep's own bottom to
+  the most they reached after it, read as standing ready reads them and never against a standing a run of reps takes at the top; a place
+  to read a rule, `at` "after the bottom", from the deepest frame on through the moment after, its furthest the way the rule asks; a
+  movement's own moment after (`after`, ms: the thruster's elbows straighten 0.13 to 0.47 s after the squat stands, and the matcher's 0.4 s
+  judged their press half way, so it reads a second and its count comes about a second after the squat stands, after the bar locks out); a place `at` "before the depth", the moment
+  before the rep and the rep until it first goes as deep as its depth line; and a fall seen past an "at most" line decides as one seen
+  past an "at least" line does, however its readings break off after (a run of kettlebell thrusters, the bell passing her face). From
+  round one's review, a reading after the bottom or a climb the camera must see, short of its line where its readings broke off (for
+  longer than a break, or the newest frame unread), decides nothing: framed with the head at the top of the picture, a proper thruster
+  whose hands rose out of it as the bar locked out was told "Straighten your arms overhead."; it is now told "Keep your whole body in
+  view.", as a push press is, or, its arm seen climbing too little, is another movement, silent. A rule read only where seen keeps what
+  was seen: a squat's arms that never rose stay another movement under the thruster, silent.
+- **Under the squat a thruster's squat counts as a squat (Kd's ruling, round one's review).** Without the bar the camera cannot tell a
+  thruster from a squat whose arms rise overhead as the person stands (Kd's own, `usual_v11` 30 to 39 s). Measured on every squat and
+  thruster as filmed and under every replay, the arm's climb from the bottom (his, done faster, 86.43; a thruster's least 87.66), the
+  elbows' straightening (his 62, Barbell Thruster3's 56), both together (63 against 56) and the elbows' bend at the bottom (82 against
+  Barbell Thruster5's 82 from the floor) all overlap: a squat line between them ("no press", 83.5) refused his proper squat done a little
+  faster. So the squat is as it was, its camera files with it; a thruster's squat counts (20 of the 26 as filmed, never more than its
+  reps, two whose legs a caption covers none), written on each thruster video; and a push press's dip under the squat is told "Go lower
+  to count." as 52b-i ruled.
+- **The push press gains "dip stays short"**: the hips sink at most 0.42 of a leg, read "before the depth", over the two seconds before the arms rise and on
+  until they first pass level: one second let a thruster done twice as slowly through, its squat's bottom earlier; read to the arms' top it
+  took in a split jerk's own catch (the hips 0.49 to 0.53 down as the bar locks out, under four replays); read only before the rep it
+  missed one woman's first thruster, whose elbows rise in the rack as she sinks so that her rep begins in the squat. It is the job's
+  closest line: the push presses' own deepest dip reads 0.41 (0.42 with each person left out), so a new push press or jerk video is
+  measured against it first. Its "knees dip" is
+  written from its reason, 12, as 54s-i set it (half way from the nearest strict press, 8.43, to the shallowest push press, 13.85): fitted
+  again, the thrusters, read part way down by the tool's shallower measuring depth, took its kept-out case away. So the woman who dips
+  least (54s-i: 1 of 2 with herself left out, the line then 17) counts 2 of 2. Its four camera files are raised one version.
+- **The Sots press** is a press made sitting still at the bottom of a deep squat: standing ready is the squat's bottom, both knees bent past
+  75 degrees, the hips 0.4 to 0.8 of a leg above the floor (sitting cross-legged on the floor reads 0.11 to 0.37), the trunk within 30 of
+  upright and the bar on the upper back (the higher arm at most 100, an elbow bent past 120); a rep is the higher arm rising 60 degrees to
+  overhead (123) with the elbow straight (131), the press's lines, the knees still within 10 (the research file: no leg drive; the press's
+  own line) and the hips staying low (0.8). With two men every line is set from a stated reason, never fitted.
+- **What the camera does not check** (each on its page, with why): all three count and coach nothing yet. On the thrusters, knees caving
+  inward and leaning forward, the squat's two checks, were read on one man's 4 reps and one woman's 2 as filmed (the others face the phone
+  or stand half turned), so no line is set; the rest as the push press's (the order of legs and arms, a pause, the rack's elbows, the bar's
+  path, a soft lockout, a hard landing, leaning back, heels, the back's shape, wrists, weight). Squatting too shallow is the count's own rule;
+  the Sots press's leg drive is another movement.
+- **Measured** (each with its proof): as filmed every judged set counts by eye under its own files, with each person left out, nothing
+  marked and the coach saying only the count; under every replay that must hold, every judged set counts by eye but one row written on its
+  video (Barbell Thruster6 done twice as slowly, her first thruster's arms climbing 87.4, 2 of 3); each reference counts every rep under
+  every held replay and from a phone on the floor; every other video counts 0 under both movements and is told nothing, as filmed and under
+  every held replay (3,165 and 3,255 rows); every thruster and Sots press counts 0 under the squat, the push press and the press as filmed.
+  The phone's own reading of all 11 (Kd's phone, 507 s) counts and says what the laptop does under both movements, the squat and the push
+  press.
+- **The lock and the turn:** both movements' sets are held inside the lock's room (the thrusters' furthest 0.62 m and 1.16 times against
+  0.95 and 1.35, 1,120 setting sets) and never widen it; the turn's furthest set is still 31.2 degrees (1,918 sets), its number 50.
+- **Limits, in plain sight, each written on its video:** under the thruster, Kd's own squat with his arms raised overhead as he stands
+  (86.2) is 2.8 under its "arms climb", refused. Under the squat, Barbell Thruster4 (a caption over his legs) is told to keep his whole
+  body in view by the laptop's reading alone. The lunge reads no arms: Barbell Thruster2's shins read up to 25.2 degrees apart
+  beside a caption printed on the floor, which moves the lunge's "legs split" from 29 to 31 by its own rule (`keptOut`); no replay counts it
+  then, and the lunge's five camera files go up a version. Barbell Thruster1 is played to 10.6 s, before she lowers the bar to the floor (the video check reads her grow 17% in
+  the picture over it). The Sots press rests on two men. The thruster's replay proof is two files, its own videos and the others' (one
+  table ran past a test's 4 GB; `underEveryHeldReplay`'s `part`), and each left-out table a file of its own. Try the camera has the three;
+  none has a Library page yet.
+
 ### 12.6 The coach's voice (added to §11.8)
 
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say

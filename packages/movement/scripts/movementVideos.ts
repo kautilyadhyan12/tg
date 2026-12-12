@@ -140,6 +140,13 @@ export function labelOf(entry: MovementVideo, label: string): string {
 /** A man's own videos, filmed on 2026-11-20 with his phone on the floor and on a raised stand (52a-ii-b): one person,
  *  both rooms left out together. Kept as body points only, under labels that name nobody. */
 export const FLOOR_PERSON = "man, his own phone, on the floor and raised";
+
+/** Under the squat, a thruster's squat counts as a squat (54s-ii, Kd's ruling): written on each thruster video. */
+const SQUAT_COUNTS_A_THRUSTER =
+  "54s-ii, Kd's ruling: under the squat a thruster's squat counts as a squat, never more than its reps (20 of the 26 as filmed). Without " +
+  "the bar the camera cannot tell a thruster from a squat whose arms rise overhead as the person stands (Kd's own, usual_v11 30 to 39 s): " +
+  "the arm's climb from the bottom, the elbows' straightening, both together and the elbows' bend at the bottom all overlap, and a proper " +
+  "squat refused is the counter's fault.";
 const floorOther = (label: string, phone: "floor" | "raised", view: View, seen: string): MovementVideo => ({ ...other(`movement-points/${label}`, FLOOR_PERSON, view, seen), ...(phone === "floor" ? { floor: true } : {}) });
 
 export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
@@ -2782,17 +2789,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
         "(0 to 1 s); her planted feet stay within 1 in 100 of the picture's height there, so the camera stands still.",
     },
     under: {
-      "push-press": {
-        leftOutOpen: {
-          count: 1,
-          fewer: true,
-          why:
-            "54s-i, written: she dips the least of Kd's 17 people, her knees 16 and 21 degrees as filmed (from the front a knee bending towards " +
-            "the phone reads straighter on the picture), so with her own video left out \"knees dip\" is set at 17, half way from the nearest " +
-            "strict press to the next shallowest push press, and her first push press reads as another movement. With every person's numbers " +
-            "(12) she counts 2 of 2.",
-        },
-      },
       "overhead-press": {
         replayOpen: {
           replays: ["8 a second"],
@@ -3144,6 +3140,203 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     seen:
       "2026-12-11 (54s-i; Kd's crossfit/Barbell Split Jerk7): a woman side on, facing left, striped socks; her one split jerk (1.0 to 3.0 s) is filmed by a camera that slides up to 11 cm " +
       "a second until 2.0 s, and she drops the bar at the end: reported, never judged, as a moving camera's video is.",
+  },
+  // ── The squat into a press (54s-ii): Kd's Barbell Thruster and Kettlebell Thruster folders, the thruster (a front squat whose
+  //    drive carries the weight straight overhead), and his Barbell Sots Press Behind The Neck folder, the Sots press (a press made
+  //    sitting still at the bottom of a deep squat), two movements of their own. Each video counted by eye from pictures three a
+  //    second with their times, and drawn with the model's points (16 pictures, the one lifter followed in each). A rep is from
+  //    the weight at the shoulders (or, in a run of thrusters, overhead), the squat, and the weight straight overhead. A video
+  //    that begins in a squat or with the weight overhead is played from where the weight first rests at the shoulders, as a live
+  //    set begins (Kd, 2026-12-08, of 54k-i's). ──────────────────────────────────────────────────────────────────────────────
+  {
+    file: "movement-points/thruster_barbell_1",
+    movement: "thruster",
+    cut: [1.6, 10.6],
+    person: "woman, thruster, OPEX wall",
+    view: "between",
+    reps: 3,
+    sets: true,
+    sha256: "5dece79ca848ca4d2c6484285f1e87f0c1c7c0736125aee53645c76e8506a637",
+    seen:
+      "2026-12-12 (54s-ii; Kd's crossfit/Barbell Thruster1, the video the clip members are shown was made from): the one woman half turned to the phone, facing left, an \"OPEX\" wall, a " +
+      "play button over her as it begins. The bar on the floor to 1.0 s, cleaned to her shoulders by 1.6, where it is played from; she squats (2.0 to 2.6) and drives the bar overhead " +
+      "(3.3 to 4.0), lowers it into the next squat with no pause (4.3 to 5.3), overhead 6.0 to 6.6, again (7.0 to 8.0), overhead 8.6 to 9.6, takes it back to her shoulders standing " +
+      "(10.0 to 10.6), where it is played to, and lowers it to the floor (11.0 to 12.1): three.",
+    open: SQUAT_COUNTS_A_THRUSTER,
+  },
+  {
+    file: "movement-points/thruster_barbell_2",
+    movement: "thruster",
+    cut: [2.3, 7.94],
+    person: "man, thruster, checklist caption",
+    view: "front",
+    reps: 3,
+    sets: true,
+    sha256: "b7e0895df30f074d47c12f33c0c5857c9df65b0ee4a1c608e4bbaea0bb05edc1",
+    seen:
+      "2026-12-12 (54s-ii; Kd's crossfit/Barbell Thruster2): the one man facing the phone, a white T-shirt, a \"THRUSTER CHECKLIST\" caption on the floor beside his feet, a play button " +
+      "over him to 1.0 s, where the model reads one of his legs as split. A thruster begun as the video begins (the squat 0.3 to 1.0, overhead 1.6 to 2.0); the bar back at his " +
+      "shoulders at 2.3, where it is played from; the squat 2.6 to 3.0, overhead 3.6 to 4.0, the squat 4.6 to 5.0, overhead 5.6 to 6.0, the squat 6.6 to 7.0, and overhead from 7.3 " +
+      "as it ends: three, the last overhead at the end.",
+    open: SQUAT_COUNTS_A_THRUSTER,
+  },
+  {
+    file: "movement-points/thruster_barbell_3",
+    movement: "thruster",
+    cut: [2.3, 16.6],
+    floor: true,
+    person: "man, thruster, red shorts",
+    view: "front",
+    reps: 4,
+    sets: true,
+    sha256: "841ae95ff82cd7282a9bb9495ed461a5ff194218448f82429cda9793cc10b67d",
+    seen:
+      "2026-12-12 (54s-ii; Kd's crossfit/Barbell Thruster3): the one man facing the phone, red shorts, a gym, \"Barbell Thrusters\" over the floor in front of him, filmed from near the " +
+      "floor. He begins at the bottom of a squat (0 to 0.6 s) and drives the bar overhead (1.3 to 2.3), lowering it into the next squat from 2.3, where it is played from; each squat " +
+      "held at the bottom for about a second (2.6 to 3.6, 5.6 to 7.0, 9.0 to 10.3, 12.3 to 13.6), overhead 4.3 to 5.0, 7.3 to 8.3, 11.0 to 11.6 and 14.3 to 15.0, and the bar back " +
+      "at his shoulders standing as it ends (15.6 to 16.6): four.",
+    open: SQUAT_COUNTS_A_THRUSTER,
+  },
+  {
+    file: "movement-points/thruster_barbell_4",
+    movement: "thruster",
+    cut: [0.3, 7.2],
+    person: "man, thruster, captions over his legs",
+    view: "between",
+    reps: 3,
+    sets: false,
+    seen:
+      "2026-12-12 (54s-ii; Kd's crossfit/Barbell Thruster4): the one man half turned to the phone, facing right, shirtless, a cap, an American flag behind him; the caption \"In 10 " +
+      "Minutes: Build to 3 RM Thruster\" (\"Details below\" from 5.0 s) over his shins and feet all through, so the model guesses his feet through the words: it sets no number. The bar " +
+      "at his shoulders at 0.3 s, where it is played from; the squat 0.6 to 1.3, overhead 1.6 to 2.3, the squat 3.0 to 3.6, overhead 4.0 to 4.6, the squat 5.3 to 6.3, overhead 6.6 to " +
+      "7.0; the video jumps to another take at 7.27 s, played to 7.2: three, the last overhead at the end.",
+    open: SQUAT_COUNTS_A_THRUSTER,
+    phoneOpen: {
+      why:
+        "54s-ii: under the squat, a caption over his legs: at 5.5 s the laptop's reading cannot see his feet stay down and says " +
+        "\"Keep your whole body in view.\", where the phone's reading says nothing; neither counts.",
+      differences: ["the phone does not say 5.5 s unseen (feet stay down)"],
+    },
+  },
+  {
+    file: "movement-points/thruster_barbell_5",
+    movement: "thruster",
+    cut: [2.0, 10.7],
+    person: "man, thruster, skyline mural",
+    view: "between",
+    reps: 4,
+    sets: true,
+    sha256: "1f9f1ade9165de4d07da75f541147277cbde205b5dc4e22c058b8d26600edc07",
+    seen:
+      "2026-12-12 (54s-ii; Kd's crossfit/Barbell Thruster5): the one man half turned to the phone, facing right, a patterned shirt, a city skyline painted behind him, a play button " +
+      "over him to 0.3 s. He begins at the bottom of a squat (0 to 0.3) and drives the bar overhead (1.0 to 1.6), lowering it from 2.0, where it is played from; the squat 2.3 to 2.6, " +
+      "overhead 3.3 to 4.0, the squat 4.6 to 5.0, overhead 5.6 to 6.3, the squat 7.0 to 7.3, overhead 8.0 to 8.6, the squat 9.3 to 9.6, and overhead from 10.3 as it ends: four, the " +
+      "last overhead at the end.",
+    open: SQUAT_COUNTS_A_THRUSTER,
+  },
+  {
+    file: "movement-points/thruster_barbell_6",
+    movement: "thruster",
+    cut: [3.6, 12.8],
+    person: "woman, thruster, garage gym",
+    view: "front",
+    reps: 3,
+    sets: true,
+    sha256: "ec315dc1271dacd60e1eaf9f3046bdc78c2e13ac222a7b41de84217b11a9aada",
+    seen:
+      "2026-12-12 (54s-ii; Kd's crossfit/Barbell Thruster6): the one woman facing the phone, a white top, a garage gym, a bar with a blue sleeve. She lifts the bar from the floor (0.6 " +
+      "to 2.6 s), cleans it into a squat (3.0 to 3.3) and stands with it at her shoulders, still, from 3.6 to 5.3, where it is played from; the squat 5.6 to 6.3, overhead 7.0 to 7.6, " +
+      "the squat 8.3 to 8.6, overhead 9.6 to 10.0, the squat 10.6 to 11.0, overhead 11.6 to 12.3, lowered at 12.6 and dropped to the floor by 13.0, played to 12.8: three.",
+    open: SQUAT_COUNTS_A_THRUSTER,
+    under: {
+      thruster: {
+        replayOpen: {
+          replays: ["twice as slow"],
+          why:
+            "54s-ii, written: counts 2 of 3. Done twice as slowly, her first thruster reads its arm climbing 87.4 degrees from the bottom of " +
+            "the squat (93.65 as filmed), under the line of 89 that keeps out Kd's own squat with his arms raised overhead as he stood (86.2). " +
+            "A thruster is one quick movement (the research files: without pausing): no member presses one twice as slowly as she does.",
+        },
+      },
+    },
+  },
+  {
+    file: "movement-points/thruster_kettlebell_1",
+    movement: "thruster",
+    cut: [0.6, 6.72],
+    person: "woman, kettlebell thruster, green",
+    view: "front",
+    reps: 3,
+    sets: true,
+    sha256: "175cf076a98ede909dd22cd6d19ef91f051b11a41724522bdd29f777cbb446ea",
+    seen:
+      "2026-12-12 (54s-ii; Kd's Kettlebells/Kettlebell Thruster.mp4, the video the clip members are shown was made from): the one woman facing the phone and turned a little, green top " +
+      "and shorts, one kettlebell held by the horns in both hands, a play button over her as it begins. She picks the bell up (0 to 0.3 s) and holds it at her chest from 0.6, where it " +
+      "is played from; the squat 1.3 to 2.0, overhead 2.6 to 3.0, the squat 3.3 to 3.6, overhead 4.3 to 4.6, the squat 5.3 to 5.6, and overhead from 6.3 as it ends: three, the last " +
+      "overhead at the end.",
+    open: SQUAT_COUNTS_A_THRUSTER,
+  },
+  {
+    file: "movement-points/thruster_kettlebell_2",
+    movement: "thruster",
+    person: "man, kettlebell thruster, cap",
+    view: "front",
+    reps: 3,
+    sets: true,
+    sha256: "87467c05aaec588ac0417d676f30c7c2b208a782451abdd6485381ab4a36c046",
+    seen:
+      "2026-12-12 (54s-ii; Kd's Kettlebells/Kettlebell Thruster1): the one man facing the phone and turned a little, a cap, surfboards behind him, one kettlebell held by the horns at " +
+      "his chest, a play button over him at 0.3 to 0.6 s. The bell at his chest to 0.6; the squat 1.0 to 1.6, overhead 2.3 to 2.6, at his chest 3.3 to 3.6, the squat 4.3 to 5.0, " +
+      "overhead 5.6 to 6.0, at his chest 6.6, the squat 7.3 to 8.0, overhead 8.6 to 9.0, and back at his chest as it ends: three.",
+    open: SQUAT_COUNTS_A_THRUSTER,
+  },
+  {
+    file: "movement-points/thruster_kettlebell_3",
+    movement: "thruster",
+    floor: true,
+    person: "woman, kettlebell thruster, filmed from below",
+    view: "front",
+    reps: null,
+    sets: false,
+    seen:
+      "2026-12-12 (54s-ii; Kd's Kettlebells/Kettlebell Thruster2): a woman facing the phone, filmed from the floor looking up, a gym with coloured lights, \"Kettlebell Thruster\" over " +
+      "her thighs, one kettlebell held by the horns. Her feet are below the picture in most pictures (the video check finds them outside it for all but moments), so the camera reads " +
+      "no hips' height and no squat begins; a member's set-up asks for the whole body in the picture: reported, never judged. Three thrusters by eye, the first begun before the video.",
+  },
+  {
+    file: "movement-points/sots_press_barbell_1",
+    movement: "sots-press",
+    cut: [1.3, 6.7],
+    person: "man, Sots press, MT shirt",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "98279f959ecddb1969a29b2c1bdb632c367779a270d09232387d0151a3321221",
+    seen:
+      "2026-12-12 (54s-ii; Kd's crossfit/Barbell Sots Press Behind The Neck1): the one man facing the phone and turned a little, a grey \"MT\" T-shirt, a rack behind him, in a deep " +
+      "squat all through, a play button over him as it begins. The bar overhead as it begins (a press before the video), lowered to his upper back by 1.3 s, where it is played from; " +
+      "pressed overhead 2.3 to 3.0, back on his back 3.6 to 4.6, pressed overhead 5.0 to 5.6, back at 6.0; the video jumps to another take at 6.73 s, played to 6.7: two.",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54s-ii, 2026-12-12: filmed by a hand that drifts 13 cm over the 6.7 s, slowly, second by second, never turning 2 degrees. Every rule of the Sots press reads a joint's angle " +
+        "(the arm's lean, the elbow, the knees) or the hips' height above his own feet, which a camera drifting beside him does not change.",
+    },
+  },
+  {
+    file: "movement-points/sots_press_barbell_2",
+    movement: "sots-press",
+    cut: [4.6, 12.03],
+    person: "man, Sots press, bandana",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "ba06b9ed1782ba763b83adce979635c780b29c155ae3be0b5f17a492fb8f8618",
+    seen:
+      "2026-12-12 (54s-ii; Kd's crossfit/Barbell Sots Press Behind The Neck2, the video the clip members are shown was made from): the one man facing the phone and turned a little, " +
+      "shirtless, a bandana, a bar with green plates, in a deep squat all through, a play button over him at 2.6 to 3.0 s. The bar overhead as it begins, lowered to his upper back by " +
+      "4.6, where it is played from; pressed 5.0 to 5.6, overhead 6.0 to 6.6, lowered 7.0 to 7.3, at rest on his back 7.3 to 8.6, pressed 9.0 to 9.3, overhead 9.5 to 10.0, and back " +
+      "on his back 10.6 to 12.0: two.",
   },
   // ── Every other movement: 0 and silence ──────────────────────────────────────────────────────────────
   other("movement-points/swing_kettlebell", "kettlebell swing", "side", "A two-handed kettlebell swing."),

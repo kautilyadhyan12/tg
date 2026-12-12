@@ -1,0 +1,181 @@
+{
+  "format": 1,
+  "name": "sots-press",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, facing or half turned, the whole body in the picture with room above the head for the arms.",
+  "lastRep": "may end at the far end",
+  "still": {
+    "at": 8,
+    "from": "The press's own (54k-ii), not fitted: the arms at rest move a few degrees, and the matcher's 3 refused proper pressers' first press."
+  },
+  "drive": {
+    "measure": "higher upper arm lean",
+    "toward": "higher",
+    "read": "either"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "most",
+        "measures": [
+          "left knee",
+          "right knee"
+        ]
+      },
+      "atMost": 75,
+      "from": "A deep squat (the research file: a full, deep squat, the hips below the knees), both knees bent past 75 degrees (not fitted): Kd's two people's straighter knee 25 to 46 there; sitting on a chair or a bench bends the knees about 90."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "hips height"
+        ]
+      },
+      "atMost": 0.8,
+      "from": "Low: the hips at most 0.8 of a leg above the floor (not fitted): Kd's two people sit at 0.47 to 0.63 of a leg, a person standing at about 1."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "hips height"
+        ]
+      },
+      "atLeast": 0.4,
+      "from": "Off the floor: the hips at least 0.4 of a leg above it (not fitted): Kd sitting cross-legged on the floor and a sit-up's top read 0.11 to 0.37 with the knees so bent, the Sots press 0.47 at the least (measured 2026-12-12)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 30,
+      "from": "The trunk within 30 degrees of upright (the research file: the torso upright; not fitted): Kd's two people 0 to 17."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "higher upper arm lean"
+        ]
+      },
+      "atMost": 100,
+      "from": "The bar on the upper back: the higher upper arm at most a little above level (the push press's rack line, not fitted): Kd's two people's arms rest at 44 to 62 there; overhead starts at 123."
+    },
+    {
+      "read": {
+        "kind": "least",
+        "measures": [
+          "left elbow",
+          "right elbow"
+        ]
+      },
+      "atMost": 120,
+      "seen": "when-seen",
+      "from": "Hands at the bar behind the neck: the more bent elbow bent past 120 degrees (the press's line, not fitted), so arms held straight are never ready."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 60,
+      "seen": "always",
+      "standard": {
+        "at": 60,
+        "room": "none",
+        "source": "The press's (54d), not fitted: from the rack, the upper arm at most level, to past arms overhead (123)."
+      },
+      "short": "Press all the way up.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from the form standard, 60 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 70.81."
+    },
+    {
+      "name": "arms straight",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "higher arm elbow"
+        ]
+      },
+      "atLeast": 131,
+      "seen": "always",
+      "standard": {
+        "at": 131,
+        "room": "none",
+        "source": "The press's (54d), not fitted."
+      },
+      "short": "Straighten your arms overhead.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from the form standard, 131 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 163.26."
+    },
+    {
+      "name": "arms overhead",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "higher upper arm lean"
+        ]
+      },
+      "atLeast": 123,
+      "seen": "when-seen",
+      "standard": {
+        "at": 123,
+        "room": "none",
+        "source": "The press's (54d), not fitted: straight arms pass the top of the head 33 degrees above level."
+      },
+      "from": "Set by movement-check from its standard, 123 (its source beside it), used as it is. The people's furthest rep reads 140.02."
+    },
+    {
+      "name": "legs still",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "left knee",
+          "right knee"
+        ]
+      },
+      "atMost": 10,
+      "seen": "or another movement",
+      "standard": {
+        "at": 10,
+        "room": "none",
+        "source": "The research file: keep the legs and hips still under the bar, no leg drive. The press's own line (54k-ii), used as it is: Kd's two people's knees move 2.4 to 4.5 degrees over a press, a thruster's 90 and more (measured 2026-12-12)."
+      },
+      "before": 500,
+      "from": "Set by movement-check from its standard, 10 (its source beside it), used as it is. The people's furthest rep reads 5.56."
+    },
+    {
+      "name": "stays down",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "hips height"
+        ]
+      },
+      "atMost": 0.8,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.8,
+        "room": "none",
+        "source": "The hips stay low at the top of the press (the research file: stay in the deep squat the whole time; not fitted): Kd's two people 0.52 to 0.62 of a leg there, a person standing about 1."
+      },
+      "from": "Set by movement-check from its standard, 0.8 (its source beside it), used as it is. The people's furthest rep reads 0.62."
+    }
+  ]
+}

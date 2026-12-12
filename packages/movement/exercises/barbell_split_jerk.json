@@ -1,7 +1,7 @@
 {
   "format": 1,
   "id": "barbell_split_jerk",
-  "version": 1,
+  "version": 2,
   "movement": "push-press",
   "research": "Kd's research file \"Barbell Split Jerk\"; its clip is made from Barbell Split Jerk2.mp4 from its fifth picture, filmed half turned (54s-i).",
   "cue": {

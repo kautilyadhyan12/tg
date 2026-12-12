@@ -213,6 +213,10 @@ describe("the rule, case by case", () => {
       "kettlebell-push-press": "counts",
       "barbell-push-jerk": "counts",
       "barbell-split-jerk": "counts",
+      // 54s-ii: the thrusters and the Sots press check nothing yet, so the camera counts them only.
+      "barbell-thruster": "counts",
+      "kettlebell-thruster": "counts",
+      "barbell-sots-press": "counts",
       "l-sit": "counts",
     });
     // The squat jump has a camera file now, its research file's every mistake marked, none checked yet.

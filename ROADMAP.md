@@ -1058,7 +1058,10 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54r. [ ] **Leg machines** (4; exercise folder 2): leg extension, lying leg curl, standing leg curl, leg press.
     - 54s. **The legs drive, the arms press:**
         - 54s-i. [x] **Push presses and jerks** — merged 2026-12-12 (PR #801).
-        - 54s-ii. [ ] **The squat into a press** (3): barbell and kettlebell thruster, the Sots press.
+        - 54s-ii. [x] **The squat into a press** — merged 2026-12-12 (PR #806).
+    - 54x. [ ] **The proof remembers what has not changed** (exercise folder 1, before 54t-i; Kd, `rulings/2026-12-12-54s-ii.md`): a replay
+      row is worked out again only when the engine, its movement's numbers, its video's points or the test's code changed; everything from
+      zero each night on `master` and before a store release. Its plan measures the minutes saved first.
     - 54t. **The fast lifts:**
         - 54t-i. [ ] **Kettlebell swings and the kettlebell snatch** (3).
         - 54t-ii. [ ] **Cleans** (4): clean and jerk, hang power clean, dumbbell power clean, sumo deadlift high pull.
