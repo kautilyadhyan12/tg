@@ -54,6 +54,22 @@ const REFUSED: [string, string, string][] = [
   ["Acct #", "Acct # 001234567890", "account"],
   ["Bank details", "Bank details: 123456789012, Iron Fit Gym", "account"],
   ["Routing number", "Routing number 021000021", "account"],
+  // Drawn the same, typed otherwise (round one of Q6, H3): a character the page never draws, a space that is not a space,
+  // another script's digits or letters, full-width and bold forms. Text pasted from WhatsApp or a document carries the spaces.
+  ["a zero-width space in a UPI ID", "Pay 9876543210@\u200Bybl", "upi"],
+  ["a full-width @", "Pay 9876543210\uFF20ybl", "upi"],
+  ["a soft hyphen in a handle", "Pay gym.owner@ok\u00ADaxis", "upi"],
+  ["a word joiner in a UPI ID", "UPI: 9876543210\u2060@ybl", "upi"],
+  ["a direction mark in an IFSC", "IFSC: SBIN\u200E0001234", "ifsc"],
+  ["a zero-width space in an IFSC", "IFSC: SBIN\u200B0001234", "ifsc"],
+  ["thin spaces in a card number", "Card 4111\u20091111\u20091111\u20091111", "card"],
+  ["no-break spaces in an account number", "A/c No: 1234\u00A05678\u00A09012", "account"],
+  ["narrow no-break spaces in an account number", "Account Number 1234\u202F5678\u202F9012", "account"],
+  ["Devanagari digits in a UPI ID", "UPI \u096F\u096E\u096D\u096C\u096B\u096A\u0969\u0968\u0967\u0966@ybl", "upi"],
+  ["a Cyrillic у in a handle", "Pay 9876543210@\u0443bl", "upi"],
+  ["a Greek ο in a handle", "Pay gym@\u03BFksbi", "upi"],
+  ["digits struck through", "Pay 9\u03368\u03367\u03366543210@ybl", "upi"],
+  ["bold maths digits and letters", "\u{1D7D7}\u{1D7D6}\u{1D7D5}\u{1D7D4}\u{1D7D3}\u{1D7D2}\u{1D7D1}\u{1D7D0}\u{1D7CF}\u{1D7CE}@\u{1D432}\u{1D41B}\u{1D425}", "upi"],
 ];
 
 /** Kept: real gyms' own websites' words, copied 2026-12-12, and what a business writes about how it is paid. */
@@ -91,6 +107,10 @@ const KEPT: [string, string][] = [
   ["a date and a time", "Open 2026-12-31 from 6:00 to 22:00"],
   ["a word with a zero", "Studio0Plus"],
   ["a gym's own website", "www.ironfitgym.in/pricing"],
+  ["Hindi, with its own marks", "हमारे जिम में आपका स्वागत है। सुबह 6 बजे से रात 10 बजे तक।"],
+  ["Hindi digits for the hours", "सुबह ६ बजे से रात १० बजे तक"],
+  ["Russian hours", "Открыто с 6 до 22"],
+  ["a no-break space in a price", "₹1,198\u00A0/ month"],
 ];
 
 describe("payment details on a business's website", () => {

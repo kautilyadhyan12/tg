@@ -78,6 +78,9 @@ export interface PurgeResult {
   /** Run-level: card agreements removed (18d-ii) whose record was deleted for good a year ago
    *  and which were agreed three years ago. Zero on a dry run. */
   cardAgreementsExpired: number;
+  /** Run-level: reports made with Report this page (Q6) removed WEBSITE_REPORT_KEEP_DAYS after each was sent. Zero on a
+   *  dry run. */
+  websiteReportsExpired: number;
   /** Run-level: the six-year expiry (the consent log, then the waivers) threw this run. Kept OUT of `errors` (it is
    *  not a user's transaction) and still a shortfall — both entrypoints fail
    *  the run on it, and the next run retries: the delete is idempotent. */
@@ -218,6 +221,7 @@ export async function purgeDueUsers(
     consentProofExpired: 0,
     waiverSignaturesExpired: 0,
     cardAgreementsExpired: 0,
+    websiteReportsExpired: 0,
     consentProofExpiryFailed: false,
     photoFilesLeft: 0,
     dryRun,
@@ -306,6 +310,7 @@ export async function purgeDueUsers(
     result.consentProofExpired = await repo.deleteExpiredConsentProof(deps.sql, consentCutoff);
     result.waiverSignaturesExpired = await repo.deleteExpiredWaiverSignatures(deps.sql, consentCutoff);
     result.cardAgreementsExpired = await repo.deleteExpiredCardAgreements(deps.sql, now);
+    result.websiteReportsExpired = await repo.deleteExpiredWebsiteReports(deps.sql, now);
   } catch (err) {
     // NOT result.errors: that counter is "a user's transaction threw", and the
     // worker interpolates it into the message an operator wakes up to. One

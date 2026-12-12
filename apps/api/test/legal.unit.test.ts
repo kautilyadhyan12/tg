@@ -33,6 +33,7 @@ import {
   WEIGH_IN_KG_MOST,
   WEIGH_INS_BACK_DAYS,
   APP_GYM_KINDS,
+  WEBSITE_REPORT_KEEP_DAYS,
 } from "@app/shared";
 import { z } from "zod";
 import { FIRST_NOTICE_DAYS, GONE_AFTER_MONTHS, LAST_NOTICE_DAYS } from "../src/modules/orgs/goneForGood/sweep.js";
@@ -278,6 +279,14 @@ describe("the privacy policy against the code", () => {
   it("Washington's page names every company that may receive consumer health data", () => {
     const washington = JSON.stringify(washingtonHealthDataPolicy());
     expect(OUTSIDE_SERVICES.filter((s) => s.healthData && !washington.includes(`${s.name}:`)).map((s) => s.name)).toEqual([]);
+  });
+
+  it("the policy keeps a website's reports as long as the nightly purge does, and does not say the address goes unseen (Q6 round one, H2)", () => {
+    const policy = JSON.stringify(privacyPolicy());
+    expect(policy).toContain(`deletes it ${String(WEBSITE_REPORT_KEEP_DAYS)} days after it is sent`);
+    expect(policy).toContain("their IP address is still recorded in server logs");
+    expect(policy).not.toContain("keeps no address");
+    expect(policy).toContain("on business enquiry forms, and on Report this page");
   });
 
   it("both pages name the company that hosts the server, and the policy names where it is (21a-i)", () => {

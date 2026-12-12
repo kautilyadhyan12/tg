@@ -79,6 +79,11 @@ const ENQUIRY_ROBOT_FAILS_MAX = 30;
 
 const ENQUIRY_PAGE_WINDOW_S = 60 * 60;
 
+/** Report this page: posts from one address in an hour, and reports kept for one page in an hour. */
+const REPORT_ADDRESS_MAX = 10;
+const REPORT_PAGE_MAX = 30;
+const REPORT_WINDOW_S = 60 * 60;
+
 const notFound = (req: FastifyRequest, reply: FastifyReply): FastifyReply =>
   reply.status(404).send({ error: "page_not_found", message: ENQUIRY_WORDS.not_found, requestId: req.id });
 
@@ -439,24 +444,38 @@ export function registerGymPageRoutes(app: FastifyInstance, deps: GymPageRouteDe
   });
 
   // ── REPORT THIS PAGE (Q6) ──
-  // A few an hour from one address, and some dozens to one page from everybody: a page under attack is reported by many
-  // people, and the robot check, not the address, is what stops robots. Counted before the robot check is asked.
-  const reportLimit = createDualRateLimit({
+  // Ten an hour from one address, counted for every post before the robot check is asked: one address spends only its own.
+  // Thirty an hour to one page from everybody, spent only by a report that passed the robot check and is kept, so robots and
+  // the business itself cannot use the page's up for the people who come after (round one of Q6, H1; the enquiry form's
+  // order, the security pass over 20c). Redis down: let it through with a log, as the address limit does.
+  const reportAddressLimit = createDualRateLimit({
     name: "website_report",
-    max: 30,
-    ipMax: 10,
-    windowMs: 60 * 60 * 1000,
-    identifier: (req) => slugOf(req),
+    max: REPORT_ADDRESS_MAX,
+    ipMax: REPORT_ADDRESS_MAX,
+    windowMs: REPORT_WINDOW_S * 1000,
+    identifier: () => null,
     redis: deps.redis,
   });
+  const reportPageRoom = (req: FastifyRequest, slug: string) => async (): Promise<boolean> => {
+    const count = await deps.redis.incrWithTtl(`rl:website_report_page:${slug}`, REPORT_WINDOW_S);
+    if (count === null) {
+      req.log.warn({ event: "ratelimit.open_redis_down", limiter: "website_report_page" }, "rate limiter failing open (Redis unavailable)");
+      return true;
+    }
+    return count <= REPORT_PAGE_MAX;
+  };
   app.post("/v1/public/gyms/:slug/reports", async (req, reply) => {
     const slug = slugOf(req);
     if (slug === null) return notFound(req, reply);
     const body = parseOr400(websiteReportRequestSchema, req.body, req, reply);
     if (body === null) return;
-    await reportLimit(req, reply);
+    await reportAddressLimit(req, reply);
     if (reply.sent) return;
-    const done = await reportWebsite(pageDeps, deps.reportMail, slug, body, { robotRoom: robotRoom(req, reply, slug), robotFailed: robotFailed(req, slug) });
+    const done = await reportWebsite(pageDeps, deps.reportMail, slug, body, {
+      robotRoom: robotRoom(req, reply, slug),
+      robotFailed: robotFailed(req, slug),
+      page: reportPageRoom(req, slug),
+    });
     if (done === null) return;
     return reply.status(202).send({ received: true });
   });

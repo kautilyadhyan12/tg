@@ -1,12 +1,21 @@
 // REPORT THIS PAGE (ROADMAP Stage 2 item 29, Q6; Kd, 2026-12-12, at the click-through: "they should press a button that will
 // report it and their reason"). A visitor picks what is wrong with a business's website and may add a few words. The page is
-// the one the form was sent to, never an address anybody typed; nobody is asked who they are, and no address or device is kept.
+// the one the form was sent to, never an address anybody typed; nobody is asked who they are, and no address or device is kept
+// with it. It is deleted WEBSITE_REPORT_KEEP_DAYS after it was sent (`privacy/purge.ts`).
 // The report is kept for Kd's admin page (Reports), and emailed to the support address so he sees it the same day.
 //
 // The worst thing here: a report used to send somebody else's words to our inbox in bulk, or naming the wrong business. So the
 // form passes the robot check the enquiry form passes, under its own limits; a page switched off or taken down takes none;
 // and the email only quotes what was sent, as text.
-import { tidyAnswer, WEBSITE_REPORT_DETAILS_CHARS, WEBSITE_REPORT_REASON_WORDS, WEBSITE_REPORTED_WORDS, ENQUIRY_WORDS, type WebsiteReportRequest } from "@app/shared";
+import {
+  tidyAnswer,
+  REPORT_PAGE_WORDS,
+  WEBSITE_REPORT_DETAILS_CHARS,
+  WEBSITE_REPORT_REASON_WORDS,
+  WEBSITE_REPORTED_WORDS,
+  ENQUIRY_WORDS,
+  type WebsiteReportRequest,
+} from "@app/shared";
 import type { EmailMessage } from "../../../email/resend.js";
 import { BRAND, kwazoEmail, type EmailBlock } from "../../../email/layout.js";
 import { OrgsError } from "../service.js";
@@ -25,6 +34,8 @@ export interface ReportGuard {
   /** False once this address has failed the robot check too often at this page (the reply is sent). */
   robotRoom: () => Promise<boolean>;
   robotFailed: () => Promise<void>;
+  /** The page's own allowance, spent only by a report that passed the robot check and is about to be kept. */
+  page: () => Promise<boolean>;
 }
 
 /** The email to the support address: the business, its page, what the visitor chose and wrote, quoted as text. */
@@ -72,6 +83,7 @@ export async function reportWebsite(
   }
   const page = await livePage(deps.sql, slug);
   if (page === null) throw new OrgsError(404, "page_not_found", ENQUIRY_WORDS.not_found);
+  if (!(await guard.page())) throw new OrgsError(429, "page_busy", REPORT_PAGE_WORDS.pageBusy);
   const details = tidyAnswer(body.details ?? "").slice(0, WEBSITE_REPORT_DETAILS_CHARS);
   await repo.insertReport(deps.sql, page.gymId, body.reason, details);
   if (mail.to !== null) {

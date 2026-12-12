@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Flag } from 'lucide-react';
 import { REPORT_PAGE_WORDS as W, WEBSITE_REPORT_DETAILS_CHARS, WEBSITE_REPORT_REASONS, WEBSITE_REPORT_REASON_WORDS } from '@app/shared';
-import { errorStatus, errorText } from '../api/apiErrors';
+import { errorCode, errorStatus, errorText } from '../api/apiErrors';
 import { lookOf, robotCheckTheme } from './gymPageLooks';
 import { useRobotCheck } from './useRobotCheck';
 
@@ -44,7 +44,7 @@ function ReportForm({ page, report, preview, onClose }) {
       setSent(true);
     } catch (err) {
       reset();
-      setProblem(errorStatus(err) === 429 ? 'Too many reports from here. Please try again later, or email us.' : errorText(err, W.failed));
+      setProblem(errorStatus(err) === 429 && errorCode(err) !== 'page_busy' ? W.tooMany : errorText(err, W.failed));
     } finally {
       setSending(false);
     }

@@ -7,7 +7,7 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { buildApp } from "../src/app.js";
@@ -16,7 +16,7 @@ import { createMemoryRedis } from "../src/redis.js";
 import type { RobotCheck } from "../src/modules/orgs/gymPage/robotCheck.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import type { EmailMessage } from "../src/email/resend.js";
-import { gymPageResponseSchema, publicGymPageResponseSchema } from "@app/shared";
+import { gymPageResponseSchema, publicGymPageResponseSchema, REPORT_PAGE_WORDS } from "@app/shared";
 import { AGREED_TERMS } from "./agreedTerms.js";
 import { proveAddress } from "./proveAddress.js";
 
@@ -57,7 +57,9 @@ const IPHONE_SMALL = photo("iphone16-exif.png");
 // Another phone's photo, 96 × 72: never the iPhone photo's small copy.
 const SAMSUNG = photo("samsung-a56-meta.jpg");
 
-const passing: RobotCheck = { siteKey: "test-site-key", verify: () => Promise.resolve("passed") };
+/** What the robot check answers a token; a test may set it, and puts it back. */
+let robotVerdict: (token: string) => "passed" | "failed" = () => "passed";
+const passing: RobotCheck = { siteKey: "test-site-key", verify: (token) => Promise.resolve(robotVerdict(token)) };
 
 type App = Awaited<ReturnType<typeof buildApp>>;
 interface CreatedOrg {
@@ -66,6 +68,8 @@ interface CreatedOrg {
 type Cookies = Record<string, string>;
 
 let ipCounter = 0;
+/** Addresses of this run alone for the report tests: the limits remember an address for an hour, in Redis. */
+const RUN_NET = `10.${String(randomInt(100, 250))}`;
 const nextIp = () => `10.66.${String(Math.floor(ipCounter / 250))}.${String((ipCounter++ % 250) + 1)}`;
 const cookieMap = (res: { cookies: { name: string; value: string }[] }) => Object.fromEntries(res.cookies.map((c) => [c.name, c.value]));
 
@@ -266,6 +270,9 @@ d("a business's website on its own address (real Postgres)", () => {
         const elsewhere = await get(path, {}, "localhost");
         expect(elsewhere.statusCode, path).toBe(404);
         expect(elsewhere.body).not.toContain("Host Check Gym");
+        // Nor by naming the websites' address in X-Forwarded-Host, straight to the api (round one of Q6, L1).
+        const forwarded = await must(app).inject({ method: "GET", url: path, remoteAddress: nextIp(), headers: { host: "localhost", "x-forwarded-host": PAGES_HOST } });
+        expect(forwarded.statusCode, path).toBe(404);
       }
       const embed = await website(gym.org.slug, "?embed=1");
       expect(embed.headers["content-security-policy"]).toBe("frame-ancestors *");
@@ -460,7 +467,7 @@ d("a business's website on its own address (real Postgres)", () => {
       await saved(gym, owner.cookies);
       await saved(other, owner.cookies);
       const reports = (gymId: string) => sql<{ reason: string; details: string }[]>`SELECT reason, details FROM website_reports WHERE gym_id = ${gymId}`;
-      const visitor = "10.77.0.1";
+      const visitor = `${RUN_NET}.7.1`;
       const report = (slug: string, body: unknown, ip = visitor) =>
         must(app).inject({ method: "POST", url: `/v1/public/gyms/${slug}/reports`, remoteAddress: ip, headers: { "content-type": "application/json" }, payload: JSON.stringify(body) });
 
@@ -480,15 +487,15 @@ d("a business's website on its own address (real Postgres)", () => {
       expect(mail?.html).not.toContain("<b>first</b>");
       expect(mail?.html).toContain("&lt;b&gt;first&lt;/b&gt;");
       // A robot filling the hidden field is thanked and nothing is kept; a page switched off takes none.
-      expect((await report(gym.org.slug, { reason: "other", robotToken: "ok", trap: "x" }, "10.77.0.9")).statusCode).toBe(202);
+      expect((await report(gym.org.slug, { reason: "other", robotToken: "ok", trap: "x" }, `${RUN_NET}.7.9`)).statusCode).toBe(202);
       expect(await reports(gym.org.id)).toHaveLength(1);
       await saved(other, owner.cookies, { shown: false });
-      expect((await report(other.org.slug, { reason: "other", robotToken: "ok" }, "10.77.0.9")).statusCode).toBe(404);
+      expect((await report(other.org.slug, { reason: "other", robotToken: "ok" }, `${RUN_NET}.7.9`)).statusCode).toBe(404);
       expect(await reports(other.org.id)).toEqual([]);
       // Ten an hour from one address.
       for (let i = 0; i < 9; i++) expect((await report(gym.org.slug, { reason: "false", robotToken: "ok" })).statusCode).toBe(202);
       expect((await report(gym.org.slug, { reason: "false", robotToken: "ok" })).statusCode).toBe(429);
-      expect((await report(gym.org.slug, { reason: "false", robotToken: "ok" }, "10.77.0.2")).statusCode).toBe(202);
+      expect((await report(gym.org.slug, { reason: "false", robotToken: "ok" }, `${RUN_NET}.7.2`)).statusCode).toBe(202);
 
       // Only the admin reads them; Mark as done takes one off the list.
       for (const cookies of [{}, owner.cookies]) expect((await get("/v1/admin/reports", cookies)).statusCode).toBe(404);
@@ -502,6 +509,43 @@ d("a business's website on its own address (real Postgres)", () => {
       expect((await post(`/v1/admin/reports/${first?.id ?? ""}/done`, {}, adminCookies)).statusCode).toBe(200);
       const after = (await get("/v1/admin/reports", adminCookies)).json<{ reports: { id: string }[] }>().reports;
       expect(after.some((r) => r.id === first?.id)).toBe(false);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    "Report this page: robots, and the business itself, cannot use up a page's allowance: only a report that passed the robot check and is kept spends it",
+    async () => {
+      const owner = await makeUser("report-flood-owner");
+      const gym = await makeOrg(owner.cookies, "Flooded Report Gym");
+      await saved(gym, owner.cookies);
+      const failing: string[] = [];
+      robotVerdict = (token) => (failing.includes(token) ? "failed" : "passed");
+      const report = (body: unknown, ip: string) =>
+        must(app).inject({ method: "POST", url: `/v1/public/gyms/${gym.org.slug}/reports`, remoteAddress: ip, headers: { "content-type": "application/json" }, payload: JSON.stringify(body) });
+      const kept = async () => (await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM website_reports WHERE gym_id = ${gym.org.id}`)[0]?.n ?? -1;
+      try {
+        // Thirty junk posts from three addresses: ten that fill the hidden field, ten that fail the robot check, ten of both.
+        failing.push("robot");
+        for (let i = 0; i < 10; i++) expect((await report({ reason: "scam", robotToken: "ok", trap: "x" }, `${RUN_NET}.8.1`)).statusCode).toBe(202);
+        for (let i = 0; i < 10; i++) expect((await report({ reason: "scam", robotToken: "robot" }, `${RUN_NET}.8.2`)).statusCode).toBe(400);
+        for (let i = 0; i < 10; i++) expect([202, 400]).toContain((await report({ reason: "scam", robotToken: i % 2 === 0 ? "robot" : "ok", trap: i % 2 === 0 ? "" : "x" }, `${RUN_NET}.8.3`)).statusCode);
+        expect(await kept()).toBe(0);
+        // Each junk address has spent only its own ten.
+        expect((await report({ reason: "scam", robotToken: "ok" }, `${RUN_NET}.8.1`)).statusCode).toBe(429);
+        // A real visitor from a fourth address is heard.
+        expect((await report({ reason: "scam", robotToken: "ok" }, `${RUN_NET}.8.4`)).statusCode).toBe(202);
+        expect(await kept()).toBe(1);
+        // Thirty kept in an hour from everybody: the thirty-first is told the page has had many reports, and nothing is kept.
+        for (let i = 0; i < 29; i++) expect((await report({ reason: "false", robotToken: "ok" }, `${RUN_NET}.9.${String(Math.floor(i / 9))}`)).statusCode).toBe(202);
+        expect(await kept()).toBe(30);
+        const full = await report({ reason: "false", robotToken: "ok" }, `${RUN_NET}.10.1`);
+        expect(full.statusCode).toBe(429);
+        expect(full.json<{ error: string; message: string }>()).toMatchObject({ error: "page_busy", message: REPORT_PAGE_WORDS.pageBusy });
+        expect(await kept()).toBe(30);
+      } finally {
+        robotVerdict = () => "passed";
+      }
     },
     TIMEOUT_MS,
   );

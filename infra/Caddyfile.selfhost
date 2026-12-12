@@ -79,6 +79,10 @@ import Caddyfile.api
 # opens, without its preview.
 {$PAGES_DOMAIN} {
 	root * /srv/web
+	# No other site frames a website but as its embed (?embed=1), here as well as in the api's own reply, so the built page
+	# this site sends when the api cannot answer is never framed either (round one of Q6, L2).
+	@notEmbed not query embed=1
+	header @notEmbed Content-Security-Policy "frame-ancestors 'none'"
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
@@ -136,6 +140,11 @@ import Caddyfile.api
 	# tried on this laptop with Caddy 2.11.9 and the api stopped).
 	handle_errors {
 		@websiteDown path_regexp ^/[a-z0-9-]{1,100}/?$
+		@websiteDownNotEmbed {
+			path_regexp ^/[a-z0-9-]{1,100}/?$
+			not query embed=1
+		}
+		header @websiteDownNotEmbed Content-Security-Policy "frame-ancestors 'none'"
 		handle @websiteDown {
 			root * /srv/web
 			rewrite * /gym.html

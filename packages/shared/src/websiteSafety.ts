@@ -58,6 +58,8 @@ export const REPORT_PAGE_WORDS = {
   needsReason: "Choose what's wrong with this page.",
   done: "Thank you. We've received your report and will look into it within 24 hours.",
   failed: "We couldn't send your report. Please try again.",
+  tooMany: "Too many reports have been sent from this connection. Please try again later, or email us.",
+  pageBusy: "This page has had many reports in the last hour. Please try again later, or email us.",
   emailInstead: `You can also email us at ${COMPLAINTS_CONTACT.email}.`,
   close: "Close",
 } as const;

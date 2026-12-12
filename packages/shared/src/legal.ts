@@ -28,6 +28,10 @@ export const LEGAL_PATHS = {
 /** The day the words below last changed, `YYYY-MM-DD`. */
 export const LEGAL_UPDATED_ON = "2026-12-12";
 
+/** A report made with Report this page on a business's website is deleted this many days after it was sent, looked at or
+ *  not (round one of Q6, H2): the 180 days India's IT Rules (rule 3(1)(g)) keep the records behind a removed page. */
+export const WEBSITE_REPORT_KEEP_DAYS = 180;
+
 /** Who provides KWAZO (Kd, 2026-11-08: his full name; RULINGS 2026-09-15). The documents name him in the standard
  *  form, "trading as KWAZO" (Kd, 2026-12-03, rulings/2026-12-03-15a.md). */
 export const LEGAL_OWNER = "Kautilya Darshan Baruah";
@@ -168,7 +172,7 @@ export const OUTSIDE_SERVICES = [
     healthData: false,
     businessData: true,
     name: "Cloudflare",
-    forWhat: "Provides automated bot-verification checks when an unusually high number of authentication codes is requested and on business enquiry forms.",
+    forWhat: "Provides automated bot-verification checks when an unusually high number of authentication codes is requested, on business enquiry forms, and on Report this page.",
     gets: "The user's IP address and browser-related information while the verification check is displayed.",
   },
   {
@@ -646,7 +650,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           h3("9.3. Business Enquiry Forms"),
           p("When an individual submits an enquiry through a participating business's enquiry form, the following information is sent to that business:"),
           list("Name.", "Email address.", "Phone number.", "The message submitted through the enquiry form.", "The membership or trial the individual asked to join, if any."),
-          p("When an individual reports a business's website with Report this page, KWAZO receives the reason they choose and anything they write, with the page they reported. KWAZO does not ask who they are and keeps no address or device for it. KWAZO uses the report to review that website, and deletes it when that business's account is deleted."),
+          p(`When an individual reports a business's website with Report this page, KWAZO receives the reason they choose and anything they write, with the page they reported. KWAZO does not ask who they are, and does not keep their IP address or device with the report. As with every request, their IP address is still recorded in server logs (Section 3.2), checked by the bot-verification service (Section 5.1), and used for one hour to limit how many reports can be sent from one address. KWAZO uses the report to review that website, and deletes it ${String(WEBSITE_REPORT_KEEP_DAYS)} days after it is sent.`),
           h3("9.4. Access, Correction, and Deletion Requests"),
           p("Individuals who wish to access, correct, or delete information that a participating business keeps about them should direct their request to the relevant business. They may also contact KWAZO for assistance."),
           p(emailNow(facts)),

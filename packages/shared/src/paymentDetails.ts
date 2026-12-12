@@ -12,7 +12,7 @@
 /** What a payment detail found is. */
 export type PaymentDetailKind = "upi" | "ifsc" | "iban" | "card" | "account" | "link";
 
-/** One found: its kind and the words as typed, to quote back under the box. */
+/** One found: its kind and the words as a visitor reads them, to quote back under the box. */
 export interface PaymentDetail {
   kind: PaymentDetailKind;
   text: string;
@@ -177,9 +177,45 @@ function linkIn(text: string): PaymentDetail | null {
   return null;
 }
 
+/** Letters other scripts draw as Latin ones (Cyrillic and Greek), read as the Latin letter a visitor would type. */
+const LOOKALIKES: Readonly<Record<string, string>> = {
+  // Cyrillic small: а е о р с у х і ј ѕ ԁ һ ӏ ԛ ԝ; Latin script g; Greek small: ο ν ι κ ρ υ χ α
+  // Cyrillic capital: А В Е К М Н О Р С Т Х У І Ј Ѕ Ԛ Ԝ; Greek capital: Α Β Ε Ζ Η Ι Κ Μ Ν Ο Ρ Τ Υ Χ
+  "\u0430": "a", "\u0435": "e", "\u043E": "o", "\u0440": "p", "\u0441": "c", "\u0443": "y", "\u0445": "x",
+  "\u0456": "i", "\u0458": "j", "\u0455": "s", "\u0501": "d", "\u04BB": "h", "\u04CF": "l", "\u051B": "q",
+  "\u051D": "w", "\u0261": "g", "\u03BF": "o", "\u03BD": "v", "\u03B9": "i", "\u03BA": "k", "\u03C1": "p",
+  "\u03C5": "u", "\u03C7": "x", "\u03B1": "a", "\u0410": "A", "\u0412": "B", "\u0415": "E", "\u041A": "K",
+  "\u041C": "M", "\u041D": "H", "\u041E": "O", "\u0420": "P", "\u0421": "C", "\u0422": "T", "\u0425": "X",
+  "\u0423": "Y", "\u0406": "I", "\u0408": "J", "\u0405": "S", "\u051A": "Q", "\u051C": "W", "\u0391": "A",
+  "\u0392": "B", "\u0395": "E", "\u0396": "Z", "\u0397": "H", "\u0399": "I", "\u039A": "K", "\u039C": "M",
+  "\u039D": "N", "\u039F": "O", "\u03A1": "P", "\u03A4": "T", "\u03A5": "Y", "\u03A7": "X",
+};
+const LOOKALIKE = new RegExp(`[${Object.keys(LOOKALIKES).join("")}]`, "gu");
+
+/** A digit of any script as 0 to 9: each script's ten are in a row from its zero. */
+function digitOf(d: string): string {
+  const at = d.codePointAt(0) ?? 0;
+  let zero = at;
+  while (/\p{Nd}/u.test(String.fromCodePoint(zero - 1))) zero -= 1;
+  return String((at - zero) % 10);
+}
+
+/** The words as a visitor reads them, to look for a payment detail in; what was typed is kept as typed. Compatibility forms
+ *  folded (a full-width ＠ is @, bold maths letters are letters), what is never drawn taken out (a zero-width space, a soft
+ *  hyphen, a direction mark, a combining mark), every space a space, any script's digits 0 to 9, and Cyrillic and Greek
+ *  letters drawn as Latin ones read as Latin (round one of Q6, H3: one invisible character got a UPI ID past the check). */
+export function readableForPayment(typed: string): string {
+  return typed
+    .normalize("NFKC")
+    .replace(/[\p{Cf}\p{Mn}\p{Me}]/gu, "")
+    .replace(/\p{Zs}/gu, " ")
+    .replace(/[^\P{Nd}0-9]/gu, digitOf)
+    .replace(LOOKALIKE, (c) => LOOKALIKES[c] ?? c);
+}
+
 /** The first payment detail in what a business typed, or null. */
 export function paymentDetailIn(typed: string): PaymentDetail | null {
-  const text = typed.length > MOST_CHARS ? typed.slice(0, MOST_CHARS) : typed;
+  const text = readableForPayment(typed.length > MOST_CHARS ? typed.slice(0, MOST_CHARS) : typed);
   // A link before the UPI ID inside it, and an account number before a card: each is quoted whole, as what it is.
   return linkIn(text) ?? upiIn(text) ?? ibanIn(text) ?? ifscIn(text) ?? accountIn(text) ?? cardIn(text);
 }

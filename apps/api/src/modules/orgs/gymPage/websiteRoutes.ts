@@ -67,8 +67,9 @@ export function registerWebsiteRoutes(
   const { serving } = deps;
   const host = serving.origin === null ? null : new URL(serving.origin).host;
   /** Whether this request came in on the websites' own address: in production, only that; elsewhere, where the server has
-   *  no such address, any (a laptop's walk). */
-  const onWebsitesAddress = (req: FastifyRequest): boolean => (host === null ? !serving.production : req.host === host);
+   *  no such address, any (a laptop's walk). Read from the Host header Caddy passes through as the visitor sent it, never
+   *  X-Forwarded-Host, which `trustProxy` would let anybody reaching the api directly set (round one of Q6, L1). */
+  const onWebsitesAddress = (req: FastifyRequest): boolean => (host === null ? !serving.production : req.headers.host === host);
   const notHere = (req: FastifyRequest, reply: FastifyReply): FastifyReply =>
     reply.status(404).send({ error: "not_found", message: `Route ${req.method}:${req.url} not found`, requestId: req.id });
 
