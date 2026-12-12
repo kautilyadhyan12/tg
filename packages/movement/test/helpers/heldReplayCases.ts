@@ -1,0 +1,180 @@
+// What each movement that counts reps must hold under every replay that must hold (scripts/replays.ts): nearer, farther,
+// tilted, fewer and uneven pictures, shaky points, the phone's own chip gap, a passer-by, the reps done faster or slower. Its
+// own videos count what a person counts by eye (the fewest a passer-by leaves), with every person's numbers and with their
+// own left out; every other movement Kd's folders hold counts 0 and is told nothing, but the rows written here, each in plain
+// sight. Until 54x each movement had a proof file of its own (movementKindsReplays<Movement>.test.ts) that read every video
+// again for itself; now every movement here is counted on one reading of each replayed video (helpers/replayProofs.ts).
+// A new movement is added here, or replayProofParts.test.ts is red.
+
+export interface HeldCase {
+  /** The movement's name. */
+  readonly name: string;
+  /** How many of its own videos it has at least, each tried under every held replay. */
+  readonly videos: number;
+  /** The rows of another movement's video written as known cases under this movement (`replayOpen`), "<replay>: <label>". */
+  readonly open?: readonly string[];
+  /** Where given: its own videos are exactly `videos`, and these, "<replay>: <label>", are exactly the rows of them a replay
+   *  leaves unchanged (`Replay.tried`), so no other row can stop being tried unseen. */
+  readonly untried?: readonly string[];
+  /** The rows of another movement's video written as told this movement's words (`told`, under it), "<replay>: <label>". */
+  readonly told?: readonly string[];
+  /** Each row written in `open` still counts, so that none stays written once it no longer does (the curl's, since its round one). */
+  readonly stillCounted?: boolean;
+}
+
+export const HELD_CASES: readonly HeldCase[] = [
+  // The squat jump (ROADMAP 52c-i). One row written on another movement's video: Kd's second squat jack with a passer-by
+  // hiding his feet as they come together (scripts/movementVideos.ts says why), counted 1. Until 54b both his jacks were
+  // counted 3 and 2 as filmed.
+  { name: "squat-jump", videos: 4, open: ["passer-by: squat_jack_2 1.3-7.4 s"] },
+  // The squat jack (ROADMAP 54b). A split jerk's landing (54s-i), a wide squat to it: told "Go lower to count." under eight
+  // replays, and counted 1 under two, each written on its video for 54t-ii.
+  {
+    name: "squat-jack",
+    videos: 2,
+    open: ["15 a second: split_jerk_barbell_5", "uneven: split_jerk_barbell_5"],
+    told: ["farther: split_jerk_barbell_5", "tilted right: split_jerk_barbell_5", "8 a second: split_jerk_barbell_5", "uneven: split_jerk_barbell_5", "shaky: split_jerk_barbell_5", "chip's gap: split_jerk_barbell_5", "passer-by: split_jerk_barbell_5", "faster: split_jerk_barbell_5"],
+  },
+  // The lunge (ROADMAP 52c-i); every lunge counted is given the leg the pictures show in front. A split jerk's landing
+  // (54s-i): the front knee bent and the back leg long, a lunge to it, which reads no arms. Told "Go lower to count." under
+  // every replay that tries it, and counted 1 under five, each written on its video for 54t-ii. A thruster's squat (54s-ii),
+  // its shins read up to 25.2 degrees apart beside a caption on the floor, set "legs split" at 31, and counts 0 under all of them.
+  {
+    name: "lunge",
+    videos: 4,
+    open: ["15 a second: split_jerk_barbell_5", "8 a second: split_jerk_barbell_5", "uneven: split_jerk_barbell_5", "passer-by: split_jerk_barbell_5", "passer-by at the bottom: split_jerk_barbell_5"],
+    told: ["farther: split_jerk_barbell_5", "tilted left: split_jerk_barbell_5", "tilted right: split_jerk_barbell_5", "15 a second: split_jerk_barbell_5", "8 a second: split_jerk_barbell_5", "uneven: split_jerk_barbell_5", "shaky: split_jerk_barbell_5", "chip's gap: split_jerk_barbell_5", "passer-by: split_jerk_barbell_5", "passer-by at the bottom: split_jerk_barbell_5", "faster: split_jerk_barbell_5", "slower: split_jerk_barbell_5", "twice as slow: split_jerk_barbell_5"],
+  },
+  // The step-up (ROADMAP 54k-iii): Kd's two step-up women. The second woman fills the picture, head to feet, and cannot be
+  // drawn nearer (the replay grows a body only while it stays whole).
+  { name: "step-up", videos: 2, untried: ["nearer: step_up_dumbbell"] },
+  // The calf raise (ROADMAP 54h): Kd's six calf raises judged by eye, but the cases written on their videos. Three of the six
+  // fill the picture, head to feet, and cannot be drawn nearer. A man rising onto his toes as he turns, done twice as slowly,
+  // is told to rise higher (its video's `told`); so are two pressers coming up onto their toes at the top of a press, one
+  // drawn farther, one under the chip's gap (54k-ii).
+  {
+    name: "calf-raise",
+    videos: 6,
+    untried: ["nearer: calf_raise_smith_2 0-11.5 s", "nearer: calf_raise", "nearer: fresh_calf_raise_2 0-10.8 s"],
+    told: ["farther: strict_press_barbell_1 0-7.33 s", "chip's gap: strict_press_dumbbell_1 0-3.1 s", "twice as slow: usual_v14"],
+  },
+  // The front raise (ROADMAP 54d): Kd's three videos. Every replay changes each of them (42 of 42 rows tried): none is left untried.
+  { name: "front-raise", videos: 3, untried: [] },
+  // The overhead press (ROADMAP 54d and 54k-ii): its 18 judged sets (Kd's plate, barbell, kettlebell and dumbbell presses),
+  // but the case written on one (a facing dumbbell take, pictures dropped unevenly); every other movement counts 0 and is told
+  // nothing, the front raise, the halos, the push presses and the push jerk among them, but the facing push press at 8
+  // pictures a second, written on its video. Every set is tried under 13 of the 14 replays, and ten under "nearer": the other
+  // eight, the arms overhead, already fill the picture, so drawing them nearer changes nothing and proves nothing (244 of 252
+  // rows), named here so no other row can stop being tried unseen. The Smith machine calf raise's reference (54h), done 1.5
+  // times and twice as slowly, his hands at the bar at the top of the picture, is told to straighten his arms (its video's `told`).
+  {
+    name: "overhead-press",
+    videos: 18,
+    open: ["8 a second: push_press_barbell_3"],
+    untried: [
+      "nearer: overhead_press_plate_2",
+      "nearer: overhead_press_kettlebell",
+      "nearer: fresh_overhead_press_barbell",
+      "nearer: strict_press_barbell_3 0-11 s",
+      "nearer: strict_press_barbell_4_front",
+      "nearer: strict_press_barbell_4_side 1.5-7.83 s",
+      "nearer: overhead_press_kettlebell_2",
+      "nearer: shoulder_press_dumbbell_4 0-6.5 s",
+    ],
+    told: ["slower: calf_raise_smith_2 0-11.5 s", "twice as slow: calf_raise_smith_2 0-11.5 s"],
+  },
+  // The deadlift (ROADMAP 54l-i): Kd's deadlift sets of his seven folders. Three men fill the picture, head to feet, and
+  // cannot be drawn nearer (the replay grows a body only while it stays whole).
+  { name: "deadlift", videos: 20, untried: ["nearer: deadlift_sumo_3 1-8.1 s", "nearer: fresh_deadlift_kettlebell_2", "nearer: romanian_deadlift_dumbbell"] },
+  // The good morning (ROADMAP 54l-ii): Kd's three good mornings; the hip extensions among the others that count 0.
+  { name: "good-morning", videos: 3, untried: [] },
+  // The 45-degree hip extension (ROADMAP 54l-ii): Kd's four; the good mornings among the others that count 0. Three fill the
+  // picture, the bench and the man head to feet, and cannot be drawn nearer.
+  { name: "hip-extension", videos: 4, untried: ["nearer: hip_extension_1 0.53-6.37 s", "nearer: hip_extension_3", "nearer: hip_extension_4"] },
+  // The curl (ROADMAP 54m-i): Kd's curl sets of his eight folders. Written on their videos (`replayOpen` under the curl):
+  // curl-shaped arm movements with no weight that last a curl's time only played slower, with fewer or uneven pictures,
+  // shaken, moved by the chip's gap or passed in front of: the hands on a barbell behind the neck or across the back, an arm
+  // swung while turning round or getting up. The camera cannot see a weight; no job yet.
+  {
+    name: "curl",
+    videos: 17,
+    open: [
+      "uneven: usual_v13",
+      "shaky: back_squat_barbell_3",
+      "chip's gap: fresh_lunge_forward_barbell_2 4.33-11.3 s",
+      "passer-by: fresh_lunge_forward_barbell_2 4.33-11.3 s",
+      "slower: fresh_lunge_forward_barbell_2 4.33-11.3 s",
+      "slower: usual_v03",
+      "twice as slow: usual_v11 8.3-14.2 s",
+      "twice as slow: fresh_lunge_forward_barbell_2 4.33-11.3 s",
+      "twice as slow: usual_v03",
+      "twice as slow: usual_v07",
+    ],
+    told: [
+      // Told the curl's own words, each written on its video (`told` under the curl), never as filmed: getting up from a chair or
+      // sitting up on a bed, an arm rising part way ("Curl all the way up to count."), and turning round, an arm rising and going out
+      // of sight ("Keep your whole body in view.").
+      "tilted left: usual_v14",
+      "15 a second: usual_v08",
+      "8 a second: usual_v08",
+      "8 a second: usual_v13",
+      "uneven: usual_v08",
+      "uneven: usual_v10",
+      "uneven: usual_v14",
+      "chip's gap: usual_v08",
+      "slower: usual_v08",
+      "slower: usual_v10",
+      "twice as slow: usual_v08",
+      "twice as slow: usual_v10",
+      "twice as slow: usual_v14",
+    ],
+    stillCounted: true,
+  },
+  // The triceps extension (ROADMAP 54m-ii): Kd's triceps sets of his three folders. Its seven judged sets, 98 rows under the
+  // 14 held replays: exactly these six are left untried, "nearer" on a body that already fills its picture (measured
+  // 2026-12-12, round one's re-check, L3), and every other row is tried.
+  {
+    name: "triceps-extension",
+    videos: 7,
+    untried: [
+      "nearer: triceps_overhead_dumbbell_2",
+      "nearer: triceps_incline_dumbbell_1 0.4-7.98 s",
+      "nearer: triceps_incline_dumbbell_3 0-9.27 s",
+      "nearer: triceps_incline_dumbbell_4",
+      "nearer: triceps_lying_ez_wrong",
+      "nearer: triceps_lying_ez_1 0-4.47 s",
+    ],
+    stillCounted: true,
+  },
+  // The push press (ROADMAP 54s-i): Kd's push presses and jerks of his four folders. Seven of its videos fill the picture
+  // already: the nearer replay cannot bring them nearer, and leaves them as filmed.
+  {
+    name: "push-press",
+    videos: 16,
+    untried: [
+      "nearer: push_press_barbell_1 2.1-8.73 s",
+      "nearer: push_press_barbell_3",
+      "nearer: push_press_barbell_4",
+      "nearer: push_press_barbell_5 2.3-8.6 s",
+      "nearer: overhead_press_kettlebell_1",
+      "nearer: split_jerk_barbell_1",
+      "nearer: split_jerk_barbell_5",
+    ],
+  },
+  // The thruster (ROADMAP 54s-ii): Kd's barbell and kettlebell thrusters. One of its videos fills the picture already: the
+  // nearer replay cannot bring it nearer, and leaves it as filmed.
+  { name: "thruster", videos: 8, untried: ["nearer: thruster_barbell_4 0.3-7.2 s"] },
+  // The Sots press (ROADMAP 54s-ii): Kd's two Sots press videos.
+  { name: "sots-press", videos: 2 },
+];
+
+/** The squat on every other movement's video (helpers/replayProofs.ts): the rows written on them, "<replay>: <label>".
+ *  54l's review (H1): a sumo deadlift filmed facing the phone, its hips low, moves as a sumo squat holding a weight between the
+ *  legs does, and with pictures dropped unevenly the squat counts its first pull; written on the video until such a squat is
+ *  filmed (54). None other since 54b: Kd's second squat jack, done 1.5 or 2 times as slowly, was counted two and one squats
+ *  until the squat's "feet stay in line" read its feet jumping out. His sit-and-stand on a chair (usual_v08), open under every
+ *  replay since 52d-i, is out of this table: onePerson.test.ts. */
+export const SQUAT_OTHERS_OPEN: readonly string[] = ["uneven: deadlift_sumo_3 1-8.1 s"];
+
+/** Floor work (ROADMAP 52c-ii), the same replays: helpers/floorWorkReplays.ts says what each must hold. */
+export const FLOOR_CASES: readonly string[] = ["sit-up", "hip-thrust"];

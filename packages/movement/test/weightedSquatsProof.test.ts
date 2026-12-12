@@ -1,5 +1,5 @@
 // The squats with a weight's proof (ROADMAP 54k-i; spec Part 2 §12.5), a few minutes on the laptop, so it runs with the other
-// proof files (vitest.config.ts `PROOF_FILES`, GitHub's "squat-jump" part).
+// proof files (vitest.config.ts `PROOF_FILES`, GitHub's "references-squats" part).
 //   - Where each exercise's phone stands (54k-i's plan, Kd's go of 2026-12-08): its reference video, its clip's source, or,
 //     for the back squat and the kettlebell front squat, whose clip sources cannot be judged (a camera that moves; no whole
 //     squat), the video proven in its place; under every replay that must hold, from a phone on the floor and on the phone's
