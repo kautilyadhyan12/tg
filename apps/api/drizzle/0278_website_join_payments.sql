@@ -31,4 +31,10 @@ ALTER TABLE "gym_member_refunds" ADD CONSTRAINT "gym_member_refunds_method_check
 --
 -- A person who joined from the business's website: "Joined from your page" on their record.
 ALTER TABLE "gym_member_list_entries" DROP CONSTRAINT "gym_member_list_entries_source_check";--> statement-breakpoint
-ALTER TABLE "gym_member_list_entries" ADD CONSTRAINT "gym_member_list_entries_source_check" CHECK ("source" IN ('upload','typed','member','website'));
+ALTER TABLE "gym_member_list_entries" ADD CONSTRAINT "gym_member_list_entries_source_check" CHECK ("source" IN ('upload','typed','member','website'));--> statement-breakpoint
+--
+-- The invitation of somebody who has just paid on the business's website, to the address a code proved (Kd, 2026-12-12, at
+-- Q7's click-through): sent first, past the day's limits and a new business's first-batch wait, which are there for an
+-- imported list's addresses, so nobody who paid waits behind them. Only the website's welcome sets it.
+ALTER TABLE "gym_invite_sends" ADD COLUMN "proved" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+CREATE INDEX "gym_invite_sends_proved_idx" ON "gym_invite_sends" USING btree ("not_before","created_at","id") WHERE "proved" AND "state" IN ('queued','sending');

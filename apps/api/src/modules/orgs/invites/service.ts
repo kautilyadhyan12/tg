@@ -356,12 +356,17 @@ async function mayEmail(tx: TransactionSql, gymId: string, email: string, hmac: 
 export async function inviteEntryInTx(
   tx: TransactionSql,
   settings: InviteSettings,
-  input: { gymId: string; entryId: string; userId: string | null; at: Date },
+  input: { gymId: string; entryId: string; userId: string | null; at: Date; proved?: boolean },
 ): Promise<{ outcome: "queued" | "already_invited"; hmac: string }> {
   const { email, hmac, invite } = await inviteable(tx, settings, input.gymId, input.entryId, input.at);
-  if (invite !== null && repo.alreadyInvited(invite)) return { outcome: "already_invited", hmac };
+  const proved = input.proved === true;
+  if (invite !== null && repo.alreadyInvited(invite)) {
+    // Staff's invitation still waiting in line: it goes first now that they have paid and proved the address (Q7).
+    if (proved) await repo.proveQueued(tx, input.gymId, invite.id);
+    return { outcome: "already_invited", hmac };
+  }
   await mayEmail(tx, input.gymId, email, hmac);
-  const queued = await repo.queueFirst(tx, input.gymId, [{ hmac, email }], input.at);
+  const queued = await repo.queueFirst(tx, input.gymId, [{ hmac, email }], input.at, proved);
   if (queued !== 1) throw new Error("a one-person invite queued nothing under the gym's lock");
   await insertAudit(tx, {
     actorUserId: input.userId,

@@ -33,7 +33,8 @@ export async function welcomeFromWebsite(tx: TransactionSql, input: { gymId: str
   try {
     // A refusal rolls back only its own part, never the membership just given.
     // Queued, or already invited: either way they have an invitation.
-    await tx.savepoint(async (sp) => await inviteEntryInTx(sp, invites, { gymId: input.gymId, entryId: input.entryId, userId: null, at: input.at }));
+    // To the address the code proved: first in line, never behind an imported list's invitations (Kd, 2026-12-12).
+    await tx.savepoint(async (sp) => await inviteEntryInTx(sp, invites, { gymId: input.gymId, entryId: input.entryId, userId: null, at: input.at, proved: true }));
     return true;
   } catch (err) {
     if (err instanceof OrgsError) return false;

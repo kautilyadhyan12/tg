@@ -22,6 +22,8 @@ import { createMemoryRedis } from "../src/redis.js";
 import { loadConfig } from "../src/config.js";
 import { squareSettings } from "../src/modules/orgs/payments/settings.js";
 import { processSquareWork } from "../src/modules/orgs/payments/work.js";
+import { WEBSITE_JOIN_PER_ADDRESS } from "../src/modules/orgs/payments/websiteJoinRoutes.js";
+import { claimNextSend, type ClaimLimits } from "../src/modules/orgs/invites/repo.js";
 import { inviteSettings } from "../src/modules/orgs/invites/settings.js";
 import type { RobotCheck } from "../src/modules/orgs/gymPage/robotCheck.js";
 import { account, fakeSquare, type Account } from "./fakeSquareTerminal.js";
@@ -567,6 +569,105 @@ d("Pay online when joining from the website: given once, on the right record, on
     expect(benRecords.map((r) => r.full_name)).toEqual(["Ben Ross"]);
     expect((await paymentsOn(gym.id, benRecords[0]?.id ?? "")).map((p) => p.amount_minor)).toEqual([9000]);
     expect(await heldCount(gym.id)).toBe(2);
+  });
+
+  // Kd, 2026-12-12: "if many people scans the qr which people will do and is expected behaviour and if they can not join ?"
+  // A gym's wi-fi is ONE internet address: 200 people joining in an hour (ROADMAP Stage 4 item 10) are all served.
+  it("200 people joining in an hour on the gym's own wi-fi, one internet address, are all served; past that the address waits", async () => {
+    clock = new Date();
+    const gym = await makeGym("Web Join Wifi", account(`WJWI${uniq().slice(-6)}`));
+    const pack = await addType(gym, { name: "10-class pack" });
+    await showOnPage(gym, [pack]);
+    const wifi = `10.59.${String(1 + (Date.now() % 200))}.7`;
+    const from = (method: "GET" | "POST", path: string, payload?: unknown) =>
+      api().inject({
+        method,
+        url: path,
+        remoteAddress: wifi,
+        ...(payload === undefined ? {} : { headers: { "content-type": "application/json" }, payload: JSON.stringify(payload) }),
+      });
+    // The 199 before her, each at their most (3 prices, 2 presses of Pay, 45 questions once back), counted straight into
+    // the address's own counts, as a real hour of them would.
+    const most = { quote: 3, pay: 2, check: 45 } as const;
+    for (const [name, n] of Object.entries(most)) {
+      for (let i = 0; i < 199 * n; i++) await redis.incrWithTtl(`rl:website_join_${name}:ip:${wifi}`, 3600);
+    }
+    // The 200th, at that same address, at her most too.
+    const cara = { name: "Cara Diaz", email: visitor() };
+    for (let i = 0; i < most.quote; i++) expect((await from("POST", `${joinUrl(gym.slug)}/quote`, { typeId: pack, name: cara.name })).statusCode).toBe(200);
+    expect((await from("POST", `${joinUrl(gym.slug)}/code`, { email: cara.email })).statusCode).toBe(200);
+    const q = await quote(gym, pack, cara.name);
+    const body = {
+      requestKey: randomUUID(),
+      typeId: pack,
+      amountMinor: q.line.firstPayment.amountMinor,
+      factsKey: q.line.factsKey,
+      name: cara.name,
+      email: cara.email,
+      phone: null,
+      code: codes.get(cara.email) ?? "",
+      adult: true,
+      agreement: null,
+    };
+    const opened = await from("POST", `${joinUrl(gym.slug)}/payments`, body);
+    expect(opened.statusCode, opened.body).toBe(200);
+    expect((await from("POST", `${joinUrl(gym.slug)}/payments`, body)).statusCode).toBe(200);
+    const id = websiteJoinPaymentResponseSchema.parse(JSON.parse(opened.body)).payment.id;
+    for (let i = 0; i < most.check - 1; i++) expect((await from("GET", `${joinUrl(gym.slug)}/payments/${id}`)).statusCode).toBe(200);
+    expect(square.payLink(linkOf(id)?.id ?? "")).toBe(true);
+    const back = await from("GET", `${joinUrl(gym.slug)}/payments/${id}`);
+    expect(back.statusCode).toBe(200);
+    expect(websiteJoinPaymentResponseSchema.parse(JSON.parse(back.body)).payment.state).toBe("paid");
+    // The walls are still there: an address that has used its whole hour waits, with the time to wait.
+    for (const name of ["quote", "pay"] as const) {
+      const used = (await redis.incrWithTtl(`rl:website_join_${name}:ip:${wifi}`, 3600)) ?? 0;
+      for (let i = used; i < WEBSITE_JOIN_PER_ADDRESS[name]; i++) await redis.incrWithTtl(`rl:website_join_${name}:ip:${wifi}`, 3600);
+    }
+    expect((await from("POST", `${joinUrl(gym.slug)}/quote`, { typeId: pack, name: cara.name })).statusCode).toBe(429);
+    expect((await from("POST", `${joinUrl(gym.slug)}/payments`, { ...body, requestKey: randomUUID() })).statusCode).toBe(429);
+  });
+
+  // Kd, 2026-12-12, the same question: the day's limits are for an imported list's addresses. Somebody who has just paid, at
+  // an address a code proved, is never kept behind them, nor behind a new business's first-batch wait.
+  it("the invitation of somebody who paid goes first: past the day's limits and the list's invitations waiting; never while sending is stopped", async () => {
+    clock = new Date();
+    const gym = await makeGym("Web Join Line", account(`WJLN${uniq().slice(-6)}`));
+    const pack = await addType(gym, { name: "10-class pack" });
+    await showOnPage(gym, [pack]);
+    // Staff invited their imported list: three people waiting in line before anybody pays.
+    const listed: { name: string; email: string }[] = [];
+    for (let i = 0; i < 3; i++) {
+      const person = { name: `Listed Person${String(i)}`, email: visitor() };
+      const entryId = await addRecord(gym, person.name, person.email);
+      const invited = await send("POST", `/v1/orgs/${gym.id}/member-list/entries/${entryId}/invite`, gym.owner.cookies, {});
+      expect(invited.statusCode, invited.body).toBe(200);
+      listed.push(person);
+    }
+    // The first of them pays online too (her staff invitation moves up); then Ava, who is new.
+    const first = listed[0] ?? { name: "", email: "" };
+    const ava = { name: "Ava Moss", email: visitor() };
+    for (const who of [first, ava]) {
+      const open = parsed(await pay(gym, await quote(gym, pack, who.name), { ...who, code: await askCode(gym, who.email) }));
+      expect(square.payLink(linkOf(open.payment.id)?.id ?? "")).toBe(true);
+      expect((await status(gym, open.payment.id)).payment).toMatchObject({ state: "paid", invited: true });
+    }
+    // Every limit used up: the whole app's day, the business's day, and on a trial.
+    const used: ClaimLimits = { now: new Date(Date.now() + 1000), leaseMs: 60_000, platformPerDay: 0, gymPerDay: 0, trialGymPerDay: 0, gymIds: [gym.id] };
+    const claim = async () => {
+      const got = await claimNextSend(sql, { ...used, now: new Date(Date.now() + 1000) });
+      return got === null || got === "capped" ? got : got.email;
+    };
+    // While the business's sending is stopped (bounces or a complaint), not even theirs.
+    await sql`UPDATE gyms SET invites_stopped_at = now(), invites_stopped_reason = 'complaint' WHERE id = ${gym.id}`;
+    expect(await claim()).toBe("capped");
+    await sql`UPDATE gyms SET invites_stopped_at = NULL, invites_stopped_reason = NULL WHERE id = ${gym.id}`;
+    // The two who paid, then nobody: the list's two still wait for the limits.
+    expect(new Set([await claim(), await claim()])).toEqual(new Set([first.email, ava.email]));
+    expect(await claim()).toBe("capped");
+    const [line] = await sql<{ proved: number; waiting: number }[]>`
+      SELECT count(*) FILTER (WHERE proved)::int AS proved, count(*) FILTER (WHERE NOT proved AND state = 'queued')::int AS waiting
+      FROM gym_invite_sends WHERE gym_id = ${gym.id}`;
+    expect(line).toEqual({ proved: 2, waiting: 2 });
   });
 
   it("an enquiry with the same email and name is marked Joined once they pay", async () => {

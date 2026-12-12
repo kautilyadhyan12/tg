@@ -22,6 +22,11 @@ import type { PaymentsDeps } from "./service.js";
 import * as join from "./websiteJoin.js";
 
 const HOUR_MS = 60 * 60 * 1000;
+/** A whole gym on its own wi-fi is ONE internet address: 200 people joining in an hour (ROADMAP Stage 4 item 10) are all
+ *  served. Each opens Join and sends a code (a price each, and once more for a new code: 3), presses Pay (once more after
+ *  Square was out of reach: 2), and is asked about every 2 seconds for up to 90 once back (45). Pay needs a live code,
+ *  and the code door has its own walls, so its hour can be the code door's own 500. */
+export const WEBSITE_JOIN_PER_ADDRESS = { quote: 1000, pay: 500, check: 10_000 } as const;
 
 const slugParamsSchema = z.object({ slug: z.string().regex(/^[a-z0-9-]{1,100}$/) }).strict();
 const paymentParamsSchema = z.object({ slug: z.string().regex(/^[a-z0-9-]{1,100}$/), paymentId: z.uuid() }).strict();
@@ -49,9 +54,10 @@ export function registerWebsiteJoinRoutes(app: FastifyInstance, deps: WebsiteJoi
   };
   // By internet address alone: nobody is signed in. A household or a gym's wi-fi shares one, so each is far above what a
   // person joining does (a few looks, one press, a minute of asking how it went).
-  const quoteLimit = createDualRateLimit({ name: "website_join_quote", max: 300, ipMax: 300, windowMs: HOUR_MS, identifier: () => null, redis: deps.redis });
-  const payLimit = createDualRateLimit({ name: "website_join_pay", max: 60, ipMax: 60, windowMs: HOUR_MS, identifier: () => null, redis: deps.redis });
-  const checkLimit = createDualRateLimit({ name: "website_join_check", max: 1200, ipMax: 1200, windowMs: HOUR_MS, identifier: () => null, redis: deps.redis });
+  const per = WEBSITE_JOIN_PER_ADDRESS;
+  const quoteLimit = createDualRateLimit({ name: "website_join_quote", max: per.quote, ipMax: per.quote, windowMs: HOUR_MS, identifier: () => null, redis: deps.redis });
+  const payLimit = createDualRateLimit({ name: "website_join_pay", max: per.pay, ipMax: per.pay, windowMs: HOUR_MS, identifier: () => null, redis: deps.redis });
+  const checkLimit = createDualRateLimit({ name: "website_join_check", max: per.check, ipMax: per.check, windowMs: HOUR_MS, identifier: () => null, redis: deps.redis });
   const door = createCodeDoor({ config: deps.config, redis: deps.redis, robotCheck: deps.robotCheck });
   const gate = (limit: typeof quoteLimit, req: FastifyRequest, reply: FastifyReply) => async (): Promise<boolean> => {
     await limit(req, reply);
