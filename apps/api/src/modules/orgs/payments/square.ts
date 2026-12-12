@@ -202,6 +202,9 @@ export interface NewPaymentLink {
   note: string;
   cashApp: boolean;
   redirectUrl: string | null;
+  /** Filled in on Square's page, so its receipt reaches the person: the email a code proved on a business's website (Q7).
+   *  Null leaves the page's email box empty, as it is for a member paying in the app. */
+  buyerEmail: string | null;
 }
 
 /** `deadline`: at most five minutes, Square's own limit. `reason` as a card refund's. */
@@ -752,6 +755,10 @@ export function createSquareApi(opts: {
           ...(l.redirectUrl === null ? {} : { redirect_url: l.redirectUrl }),
         },
         payment_note: l.note,
+        // "A checkout page always includes a CONTACT section showing empty UI fields for the buyer to provide an email address
+        // and phone number. You can prepopulate these fields" (Optional Checkout Configurations), and Square "Sends a Square
+        // receipt to the email address that the buyer provided during checkout." The person may still change it there.
+        ...(l.buyerEmail === null ? {} : { pre_populated_data: { buyer_email: l.buyerEmail } }),
       });
       if (result.kind !== "ok") return result;
       const link = result.value.payment_link;

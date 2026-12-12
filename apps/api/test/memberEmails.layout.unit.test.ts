@@ -21,6 +21,7 @@ import {
   membershipKeptEmail,
   renewalReminderEmail,
   staffInviteFrom,
+  websiteJoinWelcomeEmail,
 } from "../src/email/templates.js";
 
 const CONTACT = "If you have any questions, you can call +1 312 555 0199 or email desk@ironhouse.test.";
@@ -58,6 +59,26 @@ const CASES: Record<string, Case> = {
       "Iron House has you on its member list and asked us to invite you. We won't send you another unless you ask Iron House for one.",
     ],
     links: [INVITE_LINKS.joinLink, INVITE_LINKS.notMeLink, INVITE_LINKS.unsubscribeLink],
+    sentBy: "Sent by KWAZO on behalf of Iron House, 12 High Street, Leeds LS1 1AA.",
+  },
+  welcome: {
+    mail: websiteJoinWelcomeEmail({
+      to: "maya@example.test",
+      gymName: "Iron House",
+      gymCity: "Leeds",
+      postalAddress: "12 High Street, Leeds LS1 1AA",
+      joinLink: INVITE_LINKS.joinLink,
+      unsubscribeLink: INVITE_LINKS.unsubscribeLink,
+    }),
+    subject: "Welcome to Iron House — get the app",
+    // Q7 (Kd, 2026-12-12): somebody who has just joined on the website and paid is welcomed, and told where the receipt is.
+    lines: [
+      "Thanks for joining Iron House in Leeds. KWAZO is the app its members use.",
+      "To see your membership in the app, sign in with this email address, maya@example.test.",
+      "Your payment receipt comes from Square in a separate email.",
+      "you joined Iron House on its website. We won't send you another unless you ask Iron House for one.",
+    ],
+    links: [INVITE_LINKS.joinLink, INVITE_LINKS.unsubscribeLink],
     sentBy: "Sent by KWAZO on behalf of Iron House, 12 High Street, Leeds LS1 1AA.",
   },
   lead1: {
@@ -293,6 +314,7 @@ CASES.cardRequest = {
 /** Each email's whole reason, so two emails' reasons can never be swapped unseen. */
 const WHY: Record<string, string> = {
   invite: "You're receiving this because Iron House has you on its member list and asked us to invite you. We won't send you another unless you ask Iron House for one.",
+  welcome: "You're receiving this because you joined Iron House on its website. We won't send you another unless you ask Iron House for one.",
   lead1: "You're receiving this because you asked Iron House about joining and said they could email you.",
   lead2: "You're receiving this because you asked Iron House about joining and said they could email you.",
   lead3: "You're receiving this because you asked Iron House about joining and said they could email you.",

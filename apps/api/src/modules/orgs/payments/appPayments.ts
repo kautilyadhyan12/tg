@@ -383,6 +383,7 @@ export async function startAppPayment(deps: PaymentsDeps, userId: string, gymId:
     note: before.line.kind === "fee" ? MEMBER_FEE_WORDS[before.line.fee] : APP_PAYMENT.note,
     cashApp: false,
     redirectUrl: null,
+    buyerEmail: null,
   });
   if (made.kind === "unavailable") throw squareDown();
   if (made.kind === "refused") {

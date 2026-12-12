@@ -23,7 +23,8 @@ import { loadConfig } from "../src/config.js";
 import { squareSettings } from "../src/modules/orgs/payments/settings.js";
 import { processSquareWork } from "../src/modules/orgs/payments/work.js";
 import { WEBSITE_JOIN_PER_ADDRESS } from "../src/modules/orgs/payments/websiteJoinRoutes.js";
-import { claimNextSend, type ClaimLimits } from "../src/modules/orgs/invites/repo.js";
+import { sendDueInvites } from "../src/modules/orgs/invites/sender.js";
+import type { InviteEmail } from "../src/email/resend.js";
 import { inviteSettings } from "../src/modules/orgs/invites/settings.js";
 import type { RobotCheck } from "../src/modules/orgs/gymPage/robotCheck.js";
 import { account, fakeSquare, type Account } from "./fakeSquareTerminal.js";
@@ -326,8 +327,10 @@ d("Pay online when joining from the website: given once, on the right record, on
     expect(open.payment).toMatchObject({ state: "open", name: "10-class pack", gymName: gymA.name, invited: false });
     const page = linkOf(open.payment.id);
     expect(page?.amount).toBe(9000);
-    const sent = JSON.parse(page?.body ?? "{}") as { cashApp: boolean; redirectUrl: string; note: string; name: string };
+    const sent = JSON.parse(page?.body ?? "{}") as { cashApp: boolean; redirectUrl: string; note: string; name: string; buyerEmail: string | null };
     expect(sent.cashApp).toBe(true);
+    // Her proved email is filled in on Square's page, so Square's receipt reaches her.
+    expect(sent.buyerEmail).toBe(vera.email);
     expect(sent.redirectUrl).toBe(`http://localhost:5173/gyms/${gymA.slug}?paid=${open.payment.id}`);
     expect(`${sent.note} ${sent.name}`).not.toContain("Vera");
     expect(await recordsWith(gymA.id, vera.email)).toEqual([]);
@@ -373,6 +376,8 @@ d("Pay online when joining from the website: given once, on the right record, on
     expect((await status(gymA, nedOpen.payment.id)).payment.state).toBe("closed");
     expect(await recordsWith(gymA.id, ned.email)).toEqual([]);
     expect(await heldCount(gymA.id)).toBe(1);
+    // And no welcome: the invitation to the app is still only Vera's.
+    expect(await invitesTo(gymA.id)).toBe(1);
 
     // Square took another amount than the page's: nothing is given, the business checks it, and the person is on its list so
     // the line telling staff is on their page.
@@ -651,19 +656,42 @@ d("Pay online when joining from the website: given once, on the right record, on
       expect(square.payLink(linkOf(open.payment.id)?.id ?? "")).toBe(true);
       expect((await status(gym, open.payment.id)).payment).toMatchObject({ state: "paid", invited: true });
     }
-    // Every limit used up: the whole app's day, the business's day, and on a trial.
-    const used: ClaimLimits = { now: new Date(Date.now() + 1000), leaseMs: 60_000, platformPerDay: 0, gymPerDay: 0, trialGymPerDay: 0, gymIds: [gym.id] };
-    const claim = async () => {
-      const got = await claimNextSend(sql, { ...used, now: new Date(Date.now() + 1000) });
-      return got === null || got === "capped" ? got : got.email;
-    };
+    // Sent as the worker sends them, with every limit used up: the whole app's day, the business's day, and on a trial.
+    const invites = inviteSettings(config());
+    const sender = invites?.sender ?? null;
+    if (invites === null || sender === null) throw new Error("sending is off in the test config");
+    const outbox: InviteEmail[] = [];
+    const sendNow = async () =>
+      await sendDueInvites({
+        sql,
+        log: quiet,
+        settings: { ...invites, perDay: 0 },
+        sender,
+        transport: {
+          send: (message) => {
+            outbox.push(message);
+            return Promise.resolve({ kind: "sent", id: `msg_${String(outbox.length)}` });
+          },
+        },
+        mailDomain: () => Promise.resolve("accepts"),
+        now: () => new Date(Date.now() + 1000),
+        sleep: () => Promise.resolve(),
+        limits: { gymPerDay: 0, trialGymPerDay: 0 },
+        gymIds: [gym.id],
+      });
     // While the business's sending is stopped (bounces or a complaint), not even theirs.
     await sql`UPDATE gyms SET invites_stopped_at = now(), invites_stopped_reason = 'complaint' WHERE id = ${gym.id}`;
-    expect(await claim()).toBe("capped");
+    expect((await sendNow()).sent).toBe(0);
     await sql`UPDATE gyms SET invites_stopped_at = NULL, invites_stopped_reason = NULL WHERE id = ${gym.id}`;
     // The two who paid, then nobody: the list's two still wait for the limits.
-    expect(new Set([await claim(), await claim()])).toEqual(new Set([first.email, ava.email]));
-    expect(await claim()).toBe("capped");
+    expect(await sendNow()).toMatchObject({ sent: 2, capped: true });
+    expect(outbox.map((m) => m.to).sort()).toEqual([first.email, ava.email].sort());
+    // Each reads as a welcome to somebody who has just joined, never as an imported list's invitation.
+    for (const message of outbox) {
+      expect(message.subject).toMatch(/^Welcome to .+ — get the app$/);
+      expect(message.text).toContain("Your payment receipt comes from Square in a separate email.");
+      expect(message.text).not.toContain("member list");
+    }
     const [line] = await sql<{ proved: number; waiting: number }[]>`
       SELECT count(*) FILTER (WHERE proved)::int AS proved, count(*) FILTER (WHERE NOT proved AND state = 'queued')::int AS waiting
       FROM gym_invite_sends WHERE gym_id = ${gym.id}`;

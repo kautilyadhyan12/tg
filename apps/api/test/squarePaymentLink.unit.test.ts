@@ -36,6 +36,7 @@ const LINK: NewPaymentLink = {
   note: "Membership payment",
   cashApp: false,
   redirectUrl: null,
+  buyerEmail: null,
 };
 
 describe("createPaymentLink", () => {
@@ -65,5 +66,12 @@ describe("createPaymentLink", () => {
     const back = "https://kwazo.fyi/iron-house?paid=00000000-0000-4000-8000-000000000001";
     await api().createPaymentLink(TOKEN, { ...LINK, redirectUrl: back });
     expect(bodyOf().checkout_options).toMatchObject({ redirect_url: back });
+  });
+
+  it("fills in the email the buyer proved, so Square's receipt reaches them; leaves the box empty where none is given", async () => {
+    await api().createPaymentLink(TOKEN, LINK);
+    expect(bodyOf()).not.toHaveProperty("pre_populated_data");
+    await api().createPaymentLink(TOKEN, { ...LINK, buyerEmail: "ava.lund@gmail.com" });
+    expect(bodyOf().pre_populated_data).toEqual({ buyer_email: "ava.lund@gmail.com" });
   });
 });

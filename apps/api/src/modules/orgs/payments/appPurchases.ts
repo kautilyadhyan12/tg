@@ -246,6 +246,7 @@ export async function startPurchase(
     note: NOTE,
     cashApp: false,
     redirectUrl: null,
+    buyerEmail: null,
   });
   if (made.kind === "unavailable") throw squareDown();
   if (made.kind === "refused") {

@@ -173,6 +173,39 @@ export function memberInviteEmail(words: {
   });
 }
 
+/** The invitation to the app for somebody who has just joined on the business's website and paid (Q7; Kd, 2026-12-12): a
+ *  welcome. The address is their own, proved with a code, so it has no "Not a member?" line. */
+export function websiteJoinWelcomeEmail(words: {
+  to: string;
+  gymName: string;
+  gymCity: string | null;
+  postalAddress: string;
+  joinLink: string;
+  unsubscribeLink: string;
+}): EmailMessage {
+  const gym = words.gymName;
+  const where = words.gymCity === null || words.gymCity === "" ? gym : `${gym} in ${words.gymCity}`;
+  const lead = `Thanks for joining ${where}. ${BRAND} is the app its members use.`;
+  return memberEmail({
+    to: words.to,
+    subject: `Welcome to ${gym} — get the app`,
+    gymName: gym,
+    preheader: lead,
+    heading: `Welcome to ${gym}`,
+    greeting: null,
+    body: [
+      paragraph(lead),
+      paragraph(`To see your membership in the app, sign in with this email address, ${words.to}.`),
+      { kind: "button", label: "Get started", href: words.joinLink, showLink: true },
+      paragraph("Your payment receipt comes from Square in a separate email."),
+    ],
+    contact: null,
+    why: `You're receiving this because you joined ${gym} on its website. We won't send you another unless you ask ${gym} for one.`,
+    postalAddress: words.postalAddress,
+    unsubscribeHref: words.unsubscribeLink,
+  });
+}
+
 /** A gym's invitation to help run it (Part 3 §10.3; ROADMAP 4a-i). Fixed words; the
  *  inviter's name, the gym's name and the role arrive already cleaned (`cleanGymText`),
  *  and the one link is to our own sign-in page. It carries no token: accepting needs a

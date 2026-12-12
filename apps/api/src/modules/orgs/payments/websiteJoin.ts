@@ -299,6 +299,8 @@ export async function payWebsiteJoin(
     note: NOTE,
     cashApp: cashAppFor(ready.row),
     redirectUrl: `${deps.pageAddress(slug)}?paid=${id}`,
+    // The address the code has just proved: Square's receipt goes there, never to one typed again on Square's page.
+    buyerEmail: body.email,
   });
   if (made.kind === "unavailable") throw squareDown();
   if (made.kind === "refused") {

@@ -545,6 +545,8 @@ export interface ClaimedSend {
   attempts: number;
   maybeSentAt: Date | null;
   createdAt: Date;
+  /** Somebody who has just paid on the business's website (Q7): their email is a welcome. */
+  proved: boolean;
 }
 
 interface ClaimedRow {
@@ -556,6 +558,7 @@ interface ClaimedRow {
   attempts: number;
   maybe_sent_at: Date | null;
   created_at: Date;
+  proved: boolean;
 }
 
 const toClaimed = (row: ClaimedRow): ClaimedSend => {
@@ -569,6 +572,7 @@ const toClaimed = (row: ClaimedRow): ClaimedSend => {
     attempts: row.attempts,
     maybeSentAt: row.maybe_sent_at,
     createdAt: row.created_at,
+    proved: row.proved,
   };
 };
 
@@ -673,7 +677,7 @@ export async function claimNextSend(sql: Sql, limits: ClaimLimits): Promise<Clai
       SET state = 'sending', lease_until = ${leaseUntil}, attempts = u.attempts + 1
       FROM next
       WHERE u.id = next.id
-      RETURNING u.id, u.gym_id, u.invite_id, u.kind, u.email::text AS email, u.attempts, u.maybe_sent_at, u.created_at`;
+      RETURNING u.id, u.gym_id, u.invite_id, u.kind, u.email::text AS email, u.attempts, u.maybe_sent_at, u.created_at, u.proved`;
     const retry = again[0];
     if (retry !== undefined) return toClaimed(retry);
     // Somebody who has just paid on the business's website, at an address a code proved (Q7): next, before the day's
@@ -695,7 +699,7 @@ export async function claimNextSend(sql: Sql, limits: ClaimLimits): Promise<Clai
       SET state = 'sending', lease_until = ${leaseUntil}, attempts = u.attempts + 1
       FROM next
       WHERE u.id = next.id
-      RETURNING u.id, u.gym_id, u.invite_id, u.kind, u.email::text AS email, u.attempts, u.maybe_sent_at, u.created_at`;
+      RETURNING u.id, u.gym_id, u.invite_id, u.kind, u.email::text AS email, u.attempts, u.maybe_sent_at, u.created_at, u.proved`;
     const first = proved[0];
     if (first !== undefined) return toClaimed(first);
     if ((await emailsUsedToday(tx, limits.now)) >= limits.platformPerDay) return "capped";
@@ -735,7 +739,7 @@ export async function claimNextSend(sql: Sql, limits: ClaimLimits): Promise<Clai
       SET state = 'sending', lease_until = ${leaseUntil}, attempts = u.attempts + 1
       FROM next
       WHERE u.id = next.id
-      RETURNING u.id, u.gym_id, u.invite_id, u.kind, u.email::text AS email, u.attempts, u.maybe_sent_at, u.created_at`;
+      RETURNING u.id, u.gym_id, u.invite_id, u.kind, u.email::text AS email, u.attempts, u.maybe_sent_at, u.created_at, u.proved`;
     const row = rows[0];
     return row === undefined ? null : toClaimed(row);
   });
