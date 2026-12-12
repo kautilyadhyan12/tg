@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { MovementFrame } from "@app/shared/movement";
 import { bodySize } from "../src/index.js";
 import { readKept, videoOf } from "../scripts/bodyCheck.js";
+import { countedTimes, proofVideos, readMovement } from "../scripts/movementCheck.js";
 import { MOVEMENT_VIDEOS } from "../scripts/movementVideos.js";
 import {
   FLOOR_LEAN,
@@ -166,6 +167,20 @@ describe("each replay changes only what it says", () => {
     for (const r of REPLAYS) {
       const same = JSON.stringify(r.edit(FRAMES, 7, [])) === JSON.stringify(r.edit(FRAMES, 7, reps));
       expect([r.name, same]).toEqual([r.name, r.byReps !== true]);
+    }
+  });
+
+  it("the same on two real squat sets with the reps the squat counts on them, as the tables hand them over (54x, round one)", () => {
+    const squat = readMovement("squat");
+    const sets = proofVideos(MOVEMENT_VIDEOS.filter((e) => e.movement === "squat" && (e.reps ?? 0) >= 3 && e.open === undefined && e.cut === undefined).slice(0, 2));
+    expect(sets.length).toBe(2);
+    for (const v of sets) {
+      const counted = countedTimes(squat, v.video);
+      expect([v.video.label, counted.length >= 3]).toEqual([v.video.label, true]);
+      for (const r of REPLAYS) {
+        const same = JSON.stringify(r.edit(v.video.frames, 7, [])) === JSON.stringify(r.edit(v.video.frames, 7, counted));
+        expect([v.video.label, r.name, same]).toEqual([v.video.label, r.name, r.byReps !== true]);
+      }
     }
   });
 

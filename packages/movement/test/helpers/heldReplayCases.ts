@@ -168,5 +168,13 @@ export const HELD_CASES: readonly HeldCase[] = [
   { name: "sots-press", videos: 2 },
 ];
 
+/** The squat on every other movement's video (helpers/replayProofs.ts): the rows written on them, "<replay>: <label>".
+ *  54l's review (H1): a sumo deadlift filmed facing the phone, its hips low, moves as a sumo squat holding a weight between the
+ *  legs does, and with pictures dropped unevenly the squat counts its first pull; written on the video until such a squat is
+ *  filmed (54). None other since 54b: Kd's second squat jack, done 1.5 or 2 times as slowly, was counted two and one squats
+ *  until the squat's "feet stay in line" read its feet jumping out. His sit-and-stand on a chair (usual_v08), open under every
+ *  replay since 52d-i, is out of this table: onePerson.test.ts. */
+export const SQUAT_OTHERS_OPEN: readonly string[] = ["uneven: deadlift_sumo_3 1-8.1 s"];
+
 /** Floor work (ROADMAP 52c-ii), the same replays: helpers/floorWorkReplays.ts says what each must hold. */
 export const FLOOR_CASES: readonly string[] = ["sit-up", "hip-thrust"];

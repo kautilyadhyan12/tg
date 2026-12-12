@@ -43,8 +43,8 @@ export const PROOF_FILES = [
 /** GitHub runs the proof on eleven machines at once (.github/workflows/ci.yml, PROOF_PART), where a part past 25 minutes is
  *  red. Since 54x the replay tables are worked out video by video, each replayed video read once and every movement counted
  *  on that reading (test/helpers/replayProofs.ts): seven files, each one group of videos, on three machines. Until then
- *  every movement had a table of its own, each reading every video again, on a machine of its own: 22 machines and about
- *  240 of the proof's 280 machine minutes a run (2026-12-12). A new movement's videos join the "rest" group by themselves;
+ *  every movement had a table of its own, each reading every video again, on a machine of its own: 20 of the proof's 26
+ *  machines and 226 of its 280 machine minutes a run (2026-12-12). A new movement's videos join the "rest" group by themselves;
  *  its references join one of the "references" parts. "rest" is whatever the named parts leave, and a part named here has
  *  to be in ci.yml's matrix, or the proof refuses to start (vitest.proof.config.ts). */
 export const PROOF_PARTS: Record<string, string[]> = {

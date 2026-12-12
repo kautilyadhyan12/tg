@@ -443,8 +443,9 @@ function otherRepsOf(movement: Movement, all: readonly ProofVideo[]): readonly R
 }
 
 /** `otherRepsOf` for several movements at once (54x): each video's body is read once and every movement given reads its
- *  reps off that one reading, where one movement after another read every video again for itself. */
-function otherRepsOfEach(movements: readonly Movement[], all: readonly ProofVideo[]): readonly (readonly Readings[])[] {
+ *  reps off that one reading, where one movement after another read every video again for itself. Given one movement it is
+ *  `otherRepsOf` as it always was; replayTables.test.ts holds the two the same. */
+export function otherRepsOfEach(movements: readonly Movement[], all: readonly ProofVideo[]): readonly (readonly Readings[])[] {
   // Kept by the movement and by which videos were given (each read of the proof list is a new list of the same videos).
   const key = all.map((v) => v.video.label).join("|");
   const kept = (m: Movement): Map<string, readonly Readings[]> => {
@@ -735,6 +736,14 @@ export function proofList(): readonly ProofVideo[] {
  *  table worked out alone reads every video again for itself. Only a replay placed by the counted reps (`Replay.byReps`)
  *  is made again, for each different set of reps the movements counted; where none counted, once. */
 export function replayTables(tables: readonly TableOf[], videos: readonly ProofVideo[] = proofList(), replays: readonly Replay[] = REPLAYS): ReplayRow[][] {
+  // A table's own replays are some of those given, in their order: one not given would never be played, and its rows
+  // would be missing with nothing said.
+  for (const t of tables) {
+    const own = t.replays;
+    if (own !== undefined && (own.some((r) => !replays.includes(r)) || own.some((r, k) => k > 0 && replays.indexOf(r) < replays.indexOf(own[k - 1] ?? r)))) {
+      throw new Error(`replayTables: the replays of ${t.movement.name}'s table (${own.map((r) => r.name).join(", ")}) are not some of the replays given, in their order`);
+    }
+  }
   const every = proofList();
   const judgedBy = (t: TableOf, v: ProofVideo): ProofVideo | null => {
     if (t.on !== undefined && !t.on(v)) return null;

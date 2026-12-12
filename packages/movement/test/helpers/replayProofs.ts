@@ -12,7 +12,7 @@ import { saidOf, speaking } from "../../scripts/coachCheck.js";
 import { forMovement } from "../../scripts/movementVideos.js";
 import { REPLAYS } from "../../scripts/replays.js";
 import { floorWorkChecks } from "./floorWorkReplays.js";
-import { FLOOR_CASES, HELD_CASES } from "./heldReplayCases.js";
+import { FLOOR_CASES, HELD_CASES, SQUAT_OTHERS_OPEN } from "./heldReplayCases.js";
 import { heldReplayChecks, playedOf, type Played } from "./kindsReplays.js";
 import { GROUPS, groupOf } from "./videoGroups.js";
 
@@ -70,12 +70,8 @@ function squatOthersChecks(rows: readonly ReplayRow[], played: Played): void {
 
     it("the rows open today are listed here, each with the job that closes it, and say nothing", () => {
       const open = rows.filter(openRow);
-      // 54l's review (H1): a sumo deadlift filmed facing the phone, its hips low, moves as a sumo squat holding a weight between the legs
-      // does, and with pictures dropped unevenly the squat counts its first pull; written on the video until such a squat is filmed (54).
-      // None other since 54b: Kd's second squat jack, done 1.5 or 2 times as slowly, was counted two and one squats until the
-      // squat's "feet stay in line" read its feet jumping out. His sit-and-stand on a chair (usual_v08), open under every
-      // replay since 52d-i, is out of this table: onePerson.test.ts.
-      expect(open.map((r) => `${r.replay.name}: ${r.label}`)).toEqual(playedOf(["uneven: deadlift_sumo_3 1-8.1 s"], played));
+      // helpers/heldReplayCases.ts says why each is written.
+      expect(open.map((r) => `${r.replay.name}: ${r.label}`)).toEqual(playedOf(SQUAT_OTHERS_OPEN, played));
       for (const r of open) expect(r.count).toBeLessThanOrEqual(1);
       for (const r of open) expect(r.reps.filter((x) => x.verdict === "short" || x.verdict === "refused").length).toBe(0);
     });

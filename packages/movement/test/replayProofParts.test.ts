@@ -9,7 +9,7 @@ import { MOVEMENTS, proofVideos } from "../scripts/movementCheck.js";
 import { forMovement } from "../scripts/movementVideos.js";
 import { REPLAYS } from "../scripts/replays.js";
 import { PROOF_FILES } from "../vitest.config.js";
-import { FLOOR_CASES, HELD_CASES } from "./helpers/heldReplayCases.js";
+import { FLOOR_CASES, HELD_CASES, SQUAT_OTHERS_OPEN } from "./helpers/heldReplayCases.js";
 import { GROUPS, VIDEO_GROUPS, groupOf } from "./helpers/videoGroups.js";
 
 const VIDEOS = proofVideos();
@@ -74,6 +74,15 @@ describe("the worst thing: a video, a movement or a written row that no proof fi
     expect(own.size).toBeGreaterThanOrEqual(c.videos);
     if (c.untried !== undefined) expect(own.size).toBe(c.videos);
     expect(others.size).toBeGreaterThan(0);
+  });
+
+  it("every row written on another movement's video under the squat names a replay that must hold and a video the squat judges", () => {
+    const others = new Set(judgedUnder("squat").filter((v) => v.entry.movement !== "squat").map((v) => v.video.label));
+    expect(new Set(SQUAT_OTHERS_OPEN).size).toBe(SQUAT_OTHERS_OPEN.length);
+    for (const row of SQUAT_OTHERS_OPEN) {
+      const at = row.indexOf(": ");
+      expect([row, HELD.includes(row.slice(0, at)), others.has(row.slice(at + 2))]).toEqual([row, true, true]);
+    }
   });
 
   it("as many other movements' videos under the squat, floor work and the weight-plate lunge as their own files asked for", () => {

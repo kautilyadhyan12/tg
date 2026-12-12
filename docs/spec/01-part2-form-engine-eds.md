@@ -4202,7 +4202,7 @@ split and the lunge and the squat jack each counted his first squat.
 
 **As built, each replayed video read once (54x, 2026-12-12; `rulings/2026-12-12-54x.md`).** Until now every movement had a
 replay table of its own, in a proof file and on a GitHub machine of its own, and each made and read every replayed video
-for itself: 22 of the proof's 27 machines, about 240 of its 280 machine minutes a run (`master`'s run of 2026-12-12), growing
+for itself: 20 of the proof's 26 machines, 226 of its 280 machine minutes a run (`master`'s run of 2026-12-12), growing
 with the videos times the movements. Measured that day on the laptop: reading a replayed video's body (the lock, the
 possible-body check, the steady points, the measures) takes 145 ms and a movement's own counting on that reading 8 to 12,
 so the reading is 95 in 100 of a row's time, and it is the same whatever the movement. **`replayTables`**
@@ -4227,17 +4227,21 @@ every movement that counts reps with its table, every written row naming a held 
 and as many other movements' videos under each table as its own file asked for. The squat's table on its own videos
 (`movementReplays.test.ts`), the holds' and the floor view's are as they were. **The worst thing first**
 (`test/replayTables.test.ts`): every row worked out together is the very row worked out alone, as each table was until now
-(the old function kept there line for line), none missing, in the same order: a movement whose two people set its numbers,
+(the old function kept there line for line, its numbers with a person left out set for it alone, never taken from what
+the tables kept), none missing, in the same order: a movement whose two people set its numbers,
 one set from the squat's people too, the squat's file on other movements, the plate lunge's under all 18 replays; and
-`replays.test.ts` holds that only the two passers-by make other pictures for other reps. **The numbers:** a movement's
+the other movements' reps read for several movements off one reading are those read for one alone; a table whose own
+replays are not some of those given, in their order, is refused; and `replays.test.ts` holds that only the two passers-by
+make other pictures for other reps, on a drawn set of reps and on two real squat sets with the reps the squat counts. **The numbers:** a movement's
 numbers with each person left out are set once, in the file that plays its own videos; the other movements' reps they are
 kept clear of are read for all of a file's movements off one reading of each video; the proof list is read once a run
 (read afresh it is 14 s and 0.9 GB, which every `replayTable` call paid), and what a movement's numbers were set from (5 MB
 for each video as each replay, measured) is let go once they are set: several movements' at once ran past a run's 4 GB.
 **Measured on the laptop, from zero** (nothing kept): the seven files take 196, 182, 226, 269, 232, 190 and 184 s, 24.7
-minutes in all, 2,784 checks. **GitHub** runs the proof on eleven machines where there were 27
+minutes in all, 2,784 checks. **GitHub** runs the proof on eleven machines where there were 26
 (`packages/movement/vitest.config.ts`): three for the replay files, four for the exercises' references, and "person",
-"camera", "holds-floor" and "rest" as before.
+"camera", "holds-floor" and "rest" as before: on the job's own pull request the proof took 100 machine minutes where it
+took 280, the three replay machines 17, and the whole run 18 minutes from its first part to its last where it took 42.
 
 ### 12.6 The coach's voice (added to §11.8)
 
@@ -4373,7 +4377,7 @@ that movements that look alike are measured in one folder, one after the other:
   `master` before the clean (fifth in folder 1), and the good morning (first in folder 1) before the bent-over row (fifth in
   folder 2).
 - What keeps one folder's movement from counting the other's exercise is what keeps any movement from it: every
-  movement is counted on every kept video under every replay (§12.5), and `master` takes a branch only when it holds the newest
+  movement is counted on every kept video it judges, under every replay that must hold (§12.5), and `master` takes a branch only when it holds the newest
   `master` and that proof is green. So the folder that merges second finds a clash, and mends it, in whichever movement
   the mend belongs, and says so in its handoff.
 - A mend that changes a movement's numbers or the engine after the job's review goes back to that same reviewer

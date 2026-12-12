@@ -6,14 +6,25 @@
 // weight-plate lunge's under every replay, held or shown. One of the proof files (vitest.config.ts).
 import { describe, expect, it } from "vitest";
 import type { ExerciseCamera, Movement } from "@app/shared/movement";
-import { alsoOf, asRead, fit, proofList, readExercise, readMovement, replayed, replayTable, replayTables, withNumbers, type ProofVideo, type ReplayRow, type TableOf } from "../scripts/movementCheck.js";
+import { alsoOf, asRead, fitAfresh, otherRepsOfEach, proofList, readExercise, readMovement, replayed, replayTable, replayTables, withNumbers, type ProofVideo, type ReplayRow, type TableOf } from "../scripts/movementCheck.js";
 import { forMovement } from "../scripts/movementVideos.js";
 import { REPLAYS, type Replay } from "../scripts/replays.js";
 
 const VIDEOS = proofList();
 const HELD = REPLAYS.filter((r) => r.hold);
 
-/** `replayTable` as it was until 54x, line for line: one movement, every row made and read for itself (`replayed`). */
+/** A copy of a movement that nothing has been kept for: what is read for it is read now, for it alone. The numbers set for
+ *  several movements together are kept by the movement itself and by what they were set from, so the movement the tables
+ *  were given would be handed back the very numbers under test (round one, T1). */
+const copies = new Map<Movement, Movement>();
+function afresh(movement: Movement): Movement {
+  const known = copies.get(movement) ?? { ...movement };
+  copies.set(movement, known);
+  return known;
+}
+
+/** `replayTable` as it was until 54x, line for line: one movement, every row made and read for itself (`replayed`), its
+ *  numbers with a person left out set for it alone and never taken from what was set before (`fitAfresh`, on `afresh`). */
 function alone(movement: Movement, videos: readonly ProofVideo[], replays: readonly Replay[], exercise: ExerciseCamera | null = null): ReplayRow[] {
   const judged = asRead(videos, movement).filter((v) => v.entry.reps !== null && v.entry.open === undefined);
   // The run's one read of the proof list, where each table read it afresh (0.9 GB each): the same videos.
@@ -24,7 +35,7 @@ function alone(movement: Movement, videos: readonly ProofVideo[], replays: reado
   const foldOf = (person: string): Movement => {
     const known = folds.get(person);
     if (known !== undefined) return known;
-    const m = withNumbers(movement, fit(movement, setting.filter((v) => v.entry.person !== person), also, every));
+    const m = withNumbers(movement, fitAfresh(afresh(movement), setting.filter((v) => v.entry.person !== person), also, every));
     folds.set(person, m);
     return m;
   };
@@ -72,7 +83,22 @@ describe("the worst thing: every row worked out together is the row worked out a
     expect(all.filter((r) => r.reps.some((x) => x.reason !== null)).length).toBeGreaterThan(0);
   });
 
+  it("the other movements' reps a movement's numbers are kept clear of, read for several movements off one reading of each video, are those read for it alone", () => {
+    // What the tables above kept for the two movements, read together; then each read alone, as `otherRepsOf` always read them.
+    const both = otherRepsOfEach([SOTS, JACK], VIDEOS);
+    expect(both.map((reps) => reps.length > 0)).toEqual([true, true]);
+    expect(both[0]).toEqual(otherRepsOfEach([afresh(SOTS)], VIDEOS)[0]);
+    expect(both[1]).toEqual(otherRepsOfEach([afresh(JACK)], VIDEOS)[0]);
+    expect(both[0]).not.toEqual(both[1]);
+  });
+
   it("one table asked for by itself is the same table", () => {
     expect(replayTable(SOTS, videos, HELD).map(plain)).toEqual((together[0] ?? []).map(plain));
+  });
+
+  it("a table whose own replays are not some of those given, in their order, is refused, never played short", () => {
+    const shown = REPLAYS.filter((r) => !r.hold);
+    expect(() => replayTables([{ movement: SOTS, replays: shown }], videos, HELD)).toThrow(/not some of the replays given/);
+    expect(() => replayTables([{ movement: SOTS, replays: [...HELD].reverse() }], videos, HELD)).toThrow(/in their order/);
   });
 });
