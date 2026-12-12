@@ -5625,10 +5625,8 @@ two, Membership ending, Payment overdue) are 20b-ii, below, and the class remind
   sends Welcome, Birthday, Visit milestone and We miss you by itself. Those are not listed
   here.", with a button, **Automatic messages**, that opens this box, or "The owner can
   switch them on or off." for staff who cannot open it.
-- **The words** (`automaticMessage`, `packages/shared/src/gymMessages.ts`; since 28a, 2026-12-12, every automatic
-  message reads as 16.10's table words it, and the words quoted here and below are the earlier ones): "Happy birthday,
-  Maya! From everyone at {gym}." · "You've reached 50 visits at {gym}, Maya. Well done." ·
-  "We haven't seen you at {gym} for a while, Maya. We hope to see you soon."
+- **The words** (`automaticMessage`, `packages/shared/src/gymMessages.ts`): every automatic message reads as 16.10's
+  table words it (since 28a, 2026-12-12).
 - **A visit**, for a milestone, is a day the desk or staff checked the person in (the
   leaderboard's own methods): two check-ins in one day are one. A milestone is the newest
   ticked number reached by a visit of the last 7 days (`GYM_MESSAGE_MILESTONE_DAYS`) and
@@ -5721,18 +5719,9 @@ in this order: Welcome · Trial check-in · Trial ending · Membership ending ·
   down (a month with 30 days picked is told 15 days before; a week's pass with 7 picked,
   3 days before), and a pass of one or two days never. So no ending is said on the day a
   membership began.
-- **The words** (`automaticMessage`; made friendlier at Kd's click-through, RULINGS
-  2026-10-11): "Hi Maya, how's your trial at {gym} going? If you need anything, just let
-  us know." · "Hi Maya, your trial at {gym} ends on 14 October. If you'd like to keep
-  coming, we'd be happy to help you choose a membership." (softened at 20b-iii's click-through: the first words read as an order) · "Hi Maya, your membership at {gym} ends on 14 October.
-  We'd love to keep you with us. Just let us know if you'd like to renew." · "Hi Maya,
-  your payment to {gym} is overdue. Please get in touch so we can sort it out." Without
-  a first name each starts at "Your" or "How's". A class pack reads "your class pack at
-  {gym} can be used until 14 October. Just let us know if you'd like another one." (it
-  may run out of classes sooner), and a repeating membership staff set to stop reads only
-  "your membership at {gym} ends on 14 October." (somebody who asked to stop is not asked
-  to stay). A last day is written day then month, no year. The box shows **[its last
-  day]** where it goes.
+- **The words** (`automaticMessage`): 16.10's table, since 28a (2026-12-12). Somebody who asked to stop is told
+  the day and not asked to stay; a class pack says the last day it can be used (it may run out of classes sooner). A last
+  day is written day then month, no year. The box shows **[its last day]** where it goes.
 - **A gym that does not use this part** is told on the row, with a button to where it is
   set up (who can, for staff who cannot open it): no trial on the price list and nobody on
   one (the two trial rows; Memberships), an empty price list and nobody holding a

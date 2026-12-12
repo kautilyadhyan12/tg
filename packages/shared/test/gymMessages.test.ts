@@ -23,10 +23,11 @@ import {
   paidForName,
   gymMessageLength,
   GYM_MESSAGE_BODY_MAX,
+  GYM_COME_BACK_LINES,
 } from "../src/gymMessages.js";
 import { GYM_MESSAGE_OWN_LINE_MAX } from "../src/gymMessageSettings.js";
 import { reminderWhen } from "../src/gymClassReminders.js";
-import { createOrgRequestSchema } from "../src/orgs.js";
+import { GYM_NUDGE_PRESETS, createOrgRequestSchema } from "../src/orgs.js";
 import { createGymClassTypeRequestSchema } from "../src/classes.js";
 
 const TODAY = "2026-10-09";
@@ -460,6 +461,22 @@ describe("an overdue notice names fewer people only where three would not fit (2
     const fixed = `Hi ${reader}, this is a reminder that ${many ? "the payments" : "the payment"} to ${gym} for ${whom} ${many ? "are" : "is"} overdue. ${settle}`;
     expect(body).toBe(line === null ? fixed : `${fixed}\n${line}`);
     expect(gymMessageLength(body)).toBeLessThanOrEqual(GYM_MESSAGE_BODY_MAX);
+  });
+});
+
+describe("At risk's come-back lines (spec Part 3 §16.10; 28a)", () => {
+  it("are §16.10's four, one for each preset, each 60 characters at most, with no number in any", () => {
+    expect(GYM_COME_BACK_LINES).toEqual({
+      miss_you: "We miss you. Hope to see you soon.",
+      door_open: "The door is always open whenever you're ready.",
+      start_again: "It's never too late to start again. We're here to help.",
+      checking_in: "Just checking in. How are you doing?",
+    });
+    expect(Object.keys(GYM_COME_BACK_LINES)).toEqual([...GYM_NUDGE_PRESETS]);
+    for (const line of Object.values(GYM_COME_BACK_LINES)) {
+      expect(gymMessageLength(line), line).toBeLessThanOrEqual(60);
+      expect(line).not.toMatch(/[0-9]/);
+    }
   });
 });
 
