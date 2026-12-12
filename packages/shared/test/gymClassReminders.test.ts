@@ -274,15 +274,15 @@ describe("the reminder's words", () => {
     const say = (reminder: { what: "class" | "session"; title: string | null; when: string; online: boolean }, name: string | null, line: string | null = null) =>
       automaticMessage({ kind: "class_reminder", occasion: OCCASION, reminder }, " Northside ", name, line);
     const yoga = { what: "class" as const, title: "Yoga", when: "today at 6:00 PM", online: false };
-    expect(say(yoga, "Maya Rao")).toBe("Hi Maya, you're booked for Yoga today at 6:00 PM at Northside. See you there.");
-    expect(say(yoga, null)).toBe("You're booked for Yoga today at 6:00 PM at Northside. See you there.");
-    expect(say(yoga, "maya@gmail.com")).toBe("You're booked for Yoga today at 6:00 PM at Northside. See you there.");
-    expect(say(yoga, "Maya", "Bring a mat.")).toBe("Hi Maya, you're booked for Yoga today at 6:00 PM at Northside. See you there.\nBring a mat.");
-    expect(say({ ...yoga, online: true }, "Maya")).toBe("Hi Maya, you're booked for Yoga today at 6:00 PM with Northside. It's an online class.");
+    expect(say(yoga, "Maya Rao")).toBe("Hi Maya, a reminder that you're booked for Yoga today at 6:00 PM at Northside. See you there.");
+    expect(say(yoga, null)).toBe("A reminder that you're booked for Yoga today at 6:00 PM at Northside. See you there.");
+    expect(say(yoga, "maya@gmail.com")).toBe("A reminder that you're booked for Yoga today at 6:00 PM at Northside. See you there.");
+    expect(say(yoga, "Maya", "Bring a mat.")).toBe("Hi Maya, a reminder that you're booked for Yoga today at 6:00 PM at Northside. See you there.\nBring a mat.");
+    expect(say({ ...yoga, online: true }, "Maya")).toBe("Hi Maya, a reminder that you're booked for Yoga today at 6:00 PM with Northside. This class is online.");
     const session = { what: "session" as const, title: "Sam Okoro", when: "tomorrow at 07:00", online: false };
-    expect(say(session, "Maya")).toBe("Hi Maya, you have a personal training session with Sam tomorrow at 07:00 at Northside. See you there.");
-    expect(say({ ...session, title: null }, "Maya")).toBe("Hi Maya, you have a personal training session tomorrow at 07:00 at Northside. See you there.");
-    expect(say({ ...session, title: "sam@gmail.com" }, null)).toBe("You have a personal training session tomorrow at 07:00 at Northside. See you there.");
+    expect(say(session, "Maya")).toBe("Hi Maya, a reminder that you have a personal training session with Sam tomorrow at 07:00 at Northside. See you there.");
+    expect(say({ ...session, title: null }, "Maya")).toBe("Hi Maya, a reminder that you have a personal training session tomorrow at 07:00 at Northside. See you there.");
+    expect(say({ ...session, title: "sam@gmail.com" }, null)).toBe("A reminder that you have a personal training session tomorrow at 07:00 at Northside. See you there.");
     // Nothing is sent where the words cannot be made.
     expect(say({ ...yoga, title: " " }, "Maya")).toBeNull();
     expect(say({ ...yoga, when: "" }, "Maya")).toBeNull();

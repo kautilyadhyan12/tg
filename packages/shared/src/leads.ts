@@ -85,24 +85,24 @@ export function leadFollowUpLetter(step: number, gymName: string): { subject: st
       return {
         subject: `Thank you for your interest in ${gymName}`,
         lines: [
-          `We'd be happy to show you around ${gymName}.`,
-          "You're welcome to visit during our opening hours, or reply to this email with any questions.",
+          `Thank you for getting in touch. We'd be glad to show you around ${gymName} and answer any questions.`,
+          "You're welcome to visit during our opening hours, or reply to this email to arrange a time.",
         ],
       };
     case 2:
       return {
-        subject: `Come and see us at ${gymName}`,
+        subject: `Would you like to visit ${gymName}?`,
         lines: [
-          "We're following up on your interest in joining. Would you like to visit for a tour or try a session?",
-          "Reply with a day that suits you and we'll arrange it.",
+          "We're following up on your interest in joining. Would you like to come in for a tour or try a session?",
+          "Reply to this email with a day that suits you and we'll arrange it.",
         ],
       };
     case 3:
       return {
-        subject: `Still thinking about ${gymName}?`,
+        subject: `Still interested in ${gymName}?`,
         lines: [
-          "This is our last follow-up email.",
-          "If you'd like to join or have any questions, reply to this email. We'd be glad to welcome you.",
+          "This is our last follow-up email, so we won't write again unless we hear from you.",
+          "If you'd like to join or have any questions, reply to this email at any time. We'd be glad to welcome you.",
         ],
       };
     default:

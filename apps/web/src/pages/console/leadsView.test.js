@@ -138,17 +138,17 @@ describe('the follow-up emails (20c-ii)', () => {
     const one = followUpEmail(1, { ...lead, fullName: 'Priya  Shah', email: 'priya+gym@example.com' }, GYM);
     expect(one.subject).toBe('Thank you for your interest in Iron House');
     expect(one.body).toBe(
-      "Hi Priya,\n\nWe'd be happy to show you around Iron House.\n\n" +
-        "You're welcome to visit during our opening hours, or reply to this email with any questions.\n\nIron House\n12 Kirkgate, Leeds LS1 6BY",
+      "Hi Priya,\n\nThank you for getting in touch. We'd be glad to show you around Iron House and answer any questions.\n\n" +
+        "You're welcome to visit during our opening hours, or reply to this email to arrange a time.\n\nIron House\n12 Kirkgate, Leeds LS1 6BY",
     );
     const url = new URL(one.href);
     expect(url.protocol).toBe('mailto:');
     expect(decodeURIComponent(url.pathname)).toBe('priya+gym@example.com');
     expect(url.searchParams.get('subject')).toBe(one.subject);
     expect(url.searchParams.get('body')).toBe(one.body);
-    expect(followUpEmail(2, lead, GYM).subject).toBe('Come and see us at Iron House');
-    expect(followUpEmail(3, lead, GYM).subject).toBe('Still thinking about Iron House?');
-    expect(followUpEmail(3, lead, GYM).body).toContain('This is our last follow-up email.');
+    expect(followUpEmail(2, lead, GYM).subject).toBe('Would you like to visit Iron House?');
+    expect(followUpEmail(3, lead, GYM).subject).toBe('Still interested in Iron House?');
+    expect(followUpEmail(3, lead, GYM).body).toContain("This is our last follow-up email, so we won't write again unless we hear from you.");
     expect(followUpEmail(4, lead, GYM)).toBeNull();
   });
 

@@ -204,16 +204,16 @@ describe("the words", () => {
   it("each kind sent has fixed words with the gym's name and the first name, and the gym's line on a line of its own", () => {
     const say = (kind: "welcome" | "birthday" | "milestone" | "miss_you", occasion: string, name: string | null, line: string | null = null) =>
       automaticMessage({ kind, occasion }, " Iron House ", name, line);
-    expect(say("birthday", "birthday:2026", "Maya Rao")).toBe("Happy birthday, Maya! From everyone at Iron House.");
-    expect(say("birthday", "birthday:2026", "maya@example.com")).toBe("Happy birthday! From everyone at Iron House.");
-    expect(say("miss_you", "absent:2026-09-27", "Maya Rao")).toBe("We haven't seen you at Iron House for a while, Maya. We hope to see you soon.");
-    expect(say("miss_you", "absent:2026-09-27", null)).toBe("We haven't seen you at Iron House for a while. We hope to see you soon.");
-    expect(say("milestone", "visits:50", "Maya Rao")).toBe("You've reached 50 visits at Iron House, Maya. Well done.");
-    expect(say("milestone", "visits:1000", null)).toBe("You've reached 1,000 visits at Iron House. Well done.");
+    expect(say("birthday", "birthday:2026", "Maya Rao")).toBe("Happy birthday, Maya! Wishing you a great day from all of us at Iron House.");
+    expect(say("birthday", "birthday:2026", "maya@example.com")).toBe("Happy birthday! Wishing you a great day from all of us at Iron House.");
+    expect(say("miss_you", "absent:2026-09-27", "Maya Rao")).toBe("Hi Maya, we haven't seen you at Iron House in a while and wanted to check in. We'd be glad to see you back whenever you're ready.");
+    expect(say("miss_you", "absent:2026-09-27", null)).toBe("We haven't seen you at Iron House in a while and wanted to check in. We'd be glad to see you back whenever you're ready.");
+    expect(say("milestone", "visits:50", "Maya Rao")).toBe("Congratulations, Maya! You've now made 50 visits to Iron House. Well done.");
+    expect(say("milestone", "visits:1000", null)).toBe("Congratulations! You've now made 1,000 visits to Iron House. Well done.");
     expect(say("welcome", "joined:2026-10-09", "Maya Rao", "Your first class is free.")).toBe(
-      "Welcome to Iron House, Maya. We're glad you joined. Messages from us will show up here.\nYour first class is free.",
+      "Welcome to Iron House, Maya. We're glad to have you with us. You'll find our messages here in your inbox.\nYour first class is free.",
     );
-    expect(say("birthday", "birthday:2026", "Maya", "   ")).toBe("Happy birthday, Maya! From everyone at Iron House.");
+    expect(say("birthday", "birthday:2026", "Maya", "   ")).toBe("Happy birthday, Maya! Wishing you a great day from all of us at Iron House.");
   });
 
   it("an ending that names no last day, and a milestone that names no number, say nothing", () => {
