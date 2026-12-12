@@ -33,7 +33,7 @@ function PrimaryButton({ busy, busyWords, children, ...rest }) {
 /** Words that read as a link, for a second thing to do beside the main button. */
 function LinkButton({ onClick, children, disabled = false }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className="pg-link-btn text-[15px] disabled:opacity-60">
+    <button type="button" onClick={onClick} disabled={disabled} className="pg-link-btn text-[15px] text-left self-start disabled:opacity-60">
       {children}
     </button>
   );
@@ -411,7 +411,7 @@ export function JoinReturn({ paymentId, status, onClose }) {
   const waiting = !words.done;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.55)' }}>
-      <div role="dialog" aria-modal="true" aria-labelledby="pg-paid-title" className="w-full max-w-md flex flex-col gap-3 p-6 rounded-2xl" style={{ background: 'var(--pg-bg, #fff)', color: V.ink }}>
+      <div role="dialog" aria-modal="true" aria-labelledby="pg-paid-title" className="w-full max-w-md flex flex-col gap-3 p-6 rounded-2xl" style={{ background: 'var(--pg-surface, #fff)', color: V.ink }}>
         <h2 id="pg-paid-title" ref={headRef} tabIndex={-1} className="pg-h3 outline-none flex items-center gap-2" role="status">
           {waiting && !waitedOut ? <Loader2 aria-hidden="true" className="w-5 h-5 animate-spin" /> : null}
           {waiting && waitedOut ? 'Your payment is still being confirmed' : words.title}

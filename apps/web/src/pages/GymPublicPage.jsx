@@ -642,7 +642,7 @@ function ReachLines({ page, preview }) {
 const PART_SIZES = '(min-width: 1000px) 380px, (min-width: 640px) 50vw, 100vw';
 const MAIN_SIZES = '(min-width: 1000px) 560px, 100vw';
 
-export function GymPageView({ page, photos, logoSrc, send, preview = false, editor = null, report = null, join = null }) {
+export function GymPageView({ page, photos, logoSrc, send, preview = false, editor = null, report = null, join = null, overlay = null }) {
   const [viewing, setViewing] = useState(null);
   const { look, colour } = lookOf(page);
   const hours = hoursView(page.hours);
@@ -982,6 +982,8 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
             </div>
           </div>
         </footer>
+        {/* Back from Square's page (Q7): its box, in the page's look. */}
+        {overlay}
       </div>
       {/* Opened full size: the photo itself, never its small copy (Q6). */}
       {viewing !== null ? (
@@ -1126,9 +1128,14 @@ export function Website({ slug, embedded = false, api = consoleApi }) {
   // The logo is drawn a few hundred pixels wide at most: its small copy where it has one (Q6).
   const logoSrc = page.logo ? api.logoUrl(slug, page.logo.id, page.logo.small === true) : null;
   return (
-    <>
-      <GymPageView page={page} photos={photos} logoSrc={logoSrc} send={send} report={(body) => api.report(slug, body)} join={join} />
-      {paidId !== null ? <JoinReturn paymentId={paidId} status={join.status} onClose={closePaid} /> : null}
-    </>
+    <GymPageView
+      page={page}
+      photos={photos}
+      logoSrc={logoSrc}
+      send={send}
+      report={(body) => api.report(slug, body)}
+      join={join}
+      overlay={paidId !== null ? <JoinReturn paymentId={paidId} status={join.status} onClose={closePaid} /> : null}
+    />
   );
 }
