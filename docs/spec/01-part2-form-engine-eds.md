@@ -4200,6 +4200,45 @@ split and the lunge and the squat jack each counted his first squat.
   table ran past a test's 4 GB; `underEveryHeldReplay`'s `part`), and each left-out table a file of its own. Try the camera has the three;
   none has a Library page yet.
 
+**As built, each replayed video read once (54x, 2026-12-12; `rulings/2026-12-12-54x.md`).** Until now every movement had a
+replay table of its own, in a proof file and on a GitHub machine of its own, and each made and read every replayed video
+for itself: 22 of the proof's 27 machines, about 240 of its 280 machine minutes a run (`master`'s run of 2026-12-12), growing
+with the videos times the movements. Measured that day on the laptop: reading a replayed video's body (the lock, the
+possible-body check, the steady points, the measures) takes 145 ms and a movement's own counting on that reading 8 to 12,
+so the reading is 95 in 100 of a row's time, and it is the same whatever the movement. **`replayTables`**
+(`scripts/movementCheck.ts`) works several movements' tables out together, video by video: each replay's pictures are made
+once and their body read once, and every movement counts on that one reading, each with its own camera file where it has
+one and with its person left out where the video is its own. Only a replay placed by the reps a movement counted (the two
+passers-by, `Replay.byReps`) is made again, once for each different set of reps: for every movement that counts nothing on
+the video, once. `replayTable` is `replayTables` of one movement, so every other caller is as it was. The rows are the same
+rows in the same order: 1,008 rows of 18 movements on 4 videos took 231 s the old way and 20 s this way, none different.
+**Nothing is remembered between runs**, so nothing can be out of date (the job was first written as "the proof remembers
+what has not changed": counted run by run from GitHub's own times, that would have saved 34 in 100, and nothing on a run
+that changed the engine, as 8 of the last 12 exercise jobs did). **The proof files:** one for each group of videos
+(`test/helpers/videoGroups.ts`: the squat's; the squat's kin, set from the squat's people too; the presses; the hinges; the
+arms; everyday clips; and "rest", every other video, a new movement's too), each playing its videos under every replay for
+every movement (`test/helpers/replayProofs.ts`): the 15 movements of `test/helpers/heldReplayCases.ts`, which holds what
+each one's own file held (how many videos, the rows written on other movements' videos, the rows a replay leaves untried),
+the two floor-work movements, the squat with its camera file on every other movement, and the weight-plate lunge's file on
+every other movement under the shown replays too. Each check is the one its own file made, held to the rows of the group; a
+list written for a whole table is held, in each file, to the rows that file plays. `test/replayProofParts.test.ts` holds
+what the split could lose: every video in one group and every group with its file, a movement's own videos in one group,
+every movement that counts reps with its table, every written row naming a held replay and a video its movement judges,
+and as many other movements' videos under each table as its own file asked for. The squat's table on its own videos
+(`movementReplays.test.ts`), the holds' and the floor view's are as they were. **The worst thing first**
+(`test/replayTables.test.ts`): every row worked out together is the very row worked out alone, as each table was until now
+(the old function kept there line for line), none missing, in the same order: a movement whose two people set its numbers,
+one set from the squat's people too, the squat's file on other movements, the plate lunge's under all 18 replays; and
+`replays.test.ts` holds that only the two passers-by make other pictures for other reps. **The numbers:** a movement's
+numbers with each person left out are set once, in the file that plays its own videos; the other movements' reps they are
+kept clear of are read for all of a file's movements off one reading of each video; the proof list is read once a run
+(read afresh it is 14 s and 0.9 GB, which every `replayTable` call paid), and what a movement's numbers were set from (5 MB
+for each video as each replay, measured) is let go once they are set: several movements' at once ran past a run's 4 GB.
+**Measured on the laptop, from zero** (nothing kept): the seven files take 196, 182, 226, 269, 232, 190 and 184 s, 24.7
+minutes in all, 2,784 checks. **GitHub** runs the proof on eleven machines where there were 27
+(`packages/movement/vitest.config.ts`): three for the replay files, four for the exercises' references, and "person",
+"camera", "holds-floor" and "rest" as before.
+
 ### 12.6 The coach's voice (added to §11.8)
 
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say
@@ -4333,14 +4372,19 @@ that movements that look alike are measured in one folder, one after the other:
 - Two pairs that look alike lie across the folders, and the order keeps them apart: the curl (first in folder 2) is on
   `master` before the clean (fifth in folder 1), and the good morning (first in folder 1) before the bent-over row (fifth in
   folder 2).
-- What keeps one folder's movement from counting the other's exercise is what keeps any movement from it: each
-  movement's proof reads every kept video by itself (§12.5), and `master` takes a branch only when it holds the newest
+- What keeps one folder's movement from counting the other's exercise is what keeps any movement from it: every
+  movement is counted on every kept video under every replay (§12.5), and `master` takes a branch only when it holds the newest
   `master` and that proof is green. So the folder that merges second finds a clash, and mends it, in whichever movement
   the mend belongs, and says so in its handoff.
 - A mend that changes a movement's numbers or the engine after the job's review goes back to that same reviewer
   terminal before the merge: it is the one change the split would otherwise let through unread.
 - The voice lines keep one version number (`voice/lines.json`): the folder that merges second takes `master`'s and adds one.
 - Each folder measures its own videos into its own `measured/` folder; nothing is copied between them.
+- Since 54x a new movement has no replay file of its own: it is one entry in `test/helpers/heldReplayCases.ts` (how many
+  of its own videos, and each row written on another movement's video), its videos join the "rest" group by themselves
+  (`test/helpers/videoGroups.ts`), and its exercises' references join one of the "references" parts of
+  `packages/movement/vitest.config.ts`. A branch begun before 54x that brings a `movementKindsReplays<Movement>.test.ts`
+  turns it into that entry when it takes `master` in.
 
 ### 12.9 Not measured yet
 
