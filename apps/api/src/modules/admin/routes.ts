@@ -264,7 +264,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRouteDeps):
   app.get("/v1/admin/websites", { constraints: ONLY_ADMIN, preHandler: [admin, open, readLimit] }, async (req, reply) => {
     const query = parseOr400(adminPagesQuerySchema, req.query, req, reply);
     if (query === null) return;
-    return noStore(reply).status(200).send(await websites.findWebsites(websiteDeps, query.q));
+    return noStore(reply).status(200).send(await websites.findWebsites(websiteDeps, query.q ?? ""));
   });
 
   app.post<{ Params: { id: string } }>("/v1/admin/websites/:id/take-down", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {

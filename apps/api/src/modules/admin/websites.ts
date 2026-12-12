@@ -47,8 +47,12 @@ function pageOf(row: repo.WebsiteRow, address: (slug: string) => string): AdminP
   return { gymId: row.gym_id, name: row.name, city: row.city, address: address(row.slug), status, takenDownAt: row.taken_down_at?.toISOString() ?? null };
 }
 
+/** The websites matching what was typed; nothing typed, those changed most recently. */
 export async function findWebsites(deps: Pick<WebsitesDeps, "sql" | "address">, typed: string): Promise<AdminPagesResponse> {
-  const rows = await repo.findWebsites(deps.sql, slugIn(typed), likePattern(typed), ADMIN_PAGES_LISTED + 1);
+  const rows =
+    typed.trim() === ""
+      ? await repo.recentWebsites(deps.sql, ADMIN_PAGES_LISTED + 1)
+      : await repo.findWebsites(deps.sql, slugIn(typed), likePattern(typed), ADMIN_PAGES_LISTED + 1);
   return { pages: rows.slice(0, ADMIN_PAGES_LISTED).map((row) => pageOf(row, deps.address)), more: rows.length > ADMIN_PAGES_LISTED };
 }
 

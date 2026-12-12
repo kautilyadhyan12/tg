@@ -1,7 +1,8 @@
 // A BUSINESS'S WEBSITE, KEPT SAFE (ROADMAP Stage 2 item 29, Q6; Kd, 2026-12-12, `rulings/2026-12-12-q6-plan.md`).
 //
 // Every business's website has Report this page, which names who takes complaints, as India's rules ask: the name and
-// the address of whoever acknowledges a complaint within 24 hours and settles it within 15 days (Kd named himself). And
+// the address of whoever acknowledges a complaint within 24 hours and settles it within 15 days (Kd named himself, by name
+// and without a title: "i am not officer", 2026-12-12). And
 // KWAZO can take a website offline from Kd's admin page in a minute; only KWAZO puts it back, and the business is told.
 import { LEGAL_FACTS, LEGAL_OWNER } from "./legal.js";
 
@@ -15,9 +16,9 @@ export const COMPLAINTS_CONTACT = {
 export const REPORT_PAGE_WORDS = {
   button: "Report this page",
   heading: "Report this page to KWAZO",
-  line: "KWAZO hosts this website for the business. Tell us if it is false or harmful, uses words or photos that aren't theirs, or asks you to pay them outside KWAZO.",
-  how: `Email ${COMPLAINTS_CONTACT.email} with this page's address and what is wrong. We reply within 24 hours.`,
-  officer: `Complaints are handled by our Grievance Officer, ${COMPLAINTS_CONTACT.name}.`,
+  line: "If anything on this page is false, misleading or illegal, looks like a scam, or uses someone else's words or photos without permission, let us know and we'll look into it.",
+  how: `Email ${COMPLAINTS_CONTACT.email} with the page's address and what's wrong. We reply within 24 hours.`,
+  handledBy: `Complaints are handled by ${COMPLAINTS_CONTACT.name}.`,
   email: "Email us",
   copy: "Copy email address",
   copied: "Email address copied.",
@@ -52,18 +53,19 @@ export const WEBSITE_TAKEN_DOWN_WORDS = {
   putAsk: (business: string): string => `Put ${business}'s website back online?`,
   putWill: "Visitors see it again if the business has it published. Its owners are not emailed.",
   /** Said once it is offline: whether its owners were told, and what Kd does where they were not. */
-  takenDone: (business: string, owners: number, emailed: number): string => {
-    if (owners === 0) return `${business}'s website is offline. It has no owner we can email, so nobody was told.`;
-    if (emailed === owners) return `${business}'s website is offline. Its owners have been emailed.`;
-    return `${business}'s website is offline. The email to ${emailed === 0 ? "its owners" : `${String(owners - emailed)} of its owners`} didn't go: write to them from ${COMPLAINTS_CONTACT.email}.`;
-  },
+  takenDone: (business: string): string => `${business}'s website is offline. Its owners have been emailed.`,
+  takenNoOwner: (business: string): string => `${business}'s website is offline. It has no owner we can email, so nobody was told.`,
+  takenNotEmailed: (business: string, missed: number): string =>
+    `${business}'s website is offline. The email to ${String(missed)} of its owners didn't go: write to them from ${COMPLAINTS_CONTACT.email}.`,
   /** A website taken down already: nobody is emailed again. */
   alreadyDown: (business: string): string => `${business}'s website was already taken down.`,
   searchLabel: "Find a business website",
-  searchHint: "Paste the website's address from the complaint, or type the business's name.",
+  searchHint: "Type the business's name, or paste the page's address from the complaint email. The newest websites are listed below.",
   search: "Find",
   none: (typed: string): string => `No business website found for “${typed}”.`,
+  noneYet: "No business has saved a website yet.",
   more: "More businesses match. Type more of the name, or paste the website's address.",
+  newest: "Websites changed most recently. Type a name above to find any other.",
   heading: "Business websites",
   line: "Take a website offline after a complaint. Visitors then read that the page isn't available.",
   open: "Open website",

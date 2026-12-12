@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
 import { WEBSITE_TAKEN_DOWN_WORDS as W } from '@app/shared';
 import { adminService, isDoorShut } from '../../api/adminApi';
@@ -11,6 +11,13 @@ import { dateWords } from './adminView';
 // press asks first, in a box under the business, and says what happened in the same place.
 
 const STATUS_CLASS = { live: 'c-tag c-tag-good', not_live: 'c-tag', taken_down: 'c-tag c-tag-bad' };
+
+/** What a press of Take this website down did, in one sentence: whether it took it down, and whether its owners were told. */
+function takenWords(name, done) {
+  if (!done.took) return W.alreadyDown(name);
+  if (done.owners === 0) return W.takenNoOwner(name);
+  return done.emailed === done.owners ? W.takenDone(name) : W.takenNotEmailed(name, done.owners - done.emailed);
+}
 
 function Row({ page, onChanged, onShut }) {
   // The box under the business: the question, or what happened.
@@ -27,7 +34,7 @@ function Row({ page, onChanged, onShut }) {
       } else {
         const done = await adminService.takeDown(page.gymId);
         onChanged(done.page);
-        setBox({ kind: 'done', text: done.took ? W.takenDone(page.name, done.owners, done.emailed) : W.alreadyDown(page.name) });
+        setBox({ kind: 'done', text: takenWords(page.name, done) });
       }
     } catch (err) {
       if (isDoorShut(err)) onShut();
@@ -90,10 +97,7 @@ export default function AdminWebsites({ onShut }) {
   const [found, setFound] = useState(null);
   const [problem, setProblem] = useState(null);
   const [busy, setBusy] = useState(false);
-  const find = async (e) => {
-    e.preventDefault();
-    const q = typed.trim();
-    if (q === '') return;
+  const look = async (q) => {
     setBusy(true);
     setProblem(null);
     try {
@@ -105,6 +109,28 @@ export default function AdminWebsites({ onShut }) {
       setBusy(false);
     }
   };
+  const find = (e) => {
+    e.preventDefault();
+    void look(typed.trim());
+  };
+  // Opened, it lists the websites changed most recently: a complaint is acted on without knowing the address (Kd, 2026-12-12:
+  // "how in earth am i going to know the link ?").
+  useEffect(() => {
+    let gone = false;
+    adminService.websites('').then(
+      (res) => {
+        if (!gone) setFound((was) => was ?? { q: '', ...res });
+      },
+      (err) => {
+        if (gone) return;
+        if (isDoorShut(err)) onShut();
+        setProblem(errorText(err, "We couldn't list the websites. Type a name and press Find."));
+      },
+    );
+    return () => {
+      gone = true;
+    };
+  }, [onShut]);
   const changed = (page) => setFound((was) => (was === null ? was : { ...was, pages: was.pages.map((one) => (one.gymId === page.gymId ? page : one)) }));
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -130,7 +156,7 @@ export default function AdminWebsites({ onShut }) {
             onChange={(e) => setTyped(e.target.value)}
             style={{ flexGrow: 1, minWidth: 0, width: 'auto' }}
           />
-          <button type="submit" className="c-btn c-btn-p c-btn-sm" disabled={busy || typed.trim() === ''}>
+          <button type="submit" className="c-btn c-btn-p c-btn-sm" disabled={busy}>
             <Search size={16} aria-hidden="true" />
             {W.search}
           </button>
@@ -142,7 +168,8 @@ export default function AdminWebsites({ onShut }) {
           {problem}
         </p>
       ) : null}
-      {found !== null && found.pages.length === 0 ? <p className="c-s15 m-0">{W.none(found.q)}</p> : null}
+      {found !== null && found.pages.length === 0 ? <p className="c-s15 m-0">{found.q === '' ? W.noneYet : W.none(found.q)}</p> : null}
+      {found !== null && found.q === '' && found.pages.length > 0 ? <p className="c-s14 c-t2 m-0">{W.newest}</p> : null}
       {found !== null && found.pages.length > 0 ? (
         <ul style={{ display: 'flex', flexDirection: 'column', gap: 10, listStyle: 'none', padding: 0, margin: 0 }}>
           {found.pages.map((page) => (
@@ -150,7 +177,7 @@ export default function AdminWebsites({ onShut }) {
           ))}
         </ul>
       ) : null}
-      {found?.more ? <p className="c-s14 c-t2 m-0">{W.more}</p> : null}
+      {found?.more && found.q !== '' ? <p className="c-s14 c-t2 m-0">{W.more}</p> : null}
     </section>
   );
 }

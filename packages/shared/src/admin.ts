@@ -15,7 +15,8 @@ import { FRESH_CODE_MINUTES } from "./auth.js";
 
 /** The most businesses one search lists. */
 export const ADMIN_PAGES_LISTED = 20;
-export const adminPagesQuerySchema = z.object({ q: z.string().trim().min(1).max(200) }).strict();
+/** `q` left out or empty: the websites changed most recently, so a complaint can be acted on without knowing the address. */
+export const adminPagesQuerySchema = z.object({ q: z.string().trim().max(200).optional() }).strict();
 export type AdminPagesQuery = z.infer<typeof adminPagesQuerySchema>;
 
 /** Live: visitors see it. Not live: the business has not published it, or the business is closed or has no plan. Taken down:

@@ -1180,9 +1180,11 @@ describe('Report this page (Q6; Kd, 2026-12-12)', () => {
     fireEvent.click(report);
     expect(report.getAttribute('aria-expanded')).toBe('true');
     const box = screen.getByRole('region', { name: 'Report this page to KWAZO' });
-    expect(box.textContent).toContain('KWAZO hosts this website for the business.');
-    expect(box.textContent).toContain('Complaints are handled by our Grievance Officer, Kautilya Darshan Baruah.');
-    expect(box.textContent).toContain('Email support@getkwazo.com with this page');
+    expect(box.textContent).toContain("If anything on this page is false, misleading or illegal, looks like a scam, or uses someone else's words or photos without permission, let us know and we'll look into it.");
+    // Named without a title (Kd, 2026-12-12: "i am not officer").
+    expect(box.textContent).toContain('Complaints are handled by Kautilya Darshan Baruah.');
+    expect(box.textContent).not.toContain('Officer');
+    expect(box.textContent).toContain("Email support@getkwazo.com with the page's address and what's wrong. We reply within 24 hours.");
     const email = within(box).getByRole('link', { name: 'Email us' });
     const href = email.getAttribute('href');
     expect(href.startsWith('mailto:support@getkwazo.com?subject=')).toBe(true);

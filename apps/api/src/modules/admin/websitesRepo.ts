@@ -34,6 +34,16 @@ export async function findWebsites(sql: SqlOrTx, slug: string | null, pattern: s
     LIMIT ${limit}`;
 }
 
+/** Every saved website, the one changed most recently first, at most `limit`. */
+export async function recentWebsites(sql: SqlOrTx, limit: number): Promise<WebsiteRow[]> {
+  return await sql<WebsiteRow[]>`
+    SELECT ${COLUMNS(sql)}
+    FROM gyms g
+    JOIN gym_pages p ON p.gym_id = g.id
+    ORDER BY p.updated_at DESC, g.id
+    LIMIT ${limit}`;
+}
+
 export async function websiteOf(sql: SqlOrTx, gymId: string): Promise<WebsiteRow | null> {
   const rows = await sql<WebsiteRow[]>`
     SELECT ${COLUMNS(sql)}

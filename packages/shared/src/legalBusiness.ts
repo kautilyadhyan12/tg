@@ -278,7 +278,7 @@ export function businessTerms(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
         heading: "14. Contact",
         blocks: [
           p(`14.1. Questions about these Terms may be sent to ${support}.`),
-          p(`14.2. Complaints about a website published through the Services, or other content on KWAZO, may be sent to KWAZO's Grievance Officer, ${LEGAL_OWNER}, at ${support}. KWAZO acknowledges a complaint within 24 hours and resolves it within 15 days.`),
+          p(`14.2. Complaints about a website published through the Services, or other content on KWAZO, may be sent to ${LEGAL_OWNER}, who handles complaints for KWAZO, at ${support}. KWAZO acknowledges a complaint within 24 hours and resolves it within 15 days.`),
         ],
       },
       {

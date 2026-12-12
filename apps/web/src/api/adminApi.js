@@ -44,7 +44,8 @@ export const adminService = {
   },
 
   /** Business websites by their address or the business's name (Q6). */
-  websites: async (q) => read(adminPagesResponseSchema, (await authApi.get('/v1/admin/websites', { params: { q } })).data, 'the business websites'),
+  websites: async (q = '') =>
+    read(adminPagesResponseSchema, (await authApi.get('/v1/admin/websites', { params: q.trim() === '' ? {} : { q } })).data, 'the business websites'),
   /** Take a business's website down; its owners are emailed. */
   takeDown: async (gymId) =>
     read(adminTakeDownResponseSchema, (await authApi.post(`/v1/admin/websites/${encodeURIComponent(gymId)}/take-down`)).data, 'the business website'),

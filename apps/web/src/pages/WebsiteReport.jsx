@@ -33,7 +33,7 @@ export default function WebsiteReport({ address = null }) {
           <p className="pg-report-h">{REPORT_PAGE_WORDS.heading}</p>
           <p className="pg-footer-text">{REPORT_PAGE_WORDS.line}</p>
           <p className="pg-footer-text">{REPORT_PAGE_WORDS.how}</p>
-          <p className="pg-footer-text">{REPORT_PAGE_WORDS.officer}</p>
+          <p className="pg-footer-text">{REPORT_PAGE_WORDS.handledBy}</p>
           <div className="pg-report-actions">
             <a className="pg-btn" href={reportMailto(at)}>
               <Mail aria-hidden="true" className="pg-ic" /> {REPORT_PAGE_WORDS.email}

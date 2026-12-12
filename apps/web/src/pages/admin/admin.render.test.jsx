@@ -487,11 +487,25 @@ describe('Business websites (Q6; Kd, 2026-12-12)', () => {
     expect(screen.getByRole('button', { name: 'Put back online' })).toBeTruthy();
   });
 
+  it('opened, it lists the websites changed most recently, so a complaint is acted on without knowing the address', async () => {
+    vi.mocked(adminService.websites).mockResolvedValue({ pages: [live], more: true });
+    draw();
+    fireEvent.click(await screen.findByRole('button', { name: 'Business websites' }));
+    expect(await screen.findByText('Iron House')).toBeTruthy();
+    expect(adminService.websites).toHaveBeenCalledWith('');
+    expect(screen.getByText('Websites changed most recently. Type a name above to find any other.')).toBeTruthy();
+    expect(screen.queryByText(/More businesses match/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Take this website down' })).toBeTruthy();
+  });
+
   it('an email that did not go is said, with what to do; a website already down says so; nothing found says so', async () => {
+    // The list when the tab opens, then the search.
+    vi.mocked(adminService.websites).mockResolvedValueOnce({ pages: [], more: false });
     vi.mocked(adminService.websites).mockResolvedValueOnce({ pages: [live], more: false });
     vi.mocked(adminService.takeDown).mockResolvedValueOnce({ page: down, took: true, owners: 2, emailed: 1 });
     draw();
     fireEvent.click(await screen.findByRole('button', { name: 'Business websites' }));
+    expect(await screen.findByText('No business has saved a website yet.')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Find a business website'), { target: { value: 'iron' } });
     fireEvent.click(screen.getByRole('button', { name: 'Find' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Take this website down' }));

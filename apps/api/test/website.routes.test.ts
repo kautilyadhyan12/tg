@@ -398,6 +398,11 @@ d("a business's website on its own address (real Postgres)", () => {
       const listed = found.json<{ pages: { gymId: string; status: string; address: string }[] }>().pages;
       expect(listed[0]).toMatchObject({ gymId: gym.org.id, status: "live", address: `${PAGES}/${gym.org.slug}` });
 
+      // Or seen at once, with nothing typed: the websites changed most recently, among them this one, saved a moment ago.
+      const newest = await get("/v1/admin/websites", adminCookies);
+      expect(newest.statusCode, newest.body).toBe(200);
+      expect(newest.json<{ pages: { gymId: string }[] }>().pages.some((p) => p.gymId === gym.org.id)).toBe(true);
+
       const sentBefore = ownerEmails.length;
       const [first, second] = await Promise.all([post(takeDown, {}, adminCookies), post(takeDown, {}, adminCookies)]);
       const answers = [first, second].map((r) => r.json<{ took: boolean; owners: number; emailed: number; page: { status: string } }>());
