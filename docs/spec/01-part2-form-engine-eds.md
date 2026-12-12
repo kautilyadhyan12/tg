@@ -4108,8 +4108,12 @@ incline coaching video (from his feet the model follows the coach standing behin
 - **Limits, in plain sight:** "lying back" alone keeps the overhead presses out (every arm rule matches a press lowered to the shoulders),
   and it reads only where the picture or the 3D points give the trunk, so a standing press whose trunk is read nowhere would count; no
   video shows one, and a standing body's trunk is read in every proof video. A phone low at the foot of the bench reads a lying body as
-  standing and counts nothing (the clip filmed from there, written open); the movement's own place says raised. The incline presser's
+  standing and counts nothing (the clip filmed from there, written open); the movement's own place says raised. A floor press
+  whose upper arms point at the phone counts nothing either (`floor_press_kettlebell_1`, written open); its place says the elbows along
+  the floor. The incline presser's
   trunk, read from his front right on pictures whose down is not the room's, reads 27.4 at the least against the line's 23.
+  Played slower, the triceps extension tells two bench videos one word each and counts neither (the flat bench's hands sliding out
+  along the bar, the decline dumbbell press's upper arms unread), written on each as told.
 - **What the camera does not check** (each on its page, with why): every mistake of the seven files, so the camera counts the seven and
   coaches none yet: flared elbows (on his one video that shows them flared to 90, the head-end dumbbell clip, the camera reads the upper
   arm against the trunk at 56.9 to 58.1 degrees at the flared bottoms and 52.1 to 58.9 at the tucked ones, in 3D only; the elbows' width

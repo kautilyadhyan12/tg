@@ -2,7 +2,7 @@
   "format": 1,
   "name": "bench-press",
   "counting": "rep",
-  "phone": "Raised on a bench, a box or a shelf, 2 to 3 metres away: at the head of the bench, side-on or half turned to it, or high at its foot, as the clips show; a floor press side-on at floor level. Never low at the foot of the bench: from there a lying body reads as standing, and nothing counts.",
+  "phone": "Raised on a bench, a box or a shelf, 2 to 3 metres away: at the head of the bench, side-on or half turned to it, or high at its foot, as the clips show; a floor press side-on at floor level, the elbows along the floor, never pointing at the phone. Never low at the foot of the bench: from there a lying body reads as standing, and nothing counts.",
   "drive": {
     "measure": "upper arms lean",
     "toward": "lower",

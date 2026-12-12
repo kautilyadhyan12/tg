@@ -1760,6 +1760,14 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "flat bench in a rack, filmed from the foot end and above, a mirror behind him, a play button over him as it begins. Its first take " +
       "(to 6.13 s) is all at the top: the bar held over his chest while his hands slide out along it, close grip (0 to 1.8 s), medium (2.0 " +
       "to 4.0) and wide (4.3 to 6.1), no rep.",
+    under: {
+      "triceps-extension": {
+        told:
+          "54n-i: played twice as slowly, his hands sliding out along the bar (0.6 to 0.8 s as filmed) tip his forearms 34 degrees from " +
+          "upright with the bar still at the top, which the triceps extension reads as a rep short of its depth and tells \"Go lower to " +
+          "count.\"; never counted, and as filmed or played 1.5 times as slowly told nothing.",
+      },
+    },
   },
   {
     file: "movement-points/bench_flat_barbell",
@@ -1959,6 +1967,14 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "2026-12-12 (54n-i; Kd's Decline Dumbbell Bench Press2): on a decline bench, from above his head and to his right, a play button as it " +
       "begins, a muscle drawing and a percentage at the top. The dumbbells up (0 to 0.4 s), at his chest (0.8 to 1.7), up (2.3 to 3.2): one. " +
       "At 3.20 s it jumps to a take marked \"40%\" in red that the video cuts off (played to before it).",
+    under: {
+      "triceps-extension": {
+        told:
+          "54n-i: played 1.5 times or twice as slowly, as he presses the dumbbells up from his chest (1.5 to 2.0 s as filmed) his forearms " +
+          "lean 41 to 46 degrees from upright, and with his upper arms unread from above his head the triceps extension tells that " +
+          "\"Keep your whole body in view.\"; never counted, and as filmed told nothing.",
+      },
+    },
   },
   {
     file: "movement-points/bench_decline_dumbbell_3",
