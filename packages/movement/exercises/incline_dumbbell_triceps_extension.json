@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "incline_dumbbell_triceps_extension",
+  "version": 1,
+  "movement": "triceps-extension",
+  "research": "Kd's research file, \"Incline Dumbbell Triceps Extension\" (his folder, Dumbbells/Incline Dumbbell Triceps Extension), its fourteen common mistakes; its reference video, the one members are shown, is Incline Dumbbell Triceps Extension4.mp4, filmed three quarters from his right (54m-ii, 2026-12-12).",
+  "cue": {
+    "words": "Lie back, arms straight up, palms facing in. Lower the weights beside your head, then straighten your arms.",
+    "source": "Research file, \"Incline Dumbbell Triceps Extension\", correct technique: press the dumbbells up so your arms are extended above you, palms facing each other; lower them toward the sides of your head; drive them back up by straightening your elbows."
+  },
+  "mistakes": [
+    {
+      "id": "flared_elbows",
+      "name": "Flared elbows",
+      "source": "Research file: \"Elbows flaring wide: Stresses the elbow and shoulder joints and shifts work away from the triceps.\"",
+      "camera": "cannot see",
+      "why": "How far apart the elbows are lies along the camera's line from where the phone stands, side on or half turned: no measure reads it there."
+    },
+    {
+      "id": "upper_arms_move",
+      "name": "Moving the upper arms",
+      "source": "Research file: \"Upper arms moving (turning it into a press or pullover): Chest and shoulders do the work and the triceps lose tension.\"",
+      "camera": "not checked",
+      "why": "No video in Kd's folders shows the upper arms swinging to set a line from: his two wrong-form lying videos hold them straight up and lower the bar to the forehead, which his lying research file allows. An upper arm that moves far from where it stood ready is another movement, with no word (the movement's \"upper arm stays\")."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Weights too heavy: Form breaks down, and the elbows and shoulders take the load.\"",
+      "camera": "cannot see",
+      "why": "The weight is not a body point: a weight too heavy shows as the other mistakes, each marked on its own."
+    },
+    {
+      "id": "weights_near_face",
+      "name": "Lowering the weights onto the face or head",
+      "source": "Research file: \"Dumbbells landing near the face or head: Real injury risk, especially if your arms fail.\"",
+      "camera": "cannot see",
+      "why": "The dumbbells are not body points: how near they come to the head is not read."
+    },
+    {
+      "id": "lowers_too_deep",
+      "name": "Lowering too deep",
+      "source": "Research file: \"Lowering too deep: Overstretches the elbow joint and triceps tendon.\"",
+      "camera": "not checked",
+      "why": "How deep is too deep is not checked: Kd's proper reps lower the elbows to between 50 and 90 degrees, and no video in his folders shows a rep lowered too far to set a line from. A rep not lowered far enough is not counted (\"Go lower to count.\")."
+    },
+    {
+      "id": "locks_out_hard_top",
+      "name": "Locking out hard at the top",
+      "source": "Research file: \"Locking out aggressively: Jerks the elbow joint and wastes tension.\"",
+      "camera": "not checked",
+      "why": "How hard the elbow straightens is its speed at the top: no video in Kd's folders shows it to set a line from."
+    },
+    {
+      "id": "bounce",
+      "name": "Bouncing out of the bottom",
+      "source": "Research file: \"Bouncing out of the bottom: Momentum replaces strength and stresses the joint.\"",
+      "camera": "not checked",
+      "why": "The turn at the bottom is not timed: no video in Kd's folders shows a bounce to set a line from."
+    },
+    {
+      "id": "bench_too_upright",
+      "name": "Setting the bench too upright",
+      "source": "Research file: \"Bench set too steep (>45 degrees): Puts the shoulder in a stressful position and shrinks the range of motion.\"",
+      "camera": "not checked",
+      "why": "The trunk's lean on the bench gives its slope (his three incline men read 47 to 60 degrees from upright, benches of 30 to 43), but no video in Kd's folders shows a bench set wrong to set a line from."
+    },
+    {
+      "id": "bench_too_flat",
+      "name": "Setting the bench too flat",
+      "source": "Research file: \"Bench set too flat (<30 degrees): Reduces the long head stretch.\"",
+      "camera": "not checked",
+      "why": "The trunk's lean on the bench gives its slope (his three incline men read 47 to 60 degrees from upright, benches of 30 to 43), but no video in Kd's folders shows a bench set wrong to set a line from."
+    },
+    {
+      "id": "wrists_bend",
+      "name": "Bending the wrists",
+      "source": "Research file: \"Wrists bent back: Wrist pain and weaker force transfer.\"",
+      "camera": "cannot see",
+      "why": "The pose model's hand points are not used for form: no measure reads the wrist's bend against the forearm."
+    },
+    {
+      "id": "head_lifts",
+      "name": "Lifting the head off the bench or arching the back",
+      "source": "Research file: \"Lifting the head or arching the back: Strains the neck and lower back.\"",
+      "camera": "cannot see",
+      "why": "No measure reads the head or the lower back's curve: the pose model's head points are not used for form."
+    },
+    {
+      "id": "holds_breath",
+      "name": "Holding your breath",
+      "source": "Research file: \"Holding your breath for long: Raises pressure in the head and neck.\"",
+      "camera": "cannot see",
+      "why": "Breathing is not a body point."
+    },
+    {
+      "id": "rushing",
+      "name": "Rushing the reps",
+      "source": "Research file: \"Rushing the reps: Reduces time under tension.\"",
+      "camera": "not checked",
+      "why": "How fast a rep is done is not checked: Kd's proper reps take 1.3 s or more from half way down to back up, at their own pace, and no video in his folders shows a rushed set to set a line from."
+    },
+    {
+      "id": "struggles_into_place",
+      "name": "Struggling to get the weight into place",
+      "source": "Research file: \"Struggling to get the weights up alone: A common cause of shoulder and elbow strain before the set starts.\"",
+      "camera": "cannot see",
+      "why": "Getting the weight into place comes before the set: the camera begins only once the person holds still, arms extended."
+    }
+  ]
+}

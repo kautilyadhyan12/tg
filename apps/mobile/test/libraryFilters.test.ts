@@ -196,6 +196,10 @@ describe("the rule, case by case", () => {
       "dumbbell-preacher-curl": "counts",
       "hammer-preacher-curl": "counts",
       "cable-preacher-curl": "counts",
+      // 54m-ii: the three triceps extensions check nothing yet, so the camera counts them only.
+      "overhead-triceps-extension": "counts",
+      "incline-triceps-extension": "counts",
+      "lying-triceps-extension": "counts",
       // 54s-i: the push presses and the jerks check nothing yet, so the camera counts them only.
       "barbell-push-press": "counts",
       "kettlebell-push-press": "counts",

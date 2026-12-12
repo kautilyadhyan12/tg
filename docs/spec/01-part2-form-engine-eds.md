@@ -3971,6 +3971,65 @@ it counts with nothing said. The four files are version 2 (3 since 54s-i's "arms
   moves the upper arm 61 and 71, Kd's floor videos raise and wave a hand); a drift short of 51 is never called; facing the phone the
   swing points at the camera and is not read; with both arms seen, one swung past the line and the other within it, the two are one
   curl judged as the arm judged furthest along: counted, nothing said.
+**As built, the triceps extensions (54m-ii, 2026-12-12; `rulings/2026-12-12-54m-ii.md`).** Kd's three triceps folders, three exercises
+on one movement of their own (`movements/triceps-extension.json`), each a camera file of its research file's every mistake with its
+how-to (voice lines version 19, Kd's recording): the Dumbbell Overhead Triceps Extension (`exercises/dumbbell_overhead_triceps_extension.json`,
+14 mistakes; seated or standing, one dumbbell in both hands), the Incline Dumbbell Triceps Extension (`incline_dumbbell_triceps_extension.json`,
+14) and the Lying EZ-Bar Triceps Extension (`lying_ez_bar_triceps_extension.json`, 7). Their clips' sources: Dumbbell overhead Triceps
+Extension2 (standing, side on) and 3 (seated, half turned), Incline Dumbbell Triceps Extension4 (three quarters from his right) and Lying
+EZ-Bar Triceps Extension correct (side on). **The videos:** 11, ten measured and one kept before as another movement's (the lying clip's
+source), each counted by eye from pictures three a second and drawn with the model's points (8 pictures, the one person followed in each).
+Reported, never judged: the overhead extension filmed from behind by a zooming camera, the incline one filmed close by a moving hand, and the
+lying "wrong1" clip, whose man lowers 0.8 s after the pose model first finds him. Judged: 7 sets of 7 people, 17 reps; 5 people set numbers
+(the two lying men's videos each have pictures with nobody, so they set none and are a fresh test).
+- **Read on each arm by itself** (`drive.sides` "each", the curl's): a dumbbell in both hands, two dumbbells together or one arm.
+- **The drive is the forearm's lean, lowered** (read "either"): from the arm extended overhead, up from an incline bench or up from lying,
+  the forearm drops behind the head or towards the forehead as the elbow bends; a press, a bench press or a pullover moves the upper arm
+  instead. **Standing ready:** the forearm within 45 degrees of straight up (135 from hanging; his people's tops read 141 at the least, and a
+  rep lowered short of the count's line never ends at its own bottom as a start), the upper arm raised (120) and the elbow within 60
+  degrees of straight where read (120).
+- **The rules,** set by `movement-check` from the 5 people as filmed and under the replays that set numbers (140 reps), each person left out
+  in turn: **depth**, the forearm lowered at least 43 degrees ("Go lower to count.", the squat's own line); and five match rules, another
+  movement with no word when broken: **upper arm stays** within 45 degrees of where it stood (a pullover's swing), **arms stay up**, the
+  higher upper arm at least 92 degrees from hanging all through the rep (not fitted: half way between the lowest a proper rep holds it,
+  102.05, Kd's incline man in red letting his elbows travel forward at the bottom, and the highest another movement's rep reads that every
+  other rule lets through, 83.41, a split jerk's bar lowered from overhead to the shoulders, as filmed and under every held replay; fitted
+  it was 78, and 116 with the incline man left out), **trunk still** within 20 (not fitted: his people's 5.08 at most, fitted 6), **hips
+  stay** within 0.40 of a leg on the picture (not fitted: his people's 0.29, the incline man filmed by a drifting hand; with him left out
+  fitted 0.16) and **takes its time**, half a second at least (the curl's; Kd's quickest 1.33 s). Of the five, only "arms stay up" keeps
+  any other movement's rep out alone: a bar lowered from overhead to the shoulders bends the elbows as an extension does (a push jerk from
+  the front counted one before it), and facing the phone the racked upper arms are read in 3D only.
+- **The how-tos** (Kd's recording of 2026-12-12, each read back saying its own words): "Dumbbell overhead in both hands, upper arms by your
+  ears. Lower it behind your head, then straighten your arms." (111 characters: the spoken how-to's limit, `SPOKEN_MOST`, is 120 since,
+  110 before), "Lie back, arms straight up, palms facing in. Lower the weights beside your head, then straighten your arms." and "Bar over your
+  shoulders, elbows pointing up. Lower it toward your forehead, then straighten your arms." His two correction lines ("Keep your elbows
+  pointing up.", "Move only your forearms.") were cut from the recording: nothing checks the upper arms moving (below).
+- **Measured:** as filmed every judged set counts by eye under each of the three files, with each person left out too, nothing marked and
+  the coach saying only the count; every other movement's video counts 0 under the triceps extension and is told nothing, as filmed, with
+  every set of numbers and under every held replay, the curls, presses, push presses, jerks, front raises, halos, bench and floor presses,
+  squats and Kd's floor videos among them; the curl counts none of the eleven; under every held replay every judged set counts by eye, but
+  the lying man filmed from beyond his head under the chip's gap, written on his video (his clip begins at the bottom and his arms are up for
+  0.3 s only before his one rep: never seen held still, no start).
+- **The lying clip's source, in plain sight** (`open` under the triceps extension; Kd's ruling, "a"): the pose model, on the laptop and on
+  the phone, finds nobody in the 108 of its 334 pictures where his painted forearm and the bar cover his face at each bottom (it finds a
+  person by the face, and when it loses track of him it looks for a face again), so no rep is seen whole: counted 0 of 2, told "Keep your
+  whole body in view." at each bottom. The same drawn man and bench filmed so, the bar lowered to his forehead, counts 2 of 2, and the lying
+  man filmed from beyond his head, the bar behind it, counts his one. The lying extension counts by camera with this case written; its
+  how-to says "toward your forehead". Not taken: "count by hand", and carrying a rep through up to 1.5 s with nobody found.
+- **Where each phone stands, and on the phone:** each clip's source (and, for the lying extension, the painted man lowering to his
+  forehead, the clip's direction) counts every rep under every replay that must hold and from a phone on the floor, nothing marked, nothing
+  said; every judged set redrawn from the floor counts by eye (shown, not held); the phone's own reading of all eleven (the ten new on Kd's
+  phone, 359 s, `phone-test --kind triceps`, kept by `keep-phone-points`) counts, marks and says what the laptop's does under each file, but
+  the lying clip's source, which the phone loses too, at slightly different pictures (`phoneOpen`).
+- **Kd's two "wrong" lying videos** hold the upper arms straight up and lower the bar to the forehead, which his lying research file allows
+  ("arms vertical or tilted a few degrees back toward your head"; "toward your forehead or just behind your head"): they show none of its
+  named mistakes, so the painted one is judged as a proper set (2 of 2) and the TikTok one is reported for its short start.
+- **What the camera does not check** (each on its page, with why): every mistake of the three files (35 in all), so the camera counts the
+  three and coaches none yet: the upper arms moving (no video in his folders shows it; past 45 degrees it is another movement, with no word),
+  the elbows flaring (their width lies along the camera's line from the side), lowering too deep, locking out hard, bouncing, rushing, the
+  bench's slope (the trunk's lean on it gives the slope, his incline men's benches 30 to 43 degrees, but no video shows one set wrong), a
+  lean back, the back's arch or the hips lifting, the wrists, the head, the shoulders, the breath, the weight and getting it into place; a
+  rep lowered short is the count's own rule ("Go lower to count.").
 **As built, the push press and the jerks (54s-i, 2026-12-11; `rulings/2026-12-11-54s-i.md`).** Kd's Barbell Push Press, Kettlebell
 Push Press, Barbell Push Jerk and Barbell Split Jerk folders, four exercises on one movement of their own (`movements/push-press.json`),
 each a camera file of its research file's every mistake with its how-to (voice lines version 18 with the curls' elbows correction, Kd's recording): the Barbell Push
