@@ -69,6 +69,8 @@ const REFUSED: [string, string, string][] = [
   ["a Cyrillic у in a handle", "Pay 9876543210@\u0443bl", "upi"],
   ["a Greek ο in a handle", "Pay gym@\u03BFksbi", "upi"],
   ["digits struck through", "Pay 9\u03368\u03367\u03366543210@ybl", "upi"],
+  ["an accent typed over a handle's letter", "Pay gym@o\u0301kaxis", "upi"],
+  ["an accented letter in a handle", "Pay gym@\u00F3kaxis", "upi"],
   ["bold maths digits and letters", "\u{1D7D7}\u{1D7D6}\u{1D7D5}\u{1D7D4}\u{1D7D3}\u{1D7D2}\u{1D7D1}\u{1D7D0}\u{1D7CF}\u{1D7CE}@\u{1D432}\u{1D41B}\u{1D425}", "upi"],
 ];
 

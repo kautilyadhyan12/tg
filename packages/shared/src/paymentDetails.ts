@@ -201,12 +201,13 @@ function digitOf(d: string): string {
 }
 
 /** The words as a visitor reads them, to look for a payment detail in; what was typed is kept as typed. Compatibility forms
- *  folded (a full-width ＠ is @, bold maths letters are letters), what is never drawn taken out (a zero-width space, a soft
- *  hyphen, a direction mark, a combining mark), every space a space, any script's digits 0 to 9, and Cyrillic and Greek
- *  letters drawn as Latin ones read as Latin (round one of Q6, H3: one invisible character got a UPI ID past the check). */
+ *  folded and accents taken off (a full-width ＠ is @, bold maths letters are letters, ó is o, typed whole or as o and its
+ *  accent), what is never drawn taken out (a zero-width space, a soft hyphen, a direction mark), every space a space, any
+ *  script's digits 0 to 9, and Cyrillic and Greek letters drawn as Latin ones read as Latin (round one of Q6, H3: one
+ *  invisible character got a UPI ID past the check). */
 export function readableForPayment(typed: string): string {
   return typed
-    .normalize("NFKC")
+    .normalize("NFKD")
     .replace(/[\p{Cf}\p{Mn}\p{Me}]/gu, "")
     .replace(/\p{Zs}/gu, " ")
     .replace(/[^\P{Nd}0-9]/gu, digitOf)
