@@ -2,7 +2,7 @@
 // companies' may run, Square's card boxes and its card address are allowed, and nothing that
 // would let an injected script run is.
 import { describe, expect, it } from 'vitest';
-import { contentSecurityPolicy } from './contentSecurityPolicy';
+import { contentSecurityPolicy, isWebsitePage, websitePageContentSecurityPolicy } from './contentSecurityPolicy';
 
 const directivesOf = (policy) => Object.fromEntries(policy.split('; ').map((d) => [d.split(' ')[0], d.split(' ').slice(1)]));
 
@@ -56,5 +56,33 @@ describe('the console policy, as built', () => {
     expect(dev['script-src']).toContain("'unsafe-inline'");
     expect(dev['connect-src']).toEqual(expect.arrayContaining(['http://127.0.0.4:3004', 'ws:', 'wss:']));
     expect(dev['script-src']).not.toContain("'unsafe-eval'");
+  });
+});
+
+describe("a business's website's own policy (Q6)", () => {
+  const built = directivesOf(websitePageContentSecurityPolicy({ apiAddresses: ['https://api.kwazo.example/v1'] }));
+
+  it('runs only its own script and the robot check, and takes no payment company or written-in script', () => {
+    expect(built['script-src']).toEqual(["'self'", 'https://challenges.cloudflare.com']);
+    expect(built['frame-src']).toEqual(['https://challenges.cloudflare.com']);
+    for (const values of Object.values(built)) {
+      expect(values.filter((v) => /square|paddle|razorpay/.test(v))).toEqual([]);
+      expect(values).not.toContain("'unsafe-eval'");
+      expect(values).not.toContain('*');
+      expect(values).not.toContain('https:');
+    }
+    expect(built['object-src']).toEqual(["'none'"]);
+    expect(built['worker-src']).toEqual(["'none'"]);
+    // Its pictures and its form on its own address alone, built: never the api's (getkwazo.com); Vite's own server adds it.
+    expect(built['connect-src']).toEqual(["'self'", 'https://challenges.cloudflare.com']);
+    expect(built['img-src']).toEqual(["'self'", 'data:']);
+    const dev = directivesOf(websitePageContentSecurityPolicy({ apiAddresses: ['http://localhost:3000'], dev: true }));
+    expect(dev['connect-src']).toContain('http://localhost:3000');
+  });
+
+  it('is the one written into gym.html, and only there', () => {
+    expect(isWebsitePage({ filename: 'C:\\app\\gym.html' })).toBe(true);
+    expect(isWebsitePage({ filename: '/app/index.html' })).toBe(false);
+    expect(isWebsitePage({ path: '/gym.html' })).toBe(true);
   });
 });

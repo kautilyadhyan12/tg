@@ -1,9 +1,13 @@
 import {
   adminDayResponseSchema,
   adminDoorStateSchema,
+  adminPageResponseSchema,
+  adminPagesResponseSchema,
+  adminReportsResponseSchema,
   adminPeopleResponseSchema,
   adminPersonDaysResponseSchema,
   adminSetLimitsResponseSchema,
+  adminTakeDownResponseSchema,
 } from '@app/shared';
 import authApi from './authApi';
 
@@ -39,6 +43,21 @@ export const adminService = {
   lock: async () => {
     await authApi.post('/v1/admin/door/lock');
   },
+
+  /** Reports of business websites still to look at (Q6), and one marked done. */
+  reports: async () => read(adminReportsResponseSchema, (await authApi.get('/v1/admin/reports')).data, 'the reports'),
+  reportDone: async (reportId) => {
+    await authApi.post(`/v1/admin/reports/${encodeURIComponent(reportId)}/done`);
+  },
+  /** Business websites by their address or the business's name (Q6). */
+  websites: async (q = '') =>
+    read(adminPagesResponseSchema, (await authApi.get('/v1/admin/websites', { params: q.trim() === '' ? {} : { q } })).data, 'the business websites'),
+  /** Take a business's website down; its owners are emailed. */
+  takeDown: async (gymId) =>
+    read(adminTakeDownResponseSchema, (await authApi.post(`/v1/admin/websites/${encodeURIComponent(gymId)}/take-down`)).data, 'the business website'),
+  /** Put it back online. */
+  putBack: async (gymId) =>
+    read(adminPageResponseSchema, (await authApi.post(`/v1/admin/websites/${encodeURIComponent(gymId)}/put-back`)).data, 'the business website'),
 
   /** One page of the people using the app; `after` is the last page's `next`. */
   people: async ({ search = '', after = null } = {}) => {

@@ -9,10 +9,19 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
-const api = { getPublicGymPage: vi.fn(), sendGymEnquiry: vi.fn() };
-vi.mock('../api/orgsApi', async (importOriginal) => {
+const api = { getPublicGymPage: vi.fn(), sendGymEnquiry: vi.fn(), reportPage: vi.fn() };
+// The website's own client (Q6): its page and its form stand in; its picture addresses are its own.
+vi.mock('../api/publicPageApi', async (importOriginal) => {
   const actual = await importOriginal();
-  return { ...actual, orgService: api };
+  return {
+    ...actual,
+    websiteApi: (base) => ({
+      ...actual.websiteApi(base),
+      getPage: (slug) => api.getPublicGymPage(slug),
+      sendEnquiry: (slug, body) => api.sendGymEnquiry(slug, body),
+      report: (slug, body) => api.reportPage(slug, body),
+    }),
+  };
 });
 
 const GymPublicPage = (await import('./GymPublicPage')).default;
@@ -682,6 +691,36 @@ describe('the look and colour the business picked (Q3)', () => {
 describe('photos, each in its own part (20c-iv-b; Q3)', () => {
   const withPhotos = (list) => ({ ...PAGE, photos: placed(list) });
 
+  it('a photo with a small copy is drawn from it on a small screen, the photo beside it for a wide one, and opens whole (Q6)', async () => {
+    api.getPublicGymPage.mockResolvedValue({
+      data: {
+        page: {
+          ...PAGE,
+          photos: [
+            { id: A, width: 2000, height: 1500, place: 'main', small: { width: 1200, height: 900 } },
+            { id: B, width: 2000, height: 1500, place: 'facilities', small: null },
+          ],
+          logo: { id: D, small: true },
+        },
+      },
+    });
+    draw();
+    const main = await screen.findByRole('img', { name: 'Canal Street Gym' });
+    expect(main.getAttribute('src')).toMatch(new RegExp(`/photos/${A}/small$`));
+    expect(main.getAttribute('srcset')).toMatch(new RegExp(`/photos/${A}/small 1200w, .*/photos/${A} 2000w$`));
+    expect(main.getAttribute('sizes')).not.toBeNull();
+    // A photo added before Q6 has none: the photo itself, nothing else.
+    const plain = within(document.getElementById('pg-facilities')).getByRole('img');
+    expect(plain.getAttribute('src')).toMatch(new RegExp(`/photos/${B}$`));
+    expect(plain.getAttribute('srcset')).toBeNull();
+    // The logo is drawn small, from its small copy.
+    expect(screen.getByRole('img', { name: 'Canal Street Gym logo' }).getAttribute('src')).toMatch(new RegExp(`/logo/${D}/small$`));
+    // Opened full size: the photo itself, never its small copy.
+    fireEvent.click(main.closest('button'));
+    const whole = within(screen.getByRole('dialog', { name: 'Canal Street Gym' })).getByRole('img');
+    expect(whole.getAttribute('src')).toMatch(new RegExp(`/photos/${A}$`));
+  });
+
   it("the big photo is at the top and each part's own sit in that part, each from this page's own address; a tap opens it full size", async () => {
     api.getPublicGymPage.mockResolvedValue({
       data: {
@@ -1134,5 +1173,36 @@ describe('the coaches and the classes (Q11)', () => {
     await screen.findByText('Friendly gym by the canal.');
     expect(document.getElementById('pg-classes')).toBeNull();
     expect(screen.queryByText('Spin')).toBeNull();
+  });
+});
+
+describe('Report this page (Q6; Kd, 2026-12-12)', () => {
+  it('opens a form under itself: a reason, a few words and Send report, for this page; the address is words, never a button', async () => {
+    api.reportPage.mockResolvedValue({ data: { received: true } });
+    draw();
+    const report = await screen.findByRole('button', { name: 'Report this page' });
+    expect(report.closest('footer')).not.toBeNull();
+    // The form's own robot check, beside the enquiry form's.
+    await waitFor(() => expect(turnstile.render).toHaveBeenCalledTimes(1));
+    fireEvent.click(report);
+    await waitFor(() => expect(turnstile.render).toHaveBeenCalledTimes(2));
+    const form = screen.getByRole('form', { name: 'Report this page to KWAZO' });
+    // Kd: "no email button will be shown the email adress they know how to email"; named without a title.
+    expect(within(form).queryByRole('link')).toBeNull();
+    expect(form.textContent).toContain('You can also email us at support@getkwazo.com.');
+    // Who handles complaints is named in the Terms of Use, not on every page (Kd: "is it really needed to be mention ?").
+    expect(form.textContent).not.toContain('Kautilya');
+    expect(form.textContent).not.toContain('Officer');
+    // A reason first; nothing is sent without one.
+    fireEvent.click(within(form).getByRole('button', { name: 'Send report' }));
+    expect(within(form).getByRole('alert').textContent).toBe("Choose what's wrong with this page.");
+    expect(api.reportPage).not.toHaveBeenCalled();
+    fireEvent.click(within(form).getByRole('radio', { name: "It's a scam or asks for payment details" }));
+    fireEvent.change(within(form).getByLabelText('Tell us more (optional)'), { target: { value: '  Asks for UPI before the trial.  ' } });
+    pass('tok-r');
+    fireEvent.click(within(form).getByRole('button', { name: 'Send report' }));
+    expect(await screen.findByText("Thank you. We've received your report and will look into it within 24 hours.")).toBeTruthy();
+    // The page is the one it was sent from: no address is typed or sent.
+    expect(api.reportPage).toHaveBeenCalledWith('canal-street-gym', { reason: 'scam', details: 'Asks for UPI before the trial.', robotToken: 'tok-r' });
   });
 });

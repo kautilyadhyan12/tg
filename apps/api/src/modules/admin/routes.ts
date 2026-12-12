@@ -10,6 +10,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Sql } from "postgres";
 import {
   adminDayQuerySchema,
+  adminPagesQuerySchema,
   adminPasswordRequestSchema,
   adminPeopleQuerySchema,
   adminPersonDaysQuerySchema,
@@ -27,6 +28,8 @@ import { ACCESS_COOKIE, verifyAccessTokenClaims } from "../auth/tokens.js";
 import { DoorError, doorState, lock, makePassword, requireOpenDoor, UNAVAILABLE, unlock } from "./door.js";
 import { parseOr400 } from "../orgs/posts/routes.js";
 import * as service from "./service.js";
+import { websiteServingOf } from "../orgs/gymPage/websiteRoutes.js";
+import * as websites from "./websites.js";
 
 export interface AdminRouteDeps {
   sql: Sql;
@@ -35,6 +38,8 @@ export interface AdminRouteDeps {
   /** Tests pass a quick one; argon2id otherwise. */
   hasher?: PasswordHasher;
   now?: () => Date;
+  /** The email to a business's owners when its website is taken down (Q6). */
+  takeDownEmail: websites.TakeDownEmailSender;
 }
 
 /** The access token a raw request carries, as `accessClaimsOf` reads it: the Bearer header, else the cookie. */
@@ -243,6 +248,44 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRouteDeps):
     const query = parseOr400(adminDayQuerySchema, req.query, req, reply);
     if (query === null) return;
     return noStore(reply).status(200).send(await service.dayPeople(deps, { day, zone: await readableZone(query.zone), from: Number(query.from ?? "0") }));
+  });
+
+  // ── BUSINESS WEBSITES (Q6): find one, take it down, put it back ──
+  const websiteDeps: websites.WebsitesDeps = {
+    sql: deps.sql,
+    log: app.log,
+    email: deps.takeDownEmail,
+    address: websiteServingOf(deps.config).address,
+    now: deps.now ?? (() => new Date()),
+  };
+  const noWebsite = async (req: FastifyRequest, reply: FastifyReply) =>
+    await reply.status(404).send({ error: "not_found", message: "Business website not found", requestId: req.id });
+
+  app.get("/v1/admin/websites", { constraints: ONLY_ADMIN, preHandler: [admin, open, readLimit] }, async (req, reply) => {
+    const query = parseOr400(adminPagesQuerySchema, req.query, req, reply);
+    if (query === null) return;
+    return noStore(reply).status(200).send(await websites.findWebsites(websiteDeps, query.q ?? ""));
+  });
+
+  app.post<{ Params: { id: string } }>("/v1/admin/websites/:id/take-down", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
+    if (!UUID.test(req.params.id)) return noWebsite(req, reply);
+    const done = await websites.takeDown(websiteDeps, adminUserId(req), req.params.id);
+    return done === null ? noWebsite(req, reply) : noStore(reply).status(200).send(done);
+  });
+
+  // Reports of business websites still to look at (Q6), and marking one done.
+  app.get("/v1/admin/reports", { constraints: ONLY_ADMIN, preHandler: [admin, open, readLimit] }, async (_req, reply) =>
+    noStore(reply).status(200).send(await websites.openReports(websiteDeps)),
+  );
+  app.post<{ Params: { id: string } }>("/v1/admin/reports/:id/done", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
+    if (!UUID.test(req.params.id)) return noWebsite(req, reply);
+    return noStore(reply).status(200).send(await websites.reportDone(websiteDeps, req.params.id));
+  });
+
+  app.post<{ Params: { id: string } }>("/v1/admin/websites/:id/put-back", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
+    if (!UUID.test(req.params.id)) return noWebsite(req, reply);
+    const done = await websites.putBack(websiteDeps, adminUserId(req), req.params.id);
+    return done === null ? noWebsite(req, reply) : noStore(reply).status(200).send(done);
   });
 
   app.put("/v1/admin/limits", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {

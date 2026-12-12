@@ -670,6 +670,9 @@ d("a gym's own page and its enquiry form (real Postgres)", () => {
         photos: [],
         logo: null,
         slug: gym.org.slug,
+        // No websites' address set on this server: the console's own (Q6); never taken down.
+        address: `http://localhost:5173/gyms/${gym.org.slug}`,
+        takenDownAt: null,
         mayChange: true,
         memberships: [],
         look: "clean",

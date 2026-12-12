@@ -28,8 +28,10 @@ import {
 // Your website's draft (ROADMAP 20c-iv-a, Q1 to Q3): the website as the server has it, what the owner changed, and the one
 // Save (or Publish) that sends all of it. Everything waits for it; nothing a visitor sees changes before it.
 
-/** What Save says once it is done: whether the website went live, went offline, or stayed as it was. */
-export function doneLine(was, now) {
+/** What Save says once it is done: whether the website went live, went offline, or stayed as it was. Taken down by KWAZO
+ *  (Q6), it is never said to be live: what is saved waits for it to be back. */
+export function doneLine(was, now, takenDown = false) {
+  if (takenDown) return 'Saved. Your website stays offline until KWAZO puts it back.';
   if (now && !was) return 'Published. Your website is live.';
   if (!now && was) return 'Your website is offline. Its link now shows that the page isn\u2019t available.';
   return now ? 'Saved. Your website is live.' : 'Saved. Your website is not published yet.';
@@ -131,11 +133,12 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
     const prepared = [];
     const unreadable = [];
     const tooBig = [];
+    const paymentQr = [];
     for (const file of files) {
       try {
         prepared.push(await preparePagePhoto(file));
       } catch (err) {
-        (err.message === 'too_big' ? tooBig : unreadable).push(file.name);
+        (err.message === 'too_big' ? tooBig : err.message === 'payment_qr' ? paymentQr : unreadable).push(file.name);
       }
     }
     setPreparing(false);
@@ -145,7 +148,7 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
     const added = addPhotos(base, prepared, place);
     for (const unused of prepared.slice(prepared.length - added.left)) URL.revokeObjectURL?.(unused.preview);
     edit(added.draft);
-    setPhotoProblem(pickProblem({ unreadable, tooBig, left: added.left, place, section: draft.sections.find((one) => one.id === place)?.title ?? null }));
+    setPhotoProblem(pickProblem({ unreadable, tooBig, paymentQr, left: added.left, place, section: draft.sections.find((one) => one.id === place)?.title ?? null }));
   };
 
   /** Save: the words, ticks, look and parts, then the photos removed, moved, added and ordered, then the logo. A photo
@@ -187,11 +190,11 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
       }
       if (plan.move) await orgService.orderGymPagePhotos(gymId, plan.kept);
       for (const photo of plan.add) {
-        idsByKey[photo.key] = (await orgService.addGymPagePhoto(gymId, photo.base64, photo.uploadKey, photo.place)).data.photo.id;
+        idsByKey[photo.key] = (await orgService.addGymPagePhoto(gymId, photo.base64, photo.uploadKey, photo.place, photo.smallBase64 ?? null)).data.photo.id;
       }
       if (plan.reorder) await orgService.orderGymPagePhotos(gymId, arranged(draft, idsByKey));
       if (logoStep === 'remove') await orgService.removeGymPageLogo(gymId);
-      if (logoStep === 'set') await orgService.setGymPageLogo(gymId, draft.logo.base64);
+      if (logoStep === 'set') await orgService.setGymPageLogo(gymId, draft.logo.base64, draft.logo.smallBase64 ?? null);
       // The save's reply holds the photos and logo as they now are. The coaches went with the first save: the last takes them
       // as the server now has them, versions and all, so it sends none and is never refused as changed elsewhere (Q11).
       if (onLast) fresh = (await orgService.setGymPage(gymId, pageRequest({ ...draft, coaches: pageDraft(fresh).coaches }, fresh))).data.page;
@@ -200,7 +203,7 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
       if (logoStep === 'set') URL.revokeObjectURL?.(draft.logo.preview);
       setPage(fresh);
       setDraft(pageDraft(fresh));
-      setDone(doneLine(page.shown, fresh.shown));
+      setDone(doneLine(page.shown, fresh.shown, Boolean(fresh.takenDownAt)));
     } catch (err) {
       setError(errorText(err, "We couldn't save your website. Please try again."));
       try {

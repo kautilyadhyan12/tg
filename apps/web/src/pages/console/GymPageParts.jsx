@@ -150,7 +150,10 @@ export function LinkRow({ link, shown }) {
           </a>
         ) : null}
       </div>
-      <span className="c-hint">Put it in your Instagram bio, a WhatsApp message or your Google listing.</span>
+      <span className="c-hint">
+        Put it in your Instagram bio and your WhatsApp messages. On your Google Business Profile, add it as your website, so people who search
+        for you on Google find it.
+      </span>
     </div>
   );
 }
@@ -278,10 +281,13 @@ export function HeadlineControls({ g, off, ideas }) {
           onChange={(e) => g.edit({ ...g.draft, headline: e.target.value })}
           placeholder="A fully equipped gym in your town"
           className="c-input"
+          aria-invalid={g.problems?.headline !== undefined}
+          aria-describedby={g.problems?.headline !== undefined ? 'headline-problem' : undefined}
         />
         <span className="c-hint">
           {g.draft.headline.length} of {GYM_PAGE_MAX_HEADLINE_CHARS} characters. Leave it empty to show only your name.
         </span>
+        <Problem id="headline-problem" text={g.problems?.headline} />
       </label>
       <Ideas ideas={ideas} value={g.draft.headline} disabled={off} label="Ideas to start from" onPick={(headline) => g.edit({ ...g.draft, headline })} />
     </div>
@@ -302,10 +308,13 @@ export function AboutControls({ g, off, ideas = [] }) {
           onChange={(e) => g.edit({ ...g.draft, about: e.target.value })}
           placeholder="What your members like about you: the space, the coaches, the classes."
           className="c-area"
+          aria-invalid={g.problems?.about !== undefined}
+          aria-describedby={g.problems?.about !== undefined ? 'about-problem' : undefined}
         />
         <span className="c-hint">
           {g.draft.about.length.toLocaleString('en')} of {GYM_PAGE_MAX_ABOUT_CHARS.toLocaleString('en')} characters
         </span>
+        <Problem id="about-problem" text={g.problems?.about} />
       </label>
       <Ideas ideas={ideas} value={g.draft.about} disabled={off} label="Ideas to start from" onPick={(about) => g.edit({ ...g.draft, about })} />
     </div>
@@ -465,6 +474,8 @@ export function FacilityControls({ g, off, mayChange }) {
           <Tick key={`own-${name}`} checked label={name} disabled={off} onChange={() => g.edit(removeOwnFacility(draft, name))} />
         ))}
       </div>
+      {/* One of the business's own saved before, holding payment details (Q6): untick it to remove it. */}
+      <Problem id="own-facilities-problem" text={g.problems?.['own-facilities']} />
       {mayChange ? (
         <form
           className="flex flex-wrap items-center gap-2 pt-1"

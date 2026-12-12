@@ -30,6 +30,10 @@ const WEB = "http://localhost:5173";
 type Sent = EmailMessage & { at: Date };
 type Documents = Readonly<Record<BusinessDocumentKey, BusinessDocumentFacts>>;
 
+/** The versions in force today, as a business that accepted them has them stored: never a number written here, which a new
+ *  version would move (Q6 moved the Business Terms to 2). */
+const TODAYS = { business_terms: BUSINESS_DOCUMENTS.businessTerms.version, data_agreement: BUSINESS_DOCUMENTS.dataAgreement.version };
+
 /** "YYYY-MM-DD" in a time zone. */
 const localDay = (at: Date, timeZone: string): string =>
   new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
@@ -93,7 +97,7 @@ d("owners emailed before a new version of KWAZO's Business Terms (real Postgres)
     timezone: string;
     owner: Person;
   }
-  /** A business whose owner accepted `versions` of the two documents ("0" is earlier than today's "1"); none for a
+  /** A business whose owner accepted `versions` of the two documents ("0" is earlier than any of today's); none for a
    *  business made before 15c. */
   const business = async (
     name: string,
@@ -211,7 +215,7 @@ d("owners emailed before a new version of KWAZO's Business Terms (real Postgres)
         // A former owner: no longer on the staff.
         const former = await person("owner-former");
         const other = await business("Btn Other Gym", { timezone: "America/New_York" });
-        const current = await business("Btn Current Gym", { versions: { business_terms: "1", data_agreement: "1" } });
+        const current = await business("Btn Current Gym", { versions: TODAYS });
         const never = await business("Btn Never Gym", { versions: null });
         const archived = await business("Btn Closed Gym", { status: "archived" });
         const unprovedOnly = await business("Btn Unproved Gym", { ownerProved: false });
@@ -236,16 +240,19 @@ d("owners emailed before a new version of KWAZO's Business Terms (real Postgres)
             ["business_terms", BUSINESS_DOCUMENTS.businessTerms.version, readers.length],
             ["data_agreement", BUSINESS_DOCUMENTS.dataAgreement.version, readers.length],
           ]);
-          const day = rows[0]?.takes_effect_on ?? "";
-          expect(rows[1]?.takes_effect_on).toBe(day);
+          // Each document on its own day: its version's own date where that is further away than the notice's.
+          const days = rows.map((r) => r.takes_effect_on);
+          expect(days[0] ?? "").not.toBe("");
+          for (const [i, key] of BUSINESS_DOCUMENT_KEYS.entries()) expect((days[i] ?? "") >= BUSINESS_DOCUMENTS[key].updatedOn).toBe(true);
+          const first = [...days].sort()[0] ?? "";
           for (const message of box.sent.filter((m) => (readers as readonly string[]).includes(m.to))) {
-            // Its own business, never the other one, and the day it names.
+            // Its own business, never the other one, and the days it names.
             expect(message.text).toContain(b.name);
             expect(message.text).not.toContain(b === iron ? other.name : iron.name);
-            expect(message.text).toContain(legalDayText(day));
+            for (const day of days) expect(message.text).toContain(legalDayText(day));
             expect(message.subject).toContain(b.name);
-            // 30 whole days or more between the email going and the day starting where the business is.
-            expect(startOfDay(day, b.timezone).getTime() - message.at.getTime()).toBeGreaterThanOrEqual(30 * DAY_MS);
+            // 30 whole days or more between the email going and the first day starting where the business is.
+            expect(startOfDay(first, b.timezone).getTime() - message.at.getTime()).toBeGreaterThanOrEqual(30 * DAY_MS);
           }
         }
         expect(await notices(current.gymId)).toEqual([]);
@@ -265,7 +272,7 @@ d("owners emailed before a new version of KWAZO's Business Terms (real Postgres)
     it(
       "only the document that changed is named; a version whose own date is further away keeps its date, and its sentence of what changes is in the email",
       async () => {
-        const studio = await business("Btn Studio", { versions: { business_terms: "1", data_agreement: "0" } });
+        const studio = await business("Btn Studio", { versions: { business_terms: TODAYS.business_terms, data_agreement: "0" } });
         const documents: Documents = {
           businessTerms: BUSINESS_DOCUMENTS.businessTerms,
           dataAgreement: { version: "1", updatedOn: "2099-03-01", changes: "Cloudflare will also store your business's photos." },
@@ -324,7 +331,8 @@ d("owners emailed before a new version of KWAZO's Business Terms (real Postgres)
         const held = await business("Btn Held Gym");
         const insertClaim = (ago: string) => sql`
           INSERT INTO gym_business_notices (gym_id, document, version, claimed_at, takes_effect_on)
-          SELECT ${held.gymId}, d, '1', now() - ${ago}::interval, '2027-01-01' FROM unnest(ARRAY['business_terms','data_agreement']) d`;
+          SELECT ${held.gymId}, d.document, d.version, now() - ${ago}::interval, '2027-01-01'
+          FROM (VALUES ('business_terms', ${TODAYS.business_terms}), ('data_agreement', ${TODAYS.data_agreement})) AS d(document, version)`;
         await insertClaim("10 minutes");
         const first = mailbox();
         expect(await sweep(first.transport, [held.gymId])).toMatchObject({ emails: 0 });
@@ -359,10 +367,12 @@ d("owners emailed before a new version of KWAZO's Business Terms (real Postgres)
           [1, both],
           [1, both],
         ]);
-        const day = rows[0]?.takes_effect_on ?? "";
-        // The business was told: the console names the day.
+        // Each document on its own day (its version's own date where that is further away).
+        const days = rows.map((r) => r.takes_effect_on);
+        const first = [...days].sort()[0] ?? "";
+        // The business was told: the console names the days.
         const asked = await getBusinessTerms({ sql }, partial.owner.id, partial.gymId);
-        expect(asked.businessTerms.documents.map((doc) => doc.takesEffectOn)).toEqual([day, day]);
+        expect(asked.businessTerms.documents.map((doc) => doc.takesEffectOn)).toEqual(days);
 
         // Within the hour the first run's claim stands: nobody is emailed.
         const soon = mailbox();
@@ -377,12 +387,9 @@ d("owners emailed before a new version of KWAZO's Business Terms (real Postgres)
         expect(later.sent.map((m) => m.to)).toEqual([missed.email]);
         const [message] = later.sent;
         expect(message?.subject).toBe("Updates to KWAZO's Business Terms and Data Processing Agreement for Btn Partial Gym");
-        expect(message?.text).toContain(legalDayText(day));
-        expect(startOfDay(day, partial.timezone).getTime() - (message?.at.getTime() ?? Infinity)).toBeGreaterThanOrEqual(30 * DAY_MS);
-        expect((await notices(partial.gymId)).map((r) => [r.takes_effect_on, r.recipients, r.retry_owner_ids])).toEqual([
-          [day, 2, []],
-          [day, 2, []],
-        ]);
+        for (const day of days) expect(message?.text).toContain(legalDayText(day));
+        expect(startOfDay(first, partial.timezone).getTime() - (message?.at.getTime() ?? Infinity)).toBeGreaterThanOrEqual(30 * DAY_MS);
+        expect((await notices(partial.gymId)).map((r) => [r.takes_effect_on, r.recipients, r.retry_owner_ids])).toEqual(days.map((day) => [day, 2, []]));
 
         expect(await sweep(mailbox().transport, [partial.gymId])).toMatchObject({ due: 0, emails: 0 });
       },
@@ -472,7 +479,7 @@ d("owners emailed before a new version of KWAZO's Business Terms (real Postgres)
       "names a business that is due, and never one that accepted today's versions or is archived",
       async () => {
         const due = await business("Btn Due Gym");
-        const current = await business("Btn Up To Date Gym", { versions: { business_terms: "1", data_agreement: "1" } });
+        const current = await business("Btn Up To Date Gym", { versions: TODAYS });
         const archived = await business("Btn Archived Gym", { status: "archived" });
         const versions = BUSINESS_DOCUMENT_KEYS.map((key) => ({ document: BUSINESS_DOCUMENT_STORED[key], version: BUSINESS_DOCUMENTS[key].version }));
         const listed = await repo.dueBusinesses(sql, versions, null);
@@ -491,14 +498,15 @@ d("owners emailed before a new version of KWAZO's Business Terms (real Postgres)
         const shown = await business("Btn Shown Gym");
         const box = mailbox();
         await sweep(box.transport, [shown.gymId]);
-        const [row] = await notices(shown.gymId);
+        const rows = await notices(shown.gymId);
         const asked = await getBusinessTerms({ sql }, shown.owner.id, shown.gymId);
         expect(asked.businessTerms.toAccept).toBe(true);
-        expect(asked.businessTerms.documents.map((doc) => doc.takesEffectOn)).toEqual([row?.takes_effect_on, row?.takes_effect_on]);
+        // Each document's own day, as its email named it.
+        expect(asked.businessTerms.documents.map((doc) => doc.takesEffectOn)).toEqual(rows.map((r) => r.takes_effect_on));
 
         await sql`
           INSERT INTO gym_business_agreements (gym_id, document, version, accepted_by)
-          VALUES (${shown.gymId}, 'business_terms', '1', ${shown.owner.id}), (${shown.gymId}, 'data_agreement', '1', ${shown.owner.id})`;
+          VALUES (${shown.gymId}, 'business_terms', ${TODAYS.business_terms}, ${shown.owner.id}), (${shown.gymId}, 'data_agreement', ${TODAYS.data_agreement}, ${shown.owner.id})`;
         const after = await getBusinessTerms({ sql }, shown.owner.id, shown.gymId);
         expect(after.businessTerms.toAccept).toBe(false);
         expect(after.businessTerms.documents.map((doc) => doc.takesEffectOn)).toEqual([null, null]);

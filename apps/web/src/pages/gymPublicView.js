@@ -77,15 +77,38 @@ export function enquiryBody(form, robotToken) {
   return body;
 }
 
-/** The page's own address, for the link a gym shares. */
+/** The slug in the address, `/{slug}` (a business named "Gyms" is `/gyms`). */
+export function websiteAt(location) {
+  const parts = location.pathname.split('/').filter((part) => part !== '');
+  const slug = parts.length === 1 ? (parts[0] ?? '') : '';
+  let name = '';
+  try {
+    name = decodeURIComponent(slug);
+  } catch {
+    // An address no browser makes: no page, said as for one that is not there.
+  }
+  return { slug: name, embedded: new URLSearchParams(location.search).get('embed') === '1' };
+}
+
+/** A photo as the website draws it (Q6): its small copy where it has one, chosen by the browser for the screen with the
+ *  photo itself beside it, and the photo itself when opened full size. `api`: `publicPageApi.js`'s. */
+export function drawnPhoto(api, slug, photo) {
+  const full = api.photoUrl(slug, photo.id);
+  if (photo.small === null || photo.small === undefined) return { src: full, full };
+  const small = api.photoUrl(slug, photo.id, true);
+  return { src: small, full, srcSet: `${small} ${photo.small.width}w, ${full} ${photo.width}w` };
+}
+
+/** The page's own address on this console, `/gyms/{slug}`: where the server has no websites' address of its own. */
 export function gymPageUrl(origin, slug) {
   return `${origin}/gyms/${encodeURIComponent(slug)}`;
 }
 
-/** The code a gym pastes into its own website: the form alone, in a frame. */
-export function embedCode(origin, slug, gymName) {
+/** The code a gym pastes into its own website: the form alone, in a frame. `address`: the website's own (Q6). */
+export function embedCode(address, gymName) {
   const title = `Get in touch with ${gymName}`.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-  return `<iframe src="${gymPageUrl(origin, slug)}?embed=1" title="${title}" width="100%" height="900" style="border:0;max-width:560px" loading="lazy"></iframe>`;
+  const src = address.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  return `<iframe src="${src}?embed=1" title="${title}" width="100%" height="900" style="border:0;max-width:560px" loading="lazy"></iframe>`;
 }
 
 // ── The special offer (Q9-b) ──
