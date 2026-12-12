@@ -27,6 +27,16 @@ const baseEnv = {
   LOG_LEVEL: "error",
 };
 
+// This file's app connects under a name of its own: the lock test below counts its own save's wait, never another
+// test file's save or seed waiting on the same lock at that moment.
+const APP_NAME = `training-save-${randomUUID().slice(0, 8)}`;
+const appUrl = (): string => {
+  if (url === undefined) return "";
+  const named = new URL(url);
+  named.searchParams.set("application_name", APP_NAME);
+  return named.toString();
+};
+
 type App = Awaited<ReturnType<typeof buildApp>>;
 type Cookies = Record<string, string>;
 interface Person {
@@ -137,7 +147,7 @@ d("saving a workout from the phone (real Postgres)", () => {
   beforeAll(async () => {
     await seed(url ?? "");
     await clear();
-    app = await buildApp(loadConfig(baseEnv), { emailSender: silentAuthSender(), training: { now: () => NOW } });
+    app = await buildApp(loadConfig({ ...baseEnv, DATABASE_URL: appUrl() }), { emailSender: silentAuthSender(), training: { now: () => NOW } });
   }, 120_000);
   afterAll(async () => {
     await clear();
@@ -352,11 +362,12 @@ d("saving a workout from the phone (real Postgres)", () => {
       try {
         let waiting = 0;
         for (let i = 0; i < 100 && waiting === 0 && !isDone(); i++) {
-          // The save's own wait only: it takes the lock shared, while another test file's seed, publishing at the same
-          // moment, waits for it whole and would be counted too.
+          // This app's own save, waiting for the lock shared: another test file's seed or save waiting at the same moment
+          // is not counted (APP_NAME).
           waiting = (await sql<{ n: number }[]>`
-            SELECT count(*)::int AS n FROM pg_locks
-            WHERE locktype = 'advisory' AND mode = 'ShareLock' AND NOT granted AND ${pid} = ANY(pg_blocking_pids(pid))`)[0]?.n ?? 0;
+            SELECT count(*)::int AS n FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
+            WHERE l.locktype = 'advisory' AND l.mode = 'ShareLock' AND NOT l.granted AND a.application_name = ${APP_NAME}
+              AND ${pid} = ANY(pg_blocking_pids(l.pid))`)[0]?.n ?? 0;
           if (waiting === 0 && !isDone()) await new Promise((r) => setTimeout(r, 100));
         }
         expect(waiting).toBe(1);
