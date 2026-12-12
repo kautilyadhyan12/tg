@@ -1060,9 +1060,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54s. **The legs drive, the arms press:**
         - 54s-i. [x] **Push presses and jerks** — merged 2026-12-12 (PR #801).
         - 54s-ii. [x] **The squat into a press** — merged 2026-12-12 (PR #806).
-    - 54x. [ ] **Each replayed video read once** (exercise folder 1, before 54t-i; Kd, `rulings/2026-12-12-54x.md`; first written as "the
-      proof remembers what has not changed", which the measuring put at 34 in 100): every movement is counted on one reading of each
-      replayed video, the same rows and checks, on eleven proof machines where there were 26; nothing is remembered between runs.
+    - 54x. [x] **Each replayed video read once** — merged 2026-12-13 (PR #813).
     - 54t. **The fast lifts:**
         - 54t-i. [ ] **Kettlebell swings and the kettlebell snatch** (3).
         - 54t-ii. [ ] **Cleans** (4): clean and jerk, hang power clean, dumbbell power clean, sumo deadlift high pull.
