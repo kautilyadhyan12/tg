@@ -161,10 +161,11 @@ describe("the worst thing: no other movement is ever counted as a squat", () => 
     expect(deep.map((r) => [r.verdict, r.rule])).toEqual(deep.map(() => ["other", "feet stay in place"]));
   });
 
-  it("no other movement is given a word as filmed, but the one written on its video: nothing short, nothing said", () => {
+  it("no other movement is given a word as filmed, but the ones written on their videos: nothing short, nothing said", () => {
     // Round one: every word counted, what the camera could not see included (under some replays an unseen dip speaks:
-    // movementReplaysOthers1 and 2).
-    for (const r of others.filter((x) => x.entry.told === undefined)) {
+    // movementReplaysOthers1 and 2). The thrusters, whose squat counts (54s-ii), say only what the camera could not see:
+    // thrusters.test.ts.
+    for (const r of others.filter((x) => x.entry.told === undefined && x.entry.open === undefined)) {
       expect([r.label, r.reps.filter((x) => x.verdict === "short" || x.reason !== null).map((x) => x.reason)]).toEqual([r.label, []]);
     }
   });

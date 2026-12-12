@@ -2854,6 +2854,12 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "at his shoulders at 0.3 s, where it is played from; the squat 0.6 to 1.3, overhead 1.6 to 2.3, the squat 3.0 to 3.6, overhead 4.0 to 4.6, the squat 5.3 to 6.3, overhead 6.6 to " +
       "7.0; the video jumps to another take at 7.27 s, played to 7.2: three, the last overhead at the end.",
     open: SQUAT_COUNTS_A_THRUSTER,
+    phoneOpen: {
+      why:
+        "54s-ii: under the squat, a caption over his legs: at 5.5 s the laptop's reading cannot see his feet stay down and says " +
+        "\"Keep your whole body in view.\", where the phone's reading says nothing; neither counts.",
+      differences: ["the phone does not say 5.5 s unseen (feet stay down)"],
+    },
   },
   {
     file: "movement-points/thruster_barbell_5",
