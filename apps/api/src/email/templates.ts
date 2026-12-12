@@ -42,6 +42,12 @@ export function deleteAccountCodeEmail(to: string, code: string, minutes: number
   );
 }
 
+/** Joining a business from its website (Q7): the code proves the address before they pay. No link, as every code email;
+ *  the business's name is the only thing about the purchase it carries. */
+export function websiteJoinCodeEmail(to: string, code: string, minutes: number, gymName: string): EmailMessage {
+  return codeMessage(to, `${code} is your code to join ${gymName.slice(0, 80)}`, `Type this code on ${gymName.slice(0, 80)}'s website to confirm your email and pay:`, code, minutes);
+}
+
 /** Confirm it's you (owner alerts, 2026-12-05): a signed-in person asked for it in the console, before changing the
  *  business's Square account. No link, as every code email. */
 export function confirmCodeEmail(to: string, code: string, minutes: number): EmailMessage {

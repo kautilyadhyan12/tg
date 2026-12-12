@@ -130,6 +130,15 @@ describe("the day's takings by kind (18q-ii)", () => {
   it('each tab says its own money, and All says the day', () => {
     expect(['all', 'products', 'memberships', 'fees'].map((key) => takingsTabTotal(day(), key))).toEqual(['$66.98', '$1.99', '$49.99', '$15.00']);
   });
+  it('a membership paid online from the website, or with Cash App (Q7), is named as its own row names it', () => {
+    const web = day({
+      totals: totals({ count: 0, payments: 2, totalMinor: 9000 + 4999, online: 9000, cash_app: 4999 }),
+      kinds: { products: kind({}), memberships: kind({ count: 2, totalMinor: 9000 + 4999, online: 9000, cash_app: 4999 }), fees: kind({}) },
+      sales: [],
+    });
+    expect(takingsWords(web)).toBe('Revenue today: $139.99 from 2 membership payments. Online payment $90.00 · Cash App $49.99.');
+    expect(takingsWords(web, 'memberships')).toBe('Memberships today: $139.99 from 2 membership payments. Online payment $90.00 · Cash App $49.99.');
+  });
   it('the line names the kind, its money and how it was paid; All names every kind', () => {
     expect(takingsWords(day())).toBe('Revenue today: $66.98 from 1 sale, 1 membership payment and 1 fee. Cash $16.99 · Card at the desk $49.99.');
     expect(takingsWords(day(), 'products')).toBe('Products today: $1.99 from 1 sale. Cash $1.99.');

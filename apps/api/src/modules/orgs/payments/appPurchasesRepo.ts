@@ -44,7 +44,9 @@ import { taxIncludedOf } from "../register/taxRepo.js";
 import { insertAudit } from "../repo.js";
 import { signsUnder18 } from "../../users/repo.js";
 import { cardCheckIn, passHash, type OwnCard } from "./appCardPurchasesRepo.js";
-import { detailsRecordOf, homeOf } from "./appPurchaseHome.js";
+import { detailsRecordOf, homeOf, websiteRecordOf } from "./appPurchaseHome.js";
+import { welcomeFromWebsite } from "./websiteJoinWelcome.js";
+import type { InviteSettings } from "../invites/settings.js";
 import { insertAgreement } from "./cardsRepo.js";
 import { COLUMNS, toRow, type AppPayRow, type RawPay } from "./appPaymentsRepo.js";
 import { soldInAppLine } from "./forSaleRepo.js";
@@ -56,8 +58,11 @@ type SqlOrTx = Sql | TransactionSql;
 /** What Buy read off the screen, and who pressed it. */
 export interface Buying {
   gymId: string;
-  /** The account that pressed Buy. */
-  userId: string;
+  /** The account that pressed Buy; null for somebody paying on the business's website (Q7), who has none. */
+  userId: string | null;
+  /** `website`: a visitor joining from the business's website (Q7), who is `buyer`, signs as themselves and pays the first
+   *  payment on Square's page, a repeating line too; their record is found by the email they proved and the name they typed. */
+  via: "app" | "website";
   /** Their own record; null for a member not on the list yet, who is put on it by what they buy (18k-iii-b). */
   entryId: string | null;
   /** Who they are, where they have no record: what the record made for them holds. */
@@ -95,6 +100,8 @@ export type PurchasableOutcome =
   /** A repeating line (18k-iv): no card of their own to pay with, or not one that can be charged now. */
   | { kind: "card_needed" | "card_no_record" | "card_expired" | "card_stopped" | "card_paused" | "card_changed" | "verification" }
   | { kind: "renewing_held"; name: string }
+  /** A visitor to the website whose record somebody holds in the app (Q7): they buy in the app. */
+  | { kind: "in_app" }
   /** Money of theirs is overdue: paid first (18l). */
   | { kind: "owed"; amountMinor: number; currency: string }
   /** The code typed cannot be used now, or takes nothing off this line (18k-v): the member's own sentence. */
@@ -191,31 +198,38 @@ export async function overdueOwed(tx: SqlOrTx, gymId: string, entryId: string, t
 async function purchasableIn(tx: TransactionSql, s: Buying): Promise<PurchasableOutcome> {
   // The record the purchase lands on: their own, or, for a member not on the list yet, the one already holding the very
   // details they buy with (checked now as their own is, round one H1 to H3), or none, and a new one is made once they pay.
+  const website = s.via === "website";
   let landsOn = s.entryId;
   if (s.entryId === null) {
     await lockGym(tx, s.gymId);
     if (s.buyer === null) return { kind: "entry_not_found" };
-    const found = await detailsRecordOf(tx, s.gymId, s.buyer);
-    // Another account holds it: not theirs to buy on (round one H2, H4).
-    if (found !== null && found.holders.length > 0) return { kind: "entry_not_found" };
+    // From the website: the record with the email they proved and the name they typed (Q7).
+    const found = website ? await websiteRecordOf(tx, s.gymId, s.buyer) : await detailsRecordOf(tx, s.gymId, s.buyer);
+    // Another account holds it: not theirs to buy on (round one H2, H4); from the website, they buy in the app.
+    if (found !== null && found.holders.length > 0) return { kind: website ? "in_app" : "entry_not_found" };
     landsOn = found?.id ?? null;
+  } else if (website) {
+    return { kind: "entry_not_found" };
   }
   if (landsOn !== null) {
     if ((await lockedEntry(tx, s.gymId, landsOn)) === null) return { kind: "entry_not_found" };
     await settle(tx, s.gymId, landsOn, s.today, s.now);
   }
-  // One purchase page open at a time: the record's, or the account's.
+  // One purchase page open at a time: the record's, or the account's; from the website, the proved email's too.
+  const email = website ? (s.buyer?.email ?? null) : null;
   const [open] = await tx<RawPay[]>`
     SELECT ${COLUMNS(tx)} FROM gym_app_payments a
     WHERE a.gym_id = ${s.gymId} AND a.state = 'open' AND a.membership_type_id IS NOT NULL
-      AND (a.entry_id = ${landsOn} OR a.opened_by = ${s.userId})
+      AND (a.entry_id = ${landsOn} OR a.opened_by = ${s.userId} OR (a.via = 'website' AND a.bought->'buyer'->>'email' = ${email}))
     LIMIT 1`;
   if (open !== undefined) return { kind: "open", row: toRow(open) };
-  // Under the lock, their app still holds what it held when Buy was read: that record, or none.
-  const [me] = await tx<{ entry_id: string | null }[]>`
-    SELECT entry_id FROM gym_members WHERE gym_id = ${s.gymId} AND user_id = ${s.userId} AND removed_at IS NULL`;
-  if (me === undefined) return { kind: "entry_not_found" };
-  if (me.entry_id !== s.entryId) return { kind: "changed" };
+  if (!website) {
+    // Under the lock, their app still holds what it held when Buy was read: that record, or none.
+    const [me] = await tx<{ entry_id: string | null }[]>`
+      SELECT entry_id FROM gym_members WHERE gym_id = ${s.gymId} AND user_id = ${s.userId} AND removed_at IS NULL`;
+    if (me === undefined) return { kind: "entry_not_found" };
+    if (me.entry_id !== s.entryId) return { kind: "changed" };
+  }
   let person: { fullName: string; dateOfBirth: string | null };
   if (landsOn === null) {
     // Not on the list yet: the record made for them, once they pay, holds their app's name; it has no date of birth.
@@ -228,14 +242,17 @@ async function purchasableIn(tx: TransactionSql, s: Buying): Promise<Purchasable
       SELECT (SELECT count(*) FROM gym_members o JOIN users u ON u.id = o.user_id AND u.status = 'active'
               WHERE o.gym_id = ${s.gymId} AND o.entry_id = ${landsOn} AND o.removed_at IS NULL)::int AS holders,
              EXISTS (SELECT 1 FROM gym_member_payers p WHERE p.gym_id = ${s.gymId} AND p.entry_id = ${landsOn}) AS paid_by_other`;
-    const holders = s.entryId === null ? 0 : 1;
+    const holders = s.entryId === null || website ? 0 : 1;
     if (who === undefined || who.holders < holders) return { kind: "entry_not_found" };
-    if (who.holders > holders) return s.entryId === null ? { kind: "entry_not_found" } : { kind: "shared" };
+    if (who.holders > holders) return website ? { kind: "in_app" } : s.entryId === null ? { kind: "entry_not_found" } : { kind: "shared" };
     if (who.paid_by_other) return { kind: "paid_by_other" };
     const own = await personOf(tx, s.gymId, landsOn);
     if (own === null) return { kind: "entry_not_found" };
-    person = own;
+    // From the website the agreement names them as they typed it, the record's name folded the same (Q7).
+    person = website && s.buyer !== null ? { fullName: s.buyer.name, dateOfBirth: own.dateOfBirth } : own;
   }
+  // From the website only somebody 18 or over pays (Q7): a record whose date of birth says otherwise joins at the desk.
+  if (website && (await signsUnder18(tx, null, person.dateOfBirth, s.today, s.now)) === true) return { kind: "guardian_needed" };
   // The code typed (18k-v): the gym's own, ticked for the app, in its dates, within its uses counting those other members'
   // purchases keep, and not used by this record already where it is once per member. Two purchases never pass each other
   // for its last use: the gym's lock (taken with the record's) orders every writer, the desk's included; its own row is
@@ -248,7 +265,9 @@ async function purchasableIn(tx: TransactionSql, s: Buying): Promise<Purchasable
     if (!fits.ok) return { kind: "promo", words: promoRefusalWords(fits.reason, d?.startsOn == null ? null : dayWords(d.startsOn)) };
     if (d !== null) promo = { code: s.code, discount: d };
   }
-  const found = await workedFor(tx, { gymId: s.gymId, entryId: landsOn, typeId: s.typeId, gymName: s.gymName, today: s.today, personName: person.fullName, promo });
+  // From the website, the line as the page showed it to anybody: a gift waiting on a record found by their email stays for
+  // their next purchase, as the page could not show it before the email was proved.
+  const found = await workedFor(tx, { gymId: s.gymId, entryId: website ? null : landsOn, typeId: s.typeId, gymName: s.gymName, today: s.today, personName: person.fullName, promo });
   if (found === null || !found.m.ok) return { kind: "changed" };
   const { item, given } = found.worked;
   if (promo !== null && item.firstPayment.promo === null) return { kind: "promo", words: PROMO_CODE_WORDS.not_for(item.name) };
@@ -282,7 +301,10 @@ async function purchasableIn(tx: TransactionSql, s: Buying): Promise<Purchasable
   if (item.currency !== s.accountCurrency) return { kind: "currency" };
   // A repeating line is paid with their own card, on the sentence they ticked (18k-iv); a line paid once never is.
   let card: OwnCard | null = null;
-  if (item.repeats) {
+  if (item.repeats && website) {
+    // From the website its first payment is on Square's page; later bills are paid as any member's with no card saved.
+    if (s.charge !== null) return { kind: "changed" };
+  } else if (item.repeats) {
     if (s.charge === null) return { kind: "card_needed" };
     if (s.entryId === null || landsOn === null) return { kind: "card_no_record" };
     const checked = await cardCheckIn(tx, { gymId: s.gymId, entryId: landsOn, ...s.square, gymName: s.gymName, today: s.today, item, words: s.charge.words, pass: s.charge.verificationToken });
@@ -319,7 +341,8 @@ export interface NewPurchase extends Buying {
   accountId: string;
   locationId: string;
   requestKey: string;
-  openedBy: string;
+  /** Null from the website (Q7). */
+  openedBy: string | null;
   closesAt: Date;
   linkKey: string;
   linkId: string;
@@ -343,10 +366,10 @@ export async function writeOpenPurchase(sql: Sql, s: NewPurchase): Promise<OpenP
     await tx`
       INSERT INTO gym_app_payments (id, gym_id, entry_id, membership_type_id, bought, amount_minor, currency, environment, account_id,
                                     location_id, request_key, opened_by, opened_at, closes_at, link_key, link_id, order_id, url, state, checked_at,
-                                    discount_id)
+                                    discount_id, via)
       VALUES (${s.id}, ${s.gymId}, ${check.landsOn}, ${s.typeId}, ${tx.json(check.bought)}, ${s.amountMinor}, ${check.currency}, ${s.environment},
               ${s.accountId}, ${s.locationId}, ${s.requestKey}, ${s.openedBy}, ${s.now}, ${closesAt}, ${s.linkKey}, ${s.linkId}, ${s.orderId},
-              ${s.url}, 'open', ${s.now}, ${check.bought.discount?.id ?? null})`;
+              ${s.url}, 'open', ${s.now}, ${check.bought.discount?.id ?? null}, ${s.via})`;
     const [written] = await tx<RawPay[]>`SELECT ${COLUMNS(tx)} FROM gym_app_payments a WHERE a.gym_id = ${s.gymId} AND a.id = ${s.id}`;
     if (written === undefined) throw new Error("a purchase page just written was not read back");
     return { kind: "new", row: toRow(written) };
@@ -536,6 +559,10 @@ export interface Bought {
   row: AppPayRow;
   squarePaymentId: string;
   card: { brand: string; last4: string } | null;
+  /** The wallet Square names on the payment (`CASH_APP` for Cash App Pay, Q7); null for a card. */
+  wallet: string | null;
+  /** For a payment from the website (Q7): the invitation to the app is queued for the proved address once it is given. */
+  invites: InviteSettings | null;
   taken: number | null;
   today: string;
   now: Date;
@@ -590,10 +617,12 @@ export async function recordBought(sql: Sql, p: Bought): Promise<{ outcome: "pai
     // 18 (round one H1). The person's own age (14e-i-b) is read whole as at the press, when who signs was chosen, on their
     // day and the business's day of the press, so an 18th birthday before Square answers refuses nothing; it only ever makes
     // it under 18. The record's date of birth is read on the day Square took the money, as before.
-    if (why === "" && home !== null && bought !== null && bought.sign !== null) {
+    // From the website the person themselves pays, with an agreement or without: never somebody under 18 (Q7).
+    if (why === "" && home !== null && bought !== null && (bought.sign !== null || row.via === "website")) {
       const own = await signsUnder18(tx, row.openedBy, null, still.bought_on, row.openedAt);
       const minor = own === true ? true : isUnder18((await personOf(tx, row.gymId, home.entryId))?.dateOfBirth ?? null, p.today);
-      if ((bought.sign.signer === "person" && minor === true) || (bought.sign.signer === "guardian" && minor === false)) why = "signer_changed";
+      const signer = bought.sign?.signer ?? "person";
+      if ((signer === "person" && minor === true) || (signer === "guardian" && minor === false)) why = "signer_changed";
     }
     if (why === "" && home !== null && bought !== null && bought.totalMinor === row.amountMinor) {
       const what = given(bought);
@@ -605,7 +634,8 @@ export async function recordBought(sql: Sql, p: Bought): Promise<{ outcome: "pai
         requestKey: row.id,
         startsOn: what.startsOn,
         paid: true,
-        method: "app",
+        // From the website it reads as paid online, or with Cash App where that is what Square says paid it (Q7).
+        method: row.via === "website" ? (p.wallet === "CASH_APP" ? "cash_app" : "online") : "app",
         provider: { name: "square", paymentId: p.squarePaymentId },
         shownPriceMinor: what.priceMinor,
         shownTotalMinor: what.totalMinor,
@@ -642,8 +672,10 @@ export async function recordBought(sql: Sql, p: Bought): Promise<{ outcome: "pai
             membershipId: done.id,
           });
         }
+        // Joined from the website (Q7): their lead marked Joined, and the invitation to the app sent to the email they proved.
+        const invited = row.via === "website" ? await welcomeFromWebsite(tx, { gymId: row.gymId, entryId: home.entryId, invites: p.invites, at: p.now }) : null;
         await tx`
-          UPDATE gym_app_payments SET state = 'done', outcome = 'paid', entry_id = ${home.entryId}, held_membership_id = ${done.id}, square_payment_id = ${p.squarePaymentId},
+          UPDATE gym_app_payments SET state = 'done', outcome = 'paid', entry_id = ${home.entryId}, held_membership_id = ${done.id}, square_payment_id = ${p.squarePaymentId}, invited = ${invited},
                  member_payment_id = ${done.paymentId}, card_brand = ${p.card?.brand ?? null}, card_last4 = ${p.card?.last4 ?? null}, taken_minor = ${p.taken},
                  -- The signature now lives with the membership, and the buyer on their record; the page keeps no name or details.
                  bought = bought || '{"sign":null,"buyer":null,"charge":null}'::jsonb, finished_at = ${p.now}, checking_until = NULL,

@@ -71,6 +71,10 @@ export interface AppPayRow {
   /** The payment's receipt, once it is on the bill. */
   receiptNumber: number | null;
   finishedAt: Date | null;
+  /** Opened from the business's website (Q7), by nobody's account: `bought.buyer` is who is buying. */
+  via: "app" | "website";
+  /** A payment from the website, once paid: whether the invitation to the app was queued for the proved address. */
+  invited: boolean | null;
 }
 
 export interface RawPay {
@@ -106,6 +110,8 @@ export interface RawPay {
   square_payment_id: string | null;
   receipt_number: number | null;
   finished_at: Date | null;
+  via: string;
+  invited: boolean | null;
 }
 
 const OUTCOMES: readonly AppPayOutcome[] = ["paid", "closed", "not_recorded", "gone", "no_answer"];
@@ -145,13 +151,15 @@ export const toRow = (r: RawPay): AppPayRow => ({
   squarePaymentId: r.square_payment_id,
   receiptNumber: r.receipt_number,
   finishedAt: r.finished_at,
+  via: r.via === "website" ? "website" : "app",
+  invited: r.invited,
 });
 
 export const COLUMNS = (sql: SqlOrTx) =>
   sql`a.id, a.gym_id, a.entry_id, a.held_membership_id, a.membership_type_id, a.bought, a.period_index, a.fee_bill_id, a.amount_minor, a.currency, a.environment, a.account_id,
       a.location_id, a.request_key, a.opened_by, a.opened_at, a.closes_at, a.link_id, a.order_id, a.url, a.card_id, a.card_customer_id, a.card_brand,
       a.card_last4, a.charge_code, a.state, a.outcome,
-      a.close_wanted_at, a.close_wanted_by, a.square_payment_id, a.finished_at,
+      a.close_wanted_at, a.close_wanted_by, a.square_payment_id, a.finished_at, a.via, a.invited,
       (SELECT p.receipt_number FROM gym_member_payments p WHERE p.gym_id = a.gym_id AND p.id = a.member_payment_id) AS receipt_number`;
 
 /** Ended with money Square may have taken that is not on the bill: Square took another amount or the bill could not

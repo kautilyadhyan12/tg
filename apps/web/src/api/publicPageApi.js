@@ -2,7 +2,14 @@
 // browser's own fetch and the shared contracts, without the console's client. On the websites' own address (`kwazo.fyi`)
 // everything it asks for is on that same address, so a visitor loads nothing from getkwazo.com; inside the console (its
 // `/gyms/{slug}` and Your website's preview) it asks the api's own address. No cookie is sent: the website signs nobody in.
-import { gymEnquiryResponseSchema, publicGymPageResponseSchema, websiteReportResponseSchema } from '@app/shared';
+import {
+  gymEnquiryResponseSchema,
+  publicGymPageResponseSchema,
+  sendCodeResponseSchema,
+  websiteJoinPaymentResponseSchema,
+  websiteJoinQuoteResponseSchema,
+  websiteReportResponseSchema,
+} from '@app/shared';
 
 const API = import.meta.env.VITE_API_URL ?? '';
 
@@ -33,6 +40,8 @@ export function websiteApi(base = API) {
     return data;
   }
 
+  const post = (body) => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
   async function read(schema, what, request) {
     const parsed = schema.safeParse(await request);
     if (!parsed.success) throw contractError(what);
@@ -48,6 +57,11 @@ export function websiteApi(base = API) {
     /** Report this page (Q6): the reason and the words; the page is the one in the address. */
     report: (slug, body) =>
       read(websiteReportResponseSchema, 'your report', call(`${page(slug)}/reports`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })),
+    /** Pay online when joining (Q7): the line as this visitor pays for it, the code to their email, Pay, and how it went. */
+    joinQuote: (slug, body) => read(websiteJoinQuoteResponseSchema, 'this membership', call(`${page(slug)}/join/quote`, post(body))),
+    joinCode: (slug, body) => read(sendCodeResponseSchema, 'your code', call(`${page(slug)}/join/code`, post(body))),
+    joinPay: (slug, body) => read(websiteJoinPaymentResponseSchema, 'your payment', call(`${page(slug)}/join/payments`, post(body))),
+    joinStatus: (slug, id) => read(websiteJoinPaymentResponseSchema, 'your payment', call(`${page(slug)}/join/payments/${encodeURIComponent(id)}`)),
     /** A photo's address; `small` its small copy (the photo where it has none). */
     photoUrl: (slug, photoId, small = false) => at(`${page(slug)}/photos/${encodeURIComponent(photoId)}${small ? '/small' : ''}`),
     logoUrl: (slug, logoId, small = false) => at(`${page(slug)}/logo/${encodeURIComponent(logoId)}${small ? '/small' : ''}`),

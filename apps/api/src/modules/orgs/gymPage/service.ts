@@ -124,6 +124,8 @@ export interface GymPageDeps {
   addressKey: Buffer | null;
   /** The website's own address for a slug (Q6): on the websites' address where the server has one. */
   pageAddress: (slug: string) => string;
+  /** The lines Join may offer Pay online for now (Q7); none where it is not given. */
+  onlineJoin?: (gymId: string) => Promise<ReadonlySet<string>>;
 }
 
 type Limit = () => Promise<boolean>;
@@ -163,20 +165,23 @@ function facilitiesFrom(body: SetGymPageRequest): { facilities: GymFacility[]; o
 const worded = (line: SoldLine, taxIncluded: boolean): PageMembership =>
   pageMembership({ type: line.type, included: line.included, taxes: line.taxes, taxIncluded });
 
+type OnlineJoin = (gymId: string) => Promise<ReadonlySet<string>>;
+
+/** Pay online (Q7): a line sold in the app, at a price, while the business takes payments in the app; never a free one. */
+const withOnline = (m: PageMembership, online: ReadonlySet<string>): PageMembership => ({ ...m, online: !m.free && m.ask !== "trial" && online.has(m.typeId) });
+const onlineOf = (gymId: string, onlineJoin?: OnlineJoin): Promise<ReadonlySet<string>> => onlineJoin?.(gymId) ?? Promise.resolve(new Set<string>());
+
 /** The lines the page shows, as anybody reads them. */
-async function pageMemberships(sql: Sql, gymId: string): Promise<PageMembership[]> {
-  const [lines, taxIncluded] = await Promise.all([shownOnPage(sql, gymId), taxIncludedOf(sql, gymId)]);
-  return taxIncluded === null ? [] : lines.map((line) => worded(line, taxIncluded));
+async function pageMemberships(sql: Sql, gymId: string, onlineJoin?: OnlineJoin): Promise<PageMembership[]> {
+  const [lines, taxIncluded, online] = await Promise.all([shownOnPage(sql, gymId), taxIncludedOf(sql, gymId), onlineOf(gymId, onlineJoin)]);
+  return taxIncluded === null ? [] : lines.map((line) => withOnline(worded(line, taxIncluded), online));
 }
 
-/** Every live line, for Your page's "Show on your page" ticks. */
-async function membershipChoices(sql: Sql, gymId: string): Promise<GymPageMembershipChoice[]> {
-  const [lines, taxIncluded] = await Promise.all([priceListForPage(sql, gymId), taxIncludedOf(sql, gymId)]);
+/** Every live line, for Your page's "Show on your page" ticks, each saying whether visitors could pay for it online. */
+async function membershipChoices(sql: Sql, gymId: string, onlineJoin?: OnlineJoin): Promise<GymPageMembershipChoice[]> {
+  const [lines, taxIncluded, online] = await Promise.all([priceListForPage(sql, gymId), taxIncludedOf(sql, gymId), onlineOf(gymId, onlineJoin)]);
   if (taxIncluded === null) return [];
-  return lines.map((line) => {
-    const m = worded(line, taxIncluded);
-    return { ...m, shown: line.shown };
-  });
+  return lines.map((line) => ({ ...withOnline(worded(line, taxIncluded), online), shown: line.shown }));
 }
 
 /** The line a Join names, while the page shows it and it is of the kind asked (a trial for a trial, else a membership or a
@@ -187,7 +192,7 @@ async function askedLine(sql: Sql | TransactionSql, gymId: string, ask: GymEnqui
   return { kind: ask.kind, typeId: ask.typeId, name: line.name };
 }
 
-export async function getGymPage(deps: Pick<GymPageDeps, "sql" | "now" | "pageAddress">, userId: string, gymId: string, limit: Limit): Promise<GymPage | null> {
+export async function getGymPage(deps: Pick<GymPageDeps, "sql" | "now" | "pageAddress" | "onlineJoin">, userId: string, gymId: string, limit: Limit): Promise<GymPage | null> {
   const { org, privileges } = await requirePrivilege(deps, gymId, userId, "members.confirm");
   if (!(await limit())) return null;
   const saved = await repo.pageFor(deps.sql, gymId);
@@ -207,7 +212,7 @@ export async function getGymPage(deps: Pick<GymPageDeps, "sql" | "now" | "pageAd
     address: deps.pageAddress(org.slug),
     takenDownAt: (await repo.takenDownAt(deps.sql, gymId))?.toISOString() ?? null,
     mayChange: privileges.includes("org.manage"),
-    memberships: await membershipChoices(deps.sql, gymId),
+    memberships: await membershipChoices(deps.sql, gymId, deps.onlineJoin),
     ...lookOf(page, sections),
     reach: withDetails(page.reach, contact),
     contact: staffContact(contact, org.country),
@@ -501,7 +506,7 @@ const sectionsChanged = (): OrgsError => new OrgsError(409, "sections_changed", 
 const tidyHeadline = (typed: string): string => typed.replace(/\s+/g, " ").trim().slice(0, GYM_PAGE_MAX_HEADLINE_CHARS);
 
 export async function setGymPage(
-  deps: Pick<GymPageDeps, "sql" | "now" | "photos" | "log" | "pageAddress">,
+  deps: Pick<GymPageDeps, "sql" | "now" | "photos" | "log" | "pageAddress" | "onlineJoin">,
   userId: string,
   gymId: string,
   body: SetGymPageRequest,
@@ -620,7 +625,7 @@ export async function setGymPage(
     address: deps.pageAddress(org.slug),
     takenDownAt: (await repo.takenDownAt(deps.sql, gymId))?.toISOString() ?? null,
     mayChange: true,
-    memberships: await membershipChoices(deps.sql, gymId),
+    memberships: await membershipChoices(deps.sql, gymId, deps.onlineJoin),
     sections: kept,
     ...(await teamAndClasses(deps, gymId)),
   };
@@ -994,7 +999,7 @@ export async function livePage(sql: Sql, slug: string): Promise<repo.ShownPageRo
   return page;
 }
 
-export async function publicPage(deps: Pick<GymPageDeps, "sql" | "robotCheck" | "now">, slug: string): Promise<PublicGymPage> {
+export async function publicPage(deps: Pick<GymPageDeps, "sql" | "robotCheck" | "now" | "onlineJoin">, slug: string): Promise<PublicGymPage> {
   const page = await livePage(deps.sql, slug);
   if (page === null) throw notFound();
   const hours = await getGymHours(deps.sql, page.gymId);
@@ -1026,7 +1031,7 @@ export async function publicPage(deps: Pick<GymPageDeps, "sql" | "robotCheck" | 
     // Only today's closure: the notes further ahead were written for members.
     hours: { ...gymHours, savedWeek: [], closures: gymHours.closures.filter((closure) => closure.day === today) },
     robotCheckKey: deps.robotCheck.siteKey,
-    memberships: showing("memberships") ? await pageMemberships(deps.sql, page.gymId) : [],
+    memberships: showing("memberships") ? await pageMemberships(deps.sql, page.gymId, deps.onlineJoin) : [],
     look,
     colour,
     parts,

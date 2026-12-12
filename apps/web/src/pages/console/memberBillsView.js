@@ -530,6 +530,8 @@ export function cancelBillBody(draft) {
 /** What each ⋯ list offers, in a name and one line that says what it does (18o). */
 export const MENU_WORDS = {
   cardRefund: { label: 'Refund to card', hint: 'Square sends the money back to the card that paid.' },
+  // Paid with Cash App on the business's website (Q7): Square sends it back there.
+  cashAppRefund: { label: 'Refund to Cash App', hint: 'Square sends the money back to their Cash App.' },
   refund: { label: 'Note a refund', hint: 'You gave some or all of it back.' },
   refundElsewhere: { label: 'Note a refund', hint: 'You gave it back another way, such as cash.' },
   voidPayment: { label: 'Void payment', hint: 'It was recorded by mistake. The bill is outstanding again.' },

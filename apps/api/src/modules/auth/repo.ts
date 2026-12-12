@@ -936,7 +936,7 @@ export async function consumeOneTimeToken(
 
 /** `confirm`: a signed-in person's code to confirm it's them (owner alerts, 2026-12-05), bound to the account and kept
  *  with the sign-in that typed it (`family_id`): THAT sign-in is fresh for FRESH_CODE_MINUTES (`freshCodes`). */
-export type CodePurpose = "sign_in" | "delete_account" | "delete_account_web" | "change_email" | "confirm";
+export type CodePurpose = "sign_in" | "delete_account" | "delete_account_web" | "change_email" | "confirm" | "website_join";
 
 export interface SignInCodeRow {
   id: string;

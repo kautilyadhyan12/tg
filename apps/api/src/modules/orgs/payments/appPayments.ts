@@ -223,6 +223,8 @@ async function settle(a: Asking & { row: { orderId: string } }, order: SquareOrd
   if (payment === undefined) return "none";
   const card = payment.card_details?.card;
   const cardSeen = card?.card_brand != null && card.last_4 != null ? { brand: card.card_brand, last4: card.last_4 } : null;
+  // Cash App Pay names no card: its wallet says so (Q7).
+  const wallet = payment.source_type === "WALLET" ? (payment.wallet_details?.brand ?? null) : null;
   const gym = await repo.readGym(deps.sql, row.gymId);
   const now = deps.now();
   const today = dayInTz(now, gym?.timezone ?? "UTC");
@@ -233,7 +235,7 @@ async function settle(a: Asking & { row: { orderId: string } }, order: SquareOrd
   // bill's amount, or another; null where Square named another money.
   const totals = taken.map((p) => p.total_money ?? p.amount_money);
   const tookMinor = totals.every((t) => t.currency === row.currency) ? totals.reduce((sum, t) => sum + t.amount, 0) : null;
-  const paid = { row, squarePaymentId: payment.id, card: cardSeen, taken: tookMinor, today, now, tell: a.tell, ...(refuse === undefined ? {} : { refuse }) };
+  const paid = { row, squarePaymentId: payment.id, card: cardSeen, wallet, invites: deps.invites ?? null, taken: tookMinor, today, now, tell: a.tell, ...(refuse === undefined ? {} : { refuse }) };
   if (row.typeId !== null) {
     // A line bought is given as of the day Square took the money on the gym's clock, not the day it is recorded: a day pass
     // paid at 23:50 and first looked at after midnight is still that day's (round one's re-check, H1b).
@@ -379,6 +381,8 @@ export async function startAppPayment(deps: PaymentsDeps, userId: string, gymId:
     currency: before.currency,
     // A fee is listed as the fee it is, as the Terminal lists it ("No-show fee").
     note: before.line.kind === "fee" ? MEMBER_FEE_WORDS[before.line.fee] : APP_PAYMENT.note,
+    cashApp: false,
+    redirectUrl: null,
   });
   if (made.kind === "unavailable") throw squareDown();
   if (made.kind === "refused") {

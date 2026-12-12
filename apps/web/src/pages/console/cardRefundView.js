@@ -40,7 +40,7 @@ export function cardRefundBoxWords(m, name, payment, check, live, fee = null) {
   const keeps = live && fee === null ? ` ${capital(name)} keeps the membership and its dates: to end it, use Cancel membership.` : '';
   const forWhat = fee === null ? '' : ` for ${fee.about}`;
   return {
-    title: `Refund ${name}'s ${fee === null ? m.typeName : fee.name} to the card`,
+    title: `Refund ${name}'s ${fee === null ? m.typeName : fee.name} to ${payment.method === 'cash_app' ? 'Cash App' : 'the card'}`,
     detail: `This is for the ${formatMinor(payment.amountMinor, m.currency)} paid on ${dayWords(payment.paidOn)}${forWhat}.${some} ${CARD_REFUND_WORDS.fee} ${CARD_REFUND_WORDS.days}${keeps}`,
     // What Square gave back comes in by itself, a member's payment (18d-iv-d-i) and a sale (18d-iv-d-ii) alike.
     inSquare: check.refundedInSquareMinor > 0 ? `Square shows ${formatMinor(check.refundedInSquareMinor, m.currency)} more of this payment was refunded there. It will appear here by itself within the hour.` : null,
@@ -62,9 +62,9 @@ export function cardRefundBody(m, check, draft) {
   return { problem: null, body: { ...base, terminalId: draft.terminalId } };
 }
 
-/** The button says what it does and to which card. */
-export function cardRefundButton(m, check, draft) {
-  const to = check.card === null ? 'the card' : cardName(check.card);
+/** The button says what it does and to which card, or to Cash App (Q7). */
+export function cardRefundButton(m, check, draft, method = null) {
+  const to = method === 'cash_app' ? 'Cash App' : check.card === null ? 'the card' : cardName(check.card);
   const amountMinor = priceToMinor(draft.amount, m.currency);
   if (check.onTerminal === true) return amountMinor === null || amountMinor <= 0 ? 'Refund on the Terminal' : `Refund ${formatMinor(amountMinor, m.currency)} on the Terminal`;
   return amountMinor === null || amountMinor <= 0 ? `Refund to ${to}` : `Refund ${formatMinor(amountMinor, m.currency)} to ${to}`;

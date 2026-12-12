@@ -356,7 +356,7 @@ async function mayEmail(tx: TransactionSql, gymId: string, email: string, hmac: 
 export async function inviteEntryInTx(
   tx: TransactionSql,
   settings: InviteSettings,
-  input: { gymId: string; entryId: string; userId: string; at: Date },
+  input: { gymId: string; entryId: string; userId: string | null; at: Date },
 ): Promise<{ outcome: "queued" | "already_invited"; hmac: string }> {
   const { email, hmac, invite } = await inviteable(tx, settings, input.gymId, input.entryId, input.at);
   if (invite !== null && repo.alreadyInvited(invite)) return { outcome: "already_invited", hmac };

@@ -276,7 +276,7 @@ export const gymMemberListEntries = pgTable(
       sql`cardinality(${t.needsReview}) <= 104 AND cardinality(${t.reviewChecked}) <= 104`,
     ),
     check("gym_member_list_entries_identity_key_check", sql`${t.identityKey} ~ '^[0-9a-f]{64}$'`),
-    check("gym_member_list_entries_source_check", sql`${t.source} IN ('upload','typed','member')`),
+    check("gym_member_list_entries_source_check", sql`${t.source} IN ('upload','typed','member','website')`),
     check("gym_member_list_entries_contact_check", sql`${t.email} IS NOT NULL OR ${t.phoneE164} IS NOT NULL`),
   ],
 );

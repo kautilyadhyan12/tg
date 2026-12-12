@@ -926,7 +926,8 @@ if (square === null) {
     async (job) => {
       if (job.name !== PAYMENTS_SQUARE_JOB) throw new Error(`unknown job on ${PAYMENTS_QUEUE}: ${job.name}`);
       // The minute's line, then a minute in which a step failed fails the job (M10).
-      await squareMinute({ sql, square, log, now: () => new Date(), agreementCopy }, job.name);
+      // Somebody who joined from the website is invited to the app once paid (Q7).
+      await squareMinute({ sql, square, log, now: () => new Date(), agreementCopy, invites }, job.name);
     },
     { connection },
   );

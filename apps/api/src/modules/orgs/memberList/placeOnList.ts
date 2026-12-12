@@ -46,7 +46,7 @@ export async function holderOf(tx: TransactionSql, gymId: string, values: EntryV
  *  that holds it. Shared by "Add member", "put an app member on the list" and a purchase in the app (18k-iii-b). */
 export async function placeOnList(
   tx: TransactionSql,
-  input: { gymId: string; userId: string | null; at: Date; values: EntryValues; source: "typed" | "member"; revive: (stored: repo.StoredEntry) => EntryValues; via?: string },
+  input: { gymId: string; userId: string | null; at: Date; values: EntryValues; source: "typed" | "member" | "website"; revive: (stored: repo.StoredEntry) => EntryValues; via?: string },
 ): Promise<Placed> {
   const { gymId, values, at } = input;
   const holder = await holderOf(tx, gymId, values);
