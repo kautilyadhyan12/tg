@@ -1,12 +1,12 @@
 // The weight-plate exercises' proof (ROADMAP 54c; spec Part 2 §12.5), a few minutes on the laptop, so it runs with the other
-// proof files (vitest.config.ts `PROOF_FILES`, GitHub's "lunge" part).
+// proof files (vitest.config.ts `PROOF_FILES`, GitHub's "references-squats" part).
 //   - Each exercise's reference video, the clip members are shown and so where they stand the phone (Kd, 2026-12-02), under
 //     every replay that must hold, from a phone on the floor and on the phone's own reading: every rep counted by eye,
 //     nothing marked, nothing said.
 //   - The lunge's lean, its one new check: its line is what form-check sets; no proper lunge is marked under any replay,
 //     with each person left out too; drawn onto the real lunges just past its line it is marked, just short of it it is
 //     not, and past the lunge's own "chest up" the rep is told "Keep your chest up." once the set has counted one. Every
-//     other movement under the lunge, under every replay, is a file of its own since 54s-i (weightPlatesOthersProof.test.ts).
+//     other movement under the lunge, under every replay, is played with every movement's replay tables since 54x (helpers/replayProofs.ts).
 import { describe, expect, it } from "vitest";
 import type { ExerciseCamera, Movement } from "@app/shared/movement";
 import { fitForm, formRows } from "../scripts/formCheck.js";
