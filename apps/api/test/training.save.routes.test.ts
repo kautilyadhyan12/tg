@@ -352,9 +352,11 @@ d("saving a workout from the phone (real Postgres)", () => {
       try {
         let waiting = 0;
         for (let i = 0; i < 100 && waiting === 0 && !isDone(); i++) {
+          // The save's own wait only: it takes the lock shared, while another test file's seed, publishing at the same
+          // moment, waits for it whole and would be counted too.
           waiting = (await sql<{ n: number }[]>`
-            SELECT count(*)::int AS n FROM pg_stat_activity
-            WHERE wait_event_type = 'Lock' AND wait_event = 'advisory' AND ${pid} = ANY(pg_blocking_pids(pid))`)[0]?.n ?? 0;
+            SELECT count(*)::int AS n FROM pg_locks
+            WHERE locktype = 'advisory' AND mode = 'ShareLock' AND NOT granted AND ${pid} = ANY(pg_blocking_pids(pid))`)[0]?.n ?? 0;
           if (waiting === 0 && !isDone()) await new Promise((r) => setTimeout(r, 100));
         }
         expect(waiting).toBe(1);
