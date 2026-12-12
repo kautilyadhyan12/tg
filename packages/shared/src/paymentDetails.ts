@@ -203,14 +203,41 @@ function bankCodeIn(text: string): PaymentDetail | null {
 
 /** "SWIFT: CHASUS33", "SWIFT/BIC CHASUS33XXX": a bank's four letters, its country's two, two of its place, three of a branch
  *  or none, in capitals as a code is written (ISO 9362). A code of letters alone is one only where "code" or "BIC" says so,
- *  or with its branch's three (eleven in all): in small letters it is a word ("swift recovery"), and a studio named Swift
- *  writes "SWIFT RECOVERY ROOM", "SWIFT - BOOTCAMP" and "SWIFT: STRENGTH": all are kept. */
-const SWIFT = /(?<![A-Za-z])(?:swift|bic)(\s*\/\s*bic)?(\s*code)?\s*([:#-])?\s*([A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?)(?![A-Za-z0-9])/gi;
+ *  with its branch's three (eleven in all), or after "SWIFT" and a sign in a box about a bank transfer: in small letters it is
+ *  a word ("swift recovery"), and a studio named Swift writes "SWIFT RECOVERY ROOM", "SWIFT - BOOTCAMP" and "SWIFT: STRENGTH":
+ *  all are kept. */
+const SWIFT = /(?<![A-Za-z])(swift|bic)(\s*\/\s*bic)?(\s*code)?\s*([:#-])?\s*([A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?)(?![A-Za-z0-9])/gi;
+
+/** Two-letter country codes (ISO 3166-1 and the few older ones banks still meet), as Node's own list names them. */
+const COUNTRY_CODES: ReadonlySet<string> = new Set(
+  `
+  AC AD AE AF AG AI AL AM AN AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BU BV BW
+  BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CP CQ CR CS CU CV CW CX CY CZ DD DE DG DJ DK DM DO DY DZ EA EC EE EG EH
+  ER ES ET EU EZ FI FJ FK FM FO FR FX GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU HV
+  IC ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA
+  MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NH NI NL NO NP NR NU NZ OM PA PE
+  PF PG PH PK PL PM PN PR PS PT PW PY QA QO RE RH RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SU
+  SV SX SY SZ TA TC TD TF TG TH TJ TK TL TM TN TO TP TR TT TV TW TZ UA UG UK UM UN US UY UZ VA VC VD VE VG VI VN VU
+  WF WS XA XB XK YD YE YT YU ZA ZM ZR ZW
+`
+    .trim()
+    .split(/\s+/),
+);
+
+/** Words of a bank transfer: where one stands, "SWIFT:" and a code of letters with a country in its fifth and sixth is one. */
+const BANK_WORDS = /(?<![A-Za-z])(bank|wire|account|a\/c|acct|iban|beneficiary|routing)(?![A-Za-z])/i;
 
 function swiftIn(text: string): PaymentDetail | null {
   for (const found of text.matchAll(SWIFT)) {
-    const code = found[4] ?? "";
-    const marked = found[1] !== undefined || found[2] !== undefined || /[0-9]/.test(code) || code.length === 11;
+    const code = found[5] ?? "";
+    // Round one's re-check, L6: "BIC DEUTDEFF", and "SWIFT: SBININBB" with a bank word in the box.
+    const marked =
+      (found[1] ?? "").toLowerCase() === "bic" ||
+      found[2] !== undefined ||
+      found[3] !== undefined ||
+      /[0-9]/.test(code) ||
+      code.length === 11 ||
+      (found[4] !== undefined && COUNTRY_CODES.has(code.slice(4, 6).toUpperCase()) && BANK_WORDS.test(text));
     if (code === code.toUpperCase() && /^[A-Z]{6}/.test(code) && marked) return { kind: "swift", text: code };
   }
   return null;

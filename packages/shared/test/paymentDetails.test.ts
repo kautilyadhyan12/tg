@@ -99,6 +99,9 @@ const REFUSED: [string, string, string][] = [
   ["a SWIFT/BIC code with a branch", "SWIFT/BIC: BOFAUS3NXXX", "swift"],
   ["a SWIFT code, no digit, after a colon", "SWIFT code: HDFCINBB", "swift"],
   ["a SWIFT code with its branch, letters alone", "SWIFT HDFCINBBXXX", "swift"],
+  // Round one's re-check, L6: "BIC" first, and State Bank of India's own code after "SWIFT:" where the box is about a transfer.
+  ["a BIC first", "BIC DEUTDEFF", "swift"],
+  ["SWIFT: and letters, for a wire", "For wires: SWIFT: SBININBB, beneficiary Iron Fit Gym", "swift"],
   // The services' own spellings, as a bank's or Interac's page writes them (round one's re-check, H4).
   ["Zelle® then an email", "Zelle® payments@ironfit.com", "app"],
   ["Zelle® to a phone number", "Zelle® to (555) 123-4567", "app"],
@@ -168,6 +171,7 @@ const KEPT: [string, string][] = [
   ["the phone for questions about the apps", "Call (555) 123-4567 for PayPal or Venmo questions"],
   ["a studio named Swift: a class", "SWIFT - BOOTCAMP every Saturday"],
   ["a studio named Swift: a heading", "SWIFT: STRENGTH CLASSES"],
+  ["a studio named Swift, with no transfer in its words", "SWIFT: STRENGTH CLASSES. Book a free trial."],
   ["transit, then a sentence", "Right by transit. 12000 square feet of training space."],
 ];
 
