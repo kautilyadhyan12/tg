@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 import type { Video } from "../scripts/bodyCheck.js";
 import { readKept } from "../scripts/bodyCheck.js";
 import { JUDGED, faithful, phoneLean, positionsTable } from "../scripts/floorView.js";
-import { countedTimes, holds, openRow, proofVideos, readMovement, replayTable, runMovement } from "../scripts/movementCheck.js";
+import { countedTimes, holds, proofVideos, readMovement, replayTable, runMovement } from "../scripts/movementCheck.js";
 import { MOVEMENT_VIDEOS } from "../scripts/movementVideos.js";
 import { FLOOR_LEAN, FLOOR_LEANS_MEASURED, FLOOR_LENS, LENS_MM, REPLAYS, everyNth, floorSquatSets, floorWander, onTheFloor, wanderOf, wanderSpread } from "../scripts/replays.js";
 import { hopTime } from "../src/index.js";
@@ -257,10 +257,7 @@ describe("every proof video seen through the floor view, shown: the numbers the 
     const rows = replayTable(SQUAT, VIDEOS.filter((v) => v.entry.movement !== "squat"), [replay]);
     // The list's own numbers (video-counts).
     expect([rows.length, rows.filter((r) => r.tried).length]).toEqual([countOf("other videos judged under the squat"), countOf("other videos the floor view tries")]);
-    expect(rows.filter((r) => r.tried && !openRow(r) && (r.count > 0 || (r.entry.told === undefined && r.reps.some((x) => x.verdict === "short")))).map((r) => r.label)).toEqual([]);
-    // But the rows written on their videos (54s-ii: a thruster whose arm, redrawn from the floor, climbs just under the squat's
-    // "no press"), each counted 1 at most, in plain sight.
-    expect(rows.filter((r) => r.tried && openRow(r)).map((r) => [r.label, r.count])).toEqual([["thruster_barbell_6 3.6-12.8 s", 1]]);
+    expect(rows.filter((r) => r.tried && (r.count > 0 || (r.entry.told === undefined && r.reps.some((x) => x.verdict === "short")))).map((r) => r.label)).toEqual([]);
   });
 
   it(`of the ${String(countOf("squat sets the floor view tries"))} squat sets tried, all but five count by eye; those that do not, as written in the spec`, () => {

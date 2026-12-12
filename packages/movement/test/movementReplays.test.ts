@@ -112,8 +112,6 @@ describe("each squat video counts what a person counts by eye, however the world
       "usual_v11 30-39 s: chip's gap",
       "overhead_squat_pvc_6: chip's gap",
       "floor_phone_test 0-12 s: faster",
-      // 54s-ii: his arms raised overhead as he stands, done faster, read as a thruster's press.
-      "usual_v11 30-39 s: faster",
       "overhead_squat_pvc_6: faster",
       "floor_phone_test 13.9-21.1 s: slower",
       "usual_v11 30-39 s: slower",

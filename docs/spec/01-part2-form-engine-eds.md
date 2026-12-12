@@ -4085,7 +4085,7 @@ split and the lunge and the squat jack each counted his first squat.
   the most they reached after it, read as standing ready reads them and never against a standing a run of reps takes at the top; a place
   to read a rule, `at` "after the bottom", from the deepest frame on through the moment after, its furthest the way the rule asks; a
   movement's own moment after (`after`, ms: the thruster's elbows straighten 0.13 to 0.47 s after the squat stands, and the matcher's 0.4 s
-  judged their press half way, so it reads a second and its count comes as the bar locks out); a place `at` "before the depth", the moment
+  judged their press half way, so it reads a second and its count comes about a second after the squat stands, after the bar locks out); a place `at` "before the depth", the moment
   before the rep and the rep until it first goes as deep as its depth line; and a fall seen past an "at most" line decides as one seen
   past an "at least" line does, however its readings break off after (a run of kettlebell thrusters, the bell passing her face).
 - **The squat gains "no press"**: the arm's climb from its bottom at most 83.5 (half way from 79.25 to 87.66), so a squat whose weight is
@@ -4097,7 +4097,9 @@ split and the lunge and the squat jack each counted his first squat.
   gains "dip stays short"**: the hips sink at most 0.42 of a leg, read "before the depth", over the two seconds before the arms rise and on
   until they first pass level: one second let a thruster done twice as slowly through, its squat's bottom earlier; read to the arms' top it
   took in a split jerk's own catch (the hips 0.49 to 0.53 down as the bar locks out, under four replays); read only before the rep it
-  missed one woman's first thruster, whose elbows rise in the rack as she sinks so that her rep begins in the squat. Its "knees dip" is
+  missed one woman's first thruster, whose elbows rise in the rack as she sinks so that her rep begins in the squat. It is the job's
+  closest line: the push presses' own deepest dip reads 0.41 (0.42 with each person left out), so a new push press or jerk video is
+  measured against it first. Its "knees dip" is
   written from its reason, 12, as 54s-i set it (half way from the nearest strict press, 8.43, to the shallowest push press, 13.85): fitted
   again, the thrusters, read part way down by the tool's shallower measuring depth, took its kept-out case away. So the woman who dips
   least (54s-i: 1 of 2 with herself left out, the line then 17) counts 2 of 2. Its four camera files are raised one version.

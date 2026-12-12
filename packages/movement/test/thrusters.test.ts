@@ -1,15 +1,16 @@
 // The thrusters and the Sots press (ROADMAP 54s-ii; spec Part 2 §12.5 "As built, the thrusters and the Sots press"): Kd's Barbell
 // Thruster and Kettlebell Thruster folders, one movement (a front squat whose drive carries the weight straight overhead, counted
-// from the hips as the squat is and read a second after it stands, as the press locks out), and his Barbell Sots Press Behind The
-// Neck folder, another (a press made sitting still at the bottom of a deep squat). The worst thing: a proper thruster or Sots press
-// not counted, or wrongly told to change its form; or a member who chose the squat, the push press or the press counted for
-// thrusters (before this job the squat counted 20 of the thrusters as squats). The real videos first; then each new reading the
-// job added, drawn on its own by its own name.
+// from the hips as the squat is and judged about a second after the squat stands, once the press has locked out), and his Barbell
+// Sots Press Behind The Neck folder, another (a press made sitting still at the bottom of a deep squat). The worst thing: a proper thruster or Sots press
+// not counted, or wrongly told to change its form; or a member who chose the push press or the press counted for thrusters
+// (before this job the push press counted 12 of them). Under the squat a thruster's squat counts as a squat (Kd's ruling): without
+// the bar the camera cannot tell it from a squat whose arms rise overhead as the person stands. The real videos first; then each new
+// reading the job added, drawn on its own by its own name.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { KP, type ExerciseCamera, type Movement } from "@app/shared/movement";
+import { KP, type ExerciseCamera, type Movement, type MovementFrame } from "@app/shared/movement";
 import { MATCH_LIMITS, MEASURE_LIST, MovementMatcher, parseMovement, type MeasureName, type MeasuredBody, type Reading, type SteadyBody, type SteadyPoint } from "../src/index.js";
 import { proofVideos, readExercise, readMovement, runMovement } from "../scripts/movementCheck.js";
 import { forMovement } from "../scripts/movementVideos.js";
@@ -71,18 +72,21 @@ describe("the worst thing the other way: no thruster or Sots press is counted by
     ["sots-press", SOTS],
     ["thruster", THRUSTER],
   ] as const)("under %s, as filmed", (_name, movement) => {
-    const rows = mine.filter((v) => v.entry.movement !== movement.name).map((v) => [v.video.label, runMovement(movement, v.video)] as const);
+    // Under the squat, all but the thrusters, whose squat counts (the next test).
+    const rows = mine.filter((v) => v.entry.movement !== movement.name && forMovement(v.entry, movement.name).open === undefined).map((v) => [v.video.label, runMovement(movement, v.video)] as const);
     expect(rows.length).toBeGreaterThanOrEqual(2);
     expect(rows.filter(([, run]) => run.count !== 0 || told(run.reps).length > 0).map(([label, run]) => [label, run.count, told(run.reps)])).toEqual([]);
   });
 
-  // The squat counted 20 of the thrusters as squats before this job ("no press"), and the push press 12 of them ("dip stays
-  // short"): each is now refused by its own new rule, silently.
-  it("under the squat every judged thruster is another movement by \"no press\" or the squat's own rules, never counted", () => {
-    const rule = (v: (typeof mine)[number]): string[] => [...new Set(runMovement(SQUAT, v.video).reps.map((r) => r.rule ?? r.verdict))];
+  // Kd's ruling (54s-ii): a thruster's squat counts as a squat, written on each thruster video; the push press, which counted 12 of
+  // them before this job, refuses them by "dip stays short" (the next test).
+  it("under the squat a thruster's squat counts as a squat, never more than its reps, and nothing is said but what the camera could not see", () => {
     const judged = judgedOf(THRUSTER);
-    expect(judged.filter((v) => rule(v).includes("no press")).length).toBeGreaterThanOrEqual(6);
-    expect(judged.flatMap((v) => runMovement(SQUAT, v.video).reps.filter((r) => r.verdict === "counted").map(() => v.video.label))).toEqual([]);
+    expect(judged.every((v) => forMovement(v.entry, SQUAT.name).open !== undefined)).toBe(true);
+    const runs = judged.map((v) => [v, runMovement(SQUAT, v.video)] as const);
+    expect(runs.filter(([v, run]) => run.count > (v.entry.reps ?? 0)).map(([v]) => v.video.label)).toEqual([]);
+    expect([runs.reduce((n, [, run]) => n + run.count, 0), runs.reduce((n, [v]) => n + (v.entry.reps ?? 0), 0)]).toEqual([20, 26]);
+    expect(runs.flatMap(([, run]) => told(run.reps)).filter((w) => w !== "Keep your whole body in view.")).toEqual([]);
   });
 
   it("the fix that every movement gets: a run of kettlebell thrusters under the push press, the second's hips seen 0.63 of a leg down before its readings broke off as the bell passed her face, is refused by \"dip stays short\"", () => {
@@ -196,9 +200,9 @@ const COUNTED: Rep[] = [{ verdict: "counted", rule: null, reason: null }];
 const otherBy = (rule: string): Rep[] => [{ verdict: "other", rule, reason: null }];
 
 describe("a climb from the bottom (\"climb\"): how far the arm rose from the rep's own bottom to the most it reached after it", () => {
-  it("a thruster drawn as Kd's people do one: counted as a thruster; under the squat another movement by \"no press\", silent", () => {
+  it("a thruster drawn as Kd's people do one: counted as a thruster, and under the squat its squat counted (Kd's ruling)", () => {
     expect(reps(thruster())).toEqual(COUNTED);
-    expect(reps(thruster(), 6500, SQUAT)).toEqual(otherBy("no press"));
+    expect(reps(thruster(), 6500, SQUAT)).toEqual(COUNTED);
   });
 
   it("a front squat, the bar held in the rack all through: the squat counts it; the thruster reads no climb, another movement, silent", () => {
@@ -211,7 +215,7 @@ describe("a climb from the bottom (\"climb\"): how far the arm rose from the rep
     expect(reps(squat(ONE, OVERHEAD, LOCKED))).toEqual(otherBy("arms climb"));
   });
 
-  it("three thrusters with no pause between, each standing taken with the bar overhead: three counted, and the squat counts none", () => {
+  it("three thrusters with no pause between, each standing taken with the bar overhead: three counted, and the squat counts their three squats", () => {
     // From the rack, three times: down from 1.5 s, the hips back up 1.5 s later and the press locked 0.25 s after, held 0.3 s,
     // lowered into the next squat; the standing between them is taken overhead.
     const each = 2600;
@@ -224,12 +228,47 @@ describe("a climb from the bottom (\"climb\"): how far the arm rose from the rep
       return { ...squatAt(t, s), trunk: 8, arm: up > 0 ? between(RACK, OVERHEAD, up) : fromRack, elbow: up > 0 ? between(RACK_ELBOW, LOCKED, up) : RACK_ELBOW };
     };
     expect(reps(shape, 1500 + 3 * each + 2000).map((r) => r.verdict)).toEqual(["counted", "counted", "counted"]);
-    expect(reps(shape, 1500 + 3 * each + 2000, SQUAT).map((r) => r.rule)).toEqual(["no press", "no press", "no press"]);
+    expect(reps(shape, 1500 + 3 * each + 2000, SQUAT).map((r) => r.verdict)).toEqual(["counted", "counted", "counted"]);
   });
 
   it("a squat whose arms are raised overhead 1.5 s after it stands, long after the press of a thruster: the squat counts it, the thruster does not", () => {
     expect(reps(squat(ONE, RACK, RACK_ELBOW, 4500), 7000, SQUAT)).toEqual(COUNTED);
     expect(reps(squat(ONE, RACK, RACK_ELBOW, 4500), 7000)).toEqual(otherBy("arms climb"));
+  });
+});
+
+/** The phone framing the head near the top of the picture: every point more than 0.02 picture heights above the middle of the
+ *  nose's heights over the set is off the picture (54s-ii's review). */
+function headAtTheTop(frames: readonly MovementFrame[]): MovementFrame[] {
+  const noses = frames.flatMap((f) => {
+    const y = f.people[0]?.points[KP.nose]?.[1];
+    return y === undefined ? [] : [y];
+  }).sort((a, b) => a - b);
+  const line = (noses[Math.floor(noses.length / 2)] ?? 0) - 0.02;
+  return frames.map((f) => ({
+    ...f,
+    people: f.people.map((p) => ({ world: p.world, points: p.points.map((q): [number, number, number, number, number] => (q[1] < line ? [q[0], -0.05, q[2], 0, 0] : [q[0], q[1], q[2], q[3], q[4]])) })),
+  }));
+}
+
+describe("the worst thing, where the hands rise above the top of the picture as the bar locks out", () => {
+  // Before the fix (54s-ii's review) Barbell Thruster3 was told "Straighten your arms overhead." four times and five others once
+  // or twice: the arms' readings after the bottom stopped where the hands left the picture, short of straight. A reading short
+  // of its line where the readings broke off decides nothing, as the push press's own readings never did.
+  it("no proper thruster is told to straighten its arms or counted wrongly: each rep counts, or says what the camera could not see", () => {
+    const rows = judgedOf(THRUSTER).map((v) => {
+      const run = runMovement(THRUSTER, { ...v.video, frames: headAtTheTop(v.video.frames) });
+      return [v.video.label, run.count, run.reps.filter((r) => r.verdict !== "counted").map((r) => [r.verdict, r.reason])] as const;
+    });
+    expect(rows.filter(([, count, others]) => count > 0 || others.length > 0).length).toBe(rows.length);
+    expect(rows.flatMap(([label, , others]) => others.filter(([verdict, reason]) => verdict !== "unseen" || reason !== "Keep your whole body in view.").map((o) => `${label}: ${o.join(" ")}`))).toEqual([]);
+    expect(rows.find(([label]) => label === "thruster_barbell_3 2.3-16.6 s")?.[2]).toEqual(Array.from({ length: 4 }, () => ["unseen", "Keep your whole body in view."]));
+  });
+
+  it("the push press, framed the same, says the same", () => {
+    const v = VIDEOS.find((x) => x.video.label === "push_press_barbell_1 2.1-8.73 s");
+    if (v === undefined) throw new Error("no push_press_barbell_1");
+    expect(runMovement(PUSH_PRESS, { ...v.video, frames: headAtTheTop(v.video.frames) }).reps.map((r) => [r.verdict, r.reason])).toEqual([["unseen", "Keep your whole body in view."]]);
   });
 });
 

@@ -246,10 +246,9 @@ export interface MatchFrame {
  *  movement" (unseen, the rep is another movement). */
 const mustSee = (rule: MovementRule): boolean => rule.seen !== "when-seen";
 
-/** Whether a rule reads a rep's moment after with every frame: leaving the floor, the feet lifted or a height risen above
- *  standing. (The feet's travel reads it too, as the middle of it: `travelAfter`.) */
-/** A rule that reads the moment after the rep as well: leaving the floor, a height risen above standing, and a climb from the
- *  bottom (54s-ii: a thruster's press, as the squat is back up). */
+/** A rule that reads the moment after the rep with every frame: leaving the floor, a height risen above standing, a climb from
+ *  the bottom and a reading after the bottom (54s-ii: a thruster's press, as the squat is back up). (The feet's travel reads it
+ *  too, as the middle of it: `travelAfter`.) */
 const afterToo = (rule: MovementRule): boolean => rule.read.kind === "lift" || rule.read.kind === "rise" || rule.read.kind === "climb" || rule.at === "after the bottom";
 
 /** A point on the picture, picture heights; null when not seen. */
@@ -1779,10 +1778,16 @@ export class MovementMatcher {
     if (rule.read.kind === "time") return ((rep.back ?? samples[samples.length - 1]?.t ?? rep.start) - rep.start) / 1000;
     // The moment before the rep and the rep until its bottom (54s-i): a push press's dip and drive, the knees bent deepest
     // before the arms reach the top, its furthest; nothing where its readings broke off there.
-    if (rule.at === "before the bottom") return this.changeToBottom(rule, rep, this.longestBreak(rep));
-    if (rule.at === "before the depth") return this.changeToDepth(rule, rep, this.longestBreak(rep));
-    if (rule.read.kind === "climb") return this.climbOf(rule, samples);
-    if (rule.at === "after the bottom") return this.afterBottom(rule, samples);
+    if (rule.at === "before the bottom") {
+      const deepest = rep.samples.reduce<Sample | null>((a, s) => (s.drop !== null && (a === null || s.drop > (a.drop ?? Number.NEGATIVE_INFINITY)) ? s : a), null);
+      return this.changeUntil(rule, rep, this.longestBreak(rep), deepest?.t ?? rep.start);
+    }
+    if (rule.at === "before the depth") {
+      const reached = rep.samples.find((s) => s.drop !== null && s.drop >= this.depth);
+      return this.changeUntil(rule, rep, this.longestBreak(rep), reached?.t ?? rep.samples[rep.samples.length - 1]?.t ?? rep.start);
+    }
+    if (rule.read.kind === "climb") return this.climbOf(rule, samples, rep);
+    if (rule.at === "after the bottom") return this.afterBottom(rule, samples, rep);
     if (rule.at === "bottom" || rule.at === "lower half") {
       const deepest = Math.max(...samples.map((s) => s.drop ?? Number.NEGATIVE_INFINITY));
       if (!Number.isFinite(deepest)) return null;
@@ -1820,9 +1825,11 @@ export class MovementMatcher {
   }
 
   /** A reading from the rep's deepest frame on, over the way back up and the moment after (`at` "after the bottom", 54s-ii):
-   *  its furthest the way the rule asks, the most for "at least" and the least for "at most"; nothing where it went unread
-   *  there. A thruster's arms straighten overhead as its squat stands. */
-  private afterBottom(rule: MovementRule, samples: readonly Sample[]): number | null {
+   *  its furthest the way the rule asks, the most for "at least" and the least for "at most". A thruster's arms straighten
+   *  overhead as its squat stands. Seen past its line it stands, whatever went unread; short of it, where the readings broke
+   *  off there (`brokenFrom`), nothing is decided: a proper thruster whose hands rose above the top of the picture as the bar
+   *  locked out was told to straighten its arms (54s-ii's review). */
+  private afterBottom(rule: MovementRule, samples: readonly Sample[], rep: Rep): number | null {
     let deepest: Sample | null = null;
     for (const s of samples) if (s.drop !== null && (deepest === null || s.drop > (deepest.drop ?? Number.NEGATIVE_INFINITY))) deepest = s;
     if (deepest === null) return null;
@@ -1832,13 +1839,17 @@ export class MovementMatcher {
       return s.t >= from && v !== null ? [v] : [];
     });
     if (read.length === 0) return null;
-    return rule.atLeast !== undefined ? Math.max(...read) : Math.min(...read);
+    const furthest = rule.atLeast !== undefined ? Math.max(...read) : Math.min(...read);
+    const settled = rule.atLeast !== undefined ? furthest >= rule.atLeast : furthest <= (rule.atMost ?? Number.POSITIVE_INFINITY);
+    return settled || !this.brokenFrom(rule, samples, from, rep) ? furthest : null;
   }
 
   /** How far a measure climbed from the rep's own bottom (`MovementRead` "climb", 54s-ii): its reading at the bottom, the
    *  middle of the frames nearest the deepest as "bottom" reads it, to the highest it reached after the deepest frame, on the
-   *  way back up and in the moment after the rep. Nothing where the bottom or anything after it went unread. */
-  private climbOf(rule: MovementRule, samples: readonly Sample[]): number | null {
+   *  way back up and in the moment after the rep. Nothing where the bottom went unread; where the readings after it broke off
+   *  (`brokenFrom`), only a climb more pictures could not change decides: one already past an "at least" line, or past an
+   *  "at most" line. */
+  private climbOf(rule: MovementRule, samples: readonly Sample[], rep: Rep): number | null {
     let deepest: Sample | null = null;
     for (const s of samples) if (s.drop !== null && (deepest === null || s.drop > (deepest.drop ?? Number.NEGATIVE_INFINITY))) deepest = s;
     if (deepest === null || deepest.drop === null) return null;
@@ -1851,7 +1862,20 @@ export class MovementMatcher {
       const v = s.reads[rule.name] ?? null;
       return s.t > deepest.t && v !== null ? [v] : [];
     });
-    return bottom === null || after.length === 0 ? null : Math.max(...after) - bottom;
+    if (bottom === null || after.length === 0) return null;
+    const climb = Math.max(...after) - bottom;
+    const settled = rule.atLeast !== undefined ? climb >= rule.atLeast : climb > (rule.atMost ?? Number.POSITIVE_INFINITY);
+    return settled || !this.brokenFrom(rule, samples, deepest.t, rep) ? climb : null;
+  }
+
+  /** Whether a rule's readings in these frames, from a time on, break off for longer than a break may be (`longestBreak`), or
+   *  the newest of them goes unread. */
+  private brokenFrom(rule: MovementRule, samples: readonly Sample[], from: number, rep: Rep): boolean {
+    const last = samples[samples.length - 1];
+    if (last === undefined || (last.reads[rule.name] ?? null) === null) return true;
+    const marks = [from, ...samples.flatMap((s) => (s.t >= from && (s.reads[rule.name] ?? null) !== null ? [s.t] : []))];
+    const longest = this.longestBreak(rep);
+    return marks.slice(1).some((t, k) => t - (marks[k] ?? t) > longest);
   }
 
   /** A change over the moment before the rep (`MovementRule.before`), against where the person stood ready: picture by
@@ -1865,38 +1889,17 @@ export class MovementMatcher {
     return read === null || read.length === 0 ? null : furthestHeld(read, span);
   }
 
-  /** A change over the moment before the rep and the rep until its bottom (`at` "before the bottom", 54s-i): a push press's
-   *  dip, deepest before the arms rise or as they start to, read as `changeBefore` reads the moment before and on through the
-   *  rep's own pictures to its deepest. Where its readings break off anywhere in it for longer than a break, the furthest seen
-   *  decides only as far as it goes: a dip already seen past an "at least" line stands (a facing man's knees lost for a moment
-   *  as the bar passed his face, after a dip of 50 degrees), and so does one seen past an "at most" line (54s-ii: a run of
-   *  kettlebell thrusters, her hips seen 0.63 of a leg down where the push press's dip stays within 0.42, the rep's own
-   *  readings breaking off as the bell rose past her face), and anything short of the line is unseen. */
-  private changeToBottom(rule: MovementRule, rep: Rep, span: number): number | null {
+  /** A change over the moment before the rep and the rep until a time, read as `changeBefore` reads the moment before and on
+   *  through the rep's own pictures: until its deepest (`at` "before the bottom", 54s-i), a push press's dip, deepest before the
+   *  arms rise or as they start to; or until it first goes as deep as its depth line (`at` "before the depth", 54s-ii), a push
+   *  press's dip and never a split jerk's catch, which comes as the arms pass level, nor its press. Where its readings break off
+   *  anywhere in it for longer than a break, the furthest seen decides only as far as it goes: a dip already seen past an "at
+   *  least" line stands (a facing man's knees lost for a moment as the bar passed his face, after a dip of 50 degrees), and so
+   *  does one seen past an "at most" line (54s-ii: a run of kettlebell thrusters, her hips seen 0.63 of a leg down where the push
+   *  press's dip stays within 0.42, the rep's own readings breaking off as the bell rose past her face), and anything short of
+   *  the line is unseen. */
+  private changeUntil(rule: MovementRule, rep: Rep, span: number, until: number): number | null {
     const lead = this.leadReadings(rule, rep, span);
-    const deepest = rep.samples.reduce<Sample | null>((a, s) => (s.drop !== null && (a === null || s.drop > (a.drop ?? Number.NEGATIVE_INFINITY)) ? s : a), null);
-    const until = deepest?.t ?? rep.start;
-    const way = rep.samples.flatMap((s) => {
-      const v = s.reads[rule.name] ?? null;
-      return s.t <= until && v !== null ? [{ t: s.t, v }] : [];
-    });
-    const times = [rep.start, ...way.map((r) => r.t), until];
-    const broken = lead === "unseen" || times.some((x, k) => k > 0 && x - (times[k - 1] ?? x) > span);
-    const read = [...(lead === "unseen" ? this.leadSeen(rule, rep) : (lead ?? [])), ...way];
-    const furthest = read.length === 0 ? null : furthestHeld(read, span);
-    if (!broken) return furthest;
-    const past = furthest !== null && ((rule.atLeast !== undefined && furthest >= rule.atLeast) || (rule.atMost !== undefined && furthest > rule.atMost));
-    return past ? furthest : null;
-  }
-
-  /** A change over the moment before the rep and the rep until it first goes as deep as its depth line (`at` "before the depth",
-   *  54s-ii), read as `changeToBottom` reads it: a push press's dip, never a split jerk's catch, which comes as the arms pass level,
-   *  nor its press; a thruster's squat in, the arms rising a little in the rack as the hips sink. Where its readings break off for
-   *  longer than a break, the furthest seen decides only past the rule's line, anything short of it unseen. */
-  private changeToDepth(rule: MovementRule, rep: Rep, span: number): number | null {
-    const lead = this.leadReadings(rule, rep, span);
-    const reached = rep.samples.find((s) => s.drop !== null && s.drop >= this.depth);
-    const until = reached?.t ?? rep.samples[rep.samples.length - 1]?.t ?? rep.start;
     const way = rep.samples.flatMap((s) => {
       const v = s.reads[rule.name] ?? null;
       return s.t <= until && v !== null ? [{ t: s.t, v }] : [];

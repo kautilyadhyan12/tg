@@ -193,8 +193,8 @@ const kettlebellPushPressWithCamera = withCamera(pushPress, kettlebellPushPressC
 const barbellPushJerkWithCamera = withCamera(pushPress, barbellPushJerkCamera);
 const barbellSplitJerkWithCamera = withCamera(pushPress, barbellSplitJerkCamera);
 // The squat into a press (54s-ii), two movements of their own: the thruster, a front squat whose drive carries the weight
-// straight overhead, counted from the hips as the squat is and read a second after it stands, as the press locks out; and
-// the Sots press, a press made sitting still at the bottom of a deep squat.
+// straight overhead, counted from the hips as the squat is and judged about a second after the squat stands, once the press
+// has locked out; and the Sots press, a press made sitting still at the bottom of a deep squat.
 const barbellThrusterWithCamera = withCamera(thruster, barbellThrusterCamera);
 const kettlebellThrusterWithCamera = withCamera(thruster, kettlebellThrusterCamera);
 const barbellSotsPressWithCamera = withCamera(sotsPress, barbellSotsPressCamera);

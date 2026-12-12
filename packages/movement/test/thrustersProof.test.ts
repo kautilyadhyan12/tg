@@ -5,7 +5,8 @@
 //     little turned). Under every replay that must hold and from a phone on the floor: every rep counted by eye, nothing marked,
 //     nothing said, but what LOST writes.
 //   - Every thruster and Sots press video, as the phone's own pose model read it (test/phone-points): counted, marked and said as
-//     the laptop's reading is, under each exercise's file, and under the squat and the push press, which count none of them.
+//     the laptop's reading is, under each exercise's file, and under the squat (which counts a thruster's squat, Kd's ruling)
+//     and the push press (which counts none of them).
 import { describe, expect, it } from "vitest";
 import type { ExerciseCamera } from "@app/shared/movement";
 import { proofVideos, readExercise, readMovement, replayTable, runMovement } from "../scripts/movementCheck.js";
@@ -70,7 +71,7 @@ describe("every thruster and Sots press video, as the phone's own pose model rea
     expect(rows.filter((r) => r.verdict !== "same" && !(r.entry.phoneOpen !== undefined && asWritten(r))).map((r) => [r.label, r.why])).toEqual([]);
   });
 
-  it.each(["squat", "push-press"])("under the %s, the phone counts and says of them what the laptop does: nothing", (name) => {
+  it.each(["squat", "push-press"])("under the %s, the phone counts and says of them what the laptop does", (name) => {
     const movement = readMovement(name);
     const entries = MOVEMENT_VIDEOS.filter((e) => e.movement === THRUSTER.name || e.movement === SOTS.name).map((e) => forMovement(e, name));
     const rows = phoneTable(movement, entries);

@@ -65,11 +65,24 @@ describe("the worst thing: no other movement is ever counted as a squat", () => 
     expect(r.count).toBe(0);
   });
 
-  it("one other video is open, his sit-and-stand on a chair, a chair squat (54); the kettlebell push press, counted 3 until the depth was set from the squat's form standard, counts 0", () => {
-    // Since 52d-i his second sit-and-stand counts, a chair squat by eye, the squat's twin: scripts/movementVideos.ts.
-    // Since 54w it counts 0 as filmed: his knees never bent past 90 degrees, his feet read as given, 6.8 cm moved as he sat
-    // down facing the other way. The low camera of 54k-i, 1 of its 5 squats counted then, counts 5 (lowPhoneFeet.test.ts).
-    expect(TABLE.rows.filter((r) => r.entry.open !== undefined).map((r) => [r.label, r.count])).toEqual([["usual_v08", 0]]);
+  it("the open cases: each thruster, whose squat counts as a squat (54s-ii, Kd's ruling), and his sit-and-stand on a chair, a chair squat (54); the kettlebell push press, counted 3 until the depth was set from the squat's form standard, counts 0", () => {
+    // 54s-ii: without the bar the camera cannot tell a thruster from a squat whose arms rise overhead as the person stands (his own,
+    // usual_v11 30 to 39 s), and Kd ruled that his squat counts: a thruster's squat counts too, never more than its reps (two whose
+    // legs a caption covers count none). Since 52d-i his second sit-and-stand counts, a chair squat by eye, the squat's twin:
+    // scripts/movementVideos.ts. Since 54w it counts 0 as filmed: his knees never bent past 90 degrees, his feet read as given, 6.8 cm
+    // moved as he sat down facing the other way. The low camera of 54k-i, 1 of its 5 squats counted then, counts 5 (lowPhoneFeet.test.ts).
+    expect(TABLE.rows.filter((r) => r.entry.open !== undefined).map((r) => [r.label, r.count])).toEqual([
+      ["thruster_barbell_1 1.6-10.6 s", 3],
+      ["thruster_barbell_2 2.3-7.94 s", 0],
+      ["thruster_barbell_3 2.3-16.6 s", 4],
+      ["thruster_barbell_4 0.3-7.2 s", 0],
+      ["thruster_barbell_5 2-10.7 s", 4],
+      ["thruster_barbell_6 3.6-12.8 s", 3],
+      ["thruster_kettlebell_1 0.6-6.72 s", 3],
+      ["thruster_kettlebell_2", 3],
+      ["usual_v08", 0],
+    ]);
+    expect(TABLE.rows.filter((r) => r.entry.open !== undefined && r.count > (r.entry.reps ?? 0)).map((r) => r.label)).toEqual([]);
     expect(row("fresh_push_press_kettlebell").count).toBe(0);
   });
 
@@ -158,16 +171,13 @@ describe("the worst thing: no other movement is ever counted as a squat", () => 
 
   it("the ones told: the push presses' dips, a quarter squat to the camera, are told to go lower as a quarter squat is, and none counts", () => {
     const told = others.filter((r) => r.entry.told !== undefined);
-    // Since 54s-i every push press and jerk is the push press's own video: those whose dips the squat tells so. Since 54s-ii the squat
-    // sees the bar driven overhead from a dip's bottom ("no press") and most are another movement, silent; the one-arm kettlebell
-    // man's arm climbs too little in the squat's moment after, and three of his dips are still told. The others are told so only
-    // where a replay thins the arm's climb (movementReplaysOthers*), so as filmed they may say nothing; never anything else.
-    expect(told.map((r) => r.label)).toEqual(["push_press_barbell_2 1.63-9.3 s", "push_press_barbell_5 2.3-8.6 s", "push_press_kettlebell_1", "fresh_push_press_kettlebell", "split_jerk_barbell_6 0-1.97 s"]);
+    // Since 54s-i every push press and jerk is the push press's own video: those whose dips the squat tells so.
+    expect(told.map((r) => r.label)).toEqual(["push_press_barbell_2 1.63-9.3 s", "push_press_barbell_4", "push_press_barbell_5 2.3-8.6 s", "push_press_kettlebell_1", "fresh_push_press_kettlebell", "split_jerk_barbell_6 0-1.97 s"]);
     for (const r of told) {
       expect(r.count).toBe(0);
       // The squat's own words for a dip too shallow, by its depth or its knees, never another line.
       const shorts = r.reps.filter((x) => x.verdict === "short");
-      if (r.label === "fresh_push_press_kettlebell") expect(shorts.length).toBeGreaterThan(0);
+      expect(shorts.length).toBeGreaterThan(0);
       expect(shorts.filter((x) => !["depth", "knees bent"].includes(x.rule ?? "") || x.reason !== "Go lower to count.").map((x) => [r.label, x.rule, x.reason])).toEqual([]);
     }
   });
