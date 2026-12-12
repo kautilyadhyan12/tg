@@ -884,6 +884,46 @@
    "kept": "6c32865a004f59ac104247c962ba87b19bee5449233afd557fbfb78bfcf90ee0",
    "pictures": "e0297797d2d09cb6882668e4f7e9e367fbdb8ceab1cc3f220ae01e52c6f9fc6d"
   },
+  "triceps_incline_dumbbell_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "c066d340166db0219318263cbf5a5b8f4f0d3ecf9884653b0e5c1b5050e81c42",
+   "pictures": "395acfb5d58e1583dbe96cb0e612db4f18ca270294dd67e5f38a738280776428"
+  },
+  "triceps_incline_dumbbell_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "89f56e134bb0f9b50e90899dfe8b5d24e05e5533c98a1bf1c0a432271eb52b19",
+   "pictures": "13daec2ea0519a80d6d5d15eaf7f053025531624389a47f603763ef85a4d0b98"
+  },
+  "triceps_incline_dumbbell_3.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "d0572227d037b3507708966b0110c740ba1d8634bfba7a8288ef772988afffbd",
+   "pictures": "b007091582789975c10f72144e62b9b5c38dcace1537689163f5a6560513e8d8"
+  },
+  "triceps_incline_dumbbell_4.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "537a65f0a5da7665006649c087fb0dc61aede6c33a3c7837dde2a1ff69571076",
+   "pictures": "5cc20e430db232206ed5046b47307164aafc47d0a7baf47b88c171186a0f5a0a"
+  },
+  "triceps_lying_ez_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "784d7e72fe4c9a8fb00ce9d3a67bd12c49bdaa40b23e93467069ce9cf3328212",
+   "pictures": "32bda610a7f7a9de78ae550105e0cd4c9c8b3c5cc48d81f991b952a27935fedc"
+  },
+  "triceps_lying_ez_wrong_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "4bb9a3167a190a89df809b4acd93b7301f5db1f6fd7205d941006ba90cfdf6a1",
+   "pictures": "3b19208da8acba4030b0db4324efa2aa65d5cd0ac69b0099ae64c5ab01f16fb0"
+  },
+  "triceps_lying_ez_wrong.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "db0012267870c1d02dc99e01c49d3612c6e6c73bf3789fe407258d366c7595ec",
+   "pictures": "d5791d89264a9a30ab4721b1f3ec015192d92116c8c8822ced562055c30e0e03"
+  },
+  "triceps_overhead_dumbbell_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "8f6f08e240fc662f538c4044483e09917b7bc86c3283885299f4fbd41ceb5715",
+   "pictures": "ededf43d51b264464943a2e5244c4dcd6d8b55b75bea9a48d4c9c88f11b2d0ec"
+  },
+  "triceps_overhead_dumbbell_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "409593122d59ba89bc8cc77248284cdb2c0d6b51cff7f2a03eddc580d788f47a",
+   "pictures": "1812ec9122b0aae9d8c847d85fbb42b1bd9cf1a4c9ace9023ae4ffe66ffb0df3"
+  },
+  "triceps_overhead_dumbbell_3.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "e9775fa1803f3d4081d7947d5b02c90bda50991534034911d99c41a7a491a6d3",
+   "pictures": "b21e078e5eb69a92e21a7e832ce0f47bef6246a206a7f3b9ebcf9aec7c681ac0"
+  },
   "usual_v02.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "0a96518b257a0635ed223a9afc62b01a49cd6008b5ad9ac6066124ddadf83a7c",
    "pictures": "ea23eb663484da1cf7e7c99f7802961bd72db08492ad17abb8e7b77bda0eddbf"

@@ -18,9 +18,10 @@ export interface VoiceDeck {
   rest(): void;
 }
 
-/** The longest clip is 6.50 s (the standing dumbbell calf raise's how-to, 54h; `packages/movement/voice/heard.json`): a clip
- *  that never said it ended frees the voice after this long, ms, and is stopped. */
-export const LONGEST_CLIP_MS = 9000;
+/** The longest clip is 7.36 s (the dumbbell overhead triceps extension's how-to, 54m-ii; `packages/movement/voice/heard.json`;
+ *  9000 until then, the calf raise's 6.50 s the longest at 54h): a clip that never said it ended frees the voice after this
+ *  long, ms, and is stopped. A how-to of the spoken limit, 120 characters, takes about 8 s at Korina's pace. */
+export const LONGEST_CLIP_MS = 10000;
 
 /** A line asked for while another speaks, and still waiting this long after it was asked, ms, is dropped when its turn
  *  comes: said 2 s late, "Stand still where you started." may be said to somebody already counting. */

@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 19,
+  "version": 20,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -78,6 +78,9 @@
     { "id": "how_cable_preacher_curl", "when": "rule", "wordings": ["Upper arms flat on the pad. Curl the bar up, and lower it slowly without resting the stack."] },
     { "id": "curl_higher", "when": "rule", "wordings": ["Curl all the way up to count.", "Curl a little higher to count."] },
     { "id": "elbows_at_sides", "when": "rule", "wordings": ["Keep your elbows at your sides.", "Keep your upper arms still."] },
+    { "id": "how_overhead_triceps_extension", "when": "rule", "wordings": ["Dumbbell overhead in both hands, upper arms by your ears. Lower it behind your head, then straighten your arms."] },
+    { "id": "how_incline_triceps_extension", "when": "rule", "wordings": ["Lie back, arms straight up, palms facing in. Lower the weights beside your head, then straighten your arms."] },
+    { "id": "how_lying_triceps_extension", "when": "rule", "wordings": ["Bar over your shoulders, elbows pointing up. Lower it toward your forehead, then straighten your arms."] },
     {
       "id": "knees_out",
       "when": "rule",

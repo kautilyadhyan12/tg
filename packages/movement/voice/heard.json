@@ -1,5 +1,5 @@
 {
-  "version": 19,
+  "version": 20,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -690,6 +690,30 @@
       "by": "ggml-base.en",
       "sha256": "7e002af9eba309a8b6deaed34ad27a2e32e4d4b3e427531770127d36e32f9545",
       "seconds": 1.9
+    },
+    {
+      "file": "how_overhead_triceps_extension_1.m4a",
+      "words": "Dumbbell overhead in both hands, upper arms by your ears. Lower it behind your head, then straighten your arms.",
+      "heard": "Dumbbell overhead in both hands, upper arms by your ears. Lower it behind your head, then straighten your arms.",
+      "by": "ggml-base.en",
+      "sha256": "fe3adfbca86153dd48e516bb302446da91a668a8286064ea883d7f86492cdf76",
+      "seconds": 7.36
+    },
+    {
+      "file": "how_incline_triceps_extension_1.m4a",
+      "words": "Lie back, arms straight up, palms facing in. Lower the weights beside your head, then straighten your arms.",
+      "heard": "Lie back, arms straight up, palms facing in. Lower the weights beside your head, then straighten your arms.",
+      "by": "ggml-base.en",
+      "sha256": "30e179df019e25205a2f483c42453ac5f2eb6fbbeefddf5927487296aca0655a",
+      "seconds": 7.21
+    },
+    {
+      "file": "how_lying_triceps_extension_1.m4a",
+      "words": "Bar over your shoulders, elbows pointing up. Lower it toward your forehead, then straighten your arms.",
+      "heard": "Bar over your shoulders, elbows pointing up. Lower it toward your forehead, then straighten your arms.",
+      "by": "ggml-base.en",
+      "sha256": "b97eed5bd1d52f2ed3b697844370831139e558d654a5f0fd2f10a8ad1d29428d",
+      "seconds": 7.23
     },
     {
       "file": "knees_out_1.m4a",
