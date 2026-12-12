@@ -2620,18 +2620,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "over him to 1.0 s, where the model reads one of his legs as split. A thruster begun as the video begins (the squat 0.3 to 1.0, overhead 1.6 to 2.0); the bar back at his " +
       "shoulders at 2.3, where it is played from; the squat 2.6 to 3.0, overhead 3.6 to 4.0, the squat 4.6 to 5.0, overhead 5.6 to 6.0, the squat 6.6 to 7.0, and overhead from 7.3 " +
       "as it ends: three, the last overhead at the end.",
-    under: {
-      lunge: {
-        replayOpen: {
-          replays: ["8 a second", "passer-by"],
-          why:
-            "54s-ii, written for 54t-ii: counts 1. The caption printed on the floor beside his feet throws the model's foot points, and at " +
-            "the bottom of his squats his shins read 25 to 30 degrees apart, at the lunge's \"legs split\" line (29); with fewer pictures " +
-            "or a passer-by between reps one squat reads past it, and the lunge reads no arms. Teaching the lunge and the squat jump a bar " +
-            "driven overhead is 54t-ii's, whose clean and jerk splits the same way (54s-i).",
-        },
-      },
-    },
   },
   {
     file: "movement-points/thruster_barbell_3",
@@ -2692,12 +2680,13 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "to 2.6 s), cleans it into a squat (3.0 to 3.3) and stands with it at her shoulders, still, from 3.6 to 5.3, where it is played from; the squat 5.6 to 6.3, overhead 7.0 to 7.6, " +
       "the squat 8.3 to 8.6, overhead 9.6 to 10.0, the squat 10.6 to 11.0, overhead 11.6 to 12.3, lowered at 12.6 and dropped to the floor by 13.0, played to 12.8: three.",
     replayOpen: {
-      replays: ["slower", "twice as slow"],
+      replays: ["slower", "twice as slow", "on the floor"],
       why:
       "54s-ii, written: the squat judges a rep 0.4 s after it stands, and its \"no press\" reads the arm's climb from the bottom up to then; " +
       "done 1.5 or 2 times as slowly, the press climbs past that moment, the squat sees a front squat and counts it. As filmed and at every " +
       "other held replay each thruster is refused (\"no press\"). Kd's people press 0.13 to 0.47 s after the squat stands, one quick movement " +
-      "(the research files: without pausing); a squat waiting a second for every rep would hold back every squat's count.",
+      "(the research files: without pausing); a squat waiting a second for every rep would hold back every squat's count. " +
+      "Redrawn from a phone on the floor (shown, never held), her first thruster's arm reads climbing 82.0 degrees from the bottom, under the 83.5: counted 1.",
     },
     under: {
       thruster: {

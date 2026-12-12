@@ -4124,9 +4124,10 @@ split and the lunge and the squat jack each counted his first squat.
   moment after and counts as a squat (Barbell Thruster1 and 6 slowed, Kettlebell Thruster1 twice as slowly): a squat waiting a second for
   every rep would hold back every squat's count. A squat done with the arms raised overhead as the person stands is a thruster's movement
   with no weight, which the camera cannot see: Kd's own (86.2 under the thruster, 2.8 under its line) is refused by the squat done faster
-  (86.43, `usual_v11` 30 to 39 s, 1 of 2). The lunge reads no arms and counts one squat of Barbell Thruster2 under two replays (8 a second, a
-  passer-by), its shins read 25 to 30 degrees apart beside a caption on the floor: teaching the lunge and the squat jump a bar overhead is
-  54t-ii's (54s-i). Barbell Thruster1 is played to 10.6 s, before she lowers the bar to the floor (the video check reads her grow 17% in
+  (86.43, `usual_v11` 30 to 39 s, 1 of 2). Redrawn from a phone on the floor (shown, never held), Barbell Thruster6's first press climbs
+  82.0 degrees, under "no press", and the squat counts it. The lunge reads no arms: Barbell Thruster2's shins read up to 25.2 degrees apart
+  beside a caption printed on the floor, which moves the lunge's "legs split" from 29 to 31 by its own rule (`keptOut`); no replay counts it
+  then, and the lunge's five camera files go up a version. Barbell Thruster1 is played to 10.6 s, before she lowers the bar to the floor (the video check reads her grow 17% in
   the picture over it). The Sots press rests on two men. The thruster's replay proof is two files, its own videos and the others' (one
   table ran past a test's 4 GB; `underEveryHeldReplay`'s `part`), and each left-out table a file of its own. Try the camera has the three;
   none has a Library page yet.

@@ -177,7 +177,7 @@ describe("each camera file's version, which a saved set names, is raised wheneve
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it.each([
     ["weight_plate_goblet_squat", "squat", 3, "9906f016056bcb58ba2f6d022807834021e088fb57a9a36e0fbd4904ba42c553"],
-    ["weight_plate_forward_lunge", "lunge", 3, "3e0b6d77e1fb41570813b127b2a9cccff7724eb4c8dfe446a08cd8980ac00e6c"],
+    ["weight_plate_forward_lunge", "lunge", 4, "eb43d3fc16bcb1a1b9fbfca3384c19bda09d2c9d766bb695e06348b0e90a5b51"],
     ["weight_plate_sit_up", "sit-up", 1, "d11bd2c79712f8e54e8170f6491312a9cb211ea3b21f821a58f9fa8230f1c888"],
   ] as const)("%s, on the %s: its file and its movement's are what version %i was made from: change either and raise it here", (id, movement, version, sha) => {
     const made = createHash("sha256").update(text(`exercises/${id}.json`)).update(text(`movements/${movement}.json`)).digest("hex");
