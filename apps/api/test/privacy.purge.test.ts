@@ -390,7 +390,7 @@ d("DPDP Day-14 purge (real Postgres)", () => {
     expect(await count(live.userId)).toBe(1);
   });
 
-  it("deletes a report made with Report this page ${String(WEBSITE_REPORT_KEEP_DAYS)} days after it was sent, looked at or not, and not a day before (fake clock)", { timeout: 60_000 }, async () => {
+  it(`deletes a report made with Report this page ${String(WEBSITE_REPORT_KEEP_DAYS)} days after it was sent, looked at or not, and not a day before (fake clock)`, { timeout: 60_000 }, async () => {
     const at = (days: number) => new Date(Date.now() - days * DAY_MS);
     const made = await sql<{ id: string; label: string }[]>`
       INSERT INTO website_reports (gym_id, reason, details, created_at, handled_at)
