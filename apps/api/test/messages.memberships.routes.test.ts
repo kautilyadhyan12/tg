@@ -371,7 +371,7 @@ d("the four messages that read a membership and its bills (real Postgres)", () =
       expect(await got(gym)).toEqual([`${olly.userId} payment_overdue`, `${pia.userId} payment_overdue`, `${mona.userId} payment_overdue`].sort());
       expect(await got(next)).toEqual([`${ned.userId} payment_overdue`]);
       expect(await got(elsewhere)).toEqual([]);
-      expect(await said(gym, olly, "payment_overdue")).toBe("Hi Olly, your payment to Money Iron House is overdue. Please get in touch so we can sort it out.");
+      expect(await said(gym, olly, "payment_overdue")).toBe("Hi Olly, this is a reminder that your payment to Money Iron House is overdue. Please get in touch with us so we can help you settle it.");
       expect((await sentTo(gym)).map((r) => r.occasion).sort()).toEqual([`bill:${(await billOf(gym, olly.membershipId)).id}`, `bill:${(await billOf(gym, pia.membershipId)).id}`, `bill:${monaBill.id}`].sort());
 
       // Tess's bill reads Overdue the next morning; her notice waits for the third day. Nobody is told twice.
@@ -435,8 +435,8 @@ d("the four messages that read a membership and its bills (real Postgres)", () =
 
       expect((await run([gym])).sent).toBe(2);
       expect(await got(gym)).toEqual([`${amy.userId} trial_check_in`, `${ben.userId} trial_ending`].sort());
-      expect(await said(gym, amy, "trial_check_in")).toBe("Hi Amy, how's your trial at Trial Gym going? If you need anything, just let us know.");
-      expect(await said(gym, ben, "trial_ending")).toBe(`Hi Ben, your trial at Trial Gym ends on ${String(dayInWords(day(1)))}. If you'd like to keep coming, we'd be happy to help you choose a membership.`);
+      expect(await said(gym, amy, "trial_check_in")).toBe("Hi Amy, how is your trial at Trial Gym going so far? If you have any questions or would like help getting started, just let us know.");
+      expect(await said(gym, ben, "trial_ending")).toBe(`Hi Ben, your trial at Trial Gym ends on ${String(dayInWords(day(1)))}. We hope you've enjoyed it. If you'd like to continue, we'll be glad to help you choose a membership.`);
       expect((await sentTo(gym)).map((r) => r.occasion).sort()).toEqual([`trial:${amyTrial}`, `trial:${benTrial}`].sort());
 
       // The next morning Fi is on day two; nobody is asked or told twice.
@@ -477,7 +477,7 @@ d("the four messages that read a membership and its bills (real Postgres)", () =
       expect(await got(gym)).toEqual([`${ends.userId} membership_ending`]);
       expect((await sentTo(gym))[0]).toMatchObject({
         occasion: `ends:${endsId}`,
-        body: `Hi Enid, your membership at Ending Gym ends on ${String(dayInWords(day(4)))}. We'd love to keep you with us. Just let us know if you'd like to renew.\nRenew at the desk this week.`,
+        body: `Hi Enid, your membership at Ending Gym ends on ${String(dayInWords(day(4)))}. We'd be glad to have you stay. Let us know if you'd like to renew and we'll take care of the rest.\nRenew at the desk this week.`,
       });
       // Each later morning of its last days: nothing again.
       for (const n of [1, 2, 4]) expect((await run([gym], n)).sent, String(n)).toBe(0);
@@ -564,11 +564,11 @@ d("the four messages that read a membership and its bills (real Postgres)", () =
       expect(await got(gym)).toEqual([`${lee.userId} membership_ending`, `${pam.userId} membership_ending`].sort());
       expect((await run([gym])).sent).toBe(2);
       const day15 = String(dayInWords(day(15)));
-      expect(await said(gym, half, "membership_ending")).toBe(`Hi Hal, your membership at Short Gym ends on ${day15}. We'd love to keep you with us. Just let us know if you'd like to renew.`);
-      expect(await said(gym, oz, "membership_ending")).toBe(`Hi Oz, your membership at Short Gym ends on ${day15}. We'd love to keep you with us. Just let us know if you'd like to renew.`);
-      expect(await said(gym, pam, "membership_ending")).toBe(`Hi Pam, your class pack at Short Gym can be used until ${String(dayInWords(day(9)))}. Just let us know if you'd like another one.`);
+      expect(await said(gym, half, "membership_ending")).toBe(`Hi Hal, your membership at Short Gym ends on ${day15}. We'd be glad to have you stay. Let us know if you'd like to renew and we'll take care of the rest.`);
+      expect(await said(gym, oz, "membership_ending")).toBe(`Hi Oz, your membership at Short Gym ends on ${day15}. We'd be glad to have you stay. Let us know if you'd like to renew and we'll take care of the rest.`);
+      expect(await said(gym, pam, "membership_ending")).toBe(`Hi Pam, your class pack at Short Gym is valid until ${String(dayInWords(day(9)))}. If you'd like another pack, just let us know.`);
       const leeSaid = await said(gym, lee, "membership_ending");
-      expect(leeSaid).toMatch(/^Hi Lee, your membership at Short Gym ends on \d{1,2} [A-Z][a-z]+\.$/);
+      expect(leeSaid).toMatch(/^Hi Lee, a reminder that your membership at Short Gym ends on \d{1,2} [A-Z][a-z]+\. Thank you for being a member\.$/);
       expect((await run([gym], 1)).sent).toBe(0);
     },
     T,

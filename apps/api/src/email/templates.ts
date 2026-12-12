@@ -300,7 +300,7 @@ export function leadFollowUpEmail(words: {
 }
 
 /** Each follow-up's heading, short, so it never repeats the letter's first sentence. */
-const LEAD_HEADING: Record<number, string> = { 1: "Thank you for your interest", 2: "Come and see us", 3: "Still thinking about joining?" };
+const LEAD_HEADING: Record<number, string> = { 1: "Come and see us", 2: "Would you like to visit?", 3: "Still interested in joining?" };
 
 /** Part 4 §5.2's Day-0 undo email: the one link, to our own restore page,
  *  and the number of days it stays good for — interpolated from the caller,

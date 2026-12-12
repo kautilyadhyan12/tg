@@ -551,7 +551,7 @@ d("the app sends a lead's follow-ups (real Postgres)", () => {
       await runSender();
       expect(emailsTo("dee.days@example.com").map((m) => m.subject)).toEqual([
         "Thank you for your interest in Days Sent Gym",
-        "Come and see us at Days Sent Gym",
+        "Would you like to visit Days Sent Gym?",
       ]);
       expect(await storedLead(lead.id)).toMatchObject({ sent: 2, due: addDays(today(), 4) });
       await daysPass(lead.id, 3);
@@ -562,8 +562,8 @@ d("the app sends a lead's follow-ups (real Postgres)", () => {
       await runSender();
       expect(emailsTo("dee.days@example.com").map((m) => m.subject)).toEqual([
         "Thank you for your interest in Days Sent Gym",
-        "Come and see us at Days Sent Gym",
-        "Still thinking about Days Sent Gym?",
+        "Would you like to visit Days Sent Gym?",
+        "Still interested in Days Sent Gym?",
       ]);
       expect(await storedLead(lead.id)).toMatchObject({ sent: 3, due: null });
       await daysPass(lead.id, 30);
@@ -641,7 +641,7 @@ d("the app sends a lead's follow-ups (real Postgres)", () => {
       await runSender();
       expect(emailsTo("ann.month@example.com")).toHaveLength(1);
       expect(emailsTo("ben.month@example.com")).toEqual([]);
-      expect(emailsTo("old.month@example.com").map((m) => m.subject)).toEqual(["Thank you for your interest in Month Sent Gym", "Come and see us at Month Sent Gym"]);
+      expect(emailsTo("old.month@example.com").map((m) => m.subject)).toEqual(["Thank you for your interest in Month Sent Gym", "Would you like to visit Month Sent Gym?"]);
       expect(settingsOf(await get(settingsUrl(gym), owner.cookies)).usedThisMonth).toBe(LEAD_EMAILS_PER_MONTH);
 
       // Ben is staff's: his panel offers the buttons and he is in Email due.
