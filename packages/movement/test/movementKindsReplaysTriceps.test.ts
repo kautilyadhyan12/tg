@@ -18,6 +18,7 @@ underEveryHeldReplay(
     "nearer: triceps_lying_ez_wrong",
     "nearer: triceps_lying_ez_1 0-4.47 s",
   ],
-  [],
+  // The bench presses (54n-i), played slower, told a word and never counted, each written on its video.
+  ["slower: bench_decline_dumbbell_2 0-3.17 s", "twice as slow: bench_flat_barbell 0-6.13 s", "twice as slow: bench_decline_dumbbell_2 0-3.17 s"],
   true,
 );

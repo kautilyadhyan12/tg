@@ -1,0 +1,76 @@
+{
+  "format": 1,
+  "id": "incline_barbell_bench_press",
+  "version": 1,
+  "movement": "bench-press",
+  "research": "Kd's two research files, \"Incline Barbell Bench Press\" (his folders, Straight barbell/Incline Barbell Bench Press and Incline Barbell Bench Press (with a suitable rack)), one exercise in a rack or not, their common mistakes together; its clip is made from Incline Barbell Bench Press (with a suitable rack)2.mp4, filmed from his front right and above (54n-i).",
+  "cue": {
+    "words": "Bench at about thirty degrees. Lower the bar to your upper chest, then press it back over your shoulders.",
+    "source": "Research file, \"Incline Barbell Bench Press\", setup and execution: set the bench to about 30 degrees; bring the bar down under control to your upper chest, just below the collarbone; drive it up and slightly back until it's over your shoulders."
+  },
+  "mistakes": [
+    {
+      "id": "bench_steep",
+      "name": "Bench set too steep",
+      "source": "Research file, \"Incline Barbell Bench Press\": \"Bench set too steep: Turns the exercise into a front-delt press and reduces chest work.\" Research file, \"Incline Barbell Bench Press\" (with a suitable rack): \"Bench angle too steep: This turns the lift into a shoulder press.\"",
+      "camera": "not checked",
+      "why": "The bench's slope is the trunk's lean while lying on it, but Kd's videos are not filmed level (his incline presses read the trunk 28 to 35 degrees from upright, on benches of about 45, the picture's down not the room's): no line can be set from them."
+    },
+    {
+      "id": "bar_path",
+      "name": "Bar touching too low or too high",
+      "source": "Research file, \"Incline Barbell Bench Press\": \"Bar touching too low (mid or lower chest): Forces the shoulders into an awkward position.\" Research file, \"Incline Barbell Bench Press\" (with a suitable rack): \"Bar path too low or too high: Lowering the bar to the stomach or the throat disrupts the mechanics.\"",
+      "camera": "not checked",
+      "why": "Where the bar touches is not checked: the bar is not a body point, and no video in Kd's folders shows it lowered to the stomach or the throat to set a line from."
+    },
+    {
+      "id": "flared_elbows",
+      "name": "Flared elbows",
+      "source": "Research file, \"Incline Barbell Bench Press\": \"Flaring elbows wide: Strains the shoulders and rotator cuff.\" Research file, \"Incline Barbell Bench Press\" (with a suitable rack): \"Flaring the elbows to 90°: This stresses the shoulder joint.\"",
+      "camera": "not checked",
+      "why": "The elbows' angle from the body is not checked: on Kd's one video that shows elbows flared to 90 (a dumbbell press from the head of the bench, \"Elbows Flared at 90 °\") the camera reads the upper arm against the trunk at 56.9 to 58.1 degrees at each bottom, and 52.1 to 58.9 on the same man's tucked presses, in 3D only: no line parts them, and the elbows' width is not a body measure."
+    },
+    {
+      "id": "hips_off_bench",
+      "name": "Lifting the hips off the bench",
+      "source": "Research file, \"Incline Barbell Bench Press\": \"Lifting your hips or sliding down the bench: Loses stability.\" Research file, \"Incline Barbell Bench Press\" (with a suitable rack): \"Lifting the glutes or shoulders off the pad: This loses stability and takes work off the chest.\"",
+      "camera": "not checked",
+      "why": "No video in Kd's folders shows the hips lifting off the bench to set a line from, and from the head of the bench the hips lie hidden behind the chest."
+    },
+    {
+      "id": "bar_bounces",
+      "name": "Bouncing the bar off the chest",
+      "source": "Research file, \"Incline Barbell Bench Press\": \"Bouncing the bar: Reduces muscle work and risks injury.\" Research file, \"Incline Barbell Bench Press\" (with a suitable rack): \"Bouncing the bar off the chest: Control the descent and avoid rebounding.\"",
+      "camera": "not checked",
+      "why": "The turn at the bottom is not timed: no video in Kd's folders shows a bounce to set a line from."
+    },
+    {
+      "id": "shoulders_roll",
+      "name": "Rolling the shoulders forward",
+      "source": "Research file, \"Incline Barbell Bench Press\": \"Letting your shoulders roll forward: Keep your shoulder blades retracted.\"",
+      "camera": "cannot see",
+      "why": "The shoulder blades are not body points: the camera reads where the shoulders are, not whether the blades are pinched."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file, \"Incline Barbell Bench Press\": \"Going too heavy: Leads to uneven lockout and sloppy form.\"",
+      "camera": "cannot see",
+      "why": "The weight is not a body point: a weight too heavy shows as the other mistakes, each marked on its own."
+    },
+    {
+      "id": "uneven",
+      "name": "Uneven pressing",
+      "source": "Research file, \"Incline Barbell Bench Press\" (with a suitable rack): \"Uneven pressing: Use mirrors or a spotter to keep both arms rising at the same speed.\"",
+      "camera": "not checked",
+      "why": "Left against right is not checked: no video in Kd's folders shows one arm pressing ahead of the other to set a line from."
+    },
+    {
+      "id": "no_spotter",
+      "name": "No spotter or safety arms",
+      "source": "Research file, \"Incline Barbell Bench Press\" (with a suitable rack): \"Skipping safeties: Always set safeties or use a spotter when working near failure.\"",
+      "camera": "cannot see",
+      "why": "A spotter or the rack's safety arms are not the lifter's body: the camera follows the lifter alone."
+    }
+  ]
+}

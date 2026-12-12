@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "id": "close_grip_kettlebell_floor_press",
+  "version": 1,
+  "movement": "bench-press",
+  "research": "Kd's research file, \"Close-Grip Kettlebell Floor Press\" (his folder, Kettlebells/Close-Grip Kettlebell Floor Press), its six common mistakes; its clip is made from Close-Grip Kettlebell Floor Press.mp4, filmed side on at floor level (54n-i).",
+  "cue": {
+    "words": "Hold the bell by the horns, elbows tucked. Lower until your upper arms touch the floor, then press up.",
+    "source": "Research file, \"Close-Grip Kettlebell Floor Press\", setup and technique: hold one kettlebell by the horns with both hands; elbows tucked about 30 to 45 degrees from your sides; lower with control until your upper arms lightly touch the floor; push the bell straight up."
+  },
+  "mistakes": [
+    {
+      "id": "flared_elbows",
+      "name": "Flared elbows",
+      "source": "Research file, \"Close-Grip Kettlebell Floor Press\": \"Flared elbows, which loads the shoulders and reduces the triceps emphasis. Keep them tucked.\"",
+      "camera": "not checked",
+      "why": "The elbows' angle from the body is not checked: on Kd's one video that shows elbows flared to 90 (a dumbbell press from the head of the bench, \"Elbows Flared at 90 °\") the camera reads the upper arm against the trunk at 56.9 to 58.1 degrees at each bottom, and 52.1 to 58.9 on the same man's tucked presses, in 3D only: no line parts them, and the elbows' width is not a body measure."
+    },
+    {
+      "id": "bounce",
+      "name": "Bouncing out of the bottom",
+      "source": "Research file, \"Close-Grip Kettlebell Floor Press\": \"Dropping the arms onto the floor and bouncing out of the bottom. Lower under control.\"",
+      "camera": "not checked",
+      "why": "The turn at the bottom is not timed: no video in Kd's folders shows a bounce to set a line from."
+    },
+    {
+      "id": "back_or_hips_lift",
+      "name": "Arching the back or lifting the hips",
+      "source": "Research file, \"Close-Grip Kettlebell Floor Press\": \"Arching the lower back or lifting your hips to push the bell up. Keep your glutes and back in contact with the floor.\"",
+      "camera": "not checked",
+      "why": "No video in Kd's folders shows the back arching or the hips lifting off the floor to set a line from; the lower back's curve is not a body point."
+    },
+    {
+      "id": "bent_wrists",
+      "name": "Bent wrists",
+      "source": "Research file, \"Close-Grip Kettlebell Floor Press\": \"Bent wrists that let the bell tip back. Keep the wrists stacked and firm.\"",
+      "camera": "cannot see",
+      "why": "The hand points are not used for form: the model's hand points move as much as a wrist bends."
+    },
+    {
+      "id": "bell_to_face",
+      "name": "Letting the bell drift toward the face",
+      "source": "Research file, \"Close-Grip Kettlebell Floor Press\": \"Letting the bell drift toward your face instead of pressing straight up. Press over the chest or upper chest.\"",
+      "camera": "not checked",
+      "why": "The bell is not a body point, and no video in Kd's folders shows it drifting toward the face to set a line from."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file, \"Close-Grip Kettlebell Floor Press\": \"Going too heavy too early, since the bell is close to your face and neck.\"",
+      "camera": "cannot see",
+      "why": "The weight is not a body point: a weight too heavy shows as the other mistakes, each marked on its own."
+    }
+  ]
+}

@@ -200,6 +200,14 @@ describe("the rule, case by case", () => {
       // is counted by hand for now (Kd, 2026-12-12).
       "overhead-triceps-extension": "counts",
       "incline-triceps-extension": "counts",
+      // 54n-i: the bench presses check nothing yet, so the camera counts them only.
+      "flat-bench-press-close-grip": "counts",
+      "flat-bench-press-medium-grip": "counts",
+      "flat-bench-press-wide-grip": "counts",
+      "incline-barbell-bench-press": "counts",
+      "decline-barbell-bench-press": "counts",
+      "decline-dumbbell-bench-press": "counts",
+      "kettlebell-floor-press": "counts",
       // 54s-i: the push presses and the jerks check nothing yet, so the camera counts them only.
       "barbell-push-press": "counts",
       "kettlebell-push-press": "counts",

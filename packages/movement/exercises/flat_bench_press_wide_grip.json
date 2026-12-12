@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "id": "flat_bench_press_wide_grip",
+  "version": 1,
+  "movement": "bench-press",
+  "research": "Kd's research file, \"Flat Barbell Bench Press\" (his folder, Straight barbell/Flat Barbell Bench Press), its six common mistakes and its grip table (wide grip: beyond standard, often near the bar's ring marks); its clip is made from Flat Barbell Bench Press.mp4, filmed from the foot of the bench and above (its second take's third rep, wide grip; 54n-i).",
+  "cue": {
+    "words": "Take a wide grip, shoulder blades pinched. Lower the bar to your mid-chest, then press it back up.",
+    "source": "Research file, \"Flat Barbell Bench Press\", correct technique: lower the bar under control to your mid-to-lower chest, elbows about 45 to 75 degrees from your torso, forearms near vertical; press it up and slightly back; its grip table: wide grip, beyond standard, often near the bar's ring marks; its setup: pinch the shoulder blades together and down."
+  },
+  "mistakes": [
+    {
+      "id": "bar_bounces",
+      "name": "Bouncing the bar off the chest",
+      "source": "Research file, \"Flat Barbell Bench Press\": \"Bouncing the bar off the chest: Reduces muscle work and risks injury.\"",
+      "camera": "not checked",
+      "why": "The turn at the bottom is not timed: no video in Kd's folders shows a bounce to set a line from."
+    },
+    {
+      "id": "hips_off_bench",
+      "name": "Lifting the hips off the bench",
+      "source": "Research file, \"Flat Barbell Bench Press\": \"Lifting your butt off the bench: Loses stability and shifts the load.\"",
+      "camera": "not checked",
+      "why": "No video in Kd's folders shows the hips lifting off the bench to set a line from, and from the head of the bench the hips lie hidden behind the chest."
+    },
+    {
+      "id": "flared_elbows",
+      "name": "Flared elbows",
+      "source": "Research file, \"Flat Barbell Bench Press\": \"Flaring elbows to 90°: Strains the shoulders, especially the rotator cuff.\"",
+      "camera": "not checked",
+      "why": "The elbows' angle from the body is not checked: on Kd's one video that shows elbows flared to 90 (a dumbbell press from the head of the bench, \"Elbows Flared at 90 °\") the camera reads the upper arm against the trunk at 56.9 to 58.1 degrees at each bottom, and 52.1 to 58.9 on the same man's tucked presses, in 3D only: no line parts them, and the elbows' width is not a body measure."
+    },
+    {
+      "id": "bent_wrists",
+      "name": "Bent wrists",
+      "source": "Research file, \"Flat Barbell Bench Press\": \"Wrists bent back: Keep them straight and stacked over your elbows.\"",
+      "camera": "cannot see",
+      "why": "The hand points are not used for form: the model's hand points move as much as a wrist bends."
+    },
+    {
+      "id": "shoulders_roll",
+      "name": "Rolling the shoulders forward",
+      "source": "Research file, \"Flat Barbell Bench Press\": \"Losing shoulder blade tightness: Lets your shoulders roll forward under load.\"",
+      "camera": "cannot see",
+      "why": "The shoulder blades are not body points: the camera reads where the shoulders are, not whether the blades are pinched."
+    },
+    {
+      "id": "uneven",
+      "name": "Uneven pressing",
+      "source": "Research file, \"Flat Barbell Bench Press\": \"Uneven bar path or uneven lockout: Often a sign of weight that's too heavy or a strength imbalance.\"",
+      "camera": "not checked",
+      "why": "Left against right is not checked: no video in Kd's folders shows one arm pressing ahead of the other to set a line from."
+    }
+  ]
+}

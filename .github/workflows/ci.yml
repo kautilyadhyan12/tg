@@ -256,7 +256,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [squat-jump, squat-jack, calf-raise, lunge, lunge-others, weight-plates, weight-plates-others, step-up, deadlift, good-morning, hip-extension, curl, triceps, push-press, thruster, thruster-others, sots-press, sit-up, hip-thrust, front-raise, overhead-press, smith, person, camera, holds-floor, rest]
+        part: [squat-jump, squat-jack, calf-raise, lunge, lunge-others, weight-plates, weight-plates-others, step-up, deadlift, good-morning, hip-extension, curl, triceps, bench-press, push-press, thruster, thruster-others, sots-press, sit-up, hip-thrust, front-raise, overhead-press, smith, person, camera, holds-floor, rest]
     steps:
       - uses: actions/checkout@v4
         with:

@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 20,
+  "version": 21,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -81,6 +81,13 @@
     { "id": "how_overhead_triceps_extension", "when": "rule", "wordings": ["Dumbbell overhead in both hands, upper arms by your ears. Lower it behind your head, then straighten your arms."] },
     { "id": "how_incline_triceps_extension", "when": "rule", "wordings": ["Lie back, arms straight up, palms facing in. Lower the weights beside your head, then straighten your arms."] },
     { "id": "how_lying_triceps_extension", "when": "rule", "wordings": ["Bar over your shoulders, elbows pointing up. Lower it toward your forehead, then straighten your arms."] },
+    { "id": "how_flat_bench_close_grip", "when": "rule", "wordings": ["Hands about shoulder-width apart, elbows tucked. Lower the bar to your lower chest, then press it back up."] },
+    { "id": "how_flat_bench_medium_grip", "when": "rule", "wordings": ["Hands one and a half shoulder-widths apart. Lower the bar to your mid-chest, then press it back up."] },
+    { "id": "how_flat_bench_wide_grip", "when": "rule", "wordings": ["Take a wide grip, shoulder blades pinched. Lower the bar to your mid-chest, then press it back up."] },
+    { "id": "how_incline_bench_press", "when": "rule", "wordings": ["Bench at about thirty degrees. Lower the bar to your upper chest, then press it back over your shoulders."] },
+    { "id": "how_decline_barbell_bench_press", "when": "rule", "wordings": ["Ankles hooked under the pads. Lower the bar to your lower chest, then press it back up."] },
+    { "id": "how_decline_dumbbell_bench_press", "when": "rule", "wordings": ["Ankles hooked under the pads. Lower the dumbbells beside your lower chest, then press them back up."] },
+    { "id": "how_kettlebell_floor_press", "when": "rule", "wordings": ["Hold the bell by the horns, elbows tucked. Lower until your upper arms touch the floor, then press up."] },
     {
       "id": "knees_out",
       "when": "rule",

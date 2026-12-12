@@ -236,6 +236,10 @@ export class OnePerson {
   private lastFrame: PersonFrame | null = null;
   /** The person's newest look whose size was read; null before anybody was followed. */
   private person: Look | null = null;
+  /** The person's look before their newest whose size was read, of the same person (none after a new person): before the set
+   *  has counted a body that goes on from it is them too, so one picture's thrown size after the set's first decides nothing
+   *  (54n-i). A set's very first picture thrown is still taken as the person's size: there is no look before it. */
+  private before: Look | null = null;
   /** When the person was last given. */
   private seenAt: number | null = null;
   /** The person's looks over the last `place`, for `confirm`. */
@@ -301,6 +305,7 @@ export class OnePerson {
 
   private restart(): void {
     this.person = null;
+    this.before = null;
     this.seenAt = null;
     this.other = null;
     this.holds = [];
@@ -324,6 +329,7 @@ export class OnePerson {
     this.seenAt = t;
     this.other = null;
     if (look !== null) {
+      this.before = fresh ? null : this.person;
       this.person = look;
       this.recent = [...this.recent.filter((l) => l.t > t - this.limits.place), look];
       // Once the set has counted, where they are goes with them.
@@ -420,17 +426,22 @@ export class OnePerson {
     }
 
     // The person: a body that came bit by bit from their newest look (the plain sign), or one at their place and size;
-    // never one that went on from the body withheld (across a long wait the person's newest look is old).
+    // never one that went on from the body withheld (across a long wait the person's newest look is old). Bit by bit from the
+    // look before the newest too (54n-i): seen along the bench from its foot, a lying body's size is read from little of it,
+    // and one picture's reading thrown 1.32 times, inside the room at their place, became their newest look; the next, back
+    // to their own size, was then 1.35 times from it, went on from nothing, and the person was withheld 1.6 s.
     const continues = (from: Look, x: Seen & { readonly look: Look }): boolean => bodyChange(from, x.look, frame.down, this.limits)?.changed !== true;
+    const earlier = this.before;
+    const fromPerson = (x: Seen & { readonly look: Look }): boolean => continues(person, x) || (earlier !== null && continues(earlier, x));
     const atPlace = (x: Seen & { readonly look: Look }): boolean => {
       const d = fromPlace(x.look, person);
       return d.metres <= this.limits.room && d.size <= this.limits.sizeRoom;
     };
     const other = this.other;
     const withheld = other === null ? [] : readable.filter((x) => continues(other.look, x));
-    const back = readable.filter((x) => !withheld.includes(x) && (continues(person, x) || atPlace(x)));
+    const back = readable.filter((x) => !withheld.includes(x) && (fromPerson(x) || atPlace(x)));
     if (back.length > 0) {
-      const going = back.filter((x) => continues(person, x));
+      const going = back.filter((x) => fromPerson(x));
       const s = nearest(going.length > 0 ? going : back, person.middle);
       return this.given(s.person, s.look, t, false);
     }
