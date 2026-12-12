@@ -26,8 +26,9 @@ export type MemberBillStatus = z.infer<typeof memberBillStatusSchema>;
  *  (18d-vi-a) and `app` the member paying on Square's own page from the app (18k-ii-a); staff record the
  *  others by hand. A payment taken in Square's own app is recorded
  *  by hand too, since Square Point of Sale was taken out (18d-iii-b-v). `upi` is paid to the gym's own UPI
- *  ID or QR code (18r), in India only. */
-export const MEMBER_PAYMENT_METHODS = ["cash", "upi", "card_at_desk", "bank_transfer", "link", "company", "terminal", "app"] as const;
+ *  ID or QR code (18r), in India only. `online` is somebody joining on Square's own page from the business's website,
+ *  and `cash_app` the same page paid with Cash App, in the United States (Q7). */
+export const MEMBER_PAYMENT_METHODS = ["cash", "upi", "card_at_desk", "bank_transfer", "link", "company", "terminal", "app", "online", "cash_app"] as const;
 export const memberPaymentMethodSchema = z.enum(MEMBER_PAYMENT_METHODS);
 export type MemberPaymentMethod = z.infer<typeof memberPaymentMethodSchema>;
 
@@ -62,12 +63,14 @@ export const MEMBER_PAYMENT_METHOD_WORDS: Readonly<Record<MemberPaymentMethod, s
   company: "Card on file",
   terminal: "Card on Terminal",
   app: "In the app",
+  online: "Online payment",
+  cash_app: "Cash App",
 };
 
 /** Taken through Square, on the Terminal, from the card on file (18d-iii-i) or on Square's own page from the app
  *  (18k-ii-a): Square holds the money, so it is refunded there and never voided here. */
 export function paidThroughSquare(method: MemberPaymentMethod): boolean {
-  return method === "terminal" || method === "company" || method === "app";
+  return method === "terminal" || method === "company" || method === "app" || method === "online" || method === "cash_app";
 }
 
 /** Why staff cancelled a bill: picked, never typed, so no sentence about a person is kept. */
@@ -136,7 +139,7 @@ export const REFUND_VOID_REASON_WORDS: Readonly<Record<RefundVoidKept, string>> 
 
 /** How money went back: by hand, or to the card that paid, through Square (18d-iv-a), which reads as that payment's own
  *  way ("Card on Terminal", "Card on file", "In the app"). */
-export const MEMBER_REFUND_METHODS = [...MEMBER_PAYMENT_BY_HAND, "company", "terminal", "app"] as const;
+export const MEMBER_REFUND_METHODS = [...MEMBER_PAYMENT_BY_HAND, "company", "terminal", "app", "online", "cash_app"] as const;
 export const memberRefundMethodSchema = z.enum(MEMBER_REFUND_METHODS);
 export type MemberRefundMethod = z.infer<typeof memberRefundMethodSchema>;
 

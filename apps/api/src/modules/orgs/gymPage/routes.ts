@@ -99,6 +99,8 @@ export interface GymPageRouteDeps {
   website: WebsiteServing;
   /** Where a page's report is emailed (Q6). */
   reportMail: ReportMail;
+  /** The lines Join may offer Pay online for now (Q7). */
+  onlineJoin?: (gymId: string) => Promise<ReadonlySet<string>>;
 }
 
 /** An invite link's code; one the schema refuses is the same 404 as one that is not there. */
@@ -142,6 +144,7 @@ export function registerGymPageRoutes(app: FastifyInstance, deps: GymPageRouteDe
     log: app.log,
     addressKey: deps.addressKey,
     pageAddress: deps.website.address,
+    ...(deps.onlineJoin === undefined ? {} : { onlineJoin: deps.onlineJoin }),
   };
 
   const gate =

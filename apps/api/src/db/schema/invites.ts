@@ -4,7 +4,7 @@
 // send the email: an invitation and a suppression are keyed by an HMAC of the
 // lower-cased address, and a send's `email` is cleared when it finishes (a CHECK).
 import { sql } from "drizzle-orm";
-import { check, index, integer, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, index, integer, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { citext, createdAt } from "./common.js";
 import { gyms } from "./tenancy.js";
 
@@ -68,6 +68,9 @@ export const gymInviteSends = pgTable(
     /** What Resend reported about an email that went, once Resend's record agreed. */
     result: text("result"),
     resultAt: timestamp("result_at", { withTimezone: true }),
+    /** Somebody who has just paid on the business's website, to the address a code proved (Q7): sent first, past the
+     *  day's limits and the first batch's wait. */
+    proved: boolean("proved").notNull().default(false),
   },
   (t) => [
     uniqueIndex("gym_invite_sends_first_uq")
@@ -77,6 +80,7 @@ export const gymInviteSends = pgTable(
     index("gym_invite_sends_retry_idx")
       .on(t.notBefore, t.id)
       .where(sql`${t.state} IN ('queued','sending') AND ${t.maybeSentAt} IS NOT NULL`),
+    index("gym_invite_sends_proved_idx").on(t.notBefore, t.createdAt, t.id).where(sql`${t.proved} AND ${t.state} IN ('queued','sending')`),
     index("gym_invite_sends_gym_sent_idx").on(t.gymId, t.finishedAt).where(sql`${t.state} = 'sent'`),
     index("gym_invite_sends_sent_idx").on(t.finishedAt).where(sql`${t.state} = 'sent'`),
     index("gym_invite_sends_invite_idx").on(t.inviteId, t.createdAt.desc()),

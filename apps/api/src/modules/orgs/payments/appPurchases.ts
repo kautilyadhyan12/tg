@@ -134,6 +134,7 @@ function refusalOf(outcome: Exclude<buys.PurchasableOutcome, { kind: "ok" }>, gy
     case "open":
       return sameOr(outcome.row, userId, body);
     case "entry_not_found":
+    case "in_app":
       throw notOwn();
     case "shared":
       throw new OrgsError(409, "app_purchase_shared", APP_PURCHASE_WORDS.shared);
@@ -207,6 +208,7 @@ export async function startPurchase(
   const buying: buys.Buying = {
     gymId,
     userId,
+    via: "app",
     entryId: own.entryId,
     buyer: own.buyer,
     typeId: body.typeId,
@@ -242,6 +244,9 @@ export async function startPurchase(
     amountMinor: body.amountMinor,
     currency: before.currency,
     note: NOTE,
+    cashApp: false,
+    redirectUrl: null,
+    buyerEmail: null,
   });
   if (made.kind === "unavailable") throw squareDown();
   if (made.kind === "refused") {

@@ -306,6 +306,8 @@ const howWords = (t, money) => {
   if (t.company > 0) how.push(`${methodWords('company')} ${money(t.company)}`);
   if (t.terminal > 0) how.push(`${methodWords('terminal')} ${money(t.terminal)}`);
   if ((t.app ?? 0) > 0) how.push(`${methodWords('app')} ${money(t.app)}`);
+  if ((t.online ?? 0) > 0) how.push(`${methodWords('online')} ${money(t.online)}`);
+  if ((t.cash_app ?? 0) > 0) how.push(`${methodWords('cash_app')} ${money(t.cash_app)}`);
   return how.join(' · ');
 };
 

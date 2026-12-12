@@ -85,6 +85,8 @@ import {
   toggleCoachAgreed,
   toggleFacility,
   toggleMembership,
+  membershipsHint,
+  PAY_ONLINE_TAG,
   toggleReach,
   websiteNote,
   whatsappDigits,
@@ -434,14 +436,18 @@ export function MembershipControls({ g, gym, off, guard }) {
   return (
     <div className="c-field">
       <span className="c-label">Memberships</span>
-      <span className="c-hint">
-        Ticked ones show on your website, each with a button to join or book a trial. People who press it are added to your leads. They pay
-        when they visit.
-      </span>
+      <span className="c-hint">{membershipsHint(lines)}</span>
       {lines.length > 0 ? (
         <div className="flex flex-col" role="group" aria-label="Memberships">
           {lines.map((m) => (
-            <Tick key={m.typeId} checked={g.draft.memberships.includes(m.typeId)} label={m.name} hint={m.price} disabled={off} onChange={() => g.edit(toggleMembership(g.draft, m.typeId))} />
+            <Tick
+              key={m.typeId}
+              checked={g.draft.memberships.includes(m.typeId)}
+              label={m.name}
+              hint={m.online ? `${m.price} · ${PAY_ONLINE_TAG}` : m.price}
+              disabled={off}
+              onChange={() => g.edit(toggleMembership(g.draft, m.typeId))}
+            />
           ))}
         </div>
       ) : (

@@ -14,7 +14,7 @@
 // Resend again — Resend keeps a key for 24 — and ends as "may have gone".
 import { authEmailSchema, GYM_POSTAL_ADDRESS_MAX_CHARS, INVITE_SEND_TAG, type MemberInviteEmailReason } from "@app/shared";
 import type { Sql } from "postgres";
-import { memberInviteEmail, memberInviteFrom } from "../../../email/templates.js";
+import { memberInviteEmail, memberInviteFrom, websiteJoinWelcomeEmail } from "../../../email/templates.js";
 import type { InviteEmail, InviteTransport } from "../../../email/resend.js";
 import { dayInTz } from "../../gamification/streak.js";
 import { emailDomain, emailHmac, isSharedAddress } from "./address.js";
@@ -244,15 +244,18 @@ function inviteMessage(
 ): InviteEmail {
   const city = gym.city === null ? "" : cleanGymText(gym.city, GYM_TEXT_IN_EMAIL_CHARS);
   const unsubscribeLink = `${sender.apiOrigin}/v1/email/unsubscribe?t=${unsubscribeToken(settings.hmacKey, claim.inviteId)}`;
-  const words = memberInviteEmail({
+  const common = {
     to: email,
     gymName,
     gymCity: city === "" ? null : city,
     postalAddress: cleanGymText(gym.postalAddress ?? "", GYM_POSTAL_ADDRESS_MAX_CHARS),
     joinLink: `${settings.webOrigin}/join/${encodeURIComponent(gym.slug)}`,
-    notMeLink: `${sender.apiOrigin}/v1/email/not-me?t=${inviteLinkToken(settings.hmacKey, "not_me", claim.inviteId)}`,
     unsubscribeLink,
-  });
+  };
+  // Somebody who has just paid on the business's website is welcomed; a list's person is invited.
+  const words = claim.proved
+    ? websiteJoinWelcomeEmail(common)
+    : memberInviteEmail({ ...common, notMeLink: `${sender.apiOrigin}/v1/email/not-me?t=${inviteLinkToken(settings.hmacKey, "not_me", claim.inviteId)}` });
   return {
     ...words,
     from: sender.from === null ? "" : memberInviteFrom(sender.from, gymName),

@@ -269,6 +269,7 @@ export async function queueFirst(
   gymId: string,
   people: readonly { hmac: string; email: string }[],
   at: Date,
+  proved = false,
 ): Promise<number> {
   if (people.length === 0) return 0;
   const payload = people.map((person, ord) => ({ hmac: person.hmac, email: person.email, ord }));
@@ -294,8 +295,8 @@ export async function queueFirst(
       SELECT i.id, i.email_hmac FROM gym_invites i JOIN input ON input.hmac = i.email_hmac
       WHERE i.gym_id = ${gymId} AND i.state = 'pending'
     )
-    INSERT INTO gym_invite_sends (gym_id, invite_id, kind, email, not_before, created_at)
-    SELECT ${gymId}, invited.id, 'first', input.email, ${at}, ${at}
+    INSERT INTO gym_invite_sends (gym_id, invite_id, kind, email, not_before, created_at, proved)
+    SELECT ${gymId}, invited.id, 'first', input.email, ${at}, ${at}, ${proved}
     FROM invited JOIN input ON input.hmac = invited.email_hmac
     WHERE NOT EXISTS (
       SELECT 1 FROM gym_invite_sends s
@@ -305,6 +306,12 @@ export async function queueFirst(
     DO NOTHING
     RETURNING id`;
   return rows.length;
+}
+
+/** The first email of an invitation still waiting to go, now to an address a code has just proved for somebody who paid on
+ *  the business's website (Q7): it goes first. */
+export async function proveQueued(tx: SqlOrTx, gymId: string, inviteId: string): Promise<void> {
+  await tx`UPDATE gym_invite_sends SET proved = true WHERE gym_id = ${gymId} AND invite_id = ${inviteId} AND state = 'queued'`;
 }
 
 /** Make a declined or withdrawn invitation pending again (§10.2: "Invite again"
@@ -538,6 +545,8 @@ export interface ClaimedSend {
   attempts: number;
   maybeSentAt: Date | null;
   createdAt: Date;
+  /** Somebody who has just paid on the business's website (Q7): their email is a welcome. */
+  proved: boolean;
 }
 
 interface ClaimedRow {
@@ -549,6 +558,7 @@ interface ClaimedRow {
   attempts: number;
   maybe_sent_at: Date | null;
   created_at: Date;
+  proved: boolean;
 }
 
 const toClaimed = (row: ClaimedRow): ClaimedSend => {
@@ -562,6 +572,7 @@ const toClaimed = (row: ClaimedRow): ClaimedSend => {
     attempts: row.attempts,
     maybeSentAt: row.maybe_sent_at,
     createdAt: row.created_at,
+    proved: row.proved,
   };
 };
 
@@ -666,9 +677,31 @@ export async function claimNextSend(sql: Sql, limits: ClaimLimits): Promise<Clai
       SET state = 'sending', lease_until = ${leaseUntil}, attempts = u.attempts + 1
       FROM next
       WHERE u.id = next.id
-      RETURNING u.id, u.gym_id, u.invite_id, u.kind, u.email::text AS email, u.attempts, u.maybe_sent_at, u.created_at`;
+      RETURNING u.id, u.gym_id, u.invite_id, u.kind, u.email::text AS email, u.attempts, u.maybe_sent_at, u.created_at, u.proved`;
     const retry = again[0];
     if (retry !== undefined) return toClaimed(retry);
+    // Somebody who has just paid on the business's website, at an address a code proved (Q7): next, before the day's
+    // limits and a new business's first-batch wait, which are there for an imported list. Never while its sending is stopped.
+    const proved = await tx<ClaimedRow[]>`
+      WITH next AS (
+        SELECT s.id FROM gym_invite_sends s
+        JOIN gyms g ON g.id = s.gym_id
+        WHERE s.proved
+          AND ((s.state = 'queued' AND s.not_before <= ${limits.now})
+               OR (s.state = 'sending' AND s.lease_until < ${limits.now}))
+          AND g.invites_stopped_at IS NULL
+          AND (${everyGym}::boolean OR s.gym_id = ANY(${onlyGyms}::uuid[]))
+        ORDER BY s.not_before, s.created_at, s.id
+        LIMIT 1
+        FOR UPDATE OF s SKIP LOCKED
+      )
+      UPDATE gym_invite_sends u
+      SET state = 'sending', lease_until = ${leaseUntil}, attempts = u.attempts + 1
+      FROM next
+      WHERE u.id = next.id
+      RETURNING u.id, u.gym_id, u.invite_id, u.kind, u.email::text AS email, u.attempts, u.maybe_sent_at, u.created_at, u.proved`;
+    const first = proved[0];
+    if (first !== undefined) return toClaimed(first);
     if ((await emailsUsedToday(tx, limits.now)) >= limits.platformPerDay) return "capped";
     const waiting = (await gateFacts(tx, limits.now)).flatMap((gym) => (mayGymSend(gym.facts, limits.now) ? [] : [gym.gymId]));
     const rows = await tx<ClaimedRow[]>`
@@ -706,7 +739,7 @@ export async function claimNextSend(sql: Sql, limits: ClaimLimits): Promise<Clai
       SET state = 'sending', lease_until = ${leaseUntil}, attempts = u.attempts + 1
       FROM next
       WHERE u.id = next.id
-      RETURNING u.id, u.gym_id, u.invite_id, u.kind, u.email::text AS email, u.attempts, u.maybe_sent_at, u.created_at`;
+      RETURNING u.id, u.gym_id, u.invite_id, u.kind, u.email::text AS email, u.attempts, u.maybe_sent_at, u.created_at, u.proved`;
     const row = rows[0];
     return row === undefined ? null : toClaimed(row);
   });

@@ -59,6 +59,7 @@ import { anyChargingIn } from "./cardChargesRepo.js";
 import * as terminalsRepo from "./terminalsRepo.js";
 import type { TokenContext } from "./tokenBox.js";
 import { AT_ONCE, type RowGuard } from "./workGuard.js";
+import type { InviteSettings } from "../invites/settings.js";
 
 export interface PaymentsLog {
   info: (obj: object, msg: string) => void;
@@ -74,6 +75,8 @@ export interface PaymentsDeps {
   now: () => Date;
   /** Emails the signed copy of a membership's agreement signed in the app as it was bought (18k-iii-a); never throws. */
   agreementCopy?: (gymId: string, membershipId: string) => Promise<void>;
+  /** The invitations' settings: somebody who joins from the website is invited to the app once paid (Q7). */
+  invites?: InviteSettings | null;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

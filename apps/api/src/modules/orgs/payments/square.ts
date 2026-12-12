@@ -189,8 +189,9 @@ export interface SquareApi {
 }
 
 /** A payment page: one line, `name`, for `amountMinor`, at the gym's location, with no tip, coupon, rewards, delivery
- *  address, Cash App Pay or Afterpay; card, Apple Pay and Google Pay. `referenceId`: our row, never the person. `note`:
- *  what the gym's Square Dashboard lists the payment as. */
+ *  address, bank transfer (M11) or Afterpay; card, Apple Pay and Google Pay. `referenceId`: our row, never the person.
+ *  `note`: what the gym's Square Dashboard lists the payment as. `cashApp`: Cash App Pay too, on a business's website in
+ *  the United States (Q7). `redirectUrl`: where Square sends the buyer once they have paid; null for Square's own page. */
 export interface NewPaymentLink {
   idempotencyKey: string;
   locationId: string;
@@ -199,6 +200,11 @@ export interface NewPaymentLink {
   amountMinor: number;
   currency: string;
   note: string;
+  cashApp: boolean;
+  redirectUrl: string | null;
+  /** Filled in on Square's page, so its receipt reaches the person: the email a code proved on a business's website (Q7).
+   *  Null leaves the page's email box empty, as it is for a member paying in the app. */
+  buyerEmail: string | null;
 }
 
 /** `deadline`: at most five minutes, Square's own limit. `reason` as a card refund's. */
@@ -737,15 +743,22 @@ export function createSquareApi(opts: {
           line_items: [{ name: l.name, quantity: "1", base_price_money: { amount: l.amountMinor, currency: l.currency } }],
         },
         // Every choice said, never Square's own default: tipping defaults to the country's ("a 15% auto-tip in the United
-        // States and Canada"), and a coupon or a reward would change what is paid ("Guidelines and Limitations").
+        // States and Canada"), and a coupon or a reward would change what is paid ("Guidelines and Limitations"). A bank
+        // transfer is on unless said false ("When omitted from CreatePaymentLink, ACH is enabled for eligible one-time USD
+        // payments", AcceptedPaymentMethods) and takes up to three business days, long past the page's 15 minutes (M11).
         checkout_options: {
           allow_tipping: false,
           enable_coupon: false,
           enable_loyalty: false,
           ask_for_shipping_address: false,
-          accepted_payment_methods: { apple_pay: true, google_pay: true, cash_app_pay: false, afterpay_clearpay: false },
+          accepted_payment_methods: { apple_pay: true, google_pay: true, cash_app_pay: l.cashApp, afterpay_clearpay: false, bank_account: false },
+          ...(l.redirectUrl === null ? {} : { redirect_url: l.redirectUrl }),
         },
         payment_note: l.note,
+        // "A checkout page always includes a CONTACT section showing empty UI fields for the buyer to provide an email address
+        // and phone number. You can prepopulate these fields" (Optional Checkout Configurations), and Square "Sends a Square
+        // receipt to the email address that the buyer provided during checkout." The person may still change it there.
+        ...(l.buyerEmail === null ? {} : { pre_populated_data: { buyer_email: l.buyerEmail } }),
       });
       if (result.kind !== "ok") return result;
       const link = result.value.payment_link;

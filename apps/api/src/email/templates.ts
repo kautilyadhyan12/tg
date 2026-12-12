@@ -42,6 +42,12 @@ export function deleteAccountCodeEmail(to: string, code: string, minutes: number
   );
 }
 
+/** Joining a business from its website (Q7): the code proves the address before they pay. No link, as every code email;
+ *  the business's name is the only thing about the purchase it carries. */
+export function websiteJoinCodeEmail(to: string, code: string, minutes: number, gymName: string): EmailMessage {
+  return codeMessage(to, `${code} is your code to join ${gymName.slice(0, 80)}`, `Type this code on ${gymName.slice(0, 80)}'s website to confirm your email and pay:`, code, minutes);
+}
+
 /** Confirm it's you (owner alerts, 2026-12-05): a signed-in person asked for it in the console, before changing the
  *  business's Square account. No link, as every code email. */
 export function confirmCodeEmail(to: string, code: string, minutes: number): EmailMessage {
@@ -162,6 +168,39 @@ export function memberInviteEmail(words: {
     ],
     contact: null,
     why: `You're receiving this because ${gym} has you on its member list and asked us to invite you. We won't send you another unless you ask ${gym} for one.`,
+    postalAddress: words.postalAddress,
+    unsubscribeHref: words.unsubscribeLink,
+  });
+}
+
+/** The invitation to the app for somebody who has just joined on the business's website and paid (Q7; Kd, 2026-12-12): a
+ *  welcome. The address is their own, proved with a code, so it has no "Not a member?" line. */
+export function websiteJoinWelcomeEmail(words: {
+  to: string;
+  gymName: string;
+  gymCity: string | null;
+  postalAddress: string;
+  joinLink: string;
+  unsubscribeLink: string;
+}): EmailMessage {
+  const gym = words.gymName;
+  const where = words.gymCity === null || words.gymCity === "" ? gym : `${gym} in ${words.gymCity}`;
+  const lead = `Thanks for joining ${where}. ${BRAND} is the app its members use.`;
+  return memberEmail({
+    to: words.to,
+    subject: `Welcome to ${gym} — get the app`,
+    gymName: gym,
+    preheader: lead,
+    heading: `Welcome to ${gym}`,
+    greeting: null,
+    body: [
+      paragraph(lead),
+      paragraph(`To see your membership in the app, sign in with this email address, ${words.to}.`),
+      { kind: "button", label: "Get started", href: words.joinLink, showLink: true },
+      paragraph("Your payment receipt comes from Square in a separate email."),
+    ],
+    contact: null,
+    why: `You're receiving this because you joined ${gym} on its website. We won't send you another unless you ask ${gym} for one.`,
     postalAddress: words.postalAddress,
     unsubscribeHref: words.unsubscribeLink,
   });

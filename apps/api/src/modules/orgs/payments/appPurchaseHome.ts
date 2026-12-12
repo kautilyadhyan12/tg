@@ -8,9 +8,16 @@
 // bought with, where no other account holds it (Buy checked it as their own); else a new one made from them. Their app is
 // linked to it only where it holds no record yet and no other account holds this one. A record another account holds is
 // never changed by their purchase.
+//
+// SOMEBODY JOINING FROM THE BUSINESS'S WEBSITE (Q7) has no account: the record is the one holding the email they proved
+// AND the name they typed (a current one before a past one), never one another account holds; else a new one, "Joined from
+// your page". A phone typed on a website finds nobody, and a record found keeps its own details: a form never renames,
+// moves or re-contacts a person the business already has (spec Part 3 §16.3). The same email under another name is
+// another person (a parent and their child on one address).
 import { appPurchaseBoughtSchema, type AppPurchaseBuyer } from "@app/shared";
 import type { TransactionSql } from "postgres";
 import { lockedEntry } from "../memberships/heldRepo.js";
+import { fold } from "../memberList/fields.js";
 import { appMemberValues, currentContacts, holderOf, linkAppMember, placeOnList } from "../memberList/placeOnList.js";
 import * as listRepo from "../memberList/repo.js";
 import { insertAudit } from "../repo.js";
@@ -40,6 +47,19 @@ export async function detailsRecordOf(tx: TransactionSql, gymId: string, buyer: 
   return found === null ? null : { ...found, holders: await holdersOf(tx, gymId, found.id) };
 }
 
+/** The record of somebody joining from the website: the one with the email they proved and the name they typed, a
+ *  current one first, and who holds it in the app; null where none does. Read only, on the email's index. */
+export async function websiteRecordOf(tx: TransactionSql, gymId: string, buyer: AppPurchaseBuyer): Promise<{ id: string; former: boolean; holders: string[] } | null> {
+  const rows = await tx<{ id: string; full_name: string; former: boolean }[]>`
+    SELECT id, full_name, (former_at IS NOT NULL) AS former FROM gym_member_list_entries
+    WHERE gym_id = ${gymId} AND email = ${buyer.email}::citext
+    ORDER BY (former_at IS NOT NULL), listed_seq
+    LIMIT 50`;
+  const name = fold(buyer.name);
+  const found = name === "" ? undefined : rows.find((row) => fold(row.full_name) === name);
+  return found === undefined ? null : { id: found.id, former: found.former, holders: await holdersOf(tx, gymId, found.id) };
+}
+
 /** A past record back on the list by a purchase: on the list alone, as Put back on your list is, but nobody's app is given
  *  back with it. */
 async function putBack(tx: TransactionSql, gymId: string, entryId: string, buyer: string | null, at: Date): Promise<void> {
@@ -58,6 +78,20 @@ export async function homeOf(tx: TransactionSql, row: AppPayRow, at: Date): Prom
     const [linked] = await tx<{ entry_id: string | null }[]>`
       SELECT entry_id FROM gym_members WHERE gym_id = ${row.gymId} AND user_id = ${row.openedBy} AND removed_at IS NULL`;
     entryId = linked?.entry_id ?? null;
+  }
+  if (entryId === null && row.via === "website") {
+    const parsed = appPurchaseBoughtSchema.safeParse(row.bought);
+    const buyer = parsed.success ? parsed.data.buyer : null;
+    if (buyer === null) return null;
+    const found = await websiteRecordOf(tx, row.gymId, buyer);
+    // Held in the app by an account: that person buys in the app, and nothing is given here.
+    if (found !== null && found.holders.length > 0) return { entryId: found.id, theirs: false };
+    if (found !== null) {
+      entryId = found.id;
+    } else {
+      const placed = await placeOnList(tx, { gymId: row.gymId, userId: null, at, values: valuesOf(buyer), source: "website", revive: (stored) => stored.values, via: "website_join" });
+      entryId = placed.entryId;
+    }
   }
   if (entryId === null) {
     const parsed = appPurchaseBoughtSchema.safeParse(row.bought);

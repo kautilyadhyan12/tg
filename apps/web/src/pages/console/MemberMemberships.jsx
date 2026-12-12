@@ -1102,7 +1102,7 @@ export default function MemberMemberships({
   /** What a payment's ⋯ offers for giving its money back, on a period's bill or a fee (18d-iv-b-i). */
   const refundMenu = (m, p, acts) => {
     const items = [];
-    if (acts && p.voided === null && p.toCard) items.push({ ...MENU_WORDS.cardRefund, onPick: () => startCardRefund(m, p.id) });
+    if (acts && p.voided === null && p.toCard) items.push({ ...(p.method === 'cash_app' ? MENU_WORDS.cashAppRefund : MENU_WORDS.cardRefund), onPick: () => startCardRefund(m, p.id) });
     if (acts && p.voided === null && p.refundable) items.push({ ...(p.toCard ? MENU_WORDS.refundElsewhere : MENU_WORDS.refund), onPick: () => startRefund(m, p.id) });
     return items;
   };
@@ -1152,7 +1152,7 @@ export default function MemberMemberships({
           }}
           busy={busy || cardSending}
           error={refusal}
-          label="Refund to card"
+          label={payment.method === 'cash_app' ? 'Refund to Cash App' : 'Refund to card'}
         >
         <CardRefundBox
           gymId={gymId}

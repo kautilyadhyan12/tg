@@ -983,6 +983,10 @@ export const gymAppPayments = pgTable(
     /** The sha256 of Square's pass a card purchase was charged with (0241; 20i-ii), kept after the pass itself is wiped:
      *  Square charges a pass again under a new key, so each is taken once. */
     cardPassHash: text("card_pass_hash"),
+    /** Opened from the business's website (0278; Q7), not by a member in the app: nobody's account opened it, and who is
+     *  buying is `bought.buyer` until it ends. `invited`: once paid, whether the invitation to the app was queued. */
+    via: text("via").notNull().default("app"),
+    invited: boolean("invited"),
   },
   (t) => [
     check("gym_app_payments_taken_check", sql`${t.takenMinor} IS NULL OR ${t.takenMinor} BETWEEN 0 AND 99999999`),
@@ -1038,6 +1042,10 @@ export const gymAppPayments = pgTable(
     uniqueIndex("gym_app_payments_request_uq").on(t.gymId, t.requestKey),
     uniqueIndex("gym_app_payments_membership_uq").on(t.gymId, t.heldMembershipId).where(sql`${t.state} = 'open'`),
     uniqueIndex("gym_app_payments_link_uq").on(t.environment, t.accountId, t.linkId),
+    check(
+      "gym_app_payments_via_check",
+      sql`${t.via} IN ('app','website') AND (${t.via} = 'app' OR (${t.openedBy} IS NULL AND ${t.membershipTypeId} IS NOT NULL AND ${t.cardId} IS NULL)) AND (${t.invited} IS NULL OR (${t.via} = 'website' AND ${t.outcome} = 'paid'))`,
+    ),
     uniqueIndex("gym_app_payments_square_payment_uq").on(t.environment, t.accountId, t.squarePaymentId).where(sql`${t.squarePaymentId} IS NOT NULL`),
     index("gym_app_payments_entry_idx").on(t.gymId, t.entryId).where(sql`${t.state} = 'open'`),
     index("gym_app_payments_open_idx").on(t.checkedAt).where(sql`${t.state} = 'open'`),

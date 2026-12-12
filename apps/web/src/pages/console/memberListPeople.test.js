@@ -856,6 +856,13 @@ describe('someone a file leaves out: the status with its date, then the rest', (
   ])('%s', (_, who, words) => {
     expect(goneWords(who, TODAY).facts).toBe(words);
   });
+  it('says how each came onto the list: by hand, from the app, or from the business’s own page (Q7); a file says nothing', () => {
+    const at = { addedAt: '2026-09-20T10:00:00.000Z' };
+    expect(goneWords(person('Expired', { ...at, source: 'typed' }), TODAY).added).toMatch(/^Added manually · /);
+    expect(goneWords(person('Expired', { ...at, source: 'member' }), TODAY).added).toMatch(/^Added from the app · /);
+    expect(goneWords(person('Expired', { ...at, source: 'website' }), TODAY).added).toMatch(/^Joined from your page · /);
+    expect(goneWords(person('Expired', { ...at, source: 'upload' }), TODAY).added).toBeNull();
+  });
 });
 
 describe('Add member: may already be on your list (5b-iv-b)', () => {
