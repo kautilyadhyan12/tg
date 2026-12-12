@@ -30,6 +30,8 @@ export const PROOF_FILES = [
   "test/pushPressesProof.test.ts",
   "test/movementKindsReplaysThruster.test.ts",
   "test/movementKindsReplaysThrusterOthers.test.ts",
+  "test/movementKindsReplaysLungeOthers1.test.ts",
+  "test/movementKindsReplaysLungeOthers2.test.ts",
   "test/thrustersProof.test.ts",
   "test/movementKindsReplaysSotsPress.test.ts",
   "test/weightPlatesProof.test.ts",
@@ -53,7 +55,7 @@ export const PROOF_FILES = [
   "test/phoneMovedProof.test.ts",
 ];
 
-/** GitHub runs the proof on twenty-five machines at once (.github/workflows/ci.yml, PROOF_PART): the squat jump's (beside the squats with a weight's references, 54k-i), the squat
+/** GitHub runs the proof on twenty-six machines at once (.github/workflows/ci.yml, PROOF_PART): the squat jump's (beside the squats with a weight's references, 54k-i), the squat
  *  jack's (54b), the calf raise's (54h, its own machine since 54k-iv), the lunge's, the weight plates' references (a machine of their own since 54m-i) and every other movement under their lunge (since 54s-i), the step-up's (54k-iii), the deadlift's (54l), the good morning's and the hip extension's (54l-ii, a machine each), the curl's (54m-i), the triceps extension's (54m-ii), the push press's (54s-i), the thruster's and the Sots press's (54s-ii), the front raise's and the overhead press's (54d) tables each alone (the press's beside the Smith machine's references, 54f and 54g), the sit-up's and the hip thrust's, a machine each since 54s-i, with their exercises' references (52c-ii and 54k-iv), the lock's numbers
  *  set from every counted set and its replays, the proof's run against the camera's own, and every set under a still
  *  phone's real readings ("person" and "camera", 52d-i and 53c, a machine each since 54s-i; about 4, 3.5 and 1.5 minutes on the laptop, "rest" already 18 on GitHub, where a part past 25 is red), and "rest", every other proof file. "rest" is whatever the named parts leave, and a part named here has
@@ -66,7 +68,10 @@ export const PROOF_PARTS: Record<string, string[]> = {
   "calf-raise": ["test/movementKindsReplaysCalfRaise.test.ts", "test/calfRaiseProof.test.ts"],
   // 54m-i: the lunge's replays and the weight plates' references, a machine each: together they took 16.7 to 20.8 minutes on
   // GitHub, then 24.2 and 25.3 once the curls' 20 videos joined every table, and were cut off at 25.
-  lunge: ["test/movementKindsReplaysLunge.test.ts"],
+  // 54s-ii: once the thrusters' and the triceps extensions' 22 videos joined, the lunge's one file took 23.9 minutes and then ran
+  // past its 25: its own videos with the first half of the others, and the second half on a machine of its own.
+  lunge: ["test/movementKindsReplaysLunge.test.ts", "test/movementKindsReplaysLungeOthers1.test.ts"],
+  "lunge-others": ["test/movementKindsReplaysLungeOthers2.test.ts"],
   "weight-plates": ["test/weightPlatesProof.test.ts"],
   // 54s-i: every other movement under the weight-plate lunge, its own machine: with the plates' references it took 24.1 minutes
   // on GitHub once the push presses' 13 videos joined every table, too near its 25.

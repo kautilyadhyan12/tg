@@ -12,12 +12,18 @@ import { REPLAYS } from "../../scripts/replays.js";
  *  replay leaves unchanged (`Replay.tried`), so no other row can stop being tried unseen. `told`: the rows of another
  *  movement's video written as told this movement's words (`told`, under it), "<replay>: <label>". `stillCounted`: each row
  *  written in `open` still counts, so that none stays written once it no longer does (the curl's, since its round one). */
-/** `part`: its own videos and every other movement's ("all"), or one half of them in a file of its own ("own", "others"; 54s-ii: the
- *  thruster's whole table, read a second after each rep, ran past a test's 4 GB). The numbers are set from every video either way. */
-export function underEveryHeldReplay(name: string, videos = 4, open: readonly string[] = [], untried?: readonly string[], told: readonly string[] = [], stillCounted = false, part: "all" | "own" | "others" = "all"): void {
+/** `part`: its own videos and every other movement's ("all"), or one share of them in a file of its own ("own", "others"; 54s-ii: the
+ *  thruster's whole table, read a second after each rep, ran past a test's 4 GB), or every other video in turn of the other
+ *  movements' ("others 1 of 2", "others 2 of 2"; 54s-ii: the lunge's others ran past GitHub's 25 minutes). The numbers are set from
+ *  every video either way. */
+export type Part = "all" | "own" | "others" | "others 1 of 2" | "others 2 of 2";
+export function underEveryHeldReplay(name: string, videos = 4, open: readonly string[] = [], untried?: readonly string[], told: readonly string[] = [], stillCounted = false, part: Part = "all"): void {
   const HELD = REPLAYS.filter((r) => r.hold);
   const VIDEOS = proofVideos();
-  const played = part === "all" ? VIDEOS : VIDEOS.filter((v) => (v.entry.movement === name) === (part === "own"));
+  const others = VIDEOS.filter((v) => v.entry.movement !== name);
+  const played =
+    part === "all" ? VIDEOS : part === "own" ? VIDEOS.filter((v) => v.entry.movement === name) : part === "others" ? others : others.filter((_, i) => i % 2 === (part === "others 1 of 2" ? 0 : 1));
+  const playsOwn = part === "all" || part === "own";
   const movement = readMovement(name);
   describe(`${movement.name}, under every held replay`, () => {
     // Worked out when this movement's tests run, so each can be run alone (`-t`): each table takes about 8 minutes.
@@ -30,7 +36,7 @@ export function underEveryHeldReplay(name: string, videos = 4, open: readonly st
 
     it("every held replay is tried on its own videos and on the other movements'", () => {
       expect(new Set(rows.map((r) => r.replay.name))).toEqual(new Set(HELD.map((r) => r.name)));
-      if (part !== "others") expect(rows.filter((r) => r.entry.movement === movement.name).length).toBeGreaterThanOrEqual(HELD.length * videos - (untried?.length ?? 0));
+      if (playsOwn) expect(rows.filter((r) => r.entry.movement === movement.name).length).toBeGreaterThanOrEqual(HELD.length * videos - (untried?.length ?? 0));
       if (part !== "own") expect(rows.some((r) => isOther(r.entry, movement.name))).toBe(true);
       if (untried !== undefined) {
         const own = all.filter((r) => r.entry.movement === movement.name);
