@@ -10,12 +10,14 @@
 // Words that only say how a business is paid ("We accept UPI and cards") are not payment details and are kept.
 
 /** What a payment detail found is. */
-export type PaymentDetailKind = "upi" | "ifsc" | "iban" | "card" | "account" | "link";
+export type PaymentDetailKind = "upi" | "ifsc" | "iban" | "card" | "account" | "link" | "app" | "swift" | "bank_code";
 
 /** One found: its kind and the words as a visitor reads them, to quote back under the box. */
 export interface PaymentDetail {
   kind: PaymentDetailKind;
   text: string;
+  /** For an app's payment address: the app, as people name it ("Zelle", "Interac e-Transfer"). */
+  app?: string;
 }
 
 /** The handles of UPI IDs, after the "@": each app's or bank's own, as NPCI's list of apps and the apps' own help print
@@ -37,6 +39,18 @@ const PAYMENT_HOSTS = [
 export function isPaymentHost(host: string): boolean {
   const lower = host.toLowerCase().replace(/^www\./, "");
   return PAYMENT_HOSTS.some((one) => lower === one || lower.endsWith(`.${one}`));
+}
+
+/** PayPal's own pages that take a payment for whoever made them, on paypal.com, a country's part of it or not: a payment
+ *  link and its QR code (`/ncp/payment/F3YMU2ZGT49XX`, PayPal's help, read 2026-12-12), a PayPal.Me page, a donate button,
+ *  an old payment button and an invoice. Its other pages only name PayPal. */
+const PAYPAL_PAYS = /^\/(?:[a-z]{2}\/)?(?:ncp\/payment|paypalme|donate|cgi-bin\/webscr|invoice\/p)(?:[/?#]|$)/i;
+
+/** Whether an address takes a payment: a payment link's host, or one of PayPal's paying pages. */
+export function isPaymentAddress(host: string, rest: string): boolean {
+  if (isPaymentHost(host)) return true;
+  const lower = host.toLowerCase().replace(/^www\./, "");
+  return (lower === "paypal.com" || lower.endsWith(".paypal.com")) && PAYPAL_PAYS.test(rest);
 }
 
 /** The longest box read: a website's longest words are 1,000 characters, and nothing longer is ever saved. */
@@ -153,13 +167,81 @@ function cardIn(text: string): PaymentDetail | null {
 
 // ── A BANK ACCOUNT NUMBER ──
 /** The words a business writes just before an account number ("A/c No:", "Account number", "Acct #", "Routing number",
- *  "Bank details"), then 8 to 18 digits, spaces or dashes between groups allowed. "Account" alone is not enough: "your
- *  account, call 98765 43210" is a phone number. */
+ *  "Bank details", "Checking account", "Chequing account"), then 7 to 18 digits (a Canadian account is 7 to 12), spaces or
+ *  dashes between groups allowed. "Account" alone is not enough: "your account, call 98765 43210" is a phone number. */
 const ACCOUNT =
-  /(?<![A-Za-z])(a\/c|acct|acc(?:ount)?\s*(?:no|number|num|#)|bank\s+(?:a\/c|account|details)|routing)(?![A-Za-z])[^0-9\n]{0,24}?([0-9](?:[ -]?[0-9]){7,17})(?![0-9])/gi;
+  /(?<![A-Za-z])(a\/c|acct|acc(?:ount)?\s*(?:no|number|num|#)|bank\s+(?:a\/c|account|details)|routing|(?:checking|chequing|savings)\s+(?:account|a\/c|acct))(?![A-Za-z])[^0-9\n]{0,24}?([0-9](?:[ -]?[0-9]){6,17})(?![0-9])/gi;
 
 function accountIn(text: string): PaymentDetail | null {
   for (const found of text.matchAll(ACCOUNT)) return { kind: "account", text: found[2] ?? found[0] };
+  return null;
+}
+
+// ── A BANK'S OWN NUMBERS: A CANADIAN CHEQUE'S TRANSIT AND INSTITUTION, A US ROUTING NUMBER, A SWIFT CODE ──
+/** "Transit 12345", "Institution # 004", "ABA 021000021": the word, then only a sign, then the number. "An institution since
+ *  1999" has a word between, and is kept. */
+const BANK_CODE = /(?<![A-Za-z])(transit|institution|inst\.|aba|rtn)\s*(?:no\.?|number|num|#|code)?\s*[:#.-]?\s*([0-9]{3,9})(?![0-9])/gi;
+
+/** A routing number's own check: 3, 7 and 1 times its digits in turn make a whole ten (the ABA's form). */
+function abaValid(digits: string): boolean {
+  if (digits.length !== 9) return false;
+  let sum = 0;
+  for (let i = 0; i < 9; i++) sum += Number(digits[i]) * ([3, 7, 1][i % 3] ?? 0);
+  return sum % 10 === 0;
+}
+
+function bankCodeIn(text: string): PaymentDetail | null {
+  for (const found of text.matchAll(BANK_CODE)) {
+    const word = (found[1] ?? "").toLowerCase();
+    const digits = found[2] ?? "";
+    const fits = word === "transit" ? digits.length === 5 : word.startsWith("inst") ? digits.length === 3 : abaValid(digits);
+    if (fits) return { kind: "bank_code", text: found[0].trim() };
+  }
+  return null;
+}
+
+/** "SWIFT: CHASUS33", "SWIFT/BIC CHASUS33XXX": a bank's four letters, its country's two, two of its place, three of a branch
+ *  or none, in capitals as a code is written (ISO 9362), after a sign or "code", or with a digit in it. In small letters it is
+ *  a word ("swift recovery"), and "SWIFT RECOVERY ROOM" in a heading has neither: both are kept. */
+const SWIFT = /(?<![A-Za-z])(?:swift|bic)(\s*\/\s*bic)?(\s*code)?\s*([:#-])?\s*([A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?)(?![A-Za-z0-9])/gi;
+
+function swiftIn(text: string): PaymentDetail | null {
+  for (const found of text.matchAll(SWIFT)) {
+    const code = found[4] ?? "";
+    const marked = found[1] !== undefined || found[2] !== undefined || found[3] !== undefined || /[0-9]/.test(code);
+    if (code === code.toUpperCase() && /^[A-Z]{6}/.test(code) && marked) return { kind: "swift", text: code };
+  }
+  return null;
+}
+
+// ── AN APP'S PAYMENT ADDRESS: ZELLE, INTERAC E-TRANSFER, PAYPAL, VENMO, CASH APP ──
+/** Zelle and Interac e-Transfer are sent to an ordinary email or mobile number, PayPal to an email, Venmo to an @username
+ *  (5 to 30 letters, digits, - and _: Venmo's help), Cash App to a $Cashtag (at most 20, one a letter: Cash App's help).
+ *  So an email, a phone number, an @username or a $Cashtag is one only when the app is named right beside it, with nothing
+ *  between but signs and the words people write there ("Zelle: (555) 123-4567", "Send Interac e-Transfer to
+ *  payments@ironfit.ca"), or after it with only a sign, "via" or "by" ("payments@ironfit.ca (e-Transfer)"). "We accept Zelle"
+ *  names no address, "We take Zelle, so call us on (555) 123-4567" has "call" between, and "Call (555) 123-4567 or pay by
+ *  e-Transfer" has "or pay": all are kept, as is the business's own email elsewhere. */
+const APP = String.raw`(zelle|venmo|cash\s?app|paypal|interac(?:\s+e-?\s?transfers?)?|e-?\s?transfers?|etransfers?)`;
+const NEAR = String.raw`(?:[\s:;,()\[\]=>\u2013\u2014-]|(?<![A-Za-z])(?:to|at|is|via|using|with|on|send|sent|pay|payments?|transfers?|e-?transfers?|our|us|me|the|account|id|username|user|handle|email|e-mail|address|number|phone|mobile|cell|can|be|please|accepted|by|name|tag|cashtag)(?![A-Za-z])){0,16}`;
+const NEAR_BEFORE = String.raw`(?:[\s:;,()\[\]=>\u2013\u2014-]|(?<![A-Za-z])(?:via|by|through|using|for)(?![A-Za-z])){0,8}`;
+const ADDRESS_OF_APP = String.raw`((?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}|(?<![0-9])(?:\+?1[\s.-]?)?\(?[2-9][0-9]{2}\)?[\s.-]?[0-9]{3}[\s.-]?[0-9]{4}(?![0-9])|(?<![A-Za-z0-9])@[A-Za-z0-9_-]{5,30}(?![A-Za-z0-9_-])|(?<![A-Za-z0-9])\$(?=[A-Za-z0-9_]{0,19}[A-Za-z])[A-Za-z0-9_]{1,20}(?![A-Za-z0-9_]))`;
+const APP_THEN_ADDRESS = new RegExp(`(?<![A-Za-z])${APP}(?![A-Za-z])${NEAR}${ADDRESS_OF_APP}`, "gi");
+const ADDRESS_THEN_APP = new RegExp(`${ADDRESS_OF_APP}${NEAR_BEFORE}(?<![A-Za-z])${APP}(?![A-Za-z])`, "gi");
+
+/** The app as people name it. */
+function appName(word: string): string {
+  const lower = word.toLowerCase().replace(/\s+/g, "");
+  if (lower === "zelle") return "Zelle";
+  if (lower === "venmo") return "Venmo";
+  if (lower === "cashapp") return "Cash App";
+  if (lower === "paypal") return "PayPal";
+  return "Interac e-Transfer";
+}
+
+function appIn(text: string): PaymentDetail | null {
+  for (const found of text.matchAll(APP_THEN_ADDRESS)) return { kind: "app", text: found[2] ?? found[0], app: appName(found[1] ?? "") };
+  for (const found of text.matchAll(ADDRESS_THEN_APP)) return { kind: "app", text: found[1] ?? found[0], app: appName(found[2] ?? "") };
   return null;
 }
 
@@ -172,7 +254,9 @@ function linkIn(text: string): PaymentDetail | null {
   const upi = UPI_LINK.exec(text);
   if (upi !== null) return { kind: "link", text: upi[0] };
   for (const found of text.matchAll(ADDRESS)) {
-    if (isPaymentHost(found[1] ?? "")) return { kind: "link", text: found[0] };
+    const host = found[1] ?? "";
+    const rest = found[0].slice(found[0].indexOf(host) + host.length);
+    if (isPaymentAddress(host, rest)) return { kind: "link", text: found[0] };
   }
   return null;
 }
@@ -218,7 +302,7 @@ export function readableForPayment(typed: string): string {
 export function paymentDetailIn(typed: string): PaymentDetail | null {
   const text = readableForPayment(typed.length > MOST_CHARS ? typed.slice(0, MOST_CHARS) : typed);
   // A link before the UPI ID inside it, and an account number before a card: each is quoted whole, as what it is.
-  return linkIn(text) ?? upiIn(text) ?? ibanIn(text) ?? ifscIn(text) ?? accountIn(text) ?? cardIn(text);
+  return linkIn(text) ?? upiIn(text) ?? appIn(text) ?? ibanIn(text) ?? ifscIn(text) ?? swiftIn(text) ?? bankCodeIn(text) ?? accountIn(text) ?? cardIn(text);
 }
 
 /** The first payment detail in any of several boxes' words, or null. */
@@ -230,13 +314,15 @@ export function paymentDetailInAny(texts: readonly string[]): PaymentDetail | nu
   return null;
 }
 
-const KIND_WORDS: Record<PaymentDetailKind, string> = {
+const KIND_WORDS: Record<Exclude<PaymentDetailKind, "app">, string> = {
   upi: "a UPI ID",
   ifsc: "a bank's IFSC code",
   iban: "a bank account number (IBAN)",
   card: "a card number",
   account: "a bank account number",
   link: "a payment link",
+  swift: "a bank's SWIFT code",
+  bank_code: "a bank's transit, institution or routing number",
 };
 
 export const PAYMENT_DETAILS_WORDS = {
@@ -247,14 +333,17 @@ export const PAYMENT_DETAILS_WORDS = {
 /** What the business reads under the box: what was found, quoted, and why it cannot stay. */
 export function paymentDetailWords(found: PaymentDetail): string {
   const quoted = found.text.length > 40 ? `${found.text.slice(0, 39)}…` : found.text;
-  return `“${quoted}” looks like ${KIND_WORDS[found.kind]}. ${PAYMENT_DETAILS_WORDS.refused}`;
+  const what = found.kind === "app" ? `where to send money by ${found.app ?? "a payment app"}` : KIND_WORDS[found.kind];
+  return `“${quoted}” looks like ${what}. ${PAYMENT_DETAILS_WORDS.refused}`;
 }
 
 /** Whether a QR code's words are a payment's: a UPI payment (`upi://pay?pa=…`), a shop's payment QR in EMVCo's form, which
- *  Bharat QR and most countries' bank QRs use (it opens with "000201"), or a payment link. */
+ *  Bharat QR and most countries' bank QRs use (it opens with "000201"), a payment link, a Zelle QR code (it opens zellepay.com:
+ *  Zelle's help, read 2026-12-12), or an app's payment address. */
 export function isPaymentQr(words: string): boolean {
   const text = words.trim();
   if (/^upi:/i.test(text)) return true;
   if (text.startsWith("000201")) return true;
-  return linkIn(text) !== null || upiIn(text) !== null;
+  if (/^(?:https?:\/\/)?(?:[a-z0-9-]+\.)*(?:zellepay|zelle)\.com(?:[/?#]|$)/i.test(text)) return true;
+  return linkIn(text) !== null || upiIn(text) !== null || appIn(text) !== null;
 }

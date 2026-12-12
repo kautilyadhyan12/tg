@@ -72,6 +72,32 @@ const REFUSED: [string, string, string][] = [
   ["an accent typed over a handle's letter", "Pay gym@o\u0301kaxis", "upi"],
   ["an accented letter in a handle", "Pay gym@\u00F3kaxis", "upi"],
   ["bold maths digits and letters", "\u{1D7D7}\u{1D7D6}\u{1D7D5}\u{1D7D4}\u{1D7D3}\u{1D7D2}\u{1D7D1}\u{1D7D0}\u{1D7CF}\u{1D7CE}@\u{1D432}\u{1D41B}\u{1D425}", "upi"],
+  // The US and Canada (Kd, 2026-12-12: "will it also work with us canda"). Zelle is sent to a mobile number or an email
+  // (Zelle's help); Canadian studios take membership by Interac e-Transfer to the business's email (ActivityMessenger,
+  // Interac's help); a Venmo username is 5 to 30 letters, digits, - and _ (Venmo's help); a $Cashtag holds a letter and is at
+  // most 20 (Cash App's help); a PayPal payment link is paypal.com/ncp/payment/… (PayPal's help, its own example).
+  ["Zelle to a phone number", "Zelle: (555) 123-4567", "app"],
+  ["Zelle to an email", "Pay with Zelle to payments@ironfitgym.com", "app"],
+  ["Zelle, number with its country code", "Send Zelle payments to +1 555-123-4567", "app"],
+  ["Interac e-Transfer to an email", "Send Interac e-Transfer to payments@ironfit.ca", "app"],
+  ["an e-Transfer address, the app named after", "Monthly dues: payments@ironfit.ca (e-Transfer, autodeposit on)", "app"],
+  ["e-transfers in small letters", "etransfers can be sent to info@ironfit.ca", "app"],
+  ["a PayPal email", "PayPal: payments@ironfitgym.com", "app"],
+  ["a Venmo username", "Venmo @IronFit-Gym", "app"],
+  ["a Cash App $Cashtag", "Cash App: $IronFitGym", "app"],
+  ["a Cash App $Cashtag, written as one word", "CashApp $IronFit_2024", "app"],
+  ["PayPal's own payment link", "https://www.paypal.com/ncp/payment/F3YMU2ZGT49XX?locale.x=jp_JP", "link"],
+  ["a PayPal.Me page on paypal.com", "paypal.com/paypalme/IronFitGym", "link"],
+  ["a PayPal donate button", "https://www.paypal.com/donate/?hosted_button_id=ABCDEF123", "link"],
+  ["a Canadian cheque's transit number", "Transit 12345, Institution 004, Account # 1234567", "bank_code"],
+  ["an institution number alone", "Institution #: 004", "bank_code"],
+  ["an ABA routing number", "ABA 021000021", "bank_code"],
+  ["a Canadian account number", "Account # 1234567", "account"],
+  ["a US checking account", "Checking account 123456789", "account"],
+  ["a chequing account", "Chequing account: 5012345", "account"],
+  ["a SWIFT code", "Wire: SWIFT CHASUS33", "swift"],
+  ["a SWIFT/BIC code with a branch", "SWIFT/BIC: BOFAUS3NXXX", "swift"],
+  ["a SWIFT code, no digit, after a colon", "SWIFT code: HDFCINBB", "swift"],
 ];
 
 /** Kept: real gyms' own websites' words, copied 2026-12-12, and what a business writes about how it is paid. */
@@ -113,6 +139,20 @@ const KEPT: [string, string][] = [
   ["Hindi digits for the hours", "सुबह ६ बजे से रात १० बजे तक"],
   ["Russian hours", "Открыто с 6 до 22"],
   ["a no-break space in a price", "₹1,198\u00A0/ month"],
+  // How a US or Canadian business says how it is paid, and its own contact details, near a payment app's name.
+  ["the apps it takes, named", "We accept Visa, Mastercard, Amex, Apple Pay, Zelle and Venmo."],
+  ["a phone number after a word that is not about paying", "We take Zelle, so call us on (555) 123-4567 to book."],
+  ["a phone number, then an app in another sentence", "Questions? Text (555) 123-4567. Venmo accepted."],
+  ["a phone number, then how to pay", "Call (555) 123-4567 or pay by e-Transfer at the front desk."],
+  ["the business's email, then the apps", "Email info@ironfitgym.com or call (555) 123-4567. We take PayPal and e-Transfer."],
+  ["an Instagram name", "Follow us on Instagram @ironfitgym for class updates"],
+  ["prices in dollars", "Memberships from $49/month, or CAD $59 in Canada"],
+  ["an institution in its words", "A Toronto fitness institution since 1999."],
+  ["transit in its words", "Steps from the transit station, open 5 am to 11 pm."],
+  ["swift in its words", "Swift recovery sessions after every class."],
+  ["SWIFT in a heading", "SWIFT RECOVERY ROOM"],
+  ["Interac at the desk", "Interac and debit accepted at the front desk."],
+  ["PayPal's home page", "We take PayPal (www.paypal.com/us/home)."],
 ];
 
 describe("payment details on a business's website", () => {
@@ -137,12 +177,18 @@ describe("payment details on a business's website", () => {
     const long = paymentDetailWords({ kind: "link", text: `upi://pay?pa=${"a".repeat(80)}` });
     expect(long.startsWith("“upi://pay?pa=")).toBe(true);
     expect(long).toContain("…” looks like a payment link.");
+    expect(paymentDetailWords({ kind: "app", text: "(555) 123-4567", app: "Zelle" })).toBe(
+      "“(555) 123-4567” looks like where to send money by Zelle. Payment details can't go on your website. Members pay at your front desk or through KWAZO.",
+    );
   });
 
   it("reads a long box only as far as a website's longest words, and never slowly", () => {
     const started = process.hrtime.bigint();
     const text = `${"12 ".repeat(600)}${"a@".repeat(600)}`;
     expect(paymentDetailIn(text)).toBeNull();
+    // A long run that every address pattern could start inside (the US and Canada's, 2026-12-12: 9 ms each until each starts
+    // only where a word does).
+    for (const run of ["a".repeat(2000), "5".repeat(2000), "a.".repeat(1000), "Zelle to ".repeat(222)]) expect(paymentDetailIn(run)).toBeNull();
     expect(Number(process.hrtime.bigint() - started) / 1e6).toBeLessThan(200);
   });
 });
@@ -155,6 +201,11 @@ describe("a payment QR code in a photo", () => {
     ["a Bharat QR", "00020101021226850014A0000005240101ironfit@okaxis5204799953033565802IN5907IronFit6009Guwahati6304ABCD"],
     ["a payment link", "https://rzp.io/l/ironfit"],
     ["a UPI ID alone", "ironfit@okaxis"],
+    // The US: PayPal's QR opens its payment link's page (PayPal's help); a Zelle QR opens zellepay.com (Zelle's help).
+    ["a PayPal payment link's QR", "https://www.paypal.com/ncp/payment/F3YMU2ZGT49XX"],
+    ["a Zelle QR", "https://enroll.zellepay.com/qr-codes?data=eyJuYW1lIjoiSXJvbiJ9"],
+    ["a Venmo QR", "https://venmo.com/u/IronFit-Gym"],
+    ["a Cash App QR", "https://cash.app/$IronFitGym"],
   ])("refuses %s", (_name, words) => {
     expect(isPaymentQr(words)).toBe(true);
   });
@@ -164,6 +215,8 @@ describe("a payment QR code in a photo", () => {
     ["its Instagram", "https://www.instagram.com/anytimefitnesssin/"],
     ["Wi-Fi details", "WIFI:S:IronFit Guest;T:WPA;P:welcome123;;"],
     ["a phone number", "tel:+919240270668"],
+    ["a US phone number", "tel:+15551234567"],
+    ["PayPal's home page", "https://www.paypal.com/us/home"],
   ])("keeps %s", (_name, words) => {
     expect(isPaymentQr(words)).toBe(false);
   });
