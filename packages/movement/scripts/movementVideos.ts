@@ -1523,6 +1523,211 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "2026-12-10 (54m-i; Kd's bicep curl reference, kept 2026-11-16): side on, his feet below the picture. The dumbbell hangs (0.7 to 1.7 s), curled (2.7 to " +
       "3.0), lowered (4.3 to 4.7), and curled again as it ends (5.7): one curl.",
   },
+  // ── The triceps extension (54m-ii), a movement of its own driven by each arm: Kd's three triceps folders, overhead (seated and
+  //    standing), on an incline bench and lying on a flat bench. Each video counted by eye from pictures three a second with their
+  //    times, and drawn with the model's points (8 pictures, the one person followed in each). A rep is from the arm extended, the
+  //    upper arm raised, the forearm lowered behind the head or towards the forehead as the elbow bends, and back up to the arm
+  //    extended; a video that begins with the weight lowered, or ends on the way down, does not count that one. ──────────────
+  {
+    file: "movement-points/triceps_overhead_dumbbell_2",
+    movement: "triceps-extension",
+    person: "woman, maroon top, white trousers, standing",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "409593122d59ba89bc8cc77248284cdb2c0d6b51cff7f2a03eddc580d788f47a",
+    seen:
+      "2026-12-12 (54m-ii; Kd's Dumbbells/Dumbbell overhead Triceps Extension2, the source of the standing clip members will be shown): standing, " +
+      "side on, facing the picture's left, one dumbbell in both hands; the right half of a comparison video, its word \"DIFFERENCE\", a triceps " +
+      "picture and ticks along the top, her feet below the picture. Arms straight overhead (0 to 1.0 s), lowered behind her head (1.7 to 3.3), " +
+      "up (4.0 to 4.7), lowered (5.3 to 6.7) and up (7.0 to 7.7) as it ends: two.",
+  },
+  {
+    file: "movement-points/triceps_overhead_dumbbell_3",
+    movement: "triceps-extension",
+    person: "woman, dark hair tied up, black top and leggings, seated",
+    view: "between",
+    reps: 3,
+    sets: true,
+    sha256: "e9775fa1803f3d4081d7947d5b02c90bda50991534034911d99c41a7a491a6d3",
+    seen:
+      "2026-12-12 (54m-ii; Kd's Dumbbells/Dumbbell overhead Triceps Extension3, the source of the seated clip): seated on a flat bench, half " +
+      "turned, facing the picture's right, one dumbbell in both hands. Lowered behind her head as it begins (0 to 1.7 s), up (2.0 to 3.3), " +
+      "lowered (4.3 to 5.0), up (5.7 to 6.7), lowered (7.7 to 8.3), up (8.7 to 10.3), lowered (11.0 to 11.7) and up (12.3 to 12.7) as it ends: " +
+      "three.",
+  },
+  {
+    file: "movement-points/triceps_overhead_dumbbell_1",
+    movement: "triceps-extension",
+    person: "man, black cap, black T-shirt, seated, from behind",
+    view: "front",
+    reps: null,
+    sets: false,
+    sha256: "8f6f08e240fc662f538c4044483e09917b7bc86c3283885299f4fbd41ceb5715",
+    seen:
+      "2026-12-12 (54m-ii; Kd's Dumbbells/Dumbbell overhead Triceps Extension1): seated on an upright bench, filmed from behind, words over his " +
+      "back. Reported, never judged: the video check finds the camera drifting 5 cm and zooming, the man growing 24% in the picture over the " +
+      "7.3 s, and the pose model finds nobody in 52 of its 221 pictures, at each bottom, the dumbbell behind his head.",
+  },
+  {
+    file: "movement-points/triceps_incline_dumbbell_1",
+    cut: [0.4, 7.98],
+    movement: "triceps-extension",
+    person: "man, navy T-shirt and shorts, blue bench",
+    view: "side",
+    reps: 3,
+    sets: true,
+    sha256: "c066d340166db0219318263cbf5a5b8f4f0d3ecf9884653b0e5c1b5050e81c42",
+    seen:
+      "2026-12-12 (54m-ii; Kd's Dumbbells/Incline Dumbbell Triceps Extension1): on an incline bench, side on, his head at the picture's right, " +
+      "a play button over him as it begins (0 to 0.4 s). Arms straight up (0), lowered beside his head (0.7 to 2.0), up (2.3 to 3.0), lowered " +
+      "(3.7 to 4.7), up (5.0 to 5.3), lowered (6.0 to 7.0) and up (7.7) as it ends: three. It is played from 0.4 s, after the play " +
+      "button, which the pose model reads as his arm bent at 94 degrees in the first picture; at 0.4 s his arms are still nearly straight " +
+      "(the elbow at 136 degrees), his first rep barely begun.",
+  },
+  {
+    file: "movement-points/triceps_incline_dumbbell_2",
+    movement: "triceps-extension",
+    person: "man, white vest, close up",
+    view: "side",
+    reps: null,
+    sets: false,
+    sha256: "89f56e134bb0f9b50e90899dfe8b5d24e05e5533c98a1bf1c0a432271eb52b19",
+    seen:
+      "2026-12-12 (54m-ii; Kd's Dumbbells/Incline Dumbbell Triceps Extension2): an incline bench filmed close by a hand, mostly his arm and " +
+      "head. Reported, never judged: the video check finds the camera moving, zooming and sliding for most of its 20 s, the clean part 8.2 to " +
+      "10.2 s, and nobody in 53 pictures.",
+  },
+  {
+    file: "movement-points/triceps_incline_dumbbell_3",
+    cut: [0, 9.27],
+    movement: "triceps-extension",
+    person: "man, red T-shirt, black shorts",
+    view: "between",
+    reps: 3,
+    sets: true,
+    sha256: "d0572227d037b3507708966b0110c740ba1d8634bfba7a8288ef772988afffbd",
+    seen:
+      "2026-12-12 (54m-ii; Kd's Dumbbells/Incline Dumbbell Triceps Extension3): on an incline bench, half turned to the phone, his head at the " +
+      "picture's left, a play button as it begins; at 9.3 s the player's \"Up next\" screen (played to before it). Arms straight up (0.5 s), " +
+      "lowered beside his head (2.0 to 2.7), up (3.5 to 4.0), lowered (5.0 to 5.3), up (6.0 to 6.4), lowered (7.3 to 7.7) and up (8.7 to 9.1): " +
+      "three.",
+  },
+  {
+    file: "movement-points/triceps_incline_dumbbell_4",
+    movement: "triceps-extension",
+    person: "man, beard, black T-shirt and shorts, red ball",
+    view: "between",
+    reps: 3,
+    sets: true,
+    sha256: "537a65f0a5da7665006649c087fb0dc61aede6c33a3c7837dde2a1ff69571076",
+    seen:
+      "2026-12-12 (54m-ii; Kd's Dumbbells/Incline Dumbbell Triceps Extension4, the source of the clip members will be shown): on an incline " +
+      "bench, three quarters from his right and a little above, his head at the picture's left, a play button over him as it begins (0 to " +
+      "0.5 s). Arms straight up (0), lowered beside his head (0.7 to 1.3), up (2.0 to 2.7), lowered (3.7 to 4.3), up (4.7 to 5.3), lowered (5.7 " +
+      "to 6.7) and up (7.3) as it ends: three.",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54m-ii, 2026-12-12: filmed by a hand that drifts 6 cm over the 7.7 s, under 1 cm a second, never turning or zooming past the check's " +
+        "lines; the rules read the arms' and the trunk's angles, which a slide of the picture does not move, and the hips' place moves under 2 cm in a rep.",
+    },
+  },
+  {
+    file: "movement-points/triceps_extension_lying_ez",
+    movement: "triceps-extension",
+    under: {
+      "triceps-extension": {
+        open:
+          "Counted 0 of 2, told \"Keep your whole body in view.\" at each bottom: the pose model finds nobody in the pictures where the " +
+          "bar goes behind his head, side on (3.0 to 4.4 s, 6.9 to 8.3 s, from 10.4 s), so no rep is seen whole. Why is not known from his " +
+          "videos: the same drawn man lowering the bar to his forehead, the plate over his face, is found throughout and counts 2 of 2 " +
+          "(Lying EZ-Bar Triceps Extension wrong); only this video has a green disc drawn behind his head; no unpainted person side on " +
+          "lowering behind the head is among them. Kd's ruling (2026-12-12): the lying extension is counted by hand, not offered on the " +
+          "camera, until a real side-on video lowered behind the head shows the camera holds a person.",
+        phoneOpen: {
+          why:
+            "The phone's own pose model loses him at each bottom too, and counts 0 as the laptop does; the two lose sight of him at " +
+            "slightly different pictures, so the phone says \"Keep your whole body in view.\" at another moment than the laptop.",
+          differences: ["the laptop says 5.9 s unseen (depth), the phone 9.4 s unseen (depth)", "the phone does not say 9.4 s unseen (depth)"],
+        },
+      },
+    },
+    person: "man, white T-shirt, black cap, lying, the arm painted",
+    view: "side",
+    reps: 2,
+    sets: false,
+    sha256: "6c32865a004f59ac104247c962ba87b19bee5449233afd557fbfb78bfcf90ee0",
+    seen:
+      "2026-12-12 (54m-ii; Kd's EZ curl bar/Lying EZ-Bar Triceps Extension correct, the source of the clip members will be shown; kept 2026-11 " +
+      "as another movement's): lying on a flat bench, side on, his head at the picture's right, the bar seen end on, his upper arm painted green " +
+      "with a dashed line, a green arc and a tick drawn over the picture, his legs out of it. The upper arms tilted back towards his head; the " +
+      "bar lowered behind it, below the bench, as it begins (0 to 0.5 s), up (1.5), lowered (3.0 to 4.0), up (5.0 to 5.5), lowered (6.5 to " +
+      "7.5), up (8.5 to 9.0) and lowered (10.0 to 10.5) as it ends: two. The pose model finds nobody in 108 of its 334 pictures, at each bottom, " +
+      "his forearm across his face.",
+  },
+  {
+    file: "movement-points/triceps_lying_ez_wrong",
+    movement: "triceps-extension",
+    person: "man, white T-shirt, black cap, lying, the arm painted",
+    view: "side",
+    reps: 2,
+    sets: false,
+    sha256: "db0012267870c1d02dc99e01c49d3612c6e6c73bf3789fe407258d366c7595ec",
+    seen:
+      "2026-12-12 (54m-ii; Kd's EZ curl bar/Lying EZ-Bar Triceps Extension wrong): the same drawn man and bench as the clip's source, his upper " +
+      "arm painted red, a red arc and a cross drawn over the picture, a video player's black box over its top left now and then. The upper arms " +
+      "held straight up and the bar lowered to his forehead, which his research file allows (\"arms vertical or tilted a few degrees back toward " +
+      "your head\"; \"toward your forehead or just behind your head\"): none of its named mistakes. Up (1.0 to 1.5 s), lowered (2.7 to 3.7), up " +
+      "(4.5 to 5.0), lowered (6.0 to 7.0), up (8.0 to 8.8) and lowered (10.0 to 10.5) as it ends: two. It sets no number: the pose model " +
+      "finds nobody in 4 of its pictures.",
+    checked: {
+      kinds: ["fade"],
+      why:
+        "54m-ii, 2026-12-12: a video player's black box appears over the top left corner and goes (2.0 to 3.5 s, 6.5 to 7.0 s); the man, the " +
+        "bench and the room never move: one take.",
+    },
+  },
+  {
+    file: "movement-points/triceps_lying_ez_1",
+    cut: [0, 4.47],
+    movement: "triceps-extension",
+    under: {
+      "triceps-extension": {
+        replayOpen: {
+          replays: ["chip's gap"],
+          why:
+            "The video begins at the bottom, and his arms are up for 0.3 s only before his one rep (1.7 to 2.0 s): moved by the phone " +
+            "chip's own gap, the arm is never seen held still there, and the rep has no start, silently. A live set begins held still.",
+        },
+      },
+    },
+    person: "man, shirtless, dark hair, lying, EZ bar",
+    view: "between",
+    reps: 1,
+    sets: false,
+    sha256: "784d7e72fe4c9a8fb00ce9d3a67bd12c49bdaa40b23e93467069ce9cf3328212",
+    seen:
+      "2026-12-12 (54m-ii; Kd's EZ curl bar/Lying EZ-Bar Triceps Extension1): lying on an adjustable bench, filmed from beyond his head and a " +
+      "little to his left, a play button and a tick as it begins, words along the bottom. The bar behind his head as it begins (0 to 1.0 s), up " +
+      "(1.7 to 2.0), lowered behind his head (2.7 to 3.3) and up (4.0 to 4.3): one. At 4.5 s the video starts again (played to before it). It sets " +
+      "no number: the pose model finds nobody in its first 21 pictures.",
+  },
+  {
+    file: "movement-points/triceps_lying_ez_wrong_1",
+    movement: "triceps-extension",
+    person: "man, shirtless, dark hair, lying, EZ bar",
+    view: "between",
+    reps: null,
+    sets: false,
+    sha256: "4bb9a3167a190a89df809b4acd93b7301f5db1f6fd7205d941006ba90cfdf6a1",
+    seen:
+      "2026-12-12 (54m-ii; Kd's EZ curl bar/Lying EZ-Bar Triceps Extension wrong1): the same man, bench and phone place, a red cross as it begins. " +
+      "The upper arms held straight up over his chest and the bar lowered to his forehead, which his research file allows, as the painted wrong " +
+      "video: none of its named mistakes. Up (0 to 0.7 s), lowered (1.3 to 2.0), up (2.7 to 3.3) and lowered (4.0) as it ends: one. " +
+      "Reported, never judged: the pose model finds nobody in its first two pictures and he begins lowering 0.8 s in, before the camera " +
+      "has learnt his body and seen him held still at the top, as a live set begins; his second ends with the video, at the bottom.",
+  },
   // ── The sit-up (52c-ii), floor work: Kd's weighted sit-ups and decline sit-ups (Weight plates/Weight-Plate Weighted
   //    Sit-Up, Parallel-Bar Dip/decline sit up), each a different person, counted by eye from 16 pictures drawn with the
   //    model's points. A sit-up is from lying back, up, and back down; a video that starts sat up does not count its first
@@ -2821,7 +3026,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   other("movement-points/floor_press_kettlebell_2", "kettlebell floor press, 2", "side", "A close-grip kettlebell floor press: lying, the knees bent and the feet flat, the arms pressing up, filmed from above."),
   other("movement-points/reverse_crunch_decline_1", "decline reverse crunch, 1", "side", "A decline-bench reverse crunch: lying on a decline bench, the knees drawn up to the chest."),
   other("movement-points/reverse_crunch_decline_2", "decline reverse crunch, 2", "side", "A decline-bench reverse crunch, a variation: lying on a decline bench, the knees drawn up to the chest."),
-  other("movement-points/triceps_extension_lying_ez", "lying EZ-bar triceps extension", "side", "A lying EZ-bar triceps extension on a bench, the forearms moving; no body in 108 of its frames."),
   other("movement-points/leg_raise_bars", "leg raise on the bars", "front", "A leg raise on the parallel bars: held on straight arms, the straight legs raised to level and lowered."),
   other("movement-points/knee_raise_bars", "knee raise on the bars", "side", "A knee raise on the parallel bars: held on straight arms, the knees raised and lowered."),
   other("movement-points/straight_leg_raise_chair", "captain's chair straight-leg raise", "between", "A captain's chair straight-leg raise: the forearms on the pads, the straight legs raised and lowered."),

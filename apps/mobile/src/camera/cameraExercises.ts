@@ -19,6 +19,7 @@ import conventionalDeadliftCamera from "@app/movement/exercises/conventional_bar
 import declineSitUpCamera from "@app/movement/exercises/decline_sit_up.json";
 import dumbbellHammerPreacherCurlCamera from "@app/movement/exercises/dumbbell_hammer_preacher_curl.json";
 import dumbbellHipThrustCamera from "@app/movement/exercises/dumbbell_hip_thrust.json";
+import dumbbellOverheadTricepsCamera from "@app/movement/exercises/dumbbell_overhead_triceps_extension.json";
 import dumbbellPreacherCurlCamera from "@app/movement/exercises/dumbbell_preacher_curl.json";
 import dumbbellReverseLungeCamera from "@app/movement/exercises/dumbbell_reverse_lunge.json";
 import dumbbellRomanianDeadliftCamera from "@app/movement/exercises/dumbbell_romanian_deadlift.json";
@@ -27,6 +28,7 @@ import dumbbellStepUpCamera from "@app/movement/exercises/dumbbell_step_up.json"
 import ezBarPreacherCurlCamera from "@app/movement/exercises/ez_bar_preacher_curl.json";
 import hipExtensionCamera from "@app/movement/exercises/hip_extension_45_degree.json";
 import inclineDumbbellCurlCamera from "@app/movement/exercises/incline_dumbbell_curl.json";
+import inclineDumbbellTricepsCamera from "@app/movement/exercises/incline_dumbbell_triceps_extension.json";
 import kettlebellDeadliftCamera from "@app/movement/exercises/kettlebell_deadlift.json";
 import kettlebellForwardLungeCamera from "@app/movement/exercises/kettlebell_forward_lunge.json";
 import kettlebellFrontSquatCamera from "@app/movement/exercises/kettlebell_front_squat.json";
@@ -68,6 +70,7 @@ import pushPress from "@app/movement/movements/push-press.json";
 import sitUp from "@app/movement/movements/sit-up.json";
 import squatJack from "@app/movement/movements/squat-jack.json";
 import squatJump from "@app/movement/movements/squat-jump.json";
+import tricepsExtension from "@app/movement/movements/triceps-extension.json";
 import stepUp from "@app/movement/movements/step-up.json";
 import squat from "@app/movement/movements/squat.json";
 import type { ExerciseCamera } from "@app/shared";
@@ -200,6 +203,13 @@ const dumbbellPreacherCurlWithCamera = withCamera(curl, dumbbellPreacherCurlCame
 const dumbbellHammerPreacherCurlWithCamera = withCamera(curl, dumbbellHammerPreacherCurlCamera);
 const cablePreacherCurlWithCamera = withCamera(curl, cablePreacherCurlCamera);
 
+// The triceps extensions (54m-ii), a movement of their own read on each arm by itself: from the arm extended, the upper arm
+// raised, the forearm lowers behind the head or towards the forehead as the elbow bends, the upper arm staying raised, and
+// back up; overhead (seated or standing) or on an incline bench. None checks a mistake yet, so the camera counts them. The lying
+// EZ-bar extension is counted by hand for now (Kd, 2026-12-12): the pose model loses the man of its clip's source at each bottom.
+const dumbbellOverheadTricepsWithCamera = withCamera(tricepsExtension, dumbbellOverheadTricepsCamera);
+const inclineDumbbellTricepsWithCamera = withCamera(tricepsExtension, inclineDumbbellTricepsCamera);
+
 export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "squat", name: "Squat", ...squatWithCamera, libraryId: "squat", picture: "squat", measuredIn: "reps", target: 10 },
   // The squat's twins by declaration (§12.3), the squats with a weight (54k-i), each with its own camera file.
@@ -256,6 +266,8 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "dumbbell-preacher-curl", name: "Dumbbell Preacher Curl", ...dumbbellPreacherCurlWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "hammer-preacher-curl", name: "Dumbbell Hammer Preacher Curl", ...dumbbellHammerPreacherCurlWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "cable-preacher-curl", name: "Cable Preacher Curl", ...cablePreacherCurlWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "overhead-triceps-extension", name: "Dumbbell Overhead Triceps Extension", ...dumbbellOverheadTricepsWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "incline-triceps-extension", name: "Incline Dumbbell Triceps Extension", ...inclineDumbbellTricepsWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "barbell-push-press", name: "Barbell Push Press", ...barbellPushPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "kettlebell-push-press", name: "Kettlebell Push Press", ...kettlebellPushPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "barbell-push-jerk", name: "Barbell Push Jerk", ...barbellPushJerkWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
