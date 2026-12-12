@@ -9,13 +9,18 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
-const api = { getPublicGymPage: vi.fn(), sendGymEnquiry: vi.fn() };
+const api = { getPublicGymPage: vi.fn(), sendGymEnquiry: vi.fn(), reportPage: vi.fn() };
 // The website's own client (Q6): its page and its form stand in; its picture addresses are its own.
 vi.mock('../api/publicPageApi', async (importOriginal) => {
   const actual = await importOriginal();
   return {
     ...actual,
-    websiteApi: (base) => ({ ...actual.websiteApi(base), getPage: (slug) => api.getPublicGymPage(slug), sendEnquiry: (slug, body) => api.sendGymEnquiry(slug, body) }),
+    websiteApi: (base) => ({
+      ...actual.websiteApi(base),
+      getPage: (slug) => api.getPublicGymPage(slug),
+      sendEnquiry: (slug, body) => api.sendGymEnquiry(slug, body),
+      report: (slug, body) => api.reportPage(slug, body),
+    }),
   };
 });
 
@@ -1172,25 +1177,31 @@ describe('the coaches and the classes (Q11)', () => {
 });
 
 describe('Report this page (Q6; Kd, 2026-12-12)', () => {
-  it('is at the foot of every business page, and opens under itself a box naming who takes complaints, with an email ready', async () => {
+  it('opens a form under itself: a reason, a few words and Send report, for this page; the address is words, never a button', async () => {
+    api.reportPage.mockResolvedValue({ data: { received: true } });
     draw();
     const report = await screen.findByRole('button', { name: 'Report this page' });
     expect(report.closest('footer')).not.toBeNull();
-    expect(report.getAttribute('aria-expanded')).toBe('false');
+    // The form's own robot check, beside the enquiry form's.
+    await waitFor(() => expect(turnstile.render).toHaveBeenCalledTimes(1));
     fireEvent.click(report);
-    expect(report.getAttribute('aria-expanded')).toBe('true');
-    const box = screen.getByRole('region', { name: 'Report this page to KWAZO' });
-    expect(box.textContent).toContain("If anything on this page is false, misleading or illegal, looks like a scam, or uses someone else's words or photos without permission, let us know and we'll look into it.");
-    // Named without a title (Kd, 2026-12-12: "i am not officer").
-    expect(box.textContent).toContain('Complaints are handled by Kautilya Darshan Baruah.');
-    expect(box.textContent).not.toContain('Officer');
-    expect(box.textContent).toContain("Email support@getkwazo.com with the page's address and what's wrong. We reply within 24 hours.");
-    const email = within(box).getByRole('link', { name: 'Email us' });
-    const href = email.getAttribute('href');
-    expect(href.startsWith('mailto:support@getkwazo.com?subject=')).toBe(true);
-    // The email names this page, so the complaint can be acted on.
-    expect(decodeURIComponent(href)).toContain(`Report: ${window.location.origin}${window.location.pathname}`);
-    fireEvent.click(within(box).getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('region', { name: 'Report this page to KWAZO' })).toBeNull();
+    await waitFor(() => expect(turnstile.render).toHaveBeenCalledTimes(2));
+    const form = screen.getByRole('form', { name: 'Report this page to KWAZO' });
+    // Kd: "no email button will be shown the email adress they know how to email"; named without a title.
+    expect(within(form).queryByRole('link')).toBeNull();
+    expect(form.textContent).toContain('You can also email us at support@getkwazo.com.');
+    expect(form.textContent).toContain('Complaints are handled by Kautilya Darshan Baruah.');
+    expect(form.textContent).not.toContain('Officer');
+    // A reason first; nothing is sent without one.
+    fireEvent.click(within(form).getByRole('button', { name: 'Send report' }));
+    expect(within(form).getByRole('alert').textContent).toBe("Choose what's wrong with this page.");
+    expect(api.reportPage).not.toHaveBeenCalled();
+    fireEvent.click(within(form).getByRole('radio', { name: "It's a scam or asks for payment details" }));
+    fireEvent.change(within(form).getByLabelText('Tell us more (optional)'), { target: { value: '  Asks for UPI before the trial.  ' } });
+    pass('tok-r');
+    fireEvent.click(within(form).getByRole('button', { name: 'Send report' }));
+    expect(await screen.findByText("Thank you. We've received your report and will look into it within 24 hours.")).toBeTruthy();
+    // The page is the one it was sent from: no address is typed or sent.
+    expect(api.reportPage).toHaveBeenCalledWith('canal-street-gym', { reason: 'scam', details: 'Asks for UPI before the trial.', robotToken: 'tok-r' });
   });
 });

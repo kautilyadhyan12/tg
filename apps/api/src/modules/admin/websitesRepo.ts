@@ -44,6 +44,31 @@ export async function recentWebsites(sql: SqlOrTx, limit: number): Promise<Websi
     LIMIT ${limit}`;
 }
 
+export interface ReportRow extends WebsiteRow {
+  report_id: string;
+  reason: string;
+  details: string;
+  reported_at: Date;
+}
+
+/** Reports not yet marked done, the newest first, each with its business's website; at most `limit`. */
+export async function openReports(sql: SqlOrTx, limit: number): Promise<ReportRow[]> {
+  return await sql<ReportRow[]>`
+    SELECT r.id AS report_id, r.reason, r.details, r.created_at AS reported_at, ${COLUMNS(sql)}
+    FROM website_reports r
+    JOIN gyms g ON g.id = r.gym_id
+    JOIN gym_pages p ON p.gym_id = g.id
+    WHERE r.handled_at IS NULL
+    ORDER BY r.created_at DESC, r.id
+    LIMIT ${limit}`;
+}
+
+/** Marks a report done; false where it was done already or is not there. */
+export async function markReportDone(sql: SqlOrTx, reportId: string): Promise<boolean> {
+  const rows = await sql<{ id: string }[]>`UPDATE website_reports SET handled_at = now() WHERE id = ${reportId} AND handled_at IS NULL RETURNING id`;
+  return rows.length > 0;
+}
+
 export async function websiteOf(sql: SqlOrTx, gymId: string): Promise<WebsiteRow | null> {
   const rows = await sql<WebsiteRow[]>`
     SELECT ${COLUMNS(sql)}

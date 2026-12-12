@@ -407,3 +407,26 @@ export const gymPageCoaches = pgTable(
     index("gym_page_coaches_gym_idx").on(t.gymId, t.position),
   ],
 );
+
+/** Report this page (0277; Q6): what a visitor chose and wrote about a business's website, for Kd's admin page. Nobody is
+ *  asked who they are; no address or device is kept. It goes with its business. */
+export const websiteReports = pgTable(
+  "website_reports",
+  {
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    reason: text("reason").notNull(),
+    details: text("details").notNull().default(""),
+    createdAt: createdAt(),
+    /** When Kd marked it done on the admin page, or null. */
+    handledAt: timestamp("handled_at", { withTimezone: true }),
+  },
+  (t) => [
+    check("website_reports_reason_check", sql`${t.reason} IN ('scam','false','not_theirs','illegal','other')`),
+    check("website_reports_details_check", sql`char_length(${t.details}) <= 1000`),
+    index("website_reports_open_idx").on(t.createdAt.desc(), t.id).where(sql`${t.handledAt} IS NULL`),
+    index("website_reports_gym_idx").on(t.gymId),
+  ],
+);

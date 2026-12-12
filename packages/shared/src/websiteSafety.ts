@@ -4,7 +4,9 @@
 // the address of whoever acknowledges a complaint within 24 hours and settles it within 15 days (Kd named himself, by name
 // and without a title: "i am not officer", 2026-12-12). And
 // KWAZO can take a website offline from Kd's admin page in a minute; only KWAZO puts it back, and the business is told.
+import { z } from "zod";
 import { LEGAL_FACTS, LEGAL_OWNER } from "./legal.js";
+import { ROBOT_CHECK_TOKEN_MAX_CHARS } from "./robotCheck.js";
 
 /** Who takes complaints about a business's website, and where (Kd, 2026-12-12: himself, at the support address). */
 export const COMPLAINTS_CONTACT = {
@@ -12,21 +14,63 @@ export const COMPLAINTS_CONTACT = {
   email: LEGAL_FACTS.supportEmail ?? "support@getkwazo.com",
 } as const;
 
+// ── REPORT THIS PAGE (Kd, 2026-12-12, at the click-through: "they should press a button that will report it and their
+// reason ... no email button will be shown the email adress they know how to email") ──
+//
+// The visitor picks what is wrong and may add a few words; the page is the one the form was sent from, never an address
+// anybody typed. Nobody is asked who they are. The report is kept, listed on Kd's admin page and emailed to the support
+// address; the address is also written under the form, for anybody who would rather email.
+
+/** What is wrong with a page, from a fixed list. */
+export const WEBSITE_REPORT_REASONS = ["scam", "false", "not_theirs", "illegal", "other"] as const;
+export const websiteReportReasonSchema = z.enum(WEBSITE_REPORT_REASONS);
+export type WebsiteReportReason = z.infer<typeof websiteReportReasonSchema>;
+export const WEBSITE_REPORT_REASON_WORDS: Record<WebsiteReportReason, string> = {
+  scam: "It's a scam or asks for payment details",
+  false: "False or misleading information",
+  not_theirs: "Uses someone else's words or photos",
+  illegal: "Illegal, harmful or offensive",
+  other: "Something else",
+};
+export const WEBSITE_REPORT_DETAILS_CHARS = 1000;
+
+export const websiteReportRequestSchema = z
+  .object({
+    reason: websiteReportReasonSchema,
+    details: z.string().max(WEBSITE_REPORT_DETAILS_CHARS).optional(),
+    /** A field no person sees; a robot filling every field fills it. */
+    trap: z.string().max(200).optional(),
+    robotToken: z.string().min(1).max(ROBOT_CHECK_TOKEN_MAX_CHARS),
+  })
+  .strict();
+export type WebsiteReportRequest = z.infer<typeof websiteReportRequestSchema>;
+export const websiteReportResponseSchema = z.object({ received: z.literal(true) }).strict();
+
 /** Report this page, at the foot of every business's website. */
 export const REPORT_PAGE_WORDS = {
   button: "Report this page",
   heading: "Report this page to KWAZO",
-  line: "If anything on this page is false, misleading or illegal, looks like a scam, or uses someone else's words or photos without permission, let us know and we'll look into it.",
-  how: `Email ${COMPLAINTS_CONTACT.email} with the page's address and what's wrong. We reply within 24 hours.`,
+  question: "What's wrong with this page?",
+  details: "Tell us more (optional)",
+  send: "Send report",
+  sending: "Sending…",
+  needsReason: "Choose what's wrong with this page.",
+  done: "Thank you. We've received your report and will look into it within 24 hours.",
+  failed: "We couldn't send your report. Please try again.",
+  emailInstead: `You can also email us at ${COMPLAINTS_CONTACT.email}.`,
   handledBy: `Complaints are handled by ${COMPLAINTS_CONTACT.name}.`,
-  email: "Email us",
-  copy: "Copy email address",
-  copied: "Email address copied.",
   close: "Close",
-  /** The email's subject, naming the page. */
-  subject: (address: string): string => `Report: ${address}`,
-  /** The email's first lines, for the person to finish. */
-  body: (address: string): string => `Page: ${address}\n\nWhat is wrong:\n`,
+} as const;
+
+/** The email to the support address when a page is reported. */
+export const WEBSITE_REPORTED_WORDS = {
+  subject: (business: string): string => `A visitor reported ${business}'s website`,
+  lines: (business: string, address: string, reason: string): string[] => [
+    `A visitor reported ${business}'s website, ${address}.`,
+    `What they chose: ${reason}.`,
+  ],
+  noDetails: "They wrote nothing more.",
+  admin: "Open Reports on your admin page to look at it, and to take the website down if it has to come down.",
 } as const;
 
 /** A website KWAZO took offline: what its owners read in Your website and in the email they are sent, and what Kd reads on
@@ -66,6 +110,13 @@ export const WEBSITE_TAKEN_DOWN_WORDS = {
   noneYet: "No business has saved a website yet.",
   more: "More businesses match. Type more of the name, or paste the website's address.",
   newest: "Websites changed most recently. Type a name above to find any other.",
+  // Reports, on the admin page.
+  reportsHeading: "Reports to look at",
+  reportsNone: "No reports to look at.",
+  reportsMore: "Showing the 50 newest. Mark each done to see the ones before them.",
+  reportDone: "Mark as done",
+  reportDoneSaid: "Marked as done.",
+  reportNoWords: "No more words given.",
   heading: "Business websites",
   line: "Take a website offline after a complaint. Visitors then read that the page isn't available.",
   open: "Open website",

@@ -273,6 +273,15 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRouteDeps):
     return done === null ? noWebsite(req, reply) : noStore(reply).status(200).send(done);
   });
 
+  // Reports of business websites still to look at (Q6), and marking one done.
+  app.get("/v1/admin/reports", { constraints: ONLY_ADMIN, preHandler: [admin, open, readLimit] }, async (_req, reply) =>
+    noStore(reply).status(200).send(await websites.openReports(websiteDeps)),
+  );
+  app.post<{ Params: { id: string } }>("/v1/admin/reports/:id/done", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
+    if (!UUID.test(req.params.id)) return noWebsite(req, reply);
+    return noStore(reply).status(200).send(await websites.reportDone(websiteDeps, req.params.id));
+  });
+
   app.post<{ Params: { id: string } }>("/v1/admin/websites/:id/put-back", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
     if (!UUID.test(req.params.id)) return noWebsite(req, reply);
     const done = await websites.putBack(websiteDeps, adminUserId(req), req.params.id);

@@ -47,6 +47,7 @@ const baseEnv = {
   LOG_LEVEL: "error",
   PAGES_ORIGIN: PAGES,
   WEBSITE_PAGE_FILE: PAGE_FILE,
+  SUPPORT_EMAIL: "support@example.test",
 };
 
 const photo = (name: string): string => readFileSync(new URL(`./fixtures/photos/${name}`, import.meta.url)).toString("base64");
@@ -81,6 +82,7 @@ d("a business's website on its own address (real Postgres)", () => {
     },
   };
   const ownerEmails: EmailMessage[] = [];
+  const reportEmails: EmailMessage[] = [];
   let setup: App | undefined;
   let app: App | undefined;
   let adminCookies: Cookies = {};
@@ -91,6 +93,7 @@ d("a business's website on its own address (real Postgres)", () => {
 
   const cleanup = async () => {
     const mine = sql`SELECT id FROM gyms WHERE owner_user_id IN (SELECT id FROM users WHERE email LIKE ${`${PREFIX}%`})`;
+    await sql`DELETE FROM website_reports WHERE gym_id IN (${mine})`;
     await sql`DELETE FROM gym_page_photos WHERE gym_id IN (${mine})`;
     await sql`DELETE FROM gym_page_sections WHERE gym_id IN (${mine})`;
     await sql`DELETE FROM gym_pages WHERE gym_id IN (${mine})`;
@@ -170,6 +173,12 @@ d("a business's website on its own address (real Postgres)", () => {
       takeDownEmailSender: {
         send: (message) => {
           ownerEmails.push(message);
+          return Promise.resolve();
+        },
+      },
+      reportEmailSender: {
+        send: (message) => {
+          reportEmails.push(message);
           return Promise.resolve();
         },
       },
@@ -438,6 +447,61 @@ d("a business's website on its own address (real Postgres)", () => {
       expect(back.json<{ page: { status: string } }>().page.status).toBe("live");
       expect(ownerEmails.length).toBe(sentBefore + 1);
       expect((await website(gym.org.slug)).body).toContain("Published again");
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    "Report this page: a visitor's reason and words for THIS page are kept, emailed to the support address as text, and listed on the admin page alone",
+    async () => {
+      const owner = await makeUser("report-owner");
+      const gym = await makeOrg(owner.cookies, "Reported Gym");
+      const other = await makeOrg(owner.cookies, "Not Reported Gym");
+      await saved(gym, owner.cookies);
+      await saved(other, owner.cookies);
+      const reports = (gymId: string) => sql<{ reason: string; details: string }[]>`SELECT reason, details FROM website_reports WHERE gym_id = ${gymId}`;
+      const visitor = "10.77.0.1";
+      const report = (slug: string, body: unknown, ip = visitor) =>
+        must(app).inject({ method: "POST", url: `/v1/public/gyms/${slug}/reports`, remoteAddress: ip, headers: { "content-type": "application/json" }, payload: JSON.stringify(body) });
+
+      // The page is the one in the address: nothing in the body can name another.
+      const sent = await report(gym.org.slug, { reason: "scam", details: "  Asks for UPI <b>first</b>.  ", robotToken: "ok" });
+      expect(sent.statusCode, sent.body).toBe(202);
+      expect(await reports(gym.org.id)).toEqual([{ reason: "scam", details: "Asks for UPI <b>first</b>." }]);
+      expect(await reports(other.org.id)).toEqual([]);
+      expect((await report(gym.org.slug, { reason: "scam", robotToken: "ok", page: other.org.slug })).statusCode).toBe(400);
+      expect((await report(gym.org.slug, { reason: "spam", robotToken: "ok" })).statusCode).toBe(400);
+      // Emailed to the support address, the visitor's words as text.
+      const mail = reportEmails.at(-1);
+      expect(mail?.to).toBe("support@example.test");
+      expect(mail?.subject).toBe("A visitor reported Reported Gym's website");
+      expect(mail?.text).toContain(`${PAGES}/${gym.org.slug}`);
+      expect(mail?.text).toContain("It's a scam or asks for payment details");
+      expect(mail?.html).not.toContain("<b>first</b>");
+      expect(mail?.html).toContain("&lt;b&gt;first&lt;/b&gt;");
+      // A robot filling the hidden field is thanked and nothing is kept; a page switched off takes none.
+      expect((await report(gym.org.slug, { reason: "other", robotToken: "ok", trap: "x" }, "10.77.0.9")).statusCode).toBe(202);
+      expect(await reports(gym.org.id)).toHaveLength(1);
+      await saved(other, owner.cookies, { shown: false });
+      expect((await report(other.org.slug, { reason: "other", robotToken: "ok" }, "10.77.0.9")).statusCode).toBe(404);
+      expect(await reports(other.org.id)).toEqual([]);
+      // Ten an hour from one address.
+      for (let i = 0; i < 9; i++) expect((await report(gym.org.slug, { reason: "false", robotToken: "ok" })).statusCode).toBe(202);
+      expect((await report(gym.org.slug, { reason: "false", robotToken: "ok" })).statusCode).toBe(429);
+      expect((await report(gym.org.slug, { reason: "false", robotToken: "ok" }, "10.77.0.2")).statusCode).toBe(202);
+
+      // Only the admin reads them; Mark as done takes one off the list.
+      for (const cookies of [{}, owner.cookies]) expect((await get("/v1/admin/reports", cookies)).statusCode).toBe(404);
+      const listed = await get("/v1/admin/reports", adminCookies);
+      expect(listed.statusCode, listed.body).toBe(200);
+      const mine = listed.json<{ reports: { id: string; reason: string; details: string; page: { gymId: string; address: string } }[] }>().reports.filter((r) => r.page.gymId === gym.org.id);
+      expect(mine).toHaveLength(11);
+      const first = mine.find((r) => r.reason === "scam");
+      expect(first).toMatchObject({ details: "Asks for UPI <b>first</b>.", page: { address: `${PAGES}/${gym.org.slug}` } });
+      expect((await post(`/v1/admin/reports/${first?.id ?? ""}/done`, {}, owner.cookies)).statusCode).toBe(404);
+      expect((await post(`/v1/admin/reports/${first?.id ?? ""}/done`, {}, adminCookies)).statusCode).toBe(200);
+      const after = (await get("/v1/admin/reports", adminCookies)).json<{ reports: { id: string }[] }>().reports;
+      expect(after.some((r) => r.id === first?.id)).toBe(false);
     },
     TIMEOUT_MS,
   );

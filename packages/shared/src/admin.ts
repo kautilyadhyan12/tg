@@ -7,6 +7,7 @@ import { meteredWindowSchema } from "./entitlements.js";
 import { timeZoneNameSchema } from "./appMinutes.js";
 import { calendarDaySchema } from "./plan.js";
 import { FRESH_CODE_MINUTES } from "./auth.js";
+import { websiteReportReasonSchema } from "./websiteSafety.js";
 
 // ── BUSINESS WEBSITES (Q6; Kd, 2026-12-12, rulings/2026-12-12-q6-plan.md) ──
 //
@@ -46,6 +47,21 @@ export const adminTakeDownResponseSchema = z
   .object({ page: adminPageSchema, took: z.boolean(), owners: z.number().int().nonnegative(), emailed: z.number().int().nonnegative() })
   .strict();
 export type AdminTakeDownResponse = z.infer<typeof adminTakeDownResponseSchema>;
+
+/** Reports of business websites still to look at, the newest first (Q6). */
+export const ADMIN_REPORTS_LISTED = 50;
+export const adminReportSchema = z
+  .object({
+    id: z.uuid(),
+    page: adminPageSchema,
+    reason: websiteReportReasonSchema,
+    details: z.string(),
+    at: z.string(),
+  })
+  .strict();
+export type AdminReport = z.infer<typeof adminReportSchema>;
+export const adminReportsResponseSchema = z.object({ reports: z.array(adminReportSchema).max(ADMIN_REPORTS_LISTED), more: z.boolean() }).strict();
+export type AdminReportsResponse = z.infer<typeof adminReportsResponseSchema>;
 
 /** The most Kd can set a day, either feature: a guard against a typing slip, not a plan. */
 export const ADMIN_LIMIT_MAX = 100;

@@ -96,6 +96,8 @@ export interface BuildAppOverrides {
   coOwnerEmailSender?: CoOwnerEmailSender;
   /** The email to a business's owners when its website is taken down (Q6). */
   takeDownEmailSender?: TakeDownEmailSender;
+  /** A business website's report, emailed to the support address (Q6). */
+  reportEmailSender?: TakeDownEmailSender;
   /** The copy of a signed membership agreement (ROADMAP 18u-i). */
   agreementEmailSender?: AgreementEmailSender;
   /** The confirmation of a membership cancelled in the app (18l). */
@@ -498,6 +500,8 @@ export async function buildApp(
   const agreementEmail =
     overrides.agreementEmailSender ??
     (transport !== null && memberMailbox !== undefined ? createResendAgreementEmailSender(transport, app.log, memberMailbox) : createDevAgreementEmailSender(app.log, config));
+  const reportSender =
+    overrides.reportEmailSender ?? (transport !== null ? createResendTakeDownEmailSender(transport) : createDevTakeDownEmailSender(app.log, config.NODE_ENV === "production"));
   registerOrgRoutes(
     app,
     {
@@ -508,6 +512,8 @@ export async function buildApp(
       robotCheck,
       photos,
       supportEmail: config.SUPPORT_EMAIL ?? null,
+      // Report this page (Q6): KWAZO's own letter to its own support address, through the same sender as the take-down's.
+      reportEmail: (message) => reportSender.send(message),
       billing,
       coOwnerEmail:
         overrides.coOwnerEmailSender ??

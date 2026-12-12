@@ -6,7 +6,10 @@ import type { FastifyBaseLogger } from "fastify";
 import type { Sql } from "postgres";
 import {
   ADMIN_PAGES_LISTED,
+  ADMIN_REPORTS_LISTED,
   legalDayText,
+  websiteReportReasonSchema,
+  type AdminReportsResponse,
   WEBSITE_TAKEN_DOWN_WORDS,
   type AdminPage,
   type AdminPagesResponse,
@@ -54,6 +57,27 @@ export async function findWebsites(deps: Pick<WebsitesDeps, "sql" | "address">, 
       ? await repo.recentWebsites(deps.sql, ADMIN_PAGES_LISTED + 1)
       : await repo.findWebsites(deps.sql, slugIn(typed), likePattern(typed), ADMIN_PAGES_LISTED + 1);
   return { pages: rows.slice(0, ADMIN_PAGES_LISTED).map((row) => pageOf(row, deps.address)), more: rows.length > ADMIN_PAGES_LISTED };
+}
+
+/** Reports still to look at, the newest first, each with its business's website as the list shows it. */
+export async function openReports(deps: Pick<WebsitesDeps, "sql" | "address">): Promise<AdminReportsResponse> {
+  const rows = await repo.openReports(deps.sql, ADMIN_REPORTS_LISTED + 1);
+  return {
+    reports: rows.slice(0, ADMIN_REPORTS_LISTED).map((row) => ({
+      id: row.report_id,
+      page: pageOf(row, deps.address),
+      reason: websiteReportReasonSchema.parse(row.reason),
+      details: row.details,
+      at: row.reported_at.toISOString(),
+    })),
+    more: rows.length > ADMIN_REPORTS_LISTED,
+  };
+}
+
+/** A report marked done; one done already is left as it is. */
+export async function reportDone(deps: Pick<WebsitesDeps, "sql" | "log">, reportId: string): Promise<{ done: true }> {
+  if (await repo.markReportDone(deps.sql, reportId)) deps.log.info({ event: "admin.website_report_done", reportId }, "a website report was marked done");
+  return { done: true };
 }
 
 /** The email to one owner: KWAZO's own letter, naming the business and the day in its own time zone. */

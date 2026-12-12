@@ -22,3 +22,19 @@ ALTER TABLE "gyms" ADD CONSTRAINT "gyms_logo_small_type_check" CHECK (
 -- Take this website down, from Kd's admin page: when KWAZO took the website offline, or NULL. While it is set the website is
 -- shown to nobody, whatever the business saves or publishes, and only the admin page clears it.
 ALTER TABLE "gym_pages" ADD COLUMN "taken_down_at" timestamptz;
+--
+-- Report this page (Kd, 2026-12-12, at Q6's click-through): what a visitor chose and wrote about a business's website, for
+-- Kd's admin page. The page is the one the form was sent from; nobody is asked who they are, and no address or device is
+-- kept. A report goes with its business. `handled_at`: when Kd marked it done.
+CREATE TABLE "website_reports" (
+  "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  "gym_id" uuid NOT NULL REFERENCES "gyms"("id") ON DELETE CASCADE,
+  "reason" text NOT NULL,
+  "details" text NOT NULL DEFAULT '',
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "handled_at" timestamptz,
+  CONSTRAINT "website_reports_reason_check" CHECK ("reason" IN ('scam','false','not_theirs','illegal','other')),
+  CONSTRAINT "website_reports_details_check" CHECK (char_length("details") <= 1000)
+);
+CREATE INDEX "website_reports_open_idx" ON "website_reports" ("created_at" DESC, "id") WHERE "handled_at" IS NULL;
+CREATE INDEX "website_reports_gym_idx" ON "website_reports" ("gym_id");

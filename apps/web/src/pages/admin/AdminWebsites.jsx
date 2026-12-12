@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
-import { WEBSITE_TAKEN_DOWN_WORDS as W } from '@app/shared';
+import { WEBSITE_REPORT_REASON_WORDS, WEBSITE_TAKEN_DOWN_WORDS as W } from '@app/shared';
 import { adminService, isDoorShut } from '../../api/adminApi';
 import { errorText } from '../../api/apiErrors';
-import { dateWords } from './adminView';
+import { dateTimeWords, dateWords } from './adminView';
 
 // BUSINESS WEBSITES (ROADMAP Stage 2 item 29, Q6; Kd, 2026-12-12): a complaint about a business's website is acted on here in
 // a minute. Kd pastes the website's address from the complaint, or types the business's name, and takes the website down:
@@ -92,6 +92,103 @@ function Row({ page, onChanged, onShut }) {
   );
 }
 
+/** One report: when, what the visitor chose and wrote, and its website with Take this website down; Mark as done. */
+function ReportCard({ report, onChanged, onDone, onShut }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState(null);
+  const done = async () => {
+    setBusy(true);
+    try {
+      await adminService.reportDone(report.id);
+      onDone(report.id);
+    } catch (err) {
+      if (isDoorShut(err)) onShut();
+      setProblem(errorText(err, "That didn't save. Please try again."));
+      setBusy(false);
+    }
+  };
+  return (
+    <li className="c-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <p className="c-s14 c-t2 m-0">
+        {dateTimeWords(report.at)} · <span className="c-t1 c-w6">{WEBSITE_REPORT_REASON_WORDS[report.reason]}</span>
+      </p>
+      <p className="c-s15 m-0" style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
+        {report.details === '' ? W.reportNoWords : `“${report.details}”`}
+      </p>
+      <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+        <Row page={report.page} onChanged={onChanged} onShut={onShut} />
+      </ul>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <button type="button" className="c-btn c-btn-sm c-btn-s" disabled={busy} onClick={() => void done()}>
+          {W.reportDone}
+        </button>
+        {problem !== null ? (
+          <span className="c-s14" role="alert" style={{ color: 'var(--bad)' }}>
+            {problem}
+          </span>
+        ) : null}
+      </div>
+    </li>
+  );
+}
+
+/** Reports to look at, the newest first (Q6; Kd, 2026-12-12: a visitor presses Report this page and gives a reason). */
+function Reports({ onShut, onChanged }) {
+  const [list, setList] = useState(null);
+  const [problem, setProblem] = useState(null);
+  const [said, setSaid] = useState(null);
+  useEffect(() => {
+    let gone = false;
+    adminService.reports().then(
+      (res) => {
+        if (!gone) setList(res);
+      },
+      (err) => {
+        if (gone) return;
+        if (isDoorShut(err)) onShut();
+        setProblem(errorText(err, "We couldn't read the reports. Please try again."));
+      },
+    );
+    return () => {
+      gone = true;
+    };
+  }, [onShut]);
+  const changed = (page) => {
+    setList((was) => (was === null ? was : { ...was, reports: was.reports.map((r) => (r.page.gymId === page.gymId ? { ...r, page } : r)) }));
+    onChanged(page);
+  };
+  const done = (id) => {
+    setList((was) => (was === null ? was : { ...was, reports: was.reports.filter((r) => r.id !== id) }));
+    setSaid(W.reportDoneSaid);
+  };
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <h3 className="c-s15 c-w6" style={{ margin: 0 }}>
+        {W.reportsHeading}
+      </h3>
+      {problem !== null ? (
+        <p className="c-s14 m-0" role="alert" style={{ color: 'var(--bad)' }}>
+          {problem}
+        </p>
+      ) : null}
+      {said !== null ? (
+        <p className="c-s14 m-0" role="status">
+          {said}
+        </p>
+      ) : null}
+      {list !== null && list.reports.length === 0 ? <p className="c-s14 c-t2 m-0">{W.reportsNone}</p> : null}
+      {list !== null && list.reports.length > 0 ? (
+        <ul style={{ display: 'flex', flexDirection: 'column', gap: 10, listStyle: 'none', padding: 0, margin: 0 }}>
+          {list.reports.map((report) => (
+            <ReportCard key={report.id} report={report} onChanged={changed} onDone={done} onShut={onShut} />
+          ))}
+        </ul>
+      ) : null}
+      {list?.more ? <p className="c-s14 c-t2 m-0">{W.reportsMore}</p> : null}
+    </div>
+  );
+}
+
 export default function AdminWebsites({ onShut }) {
   const [typed, setTyped] = useState('');
   const [found, setFound] = useState(null);
@@ -142,6 +239,7 @@ export default function AdminWebsites({ onShut }) {
           {W.line}
         </p>
       </div>
+      <Reports onShut={onShut} onChanged={changed} />
       <form onSubmit={(e) => void find(e)} style={{ display: 'flex', flexDirection: 'column', gap: 6, maxWidth: 560 }}>
         <label className="c-label" htmlFor="admin-website-search">
           {W.searchLabel}

@@ -652,7 +652,7 @@ function ReachLines({ page, preview }) {
 const PART_SIZES = '(min-width: 1000px) 380px, (min-width: 640px) 50vw, 100vw';
 const MAIN_SIZES = '(min-width: 1000px) 560px, 100vw';
 
-export function GymPageView({ page, photos, logoSrc, send, preview = false, editor = null, address = null }) {
+export function GymPageView({ page, photos, logoSrc, send, preview = false, editor = null, report = null }) {
   const [viewing, setViewing] = useState(null);
   const { look, colour } = lookOf(page);
   const hours = hoursView(page.hours);
@@ -985,7 +985,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
               <p>
                 © {year} {page.name}
               </p>
-              <WebsiteReport address={address} />
+              <WebsiteReport page={page} report={preview ? null : report} />
               <Jump to="pg-top" className="pg-footer-a">
                 <ArrowUp aria-hidden="true" className="pg-ic" /> Back to top
               </Jump>
@@ -1117,5 +1117,5 @@ export function Website({ slug, embedded = false, api = consoleApi }) {
   });
   // The logo is drawn a few hundred pixels wide at most: its small copy where it has one (Q6).
   const logoSrc = page.logo ? api.logoUrl(slug, page.logo.id, page.logo.small === true) : null;
-  return <GymPageView page={page} photos={photos} logoSrc={logoSrc} send={send} />;
+  return <GymPageView page={page} photos={photos} logoSrc={logoSrc} send={send} report={(body) => api.report(slug, body)} />;
 }

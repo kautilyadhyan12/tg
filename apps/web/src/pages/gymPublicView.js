@@ -1,7 +1,7 @@
 // What a gym's own page says (ROADMAP 20c-iv-a; spec Part 3 §16.3), worked out apart
 // from the screen so each line can be tested. Every day and time is the gym's own,
 // never the visitor's browser's.
-import { COMPLAINTS_CONTACT, ENQUIRY_WORDS, GYM_FACILITY_WORDS, GYM_PAGE_LINKS, REPORT_PAGE_WORDS, shownPageLink } from '@app/shared';
+import { ENQUIRY_WORDS, GYM_FACILITY_WORDS, GYM_PAGE_LINKS, shownPageLink } from '@app/shared';
 import { WEEKDAYS, addDays, clockLabel, dayLine, gymToday, isoWeekdayOfDay } from './console/hoursView';
 
 /** The business's links the page draws: only those the link rule reads back unchanged, in the boxes' order. */
@@ -97,13 +97,6 @@ export function drawnPhoto(api, slug, photo) {
   if (photo.small === null || photo.small === undefined) return { src: full, full };
   const small = api.photoUrl(slug, photo.id, true);
   return { src: small, full, srcSet: `${small} ${photo.small.width}w, ${full} ${photo.width}w` };
-}
-
-/** Report this page's email (Q6): to the complaints address, naming the page, for the visitor to finish. */
-export function reportMailto(address) {
-  const subject = encodeURIComponent(REPORT_PAGE_WORDS.subject(address));
-  const body = encodeURIComponent(REPORT_PAGE_WORDS.body(address));
-  return `mailto:${COMPLAINTS_CONTACT.email}?subject=${subject}&body=${body}`;
 }
 
 /** The page's own address on this console, `/gyms/{slug}`: where the server has no websites' address of its own. */

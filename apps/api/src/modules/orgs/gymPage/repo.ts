@@ -672,7 +672,12 @@ export async function setLogoKey(tx: TransactionSql, gymId: string, key: string 
   await tx`UPDATE gyms SET logo_key = ${key}, logo_small_type = ${key === null ? null : smallType} WHERE id = ${gymId}`;
 }
 
-// ── TAKE THIS WEBSITE DOWN, AND GOOGLE'S LIST OF PAGES (Q6) ──
+// ── REPORT THIS PAGE, TAKE THIS WEBSITE DOWN, AND GOOGLE'S LIST OF PAGES (Q6) ──
+
+/** A visitor's report of this business's website: what they chose and wrote. */
+export async function insertReport(sql: SqlOrTx, gymId: string, reason: string, details: string): Promise<void> {
+  await sql`INSERT INTO website_reports (gym_id, reason, details) VALUES (${gymId}, ${reason}, ${details})`;
+}
 
 /** When KWAZO took the business's website offline, or null (and null for a website never saved). */
 export async function takenDownAt(sql: SqlOrTx, gymId: string): Promise<Date | null> {

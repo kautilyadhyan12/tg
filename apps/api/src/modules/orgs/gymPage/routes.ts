@@ -21,6 +21,7 @@ import {
   referralCodeSchema,
   setGymPageLogoRequestSchema,
   setGymPageRequestSchema,
+  websiteReportRequestSchema,
 } from "@app/shared";
 import type { RedisLike } from "../../../redis.js";
 import { createDualRateLimit } from "../../auth/rateLimit.js";
@@ -33,6 +34,7 @@ import * as referrals from "../referrals/service.js";
 import * as service from "./service.js";
 import { pageTurnedAwayKey } from "./service.js";
 import { registerWebsiteRoutes, type WebsiteServing } from "./websiteRoutes.js";
+import { reportWebsite, type ReportMail } from "./reports.js";
 
 /** The slug in a page's address: what `slugifyName` makes, and nothing else. */
 const slugParamsSchema = z.object({ slug: z.string().regex(/^[a-z0-9-]{1,100}$/) }).strict();
@@ -90,6 +92,8 @@ export interface GymPageRouteDeps {
   now?: () => Date;
   /** The business websites' own address and the built page they are written into (Q6). */
   website: WebsiteServing;
+  /** Where a page's report is emailed (Q6). */
+  reportMail: ReportMail;
 }
 
 /** An invite link's code; one the schema refuses is the same 404 as one that is not there. */
@@ -430,6 +434,29 @@ export function registerGymPageRoutes(app: FastifyInstance, deps: GymPageRouteDe
       address: gate(enquiryAddressLimitFor(slug))(req, reply),
       page: pageRoom(req, slug),
     });
+    if (done === null) return;
+    return reply.status(202).send({ received: true });
+  });
+
+  // ── REPORT THIS PAGE (Q6) ──
+  // A few an hour from one address, and some dozens to one page from everybody: a page under attack is reported by many
+  // people, and the robot check, not the address, is what stops robots. Counted before the robot check is asked.
+  const reportLimit = createDualRateLimit({
+    name: "website_report",
+    max: 30,
+    ipMax: 10,
+    windowMs: 60 * 60 * 1000,
+    identifier: (req) => slugOf(req),
+    redis: deps.redis,
+  });
+  app.post("/v1/public/gyms/:slug/reports", async (req, reply) => {
+    const slug = slugOf(req);
+    if (slug === null) return notFound(req, reply);
+    const body = parseOr400(websiteReportRequestSchema, req.body, req, reply);
+    if (body === null) return;
+    await reportLimit(req, reply);
+    if (reply.sent) return;
+    const done = await reportWebsite(pageDeps, deps.reportMail, slug, body, { robotRoom: robotRoom(req, reply, slug), robotFailed: robotFailed(req, slug) });
     if (done === null) return;
     return reply.status(202).send({ received: true });
   });

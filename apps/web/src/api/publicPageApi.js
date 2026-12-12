@@ -2,7 +2,7 @@
 // browser's own fetch and the shared contracts, without the console's client. On the websites' own address (`kwazo.fyi`)
 // everything it asks for is on that same address, so a visitor loads nothing from getkwazo.com; inside the console (its
 // `/gyms/{slug}` and Your website's preview) it asks the api's own address. No cookie is sent: the website signs nobody in.
-import { gymEnquiryResponseSchema, publicGymPageResponseSchema } from '@app/shared';
+import { gymEnquiryResponseSchema, publicGymPageResponseSchema, websiteReportResponseSchema } from '@app/shared';
 
 const API = import.meta.env.VITE_API_URL ?? '';
 
@@ -45,6 +45,9 @@ export function websiteApi(base = API) {
     /** The page's form; `{ data: { received } }`. */
     sendEnquiry: (slug, body) =>
       read(gymEnquiryResponseSchema, 'your message', call(`${page(slug)}/enquiries`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })),
+    /** Report this page (Q6): the reason and the words; the page is the one in the address. */
+    report: (slug, body) =>
+      read(websiteReportResponseSchema, 'your report', call(`${page(slug)}/reports`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })),
     /** A photo's address; `small` its small copy (the photo where it has none). */
     photoUrl: (slug, photoId, small = false) => at(`${page(slug)}/photos/${encodeURIComponent(photoId)}${small ? '/small' : ''}`),
     logoUrl: (slug, logoId, small = false) => at(`${page(slug)}/logo/${encodeURIComponent(logoId)}${small ? '/small' : ''}`),

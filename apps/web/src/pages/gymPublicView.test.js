@@ -203,10 +203,4 @@ describe('a website on its own address (Q6)', () => {
     expect(websiteAt({ pathname: '/%E0%A4', search: '' }).slug).toBe('');
   });
 
-  it("Report this page's email names the page, to the complaints address", async () => {
-    const { reportMailto } = await import('./gymPublicView');
-    const href = reportMailto('https://kwazo.fyi/iron-house');
-    expect(href.startsWith('mailto:support@getkwazo.com?subject=Report%3A%20https%3A%2F%2Fkwazo.fyi%2Firon-house&body=')).toBe(true);
-    expect(decodeURIComponent(href.split('&body=')[1])).toBe('Page: https://kwazo.fyi/iron-house\n\nWhat is wrong:\n');
-  });
 });

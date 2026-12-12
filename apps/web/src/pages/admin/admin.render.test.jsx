@@ -19,6 +19,8 @@ vi.mock('../../api/adminApi', () => ({
     websites: vi.fn(),
     takeDown: vi.fn(),
     putBack: vi.fn(),
+    reports: vi.fn(),
+    reportDone: vi.fn(),
   },
   isDoorShut: (err) => err?.response?.status === 403 && err?.response?.data?.error === 'admin_locked',
 }));
@@ -61,6 +63,7 @@ const OPEN = { passwordSet: true, open: true, openUntil: '2026-11-08T21:40:00.00
 beforeEach(() => {
   auth.user = { id: 'kd', displayName: 'Kd', email: 'kd@gmail.com' };
   vi.mocked(adminService.door).mockResolvedValue(OPEN);
+  vi.mocked(adminService.reports).mockResolvedValue({ reports: [], more: false });
   vi.mocked(adminService.people).mockResolvedValue({ people: [asha, ben, chen], next: null });
   vi.mocked(adminService.setLimits).mockResolvedValue({ changed: 2, unchanged: 0, notFound: 0 });
 });
@@ -516,5 +519,24 @@ describe('Business websites (Q6; Kd, 2026-12-12)', () => {
     fireEvent.change(screen.getByLabelText('Find a business website'), { target: { value: 'nobody' } });
     fireEvent.click(screen.getByRole('button', { name: 'Find' }));
     expect(await screen.findByText('No business website found for “nobody”.')).toBeTruthy();
+  });
+
+  it("Reports to look at: each visitor's reason and words, its website with Take this website down, and Mark as done", async () => {
+    const report = { id: 'r1', page: live, reason: 'scam', details: 'Asks for UPI before the trial.', at: '2026-12-12T09:30:00.000Z' };
+    vi.mocked(adminService.reports).mockResolvedValue({ reports: [report], more: false });
+    vi.mocked(adminService.websites).mockResolvedValue({ pages: [], more: false });
+    vi.mocked(adminService.reportDone).mockResolvedValue(undefined);
+    draw();
+    fireEvent.click(await screen.findByRole('button', { name: 'Business websites' }));
+    expect(await screen.findByText('Reports to look at')).toBeTruthy();
+    expect(await screen.findByText("It's a scam or asks for payment details")).toBeTruthy();
+    expect(screen.getByText('“Asks for UPI before the trial.”')).toBeTruthy();
+    expect(screen.getByText('Iron House')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Take this website down' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as done' }));
+    expect(await screen.findByText('Marked as done.')).toBeTruthy();
+    expect(adminService.reportDone).toHaveBeenCalledWith('r1');
+    expect(screen.queryByText('“Asks for UPI before the trial.”')).toBeNull();
+    expect(screen.getByText('No reports to look at.')).toBeTruthy();
   });
 });

@@ -3,6 +3,7 @@ import {
   adminDoorStateSchema,
   adminPageResponseSchema,
   adminPagesResponseSchema,
+  adminReportsResponseSchema,
   adminPeopleResponseSchema,
   adminPersonDaysResponseSchema,
   adminSetLimitsResponseSchema,
@@ -43,6 +44,11 @@ export const adminService = {
     await authApi.post('/v1/admin/door/lock');
   },
 
+  /** Reports of business websites still to look at (Q6), and one marked done. */
+  reports: async () => read(adminReportsResponseSchema, (await authApi.get('/v1/admin/reports')).data, 'the reports'),
+  reportDone: async (reportId) => {
+    await authApi.post(`/v1/admin/reports/${encodeURIComponent(reportId)}/done`);
+  },
   /** Business websites by their address or the business's name (Q6). */
   websites: async (q = '') =>
     read(adminPagesResponseSchema, (await authApi.get('/v1/admin/websites', { params: q.trim() === '' ? {} : { q } })).data, 'the business websites'),

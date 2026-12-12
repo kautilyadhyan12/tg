@@ -605,7 +605,7 @@ function Website({ org }) {
         <div ref={viewRef} className="c-wb-view">
           {shown !== null ? (
             <div className="c-pged-frame" data-testid="page-frame" data-size={size}>
-              <GymPageView page={shown} photos={g.photos} logoSrc={g.logoSrc} send={null} preview editor={editor} address={link} />
+              <GymPageView page={shown} photos={g.photos} logoSrc={g.logoSrc} send={null} preview editor={editor} />
             </div>
           ) : null}
         </div>
