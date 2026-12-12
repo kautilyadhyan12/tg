@@ -4150,9 +4150,11 @@ split and the lunge and the squat jack each counted his first squat.
   judged their press half way, so it reads a second and its count comes about a second after the squat stands, after the bar locks out); a place `at` "before the depth", the moment
   before the rep and the rep until it first goes as deep as its depth line; and a fall seen past an "at most" line decides as one seen
   past an "at least" line does, however its readings break off after (a run of kettlebell thrusters, the bell passing her face). From
-  round one's review, a reading after the bottom or a climb short of its line where its readings broke off (for longer than a break, or
-  the newest frame unread) decides nothing: framed with the head at the top of the picture, a proper thruster whose hands rose out of it
-  as the bar locked out was told "Straighten your arms overhead."; it is now told "Keep your whole body in view.", as a push press is.
+  round one's review, a reading after the bottom or a climb the camera must see, short of its line where its readings broke off (for
+  longer than a break, or the newest frame unread), decides nothing: framed with the head at the top of the picture, a proper thruster
+  whose hands rose out of it as the bar locked out was told "Straighten your arms overhead."; it is now told "Keep your whole body in
+  view.", as a push press is, or, its arm seen climbing too little, is another movement, silent. A rule read only where seen keeps what
+  was seen: a squat's arms that never rose stay another movement under the thruster, silent.
 - **Under the squat a thruster's squat counts as a squat (Kd's ruling, round one's review).** Without the bar the camera cannot tell a
   thruster from a squat whose arms rise overhead as the person stands (Kd's own, `usual_v11` 30 to 39 s). Measured on every squat and
   thruster as filmed and under every replay, the arm's climb from the bottom (his, done faster, 86.43; a thruster's least 87.66), the

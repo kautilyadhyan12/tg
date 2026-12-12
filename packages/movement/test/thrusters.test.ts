@@ -253,15 +253,16 @@ function headAtTheTop(frames: readonly MovementFrame[]): MovementFrame[] {
 
 describe("the worst thing, where the hands rise above the top of the picture as the bar locks out", () => {
   // Before the fix (54s-ii's review) Barbell Thruster3 was told "Straighten your arms overhead." four times and five others once
-  // or twice: the arms' readings after the bottom stopped where the hands left the picture, short of straight. A reading short
-  // of its line where the readings broke off decides nothing, as the push press's own readings never did.
-  it("no proper thruster is told to straighten its arms or counted wrongly: each rep counts, or says what the camera could not see", () => {
+  // or twice: the arms' readings after the bottom stopped where the hands left the picture, short of straight. A reading the
+  // camera must see, short of its line where the readings broke off, decides nothing, as the push press's own readings never did;
+  // a rep whose arm, as far as it was seen, climbed too little is another movement, silent, as it was.
+  it("no proper thruster is told to straighten its arms or counted wrongly: each rep counts, says what the camera could not see, or says nothing", () => {
     const rows = judgedOf(THRUSTER).map((v) => {
       const run = runMovement(THRUSTER, { ...v.video, frames: headAtTheTop(v.video.frames) });
       return [v.video.label, run.count, run.reps.filter((r) => r.verdict !== "counted").map((r) => [r.verdict, r.reason])] as const;
     });
     expect(rows.filter(([, count, others]) => count > 0 || others.length > 0).length).toBe(rows.length);
-    expect(rows.flatMap(([label, , others]) => others.filter(([verdict, reason]) => verdict !== "unseen" || reason !== "Keep your whole body in view.").map((o) => `${label}: ${o.join(" ")}`))).toEqual([]);
+    expect(rows.flatMap(([label, , others]) => others.filter(([verdict, reason]) => !(verdict === "unseen" && reason === "Keep your whole body in view.") && !(verdict === "other" && reason === null)).map((o) => `${label}: ${o.join(" ")}`))).toEqual([]);
     expect(rows.find(([label]) => label === "thruster_barbell_3 2.3-16.6 s")?.[2]).toEqual(Array.from({ length: 4 }, () => ["unseen", "Keep your whole body in view."]));
   });
 

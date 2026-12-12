@@ -1826,9 +1826,10 @@ export class MovementMatcher {
 
   /** A reading from the rep's deepest frame on, over the way back up and the moment after (`at` "after the bottom", 54s-ii):
    *  its furthest the way the rule asks, the most for "at least" and the least for "at most". A thruster's arms straighten
-   *  overhead as its squat stands. Seen past its line it stands, whatever went unread; short of it, where the readings broke
-   *  off there (`brokenFrom`), nothing is decided: a proper thruster whose hands rose above the top of the picture as the bar
-   *  locked out was told to straighten its arms (54s-ii's review). */
+   *  overhead as its squat stands. For a rule the camera must see: seen past its line it stands, whatever went unread; short of
+   *  it, where the readings broke off there (`brokenFrom`), nothing is decided: a proper thruster whose hands rose above the top
+   *  of the picture as the bar locked out was told to straighten its arms (54s-ii's review). A rule read only where seen keeps
+   *  what was seen: another movement's arms that never rose stay another movement, silent. */
   private afterBottom(rule: MovementRule, samples: readonly Sample[], rep: Rep): number | null {
     let deepest: Sample | null = null;
     for (const s of samples) if (s.drop !== null && (deepest === null || s.drop > (deepest.drop ?? Number.NEGATIVE_INFINITY))) deepest = s;
@@ -1841,14 +1842,14 @@ export class MovementMatcher {
     if (read.length === 0) return null;
     const furthest = rule.atLeast !== undefined ? Math.max(...read) : Math.min(...read);
     const settled = rule.atLeast !== undefined ? furthest >= rule.atLeast : furthest <= (rule.atMost ?? Number.POSITIVE_INFINITY);
-    return settled || !this.brokenFrom(rule, samples, from, rep) ? furthest : null;
+    return settled || !mustSee(rule) || !this.brokenFrom(rule, samples, from, rep) ? furthest : null;
   }
 
   /** How far a measure climbed from the rep's own bottom (`MovementRead` "climb", 54s-ii): its reading at the bottom, the
    *  middle of the frames nearest the deepest as "bottom" reads it, to the highest it reached after the deepest frame, on the
-   *  way back up and in the moment after the rep. Nothing where the bottom went unread; where the readings after it broke off
-   *  (`brokenFrom`), only a climb more pictures could not change decides: one already past an "at least" line, or past an
-   *  "at most" line. */
+   *  way back up and in the moment after the rep. Nothing where the bottom went unread; for a rule the camera must see, where the
+   *  readings after it broke off (`brokenFrom`), only a climb more pictures could not change decides: one already past an "at
+   *  least" line, or past an "at most" line. */
   private climbOf(rule: MovementRule, samples: readonly Sample[], rep: Rep): number | null {
     let deepest: Sample | null = null;
     for (const s of samples) if (s.drop !== null && (deepest === null || s.drop > (deepest.drop ?? Number.NEGATIVE_INFINITY))) deepest = s;
@@ -1865,7 +1866,7 @@ export class MovementMatcher {
     if (bottom === null || after.length === 0) return null;
     const climb = Math.max(...after) - bottom;
     const settled = rule.atLeast !== undefined ? climb >= rule.atLeast : climb > (rule.atMost ?? Number.POSITIVE_INFINITY);
-    return settled || !this.brokenFrom(rule, samples, deepest.t, rep) ? climb : null;
+    return settled || !mustSee(rule) || !this.brokenFrom(rule, samples, deepest.t, rep) ? climb : null;
   }
 
   /** Whether a rule's readings in these frames, from a time on, break off for longer than a break may be (`longestBreak`), or
