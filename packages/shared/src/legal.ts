@@ -989,6 +989,7 @@ export function termsOfUse(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
         blocks: [
           p(`15.1. "KWAZO," "we," "us," and "our" in these Terms mean ${KWAZO_PARTY}.`),
           p(`15.2. Questions about these Terms or the Services may be sent to ${support}.`),
+          p(`15.3. Complaints about content on KWAZO, including a website a fitness business publishes through KWAZO, may be sent to ${LEGAL_OWNER}, who handles complaints for KWAZO, at ${support}, or made with Report this page on that website. KWAZO acknowledges a complaint within 24 hours and resolves it within 15 days.`),
         ],
       },
     ],

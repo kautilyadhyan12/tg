@@ -9,7 +9,7 @@ import { useRobotCheck } from './useRobotCheck';
 // "they should press a button that will report it and their reason ... no email button will be shown the email adress they know
 // how to email"). The box opens under the press: what is wrong, from a fixed list, a few words if they like, and Send report.
 // The page reported is the one it was sent from; nobody is asked who they are. The support address is written under it, as
-// words, for anybody who would rather email; the person handling complaints is named.
+// words, for anybody who would rather email.
 
 function ReportForm({ page, report, preview, onClose }) {
   const [reason, setReason] = useState(null);
@@ -54,7 +54,6 @@ function ReportForm({ page, report, preview, onClose }) {
     return (
       <div className="pg-report-box" role="status">
         <p className="pg-report-h">{W.done}</p>
-        <p className="pg-footer-text">{W.handledBy}</p>
         <div className="pg-report-actions">
           <button type="button" className="pg-btn pg-btn-2" onClick={onClose}>
             {W.close}
@@ -108,7 +107,6 @@ function ReportForm({ page, report, preview, onClose }) {
         </button>
       </div>
       <p className="pg-footer-text">{W.emailInstead}</p>
-      <p className="pg-footer-text">{W.handledBy}</p>
     </form>
   );
 }

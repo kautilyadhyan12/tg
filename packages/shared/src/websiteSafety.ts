@@ -1,8 +1,9 @@
 // A BUSINESS'S WEBSITE, KEPT SAFE (ROADMAP Stage 2 item 29, Q6; Kd, 2026-12-12, `rulings/2026-12-12-q6-plan.md`).
 //
-// Every business's website has Report this page, which names who takes complaints, as India's rules ask: the name and
-// the address of whoever acknowledges a complaint within 24 hours and settles it within 15 days (Kd named himself, by name
-// and without a title: "i am not officer", 2026-12-12). And
+// Every business's website has Report this page. Who takes complaints is named once, where a website's terms name it, as
+// India's rules ask: the name and the address of whoever acknowledges a complaint within 24 hours and settles it within 15
+// days (Kd named himself, without a title: "i am not officer"; and not on every page: "is it really needed to be mention ?",
+// 2026-12-12), in the Terms of Use (15.3) and the Business Terms (14.2). And
 // KWAZO can take a website offline from Kd's admin page in a minute; only KWAZO puts it back, and the business is told.
 import { z } from "zod";
 import { LEGAL_FACTS, LEGAL_OWNER } from "./legal.js";
@@ -58,7 +59,6 @@ export const REPORT_PAGE_WORDS = {
   done: "Thank you. We've received your report and will look into it within 24 hours.",
   failed: "We couldn't send your report. Please try again.",
   emailInstead: `You can also email us at ${COMPLAINTS_CONTACT.email}.`,
-  handledBy: `Complaints are handled by ${COMPLAINTS_CONTACT.name}.`,
   close: "Close",
 } as const;
 

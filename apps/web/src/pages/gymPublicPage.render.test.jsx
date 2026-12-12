@@ -1190,7 +1190,8 @@ describe('Report this page (Q6; Kd, 2026-12-12)', () => {
     // Kd: "no email button will be shown the email adress they know how to email"; named without a title.
     expect(within(form).queryByRole('link')).toBeNull();
     expect(form.textContent).toContain('You can also email us at support@getkwazo.com.');
-    expect(form.textContent).toContain('Complaints are handled by Kautilya Darshan Baruah.');
+    // Who handles complaints is named in the Terms of Use, not on every page (Kd: "is it really needed to be mention ?").
+    expect(form.textContent).not.toContain('Kautilya');
     expect(form.textContent).not.toContain('Officer');
     // A reason first; nothing is sent without one.
     fireEvent.click(within(form).getByRole('button', { name: 'Send report' }));
