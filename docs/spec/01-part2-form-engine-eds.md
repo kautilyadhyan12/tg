@@ -4015,7 +4015,10 @@ lying "wrong1" clip, whose man lowers 0.8 s after the pose model first finds him
   counted 0 of 2, told "Keep your whole body in view." at each bottom. Why is not known from Kd's videos: the same drawn man lowering
   the bar to his forehead, the plate over his face, is found throughout and counts 2 of 2; only this video has a green disc drawn
   behind his head; the lying man filmed from beyond his head, the bar behind it, counts his one; no unpainted person side on lowering
-  behind the head is among them (round one, H1: the first explanation, a face hidden, did not hold).
+  behind the head is among them (round one, H1: the first explanation, a face hidden, did not hold). **Kd's ruling:** the clip
+  members are shown demonstrates that very rep, so the Lying EZ-Bar Triceps Extension is counted by hand, not offered on the
+  camera (Try the camera lists the overhead and incline ones), until a real side-on video lowered behind the head shows the camera
+  holds a person; its camera file, how-to and proof stay, ready for that.
 - **Where each phone stands, and on the phone:** each clip's source (and, for the lying extension, the painted man lowering to his
   forehead, the clip's direction) counts every rep under every replay that must hold and from a phone on the floor, nothing marked, nothing
   said; every judged set redrawn from the floor counts by eye (shown, not held); the phone's own reading of all eleven (the ten new on Kd's
@@ -4025,7 +4028,7 @@ lying "wrong1" clip, whose man lowers 0.8 s after the pose model first finds him
   ("arms vertical or tilted a few degrees back toward your head"; "toward your forehead or just behind your head"): they show none of its
   named mistakes, so the painted one is judged as a proper set (2 of 2) and the TikTok one is reported for its short start.
 - **What the camera does not check** (each on its page, with why): every mistake of the three files (35 in all), so the camera counts the
-  three and coaches none yet: the upper arms moving (no video in his folders shows it; past 45 degrees it is another movement, with no word),
+  overhead and incline extensions and coaches none yet (the lying one is counted by hand, above): the upper arms moving (no video in his folders shows it; past 45 degrees it is another movement, with no word),
   the elbows flaring (their width lies along the camera's line from the side), lowering too deep, locking out hard, bouncing, rushing, the
   bench's slope (the trunk's lean on it gives the slope, his incline men's benches 30 to 43 degrees, but no video shows one set wrong), a
   lean back, the back's arch or the hips lifting, the wrists, the head, the shoulders, the breath, the weight and getting it into place; a

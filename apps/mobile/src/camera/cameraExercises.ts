@@ -35,7 +35,6 @@ import kettlebellFrontSquatCamera from "@app/movement/exercises/kettlebell_front
 import kettlebellGobletCamera from "@app/movement/exercises/kettlebell_goblet_squat.json";
 import kettlebellOverheadPressCamera from "@app/movement/exercises/kettlebell_overhead_press.json";
 import kettlebellPushPressCamera from "@app/movement/exercises/kettlebell_push_press.json";
-import lyingEzBarTricepsCamera from "@app/movement/exercises/lying_ez_bar_triceps_extension.json";
 import prisonerSquatCamera from "@app/movement/exercises/prisoner_squat.json";
 import pvcFrontSquatCamera from "@app/movement/exercises/pvc_front_squat.json";
 import pvcOverheadSquatCamera from "@app/movement/exercises/pvc_overhead_squat.json";
@@ -206,10 +205,10 @@ const cablePreacherCurlWithCamera = withCamera(curl, cablePreacherCurlCamera);
 
 // The triceps extensions (54m-ii), a movement of their own read on each arm by itself: from the arm extended, the upper arm
 // raised, the forearm lowers behind the head or towards the forehead as the elbow bends, the upper arm staying raised, and
-// back up; overhead (seated or standing), on an incline bench or lying. None checks a mistake yet, so the camera counts them.
+// back up; overhead (seated or standing) or on an incline bench. None checks a mistake yet, so the camera counts them. The lying
+// EZ-bar extension is counted by hand for now (Kd, 2026-12-12): the pose model loses the man of its clip's source at each bottom.
 const dumbbellOverheadTricepsWithCamera = withCamera(tricepsExtension, dumbbellOverheadTricepsCamera);
 const inclineDumbbellTricepsWithCamera = withCamera(tricepsExtension, inclineDumbbellTricepsCamera);
-const lyingEzBarTricepsWithCamera = withCamera(tricepsExtension, lyingEzBarTricepsCamera);
 
 export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "squat", name: "Squat", ...squatWithCamera, libraryId: "squat", picture: "squat", measuredIn: "reps", target: 10 },
@@ -269,7 +268,6 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "cable-preacher-curl", name: "Cable Preacher Curl", ...cablePreacherCurlWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "overhead-triceps-extension", name: "Dumbbell Overhead Triceps Extension", ...dumbbellOverheadTricepsWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "incline-triceps-extension", name: "Incline Dumbbell Triceps Extension", ...inclineDumbbellTricepsWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
-  { key: "lying-triceps-extension", name: "Lying EZ-Bar Triceps Extension", ...lyingEzBarTricepsWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "barbell-push-press", name: "Barbell Push Press", ...barbellPushPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "kettlebell-push-press", name: "Kettlebell Push Press", ...kettlebellPushPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "barbell-push-jerk", name: "Barbell Push Jerk", ...barbellPushJerkWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },

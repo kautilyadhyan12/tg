@@ -1643,7 +1643,8 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
           "bar goes behind his head, side on (3.0 to 4.4 s, 6.9 to 8.3 s, from 10.4 s), so no rep is seen whole. Why is not known from his " +
           "videos: the same drawn man lowering the bar to his forehead, the plate over his face, is found throughout and counts 2 of 2 " +
           "(Lying EZ-Bar Triceps Extension wrong); only this video has a green disc drawn behind his head; no unpainted person side on " +
-          "lowering behind the head is among them. 54m-ii's handoff, for Kd.",
+          "lowering behind the head is among them. Kd's ruling (2026-12-12): the lying extension is counted by hand, not offered on the " +
+          "camera, until a real side-on video lowered behind the head shows the camera holds a person.",
         phoneOpen: {
           why:
             "The phone's own pose model loses him at each bottom too, and counts 0 as the laptop does; the two lose sight of him at " +
