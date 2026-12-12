@@ -26,6 +26,10 @@ import { account, fakeSquare } from "../test/fakeSquareTerminal.js";
 import { proveAddress } from "../test/proveAddress.js";
 import { AGREED_TERMS } from "../test/agreedTerms.js";
 import { freshen } from "../test/freshCodeFixture.js";
+import { processSquareWork } from "../src/modules/orgs/payments/work.js";
+import { squareSettings } from "../src/modules/orgs/payments/settings.js";
+import { inviteSettings } from "../src/modules/orgs/invites/settings.js";
+import { INVITE_SENDING, sendDueInvites } from "../src/modules/orgs/invites/sender.js";
 
 const url = process.env["DATABASE_URL"] ?? "";
 if (!/localhost|127\.0\.0\.1/.test(url)) throw new Error("a LOCAL database only");
@@ -35,6 +39,8 @@ const LEADS = LEADS_MAX_PER_GYM - RUNS;
 const PLAN = "zz_wjoin_cost";
 const OWNERS = "wjcost-%@example.com";
 const VISITORS = "wjcost-v-%@gmail.com";
+/** A rush from the card on the wall (Kd, 2026-12-12: "say almost 300 peoples scans and pay will they get it"). */
+const RUSH = Number(process.env["RUSH"] ?? 300);
 
 const env = {
   NODE_ENV: "test",
@@ -269,6 +275,85 @@ try {
   line("  Pay pressed (Square's page opened)", times.pay, stalls.pay);
   line("  back from Square: made a member, bill, agreement, invitation", times.back, stalls.back);
   line(`  Your page opened, ${String(typeIds.length)} ticks`, times.panel, stalls.panel);
+
+  // The rush: everybody pays at once and closes Square's page before it sends them back, so nobody's own return confirms
+  // them (the worst case). The worker's minute finds every page, and their welcomes go out, people who paid first.
+  const rushIds: string[] = [];
+  for (let i = 0; i < RUSH; i++) {
+    const visitor = `wjcost-v-rush${String(i)}@gmail.com`;
+    const name = `Rush ${String(i)}`;
+    const q = websiteJoinQuoteResponseSchema.parse(ok(await inject("POST", `${join}/quote`, { typeId: typeIds[i % typeIds.length] ?? "", name }, {}), "rush quote"));
+    ok(await inject("POST", `${join}/code`, { email: visitor, robotToken: "ok" }, {}), "rush code");
+    const body = {
+      requestKey: randomUUID(),
+      typeId: q.line.typeId,
+      amountMinor: q.line.firstPayment.amountMinor,
+      factsKey: q.line.factsKey,
+      name,
+      email: visitor,
+      phone: null,
+      code: codes.get(visitor) ?? "",
+      adult: true,
+      agreement: q.line.agreement === null ? null : { agreementId: q.line.agreement.id },
+    };
+    const opened = websiteJoinPaymentResponseSchema.parse(ok(await inject("POST", `${join}/payments`, body, {}), "rush pay"));
+    const link = [...square.links.values()].find((l) => l.referenceId === opened.payment.id);
+    if (link === undefined || !square.payLink(link.id)) throw new Error("no page to pay");
+    rushIds.push(opened.payment.id);
+  }
+  const config = loadConfig(env);
+  const quiet = { info: () => undefined, warn: () => undefined, error: () => undefined };
+  let clock = new Date(Date.now() + 30_000);
+  const minuteDeps = { sql, square: squareSettings(config, square.api), log: quiet, now: () => clock, invites: inviteSettings(config) };
+  const paidOf = async () =>
+    (await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM gym_app_payments WHERE id = ANY(${rushIds}::uuid[]) AND outcome = 'paid'`)[0]?.n ?? 0;
+  const invites = minuteDeps.invites;
+  const sender = invites?.sender ?? null;
+  if (invites === null || sender === null) throw new Error("invitations are off in this config");
+  // Each minute, as the live server does: the worker's look at open payment pages, then the welcome emails due.
+  const minuteTimes: number[] = [];
+  const minuteStalls: number[] = [];
+  const sendTimes: number[] = [];
+  const sendStalls: number[] = [];
+  let paid = 0;
+  let welcomed = 0;
+  for (let minute = 1; welcomed < RUSH && minute <= 30; minute++) {
+    const looked = await measure(() => processSquareWork(minuteDeps, [], [gymId]));
+    minuteTimes.push(looked.ms);
+    minuteStalls.push(looked.stallMs);
+    paid = await paidOf();
+    const emailed = await measure(() =>
+      sendDueInvites({
+        sql,
+        log: quiet,
+        settings: invites,
+        sender,
+        transport: {
+          send: (message) => {
+            if (message.subject.startsWith("Welcome to ") && message.to.startsWith("wjcost-v-rush")) welcomed++;
+            return Promise.resolve({ kind: "sent", id: null });
+          },
+        },
+        mailDomain: () => Promise.resolve("accepts"),
+        now: () => clock,
+        sleep: () => Promise.resolve(),
+        gymIds: [gymId],
+      }),
+    );
+    sendTimes.push(emailed.ms);
+    sendStalls.push(emailed.stallMs);
+    console.log(`  rush, minute ${String(minute)}: ${String(paid)} of ${String(RUSH)} paid and members, ${String(welcomed)} welcomed`);
+    clock = new Date(clock.getTime() + 60_000);
+  }
+  console.log(`  (welcome emails: ${String(INVITE_SENDING.perRun)} a minute at most, ${String(1000 / INVITE_SENDING.gapMs)} a second)`);
+  const told = await sql<{ invited: boolean | null; n: number }[]>`
+    SELECT invited, count(*)::int AS n FROM gym_app_payments WHERE id = ANY(${rushIds}::uuid[]) GROUP BY invited ORDER BY invited`;
+  const sends = await sql<{ state: string; reason: string | null; proved: boolean; n: number }[]>`
+    SELECT state, reason, proved, count(*)::int AS n FROM gym_invite_sends WHERE gym_id = ${gymId} GROUP BY 1, 2, 3 ORDER BY 1, 2, 3`;
+  console.log(`  rush, invitation queued once paid: ${told.map((r) => `${String(r.invited)} ${String(r.n)}`).join(", ")}`);
+  console.log(`  rush, the emails: ${sends.map((r) => `${r.state}${r.reason === null ? "" : `/${r.reason}`}${r.proved ? " (paid)" : ""} ${String(r.n)}`).join(", ")}`);
+  line(`  rush: one worker minute of payment pages`, minuteTimes, minuteStalls);
+  line(`  rush: one minute of welcome emails, without the pause between emails`, sendTimes, sendStalls);
 } finally {
   await cleanup();
   await app.close();
