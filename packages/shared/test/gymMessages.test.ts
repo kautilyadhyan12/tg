@@ -21,7 +21,13 @@ import {
   type GymMessageHeldReason,
   type GymMessageKind,
   paidForName,
+  gymMessageLength,
+  GYM_MESSAGE_BODY_MAX,
 } from "../src/gymMessages.js";
+import { GYM_MESSAGE_OWN_LINE_MAX } from "../src/gymMessageSettings.js";
+import { reminderWhen } from "../src/gymClassReminders.js";
+import { createOrgRequestSchema } from "../src/orgs.js";
+import { createGymClassTypeRequestSchema } from "../src/classes.js";
 
 const TODAY = "2026-10-09";
 
@@ -382,24 +388,99 @@ describe("the occasions", () => {
   });
 });
 
+// The worst thing 28a could do to a real person: a message longer than a message may be. A
+// business's messages of one run are written together, and the table refuses a body over 500,
+// so one such message would stop everybody's at that business: welcomes, reminders, birthdays.
+describe("every message fits at the longest the app allows (28a)", () => {
+  const GYM = "G".repeat(120);
+  const PERSON = "N".repeat(40);
+  const OWN = "x".repeat(GYM_MESSAGE_OWN_LINE_MAX);
+  const CLASS = "C".repeat(80);
+  const LONG = ["A", "B", "D", "E"].map((c) => paidForName(c.repeat(40)));
+  // Wednesday 30 September at 11:30 PM: the longest day and time a reminder names.
+  const WHEN = reminderWhen("2026-09-01", "2026-09-30", 23 * 60 + 30, "12h") ?? "";
+  const EVERY: Array<[string, Parameters<typeof automaticMessage>[0]]> = [
+    ["welcome", { kind: "welcome", occasion: "joined:2026-01-05" }],
+    ["birthday", { kind: "birthday", occasion: "birthday:2026" }],
+    ["we miss you", { kind: "miss_you", occasion: "absent:2026-09-01" }],
+    ["trial check-in", { kind: "trial_check_in", occasion: "trial:t1" }],
+    ["class reminder, at the place", { kind: "class_reminder", occasion: "r", reminder: { what: "class", title: CLASS, when: WHEN, online: false } }],
+    ["class reminder, online", { kind: "class_reminder", occasion: "r", reminder: { what: "class", title: CLASS, when: WHEN, online: true } }],
+    ["personal training reminder", { kind: "class_reminder", occasion: "r", reminder: { what: "session", title: PERSON, when: WHEN, online: false } }],
+    ["ask for a review", { kind: "review", occasion: "review" }],
+    ["payment overdue, their own", { kind: "payment_overdue", occasion: "bill:b1" }],
+    ["payment overdue, for people they pay for", { kind: "payment_overdue", occasion: "bill:b1", payingFor: { self: true, names: LONG } }],
+    ["trial ending", { kind: "trial_ending", occasion: "trial:t1", endsOn: "2026-09-30" }],
+    ["class pack ending", { kind: "membership_ending", occasion: "ends:m1", endsOn: "2026-09-30", what: "pack" }],
+    ["membership ending, asked to stop", { kind: "membership_ending", occasion: "ends:m1", endsOn: "2026-09-30", what: "stopping" }],
+    ["membership ending", { kind: "membership_ending", occasion: "ends:m1", endsOn: "2026-09-30" }],
+    ["milestone", { kind: "milestone", occasion: "visits:999999" }],
+  ];
+
+  it("the longest inputs are the app's own limits", () => {
+    expect(createOrgRequestSchema.shape.name.safeParse(GYM).success).toBe(true);
+    expect(createOrgRequestSchema.shape.name.safeParse(`${GYM}G`).success).toBe(false);
+    expect(createGymClassTypeRequestSchema.shape.name.safeParse(CLASS).success).toBe(true);
+    expect(createGymClassTypeRequestSchema.shape.name.safeParse(`${CLASS}C`).success).toBe(false);
+    expect([greetingName(PERSON), greetingName(`${PERSON}N`)]).toEqual([PERSON, null]);
+    expect(LONG.map((name) => name.length)).toEqual([40, 40, 40, 40]);
+    expect(WHEN).toBe("on Wednesday 30 September at 11:30 PM");
+    // Every kind there is, so a new one cannot be added without its longest case.
+    expect(new Set(EVERY.map(([, send]) => send.kind))).toEqual(new Set(GYM_MESSAGE_KINDS));
+  });
+
+  it.each(EVERY)("%s, with the business's own line under it, fits in 500 characters", (_, send) => {
+    const body = automaticMessage(send, GYM, PERSON, OWN);
+    expect(body).not.toBeNull();
+    expect(gymMessageLength(body ?? "")).toBeLessThanOrEqual(GYM_MESSAGE_BODY_MAX);
+  });
+});
+
+describe("an overdue notice names fewer people only where three would not fit (28a)", () => {
+  const long = (c: string) => c.repeat(40);
+  const own = "x".repeat(GYM_MESSAGE_OWN_LINE_MAX);
+  const most = "G".repeat(120);
+  const settle = "Please get in touch with us so we can help you settle it.";
+  // [what, the reader's first name, business, self, names, own line, whom it names]
+  const table: Array<[string, string, string, boolean, string[], string | null, string]> = [
+    ["a family, short names", "Meena", "Iron House", true, ["Arjun Das", "Dev Das", "Riya Das", "Tara Das"], own, "you, Arjun Das, Dev Das and 2 more"],
+    ["one child", "Meena", "Iron House", false, ["Aarav Sharma"], own, "Aarav Sharma"],
+    ["three people, short names", "Meena", "Iron House", false, ["Arjun Das", "Dev Das", "Riya Das"], own, "Arjun Das, Dev Das and Riya Das"],
+    ["long names, everything else short", long("N"), "Iron House", true, [long("A"), long("B"), long("D")], own, `you, ${long("A")}, ${long("B")} and 1 more`],
+    ["long names, the longest business name and own line, a short first name", "Meena", most, true, [long("A"), long("B"), long("D")], own, `you, ${long("A")}, ${long("B")} and 1 more`],
+    ["long names and the longest of everything but the own line", long("N"), most, true, [long("A"), long("B"), long("D")], null, `you, ${long("A")}, ${long("B")} and 1 more`],
+    ["long names and the longest of everything", long("N"), most, true, [long("A"), long("B"), long("D")], own, `you, ${long("A")} and 2 more`],
+    ["two long names and the longest of everything", long("N"), most, false, [long("A"), long("B")], own, `${long("A")} and 1 more`],
+    ["you and one long name, and the longest of everything", long("N"), most, true, [long("A")], own, `you and ${long("A")}`],
+  ];
+
+  it.each(table)("%s", (_, reader, gym, self, names, line, whom) => {
+    const body = automaticMessage({ kind: "payment_overdue", occasion: "bill:b1", payingFor: { self, names } }, gym, reader, line) ?? "";
+    const many = names.length + (self ? 1 : 0) > 1;
+    const fixed = `Hi ${reader}, this is a reminder that ${many ? "the payments" : "the payment"} to ${gym} for ${whom} ${many ? "are" : "is"} overdue. ${settle}`;
+    expect(body).toBe(line === null ? fixed : `${fixed}\n${line}`);
+    expect(gymMessageLength(body)).toBeLessThanOrEqual(GYM_MESSAGE_BODY_MAX);
+  });
+});
+
 describe("the words and the shapes", () => {
   it("welcome greets by first name, and by none where the account's name is not one", () => {
-    expect(welcomeMessage("Iron House", "Maya Rao")).toBe("Welcome to Iron House, Maya. We're glad you joined. Messages from us will show up here.");
-    expect(welcomeMessage(" Iron House ", "maya@example.com")).toBe("Welcome to Iron House. We're glad you joined. Messages from us will show up here.");
+    expect(welcomeMessage("Iron House", "Maya Rao")).toBe("Welcome to Iron House, Maya. We're glad to have you with us. You'll find our messages here in your inbox.");
+    expect(welcomeMessage(" Iron House ", "maya@example.com")).toBe("Welcome to Iron House. We're glad to have you with us. You'll find our messages here in your inbox.");
     expect([greetingName(null), greetingName("  "), greetingName("12345"), greetingName("x".repeat(41)), greetingName("Zoë  Quinn")]).toEqual([null, null, null, null, "Zoë"]);
   });
 
   it("the four membership messages: fixed words, the last day in words, and nothing where the day is missing", () => {
     const say = (send: Parameters<typeof automaticMessage>[0], name: string | null = "Maya Rao", line: string | null = null) => automaticMessage(send, " Iron House ", name, line);
-    expect(say({ kind: "trial_check_in", occasion: "trial:t1" })).toBe("Hi Maya, how's your trial at Iron House going? If you need anything, just let us know.");
-    expect(say({ kind: "trial_check_in", occasion: "trial:t1" }, "maya@example.com")).toBe("How's your trial at Iron House going? If you need anything, just let us know.");
-    expect(say({ kind: "trial_ending", occasion: "trial:t1", endsOn: "2026-10-11" })).toBe("Hi Maya, your trial at Iron House ends on 11 October. If you'd like to keep coming, we'd be happy to help you choose a membership.");
-    expect(say({ kind: "membership_ending", occasion: "ends:m1", endsOn: "2026-11-05" }, null)).toBe("Your membership at Iron House ends on 5 November. We'd love to keep you with us. Just let us know if you'd like to renew.");
-    expect(say({ kind: "payment_overdue", occasion: "bill:b1" }, "Maya Rao", "Call 555 0100.")).toBe("Hi Maya, your payment to Iron House is overdue. Please get in touch so we can sort it out.\nCall 555 0100.");
+    expect(say({ kind: "trial_check_in", occasion: "trial:t1" })).toBe("Hi Maya, how is your trial at Iron House going so far? If you have any questions or would like help getting started, just let us know.");
+    expect(say({ kind: "trial_check_in", occasion: "trial:t1" }, "maya@example.com")).toBe("How is your trial at Iron House going so far? If you have any questions or would like help getting started, just let us know.");
+    expect(say({ kind: "trial_ending", occasion: "trial:t1", endsOn: "2026-10-11" })).toBe("Hi Maya, your trial at Iron House ends on 11 October. We hope you've enjoyed it. If you'd like to continue, we'll be glad to help you choose a membership.");
+    expect(say({ kind: "membership_ending", occasion: "ends:m1", endsOn: "2026-11-05" }, null)).toBe("Your membership at Iron House ends on 5 November. We'd be glad to have you stay. Let us know if you'd like to renew and we'll take care of the rest.");
+    expect(say({ kind: "payment_overdue", occasion: "bill:b1" }, "Maya Rao", "Call 555 0100.")).toBe("Hi Maya, this is a reminder that your payment to Iron House is overdue. Please get in touch with us so we can help you settle it.\nCall 555 0100.");
     // A class pack may run out of classes first: its day is the last it can be used. Somebody who asked to stop is not asked to stay.
-    expect(say({ kind: "membership_ending", occasion: "ends:m1", endsOn: "2026-11-05", what: "pack" })).toBe("Hi Maya, your class pack at Iron House can be used until 5 November. Just let us know if you'd like another one.");
-    expect(say({ kind: "membership_ending", occasion: "ends:m1", endsOn: "2026-11-05", what: "stopping" })).toBe("Hi Maya, your membership at Iron House ends on 5 November.");
-    expect(say({ kind: "membership_ending", occasion: "ends:m1", endsOn: "2026-11-05", what: "stopping" }, null)).toBe("Your membership at Iron House ends on 5 November.");
+    expect(say({ kind: "membership_ending", occasion: "ends:m1", endsOn: "2026-11-05", what: "pack" })).toBe("Hi Maya, your class pack at Iron House is valid until 5 November. If you'd like another pack, just let us know.");
+    expect(say({ kind: "membership_ending", occasion: "ends:m1", endsOn: "2026-11-05", what: "stopping" })).toBe("Hi Maya, a reminder that your membership at Iron House ends on 5 November. Thank you for being a member.");
+    expect(say({ kind: "membership_ending", occasion: "ends:m1", endsOn: "2026-11-05", what: "stopping" }, null)).toBe("A reminder that your membership at Iron House ends on 5 November. Thank you for being a member.");
     // No amount is ever in the words.
     expect(say({ kind: "payment_overdue", occasion: "bill:b1" })).not.toMatch(/[0-9$£€₹]/);
     // An ending with no day, or a day that is not one, has no words and is not sent.
@@ -410,8 +491,8 @@ describe("the words and the shapes", () => {
 
   it("ask for a review: the gym's name, a first name where there is one, and the gym's own line under it", () => {
     const send = { kind: "review" as const, occasion: "review" };
-    expect(automaticMessage(send, " Iron House ", "Maya Rao", null)).toBe("Hi Maya, thanks for coming to Iron House. If you have a minute, we'd love a review.");
-    expect(automaticMessage(send, "Iron House", "maya@example.com", "It helps us a lot.")).toBe("Thanks for coming to Iron House. If you have a minute, we'd love a review.\nIt helps us a lot.");
+    expect(automaticMessage(send, " Iron House ", "Maya Rao", null)).toBe("Hi Maya, thank you for being a member of Iron House. If you have a minute, a short review would mean a lot to us.");
+    expect(automaticMessage(send, "Iron House", "maya@example.com", "It helps us a lot.")).toBe("Thank you for being a member of Iron House. If you have a minute, a short review would mean a lot to us.\nIt helps us a lot.");
   });
 
   it("a message's link is a plain https web page or none: nothing a browser would run", () => {

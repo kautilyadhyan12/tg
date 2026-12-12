@@ -290,9 +290,9 @@ d("family plans: one person pays for others (real Postgres)", { timeout: T }, ()
     const told = await overdueTo(gym);
     expect(told.map((r) => r.user_id).sort()).toEqual([priya.userId, ravi.userId].sort());
     expect(told.find((r) => r.user_id === priya.userId)?.body).toBe(
-      "Hi Priya, the payment to Payers Iron House for Aarav Sharma is overdue. Please get in touch so we can sort it out.",
+      "Hi Priya, this is a reminder that the payment to Payers Iron House for Aarav Sharma is overdue. Please get in touch with us so we can help you settle it.",
     );
-    expect(told.find((r) => r.user_id === ravi.userId)?.body).toBe("Hi Ravi, your payment to Payers Iron House is overdue. Please get in touch so we can sort it out.");
+    expect(told.find((r) => r.user_id === ravi.userId)?.body).toBe("Hi Ravi, this is a reminder that your payment to Payers Iron House is overdue. Please get in touch with us so we can help you settle it.");
     expect(await overdueTo(next)).toEqual([]);
 
     // A payer whose record two app accounts share (a family on one email) is nobody's to tell:
@@ -330,7 +330,7 @@ d("family plans: one person pays for others (real Postgres)", { timeout: T }, ()
     await run([gym], 1);
     const after = await overdueTo(gym);
     expect(after.map((r) => r.user_id)).toEqual([aarav.userId]);
-    expect(after.find((r) => r.user_id === aarav.userId)?.body).toBe("Hi Aarav, your payment to Payers Iron House is overdue. Please get in touch so we can sort it out.");
+    expect(after.find((r) => r.user_id === aarav.userId)?.body).toBe("Hi Aarav, this is a reminder that your payment to Payers Iron House is overdue. Please get in touch with us so we can help you settle it.");
     // A payment taken now names nobody but Aarav; the earlier receipt keeps what was true then.
     expect((await pay(gym, aarav.entryId, aaravHeld, 500)).paidBy).toBeNull();
     expect((await receipt(gym, part.receipt)).paidBy).toBe("Priya Sharma");
@@ -380,7 +380,7 @@ d("family plans: one person pays for others (real Postgres)", { timeout: T }, ()
     const told = await overdueTo(gym);
     expect(told.map((r) => r.user_id)).toEqual([meena.userId]);
     expect(told[0]?.body).toBe(
-      "Hi Meena, the payments to Payers Family Gym for you, Arjun Das, Dev Das and 2 more are overdue. Please get in touch so we can sort it out.",
+      "Hi Meena, this is a reminder that the payments to Payers Family Gym for you, Arjun Das, Dev Das and 2 more are overdue. Please get in touch with us so we can help you settle it.",
     );
   });
 

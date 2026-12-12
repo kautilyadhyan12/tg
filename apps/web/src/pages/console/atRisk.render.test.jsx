@@ -156,12 +156,12 @@ describe('sending a come-back message', () => {
     expect(within(box).getAllByRole('radio').length).toBe(5);
     expect(svc.sendMessage).not.toHaveBeenCalled();
 
-    fireEvent.click(within(box).getByRole('radio', { name: "The door's always open when you're ready." }));
+    fireEvent.click(within(box).getByRole('radio', { name: "The door is always open whenever you're ready." }));
     svc.list.mockResolvedValue(
       answer({ people: [person({ lastMessage: { preset: 'door_open', sentAt: '2026-10-12T10:00:00.000Z' }, messageableAt: '2099-10-19T10:00:00.000Z' }), PAT, HAL] }),
     );
     fireEvent.click(within(box).getByRole('button', { name: 'Send to Stan' }));
-    await waitFor(() => expect(within(row('Stan Stopped')).getByRole('status').textContent).toBe("Sent to Stan: “The door's always open when you're ready.”"));
+    await waitFor(() => expect(within(row('Stan Stopped')).getByRole('status').textContent).toBe("Sent to Stan: “The door is always open whenever you're ready.”"));
     expect(svc.sendMessage).toHaveBeenCalledTimes(1);
     expect(svc.sendMessage).toHaveBeenCalledWith('g1', 'u-stan', 'door_open');
     // The box is gone and so is the button: a second cannot be sent.
@@ -245,7 +245,7 @@ describe('sending a come-back message', () => {
     );
     open();
     await screen.findByTestId('at-risk-headline');
-    expect(row('Stan Stopped').textContent).toContain('Sent “We miss you — hope to see you soon.” on 10 Oct. You can send another from 17 Oct.');
+    expect(row('Stan Stopped').textContent).toContain('Sent “We miss you. Hope to see you soon.” on 10 Oct. You can send another from 17 Oct.');
     expect(within(row('Stan Stopped')).queryByRole('button', { name: 'Send a message' })).toBeNull();
   });
 });

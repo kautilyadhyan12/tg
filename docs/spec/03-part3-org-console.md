@@ -5625,7 +5625,8 @@ two, Membership ending, Payment overdue) are 20b-ii, below, and the class remind
   sends Welcome, Birthday, Visit milestone and We miss you by itself. Those are not listed
   here.", with a button, **Automatic messages**, that opens this box, or "The owner can
   switch them on or off." for staff who cannot open it.
-- **The words** (`automaticMessage`, `packages/shared/src/gymMessages.ts`): "Happy birthday,
+- **The words** (`automaticMessage`, `packages/shared/src/gymMessages.ts`; since 28a, 2026-12-12, every automatic
+  message reads as 16.10's table words it, and the words quoted here and below are the earlier ones): "Happy birthday,
   Maya! From everyone at {gym}." · "You've reached 50 visits at {gym}, Maya. Well done." ·
   "We haven't seen you at {gym} for a while, Maya. We hope to see you soon."
 - **A visit**, for a milestone, is a day the desk or staff checked the person in (the
@@ -7171,8 +7172,10 @@ and act on them together, as the sign says.
 
 ### 16.10 Ready-made messages (ROADMAP Stage 2 item 28; `rulings/2026-12-08-28-ready-made-messages.md`)
 
-*(ADDED 2026-12-08 as a plan. Nothing here is built yet: 28a, then 28b and 28c together as one job (joined 2026-12-11,
-`rulings/2026-12-11-web-jobs-joined.md`), build it, each in a fresh terminal.)*
+*(ADDED 2026-12-08 as a plan: 28a, then 28b and 28c together as one job (joined 2026-12-11,
+`rulings/2026-12-11-web-jobs-joined.md`), build it, each in a fresh terminal. 28a is built (2026-12-12): the automatic
+messages, the four come-back lines and the follow-up emails read as below; come-back lines 5 and 6 wait for 28d, since a
+phone on an older build shows nothing for a preset it does not know (`inboxPinnedNote` draws no note for it).)*
 
 Kd asked how AI could save a business time. Most of what was offered was already built (At risk, the
 automatic messages, the lead follow-up emails, the weekly summary, the import), and what was left was the one
@@ -7253,7 +7256,8 @@ opens "Hi {name}," opens with the next word, capital first, for somebody with no
 | Milestone | Congratulations, {name}! You've now made {visits} visits to {gym}. Well done. |
 
 A personal training reminder with no trainer's name leaves out "with {trainer}". Payment overdue for more than
-one payment reads "the payments to {gym} for {names} are overdue". Somebody who asked to stop is told the day
+one payment reads "the payments to {gym} for {names} are overdue"; where three long names would pass the 500 characters
+a message may have, it names two, or one, and "N more" (28a: 520 at the app's longest, measured). Somebody who asked to stop is told the day
 and never asked to stay. Milestone with no name opens "Congratulations!".
 
 | The come-back line (16.4), 60 characters at most | |

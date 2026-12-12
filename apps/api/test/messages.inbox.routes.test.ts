@@ -207,7 +207,7 @@ d("a gym's messages and the member's inbox (real Postgres)", () => {
       for (const who of [rex, finn, dee]) expect(rows.some((r) => r.user_id === who.userId)).toBe(false);
       const hers = rows.find((r) => r.user_id === maya.userId);
       expect(hers).toEqual({ user_id: maya.userId, kind: "welcome", occasion: "joined:2026-10-09", body: welcomeMessage(gym.name, "Maya Rao"), day: "2026-10-09", read: false });
-      expect(hers?.body).toBe("Welcome to Inbox Iron House, Maya. We're glad you joined. Messages from us will show up here.");
+      expect(hers?.body).toBe("Welcome to Inbox Iron House, Maya. We're glad to have you with us. You'll find our messages here in your inbox.");
 
       // The next day, and the day after: still one each.
       expect((await run([gym], days(NOON, 1))).sent).toBe(0);
