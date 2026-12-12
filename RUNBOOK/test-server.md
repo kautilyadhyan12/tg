@@ -89,7 +89,11 @@ websites' built page (`gym.html`) from the same folder.
 A business's website is `https://kwazo.fyi/{name}` (Kd, 2026-12-12, `rulings/2026-12-12-q6-plan.md`): an address of its
 own, so a warning Google puts on one business's page never reaches the console, the app, sign-in or payments. Caddy serves
 it (`infra/Caddyfile.selfhost`, the `{$PAGES_DOMAIN}` site); the api writes each page's head and answers its data, photos
-and form on that address alone. Before the first version with Q6 goes on the machine, once:
+and form on that address alone. Before the first version with Q6 goes on the machine, once: step 4, or the compose
+file refuses to start anything. Steps 1 to 3 wait until businesses are approached (Kd, 2026-12-12: *"will do it later when
+we actually be approaching businesses now there is no user"*); until then Caddy keeps trying for kwazo.fyi's certificate
+while the console and the api answer (tried with Caddy 2 in Docker on 2026-12-12), the websites do not open, and an old
+`/gyms/` link goes to kwazo.fyi.
 
 1. Kd buys `kwazo.fyi` on Cloudflare (Domain Registration, Register Domains; about $5.20 a year, renewing at the same price).
 2. Cloudflare, `kwazo.fyi`, DNS, Records, Add record: type `A`, name `@`, IPv4 `13.237.195.91`, Proxy status **DNS only**
