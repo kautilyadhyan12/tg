@@ -343,6 +343,10 @@ d("saving a workout from the phone (real Postgres)", () => {
       await holder`BEGIN`;
       await holder`SELECT pg_advisory_xact_lock(hashtext('library:publish'))`;
       const pid = (await holder<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`)[0]?.pid ?? 0;
+      // Another test file's save, waiting on the same lock: the training files run side by side on one database.
+      const other = await sql.reserve();
+      await other`BEGIN`;
+      const otherWaits = other`SELECT pg_advisory_xact_lock_shared(hashtext('library:publish'))`.execute();
       let done = false;
       // Read through a function: TypeScript cannot see the callback set it, and would call the flag always false.
       const isDone = (): boolean => done;
@@ -357,11 +361,17 @@ d("saving a workout from the phone (real Postgres)", () => {
             WHERE wait_event_type = 'Lock' AND wait_event = 'advisory' AND ${pid} = ANY(pg_blocking_pids(pid))`)[0]?.n ?? 0;
           if (waiting === 0 && !isDone()) await new Promise((r) => setTimeout(r, 100));
         }
-        expect(waiting).toBe(1);
+        // Other saves can be waiting too, so at least one, never exactly one.
+        expect(waiting).toBeGreaterThanOrEqual(1);
+        // A second later this save has still not ended: it waits for the publish, it is not only slow to start.
+        await new Promise((r) => setTimeout(r, 1000));
         expect(isDone()).toBe(false);
       } finally {
         await holder`COMMIT`;
         holder.release();
+        await otherWaits;
+        await other`COMMIT`;
+        other.release();
       }
       expect((await pending).statusCode).toBe(201);
     });

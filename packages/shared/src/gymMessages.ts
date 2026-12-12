@@ -454,7 +454,7 @@ export function greetingName(displayName: string | null): string | null {
 export function welcomeMessage(gymName: string, displayName: string | null): string {
   const name = greetingName(displayName);
   const gym = gymName.trim();
-  return (name === null ? `Welcome to ${gym}.` : `Welcome to ${gym}, ${name}.`) + " We're glad you joined. Messages from us will show up here.";
+  return (name === null ? `Welcome to ${gym}.` : `Welcome to ${gym}, ${name}.`) + " We're glad to have you with us. You'll find our messages here in your inbox.";
 }
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -468,84 +468,96 @@ export function dayInWords(day: string | null): string | null {
 /** The fixed words of each kind, before the gym's own line. Null where the occasion does
  *  not name what the words need: a milestone's number, an ending's last day. */
 /** How an overdue notice names somebody the reader pays for (18i): the name on the gym's
- *  list, or its first word where that is long, so three names always fit the message. */
+ *  list, or its first word where that is long. */
 export function paidForName(fullName: string): string {
   const name = fullName.trim().replace(/\s+/g, " ");
   if (name.length > 0 && name.length <= 40) return name;
   return greetingName(name) ?? "somebody you pay for";
 }
-/** The most names one overdue notice lists; the rest are "and 2 more". */
+/** The most names one overdue notice lists; the rest are "and 2 more". Fewer where three
+ *  long ones would not fit the message (`automaticMessage`). */
 const PAYING_FOR_NAMED = 3;
 
 /** "Aarav", "you and Aarav", "Aarav, Diya and Kabir", "Aarav, Diya, Kabir and 2 more". */
-function andList(items: readonly string[]): string {
-  const shown = items.slice(0, PAYING_FOR_NAMED);
+function andList(items: readonly string[], named: number): string {
+  const shown = items.slice(0, named);
   const more = items.length - shown.length;
   if (more > 0) return `${shown.join(", ")} and ${String(more)} more`;
   if (shown.length <= 1) return shown.join("");
   return `${shown.slice(0, -1).join(", ")} and ${shown[shown.length - 1] ?? ""}`;
 }
 
-function fixedWords(send: GymMessageOccasion, gym: string, displayName: string | null): string | null {
+function fixedWords(send: GymMessageOccasion, gym: string, displayName: string | null, named: number): string | null {
+  // The words are spec Part 3 §16.10's (ROADMAP 28a).
   if (send.kind === "welcome") return welcomeMessage(gym, displayName);
   const name = greetingName(displayName);
-  if (send.kind === "birthday") return (name === null ? "Happy birthday!" : `Happy birthday, ${name}!`) + ` From everyone at ${gym}.`;
-  const who = name === null ? "" : `, ${name}`;
-  if (send.kind === "miss_you") return `We haven't seen you at ${gym} for a while${who}. We hope to see you soon.`;
-  // The four about a membership open as a person would: "Hi Maya, your …".
+  if (send.kind === "birthday") return (name === null ? "Happy birthday!" : `Happy birthday, ${name}!`) + ` Wishing you a great day from all of us at ${gym}.`;
+  // The rest open as a person would: "Hi Maya, your …", or "Your …" with no name.
   const hi = (rest: string): string => (name === null ? rest.charAt(0).toUpperCase() + rest.slice(1) : `Hi ${name}, ${rest}`);
-  if (send.kind === "trial_check_in") return hi(`how's your trial at ${gym} going? If you need anything, just let us know.`);
+  if (send.kind === "miss_you") return hi(`we haven't seen you at ${gym} in a while and wanted to check in. We'd be glad to see you back whenever you're ready.`);
+  if (send.kind === "trial_check_in") return hi(`how is your trial at ${gym} going so far? If you have any questions or would like help getting started, just let us know.`);
   if (send.kind === "class_reminder") {
     const about = send.reminder;
     if (about === undefined || about.when.trim() === "") return null;
     const title = (about.title ?? "").trim();
     if (about.what === "session") {
       const trainer = greetingName(title);
-      return hi(`you have a personal training session${trainer === null ? "" : ` with ${trainer}`} ${about.when} at ${gym}. See you there.`);
+      return hi(`a reminder that you have a personal training session${trainer === null ? "" : ` with ${trainer}`} ${about.when} at ${gym}. See you there.`);
     }
     if (title === "") return null;
-    if (about.online) return hi(`you're booked for ${title} ${about.when} with ${gym}. It's an online class.`);
-    return hi(`you're booked for ${title} ${about.when} at ${gym}. See you there.`);
+    if (about.online) return hi(`a reminder that you're booked for ${title} ${about.when} with ${gym}. This class is online.`);
+    return hi(`a reminder that you're booked for ${title} ${about.when} at ${gym}. See you there.`);
   }
-  if (send.kind === "review") return hi(`thanks for coming to ${gym}. If you have a minute, we'd love a review.`);
+  if (send.kind === "review") return hi(`thank you for being a member of ${gym}. If you have a minute, a short review would mean a lot to us.`);
   if (send.kind === "payment_overdue") {
+    const settle = "Please get in touch with us so we can help you settle it.";
     const paying = send.payingFor;
-    if (paying === undefined || paying.names.length === 0) return hi(`your payment to ${gym} is overdue. Please get in touch so we can sort it out.`);
+    if (paying === undefined || paying.names.length === 0) return hi(`this is a reminder that your payment to ${gym} is overdue. ${settle}`);
     // "for Aarav Sharma", "for you and Aarav Sharma", "for Aarav Sharma and Diya Sharma".
-    const whom = andList([...(paying.self ? ["you"] : []), ...paying.names]);
+    const whom = andList([...(paying.self ? ["you"] : []), ...paying.names], named);
     const many = paying.names.length + (paying.self ? 1 : 0) > 1;
-    return hi(`${many ? "the payments" : "the payment"} to ${gym} for ${whom} ${many ? "are" : "is"} overdue. Please get in touch so we can sort it out.`);
+    return hi(`this is a reminder that ${many ? "the payments" : "the payment"} to ${gym} for ${whom} ${many ? "are" : "is"} overdue. ${settle}`);
   }
   if (send.kind === "trial_ending" || send.kind === "membership_ending") {
     const day = dayInWords(send.endsOn ?? null);
     if (day === null) return null;
-    if (send.kind === "trial_ending") return hi(`your trial at ${gym} ends on ${day}. If you'd like to keep coming, we'd be happy to help you choose a membership.`);
+    if (send.kind === "trial_ending") return hi(`your trial at ${gym} ends on ${day}. We hope you've enjoyed it. If you'd like to continue, we'll be glad to help you choose a membership.`);
     // A pack may run out of classes before its last day, so its day is the last it can be used.
-    if (send.what === "pack") return hi(`your class pack at ${gym} can be used until ${day}. Just let us know if you'd like another one.`);
+    if (send.what === "pack") return hi(`your class pack at ${gym} is valid until ${day}. If you'd like another pack, just let us know.`);
     // Somebody who asked to stop is told the day, and not asked to stay.
-    if (send.what === "stopping") return hi(`your membership at ${gym} ends on ${day}.`);
-    return hi(`your membership at ${gym} ends on ${day}. We'd love to keep you with us. Just let us know if you'd like to renew.`);
+    if (send.what === "stopping") return hi(`a reminder that your membership at ${gym} ends on ${day}. Thank you for being a member.`);
+    return hi(`your membership at ${gym} ends on ${day}. We'd be glad to have you stay. Let us know if you'd like to renew and we'll take care of the rest.`);
   }
   const visits = /^visits:([1-9][0-9]{0,5})$/.exec(send.occasion)?.[1];
   if (visits === undefined) return null;
-  return `You've reached ${Number(visits).toLocaleString("en")} visits at ${gym}${who}. Well done.`;
+  return (name === null ? "Congratulations!" : `Congratulations, ${name}!`) + ` You've now made ${Number(visits).toLocaleString("en")} visits to ${gym}. Well done.`;
 }
 
 /** A message as sent: the fixed words, then the gym's own line for that kind on a line of
  *  its own. Null where the words cannot be made: nothing is sent. */
 export function automaticMessage(send: GymMessageOccasion, gymName: string, displayName: string | null, ownLine: string | null): string | null {
-  const fixed = fixedWords(send, gymName.trim(), displayName);
-  if (fixed === null) return null;
   const line = (ownLine ?? "").trim();
-  return line === "" ? fixed : [fixed, line].join("\n");
+  const whole = (named: number): string | null => {
+    const fixed = fixedWords(send, gymName.trim(), displayName, named);
+    if (fixed === null) return null;
+    return line === "" ? fixed : [fixed, line].join("\n");
+  };
+  // An overdue notice for people somebody pays for names fewer of them where three long
+  // names would pass the length a message may have; every other message fits as it is.
+  for (let named = PAYING_FOR_NAMED; named > 1; named -= 1) {
+    const body = whole(named);
+    if (body === null || gymMessageLength(body) <= GYM_MESSAGE_BODY_MAX) return body;
+  }
+  return whole(1);
 }
 
-/** The four come-back lines a gym can send (Kd's, 2026-09-07), as the member reads them. */
+/** The four come-back lines a gym can send (Kd's, 2026-09-07; worded as spec Part 3 §16.10
+ *  has them since 28a), as the member reads them. */
 export const GYM_COME_BACK_LINES: Record<string, string> = {
-  miss_you: "We miss you — hope to see you soon.",
-  door_open: "The door's always open when you're ready.",
-  start_again: "Starting again is easier than you think.",
-  checking_in: "Just checking in — how's it going?",
+  miss_you: "We miss you. Hope to see you soon.",
+  door_open: "The door is always open whenever you're ready.",
+  start_again: "It's never too late to start again. We're here to help.",
+  checking_in: "Just checking in. How are you doing?",
 };
 
 // ── THE INBOX, AS A MEMBER READS IT ──
