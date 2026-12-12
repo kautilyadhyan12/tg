@@ -43,8 +43,9 @@ export function isPaymentHost(host: string): boolean {
 
 /** PayPal's own pages that take a payment for whoever made them, on paypal.com, a country's part of it or not: a payment
  *  link and its QR code (`/ncp/payment/F3YMU2ZGT49XX`, PayPal's help, read 2026-12-12), a PayPal.Me page, a donate button,
- *  an old payment button and an invoice. Its other pages only name PayPal. */
-const PAYPAL_PAYS = /^\/(?:[a-z]{2}\/)?(?:ncp\/payment|paypalme|donate|cgi-bin\/webscr|invoice\/p)(?:[/?#]|$)/i;
+ *  an old payment button, an invoice, and a QR code's own page (\`/qrcodes/…\`: what PayPal's app puts in its QR is unverified,
+ *  and a page of PayPal's QR codes is one to pay at). Its other pages only name PayPal. */
+const PAYPAL_PAYS = /^\/(?:[a-z]{2}\/)?(?:ncp\/payment|paypalme|donate|cgi-bin\/webscr|invoice\/p|qrcodes)(?:[/?#]|$)/i;
 
 /** Whether an address takes a payment: a payment link's host, or one of PayPal's paying pages. */
 export function isPaymentAddress(host: string, rest: string): boolean {
@@ -179,8 +180,8 @@ function accountIn(text: string): PaymentDetail | null {
 
 // ── A BANK'S OWN NUMBERS: A CANADIAN CHEQUE'S TRANSIT AND INSTITUTION, A US ROUTING NUMBER, A SWIFT CODE ──
 /** "Transit 12345", "Institution # 004", "ABA 021000021": the word, then only a sign, then the number. "An institution since
- *  1999" has a word between, and is kept. */
-const BANK_CODE = /(?<![A-Za-z])(transit|institution|inst\.|aba|rtn)\s*(?:no\.?|number|num|#|code)?\s*[:#.-]?\s*([0-9]{3,9})(?![0-9])/gi;
+ *  1999" has a word between, and "Right by transit. 12000 square feet" a sentence's end: both are kept. */
+const BANK_CODE = /(?<![A-Za-z])(transit|institution|inst\.|aba|rtn)\s*(?:no\.?|number|num|#|code)?\s*[:#-]?\s*([0-9]{3,9})(?![0-9])/gi;
 
 /** A routing number's own check: 3, 7 and 1 times its digits in turn make a whole ten (the ABA's form). */
 function abaValid(digits: string): boolean {
@@ -201,14 +202,15 @@ function bankCodeIn(text: string): PaymentDetail | null {
 }
 
 /** "SWIFT: CHASUS33", "SWIFT/BIC CHASUS33XXX": a bank's four letters, its country's two, two of its place, three of a branch
- *  or none, in capitals as a code is written (ISO 9362), after a sign or "code", or with a digit in it. In small letters it is
- *  a word ("swift recovery"), and "SWIFT RECOVERY ROOM" in a heading has neither: both are kept. */
+ *  or none, in capitals as a code is written (ISO 9362). A code of letters alone is one only where "code" or "BIC" says so,
+ *  or with its branch's three (eleven in all): in small letters it is a word ("swift recovery"), and a studio named Swift
+ *  writes "SWIFT RECOVERY ROOM", "SWIFT - BOOTCAMP" and "SWIFT: STRENGTH": all are kept. */
 const SWIFT = /(?<![A-Za-z])(?:swift|bic)(\s*\/\s*bic)?(\s*code)?\s*([:#-])?\s*([A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?)(?![A-Za-z0-9])/gi;
 
 function swiftIn(text: string): PaymentDetail | null {
   for (const found of text.matchAll(SWIFT)) {
     const code = found[4] ?? "";
-    const marked = found[1] !== undefined || found[2] !== undefined || found[3] !== undefined || /[0-9]/.test(code);
+    const marked = found[1] !== undefined || found[2] !== undefined || /[0-9]/.test(code) || code.length === 11;
     if (code === code.toUpperCase() && /^[A-Z]{6}/.test(code) && marked) return { kind: "swift", text: code };
   }
   return null;
@@ -221,10 +223,11 @@ function swiftIn(text: string): PaymentDetail | null {
  *  between but signs and the words people write there ("Zelle: (555) 123-4567", "Send Interac e-Transfer to
  *  payments@ironfit.ca"), or after it with only a sign, "via" or "by" ("payments@ironfit.ca (e-Transfer)"). "We accept Zelle"
  *  names no address, "We take Zelle, so call us on (555) 123-4567" has "call" between, and "Call (555) 123-4567 or pay by
- *  e-Transfer" has "or pay": all are kept, as is the business's own email elsewhere. */
+ *  e-Transfer" has "or pay", and "Zelle, email us at info@ironfit.com" a new clause about writing to the business: all are kept,
+ *  as is the business's own email elsewhere. */
 const APP = String.raw`(zelle|venmo|cash\s?app|paypal|interac(?:\s+e-?\s?transfers?)?|e-?\s?transfers?|etransfers?)`;
-const NEAR = String.raw`(?:[\s:;,()\[\]=>\u2013\u2014-]|(?<![A-Za-z])(?:to|at|is|via|using|with|on|send|sent|pay|payments?|transfers?|e-?transfers?|our|us|me|the|account|id|username|user|handle|email|e-mail|address|number|phone|mobile|cell|can|be|please|accepted|by|name|tag|cashtag)(?![A-Za-z])){0,16}`;
-const NEAR_BEFORE = String.raw`(?:[\s:;,()\[\]=>\u2013\u2014-]|(?<![A-Za-z])(?:via|by|through|using|for)(?![A-Za-z])){0,8}`;
+const NEAR = String.raw`(?:[\s:;)\[\]=>]|\((?![0-9])|[,-](?!\s*(?:email|e-mail|call|phone|text|contact|mobile|cell|whatsapp|message|questions)(?![A-Za-z]))|(?<![A-Za-z])(?:to|at|is|via|using|with|on|send|sent|pay|payments?|transfers?|e-?transfers?|our|us|me|the|account|id|username|user|handle|email|e-mail|address|number|phone|mobile|cell|can|be|please|accepted|by|name|tag|cashtag)(?![A-Za-z])){0,16}`;
+const NEAR_BEFORE = String.raw`(?:[\s:;,()\[\]=>-]|(?<![A-Za-z])(?:via|by|through|using)(?![A-Za-z])){0,8}`;
 const ADDRESS_OF_APP = String.raw`((?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}|(?<![0-9])(?:\+?1[\s.-]?)?\(?[2-9][0-9]{2}\)?[\s.-]?[0-9]{3}[\s.-]?[0-9]{4}(?![0-9])|(?<![A-Za-z0-9])@[A-Za-z0-9_-]{5,30}(?![A-Za-z0-9_-])|(?<![A-Za-z0-9])\$(?=[A-Za-z0-9_]{0,19}[A-Za-z])[A-Za-z0-9_]{1,20}(?![A-Za-z0-9_]))`;
 const APP_THEN_ADDRESS = new RegExp(`(?<![A-Za-z])${APP}(?![A-Za-z])${NEAR}${ADDRESS_OF_APP}`, "gi");
 const ADDRESS_THEN_APP = new RegExp(`${ADDRESS_OF_APP}${NEAR_BEFORE}(?<![A-Za-z])${APP}(?![A-Za-z])`, "gi");
@@ -285,12 +288,16 @@ function digitOf(d: string): string {
 }
 
 /** The words as a visitor reads them, to look for a payment detail in; what was typed is kept as typed. Compatibility forms
- *  folded and accents taken off (a full-width ＠ is @, bold maths letters are letters, ó is o, typed whole or as o and its
+ *  folded and accents taken off, ® and ™ dropped and every dash a hyphen (a full-width ＠ is @, bold maths letters are letters, ó is o, typed whole or as o and its
  *  accent), what is never drawn taken out (a zero-width space, a soft hyphen, a direction mark), every space a space, any
  *  script's digits 0 to 9, and Cyrillic and Greek letters drawn as Latin ones read as Latin (round one of Q6, H3: one
  *  invisible character got a UPI ID past the check). */
 export function readableForPayment(typed: string): string {
   return typed
+    // A name's marks ("Zelle®", "Interac® e-Transfer®", "e-Transfer™"; NFKD would make ™ the letters TM) go, and every
+    // hyphen and dash is "-" (round one's re-check, H4: the services' own spellings got an address past the check).
+    .replace(/[\u00AE\u2120\u2122]/gu, "")
+    .replace(/[\u2010-\u2015\u2212]/gu, "-")
     .normalize("NFKD")
     .replace(/[\p{Cf}\p{Mn}\p{Me}]/gu, "")
     .replace(/\p{Zs}/gu, " ")

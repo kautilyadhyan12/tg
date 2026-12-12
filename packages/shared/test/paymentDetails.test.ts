@@ -98,6 +98,15 @@ const REFUSED: [string, string, string][] = [
   ["a SWIFT code", "Wire: SWIFT CHASUS33", "swift"],
   ["a SWIFT/BIC code with a branch", "SWIFT/BIC: BOFAUS3NXXX", "swift"],
   ["a SWIFT code, no digit, after a colon", "SWIFT code: HDFCINBB", "swift"],
+  ["a SWIFT code with its branch, letters alone", "SWIFT HDFCINBBXXX", "swift"],
+  // The services' own spellings, as a bank's or Interac's page writes them (round one's re-check, H4).
+  ["Zelle® then an email", "Zelle® payments@ironfit.com", "app"],
+  ["Zelle® to a phone number", "Zelle® to (555) 123-4567", "app"],
+  ["Interac® e-Transfer®", "Send Interac® e-Transfer® to payments@ironfit.ca", "app"],
+  ["a non-breaking hyphen in e-Transfer", "Interac e\u2011Transfer: payments@ironfit.ca", "app"],
+  ["e-Transfer™", "e-Transfer™ payments@ironfit.ca", "app"],
+  ["an en dash before the address", "Zelle \u2013 payments@ironfit.com", "app"],
+  ["a page of PayPal's QR codes", "https://www.paypal.com/qrcodes/p2pqrc/ABCDEF123", "link"],
 ];
 
 /** Kept: real gyms' own websites' words, copied 2026-12-12, and what a business writes about how it is paid. */
@@ -153,6 +162,13 @@ const KEPT: [string, string][] = [
   ["SWIFT in a heading", "SWIFT RECOVERY ROOM"],
   ["Interac at the desk", "Interac and debit accepted at the front desk."],
   ["PayPal's home page", "We take PayPal (www.paypal.com/us/home)."],
+  // A new clause about writing or calling the business (round one's re-check, L4 and L5).
+  ["the apps, then the email for questions", "We accept Zelle, Venmo and PayPal, email us at info@ironfit.com with questions"],
+  ["an app, then the phone for details", "We accept Zelle - phone (555) 123-4567 for details"],
+  ["the phone for questions about the apps", "Call (555) 123-4567 for PayPal or Venmo questions"],
+  ["a studio named Swift: a class", "SWIFT - BOOTCAMP every Saturday"],
+  ["a studio named Swift: a heading", "SWIFT: STRENGTH CLASSES"],
+  ["transit, then a sentence", "Right by transit. 12000 square feet of training space."],
 ];
 
 describe("payment details on a business's website", () => {
@@ -168,6 +184,11 @@ describe("payment details on a business's website", () => {
   it("finds one in the second of several boxes", () => {
     expect(paymentDetailInAny(["Iron Fit", "Pay to ironfit@ybl"])?.kind).toBe("upi");
     expect(paymentDetailInAny(["Iron Fit", "Open 24 hours"])).toBeNull();
+  });
+
+  it("quotes a phone number whole, its bracket and all", () => {
+    expect(paymentDetailIn("Zelle: (555) 123-4567")?.text).toBe("(555) 123-4567");
+    expect(paymentDetailIn("Zelle® to (555) 123-4567")?.text).toBe("(555) 123-4567");
   });
 
   it("quotes what it found, and says why, in the box's own words", () => {
