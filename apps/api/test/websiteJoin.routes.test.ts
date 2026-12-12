@@ -550,15 +550,18 @@ d("Pay online when joining from the website: given once, on the right record, on
     clock = new Date(clock.getTime() + 3 * 3600_000);
     expect((await status(gym, avaOpen.payment.id)).payment).toMatchObject({ state: "paid", invited: true });
 
-    // Ben pays one second before his page's 15 minutes end; the server closes the page after them and finds the money.
+    // Ben pays in the last second: after the server last looked, just as it closes his page once its 15 minutes are over.
     clock = new Date();
     const ben = { name: "Ben Ross", email: visitor() };
     const benOpen = parsed(await pay(gym, await quote(gym, pack, ben.name), { ...ben, code: await askCode(gym, ben.email) }));
-    const opened = clock.getTime();
-    clock = new Date(opened + 15 * 60_000 - 1000);
-    expect(square.payLink(linkOf(benOpen.payment.id)?.id ?? "")).toBe(true);
-    clock = new Date(opened + 16 * 60_000);
+    const benLink = linkOf(benOpen.payment.id)?.id ?? "";
+    let paidLate = false;
+    square.linkState.beforeLinkDelete = () => {
+      paidLate = square.payLink(benLink);
+    };
+    clock = new Date(clock.getTime() + 16 * 60_000);
     await work();
+    expect(paidLate).toBe(true);
     expect((await status(gym, benOpen.payment.id)).payment.state).toBe("paid");
     const benRecords = await recordsWith(gym.id, ben.email);
     expect(benRecords.map((r) => r.full_name)).toEqual(["Ben Ross"]);
