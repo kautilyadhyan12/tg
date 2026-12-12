@@ -1,5 +1,5 @@
 // The Smith machine squat's and hip thrust's proof (ROADMAP 54f; spec Part 2 §12.5), a few minutes on the laptop, so it
-// runs with the other proof files (vitest.config.ts `PROOF_FILES`, GitHub's "overhead-press" part).
+// runs with the other proof files (vitest.config.ts `PROOF_FILES`, GitHub's "references-squats" part).
 //   - Each exercise's reference video, the clip members are shown and so where they stand the phone (Kd, 2026-12-03:
 //     "make sure things from these direction is proper accurate"), under every replay that must hold, from a phone on the
 //     floor and on the phone's own reading: every rep counted by eye, nothing marked, nothing said.

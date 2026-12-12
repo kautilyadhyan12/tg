@@ -62,6 +62,10 @@ export interface Replay {
    *  the videos as filmed and as each such replay (movementCheck.ts `fit`), so a rule leaves room for what a phone
    *  adds. A passer-by hides the person and sets nothing. */
   readonly fits: boolean;
+  /** It is placed by the reps the movement counted on the video as it is (`edit`'s `reps`). Every other replay makes the
+   *  very same pictures whatever was counted, so that one reading of them serves every movement (movementCheck.ts
+   *  `replayTables`; replays.test.ts holds each to it). */
+  readonly byReps?: true;
 }
 
 /** A small deterministic stream of numbers in 0..1 (mulberry32). */
@@ -873,8 +877,8 @@ export const REPLAYS: readonly Replay[] = [
   { name: "uneven", words: "each picture 1 to 4 camera pictures after the last, as the phone's live mode drops them", hold: true, edit: uneven(4), fits: true },
   { name: "shaky", words: "every point shaken 1 cm afresh in every picture", hold: true, edit: shaken(0.01), fits: true },
   { name: "chip's gap", words: "every point moved by the gap the phone's chosen set-up reads from the laptop", hold: true, edit: chipsGap("pose_landmarker_full.cpu.t4"), fits: true },
-  { name: "passer-by", words: "somebody walks past in front between reps (with no pause between them, the rep they cover is not seen)", hold: true, edit: passerBy(betweenReps), hides: 1, fits: false },
-  { name: "passer-by at the bottom", words: "somebody walks past in front at the bottom of a rep: that rep is not seen", hold: true, edit: passerBy(atBottom), hides: 1, fits: false },
+  { name: "passer-by", words: "somebody walks past in front between reps (with no pause between them, the rep they cover is not seen)", hold: true, edit: passerBy(betweenReps), hides: 1, fits: false, byReps: true },
+  { name: "passer-by at the bottom", words: "somebody walks past in front at the bottom of a rep: that rep is not seen", hold: true, edit: passerBy(atBottom), hides: 1, fits: false, byReps: true },
   { name: "faster", words: "the same reps done in three quarters of the time", hold: true, edit: tempo(0.75), pace: 0.75, fits: false },
   { name: "slower", words: "the same reps done 1.5 times as slowly", hold: true, edit: tempo(1.5), pace: 1.5, fits: false },
   { name: "twice as slow", words: "the same reps done twice as slowly", hold: true, edit: tempo(2), pace: 2, fits: false },

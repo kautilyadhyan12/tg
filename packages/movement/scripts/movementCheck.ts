@@ -439,20 +439,40 @@ const sharedWith = (also: Also | null, rule: MovementRule): boolean =>
 type Readings = RepResult["readings"];
 const otherReps = new WeakMap<Movement, Map<string, readonly Readings[]>>();
 function otherRepsOf(movement: Movement, all: readonly ProofVideo[]): readonly Readings[] {
+  return otherRepsOfEach([movement], all)[0] ?? [];
+}
+
+/** `otherRepsOf` for several movements at once (54x): each video's body is read once and every movement given reads its
+ *  reps off that one reading, where one movement after another read every video again for itself. Given one movement it is
+ *  `otherRepsOf` as it always was; replayTables.test.ts holds the two the same. */
+export function otherRepsOfEach(movements: readonly Movement[], all: readonly ProofVideo[]): readonly (readonly Readings[])[] {
   // Kept by the movement and by which videos were given (each read of the proof list is a new list of the same videos).
-  const byList = otherReps.get(movement) ?? new Map<string, readonly Readings[]>();
-  otherReps.set(movement, byList);
   const key = all.map((v) => v.video.label).join("|");
-  const known = byList.get(key);
-  if (known !== undefined) return known;
-  const measuring = measuringMovement(movement);
-  const made = asRead(all, movement)
-    .filter((v) => isOther(v.entry, movement.name) && v.entry.open === undefined)
-    // Played from a copy of its pictures, so that the runs kept by the video (`withLeadIn`, `runOf`) are not kept for every
-    // other video at once, and only each rep's readings are kept: the plate lunge's proof ran out of memory otherwise.
-    .flatMap((v) => runMovement(measuring, { ...v.video, frames: [...v.video.frames] }).reps.flatMap((r) => (r.verdict === "unseen" ? [] : [r.readings])));
-  byList.set(key, made);
-  return made;
+  const kept = (m: Movement): Map<string, readonly Readings[]> => {
+    const byList = otherReps.get(m) ?? new Map<string, readonly Readings[]>();
+    otherReps.set(m, byList);
+    return byList;
+  };
+  const wanting = movements.filter((m, k) => kept(m).get(key) === undefined && movements.indexOf(m) === k);
+  if (wanting.length > 0) {
+    const measuring = wanting.map(measuringMovement);
+    const made = wanting.map((): Readings[] => []);
+    for (const v of all) {
+      // Played from a copy of its pictures, so that the runs kept by the video (`withLeadIn`, `runOf`) are not kept for every
+      // other video at once, and only each rep's readings are kept: the plate lunge's proof ran out of memory otherwise.
+      // One copy for every movement here: its body is read once.
+      const frames = [...v.video.frames];
+      wanting.forEach((m, k) => {
+        const entry = forMovement(v.entry, m.name);
+        const own = made[k];
+        const read = measuring[k];
+        if (own === undefined || read === undefined || !isOther(entry, m.name) || entry.open !== undefined) return;
+        for (const r of runMovement(read, { ...v.video, frames }).reps) if (r.verdict !== "unseen") own.push(r.readings);
+      });
+    }
+    wanting.forEach((m, k) => kept(m).set(key, made[k] ?? []));
+  }
+  return movements.map((m) => kept(m).get(key) ?? []);
 }
 
 /** Whether a reading passes a rule's line. */
@@ -663,7 +683,11 @@ export function countedTimes(movement: Movement, video: Video): { start: number;
 /** One video under one replay; `leftOutOf`, for a video that sets numbers, the movement with its person left out. */
 /** `exercise`: its mistakes judged too, and a rep refused for one told its words (the squat's "Keep your chest up."). */
 export function replayed(movement: Movement, v: ProofVideo, replay: Replay, leftOutOf: Movement | null = null, exercise: ExerciseCamera | null = null): ReplayRow {
-  const frames = replay.edit(v.video.frames, seedOf(v.video.label, replay.name), countedTimes(movement, v.video));
+  return rowOf(movement, v, replay, replay.edit(v.video.frames, seedOf(v.video.label, replay.name), countedTimes(movement, v.video)), leftOutOf, exercise);
+}
+
+/** The row of one video under one replay, from the replay's pictures already made (`frames`). */
+function rowOf(movement: Movement, v: ProofVideo, replay: Replay, frames: readonly MovementFrame[], leftOutOf: Movement | null, exercise: ExerciseCamera | null): ReplayRow {
   const edited = { ...v.video, frames };
   const run = runMovement(movement, edited, exercise);
   const mine = v.entry.movement === movement.name;
@@ -684,24 +708,106 @@ export function replayed(movement: Movement, v: ProofVideo, replay: Replay, left
 /** Every judged video (a count by eye, no open case) under every replay given; each of the movement's videos whose person
  *  sets numbers also with that person left out of them, so a replay is never judged only by numbers set from the replay
  *  itself. */
-export function replayTable(movement: Movement, videos: readonly ProofVideo[] = proofVideos(), replays: readonly Replay[] = REPLAYS, exercise: ExerciseCamera | null = null): ReplayRow[] {
-  const judged = asRead(videos, movement).filter((v) => v.entry.reps !== null && v.entry.open === undefined);
-  const every = proofVideos();
-  const setting = every.filter((v) => v.entry.movement === movement.name && v.video.sets);
-  const also = alsoOf(movement, every);
-  const folds = new Map<string, Movement>();
-  const foldOf = (person: string): Movement => {
-    const known = folds.get(person);
-    if (known !== undefined) return known;
-    const m = withNumbers(movement, fit(movement, setting.filter((v) => v.entry.person !== person), also, every));
-    folds.set(person, m);
-    return m;
+export function replayTable(movement: Movement, videos: readonly ProofVideo[] = proofList(), replays: readonly Replay[] = REPLAYS, exercise: ExerciseCamera | null = null): ReplayRow[] {
+  return replayTables([{ movement, exercise }], videos, replays)[0] ?? [];
+}
+
+/** One movement's table among several worked out together (`replayTables`). */
+export interface TableOf {
+  readonly movement: Movement;
+  readonly exercise?: ExerciseCamera | null;
+  /** Its own replays, of those given; every one of them where left out. */
+  readonly replays?: readonly Replay[];
+  /** The videos it is played on, of those given; every one of them where left out. */
+  readonly on?: (v: ProofVideo) => boolean;
+}
+
+/** The proof list read once a run (54x): every table's numbers are set from it. Read afresh it is 14 s and 0.9 GB of the
+ *  run's memory each time (measured 2026-12-12), which every `replayTable` call paid. */
+let whole: readonly ProofVideo[] | null = null;
+export function proofList(): readonly ProofVideo[] {
+  whole ??= proofVideos();
+  return whole;
+}
+
+/** The replay tables of several movements at once (54x), each exactly `replayTable`'s (the same rows in the same order):
+ *  video by video, each replay's pictures are made once and their body read once, and every movement counts on that one
+ *  reading. Reading the body is 95 in 100 of a row's time and is the same whatever the movement (measured 2026-12-12), so a
+ *  table worked out alone reads every video again for itself. Only a replay placed by the counted reps (`Replay.byReps`)
+ *  is made again, for each different set of reps the movements counted; where none counted, once. */
+export function replayTables(tables: readonly TableOf[], videos: readonly ProofVideo[] = proofList(), replays: readonly Replay[] = REPLAYS): ReplayRow[][] {
+  // A table's own replays are some of those given, in their order: one not given would never be played, and its rows
+  // would be missing with nothing said.
+  for (const t of tables) {
+    const own = t.replays;
+    if (own !== undefined && (own.some((r) => !replays.includes(r)) || own.some((r, k) => k > 0 && replays.indexOf(r) < replays.indexOf(own[k - 1] ?? r)))) {
+      throw new Error(`replayTables: the replays of ${t.movement.name}'s table (${own.map((r) => r.name).join(", ")}) are not some of the replays given, in their order`);
+    }
+  }
+  const every = proofList();
+  const judgedBy = (t: TableOf, v: ProofVideo): ProofVideo | null => {
+    if (t.on !== undefined && !t.on(v)) return null;
+    const entry = forMovement(v.entry, t.movement.name);
+    return entry.reps !== null && entry.open === undefined ? { entry, video: v.video } : null;
   };
   // A video whose person sets the numbers is run with that person's fold, whether or not this video sets any itself (the
   // engine's bug hunt, 2026-11-29, C3: the floor man's first set, floor_phone_test 0-12, was judged under the replays only
   // by numbers his seven other sets had helped to make).
-  const setsNumbers = (v: ProofVideo): boolean => v.entry.movement === movement.name && setting.some((s) => s.entry.person === v.entry.person);
-  return replays.flatMap((replay) => judged.map((v) => replayed(movement, v, replay, setsNumbers(v) ? foldOf(v.entry.person) : null, exercise)));
+  const sets = tables.map((t) => {
+    const setting = every.filter((v) => v.entry.movement === t.movement.name && v.video.sets);
+    const people = new Set(setting.map((v) => v.entry.person));
+    const left = [...new Set(videos.flatMap((v) => (judgedBy(t, v) !== null && v.entry.movement === t.movement.name && people.has(v.entry.person) ? [v.entry.person] : [])))];
+    return { setting, left, also: left.length > 0 ? alsoOf(t.movement, every) : null };
+  });
+  // The numbers with each such person left out, set before any row. The other movements' reps they are kept clear of are
+  // read for all of these movements off one reading of each video. What a movement's numbers were set from (each of its
+  // videos as every replay that sets numbers, read: 5 MB each, measured) is let go once they are set, but the people another
+  // movement here shares (`alsoFrom`), kept until the last of them is: several movements' at once ran past a run's 4 GB.
+  otherRepsOfEach(
+    tables.flatMap((t, k) => ((sets[k]?.left.length ?? 0) > 0 ? [t.movement] : [])),
+    every,
+  );
+  const had = new Set(every.flatMap((v) => (replayedOnce.has(v.video.frames) ? [v.video.frames] : [])));
+  const letGo = (list: readonly ProofVideo[]): void => {
+    for (const v of list) if (!had.has(v.video.frames)) replayedOnce.delete(v.video.frames);
+  };
+  const shared = new Set(sets.flatMap((s) => (s.also === null ? [] : [s.also.movement.name])));
+  const folds = tables.map((t, k) => {
+    const mine = sets[k];
+    if (mine === undefined) return new Map<string, Movement>();
+    const made = new Map(mine.left.map((person) => [person, withNumbers(t.movement, fit(t.movement, mine.setting.filter((v) => v.entry.person !== person), mine.also, every))]));
+    if (!shared.has(t.movement.name)) letGo(mine.setting);
+    return made;
+  });
+  for (const s of sets) letGo([...s.setting, ...(s.also?.videos ?? [])]);
+  const none: readonly { start: number; end: number }[] = [];
+  const rows = tables.map(() => replays.map((): ReplayRow[] => []));
+  for (const v of videos) {
+    const wanting = tables.flatMap((t, k) => {
+      const read = judgedBy(t, v);
+      return read === null ? [] : [{ t, k, read }];
+    });
+    if (wanting.length === 0) continue;
+    const counted = new Map<number, readonly { start: number; end: number }[]>();
+    const countedBy = (k: number, movement: Movement): readonly { start: number; end: number }[] => {
+      const known = counted.get(k) ?? countedTimes(movement, v.video);
+      counted.set(k, known);
+      return known;
+    };
+    replays.forEach((replay, at) => {
+      const made = new Map<string, readonly MovementFrame[]>();
+      for (const { t, k, read } of wanting) {
+        if (t.replays !== undefined && !t.replays.includes(replay)) continue;
+        const reps = replay.byReps === true ? countedBy(k, t.movement) : none;
+        const key = replay.byReps === true ? JSON.stringify(reps) : "";
+        const frames = made.get(key) ?? replay.edit(v.video.frames, seedOf(v.video.label, replay.name), reps);
+        made.set(key, frames);
+        const fold = read.entry.movement === t.movement.name ? (folds[k]?.get(read.entry.person) ?? null) : null;
+        rows[k]?.[at]?.push(rowOf(t.movement, read, replay, frames, fold, t.exercise ?? null));
+      }
+    });
+  }
+  return rows.map((byReplay) => byReplay.flat());
 }
 
 export const holds = (r: ReplayRow): boolean =>

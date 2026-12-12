@@ -72,7 +72,7 @@ describe("what reaches the hip thrust's depth and its hips' opening, but is no h
   const REFERENCE_BENCH = 57.6; // Kd's Smith machine reference, from the front (hip_thrust_smith_1)
   const KNEE_RAISE_SHOULDERS = 0.288; // a knee raise on bars (knee_raise_bars)
   // 54m-i: a cable preacher curl seen close, its legs out of the picture, moves its shoulders less than the line and is held
-  // apart by the bench line alone, by far: 21.1 as filmed (41.0 under every held replay, movementFloorWorkReplaysHipThrust).
+  // apart by the bench line alone, by far: 21.1 as filmed (41.0 under every held replay, helpers/floorWorkReplays.ts).
   const CABLE_CURL = "preacher_curl_cable_1 1.1-7 s";
   const CABLE_CURL_SHOULDERS = 0.189;
   const CABLE_CURL_BENCH = 21.1;

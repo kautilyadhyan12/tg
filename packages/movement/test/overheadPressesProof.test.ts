@@ -1,5 +1,5 @@
 // The overhead presses' proof (ROADMAP 54k-ii; spec Part 2 §12.5), a few minutes on the laptop, so it runs with the other
-// proof files (vitest.config.ts `PROOF_FILES`, GitHub's "overhead-press" part).
+// proof files (vitest.config.ts `PROOF_FILES`, GitHub's "references-presses" part).
 //   - Where each exercise's phone stands (54k-ii's plan, Kd's "a" of 2026-12-08): the video its clip is made from. The
 //     barbell's, Barbell Overhead Press.mp4; the kettlebell's, Kettlebell Overhead Press.mp4; the dumbbell's, both of its
 //     clips' sources (Dumbbell Shoulder Press standing1, played from 2.2 s where she first stands, and Dumbbell Strict Shoulder Press1's side-on take).
