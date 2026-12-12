@@ -1,0 +1,83 @@
+{
+  "format": 1,
+  "id": "decline_barbell_bench_press",
+  "version": 1,
+  "movement": "bench-press",
+  "research": "Kd's research file, \"Decline Barbell Bench Press\" (his folder, Straight barbell/Decline Barbell Bench Press (with a suitable rack)), its ten common mistakes; its clip is made from the top half of Decline Barbell Bench Press (with a suitable rack)3.mp4, filmed from the head of the bench and above (54n-i).",
+  "cue": {
+    "words": "Ankles hooked under the pads. Lower the bar to your lower chest, then press it back up.",
+    "source": "Research file, \"Decline Barbell Bench Press\", correct technique: sit, hook your ankles under the pads, then lie back; lower for about 2 seconds to touch the lower chest; press the bar up and slightly back in a gentle arc."
+  },
+  "mistakes": [
+    {
+      "id": "flared_elbows",
+      "name": "Flared elbows",
+      "source": "Research file, \"Decline Barbell Bench Press\": \"Elbows flared to 90°: Stresses the shoulder joint and rotator cuff.\"",
+      "camera": "not checked",
+      "why": "The elbows' angle from the body is not checked: on Kd's one video that shows elbows flared to 90 (a dumbbell press from the head of the bench, \"Elbows Flared at 90 °\") the camera reads the upper arm against the trunk at 56.9 to 58.1 degrees at each bottom, and 52.1 to 58.9 on the same man's tucked presses, in 3D only: no line parts them, and the elbows' width is not a body measure."
+    },
+    {
+      "id": "bar_bounces",
+      "name": "Bouncing the bar off the chest",
+      "source": "Research file, \"Decline Barbell Bench Press\": \"Bouncing the bar off the chest: Loses control and risks sternum/rib injury.\"",
+      "camera": "not checked",
+      "why": "The turn at the bottom is not timed: no video in Kd's folders shows a bounce to set a line from."
+    },
+    {
+      "id": "bench_steep",
+      "name": "Bench set too steep",
+      "source": "Research file, \"Decline Barbell Bench Press\": \"Bench set too steep (>30°): Blood rushes to the head, shoulders strain, and the range of motion shortens.\"",
+      "camera": "not checked",
+      "why": "The bench's slope is the trunk's lean while lying on it, but Kd's videos are not filmed level (his decline presses read the trunk 110 to 154 degrees from upright, the picture's down not the room's): no line can be set from them."
+    },
+    {
+      "id": "no_spotter",
+      "name": "No spotter or safety arms",
+      "source": "Research file, \"Decline Barbell Bench Press\": \"No spotter or safeties: Very difficult to escape a failed rep.\"",
+      "camera": "cannot see",
+      "why": "A spotter or the rack's safety arms are not the lifter's body: the camera follows the lifter alone."
+    },
+    {
+      "id": "thumbless_grip",
+      "name": "Thumbless grip",
+      "source": "Research file, \"Decline Barbell Bench Press\": \"Thumbless grip: The bar can roll out of your hands.\"",
+      "camera": "cannot see",
+      "why": "The thumbs are not read: the hand points are not used for form."
+    },
+    {
+      "id": "bent_wrists",
+      "name": "Bent wrists",
+      "source": "Research file, \"Decline Barbell Bench Press\": \"Wrists bent backward: Wrist pain and weaker force transfer.\"",
+      "camera": "cannot see",
+      "why": "The hand points are not used for form: the model's hand points move as much as a wrist bends."
+    },
+    {
+      "id": "uneven",
+      "name": "Uneven pressing",
+      "source": "Research file, \"Decline Barbell Bench Press\": \"Uneven bar/uneven lockout: One side takes more load, which stresses the shoulders.\"",
+      "camera": "not checked",
+      "why": "Left against right is not checked: no video in Kd's folders shows one arm pressing ahead of the other to set a line from."
+    },
+    {
+      "id": "head_lifts_breath",
+      "name": "Lifting the head or holding the breath",
+      "source": "Research file, \"Decline Barbell Bench Press\": \"Lifting your head or holding your breath too long: Raises pressure in the head and neck.\"",
+      "camera": "cannot see",
+      "why": "No measure reads the head, and breathing is not a body point."
+    },
+    {
+      "id": "shoulders_roll",
+      "name": "Rolling the shoulders forward",
+      "source": "Research file, \"Decline Barbell Bench Press\": \"Shoulders rolled forward: Puts the shoulder joint in a vulnerable position.\"",
+      "camera": "cannot see",
+      "why": "The shoulder blades are not body points: the camera reads where the shoulders are, not whether the blades are pinched."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file, \"Decline Barbell Bench Press\": \"Ego-lifting: Form breaks down quickly on a decline.\"",
+      "camera": "cannot see",
+      "why": "The weight is not a body point: a weight too heavy shows as the other mistakes, each marked on its own."
+    }
+  ]
+}

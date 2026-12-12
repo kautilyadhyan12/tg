@@ -1,0 +1,152 @@
+{
+  "format": 1,
+  "name": "bench-press",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, at the head or the foot of the bench, side-on or half turned, the arms and the weight in the picture.",
+  "drive": {
+    "measure": "upper arms lean",
+    "toward": "lower",
+    "read": "either"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atLeast": 120,
+      "from": "The arms raised: the upper arms within 60 degrees of pointing straight up, lying flat, on an incline or on a decline (not fitted)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "both elbows"
+        ]
+      },
+      "atLeast": 130,
+      "seen": "when-seen",
+      "from": "The arms nearly straight: the elbows within 50 degrees of straight where read (not fitted)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atLeast": 17,
+      "seen": "when-seen",
+      "from": "Lying back: the trunk at least 17 degrees from upright where read, the line of the movement's own \"lying back\" (not fitted)."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 32,
+      "seen": "always",
+      "short": "Go lower to count.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from 7 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 229 reps: a quarter of the way back towards standing from the shallowest rep (43.88; standing 0)."
+    },
+    {
+      "name": "elbows bend",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "both elbows"
+        ]
+      },
+      "atMost": 140,
+      "seen": "when-seen",
+      "standard": {
+        "at": 140,
+        "room": "none",
+        "source": "Not fitted: at the bottom of a press the elbows bend to about 90 degrees (the research files: forearms vertical), and where the picture refuses them the 3D points read them up to 30 more open (Kd's close-grip flat bench rep, 124.5); a chest fly or a pullover keeps the arms almost straight. Fitted it was 121, refusing that rep, and 103 with the bald decline presser left out."
+      },
+      "from": "Set by movement-check from its standard, 140 (its source beside it), used as it is. The people's furthest rep reads 106.07."
+    },
+    {
+      "name": "forearms upright",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "left forearm lean",
+          "right forearm lean"
+        ],
+        "less": [
+          "left upper arm lean",
+          "right upper arm lean"
+        ]
+      },
+      "atLeast": 30,
+      "seen": "when-seen",
+      "from": "Set by movement-check from 7 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 229 reps: half way to the nearest rep of another movement, as filmed, that only this rule keeps out (13.98: movementCheck.ts `keptOut`), nearer than the usual room (45.07; standing 13.34)."
+    },
+    {
+      "name": "lying back",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atLeast": 17,
+      "seen": "when-seen",
+      "standard": {
+        "at": 17,
+        "room": "none",
+        "source": "Not fitted: half way between the most a standing press leans back at its bottom, 6.7 degrees (a dumbbell shoulder press), and the least a bench press reads, 27.4 (Kd's incline bench press, whose picture's down is not the room's; an incline bench of 30 to 45 degrees lies the trunk 45 to 60 from upright, as a phone's own sensor reads it). Fitted it was -5."
+      },
+      "from": "Set by movement-check from its standard, 17 (its source beside it), used as it is. The people's furthest rep reads 27.36."
+    },
+    {
+      "name": "trunk still",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 20,
+      "seen": "when-seen",
+      "standard": {
+        "at": 20,
+        "room": "none",
+        "source": "Not fitted: only the arms move (each research file). Kd's people's trunks move 6.83 at most as filmed and under every held replay, fitted 8, which a lifter arching a little more would break; a sit-up moves the trunk 54 or more."
+      },
+      "from": "Set by movement-check from its standard, 20 (its source beside it), used as it is. The people's furthest rep reads 6.83."
+    },
+    {
+      "name": "takes its time",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "time"
+      },
+      "atLeast": 0.5,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.5,
+        "room": "none",
+        "source": "Not fitted: the curl's and the triceps extension's half second (54m-i, 54m-ii); Kd's quickest bench press takes 0.87 s from half way down to back up, and a hand's point thrown for a picture or two reads as a dip of under a fifth of a second."
+      },
+      "from": "Set by movement-check from its standard, 0.5 (its source beside it), used as it is. The people's furthest rep reads 0.87."
+    }
+  ]
+}

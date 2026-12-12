@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "id": "decline_dumbbell_bench_press",
+  "version": 1,
+  "movement": "bench-press",
+  "research": "Kd's research file, \"Decline Dumbbell Bench Press\" (his folder, 1 Dumbbells (continued)/Decline Dumbbell Bench Press), its six common mistakes; its clip is made from Decline Dumbbell Bench Press1.mp4, filmed from the head of the bench and above (54n-i).",
+  "cue": {
+    "words": "Ankles hooked under the pads. Lower the dumbbells beside your lower chest, then press them back up.",
+    "source": "Research file, \"Decline Dumbbell Bench Press\", setup and execution: hook your feet securely under the foot pads; bring the weights down under control toward your lower chest; drive the dumbbells up and slightly inward in a gentle arc."
+  },
+  "mistakes": [
+    {
+      "id": "bench_steep",
+      "name": "Bench set too steep",
+      "source": "Research file, \"Decline Dumbbell Bench Press\": \"Using too steep a decline: This reduces range of motion and raises head pressure without extra benefit.\"",
+      "camera": "not checked",
+      "why": "The bench's slope is the trunk's lean while lying on it, but Kd's videos are not filmed level (his decline presses read the trunk 110 to 154 degrees from upright, the picture's down not the room's): no line can be set from them."
+    },
+    {
+      "id": "flared_elbows",
+      "name": "Flared elbows",
+      "source": "Research file, \"Decline Dumbbell Bench Press\": \"Flaring the elbows to 90°: This stresses the shoulder joints. Tuck them slightly.\"",
+      "camera": "not checked",
+      "why": "The elbows' angle from the body is not checked: on Kd's one video that shows elbows flared to 90 (a dumbbell press from the head of the bench, \"Elbows Flared at 90 °\") the camera reads the upper arm against the trunk at 56.9 to 58.1 degrees at each bottom, and 52.1 to 58.9 on the same man's tucked presses, in 3D only: no line parts them, and the elbows' width is not a body measure."
+    },
+    {
+      "id": "bounce",
+      "name": "Bouncing out of the bottom",
+      "source": "Research file, \"Decline Dumbbell Bench Press\": \"Bouncing out of the bottom: Control the weights and avoid dropping them quickly.\"",
+      "camera": "not checked",
+      "why": "The turn at the bottom is not timed: no video in Kd's folders shows a bounce to set a line from."
+    },
+    {
+      "id": "shoulders_roll",
+      "name": "Rolling the shoulders forward",
+      "source": "Research file, \"Decline Dumbbell Bench Press\": \"Letting the shoulders roll forward: Keep your shoulder blades pinned back and down.\"",
+      "camera": "cannot see",
+      "why": "The shoulder blades are not body points: the camera reads where the shoulders are, not whether the blades are pinched."
+    },
+    {
+      "id": "struggles_into_place",
+      "name": "Struggling to get the weight into place",
+      "source": "Research file, \"Decline Dumbbell Bench Press\": \"Poor setup and exit: Dumbbells are awkward to get into position on a decline. Use your thighs to help, and bring the weights back to your thighs, rather than dropping them, when you finish.\"",
+      "camera": "cannot see",
+      "why": "Getting the weights into place comes before the set: the camera begins only once the person holds still, arms extended."
+    },
+    {
+      "id": "no_spotter",
+      "name": "No spotter or safety arms",
+      "source": "Research file, \"Decline Dumbbell Bench Press\": \"Not using a spotter: With heavy loads, a spotter or a safe way to bail out is important.\"",
+      "camera": "cannot see",
+      "why": "A spotter or the rack's safety arms are not the lifter's body: the camera follows the lifter alone."
+    }
+  ]
+}

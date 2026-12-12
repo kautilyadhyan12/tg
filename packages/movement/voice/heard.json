@@ -1,5 +1,5 @@
 {
-  "version": 19,
+  "version": 20,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -690,6 +690,62 @@
       "by": "ggml-base.en",
       "sha256": "b97eed5bd1d52f2ed3b697844370831139e558d654a5f0fd2f10a8ad1d29428d",
       "seconds": 7.23
+    },
+    {
+      "file": "how_flat_bench_close_grip_1.m4a",
+      "words": "Hands about shoulder-width apart, elbows tucked. Lower the bar to your lower chest, then press it back up.",
+      "heard": "Hands about shoulder width apart, elbows tucked. Lower the bar to your lower chest, then press it back up.",
+      "by": "ggml-base.en",
+      "sha256": "83748572a15f5025b4f7c4c763f350332a09822628e20553837586eb7d4375d1",
+      "seconds": 6.9
+    },
+    {
+      "file": "how_flat_bench_medium_grip_1.m4a",
+      "words": "Hands one and a half shoulder-widths apart. Lower the bar to your mid-chest, then press it back up.",
+      "heard": "Hands one and a half shoulder widths apart. Lower the bar to your mid chest, then press it back up.",
+      "by": "ggml-base.en",
+      "sha256": "6fb3d2b084701bb12caf215ccf3062e3921a0e5e912692d6891f6cdea84ba892",
+      "seconds": 6.16
+    },
+    {
+      "file": "how_flat_bench_wide_grip_1.m4a",
+      "words": "Take a wide grip, shoulder blades pinched. Lower the bar to your mid-chest, then press it back up.",
+      "heard": "Take a wide grip, shoulder blades pinched. Lower the bar to your mid chest, then press it back up.",
+      "by": "ggml-base.en",
+      "sha256": "9f578a46fecf099e1968b4f47aafb4a696c59c66b4f9f99a07c1c73ed4af2f78",
+      "seconds": 6.42
+    },
+    {
+      "file": "how_incline_bench_press_1.m4a",
+      "words": "Bench at about thirty degrees. Lower the bar to your upper chest, then press it back over your shoulders.",
+      "heard": "Bench at about 30 degrees. Lower the bar to your upper chest, then press it back over your shoulders.",
+      "by": "ggml-base.en",
+      "sha256": "650dd05ccd76086692a793fb8822ec7c55768f81ab9b714077a8364622122491",
+      "seconds": 6.54
+    },
+    {
+      "file": "how_decline_barbell_bench_press_1.m4a",
+      "words": "Ankles hooked under the pads. Lower the bar to your lower chest, then press it back up.",
+      "heard": "Ankle's hooked under the pads. Lower the bar to your lower chest, then press it back up.",
+      "by": "ggml-base.en",
+      "sha256": "c8841537830fb81f2b43e65791a5ac50870e0c0d678552740ba84113f0cbea7b",
+      "seconds": 5.55
+    },
+    {
+      "file": "how_decline_dumbbell_bench_press_1.m4a",
+      "words": "Ankles hooked under the pads. Lower the dumbbells beside your lower chest, then press them back up.",
+      "heard": "Ankle's hooked under the pads. Lower the dumbbells beside your lower chest, then press them back up.",
+      "by": "ggml-base.en",
+      "sha256": "baaa7d084834ee1713d019b08fc8172cc7c87bc5edc528056266e3cc96373c77",
+      "seconds": 6.13
+    },
+    {
+      "file": "how_kettlebell_floor_press_1.m4a",
+      "words": "Hold the bell by the horns, elbows tucked. Lower until your upper arms touch the floor, then press up.",
+      "heard": "Hold the bell by the horns, elbows tucked. Lower until your upper arms touch the floor, then press up.",
+      "by": "ggml-base.en",
+      "sha256": "a6527376fd9af0c4238ebd7930cdde3d57991dfc871067961100745bfc9d1c70",
+      "seconds": 7.44
     },
     {
       "file": "knees_out_1.m4a",
