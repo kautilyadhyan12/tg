@@ -1639,10 +1639,11 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     under: {
       "triceps-extension": {
         open:
-          "Counted 0 of 2, told \"Keep your whole body in view.\" at each bottom: the pose model finds nobody in the pictures where his " +
-          "painted forearm crosses his face as the bar goes behind his head (3.0 to 4.4 s, 6.9 to 8.3 s, from 10.4 s), so no rep is seen " +
-          "whole. The same drawn man and bench filmed so with the bar lowered to his forehead counts 2 of 2 (Lying EZ-Bar Triceps " +
-          "Extension wrong). 54m-ii's handoff, for Kd.",
+          "Counted 0 of 2, told \"Keep your whole body in view.\" at each bottom: the pose model finds nobody in the pictures where the " +
+          "bar goes behind his head, side on (3.0 to 4.4 s, 6.9 to 8.3 s, from 10.4 s), so no rep is seen whole. Why is not known from his " +
+          "videos: the same drawn man lowering the bar to his forehead, the plate over his face, is found throughout and counts 2 of 2 " +
+          "(Lying EZ-Bar Triceps Extension wrong); only this video has a green disc drawn behind his head; no unpainted person side on " +
+          "lowering behind the head is among them. 54m-ii's handoff, for Kd.",
         phoneOpen: {
           why:
             "The phone's own pose model loses him at each bottom too, and counts 0 as the laptop does; the two lose sight of him at " +

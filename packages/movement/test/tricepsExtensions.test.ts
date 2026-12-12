@@ -4,7 +4,7 @@
 // change its form, or a curl, a press, a bench press or a hand raised overhead counted as one. The real videos first; then each
 // rule the job added, drawn on its own by its own name.
 import { describe, expect, it } from "vitest";
-import { KP, type ExerciseCamera } from "@app/shared/movement";
+import { KP, type ExerciseCamera, type Movement } from "@app/shared/movement";
 import { MATCH_LIMITS, MEASURE_LIST, MovementMatcher, type MeasureName, type MeasuredBody, type Reading, type SteadyBody, type SteadyPoint } from "../src/index.js";
 import { proofTable, proofVideos, readExercise, readMovement, runMovement } from "../scripts/movementCheck.js";
 import { forMovement, isOther } from "../scripts/movementVideos.js";
@@ -117,8 +117,8 @@ interface Rep {
   rule: string | null;
   reason: string | null;
 }
-function reps(shape: (t: number) => Pose, until = 6000): Rep[] {
-  const m = new MovementMatcher(TRICEPS, MATCH_LIMITS, null);
+function reps(shape: (t: number) => Pose, until = 6000, movement: Movement = TRICEPS): Rep[] {
+  const m = new MovementMatcher(movement, MATCH_LIMITS, null);
   const out: Rep[] = [];
   const reading = (v: number | null): Reading => ({ flat: v, world: v, shown: v === null ? null : 1, off: v === null ? null : 0 });
   const keep = (f: ReturnType<MovementMatcher["next"]>): void => {
@@ -204,9 +204,13 @@ describe("the count's rule: the forearm lowered at least 43 degrees from where i
 });
 
 describe("the movement's match rules: another movement is not counted, and is told nothing", () => {
-  it("arms stay up: the bar lowered from overhead to the shoulders, the upper arm falling from 165 to 60 (a press, a push jerk racking the bar) is another movement", () => {
+  it("the bar lowered from overhead to the shoulders, the upper arm falling from 165 to 60 (a press, a push jerk racking the bar), is another movement twice over: by \"upper arm stays\", and with that rule taken off, by \"arms stay up\"", () => {
     const racked = leftArm(extension(), (_a, t) => ({ upper: 165 - 105 * downAt(t) }));
-    expect(reps(racked).map((r) => r.verdict)).toEqual(["other"]);
+    expect(reps(racked)).toEqual(otherBy("upper arm stays"));
+    // Facing the phone the racked upper arm points at the lens and "upper arm stays" may read nothing (Kd's push jerk from the front
+    // counted one before "arms stay up"): the higher arm's height alone must keep it out.
+    const withoutStays: Movement = { ...TRICEPS, rules: TRICEPS.rules.filter((r) => r.name !== "upper arm stays") };
+    expect(reps(racked, 6000, withoutStays)).toEqual(otherBy("arms stay up"));
   });
 
   it.each([

@@ -4010,12 +4010,12 @@ lying "wrong1" clip, whose man lowers 0.8 s after the pose model first finds him
   squats and Kd's floor videos among them; the curl counts none of the eleven; under every held replay every judged set counts by eye, but
   the lying man filmed from beyond his head under the chip's gap, written on his video (his clip begins at the bottom and his arms are up for
   0.3 s only before his one rep: never seen held still, no start).
-- **The lying clip's source, in plain sight** (`open` under the triceps extension; Kd's ruling, "a"): the pose model, on the laptop and on
-  the phone, finds nobody in the 108 of its 334 pictures where his painted forearm and the bar cover his face at each bottom (it finds a
-  person by the face, and when it loses track of him it looks for a face again), so no rep is seen whole: counted 0 of 2, told "Keep your
-  whole body in view." at each bottom. The same drawn man and bench filmed so, the bar lowered to his forehead, counts 2 of 2, and the lying
-  man filmed from beyond his head, the bar behind it, counts his one. The lying extension counts by camera with this case written; its
-  how-to says "toward your forehead". Not taken: "count by hand", and carrying a rep through up to 1.5 s with nobody found.
+- **The lying clip's source, in plain sight** (`open` under the triceps extension): the pose model, on the laptop and on the phone,
+  finds nobody in the 108 of its 334 pictures where the bar goes behind his head, side on, at each bottom, so no rep is seen whole:
+  counted 0 of 2, told "Keep your whole body in view." at each bottom. Why is not known from Kd's videos: the same drawn man lowering
+  the bar to his forehead, the plate over his face, is found throughout and counts 2 of 2; only this video has a green disc drawn
+  behind his head; the lying man filmed from beyond his head, the bar behind it, counts his one; no unpainted person side on lowering
+  behind the head is among them (round one, H1: the first explanation, a face hidden, did not hold).
 - **Where each phone stands, and on the phone:** each clip's source (and, for the lying extension, the painted man lowering to his
   forehead, the clip's direction) counts every rep under every replay that must hold and from a phone on the floor, nothing marked, nothing
   said; every judged set redrawn from the floor counts by eye (shown, not held); the phone's own reading of all eleven (the ten new on Kd's
