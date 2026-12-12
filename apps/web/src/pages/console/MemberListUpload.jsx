@@ -1025,7 +1025,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
     const tiles = [
       ...summary.tiles,
       ...(summary.unchanged > 0 ? [{ group: 'unchanged', n: summary.unchanged, label: 'Already on your list' }] : []),
-      ...(handGroup.length > 0 ? [{ group: 'hand', n: handGroup.length, label: 'Added manually, not in this file' }] : []),
+      ...(handGroup.length > 0 ? [{ group: 'hand', n: handGroup.length, label: 'Added in this app, not in this file' }] : []),
     ];
     // The people added here open as the other groups do, with their ticks.
     const toggleHand = () => setOpenGroup((open) => (open === 'hand' ? null : 'hand'));
@@ -1076,7 +1076,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
                 />
               ) : null}
               {handGroup.length > 0 ? (
-                <BigCount n={handGroup.length} label="added manually, not in this file" open={openGroup === 'hand'} onToggle={toggleHand} testId="hero-hand" />
+                <BigCount n={handGroup.length} label="added in this app, not in this file" open={openGroup === 'hand'} onToggle={toggleHand} testId="hero-hand" />
               ) : null}
             </div>
           )
@@ -1124,7 +1124,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
           <section className="c-card p-4 flex flex-col gap-3" data-testid="hand">
             <div className="flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-3">
               <p className="c-s14 c-t2 flex-1" data-testid="hand-help">
-                Added by your staff in this app, so your file may not have them yet. They stay on your list. Untick anyone who has left.
+                Added in this app, not from a file, so your file may not have them yet. They stay on your list. Untick anyone who has left.
               </p>
               <button
                 type="button"
