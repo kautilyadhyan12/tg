@@ -78,9 +78,9 @@
         "kind": "apart",
         "measure": "shins, left against right"
       },
-      "atLeast": 29,
+      "atLeast": 31,
       "seen": "or another movement",
-      "from": "Set by movement-check from 9 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 270 reps: half way to the nearest rep of another movement, as filmed, that only this rule keeps out (19.50: movementCheck.ts `keptOut`), nearer than the usual room (36.61; standing 14.66)."
+      "from": "Set by movement-check from 9 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 270 reps: half way to the nearest rep of another movement, as filmed, that only this rule keeps out (25.19: movementCheck.ts `keptOut`), nearer than the usual room (36.61; standing 14.66)."
     },
     {
       "name": "chest up",

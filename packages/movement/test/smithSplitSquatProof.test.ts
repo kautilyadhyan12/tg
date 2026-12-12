@@ -77,7 +77,8 @@ describe("a squat is never counted as a split squat: the nearest ones, Kd's floo
   });
 
   // Since 54k-i a squat with a weight is nearer: a half-turned PVC front squat whose shins read 16 to 19.5 degrees apart as
-  // filmed, "legs split" again the only rule against it.
+  // filmed, "legs split" again the only rule against it. Since 54s-ii the nearest is a thruster's squat whose shins read up
+  // to 25.2 beside a caption printed on the floor (the thrusters' proof), and the line sits at 31.
   it("the nearest since 54k-i, a half-turned PVC front squat, counts 0 and is told nothing as filmed, under every replay that must hold and from a phone on the floor", () => {
     const v = videoOf("front_squat_pvc_4");
     const rows = replayTable(LUNGE, [v], REPLAYS.filter((r) => r.hold || r.name === "on the floor"), FILE);
@@ -91,7 +92,7 @@ describe("a squat is never counted as a split squat: the nearest ones, Kd's floo
     const also = alsoOf(LUNGE, VIDEOS);
     const usual = fit(LUNGE, setting, also).find((f) => f.rule === "legs split");
     const kept = fit(LUNGE, setting, also, VIDEOS).find((f) => f.rule === "legs split");
-    expect([usual?.bound, kept?.bound, kept?.keptOut?.toFixed(2), kept?.from.toFixed(2)]).toEqual([17, 29, "19.50", "36.61"]);
+    expect([usual?.bound, kept?.bound, kept?.keptOut?.toFixed(2), kept?.from.toFixed(2)]).toEqual([17, 31, "25.19", "36.61"]);
     expect(LUNGE.rules.find((r) => r.name === "legs split")?.atLeast).toBe(kept?.bound);
   });
 });

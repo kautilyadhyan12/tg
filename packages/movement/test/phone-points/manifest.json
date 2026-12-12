@@ -692,6 +692,14 @@
    "kept": "ed2eb891d210dd75e5a6344b5c53949234a853c74681f0a0bd5c44bfc0a91c3a",
    "pictures": "679b0f776f327c3d6b8acb1dd08820882bda2d44214fbfb2080c84226c478999"
   },
+  "sots_press_barbell_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "98279f959ecddb1969a29b2c1bdb632c367779a270d09232387d0151a3321221",
+   "pictures": "4ab8c92c9dcf7aa3e9cf4cb0af60be0599289ea086feed744817e302607e6327"
+  },
+  "sots_press_barbell_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "ba06b9ed1782ba763b83adce979635c780b29c155ae3be0b5f17a492fb8f8618",
+   "pictures": "14249b6a48fae63e2df4827e7fc3d4882bcb629c4713220d37520e85fcc84371"
+  },
   "split_jerk_barbell_1.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "95add8735d5a09cbe67600be37f8c64da3a5489066e6149fdf47b9129fcf5708",
    "pictures": "52fd3458916fe72f15817d998df29d97b1c0e1002a0e8790ba562648aeed9d6f"
@@ -835,6 +843,42 @@
   "swing_kettlebell.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "022272884c1bf5d0b7aaabeb62bd536086cdc31c4a88bdb015cb1a8621a62997",
    "pictures": "4d9a446a5b3c479188251626cebcdbf588326f7fa48b4cce50bc665fe9fefeb8"
+  },
+  "thruster_barbell_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "5dece79ca848ca4d2c6484285f1e87f0c1c7c0736125aee53645c76e8506a637",
+   "pictures": "bf8a25af5852e93d1ddf5c22f6d2d460fd80814abb1cbd226953025c0288e269"
+  },
+  "thruster_barbell_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "b7e0895df30f074d47c12f33c0c5857c9df65b0ee4a1c608e4bbaea0bb05edc1",
+   "pictures": "660cdb589b900a92ed0274106fe0b311470b6402ab4fd1fb5b7f026186da0fd9"
+  },
+  "thruster_barbell_3.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "841ae95ff82cd7282a9bb9495ed461a5ff194218448f82429cda9793cc10b67d",
+   "pictures": "9c6c72a24e3de5680a2f11632d80a97425fb39e771c1ef5bb0760b287de1c1d6"
+  },
+  "thruster_barbell_4.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "1b0dabae6218befc1fc429e473021091570728338dc04132078a8cc64cab86af",
+   "pictures": "9fffeacbb78239909f83f166e8f48d61deba9c8816f23e7c33d7f5cea16e7205"
+  },
+  "thruster_barbell_5.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "1f9f1ade9165de4d07da75f541147277cbde205b5dc4e22c058b8d26600edc07",
+   "pictures": "19c6c475e1ab19fa9499e3206677c7491c37e07cd1ef6d72236bcd067c50794d"
+  },
+  "thruster_barbell_6.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "ec315dc1271dacd60e1eaf9f3046bdc78c2e13ac222a7b41de84217b11a9aada",
+   "pictures": "5183da18b8670abcd18daad446204b119d294d27a585ff3c367f14078cf70af0"
+  },
+  "thruster_kettlebell_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "175cf076a98ede909dd22cd6d19ef91f051b11a41724522bdd29f777cbb446ea",
+   "pictures": "57b6fcd1e0f637bde81e21796b709de4f885a924b6733b56fc2d7b473fe2f69e"
+  },
+  "thruster_kettlebell_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "87467c05aaec588ac0417d676f30c7c2b208a782451abdd6485381ab4a36c046",
+   "pictures": "01b250b291929dd507c3a97978716dec7a55b1e702d9d2ec7644f6e270f1f7de"
+  },
+  "thruster_kettlebell_3.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "9872c86b0d6471fe7f32bf77b06800d16191871cd2b6655fffbe8d9b39970a13",
+   "pictures": "ef113e1afd06e0a97f12c7c48732d45f9e4802c55f92b285c3d0495299aebc88"
   },
   "triceps_extension_lying_ez.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "6c32865a004f59ac104247c962ba87b19bee5449233afd557fbfb78bfcf90ee0",

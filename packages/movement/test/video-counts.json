@@ -3,7 +3,7 @@
   "counts": [
     {
       "name": "proof videos",
-      "count": 244,
+      "count": 255,
       "counts": "every video and set in the list, each a row of the proof"
     },
     {
@@ -33,12 +33,12 @@
     },
     {
       "name": "other videos judged under the squat",
-      "count": 166,
+      "count": 168,
       "counts": "every other movement's videos with a count by eye, judged under the squat"
     },
     {
       "name": "other videos the floor view tries",
-      "count": 158,
+      "count": 160,
       "counts": "of those, the ones not filmed from the floor"
     },
     {

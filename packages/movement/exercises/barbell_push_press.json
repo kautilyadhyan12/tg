@@ -1,7 +1,7 @@
 {
   "format": 1,
   "id": "barbell_push_press",
-  "version": 1,
+  "version": 2,
   "movement": "push-press",
   "research": "Kd's research file \"Barbell Push Press\"; its clip is made from Barbell Push Press1.mp4, filmed from the front and a little turned (54s-i).",
   "cue": {
