@@ -213,6 +213,20 @@ a.pg-footer-a:hover { color: var(--pg-ink); text-decoration: underline; text-und
 .pg-footer-base { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 24px; margin-top: 36px;
   padding: 12px 0 20px; border-top: 1px solid var(--pg-line); font-size: 14px; color: var(--pg-muted); }
 .pg-footer-base .pg-footer-a { font-size: 14px; font-weight: 700; color: var(--pg-ink); }
+/* Report this page (Q6): its box opens under the foot's row, the whole width of it. */
+.pg-report { display: contents; }
+.pg-report > button { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
+.pg-report-box { order: 3; flex: 1 0 100%; display: flex; flex-direction: column; gap: 8px; margin: 8px 0 4px; padding: 18px;
+  border: 1px solid var(--pg-line); border-radius: var(--pg-r); background: var(--pg-surface); }
+.pg-report-h { font-size: 16px; font-weight: 800; color: var(--pg-ink); }
+.pg-report-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.pg-report-reasons { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.pg-report-reason { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 15px; color: var(--pg-ink); cursor: pointer; }
+.pg-report-reason input { width: 18px; height: 18px; accent-color: var(--pg-accent); }
+.pg-report-more { cursor: default; min-height: 0; margin-top: 4px; font-weight: 600; }
+.pg-report-text { width: 100%; border: 1px solid var(--pg-field-line); border-radius: 10px; padding: 10px 12px; font-size: 16px; color: var(--pg-ink);
+  background: var(--pg-field); }
+.pg-report-problem { color: var(--pg-bad); font-weight: 600; }
 /* How people reach the business (Q9-a): each detail it ticked one press away, and its links as buttons. Words in the
    page ink, as the parts headings are. */
 .pg-reach { display: flex; flex-direction: column; gap: 14px; }

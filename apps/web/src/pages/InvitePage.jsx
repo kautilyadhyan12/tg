@@ -142,7 +142,12 @@ export default function InvitePage() {
         <EnquiryForm page={page} askSource={false} requireEmail sendLabel="Send my details" send={(body) => orgService.sendInviteEnquiry(code, withoutSource(body))} />
       </section>
 
-      {invite.pageSlug !== null ? (
+      {/* On the websites' own address (Q6) where the server sends it; this console's own otherwise. */}
+      {invite.pageSlug !== null && invite.pageAddress !== null && /^https:\/\//.test(invite.pageAddress) ? (
+        <a href={invite.pageAddress} className="self-start text-[15px] font-semibold underline" style={{ color: ACCENT }}>
+          See {invite.gymName}&apos;s page
+        </a>
+      ) : invite.pageSlug !== null ? (
         <Link to={`/gyms/${encodeURIComponent(invite.pageSlug)}`} className="self-start text-[15px] font-semibold underline" style={{ color: ACCENT }}>
           See {invite.gymName}&apos;s page
         </Link>

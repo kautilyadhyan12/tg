@@ -20,7 +20,7 @@ export interface PhotoStore {
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 /** `gym-page/…` is a gym page's photo, `gym-post/…` a photo on one of its posts (19b-i),
  *  `gym-event/…` an event's poster (19c-i), `gym-logo/…` the business's logo (Q2). */
-const KEY = new RegExp(`^gym-(page|post|event|logo)/${UUID}/${UUID}\\.(jpg|png|webp)$`);
+const KEY = new RegExp(`^gym-(page|post|event|logo)/${UUID}/${UUID}(-small)?\\.(jpg|png|webp)$`);
 
 const EXTENSION = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as const;
 
@@ -42,6 +42,19 @@ export function eventPosterKey(gymId: string, posterId: string, type: keyof type
   if (!KEY.test(key)) throw new Error("photo key out of shape");
   return key;
 }
+
+/** A photo's or the logo's small copy (Q6): beside it, under its key with `-small` before the ending, of its own type. */
+export function smallKeyOf(key: string, type: keyof typeof EXTENSION): string {
+  const small = key.replace(/\.(jpg|png|webp)$/, `-small.${EXTENSION[type]}`);
+  if (small === key || !KEY.test(small) || small.split("-small.").length !== 2) throw new Error("photo key out of shape");
+  return small;
+}
+
+/** Every key a photo's small copy can be under, whatever its type: each goes with the photo. */
+export function smallKeysOf(key: string): string[] {
+  return KEY.test(key) && !key.includes("-small.") ? SMALL_TYPES.map((type) => smallKeyOf(key, type)) : [];
+}
+const SMALL_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 
 export function logoKey(gymId: string, logoId: string, type: keyof typeof EXTENSION): string {
   const key = `gym-logo/${gymId.toLowerCase()}/${logoId.toLowerCase()}.${EXTENSION[type]}`;

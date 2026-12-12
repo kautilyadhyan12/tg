@@ -74,14 +74,41 @@ apps and services on this device" (21a-ii; the outside check now fails on it):
 VITE_API_URL=https://api.getkwazo.com VITE_AUTH_API_URL= VITE_ML_API_URL= VITE_WS_URL= VITE_TRACE_RECORD= corepack pnpm --filter web exec vite build --outDir <scratch>/web-dist --emptyOutDir
 grep -rhoE "(https?|wss?)://(localhost|127\.0\.0\.1):[0-9]+" <scratch>/web-dist   # must print nothing
 node tools/check-web-locally.mjs <scratch>/web-dist   # the server's web settings over this build, in Docker: all must pass
-cd <scratch>/web-dist && tar -cf - . | ssh -i ~/.ssh/kwazo_oracle ubuntu@13.237.195.91 'rm -rf /srv/kwazo/app/infra/web && mkdir -p /srv/kwazo/app/infra/web && tar -x -C /srv/kwazo/app/infra/web'
-ssh -i ~/.ssh/kwazo_oracle ubuntu@13.237.195.91 'cd /srv/kwazo/app && sudo docker compose -f infra/docker-compose.yml -f infra/docker-compose.selfhost.yml up -d --force-recreate caddy'
+cd <scratch>/web-dist && tar -cf - . | ssh -i ~/.ssh/kwazo_oracle ubuntu@13.237.195.91 'mkdir -p /srv/kwazo/app/infra/web && find /srv/kwazo/app/infra/web -mindepth 1 -delete && tar -x -C /srv/kwazo/app/infra/web'
+ssh -i ~/.ssh/kwazo_oracle ubuntu@13.237.195.91 'cd /srv/kwazo/app && sudo docker compose -f infra/docker-compose.yml -f infra/docker-compose.selfhost.yml up -d --force-recreate caddy api'
 node tools/check-test-server.mjs --inside   # all must pass
 ```
 
 Caddy is recreated after every new console: it holds the folder it started with, so a folder removed and
 made again answers 404 for every page until then (seen 2026-11-15, 21c-i: 9 of 40 checks failed, all
-passed after the recreate).
+passed after the recreate). The folder is emptied in place and the api recreated with it (Q6): the api reads the business
+websites' built page (`gym.html`) from the same folder.
+
+## The business websites' own address (Q6, kwazo.fyi)
+
+A business's website is `https://kwazo.fyi/{name}` (Kd, 2026-12-12, `rulings/2026-12-12-q6-plan.md`): an address of its
+own, so a warning Google puts on one business's page never reaches the console, the app, sign-in or payments. Caddy serves
+it (`infra/Caddyfile.selfhost`, the `{$PAGES_DOMAIN}` site); the api writes each page's head and answers its data, photos
+and form on that address alone. Before the first version with Q6 goes on the machine, once: step 4, or the compose
+file refuses to start anything. Steps 1 to 3 wait until businesses are approached (Kd, 2026-12-12: *"will do it later when
+we actually be approaching businesses now there is no user"*); until then Caddy keeps trying for kwazo.fyi's certificate
+while the console and the api answer (tried with Caddy 2 in Docker on 2026-12-12), the websites do not open, and an old
+`/gyms/` link goes to kwazo.fyi.
+
+1. Kd buys `kwazo.fyi` on Cloudflare (Domain Registration, Register Domains; about $5.20 a year, renewing at the same price).
+2. Cloudflare, `kwazo.fyi`, DNS, Records, Add record: type `A`, name `@`, IPv4 `13.237.195.91`, Proxy status **DNS only**
+   (grey cloud), as getkwazo.com's are, so Caddy makes its own certificate.
+3. Cloudflare, Turnstile, the site the robot check uses: add `kwazo.fyi` to its hostnames (each website's form uses it).
+4. On the machine, `infra/.env` gains `PAGES_DOMAIN=kwazo.fyi`. The compose file gives the api `PAGES_ORIGIN` and
+   `WEBSITE_PAGE_FILE` from it; nothing goes in `api.env`.
+5. After the new version is up: `https://kwazo.fyi/sitemap.xml` lists every live website, and an old link,
+   `https://getkwazo.com/gyms/{name}`, goes to `https://kwazo.fyi/{name}`.
+6. Google Search Console (search.google.com/search-console, signed in as Kd), Add property, Domain, `kwazo.fyi`: add the
+   TXT record it gives in Cloudflare's DNS, press Verify, then Sitemaps, `https://kwazo.fyi/sitemap.xml`, Submit. Google
+   emails that account if it finds a harmful page there.
+
+A complaint about a website (Report this page, Google, Cloudflare, AWS) reaches support@getkwazo.com or Kd's Gmail; Take
+this website down on the admin page takes it offline at once.
 
 ## Migrations, seeds and the food table
 
