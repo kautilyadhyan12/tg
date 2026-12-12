@@ -1,5 +1,5 @@
 {
-  "version": 18,
+  "version": 19,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -554,6 +554,30 @@
       "by": "ggml-base.en",
       "sha256": "c9d0e2b919d845959d8065d3fc3629c6ae8bbae4f6761c324ce8395164efe6e6",
       "seconds": 6.34
+    },
+    {
+      "file": "how_thruster_1.m4a",
+      "words": "Bar on the front of your shoulders, elbows high. Squat to parallel, then drive up and press the bar overhead.",
+      "heard": "Bar on the front of your shoulders, elbows high. Squat to parallel, then drive up and press the bar overhead.",
+      "by": "ggml-base.en",
+      "sha256": "2569f0dcb94b4fd77de5cee4163b62a2036dd146aee6d17a2617e71cfb5d2d58",
+      "seconds": 6.87
+    },
+    {
+      "file": "how_kettlebell_thruster_1.m4a",
+      "words": "Hold the bell at your chest with both hands. Squat down, then drive up and press it overhead.",
+      "heard": "Hold the bell at your chest with both hands. Squat down, then drive up and press it overhead.",
+      "by": "ggml-base.en",
+      "sha256": "9557626902d77b293590eed47ed691fca45c93056eee6a7bda1efc209144cdcc",
+      "seconds": 5.56
+    },
+    {
+      "file": "how_sots_press_1.m4a",
+      "words": "Sit in a deep squat, bar on your upper back. Keep your legs still and press the bar overhead.",
+      "heard": "Sit in a deep squat, bar on your upper back. Keep your legs still and press the bar overhead.",
+      "by": "ggml-base.en",
+      "sha256": "92038089636afab34f6f704f4b182ef9eea4870eff5d9f44c6872ccba4b2d5ca",
+      "seconds": 6.12
     },
     {
       "file": "straight_line_top_1.m4a",

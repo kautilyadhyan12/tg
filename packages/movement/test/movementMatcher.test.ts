@@ -158,13 +158,16 @@ describe("the worst thing: no other movement is ever counted as a squat", () => 
 
   it("the ones told: the push presses' dips, a quarter squat to the camera, are told to go lower as a quarter squat is, and none counts", () => {
     const told = others.filter((r) => r.entry.told !== undefined);
-    // Since 54s-i every push press and jerk is the push press's own video: those whose dips the squat tells so.
-    expect(told.map((r) => r.label)).toEqual(["push_press_barbell_2 1.63-9.3 s", "push_press_barbell_4", "push_press_barbell_5 2.3-8.6 s", "push_press_kettlebell_1", "fresh_push_press_kettlebell", "split_jerk_barbell_6 0-1.97 s"]);
+    // Since 54s-i every push press and jerk is the push press's own video: those whose dips the squat tells so. Since 54s-ii the squat
+    // sees the bar driven overhead from a dip's bottom ("no press") and most are another movement, silent; the one-arm kettlebell
+    // man's arm climbs too little in the squat's moment after, and three of his dips are still told. The others are told so only
+    // where a replay thins the arm's climb (movementReplaysOthers*), so as filmed they may say nothing; never anything else.
+    expect(told.map((r) => r.label)).toEqual(["push_press_barbell_2 1.63-9.3 s", "push_press_barbell_5 2.3-8.6 s", "push_press_kettlebell_1", "fresh_push_press_kettlebell", "split_jerk_barbell_6 0-1.97 s"]);
     for (const r of told) {
       expect(r.count).toBe(0);
       // The squat's own words for a dip too shallow, by its depth or its knees, never another line.
       const shorts = r.reps.filter((x) => x.verdict === "short");
-      expect(shorts.length).toBeGreaterThan(0);
+      if (r.label === "fresh_push_press_kettlebell") expect(shorts.length).toBeGreaterThan(0);
       expect(shorts.filter((x) => !["depth", "knees bent"].includes(x.rule ?? "") || x.reason !== "Go lower to count.").map((x) => [r.label, x.rule, x.reason])).toEqual([]);
     }
   });

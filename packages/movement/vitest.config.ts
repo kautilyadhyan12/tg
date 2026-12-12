@@ -26,6 +26,10 @@ export const PROOF_FILES = [
   "test/curlsProof.test.ts",
   "test/movementKindsReplaysPushPress.test.ts",
   "test/pushPressesProof.test.ts",
+  "test/movementKindsReplaysThruster.test.ts",
+  "test/movementKindsReplaysThrusterOthers.test.ts",
+  "test/thrustersProof.test.ts",
+  "test/movementKindsReplaysSotsPress.test.ts",
   "test/weightPlatesProof.test.ts",
   "test/weightPlatesOthersProof.test.ts",
   "test/movementKindsReplaysFrontRaise.test.ts",
@@ -47,8 +51,8 @@ export const PROOF_FILES = [
   "test/phoneMovedProof.test.ts",
 ];
 
-/** GitHub runs the proof on twenty-one machines at once (.github/workflows/ci.yml, PROOF_PART): the squat jump's (beside the squats with a weight's references, 54k-i), the squat
- *  jack's (54b), the calf raise's (54h, its own machine since 54k-iv), the lunge's, the weight plates' references (a machine of their own since 54m-i) and every other movement under their lunge (since 54s-i), the step-up's (54k-iii), the deadlift's (54l), the good morning's and the hip extension's (54l-ii, a machine each), the curl's (54m-i), the push press's (54s-i), the front raise's and the overhead press's (54d) tables each alone (the press's beside the Smith machine's references, 54f and 54g), the sit-up's and the hip thrust's, a machine each since 54s-i, with their exercises' references (52c-ii and 54k-iv), the lock's numbers
+/** GitHub runs the proof on twenty-four machines at once (.github/workflows/ci.yml, PROOF_PART): the squat jump's (beside the squats with a weight's references, 54k-i), the squat
+ *  jack's (54b), the calf raise's (54h, its own machine since 54k-iv), the lunge's, the weight plates' references (a machine of their own since 54m-i) and every other movement under their lunge (since 54s-i), the step-up's (54k-iii), the deadlift's (54l), the good morning's and the hip extension's (54l-ii, a machine each), the curl's (54m-i), the push press's (54s-i), the thruster's and the Sots press's (54s-ii), the front raise's and the overhead press's (54d) tables each alone (the press's beside the Smith machine's references, 54f and 54g), the sit-up's and the hip thrust's, a machine each since 54s-i, with their exercises' references (52c-ii and 54k-iv), the lock's numbers
  *  set from every counted set and its replays, the proof's run against the camera's own, and every set under a still
  *  phone's real readings ("person" and "camera", 52d-i and 53c, a machine each since 54s-i; about 4, 3.5 and 1.5 minutes on the laptop, "rest" already 18 on GitHub, where a part past 25 is red), and "rest", every other proof file. "rest" is whatever the named parts leave, and a part named here has
  *  to be in ci.yml's matrix, or the proof refuses to start (vitest.proof.config.ts). */
@@ -83,6 +87,11 @@ export const PROOF_PARTS: Record<string, string[]> = {
   curl: ["test/movementKindsReplaysCurl.test.ts", "test/curlsProof.test.ts"],
   // 54s-i: the push press's replays and its four exercises' references, a machine of their own, as each new movement since 54h.
   "push-press": ["test/movementKindsReplaysPushPress.test.ts", "test/pushPressesProof.test.ts"],
+  // 54s-ii: the thruster's replays on its own videos with the three exercises' references, its replays on every other movement's
+  // videos, and the Sots press's replays, a machine each: the thruster's whole table in one file ran past a test's 4 GB.
+  thruster: ["test/movementKindsReplaysThruster.test.ts", "test/thrustersProof.test.ts"],
+  "thruster-others": ["test/movementKindsReplaysThrusterOthers.test.ts"],
+  "sots-press": ["test/movementKindsReplaysSotsPress.test.ts"],
   "front-raise": ["test/movementKindsReplaysFrontRaise.test.ts", "test/plateArmsProof.test.ts", "test/overheadPressesProof.test.ts"],
   // 54s-i: the press's replays alone, and the Smith machine's references on a machine of their own: the three took 17.0 and
   // 20.5 minutes on GitHub on two runs of the same code once the push presses' 13 videos joined, too near its 25.

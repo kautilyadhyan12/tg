@@ -12,22 +12,26 @@ import { REPLAYS } from "../../scripts/replays.js";
  *  replay leaves unchanged (`Replay.tried`), so no other row can stop being tried unseen. `told`: the rows of another
  *  movement's video written as told this movement's words (`told`, under it), "<replay>: <label>". `stillCounted`: each row
  *  written in `open` still counts, so that none stays written once it no longer does (the curl's, since its round one). */
-export function underEveryHeldReplay(name: string, videos = 4, open: readonly string[] = [], untried?: readonly string[], told: readonly string[] = [], stillCounted = false): void {
+/** `part`: its own videos and every other movement's ("all"), or one half of them in a file of its own ("own", "others"; 54s-ii: the
+ *  thruster's whole table, read a second after each rep, ran past a test's 4 GB). The numbers are set from every video either way. */
+export function underEveryHeldReplay(name: string, videos = 4, open: readonly string[] = [], untried?: readonly string[], told: readonly string[] = [], stillCounted = false, part: "all" | "own" | "others" = "all"): void {
   const HELD = REPLAYS.filter((r) => r.hold);
   const VIDEOS = proofVideos();
+  const played = part === "all" ? VIDEOS : VIDEOS.filter((v) => (v.entry.movement === name) === (part === "own"));
   const movement = readMovement(name);
   describe(`${movement.name}, under every held replay`, () => {
     // Worked out when this movement's tests run, so each can be run alone (`-t`): each table takes about 8 minutes.
     let all: ReplayRow[] = [];
     let rows: ReplayRow[] = [];
     beforeAll(() => {
-      all = replayTable(movement, VIDEOS, HELD);
+      all = replayTable(movement, played, HELD);
       rows = all.filter((r) => r.tried);
     }, 1_200_000);
 
     it("every held replay is tried on its own videos and on the other movements'", () => {
       expect(new Set(rows.map((r) => r.replay.name))).toEqual(new Set(HELD.map((r) => r.name)));
-      expect(rows.filter((r) => r.entry.movement === movement.name).length).toBeGreaterThanOrEqual(HELD.length * videos - (untried?.length ?? 0));
+      if (part !== "others") expect(rows.filter((r) => r.entry.movement === movement.name).length).toBeGreaterThanOrEqual(HELD.length * videos - (untried?.length ?? 0));
+      if (part !== "own") expect(rows.some((r) => isOther(r.entry, movement.name))).toBe(true);
       if (untried !== undefined) {
         const own = all.filter((r) => r.entry.movement === movement.name);
         expect(own.length).toBe(HELD.length * videos);

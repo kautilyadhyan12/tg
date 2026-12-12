@@ -194,6 +194,25 @@
       "atMost": 43,
       "seen": "when-seen",
       "from": "Set by movement-check from 9 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 375 reps: beyond the furthest rep by half its distance from the middle rep (31; standing 3.22)."
+    },
+    {
+      "name": "no press",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "climb",
+        "measures": [
+          "higher upper arm lean"
+        ]
+      },
+      "atMost": 83.5,
+      "seen": "when-seen",
+      "standard": {
+        "at": 83.5,
+        "room": "none",
+        "source": "Half way between the most a squat's arms climb from its bottom (79.25: Kd's own squat, his arms raised as he stood, usual_v11 at 31 s; overhead squats 0 to 52, their arms overhead all through) and the least a thruster's do as the squat reads them (87.66, Barbell Thruster6), measured 2026-12-12."
+      },
+      "from": "Set by movement-check from its standard, 83.5 (its source beside it), used as it is. The people's furthest rep reads 83.26."
     }
   ]
 }

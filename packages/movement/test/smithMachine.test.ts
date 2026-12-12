@@ -190,7 +190,7 @@ describe("every mistake of each research file is in its camera file, each marked
 describe("each camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it.each([
-    ["smith_machine_squat", "squat", 2, "c15ea71bf39b58fddae0f65efcdc9d45f37dadb68502b63fd7f048e66dc6813d"],
+    ["smith_machine_squat", "squat", 3, "10530176501ae197a10fa7cd109b18a145e7a884be42ffdd514b2d17bee68455"],
     ["smith_machine_hip_thrust", "hip-thrust", 2, "9c750052abdd77329910971a593cae806eb6e990bf0447da63d1b69d85db42d9"],
   ] as const)("%s, on the %s: its file and its movement's are what version %i was made from: change either and raise it here", (id, movement, version, sha) => {
     const made = createHash("sha256").update(text(`exercises/${id}.json`)).update(text(`movements/${movement}.json`)).digest("hex");

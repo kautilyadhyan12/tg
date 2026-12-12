@@ -1,7 +1,7 @@
 {
   "format": 1,
   "id": "barbell_push_jerk",
-  "version": 1,
+  "version": 2,
   "movement": "push-press",
   "research": "Kd's research file \"Barbell Push Jerk\"; its clip is made from Barbell Push Jerk1.mp4 from 4.5 s, filmed from the front (54s-i).",
   "cue": {

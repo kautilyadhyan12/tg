@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 18,
+  "version": 19,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -64,6 +64,9 @@
     { "id": "how_kettlebell_push_press", "when": "rule", "wordings": ["Bell at your shoulder, free arm out. Dip your knees a little, drive up and punch the bell overhead."] },
     { "id": "how_push_jerk", "when": "rule", "wordings": ["Bar on your shoulders. Dip and drive, drop under the bar with straight arms, then stand tall."] },
     { "id": "how_split_jerk", "when": "rule", "wordings": ["Bar on your shoulders. Dip and drive, split your feet as you punch under, then step them together."] },
+    { "id": "how_thruster", "when": "rule", "wordings": ["Bar on the front of your shoulders, elbows high. Squat to parallel, then drive up and press the bar overhead."] },
+    { "id": "how_kettlebell_thruster", "when": "rule", "wordings": ["Hold the bell at your chest with both hands. Squat down, then drive up and press it overhead."] },
+    { "id": "how_sots_press", "when": "rule", "wordings": ["Sit in a deep squat, bar on your upper back. Keep your legs still and press the bar overhead."] },
     { "id": "straight_line_top", "when": "rule", "wordings": ["Stop when your body is in a straight line.", "Rise only until your body is straight."] },
     { "id": "how_barbell_curl", "when": "rule", "wordings": ["Elbows pinned to your sides. Curl the bar to your shoulders, then lower it slowly."] },
     { "id": "how_ez_bar_curl", "when": "rule", "wordings": ["Hold the angled grips, elbows at your sides. Curl to your upper chest and lower it slowly."] },

@@ -1,5 +1,5 @@
 // Made by voice-cut (packages/movement/scripts/voice-cut.ts) from the coach's lines (packages/movement/voice/lines.json,
-// version 18) and Kd's recording, every clip read back saying its own words: never edited by hand.
+// version 19) and Kd's recording, every clip read back saying its own words: never edited by hand.
 import clip_go_lower_1 from "../../assets/voice/go_lower_1.m4a";
 import clip_go_lower_2 from "../../assets/voice/go_lower_2.m4a";
 import clip_go_lower_3 from "../../assets/voice/go_lower_3.m4a";
@@ -69,6 +69,9 @@ import clip_how_push_press_1 from "../../assets/voice/how_push_press_1.m4a";
 import clip_how_kettlebell_push_press_1 from "../../assets/voice/how_kettlebell_push_press_1.m4a";
 import clip_how_push_jerk_1 from "../../assets/voice/how_push_jerk_1.m4a";
 import clip_how_split_jerk_1 from "../../assets/voice/how_split_jerk_1.m4a";
+import clip_how_thruster_1 from "../../assets/voice/how_thruster_1.m4a";
+import clip_how_kettlebell_thruster_1 from "../../assets/voice/how_kettlebell_thruster_1.m4a";
+import clip_how_sots_press_1 from "../../assets/voice/how_sots_press_1.m4a";
 import clip_straight_line_top_1 from "../../assets/voice/straight_line_top_1.m4a";
 import clip_straight_line_top_2 from "../../assets/voice/straight_line_top_2.m4a";
 import clip_how_barbell_curl_1 from "../../assets/voice/how_barbell_curl_1.m4a";
@@ -121,7 +124,7 @@ import clip_workout_complete_1 from "../../assets/voice/workout_complete_1.m4a";
 import clip_workout_complete_2 from "../../assets/voice/workout_complete_2.m4a";
 
 /** The lines file's version the clips were recorded for. */
-export const VOICE_CLIPS_VERSION = 18;
+export const VOICE_CLIPS_VERSION = 19;
 
 /** Each line's clips, one a wording, in the line's own order, by the line's id. */
 export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
@@ -182,6 +185,9 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   how_kettlebell_push_press: [clip_how_kettlebell_push_press_1],
   how_push_jerk: [clip_how_push_jerk_1],
   how_split_jerk: [clip_how_split_jerk_1],
+  how_thruster: [clip_how_thruster_1],
+  how_kettlebell_thruster: [clip_how_kettlebell_thruster_1],
+  how_sots_press: [clip_how_sots_press_1],
   straight_line_top: [clip_straight_line_top_1, clip_straight_line_top_2],
   how_barbell_curl: [clip_how_barbell_curl_1],
   how_ez_bar_curl: [clip_how_ez_bar_curl_1],
