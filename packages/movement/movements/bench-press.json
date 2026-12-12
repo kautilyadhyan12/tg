@@ -16,8 +16,8 @@
           "upper arms lean"
         ]
       },
-      "atLeast": 120,
-      "from": "The arms raised: the upper arms within 60 degrees of pointing straight up, lying flat, on an incline or on a decline (not fitted)."
+      "atLeast": 125,
+      "from": "The arms raised: the upper arms within 55 degrees of pointing straight up (not fitted): half way between the highest a bottom reads, 117 (the phone's reading of Kd's close-grip rep from the foot of the bench, in 3D), and the lowest a top reads, 133 (his medium grip's under the phone chip's gap), so a bottom held still is never back at the top."
     },
     {
       "read": {
@@ -26,9 +26,9 @@
           "both elbows"
         ]
       },
-      "atLeast": 130,
+      "atLeast": 127,
       "seen": "when-seen",
-      "from": "The arms nearly straight: the elbows within 50 degrees of straight where read (not fitted)."
+      "from": "The arms nearly straight: the elbows within 53 degrees of straight where read (not fitted): half way between a pause on the way down that must not be a top, 124 (Kd's side-on decline presser, shaken or done twice as slowly), and the lowest a top reads, 129 (his flat bench medium grip from the foot of the bench, under the phone chip's gap)."
     },
     {
       "read": {
@@ -37,9 +37,9 @@
           "trunk lean"
         ]
       },
-      "atLeast": 17,
+      "atLeast": 23,
       "seen": "when-seen",
-      "from": "Lying back: the trunk at least 17 degrees from upright where read, the line of the movement's own \"lying back\" (not fitted)."
+      "from": "Lying back: the trunk at least 23 degrees from upright where read, the line of the movement's own \"lying back\" (not fitted)."
     }
   ],
   "rules": [
@@ -54,7 +54,7 @@
       "seen": "always",
       "short": "Go lower to count.",
       "unseen": "Keep your whole body in view.",
-      "from": "Set by movement-check from 7 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 229 reps: a quarter of the way back towards standing from the shallowest rep (43.88; standing 0)."
+      "from": "Set by movement-check from 7 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 230 reps: a quarter of the way back towards standing from the shallowest rep (43.88; standing 0)."
     },
     {
       "name": "elbows bend",
@@ -92,7 +92,12 @@
       },
       "atLeast": 30,
       "seen": "when-seen",
-      "from": "Set by movement-check from 7 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 229 reps: half way to the nearest rep of another movement, as filmed, that only this rule keeps out (13.98: movementCheck.ts `keptOut`), nearer than the usual room (45.07; standing 13.34)."
+      "standard": {
+        "at": 30,
+        "room": "none",
+        "source": "Not fitted: half way between the least a bench press reads at the bottom, his close-grip rep from the foot of the bench, 39.8 on the laptop and 33.8 on the phone (read in 3D, the arms pointing at it), and the triceps extensions it alone keeps out as filmed, 4 to 14 (his incline triceps presser). Fitted it was 30, and 58 with the bald decline presser left out."
+      },
+      "from": "Set by movement-check from its standard, 30 (its source beside it), used as it is. The people's furthest rep reads 45.07."
     },
     {
       "name": "lying back",
@@ -104,14 +109,14 @@
           "trunk lean"
         ]
       },
-      "atLeast": 17,
+      "atLeast": 23,
       "seen": "when-seen",
       "standard": {
-        "at": 17,
+        "at": 23,
         "room": "none",
-        "source": "Not fitted: half way between the most a standing press leans back at its bottom, 6.7 degrees (a dumbbell shoulder press), and the least a bench press reads, 27.4 (Kd's incline bench press, whose picture's down is not the room's; an incline bench of 30 to 45 degrees lies the trunk 45 to 60 from upright, as a phone's own sensor reads it). Fitted it was -5."
+        "source": "Not fitted: half way between the most a sit-up holding a weight up comes up to while its arms move as a press's do, 20.4 degrees from upright (a passer-by hiding its top, where \"trunk still\" reads nothing), and the least a bench press reads, 27.4 (Kd's incline presser); a standing press reads 6.7 at most. Fitted it was -5."
       },
-      "from": "Set by movement-check from its standard, 17 (its source beside it), used as it is. The people's furthest rep reads 27.36."
+      "from": "Set by movement-check from its standard, 23 (its source beside it), used as it is. The people's furthest rep reads 27.36."
     },
     {
       "name": "trunk still",

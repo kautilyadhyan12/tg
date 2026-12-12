@@ -4033,6 +4033,84 @@ lying "wrong1" clip, whose man lowers 0.8 s after the pose model first finds him
   bench's slope (the trunk's lean on it gives the slope, his incline men's benches 30 to 43 degrees, but no video shows one set wrong), a
   lean back, the back's arch or the hips lifting, the wrists, the head, the shoulders, the breath, the weight and getting it into place; a
   rep lowered short is the count's own rule ("Go lower to count.").
+**As built, the bench presses (54n-i, 2026-12-12; `rulings/2026-12-12-54n-i.md`).** Kd's six bench press folders, seven exercises on
+one movement of their own (`movements/bench-press.json`), each a camera file of its research file's every mistake with its how-to
+(voice lines version 20, Kd's recording): the Flat Bench Press in his three grips, each its own exercise with its own clip
+(`exercises/flat_bench_press_close_grip.json`, `_medium_grip`, `_wide_grip`, 6 mistakes each), the Incline Barbell Bench Press (his two
+incline folders, one in a rack, one exercise, `incline_barbell_bench_press.json`, 9), the Decline Barbell Bench Press
+(`decline_barbell_bench_press.json`, 10), the Decline Dumbbell Bench Press (`decline_dumbbell_bench_press.json`, 6) and the Close-Grip
+Kettlebell Floor Press (`close_grip_kettlebell_floor_press.json`, 6). Their clips' sources: the three reps of Flat Barbell Bench Press's
+second take, one a grip (from the foot of the bench and above), Incline Barbell Bench Press (with a suitable rack)2 (from his front right
+and above), the top half of Decline Barbell Bench Press (with a suitable rack)3 and Decline Dumbbell Bench Press1 (from the head of the
+bench and above) and Close-Grip Kettlebell Floor Press (side on at floor level). **The videos:** 12 measured (the decline barbell video
+that holds the same set filmed two ways, one above the other, cut apart on the laptop and never kept), two floor presses kept before as
+other movements', and his two bench press clips of 2026-10-01 (`barbell_bench_press_reference`, `dumbbell_bench_press_reference_head_end`),
+each counted by eye from pictures three or four a second and drawn with the model's points. Judged: 14 sets of 8 people, 30 reps; the flat
+video's first take, the hands sliding out along the bar at the top, a set that counts 0; its second take, one rep a grip, each grip a set of
+its own (a set keeps one grip); the head-end dumbbell clip in two sets, elbows flared to 90 and then tucked. Reported, never judged: the
+incline coaching video (from his feet the model follows the coach standing behind the bench), and two filmed by a moving hand.
+- **The drive is the upper arms' lean, lowered from pointing up** (read "either"): side on and from either end of the bench the elbow's
+  own angle is refused on the picture at the bottom of many presses and read up to 30 degrees too open in 3D, while the upper arms'
+  lean is given. **Standing ready:** the upper arms within 55 degrees of pointing straight up (125, half way between the highest a bottom reads, 117, the
+  phone's reading of his close-grip rep in 3D, and the lowest a top reads, 133: a bottom held still 0.2 s is never back at the top), the elbows within 53 of straight
+  where read (127: half way between his side-on decline presser's pause on the way down, 124 shaken or done twice as slowly, which
+  read as back at the top and split a press in two, and the lowest top, 129, his flat medium grip's under the phone chip's gap) and the trunk lying back, 23 degrees or more from upright where read (a standing press is never ready).
+- **The rules,** set by `movement-check` from the 7 people who set numbers, as filmed and under the replays that set numbers (229 reps),
+  each person left out in turn: **depth**, the upper arms lowered at least 32 degrees ("Go lower to count.", the squat's own line; Kd's
+  people's shallowest 43.88, the decline barbell from the head of the bench, where the arms reach the camera's way); and five match
+  rules, another movement with no word when broken: **forearms upright**, the forearms at least 30 degrees higher than the upper arms at
+  the bottom, each side read on its own (the research files' forearms vertical at the bottom; not fitted: half way between his close-grip
+  rep from the foot of the bench, 39.8 on the laptop and 33.8 on the phone, read in 3D with the arms pointing at it, and the triceps
+  extensions it alone keeps out as filmed, 4 to 14, his incline presser's; a lying extension reads -40; fitted it was 30, and 58 with the
+  bald decline presser left out, refusing his own presses), **elbows bend** at most 140 at the bottom (not
+  fitted: a chest fly or a pullover keeps the arms almost straight; fitted it was 121, refusing his close-grip rep read in 3D at 124.5),
+  **lying back** at least 23 over the rep (not fitted: half way between a weighted sit-up's 20.4, its arms moving as a press's do with a
+  passer-by hiding its top, where "trunk still" reads nothing, and his incline presser's least, 27.4, whose picture's down is not the
+  room's; a standing press reads 6.7 at most; fitted it was -5), **trunk still** within 20 (not fitted: his people's 6.83 at most; a sit-up moves 54 or
+  more) and **takes its time**, half a second at least (the curl's; his quickest 0.87 s).
+- **The tools:** a drive lowering the upper arms is measured in steps of 40 degrees (`MEASURING_UPPER_ARM`), not the trunk's 15: the hands
+  sliding along the bar at the top move the upper arms about 30 degrees, and a floor presser's arm handed from the picture to the 3D points
+  broke a press into dips. The front raise and the overhead press, which raise the arms, keep the 15 their numbers were set with (with
+  40 the press's fitting found 220 reps where its file says 212, its numbers the same). `voice-cut` reads a lone ten (20 to 90) as its word, as it
+  read one to ten (whisper hears "thirty degrees" as "30 degrees").
+- **The lock mended (52d), every exercise's:** before a set has counted, a body that goes on from the person's look before their newest
+  is them too (`OnePerson`), so one picture's thrown size decides nothing. Seen along the bench from its foot a lying body's size is
+  read from little of it, and the flat video throws it 1.25 to 1.57 times in single pictures, 13 times in 12.8 s; one inside the room
+  at his place (1.32) became his newest look, the next, back to his own size, was 1.35 times from it, went on from nothing, and he was
+  withheld as somebody else for up to 2 s (his first take 59 pictures, his wide-grip rep lost). Once a set has counted, its place
+  already took such a picture. `onePersonThrownSize.test.ts` holds his first take and his wide-grip rep followed, and three squat sets
+  with a picture's size drawn 1.33 times the one before and the next 1.37 smaller each followed and counted as before (each red with the
+  mend taken out: 59, 49 and 90 pictures withheld).
+- **Measured:** as filmed every judged set counts by eye under each of the seven files, with each person left out too, nothing marked and
+  the coach saying only the count; every other movement's video counts 0 under the bench press and is told nothing, as filmed, with every
+  set of numbers and under every held replay, the overhead presses, push presses, triceps extensions, curls, sit-ups and squats among
+  them, but the one case written below; the overhead press, triceps extension, curl, sit-up, push press and front raise count none of
+  the bench videos and tell them nothing as filmed. Under every held replay every judged set counts by eye (30 of 30, 29 where a
+  passer-by hides one between reps); each clip's source exactly, nothing marked or said, under every held replay and from a phone on the
+  floor (shown, every judged set 30 of 30). The phone's own reading of the 12 new videos (Kd's phone, 826 s, `phone-test --kind bench`,
+  kept by `keep-phone-points`) counts, marks and says what the laptop's does on 259 of the 260 proof videos under the bench press, the
+  incline coaching video's one difference written on it (reported, never judged), and under the squat 255 of 260, the five open cases
+  as before. The small model's gap (shown; the app does not use it) loses 5 of 30 and counts an incline triceps extension twice. The
+  lock's numbers (0.95 m, 1.35) are set from six other movements and do not move.
+- **A known case, written on its video:** under the bench press the incline triceps extension's first lowering (Incline Dumbbell Triceps
+  Extension4, as its video begins), done 1.5 or 2 times as slowly, counts one press: its upper arms drop 39 degrees and its forearms
+  stand 30.3 above them at the bottom, at the line; as filmed it is refused for its speed (0.47 s). A line above it (38) refused the
+  phone's reading of the close-grip rep at its own clip's place (33.8), a proper press.
+- **Written open, each on its video, counted 0 and told nothing, none a clip's source:** Decline Barbell Bench Press (with a suitable
+  rack)1, filmed from above his head (as the bar comes down the body check refuses his shoulders and arms, their lengths breaking from
+  the top's, 0.83 to 1.6 s, so his one rep is never seen whole; the take change cuts off his second); Close-Grip Kettlebell Floor Press1
+  (side on, his upper arms point at the phone at each bottom, the picture refuses them and the 3D points read them 25 to 50 degrees
+  above level, so each press reads as dips of 17 to 23 degrees); his barbell bench press clip filmed low from his feet (the picture and
+  the 3D points both read his trunk upright, 0 to 1.7 degrees: from there a lying press and a standing press look alike, and "lying
+  back" refuses every press).
+- **What the camera does not check** (each on its page, with why): every mistake of the seven files, so the camera counts the seven and
+  coaches none yet: flared elbows (on his one video that shows them flared to 90, the head-end dumbbell clip, the camera reads the upper
+  arm against the trunk at 56.9 to 58.1 degrees at the flared bottoms and 52.1 to 58.9 at the tucked ones, in 3D only; the elbows' width
+  is not a body measure; the two elbows clips were cut from his recording), bouncing, the hips lifting, the bench's slope (his videos'
+  pictures are not level: his incline reads the trunk 28 to 35 degrees from upright on a bench of about 45), where the bar touches, the
+  bell drifting to the face, uneven pressing, the wrists, the thumbs, the shoulder blades, the head and the breath, the weight, the spotter
+  and getting the weights into place. Try the camera has the seven; none has a Library page yet (the Library's Bench Press, dumbbells,
+  waits for the Flat Dumbbell Bench Press's research file).
 **As built, the push press and the jerks (54s-i, 2026-12-11; `rulings/2026-12-11-54s-i.md`).** Kd's Barbell Push Press, Kettlebell
 Push Press, Barbell Push Jerk and Barbell Split Jerk folders, four exercises on one movement of their own (`movements/push-press.json`),
 each a camera file of its research file's every mistake with its how-to (voice lines version 18 with the curls' elbows correction, Kd's recording): the Barbell Push

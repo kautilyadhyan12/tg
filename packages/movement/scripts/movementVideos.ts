@@ -1616,6 +1616,18 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   {
     file: "movement-points/triceps_incline_dumbbell_4",
     movement: "triceps-extension",
+    under: {
+      "bench-press": {
+        replayOpen: {
+          replays: ["slower", "twice as slow"],
+          why:
+            "54n-i: under the bench press, the first lowering of his arms as the video begins (0.3 to 0.8 s, under the play button) " +
+            "counts one press when done 1.5 or 2 times as slowly: its upper arms drop 39 degrees and its forearms stand 30.3 above " +
+            "them at the bottom, at the line of \"forearms upright\" (30); as filmed it takes 0.47 s and is refused for its speed. A " +
+            "line above it refused the phone's reading of the close-grip bench rep at its own clip's place (33.8). Never told anything.",
+        },
+      },
+    },
     person: "man, beard, black T-shirt and shorts, red ball",
     view: "between",
     reps: 3,
@@ -1751,7 +1763,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   },
   {
     file: "movement-points/bench_flat_barbell",
-    cut: [6.17, 8.7],
+    cut: [6.25, 8.5],
     movement: "bench-press",
     person: "man, black cap, white vest, flat bench in a rack",
     view: "front",
@@ -1761,7 +1773,10 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     seen:
       "2026-12-12 (54n-i; Kd's Flat Barbell Bench Press, its second take, from 6.17 s, the source of the close grip clip): the same man, bench " +
       "and phone place, words and a muscle drawing over the top. It holds one rep with each grip, close, medium and wide, each played as a set " +
-      "of its own, since a set keeps one grip: close, the bar up (6.2 s), at his chest (7.5 to 7.9) and up (8.5): one.",
+      "of its own, since a set keeps one grip: close, the bar up (6.2 s), at his chest (7.5 to 7.9) and up (8.5): one, played to 8.5 s, " +
+      "where his hands begin to slide out to the medium grip. Played from 6.25 " +
+      "s, where both readings have him at the top: the phone's reading of the picture at 6.20 s, the take's first, throws his size 0.62 " +
+      "times, and a set's first picture held as its start taught the lock that size.",
   },
   {
     file: "movement-points/bench_flat_barbell",
@@ -1788,6 +1803,13 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     seen:
       "2026-12-12 (54n-i; Kd's Flat Barbell Bench Press, the wide grip rep of its second take, the source of the wide grip clip): the bar up " +
       "(10.85 s), at his chest (11.2 to 11.9) and up (12.5), as the picture slowly widens over its last second: one.",
+    checked: {
+      kinds: ["camera", "fade"],
+      why:
+        "54n-i, 2026-12-12: no fade and no other take, the same man, bench and mirror in every picture (sheet drawn three a second); from " +
+        "11.70 s to the end the picture widens 11% a second, which the check also reads as the room changing. The rules read the arms' " +
+        "and the trunk's angles, which a zoom does not change, and the lock's size room (1.35) takes the 11% a second.",
+    },
   },
   {
     file: "movement-points/bench_incline_barbell_1",
@@ -1822,6 +1844,17 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     file: "movement-points/bench_incline_barbell_3",
     cut: [0, 27.9],
     movement: "bench-press",
+    under: {
+      "bench-press": {
+        phoneOpen: {
+          why:
+            "Reported, never judged (the model follows the coach behind the bench): in its slowed side-on take, close, his head behind " +
+            "the plate, the phone's reading counts one press more than the laptop's (27.4 s), where the laptop's reads his elbows 154 at " +
+            "the bottom.",
+          differences: ["the laptop counts 2, the phone 3", "the phone also says 26.4 s counted"],
+        },
+      },
+    },
     person: "man, olive T-shirt, incline bench, a coach behind",
     view: "front",
     reps: null,
