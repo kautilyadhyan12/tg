@@ -4055,7 +4055,7 @@ incline coaching video (from his feet the model follows the coach standing behin
   phone's reading of his close-grip rep in 3D, and the lowest a top reads, 133: a bottom held still 0.2 s is never back at the top), the elbows within 53 of straight
   where read (127: half way between his side-on decline presser's pause on the way down, 124 shaken or done twice as slowly, which
   read as back at the top and split a press in two, and the lowest top, 129, his flat medium grip's under the phone chip's gap) and the trunk lying back, 23 degrees or more from upright where read (a standing press is never ready).
-- **The rules,** set by `movement-check` from the 7 people who set numbers, as filmed and under the replays that set numbers (229 reps),
+- **The rules,** set by `movement-check` from the 7 people who set numbers, as filmed and under the replays that set numbers (230 reps),
   each person left out in turn: **depth**, the upper arms lowered at least 32 degrees ("Go lower to count.", the squat's own line; Kd's
   people's shallowest 43.88, the decline barbell from the head of the bench, where the arms reach the camera's way); and five match
   rules, another movement with no word when broken: **forearms upright**, the forearms at least 30 degrees higher than the upper arms at
@@ -4074,7 +4074,9 @@ incline coaching video (from his feet the model follows the coach standing behin
   40 the press's fitting found 220 reps where its file says 212, its numbers the same). `voice-cut` reads a lone ten (20 to 90) as its word, as it
   read one to ten (whisper hears "thirty degrees" as "30 degrees").
 - **The lock mended (52d), every exercise's:** before a set has counted, a body that goes on from the person's look before their newest
-  is them too (`OnePerson`), so one picture's thrown size decides nothing. Seen along the bench from its foot a lying body's size is
+  is them too (`OnePerson`), so one picture's thrown size after the set's first decides nothing. A set's very first picture thrown still
+  teaches the lock that size, and the true body is then held as somebody else until the lock's 3 s (the phone's reading of the flat
+  video's picture at 6.20 s does so: the close-grip set is played from 6.25 s, written on it); for a later lock job. Seen along the bench from its foot a lying body's size is
   read from little of it, and the flat video throws it 1.25 to 1.57 times in single pictures, 13 times in 12.8 s; one inside the room
   at his place (1.32) became his newest look, the next, back to his own size, was 1.35 times from it, went on from nothing, and he was
   withheld as somebody else for up to 2 s (his first take 59 pictures, his wide-grip rep lost). Once a set has counted, its place
@@ -4103,6 +4105,11 @@ incline coaching video (from his feet the model follows the coach standing behin
   above level, so each press reads as dips of 17 to 23 degrees); his barbell bench press clip filmed low from his feet (the picture and
   the 3D points both read his trunk upright, 0 to 1.7 degrees: from there a lying press and a standing press look alike, and "lying
   back" refuses every press).
+- **Limits, in plain sight:** "lying back" alone keeps the overhead presses out (every arm rule matches a press lowered to the shoulders),
+  and it reads only where the picture or the 3D points give the trunk, so a standing press whose trunk is read nowhere would count; no
+  video shows one, and a standing body's trunk is read in every proof video. A phone low at the foot of the bench reads a lying body as
+  standing and counts nothing (the clip filmed from there, written open); the movement's own place says raised. The incline presser's
+  trunk, read from his front right on pictures whose down is not the room's, reads 27.4 at the least against the line's 23.
 - **What the camera does not check** (each on its page, with why): every mistake of the seven files, so the camera counts the seven and
   coaches none yet: flared elbows (on his one video that shows them flared to 90, the head-end dumbbell clip, the camera reads the upper
   arm against the trunk at 56.9 to 58.1 degrees at the flared bottoms and 52.1 to 58.9 at the tucked ones, in 3D only; the elbows' width

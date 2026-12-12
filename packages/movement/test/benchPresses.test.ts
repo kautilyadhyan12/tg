@@ -183,7 +183,7 @@ describe("a bench press drawn as Kd's people do one", () => {
     expect(reps(on(press(), () => ({ trunk: 120 })))).toEqual(COUNTED);
   });
 
-  it("the arms never raised (a push-up's arms hanging to the floor, the upper arms at 20): nothing begins", () => {
+  it("the arms never raised (the upper arms from 20 to 80 degrees from hanging, never at the start's 125): nothing begins", () => {
     expect(reps(arms(press(), (_a, t) => ({ upper: 20 + 60 * downAt(t) })))).toEqual([]);
   });
 });
@@ -227,15 +227,19 @@ describe("the movement's match rules: another movement is not counted, and is to
 
   it.each([
     [45, COUNTED],
+    [30.1, COUNTED],
+    [29.9, otherBy("forearms upright")],
     [15, otherBy("forearms upright")],
-  ] as const)("forearms upright: at the bottom the forearms %i degrees higher than the upper arms (a triceps extension folds them back; Kd's incline triceps reads 4 to 14)", (gap, want) => {
+  ] as const)("forearms upright: at the bottom the forearms %d degrees higher than the upper arms, the line 30 (a triceps extension folds them back; Kd's incline triceps reads 4 to 14, and 30.3 done 1.5 times as slowly)", (gap, want) => {
     expect(reps(arms(press(), (a, t) => ({ forearm: (a.upper ?? 0) + gap + (170 - (a.upper ?? 0) - gap) * (1 - downAt(t)) })))).toEqual(want);
   });
 
   it.each([
     [25, COUNTED],
+    [23.1, COUNTED],
+    [22.9, otherBy("lying back")],
     [8, otherBy("lying back")],
-  ] as const)("lying back: the trunk %i degrees from upright through the rep (a standing press reads 0 to 7)", (trunk, want) => {
+  ] as const)("lying back: the trunk %d degrees from upright through the rep, the line 23 (a weighted sit-up whose top a passer-by hides reads 20.4; a standing press 0 to 7)", (trunk, want) => {
     // Ready lying back first, then the trunk as drawn for the rep: a standing press is never ready at all.
     expect(reps(on(press(), (_p, t) => ({ trunk: t < 1500 ? 30 : trunk })))).toEqual(want);
   });

@@ -237,7 +237,8 @@ export class OnePerson {
   /** The person's newest look whose size was read; null before anybody was followed. */
   private person: Look | null = null;
   /** The person's look before their newest whose size was read, of the same person (none after a new person): before the set
-   *  has counted a body that goes on from it is them too, so one picture's thrown size decides nothing (54n-i). */
+   *  has counted a body that goes on from it is them too, so one picture's thrown size after the set's first decides nothing
+   *  (54n-i). A set's very first picture thrown is still taken as the person's size: there is no look before it. */
   private before: Look | null = null;
   /** When the person was last given. */
   private seenAt: number | null = null;

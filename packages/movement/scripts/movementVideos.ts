@@ -1994,7 +1994,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
         open:
           "Counted 0 of 3, told nothing: side on, at each bottom his upper arms point at the phone, the picture refuses them and the 3D " +
           "points read them 25 to 50 degrees above level, so each press reads as small dips of 17 to 23 degrees and the elbows 138 to 173. " +
-          "It sets no number. The floor press's clip source, side on with her upper arms along the floor, counts every rep.",
+          "It sets no number. The floor press's clip source, side on with his upper arms along the floor, counts every rep.",
       },
     },
     person: "man, shirtless, grey trousers, pink bell",

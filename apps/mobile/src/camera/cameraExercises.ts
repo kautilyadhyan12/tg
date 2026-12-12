@@ -20,9 +20,6 @@ import conventionalDeadliftCamera from "@app/movement/exercises/conventional_bar
 import declineBarbellBenchPressCamera from "@app/movement/exercises/decline_barbell_bench_press.json";
 import declineDumbbellBenchPressCamera from "@app/movement/exercises/decline_dumbbell_bench_press.json";
 import declineSitUpCamera from "@app/movement/exercises/decline_sit_up.json";
-import flatBenchPressCloseGripCamera from "@app/movement/exercises/flat_bench_press_close_grip.json";
-import flatBenchPressMediumGripCamera from "@app/movement/exercises/flat_bench_press_medium_grip.json";
-import flatBenchPressWideGripCamera from "@app/movement/exercises/flat_bench_press_wide_grip.json";
 import dumbbellHammerPreacherCurlCamera from "@app/movement/exercises/dumbbell_hammer_preacher_curl.json";
 import dumbbellHipThrustCamera from "@app/movement/exercises/dumbbell_hip_thrust.json";
 import dumbbellOverheadTricepsCamera from "@app/movement/exercises/dumbbell_overhead_triceps_extension.json";
@@ -32,9 +29,12 @@ import dumbbellRomanianDeadliftCamera from "@app/movement/exercises/dumbbell_rom
 import dumbbellShoulderPressCamera from "@app/movement/exercises/dumbbell_shoulder_press.json";
 import dumbbellStepUpCamera from "@app/movement/exercises/dumbbell_step_up.json";
 import ezBarPreacherCurlCamera from "@app/movement/exercises/ez_bar_preacher_curl.json";
+import flatBenchPressCloseGripCamera from "@app/movement/exercises/flat_bench_press_close_grip.json";
+import flatBenchPressMediumGripCamera from "@app/movement/exercises/flat_bench_press_medium_grip.json";
+import flatBenchPressWideGripCamera from "@app/movement/exercises/flat_bench_press_wide_grip.json";
 import hipExtensionCamera from "@app/movement/exercises/hip_extension_45_degree.json";
-import inclineDumbbellCurlCamera from "@app/movement/exercises/incline_dumbbell_curl.json";
 import inclineBarbellBenchPressCamera from "@app/movement/exercises/incline_barbell_bench_press.json";
+import inclineDumbbellCurlCamera from "@app/movement/exercises/incline_dumbbell_curl.json";
 import inclineDumbbellTricepsCamera from "@app/movement/exercises/incline_dumbbell_triceps_extension.json";
 import kettlebellDeadliftCamera from "@app/movement/exercises/kettlebell_deadlift.json";
 import kettlebellForwardLungeCamera from "@app/movement/exercises/kettlebell_forward_lunge.json";
@@ -63,8 +63,8 @@ import plateFrontRaiseCamera from "@app/movement/exercises/weight_plate_front_ra
 import plateGobletCamera from "@app/movement/exercises/weight_plate_goblet_squat.json";
 import plateOverheadPressCamera from "@app/movement/exercises/weight_plate_overhead_press.json";
 import plateSitUpCamera from "@app/movement/exercises/weight_plate_sit_up.json";
-import calfRaise from "@app/movement/movements/calf-raise.json";
 import benchPress from "@app/movement/movements/bench-press.json";
+import calfRaise from "@app/movement/movements/calf-raise.json";
 import curl from "@app/movement/movements/curl.json";
 import deadlift from "@app/movement/movements/deadlift.json";
 import frontRaise from "@app/movement/movements/front-raise.json";
