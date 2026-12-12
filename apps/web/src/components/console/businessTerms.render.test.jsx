@@ -37,7 +37,9 @@ const ORG = () => {
 const AT = '2026-12-04T10:00:00.000Z';
 const BT = BUSINESS_DOCUMENTS.businessTerms;
 const DPA = BUSINESS_DOCUMENTS.dataAgreement;
-const answer = (bt, dpa = bt) => ({
+/** `dpa` left out is in the same state as `bt`: today's version of its own, an older one, or none. The two documents' versions
+ *  move apart (Q6 moved the Business Terms to 2), so a person who accepted today's holds each document's own. */
+const answer = (bt, dpa = bt !== null && bt.version === BT.version ? { ...bt, version: DPA.version } : bt) => ({
   data: {
     businessTerms: {
       documents: [
@@ -189,7 +191,7 @@ describe("Settings' section", () => {
     await waitFor(() => expect(report).toHaveBeenLastCalledWith('kwazo-business-terms', 'main', { line: 'Waiting to be accepted', attention: false, unsaved: false }));
 
     const box = within(screen.getByTestId('business-terms-accept'));
-    expect(box.getByText("KWAZO's Business Terms and Data Processing Agreement have changed since Iron House accepted them.")).toBeTruthy();
+    expect(box.getByText(/^KWAZO's Business Terms and Data Processing Agreement have changed since Iron House accepted them\./)).toBeTruthy();
     expect(screen.getByTestId('terms-tick').textContent).toBe(
       "I agree to the new versions of KWAZO's Business Terms and Data Processing Agreement for Iron House.",
     );

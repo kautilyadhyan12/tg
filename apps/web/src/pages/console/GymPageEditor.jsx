@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowDown, ArrowLeft, ArrowUp, Check, Eye, EyeOff, Loader2, Pencil } from 'lucide-react';
-import { GYM_PAGE_PART_WORDS, coachesWords, gymPageSectionIdSchema, isCoachSpot, isPhotoPlace, partWords } from '@app/shared';
+import { GYM_PAGE_PART_WORDS, WEBSITE_TAKEN_DOWN_WORDS, coachesWords, gymPageSectionIdSchema, isCoachSpot, isPhotoPlace, partWords } from '@app/shared';
 import { orgService } from '../../api/orgsApi';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
 import { Question } from '../../components/console/ConsoleBoxes';
@@ -240,8 +240,9 @@ function Website({ org }) {
   }, [lit, stage, part]);
 
   const origin = typeof window === 'undefined' ? '' : window.location.origin;
-  const link = page === null ? '' : gymPageUrl(origin, page.slug);
-  const code = page === null ? '' : embedCode(origin, page.slug, org.name ?? '');
+  // The website's own address, as the server has it (Q6: `kwazo.fyi/{slug}`); this console's own where it sends none.
+  const link = page === null ? '' : page.address ? page.address : gymPageUrl(origin, page.slug);
+  const code = page === null ? '' : embedCode(link, org.name ?? '');
 
   // A question opens with its suggestion in place where there is nothing yet; Skip puts back the draft from before it.
   // `base`: the draft it opens on, the one a Skip has just put back included (this render's `g.draft` is from before it).
@@ -520,7 +521,13 @@ function Website({ org }) {
             {mayChange ? 'Press any part of your website to change it.' : page.mayChange ? readOnlyNote(org.orgType) : 'Only the owner can change your website. You can copy its link.'}
           </p>
         </div>
-        <LinkRow link={link} shown={page.shown} />
+        {page.takenDownAt ? (
+          <div className="c-callout flex-col items-start" role="status" data-testid="website-taken-down">
+            <p className="c-s15 m-0">{WEBSITE_TAKEN_DOWN_WORDS.banner(takenDownDay(page.takenDownAt, org.timezone))}</p>
+            <p className="c-s14 c-t2 m-0">{WEBSITE_TAKEN_DOWN_WORDS.ask}</p>
+          </div>
+        ) : null}
+        <LinkRow link={link} shown={page.shown && !page.takenDownAt} />
         {/* The contact form's code, for everyone who opens Your website; the owner also finds it in Get in touch's box. */}
         {!mayChange ? <ContactControls code={code} /> : null}
         {mayChange ? (
@@ -577,7 +584,12 @@ function Website({ org }) {
           <ArrowLeft aria-hidden="true" className="w-4 h-4" /> Console
         </Link>
         <span className="c-s16 c-w6 c-t1 c-ell">Your website</span>
-        {page !== null ? <span className={page.shown ? 'c-tag c-tag-good' : 'c-tag c-tag-plain'}>{page.shown ? 'Live' : 'Not published'}</span> : null}
+        {/* Taken down by KWAZO (Q6) is never called Live: visitors see nothing. */}
+        {page !== null ? (
+          <span className={page.takenDownAt ? 'c-tag c-tag-bad' : page.shown ? 'c-tag c-tag-good' : 'c-tag c-tag-plain'}>
+            {page.takenDownAt ? 'Taken down' : page.shown ? 'Live' : 'Not published'}
+          </span>
+        ) : null}
         {wide && page !== null ? (
           <span className="ml-auto">
             <ScreenSwitch value={size} onChange={setSize} />
@@ -635,14 +647,27 @@ function Website({ org }) {
 }
 
 /** Publish, Save changes and Take offline, at the foot of the side panel, with a line saying where the website stands. */
+/** The day KWAZO took the website down, as the business reads dates, in its own time zone. */
+function takenDownDay(at, timezone) {
+  const when = new Date(at);
+  try {
+    return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: timezone ?? undefined }).format(when);
+  } catch {
+    return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(when);
+  }
+}
+
 function PublishBar({ g, off, onOffline, fixTitle = null, onFix = null }) {
   const { page } = g;
   const live = page.shown;
+  // Taken down by KWAZO (Q6): what is saved is kept, and visitors see none of it until it is back.
+  const down = Boolean(page.takenDownAt);
   const where = fixTitle ?? 'Get in touch';
   const status =
     g.error ??
     (g.blocked ? `Your website can\u2019t be saved until a box in ${where} is fixed.` : null) ??
     g.done ??
+    (down ? (g.changed ? WEBSITE_TAKEN_DOWN_WORDS.barChanged : WEBSITE_TAKEN_DOWN_WORDS.bar) : null) ??
     (live
       ? g.changed
         ? 'Not saved yet. Press Save changes to put them on your website.'

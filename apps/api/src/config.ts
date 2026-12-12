@@ -221,6 +221,17 @@ const envSchema = z.object({
   // production, so a deploy never keeps them in a temporary folder; elsewhere unset
   // means one under the system's temporary folder.
   PHOTO_DIR: z.string().trim().min(1).max(500).optional(),
+  // The business websites' own address (Q6; Kd, 2026-12-12: `https://kwazo.fyi`, an address of their own, never
+  // getkwazo.com): a website is `{PAGES_ORIGIN}/{slug}`, and its page, its list for Google and its robots.txt answer only
+  // there. Unset, a website is the console's own `/gyms/{slug}`, and in production nothing serves the page. An origin only:
+  // no path, no "/" at its end.
+  PAGES_ORIGIN: z
+    .url()
+    .refine((v) => URL.canParse(v) && new URL(v).origin === v, "PAGES_ORIGIN must be an origin, such as https://kwazo.fyi, with nothing after it")
+    .optional(),
+  // The built website page (`apps/web/dist/gym.html`, mounted read-only into the api) that a website's head is written
+  // into (Q6). Unset, or not there, the page answers 503 and the websites' server sends the page as it was built.
+  WEBSITE_PAGE_FILE: z.string().trim().min(1).max(500).optional(),
   // Where an exercise's pictures and clips are kept (job 62a): our own content, made small on the laptop, each named
   // by its sha256. Unset means `media/library/` at the repository's root; a server without them answers 404 and the
   // phone shows the app's own picture, until Cloudflare R2 (Stage 4 item 4).
@@ -274,6 +285,10 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     .refine((c) => c.NODE_ENV !== "production" || c.TURNSTILE_SECRET_KEY !== undefined, {
       path: ["TURNSTILE_SECRET_KEY"],
       message: "TURNSTILE_SECRET_KEY is required in production (sign-in past an address's first 20 codes an hour, and the gym page's enquiry form)",
+    })
+    .refine((c) => c.NODE_ENV !== "production" || c.PAGES_ORIGIN === undefined || c.PAGES_ORIGIN.startsWith("https://"), {
+      path: ["PAGES_ORIGIN"],
+      message: "PAGES_ORIGIN must be https:// in production",
     })
     .refine((c) => c.NODE_ENV !== "production" || c.PHOTO_DIR !== undefined, {
       path: ["PHOTO_DIR"],

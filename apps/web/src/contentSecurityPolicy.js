@@ -95,6 +95,40 @@ export function frontPageContentSecurityPolicy({ dev = false } = {}) {
     .join('; ');
 }
 
+/**
+ * A BUSINESS'S WEBSITE'S POLICY (ROADMAP Stage 2 item 29, Q6): its own page (`gym.html`) on its own address. It runs only its
+ * own script and Cloudflare's robot check (its form's), reads the page, its photos and sends its form to its own address alone
+ * (the api's only on Vite's own server), takes no payment and frames nothing but the robot check. The looks set colours on elements, so a
+ * style may be written on one. A business's words are only ever text: no script of theirs can run.
+ */
+export function websitePageContentSecurityPolicy({ apiAddresses = [], dev = false } = {}) {
+  // Built, the page asks only its own address; Vite's own server on a laptop serves it from another, so the api's is let in there.
+  const webApis = dev ? [...new Set(apiAddresses.map(originOf).filter((o) => o !== null && o.startsWith('http')))] : [];
+  const directives = {
+    'default-src': ["'self'"],
+    'script-src': ["'self'", ...(dev ? ["'unsafe-inline'"] : []), ...CLOUDFLARE],
+    'style-src': ["'self'", "'unsafe-inline'"],
+    'img-src': ["'self'", 'data:', ...webApis],
+    'media-src': ["'none'"],
+    'font-src': ["'self'"],
+    'connect-src': ["'self'", ...webApis, ...CLOUDFLARE, ...(dev ? ['ws:', 'wss:'] : [])],
+    'frame-src': [...CLOUDFLARE],
+    'worker-src': ["'none'"],
+    'object-src': ["'none'"],
+    'base-uri': ["'self'"],
+    'form-action': ["'self'"],
+  };
+  return Object.entries(directives)
+    .map(([name, values]) => `${name} ${[...new Set(values)].join(' ')}`)
+    .join('; ');
+}
+
+/** Whether the page being built is a business's website (`gym.html`). */
+export function isWebsitePage(ctx) {
+  const name = (ctx && (ctx.filename || ctx.path)) || '';
+  return /(^|[\\/])gym\.html$/.test(name);
+}
+
 /** Whether the page being built is the front page (`home.html`) rather than the console's. */
 export function isFrontPage(ctx) {
   const name = (ctx && (ctx.filename || ctx.path)) || '';
@@ -112,7 +146,11 @@ export function contentSecurityPolicyPlugin(env) {
       dev = config.command === 'serve';
     },
     transformIndexHtml(_html, ctx) {
-      const content = isFrontPage(ctx) ? frontPageContentSecurityPolicy({ dev }) : contentSecurityPolicy({ apiAddresses, dev });
+      const content = isFrontPage(ctx)
+        ? frontPageContentSecurityPolicy({ dev })
+        : isWebsitePage(ctx)
+          ? websitePageContentSecurityPolicy({ apiAddresses, dev })
+          : contentSecurityPolicy({ apiAddresses, dev });
       return [
         {
           tag: 'meta',

@@ -1,8 +1,12 @@
 // The website's photos in the console (ROADMAP 20c-iv-b; Q3, each part with its own): what the draft does, what Save
 // sends, and how a picked photo is made ready. Pure, with a fake window for the drawing, as `utils/shrinkPhoto.test.js`
 // does.
-import { describe, expect, it } from 'vitest';
-import { GYM_PAGE_PHOTO_MAX_BYTES, GYM_PAGE_PHOTOS_PER_PLACE } from '@app/shared';
+import { describe, expect, it, vi } from 'vitest';
+
+// The QR reader the check-in desk uses, standing in: what it reads in the picture, or null (Q6).
+const qr = vi.hoisted(() => ({ words: null }));
+vi.mock('jsqr', () => ({ default: () => (qr.words === null ? null : { data: qr.words }) }));
+import { GYM_PAGE_PHOTO_MAX_BYTES, GYM_PAGE_PHOTOS_PER_PLACE, GYM_PAGE_SMALL_MAX_BYTES } from '@app/shared';
 import { addPhotos, arranged, makeTopPhoto, movePhoto, pageChanged, pageDraft, photoPlan, photosChanged, removePhoto, roomIn, unsentPhotos } from './gymPageView';
 import { pickProblem, preparePagePhoto, preparePostPhoto } from './gymPagePhotos';
 
@@ -27,7 +31,7 @@ describe('the draft', () => {
     ]);
     const added = addPhotos(pageDraft(saved), [fresh('new-1'), fresh('new-2'), fresh('new-3')], 'about');
     expect(added.draft.photos.filter((p) => p.place === 'about')).toHaveLength(3);
-    expect(added.draft.photos.at(-1)).toEqual({ key: 'new-1', id: null, place: 'about', uploadKey: 'k-new-1', base64: 'b64-new-1', preview: 'blob:new-1' });
+    expect(added.draft.photos.at(-1)).toEqual({ key: 'new-1', id: null, place: 'about', uploadKey: 'k-new-1', base64: 'b64-new-1', smallBase64: null, preview: 'blob:new-1' });
     expect(added.left).toBe(2);
     // Each part's room is its own.
     expect(roomIn(added.draft, 'about')).toBe(0);
@@ -161,16 +165,24 @@ describe('what Save sends', () => {
 
 /** A window whose picture decodes and whose canvas hands back a JPEG of the sizes given,
  *  one per quality tried. */
-function fakeDom({ decodes = true, sizes = [1000] } = {}) {
+function fakeDom({ decodes = true, sizes = [1000], readable = false } = {}) {
   const qualities = [];
+  const drawn = [];
   const made = [];
   let n = 0;
   const canvas = {
     width: 0,
     height: 0,
-    getContext: () => ({ set fillStyle(_v) {}, fillRect: () => undefined, drawImage: () => undefined }),
+    getContext: () => ({
+      set fillStyle(_v) {},
+      fillRect: () => undefined,
+      drawImage: () => undefined,
+      // A canvas whose pixels can be read, for the QR reader (Q6).
+      ...(readable ? { getImageData: (_x, _y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) } : {}),
+    }),
     toBlob: (cb, _type, quality) => {
       qualities.push(quality);
+      drawn.push([canvas.width, canvas.height]);
       const size = sizes[Math.min(n, sizes.length - 1)];
       n += 1;
       cb(new Blob([new Uint8Array(size)], { type: 'image/jpeg' }));
@@ -190,16 +202,20 @@ function fakeDom({ decodes = true, sizes = [1000] } = {}) {
     URL: { createObjectURL: () => { made.push('blob'); return `blob:${made.length}`; }, revokeObjectURL: () => undefined },
     crypto: { randomUUID: () => `11111111-1111-4111-8111-${String(made.length).padStart(12, '0')}` },
   };
-  return { dom, canvas, qualities };
+  return { dom, canvas, qualities, drawn };
 }
 
 describe('a picked photo made ready', () => {
-  it('a phone photo is drawn at most 2,000 px on its longest side and sent as base64', async () => {
-    const { dom, canvas, qualities } = fakeDom({ sizes: [900_000] });
+  it('a phone photo is drawn at most 2,000 px on its longest side and sent as base64, with its small copy at 1,200 px (Q6)', async () => {
+    const { dom, drawn, qualities } = fakeDom({ sizes: [900_000, 200_000] });
     const ready = await preparePagePhoto(new Blob(['raw']), dom);
-    expect([canvas.width, canvas.height]).toEqual([2000, 1500]);
-    expect(qualities).toEqual([0.85]);
+    expect(drawn).toEqual([
+      [2000, 1500],
+      [1200, 900],
+    ]);
+    expect(qualities).toEqual([0.85, 0.85]);
     expect(atob(ready.base64)).toHaveLength(900_000);
+    expect(atob(ready.smallBase64)).toHaveLength(200_000);
     expect(ready.preview).toMatch(/^blob:/);
     expect(ready.key).toMatch(/^new-\d+$/);
     // Its own key for the server, so a lost reply never makes a second copy.
@@ -209,7 +225,7 @@ describe('a picked photo made ready', () => {
   it('a photo still over 2 MB is drawn again at lower quality, and refused after the third', async () => {
     const fits = fakeDom({ sizes: [GYM_PAGE_PHOTO_MAX_BYTES + 1, GYM_PAGE_PHOTO_MAX_BYTES] });
     await preparePagePhoto(new Blob(['raw']), fits.dom);
-    expect(fits.qualities).toEqual([0.85, 0.7]);
+    expect(fits.qualities.slice(0, 2)).toEqual([0.85, 0.7]);
     const never = fakeDom({ sizes: [GYM_PAGE_PHOTO_MAX_BYTES + 1] });
     await expect(preparePagePhoto(new Blob(['raw']), never.dom)).rejects.toThrow('too_big');
     expect(never.qualities).toEqual([0.85, 0.7, 0.55]);
@@ -228,6 +244,28 @@ describe('a picked photo made ready', () => {
     const never = fakeDom({ sizes: [1_048_576 + 1] });
     await expect(preparePostPhoto(new Blob(['raw']), never.dom)).rejects.toThrow('too_big');
     expect(never.qualities).toEqual([0.85, 0.7, 0.55]);
+  });
+
+  it('a small copy over 300 KB at every quality is not sent: the photo goes alone, as before Q6', async () => {
+    const { dom, qualities } = fakeDom({ sizes: [900_000, GYM_PAGE_SMALL_MAX_BYTES + 1] });
+    const ready = await preparePagePhoto(new Blob(['raw']), dom);
+    expect(ready.smallBase64).toBeNull();
+    expect(qualities).toEqual([0.85, 0.85, 0.7, 0.55]);
+  });
+
+  it('a photo holding a payment QR code is refused; any other QR code, and none, are kept (Q6; Kd, 2026-12-12)', async () => {
+    for (const words of ['upi://pay?pa=ironfit@okaxis&pn=Iron%20Fit', '000201010211265802IN5907IRONFIT6304ABCD', 'https://rzp.io/l/ironfit']) {
+      qr.words = words;
+      await expect(preparePagePhoto(new Blob(['raw']), fakeDom({ sizes: [900_000, 200_000], readable: true }).dom)).rejects.toThrow('payment_qr');
+    }
+    for (const words of ['https://www.instagram.com/ironfit/', 'WIFI:S:IronFit Guest;T:WPA;P:welcome123;;', null]) {
+      qr.words = words;
+      await expect(preparePagePhoto(new Blob(['raw']), fakeDom({ sizes: [900_000, 200_000], readable: true }).dom)).resolves.toMatchObject({ base64: expect.any(String) });
+    }
+    qr.words = null;
+    expect(pickProblem({ unreadable: [], tooBig: [], paymentQr: ['scanner.jpg'], left: 0, place: 'about' })).toBe(
+      '“scanner.jpg” has a payment QR code in it. Payment details can\'t go on your website. Members pay at your front desk or through KWAZO.',
+    );
   });
 
   it('a photo the browser cannot open (a HEIC on Windows, a renamed file) is unreadable', async () => {

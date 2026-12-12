@@ -52,6 +52,7 @@ import { registerGoalRoutes } from "./modules/goals/routes.js";
 import { GoalsError } from "./modules/goals/service.js";
 import { registerEntitlementRoutes } from "./modules/entitlements/routes.js";
 import { registerAdminRoutes } from "./modules/admin/routes.js";
+import { createDevTakeDownEmailSender, createResendTakeDownEmailSender, type TakeDownEmailSender } from "./modules/admin/websites.js";
 import { registerAppMinutesRoutes } from "./modules/appMinutes/routes.js";
 import { registerStepsRoutes } from "./modules/steps/routes.js";
 import { registerAppWorkoutRoutes } from "./modules/appWorkouts/routes.js";
@@ -93,6 +94,10 @@ export interface BuildAppOverrides {
   changeEmailSender?: ChangeEmailSender;
   /** The co-owner request's email (ROADMAP 4b-i). */
   coOwnerEmailSender?: CoOwnerEmailSender;
+  /** The email to a business's owners when its website is taken down (Q6). */
+  takeDownEmailSender?: TakeDownEmailSender;
+  /** A business website's report, emailed to the support address (Q6). */
+  reportEmailSender?: TakeDownEmailSender;
   /** The copy of a signed membership agreement (ROADMAP 18u-i). */
   agreementEmailSender?: AgreementEmailSender;
   /** The confirmation of a membership cancelled in the app (18l). */
@@ -468,7 +473,16 @@ export async function buildApp(
   registerGoalRoutes(app, { sql, ...(overrides.goals?.now === undefined ? {} : { now: overrides.goals.now }) });
   registerEntitlementRoutes(app, { sql, redis });
   // Kd's own admin page: only the account ADMIN_USER_ID names (ROADMAP Stage 2 item 14a-i).
-  registerAdminRoutes(app, { sql, redis, config, ...(overrides.passwordHasher === undefined ? {} : { hasher: overrides.passwordHasher }) });
+  registerAdminRoutes(app, {
+    sql,
+    redis,
+    config,
+    // Take this website down (Q6): its owners are emailed from the same sender as the other letters KWAZO writes them.
+    takeDownEmail:
+      overrides.takeDownEmailSender ??
+      (transport !== null ? createResendTakeDownEmailSender(transport) : createDevTakeDownEmailSender(app.log, config.NODE_ENV === "production")),
+    ...(overrides.passwordHasher === undefined ? {} : { hasher: overrides.passwordHasher }),
+  });
   // The minutes the app is open each day, from the person's phone (14a-ii; the phone's part is 21f).
   registerAppMinutesRoutes(app, { sql, redis });
   // A person's steps each day, as Google Health Connect totalled them on their phone (Stage 5 item 40b).
@@ -486,6 +500,8 @@ export async function buildApp(
   const agreementEmail =
     overrides.agreementEmailSender ??
     (transport !== null && memberMailbox !== undefined ? createResendAgreementEmailSender(transport, app.log, memberMailbox) : createDevAgreementEmailSender(app.log, config));
+  const reportSender =
+    overrides.reportEmailSender ?? (transport !== null ? createResendTakeDownEmailSender(transport) : createDevTakeDownEmailSender(app.log, config.NODE_ENV === "production"));
   registerOrgRoutes(
     app,
     {
@@ -496,6 +512,8 @@ export async function buildApp(
       robotCheck,
       photos,
       supportEmail: config.SUPPORT_EMAIL ?? null,
+      // Report this page (Q6): KWAZO's own letter to its own support address, through the same sender as the take-down's.
+      reportEmail: (message) => reportSender.send(message),
       billing,
       coOwnerEmail:
         overrides.coOwnerEmailSender ??

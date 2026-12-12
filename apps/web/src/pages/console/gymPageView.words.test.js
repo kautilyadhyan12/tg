@@ -201,3 +201,36 @@ describe('where each problem is said, and the bar’s button that opens it', () 
     expect(Object.keys(draftProblems(d, PAGE, '2027-01-10')).sort()).toEqual(['highlight-0', 'offer', 'question-0', 'website']);
   });
 });
+
+describe('payment details in the website’s words (Q6; Kd, 2026-12-12)', () => {
+  it('each box with one says what was found under it; a box’s own problem is said first; the bar opens its part', async () => {
+    const { draftProblems, pageDraft, paymentProblems, problemPart } = await import('./gymPageView');
+    const page = { shown: false, headline: '', about: '', facilities: [], ownFacilities: [], photos: [], slug: 's', mayChange: true };
+    const draft = {
+      ...pageDraft(page),
+      headline: 'IFSC SBIN0000691',
+      about: 'Pay to ironfit@okaxis',
+      highlights: [{ title: 'Pay [here]', line: '4100 2800 0000 1007' }],
+      questions: [{ question: 'How do I pay?', answer: 'rzp.io/l/ironfit' }],
+    };
+    const found = paymentProblems(draft);
+    expect(Object.keys(found).sort()).toEqual(['about', 'headline', 'highlight-0', 'question-0']);
+    expect(found.about).toBe('“ironfit@okaxis” looks like a UPI ID. Payment details can\'t go on your website. Members pay at your front desk or through KWAZO.');
+    const all = draftProblems(draft, page, '2026-12-12');
+    expect(all['highlight-0']).toBe(OWN_WORDS.blank);
+    expect(all['question-0']).toContain('looks like a payment link.');
+    expect(problemPart('headline')).toBe('top');
+    expect(problemPart('about')).toBe('about');
+    expect(problemPart('own-facilities')).toBe('facilities');
+    expect(paymentProblems({ ...pageDraft(page), about: 'We accept UPI, cards and cash. Call 98765 43210.' })).toEqual({});
+  });
+
+  it('a facility of its own holding a payment detail is not added, and says why', async () => {
+    const { addFacility, pageDraft } = await import('./gymPageView');
+    const draft = pageDraft({ shown: false, about: '', facilities: [], ownFacilities: [], photos: [] });
+    const added = addFacility(draft, 'Pay 9876543210@ybl');
+    expect(added.draft).toBe(draft);
+    expect(added.problem).toContain('looks like a UPI ID.');
+    expect(addFacility(draft, 'Boxing ring').draft.ownFacilities).toEqual(['Boxing ring']);
+  });
+});

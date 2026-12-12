@@ -19,13 +19,16 @@ if (!site || !existsSync(path.join(site, "index.html")) || !existsSync(path.join
   process.exit(2);
 }
 const port = Number(portArg);
-const caddyfile = readFileSync(new URL("../infra/Caddyfile.selfhost", import.meta.url), "utf8");
-const block = caddyfile.slice(caddyfile.indexOf("{$WEB_DOMAIN} {"));
+const caddyfile = readFileSync(new URL("../infra/Caddyfile.selfhost", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+// The web block alone: the business websites' own site after it (Q6) needs the api, and is walked with it.
+const start = caddyfile.indexOf("{$WEB_DOMAIN} {");
+const block = caddyfile.slice(start, caddyfile.indexOf("\n}\n", start) + 3);
+const PAGES = "pages.example.test";
 const composeImage = readFileSync(new URL("../infra/docker-compose.yml", import.meta.url), "utf8").match(/image:\s*(caddy:\S+)/)?.[1] ?? "caddy:2-alpine";
 const dir = mkdtempSync(path.join(os.tmpdir(), "kwazo-web-"));
 writeFileSync(path.join(dir, "Caddyfile"), block);
 const name = `kwazo-web-check-${String(process.pid)}`;
-const run = spawnSync("docker", ["run", "--rm", "-d", "--name", name, "-p", `127.0.0.1:${String(port)}:8080`, "-e", "WEB_DOMAIN=:8080",
+const run = spawnSync("docker", ["run", "--rm", "-d", "--name", name, "-p", `127.0.0.1:${String(port)}:8080`, "-e", "WEB_DOMAIN=:8080", "-e", `PAGES_DOMAIN=${PAGES}`,
   "-v", `${path.join(dir, "Caddyfile")}:/etc/caddy/Caddyfile:ro`, "-v", `${path.resolve(site)}:/srv/web:ro`, composeImage], { encoding: "utf8" });
 if (run.status !== 0) { console.error(run.stderr); process.exit(1); }
 
@@ -45,7 +48,7 @@ try {
   // The front page: the site's own address alone (a query string does not change the address, and Caddy reads `//` as `/`).
   for (const p of ["/", "/?utm_source=google", "//"]) {
     const r = await get(p); const html = await r.text();
-    check(`${p} is the front page`, r.status === 200 && html.includes("Fitness business software and training app</title>") && !html.includes(CONSOLE), String(r.status));
+    check(`${p} is the front page`, r.status === 200 && html.includes("Fitness Business Software &amp; Fitness App</title>") && !html.includes(CONSOLE), String(r.status));
     check(`${p} runs only its own script`, /(?:^|; )script-src 'self'(?:;|$)/.test(policyIn(html)) && !policyIn(html).includes("unsafe"), policyIn(html));
     check(`${p} may not be framed`, (r.headers.get("content-security-policy") ?? "") === "frame-ancestors 'none'", r.headers.get("content-security-policy") ?? "none");
     check(`${p} keeps to https, sniffs nothing, and is read again on every visit`, (r.headers.get("strict-transport-security") ?? "").includes("max-age=31536000") && r.headers.get("x-content-type-options") === "nosniff" && r.headers.get("cache-control") === "no-cache", `${r.headers.get("strict-transport-security")} ${r.headers.get("x-content-type-options")} ${r.headers.get("cache-control")}`);
@@ -54,13 +57,23 @@ try {
   check("HEAD / answers", head.status === 200, String(head.status));
 
   // The console: every other address, sign-in first, with the console's own policy.
-  for (const p of ["/login", "/console", "/console/members", "/index.html", "/privacy", "/terms", "/business-terms", "/data-processing-agreement", "/washington-health-data", "/delete-account", "/gyms/some-gym", "/no/such/page", "/home", "/home/"]) {
+  for (const p of ["/login", "/console", "/console/members", "/index.html", "/privacy", "/terms", "/business-terms", "/data-processing-agreement", "/washington-health-data", "/delete-account", "/no/such/page", "/home", "/home/"]) {
     const r = await get(p); const html = await r.text();
     check(`${p} is the console`, r.status === 200 && html.includes(CONSOLE) && policyIn(html).includes("https://api.getkwazo.com"), String(r.status));
     check(`${p} may not be framed`, (r.headers.get("content-security-policy") ?? "") === "frame-ancestors 'none'", r.headers.get("content-security-policy") ?? "none");
   }
-  const embed = await get("/gyms/some-gym?embed=1");
-  check("a gym's page as its embed may be framed (unchanged)", embed.status === 200 && embed.headers.get("content-security-policy") === null, embed.headers.get("content-security-policy") ?? "none");
+  // A business's website moved to its own address (Q6): a link shared, printed or framed before opens it there, its
+  // `?embed=1` with it; nothing else of the console moves.
+  for (const [p, to] of [
+    ["/gyms/some-gym", `https://${PAGES}/some-gym`],
+    ["/gyms/some-gym/", `https://${PAGES}/some-gym`],
+    ["/gyms/some-gym?embed=1", `https://${PAGES}/some-gym?embed=1`],
+  ]) {
+    const r = await get(p);
+    check(`${p} goes to the business's website, for good`, r.status === 301 && r.headers.get("location") === to, `${r.status} ${r.headers.get("location")}`);
+  }
+  const notMoved = await get("/gyms/Not_A_Slug");
+  check("/gyms/ with no business's name stays the console", notMoved.status === 200 && (await notMoved.text()).includes(CONSOLE), String(notMoved.status));
 
   // Google's two files, and the share picture.
   const robots = await get("/robots.txt"); const robotsText = await robots.text();

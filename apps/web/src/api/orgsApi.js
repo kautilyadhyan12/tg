@@ -198,6 +198,9 @@ import {
   gymSentMessagesResponseSchema,
 } from '@app/shared';
 import authApi from './authApi';
+// The API's error replies read the same way everywhere (`apiErrors.js`, which a business's website uses alone, Q6).
+import { errorCode, errorStatus, errorText } from './apiErrors';
+export { errorCode, errorStatus, errorText };
 
 /** T3 L-7, fixed as a CLASS rather than at the one site the review named.
  *
@@ -1191,11 +1194,11 @@ export const orgService = {
 
   /** POST …/page/photos — one photo, already shrunk by the browser (20c-iv-b), with the
    *  key it was picked under: sent again, it is the same photo. */
-  addGymPagePhoto: (gymId, contentBase64, uploadKey, place) =>
+  addGymPagePhoto: (gymId, contentBase64, uploadKey, place, smallBase64 = null) =>
     readThrough(
       gymPagePhotoResponseSchema,
       'your photo',
-      authApi.post(`/v1/orgs/${encodeURIComponent(gymId)}/page/photos`, { contentBase64, uploadKey, place }),
+      authApi.post(`/v1/orgs/${encodeURIComponent(gymId)}/page/photos`, { contentBase64, uploadKey, place, ...(smallBase64 === null ? {} : { smallBase64 }) }),
     ),
 
   /** DELETE …/page/photos/:id — the page's photos left, in order. */
@@ -1207,8 +1210,12 @@ export const orgService = {
     ),
 
   /** PUT …/page/logo — the business's logo, made ready by the browser (Q2); it takes the old one's place. */
-  setGymPageLogo: (gymId, contentBase64) =>
-    readThrough(gymPageLogoResponseSchema, 'your logo', authApi.put(`/v1/orgs/${encodeURIComponent(gymId)}/page/logo`, { contentBase64 })),
+  setGymPageLogo: (gymId, contentBase64, smallBase64 = null) =>
+    readThrough(
+      gymPageLogoResponseSchema,
+      'your logo',
+      authApi.put(`/v1/orgs/${encodeURIComponent(gymId)}/page/logo`, { contentBase64, ...(smallBase64 === null ? {} : { smallBase64 }) }),
+    ),
 
   /** DELETE …/page/logo — no logo: the page shows the business's name alone. */
   removeGymPageLogo: (gymId) =>
@@ -2459,39 +2466,7 @@ export const orgService = {
     ),
 };
 
-/** The API's error body is `{ error, message, requestId }` and its `message` is
- *  AUTHORED FOR CLIENTS by the central mapper — "We're not open in that country
- *  yet…", "That code doesn't match any gym." Re-wording those here is how the
- *  server's answer and the screen's answer drift apart, so the server's sentence
- *  is what a user reads.
- *
- *  OFFLINE HAS NO STATUS CODE AND NO BODY (the summary card's smoke finding:
- *  a fixture shaped `{response:{status:404}}` is a shape offline never
- *  produces). That branch is FIRST here for the same reason — a request that
- *  never reached the server must not be reported as something the server said.
- */
-export function errorText(err, fallback) {
-  // FIRST, before the offline branch: a contract failure is not a network
-  // failure. The server answered — it answered with something this screen
-  // cannot read — and reporting that as "check your connection" would send a
-  // person to fix their wifi over a bug of ours.
-  if (err?.isContractError === true) {
-    return "The server sent something this screen couldn't read. Please try again.";
-  }
-  if (err?.response === undefined) {
-    return "Couldn't reach the server. Check your connection and try again.";
-  }
-  const message = err.response?.data?.message;
-  return typeof message === 'string' && message.trim() !== '' ? message : fallback;
-}
 
-/** The machine-readable half of the same body, for the two places the console
- *  branches on WHICH refusal it got rather than printing it. Null when the
- *  request never reached the server or the body is not ours. */
-export function errorCode(err) {
-  const code = err?.response?.data?.error;
-  return typeof code === 'string' ? code : null;
-}
 
 /** Join codes are switched off on this server (ROADMAP 3c): the code and waiting-room
  *  routes answer 410 `join_codes_retired`, and the console draws what replaces them. */
@@ -2590,13 +2565,6 @@ export function downloadName(header) {
   return plain ? plain[1] : 'members.csv';
 }
 
-/** HTTP status, or null offline. Kept beside `errorCode` so a caller cannot
- *  accidentally treat "no response" as a 404 — the console turns a 404 into
- *  "this is not your gym", which would be a lie about a dropped connection. */
-export function errorStatus(err) {
-  const status = err?.response?.status;
-  return typeof status === 'number' ? status : null;
-}
 
 /** THE 409s THAT PRESSING A BUTTON CANNOT FIX.
  *

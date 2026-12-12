@@ -17,12 +17,14 @@ import {
   joinButtonWords,
   partWords,
 } from '@app/shared';
-import { orgService, errorCode, errorStatus, errorText, gymLogoUrl, gymPhotoUrl } from '../api/orgsApi';
-import { EMPTY_ENQUIRY, PUBLIC_PAGE_INK, dayWords, enquiryBody, enquiryProblem, facilityLines, hoursView, offerEndsWords, pageLinkList, weekView } from './gymPublicView';
+import { errorCode, errorStatus, errorText } from '../api/apiErrors';
+import { websiteApi } from '../api/publicPageApi';
+import { EMPTY_ENQUIRY, PUBLIC_PAGE_INK, dayWords, drawnPhoto, enquiryBody, enquiryProblem, facilityLines, hoursView, offerEndsWords, pageLinkList, weekView } from './gymPublicView';
 import { lookOf, menuPlan, pageColours, pageParts, robotCheckTheme } from './gymPageLooks';
 import { useRobotCheck } from './useRobotCheck';
 import PhotoViewer from '../components/common/PhotoViewer';
 import PageLinkIcon from './PageLinkIcon';
+import WebsiteReport from './WebsiteReport';
 import './gymPage.css';
 
 // A gym's own page, `/gyms/{slug}` (ROADMAP 20c-iv-a; spec Part 3 §16.3): a menu bar with the gym's logo (Q2) or name, its
@@ -414,7 +416,7 @@ function Coaches({ title, coaches, photos, onOpen }) {
             <li key={c.id} className="pg-coach">
               {photo !== undefined ? (
                 <button type="button" className="pg-coach-pic" onClick={() => onOpen(photo)} aria-label={`Open the photo of ${c.name} full size`}>
-                  <img src={photo.src} alt={c.name} loading="lazy" />
+                  <img src={photo.src} srcSet={photo.srcSet} sizes="320px" alt={c.name} loading="lazy" />
                 </button>
               ) : (
                 <span className="pg-coach-initials" aria-hidden="true">
@@ -645,7 +647,12 @@ function ReachLines({ page, preview }) {
   );
 }
 
-export function GymPageView({ page, photos, logoSrc, send, preview = false, editor = null }) {
+/** How wide a part's photos and the top's are drawn, for the browser to pick the small copy or the photo (Q6): a part's are
+ *  one to three across the page's width, the top's up to the page's whole width on a phone and half of it on a computer. */
+const PART_SIZES = '(min-width: 1000px) 380px, (min-width: 640px) 50vw, 100vw';
+const MAIN_SIZES = '(min-width: 1000px) 560px, 100vw';
+
+export function GymPageView({ page, photos, logoSrc, send, preview = false, editor = null, report = null }) {
   const [viewing, setViewing] = useState(null);
   const { look, colour } = lookOf(page);
   const hours = hoursView(page.hours);
@@ -690,7 +697,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
         {list.map((photo) => (
           <li key={photo.key}>
             <button type="button" onClick={() => setViewing(viewable.indexOf(photo))} aria-label={`Open ${photo.alt} full size`}>
-              <img src={photo.src} alt={photo.alt} loading="lazy" />
+              <img src={photo.src} srcSet={photo.srcSet} sizes={PART_SIZES} alt={photo.alt} loading="lazy" />
             </button>
           </li>
         ))}
@@ -870,7 +877,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
         </div>
         {main !== undefined ? (
           <button type="button" onClick={() => setViewing(viewable.indexOf(main))} className="pg-photo-main" aria-label={`Open ${main.alt} full size`}>
-            <img src={main.src} alt={main.alt} />
+            <img src={main.src} srcSet={main.srcSet} sizes={MAIN_SIZES} alt={main.alt} />
           </button>
         ) : null}
       </div>
@@ -978,6 +985,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
               <p>
                 © {year} {page.name}
               </p>
+              <WebsiteReport page={page} report={preview ? null : report} />
               <Jump to="pg-top" className="pg-footer-a">
                 <ArrowUp aria-hidden="true" className="pg-ic" /> Back to top
               </Jump>
@@ -985,7 +993,10 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
           </div>
         </footer>
       </div>
-      {viewing !== null ? <PhotoViewer photos={viewable} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} /> : null}
+      {/* Opened full size: the photo itself, never its small copy (Q6). */}
+      {viewing !== null ? (
+        <PhotoViewer photos={viewable.map((photo) => ({ ...photo, src: photo.full ?? photo.src }))} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} />
+      ) : null}
     </div>
   );
 }
@@ -1002,15 +1013,23 @@ function Plain({ children }) {
   );
 }
 
+/** The console's own `/gyms/{slug}`: the website, read from the api's address. */
 export default function GymPublicPage() {
   const { slug } = useParams();
   const [params] = useSearchParams();
-  const embedded = params.get('embed') === '1';
+  return <Website slug={slug} embedded={params.get('embed') === '1'} />;
+}
+
+const consoleApi = websiteApi();
+
+/** A business's website (`/gyms/{slug}` in the console; `kwazo.fyi/{slug}`, its own bundle, `websiteMain.jsx`). `api`: where
+ *  it reads the page from. */
+export function Website({ slug, embedded = false, api = consoleApi }) {
   const [state, setState] = useState({ loading: true, page: null, error: null });
 
   useEffect(() => {
     let gone = false;
-    orgService.getPublicGymPage(slug).then(
+    api.getPage(slug).then(
       (res) => {
         if (!gone) setState({ loading: false, page: res.data.page, error: null });
       },
@@ -1026,7 +1045,7 @@ export default function GymPublicPage() {
     return () => {
       gone = true;
     };
-  }, [slug]);
+  }, [slug, api]);
 
   // A tab left open, overnight say, reads the page again when the visitor comes back to it, at most once a minute: an offer
   // whose last day has passed comes off as the server sends it (Q9-b). Not read, the page stays as it was.
@@ -1036,7 +1055,7 @@ export default function GymPublicPage() {
     const back = () => {
       if (document.visibilityState !== 'visible' || Date.now() - readAt < 60_000) return;
       readAt = Date.now();
-      orgService.getPublicGymPage(slug).then(
+      api.getPage(slug).then(
         (res) => {
           if (!gone) setState((s) => (s.page === null ? s : { ...s, page: res.data.page }));
         },
@@ -1048,7 +1067,7 @@ export default function GymPublicPage() {
       gone = true;
       document.removeEventListener('visibilitychange', back);
     };
-  }, [slug]);
+  }, [slug, api]);
 
   useEffect(() => {
     if (state.page !== null && typeof document !== 'undefined') document.title = state.page.name;
@@ -1072,7 +1091,7 @@ export default function GymPublicPage() {
   }
 
   const page = state.page;
-  const send = (body) => orgService.sendGymEnquiry(slug, body);
+  const send = (body) => api.sendEnquiry(slug, body);
   if (embedded) {
     // Inside the business's own website: the form alone, in the page's look.
     const { look, colour } = lookOf(page);
@@ -1090,11 +1109,13 @@ export default function GymPublicPage() {
 
   const photos = page.photos.map((photo) => {
     const coach = isCoachSpot(photo.place) ? ((page.coaches ?? []).find((c) => c.id === coachOfSpot(photo.place))?.name ?? null) : null;
-    if (coach !== null) return { key: photo.id, place: photo.place, src: gymPhotoUrl({ slug, photoId: photo.id }), alt: coach };
+    if (coach !== null) return { key: photo.id, place: photo.place, ...drawnPhoto(api, slug, photo), alt: coach };
     const same = page.photos.filter((p) => p.place === photo.place);
     const where = GYM_PAGE_PHOTO_PLACE_WORDS[photo.place] ?? (page.sections ?? []).find((one) => one.id === photo.place)?.title ?? '';
     const alt = photo.place === 'main' ? page.name : `${page.name}, ${where} photo ${same.indexOf(photo) + 1} of ${same.length}`;
-    return { key: photo.id, place: photo.place, src: gymPhotoUrl({ slug, photoId: photo.id }), alt };
+    return { key: photo.id, place: photo.place, ...drawnPhoto(api, slug, photo), alt };
   });
-  return <GymPageView page={page} photos={photos} logoSrc={page.logo ? gymLogoUrl({ slug, logoId: page.logo.id }) : null} send={send} />;
+  // The logo is drawn a few hundred pixels wide at most: its small copy where it has one (Q6).
+  const logoSrc = page.logo ? api.logoUrl(slug, page.logo.id, page.logo.small === true) : null;
+  return <GymPageView page={page} photos={photos} logoSrc={logoSrc} send={send} report={(body) => api.report(slug, body)} />;
 }

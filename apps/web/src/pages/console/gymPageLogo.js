@@ -2,7 +2,8 @@
 // trimmed off, so a logo saved with a wide empty border never shows small inside it; it is drawn at most 1,200 px on its
 // longest side and never enlarged; it goes as a PNG, so a see-through background stays see-through. The server cleans it
 // again whatever the browser did. The drawing takes its window, so a test can hand it a fake one.
-import { GYM_LOGO_SEND_SIDE, GYM_LOGO_SHARP_SIDE, GYM_PAGE_PHOTO_MAX_BYTES } from '@app/shared';
+import { GYM_LOGO_SEND_SIDE, GYM_LOGO_SHARP_SIDE, GYM_LOGO_SMALL_SIDE, GYM_PAGE_PHOTO_MAX_BYTES, GYM_PAGE_SMALL_MAX_BYTES, PAYMENT_DETAILS_WORDS, isPaymentQr } from '@app/shared';
+import { qrWordsIn } from '../../utils/readQr';
 import { fitWithin } from '../../utils/shrinkPhoto';
 import { bytesToBase64 } from './memberListView';
 
@@ -49,7 +50,20 @@ function canvasOf(dom, size) {
   return canvas;
 }
 
-/** file → `{ base64, preview, width, height }`, or throws `unreadable`, `empty` or `too_big`. */
+/** The logo's small copy (Q6): the same trimmed logo at most 600 px on its longest side, as a PNG; null where it would be
+ *  over 300 KB or cannot be drawn. */
+async function smallLogo(dom, img, crop) {
+  const size = fitWithin(crop.width, crop.height, GYM_LOGO_SMALL_SIDE);
+  const canvas = canvasOf(dom, size);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.drawImage(img, crop.x, crop.y, crop.width, crop.height, 0, 0, size.width, size.height);
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  return blob && blob.size <= GYM_PAGE_SMALL_MAX_BYTES ? blob : null;
+}
+
+/** file → `{ base64, smallBase64, preview, width, height }`, or throws `unreadable`, `empty`, `too_big` or `payment_qr`
+ *  (a logo holding a payment QR code, Q6). `smallBase64`: its small copy, or null. */
 export async function prepareLogo(file, dom = globalThis) {
   const url = dom.URL.createObjectURL(file);
   try {
@@ -77,7 +91,16 @@ export async function prepareLogo(file, dom = globalThis) {
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
       if (!blob) throw new Error('unreadable');
       if (blob.size <= GYM_PAGE_PHOTO_MAX_BYTES) {
-        return { base64: bytesToBase64(new Uint8Array(await blob.arrayBuffer())), preview: dom.URL.createObjectURL(blob), width: size.width, height: size.height };
+        const words = await qrWordsIn(blob, dom);
+        if (words !== null && isPaymentQr(words)) throw new Error('payment_qr');
+        const small = await smallLogo(dom, img, crop);
+        return {
+          base64: bytesToBase64(new Uint8Array(await blob.arrayBuffer())),
+          smallBase64: small === null ? null : bytesToBase64(new Uint8Array(await small.arrayBuffer())),
+          preview: dom.URL.createObjectURL(blob),
+          width: size.width,
+          height: size.height,
+        };
       }
     }
     throw new Error('too_big');
@@ -90,6 +113,7 @@ export async function prepareLogo(file, dom = globalThis) {
 export function logoProblem(reason, name) {
   if (reason === 'empty') return `“${name}” has nothing in it to show. Choose another file.`;
   if (reason === 'too_big') return `“${name}” is too large even made smaller. Choose a smaller file.`;
+  if (reason === 'payment_qr') return `“${name}” ${PAYMENT_DETAILS_WORDS.qr}`;
   return `We couldn't open “${name}”. Choose a PNG, JPEG or WebP logo.`;
 }
 

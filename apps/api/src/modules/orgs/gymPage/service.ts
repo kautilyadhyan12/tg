@@ -60,6 +60,11 @@ import {
   type GymPageQuestion,
   type OwnWordsProblem,
   GYM_PAGE_PHOTO_WORDS,
+  GYM_LOGO_SMALL_SIDE,
+  GYM_PAGE_SMALL_MAX_BYTES,
+  GYM_PAGE_SMALL_SIDE,
+  paymentDetailWords,
+  websitePaymentDetails,
   COACH_WORDS,
   coachOfSpot,
   coachProblem,
@@ -77,6 +82,7 @@ import {
   sectionProblem,
   tidySection,
   type GymPagePhotoSpot,
+  type GymPagePhotoType,
   type GymPageSection,
   type GymPageLogo,
   type GymPagePlacedPhoto,
@@ -100,7 +106,7 @@ import { lockGym } from "../memberList/repo.js";
 import * as leadsRepo from "../leads/repo.js";
 import { cleanContact, followUpValues } from "../leads/service.js";
 import { cleanPhoto, type PhotoProblem } from "./photoBytes.js";
-import { logoKey, photoKey, readLogoKey, type PhotoStore } from "./photoStore.js";
+import { logoKey, photoKey, readLogoKey, smallKeyOf, smallKeysOf, type PhotoStore } from "./photoStore.js";
 import * as repo from "./repo.js";
 import * as referralsRepo from "../referrals/repo.js";
 import { priceListForPage, shownOnPage, shownOnPageLine, type SoldLine } from "../payments/forSaleRepo.js";
@@ -116,6 +122,8 @@ export interface GymPageDeps {
   log: { warn: (obj: object, msg: string) => void };
   /** The key a lead's address is kept under, for the Leads list's email problems (20c-v-b). */
   addressKey: Buffer | null;
+  /** The website's own address for a slug (Q6): on the websites' address where the server has one. */
+  pageAddress: (slug: string) => string;
 }
 
 type Limit = () => Promise<boolean>;
@@ -179,7 +187,7 @@ async function askedLine(sql: Sql | TransactionSql, gymId: string, ask: GymEnqui
   return { kind: ask.kind, typeId: ask.typeId, name: line.name };
 }
 
-export async function getGymPage(deps: Pick<GymPageDeps, "sql" | "now">, userId: string, gymId: string, limit: Limit): Promise<GymPage | null> {
+export async function getGymPage(deps: Pick<GymPageDeps, "sql" | "now" | "pageAddress">, userId: string, gymId: string, limit: Limit): Promise<GymPage | null> {
   const { org, privileges } = await requirePrivilege(deps, gymId, userId, "members.confirm");
   if (!(await limit())) return null;
   const saved = await repo.pageFor(deps.sql, gymId);
@@ -194,8 +202,10 @@ export async function getGymPage(deps: Pick<GymPageDeps, "sql" | "now">, userId:
     facilities: known(page.facilities),
     ownFacilities: page.ownFacilities,
     photos: shownPhotos(await repo.photosFor(deps.sql, gymId)),
-    logo: logoOf(await repo.logoKeyOf(deps.sql, gymId)),
+    logo: logoOf(await repo.logoWithSmall(deps.sql, gymId)),
     slug: org.slug,
+    address: deps.pageAddress(org.slug),
+    takenDownAt: (await repo.takenDownAt(deps.sql, gymId))?.toISOString() ?? null,
     mayChange: privileges.includes("org.manage"),
     memberships: await membershipChoices(deps.sql, gymId),
     ...lookOf(page, sections),
@@ -455,9 +465,12 @@ function knownParts(stored: readonly string[], sections: readonly Pick<GymPageSe
 
 /** The photos as staff see them, with each one's upload key. */
 const shownPhotos = (rows: readonly repo.PhotoRow[]): GymPageStaffPhoto[] =>
-  rows.map((r) => ({ id: r.id, width: r.width, height: r.height, place: r.place, uploadKey: r.uploadKey }));
+  rows.map((r) => ({ id: r.id, width: r.width, height: r.height, place: r.place, small: smallOf(r), uploadKey: r.uploadKey }));
+/** A photo's small copy's size (Q6), or null. */
+const smallOf = (r: repo.PhotoRow): { width: number; height: number } | null => (r.small === null ? null : { width: r.small.width, height: r.small.height });
 /** The photos as anybody sees them: the picture, its size and its place, nothing else. */
-const publicPhotos = (rows: readonly repo.PhotoRow[]): GymPagePlacedPhoto[] => rows.map((r) => ({ id: r.id, width: r.width, height: r.height, place: r.place }));
+const publicPhotos = (rows: readonly repo.PhotoRow[]): GymPagePlacedPhoto[] =>
+  rows.map((r) => ({ id: r.id, width: r.width, height: r.height, place: r.place, small: smallOf(r) }));
 
 /** Whether visitors see a photo in this place: the top's always, a part's or a section's only while the page shows it (Q3,
  *  Q10), a coach's only while the Coaches part shows and the coach is one of `coaches`, those visitors see (Q11). */
@@ -488,7 +501,7 @@ const sectionsChanged = (): OrgsError => new OrgsError(409, "sections_changed", 
 const tidyHeadline = (typed: string): string => typed.replace(/\s+/g, " ").trim().slice(0, GYM_PAGE_MAX_HEADLINE_CHARS);
 
 export async function setGymPage(
-  deps: Pick<GymPageDeps, "sql" | "now" | "photos" | "log">,
+  deps: Pick<GymPageDeps, "sql" | "now" | "photos" | "log" | "pageAddress">,
   userId: string,
   gymId: string,
   body: SetGymPageRequest,
@@ -522,6 +535,20 @@ export async function setGymPage(
   // And the coaches (Q11): every one the business keeps, in its order, and those it removed, which go with their photos.
   const coaches = body.coaches === undefined ? null : keptCoaches(body.coaches);
   const coachesChange = { removed: body.coachesRemoved ?? [], added: body.coachesAdded ?? [] };
+  // Payment details never go on a website (Q6; Kd, 2026-12-12): any box holding one refuses the whole Save, in its own words.
+  const payment = Object.values(
+    websitePaymentDetails({
+      headline: body.headline,
+      about: body.about,
+      ownFacilities: body.ownFacilities,
+      highlights: body.highlights,
+      questions: body.questions,
+      offer: body.offer,
+      sections: body.sections,
+      coaches: body.coaches,
+    }),
+  )[0];
+  if (payment !== undefined) throw new OrgsError(400, "payment_details", paymentDetailWords(payment));
   const shownMemberships = body.shownMemberships ?? null;
   const saved = await deps.sql.begin(async (tx) => {
     // The gym's lock, as a Join's own check takes it: a line unticked here, Memberships hidden or the website taken offline
@@ -588,8 +615,10 @@ export async function setGymPage(
     setUp: true,
     facilities: known(page.facilities),
     photos: shownPhotos(await repo.photosFor(deps.sql, gymId)),
-    logo: logoOf(await repo.logoKeyOf(deps.sql, gymId)),
+    logo: logoOf(await repo.logoWithSmall(deps.sql, gymId)),
     slug: org.slug,
+    address: deps.pageAddress(org.slug),
+    takenDownAt: (await repo.takenDownAt(deps.sql, gymId))?.toISOString() ?? null,
     mayChange: true,
     memberships: await membershipChoices(deps.sql, gymId),
     sections: kept,
@@ -639,7 +668,8 @@ export const PHOTO_PROBLEM_STATUS: Record<PhotoProblem, { code: string; message:
 /** Removes files whose rows are gone. A file that will not go is left and said in the
  *  log: nothing points at it, so nobody can be shown it. */
 async function removeFiles(deps: Pick<GymPageDeps, "photos" | "log">, keys: readonly string[]): Promise<void> {
-  for (const key of keys) {
+  // A photo's or the logo's small copy goes with it (Q6), whatever its type; one that is not there is no error.
+  for (const key of keys.flatMap((one) => [one, ...smallKeysOf(one)])) {
     try {
       await deps.photos.remove(key);
     } catch (err) {
@@ -648,11 +678,26 @@ async function removeFiles(deps: Pick<GymPageDeps, "photos" | "log">, keys: read
   }
 }
 
+/** A small copy the browser made (Q6), cleaned as a photo is, held to its own limits, and never another picture's shape or
+ *  bigger than its photo: null for none sent. */
+function smallCopy(bytes: Uint8Array | null, full: { width: number; height: number }, side: number, words: Record<PhotoProblem, { code: string; message: string }>): repo.PhotoSmall & { bytes: Uint8Array } | null {
+  if (bytes === null) return null;
+  const read = cleanPhoto(bytes, { maxBytes: GYM_PAGE_SMALL_MAX_BYTES, maxSide: side });
+  const sameShape =
+    read.ok && read.width <= full.width && read.height <= full.height && Math.abs(read.width * full.height - read.height * full.width) <= 2 * Math.max(full.width, full.height);
+  if (!read.ok || !sameShape) {
+    const problem = words[read.ok ? "damaged" : read.problem];
+    throw new OrgsError(400, problem.code, problem.message);
+  }
+  return { type: read.type, width: read.width, height: read.height, bytes: read.bytes };
+}
+
 export async function addPhoto(
   deps: GymPageDeps,
   userId: string,
   gymId: string,
   bytes: Uint8Array,
+  smallBytes: Uint8Array | null,
   uploadKey: string,
   place: GymPagePhotoSpot,
   limit: Limit,
@@ -669,30 +714,43 @@ export async function addPhoto(
   }
   // A quick answer for a full place, or a section that is not the business's, before the file is written; the count under
   // the lock below is the one that decides.
+  const small = smallCopy(smallBytes, read, GYM_PAGE_SMALL_SIDE, PHOTO_PROBLEM_STATUS);
   const title = await spotTitle(deps.sql, gymId, place);
   if (isFull(await repo.photosFor(deps.sql, gymId), place)) throw placeFull(place, title);
   const id = randomUUID();
   const key = photoKey(gymId, id, read.type);
-  await deps.photos.put(key, read.bytes);
   let saved: { photo: GymPageStaffPhoto; twin: boolean };
   try {
+    await deps.photos.put(key, read.bytes);
+    if (small !== null) await deps.photos.put(smallKeyOf(key, small.type), small.bytes);
     saved = await deps.sql.begin(async (tx) => {
       await lockGym(tx, gymId);
       // The same key sent twice at once: the second waits here and finds the first.
       const first = await repo.photoByUploadKey(tx, gymId, uploadKey);
-      if (first !== null) return { photo: { id: first.id, width: first.width, height: first.height, place: first.place, uploadKey }, twin: true };
+      if (first !== null) return { photo: { id: first.id, width: first.width, height: first.height, place: first.place, small: smallOf(first), uploadKey }, twin: true };
       const named = await spotTitle(tx, gymId, place);
       const now = await repo.photosFor(tx, gymId);
       if (isFull(now, place)) throw placeFull(place, named);
       await repo.insertPhoto(
         tx,
         gymId,
-        { id, storageKey: key, contentType: read.type, byteSize: read.bytes.length, width: read.width, height: read.height, position: now.length, uploadKey, place },
+        {
+          id,
+          storageKey: key,
+          contentType: read.type,
+          byteSize: read.bytes.length,
+          width: read.width,
+          height: read.height,
+          position: now.length,
+          uploadKey,
+          place,
+          small: small === null ? null : { type: small.type, width: small.width, height: small.height },
+        },
         userId,
         deps.now(),
       );
       await insertAudit(tx, { actorUserId: userId, gymId, action: "org.page_photo_added", targetType: "gym", targetId: gymId, meta: { photo: id, place } });
-      return { photo: { id, width: read.width, height: read.height, place, uploadKey }, twin: false };
+      return { photo: { id, width: read.width, height: read.height, place, small: small === null ? null : { width: small.width, height: small.height }, uploadKey }, twin: false };
     });
   } catch (err) {
     await removeFiles(deps, [key]);
@@ -788,6 +846,14 @@ async function fileFor(deps: Pick<GymPageDeps, "photos">, photo: repo.PhotoRow |
   return bytes === null ? null : { contentType: photo.contentType, bytes };
 }
 
+/** A photo's small copy (Q6); the photo itself where it has none, so a page or a preview that asks for one always gets a
+ *  picture. */
+async function smallFileFor(deps: Pick<GymPageDeps, "photos">, photo: repo.PhotoRow): Promise<PhotoFile | null> {
+  if (photo.small === null) return fileFor(deps, photo);
+  const bytes = await deps.photos.get(smallKeyOf(photo.storageKey, photo.small.type));
+  return bytes === null ? fileFor(deps, photo) : { contentType: photo.small.type, bytes };
+}
+
 /** A photo for staff, whether the page is on or off. */
 export async function staffPhoto(deps: GymPageDeps, userId: string, gymId: string, photoId: string, limit: Limit): Promise<PhotoFile | null> {
   await requirePrivilege(deps, gymId, userId, "members.confirm");
@@ -798,7 +864,7 @@ export async function staffPhoto(deps: GymPageDeps, userId: string, gymId: strin
 }
 
 /** A photo on a page that is on: the same 404 as the page for anything else. */
-export async function publicPhoto(deps: GymPageDeps, slug: string, photoId: string): Promise<PhotoFile> {
+export async function publicPhoto(deps: GymPageDeps, slug: string, photoId: string, small = false): Promise<PhotoFile> {
   const page = await livePage(deps.sql, slug);
   if (page === null) throw notFound();
   // A hidden part's photos are not the page's to show (Q3): the top's always is. A coach's only while visitors see them (Q11).
@@ -808,7 +874,7 @@ export async function publicPhoto(deps: GymPageDeps, slug: string, photoId: stri
   const { parts } = lookOf(page, isPhotoPlace(photo.place) || coach !== null ? [] : [{ id: photo.place }]);
   const team = coach === null ? [] : (await repo.coachesFor(deps.sql, page.gymId)).filter(coachShown).map((one) => one.id);
   if (!placeShown(photo.place, parts, team)) throw notFound();
-  const file = await fileFor(deps, photo);
+  const file = small ? await smallFileFor(deps, photo) : await fileFor(deps, photo);
   if (file === null) throw notFound();
   return file;
 }
@@ -826,13 +892,20 @@ const LOGO_PROBLEM_STATUS: Record<PhotoProblem, { code: string; message: string 
   too_many_pixels: { code: "photo_too_large", message: GYM_PAGE_LOGO_WORDS.too_many_pixels },
 };
 
-/** The logo as the page's readers see it: its id, nothing else. */
-function logoOf(key: string | null): GymPageLogo | null {
-  const read = key === null ? null : readLogoKey(key);
-  return read === null ? null : { id: read.id };
+/** The logo as the page's readers see it: its id and whether it has a small copy (Q6), nothing else. */
+function logoOf(logo: { key: string | null; smallType: string | null }): GymPageLogo | null {
+  const read = logo.key === null ? null : readLogoKey(logo.key);
+  return read === null ? null : { id: read.id, small: logo.smallType !== null };
 }
 
-export async function setLogo(deps: GymPageDeps, userId: string, gymId: string, bytes: Uint8Array, limit: Limit): Promise<GymPageLogo | null> {
+export async function setLogo(
+  deps: GymPageDeps,
+  userId: string,
+  gymId: string,
+  bytes: Uint8Array,
+  smallBytes: Uint8Array | null,
+  limit: Limit,
+): Promise<GymPageLogo | null> {
   await requireWritablePrivilege(deps, gymId, userId, "org.manage");
   if (!(await limit())) return null;
   const read = cleanPhoto(bytes);
@@ -840,15 +913,17 @@ export async function setLogo(deps: GymPageDeps, userId: string, gymId: string, 
     const problem = LOGO_PROBLEM_STATUS[read.problem];
     throw new OrgsError(400, problem.code, problem.message);
   }
+  const small = smallCopy(smallBytes, read, GYM_LOGO_SMALL_SIDE, LOGO_PROBLEM_STATUS);
   const id = randomUUID();
   const key = logoKey(gymId, id, read.type);
-  await deps.photos.put(key, read.bytes);
   let replaced: string | null;
   try {
+    await deps.photos.put(key, read.bytes);
+    if (small !== null) await deps.photos.put(smallKeyOf(key, small.type), small.bytes);
     replaced = await deps.sql.begin(async (tx) => {
       await lockGym(tx, gymId);
       const before = await repo.logoKeyOf(tx, gymId);
-      await repo.setLogoKey(tx, gymId, key);
+      await repo.setLogoKey(tx, gymId, key, small?.type ?? null);
       // A first logo is added; one in place of another is changed.
       const action = before === null ? "org.page_logo_added" : "org.page_logo_changed";
       await insertAudit(tx, { actorUserId: userId, gymId, action, targetType: "gym", targetId: gymId, meta: { logo: id } });
@@ -859,7 +934,7 @@ export async function setLogo(deps: GymPageDeps, userId: string, gymId: string, 
     throw err;
   }
   if (replaced !== null) await removeFiles(deps, [replaced]);
-  return { id };
+  return { id, small: small !== null };
 }
 
 /** No logo: the page shows the business's name alone. Removing a logo already gone is what was asked, and changes nothing. */
@@ -870,7 +945,7 @@ export async function removeLogo(deps: GymPageDeps, userId: string, gymId: strin
     await lockGym(tx, gymId);
     const before = await repo.logoKeyOf(tx, gymId);
     if (before === null) return null;
-    await repo.setLogoKey(tx, gymId, null);
+    await repo.setLogoKey(tx, gymId, null, null);
     await insertAudit(tx, { actorUserId: userId, gymId, action: "org.page_logo_removed", targetType: "gym", targetId: gymId, meta: {} });
     return before;
   });
@@ -886,6 +961,14 @@ async function logoFile(deps: Pick<GymPageDeps, "photos">, key: string | null, l
   return bytes === null ? null : { contentType: read.contentType, bytes };
 }
 
+/** The logo's small copy (Q6) while it is this gym's logo under that id; the logo itself where it has none. */
+async function smallLogoFile(deps: Pick<GymPageDeps, "photos">, key: string | null, smallType: GymPagePhotoType | null, logoId: string): Promise<PhotoFile | null> {
+  const whole = await logoFile(deps, key, logoId);
+  if (whole === null || key === null || smallType === null) return whole;
+  const bytes = await deps.photos.get(smallKeyOf(key, smallType));
+  return bytes === null ? whole : { contentType: smallType, bytes };
+}
+
 /** The logo for staff, whether the page is on or off. */
 export async function staffLogo(deps: GymPageDeps, userId: string, gymId: string, logoId: string, limit: Limit): Promise<PhotoFile | null> {
   await requirePrivilege(deps, gymId, userId, "members.confirm");
@@ -896,10 +979,10 @@ export async function staffLogo(deps: GymPageDeps, userId: string, gymId: string
 }
 
 /** The logo on a page that is on: the same 404 as the page for anything else. */
-export async function publicLogo(deps: GymPageDeps, slug: string, logoId: string): Promise<PhotoFile> {
+export async function publicLogo(deps: GymPageDeps, slug: string, logoId: string, small = false): Promise<PhotoFile> {
   const page = await livePage(deps.sql, slug);
   if (page === null) throw notFound();
-  const file = await logoFile(deps, page.logoKey, logoId);
+  const file = small ? await smallLogoFile(deps, page.logoKey, page.logoSmallType, logoId) : await logoFile(deps, page.logoKey, logoId);
   if (file === null) throw notFound();
   return file;
 }
@@ -937,7 +1020,7 @@ export async function publicPage(deps: Pick<GymPageDeps, "sql" | "robotCheck" | 
     facilities: showing("facilities") ? known(page.facilities) : [],
     ownFacilities: showing("facilities") ? page.ownFacilities : [],
     photos: photos.filter((photo) => placeShown(photo.place, parts, team.map((one) => one.id))),
-    logo: logoOf(page.logoKey),
+    logo: logoOf({ key: page.logoKey, smallType: page.logoSmallType }),
     // The week as the gym's members see it; the week a gym open all day keeps
     // aside for later is the console's alone.
     // Only today's closure: the notes further ahead were written for members.

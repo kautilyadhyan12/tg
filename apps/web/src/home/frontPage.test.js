@@ -13,11 +13,13 @@ const filesIn = (relative) => readdirSync(new URL(relative, import.meta.url)).so
 const page = read('../../home.html');
 const css = read('./home.css');
 const script = read('./home.js');
-const caddy = read('../../../../infra/Caddyfile.selfhost');
+const caddy = read('../../../../infra/Caddyfile.selfhost').replace(/\r\n/g, '\n');
 const directivesOf = (policy) => Object.fromEntries(policy.split('; ').map((d) => [d.split(' ')[0], d.split(' ').slice(1)]));
 
-// The web site's block of the server's settings, every line trimmed, comments out.
-const siteLines = caddy.slice(caddy.indexOf('{$WEB_DOMAIN} {')).split('\n').map((l) => l.trim()).filter((l) => l !== '' && !l.startsWith('#'));
+// The web site's block of the server's settings, every line trimmed, comments out; the business websites' own site after it
+// (Q6) is not this site's.
+const webStart = caddy.indexOf('{$WEB_DOMAIN} {');
+const siteLines = caddy.slice(webStart, caddy.indexOf('\n}\n', webStart) + 2).split('\n').map((l) => l.trim()).filter((l) => l !== '' && !l.startsWith('#'));
 
 // The stylesheet, comments out, split into the rules outside every `@media` and each `@media` block's own rules
 // (the sheet nests no deeper than one `@media` around plain rules).
@@ -91,7 +93,9 @@ describe('signing in and the console are where they were', () => {
     expect(console_).toContain('<script type="module" src="/src/main.jsx"></script>');
     const { default: config } = await import('../../vite.config.js');
     const input = config({ mode: 'production', command: 'build' }).build.rollupOptions.input;
-    expect(Object.keys(input).sort()).toEqual(['home', 'main']);
+    // The third, a business's website on its own address, its own bundle (Q6).
+    expect(Object.keys(input).sort()).toEqual(['gym', 'home', 'main']);
+    expect(input.gym.replaceAll('\\', '/')).toMatch(/\/apps\/web\/gym\.html$/);
     expect(input.main.replaceAll('\\', '/')).toMatch(/\/apps\/web\/index\.html$/);
     expect(input.home.replaceAll('\\', '/')).toMatch(/\/apps\/web\/home\.html$/);
   });
@@ -166,6 +170,9 @@ describe("the security rules: the console's unchanged, the front page's stricter
       'header @missingAsset Cache-Control "no-store"',
       '@page not path /assets/*',
       'header @page Cache-Control "no-cache"',
+      // A business's website moved to its own address (Q6): an old link goes there for good.
+      '@movedWebsite path_regexp movedWebsite ^/gyms/([a-z0-9-]{1,100})/?$',
+      'redir @movedWebsite https://{$PAGES_DOMAIN}/{re.movedWebsite.1}{?query} 301',
       'encode zstd gzip',
       'handle /assets/* {',
       'file_server',

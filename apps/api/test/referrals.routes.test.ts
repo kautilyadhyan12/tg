@@ -552,6 +552,7 @@ d("Refer a friend (real Postgres)", () => {
             photos: { put: () => Promise.resolve(), get: () => Promise.resolve(null), remove: () => Promise.resolve(false) },
             log: { warn: () => undefined },
             addressKey: null,
+            pageAddress: (slug) => `/gyms/${slug}`,
           },
           { fullName: "Late Friend", email: "late.friend@example.com", robotToken: "ok-token" },
           { robotRoom: passes, robotFailed: () => Promise.resolve(), address: passes, page: passes },

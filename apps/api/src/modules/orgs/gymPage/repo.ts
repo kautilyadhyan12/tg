@@ -1,7 +1,9 @@
 // A gym's own page in the database (ROADMAP 20c-iv-a). Every statement names its gym;
 // the public reader finds it by the slug in the page's address.
 import type { Sql, TransactionSql } from "postgres";
+import { z } from "zod";
 import {
+  GYM_PAGE_PHOTO_TYPES,
   GYM_PAGE_STAFF_LISTED,
   GYM_PAGE_TIMETABLE_DAYS,
   GYM_PAGE_TIMETABLE_DAY_MAX,
@@ -16,6 +18,7 @@ import {
   type GymPageLinks,
   type GymPageOffer,
   type GymPagePhotoSpot,
+  type GymPagePhotoType,
   type GymPageQuestion,
   type GymPageReach,
   type GymPageSection,
@@ -221,6 +224,15 @@ export interface PhotoRow {
   uploadKey: string;
   /** Its place, the id of the business's own section it is in (Q10), or its coach's spot, `coach:{id}` (Q11). */
   place: GymPagePhotoSpot;
+  /** Its small copy, made by the browser (Q6): its type and size; null for none. Its file is `smallKeyOf(storageKey, type)`. */
+  small: PhotoSmall | null;
+}
+
+/** A photo's or the logo's small copy (Q6). */
+export interface PhotoSmall {
+  type: GymPagePhotoType;
+  width: number;
+  height: number;
 }
 
 type PhotoDbRow = {
@@ -233,7 +245,12 @@ type PhotoDbRow = {
   place: string;
   section_id: string | null;
   coach_id: string | null;
+  small_type: string | null;
+  small_width: number | null;
+  small_height: number | null;
 };
+/** A type the columns' own check holds to the list. */
+const photoTypeOf = (type: string): GymPagePhotoType => z.enum(GYM_PAGE_PHOTO_TYPES).parse(type);
 const photoRow = (r: PhotoDbRow): PhotoRow => ({
   id: r.id,
   storageKey: r.storage_key,
@@ -243,6 +260,7 @@ const photoRow = (r: PhotoDbRow): PhotoRow => ({
   uploadKey: r.upload_key,
   // The column's own check holds it to the list, a section's photo ('own') to its section and a coach's ('coach') to its coach.
   place: r.coach_id !== null ? coachSpot(r.coach_id) : (r.section_id ?? gymPagePhotoPlaceSchema.parse(r.place)),
+  small: r.small_type === null || r.small_width === null || r.small_height === null ? null : { type: photoTypeOf(r.small_type), width: r.small_width, height: r.small_height },
 });
 
 /** A place, section or coach as the photo's three columns keep it: a section's photo is in the place 'own', with its section; a
@@ -256,7 +274,7 @@ function columnsOf(spot: GymPagePhotoSpot): { place: string; sectionId: string |
 /** A gym's photos in the page's order. */
 export async function photosFor(sql: SqlOrTx, gymId: string): Promise<PhotoRow[]> {
   const rows = await sql<PhotoDbRow[]>`
-    SELECT id, storage_key, content_type, width, height, upload_key, place, section_id, coach_id
+    SELECT id, storage_key, content_type, width, height, upload_key, place, section_id, coach_id, small_type, small_width, small_height
     FROM gym_page_photos WHERE gym_id = ${gymId}
     ORDER BY position`;
   return rows.map(photoRow);
@@ -265,7 +283,7 @@ export async function photosFor(sql: SqlOrTx, gymId: string): Promise<PhotoRow[]
 /** One of this gym's photos, or null — never another gym's. */
 export async function photoOf(sql: SqlOrTx, gymId: string, photoId: string): Promise<PhotoRow | null> {
   const rows = await sql<PhotoDbRow[]>`
-    SELECT id, storage_key, content_type, width, height, upload_key, place, section_id, coach_id
+    SELECT id, storage_key, content_type, width, height, upload_key, place, section_id, coach_id, small_type, small_width, small_height
     FROM gym_page_photos WHERE gym_id = ${gymId} AND id = ${photoId}`;
   const r = rows[0];
   return r === undefined ? null : photoRow(r);
@@ -274,7 +292,7 @@ export async function photoOf(sql: SqlOrTx, gymId: string, photoId: string): Pro
 /** The photo this gym already keeps under the browser's key, or null. */
 export async function photoByUploadKey(sql: SqlOrTx, gymId: string, uploadKey: string): Promise<PhotoRow | null> {
   const rows = await sql<PhotoDbRow[]>`
-    SELECT id, storage_key, content_type, width, height, upload_key, place, section_id, coach_id
+    SELECT id, storage_key, content_type, width, height, upload_key, place, section_id, coach_id, small_type, small_width, small_height
     FROM gym_page_photos WHERE gym_id = ${gymId} AND upload_key = ${uploadKey}`;
   const r = rows[0];
   return r === undefined ? null : photoRow(r);
@@ -293,15 +311,18 @@ export async function insertPhoto(
     position: number;
     uploadKey: string;
     place: GymPagePhotoSpot;
+    small: PhotoSmall | null;
   },
   addedBy: string,
   at: Date,
 ): Promise<void> {
   const { place, sectionId, coachId } = columnsOf(photo.place);
   await tx`
-    INSERT INTO gym_page_photos (id, gym_id, storage_key, content_type, byte_size, width, height, position, upload_key, place, section_id, coach_id, added_by, created_at)
+    INSERT INTO gym_page_photos (id, gym_id, storage_key, content_type, byte_size, width, height, position, upload_key, place, section_id, coach_id,
+                                 small_type, small_width, small_height, added_by, created_at)
     VALUES (${photo.id}, ${gymId}, ${photo.storageKey}, ${photo.contentType}, ${photo.byteSize},
-            ${photo.width}, ${photo.height}, ${photo.position}, ${photo.uploadKey}, ${place}, ${sectionId}, ${coachId}, ${addedBy}, ${at})`;
+            ${photo.width}, ${photo.height}, ${photo.position}, ${photo.uploadKey}, ${place}, ${sectionId}, ${coachId},
+            ${photo.small?.type ?? null}, ${photo.small?.width ?? null}, ${photo.small?.height ?? null}, ${addedBy}, ${at})`;
 }
 
 /** Deletes one of this gym's photos; its store key, or null when it had none. */
@@ -564,6 +585,8 @@ export interface ShownPageRow extends PageRow {
   timezone: string;
   /** The business's logo in the photo store, or null (Q2). */
   logoKey: string | null;
+  /** Its small copy's type, or null for none (Q6). */
+  logoSmallType: GymPagePhotoType | null;
   /** The address, phone and email Settings keeps; the service sends only those the page's ticks show (Q9-a). */
   contact: { address: string | null; phone: string | null; email: string | null };
 }
@@ -583,6 +606,7 @@ export async function shownPageBySlug(sql: SqlOrTx, slug: string): Promise<Shown
       facilities: string[];
       own_facilities: string[];
       logo_key: string | null;
+      logo_small_type: string | null;
       look: string;
       colour: string;
       parts: string[];
@@ -593,13 +617,13 @@ export async function shownPageBySlug(sql: SqlOrTx, slug: string): Promise<Shown
       WordsDbRow)[]
   >`
     SELECT g.id AS gym_id, g.name, g.city, g.org_type, g.country, g.timezone,
-           p.headline, p.about, p.facilities, p.own_facilities, g.logo_key, p.look, p.colour, p.parts,
+           p.headline, p.about, p.facilities, p.own_facilities, g.logo_key, g.logo_small_type, p.look, p.colour, p.parts,
            g.postal_address, g.contact_phone, g.contact_email,
            p.show_address, p.show_phone, p.phone_whatsapp, p.show_email, p.instagram, p.facebook, p.tiktok, p.youtube, p.website,
            p.highlights, p.questions, p.offer_title, p.offer_line, p.offer_ends::text AS offer_ends
     FROM gyms g
     JOIN gym_pages p ON p.gym_id = g.id
-    WHERE g.slug = ${slug} AND p.shown AND g.status = 'active'`;
+    WHERE g.slug = ${slug} AND p.shown AND p.taken_down_at IS NULL AND g.status = 'active'`;
   const row = rows[0];
   if (row === undefined) return null;
   return {
@@ -615,6 +639,7 @@ export async function shownPageBySlug(sql: SqlOrTx, slug: string): Promise<Shown
     facilities: row.facilities,
     ownFacilities: row.own_facilities,
     logoKey: row.logo_key,
+    logoSmallType: row.logo_small_type === null ? null : photoTypeOf(row.logo_small_type),
     look: row.look,
     colour: row.colour,
     parts: row.parts,
@@ -633,9 +658,48 @@ export async function logoKeyOf(sql: SqlOrTx, gymId: string): Promise<string | n
   return rows[0]?.logo_key ?? null;
 }
 
-/** The business's logo becomes this one (null: none). Called under the gym's lock, so the key read before it is the one replaced. */
-export async function setLogoKey(tx: TransactionSql, gymId: string, key: string | null): Promise<void> {
-  await tx`UPDATE gyms SET logo_key = ${key} WHERE id = ${gymId}`;
+/** The business's logo and its small copy's type (Q6), or nulls. */
+export async function logoWithSmall(sql: SqlOrTx, gymId: string): Promise<{ key: string | null; smallType: GymPagePhotoType | null }> {
+  const rows = await sql<{ logo_key: string | null; logo_small_type: string | null }[]>`SELECT logo_key, logo_small_type FROM gyms WHERE id = ${gymId}`;
+  const row = rows[0];
+  if (row === undefined) return { key: null, smallType: null };
+  return { key: row.logo_key, smallType: row.logo_small_type === null ? null : photoTypeOf(row.logo_small_type) };
+}
+
+/** The business's logo becomes this one (null: none), with its small copy's type (null: none). Called under the gym's lock, so
+ *  the key read before it is the one replaced. */
+export async function setLogoKey(tx: TransactionSql, gymId: string, key: string | null, smallType: GymPagePhotoType | null): Promise<void> {
+  await tx`UPDATE gyms SET logo_key = ${key}, logo_small_type = ${key === null ? null : smallType} WHERE id = ${gymId}`;
+}
+
+// ── REPORT THIS PAGE, TAKE THIS WEBSITE DOWN, AND GOOGLE'S LIST OF PAGES (Q6) ──
+
+/** A visitor's report of this business's website: what they chose and wrote. */
+export async function insertReport(sql: SqlOrTx, gymId: string, reason: string, details: string): Promise<void> {
+  await sql`INSERT INTO website_reports (gym_id, reason, details) VALUES (${gymId}, ${reason}, ${details})`;
+}
+
+/** When KWAZO took the business's website offline, or null (and null for a website never saved). */
+export async function takenDownAt(sql: SqlOrTx, gymId: string): Promise<Date | null> {
+  const rows = await sql<{ taken_down_at: Date | null }[]>`SELECT taken_down_at FROM gym_pages WHERE gym_id = ${gymId}`;
+  return rows[0]?.taken_down_at ?? null;
+}
+
+/** Every website visitors see, for the list of pages Google reads: its address's name and when it last changed, the oldest
+ *  name first, at most `limit`. Visitors see one switched on, not taken down, of an open business on a trial or a paid plan:
+ *  `shownPageBySlug` and `gymHasLivePlan`'s own rules, in one statement. */
+export async function liveWebsites(sql: SqlOrTx, limit: number): Promise<{ slug: string; updatedAt: Date }[]> {
+  const rows = await sql<{ slug: string; updated_at: Date }[]>`
+    SELECT g.slug, p.updated_at
+    FROM gyms g
+    JOIN gym_pages p ON p.gym_id = g.id
+    WHERE p.shown AND p.taken_down_at IS NULL AND g.status = 'active'
+      AND EXISTS (
+        SELECT 1 FROM subscriptions s
+        WHERE s.owner_type = 'gym' AND s.owner_id = g.id AND s.status IN ('trialing','active','past_due'))
+    ORDER BY g.slug
+    LIMIT ${limit}`;
+  return rows.map((r) => ({ slug: r.slug, updatedAt: r.updated_at }));
 }
 
 // ── MEMBERSHIPS ON THE PAGE (Q1) ──
