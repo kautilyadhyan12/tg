@@ -73,8 +73,8 @@ const CASES: Record<string, Case> = {
     subject: "Welcome to Iron House — get the app",
     // Q7 (Kd, 2026-12-12): somebody who has just joined on the website and paid is welcomed, and told where the receipt is.
     lines: [
-      "Thanks for joining Iron House in Leeds. KWAZO is the app its members use.",
-      "To see your membership in the app, sign in with this email address, maya@example.test.",
+      "Thanks for joining Iron House in Leeds. We're glad to have you as a member.",
+      "To see your membership, get the KWAZO app and sign in with this email address, maya@example.test.",
       "Your payment receipt comes from Square in a separate email.",
       "you joined Iron House on its website. We won't send you another unless you ask Iron House for one.",
     ],

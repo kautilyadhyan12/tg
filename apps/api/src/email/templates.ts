@@ -185,7 +185,7 @@ export function websiteJoinWelcomeEmail(words: {
 }): EmailMessage {
   const gym = words.gymName;
   const where = words.gymCity === null || words.gymCity === "" ? gym : `${gym} in ${words.gymCity}`;
-  const lead = `Thanks for joining ${where}. ${BRAND} is the app its members use.`;
+  const lead = `Thanks for joining ${where}. We're glad to have you as a member.`;
   return memberEmail({
     to: words.to,
     subject: `Welcome to ${gym} — get the app`,
@@ -195,7 +195,7 @@ export function websiteJoinWelcomeEmail(words: {
     greeting: null,
     body: [
       paragraph(lead),
-      paragraph(`To see your membership in the app, sign in with this email address, ${words.to}.`),
+      paragraph(`To see your membership, get the ${BRAND} app and sign in with this email address, ${words.to}.`),
       { kind: "button", label: "Get started", href: words.joinLink, showLink: true },
       paragraph("Your payment receipt comes from Square in a separate email."),
     ],
