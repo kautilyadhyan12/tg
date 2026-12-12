@@ -11,6 +11,7 @@ import {
   FLOOR_LEAN,
   FLOOR_LENS,
   PHONE_GAPS,
+  REPLAYS,
   everyNth,
   farther,
   floorCamera,
@@ -156,6 +157,16 @@ describe("each replay changes only what it says", () => {
     // Most of her body at once, for a moment: she fills much of her tall picture's width.
     const most = out.filter((f) => (f.people[0]?.points ?? []).filter((q) => q[3] < 0.5).length >= 20).length;
     expect(most).toBeGreaterThan(0);
+  });
+
+  it("only a replay marked as placed by the counted reps makes other pictures for other reps: one reading of every other serves every movement (54x)", () => {
+    const t0 = FRAMES[0]?.t ?? 0;
+    const reps = [{ start: t0 + 900, end: t0 + 2100 }, { start: t0 + 2600, end: t0 + 3900 }];
+    expect(REPLAYS.filter((r) => r.byReps === true).map((r) => r.name)).toEqual(["passer-by", "passer-by at the bottom"]);
+    for (const r of REPLAYS) {
+      const same = JSON.stringify(r.edit(FRAMES, 7, [])) === JSON.stringify(r.edit(FRAMES, 7, reps));
+      expect([r.name, same]).toEqual([r.name, r.byReps !== true]);
+    }
   });
 
   it("the stream of numbers is the same for a seed", () => {

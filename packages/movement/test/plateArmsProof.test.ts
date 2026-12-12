@@ -1,5 +1,5 @@
 // The front raise's and the overhead press's proof (ROADMAP 54d; spec Part 2 §12.5), with the proof files (vitest.config.ts
-// `PROOF_FILES`, GitHub's "front-raise" part).
+// `PROOF_FILES`, GitHub's "references-arms" part).
 //   - Each exercise's reference video, the clip members are shown and so where they stand the phone (Kd, 2026-12-02), under
 //     every replay that must hold and from a phone on the floor: every rep counted by eye but the one a passer-by hides,
 //     nothing said.

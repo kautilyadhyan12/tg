@@ -6,7 +6,7 @@
 //   - The three other calf raises judged by eye, filmed from other sides ("the othr direction are also added for your
 //     helfulness ... so that even if there is some chnage counting and analsysis has no effect"), the same way, each case
 //     written on its video.
-// Every other movement under every replay that must hold is movementKindsReplaysCalfRaise.test.ts's.
+// Every other movement under every replay that must hold is the group files' (helpers/replayProofs.ts).
 import { describe, expect, it } from "vitest";
 import { holds, openRow, proofVideos, readExercise, readMovement, replayTable, runMovement } from "../scripts/movementCheck.js";
 import { REPLAYS } from "../scripts/replays.js";
