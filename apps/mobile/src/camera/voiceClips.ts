@@ -1,5 +1,5 @@
 // Made by voice-cut (packages/movement/scripts/voice-cut.ts) from the coach's lines (packages/movement/voice/lines.json,
-// version 18) and Kd's recording, every clip read back saying its own words: never edited by hand.
+// version 19) and Kd's recording, every clip read back saying its own words: never edited by hand.
 import clip_go_lower_1 from "../../assets/voice/go_lower_1.m4a";
 import clip_go_lower_2 from "../../assets/voice/go_lower_2.m4a";
 import clip_go_lower_3 from "../../assets/voice/go_lower_3.m4a";
@@ -83,6 +83,9 @@ import clip_curl_higher_1 from "../../assets/voice/curl_higher_1.m4a";
 import clip_curl_higher_2 from "../../assets/voice/curl_higher_2.m4a";
 import clip_elbows_at_sides_1 from "../../assets/voice/elbows_at_sides_1.m4a";
 import clip_elbows_at_sides_2 from "../../assets/voice/elbows_at_sides_2.m4a";
+import clip_how_overhead_triceps_extension_1 from "../../assets/voice/how_overhead_triceps_extension_1.m4a";
+import clip_how_incline_triceps_extension_1 from "../../assets/voice/how_incline_triceps_extension_1.m4a";
+import clip_how_lying_triceps_extension_1 from "../../assets/voice/how_lying_triceps_extension_1.m4a";
 import clip_knees_out_1 from "../../assets/voice/knees_out_1.m4a";
 import clip_knees_out_2 from "../../assets/voice/knees_out_2.m4a";
 import clip_knees_out_3 from "../../assets/voice/knees_out_3.m4a";
@@ -121,7 +124,7 @@ import clip_workout_complete_1 from "../../assets/voice/workout_complete_1.m4a";
 import clip_workout_complete_2 from "../../assets/voice/workout_complete_2.m4a";
 
 /** The lines file's version the clips were recorded for. */
-export const VOICE_CLIPS_VERSION = 18;
+export const VOICE_CLIPS_VERSION = 19;
 
 /** Each line's clips, one a wording, in the line's own order, by the line's id. */
 export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
@@ -193,6 +196,9 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   how_cable_preacher_curl: [clip_how_cable_preacher_curl_1],
   curl_higher: [clip_curl_higher_1, clip_curl_higher_2],
   elbows_at_sides: [clip_elbows_at_sides_1, clip_elbows_at_sides_2],
+  how_overhead_triceps_extension: [clip_how_overhead_triceps_extension_1],
+  how_incline_triceps_extension: [clip_how_incline_triceps_extension_1],
+  how_lying_triceps_extension: [clip_how_lying_triceps_extension_1],
   knees_out: [clip_knees_out_1, clip_knees_out_2, clip_knees_out_3],
   halfway: [clip_halfway_1, clip_halfway_2],
   two_more: [clip_two_more_1, clip_two_more_2],

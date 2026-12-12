@@ -1,0 +1,147 @@
+{
+  "format": 1,
+  "name": "triceps-extension",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, side-on or half turned, the raised arms and the weight in the picture.",
+  "drive": {
+    "measure": "forearms lean",
+    "toward": "lower",
+    "read": "either",
+    "sides": "each"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atLeast": 135,
+      "from": "The hand well above the elbow: the forearm within 45 degrees of pointing straight up (not fitted; his people's tops read 141 at the least), so the bottom of a rep lowered short of the count's line is never a start (54m-ii)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atLeast": 120,
+      "from": "The upper arm raised: within 60 degrees of pointing straight up, overhead, on an incline bench or lying (not fitted)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "both elbows"
+        ]
+      },
+      "atLeast": 120,
+      "seen": "when-seen",
+      "from": "The arm nearly straight: the elbow within 60 degrees of straight (not fitted)."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 43,
+      "seen": "always",
+      "short": "Go lower to count.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from 5 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 140 reps: a quarter of the way back towards standing from the shallowest rep (57.93; standing 0)."
+    },
+    {
+      "name": "upper arm stays",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atMost": 45,
+      "seen": "when-seen",
+      "from": "Set by movement-check from 5 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 140 reps: beyond the furthest rep by half its distance from the middle rep (34.76; standing 0)."
+    },
+    {
+      "name": "arms stay up",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "higher upper arm lean"
+        ]
+      },
+      "atLeast": 92,
+      "seen": "when-seen",
+      "standard": {
+        "at": 92,
+        "room": "none",
+        "source": "Not fitted: half way between the lowest a proper rep holds its higher upper arm, 102.05 as filmed and under every held replay (the incline man in red, his elbows travelling forward at the bottom), and the highest another movement's rep every other rule lets through, 83.41 (a split jerk's bar lowered to the shoulders). Fitted it was 78, and 116 with him left out."
+      },
+      "from": "Set by movement-check from its standard, 92 (its source beside it), used as it is. The people's furthest rep reads 102.05."
+    },
+    {
+      "name": "trunk still",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 20,
+      "seen": "when-seen",
+      "standard": {
+        "at": 20,
+        "room": "none",
+        "source": "Not fitted: only the forearms move (each research file). His people's trunks move 5.08 at most as filmed and under every held replay, fitted 6, which a body swaying a little more would break; no other movement's rep is kept out by this rule alone, and a sit-up or a whole-trunk lean back (the curl's nearest, 51.91) is far past it."
+      },
+      "from": "Set by movement-check from its standard, 20 (its source beside it), used as it is. The people's furthest rep reads 5.08."
+    },
+    {
+      "name": "hips stay",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "hips up the picture"
+        ]
+      },
+      "atMost": 0.4,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.4,
+        "room": "none",
+        "source": "Not fitted: his people's hips move 0.29 of a leg at most as filmed and under every held replay (the incline man filmed by a drifting hand); no other movement's rep is kept out by this rule alone. Fitted it was 0.40, and 0.16 with that man left out, who was then refused; a squat with the arms curled moves them 0.42 (the curl's, 54m-i)."
+      },
+      "from": "Set by movement-check from its standard, 0.4 (its source beside it), used as it is. The people's furthest rep reads 0.29."
+    },
+    {
+      "name": "takes its time",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "time"
+      },
+      "atLeast": 0.5,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.5,
+        "room": "none",
+        "source": "Not fitted: Kd's quickest triceps extension takes 1.33 s from half way down to back up (his lying man filmed from beyond his head), the same under every held replay; the hands on a bar behind the neck flicker 0.1 to 0.3 s in the pose model's points (the curl's, 54m-i), so a rep under half a second is no triceps extension."
+      },
+      "from": "Set by movement-check from its standard, 0.5 (its source beside it), used as it is. The people's furthest rep reads 1.40."
+    }
+  ]
+}
