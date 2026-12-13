@@ -111,3 +111,7 @@ export const revenueCatCustomerSchema = z
   })
   .loose();
 export type RevenueCatCustomer = z.infer<typeof revenueCatCustomerSchema>;
+
+/** `DELETE /v1/subscribers/{app_user_id}`'s answer (revenuecat.com/docs/api-v1/customers, read 2026-12-13):
+ *  "`deleted`: Whether or not the customer delete request was accepted". */
+export const revenueCatDeleteAnswerSchema = z.object({ deleted: z.boolean() }).loose();

@@ -50,10 +50,10 @@ const SOFT_SIDE = 18;
 /** A page's own picture shown whole on every phone, never cut (31j): its own shape for the phone's width, but never more
  *  than its share of the screen; where that leaves room at its sides (an opened folding phone, a short phone), the picture's
  *  own ground colour fills it and the picture's sides melt into it, so it still runs edge to edge. */
-export function WholePictureTop({ picture, above, eyebrow, title, foot, fade = "words" }: TopWords & { picture: WholeTopName }) {
+export function WholePictureTop({ picture, above, eyebrow, title, foot, fade = "words", most }: TopWords & { picture: WholeTopName; most?: number }) {
   const { width, height } = useWindowDimensions();
   const shape = wholeTops[picture];
-  const fit = wholeTopFit(width, height, shape);
+  const fit = wholeTopFit(width, height, shape, most);
   const clear = `${shape.ground}00`;
   return (
     <View testID="whole-top" style={[styles.clip, { height: fit.height, backgroundColor: shape.ground }]}>

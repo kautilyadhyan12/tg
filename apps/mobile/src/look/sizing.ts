@@ -22,9 +22,10 @@ export function pictureTopHeight(width: number, screenHeight: number, tall: numb
 
 /** How a page's own top picture is fitted whole (31j): its box is its own shape for the phone's width, but never more than a
  *  page picture's share of the screen; the picture is drawn whole inside it, and `side` is the room left at each side, where
- *  the box is shorter than the picture's shape for the width. */
-export function wholeTopFit(width: number, screenHeight: number, shape: { width: number; height: number }): { height: number; side: number } {
-  const height = pictureTopHeight(width, screenHeight, shape.height / shape.width);
+ *  the box is shorter than the picture's shape for the width. `most`: a smaller share, for a page that must fit one screen
+ *  under it (KWAZO Pro, 21e-ii). */
+export function wholeTopFit(width: number, screenHeight: number, shape: { width: number; height: number }, most = PICTURE_TOP_MOST): { height: number; side: number } {
+  const height = Math.round(Math.min(width * (shape.height / shape.width), screenHeight * most));
   const drawn = Math.min(width, (height * shape.width) / shape.height);
   return { height, side: Math.max(0, Math.round((width - drawn) / 2)) };
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { AppState, StatusBar, StyleSheet, View } from "react-native";
+import { AppState, Platform, StatusBar, StyleSheet, View } from "react-native";
 import {
   Inter_400Regular,
   Inter_500Medium,
@@ -34,6 +34,9 @@ import { askGoogle, type AskGoogle } from "./session/google";
 import { SessionProvider, useSession } from "./session/SessionProvider";
 import { TimeZoneSync } from "./session/TimeZoneSync";
 import { AppMinutes } from "./session/MinutesInApp";
+import { PurchaseStoreContext, usePurchaseStore, type PurchaseStore } from "./purchases/port";
+import { createPurchaseStore } from "./purchases/store";
+import { usedHere } from "./purchases/usedHere";
 import { DashboardScreen } from "./screens/Dashboard";
 import { GymScreen } from "./screens/GymTab";
 import { NotificationsProvider } from "./notifications/Notifications";
@@ -108,6 +111,9 @@ interface AppProps {
   waitingStore?: KeyStore;
   /** Until when Before you start's sorry stands in place of the sign-in (14e-i). */
   turnedAwayStore?: KeyStore;
+  /** Where KWAZO Pro is bought (21e-ii): tests hand in their own; the app makes its own from the copy's key, on
+   *  Android, and null sells nothing (an iPhone until 41l, or a build with no key). */
+  purchases?: PurchaseStore | null;
 }
 
 /** Signed out, the sign-in screen and nothing of anybody's; signed in, "Before you start" until
@@ -156,6 +162,7 @@ function SignedInOrOut({ mealStore, bodyStore, runStore, minutesStore, lookMs, w
     <>
       {/* Counted from the sign-in on, "Before you start" and setup included (21f). */}
       <AppMinutes key={`minutes-${state.user.id}`} userId={state.user.id} store={minutesStore} />
+      <StoreStart userId={state.user.id} />
       <SignUpNoteGate key={state.user.id} turnedAway={turnedAwayStore}>
         <TimeZoneSync>
           <InvitationsGate>
@@ -170,6 +177,17 @@ function SignedInOrOut({ mealStore, bodyStore, runStore, minutesStore, lookMs, w
       </SignUpNoteGate>
     </>
   );
+}
+
+/** For somebody who opened KWAZO Pro on this phone (21e-ii): RevenueCat is started for them, by their own id, as the
+ *  app opens, so a payment Google finished while the app was closed is completed and confirmed. Nobody else is named to
+ *  RevenueCat by this phone. */
+function StoreStart({ userId }: { userId: string }) {
+  const store = usePurchaseStore();
+  useEffect(() => {
+    if (store !== null && usedHere(userId)) void store.prepare(userId);
+  }, [store, userId]);
+  return null;
 }
 
 // The tabs, reached from outside them: a tapped notification opens the Gym tab, and a training reminder
@@ -247,7 +265,7 @@ function TabsOfPlaces() {
   );
 }
 
-export function App({ extra, ask = fetch, store = phoneKeyStore, google = askGoogle, wait, mealStore = mealFile, bodyStore = bodyFile, photoStore = photoSheetFile, runStore = runFile, minutesStore = minutesFile, lookMs, waitingStore = phoneWaitingStore, turnedAwayStore = phoneTurnedAwayStore }: AppProps) {
+export function App({ extra, ask = fetch, store = phoneKeyStore, google = askGoogle, wait, mealStore = mealFile, bodyStore = bodyFile, photoStore = photoSheetFile, runStore = runFile, minutesStore = minutesFile, lookMs, waitingStore = phoneWaitingStore, turnedAwayStore = phoneTurnedAwayStore, purchases }: AppProps) {
   // A font that cannot be read must not leave a blank page: the phone's own font shows instead.
   const [fontsReady, fontsFailed] = useFonts({
     Inter_400Regular,
@@ -261,6 +279,12 @@ export function App({ extra, ask = fetch, store = phoneKeyStore, google = askGoo
   const copy = useMemo(() => ({ extra: extra === undefined ? readAppExtra() : extra, ask }), [extra, ask]);
   const apiUrl = copy.extra?.apiUrl;
   const server = useMemo(() => (apiUrl === undefined ? null : { apiUrl, ask }), [apiUrl, ask]);
+  const purchasesKey = copy.extra?.purchasesKey;
+  // One store for the app's whole run: RevenueCat's package holds one person at a time.
+  const purchaseStore = useMemo(
+    () => (purchases !== undefined ? purchases : Platform.OS === "android" && purchasesKey !== undefined ? createPurchaseStore(purchasesKey) : null),
+    [purchases, purchasesKey],
+  );
 
   return (
     <SafeAreaProvider>
@@ -274,9 +298,11 @@ export function App({ extra, ask = fetch, store = phoneKeyStore, google = askGoo
             </Page>
           ) : (
             <SessionProvider server={server} store={store} google={google} wait={wait}>
-              <PhotoSheetStoreProvider store={photoStore}>
-                <SignedInOrOut mealStore={mealStore} bodyStore={bodyStore} runStore={runStore} minutesStore={minutesStore} lookMs={lookMs} waitingStore={waitingStore} turnedAwayStore={turnedAwayStore} />
-              </PhotoSheetStoreProvider>
+              <PurchaseStoreContext.Provider value={purchaseStore}>
+                <PhotoSheetStoreProvider store={photoStore}>
+                  <SignedInOrOut mealStore={mealStore} bodyStore={bodyStore} runStore={runStore} minutesStore={minutesStore} lookMs={lookMs} waitingStore={waitingStore} turnedAwayStore={turnedAwayStore} />
+                </PhotoSheetStoreProvider>
+              </PurchaseStoreContext.Provider>
             </SessionProvider>
           )}
         </CopyContext.Provider>

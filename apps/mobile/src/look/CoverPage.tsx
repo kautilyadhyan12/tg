@@ -25,6 +25,10 @@ interface CoverPageProps {
   tall?: number;
   /** In place of `picture`, a picture shown whole on every phone (31j), the title over its foot and the ✕ on it. */
   whole?: WholeTopName;
+  /** The most of the screen `whole` takes: less than a page picture's share, for a page that must fit one screen (21e-ii). */
+  wholeMost?: number;
+  /** False: the page draws its own title under the picture, on its own ground, where a light picture would hide it (21e-ii). */
+  titleOnPicture?: boolean;
   /** How the page's picture is darkened under its title and the phone's clock (PictureTop's `fade`). */
   fade?: "words" | "light" | "lightWords";
   /** A page's own top drawn by the page, edge to edge, in place of the bar; the ✕ lies on it. */
@@ -47,7 +51,7 @@ const NEAR_END = 600;
 
 /** A page that opens over the tab for one task, closed by its ✕, its action held at the bottom. A page with its own picture
  *  runs under the phone's clock: scrolled, the page's own colour comes in behind the clock (`TopStrip`, 41b-ii). */
-export function CoverPage({ open, title, onClose, children, foot, action, picture, tall = 0.62, whole, fade, hero, pictureAction, onNearEnd, onSeenHeight }: CoverPageProps) {
+export function CoverPage({ open, title, onClose, children, foot, action, picture, tall = 0.62, whole, wholeMost, titleOnPicture = true, fade, hero, pictureAction, onNearEnd, onSeenHeight }: CoverPageProps) {
   const insets = useSafeAreaInsets();
   const top = hero !== undefined || picture !== undefined || whole !== undefined;
   // Scrolled, its ✕ (and a button across from it) sit on a bar of their own with the page's title, never on the boxes.
@@ -60,7 +64,8 @@ export function CoverPage({ open, title, onClose, children, foot, action, pictur
         {!top ? (
           <View style={[styles.bar, { paddingTop: insets.top + 8 }]}>
             <View style={action === undefined ? null : styles.side}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.close}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close"
+            testID={`close-${title}`} onPress={onClose} style={styles.close}>
                 <Icon name="x" size={20} />
               </Pressable>
             </View>
@@ -89,7 +94,7 @@ export function CoverPage({ open, title, onClose, children, foot, action, pictur
           {/* The page's whole top, its own drawing or its picture, is what may run under the clock. */}
           {top ? (
             <View testID="cover-top" style={styles.bleed} onLayout={strip.measure}>
-              {hero !== undefined ? hero : whole !== undefined ? <WholePictureTop picture={whole} title={title} fade={fade} /> : picture === undefined ? null : <PictureTop picture={picture} tall={tall} title={title} fade={fade} />}
+              {hero !== undefined ? hero : whole !== undefined ? <WholePictureTop picture={whole} {...(titleOnPicture ? { title } : {})} fade={fade} {...(wholeMost === undefined ? {} : { most: wholeMost })} /> : picture === undefined ? null : <PictureTop picture={picture} tall={tall} title={title} fade={fade} />}
             </View>
           ) : null}
           {children}
@@ -99,6 +104,7 @@ export function CoverPage({ open, title, onClose, children, foot, action, pictur
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Close"
+            testID={`close-${title}`}
             onPress={onClose}
             style={[styles.close, styles.onPicture, { top: insets.top + CLOSE_GAP }]}
           >

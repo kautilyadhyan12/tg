@@ -791,7 +791,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 21d. [ ] **Google's closed test**, 14 days, at least 12 testers: starts once 21a to 21c, 21f, 12e, 14d, 31h and Stage 2's 14a-i and 14a-ii are done (Kd raises his testers' meal scans on the admin page), never waiting for workouts or exercises, which arrive by update. Production access is applied for the day after, while at least 12 testers are still in; publishing waits for the finished app.
     - 21e. **Paying in the app and production** (planned 2026-12-05 on Kd's prices, $7.99 a month and $69.99 a year, and his free plan, `rulings/2026-12-05-21e-plan.md`; split in six, buying first; `handoff/2026-12-05-21e-plan.md` keeps the line as first written and the plan).
       - 21e-i. [x] **A purchase on Google Play reaches the server** · merged 2026-12-13 · PR #794
-      - 21e-ii. [ ] **The plan page and Buy on the phone**: what the paid plan gives, the two prices, Buy through Google Play, Restore, and Settings says the plan and where to manage it. Risky; a new package. Its first step: the two plans in Play Console, `kwazo_pro` with base plans `monthly` and `yearly` (Kd, 2026-12-11; `handoff/2026-12-11-21e-i.md` says what is set up).
+      - 21e-ii. [x] **The plan page and Buy on the phone** · merged 2026-12-13 · PR #817
       - 21e-iii. [ ] **What only the paid plan has**: Your meal plan, What to eat's ideas, your own daily numbers, the Nutrients page, the run plan, the pace chart and the predictions; on the free plan each shows a lock, one line and a button to the plan page.
       - 21e-iv. [ ] **The free plan's limits**: 7 days of history wherever a past day is read (workouts, runs, food, body), nothing deleted; 4 saved workouts of 10 exercises each; the camera on the starter exercises only, one of each family of movement.
       - 21e-v. [ ] **The two extra passes over paying in the app**, 21e-i to 21e-iv, before anybody outside the testers has it.
@@ -805,6 +805,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 21i. **Extra photo scans for a member of an Indian business** (Kd, 2026-12-09, `rulings/2026-12-09-business-prices-plan.md`; the plan in `handoff/2026-12-09-business-prices-plan.md`): 100 scans for ₹49, paid once through the store. After 21e-i, 21e-ii and Stage 3's 4b; its two extra passes ride 21e-v if that has not run.
       - 21i-i. [ ] **A pack bought on Google Play reaches the server**: 100 scans added once; used after the day's own 3, kept until used, never more than 15 a day; a refund takes the unused ones back. Server only. Risky.
       - 21i-ii. [ ] **Buy more scans on the phone**: where the day's scans run out, a box with the price, Buy and Not now; the extra scans left show beside today's. Risky.
+    - 21j. [ ] **The dark bar that comes in at the top as a page scrolls** (Kd, 2026-12-13, `rulings/2026-12-13-21e-ii.md`: *"whenver i scroll even a little bit ... somekind of black thing appear in top"*): 41b-ii's `TopStrip`, on every page with its own picture; what it does instead is the job's plan, drawn first.
 
 **Feature folder 2 — `D:\Projects\ai-home-gym-b`: the member's own day.**
 

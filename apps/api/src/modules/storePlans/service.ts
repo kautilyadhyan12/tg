@@ -60,7 +60,7 @@ export async function applyStorePlan(
   opts: { followOwner?: boolean; mayClaim?: boolean } = {},
 ): Promise<ApplyOutcome> {
   const followOwner = opts.followOwner ?? true;
-  if (!(await repo.personExists(deps.sql, userId))) {
+  if (!(await repo.personExists(deps.sql, userId, deps.now()))) {
     deps.log.warn({ event: "store_plan.unknown_person" }, "RevenueCat named a person this server does not have");
     return "not_ours";
   }
@@ -139,6 +139,41 @@ export async function applyStorePlan(
   return outcome;
 }
 
+/** A person's account removed for good (21e-ii): RevenueCat is asked to delete their record. True when it is gone
+ *  (or there was nothing to do); false to try again later. An account still here, or one that can still be brought
+ *  back, is never forgotten. */
+export async function forgetAtStore(deps: StorePlanDeps, userId: string): Promise<boolean> {
+  if (!(await repo.personRemoved(deps.sql, userId))) {
+    deps.log.error({ event: "store_plan.forget_refused" }, "RevenueCat was not asked to forget a person whose account is still here");
+    return true;
+  }
+  // RevenueCat's read makes the customer when it has none (api-v1/customers: "creates a new customer if it doesn't exist"),
+  // so a removed account that never bought shows for a moment in its charts; the deletion below removes it at once.
+  // Only a record that is the person's own: an id RevenueCat holds as an alias of another customer's record (21e-i's
+  // L6, two of ours in one anonymous record) would take that whole customer with it (round one's L4). Kept, and said.
+  const record = await deps.revenueCat.customer(userId);
+  if (record.kind !== "ok") {
+    const fields = { event: "store_plan.forget_unavailable", status: record.status, why: record.why };
+    // A refused key or an answer that no longer parses will not mend itself: Sentry hears of it (as applyStorePlan does).
+    if (record.why === "refused" || record.why === "unreadable") deps.log.error(fields, "RevenueCat could not be asked whose record it is");
+    else deps.log.warn(fields, "RevenueCat could not be asked whose record it is");
+    return false;
+  }
+  if (record.customer.subscriber.original_app_user_id !== userId) {
+    deps.log.error({ event: "store_plan.forget_shared" }, "a removed account's id is held in another customer's record at RevenueCat; it was not deleted");
+    return true;
+  }
+  const answer = await deps.revenueCat.forget(userId);
+  if (answer.kind === "gone") {
+    deps.log.info({ event: "store_plan.forgotten" }, "a removed account's RevenueCat record was deleted");
+    return true;
+  }
+  const fields = { event: "store_plan.forget_unavailable", status: answer.status, why: answer.why };
+  if (answer.why === "refused") deps.log.error(fields, "RevenueCat could not be asked to forget a removed account");
+  else deps.log.warn(fields, "RevenueCat could not be asked to forget a removed account");
+  return false;
+}
+
 export interface StoreEventsRun {
   applied: number;
   unchanged: number;
@@ -181,8 +216,13 @@ export async function processStoreEvents(deps: StorePlanDeps): Promise<StoreEven
     // The buyer a purchase's message names claims a record nobody holds at once; anybody else it names, once
     // the wait is over. An event with no buyer (the store's other messages) waits too.
     const waited = deps.now().getTime() - event.receivedAt.getTime() >= STORE_EVENTS.claimWaitMs;
+    const forget = event.payload.type === repo.STORE_FORGET_TYPE;
     try {
       for (const userId of event.payload.userIds) {
+        if (forget) {
+          if (!(await forgetAtStore(deps, userId))) retry = true;
+          continue;
+        }
         const outcome = await applyStorePlan(deps, userId, { mayClaim: waited || event.payload.buyer === userId });
         if (outcome === "retry") retry = true;
         if (outcome === "wait") wait = true;
@@ -209,7 +249,9 @@ export async function processStoreEvents(deps: StorePlanDeps): Promise<StoreEven
       continue;
     }
     if (retry) {
-      if (event.tries + 1 >= STORE_EVENTS.maxTries) {
+      // A removed account's deletion is never given up: it is asked again, at the longest wait, until RevenueCat answers
+      // (round one's L2; the privacy policy promises it).
+      if (event.tries + 1 >= STORE_EVENTS.maxTries && !forget) {
         await webhooks.finishEvent(deps.sql, event, "failed", deps.now());
         deps.log.error({ event: "store_plan.event_given_up", webhookEventId: event.id }, "RevenueCat could not be asked about an event; given up");
         run.givenUp += 1;

@@ -28,6 +28,21 @@ jest.mock("react-native-webview", () => {
   }
   return { WebView, boxes };
 });
+// RevenueCat's package runs only on a phone; a screen test hands the app its own store (21e-ii). Its codes are its own.
+jest.mock("react-native-purchases", () => ({
+  __esModule: true,
+  default: {},
+  PURCHASES_ERROR_CODE: {
+    PURCHASE_CANCELLED_ERROR: "1",
+    STORE_PROBLEM_ERROR: "2",
+    PURCHASE_NOT_ALLOWED_ERROR: "3",
+    PRODUCT_ALREADY_PURCHASED_ERROR: "6",
+    RECEIPT_ALREADY_IN_USE_ERROR: "7",
+    NETWORK_ERROR: "10",
+    PAYMENT_PENDING_ERROR: "20",
+    OFFLINE_CONNECTION_ERROR: "35",
+  },
+}));
 // Google's package runs only on a phone; a screen test hands the app its own Google instead.
 jest.mock("react-native-nitro-google-signin", () => ({ GoogleOneTapSignIn: {} }));
 // The screen's brightness and keeping it awake are the phone's own; a test reads what was asked.

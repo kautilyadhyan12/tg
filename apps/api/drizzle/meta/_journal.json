@@ -1947,6 +1947,13 @@
       "when": 1791072000278,
       "tag": "0278_website_join_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 278,
+      "version": "7",
+      "when": 1791072000279,
+      "tag": "0279_store_plans_store",
+      "breakpoints": true
     }
   ]
 }

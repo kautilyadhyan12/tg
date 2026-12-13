@@ -59,7 +59,7 @@ d("a plan bought on Google Play reaches the server (real Postgres, RevenueCat's 
   const real = createRevenueCatApi({ secretKey: KEY, fetchImpl });
   /** People whose question fails with an error nobody expected (not a refusal: a throw). */
   const throwFor = new Set<string>();
-  const revenueCat = { customer: (id: string) => (throwFor.has(id) ? Promise.reject(new Error("a fault nobody expected")) : real.customer(id)) };
+  const revenueCat = { customer: (id: string) => (throwFor.has(id) ? Promise.reject(new Error("a fault nobody expected")) : real.customer(id)), forget: (id: string) => real.forget(id) };
   /** One run of the worker's minute, a second ahead (an event's not_before is Postgres's clock). */
   const runWorker = (aheadMs = 1000) => processStoreEvents({ sql, redis, revenueCat, log: silent, now: () => new Date(Date.now() + aheadMs) });
 

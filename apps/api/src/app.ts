@@ -73,7 +73,9 @@ import type { PaddleApi } from "./modules/billing/paddle.js";
 import type { RazorpayApi } from "./modules/billing/razorpay.js";
 import { registerBillingRoutes } from "./modules/billing/routes.js";
 import { paddleSettings, razorpaySettings } from "./modules/billing/settings.js";
+import { createRevenueCatApi, type RevenueCatApi } from "./modules/storePlans/revenuecat.js";
 import { registerStorePlanRoutes } from "./modules/storePlans/routes.js";
+import { registerSubscriptionRoutes } from "./modules/subscription/routes.js";
 import { registerPaymentRoutes } from "./modules/orgs/payments/routes.js";
 import { joinCodeSenderFor, onlineLines, type JoinCodeSender } from "./modules/orgs/payments/websiteJoin.js";
 import { registerWebsiteJoinRoutes } from "./modules/orgs/payments/websiteJoinRoutes.js";
@@ -136,6 +138,8 @@ export interface BuildAppOverrides {
   razorpayApi?: RazorpayApi;
   /** Tests replace Square's API with a fake; the keys in the config still switch it on. */
   squareApi?: SquareApi;
+  /** Tests replace RevenueCat's API with a fake (21e-ii); unset, the secret key in the config switches it on. */
+  revenueCat?: RevenueCatApi;
   /** Tests answer the robot check themselves; unset asks Cloudflare. */
   robotCheck?: RobotCheck;
   /** Tests keep a gym page's photos where they can look; unset is `PHOTO_DIR`. */
@@ -592,6 +596,13 @@ export async function buildApp(
     sql,
     webhookSecret: config.REVENUECAT_WEBHOOK_SECRET,
     nowSeconds: () => Math.floor(Date.now() / 1000),
+  });
+  // A person's own subscription, and the check the phone asks for right after a purchase (21e-ii).
+  const revenueCat = overrides.revenueCat ?? (config.REVENUECAT_SECRET_KEY === undefined ? null : createRevenueCatApi({ secretKey: config.REVENUECAT_SECRET_KEY }));
+  registerSubscriptionRoutes(app, {
+    sql,
+    redis,
+    storePlans: revenueCat === null ? null : { sql, redis, revenueCat, log: app.log, now: () => new Date() },
   });
 
   return app;
