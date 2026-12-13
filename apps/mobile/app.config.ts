@@ -147,6 +147,9 @@ export const STORE = {
   apiUrl: "https://api.getkwazo.com",
   webUrl: "https://getkwazo.com",
   version: "1.0.0",
+  /** RevenueCat's public key for KWAZO's Google Play app (21e-ii; Kd, from RevenueCat's API keys page, 2026-12-13): made to
+   *  be built into the app, and it sells only through Google Play. Never a secret key. */
+  purchasesKey: "goog_YlzVppPtVuGUNBrOekGLgBppHkG", // gitleaks:allow a public key, inside every copy of the app
 } as const;
 
 /** What the store's app leaves out besides the screenshot block's: the bundler's overlay, which only a folder's
@@ -238,7 +241,7 @@ export function storeConfig(env: Readonly<Record<string, string | undefined>>, f
     name: STORE.name,
     applicationId: STORE.applicationId,
     scheme: STORE.scheme,
-    extra: { apiUrl: STORE.apiUrl, webUrl: STORE.webUrl },
+    extra: { apiUrl: STORE.apiUrl, webUrl: STORE.webUrl, purchasesKey: STORE.purchasesKey },
     version: STORE.version,
     versionCode,
     blockedPermissions: STORE_BLOCKED_PERMISSIONS,

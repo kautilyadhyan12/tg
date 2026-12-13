@@ -43,3 +43,12 @@ describe("the app's settings", () => {
     expect(phoneAppExtraSchema.safeParse({ copyName: "Feature 1", apiUrl: "http://localhost:3000", purchasesKey: "test_TestStore000000001" }).success).toBe(true);
   });
 });
+
+describe("the store's own app", () => {
+  it("sells through Google Play's public key, and its settings pass the app's own check", async () => {
+    const { STORE, storeConfig } = await import("../app.config");
+    const config = storeConfig({ KWAZO_VERSION_CODE: "500000" }, [STORE.applicationId]);
+    expect(config.extra?.["purchasesKey"]).toMatch(/^goog_/);
+    expect(phoneAppExtraSchema.safeParse(config.extra).success).toBe(true);
+  });
+});
