@@ -608,6 +608,10 @@ export const USER_LINKED_NOT_PURGED_TABLES = [
   // can name a member ("Zed, your locker key is at the desk"): they stay with the gym, on a
   // staff note's footing, for a year (`GYM_SENT_MESSAGES_KEPT_DAYS`), then removed with every copy.
   "gym_group_messages",
+  // gym_ready_made_messages.saved_by — which member of staff saved one of the business's own
+  // ready-made messages (`0278`; 28c), on the same footing; `ON DELETE set null`. The words
+  // are the business's own, kept until it removes them or goes.
+  "gym_ready_made_messages",
   // gym_member_payments.recorded_by and undone_by — which member of staff recorded a
   // payment in the gym's notebook and who took it back (`0093`), on gym_leads' footing:
   // the gym's record; `ON DELETE set null`. The person who paid is a record on the gym's

@@ -2,7 +2,7 @@
 // and `gym_member_messages_off` (spec Part 3 §16.8; ROADMAP 20f-i). It also writes each
 // person's copy into `gym_member_messages`, reads who holds one and removes the copies with
 // their message (20f-ii). Every statement names the gym.
-import { GYM_GROUP_MESSAGE_KIND, type GymInboxKind, type GymMessageKind } from "@app/shared";
+import { GYM_GROUP_MESSAGE_KIND, type GymGroupMessageKind, type GymInboxKind, type GymMessageKind } from "@app/shared";
 import type { Sql, TransactionSql } from "postgres";
 
 type SqlOrTx = Sql | TransactionSql;
@@ -43,12 +43,42 @@ export async function groupStateOf(sql: SqlOrTx, gymId: string, entryIds: readon
   return rows.map((row) => ({ entryId: row.id, name: row.name, former: row.former, userIds: row.user_ids, off: row.off }));
 }
 
-/** How many group messages the gym has sent on this day of its own calendar. A message
- *  written to one person from the At risk list is not one of them. */
-export async function sentOnDay(sql: SqlOrTx, gymId: string, gymDay: string): Promise<number> {
-  const rows = await sql<{ n: number }[]>`
-    SELECT count(*)::int AS n FROM gym_group_messages WHERE gym_id = ${gymId} AND gym_day = ${gymDay}::date AND NOT one_person`;
-  return rows[0]?.n ?? 0;
+/** How many messages to groups of each kind a gym sent on one day. */
+export interface SentToday {
+  notice: number;
+  news: number;
+}
+
+/** How many group messages of each kind the gym has sent on this day of its own calendar.
+ *  A message written to one person from the At risk list is not one of them. */
+export async function sentOnDay(sql: SqlOrTx, gymId: string, gymDay: string): Promise<SentToday> {
+  const rows = await sql<{ notice: number; news: number }[]>`
+    SELECT count(*) FILTER (WHERE kind = 'notice')::int AS notice, count(*) FILTER (WHERE kind = 'news')::int AS news
+    FROM gym_group_messages WHERE gym_id = ${gymId} AND gym_day = ${gymDay}::date AND NOT one_person`;
+  return { notice: rows[0]?.notice ?? 0, news: rows[0]?.news ?? 0 };
+}
+
+/** How many offers or greetings (news) to a group each of these accounts has been sent by
+ *  this gym this week, Monday to `today` on the gym's own calendar, by the account; an
+ *  account sent none is not in the answer. Read from each person's own copy: a notice, a
+ *  message At risk wrote to one person and the automatic messages are not counted. The
+ *  week's few messages are found first, so it never walks a person's whole inbox. */
+export async function offersThisWeek(sql: SqlOrTx, gymId: string, userIds: readonly string[], today: string): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (userIds.length === 0) return out;
+  const rows = await sql<{ user_id: string; n: number }[]>`
+    WITH week AS (
+      SELECT g.id::text AS occasion FROM gym_group_messages g
+      WHERE g.gym_id = ${gymId} AND g.kind = 'news' AND NOT g.one_person
+        AND g.gym_day BETWEEN date_trunc('week', ${today}::date)::date AND ${today}::date
+    )
+    SELECT c.user_id, count(*)::int AS n
+    FROM gym_member_messages c
+    WHERE c.gym_id = ${gymId} AND c.kind = ${GYM_GROUP_MESSAGE_KIND}
+      AND c.user_id = ANY (${[...userIds]}::uuid[]) AND c.occasion IN (SELECT occasion FROM week)
+    GROUP BY c.user_id`;
+  for (const row of rows) out.set(row.user_id, row.n);
+  return out;
 }
 
 /** The message already sent from this box, if one was. */
@@ -86,6 +116,8 @@ export interface NewGroupMessage {
   userIds: readonly string[];
   /** Written to one person from the At risk list. */
   onePerson?: boolean;
+  /** A notice, or an offer or greeting (news, as one written from At risk is kept). */
+  kind?: GymGroupMessageKind;
 }
 
 /** The newest message this gym wrote to each of these accounts alone, by the account. */
@@ -108,8 +140,8 @@ export async function lastOnePersonMessages(sql: SqlOrTx, gymId: string, userIds
 export async function insertGroupMessage(tx: TransactionSql, message: NewGroupMessage, now: Date, keptDays: number): Promise<{ id: string; sent: number }> {
   const expires = new Date(now.getTime() + keptDays * 86_400_000);
   const made = await tx<{ id: string }[]>`
-    INSERT INTO gym_group_messages (gym_id, sent_by, body, gym_day, sent_at, people, send_key, one_person)
-    VALUES (${message.gymId}, ${message.sentBy}, ${message.body}, ${message.gymDay}::date, ${now}, ${message.userIds.length}, ${message.sendKey}, ${message.onePerson === true})
+    INSERT INTO gym_group_messages (gym_id, sent_by, body, gym_day, sent_at, people, send_key, one_person, kind)
+    VALUES (${message.gymId}, ${message.sentBy}, ${message.body}, ${message.gymDay}::date, ${now}, ${message.userIds.length}, ${message.sendKey}, ${message.onePerson === true}, ${message.kind ?? "news"})
     RETURNING id`;
   const id = made[0]?.id;
   if (id === undefined) throw new Error("gym_group_messages insert returned no row");
@@ -132,6 +164,9 @@ export async function insertGroupMessage(tx: TransactionSql, message: NewGroupMe
 
 export interface SentMessageRow {
   id: string;
+  kind: GymGroupMessageKind;
+  /** Written to one person from the At risk list. */
+  onePerson: boolean;
   body: string;
   sentAt: Date;
   people: number;
@@ -142,8 +177,8 @@ export interface SentMessageRow {
 /** This gym's sent messages, newest first, sent after `since`. `after` is the id of the
  *  last message of the page before; an id that is not this gym's message gives no rows. */
 export async function sentMessages(sql: SqlOrTx, gymId: string, since: Date, after: string | null, limit: number): Promise<SentMessageRow[]> {
-  const rows = await sql<{ id: string; body: string; sent_at: Date; people: number; sent_by_name: string | null }[]>`
-    SELECT g.id, g.body, g.sent_at, g.people,
+  const rows = await sql<{ id: string; kind: GymGroupMessageKind; one_person: boolean; body: string; sent_at: Date; people: number; sent_by_name: string | null }[]>`
+    SELECT g.id, g.kind, g.one_person, g.body, g.sent_at, g.people,
            CASE WHEN u.deleted_at IS NULL THEN u.display_name END AS sent_by_name
     FROM gym_group_messages g
     LEFT JOIN users u ON u.id = g.sent_by
@@ -152,7 +187,7 @@ export async function sentMessages(sql: SqlOrTx, gymId: string, since: Date, aft
         SELECT p.sent_at, p.id FROM gym_group_messages p WHERE p.gym_id = ${gymId} AND p.id = ${after}::uuid))
     ORDER BY g.sent_at DESC, g.id DESC
     LIMIT ${limit}`;
-  return rows.map((row) => ({ id: row.id, body: row.body, sentAt: row.sent_at, people: row.people, sentByName: row.sent_by_name }));
+  return rows.map((row) => ({ id: row.id, kind: row.kind, onePerson: row.one_person, body: row.body, sentAt: row.sent_at, people: row.people, sentByName: row.sent_by_name }));
 }
 
 /** How many people this gym's message was sent to, or null when it is not this gym's

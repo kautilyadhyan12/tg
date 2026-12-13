@@ -25,6 +25,8 @@ import {
   gymGroupMessageSendRequestSchema,
   gymSentMessageParamsSchema,
   gymSentMessagesQuerySchema,
+  gymOwnReadyMadeParamsSchema,
+  gymOwnReadyMadeRequestSchema,
   memberInvitePeopleQuerySchema,
   memberInvitePreviewQuerySchema,
   memberInviteRequestSchema,
@@ -95,6 +97,7 @@ import { deleteSelected, previewDeleteSelected } from "./deleteSelected.js";
 import { keepListed } from "./tidy.js";
 import { SelectionChanged, selectAll } from "./selection.js";
 import * as groupMessages from "../messages/group.js";
+import * as readyMade from "../messages/readyMade.js";
 import * as cardRequests from "../payments/cardRequests.js";
 import type { SquareEnvironment } from "../payments/square.js";
 import { requireWritablePrivilege } from "../service.js";
@@ -158,6 +161,9 @@ export const GROUP_MESSAGE_SENDS_PER_HOUR = 20;
 
 /** Ask to add card presses one member of staff may make in an hour (18d-vii). */
 export const CARD_REQUEST_SENDS_PER_HOUR = 20;
+
+/** A business's own ready-made messages one member of staff may save, change or remove in an hour. */
+export const READY_MADE_WRITES_PER_HOUR = 60;
 
 /** Notes and tags one member of staff may write in an hour: 200 people, a few presses each. */
 export const MEMBER_NOTES_WRITES_PER_HOUR = 1200;
@@ -943,6 +949,57 @@ export function registerMemberListRoutes(app: FastifyInstance, deps: MemberListR
     const sentTo = await groupMessages.readSentMessagePeople(listDeps, requireUserId(req), params.gymId, params.messageId, readGate(req, reply));
     if (sentTo === null) return;
     return reply.status(200).send({ sentTo });
+  });
+
+  /** A business's own ready-made messages (28c): a few saves an hour each; several staff at
+   *  one desk share an address, and the address is counted a gym at a time. */
+  const readyMadeGate = gate(
+    createDualRateLimit({
+      name: "memberlist_ready_made",
+      max: READY_MADE_WRITES_PER_HOUR,
+      ipMax: READY_MADE_WRITES_PER_HOUR * 4,
+      ipScope: gymInPath,
+      windowMs: 60 * 60 * 1000,
+      identifier: (req) => req.authUser?.id ?? null,
+      redis: deps.redis,
+    }),
+  );
+
+  // The Send message box's list (28b): the business's own, and what decides which of the app's it sees.
+  app.get("/v1/orgs/:gymId/member-list/ready-made-messages", { preHandler: [app.authenticate] }, async (req, reply) => {
+    const params = parseOr400(orgParamsSchema, req.params, req, reply);
+    if (params === null) return;
+    const list = await readyMade.readReadyMade(listDeps, requireUserId(req), params.gymId, readGate(req, reply));
+    if (list === null) return;
+    return reply.status(200).send({ readyMade: list });
+  });
+
+  app.post("/v1/orgs/:gymId/member-list/ready-made-messages", { preHandler: [app.authenticate] }, async (req, reply) => {
+    const params = parseOr400(orgParamsSchema, req.params, req, reply);
+    if (params === null) return;
+    const body = parseOr400(gymOwnReadyMadeRequestSchema, req.body, req, reply);
+    if (body === null) return;
+    const answer = await readyMade.saveReadyMade(listDeps, requireUserId(req), params.gymId, body, readyMadeGate(req, reply));
+    if (answer === null) return;
+    return reply.status(201).send(answer);
+  });
+
+  app.put("/v1/orgs/:gymId/member-list/ready-made-messages/:messageId", { preHandler: [app.authenticate] }, async (req, reply) => {
+    const params = parseOr400(gymOwnReadyMadeParamsSchema, req.params, req, reply);
+    if (params === null) return;
+    const body = parseOr400(gymOwnReadyMadeRequestSchema, req.body, req, reply);
+    if (body === null) return;
+    const answer = await readyMade.changeReadyMade(listDeps, requireUserId(req), params.gymId, params.messageId, body, readyMadeGate(req, reply));
+    if (answer === null) return;
+    return reply.status(200).send(answer);
+  });
+
+  app.delete("/v1/orgs/:gymId/member-list/ready-made-messages/:messageId", { preHandler: [app.authenticate] }, async (req, reply) => {
+    const params = parseOr400(gymOwnReadyMadeParamsSchema, req.params, req, reply);
+    if (params === null) return;
+    const list = await readyMade.removeReadyMade(listDeps, requireUserId(req), params.gymId, params.messageId, readyMadeGate(req, reply));
+    if (list === null) return;
+    return reply.status(200).send({ readyMade: list });
   });
 
   app.patch("/v1/orgs/:gymId/member-list/tags/:tagId", { preHandler: [app.authenticate] }, async (req, reply) => {
