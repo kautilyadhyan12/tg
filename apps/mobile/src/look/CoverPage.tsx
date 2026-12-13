@@ -6,7 +6,7 @@ import { colours, sizes } from "./colours";
 import { Icon } from "./Icon";
 import type { PictureName, WholeTopName } from "./pictures";
 import { PictureTop, WholePictureTop } from "./PictureTop";
-import { STRIP_THROTTLE, useTopStrip } from "./TopStrip";
+import { STRIP_THROTTLE, StripPicture, useTopStrip } from "./TopStrip";
 import { Txt } from "./Txt";
 
 interface CoverPageProps {
@@ -50,7 +50,8 @@ const ACTION_ROOM = 140;
 const NEAR_END = 600;
 
 /** A page that opens over the tab for one task, closed by its ✕, its action held at the bottom. A page with its own picture
- *  runs under the phone's clock: scrolled, the page's own colour comes in behind the clock (`TopStrip`, 41b-ii). */
+ *  runs under the phone's clock: scrolled, the page's own colour comes in behind the clock (`TopStrip`, 41b-ii), at the
+ *  picture's foot, after the picture's own title has faded (21j). */
 export function CoverPage({ open, title, onClose, children, foot, action, picture, tall = 0.62, whole, wholeMost, titleOnPicture = true, fade, hero, pictureAction, onNearEnd, onSeenHeight }: CoverPageProps) {
   const insets = useSafeAreaInsets();
   const top = hero !== undefined || picture !== undefined || whole !== undefined;
@@ -93,9 +94,9 @@ export function CoverPage({ open, title, onClose, children, foot, action, pictur
         >
           {/* The page's whole top, its own drawing or its picture, is what may run under the clock. */}
           {top ? (
-            <View testID="cover-top" style={styles.bleed} onLayout={strip.measure}>
+            <StripPicture strip={strip} testID="cover-top" style={styles.bleed}>
               {hero !== undefined ? hero : whole !== undefined ? <WholePictureTop picture={whole} {...(titleOnPicture ? { title } : {})} fade={fade} {...(wholeMost === undefined ? {} : { most: wholeMost })} /> : picture === undefined ? null : <PictureTop picture={picture} tall={tall} title={title} fade={fade} />}
-            </View>
+            </StripPicture>
           ) : null}
           {children}
         </ScrollView>

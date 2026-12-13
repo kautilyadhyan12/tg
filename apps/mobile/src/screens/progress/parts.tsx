@@ -8,6 +8,7 @@ import { useLoop } from "../../look/Motion";
 import { pictures, type PictureName } from "../../look/pictures";
 import { pictureTopHeight } from "../../look/sizing";
 import { fonts, Txt } from "../../look/Txt";
+import { FadesAtTop } from "../../look/TopStrip";
 import { SoftBar } from "../../look/Waiting";
 import type { Read } from "../dashboard/useRead";
 
@@ -56,7 +57,8 @@ export function Hero({ tab, onTab }: { tab: TabKey; onTab: (t: TabKey) => void }
         </Animated.View>
       </View>
       <View style={[StyleSheet.absoluteFill, styles.fade]} />
-      <View style={styles.words}>
+      {/* Scrolled, the hero's words and tabs fade as they near the bar (21j). */}
+      <FadesAtTop testID="hero-words" style={styles.words}>
         <Txt kind="hero">Progress</Txt>
         <Txt kind="small" colour="textSoft">
           Track your fitness journey over time
@@ -79,7 +81,7 @@ export function Hero({ tab, onTab }: { tab: TabKey; onTab: (t: TabKey) => void }
             </Pressable>
           ))}
         </View>
-      </View>
+      </FadesAtTop>
     </View>
   );
 }

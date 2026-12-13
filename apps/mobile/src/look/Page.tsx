@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSynthe
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomRoom } from "./BottomRoom";
 import { colours, shadows, sizes } from "./colours";
-import { STRIP_THROTTLE, useTopStrip } from "./TopStrip";
+import { STRIP_THROTTLE, StripPicture, useTopStrip } from "./TopStrip";
 
 /** A tab's page: the near-black page, its boxes one under another. `top` is its own picture, edge to
  *  edge from the top of the phone; a page with none starts clear of the phone's own top bar. `scroller` lets the page take the person to one of its boxes (another page's
@@ -22,7 +22,8 @@ import { STRIP_THROTTLE, useTopStrip } from "./TopStrip";
  *  Library's cards were all drawn again there, which left the bar over its picture for about a second: Kd's "the bar is
  *  like stuck", 65b).
  *  Scrolled, the page's own colour comes in behind the phone's clock and battery, so the boxes never print over them
- *  (`TopStrip`, 41b-ii); the fixed bar, once it has taken over, lies over the strip. */
+ *  (`TopStrip`, 41b-ii): over a picture only at its foot, its words fading as they near the clock (21j); the fixed bar,
+ *  once it has taken over, lies over the strip. */
 export function Page({
   top,
   bar,
@@ -86,7 +87,11 @@ export function Page({
       onScrollEndDrag={bar === undefined ? undefined : settled}
       onMomentumScrollEnd={bar === undefined ? undefined : settled}
     >
-      {top}
+      {hasTop ? (
+        <StripPicture strip={strip} testID="page-top">
+          {top}
+        </StripPicture>
+      ) : null}
       {bar === undefined ? null : (
         <View
           testID="page-bar"

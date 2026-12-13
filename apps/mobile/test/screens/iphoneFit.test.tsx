@@ -2,11 +2,13 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fireEvent, render, screen, within } from "@testing-library/react-native";
 import { Keyboard, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { Button } from "../../src/look/Button";
 import { CoverPage } from "../../src/look/CoverPage";
 import { DONE_SAYS, needsDoneBar } from "../../src/look/DoneBar";
 import { Field } from "../../src/look/Field";
 import { Page } from "../../src/look/Page";
-import { stripShown } from "../../src/look/TopStrip";
+import { WholePictureTop } from "../../src/look/PictureTop";
+import { stripNow, stripShown, wordsShown } from "../../src/look/TopStrip";
 import { Txt } from "../../src/look/Txt";
 import { APPLE_HEALTH, healthStoreName } from "../../src/watch/healthName";
 
@@ -116,7 +118,9 @@ describe("every picture under the phone's clock", () => {
       if (/look[\\/](PictureTop|Page|CoverPage)\.tsx$/.test(file) || STILL.some((name) => file.endsWith(name))) continue;
       if (/<Page\b|<CoverPage\b/.test(whole) || /setScrolled\(/.test(whole)) continue;
       const strip = /const (\w+) = useTopStrip\(/.exec(whole)?.[1];
-      if (strip === undefined || !whole.includes(`{${strip}.strip}`) || !whole.includes(`onScroll={${strip}.onScroll}`)) bare.push(file.slice(file.indexOf("src")));
+      // And the picture framed, so the strip waits for its foot and its words fade (21j): unframed, the black came over
+      // the picture as soon as the page moved.
+      if (strip === undefined || !whole.includes(`{${strip}.strip}`) || !whole.includes(`onScroll={${strip}.onScroll}`) || !whole.includes(`<StripPicture strip={${strip}}`)) bare.push(file.slice(file.indexOf("src")));
     }
     expect(bare).toEqual([]);
   });
@@ -158,101 +162,232 @@ describe("a Field's Done bar", () => {
   });
 });
 
+// 21j's worst thing (Kd, 2026-12-13): with the page's colour no longer covering the picture as soon as it moves, what lies
+// on the picture slides up under the phone's clock, where a finger pulling down the phone's own notifications lands. A
+// button nearly gone there must take no press: the Dashboard's Start Training must not start a workout.
+describe("the worst thing: a button on a page's picture, nearly gone under the clock", () => {
+  it("takes no press once nearly gone, and takes one again back at the top", async () => {
+    const start = jest.fn();
+    await render(
+      <Page top={<WholePictureTop picture="greenrunner" fade="light" foot={<Button label="Start Training" compact onPress={start} />} />}>
+        <Txt>Total Sessions</Txt>
+      </Page>,
+    );
+    // As on Kd's phone: the picture 300 tall, Start Training resting 40 above its foot.
+    await fireEvent(screen.getByTestId("page-top"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 300 } } });
+    await fireEvent(screen.getByTestId("picture-words"), "layout", { nativeEvent: { layout: { x: 16, y: 260, width: 358, height: 34 } } });
+    const scrollTo = async (y: number) => {
+      await fireEvent.scroll(screen.getByTestId("page-boxes"), { nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width: 390, height: 3000 }, layoutMeasurement: { width: 390, height: 800 } } });
+    };
+    await fireEvent.press(screen.getByRole("button", { name: "Start Training" }));
+    expect(start).toHaveBeenCalledTimes(1);
+    // Its top 8 above the clock's foot: a third of it shown, and no press; nor once it is under the clock.
+    await scrollTo(260 - CLOCK - 8);
+    await fireEvent.press(screen.getByRole("button", { name: "Start Training" }));
+    await scrollTo(260);
+    await fireEvent.press(screen.getByRole("button", { name: "Start Training" }));
+    expect(start).toHaveBeenCalledTimes(1);
+    // Half shown it is plainly there, and takes the press.
+    await scrollTo(260 - CLOCK - 12);
+    await fireEvent.press(screen.getByRole("button", { name: "Start Training" }));
+    expect(start).toHaveBeenCalledTimes(2);
+    await scrollTo(0);
+    await fireEvent.press(screen.getByRole("button", { name: "Start Training" }));
+    expect(start).toHaveBeenCalledTimes(3);
+  });
+});
+
 describe("the strip behind the phone's clock", () => {
-  // The strip's ground waits for nothing (foot 0): it is in over the page's first 16 of scrolling. A bar's title waits for
-  // the page's picture, 300 tall, under a bar 47 tall: in over the 47 before the picture's foot reaches the bar's foot, at
-  // 253.
+  // A page with no picture: its ground over the page's first 16 of scrolling, the page's colour over the page's colour.
   it.each([
-    ["the ground: at the top, the picture runs under the clock", 0, 0, CLOCK, 0],
-    ["the ground: halfway in", 8, 0, CLOCK, 0.5],
-    ["the ground: in once the page has moved its gap", 16, 0, CLOCK, 1],
-    ["the ground: far down", 2000, 0, CLOCK, 1],
-    ["a title: the picture still under the bar", 206, 300, CLOCK, 0],
-    ["a title: halfway in", 230, 300, CLOCK, 0.5],
-    ["a title: the picture's foot at the bar's foot", 253, 300, CLOCK, 1],
-    ["a title: far down", 2000, 300, CLOCK, 1],
-    ["pulled down past the top", -40, 300, CLOCK, 0],
-    ["a picture shorter than the bar", 16, 30, CLOCK, 1],
-    ["a phone with no clock bar and no bar: nothing to cover", 500, 300, 0, 0],
-    ["a scroll that is not a number", Number.NaN, 300, CLOCK, 0],
-  ])("%s", (_case, y, foot, height, shown) => {
-    expect(stripShown(y, foot, height)).toBe(shown);
+    ["at the top", 0, 0],
+    ["halfway in", 8, 0.5],
+    ["in once the page has moved its gap", 16, 1],
+    ["far down", 2000, 1],
+    ["pulled down past the top", -40, 0],
+    ["a scroll that is not a number", Number.NaN, 0],
+  ])("no picture, %s", (_case, y, shown) => {
+    expect(stripShown(y, 0, CLOCK)).toBe(shown);
+    expect(stripNow(y, 0, CLOCK, CLOCK)).toEqual({ ground: shown, title: shown, shade: 0 });
+  });
+
+  // A picture 300 tall under a tab page's clock (47): nothing comes while the picture is under the clock but the soft shade;
+  // the page's colour comes over the 40 before the picture's foot reaches the clock's, at 253, where the picture is near
+  // the page's black already. Under a ✕'s bar (47, 8, the ✕'s 44, 8: 107), the bar's title takes the last 20 of that.
+  it.each([
+    ["at the top: the picture runs under the clock as it rests", 0, CLOCK, { ground: 0, title: 0, shade: 0 }],
+    ["moved a little: no black, the shade coming", 8, CLOCK, { ground: 0, title: 0, shade: 0.2 }],
+    ["moved its clock's height: the shade whole", 47, CLOCK, { ground: 0, title: 0, shade: 1 }],
+    ["halfway down the picture: still no black", 150, CLOCK, { ground: 0, title: 0, shade: 1 }],
+    ["the foot 40 under the clock's: the black starts", 213, CLOCK, { ground: 0, title: 0, shade: 1 }],
+    ["halfway in, the shade going", 233, CLOCK, { ground: 0.5, title: 0, shade: 0.5 }],
+    ["the foot at the clock's foot: in", 253, CLOCK, { ground: 1, title: 1, shade: 0 }],
+    ["far down", 2000, CLOCK, { ground: 1, title: 1, shade: 0 }],
+    ["pulled down past the top", -40, CLOCK, { ground: 0, title: 0, shade: 0 }],
+    ["a bar: nothing as the page starts to move", 16, CLOCK + 60, { ground: 0, title: 0, shade: 0.3 }],
+    ["a bar: the black starts 40 before", 153, CLOCK + 60, { ground: 0, title: 0, shade: 1 }],
+    ["a bar: its title waits for the second half", 173, CLOCK + 60, { ground: 0.5, title: 0, shade: 0.5 }],
+    ["a bar: both coming", 183, CLOCK + 60, { ground: 0.8, title: 0.5, shade: 0.2 }],
+    ["a bar: the foot at the bar's foot", 193, CLOCK + 60, { ground: 1, title: 1, shade: 0 }],
+  ])("a picture 300 tall, %s", (_case, y, height, shown) => {
+    expect(stripNow(y, 300, height, CLOCK)).toEqual(shown);
+  });
+
+  it("a phone with no clock bar and no bar has nothing to cover, and no shade", () => {
+    expect(stripNow(500, 300, 0, 0)).toEqual({ ground: 0, title: 0, shade: 0 });
+    expect(stripNow(100, 300, 0, 0).shade).toBe(0);
+  });
+
+  // What lies on the picture fades as it nears the clock: gone before it reaches the strip's foot, over 24, or over the
+  // room it rests in when that is less (a greeting 12 under the clock); beside a held ✕, before it reaches the clock.
+  it.each([
+    ["a greeting 12 under the clock, at rest", 0, 59, CLOCK, 1],
+    ["a greeting, halfway", 6, 59, CLOCK, 0.5],
+    ["a greeting at the clock's foot: gone", 12, 59, CLOCK, 0],
+    ["a greeting, pulled down", -30, 59, CLOCK, 1],
+    ["a title at a picture's foot, 24 before", 179, 250, CLOCK, 1],
+    ["a title, halfway", 191, 250, CLOCK, 0.5],
+    ["a title at the clock's foot: gone", 203, 250, CLOCK, 0],
+    ["a title under a ✕'s bar, 24 before", 139, 270, CLOCK + 60, 1],
+    ["a title under a ✕'s bar, halfway", 151, 270, CLOCK + 60, 0.5],
+    ["a title at the bar's foot: gone", 163, 270, CLOCK + 60, 0],
+    ["beside the ✕, at rest", 0, CLOCK + 8, CLOCK + 60, 1],
+    ["beside the ✕, halfway to the clock", 4, CLOCK + 8, CLOCK + 60, 0.5],
+    ["beside the ✕, at the clock's foot: gone", 8, CLOCK + 8, CLOCK + 60, 0],
+    ["a scroll that is not a number", Number.NaN, 250, CLOCK, 1],
+  ])("%s", (_case, y, at, edge, shown) => {
+    expect(wordsShown(y, at, CLOCK, edge)).toBe(shown);
+  });
+
+  // Never two titles at once: the picture's own is gone before the bar's comes, under a ✕'s bar, for words resting from
+  // 60 to 20 above the picture's foot (the least, one eyebrow line, 14 tall, rests 20 above it: the bar's title takes the
+  // last 20); and never the page's colour over a button still there on a tab page.
+  it("the picture's own title has gone before the bar's comes, and a button at a picture's foot before the black", () => {
+    const both: string[] = [];
+    for (let at = 240; at <= 280; at += 2) {
+      for (let y = 0; y <= 300; y += 1) {
+        if (wordsShown(y, at, CLOCK, CLOCK + 60) > 0 && stripNow(y, 300, CLOCK + 60, CLOCK).title > 0) both.push(`${String(at)} at ${String(y)}`);
+      }
+    }
+    expect(both).toEqual([]);
+    for (let y = 0; y <= 300; y += 1) {
+      if (wordsShown(y, 300 - 40, CLOCK, CLOCK) > 0) expect(stripNow(y, 300, CLOCK, CLOCK).ground).toBe(0);
+    }
   });
 
   const stripStyle = () => StyleSheet.flatten(screen.getByTestId("top-strip", { includeHiddenElements: true }).props.style as StyleProp<ViewStyle>);
   const opacity = () => stripStyle().opacity;
+  const shade = () => StyleSheet.flatten(screen.getByTestId("top-shade", { includeHiddenElements: true }).props.style as StyleProp<ViewStyle>).opacity;
   const scrollTo = async (inside: string, y: number) => {
     await fireEvent.scroll(screen.getByTestId(inside), { nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width: 390, height: 3000 }, layoutMeasurement: { width: 390, height: 800 } } });
   };
-  const layOut = async (id: string, height: number) => {
-    await fireEvent(screen.getByTestId(id), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 390, height } } });
+  const layOut = async (id: string, height: number, y = 0) => {
+    await fireEvent(screen.getByTestId(id), "layout", { nativeEvent: { layout: { x: 0, y, width: 390, height } } });
   };
 
-  // As an iPhone's own bars: in as soon as the page moves, so nothing on the page, its picture's own title and greeting
-  // among them, is ever under the clock (the walk's My Workout had its title there, the strip waiting for the picture).
-  it("a tab's page: none at the top, where its picture runs under the clock; in as soon as the page moves; none back at the top", async () => {
+  // Kd's "a black thing" as soon as the page moved: the page's colour now waits for the picture's foot.
+  it("a tab's page: no black as it starts to move, the shade behind the clock, the page's colour only at the picture's foot, none back at the top", async () => {
     await render(
       <Page top={<View style={{ height: 300 }} />}>
         <Txt>Your goals</Txt>
       </Page>,
     );
+    await layOut("page-top", 300);
     const strip = screen.getByTestId("top-strip", { includeHiddenElements: true });
     expect(stripStyle().height).toBe(CLOCK);
     expect(strip.props.pointerEvents).toBe("none");
+    expect(screen.getByTestId("top-shade", { includeHiddenElements: true }).props.pointerEvents).toBe("none");
     expect(opacity()).toBe(0);
-    await scrollTo("page-boxes", 8);
+    expect(shade()).toBe(0);
+    await scrollTo("page-boxes", 16);
+    expect(opacity()).toBe(0);
+    expect(shade()).toBe(0.3);
+    await scrollTo("page-boxes", 150);
+    expect(opacity()).toBe(0);
+    expect(shade()).toBe(1);
+    await scrollTo("page-boxes", 233);
     expect(opacity()).toBe(0.5);
-    await scrollTo("page-boxes", 40);
+    await scrollTo("page-boxes", 260);
     expect(opacity()).toBe(1);
+    expect(shade()).toBe(0);
     await scrollTo("page-boxes", 0);
     expect(opacity()).toBe(0);
+    expect(shade()).toBe(0);
   });
 
-  it("a tab's page with no picture: in as soon as its first box reaches the clock", async () => {
+  it("a tab's page with no picture: in as soon as its first box reaches the clock, with no shade", async () => {
     await render(
       <Page>
         <Txt>My gyms</Txt>
       </Page>,
     );
+    expect(screen.queryByTestId("page-top")).toBeNull();
     expect(opacity()).toBe(0);
     await scrollTo("page-boxes", 16);
     expect(opacity()).toBe(1);
+    expect(shade()).toBe(0);
+  });
+
+  // A picture's words, wired: they fade as the page takes them toward the clock, and are back at the top.
+  it("a tab's page: the picture's greeting fades as it nears the clock and is back at the top", async () => {
+    await render(
+      <Page top={<WholePictureTop picture="greenrunner" fade="light" above={<Txt>Good evening</Txt>} />}>
+        <Txt>Total Sessions</Txt>
+      </Page>,
+    );
+    await layOut("page-top", 300);
+    await layOut("picture-above", 40, CLOCK + 12);
+    const greeting = () => StyleSheet.flatten(screen.getByTestId("picture-above").props.style as StyleProp<ViewStyle>).opacity;
+    expect(greeting()).toBe(1);
+    await scrollTo("page-boxes", 6);
+    expect(greeting()).toBe(0.5);
+    await scrollTo("page-boxes", 12);
+    expect(greeting()).toBe(0);
+    await scrollTo("page-boxes", 0);
+    expect(greeting()).toBe(1);
   });
 
   // As the gym pages' own bars: scrolled, the ✕ that stays where it is sits on a bar with the page's title, never on the
-  // boxes (Android's walk found it over "Breakfast"). The bar is the strip, reaching under the ✕: 8, the ✕'s 44, 8.
-  it("a page opened over the tab with its own picture: its ✕ comes to sit on a bar with the page's title, and still closes", async () => {
+  // boxes (Android's walk found it over "Breakfast"). The bar is the strip, reaching under the ✕: 8, the ✕'s 44, 8. It
+  // comes at the picture's foot, its title once the picture's own has gone.
+  it("a page opened over the tab with its own picture: its ✕ stays on the picture, then comes to sit on a bar with the page's title, and still closes", async () => {
     const onClose = jest.fn();
     await render(
-      <CoverPage open title="Settings" onClose={onClose} hero={<View style={{ height: 300 }} />}>
+      <CoverPage open title="Settings" onClose={onClose} picture="exhero" tall={0.62}>
         <Txt>Your name</Txt>
       </CoverPage>,
     );
     await layOut("cover-top", 300);
+    await layOut("picture-words", 26, 270);
     expect(stripStyle().height).toBe(CLOCK + 60);
     expect(within(screen.getByTestId("top-strip", { includeHiddenElements: true })).getByText("Settings", { includeHiddenElements: true })).toBeTruthy();
     const titleRow = () => StyleSheet.flatten(screen.getByTestId("top-strip-title", { includeHiddenElements: true }).props.style as StyleProp<ViewStyle>);
     const titleShown = () => titleRow().opacity;
+    const pictureTitle = () => StyleSheet.flatten(screen.getByTestId("picture-words").props.style as StyleProp<ViewStyle>).opacity;
     // The title on the ✕'s own row, level with it whatever the text's size, and in the middle as the page's own bar has
-    // it where there is no picture (round one's L3 and L4).
+    // it where there is no picture (41b-ii's round one, L3 and L4).
     expect(titleRow()).toMatchObject({ top: CLOCK + 8, height: 44, justifyContent: "center", alignItems: "center", left: 64, right: 64 });
     expect(opacity()).toBe(0);
     expect(titleShown()).toBe(0);
-    // The bar is in as soon as the page moves; its title waits while the picture's own title is still under the bar, and
-    // is in once the picture's foot reaches the bar's foot, scrolled 300 less 107.
     await scrollTo("cover-body", 16);
-    expect(opacity()).toBe(1);
+    expect(opacity()).toBe(0);
+    expect(pictureTitle()).toBe(1);
+    await scrollTo("cover-body", 151);
+    expect(pictureTitle()).toBe(0.5);
     expect(titleShown()).toBe(0);
-    await scrollTo("cover-body", 150);
-    expect(titleShown()).toBe(0.6);
+    await scrollTo("cover-body", 173);
+    expect(pictureTitle()).toBe(0);
+    expect(opacity()).toBe(0.5);
+    expect(titleShown()).toBe(0);
     await scrollTo("cover-body", 193);
+    expect(opacity()).toBe(1);
     expect(titleShown()).toBe(1);
     await fireEvent.press(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  // The Library's bar, once it holds at the page's top, lies over the strip, so the strip never covers its search (round
-  // one's weak test 3): what is drawn later is drawn over.
+  // The Library's bar, once it holds at the page's top, lies over the strip, so the strip never covers its search (41b-ii's
+  // round one, weak test 3): what is drawn later is drawn over.
   it("a page whose bar holds at its top draws that bar over the strip", async () => {
     await render(
       <Page top={<View style={{ height: 300 }} />} bar={() => <Txt>Search exercises</Txt>}>

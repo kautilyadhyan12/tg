@@ -295,6 +295,13 @@ export const floatFade =
 export const pictureFadeUnderWords =
   "linear-gradient(to top, rgba(10,9,8,1) 0%, rgba(10,9,8,0.82) 20%, rgba(10,9,8,0.18) 55%, rgba(10,9,8,0.62) 100%)";
 
+/** Behind the phone's clock while a page's picture slides up under it (21j): as dark at the very top as the pictures' own
+ *  fades are there, still a little at the clock's foot (`clock` tall), and none `below` it, so it never has an edge. */
+export function clockShade(clock: number, below: number): string {
+  const foot = Math.round((clock / (clock + below)) * 100);
+  return `linear-gradient(to bottom, rgba(10,9,8,0.55) 0%, rgba(10,9,8,0.4) ${String(foot)}%, rgba(10,9,8,0) 100%)`;
+}
+
 /** Over a whole picture on its own colour (an exercise's, 62a): darker only at the very top, under the phone's clock,
  *  and running into the page's black at its foot; never over the person. */
 export const wholePictureFade =

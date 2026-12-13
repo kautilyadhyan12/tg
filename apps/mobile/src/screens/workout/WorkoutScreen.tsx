@@ -11,7 +11,7 @@ import { PictureTop } from "../../look/PictureTop";
 import { PictureGround } from "../../look/PictureGround";
 import { workoutPictureHeight } from "../../look/sizing";
 import { Sheet } from "../../look/Sheet";
-import { STRIP_THROTTLE, useTopStrip } from "../../look/TopStrip";
+import { FadesAtTop, STRIP_THROTTLE, StripPicture, useTopStrip } from "../../look/TopStrip";
 import { fonts, Txt } from "../../look/Txt";
 import { exercisePicture } from "../../library/pictures";
 import { weightParts, type Units } from "../../library/records";
@@ -285,7 +285,9 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
         {/* The page's rule too: its own picture whole once it has come (small, it comes first), the clip over it. */}
         {own.picture !== null && ownUri !== null ? (
           <>
-            <OwnTop id={exercise.exercise} uri={ownUri} picture={own.picture} clip={reduced === false ? own.clip : null} playing={!run.paused} above={top} />
+            <StripPicture strip={clockStrip}>
+              <OwnTop id={exercise.exercise} uri={ownUri} picture={own.picture} clip={reduced === false ? own.clip : null} playing={!run.paused} above={top} />
+            </StripPicture>
             <View style={styles.ownWords}>
               <Txt kind="eyebrow">{eyebrowWords(run)}</Txt>
               <Txt kind="h2">{exercise.name}</Txt>
@@ -293,14 +295,16 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
             </View>
           </>
         ) : (
-          <PictureTop
-            picture={exercisePicture(exercise.exercise, exercise.kind)}
-            tall={0.62}
-            above={top}
-            eyebrow={eyebrowWords(run)}
-            title={exercise.name}
-            {...(run.phase === "rest" ? { foot: <Txt kind="body" colour="text">{setLine(run, units)}</Txt> } : {})}
-          />
+          <StripPicture strip={clockStrip}>
+            <PictureTop
+              picture={exercisePicture(exercise.exercise, exercise.kind)}
+              tall={0.62}
+              above={top}
+              eyebrow={eyebrowWords(run)}
+              title={exercise.name}
+              {...(run.phase === "rest" ? { foot: <Txt kind="body" colour="text">{setLine(run, units)}</Txt> } : {})}
+            />
+          </StripPicture>
         )}
         <View style={styles.body}>
           {pills}
@@ -451,7 +455,9 @@ function OwnTop({ id, uri, picture, clip, playing, above }: { id: string; uri: s
         <ClipOver id={id} clip={clip} playing={playing} ground={picture.ground} below={OWN_FOOT} />
       </View>
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.ownFade]} />
-      <View style={[styles.ownAbove, { top: insets.top + 12 }]}>{above}</View>
+      <FadesAtTop testID="own-above" style={[styles.ownAbove, { top: insets.top + 12 }]}>
+        {above}
+      </FadesAtTop>
     </View>
   );
 }

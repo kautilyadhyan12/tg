@@ -26,7 +26,7 @@ import { Icon, type IconName } from "../../look/Icon";
 import { Modal } from "../../look/Modal";
 import { PictureTop } from "../../look/PictureTop";
 import { Sheet } from "../../look/Sheet";
-import { STRIP_THROTTLE, useTopStrip } from "../../look/TopStrip";
+import { STRIP_THROTTLE, StripPicture, useTopStrip } from "../../look/TopStrip";
 import { fonts, Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { useHeartMax } from "../../heart/heartMax";
@@ -934,7 +934,7 @@ function Summary({ run, units, kg, onSaved }: { run: LiveRun; units: Units; kg: 
   return (
     <View style={styles.summaryPage}>
       <ScrollView contentContainerStyle={[styles.summaryBody, { paddingBottom: 24 }]} keyboardShouldPersistTaps="handled" scrollEventThrottle={STRIP_THROTTLE} onScroll={clockStrip.onScroll}>
-        <View style={styles.bleed}>
+        <StripPicture strip={clockStrip} style={styles.bleed}>
           <PictureTop
             picture="greekrun"
             tall={0.7}
@@ -970,7 +970,7 @@ function Summary({ run, units, kg, onSaved }: { run: LiveRun; units: Units; kg: 
               )
             }
           />
-        </View>
+        </StripPicture>
         {beaten.map((rec) => (
           <NewRecordBox key={rec.kind} rec={rec} units={units} />
         ))}

@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { sizes, wholePictureFade } from "./colours";
 import { PictureGround, type Floor, type Wall } from "./PictureGround";
 import { wholePictureHeight } from "./sizing";
+import { FadesAtTop } from "./TopStrip";
 
 /** The band's own foot under the picture, which the picture's floor runs on over (and a clip's, `ClipOver`'s `below`). */
 export const WHOLE_PICTURE_FOOT = 16;
@@ -53,8 +54,17 @@ export function WholePictureTop({
         {over}
       </View>
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.fade]} />
-      {above === undefined ? null : <View style={[styles.above, { top: insets.top + 8 }]}>{above}</View>}
-      {corner === undefined ? null : <View style={[styles.corner, cornerSide === "left" ? styles.cornerLeft : styles.cornerRight]}>{corner}</View>}
+      {/* Scrolled, what lies on the picture fades as it nears the phone's clock (21j). */}
+      {above === undefined ? null : (
+        <FadesAtTop testID="picture-above" style={[styles.above, { top: insets.top + 8 }]}>
+          {above}
+        </FadesAtTop>
+      )}
+      {corner === undefined ? null : (
+        <FadesAtTop testID="picture-corner" style={[styles.corner, cornerSide === "left" ? styles.cornerLeft : styles.cornerRight]}>
+          {corner}
+        </FadesAtTop>
+      )}
     </View>
   );
 }

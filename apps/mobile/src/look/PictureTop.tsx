@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { pictureFadeLight, pictureFadeUnderWords, pictureShadeUnderWords, sizes } from "./colours";
 import { pictures, wholeTops, type PictureName, type WholeTopName } from "./pictures";
 import { pictureTopHeight, wholeTopFit } from "./sizing";
+import { FadesAtTop } from "./TopStrip";
 import { Txt } from "./Txt";
 
 interface TopWords {
@@ -70,20 +71,25 @@ export function WholePictureTop({ picture, above, eyebrow, title, foot, fade = "
   );
 }
 
-/** The fade over a top picture, and the words and the button that lie on it. */
+/** The fade over a top picture, and the words and the button that lie on it: on a page that scrolls, they fade as they
+ *  near the phone's clock (`FadesAtTop`, 21j). */
 function Over({ above, eyebrow, title, foot, fade }: TopWords) {
   const insets = useSafeAreaInsets();
   return (
     <>
       <View style={[StyleSheet.absoluteFill, fade === "words" || fade === undefined ? styles.fade : styles.fadeLight]} />
       {fade === "lightWords" ? <View style={[StyleSheet.absoluteFill, styles.shadeWords]} /> : null}
-      {above === undefined ? null : <View style={[styles.above, { top: insets.top + 12 }]}>{above}</View>}
+      {above === undefined ? null : (
+        <FadesAtTop testID="picture-above" style={[styles.above, { top: insets.top + 12 }]}>
+          {above}
+        </FadesAtTop>
+      )}
       {eyebrow === undefined && title === undefined && foot === undefined ? null : (
-        <View style={styles.words}>
+        <FadesAtTop testID="picture-words" style={styles.words}>
           {eyebrow === undefined ? null : <Txt kind="eyebrow">{eyebrow}</Txt>}
           {title === undefined ? null : <Txt kind="h2">{title}</Txt>}
           {foot}
-        </View>
+        </FadesAtTop>
       )}
     </>
   );

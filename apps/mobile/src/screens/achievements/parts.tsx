@@ -8,6 +8,7 @@ import { pictures, type PictureName } from "../../look/pictures";
 import { pictureTopHeight } from "../../look/sizing";
 import { fonts, Txt } from "../../look/Txt";
 import { Button } from "../../look/Button";
+import { FadesAtTop } from "../../look/TopStrip";
 import { SoftBar } from "../../look/Waiting";
 import type { TABS, TabKey } from "./achievementsRules";
 
@@ -46,7 +47,8 @@ export function Hero({ xp, failed = false, again, badges, tabs, tab, onTab }: { 
         <Image source={pictures.laurel} resizeMode="contain" accessible={false} style={[styles.goddess, { height: tall * 0.86, width: tall * 0.86 * (LAUREL.width / LAUREL.height) }]} />
       </View>
       <View style={[StyleSheet.absoluteFill, styles.fade]} />
-      <View style={styles.words}>
+      {/* Scrolled, the hero's words and tabs fade as they near the bar (21j). */}
+      <FadesAtTop testID="hero-words" style={styles.words}>
         <Txt kind="hero" numberOfLines={1} fit style={styles.title}>
           ACHIEVEMENTS
         </Txt>
@@ -90,7 +92,7 @@ export function Hero({ xp, failed = false, again, badges, tabs, tab, onTab }: { 
             </Pressable>
           ))}
         </View>
-      </View>
+      </FadesAtTop>
     </View>
   );
 }

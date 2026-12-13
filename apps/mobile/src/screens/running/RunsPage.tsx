@@ -10,6 +10,7 @@ import { colours, sizes } from "../../look/colours";
 import { CoverPage } from "../../look/CoverPage";
 import { Icon } from "../../look/Icon";
 import { PictureTop } from "../../look/PictureTop";
+import { FadesAtTop } from "../../look/TopStrip";
 import { fonts, Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { KeptRunWhen, RefusedRuns } from "./RefusedRuns";
@@ -169,16 +170,19 @@ export function RunsPage({ open, units, onClose, onStart }: { open: boolean; uni
           </Txt>
         }
       />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Pick a day"
-        onPress={() => {
-          setPicking(true);
-        }}
-        style={[styles.calendar, { top: insets.top + 8 }]}
-      >
-        <Icon name="calendar" size={20} />
-      </Pressable>
+      {/* Part of the picture, so it scrolls with it, and fades as it nears the phone's clock (21j). */}
+      <FadesAtTop testID="runs-calendar" style={[styles.calendarAt, { top: insets.top + 8 }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Pick a day"
+          onPress={() => {
+            setPicking(true);
+          }}
+          style={styles.calendar}
+        >
+          <Icon name="calendar" size={20} />
+        </Pressable>
+      </FadesAtTop>
     </View>
   );
 
@@ -324,9 +328,8 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   centred: { alignSelf: "center" },
+  calendarAt: { position: "absolute", right: 8 },
   calendar: {
-    position: "absolute",
-    right: 8,
     width: sizes.press,
     height: sizes.press,
     borderRadius: sizes.round,
