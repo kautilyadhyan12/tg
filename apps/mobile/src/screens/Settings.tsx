@@ -67,7 +67,7 @@ import { RobotCheck } from "./RobotCheck";
 import { NO_ANSWER } from "./SignIn";
 import { legalUrl, type LegalPage } from "./legalLinks";
 import { CopyContext } from "./ThisCopy";
-import { subscriptionViewSchema, type SubscriptionView } from "@app/shared";
+import { subscriptionCheckSchema, subscriptionViewSchema, type SubscriptionView } from "@app/shared";
 import { deleteWarning, subscriptionLines } from "../purchases/words";
 import { ProPage } from "./pro/ProPage";
 
@@ -1246,8 +1246,21 @@ function useSubscription(): Subscription {
 /** Subscription (21e-ii): the person's plan and where it is managed, right under their name. Free: the way to KWAZO Pro.
  *  A member of a business: only that the business includes the app (Kd, 2026-12-13). */
 function SubscriptionPart({ subscription }: { subscription: Subscription }) {
+  const { session } = useSession();
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Paid on this phone, and the server does not hold it yet (Kd's click-through: the box closed, nothing said it).
+  const [waiting, setWaiting] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const checkAgain = async () => {
+    if (checking) return;
+    setChecking(true);
+    const answer = await session.signedIn({ method: "POST", path: "/v1/subscription/check" }, subscriptionCheckSchema);
+    setChecking(false);
+    if (answer.kind !== "ok") return;
+    subscription.keep(answer.data.view);
+    if (answer.data.view.own !== null) setWaiting(false);
+  };
   const view = subscription.kind === "ok" ? subscription.view : null;
   const lines = view === null ? null : subscriptionLines(view);
   return (
@@ -1283,7 +1296,15 @@ function SubscriptionPart({ subscription }: { subscription: Subscription }) {
             </Txt>
           )}
           {lines.note === null ? null : <Txt kind="small">{lines.note}</Txt>}
-          {lines.action === null ? null : lines.action.kind === "see_pro" ? (
+          {waiting && view?.own === null ? (
+            <>
+              <Txt kind="small" colour="goodText">
+                Payment received. KWAZO Pro can take a minute to show here.
+              </Txt>
+              <Button label="Check again" kind="link" icon="check" busy={checking} style={styles.start} onPress={() => void checkAgain()} />
+            </>
+          ) : null}
+          {lines.action === null || (waiting && lines.action.kind === "see_pro") ? null : lines.action.kind === "see_pro" ? (
             <Button label="See KWAZO Pro" kind="link" icon="crown" style={styles.start} onPress={() => { setOpen(true); }} />
           ) : (
             <>
@@ -1305,7 +1326,7 @@ function SubscriptionPart({ subscription }: { subscription: Subscription }) {
           <Said words={failed ? "Couldn’t open the page. Try again." : null} bad />
         </>
       )}
-      <ProPage open={open} view={view} onClose={() => { setOpen(false); }} onChanged={subscription.keep} />
+      <ProPage open={open} view={view} onClose={() => { setOpen(false); }} onChanged={subscription.keep} waiting={waiting} onWaiting={setWaiting} />
     </Part>
   );
 }

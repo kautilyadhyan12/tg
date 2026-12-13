@@ -6,15 +6,16 @@ import type { Interval, StorePrice } from "./port";
 
 export const PRO = "KWAZO Pro";
 
-/** What KWAZO Pro gives, in Kd's own words and order (2026-12-13). */
-export const PRO_GIVES: readonly { icon: IconName; words: string }[] = [
-  { icon: "dumbbell", words: "AI-powered exercise form analysis for every workout" },
-  { icon: "footprints", words: "Personalized running plans, pace analysis, and race predictions" },
-  { icon: "camera", words: "Up to 15 meal photo scans per day" },
-  { icon: "utensils", words: "Personalized meal plans and meal recommendations" },
-  { icon: "target", words: "Personalized daily goals and comprehensive nutrient tracking" },
-  { icon: "folder", words: "Save up to 50 workouts" },
-  { icon: "calendar", words: "Comprehensive workout history" },
+/** What KWAZO Pro gives, in Kd's own words and order (2026-12-13): each line's first words bold and the rest under them
+ *  (Kd, at his click-through: "looking like article words and words all over"). `words` is the whole line, read aloud. */
+export const PRO_GIVES: readonly { icon: IconName; lead: string; rest: string | null; words: string }[] = [
+  { icon: "dumbbell", lead: "AI-powered exercise form analysis", rest: "for every workout", words: "AI-powered exercise form analysis for every workout" },
+  { icon: "footprints", lead: "Personalized running plans", rest: "pace analysis, and race predictions", words: "Personalized running plans, pace analysis, and race predictions" },
+  { icon: "camera", lead: "Up to 15 meal photo scans", rest: "per day", words: "Up to 15 meal photo scans per day" },
+  { icon: "utensils", lead: "Personalized meal plans", rest: "and meal recommendations", words: "Personalized meal plans and meal recommendations" },
+  { icon: "target", lead: "Personalized daily goals", rest: "and comprehensive nutrient tracking", words: "Personalized daily goals and comprehensive nutrient tracking" },
+  { icon: "folder", lead: "Save up to 50 workouts", rest: null, words: "Save up to 50 workouts" },
+  { icon: "calendar", lead: "Comprehensive workout history", rest: null, words: "Comprehensive workout history" },
 ];
 
 /** Where a store plan is managed, by its store's own address. */

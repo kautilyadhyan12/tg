@@ -57,6 +57,13 @@ async function openSettings(ask: Ask, purchases: PurchaseStore | null) {
 }
 const routes = (over: Record<string, Route> = {}): Record<string, Route> => ({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), ...over });
 const planRow = async () => within(await screen.findByTestId("subscription-plan"));
+/** The one a finger reaches: Settings stays drawn under the page, and the page under its box, so the last drawn is on top. */
+const onTop = (label: string) => {
+  const all = screen.getAllByLabelText(label);
+  const top = all[all.length - 1];
+  if (top === undefined) throw new Error(`no ${label}`);
+  return top;
+};
 
 async function openPro() {
   await fireEvent.press(await screen.findByLabelText("See KWAZO Pro"));
@@ -81,7 +88,7 @@ describe("KWAZO Pro (the worst thing: the app says Pro the server does not hold,
     await fireEvent.press(screen.getByLabelText("Continue · $69.99 a year"));
     expect(await screen.findByText(PRO_WORDS.receivedText)).toBeTruthy();
     expect(screen.queryByText(PRO_WORDS.haveTitle)).toBeNull();
-    await fireEvent.press(screen.getByLabelText(PRO_WORDS.checkAgain));
+    await fireEvent.press(onTop(PRO_WORDS.checkAgain));
     // In the box, and on the page behind it, which now reads the server's answer.
     expect((await screen.findAllByText("Yearly. Renews on 13 Dec 2027.")).length).toBe(2);
     expect(screen.getAllByText(PRO_WORDS.haveTitle).length).toBeGreaterThan(0);
@@ -133,8 +140,11 @@ describe("KWAZO Pro (the worst thing: the app says Pro the server does not hold,
       "Save up to 50 workouts",
       "Comprehensive workout history",
     ]) {
-      expect(screen.getByText(words)).toBeTruthy();
+      // Each line read whole, as a screen reader says it; drawn as its first words in bold and the rest under them.
+      expect(screen.getByLabelText(words)).toBeTruthy();
     }
+    expect(screen.getByText("AI-powered exercise form analysis")).toBeTruthy();
+    expect(screen.getByText("for every workout")).toBeTruthy();
     expect(await screen.findByText(PRO_WORDS.pick)).toBeTruthy();
     expect(screen.getByText("SAVE 27%")).toBeTruthy();
     expect(screen.getByText("a year · $5.83 a month")).toBeTruthy();
@@ -150,6 +160,40 @@ describe("KWAZO Pro (the worst thing: the app says Pro the server does not hold,
     await fireEvent.press(monthly);
     expect(screen.getByTestId("pro-choice-yearly").props.accessibilityState).toMatchObject({ checked: false });
     expect(screen.getByLabelText("Continue · $7.99 a month")).toBeTruthy();
+  });
+
+  it("paid, and the box closed early (Kd's click-through): the page and Settings keep saying it, with Check again", async () => {
+    let checks = 0;
+    const server = fakeServer(
+      routes({
+        "/v1/subscription": ok(FREE),
+        "/v1/subscription/check": () => {
+          checks += 1;
+          return { status: 200, body: checks < 2 ? { view: FREE, read: "pending" } : { view: PRO_YEARLY, read: "read" } };
+        },
+      }),
+    );
+    await openSettings(server.ask, fakeStore());
+    await openPro();
+    await fireEvent.press(await screen.findByTestId("pro-choice-yearly"));
+    await fireEvent.press(screen.getByLabelText("Continue · $69.99 a year"));
+    await screen.findByText(PRO_WORDS.receivedText);
+    // Closed without Check again: the page says it where Continue was, with Check again in its place.
+    await fireEvent.press(within(screen.getByTestId("pro-received")).getByLabelText("Close"));
+    await waitFor(() => { expect(screen.queryByLabelText("Continue · $69.99 a year")).toBeNull(); });
+    expect(screen.getByText(PRO_WORDS.receivedText)).toBeTruthy();
+    // The page's, and Settings' under it.
+    expect(screen.getAllByLabelText(PRO_WORDS.checkAgain)).toHaveLength(2);
+    // Closed the page: Settings says it, with Check again, and no way to buy it twice.
+    await fireEvent.press(screen.getByTestId("close-KWAZO Pro"));
+    await waitFor(() => { expect(screen.queryByTestId("pro-page")).toBeNull(); });
+    expect(await screen.findByText("Payment received. KWAZO Pro can take a minute to show here.")).toBeTruthy();
+    expect(screen.queryByLabelText("See KWAZO Pro")).toBeNull();
+    await fireEvent.press(onTop("Check again"));
+    await waitFor(async () => {
+      expect((await planRow()).getByText("KWAZO Pro · Yearly")).toBeTruthy();
+    });
+    expect(screen.queryByText("Payment received. KWAZO Pro can take a minute to show here.")).toBeNull();
   });
 
   it("a member of a business sees only that it is included: no KWAZO Pro, no scans", async () => {

@@ -19,7 +19,7 @@ import { legalUrl, type LegalPage } from "../legalLinks";
 import { CopyContext } from "../ThisCopy";
 
 /** The picture's share of the screen, so the list, both prices and Continue fit under it on Kd's phone (432 × 960). */
-export const PRO_PICTURE_SHARE = 0.24;
+export const PRO_PICTURE_SHARE = 0.2;
 
 type Prices = { kind: "loading" } | PricesAnswer;
 type Result = { kind: "pro"; view: SubscriptionView } | { kind: "received" } | { kind: "pending" } | null;
@@ -47,7 +47,22 @@ export const PRO_WORDS = {
   pendingText: "Google Play is waiting for your payment to go through. KWAZO Pro starts once it does.",
 } as const;
 
-export function ProPage({ open, view, onClose, onChanged }: { open: boolean; view: SubscriptionView | null; onClose: () => void; onChanged: (view: SubscriptionView) => void }) {
+export function ProPage({
+  open,
+  view,
+  onClose,
+  onChanged,
+  waiting,
+  onWaiting,
+}: {
+  open: boolean;
+  view: SubscriptionView | null;
+  onClose: () => void;
+  onChanged: (view: SubscriptionView) => void;
+  /** Paid, and the server does not hold it yet: said on the page and in Settings, with Check again, until it does. */
+  waiting: boolean;
+  onWaiting: (waiting: boolean) => void;
+}) {
   const store = usePurchaseStore();
   const { session, state } = useSession();
   const webUrl = useContext(CopyContext).extra?.webUrl;
@@ -92,7 +107,9 @@ export function ProPage({ open, view, onClose, onChanged }: { open: boolean; vie
     const answer = await session.signedIn({ method: "POST", path: "/v1/subscription/check" }, subscriptionCheckSchema);
     if (answer.kind !== "ok") return null;
     onChanged(answer.data.view);
-    return answer.data.view.own === null ? null : answer.data.view;
+    if (answer.data.view.own === null) return null;
+    onWaiting(false);
+    return answer.data.view;
   };
 
   const buy = async (now: PurchaseStore, id: string, price: StorePrice) => {
@@ -102,6 +119,7 @@ export function ProPage({ open, view, onClose, onChanged }: { open: boolean; vie
     const bought = await now.buy(id, price.interval);
     if (bought.kind === "bought") {
       const pro = await check();
+      if (pro === null) onWaiting(true);
       setResult(pro === null ? { kind: "received" } : { kind: "pro", view: pro });
     } else if (bought.kind === "pending") setResult({ kind: "pending" });
     else if (bought.kind === "already") setSaid(PRO_WORDS.already);
@@ -142,6 +160,8 @@ export function ProPage({ open, view, onClose, onChanged }: { open: boolean; vie
   const chosen = prices.kind === "ok" && picked !== null ? (picked === "year" ? prices.yearly : prices.monthly) : null;
   const manage = own === null ? null : subscriptionLines({ own, businesses: [] }).action;
 
+  // Paid and not yet held, once its box is closed: the page says it where Continue was, with Check again.
+  const afterBox = waiting && result === null;
   // The foot: the one main button, Restore purchases beside it, and what a press did, in that same place.
   const foot =
     own !== null ? (
@@ -150,7 +170,11 @@ export function ProPage({ open, view, onClose, onChanged }: { open: boolean; vie
       ) : undefined
     ) : seller === null ? undefined : (
       <View style={styles.foot}>
-        {said !== null ? (
+        {afterBox && said === null ? (
+          <Txt kind="small" colour="goodText" style={styles.centre}>
+            {PRO_WORDS.receivedText}
+          </Txt>
+        ) : said !== null ? (
           <Txt kind="small" colour="badText" style={styles.centre}>
             {said}
           </Txt>
@@ -159,6 +183,9 @@ export function ProPage({ open, view, onClose, onChanged }: { open: boolean; vie
             {PRO_WORDS.pick}
           </Txt>
         ) : null}
+        {afterBox ? (
+          <Button label={PRO_WORDS.checkAgain} wide busy={busy === "check"} disabled={busy !== null && busy !== "check"} onPress={() => void checkAgain()} />
+        ) : (
         <Button
           label={chosen === null ? "Continue" : continueLabel(chosen)}
           kind={chosen === null ? "plain" : "main"}
@@ -169,6 +196,7 @@ export function ProPage({ open, view, onClose, onChanged }: { open: boolean; vie
             if (chosen !== null) void buy(seller.store, seller.userId, chosen);
           }}
         />
+        )}
         <Button
           label={PRO_WORDS.restore}
           kind="link"
@@ -181,17 +209,20 @@ export function ProPage({ open, view, onClose, onChanged }: { open: boolean; vie
     );
 
   return (
-    <CoverPage open={open} title={PRO} whole="fitnessflow" wholeMost={PRO_PICTURE_SHARE} fade="light" onClose={onClose} {...(foot === undefined ? {} : { foot })}>
+    <CoverPage open={open} title={PRO} whole="fitnessflow" wholeMost={PRO_PICTURE_SHARE} titleOnPicture={false} fade="light" onClose={onClose} {...(foot === undefined ? {} : { foot })}>
       {!open ? null : (
         <View testID="pro-page" style={styles.body}>
+          {/* Under the picture, on the page's own ground (Kd: the word over the light picture was not visible). */}
+          <Txt kind="h1">{PRO}</Txt>
           {own !== null ? <Have own={own} /> : null}
           <Card glass style={styles.gives}>
             {PRO_GIVES.map((give) => (
-              <View key={give.words} style={styles.give}>
+              <View key={give.words} accessible accessibilityLabel={give.words} style={styles.give}>
                 <Icon name={give.icon} size={20} colour="orange" />
-                <Txt kind="body" colour="text" style={styles.grow}>
-                  {give.words}
-                </Txt>
+                <View style={styles.grow}>
+                  <Txt kind="strong">{give.lead}</Txt>
+                  {give.rest === null ? null : <Txt kind="small">{give.rest}</Txt>}
+                </View>
               </View>
             ))}
           </Card>
@@ -379,7 +410,7 @@ function ResultBox({ result, busy, onDone, onCheckAgain, onClose }: { result: Re
     );
   }
   return (
-    <View style={styles.result}>
+    <View testID="pro-received" style={styles.result}>
       <Txt style={styles.centre}>{PRO_WORDS.receivedText}</Txt>
       <Button label={PRO_WORDS.checkAgain} wide busy={busy} onPress={onCheckAgain} />
       <Button label="Close" kind="quiet" onPress={onClose} />
@@ -388,10 +419,10 @@ function ResultBox({ result, busy, onDone, onCheckAgain, onClose }: { result: Re
 }
 
 const styles = StyleSheet.create({
-  body: { gap: 14 },
+  body: { gap: 12 },
   // Kd, at the drawing: "keep some gap for the feature list where users see what they get".
-  gives: { gap: 6, paddingVertical: 10 },
-  give: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 40 },
+  gives: { gap: 6, paddingVertical: 8 },
+  give: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 38 },
   grow: { flex: 1 },
   choices: { flexDirection: "row", gap: 10, marginTop: 6 },
   choice: {
