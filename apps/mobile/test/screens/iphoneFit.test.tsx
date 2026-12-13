@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { ReactElement } from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react-native";
 import { Keyboard, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { Button } from "../../src/look/Button";
@@ -7,9 +8,12 @@ import { CoverPage } from "../../src/look/CoverPage";
 import { DONE_SAYS, needsDoneBar } from "../../src/look/DoneBar";
 import { Field } from "../../src/look/Field";
 import { Page } from "../../src/look/Page";
-import { WholePictureTop } from "../../src/look/PictureTop";
-import { stripNow, stripShown, wordsShown } from "../../src/look/TopStrip";
+import { PictureTop, WholePictureTop } from "../../src/look/PictureTop";
+import { FadesAtTop, OnPicture, stripNow, stripShown, useStripBlackFoot, wordsShown } from "../../src/look/TopStrip";
 import { Txt } from "../../src/look/Txt";
+import { Hero as AchievementsHero } from "../../src/screens/achievements/parts";
+import { TABS as ACHIEVEMENT_TABS } from "../../src/screens/achievements/achievementsRules";
+import { FoodTop } from "../../src/screens/food/FoodTop";
 import { Hero as ProgressHero } from "../../src/screens/progress/parts";
 import { APPLE_HEALTH, healthStoreName } from "../../src/watch/healthName";
 
@@ -102,28 +106,95 @@ function sourceFiles(): string[] {
   return files;
 }
 
+/** What fades on a picture, by its name, and the groups whose lines fade each on its own. */
+const FADING = /^(picture|food|hero)-(above|corner|words|title|foot|tabs)$/;
+const GROUPS = new Set(["picture-words", "food-words", "hero-words"]);
+
+interface Drawn {
+  type: string;
+  props: Record<string, unknown>;
+  children: (Drawn | string)[] | null;
+}
+
+/** Each path from the page's frame (`frame`, its testID) down to a thing that fades on its picture. */
+function fadingPaths(root: unknown, frame: string): Drawn[][] {
+  const found: Drawn[][] = [];
+  const walk = (node: unknown, path: Drawn[], inFrame: boolean) => {
+    if (node === null || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      for (const one of node) walk(one, path, inFrame);
+      return;
+    }
+    const drawn = node as Drawn;
+    const id = drawn.props.testID;
+    const inside = inFrame || id === frame;
+    const here = inside ? [...path, drawn] : path;
+    if (inFrame && typeof id === "string" && FADING.test(id)) found.push(here);
+    for (const child of drawn.children ?? []) walk(child, here, inside);
+  };
+  walk(root, [], false);
+  return found;
+}
+
+/** A drawn node's own style, flattened; a node with no style flattens to nothing. */
+function styleOf(node: Drawn): ViewStyle {
+  return { ...StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>) };
+}
+
+function BlackFoot({ points }: { points: number }) {
+  useStripBlackFoot(points);
+  return <View style={{ height: 300 }} />;
+}
+
 // The class again: a screen that draws its own picture at its top, under the phone's clock, gets the strip once it
 // scrolls, unless the picture is a tab page's or a page opened over a tab (Page and CoverPage draw it), or the screen
 // draws its own bar once scrolled (the gym pages). A strip or its scroll taken out of one fails here (round one's weak
 // test 4).
 describe("every picture under the phone's clock", () => {
-  // Pictures at the top that never scroll (the camera's first screen is one picture and its buttons), and pictures drawn
-  // as a Page's or a CoverPage's own top by another file: Food's (`top` of Food.tsx's Page), Achievements' and Progress'
-  // (the `hero` of their CoverPages).
-  const STILL = ["CameraFirst.tsx", "FoodTop.tsx", join("achievements", "parts.tsx"), join("progress", "parts.tsx")];
-  it("is a Page's or a CoverPage's, has a bar of its own, or draws the strip with its scroll", () => {
+  // A picture at the top that never scrolls (the camera's first screen is one picture and its buttons).
+  const STILL = ["CameraFirst.tsx"];
+  // Pictures drawn by another file as a Page's or a CoverPage's own top, framed there by Page and CoverPage: Food's (`top`
+  // of Food.tsx's Page), Achievements' and Progress' (the `hero` of their CoverPages).
+  const FOR_A_PAGE = ["FoodTop.tsx", join("achievements", "parts.tsx"), join("progress", "parts.tsx")];
+  it("is a Page's or a CoverPage's, has a bar of its own, or draws the strip with its scroll round each of its pictures", () => {
     const bare: string[] = [];
     for (const file of sourceFiles()) {
       const whole = readFileSync(file, "utf8");
       if (!/<PictureTop\b|<WholePictureTop\b|<OwnTop\b|pictureTopHeight\(/.test(whole)) continue;
-      if (/look[\\/](PictureTop|Page|CoverPage)\.tsx$/.test(file) || STILL.some((name) => file.endsWith(name))) continue;
+      if (/look[\\/](PictureTop|Page|CoverPage)\.tsx$/.test(file) || [...STILL, ...FOR_A_PAGE].some((name) => file.endsWith(name))) continue;
       if (/<Page\b|<CoverPage\b/.test(whole) || /setScrolled\(/.test(whole)) continue;
       const strip = /const (\w+) = useTopStrip\(/.exec(whole)?.[1];
-      // And the picture framed, so the strip waits for its foot and its words fade (21j): unframed, the black came over
-      // the picture as soon as the page moved.
-      if (strip === undefined || !whole.includes(`{${strip}.strip}`) || !whole.includes(`onScroll={${strip}.onScroll}`) || !whole.includes(`<StripPicture strip={${strip}}`)) bare.push(file.slice(file.indexOf("src")));
+      // And each picture framed itself, so the strip waits for its foot and its words fade (21j): unframed, the black came
+      // over the picture as soon as the page moved. A frame round anything but the picture, or a second picture left
+      // unframed, fails (21j's round one, L3): the frame's first element is the picture, or, the meal photo's, the frame
+      // is the band its photo is drawn in.
+      const frames = strip === undefined ? [] : [...whole.matchAll(new RegExp(`<StripPicture strip=\\{${strip}\\}([^>]*)>\\s*(?:\\{/\\*[\\s\\S]*?\\*/\\}\\s*)?<(\\w+)`, "g"))];
+      const pictures = (whole.match(/<PictureTop\b|<WholePictureTop\b|<OwnTop\b/g) ?? []).length;
+      const framed = frames.filter((m) => /^(PictureTop|WholePictureTop|OwnTop)$/.test(m[2] ?? "")).length;
+      const band = frames.some((m) => /style=\{\[styles\.band\b/.test(m[1] ?? "")) && /<Image\b/.test(whole);
+      if (strip === undefined || !whole.includes(`{${strip}.strip}`) || !whole.includes(`onScroll={${strip}.onScroll}`) || frames.length === 0 || framed !== pictures || (pictures === 0 && !band)) {
+        bare.push(file.slice(file.indexOf("src")));
+      }
     }
     expect(bare).toEqual([]);
+  });
+
+  // 21j's round one, H1: the Food tab draws its picture itself, and its Scan food stayed whole and pressable under the
+  // clock. Every picture a file sizes by hand, on a page that scrolls under the strip, puts what lies on it in FadesAtTop,
+  // or draws it with PictureTop's own words.
+  it("what lies on a picture drawn by hand fades as it nears the clock", () => {
+    const plain: string[] = [];
+    for (const file of sourceFiles()) {
+      const whole = readFileSync(file, "utf8");
+      if (!/pictureTopHeight\(|wholePictureHeight\(|workoutPictureHeight\(|wholeTopFit\(/.test(whole)) continue;
+      if (/look[\\/]/.test(file) || STILL.some((name) => file.endsWith(name)) || /setScrolled\(/.test(whole)) continue;
+      if (!/<FadesAtTop\b/.test(whole) && !/<PictureTop\b|<WholePictureTop\b/.test(whole)) plain.push(file.slice(file.indexOf("src")));
+    }
+    expect(plain).toEqual([]);
+    for (const name of FOR_A_PAGE) {
+      const file = sourceFiles().find((one) => one.endsWith(name));
+      expect(file !== undefined && /<FadesAtTop\b/.test(readFileSync(file, "utf8"))).toBe(true);
+    }
   });
 });
 
@@ -177,6 +248,7 @@ describe("the worst thing: a button on a page's picture, nearly gone under the c
     // As on Kd's phone: the picture 300 tall, Start Training resting 40 above its foot.
     await fireEvent(screen.getByTestId("page-top"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 300 } } });
     await fireEvent(screen.getByTestId("picture-words"), "layout", { nativeEvent: { layout: { x: 16, y: 260, width: 358, height: 34 } } });
+    await fireEvent(screen.getByTestId("picture-foot"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 358, height: 34 } } });
     const scrollTo = async (y: number) => {
       await fireEvent.scroll(screen.getByTestId("page-boxes"), { nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width: 390, height: 3000 }, layoutMeasurement: { width: 390, height: 800 } } });
     };
@@ -360,11 +432,12 @@ describe("the strip behind the phone's clock", () => {
     );
     await layOut("cover-top", 300);
     await layOut("picture-words", 26, 270);
+    await layOut("picture-title", 26, 0);
     expect(stripStyle().height).toBe(CLOCK + 60);
     expect(within(screen.getByTestId("top-strip", { includeHiddenElements: true })).getByText("Settings", { includeHiddenElements: true })).toBeTruthy();
     const titleRow = () => StyleSheet.flatten(screen.getByTestId("top-strip-title", { includeHiddenElements: true }).props.style as StyleProp<ViewStyle>);
     const titleShown = () => titleRow().opacity;
-    const pictureTitle = () => StyleSheet.flatten(screen.getByTestId("picture-words").props.style as StyleProp<ViewStyle>).opacity;
+    const pictureTitle = () => StyleSheet.flatten(screen.getByTestId("picture-title").props.style as StyleProp<ViewStyle>).opacity;
     // The title on the ✕'s own row, level with it whatever the text's size, and in the middle as the page's own bar has
     // it where there is no picture (41b-ii's round one, L3 and L4).
     expect(titleRow()).toMatchObject({ top: CLOCK + 8, height: 44, justifyContent: "center", alignItems: "center", left: 64, right: 64 });
@@ -415,6 +488,170 @@ describe("the strip behind the phone's clock", () => {
     expect(opacity()).toBe(0);
     await fireEvent.press(screen.getByRole("tab", { name: "Calendar" }));
     expect(onTab).toHaveBeenCalledTimes(1);
+  });
+
+  const shown = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style as StyleProp<ViewStyle>).opacity;
+
+  // 21j's round one, H1: the Food tab's own picture. Its words go first; Scan food stays, and takes a press, until it
+  // nears the clock, and then takes none.
+  it("the Food tab: Scan food stays after the words above it have gone, and takes no press nearly at the clock", async () => {
+    const scan = jest.fn();
+    await render(
+      <Page top={<FoodTop eyebrow="Nutrition" title="Fuel Your Training" foot={<Button label="Scan food" onPress={scan} />} />}>
+        <Txt>Breakfast</Txt>
+      </Page>,
+    );
+    await layOut("page-top", 400);
+    await layOut("food-words", 130, 260);
+    await layOut("food-title", 70, 0);
+    await layOut("food-foot", 52, 78);
+    // The words gone at their top's reaching the clock's foot, 260 less 47; Scan food, at 338, whole.
+    await scrollTo("page-boxes", 260 - CLOCK);
+    expect(shown("food-title")).toBe(0);
+    expect(shown("food-foot")).toBe(1);
+    await fireEvent.press(screen.getByRole("button", { name: "Scan food" }));
+    expect(scan).toHaveBeenCalledTimes(1);
+    // 8 above the clock's foot: a third shown, and no press.
+    await scrollTo("page-boxes", 338 - CLOCK - 8);
+    expect(shown("food-foot")).toBe(0.3);
+    await fireEvent.press(screen.getByRole("button", { name: "Scan food" }));
+    expect(scan).toHaveBeenCalledTimes(1);
+    await scrollTo("page-boxes", 0);
+    await fireEvent.press(screen.getByRole("button", { name: "Scan food" }));
+    expect(scan).toHaveBeenCalledTimes(2);
+  });
+
+  // 21j's round one, L1: a picture's title and the button under it fade each as itself nears the clock.
+  it("a picture's title fades as it nears the clock while the button under it stays and takes a press", async () => {
+    const go = jest.fn();
+    await render(
+      <Page top={<PictureTop picture="exhero" tall={0.62} eyebrow="Exercise library" title="15 Exercises" foot={<Button label="Start" onPress={go} />} />}>
+        <Txt>Squat</Txt>
+      </Page>,
+    );
+    await layOut("page-top", 300);
+    await layOut("picture-words", 90, 200);
+    await layOut("picture-title", 46, 0);
+    await layOut("picture-foot", 34, 54);
+    await scrollTo("page-boxes", 200 - CLOCK);
+    expect(shown("picture-title")).toBe(0);
+    expect(shown("picture-foot")).toBe(1);
+    await fireEvent.press(screen.getByRole("button", { name: "Start" }));
+    expect(go).toHaveBeenCalledTimes(1);
+  });
+
+  // 21j's round one, L1: My Workout's foot is several lines, each fading as itself nears the clock, so Add your weight
+  // stays while the name above it goes.
+  it("a foot of several lines fades line by line", async () => {
+    const weigh = jest.fn();
+    await render(
+      <Page
+        top={
+          <PictureTop
+            picture="exhero"
+            tall={0.62}
+            eyebrow="My Workout"
+            footLines
+            foot={
+              <OnPicture testID="lines">
+                <FadesAtTop testID="line-name">
+                  <Txt>Leg day</Txt>
+                </FadesAtTop>
+                <FadesAtTop testID="line-weight">
+                  <Button label="Add your weight" onPress={weigh} />
+                </FadesAtTop>
+              </OnPicture>
+            }
+          />
+        }
+      >
+        <Txt>Squat</Txt>
+      </Page>,
+    );
+    await layOut("page-top", 300);
+    await layOut("picture-words", 110, 180);
+    await layOut("picture-title", 14, 0);
+    await layOut("lines", 88, 22);
+    await layOut("line-name", 40, 0);
+    await layOut("line-weight", 30, 58);
+    // The name, at 202, gone; Add your weight, at 260, whole.
+    await scrollTo("page-boxes", 202 - CLOCK);
+    expect(shown("line-name")).toBe(0);
+    expect(shown("line-weight")).toBe(1);
+    await fireEvent.press(screen.getByRole("button", { name: "Add your weight" }));
+    expect(weigh).toHaveBeenCalledTimes(1);
+    await scrollTo("page-boxes", 260 - CLOCK - 4);
+    expect(shown("line-weight")).toBe(0.2);
+    await fireEvent.press(screen.getByRole("button", { name: "Add your weight" }));
+    expect(weigh).toHaveBeenCalledTimes(1);
+  });
+
+  // 21j's round one, L2: a picture black over only its last few points (a workout's own, an exercise's) has the page's
+  // colour come over those alone, never over its own ground; however short, never at once.
+  it("a picture black over only its last 20 points: the page's colour comes over those 20, and over 12 at the least", async () => {
+    expect(stripNow(243, 300, CLOCK, CLOCK, 20).ground).toBe(0.5);
+    expect(stripNow(233, 300, CLOCK, CLOCK, 20).ground).toBe(0);
+    expect(stripNow(247, 300, CLOCK, CLOCK, 4).ground).toBe(0.5);
+    expect(stripNow(241, 300, CLOCK, CLOCK, 4).ground).toBe(0);
+    expect(stripNow(213, 300, CLOCK, CLOCK, 400).ground).toBe(0);
+    await render(
+      <Page top={<BlackFoot points={20} />}>
+        <Txt>Squat</Txt>
+      </Page>,
+    );
+    await layOut("page-top", 300);
+    await scrollTo("page-boxes", 233);
+    expect(opacity()).toBe(0);
+    await scrollTo("page-boxes", 243);
+    expect(opacity()).toBe(0.5);
+    await scrollTo("page-boxes", 253);
+    expect(opacity()).toBe(1);
+  });
+
+  // 21j's round one, T3: what fades is measured from its parent, which must sit at the picture's own top: a wrapper that
+  // moved it, or a gap inside its frame (the walk's Progress tabs), would have it fade at the wrong place while every test
+  // that hands it a number stayed green. Every fading thing of every picture: between it and its frame, or the group it
+  // lies in, nothing moves it down.
+  it("what fades on a picture is measured from the picture's own top: nothing between moves it", async () => {
+    const tops: [string, ReactElement][] = [
+      ["page-top", <Page top={<PictureTop picture="exhero" tall={0.62} above={<Txt>Hello</Txt>} eyebrow="Library" title="15 Exercises" foot={<Button label="Start" onPress={() => undefined} />} />}><Txt>a</Txt></Page>],
+      ["page-top", <Page top={<WholePictureTop picture="greenrunner" fade="light" above={<Txt>Good evening</Txt>} foot={<Button label="Start Training" onPress={() => undefined} />} />}><Txt>a</Txt></Page>],
+      ["page-top", <Page top={<FoodTop eyebrow="Nutrition" title="Fuel Your Training" foot={<Button label="Scan food" onPress={() => undefined} />} />}><Txt>a</Txt></Page>],
+      ["cover-top", <CoverPage open title="Progress" onClose={() => undefined} hero={<ProgressHero tab="overview" onTab={() => undefined} />}><Txt>a</Txt></CoverPage>],
+      ["cover-top", <CoverPage open title="Achievements" onClose={() => undefined} hero={<AchievementsHero xp={null} badges={null} tabs={ACHIEVEMENT_TABS} tab="badges" onTab={() => undefined} />}><Txt>a</Txt></CoverPage>],
+      ["cover-top", <CoverPage open title="Settings" onClose={() => undefined} picture="exhero"><Txt>a</Txt></CoverPage>],
+    ];
+    const moved: string[] = [];
+    let seen = 0;
+    for (const [frame, page] of tops) {
+      await render(page);
+      const root = screen.toJSON();
+      for (const path of fadingPaths(root, frame)) {
+        seen += 1;
+        const name = String(path[path.length - 1]?.props.testID);
+        // From the fading thing up to its group or its frame: each one between is its parent's first child, nothing above
+        // it, and none of them, the frame or group included, has a gap at its top.
+        for (let i = path.length - 2; i >= 0; i -= 1) {
+          const node = path[i];
+          if (node === undefined) break;
+          const label = typeof node.props.testID === "string" ? node.props.testID : node.type;
+          const style = styleOf(node);
+          const gap = [style.paddingTop, style.padding, style.paddingVertical].some((v) => v !== undefined && v !== 0);
+          if (gap) moved.push(`${name}: a gap at the top of ${label}`);
+          if (node.props.testID === frame || GROUPS.has(label)) break;
+          const shift = [style.marginTop, style.margin, style.marginVertical].some((v) => v !== undefined && v !== 0) || (style.top !== undefined && style.top !== 0);
+          const parent = path[i - 1];
+          const first = Array.isArray(parent?.children) && parent.children.find((c) => typeof c === "object") === node;
+          if (shift || !first) moved.push(`${name}: moved by ${label}`);
+        }
+      }
+      await screen.unmount();
+    }
+    expect(moved).toEqual([]);
+    // Every one of them looked at: the picture's greeting, words, title and foot (4); the whole picture's greeting, words
+    // and foot (3); the Food tab's, Progress' and Achievements' words, title and foot or tabs (3 each); a ✕ page's words
+    // and title (2).
+    expect(seen).toBe(18);
   });
 
   // The Library's bar, once it holds at the page's top, lies over the strip, so the strip never covers its search (41b-ii's

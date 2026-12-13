@@ -14,11 +14,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { clockShade, colours, sizes } from "./colours";
 import { Txt } from "./Txt";
 
-/** How far, in points, the page's colour comes over a picture's foot before the foot reaches the strip's: every page
- *  picture is near the page's black over its last 40 (`pictureFadeLight`'s darkest seventh, `pictureFadeUnderWords`'
- *  fifth), so it comes over what is already nearly black. A bar's title takes the second half, once the picture's own title
- *  has gone. */
+/** How far, in points, the page's colour comes over a picture's foot before the foot reaches the strip's: a page picture
+ *  darkens toward the page's black over its foot (`pictureFadeUnderWords` from its last fifth, `pictureFadeLight` from its
+ *  last seventh), so it comes over what is already dark. A picture whose own black is shorter says so
+ *  ({@link useStripBlackFoot}), and it comes over that alone. A bar's title takes the second half, once the picture's own
+ *  title has gone. */
 export const STRIP_COMES = 40;
+/** The least it comes over, however short a picture's own black: never at once. */
+const STRIP_COMES_LEAST = 12;
 /** How far, at most, a picture's words and buttons take to fade as they near the clock; those that rest nearer the clock
  *  than this fade over what is left. */
 export const WORDS_FADE = 24;
@@ -41,12 +44,14 @@ export function stripShown(y: number, foot: number, height: number, over = heigh
 }
 
 /** What the strip shows at a scroll `y`, for a page whose picture reaches `foot` down it (0: no picture), under a strip
- *  `height` tall whose first `clock` is the phone's own clock and battery. `ground`: the page's colour; `title`: a bar's
- *  title; `shade`: the soft shade behind the clock while the picture is under it. */
-export function stripNow(y: number, foot: number, height: number, clock: number): { ground: number; title: number; shade: number } {
+ *  `height` tall whose first `clock` is the phone's own clock and battery; the page's colour comes over the picture's last
+ *  `over` points. `ground`: the page's colour; `title`: a bar's title; `shade`: the soft shade behind the clock while the
+ *  picture is under it. */
+export function stripNow(y: number, foot: number, height: number, clock: number, over = STRIP_COMES): { ground: number; title: number; shade: number } {
   if (foot <= 0) return { ground: stripShown(y, 0, height), title: stripShown(y, 0, height), shade: 0 };
-  const ground = stripShown(y, foot, height, STRIP_COMES);
-  const title = stripShown(y, foot, height, STRIP_COMES / 2);
+  const comes = Math.max(STRIP_COMES_LEAST, Math.min(STRIP_COMES, over));
+  const ground = stripShown(y, foot, height, comes);
+  const title = stripShown(y, foot, height, comes / 2);
   const shade = clock <= 0 || !Number.isFinite(y) ? 0 : tenths(Math.min(1, y / clock) * (1 - ground));
   return { ground, title, shade };
 }
@@ -78,6 +83,8 @@ interface StripScroll {
   listen: (heard: () => void) => () => void;
   /** Tells every listener again: something on the picture has moved. */
   again: () => void;
+  /** How many points of the picture's foot its own fade has made the page's black. */
+  blackFoot: (points: number) => void;
 }
 
 const Scroll = createContext<StripScroll | null>(null);
@@ -118,7 +125,7 @@ export interface StripBar {
  *  is drawn again as the page scrolls. */
 export function useTopStrip(bar?: StripBar): TopStrip {
   const insets = useSafeAreaInsets();
-  const at = useRef({ y: 0, foot: 0, top: 0 });
+  const at = useRef({ y: 0, foot: 0, top: 0, black: STRIP_COMES });
   const heard = useRef(new Set<() => void>());
   const clock = Math.max(0, insets.top);
   // Where there is no clock bar and no button held, there is nothing to cover.
@@ -160,10 +167,14 @@ export function useTopStrip(bar?: StripBar): TopStrip {
         };
       },
       again: tellAll,
+      blackFoot: (points) => {
+        at.current.black = points;
+        tellAll();
+      },
     }),
     [clock, height, tellAll],
   );
-  const shown = useCallback(() => stripNow(at.current.y, at.current.foot, height, clock), [height, clock]);
+  const shown = useCallback(() => stripNow(at.current.y, at.current.foot, height, clock, at.current.black), [height, clock]);
   // The bar's title row, held as plain values so a page drawn again with the same bar keeps the same strip.
   const rowTop = bar === undefined ? 0 : clock + bar.above;
   const title = bar?.title;
@@ -187,6 +198,15 @@ export function StripPicture({ strip, style, testID, children }: { strip: TopStr
       </View>
     </Scroll.Provider>
   );
+}
+
+/** Said by a page's own picture whose fade makes only its last `points` the page's black (a workout's own picture, an
+ *  exercise's): the page's colour comes over those alone, never over the picture's own ground (21j's round one, L2). */
+export function useStripBlackFoot(points: number) {
+  const scroll = useContext(Scroll);
+  useEffect(() => {
+    scroll?.blackFoot(points);
+  }, [scroll, points]);
 }
 
 /** A group laid out on a page's own picture, its lines each fading on its own as it nears the clock: a hero's title first,

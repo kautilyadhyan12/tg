@@ -4,14 +4,14 @@ import { Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } f
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
 import { Button } from "../../look/Button";
-import { colours, raisedOrangeGradient, shadows, sizes, workoutPictureFade, type ColourName } from "../../look/colours";
+import { colours, raisedOrangeGradient, shadows, sizes, workoutPictureBlackFoot, workoutPictureFade, type ColourName } from "../../look/colours";
 import { Icon } from "../../look/Icon";
 import { useReducedMotion } from "../../look/Motion";
 import { PictureTop } from "../../look/PictureTop";
 import { PictureGround } from "../../look/PictureGround";
 import { workoutPictureHeight } from "../../look/sizing";
 import { Sheet } from "../../look/Sheet";
-import { FadesAtTop, STRIP_THROTTLE, StripPicture, useTopStrip } from "../../look/TopStrip";
+import { FadesAtTop, STRIP_THROTTLE, StripPicture, useStripBlackFoot, useTopStrip } from "../../look/TopStrip";
 import { fonts, Txt } from "../../look/Txt";
 import { exercisePicture } from "../../library/pictures";
 import { weightParts, type Units } from "../../library/records";
@@ -446,9 +446,12 @@ function OwnTop({ id, uri, picture, clip, playing, above }: { id: string; uri: s
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
   const height = workoutPictureHeight(screen.width, screen.height, picture);
+  const room = insets.top + 12 + TOP + 10;
+  // Its fade is black only over its last twentieth: scrolled, the page's colour comes over that alone (21j).
+  useStripBlackFoot(Math.round((room + height + OWN_FOOT) * workoutPictureBlackFoot));
   return (
     // The picture's own colour, read from the picture: the one colour a screen takes from data.
-    <View style={[styles.ownBand, { backgroundColor: picture.ground, paddingTop: insets.top + 12 + TOP + 10 }]}>
+    <View style={[styles.ownBand, { backgroundColor: picture.ground, paddingTop: room }]}>
       <View style={{ height }}>
         <PictureGround shape={picture} ground={picture.ground} wall={picture.wall} floor={picture.floor} below={OWN_FOOT} testID={`workout-ground-${id}`} />
         {uri === null ? null : <Image testID={`workout-picture-${id}`} source={{ uri }} resizeMode="contain" style={styles.ownFill} accessible={false} />}

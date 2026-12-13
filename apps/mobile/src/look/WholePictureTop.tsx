@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { Image, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { sizes, wholePictureFade } from "./colours";
+import { sizes, wholePictureBlackFoot, wholePictureFade } from "./colours";
 import { PictureGround, type Floor, type Wall } from "./PictureGround";
 import { wholePictureHeight } from "./sizing";
-import { FadesAtTop } from "./TopStrip";
+import { FadesAtTop, useStripBlackFoot } from "./TopStrip";
 
 /** The band's own foot under the picture, which the picture's floor runs on over (and a clip's, `ClipOver`'s `below`). */
 export const WHOLE_PICTURE_FOOT = 16;
@@ -45,6 +45,8 @@ export function WholePictureTop({
   // The phone's clock, then the row of the close button.
   const top = insets.top + 8 + sizes.press + 8;
   const shown = wholePictureHeight(screen.width, screen.height, { width, height }, top);
+  // Its fade is black only over its last few points: scrolled, the page's colour comes over those alone (21j).
+  useStripBlackFoot(Math.round((top + shown + WHOLE_PICTURE_FOOT) * wholePictureBlackFoot));
   return (
     // The picture's own colour, read from the picture: the one colour a screen takes from data.
     <View style={[styles.band, { backgroundColor: ground, paddingTop: top }]}>
