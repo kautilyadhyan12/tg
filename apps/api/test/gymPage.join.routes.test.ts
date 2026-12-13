@@ -292,8 +292,8 @@ d("Join on a business's own page (real Postgres)", () => {
       expect(saved.memberships.filter((m) => m.shown).map((m) => m.name)).toEqual(["10-class pack", "7-day trial", "Gold Monthly"]);
       const shown = publicGymPageResponseSchema.parse(JSON.parse((await get(publicUrl(gym.org.slug))).body)).page.memberships;
       expect(shown).toEqual([
-        { typeId: pack, name: "10-class pack", description: null, ask: "join", free: false, price: "£90.00 for 10 classes", amount: "£90.00", per: "for 10 classes", details: ["Any class", "Use within 60 days"] },
-        { typeId: trial, name: "7-day trial", description: null, ask: "trial", free: true, price: "Free", amount: "Free", per: "", details: ["Unlimited classes", "Lasts 7 days"] },
+        { typeId: pack, name: "10-class pack", description: null, ask: "join", free: false, price: "£90.00 for 10 classes", amount: "£90.00", per: "for 10 classes", details: ["Any class", "Use within 60 days"], online: false },
+        { typeId: trial, name: "7-day trial", description: null, ask: "trial", free: true, price: "Free", amount: "Free", per: "", details: ["Unlimited classes", "Lasts 7 days"], online: false },
         {
           typeId: gold,
           name: "Gold Monthly",
@@ -304,6 +304,8 @@ d("Join on a business's own page (real Postgres)", () => {
           amount: "£45.00",
           per: "every month",
           details: ["Unlimited classes", "£20.00 joining fee", "Renews every month until you cancel"],
+          // No Square account here: Join offers no Pay online (Q7).
+          online: false,
         },
       ]);
       // The price list says which lines the page shows: one answer on both pages.

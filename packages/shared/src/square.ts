@@ -286,6 +286,9 @@ export const squarePaymentSchema = z.object({
       applied_card_surcharge_details: z.object({ card_surcharge_money: squareMoneySchema.nullish() }).nullish(),
     })
     .nullish(),
+  /** A payment from a wallet (`source_type` WALLET): its `brand` is `CASH_APP` for Cash App Pay ("DigitalWalletDetails",
+   *  Square's API definition, read 2026-12-12; Q7). Any other brand is read and kept as not Cash App. */
+  wallet_details: z.object({ brand: z.string().max(50).nullish() }).nullish(),
   /** When Square made it. */
   created_at: squareTimeSchema.nullish(),
   /** The order Square made with it: Square's own app makes one with each payment ("Retrieve

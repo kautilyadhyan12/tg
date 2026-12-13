@@ -920,6 +920,41 @@ describe('the parts of the website that are not sections', () => {
     expect(within(join).getByText('This is a preview, so nothing was sent.')).toBeTruthy();
     expect(api.setGymPage).not.toHaveBeenCalled();
   });
+
+  it('a line visitors can pay for online (Q7): its tick says so, the note says how each is joined, and the preview has the same Pay online box, sending nothing', async () => {
+    const GOLD = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+    const DESK = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [line(GOLD, 'Gold Monthly', { online: true }), line(DESK, 'Desk Pack', { online: false })] } } });
+    drawPage();
+    const part = await open('memberships');
+    expect(part.textContent).toContain('Where it says Visitors can pay online, they pay online and join at once. For the rest, they are added to your leads and pay when they visit.');
+    expect(part.textContent).toContain('£45.00 every month · Visitors can pay online');
+    expect(part.textContent).not.toContain('They pay when they visit.');
+    const page = await screen.findByTestId('page-frame');
+    const gold = within(page).getAllByTestId('page-membership').find((li) => within(li).queryByRole('heading', { name: 'Gold Monthly' }) !== null);
+    fireEvent.click(within(gold).getByRole('button', { name: 'Join' }));
+    const box = within(gold).getByTestId('join-box');
+    expect(box.textContent).toContain('Join Canal Street Gym online and pay now.');
+    fireEvent.change(within(box).getByLabelText('Name'), { target: { value: 'Asha Rao' } });
+    fireEvent.change(within(box).getByLabelText('Email *'), { target: { value: 'asha@gmail.com' } });
+    fireEvent.click(within(box).getByRole('button', { name: 'Email me a code' }));
+    expect(within(box).getByRole('status').textContent).toBe('Under 18? Join at the front desk with a parent or guardian.');
+    fireEvent.click(within(box).getByLabelText(/I'm 18 or older/));
+    fireEvent.click(within(box).getByRole('button', { name: 'Email me a code' }));
+    expect(within(box).getByRole('status').textContent).toBe('This is a preview, so nothing was sent.');
+    fireEvent.click(within(box).getByRole('button', { name: 'Or send your details and pay when you visit Canal Street Gym' }));
+    expect(within(box).queryByTestId('pay-online')).toBeNull();
+  });
+
+  it('no line paid online: the note says they pay when they visit, and that lines sold in the app can be paid online', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [line('dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'Gold Monthly')] } } });
+    drawPage();
+    const part = await open('memberships');
+    expect(part.textContent).toContain(
+      'People who press it are added to your leads. They pay when they visit. Memberships you sell in the app can be paid for online here while Square takes your payments.',
+    );
+    expect(part.textContent).not.toContain('Visitors can pay online');
+  });
 });
 
 describe('sections of the business’s own (Q10)', () => {

@@ -126,7 +126,7 @@ export const signInCodes = pgTable(
     familyId: uuid("family_id"),
   },
   (t) => [
-    check("sign_in_codes_purpose_check", sql`${t.purpose} IN ('sign_in','delete_account','delete_account_web','change_email','confirm')`),
+    check("sign_in_codes_purpose_check", sql`${t.purpose} IN ('sign_in','delete_account','delete_account_web','change_email','confirm','website_join')`),
     check("sign_in_codes_user_check", sql`(${t.purpose} IN ('change_email','delete_account','confirm')) = (${t.userId} IS NOT NULL)`),
     check("sign_in_codes_family_check", sql`${t.familyId} IS NULL OR (${t.purpose} = 'confirm' AND ${t.usedAt} IS NOT NULL)`),
     index("sign_in_codes_confirmed_idx").on(t.userId, t.usedAt).where(sql`${t.familyId} IS NOT NULL`),

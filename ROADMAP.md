@@ -577,7 +577,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - Q4. [ ] **The card with its QR, and where people came from** (Q5 joined 2026-12-11, `rulings/2026-12-11-web-jobs-joined.md`): the card in four shapes (poster, counter card, square, story); and the page's visits and joins of the last 30 days, by poster, counter card, post, story or link, nothing about a person kept. After Q2 and Q3; its QR prints the pages' own address, `kwazo.fyi/…`, final once Q6 serves it (Kd, 2026-12-12, `rulings/2026-12-12-q6-plan.md`), since a printed QR is for good. Ordinary; Opus xhigh.
    - Q5. Joined into Q4 on 2026-12-11 (`rulings/2026-12-11-web-jobs-joined.md`). Nothing dropped.
    - Q6. [x] **The link looks right when shared, Google can read it, and the website is light and safe** · merged 2026-12-12 · PR #807
-   - Q7. [ ] **Pay online when joining, and bank transfer switched off on Square's payment page** (M11 joined 2026-12-11, `rulings/2026-12-11-web-jobs-joined.md`). First M11's part (found 2026-12-08; Kd the same day; spec Part 3 §16.11): Square offers a bank transfer by default in the United States, it takes up to three business days, and the app waits 15 minutes, so a member could read "Not paid" with the money on its way; switched off on every payment page, tried in Square's test area first. Then pay online on Square's own page (cards, Apple Pay, Google Pay, and Cash App Pay in the United States), the email proved by a code first; a member only once Square says paid. After Q1. Risky; Opus xhigh; then the two extra passes over Q1 and Q7 before any real person pays.
+   - Q7. [x] **Pay online when joining, and bank transfer switched off on Square's payment page** (with M11) · merged 2026-12-13 · PR #812
    - Q8. [ ] **UPI in India** through Razorpay's page. After Q7 and 18f. Risky; Opus xhigh.
    - Q9-a. [x] **How people reach the business** · merged 2026-12-10 · PR #787
    - Q9-b. [x] **The business's own words on its website** · merged 2026-12-11 · PR #790
@@ -955,7 +955,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 41b-ii. [x] **What the iPhone pictures show, put right** — merged 2026-12-10 (PR #785).
       - 41b-iii. [ ] **The opened iPhone Duo filled** (Kd, 2026-12-10, `rulings/2026-12-10-41b-ii.md`): built with Xcode 27.1 and Apple's new start-up (`ios.enableSceneSupport`), which Apple requires from April 2027; sign-in, links and notifications checked again; the Duo's walk green. After 41h, before April 2027. Ordinary.
     - 41c. [x] **The run's voice, motion and steps on iPhone** — merged 2026-12-11 (PR #789).
-    - 41d. [ ] **A run goes on with the screen locked on iPhone**, outdoors and indoors (`run-service`; `run-battery` has no iPhone twin). An iPhone keeps no app awake by a service: the plan says how, and asks Kd first if only the "Always" location does it. Ordinary; proved at the sitting.
+    - 41d. [x] **A run goes on with the screen locked on iPhone** — merged 2026-12-13 (PR #795).
     - 41e. [ ] **The heart strap on iPhone** (`heart-rate`), kept through a locked screen. Ordinary.
     - 41f. [ ] **Apple Health** (`health-connect`'s twin): what item 40 brings from a watch by then, read from Apple Health; the privacy policy names it. Risky.
     - 41g. [ ] **The camera on iPhone** (`pose-camera`): the same model file, the selfie camera, the same body points handed to the same counting. Ordinary. Exercise folder 1 owns the Android piece: which folder builds 41g and 41h is Kd's word when they are reached.
