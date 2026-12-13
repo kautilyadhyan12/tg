@@ -40,7 +40,7 @@ describe("the iPhone's sentences", () => {
   });
 
   it("are in every build's settings, the store's too", () => {
-    const plist = { ...IPHONE_ASKS, LSApplicationQueriesSchemes: ["instagram-stories"], UIBackgroundModes: ["audio", "location"] };
+    const plist = { ...IPHONE_ASKS, LSApplicationQueriesSchemes: ["instagram-stories"], UIBackgroundModes: ["audio", "bluetooth-central", "location"] };
     expect(copy.ios?.infoPlist).toEqual(plist);
     expect(store.ios?.infoPlist).toEqual(plist);
   });
@@ -169,20 +169,21 @@ describe.runIf(built !== undefined)("the app the iPhone check built", () => {
 
   // The worst thing first (41d's plan): a runner locks their iPhone and the run stops measuring without a word. Without
   // "location" the location package refuses a run's start outright, and the run never begins on an iPhone; without "audio"
-  // the run's voice is not heard with the screen locked. "fetch" is the task package's own, added by itself and in the app
-  // before 41d (master's run 48742992138); the app asks for no background fetch. Nothing else.
-  it("goes on with the screen locked for a run's location and its voice, and for nothing else", () => {
+  // the run's voice is not heard with the screen locked; without "bluetooth-central" (41e) the heart rate monitor's
+  // readings stop. "fetch" is the task package's own, added by itself and in the app before 41d (master's run 48742992138);
+  // the app asks for no background fetch. Nothing else.
+  it("goes on with the screen locked for a run's location, its voice and its heart rate, and for nothing else", () => {
     const plist = JSON.parse(readFileSync(built ?? "", "utf8")) as Record<string, unknown>;
     const modes = plist["UIBackgroundModes"];
-    expect(Array.isArray(modes) ? [...(modes as string[])].sort() : modes).toEqual(["audio", "fetch", "location"]);
+    expect(Array.isArray(modes) ? [...(modes as string[])].sort() : modes).toEqual(["audio", "bluetooth-central", "fetch", "location"]);
   });
 });
 
-describe("a run with an iPhone's screen locked (41d)", () => {
-  it("goes on for the run's location and its voice alone, in every build", () => {
-    expect([...IPHONE_BACKGROUND]).toEqual(["audio", "location"]);
-    expect(copy.ios?.infoPlist?.["UIBackgroundModes"]).toEqual(["audio", "location"]);
-    expect(store.ios?.infoPlist?.["UIBackgroundModes"]).toEqual(["audio", "location"]);
+describe("a run with an iPhone's screen locked (41d, 41e)", () => {
+  it("goes on for the run's location, its voice and its heart rate monitor alone, in every build", () => {
+    expect([...IPHONE_BACKGROUND]).toEqual(["audio", "bluetooth-central", "location"]);
+    expect(copy.ios?.infoPlist?.["UIBackgroundModes"]).toEqual(["audio", "bluetooth-central", "location"]);
+    expect(store.ios?.infoPlist?.["UIBackgroundModes"]).toEqual(["audio", "bluetooth-central", "location"]);
   });
 
   it("never asks for the location all the time: no screen asks for it, and Android's setup does not add it", () => {

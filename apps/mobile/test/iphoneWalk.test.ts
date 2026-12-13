@@ -284,8 +284,9 @@ describe("what the walk keeps and talks to", () => {
     expect(code(workflow).match(/github\.event\.head_commit\.message/g)).toHaveLength(2);
     expect(code(workflow).split("\n").filter((line) => line.includes("head_commit") && /^\s*(run:|- run:)/.test(line))).toEqual([]);
     expect(code(workflow)).toContain("CHECKS: ${{ github.event_name != 'workflow_dispatch' || inputs.what == 'everything' }}");
-    // Seven: 41c's motion and voice checks (test/iphoneRunPieces.test.ts) beside the five before them.
-    expect(code(workflow).match(/^ {8}if: env\.CHECKS == 'true'$/gm)).toHaveLength(7);
+    // Eight: 41e's heart strap check (test/iphoneHeartPieces.test.ts), and 41c's motion and voice checks
+    // (test/iphoneRunPieces.test.ts), beside the five before them.
+    expect(code(workflow).match(/^ {8}if: env\.CHECKS == 'true'$/gm)).toHaveLength(8);
   });
 
   // Round one's H1: an iPhone job's merge walks nothing, so it must never stop another merge's walk still going on master;

@@ -90,6 +90,10 @@ export type HeartFound = z.infer<typeof heartFoundSchema>;
 /** The phone's list of paired devices' addresses (the Android code's `bonded`). */
 export const phoneBondedSchema = z.array(z.string().min(1).max(64)).max(1000);
 
+/** An iPhone's answer to its own Bluetooth box (41e, the iPhone code's `ask`): "granted"; "blocked" where only Settings can
+ *  allow it now. Anything else, or no answer, is not allowed. */
+export const bluetoothAskSchema = z.enum(["granted", "denied", "blocked"]).catch("denied");
+
 /** A paired-or-not change Android tells the app of (the Android code's "bond"), for any device. */
 export const heartBondSchema = z.object({ device: z.string().min(1).max(64), state: z.enum(["bonded", "bonding", "none"]) });
 
