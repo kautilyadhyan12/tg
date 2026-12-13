@@ -76,6 +76,8 @@ interface StripScroll {
   top: () => number;
   /** Tells `heard` each scroll and each measure; gives back how to stop. */
   listen: (heard: () => void) => () => void;
+  /** Tells every listener again: something on the picture has moved. */
+  again: () => void;
 }
 
 const Scroll = createContext<StripScroll | null>(null);
@@ -157,8 +159,9 @@ export function useTopStrip(bar?: StripBar): TopStrip {
           heard.current.delete(one);
         };
       },
+      again: tellAll,
     }),
-    [clock, height],
+    [clock, height, tellAll],
   );
   const shown = useCallback(() => stripNow(at.current.y, at.current.foot, height, clock), [height, clock]);
   // The bar's title row, held as plain values so a page drawn again with the same bar keeps the same strip.
@@ -180,6 +183,29 @@ export function StripPicture({ strip, style, testID, children }: { strip: TopStr
   return (
     <Scroll.Provider value={strip.scroll}>
       <View testID={testID} style={style} onLayout={strip.measure}>
+        {children}
+      </View>
+    </Scroll.Provider>
+  );
+}
+
+/** A group laid out on a page's own picture, its lines each fading on its own as it nears the clock: a hero's title first,
+ *  its tabs, lower, only when they reach it. Each {@link FadesAtTop} inside is measured from the picture's top through it. */
+export function OnPicture({ style, testID, children }: { style?: StyleProp<ViewStyle>; testID?: string; children: ReactNode }) {
+  const scroll = useContext(Scroll);
+  const at = useRef(0);
+  const inside = useMemo<StripScroll | null>(() => (scroll === null ? null : { ...scroll, top: () => scroll.top() + at.current }), [scroll]);
+  return (
+    <Scroll.Provider value={inside}>
+      <View
+        testID={testID}
+        style={style}
+        pointerEvents="box-none"
+        onLayout={(e) => {
+          at.current = e.nativeEvent.layout.y;
+          scroll?.again();
+        }}
+      >
         {children}
       </View>
     </Scroll.Provider>

@@ -8,7 +8,7 @@ import { useLoop } from "../../look/Motion";
 import { pictures, type PictureName } from "../../look/pictures";
 import { pictureTopHeight } from "../../look/sizing";
 import { fonts, Txt } from "../../look/Txt";
-import { FadesAtTop } from "../../look/TopStrip";
+import { FadesAtTop, OnPicture } from "../../look/TopStrip";
 import { SoftBar } from "../../look/Waiting";
 import type { Read } from "../dashboard/useRead";
 
@@ -57,31 +57,35 @@ export function Hero({ tab, onTab }: { tab: TabKey; onTab: (t: TabKey) => void }
         </Animated.View>
       </View>
       <View style={[StyleSheet.absoluteFill, styles.fade]} />
-      {/* Scrolled, the hero's words and tabs fade as they near the bar (21j). */}
-      <FadesAtTop testID="hero-words" style={styles.words}>
-        <Txt kind="hero">Progress</Txt>
-        <Txt kind="small" colour="textSoft">
-          Track your fitness journey over time
-        </Txt>
-        <View style={styles.tabs} accessibilityRole="tablist">
-          {TABS.map((t) => (
-            <Pressable
-              key={t.key}
-              accessibilityRole="tab"
-              accessibilityLabel={t.label}
-              accessibilityState={{ selected: tab === t.key }}
-              onPress={() => {
-                onTab(t.key);
-              }}
-              style={[styles.tab, tab === t.key ? styles.tabOn : null]}
-            >
-              <Txt kind="small" colour={tab === t.key ? "onOrange" : "textSoft"} numberOfLines={1} fit style={styles.tabWords}>
-                {t.label}
-              </Txt>
-            </Pressable>
-          ))}
-        </View>
-      </FadesAtTop>
+      {/* Scrolled, the hero's words, then its tabs, fade as each nears the bar (21j). */}
+      <OnPicture testID="hero-words" style={styles.words}>
+        <FadesAtTop testID="hero-title" style={styles.titleLines}>
+          <Txt kind="hero">Progress</Txt>
+          <Txt kind="small" colour="textSoft">
+            Track your fitness journey over time
+          </Txt>
+        </FadesAtTop>
+        <FadesAtTop testID="hero-tabs" style={styles.tabsAt}>
+          <View style={styles.tabs} accessibilityRole="tablist">
+            {TABS.map((t) => (
+              <Pressable
+                key={t.key}
+                accessibilityRole="tab"
+                accessibilityLabel={t.label}
+                accessibilityState={{ selected: tab === t.key }}
+                onPress={() => {
+                  onTab(t.key);
+                }}
+                style={[styles.tab, tab === t.key ? styles.tabOn : null]}
+              >
+                <Txt kind="small" colour={tab === t.key ? "onOrange" : "textSoft"} numberOfLines={1} fit style={styles.tabWords}>
+                  {t.label}
+                </Txt>
+              </Pressable>
+            ))}
+          </View>
+        </FadesAtTop>
+      </OnPicture>
     </View>
   );
 }
@@ -335,9 +339,11 @@ const styles = StyleSheet.create({
   photo: { position: "absolute", left: 0, right: 0, width: "100%" },
   fade: { experimental_backgroundImage: pictureFadeUnderWords },
   words: { position: "absolute", left: sizes.edge, right: sizes.edge, bottom: 14, gap: 4 },
+  titleLines: { gap: 4 },
+  // The row's gap under the title is its fading frame's, so the frame's top is the row's own (21j).
+  tabsAt: { marginTop: 14 },
   tabs: {
     flexDirection: "row",
-    marginTop: 14,
     padding: 4,
     borderRadius: sizes.round,
     backgroundColor: colours.overPicture,

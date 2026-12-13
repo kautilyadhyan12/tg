@@ -10,6 +10,7 @@ import { Page } from "../../src/look/Page";
 import { WholePictureTop } from "../../src/look/PictureTop";
 import { stripNow, stripShown, wordsShown } from "../../src/look/TopStrip";
 import { Txt } from "../../src/look/Txt";
+import { Hero as ProgressHero } from "../../src/screens/progress/parts";
 import { APPLE_HEALTH, healthStoreName } from "../../src/watch/healthName";
 
 // What the iPhone's pictures showed, put right (ROADMAP Stage 5 item 41b-ii): a page scrolled under the phone's clock, an
@@ -384,6 +385,36 @@ describe("the strip behind the phone's clock", () => {
     expect(titleShown()).toBe(1);
     await fireEvent.press(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  // The walk's Progress: its title, the line under it and its tabs faded as one, so the tabs went while far below the bar.
+  // Each line of a hero fades as itself nears the bar: the tabs stay, and take a press, after the title has gone.
+  it("a hero's tabs stay, and take a press, after its title has faded; they go only as they near the bar", async () => {
+    const onTab = jest.fn();
+    await render(
+      <CoverPage open title="Progress" onClose={() => undefined} hero={<ProgressHero tab="overview" onTab={onTab} />}>
+        <Txt>Predictions</Txt>
+      </CoverPage>,
+    );
+    await layOut("cover-top", 400);
+    // The words 140 above the hero's foot: the title's 70, its gap of 14, the tabs' 50.
+    await layOut("hero-words", 136, 260);
+    await layOut("hero-title", 70, 0);
+    await layOut("hero-tabs", 50, 84);
+    const shown = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style as StyleProp<ViewStyle>).opacity;
+    // The title gone at the bar's foot, 260 less 107; the tabs, at 344, still whole.
+    await scrollTo("cover-body", 153);
+    expect(shown("hero-title")).toBe(0);
+    expect(shown("hero-tabs")).toBe(1);
+    expect(opacity()).toBe(0);
+    await fireEvent.press(screen.getByRole("tab", { name: "Trends" }));
+    expect(onTab).toHaveBeenCalledWith("trends");
+    // Nearly at the bar, faded and no press; the black still waiting for the hero's foot.
+    await scrollTo("cover-body", 230);
+    expect(shown("hero-tabs")).toBe(0.3);
+    expect(opacity()).toBe(0);
+    await fireEvent.press(screen.getByRole("tab", { name: "Calendar" }));
+    expect(onTab).toHaveBeenCalledTimes(1);
   });
 
   // The Library's bar, once it holds at the page's top, lies over the strip, so the strip never covers its search (41b-ii's
