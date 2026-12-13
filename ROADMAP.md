@@ -805,6 +805,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 21i. **Extra photo scans for a member of an Indian business** (Kd, 2026-12-09, `rulings/2026-12-09-business-prices-plan.md`; the plan in `handoff/2026-12-09-business-prices-plan.md`): 100 scans for ₹49, paid once through the store. After 21e-i, 21e-ii and Stage 3's 4b; its two extra passes ride 21e-v if that has not run.
       - 21i-i. [ ] **A pack bought on Google Play reaches the server**: 100 scans added once; used after the day's own 3, kept until used, never more than 15 a day; a refund takes the unused ones back. Server only. Risky.
       - 21i-ii. [ ] **Buy more scans on the phone**: where the day's scans run out, a box with the price, Buy and Not now; the extra scans left show beside today's. Risky.
+    - 21j. [ ] **The dark bar that comes in at the top as a page scrolls** (Kd, 2026-12-13, `rulings/2026-12-13-21e-ii.md`: *"whenver i scroll even a little bit ... somekind of black thing appear in top"*): 41b-ii's `TopStrip`, on every page with its own picture; what it does instead is the job's plan, drawn first.
 
 **Feature folder 2 — `D:\Projects\ai-home-gym-b`: the member's own day.**
 

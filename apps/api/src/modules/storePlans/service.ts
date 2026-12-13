@@ -147,11 +147,16 @@ export async function forgetAtStore(deps: StorePlanDeps, userId: string): Promis
     deps.log.error({ event: "store_plan.forget_refused" }, "RevenueCat was not asked to forget a person whose account is still here");
     return true;
   }
+  // RevenueCat's read makes the customer when it has none (api-v1/customers: "creates a new customer if it doesn't exist"),
+  // so a removed account that never bought shows for a moment in its charts; the deletion below removes it at once.
   // Only a record that is the person's own: an id RevenueCat holds as an alias of another customer's record (21e-i's
   // L6, two of ours in one anonymous record) would take that whole customer with it (round one's L4). Kept, and said.
   const record = await deps.revenueCat.customer(userId);
   if (record.kind !== "ok") {
-    deps.log.warn({ event: "store_plan.forget_unavailable", status: record.status, why: record.why }, "RevenueCat could not be asked whose record it is");
+    const fields = { event: "store_plan.forget_unavailable", status: record.status, why: record.why };
+    // A refused key or an answer that no longer parses will not mend itself: Sentry hears of it (as applyStorePlan does).
+    if (record.why === "refused" || record.why === "unreadable") deps.log.error(fields, "RevenueCat could not be asked whose record it is");
+    else deps.log.warn(fields, "RevenueCat could not be asked whose record it is");
     return false;
   }
   if (record.customer.subscriber.original_app_user_id !== userId) {
