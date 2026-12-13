@@ -7,7 +7,7 @@
 // These are the rules both sides read: which sessions are gym workouts, their names, what the phone sends (read through
 // these schemas, never trusted), and what the server answers.
 import { z } from "zod";
-import { appRunParts, evenlyAtMost, type PhoneAppRun } from "./appRuns.js";
+import { appIdSchema, appRunParts, evenlyAtMost, type PhoneAppRun } from "./appRuns.js";
 import { HEART_BPM_LEAST, HEART_BPM_MOST } from "./heartRate.js";
 import { isWholePair, quickList } from "./quickList.js";
 
@@ -130,14 +130,10 @@ export const saveAppWorkoutRequestSchema = z
      *  have burned is not taken, never a workout refused for it alone. */
     kcal: z.number().int().min(0).max(1_000_000_000).nullable(),
     timeZone: z.string().min(1).max(64).optional(),
-    /** The app that wrote it: its package name, and its name as the phone shows it. */
+    /** The app that wrote it: its package name or an iPhone app's bundle id (`appIdSchema`), and its name as the phone shows it. */
     app: z
       .object({
-        id: z
-          .string()
-          .min(3)
-          .max(255)
-          .regex(/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/),
+        id: appIdSchema,
         name: shortName,
       })
       .strict(),

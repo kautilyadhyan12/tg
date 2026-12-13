@@ -25,6 +25,8 @@ describe("the iPhone's sentences", () => {
     expect(Object.keys(IPHONE_ASKS).sort()).toEqual([
       "NSBluetoothAlwaysUsageDescription",
       "NSCameraUsageDescription",
+      "NSHealthShareUsageDescription",
+      "NSHealthUpdateUsageDescription",
       "NSLocationAlwaysAndWhenInUseUsageDescription",
       "NSLocationWhenInUseUsageDescription",
       "NSMotionUsageDescription",

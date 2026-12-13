@@ -448,6 +448,28 @@ d("gym workouts from a watch (real Postgres)", { timeout: 60_000 }, () => {
       expect(kept.sort((a, b) => Number(a[0]) - Number(b[0]))).toEqual(kinds);
     });
 
+    // 41f-i: an iPhone sends the apps' own bundle ids, as Apple's App Store listed them on 2026-12-13, and Apple's own watch
+    // as "com.apple.health" (packages/shared/src/appleHealth.ts): each is kept, named as it was sent.
+    it("gym workouts from iPhone apps are kept, each with its app's name", async () => {
+      const asha = await makeUser();
+      const apps: [string, string][] = [
+        ["com.apple.health", "Apple Watch"],
+        ["com.sports-tracker.suunto.iphone", "Suunto"],
+        ["HM.wristband", "Zepp Life"],
+      ];
+      const base = Date.now() - 18 * 24 * HOUR;
+      for (const [i, [id, name]] of apps.entries()) expect(await send(asha.cookies, workout(base + i * 3 * HOUR, 40 * MIN, { app: { id, name } }))).toBe("added");
+      const kept = await today(asha.cookies);
+      expect(kept.map((w) => w.fromApp).sort()).toEqual(apps.map(([, name]) => name).sort());
+    });
+
+    it.each(["not a package", "com.strava/../x", "a.b;DROP"])("an app id %j is refused: 400, nothing kept", async (id) => {
+      const asha = await makeUser();
+      const res = await post(asha.cookies, workout(yesterday10(), 30 * MIN, { app: { id, name: "Strava" } }));
+      expect(res.statusCode, res.body).toBe(400);
+      expect(await keptOf(asha.id)).toBe(0);
+    });
+
     // Round one, L4: the key is read as the body's id is, in lower case.
     it("an Idempotency-Key in capitals is the workout's own", async () => {
       const asha = await makeUser();

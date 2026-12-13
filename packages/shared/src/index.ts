@@ -42,6 +42,7 @@ export * from "./indoorRun.js";
 export * from "./heartRate.js";
 export * from "./appRuns.js";
 export * from "./appWorkouts.js";
+export * from "./appleHealth.js";
 export * from "./runPlan.js";
 export * from "./runClimb.js";
 export * from "./runShape.js";

@@ -110,7 +110,15 @@ export const IPHONE_ASKS = {
   NSLocationAlwaysAndWhenInUseUsageDescription: "KWAZO uses your location to keep measuring your run while your screen is locked.",
   NSMotionUsageDescription: "KWAZO uses your phone's motion to count your steps on an indoor run and to tell when you stop.",
   NSBluetoothAlwaysUsageDescription: "KWAZO connects to your heart rate strap to show your heart rate during a run.",
+  // Apple Health (41f-i): read only. Apple shows the first above its box's switches; the second is never shown, since
+  // KWAZO asks to save nothing, and is written because Apple's upload check asks it of every app that uses Apple Health.
+  NSHealthShareUsageDescription: "KWAZO reads the runs and workouts your watch saves in Apple Health to add them to your account.",
+  NSHealthUpdateUsageDescription: "KWAZO never saves anything to Apple Health.",
 } as const;
+
+/** Apple Health (41f-i), read only: the permission Apple asks every app that uses it to carry, with no clinical records
+ *  ("access": none). Expo's build turns it on for the app's id at Apple. */
+export const IPHONE_ENTITLEMENTS = { "com.apple.developer.healthkit": true, "com.apple.developer.healthkit.access": [] as string[] };
 
 /** The other apps an iPhone may be asked about (41b-i): Instagram's story screen alone, so the Share page offers Add to
  *  Instagram story only where Instagram is there to take it. An iPhone answers no about any app not listed here. */
@@ -286,6 +294,7 @@ function appConfig(build: Build): ExpoConfig {
       bundleIdentifier: build.applicationId,
       icon: { light: BRAND.icon, dark: BRAND.icon, tinted: BRAND.iosTinted },
       infoPlist: { ...IPHONE_ASKS, LSApplicationQueriesSchemes: [...IPHONE_ASKS_ABOUT], UIBackgroundModes: [...IPHONE_BACKGROUND] },
+      entitlements: { ...IPHONE_ENTITLEMENTS, "com.apple.developer.healthkit.access": [...IPHONE_ENTITLEMENTS["com.apple.developer.healthkit.access"]] },
     },
     android: {
       package: build.applicationId,

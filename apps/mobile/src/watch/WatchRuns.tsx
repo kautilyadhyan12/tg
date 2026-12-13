@@ -1,9 +1,10 @@
 // Runs from a watch through Health Connect (ROADMAP Stage 5 item 40a), on the phone: the signed-in person's runs from
 // their watch's app brought in whenever the app opens or comes back, whichever page is on screen; the row on the
-// Running page; and its box, which connects, says what came in and what did not, and disconnects.
+// Running page; and its box, which connects, says what came in and what did not, and disconnects. On an iPhone, from Apple
+// Health (41f-i), said by its name; Apple never tells an app what it may read, so the box says where to check when a run
+// does not come.
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AppState, Platform, ScrollView, StyleSheet, View } from "react-native";
-import { HEALTH_CONNECT as HC } from "@app/shared";
 import { Button } from "../look/Button";
 import { Sheet } from "../look/Sheet";
 import { Txt } from "../look/Txt";
@@ -16,6 +17,7 @@ import { CopyContext } from "../screens/ThisCopy";
 import { phoneTimeZone } from "../session/phoneTimeZone";
 import { useSession } from "../session/SessionProvider";
 import { DisconnectStep, SetUpStep, useHealthLink } from "./HealthConnectSetUp";
+import { healthStoreName } from "./healthName";
 import { healthNative } from "./healthNative";
 import { appRunSender, createWatchRuns, mapSender, type WatchRuns, type WatchView } from "./watchSync";
 
@@ -41,6 +43,7 @@ export function WatchRunsProvider({ store = watchFile, children }: { store?: (us
       timeZone: () => runTimeZone(phoneTimeZone()),
       link,
       othersHere: () => othersWatchedHere(me),
+      storeName: healthStoreName(),
     });
     setWatch(made);
     void made.start().then(() => made.bring(false));
@@ -83,11 +86,12 @@ export const addedWords = (added: number): string => (added === 0 ? "No new runs
 
 /** What the row says under its name. */
 function rowWords(view: WatchView): string {
+  const HC = healthStoreName();
   switch (view.phase) {
     case "loading":
       return HC;
     case "none":
-      return Platform.OS === "ios" ? "Coming soon" : "Not on this phone";
+      return Platform.OS === "ios" ? "Not on this device" : "Not on this phone";
     case "update":
       return `Needs ${HC}`;
     case "off":
@@ -130,6 +134,8 @@ export function WatchRunsSheet({ open, onClose }: { open: boolean; onClose: () =
   /** Android said no to the box: pressed again, it may show nothing, so Health Connect's own page is offered too. */
   const [refused, setRefused] = useState(false);
   const [busy, setBusy] = useState(false);
+  const HC = healthStoreName();
+  const iPhone = Platform.OS === "ios";
 
   useEffect(() => {
     if (!open) return;
@@ -179,7 +185,7 @@ export function WatchRunsSheet({ open, onClose }: { open: boolean; onClose: () =
       ) : view.phase === "loading" ? (
         <Txt kind="small">Loading…</Txt>
       ) : view.phase === "none" ? (
-        <Txt kind="body">{Platform.OS === "ios" ? "Coming soon." : `This phone can't use ${HC}. It needs Android 9 or later.`}</Txt>
+        <Txt kind="body">{iPhone ? `This device can't use ${HC}.` : `This phone can't use ${HC}. It needs Android 9 or later.`}</Txt>
       ) : view.phase === "update" ? (
         <View style={styles.step}>
           <Txt kind="body">{`Runs from your watch reach KWAZO through ${HC}. Get it from Google Play, then come back here.`}</Txt>
@@ -221,7 +227,9 @@ export function WatchRunsSheet({ open, onClose }: { open: boolean; onClose: () =
           ) : null}
           <Button kind="plain" label="Check now" wide disabled={view.bringing} onPress={checkNow} />
           <NotBroughtList view={view} />
-          <Button kind="link" label={`${HC} settings`} say={`Open ${HC} settings`} style={styles.centred} onPress={openSettings} />
+          {/* Apple never says what it lets KWAZO read: a run that does not come is checked there (41f-i). */}
+          {iPhone ? <Txt kind="small" colour="textSoft">{`Missing a run? Check that KWAZO is allowed to read Workouts in ${HC}.`}</Txt> : null}
+          <Button kind="link" label={iPhone ? `Open ${HC}` : `${HC} settings`} say={iPhone ? `Open ${HC}` : `Open ${HC} settings`} style={styles.centred} onPress={openSettings} />
           <Button kind="dangerLink" label="Disconnect" style={styles.centred} onPress={() => { setStep({ kind: "disconnect" }); }} />
         </View>
       )}

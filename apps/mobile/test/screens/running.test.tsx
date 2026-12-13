@@ -1544,8 +1544,9 @@ describe("the voice, through the whole app", () => {
     voice.missing = true;
     const s = runServer();
     await openRunning(s);
-    // The voice's, and the runs from a watch's (40a: an iPhone has no Health Connect).
-    expect(await screen.findAllByText("Coming soon")).toHaveLength(2);
+    // The voice's; runs from a watch on a copy with no Apple Health code (41f-i) say so in their own words.
+    expect(await screen.findAllByText("Coming soon")).toHaveLength(1);
+    expect(screen.getByText("Not on this device")).toBeTruthy();
     const toggle = screen.getByRole("switch", { name: "Voice" });
     expect(toggle.props.value).toBe(false);
     expect(toggle.props.disabled).toBe(true);

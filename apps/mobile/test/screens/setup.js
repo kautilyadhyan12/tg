@@ -891,6 +891,9 @@ jest.mock("../../src/watch/healthNative", () => {
     weightAsks: 0,
     allAsks: 0,
     pending: false,
+    // An iPhone's Apple Health (41f-i): a test hands in the app's own `appleHealthNative` over its own Apple, and the app
+    // reads that in place of this Android stand-in.
+    apple: null,
   });
   const health = fresh();
   health.whole = (s) => ({ ...s, points: s.route === "data" ? (health.routes[s.id] ?? []) : [], segments: [], heart: [], distance: [[s.startMs, s.endMs, 5000]], kcal: [[s.startMs, s.endMs, 320]] });
@@ -963,7 +966,7 @@ jest.mock("../../src/watch/healthNative", () => {
   return {
     health,
     get healthNative() {
-      return health.missing ? null : native;
+      return health.missing ? null : (health.apple ?? native);
     },
   };
 });
