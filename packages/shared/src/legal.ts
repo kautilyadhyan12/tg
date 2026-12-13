@@ -207,6 +207,14 @@ export const OUTSIDE_SERVICES = [
     forWhat: "Process subscription payments made by participating businesses for KWAZO plans.",
     gets: "The payer's email address and country. Razorpay additionally receives the business's payment-related phone number.",
   },
+  {
+    id: "revenuecat",
+    healthData: false,
+    businessData: false,
+    name: "RevenueCat",
+    forWhat: "Records purchases of KWAZO plans made through Google Play or the Apple App Store, and tells KWAZO which plan a user has and until when.",
+    gets: "The user's KWAZO account identifier, not their name or email address, and the purchase details that Google Play or the Apple App Store provide, such as the plan, its dates, the price paid, and the country of purchase.",
+  },
 ] as const;
 export type OutsideServiceId = (typeof OUTSIDE_SERVICES)[number]["id"];
 
@@ -240,7 +248,7 @@ export const KEPT_AFTER_DELETION = [
   },
   {
     id: "money_records",
-    what: "Invoices and billing records relating to a participating business's KWAZO subscription",
+    what: "Invoices and billing records relating to a participating business's KWAZO subscription, and the record of a KWAZO plan bought in the Application, with its dates",
     howLong: "Retained for the period required under applicable tax laws.",
   },
   {
@@ -467,6 +475,8 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("We collect the information you provide when contacting or communicating with KWAZO."),
           h3("3.19. Payments to Fitness Businesses"),
           p("When you pay a fitness business or save a card for it in the Application, you enter your card details in Square's own form, and they are held by Square. KWAZO keeps the card's brand, last four digits, and expiry date, so that you and the business can recognize it, and keeps the memberships and other items you buy from the business, with their payments and receipts, as records of that business (Section 7.6)."),
+          h3("3.20. KWAZO Plans Bought in the Application"),
+          p("When you buy a KWAZO plan in the Application, you pay Google Play or the Apple App Store, which handles the payment; KWAZO does not receive your payment card details. RevenueCat records the purchase for KWAZO and tells KWAZO which plan you have. KWAZO keeps the plan, the dates it runs between, whether it will renew, and whether the store has reported a problem with a payment, so that the Application can give you the plan's features."),
         ],
       },
       {
