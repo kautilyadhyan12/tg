@@ -251,7 +251,7 @@ describe("what the walk keeps and talks to", () => {
       `list=$(jq -c --arg only "$ONLY" '($only | split(",")) as $keys | map(select($only == "" or (.key as $k | any($keys[]; . == $k))))' "$all")`,
     );
     // The walk ends by its own limit, under the job's, so its pictures are always kept.
-    expect(walkJob).toContain("- name: the walk\n        if: env.LINE != 'true'\n        timeout-minutes: ${{ matrix.owed != '' && 25 || 40 }}\n");
+    expect(walkJob).toContain("- name: the walk\n        if: env.LINE != 'true'\n        timeout-minutes: ${{ matrix.owed != '' && 25 || 55 }}\n");
   });
 
   // Kd, 2026-12-10 (41b-ii): the walk when asked, and at every merge to master but an iPhone job's (its branch's name starts

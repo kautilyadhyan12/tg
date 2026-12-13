@@ -26,11 +26,10 @@ appId: ${APP_ID}
 - takeScreenshot: 33-apple-health-set-up
 - tapOn: "Set up"
 - extendedWaitUntil:
-    visible: "Turn On All"
+    visible: "Health Access"
     timeout: 30000
 - takeScreenshot: 33-apple-health-apples-box
-- tapOn: "Turn On All"
-- tapOn: "Allow"
+- runFlow: ../apple-box.yaml
 - extendedWaitUntil:
     visible: "Connected\\. 1 run added\\."
     timeout: 60000
