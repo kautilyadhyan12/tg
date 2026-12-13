@@ -5625,9 +5625,8 @@ two, Membership ending, Payment overdue) are 20b-ii, below, and the class remind
   sends Welcome, Birthday, Visit milestone and We miss you by itself. Those are not listed
   here.", with a button, **Automatic messages**, that opens this box, or "The owner can
   switch them on or off." for staff who cannot open it.
-- **The words** (`automaticMessage`, `packages/shared/src/gymMessages.ts`): "Happy birthday,
-  Maya! From everyone at {gym}." · "You've reached 50 visits at {gym}, Maya. Well done." ·
-  "We haven't seen you at {gym} for a while, Maya. We hope to see you soon."
+- **The words** (`automaticMessage`, `packages/shared/src/gymMessages.ts`): every automatic message reads as 16.10's
+  table words it (since 28a, 2026-12-12).
 - **A visit**, for a milestone, is a day the desk or staff checked the person in (the
   leaderboard's own methods): two check-ins in one day are one. A milestone is the newest
   ticked number reached by a visit of the last 7 days (`GYM_MESSAGE_MILESTONE_DAYS`) and
@@ -5720,18 +5719,9 @@ in this order: Welcome · Trial check-in · Trial ending · Membership ending ·
   down (a month with 30 days picked is told 15 days before; a week's pass with 7 picked,
   3 days before), and a pass of one or two days never. So no ending is said on the day a
   membership began.
-- **The words** (`automaticMessage`; made friendlier at Kd's click-through, RULINGS
-  2026-10-11): "Hi Maya, how's your trial at {gym} going? If you need anything, just let
-  us know." · "Hi Maya, your trial at {gym} ends on 14 October. If you'd like to keep
-  coming, we'd be happy to help you choose a membership." (softened at 20b-iii's click-through: the first words read as an order) · "Hi Maya, your membership at {gym} ends on 14 October.
-  We'd love to keep you with us. Just let us know if you'd like to renew." · "Hi Maya,
-  your payment to {gym} is overdue. Please get in touch so we can sort it out." Without
-  a first name each starts at "Your" or "How's". A class pack reads "your class pack at
-  {gym} can be used until 14 October. Just let us know if you'd like another one." (it
-  may run out of classes sooner), and a repeating membership staff set to stop reads only
-  "your membership at {gym} ends on 14 October." (somebody who asked to stop is not asked
-  to stay). A last day is written day then month, no year. The box shows **[its last
-  day]** where it goes.
+- **The words** (`automaticMessage`): 16.10's table, since 28a (2026-12-12). Somebody who asked to stop is told
+  the day and not asked to stay; a class pack says the last day it can be used (it may run out of classes sooner). A last
+  day is written day then month, no year. The box shows **[its last day]** where it goes.
 - **A gym that does not use this part** is told on the row, with a button to where it is
   set up (who can, for staff who cannot open it): no trial on the price list and nobody on
   one (the two trial rows; Memberships), an empty price list and nobody holding a
@@ -7171,8 +7161,10 @@ and act on them together, as the sign says.
 
 ### 16.10 Ready-made messages (ROADMAP Stage 2 item 28; `rulings/2026-12-08-28-ready-made-messages.md`)
 
-*(ADDED 2026-12-08 as a plan. Nothing here is built yet: 28a, then 28b and 28c together as one job (joined 2026-12-11,
-`rulings/2026-12-11-web-jobs-joined.md`), build it, each in a fresh terminal.)*
+*(ADDED 2026-12-08 as a plan: 28a, then 28b and 28c together as one job (joined 2026-12-11,
+`rulings/2026-12-11-web-jobs-joined.md`), build it, each in a fresh terminal. 28a is built (2026-12-12): the automatic
+messages, the four come-back lines and the follow-up emails read as below; come-back lines 5 and 6 wait for 28d, since a
+phone on an older build shows nothing for a preset it does not know (`inboxPinnedNote` draws no note for it).)*
 
 Kd asked how AI could save a business time. Most of what was offered was already built (At risk, the
 automatic messages, the lead follow-up emails, the weekly summary, the import), and what was left was the one
@@ -7253,7 +7245,8 @@ opens "Hi {name}," opens with the next word, capital first, for somebody with no
 | Milestone | Congratulations, {name}! You've now made {visits} visits to {gym}. Well done. |
 
 A personal training reminder with no trainer's name leaves out "with {trainer}". Payment overdue for more than
-one payment reads "the payments to {gym} for {names} are overdue". Somebody who asked to stop is told the day
+one payment reads "the payments to {gym} for {names} are overdue"; where three long names would pass the 500 characters
+a message may have, it names two, or one, and "N more" (28a: 520 at the app's longest, measured). Somebody who asked to stop is told the day
 and never asked to stay. Milestone with no name opens "Congratulations!".
 
 | The come-back line (16.4), 60 characters at most | |
