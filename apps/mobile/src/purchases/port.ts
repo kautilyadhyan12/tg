@@ -41,6 +41,8 @@ export type RestoreAnswer = { kind: "restored" } | { kind: "offline" } | { kind:
 export interface PurchaseStore {
   /** The store's name, as the page says it ("Google Play"). */
   name: string;
+  /** RevenueCat's Test Store, on a laptop's copy: what it sells is never counted, so the page says so (round one's L6). */
+  test: boolean;
   /** Names the signed-in person to the store, by their own id, switching from anybody before them. False: the store
    *  could not be reached, and nothing else may be asked. */
   prepare(userId: string): Promise<boolean>;

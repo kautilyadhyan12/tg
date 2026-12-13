@@ -89,11 +89,13 @@ export function readStorePlan(customer: RevenueCatCustomer): Reading {
   const entitlement = customer.subscriber.entitlements[STORE_ENTITLEMENT];
   if (entitlement === undefined) return { kind: "none", answeredAt };
   const subscription = customer.subscriber.subscriptions[entitlement.product_identifier];
-  if (subscription !== undefined && !COUNTED.has(subscription.store)) return readCountedOnly(customer, answeredAt);
+  // A product missing from the record's purchases (a one-time purchase, a shape this rule does not know) is read the
+  // same way: only what a counted store sold, so an unknown shape gives nothing (round one's L1).
+  if (subscription === undefined || !COUNTED.has(subscription.store)) return readCountedOnly(customer, answeredAt);
   return readPlan({
     productId: entitlement.product_identifier,
     expiresDate: entitlement.expires_date,
-    graceDate: entitlement.grace_period_expires_date ?? subscription?.grace_period_expires_date,
+    graceDate: entitlement.grace_period_expires_date ?? subscription.grace_period_expires_date,
     subscription,
     answeredAt,
   });

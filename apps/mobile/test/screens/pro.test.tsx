@@ -1,4 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import { Platform } from "react-native";
+import { deleteWarningUnread } from "../../src/purchases/words";
 import { App } from "../../src/App";
 import type { BuyAnswer, Interval, PricesAnswer, PurchaseStore, RestoreAnswer } from "../../src/purchases/port";
 import { PRO_WORDS } from "../../src/screens/pro/ProPage";
@@ -28,6 +30,7 @@ function fakeStore(answers: { prices?: PricesAnswer; buy?: BuyAnswer; restore?: 
   const calls: string[] = [];
   return {
     name: "Google Play",
+    test: false,
     calls,
     prepare: (userId: string) => {
       calls.push(`prepare ${userId}`);
@@ -234,6 +237,17 @@ describe("KWAZO Pro (the worst thing: the app says Pro the server does not hold,
     expect(server.asked.filter((a) => a.path === "/v1/subscription/check")).toEqual([]);
   });
 
+  it("round one's L6: a test copy's purchase is called a test, and never 'Google Play has your payment'", async () => {
+    const server = fakeServer(routes({ "/v1/subscription": ok(FREE), "/v1/subscription/check": ok({ view: FREE, read: "read" }) }));
+    await openSettings(server.ask, { ...fakeStore(), name: "the Test Store", test: true });
+    await openPro();
+    await fireEvent.press(await screen.findByTestId("pro-choice-yearly"));
+    await fireEvent.press(screen.getByLabelText("Continue · $69.99 a year"));
+    expect(await screen.findByText(PRO_WORDS.testText)).toBeTruthy();
+    expect(screen.getByText(PRO_WORDS.testTitle)).toBeTruthy();
+    expect(screen.queryByText(PRO_WORDS.receivedText)).toBeNull();
+  });
+
   it("no store on this phone: the page says so, and offers nothing to buy", async () => {
     const server = fakeServer(routes({ "/v1/subscription": ok(FREE) }));
     await openSettings(server.ask, null);
@@ -267,6 +281,35 @@ describe("Delete account with KWAZO Pro", () => {
     await openDelete(PRO_YEARLY);
     expect(screen.getByText("Deleting your account doesn’t cancel KWAZO Pro. Google Play keeps charging you until you cancel it there.")).toBeTruthy();
     expect(screen.getByLabelText("Cancel in Google Play")).toBeTruthy();
+  });
+
+  it("round one's H1: the plan could not be read: the box warns everybody, with the way to the phone's store", async () => {
+    const server = fakeServer(routes({ "/v1/subscription": () => ({ status: 500, body: { error: "internal", message: "x" } }) }));
+    await openSettings(server.ask, fakeStore());
+    await screen.findByText("Couldn’t load your subscription.");
+    await fireEvent.press(await screen.findByLabelText("Delete account"));
+    await screen.findByLabelText("Email me a code");
+    // This phone's own store: Google Play on Android, the App Store on an iPhone.
+    const unread = deleteWarningUnread(Platform.OS);
+    expect(unread.words).toMatch(/^If you pay for KWAZO Pro in (Google Play|the App Store), deleting your account doesn’t cancel it./);
+    expect(screen.getByText(unread.words)).toBeTruthy();
+    expect(screen.getByLabelText(unread.label)).toBeTruthy();
+  });
+
+  it("round one's H1: a plan bought since Settings opened: the box reads it again, and warns", async () => {
+    let reads = 0;
+    const server = fakeServer(
+      routes({
+        "/v1/subscription": () => {
+          reads += 1;
+          return { status: 200, body: reads === 1 ? FREE : PRO_YEARLY };
+        },
+      }),
+    );
+    await openSettings(server.ask, fakeStore());
+    expect((await planRow()).getByText("Free")).toBeTruthy();
+    await fireEvent.press(await screen.findByLabelText("Delete account"));
+    expect(await screen.findByText("Deleting your account doesn’t cancel KWAZO Pro. Google Play keeps charging you until you cancel it there.")).toBeTruthy();
   });
 
   it("a plan already cancelled, or none: no warning", async () => {

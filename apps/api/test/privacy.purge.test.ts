@@ -116,6 +116,9 @@ d("DPDP Day-14 purge (real Postgres)", () => {
     // Fixtures only: never a blanket DELETE.
     if (madeUsers.length > 0) {
       await sql`DELETE FROM audit_log WHERE target_id = ANY(${madeUsers})`;
+      // The removal keeps a deletion at RevenueCat for each person (21e-ii); a worker started later with the real key would
+      // otherwise send it to Kd's project (21e-ii round one's L3).
+      await sql`DELETE FROM webhook_events WHERE provider = 'revenuecat' AND event_id = ANY(${madeUsers.map((id) => `forget:${id}`)})`;
       await sql`DELETE FROM leaderboard_snapshots WHERE board LIKE 'dpdp_test_%'`;
       for (const t of DIRECT_DELETE_TABLES) {
         await sql`DELETE FROM ${sql(t)} WHERE user_id = ANY(${madeUsers})`;

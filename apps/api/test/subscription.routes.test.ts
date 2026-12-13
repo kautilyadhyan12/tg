@@ -117,10 +117,14 @@ d("a person's own subscription on the phone (real Postgres, RevenueCat's answers
     made.push(id);
     return { id, access };
   };
-  /** The Day-14 removal, for these people alone (the shared database holds other suites' deleted accounts). */
+  /** Deleted 15 days ago and removed for good, for these people alone, in one transaction: the purge suite's own run
+   *  removes every account due in the shared database, and must not take one of these between the two. */
   const removeForGood = async (...ids: string[]) => {
     for (const id of ids) {
-      const status = await sql.begin((tx) => purgeUser(tx, id, new Date(Date.now() - 14 * DAY)));
+      const status = await sql.begin(async (tx) => {
+        await tx`UPDATE users SET status = 'deleted', deleted_at = now() - interval '15 days' WHERE id = ${id}`;
+        return await purgeUser(tx, id, new Date(Date.now() - 14 * DAY));
+      });
       expect(status).toBe("purged");
     }
   };
@@ -289,7 +293,6 @@ d("a person's own subscription on the phone (real Postgres, RevenueCat's answers
     const live = await signedIn("Leo");
     pays(live.id);
     // Maya deleted her account 15 days ago; Leo 3 days ago, so he can still bring it back.
-    await sql`UPDATE users SET status = 'deleted', deleted_at = now() - interval '15 days' WHERE id = ${maya.id}`;
     await sql`UPDATE users SET status = 'deleted', deleted_at = now() - interval '3 days' WHERE id = ${live.id}`;
     await removeForGood(maya.id);
     // Leo is not due: the removal takes nobody inside their days to bring the account back.
@@ -317,7 +320,6 @@ d("a person's own subscription on the phone (real Postgres, RevenueCat's answers
 
   it("a forget is asked again while RevenueCat is out of reach, and never for an account still here", async () => {
     const maya = await signedIn("Maya");
-    await sql`UPDATE users SET status = 'deleted', deleted_at = now() - interval '15 days' WHERE id = ${maya.id}`;
     await removeForGood(maya.id);
     revenueCatDown = true;
     await processStoreEvents({ sql, redis, revenueCat, log: silent, now: () => new Date(Date.now() + 1000) });
@@ -333,5 +335,30 @@ d("a person's own subscription on the phone (real Postgres, RevenueCat's answers
     await processStoreEvents({ sql, redis, revenueCat, log: silent, now: () => new Date(Date.now() + 1000) });
     expect(calls).not.toContain(`DELETE ${leo.id}`);
     expect(records.has(leo.id)).toBe(true);
+  });
+
+  it("round one's L2: a removed account's deletion is never given up while RevenueCat is out of reach", async () => {
+    const maya = await signedIn("Maya");
+    await removeForGood(maya.id);
+    // As if it had already been tried all but once of the times anything else is tried.
+    await sql`UPDATE webhook_events SET tries = 11 WHERE provider = 'revenuecat' AND event_id = ${`forget:${maya.id}`}`;
+    revenueCatDown = true;
+    await processStoreEvents({ sql, redis, revenueCat, log: silent, now: () => new Date(Date.now() + 1000) });
+    const still = await sql<{ status: string; tries: number }[]>`SELECT status, tries FROM webhook_events WHERE provider = 'revenuecat' AND event_id = ${`forget:${maya.id}`}`;
+    expect(still).toEqual([{ status: "pending", tries: 12 }]);
+  });
+
+  it("round one's L4: a removed account's id held in another customer's record is not deleted with it", async () => {
+    const maya = await signedIn("Maya");
+    const shared = "$RCAnonymousID:0123456789abcdef0123456789abcdef";
+    // RevenueCat answers Maya's id with a record first known by somebody else's id (an alias of hers inside it).
+    records.set(maya.id, customer(shared, "kwazo_pro:monthly"));
+    await removeForGood(maya.id);
+    calls.length = 0;
+    await processStoreEvents({ sql, redis, revenueCat, log: silent, now: () => new Date(Date.now() + 1000) });
+    expect(calls).toContain(`GET ${maya.id}`);
+    expect(calls.filter((c) => c.startsWith("DELETE"))).toEqual([]);
+    const done = await sql<{ status: string }[]>`SELECT status FROM webhook_events WHERE provider = 'revenuecat' AND event_id = ${`forget:${maya.id}`}`;
+    expect(done.map((r) => r.status)).toEqual(["done"]);
   });
 });

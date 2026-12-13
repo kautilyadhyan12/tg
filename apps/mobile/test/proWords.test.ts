@@ -2,7 +2,7 @@
 // free person, a paying one, a member of a business, and what the Delete account box warns of.
 import type { SubscriptionView } from "@app/shared";
 import { describe, expect, it } from "vitest";
-import { PRO_GIVES, continueLabel, dayText, deleteWarning, haveLine, namesLine, savingPercent, subscriptionLines } from "../src/purchases/words";
+import { PRO_GIVES, continueLabel, dayText, deleteWarning, deleteWarningUnread, haveLine, namesLine, savingPercent, subscriptionLines } from "../src/purchases/words";
 
 // Midday, so the day is the same on any phone's clock.
 const END = "2027-12-13T12:00:00.000Z";
@@ -98,6 +98,15 @@ describe("the Delete account box", () => {
     ["not read", null],
   ])("says nothing: %s", (_name, v) => {
     expect(deleteWarning(v)).toBeNull();
+  });
+});
+
+describe("the Delete account box, the plan not read (round one's H1)", () => {
+  it.each([
+    ["android", "If you pay for KWAZO Pro in Google Play, deleting your account doesn’t cancel it. Cancel it in Google Play first.", "Open Google Play"],
+    ["ios", "If you pay for KWAZO Pro in the App Store, deleting your account doesn’t cancel it. Cancel it in the App Store first.", "Open the App Store"],
+  ])("%s", (os, words, label) => {
+    expect(deleteWarningUnread(os)).toMatchObject({ words, label });
   });
 });
 

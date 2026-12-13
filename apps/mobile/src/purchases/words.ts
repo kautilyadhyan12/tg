@@ -129,3 +129,15 @@ export function deleteWarning(view: SubscriptionView | null): ({ words: string }
     url: MANAGE_URL[own.from],
   };
 }
+
+/** In the Delete account box while the person's plan is not read (still on its way, or the read failed): said to everybody,
+ *  since it may be true (round one's H1), with the way to this phone's store. */
+export function deleteWarningUnread(os: string): { words: string } & ManageAction {
+  const from = os === "ios" ? "app_store" : "google_play";
+  const store = STORE_NAME[from];
+  return {
+    words: `If you pay for ${PRO} in ${store}, deleting your account doesn’t cancel it. Cancel it in ${store} first.`,
+    label: `Open ${store}`,
+    url: MANAGE_URL[from],
+  };
+}

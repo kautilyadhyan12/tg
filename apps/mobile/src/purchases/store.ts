@@ -66,8 +66,10 @@ export function createPurchaseStore(apiKey: string): PurchaseStore {
     }
   };
 
+  const test = apiKey.startsWith("test_");
   return {
-    name: "Google Play",
+    name: test ? "the Test Store" : "Google Play",
+    test,
     async prepare(userId) {
       const held = await hold(userId);
       if (held) noteUsedHere(userId);

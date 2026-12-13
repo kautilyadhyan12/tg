@@ -1,5 +1,5 @@
-import { useContext, useEffect, useRef, useState, type RefObject } from "react";
-import { AppState, Linking, Pressable, StyleSheet, Switch, View } from "react-native";
+import { useCallback, useContext, useEffect, useRef, useState, type RefObject } from "react";
+import { AppState, Linking, Platform, Pressable, StyleSheet, Switch, View } from "react-native";
 import {
   ACCOUNT_UNDO_DAYS,
   authEmailSchema,
@@ -68,7 +68,7 @@ import { NO_ANSWER } from "./SignIn";
 import { legalUrl, type LegalPage } from "./legalLinks";
 import { CopyContext } from "./ThisCopy";
 import { subscriptionCheckSchema, subscriptionViewSchema, type SubscriptionView } from "@app/shared";
-import { deleteWarning, subscriptionLines } from "../purchases/words";
+import { deleteWarning, deleteWarningUnread, subscriptionLines } from "../purchases/words";
 import { ProPage } from "./pro/ProPage";
 
 // Settings on the phone (ROADMAP Stage 5 item 19a): the browser's Profile name, Units, Hide me, what
@@ -221,7 +221,7 @@ function SettingsBody({ onClose }: { onClose: () => void }) {
           void boards.load();
         }}
       />
-      <DataPart places={places} subscription={subscription.kind === "ok" ? subscription.view : null} onStale={() => { setTries((n) => n + 1); }} />
+      <DataPart places={places} subscription={subscription} onStale={() => { setTries((n) => n + 1); }} />
       <LegalPart />
     </View>
   );
@@ -987,7 +987,7 @@ export function ownerDeletesOnWebLine(owns: readonly OwnedPlace[]): string {
 
 
 
-function DataPart({ places, subscription, onStale }: { places: Places; subscription: SubscriptionView | null; onStale: () => void }) {
+function DataPart({ places, subscription, onStale }: { places: Places; subscription: Subscription; onStale: () => void }) {
   const { session, state } = useSession();
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ words: string; bad: boolean } | null>(null);
@@ -1051,7 +1051,7 @@ function LegalPart() {
   );
 }
 
-function DeleteAsk({ open, places, subscription, onStale, onClose }: { open: boolean; places: Places; subscription: SubscriptionView | null; onStale: () => void; onClose: () => void }) {
+function DeleteAsk({ open, places, subscription, onStale, onClose }: { open: boolean; places: Places; subscription: Subscription; onStale: () => void; onClose: () => void }) {
   const { session, state } = useSession();
   const [step, setStep] = useState<"ask" | "code">("ask");
   const [code, setCode] = useState("");
@@ -1059,6 +1059,11 @@ function DeleteAsk({ open, places, subscription, onStale, onClose }: { open: boo
   const [problem, setProblem] = useState<string | null>(null);
   const [resent, setResent] = useState(false);
   const [noBrowser, setNoBrowser] = useState(false);
+  // The person's plan read again as the box opens (round one's H1): a store plan bought since, or a read that failed.
+  const readPlanAgain = subscription.again;
+  useEffect(() => {
+    if (open) readPlanAgain();
+  }, [open, readPlanAgain]);
   // Each opening starts at its first step, with nothing typed.
   useEffect(() => {
     if (!open) return;
@@ -1230,17 +1235,17 @@ function useSubscription(): Subscription {
       back.remove();
     };
   }, [session, tries]);
-  return {
-    ...now,
-    keep: (view) => {
-      kept.current += 1;
-      setNow({ kind: "ok", view });
-    },
-    again: () => {
-      setNow({ kind: "loading" });
-      setTries((n) => n + 1);
-    },
-  };
+  const keep = useCallback((view: SubscriptionView) => {
+    kept.current += 1;
+    setNow({ kind: "ok", view });
+  }, []);
+  // Read again; what was shown stays until the answer comes, and is kept if the read fails. After a failure, the press
+  // shows at once ("Loading…").
+  const again = useCallback(() => {
+    setNow((was) => (was.kind === "failed" ? { kind: "loading" } : was));
+    setTries((n) => n + 1);
+  }, []);
+  return { ...now, keep, again };
 }
 
 /** Subscription (21e-ii): the person's plan and where it is managed, right under their name. Free: the way to KWAZO Pro.
@@ -1332,8 +1337,9 @@ function SubscriptionPart({ subscription }: { subscription: Subscription }) {
 }
 
 /** In Delete account (21e-ii): a store plan that would go on charging, with the way to cancel it where it was bought. */
-function StorePlanWarning({ subscription }: { subscription: SubscriptionView | null }) {
-  const warning = deleteWarning(subscription);
+function StorePlanWarning({ subscription }: { subscription: Subscription }) {
+  // Not read (still on its way, or failed): the warning to everybody, since it may be true (round one's H1).
+  const warning = subscription.kind === "ok" ? deleteWarning(subscription.view) : deleteWarningUnread(Platform.OS);
   const [failed, setFailed] = useState(false);
   if (warning === null) return null;
   return (

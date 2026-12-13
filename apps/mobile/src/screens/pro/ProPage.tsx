@@ -42,6 +42,8 @@ export const PRO_WORDS = {
   haveTitle: "You have KWAZO Pro",
   receivedTitle: "Payment received",
   receivedText: "Google Play has your payment. KWAZO Pro can take a minute to show here.",
+  testTitle: "Test purchase",
+  testText: "This was RevenueCat's Test Store, which sells for nothing. KWAZO Pro is not given for it.",
   checkAgain: "Check again",
   pendingTitle: "Payment pending",
   pendingText: "Google Play is waiting for your payment to go through. KWAZO Pro starts once it does.",
@@ -171,8 +173,8 @@ export function ProPage({
     ) : seller === null ? undefined : (
       <View style={styles.foot}>
         {afterBox && said === null ? (
-          <Txt kind="small" colour="goodText" style={styles.centre}>
-            {PRO_WORDS.receivedText}
+          <Txt kind="small" colour={seller.store.test ? "textSoft" : "goodText"} style={styles.centre}>
+            {seller.store.test ? PRO_WORDS.testText : PRO_WORDS.receivedText}
           </Txt>
         ) : said !== null ? (
           <Txt kind="small" colour="badText" style={styles.centre}>
@@ -248,13 +250,14 @@ export function ProPage({
           <Sheet
             open={result !== null}
             place="middle"
-            title={result?.kind === "pro" ? PRO_WORDS.haveTitle : result?.kind === "pending" ? PRO_WORDS.pendingTitle : PRO_WORDS.receivedTitle}
+            title={result?.kind === "pro" ? PRO_WORDS.haveTitle : result?.kind === "pending" ? PRO_WORDS.pendingTitle : store?.test === true ? PRO_WORDS.testTitle : PRO_WORDS.receivedTitle}
             onClose={() => {
               setResult(null);
             }}
           >
             <ResultBox
               result={result}
+              receivedText={store?.test === true ? PRO_WORDS.testText : PRO_WORDS.receivedText}
               busy={busy === "check"}
               onDone={() => {
                 setResult(null);
@@ -387,7 +390,21 @@ function Choice({ name, price, per, picked, badge = null, onPress }: { name: str
   );
 }
 
-function ResultBox({ result, busy, onDone, onCheckAgain, onClose }: { result: Result; busy: boolean; onDone: () => void; onCheckAgain: () => void; onClose: () => void }) {
+function ResultBox({
+  result,
+  receivedText,
+  busy,
+  onDone,
+  onCheckAgain,
+  onClose,
+}: {
+  result: Result;
+  receivedText: string;
+  busy: boolean;
+  onDone: () => void;
+  onCheckAgain: () => void;
+  onClose: () => void;
+}) {
   if (result === null) return null;
   if (result.kind === "pro") {
     const own = result.view.own;
@@ -411,7 +428,7 @@ function ResultBox({ result, busy, onDone, onCheckAgain, onClose }: { result: Re
   }
   return (
     <View testID="pro-received" style={styles.result}>
-      <Txt style={styles.centre}>{PRO_WORDS.receivedText}</Txt>
+      <Txt style={styles.centre}>{receivedText}</Txt>
       <Button label={PRO_WORDS.checkAgain} wide busy={busy} onPress={onCheckAgain} />
       <Button label="Close" kind="quiet" onPress={onClose} />
     </View>

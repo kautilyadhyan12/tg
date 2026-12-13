@@ -132,6 +132,11 @@ describe("WORST THING: a purchase is only ever made for the person signed in now
 });
 
 describe("what the store answers", () => {
+  it("round one's L6: RevenueCat's Test Store says it is one; Google Play's key is Google Play", () => {
+    expect(createPurchaseStore("test_KeyForTheSuite01")).toMatchObject({ name: "the Test Store", test: true });
+    expect(createPurchaseStore("goog_KeyForTheSuite01")).toMatchObject({ name: "Google Play", test: false });
+  });
+
   it("the store's own prices, in its own words; nothing when it has neither plan", async () => {
     const store = createPurchaseStore("test_KeyForTheSuite01");
     expect(await store.prices(MAYA)).toEqual({

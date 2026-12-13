@@ -147,6 +147,17 @@ export async function forgetAtStore(deps: StorePlanDeps, userId: string): Promis
     deps.log.error({ event: "store_plan.forget_refused" }, "RevenueCat was not asked to forget a person whose account is still here");
     return true;
   }
+  // Only a record that is the person's own: an id RevenueCat holds as an alias of another customer's record (21e-i's
+  // L6, two of ours in one anonymous record) would take that whole customer with it (round one's L4). Kept, and said.
+  const record = await deps.revenueCat.customer(userId);
+  if (record.kind !== "ok") {
+    deps.log.warn({ event: "store_plan.forget_unavailable", status: record.status, why: record.why }, "RevenueCat could not be asked whose record it is");
+    return false;
+  }
+  if (record.customer.subscriber.original_app_user_id !== userId) {
+    deps.log.error({ event: "store_plan.forget_shared" }, "a removed account's id is held in another customer's record at RevenueCat; it was not deleted");
+    return true;
+  }
   const answer = await deps.revenueCat.forget(userId);
   if (answer.kind === "gone") {
     deps.log.info({ event: "store_plan.forgotten" }, "a removed account's RevenueCat record was deleted");
@@ -233,7 +244,9 @@ export async function processStoreEvents(deps: StorePlanDeps): Promise<StoreEven
       continue;
     }
     if (retry) {
-      if (event.tries + 1 >= STORE_EVENTS.maxTries) {
+      // A removed account's deletion is never given up: it is asked again, at the longest wait, until RevenueCat answers
+      // (round one's L2; the privacy policy promises it).
+      if (event.tries + 1 >= STORE_EVENTS.maxTries && !forget) {
         await webhooks.finishEvent(deps.sql, event, "failed", deps.now());
         deps.log.error({ event: "store_plan.event_given_up", webhookEventId: event.id }, "RevenueCat could not be asked about an event; given up");
         run.givenUp += 1;

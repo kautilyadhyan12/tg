@@ -206,11 +206,10 @@ describe("what RevenueCat's answer says a person has", () => {
     expect(plan(readStorePlan(answer("kwazo_pro:monthly")))?.sandbox).toBe(false);
   });
 
-  it("an entitlement whose subscription is not in the answer is read from the entitlement alone", () => {
+  it("an entitlement whose subscription is not in the answer gives nothing: no store said it was sold (21e-ii round one's L1)", () => {
     const raw = answer("kwazo_pro:monthly");
     const customer = revenueCatCustomerSchema.parse({ ...raw, subscriber: { ...raw.subscriber, subscriptions: {} } });
-    const p = plan(readStorePlan(customer));
-    expect(p).toMatchObject({ status: "active", planCode: "pro_us_m", cancelAtPeriodEnd: false, sandbox: false, store: null });
+    expect(readStorePlan(customer).kind).toBe("none");
   });
 });
 
@@ -259,6 +258,12 @@ describe("WORST THING: only a store that counts gives KWAZO Pro", () => {
     ["Stripe", answer("kwazo_pro:yearly", { store: "stripe" }), "none"],
     ["RevenueCat's web billing", answer("kwazo_pro:yearly", { store: "rc_billing" }), "none"],
     ["a store RevenueCat adds later", answer("kwazo_pro:yearly", { store: "some_new_store" }), "none"],
+    // A one-time purchase sits in non_subscriptions, not subscriptions: no store's word that it was sold as a plan.
+    [
+      "a product the record does not list among its subscriptions (round one's L1)",
+      revenueCatCustomerSchema.parse({ ...answer("kwazo_pro:monthly"), subscriber: { ...answer("kwazo_pro:monthly").subscriber, subscriptions: {} } }),
+      "none",
+    ],
     // The three that count.
     ["Google Play", answer("kwazo_pro:monthly", { store: "play_store" }), "pro_us_m"],
     ["the App Store", answer("kwazo_pro:yearly", { store: "app_store" }), "pro_us_y"],
