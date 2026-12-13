@@ -583,7 +583,15 @@ export const STAFF_LINES: Readonly<Record<string, (s: Said) => string>> = {
   "org.challenge_teams_set": (s) => `Put ${people(count(s, "people"), s.words)} into teams in the challenge${quoted(s.about)}`,
 
   // Messages
-  "org.group_message_sent": (s) => `Sent a message to ${people(count(s, "people"), s.words)}`,
+  "org.group_message_sent": (s) => {
+    const kind = text(s, "kind");
+    const what = kind === "notice" ? "a notice" : kind === "news" ? "an offer or greeting" : "a message";
+    return `Sent ${what} to ${people(count(s, "people"), s.words)}`;
+  },
+  // A business's own ready-made messages (28c): their titles and words are kept out of the log.
+  "org.ready_made_saved": (s) => `Saved ${text(s, "kind") === "notice" ? "a notice" : text(s, "kind") === "news" ? "an offer or greeting" : "a message"} as a ready-made message`,
+  "org.ready_made_changed": () => "Changed a ready-made message",
+  "org.ready_made_removed": () => "Removed a ready-made message",
   "org.card_request_sent": (s) => `Asked ${people(count(s, "people"), s.words)} to add their card in the app`,
   "org.message_settings_changed": (s) => `Changed which messages ${s.words.people} get`,
 };

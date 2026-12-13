@@ -116,6 +116,11 @@ describe("Staff activity's sentences", () => {
       ["org.sale_undone", { meta: { product: "Water", quantity: "2", others: "1" } }, "Undid the sale of 2 × Water and 1 more product"],
       ["org.member_list_unlisted_removed", { meta: { removed: "12" } }, "Removed 12 members who are no longer on the list from the app"],
       ["org.group_message_sent", { meta: { people: "1" } }, "Sent a message to 1 member"],
+      // 28b: the kind, where the note has it.
+      ["org.group_message_sent", { meta: { people: "12", kind: "notice" } }, "Sent a notice to 12 members"],
+      ["org.group_message_sent", { meta: { people: "3", kind: "news" } }, "Sent an offer or greeting to 3 members"],
+      ["org.ready_made_saved", { meta: { kind: "notice" } }, "Saved a notice as a ready-made message"],
+      ["org.ready_made_removed", {}, "Removed a ready-made message"],
       ["org.waiver_signed", { about: "Riya", meta: { via: "desk", signer: "guardian" } }, "Had Riya's parent or guardian sign the waiver at the desk"],
       ["org.referrals_changed", { meta: { on: "false", memberGift: "true", friendGift: "true" } }, "Switched off Refer a friend"],
       // A bare paid mark taken back (`undoMark`), and one moved on.
