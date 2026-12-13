@@ -47,9 +47,11 @@ jobs:
           BRANCH: ${{ github.head_ref || github.ref_name }}
           BASE: ${{ github.base_ref }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          PULL: ${{ github.event.pull_request.number }}
           # The movement tests and the movement proof (19 of a run's 28 working parts, 252 of its 309 minutes on
           # 2026-12-11, when GitHub ran 20 parts at a time for every folder together) are left out of a pull
-          # request only when every file it changed is one they read nothing from. MOVEMENT_NEVER_READS: the folders
+          # request only when every file it changed is one they read nothing from (since its last green run, or against
+          # its base: judge_own_files below). MOVEMENT_NEVER_READS: the folders
           # they read nothing from but for a few files, the shared package among them since 2026-12-12: the movement
           # comes into it by a door of its own (@app/shared/movement, packages/shared/src/movementEntry.ts), never
           # by the entry that runs every file of it. MOVEMENT_READS: the files inside those folders that a movement
@@ -67,22 +69,44 @@ jobs:
           RUNS_OF_OURS: '.workflow_runs[] | select(.head_repository.full_name == env.REPO) | .head_sha'
           # One line each: the status, the file count, then the files, a moved file under both its names.
           FILES_CHANGED: '.status, (.files | length), (.files[] | .filename, (.previous_filename // empty))'
+          # A pull request's own files against its base, a moved file under both its names.
+          FILES_OF_PULL: '.[] | .filename, (.previous_filename // empty)'
         run: |
           set +e
           code=true
           migrations=true
           movement=true
           # decide-from-files:start (whatChanged.test.ts runs these lines as they stand)
-          decide() {
-            if [ -z "$files" ] || ! grep -qvE '\.md$' <<<"$files"; then code=false; fi
-            if ! grep -qE '^apps/api/drizzle/' <<<"$files"; then migrations=false; fi
+          # Whether `$files`, a pull request's, hold nothing the movement's tests and proof read.
+          reads_nothing() {
             # grep answers 1 for "no such line" and 2 for a list it cannot read: only three plain 1s leave them out.
             local own outside opened
             grep -qxF '.github/workflows/ci.yml' <<<"$files"; own=$?
             grep -qvE "$MOVEMENT_NEVER_READS" <<<"$files"; outside=$?
             grep -qE "$MOVEMENT_READS" <<<"$files"; opened=$?
-            if [ "$EVENT" = pull_request ] && [ -n "$MOVEMENT_NEVER_READS" ] && [ -n "$MOVEMENT_READS" ] &&
-              [ "$own" -eq 1 ] && [ "$outside" -eq 1 ] && [ "$opened" -eq 1 ]; then movement=false; fi
+            [ "$EVENT" = pull_request ] && [ -n "$MOVEMENT_NEVER_READS" ] && [ -n "$MOVEMENT_READS" ] &&
+              [ "$own" -eq 1 ] && [ "$outside" -eq 1 ] && [ "$opened" -eq 1 ]
+          }
+          decide() {
+            if [ -z "$files" ] || ! grep -qvE '\.md$' <<<"$files"; then code=false; fi
+            if ! grep -qE '^apps/api/drizzle/' <<<"$files"; then migrations=false; fi
+            if reads_nothing; then movement=false; fi
+          }
+          # A pull request that took master in (Kd, 2026-12-13): the distance from its own green run holds everything
+          # master brought, and past 300 files nothing is judged at all, so the movement's parts ran on jobs that
+          # never touched them (41d, Q7 and a test's fix that morning). What master brought passed there, on the job
+          # that changed it and on master's own run. So the movement's parts are left out as well when the pull
+          # request's OWN files against its base (GitHub's list of them, 3,000 at most) hold nothing they read: the
+          # same lists and the same three plain 1s. An error, an empty list or a full one leaves them running, and
+          # nothing but the movement's parts is judged this way.
+          judge_own_files() {
+            local files
+            if [ "$EVENT" != pull_request ] || [ "$movement" != true ] || [ -z "$PULL" ]; then return 0; fi
+            files=$(gh api --paginate "repos/$REPO/pulls/$PULL/files?per_page=100" --jq "$FILES_OF_PULL") || return 0
+            if [ -z "$files" ] || [ "$(wc -l <<<"$files")" -ge 3000 ]; then return 0; fi
+            echo "the pull request's own files against $BASE:"
+            echo "$files" | sed 's/^/  /'
+            if reads_nothing; then movement=false; fi
           }
           # decide-from-files:end
           # Judge the head against the newest green run of `$2` pushes on branch
@@ -113,6 +137,7 @@ jobs:
           # pull request itself.
           judge_from "$BRANCH" "$EVENT" || { [ -n "$BASE" ] && judge_from "$BASE" push; } ||
             echo "no earlier green run that this commit grew from"
+          judge_own_files
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "migrations=$migrations" >> "$GITHUB_OUTPUT"
           echo "movement=$movement" >> "$GITHUB_OUTPUT"

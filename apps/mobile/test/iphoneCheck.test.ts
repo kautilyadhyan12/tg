@@ -6,7 +6,8 @@ import { MODELS, modelUrl } from "../../../packages/movement/scripts/phoneRun";
 // The iPhone check (ROADMAP Stage 5 41a): GitHub's Mac builds the app for Apple's simulator at every phone change.
 // The worst it could do to a real person: the repository is public, so everything the check prints is public, and a
 // secret or a tester's address in it would be published. It uses no secret, its token can only read, and a pull
-// request from somebody else's copy of the repository runs it with nothing more.
+// request from somebody else's copy of the repository runs it with nothing more. The token is named in two steps
+// alone: those that find and fetch an app another run of this repository built from the same files.
 
 const repo = join(__dirname, "..", "..", "..");
 const text = (...path: string[]): string => readFileSync(join(repo, ...path), "utf8").replace(/\r\n/g, "\n");
@@ -24,12 +25,14 @@ const code = (yaml: string): string =>
 
 describe("the iPhone check prints nothing private (the worst thing)", () => {
   it("uses no secret, and is never started with the repository's own rights for somebody else's change", () => {
-    expect(code(workflow)).not.toMatch(/secrets\.|GITHUB_TOKEN|github\.token/);
+    expect(code(workflow)).not.toMatch(/secrets\.|GITHUB_TOKEN/);
+    // The run's own token, which can only read, and only where the lent app is found and fetched.
+    expect(code(workflow).match(/^.*github\.token.*$/gm)?.map((line) => line.trim())).toEqual(["GH_TOKEN: ${{ github.token }}", "github-token: ${{ github.token }}"]);
     expect(code(workflow)).not.toMatch(/pull_request_target|workflow_run/);
   });
 
   it("holds a token that can only read, and leaves it nowhere on the machine", () => {
-    expect(code(workflow)).toMatch(/^permissions:\n {2}contents: read\n\n/m);
+    expect(code(workflow)).toMatch(/^permissions:\n {2}actions: read[^\n]*\n {2}contents: read\n\n/m);
     // No job widens it for itself.
     expect(code(workflow).match(/^[ \t]+permissions:/gm)).toBeNull();
     expect(code(workflow)).toMatch(/actions\/checkout@v4\n\s+with:\n\s+fetch-depth: 1\n\s+persist-credentials: false/);
@@ -54,6 +57,40 @@ describe("the iPhone check prints nothing private (the worst thing)", () => {
     expect(code(build)).toMatch(/^echo feature2 > \.copy$/m);
     expect(code(workflow)).toContain("run: bash apps/mobile/scripts/iphone-build.sh");
     for (const file of [workflow, build]) expect(code(file)).not.toMatch(/KWAZO_BUILD|PHONE_SERVER|PHONE_WEBSITE/);
+  });
+});
+
+// A walk asked for on a branch built the app its pull request's check had just built (41d, 2026-12-13: 16 minutes).
+// The worst the lending could do: a walk pictures an app that is not this code's. So the lent app is named by every
+// file the app is built from, comes only from a run of this repository's own, and any doubt builds it as before.
+describe("an app already built from the same files is lent, never another", () => {
+  const KEY = "${{ steps.built.outputs.cache-primary-key }}";
+  it("is kept and fetched under the key of every file the app is built from", () => {
+    expect(code(workflow)).toMatch(/id: built\n\s+uses: actions\/cache\/restore@v4\n\s+with:\n\s+path: built-app\n\s+key: iphone-app-\$\{\{ steps\.machine\.outputs\.image \}\}-\$\{\{ hashFiles\(/);
+    expect(code(workflow)).toContain(`KEY: ${KEY}`);
+    expect(code(workflow)).toContain('gh api -X GET "repos/$REPO/actions/artifacts" -f name="$KEY"');
+    expect(code(workflow)).toContain(`uses: actions/download-artifact@v4\n        if: steps.lent.outputs.run != ''\n        continue-on-error: true\n        with:\n          name: ${KEY}\n          run-id: \${{ steps.lent.outputs.run }}`);
+    expect(code(workflow)).toContain(`uses: actions/upload-artifact@v4\n        if: steps.build.outcome == 'success'\n        continue-on-error: true\n        with:\n          name: ${KEY}`);
+  });
+
+  it("takes only an app a run of this repository's own kept, never a fork's and never one past its days", () => {
+    const ours = /^ +OURS: '(.+)'$/m.exec(workflow)?.[1] ?? "";
+    expect(ours).toContain(".workflow_run.repository_id == .workflow_run.head_repository_id");
+    expect(ours).toContain(".expired == false");
+    expect(ours).toMatch(/\/\/ empty$/);
+  });
+
+  it("builds as before when none is found, when GitHub fails and when the lent app does not unpack", () => {
+    expect(code(workflow)).toContain('--jq "$OURS") || run=""');
+    expect(code(workflow)).toMatch(/if ditto -x -k "\$RUNNER_TEMP\/lent\/built-app\.zip" "\$BUILT" && ls -d "\$BUILT"\/\*\.app > \/dev\/null 2>&1; then\n\s+echo "HAVE_APP=true" >> "\$GITHUB_ENV"\n\s+else\n[^\n]+\n\s+rm -rf "\$BUILT"/);
+    expect(code(workflow)).toMatch(/- name: build for the simulator\n\s+id: build\n\s+if: env\.HAVE_APP != 'true'\n/);
+    // The app is here by GitHub's own keeping or by the unpacking above, and by nothing else.
+    expect(code(workflow).match(/HAVE_APP=true/g)).toHaveLength(2);
+    expect(code(workflow)).toMatch(/- name: the app is here\n\s+if: steps\.built\.outputs\.cache-hit == 'true'\n\s+run: echo "HAVE_APP=true" >> "\$GITHUB_ENV"/);
+  });
+
+  it("lends only an app this run built itself", () => {
+    expect(code(workflow).match(/if: steps\.build\.outcome == 'success'/g)).toHaveLength(2);
   });
 });
 
