@@ -32,6 +32,10 @@ vi.mock('../../api/orgsApi', async (importOriginal) => {
       getGymTags: vi.fn(),
       previewGroupMessage: vi.fn(),
       sendGroupMessage: vi.fn(),
+      getReadyMade: vi.fn(),
+      saveReadyMade: vi.fn(),
+      changeReadyMade: vi.fn(),
+      removeReadyMade: vi.fn(),
     },
   };
 });
@@ -80,8 +84,22 @@ const entry = (fullName) => {
 };
 const pageOf = (entries, total = entries.length) => ({ data: { page: memberListEntriesPageSchema.parse({ total, entries, cursor: null }) } });
 const person = (one) => ({ entryId: one.entryId, name: one.fullName });
-const boxOf = (over) => ({ data: { preview: gymGroupMessagePreviewSchema.parse({ sendCount: over.send.length, kept: [], leftToday: 3, sendDigest: 'box-1', ...over }) } });
-const doneOf = (done) => ({ data: gymGroupMessageDoneResponseSchema.parse({ done: { kept: [], leftToday: 2, ...done } }) });
+/** The box as the server answers it. Unless given, an offer goes to the same people as a notice. */
+const previewOf = (over) => {
+  const sendDigest = over.sendDigest ?? 'box-1';
+  return gymGroupMessagePreviewSchema.parse({
+    sendCount: over.send.length,
+    kept: [],
+    leftToday: 3,
+    noticesLeftToday: 5,
+    sendDigest,
+    news: { sendCount: over.send.length, send: over.send, weekFull: { count: 0, people: [] }, sendDigest },
+    ...over,
+  });
+};
+const boxOf = (over) => ({ data: { preview: previewOf(over) } });
+const doneOf = (done) => ({ data: gymGroupMessageDoneResponseSchema.parse({ done: { kept: [], leftToday: 2, noticesLeftToday: 5, ...done } }) });
+const listOf = (more = {}) => ({ data: { readyMade: { own: [], country: 'IN', cardsInApp: false, ...more } } });
 const refusal = (status, data) => Object.assign(new Error('refused'), { response: { status, data } });
 
 let ada;
@@ -91,7 +109,11 @@ let cara;
 const draw = (props = {}) => render(<MemberListPanel gymId={GYM} gym={GYM_ROW} words={WORDS} readOnly={false} refreshKey={0} {...props} />);
 const tickOf = (name) => screen.getByRole('checkbox', { name: `Select ${name}` });
 const bar = () => within(screen.getByTestId('sel-bar'));
-const type = (box, words) => fireEvent.change(box.getByLabelText('Your message'), { target: { value: words } });
+/** Types the words and, where the box asks whether everyone needs to know it today, answers. */
+const type = (box, words, kind = 'news') => {
+  fireEvent.change(box.getByLabelText('Your message'), { target: { value: words } });
+  if (kind !== null && box.queryByTestId(`kind-${kind}`) !== null) fireEvent.click(box.getByTestId(`kind-${kind}`));
+};
 /** Ticks Ada and Ben and opens the box. */
 const open = async (preview) => {
   orgService.previewGroupMessage.mockResolvedValue(preview);
@@ -112,6 +134,7 @@ beforeEach(() => {
   orgService.getMemberListEntries.mockResolvedValue(pageOf([ada, ben, cara]));
   orgService.getInvitePreview.mockRejectedValue(new Error('not asked here'));
   orgService.getGymTags.mockResolvedValue({ data: { tags: [] } });
+  orgService.getReadyMade.mockResolvedValue(listOf());
 });
 
 afterEach(() => {
@@ -135,7 +158,7 @@ describe('Send message, for the people selected', () => {
     expect(within(box.getByTestId('message-names-not_in_app')).getByText('Ben Carter')).toBeTruthy();
     // Cara was never ticked: she is nowhere in the box.
     expect(box.queryByText('Cara Diaz')).toBeNull();
-    expect(box.getByTestId('message-today').textContent).toBe('You can send 3 more messages to groups today.');
+    expect(box.getByTestId('message-today').textContent).toBe('Today you can still send 3 offers or greetings and 5 notices.');
     // The button says how many, and cannot be pressed with nothing typed.
     const button = box.getByTestId('message-press');
     expect(button.textContent).toBe('Send to 1 person');
@@ -151,7 +174,7 @@ describe('Send message, for the people selected', () => {
     const [gym, sent] = orgService.sendGroupMessage.mock.calls[0];
     expect(gym).toBe(GYM);
     // The box's people go back with it, so different people are never sent it.
-    expect(sent).toEqual({ selection: ticked, body: 'Closed on Monday.', sendCount: 1, sendDigest: 'box-1', key: expect.stringMatching(/^[0-9a-f-]{36}$/) });
+    expect(sent).toEqual({ selection: ticked, kind: 'news', body: 'Closed on Monday.', sendCount: 1, sendDigest: 'box-1', key: expect.stringMatching(/^[0-9a-f-]{36}$/) });
     fireEvent.click(box.getByRole('button', { name: 'Done' }));
     expect(screen.queryByTestId('message-box')).toBeNull();
   });
@@ -190,14 +213,21 @@ describe('Send message, for the people selected', () => {
     expect(box.getByRole('button', { name: 'Cancel' })).toBeTruthy();
   });
 
-  it('the three for the day are used: the box says so and has no Send', async () => {
-    const box = await open(boxOf({ selected: 2, send: [person(ada), person(ben)], leftToday: 0 }));
-    expect((await box.findByTestId('message-today')).textContent).toBe(GYM_GROUP_MESSAGE_WORDS.day_full);
+  it("the day's messages are used: both kinds, and the box has no words to type and no Send; offers alone, and a notice still goes", async () => {
+    const box = await open(boxOf({ selected: 2, send: [person(ada), person(ben)], leftToday: 0, noticesLeftToday: 0 }));
+    expect((await box.findByTestId('message-today')).textContent).toBe("You've sent 3 offers or greetings and 5 notices today, the most for one day. You can send again tomorrow.");
     expect(box.queryByLabelText('Your message')).toBeNull();
     expect(box.queryByTestId('message-press')).toBeNull();
     cleanup();
-    const one = await open(boxOf({ selected: 2, send: [person(ada), person(ben)], leftToday: 1 }));
-    expect((await one.findByTestId('message-today')).textContent).toBe('You can send 1 more message to a group today.');
+    const offers = await open(boxOf({ selected: 2, send: [person(ada), person(ben)], leftToday: 0, noticesLeftToday: 4 }));
+    expect((await offers.findByTestId('message-today')).textContent).toBe("You've sent 3 offers or greetings today, the most for one day. You can still send 4 notices today.");
+    type(offers, 'Happy Holi from all of us.', 'news');
+    expect(offers.queryByTestId('message-press')).toBeNull();
+    fireEvent.click(offers.getByTestId('kind-notice'));
+    expect(offers.getByTestId('message-press').textContent).toBe('Send to 2 people');
+    cleanup();
+    const one = await open(boxOf({ selected: 2, send: [person(ada), person(ben)], leftToday: 1, noticesLeftToday: 1 }));
+    expect((await one.findByTestId('message-today')).textContent).toBe('Today you can still send 1 offer or greeting and 1 notice.');
   });
 
   it('words that cannot go are said at once and nothing is sent; too many disable Send', async () => {
@@ -239,7 +269,7 @@ describe('Send message, for the people selected', () => {
     const box = await open(boxOf({ selected: 2, send: [person(ada), person(ben)] }));
     await box.findByTestId('message-send');
     type(box, 'The Saturday class is full.');
-    const now = gymGroupMessagePreviewSchema.parse({ selected: 2, sendCount: 1, send: [person(ada)], kept: [{ reason: 'switched_off', count: 1, people: [person(ben)] }], leftToday: 3, sendDigest: 'box-2' });
+    const now = previewOf({ selected: 2, send: [person(ada)], kept: [{ reason: 'switched_off', count: 1, people: [person(ben)] }], sendDigest: 'box-2' });
     orgService.sendGroupMessage.mockRejectedValueOnce(refusal(409, { error: 'group_message_people_changed', message: GYM_GROUP_MESSAGE_WORDS.people_changed, preview: now }));
     fireEvent.click(box.getByTestId('message-press'));
     expect((await box.findByRole('alert')).textContent).toBe(GYM_GROUP_MESSAGE_WORDS.people_changed);

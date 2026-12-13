@@ -8,7 +8,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, within, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { GYM_GROUP_MESSAGE_WORDS, GYM_SENT_MESSAGES_KEPT_WORDS, gymSentMessagePeopleResponseSchema, gymSentMessagesResponseSchema } from '@app/shared';
+import { GYM_SENT_MESSAGES_KEPT_WORDS, gymSentMessagePeopleResponseSchema, gymSentMessagesResponseSchema } from '@app/shared';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -58,8 +58,8 @@ const gymRow = (more = {}) => ({
 });
 const otherRow = { ...gymRow(), id: OTHER, slug: 'oak-studio', name: 'Oak Studio' };
 
-const message = (n, more = {}) => ({ id: id(n), body: `Notice ${String(n)}`, sentByName: 'Jordan Hayes', sentAt: '2026-03-09T17:05:00.000Z', people: 12, ...more });
-const answer = (messages, next = null, leftToday = 3) => ({ data: gymSentMessagesResponseSchema.parse({ page: { messages, next, leftToday } }) });
+const message = (n, more = {}) => ({ id: id(n), kind: 'news', body: `Notice ${String(n)}`, sentByName: 'Jordan Hayes', sentAt: '2026-03-09T17:05:00.000Z', people: 12, ...more });
+const answer = (messages, next = null, leftToday = 3, noticesLeftToday = 5) => ({ data: gymSentMessagesResponseSchema.parse({ page: { messages, next, leftToday, noticesLeftToday } }) });
 const names = (people, named = people.length, gone = 0) => ({ data: gymSentMessagePeopleResponseSchema.parse({ sentTo: { people, named, gone } }) });
 const failed = () => ({ response: { status: 500, data: {} } });
 
@@ -127,9 +127,13 @@ describe('the words of a sent message', () => {
     expect(sentToWords(1)).toBe('Sent to 1 person');
     expect(sentToWords(1200)).toBe('Sent to 1,200 people');
     expect([initialsOf('Nora Owner'), initialsOf('nora'), initialsOf('Ana María de la Cruz'), initialsOf('  '), initialsOf(null)]).toEqual(['NO', 'NO', 'AC', '', '']);
-    expect(sentTodayWords(3)).toBe('You can send 3 more messages to groups today. To send one, tick the members you want on your list, then press Send message.');
-    expect(sentTodayWords(1, 'clients')).toBe('You can send 1 more message to a group today. To send one, tick the clients you want on your list, then press Send message.');
-    expect(sentTodayWords(0)).toBe(GYM_GROUP_MESSAGE_WORDS.day_full);
+    expect(sentTodayWords(3, 5)).toBe('Today you can still send 3 offers or greetings and 5 notices. To send one, tick the members you want on your list, then press Send message.');
+    expect(sentTodayWords(1, 1, 'clients')).toBe('Today you can still send 1 offer or greeting and 1 notice. To send one, tick the clients you want on your list, then press Send message.');
+    expect(sentTodayWords(0, 2)).toBe(
+      "You've sent 3 offers or greetings today, the most for one day. You can still send 2 notices today. To send one, tick the members you want on your list, then press Send message.",
+    );
+    expect(sentTodayWords(2, 0)).toBe("You've sent 5 notices today, the most for one day. You can still send 2 offers or greetings today. To send one, tick the members you want on your list, then press Send message.");
+    expect(sentTodayWords(0, 0)).toBe("You've sent 3 offers or greetings and 5 notices today, the most for one day. You can send again tomorrow.");
     expect(sentGoneWords(1)).toBe("1 more person got it and has since deleted their account, so we can't name them.");
     expect(sentGoneWords(2)).toBe("2 more people got it and have since deleted their accounts, so we can't name them.");
   });
@@ -159,7 +163,7 @@ describe('the Sent messages page', () => {
       answer(
         [
           message(2, { body: 'Zed, your locker key is at the desk.\n\nAsk for Sam.', people: 1 }),
-          message(1, { body: 'Closed on Monday.', sentByName: null, people: 1200, sentAt: '2026-03-08T14:05:00.000Z' }),
+          message(1, { kind: 'notice', body: 'Closed on Monday.', sentByName: null, people: 1200, sentAt: '2026-03-08T14:05:00.000Z' }),
         ],
         null,
         2,
@@ -172,16 +176,17 @@ describe('the Sent messages page', () => {
     expect(list).toHaveLength(2);
     // The words as typed, line breaks kept; who sent it and when; to how many.
     expect(within(list[0]).getByTestId('sent-message-words').textContent).toBe('Zed, your locker key is at the desk.\n\nAsk for Sam.');
-    expect(within(list[0]).getByTestId('sent-message-by').textContent).toBe('Jordan Hayes12:05 PM');
+    expect(within(list[0]).getByTestId('sent-message-by').textContent).toBe('Jordan Hayes12:05 PMOffer or greeting');
+    expect(within(list[1]).getByTestId('sent-message-kind').textContent).toBe('Notice');
     expect(peopleButton(list[0]).textContent).toBe('Sent to 1 person');
-    expect(within(list[1]).getByTestId('sent-message-by').textContent).toBe('Someone no longer here9:05 AM');
+    expect(within(list[1]).getByTestId('sent-message-by').textContent).toBe('Someone no longer here9:05 AMNotice');
     expect(peopleButton(list[1]).textContent).toBe('Sent to 1,200 people');
     // A heading for each day.
     expect(screen.getAllByTestId('sent-day-heading').map((h) => h.textContent)).toEqual(['9 March', '8 March']);
     // How long it is kept, and how many more can go today, with the way to send one.
     expect(screen.getByText((text) => text.includes(GYM_SENT_MESSAGES_KEPT_WORDS))).toBeTruthy();
     expect(screen.getByTestId('sent-today').textContent).toBe(
-      'You can send 2 more messages to groups today. To send one, tick the members you want on your list, then press Send message.Go to members',
+      'Today you can still send 2 offers or greetings and 5 notices. To send one, tick the members you want on your list, then press Send message.Go to members',
     );
     expect(screen.getByTestId('sent-send-one').getAttribute('href')).toBe('/console/iron-house/members');
     expect(screen.queryByText('Load more')).toBeNull();
@@ -294,12 +299,27 @@ describe('the Sent messages page', () => {
     expect(within(none).getByRole('link', { name: 'Go to clients' })).toBeTruthy();
   });
 
+  it('each message says its kind: a notice, an offer or greeting, or a come-back message written from At risk', async () => {
+    orgService.getSentMessages.mockResolvedValue(
+      answer([message(3, { kind: 'notice' }), message(2, { kind: 'news' }), message(1, { kind: 'come_back', people: 1 })]),
+    );
+    draw();
+    const list = await rows();
+    expect(list.map((one) => within(one).getByTestId('sent-message-kind').textContent)).toEqual(['Notice', 'Offer or greeting', 'Come-back message']);
+  });
+
   it('a full day says so with no button to the list, and a gym that can change nothing has neither', async () => {
-    orgService.getSentMessages.mockResolvedValue(answer([message(1)], null, 0));
+    orgService.getSentMessages.mockResolvedValue(answer([message(1)], null, 0, 0));
     draw();
     await rows();
-    expect(screen.getByTestId('sent-today').textContent).toBe(GYM_GROUP_MESSAGE_WORDS.day_full);
+    expect(screen.getByTestId('sent-today').textContent).toBe("You've sent 3 offers or greetings and 5 notices today, the most for one day. You can send again tomorrow.");
     expect(screen.queryByTestId('sent-send-one')).toBeNull();
+    cleanup();
+    // Offers used up, notices left: the way to send one stays.
+    orgService.getSentMessages.mockResolvedValue(answer([message(1)], null, 0, 4));
+    draw();
+    await rows();
+    expect(screen.getByTestId('sent-send-one')).toBeTruthy();
     cleanup();
     resetConsoleOrgs();
     orgService.getMine.mockResolvedValue({ data: { orgs: [gymRow({ consoleReadOnly: true })] } });
