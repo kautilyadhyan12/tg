@@ -407,7 +407,7 @@ export async function readMoney(
       FROM (SELECT p.recorded_by,
                    -- Paid by the member in the app; or the card on file charged on its schedule, whose charge is the
                    -- payment's own key. A Charge card press is its staff member's, whatever became of their account.
-                   CASE WHEN p.method = 'app' THEN 'app'
+                   CASE WHEN p.method IN ('app','online','cash_app') THEN 'app'
                         WHEN p.method = 'company' AND EXISTS (SELECT 1 FROM gym_card_charges cc
                                                               WHERE cc.id = p.request_key AND cc.gym_id = p.gym_id
                                                                 AND cc.member_payment_id = p.id AND cc.by_schedule) THEN 'automatic'

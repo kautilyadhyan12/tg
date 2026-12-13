@@ -131,7 +131,7 @@ export const APP_PAYMENT_STAFF_WORDS = {
   /** Delete permanently while one of the person's pages is open: what Square took would have no bill to go on. */
   delete_open: "This person is paying or buying in the app right now. Delete them once their payment is finished.",
   /** Void payment on a payment made in the app: Square holds the money. */
-  void_app: "This was paid in the app. To give the money back, press Refund on the payment.",
+  void_app: "This was paid online. To give the money back, press Refund on the payment.",
 } as const;
 
 /** Close payment page pressed under a fee (18k-ii-b): as `APP_PAYMENT_STAFF_WORDS`, naming the fee. */

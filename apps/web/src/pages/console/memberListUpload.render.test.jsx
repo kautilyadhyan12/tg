@@ -241,6 +241,30 @@ describe('the worst thing: nobody leaves who was not answered for', () => {
   // should be separate … by default added … untick or untick all at once". THE WORST THING:
   // a member the front desk added today, whom the gym's export cannot hold yet, moved to
   // past members and out of the app by a They've left meant for the file's own people.
+  // Q7: somebody who joined and paid on the business's website is one of the people added in this app, never "added manually".
+  it("a person who joined from the website is counted with those added in this app, says how they joined, and stays", async () => {
+    const vera = missingOne(4, 'Vera Ortiz', { inApp: true }, { source: 'website', addedAt: '2026-09-21T09:00:00.000Z' });
+    orgService.getMemberListMissing.mockResolvedValueOnce(missingRead([olivia, liam, vera]));
+    await reviewWith(
+      preview({
+        list: list({ new: 3, unchanged: 7, gone: 3, canBeInvited: 3 }),
+        statuses: [
+          { label: 'Active', count: 10, new: 3, changed: 0, unchanged: 4, gone: 2 },
+          { label: 'Cancelled', count: 4, new: 0, changed: 0, unchanged: 3, gone: 1 },
+        ],
+        guard: { ...calm, entriesGoing: 3, listSize: 10 },
+      }),
+    );
+    await within(await screen.findByTestId('missing')).findAllByTestId('missing-row');
+    const hand = within(screen.getByTestId('hero-hand'));
+    expect(hand.getByText('1')).toBeTruthy();
+    expect(hand.getByText('added in this app, not in this file')).toBeTruthy();
+    fireEvent.click(hand.getByRole('button', { name: 'See who' }));
+    const group = within(screen.getByTestId('hand'));
+    expect(within(group.getByTestId('hand-row')).getByTestId('gone-added').textContent).toMatch(/^Joined from your page · 21 Sep( 2026)?$/);
+    expect(group.getByLabelText('Vera Ortiz stays on your list').checked).toBe(true);
+  });
+
   it("members added in this app are counted apart and stay unless unticked: They've left with nobody ticked moves only the file's own people", async () => {
     const priya = missingOne(4, 'Priya Nair', {}, { source: 'typed', addedAt: '2026-09-20T09:00:00.000Z', paymentStatus: null });
     const tom = missingOne(5, 'Tom Reid', { inApp: true }, { source: 'member', addedAt: '2026-09-18T09:00:00.000Z' });
@@ -265,11 +289,11 @@ describe('the worst thing: nobody leaves who was not answered for', () => {
     // Beside the new members and those already on the list: the people added here.
     const hand = within(screen.getByTestId('hero-hand'));
     expect(hand.getByText('2')).toBeTruthy();
-    expect(hand.getByText('added manually, not in this file')).toBeTruthy();
+    expect(hand.getByText('added in this app, not in this file')).toBeTruthy();
     fireEvent.click(hand.getByRole('button', { name: 'See who' }));
     const group = within(screen.getByTestId('hand'));
     expect(group.getByTestId('hand-help').textContent).toBe(
-      'Added by your staff in this app, so your file may not have them yet. They stay on your list. Untick anyone who has left.',
+      'Added in this app, not from a file, so your file may not have them yet. They stay on your list. Untick anyone who has left.',
     );
     const handRows = group.getAllByTestId('hand-row');
     expect(within(handRows[0]).getByTestId('gone-added').textContent).toMatch(/^Added manually · 20 Sep( 2026)?$/);

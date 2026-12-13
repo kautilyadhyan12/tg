@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { ArrowRight, ArrowUp, Check, ChevronDown, Clock, Loader2, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import {
@@ -10,6 +10,8 @@ import {
   GYM_PAGE_PHOTO_PLACE_WORDS,
   JOIN_WORDS,
   LEAD_SOURCES,
+  WEBSITE_JOIN_PAID_PARAM,
+  WEBSITE_JOIN_WORDS,
   coachOfSpot,
   coachSpot,
   gymContactTel,
@@ -19,12 +21,16 @@ import {
 } from '@app/shared';
 import { errorCode, errorStatus, errorText } from '../api/apiErrors';
 import { websiteApi } from '../api/publicPageApi';
-import { EMPTY_ENQUIRY, PUBLIC_PAGE_INK, dayWords, drawnPhoto, enquiryBody, enquiryProblem, facilityLines, hoursView, offerEndsWords, pageLinkList, weekView } from './gymPublicView';
+import { EMPTY_ENQUIRY, dayWords, drawnPhoto, enquiryBody, enquiryProblem, facilityLines, hoursView, offerEndsWords, pageLinkList, weekView } from './gymPublicView';
 import { lookOf, menuPlan, pageColours, pageParts, robotCheckTheme } from './gymPageLooks';
 import { useRobotCheck } from './useRobotCheck';
 import PhotoViewer from '../components/common/PhotoViewer';
 import PageLinkIcon from './PageLinkIcon';
 import WebsiteReport from './WebsiteReport';
+import { Field } from './pageForm';
+import { V, inputClass, inputStyle } from './pageFormLook';
+import { JoinReturn, PayOnline, PayOnlinePreview } from './WebsitePayOnline';
+import { paidParam } from './websiteJoinView';
 import './gymPage.css';
 
 // A gym's own page, `/gyms/{slug}` (ROADMAP 20c-iv-a; spec Part 3 §16.3): a menu bar with the gym's logo (Q2) or name, its
@@ -37,42 +43,7 @@ import './gymPage.css';
 
 // The public pages' own look (a member's invite page and the others that import these): light, whatever the app's look.
 // This page draws its look's colours instead, and the form takes them where it is put on this page.
-export const INK = PUBLIC_PAGE_INK;
-export const MUTED = '#5E5A52';
-export const LINE = '#E4E1DA';
-export const ACCENT = '#E8590C';
-
-/** The form's colours: the page's look where it sits on a gym's page, the public pages' own anywhere else. */
-const V = {
-  ink: `var(--pg-ink, ${INK})`,
-  muted: `var(--pg-muted, ${MUTED})`,
-  field: 'var(--pg-field, #fff)',
-  fieldLine: `var(--pg-field-line, ${LINE})`,
-  fill: `var(--pg-fill, ${ACCENT})`,
-  onFill: 'var(--pg-on-fill, #fff)',
-  accent: `var(--pg-accent, ${ACCENT})`,
-  bad: 'var(--pg-bad, #B42318)',
-  round: 'var(--pg-r-btn, 12px)',
-};
-
-const inputClass = 'w-full rounded-xl px-3.5 py-3 text-[16px] outline-none focus:ring-2';
-const inputStyle = { border: `1px solid ${V.fieldLine}`, background: V.field, color: V.ink, '--tw-ring-color': V.accent };
-
-function Field({ label, hint, children, htmlFor }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={htmlFor} className="text-[15px] font-semibold" style={{ color: V.ink }}>
-        {label}
-      </label>
-      {children}
-      {hint ? (
-        <p className="text-[14px]" style={{ color: V.muted }}>
-          {hint}
-        </p>
-      ) : null}
-    </div>
-  );
-}
+export { ACCENT, INK, LINE, MUTED } from './pageFormLook';
 
 /** The form: on the business's own page, and on a member's invite page (20e-ii-a), where
  *  `send` posts to that link and "How did you hear about us?" is not asked. `page` gives
@@ -312,10 +283,12 @@ function Jump({ to, className, children }) {
 
 /** The memberships the business shows (Q1), each with its button; the one pressed opens its form under it. Sent, the
  *  form says so in the same place. Nobody becomes a member by it: staff add them, and they pay at the front desk. */
-function Memberships({ page, send, preview, pictures = null }) {
+function Memberships({ page, send, preview, pictures = null, join = null }) {
   const [open, setOpen] = useState(null);
   /** The line whose form was sent: its box keeps only the done line. */
   const [sent, setSent] = useState(null);
+  /** Where a line takes payments online (Q7), its box opens on Pay online; `atDesk` is its other way, the form. */
+  const [atDesk, setAtDesk] = useState(false);
   const lines = page.memberships ?? [];
   if (lines.length === 0) return null;
   return (
@@ -325,6 +298,8 @@ function Memberships({ page, send, preview, pictures = null }) {
       <ul className="pg-plans">
         {lines.map((m) => {
           const opened = open === m.typeId;
+          const takesOnline = m.online === true && (join !== null || preview);
+          const online = takesOnline && !atDesk;
           return (
             <li key={m.typeId} className={opened ? 'pg-plan pg-plan-open' : 'pg-plan'} data-testid="page-membership">
               <div className="pg-plan-head">
@@ -355,12 +330,20 @@ function Memberships({ page, send, preview, pictures = null }) {
                 <div className="pg-join" data-testid="join-box">
                   {sent === m.typeId ? null : (
                     <div className="pg-join-head">
-                      <p className="pg-text">{JOIN_WORDS.intro(page.name, m.ask, m.free)}</p>
+                      <p className="pg-text">{online ? WEBSITE_JOIN_WORDS.intro(page.name) : JOIN_WORDS.intro(page.name, m.ask, m.free)}</p>
                       <button type="button" onClick={() => setOpen(null)} className="pg-link-btn">
                         Cancel
                       </button>
                     </div>
                   )}
+                  {online ? (
+                    <>
+                      {preview ? <PayOnlinePreview idPrefix={`pay-${m.typeId}`} /> : <PayOnline page={page} m={m} join={join} idPrefix={`pay-${m.typeId}`} />}
+                      <button type="button" onClick={() => setAtDesk(true)} className="pg-link-btn text-[15px] self-start">
+                        {WEBSITE_JOIN_WORDS.atDesk(page.name)}
+                      </button>
+                    </>
+                  ) : (
                   <EnquiryForm
                     page={page}
                     send={(body) => send({ ...body, ask: { kind: m.ask, typeId: m.typeId } })}
@@ -373,12 +356,19 @@ function Memberships({ page, send, preview, pictures = null }) {
                     onSent={() => setSent(m.typeId)}
                     preview={preview}
                   />
+                  )}
+                  {takesOnline && atDesk && sent !== m.typeId ? (
+                    <button type="button" onClick={() => setAtDesk(false)} className="pg-link-btn text-[15px] self-start">
+                      {WEBSITE_JOIN_WORDS.payOnline}
+                    </button>
+                  ) : null}
                 </div>
               ) : (
                 <button
                   type="button"
                   onClick={() => {
                     setSent(null);
+                    setAtDesk(false);
                     setOpen(m.typeId);
                   }}
                   className="pg-btn"
@@ -652,7 +642,7 @@ function ReachLines({ page, preview }) {
 const PART_SIZES = '(min-width: 1000px) 380px, (min-width: 640px) 50vw, 100vw';
 const MAIN_SIZES = '(min-width: 1000px) 560px, 100vw';
 
-export function GymPageView({ page, photos, logoSrc, send, preview = false, editor = null, report = null }) {
+export function GymPageView({ page, photos, logoSrc, send, preview = false, editor = null, report = null, join = null, overlay = null }) {
   const [viewing, setViewing] = useState(null);
   const { look, colour } = lookOf(page);
   const hours = hoursView(page.hours);
@@ -750,7 +740,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
         </ul>
       </section>
     ) : null,
-    memberships: <Memberships page={{ ...page, memberships: lines }} send={send} preview={preview} pictures={pictures('memberships')} />,
+    memberships: <Memberships page={{ ...page, memberships: lines }} send={send} preview={preview} pictures={pictures('memberships')} join={preview ? null : join} />,
     classes: has.classes ? <Timetable title={titleOf('classes')} timetable={timetable} /> : null,
     coaches: has.coaches ? <Coaches title={titleOf('coaches')} coaches={team} photos={teamPhotos} onOpen={(photo) => setViewing(viewable.indexOf(photo))} /> : null,
     faq: has.faq ? (
@@ -992,6 +982,8 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
             </div>
           </div>
         </footer>
+        {/* Back from Square's page (Q7): its box, in the page's look. */}
+        {overlay}
       </div>
       {/* Opened full size: the photo itself, never its small copy (Q6). */}
       {viewing !== null ? (
@@ -1026,6 +1018,24 @@ const consoleApi = websiteApi();
  *  it reads the page from. */
 export function Website({ slug, embedded = false, api = consoleApi }) {
   const [state, setState] = useState({ loading: true, page: null, error: null });
+  /** Back from Square's page (Q7): the payment its address names, until the person closes the box. */
+  const [paidId, setPaidId] = useState(() => (typeof window === 'undefined' ? null : paidParam(window.location.search)));
+  // Pay online's calls, bound to this business; one object for the page's life, so a box is not reset as the page re-draws.
+  const join = useMemo(
+    () => ({
+      quote: (body) => api.joinQuote(slug, body),
+      code: (body) => api.joinCode(slug, body),
+      pay: (body) => api.joinPay(slug, body),
+      status: (id) => api.joinStatus(slug, id),
+    }),
+    [api, slug],
+  );
+  const closePaid = () => {
+    setPaidId(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete(WEBSITE_JOIN_PAID_PARAM);
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+  };
 
   useEffect(() => {
     let gone = false;
@@ -1117,5 +1127,15 @@ export function Website({ slug, embedded = false, api = consoleApi }) {
   });
   // The logo is drawn a few hundred pixels wide at most: its small copy where it has one (Q6).
   const logoSrc = page.logo ? api.logoUrl(slug, page.logo.id, page.logo.small === true) : null;
-  return <GymPageView page={page} photos={photos} logoSrc={logoSrc} send={send} report={(body) => api.report(slug, body)} />;
+  return (
+    <GymPageView
+      page={page}
+      photos={photos}
+      logoSrc={logoSrc}
+      send={send}
+      report={(body) => api.report(slug, body)}
+      join={join}
+      overlay={paidId !== null ? <JoinReturn paymentId={paidId} status={join.status} onClose={closePaid} /> : null}
+    />
+  );
 }

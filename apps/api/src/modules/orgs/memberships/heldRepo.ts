@@ -773,8 +773,9 @@ export interface GiveHeldInput {
   requestKey: string;
   startsOn: string;
   paid: boolean;
-  /** How they paid, where `paid`: by hand, or in the app as they bought it (18k-iii-a), with Square's payment. */
-  method: MemberPaymentByHand | "app" | null;
+  /** How they paid, where `paid`: by hand, or in the app as they bought it (18k-iii-a), or on the business's website, by
+   *  card or Cash App (Q7), with Square's payment. */
+  method: MemberPaymentByHand | "app" | "online" | "cash_app" | null;
   /** The payment company's payment, for a payment made in the app. */
   provider?: { name: string; paymentId: string } | null;
   /** The price the screen showed; null where it showed none. */
@@ -1012,8 +1013,9 @@ export async function giveHeldIn(tx: TransactionSql, input: GiveHeldInput): Prom
     );
     if (opened === undefined) throw new Error("a new membership's bill was not opened");
     if (gift !== null) await markUsed(tx, { gymId: input.gymId, giftId: gift.id, billId: opened.id, saleId: null, offMinor: gift.offMinor, currency: type.currency, now: input.now });
-    // A payment in the app names Square's payment, as the column's rule asks of it.
-    if (input.method === "app" && (input.provider ?? null) === null) throw new Error("a payment in the app came without its payment company's payment");
+    // A payment in the app or on the website names Square's payment, as the column's rule asks of it.
+    const throughSquare = input.method === "app" || input.method === "online" || input.method === "cash_app";
+    if (throughSquare && (input.provider ?? null) === null) throw new Error("a payment in the app came without its payment company's payment");
     if (pays && input.method !== null) {
       const recorded = await insertPayment(
         tx,
@@ -1026,7 +1028,7 @@ export async function giveHeldIn(tx: TransactionSql, input: GiveHeldInput): Prom
           requestKey: input.requestKey,
           paidOn: input.today,
           recordedBy: input.actorUserId,
-          provider: input.method === "app" ? (input.provider ?? null) : null,
+          provider: throughSquare ? (input.provider ?? null) : null,
         },
         input.now,
       );

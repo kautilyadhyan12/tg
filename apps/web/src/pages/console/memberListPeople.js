@@ -290,7 +290,8 @@ export function goneWords(person, today = null) {
     on.paymentStatus ? `Payment: ${on.paymentStatus}` : null,
   ].filter((w) => w !== null && w !== '');
   const when = shortWhen(on.addedAt, today);
-  const added = on.source === 'typed' ? `Added manually · ${when}` : on.source === 'member' ? `Added from the app · ${when}` : null;
+  const added =
+    on.source === 'typed' ? `Added manually · ${when}` : on.source === 'member' ? `Added from the app · ${when}` : on.source === 'website' ? `Joined from your page · ${when}` : null;
   return { facts: facts.join(' · '), added };
 }
 

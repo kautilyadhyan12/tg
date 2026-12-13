@@ -95,6 +95,9 @@ async function answered(deps: PaymentsDeps, row: pays.AppPayRow, result: CardPay
     row,
     squarePaymentId: payment.id,
     card: seen,
+    // A card on file, never a wallet; nobody joins from the website with one.
+    wallet: null,
+    invites: null,
     taken: taken.currency === row.currency ? taken.amount : null,
     today: believed ? dayInTz(takenAt, tz) : dayInTz(now, tz),
     now,

@@ -1017,7 +1017,7 @@ export type MemberListUploadStatus = z.infer<typeof memberListUploadStatusSchema
 
 /** How somebody came to be on the list: out of a file, typed in by staff
  *  (3a-iv), or copied from an app member who joined by code (3a-iv). */
-export const memberListEntrySourceSchema = z.enum(["upload", "typed", "member"]);
+export const memberListEntrySourceSchema = z.enum(["upload", "typed", "member", "website"]);
 export type MemberListEntrySource = z.infer<typeof memberListEntrySourceSchema>;
 
 /** Which people a preview's names are asked for. `members_leaving` is not a
