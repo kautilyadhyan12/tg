@@ -57,7 +57,8 @@ public class HeartRateModule: Module {
     /// Apple's own "Turn On Bluetooth" box, with its way to Settings.
     Function("askRadio") { () -> Bool in Strap.shared.askRadio() }
 
-    /// Android's pairing (37f-ii-b): an iPhone pairs by itself when a monitor asks, so an app has no list and nothing to ask.
+    /// Android's pairing (37f-ii-b): on an iPhone, a monitor that wants pairing makes the iPhone ask the person, so an app
+    /// has no list and nothing to ask.
     Function("bonded") { () -> [String] in [] }
     Function("pair") { (_: String) -> String in "failed" }
     Function("bondState") { (_: String) -> String in "unknown" }
@@ -95,6 +96,8 @@ private final class Strap: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
   /// Each connection's own number: a timer set for an earlier one does nothing.
   private var connection = 0
   private var asking: [(String) -> Void] = []
+  /// Each ask's own number: only the newest ask's timer answers the asks still waiting.
+  private var askingRound = 0
   private var powerAlert: CBCentralManager?
 
   /// For the app's calls alone: Core Bluetooth's answers already run on the queue.
@@ -133,7 +136,11 @@ private final class Strap: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
       case .notDetermined:
         self.asking.append(answer)
         _ = self.manager()
-        self.queue.asyncAfter(deadline: .now() + Strap.askMostSeconds) { self.answerAsking(late: true) }
+        self.askingRound += 1
+        let round = self.askingRound
+        self.queue.asyncAfter(deadline: .now() + Strap.askMostSeconds) {
+          if round == self.askingRound { self.answerAsking(late: true) }
+        }
       default: answer("blocked")
       }
     }
@@ -288,14 +295,15 @@ private final class Strap: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
     central?.cancelPeripheralConnection(monitor)
   }
 
-  /// The watched monitor's connection is over: called again, later, or not at all, as the rules say.
-  private func afterDrop(_ monitor: CBPeripheral) {
+  /// The watched monitor's connection is over, or never began: called again, later, or not at all, as the rules decided.
+  private func after(_ monitor: CBPeripheral, _ decided: AfterDrop) {
+    if decided == .notOurs { return }
     connection += 1
     guard central?.state == .poweredOn else {
       rules.radioOff()
       return
     }
-    switch rules.dropped() {
+    switch decided {
     case .connectAgain:
       connect(monitor)
     case .tryLater:
@@ -305,7 +313,7 @@ private final class Strap: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
         guard let self, self.connection == mine, self.held == nil, !self.finding else { return }
         self.start()
       }
-    case .nothing:
+    case .nothing, .notOurs:
       held = nil
     }
   }
@@ -360,14 +368,12 @@ private final class Strap: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
 
   func centralManager(_ central: CBCentralManager, didFailToConnect monitor: CBPeripheral, error: Error?) {
     guard monitor === held else { return }
-    // Counted: one that fails at once each time falls to a try each minute, never a loop.
-    rules.missed()
-    afterDrop(monitor)
+    after(monitor, rules.failedToConnect())
   }
 
   func centralManager(_ central: CBCentralManager, didDisconnectPeripheral monitor: CBPeripheral, error: Error?) {
     guard monitor === held else { return }
-    afterDrop(monitor)
+    after(monitor, rules.disconnected())
   }
 
   func peripheral(_ monitor: CBPeripheral, didDiscoverServices error: Error?) {
@@ -395,10 +401,10 @@ private final class Strap: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
     guard monitor === held, characteristic.uuid == heartMeasurement else { return }
     if let error {
       let said = error as NSError
-      // It wanted pairing and the person refused it or let the box go: never called again by itself, so the box is
-      // not raised again and again (Android's 37v, H2).
-      if StrapRules.pairingRefused(domain: said.domain, code: said.code) { rules.pairingRefusedNow() }
-      missAndDrop(monitor)
+      // A pairing the person refused, or let go, is never called again by itself, so the box is not raised again and
+      // again (Android's 37v, H2): the rules decide from Apple's answer.
+      rules.notifyFailed(domain: said.domain, code: said.code)
+      central?.cancelPeripheralConnection(monitor)
       return
     }
     rules.askedNow(at: uptime())

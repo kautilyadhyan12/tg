@@ -121,23 +121,66 @@ do {
   var rules = StrapRules()
   _ = rules.watch(mine)
   rules.connectedNow(at: 0)
-  check("dropped (out of reach, switched off): called again at once", rules.dropped() == .connectAgain, "")
+  check("dropped (out of reach, switched off): called again at once", rules.disconnected() == .connectAgain, "")
+  check("a late answer from a connection already let go is not the new one's", rules.disconnected() == .notOurs, "")
   for _ in 0..<StrapRules.noHeartMost { rules.missed() }
-  check("three connections with no heart rate: called again in a minute, never in a loop", rules.dropped() == .tryLater, "")
-  _ = rules.keep(from: mine, atMs: startMs, bytes: polar(120), now: 1)
-  check("a reading forgives the misses before it", rules.dropped() == .connectAgain, "")
-  for _ in 0..<StrapRules.noHeartMost { rules.missed() }
+  rules.connectedNow(at: 1)
+  check("three connections with no heart rate: called again in a minute, never in a loop", rules.disconnected() == .tryLater, "")
+  rules.connectedNow(at: 2)
+  _ = rules.keep(from: mine, atMs: startMs, bytes: polar(120), now: 2)
+  check("a reading forgives the misses before it", rules.disconnected() == .connectAgain, "")
+  let fails = (0..<StrapRules.noHeartMost).map { _ in rules.failedToConnect() }
+  check("a connection that fails at once each time falls to a try each minute", fails == [.connectAgain, .connectAgain, .tryLater], "\(fails)")
   rules.radioOn()
-  check("Bluetooth switched on again starts afresh", rules.dropped() == .connectAgain, "")
-  rules.pairingRefusedNow()
-  check("its pairing refused: never called again by itself, so the iPhone's box is not raised again and again", rules.dropped() == .nothing, "")
+  rules.connectedNow(at: 3)
+  check("Bluetooth switched on again starts afresh", rules.disconnected() == .connectAgain, "")
+  rules.connectedNow(at: 4)
+  rules.askingNow(at: 4)
+  rules.notifyFailed(domain: CBATTErrorDomain, code: CBATTError.Code.insufficientAuthentication.rawValue)
+  check("Cancel in the iPhone's pairing box: never called again by itself, so the box is not raised again and again", rules.disconnected() == .nothing, "")
   rules.radioOn()
-  check("Bluetooth switched on again may ask again", rules.dropped() == .connectAgain, "")
-  rules.pairingRefusedNow()
+  rules.connectedNow(at: 5)
+  check("Bluetooth switched on again may ask again", rules.disconnected() == .connectAgain, "")
+  rules.connectedNow(at: 6)
+  rules.askingNow(at: 6)
+  rules.notifyFailed(domain: CBATTErrorDomain, code: CBATTError.Code.insufficientEncryption.rawValue)
+  _ = rules.disconnected()
   _ = rules.watch(mine)
-  check("picked again, it may ask again", rules.dropped() == .connectAgain, "")
+  rules.connectedNow(at: 7)
+  check("picked again, it may ask again", rules.disconnected() == .connectAgain, "")
   rules.unwatch()
-  check("nothing watched: nothing called", rules.dropped() == .nothing, "")
+  check("nothing watched: nothing called", rules.failedToConnect() == .nothing, "")
+}
+
+// ── Round one's H1: the iPhone's pairing box, never raised again and again ──
+
+do {
+  var unanswered = StrapRules()
+  _ = unanswered.watch(mine)
+  unanswered.connectedNow(at: 0)
+  unanswered.askingNow(at: 1)
+  let cut = unanswered.quiet(at: 61)
+  check("the pairing box left unanswered: let go after a minute, and never called again by itself", cut && unanswered.disconnected() == .nothing, "")
+
+  var dropped = StrapRules()
+  _ = dropped.watch(mine)
+  dropped.connectedNow(at: 0)
+  dropped.askingNow(at: 1)
+  check("Cancel in the pairing box seen as the link dropping: never called again by itself", dropped.disconnected() == .nothing, "")
+
+  var answered = StrapRules()
+  _ = answered.watch(mine)
+  answered.connectedNow(at: 0)
+  answered.askingNow(at: 1)
+  answered.askedNow(at: 1.05)
+  check("a strap that gave its heart rate and then dropped is called again, never taken for a refused pairing", answered.disconnected() == .connectAgain, "")
+
+  var refused = StrapRules()
+  _ = refused.watch(mine)
+  refused.connectedNow(at: 0)
+  refused.askingNow(at: 1)
+  refused.notifyFailed(domain: CBATTErrorDomain, code: CBATTError.Code.writeNotPermitted.rawValue)
+  check("asking refused for another reason is a miss, never a refused pairing", refused.disconnected() == .connectAgain && refused.noHeart == 1, "")
 }
 
 // ── Apple's own answers for a pairing the person refused: the codes are read from the Mac's Core Bluetooth ──

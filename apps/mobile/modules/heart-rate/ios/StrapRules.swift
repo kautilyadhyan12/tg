@@ -8,7 +8,7 @@ struct StrapSample: Equatable {
   let bytes: [Int]
 }
 
-/// What the strap code does once a connection drops.
+/// What the strap code does once a connection drops, or a connection asked for fails.
 enum AfterDrop: Equatable {
   /// Called again at once: the iPhone connects it whenever it is back in reach.
   case connectAgain
@@ -16,6 +16,8 @@ enum AfterDrop: Equatable {
   case tryLater
   /// Not called again by itself: nothing is watched, or its pairing was refused.
   case nothing
+  /// Not this connection's: the late answer to one already let go (the same monitor let go and watched again at once).
+  case notOurs
 }
 
 /// What the iPhone's strap code decides, with no Bluetooth in it, so GitHub's Mac checks it by itself (check/ios/main.swift):
@@ -104,17 +106,35 @@ struct StrapRules {
     heardAt = now
   }
 
-  /// One more connection with no heart rate: no heart rate service, no measurement, asking refused or failed.
+  /// One more connection with no heart rate: no heart rate service, or no measurement to ask for.
   mutating func missed() {
     noHeart += 1
     askingSince = nil
   }
 
-  mutating func pairingRefusedNow() {
-    pairingRefused = true
+  /// Asking for the heart rate failed: a miss, and where Apple says a pairing was not made (the person pressed Cancel in
+  /// the iPhone's box, or let it go), its pairing refused.
+  mutating func notifyFailed(domain: String, code: Int) {
+    missed()
+    if StrapRules.pairingRefused(domain: domain, code: code) { pairingRefused = true }
   }
 
-  mutating func dropped() -> AfterDrop {
+  /// The connection dropped (out of reach, switched off, let go by the quiet check). Dropped while the heart rate was still
+  /// being asked for, the iPhone's own pairing box was open or let go: its pairing refused, so the box is not raised again
+  /// and again (Android's 37v H2 and N1). A drop with no connection is the late answer to one already let go.
+  mutating func disconnected() -> AfterDrop {
+    guard connected else { return .notOurs }
+    if askingSince != nil { pairingRefused = true }
+    return next()
+  }
+
+  /// A connection asked for failed: a miss, so one that fails at once each time falls to a try each minute, never a loop.
+  mutating func failedToConnect() -> AfterDrop {
+    noHeart += 1
+    return next()
+  }
+
+  private mutating func next() -> AfterDrop {
     connected = false
     askingSince = nil
     if watched == nil || pairingRefused { return .nothing }

@@ -28,8 +28,8 @@ export interface HeartNative {
   status(): unknown;
   /** Android's own "Turn on Bluetooth?" box; an iPhone's "Turn On Bluetooth" box, with its way to Settings. */
   askRadio(): boolean;
-  /** The addresses of the devices paired with this phone (read through phoneBondedSchema); none on an iPhone, which pairs
-   *  a monitor by itself when the monitor asks. */
+  /** The addresses of the devices paired with this phone (read through phoneBondedSchema); none on an iPhone, where a
+   *  monitor that wants pairing makes the iPhone ask the person. */
   bonded(): unknown;
   /** Pair with this monitor (37f-ii-b): "started" (Android asks the person), "already", "failed". */
   pair(address: string): string;

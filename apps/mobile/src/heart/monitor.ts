@@ -381,6 +381,15 @@ export function bluetoothAskable(): boolean {
   return native?.canAsk?.() === true;
 }
 
+/** On an iPhone (41e, round one's L2): the monitor saved is one this iPhone has never connected to, so it is never found
+ *  here. An iPhone's name for a monitor is that iPhone's alone, and the file naming it comes over to a new iPhone in a
+ *  backup. The iPhone's code listens for such a one (`finding`); a monitor it knows it connects straight away. */
+export function monitorUnknownHere(): boolean {
+  if (Platform.OS !== "ios" || native === null) return false;
+  const status = phoneHeartStatusSchema.safeParse(native.status());
+  return status.success && status.data.finding;
+}
+
 /** Android's "Nearby devices" (12 and later), or the location older Androids need to find a monitor; an iPhone's own
  *  Bluetooth box (41e). "blocked": the person said Don't allow before, so only the app's settings can change it. */
 export async function askNearby(): Promise<"granted" | "denied" | "blocked"> {

@@ -23,6 +23,7 @@ import {
   forgetMonitor,
   heartNow,
   isPaired,
+  monitorUnknownHere,
   needsPairing,
   pairMonitor,
   pullHeart,
@@ -239,7 +240,13 @@ function SavedStep({ monitor, said, running, onChange, onRemove }: { monitor: Mo
       {bpm === null ? <BluetoothProblem state={bluetooth} doing="connect" /> : null}
       {bluetooth === "on" && bpm === null ? (
         <Txt kind="small" colour="textFaint" style={styles.centredText}>
-          {running ? "Wear it to connect." : "Wear it to connect. Still no signal? Change monitor and find it again."}
+          {monitorUnknownHere()
+            ? running
+              ? "This iPhone hasn't connected to it before. Find it again after your run."
+              : "This iPhone hasn't connected to it before. Press Change monitor and find it again."
+            : running
+              ? "Wear it to connect."
+              : "Wear it to connect. Still no signal? Change monitor and find it again."}
         </Txt>
       ) : null}
       {running ? null : (

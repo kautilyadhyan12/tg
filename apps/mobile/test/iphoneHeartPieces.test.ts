@@ -76,6 +76,33 @@ describe("what an iPhone hands over is what the app reads", () => {
   });
 });
 
+// The module's own control flow runs only on an iPhone (no simulator has Bluetooth): each of Core Bluetooth's answers is
+// handed to the rules, which decide, and which the Mac checks (round one, tests 2). Here, that each answer is handed over.
+describe("each of Core Bluetooth's answers is decided by the rules", () => {
+  it("a drop and a failed connection go to the rules, and what they decide is done", () => {
+    expect(module).toContain("didDisconnectPeripheral monitor: CBPeripheral, error: Error?) {\n    guard monitor === held else { return }\n    after(monitor, rules.disconnected())");
+    expect(module).toContain("didFailToConnect monitor: CBPeripheral, error: Error?) {\n    guard monitor === held else { return }\n    after(monitor, rules.failedToConnect())");
+    expect(module).toContain("    if decided == .notOurs { return }\n");
+    expect(module).toContain("    switch decided {\n    case .connectAgain:\n      connect(monitor)\n    case .tryLater:");
+  });
+
+  it("asking refused goes to the rules with Apple's own answer, and the connection is let go", () => {
+    expect(module).toContain("rules.notifyFailed(domain: said.domain, code: said.code)\n      central?.cancelPeripheralConnection(monitor)");
+    // Asking begins only when the measurement is asked for, and its answer ends it.
+    expect(module).toContain("rules.askingNow(at: uptime())\n    monitor.setNotifyValue(true, for: measurement)");
+    expect(module).toContain("    rules.askedNow(at: uptime())\n  }");
+  });
+
+  it("the quiet check lets go when the rules say quiet, and unwatch lets go of the monitor held", () => {
+    expect(module).toContain("if rules.quiet(at: uptime()) {\n      central?.cancelPeripheralConnection(monitor)");
+    expect(module).toContain("      rules.unwatch()\n      stopFinding()\n      letGo()");
+  });
+
+  it("each ask of Apple's box has its own timer (round one, L3)", () => {
+    expect(module).toContain("if round == self.askingRound { self.answerAsking(late: true) }");
+  });
+});
+
 describe("the worst thing: only the monitor picked", () => {
   it("every reading is kept through the rules, which keep only the one watched; looking connects none", () => {
     expect(module.match(/rules\.keep\(/g)).toHaveLength(1);

@@ -1032,7 +1032,8 @@ describe("I see why my monitor has no signal, and fix it from that screen", () =
     });
   }, 15_000);
 
-  // On an iPhone (41e): Bluetooth for KWAZO switched off in its Settings mid-run. Apple's box is not shown twice, so the box
+  // On an iPhone (41e): Bluetooth for KWAZO switched off in its Settings mid-run. The iPhone closes the app when a permission
+  // is taken back; opened again, the run goes on (41d) and this is what it shows. Apple's box is not shown twice, so the box
   // opens Settings.
   it("mid-run, Bluetooth taken back: the pill and the big figure say so, and the pill opens the box with Open settings", async () => {
     const s = runServer();
@@ -1055,6 +1056,29 @@ describe("I see why my monitor has no signal, and fix it from that screen", () =
     await waitFor(() => {
       expect(screen.queryByRole("button", { name: /^Heart rate: / })).toBeNull();
     }, { timeout: 3000 });
+  });
+
+  // Round one's L2: an iPhone's name for a monitor is that iPhone's alone, and the file naming it comes to a new iPhone in a
+  // backup. That iPhone listens for it and never finds it: the box says so, and what to do, never only Wear it.
+  it("on an iPhone that has never connected to the saved monitor: the box says to find it again (41e)", async () => {
+    strap.finding = true;
+    await render(<HeartMonitorSheet open monitor={monitor} onClose={() => undefined} />);
+    expect(await screen.findByText("This iPhone hasn't connected to it before. Press Change monitor and find it again.")).toBeTruthy();
+    expect(screen.queryByText("Wear it to connect. Still no signal? Change monitor and find it again.")).toBeNull();
+    expect(screen.getByRole("button", { name: "Change monitor" })).toBeTruthy();
+    // A heart rate coming in is the monitor working: no such line.
+    strap.finding = false;
+    strap.send(MINE, polar(101));
+    expect(await screen.findByText("101 bpm", {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.queryByText(/This iPhone hasn't connected to it before/)).toBeNull();
+    await screen.unmount();
+    // Android listens for a monitor too (37n), and never says so.
+    await onAndroid(async () => {
+      strap.finding = true;
+      await render(<HeartMonitorSheet open monitor={monitor} onClose={() => undefined} />);
+      expect(await screen.findByText("Wear it to connect. Still no signal? Change monitor and find it again.", {}, { timeout: 3000 })).toBeTruthy();
+      expect(screen.queryByText(/This iPhone/)).toBeNull();
+    });
   });
 
   it("the run's pill says why there is no heart rate: Bluetooth off, Allow Nearby devices (Allow Bluetooth on an iPhone), Location off; otherwise No signal", async () => {
