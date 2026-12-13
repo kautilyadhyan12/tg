@@ -67,6 +67,9 @@ import { RobotCheck } from "./RobotCheck";
 import { NO_ANSWER } from "./SignIn";
 import { legalUrl, type LegalPage } from "./legalLinks";
 import { CopyContext } from "./ThisCopy";
+import { subscriptionViewSchema, type SubscriptionView } from "@app/shared";
+import { deleteWarning, subscriptionLines } from "../purchases/words";
+import { ProPage } from "./pro/ProPage";
 
 // Settings on the phone (ROADMAP Stage 5 item 19a): the browser's Profile name, Units, Hide me, what
 // each place can see and Account, opened over Me. Each part saves on its own and says so in its own
@@ -196,9 +199,11 @@ function SettingsBody({ onClose }: { onClose: () => void }) {
     };
   }, [session, tries]);
   const memberOf: Places = places.kind === "ok" ? { kind: "ok", orgs: places.orgs.filter((org) => org.isMember) } : places;
+  const subscription = useSubscription();
   return (
     <View testID="settings-page" style={styles.page}>
       <Profile since={since} />
+      <SubscriptionPart subscription={subscription} />
       <NamePart saves={saves} />
       <UnitsPart saves={saves} />
       <HeartMonitorPart />
@@ -216,7 +221,7 @@ function SettingsBody({ onClose }: { onClose: () => void }) {
           void boards.load();
         }}
       />
-      <DataPart places={places} onStale={() => { setTries((n) => n + 1); }} />
+      <DataPart places={places} subscription={subscription.kind === "ok" ? subscription.view : null} onStale={() => { setTries((n) => n + 1); }} />
       <LegalPart />
     </View>
   );
@@ -982,7 +987,7 @@ export function ownerDeletesOnWebLine(owns: readonly OwnedPlace[]): string {
 
 
 
-function DataPart({ places, onStale }: { places: Places; onStale: () => void }) {
+function DataPart({ places, subscription, onStale }: { places: Places; subscription: SubscriptionView | null; onStale: () => void }) {
   const { session, state } = useSession();
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ words: string; bad: boolean } | null>(null);
@@ -1021,7 +1026,7 @@ function DataPart({ places, onStale }: { places: Places; onStale: () => void }) 
       <Said words={said?.words ?? null} bad={said?.bad ?? false} />
       <View style={styles.rule} />
       <Button label="Delete account" kind="dangerLink" icon="trash" style={styles.start} onPress={() => { setAsking(true); }} />
-      <DeleteAsk open={asking} places={places} onStale={onStale} onClose={() => { setAsking(false); }} />
+      <DeleteAsk open={asking} places={places} subscription={subscription} onStale={onStale} onClose={() => { setAsking(false); }} />
     </Part>
   );
 }
@@ -1046,7 +1051,7 @@ function LegalPart() {
   );
 }
 
-function DeleteAsk({ open, places, onStale, onClose }: { open: boolean; places: Places; onStale: () => void; onClose: () => void }) {
+function DeleteAsk({ open, places, subscription, onStale, onClose }: { open: boolean; places: Places; subscription: SubscriptionView | null; onStale: () => void; onClose: () => void }) {
   const { session, state } = useSession();
   const [step, setStep] = useState<"ask" | "code">("ask");
   const [code, setCode] = useState("");
@@ -1152,6 +1157,7 @@ function DeleteAsk({ open, places, onStale, onClose }: { open: boolean; places: 
             </Txt>
             {leaves.length > 0 ? <Txt>You leave {namesText(leaves)} today. To come back later, ask them to add you again.</Txt> : null}
             {places.kind === "failed" ? <Txt>You leave the places you’re a member of today.</Txt> : null}
+            <StorePlanWarning subscription={subscription} />
             {problem === null ? null : <Txt kind="small" colour="badText">{problem}</Txt>}
             <View style={styles.stack}>
               <Button label="Email me a code" kind="danger" wide busy={busy} onPress={() => void sendCode()} />
@@ -1188,6 +1194,147 @@ function DeleteAsk({ open, places, onStale, onClose }: { open: boolean; places: 
         )}
       </View>
     </Sheet>
+  );
+}
+
+type Subscription = ({ kind: "loading" } | { kind: "failed" } | { kind: "ok"; view: SubscriptionView }) & {
+  /** What the server said after a purchase or a restore, shown at once. */
+  keep: (view: SubscriptionView) => void;
+  again: () => void;
+};
+
+/** The person's subscription (21e-ii), read as Settings opens and again on coming back to the app (from Google Play,
+ *  where it may have been cancelled). A read that fails keeps what was shown. */
+function useSubscription(): Subscription {
+  const { session } = useSession();
+  const [now, setNow] = useState<{ kind: "loading" } | { kind: "failed" } | { kind: "ok"; view: SubscriptionView }>({ kind: "loading" });
+  const [tries, setTries] = useState(0);
+  // Each answer the page was given counts here, so a read begun before it never puts the older answer back.
+  const kept = useRef(0);
+  useEffect(() => {
+    const run = { live: true };
+    const read = () => {
+      const at = kept.current;
+      void session.signedIn({ method: "GET", path: "/v1/subscription" }, subscriptionViewSchema).then((answer) => {
+        if (!run.live || kept.current !== at) return;
+        if (answer.kind === "ok") setNow({ kind: "ok", view: answer.data });
+        else setNow((was) => (was.kind === "ok" ? was : { kind: "failed" }));
+      });
+    };
+    read();
+    const back = AppState.addEventListener("change", (state) => {
+      if (state === "active") read();
+    });
+    return () => {
+      run.live = false;
+      back.remove();
+    };
+  }, [session, tries]);
+  return {
+    ...now,
+    keep: (view) => {
+      kept.current += 1;
+      setNow({ kind: "ok", view });
+    },
+    again: () => {
+      setNow({ kind: "loading" });
+      setTries((n) => n + 1);
+    },
+  };
+}
+
+/** Subscription (21e-ii): the person's plan and where it is managed, right under their name. Free: the way to KWAZO Pro.
+ *  A member of a business: only that the business includes the app (Kd, 2026-12-13). */
+function SubscriptionPart({ subscription }: { subscription: Subscription }) {
+  const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const view = subscription.kind === "ok" ? subscription.view : null;
+  const lines = view === null ? null : subscriptionLines(view);
+  return (
+    <Part title="Subscription" icon="crown">
+      {subscription.kind === "failed" ? (
+        <View style={styles.line}>
+          <Txt kind="small" style={styles.grow}>
+            Couldn’t load your subscription.
+          </Txt>
+          <Button label="Try again" kind="link" say="Try your subscription again" onPress={subscription.again} />
+        </View>
+      ) : lines === null ? (
+        <Txt kind="small">Loading…</Txt>
+      ) : (
+        <>
+          <View testID="subscription-plan" style={styles.between}>
+            <Txt kind="small">Plan</Txt>
+            <Txt kind="strong" style={styles.value}>
+              {lines.plan}
+            </Txt>
+          </View>
+          {lines.date === null ? null : (
+            <View style={styles.between}>
+              <Txt kind="small">{lines.date.label}</Txt>
+              <Txt kind="strong" style={styles.value}>
+                {lines.date.value}
+              </Txt>
+            </View>
+          )}
+          {lines.problem === null ? null : (
+            <Txt kind="small" colour="badText">
+              {lines.problem}
+            </Txt>
+          )}
+          {lines.note === null ? null : <Txt kind="small">{lines.note}</Txt>}
+          {lines.action === null ? null : lines.action.kind === "see_pro" ? (
+            <Button label="See KWAZO Pro" kind="link" icon="crown" style={styles.start} onPress={() => { setOpen(true); }} />
+          ) : (
+            <>
+              <View style={styles.rule} />
+              <Button
+                label={lines.action.label}
+                kind="link"
+                icon="shareUp"
+                style={styles.start}
+                onPress={() => {
+                  const action = lines.action;
+                  if (action === null || action.kind !== "manage") return;
+                  setFailed(false);
+                  void Linking.openURL(action.url).catch(() => { setFailed(true); });
+                }}
+              />
+            </>
+          )}
+          <Said words={failed ? "Couldn’t open the page. Try again." : null} bad />
+        </>
+      )}
+      <ProPage open={open} view={view} onClose={() => { setOpen(false); }} onChanged={subscription.keep} />
+    </Part>
+  );
+}
+
+/** In Delete account (21e-ii): a store plan that would go on charging, with the way to cancel it where it was bought. */
+function StorePlanWarning({ subscription }: { subscription: SubscriptionView | null }) {
+  const warning = deleteWarning(subscription);
+  const [failed, setFailed] = useState(false);
+  if (warning === null) return null;
+  return (
+    <View testID="delete-store-plan" style={styles.parent}>
+      <View style={styles.head}>
+        <Icon name="warn" size={20} colour="orangeLight" />
+        <Txt kind="strong" style={styles.grow}>
+          {warning.words}
+        </Txt>
+      </View>
+      <Button
+        label={warning.label}
+        kind="link"
+        icon="shareUp"
+        style={styles.start}
+        onPress={() => {
+          setFailed(false);
+          void Linking.openURL(warning.url).catch(() => { setFailed(true); });
+        }}
+      />
+      <Said words={failed ? "Couldn’t open the page. Try again." : null} bad />
+    </View>
   );
 }
 

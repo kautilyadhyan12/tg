@@ -4,6 +4,7 @@
 // The store's app, KWAZO, is the one Google Play gets (`KWAZO_BUILD=store`, scripts/store.mjs).
 // Expo loads this file alone, so the rule lives here and imports no other .ts.
 import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import type { ExpoConfig } from "expo/config";
 import type { PhoneAppExtra } from "@app/shared";
@@ -172,12 +173,26 @@ interface Build {
   signedForTheStore: boolean;
 }
 
-export function configFor(copy: Copy, firebase = false): ExpoConfig {
+/** RevenueCat's Test Store key for a folder's copy (21e-ii): `REVENUECAT_TEST_KEY`, or the laptop's own file
+ *  `~/.kwazo/revenuecat-test-key.txt`, never in git. A copy's application id is not the store's, so Google Play sells it
+ *  nothing; the Test Store sells it for nothing, and the server never counts what it sells. None: the copy sells
+ *  nothing. A key not of the Test Store's shape is refused, never guessed. */
+export function testStoreKey(env: Readonly<Record<string, string | undefined>>, home: string): string | null {
+  const file = join(home, ".kwazo", "revenuecat-test-key.txt");
+  const written = setting(env, "REVENUECAT_TEST_KEY") || (existsSync(file) ? readFileSync(file, "utf8").trim() : "");
+  if (written === "") return null;
+  if (!/^test_[A-Za-z0-9]{8,80}$/.test(written)) {
+    throw new Error("REVENUECAT_TEST_KEY (or ~/.kwazo/revenuecat-test-key.txt) must be RevenueCat's Test Store key, test_ and its letters.");
+  }
+  return written;
+}
+
+export function configFor(copy: Copy, firebase = false, purchasesKey: string | null = null): ExpoConfig {
   return appConfig({
     name: copy.name,
     applicationId: copy.applicationId,
     scheme: copy.scheme,
-    extra: { copyName: copy.name, apiUrl: copy.apiUrl, webUrl: copy.webUrl },
+    extra: { copyName: copy.name, apiUrl: copy.apiUrl, webUrl: copy.webUrl, ...(purchasesKey === null ? {} : { purchasesKey }) },
     version: "0.0.1",
     blockedPermissions: [...SCREENSHOT_PERMISSIONS, ...PHOTO_READ_PERMISSIONS],
     firebase,
@@ -377,5 +392,5 @@ export default function config(): ExpoConfig {
       `apps/mobile/.copy is missing. Write one word in it: ${COPY_KEYS.join(", ")}.`,
     );
   }
-  return configFor(withServer(copyFor(written), process.env), existsSync(join(__dirname, GOOGLE_SERVICES_FILE)));
+  return configFor(withServer(copyFor(written), process.env), existsSync(join(__dirname, GOOGLE_SERVICES_FILE)), testStoreKey(process.env, homedir()));
 }

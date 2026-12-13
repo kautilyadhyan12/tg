@@ -195,6 +195,8 @@ export function fakeServer(routes: Record<string, Route>): { ask: Ask; asked: As
     "/v1/geo/heart-max": () => ({ status: 200, body: { own: null, fromAge: null, max: null } }),
     // No gym workouts from a watch, unless a test says otherwise (40d).
     "/v1/training/app-workouts": () => ({ status: 200, body: { items: [] } }),
+    // On the free plan and in no business, unless a test says otherwise (21e-ii).
+    "/v1/subscription": () => ({ status: 200, body: { own: null, businesses: [] } }),
     ...routes,
   };
   const ask: Ask = async (url: string, init: AskInit) => {
