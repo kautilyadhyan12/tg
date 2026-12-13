@@ -376,6 +376,22 @@ restore on second device, PRODUCT_CHANGE m↔y — each asserting our
 `subscriptions` row lands correctly via the RC webhook, because the app
 never writes entitlements (Part 5 §10).
 
+**As built (ROADMAP Stage 5 21e-ii, 2026-12-13; `apps/mobile/src/purchases`, `src/screens/pro`, `apps/api/src/modules/subscription`).**
+Settings' **Subscription** part (under the person's name) reads `GET /v1/subscription`: Free with See KWAZO Pro; KWAZO Pro
+Monthly or Yearly, Renews or Ends and Manage in Google Play (Fix in Google Play while a payment is retried); Kd's gift with
+no button; a member of a business only "Included with {business}", never set against KWAZO Pro. The KWAZO Pro page lists
+Kd's seven lines, Monthly and Yearly (the store's own prices; nothing picked until one is tapped), Continue through Google
+Play's box and Restore purchases, on one screen. RevenueCat's package (react-native-purchases 11.1.0) is started only for
+a person who opened the page on that phone, by their own id, then at each start of the app there; it is never signed out
+(its sign-out makes an anonymous id that, with the project's "transfer" restore setting, would take the purchase); the
+next person is switched to by `logIn`, and a purchase is made only while RevenueCat holds the signed-in person.
+Diagnostics and device identifiers are off. After a purchase or a restore the phone asks `POST /v1/subscription/check`,
+where the server reads the person's own record at RevenueCat (ten a minute a person); only its answer says "You have
+KWAZO Pro". Only Google Play, the App Store and Kd's gift ("promotional") give the plan: RevenueCat's Test Store, which a
+laptop's copy uses (its key from `~/.kwazo`, never in git), gives nothing. `subscriptions.store` (0279) keeps the
+selling store. Delete account warns while a store plan renews; an account removed for good has its plan ended and its
+RevenueCat record deleted (`DELETE /v1/subscribers`, queued in the purge's transaction). An iPhone sells nothing until 41l.
+
 ## 8. Auth on mobile
 
 Refresh token in **SecureStore** (Keychain/Keystore), access token in

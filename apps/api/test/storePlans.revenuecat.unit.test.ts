@@ -1,4 +1,4 @@
-// The one call to RevenueCat (`GET /v1/subscribers/{app_user_id}`), with a stand-in for the network:
+// The calls to RevenueCat (`GET` and, since 21e-ii, `DELETE /v1/subscribers/{app_user_id}`), with a stand-in for the network:
 // what is asked, with which key, and that every answer short of a readable 200 or 201 is "no answer",
 // never a plan or the lack of one.
 import { describe, expect, it } from "vitest";
@@ -65,6 +65,47 @@ describe("asking RevenueCat for a person's plan", () => {
   ])("%s is never sent to RevenueCat", async (_name, id) => {
     const { revenueCat, asked } = api(() => new Response(GOOD, { status: 200 }));
     expect((await revenueCat.customer(id)).kind).toBe("unavailable");
+    expect(asked).toEqual([]);
+  });
+});
+
+// 21e-ii: an account removed for good has its RevenueCat record deleted (`DELETE /v1/subscribers/{app_user_id}`,
+// revenuecat.com/docs/api-v1/customers, read 2026-12-13: "After a `200`, treat a `404` as confirmation that the
+// customer no longer exists").
+describe("asking RevenueCat to delete a removed account's record", () => {
+  it("asks for that person only, with the secret key; RevenueCat's own sample answer is gone", async () => {
+    const { revenueCat, asked } = api(() => new Response(JSON.stringify({ app_user_id: ID, deleted: true }), { status: 200 }));
+    expect(await revenueCat.forget(ID)).toEqual({ kind: "gone" });
+    expect(asked).toEqual([{ url: `https://api.revenuecat.com/v1/subscribers/${ID}`, auth: `Bearer ${KEY}`, method: "DELETE" }]);
+  });
+
+  it("a 404, no such customer, is gone too", async () => {
+    const { revenueCat } = api(() => new Response("{}", { status: 404 }));
+    expect(await revenueCat.forget(ID)).toEqual({ kind: "gone" });
+  });
+
+  it.each([
+    ["a 200 saying it was not accepted", () => new Response(JSON.stringify({ deleted: false }), { status: 200 }), "busy"],
+    ["a 200 that does not read", () => new Response("<html>", { status: 200 }), "busy"],
+    ["a 200 with no word on it", () => new Response("{}", { status: 200 }), "busy"],
+    ["too many asks", () => new Response("{}", { status: 429 }), "busy"],
+    ["RevenueCat down", () => new Response("{}", { status: 503 }), "busy"],
+    ["a refused key", () => new Response("{}", { status: 401 }), "refused"],
+    ["no way through", () => Promise.reject(new Error("offline")), "network"],
+  ])("%s is asked again later, never taken as gone", async (_name, respond, why) => {
+    const { revenueCat } = api(respond);
+    const answer = await revenueCat.forget(ID);
+    expect(answer.kind).toBe("unavailable");
+    expect(answer.kind === "unavailable" ? answer.why : null).toBe(why);
+  });
+
+  it.each([
+    ["RevenueCat's anonymous id", "$RCAnonymousID:87c6049c58069238dce29853916d624c"],
+    ["a path", `${ID}/../../projects`],
+    ["empty", ""],
+  ])("%s is never sent to RevenueCat", async (_name, id) => {
+    const { revenueCat, asked } = api(() => new Response("{}", { status: 404 }));
+    expect((await revenueCat.forget(id)).kind).toBe("unavailable");
     expect(asked).toEqual([]);
   });
 });

@@ -5,7 +5,10 @@
 // then the person's, always in that order, so two workers reading RevenueCat at once write in turn, and
 // the older answer is refused (`rule.ts`).
 import type { Sql, TransactionSql } from "postgres";
-import type { StorePlan, StorePlanCode, StoreRow, StoreTarget } from "./rule.js";
+import { DPDP_RETENTION_DAYS } from "../../retention.js";
+import { TOMBSTONE_DISPLAY_NAME } from "../privacy/repo.js";
+import { keepRevenueCatEvent } from "../webhooks/repo.js";
+import { countedStoreOf, type StorePlan, type StorePlanCode, type StoreRow, type StoreTarget } from "./rule.js";
 
 type SqlOrTx = Sql | TransactionSql;
 
@@ -19,10 +22,34 @@ export async function lockPerson(tx: TransactionSql, userId: string): Promise<vo
   await tx`SELECT pg_advisory_xact_lock(hashtext(${`store-plan:${userId}`}))`;
 }
 
-/** The person has an account here (a deleted one's tombstone included). */
-export async function personExists(sql: SqlOrTx, userId: string): Promise<boolean> {
-  const rows = await sql<{ one: number }[]>`SELECT 1 AS one FROM users WHERE id = ${userId}`;
+/** The person has an account here, or one deleted less than the days it can be brought back in (21e-ii): an
+ *  account past them is removed for good, its RevenueCat record with it, and RevenueCat is never asked about it
+ *  again (asking makes the record anew). */
+export async function personExists(sql: SqlOrTx, userId: string, now: Date): Promise<boolean> {
+  const gone = new Date(now.getTime() - DPDP_RETENTION_DAYS * 24 * 60 * 60 * 1000);
+  const rows = await sql<{ one: number }[]>`
+    SELECT 1 AS one FROM users
+    WHERE id = ${userId} AND (deleted_at IS NULL OR deleted_at > ${gone})
+      AND NOT (deleted_at IS NOT NULL AND email IS NULL AND display_name = ${TOMBSTONE_DISPLAY_NAME})`;
   return rows.length > 0;
+}
+
+/** The person's account was removed for good: the purge left only its placeholder (no address, the placeholder's
+ *  name, a deletion date), or there is no account at all. Only then is their RevenueCat record deleted. */
+export async function personRemoved(sql: SqlOrTx, userId: string): Promise<boolean> {
+  const rows = await sql<{ removed: boolean }[]>`
+    SELECT (deleted_at IS NOT NULL AND email IS NULL AND display_name = ${TOMBSTONE_DISPLAY_NAME}) AS removed
+    FROM users WHERE id = ${userId}`;
+  return rows[0]?.removed ?? true;
+}
+
+/** Inside the purge's own transaction, as the account is removed for good: its live store plan ends (the person
+ *  can no longer use it, and a live plan would be asked about again), the row itself kept as money's record is. */
+export async function endStorePlanOfRemoved(tx: TransactionSql, userId: string): Promise<void> {
+  await tx`
+    UPDATE subscriptions SET status = 'expired', ended_at = COALESCE(ended_at, now()), cancel_at_period_end = false
+    WHERE owner_type = 'user' AND owner_id = ${userId} AND provider = 'revenuecat'
+      AND status IN ('trialing','active','past_due')`;
 }
 
 export interface StoreRowRead extends StoreRow {
@@ -90,11 +117,11 @@ export async function insertStoreRow(
   const rows = await tx<{ id: string }[]>`
     INSERT INTO subscriptions
       (owner_type, owner_id, plan_id, status, current_period_end, cancel_at_period_end,
-       provider, provider_ref, provider_updated_at, past_due_since)
+       provider, provider_ref, provider_updated_at, past_due_since, store)
     VALUES
       ('user', ${input.userId}, ${await planId(tx, plan.planCode)}, ${plan.status}, ${plan.periodEnd},
        ${plan.cancelAtPeriodEnd}, 'revenuecat', ${input.recordId}, ${plan.answeredAt},
-       ${plan.status === "past_due" ? input.now : null})
+       ${plan.status === "past_due" ? input.now : null}, ${countedStoreOf(plan.store)})
     RETURNING id`;
   const id = rows[0]?.id;
   if (id === undefined) throw new Error("the store plan row was not written");
@@ -118,6 +145,7 @@ export async function updateStoreRow(
       current_period_end = ${to.periodEnd},
       cancel_at_period_end = ${to.cancelAtPeriodEnd},
       provider_updated_at = ${to.answeredAt},
+      store = COALESCE(${to.store}::text, store),
       past_due_since = CASE
         WHEN ${to.status} = 'past_due' THEN COALESCE(past_due_since, ${input.now})
         WHEN ${to.status} = 'expired' THEN past_due_since
@@ -154,4 +182,15 @@ export async function overdueStorePlans(sql: SqlOrTx, input: { now: Date; slackM
     ORDER BY current_period_end, owner_id
     LIMIT ${input.limit}`;
   return rows.map((r) => ({ userId: r.owner_id, periodEnd: r.current_period_end }));
+}
+
+/** The kept event's type for a person removed for good (21e-ii): the worker asks RevenueCat to delete their
+ *  record. A type RevenueCat never sends, kept only here, by the purge. */
+export const STORE_FORGET_TYPE = "KWAZO_FORGET";
+
+/** Inside the purge's own transaction: once it commits, the worker deletes the person's RevenueCat record. Kept
+ *  for every account removed, since the phone names a person to RevenueCat when they open KWAZO Pro, bought or
+ *  not; RevenueCat answers 404 for one it never knew. The same person again is ignored. */
+export async function queueStoreForget(tx: TransactionSql, userId: string): Promise<void> {
+  await keepRevenueCatEvent(tx, { eventId: `forget:${userId}`, payload: { type: STORE_FORGET_TYPE, userIds: [userId] } });
 }

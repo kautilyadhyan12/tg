@@ -116,6 +116,9 @@ d("DPDP Day-14 purge (real Postgres)", () => {
     // Fixtures only: never a blanket DELETE.
     if (madeUsers.length > 0) {
       await sql`DELETE FROM audit_log WHERE target_id = ANY(${madeUsers})`;
+      // The removal keeps a deletion at RevenueCat for each person (21e-ii); a worker started later with the real key would
+      // otherwise send it to Kd's project (21e-ii round one's L3).
+      await sql`DELETE FROM webhook_events WHERE provider = 'revenuecat' AND event_id = ANY(${madeUsers.map((id) => `forget:${id}`)})`;
       await sql`DELETE FROM leaderboard_snapshots WHERE board LIKE 'dpdp_test_%'`;
       for (const t of DIRECT_DELETE_TABLES) {
         await sql`DELETE FROM ${sql(t)} WHERE user_id = ANY(${madeUsers})`;
@@ -1130,10 +1133,13 @@ const quiet = { info: () => undefined, warn: () => undefined, error: () => undef
 d("a signed waiver removed six years after its person is gone (real Postgres)", () => {
   const sql = postgres(url ?? "", { prepare: false, max: 4 });
   const gymIds: string[] = [];
+  /** Everybody this group made, found by id once the removal has taken their address (21e-ii's re-check, L3). */
+  const people: string[] = [];
   let made = 0;
 
   const mine = () => sql`SELECT id FROM gyms WHERE owner_user_id IN (SELECT id FROM users WHERE email LIKE ${`%@${DOMAIN}`})`;
   const cleanup = async () => {
+    await sql`DELETE FROM webhook_events WHERE provider = 'revenuecat' AND event_id = ANY(${people.map((id) => `forget:${id}`)})`;
     await sql`DELETE FROM gym_waiver_desk_signatures WHERE gym_id IN (${mine()})`;
     await sql`DELETE FROM gym_waiver_signatures WHERE gym_id IN (${mine()})`;
     await sql`DELETE FROM gym_waivers WHERE gym_id IN (${mine()})`;
@@ -1159,6 +1165,7 @@ d("a signed waiver removed six years after its person is gone (real Postgres)", 
       RETURNING id`;
     const id = rows[0]?.id;
     if (id === undefined) throw new Error("no user");
+    people.push(id);
     return id;
   }
 

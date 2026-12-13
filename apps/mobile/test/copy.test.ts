@@ -92,7 +92,8 @@ describe("the store's app, KWAZO (21c-i)", () => {
     expect(config.android?.versionCode).toBe(459876);
     expect(config.version).toBe(STORE.version);
     expect(config.scheme).toBe("kwazo");
-    expect(phoneAppExtraSchema.parse(config.extra)).toEqual({ apiUrl: "https://api.getkwazo.com", webUrl: "https://getkwazo.com" });
+    // Google Play's public RevenueCat key (21e-ii): KWAZO Pro sold through Google Play alone.
+    expect(phoneAppExtraSchema.parse(config.extra)).toEqual({ apiUrl: "https://api.getkwazo.com", webUrl: "https://getkwazo.com", purchasesKey: STORE.purchasesKey });
     expect(config.android?.googleServicesFile).toBe("./google-services.json");
   });
 
