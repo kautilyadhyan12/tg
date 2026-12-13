@@ -415,6 +415,26 @@ describe('Refund to card: the worst thing first', () => {
     expect(items.map((i) => i.textContent)).toEqual(['Note a refundYou gave some or all of it back.']);
   });
 
+  it('a payment by Cash App from the website (Q7): the menu, the box and the button say Cash App, and the press sends what is on screen', async () => {
+    orgService.getHeldMemberships.mockResolvedValue(page({ method: 'cash_app', card: null }));
+    orgService.getCardRefund.mockResolvedValue({ data: { card: null, leftMinor: 4999, refundedInSquareMinor: 0, block: null } });
+    orgService.refundToCard.mockResolvedValue({ data: { step: 'pending', amountMinor: 4999, currency: 'USD', card: null } });
+    draw();
+    const row = await paymentRow();
+    const items = await menuItems(row);
+    expect(items.map((i) => i.textContent)).toEqual(['Refund to Cash AppSquare sends the money back to their Cash App.', 'Note a refundYou gave it back another way, such as cash.']);
+    fireEvent.click(items[0]);
+    await screen.findByTestId('card-refund-box');
+    await waitFor(() => expect(screen.queryByText('Checking this payment with Square.')).toBeNull());
+    const box = within(screen.getByTestId('card-refund-box'));
+    expect(box.getByRole('button', { name: 'Refund $49.99 to Cash App' })).toBeTruthy();
+    fireEvent.change(box.getByLabelText('Why it is being refunded'), { target: { value: 'paid_twice' } });
+    fireEvent.click(box.getByRole('button', { name: 'Refund $49.99 to Cash App' }));
+    await waitFor(() => expect(orgService.refundToCard).toHaveBeenCalledTimes(1));
+    expect(orgService.refundToCard.mock.calls[0][3]).toBe(PAYMENT_ID());
+    expect(orgService.refundToCard.mock.calls[0][4]).toEqual({ requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/), amountMinor: 4999, reason: 'paid_twice' });
+  });
+
   it('a card payment offers both, Refund to card first', async () => {
     draw();
     const items = await menuItems(await paymentRow());

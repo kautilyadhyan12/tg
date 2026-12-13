@@ -493,8 +493,8 @@ describe("the location the app asks for", () => {
   it("is only while the app is in use, kept through a locked screen by its service: never all the time", () => {
     const plugins = configFor(copyFor("feature2")).plugins ?? [];
     const location = plugins.find((p) => Array.isArray(p) && p[0] === "expo-location");
-    // The iPhone's sentences (41a) are written, the "always" one too because the package names it; on both phones the
-    // background location stays off.
+    // The iPhone's sentences (41a) are written, the "always" one too because the package names it. Android's background
+    // location stays off; an iPhone's run goes on with the screen locked on "While Using the App" (41d), never "Always".
     expect(location).toEqual([
       "expo-location",
       {
@@ -504,7 +504,7 @@ describe("the location the app asks for", () => {
         motionUsagePermission: "KWAZO uses your phone's motion to count your steps on an indoor run and to tell when you stop.",
         isAndroidBackgroundLocationEnabled: false,
         isAndroidForegroundServiceEnabled: true,
-        isIosBackgroundLocationEnabled: false,
+        isIosBackgroundLocationEnabled: true,
       },
     ]);
   });

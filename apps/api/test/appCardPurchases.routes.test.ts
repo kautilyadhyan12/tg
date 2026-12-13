@@ -806,6 +806,7 @@ d("Buy a repeating membership in the app: on their own card, once, given only fo
     const buying = {
       gymId: gym.id,
       userId: tara.app.userId,
+      via: "app" as const,
       entryId: tara.entryId,
       buyer: null,
       typeId: gold,

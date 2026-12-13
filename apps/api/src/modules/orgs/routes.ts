@@ -170,6 +170,8 @@ export function registerOrgRoutes(
     memberTap: boolean;
     /** For the browser's trial mark, set as the session cookies are (2c). */
     config: AppConfig;
+    /** The lines Join may offer Pay online for on a business's website now (Q7). */
+    onlineJoin?: (gymId: string) => Promise<ReadonlySet<string>>;
   },
   overrides: OrgRouteOverrides = {},
 ): void {
@@ -236,6 +238,7 @@ export function registerOrgRoutes(
     addressKey: deps.invites?.hmacKey ?? null,
     website: websiteServingOf(deps.config),
     reportMail: { send: deps.reportEmail, to: deps.supportEmail, adminLink: `${deps.webOrigin}/admin` },
+    ...(deps.onlineJoin === undefined ? {} : { onlineJoin: deps.onlineJoin }),
     ...(overrides.now === undefined ? {} : { now: overrides.now }),
   });
 

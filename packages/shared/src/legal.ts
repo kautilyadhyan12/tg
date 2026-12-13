@@ -26,7 +26,7 @@ export const LEGAL_PATHS = {
 } as const;
 
 /** The day the words below last changed, `YYYY-MM-DD`. */
-export const LEGAL_UPDATED_ON = "2026-12-12";
+export const LEGAL_UPDATED_ON = "2026-12-13";
 
 /** A report made with Report this page on a business's website is deleted this many days after it was sent, looked at or
  *  not (round one of Q6, H2): the 180 days India's IT Rules (rule 3(1)(g)) keep the records behind a removed page. */
@@ -207,6 +207,14 @@ export const OUTSIDE_SERVICES = [
     forWhat: "Process subscription payments made by participating businesses for KWAZO plans.",
     gets: "The payer's email address and country. Razorpay additionally receives the business's payment-related phone number.",
   },
+  {
+    id: "revenuecat",
+    healthData: false,
+    businessData: false,
+    name: "RevenueCat",
+    forWhat: "Records purchases of KWAZO plans made through Google Play or the Apple App Store, and tells KWAZO which plan a user has and until when.",
+    gets: "The user's KWAZO account identifier, not their name or email address, and the purchase details that Google Play or the Apple App Store provide, such as the plan, its dates, the price paid, and the country of purchase.",
+  },
 ] as const;
 export type OutsideServiceId = (typeof OUTSIDE_SERVICES)[number]["id"];
 
@@ -240,7 +248,7 @@ export const KEPT_AFTER_DELETION = [
   },
   {
     id: "money_records",
-    what: "Invoices and billing records relating to a participating business's KWAZO subscription",
+    what: "Invoices and billing records relating to a participating business's KWAZO subscription, and the record of a KWAZO plan bought in the Application, with its dates",
     howLong: "Retained for the period required under applicable tax laws.",
   },
   {
@@ -414,7 +422,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "The periods during a run when you are standing still, detected on your device by its motion sensor, so that they are not counted in your route, distance, or moving time. The motion sensor's readings remain on your device and are not transmitted.",
             "Your device's time zone when a run starts, so that each run keeps the local date and time at which it took place.",
           ),
-          p("Location is accessed while a run is being recorded and the Application is open or the active run notification is displayed, and while the Running page is open, to show the strength of the GPS signal. That reading remains on your device and is not kept."),
+          p("Location is accessed while a run is being recorded and the Application is open, or, with your screen locked or the Application in the background, while a run is being recorded and your device shows that KWAZO is using your location (the active run notification on Android, the location indicator at the top of the screen on iPhone), and while the Running page is open, to show the strength of the GPS signal. That reading remains on your device and is not kept."),
           p("KWAZO does not otherwise collect your location in the background."),
           p("When you record an indoor run, such as on a treadmill, KWAZO does not use your location. Your device counts your steps with its motion sensor during the run, and the counts are sent with the run when you save it. For each indoor run, KWAZO keeps the number of steps, the distance calculated from them and from the height you provided, and, if you enter it, the distance shown by your treadmill. The treadmill distances you enter are used to bring the distance of your later indoor runs closer to your own stride."),
           h3("3.11. Heart Rate From a Heart Rate Monitor"),
@@ -467,6 +475,8 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("We collect the information you provide when contacting or communicating with KWAZO."),
           h3("3.19. Payments to Fitness Businesses"),
           p("When you pay a fitness business or save a card for it in the Application, you enter your card details in Square's own form, and they are held by Square. KWAZO keeps the card's brand, last four digits, and expiry date, so that you and the business can recognize it, and keeps the memberships and other items you buy from the business, with their payments and receipts, as records of that business (Section 7.6)."),
+          h3("3.20. KWAZO Plans Bought in the Application"),
+          p("When you buy a KWAZO plan in the Application, you pay Google Play or the Apple App Store, which handles the payment; KWAZO does not receive your payment card details. RevenueCat records the purchase for KWAZO and tells KWAZO which plan you have. KWAZO keeps the plan, the dates it runs between, whether it will renew, and whether the store has reported a problem with a payment, so that the Application can give you the plan's features."),
         ],
       },
       {
@@ -650,6 +660,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           h3("9.3. Business Enquiry Forms"),
           p("When an individual submits an enquiry through a participating business's enquiry form, the following information is sent to that business:"),
           list("Name.", "Email address.", "Phone number.", "The message submitted through the enquiry form.", "The membership or trial the individual asked to join, if any."),
+          p("Where a business takes payments through KWAZO, an individual aged 18 or over may also join a membership or pack on its website and pay online. They enter their name, email address, and phone number, confirm the email address with a code sent to it, read and accept the business's agreement where it has one, and pay on Square's own payment page, which may offer card, Apple Pay, Google Pay, and, in the United States, Cash App Pay. KWAZO fills in their confirmed email address on Square's page, so that Square can email them a receipt, and does not receive their card or Cash App details. Once Square confirms the payment, KWAZO adds the individual to the business's member list with the membership, its payment and receipt, and the signed agreement, as records of that business (Section 7.6), marks a matching enquiry as joined, and sends a welcome email with an invitation to the Application to the confirmed email address. While the payment page is open, KWAZO keeps the name, email address, and phone number with the payment, and removes them from it once the payment is recorded or the page closes."),
           p(`When an individual reports a business's website with Report this page, KWAZO receives the reason they choose and anything they write, with the page they reported. KWAZO does not ask who they are, and does not keep their IP address or device with the report. As with every request, their IP address is still recorded in server logs (Section 3.2), checked by the bot-verification service (Section 5.1), and used for one hour to limit how many reports can be sent from one address. KWAZO uses the report to review that website, and deletes it ${String(WEBSITE_REPORT_KEEP_DAYS)} days after it is sent.`),
           h3("9.4. Access, Correction, and Deletion Requests"),
           p("Individuals who wish to access, correct, or delete information that a participating business keeps about them should direct their request to the relevant business. They may also contact KWAZO for assistance."),

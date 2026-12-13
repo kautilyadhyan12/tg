@@ -73,7 +73,11 @@ import type { PaddleApi } from "./modules/billing/paddle.js";
 import type { RazorpayApi } from "./modules/billing/razorpay.js";
 import { registerBillingRoutes } from "./modules/billing/routes.js";
 import { paddleSettings, razorpaySettings } from "./modules/billing/settings.js";
+import { registerStorePlanRoutes } from "./modules/storePlans/routes.js";
 import { registerPaymentRoutes } from "./modules/orgs/payments/routes.js";
+import { joinCodeSenderFor, onlineLines, type JoinCodeSender } from "./modules/orgs/payments/websiteJoin.js";
+import { registerWebsiteJoinRoutes } from "./modules/orgs/payments/websiteJoinRoutes.js";
+import { websiteServingOf } from "./modules/orgs/gymPage/websiteRoutes.js";
 import { squareSettings } from "./modules/orgs/payments/settings.js";
 import type { SquareApi } from "./modules/orgs/payments/square.js";
 import { OrgsError } from "./modules/orgs/service.js";
@@ -150,6 +154,8 @@ export interface BuildAppOverrides {
   oldPasswordSignIn?: true;
   /** "Confirm it's you" codes (owner alerts): tests keep them; unset, Resend or the laptop's log. */
   confirmCodeSender?: CodeSender;
+  /** The code that proves a visitor's email before they pay to join on a business's website (Q7). */
+  joinCodeSender?: JoinCodeSender;
   /** The email to every owner about a change (owner alerts): tests record it; unset, Resend or the laptop's log. */
   ownerAlertTransport?: EmailTransport;
   /** The email to an account signed in on a new browser or phone: tests record it; unset, Resend or the laptop's log. */
@@ -492,6 +498,8 @@ export async function buildApp(
   registerNutritionRoutes(app, { sql, redis, config, reportError }, overrides.nutrition ?? {});
   registerGeoRoutes(app, { sql, redis, config }, overrides.geo ?? {});
   const invites = inviteSettings(config);
+  // The business's own Square account (18d-i), once for every route that asks it.
+  const square = squareSettings(config, overrides.squareApi);
   const paddle = paddleSettings(config, overrides.paddleApi);
   const razorpay = razorpaySettings(config, overrides.razorpayApi);
   const billing = { sql, redis, paddle, razorpay, log: app.log, now: () => new Date() };
@@ -527,6 +535,8 @@ export async function buildApp(
       joinCodes: config.JOIN_CODES,
       memberTap: config.MEMBER_TAP,
       config,
+      // Join's Pay online on the business's website (Q7): the lines it may be offered for now.
+      onlineJoin: (gymId) => onlineLines({ sql, square, log: app.log, now: overrides.orgs?.now ?? (() => new Date()) }, gymId),
     },
     overrides.orgs ?? {},
   );
@@ -535,15 +545,31 @@ export async function buildApp(
   registerCheckinRoutes(app, { sql, redis, config, news, ...(overrides.orgs?.now === undefined ? {} : { now: overrides.orgs.now }) });
   // A gym's own Square account for its members' card payments (ROADMAP 18d-i), and Square's
   // messages about it.
+  // The copy of an agreement signed as a line is bought in the app (18k-iii-a), or on the website (Q7).
+  const agreementCopy = (gymId: string, membershipId: string): Promise<void> =>
+    emailBoughtCopy({ sql, now: overrides.orgs?.now ?? (() => new Date()), email: agreementEmail, addressKey: invites?.hmacKey ?? null, log: app.log }, gymId, membershipId);
   registerPaymentRoutes(app, {
     sql,
     redis,
     news,
-    square: squareSettings(config, overrides.squareApi),
+    square,
     now: overrides.orgs?.now ?? (() => new Date()),
-    // The copy of an agreement signed as a line is bought in the app (18k-iii-a).
-    agreementCopy: (gymId, membershipId) =>
-      emailBoughtCopy({ sql, now: overrides.orgs?.now ?? (() => new Date()), email: agreementEmail, addressKey: invites?.hmacKey ?? null, log: app.log }, gymId, membershipId),
+    agreementCopy,
+    invites,
+  });
+  // Pay online when joining, from the business's website (Q7).
+  registerWebsiteJoinRoutes(app, {
+    sql,
+    redis,
+    news,
+    config,
+    robotCheck,
+    square,
+    now: overrides.orgs?.now ?? (() => new Date()),
+    agreementCopy,
+    invites,
+    sendCode: overrides.joinCodeSender ?? joinCodeSenderFor(config, transport, app.log),
+    pageAddress: websiteServingOf(config).address,
   });
   // The unsubscribe link in every invitation: public, and not under /v1/orgs.
   registerUnsubscribeRoutes(app, { sql, redis, settings: invites });
@@ -558,6 +584,13 @@ export async function buildApp(
     ...billing,
     webhookSecret: config.PADDLE_WEBHOOK_SECRET,
     razorpayWebhookSecret: config.RAZORPAY_WEBHOOK_SECRET,
+    nowSeconds: () => Math.floor(Date.now() / 1000),
+  });
+  // A person's own plan bought through Google Play: RevenueCat's messages, signed, kept once, acted
+  // on by the worker, which asks RevenueCat itself (ROADMAP Stage 5 21e-i).
+  registerStorePlanRoutes(app, {
+    sql,
+    webhookSecret: config.REVENUECAT_WEBHOOK_SECRET,
     nowSeconds: () => Math.floor(Date.now() / 1000),
   });
 

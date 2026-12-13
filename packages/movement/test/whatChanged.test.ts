@@ -306,7 +306,121 @@ describe.skipIf(!HAS_BASH)("which pull requests leave the movement's tests and p
   });
 });
 
+// A pull request that took master in (Kd, 2026-12-13). The worst this could do is the file's own: a pull request
+// changes a file the count reads and the proof never runs on it. So the lines are run as they stand, with GitHub's
+// answer handed to them: the pull request's own files decide only the movement's parts, only towards leaving them out
+// when the same two lists say so, and every doubt leaves them running.
+describe.skipIf(!HAS_BASH)("a pull request that took master in is judged on its own files", () => {
+  const HEAD_JUDGED = "3955181b282976bb271a9aeb8cd4e8d778443fa3";
+  interface Asked {
+    /** What the distance from the branch's green run left standing: "true" when master brought the movement's files, or past 300. */
+    readonly standing?: "true" | "false";
+    readonly event?: string;
+    readonly pull?: string;
+    readonly base?: string;
+    /** The commit GitHub's list is of; the commit judged is HEAD_JUDGED. */
+    readonly listed?: string;
+    readonly github?: "answers" | "fails" | "fails at the files";
+    readonly lists?: Lists;
+  }
+  function own(files: readonly string[], asked: Asked = {}): { movement: string; askedGitHub: boolean } {
+    const script = `set +e\ncode=true\nmigrations=true\nmovement=$STANDING\n${lines("decide-from-files")}\ngh() { echo asked >&2; if [ "$GITHUB_SAYS" = fails ]; then return 1; fi; case "$*" in "api repos/$REPO/pulls/$PULL --jq .head.sha") printf '%s' "$LISTED" ;; "api --paginate repos/$REPO/pulls/$PULL/files?per_page=100 --jq $FILES_OF_PULL") if [ "$GITHUB_SAYS" = "fails at the files" ]; then return 1; fi; printf '%s' "$OWN_FILES" ;; *) return 1 ;; esac; }\njudge_own_files > /dev/null\necho "$code $migrations $movement"`;
+    const run = spawnSync(BASH, ["-c", script], {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        STANDING: asked.standing ?? "true",
+        EVENT: asked.event ?? "pull_request",
+        PULL: asked.pull ?? "795",
+        BASE: asked.base ?? "master",
+        HEAD: HEAD_JUDGED,
+        LISTED: asked.listed ?? HEAD_JUDGED,
+        REPO: "owner/repo",
+        FILES_OF_PULL: setting("FILES_OF_PULL"),
+        GITHUB_SAYS: asked.github ?? "answers",
+        OWN_FILES: files.join("\n"),
+        MOVEMENT_READS: asked.lists?.reads ?? READS,
+        MOVEMENT_NEVER_READS: asked.lists?.neverReads ?? NEVER_READS,
+      },
+    });
+    const [code, migrations, movement] = run.stdout.trim().split(" ");
+    if (run.status !== 0 || movement === undefined) throw new Error(`the lines did not run: ${run.stderr}`);
+    // Nothing but the movement's parts is judged this way.
+    expect([code, migrations]).toEqual(["true", "true"]);
+    return { movement, askedGitHub: run.stderr.includes("asked") };
+  }
+  const pull = (number: number): string[] => [...(PULL_REQUEST_FILES[number] ?? [])];
+
+  it("a pull request into another branch, and a list that is of another commit, run them", () => {
+    expect(own(pull(795), { base: "41c" })).toEqual({ movement: "true", askedGitHub: false });
+    expect(own(pull(795), { base: "" })).toEqual({ movement: "true", askedGitHub: false });
+    expect(own(pull(795), { listed: "0000000000000000000000000000000000000000" }).movement).toBe("true");
+    expect(own(pull(795), { listed: "" }).movement).toBe("true");
+    expect(own(pull(795), { github: "fails at the files" }).movement).toBe("true");
+  });
+
+  // The morning of 2026-12-13: each of these took master in, changed nothing the movement reads and ran its 14 parts.
+  it.each<[string, number]>([
+    ["41d, an iPhone job, 300 files past its green run", 795],
+    ["Q7, the server, the website and shared files of its own", 812],
+    ["a server test's fix", 810],
+  ])("%s (#%i) leaves the movement's parts out", (_name, number) => {
+    expect(pull(number).length).toBeGreaterThan(0);
+    expect(own(pull(number))).toEqual({ movement: "false", askedGitHub: true });
+  });
+
+  it.each<[string, string[]]>([
+    ["54m-i, the curls, having taken master in", pull(792)],
+    ["41i, an iPhone job that changes what git ignores", pull(788)],
+    ["41d with one movement file", [...pull(795), "packages/movement/src/movement/summary.ts"]],
+    ["41d with one exercise's file", [...pull(795), "packages/movement/exercises/barbell_curl.json"]],
+    ["41d with the pose's shared file", [...pull(795), "packages/shared/src/pose.ts"]],
+    ["41d with a coach's clip", [...pull(795), "apps/mobile/assets/voice/breathe_out_0.m4a"]],
+    ["41d with this checks file", [...pull(795), ".github/workflows/ci.yml"]],
+    ["41d with a folder nobody has named", [...pull(795), "apps/watch/src/index.ts"]],
+    ["41d with the package list", [...pull(795), "pnpm-lock.yaml"]],
+    ["a movement file moved into the phone app, under both its names", ["apps/mobile/src/moved.ts", "packages/movement/src/moved.ts"]],
+  ])("%s runs them", (_name, files) => {
+    expect(own(files).movement).toBe("true");
+  });
+
+  it("every doubt runs them: GitHub's error, no files, a full list, no pull request, a push", () => {
+    expect(own(pull(795), { github: "fails" })).toEqual({ movement: "true", askedGitHub: true });
+    expect(own([]).movement).toBe("true");
+    const many = (count: number): string[] => Array.from({ length: count }, (_, i) => `apps/web/src/page${String(i)}.jsx`);
+    expect(own(many(2999)).movement).toBe("false");
+    expect(own(many(3000)).movement).toBe("true");
+    expect(own(pull(795), { pull: "" })).toEqual({ movement: "true", askedGitHub: false });
+    expect(own(pull(795), { event: "push" })).toEqual({ movement: "true", askedGitHub: false });
+  });
+
+  it.each<[string, Lists]>([
+    ["a bracket never closed in the never-read list", { neverReads: `${NEVER_READS}|^tools/(` }],
+    ["a bracket never closed in the read list", { reads: `${READS}|(` }],
+    ["an empty never-read list", { neverReads: "" }],
+    ["an empty read list", { reads: "" }],
+  ])("%s runs them", (_name, lists) => {
+    expect(own(pull(795), { lists }).movement).toBe("true");
+  });
+
+  it("what the green run's distance already left out stays out, and GitHub is not asked", () => {
+    expect(own(pull(792), { standing: "false" })).toEqual({ movement: "false", askedGitHub: false });
+  });
+
+  it("is asked for after the distance from the green run, and before the answer is written", () => {
+    expect(CI).toMatch(/echo "no earlier green run that this commit grew from"\n {10}judge_own_files\n {10}echo "code=\$code" >> "\$GITHUB_OUTPUT"/);
+    expect(CI).toContain('gh api --paginate "repos/$REPO/pulls/$PULL/files?per_page=100" --jq "$FILES_OF_PULL"');
+    expect(CI).toContain('listed=$(gh api "repos/$REPO/pulls/$PULL" --jq .head.sha) || return 0');
+    expect(CI).toMatch(/^ {10}PULL: \$\{\{ github\.event\.pull_request\.number \}\}$/m);
+  });
+});
+
 describe.skipIf(!HAS_JQ)("the files `changes` takes from GitHub's reply", () => {
+  it("a pull request's moved file is listed under both its names", () => {
+    const reply = JSON.stringify([{ filename: "apps/web/src/moved.ts", previous_filename: "packages/movement/src/moved.ts", status: "renamed" }, { filename: "ROADMAP.md", status: "modified" }]);
+    const run = spawnSync(BASH, ["-c", 'jq -r "$FILES_OF_PULL"'], { encoding: "utf8", input: reply, env: { ...process.env, FILES_OF_PULL: setting("FILES_OF_PULL") } });
+    expect([run.status, run.stdout.trim().split(/\r?\n/)]).toEqual([0, ["apps/web/src/moved.ts", "packages/movement/src/moved.ts", "ROADMAP.md"]]);
+  });
   it("a moved file is listed under both its names", () => {
     // GitHub's own reply for a commit that moved a file (1933b6b), its other fields left out.
     const reply = join(import.meta.dirname, "fixtures", "compareWithMovedFile.json");

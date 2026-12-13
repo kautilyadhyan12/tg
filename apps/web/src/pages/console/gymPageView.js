@@ -587,7 +587,7 @@ export function previewPage(draft, page, gym, hours) {
     // In the page's own order, as the server lists them.
     memberships: (page?.memberships ?? [])
       .filter((m) => ticked.has(m.typeId))
-      .map((m) => ({ typeId: m.typeId, name: m.name, description: m.description, ask: m.ask, free: m.free, price: m.price, amount: m.amount, per: m.per, details: m.details })),
+      .map((m) => ({ typeId: m.typeId, name: m.name, description: m.description, ask: m.ask, free: m.free, price: m.price, amount: m.amount, per: m.per, details: m.details, online: m.online === true })),
     look: draft.look,
     colour: draft.colour,
     parts: [...draft.parts],
@@ -645,6 +645,19 @@ export function keptLogo(draft, serverPage) {
 }
 
 // ── MEMBERSHIPS ON THE PAGE (Q1) ──────────────────────────────────────────────
+
+/** Beside a line visitors can pay for on the website (Q7). */
+export const PAY_ONLINE_TAG = 'Visitors can pay online';
+
+/** Above the ticks: what the button does, for the lines paid online and for the rest. */
+export function membershipsHint(lines) {
+  const shown = 'Ticked ones show on your website, each with a button to join or book a trial.';
+  const desk = 'People who press it are added to your leads. They pay when they visit.';
+  if (lines.some((m) => m.online)) {
+    return `${shown} Where it says ${PAY_ONLINE_TAG}, they pay online and join at once. For the rest, they are added to your leads and pay when they visit.`;
+  }
+  return `${shown} ${desk} Memberships you sell in the app can be paid for online here while Square takes your payments.`;
+}
 
 export function toggleMembership(draft, typeId) {
   const on = draft.memberships.includes(typeId);

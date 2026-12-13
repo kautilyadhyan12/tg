@@ -1945,7 +1945,14 @@
       "idx": 277,
       "version": "7",
       "when": 1791072000278,
-      "tag": "0278_ready_made_messages",
+      "tag": "0278_website_join_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 278,
+      "version": "7",
+      "when": 1791072000279,
+      "tag": "0279_ready_made_messages",
       "breakpoints": true
     }
   ]

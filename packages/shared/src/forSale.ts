@@ -417,6 +417,8 @@ export const pageMembershipSchema = z
     per: z.string(),
     /** What it gives, how long it lasts, its joining fee, minimum term and renewal, a line each. */
     details: z.array(z.string().min(1).max(200)).max(10),
+    /** Join offers Pay online (Q7): the business sells it in the app and Square can take a payment for it now. */
+    online: z.boolean().default(false),
   })
   .strict();
 export type PageMembership = z.infer<typeof pageMembershipSchema>;
@@ -447,6 +449,7 @@ export function pageMembership(input: Pick<ForSaleInput, "type" | "included" | "
     price: membershipPriceWords({ ...t, taxes: [...taxes] }, taxIncluded),
     ...membershipPriceParts({ ...t, taxes: [...taxes] }, taxIncluded),
     details: details.map((d) => d.slice(0, 200)).slice(0, 10),
+    online: false,
   };
 }
 

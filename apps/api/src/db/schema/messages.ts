@@ -6,7 +6,7 @@
 // `gym_message_settings` mirrors `0095_gym_message_settings.sql`. `0096_class_reminder.sql`
 // adds the `class_reminder` kind to each list and `hours` to a gym's settings;
 // `0113_review_message.sql` the `review` kind, `visits` and `link` to a gym's settings, and
-// `link` to a message; `0240_card_requests.sql` the `card_request` kind; `0278_ready_made_messages.sql` a group
+// `link` to a message; `0240_card_requests.sql` the `card_request` kind; `0279_ready_made_messages.sql` a group
 // message's `kind` and `gym_ready_made_messages`.
 import { sql } from "drizzle-orm";
 import { boolean, check, date, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
@@ -80,7 +80,7 @@ export const gymGroupMessages = pgTable(
     /** Made once for the box it was sent from: the same press again sends nothing more. */
     sendKey: uuid("send_key").notNull(),
     /** A `notice` always goes; `news` (an offer or greeting) counts towards a member's three
-     *  a week from this gym (0278). Every message sent before 0278 is news. */
+     *  a week from this gym (0279). Every message sent before 0279 is news. */
     kind: text("kind").notNull().default("news"),
   },
   (t) => [
@@ -92,7 +92,7 @@ export const gymGroupMessages = pgTable(
   ],
 );
 
-/** A business's own ready-made message (0278; ROADMAP 28c): words saved under a title, with
+/** A business's own ready-made message (0279; ROADMAP 28c): words saved under a title, with
  *  their kind, for the Send message box. One title once a business. */
 export const gymReadyMadeMessages = pgTable(
   "gym_ready_made_messages",

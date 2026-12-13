@@ -3,7 +3,7 @@ import { AppState, Linking, PermissionsAndroid, Platform } from "react-native";
 import { App } from "../../src/App";
 import { BATTERY_ON_WORDS } from "../../src/screens/running/BatteryLimit";
 import { phoneRunFiles, resetRecorder, runNow } from "../../src/screens/running/recorder";
-import { START_PROBLEM_WORDS } from "../../src/screens/running/RunLayer";
+import { START_PROBLEM_WORDS, startProblemWords } from "../../src/screens/running/RunLayer";
 import { RAVI, fakeServer, kept, memoryStore, profile, tokens } from "../kit";
 
 // A run keeps recording with the screen off (ROADMAP Stage 5 item 37l). Measured on Kd's phone, 2026-11-24: with this
@@ -118,7 +118,8 @@ describe("the worst thing: a runner starts a run that stops with the screen and 
     location.services = false;
     await openRunning(runServer());
     await pressStart();
-    expect(await screen.findByText(START_PROBLEM_WORDS.off)).toBeTruthy();
+    // The phone's own words for it (jest draws an iPhone, whose words are its own since 41d).
+    expect(await screen.findByText(startProblemWords("off"))).toBeTruthy();
     expect(screen.queryByText(WORDS)).toBeNull();
   });
 });
@@ -184,7 +185,7 @@ describe("what the runner does about it", () => {
   // nobody is told a setting changed that they never touched.
   it.each([
     { name: "nothing under Start", set: { restricted: false }, services: true, words: null },
-    { name: "the location box", set: { restricted: true }, services: false, words: START_PROBLEM_WORDS.off },
+    { name: "the location box", set: { restricted: true }, services: false, words: startProblemWords("off") },
   ])("back in the app with $name, nothing is said of the battery", async ({ set, services, words }) => {
     Object.assign(battery, set);
     location.services = services;
