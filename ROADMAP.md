@@ -805,7 +805,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 21i. **Extra photo scans for a member of an Indian business** (Kd, 2026-12-09, `rulings/2026-12-09-business-prices-plan.md`; the plan in `handoff/2026-12-09-business-prices-plan.md`): 100 scans for ₹49, paid once through the store. After 21e-i, 21e-ii and Stage 3's 4b; its two extra passes ride 21e-v if that has not run.
       - 21i-i. [ ] **A pack bought on Google Play reaches the server**: 100 scans added once; used after the day's own 3, kept until used, never more than 15 a day; a refund takes the unused ones back. Server only. Risky.
       - 21i-ii. [ ] **Buy more scans on the phone**: where the day's scans run out, a box with the price, Buy and Not now; the extra scans left show beside today's. Risky.
-    - 21j. [ ] **The dark bar that comes in at the top as a page scrolls** (Kd, 2026-12-13, `rulings/2026-12-13-21e-ii.md`: *"whenver i scroll even a little bit ... somekind of black thing appear in top"*): 41b-ii's `TopStrip`, on every page with its own picture; what it does instead is the job's plan, drawn first.
+    - 21j. [x] **The dark bar that comes in at the top as a page scrolls** · merged 2026-12-13 · PR #820
 
 **Feature folder 2 — `D:\Projects\ai-home-gym-b`: the member's own day.**
 
@@ -958,7 +958,9 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 41c. [x] **The run's voice, motion and steps on iPhone** — merged 2026-12-11 (PR #789).
     - 41d. [x] **A run goes on with the screen locked on iPhone** — merged 2026-12-13 (PR #795).
     - 41e. [x] **The heart strap on iPhone** — merged 2026-12-13 (PR #816).
-    - 41f. [ ] **Apple Health** (`health-connect`'s twin): what item 40 brings from a watch by then, read from Apple Health; the privacy policy names it. Risky.
+    - 41f. **Apple Health** (`health-connect`'s twin): what item 40 brings from a watch by then, read from Apple Health; the privacy policy names it. In two (41f-i's plan, 2026-12-13):
+      - 41f-i. [x] **Runs and gym workouts from Apple Health** — merged 2026-12-14 (PR #818).
+      - 41f-ii. [ ] **Steps and weight from Apple Health**: the Steps box and Body's weighings on an iPhone. Risky.
     - 41g. [ ] **The camera on iPhone** (`pose-camera`): the same model file, the selfie camera, the same body points handed to the same counting. Ordinary. Exercise folder 1 owns the Android piece: which folder builds 41g and 41h is Kd's word when they are reached.
     - 41h. [ ] **The iPhone's reading matches Android's**: Kd's exercise videos, uploaded to a place of their own that the check reads (Kd, 2026-12-05), are read in the simulator, and the body points and counts must agree with Android's kept readings within a stated limit: the proof for every exercise, each being data. Ordinary.
     - 41i. [x] **KWAZO on TestFlight, set up** — merged 2026-12-11 (PR #788).

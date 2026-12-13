@@ -18,7 +18,7 @@ const typeCode = text("apps", "mobile", "walk", "flows", "sign-in-code.yaml");
 const tool = text("apps", "api", "tools", "iphone-walk.ts");
 const line = text("apps", "mobile", "walk", "line.sh");
 const iphones = JSON.parse(text("apps", "mobile", "walk", "iphones.json")) as { key: string; shape: string; devices: string; text: string; owed: string }[];
-const screens = ["20-dashboard", "21-share", "30-workout", "31-my-workout", "32-running", "40-food", "50-gym", "52-gym-pages", "60-me", "61-me-pages"];
+const screens = ["20-dashboard", "21-share", "30-workout", "31-my-workout", "32-running", "33-apple-health", "40-food", "50-gym", "52-gym-pages", "60-me", "61-me-pages"];
 const code = (yaml: string): string =>
   yaml
     .split("\n")
@@ -251,7 +251,7 @@ describe("what the walk keeps and talks to", () => {
       `list=$(jq -c --arg only "$ONLY" '($only | split(",")) as $keys | map(select($only == "" or (.key as $k | any($keys[]; . == $k))))' "$all")`,
     );
     // The walk ends by its own limit, under the job's, so its pictures are always kept.
-    expect(walkJob).toContain("- name: the walk\n        if: env.LINE != 'true'\n        timeout-minutes: ${{ matrix.owed != '' && 25 || 40 }}\n");
+    expect(walkJob).toContain("- name: the walk\n        if: env.LINE != 'true'\n        timeout-minutes: ${{ matrix.owed != '' && 25 || 55 }}\n");
   });
 
   // Kd, 2026-12-10 (41b-ii): the walk when asked, and at every merge to master but an iPhone job's (its branch's name starts
@@ -284,9 +284,10 @@ describe("what the walk keeps and talks to", () => {
     expect(code(workflow).match(/github\.event\.head_commit\.message/g)).toHaveLength(2);
     expect(code(workflow).split("\n").filter((line) => line.includes("head_commit") && /^\s*(run:|- run:)/.test(line))).toEqual([]);
     expect(code(workflow)).toContain("CHECKS: ${{ github.event_name != 'workflow_dispatch' || inputs.what == 'everything' }}");
-    // Eight: 41e's heart strap check (test/iphoneHeartPieces.test.ts), and 41c's motion and voice checks
-    // (test/iphoneRunPieces.test.ts), beside the five before them.
-    expect(code(workflow).match(/^ {8}if: env\.CHECKS == 'true'$/gm)).toHaveLength(8);
+    // Nine: 41f-i's Apple Health numbers (test/iphoneAppleHealth.test.ts), 41e's heart strap check
+    // (test/iphoneHeartPieces.test.ts), and 41c's motion and voice checks (test/iphoneRunPieces.test.ts), beside the five
+    // before them.
+    expect(code(workflow).match(/^ {8}if: env\.CHECKS == 'true'$/gm)).toHaveLength(9);
   });
 
   // Round one's H1: an iPhone job's merge walks nothing, so it must never stop another merge's walk still going on master;

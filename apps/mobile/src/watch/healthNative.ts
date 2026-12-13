@@ -1,7 +1,9 @@
 // Runs from a watch, steps and weight (ROADMAP Stage 5 items 40a, 40b and 40c), through Health Connect: this app's Android code in
-// `modules/health-connect`. There is none on an iPhone (Apple Health comes with the iPhone version), nor in the tests,
-// which hand in their own; a phone without it is a phone with nothing to connect.
+// `modules/health-connect`. On an iPhone, Apple Health's (41f-i: runs and gym workouts; `appleHealthNative.ts`), handed to
+// the same code in the same shapes. The tests hand in their own; a phone without either is a phone with nothing to connect.
 import { requireOptionalNativeModule } from "expo";
+import { Platform } from "react-native";
+import { appleHealthNative, type AppleNative } from "./appleHealthNative";
 
 export interface HealthNative {
   /** "available"; "update" (Health Connect to install or update); "none" (this phone cannot). */
@@ -47,6 +49,10 @@ export interface HealthNative {
   /** The weighings saved between two times (epoch ms), read through phoneWeighInsSchema; null where weight may not be
    *  read. */
   weighIns(fromMs: number, toMs: number): Promise<unknown>;
+  /** Whether this phone reads weight: "none" on an iPhone until 41f-ii. Android's has none, and reads weight wherever
+   *  Health Connect is (`status`). */
+  weightStatus?: () => string;
 }
 
-export const healthNative: HealthNative | null = requireOptionalNativeModule<HealthNative>("HealthConnect");
+export const healthNative: HealthNative | null =
+  Platform.OS === "ios" ? appleHealthNative(requireOptionalNativeModule<AppleNative>("AppleHealth")) : requireOptionalNativeModule<HealthNative>("HealthConnect");

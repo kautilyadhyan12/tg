@@ -20,7 +20,7 @@ import { PictureTop } from "../../look/PictureTop";
 import { Steps } from "../../look/Progress";
 import { Sheet } from "../../look/Sheet";
 import { pictureTopHeight } from "../../look/sizing";
-import { STRIP_THROTTLE, useTopStrip } from "../../look/TopStrip";
+import { STRIP_THROTTLE, StripPicture, useTopStrip } from "../../look/TopStrip";
 import { fonts, Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { NO_ANSWER } from "../SignIn";
@@ -213,9 +213,9 @@ function Body({ place, firstOpen, onClose, onChanged, top, bottom }: BodyProps) 
         scrollEventThrottle={STRIP_THROTTLE}
         onScroll={clockStrip.onScroll}
         ListHeaderComponent={
-          <View onLayout={clockStrip.measure}>
+          <StripPicture strip={clockStrip}>
             <PictureTop picture="weeklychallenges" tall={LIST_PICTURE_TALL} eyebrow={place.name} title="Challenges" />
-          </View>
+          </StripPicture>
         }
         ListEmptyComponent={<View style={styles.edge}>{empty}</View>}
         renderItem={({ item }) =>

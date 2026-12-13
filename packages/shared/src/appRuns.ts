@@ -16,6 +16,16 @@ export const HC_RUNNING_TREADMILL = 57;
 /** Health Connect's own number for a pause inside a session (`ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE`). */
 export const HC_SEGMENT_PAUSE = 39;
 
+/** The app that wrote a run or a workout, by its own id, as the server keeps it: an Android package name
+ *  ("com.garmin.android.apps.connectmobile"), or an iPhone app's bundle id (41f-i), which may hold a hyphen
+ *  ("com.nike.nikeplus-gps", "com.sports-tracker.suunto.iphone"), begin a part with a digit, or have no dot at all
+ *  ("RunKeeperPro"), as Apple's App Store listed them on 2026-12-13. Letters, digits, "_" and "-", in parts joined by dots. */
+export const appIdSchema = z
+  .string()
+  .min(3)
+  .max(255)
+  .regex(/^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*$/);
+
 /** How far back the phone looks: Health Connect lets an app read 30 days before it was first allowed, and no further. */
 export const APP_RUNS_BACK_DAYS = 30;
 /** A session shorter than this is a watch started by mistake, never a run. */

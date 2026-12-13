@@ -6,7 +6,7 @@ import { PACE_LINE_MOST, RUN_MAX_ELAPSED_MS, RUN_MAX_PAUSES, RUN_MAX_POINTS, dec
 import { RUN_SHAPE_MOST_CHARS } from "./runShape.js";
 import { isNumberIn, isWholeIn, isWholePair, quickList } from "./quickList.js";
 import { INDOOR_MOST_STEPS, LEARN_RUNS, STEP_FACTOR_LEAST, STEP_FACTOR_MOST } from "./indoorRun.js";
-import { APP_RUN_LEAST_MS } from "./appRuns.js";
+import { APP_RUN_LEAST_MS, appIdSchema } from "./appRuns.js";
 import { HEART_BPM_LEAST, HEART_BPM_MOST, heartLineSchema, heartMaxSchema, heartSamplesSchema, heartZonesSchema } from "./heartRate.js";
 
 // ── route generation (POST /v1/geo/routes/generate) ─────────────────────────
@@ -356,12 +356,6 @@ export type SaveRunRequest = z.infer<typeof saveRunRequestSchema>;
 // number out again. With its route, from the route, as for a run recorded in KWAZO; with none (Garmin Connect shares
 // none, and a treadmill has none), the distance its app wrote, taken only where somebody could have run it in that
 // time. Its id is worked out on the phone from the person and Health Connect's id, so reading it again saves nothing.
-/** An Android app's package name, as Health Connect names the app that wrote a run. */
-const androidPackageSchema = z
-  .string()
-  .min(3)
-  .max(255)
-  .regex(/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/);
 export const saveAppRunRequestSchema = z
   .object({
     runId: z.uuid(),
@@ -372,8 +366,8 @@ export const saveAppRunRequestSchema = z
     pauses: quickList(z.tuple([msIntoRun, msIntoRun]), isMsPair, RUN_MAX_PAUSES, "too many pauses"),
     heart: heartSamplesSchema.optional(),
     timeZone: z.string().min(1).max(64).optional(),
-    /** The app that wrote it: its package name, and its name as the phone shows it. */
-    app: z.object({ id: androidPackageSchema, name: z.string().max(200).transform(noNul).pipe(z.string().trim().min(1).max(60)) }).strict(),
+    /** The app that wrote it: its package name or an iPhone app's bundle id (`appIdSchema`), and its name as the phone shows it. */
+    app: z.object({ id: appIdSchema, name: z.string().max(200).transform(noNul).pipe(z.string().trim().min(1).max(60)) }).strict(),
     /** A treadmill run: no route. */
     treadmill: z.boolean(),
     /** The distance and active calories its app wrote for it, null where it wrote none. Any whole number is read: one

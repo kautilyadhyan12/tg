@@ -1,0 +1,16 @@
+# Apple's Health box answered as a person would, every switch on (41f-i): Turn On All, then Allow. At the largest text the
+# box's words fill the screen and both are below it (the largest-text walk, run 49132161017): each is scrolled to first.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      text: "Turn On All"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "Turn On All"
+- scrollUntilVisible:
+    element:
+      text: "Allow"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "Allow"

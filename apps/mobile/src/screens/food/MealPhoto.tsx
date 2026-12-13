@@ -35,7 +35,7 @@ import { Icon } from "../../look/Icon";
 import { pictures } from "../../look/pictures";
 import { Sheet } from "../../look/Sheet";
 import { pictureTopHeight } from "../../look/sizing";
-import { STRIP_THROTTLE, useTopStrip } from "../../look/TopStrip";
+import { FadesAtTop, STRIP_THROTTLE, StripPicture, useTopStrip } from "../../look/TopStrip";
 import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { NOT_KNOWN } from "../dashboard/words";
@@ -860,7 +860,7 @@ function Review({
   return (
     <View style={styles.page}>
       <ScrollView contentContainerStyle={styles.reviewList} keyboardShouldPersistTaps="handled" scrollEventThrottle={STRIP_THROTTLE} onScroll={clockStrip.onScroll}>
-        <View style={[styles.band, { height: pictureTopHeight(width, height, PHOTO_TALL) }]}>
+        <StripPicture strip={clockStrip} style={[styles.band, { height: pictureTopHeight(width, height, PHOTO_TALL) }]}>
           {/* The picture alone is cut to the band, as a page's own picture is (look/PictureTop). */}
           <View style={[StyleSheet.absoluteFill, styles.band]}>
             <Image
@@ -872,15 +872,16 @@ function Review({
             />
           </View>
           <View style={[StyleSheet.absoluteFill, styles.fade]} />
-          <View style={styles.photoWords}>
+          <FadesAtTop testID="photo-words" style={styles.photoWords}>
             <Txt kind="eyebrow">From your photo</Txt>
             <Txt kind="h1">{name}</Txt>
-          </View>
-          {/* Part of the photo, so it scrolls away with it and never lies over the meal's words. */}
-          <View style={[styles.topBar, { top: insets.top + 12 }]}>
+          </FadesAtTop>
+          {/* Part of the photo, so it scrolls away with it and never lies over the meal's words; it fades as it nears the
+              phone's clock (21j). */}
+          <FadesAtTop testID="photo-close" style={[styles.topBar, { top: insets.top + 12 }]}>
             <Round icon="x" say="Close" onPress={onClose} />
-          </View>
-        </View>
+          </FadesAtTop>
+        </StripPicture>
         <View style={styles.reviewBody}>
           <View style={styles.caution} testID="photo-caution">
             <Icon name="info" size={16} colour="gold" />

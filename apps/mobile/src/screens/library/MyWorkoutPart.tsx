@@ -11,6 +11,7 @@ import { Icon } from "../../look/Icon";
 import { Page } from "../../look/Page";
 import { PictureTop } from "../../look/PictureTop";
 import { Sheet } from "../../look/Sheet";
+import { FadesAtTop, OnPicture } from "../../look/TopStrip";
 import { bpmWords, HeartMonitorSheet, monitorName } from "../../heart/HeartMonitor";
 import { useHeartNow } from "../../heart/monitor";
 import { fonts, Txt } from "../../look/Txt";
@@ -86,9 +87,11 @@ export function MyWorkoutPart({ parts, units, onBrowse, file }: { parts: ReactNo
       picture="exhero"
       tall={0.62}
       eyebrow="My Workout"
+      // Each line fades as itself nears the phone's clock: the name first, Add your weight last (21j's round one, L1).
+      footLines
       foot={
-        <View style={styles.foot}>
-          <View style={styles.nameRow}>
+        <OnPicture style={styles.foot}>
+          <FadesAtTop testID="my-workout-name" style={styles.nameRow}>
             <TextInput
               ref={nameBox}
               value={mine?.workout.name ?? ""}
@@ -112,20 +115,26 @@ export function MyWorkoutPart({ parts, units, onBrowse, file }: { parts: ReactNo
             >
               <Icon name="pen" size={16} colour="textSoft" />
             </Pressable>
-          </View>
-          {count === 0 ? null : <Txt kind="body">{summaryLine(count, sum, units)}</Txt>}
-          {count === 0 || sum.assumedKg === null || sum.kcal === null ? null : (
-            <Button
-              label="Add your weight"
-              kind="link"
-              small
-              style={styles.start2}
-              onPress={() => {
-                setProgress("body");
-              }}
-            />
+          </FadesAtTop>
+          {count === 0 ? null : (
+            <FadesAtTop testID="my-workout-summary">
+              <Txt kind="body">{summaryLine(count, sum, units)}</Txt>
+            </FadesAtTop>
           )}
-        </View>
+          {count === 0 || sum.assumedKg === null || sum.kcal === null ? null : (
+            <FadesAtTop testID="my-workout-weight">
+              <Button
+                label="Add your weight"
+                kind="link"
+                small
+                style={styles.start2}
+                onPress={() => {
+                  setProgress("body");
+                }}
+              />
+            </FadesAtTop>
+          )}
+        </OnPicture>
       }
     />
   );

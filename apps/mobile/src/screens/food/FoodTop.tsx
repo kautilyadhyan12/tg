@@ -4,6 +4,7 @@ import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
 import { colours, floatFade, sizes } from "../../look/colours";
 import { pictures } from "../../look/pictures";
 import { pictureTopHeight } from "../../look/sizing";
+import { FadesAtTop, OnPicture } from "../../look/TopStrip";
 import { Txt } from "../../look/Txt";
 
 // The Food tab's own picture (32c-i, Kd's drawing of 2026-11-14): his floating bowl, its ingredients flying
@@ -47,13 +48,17 @@ export function FoodTop({ eyebrow, title, foot }: { eyebrow: string; title: stri
         </View>
       </View>
       <View style={[StyleSheet.absoluteFill, styles.fade]} />
-      <View style={styles.words}>
-        <Txt kind="eyebrow">{eyebrow}</Txt>
-        <Txt kind="h1" style={styles.title}>
-          {title}
-        </Txt>
-        {foot}
-      </View>
+      {/* Scrolled, the words and then the buttons fade as each nears the phone's clock, and take no press there (21j's round
+          one, H1). */}
+      <OnPicture testID="food-words" style={styles.words}>
+        <FadesAtTop testID="food-title" style={styles.titleLines}>
+          <Txt kind="eyebrow">{eyebrow}</Txt>
+          <Txt kind="h1" style={styles.title}>
+            {title}
+          </Txt>
+        </FadesAtTop>
+        <FadesAtTop testID="food-foot">{foot}</FadesAtTop>
+      </OnPicture>
     </View>
   );
 }
@@ -64,5 +69,6 @@ const styles = StyleSheet.create({
   fill: { width: "100%", height: "100%" },
   fade: { experimental_backgroundImage: floatFade },
   words: { position: "absolute", left: sizes.edge, right: sizes.edge, bottom: 10, gap: 8 },
+  titleLines: { gap: 8 },
   title: { maxWidth: 220, textShadowColor: colours.wordShadow, textShadowRadius: 14 },
 });

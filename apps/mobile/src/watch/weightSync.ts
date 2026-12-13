@@ -142,6 +142,8 @@ export function createWeighIns(opts: {
 
   const phaseNow = async (): Promise<WeightPhase> => {
     if (native === null) return "none";
+    // An iPhone reads no weight until 41f-ii.
+    if (native.weightStatus?.() === "none") return "none";
     const status = native.status();
     if (status === "none") return "none";
     if (status !== "available") return "update";

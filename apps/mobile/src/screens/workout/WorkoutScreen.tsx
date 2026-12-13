@@ -4,14 +4,14 @@ import { Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } f
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
 import { Button } from "../../look/Button";
-import { colours, raisedOrangeGradient, shadows, sizes, workoutPictureFade, type ColourName } from "../../look/colours";
+import { colours, raisedOrangeGradient, shadows, sizes, workoutPictureBlackFoot, workoutPictureFade, type ColourName } from "../../look/colours";
 import { Icon } from "../../look/Icon";
 import { useReducedMotion } from "../../look/Motion";
 import { PictureTop } from "../../look/PictureTop";
 import { PictureGround } from "../../look/PictureGround";
 import { workoutPictureHeight } from "../../look/sizing";
 import { Sheet } from "../../look/Sheet";
-import { STRIP_THROTTLE, useTopStrip } from "../../look/TopStrip";
+import { FadesAtTop, STRIP_THROTTLE, StripPicture, useStripBlackFoot, useTopStrip } from "../../look/TopStrip";
 import { fonts, Txt } from "../../look/Txt";
 import { exercisePicture } from "../../library/pictures";
 import { weightParts, type Units } from "../../library/records";
@@ -285,7 +285,9 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
         {/* The page's rule too: its own picture whole once it has come (small, it comes first), the clip over it. */}
         {own.picture !== null && ownUri !== null ? (
           <>
-            <OwnTop id={exercise.exercise} uri={ownUri} picture={own.picture} clip={reduced === false ? own.clip : null} playing={!run.paused} above={top} />
+            <StripPicture strip={clockStrip}>
+              <OwnTop id={exercise.exercise} uri={ownUri} picture={own.picture} clip={reduced === false ? own.clip : null} playing={!run.paused} above={top} />
+            </StripPicture>
             <View style={styles.ownWords}>
               <Txt kind="eyebrow">{eyebrowWords(run)}</Txt>
               <Txt kind="h2">{exercise.name}</Txt>
@@ -293,14 +295,16 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
             </View>
           </>
         ) : (
-          <PictureTop
-            picture={exercisePicture(exercise.exercise, exercise.kind)}
-            tall={0.62}
-            above={top}
-            eyebrow={eyebrowWords(run)}
-            title={exercise.name}
-            {...(run.phase === "rest" ? { foot: <Txt kind="body" colour="text">{setLine(run, units)}</Txt> } : {})}
-          />
+          <StripPicture strip={clockStrip}>
+            <PictureTop
+              picture={exercisePicture(exercise.exercise, exercise.kind)}
+              tall={0.62}
+              above={top}
+              eyebrow={eyebrowWords(run)}
+              title={exercise.name}
+              {...(run.phase === "rest" ? { foot: <Txt kind="body" colour="text">{setLine(run, units)}</Txt> } : {})}
+            />
+          </StripPicture>
         )}
         <View style={styles.body}>
           {pills}
@@ -442,16 +446,21 @@ function OwnTop({ id, uri, picture, clip, playing, above }: { id: string; uri: s
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
   const height = workoutPictureHeight(screen.width, screen.height, picture);
+  const room = insets.top + 12 + TOP + 10;
+  // Its fade is black only over its last twentieth: scrolled, the page's colour comes over that alone (21j).
+  useStripBlackFoot(Math.round((room + height + OWN_FOOT) * workoutPictureBlackFoot));
   return (
     // The picture's own colour, read from the picture: the one colour a screen takes from data.
-    <View style={[styles.ownBand, { backgroundColor: picture.ground, paddingTop: insets.top + 12 + TOP + 10 }]}>
+    <View style={[styles.ownBand, { backgroundColor: picture.ground, paddingTop: room }]}>
       <View style={{ height }}>
         <PictureGround shape={picture} ground={picture.ground} wall={picture.wall} floor={picture.floor} below={OWN_FOOT} testID={`workout-ground-${id}`} />
         {uri === null ? null : <Image testID={`workout-picture-${id}`} source={{ uri }} resizeMode="contain" style={styles.ownFill} accessible={false} />}
         <ClipOver id={id} clip={clip} playing={playing} ground={picture.ground} below={OWN_FOOT} />
       </View>
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.ownFade]} />
-      <View style={[styles.ownAbove, { top: insets.top + 12 }]}>{above}</View>
+      <FadesAtTop testID="own-above" style={[styles.ownAbove, { top: insets.top + 12 }]}>
+        {above}
+      </FadesAtTop>
     </View>
   );
 }

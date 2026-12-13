@@ -144,6 +144,19 @@ jobs:
           swiftc -o "$RUNNER_TEMP/heart-rate-check" ios/StrapRules.swift check/ios/main.swift
           "$RUNNER_TEMP/heart-rate-check"
 
+      # Apple Health on an iPhone (41f-i): every one of Apple's workout kinds and events by Apple's own number, and every kind
+      # the iPhone SDK names decided (a run, a gym workout, or passed over), so a swim is never brought in as a run; and a
+      # locked iPhone's answer fails a whole read, never sends half of it. The names are read from the SDK's own headers
+      # (modules/apple-health/check/ios).
+      - name: Apple Health's numbers on iPhone
+        if: env.CHECKS == 'true'
+        working-directory: apps/mobile/modules/apple-health
+        run: |
+          headers="$(xcrun --sdk iphonesimulator --show-sdk-path)/System/Library/Frameworks/HealthKit.framework/Headers"
+          grep -rhoE 'HKWorkoutActivityType[A-Z][A-Za-z]+' "$headers" | sort -u > "$RUNNER_TEMP/apple-kinds.txt"
+          swiftc -o "$RUNNER_TEMP/apple-health-check" ios/AppleHealthReads.swift check/ios/main.swift
+          "$RUNNER_TEMP/apple-health-check" "$RUNNER_TEMP/apple-kinds.txt"
+
       - name: this machine
         id: machine
         run: |
@@ -372,7 +385,7 @@ jobs:
     # When asked, and at a merge to master but an iPhone job's (Kd, 2026-12-10): the iphone job says which.
     if: needs.iphone.outputs.walk == 'true'
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ inputs.what == 'line' && 200 || 50 }}
+    timeout-minutes: ${{ inputs.what == 'line' && 200 || 65 }}
     # A pretend iPhone marked owed (iphones.json) is walked and pictured, and its job's name says what it waits for:
     # its walk going red does not make the run red.
     continue-on-error: ${{ matrix.owed != '' }}
@@ -507,9 +520,11 @@ jobs:
 
       # Ended by its own limit, never the job's: a walk the job's limit cuts off leaves its pictures half written, and
       # the Duo's could not be kept (run 48378751848). An owed iPhone's walk (iphones.json) is given less.
+      # 55 minutes since 41f-i's Apple Health part (its helper and part 33, about 5 minutes): a slow evening Mac took 40
+      # to reach the last part (run 49132161017).
       - name: the walk
         if: env.LINE != 'true'
-        timeout-minutes: ${{ matrix.owed != '' && 25 || 40 }}
+        timeout-minutes: ${{ matrix.owed != '' && 25 || 55 }}
         run: node apps/mobile/walk/walk.mjs
 
       # The line (apps/mobile/walk/line.sh): a door for the one key handed in, then a relay address for 60 minutes at a
