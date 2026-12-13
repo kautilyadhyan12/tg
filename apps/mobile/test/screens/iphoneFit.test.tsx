@@ -611,7 +611,7 @@ describe("the strip behind the phone's clock", () => {
   // 21j's round one, T3: what fades is measured from its parent, which must sit at the picture's own top: a wrapper that
   // moved it, or a gap inside its frame (the walk's Progress tabs), would have it fade at the wrong place while every test
   // that hands it a number stayed green. Every fading thing of every picture: between it and its frame, or the group it
-  // lies in, nothing moves it down.
+  // lies in, nothing moves it down, and inside it nothing pushes its first line lower.
   it("what fades on a picture is measured from the picture's own top: nothing between moves it", async () => {
     const tops: [string, ReactElement][] = [
       ["page-top", <Page top={<PictureTop picture="exhero" tall={0.62} above={<Txt>Hello</Txt>} eyebrow="Library" title="15 Exercises" foot={<Button label="Start" onPress={() => undefined} />} />}><Txt>a</Txt></Page>],
@@ -643,6 +643,15 @@ describe("the strip behind the phone's clock", () => {
           const parent = path[i - 1];
           const first = Array.isArray(parent?.children) && parent.children.find((c) => typeof c === "object") === node;
           if (shift || !first) moved.push(`${name}: moved by ${label}`);
+        }
+        // And inside it, before what shows, no gap: a margin at the top of its first line has the line lower than where it
+        // is measured (the walk's Progress tabs, whose row's gap under the title sat inside their frame).
+        const item = path[path.length - 1];
+        let inner = GROUPS.has(name) ? undefined : item?.children?.find((c): c is Drawn => typeof c === "object");
+        for (let depth = 0; inner !== undefined && depth < 4; depth += 1) {
+          const style = styleOf(inner);
+          if ([style.marginTop, style.margin, style.marginVertical].some((v) => v !== undefined && v !== 0)) moved.push(`${name}: a gap inside it, at ${inner.type}`);
+          inner = inner.children?.find((c): c is Drawn => typeof c === "object");
         }
       }
       await screen.unmount();
