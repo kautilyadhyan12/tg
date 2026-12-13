@@ -139,7 +139,7 @@ public class AppleHealthModule: Module {
     quantities(.heartRate, own, most: AppleHealthReads.mostReadings) { found, failed in
       let bpm = HKUnit.count().unitDivided(by: .minute())
       gathered.change { parts in
-        parts.heart = found.map { [ms($0.startDate), $0.quantity.doubleValue(for: bpm)] }
+        parts.heart = found.map { [epochMs($0.startDate), $0.quantity.doubleValue(for: bpm)] }
         parts.failed = parts.failed || failed
       }
       group.leave()
@@ -147,7 +147,7 @@ public class AppleHealthModule: Module {
     group.enter()
     quantities(.distanceWalkingRunning, own, most: AppleHealthReads.mostSpans) { found, failed in
       gathered.change { parts in
-        parts.distance = found.map { [ms($0.startDate), ms($0.endDate), $0.quantity.doubleValue(for: .meter())] }
+        parts.distance = found.map { [epochMs($0.startDate), epochMs($0.endDate), $0.quantity.doubleValue(for: .meter())] }
         parts.failed = parts.failed || failed
       }
       group.leave()
@@ -155,7 +155,7 @@ public class AppleHealthModule: Module {
     group.enter()
     quantities(.activeEnergyBurned, own, most: AppleHealthReads.mostSpans) { found, failed in
       gathered.change { parts in
-        parts.kcal = found.map { [ms($0.startDate), ms($0.endDate), $0.quantity.doubleValue(for: .kilocalorie())] }
+        parts.kcal = found.map { [epochMs($0.startDate), epochMs($0.endDate), $0.quantity.doubleValue(for: .kilocalorie())] }
         parts.failed = parts.failed || failed
       }
       group.leave()
@@ -179,7 +179,7 @@ public class AppleHealthModule: Module {
       }
       var out = AppleHealthReads.header(w, hasRoute: !parts.points.isEmpty)
       out["points"] = parts.points
-      out["events"] = (w.workoutEvents ?? []).map { [Double($0.type.rawValue), ms($0.dateInterval.start), ms($0.dateInterval.end)] }
+      out["events"] = (w.workoutEvents ?? []).map { [Double($0.type.rawValue), epochMs($0.dateInterval.start), epochMs($0.dateInterval.end)] }
       out["heart"] = parts.heart
       out["distance"] = parts.distance
       out["kcal"] = parts.kcal
@@ -216,7 +216,7 @@ public class AppleHealthModule: Module {
       gathered.change { parts in
         for place in locations ?? [] where parts.points.count < AppleHealthReads.mostPlaces {
           let sure: Any = place.horizontalAccuracy >= 0 ? place.horizontalAccuracy : NSNull()
-          parts.points.append([ms(place.timestamp), place.coordinate.latitude, place.coordinate.longitude, sure])
+          parts.points.append([epochMs(place.timestamp), place.coordinate.latitude, place.coordinate.longitude, sure])
         }
       }
       if finished || error != nil {
@@ -225,59 +225,6 @@ public class AppleHealthModule: Module {
       }
     }
     store.execute(query)
-  }
-}
-
-/// What KWAZO reads, and the rules every read keeps.
-enum AppleHealthReads {
-  /// Workouts, their routes, heart rate, distance on foot and active calories: never sleep, heart rate variability or
-  /// anything else (ROADMAP item 40, Kd 2026-11-12). Steps and weight come with 41f-ii.
-  static let all: Set<HKObjectType> = [
-    HKObjectType.workoutType(),
-    HKSeriesType.workoutRoute(),
-    HKQuantityType(.heartRate),
-    HKQuantityType(.distanceWalkingRunning),
-    HKQuantityType(.activeEnergyBurned),
-  ]
-  /// As APPLE_MOST in packages/shared/src/appleHealth.ts, whose schemas take no more.
-  static let mostWorkouts = 5000
-  static let mostReadings = 200_000
-  static let mostSpans = 20_000
-  static let mostPlaces = 200_000
-  static let oldestFirst = NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)
-
-  /// Apple's answer where KWAZO may read nothing, or was never answered: no workouts, never a fault.
-  static func nothingAllowed(_ error: Error) -> Bool {
-    guard let hk = error as? HKError else { return false }
-    return hk.code == .errorAuthorizationDenied || hk.code == .errorAuthorizationNotDetermined || hk.code == .errorNoData
-  }
-
-  /// A route from the workout's own app that lies inside it (a minute's slack at each end).
-  static func inside(_ route: HKSample, _ w: HKWorkout) -> Bool {
-    route.sourceRevision.source.bundleIdentifier == w.sourceRevision.source.bundleIdentifier
-      && route.startDate >= w.startDate.addingTimeInterval(-60) && route.endDate <= w.endDate.addingTimeInterval(60)
-  }
-
-  /// Apple's total for the workout, where it keeps one: its statistics, else what an older app saved with it.
-  static func total(_ w: HKWorkout, _ id: HKQuantityTypeIdentifier, _ unit: HKUnit) -> Double? {
-    if let sum = w.statistics(for: HKQuantityType(id))?.sumQuantity() { return sum.doubleValue(for: unit) }
-    let saved = id == .distanceWalkingRunning ? w.totalDistance : id == .activeEnergyBurned ? w.totalEnergyBurned : nil
-    return saved?.doubleValue(for: unit)
-  }
-
-  static func header(_ w: HKWorkout, hasRoute: Bool) -> [String: Any] {
-    let source = w.sourceRevision
-    return [
-      "id": w.uuid.uuidString,
-      "app": source.source.bundleIdentifier,
-      "appName": source.source.name,
-      "device": orNull(source.productType),
-      "kind": Double(w.workoutActivityType.rawValue),
-      "indoor": orNull(w.metadata?[HKMetadataKeyIndoorWorkout] as? Bool),
-      "startMs": ms(w.startDate),
-      "endMs": ms(w.endDate),
-      "route": hasRoute,
-    ]
   }
 }
 
@@ -305,12 +252,4 @@ private final class Gathered {
     defer { lock.unlock() }
     return parts
   }
-}
-
-private func ms(_ date: Date) -> Double {
-  (date.timeIntervalSince1970 * 1000).rounded()
-}
-
-private func orNull<T>(_ value: T?) -> Any {
-  value.map { $0 as Any } ?? NSNull()
 }

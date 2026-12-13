@@ -232,11 +232,14 @@ function walk() {
   return failed ? 1 : 0;
 }
 
-/** The walk's Apple Health helper (walk/health-seed), built and put on the pretend iPhone; false, said, where it was not. */
+/** The walk's Apple Health helper (walk/health-seed), its two copies built and put on the pretend iPhone; false, said,
+ *  where they were not. */
 function healthSeed(device, folder, say) {
-  const app = join(folder, "HealthSeed.app");
-  const built = spawnSync("bash", [join(here, "health-seed", "build.sh"), app], { encoding: "utf8" });
-  const installed = built.status === 0 && spawnSync("xcrun", ["simctl", "install", device, app], { encoding: "utf8" }).status === 0;
+  const apps = join(folder, "health-seed");
+  const built = spawnSync("bash", [join(here, "health-seed", "build.sh"), apps], { encoding: "utf8" });
+  const installed =
+    built.status === 0 &&
+    ["HealthSeed.app", "HealthOther.app"].every((app) => spawnSync("xcrun", ["simctl", "install", device, join(apps, app)], { encoding: "utf8" }).status === 0);
   if (!installed) say(`NOT DONE  the Apple Health helper: ${(built.stderr ?? "").split("\n").filter((l) => l.includes("error")).slice(0, 3).join(" | ") || "not installed"}`);
   return installed;
 }

@@ -118,7 +118,8 @@ export const IPHONE_ASKS = {
 
 /** Apple Health (41f-i), read only: the permission Apple asks every app that uses it to carry, with no clinical records
  *  ("access": none). Expo's build turns it on for the app's id at Apple. */
-export const IPHONE_ENTITLEMENTS = { "com.apple.developer.healthkit": true, "com.apple.developer.healthkit.access": [] as string[] };
+const NO_CLINICAL_RECORDS: string[] = [];
+export const IPHONE_ENTITLEMENTS = { "com.apple.developer.healthkit": true, "com.apple.developer.healthkit.access": NO_CLINICAL_RECORDS };
 
 /** The other apps an iPhone may be asked about (41b-i): Instagram's story screen alone, so the Share page offers Add to
  *  Instagram story only where Instagram is there to take it. An iPhone answers no about any app not listed here. */

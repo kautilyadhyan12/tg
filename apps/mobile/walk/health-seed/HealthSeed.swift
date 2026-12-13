@@ -7,6 +7,10 @@ import SwiftUI
 // can picture KWAZO bringing it in: an outdoor run of 30 hours ago with its route, its heart rate, its distance, its active
 // calories and a pause; a strength workout of 3 hours ago; and a walk of 6 hours ago, which KWAZO passes over.
 // Apple's box asks first; the walk answers it as a person would (flows/health-seed.yaml). It says "Saved 3" when done.
+//
+// Built a second time as "Health Other" (build.sh), it is another app: it saves a heart rate of 199 over the run's minutes,
+// and nothing else, saying "Saved other". KWAZO reads a run's heart rate from the run's own app alone, so the run's page
+// never shows 199 (screens/33-apple-health.yaml: round one's test of that filter, which the laptop cannot run).
 
 @main
 struct HealthSeedApp: App {
@@ -30,17 +34,39 @@ private let distance = HKQuantityType(.distanceWalkingRunning)
 private let energy = HKQuantityType(.activeEnergyBurned)
 private let bpm = HKUnit.count().unitDivided(by: .minute())
 
+/// The run's start, for both copies: 30 hours before now, to the minute, so the other's readings cover the same minutes.
+private func runStart() -> Date {
+  let now = Date()
+  return now.addingTimeInterval(-30 * 3600 - now.timeIntervalSince1970.truncatingRemainder(dividingBy: 60))
+}
+
 private func seed() async -> String {
   guard HKHealthStore.isHealthDataAvailable() else { return "No Apple Health" }
+  if Bundle.main.bundleIdentifier?.hasSuffix(".healthother") == true { return await other() }
   do {
     try await store.requestAuthorization(toShare: [HKObjectType.workoutType(), HKSeriesType.workoutRoute(), heart, distance, energy], read: [])
     // Hours before now, clear of the walk's own workout of 26 hours ago (apps/api/tools/iphone-walk.ts), which a watch's
     // workout over the same time would be taken for.
     let now = Date()
-    try await run(at: now.addingTimeInterval(-30 * 3600))
+    try await run(at: runStart())
     try await workout(.traditionalStrengthTraining, indoor: true, at: now.addingTimeInterval(-3 * 3600), minutes: 45)
     try await workout(.walking, indoor: false, at: now.addingTimeInterval(-6 * 3600), minutes: 20)
     return "Saved 3"
+  } catch {
+    return "Not saved: \(error.localizedDescription)"
+  }
+}
+
+/// Another app's heart rate of 199 each 10 seconds over the run's 31 minutes, a minute either side.
+private func other() async -> String {
+  do {
+    try await store.requestAuthorization(toShare: [heart], read: [])
+    let start = runStart().addingTimeInterval(-60)
+    let readings = stride(from: 0.0, through: 33 * 60, by: 10.0).map { second in
+      HKQuantitySample(type: heart, quantity: HKQuantity(unit: bpm, doubleValue: 199), start: start.addingTimeInterval(second), end: start.addingTimeInterval(second))
+    }
+    try await store.save(readings)
+    return "Saved other"
   } catch {
     return "Not saved: \(error.localizedDescription)"
   }

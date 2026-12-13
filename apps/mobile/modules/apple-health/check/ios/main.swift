@@ -1,8 +1,8 @@
 import Foundation
 import HealthKit
 
-// The Mac's check of Apple Health's numbers (ROADMAP Stage 5 41f-i), compiled with the Mac's own Swift against Apple's own
-// HealthKit, no simulator. The app's rules (packages/shared/src/appleHealth.ts) name each of Apple's workout kinds and
+// The Mac's check of Apple Health's numbers and rules (ROADMAP Stage 5 41f-i), compiled with the Mac's own Swift against
+// Apple's own HealthKit and the module's own rules (ios/AppleHealthReads.swift), no simulator. The app's rules (packages/shared/src/appleHealth.ts) name each of Apple's workout kinds and
 // workout events by its number: each is compiled here by its name, and its number must be Apple's. Every kind Apple's
 // iPhone SDK names (the file handed in, one name a line, read from the SDK's headers by iphone.yml) must be one of them,
 // so a kind Apple adds is decided (a run, a gym workout, or passed over) before it is met.
@@ -118,6 +118,22 @@ for (name, kind, number) in kinds {
 for (name, event, number) in events {
   check(event.rawValue == number, "the workout event \(name) is Apple's \(number) (it is \(event.rawValue))")
 }
+
+// Which of Apple's answers mean "nothing allowed" (no workouts, never a fault) and which mean Apple Health could not be read
+// now (round one): a locked iPhone's must fail the whole read, so nothing is sent half-read and it is tried again at the
+// next open (AppleHealthReads.swift, compiled here with Apple's own HealthKit).
+let answers: [(String, HKError.Code, Bool)] = [
+  ("not allowed", .errorAuthorizationDenied, true),
+  ("never asked", .errorAuthorizationNotDetermined, true),
+  ("no data", .errorNoData, true),
+  ("Apple Health locked with the iPhone", .errorDatabaseInaccessible, false),
+  ("no Apple Health on this device", .errorHealthDataUnavailable, false),
+  ("a question it could not take", .errorInvalidArgument, false),
+]
+for (said, code, nothing) in answers {
+  check(AppleHealthReads.nothingAllowed(HKError(code)) == nothing, "Apple's \"\(said)\" is \(nothing ? "nothing allowed" : "a read that failed")")
+}
+check(!AppleHealthReads.nothingAllowed(NSError(domain: NSCocoaErrorDomain, code: 4)), "an error that is not Apple Health's is a read that failed")
 
 // Every kind the iPhone SDK names, as "HKWorkoutActivityTypeRunning": named in the rules, by its Swift name ("running").
 if CommandLine.arguments.count > 1 {

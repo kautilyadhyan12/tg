@@ -1,7 +1,7 @@
 # Runs from a watch on an iPhone (ROADMAP Stage 5 41f-i): Apple Health holds a watch's run, a gym workout and a walk, saved
 # by the walk's helper (walk.mjs, health-seed.yaml). Set up opens Apple's box, answered as a person would, every switch on;
-# the run comes in, shown as the last run on the Running page, and the gym workout in Today's Recent Activity. The walk is
-# passed over. Left by its Close.
+# the run comes in, shown as the last run on the Running page with its own heart rate, and the gym workout in Today's Recent
+# Activity. The walk is passed over.
 appId: ${APP_ID}
 ---
 - runFlow: ../start.yaml
@@ -39,12 +39,28 @@ appId: ${APP_ID}
 - tapOn: "Close"
 - waitForAnimationToEnd
 # The page under the box read again: the run is in Your runs, above the box, from the helper (an Apple Watch's would say
-# Apple Watch). Its row is read as one line ("Morning Run, Sat 12 Dec · 6:22 am · Health Seed, 3.07 miles, ...").
+# Apple Watch). Its row is read as one line ("Morning Run, Sat 12 Dec · 6:22 am · Health Seed, 3.07 miles, ..."); a run
+# its app gave no title is named by the hour it began on this iPhone's clock, so by the hour the walk runs (round one, L1).
 - scrollUntilVisible:
     element:
-      text: "Morning Run, .*Health Seed.*"
+      text: "(Morning|Afternoon|Evening|Night) Run, .*Health Seed.*"
     direction: UP
 - takeScreenshot: 33-apple-health-last-run
+# Its page: the heart rate its own app saved (128 to 157), never the other app's 199 over the same minutes (the helper's
+# second copy): KWAZO reads a run's heart rate from its own app alone (round one: the filter the laptop cannot run).
+- tapOn: "(Morning|Afternoon|Evening|Night) Run, .*Health Seed.*"
+# The card's two figures, Avg bpm and Max bpm, over its chart (read aloud as "Heart rate chart. Average 142, highest 157
+# beats a minute."): neither may say 199.
+- scrollUntilVisible:
+    element:
+      text: "Max bpm"
+    direction: DOWN
+    timeout: 30000
+- assertVisible: "1[2-5][0-9]"
+- assertNotVisible: ".*highest 199 .*|199"
+- takeScreenshot: 33-apple-health-run-heart
+- tapOn: "Back|Close"
+- waitForAnimationToEnd
 - tapOn:
     id: "tab-Dashboard"
 - waitForAnimationToEnd

@@ -134,7 +134,11 @@ const GYM: Readonly<Partial<Record<AppleKindName, Taken>>> = {
   other: { type: 0, title: null },
 };
 
-const NAME_OF: ReadonlyMap<number, AppleKindName> = new Map(Object.entries(APPLE_KINDS).map(([name, n]) => [n, name as AppleKindName]));
+/** Whether `name` is one of Apple's kinds' names. */
+const isKindName = (name: string): name is AppleKindName => Object.hasOwn(APPLE_KINDS, name);
+const NAME_OF: ReadonlyMap<number, AppleKindName> = new Map(
+  Object.entries(APPLE_KINDS).flatMap(([name, n]): [number, AppleKindName][] => (isKindName(name) ? [[n, name]] : [])),
+);
 
 /** Apple's kind as Health Connect's (`type`, the number every rule of both phones reads) and its name where it is not
  *  Health Connect's; null for a kind that is neither a run nor a gym workout, or one Apple does not know. `indoor`: what

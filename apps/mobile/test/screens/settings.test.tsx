@@ -689,4 +689,34 @@ describe("Settings on an iPhone", () => {
     expect(screen.getByRole("button", { name: "Set up Apple Health" })).toBeTruthy();
     expect(screen.queryAllByText(/Health Connect/)).toEqual([]);
   });
+
+  // Round one, L3: Apple never says what was switched on in its box, so Set up's result says where to check, with the button.
+  it("Set up says it is set up, and where to check a run that never comes, with Open Apple Health", async () => {
+    let opened = 0;
+    let answered = false;
+    health.missing = false;
+    health.apple = appleHealthNative({
+      status: () => "available",
+      ownApp: () => "com.kwazo.feature2",
+      asked: () => Promise.resolve(answered),
+      ask: () => {
+        answered = true;
+        return Promise.resolve(true);
+      },
+      workouts: () => Promise.resolve([]),
+      workout: () => Promise.resolve(null),
+      openHealth: () => {
+        opened += 1;
+        return true;
+      },
+    });
+    await openSettings(fakeServer(routes()).ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Set up Apple Health" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Set up" }));
+    expect(await screen.findByText("Set up. KWAZO adds your runs and workouts each time you open it.")).toBeTruthy();
+    expect(screen.getByText("Missing a run? Check that KWAZO is allowed to read Workouts in Apple Health.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Open Apple Health" }));
+    expect(opened).toBe(1);
+    expect(screen.queryAllByText(/Health Connect/)).toEqual([]);
+  });
 });

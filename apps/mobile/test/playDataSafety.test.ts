@@ -176,12 +176,12 @@ describe("Google's page never tells people something false about their data", ()
   });
 
   it("a scale's weighings from Health Connect (40c) are body weight, Health info, as the privacy policy's 3.9 and 3.12 say", () => {
-    expect(POLICY_PARTS["3.12. Google Health Connect"]).toEqual(["Fitness info", "Precise location", "Health info"]);
+    expect(POLICY_PARTS["3.12. Google Health Connect and Apple Health"]).toEqual(["Fitness info", "Precise location", "Health info"]);
     const withHealthConnect = { ...today(), permissions: [...BUILD_480294, ...HEALTH_CONNECT] };
     expect(dataSafetyFaults(withHealthConnect, without("Health info"))).toEqual(
       expect.arrayContaining([
         "android.permission.health.READ_WEIGHT leads to Health info, which the answers say is not collected.",
-        `The privacy policy's "3.12. Google Health Connect" leads to Health info, which the answers say is not collected.`,
+        `The privacy policy's "3.12. Google Health Connect and Apple Health" leads to Health info, which the answers say is not collected.`,
       ]),
     );
     expect(dataSafetyFaults(withHealthConnect, without("Precise location"))).toContain(

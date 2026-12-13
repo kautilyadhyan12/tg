@@ -418,7 +418,7 @@ describe("the privacy policy against the code", () => {
   // 41f-i: what the iPhone asks Apple Health for, read from its own code, is named in the policy, with what an iPhone does
   // otherwise: Apple never says what was allowed, and Disconnect cannot take Apple's permission back.
   it("every kind of information the iPhone asks Apple Health for is named in the policy, and what it never reads or writes", () => {
-    const swift = readFileSync(new URL("../../mobile/modules/apple-health/ios/AppleHealthModule.swift", import.meta.url), "utf8");
+    const swift = readFileSync(new URL("../../mobile/modules/apple-health/ios/AppleHealthReads.swift", import.meta.url), "utf8");
     const all = swift.split("static let all: Set<HKObjectType> = [")[1]?.split("]")[0] ?? "";
     const asked = all.split(",").map((entry) => entry.trim()).filter((entry) => entry !== "");
     const SAID_AS: Record<string, string> = {
@@ -430,7 +430,12 @@ describe("the privacy policy against the code", () => {
     };
     const policy = JSON.stringify(privacyPolicy());
     expect(asked).toEqual(Object.keys(SAID_AS));
-    const apple = policy.slice(policy.indexOf("If you set up Apple Health on an iPhone"));
+    // Only the Apple Health paragraphs, up to the next heading: "distance" or "route" said elsewhere never stands in (round
+    // one's tests that stay green).
+    const from = policy.indexOf("If you set up Apple Health on an iPhone");
+    const apple = policy.slice(from, policy.indexOf("3.13.", from));
+    expect(from).toBeGreaterThan(-1);
+    expect(apple.length).toBeGreaterThan(500);
     expect(asked.filter((kind) => !apple.includes(SAID_AS[kind] ?? `(no words for ${kind})`))).toEqual([]);
     expect(swift).not.toMatch(/stepCount|bodyMass|sleepAnalysis|heartRateVariability/);
     expect(policy).toContain("Apple does not tell apps which kinds you allowed");

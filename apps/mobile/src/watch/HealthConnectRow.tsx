@@ -141,6 +141,14 @@ export function HealthConnectRow() {
         ) : open === "setUpDone" ? (
           <View style={styles.step}>
             <Txt kind="body">{setUpWords(runsView.phase, stepsView.phase, weightView.phase, counts, weighs)}</Txt>
+            {/* Apple never says what KWAZO may read, so "Set up." is said whatever was switched on in its box: where to check
+                is said here too, as in Runs from a watch (41f-i, round one L3). */}
+            {Platform.OS === "ios" ? (
+              <>
+                <Txt kind="small" colour="textSoft">{`Missing a run? Check that KWAZO is allowed to read Workouts in ${HC}.`}</Txt>
+                <Button kind="link" label={`Open ${HC}`} style={styles.centred} onPress={() => { healthNative?.openSettings(); }} />
+              </>
+            ) : null}
             <Button kind="link" label="Done" style={styles.centred} onPress={close} />
           </View>
         ) : (
