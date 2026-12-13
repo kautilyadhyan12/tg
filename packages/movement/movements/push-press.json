@@ -140,8 +140,33 @@
       },
       "atLeast": 12,
       "seen": "or another movement",
+      "standard": {
+        "at": 12,
+        "room": "none",
+        "source": "Half way between the nearest strict press, as filmed (8.43 degrees, Barbell Strict Shoulder Press5), and the shallowest push press (13.85, as filmed and under the replays that set numbers), as 54s-i set it from 17 people; written as its standard since 54s-ii, whose thrusters read here only part way down."
+      },
       "before": 1000,
-      "from": "Set by movement-check from 17 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 327 reps: half way to the nearest rep of another movement, as filmed, that only this rule keeps out (8.43: movementCheck.ts `keptOut`), nearer than the usual room (13.85; standing 0)."
+      "from": "Set by movement-check from its standard, 12 (its source beside it), used as it is. The people's furthest rep reads 13.85."
+    },
+    {
+      "name": "dip stays short",
+      "role": "match",
+      "at": "before the depth",
+      "read": {
+        "kind": "fall",
+        "measures": [
+          "hips height"
+        ]
+      },
+      "atMost": 0.42,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.42,
+        "room": "none",
+        "source": "The thruster's depth (54s-ii) the other way: half way between the deepest push press or jerk dip of Kd's 19 sets (0.39 of a leg, a split jerk) and the shallowest thruster squat (0.45), measured 2026-12-12. A dip past it is a squat (the research files: a dip too deep becomes a squat)."
+      },
+      "before": 2000,
+      "from": "Set by movement-check from its standard, 0.42 (its source beside it), used as it is. The people's furthest rep reads 0.41."
     }
   ]
 }

@@ -140,7 +140,7 @@ describe('one row', () => {
 
   it('a message sent in the last 7 days is said with its words, and the day another may go', () => {
     const sent = person({ lastMessage: { preset: 'miss_you', sentAt: '2026-10-10T09:00:00Z' }, messageableAt: '2026-10-17T09:00:00Z' });
-    expect(rowAction(sent, opts)).toEqual({ kind: 'sent', line: 'Sent “We miss you — hope to see you soon.” on 10 Oct. You can send another from 17 Oct.' });
+    expect(rowAction(sent, opts)).toEqual({ kind: 'sent', line: 'Sent “We miss you. Hope to see you soon.” on 10 Oct. You can send another from 17 Oct.' });
     // A line this page has no words for is still said to have gone.
     expect(rowAction({ ...sent, lastMessage: { preset: 'new_line', sentAt: '2026-10-10T09:00:00Z' } }, opts).line).toBe('A message was sent on 10 Oct. You can send another from 17 Oct.');
   });

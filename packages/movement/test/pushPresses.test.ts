@@ -57,8 +57,10 @@ describe("the worst thing: a proper push press or jerk is never miscounted, nor 
     const mine = table.rows.filter((r) => r.entry.movement === PUSH_PRESS.name && r.entry.reps !== null && r.entry.open === undefined);
     expect(mine.length).toBe(16);
     expect(mine.filter((r) => r.count !== r.entry.reps || (r.leftOut !== null && r.leftOut !== r.entry.reps && r.leftOut !== r.entry.leftOutOpen?.count)).map((r) => [r.label, r.count, r.leftOut])).toEqual([]);
-    // The one written: the woman who dips the least, counted 1 of 2 with her own video left out of the numbers.
-    expect(mine.filter((r) => r.entry.leftOutOpen !== undefined).map((r) => [r.label, r.count, r.leftOut])).toEqual([["push_press_barbell_3", 2, 1]]);
+    // 54s-i wrote one: the woman who dips the least, 1 of 2 with her own video left out ("knees dip" then set at 17). Since 54s-ii
+    // that line is written from its reason, half way from the nearest strict press to the shallowest push press, and leaving her
+    // out no longer moves it: none is written.
+    expect(mine.filter((r) => r.entry.leftOutOpen !== undefined).map((r) => [r.label, r.count, r.leftOut])).toEqual([]);
   });
 
   it("the one written case: the push jerk whose video ends as he takes the bar back on his shoulders counts 1 of 2, silently", () => {
@@ -315,10 +317,10 @@ describe("each exercise's camera file: every mistake of its research file, marke
 describe("each camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it.each([
-    ["barbell_push_press", 1, "efaf64eb641a033de9df1fc890832ce029f05415f3a6af32c21fd2f616342a79"],
-    ["kettlebell_push_press", 1, "ecf32549f9dd119f3ded88243e7db0491c834e723f50783b8ae1e62acf493771"],
-    ["barbell_push_jerk", 1, "8d35ec45019a4eafcd53d4bb79a25e492915cee4d2b18b7f5cd02bbe7b0659af"],
-    ["barbell_split_jerk", 1, "aac3d84466f18e78e6498fca936976339548a9e6667ca49053766711a1766835"],
+    ["barbell_push_press", 2, "c9f66965522ee46c1fb527d7284edd1f8874b64c73fe490c6ec5fe220f1ef3ba"],
+    ["kettlebell_push_press", 2, "2e43f2111180233a30796bebf5cf39569eebdd6718df522dda51ede9cb5d19d1"],
+    ["barbell_push_jerk", 2, "2e258fb2a2ab1a3c2259247f692990c983e7191789c32ca647ef5ebbdb484abd"],
+    ["barbell_split_jerk", 2, "3d6599319b36ff2aeefd7528f75574498822c6a0cb3cd7784dcf2d87c097576a"],
   ] as const)("%s on the push press: its file and its movement's are what version %i was made from", (id, version, sha) => {
     const madeOf = createHash("sha256").update(text(`exercises/${id}.json`)).update(text("movements/push-press.json")).digest("hex");
     expect([readExercise(id).version, madeOf]).toEqual([version, sha]);

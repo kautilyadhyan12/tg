@@ -286,9 +286,9 @@ d("ask for a review (real Postgres)", () => {
         ].sort(),
       );
       // Each inbox shows its own gym's words and link.
-      expect(reviewIn(await inbox(iron, maya))).toEqual([{ body: "Hi Maya, thanks for coming to Review Iron House. If you have a minute, we'd love a review.", link: IRON_LINK }]);
-      expect(reviewIn(await inbox(iron, sam))).toEqual([{ body: "Hi Sam, thanks for coming to Review Iron House. If you have a minute, we'd love a review.", link: IRON_LINK }]);
-      expect(reviewIn(await inbox(next, sam))).toEqual([{ body: "Hi Sam, thanks for coming to Review Next Door. If you have a minute, we'd love a review.", link: NEXT_LINK }]);
+      expect(reviewIn(await inbox(iron, maya))).toEqual([{ body: "Hi Maya, thank you for being a member of Review Iron House. If you have a minute, a short review would mean a lot to us.", link: IRON_LINK }]);
+      expect(reviewIn(await inbox(iron, sam))).toEqual([{ body: "Hi Sam, thank you for being a member of Review Iron House. If you have a minute, a short review would mean a lot to us.", link: IRON_LINK }]);
+      expect(reviewIn(await inbox(next, sam))).toEqual([{ body: "Hi Sam, thank you for being a member of Review Next Door. If you have a minute, a short review would mean a lot to us.", link: NEXT_LINK }]);
       for (const who of [omar, nina, tara]) expect(reviewIn(await inbox(iron, who)), who.userId).toEqual([]);
       // Every other message's link is none.
       const allLinks = await sql<{ user_id: string; kind: string; link: string | null }[]>`SELECT user_id, kind, link FROM gym_member_messages WHERE gym_id IN (${iron.id}, ${next.id}) ORDER BY kind`;

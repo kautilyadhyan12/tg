@@ -49,6 +49,13 @@ export const movementReadSchema = z.discriminatedUnion("kind", [
    *  far the other way; a woman's shallow dip kept her knees past 160, standing ready, and her standing was taken at its
    *  bottom). */
   z.object({ kind: z.literal("fall"), measures }).strict(),
+  /** How far these measures rose from the rep's own bottom to the highest they reached after it, on the way back up and in
+   *  the moment after the rep, each read as "value" reads it (on the picture where the picture gives it, else in 3D): never
+   *  against where the person stood, which a run of reps takes at the top of the one before. Read over the rep (`at` "rep").
+   *  54s-ii: a thruster's arms climb from the rack at the bottom of its squat to straight overhead as it stands, 0.03 s before
+   *  to 0.30 s after the squat is back up, its standing taken with the bar overhead at the top of the thruster before; a
+   *  squat's arms stay where they were at its bottom, held overhead in an overhead squat, or come down. */
+  z.object({ kind: z.literal("climb"), measures }).strict(),
   /** How far the body's feet rose on the picture, along "down", above the lowest place each reached during the same
    *  rep: a foot's heel and toes both, and both feet where both are seen (the lesser each time), metres against the
    *  body's size while standing: a hop or a jump, whatever the body's size reading does meanwhile. */
@@ -114,8 +121,14 @@ export const movementRuleSchema = z
      *  the back knee is often hidden), or over the whole rep, its worst frame (the rep includes a moment after it, so a
      *  jump from the top is seen); or "before the bottom", over the moment before the rep began (`before` long) and the
      *  rep until its bottom, its furthest: a push press dips its knees and drives before the arms reach the top, the dip
-     *  begun before the arms rise or as they start to (54s-i: a one-arm kettlebell presser lifts his elbows into the dip). */
-    at: z.enum(["bottom", "lower half", "rep", "before the bottom"]),
+     *  begun before the arms rise or as they start to (54s-i: a one-arm kettlebell presser lifts his elbows into the dip). Or
+     *  "after the bottom", from the rep's deepest frame on, over the way back up and the moment after the rep, its furthest
+     *  the way the rule asks (the most for "at least", the least for "at most"): a thruster's press finishes as its squat
+     *  stands, 0.03 s before to 0.30 s after the squat is back up (54s-ii). Or "before the depth", over the moment before the rep
+     *  (`before` long) and the rep until it first goes as deep as its depth line, its furthest: a push press's dip is never a
+     *  thruster's squat, which is over before the arms pass level (one woman's elbows rise in the rack as she sinks, and her rep
+     *  begins in the squat), and a split jerk's own catch, the hips sinking into the split as the bar locks out, is no dip (54s-ii). */
+    at: z.enum(["bottom", "lower half", "rep", "before the bottom", "after the bottom", "before the depth"]),
     read: movementReadSchema,
     atLeast: z.number().optional(),
     atMost: z.number().optional(),
@@ -144,13 +157,15 @@ export const movementRuleSchema = z
     from,
   })
   .strict()
-  .refine((r) => r.before === undefined || ((r.read.kind === "change" || r.read.kind === "fall") && (r.at === "rep" || r.at === "before the bottom")), {
+  .refine((r) => r.before === undefined || ((r.read.kind === "change" || r.read.kind === "fall") && (r.at === "rep" || r.at === "before the bottom" || r.at === "before the depth")), {
     message: "only a change or a fall over the whole rep, or up to its bottom, reads the moment before it",
   })
-  .refine((r) => r.at !== "before the bottom" || r.before !== undefined, { message: "a rule read before the bottom says how long before the rep" })
-  .refine((r) => r.read.kind !== "fall" || r.at === "before the bottom", { message: "a fall is read from the moment before the rep to its bottom" })
+  .refine((r) => (r.at !== "before the bottom" && r.at !== "before the depth") || r.before !== undefined, { message: "a rule read before the bottom or the rep says how long before the rep" })
+  .refine((r) => r.read.kind !== "fall" || r.at === "before the bottom" || r.at === "before the depth", { message: "a fall is read from the moment before the rep, to its bottom or to its depth" })
   .refine((r) => (r.atLeast === undefined) !== (r.atMost === undefined), { message: "a rule has exactly one bound" })
   .refine((r) => r.read.kind !== "time" || r.at === "rep", { message: "a rep's time is read over the rep" })
+  .refine((r) => r.read.kind !== "climb" || r.at === "rep", { message: "a climb from the bottom is read over the rep" })
+  .refine((r) => r.at !== "after the bottom" || ["value", "most", "least", "gap"].includes(r.read.kind), { message: "after the bottom reads a body measure as standing ready reads it" })
   .refine((r) => (r.role === "count") === (r.short !== undefined), { message: "a count rule, and only a count rule, says what to do when a rep falls short of it" })
   .refine((r) => (r.seen === "always") === (r.unseen !== undefined), { message: "a rule the camera must see, and only such a rule, says what to do when it could not" })
   .refine((r) => r.seen !== "or another movement" || r.role === "match", { message: "only a match rule makes a rep it cannot see another movement" })
@@ -219,6 +234,11 @@ export const movementSchema = z
      *  height; `stillAngle`, 3 degrees for an angle). Set from the movement's own people (54k-ii: proper pressers' arms
      *  move 3 to 7 degrees in their stillest 0.2 s at the chest, and the shared 3 refused their first press). */
     still: z.object({ at: z.number().positive().max(30), from }).strict().optional(),
+    /** How long the moment after a rep is read before the rep is judged, ms: left out, the matcher's own (`MatchLimits.after`,
+     *  0.4 s, where a jump from the top shows). 54s-ii, a thruster: its press straightens the elbows overhead 0.13 to 0.47 s
+     *  after its squat is back up, and up to twice that done twice as slowly, so it reads a second and its count comes as
+     *  the bar locks out. */
+    after: z.object({ ms: z.number().int().min(400).max(1500), from }).strict().optional(),
     /** The measure whose move from the start position is the rep, read on the picture: a height (the squat's hips fall,
      *  the hip thrust's rise) or an angle (the sit-up's trunk lean falls as the trunk comes up from lying), `toward` the
      *  way the rep goes. Every rule that reads the drive ("drop") reads how far it went that way. */

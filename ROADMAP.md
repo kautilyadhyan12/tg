@@ -566,9 +566,10 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - M10. [x] **One failing step no longer stops the every-minute Square work** · merged 2026-12-03 · PR #726
    - M11. Joined into Q7 on 2026-12-11 (item 29; `rulings/2026-12-11-web-jobs-joined.md`): bank transfer switched off on Square's payment page is Q7's first step, with its own first test. Nothing dropped.
 28. **Ready-made messages** (Kd, 2026-12-08, `rulings/2026-12-08-28-ready-made-messages.md`; spec Part 3 §16.10): messages a business picks instead of typing, with no AI and no cost for each use. Built in the second web folder, beside item 29 since 2026-12-12 (`rulings/2026-12-12-two-web-folders.md`; after it before then), in this order, each in a fresh terminal.
-   - 28a. [ ] **The messages' new words**: the 15 automatic messages, the come-back lines on At risk (four today, six after) and the three lead follow-up emails read as §16.10 words them. Screen or wording; Opus high.
+   - 28a. [x] **The messages' new words** — merged 2026-12-12 (PR #809).
    - 28b. [ ] **Ready-made messages in Send message, and a business's own** (28c joined 2026-12-11, `rulings/2026-12-11-web-jobs-joined.md`): a list to pick from, a business's own country's festivals, nothing sent with a [blank] left in it, and a member gets at most 3 offers or greetings a week from a business while a notice always goes; and a business saves its own ready-made messages: Save as ready-made, change, remove (a stranger's request refused, its test first). Risky; Opus xhigh.
    - 28c. Joined into 28b on 2026-12-11 (`rulings/2026-12-11-web-jobs-joined.md`). Nothing dropped.
+   - 28d. [ ] **Come-back lines 5 and 6** ("No pressure. Come back whenever it suits you.", "We look forward to seeing you again."; spec §16.10), with the database change they need, once a phone on an older build can show a come-back line it does not know: 28a found it shows nothing (`handoff/2026-12-12-28a.md`). The second web folder.
 29. **A page people join from, and its card** (Kd, 2026-12-08, `rulings/2026-12-08-q-join-page-and-card.md`; spec Part 3 §16.11): the business's public page gains its memberships and Join, four looks and a logo, and a card with a QR to print and post. Nobody becomes a member by scanning: only when staff add them or their payment is complete. The web folder's next jobs (Kd, 2026-12-08), each in a fresh terminal; item 28 is built beside them in the second web folder since 2026-12-12.
    - Q1. [x] **Memberships on the page, Join, and a free trial** · merged 2026-12-08 · PR #774
    - Q2. [x] **The business's logo** · merged 2026-12-09 · PR #777
@@ -1046,7 +1047,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
         - 54m-i-b. [x] **The curls' elbows correction** — merged 2026-12-12 (PR #798).
         - 54m-ii. [x] **Triceps extensions** — merged 2026-12-12 (PR #805).
     - 54n. **Pressing from a bench** (exercise folder 2)**:**
-        - 54n-i. [ ] **Bench presses** (6 folders): flat, incline (two folders) and decline barbell, decline dumbbell, the kettlebell floor press; the flat dumbbell bench press's one video once Kd adds its research file.
+        - 54n-i. [x] **Bench presses** — merged 2026-12-13 (PR #808).
         - 54n-ii. [ ] **Chest flies and the machine chest press** (4).
     - 54o. **Pulling** (exercise folder 2)**:**
         - 54o-i. [ ] **Rows** (5): bent-over barbell, one-arm kettlebell, the three seated rows.
@@ -1058,7 +1059,8 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54r. [ ] **Leg machines** (4; exercise folder 2): leg extension, lying leg curl, standing leg curl, leg press.
     - 54s. **The legs drive, the arms press:**
         - 54s-i. [x] **Push presses and jerks** — merged 2026-12-12 (PR #801).
-        - 54s-ii. [ ] **The squat into a press** (3): barbell and kettlebell thruster, the Sots press.
+        - 54s-ii. [x] **The squat into a press** — merged 2026-12-12 (PR #806).
+    - 54x. [x] **Each replayed video read once** — merged 2026-12-13 (PR #813).
     - 54t. **The fast lifts:**
         - 54t-i. [ ] **Kettlebell swings and the kettlebell snatch** (3).
         - 54t-ii. [ ] **Cleans** (4): clean and jerk, hang power clean, dumbbell power clean, sumo deadlift high pull.
