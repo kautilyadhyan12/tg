@@ -5,6 +5,9 @@ import { orgService, errorText } from '../../api/orgsApi';
 import { Refusal } from './MemberListTags';
 import { MESSAGE_KIND_CHOICES, MESSAGE_KIND_QUESTION, MESSAGE_KIND_WORDS } from './memberListPeople';
 
+/** The question for a saved message, which is not yet going to anybody. */
+const SAVED_KIND_QUESTION = 'Does everyone you send it to need to know it on the day?';
+
 // READY-MADE MESSAGES in the Send message box (spec Part 3 §16.10; ROADMAP 28b with 28c).
 // The list a business picks from: its own first, then the app's, its own country's festivals
 // among them. A press puts the words in the box; where the box holds words staff typed, it
@@ -17,12 +20,12 @@ export function KindTag({ kind }) {
 }
 
 /** The two answers to whether everyone needs to know it today, as two boxes, the picked one lit. */
-export function KindChoice({ kind, onChange, disabled = false, testId }) {
+export function KindChoice({ kind, onChange, disabled = false, testId, question = MESSAGE_KIND_QUESTION }) {
   const id = useId();
   return (
     <div className="flex flex-col gap-2" data-testid={testId}>
       <p id={id} className="c-s15 c-w6 c-t1">
-        {MESSAGE_KIND_QUESTION}
+        {question}
       </p>
       <div role="radiogroup" aria-labelledby={id} className="c-choices">
         {MESSAGE_KIND_CHOICES.map((choice) => {
@@ -119,7 +122,7 @@ function ChangeOwn({ gymId, message, onSaved, onCancel }) {
         </label>
         <textarea id={wordsId} className="c-area" rows={4} value={words} onChange={(event) => setWords(event.target.value)} disabled={busy} />
       </div>
-      <KindChoice kind={kind} onChange={setKind} disabled={busy} testId="ready-change-kind" />
+      <KindChoice kind={kind} onChange={setKind} disabled={busy} testId="ready-change-kind" question={SAVED_KIND_QUESTION} />
       {error !== null ? <Refusal>{error}</Refusal> : null}
       <div className="flex flex-wrap gap-2">
         <button type="submit" disabled={busy} className="c-btn c-btn-p c-btn-sm" data-testid="ready-change-save">
@@ -169,6 +172,7 @@ function RemoveOwn({ gymId, message, onRemoved, onCancel }) {
 /** The list. `list` is the server's ({ own, country, cardsInApp }), null while it loads;
  *  `askFirst`: the box holds words staff typed, so a press asks before replacing them. */
 export default function MessageReadyMade({ gymId, list, listError, onRetry, askFirst, onPick, onListChanged }) {
+  const jumpId = useId();
   const [asking, setAsking] = useState(null);
   const [changing, setChanging] = useState(null);
   const [removing, setRemoving] = useState(null);
@@ -196,13 +200,29 @@ export default function MessageReadyMade({ gymId, list, listError, onRetry, askF
   };
   const app = readyMadeMessagesFor({ country: list.country, cardsInApp: list.cardsInApp });
   const busy = changing !== null || removing !== null;
+  const showOwn = list.own.length > 0 || said !== null;
+  const groups = [
+    ...(showOwn ? [{ key: 'own', title: READY_MADE_OWN_TITLE }] : []),
+    ...READY_MADE_GROUPS.filter((group) => app.some((message) => message.group === group.key)),
+  ];
+  // A group's buttons at the top, so a message far down is one press away.
+  const jump = (key) => document.getElementById(`${jumpId}-${key}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
 
   return (
     <div className="flex flex-col gap-5" data-testid="ready-list">
       <p className="c-s15 c-t2">Pick one and its words go into your message. Change them as you like, and fill in the words in square brackets before you send.</p>
-      {list.own.length > 0 || said !== null ? (
+      <nav aria-label="Groups of ready-made messages" className="flex flex-wrap gap-2" data-testid="ready-jump">
+        {groups.map((group) => (
+          <button key={group.key} type="button" onClick={() => jump(group.key)} className="c-btn c-btn-s c-btn-sm">
+            {group.key === 'own' ? 'Yours' : group.title}
+          </button>
+        ))}
+      </nav>
+      {showOwn ? (
         <section className="flex flex-col gap-2" data-testid="ready-group-own">
-          <h3 className="c-eyebrow">{READY_MADE_OWN_TITLE}</h3>
+          <h3 id={`${jumpId}-own`} className="c-eyebrow scroll-mt-2">
+            {READY_MADE_OWN_TITLE}
+          </h3>
           {said !== null ? (
             <p className="c-s14 c-t1 flex items-center gap-2" role="status" data-testid="ready-said">
               <Check aria-hidden="true" className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--good)' }} />
@@ -282,7 +302,9 @@ export default function MessageReadyMade({ gymId, list, listError, onRetry, askF
         if (messages.length === 0) return null;
         return (
           <section key={group.key} className="flex flex-col gap-2" data-testid={`ready-group-${group.key}`}>
-            <h3 className="c-eyebrow">{group.title}</h3>
+            <h3 id={`${jumpId}-${group.key}`} className="c-eyebrow scroll-mt-2">
+              {group.title}
+            </h3>
             <ul className="c-items">
               {messages.map((message) => {
                 const key = `app-${message.key}`;

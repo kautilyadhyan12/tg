@@ -388,9 +388,8 @@ export default function MemberListMessage({ gymId, selection, picked, onSelectio
               ) : null}
             </div>
             {from !== null ? (
-              <p className="c-s14 c-t2 flex flex-wrap items-center gap-2" data-testid="message-kind">
-                <KindTag kind={from.kind} />
-                <span>{`“${from.title}”. ${MESSAGE_KIND_LINES[from.kind]}`}</span>
+              <p className="c-s14 c-t2" data-testid="message-kind">
+                <KindTag kind={from.kind} /> {MESSAGE_KIND_LINES[from.kind]}
               </p>
             ) : tidied !== '' ? (
               <KindChoice

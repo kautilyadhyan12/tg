@@ -91,7 +91,7 @@ describe('ready-made messages in Send message', () => {
     expect(field(box).value).toBe("We're closed on [day] for [holiday]. We open again on [next day] at [time].");
     expect(field(box).value.slice(field(box).selectionStart, field(box).selectionEnd)).toBe('[day]');
     expect(box.getByTestId('message-blanks').textContent).toBe('Replace [day], [holiday], [next day] and [time] with your own words, then send.');
-    expect(box.getByTestId('message-kind').textContent).toBe("Notice“Closed for a holiday”. Everyone gets it, however many offers or greetings they've had this week.");
+    expect(box.getByTestId('message-kind').textContent).toBe("Notice Everyone gets it, however many offers or greetings they've had this week.");
     expect(press(box).textContent).toBe('Send to 2 people');
     expect(press(box).disabled).toBe(true);
     fireEvent.click(press(box));
@@ -134,7 +134,7 @@ describe('ready-made messages in Send message', () => {
     expect(within(box.getByTestId('message-names-send')).queryByText('Ben Carter')).toBeNull();
     expect(box.getByTestId('message-kept-week_full').textContent).toContain('1 · Already had 3 offers or greetings from you this week. They can get the next one from Monday.');
     expect(within(box.getByTestId('message-names-week_full')).getByText('Ben Carter')).toBeTruthy();
-    expect(box.getByTestId('message-kind').textContent).toBe('Offer or greeting“Personal training”. A member gets at most 3 offers or greetings a week from you, Monday to Sunday.');
+    expect(box.getByTestId('message-kind').textContent).toBe('Offer or greeting A member gets at most 3 offers or greetings a week from you, Monday to Sunday.');
     expect(press(box).textContent).toBe('Send to 1 person');
     orgService.sendGroupMessage.mockResolvedValue({ data: gymGroupMessageDoneResponseSchema.parse({ done: { sent: 1, kept: [{ reason: 'week_full', count: 1 }], leftToday: 2, noticesLeftToday: 5 } }) });
     fireEvent.click(press(box));
@@ -205,6 +205,17 @@ describe('ready-made messages in Send message', () => {
     const box = await open(previewOf(), listOf({ own: [own()], country: 'US', cardsInApp: true }));
     const list = await openList(box);
     expect(box.getByText('Ready-made messages', { selector: 'p' })).toBeTruthy();
+    // A button for each group at the top, the business's own first.
+    expect(within(list.getByTestId('ready-jump')).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Yours',
+      'Closed days',
+      'Timetable',
+      'Offers',
+      'Festivals',
+      'Events and challenges',
+      'Around the place',
+      'Payments and the app',
+    ]);
     expect(list.getAllByRole('heading').map((h) => h.textContent)).toEqual([
       'Your ready-made messages',
       'Closed days',
@@ -277,6 +288,7 @@ describe('ready-made messages in Send message', () => {
     const mine = within(list.getByTestId('ready-group-own'));
     fireEvent.click(mine.getByRole('button', { name: 'Change Locker keys' }));
     const form = within(mine.getByTestId('ready-change'));
+    expect(form.getByText('Does everyone you send it to need to know it on the day?')).toBeTruthy();
     fireEvent.change(form.getByLabelText('Title'), { target: { value: 'Lockers' } });
     fireEvent.click(form.getByTestId('kind-news'));
     const changed = own({ title: 'Lockers', kind: 'news' });
