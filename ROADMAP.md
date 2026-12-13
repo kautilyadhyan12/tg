@@ -955,7 +955,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 41b-ii. [x] **What the iPhone pictures show, put right** — merged 2026-12-10 (PR #785).
       - 41b-iii. [ ] **The opened iPhone Duo filled** (Kd, 2026-12-10, `rulings/2026-12-10-41b-ii.md`): built with Xcode 27.1 and Apple's new start-up (`ios.enableSceneSupport`), which Apple requires from April 2027; sign-in, links and notifications checked again; the Duo's walk green. After 41h, before April 2027. Ordinary.
     - 41c. [x] **The run's voice, motion and steps on iPhone** — merged 2026-12-11 (PR #789).
-    - 41d. [ ] **A run goes on with the screen locked on iPhone**, outdoors and indoors (`run-service`; `run-battery` has no iPhone twin). An iPhone keeps no app awake by a service: the plan says how, and asks Kd first if only the "Always" location does it. Ordinary; proved at the sitting.
+    - 41d. [x] **A run goes on with the screen locked on iPhone** — merged 2026-12-13 (PR #795).
     - 41e. [ ] **The heart strap on iPhone** (`heart-rate`), kept through a locked screen. Ordinary.
     - 41f. [ ] **Apple Health** (`health-connect`'s twin): what item 40 brings from a watch by then, read from Apple Health; the privacy policy names it. Risky.
     - 41g. [ ] **The camera on iPhone** (`pose-camera`): the same model file, the selfie camera, the same body points handed to the same counting. Ordinary. Exercise folder 1 owns the Android piece: which folder builds 41g and 41h is Kd's word when they are reached.

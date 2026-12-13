@@ -101,9 +101,13 @@ export const START_PROBLEM_WORDS: Record<StartProblem, string> = {
 };
 
 /** Where an iPhone's words differ (41c): it names what Android calls Physical activity "Motion & Fitness", in its own
- *  question and on the app's page in Settings. It asks once, so after a no only Settings is left (never "activity"). */
+ *  question and on the app's page in Settings. It asks once, so after a no only Settings is left (never "activity").
+ *  41d: Precise Location and Location Services are an iPhone's names. Precise Location is turned on in the app's own page
+ *  in Settings; Location Services under Privacy & Security, where no app can open it, so the words name the way. */
 const IPHONE_PROBLEM_WORDS: Partial<Record<StartProblem, string>> = {
   activitySettings: "Motion & Fitness is off for this app. Turn it on in Settings to count your steps.",
+  approximate: "Precise Location is off for this app. Turn it on in Settings to measure your run.",
+  off: "Location Services is off on this iPhone. Turn it on in Settings > Privacy & Security > Location Services to record your run.",
 };
 
 /** A Start problem's words on this phone. */
@@ -176,7 +180,9 @@ export async function askActivity(): Promise<StartProblem | null> {
   return answer === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN ? "activitySettings" : "activity";
 }
 
-/** Asks Android for the location, and says what stands in the way. */
+/** Asks for the location, and says what stands in the way. Only "While Using the App" on an iPhone, never "Always" (41d):
+ *  a run started on screen goes on with the screen locked with it. An iPhone with Precise Location off would record the run
+ *  from a rough position, so it is said, as Android's approximate is. */
 export async function askLocation(): Promise<StartProblem | null> {
   if (!(await Location.hasServicesEnabledAsync())) return "off";
   let answer = await Location.getForegroundPermissionsAsync();
@@ -188,7 +194,7 @@ export async function askLocation(): Promise<StartProblem | null> {
     // Approximate given before this press: Android asks once more, with its own Precise button.
     answer = await Location.requestForegroundPermissionsAsync();
   }
-  if (answer.android?.accuracy === "coarse") return "approximate";
+  if (answer.android?.accuracy === "coarse" || answer.ios?.accuracy === "reduced") return "approximate";
   return null;
 }
 
