@@ -28,7 +28,9 @@ describe("the iPhone check prints nothing private (the worst thing)", () => {
     expect(code(workflow)).not.toMatch(/secrets\.|GITHUB_TOKEN/);
     // The run's own token, which can only read, and only where the lent app is found and fetched.
     expect(code(workflow).match(/^.*github\.token.*$/gm)?.map((line) => line.trim())).toEqual(["GH_TOKEN: ${{ github.token }}", "github-token: ${{ github.token }}"]);
-    expect(code(workflow)).not.toMatch(/pull_request_target|workflow_run/);
+    // Never started by another run or with the base repository's rights. (`.workflow_run` in the lent app's search is
+    // GitHub's name for the run that kept a download, read there, never a start.)
+    expect(code(workflow)).not.toMatch(/pull_request_target|^\s*workflow_run:/m);
   });
 
   it("holds a token that can only read, and leaves it nowhere on the machine", () => {
