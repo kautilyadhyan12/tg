@@ -206,6 +206,10 @@ export function useStripBlackFoot(points: number) {
   const scroll = useContext(Scroll);
   useEffect(() => {
     scroll?.blackFoot(points);
+    // Gone (a workout's next exercise drawn with a page picture), the page's colour comes over the usual 40 again.
+    return () => {
+      scroll?.blackFoot(STRIP_COMES);
+    };
   }, [scroll, points]);
 }
 

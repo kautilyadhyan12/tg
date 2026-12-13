@@ -107,8 +107,8 @@ function sourceFiles(): string[] {
 }
 
 /** What fades on a picture, by its name, and the groups whose lines fade each on its own. */
-const FADING = /^(picture|food|hero)-(above|corner|words|title|foot|tabs)$/;
-const GROUPS = new Set(["picture-words", "food-words", "hero-words"]);
+const FADING = /^(?:(picture|food|hero)-(above|corner|words|title|foot|tabs)|my-workout-(name|summary|weight)|line-\w+|lines)$/;
+const GROUPS = new Set(["picture-words", "food-words", "hero-words", "lines"]);
 
 interface Drawn {
   type: string;
@@ -606,6 +606,14 @@ describe("the strip behind the phone's clock", () => {
     expect(opacity()).toBe(0.5);
     await scrollTo("page-boxes", 253);
     expect(opacity()).toBe(1);
+    // The picture gone and another, black over the usual 40, in its place: the page's colour comes over those 40 again.
+    await screen.rerender(
+      <Page top={<View style={{ height: 300 }} />}>
+        <Txt>Squat</Txt>
+      </Page>,
+    );
+    await scrollTo("page-boxes", 223);
+    expect(opacity()).toBe(0.3);
   });
 
   // 21j's round one, T3: what fades is measured from its parent, which must sit at the picture's own top: a wrapper that
@@ -620,6 +628,8 @@ describe("the strip behind the phone's clock", () => {
       ["cover-top", <CoverPage open title="Progress" onClose={() => undefined} hero={<ProgressHero tab="overview" onTab={() => undefined} />}><Txt>a</Txt></CoverPage>],
       ["cover-top", <CoverPage open title="Achievements" onClose={() => undefined} hero={<AchievementsHero xp={null} badges={null} tabs={ACHIEVEMENT_TABS} tab="badges" onTab={() => undefined} />}><Txt>a</Txt></CoverPage>],
       ["cover-top", <CoverPage open title="Settings" onClose={() => undefined} picture="exhero"><Txt>a</Txt></CoverPage>],
+      // A foot of several lines, as My Workout's (21j's re-check, L: its lines were not looked at).
+      ["page-top", <Page top={<PictureTop picture="exhero" tall={0.62} eyebrow="My Workout" footLines foot={<OnPicture testID="lines"><FadesAtTop testID="line-name"><Txt>Leg day</Txt></FadesAtTop><FadesAtTop testID="line-weight"><Button label="Add your weight" onPress={() => undefined} /></FadesAtTop></OnPicture>} />}><Txt>a</Txt></Page>],
     ];
     const moved: string[] = [];
     let seen = 0;
@@ -659,8 +669,8 @@ describe("the strip behind the phone's clock", () => {
     expect(moved).toEqual([]);
     // Every one of them looked at: the picture's greeting, words, title and foot (4); the whole picture's greeting, words
     // and foot (3); the Food tab's, Progress' and Achievements' words, title and foot or tabs (3 each); a ✕ page's words
-    // and title (2).
-    expect(seen).toBe(18);
+    // and title (2); a foot of lines' words, title, group and two lines (5).
+    expect(seen).toBe(23);
   });
 
   // The Library's bar, once it holds at the page's top, lies over the strip, so the strip never covers its search (41b-ii's
