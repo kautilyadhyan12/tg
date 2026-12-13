@@ -11,6 +11,7 @@
 import type { Sql, TransactionSql } from "postgres";
 import { CONSENT_PROOF_RETENTION_DAYS, DPDP_RETENTION_DAYS } from "../../retention.js";
 import { removeLeftovers, removeListed } from "../orgs/posts/photoFiles.js";
+import * as storePlans from "../storePlans/repo.js";
 import * as repo from "./repo.js";
 
 /** Structurally satisfied by FastifyBaseLogger — the worker passes pino, the
@@ -141,6 +142,10 @@ export async function purgeUser(
   if (!proceed) return "skipped";
   // Before the rows go: the files are found by them.
   await repo.queueMemberPostPhotoFiles(tx, userId);
+  // A plan bought in the app ends with the account, and the person's record at RevenueCat is deleted once this
+  // commits (21e-ii): the worker asks RevenueCat, again until it answers.
+  await storePlans.endStorePlanOfRemoved(tx, userId);
+  await storePlans.queueStoreForget(tx, userId);
   await repo.deleteUserOwnedRows(tx, userId);
   // Address-keyed rows go BEFORE the tombstone nulls the address they are
   // found by (tables.ts, ADDRESS_KEYED_PURGE_TABLES).

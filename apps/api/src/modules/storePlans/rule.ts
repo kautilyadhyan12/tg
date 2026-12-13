@@ -8,6 +8,9 @@
 // plan stays on, marked past_due; when the store gives up, or refunds, the plan ends. Every date is
 // the store's, through RevenueCat: our own 2-day grace for a business's plan never touches these.
 import {
+  COUNTED_STORES,
+  countedStoreSchema,
+  type CountedStore,
   STORE_ENTITLEMENT,
   STORE_PLAN_PRODUCTS,
   promotionalPlanCode,
@@ -72,17 +75,64 @@ export function ownerOf(input: {
 /** When RevenueCat answered, whatever the reading. */
 export const answeredAtOf = (reading: Reading): Date => (reading.kind === "plan" ? reading.plan.answeredAt : reading.answeredAt);
 
-/** What RevenueCat's record says its owner has (`ownerOf` says who that is). */
+const COUNTED = new Set<string>(COUNTED_STORES);
+
+/** The store, when it is one whose purchases count. */
+export const countedStoreOf = (store: string | null): CountedStore | null => countedStoreSchema.safeParse(store).data ?? null;
+
+/** What RevenueCat's record says its owner has (`ownerOf` says who that is). Only a purchase from a
+ *  store that counts gives anything (21e-ii): when the entitlement's product was bought from another
+ *  (RevenueCat's Test Store, which any copy of the app holding its key buys from for nothing), the
+ *  plan is read from the person's counted purchases alone, and none means no plan. */
 export function readStorePlan(customer: RevenueCatCustomer): Reading {
   const answeredAt = new Date(customer.request_date_ms);
   const entitlement = customer.subscriber.entitlements[STORE_ENTITLEMENT];
   if (entitlement === undefined) return { kind: "none", answeredAt };
-  const productId = entitlement.product_identifier;
+  const subscription = customer.subscriber.subscriptions[entitlement.product_identifier];
+  if (subscription !== undefined && !COUNTED.has(subscription.store)) return readCountedOnly(customer, answeredAt);
+  return readPlan({
+    productId: entitlement.product_identifier,
+    expiresDate: entitlement.expires_date,
+    graceDate: entitlement.grace_period_expires_date ?? subscription?.grace_period_expires_date,
+    subscription,
+    answeredAt,
+  });
+}
+
+/** The latest-ending purchase of ours bought from a store that counts, read as the entitlement would be. */
+function readCountedOnly(customer: RevenueCatCustomer, answeredAt: Date): Reading {
+  let best: { productId: string; end: number } | null = null;
+  for (const [productId, subscription] of Object.entries(customer.subscriber.subscriptions)) {
+    if (!COUNTED.has(subscription.store)) continue;
+    if ((STORE_PLAN_PRODUCTS[productId] ?? promotionalPlanCode(productId)) === null) continue;
+    const expires = at(subscription.expires_date);
+    if (expires === null) continue;
+    const end = later(expires, at(subscription.grace_period_expires_date)).getTime();
+    if (best === null || end > best.end) best = { productId, end };
+  }
+  if (best === null) return { kind: "none", answeredAt };
+  const subscription = customer.subscriber.subscriptions[best.productId];
+  return readPlan({
+    productId: best.productId,
+    expiresDate: subscription?.expires_date ?? null,
+    graceDate: subscription?.grace_period_expires_date,
+    subscription,
+    answeredAt,
+  });
+}
+
+function readPlan(input: {
+  productId: string;
+  expiresDate: string | null;
+  graceDate: string | null | undefined;
+  subscription: RevenueCatCustomer["subscriber"]["subscriptions"][string] | undefined;
+  answeredAt: Date;
+}): Reading {
+  const { productId, subscription, answeredAt } = input;
   const planCode = STORE_PLAN_PRODUCTS[productId] ?? promotionalPlanCode(productId);
-  const expires = at(entitlement.expires_date);
+  const expires = at(input.expiresDate);
   if (expires === null) return { kind: "unknown", why: "no_end", productId, answeredAt };
-  const subscription = customer.subscriber.subscriptions[productId];
-  const grace = at(entitlement.grace_period_expires_date) ?? at(subscription?.grace_period_expires_date);
+  const grace = at(input.graceDate);
   const periodEnd = later(expires, grace);
   const refunded = at(subscription?.refunded_at) !== null;
   const ended = refunded || answeredAt.getTime() >= periodEnd.getTime();
@@ -130,6 +180,8 @@ export interface StoreTarget {
   periodEnd: Date | null;
   cancelAtPeriodEnd: boolean;
   answeredAt: Date;
+  /** The store that sold it, when it is one that counts; null keeps the row's. */
+  store: CountedStore | null;
 }
 
 export type StoreDecision =
@@ -163,7 +215,7 @@ export function decideStoreRow(input: { row: StoreRow | null; reading: Reading; 
     if (row === null || !rowLive) return { kind: "ignore", reason: "nothing" };
     return {
       kind: "update",
-      to: { status: "expired", planCode: null, periodEnd: row.periodEnd, cancelAtPeriodEnd: false, answeredAt },
+      to: { status: "expired", planCode: null, periodEnd: row.periodEnd, cancelAtPeriodEnd: false, answeredAt, store: null },
       event: "ended",
     };
   }
@@ -186,6 +238,7 @@ export function decideStoreRow(input: { row: StoreRow | null; reading: Reading; 
     periodEnd: plan.periodEnd,
     cancelAtPeriodEnd: plan.cancelAtPeriodEnd,
     answeredAt,
+    store: countedStoreOf(plan.store),
   };
   const event = change(row, rowLive, to);
   return event === null ? { kind: "ignore", reason: "unchanged" } : { kind: "update", to, event };

@@ -1,0 +1,51 @@
+// A person's own subscription as the phone shows it (ROADMAP Stage 5 21e-ii; Kd, 2026-12-13,
+// rulings/2026-12-13-21e-ii.md): Settings' Subscription part, the KWAZO Pro page and the Delete account
+// box read it. KWAZO Pro is for a person who pays for themselves; a member of a business has the app
+// through the business and is never sent to it.
+import { z } from "zod";
+
+/** The stores whose purchases give KWAZO Pro: Google Play, the App Store, and a plan Kd gives from
+ *  RevenueCat's dashboard ("promotional"). RevenueCat's Test Store, which any copy of the app holding
+ *  its key can buy from for nothing, and any store RevenueCat adds later, give nothing. */
+export const COUNTED_STORES = ["play_store", "app_store", "promotional"] as const;
+export type CountedStore = (typeof COUNTED_STORES)[number];
+export const countedStoreSchema = z.enum(COUNTED_STORES);
+
+/** Where the person's own plan came from, so the phone can say where it is managed. `gift`: Kd gave
+ *  it; nothing to manage and it does not renew. `elsewhere`: a plan bought outside the app stores. */
+export const ownPlanFromSchema = z.enum(["google_play", "app_store", "gift", "elsewhere"]);
+export type OwnPlanFrom = z.infer<typeof ownPlanFromSchema>;
+
+export const ownSubscriptionSchema = z
+  .object({
+    interval: z.enum(["month", "year"]),
+    from: ownPlanFromSchema,
+    /** `past_due`: the store could not take a payment and is trying again; the plan stays on meanwhile. */
+    status: z.enum(["active", "past_due"]),
+    /** True: it renews at `periodEnd`. False: it ends then (cancelled, or a gift). */
+    renews: z.boolean(),
+    periodEnd: z.iso.datetime({ offset: true }).nullable(),
+  })
+  .strict();
+export type OwnSubscription = z.infer<typeof ownSubscriptionSchema>;
+
+/** `GET /v1/subscription`. */
+export const subscriptionViewSchema = z
+  .object({
+    /** The person's own live plan; null when they have none. */
+    own: ownSubscriptionSchema.nullable(),
+    /** The businesses whose live plan gives this person the app, by name. */
+    businesses: z.array(z.object({ id: z.uuid(), name: z.string().min(1).max(200) }).strict()).max(50),
+  })
+  .strict();
+export type SubscriptionView = z.infer<typeof subscriptionViewSchema>;
+
+/** `POST /v1/subscription/check`: the server asked the store's record now. `pending`: it could not be
+ *  read just now, or the purchase is not in it yet; the phone says so and offers to check again. */
+export const subscriptionCheckSchema = z
+  .object({
+    view: subscriptionViewSchema,
+    read: z.enum(["read", "pending"]),
+  })
+  .strict();
+export type SubscriptionCheck = z.infer<typeof subscriptionCheckSchema>;

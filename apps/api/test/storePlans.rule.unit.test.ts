@@ -214,6 +214,94 @@ describe("what RevenueCat's answer says a person has", () => {
   });
 });
 
+/** One person's answer with several purchases: entitlement `pro` points at `entitled`, as RevenueCat
+ *  points it at the purchase that ends last, whatever store sold it. */
+function several(entitled: string, subs: Record<string, { store: string; ends: number; grace?: number }>): RevenueCatCustomer {
+  const end = subs[entitled]?.ends ?? NOW;
+  return revenueCatCustomerSchema.parse({
+    request_date_ms: NOW,
+    subscriber: {
+      original_app_user_id: ME,
+      entitlements: { pro: { expires_date: iso(end), grace_period_expires_date: null, product_identifier: entitled, purchase_date: iso(NOW - DAY) } },
+      subscriptions: Object.fromEntries(
+        Object.entries(subs).map(([product, s]) => [
+          product,
+          {
+            expires_date: iso(s.ends),
+            grace_period_expires_date: s.grace === undefined ? null : iso(s.grace),
+            billing_issues_detected_at: null,
+            unsubscribe_detected_at: null,
+            refunded_at: null,
+            is_sandbox: s.store !== "play_store" && s.store !== "app_store" ? true : false,
+            store: s.store,
+          },
+        ]),
+      ),
+    },
+  });
+}
+
+// WORST THING (21e-ii): RevenueCat's Test Store sells for nothing to any copy of the app holding its key, and
+// its purchases "behave like real purchases" (RevenueCat, "Test purchases with Test Store", read 2026-12-13).
+// Only Google Play, the App Store and Kd's own gift give KWAZO Pro, and a purchase from anywhere else
+// neither gives it, nor keeps it on, nor moves its end.
+describe("WORST THING: only a store that counts gives KWAZO Pro", () => {
+  const plan = (r: Reading) => (r.kind === "plan" ? r.plan : null);
+  const live = { status: "active" as const, planCode: "pro_us_m", periodEnd: new Date(NOW + 5 * DAY), cancelAtPeriodEnd: false, answeredAt: new Date(NOW - DAY) };
+  const kindOf = (d: ReturnType<typeof decideStoreRow>) => (d.kind === "ignore" ? `ignore:${d.reason}` : `${d.kind}:${d.event}`);
+
+  it.each([
+    // Our own product's name, bought from the Test Store: the name is not what counts.
+    ["the Test Store, our own product's name", answer("kwazo_pro:monthly", { store: "test_store", is_sandbox: true }), "none"],
+    ["the Test Store, RevenueCat's default test product", answer("monthly", { store: "test_store", is_sandbox: true }), "none"],
+    // Stores RevenueCat names that this app does not sell through (the customer info model page).
+    ["Amazon", answer("kwazo_pro:monthly", { store: "amazon" }), "none"],
+    ["Stripe", answer("kwazo_pro:yearly", { store: "stripe" }), "none"],
+    ["RevenueCat's web billing", answer("kwazo_pro:yearly", { store: "rc_billing" }), "none"],
+    ["a store RevenueCat adds later", answer("kwazo_pro:yearly", { store: "some_new_store" }), "none"],
+    // The three that count.
+    ["Google Play", answer("kwazo_pro:monthly", { store: "play_store" }), "pro_us_m"],
+    ["the App Store", answer("kwazo_pro:yearly", { store: "app_store" }), "pro_us_y"],
+    ["Kd's own gift", answer("rc_promo_pro_yearly", { store: "promotional" }), "pro_us_y"],
+  ])("%s", (_name, customer, expected) => {
+    const read = readStorePlan(customer);
+    expect(read.kind === "plan" ? read.plan.planCode : read.kind).toBe(expected);
+  });
+
+  it("a Test Store purchase beside a Play one: the Play one is read, its end not moved", () => {
+    const customer = several("monthly", {
+      "kwazo_pro:monthly": { store: "play_store", ends: NOW + 5 * DAY },
+      monthly: { store: "test_store", ends: NOW + 300 * DAY },
+    });
+    expect(plan(readStorePlan(customer))).toMatchObject({ planCode: "pro_us_m", status: "active", store: "play_store", periodEnd: new Date(NOW + 5 * DAY) });
+    expect(kindOf(decideStoreRow({ row: live, reading: readStorePlan(customer), otherLive: false }))).toBe("ignore:unchanged");
+  });
+
+  it("a Play plan that has ended stays ended beside a live Test Store purchase", () => {
+    const customer = several("kwazo_pro:yearly", {
+      "kwazo_pro:monthly": { store: "play_store", ends: NOW - DAY },
+      "kwazo_pro:yearly": { store: "test_store", ends: NOW + 300 * DAY },
+    });
+    expect(plan(readStorePlan(customer))).toMatchObject({ planCode: "pro_us_m", status: "expired" });
+    expect(kindOf(decideStoreRow({ row: live, reading: readStorePlan(customer), otherLive: false }))).toBe("update:ended");
+  });
+
+  it("a live Test Store purchase alone ends a live plan, and gives none to somebody without one", () => {
+    const customer = answer("kwazo_pro:monthly", { store: "test_store", is_sandbox: true });
+    expect(kindOf(decideStoreRow({ row: live, reading: readStorePlan(customer), otherLive: false }))).toBe("update:ended");
+    expect(kindOf(decideStoreRow({ row: null, reading: readStorePlan(customer), otherLive: false }))).toBe("ignore:nothing");
+  });
+
+  it("the latest-ending counted purchase is read, its grace included", () => {
+    const customer = several("monthly", {
+      "kwazo_pro:monthly": { store: "play_store", ends: NOW - DAY, grace: NOW + 6 * DAY },
+      "kwazo_pro:yearly": { store: "play_store", ends: NOW + 2 * DAY },
+      monthly: { store: "test_store", ends: NOW + 300 * DAY },
+    });
+    expect(plan(readStorePlan(customer))).toMatchObject({ planCode: "pro_us_m", periodEnd: new Date(NOW + 6 * DAY) });
+  });
+});
+
 describe("what is written", () => {
   const T = (ms: number) => new Date(ms);
   const read = (customer: RevenueCatCustomer) => readStorePlan(customer);
@@ -284,7 +372,16 @@ describe("what is written", () => {
       periodEnd: T(NOW + 20 * DAY),
       cancelAtPeriodEnd: true,
       answeredAt: T(NOW),
+      store: "play_store",
     });
+  });
+
+  it("the store that sold it is written only when it counts, and an ending keeps the row's", () => {
+    const storeOf = (d: ReturnType<typeof decide>) => (d.kind === "update" ? d.to.store : d.kind === "insert" ? d.plan.store : "none");
+    expect(storeOf(decide(row(), read(answer("kwazo_pro:yearly", { store: "app_store" }))))).toBe("app_store");
+    expect(storeOf(decide(row(), read(answer("rc_promo_pro_monthly", { store: "promotional" }, { entitlementExpires: iso(NOW + 40 * DAY) }))))).toBe("promotional");
+    expect(storeOf(decide(row(), read(answer(null))))).toBeNull();
+    expect(storeOf(decide(null, read(answer("kwazo_pro:monthly"))))).toBe("play_store");
   });
 });
 
