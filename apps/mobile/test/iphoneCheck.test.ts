@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { MODELS, modelUrl } from "../../../packages/movement/scripts/phoneRun";
@@ -7,7 +8,8 @@ import { MODELS, modelUrl } from "../../../packages/movement/scripts/phoneRun";
 // The worst it could do to a real person: the repository is public, so everything the check prints is public, and a
 // secret or a tester's address in it would be published. It uses no secret, its token can only read, and a pull
 // request from somebody else's copy of the repository runs it with nothing more. The token is named in two steps
-// alone: those that find and fetch an app another run of this repository built from the same files.
+// alone: those that find and fetch an app another run of this repository built from the same files (checkout and
+// setup-node take it without being handed it, as before).
 
 const repo = join(__dirname, "..", "..", "..");
 const text = (...path: string[]): string => readFileSync(join(repo, ...path), "utf8").replace(/\r\n/g, "\n");
@@ -75,11 +77,49 @@ describe("an app already built from the same files is lent, never another", () =
     expect(code(workflow)).toContain(`uses: actions/upload-artifact@v4\n        if: steps.build.outcome == 'success'\n        continue-on-error: true\n        with:\n          name: ${KEY}`);
   });
 
-  it("takes only an app a run of this repository's own kept, never a fork's and never one past its days", () => {
+  // The key is the lent app's whole name, on any branch: a folder the app takes code or data from that the key does
+  // not hold would lend one branch's app to another's walk. So the app's own imports are read, each is followed through
+  // its package's package.json to the folder it leads to, and that folder and that package.json must be in the key.
+  it("the key holds every folder of another package the app imports from, and that package's list of doors", () => {
+    const keyed = [.../'([^']+)'/g[Symbol.matchAll](/key: iphone-app-[^\n]*hashFiles\(([^\n]+)\) \}\}/.exec(workflow)?.[1] ?? "")].map((m) => m[1] ?? "");
+    const source = (dir: string): string[] =>
+      readdirSync(join(repo, dir), { recursive: true, encoding: "utf8" })
+        .filter((f) => /\.(ts|tsx|js|mjs)$/.test(f) && !f.includes("node_modules"))
+        .map((f) => readFileSync(join(repo, dir, f), "utf8"));
+    const named = new Set([...source("apps/mobile/src"), ...source("apps/mobile/modules"), text("apps", "mobile", "index.ts")].flatMap((file) => [...file.matchAll(/["'](@app\/[a-z-]+(?:\/[^"']+)?)["']/g)].map((m) => m[1] ?? "")));
+    expect(named.size).toBeGreaterThan(50);
+    const folders = new Set<string>();
+    for (const name of named) {
+      const parts = /^@app\/([a-z-]+)(?:\/(.+))?$/.exec(name);
+      const pkg = parts?.[1] ?? "";
+      const rest = parts?.[2] ?? "";
+      const doors: unknown = JSON.parse(text("packages", pkg, "package.json"));
+      const exports: [string, unknown][] = typeof doors === "object" && doors !== null && "exports" in doors && typeof doors.exports === "object" && doors.exports !== null ? Object.entries(doors.exports) : [];
+      const door = rest === "" ? "." : `./${rest}`;
+      const target = exports.find(([key]) => key === door || (key.includes("*") && door.startsWith(key.slice(0, key.indexOf("*")))))?.[1];
+      if (typeof target !== "string") throw new Error(`${name} is no door of its package`);
+      folders.add(`packages/${pkg}/${target.split("/")[1] ?? ""}/**`);
+      folders.add(`packages/${pkg}/package.json`);
+    }
+    expect([...folders].sort()).toEqual(["packages/movement/exercises/**", "packages/movement/movements/**", "packages/movement/package.json", "packages/movement/src/**", "packages/movement/voice/**", "packages/shared/package.json", "packages/shared/src/**"]);
+    expect([...folders].filter((folder) => !keyed.includes(folder))).toEqual([]);
+    // What a shared file reads beside the code, the engine the shared package may come to lean on, and what builds it.
+    for (const path of ["packages/shared/library/**", "packages/engine/src/**", "packages/engine/package.json", "apps/mobile/src/**", "apps/mobile/modules/**", "apps/mobile/assets/**", "apps/mobile/scripts/iphone-build.sh", ".github/workflows/iphone.yml", "pnpm-lock.yaml", "patches/**"]) expect(keyed).toContain(path);
+  });
+
+  const HAS_JQ = spawnSync("jq", ["-n", "1"], { encoding: "utf8" }).status === 0;
+  it("on GitHub the next test is not skipped: its machines have jq", () => {
+    if ((process.env.CI ?? "") !== "") expect(HAS_JQ).toBe(true);
+  });
+  it.skipIf(!HAS_JQ)("takes only an app a run of this repository's own kept, never a fork's and never one past its days", () => {
     const ours = /^ +OURS: '(.+)'$/m.exec(workflow)?.[1] ?? "";
-    expect(ours).toContain(".workflow_run.repository_id == .workflow_run.head_repository_id");
-    expect(ours).toContain(".expired == false");
-    expect(ours).toMatch(/\/\/ empty$/);
+    const kept = (id: number, run: number, from: number, expired = false): object => ({ id, expired, workflow_run: { id: run, repository_id: 1, head_repository_id: from } });
+    const found = (artifacts: object[]): string => spawnSync("jq", ["-r", ours], { encoding: "utf8", input: JSON.stringify({ artifacts }) }).stdout.trim();
+    // GitHub lists the newest first: a fork's newer one and an expired one of ours are passed over.
+    expect(found([kept(4, 40, 2), kept(3, 30, 1, true), kept(2, 20, 1), kept(1, 10, 1)])).toBe("20");
+    expect(found([kept(4, 40, 2)])).toBe("");
+    expect(found([kept(3, 30, 1, true)])).toBe("");
+    expect(found([])).toBe("");
   });
 
   it("builds as before when none is found, when GitHub fails and when the lent app does not unpack", () => {

@@ -98,10 +98,14 @@ jobs:
           # that changed it and on master's own run. So the movement's parts are left out as well when the pull
           # request's OWN files against its base (GitHub's list of them, 3,000 at most) hold nothing they read: the
           # same lists and the same three plain 1s. An error, an empty list or a full one leaves them running, and
-          # nothing but the movement's parts is judged this way.
+          # nothing but the movement's parts is judged this way. Only a pull request into master: one into another
+          # branch would be judged against that branch, and stay green when it is pointed at master afterwards. And
+          # only while GitHub's list is of the very commit judged: a run started again after a newer push is not.
           judge_own_files() {
-            local files
-            if [ "$EVENT" != pull_request ] || [ "$movement" != true ] || [ -z "$PULL" ]; then return 0; fi
+            local files listed
+            if [ "$EVENT" != pull_request ] || [ "$movement" != true ] || [ -z "$PULL" ] || [ "$BASE" != master ]; then return 0; fi
+            listed=$(gh api "repos/$REPO/pulls/$PULL" --jq .head.sha) || return 0
+            if [ -z "$HEAD" ] || [ "$listed" != "$HEAD" ]; then return 0; fi
             files=$(gh api --paginate "repos/$REPO/pulls/$PULL/files?per_page=100" --jq "$FILES_OF_PULL") || return 0
             if [ -z "$files" ] || [ "$(wc -l <<<"$files")" -ge 3000 ]; then return 0; fi
             echo "the pull request's own files against $BASE:"
