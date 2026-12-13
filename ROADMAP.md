@@ -1047,7 +1047,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
         - 54m-i-b. [x] **The curls' elbows correction** — merged 2026-12-12 (PR #798).
         - 54m-ii. [x] **Triceps extensions** — merged 2026-12-12 (PR #805).
     - 54n. **Pressing from a bench** (exercise folder 2)**:**
-        - 54n-i. [ ] **Bench presses** (6 folders): flat, incline (two folders) and decline barbell, decline dumbbell, the kettlebell floor press; the flat dumbbell bench press's one video once Kd adds its research file.
+        - 54n-i. [x] **Bench presses** — merged 2026-12-13 (PR #808).
         - 54n-ii. [ ] **Chest flies and the machine chest press** (4).
     - 54o. **Pulling** (exercise folder 2)**:**
         - 54o-i. [ ] **Rows** (5): bent-over barbell, one-arm kettlebell, the three seated rows.
