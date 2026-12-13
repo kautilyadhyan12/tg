@@ -4,13 +4,14 @@ import { colours, sizes } from "../look/colours";
 import { Icon } from "../look/Icon";
 import { Txt } from "../look/Txt";
 import { zoneColour } from "./HeartZones";
-import type { BluetoothState } from "./monitor";
+import { allowName, type BluetoothState } from "./monitor";
 
 /** What stands for the heart rate when there is none: why, where the phone knows (37n, the bug hunt's C1, C2, C5). */
 export function noSignalWords(bluetooth: BluetoothState = "on"): string {
   if (bluetooth === "off") return "Bluetooth off";
-  // Android's Nearby devices is allowed or not, never on or off (round one, L6); the box it opens has Allow.
-  if (bluetooth === "denied") return "Allow Nearby devices";
+  // Android's Nearby devices, or an iPhone's Bluetooth for KWAZO, is allowed or not, never on or off (round one, L6); the
+  // box it opens has Allow, or Open settings.
+  if (bluetooth === "denied") return `Allow ${allowName()}`;
   if (bluetooth === "location") return "Location off";
   return "No signal";
 }

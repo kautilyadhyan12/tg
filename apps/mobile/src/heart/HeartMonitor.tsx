@@ -14,8 +14,10 @@ import { runNow } from "../screens/running/recorder";
 import { heartNative } from "./heartNative";
 import { noSignalWords } from "./HeartPill";
 import {
+  allowName,
   askBluetoothOn,
   askNearby,
+  bluetoothAskable,
   bluetoothState,
   endTry,
   forgetMonitor,
@@ -255,6 +257,18 @@ function FindStep({ active, onPick }: { active: boolean; onPick: (heard: Heard) 
   const [heard, setHeard] = useState<Heard[]>([]);
   const [looking, setLooking] = useState(false);
   const [round, setRound] = useState(0);
+  // On an iPhone, Connect shows Apple's Bluetooth question at once, the first time: it is what the person pressed for
+  // (41e). Android's Nearby devices waits for Allow, as before. Answered Don't Allow, the box is drawn again, so it offers
+  // Open settings at once, never an Allow that can no longer ask.
+  const askedOnOpen = useRef(false);
+  const [, answered] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    if (!active || bluetooth !== "denied" || askedOnOpen.current || Platform.OS !== "ios" || !bluetoothAskable()) return;
+    askedOnOpen.current = true;
+    void askNearby().then(() => {
+      answered();
+    });
+  }, [active, bluetooth]);
   useEffect(() => {
     if (!active || bluetooth !== "on" || heartNative === null) return;
     const native = heartNative;
@@ -358,21 +372,18 @@ function TryStep({ heard, since, onSave, onNotThis }: { heard: Heard; since: num
   );
 }
 
-/** What stands in the way of a monitor, with the button that clears it: no Bluetooth on the phone, Nearby devices
- *  not allowed (refused, or taken back mid-run: 37n, the bug hunt's C2), Location off on Android 11 and older (C5),
- *  or Bluetooth off. `doing`: finding a monitor in the box, or connecting the one saved. */
+/** What stands in the way of a monitor, with the button that clears it: no Bluetooth on the phone, Nearby devices (an
+ *  iPhone's Bluetooth for KWAZO, 41e) not allowed (refused, or taken back mid-run: 37n, the bug hunt's C2), Location off on
+ *  Android 11 and older (C5), or Bluetooth off. `doing`: finding a monitor in the box, or connecting the one saved. */
 function BluetoothProblem({ state, doing }: { state: BluetoothState; doing: "find" | "connect" }) {
   const [blocked, setBlocked] = useState(false);
   if (state === "on") return null;
-  if (state === "none") {
-    // An iPhone's connecting is built in 41e: until then it is coming, never a phone that can't (41b-ii).
-    return <Txt kind="body">{Platform.OS === "ios" ? "Coming soon." : "This phone can't connect to a heart rate monitor."}</Txt>;
-  }
+  if (state === "none") return <Txt kind="body">This phone can't connect to a heart rate monitor.</Txt>;
   if (state === "denied") {
     return (
       <View style={styles.problem}>
-        <Txt kind="body">{`Allow Nearby devices to ${doing} your monitor.`}</Txt>
-        {blocked ? (
+        <Txt kind="body">{`Allow ${allowName()} to ${doing} your monitor.`}</Txt>
+        {blocked || !bluetoothAskable() ? (
           <Button label="Open settings" wide onPress={() => void Linking.openSettings()} />
         ) : (
           <Button

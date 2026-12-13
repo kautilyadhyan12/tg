@@ -776,11 +776,13 @@ jest.mock("../../src/sound/soundNative", () => {
 // `locationOff` for Android 11 and older with Location off (37n). Watching is refused while Nearby devices is, as the
 // Android code refuses it: `watches` lists only the watches it took, `asks` counts every watch asked, refused or not.
 // `finding`: the Android code is listening for the watched monitor before connecting it (37n).
+// An iPhone's own Bluetooth box (41e): `canAsk` while it can still be shown, `askAnswer` what the person presses in it
+// ("granted" allows Bluetooth, "blocked" leaves only Settings), `askCount` the times it was shown.
 // Pairing (37f-ii-b): `bonded` is the phone's list of paired devices, `pairs` the addresses asked to pair,
 // `pairAnswer` what asking says, and `bond(device, state)` hands over one of Android's paired-or-not messages and
 // is what asking a device's state says after it (`silent` keeps the message from the app, as a lost one).
 jest.mock("../../src/heart/heartNative", () => {
-  const fresh = () => ({ radio: "on", allowed: true, locationOff: false, finding: false, asks: 0, missing: false, near: [], watched: null, watches: [], waiting: [], scans: 0, bonded: [], pairs: [], pairAnswer: "started", states: {}, asked: 0 });
+  const fresh = () => ({ radio: "on", allowed: true, locationOff: false, finding: false, asks: 0, missing: false, near: [], watched: null, watches: [], waiting: [], scans: 0, bonded: [], pairs: [], pairAnswer: "started", states: {}, asked: 0, canAsk: false, askAnswer: "granted", askCount: 0 });
   const strap = { ...fresh(), found: new Set(), bonds: new Set() };
   strap.send = (id, bytes, at = Date.now()) => {
     strap.waiting.push({ device: id, at, bytes });
@@ -797,6 +799,14 @@ jest.mock("../../src/heart/heartNative", () => {
   const native = {
     radio: () => strap.radio,
     allowed: () => strap.allowed,
+    canAsk: () => strap.canAsk,
+    ask: () => {
+      if (!strap.canAsk) return Promise.resolve(strap.allowed ? "granted" : "blocked");
+      strap.askCount += 1;
+      strap.canAsk = false;
+      strap.allowed = strap.askAnswer === "granted";
+      return Promise.resolve(strap.askAnswer);
+    },
     locationOff: () => strap.locationOff,
     scan: () => {
       if (strap.radio !== "on" || !strap.allowed || strap.locationOff) return false;

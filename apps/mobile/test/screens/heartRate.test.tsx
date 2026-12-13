@@ -7,7 +7,7 @@ import { HeartMonitorSheet } from "../../src/heart/HeartMonitor";
 import { HeartPill } from "../../src/heart/HeartPill";
 import { heartNative } from "../../src/heart/heartNative";
 import { forgetHeartMax } from "../../src/heart/heartMax";
-import { HEART_FRESH_MS, endTry, forgetMonitor, heartNow, heartQueue, holdHeart, loadMonitor, pairMonitor, pullHeart, resetHeart, saveMonitor, savedHeartNow, takeHeartReadings, tryMonitor } from "../../src/heart/monitor";
+import { HEART_FRESH_MS, endTry, forgetMonitor, heartNow, heartQueue, holdHeart, loadMonitor, needsPairing, pairMonitor, pullHeart, resetHeart, saveMonitor, savedHeartNow, takeHeartReadings, tryMonitor } from "../../src/heart/monitor";
 import { closedPauses, pauseRun, phoneRunFiles, resetRecorder, runNow, startRun, takeLocations } from "../../src/screens/running/recorder";
 import type { Ask, AskInit } from "../../src/session/calls";
 import { RAVI, fakeServer, kept, memoryStore, profile, tokens, type Reply } from "../kit";
@@ -42,6 +42,9 @@ interface Strap {
   finding: boolean;
   asks: number;
   scans: number;
+  canAsk: boolean;
+  askAnswer: "granted" | "blocked";
+  askCount: number;
   send: (id: string, bytes: number[], at?: number) => void;
   reset: () => void;
 }
@@ -58,6 +61,71 @@ beforeEach(async () => {
   // The maximum read in the last test is not this one's.
   forgetHeartMax();
   await Promise.resolve();
+});
+
+/** `inside` as on an Android phone, whose own settings name what the person allows "Nearby devices". */
+async function onAndroid(inside: () => Promise<void>): Promise<void> {
+  const was = Platform.OS;
+  Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
+  try {
+    await inside();
+  } finally {
+    Object.defineProperty(Platform, "OS", { value: was, configurable: true });
+  }
+}
+
+// 41e, on an iPhone. THE WORST THING THIS JOB COULD DO TO A REAL PERSON: somebody at the gym sees a heart rate that is not
+// theirs (another member's strap) or an old reading shown as now. An iPhone names a monitor by a UUID of its own, never an
+// address, written as Core Bluetooth writes it, in capitals. The iPhone's Swift keeps only the picked monitor's readings
+// (modules/heart-rate/check/ios, run on GitHub's Mac); this is the app's own second check, should one ever be handed over.
+const MY_IPHONE_STRAP = "8E2F1A3C-5B7D-4E19-A0C6-3F2B9D1E7A40";
+const THEIR_IPHONE_STRAP = "1C9B6F02-77AE-4D3B-9E85-0A4C2E6B1F93";
+
+describe("the worst thing on an iPhone (41e): a heart rate that is not the person's, or an old one, shown as theirs", () => {
+  beforeEach(async () => {
+    expect(Platform.OS).toBe("ios");
+    await loadMonitor(RAVI.id);
+    await saveMonitor({ id: MY_IPHONE_STRAP, name: "Polar H10 9EF6E824" });
+  });
+
+  it("another member's strap at the gym is never shown, kept or said: only the one picked, by the iPhone's name for it", () => {
+    const release = holdHeart();
+    expect(strap.watched).toBe(MY_IPHONE_STRAP);
+    const now = Date.now();
+    strap.send(THEIR_IPHONE_STRAP, polar(171), now - 300);
+    strap.send(MY_IPHONE_STRAP, polar(92), now - 200);
+    strap.send(THEIR_IPHONE_STRAP, polar(175), now - 100);
+    pullHeart();
+    expect(heartNow(now)).toBe(92);
+    expect(savedHeartNow(now)).toBe(92);
+    expect(takeHeartReadings().map((r) => r.bpm)).toEqual([92]);
+    // Only theirs goes on: the person's heart rate is No signal once theirs is old, never the other member's.
+    strap.send(THEIR_IPHONE_STRAP, polar(180), now + 1000);
+    expect(savedHeartNow(now + HEART_FRESH_MS + 1)).toBeNull();
+    expect(takeHeartReadings()).toEqual([]);
+    release();
+    expect(strap.watched).toBeNull();
+  });
+
+  it("readings kept while the screen was locked come with the time they came: never the heart rate now, but the run's at their own time", () => {
+    holdHeart();
+    const now = Date.now();
+    strap.send(MY_IPHONE_STRAP, polar(97), now - 60_000);
+    strap.send(MY_IPHONE_STRAP, polar(98), now - 59_000);
+    pullHeart();
+    expect(heartNow(now)).toBeNull();
+    expect(savedHeartNow(now)).toBeNull();
+    expect(takeHeartReadings()).toEqual([
+      { at: now - 60_000, bpm: 97 },
+      { at: now - 59_000, bpm: 98 },
+    ]);
+  });
+
+  it("a monitor named as an iPhone names it is never sent to Android's pairing, whatever kind it says it is", () => {
+    for (const type of ["public", "random", "unknown"] as const) {
+      expect(needsPairing({ id: THEIR_IPHONE_STRAP, name: "Forerunner 265", rssi: -60, type })).toBe(false);
+    }
+  });
 });
 
 describe("the worst thing: a heart rate that is not the person's, shown as theirs", () => {
@@ -490,43 +558,97 @@ describe("I connect my chest strap once, and my runs show my heart rate", () => 
     expect(await phoneRunFiles.read(`heart-monitor-${RAVI.id}.json`)).toBeNull();
   });
 
-  it("says what stands in the way: Bluetooth off, Nearby devices not allowed", async () => {
-    const s = runServer();
-    await openRunning(s);
+  it("says what stands in the way on Android: Bluetooth off, Nearby devices not allowed", async () => {
+    await onAndroid(async () => {
+      const s = runServer();
+      await openRunning(s);
+      strap.radio = "off";
+      await fireEvent.press(screen.getByRole("button", { name: "Connect a heart rate monitor" }));
+      expect(await screen.findByText("Bluetooth is off.")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Turn on Bluetooth" })).toBeTruthy();
+      expect(strap.scans).toBe(0);
+      strap.radio = "on";
+      strap.allowed = false;
+      expect(await screen.findByText("Allow Nearby devices to find your monitor.", {}, { timeout: 3000 })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Allow" })).toBeTruthy();
+      strap.allowed = true;
+      expect(await screen.findByText("Wear your strap, or turn on your watch's heart rate broadcast.", {}, { timeout: 3000 })).toBeTruthy();
+      expect(strap.scans).toBe(1);
+    });
+  });
+
+  // 41e: an iPhone connects a monitor as Android does, so a phone with no Bluetooth for it says so on both, never Coming soon.
+  it("a phone with no Bluetooth for it says it can't connect, an iPhone as an Android phone", async () => {
+    strap.radio = "none";
+    await openRunning(runServer());
+    await fireEvent.press(screen.getByRole("button", { name: "Connect a heart rate monitor" }));
+    const box = within(await screen.findByTestId("sheet"));
+    expect(box.getByText("This phone can't connect to a heart rate monitor.")).toBeTruthy();
+    expect(box.queryByText("Coming soon.")).toBeNull();
+    expect(strap.scans).toBe(0);
+    await screen.unmount();
+    await onAndroid(async () => {
+      await openRunning(runServer());
+      await fireEvent.press(screen.getByRole("button", { name: "Connect a heart rate monitor" }));
+      const androidBox = within(await screen.findByTestId("sheet"));
+      expect(androidBox.getByText("This phone can't connect to a heart rate monitor.")).toBeTruthy();
+    });
+  });
+
+  it("on an iPhone, Connect shows Apple's Bluetooth question at once; allowed, mine is found, tried and saved, with no pairing (41e)", async () => {
+    strap.allowed = false;
+    strap.canAsk = true;
+    strap.near = [
+      { id: THEIR_IPHONE_STRAP, name: "Polar H10 1A2B3C4D", rssi: -84 },
+      { id: MY_IPHONE_STRAP, name: "Polar H10 9EF6E824", rssi: -48 },
+    ];
+    await openRunning(runServer());
+    await fireEvent.press(screen.getByRole("button", { name: "Connect a heart rate monitor" }));
+    const mine = await screen.findByRole("button", { name: "Connect Polar H10 9EF6E824" }, { timeout: 3000 });
+    expect(strap.askCount).toBe(1);
+    await fireEvent.press(mine);
+    expect(strap.watched).toBe(MY_IPHONE_STRAP);
+    strap.send(THEIR_IPHONE_STRAP, polar(150));
+    strap.send(MY_IPHONE_STRAP, polar(74));
+    expect(await screen.findByText("74 bpm", {}, { timeout: 3000 })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Saved. It connects when you start a run or a workout.")).toBeTruthy();
+    expect(strap.pairs).toEqual([]);
+    expect(await phoneRunFiles.read(`heart-monitor-${RAVI.id}.json`)).toBe(JSON.stringify({ id: MY_IPHONE_STRAP, name: "Polar H10 9EF6E824" }));
+    expect(strap.askCount).toBe(1);
+  });
+
+  it("on an iPhone, Don't Allow in Apple's box leaves Open settings at once, never an Allow that can no longer ask (41e)", async () => {
+    strap.allowed = false;
+    strap.canAsk = true;
+    strap.askAnswer = "blocked";
+    const opened = jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
+    await openRunning(runServer());
+    await fireEvent.press(screen.getByRole("button", { name: "Connect a heart rate monitor" }));
+    expect(await screen.findByText("Allow Bluetooth to find your monitor.", {}, { timeout: 3000 })).toBeTruthy();
+    const settings = await screen.findByRole("button", { name: "Open settings" }, { timeout: 3000 });
+    expect(screen.queryByRole("button", { name: "Allow" })).toBeNull();
+    expect(strap.askCount).toBe(1);
+    await fireEvent.press(settings);
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(strap.scans).toBe(0);
+    // Allowed in Settings and back in the app: the box looks for monitors by itself.
+    strap.allowed = true;
+    expect(await screen.findByText("Wear your strap, or turn on your watch's heart rate broadcast.", {}, { timeout: 3000 })).toBeTruthy();
+    expect(strap.scans).toBe(1);
+    expect(strap.askCount).toBe(1);
+  });
+
+  it("on an iPhone, Bluetooth off: the box says so, and its button asks the iPhone to turn it on (41e)", async () => {
     strap.radio = "off";
+    await openRunning(runServer());
     await fireEvent.press(screen.getByRole("button", { name: "Connect a heart rate monitor" }));
     expect(await screen.findByText("Bluetooth is off.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Turn on Bluetooth" })).toBeTruthy();
     expect(strap.scans).toBe(0);
     strap.radio = "on";
-    strap.allowed = false;
-    expect(await screen.findByText("Allow Nearby devices to find your monitor.", {}, { timeout: 3000 })).toBeTruthy();
-    strap.allowed = true;
     expect(await screen.findByText("Wear your strap, or turn on your watch's heart rate broadcast.", {}, { timeout: 3000 })).toBeTruthy();
     expect(strap.scans).toBe(1);
-  });
-
-  // An iPhone's connecting is built in 41e: until then the box says it is coming, never that the phone can't (41b-ii).
-  it("a phone with no Bluetooth for it: an iPhone says Coming soon, an Android phone that it can't connect", async () => {
-    strap.radio = "none";
-    await openRunning(runServer());
-    await fireEvent.press(screen.getByRole("button", { name: "Connect a heart rate monitor" }));
-    const box = within(await screen.findByTestId("sheet"));
-    expect(box.getByText("Coming soon.")).toBeTruthy();
-    expect(screen.queryByText("This phone can't connect to a heart rate monitor.")).toBeNull();
-    expect(strap.scans).toBe(0);
-    await screen.unmount();
-    const was = Platform.OS;
-    Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
-    try {
-      await openRunning(runServer());
-      await fireEvent.press(screen.getByRole("button", { name: "Connect a heart rate monitor" }));
-      const androidBox = within(await screen.findByTestId("sheet"));
-      expect(androidBox.getByText("This phone can't connect to a heart rate monitor.")).toBeTruthy();
-      expect(androidBox.queryByText("Coming soon.")).toBeNull();
-    } finally {
-      Object.defineProperty(Platform, "OS", { value: was, configurable: true });
-    }
   });
 
   it("a run shows the heart rate live, No signal (never 0) with none, and its average and highest after; Save sends the readings", async () => {
@@ -891,35 +1013,40 @@ describe("I see why my monitor has no signal, and fix it from that screen", () =
   });
 
   it("Nearby devices taken back: the box says so with Allow, and once allowed the monitor connects again by itself", async () => {
-    strap.allowed = false;
-    await render(<HeartMonitorSheet open monitor={monitor} onClose={() => undefined} />);
-    expect(await screen.findByText("Allow Nearby devices to connect your monitor.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Allow" })).toBeTruthy();
-    expect(strap.watched).toBeNull();
-    strap.allowed = true;
-    await waitFor(
-      () => {
-        expect(strap.watched).toBe(MINE);
-        expect(screen.queryByText("Allow Nearby devices to connect your monitor.")).toBeNull();
-      },
-      { timeout: 6000 },
-    );
-    strap.send(MINE, polar(118));
-    expect(await screen.findByText("118 bpm", {}, { timeout: 3000 })).toBeTruthy();
+    await onAndroid(async () => {
+      strap.allowed = false;
+      await render(<HeartMonitorSheet open monitor={monitor} onClose={() => undefined} />);
+      expect(await screen.findByText("Allow Nearby devices to connect your monitor.")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Allow" })).toBeTruthy();
+      expect(strap.watched).toBeNull();
+      strap.allowed = true;
+      await waitFor(
+        () => {
+          expect(strap.watched).toBe(MINE);
+          expect(screen.queryByText("Allow Nearby devices to connect your monitor.")).toBeNull();
+        },
+        { timeout: 6000 },
+      );
+      strap.send(MINE, polar(118));
+      expect(await screen.findByText("118 bpm", {}, { timeout: 3000 })).toBeTruthy();
+    });
   }, 15_000);
 
-  it("mid-run, Nearby devices taken back: the pill and the big figure say so, and the pill opens the box with Allow", async () => {
+  // On an iPhone (41e): Bluetooth for KWAZO switched off in its Settings mid-run. Apple's box is not shown twice, so the box
+  // opens Settings.
+  it("mid-run, Bluetooth taken back: the pill and the big figure say so, and the pill opens the box with Open settings", async () => {
     const s = runServer();
     await openRunning(s);
     await startRunning();
     strap.allowed = false;
-    expect(await screen.findByRole("button", { name: "Heart rate: allow nearby devices. Open heart rate monitor" }, { timeout: 3000 })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Heart rate: allow bluetooth. Open heart rate monitor" }, { timeout: 3000 })).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Numbers" }));
     // The pill and the big Heart rate figure: one answer.
-    expect(await screen.findAllByText("Allow Nearby devices", {}, { timeout: 3000 })).toHaveLength(2);
-    await fireEvent.press(screen.getByRole("button", { name: "Heart rate: allow nearby devices. Open heart rate monitor" }));
-    expect(await screen.findByText("Allow Nearby devices to connect your monitor.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Allow" })).toBeTruthy();
+    expect(await screen.findAllByText("Allow Bluetooth", {}, { timeout: 3000 })).toHaveLength(2);
+    await fireEvent.press(screen.getByRole("button", { name: "Heart rate: allow bluetooth. Open heart rate monitor" }));
+    expect(await screen.findByText("Allow Bluetooth to connect your monitor.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open settings" })).toBeTruthy();
+    expect(strap.askCount).toBe(0);
     // During a run the monitor is not changed or removed from here.
     expect(screen.queryByRole("button", { name: "Change monitor" })).toBeNull();
     strap.allowed = true;
@@ -930,12 +1057,16 @@ describe("I see why my monitor has no signal, and fix it from that screen", () =
     }, { timeout: 3000 });
   });
 
-  it("the run's pill says why there is no heart rate: Bluetooth off, Allow Nearby devices, Location off; otherwise No signal", async () => {
+  it("the run's pill says why there is no heart rate: Bluetooth off, Allow Nearby devices (Allow Bluetooth on an iPhone), Location off; otherwise No signal", async () => {
     const shown = await render(<HeartPill bpm={null} max={null} bluetooth="off" />);
     expect(screen.getByText("Bluetooth off")).toBeTruthy();
     expect(screen.getByLabelText("Heart rate: bluetooth off")).toBeTruthy();
     await shown.rerender(<HeartPill bpm={null} max={null} bluetooth="denied" />);
-    expect(screen.getByText("Allow Nearby devices")).toBeTruthy();
+    expect(screen.getByText("Allow Bluetooth")).toBeTruthy();
+    await onAndroid(async () => {
+      await shown.rerender(<HeartPill bpm={null} max={null} bluetooth="denied" />);
+      expect(screen.getByText("Allow Nearby devices")).toBeTruthy();
+    });
     await shown.rerender(<HeartPill bpm={null} max={null} bluetooth="location" />);
     expect(screen.getByText("Location off")).toBeTruthy();
     await shown.rerender(<HeartPill bpm={null} max={null} bluetooth="on" />);

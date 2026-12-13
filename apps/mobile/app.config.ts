@@ -116,13 +116,15 @@ export const IPHONE_ASKS = {
  *  Instagram story only where Instagram is there to take it. An iPhone answers no about any app not listed here. */
 export const IPHONE_ASKS_ABOUT = ["instagram-stories"] as const;
 
-/** What an iPhone lets the app go on doing with its screen locked (41d), and nothing else. "location": a run's location,
- *  started while the app is on screen, keeps coming with "While Using the App", the iPhone showing its location mark at
- *  the top (Apple's page on allowsBackgroundLocationUpdates); without it the location package refuses a run's start
- *  outright. "audio": the run's voice is heard while the screen is locked. An indoor run asks for no location, so a locked
- *  iPhone stops the app until it is opened again, and the steps the iPhone counted meanwhile are taken in then (Kd,
- *  2026-12-11, rulings/2026-12-11-41d.md). */
-export const IPHONE_BACKGROUND = ["audio", "location"] as const;
+/** What an iPhone lets the app go on doing with its screen locked (41d, 41e), and nothing else. "location": a run's
+ *  location, started while the app is on screen, keeps coming with "While Using the App", the iPhone showing its location
+ *  mark at the top (Apple's page on allowsBackgroundLocationUpdates); without it the location package refuses a run's start
+ *  outright. "audio": the run's voice is heard while the screen is locked. "bluetooth-central" (41e): the heart rate
+ *  monitor the person connected goes on sending, and Apple wakes the app for each reading (Apple's Core Bluetooth
+ *  background page), so a run keeps its heart rate with the screen locked, indoors as well. An indoor run asks for no
+ *  location, so a locked iPhone with no monitor stops the app until it is opened again, and the steps the iPhone counted
+ *  meanwhile are taken in then (Kd, 2026-12-11, rulings/2026-12-11-41d.md). */
+export const IPHONE_BACKGROUND = ["audio", "bluetooth-central", "location"] as const;
 
 /** The KWAZO wizard (ROADMAP Stage 5 item 21g): every file the phone needs, and the night colour behind
  *  Android's icon shapes, so no edge can show whatever shape a phone maker cuts. */

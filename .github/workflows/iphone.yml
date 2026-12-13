@@ -134,6 +134,16 @@ jobs:
           swiftc -o "$RUNNER_TEMP/run-voice-check" ios/VoicePick.swift ios/LateLine.swift check/ios/main.swift
           "$RUNNER_TEMP/run-voice-check"
 
+      # The worst thing the heart strap could do on an iPhone (41e): another member's heart rate kept as the person's, or one
+      # kept that the app cannot read, losing the rest. The rules that pick the one monitor, keep its readings and call it
+      # again, and Apple's own codes for a refused pairing, read from the Mac's Core Bluetooth (modules/heart-rate/check/ios).
+      - name: the heart strap on iPhone
+        if: env.CHECKS == 'true'
+        working-directory: apps/mobile/modules/heart-rate
+        run: |
+          swiftc -o "$RUNNER_TEMP/heart-rate-check" ios/StrapRules.swift check/ios/main.swift
+          "$RUNNER_TEMP/heart-rate-check"
+
       - name: this machine
         id: machine
         run: |
