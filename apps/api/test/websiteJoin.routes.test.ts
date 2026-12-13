@@ -3,7 +3,7 @@
 //
 // The first block is the worst thing this job could do to a real person: take their money and give them nothing, give a
 // membership with no money, or put either on somebody else's record.
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import {
@@ -23,6 +23,7 @@ import { loadConfig } from "../src/config.js";
 import { squareSettings } from "../src/modules/orgs/payments/settings.js";
 import { processSquareWork } from "../src/modules/orgs/payments/work.js";
 import { WEBSITE_JOIN_PER_ADDRESS } from "../src/modules/orgs/payments/websiteJoinRoutes.js";
+import { REPROOF_TRIES } from "../src/modules/orgs/payments/websiteJoin.js";
 import { sendDueInvites } from "../src/modules/orgs/invites/sender.js";
 import type { InviteEmail } from "../src/email/resend.js";
 import { inviteSettings } from "../src/modules/orgs/invites/settings.js";
@@ -475,6 +476,18 @@ d("Pay online when joining from the website: given once, on the right record, on
     // Somebody who never asked for a code for her email cannot use the page's key to read it.
     const stranger = await pay(gym, q, { name: "Kim Ray", email: lee, code: kimCode }, { requestKey: key });
     expect(stranger.statusCode).toBe(400);
+    // A used code is never guessed (round one, H1): every wrong code sent for her email, from any internet address, is
+    // counted before it is compared; past five, even the right one is refused, and only a new code works.
+    const shown = Number(await redis.get(`rl:website_join_reproof:${createHash("sha256").update(kim.email).digest("hex")}`));
+    expect(shown).toBeGreaterThan(0);
+    for (let i = shown; i < REPROOF_TRIES; i++) {
+      const wrong = await pay(gym, q, { ...kim, code: kimCode === "111111" ? "222222" : "111111" });
+      expect(errorOf(wrong)).toBe("invalid_code");
+    }
+    const late = await pay(gym, q, { ...kim, code: kimCode });
+    expect(late.statusCode, late.body).toBe(400);
+    expect(errorOf(late)).toBe("invalid_code");
+    expect(await pagesOf(gym.id)).toBe(1);
   });
 
   it("Pay online only where the business takes it: the page's flag, a free trial, a line not sold in the app, Cash App outside the US", async () => {
@@ -544,7 +557,10 @@ d("Pay online when joining from the website: given once, on the right record, on
     await showOnPage(gym, [pack]);
 
     const ava = { name: "Ava Lund", email: visitor() };
-    const avaOpen = parsed(await pay(gym, await quote(gym, pack, ava.name), { ...ava, code: await askCode(gym, ava.email) }));
+    const avaQuote = await quote(gym, pack, ava.name);
+    const avaCode = await askCode(gym, ava.email);
+    const avaKey = randomUUID();
+    const avaOpen = parsed(await pay(gym, avaQuote, { ...ava, code: avaCode }, { requestKey: avaKey }));
     expect(square.payLink(linkOf(avaOpen.payment.id)?.id ?? "")).toBe(true);
     // She closes the tab on Square's page. Nobody asks how it went but the server's own minute.
     clock = new Date(clock.getTime() + 60_000);
@@ -556,6 +572,8 @@ d("Pay online when joining from the website: given once, on the right record, on
     // Back hours later from her history: it says paid.
     clock = new Date(clock.getTime() + 3 * 3600_000);
     expect((await status(gym, avaOpen.payment.id)).payment).toMatchObject({ state: "paid", invited: true });
+    // Her Pay press sent again, its answer lost: the page she paid, never "What you're joining has changed" (round one, L3).
+    expect(parsed(await pay(gym, avaQuote, { ...ava, code: avaCode }, { requestKey: avaKey })).payment).toMatchObject({ id: avaOpen.payment.id, state: "paid" });
 
     // Ben pays in the last second: after the server last looked, just as it closes his page once its 15 minutes are over.
     clock = new Date();
@@ -701,6 +719,60 @@ d("Pay online when joining from the website: given once, on the right record, on
       SELECT count(*) FILTER (WHERE proved)::int AS proved, count(*) FILTER (WHERE NOT proved AND state = 'queued')::int AS waiting
       FROM gym_invite_sends WHERE gym_id = ${gym.id}`;
     expect(line).toEqual({ proved: 2, waiting: 1 });
+  });
+
+  it("the front desk first: a page that may have been paid holds up the same email under any name; money owed; a line they hold", async () => {
+    clock = new Date();
+    const gym = await makeGym("Web Join Desk", account(`WJDK${uniq().slice(-6)}`));
+    const pack = await addType(gym, { name: "10-class pack" });
+    const gold = await addType(gym, { name: "Gold Monthly", kind: "recurring", priceMinor: 4500, termCount: 1, termUnit: "month", packClasses: null, packDays: null });
+    await showOnPage(gym, [pack, gold]);
+
+    // Square never finishes John's payment and nobody closes the page: after a day it may have been paid, and he is on the
+    // list, where staff read the line to check it.
+    const john = { name: "John Park", email: visitor() };
+    const johnCode = await askCode(gym, john.email);
+    const johnPage = parsed(await pay(gym, await quote(gym, pack, john.name), { ...john, code: johnCode }));
+    expect(square.payLink(linkOf(johnPage.payment.id)?.id ?? "", { status: "APPROVED" })).toBe(true);
+    clock = new Date(clock.getTime() + 25 * 3_600_000);
+    await work();
+    const [ended] = await sql<{ outcome: string }[]>`SELECT outcome FROM gym_app_payments WHERE id = ${johnPage.payment.id}`;
+    expect(ended?.outcome).toBe("no_answer");
+    // He tries again, as typed before or spelled another way: the front desk checks Square first, never a second page.
+    for (const name of ["John Park", "Jon Park"]) {
+      const again = await pay(gym, await quote(gym, pack, name), { ...john, name, code: johnCode });
+      expect(again.statusCode, again.body).toBe(409);
+      expect(errorOf(again)).toBe("check_first");
+    }
+    expect(await pagesOf(gym.id)).toBe(1);
+
+    // Olu owes for Gold from 40 days ago: paid first, at the desk or in the app, before anything is bought here.
+    const olu = { name: "Olu Owes", email: visitor() };
+    const oluRecord = await addRecord(gym, olu.name, olu.email);
+    const startsOn = new Date(Date.now() - 40 * 86_400_000).toISOString().slice(0, 10);
+    const given = await send("POST", `/v1/orgs/${gym.id}/member-list/entries/${oluRecord}/memberships`, gym.owner.cookies, {
+      requestKey: randomUUID(),
+      typeId: gold,
+      startsOn,
+      paid: false,
+      priceMinor: 4500,
+      totalMinor: 4500,
+    });
+    expect(given.statusCode, given.body).toBe(201);
+    const owes = await pay(gym, await quote(gym, pack, olu.name), { ...olu, code: await askCode(gym, olu.email) });
+    expect(owes.statusCode, owes.body).toBe(409);
+    expect(errorOf(owes)).toBe("owed");
+
+    // Ava joins Gold online, then presses Pay for it again: she already has it.
+    const ava = { name: "Ava Gold", email: visitor() };
+    const avaCode = await askCode(gym, ava.email);
+    const avaPage = parsed(await pay(gym, await quote(gym, gold, ava.name), { ...ava, code: avaCode }));
+    expect(square.payLink(linkOf(avaPage.payment.id)?.id ?? "")).toBe(true);
+    expect((await status(gym, avaPage.payment.id)).payment.state).toBe("paid");
+    const twice = await pay(gym, await quote(gym, gold, ava.name), { ...ava, code: avaCode });
+    expect(twice.statusCode, twice.body).toBe(409);
+    expect(errorOf(twice)).toBe("already_held");
+    expect(await pagesOf(gym.id)).toBe(2);
   });
 
   it("an enquiry with the same email and name is marked Joined once they pay", async () => {

@@ -13,7 +13,7 @@
 // one page is open for an email at a time; and the record it lands on is the one holding the very email they proved and
 // the very name they typed, never one somebody holds in the app (they buy there). Every answer that says anything about
 // the email (a member in the app, money owed, a membership held) comes only after the code is proved.
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   ENQUIRY_WORDS,
   MEMBER_LIST_MAX_NAME_CHARS,
@@ -32,8 +32,9 @@ import type { AppConfig } from "../../../config.js";
 import type { EmailTransport } from "../../../email/resend.js";
 import { websiteJoinCodeEmail } from "../../../email/templates.js";
 import { dayInTz } from "../../gamification/streak.js";
-import type { RobotAnswer } from "../../auth/codes.js";
-import { AuthError } from "../../auth/errors.js";
+import { WRONG_CODE_WORDS, type RobotAnswer } from "../../auth/codes.js";
+import { AuthError, WrongGuessError } from "../../auth/errors.js";
+import type { RedisLike } from "../../../redis.js";
 import { provedEmailCodeLately, redeemEmailCode, requestEmailCode } from "../../auth/service.js";
 import { forSaleKeyOf } from "../agreement/factsKey.js";
 import { typeDocumentSql } from "../agreement/repo.js";
@@ -60,6 +61,8 @@ export interface WebsiteJoinDeps extends PaymentsDeps {
   sendCode: JoinCodeSender;
   /** The website's own address for a slug: where Square sends the buyer back. */
   pageAddress: (slug: string) => string;
+  /** Where a used code's showings are counted for each email (`proveEmail`). */
+  redis: RedisLike;
 }
 
 type Limit = () => Promise<boolean>;
@@ -152,16 +155,30 @@ export async function sendWebsiteJoinCode(
   return await requestEmailCode({ sql: deps.sql, config: deps.config, log: deps.log }, { email, purpose: "website_join", robot }, (to, code) => deps.sendCode(to, code, gym.name));
 }
 
+/** How many wrong codes one email may be sent with, once its code is used, within the code's ten minutes. */
+export const REPROOF_TRIES = 5;
+
 /** The code proves the email first. The same press sent again, after its answer was lost or a refusal it can now pass,
- *  is let through by the code proved in the last ten minutes. */
+ *  is let through by the code proved in the last ten minutes. Each showing is counted for the email before it is compared,
+ *  as a live code's five tries are, and the right one gives its count back: past five wrong ones the used code is not
+ *  looked at, so it is never guessed from many addresses (round one, H1). */
 async function proveEmail(deps: WebsiteJoinDeps, email: string, code: string): Promise<void> {
   const codeDeps = { sql: deps.sql, config: deps.config, log: deps.log };
   const input = { email, purpose: "website_join" as const, code };
   try {
     await redeemEmailCode(codeDeps, input);
   } catch (err) {
-    if (err instanceof AuthError && err.code === "invalid_code" && (await provedEmailCodeLately(codeDeps, input))) return;
-    throw err;
+    if (!(err instanceof AuthError) || err.code !== "invalid_code") throw err;
+    // Counted in one statement, so showings sent at once share the tries. Redis out of reach: a used code is not looked
+    // at, and a new code still works.
+    const key = `rl:website_join_reproof:${createHash("sha256").update(email.toLowerCase()).digest("hex")}`;
+    const tries = await deps.redis.incrWithTtl(key, CODE_MINUTES * 60);
+    if (tries !== null && tries <= REPROOF_TRIES && (await provedEmailCodeLately(codeDeps, input))) {
+      await deps.redis.decrIfPositive(key);
+      return;
+    }
+    // A wrong guess, counted by the internet address as well, as one at a live code is.
+    throw err instanceof WrongGuessError ? err : new WrongGuessError(400, "invalid_code", WRONG_CODE_WORDS);
   }
 }
 
@@ -182,6 +199,9 @@ function viewOf(row: pays.AppPayRow, gymName: string): WebsiteJoinPaymentRespons
 /** A page this email already has: the same press, or one for the same line at the same amount signed the same, is given
  *  back; anything else open is waited for. */
 function sameOr(row: pays.AppPayRow, body: WebsiteJoinPayRequest, email: string, gymName: string): WebsiteJoinPaymentResponse {
+  // The same press sent again after its page ended, its answer lost: how that page ended, never "changed". Its key is one
+  // only that browser had (round one, L3).
+  if (row.via === "website" && row.requestKey === body.requestKey && row.state !== "open") return viewOf(row, gymName);
   const bought = buys.boughtOf(row);
   const mine = row.via === "website" && bought?.buyer?.email === email;
   const sameLine = mine && row.typeId === body.typeId && row.amountMinor === body.amountMinor;

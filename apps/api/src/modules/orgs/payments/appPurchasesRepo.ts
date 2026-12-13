@@ -291,10 +291,14 @@ async function purchasableIn(tx: TransactionSql, s: Buying): Promise<Purchasable
   if (refused === "already_held") return { kind: "already_held", name: item.name };
   if (refused === "too_many") return { kind: "too_many" };
   // An earlier page of theirs for this line that may have been paid and gave nothing is checked by the front desk first;
-  // another account's page on their record is not theirs to be told about (round one H2b).
+  // another account's page on their record is not theirs to be told about (round one H2b). From the website, any of the
+  // proved email's: such a page was put on a record with that email, whatever name is typed now (Q7 round one, L1).
   const [check] = await tx<{ id: string }[]>`
     SELECT id FROM gym_app_payments
-    WHERE gym_id = ${s.gymId} AND (opened_by = ${s.userId} OR (entry_id = ${landsOn} AND opened_by IS NULL)) AND membership_type_id = ${s.typeId}
+    WHERE gym_id = ${s.gymId} AND membership_type_id = ${s.typeId}
+      AND (opened_by = ${s.userId} OR (entry_id = ${landsOn} AND opened_by IS NULL)
+           OR (via = 'website' AND entry_id IN (
+             SELECT e.id FROM gym_member_list_entries e WHERE e.gym_id = ${s.gymId} AND e.email = ${email}::citext)))
       AND outcome IN ('not_recorded','gone','no_answer') AND cleared_at IS NULL
     LIMIT 1`;
   if (check !== undefined) return { kind: "check" };

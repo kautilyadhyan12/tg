@@ -49,6 +49,7 @@ export function registerWebsiteJoinRoutes(app: FastifyInstance, deps: WebsiteJoi
     config: deps.config,
     sendCode: deps.sendCode,
     pageAddress: deps.pageAddress,
+    redis: deps.redis,
     ...(deps.agreementCopy === undefined ? {} : { agreementCopy: deps.agreementCopy }),
     ...(deps.invites === undefined ? {} : { invites: deps.invites }),
   };
