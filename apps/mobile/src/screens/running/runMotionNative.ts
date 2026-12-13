@@ -30,6 +30,10 @@ export interface RunMotionNative {
   stepsStop?(): void;
   /** The readings since the last take (read through phoneStepsSchema, turned into steps since Start in indoorSteps.ts). */
   stepsTake?(): unknown;
+  /** An iPhone's alone (41d): whether the readings are up to now. False from the moment the app slept (the screen locked,
+   *  or the app closed) until the steps the iPhone counted meanwhile are in the next take: the app decides nothing from a
+   *  gap that is only its own sleep. Android's counter goes on with the screen off through the run's service, and has none. */
+  stepsSettled?(): boolean;
 }
 
 export const runMotionNative: RunMotionNative | null = requireOptionalNativeModule<RunMotionNative>("RunMotion");
