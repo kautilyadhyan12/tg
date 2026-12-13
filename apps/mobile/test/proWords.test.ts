@@ -2,7 +2,7 @@
 // free person, a paying one, a member of a business, and what the Delete account box warns of.
 import type { SubscriptionView } from "@app/shared";
 import { describe, expect, it } from "vitest";
-import { PRO_GIVES, continueLabel, dayText, deleteWarning, namesLine, savingPercent, subscriptionLines } from "../src/purchases/words";
+import { PRO_GIVES, continueLabel, dayText, deleteWarning, haveLine, namesLine, savingPercent, subscriptionLines } from "../src/purchases/words";
 
 // Midday, so the day is the same on any phone's clock.
 const END = "2027-12-13T12:00:00.000Z";
@@ -47,7 +47,7 @@ describe("Settings' Subscription part", () => {
         action: { kind: "manage", label: "Fix in Google Play", url: PLAY },
       },
     ],
-    ["Kd's gift: nothing to manage", view(own({ from: "gift", renews: false })), { plan: "KWAZO Pro · Yearly", date: { label: "Ends", value: "13 Dec 2027" }, problem: null, note: null, action: null }],
+    ["Kd's gift: nothing to manage, and neither monthly nor yearly", view(own({ from: "gift", renews: false })), { plan: "KWAZO Pro", date: { label: "Ends", value: "13 Dec 2027" }, problem: null, note: null, action: null }],
     [
       "bought outside the app stores",
       view(own({ from: "elsewhere" })),
@@ -129,6 +129,17 @@ describe("the KWAZO Pro page", () => {
   it("Continue says the price and how often", () => {
     expect(continueLabel({ interval: "year", price: 69.99, priceText: "$69.99", perMonthText: "$5.83" })).toBe("Continue · $69.99 a year");
     expect(continueLabel({ interval: "month", price: 649, priceText: "₹649.00", perMonthText: null })).toBe("Continue · ₹649.00 a month");
+  });
+
+  it.each([
+    ["yearly, renewing", own(), "Yearly. Renews on 13 Dec 2027."],
+    ["monthly, cancelled", own({ interval: "month", renews: false }), "Monthly. Ends on 13 Dec 2027."],
+    // Seen on Kd's phone (21e-ii's walk): a gift of a year read "Monthly", RevenueCat naming it rc_promo_pro_custom.
+    ["Kd's gift, however RevenueCat names it", own({ from: "gift", interval: "month", renews: false }), "Ends on 13 Dec 2027."],
+    ["no end date", own({ periodEnd: null }), "Yearly."],
+  ])("under 'You have KWAZO Pro': %s", (_name, o, expected) => {
+    if (o === null) throw new Error("a plan is needed here");
+    expect(haveLine(o)).toBe(expected);
   });
 
   it("a day, and names", () => {

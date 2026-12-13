@@ -13,13 +13,13 @@ import { Icon } from "../../look/Icon";
 import { Sheet } from "../../look/Sheet";
 import { Txt } from "../../look/Txt";
 import { usePurchaseStore, type Interval, type PricesAnswer, type PurchaseStore, type StorePrice } from "../../purchases/port";
-import { PRO, PRO_GIVES, continueLabel, dayText, intervalWord, renewsLine, savingPercent, subscriptionLines } from "../../purchases/words";
+import { PRO, PRO_GIVES, continueLabel, haveLine, renewsLine, savingPercent, subscriptionLines } from "../../purchases/words";
 import { useSession } from "../../session/SessionProvider";
 import { legalUrl, type LegalPage } from "../legalLinks";
 import { CopyContext } from "../ThisCopy";
 
 /** The picture's share of the screen, so the list, both prices and Continue fit under it on Kd's phone (432 × 960). */
-export const PRO_PICTURE_SHARE = 0.3;
+export const PRO_PICTURE_SHARE = 0.24;
 
 type Prices = { kind: "loading" } | PricesAnswer;
 type Result = { kind: "pro"; view: SubscriptionView } | { kind: "received" } | { kind: "pending" } | null;
@@ -189,7 +189,7 @@ export function ProPage({ open, view, onClose, onChanged }: { open: boolean; vie
             {PRO_GIVES.map((give) => (
               <View key={give.words} style={styles.give}>
                 <Icon name={give.icon} size={20} colour="orange" />
-                <Txt kind="strong" style={styles.grow}>
+                <Txt kind="body" colour="text" style={styles.grow}>
                   {give.words}
                 </Txt>
               </View>
@@ -249,7 +249,7 @@ function Have({ own }: { own: NonNullable<SubscriptionView["own"]> }) {
         <Icon name="crown" size={20} colour="orangeLight" />
         <Txt kind="strong">{PRO_WORDS.haveTitle}</Txt>
       </View>
-      <Txt kind="small">{lines.date === null ? `${intervalWord(own.interval)}.` : `${intervalWord(own.interval)}. ${lines.date.label} on ${lines.date.value}.`}</Txt>
+      <Txt kind="small">{haveLine(own)}</Txt>
       {lines.problem === null ? null : (
         <Txt kind="small" colour="badText">
           {lines.problem}
@@ -360,15 +360,12 @@ function ResultBox({ result, busy, onDone, onCheckAgain, onClose }: { result: Re
   if (result === null) return null;
   if (result.kind === "pro") {
     const own = result.view.own;
-    const day = own === null || own.periodEnd === null ? null : dayText(own.periodEnd);
     return (
       <View style={styles.result}>
         <View style={styles.tick}>
           <Icon name="check" size={30} colour="goodText" />
         </View>
-        {own === null ? null : (
-          <Txt style={styles.centre}>{day === null ? `${intervalWord(own.interval)}.` : `${intervalWord(own.interval)}. ${own.renews ? "Renews" : "Ends"} on ${day}.`}</Txt>
-        )}
+        {own === null ? null : <Txt style={styles.centre}>{haveLine(own)}</Txt>}
         <Button label="Done" wide onPress={onDone} />
       </View>
     );

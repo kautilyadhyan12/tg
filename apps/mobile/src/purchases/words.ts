@@ -44,6 +44,17 @@ export function savingPercent(monthly: number, yearly: number): number | null {
 
 export const intervalWord = (interval: Interval): string => (interval === "year" ? "Yearly" : "Monthly");
 
+/** "KWAZO Pro · Yearly"; a gift is neither monthly nor yearly, so it is "KWAZO Pro" alone. */
+export const planWords = (own: NonNullable<SubscriptionView["own"]>): string => (own.from === "gift" ? PRO : `${PRO} · ${intervalWord(own.interval)}`);
+
+/** The line under "You have KWAZO Pro": "Yearly. Renews on 13 Dec 2027."; a gift, "Ends on 13 Dec 2027." */
+export function haveLine(own: NonNullable<SubscriptionView["own"]>): string {
+  const day = own.periodEnd === null ? null : dayText(own.periodEnd);
+  const when = day === null ? null : `${own.renews ? "Renews" : "Ends"} on ${day}.`;
+  if (own.from === "gift") return when ?? "";
+  return when === null ? `${intervalWord(own.interval)}.` : `${intervalWord(own.interval)}. ${when}`;
+}
+
 export function continueLabel(price: StorePrice): string {
   return `Continue · ${price.priceText} ${price.interval === "year" ? "a year" : "a month"}`;
 }
@@ -86,7 +97,7 @@ export function subscriptionLines(view: SubscriptionView): SubscriptionLines {
   }
   const day = own.periodEnd === null ? null : dayText(own.periodEnd);
   const date = day === null ? null : { label: own.renews ? ("Renews" as const) : ("Ends" as const), value: day };
-  const plan = `${PRO} · ${intervalWord(own.interval)}`;
+  const plan = planWords(own);
   if (own.from === "gift") return { plan, date, problem: null, note: null, action: null };
   if (own.from === "elsewhere") return { plan, date, problem: null, note: "Managed where you bought it.", action: null };
   const store = STORE_NAME[own.from];

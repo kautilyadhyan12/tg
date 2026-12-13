@@ -270,7 +270,7 @@ function SettingsLink() {
           <Badge icon="settings" />
           <View style={styles.grow}>
             <Txt kind="strong">Settings</Txt>
-            <Txt kind="small">{`Name, units, heart rate monitor, ${healthStoreName()}, notifications, privacy and account`}</Txt>
+            <Txt kind="small">{`Subscription, name, units, heart rate monitor, ${healthStoreName()}, notifications, privacy and account`}</Txt>
           </View>
           <Icon name="go" size={18} colour="textFaint" />
         </Card>
