@@ -31,6 +31,7 @@ export const PROOF_FILES = [
   "test/goodMorningsProof.test.ts",
   "test/curlsProof.test.ts",
   "test/tricepsExtensionsProof.test.ts",
+  "test/benchPressesProof.test.ts",
   "test/plateArmsProof.test.ts",
   "test/overheadPressesProof.test.ts",
   "test/pushPressesProof.test.ts",
@@ -55,7 +56,7 @@ export const PROOF_PARTS: Record<string, string[]> = {
   "references-squats": ["test/weightedSquatsProof.test.ts", "test/smithMachineProof.test.ts", "test/smithSplitSquatProof.test.ts", "test/weightPlatesProof.test.ts"],
   "references-legs": ["test/calfRaiseProof.test.ts", "test/lungesStepUpProof.test.ts", "test/hipThrustsSitUpProof.test.ts", "test/deadliftsProof.test.ts", "test/goodMorningsProof.test.ts"],
   "references-arms": ["test/curlsProof.test.ts", "test/tricepsExtensionsProof.test.ts", "test/plateArmsProof.test.ts"],
-  "references-presses": ["test/overheadPressesProof.test.ts", "test/pushPressesProof.test.ts", "test/thrustersProof.test.ts"],
+  "references-presses": ["test/overheadPressesProof.test.ts", "test/benchPressesProof.test.ts", "test/pushPressesProof.test.ts", "test/thrustersProof.test.ts"],
   // The lock's numbers set from every counted set and its replays ("person", 52d-i), and the proof's run against the camera's
   // own with every set under a still phone's real readings ("camera", 53c), a machine each.
   person: ["test/onePersonProof.test.ts"],
