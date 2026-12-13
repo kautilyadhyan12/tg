@@ -106,8 +106,10 @@ export type MapSender = (runId: string, body: AppRunRouteRequest) => Promise<Map
 /** The run as its page has it, for `mapState`. */
 export type MapRun = Pick<RunDetail, "id" | "startedAt" | "fromApp" | "polyline" | "indoor">;
 
-/** Said for a run Health Connect handed over in a shape the app could not read. */
-export const COULD_NOT_READ = `This run couldn't be read from ${HEALTH_CONNECT}.`;
+/** Said for a run the phone's health records (`store`: Google Health Connect, or Apple Health on an iPhone, 41f-i) handed
+ *  over in a shape the app could not read. */
+export const couldNotRead = (store: string): string => `This run couldn't be read from ${store}.`;
+export const COULD_NOT_READ = couldNotRead(HEALTH_CONNECT);
 /** Said for a map the server would not take, where it gave none of its own reasons. */
 export const COULD_NOT_ADD_MAP = "This run's map couldn't be added.";
 
@@ -178,8 +180,12 @@ export function createWatchRuns(opts: {
   link: HealthLink;
   /** Whether another account has set up Health Connect in this app on this phone (`othersWatchedHere`). */
   othersHere?: () => boolean;
+  /** What the phone's health records are called, as a run not read says it (`healthStoreName`): Google Health Connect
+   *  unless said. */
+  storeName?: string;
 }): WatchRuns {
   const { userId, native, store, send } = opts;
+  const notRead = couldNotRead(opts.storeName ?? HEALTH_CONNECT);
   const now = opts.now ?? Date.now;
   let file: WatchFile = EMPTY_FILE;
   let view: WatchView = { phase: "loading", bringing: false, added: 0, last: null, notBrought: [], stopped: false, othersHere: false, mapped: 0, maps: [] };
@@ -298,12 +304,12 @@ export function createWatchRuns(opts: {
     try {
       raw = await native.session(healthId);
     } catch {
-      return { kind: "notAdded", message: COULD_NOT_READ };
+      return { kind: "notAdded", message: notRead };
     }
     // Gone from Health Connect since the page looked.
     if (raw === null) return { kind: "none" };
     const read = phoneAppRunSchema.safeParse(raw);
-    if (!read.success) return { kind: "notAdded", message: COULD_NOT_READ };
+    if (!read.success) return { kind: "notAdded", message: notRead };
     const run = read.data;
     // The run this person brought in, and none other (the job's worst thing: a route on another person's run).
     if (run.type !== HC_RUNNING || (await appRunId(userId, run.id)) !== runId) return { kind: "none" };
@@ -321,7 +327,7 @@ export function createWatchRuns(opts: {
         // The box would not open: as if it was closed.
       }
       const route = phoneRouteSchema.safeParse(asked);
-      if (!route.success) return { kind: "notAdded", message: COULD_NOT_READ };
+      if (!route.success) return { kind: "notAdded", message: notRead };
       if (route.data === null) return { kind: "refused" };
       points = route.data;
     }
@@ -387,7 +393,7 @@ export function createWatchRuns(opts: {
           // Said once, in the box, and never read again: the app's fault, never the person's.
           const name = appRunName(header.title, header.type === HC_RUNNING_TREADMILL, opts.nameByHour(new Date(header.startMs)));
           const app = appNameOf(header.app, header.appName);
-          file = { ...file, done: [...file.done, [header.id, header.startMs]], notBrought: [...file.notBrought, { id: header.id, name, startMs: header.startMs, app, message: COULD_NOT_READ }] };
+          file = { ...file, done: [...file.done, [header.id, header.startMs]], notBrought: [...file.notBrought, { id: header.id, name, startMs: header.startMs, app, message: notRead }] };
           continue;
         }
         const run = read.data;

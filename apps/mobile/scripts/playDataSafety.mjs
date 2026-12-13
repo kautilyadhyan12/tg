@@ -197,7 +197,7 @@ export const POLICY_PARTS = {
   "3.9. Body Measurements": ["Health info"],
   "3.10. Running and Location Information": ["Precise location", "Approximate location", "Fitness info"],
   "3.11. Heart Rate From a Heart Rate Monitor": ["Fitness info"],
-  "3.12. Google Health Connect": ["Fitness info", "Precise location", "Health info"],
+  "3.12. Google Health Connect and Apple Health": ["Fitness info", "Precise location", "Health info"],
   "3.13. Run Plans": ["Fitness info"],
   "3.14. Business Page and Community Information": ["Photos", "Other user-generated content", "Other actions"],
   "3.15. Notification Information": ["Device or other IDs"],
