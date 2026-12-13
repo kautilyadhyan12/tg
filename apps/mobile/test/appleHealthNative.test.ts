@@ -80,7 +80,12 @@ function iPhone(workouts: PhoneAppleWhole[]) {
       return true;
     },
   };
-  return { state, native: appleHealthNative(apple), files: new Map<string, { text: string | null }>() };
+  const phone = { state, native: appleHealthNative(apple), files: new Map<string, { text: string | null }>() };
+  /** KWAZO closed and opened again on this iPhone: its own code starts afresh over the same Apple Health. */
+  const reopen = () => {
+    phone.native = appleHealthNative(apple);
+  };
+  return Object.assign(phone, { reopen });
 }
 
 /** A person's file on the phone, kept between opens of the app. */
@@ -220,10 +225,12 @@ describe("what comes in from Apple Health, through the app's own sync", () => {
 
   it("Apple's box not yet answered for a person who is set up: runs are not allowed, and Allow shows Apple's box", async () => {
     const p = iPhone([held("run-1", 2)]);
-    const ravi = await open(p, RAVI);
-    await ravi.link.setUp();
-    // As if Apple forgot its answer (a new iPhone from a backup): asked again before anything is read.
+    const first = await open(p, RAVI);
+    await first.link.setUp();
+    // As if Apple forgot its answer (a new iPhone from a backup, KWAZO's files with it): asked again before anything is read.
     p.state.asked = false;
+    p.reopen();
+    const ravi = await open(p, RAVI);
     await ravi.watch.recheck();
     expect(ravi.watch.view().phase).toBe("blocked");
     expect(await ravi.watch.allow()).toBe("on");
@@ -248,6 +255,51 @@ describe("what comes in from Apple Health, through the app's own sync", () => {
     await ravi.look();
     expect(ravi.watch.view().notBrought.map((n) => [n.id, n.message])).toEqual([["run-1", "This run couldn't be read from Apple Health."]]);
     expect(ravi.runs).toEqual([]);
+  });
+});
+
+// The large pretend iPhone's walk, 2026-12-13 (run 49122053692): Apple's box answered with every switch on, and KWAZO then
+// said "To set up, allow Workouts in Apple Health." Apple had not yet recorded the answer when the app asked it at once
+// whether its box had been answered: a slow iPhone tells a person who said yes that they said no.
+describe("Apple's box answered on a slow iPhone", () => {
+  it("Set up is on as soon as Apple's box is answered, though Apple says so a moment late; runs come in", async () => {
+    const p = iPhone([held("run-1", 2)]);
+    let recorded = false;
+    const apple = {
+      status: () => "available",
+      ownApp: () => "com.kwazo.app",
+      // Apple's record of the answer lands only after the box's own answer has come back.
+      asked: () => Promise.resolve(recorded),
+      ask: () => {
+        setTimeout(() => {
+          recorded = true;
+        }, 50);
+        return Promise.resolve(true);
+      },
+      workouts: () => Promise.resolve(p.state.workouts.map(({ id, app, appName, device, kind, indoor, startMs, endMs, route }) => ({ id, app, appName, device, kind, indoor, startMs, endMs, route }))),
+      workout: (id: string) => Promise.resolve(p.state.workouts.find((w) => w.id === id) ?? null),
+      openHealth: () => true,
+    };
+    const slow = { ...p, native: appleHealthNative(apple) };
+    const ravi = await open(slow, RAVI);
+    expect(await ravi.link.setUp()).toBe("on");
+    await ravi.look();
+    expect(ravi.watch.view().phase).toBe("on");
+    expect(ravi.runs).toHaveLength(1);
+  });
+
+  it("a box Apple could not show (its answer false) is still asked about, never taken as answered", async () => {
+    const native = appleHealthNative({
+      status: () => "available",
+      ownApp: () => "com.kwazo.app",
+      asked: () => Promise.resolve(false),
+      ask: () => Promise.resolve(false),
+      workouts: () => Promise.resolve([]),
+      workout: () => Promise.resolve(null),
+      openHealth: () => true,
+    });
+    expect(await native?.askAll()).toEqual([]);
+    expect(await native?.granted()).toEqual([]);
   });
 });
 

@@ -35,10 +35,15 @@ export interface AppleNative {
 /** Apple Health as the app's `HealthNative`; null where this copy of the app has no Apple Health code. */
 export function appleHealthNative(apple: AppleNative | null): HealthNative | null {
   if (apple === null) return null;
+  /** Apple's box answered while the app is open, by its own answer: Apple records it a moment after the box closes, and
+   *  asked at once it can still say no on a slow iPhone (the large pretend iPhone's walk, 2026-12-13). Apple never takes
+   *  an answer back, so it is kept until the app closes. */
+  let answered = false;
   /** What KWAZO reads, once Apple's box has been answered for it. */
-  const asked = async (): Promise<string[]> => ((await apple.asked().catch(() => false)) ? [READ_EXERCISE] : []);
+  const asked = async (): Promise<string[]> => (answered || (await apple.asked().catch(() => false)) ? [READ_EXERCISE] : []);
   const ask = async (): Promise<string[]> => {
-    await apple.ask().catch(() => false);
+    // True only where the box was shown and answered, or had nothing left to ask; false where Apple could not show it.
+    if (await apple.ask().catch(() => false)) answered = true;
     return await asked();
   };
   return {
