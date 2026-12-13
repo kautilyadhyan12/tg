@@ -144,6 +144,19 @@ export const HELD_CASES: readonly HeldCase[] = [
       "nearer: triceps_lying_ez_wrong",
       "nearer: triceps_lying_ez_1 0-4.47 s",
     ],
+    // The bench presses (54n-i), played slower, told a word and never counted, each written on its video: the flat bench's hands
+    // sliding out along the bar ("Go lower to count."), the decline dumbbell press's upper arms unread ("Keep your whole body in view.").
+    told: ["slower: bench_decline_dumbbell_2 0-3.17 s", "twice as slow: bench_flat_barbell 0-6.13 s", "twice as slow: bench_decline_dumbbell_2 0-3.17 s"],
+    stillCounted: true,
+  },
+  // The bench press (ROADMAP 54n-i): Kd's bench sets of his six folders and his two bench clips, 14 judged. Two fill the picture
+  // already and cannot be drawn nearer (measured 2026-12-12). Kd's slowest incline triceps extension, done 1.5 times and twice as
+  // slowly, its forearms upright as a press's (30.3 against the line's 30), counts 1 each: written on its video (`replayOpen`).
+  {
+    name: "bench-press",
+    videos: 14,
+    open: ["slower: triceps_incline_dumbbell_4", "twice as slow: triceps_incline_dumbbell_4"],
+    untried: ["nearer: bench_incline_barbell_2", "nearer: bench_decline_barbell_3_side"],
     stillCounted: true,
   },
   // The push press (ROADMAP 54s-i): Kd's push presses and jerks of his four folders. Seven of its videos fill the picture

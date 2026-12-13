@@ -85,9 +85,17 @@ export const FOOT_LEAST = 0.05;
  *  curls read as one, and a wobble of the bar between them, 20 degrees, was taken as his third. */
 export const MEASURING_FOREARM = 40;
 
+/** The same for a drive that lowers the upper arms from pointing up (54n-i, the bench press), degrees: Kd's bench pressers'
+ *  upper arms drop 48 to 112 degrees in a press, and at the top they move as the hands slide along the bar (his flat bench
+ *  video's first take, about 30 degrees) and as the picture's reading hands over to the 3D points' (a floor presser's arm
+ *  pointing at the phone at each bottom); measured with the trunk's 15, a press read as two dips and a grip change as a rep.
+ *  A drive that raises them (the front raise, the overhead press, 54d) keeps the trunk's 15, with which their numbers were set. */
+export const MEASURING_UPPER_ARM = 40;
+
 /** The measuring depth in the drive's own unit. */
 export function measuringDepthOf(movement: Movement): number {
   if (FOREARM_DRIVES.has(movement.drive.measure)) return MEASURING_FOREARM;
+  if (UPPER_ARM_DRIVES.has(movement.drive.measure) && movement.drive.toward === "lower") return MEASURING_UPPER_ARM;
   if (isAngleDrive(movement)) return MEASURING_ANGLE;
   return footDrive(movement) ? MEASURING_FOOT : MEASURING_DEPTH;
 }
@@ -102,6 +110,9 @@ export function footDrive(movement: Movement): boolean {
 
 /** The drives on a forearm's lean (`MEASURING_FOREARM`). */
 const FOREARM_DRIVES: ReadonlySet<string> = new Set(["forearms lean", "left forearm lean", "right forearm lean"]);
+
+/** The drives on an upper arm's lean (`MEASURING_UPPER_ARM`). */
+const UPPER_ARM_DRIVES: ReadonlySet<string> = new Set(["upper arms lean", "left upper arm lean", "right upper arm lean"]);
 
 /** Whether the movement's drive is an angle (degrees), not a height. */
 export function isAngleDrive(movement: Movement): boolean {

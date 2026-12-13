@@ -16,6 +16,50 @@
    "kept": "2b4bc151d2dd28634b8ecc7964c3947222a3cdadd0f2c0031e86085fbda3d6a6",
    "pictures": "18d5f6e037afc6c52316bc3acb72e95c48a2abf8ae821769e9902ac043d2b770"
   },
+  "bench_decline_barbell_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "6164a476123473fa4cac77570f9a0bf2e7b2daab956447113f667dfaa68d13db",
+   "pictures": "2a06e897491ccee7b54bed65b89f045790a28c5921f0f1743804ef73f5b7dd5b"
+  },
+  "bench_decline_barbell_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "9a5ad47f513a8b2d1185f19545c94a0ef5c05b5eec7051ca42df78ea9b185dae",
+   "pictures": "6690bfe7ce77f558eb9f346cc7c211b1ee0bf5f94cf7afc1d55b9fc90fc096df"
+  },
+  "bench_decline_barbell_3_head.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "5b857d48398c2bf8fda37e49c9266d55546821fa23496171925f3c515d0c795a",
+   "pictures": "ce85da996199e13529d11544a5284736c10215cc7a30aa727bef7f0eb30efce6"
+  },
+  "bench_decline_barbell_3_side.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "88383696dc4ff7f8107e5d57abfd4c916f9101818635e048824a676f03a80b5b",
+   "pictures": "4d7a6bda0417520453eac54f0eeec052643a8d2d75aa6ea6c817fd5d01307da5"
+  },
+  "bench_decline_dumbbell_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "d6d12599953a739b8104ffa7eb80ad2847908f2788d68321d357e11b6fd09166",
+   "pictures": "eaf5588816001bf223ec4c3fe30cf051a48c0d73aabc454436384f8d1b9d5418"
+  },
+  "bench_decline_dumbbell_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "797b4a892e627b8721209629d70388e300a70ccc077ee1b548d959b6b6de40f7",
+   "pictures": "c156a57e9bc2af60af749b84ffa3c48e6619ce3c11481ab80aba066164bd43ae"
+  },
+  "bench_decline_dumbbell_3.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "85f59bcacfccfd5f4b68a8ff8a0494f67c2604c35ac2b7115ec8061daffebbb9",
+   "pictures": "f9473b89e7894cb2ba680ef668bfe9e4e56598a91d0cf48186822740b5ea381c"
+  },
+  "bench_flat_barbell.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "d47bee64db210fbc0838cff9a0d82b315140462feb4725b3f1fa332b9e905567",
+   "pictures": "2085ac09b4db29fd6b65db903677308a42b58886ccd5892341ce4147e60442f3"
+  },
+  "bench_incline_barbell_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "1148991bc346758ed972e81fa852e4c71f89057f197a5111fd5e31329d807e03",
+   "pictures": "1bc32c3f915744c2cd82264a6973e1de3ddc5f8d46ef2e433e55a012eafe4641"
+  },
+  "bench_incline_barbell_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "38c1a00eb8bc8f85562dd36b364420d9474b1b3ab1da69b75e601cf606b98eee",
+   "pictures": "784268192a405f241fe2489cb006584c3b5c6c7ea10f5ff29d6c4ca3802495cb"
+  },
+  "bench_incline_barbell_3.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "4f2b6d75cd052b98029f5e65e8a51c7160293cbe55165979fe0b7af850649010",
+   "pictures": "01ce8217ca06824c1f43434641fa80941e5d837b878b97f779c98e3459cfb9c3"
+  },
   "bicep_curl_reference.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "ce6f8351f78f82755f174841d19e5aa34b5658a54f4da66fac2008056fc2b49d",
    "pictures": "a77806ad4819b76b11c4a2accc6454d4ad2df1729caaf70f45b39112842edaac"
@@ -159,6 +203,10 @@
   "floor_press_kettlebell_0.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "8a62ae167aaf00f7cac2dac968b69c329f511229b1c13831466958179187676d",
    "pictures": "2286811ffd11231a9ab08916602251d37b95e8b5c1ed045d00385980bd98d1eb"
+  },
+  "floor_press_kettlebell_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "a58d1936ffc98552f23bf8b9318efb84bdb60695347cc21a9c63aadc9a4190ef",
+   "pictures": "6a8c96acc85ab18ffd18af0e67452a47b1b4205558733091dc06a38539238789"
   },
   "floor_press_kettlebell_2.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "d8216085f9036344035cdb41f535350e1d2ab6856e558b40c036986a402be278",
