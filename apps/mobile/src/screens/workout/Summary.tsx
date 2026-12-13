@@ -10,7 +10,7 @@ import { Icon } from "../../look/Icon";
 import { Rise, useGrow, useMotion } from "../../look/Motion";
 import { PictureTop } from "../../look/PictureTop";
 import { pictures } from "../../look/pictures";
-import { STRIP_THROTTLE, useTopStrip } from "../../look/TopStrip";
+import { STRIP_THROTTLE, StripPicture, useTopStrip } from "../../look/TopStrip";
 import { Txt } from "../../look/Txt";
 import { libraryFile } from "../../library/files";
 import type { Units } from "../../library/records";
@@ -154,20 +154,22 @@ export function Summary({ finished, keeping, waiting, effort, units, onDone, onN
   return (
     <View style={styles.page}>
       <ScrollView contentContainerStyle={styles.scroll} bounces={false} scrollEventThrottle={STRIP_THROTTLE} onScroll={clockStrip.onScroll}>
-        <PictureTop
-          picture="exhero"
-          tall={0.7}
-          eyebrow="Workout complete"
-          title={finished.name.trim() === "" ? "Workout" : finished.name.trim()}
-          above={
-            <View style={styles.aboveRow}>
-              <View style={styles.tick}>
-                <Icon name="check" size={24} colour="onOrange" />
+        <StripPicture strip={clockStrip}>
+          <PictureTop
+            picture="exhero"
+            tall={0.7}
+            eyebrow="Workout complete"
+            title={finished.name.trim() === "" ? "Workout" : finished.name.trim()}
+            above={
+              <View style={styles.aboveRow}>
+                <View style={styles.tick}>
+                  <Icon name="check" size={24} colour="onOrange" />
+                </View>
+                {saved ? <SharePill say={`Share ${finished.name.trim() === "" ? "Workout" : finished.name.trim()}`} onPress={() => { setSharing(true); }} /> : null}
               </View>
-              {saved ? <SharePill say={`Share ${finished.name.trim() === "" ? "Workout" : finished.name.trim()}`} onPress={() => { setSharing(true); }} /> : null}
-            </View>
-          }
-        />
+            }
+          />
+        </StripPicture>
         <View style={styles.body}>
           <Wall>
             <Tile label="Time" text={clock(finished.activeMs)} colour="ledAmber" />
