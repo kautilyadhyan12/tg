@@ -17,7 +17,9 @@
 # ci.yml's run red, which would make "what changed" judge from an older green run.
 #
 # The repository is public, so every line this prints is public: it uses no secret, its token can only read, and a pull
-# request from a fork runs it with nothing more (apps/mobile/test/iphoneCheck.test.ts holds all three).
+# request from a fork runs it with nothing more (apps/mobile/test/iphoneCheck.test.ts holds all three). The token is
+# named in two steps alone, which find and fetch an app another run of this repository built from the same files; the
+# actions that take it without being handed it (checkout, setup-node) get it as before.
 name: iPhone
 
 on:
@@ -63,6 +65,7 @@ on:
         default: ""
 
 permissions:
+  actions: read # the app another run built from the same files is found and fetched
   contents: read
 
 concurrency:
@@ -155,26 +158,69 @@ jobs:
           echo "list=$list" >> "$GITHUB_OUTPUT"
           jq -r '.[].shape' <<< "$list"
 
-      # Everything the app is built from, the build's own recipe and the Mac's image included: the same key, the same app.
+      # Everything the app is built from, the build's own recipe, this file and the Mac's image included: the same key,
+      # the same app. The movement's exercises, movements and voice lines are data the app holds, and each package's
+      # package.json says which of its files a name leads to (iphoneCheck.test.ts reads the app's imports and is red when
+      # one leads to a folder this list does not hold).
       - name: the app already built, if nothing it is built from changed
         id: built
         uses: actions/cache/restore@v4
         with:
           path: built-app
-          key: iphone-app-${{ steps.machine.outputs.image }}-${{ hashFiles('apps/mobile/src/**', 'apps/mobile/modules/**', 'apps/mobile/plugins/**', 'apps/mobile/assets/**', 'apps/mobile/app.config.ts', 'apps/mobile/copies.json', 'apps/mobile/index.ts', 'apps/mobile/metro.config.js', 'apps/mobile/package.json', 'apps/mobile/scripts/iphone-build.sh', 'packages/shared/src/**', 'packages/movement/src/**', 'packages/engine/src/**', 'packages/engine/definitions/**', 'patches/**', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
+          key: iphone-app-${{ steps.machine.outputs.image }}-${{ hashFiles('apps/mobile/src/**', 'apps/mobile/modules/**', 'apps/mobile/plugins/**', 'apps/mobile/assets/**', 'apps/mobile/app.config.ts', 'apps/mobile/copies.json', 'apps/mobile/index.ts', 'apps/mobile/metro.config.js', 'apps/mobile/package.json', 'apps/mobile/scripts/iphone-build.sh', 'apps/mobile/tsconfig.json', 'packages/shared/src/**', 'packages/shared/library/**', 'packages/shared/package.json', 'packages/movement/src/**', 'packages/movement/exercises/**', 'packages/movement/movements/**', 'packages/movement/voice/**', 'packages/movement/package.json', 'packages/engine/src/**', 'packages/engine/definitions/**', 'packages/engine/package.json', '.github/workflows/iphone.yml', 'patches/**', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
+
+      - name: the app is here
+        if: steps.built.outputs.cache-hit == 'true'
+        run: echo "HAVE_APP=true" >> "$GITHUB_ENV"
+
+      # GitHub keeps a pull request's built app where a walk asked for on its branch cannot read it, so that walk built
+      # the same app again: 16 minutes of a Mac on 2026-12-13 (41d, the same key in both runs). The build is also kept
+      # as a download named by that key, and a run that has no app takes it from there, on whatever branch: so the key
+      # must hold every file the app is built from (above), for the same name to be the same app. Only a run of this
+      # repository's own counts, never a fork's; and whatever goes wrong here, the app is built as before.
+      - name: the app another run of ours built from the same files
+        id: lent
+        if: env.HAVE_APP != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          KEY: ${{ steps.built.outputs.cache-primary-key }}
+          OURS: '[.artifacts[] | select(.expired == false and .workflow_run.repository_id == .workflow_run.head_repository_id)][0].workflow_run.id // empty'
+        run: |
+          run=$(gh api -X GET "repos/$REPO/actions/artifacts" -f name="$KEY" -F per_page=20 --jq "$OURS") || run=""
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          if [ -n "$run" ]; then echo "Built by run $run."; else echo "No run has kept this app: it is built here."; fi
+      - uses: actions/download-artifact@v4
+        if: steps.lent.outputs.run != ''
+        continue-on-error: true
+        with:
+          name: ${{ steps.built.outputs.cache-primary-key }}
+          run-id: ${{ steps.lent.outputs.run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/lent
+      - name: the lent app, unpacked
+        if: steps.lent.outputs.run != ''
+        run: |
+          mkdir -p "$BUILT"
+          if ditto -x -k "$RUNNER_TEMP/lent/built-app.zip" "$BUILT" && ls -d "$BUILT"/*.app > /dev/null 2>&1; then
+            echo "HAVE_APP=true" >> "$GITHUB_ENV"
+          else
+            echo "The lent app could not be unpacked: it is built here."
+            rm -rf "$BUILT"
+          fi
 
       - uses: pnpm/action-setup@v4
-        if: env.CHECKS == 'true' || steps.built.outputs.cache-hit != 'true'
+        if: env.CHECKS == 'true' || env.HAVE_APP != 'true'
       - uses: actions/setup-node@v4
-        if: env.CHECKS == 'true' || steps.built.outputs.cache-hit != 'true'
+        if: env.CHECKS == 'true' || env.HAVE_APP != 'true'
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-        if: env.CHECKS == 'true' || steps.built.outputs.cache-hit != 'true'
+        if: env.CHECKS == 'true' || env.HAVE_APP != 'true'
 
       - name: CocoaPods' downloads, kept between runs
-        if: steps.built.outputs.cache-hit != 'true'
+        if: env.HAVE_APP != 'true'
         uses: actions/cache@v4
         with:
           path: ~/Library/Caches/CocoaPods
@@ -182,8 +228,25 @@ jobs:
           restore-keys: pods-${{ runner.os }}-
 
       - name: build for the simulator
-        if: steps.built.outputs.cache-hit != 'true'
+        id: build
+        if: env.HAVE_APP != 'true'
         run: bash apps/mobile/scripts/iphone-build.sh
+
+      # Zipped by the Mac's own tool, which keeps what makes a file a program; three days, a pull request's usual life
+      # between its check and its walk.
+      - name: lend the app built here to a run that has none
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        run: ditto -c -k --keepParent "$(ls -d "$BUILT"/*.app | head -1)" "$RUNNER_TEMP/built-app.zip"
+      - uses: actions/upload-artifact@v4
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        with:
+          name: ${{ steps.built.outputs.cache-primary-key }}
+          path: ${{ runner.temp }}/built-app.zip
+          retention-days: 3
+          compression-level: 0
+          overwrite: true
 
       - name: keep the built app for the next run
         if: steps.built.outputs.cache-hit != 'true'
@@ -194,7 +257,7 @@ jobs:
 
       - name: the app
         run: |
-          if [ "${{ steps.built.outputs.cache-hit }}" = "true" ]; then echo "Built by an earlier run from the same files."; fi
+          if [ "$HAVE_APP" = "true" ]; then echo "Built by an earlier run from the same files."; fi
           app=$(ls -d "$BUILT"/*.app | head -1)
           echo "APP=$app" >> "$GITHUB_ENV"
           echo "BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")" >> "$GITHUB_ENV"
