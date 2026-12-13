@@ -373,7 +373,7 @@ private final class Strap: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
 
   func centralManager(_ central: CBCentralManager, didDisconnectPeripheral monitor: CBPeripheral, error: Error?) {
     guard monitor === held else { return }
-    after(monitor, rules.disconnected())
+    after(monitor, rules.disconnected(at: uptime()))
   }
 
   func peripheral(_ monitor: CBPeripheral, didDiscoverServices error: Error?) {

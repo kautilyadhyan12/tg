@@ -40,6 +40,9 @@ describe("an iPhone calls a strap again as Android does", () => {
   it("the time the iPhone's own pairing box may be open is longer than a quiet strap's, never the whole run", () => {
     expect(swiftNumber("askingMostSeconds")).toBeGreaterThan(swiftNumber("quietSeconds"));
     expect(swiftNumber("askingMostSeconds")).toBeLessThanOrEqual(60);
+    // A drop this long after asking is the person's answer to the box; sooner, a strap gone out of reach (the re-check's L5).
+    expect(swiftNumber("askingBoxSeconds")).toBeGreaterThan(0);
+    expect(swiftNumber("askingBoxSeconds")).toBeLessThan(swiftNumber("quietSeconds"));
   });
 });
 
@@ -80,7 +83,7 @@ describe("what an iPhone hands over is what the app reads", () => {
 // handed to the rules, which decide, and which the Mac checks (round one, tests 2). Here, that each answer is handed over.
 describe("each of Core Bluetooth's answers is decided by the rules", () => {
   it("a drop and a failed connection go to the rules, and what they decide is done", () => {
-    expect(module).toContain("didDisconnectPeripheral monitor: CBPeripheral, error: Error?) {\n    guard monitor === held else { return }\n    after(monitor, rules.disconnected())");
+    expect(module).toContain("didDisconnectPeripheral monitor: CBPeripheral, error: Error?) {\n    guard monitor === held else { return }\n    after(monitor, rules.disconnected(at: uptime()))");
     expect(module).toContain("didFailToConnect monitor: CBPeripheral, error: Error?) {\n    guard monitor === held else { return }\n    after(monitor, rules.failedToConnect())");
     expect(module).toContain("    if decided == .notOurs { return }\n");
     expect(module).toContain("    switch decided {\n    case .connectAgain:\n      connect(monitor)\n    case .tryLater:");

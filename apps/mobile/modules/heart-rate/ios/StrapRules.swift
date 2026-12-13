@@ -30,6 +30,10 @@ struct StrapRules {
   /// While the heart rate is being asked for, the iPhone may be showing its own pairing box (a watch asks to be paired
   /// when it is first asked): never cut off while the person reads it, but never left waiting longer than this either.
   static let askingMostSeconds = 60.0
+  /// Asking for the heart rate is answered within a connection's few round trips, well inside this; a drop after asking
+  /// this long is the person's answer to the iPhone's own pairing box (Cancel, or let go), and a drop sooner a strap that
+  /// went out of reach (the re-check's L5: never refused for the rest of the run).
+  static let askingBoxSeconds = 1.0
   /// Given up on: called again this often while it is watched.
   static let tryAgainSeconds = 60.0
   /// Connections with no heart rate before it is given up on for now.
@@ -120,11 +124,14 @@ struct StrapRules {
   }
 
   /// The connection dropped (out of reach, switched off, let go by the quiet check). Dropped while the heart rate was still
-  /// being asked for, the iPhone's own pairing box was open or let go: its pairing refused, so the box is not raised again
-  /// and again (Android's 37v H2 and N1). A drop with no connection is the late answer to one already let go.
-  mutating func disconnected() -> AfterDrop {
+  /// being asked for, at least `askingBoxSeconds` after asking began, the iPhone's own pairing box was open or let go: its
+  /// pairing refused, so the box is not raised again and again (Android's 37v H2 and N1). Dropped sooner, a miss. A drop
+  /// with no connection is the late answer to one already let go.
+  mutating func disconnected(at now: Double) -> AfterDrop {
     guard connected else { return .notOurs }
-    if askingSince != nil { pairingRefused = true }
+    if let askingSince {
+      if now - askingSince >= StrapRules.askingBoxSeconds { pairingRefused = true } else { noHeart += 1 }
+    }
     return next()
   }
 
