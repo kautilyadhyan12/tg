@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { BodyPointsHeader, MovementFrame, SeenPerson } from "@app/shared";
+import type { BodyPointsHeader, MovementFrame, SeenPerson } from "@app/shared/movement";
 import { checkLabel, framesToLook, labelFor, peopleCounts, readMeasurement, safeLabel } from "../scripts/measurePoints.js";
 import { KD_VIDEOS, MARKER, assertFolderStaysOutOfGit, inFinalFolder, prepareOutFolder } from "../scripts/outFolder.js";
 

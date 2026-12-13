@@ -4,73 +4,64 @@ import { configDefaults, defineConfig } from "vitest/config";
  *  (measured 2026-11-19). It runs on its own (`test:proof`, vitest.proof.config.ts), after every package's other tests
  *  on GitHub, on machines of its own (PROOF_PARTS), never beside timed tests. */
 export const PROOF_FILES = [
+  "test/replaysOnSquat.test.ts",
+  "test/replaysOnSquatKin.test.ts",
+  "test/replaysOnPresses.test.ts",
+  "test/replaysOnHinges.test.ts",
+  "test/replaysOnArms.test.ts",
+  "test/replaysOnEveryday.test.ts",
+  "test/replaysOnRest.test.ts",
+  "test/replayTables.test.ts",
   "test/movementReplays.test.ts",
-  "test/movementReplaysOthers1.test.ts",
-  "test/movementReplaysOthers2.test.ts",
   "test/movementHops.test.ts",
   "test/movementHopsHidden.test.ts",
   "test/movementWalkBack.test.ts",
   "test/movementFloorView.test.ts",
   "test/movementFormProof.test.ts",
-  "test/movementKindsReplaysSquatJump.test.ts",
-  "test/movementKindsReplaysSquatJack.test.ts",
-  "test/movementKindsReplaysLunge.test.ts",
-  "test/movementKindsReplaysStepUp.test.ts",
-  "test/lungesStepUpProof.test.ts",
-  "test/movementKindsReplaysDeadlift.test.ts",
-  "test/deadliftsProof.test.ts",
-  "test/movementKindsReplaysGoodMorning.test.ts",
-  "test/movementKindsReplaysHipExtension.test.ts",
-  "test/goodMorningsProof.test.ts",
-  "test/weightPlatesProof.test.ts",
-  "test/movementKindsReplaysFrontRaise.test.ts",
-  "test/movementKindsReplaysOverheadPress.test.ts",
-  "test/plateArmsProof.test.ts",
-  "test/overheadPressesProof.test.ts",
+  "test/movementKindsReplaysWholes.test.ts",
+  "test/movementHoldReplays.test.ts",
+  "test/weightedSquatsProof.test.ts",
   "test/smithMachineProof.test.ts",
   "test/smithSplitSquatProof.test.ts",
+  "test/weightPlatesProof.test.ts",
   "test/calfRaiseProof.test.ts",
-  "test/weightedSquatsProof.test.ts",
-  "test/movementKindsReplaysCalfRaise.test.ts",
-  "test/movementKindsReplaysWholes.test.ts",
-  "test/movementFloorWorkReplaysSitUp.test.ts",
-  "test/movementFloorWorkReplaysHipThrust.test.ts",
+  "test/lungesStepUpProof.test.ts",
   "test/hipThrustsSitUpProof.test.ts",
-  "test/movementHoldReplays.test.ts",
+  "test/deadliftsProof.test.ts",
+  "test/goodMorningsProof.test.ts",
+  "test/curlsProof.test.ts",
+  "test/tricepsExtensionsProof.test.ts",
+  "test/benchPressesProof.test.ts",
+  "test/plateArmsProof.test.ts",
+  "test/overheadPressesProof.test.ts",
+  "test/pushPressesProof.test.ts",
+  "test/thrustersProof.test.ts",
   "test/onePersonProof.test.ts",
   "test/movementCamera.test.ts",
   "test/phoneMovedProof.test.ts",
 ];
 
-/** GitHub runs the proof on fourteen machines at once (.github/workflows/ci.yml, PROOF_PART): the squat jump's (beside the squats with a weight's references, 54k-i), the squat
- *  jack's (54b), the calf raise's (54h, its own machine since 54k-iv), the lunge's, the step-up's (54k-iii), the deadlift's (54l), the good morning's and the hip extension's (54l-ii, a machine each), the front raise's and the overhead press's (54d) tables each alone (the press's beside the Smith machine's references, 54f and 54g), the sit-up's and the hip thrust's side by side, with their exercises' references ("floor-work", 52c-ii and 54k-iv), the lock's numbers
- *  set from every counted set and its replays, the proof's run against the camera's own, and every set under a still
- *  phone's real readings ("person", 52d-i and 53c; about 4, 3.5 and 1.5 minutes on the laptop, "rest" already 18 on GitHub, where a part past 25 is red), and "rest", every other proof file. "rest" is whatever the named parts leave, and a part named here has
+/** GitHub runs the proof on eleven machines at once (.github/workflows/ci.yml, PROOF_PART), where a part past 25 minutes is
+ *  red. Since 54x the replay tables are worked out video by video, each replayed video read once and every movement counted
+ *  on that reading (test/helpers/replayProofs.ts): seven files, each one group of videos, on three machines. Until then
+ *  every movement had a table of its own, each reading every video again, on a machine of its own: 20 of the proof's 26
+ *  machines and 226 of its 280 machine minutes a run (2026-12-12). A new movement's videos join the "rest" group by themselves;
+ *  its references join one of the "references" parts. "rest" is whatever the named parts leave, and a part named here has
  *  to be in ci.yml's matrix, or the proof refuses to start (vitest.proof.config.ts). */
 export const PROOF_PARTS: Record<string, string[]> = {
-  "squat-jump": ["test/movementKindsReplaysSquatJump.test.ts", "test/weightedSquatsProof.test.ts"],
-  "squat-jack": ["test/movementKindsReplaysSquatJack.test.ts"],
-  // 54k-iv: the calf raise's replays and references, a machine of their own: beside the squat jack's replays that machine took
-  // 23.4 minutes on master and once ran past its 25 (the calf raise's two files 3.6 and 11.8 minutes on GitHub).
-  "calf-raise": ["test/movementKindsReplaysCalfRaise.test.ts", "test/calfRaiseProof.test.ts"],
-  lunge: ["test/movementKindsReplaysLunge.test.ts", "test/weightPlatesProof.test.ts"],
-  // 54k-iv: the hip thrusts' and the decline sit-up's references beside their movements' replays (this machine 10.4 minutes on
-  // GitHub before them).
-  "floor-work": ["test/movementFloorWorkReplaysSitUp.test.ts", "test/movementFloorWorkReplaysHipThrust.test.ts", "test/hipThrustsSitUpProof.test.ts"],
-  // 54k-iii: the step-up's replays and the lunges' and step-up's references, a machine of their own: beside the sit-up's and the
-  // hip thrust's they took that machine past its 25 minutes (10.2 and 5.1 minutes on GitHub, where nothing read is kept).
-  "step-up": ["test/movementKindsReplaysStepUp.test.ts", "test/lungesStepUpProof.test.ts"],
-  // 54l: the deadlift's replays and its seven exercises' references, a machine of their own, as each new movement since 54h.
-  deadlift: ["test/movementKindsReplaysDeadlift.test.ts", "test/deadliftsProof.test.ts"],
-  // 54l-ii: the good morning's replays and the two exercises' references, and the hip extension's replays, a machine each: the
-  // three on one machine took 23.6 minutes on GitHub, too near its 25.
-  "good-morning": ["test/movementKindsReplaysGoodMorning.test.ts", "test/goodMorningsProof.test.ts"],
-  "hip-extension": ["test/movementKindsReplaysHipExtension.test.ts"],
-  "front-raise": ["test/movementKindsReplaysFrontRaise.test.ts", "test/plateArmsProof.test.ts", "test/overheadPressesProof.test.ts"],
-  "overhead-press": ["test/movementKindsReplaysOverheadPress.test.ts", "test/smithMachineProof.test.ts", "test/smithSplitSquatProof.test.ts"],
-  person: ["test/onePersonProof.test.ts", "test/movementCamera.test.ts", "test/phoneMovedProof.test.ts"],
-  // 54k-ii: "rest" ran past its 25 minutes once 22 more videos joined every table (18 to 19 minutes before, then 25), so the
-  // holds' replays and the floor view, its two longest files (5.2 and 4.2 minutes), run on a machine of their own.
+  "replays-squat": ["test/replaysOnSquat.test.ts", "test/replaysOnEveryday.test.ts"],
+  "replays-presses": ["test/replaysOnSquatKin.test.ts", "test/replaysOnPresses.test.ts"],
+  "replays-rest": ["test/replaysOnHinges.test.ts", "test/replaysOnArms.test.ts", "test/replaysOnRest.test.ts", "test/replayTables.test.ts"],
+  // Each exercise's references (its camera file on its own videos), by the kind of movement.
+  "references-squats": ["test/weightedSquatsProof.test.ts", "test/smithMachineProof.test.ts", "test/smithSplitSquatProof.test.ts", "test/weightPlatesProof.test.ts"],
+  "references-legs": ["test/calfRaiseProof.test.ts", "test/lungesStepUpProof.test.ts", "test/hipThrustsSitUpProof.test.ts", "test/deadliftsProof.test.ts", "test/goodMorningsProof.test.ts"],
+  "references-arms": ["test/curlsProof.test.ts", "test/tricepsExtensionsProof.test.ts", "test/plateArmsProof.test.ts"],
+  "references-presses": ["test/overheadPressesProof.test.ts", "test/benchPressesProof.test.ts", "test/pushPressesProof.test.ts", "test/thrustersProof.test.ts"],
+  // The lock's numbers set from every counted set and its replays ("person", 52d-i), and the proof's run against the camera's
+  // own with every set under a still phone's real readings ("camera", 53c), a machine each.
+  person: ["test/onePersonProof.test.ts"],
+  camera: ["test/movementCamera.test.ts", "test/phoneMovedProof.test.ts"],
+  // The holds' replays and the floor view, the two longest files "rest" held.
   "holds-floor": ["test/movementHoldReplays.test.ts", "test/movementFloorView.test.ts"],
 };
 

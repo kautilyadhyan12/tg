@@ -24,7 +24,7 @@ import {
   movementFrameSchema,
   type BodyPointsHeader,
   type MovementFrame,
-} from "@app/shared";
+} from "@app/shared/movement";
 
 export const FORMAT = 1;
 const MAGIC = [0x42, 0x4f, 0x44, 0x59, 0x50, 0x54, 0x53]; // "BODYPTS"

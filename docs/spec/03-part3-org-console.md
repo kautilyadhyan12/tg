@@ -5625,9 +5625,8 @@ two, Membership ending, Payment overdue) are 20b-ii, below, and the class remind
   sends Welcome, Birthday, Visit milestone and We miss you by itself. Those are not listed
   here.", with a button, **Automatic messages**, that opens this box, or "The owner can
   switch them on or off." for staff who cannot open it.
-- **The words** (`automaticMessage`, `packages/shared/src/gymMessages.ts`): "Happy birthday,
-  Maya! From everyone at {gym}." · "You've reached 50 visits at {gym}, Maya. Well done." ·
-  "We haven't seen you at {gym} for a while, Maya. We hope to see you soon."
+- **The words** (`automaticMessage`, `packages/shared/src/gymMessages.ts`): every automatic message reads as 16.10's
+  table words it (since 28a, 2026-12-12).
 - **A visit**, for a milestone, is a day the desk or staff checked the person in (the
   leaderboard's own methods): two check-ins in one day are one. A milestone is the newest
   ticked number reached by a visit of the last 7 days (`GYM_MESSAGE_MILESTONE_DAYS`) and
@@ -5720,18 +5719,9 @@ in this order: Welcome · Trial check-in · Trial ending · Membership ending ·
   down (a month with 30 days picked is told 15 days before; a week's pass with 7 picked,
   3 days before), and a pass of one or two days never. So no ending is said on the day a
   membership began.
-- **The words** (`automaticMessage`; made friendlier at Kd's click-through, RULINGS
-  2026-10-11): "Hi Maya, how's your trial at {gym} going? If you need anything, just let
-  us know." · "Hi Maya, your trial at {gym} ends on 14 October. If you'd like to keep
-  coming, we'd be happy to help you choose a membership." (softened at 20b-iii's click-through: the first words read as an order) · "Hi Maya, your membership at {gym} ends on 14 October.
-  We'd love to keep you with us. Just let us know if you'd like to renew." · "Hi Maya,
-  your payment to {gym} is overdue. Please get in touch so we can sort it out." Without
-  a first name each starts at "Your" or "How's". A class pack reads "your class pack at
-  {gym} can be used until 14 October. Just let us know if you'd like another one." (it
-  may run out of classes sooner), and a repeating membership staff set to stop reads only
-  "your membership at {gym} ends on 14 October." (somebody who asked to stop is not asked
-  to stay). A last day is written day then month, no year. The box shows **[its last
-  day]** where it goes.
+- **The words** (`automaticMessage`): 16.10's table, since 28a (2026-12-12). Somebody who asked to stop is told
+  the day and not asked to stay; a class pack says the last day it can be used (it may run out of classes sooner). A last
+  day is written day then month, no year. The box shows **[its last day]** where it goes.
 - **A gym that does not use this part** is told on the row, with a button to where it is
   set up (who can, for staff who cannot open it): no trial on the price list and nobody on
   one (the two trial rows; Memberships), an empty price list and nobody holding a
@@ -7171,7 +7161,10 @@ and act on them together, as the sign says.
 
 ### 16.10 Ready-made messages (ROADMAP Stage 2 item 28; `rulings/2026-12-08-28-ready-made-messages.md`)
 
-*(ADDED 2026-12-08 as a plan. Nothing here is built yet: 28a, 28b and 28c build it, each in a fresh terminal.)*
+*(ADDED 2026-12-08 as a plan: 28a, then 28b and 28c together as one job (joined 2026-12-11,
+`rulings/2026-12-11-web-jobs-joined.md`), build it, each in a fresh terminal. 28a is built (2026-12-12): the automatic
+messages, the four come-back lines and the follow-up emails read as below; come-back lines 5 and 6 wait for 28d, since a
+phone on an older build shows nothing for a preset it does not know (`inboxPinnedNote` draws no note for it).)*
 
 Kd asked how AI could save a business time. Most of what was offered was already built (At risk, the
 automatic messages, the lead follow-up emails, the weekly summary, the import), and what was left was the one
@@ -7252,7 +7245,8 @@ opens "Hi {name}," opens with the next word, capital first, for somebody with no
 | Milestone | Congratulations, {name}! You've now made {visits} visits to {gym}. Well done. |
 
 A personal training reminder with no trainer's name leaves out "with {trainer}". Payment overdue for more than
-one payment reads "the payments to {gym} for {names} are overdue". Somebody who asked to stop is told the day
+one payment reads "the payments to {gym} for {names} are overdue"; where three long names would pass the 500 characters
+a message may have, it names two, or one, and "N more" (28a: 520 at the app's longest, measured). Somebody who asked to stop is told the day
 and never asked to stay. Milestone with no name opens "Congratulations!".
 
 | The come-back line (16.4), 60 characters at most | |
@@ -7317,6 +7311,10 @@ membership, the pass) is read against the phone's own words, and the phone's wor
 
 *(ADDED 2026-12-08 as a plan. Nothing here is built yet. Each of Q1 to Q8 is built in a fresh terminal, and its
 own plan settles what this section leaves open.)*
+
+*(Since 2026-12-11, `rulings/2026-12-11-web-jobs-joined.md`: fewer jobs, the same things built. Q5 is built in Q4's
+job, M11 in Q7's as its first step, Q12 in Q11's, and the ten styles (Q13) in four jobs. Each part below is still
+built whole, with its own worst thing as a first test.)*
 
 **Kd's idea.** Each business gets an attractive card with a QR code, to print and put up and to post on social
 media. Scanning it opens a page of ours that describes the business (what it offers, its memberships, its
@@ -7466,7 +7464,7 @@ app, Join offers **Pay online**.
 - **Cash App Pay** is switched on for a business in the United States: the payment reads "Paid with Cash App",
   and its refund is proved in Square's test area first. **Bank transfer stays off** (M11). Afterpay stays off.
 - *The worst thing:* money taken and no membership, or a membership given and no money. Risky, with the two
-  extra passes (CLAUDE.md §6) over Q1 and Q7 together before any real person pays. It waits for M11.
+  extra passes (CLAUDE.md §6) over Q1 and Q7 together before any real person pays. M11 is built in this job, first (joined 2026-12-11).
 
 **Q8, UPI in India.** Pay online through Razorpay's page for an Indian business, once 18f is built. Risky.
 
@@ -7524,11 +7522,34 @@ menu bar gains a link to it.
 - **Q10, photos in groups and sections of its own.** Up to 30 photos in groups (Our gym, Facilities, Classes, Our
   people), a photo beside About us, and up to 6 sections of the business's own ("Kids classes"), each a title, words
   and a photo. Risky (uploads).
+  *As built, Q10 (2026-12-11; the photos in each part went into Q3):* up to 6 sections of the business's own, each a
+  title of up to 40 characters (its heading and its name in the menu), words of up to 1,000 that keep their lines, and
+  up to 3 photos, drawn at their own shape. Asked after the FAQ ("Sections of your own", question 10 of 12, skippable;
+  the ideas for its kind are titles it presses, none for a clinic) and added on the whole website with Add a section.
+  Each is a part like the others, moved, hidden and shown again the same way; one with no title holds Save, the bar
+  naming it. Remove *its title* asks first, and on Save its words, photos and their files go: a Save names the sections
+  it removes and those it adds, and one changed in another window since (added there and not sent, or removed there and
+  sent again) refuses the Save, "Your sections were changed somewhere else, and now show those changes. Check them and
+  press Save again.": the builder lays this window's changes on the page as it now is, so Save pressed again does only
+  what this window did. Its photos stay in it (none is made the big photo). Visitors see only the sections the parts name; the menu names the parts only where
+  their names fit on one line, worked out from the names' length, so a long title leaves the names out.
 - **Q11, coaches.** A photo, a name, a role and a few lines each, linked to one of the business's staff or typed
   for a coach with no account, shown only once a tick says the coach agreed to be on the page. Risky (a real
   person's photo).
 - **Q12, classes and this week's timetable**, read from Classes; a coach's name shows only for a coach Q11 put on
   the page. Ordinary.
+  *As built, Q11 with Q12 (2026-12-11):* two questions, "Your classes" after the special offer and the coaches (the kind's
+  word: "Your trainers", "Your team") after the facilities, 14 in all; both are parts moved, hidden and shown like the
+  others. Up to 12 coaches (`gym_page_coaches`, migration 0276), each picked from the staff or typed, a name of up to 60,
+  a role of up to 40, words of up to 300 and one photo (`coach:<id>`), shown only while ticked as agreed, the part
+  shown and, for one linked to the staff, still on it with an active account and ticked since they last joined it (one who
+  leaves and is taken on again is ticked again); a Save names the coaches it removes and adds and each coach's version as
+  loaded, and another window's change is refused in words as sections' are, never written over. A coach's photo stays
+  with its coach. The timetable is the next 7 days from the business's
+  own today, read live: no class already over, none of an archived kind, at most 100 a day (a fuller day says so), the
+  descriptions of the kinds listed, Cancelled and Online said and no video link sent; a coach is named only where shown.
+  A website saved before keeps Classes hidden and gets an empty Coaches above its FAQ. The menu bar names as many parts
+  as fit (`menuPlan`), where it named all or none; the foot links every part.
 
 **M11 (item 27), bank transfer switched off on Square's payment page** (Kd, 2026-12-08: *"ok bank transfer off"*).
 - *What was found, planning Q7.* The payment page the app makes says no to Cash App Pay and Afterpay and says

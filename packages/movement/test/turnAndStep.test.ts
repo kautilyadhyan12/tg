@@ -5,7 +5,7 @@
 // followed. Every other body counts nothing and is told nothing. Then a member who steps aside is counted there, and a
 // member who turns to face another way is counted on: his own floor videos, played whole with the camera left on.
 import { describe, expect, it } from "vitest";
-import type { Down, Movement, MovementFrame, SeenPerson } from "@app/shared";
+import type { Down, Movement, MovementFrame, SeenPerson } from "@app/shared/movement";
 import { CameraSet, MATCH_LIMITS, PERSON_LIMITS, type RepResult } from "../src/index.js";
 import { facingMiddle, lineFacing, turnBetween } from "../src/body/facing.js";
 import type { Video } from "../scripts/bodyCheck.js";

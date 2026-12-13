@@ -25,7 +25,7 @@
 // and every wait is a time, never a number of frames. Which person this is, is decided before
 // (job 52d): this check follows whatever person it is given, and starts again with a person
 // gone for longer than it remembers bones, or a clock that went back.
-import type { Down, SeenPerson } from "@app/shared";
+import type { Down, SeenPerson } from "@app/shared/movement";
 import { Memory } from "./memory.js";
 import { BONES, LIMB_PAIRS, PARENT, POINTS, TRUNK, TRUNK_SIDES } from "./points.js";
 import { bodySize } from "./size.js";

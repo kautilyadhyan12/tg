@@ -6,7 +6,8 @@
 #
 # On the host, beside these files and never in git: `api.env` (the api's settings; its
 # DATABASE_URL names `postgres` and REDIS_URL `redis`), `db.env` (POSTGRES_USER, POSTGRES_PASSWORD,
-# POSTGRES_DB), `.env` (API_DOMAIN, WEB_DOMAIN, ACME_EMAIL) and `web/` (the built console).
+# POSTGRES_DB), `.env` (API_DOMAIN, WEB_DOMAIN, PAGES_DOMAIN, ACME_EMAIL) and `web/` (the built console and the business
+# websites' page).
 #
 # Only Caddy has a door to the internet. Postgres listens on the machine's own loopback alone, for
 # migrations through an SSH tunnel; Redis on none.
@@ -39,9 +40,21 @@ services:
       - ./web:/srv/web:ro
     environment:
       WEB_DOMAIN: ${WEB_DOMAIN:?set WEB_DOMAIN in infra/.env}
+      # The business websites' own address (Q6): kwazo.fyi.
+      PAGES_DOMAIN: ${PAGES_DOMAIN:?set PAGES_DOMAIN in infra/.env}
 
   api:
     <<: *data
+    # The api writes a business website's head into the built page (Q6), read from the same folder Caddy serves, read-only.
+    volumes:
+      - /srv/kwazo/photos:/data/photos
+      - /srv/kwazo/heights:/data/heights
+      - ./web:/srv/web:ro
+    environment:
+      NODE_ENV: production
+      LIVE_LINES: apart
+      PAGES_ORIGIN: https://${PAGES_DOMAIN:?set PAGES_DOMAIN in infra/.env}
+      WEBSITE_PAGE_FILE: /srv/web/gym.html
 
   live:
     <<: *logs

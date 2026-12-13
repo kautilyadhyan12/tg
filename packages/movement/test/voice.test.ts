@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { clipName, voiceHeardSchema } from "@app/shared";
+import { clipName, voiceHeardSchema } from "@app/shared/movement";
 import { CLIPS, HEARD_FILE, PAUSE, readFiles, readVoice, ruleWords, scriptParts, scriptText, voiceGaps, wordingsOf } from "../scripts/voiceLines.js";
 import { heardOf, LEAST_GAP, loudnessOf, saysIt, silencesOf, silentClip, spansOf, wordsOf } from "../scripts/voiceCut.js";
 import { CLIPS_MODULE, clipsModule } from "../scripts/voiceClips.js";
@@ -120,39 +120,60 @@ describe("the lines file and the movement files agree", () => {
     expect(voiceGaps(VOICE, ruleWords(readFiles()))).toEqual([]);
   });
 
-  it("the sentences the files give, today: each exercise's how-to among them (54a; the squat jack's, 54b; the weight plates', 54c and 54d; the Smith machine's, 54f and 54g; the calf raises', 54h; the squats with a weight's, 54k-i; the overhead presses', 54k-ii; the lunges' and the step-up's, 54k-iii; the hip thrusts' and the decline sit-up's, 54k-iv; the deadlifts', 54l; the good morning's and the hip extension's, with its one correction, 54l-ii)", () => {
+  it("the sentences the files give, today: each exercise's how-to among them (54a; the squat jack's, 54b; the weight plates', 54c and 54d; the Smith machine's, 54f and 54g; the calf raises', 54h; the squats with a weight's, 54k-i; the overhead presses', 54k-ii; the lunges' and the step-up's, 54k-iii; the hip thrusts' and the decline sit-up's, 54k-iv; the deadlifts', 54l; the good morning's and the hip extension's, with its one correction, 54l-ii; the curls', 54m-i, with their elbows correction, 54m-i-b; the triceps extensions', 54m-ii; the bench presses', 54n-i; the push presses' and the jerks', 54s-i; the thrusters' and the Sots press's, 54s-ii)", () => {
     expect(ruleWords(readFiles())).toEqual([
+      "Ankles hooked under the pads. Lower the bar to your lower chest, then press it back up.",
+      "Ankles hooked under the pads. Lower the dumbbells beside your lower chest, then press them back up.",
+      "Armpits at the top of the pad. Curl the bar up, and lower it slowly without locking out.",
       "Balls of your feet on the step, heels hanging off. Rise as high as you can, then lower slowly.",
       "Bar across your upper back, feet shoulder-width. Push your hips back and keep your chest up.",
       "Bar across your upper back, knees soft. Push your hips back with a flat back, then stand tall.",
       "Bar across your upper back. Step forward and lower your hips straight down, chest up.",
       "Bar in the crooks of your elbows, hands together. Sit your hips down between your heels, chest up.",
       "Bar on the front of your shoulders, elbows high. Sit straight down, keeping your chest tall.",
+      "Bar on the front of your shoulders, elbows high. Squat to parallel, then drive up and press the bar overhead.",
       "Bar on the pins at knee height. Keep it against your thighs and stand tall.",
+      "Bar on your shoulders, elbows forward. Dip your knees a little, drive up and press the bar overhead.",
+      "Bar on your shoulders. Dip and drive, drop under the bar with straight arms, then stand tall.",
+      "Bar on your shoulders. Dip and drive, split your feet as you punch under, then step them together.",
       "Bar on your upper chest, grip just outside your shoulders. Press straight up and lock out overhead.",
       "Bar over the middle of your feet, back flat. Push the floor away and stand tall.",
+      "Bar over your shoulders, elbows pointing up. Lower it toward your forehead, then straighten your arms.",
+      "Bell at your shoulder, free arm out. Dip your knees a little, drive up and punch the bell overhead.",
       "Bell between your feet. Push your hips back with a flat back, then stand tall.",
       "Bells at your chest, elbows tucked in. Push your hips back and bend your knees together.",
       "Bells at your shoulders, elbows tucked in. Press straight up until your arms are locked out.",
+      "Bench at about thirty degrees. Lower the bar to your upper chest, then press it back over your shoulders.",
+      "Curl all the way up to count.",
       "Curl up until your torso is upright, then lower back down slowly.",
       "Dumbbell in your hip crease, upper back on the bench. Drive your hips up until your body is level.",
+      "Dumbbell overhead in both hands, upper arms by your ears. Lower it behind your head, then straighten your arms.",
       "Dumbbells at your shoulders, elbows slightly forward. Press straight up and lock out overhead.",
       "Dumbbells at your sides, legs straight. Rise onto your toes as high as you can, then lower slowly.",
       "Dumbbells at your sides. Step back and lower straight down, your front shin upright.",
+      "Elbows pinned to your sides. Curl the bar to your shoulders, then lower it slowly.",
       "Feet a little in front of the bar. Sit down and back, chest up.",
       "Feet shoulder-width apart. Push your hips back and keep your chest up.",
       "Front foot forward, back heel up. Lower your hips straight down, chest up.",
       "Go lower to count.",
+      "Hands about shoulder-width apart, elbows tucked. Lower the bar to your lower chest, then press it back up.",
       "Hands behind your head, elbows wide. Push your hips back, chest up.",
+      "Hands one and a half shoulder-widths apart. Lower the bar to your mid-chest, then press it back up.",
       "Hold a wall for balance if you need to. Rise onto your toes as high as you can, then lower slowly.",
+      "Hold the angled grips, elbows at your sides. Curl to your upper chest and lower it slowly.",
+      "Hold the bell at your chest with both hands. Squat down, then drive up and press it overhead.",
       "Hold the bell at your chest. Step forward and lower your hips straight down, chest up.",
+      "Hold the bell by the horns, elbows tucked. Lower until your upper arms touch the floor, then press up.",
       "Hold the bell close to your chest. Squat down with your elbows inside your knees.",
       "Hook your feet under the pads, knees bent. Curl up until your torso is upright, then lower slowly.",
       "Jump your feet out wide into a squat, then jump them back together.",
       "Keep your chest up.",
+      "Keep your elbows at your sides.",
       "Keep your knees in line with your toes.",
       "Keep your whole body in view.",
       "Knees soft, weights against your thighs. Push your hips back and keep them close to your legs.",
+      "Lie back on the bench, arms hanging straight. Keep your upper arms still and curl up.",
+      "Lie back, arms straight up, palms facing in. Lower the weights beside your head, then straighten your arms.",
       "Pad just below your hips, arms crossed. Bend at the hips, then rise until your body is straight.",
       "Pipe across the front of your shoulders, elbows up. Bend your knees and push your hips back together.",
       "Plant your whole foot on the box. Drive through your heel and stand tall on top.",
@@ -164,13 +185,19 @@ describe("the lines file and the movement files agree", () => {
       "Raise the plate to shoulder height.",
       "Rise higher onto your toes to count.",
       "Sink into a half squat, then jump straight up. Land softly with bent knees.",
+      "Sit in a deep squat, bar on your upper back. Keep your legs still and press the bar overhead.",
+      "Sit tall, elbows close to your body. Curl the weights up, then lower them slowly.",
       "Sit up higher to count.",
       "Stand all the way up on the box to count.",
       "Stand tall, knees soft. Push your hips back and slide the bar down your legs.",
       "Stop when your body is in a straight line.",
       "Straighten your arms overhead.",
       "Take a long step forward. Lower your hips straight down, chest up.",
+      "Take a wide grip, shoulder blades pinched. Lower the bar to your mid-chest, then press it back up.",
       "Take a wide stance, toes turned out. Keep your chest up as you sit down.",
+      "Thumb up, upper arm on the pad. Curl up and lower slowly, keeping the grip the same.",
+      "Upper arm flat on the pad. Curl the weight up, then lower it slowly without locking out.",
+      "Upper arms flat on the pad. Curl the bar up, and lower it slowly without resting the stack.",
       "Upper back on the bench, bar in your hip crease. Drive your hips up until your body is level.",
       "Upper back on the bench. Drive your hips up until your body is level.",
       "Wide grip, arms locked overhead. Sit down between your heels, keeping the bar over your feet.",
@@ -186,7 +213,7 @@ describe("the lines file and the movement files agree", () => {
 
   it("the script: every wording once, in parts of at most 12 as even as they can be, a pause written for Eleven v4 between two", () => {
     const parts = scriptParts(VOICE);
-    expect(parts.map((p) => p.length)).toEqual([12, 12, 12, 12, 12, 12, 12, 12, 7]);
+    expect(parts.map((p) => p.length)).toEqual([12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12]);
     expect(parts.flat().map((w) => w.words)).toEqual(wordingsOf(VOICE).map((w) => w.words));
     const text = scriptText(parts[0] ?? []);
     expect(text.split(PAUSE).length).toBe(12);

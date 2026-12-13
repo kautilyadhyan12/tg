@@ -347,7 +347,7 @@ export async function liveInvite(sql: Sql, code: string): Promise<repo.InviteRow
 
 /** What anybody with the link sees: the business, the first name of the member who sent it,
  *  the words of its gift to the friend (never its code), and its own page where it has one. */
-export async function publicInvite(deps: ReferralDeps & { robotCheckKey: string }, code: string): Promise<PublicInvite> {
+export async function publicInvite(deps: ReferralDeps & { robotCheckKey: string; pageAddress: (slug: string) => string }, code: string): Promise<PublicInvite> {
   const invite = await liveInvite(deps.sql, code);
   if (invite === null) throw inviteNotFound();
   const settings = await repo.settingsFor(deps.sql, invite.gymId);
@@ -363,6 +363,7 @@ export async function publicInvite(deps: ReferralDeps & { robotCheckKey: string 
     orgType: orgTypeSchema.parse(invite.orgType),
     friendGift: gift === null ? null : { words: gift.words },
     pageSlug: invite.pageShown ? invite.slug : null,
+    pageAddress: invite.pageShown ? deps.pageAddress(invite.slug) : null,
     robotCheckKey: deps.robotCheckKey,
   };
 }

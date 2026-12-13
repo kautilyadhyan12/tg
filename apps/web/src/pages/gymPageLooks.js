@@ -110,11 +110,28 @@ export function lookOf(page) {
   };
 }
 
-/** The page's parts in the business's order: the ones the list knows, each once; a page never given an order shows every
- *  part (Q3). */
+/** The page's parts in the business's order: the ones the list knows and the business's own sections the page has (Q10),
+ *  each once; a page never given an order shows every part (Q3). */
 export function pageParts(page) {
   const stored = Array.isArray(page?.parts) ? page.parts : GYM_PAGE_PARTS;
-  return stored.filter((part, i) => GYM_PAGE_PARTS.includes(part) && stored.indexOf(part) === i);
+  const sections = Array.isArray(page?.sections) ? page.sections : [];
+  const known = (part) => GYM_PAGE_PARTS.includes(part) || sections.some((one) => one.id === part);
+  return stored.filter((part, i) => known(part) && stored.indexOf(part) === i);
+}
+
+/** Where the menu bar names each of the page's parts beside the logo and Join, from how long the names are: as many as fit
+ *  in the page's order, after the names that are always there (`last`: Get in touch). Each name counts its letters and three
+ *  for the space around it; the bar has room for 74 from 1,000 px and 91 from 1,240 px (Q9-b's walk). Each part's mark:
+ *  `wide` (named from 1,000 px), `wider` (from 1,240 px) or null (not in the bar: the page scrolls to it, and the foot of the
+ *  page links it). Narrower than 1,000 px the bar is the logo and Join, as on a phone. A section's own title counts the
+ *  same way (Q10). Before Q11 the bar named all the parts or none; with Classes and the coaches a full page would have named
+ *  none. */
+export function menuPlan(names, last = []) {
+  let used = last.reduce((sum, name) => sum + name.length + 3, 0);
+  return names.map((name) => {
+    used += name.length + 3;
+    return used <= 74 ? 'wide' : used <= 91 ? 'wider' : null;
+  });
 }
 
 /** The page root's colours, as CSS variables. */

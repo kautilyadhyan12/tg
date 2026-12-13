@@ -20,7 +20,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { PHONE_TEST_DELEGATES, PHONE_TEST_MAX_THREADS, measurePointsRecordSchema, phoneProgressSchema, videoFramesSchema, type MovementFrame, type PhoneProgress, type PhoneTestDelegate, type VideoFrames } from "@app/shared";
+import { PHONE_TEST_DELEGATES, PHONE_TEST_MAX_THREADS, measurePointsRecordSchema, phoneProgressSchema, videoFramesSchema, type MovementFrame, type PhoneProgress, type PhoneTestDelegate, type VideoFrames } from "@app/shared/movement";
 import { decodeBodyPoints, type BodyPoints } from "./bodyPoints.js";
 import { KEPT_MODEL } from "./keptVideos.js";
 import { KD_VIDEOS, assertFolderStaysOutOfGit } from "./outFolder.js";

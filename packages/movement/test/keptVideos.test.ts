@@ -4,7 +4,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { MovementFrame } from "@app/shared";
+import type { MovementFrame } from "@app/shared/movement";
 import { encodeBodyPoints } from "../scripts/bodyPoints.js";
 import { PossibleBody } from "../src/index.js";
 import { readKept, videoOf, type KeptFile } from "../scripts/bodyCheck.js";

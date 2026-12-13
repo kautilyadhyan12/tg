@@ -3,7 +3,7 @@
 // The Windows rules split a path at "\" and "/" alike, on every machine.
 import { createHash } from "node:crypto";
 import { win32 } from "node:path";
-import { bodyPointsHeaderSchema, movementFrameSchema, type MovementFrame } from "@app/shared";
+import { bodyPointsHeaderSchema, movementFrameSchema, type MovementFrame } from "@app/shared/movement";
 import { BodyPointsError, HALF_STEP, KINDS, type BodyPoints, type Changes } from "./bodyPoints.js";
 
 export const TOOL_VERSION = 1;

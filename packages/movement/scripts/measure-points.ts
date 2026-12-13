@@ -16,7 +16,7 @@ import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { MAX_FPS, MAX_PEOPLE, MIN_FPS } from "@app/shared";
+import { MAX_FPS, MAX_PEOPLE, MIN_FPS } from "@app/shared/movement";
 import { beyondHalfStep, decodeBodyPoints, encodeBodyPoints, largestChanges } from "./bodyPoints.js";
 import { TOOL_VERSION, framesToLook, labelFor, readMeasurement, summaryLines } from "./measurePoints.js";
 import { KEPT_MODEL } from "./keptVideos.js";

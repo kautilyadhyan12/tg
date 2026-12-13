@@ -351,7 +351,7 @@ export class LiveSet {
   end(byHand = false): { readonly reps: number; readonly summary: EngineSetSummary | null; readonly say: Say | null } {
     if (this.ended === null) {
       const last = this.camera.finish();
-      if (this.record instanceof SetRecord && last.match !== null) this.record.add(last.match);
+      if (this.record instanceof SetRecord) for (const match of last.matches) this.record.add(match);
       if (this.record instanceof HoldRecord && last.hold !== null) this.record.add(last.hold);
       this.ended = { reps: last.match?.count ?? this.view.reps, summary: this.record?.summary() ?? null, say: this.coach.end(Math.max(0, this.lastT), byHand) };
     }

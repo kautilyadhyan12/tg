@@ -13,7 +13,7 @@
 // own clock is counted.
 import { existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import type { HoldMovement, MovementFile, MovementReady } from "@app/shared";
+import type { HoldMovement, MovementFile, MovementReady } from "@app/shared/movement";
 import { CameraSet, HoldMatcher, parseMovementFile, readPosition, type HoldResult } from "../src/index.js";
 import { lockAgrees, readKept, type KeptFile, type Video } from "./bodyCheck.js";
 import { runOf } from "./measureCheck.js";

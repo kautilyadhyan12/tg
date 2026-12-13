@@ -7,6 +7,61 @@ import { meteredWindowSchema } from "./entitlements.js";
 import { timeZoneNameSchema } from "./appMinutes.js";
 import { calendarDaySchema } from "./plan.js";
 import { FRESH_CODE_MINUTES } from "./auth.js";
+import { websiteReportReasonSchema } from "./websiteSafety.js";
+
+// ── BUSINESS WEBSITES (Q6; Kd, 2026-12-12, rulings/2026-12-12-q6-plan.md) ──
+//
+// Take this website down: a complaint about a business's website is acted on in a minute, before any server company's
+// deadline. Found by its address, pasted whole as a complaint quotes it, or by the business's name.
+
+/** The most businesses one search lists. */
+export const ADMIN_PAGES_LISTED = 20;
+/** `q` left out or empty: the websites changed most recently, so a complaint can be acted on without knowing the address. */
+export const adminPagesQuerySchema = z.object({ q: z.string().trim().max(200).optional() }).strict();
+export type AdminPagesQuery = z.infer<typeof adminPagesQuerySchema>;
+
+/** Live: visitors see it. Not live: the business has not published it, or the business is closed or has no plan. Taken down:
+ *  KWAZO took it offline, and only KWAZO puts it back. */
+export const adminPageStatusSchema = z.enum(["live", "not_live", "taken_down"]);
+export type AdminPageStatus = z.infer<typeof adminPageStatusSchema>;
+
+export const adminPageSchema = z
+  .object({
+    gymId: z.uuid(),
+    name: z.string(),
+    city: z.string().nullable(),
+    /** The website's own address. */
+    address: z.string(),
+    status: adminPageStatusSchema,
+    takenDownAt: z.string().nullable(),
+  })
+  .strict();
+export type AdminPage = z.infer<typeof adminPageSchema>;
+export const adminPagesResponseSchema = z.object({ pages: z.array(adminPageSchema).max(ADMIN_PAGES_LISTED), more: z.boolean() }).strict();
+export type AdminPagesResponse = z.infer<typeof adminPagesResponseSchema>;
+export const adminPageResponseSchema = z.object({ page: adminPageSchema }).strict();
+export type AdminPageResponse = z.infer<typeof adminPageResponseSchema>;
+/** Taken down: the website; whether this press took it down (`took`; false where it was down already, and nobody is emailed
+ *  again); its owners who can be emailed (an active account with a proved address), and how many of them the email reached. */
+export const adminTakeDownResponseSchema = z
+  .object({ page: adminPageSchema, took: z.boolean(), owners: z.number().int().nonnegative(), emailed: z.number().int().nonnegative() })
+  .strict();
+export type AdminTakeDownResponse = z.infer<typeof adminTakeDownResponseSchema>;
+
+/** Reports of business websites still to look at, the newest first (Q6). */
+export const ADMIN_REPORTS_LISTED = 50;
+export const adminReportSchema = z
+  .object({
+    id: z.uuid(),
+    page: adminPageSchema,
+    reason: websiteReportReasonSchema,
+    details: z.string(),
+    at: z.string(),
+  })
+  .strict();
+export type AdminReport = z.infer<typeof adminReportSchema>;
+export const adminReportsResponseSchema = z.object({ reports: z.array(adminReportSchema).max(ADMIN_REPORTS_LISTED), more: z.boolean() }).strict();
+export type AdminReportsResponse = z.infer<typeof adminReportsResponseSchema>;
 
 /** The most Kd can set a day, either feature: a guard against a typing slip, not a plan. */
 export const ADMIN_LIMIT_MAX = 100;

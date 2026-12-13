@@ -13,7 +13,7 @@
 // set from all the people but one and tried on that one, in turn.
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { exerciseCameraSchema, type CheckedMistake, type ExerciseCamera, type Movement } from "@app/shared";
+import { exerciseCameraSchema, type CheckedMistake, type ExerciseCamera, type Movement } from "@app/shared/movement";
 import { MEASURE_LIST, checkedOf, parseExercise, type RepResult } from "../src/index.js";
 import { median } from "./middle.js";
 import { EXERCISES, alsoOf, asReplayed, countedTimes, fit, proofVideos, repsOf, roomOfReading, runMovement, seedOf, withNumbers, type ProofVideo } from "./movementCheck.js";

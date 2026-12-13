@@ -174,6 +174,10 @@ describe("the worst thing: a link that would send a visitor somewhere else is ne
     ["website", "instagram.com/ironhouse", "social_link"],
     ["website", "https://www.tiktok.com/@ironhouse", "social_link"],
     ["website", "https://youtu.be/dQw4w9WgXcQ", "social_link"],
+    // A page that takes money for whoever made it (Q6): a payment link's host, or PayPal's own payment link (its help's example).
+    ["website", "https://rzp.io/l/ironhouse", "payment_link"],
+    ["website", "https://www.paypal.com/ncp/payment/F3YMU2ZGT49XX", "payment_link"],
+    ["website", "paypal.com/paypalme/IronHouse", "payment_link"],
     // Names that are no page (round one, L-2): nothing but dots, and %-codes that hide an address.
     ["tiktok", "@..", "no_page"],
     ["youtube", "@..-", "no_page"],

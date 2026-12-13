@@ -11,6 +11,7 @@
 // Every statement is keyed by the owning userId (R3.2). The whole set runs
 // inside ONE transaction per user (§5.2), supplied by the caller.
 import type { Sql, TransactionSql } from "postgres";
+import { WEBSITE_REPORT_KEEP_DAYS } from "@app/shared";
 
 type SqlOrTx = Sql | TransactionSql;
 
@@ -473,6 +474,16 @@ export async function deleteExpiredWaiverSignatures(sql: Sql, cutoff: Date): Pro
       RETURNING id`;
     return app.length + desk.length + agreements.length;
   });
+}
+
+/** Reports made with Report this page (Q6), WEBSITE_REPORT_KEEP_DAYS after each was sent, looked at or not. Nobody's
+ *  account is behind one, so no person's purge reaches it: this is its only delete. */
+export async function deleteExpiredWebsiteReports(sql: Sql, now: Date): Promise<number> {
+  const rows = await sql<{ id: string }[]>`
+    DELETE FROM website_reports
+    WHERE created_at <= ${now}::timestamptz - make_interval(days => ${WEBSITE_REPORT_KEEP_DAYS})
+    RETURNING id`;
+  return rows.length;
 }
 
 /** What a person agreed to when their card was saved (18d-ii), kept as the gym's proof after

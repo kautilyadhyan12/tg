@@ -59,10 +59,31 @@ import {
   type GymPageOffer,
   type GymPageQuestion,
   type OwnWordsProblem,
-  GYM_PAGE_PHOTOS_PER_PLACE,
   GYM_PAGE_PHOTO_WORDS,
+  GYM_LOGO_SMALL_SIDE,
+  GYM_PAGE_SMALL_MAX_BYTES,
+  GYM_PAGE_SMALL_SIDE,
+  paymentDetailWords,
+  websitePaymentDetails,
+  COACH_WORDS,
+  coachOfSpot,
+  coachProblem,
+  tidyCoach,
+  type GymPageCoach,
+  type GymPageStaffCoach,
+  type PublicGymCoach,
+  type PublicTimetable,
+  type StaffTimetable,
+  SECTION_WORDS,
+  isPhotoPlace,
+  isSectionPart,
   photoPlaceFullWords,
-  type GymPagePhotoPlace,
+  photosPerSpot,
+  sectionProblem,
+  tidySection,
+  type GymPagePhotoSpot,
+  type GymPagePhotoType,
+  type GymPageSection,
   type GymPageLogo,
   type GymPagePlacedPhoto,
   type GymPageStaffPhoto,
@@ -85,7 +106,7 @@ import { lockGym } from "../memberList/repo.js";
 import * as leadsRepo from "../leads/repo.js";
 import { cleanContact, followUpValues } from "../leads/service.js";
 import { cleanPhoto, type PhotoProblem } from "./photoBytes.js";
-import { logoKey, photoKey, readLogoKey, type PhotoStore } from "./photoStore.js";
+import { logoKey, photoKey, readLogoKey, smallKeyOf, smallKeysOf, type PhotoStore } from "./photoStore.js";
 import * as repo from "./repo.js";
 import * as referralsRepo from "../referrals/repo.js";
 import { priceListForPage, shownOnPage, shownOnPageLine, type SoldLine } from "../payments/forSaleRepo.js";
@@ -101,6 +122,8 @@ export interface GymPageDeps {
   log: { warn: (obj: object, msg: string) => void };
   /** The key a lead's address is kept under, for the Leads list's email problems (20c-v-b). */
   addressKey: Buffer | null;
+  /** The website's own address for a slug (Q6): on the websites' address where the server has one. */
+  pageAddress: (slug: string) => string;
 }
 
 type Limit = () => Promise<boolean>;
@@ -164,12 +187,13 @@ async function askedLine(sql: Sql | TransactionSql, gymId: string, ask: GymEnqui
   return { kind: ask.kind, typeId: ask.typeId, name: line.name };
 }
 
-export async function getGymPage(deps: Pick<GymPageDeps, "sql">, userId: string, gymId: string, limit: Limit): Promise<GymPage | null> {
+export async function getGymPage(deps: Pick<GymPageDeps, "sql" | "now" | "pageAddress">, userId: string, gymId: string, limit: Limit): Promise<GymPage | null> {
   const { org, privileges } = await requirePrivilege(deps, gymId, userId, "members.confirm");
   if (!(await limit())) return null;
   const saved = await repo.pageFor(deps.sql, gymId);
   const page = saved ?? repo.EMPTY_PAGE;
   const contact = await repo.contactOf(deps.sql, gymId);
+  const sections = await repo.sectionsFor(deps.sql, gymId);
   return {
     setUp: saved !== null,
     shown: page.shown,
@@ -178,16 +202,125 @@ export async function getGymPage(deps: Pick<GymPageDeps, "sql">, userId: string,
     facilities: known(page.facilities),
     ownFacilities: page.ownFacilities,
     photos: shownPhotos(await repo.photosFor(deps.sql, gymId)),
-    logo: logoOf(await repo.logoKeyOf(deps.sql, gymId)),
+    logo: logoOf(await repo.logoWithSmall(deps.sql, gymId)),
     slug: org.slug,
+    address: deps.pageAddress(org.slug),
+    takenDownAt: (await repo.takenDownAt(deps.sql, gymId))?.toISOString() ?? null,
     mayChange: privileges.includes("org.manage"),
     memberships: await membershipChoices(deps.sql, gymId),
-    ...lookOf(page),
+    ...lookOf(page, sections),
     reach: withDetails(page.reach, contact),
     contact: staffContact(contact, org.country),
     links: shownLinks(page.links),
     ...ownWords(page.words),
+    sections,
+    ...(await teamAndClasses(deps, gymId)),
   };
+}
+
+// ── COACHES, AND CLASSES WITH THE TIMETABLE (Q11, with Q12 joined into it; spec Part 3 §16.11) ──
+//
+// The worst thing here: a real person's photo or name on a website without their agreement: before the business ticks that
+// they agreed, after the tick is taken off, after they leave its staff or their account goes, on another business's website,
+// or on the timetable when the website does not show them. So visitors are sent a coach only while the Coaches part shows,
+// the tick is on and, for a member of staff, they are still on the business's staff with an active account; a coach's photo
+// is served under the same rule; and the timetable names a class's coach only from the coaches sent, by the name the business
+// wrote for its website. A coach names a member of staff only of the same business, checked under its lock.
+
+/** Whether visitors see this coach: ticked as agreed, and a linked one still on the business's staff. */
+const coachShown = (c: repo.CoachRow): boolean => c.agreedAt !== null && c.onStaff;
+
+const staffCoach = (c: repo.CoachRow): GymPageStaffCoach => ({
+  id: c.id,
+  staffUserId: c.staffUserId,
+  name: c.name,
+  role: c.role,
+  words: c.words,
+  agreed: c.agreedAt !== null,
+  version: c.version,
+  onStaff: c.onStaff,
+});
+
+/** The coaches, the staff to link them to and the next seven days of classes, as Your website reads them. */
+async function teamAndClasses(
+  deps: Pick<GymPageDeps, "sql" | "now">,
+  gymId: string,
+): Promise<{ coaches: GymPageStaffCoach[]; staff: GymPage["staff"]; timetable: StaffTimetable | null }> {
+  const [coaches, staff, timetable] = await Promise.all([
+    repo.coachesFor(deps.sql, gymId),
+    repo.staffChoices(deps.sql, gymId),
+    repo.timetableFor(deps.sql, gymId, deps.now()),
+  ]);
+  return { coaches: coaches.map(staffCoach), staff, timetable };
+}
+
+/** The timetable as a visitor reads it: a class's coach named only when the website shows them, by the name it shows. */
+function publicTimetable(timetable: StaffTimetable, shown: readonly repo.CoachRow[]): PublicTimetable {
+  const names = new Map(shown.flatMap((c) => (c.staffUserId === null ? [] : [[c.staffUserId, c.name] as const])));
+  return {
+    today: timetable.today,
+    clockFormat: timetable.clockFormat,
+    cutDays: timetable.cutDays,
+    kinds: timetable.kinds,
+    classes: timetable.classes.map(({ coachUserId, ...one }) => ({ ...one, coach: coachUserId === null ? null : (names.get(coachUserId) ?? null) })),
+  };
+}
+
+/** The coaches as they are kept: tidied, a member of staff written in small letters, one with no name refused. */
+function keptCoaches(typed: readonly GymPageCoach[]): GymPageCoach[] {
+  for (const coach of typed) {
+    if (coachProblem(coach) !== null) throw new OrgsError(400, "coach_needs_name", COACH_WORDS.needs_name);
+  }
+  return typed.map((coach) => ({ ...tidyCoach(coach), staffUserId: coach.staffUserId?.toLowerCase() ?? null }));
+}
+
+const coachesChanged = (): OrgsError => new OrgsError(409, "coaches_changed", COACH_WORDS.changed);
+
+/** Under the business's lock: the coaches become those sent, in that order (null: as they are), each one named removed going
+ *  with its photo. Refused as the sections are when they were changed somewhere else since the page was loaded: one the
+ *  business has that is neither sent nor named removed, or one sent that it no longer has and that is not named added; and
+ *  one sent whose version is not the one kept, so a window loaded before never writes back over a tick taken off since. A
+ *  coach newly linked to a member of staff must be on its staff now; one keeping the link it had is kept, and shown only while
+ *  that person is on its staff. A tick kept on the same person keeps when it was given; a tick on somebody else is given now.
+ *  Answers how many were removed and ticked, and the removed photos' files. */
+async function writeTeam(
+  tx: TransactionSql,
+  gymId: string,
+  coaches: readonly GymPageCoach[] | null,
+  change: { removed: readonly string[]; added: readonly string[] },
+  at: Date,
+): Promise<{ removed: number; agreed: number; files: string[] }> {
+  if (coaches === null) return { removed: 0, agreed: 0, files: [] };
+  const before = await repo.coachesFor(tx, gymId);
+  const had = before.map((one) => one.id);
+  const ids = coaches.map((one) => one.id);
+  const gone = had.filter((id) => !ids.includes(id));
+  if (gone.some((id) => !change.removed.includes(id))) throw coachesChanged();
+  if (ids.some((id) => !had.includes(id) && !change.added.includes(id))) throw coachesChanged();
+  const was = (id: string): repo.CoachRow | undefined => before.find((one) => one.id === id);
+  if (coaches.some((one) => { const kept = was(one.id); return kept !== undefined && kept.version !== one.version; })) throw coachesChanged();
+  const linked = coaches.flatMap((one) => (one.staffUserId !== null && was(one.id)?.staffUserId !== one.staffUserId ? [one.staffUserId] : []));
+  const onStaff = await repo.onStaffNow(tx, gymId, linked);
+  if (linked.some((userId) => !onStaff.includes(userId))) throw new OrgsError(400, "coach_not_staff", COACH_WORDS.not_staff);
+  const files = await repo.deleteCoaches(tx, gymId, gone);
+  // The photos left are numbered again from 0, so the next one added goes last.
+  if (files.length > 0) await repo.setPhotoOrder(tx, gymId, (await repo.photosFor(tx, gymId)).map((p) => ({ id: p.id, place: p.place })));
+  const writes = coaches.map((one) => {
+    const kept = was(one.id);
+    const same = kept !== undefined && kept.staffUserId === one.staffUserId && kept.agreedAt !== null;
+    const changed =
+      kept !== undefined &&
+      (kept.tickVoid ||
+        kept.staffUserId !== one.staffUserId ||
+        kept.name !== one.name ||
+        kept.role !== one.role ||
+        kept.words !== one.words ||
+        (kept.agreedAt !== null) !== one.agreed);
+    return { id: one.id, staffUserId: one.staffUserId, name: one.name, role: one.role, words: one.words, agreedAt: !one.agreed ? null : same ? kept.agreedAt : at, changed };
+  });
+  // An id that is another business's is never written: the whole Save is refused.
+  if ((await repo.writeCoaches(tx, gymId, writes, at)) !== coaches.length) throw coachesChanged();
+  return { removed: gone.length, agreed: writes.filter((one) => one.agreedAt !== null).length, files };
 }
 
 // ── THE BUSINESS'S OWN WORDS (Q9-b; spec Part 3 §16.11) ──
@@ -311,36 +444,64 @@ function publicReach(page: repo.ShownPageRow): PublicGymReach {
 }
 
 /** The page's look, colour and parts; a look or colour the lists no longer have is the first page's, and a part they no
- *  longer have, or one named twice, is left out (Q3). */
-const lookOf = (page: { look: string; colour: string; parts: readonly string[] }): { look: GymPageLook; colour: GymPageColour; parts: GymPagePart[] } => ({
+ *  longer have, one named twice, or a section that is not one of the business's own (Q10) is left out (Q3). */
+const lookOf = (
+  page: { look: string; colour: string; parts: readonly string[] },
+  sections: readonly Pick<GymPageSection, "id">[],
+): { look: GymPageLook; colour: GymPageColour; parts: string[] } => ({
   look: gymPageLookSchema.catch(GYM_PAGE_DEFAULT_LOOK).parse(page.look),
   colour: gymPageColourSchema.catch(GYM_PAGE_DEFAULT_COLOUR).parse(page.colour),
-  parts: knownParts(page.parts),
+  parts: knownParts(page.parts, sections),
 });
 
-function knownParts(stored: readonly string[]): GymPagePart[] {
-  const parts: GymPagePart[] = [];
+function knownParts(stored: readonly string[], sections: readonly Pick<GymPageSection, "id">[]): string[] {
+  const parts: string[] = [];
   for (const one of stored) {
-    const read = gymPagePartSchema.safeParse(one);
-    if (read.success && !parts.includes(read.data)) parts.push(read.data);
+    const known = isSectionPart(one) ? sections.some((section) => section.id === one) : gymPagePartSchema.safeParse(one).success;
+    if (known && !parts.includes(one)) parts.push(one);
   }
   return parts;
 }
 
 /** The photos as staff see them, with each one's upload key. */
 const shownPhotos = (rows: readonly repo.PhotoRow[]): GymPageStaffPhoto[] =>
-  rows.map((r) => ({ id: r.id, width: r.width, height: r.height, place: r.place, uploadKey: r.uploadKey }));
+  rows.map((r) => ({ id: r.id, width: r.width, height: r.height, place: r.place, small: smallOf(r), uploadKey: r.uploadKey }));
+/** A photo's small copy's size (Q6), or null. */
+const smallOf = (r: repo.PhotoRow): { width: number; height: number } | null => (r.small === null ? null : { width: r.small.width, height: r.small.height });
 /** The photos as anybody sees them: the picture, its size and its place, nothing else. */
-const publicPhotos = (rows: readonly repo.PhotoRow[]): GymPagePlacedPhoto[] => rows.map((r) => ({ id: r.id, width: r.width, height: r.height, place: r.place }));
+const publicPhotos = (rows: readonly repo.PhotoRow[]): GymPagePlacedPhoto[] =>
+  rows.map((r) => ({ id: r.id, width: r.width, height: r.height, place: r.place, small: smallOf(r) }));
 
-/** Whether visitors see a photo in this place: the top's always, a part's only while the page shows that part (Q3). */
-export const placeShown = (place: GymPagePhotoPlace, parts: readonly GymPagePart[]): boolean => place === "main" || parts.includes(place);
+/** Whether visitors see a photo in this place: the top's always, a part's or a section's only while the page shows it (Q3,
+ *  Q10), a coach's only while the Coaches part shows and the coach is one of `coaches`, those visitors see (Q11). */
+export function placeShown(place: GymPagePhotoSpot, parts: readonly string[], coaches: readonly string[]): boolean {
+  if (place === "main") return true;
+  const coach = coachOfSpot(place);
+  return coach === null ? parts.includes(place) : parts.includes("coaches") && coaches.includes(coach);
+}
+
+// ── SECTIONS OF THE BUSINESS'S OWN (Q10; spec Part 3 §16.11) ──
+//
+// The worst thing here: a section the business removed or hid still showing its words or photos to visitors, or one
+// business's photo put in another business's section. So a Save sends every section the business keeps, and one it left out
+// goes in the same transaction with its photos (their files after the commit); a hidden section is sent to nobody and its
+// photos are not served; and a photo names a section only of its own business, which the database holds too.
+
+/** The sections as they are kept: tidied, one without a title refused. */
+function keptSections(typed: readonly GymPageSection[]): GymPageSection[] {
+  for (const section of typed) {
+    if (sectionProblem(section) !== null) throw new OrgsError(400, "section_needs_title", SECTION_WORDS.needs_title);
+  }
+  return typed.map(tidySection);
+}
+
+const sectionsChanged = (): OrgsError => new OrgsError(409, "sections_changed", SECTION_WORDS.changed);
 
 /** The headline as it is kept: one line, its spaces tidied. */
 const tidyHeadline = (typed: string): string => typed.replace(/\s+/g, " ").trim().slice(0, GYM_PAGE_MAX_HEADLINE_CHARS);
 
 export async function setGymPage(
-  deps: Pick<GymPageDeps, "sql" | "now">,
+  deps: Pick<GymPageDeps, "sql" | "now" | "photos" | "log" | "pageAddress">,
   userId: string,
   gymId: string,
   body: SetGymPageRequest,
@@ -368,6 +529,26 @@ export async function setGymPage(
     questions: body.questions === undefined ? null : keptQuestions(body.questions),
     offer: body.offer === undefined || pastOffer !== null ? null : { set: keptOffer(body.offer, today) },
   };
+  // Likewise the sections (Q10): every one the business keeps, and those it removed, which go with their photos.
+  const sections = body.sections === undefined ? null : keptSections(body.sections);
+  const sectionsChange = { removed: body.sectionsRemoved ?? [], added: body.sectionsAdded ?? [] };
+  // And the coaches (Q11): every one the business keeps, in its order, and those it removed, which go with their photos.
+  const coaches = body.coaches === undefined ? null : keptCoaches(body.coaches);
+  const coachesChange = { removed: body.coachesRemoved ?? [], added: body.coachesAdded ?? [] };
+  // Payment details never go on a website (Q6; Kd, 2026-12-12): any box holding one refuses the whole Save, in its own words.
+  const payment = Object.values(
+    websitePaymentDetails({
+      headline: body.headline,
+      about: body.about,
+      ownFacilities: body.ownFacilities,
+      highlights: body.highlights,
+      questions: body.questions,
+      offer: body.offer,
+      sections: body.sections,
+      coaches: body.coaches,
+    }),
+  )[0];
+  if (payment !== undefined) throw new OrgsError(400, "payment_details", paymentDetailWords(payment));
   const shownMemberships = body.shownMemberships ?? null;
   const saved = await deps.sql.begin(async (tx) => {
     // The gym's lock, as a Join's own check takes it: a line unticked here, Memberships hidden or the website taken offline
@@ -381,6 +562,12 @@ export async function setGymPage(
     }
     // Read under the lock Settings' own Save takes: a tick beside a detail Settings has not got is kept off.
     const details = await repo.contactOf(tx, gymId);
+    const own = await writeSections(tx, gymId, sections, sectionsChange, deps.now());
+    const team = await writeTeam(tx, gymId, coaches, coachesChange, deps.now());
+    // A section the list of parts names is one of the business's own; a section removed leaves the list too.
+    let parts = page.parts;
+    if (parts !== null && parts.some((part) => isSectionPart(part) && !own.ids.includes(part))) throw sectionsChanged();
+    if (parts === null && own.removed > 0) parts = ((await repo.pageFor(tx, gymId))?.parts ?? []).filter((part) => !isSectionPart(part) || own.ids.includes(part));
     let membershipsChanged = 0;
     if (shownMemberships !== null) {
       // Every line named is a live one of this gym's: one archived or added elsewhere since is refused, never guessed at.
@@ -388,7 +575,7 @@ export async function setGymPage(
       if (live.length !== shownMemberships.length) throw new OrgsError(409, "memberships_changed", GYM_PAGE_MEMBERSHIP_WORDS.changed);
       membershipsChanged = await repo.setShownOnPage(tx, gymId, shownMemberships);
     }
-    const written = await repo.writePage(tx, gymId, page.reach === null ? page : { ...page, reach: withDetails(page.reach, details) }, deps.now());
+    const written = await repo.writePage(tx, gymId, { ...page, parts, reach: page.reach === null ? null : withDetails(page.reach, details) }, deps.now());
     await insertAudit(tx, {
       actorUserId: userId,
       gymId,
@@ -405,17 +592,22 @@ export async function setGymPage(
         ...(page.highlights === null ? {} : { highlights: String(page.highlights.length) }),
         ...(page.questions === null ? {} : { questions: String(page.questions.length) }),
         ...(page.offer === null ? {} : { offer: page.offer.set === null ? "none" : `ends ${page.offer.set.ends}` }),
+        ...(sections === null ? {} : { sections: String(sections.length), sectionsRemoved: String(own.removed) }),
+        ...(coaches === null ? {} : { coaches: String(coaches.length), coachesAgreed: String(team.agreed), coachesRemoved: String(team.removed) }),
         ...(shownMemberships === null ? {} : { memberships: String(shownMemberships.length), membershipsChanged: String(membershipsChanged) }),
       },
     });
-    return { written, details };
+    return { written, details, files: [...own.files, ...team.files] };
   });
+  // A removed section's photo files go after the commit, so the business's lock is not held across storage.
+  await removeFiles(deps, saved.files);
+  const kept = await repo.sectionsFor(deps.sql, gymId);
   return {
     shown: page.shown,
     headline: saved.written.headline,
     about: page.about,
     ownFacilities: page.ownFacilities,
-    ...lookOf(saved.written),
+    ...lookOf(saved.written, kept),
     reach: withDetails(saved.written.reach, saved.details),
     contact: staffContact(saved.details, org.country),
     links: shownLinks(saved.written.links),
@@ -423,11 +615,41 @@ export async function setGymPage(
     setUp: true,
     facilities: known(page.facilities),
     photos: shownPhotos(await repo.photosFor(deps.sql, gymId)),
-    logo: logoOf(await repo.logoKeyOf(deps.sql, gymId)),
+    logo: logoOf(await repo.logoWithSmall(deps.sql, gymId)),
     slug: org.slug,
+    address: deps.pageAddress(org.slug),
+    takenDownAt: (await repo.takenDownAt(deps.sql, gymId))?.toISOString() ?? null,
     mayChange: true,
     memberships: await membershipChoices(deps.sql, gymId),
+    sections: kept,
+    ...(await teamAndClasses(deps, gymId)),
   };
+}
+
+/** Under the business's lock: the sections become those sent (null: as they are), each one named removed going with its
+ *  photos. The Save is refused when the sections were changed somewhere else since its page was loaded: one the business
+ *  has that is neither sent nor named removed (added elsewhere: never removed unseen), or one sent that the business no
+ *  longer has and that is not named added (removed elsewhere: never put back). Answers the business's section ids now, how
+ *  many went, and their photos' files. */
+async function writeSections(
+  tx: TransactionSql,
+  gymId: string,
+  sections: readonly GymPageSection[] | null,
+  change: { removed: readonly string[]; added: readonly string[] },
+  at: Date,
+): Promise<{ ids: string[]; removed: number; files: string[] }> {
+  const before = (await repo.sectionsFor(tx, gymId)).map((one) => one.id);
+  if (sections === null) return { ids: before, removed: 0, files: [] };
+  const ids = sections.map((one) => one.id);
+  const gone = before.filter((id) => !ids.includes(id));
+  if (gone.some((id) => !change.removed.includes(id))) throw sectionsChanged();
+  if (ids.some((id) => !before.includes(id) && !change.added.includes(id))) throw sectionsChanged();
+  const files = await repo.deleteSections(tx, gymId, gone);
+  // The photos left are numbered again from 0, so the next one added goes last.
+  if (files.length > 0) await repo.setPhotoOrder(tx, gymId, (await repo.photosFor(tx, gymId)).map((p) => ({ id: p.id, place: p.place })));
+  // An id that is another business's is never written: the whole Save is refused.
+  if ((await repo.writeSections(tx, gymId, sections, at)) !== sections.length) throw sectionsChanged();
+  return { ids, removed: gone.length, files };
 }
 
 // ── PHOTOS (20c-iv-b) ─────────────────────────────────────────────────────────
@@ -446,7 +668,8 @@ export const PHOTO_PROBLEM_STATUS: Record<PhotoProblem, { code: string; message:
 /** Removes files whose rows are gone. A file that will not go is left and said in the
  *  log: nothing points at it, so nobody can be shown it. */
 async function removeFiles(deps: Pick<GymPageDeps, "photos" | "log">, keys: readonly string[]): Promise<void> {
-  for (const key of keys) {
+  // A photo's or the logo's small copy goes with it (Q6), whatever its type; one that is not there is no error.
+  for (const key of keys.flatMap((one) => [one, ...smallKeysOf(one)])) {
     try {
       await deps.photos.remove(key);
     } catch (err) {
@@ -455,13 +678,28 @@ async function removeFiles(deps: Pick<GymPageDeps, "photos" | "log">, keys: read
   }
 }
 
+/** A small copy the browser made (Q6), cleaned as a photo is, held to its own limits, and never another picture's shape or
+ *  bigger than its photo: null for none sent. */
+function smallCopy(bytes: Uint8Array | null, full: { width: number; height: number }, side: number, words: Record<PhotoProblem, { code: string; message: string }>): repo.PhotoSmall & { bytes: Uint8Array } | null {
+  if (bytes === null) return null;
+  const read = cleanPhoto(bytes, { maxBytes: GYM_PAGE_SMALL_MAX_BYTES, maxSide: side });
+  const sameShape =
+    read.ok && read.width <= full.width && read.height <= full.height && Math.abs(read.width * full.height - read.height * full.width) <= 2 * Math.max(full.width, full.height);
+  if (!read.ok || !sameShape) {
+    const problem = words[read.ok ? "damaged" : read.problem];
+    throw new OrgsError(400, problem.code, problem.message);
+  }
+  return { type: read.type, width: read.width, height: read.height, bytes: read.bytes };
+}
+
 export async function addPhoto(
   deps: GymPageDeps,
   userId: string,
   gymId: string,
   bytes: Uint8Array,
+  smallBytes: Uint8Array | null,
   uploadKey: string,
-  place: GymPagePhotoPlace,
+  place: GymPagePhotoSpot,
   limit: Limit,
 ): Promise<GymPageStaffPhoto | null> {
   await requireWritablePrivilege(deps, gymId, userId, "org.manage");
@@ -474,30 +712,45 @@ export async function addPhoto(
     const problem = PHOTO_PROBLEM_STATUS[read.problem];
     throw new OrgsError(400, problem.code, problem.message);
   }
-  // A quick answer for a full place before the file is written; the count under the lock
-  // below is the one that decides.
-  if (isFull(await repo.photosFor(deps.sql, gymId), place)) throw placeFull(place);
+  // A quick answer for a full place, or a section that is not the business's, before the file is written; the count under
+  // the lock below is the one that decides.
+  const small = smallCopy(smallBytes, read, GYM_PAGE_SMALL_SIDE, PHOTO_PROBLEM_STATUS);
+  const title = await spotTitle(deps.sql, gymId, place);
+  if (isFull(await repo.photosFor(deps.sql, gymId), place)) throw placeFull(place, title);
   const id = randomUUID();
   const key = photoKey(gymId, id, read.type);
-  await deps.photos.put(key, read.bytes);
   let saved: { photo: GymPageStaffPhoto; twin: boolean };
   try {
+    await deps.photos.put(key, read.bytes);
+    if (small !== null) await deps.photos.put(smallKeyOf(key, small.type), small.bytes);
     saved = await deps.sql.begin(async (tx) => {
       await lockGym(tx, gymId);
       // The same key sent twice at once: the second waits here and finds the first.
       const first = await repo.photoByUploadKey(tx, gymId, uploadKey);
-      if (first !== null) return { photo: { id: first.id, width: first.width, height: first.height, place: first.place, uploadKey }, twin: true };
+      if (first !== null) return { photo: { id: first.id, width: first.width, height: first.height, place: first.place, small: smallOf(first), uploadKey }, twin: true };
+      const named = await spotTitle(tx, gymId, place);
       const now = await repo.photosFor(tx, gymId);
-      if (isFull(now, place)) throw placeFull(place);
+      if (isFull(now, place)) throw placeFull(place, named);
       await repo.insertPhoto(
         tx,
         gymId,
-        { id, storageKey: key, contentType: read.type, byteSize: read.bytes.length, width: read.width, height: read.height, position: now.length, uploadKey, place },
+        {
+          id,
+          storageKey: key,
+          contentType: read.type,
+          byteSize: read.bytes.length,
+          width: read.width,
+          height: read.height,
+          position: now.length,
+          uploadKey,
+          place,
+          small: small === null ? null : { type: small.type, width: small.width, height: small.height },
+        },
         userId,
         deps.now(),
       );
       await insertAudit(tx, { actorUserId: userId, gymId, action: "org.page_photo_added", targetType: "gym", targetId: gymId, meta: { photo: id, place } });
-      return { photo: { id, width: read.width, height: read.height, place, uploadKey }, twin: false };
+      return { photo: { id, width: read.width, height: read.height, place, small: small === null ? null : { width: small.width, height: small.height }, uploadKey }, twin: false };
     });
   } catch (err) {
     await removeFiles(deps, [key]);
@@ -508,10 +761,25 @@ export async function addPhoto(
   return saved.photo;
 }
 
-/** Whether this place already has every photo it shows. */
-const isFull = (photos: readonly repo.PhotoRow[], place: GymPagePhotoPlace): boolean =>
-  photos.filter((p) => p.place === place).length >= GYM_PAGE_PHOTOS_PER_PLACE[place];
-const placeFull = (place: GymPagePhotoPlace): OrgsError => new OrgsError(409, "photos_full", photoPlaceFullWords(place));
+/** Whether this place or section already has every photo it shows. */
+const isFull = (photos: readonly repo.PhotoRow[], place: GymPagePhotoSpot): boolean => photos.filter((p) => p.place === place).length >= photosPerSpot(place);
+const placeFull = (place: GymPagePhotoSpot, title: string | undefined): OrgsError => new OrgsError(409, "photos_full", photoPlaceFullWords(place, title));
+
+/** A section's title, for the words of a full one; a place has none. A section that is not this business's own (removed,
+ *  or never its) is refused. */
+async function spotTitle(sql: Sql | TransactionSql, gymId: string, place: GymPagePhotoSpot): Promise<string | undefined> {
+  if (isPhotoPlace(place)) return undefined;
+  // A coach's photo (Q11): one of this business's coaches, named by the name it wrote.
+  const coachId = coachOfSpot(place);
+  if (coachId !== null) {
+    const coach = (await repo.coachesFor(sql, gymId)).find((one) => one.id === coachId);
+    if (coach === undefined) throw new OrgsError(404, "coach_not_found", COACH_WORDS.not_found);
+    return coach.name;
+  }
+  const section = (await repo.sectionsFor(sql, gymId)).find((one) => one.id === place);
+  if (section === undefined) throw new OrgsError(404, "section_not_found", SECTION_WORDS.not_found);
+  return section.title;
+}
 
 export async function removePhoto(deps: GymPageDeps, userId: string, gymId: string, photoId: string, limit: Limit): Promise<GymPageStaffPhoto[] | null> {
   await requireWritablePrivilege(deps, gymId, userId, "org.manage");
@@ -539,7 +807,7 @@ export async function orderPhotos(
   deps: GymPageDeps,
   userId: string,
   gymId: string,
-  order: readonly { id: string; place: GymPagePhotoPlace }[],
+  order: readonly { id: string; place: GymPagePhotoSpot }[],
   limit: Limit,
 ): Promise<GymPageStaffPhoto[] | null> {
   await requireWritablePrivilege(deps, gymId, userId, "org.manage");
@@ -550,6 +818,16 @@ export async function orderPhotos(
     // Every photo named, and (the request's schema refuses an id twice) no other.
     const same = now.length === order.length && now.every((p) => order.some((o) => o.id === p.id));
     if (!same) throw new OrgsError(409, "photos_changed", GYM_PAGE_PHOTO_WORDS.changed);
+    // A photo moved into a section only of this business's own: one removed in the meantime, or another's, is refused.
+    const named = [...new Set(order.map((o) => o.place).filter((place) => !isPhotoPlace(place) && coachOfSpot(place) === null))];
+    if ((await repo.ownSectionIds(tx, gymId, named)).length !== named.length) throw new OrgsError(409, "photos_changed", GYM_PAGE_PHOTO_WORDS.changed);
+    // A coach's photo stays with its coach (Q11): never moved to another coach or another part, and none moved onto a coach.
+    const placeOf = new Map(now.map((p) => [p.id, p.place]));
+    const moved = order.some((o) => {
+      const was = placeOf.get(o.id);
+      return (coachOfSpot(o.place) !== null || (was !== undefined && coachOfSpot(was) !== null)) && o.place !== was;
+    });
+    if (moved) throw new OrgsError(409, "photos_changed", GYM_PAGE_PHOTO_WORDS.changed);
     await repo.setPhotoOrder(tx, gymId, order);
     await insertAudit(tx, { actorUserId: userId, gymId, action: "org.page_photos_ordered", targetType: "gym", targetId: gymId, meta: {} });
     return await repo.photosFor(tx, gymId);
@@ -568,6 +846,14 @@ async function fileFor(deps: Pick<GymPageDeps, "photos">, photo: repo.PhotoRow |
   return bytes === null ? null : { contentType: photo.contentType, bytes };
 }
 
+/** A photo's small copy (Q6); the photo itself where it has none, so a page or a preview that asks for one always gets a
+ *  picture. */
+async function smallFileFor(deps: Pick<GymPageDeps, "photos">, photo: repo.PhotoRow): Promise<PhotoFile | null> {
+  if (photo.small === null) return fileFor(deps, photo);
+  const bytes = await deps.photos.get(smallKeyOf(photo.storageKey, photo.small.type));
+  return bytes === null ? fileFor(deps, photo) : { contentType: photo.small.type, bytes };
+}
+
 /** A photo for staff, whether the page is on or off. */
 export async function staffPhoto(deps: GymPageDeps, userId: string, gymId: string, photoId: string, limit: Limit): Promise<PhotoFile | null> {
   await requirePrivilege(deps, gymId, userId, "members.confirm");
@@ -578,13 +864,17 @@ export async function staffPhoto(deps: GymPageDeps, userId: string, gymId: strin
 }
 
 /** A photo on a page that is on: the same 404 as the page for anything else. */
-export async function publicPhoto(deps: GymPageDeps, slug: string, photoId: string): Promise<PhotoFile> {
+export async function publicPhoto(deps: GymPageDeps, slug: string, photoId: string, small = false): Promise<PhotoFile> {
   const page = await livePage(deps.sql, slug);
   if (page === null) throw notFound();
-  // A hidden part's photos are not the page's to show (Q3): the top's always is.
+  // A hidden part's photos are not the page's to show (Q3): the top's always is. A coach's only while visitors see them (Q11).
   const photo = await repo.photoOf(deps.sql, page.gymId, photoId);
-  if (photo === null || !placeShown(photo.place, lookOf(page).parts)) throw notFound();
-  const file = await fileFor(deps, photo);
+  if (photo === null) throw notFound();
+  const coach = coachOfSpot(photo.place);
+  const { parts } = lookOf(page, isPhotoPlace(photo.place) || coach !== null ? [] : [{ id: photo.place }]);
+  const team = coach === null ? [] : (await repo.coachesFor(deps.sql, page.gymId)).filter(coachShown).map((one) => one.id);
+  if (!placeShown(photo.place, parts, team)) throw notFound();
+  const file = small ? await smallFileFor(deps, photo) : await fileFor(deps, photo);
   if (file === null) throw notFound();
   return file;
 }
@@ -602,13 +892,20 @@ const LOGO_PROBLEM_STATUS: Record<PhotoProblem, { code: string; message: string 
   too_many_pixels: { code: "photo_too_large", message: GYM_PAGE_LOGO_WORDS.too_many_pixels },
 };
 
-/** The logo as the page's readers see it: its id, nothing else. */
-function logoOf(key: string | null): GymPageLogo | null {
-  const read = key === null ? null : readLogoKey(key);
-  return read === null ? null : { id: read.id };
+/** The logo as the page's readers see it: its id and whether it has a small copy (Q6), nothing else. */
+function logoOf(logo: { key: string | null; smallType: string | null }): GymPageLogo | null {
+  const read = logo.key === null ? null : readLogoKey(logo.key);
+  return read === null ? null : { id: read.id, small: logo.smallType !== null };
 }
 
-export async function setLogo(deps: GymPageDeps, userId: string, gymId: string, bytes: Uint8Array, limit: Limit): Promise<GymPageLogo | null> {
+export async function setLogo(
+  deps: GymPageDeps,
+  userId: string,
+  gymId: string,
+  bytes: Uint8Array,
+  smallBytes: Uint8Array | null,
+  limit: Limit,
+): Promise<GymPageLogo | null> {
   await requireWritablePrivilege(deps, gymId, userId, "org.manage");
   if (!(await limit())) return null;
   const read = cleanPhoto(bytes);
@@ -616,15 +913,17 @@ export async function setLogo(deps: GymPageDeps, userId: string, gymId: string, 
     const problem = LOGO_PROBLEM_STATUS[read.problem];
     throw new OrgsError(400, problem.code, problem.message);
   }
+  const small = smallCopy(smallBytes, read, GYM_LOGO_SMALL_SIDE, LOGO_PROBLEM_STATUS);
   const id = randomUUID();
   const key = logoKey(gymId, id, read.type);
-  await deps.photos.put(key, read.bytes);
   let replaced: string | null;
   try {
+    await deps.photos.put(key, read.bytes);
+    if (small !== null) await deps.photos.put(smallKeyOf(key, small.type), small.bytes);
     replaced = await deps.sql.begin(async (tx) => {
       await lockGym(tx, gymId);
       const before = await repo.logoKeyOf(tx, gymId);
-      await repo.setLogoKey(tx, gymId, key);
+      await repo.setLogoKey(tx, gymId, key, small?.type ?? null);
       // A first logo is added; one in place of another is changed.
       const action = before === null ? "org.page_logo_added" : "org.page_logo_changed";
       await insertAudit(tx, { actorUserId: userId, gymId, action, targetType: "gym", targetId: gymId, meta: { logo: id } });
@@ -635,7 +934,7 @@ export async function setLogo(deps: GymPageDeps, userId: string, gymId: string, 
     throw err;
   }
   if (replaced !== null) await removeFiles(deps, [replaced]);
-  return { id };
+  return { id, small: small !== null };
 }
 
 /** No logo: the page shows the business's name alone. Removing a logo already gone is what was asked, and changes nothing. */
@@ -646,7 +945,7 @@ export async function removeLogo(deps: GymPageDeps, userId: string, gymId: strin
     await lockGym(tx, gymId);
     const before = await repo.logoKeyOf(tx, gymId);
     if (before === null) return null;
-    await repo.setLogoKey(tx, gymId, null);
+    await repo.setLogoKey(tx, gymId, null, null);
     await insertAudit(tx, { actorUserId: userId, gymId, action: "org.page_logo_removed", targetType: "gym", targetId: gymId, meta: {} });
     return before;
   });
@@ -662,6 +961,14 @@ async function logoFile(deps: Pick<GymPageDeps, "photos">, key: string | null, l
   return bytes === null ? null : { contentType: read.contentType, bytes };
 }
 
+/** The logo's small copy (Q6) while it is this gym's logo under that id; the logo itself where it has none. */
+async function smallLogoFile(deps: Pick<GymPageDeps, "photos">, key: string | null, smallType: GymPagePhotoType | null, logoId: string): Promise<PhotoFile | null> {
+  const whole = await logoFile(deps, key, logoId);
+  if (whole === null || key === null || smallType === null) return whole;
+  const bytes = await deps.photos.get(smallKeyOf(key, smallType));
+  return bytes === null ? whole : { contentType: smallType, bytes };
+}
+
 /** The logo for staff, whether the page is on or off. */
 export async function staffLogo(deps: GymPageDeps, userId: string, gymId: string, logoId: string, limit: Limit): Promise<PhotoFile | null> {
   await requirePrivilege(deps, gymId, userId, "members.confirm");
@@ -672,10 +979,10 @@ export async function staffLogo(deps: GymPageDeps, userId: string, gymId: string
 }
 
 /** The logo on a page that is on: the same 404 as the page for anything else. */
-export async function publicLogo(deps: GymPageDeps, slug: string, logoId: string): Promise<PhotoFile> {
+export async function publicLogo(deps: GymPageDeps, slug: string, logoId: string, small = false): Promise<PhotoFile> {
   const page = await livePage(deps.sql, slug);
   if (page === null) throw notFound();
-  const file = await logoFile(deps, page.logoKey, logoId);
+  const file = small ? await smallLogoFile(deps, page.logoKey, page.logoSmallType, logoId) : await logoFile(deps, page.logoKey, logoId);
   if (file === null) throw notFound();
   return file;
 }
@@ -696,10 +1003,14 @@ export async function publicPage(deps: Pick<GymPageDeps, "sql" | "robotCheck" | 
   const today = dayInTz(deps.now(), page.timezone);
   // A part the business hid is not sent at all, with its photos, not only left out of the drawing (Q3). The main photo
   // is the top's, so it always stays; the opening hours give the top its "Open today" line.
-  const { look, colour, parts } = lookOf(page);
+  const sections = await repo.sectionsFor(deps.sql, page.gymId);
+  const { look, colour, parts } = lookOf(page, sections);
   const showing = (part: GymPagePart): boolean => parts.includes(part);
   const photos = publicPhotos(await repo.photosFor(deps.sql, page.gymId));
   const words = ownWords(page.words);
+  // The coaches visitors see (Q11): none while the part is hidden; else those ticked as agreed and still on the staff.
+  const team = showing("coaches") ? (await repo.coachesFor(deps.sql, page.gymId)).filter(coachShown) : [];
+  const timetable = showing("classes") ? await repo.timetableFor(deps.sql, page.gymId, deps.now()) : null;
   return {
     name: page.name,
     city: page.city,
@@ -708,8 +1019,8 @@ export async function publicPage(deps: Pick<GymPageDeps, "sql" | "robotCheck" | 
     about: showing("about") ? page.about : "",
     facilities: showing("facilities") ? known(page.facilities) : [],
     ownFacilities: showing("facilities") ? page.ownFacilities : [],
-    photos: photos.filter((photo) => placeShown(photo.place, parts)),
-    logo: logoOf(page.logoKey),
+    photos: photos.filter((photo) => placeShown(photo.place, parts, team.map((one) => one.id))),
+    logo: logoOf({ key: page.logoKey, smallType: page.logoSmallType }),
     // The week as the gym's members see it; the week a gym open all day keeps
     // aside for later is the console's alone.
     // Only today's closure: the notes further ahead were written for members.
@@ -725,6 +1036,10 @@ export async function publicPage(deps: Pick<GymPageDeps, "sql" | "robotCheck" | 
     questions: showing("faq") ? words.questions : [],
     // Through its last day in the business's own time zone, never after (Q9-b).
     offer: offerShows(words.offer, today) ? words.offer : null,
+    // A section hidden is not sent, words or photos (Q10).
+    sections: sections.filter((section) => parts.includes(section.id)),
+    coaches: team.map((one): PublicGymCoach => ({ id: one.id, name: one.name, role: one.role, words: one.words })),
+    timetable: timetable === null ? null : publicTimetable(timetable, team),
   };
 }
 

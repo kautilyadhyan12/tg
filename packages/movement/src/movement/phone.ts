@@ -13,7 +13,7 @@
 //     H1: the lock thrown away with them let a stranger take the set after every Pause).
 // A reference video carries no `spin` (its camera stands still), and a phone with no gyroscope says none: neither is ever
 // moving. Pure: the frames' own times and the phone's own readings. Nothing in this is any exercise's own.
-import type { Down, Spin } from "@app/shared";
+import type { Down, Spin } from "@app/shared/movement";
 
 export interface PhoneLimits {
   /** The turning is read over this last stretch of the set, ms. */

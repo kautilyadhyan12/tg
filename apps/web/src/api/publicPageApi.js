@@ -1,0 +1,55 @@
+// A business's website's own client (ROADMAP Stage 2 item 29, Q6): the page, its form and its pictures, read with the
+// browser's own fetch and the shared contracts, without the console's client. On the websites' own address (`kwazo.fyi`)
+// everything it asks for is on that same address, so a visitor loads nothing from getkwazo.com; inside the console (its
+// `/gyms/{slug}` and Your website's preview) it asks the api's own address. No cookie is sent: the website signs nobody in.
+import { gymEnquiryResponseSchema, publicGymPageResponseSchema, websiteReportResponseSchema } from '@app/shared';
+
+const API = import.meta.env.VITE_API_URL ?? '';
+
+/** A reply that did not match its contract: the server answered with something the page cannot read. */
+function contractError(what) {
+  const err = new Error(`response for ${what} did not match its contract`);
+  err.isContractError = true;
+  return err;
+}
+
+/** A reply that went wrong, shaped as the console's client shapes one, so `apiErrors.js` reads both the same way. */
+function replyError(status, data) {
+  const err = new Error(`request failed with ${status}`);
+  err.response = { status, data };
+  return err;
+}
+
+/** `base`: where the api is, '' for the page's own address. */
+export function websiteApi(base = API) {
+  const at = (path) => `${base}${path}`;
+  const page = (slug) => `/v1/public/gyms/${encodeURIComponent(slug)}`;
+
+  async function call(path, init = {}) {
+    // Offline the error has no `response`, which is how it is told apart from a refusal.
+    const res = await fetch(at(path), { ...init, credentials: 'omit' });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw replyError(res.status, data);
+    return data;
+  }
+
+  async function read(schema, what, request) {
+    const parsed = schema.safeParse(await request);
+    if (!parsed.success) throw contractError(what);
+    return { data: parsed.data };
+  }
+
+  return {
+    /** The page as visitors see it; `{ data: { page } }`. */
+    getPage: (slug) => read(publicGymPageResponseSchema, 'this page', call(page(slug))),
+    /** The page's form; `{ data: { received } }`. */
+    sendEnquiry: (slug, body) =>
+      read(gymEnquiryResponseSchema, 'your message', call(`${page(slug)}/enquiries`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })),
+    /** Report this page (Q6): the reason and the words; the page is the one in the address. */
+    report: (slug, body) =>
+      read(websiteReportResponseSchema, 'your report', call(`${page(slug)}/reports`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })),
+    /** A photo's address; `small` its small copy (the photo where it has none). */
+    photoUrl: (slug, photoId, small = false) => at(`${page(slug)}/photos/${encodeURIComponent(photoId)}${small ? '/small' : ''}`),
+    logoUrl: (slug, logoId, small = false) => at(`${page(slug)}/logo/${encodeURIComponent(logoId)}${small ? '/small' : ''}`),
+  };
+}

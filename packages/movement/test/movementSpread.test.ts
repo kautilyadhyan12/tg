@@ -4,7 +4,7 @@
 // The worst thing: a squat counted as a jack, or a jack as a squat; and a word to anybody, since a dip that is not a squat
 // jack is another movement, never told anything.
 import { describe, expect, it } from "vitest";
-import { KP, type Movement } from "@app/shared";
+import { KP, type Movement } from "@app/shared/movement";
 import { MATCH_LIMITS, MEASURE_LIST, MovementMatcher, type MatchFrame, type MeasureName, type MeasuredBody, type Reading, type SteadyBody, type SteadyPoint } from "../src/index.js";
 import { readMovement } from "../scripts/movementCheck.js";
 

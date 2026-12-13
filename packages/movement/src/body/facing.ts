@@ -4,7 +4,7 @@
 // height on the picture and with their feet in other places, so what was remembered of their standing belongs to the way
 // they faced when it was taken (matcher.ts). Pure: the 3D points the model gives, and "down" (the phone's own sensor; a
 // reference video's is straight down the picture).
-import { KP, type Down } from "@app/shared";
+import { KP, type Down } from "@app/shared/movement";
 import type { SteadyBody } from "./steady.js";
 
 type Vec = readonly [number, number, number];

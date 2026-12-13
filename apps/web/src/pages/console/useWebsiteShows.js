@@ -9,7 +9,8 @@ const filled = (value) => typeof value === 'string' && value.trim() !== '';
 
 /** What a live website shows: each detail only while it is ticked and Settings has it. */
 export function websiteShows(page) {
-  if (page?.shown !== true) return NOTHING;
+  // Taken down by KWAZO (Q6), visitors see none of it.
+  if (page?.shown !== true || page?.takenDownAt) return NOTHING;
   const shows = (key) => page.reach?.[key] === true && filled(page.contact?.[key]);
   return { address: shows('address'), phone: shows('phone'), email: shows('email') };
 }

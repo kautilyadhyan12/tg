@@ -81,3 +81,22 @@ describe('the ideas for Why choose us and the FAQ', () => {
     }
   });
 });
+
+describe('the ideas and payment details (Q6)', () => {
+  it('no idea of any kind of business reads as a payment detail, in a town or none', async () => {
+    const { paymentDetailIn } = await import('@app/shared');
+    for (const orgType of orgTypeSchema.options) {
+      for (const city of ['Guwahati', '']) {
+        const ideas = pageSuggestions({ orgType, city, name: 'Iron House' });
+        const words = [
+          ...ideas.headlines,
+          ...ideas.about,
+          ...ideas.highlights.flatMap((h) => [h.title, h.line]),
+          ...ideas.questions.flatMap((q) => [q.question, q.answer]),
+          ...ideas.sections.map((s) => (typeof s === 'string' ? s : JSON.stringify(s))),
+        ];
+        for (const text of words) expect(paymentDetailIn(text), `${orgType}: ${text}`).toBeNull();
+      }
+    }
+  });
+});

@@ -591,6 +591,9 @@ export const STAFF_LINES: Readonly<Record<string, (s: Said) => string>> = {
 /** Notes that are not something staff did: a member's own press, a visitor's form, the
  *  payment provider, or the app on its own. Never on Staff activity. */
 export const NOT_STAFF: ReadonlySet<string> = new Set([
+  // KWAZO took the business's website down, or put it back, from the admin page (Q6).
+  "org.page_taken_down",
+  "org.page_put_back",
   "org.join_applied",
   "org.join_nudged",
   "org.join_expired",

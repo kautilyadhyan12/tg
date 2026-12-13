@@ -14,7 +14,7 @@
 //   - the size change: the most the body's size on the picture changes on a video where the person
 //     stays in place (its 1st to its 99th hundredth), raised to the next 5 in 100. A bigger change
 //     is the body moving nearer or further, and the floor is set afresh.
-import type { MovementFrame } from "@app/shared";
+import type { MovementFrame } from "@app/shared/movement";
 import { MEASURE_LIMITS, BODY_MEASURES, MEASURE_LIST, type MeasureLimits, type MeasureName, type MeasuredBody, type Unit } from "../src/index.js";
 import type { PictureFrame, Video } from "./bodyCheck.js";
 import { runMeasures, type Run } from "./bodyReading.js";

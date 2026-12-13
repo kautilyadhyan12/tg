@@ -1,0 +1,206 @@
+{
+  "format": 1,
+  "name": "thruster",
+  "counting": "rep",
+  "alsoFrom": {
+    "movement": "squat",
+    "why": "A thruster's squat is a front squat: what a squat holds at its bottom (the chest, the hips and knees together, the stance, the feet) is set from the squat's people as well as from the thruster's, as the squat jump's is (52c-i)."
+  },
+  "phone": "On the floor or a low stand, 2 to 3 metres away, facing or half turned, the whole body in the picture with room above the head for the arms.",
+  "after": {
+    "ms": 1000,
+    "from": "Measured 2026-12-12 on Kd's 9 thruster people: the elbows straighten overhead 0.13 to 0.47 s after the squat is back up, so up to 0.94 s done twice as slowly; the matcher's own 0.4 s judged their press half way."
+  },
+  "drive": {
+    "measure": "hips height",
+    "toward": "lower"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "left knee",
+          "right knee"
+        ]
+      },
+      "atLeast": 160,
+      "from": "Standing tall: the knees within 20 degrees of straight (the usual definition; not fitted)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 20,
+      "from": "Standing tall: the trunk within 20 degrees of upright (the usual definition; not fitted)."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 0.42,
+      "seen": "always",
+      "standard": {
+        "at": 0.42,
+        "room": "none",
+        "source": "Half way between the deepest push press or jerk dip of Kd's 19 sets (0.39 of a leg, a split jerk) and the shallowest thruster squat of his 7 people who set numbers (0.45), measured 2026-12-12: the research files' thruster squats to at least parallel, a push press dips a quarter squat, and the push press refuses a dip past this line."
+      },
+      "short": "Go lower to count.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from the form standard, 0.42 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 0.45."
+    },
+    {
+      "name": "arms climb",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "climb",
+        "measures": [
+          "higher upper arm lean"
+        ]
+      },
+      "atLeast": 89,
+      "seen": "when-seen",
+      "standard": {
+        "at": 89,
+        "room": "none",
+        "source": "Half way between the most another movement's arms climb from its bottom as a thruster reads them (86.2: Kd's own squat, his arms raised overhead as he stood, usual_v11 at 31 s; overhead squats 0 to 52) and the least a thruster's do (92.72, Barbell Thruster6), measured 2026-12-12."
+      },
+      "from": "Set by movement-check from its standard, 89 (its source beside it), used as it is. The people's furthest rep reads 92.72."
+    },
+    {
+      "name": "arms overhead",
+      "role": "match",
+      "at": "after the bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "higher upper arm lean"
+        ]
+      },
+      "atLeast": 123,
+      "seen": "when-seen",
+      "standard": {
+        "at": 123,
+        "room": "none",
+        "source": "The press's (54d), not fitted: straight arms pass the top of the head 33 degrees above level."
+      },
+      "from": "Set by movement-check from its standard, 123 (its source beside it), used as it is. The people's furthest rep reads 157.57."
+    },
+    {
+      "name": "arms straight",
+      "role": "count",
+      "at": "after the bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "higher arm elbow"
+        ]
+      },
+      "atLeast": 131,
+      "seen": "always",
+      "standard": {
+        "at": 131,
+        "room": "none",
+        "source": "The press's (54d), not fitted."
+      },
+      "short": "Straighten your arms overhead.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from the form standard, 131 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 155.81."
+    },
+    {
+      "name": "hips and knees together",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "left knee",
+          "right knee"
+        ],
+        "less": [
+          "left hip",
+          "right hip"
+        ]
+      },
+      "atMost": 41,
+      "seen": "always",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from 7 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 630 reps: beyond the furthest rep by half its distance from the middle rep (24.45; standing 4.84)."
+    },
+    {
+      "name": "knees and hips together",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "left knee",
+          "right knee"
+        ],
+        "less": [
+          "left hip",
+          "right hip"
+        ]
+      },
+      "atLeast": -57,
+      "seen": "always",
+      "standard": {
+        "at": -57,
+        "room": "none",
+        "source": "The squat's own line (52a-ii-b-i), used as it is: it keeps a split squat out (its knees 62 degrees more bent than its hips). Fitted from the thruster's and the squat's people it was -49, which refused a heavy thruster of Barbell Thruster4 (-50.3), whose caption covers his knees."
+      },
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from its standard, -57 (its source beside it), used as it is. The people's furthest rep reads -36.49."
+    },
+    {
+      "name": "chest up",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 57,
+      "seen": "always",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from 7 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 630 reps: beyond the furthest rep by half its distance from the middle rep (43.58; standing 1.52)."
+    },
+    {
+      "name": "stance holds",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "feet apart"
+        ]
+      },
+      "atMost": 0.22,
+      "seen": "when-seen",
+      "from": "Set by movement-check from 7 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 291 reps: beyond the furthest rep by half its distance from the middle rep (0.18; standing 0)."
+    },
+    {
+      "name": "hips alike",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "apart",
+        "measure": "hips, left against right"
+      },
+      "atMost": 45,
+      "seen": "when-seen",
+      "from": "Set by movement-check from 7 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 584 reps: beyond the furthest rep by half its distance from the middle rep (32.88; standing 3.38)."
+    }
+  ]
+}

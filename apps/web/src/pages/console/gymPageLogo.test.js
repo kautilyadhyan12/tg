@@ -98,9 +98,11 @@ describe('a picked logo made ready', () => {
     const ready = await prepareLogo(new Blob(['raw']), dom);
     expect([canvases[1].width, canvases[1].height]).toEqual([400, 200]);
     expect(draws.at(-1)).toEqual([100, 50, 400, 200, 0, 0, 400, 200]);
-    expect(types).toEqual(['image/png']);
+    // The logo, then its small copy (Q6), both PNGs: this one is already under 600 px, so its copy is the same size.
+    expect(types).toEqual(['image/png', 'image/png']);
     expect(ready).toMatchObject({ width: 400, height: 200, preview: 'blob:logo' });
     expect(atob(ready.base64)).toHaveLength(50_000);
+    expect(atob(ready.smallBase64)).toHaveLength(50_000);
   });
 
   it('a big logo is drawn at most 1,200 px on its longest side, keeping its shape', async () => {
@@ -120,6 +122,13 @@ describe('a picked logo made ready', () => {
     expect(never.canvases.slice(1).map((c) => c.width)).toEqual([1200, 900, 600]);
   });
 
+  it('a big logo has a small copy at most 600 px on its longest side (Q6)', async () => {
+    const wide = fakeDom({ natural: [3000, 1500] });
+    const ready = await prepareLogo(new Blob(['raw']), wide.dom);
+    expect(wide.canvases.map((c) => [c.width, c.height]).at(-1)).toEqual([600, 300]);
+    expect(ready.smallBase64).not.toBeNull();
+  });
+
   it('a file the browser cannot open, and one with nothing in it, are refused', async () => {
     await expect(prepareLogo(new Blob(['raw']), fakeDom({ decodes: false }).dom)).rejects.toThrow('unreadable');
     await expect(prepareLogo(new Blob(['raw']), fakeDom({ natural: [20, 10], data: pixels(20, 10, () => CLEAR) }).dom)).rejects.toThrow('empty');
@@ -129,6 +138,9 @@ describe('a picked logo made ready', () => {
     expect(logoProblem('unreadable', 'logo.svg')).toBe('We couldn\'t open “logo.svg”. Choose a PNG, JPEG or WebP logo.');
     expect(logoProblem('empty', 'blank.png')).toBe('“blank.png” has nothing in it to show. Choose another file.');
     expect(logoProblem('too_big', 'poster.png')).toBe('“poster.png” is too large even made smaller. Choose a smaller file.');
+    expect(logoProblem('payment_qr', 'paytm-qr.png')).toBe(
+      '“paytm-qr.png” has a payment QR code in it. Payment details can\'t go on your website. Members pay at your front desk or through KWAZO.',
+    );
   });
 
   it('a logo under 500 px on its longest side may print blurry, and says so with its size', () => {
@@ -153,7 +165,7 @@ describe('the logo in the draft', () => {
   it('a picked logo is saved by Save, in place of the one there or where there was none', () => {
     for (const saved of [null, { id: L }]) {
       const draft = chooseLogo(pageDraft(page(saved)), picked);
-      expect(draft.logo).toEqual({ id: null, ...picked });
+      expect(draft.logo).toEqual({ id: null, smallBase64: null, ...picked });
       expect(logoPlan(draft, page(saved))).toBe('set');
       expect(pageChanged(draft, page(saved))).toBe(true);
     }

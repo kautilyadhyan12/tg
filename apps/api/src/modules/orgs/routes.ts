@@ -52,6 +52,8 @@ import { registerLeadRoutes } from "./leads/routes.js";
 import { registerSearchRoutes } from "./search/routes.js";
 import { registerLeaderboardRoutes } from "./leaderboard/routes.js";
 import { registerGymPageRoutes } from "./gymPage/routes.js";
+import { websiteServingOf } from "./gymPage/websiteRoutes.js";
+import type { EmailMessage } from "../../email/resend.js";
 import { registerPostCommentRoutes } from "./posts/commentRoutes.js";
 import { registerPostRoutes } from "./posts/routes.js";
 import { registerEventRoutes } from "./events/routes.js";
@@ -150,6 +152,8 @@ export function registerOrgRoutes(
     photos: PhotoStore;
     /** Where members are told to write for help; null until one is set. */
     supportEmail: string | null;
+    /** A business website's report, to the support address (Q6). */
+    reportEmail: (message: EmailMessage) => Promise<void>;
     /** The co-owner request's email, and the console's origin for its link (4b-i). */
     coOwnerEmail: CoOwnerEmailSender;
     /** The copy of a signed membership agreement (18u-i). */
@@ -230,6 +234,8 @@ export function registerOrgRoutes(
     robotCheck: deps.robotCheck,
     photos: deps.photos,
     addressKey: deps.invites?.hmacKey ?? null,
+    website: websiteServingOf(deps.config),
+    reportMail: { send: deps.reportEmail, to: deps.supportEmail, adminLink: `${deps.webOrigin}/admin` },
     ...(overrides.now === undefined ? {} : { now: overrides.now }),
   });
 

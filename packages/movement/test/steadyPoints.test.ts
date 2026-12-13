@@ -2,7 +2,7 @@
 // point, without trailing a real movement, by the frames' times and never by their count; and
 // only a used point ever gets a steady value.
 import { describe, expect, it } from "vitest";
-import { KP } from "@app/shared";
+import { KP } from "@app/shared/movement";
 import { MAIN_JOINTS, PossibleBody, SteadyPoints, type SteadyBody } from "../src/index.js";
 import { runChecks, runSteady } from "../scripts/bodyCheck.js";
 import { ASPECT, SIZE, VIDEOS, feed, type Feed } from "./helpers/body.js";

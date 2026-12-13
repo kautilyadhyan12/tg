@@ -1,6 +1,19 @@
 // What a gym's own page says (ROADMAP 20c-iv-a).
 import { describe, expect, it } from 'vitest';
-import { EMPTY_ENQUIRY, dayWords, embedCode, enquiryBody, enquiryProblem, facilityLines, gymPageUrl, hoursView, offerEndsWords } from './gymPublicView';
+import {
+  EMPTY_ENQUIRY,
+  classTime,
+  dayWords,
+  embedCode,
+  enquiryBody,
+  enquiryProblem,
+  facilityLines,
+  gymPageUrl,
+  hoursView,
+  lengthWords,
+  offerEndsWords,
+  weekView,
+} from './gymPublicView';
 
 // Wednesday 30 September 2026, 10:00 in London.
 const NOW = new Date('2026-09-30T09:00:00.000Z');
@@ -90,13 +103,14 @@ describe('the form', () => {
 describe('the link and the code for a gym\'s website', () => {
   it('points at the page, and the form alone for the website', () => {
     expect(gymPageUrl('https://app.example', 'canal-gym')).toBe('https://app.example/gyms/canal-gym');
-    expect(embedCode('https://app.example', 'canal-gym', 'Canal Gym')).toBe(
-      '<iframe src="https://app.example/gyms/canal-gym?embed=1" title="Get in touch with Canal Gym" width="100%" height="900" style="border:0;max-width:560px" loading="lazy"></iframe>',
+    // The website's own address, as the server sends it (Q6).
+    expect(embedCode('https://kwazo.fyi/canal-gym', 'Canal Gym')).toBe(
+      '<iframe src="https://kwazo.fyi/canal-gym?embed=1" title="Get in touch with Canal Gym" width="100%" height="900" style="border:0;max-width:560px" loading="lazy"></iframe>',
     );
   });
 
   it('a gym name with quotes or a bracket cannot break out of the code', () => {
-    const code = embedCode('https://app.example', 'joes', 'Joe\'s "Best" <Gym> & Co');
+    const code = embedCode('https://kwazo.fyi/joes', 'Joe\'s "Best" <Gym> & Co');
     expect(code).toContain('title="Get in touch with Joe\'s &quot;Best&quot; &lt;Gym> &amp; Co"');
     // Six attributes, two quote marks each: the name adds none.
     expect(code.match(/"/g)).toHaveLength(12);
@@ -118,4 +132,75 @@ describe('the offer’s last day, as the visitor reads dates (Q9-b)', () => {
     expect(dayWords(day, NOW)).toBe('');
     expect(offerEndsWords(day, NOW)).toBe('');
   });
+});
+
+describe('the next seven days of classes (Q11)', () => {
+  // Sunday 31 January 2027 is the business's today; a year the reader is in, so no year is written.
+  const READ_AT = new Date('2027-01-31T12:00:00.000Z');
+  const one = (over) => ({ day: '2027-01-31', startMinute: 420, minutes: 45, name: 'Spin', cancelled: false, online: false, coach: null, ...over });
+  const TABLE = {
+    today: '2027-01-31',
+    clockFormat: '24h',
+    cutDays: ['2027-02-02'],
+    kinds: [],
+    classes: [one({}), one({ startMinute: 1410, minutes: 60, name: 'Late spin', coach: 'Sam O.' }), one({ day: '2027-02-02', name: 'Yoga', cancelled: true, online: true })],
+  };
+
+  it('seven days from the business’s today, across a month’s end: Today, Tomorrow, then the weekday over the date', () => {
+    const week = weekView(TABLE, READ_AT);
+    // The date in the visitor's own order, the day first or the month first, and the button's the same as the heading's.
+    const dayFirst = /^Today, Sunday 31 January$/.test(week[0].full);
+    expect(week[0].full).toMatch(/^Today, Sunday 31 January$|^Today, Sunday January 31$/);
+    const short = (d, mon) => (dayFirst ? `${d} ${mon}` : `${mon} ${d}`);
+    expect(week.map((d) => [d.day, d.label, d.date])).toEqual([
+      ['2027-01-31', 'Today', short(31, 'Jan')],
+      ['2027-02-01', 'Tomorrow', short(1, 'Feb')],
+      ['2027-02-02', 'Tue', short(2, 'Feb')],
+      ['2027-02-03', 'Wed', short(3, 'Feb')],
+      ['2027-02-04', 'Thu', short(4, 'Feb')],
+      ['2027-02-05', 'Fri', short(5, 'Feb')],
+      ['2027-02-06', 'Sat', short(6, 'Feb')],
+    ]);
+    expect(week.map((d) => d.cut)).toEqual([false, false, true, false, false, false, false]);
+  });
+
+  it('each day’s classes, each with its time on the business’s clock, its length, its coach where shown, cancelled and online', () => {
+    const [today, , tuesday] = weekView(TABLE, READ_AT);
+    expect(today.classes.map((c) => [c.time, c.name, c.length, c.coach])).toEqual([
+      ['07:00–07:45', 'Spin', '45 min', null],
+      // One past midnight ends on the next day's clock.
+      ['23:30–00:30', 'Late spin', '1 hr', 'Sam O.'],
+    ]);
+    expect(tuesday.classes).toMatchObject([{ name: 'Yoga', cancelled: true, online: true }]);
+    expect(weekView({ ...TABLE, clockFormat: '12h' }, READ_AT)[0].classes.map((c) => c.time)).toEqual(['7:00 AM–7:45 AM', '11:30 PM–12:30 AM']);
+    expect(weekView(null)).toBeNull();
+  });
+
+  it.each([
+    [45, '45 min'],
+    [60, '1 hr'],
+    [90, '1 hr 30 min'],
+    [600, '10 hr'],
+    [0, ''],
+  ])('%i minutes read %s', (minutes, words) => {
+    expect(lengthWords(minutes)).toBe(words);
+  });
+
+  it('a class’s time is its start alone when it has no length', () => {
+    expect(classTime(600, 0, '24h')).toBe('10:00');
+  });
+});
+
+describe('a website on its own address (Q6)', () => {
+  it('reads the business from the address: one name, with the form alone for ?embed=1; anything else is no business', async () => {
+    const { websiteAt } = await import('./gymPublicView');
+    expect(websiteAt({ pathname: '/iron-house', search: '' })).toEqual({ slug: 'iron-house', embedded: false });
+    expect(websiteAt({ pathname: '/iron-house/', search: '?embed=1&from=poster' })).toEqual({ slug: 'iron-house', embedded: true });
+    // A business named "Gyms" is /gyms; an address of two parts, or none, names no business.
+    expect(websiteAt({ pathname: '/gyms', search: '' }).slug).toBe('gyms');
+    expect(websiteAt({ pathname: '/gyms/iron-house', search: '' }).slug).toBe('');
+    expect(websiteAt({ pathname: '/', search: '' }).slug).toBe('');
+    expect(websiteAt({ pathname: '/%E0%A4', search: '' }).slug).toBe('');
+  });
+
 });
