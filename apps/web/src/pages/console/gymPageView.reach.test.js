@@ -153,3 +153,11 @@ describe("Settings' line beside a detail the website shows", () => {
     expect(websiteShows(page)).toEqual(shows);
   });
 });
+
+describe('Settings says nothing is on a website KWAZO took down (Q6)', () => {
+  it('a ticked detail of a published website taken down is not called shown', () => {
+    const page = { shown: true, reach: { address: true, phone: true, whatsapp: false, email: true }, contact: { address: '1 Canal St', phone: '0113 496 0000', email: 'desk@canal.co.uk' } };
+    expect(websiteShows(page)).toEqual({ address: true, phone: true, email: true });
+    expect(websiteShows({ ...page, takenDownAt: '2026-12-12T10:00:00.000Z' })).toEqual({ address: false, phone: false, email: false });
+  });
+});

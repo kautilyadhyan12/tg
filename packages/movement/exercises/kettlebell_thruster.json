@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "kettlebell_thruster",
+  "version": 1,
+  "movement": "thruster",
+  "research": "Kd's research file \"Kettlebell Thruster\", the double kettlebell thruster and its goblet thruster (one bell held by the horns at the chest, pressed with both hands), which each of his three videos shows; its clip is made from Kettlebell Thruster.mp4, filmed from the front and a little turned (54s-ii).",
+  "cue": {
+    "words": "Hold the bell at your chest with both hands. Squat down, then drive up and press it overhead.",
+    "source": "Research file, the goblet thruster (one bell held at your chest, pressed overhead with two hands) and its execution: squat down; drive up out of the bottom; press straight up to lockout, \"squat, drive, punch\"."
+  },
+  "mistakes": [
+    {
+      "id": "presses_early",
+      "name": "Pressing before the legs finish",
+      "source": "Research file: \"Pressing before the legs finish: Arms and legs working separately weaken the movement.\"",
+      "camera": "not checked",
+      "why": "This is the order of the knees straightening and the arms rising, a tenth of a second apart; no video of Kd's shows it done wrong, and proper reps alone set no line."
+    },
+    {
+      "id": "bottom_pause",
+      "name": "Pausing at the bottom of the squat",
+      "source": "Research file: \"Pausing at the bottom of the squat: This kills the momentum from your legs.\"",
+      "camera": "not checked",
+      "why": "A pause is a time at the squat's bottom, and no source gives one; Kd's three kettlebell people each drive up at once, so no video shows it done wrong to set a line from (Barbell Thruster3's man holds each bottom about a second, and counts)."
+    },
+    {
+      "id": "lean_forward",
+      "name": "Leaning too far forward",
+      "source": "Research file: \"Leaning forward or rounding your upper back: The bells pull you forward if you let them. Keep your chest up and your elbows tucked.\"",
+      "camera": "not checked",
+      "why": "A lean is read side on only, and Kd's thruster people are filmed facing the phone or half turned: the camera read it on 2 reps of one woman (Barbell Thruster1) as filmed (measured 2026-12-12), so no line is set from them."
+    },
+    {
+      "id": "flared_elbows",
+      "name": "Flared elbows",
+      "source": "Research file: \"Elbows flaring out or dropping: This lets the bells slide away from your body.\"",
+      "camera": "not checked",
+      "why": "Held at the chest facing the phone, the upper arms point at it and the picture refuses them; the kettlebell rack's elbows read 10 to 64 degrees out on three people in 54k-i, and no line is set from Kd's thruster people."
+    },
+    {
+      "id": "knees_cave_in",
+      "name": "Knees caving inward",
+      "source": "Research file: \"Knees caving inward: This strains the knees and takes work away from the glutes. Push your knees out in line with your toes.\" ACE: keep your knees in line with your second toes.",
+      "camera": "not checked",
+      "why": "The squat reads it from the knees' width against the feet's, facing the phone, over the rep. Of Kd's 7 thruster people who set numbers, the camera read it on 4 reps of one man (Barbell Thruster3) as filmed (measured 2026-12-12), and none of his thrusters shows the knees caving: a line set from one person is no line, and a correction is never spoken in doubt."
+    },
+    {
+      "id": "heels_lift",
+      "name": "Heels lifting",
+      "source": "Research file: \"Heels lifting off the floor: This usually means limited ankle mobility or leaning forward.\"",
+      "camera": "cannot see",
+      "why": "On proper squats the heel point alone reads up to 11.5 cm above where it stood from a phone on the floor (52b-ii-a), and a thruster's drive may finish up on the toes: the camera cannot tell a fault from the finish."
+    },
+    {
+      "id": "lean_back",
+      "name": "Leaning back or over-arching",
+      "source": "Research file: \"Leaning back at lockout: Over-arching your lower back strains the spine.\"",
+      "camera": "not checked",
+      "why": "The camera's lean of the trunk has no direction yet: side on, a lean forward at the top would read as a lean back (54k-ii). Checked once the camera reads which way the trunk leans (54)."
+    },
+    {
+      "id": "forward_arc",
+      "name": "Pressing forward in an arc",
+      "source": "Research file: \"Pressing the bells forward in an arc: The bells should travel in a straight line up, close to your face.\"",
+      "camera": "not checked",
+      "why": "The bell is not a body point, and the hands' path against the shoulders is read by no measure yet."
+    },
+    {
+      "id": "drops_to_shoulders",
+      "name": "Dropping the bar onto the shoulders",
+      "source": "Research file: \"Bells crashing onto your forearms or wrists: This bruises the skin and bone.\"",
+      "camera": "not checked",
+      "why": "Landing the bell softly is the knees bending as it lands, which each of Kd's people does as the next squat begins; a stiff landing is a jolt in a fraction of a second, which no measure reads."
+    },
+    {
+      "id": "bent_wrists",
+      "name": "Bent wrists",
+      "source": "Research file: \"Bent wrists: Letting the bells pull your wrists back strains the joints.\"",
+      "camera": "cannot see",
+      "why": "The hand points are not used for form: the pose model's hand is a few points the size of a fist, and a bell held in it hides them."
+    },
+    {
+      "id": "soft_lockout",
+      "name": "Soft lockout",
+      "source": "Research file: \"Soft lockout: Fully extend your elbows and finish with your biceps by your ears.\"",
+      "camera": "not checked",
+      "why": "A soft lockout stops a few degrees short of straight, and the higher arm's elbow at the top of Kd's thruster people's proper reps reads 155.8 degrees at the least: a line short of straight would refuse them. The camera refuses only a press stopped about half way, the elbow under 131: \"Straighten your arms overhead.\""
+    },
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file: \"Lower back rounding at the bottom (\\\"butt wink\\\"): Reduce your depth to where you can keep your back neutral.\"",
+      "camera": "cannot see",
+      "why": "No point of the pose model lies on the spine, so the back's shape between the hips and the shoulders is not read."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Going too heavy: The bells should never make you lose posture or the rack position.\"",
+      "camera": "cannot see",
+      "why": "The camera cannot see a weight, so it cannot tell when one is too heavy for the person."
+    }
+  ]
+}

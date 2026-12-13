@@ -2,7 +2,7 @@
 // A run is kept only when it is the phone's own model, asked for one person with the laptop's own settings, reading the
 // laptop's own pictures of the kept file's very frames, from the set-up its name says, for the plan its folder kept, and
 // the plan says those were the laptop's pictures of this video. The kept file says the run's own picture size.
-import type { BodyPointsHeader, MovementFrame } from "@app/shared";
+import type { BodyPointsHeader, MovementFrame } from "@app/shared/movement";
 import { BodyPointsError, type BodyPoints } from "./bodyPoints.js";
 import { MODELS, SETTINGS, phoneFrames, type PhoneRun } from "./phoneRun.js";
 import { phoneLabel } from "./replays.js";

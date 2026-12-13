@@ -1,6 +1,6 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Check, ChevronDown, Clock, Loader2, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
+import { ArrowRight, ArrowUp, Check, ChevronDown, Clock, Loader2, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import {
   ENQUIRY_SOURCE_WORDS,
   ENQUIRY_WORDS,
@@ -10,14 +10,27 @@ import {
   GYM_PAGE_PHOTO_PLACE_WORDS,
   JOIN_WORDS,
   LEAD_SOURCES,
+  WEBSITE_JOIN_PAID_PARAM,
+  WEBSITE_JOIN_WORDS,
+  coachOfSpot,
+  coachSpot,
   gymContactTel,
+  isCoachSpot,
   joinButtonWords,
+  partWords,
 } from '@app/shared';
-import { orgService, errorCode, errorStatus, errorText, gymLogoUrl, gymPhotoUrl } from '../api/orgsApi';
-import { EMPTY_ENQUIRY, PUBLIC_PAGE_INK, dayWords, enquiryBody, enquiryProblem, facilityLines, hoursView, offerEndsWords, pageLinkList } from './gymPublicView';
-import { lookOf, pageColours, pageParts, robotCheckTheme } from './gymPageLooks';
+import { errorCode, errorStatus, errorText } from '../api/apiErrors';
+import { websiteApi } from '../api/publicPageApi';
+import { EMPTY_ENQUIRY, dayWords, drawnPhoto, enquiryBody, enquiryProblem, facilityLines, hoursView, offerEndsWords, pageLinkList, weekView } from './gymPublicView';
+import { lookOf, menuPlan, pageColours, pageParts, robotCheckTheme } from './gymPageLooks';
 import { useRobotCheck } from './useRobotCheck';
 import PhotoViewer from '../components/common/PhotoViewer';
+import PageLinkIcon from './PageLinkIcon';
+import WebsiteReport from './WebsiteReport';
+import { Field } from './pageForm';
+import { V, inputClass, inputStyle } from './pageFormLook';
+import { JoinReturn, PayOnline, PayOnlinePreview } from './WebsitePayOnline';
+import { paidParam } from './websiteJoinView';
 import './gymPage.css';
 
 // A gym's own page, `/gyms/{slug}` (ROADMAP 20c-iv-a; spec Part 3 §16.3): a menu bar with the gym's logo (Q2) or name, its
@@ -30,48 +43,14 @@ import './gymPage.css';
 
 // The public pages' own look (a member's invite page and the others that import these): light, whatever the app's look.
 // This page draws its look's colours instead, and the form takes them where it is put on this page.
-export const INK = PUBLIC_PAGE_INK;
-export const MUTED = '#5E5A52';
-export const LINE = '#E4E1DA';
-export const ACCENT = '#E8590C';
-
-/** The form's colours: the page's look where it sits on a gym's page, the public pages' own anywhere else. */
-const V = {
-  ink: `var(--pg-ink, ${INK})`,
-  muted: `var(--pg-muted, ${MUTED})`,
-  field: 'var(--pg-field, #fff)',
-  fieldLine: `var(--pg-field-line, ${LINE})`,
-  fill: `var(--pg-fill, ${ACCENT})`,
-  onFill: 'var(--pg-on-fill, #fff)',
-  accent: `var(--pg-accent, ${ACCENT})`,
-  bad: 'var(--pg-bad, #B42318)',
-  round: 'var(--pg-r-btn, 12px)',
-};
-
-const inputClass = 'w-full rounded-xl px-3.5 py-3 text-[16px] outline-none focus:ring-2';
-const inputStyle = { border: `1px solid ${V.fieldLine}`, background: V.field, color: V.ink, '--tw-ring-color': V.accent };
-
-function Field({ label, hint, children, htmlFor }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={htmlFor} className="text-[15px] font-semibold" style={{ color: V.ink }}>
-        {label}
-      </label>
-      {children}
-      {hint ? (
-        <p className="text-[14px]" style={{ color: V.muted }}>
-          {hint}
-        </p>
-      ) : null}
-    </div>
-  );
-}
+export { ACCENT, INK, LINE, MUTED } from './pageFormLook';
 
 /** The form: on the business's own page, and on a member's invite page (20e-ii-a), where
  *  `send` posts to that link and "How did you hear about us?" is not asked. `page` gives
  *  the business's name and the robot check's key. Under a membership's Join (Q1) it asks no
  *  message, and `doneText` is what it says once sent. `idPrefix` keeps two forms on one page apart.
- *  `preview`: in Your page's preview (Q3), where the form is checked as visitors' is and nothing is sent. */
+ *  `preview`: in Your page's preview (Q3), where the form is checked as visitors' is and nothing is sent. `wide`: in the
+ *  website's Get in touch, its short fields two to a row and a shorter message box (Q10). */
 export function EnquiryForm({
   page,
   send: post,
@@ -83,6 +62,7 @@ export function EnquiryForm({
   idPrefix = 'enq',
   onSent = () => undefined,
   preview = false,
+  wide = false,
 }) {
   const [form, setForm] = useState(EMPTY_ENQUIRY);
   const [problem, setProblem] = useState(null);
@@ -96,13 +76,14 @@ export function EnquiryForm({
     doneRef.current.scrollIntoView?.({ block: 'center' });
     doneRef.current.focus?.({ preventScroll: true });
   }, [sentTo]);
+  // As at sign-in: most people pass the robot check without a tap, and its box shows only for those who must.
   const {
     boxRef,
     token: robotToken,
     failed: robotFailed,
     blocked: robotBlocked,
     reset: resetRobot,
-  } = useRobotCheck(preview ? null : page.robotCheckKey, { theme: robotCheckTheme(lookOf(page).look) });
+  } = useRobotCheck(preview ? null : page.robotCheckKey, { appearance: 'interaction-only', theme: robotCheckTheme(lookOf(page).look) });
   const set = (key) => (e) => {
     const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     setForm((f) => ({ ...f, [key]: value }));
@@ -163,51 +144,74 @@ export function EnquiryForm({
   }
 
   const noEmail = form.email.trim() === '';
+  const nameField = (
+    <Field label="Name" htmlFor={`${idPrefix}-name`}>
+      <input id={`${idPrefix}-name`} autoComplete="name" maxLength={120} value={form.fullName} onChange={set('fullName')} className={inputClass} style={inputStyle} />
+    </Field>
+  );
+  const emailField = (
+    <Field label={requireEmail ? 'Email *' : 'Email'} htmlFor={`${idPrefix}-email`}>
+      <input
+        id={`${idPrefix}-email`}
+        type="email"
+        aria-required={requireEmail || undefined}
+        autoComplete="email"
+        maxLength={254}
+        value={form.email}
+        onChange={set('email')}
+        className={inputClass}
+        style={inputStyle}
+      />
+    </Field>
+  );
+  const phoneField = (
+    <Field label={requireEmail ? 'Phone (optional)' : 'Phone'} htmlFor={`${idPrefix}-phone`}>
+      <input id={`${idPrefix}-phone`} type="tel" autoComplete="tel" maxLength={40} value={form.phone} onChange={set('phone')} className={inputClass} style={inputStyle} />
+    </Field>
+  );
+  const sourceField = askSource ? (
+    <Field label="How did you hear about us?" htmlFor={`${idPrefix}-source`}>
+      <select id={`${idPrefix}-source`} value={form.source} onChange={set('source')} className={inputClass} style={inputStyle}>
+        <option value="">Choose one (optional)</option>
+        {LEAD_SOURCES.map((source) => (
+          <option key={source} value={source}>
+            {ENQUIRY_SOURCE_WORDS[source]}
+          </option>
+        ))}
+      </select>
+    </Field>
+  ) : null;
   return (
     <form onSubmit={send} noValidate className="flex flex-col gap-4">
-      <Field label="Name" htmlFor={`${idPrefix}-name`}>
-        <input id={`${idPrefix}-name`} autoComplete="name" maxLength={120} value={form.fullName} onChange={set('fullName')} className={inputClass} style={inputStyle} />
-      </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={requireEmail ? 'Email *' : 'Email'} htmlFor={`${idPrefix}-email`}>
-          <input
-            id={`${idPrefix}-email`}
-            type="email"
-            aria-required={requireEmail || undefined}
-            autoComplete="email"
-            maxLength={254}
-            value={form.email}
-            onChange={set('email')}
-            className={inputClass}
-            style={inputStyle}
-          />
-        </Field>
-        <Field label={requireEmail ? 'Phone (optional)' : 'Phone'} htmlFor={`${idPrefix}-phone`}>
-          <input id={`${idPrefix}-phone`} type="tel" autoComplete="tel" maxLength={40} value={form.phone} onChange={set('phone')} className={inputClass} style={inputStyle} />
-        </Field>
-      </div>
+      {/* On the website's Get in touch the four short fields sit two to a row where there is room, so the part is no taller
+          than it need be (Kd, 2026-12-11: "now it is way too much big"); elsewhere the name has a row of its own. */}
+      {wide ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {nameField}
+          {emailField}
+          {phoneField}
+          {sourceField}
+        </div>
+      ) : (
+        <>
+          {nameField}
+          <div className="grid gap-4 sm:grid-cols-2">
+            {emailField}
+            {phoneField}
+          </div>
+        </>
+      )}
       {requireEmail ? null : (
         <p className="text-[14px] -mt-2" style={{ color: V.muted }}>
           An email address or a phone number, so they can reach you.
         </p>
       )}
-      {askSource ? (
-        <Field label="How did you hear about us?" htmlFor={`${idPrefix}-source`}>
-          <select id={`${idPrefix}-source`} value={form.source} onChange={set('source')} className={inputClass} style={inputStyle}>
-            <option value="">Choose one (optional)</option>
-            {LEAD_SOURCES.map((source) => (
-              <option key={source} value={source}>
-                {ENQUIRY_SOURCE_WORDS[source]}
-              </option>
-            ))}
-          </select>
-        </Field>
-      ) : null}
+      {wide ? null : sourceField}
       {askMessage ? (
         <Field label="Message (optional)" htmlFor={`${idPrefix}-message`}>
           <textarea
             id={`${idPrefix}-message`}
-            rows={4}
+            rows={wide ? 3 : 4}
             maxLength={GYM_ENQUIRY_MAX_MESSAGE_CHARS}
             value={form.message}
             onChange={set('message')}
@@ -279,10 +283,12 @@ function Jump({ to, className, children }) {
 
 /** The memberships the business shows (Q1), each with its button; the one pressed opens its form under it. Sent, the
  *  form says so in the same place. Nobody becomes a member by it: staff add them, and they pay at the front desk. */
-function Memberships({ page, send, preview, pictures = null }) {
+function Memberships({ page, send, preview, pictures = null, join = null }) {
   const [open, setOpen] = useState(null);
   /** The line whose form was sent: its box keeps only the done line. */
   const [sent, setSent] = useState(null);
+  /** Where a line takes payments online (Q7), its box opens on Pay online; `atDesk` is its other way, the form. */
+  const [atDesk, setAtDesk] = useState(false);
   const lines = page.memberships ?? [];
   if (lines.length === 0) return null;
   return (
@@ -292,6 +298,8 @@ function Memberships({ page, send, preview, pictures = null }) {
       <ul className="pg-plans">
         {lines.map((m) => {
           const opened = open === m.typeId;
+          const takesOnline = m.online === true && (join !== null || preview);
+          const online = takesOnline && !atDesk;
           return (
             <li key={m.typeId} className={opened ? 'pg-plan pg-plan-open' : 'pg-plan'} data-testid="page-membership">
               <div className="pg-plan-head">
@@ -322,12 +330,20 @@ function Memberships({ page, send, preview, pictures = null }) {
                 <div className="pg-join" data-testid="join-box">
                   {sent === m.typeId ? null : (
                     <div className="pg-join-head">
-                      <p className="pg-text">{JOIN_WORDS.intro(page.name, m.ask, m.free)}</p>
+                      <p className="pg-text">{online ? WEBSITE_JOIN_WORDS.intro(page.name) : JOIN_WORDS.intro(page.name, m.ask, m.free)}</p>
                       <button type="button" onClick={() => setOpen(null)} className="pg-link-btn">
                         Cancel
                       </button>
                     </div>
                   )}
+                  {online ? (
+                    <>
+                      {preview ? <PayOnlinePreview idPrefix={`pay-${m.typeId}`} /> : <PayOnline page={page} m={m} join={join} idPrefix={`pay-${m.typeId}`} />}
+                      <button type="button" onClick={() => setAtDesk(true)} className="pg-link-btn text-[15px] self-start">
+                        {WEBSITE_JOIN_WORDS.atDesk(page.name)}
+                      </button>
+                    </>
+                  ) : (
                   <EnquiryForm
                     page={page}
                     send={(body) => send({ ...body, ask: { kind: m.ask, typeId: m.typeId } })}
@@ -340,12 +356,19 @@ function Memberships({ page, send, preview, pictures = null }) {
                     onSent={() => setSent(m.typeId)}
                     preview={preview}
                   />
+                  )}
+                  {takesOnline && atDesk && sent !== m.typeId ? (
+                    <button type="button" onClick={() => setAtDesk(false)} className="pg-link-btn text-[15px] self-start">
+                      {WEBSITE_JOIN_WORDS.payOnline}
+                    </button>
+                  ) : null}
                 </div>
               ) : (
                 <button
                   type="button"
                   onClick={() => {
                     setSent(null);
+                    setAtDesk(false);
                     setOpen(m.typeId);
                   }}
                   className="pg-btn"
@@ -361,6 +384,110 @@ function Memberships({ page, send, preview, pictures = null }) {
   );
 }
 
+/** A person's initials, where they have no photo. */
+const initials = (name) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .filter((_, i, all) => i === 0 || i === all.length - 1)
+    .map((word) => word[0].toUpperCase())
+    .join('');
+
+/** The coaches the business shows (Q11): each with their photo, whole at its own shape, or their initials, their name, role
+ *  and a few lines. */
+function Coaches({ title, coaches, photos, onOpen }) {
+  return (
+    <section id="pg-coaches" className="pg-sec">
+      <h2 className="pg-h2">{title}</h2>
+      <ul className="pg-team" data-count={coaches.length}>
+        {coaches.map((c) => {
+          const photo = photos.find((one) => one.place === coachSpot(c.id));
+          return (
+            <li key={c.id} className="pg-coach">
+              {photo !== undefined ? (
+                <button type="button" className="pg-coach-pic" onClick={() => onOpen(photo)} aria-label={`Open the photo of ${c.name} full size`}>
+                  <img src={photo.src} srcSet={photo.srcSet} sizes="320px" alt={c.name} loading="lazy" />
+                </button>
+              ) : (
+                <span className="pg-coach-initials" aria-hidden="true">
+                  {initials(c.name)}
+                </span>
+              )}
+              <div className="pg-coach-text">
+                <h3 className="pg-h3">{c.name}</h3>
+                {c.role !== '' ? <p className="pg-coach-role">{c.role}</p> : null}
+                {c.words !== '' ? <p className="pg-text">{c.words}</p> : null}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** The next seven days of classes (Q11): a button for each day, today's open, and that day's classes in time order, each with
+ *  its time on the business's own clock, how long it runs and its coach where the website shows them. */
+function Timetable({ title, timetable }) {
+  const [at, setAt] = useState(0);
+  const week = weekView(timetable);
+  const day = week[at] ?? week[0];
+  return (
+    <section id="pg-classes" className="pg-sec">
+      <h2 className="pg-h2">{title}</h2>
+      <div className="pg-days" role="group" aria-label="Pick a day">
+        {week.map((d, i) => (
+          <button key={d.day} type="button" aria-pressed={i === at} aria-label={d.full} onClick={() => setAt(i)} className={i === at ? 'pg-day pg-day-on' : 'pg-day'}>
+            <span className="pg-day-name">{d.label}</span>
+            <span className="pg-day-date">{d.date}</span>
+          </button>
+        ))}
+      </div>
+      <h3 className="pg-h3 pg-day-head" aria-live="polite">
+        {day.full}
+      </h3>
+      {day.classes.length === 0 ? (
+        <p className="pg-text">{at === 0 ? 'No more classes today.' : 'No classes on this day.'}</p>
+      ) : (
+        <ul className="pg-classes" data-clock={timetable.clockFormat} aria-label={`Classes on ${day.full}`}>
+          {day.classes.map((c) => (
+            <li key={c.key} className={c.cancelled ? 'pg-class pg-class-off' : 'pg-class'}>
+              <span className="pg-class-time">{c.time}</span>
+              <span className="pg-class-main">
+                <b className="pg-class-name">{c.name}</b>
+                <span className="pg-class-meta">{[c.length, c.coach !== null ? `with ${c.coach}` : null].filter(Boolean).join(' · ')}</span>
+              </span>
+              {c.cancelled || c.online ? (
+                <span className="pg-class-tags">
+                  {c.cancelled ? <span className="pg-tag pg-tag-bad">Cancelled</span> : null}
+                  {c.online ? <span className="pg-tag">Online</span> : null}
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+      {day.cut ? <p className="pg-text">This day has more classes than are shown here. Get in touch to ask about the rest.</p> : null}
+      {(timetable.kinds ?? []).length > 0 ? (
+        <div className="pg-kinds">
+          <h3 className="pg-h3">About our classes</h3>
+          <dl className="pg-kinds-list">
+            {timetable.kinds.map((kind) => (
+              <div key={kind.name}>
+                <dt>{kind.name}</dt>
+                <dd className="pg-text">{kind.description}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ) : null}
+      <Jump to="pg-contact" className="pg-btn pg-btn-2 pg-btn-sm pg-classes-ask">
+        Ask about a class
+      </Jump>
+    </section>
+  );
+}
+
 /** Each part's heading, as the menu and the part both say it. */
 const PART_TITLES = { ...GYM_PAGE_PART_WORDS, memberships: JOIN_WORDS.heading };
 
@@ -372,7 +499,13 @@ const EMPTY_PART = {
   facilities: 'No facilities ticked. Visitors don’t see this part until you tick one or add a photo.',
   faq: 'No questions yet. Visitors don’t see this part until you add one.',
   hours: 'There are no opening hours to show here.',
+  classes: 'No classes in the next 7 days. Visitors don’t see this part until there are some in Classes.',
+  coaches: 'Nobody added yet. Visitors don’t see this part until you add someone and tick that they agreed to be on your website.',
+  coachesUnseen: 'Nobody here is shown to visitors yet. Each person is shown once you tick that they agreed to be on your website.',
+  section: 'Nothing written yet. Visitors don’t see this section until you write something or add a photo.',
 };
+/** A section of the business's own with no title yet, in Your website only: Save waits for one. */
+const UNTITLED_SECTION = 'Your section';
 
 
 /** Your website's place for the offer while visitors see none: no offer, one with no title yet, or one that has ended. */
@@ -437,10 +570,11 @@ function Out({ href, preview, external = false, className, label = undefined, ch
   );
 }
 
-/** The address, phone, WhatsApp and email the business ticked, each one press away, and its links. */
-function ReachLines({ page, preview }) {
+/** The address, phone, WhatsApp and email the business ticked, each with where a press takes the visitor: one list, read by
+ *  Get in touch and by the foot of the page, so the two never differ. */
+function reachList(page) {
   const reach = page.reach ?? {};
-  const lines = [
+  return [
     reach.address
       ? { key: 'address', Icon: MapPin, text: reach.address, act: 'Directions', label: `Get directions to ${reach.address}`, href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(reach.address)}`, external: true }
       : null,
@@ -448,6 +582,24 @@ function ReachLines({ page, preview }) {
     reach.whatsapp ? { key: 'whatsapp', Icon: MessageCircle, text: 'WhatsApp', act: 'Chat', label: 'Chat on WhatsApp', href: `https://wa.me/${reach.whatsapp}`, external: true } : null,
     reach.email ? { key: 'email', Icon: Mail, text: reach.email, act: 'Email', label: `Email ${reach.email}`, href: `mailto:${reach.email}` } : null,
   ].filter((line) => line !== null);
+}
+
+/** An email address that may break after its @ where the line is short, rather than in the middle of a word. */
+function Breakable({ text }) {
+  const at = text.indexOf('@');
+  if (at < 0) return text;
+  return (
+    <>
+      {text.slice(0, at + 1)}
+      <wbr />
+      {text.slice(at + 1)}
+    </>
+  );
+}
+
+/** The address, phone, WhatsApp and email the business ticked, each one press away, and its links. */
+function ReachLines({ page, preview }) {
+  const lines = reachList(page);
   const links = pageLinkList(page);
   if (lines.length === 0 && links.length === 0) return null;
   return (
@@ -458,7 +610,9 @@ function ReachLines({ page, preview }) {
             <li key={key}>
               <Out href={href} preview={preview} external={external} className="pg-reach-line" label={label}>
                 <Icon aria-hidden="true" className="pg-ic" />
-                <span className="pg-reach-text">{text}</span>
+                <span className="pg-reach-text">
+                  <Breakable text={text} />
+                </span>
                 <span className="pg-reach-act" aria-hidden="true">
                   {act}
                 </span>
@@ -472,6 +626,7 @@ function ReachLines({ page, preview }) {
           {links.map(([link, href]) => (
             <li key={link}>
               <Out href={href} preview={preview} external className="pg-btn pg-btn-2 pg-btn-sm">
+                <PageLinkIcon link={link} />
                 {GYM_PAGE_LINK_WORDS[link]}
               </Out>
             </li>
@@ -482,7 +637,12 @@ function ReachLines({ page, preview }) {
   );
 }
 
-export function GymPageView({ page, photos, logoSrc, send, preview = false, editor = null }) {
+/** How wide a part's photos and the top's are drawn, for the browser to pick the small copy or the photo (Q6): a part's are
+ *  one to three across the page's width, the top's up to the page's whole width on a phone and half of it on a computer. */
+const PART_SIZES = '(min-width: 1000px) 380px, (min-width: 640px) 50vw, 100vw';
+const MAIN_SIZES = '(min-width: 1000px) 560px, 100vw';
+
+export function GymPageView({ page, photos, logoSrc, send, preview = false, editor = null, report = null, join = null, overlay = null }) {
   const [viewing, setViewing] = useState(null);
   const { look, colour } = lookOf(page);
   const hours = hoursView(page.hours);
@@ -496,6 +656,17 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
   const placed = (place) => photos.filter((photo) => photo.place === place);
   const highlights = shows.includes('highlights') ? (page.highlights ?? []) : [];
   const questions = shows.includes('faq') ? (page.questions ?? []) : [];
+  // The business's own sections (Q10), by id: each a part of the page with its title, words and photos.
+  const own = new Map((page.sections ?? []).filter((one) => shows.includes(one.id)).map((one) => [one.id, one]));
+  const titleOf = (part) => (own.has(part) ? own.get(part).title || UNTITLED_SECTION : part === 'coaches' ? partWords('coaches', page.orgType) : PART_TITLES[part]);
+  // The coaches the server sends are those it shows (Q11), and only while their part is; the next seven days of Classes too.
+  const team = shows.includes('coaches') ? (page.coaches ?? []) : [];
+  // A class's coach is named only by the name of a coach the page draws: the server sends no other, and the page never
+  // draws one that arrives.
+  const shownNames = new Set(team.map((c) => c.name));
+  const sent = shows.includes('classes') ? (page.timetable ?? null) : null;
+  const timetable = sent === null ? null : { ...sent, classes: sent.classes.map((c) => (c.coach !== null && !shownNames.has(c.coach) ? { ...c, coach: null } : c)) };
+  const teamPhotos = photos.filter((photo) => isCoachSpot(photo.place) && team.some((c) => c.id === coachOfSpot(photo.place)));
   const has = {
     about: hasAbout || placed('about').length > 0,
     highlights: highlights.length > 0,
@@ -503,17 +674,20 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
     facilities: facilities.length > 0 || placed('facilities').length > 0,
     faq: questions.length > 0,
     hours: hasWeek,
+    classes: timetable !== null && timetable.classes.length > 0,
+    coaches: team.length > 0,
+    ...Object.fromEntries([...own.values()].map((one) => [one.id, one.words !== '' || placed(one.id).length > 0])),
   };
   /** A part's own photos, one to three across. */
   const pictures = (place) => {
     const list = placed(place);
     if (list.length === 0) return null;
     return (
-      <ul className="pg-pics" data-count={list.length} aria-label={`${GYM_PAGE_PHOTO_PLACE_WORDS[place]} photos`}>
+      <ul className="pg-pics" data-count={list.length} aria-label={`${GYM_PAGE_PHOTO_PLACE_WORDS[place] ?? titleOf(place)} photos`}>
         {list.map((photo) => (
           <li key={photo.key}>
             <button type="button" onClick={() => setViewing(viewable.indexOf(photo))} aria-label={`Open ${photo.alt} full size`}>
-              <img src={photo.src} alt={photo.alt} loading="lazy" />
+              <img src={photo.src} srcSet={photo.srcSet} sizes={PART_SIZES} alt={photo.alt} loading="lazy" />
             </button>
           </li>
         ))}
@@ -522,19 +696,24 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
   };
   const drawn = shows.filter((part) => has[part] || editor !== null);
   // The photos the full-size view steps through: only those drawn, in the order they are drawn, the big one first (Q3).
-  const viewable = [...(main === undefined ? [] : [main]), ...drawn.flatMap((part) => (part === 'memberships' && lines.length === 0 ? [] : placed(part)))];
+  const viewable = [
+    ...(main === undefined ? [] : [main]),
+    ...drawn.flatMap((part) => (part === 'memberships' && lines.length === 0 ? [] : part === 'coaches' ? teamPhotos : placed(part))),
+  ];
   // The menu's button: Join where a line can be joined, Book a trial where all are trials, else the form.
   const offer = lines.some((m) => m.ask === 'join') ? 'Join' : lines.length > 0 ? 'Book a trial' : null;
-  const menu = [
-    ...shows
-      .filter((part) => has[part])
-      .map((part) => [`pg-${part}`, PART_TITLES[part]]),
-    ...(offer !== null ? [['pg-contact', 'Get in touch']] : []),
-  ];
+  // Every part the page draws, and in the menu bar those whose names fit, Get in touch always (Q11).
+  const partLinks = shows.filter((part) => has[part]).map((part) => [`pg-${part}`, titleOf(part)]);
+  const touch = offer !== null ? [['pg-contact', 'Get in touch']] : [];
+  const marks = menuPlan(
+    partLinks.map(([, words]) => words),
+    touch.map(([, words]) => words),
+  );
+  const menu = [...partLinks.map(([to, words], i) => [to, words, marks[i]]).filter(([, , mark]) => mark !== null), ...touch.map(([to, words]) => [to, words, 'wide'])];
   const empty = (part) => (
     <section id={`pg-${part}`} className="pg-sec">
-      <h2 className="pg-h2">{PART_TITLES[part]}</h2>
-      <p className="pg-text">{EMPTY_PART[part]}</p>
+      <h2 className="pg-h2">{titleOf(part)}</h2>
+      <p className="pg-text">{EMPTY_PART[own.has(part) ? 'section' : part === 'coaches' && (page.coachesUnseen ?? 0) > 0 ? 'coachesUnseen' : part]}</p>
     </section>
   );
   const sections = {
@@ -561,7 +740,9 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
         </ul>
       </section>
     ) : null,
-    memberships: <Memberships page={{ ...page, memberships: lines }} send={send} preview={preview} pictures={pictures('memberships')} />,
+    memberships: <Memberships page={{ ...page, memberships: lines }} send={send} preview={preview} pictures={pictures('memberships')} join={preview ? null : join} />,
+    classes: has.classes ? <Timetable title={titleOf('classes')} timetable={timetable} /> : null,
+    coaches: has.coaches ? <Coaches title={titleOf('coaches')} coaches={team} photos={teamPhotos} onOpen={(photo) => setViewing(viewable.indexOf(photo))} /> : null,
     faq: has.faq ? (
       <section id="pg-faq" className="pg-sec">
         <h2 className="pg-h2">{PART_TITLES.faq}</h2>
@@ -594,6 +775,18 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
         {pictures('facilities')}
       </section>
     ) : null,
+    ...Object.fromEntries(
+      [...own.values()].map((one) => [
+        one.id,
+        has[one.id] ? (
+          <section id={`pg-${one.id}`} className="pg-sec pg-own">
+            <h2 className="pg-h2">{titleOf(one.id)}</h2>
+            {one.words !== '' ? <p className="pg-text">{one.words}</p> : null}
+            {pictures(one.id)}
+          </section>
+        ) : null,
+      ]),
+    ),
     hours: hasWeek ? (
       <section id="pg-hours" className="pg-sec">
         <h2 className="pg-h2">Opening hours</h2>
@@ -609,18 +802,28 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
     ) : null,
   };
   const part = (name) => (editor === null ? sections[name] : editor.part(name, has[name] ? sections[name] : empty(name), !has[name]));
-  // The week's hours, when they are the last part, sit beside Get in touch.
-  const paired = drawn[drawn.length - 1] === 'hours';
+  // Get in touch as wide as every other part, as a business website's contact part is (Kd, 2026-12-11, at Q10's
+  // click-through: "get in touch box seems long out of context shape"): its heading and how to reach the business on the
+  // left, the form on the right; one under the other on a phone.
   const contactSection = (
-    <section id="pg-contact" className={paired ? 'pg-sec' : 'pg-sec pg-alone'}>
-      <h2 className="pg-h2">Get in touch</h2>
-      <ReachLines page={page} preview={preview} />
-      <EnquiryForm page={page} send={send} preview={preview} />
+    <section id="pg-contact" className="pg-sec pg-contact">
+      <div className="pg-contact-side">
+        <h2 className="pg-h2">Get in touch</h2>
+        <p className="pg-contact-line">Have a question? Send a message and {page.name} will get back to you.</p>
+        <ReachLines page={page} preview={preview} />
+      </div>
+      <div className="pg-contact-form">
+        <EnquiryForm page={page} send={send} preview={preview} wide />
+      </div>
     </section>
   );
   const contact = editor === null ? contactSection : editor.contact(contactSection);
-  const footLine = [page.city, hours?.headline].filter(Boolean).join(' · ');
   const footLinks = pageLinkList(page);
+  const footReach = reachList(page);
+  // The foot's quick links: every part the page draws, those the menu bar has no room for included, then Get in touch, which
+  // every page has.
+  const quick = [...partLinks, ['pg-contact', 'Get in touch']];
+  const year = new Date().getFullYear();
   const top = (
     <header id="pg-top" className="pg-top">
       <div className={main !== undefined ? 'pg-hero pg-has-photo' : 'pg-hero'}>
@@ -664,7 +867,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
         </div>
         {main !== undefined ? (
           <button type="button" onClick={() => setViewing(viewable.indexOf(main))} className="pg-photo-main" aria-label={`Open ${main.alt} full size`}>
-            <img src={main.src} alt={main.alt} />
+            <img src={main.src} srcSet={main.srcSet} sizes={MAIN_SIZES} alt={main.alt} />
           </button>
         ) : null}
       </div>
@@ -691,8 +894,8 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
               {logoSrc !== null ? <img src={logoSrc} alt={`${page.name} logo`} className="object-contain" /> : <span className="pg-nav-name">{page.name}</span>}
             </Jump>
             <div className="pg-nav-links" data-count={menu.length}>
-              {menu.map(([to, words]) => (
-                <Jump key={to} to={to}>
+              {menu.map(([to, words, mark]) => (
+                <Jump key={to} to={to} className={mark === 'wider' ? 'pg-nav-wider' : undefined}>
                   {words}
                 </Jump>
               ))}
@@ -706,41 +909,86 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
         {editor === null ? top : editor.top(top)}
 
         <main className="pg-wrap">
-          {(paired ? drawn.slice(0, -1) : drawn).map((name) => (
+          {drawn.map((name) => (
             <Fragment key={name}>{part(name)}</Fragment>
           ))}
-          {paired ? (
-            <div className="pg-two">
-              {part('hours')}
-              {contact}
-            </div>
-          ) : (
-            contact
-          )}
+          {contact}
         </main>
 
+        {/* The foot of the page, as a business's own website has it (Kd, 2026-12-11, at Q10's click-through: "not looking
+            good not professional footer"): the business, the parts, how to reach it and where it is online, each a column
+            of its own where it has something, then the copyright and Back to top along the bottom. */}
         <footer className="pg-footer">
           <div className="pg-footer-in">
-            <p className="pg-footer-name">
-              <b>{page.name}</b>
-              {footLine !== '' ? <span>{footLine}</span> : null}
-            </p>
-            {footLinks.length > 0 ? (
-              <ul className="pg-footer-links" aria-label={`${page.name} online`}>
-                {footLinks.map(([link, href]) => (
-                  <li key={link}>
-                    <Out href={href} preview={preview} external>
-                      {GYM_PAGE_LINK_WORDS[link]}
-                    </Out>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            <Jump to="pg-top">Back to top</Jump>
+            <div className="pg-footer-cols" data-cols={2 + (footReach.length > 0 ? 1 : 0) + (footLinks.length > 0 ? 1 : 0)}>
+              <div className="pg-footer-col">
+                <p className="pg-footer-name">{page.name}</p>
+                {page.city ? <p className="pg-footer-text">{page.city}</p> : null}
+                {hours?.headline ? <p className="pg-footer-text">{hours.headline}</p> : null}
+              </div>
+              <nav className="pg-footer-col" aria-label={`${page.name} quick links`}>
+                <p className="pg-footer-h">Quick links</p>
+                <ul className="pg-footer-list pg-footer-two">
+                  {quick.map(([to, words]) => (
+                    <li key={to}>
+                      <Jump to={to} className="pg-footer-a">
+                        {words}
+                      </Jump>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+              {footReach.length > 0 ? (
+                <div className="pg-footer-col">
+                  <p className="pg-footer-h">Contact</p>
+                  <ul className="pg-footer-list" aria-label={`Contact ${page.name}`}>
+                    {footReach.map(({ key, Icon, text, label, href, external }) => (
+                      <li key={key}>
+                        <Out href={href} preview={preview} external={external} className="pg-footer-a" label={label}>
+                          <Icon aria-hidden="true" className="pg-ic" />
+                          <span className="pg-footer-wrap">
+                            <Breakable text={text} />
+                          </span>
+                        </Out>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {footLinks.length > 0 ? (
+                <div className="pg-footer-col">
+                  <p className="pg-footer-h">Find us online</p>
+                  <ul className="pg-footer-list" aria-label={`${page.name} online`}>
+                    {footLinks.map(([link, href]) => (
+                      <li key={link}>
+                        <Out href={href} preview={preview} external className="pg-footer-a">
+                          <PageLinkIcon link={link} />
+                          {GYM_PAGE_LINK_WORDS[link]}
+                        </Out>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </div>
+            <div className="pg-footer-base">
+              <p>
+                © {year} {page.name}
+              </p>
+              <WebsiteReport page={page} report={preview ? null : report} />
+              <Jump to="pg-top" className="pg-footer-a">
+                <ArrowUp aria-hidden="true" className="pg-ic" /> Back to top
+              </Jump>
+            </div>
           </div>
         </footer>
+        {/* Back from Square's page (Q7): its box, in the page's look. */}
+        {overlay}
       </div>
-      {viewing !== null ? <PhotoViewer photos={viewable} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} /> : null}
+      {/* Opened full size: the photo itself, never its small copy (Q6). */}
+      {viewing !== null ? (
+        <PhotoViewer photos={viewable.map((photo) => ({ ...photo, src: photo.full ?? photo.src }))} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} />
+      ) : null}
     </div>
   );
 }
@@ -757,15 +1005,41 @@ function Plain({ children }) {
   );
 }
 
+/** The console's own `/gyms/{slug}`: the website, read from the api's address. */
 export default function GymPublicPage() {
   const { slug } = useParams();
   const [params] = useSearchParams();
-  const embedded = params.get('embed') === '1';
+  return <Website slug={slug} embedded={params.get('embed') === '1'} />;
+}
+
+const consoleApi = websiteApi();
+
+/** A business's website (`/gyms/{slug}` in the console; `kwazo.fyi/{slug}`, its own bundle, `websiteMain.jsx`). `api`: where
+ *  it reads the page from. */
+export function Website({ slug, embedded = false, api = consoleApi }) {
   const [state, setState] = useState({ loading: true, page: null, error: null });
+  /** Back from Square's page (Q7): the payment its address names, until the person closes the box. */
+  const [paidId, setPaidId] = useState(() => (typeof window === 'undefined' ? null : paidParam(window.location.search)));
+  // Pay online's calls, bound to this business; one object for the page's life, so a box is not reset as the page re-draws.
+  const join = useMemo(
+    () => ({
+      quote: (body) => api.joinQuote(slug, body),
+      code: (body) => api.joinCode(slug, body),
+      pay: (body) => api.joinPay(slug, body),
+      status: (id) => api.joinStatus(slug, id),
+    }),
+    [api, slug],
+  );
+  const closePaid = () => {
+    setPaidId(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete(WEBSITE_JOIN_PAID_PARAM);
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+  };
 
   useEffect(() => {
     let gone = false;
-    orgService.getPublicGymPage(slug).then(
+    api.getPage(slug).then(
       (res) => {
         if (!gone) setState({ loading: false, page: res.data.page, error: null });
       },
@@ -781,7 +1055,7 @@ export default function GymPublicPage() {
     return () => {
       gone = true;
     };
-  }, [slug]);
+  }, [slug, api]);
 
   // A tab left open, overnight say, reads the page again when the visitor comes back to it, at most once a minute: an offer
   // whose last day has passed comes off as the server sends it (Q9-b). Not read, the page stays as it was.
@@ -791,7 +1065,7 @@ export default function GymPublicPage() {
     const back = () => {
       if (document.visibilityState !== 'visible' || Date.now() - readAt < 60_000) return;
       readAt = Date.now();
-      orgService.getPublicGymPage(slug).then(
+      api.getPage(slug).then(
         (res) => {
           if (!gone) setState((s) => (s.page === null ? s : { ...s, page: res.data.page }));
         },
@@ -803,7 +1077,7 @@ export default function GymPublicPage() {
       gone = true;
       document.removeEventListener('visibilitychange', back);
     };
-  }, [slug]);
+  }, [slug, api]);
 
   useEffect(() => {
     if (state.page !== null && typeof document !== 'undefined') document.title = state.page.name;
@@ -827,7 +1101,7 @@ export default function GymPublicPage() {
   }
 
   const page = state.page;
-  const send = (body) => orgService.sendGymEnquiry(slug, body);
+  const send = (body) => api.sendEnquiry(slug, body);
   if (embedded) {
     // Inside the business's own website: the form alone, in the page's look.
     const { look, colour } = lookOf(page);
@@ -844,9 +1118,24 @@ export default function GymPublicPage() {
   }
 
   const photos = page.photos.map((photo) => {
+    const coach = isCoachSpot(photo.place) ? ((page.coaches ?? []).find((c) => c.id === coachOfSpot(photo.place))?.name ?? null) : null;
+    if (coach !== null) return { key: photo.id, place: photo.place, ...drawnPhoto(api, slug, photo), alt: coach };
     const same = page.photos.filter((p) => p.place === photo.place);
-    const alt = photo.place === 'main' ? page.name : `${page.name}, ${GYM_PAGE_PHOTO_PLACE_WORDS[photo.place]} photo ${same.indexOf(photo) + 1} of ${same.length}`;
-    return { key: photo.id, place: photo.place, src: gymPhotoUrl({ slug, photoId: photo.id }), alt };
+    const where = GYM_PAGE_PHOTO_PLACE_WORDS[photo.place] ?? (page.sections ?? []).find((one) => one.id === photo.place)?.title ?? '';
+    const alt = photo.place === 'main' ? page.name : `${page.name}, ${where} photo ${same.indexOf(photo) + 1} of ${same.length}`;
+    return { key: photo.id, place: photo.place, ...drawnPhoto(api, slug, photo), alt };
   });
-  return <GymPageView page={page} photos={photos} logoSrc={page.logo ? gymLogoUrl({ slug, logoId: page.logo.id }) : null} send={send} />;
+  // The logo is drawn a few hundred pixels wide at most: its small copy where it has one (Q6).
+  const logoSrc = page.logo ? api.logoUrl(slug, page.logo.id, page.logo.small === true) : null;
+  return (
+    <GymPageView
+      page={page}
+      photos={photos}
+      logoSrc={logoSrc}
+      send={send}
+      report={(body) => api.report(slug, body)}
+      join={join}
+      overlay={paidId !== null ? <JoinReturn paymentId={paidId} status={join.status} onClose={closePaid} /> : null}
+    />
+  );
 }

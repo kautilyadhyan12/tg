@@ -1,0 +1,53 @@
+/* A business's website's own stylesheet (ROADMAP Stage 2 item 29, Q6): Tailwind built from the website's own files alone
+   (`tailwind.website.config.js`), and the base rules of the console's stylesheet (`index.css`) the website's page relies on,
+   the same, so the website looks as it did inside the console's bundle. Its fonts are the looks' own (`pages/gymPage.css`). */
+@config "../tailwind.website.config.js";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: #0A0908;
+    color: rgba(255, 255, 255, 0.90);
+    font-family: system-ui, sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    color: rgba(255, 255, 255, 0.95);
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  img {
+    max-width: 100%;
+    height: auto;
+  }
+
+  input, textarea, select, button {
+    font-family: inherit;
+  }
+}

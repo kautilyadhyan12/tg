@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { env } from "node:process";
 import { afterEach, describe, expect, it } from "vitest";
 import { phoneAppExtraSchema } from "@app/shared";
-import config, { EXPO_PROJECT, IPHONE_ASKS, IPHONE_ASKS_ABOUT, STORE, iphoneStoreConfig } from "../app.config";
+import config, { EXPO_PROJECT, IPHONE_ASKS, IPHONE_ASKS_ABOUT, IPHONE_BACKGROUND, STORE, iphoneStoreConfig } from "../app.config";
 import {
   clearChecked,
   expectedFrom,
@@ -142,7 +142,11 @@ describe("the store's iPhone app (41i)", () => {
   });
 
   it("asks in KWAZO's sentences alone, as every other build", () => {
-    expect(iphoneStoreConfig({}).ios?.infoPlist).toEqual({ ...IPHONE_ASKS, LSApplicationQueriesSchemes: [...IPHONE_ASKS_ABOUT] });
+    expect(iphoneStoreConfig({}).ios?.infoPlist).toEqual({
+      ...IPHONE_ASKS,
+      LSApplicationQueriesSchemes: [...IPHONE_ASKS_ABOUT],
+      UIBackgroundModes: [...IPHONE_BACKGROUND],
+    });
   });
 
   it("needs no Firebase file and no Android upload key, which Expo's cloud never has", () => {

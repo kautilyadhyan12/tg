@@ -21,6 +21,7 @@ import {
   membershipKeptEmail,
   renewalReminderEmail,
   staffInviteFrom,
+  websiteJoinWelcomeEmail,
 } from "../src/email/templates.js";
 
 const CONTACT = "If you have any questions, you can call +1 312 555 0199 or email desk@ironhouse.test.";
@@ -60,25 +61,45 @@ const CASES: Record<string, Case> = {
     links: [INVITE_LINKS.joinLink, INVITE_LINKS.notMeLink, INVITE_LINKS.unsubscribeLink],
     sentBy: "Sent by KWAZO on behalf of Iron House, 12 High Street, Leeds LS1 1AA.",
   },
+  welcome: {
+    mail: websiteJoinWelcomeEmail({
+      to: "maya@example.test",
+      gymName: "Iron House",
+      gymCity: "Leeds",
+      postalAddress: "12 High Street, Leeds LS1 1AA",
+      joinLink: INVITE_LINKS.joinLink,
+      unsubscribeLink: INVITE_LINKS.unsubscribeLink,
+    }),
+    subject: "Welcome to Iron House — get the app",
+    // Q7 (Kd, 2026-12-12): somebody who has just joined on the website and paid is welcomed, and told where the receipt is.
+    lines: [
+      "Thanks for joining Iron House in Leeds. We're glad to have you as a member.",
+      "To see your membership, get the KWAZO app and sign in with this email address, maya@example.test.",
+      "Your payment receipt comes from Square in a separate email.",
+      "you joined Iron House on its website. We won't send you another unless you ask Iron House for one.",
+    ],
+    links: [INVITE_LINKS.joinLink, INVITE_LINKS.unsubscribeLink],
+    sentBy: "Sent by KWAZO on behalf of Iron House, 12 High Street, Leeds LS1 1AA.",
+  },
   lead1: {
     mail: leadEmail(1),
     subject: "Thank you for your interest in Iron House",
     // Standard words on purpose (Kd, 2026-11-14), here and in the two below.
-    lines: ["Hi Priya,", "We'd be happy to show you around Iron House.", "You're welcome to visit during our opening hours, or reply to this email with any questions.", "you asked Iron House about joining and said they could email you."],
+    lines: ["Hi Priya,", "Thank you for getting in touch. We'd be glad to show you around Iron House and answer any questions.", "You're welcome to visit during our opening hours, or reply to this email to arrange a time.", "you asked Iron House about joining and said they could email you."],
     links: [LEAD.unsubscribeLink],
     sentBy: "Sent by KWAZO on behalf of Iron House, 12 Kirkgate, Leeds LS1 6BY.",
   },
   lead2: {
     mail: leadEmail(2),
-    subject: "Come and see us at Iron House",
-    lines: ["Hi Priya,", "We're following up on your interest in joining. Would you like to visit for a tour or try a session?", "Reply with a day that suits you and we'll arrange it.", "you asked Iron House about joining and said they could email you."],
+    subject: "Would you like to visit Iron House?",
+    lines: ["Hi Priya,", "We're following up on your interest in joining. Would you like to come in for a tour or try a session?", "Reply to this email with a day that suits you and we'll arrange it.", "you asked Iron House about joining and said they could email you."],
     links: [LEAD.unsubscribeLink],
     sentBy: "Sent by KWAZO on behalf of Iron House, 12 Kirkgate, Leeds LS1 6BY.",
   },
   lead3: {
     mail: leadEmail(3),
-    subject: "Still thinking about Iron House?",
-    lines: ["Hi Priya,", "This is our last follow-up email.", "If you'd like to join or have any questions, reply to this email. We'd be glad to welcome you.", "you asked Iron House about joining and said they could email you."],
+    subject: "Still interested in Iron House?",
+    lines: ["Hi Priya,", "This is our last follow-up email, so we won't write again unless we hear from you.", "If you'd like to join or have any questions, reply to this email at any time. We'd be glad to welcome you.", "you asked Iron House about joining and said they could email you."],
     links: [LEAD.unsubscribeLink],
     sentBy: "Sent by KWAZO on behalf of Iron House, 12 Kirkgate, Leeds LS1 6BY.",
   },
@@ -293,6 +314,7 @@ CASES.cardRequest = {
 /** Each email's whole reason, so two emails' reasons can never be swapped unseen. */
 const WHY: Record<string, string> = {
   invite: "You're receiving this because Iron House has you on its member list and asked us to invite you. We won't send you another unless you ask Iron House for one.",
+  welcome: "You're receiving this because you joined Iron House on its website. We won't send you another unless you ask Iron House for one.",
   lead1: "You're receiving this because you asked Iron House about joining and said they could email you.",
   lead2: "You're receiving this because you asked Iron House about joining and said they could email you.",
   lead3: "You're receiving this because you asked Iron House about joining and said they could email you.",
@@ -387,9 +409,9 @@ describe("every member email keeps every line it carried before the move", () =>
   it("each has a short heading of its own, never its first sentence again", () => {
     const headings: Record<string, string> = {
       invite: "Join Iron House in the app",
-      lead1: "Thank you for your interest",
-      lead2: "Come and see us",
-      lead3: "Still thinking about joining?",
+      lead1: "Come and see us",
+      lead2: "Would you like to visit?",
+      lead3: "Still interested in joining?",
       declined: "Your payment could not be processed",
       expiring: "Your card on file expires this month",
       renewal: "Upcoming membership renewal",

@@ -792,7 +792,7 @@ export async function voidFeePayment(
     if (payment.undone) return { kind: "ok" };
     if (payment.method === "terminal") return { kind: "terminal_payment" };
     if (payment.method === "company") return { kind: "card_payment" };
-    if (payment.method === "app") return { kind: "app_payment" };
+    if (payment.method === "app" || payment.method === "online" || payment.method === "cash_app") return { kind: "app_payment" };
     if (entry.past) return { kind: "past_member" };
     const out = await squareMoneyOut(tx, input.gymId, input.membershipId);
     if (out !== null) return out;

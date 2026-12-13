@@ -1,7 +1,7 @@
 // The app's list of the coach's clips (apps/mobile/src/camera/voiceClips.ts), made by voice-cut from the lines file so
 // that Metro, which needs every file named in the code, bundles exactly the clips the lines have.
 import { dirname, join } from "node:path";
-import { clipName, type Voice } from "@app/shared";
+import { clipName, type Voice } from "@app/shared/movement";
 import { CLIPS } from "./voiceLines.js";
 
 export const CLIPS_MODULE = join(dirname(CLIPS), "..", "src", "camera", "voiceClips.ts");

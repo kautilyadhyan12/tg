@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { mistakeMark, type ExerciseCamera, type Movement } from "@app/shared";
+import { mistakeMark, type ExerciseCamera, type Movement } from "@app/shared/movement";
 import { Coach, checkedOf, coachWords, readPosition, type MeasuredBody } from "../src/index.js";
 import { exercisesOf, fitForm } from "../scripts/formCheck.js";
 import { proofVideos, readExercise, readMovement, runMovement } from "../scripts/movementCheck.js";
@@ -168,11 +168,12 @@ describe("every mistake of the research file is in its camera file, each marked"
 
 // A file not yet on master keeps its first version through the job that makes it (no saved set has named it): from its
 // merge on, any change to it or its movement raises its version here. Version 2 (54k-i): the lunge's "legs split" at 29, half way to
-// a half-turned PVC front squat whose shins read 19.5 apart.
+// a half-turned PVC front squat whose shins read 19.5 apart. Version 3 (54s-ii): at 31, half way to a thruster's squat whose shins
+// read 25.2 apart beside a caption printed on the floor.
 describe("its camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
-  it("smith_machine_split_squat, on the lunge: its file and its movement's are what version 2 was made from: change either and raise it here", () => {
+  it("smith_machine_split_squat, on the lunge: its file and its movement's are what version 3 was made from: change either and raise it here", () => {
     const made = createHash("sha256").update(text("exercises/smith_machine_split_squat.json")).update(text("movements/lunge.json")).digest("hex");
-    expect([FILE.version, made]).toEqual([2, "2259be5717a38b669a4c2661ee63ada90bc1089c5520d769779a2f1aafbeddb9"]);
+    expect([FILE.version, made]).toEqual([3, "5fe30e58280b794b39ed5446c6f4714e6fddd9a91259237ffdb4f8544fa4a690"]);
   });
 });

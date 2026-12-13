@@ -1,0 +1,97 @@
+{
+  "format": 1,
+  "id": "barbell_thruster",
+  "version": 1,
+  "movement": "thruster",
+  "research": "Kd's research file \"Barbell Thruster\"; its clip is made from Barbell Thruster1.mp4, filmed from the front and half turned (54s-ii).",
+  "cue": {
+    "words": "Bar on the front of your shoulders, elbows high. Squat to parallel, then drive up and press the bar overhead.",
+    "source": "Research file, correct procedure: the bar in the front rack, elbows high and forward; sit the hips down, at least to parallel; reverse the squat explosively and press the bar overhead in one movement."
+  },
+  "mistakes": [
+    {
+      "id": "top_pause",
+      "name": "Pausing at the top of the squat",
+      "source": "Research file: \"Pausing at the top of the squat: This kills the momentum from the legs and makes the press a slow strict press.\"",
+      "camera": "not checked",
+      "why": "The squat standing up and the press starting are a tenth of a second apart, and no source gives a pause as a time; Kd's 9 people each press as the legs finish, so no video shows it done wrong to set a line from."
+    },
+    {
+      "id": "rack_elbows_drop",
+      "name": "Elbows dropping in the front rack",
+      "source": "Research file: \"Elbows dropping in the squat: The bar rolls forward and the torso collapses.\"",
+      "camera": "not checked",
+      "why": "The elbows' height is the upper arm's lean from hanging, and in a front rack facing the phone the upper arms point at it: on Kd's facing thruster people the picture refuses them in the rack and only the 3D points read them (measured 2026-12-12). No line is set from them."
+    },
+    {
+      "id": "lean_forward",
+      "name": "Leaning too far forward",
+      "source": "Research file: \"Chest collapsing or leaning forward: This overloads the lower back and drifts the bar ahead.\"",
+      "camera": "not checked",
+      "why": "A lean is read side on only, and Kd's thruster people are filmed facing the phone or half turned: the camera read it on 2 reps of one woman (Barbell Thruster1) as filmed (measured 2026-12-12), so no line is set from them."
+    },
+    {
+      "id": "heels_lift",
+      "name": "Heels lifting",
+      "source": "Research file: \"Heels lifting: The weight shifts forward and the knees get stressed.\"",
+      "camera": "cannot see",
+      "why": "On proper squats the heel point alone reads up to 11.5 cm above where it stood from a phone on the floor (52b-ii-a), and a thruster's drive may finish up on the toes: the camera cannot tell a fault from the finish."
+    },
+    {
+      "id": "knees_cave_in",
+      "name": "Knees caving inward",
+      "source": "Research file: \"Knees caving inward: This points to weak hips or poor control. Push the knees out over the toes.\" ACE: keep your knees in line with your second toes.",
+      "camera": "not checked",
+      "why": "The squat reads it from the knees' width against the feet's, facing the phone, over the rep. Of Kd's 7 thruster people who set numbers, the camera read it on 4 reps of one man (Barbell Thruster3) as filmed (measured 2026-12-12), and none of his thrusters shows the knees caving: a line set from one person is no line, and a correction is never spoken in doubt."
+    },
+    {
+      "id": "squat_shallow",
+      "name": "Squatting too shallow",
+      "source": "Research file: \"Squatting too shallow: This cuts the range of motion and the leg work. Reach at least parallel.\"",
+      "camera": "counting",
+      "rule": "depth"
+    },
+    {
+      "id": "presses_early",
+      "name": "Pressing before the legs finish",
+      "source": "Research file: \"Pressing before the legs finish: The arms do the work alone and you lose power.\"",
+      "camera": "not checked",
+      "why": "This is the order of the knees straightening and the arms rising, a tenth of a second apart; no video of Kd's shows it done wrong, and proper reps alone set no line."
+    },
+    {
+      "id": "lean_back",
+      "name": "Leaning back or over-arching",
+      "source": "Research file: \"Leaning back to press: This hyperextends the lower back.\"",
+      "camera": "not checked",
+      "why": "The camera's lean of the trunk has no direction yet: side on, a lean forward at the top would read as a lean back (54k-ii). Checked once the camera reads which way the trunk leans (54)."
+    },
+    {
+      "id": "bar_drifts",
+      "name": "Bar drifting forward",
+      "source": "Research file: \"Bar path drifting forward: The bar should travel close to the face and finish over the mid-foot.\"",
+      "camera": "not checked",
+      "why": "The bar is not a body point, and the hands' place against the shoulders and feet at each height of the press is read by no measure yet."
+    },
+    {
+      "id": "soft_lockout",
+      "name": "Soft lockout",
+      "source": "Research file: \"Soft elbows at lockout: The bar is unstable and puts stress on the shoulders.\"",
+      "camera": "not checked",
+      "why": "A soft lockout stops a few degrees short of straight, and the higher arm's elbow at the top of Kd's thruster people's proper reps reads 155.8 degrees at the least: a line short of straight would refuse them. The camera refuses only a press stopped about half way, the elbow under 131: \"Straighten your arms overhead.\""
+    },
+    {
+      "id": "drops_to_shoulders",
+      "name": "Dropping the bar onto the shoulders",
+      "source": "Research file: \"Crashing the bar into the shoulders: Absorb the bar softly by bending the knees as it comes down.\"",
+      "camera": "not checked",
+      "why": "Landing the bar softly is the knees bending as it lands, which each of Kd's people does as the next squat begins; a stiff landing is a jolt in a fraction of a second, which no measure reads."
+    },
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file: \"Rounded back during the squat: This is a serious injury risk, so keep the spine neutral.\"",
+      "camera": "cannot see",
+      "why": "No point of the pose model lies on the spine, so the back's shape between the hips and the shoulders is not read."
+    }
+  ]
+}

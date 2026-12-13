@@ -13,7 +13,7 @@
 // A file is refused whole unless its plan, its video, its model and its cores are this run's (`Sums`): a folder's old
 // file is never read as a new one, and a run on other cores is never judged as the one asked for (51b).
 // Whether a chip that differs counts the same is not this file's to say: from job 52a, the proof table's.
-import { KP, type MovementFrame, type PhoneHeat, type PhoneTestDelegate, type SeenPerson } from "@app/shared";
+import { KP, type MovementFrame, type PhoneHeat, type PhoneTestDelegate, type SeenPerson } from "@app/shared/movement";
 import { MAIN_JOINTS, MEASURE_LIST, type CheckedBody, type MeasureName, type MeasuredBody, type SteadyBody, type Unit } from "../src/index.js";
 import { runChecks, runSteady, steadinessOf } from "./bodyCheck.js";
 import type { BodyPoints } from "./bodyPoints.js";

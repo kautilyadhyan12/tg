@@ -1,0 +1,177 @@
+{
+  "format": 1,
+  "name": "curl",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, side-on, the arms and the weight in the picture.",
+  "drive": {
+    "measure": "forearms lean",
+    "toward": "higher",
+    "read": "either",
+    "sides": "each"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atMost": 90,
+      "from": "The arm extended, the hand below the elbow: the forearm within 90 degrees of hanging (not fitted)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atMost": 80,
+      "from": "The upper arm below level (not fitted)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "both elbows"
+        ]
+      },
+      "atLeast": 120,
+      "seen": "when-seen",
+      "from": "The arm nearly straight: the elbow within 60 degrees of straight (not fitted)."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 47,
+      "seen": "always",
+      "short": "Curl all the way up to count.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from 17 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 365 reps: a quarter of the way back towards standing from the shallowest rep (63.76; standing 0)."
+    },
+    {
+      "name": "curled up",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atLeast": 78,
+      "seen": "always",
+      "standard": {
+        "at": 78,
+        "room": "none",
+        "source": "Not fitted: half way between the shallowest proper curl, 85.89 as filmed and under every held replay, and the furthest other movement's rep the line refuses, 70.90 (Kd getting up from a chair, pictures dropped unevenly). Fitted from the people it was 71, and 94 with an incline curler left out, who was then told to curl higher on two of his four curls."
+      },
+      "short": "Curl all the way up to count.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from its standard, 78 (its source beside it), used as it is. The people's shallowest rep reads 85.89."
+    },
+    {
+      "name": "elbow bends",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "both elbows"
+        ]
+      },
+      "atMost": 133,
+      "seen": "when-seen",
+      "from": "Set by movement-check from 17 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 365 reps: half way to the nearest rep of another movement, as filmed, that only this rule keeps out (149.16: movementCheck.ts `keptOut`), nearer than the usual room (118.75; standing 166.58)."
+    },
+    {
+      "name": "upper arm stays",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atMost": 51,
+      "seen": "when-seen",
+      "from": "Set by movement-check from 17 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 365 reps: half way to the nearest rep of another movement, as filmed, that only this rule keeps out (60.76: movementCheck.ts `keptOut`), nearer than the usual room (42.40; standing 0)."
+    },
+    {
+      "name": "arms stay low",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "higher upper arm lean"
+        ]
+      },
+      "atMost": 96,
+      "seen": "when-seen",
+      "from": "Set by movement-check from 17 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 365 reps: beyond the furthest rep by half its distance from the middle rep (77.07; standing 16.36)."
+    },
+    {
+      "name": "trunk still",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 47,
+      "seen": "when-seen",
+      "standard": {
+        "at": 47,
+        "room": "none",
+        "source": "Not fitted: half way between the furthest a proper curl moves the trunk, 42.58 as filmed and under every held replay, and the least Kd sitting up on a bed does, 51.91 under every held replay (told the curl's words): the people's own room, 56, let it in."
+      },
+      "from": "Set by movement-check from its standard, 47 (its source beside it), used as it is. The people's furthest rep reads 38.93."
+    },
+    {
+      "name": "hips stay",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "hips up the picture"
+        ]
+      },
+      "atMost": 0.37,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.37,
+        "room": "none",
+        "source": "Not fitted: half way between the furthest a proper curl moves the hips up or down the picture, 0.33 of a leg (Kd's dumbbell preacher curler under a tilted phone, the pad hiding his hips), and the least a squat with the arms curled does, 0.42 (his sumo squat, the hands at the chest): the people's own room, 0.45, let that squat in."
+      },
+      "from": "Set by movement-check from its standard, 0.37 (its source beside it), used as it is. The people's furthest rep reads 0.33."
+    },
+    {
+      "name": "takes its time",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "time"
+      },
+      "atLeast": 0.5,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.5,
+        "room": "none",
+        "source": "Not fitted: Kd's quickest curl takes 1.07 s from half way up to back down (his facing EZ-bar curler), 0.8 s under the replay done in three quarters of the time; the hands on a barbell behind the neck flicker 0.1 to 0.3 s in the pose model's points (his barbell lunge), so a rep under half a second is no curl (54m-i)."
+      },
+      "from": "Set by movement-check from its standard, 0.5 (its source beside it), used as it is. The people's furthest rep reads 1.07."
+    }
+  ]
+}

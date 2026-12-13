@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { engineSetSummarySchema, setSummarySchema } from "@app/shared";
+import { engineSetSummarySchema, setSummarySchema } from "@app/shared/movement";
 import { MATCH_LIMITS, MovementMatcher, SetRecord, WATCHED_GAP, repScore, type FormStatus, type MatchFrame, type RepResult } from "../src/index.js";
 import { runOf } from "../scripts/measureCheck.js";
 import { proofVideos, readExercise, readMovement, withLeadIn } from "../scripts/movementCheck.js";

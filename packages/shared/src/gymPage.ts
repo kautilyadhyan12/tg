@@ -16,8 +16,10 @@ import {
   MEMBER_LIST_MAX_NAME_CHARS,
   MEMBER_LIST_MAX_TYPED_PHONE_CHARS,
 } from "./memberList.js";
-import { gymHoursSchema, orgTypeSchema } from "./orgs.js";
+import { CLASS_TYPES_MAX } from "./classes.js";
+import { gymClockFormatSchema, gymHoursSchema, orgTypeSchema } from "./orgs.js";
 import { GYM_PAGE_LINK_MAX_CHARS, GYM_PAGE_NO_LINKS, gymPageLinksSchema } from "./pageLinks.js";
+import { paymentDetailInAny, type PaymentDetail } from "./paymentDetails.js";
 import { ROBOT_CHECK_TOKEN_MAX_CHARS } from "./robotCheck.js";
 
 /** The facilities a gym may tick, in the order the page lists them. The amenity
@@ -99,6 +101,144 @@ export const gymPagePhotoPlaceSchema = z.enum(GYM_PAGE_PHOTO_PLACES);
 export type GymPagePhotoPlace = z.infer<typeof gymPagePhotoPlaceSchema>;
 /** How many photos each place shows: one at the top, three in a part. */
 export const GYM_PAGE_PHOTOS_PER_PLACE: Record<GymPagePhotoPlace, number> = { main: 1, about: 3, memberships: 3, facilities: 3 };
+
+// ── SECTIONS OF THE BUSINESS'S OWN (ROADMAP Stage 2 item 29, Q10; spec Part 3 §16.11) ──
+//
+// Up to six, such as Kids classes (Kd, 2026-12-09: "will the gym be able to add some extra section like kids class ... may be
+// we should give upto a limit"), each a title, its words and up to three photos. A section is a part of the page like the
+// others: named in the page's list of parts by its id, moved, hidden, and its photos shown only while it is.
+
+export const GYM_PAGE_MAX_SECTIONS = 6;
+export const GYM_PAGE_SECTION_TITLE_CHARS = 40;
+export const GYM_PAGE_SECTION_WORDS_CHARS = 1000;
+export const GYM_PAGE_PHOTOS_PER_SECTION = 3;
+
+/** A section's id: the browser makes it when the section is added, so its photos can name it in the same Save. Written in
+ *  small letters, as the database writes it back. */
+export const gymPageSectionIdSchema = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+export const gymPageSectionSchema = z
+  .object({ id: gymPageSectionIdSchema, title: z.string().max(GYM_PAGE_SECTION_TITLE_CHARS), words: z.string().max(GYM_PAGE_SECTION_WORDS_CHARS) })
+  .strict();
+export type GymPageSection = z.infer<typeof gymPageSectionSchema>;
+export const gymPageSectionsSchema = z
+  .array(gymPageSectionSchema)
+  .max(GYM_PAGE_MAX_SECTIONS)
+  .refine((list) => new Set(list.map((one) => one.id)).size === list.length, { message: "a section twice" });
+
+// ── COACHES (ROADMAP Stage 2 item 29, Q11; spec Part 3 §16.11) ──
+//
+// Up to twelve, each a photo, a name, a role and a few lines, linked to one of the business's staff or typed for somebody with
+// no account. A real person on a public website: each is shown only once the business ticks that they agreed, a linked one
+// only while still on its staff, and the whole part only while the business shows it.
+
+export const GYM_PAGE_MAX_COACHES = 12;
+export const GYM_PAGE_COACH_NAME_CHARS = 60;
+export const GYM_PAGE_COACH_ROLE_CHARS = 40;
+export const GYM_PAGE_COACH_WORDS_CHARS = 300;
+
+/** A coach as Your website sends and keeps it: `staffUserId` the member of staff it is, or null for a name typed; `agreed`
+ *  the business's tick that they agreed to be on its website. The id is made by the browser, as a section's is. */
+export const gymPageCoachSchema = z
+  .object({
+    id: gymPageSectionIdSchema,
+    staffUserId: z.uuid().nullable(),
+    name: z.string().max(GYM_PAGE_COACH_NAME_CHARS),
+    role: z.string().max(GYM_PAGE_COACH_ROLE_CHARS),
+    words: z.string().max(GYM_PAGE_COACH_WORDS_CHARS),
+    agreed: z.boolean(),
+    /** The coach as this window loaded them, counted up each time they are changed: a Save sending an older one is refused, so
+     *  a window loaded before can never put back a tick taken off since. Null for one added in this window. */
+    version: z.number().int().min(1).nullable(),
+  })
+  .strict();
+export type GymPageCoach = z.infer<typeof gymPageCoachSchema>;
+export const gymPageCoachesSchema = z
+  .array(gymPageCoachSchema)
+  .max(GYM_PAGE_MAX_COACHES)
+  .refine((list) => new Set(list.map((one) => one.id)).size === list.length, { message: "a coach twice" })
+  .refine(
+    (list) => {
+      const linked = list.flatMap((one) => (one.staffUserId === null ? [] : [one.staffUserId.toLowerCase()]));
+      return new Set(linked).size === linked.length;
+    },
+    { message: "one member of staff twice" },
+  );
+/** A coach as staff read it: `onStaff` false for one linked to somebody no longer on the business's staff, who is not shown. */
+export const gymPageStaffCoachSchema = gymPageCoachSchema.extend({ version: z.number().int().min(1), onStaff: z.boolean() }).strict();
+export type GymPageStaffCoach = z.infer<typeof gymPageStaffCoachSchema>;
+/** A coach as a visitor reads them: nothing about their account, only what the business wrote. */
+export const publicGymCoachSchema = z
+  .object({ id: gymPageSectionIdSchema, name: z.string().min(1), role: z.string(), words: z.string() })
+  .strict();
+export type PublicGymCoach = z.infer<typeof publicGymCoachSchema>;
+/** The most of the business's staff Your website lists to link a coach to. */
+export const GYM_PAGE_STAFF_LISTED = 500;
+/** A member of the business's staff Your website can link a coach to. */
+export const gymPageStaffChoiceSchema = z.object({ userId: z.uuid(), name: z.string() }).strict();
+export type GymPageStaffChoice = z.infer<typeof gymPageStaffChoiceSchema>;
+
+/** What staff read when a coach cannot be kept or found. */
+export const COACH_WORDS = {
+  needs_name: "Add this person's name, or remove them.",
+  not_staff: "Pick somebody on your staff, or type the name of somebody without an account.",
+  changed: "The people on your website were changed somewhere else, and now show those changes. Check them and press Save again.",
+  /** The same refusal when the page could not be read again, so the builder cannot show those changes. */
+  changed_unread: "The people on your website were changed somewhere else. Refresh this page to see those changes.",
+  not_found: "This person has been removed. Press Cancel changes and make your change again.",
+} as const;
+
+/** A coach as it is kept: the name and role one line each, the words with their lines. */
+export const tidyCoach = (c: GymPageCoach): GymPageCoach => ({ ...c, name: oneLine(c.name), role: oneLine(c.role), words: tidyAnswer(c.words) });
+/** Why a coach cannot be kept: one with no name has nothing to show. */
+export const coachProblem = (c: GymPageCoach): "needs_name" | null => (oneLine(c.name) === "" ? "needs_name" : null);
+
+/** What the business's kind calls its coaches: the part's name (`title`) and one of them in a sentence (`one`). A clinic's
+ *  people are its team. */
+export const COACHES_WORDS: Record<z.infer<typeof orgTypeSchema>, { title: string; one: string }> = {
+  gym: { title: "Trainers", one: "trainer" },
+  studio: { title: "Coaches", one: "coach" },
+  crossfit_box: { title: "Coaches", one: "coach" },
+  yoga_studio: { title: "Teachers", one: "teacher" },
+  pilates_studio: { title: "Instructors", one: "instructor" },
+  personal_trainer: { title: "Trainers", one: "trainer" },
+  clinic: { title: "Our team", one: "team member" },
+};
+/** The kind's words, a kind the list does not have reading as a gym's. */
+export const coachesWords = (orgType: string | null | undefined): { title: string; one: string } =>
+  COACHES_WORDS[orgTypeSchema.catch("gym").parse(orgType)];
+
+/** A coach's photo is in the spot `coach:{id}`: one photo each, never a part of the page on its own. */
+const COACH_SPOT = /^coach:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+export const GYM_PAGE_PHOTOS_PER_COACH = 1;
+export const coachSpot = (coachId: string): string => `coach:${coachId}`;
+/** The coach a spot is the photo of, or null for a place or a section. */
+export const coachOfSpot = (spot: string): string | null => COACH_SPOT.exec(spot)?.[1] ?? null;
+export const isCoachSpot = (spot: string): boolean => COACH_SPOT.test(spot);
+
+/** Where a photo is: one of the places above, one of the business's own sections by its id, or a coach's (`coach:{id}`). */
+export const gymPagePhotoSpotSchema = z.union([gymPagePhotoPlaceSchema, gymPageSectionIdSchema, z.string().regex(COACH_SPOT)]);
+/** A fixed place's name, a section's id or a coach's spot. */
+export type GymPagePhotoSpot = GymPagePhotoPlace | (string & {});
+/** Whether a spot is one of the fixed places, not a section or a coach. */
+export const isPhotoPlace = (spot: string): spot is GymPagePhotoPlace => (GYM_PAGE_PHOTO_PLACES as readonly string[]).includes(spot);
+/** How many photos a spot shows: a section three, a coach one, a fixed place its own number. */
+export const photosPerSpot = (spot: string): number =>
+  isPhotoPlace(spot) ? GYM_PAGE_PHOTOS_PER_PLACE[spot] : isCoachSpot(spot) ? GYM_PAGE_PHOTOS_PER_COACH : GYM_PAGE_PHOTOS_PER_SECTION;
+
+/** What staff read when a section cannot be kept or found. */
+export const SECTION_WORDS = {
+  needs_title: "Give this section a title, or remove it.",
+  changed: "Your sections were changed somewhere else, and now show those changes. Check them and press Save again.",
+  /** The same refusal when the page could not be read again, so the builder cannot show those changes. */
+  changed_unread: "Your sections were changed somewhere else. Refresh this page to see those changes.",
+  not_found: "This section has been removed. Press Cancel changes and make your change again.",
+} as const;
+
+/** A section as it is kept: its title one line, its words with their lines. */
+export const tidySection = (s: GymPageSection): GymPageSection => ({ id: s.id, title: oneLine(s.title), words: tidyAnswer(s.words) });
+/** Why a section cannot be kept: one with no title has no heading and no name in the menu. */
+export const sectionProblem = (s: GymPageSection): "needs_title" | null => (oneLine(s.title) === "" ? "needs_title" : null);
+
 export const GYM_PAGE_PHOTO_PLACE_WORDS: Record<GymPagePhotoPlace, string> = {
   main: "The big photo at the top",
   about: "About us",
@@ -106,14 +246,24 @@ export const GYM_PAGE_PHOTO_PLACE_WORDS: Record<GymPagePhotoPlace, string> = {
   facilities: "Facilities",
 };
 
-/** The most photos one page shows (every place full), and how big each may be once the browser has shrunk it. */
-export const GYM_PAGE_MAX_PHOTOS = 10;
+/** The most photos one page shows (every place and every section full), and how big each may be once the browser has shrunk
+ *  it. */
+export const GYM_PAGE_MAX_PLACE_PHOTOS = GYM_PAGE_PHOTO_PLACES.reduce((sum, place) => sum + GYM_PAGE_PHOTOS_PER_PLACE[place], 0);
+export const GYM_PAGE_MAX_PHOTOS =
+  GYM_PAGE_MAX_PLACE_PHOTOS + GYM_PAGE_MAX_SECTIONS * GYM_PAGE_PHOTOS_PER_SECTION + GYM_PAGE_MAX_COACHES * GYM_PAGE_PHOTOS_PER_COACH;
 export const GYM_PAGE_PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 /** Longest side the browser shrinks a photo to before it is sent. */
 export const GYM_PAGE_PHOTO_SEND_SIDE = 2000;
 /** What the server takes from anything that did not go through the browser's shrink. */
 export const GYM_PAGE_PHOTO_MAX_SIDE = 8000;
 export const GYM_PAGE_PHOTO_MAX_PIXELS = 40_000_000;
+/** The small copy the browser makes of each photo as it is added (Q6): what a phone's screen and a shared link's preview show.
+ *  At most 1,200 px on its longest side and 300 KB: WhatsApp's guide asks for a link's picture under 600 KB, and 300 KB is
+ *  the size its previews are found to show every time. A photo added before Q6 has none and is sent whole. */
+export const GYM_PAGE_SMALL_SIDE = 1200;
+export const GYM_PAGE_SMALL_MAX_BYTES = 300 * 1024;
+/** The logo's small copy: the website draws it a few hundred pixels wide at most. */
+export const GYM_LOGO_SMALL_SIDE = 600;
 export const GYM_PAGE_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 export type GymPagePhotoType = (typeof GYM_PAGE_PHOTO_TYPES)[number];
 
@@ -128,8 +278,12 @@ export const gymPagePhotoSchema = z
   })
   .strict();
 export type GymPagePhoto = z.infer<typeof gymPagePhotoSchema>;
-/** A page's photo with its place (Q3). */
-export const gymPagePlacedPhotoSchema = gymPagePhotoSchema.extend({ place: gymPagePhotoPlaceSchema }).strict();
+/** A photo's small copy (Q6): its size; its picture is at the photo's own address with `/small` after it. */
+export const gymPagePhotoSmallSchema = z.object({ width: z.number().int().positive(), height: z.number().int().positive() }).strict();
+/** A page's photo with its place (Q3), or the id of the section it is in (Q10), and its small copy, or null (Q6). */
+export const gymPagePlacedPhotoSchema = gymPagePhotoSchema
+  .extend({ place: gymPagePhotoSpotSchema, small: gymPagePhotoSmallSchema.nullable().default(null) })
+  .strict();
 export type GymPagePlacedPhoto = z.infer<typeof gymPagePlacedPhotoSchema>;
 /** A photo as staff see it: with the key the browser sent it under, so a photo whose
  *  reply was lost is recognised as kept, never sent twice. */
@@ -146,22 +300,28 @@ export const addGymPagePhotoRequestSchema = z
       .regex(/^[A-Za-z0-9+/]+={0,2}$/),
     /** The browser's key for this one picked photo; the same key again is the same photo. */
     uploadKey: z.uuid(),
-    /** Where it goes: it is put last there. */
-    place: gymPagePhotoPlaceSchema,
+    /** Where it goes, a place or a section already saved: it is put last there. */
+    place: gymPagePhotoSpotSchema,
+    /** Its small copy, made by the browser (Q6); a browser that could not make one sends none. */
+    smallBase64: z
+      .string()
+      .min(4)
+      .max(Math.ceil(GYM_PAGE_SMALL_MAX_BYTES / 3) * 4)
+      .regex(/^[A-Za-z0-9+/]+={0,2}$/)
+      .optional(),
   })
   .strict();
 export type AddGymPagePhotoRequest = z.infer<typeof addGymPagePhotoRequestSchema>;
 export const gymPagePhotoResponseSchema = z.object({ photo: gymPageStaffPhotoSchema }).strict();
 
-/** Each place's photos, no more than it shows. */
-export const fitsPlaces = (places: readonly GymPagePhotoPlace[]): boolean =>
-  GYM_PAGE_PHOTO_PLACES.every((place) => places.filter((one) => one === place).length <= GYM_PAGE_PHOTOS_PER_PLACE[place]);
+/** Each place's and each section's photos, no more than it shows. */
+export const fitsPlaces = (places: readonly string[]): boolean => places.every((spot) => places.filter((one) => one === spot).length <= photosPerSpot(spot));
 
 /** The page's photos in a new order and places: every photo it has, each once. */
 export const orderGymPagePhotosRequestSchema = z
   .object({
     photos: z
-      .array(z.object({ id: z.uuid(), place: gymPagePhotoPlaceSchema }).strict())
+      .array(z.object({ id: z.uuid(), place: gymPagePhotoSpotSchema }).strict())
       .max(GYM_PAGE_MAX_PHOTOS)
       .refine((list) => new Set(list.map((p) => p.id)).size === list.length, { message: "a photo twice" })
       .refine((list) => fitsPlaces(list.map((p) => p.place)), { message: "too many photos in one place" }),
@@ -181,11 +341,13 @@ export const GYM_PAGE_PHOTO_WORDS = {
   not_found: "This photo has already been removed.",
 } as const;
 
-/** What staff read when a place already has every photo it shows. */
-export const photoPlaceFullWords = (place: GymPagePhotoPlace): string =>
+/** What staff read when a place already has every photo it shows; a section is named by its title. */
+export const photoPlaceFullWords = (place: GymPagePhotoSpot, sectionTitle = "This section"): string =>
   place === "main"
     ? "Your website already has a big photo at the top. Remove it to add another."
-    : `${GYM_PAGE_PHOTO_PLACE_WORDS[place]} shows up to ${String(GYM_PAGE_PHOTOS_PER_PLACE[place])} photos. Remove one to add another.`;
+    : isCoachSpot(place)
+      ? `${sectionTitle} already has a photo. Remove it to add another.`
+      : `${isPhotoPlace(place) ? GYM_PAGE_PHOTO_PLACE_WORDS[place] : sectionTitle} shows up to ${String(photosPerSpot(place))} photos. Remove one to add another.`;
 
 // ── THE BUSINESS'S LOGO (ROADMAP Stage 2 item 29, Q2; spec Part 3 §16.11) ──
 //
@@ -199,11 +361,17 @@ export const GYM_LOGO_SHARP_SIDE = 500;
 
 /** The page's logo. Its picture is at `/v1/orgs/{gymId}/page/logo/{id}` for staff and `/v1/public/gyms/{slug}/logo/{id}` while
  *  the page is on. */
-export const gymPageLogoSchema = z.object({ id: z.uuid() }).strict();
+export const gymPageLogoSchema = z
+  .object({
+    id: z.uuid(),
+    /** Whether it has a small copy (Q6), at its address with `/small` after it. */
+    small: z.boolean().default(false),
+  })
+  .strict();
 export type GymPageLogo = z.infer<typeof gymPageLogoSchema>;
 
 /** A logo's bytes as base64, as a photo's are sent. A new one takes the old one's place. */
-export const setGymPageLogoRequestSchema = addGymPagePhotoRequestSchema.pick({ contentBase64: true }).strict();
+export const setGymPageLogoRequestSchema = addGymPagePhotoRequestSchema.pick({ contentBase64: true, smallBase64: true }).strict();
 export type SetGymPageLogoRequest = z.infer<typeof setGymPageLogoRequestSchema>;
 export const gymPageLogoResponseSchema = z.object({ logo: gymPageLogoSchema.nullable() }).strict();
 export type GymPageLogoResponse = z.infer<typeof gymPageLogoResponseSchema>;
@@ -285,28 +453,40 @@ export const GYM_PAGE_DEFAULT_COLOUR: GymPageColour = "orange";
 // ── THE PAGE'S PARTS (Q3) ──────────────────────────────────────────────────────
 //
 // The parts a business moves up and down its page, or hides, in the order it chose. The top (the headline, the main
-// photo, the special offer) and Get in touch stay where they are. A part not in the list is hidden, with its photos. Later
-// jobs add their parts here (Q10 to Q12).
+// photo, the special offer) and Get in touch stay where they are. A part not in the list is hidden, with its photos. The
+// business's own sections (Q10) are in the same list, each by its id. Classes, read from the business's timetable, and its
+// coaches came with Q11; a website saved before then has Classes hidden, so its visitors see nothing new until it is shown.
 
-export const GYM_PAGE_PARTS = ["about", "highlights", "memberships", "facilities", "faq", "hours"] as const;
+export const GYM_PAGE_PARTS = ["about", "highlights", "memberships", "classes", "facilities", "coaches", "faq", "hours"] as const;
 export const gymPagePartSchema = z.enum(GYM_PAGE_PARTS);
 export type GymPagePart = z.infer<typeof gymPagePartSchema>;
+/** Each part's name. The coaches' is the business kind's own (`coachesWords`); "Coaches" stands for it where none is known. */
 export const GYM_PAGE_PART_WORDS: Record<GymPagePart, string> = {
   about: "About us",
   highlights: "Why choose us",
   memberships: "Memberships",
+  classes: "Classes",
   facilities: "Facilities",
+  coaches: "Coaches",
   faq: "FAQ",
   hours: "Opening hours",
 };
+/** A part's name on a business of this kind. */
+export const partWords = (part: GymPagePart, orgType: string | null | undefined): string =>
+  part === "coaches" ? coachesWords(orgType).title : GYM_PAGE_PART_WORDS[part];
 
 /** The big line at the top of the page, over its photo (Q3, from Q9). */
 export const GYM_PAGE_MAX_HEADLINE_CHARS = 80;
 /** A page never given an order: every part, as the page drew them before Q3. */
 export const GYM_PAGE_DEFAULT_PARTS: readonly GymPagePart[] = GYM_PAGE_PARTS;
+/** A part in the page's list: one of the parts above, or one of the business's own sections by its id (Q10). */
+export const gymPageListedPartSchema = z.union([gymPagePartSchema, gymPageSectionIdSchema]);
+export type GymPageListedPart = GymPagePart | (string & {});
+/** Whether a part in the list is a section of the business's own. */
+export const isSectionPart = (part: string): boolean => !(GYM_PAGE_PARTS as readonly string[]).includes(part);
 export const gymPagePartsSchema = z
-  .array(gymPagePartSchema)
-  .max(GYM_PAGE_PARTS.length)
+  .array(gymPageListedPartSchema)
+  .max(GYM_PAGE_PARTS.length + GYM_PAGE_MAX_SECTIONS)
   .refine((list) => new Set(list).size === list.length, { message: "a part twice" });
 
 // ── HOW PEOPLE REACH THE BUSINESS (ROADMAP Stage 2 item 29, Q9-a; spec Part 3 §16.11) ──
@@ -439,6 +619,42 @@ export function offerProblem(typed: GymPageOffer, today: string): OwnWordsProble
   return null;
 }
 
+/** The website's words a business types, as Your website holds them and as a Save sends them: each left out is not read. */
+export interface WebsiteWords {
+  headline?: string | undefined;
+  about?: string | undefined;
+  ownFacilities?: readonly string[] | undefined;
+  highlights?: readonly GymPageHighlight[] | undefined;
+  questions?: readonly GymPageQuestion[] | undefined;
+  offer?: GymPageOffer | null | undefined;
+  sections?: readonly GymPageSection[] | undefined;
+  coaches?: readonly GymPageCoach[] | undefined;
+}
+
+/** The payment details in a website's words (Q6; Kd, 2026-12-12), each by the box it is in, keyed as Your website says a
+ *  box's problem: `headline`, `about`, `own-facilities`, `highlight-{i}`, `question-{i}`, `offer`, `section-{id}`,
+ *  `coach-{id}`. Empty when there is none. The server refuses a Save with any; Your website holds Save under its box. */
+export function websitePaymentDetails(words: WebsiteWords): Record<string, PaymentDetail> {
+  const found: Record<string, PaymentDetail> = {};
+  const look = (key: string, texts: readonly string[]): void => {
+    const one = paymentDetailInAny(texts);
+    if (one !== null) found[key] = one;
+  };
+  if (words.headline !== undefined) look("headline", [words.headline]);
+  if (words.about !== undefined) look("about", [words.about]);
+  if (words.ownFacilities !== undefined) look("own-facilities", words.ownFacilities);
+  words.highlights?.forEach((h, i) => {
+    look(`highlight-${String(i)}`, [h.title, h.line]);
+  });
+  words.questions?.forEach((q, i) => {
+    look(`question-${String(i)}`, [q.question, q.answer]);
+  });
+  if (words.offer !== undefined && words.offer !== null) look("offer", [words.offer.title, words.offer.line]);
+  for (const one of words.sections ?? []) look(`section-${one.id}`, [one.title, one.words]);
+  for (const one of words.coaches ?? []) look(`coach-${one.id}`, [one.name, one.role, one.words]);
+  return found;
+}
+
 /** Whether visitors see the offer on `today`, the business's own day: through its last day, never after. */
 export const offerShows = (offer: GymPageOffer | null, today: string): boolean => offer !== null && today <= offer.ends;
 
@@ -455,6 +671,55 @@ export const typedGymPageLinksSchema = z
   .strict();
 export type TypedGymPageLinks = z.infer<typeof typedGymPageLinksSchema>;
 
+// ── CLASSES AND THE TIMETABLE (Q11, with Q12 joined into it; spec Part 3 §16.11) ──
+//
+// Read from Classes when the website is opened, never copied: the next seven days in the business's own calendar, from today,
+// the classes already over left out. A coach's name is shown only for a coach the website shows; the class's own video link
+// is never sent.
+
+export const GYM_PAGE_TIMETABLE_DAYS = 7;
+/** The most classes one day of the website's timetable lists; a day with more says so. */
+export const GYM_PAGE_TIMETABLE_DAY_MAX = 100;
+/** The most kinds of class the website describes: Classes' own most of live ones. */
+export const GYM_PAGE_CLASS_KINDS_MAX = CLASS_TYPES_MAX;
+
+const timetableClassBase = {
+  /** Its day in the business's own calendar, and its start in minutes from that day's midnight. */
+  day: z.iso.date(),
+  startMinute: z.number().int().min(0).max(1439),
+  minutes: z.number().int().min(5).max(600),
+  name: z.string().min(1),
+  cancelled: z.boolean(),
+  online: z.boolean(),
+};
+/** A class as Your website reads it: its coach by who they are, for the website to name only a coach it shows. */
+export const staffTimetableClassSchema = z.object({ ...timetableClassBase, coachUserId: z.uuid().nullable() }).strict();
+export type StaffTimetableClass = z.infer<typeof staffTimetableClassSchema>;
+/** A class as a visitor reads it: the coach's name as the website shows it, or null. */
+export const publicTimetableClassSchema = z.object({ ...timetableClassBase, coach: z.string().nullable() }).strict();
+export type PublicTimetableClass = z.infer<typeof publicTimetableClassSchema>;
+/** A kind of class on the timetable, with the words Classes keeps about it. */
+export const gymPageClassKindSchema = z.object({ name: z.string().min(1), description: z.string() }).strict();
+export type GymPageClassKind = z.infer<typeof gymPageClassKindSchema>;
+
+const timetableBase = {
+  /** The business's today, the first of the seven days. */
+  today: z.iso.date(),
+  clockFormat: gymClockFormatSchema,
+  /** The days that have more classes than the list holds. */
+  cutDays: z.array(z.iso.date()).max(GYM_PAGE_TIMETABLE_DAYS),
+  /** The kinds of class on these days that Classes describes, by name. */
+  kinds: z.array(gymPageClassKindSchema).max(GYM_PAGE_CLASS_KINDS_MAX),
+};
+export const staffTimetableSchema = z
+  .object({ ...timetableBase, classes: z.array(staffTimetableClassSchema).max(GYM_PAGE_TIMETABLE_DAYS * GYM_PAGE_TIMETABLE_DAY_MAX) })
+  .strict();
+export type StaffTimetable = z.infer<typeof staffTimetableSchema>;
+export const publicTimetableSchema = z
+  .object({ ...timetableBase, classes: z.array(publicTimetableClassSchema).max(GYM_PAGE_TIMETABLE_DAYS * GYM_PAGE_TIMETABLE_DAY_MAX) })
+  .strict();
+export type PublicTimetable = z.infer<typeof publicTimetableSchema>;
+
 /** The gym's page as its staff see it in the console. */
 export const gymPageSchema = z
   .object({
@@ -469,8 +734,14 @@ export const gymPageSchema = z
     photos: z.array(gymPageStaffPhotoSchema).max(GYM_PAGE_MAX_PHOTOS),
     /** The business's logo (Q2), or null: the page shows its name alone. */
     logo: gymPageLogoSchema.nullable().default(null),
-    /** The page's address is `/gyms/{slug}`. */
+    /** The name in the website's address. */
     slug: z.string().min(1),
+    /** The website's own address (Q6): `https://kwazo.fyi/{slug}` where the server has the websites' address, this console's
+     *  own `/gyms/{slug}` where it has not. */
+    address: z.string().default(""),
+    /** When KWAZO took the website offline (Q6), or null. Until KWAZO puts it back, visitors read that the page is not
+     *  available, whatever the business saves or publishes. */
+    takenDownAt: z.string().nullable().default(null),
     /** This person may change the page (the owner's `org.manage`); others see it. */
     mayChange: z.boolean(),
     /** The price list's live lines, each with whether the page shows it (Q1), in the page's order. */
@@ -492,6 +763,14 @@ export const gymPageSchema = z
     highlights: z.array(gymPageHighlightSchema).max(GYM_PAGE_MAX_HIGHLIGHTS).default([]),
     offer: gymPageOfferSchema.nullable().default(null),
     questions: z.array(gymPageQuestionSchema).max(GYM_PAGE_MAX_QUESTIONS).default([]),
+    /** The business's own sections (Q10), shown or hidden: the list of parts says which, and where. */
+    sections: z.array(gymPageSectionSchema).max(GYM_PAGE_MAX_SECTIONS).default([]),
+    /** Its coaches, in the website's order, each with whether they agreed and are still on its staff (Q11). */
+    coaches: z.array(gymPageStaffCoachSchema).max(GYM_PAGE_MAX_COACHES).default([]),
+    /** The business's staff now, a coach can be linked to (Q11). */
+    staff: z.array(gymPageStaffChoiceSchema).max(GYM_PAGE_STAFF_LISTED).default([]),
+    /** The next seven days of its timetable, as Classes has them (Q11). */
+    timetable: staffTimetableSchema.nullable().default(null),
   })
   .strict();
 export type GymPage = z.infer<typeof gymPageSchema>;
@@ -532,11 +811,29 @@ export const setGymPageRequestSchema = z
     highlights: z.array(gymPageHighlightSchema).max(GYM_PAGE_MAX_HIGHLIGHTS).optional(),
     offer: gymPageOfferSchema.nullable().optional(),
     questions: z.array(gymPageQuestionSchema).max(GYM_PAGE_MAX_QUESTIONS).optional(),
+    /** Every section of the business's own, as typed (Q10). Left out, they stay as they are. The list of parts names a
+     *  section only if it is here, or kept. */
+    sections: gymPageSectionsSchema.optional(),
+    /** The sections the business removed since it loaded the page, by id: only these go, with their photos. A section the
+     *  business has that is neither sent nor named here refuses the Save, so a window opened earlier never removes one
+     *  added somewhere else since. Read only with `sections`. */
+    sectionsRemoved: z.array(gymPageSectionIdSchema).max(GYM_PAGE_MAX_SECTIONS).optional(),
+    /** The sections added in this window since it loaded the page, by id. A section sent that the business no longer has
+     *  and that is not named here was removed somewhere else since: the Save is refused rather than put it back. Read only
+     *  with `sections`. */
+    sectionsAdded: z.array(gymPageSectionIdSchema).max(GYM_PAGE_MAX_SECTIONS).optional(),
+    /** Every coach, as typed, in the website's order (Q11). Left out, they stay as they are. */
+    coaches: gymPageCoachesSchema.optional(),
+    /** The coaches removed and added in this window since it loaded the page, by id, read as the sections' are: a coach
+     *  added or removed in another window since refuses the Save, never removed or put back unseen. Read only with
+     *  `coaches`. */
+    coachesRemoved: z.array(gymPageSectionIdSchema).max(GYM_PAGE_MAX_COACHES).optional(),
+    coachesAdded: z.array(gymPageSectionIdSchema).max(GYM_PAGE_MAX_COACHES).optional(),
   })
   .strict();
 export type SetGymPageRequest = z.infer<typeof setGymPageRequestSchema>;
 
-/** What anybody with the link sees. Nothing on it is about a person. */
+/** What anybody with the link sees. Nothing on it is about a person but the coaches the business shows, with their agreement. */
 export const publicGymPageSchema = z
   .object({
     name: z.string(),
@@ -569,6 +866,12 @@ export const publicGymPageSchema = z
     highlights: z.array(gymPageHighlightSchema).max(GYM_PAGE_MAX_HIGHLIGHTS).default([]),
     offer: gymPageOfferSchema.nullable().default(null),
     questions: z.array(gymPageQuestionSchema).max(GYM_PAGE_MAX_QUESTIONS).default([]),
+    /** The business's own sections the page shows (Q10); one it hid is not here. */
+    sections: z.array(gymPageSectionSchema).max(GYM_PAGE_MAX_SECTIONS).default([]),
+    /** The coaches it shows, in its order: each one it ticked as agreed, a linked one only while still on its staff (Q11). */
+    coaches: z.array(publicGymCoachSchema).max(GYM_PAGE_MAX_COACHES).default([]),
+    /** The next seven days of its classes while it shows them, else null (Q11). */
+    timetable: publicTimetableSchema.nullable().default(null),
   })
   .strict();
 export type PublicGymPage = z.infer<typeof publicGymPageSchema>;

@@ -128,7 +128,8 @@ export async function readPriceList(sql: Sql, gymId: string): Promise<PriceListR
   const [gymRows, live, archived, totals, covered, classChoices, rates, taxIncluded, agreements] = await Promise.all([
     sql<{ country: string | null; bills_day: number | null; website: string }[]>`
       SELECT g.country, g.bills_day,
-             CASE WHEN p.gym_id IS NULL OR NOT p.shown THEN 'not_published'
+             CASE WHEN p.taken_down_at IS NOT NULL THEN 'taken_down'
+                  WHEN p.gym_id IS NULL OR NOT p.shown THEN 'not_published'
                   WHEN NOT ('memberships' = ANY (p.parts)) THEN 'memberships_hidden'
                   ELSE 'live' END AS website
       FROM gyms g LEFT JOIN gym_pages p ON p.gym_id = g.id

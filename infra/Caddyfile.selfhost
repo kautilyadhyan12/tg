@@ -39,6 +39,11 @@ import Caddyfile.api
 	@page not path /assets/*
 	header @page Cache-Control "no-cache"
 
+	# A business's website moved to its own address (Q6; Kd, 2026-12-12): a link shared, printed or framed before still
+	# opens it, its `?embed=1` with it.
+	@movedWebsite path_regexp movedWebsite ^/gyms/([a-z0-9-]{1,100})/?$
+	redir @movedWebsite https://{$PAGES_DOMAIN}/{re.movedWebsite.1}{?query} 301
+
 	encode zstd gzip
 	handle /assets/* {
 		file_server
@@ -60,6 +65,100 @@ import Caddyfile.api
 				request>uri regexp "\?.*$" ""
 				# A page's address in the Referer header can carry a token too (the account restore link,
 				# Square's return): it is not kept.
+				request>headers>Referer delete
+			}
+		}
+	}
+}
+
+# THE BUSINESS WEBSITES' OWN ADDRESS (ROADMAP Stage 2 item 29, Q6; Kd, 2026-12-12: `kwazo.fyi`, an address of their own,
+# so a warning one business brings on its page never reaches the console, the app, sign-in or payments). A website is
+# `/{slug}`: the built page (`gym.html`, its own small bundle) with its head written by the api, so a shared link shows the
+# business's name and picture and Google reads it. Everything the page asks for is on this address too: its own built files,
+# and the api's public website routes alone. The api down or failing, the built page is sent as it is: the website still
+# opens, without its preview.
+{$PAGES_DOMAIN} {
+	root * /srv/web
+	# No other site frames a website but as its embed (?embed=1), here as well as in the api's own reply, so the built page
+	# this site sends when the api cannot answer is never framed either (round one of Q6, L2).
+	@notEmbed not query embed=1
+	header @notEmbed Content-Security-Policy "frame-ancestors 'none'"
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	@hashed {
+		path /assets/*
+		file
+	}
+	header @hashed Cache-Control "public, max-age=31536000, immutable"
+	@missingAsset {
+		path /assets/*
+		not file
+	}
+	header @missingAsset Cache-Control "no-store"
+
+	encode zstd gzip
+
+	handle /assets/* {
+		file_server
+	}
+	# A page's data, photos, logo and form.
+	handle /v1/public/gyms/* {
+		reverse_proxy api:3000
+	}
+	handle /sitemap.xml {
+		rewrite * /v1/public/sitemap.xml
+		reverse_proxy api:3000
+	}
+	handle /robots.txt {
+		rewrite * /v1/public/robots.txt
+		reverse_proxy api:3000
+	}
+	# The address on its own is KWAZO's website.
+	handle / {
+		redir https://{$WEB_DOMAIN}/ 302
+	}
+	@website path_regexp website ^/([a-z0-9-]{1,100})/?$
+	handle @website {
+		rewrite * /v1/public/pages/{re.website.1}{?query}
+		reverse_proxy api:3000 {
+			@failed status 5xx
+			handle_response @failed {
+				rewrite * /gym.html
+				header Cache-Control "no-cache"
+				file_server
+			}
+		}
+	}
+	handle {
+		respond "Not found" 404
+	}
+	# The api not there at all: the built page for a website, as it is (here the address is the one the visitor asked;
+	# tried on this laptop with Caddy 2.11.9 and the api stopped).
+	handle_errors {
+		@websiteDown path_regexp ^/[a-z0-9-]{1,100}/?$
+		@websiteDownNotEmbed {
+			path_regexp ^/[a-z0-9-]{1,100}/?$
+			not query embed=1
+		}
+		header @websiteDownNotEmbed Content-Security-Policy "frame-ancestors 'none'"
+		handle @websiteDown {
+			root * /srv/web
+			rewrite * /gym.html
+			header Cache-Control "no-cache"
+			file_server
+		}
+	}
+
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp "\?.*$" ""
 				request>headers>Referer delete
 			}
 		}

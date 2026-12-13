@@ -397,24 +397,24 @@ d("the class reminder (real Postgres)", () => {
       expect(both[0].sent + both[1].sent).toBe(4);
       expect((await run(gyms, at(TODAY, 16, 19))).sent).toBe(0);
       const first = [
-        "bo: Hi Bo, you're booked for Spin today at 18:00 with Remind Iron House. It's an online class.",
-        "maya: Hi Maya, you're booked for Yoga today at 18:00 at Remind Iron House. See you there.",
-        "tia: Hi Tia, you have a personal training session with Sam today at 18:00 at Remind Iron House. See you there.",
+        "bo: Hi Bo, a reminder that you're booked for Spin today at 18:00 with Remind Iron House. This class is online.",
+        "maya: Hi Maya, a reminder that you're booked for Yoga today at 18:00 at Remind Iron House. See you there.",
+        "tia: Hi Tia, a reminder that you have a personal training session with Sam today at 18:00 at Remind Iron House. See you there.",
       ];
       expect(await got(gym, people)).toEqual(first);
-      expect(await got(next, people)).toEqual(["ned: Hi Ned, you're booked for Zumba today at 18:00 at Remind Next Door. See you there."]);
+      expect(await got(next, people)).toEqual(["ned: Hi Ned, a reminder that you're booked for Zumba today at 18:00 at Remind Next Door. See you there."]);
       expect(await got(quiet, people)).toEqual([]);
       expect(await got(lapsed, people)).toEqual([]);
       expect((await sentBy(gym)).map((row) => row.kind)).toEqual(["class_reminder", "class_reminder", "class_reminder"]);
 
       // 17:34: the class the gym moved, by its new time.
       expect((await run(gyms, at(TODAY, 17, 34))).sent).toBe(1);
-      const second = [...first, "mo: Hi Mo, you're booked for HIIT today at 19:30 at Remind Iron House. See you there."].sort();
+      const second = [...first, "mo: Hi Mo, a reminder that you're booked for HIIT today at 19:30 at Remind Iron House. See you there."].sort();
       expect(await got(gym, people)).toEqual(second);
 
       // 18:04: tomorrow's 06:00 class. Everything at 18:00 has started.
       expect((await run(gyms, at(TODAY, 18, 4))).sent).toBe(1);
-      const third = [...second, "eve: Hi Eve, you're booked for Dawn Run tomorrow at 06:00 at Remind Iron House. See you there."].sort();
+      const third = [...second, "eve: Hi Eve, a reminder that you're booked for Dawn Run tomorrow at 06:00 at Remind Iron House. See you there."].sort();
       expect(await got(gym, people)).toEqual(third);
 
       // The rest of the evening, the night and the next morning: nothing more.
@@ -440,8 +440,8 @@ d("the class reminder (real Postgres)", () => {
       expect((await run([gym], at(TOMORROW, 8, 4))).sent).toBe(1);
       expect((await run([gym], at(TOMORROW, 9, 19))).sent).toBe(0);
       expect((await sentBy(gym)).map((row) => row.body)).toEqual([
-        "Hi Ann, you're booked for Dawn Spin tomorrow at 06:00 at Remind Evening Booking. See you there.",
-        "Hi Ann, you're booked for Morning Yoga today at 09:30 at Remind Evening Booking. See you there.",
+        "Hi Ann, a reminder that you're booked for Dawn Spin tomorrow at 06:00 at Remind Evening Booking. See you there.",
+        "Hi Ann, a reminder that you're booked for Morning Yoga today at 09:30 at Remind Evening Booking. See you there.",
       ]);
 
       // 24 hours picked, and she books 20 hours before: reminded 2 hours before, not at once and not never.
@@ -479,8 +479,8 @@ d("the class reminder (real Postgres)", () => {
       expect((await run([far], hst(TODAY, 18, 4))).sent).toBe(1);
       expect((await run([far], hst(TODAY, 20, 49))).sent).toBe(0);
       expect((await sentBy(far)).map((row) => row.body)).toEqual([
-        "Hi Kai, you're booked for Sunset Yoga today at 18:00 at Remind Honolulu. See you there.",
-        "Hi Kai, you're booked for Midnight Stretch tomorrow at 00:30 at Remind Honolulu. See you there.",
+        "Hi Kai, a reminder that you're booked for Sunset Yoga today at 18:00 at Remind Honolulu. See you there.",
+        "Hi Kai, a reminder that you're booked for Midnight Stretch tomorrow at 00:30 at Remind Honolulu. See you there.",
       ]);
     },
     T,
@@ -590,7 +590,7 @@ d("the class reminder (real Postgres)", () => {
       expect((await run([gym], at(TODAY, 17, 49))).sent).toBe(0);
       await sql`UPDATE gyms SET clock_format = '12h' WHERE id = ${gym.id}`;
       expect((await run([gym], at(TODAY, 18, 4))).sent).toBe(1);
-      expect((await sentBy(gym)).map((row) => row.body)).toEqual(["Hi Maya, you're booked for Yoga tomorrow at 6:00 PM at Remind Settings. See you there.\nBring a mat."]);
+      expect((await sentBy(gym)).map((row) => row.body)).toEqual(["Hi Maya, a reminder that you're booked for Yoga tomorrow at 6:00 PM at Remind Settings. See you there.\nBring a mat."]);
 
       // She reads it in her Inbox, and can switch the reminder off and on again.
       clock = at(TODAY, 18, 10);

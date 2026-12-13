@@ -107,7 +107,29 @@ export function loudnessOf(log: string): Loudness {
   };
 }
 
-const NUMBERS: Readonly<Record<string, string>> = { "0": "zero", "1": "one", "2": "two", "3": "three", "4": "four", "5": "five", "6": "six", "7": "seven", "8": "eight", "9": "nine", "10": "ten" };
+/** A lone number as the read-back may write it, and its word. The tens since 54n-i: whisper hears Kd's "Bench at about thirty
+ *  degrees." as "30 degrees", on both models. */
+const NUMBERS: Readonly<Record<string, string>> = {
+  "0": "zero",
+  "1": "one",
+  "2": "two",
+  "3": "three",
+  "4": "four",
+  "5": "five",
+  "6": "six",
+  "7": "seven",
+  "8": "eight",
+  "9": "nine",
+  "10": "ten",
+  "20": "twenty",
+  "30": "thirty",
+  "40": "forty",
+  "50": "fifty",
+  "60": "sixty",
+  "70": "seventy",
+  "80": "eighty",
+  "90": "ninety",
+};
 
 /** Words as the read-back is compared: lower case, no punctuation or apostrophes, a lone number as its word. */
 export function wordsOf(text: string): string[] {

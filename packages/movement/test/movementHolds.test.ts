@@ -4,7 +4,7 @@
 // timed 0 under the hold, with its own numbers and with every set made with one person left out; and each real hold's
 // clock stopping as the legs come down.
 import { describe, expect, it } from "vitest";
-import { engineSetSummarySchema, holdMovementSchema, movementFileSchema, timedMovementSchema, type ExerciseCamera, type HoldMovement } from "@app/shared";
+import { engineSetSummarySchema, holdMovementSchema, movementFileSchema, timedMovementSchema, type ExerciseCamera, type HoldMovement } from "@app/shared/movement";
 import { HOLD_LIMITS, HoldMatcher, HoldRecord, checkHold, heldOf, parseMovementFile, readPosition, within } from "../src/index.js";
 import { runOf } from "../scripts/measureCheck.js";
 import { HOLD_ROOM, heldByEye, holdHolds, holdReplayTable, holdTable, phoneHoldTable, readHold, readMovementFile, runHold } from "../scripts/holdCheck.js";

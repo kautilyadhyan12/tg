@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { MODELS, modelUrl } from "../../../packages/movement/scripts/phoneRun";
@@ -6,7 +7,9 @@ import { MODELS, modelUrl } from "../../../packages/movement/scripts/phoneRun";
 // The iPhone check (ROADMAP Stage 5 41a): GitHub's Mac builds the app for Apple's simulator at every phone change.
 // The worst it could do to a real person: the repository is public, so everything the check prints is public, and a
 // secret or a tester's address in it would be published. It uses no secret, its token can only read, and a pull
-// request from somebody else's copy of the repository runs it with nothing more.
+// request from somebody else's copy of the repository runs it with nothing more. The token is named in two steps
+// alone: those that find and fetch an app another run of this repository built from the same files (checkout and
+// setup-node take it without being handed it, as before).
 
 const repo = join(__dirname, "..", "..", "..");
 const text = (...path: string[]): string => readFileSync(join(repo, ...path), "utf8").replace(/\r\n/g, "\n");
@@ -24,12 +27,16 @@ const code = (yaml: string): string =>
 
 describe("the iPhone check prints nothing private (the worst thing)", () => {
   it("uses no secret, and is never started with the repository's own rights for somebody else's change", () => {
-    expect(code(workflow)).not.toMatch(/secrets\.|GITHUB_TOKEN|github\.token/);
-    expect(code(workflow)).not.toMatch(/pull_request_target|workflow_run/);
+    expect(code(workflow)).not.toMatch(/secrets\.|GITHUB_TOKEN/);
+    // The run's own token, which can only read, and only where the lent app is found and fetched.
+    expect(code(workflow).match(/^.*github\.token.*$/gm)?.map((line) => line.trim())).toEqual(["GH_TOKEN: ${{ github.token }}", "github-token: ${{ github.token }}"]);
+    // Never started by another run or with the base repository's rights. (`.workflow_run` in the lent app's search is
+    // GitHub's name for the run that kept a download, read there, never a start.)
+    expect(code(workflow)).not.toMatch(/pull_request_target|^\s*workflow_run:/m);
   });
 
   it("holds a token that can only read, and leaves it nowhere on the machine", () => {
-    expect(code(workflow)).toMatch(/^permissions:\n {2}contents: read\n\n/m);
+    expect(code(workflow)).toMatch(/^permissions:\n {2}actions: read[^\n]*\n {2}contents: read\n\n/m);
     // No job widens it for itself.
     expect(code(workflow).match(/^[ \t]+permissions:/gm)).toBeNull();
     expect(code(workflow)).toMatch(/actions\/checkout@v4\n\s+with:\n\s+fetch-depth: 1\n\s+persist-credentials: false/);
@@ -54,6 +61,78 @@ describe("the iPhone check prints nothing private (the worst thing)", () => {
     expect(code(build)).toMatch(/^echo feature2 > \.copy$/m);
     expect(code(workflow)).toContain("run: bash apps/mobile/scripts/iphone-build.sh");
     for (const file of [workflow, build]) expect(code(file)).not.toMatch(/KWAZO_BUILD|PHONE_SERVER|PHONE_WEBSITE/);
+  });
+});
+
+// A walk asked for on a branch built the app its pull request's check had just built (41d, 2026-12-13: 16 minutes).
+// The worst the lending could do: a walk pictures an app that is not this code's. So the lent app is named by every
+// file the app is built from, comes only from a run of this repository's own, and any doubt builds it as before.
+describe("an app already built from the same files is lent, never another", () => {
+  const KEY = "${{ steps.built.outputs.cache-primary-key }}";
+  it("is kept and fetched under the key of every file the app is built from", () => {
+    expect(code(workflow)).toMatch(/id: built\n\s+uses: actions\/cache\/restore@v4\n\s+with:\n\s+path: built-app\n\s+key: iphone-app-\$\{\{ steps\.machine\.outputs\.image \}\}-\$\{\{ hashFiles\(/);
+    expect(code(workflow)).toContain(`KEY: ${KEY}`);
+    expect(code(workflow)).toContain('gh api -X GET "repos/$REPO/actions/artifacts" -f name="$KEY"');
+    expect(code(workflow)).toContain(`uses: actions/download-artifact@v4\n        if: steps.lent.outputs.run != ''\n        continue-on-error: true\n        with:\n          name: ${KEY}\n          run-id: \${{ steps.lent.outputs.run }}`);
+    expect(code(workflow)).toContain(`uses: actions/upload-artifact@v4\n        if: steps.build.outcome == 'success'\n        continue-on-error: true\n        with:\n          name: ${KEY}`);
+  });
+
+  // The key is the lent app's whole name, on any branch: a folder the app takes code or data from that the key does
+  // not hold would lend one branch's app to another's walk. So the app's own imports are read, each is followed through
+  // its package's package.json to the folder it leads to, and that folder and that package.json must be in the key.
+  it("the key holds every folder of another package the app imports from, and that package's list of doors", () => {
+    const keyed = [.../'([^']+)'/g[Symbol.matchAll](/key: iphone-app-[^\n]*hashFiles\(([^\n]+)\) \}\}/.exec(workflow)?.[1] ?? "")].map((m) => m[1] ?? "");
+    const source = (dir: string): string[] =>
+      readdirSync(join(repo, dir), { recursive: true, encoding: "utf8" })
+        .filter((f) => /\.(ts|tsx|js|mjs)$/.test(f) && !f.includes("node_modules"))
+        .map((f) => readFileSync(join(repo, dir, f), "utf8"));
+    const named = new Set([...source("apps/mobile/src"), ...source("apps/mobile/modules"), text("apps", "mobile", "index.ts")].flatMap((file) => [...file.matchAll(/["'](@app\/[a-z-]+(?:\/[^"']+)?)["']/g)].map((m) => m[1] ?? "")));
+    expect(named.size).toBeGreaterThan(50);
+    const folders = new Set<string>();
+    for (const name of named) {
+      const parts = /^@app\/([a-z-]+)(?:\/(.+))?$/.exec(name);
+      const pkg = parts?.[1] ?? "";
+      const rest = parts?.[2] ?? "";
+      const doors: unknown = JSON.parse(text("packages", pkg, "package.json"));
+      const exports: [string, unknown][] = typeof doors === "object" && doors !== null && "exports" in doors && typeof doors.exports === "object" && doors.exports !== null ? Object.entries(doors.exports) : [];
+      const door = rest === "" ? "." : `./${rest}`;
+      const target = exports.find(([key]) => key === door || (key.includes("*") && door.startsWith(key.slice(0, key.indexOf("*")))))?.[1];
+      if (typeof target !== "string") throw new Error(`${name} is no door of its package`);
+      folders.add(`packages/${pkg}/${target.split("/")[1] ?? ""}/**`);
+      folders.add(`packages/${pkg}/package.json`);
+    }
+    expect([...folders].sort()).toEqual(["packages/movement/exercises/**", "packages/movement/movements/**", "packages/movement/package.json", "packages/movement/src/**", "packages/movement/voice/**", "packages/shared/package.json", "packages/shared/src/**"]);
+    expect([...folders].filter((folder) => !keyed.includes(folder))).toEqual([]);
+    // What a shared file reads beside the code, the engine the shared package may come to lean on, and what builds it.
+    for (const path of ["packages/shared/library/**", "packages/engine/src/**", "packages/engine/package.json", "apps/mobile/src/**", "apps/mobile/modules/**", "apps/mobile/assets/**", "apps/mobile/scripts/iphone-build.sh", ".github/workflows/iphone.yml", "pnpm-lock.yaml", "patches/**"]) expect(keyed).toContain(path);
+  });
+
+  const HAS_JQ = spawnSync("jq", ["-n", "1"], { encoding: "utf8" }).status === 0;
+  it("on GitHub the next test is not skipped: its machines have jq", () => {
+    if ((process.env.CI ?? "") !== "") expect(HAS_JQ).toBe(true);
+  });
+  it.skipIf(!HAS_JQ)("takes only an app a run of this repository's own kept, never a fork's and never one past its days", () => {
+    const ours = /^ +OURS: '(.+)'$/m.exec(workflow)?.[1] ?? "";
+    const kept = (id: number, run: number, from: number, expired = false): object => ({ id, expired, workflow_run: { id: run, repository_id: 1, head_repository_id: from } });
+    const found = (artifacts: object[]): string => spawnSync("jq", ["-r", ours], { encoding: "utf8", input: JSON.stringify({ artifacts }) }).stdout.trim();
+    // GitHub lists the newest first: a fork's newer one and an expired one of ours are passed over.
+    expect(found([kept(4, 40, 2), kept(3, 30, 1, true), kept(2, 20, 1), kept(1, 10, 1)])).toBe("20");
+    expect(found([kept(4, 40, 2)])).toBe("");
+    expect(found([kept(3, 30, 1, true)])).toBe("");
+    expect(found([])).toBe("");
+  });
+
+  it("builds as before when none is found, when GitHub fails and when the lent app does not unpack", () => {
+    expect(code(workflow)).toContain('--jq "$OURS") || run=""');
+    expect(code(workflow)).toMatch(/if ditto -x -k "\$RUNNER_TEMP\/lent\/built-app\.zip" "\$BUILT" && ls -d "\$BUILT"\/\*\.app > \/dev\/null 2>&1; then\n\s+echo "HAVE_APP=true" >> "\$GITHUB_ENV"\n\s+else\n[^\n]+\n\s+rm -rf "\$BUILT"/);
+    expect(code(workflow)).toMatch(/- name: build for the simulator\n\s+id: build\n\s+if: env\.HAVE_APP != 'true'\n/);
+    // The app is here by GitHub's own keeping or by the unpacking above, and by nothing else.
+    expect(code(workflow).match(/HAVE_APP=true/g)).toHaveLength(2);
+    expect(code(workflow)).toMatch(/- name: the app is here\n\s+if: steps\.built\.outputs\.cache-hit == 'true'\n\s+run: echo "HAVE_APP=true" >> "\$GITHUB_ENV"/);
+  });
+
+  it("lends only an app this run built itself", () => {
+    expect(code(workflow).match(/if: steps\.build\.outcome == 'success'/g)).toHaveLength(2);
   });
 });
 

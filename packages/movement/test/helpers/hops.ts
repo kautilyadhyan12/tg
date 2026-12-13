@@ -1,5 +1,5 @@
 // Real squats turned by hand into something else, for the movement tests: a hop at the top of each rep.
-import type { MovementFrame } from "@app/shared";
+import type { MovementFrame } from "@app/shared/movement";
 import { runChecks, runSteady, type Video } from "../../scripts/bodyCheck.js";
 import { hopTime } from "../../src/index.js";
 import { countedTimes, readMovement } from "../../scripts/movementCheck.js";

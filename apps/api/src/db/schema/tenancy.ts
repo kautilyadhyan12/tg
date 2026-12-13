@@ -47,6 +47,8 @@ export const gyms = pgTable(
     locale: text("locale").notNull().default("en"),
     currencyDisplay: text("currency_display").notNull().default("INR"),
     logoKey: text("logo_key"), // R2 gym-assets/
+    /** The logo's small copy's type, beside it under its key with `-small` (0277; Q6), or null: none. */
+    logoSmallType: text("logo_small_type"),
     ownerUserId: uuid("owner_user_id")
       .notNull()
       .references(() => users.id),
@@ -203,6 +205,10 @@ export const gyms = pgTable(
       sql`${t.contactEmail} IS NULL OR (length(${t.contactEmail}) BETWEEN 3 AND 254 AND ${t.contactEmail} ~ '^[^[:space:]@]+@[^[:space:]@]+$' AND ${t.contactEmail} !~ '[?&#%,;<>]')`,
     ),
     check("gyms_receipts_issued_check", sql`${t.receiptsIssued} >= 0`),
+    check(
+      "gyms_logo_small_type_check",
+      sql`${t.logoSmallType} IS NULL OR (${t.logoSmallType} IN ('image/jpeg','image/png','image/webp') AND ${t.logoKey} IS NOT NULL)`,
+    ),
     check("gyms_postal_address_check", sql`${t.postalAddress} IS NULL OR length(${t.postalAddress}) BETWEEN 1 AND 200`),
     check(
       "gyms_invites_stopped_reason_check",

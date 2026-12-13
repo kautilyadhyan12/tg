@@ -26,7 +26,11 @@ export const LEGAL_PATHS = {
 } as const;
 
 /** The day the words below last changed, `YYYY-MM-DD`. */
-export const LEGAL_UPDATED_ON = "2026-12-11";
+export const LEGAL_UPDATED_ON = "2026-12-13";
+
+/** A report made with Report this page on a business's website is deleted this many days after it was sent, looked at or
+ *  not (round one of Q6, H2): the 180 days India's IT Rules (rule 3(1)(g)) keep the records behind a removed page. */
+export const WEBSITE_REPORT_KEEP_DAYS = 180;
 
 /** Who provides KWAZO (Kd, 2026-11-08: his full name; RULINGS 2026-09-15). The documents name him in the standard
  *  form, "trading as KWAZO" (Kd, 2026-12-03, rulings/2026-12-03-15a.md). */
@@ -168,7 +172,7 @@ export const OUTSIDE_SERVICES = [
     healthData: false,
     businessData: true,
     name: "Cloudflare",
-    forWhat: "Provides automated bot-verification checks when an unusually high number of authentication codes is requested and on business enquiry forms.",
+    forWhat: "Provides automated bot-verification checks when an unusually high number of authentication codes is requested, on business enquiry forms, and on Report this page.",
     gets: "The user's IP address and browser-related information while the verification check is displayed.",
   },
   {
@@ -239,7 +243,7 @@ export const KEPT_AFTER_DELETION = [
   },
   {
     id: "business_content",
-    what: "Information created or configured by a user while acting as business staff, including posts, events, classes, challenges, meal plans, and run plans",
+    what: "Information created or configured by a user while acting as business staff, including posts, events, classes, challenges, meal plans, run plans, and the business's website, with the coaches it shows there",
     howLong: "Retained for as long as the participating business continues to maintain the relevant information.",
   },
   {
@@ -418,7 +422,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "The periods during a run when you are standing still, detected on your device by its motion sensor, so that they are not counted in your route, distance, or moving time. The motion sensor's readings remain on your device and are not transmitted.",
             "Your device's time zone when a run starts, so that each run keeps the local date and time at which it took place.",
           ),
-          p("Location is accessed while a run is being recorded and the Application is open or the active run notification is displayed, and while the Running page is open, to show the strength of the GPS signal. That reading remains on your device and is not kept."),
+          p("Location is accessed while a run is being recorded and the Application is open, or, with your screen locked or the Application in the background, while a run is being recorded and your device shows that KWAZO is using your location (the active run notification on Android, the location indicator at the top of the screen on iPhone), and while the Running page is open, to show the strength of the GPS signal. That reading remains on your device and is not kept."),
           p("KWAZO does not otherwise collect your location in the background."),
           p("When you record an indoor run, such as on a treadmill, KWAZO does not use your location. Your device counts your steps with its motion sensor during the run, and the counts are sent with the run when you save it. For each indoor run, KWAZO keeps the number of steps, the distance calculated from them and from the height you provided, and, if you enter it, the distance shown by your treadmill. The treadmill distances you enter are used to bring the distance of your later indoor runs closer to your own stride."),
           h3("3.11. Heart Rate From a Heart Rate Monitor"),
@@ -596,7 +600,12 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("The personal KWAZO accounts of business owners and staff are subject to the same privacy practices as those of other users."),
           h3("8.2. Personal Information Controlled by a Business"),
           p("Information that a participating business enters or keeps about other individuals remains under the control and responsibility of that business. This includes:"),
-          list("Member lists and associated member information.", "Information about prospective members and enquiries.", "Payment records."),
+          list(
+            "Member lists and associated member information.",
+            "Information about prospective members and enquiries.",
+            "Payment records.",
+            "The coaches and other team members a business shows on its website: the name, role, description, and photograph it enters for each. A business shows a person only after confirming that the person agreed to appear there. A team member linked to a staff account is removed from the website as soon as they no longer work for the business or delete their KWAZO account.",
+          ),
           p("The business is responsible for obtaining the permissions required from the individuals whose information it collects, imports, or keeps, and KWAZO requires the business to confirm that such permission has been obtained when it imports records or invites individuals to the Application."),
           p("A business may not enter the categories of information that the KWAZO Business Terms prohibit, such as payment card numbers, government identification numbers, or medical records, and member-list imports discard columns that appear to contain them."),
           p("KWAZO processes and stores this information only to provide the Services to the business."),
@@ -651,6 +660,8 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           h3("9.3. Business Enquiry Forms"),
           p("When an individual submits an enquiry through a participating business's enquiry form, the following information is sent to that business:"),
           list("Name.", "Email address.", "Phone number.", "The message submitted through the enquiry form.", "The membership or trial the individual asked to join, if any."),
+          p("Where a business takes payments through KWAZO, an individual aged 18 or over may also join a membership or pack on its website and pay online. They enter their name, email address, and phone number, confirm the email address with a code sent to it, read and accept the business's agreement where it has one, and pay on Square's own payment page, which may offer card, Apple Pay, Google Pay, and, in the United States, Cash App Pay. KWAZO fills in their confirmed email address on Square's page, so that Square can email them a receipt, and does not receive their card or Cash App details. Once Square confirms the payment, KWAZO adds the individual to the business's member list with the membership, its payment and receipt, and the signed agreement, as records of that business (Section 7.6), marks a matching enquiry as joined, and sends a welcome email with an invitation to the Application to the confirmed email address. While the payment page is open, KWAZO keeps the name, email address, and phone number with the payment, and removes them from it once the payment is recorded or the page closes."),
+          p(`When an individual reports a business's website with Report this page, KWAZO receives the reason they choose and anything they write, with the page they reported. KWAZO does not ask who they are, and does not keep their IP address or device with the report. As with every request, their IP address is still recorded in server logs (Section 3.2), checked by the bot-verification service (Section 5.1), and used for one hour to limit how many reports can be sent from one address. KWAZO uses the report to review that website, and deletes it ${String(WEBSITE_REPORT_KEEP_DAYS)} days after it is sent.`),
           h3("9.4. Access, Correction, and Deletion Requests"),
           p("Individuals who wish to access, correct, or delete information that a participating business keeps about them should direct their request to the relevant business. They may also contact KWAZO for assistance."),
           p(emailNow(facts)),
@@ -993,6 +1004,7 @@ export function termsOfUse(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
         blocks: [
           p(`15.1. "KWAZO," "we," "us," and "our" in these Terms mean ${KWAZO_PARTY}.`),
           p(`15.2. Questions about these Terms or the Services may be sent to ${support}.`),
+          p(`15.3. Complaints about content on KWAZO, including a website a fitness business publishes through KWAZO, may be sent to ${LEGAL_OWNER}, who handles complaints for KWAZO, at ${support}, or made with Report this page on that website. KWAZO acknowledges a complaint within 24 hours and resolves it within 15 days.`),
         ],
       },
     ],

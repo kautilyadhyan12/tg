@@ -26,7 +26,7 @@ import {
   type PhoneLiveMinute,
   type PhoneLiveSecond,
   type PhoneTestDelegate,
-} from "@app/shared";
+} from "@app/shared/movement";
 import { BodyPointsError } from "./bodyPoints.js";
 import { createHash } from "node:crypto";
 import { shakeOf } from "./phoneCheck.js";

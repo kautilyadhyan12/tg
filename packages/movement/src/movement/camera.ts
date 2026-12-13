@@ -12,7 +12,7 @@
 // afresh with the rest, it took whoever it found first, a stranger beside the member after every Pause). A phone turned so
 // far that the member is no longer near their place on the picture waits for them there; before the set has counted, the
 // lock starts afresh too.
-import type { ExerciseCamera, HoldMovement, Movement, MovementFrame } from "@app/shared";
+import type { ExerciseCamera, HoldMovement, Movement, MovementFrame } from "@app/shared/movement";
 import { BodyMeasures, MEASURE_LIMITS, type MeasureLimits } from "../body/measures.js";
 import { OnePerson, PERSON_LIMITS, type PersonFrame, type PersonLimits } from "../body/person.js";
 import { LIMITS, PossibleBody, type Limits } from "../body/possible.js";
@@ -128,9 +128,13 @@ export class CameraSet {
     return { person, match, hold, phone };
   }
 
-  /** The set has ended: a rep held at its far end, or a hold going on, is judged at the last frame. */
-  finish(): { readonly match: MatchFrame | null; readonly hold: HoldFrame | null } {
-    return { match: this.carry(this.stages.matcher?.finish() ?? null), hold: this.carryHold(this.stages.holder?.finish() ?? null) };
+  /** The set has ended: a rep held at its far end, or a hold going on, is judged at the last frame. `matches`: every frame
+   *  the end gives, a rep each (two arms' last reps, of a movement driven by each side, may be two); `match`: the last. */
+  finish(): { readonly match: MatchFrame | null; readonly matches: readonly MatchFrame[]; readonly hold: HoldFrame | null } {
+    const matches: MatchFrame[] = [];
+    const matcher = this.stages.matcher;
+    if (matcher !== null) for (let m = this.carry(matcher.finish()); m !== null; m = this.carry(matcher.finish())) matches.push(m);
+    return { match: matches[matches.length - 1] ?? null, matches, hold: this.carryHold(this.stages.holder?.finish() ?? null) };
   }
 
   private carry(match: MatchFrame | null): MatchFrame | null {

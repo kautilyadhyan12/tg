@@ -104,10 +104,10 @@ describe('Automatic messages', () => {
     draw();
     await screen.findByText('9 of 10 on');
     expect(screen.getAllByRole('switch').map((s) => [s.getAttribute('aria-label'), s.getAttribute('aria-checked')])).toEqual(NAMES.map((name) => [`Send the ${name} message`, name === 'Ask for a review' ? 'false' : 'true']));
-    expect(preview('trial_check_in')).toBe("Hi [member's first name], how's your trial at Iron House going? If you need anything, just let us know.");
-    expect(preview('trial_ending')).toBe("Hi [member's first name], your trial at Iron House ends on [its last day]. If you'd like to keep coming, we'd be happy to help you choose a membership.");
-    expect(preview('membership_ending')).toBe("Hi [member's first name], your membership at Iron House ends on [its last day]. We'd love to keep you with us. Just let us know if you'd like to renew.");
-    expect(preview('payment_overdue')).toBe("Hi [member's first name], your payment to Iron House is overdue. Please get in touch so we can sort it out.");
+    expect(preview('trial_check_in')).toBe("Hi [member's first name], how is your trial at Iron House going so far? If you have any questions or would like help getting started, just let us know.");
+    expect(preview('trial_ending')).toBe("Hi [member's first name], your trial at Iron House ends on [its last day]. We hope you've enjoyed it. If you'd like to continue, we'll be glad to help you choose a membership.");
+    expect(preview('membership_ending')).toBe("Hi [member's first name], your membership at Iron House ends on [its last day]. We'd be glad to have you stay. Let us know if you'd like to renew and we'll take care of the rest.");
+    expect(preview('payment_overdue')).toBe("Hi [member's first name], this is a reminder that your payment to Iron House is overdue. Please get in touch with us so we can help you settle it.");
     // No date and no amount of money stands in any example.
     expect(KINDS.map(preview).join(' ')).not.toMatch(/January|2026|[$£€₹]/);
     expect(within(box('Trial check-in')).getByLabelText('Day of the trial').value).toBe('2');
@@ -122,10 +122,10 @@ describe('Automatic messages', () => {
     expect(screen.getByText(/A member can switch them off for themselves, except Welcome and Payment overdue\./)).toBeTruthy();
     // Nothing is missing at this gym, so no row says nobody will get it.
     expect(screen.queryByText(/nobody will get (this|it) yet/)).toBeNull();
-    expect(preview('welcome')).toBe("Welcome to Iron House, [member's first name]. We're glad you joined. Messages from us will show up here.");
-    expect(preview('birthday')).toBe("Happy birthday, [member's first name]! From everyone at Iron House.");
-    expect(preview('milestone')).toBe("You've reached 50 visits at Iron House, [member's first name]. Well done.");
-    expect(preview('miss_you')).toBe("We haven't seen you at Iron House for a while, [member's first name]. We hope to see you soon.");
+    expect(preview('welcome')).toBe("Welcome to Iron House, [member's first name]. We're glad to have you with us. You'll find our messages here in your inbox.");
+    expect(preview('birthday')).toBe("Happy birthday, [member's first name]! Wishing you a great day from all of us at Iron House.");
+    expect(preview('milestone')).toBe("Congratulations, [member's first name]! You've now made 50 visits to Iron House. Well done.");
+    expect(preview('miss_you')).toBe("Hi [member's first name], we haven't seen you at Iron House in a while and wanted to check in. We'd be glad to see you back whenever you're ready.");
     expect(within(box('Birthday')).getByText(/when the date of birth is already on your Members list\. Nobody gets one for 1 January or 31 December, or for a date that makes them under 18/)).toBeTruthy();
     expect(within(box('Welcome')).getByText('Sent when somebody joins your gym in the app: within a quarter of an hour by day, and the next morning if they join at night. Not sent to your own staff.')).toBeTruthy();
     expect(within(box('We miss you')).getByText(/Somebody who stopped coming more than 30 days before that gets none\./)).toBeTruthy();
@@ -159,8 +159,8 @@ describe('Automatic messages', () => {
     fireEvent.change(within(box('Trial ending')).getByLabelText('Days before a trial ends'), { target: { value: '1' } });
     fireEvent.change(within(box('Membership ending')).getByLabelText('Days before a membership ends'), { target: { value: '14' } });
     // The words follow what is typed, before any save.
-    expect(preview('miss_you')).toBe("We haven't seen you at Iron House for a while, [member's first name]. We hope to see you soon.\nYour first class back is on us.");
-    expect(preview('milestone')).toBe("You've reached 10 visits at Iron House, [member's first name]. Well done.");
+    expect(preview('miss_you')).toBe("Hi [member's first name], we haven't seen you at Iron House in a while and wanted to check in. We'd be glad to see you back whenever you're ready.\nYour first class back is on us.");
+    expect(preview('milestone')).toBe("Congratulations, [member's first name]! You've now made 10 visits to Iron House. Well done.");
     expect(screen.getByText("You have changes that aren't saved.")).toBeTruthy();
     expect(updateMessageSettings).not.toHaveBeenCalled();
 
@@ -325,7 +325,7 @@ describe('the class reminder', () => {
     getMessageSettings.mockResolvedValue({ data: START });
     draw();
     await loaded();
-    expect(preview('class_reminder')).toBe("Hi [member's first name], you're booked for [the class's name] [its day and time] at Iron House. See you there.");
+    expect(preview('class_reminder')).toBe("Hi [member's first name], a reminder that you're booked for [the class's name] [its day and time] at Iron House. See you there.");
     const row = within(box('Class reminder'));
     const WHEN =
       'Sent before a class or a personal training session a member has booked, as long before it starts as you pick here. It names the class and its time, like "Yoga today at 18:00"; for personal training it names the trainer. None is sent at night, between 21:00 and 08:00. One whose time falls late in the evening goes at 18:00 that evening; one whose time falls after midnight goes at 08:00 that morning, or at 18:00 the evening before for a class before 09:00. ';
@@ -414,7 +414,7 @@ describe('ask for a review', () => {
     getMessageSettings.mockResolvedValue({ data: START });
     draw();
     await loaded();
-    expect(preview('review')).toBe("Hi [member's first name], thanks for coming to Iron House. If you have a minute, we'd love a review.");
+    expect(preview('review')).toBe("Hi [member's first name], thank you for being a member of Iron House. If you have a minute, a short review would mean a lot to us.");
     expect(
       reviewBox().getByText(
         'Sent once, in the morning, when a member has made the number of visits you pick here. A visit is a day the front desk or staff checked them in. Only to people who came in during the last 7 days, never to your staff, and never twice. Under the words, a Leave a review button opens your review link.',

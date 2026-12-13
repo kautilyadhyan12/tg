@@ -14,9 +14,9 @@
 //   - then a moment more, so a jump from the top is seen (only leaving the floor reads it), and the rep is judged by
 //     every rule;
 //   - a rep whose drive is not seen for longer than a moment, or that lasts longer than any rep, decides nothing.
-import type { CheckedMistake, ExerciseCamera, Movement, MovementRead, MovementReady, MovementRule } from "@app/shared";
-import { KP } from "@app/shared";
-import { HEEL_MEASURES, MEASURE_LIST, type MeasureName, type MeasuredBody, type Reading } from "../body/measures.js";
+import type { CheckedMistake, ExerciseCamera, Movement, MovementRead, MovementReady, MovementRule } from "@app/shared/movement";
+import { KP } from "@app/shared/movement";
+import { BOTH_SIDES_MEASURES, HEEL_MEASURES, MEASURE_LIST, sideOf, type MeasureName, type MeasuredBody, type Reading } from "../body/measures.js";
 import { facingMiddle, facingOf, turnBetween } from "../body/facing.js";
 import type { SteadyBody } from "../body/steady.js";
 import { SIDE_ON, checkExercise, checkedOf, formOf, mistakeReading, topReading, turnOf, type FormCheck, type TopFrame } from "./form.js";
@@ -114,6 +114,9 @@ export interface MatchLimits {
   /** Between reps, a standing found facing further than this from the way the person faced when the highest standing was
    *  taken replaces it at once, higher or lower: the person has turned, degrees (`facing.ts`). */
   readonly turned: number;
+  /** For a movement driven by each side (`BothSides`): a rep of each side is one rep when they lie at the same time for at
+   *  least this share of the shorter one. */
+  readonly together: number;
 }
 
 /**
@@ -138,7 +141,10 @@ export interface MatchLimits {
  * 0.1 s, three frames at 30 a second, until 52c-i: no movement then lacked "feet stay down", and the squat jump's feet
  * were lost at every such gap. `lower`: a second, longer than any
  * pause at the bottom of a rep on Kd's videos. `tried`: three quarters of the way: advice is strict (§12.1), so a dip in doubt is silent (a
- * barbell good morning's knees went exactly half way).
+ * barbell good morning's knees went exactly half way). `together` (54m-i, round one): measured on every curl video under every
+ * held replay and on every other movement's video, the two arms' reps that count or say something lie together for 0.96 of
+ * the shorter at the least; arms taking turns, the next one starting as the other reaches its top, for under 0.45. 0.7 lies
+ * half way: any overlap at all joined arms taking turns, so that six curls counted three.
  */
 export const MATCH_LIMITS: MatchLimits = {
   still: 0.03,
@@ -155,6 +161,7 @@ export const MATCH_LIMITS: MatchLimits = {
   tried: 0.75,
   moving: 2000,
   turned: 50,
+  together: 0.7,
 };
 
 export type Verdict =
@@ -239,9 +246,10 @@ export interface MatchFrame {
  *  movement" (unseen, the rep is another movement). */
 const mustSee = (rule: MovementRule): boolean => rule.seen !== "when-seen";
 
-/** Whether a rule reads a rep's moment after with every frame: leaving the floor, the feet lifted or a height risen above
- *  standing. (The feet's travel reads it too, as the middle of it: `travelAfter`.) */
-const afterToo = (rule: MovementRule): boolean => rule.read.kind === "lift" || rule.read.kind === "rise";
+/** A rule that reads the moment after the rep with every frame: leaving the floor, a height risen above standing, a climb from
+ *  the bottom and a reading after the bottom (54s-ii: a thruster's press, as the squat is back up). (The feet's travel reads it
+ *  too, as the middle of it: `travelAfter`.) */
+const afterToo = (rule: MovementRule): boolean => rule.read.kind === "lift" || rule.read.kind === "rise" || rule.read.kind === "climb" || rule.at === "after the bottom";
 
 /** A point on the picture, picture heights; null when not seen. */
 type Spot = { readonly x: number; readonly y: number } | null;
@@ -412,8 +420,11 @@ function namesOf(read: MovementRead): string[] {
   switch (read.kind) {
     case "value":
     case "most":
+    case "least":
     case "rise":
     case "change":
+    case "fall":
+    case "climb":
       return read.measures;
     case "gap":
       return [...read.from, ...read.less];
@@ -459,8 +470,61 @@ export function checkMovement(movement: Movement): void {
     ...(movement.side === undefined || isLeftAgainstRight(movement.side.measure) ? [] : [`its side is told by ${movement.side.measure}, not left against right`]),
     // Its own stillness in the drive's own unit: at most 30 degrees for an angle (the schema's bound), 0.3 of a leg for a height.
     ...(movement.still !== undefined && isHeight(movement.drive.measure) && movement.still.at > STILL_HEIGHT_MOST ? [`its stillness, ${String(movement.still.at)}, is more than ${String(STILL_HEIGHT_MOST)} of a leg`] : []),
+    // Read on each side (`Movement.drive.sides`): a drive of both sides, and a rep that is either side's, never one told by side.
+    ...(movement.drive.sides === "each" && !BOTH_SIDES_MEASURES.has(movement.drive.measure) ? [`its drive is read on each side, but ${movement.drive.measure} is not a measure of both sides`] : []),
+    ...(movement.drive.sides === "each" && movement.counting === "one side at a time" ? ["its drive is read on each side, so it is not also counted one side at a time"] : []),
   ];
   if (wrong.length > 0) throw new Error(`${movement.name}: ${wrong.join("; ")}.`);
+}
+
+type Side = "left" | "right";
+
+/** A reading with every measure of both sides in it read on one side (`Movement.drive.sides` "each"). */
+function readOnSide(read: MovementRead, side: Side): MovementRead {
+  const on = (names: readonly string[]): string[] => names.map((n) => sideOf(n, side));
+  switch (read.kind) {
+    case "value":
+    case "most":
+    case "least":
+    case "rise":
+    case "change":
+    case "fall":
+    case "climb":
+      return { ...read, measures: on(read.measures) };
+    case "gap":
+      return { ...read, from: on(read.from), less: on(read.less) };
+    case "apart":
+      return { ...read, measure: sideOf(read.measure, side) };
+    case "share":
+      return { ...read, of: sideOf(read.of, side) };
+    default:
+      return read;
+  }
+}
+
+/** One side of a movement driven by each side: its drive, every condition and every rule read on that side alone. */
+export function movementOnSide(movement: Movement, side: Side): Movement {
+  const drive = { measure: sideOf(movement.drive.measure, side), toward: movement.drive.toward, ...(movement.drive.read === undefined ? {} : { read: movement.drive.read }) };
+  return {
+    ...movement,
+    drive,
+    ready: movement.ready.map((c) => ({ ...c, read: readOnSide(c.read, side) })),
+    rules: movement.rules.map((r) => ({ ...r, read: readOnSide(r.read, side) })),
+  };
+}
+
+/** An exercise's camera file with each checked mistake read on one side, as its movement is (`movementOnSide`). */
+function exerciseOnSide(exercise: ExerciseCamera | null, side: Side): ExerciseCamera | null {
+  if (exercise === null) return null;
+  const on = (names: readonly string[]): string[] => names.map((n) => sideOf(n, side));
+  return {
+    ...exercise,
+    mistakes: exercise.mistakes.map((m) => {
+      if (m.camera !== "checked") return m;
+      const read = m.read.kind === "value" ? { ...m.read, measures: on(m.read.measures) } : { ...m.read, from: on(m.read.from), less: on(m.read.less) };
+      return { ...m, read };
+    }),
+  };
 }
 
 function isMeasure(name: string): name is MeasureName {
@@ -474,6 +538,7 @@ export function positionNames(read: MovementRead): string[] {
 
 /** A position's reading this frame (a condition of standing ready, or of a hold): "value", the mean of the measures read
  *  (on the picture where the picture gives it, else in 3D); "most", the largest of them (a split stance's front knee);
+ *  "least", the smallest (a one-arm push press's racked elbow, the free arm held out straight);
  *  "gap", pair by pair; "apart", how far from nothing a left-against-right measure lies, both readings seeing the sides
  *  differ. Null when not read, and for any other kind (a position reads the body, never a rep's way). */
 export function readPosition(read: MovementRead, measured: MeasuredBody): number | null {
@@ -481,9 +546,10 @@ export function readPosition(read: MovementRead, measured: MeasuredBody): number
   switch (read.kind) {
     case "value":
       return mean(read.measures.map(get));
-    case "most": {
+    case "most":
+    case "least": {
       const seen = read.measures.map(get).filter((v): v is number => v !== null);
-      return seen.length === 0 ? null : Math.max(...seen);
+      return seen.length === 0 ? null : read.kind === "most" ? Math.max(...seen) : Math.min(...seen);
     }
     case "gap":
       return mean(
@@ -535,6 +601,15 @@ const STILL_HEIGHT_MOST = 0.3;
 /** How long a reading of the moment before a rep is taken over, ms (`changeBefore`). */
 const DIP_HELD = 100;
 
+/** The furthest of a change's readings, each the middle over the last tenth of a second (`DIP_HELD`), never a whole break: a
+ *  dip lasts a few tenths, and at 8 pictures a second the middle of a break took in the pictures beside it and read the facing
+ *  push press's first dip 7.1 degrees, 14.5 as filmed. At 30 pictures a second it is still the middle of three, so one
+ *  picture's throw decides nothing. */
+function furthestHeld(read: readonly { readonly t: number; readonly v: number }[], span: number): number {
+  const held = Math.min(span, DIP_HELD);
+  return Math.max(...read.map((r) => median(read.filter((x) => x.t > r.t - held && x.t <= r.t).map((x) => x.v)) ?? r.v));
+}
+
 function median(values: readonly number[]): number | null {
   if (values.length === 0) return null;
   const s = [...values].sort((a, b) => a - b);
@@ -553,6 +628,10 @@ interface Standing {
   readonly reads: Readonly<Record<string, number | null>>;
   /** Each checked mistake's reading while standing ready, the middle of the moment; null where not seen. */
   readonly form: readonly (number | null)[];
+  /** How much of the body's line from left to right the picture showed in the frames that gave each reading of `form`
+   *  (form.ts `turnOf`), the middle of them; null where not seen: a lean read side on against standing is shown short of
+   *  itself at the standing's own turn too (54m-i-b). */
+  readonly formTurn: readonly (number | null)[];
   /** Which way the person faced the phone, the middle of the moment (`facing.ts`); null where not known. */
   readonly facing: number | null;
   /** For each height a share of the drive is read against (`Movement` "share"), how far apart it stood, either way, the middle
@@ -631,6 +710,9 @@ interface Rep {
 interface Leading {
   readonly t: number;
   readonly heights: ReadonlyMap<string, number>;
+  /** The drive as the matcher reads it (`drive`), or null where unread: a rule read up to the rep's bottom looks for the
+   *  arms still as well (`lastStill`). */
+  readonly drive: number | null;
 }
 
 /** One frame as the matcher keeps it for the still check. */
@@ -672,6 +754,8 @@ export class MovementMatcher {
   /** Whether `topFrames` began at a rep's way back up; false for a set's first rep, whose top is read near its standing. */
   private topAfterRep = false;
   private readonly readsTop: boolean;
+  /** How long the moment after a rep is read before it is judged: the movement's own (`Movement.after`), else the matcher's. */
+  private readonly afterMs: number;
   /** The longest moment before a rep any of the movement's rules reads, ms; 0 for none (`MovementRule.before`). */
   private readonly leadFor: number;
   private rep: Rep | null = null;
@@ -724,6 +808,16 @@ export class MovementMatcher {
   private readonly mistakes: readonly CheckedMistake[];
   /** Where the person stands is also read on the move (a fast rhythm, a jump): `movingStanding`. */
   private readonly onTheMove: boolean;
+  /** For each measure a fall reads, how far below where the person stood a new standing may find it and still be taken: half
+   *  the least line of the falls that read it (`carried`). */
+  private readonly fallSettle: ReadonlyMap<string, number>;
+  /** For each measure a fall reads, the longest moment before of the falls that read it, ms (`carried`). */
+  private readonly fallSpan: ReadonlyMap<string, number>;
+  /** For each measure a fall reads, its readings in the standings found still over that moment (`fallSpan`), as found, never as
+   *  carried (`carried`). */
+  private fallSeen = new Map<string, { readonly t: number; readonly v: number }[]>();
+  /** Each rep's reference for a fall, by rule (`fallFrom`), worked out once. */
+  private readonly fallRefs = new WeakMap<Rep, Map<string, ReadonlyMap<string, number>>>();
   /** The frames of the last `moving` in which the person stood upright on the floor, for a movement read on the move. */
   private upright: Recent[] = [];
   /** The last standing read on the move, kept while no frame of the last `moving` stood upright on the floor. */
@@ -755,6 +849,9 @@ export class MovementMatcher {
   private readonly waitsForFloor: boolean;
   /** Where the drive is read (`Movement.drive.read`): on the picture only, or on the picture where it gives it, else in 3D. */
   private readonly driveRead: "flat" | "either";
+  /** For a movement driven by each side (`Movement.drive.sides` "each"): a matcher for each side, whose reps are joined; null
+   *  for any other, which this matcher reads itself. */
+  private readonly sides: BothSides | null;
 
   /** `exercise`: the exercise's camera file, whose checked mistakes are judged inside each counted rep; without one the
    *  matcher only counts (the measuring of a movement's own numbers). `countedBefore`: the set had already counted a rep
@@ -770,13 +867,25 @@ export class MovementMatcher {
     if (exercise !== null) checkExercise(exercise, movement);
     this.mistakes = checkedOf(exercise);
     this.readsTop = this.mistakes.some((m) => m.at === "top");
+    this.afterMs = movement.after?.ms ?? limits.after;
     const depthRule = movement.rules.find((r) => r.read.kind === "drop" && r.role === "count" && r.atLeast !== undefined);
     if (depthRule?.atLeast === undefined || !(depthRule.atLeast > 0)) throw new Error(`${movement.name} has no depth to count a rep by.`);
     this.depth = depthRule.atLeast;
-    this.watched = [...new Set(movement.rules.flatMap((r) => (r.read.kind === "rise" || r.read.kind === "change" ? r.read.measures : [])))];
+    this.watched = [...new Set(movement.rules.flatMap((r) => (r.read.kind === "rise" || r.read.kind === "change" || r.read.kind === "fall" ? r.read.measures : [])))];
     this.leadFor = Math.max(0, ...movement.rules.map((r) => r.before ?? 0));
     this.gap = breakOf(movement, limits);
     this.onTheMove = movement.counting === "fast rhythm" || movement.counting === "jump";
+    const settle = new Map<string, number>();
+    const span = new Map<string, number>();
+    for (const r of movement.rules) {
+      if (r.read.kind !== "fall") continue;
+      for (const n of r.read.measures) {
+        settle.set(n, Math.min(settle.get(n) ?? Number.POSITIVE_INFINITY, (r.atLeast ?? 0) / 2));
+        span.set(n, Math.max(span.get(n) ?? 0, r.before ?? 0));
+      }
+    }
+    this.fallSettle = settle;
+    this.fallSpan = span;
     this.sign = movement.drive.toward === "lower" ? 1 : -1;
     this.driveIsHeight = isHeight(movement.drive.measure);
     this.waitsForFloor = this.driveIsHeight && movement.drive.measure !== HIPS_ON_PICTURE;
@@ -786,6 +895,23 @@ export class MovementMatcher {
     this.drivesAlone = movement.startPosition === "held all through the rep";
     this.fromPosition = movement.startPosition === "left as the rep begins";
     this.heelDrive = HEEL_MEASURES.has(movement.drive.measure);
+    this.sides = movement.drive.sides === "each" ? new BothSides(movement, limits, exercise, countedBefore) : null;
+  }
+
+  /** When the rep under way began (its drive past half the depth), ms, while it is down or in its moment after; null
+   *  between reps. */
+  get repStart(): number | null {
+    return this.rep?.start ?? null;
+  }
+
+  /** Where the rep in progress came back, ms; null while it is still out or when there is none (`BothSides`). */
+  get repBack(): number | null {
+    return this.rep?.back ?? null;
+  }
+
+  /** The set has counted a rep of this movement on its other side (`BothSides`): from now on, as `countedBefore`. */
+  markCounted(): void {
+    this.countedBefore = true;
   }
 
   /** The drive's reading this frame, turned the way the rep goes (`sign`): on the picture, or with `either`, on the
@@ -798,6 +924,7 @@ export class MovementMatcher {
   }
 
   next(body: SteadyBody, measured: MeasuredBody): MatchFrame {
+    if (this.sides !== null) return this.sides.next(body, measured);
     const t = measured.t;
     // A frame with the same time as the one before decides nothing (the possible-body check refuses it whole); only a
     // clock that went back, or a new person (`MeasuredBody.fresh`), is a new stream.
@@ -858,7 +985,7 @@ export class MovementMatcher {
     this.poisedNow = ready && standDrive !== null && !this.sideOnNow;
     if (this.poisedNow) this.poisedAt = t;
     this.recent.push({ t, drive: standDrive, ready, heights, feet, size: body.size, measured, facing });
-    if (this.leadFor > 0) this.leading = [...this.leading.filter((x) => t - x.t <= this.leadFor), { t, heights }];
+    if (this.leadFor > 0) this.leading = [...this.leading.filter((x) => t - x.t <= this.leadFor), { t, heights, drive }];
     // Between two reps, from the rep before's way back up, in the start position: the frames a mistake read at the top reads
     // (`topOf`). Never a frame out of it: standing beside the bench before getting on, the trunk upright reads higher than any
     // top on it, and was read as the first rep's top (54l-ii's re-check, H2).
@@ -934,7 +1061,7 @@ export class MovementMatcher {
         next.samples.push(this.sampleOf(t, fromOrigin, measured, next, feet, raw, heights));
         this.rep = next;
         return this.frame(t, fromOrigin, judged);
-      } else if (t - rep.back >= L.after && !this.waitsOnHidden(rep)) {
+      } else if (t - rep.back >= this.afterMs && !this.waitsOnHidden(rep)) {
         judged = this.judgedAs(this.judge(rep));
         this.rep = null;
       }
@@ -968,7 +1095,18 @@ export class MovementMatcher {
     if (still !== null && (anchor === null || still.drive !== anchor)) this.anchorFacing = still.facing;
     if (still !== null) this.anchor = still.drive;
     if (still !== null && this.standing === null) this.standingSince = t - L.stillFor;
-    if (still !== null) this.standing = turned || this.standing === null ? still : this.carried(still, this.standing);
+    if (still !== null) {
+      const before = this.standing;
+      const whole = turned || before === null;
+      // Each measure a fall reads, as this standing was found, over its falls' moment before (`carried`).
+      for (const [n, span] of this.fallSpan) {
+        const kept = whole ? [] : (this.fallSeen.get(n) ?? []).filter((x) => t - x.t <= span);
+        const v = still.heights.get(n);
+        if (v !== undefined) kept.push({ t, v });
+        this.fallSeen.set(n, kept);
+      }
+      this.standing = whole ? still : this.carried(still, before);
+    }
     // Never still, read on the move (a fast rhythm, a jump): where the person stood upright on the floor (`movingStanding`).
     if (found === null && this.onTheMove) this.standing = this.movingStanding() ?? this.standing;
     const standing = this.standing;
@@ -998,9 +1136,23 @@ export class MovementMatcher {
    */
   private carried(still: Standing, before: Standing): Standing {
     const missing = this.watched.filter((n) => isAngle(n) && !still.heights.has(n) && before.heights.has(n));
-    if (missing.length === 0) return still;
+    // A measure a fall reads (54s-i), found bent further than half its rule's line below where the person stood: a standing
+    // taken in the middle of a dip, the arms settled with the weight while the knees still read past standing tall's 160 (a
+    // two-handed kettlebell presser's left knee 146 at his dip's bottom, 173 as he stood), keeps the knees where they stood.
+    // Against the straightest it was found standing over its falls' moment before (`fallSeen`), never the standing a frame
+    // before: a dip read picture by picture moved it a few degrees a frame, each within the room (his knee 173 to 147 in 0.4 s).
+    // Never from longer ago (round one, H1): knees locked for a moment after unracking and then softened would read every later
+    // strict press as a dip.
+    const settled = [...this.fallSettle].flatMap(([n, room]) => {
+      const now = still.heights.get(n);
+      const seen = this.fallSeen.get(n) ?? [];
+      const then = seen.length === 0 ? undefined : Math.max(...seen.map((x) => x.v));
+      return now !== undefined && then !== undefined && now < then - room ? [[n, then] as const] : [];
+    });
+    if (missing.length === 0 && settled.length === 0) return still;
     const heights = new Map(still.heights);
     for (const n of missing) heights.set(n, before.heights.get(n) ?? 0);
+    for (const [n, then] of settled) heights.set(n, then);
     return { ...still, heights };
   }
 
@@ -1094,8 +1246,10 @@ export class MovementMatcher {
 
   /** The set has ended: a rep back up for the whole moment after is judged now; one still down, or back up too
    *  lately for a jump from its top to have shown, is not judged, but a rep held out where its movement's set may end
-   *  (`heldOut`). */
+   *  (`heldOut`). Called again it gives null; for a movement driven by each side it gives what is left a rep a call,
+   *  then null (`BothSides.finish`): call it until it gives null. */
   finish(): MatchFrame | null {
+    if (this.sides !== null) return this.sides.finish();
     // No new picture: the last one was already given.
     this.seenNow = false;
     const rep = this.rep;
@@ -1103,7 +1257,7 @@ export class MovementMatcher {
     if (rep === null || last === null) return null;
     this.rep = null;
     if (rep.back === null) return this.heldOut(rep) ? this.frame(last, null, this.judge(rep)) : null;
-    return last - rep.back < this.limits.after ? null : this.frame(last, null, this.judge(rep));
+    return last - rep.back < this.afterMs ? null : this.frame(last, null, this.judge(rep));
   }
 
   /** A rep still out when the set ends, for a movement whose set may end there (`lastRep`: the sit-up's last sit-up, sat
@@ -1175,6 +1329,7 @@ export class MovementMatcher {
     this.topAfterRep = false;
     this.standing = null;
     this.standingSince = null;
+    this.fallSeen = new Map();
     this.leading = [];
     this.upright = [];
     this.lastMoving = null;
@@ -1337,10 +1492,12 @@ export class MovementMatcher {
     });
     const drive = median(drives) ?? 0;
     const size = median(frames.map((f) => f.size ?? 0)) ?? 0;
-    const form = this.mistakes.map((m) => median(frames.flatMap((f) => {
+    const formSeen = this.mistakes.map((m) => frames.flatMap((f) => {
       const v = mistakeReading(m, f.measured);
-      return v === null ? [] : [v];
-    })));
+      return v === null ? [] : [{ v, turn: turnOf(f.measured) }];
+    }));
+    const form = formSeen.map((seen) => median(seen.map((x) => x.v)));
+    const formTurn = formSeen.map((seen) => (seen.some((x) => x.turn === null) ? null : median(seen.flatMap((x) => (x.turn === null ? [] : [x.turn])))));
     const facing = facingMiddle(frames.flatMap((f) => (f.facing === null ? [] : [f.facing])));
     const apart = new Map<string, number>();
     for (const rule of this.movement.rules) {
@@ -1352,10 +1509,10 @@ export class MovementMatcher {
       }));
       if (m !== null) apart.set(of, m);
     }
-    const partial: Standing = { t: last?.t ?? 0, drive, size, heights, feet, reads: {}, form, facing, apart };
+    const partial: Standing = { t: last?.t ?? 0, drive, size, heights, feet, reads: {}, form, formTurn, facing, apart };
     const reads: Record<string, number | null> = {};
     for (const rule of this.movement.rules) {
-      reads[rule.name] = ["drop", "rise", "change", "lift", "travel", "spread", "outward", "time", "share"].includes(rule.read.kind) ? 0 : median(frames.flatMap((f) => {
+      reads[rule.name] = ["drop", "rise", "change", "fall", "climb", "lift", "travel", "spread", "outward", "time", "share"].includes(rule.read.kind) ? 0 : median(frames.flatMap((f) => {
         const v = this.read(rule.read, f.measured, partial, f.feet, f.heights, null, null);
         return v === null ? [] : [v];
       }));
@@ -1387,7 +1544,8 @@ export class MovementMatcher {
     const lone: Record<string, boolean> = {};
     for (const rule of this.movement.rules) {
       // Leaving the floor is worked out when the rep is judged (`liftOf`); a frame says only whether the feet were read.
-      reads[rule.name] = rule.read.kind === "lift" ? (bothEnds(along) ? 0 : null) : this.read(rule.read, measured, rep.standing, placed, heights, rep.narrowest, rep.span);
+      const against = rule.read.kind === "fall" ? { ...rep.standing, heights: this.fallFrom(rule, rep) } : rep.standing;
+      reads[rule.name] = rule.read.kind === "lift" ? (bothEnds(along) ? 0 : null) : this.read(rule.read, measured, against, placed, heights, rep.narrowest, rep.span);
       if (rule.read.kind === "travel") {
         const moved = feetMoved(placed, rep.standing, foldedOf(measured));
         seen[rule.name] = moved.seen;
@@ -1539,6 +1697,7 @@ export class MovementMatcher {
       }
       case "value":
       case "most":
+      case "least":
       case "gap":
       case "apart":
         return readPosition(read, measured);
@@ -1560,6 +1719,20 @@ export class MovementMatcher {
         });
         return moved.length === 0 ? null : Math.max(...moved);
       }
+      case "fall": {
+        // How far each watched measure fell below where the person stood: a joint bending, never one straightening.
+        if (standing === null) return null;
+        const fell = read.measures.flatMap((name) => {
+          const now = heights.get(name);
+          const then = standing.heights.get(name);
+          return now === undefined || then === undefined ? [] : [then - now];
+        });
+        return fell.length === 0 ? null : Math.max(...fell);
+      }
+      case "climb":
+        // Picture by picture the measures as standing ready reads them; how far they climbed from the bottom is the rep's
+        // (`climbOf`).
+        return readPosition({ kind: "value", measures: read.measures }, measured);
       case "lift":
         // Read over a rep only (`liftOf`): while standing ready there is no rep's way down to rise from.
         return null;
@@ -1603,6 +1776,18 @@ export class MovementMatcher {
     if ((rule.read.kind === "spread" || rule.read.kind === "outward") && !((this.turnAtBottom(rep) ?? 0) > SIDE_ON)) return null;
     const samples = this.samplesFor(rule, rep);
     if (rule.read.kind === "time") return ((rep.back ?? samples[samples.length - 1]?.t ?? rep.start) - rep.start) / 1000;
+    // The moment before the rep and the rep until its bottom (54s-i): a push press's dip and drive, the knees bent deepest
+    // before the arms reach the top, its furthest; nothing where its readings broke off there.
+    if (rule.at === "before the bottom") {
+      const deepest = rep.samples.reduce<Sample | null>((a, s) => (s.drop !== null && (a === null || s.drop > (a.drop ?? Number.NEGATIVE_INFINITY)) ? s : a), null);
+      return this.changeUntil(rule, rep, this.longestBreak(rep), deepest?.t ?? rep.start);
+    }
+    if (rule.at === "before the depth") {
+      const reached = rep.samples.find((s) => s.drop !== null && s.drop >= this.depth);
+      return this.changeUntil(rule, rep, this.longestBreak(rep), reached?.t ?? rep.samples[rep.samples.length - 1]?.t ?? rep.start);
+    }
+    if (rule.read.kind === "climb") return this.climbOf(rule, samples, rep);
+    if (rule.at === "after the bottom") return this.afterBottom(rule, samples, rep);
     if (rule.at === "bottom" || rule.at === "lower half") {
       const deepest = Math.max(...samples.map((s) => s.drop ?? Number.NEGATIVE_INFINITY));
       if (!Number.isFinite(deepest)) return null;
@@ -1639,33 +1824,180 @@ export class MovementMatcher {
     return rule.atLeast !== undefined ? Math.min(...values) : Math.max(...values);
   }
 
+  /** A reading from the rep's deepest frame on, over the way back up and the moment after (`at` "after the bottom", 54s-ii):
+   *  its furthest the way the rule asks, the most for "at least" and the least for "at most". A thruster's arms straighten
+   *  overhead as its squat stands. For a rule the camera must see: seen past its line it stands, whatever went unread; short of
+   *  it, where the readings broke off there (`brokenFrom`), nothing is decided: a proper thruster whose hands rose above the top
+   *  of the picture as the bar locked out was told to straighten its arms (54s-ii's review). A rule read only where seen keeps
+   *  what was seen: another movement's arms that never rose stay another movement, silent. */
+  private afterBottom(rule: MovementRule, samples: readonly Sample[], rep: Rep): number | null {
+    let deepest: Sample | null = null;
+    for (const s of samples) if (s.drop !== null && (deepest === null || s.drop > (deepest.drop ?? Number.NEGATIVE_INFINITY))) deepest = s;
+    if (deepest === null) return null;
+    const from = deepest.t;
+    const read = samples.flatMap((s) => {
+      const v = s.reads[rule.name] ?? null;
+      return s.t >= from && v !== null ? [v] : [];
+    });
+    if (read.length === 0) return null;
+    const furthest = rule.atLeast !== undefined ? Math.max(...read) : Math.min(...read);
+    const settled = rule.atLeast !== undefined ? furthest >= rule.atLeast : furthest <= (rule.atMost ?? Number.POSITIVE_INFINITY);
+    return settled || !mustSee(rule) || !this.brokenFrom(rule, samples, from, rep) ? furthest : null;
+  }
+
+  /** How far a measure climbed from the rep's own bottom (`MovementRead` "climb", 54s-ii): its reading at the bottom, the
+   *  middle of the frames nearest the deepest as "bottom" reads it, to the highest it reached after the deepest frame, on the
+   *  way back up and in the moment after the rep. Nothing where the bottom went unread; for a rule the camera must see, where the
+   *  readings after it broke off (`brokenFrom`), only a climb more pictures could not change decides: one already past an "at
+   *  least" line, or past an "at most" line. */
+  private climbOf(rule: MovementRule, samples: readonly Sample[], rep: Rep): number | null {
+    let deepest: Sample | null = null;
+    for (const s of samples) if (s.drop !== null && (deepest === null || s.drop > (deepest.drop ?? Number.NEGATIVE_INFINITY))) deepest = s;
+    if (deepest === null || deepest.drop === null) return null;
+    const line = deepest.drop * (1 - this.limits.bottomBand);
+    const bottom = median(samples.flatMap((s) => {
+      const v = s.reads[rule.name] ?? null;
+      return s.drop !== null && s.drop >= line && v !== null ? [v] : [];
+    }));
+    const after = samples.flatMap((s) => {
+      const v = s.reads[rule.name] ?? null;
+      return s.t > deepest.t && v !== null ? [v] : [];
+    });
+    if (bottom === null || after.length === 0) return null;
+    const climb = Math.max(...after) - bottom;
+    const settled = rule.atLeast !== undefined ? climb >= rule.atLeast : climb > (rule.atMost ?? Number.POSITIVE_INFINITY);
+    return settled || !mustSee(rule) || !this.brokenFrom(rule, samples, deepest.t, rep) ? climb : null;
+  }
+
+  /** Whether a rule's readings in these frames, from a time on, break off for longer than a break may be (`longestBreak`), or
+   *  the newest of them goes unread. */
+  private brokenFrom(rule: MovementRule, samples: readonly Sample[], from: number, rep: Rep): boolean {
+    const last = samples[samples.length - 1];
+    if (last === undefined || (last.reads[rule.name] ?? null) === null) return true;
+    const marks = [from, ...samples.flatMap((s) => (s.t >= from && (s.reads[rule.name] ?? null) !== null ? [s.t] : []))];
+    const longest = this.longestBreak(rep);
+    return marks.slice(1).some((t, k) => t - (marks[k] ?? t) > longest);
+  }
+
   /** A change over the moment before the rep (`MovementRule.before`), against where the person stood ready: picture by
    *  picture the middle of the readings over the last tenth of a second (`DIP_HELD`), the furthest of those. "unseen" when its readings break off there for longer than a break:
    *  a push press whose dip a passer-by hid was counted (54k-ii, the facing push press under "passer-by at the bottom",
    *  its knees hidden 5.67 to 5.87 s). Null for any other rule, or with no moment before (the person found still as the
    *  rep began). */
   private changeBefore(rule: MovementRule, rep: Rep, span: number): number | "unseen" | null {
+    const read = this.leadReadings(rule, rep, span);
+    if (read === "unseen") return "unseen";
+    return read === null || read.length === 0 ? null : furthestHeld(read, span);
+  }
+
+  /** A change over the moment before the rep and the rep until a time, read as `changeBefore` reads the moment before and on
+   *  through the rep's own pictures: until its deepest (`at` "before the bottom", 54s-i), a push press's dip, deepest before the
+   *  arms rise or as they start to; or until it first goes as deep as its depth line (`at` "before the depth", 54s-ii), a push
+   *  press's dip and never a split jerk's catch, which comes as the arms pass level, nor its press. Where its readings break off
+   *  anywhere in it for longer than a break, the furthest seen decides only as far as it goes: a dip already seen past an "at
+   *  least" line stands (a facing man's knees lost for a moment as the bar passed his face, after a dip of 50 degrees), and so
+   *  does one seen past an "at most" line (54s-ii: a run of kettlebell thrusters, her hips seen 0.63 of a leg down where the push
+   *  press's dip stays within 0.42, the rep's own readings breaking off as the bell rose past her face), and anything short of
+   *  the line is unseen. */
+  private changeUntil(rule: MovementRule, rep: Rep, span: number, until: number): number | null {
+    const lead = this.leadReadings(rule, rep, span);
+    const way = rep.samples.flatMap((s) => {
+      const v = s.reads[rule.name] ?? null;
+      return s.t <= until && v !== null ? [{ t: s.t, v }] : [];
+    });
+    const times = [rep.start, ...way.map((r) => r.t), until];
+    const broken = lead === "unseen" || times.some((x, k) => k > 0 && x - (times[k - 1] ?? x) > span);
+    const read = [...(lead === "unseen" ? this.leadSeen(rule, rep) : (lead ?? [])), ...way];
+    const furthest = read.length === 0 ? null : furthestHeld(read, span);
+    if (!broken) return furthest;
+    const past = furthest !== null && ((rule.atLeast !== undefined && furthest >= rule.atLeast) || (rule.atMost !== undefined && furthest > rule.atMost));
+    return past ? furthest : null;
+  }
+
+  /** The moment before a rep (`MovementRule.before`), against where the person stood ready, picture by picture from the last
+   *  still moment (`lastStill`): "unseen" where the readings break off there for longer than a break; null for a rule that
+   *  reads no moment before. */
+  private leadReadings(rule: MovementRule, rep: Rep, span: number): { t: number; v: number }[] | "unseen" | null {
+    const from = this.leadFromOf(rule, rep);
+    if (from === null) return null;
+    const read = this.leadSeen(rule, rep);
+    const times = [from, ...read.map((r) => r.t), rep.start];
+    if (times.some((x, k) => k > 0 && x - (times[k - 1] ?? x) > span)) return "unseen";
+    return read;
+  }
+
+  /** What a fall is read from (54s-i): each measure's highest, where the person stood ready and over the rule's moment before
+   *  the rep (from `leadFromOf`), so a joint bending is read from its straightest just before, never from a standing taken
+   *  part way down: a woman's shallow push press dip kept her knees past standing tall's 160, and her standing was taken at
+   *  its bottom (Barbell Push Press3, her knees 178 before the dip and 163 at its bottom, that standing reading 165). */
+  private fallFrom(rule: MovementRule, rep: Rep): ReadonlyMap<string, number> {
+    const known = this.fallRefs.get(rep)?.get(rule.name);
+    if (known !== undefined) return known;
+    const from = this.leadFromOf(rule, rep) ?? rep.start;
+    const names = rule.read.kind === "fall" ? rule.read.measures : [];
+    const ref = new Map(rep.standing.heights);
+    for (const [n, v] of this.stillTops(rep, names, from)) ref.set(n, Math.max(ref.get(n) ?? v, v));
+    // Never straighter than the joint read at all over the moment before (the re-check, L4): below standing ready's 160 no new
+    // standing is taken, and knees held bent there for seconds read every press from the one taken before they bent. A standing
+    // seconds old still counts reps done one after another without standing still between them (11 of the 29 counted on Kd's
+    // push presses as filmed began on a standing over a second old), its knees read straight again in each moment before.
+    for (const n of names) {
+      const seen = rep.lead.flatMap((x) => {
+        const v = x.t >= from ? x.heights.get(n) : undefined;
+        return v === undefined ? [] : [v];
+      });
+      const r = ref.get(n);
+      if (seen.length > 0 && r !== undefined) ref.set(n, Math.min(r, Math.max(...seen)));
+    }
+    const forRep = this.fallRefs.get(rep) ?? new Map<string, ReadonlyMap<string, number>>();
+    forRep.set(rule.name, ref);
+    this.fallRefs.set(rep, forRep);
+    return ref;
+  }
+
+  /** Each measure's highest where it was held still over the moment before the rep, from `from` (each picture of it within
+   *  `stillAngle` over `stillFor`), never a passing moment: a strict presser who stands with his knees soft snapped them straight
+   *  for a third of a second as he re-racked the bar (Barbell Strict Shoulder Press1, 180 degrees, his rack 167), and a fall
+   *  read from there was a dip. */
+  private stillTops(rep: Rep, names: readonly string[], from: number): Map<string, number> {
+    const L = this.limits;
+    const frames = rep.lead.filter((x) => x.t >= from);
+    const tops = new Map<string, number>();
+    for (const head of frames) {
+      if (rep.start - head.t < L.stillFor) break;
+      const span = frames.filter((x) => x.t >= head.t && x.t <= head.t + L.stillFor);
+      for (const n of names) {
+        if (!span.every((x) => x.heights.has(n))) continue;
+        const seen = span.map((x) => x.heights.get(n) ?? 0);
+        if (Math.max(...seen) - Math.min(...seen) <= L.stillAngle) tops.set(n, Math.max(tops.get(n) ?? Number.NEGATIVE_INFINITY, ...seen));
+      }
+    }
+    return tops;
+  }
+
+  /** Where a rule's moment before the rep begins (`lastStill`); null for a rule that reads none. */
+  private leadFromOf(rule: MovementRule, rep: Rep): number | null {
     const before = rule.before;
-    if (before === undefined || rule.read.kind !== "change") return null;
+    if (before === undefined || (rule.read.kind !== "change" && rule.read.kind !== "fall")) return null;
+    return this.lastStill(rep, rule.read.measures, Math.max(rep.leadFrom, rep.start - before), rule.at === "before the bottom" || rule.at === "before the depth" ? (rule.atLeast ?? 0) : null);
+  }
+
+  /** The readings of a rule's moment before the rep that were seen, picture by picture, however they broke off. */
+  private leadSeen(rule: MovementRule, rep: Rep): { t: number; v: number }[] {
+    const from = this.leadFromOf(rule, rep);
+    if (from === null || (rule.read.kind !== "change" && rule.read.kind !== "fall")) return [];
     const names = rule.read.measures;
-    const from = this.lastStill(rep, names, Math.max(rep.leadFrom, rep.start - before));
-    const read = rep.lead.flatMap((x) => {
+    const fall = rule.read.kind === "fall";
+    const ref = fall ? this.fallFrom(rule, rep) : rep.standing.heights;
+    return rep.lead.flatMap((x) => {
       if (x.t < from) return [];
       const moved = names.flatMap((n) => {
         const now = x.heights.get(n);
-        const then = rep.standing.heights.get(n);
-        return now === undefined || then === undefined ? [] : [Math.abs(now - then)];
+        const then = ref.get(n);
+        return now === undefined || then === undefined ? [] : [fall ? then - now : Math.abs(now - then)];
       });
       return moved.length === 0 ? [] : [{ t: x.t, v: Math.max(...moved) }];
     });
-    const times = [from, ...read.map((r) => r.t), rep.start];
-    if (times.some((x, k) => k > 0 && x - (times[k - 1] ?? x) > span)) return "unseen";
-    if (read.length === 0) return null;
-    // The middle over the last tenth of a second, never a whole break: a dip lasts a few tenths, and at 8 pictures a second
-    // the middle of a break took in the pictures beside it and read the facing push press's first dip 7.1 degrees, 14.5 as
-    // filmed. At 30 pictures a second it is still the middle of three, so one picture's throw decides nothing.
-    const held = Math.min(span, DIP_HELD);
-    return Math.max(...read.map((r) => median(read.filter((x) => x.t > r.t - held && x.t <= r.t).map((x) => x.v)) ?? r.v));
   }
 
   /**
@@ -1674,9 +2006,13 @@ export class MovementMatcher {
    * read (round one: a member who shuffled their feet, stood still 0.2 s and pressed had that proper press refused). A push
    * press's dip runs on until the arms rise, so the last still moment is the one before it, and the dip is read.
    */
-  private lastStill(rep: Rep, names: readonly string[], from: number): number {
+  private lastStill(rep: Rep, names: readonly string[], from: number, bent: number | null = null): number {
     const L = this.limits;
     const frames = rep.lead.filter((x) => x.t >= from);
+    // Each measure's straightest where it was held still in the moment before, or where the person stood ready (a rule read up
+    // to the rep's bottom, `bent` its own line; no other rule asks it).
+    const held = bent === null ? null : this.stillTops(rep, names, rep.leadFrom);
+    const top = held === null ? null : new Map(names.map((n) => [n, Math.max(rep.standing.heights.get(n) ?? Number.NEGATIVE_INFINITY, held.get(n) ?? Number.NEGATIVE_INFINITY)]));
     let last = from;
     for (const head of frames) {
       if (rep.start - head.t < L.stillFor) break;
@@ -1689,7 +2025,18 @@ export class MovementMatcher {
           const seen = span.map((x) => x.heights.get(n) ?? 0);
           return Math.max(...seen) - Math.min(...seen) <= L.stillAngle;
         });
-      if (still) last = head.t;
+      // Read up to the rep's bottom (a push press's dip, 54s-i), the person stands still only with the drive still too, at rest
+      // where they stood ready, and the measures bent less than the rule's own line from their straightest: done twice as slowly,
+      // a push press's knees straighten and hold 0.2 s while the arms are rising towards half way, and a woman's shallow dip held
+      // its bottom 0.2 s, and each dip was forgotten as if the person had stood still since.
+      const drives = span.map((x) => x.drive);
+      const standing =
+        bent === null ||
+        top === null ||
+        (drives.every((d) => d !== null && Math.abs(d - rep.standing.drive) <= this.stillBy) &&
+          Math.max(...drives.map((d) => d ?? 0)) - Math.min(...drives.map((d) => d ?? 0)) <= this.stillBy &&
+          read.every((n) => span.every((x) => (x.heights.get(n) ?? 0) > (top.get(n) ?? 0) - bent)));
+      if (still && standing) last = head.t;
     }
     return last;
   }
@@ -1763,6 +2110,11 @@ export class MovementMatcher {
       const bound = r.atLeast ?? r.atMost;
       // A rule with no finite number asks nothing, so no dip falls short of it (the measuring run of movement-check).
       if (v === null || from === null || bound === undefined || !Number.isFinite(bound) || bound === from) return false;
+      // A start position already past the line asks nothing of how far the rep went, only where it ends (54m-i: a preacher
+      // curl's forearm rests forward on the pad, Kd's EZ-bar preacher curler's at 78 degrees from hanging, past the curl's
+      // "curled up" line before the curl begins, and his curl was read as never tried; 54s-i: a facing man's bar in the rack
+      // read on his arm whose elbow the 3D points gave at 134 degrees, past "arms straight", and every push press was silent).
+      if (r.atLeast !== undefined ? from >= bound : from <= bound) return false;
       return (v - from) / (bound - from) < this.limits.tried;
     });
     if (untried !== undefined) return { verdict: "other", rule: untried.name, reason: null };
@@ -1800,9 +2152,9 @@ export class MovementMatcher {
   }
 
   /** One checked mistake in a rep: read at the top, from the rep's own top (`Rep.top`); otherwise against where the person
-   *  stood ready (`Standing.form`). */
+   *  stood ready (`Standing.form`), at the turn they stood at (`Standing.formTurn`). */
   private judgeOne(m: CheckedMistake, k: number, frames: readonly Sample[], rep: Rep, longest: number): FormCheck {
-    if (m.at !== "top") return formOf(m, k, frames, rep.standing.form[k] ?? null, this.limits.bottomBand, longest);
+    if (m.at !== "top") return formOf(m, k, frames, rep.standing.form[k] ?? null, this.limits.bottomBand, longest, rep.standing.formTurn[k] ?? null);
     const top = rep.top[k] ?? null;
     return formOf(m, k, frames, top?.reading ?? null, this.limits.bottomBand, longest, top?.turn ?? null);
   }
@@ -1904,5 +2256,179 @@ export class MovementMatcher {
     const readings: Record<string, number | null> = {};
     for (const rule of this.movement.rules) readings[rule.name] = this.statOf(rule, rep);
     return { start: rep.start, end: t, verdict: "other", rule: null, reason: null, readings, standing: rep.standing.reads, form: [], turn: this.turnAtBottom(rep), side: null };
+  }
+}
+
+/** How far along the camera judged a rep, for joining two that are one (`BothSides`): counted first, then a rep refused
+ *  for its mistake, one short of the movement's line, one the camera could not see, and another movement last. */
+const JUDGED: readonly Verdict[] = ["counted", "refused", "short", "unseen", "other"];
+
+/** Of two reps that are one (the two sides of `BothSides`), the one judged furthest along; of two judged alike, the one
+ *  whose drive went further (`depth`, the movement's rule on it): side on, the far arm, hidden behind the body, gives a few
+ *  readings that wobble while the near arm curls, and that wobble is never the rep; then the one whose checked mistakes the
+ *  camera saw more of. */
+function furthest(a: RepResult, b: RepResult, depth: string): RepResult {
+  const ka = JUDGED.indexOf(a.verdict);
+  const kb = JUDGED.indexOf(b.verdict);
+  if (ka !== kb) return ka < kb ? a : b;
+  const da = a.readings[depth] ?? null;
+  const db = b.readings[depth] ?? null;
+  if (da !== db) return db === null || (da !== null && da > db) ? a : b;
+  const seen = (r: RepResult): number => r.form.filter((f) => f.status !== "unseen").length;
+  return seen(b) > seen(a) ? b : a;
+}
+
+/** How long two reps lie at the same time, each from where its drive passed half its depth to where it came back, ms. */
+const overlapOf = (a: RepResult, b: RepResult): number => Math.min(a.end, b.end) - Math.max(a.start, b.start);
+
+/**
+ * A movement driven by each side (`Movement.drive.sides` "each", 54m-i, the curl): a matcher for each side, every measure of
+ * both sides read on that side alone, and their reps joined. A rep of either side is a rep; a rep of each side at the same
+ * time (`together`: for most of the shorter, `MatchLimits.together`) is one, judged as the side judged furthest along
+ * (`furthest`): two arms curling together count once, two taking turns count twice, and one arm the camera reads short is
+ * never told so while the other counted. A side's rep judged while the other side is in a rep that could still be one with
+ * it (`joinable`) is held until that rep is judged or can no longer be, so both are joined before either is told. Every
+ * other frame is the two sides' together: in a rep while either is, seen while either is read, ready while either is.
+ */
+class BothSides {
+  private readonly matchers: readonly [MovementMatcher, MovementMatcher];
+  /** Reps judged on one side and held while the other side is in a rep begun before they came back. */
+  private held: { readonly rep: RepResult; readonly side: 0 | 1 }[] = [];
+  /** Reps joined, waiting to be told one a frame. */
+  private told: RepResult[] = [];
+  private count = 0;
+  private lastT: number | null = null;
+  /** The movement's rule on how far the drive goes (`furthest`). */
+  private readonly depth: string;
+  /** The share of the shorter rep two reps lie together for to be one (`MatchLimits.together`). */
+  private readonly share: number;
+  /** The set has ended (`finish`): each side's last frame, while what is left is given a rep a call. */
+  private ended: readonly [MatchFrame, MatchFrame] | null = null;
+
+  constructor(movement: Movement, limits: MatchLimits, exercise: ExerciseCamera | null, countedBefore: boolean) {
+    this.share = limits.together;
+    this.depth = movement.rules.find((r) => r.read.kind === "drop" && r.role === "count")?.name ?? "";
+    this.matchers = [
+      new MovementMatcher(movementOnSide(movement, "left"), limits, exerciseOnSide(exercise, "left"), countedBefore),
+      new MovementMatcher(movementOnSide(movement, "right"), limits, exerciseOnSide(exercise, "right"), countedBefore),
+    ];
+  }
+
+  next(body: SteadyBody, measured: MeasuredBody): MatchFrame {
+    const t = measured.t;
+    // As each side does (`MovementMatcher.next`): a new person, or a clock that went back, is a new stream.
+    if (measured.fresh || (this.lastT !== null && t < this.lastT)) {
+      this.held = [];
+      this.told = [];
+      this.count = 0;
+    }
+    this.ended = null;
+    this.lastT = t;
+    const frames = [this.matchers[0].next(body, measured), this.matchers[1].next(body, measured)] as const;
+    this.take(frames[0].rep, frames[1].rep, t);
+    this.release(t);
+    return this.joined(t, frames, this.give());
+  }
+
+  /** The set has ended: each side's last rep, joined with what is held, and everything left given a rep a call, each
+   *  counted as it is given, until none is left (null): two reps may be left, of two sides at two times. */
+  finish(): MatchFrame | null {
+    const last = this.lastT;
+    if (last === null) return null;
+    if (this.ended === null) {
+      const ends = [this.matchers[0].finish(), this.matchers[1].finish()] as const;
+      this.take(ends[0]?.rep ?? null, ends[1]?.rep ?? null, last);
+      this.told.push(...this.held.map((h) => h.rep));
+      this.held = [];
+      this.ended = [ends[0] ?? this.quiet(last), ends[1] ?? this.quiet(last)];
+    }
+    const rep = this.give();
+    return rep === null ? null : { ...this.joined(last, this.ended, rep), seen: false };
+  }
+
+  /** Whether two reps of the two sides are one: they lie at the same time for `share` of the shorter at the least. */
+  private together(a: RepResult, b: RepResult): boolean {
+    return overlapOf(a, b) >= this.share * Math.min(a.end - a.start, b.end - b.start);
+  }
+
+  /** Each side's rep judged this frame: joined with a held rep of the other side at the same time, then with the other side's
+   *  rep judged in this frame, held while the other side is in a rep that could still be one with it, or else told. */
+  private take(left: RepResult | null, right: RepResult | null, t: number): void {
+    const judged = [
+      { rep: left, side: 0 as const },
+      { rep: right, side: 1 as const },
+    ].flatMap(({ rep, side }) => (rep === null ? [] : [{ rep, side }]));
+    const rest = judged.filter(({ rep, side }) => {
+      const pair = this.held.findIndex((h) => h.side !== side && this.together(h.rep, rep));
+      const held = this.held[pair];
+      if (held === undefined) return true;
+      this.held.splice(pair, 1);
+      this.told.push(furthest(held.rep, rep, this.depth));
+      return false;
+    });
+    const [a, b] = rest;
+    if (a !== undefined && b !== undefined && this.together(a.rep, b.rep)) {
+      this.told.push(furthest(a.rep, b.rep, this.depth));
+      return;
+    }
+    for (const r of rest) {
+      if (this.joinable(r.rep, r.side, t)) this.held.push(r);
+      else this.told.push(r.rep);
+    }
+  }
+
+  /** Tells each held rep that can no longer be one with the other side's rep in progress. */
+  private release(t: number): void {
+    const free = this.held.filter((h) => !this.joinable(h.rep, h.side, t));
+    this.held = this.held.filter((h) => !free.includes(h));
+    this.told.push(...free.map((h) => h.rep));
+  }
+
+  /** Whether a side's judged rep could still be one with the other side's rep in progress at `t`: that rep began before this
+   *  one came back, and, still out, has not yet lasted so long that their time together is less than `share` of the shorter
+   *  (still out, it lasts past this one's end, so their time together is already known and only its length grows). One back
+   *  and waiting to be judged is waited for. */
+  private joinable(rep: RepResult, side: 0 | 1, t: number): boolean {
+    const other = this.matchers[side === 0 ? 1 : 0];
+    const start = other.repStart;
+    if (start === null || start > rep.end) return false;
+    if (other.repBack !== null) return true;
+    const overlap = rep.end - Math.max(rep.start, start);
+    return overlap >= this.share * Math.min(rep.end - rep.start, t - start);
+  }
+
+  /** The next joined rep to tell, counted as it is told. */
+  private give(): RepResult | null {
+    const rep = this.told.shift() ?? null;
+    if (rep?.verdict === "counted") this.counted();
+    return rep;
+  }
+
+  private counted(): void {
+    this.count++;
+    for (const m of this.matchers) m.markCounted();
+  }
+
+  /** A side's frame where its matcher gave none at the set's end. */
+  private quiet(t: number): MatchFrame {
+    return { t, state: "waiting", count: 0, progress: null, rep: null, seen: false, turned: null, poised: false, sideOn: false, heelsHidden: false };
+  }
+
+  private joined(t: number, frames: readonly [MatchFrame, MatchFrame], rep: RepResult | null): MatchFrame {
+    const [a, b] = frames;
+    const state: MatchState = a.state === "rep" || b.state === "rep" ? "rep" : a.state === "ready" || b.state === "ready" ? "ready" : "waiting";
+    const most = (x: number | null, y: number | null): number | null => (x === null ? y : y === null ? x : Math.max(x, y));
+    return {
+      t,
+      state,
+      count: this.count,
+      progress: most(a.progress, b.progress),
+      rep,
+      seen: a.seen || b.seen,
+      turned: most(a.turned, b.turned),
+      poised: a.poised || b.poised,
+      sideOn: a.sideOn || b.sideOn,
+      heelsHidden: a.heelsHidden || b.heelsHidden,
+    };
   }
 }

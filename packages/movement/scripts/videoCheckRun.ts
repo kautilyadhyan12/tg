@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { videoCheckSignalsSchema, type KeptVideoCheck, type VideoCheckSignals } from "@app/shared";
+import { videoCheckSignalsSchema, type KeptVideoCheck, type VideoCheckSignals } from "@app/shared/movement";
 import { readKept, type KeptFile } from "./bodyCheck.js";
 import { beyondHalfStep, largestChanges } from "./bodyPoints.js";
 import { readMeasurement } from "./measurePoints.js";

@@ -1,5 +1,5 @@
 {
-  "version": 16,
+  "version": 21,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -524,6 +524,62 @@
       "seconds": 6.66
     },
     {
+      "file": "how_push_press_1.m4a",
+      "words": "Bar on your shoulders, elbows forward. Dip your knees a little, drive up and press the bar overhead.",
+      "heard": "Bar on your shoulders, elbows forward. Dip your knees a little, drive up and press the bar overhead.",
+      "by": "ggml-base.en",
+      "sha256": "8137c9bc5711aa7deff793a9d429b7b1ff62628d1cb7705032713553be956ab6",
+      "seconds": 6.55
+    },
+    {
+      "file": "how_kettlebell_push_press_1.m4a",
+      "words": "Bell at your shoulder, free arm out. Dip your knees a little, drive up and punch the bell overhead.",
+      "heard": "Bell at your shoulder, free arm out. Dip your knees a little, drive up, and punch the bell overhead.",
+      "by": "ggml-base.en",
+      "sha256": "59a6a84b2d0acec679e47e5e0210d4a3fb539093b408e6924c699f8aab9de923",
+      "seconds": 6.38
+    },
+    {
+      "file": "how_push_jerk_1.m4a",
+      "words": "Bar on your shoulders. Dip and drive, drop under the bar with straight arms, then stand tall.",
+      "heard": "Bar on your shoulders. Dip and drive. Drop under the bar with straight arms, then stand tall.",
+      "by": "ggml-base.en",
+      "sha256": "dea90df6804541ded5c66bd8450a4348cdddbc679c955f126afe972c3271104a",
+      "seconds": 6.18
+    },
+    {
+      "file": "how_split_jerk_1.m4a",
+      "words": "Bar on your shoulders. Dip and drive, split your feet as you punch under, then step them together.",
+      "heard": "Bar on your shoulders. Dip and drive, split your feet as you punch under, then step them together.",
+      "by": "ggml-base.en",
+      "sha256": "c9d0e2b919d845959d8065d3fc3629c6ae8bbae4f6761c324ce8395164efe6e6",
+      "seconds": 6.34
+    },
+    {
+      "file": "how_thruster_1.m4a",
+      "words": "Bar on the front of your shoulders, elbows high. Squat to parallel, then drive up and press the bar overhead.",
+      "heard": "Bar on the front of your shoulders, elbows high. Squat to parallel, then drive up and press the bar overhead.",
+      "by": "ggml-base.en",
+      "sha256": "2569f0dcb94b4fd77de5cee4163b62a2036dd146aee6d17a2617e71cfb5d2d58",
+      "seconds": 6.87
+    },
+    {
+      "file": "how_kettlebell_thruster_1.m4a",
+      "words": "Hold the bell at your chest with both hands. Squat down, then drive up and press it overhead.",
+      "heard": "Hold the bell at your chest with both hands. Squat down, then drive up and press it overhead.",
+      "by": "ggml-base.en",
+      "sha256": "9557626902d77b293590eed47ed691fca45c93056eee6a7bda1efc209144cdcc",
+      "seconds": 5.56
+    },
+    {
+      "file": "how_sots_press_1.m4a",
+      "words": "Sit in a deep squat, bar on your upper back. Keep your legs still and press the bar overhead.",
+      "heard": "Sit in a deep squat, bar on your upper back. Keep your legs still and press the bar overhead.",
+      "by": "ggml-base.en",
+      "sha256": "92038089636afab34f6f704f4b182ef9eea4870eff5d9f44c6872ccba4b2d5ca",
+      "seconds": 6.12
+    },
+    {
       "file": "straight_line_top_1.m4a",
       "words": "Stop when your body is in a straight line.",
       "heard": "Stop when your body is in a straight line.",
@@ -538,6 +594,182 @@
       "by": "ggml-base.en",
       "sha256": "eb87973415323538424b8426b0bef9bbaedfa6e2a3ad4ca8c04d97fea7d06a8c",
       "seconds": 2.79
+    },
+    {
+      "file": "how_barbell_curl_1.m4a",
+      "words": "Elbows pinned to your sides. Curl the bar to your shoulders, then lower it slowly.",
+      "heard": "Elbows pinned to your sides. Curl the bar to your shoulders, then lower it slowly.",
+      "by": "ggml-base.en",
+      "sha256": "bd4f80d82c2753e1b5120d66f91db67c3363da0945d463c0b4e0e3bb3f3a0f70",
+      "seconds": 5.26
+    },
+    {
+      "file": "how_ez_bar_curl_1.m4a",
+      "words": "Hold the angled grips, elbows at your sides. Curl to your upper chest and lower it slowly.",
+      "heard": "Hold the angled grips, elbows at your sides. Curl to your upper chest and lower it slowly.",
+      "by": "ggml-base.en",
+      "sha256": "a11931c658234e8bf79f5b9be04f56aa0698a3a2572b5bccc2bf48fd7dca5542",
+      "seconds": 6.05
+    },
+    {
+      "file": "how_seated_dumbbell_curl_1.m4a",
+      "words": "Sit tall, elbows close to your body. Curl the weights up, then lower them slowly.",
+      "heard": "Sit tall, elbows close to your body. Curl the weights up, then lower them slowly.",
+      "by": "ggml-base.en",
+      "sha256": "094d723cf42615572960f2a604d9baa86a5cae85a421f998f630d254a27c4890",
+      "seconds": 5.73
+    },
+    {
+      "file": "how_incline_dumbbell_curl_1.m4a",
+      "words": "Lie back on the bench, arms hanging straight. Keep your upper arms still and curl up.",
+      "heard": "Lie back on the bench, arms hanging straight. Keep your upper arms still and curl up.",
+      "by": "ggml-base.en",
+      "sha256": "641cf54266db34175cb3a7d46cca6598718a9b91c4d1d2698ab0b1ae0423a98f",
+      "seconds": 5.61
+    },
+    {
+      "file": "how_ez_bar_preacher_curl_1.m4a",
+      "words": "Armpits at the top of the pad. Curl the bar up, and lower it slowly without locking out.",
+      "heard": "Armpits at the top of the pad. Curl the bar up and lower it slowly without locking out.",
+      "by": "ggml-small.en",
+      "sha256": "37462412b27519faa9d01605bf0f8a10b99d3a305139f35fb701b302187b3607",
+      "seconds": 5.76
+    },
+    {
+      "file": "how_dumbbell_preacher_curl_1.m4a",
+      "words": "Upper arm flat on the pad. Curl the weight up, then lower it slowly without locking out.",
+      "heard": "Upper arm flat on the pad. Curl the weight up, then lower it slowly without locking out.",
+      "by": "ggml-base.en",
+      "sha256": "c46926144abe73bb87d882cef0c245cda0eb8134abd3e04da90dbe19847b5c67",
+      "seconds": 5.69
+    },
+    {
+      "file": "how_hammer_preacher_curl_1.m4a",
+      "words": "Thumb up, upper arm on the pad. Curl up and lower slowly, keeping the grip the same.",
+      "heard": "Thumb up, upper arm on the pad. Curl up and lower slowly, keeping the grip the same.",
+      "by": "ggml-base.en",
+      "sha256": "3f362849131d2034d470dfa1ad5aa6628982eb7662e9f038ed0d4a18500e855c",
+      "seconds": 5.91
+    },
+    {
+      "file": "how_cable_preacher_curl_1.m4a",
+      "words": "Upper arms flat on the pad. Curl the bar up, and lower it slowly without resting the stack.",
+      "heard": "Upper arms flat on the pad. Curl the bar up and lower it slowly without resting the stack.",
+      "by": "ggml-base.en",
+      "sha256": "b6e1d7b188df8b066fc60ad08433efad99dc50eb8a5ff15ad7c768add0f48415",
+      "seconds": 6.03
+    },
+    {
+      "file": "curl_higher_1.m4a",
+      "words": "Curl all the way up to count.",
+      "heard": "Curl all the way up to count.",
+      "by": "ggml-base.en",
+      "sha256": "ee367705af575141abf49b2cadb89b34eaca6ec74834424ae19b35b325aeadab",
+      "seconds": 1.93
+    },
+    {
+      "file": "curl_higher_2.m4a",
+      "words": "Curl a little higher to count.",
+      "heard": "Curl a little higher to count.",
+      "by": "ggml-base.en",
+      "sha256": "54e279d82433d4c1f667eda9ec299a40e3441e8db2855029104ab50c471ec577",
+      "seconds": 1.95
+    },
+    {
+      "file": "elbows_at_sides_1.m4a",
+      "words": "Keep your elbows at your sides.",
+      "heard": "Keep your elbows at your sides.",
+      "by": "ggml-base.en",
+      "sha256": "b96bf7115002f06316a1c7ac5cb6d489830daf7108c754973bfb36d5337d053c",
+      "seconds": 1.91
+    },
+    {
+      "file": "elbows_at_sides_2.m4a",
+      "words": "Keep your upper arms still.",
+      "heard": "Keep your upper arms still.",
+      "by": "ggml-base.en",
+      "sha256": "7e002af9eba309a8b6deaed34ad27a2e32e4d4b3e427531770127d36e32f9545",
+      "seconds": 1.9
+    },
+    {
+      "file": "how_overhead_triceps_extension_1.m4a",
+      "words": "Dumbbell overhead in both hands, upper arms by your ears. Lower it behind your head, then straighten your arms.",
+      "heard": "Dumbbell overhead in both hands, upper arms by your ears. Lower it behind your head, then straighten your arms.",
+      "by": "ggml-base.en",
+      "sha256": "fe3adfbca86153dd48e516bb302446da91a668a8286064ea883d7f86492cdf76",
+      "seconds": 7.36
+    },
+    {
+      "file": "how_incline_triceps_extension_1.m4a",
+      "words": "Lie back, arms straight up, palms facing in. Lower the weights beside your head, then straighten your arms.",
+      "heard": "Lie back, arms straight up, palms facing in. Lower the weights beside your head, then straighten your arms.",
+      "by": "ggml-base.en",
+      "sha256": "30e179df019e25205a2f483c42453ac5f2eb6fbbeefddf5927487296aca0655a",
+      "seconds": 7.21
+    },
+    {
+      "file": "how_lying_triceps_extension_1.m4a",
+      "words": "Bar over your shoulders, elbows pointing up. Lower it toward your forehead, then straighten your arms.",
+      "heard": "Bar over your shoulders, elbows pointing up. Lower it toward your forehead, then straighten your arms.",
+      "by": "ggml-base.en",
+      "sha256": "b97eed5bd1d52f2ed3b697844370831139e558d654a5f0fd2f10a8ad1d29428d",
+      "seconds": 7.23
+    },
+    {
+      "file": "how_flat_bench_close_grip_1.m4a",
+      "words": "Hands about shoulder-width apart, elbows tucked. Lower the bar to your lower chest, then press it back up.",
+      "heard": "Hands about shoulder width apart, elbows tucked. Lower the bar to your lower chest, then press it back up.",
+      "by": "ggml-base.en",
+      "sha256": "83748572a15f5025b4f7c4c763f350332a09822628e20553837586eb7d4375d1",
+      "seconds": 6.9
+    },
+    {
+      "file": "how_flat_bench_medium_grip_1.m4a",
+      "words": "Hands one and a half shoulder-widths apart. Lower the bar to your mid-chest, then press it back up.",
+      "heard": "Hands one and a half shoulder widths apart. Lower the bar to your mid chest, then press it back up.",
+      "by": "ggml-base.en",
+      "sha256": "6fb3d2b084701bb12caf215ccf3062e3921a0e5e912692d6891f6cdea84ba892",
+      "seconds": 6.16
+    },
+    {
+      "file": "how_flat_bench_wide_grip_1.m4a",
+      "words": "Take a wide grip, shoulder blades pinched. Lower the bar to your mid-chest, then press it back up.",
+      "heard": "Take a wide grip, shoulder blades pinched. Lower the bar to your mid chest, then press it back up.",
+      "by": "ggml-base.en",
+      "sha256": "9f578a46fecf099e1968b4f47aafb4a696c59c66b4f9f99a07c1c73ed4af2f78",
+      "seconds": 6.42
+    },
+    {
+      "file": "how_incline_bench_press_1.m4a",
+      "words": "Bench at about thirty degrees. Lower the bar to your upper chest, then press it back over your shoulders.",
+      "heard": "Bench at about 30 degrees. Lower the bar to your upper chest, then press it back over your shoulders.",
+      "by": "ggml-base.en",
+      "sha256": "650dd05ccd76086692a793fb8822ec7c55768f81ab9b714077a8364622122491",
+      "seconds": 6.54
+    },
+    {
+      "file": "how_decline_barbell_bench_press_1.m4a",
+      "words": "Ankles hooked under the pads. Lower the bar to your lower chest, then press it back up.",
+      "heard": "Ankle's hooked under the pads. Lower the bar to your lower chest, then press it back up.",
+      "by": "ggml-base.en",
+      "sha256": "c8841537830fb81f2b43e65791a5ac50870e0c0d678552740ba84113f0cbea7b",
+      "seconds": 5.55
+    },
+    {
+      "file": "how_decline_dumbbell_bench_press_1.m4a",
+      "words": "Ankles hooked under the pads. Lower the dumbbells beside your lower chest, then press them back up.",
+      "heard": "Ankle's hooked under the pads. Lower the dumbbells beside your lower chest, then press them back up.",
+      "by": "ggml-base.en",
+      "sha256": "baaa7d084834ee1713d019b08fc8172cc7c87bc5edc528056266e3cc96373c77",
+      "seconds": 6.13
+    },
+    {
+      "file": "how_kettlebell_floor_press_1.m4a",
+      "words": "Hold the bell by the horns, elbows tucked. Lower until your upper arms touch the floor, then press up.",
+      "heard": "Hold the bell by the horns, elbows tucked. Lower until your upper arms touch the floor, then press up.",
+      "by": "ggml-base.en",
+      "sha256": "a6527376fd9af0c4238ebd7930cdde3d57991dfc871067961100745bfc9d1c70",
+      "seconds": 7.44
     },
     {
       "file": "knees_out_1.m4a",

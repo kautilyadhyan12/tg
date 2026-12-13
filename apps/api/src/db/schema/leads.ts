@@ -196,7 +196,7 @@ export const gymPages = pgTable(
     /** The page's look and colour, picked from fixed lists, the parts it shows in its order, and its headline (0272; Q3). */
     look: text("look").notNull().default("clean"),
     colour: text("colour").notNull().default("orange"),
-    parts: text("parts").array().notNull().default(sql`'{about,highlights,memberships,facilities,faq,hours}'`),
+    parts: text("parts").array().notNull().default(sql`'{about,highlights,memberships,classes,facilities,coaches,faq,hours}'`),
     headline: text("headline").notNull().default(""),
     /** Whether the page shows the address, phone and email Settings keeps, and that the phone is on WhatsApp: every tick off
      *  until the business presses it, and its links, each its service's own address (0273; Q9-a). */
@@ -216,17 +216,17 @@ export const gymPages = pgTable(
     offerTitle: text("offer_title"),
     offerLine: text("offer_line").notNull().default(""),
     offerEnds: date("offer_ends"),
+    /** When KWAZO took the website offline from the admin page (0277; Q6), or null. Set, nobody sees it. */
+    takenDownAt: timestamp("taken_down_at", { withTimezone: true }),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     check("gym_pages_about_len_check", sql`char_length(${t.about}) <= 1000`),
     check("gym_pages_look_check", sql`${t.look} IN ('clean','bold','photo','calm')`),
     check("gym_pages_colour_check", sql`${t.colour} IN ('orange','red','pink','purple','blue','teal','green','yellow','black')`),
-    // No part named twice: with at most six, each against those after it (a CHECK takes no subquery).
-    check(
-      "gym_pages_parts_check",
-      sql`${t.parts} <@ ARRAY['about','highlights','memberships','facilities','faq','hours']::text[] AND cardinality(${t.parts}) <= 6 AND NOT (${t.parts}[1] = ANY (${t.parts}[2:6]) OR ${t.parts}[2] = ANY (${t.parts}[3:6]) OR ${t.parts}[3] = ANY (${t.parts}[4:6]) OR ${t.parts}[4] = ANY (${t.parts}[5:6]) OR ${t.parts}[5] = ANY (${t.parts}[6:6]))`,
-    ),
+    // The six named parts and the business's own sections by their ids, each once, at most twelve: the function is
+    // `0275_page_own_sections.sql`'s (a CHECK takes no subquery).
+    check("gym_pages_parts_check", sql`gym_page_parts_ok(${t.parts})`),
     check("gym_pages_highlights_check", sql`jsonb_typeof(${t.highlights}) = 'array' AND jsonb_array_length(${t.highlights}) <= 4`),
     check("gym_pages_questions_check", sql`jsonb_typeof(${t.questions}) = 'array' AND jsonb_array_length(${t.questions}) <= 8`),
     check(
@@ -303,8 +303,18 @@ export const gymPagePhotos = pgTable(
     height: integer("height").notNull(),
     position: smallint("position").notNull(),
     uploadKey: uuid("upload_key").notNull(),
-    /** Where it sits on the page: the big one at the top, or one of a part's three (0272; Q3). */
+    /** Where it sits on the page: the big one at the top, or one of a part's three (0272; Q3), or one of a section's three,
+     *  'own' (0275; Q10). */
     place: text("place").notNull(),
+    /** The business's own section it is in, with place 'own'; one of the same business's, and it goes with it (0275; Q10). */
+    sectionId: uuid("section_id"),
+    /** The coach it is the photo of, with place 'coach'; one of the same business's, one photo each, and it goes with them
+     *  (0276; Q11). */
+    coachId: uuid("coach_id"),
+    /** Its small copy, beside it under its key with `-small` (0277; Q6): type and size, or all three null. */
+    smallType: text("small_type"),
+    smallWidth: integer("small_width"),
+    smallHeight: integer("small_height"),
     addedBy: uuid("added_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
@@ -314,10 +324,109 @@ export const gymPagePhotos = pgTable(
     unique("gym_page_photos_upload_key_uq").on(t.gymId, t.uploadKey),
     check("gym_page_photos_type_check", sql`${t.contentType} IN ('image/jpeg','image/png','image/webp')`),
     check("gym_page_photos_size_check", sql`${t.byteSize} BETWEEN 1 AND 2097152`),
+    check(
+      "gym_page_photos_small_check",
+      sql`(${t.smallType} IS NULL AND ${t.smallWidth} IS NULL AND ${t.smallHeight} IS NULL) OR (${t.smallType} IN ('image/jpeg','image/png','image/webp') AND ${t.smallWidth} BETWEEN 1 AND 1200 AND ${t.smallHeight} BETWEEN 1 AND 1200 AND ${t.smallWidth} <= ${t.width} AND ${t.smallHeight} <= ${t.height})`,
+    ),
     check("gym_page_photos_width_check", sql`${t.width} BETWEEN 1 AND 8000`),
     check("gym_page_photos_height_check", sql`${t.height} BETWEEN 1 AND 8000`),
-    check("gym_page_photos_position_check", sql`${t.position} BETWEEN 0 AND 9`),
-    check("gym_page_photos_place_check", sql`${t.place} IN ('main','about','memberships','facilities')`),
+    check("gym_page_photos_position_check", sql`${t.position} BETWEEN 0 AND 39`),
+    check(
+      "gym_page_photos_place_check",
+      sql`${t.place} IN ('main','about','memberships','facilities','own','coach') AND (${t.place} = 'own') = (${t.sectionId} IS NOT NULL) AND (${t.place} = 'coach') = (${t.coachId} IS NOT NULL)`,
+    ),
     uniqueIndex("gym_page_photos_one_main").on(t.gymId).where(sql`${t.place} = 'main'`),
+    foreignKey({ name: "gym_page_photos_section_fk", columns: [t.gymId, t.sectionId], foreignColumns: [gymPageSections.gymId, gymPageSections.id] }).onDelete(
+      "cascade",
+    ),
+    index("gym_page_photos_section_idx").on(t.gymId, t.sectionId).where(sql`${t.sectionId} IS NOT NULL`),
+    foreignKey({ name: "gym_page_photos_coach_fk", columns: [t.gymId, t.coachId], foreignColumns: [gymPageCoaches.gymId, gymPageCoaches.id] }).onDelete(
+      "cascade",
+    ),
+    uniqueIndex("gym_page_photos_one_per_coach").on(t.gymId, t.coachId).where(sql`${t.coachId} IS NOT NULL`),
+  ],
+);
+
+/** The business's own sections on its website, such as Kids classes: up to six, each a title and its words, its photos in
+ *  `gym_page_photos` (0275; Q10). The id is the browser's, made when the section is added. */
+export const gymPageSections = pgTable(
+  "gym_page_sections",
+  {
+    id: uuid("id").primaryKey(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    words: text("words").notNull().default(""),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("gym_page_sections_gym_uq").on(t.gymId, t.id),
+    check("gym_page_sections_title_check", sql`char_length(${t.title}) BETWEEN 1 AND 40`),
+    check("gym_page_sections_words_check", sql`char_length(${t.words}) <= 1000`),
+  ],
+);
+
+/** The business's coaches on its website: up to twelve, each a name, a role and a few lines, in the website's order, its photo
+ *  in `gym_page_photos` (0276; Q11). One is a member of the business's staff, or a name typed for somebody without an account.
+ *  `agreed_at` is when the business ticked that they agreed to be on its website; until then nobody sees them. */
+export const gymPageCoaches = pgTable(
+  "gym_page_coaches",
+  {
+    id: uuid("id").primaryKey(),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    /** A user row is never deleted (an erasure anonymises it), so the cascade is a backstop: never a typed coach left behind. */
+    staffUserId: uuid("staff_user_id").references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    role: text("role").notNull().default(""),
+    words: text("words").notNull().default(""),
+    position: smallint("position").notNull(),
+    agreedAt: timestamp("agreed_at", { withTimezone: true }),
+    /** When the staff membership the tick was given in began: one begun since (they left and came back) voids the tick. */
+    agreedStaffSince: timestamp("agreed_staff_since", { withTimezone: true }),
+    /** Counted up each time the coach is changed; a Save naming an older one is refused. */
+    version: integer("version").notNull().default(1),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("gym_page_coaches_gym_uq").on(t.gymId, t.id),
+    check("gym_page_coaches_name_check", sql`char_length(${t.name}) BETWEEN 1 AND 60`),
+    check("gym_page_coaches_role_check", sql`char_length(${t.role}) <= 40`),
+    check("gym_page_coaches_words_check", sql`char_length(${t.words}) <= 300`),
+    check("gym_page_coaches_position_check", sql`${t.position} BETWEEN 0 AND 11`),
+    check("gym_page_coaches_version_check", sql`${t.version} >= 1`),
+    check(
+      "gym_page_coaches_agreed_staff_check",
+      sql`${t.agreedStaffSince} IS NULL OR (${t.agreedAt} IS NOT NULL AND ${t.staffUserId} IS NOT NULL)`,
+    ),
+    uniqueIndex("gym_page_coaches_staff_uq").on(t.gymId, t.staffUserId).where(sql`${t.staffUserId} IS NOT NULL`),
+    index("gym_page_coaches_gym_idx").on(t.gymId, t.position),
+  ],
+);
+
+/** Report this page (0277; Q6): what a visitor chose and wrote about a business's website, for Kd's admin page. Nobody is
+ *  asked who they are; no address or device is kept. It goes with its business. */
+export const websiteReports = pgTable(
+  "website_reports",
+  {
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    reason: text("reason").notNull(),
+    details: text("details").notNull().default(""),
+    createdAt: createdAt(),
+    /** When Kd marked it done on the admin page, or null. */
+    handledAt: timestamp("handled_at", { withTimezone: true }),
+  },
+  (t) => [
+    check("website_reports_reason_check", sql`${t.reason} IN ('scam','false','not_theirs','illegal','other')`),
+    check("website_reports_details_check", sql`char_length(${t.details}) <= 1000`),
+    index("website_reports_open_idx").on(t.createdAt.desc(), t.id).where(sql`${t.handledAt} IS NULL`),
+    index("website_reports_gym_idx").on(t.gymId),
   ],
 );

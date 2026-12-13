@@ -3213,7 +3213,7 @@ hips the picture gives), no longer the hips' height: facing the feet the picture
 half a second at the top of a thrust (the reference, played slower, lost a thrust), and from in front and above for more
 than a second (the barbell man, reported until now), where the hips' angle breaks off for 0.1 s at most. A thrust counts
 when the hips open 35 degrees from the seated start and past 147; "back on the bench" is set from the research file's level
-trunk, 40 from upright (not fitted: from the front a level trunk reads 57.6 at the least on the picture, and fitted with the
+trunk, 40 from upright (49 since 54m-i, "As built, the curls"; not fitted: from the front a level trunk reads 57.6 at the least on the picture, and fitted with the
 reference left out it is 62 and refuses her). Of other movements' reps that reach the thrust's depth and hips open, the
 furthest reads 34.5 (Kd standing up from a chair, the phone on the floor), and the least any moves its shoulders is 0.288,
 past "shoulders stay" (0.21; a counted thrust 0.164 at the most): both rooms are held by a test. The reference ends two pictures early: at 8.27 s her video jumps to another take for two
@@ -3840,6 +3840,497 @@ are one man, the third his wrong-form video (Kd: *"there is a wrong form video a
   So the camera counts the good morning only and coaches the hip extension's one. **Limits, in plain sight:** the hip extension's
   numbers rest on two people, three of its videos one man; the leaning-back line on two people's proper tops. Try the camera has
   the two; neither has a Library page yet.
+**As built, the curls (54m-i, 2026-12-10; `rulings/2026-12-10-54m-i.md`).** Kd's eight curl folders, eight exercises on one movement
+of their own (`movements/curl.json`), each a camera file of its research file's every mistake with its how-to (voice lines version 17,
+Kd's recording): the Barbell Curl (the Library's own), the Standing EZ-Bar Curl, the Seated Dumbbell Curl, the Incline Dumbbell Curl,
+the EZ-Bar Preacher Curl, the Dumbbell Preacher Curl, the Dumbbell Hammer Preacher Curl and the Cable Preacher Curl. Their references,
+each its clip's source: Barbell Biceps Curl.mp4, Standing EZ-Bar Biceps Curl2, Seated Dumbbell Biceps Curl correct and Incline Dumbbell
+Biceps Curlcorrect2 (side on), EZ-Bar Preacher Curl3 before its cut at 4.2 s (side on), Dumbbell Preacher Curl1 (from the front),
+Dumbbell Hammer Preacher Curl2 (three quarters) and Cable Preacher Curl2 (from the front left).
+- **Read on each arm by itself** (the engine's `Movement.drive.sides` "each"; `BothSides` in matcher.ts): a matcher for each arm, every
+  measure of both sides read on that arm alone, and their reps joined: a rep of either arm is a rep, and reps of both lying together
+  (each from half way up to back down) for at least 0.7 of the shorter are one (`MatchLimits.together`, since round one: any overlap
+  at all joined arms taking turns, so that six alternating curls counted three), judged as the arm judged furthest along, of two alike
+  the one whose drive went further. Measured on every curl video under every held replay and every other movement's video, two arms'
+  reps that count or say something lie together for 0.96 of the shorter at the least; arms taking turns, the next starting as the
+  other reaches its top, for under 0.45. A rep judged on one arm while the other is in a rep that could still be one with it waits for
+  that rep, or until it can no longer be, so an arm read short is never told so while the other counted, and a curl taking its turn is
+  told as it comes back. The set's end gives what is left a rep a call. A one-arm preacher curl's other arm rests bent on the pad, its forearm as low as the working arm's at the
+  bottom (Dumbbell Preacher Curl1: 31 to 43 degrees from hanging, the working arm's 30 at its lowest), so the two arms read together
+  rose half as far. Two measures of both sides are new: "forearms lean" and "both elbows".
+- **The drive is the forearm's lean from hanging** (read "either"): side on, the elbow's angle is refused on the picture at the top of
+  most curls, where the forearm and the upper arm cross, but the forearm's lean is given. **Standing ready:** the forearm within 90
+  degrees of hanging (the hand below the elbow), the upper arm below level (80), and the elbow within 60 degrees of straight where it is
+  read (120: a preacher curl starts short of lockout), so the top of a curl is never a start and a weight held at the chest never ready.
+- **The rules,** set by `movement-check` from the 17 people as filmed and under the replays that set numbers (365 reps), each person
+  left out in turn: **depth**, the forearm rising at least 47 degrees from where it hung, and **curled up**, up to at least 78 from
+  hanging (since round one not fitted: half way between the shallowest proper curl, 85.89 as filmed and under every held replay, and
+  the furthest other movement's rep it refuses, 70.90, Kd getting up from a chair; fitted it was 71, and 94 with an incline curler left
+  out, who was then told to curl higher on two of his four curls), both told "Curl all the way up to count." when short; and five match rules, another movement with no word when broken:
+  **elbow bends** to 133 at most at the top (a straight-arm raise), **upper arm stays** within 51 degrees of where it hung (a front
+  raise with bent elbows moves it 61 and 71, a hang clean 67), **trunk still** within 47 (a swing, a clean from the floor; since round
+  one not fitted: half way between the furthest proper curl, 42.58, and Kd sitting up on a bed, 51.91, under every held replay), **hips
+  stay** within 0.37 of a leg on the picture (`hips up the picture`, not over the floor: half way between the furthest proper curl,
+  0.33, and the least a squat with curled arms moves them, 0.42, Kd's sumo squat; at a preacher bench the pad hides the feet, and the
+  hips over the floor read up to 0.45 under a far phone), and **takes its time**, half a second at least from half way up to back down
+  (Kd's quickest curl 1.07 s; the hands on a barbell behind the neck flicker 0.1 to 0.3 s in the pose model's points).
+- **The engine's own fix:** a count rule whose start position is already past its line asks nothing of how far the rep went, only
+  where it ends (`verdictOf`). Kd's EZ-bar preacher curler's forearm rests forward on the pad at 78 degrees, past "curled up" before he
+  curls, and his curl was read as never tried.
+- **Since 54s-i, a sixth match rule, arms stay low** (`rulings/2026-12-11-54s-i.md`): over a curl neither arm goes past 96 degrees from
+  hanging ("higher upper arm lean", the arm raised higher, read whole on each side's curl; the curlers' highest 77.07, 84 to 96 with
+  each person left out). The kettlebell push press's reference counted 2 curls on its free arm, held out for balance and bending
+  (its elbow 164 to 111 degrees, its forearm 30 to 125 from hanging) while the other arm drove the bell overhead (171), each arm read
+  alone. "Elbow bends" 133 and "upper arm stays" 51 are the tool's again once her reps are kept out; the eight camera files are
+  raised once more, the four that check the elbows (54m-i-b, below) to 3 and the four preacher curls to 2.
+- **The tools:** a drive on the forearms is measured in steps of 40 degrees (`MEASURING_FOREARM`), not the trunk's 15: his facing
+  EZ-bar curler's forearm hangs at 3 degrees as his video begins and rests at 16 to 24 between curls, and with 15 two of his curls read
+  as one and a 20-degree wobble of the bar was taken as his third.
+- **Tried and not kept, each measured:** "legs still" on the knees (seated side on, his knees read moving past its 20 degrees and refused the
+  seated man's proper curls); "hips stay" over the floor (above); a rule that the upper arm stays below level ("upper arm stays" makes it needless); Kd's two curls with the elbows swinging forward (Seated Dumbbell Biceps Curl wrong, Incline Dumbbell Biceps Curlwrong form)
+  setting the numbers: their upper arms move 57 and 42 degrees and past level, as far as a front raise's, and set from them "upper arm
+  stays" let the front raise and the hang clean in. They are reported, never judged.
+- **Measured:** every judged set counts by eye as filmed (18 sets of 17 people, 37 curls), with each person left out too,
+  nothing marked and the coach saying only the count; every other movement's video counts 0 under the curl and is told nothing, as
+  filmed, with every set of numbers, but four moments of Kd's floor videos, written below. The videos: 23 of Kd's, 20 measured (three kept before as other
+  movements'), and his bicep curl reference of 2026-11-16; Barbell Biceps Curl1 (it ends half way down) and Incline Dumbbell Biceps
+  Curlcorrect1 (three takes, its camera moving) are reported; so are Standing EZ-Bar Biceps Curl.mp4, whose camera follows him, sliding up to 10 cm a second, and Curlcorrect3, whose forearm the pose model puts at 60 to 70 degrees
+  from hanging at the top of each curl where the pictures show the dumbbell at his shoulder.
+- **What the camera does not check** (each on its page, with why; since 54m-i-b the four curls without a pad check the elbows
+  drifting forward, below): every mistake of the eight files (60 in all), so the camera counts
+  the eight and coaches none yet; a curl cut short is the count's own rule ("Curl all the way up to count."). The elbows drifting
+  forward: one of Kd's wrong reps reads as a proper one, and past the curl's own line a curl is a front raise's movement. The swing (the
+  trunk's lean has no direction, 54k-ii), the lowering's pace, the wrists and the grip (the hand points are not used for form), the
+  shoulders, the head, the bench's slope and the seat's height, the weight and the stack.
+- **Limits and known cases, in plain sight:** four moments of Kd's own floor videos are a curl's movement with no weight, and the camera
+  cannot see a weight: facing the phone he lifts a forearm as he sinks into a squat (counted 1), after a squat he lifts a hand (1),
+  sitting cross-legged he raises a hand to his chin (2), with a knee on a chair he waves (4, and told "Curl all the way up to count."
+  four times and "Keep your whole body in view." once). Since round one no other video is told anything as filmed (getting up from a
+  chair and sitting up on a bed were told the curl's words: "curled up" at 78 leaves their forearms short of three quarters of the way,
+  never tried, and "trunk still" at 47 refuses the bed's sitting up). No job removes them yet; the curls are published counting
+  with them written, Kd's ruling at round one. At a preacher bench the trunk and the hips are read through the pad. **Each reference** counts every curl as filmed, under every replay that must hold and from a phone on the floor, nothing marked
+  and nothing said, but three, each written: the EZ-bar preacher reference's one curl in its part played is the one the passer-by
+  between reps hides; the hammer preacher reference begins mid-set, his arm turning at the bottom with no pause, and at 15 and 8
+  pictures a second, with pictures dropped unevenly or the curl done faster, his one curl has no start (a live set begins held
+  still); the cable reference, filmed close with her hips and legs below the picture, loses both curls redrawn from the floor.
+  **The phone's own reading** (the 20 new videos on Kd's phone, 11 minutes, kept in `test/phone-points` by `keep-phone-points`, which
+  now keeps another folder's phone files as written where this folder's measuring does not hold their runs): on every curl video it
+  counts, marks and says what the laptop's does under each of the eight files, but three, written: the dumbbell preacher curler of
+  Preacher Curl2 holds still at the bottom 0.13 s before his first curl, where a start needs 0.2, and the phone finds no start
+  there; the split-picture incline curler's elbow is read nearly straight in 3D at the top of his third curl, which the phone counts
+  twice; and on the reported Curlcorrect3 the phone tells one curl to curl higher (since round one; its forearm read low at the
+  top).
+- **Under the replays,** each written on its video (`replayOpen` under the curl), no job yet: the hammer and dumbbell preacher videos
+  begin mid-set, the arm turning at the bottom with no pause, and with fewer, uneven or chip-moved pictures, or the curl done faster,
+  their first curl has no start; and curl-shaped arm movements with no weight, which last a curl's half second only played 1.5 or 2
+  times as slowly, shaken, moved by the chip's gap or passed in front of, count 1 to 4 on six other videos: the hands on a barbell
+  behind the neck (a barbell lunge) or across the back (a back squat), an arm swung while he turns round, between squats, or as he sits
+  up on the floor or a bed (Kd's floor videos). A tighter time than half a second would lose his quickest curl played faster (0.8 s).
+  Told the curl's words under some replays, never as filmed, each written (`told`): getting up from a chair and sitting up on a bed
+  ("Curl all the way up to count."), turning round, an arm going out of sight ("Keep your whole body in view.").
+- **From a phone on the floor** (the redraw, shown, not held, `curlsProof.test.ts`): every judged set counts by eye, nothing said, but
+  four, written there with the rule that loses each: the incline curler of Curlcorrect5 3 of 4 and the cable reference 0 of 2 ("hips
+  stay"), EZ-Bar Preacher Curl1 1 of 2 ("elbow bends"), and Dumbbell Preacher Curl2 0 of 2 (it begins mid-set: no curl begins).
+- **The hip thrust, moved by a curl video:** Kd's close cable preacher curl (Cable Preacher Curl1), its legs out of the picture,
+  reaches the hip thrust's depth and hips open, moves its shoulders 0.189 (under "shoulders stay", 0.21) and, at 15 pictures a
+  second, reads 41.0 on "back on the bench" (40 until then): every line held, it was told "Keep your whole body in view." only
+  because the legs left the picture. "Back on the bench" is now 49, half way between it and the hip thrust's own least under every
+  held replay (57.0), 8 from each; the three hip thrust camera files are raised to version 2. As filmed it reads 21.1, refused by
+  that line alone.
+
+**As built, the curls' elbows correction (54m-i-b, 2026-12-11; `rulings/2026-12-11-54m-i-b.md`).** The Barbell Curl, the Standing
+EZ-Bar Curl, the Seated Dumbbell Curl and the Incline Dumbbell Curl check "Elbows drifting forward" (`elbows_drift`); the four preacher
+curls do not, their pad holding the elbows. Once a curl of the set has counted, a curl whose upper arm swings forward past the curl's
+own "upper arm stays" (51 degrees from where it hung), the curl in every other way, is not counted and is told "Keep your elbows at your
+sides." (voice lines version 18, its two wordings cut from Kd's recording of 2026-12-10, each heard saying its words); a drift short of
+it counts with nothing said. The four files are version 2 (3 since 54s-i's "arms stay low"), and the Library's Barbell Curl reads "Live form check".
+- **Every exercise gets:** a lean read side on may be taken against standing, the change from where the person stood ready
+  (`checkExercise`). Both leans are shown short of themselves at their own turns (`trueMost`), so the judge keeps the standing's turn
+  beside its reading (`Standing.formTurn`, the middle of the turns of the frames that gave it) and reads the change as made only when
+  even its least true size (each reading less the furthest the standing could be) is past the line, fine only when even its furthest
+  (the furthest each reading could be, less the standing as read) is inside it, and otherwise unseen; a standing whose turn is not
+  known decides nothing. A movement's "change" rule may refuse a mistake taken against standing on the same measures, read where it is
+  read, its line no nearer (`refusedWrong`), as a rule read as it is refuses one taken against nothing. Readings taken any other way are
+  as before. `scripts/mistakes.ts` draws the elbows drifting (`elbowsForward`: each upper arm, its forearm and hand turned forward about
+  the shoulder, growing with that elbow's bend).
+- **The line is the curl's own, not fitted:** `form-check` fits 45 from the furthest proper rep (42.4, Kd's seated curler, as filmed
+  and under the replays that set numbers) plus the camera's room (2.32 on 179 reps), and 40 with him left out, which then marks his
+  own proper curl (41.51). A proper curl moves the upper arm as far as Kd's two wrong-form curls (41.8 counted, and 56.6), so no line
+  inside the curl parts them, and only a swing past the curl's own line is called.
+- **Measured:** as filmed, every curl video under each of the eight files counts as before with nothing marked or said (on a side-on
+  proper curl the elbows read fine: the barbell reference 14 and 9, the seated reference 25 and 42); no other movement's video is told
+  the words under any of the four files, as filmed, nor with the set taken as having counted a curl already (round one: the gate
+  "a curl has counted" open), nor under any of the 18 replays with the barbell curl's (197 videos, 3,168 runs,
+  measured once); each reference under every replay that must hold and from a phone on the floor, and the phone's own readings of
+  every curl video under each file, as before. Drawn on the curls after the first of five side-on proper sets (the barbell, EZ-bar,
+  seated and incline references and Incline Dumbbell Biceps Curlcorrect5), each swung to read 53 is refused and told the words, and
+  the coach says them; each swung to read 49 counts, nothing marked, nothing said (`curlsProof.test.ts`).
+- **Kd's two wrong-form videos:** the seated curler's first curl swings 57 degrees, the set's first, so another movement with no word;
+  his second reads 42 and counts, fine. The incline one is another movement by "hips stay" as before.
+- **Limits, in plain sight:** nothing is told before a curl has counted, as "Keep your chest up." (a front raise with bent elbows
+  moves the upper arm 61 and 71, Kd's floor videos raise and wave a hand); a drift short of 51 is never called; facing the phone the
+  swing points at the camera and is not read; with both arms seen, one swung past the line and the other within it, the two are one
+  curl judged as the arm judged furthest along: counted, nothing said.
+**As built, the triceps extensions (54m-ii, 2026-12-12; `rulings/2026-12-12-54m-ii.md`).** Kd's three triceps folders, three exercises
+on one movement of their own (`movements/triceps-extension.json`), each a camera file of its research file's every mistake with its
+how-to (voice lines version 19, Kd's recording): the Dumbbell Overhead Triceps Extension (`exercises/dumbbell_overhead_triceps_extension.json`,
+14 mistakes; seated or standing, one dumbbell in both hands), the Incline Dumbbell Triceps Extension (`incline_dumbbell_triceps_extension.json`,
+14) and the Lying EZ-Bar Triceps Extension (`lying_ez_bar_triceps_extension.json`, 7). Their clips' sources: Dumbbell overhead Triceps
+Extension2 (standing, side on) and 3 (seated, half turned), Incline Dumbbell Triceps Extension4 (three quarters from his right) and Lying
+EZ-Bar Triceps Extension correct (side on). **The videos:** 11, ten measured and one kept before as another movement's (the lying clip's
+source), each counted by eye from pictures three a second and drawn with the model's points (8 pictures, the one person followed in each).
+Reported, never judged: the overhead extension filmed from behind by a zooming camera, the incline one filmed close by a moving hand, and the
+lying "wrong1" clip, whose man lowers 0.8 s after the pose model first finds him. Judged: 7 sets of 7 people, 17 reps; 5 people set numbers
+(the two lying men's videos each have pictures with nobody, so they set none and are a fresh test).
+- **Read on each arm by itself** (`drive.sides` "each", the curl's): a dumbbell in both hands, two dumbbells together or one arm.
+- **The drive is the forearm's lean, lowered** (read "either"): from the arm extended overhead, up from an incline bench or up from lying,
+  the forearm drops behind the head or towards the forehead as the elbow bends; a press, a bench press or a pullover moves the upper arm
+  instead. **Standing ready:** the forearm within 45 degrees of straight up (135 from hanging; his people's tops read 141 at the least, and a
+  rep lowered short of the count's line never ends at its own bottom as a start), the upper arm raised (120) and the elbow within 60
+  degrees of straight where read (120).
+- **The rules,** set by `movement-check` from the 5 people as filmed and under the replays that set numbers (140 reps), each person left out
+  in turn: **depth**, the forearm lowered at least 43 degrees ("Go lower to count.", the squat's own line); and five match rules, another
+  movement with no word when broken: **upper arm stays** within 45 degrees of where it stood (a pullover's swing), **arms stay up**, the
+  higher upper arm at least 92 degrees from hanging all through the rep (not fitted: half way between the lowest a proper rep holds it,
+  102.05, Kd's incline man in red letting his elbows travel forward at the bottom, and the highest another movement's rep reads that every
+  other rule lets through, 83.41, a split jerk's bar lowered from overhead to the shoulders, as filmed and under every held replay; fitted
+  it was 78, and 116 with the incline man left out), **trunk still** within 20 (not fitted: his people's 5.08 at most, fitted 6), **hips
+  stay** within 0.40 of a leg on the picture (not fitted: his people's 0.29, the incline man filmed by a drifting hand; with him left out
+  fitted 0.16) and **takes its time**, half a second at least (the curl's; Kd's quickest 1.33 s). Of the five, only "arms stay up" keeps
+  any other movement's rep out alone: a bar lowered from overhead to the shoulders bends the elbows as an extension does (a push jerk from
+  the front counted one before it), and facing the phone the racked upper arms are read in 3D only.
+- **The how-tos** (Kd's recording of 2026-12-12, each read back saying its own words): "Dumbbell overhead in both hands, upper arms by your
+  ears. Lower it behind your head, then straighten your arms." (111 characters: the spoken how-to's limit, `SPOKEN_MOST`, is 120 since,
+  110 before), "Lie back, arms straight up, palms facing in. Lower the weights beside your head, then straighten your arms." and "Bar over your
+  shoulders, elbows pointing up. Lower it toward your forehead, then straighten your arms." His two correction lines ("Keep your elbows
+  pointing up.", "Move only your forearms.") were cut from the recording: nothing checks the upper arms moving (below).
+- **Measured:** as filmed every judged set counts by eye under each of the three files, with each person left out too, nothing marked and
+  the coach saying only the count; every other movement's video counts 0 under the triceps extension and is told nothing, as filmed, with
+  every set of numbers and under every held replay, the curls, presses, push presses, jerks, front raises, halos, bench and floor presses,
+  squats and Kd's floor videos among them; the curl counts none of the eleven; under every held replay every judged set counts by eye, but
+  the lying man filmed from beyond his head under the chip's gap, written on his video (his clip begins at the bottom and his arms are up for
+  0.3 s only before his one rep: never seen held still, no start).
+- **The lying clip's source, in plain sight** (`open` under the triceps extension): the pose model, on the laptop and on the phone,
+  finds nobody in the 108 of its 334 pictures where the bar goes behind his head, side on, at each bottom, so no rep is seen whole:
+  counted 0 of 2, told "Keep your whole body in view." at each bottom. Why is not known from Kd's videos: the same drawn man lowering
+  the bar to his forehead, the plate over his face, is found throughout and counts 2 of 2; only this video has a green disc drawn
+  behind his head; the lying man filmed from beyond his head, the bar behind it, counts his one; no unpainted person side on lowering
+  behind the head is among them (round one, H1: the first explanation, a face hidden, did not hold). **Kd's ruling:** the clip
+  members are shown demonstrates that very rep, so the Lying EZ-Bar Triceps Extension is counted by hand, not offered on the
+  camera (Try the camera lists the overhead and incline ones), until a real side-on video lowered behind the head shows the camera
+  holds a person; its camera file, how-to and proof stay, ready for that.
+- **Where each phone stands, and on the phone:** each clip's source (and, for the lying extension, the painted man lowering to his
+  forehead, the clip's direction) counts every rep under every replay that must hold and from a phone on the floor, nothing marked, nothing
+  said; every judged set redrawn from the floor counts by eye (shown, not held); the phone's own reading of all eleven (the ten new on Kd's
+  phone, 359 s, `phone-test --kind triceps`, kept by `keep-phone-points`) counts, marks and says what the laptop's does under each file, but
+  the lying clip's source, which the phone loses too, at slightly different pictures (`phoneOpen`).
+- **Kd's two "wrong" lying videos** hold the upper arms straight up and lower the bar to the forehead, which his lying research file allows
+  ("arms vertical or tilted a few degrees back toward your head"; "toward your forehead or just behind your head"): they show none of its
+  named mistakes, so the painted one is judged as a proper set (2 of 2) and the TikTok one is reported for its short start.
+- **What the camera does not check** (each on its page, with why): every mistake of the three files (35 in all), so the camera counts the
+  overhead and incline extensions and coaches none yet (the lying one is counted by hand, above): the upper arms moving (no video in his folders shows it; past 45 degrees it is another movement, with no word),
+  the elbows flaring (their width lies along the camera's line from the side), lowering too deep, locking out hard, bouncing, rushing, the
+  bench's slope (the trunk's lean on it gives the slope, his incline men's benches 30 to 43 degrees, but no video shows one set wrong), a
+  lean back, the back's arch or the hips lifting, the wrists, the head, the shoulders, the breath, the weight and getting it into place; a
+  rep lowered short is the count's own rule ("Go lower to count.").
+**As built, the bench presses (54n-i, 2026-12-12; `rulings/2026-12-12-54n-i.md`).** Kd's six bench press folders, seven exercises on
+one movement of their own (`movements/bench-press.json`), each a camera file of its research file's every mistake with its how-to
+(voice lines version 20, Kd's recording): the Flat Bench Press in his three grips, each its own exercise with its own clip
+(`exercises/flat_bench_press_close_grip.json`, `_medium_grip`, `_wide_grip`, 6 mistakes each), the Incline Barbell Bench Press (his two
+incline folders, one in a rack, one exercise, `incline_barbell_bench_press.json`, 9), the Decline Barbell Bench Press
+(`decline_barbell_bench_press.json`, 10), the Decline Dumbbell Bench Press (`decline_dumbbell_bench_press.json`, 6) and the Close-Grip
+Kettlebell Floor Press (`close_grip_kettlebell_floor_press.json`, 6). Their clips' sources: the three reps of Flat Barbell Bench Press's
+second take, one a grip (from the foot of the bench and above), Incline Barbell Bench Press (with a suitable rack)2 (from his front right
+and above), the top half of Decline Barbell Bench Press (with a suitable rack)3 and Decline Dumbbell Bench Press1 (from the head of the
+bench and above) and Close-Grip Kettlebell Floor Press (side on at floor level). **The videos:** 12 measured (the decline barbell video
+that holds the same set filmed two ways, one above the other, cut apart on the laptop and never kept), two floor presses kept before as
+other movements', and his two bench press clips of 2026-10-01 (`barbell_bench_press_reference`, `dumbbell_bench_press_reference_head_end`),
+each counted by eye from pictures three or four a second and drawn with the model's points. Judged: 14 sets of 8 people, 30 reps; the flat
+video's first take, the hands sliding out along the bar at the top, a set that counts 0; its second take, one rep a grip, each grip a set of
+its own (a set keeps one grip); the head-end dumbbell clip in two sets, elbows flared to 90 and then tucked. Reported, never judged: the
+incline coaching video (from his feet the model follows the coach standing behind the bench), and two filmed by a moving hand.
+- **The drive is the upper arms' lean, lowered from pointing up** (read "either"): side on and from either end of the bench the elbow's
+  own angle is refused on the picture at the bottom of many presses and read up to 30 degrees too open in 3D, while the upper arms'
+  lean is given. **Standing ready:** the upper arms within 55 degrees of pointing straight up (125, half way between the highest a bottom reads, 117, the
+  phone's reading of his close-grip rep in 3D, and the lowest a top reads, 133: a bottom held still 0.2 s is never back at the top), the elbows within 53 of straight
+  where read (127: half way between his side-on decline presser's pause on the way down, 124 shaken or done twice as slowly, which
+  read as back at the top and split a press in two, and the lowest top, 129, his flat medium grip's under the phone chip's gap) and the trunk lying back, 23 degrees or more from upright where read (a standing press is never ready).
+- **The rules,** set by `movement-check` from the 7 people who set numbers, as filmed and under the replays that set numbers (230 reps),
+  each person left out in turn: **depth**, the upper arms lowered at least 32 degrees ("Go lower to count.", the squat's own line; Kd's
+  people's shallowest 43.88, the decline barbell from the head of the bench, where the arms reach the camera's way); and five match
+  rules, another movement with no word when broken: **forearms upright**, the forearms at least 30 degrees higher than the upper arms at
+  the bottom, each side read on its own (the research files' forearms vertical at the bottom; not fitted: half way between his close-grip
+  rep from the foot of the bench, 39.8 on the laptop and 33.8 on the phone, read in 3D with the arms pointing at it, and the triceps
+  extensions it alone keeps out as filmed, 4 to 14, his incline presser's; a lying extension reads -40; fitted it was 30, and 58 with the
+  bald decline presser left out, refusing his own presses), **elbows bend** at most 140 at the bottom (not
+  fitted: a chest fly or a pullover keeps the arms almost straight; fitted it was 121, refusing his close-grip rep read in 3D at 124.5),
+  **lying back** at least 23 over the rep (not fitted: half way between a weighted sit-up's 20.4, its arms moving as a press's do with a
+  passer-by hiding its top, where "trunk still" reads nothing, and his incline presser's least, 27.4, whose picture's down is not the
+  room's; a standing press reads 6.7 at most; fitted it was -5), **trunk still** within 20 (not fitted: his people's 6.83 at most; a sit-up moves 54 or
+  more) and **takes its time**, half a second at least (the curl's; his quickest 0.87 s).
+- **The tools:** a drive lowering the upper arms is measured in steps of 40 degrees (`MEASURING_UPPER_ARM`), not the trunk's 15: the hands
+  sliding along the bar at the top move the upper arms about 30 degrees, and a floor presser's arm handed from the picture to the 3D points
+  broke a press into dips. The front raise and the overhead press, which raise the arms, keep the 15 their numbers were set with (with
+  40 the press's fitting found 220 reps where its file says 212, its numbers the same). `voice-cut` reads a lone ten (20 to 90) as its word, as it
+  read one to ten (whisper hears "thirty degrees" as "30 degrees").
+- **The lock mended (52d), every exercise's:** before a set has counted, a body that goes on from the person's look before their newest
+  is them too (`OnePerson`), so one picture's thrown size after the set's first decides nothing. A set's very first picture thrown still
+  teaches the lock that size, and the true body is then held as somebody else until the lock's 3 s (the phone's reading of the flat
+  video's picture at 6.20 s does so: the close-grip set is played from 6.25 s, written on it); for a later lock job. Seen along the bench from its foot a lying body's size is
+  read from little of it, and the flat video throws it 1.25 to 1.57 times in single pictures, 13 times in 12.8 s; one inside the room
+  at his place (1.32) became his newest look, the next, back to his own size, was 1.35 times from it, went on from nothing, and he was
+  withheld as somebody else for up to 2 s (his first take 59 pictures, his wide-grip rep lost). Once a set has counted, its place
+  already took such a picture. `onePersonThrownSize.test.ts` holds his first take and his wide-grip rep followed, and three squat sets
+  with a picture's size drawn 1.33 times the one before and the next 1.37 smaller each followed and counted as before (each red with the
+  mend taken out: 59, 49 and 90 pictures withheld).
+- **Measured:** as filmed every judged set counts by eye under each of the seven files, with each person left out too, nothing marked and
+  the coach saying only the count; every other movement's video counts 0 under the bench press and is told nothing, as filmed, with every
+  set of numbers and under every held replay, the overhead presses, push presses, triceps extensions, curls, sit-ups and squats among
+  them, but the one case written below; the overhead press, triceps extension, curl, sit-up, push press and front raise count none of
+  the bench videos and tell them nothing as filmed. Under every held replay every judged set counts by eye (30 of 30, 29 where a
+  passer-by hides one between reps); each clip's source exactly, nothing marked or said, under every held replay and from a phone on the
+  floor (shown, every judged set 30 of 30). The phone's own reading of the 12 new videos (Kd's phone, 826 s, `phone-test --kind bench`,
+  kept by `keep-phone-points`) counts, marks and says what the laptop's does on 259 of the 260 proof videos under the bench press, the
+  incline coaching video's one difference written on it (reported, never judged), and under the squat 255 of 260, the five open cases
+  as before. The small model's gap (shown; the app does not use it) loses 5 of 30 and counts an incline triceps extension twice. The
+  lock's numbers (0.95 m, 1.35) are set from six other movements and do not move.
+- **A known case, written on its video:** under the bench press the incline triceps extension's first lowering (Incline Dumbbell Triceps
+  Extension4, as its video begins), done 1.5 or 2 times as slowly, counts one press: its upper arms drop 39 degrees and its forearms
+  stand 30.3 above them at the bottom, at the line; as filmed it is refused for its speed (0.47 s). A line above it (38) refused the
+  phone's reading of the close-grip rep at its own clip's place (33.8), a proper press.
+- **Written open, each on its video, counted 0 and told nothing, none a clip's source:** Decline Barbell Bench Press (with a suitable
+  rack)1, filmed from above his head (as the bar comes down the body check refuses his shoulders and arms, their lengths breaking from
+  the top's, 0.83 to 1.6 s, so his one rep is never seen whole; the take change cuts off his second); Close-Grip Kettlebell Floor Press1
+  (side on, his upper arms point at the phone at each bottom, the picture refuses them and the 3D points read them 25 to 50 degrees
+  above level, so each press reads as dips of 17 to 23 degrees); his barbell bench press clip filmed low from his feet (the picture and
+  the 3D points both read his trunk upright, 0 to 1.7 degrees: from there a lying press and a standing press look alike, and "lying
+  back" refuses every press).
+- **Limits, in plain sight:** "lying back" alone keeps the overhead presses out (every arm rule matches a press lowered to the shoulders),
+  and it reads only where the picture or the 3D points give the trunk, so a standing press whose trunk is read nowhere would count; no
+  video shows one, and a standing body's trunk is read in every proof video. A phone low at the foot of the bench reads a lying body as
+  standing and counts nothing (the clip filmed from there, written open); the movement's own place says raised. A floor press
+  whose upper arms point at the phone counts nothing either (`floor_press_kettlebell_1`, written open); its place says the elbows along
+  the floor. The incline presser's
+  trunk, read from his front right on pictures whose down is not the room's, reads 27.4 at the least against the line's 23.
+  Played slower, the triceps extension tells two bench videos one word each and counts neither (the flat bench's hands sliding out
+  along the bar, the decline dumbbell press's upper arms unread), written on each as told.
+- **What the camera does not check** (each on its page, with why): every mistake of the seven files, so the camera counts the seven and
+  coaches none yet: flared elbows (on his one video that shows them flared to 90, the head-end dumbbell clip, the camera reads the upper
+  arm against the trunk at 56.9 to 58.1 degrees at the flared bottoms and 52.1 to 58.9 at the tucked ones, in 3D only; the elbows' width
+  is not a body measure; the two elbows clips were cut from his recording), bouncing, the hips lifting, the bench's slope (his videos'
+  pictures are not level: his incline reads the trunk 28 to 35 degrees from upright on a bench of about 45), where the bar touches, the
+  bell drifting to the face, uneven pressing, the wrists, the thumbs, the shoulder blades, the head and the breath, the weight, the spotter
+  and getting the weights into place. Try the camera has the seven; none has a Library page yet (the Library's Bench Press, dumbbells,
+  waits for the Flat Dumbbell Bench Press's research file).
+**As built, the push press and the jerks (54s-i, 2026-12-11; `rulings/2026-12-11-54s-i.md`).** Kd's Barbell Push Press, Kettlebell
+Push Press, Barbell Push Jerk and Barbell Split Jerk folders, four exercises on one movement of their own (`movements/push-press.json`),
+each a camera file of its research file's every mistake with its how-to (voice lines version 18 with the curls' elbows correction, Kd's recording): the Barbell Push
+Press (`exercises/barbell_push_press.json`, 12), the Kettlebell Push Press (`kettlebell_push_press.json`, 12), the Barbell Push Jerk
+(`barbell_push_jerk.json`, 15) and the Barbell Split Jerk (`barbell_split_jerk.json`, 17). **One movement, measured first:** from the
+rack the knees dip and drive and the arms finish straight overhead; a jerk bends the knees again, or splits the feet, to catch the
+bar, which no rule asks or refuses, so the four are twins. **The videos:** 18 in his folders, 5 kept before as other movements'
+(54k-ii's three barbell push presses and a push jerk, 52a's fresh kettlebell push press) and 13 measured, and his Kettlebell Overhead
+Press1, whose man dips and drives each press from his legs (54k-ii: "a push press, never counted as a press"), now the push press's
+own: 19 sets, each counted by eye from pictures three a second and drawn with the model's points (16 pictures, the one lifter
+followed in each). Most are cut from continuous sets, the bar lowered straight into the next dip with no still moment in the rack:
+a video that begins in a dip or with the weight overhead is played from where the weight first rests at the shoulders, as a live
+set begins (the push press's reference from 2.1 s; the split jerk's reference, which opens at the bottom of her dip, from 0.45 s, so
+the knees the camera reads for her rep are her split). Reported, never judged: a split jerk that opens in its dip with no standing
+before it, and one whose camera slides. Judged: 16 sets of 16 people, 34 reps; 17 people set numbers.
+- **The arm raised higher, read whole** (`HIGHER_ARM` in the body measures, every movement's to use): Kd's three kettlebell push
+  presses each press one bell with one arm, the free arm held out anywhere from hanging to level, and the middle of both arms read
+  a one-arm press at about half its height. "higher upper arm lean" is the arm whose lean reads higher, each on the picture where
+  the picture gives it, else in 3D, with that arm's readings as they are (first built as the higher of the arms the picture gives,
+  a bell arm read in 3D only as it rose had the free arm's 33 degrees on the picture, and a rep read as back down half way up);
+  "higher arm elbow" is that same arm's elbow, never the straighter one, which the free arm held straight would give. The drive is the
+  higher arm rising (`read` "either", as the press's); "arms straight" (131) and "arms overhead" (123) read it, the press's lines.
+- **Standing ready in the rack:** the knees within 20 degrees of straight, the trunk within 20 of upright, the hips 0.6 of a leg up,
+  the higher arm at most 100 degrees from hanging (his people's racks 15 to 92; overhead starts at 123), and the more bent elbow at
+  most 120 where seen, with a new reading, "least", the smallest of its measures: a hand at the shoulder while the free arm is held
+  out straight. First built on the lower arm at most level, the free arm held low made a bell held overhead read as back in the rack.
+- **The legs drive** ("knees dip", a match rule, another movement with no word when broken or unseen): the knees bend at least
+  12 degrees, read over the second before the rep and on through the rep to its top, a new place a rule is read (`at` "before
+  the bottom"), its furthest, with a new reading, "fall": how far a joint bent below where it stood, never how far it straightened.
+  Each piece was measured on a real video first. A one-arm kettlebell presser lifts his elbows into his dip, the arm a third of the
+  way up as his knees bend, so the dip is read to the top. The strict barbell presser filmed from behind stands on soft knees (167
+  degrees), dips them 7, drives them straight and bends them 15 again as he presses: any change of the knees read him as a push
+  press under two replays (farther, tilted right), so a fall, which reads him 7.5. A woman's shallow dip kept her knees past standing
+  tall's 160 while her arms sank with the bar, and a man's held its bottom with his bell settled, so each standing was taken at the
+  dip's bottom: a new standing now keeps a fall's knees where they stood when it finds them bent more than half the rule's line below
+  the straightest it found them standing over the rule's second before, never from longer ago (`carried`; round one: knees locked
+  for 1.2 s after unracking and then held soft read three later strict presses as dips of 13, all counted), and a fall is read from the straightest the knees were held still in the moment before or where the person stood
+  (`fallFrom`; a passing straightening, a strict presser's knees snapped straight for a third of a second as he re-racked, is no
+  reference). Done twice as slowly, a push press's knees straighten and hold still while the arms are still rising, so for this rule a
+  person stands still again only with the arms at rest where they stood ready and the knees within the rule's line of their
+  straightest (`lastStill`). Set by `movement-check` half way from the nearest strict press, as filmed, to the shallowest push press
+  (the nearest strict press 8.4 degrees, the shallowest push press 13.9, as filmed and under the replays that set numbers; 12 to 18 with one person left out); the press refuses a rep whose knees bend past 10 (54k-ii), read over its own moment, so between 10 and 12 a rep is
+  neither, and a drawn strict press on soft knees, locked first or not, is never the push press's: a fall's reference is never
+  straighter than the joint read over the moment before (the re-check: knees held at 158 or 160, below standing ready's line, so that
+  no new standing was taken, read three strict presses from the standing of seconds before as dips of 19 and 21, all counted). A dip already seen past its line stands
+  where the knees are lost after it; one never seen deep enough is unseen, another movement.
+- **Two mends every movement gets:** a count rule the person already met standing asks nothing of how far a rep tried (a facing
+  man's bar in the rack read on the arm whose elbow the 3D points gave at 134 degrees, past "arms straight", and every push press
+  of his was silent); and a set may end with the weight held overhead (`lastRep`, as the sit-up's), four of his videos ending so.
+- **Measured:** as filmed every judged set counts by eye, with each person left out but the one written (the woman who dips the
+  least, 16 and 21 degrees facing the phone, 1 of 2 with herself left out, the line then 18), nothing marked and the coach saying
+  only the count; every other movement's video counts 0 under the push press and is told nothing, as filmed and under every held
+  replay, with every set of numbers, the strict presses, the halos, the front raises, the squats, lunges, deadlifts, swings, the
+  snatch, the clean and the high pulls among them; under every held replay every judged set counts by eye (a passer-by hides at
+  most the rep it covers) but the kettlebell man's, written (below); each reference exact under every held replay and from a phone
+  on the floor (shown), but the split jerk's one rep a passer-by between reps hides, silently. The phone's own reading of all 19
+  (the 13 new on Kd's phone, 411 s) counts, marks and says what the laptop's does: the facing man in the bandana is played from 1.63 s,
+  where both readings have the bar down on his shoulders (at 1.6 s the phone's reading still had his arm at 102 degrees, past the
+  rack's 100, and he was never ready). The small model's gap (shown; the app does not use it) loses 8 of 34 and counts strict
+  presses and a halo. **Under the other movements:** the squat tells six push presses' dips "Go lower to count." (a quarter squat
+  to it; 52b-i, kept), written on each; the squat jump counts the drive of two split jerks, the feet jumping 12 and 17 cm into the
+  split, and the lunge counts one split landing deep enough on the phone's reading and under five replays (15 and 8 pictures a
+  second, uneven, a passer-by, one at the bottom; as filmed the laptop's stops just short, told "Go lower to count."), each
+  written open for 54t-ii, whose clean and jerk splits the same way: the lunge and the squat jump read no arms, and a bar held
+  overhead tells a jerk from them; the squat jack tells split landings "Go lower to count." and counts one under two replays
+  (15 a second, uneven), written; the curl counted the kettlebell push press's free arm, and gained "arms stay low" (the curls'
+  section above). A split jerk whose video ends in the dip of a jerk it cuts off is played to before that dip, as such a video is
+  (the squat counted it). **Two of GitHub's machines more:** the sit-up's and the hip thrust's proof each on a machine of its own (together 23 minutes on master before the push presses' videos joined
+  every table); the squat jump's and squat jack's kinds tests and the lunge's and calf raise's are two files (`movementKinds`,
+  `movementKindsLunge`): the four tables together took 3.4 GB of a test's 4 GB as GitHub builds them, and more on the laptop,
+  where it ran out.
+- **What the camera does not check** (each on its page, with why): every mistake of the four files (56 in all), so the camera counts
+  the four and coaches none yet: dipping too deep (his people dip to 98 to 163 degrees, 9 of the 17 past the research files' 120 on
+  proper reps), leaning forward in the dip or back at the top (the trunk's lean has no direction, 54k-ii), a pause, the order of the
+  legs and the arms, the heels, the bar's path, the rack's elbows, the knees caving, a soft lockout (proper lockouts read 154.5 or
+  straighter), the landing, the catch's depth and stance, the split's length and width, the feet, the wrists, the grip and the weight.
+- **Limits, in plain sight:** facing the phone a barbell or bell in the rack points the upper arms at the lens, read in 3D only, and a
+  rep comes back down only on the picture or once the person stands tall: the push jerk whose video ends as he takes the bar back on
+  his shoulders counts 1 of 2 (`open`), and the kettlebell man's last two presses run together at 8 pictures a second and with pictures
+  dropped unevenly (`replayOpen`); a live set that pauses in the rack, as both research files ask, stands tall there. A thruster's deep
+  squat into a press is 54s-ii's, measured against this movement there. Try the camera has the four; none has a Library page yet.
+
+**As built, the thrusters and the Sots press (54s-ii, 2026-12-12; `rulings/2026-12-12-54s-ii.md`).** Kd's Barbell Thruster, Kettlebell
+Thruster and Barbell Sots Press Behind The Neck folders, three exercises on two movements of their own (`movements/thruster.json`,
+`movements/sots-press.json`), each a camera file of its research file's every mistake with its how-to (voice lines version 19, Kd's
+recording): the Barbell Thruster (`exercises/barbell_thruster.json`, 12), the Kettlebell Thruster (`kettlebell_thruster.json`, 13: his
+three videos each hold one bell by the horns at the chest, the research file's goblet thruster) and the Barbell Sots Press
+(`barbell_sots_press.json`, 11). Their references, each its clip's source: Barbell Thruster1 (half turned), Kettlebell Thruster.mp4 and
+Sots Press Behind The Neck2 (from the front, a little turned). **The videos:** 11, all measured for this job, each counted by eye from
+pictures three a second and drawn with the model's points (16 pictures, the one lifter followed in each): 9 thruster videos of 9 people,
+26 thrusters judged (Kettlebell Thruster2, filmed from the floor with her feet below the picture, reported, never judged; Barbell
+Thruster4, a caption over his shins and feet all through, judged and setting no number), 2 Sots press videos of 2 men, 4 presses. A video
+that begins in a squat, with the weight overhead or with a clean from the floor is played from where the weight first rests at the
+shoulders; Barbell Thruster2 from 2.3 s, past the play button that sits over his legs for its first second, where the model read a leg
+split and the lunge and the squat jack each counted his first squat.
+- **Measured first, the worst thing:** before this job the squat counted 20 of the thrusters as squats (it reads no arms) and the push
+  press 12 (its dip has no floor), each as filmed. Of the push press's 19 sets the deepest dip sinks the hips 0.39 of a leg (a split jerk),
+  the shallowest thruster squat 0.45 (the knees overlap: a split jerk bends them 79 degrees, a thruster 75); a squat's arms climb from its
+  bottom at most 79.25 degrees within its moment after, a thruster's at least 87.66, rack to overhead.
+- **The thruster is counted as a squat is**, from the hips (`drive` the hips' height), standing tall wherever the weight is: five of the
+  nine people lower the bar straight into the next squat and never stand still with it at the shoulders, and their standing is taken at
+  lockout. A thruster counts when the hips sink 0.42 of a leg (half way from the deepest push press dip to the shallowest thruster; the
+  research files: at least parallel; "Go lower to count." from three quarters of it), the arm climbs at least 89 degrees from the bottom
+  ("arms climb", half way from the most another movement climbs, Kd's own squat with his arms raised overhead as he stood, 86.2, to the
+  least a thruster does, 92.72), finishes overhead (123) and the elbow straight (131, "Straighten your arms overhead."), the press's lines.
+  The squat's own match rules keep their reasons, set from the thruster's people and the squat's (`alsoFrom`, as the squat jump's), but
+  "knees and hips together", the squat's own -57 (fitted it refused a heavy thruster of Barbell Thruster4, -50.3). Left out, each measured:
+  "feet stay down" (at lockout some come up onto their toes, and its reading wanders 5 to 12 cm over the thruster's second), "feet stay in
+  place" (over that second people step after their reps: Kd's squatters' feet read 0.18) and "feet stay in line": a split jerk, a jump or
+  a jack climbs its arms too little.
+- **What every movement gets, in the engine and the file format:** a reading `climb`, how far measures rose from the rep's own bottom to
+  the most they reached after it, read as standing ready reads them and never against a standing a run of reps takes at the top; a place
+  to read a rule, `at` "after the bottom", from the deepest frame on through the moment after, its furthest the way the rule asks; a
+  movement's own moment after (`after`, ms: the thruster's elbows straighten 0.13 to 0.47 s after the squat stands, and the matcher's 0.4 s
+  judged their press half way, so it reads a second and its count comes about a second after the squat stands, after the bar locks out); a place `at` "before the depth", the moment
+  before the rep and the rep until it first goes as deep as its depth line; and a fall seen past an "at most" line decides as one seen
+  past an "at least" line does, however its readings break off after (a run of kettlebell thrusters, the bell passing her face). From
+  round one's review, a reading after the bottom or a climb the camera must see, short of its line where its readings broke off (for
+  longer than a break, or the newest frame unread), decides nothing: framed with the head at the top of the picture, a proper thruster
+  whose hands rose out of it as the bar locked out was told "Straighten your arms overhead."; it is now told "Keep your whole body in
+  view.", as a push press is, or, its arm seen climbing too little, is another movement, silent. A rule read only where seen keeps what
+  was seen: a squat's arms that never rose stay another movement under the thruster, silent.
+- **Under the squat a thruster's squat counts as a squat (Kd's ruling, round one's review).** Without the bar the camera cannot tell a
+  thruster from a squat whose arms rise overhead as the person stands (Kd's own, `usual_v11` 30 to 39 s). Measured on every squat and
+  thruster as filmed and under every replay, the arm's climb from the bottom (his, done faster, 86.43; a thruster's least 87.66), the
+  elbows' straightening (his 62, Barbell Thruster3's 56), both together (63 against 56) and the elbows' bend at the bottom (82 against
+  Barbell Thruster5's 82 from the floor) all overlap: a squat line between them ("no press", 83.5) refused his proper squat done a little
+  faster. So the squat is as it was, its camera files with it; a thruster's squat counts (20 of the 26 as filmed, never more than its
+  reps, two whose legs a caption covers none), written on each thruster video; and a push press's dip under the squat is told "Go lower
+  to count." as 52b-i ruled.
+- **The push press gains "dip stays short"**: the hips sink at most 0.42 of a leg, read "before the depth", over the two seconds before the arms rise and on
+  until they first pass level: one second let a thruster done twice as slowly through, its squat's bottom earlier; read to the arms' top it
+  took in a split jerk's own catch (the hips 0.49 to 0.53 down as the bar locks out, under four replays); read only before the rep it
+  missed one woman's first thruster, whose elbows rise in the rack as she sinks so that her rep begins in the squat. It is the job's
+  closest line: the push presses' own deepest dip reads 0.41 (0.42 with each person left out), so a new push press or jerk video is
+  measured against it first. Its "knees dip" is
+  written from its reason, 12, as 54s-i set it (half way from the nearest strict press, 8.43, to the shallowest push press, 13.85): fitted
+  again, the thrusters, read part way down by the tool's shallower measuring depth, took its kept-out case away. So the woman who dips
+  least (54s-i: 1 of 2 with herself left out, the line then 17) counts 2 of 2. Its four camera files are raised one version.
+- **The Sots press** is a press made sitting still at the bottom of a deep squat: standing ready is the squat's bottom, both knees bent past
+  75 degrees, the hips 0.4 to 0.8 of a leg above the floor (sitting cross-legged on the floor reads 0.11 to 0.37), the trunk within 30 of
+  upright and the bar on the upper back (the higher arm at most 100, an elbow bent past 120); a rep is the higher arm rising 60 degrees to
+  overhead (123) with the elbow straight (131), the press's lines, the knees still within 10 (the research file: no leg drive; the press's
+  own line) and the hips staying low (0.8). With two men every line is set from a stated reason, never fitted.
+- **What the camera does not check** (each on its page, with why): all three count and coach nothing yet. On the thrusters, knees caving
+  inward and leaning forward, the squat's two checks, were read on one man's 4 reps and one woman's 2 as filmed (the others face the phone
+  or stand half turned), so no line is set; the rest as the push press's (the order of legs and arms, a pause, the rack's elbows, the bar's
+  path, a soft lockout, a hard landing, leaning back, heels, the back's shape, wrists, weight). Squatting too shallow is the count's own rule;
+  the Sots press's leg drive is another movement.
+- **Measured** (each with its proof): as filmed every judged set counts by eye under its own files, with each person left out, nothing
+  marked and the coach saying only the count; under every replay that must hold, every judged set counts by eye but one row written on its
+  video (Barbell Thruster6 done twice as slowly, her first thruster's arms climbing 87.4, 2 of 3); each reference counts every rep under
+  every held replay and from a phone on the floor; every other video counts 0 under both movements and is told nothing, as filmed and under
+  every held replay (3,165 and 3,255 rows); every thruster and Sots press counts 0 under the squat, the push press and the press as filmed.
+  The phone's own reading of all 11 (Kd's phone, 507 s) counts and says what the laptop does under both movements, the squat and the push
+  press.
+- **The lock and the turn:** both movements' sets are held inside the lock's room (the thrusters' furthest 0.62 m and 1.16 times against
+  0.95 and 1.35, 1,120 setting sets) and never widen it; the turn's furthest set is still 31.2 degrees (1,918 sets), its number 50.
+- **Limits, in plain sight, each written on its video:** under the thruster, Kd's own squat with his arms raised overhead as he stands
+  (86.2) is 2.8 under its "arms climb", refused. Under the squat, Barbell Thruster4 (a caption over his legs) is told to keep his whole
+  body in view by the laptop's reading alone. The lunge reads no arms: Barbell Thruster2's shins read up to 25.2 degrees apart
+  beside a caption printed on the floor, which moves the lunge's "legs split" from 29 to 31 by its own rule (`keptOut`); no replay counts it
+  then, and the lunge's five camera files go up a version. Barbell Thruster1 is played to 10.6 s, before she lowers the bar to the floor (the video check reads her grow 17% in
+  the picture over it). The Sots press rests on two men. The thruster's replay proof is two files, its own videos and the others' (one
+  table ran past a test's 4 GB; `underEveryHeldReplay`'s `part`), and each left-out table a file of its own. Try the camera has the three;
+  none has a Library page yet.
+
+**As built, each replayed video read once (54x, 2026-12-12; `rulings/2026-12-12-54x.md`).** Until now every movement had a
+replay table of its own, in a proof file and on a GitHub machine of its own, and each made and read every replayed video
+for itself: 20 of the proof's 26 machines, 226 of its 280 machine minutes a run (`master`'s run of 2026-12-12), growing
+with the videos times the movements. Measured that day on the laptop: reading a replayed video's body (the lock, the
+possible-body check, the steady points, the measures) takes 145 ms and a movement's own counting on that reading 8 to 12,
+so the reading is 95 in 100 of a row's time, and it is the same whatever the movement. **`replayTables`**
+(`scripts/movementCheck.ts`) works several movements' tables out together, video by video: each replay's pictures are made
+once and their body read once, and every movement counts on that one reading, each with its own camera file where it has
+one and with its person left out where the video is its own. Only a replay placed by the reps a movement counted (the two
+passers-by, `Replay.byReps`) is made again, once for each different set of reps: for every movement that counts nothing on
+the video, once. `replayTable` is `replayTables` of one movement, so every other caller is as it was. The rows are the same
+rows in the same order: 1,008 rows of 18 movements on 4 videos took 231 s the old way and 20 s this way, none different.
+**Nothing is remembered between runs**, so nothing can be out of date (the job was first written as "the proof remembers
+what has not changed": counted run by run from GitHub's own times, that would have saved 34 in 100, and nothing on a run
+that changed the engine, as 8 of the last 12 exercise jobs did). **The proof files:** one for each group of videos
+(`test/helpers/videoGroups.ts`: the squat's; the squat's kin, set from the squat's people too; the presses; the hinges; the
+arms; everyday clips; and "rest", every other video, a new movement's too), each playing its videos under every replay for
+every movement (`test/helpers/replayProofs.ts`): the 15 movements of `test/helpers/heldReplayCases.ts`, which holds what
+each one's own file held (how many videos, the rows written on other movements' videos, the rows a replay leaves untried),
+the two floor-work movements, the squat with its camera file on every other movement, and the weight-plate lunge's file on
+every other movement under the shown replays too. Each check is the one its own file made, held to the rows of the group; a
+list written for a whole table is held, in each file, to the rows that file plays. `test/replayProofParts.test.ts` holds
+what the split could lose: every video in one group and every group with its file, a movement's own videos in one group,
+every movement that counts reps with its table, every written row naming a held replay and a video its movement judges,
+and as many other movements' videos under each table as its own file asked for. The squat's table on its own videos
+(`movementReplays.test.ts`), the holds' and the floor view's are as they were. **The worst thing first**
+(`test/replayTables.test.ts`): every row worked out together is the very row worked out alone, as each table was until now
+(the old function kept there line for line, its numbers with a person left out set for it alone, never taken from what
+the tables kept), none missing, in the same order: a movement whose two people set its numbers,
+one set from the squat's people too, the squat's file on other movements, the plate lunge's under all 18 replays; and
+the other movements' reps read for several movements off one reading are those read for one alone; a table whose own
+replays are not some of those given, in their order, is refused; and `replays.test.ts` holds that only the two passers-by
+make other pictures for other reps, on a drawn set of reps and on two real squat sets with the reps the squat counts. **The numbers:** a movement's
+numbers with each person left out are set once, in the file that plays its own videos; the other movements' reps they are
+kept clear of are read for all of a file's movements off one reading of each video; the proof list is read once a run
+(read afresh it is 14 s and 0.9 GB, which every `replayTable` call paid), and what a movement's numbers were set from (5 MB
+for each video as each replay, measured) is let go once they are set: several movements' at once ran past a run's 4 GB.
+**Measured on the laptop, from zero** (nothing kept): the seven files take 196, 182, 226, 269, 232, 190 and 184 s, 24.7
+minutes in all, 2,784 checks. **GitHub** runs the proof on eleven machines where there were 26
+(`packages/movement/vitest.config.ts`): three for the replay files, four for the exercises' references, and "person",
+"camera", "holds-floor" and "rest" as before: on the job's own pull request the proof took 100 machine minutes where it
+took 280, the three replay machines 17, and the whole run 18 minutes from its first part to its last where it took 42.
 
 ### 12.6 The coach's voice (added to §11.8)
 
@@ -3974,14 +4465,19 @@ that movements that look alike are measured in one folder, one after the other:
 - Two pairs that look alike lie across the folders, and the order keeps them apart: the curl (first in folder 2) is on
   `master` before the clean (fifth in folder 1), and the good morning (first in folder 1) before the bent-over row (fifth in
   folder 2).
-- What keeps one folder's movement from counting the other's exercise is what keeps any movement from it: each
-  movement's proof reads every kept video by itself (§12.5), and `master` takes a branch only when it holds the newest
+- What keeps one folder's movement from counting the other's exercise is what keeps any movement from it: every
+  movement is counted on every kept video it judges, under every replay that must hold (§12.5), and `master` takes a branch only when it holds the newest
   `master` and that proof is green. So the folder that merges second finds a clash, and mends it, in whichever movement
   the mend belongs, and says so in its handoff.
 - A mend that changes a movement's numbers or the engine after the job's review goes back to that same reviewer
   terminal before the merge: it is the one change the split would otherwise let through unread.
 - The voice lines keep one version number (`voice/lines.json`): the folder that merges second takes `master`'s and adds one.
 - Each folder measures its own videos into its own `measured/` folder; nothing is copied between them.
+- Since 54x a new movement has no replay file of its own: it is one entry in `test/helpers/heldReplayCases.ts` (how many
+  of its own videos, and each row written on another movement's video), its videos join the "rest" group by themselves
+  (`test/helpers/videoGroups.ts`), and its exercises' references join one of the "references" parts of
+  `packages/movement/vitest.config.ts`. A branch begun before 54x that brings a `movementKindsReplays<Movement>.test.ts`
+  turns it into that entry when it takes `master` in.
 
 ### 12.9 Not measured yet
 

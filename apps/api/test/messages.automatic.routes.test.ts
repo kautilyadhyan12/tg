@@ -304,10 +304,10 @@ d("the automatic messages, the gym's settings and a member's switches (real Post
       expect(await got(next)).toEqual([`${ned.userId} birthday`]);
       const words = Object.fromEntries((await sentTo(gym)).map((r) => [r.kind, r.body]));
       expect(words).toEqual({
-        birthday: "Happy birthday, Maya! From everyone at Auto Iron House.",
-        miss_you: "We haven't seen you at Auto Iron House for a while, Mia. We hope to see you soon.",
+        birthday: "Happy birthday, Maya! Wishing you a great day from all of us at Auto Iron House.",
+        miss_you: "Hi Mia, we haven't seen you at Auto Iron House in a while and wanted to check in. We'd be glad to see you back whenever you're ready.",
       });
-      expect((await sentTo(next))[0]?.body).toBe("Happy birthday, Ned! From everyone at Auto Next Door.");
+      expect((await sentTo(next))[0]?.body).toBe("Happy birthday, Ned! Wishing you a great day from all of us at Auto Next Door.");
       // The next day nobody is sent the same thing again; Omar and Mo still get nothing.
       expect((await run([gym, next], days(NOON, 1))).sent).toBe(0);
       expect((await inbox(gym, omar)).messages).toEqual([]);
@@ -400,7 +400,7 @@ d("the automatic messages, the gym's settings and a member's switches (real Post
         VALUES (${gym.id}, ${bo.userId}, ${bo.entryId}, ${gym.owner.userId}, ${TODAY}::date, 'staff', 'open_24h', 'open_24h', ${minutes(NOON, -1)})`;
       await visit(gym, maya, TODAY);
       expect((await run([gym])).sent).toBe(1);
-      expect(await sentTo(gym)).toEqual([{ user_id: maya.userId, kind: "milestone", occasion: "visits:50", body: "You've reached 50 visits at Auto Milestone Gym, Maya. Well done." }]);
+      expect(await sentTo(gym)).toEqual([{ user_id: maya.userId, kind: "milestone", occasion: "visits:50", body: "Congratulations, Maya! You've now made 50 visits to Auto Milestone Gym. Well done." }]);
       expect((await run([gym], minutes(NOON, 15))).sent).toBe(0);
 
       // Bo's 50th is late tomorrow night and the 51st before the next morning's first run.
@@ -422,7 +422,7 @@ d("the automatic messages, the gym's settings and a member's switches (real Post
       expect((await run([ten])).sent).toBe(0);
       expect((await saved(ten, { ...START, milestones: [10, 25] })).milestones).toEqual([10, 25]);
       expect((await run([ten])).sent).toBe(1);
-      expect((await sentTo(ten))[0]?.body).toBe("You've reached 10 visits at Auto Ten Gym, Tia. Well done.");
+      expect((await sentTo(ten))[0]?.body).toBe("Congratulations, Tia! You've now made 10 visits to Auto Ten Gym. Well done.");
     },
     T,
   );
@@ -694,8 +694,8 @@ d("the automatic messages, the gym's settings and a member's switches (real Post
       expect((await run([gym])).sent).toBe(2);
       const rows = await sentTo(gym);
       expect(rows.map((r) => `${r.user_id} ${r.kind}`).sort()).toEqual([`${mia.userId} miss_you`, `${neo.userId} welcome`].sort());
-      expect(rows.find((r) => r.kind === "miss_you")?.body).toBe("We haven't seen you at Auto Switch Gym for a while, Mia. We hope to see you soon.\nYour first class back is on us.");
-      expect(rows.find((r) => r.kind === "welcome")?.body).toBe("Welcome to Auto Switch Gym, Neo. We're glad you joined. Messages from us will show up here.");
+      expect(rows.find((r) => r.kind === "miss_you")?.body).toBe("Hi Mia, we haven't seen you at Auto Switch Gym in a while and wanted to check in. We'd be glad to see you back whenever you're ready.\nYour first class back is on us.");
+      expect(rows.find((r) => r.kind === "welcome")?.body).toBe("Welcome to Auto Switch Gym, Neo. We're glad to have you with us. You'll find our messages here in your inbox.");
 
       // Switched back on the same day, the birthday still goes: a save has the worker's
       // next run read everybody again. Without one it would wait for tomorrow.

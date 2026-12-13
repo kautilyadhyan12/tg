@@ -10,7 +10,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
-import { leadSchema } from '@app/shared';
+import { COACH_WORDS, SECTION_WORDS, leadSchema } from '@app/shared';
 import { PUBLIC_PAGE_BACKGROUND } from '../gymPublicView';
 
 const api = {
@@ -68,6 +68,8 @@ const line = (typeId, name, over = {}) => ({ typeId, name, description: null, as
 const HOURS = { mode: 'open_24h', timezone: 'Europe/London', clockFormat: '24h', week: [], savedWeek: [], closures: [] };
 /** What a Save of an unpublished website says, and of a live one. */
 const SAVED_OFF = 'Saved. Your website is not published yet.';
+/** A section's id as the browser makes it. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const SAVED_ON = 'Saved. Your website is live.';
 const LEAVE_LINE = 'Your changes to your website are not saved. If you leave now, they will be lost.';
 
@@ -111,6 +113,8 @@ const TITLES = {
   faq: 'FAQ',
   hours: 'opening hours',
   contact: 'get in touch',
+  classes: 'classes',
+  coaches: 'trainers',
 };
 /** Press a part of the website; its own box, in the side panel. */
 const open = async (part) => {
@@ -118,6 +122,25 @@ const open = async (part) => {
   return screen.getByRole('group', { name: `Change ${TITLES[part]}` });
 };
 const press = (name) => fireEvent.click(screen.getByRole('button', { name }));
+/** `setGymPage` answering as the server does for the coaches (Q11): each comes back with its version, 1 when added and counted
+ *  up when changed, and a Save sending a coach with another version than the one last answered is refused, as another
+ *  window's change is. The rest of the page is the reply `{ ...start, ...body, ...after }`. */
+const coachServer = (start, after = {}) => {
+  let kept = start.coaches ?? [];
+  const same = (a, b) => ['staffUserId', 'name', 'role', 'words', 'agreed'].every((key) => a[key] === b[key]);
+  return (_gym, body) => {
+    const sent = body.coaches;
+    if (sent !== undefined) {
+      const stale = sent.some((c) => (kept.find((k) => k.id === c.id)?.version ?? null) !== c.version);
+      if (stale) return Promise.reject(Object.assign(new Error('409'), { response: { status: 409, data: { error: 'coaches_changed', message: COACH_WORDS.changed } } }));
+      kept = sent.map((c) => {
+        const was = kept.find((k) => k.id === c.id);
+        return { ...c, version: was === undefined ? 1 : same(was, c) ? was.version : was.version + 1, onStaff: true };
+      });
+    }
+    return Promise.resolve({ data: { page: { ...start, ...body, ...after, coaches: kept } } });
+  };
+};
 /** Save, for a website not published: it stays unpublished. */
 const save = () => press('Save for later');
 const addOwn = (box, text) => {
@@ -197,7 +220,8 @@ describe('the worst thing: a website or a change put online that was never publi
     api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...FULL, ...body } } }));
     drawPage();
     await waitFor(() => expect(drawnParts()).toEqual(['offer', 'top', 'about', 'memberships', 'facilities', 'hours', 'contact']));
-    expect(within(frame()).getByRole('link', { name: 'About us' })).toBeTruthy();
+    // In the menu and in the foot's quick links.
+    expect(within(frame()).getAllByRole('link', { name: 'About us' })).toHaveLength(2);
 
     await open('facilities');
     press('Move up');
@@ -336,7 +360,7 @@ describe('how people reach you (Q9-a): nothing shown until it is ticked, and a l
     await screen.findByRole('button', { name: 'Start' });
     press('Start');
     while (heading() !== 'How people reach you') press('Skip');
-    expect(screen.getByText('Question 10 of 11')).toBeTruthy();
+    expect(screen.getByText('Question 13 of 14')).toBeTruthy();
     const asked = within(screen.getByTestId('page-setup'));
     expect([asked.getByLabelText('Address').value, asked.getByLabelText('Phone').value, asked.getByLabelText('Email').value]).toEqual([CONTACT.address, CONTACT.phone, CONTACT.email]);
     expect(shows().map((box) => box.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false']);
@@ -356,12 +380,13 @@ describe('how people reach you (Q9-a): nothing shown until it is ticked, and a l
     drawPage();
     const box = await open('contact');
     fireEvent.click(shows()[1]);
-    expect(within(frame()).getByLabelText('Call 07700 900123')).toBeTruthy();
+    // Each detail twice, read from one list: in Get in touch and in the foot of the page.
+    expect(within(frame()).getAllByLabelText('Call 07700 900123')).toHaveLength(2);
     expect(frame().textContent).not.toContain(CONTACT.address);
     expect(frame().textContent).not.toContain(CONTACT.email);
     expect(within(frame()).queryByLabelText('Chat on WhatsApp')).toBeNull();
     fireEvent.click(whatsapp());
-    expect(within(frame()).getByLabelText('Chat on WhatsApp')).toBeTruthy();
+    expect(within(frame()).getAllByLabelText('Chat on WhatsApp')).toHaveLength(2);
     // The phone hidden hides WhatsApp with it: its link carries the number.
     fireEvent.click(shows()[1]);
     expect(whatsapp().getAttribute('aria-checked')).toBe('false');
@@ -370,7 +395,7 @@ describe('how people reach you (Q9-a): nothing shown until it is ticked, and a l
     fireEvent.click(whatsapp());
     expect(shows()[1].getAttribute('aria-checked')).toBe('true');
     fireEvent.click(shows()[0]);
-    expect(within(frame()).getByLabelText(`Get directions to ${CONTACT.address}`)).toBeTruthy();
+    expect(within(frame()).getAllByLabelText(`Get directions to ${CONTACT.address}`)).toHaveLength(2);
     // In the console nothing on the website opens: the words are drawn, with no link.
     expect(frame().querySelector('a[href^="tel:"], a[href*="wa.me"], a[href*="google.com/maps"]')).toBeNull();
     expect(within(box).getByText('Your business phone in Settings. Members also press it in the app to call you.')).toBeTruthy();
@@ -384,12 +409,12 @@ describe('how people reach you (Q9-a): nothing shown until it is ticked, and a l
     answering({ ...SITE, contact: DESK, reach: { address: false, phone: true, whatsapp: true, email: false } });
     drawPage();
     const box = await open('contact');
-    expect(within(frame()).getByLabelText('Call 0113 496 0000')).toBeTruthy();
+    expect(within(frame()).getAllByLabelText('Call 0113 496 0000')).toHaveLength(2);
     expect(within(frame()).queryByLabelText('Chat on WhatsApp')).toBeNull();
     expect(whatsapp().textContent).toContain("Your website can't show a WhatsApp button for this number. Write it with its country code, starting with +.");
     // Written with its country code, the button is drawn, and the tick says what it does.
     fireEvent.change(within(box).getByLabelText('Phone'), { target: { value: '+44 113 496 0000' } });
-    expect(within(frame()).getByLabelText('Chat on WhatsApp')).toBeTruthy();
+    expect(within(frame()).getAllByLabelText('Chat on WhatsApp')).toHaveLength(2);
     expect(whatsapp().textContent).toContain('Your website shows a WhatsApp button that opens a chat with this number.');
   });
 
@@ -474,22 +499,26 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
   const GOLD = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
   const STAFF = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
   const LINES = [line(GOLD, 'Gold Monthly', { shown: false }), line(STAFF, 'Day pass', { price: '£10.00', amount: '£10.00', per: 'once', shown: false })];
-  const NEW_PAGE = { ...PAGE, setUp: false, memberships: LINES };
+  // A member of staff to put on the website, and a class they coach (Q11).
+  const SAM_USER = '77777777-7777-4777-8777-777777777777';
+  const SPIN = { day: '2027-01-11', startMinute: 1080, minutes: 45, name: 'Spin', cancelled: false, online: false, coachUserId: SAM_USER };
+  const TIMETABLE = { today: '2027-01-11', clockFormat: '24h', cutDays: [], kinds: [], classes: [SPIN] };
+  const NEW_PAGE = { ...PAGE, setUp: false, memberships: LINES, staff: [{ userId: SAM_USER, name: 'Samira Okafor' }], timetable: TIMETABLE };
   const heading = () => document.querySelector('.c-h1').textContent;
   const next = () => press('Next');
   const pickIn = (label, ...names) => fireEvent.change(screen.getByLabelText(label), { target: { files: names.map((name) => new File(['x'], name, { type: 'image/jpeg' })) } });
 
-  it('eleven questions, one at a time, each skippable; the website is shown at the end and nothing is sent until Publish', async () => {
+  it('fourteen questions, one at a time, each skippable; the website is shown at the end and nothing is sent until Publish', async () => {
     // After Publish the server has it live, and its photos.
     api.getGymPage.mockResolvedValueOnce({ data: { page: NEW_PAGE } }).mockResolvedValue({ data: { page: { ...NEW_PAGE, setUp: true, shown: true } } });
-    api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...NEW_PAGE, ...body, setUp: true } } }));
+    api.setGymPage.mockImplementation(coachServer(NEW_PAGE, { setUp: true }));
     api.addGymPagePhoto.mockImplementation((_gym, _b64, uploadKey, place) => Promise.resolve({ data: { photo: { id: '99999999-9999-4999-8999-999999999999', width: 800, height: 600, place, uploadKey } } }));
     drawPage();
     await screen.findByText("Let's build your website");
     press('Start');
 
     // 1. The headline: the business's own kind's first idea is in the box, its town filled in.
-    expect(screen.getByText('Question 1 of 11')).toBeTruthy();
+    expect(screen.getByText('Question 1 of 14')).toBeTruthy();
     expect(heading()).toBe('Your headline');
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     expect(screen.getByLabelText('Headline').value).toBe('A fully equipped gym in Leeds');
@@ -554,22 +583,68 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     expect(within(frame()).getByText('No joining fee this month')).toBeTruthy();
     next();
 
-    // 8. Facilities, with a photo of them.
+    // 8. Classes (Q11): nothing to type; the next seven days from Classes are on the website already, the class's trainer
+    // not named while they are not shown.
+    expect(heading()).toBe('Your classes');
+    expect(tick('Show your classes on your website').getAttribute('aria-checked')).toBe('true');
+    expect(within(frame()).getByText('Spin', { selector: 'b' })).toBeTruthy();
+    expect(within(frame()).queryByText(/Samira|Sam O\./)).toBeNull();
+    next();
+
+    // 9. Facilities, with a photo of them.
     expect(heading()).toBe('Your facilities');
     fireEvent.click(tick('Showers'));
     pickIn('Choose photos for Facilities', 'showers.jpg');
     await waitFor(() => expect(within(frame()).getByRole('img', { name: 'Facilities, photo 1 of 1' })).toBeTruthy());
     next();
 
-    // 9. FAQ, skipped.
+    // 10. Trainers (Q11): one picked from the staff, named as the website will show them, with a photo. Nobody sees them, nor
+    // their name on the timetable, until it is ticked that they agreed.
+    expect(heading()).toBe('Your trainers');
+    press('Add a trainer');
+    fireEvent.change(screen.getByLabelText('Who this trainer is'), { target: { value: SAM_USER } });
+    expect(screen.getByLabelText('Name of Samira Okafor').value).toBe('Samira Okafor');
+    fireEvent.change(screen.getByLabelText('Name of Samira Okafor'), { target: { value: 'Sam O.' } });
+    pickIn('Choose a photo of Sam O.', 'sam.jpg');
+    await waitFor(() => expect(screen.getByRole('img', { name: 'The photo of Sam O.' })).toBeTruthy());
+    expect(within(frame()).queryByText(/Samira|Sam O\./)).toBeNull();
+    expect(within(frame()).queryByRole('img', { name: 'Sam O.' })).toBeNull();
+    expect(screen.getByText('Not shown until you tick that they agreed.')).toBeTruthy();
+    fireEvent.click(tick('Sam O. agreed to be on our website'));
+    expect(within(frame()).getByRole('heading', { level: 3, name: 'Sam O.' })).toBeTruthy();
+    expect(within(frame()).getByRole('img', { name: 'Sam O.' }).getAttribute('src')).toBe('blob:sam.jpg');
+    expect(within(frame()).getByText(/with Sam O\./)).toBeTruthy();
+    expect(within(frame()).queryByText(/Samira/)).toBeNull();
+    next();
+
+    // 11. FAQ, skipped.
     expect(heading()).toBe('FAQ');
     press('Skip');
 
-    // 10. How people reach you: nothing ticked, nothing typed; Next.
+    // 12. Sections of your own (Q10): one with no title holds Next and is removed, asked first; one added from an idea, with
+    // its words and a photo of it, is drawn on the website at once.
+    expect(heading()).toBe('Sections of your own');
+    press('Add a section');
+    expect(screen.getByText('Give this section a title, or remove it.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Next' }).disabled).toBe(true);
+    press('Remove this section');
+    expect(screen.getByText('Its words and photos are deleted for good when you save. Hiding it instead keeps them for later.')).toBeTruthy();
+    press('Remove section');
+    expect(screen.getByRole('button', { name: 'Next' }).disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Kids classes' }));
+    expect(screen.getByRole('button', { name: 'Kids classes' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.change(screen.getByLabelText('What it says about Kids classes'), { target: { value: 'Saturdays, ages 6 to 12.' } });
+    pickIn('Choose photos for Kids classes', 'kids.jpg');
+    await waitFor(() => expect(within(frame()).getByRole('img', { name: 'Kids classes, photo 1 of 1' })).toBeTruthy());
+    expect(within(frame()).getByRole('heading', { level: 2, name: 'Kids classes' })).toBeTruthy();
+    expect(within(frame()).getByText('Saturdays, ages 6 to 12.')).toBeTruthy();
+    next();
+
+    // 13. How people reach you: nothing ticked, nothing typed; Next.
     expect(heading()).toBe('How people reach you');
     next();
 
-    // 11. The look.
+    // 14. The look.
     expect(heading()).toBe('Pick a look');
     fireEvent.click(within(screen.getByTestId('page-setup')).getByRole('radio', { name: /^Bold/ }));
     expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
@@ -590,6 +665,8 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     // The words first, still offline; the photos; then switched on last (round one, L1).
     expect(api.setGymPage).toHaveBeenCalledTimes(2);
     expect(api.setGymPage.mock.calls[1][1]).toMatchObject({ shown: true });
+    // The trainer went with the first: the last sends them no more, so it is never refused as changed elsewhere (Q11).
+    expect(api.setGymPage.mock.calls[1][1]).not.toHaveProperty('coaches');
     expect(api.addGymPagePhoto.mock.invocationCallOrder.every((at) => at < api.setGymPage.mock.invocationCallOrder[1])).toBe(true);
     expect(api.setGymPage.mock.calls[0][1]).toEqual({
       shown: false,
@@ -605,12 +682,28 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
         { title: 'Extended access', line: 'Open 5am to 11pm, every day' },
       ],
       offer: { title: 'No joining fee this month', line: '', ends: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
+      // The section, sent before its photo, placed where Add section stands: above Opening hours, which end the page.
+      sections: [{ id: expect.stringMatching(UUID), title: 'Kids classes', words: 'Saturdays, ages 6 to 12.' }],
+      sectionsAdded: [expect.stringMatching(UUID)],
+      // The trainer, ticked as agreed, sent before their photo (Q11).
+      coaches: [{ id: expect.stringMatching(UUID), staffUserId: SAM_USER, name: 'Sam O.', role: '', words: '', agreed: true, version: null }],
+      coachesAdded: [expect.stringMatching(UUID)],
+      parts: ['about', 'highlights', 'memberships', 'classes', 'facilities', 'coaches', 'faq', expect.stringMatching(UUID), 'hours'],
     });
-    // Each photo sent once, to its own place.
+    const kids = api.setGymPage.mock.calls[0][1].sections[0].id;
+    const sam = api.setGymPage.mock.calls[0][1].coaches[0].id;
+    expect(api.setGymPage.mock.calls[0][1].sectionsAdded).toEqual([kids]);
+    expect(api.setGymPage.mock.calls[0][1].coachesAdded).toEqual([sam]);
+    expect(api.setGymPage.mock.calls[0][1].parts[7]).toBe(kids);
+    // Each photo sent once, to its own place: the trainer's to their own, the section's to the section's own id.
     expect(api.addGymPagePhoto.mock.calls.map((call) => [call[1], call[3]])).toEqual([
       ['b64-floor.jpg', 'main'],
       ['b64-showers.jpg', 'facilities'],
+      ['b64-sam.jpg', `coach:${sam}`],
+      ['b64-kids.jpg', kids],
     ]);
+    expect(api.addGymPagePhoto.mock.invocationCallOrder[2]).toBeGreaterThan(api.setGymPage.mock.invocationCallOrder[0]);
+    expect(api.addGymPagePhoto.mock.invocationCallOrder[3]).toBeGreaterThan(api.setGymPage.mock.invocationCallOrder[0]);
   });
 
   it('Skip the questions goes straight to the website, with nothing on it the business did not choose, and nothing to lose by leaving', async () => {
@@ -645,12 +738,30 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     drawPage();
     await screen.findByRole('button', { name: 'Start' });
     press('Start');
-    for (let i = 0; i < 11; i += 1) {
+    for (let i = 0; i < 14; i += 1) {
       if (heading() === 'Your headline') expect(screen.getByLabelText('Headline').value).toBe('A fully equipped gym in Leeds');
       if (heading() === 'Your memberships') expect(tick('Gold Monthly').getAttribute('aria-checked')).toBe('true');
+      // A section added, with a photo of it, then skipped: neither is kept (Q10).
+      if (heading() === 'Sections of your own') {
+        press('Kids classes');
+        pickIn('Choose photos for Kids classes', 'kids.jpg');
+        await waitFor(() => expect(within(frame()).getByRole('img', { name: 'Kids classes, photo 1 of 1' })).toBeTruthy());
+      }
+      // A trainer added, named, ticked and with a photo, then skipped: none of it is kept (Q11).
+      if (heading() === 'Your trainers') {
+        press('Add a trainer');
+        fireEvent.change(screen.getByLabelText('Name of the new trainer'), { target: { value: 'Jo' } });
+        fireEvent.click(tick('Jo agreed to be on our website'));
+        pickIn('Choose a photo of Jo', 'jo.jpg');
+        await waitFor(() => expect(within(frame()).getByRole('img', { name: 'Jo' })).toBeTruthy());
+      }
       press('Skip');
     }
+    expect(within(frame()).queryByText('Jo')).toBeNull();
+    expect(within(frame()).queryByRole('img', { name: 'Jo' })).toBeNull();
     expect(heading()).toBe('Here is your website');
+    expect(within(frame()).queryByText('Kids classes')).toBeNull();
+    expect(within(frame()).queryByRole('img', { name: /Kids classes/ })).toBeNull();
     expect(within(frame()).queryByText(/fully equipped gym|well-equipped training environment/)).toBeNull();
     expect(within(frame()).queryAllByTestId('page-membership')).toHaveLength(0);
     press('Publish');
@@ -665,7 +776,7 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     expect(screen.queryByTestId('page-setup')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
     press('Answer the questions again');
-    expect(screen.getByText('Question 1 of 11')).toBeTruthy();
+    expect(screen.getByText('Question 1 of 14')).toBeTruthy();
     cleanup();
     api.getGymPage.mockResolvedValue({ data: { page: { ...NEW_PAGE, mayChange: false } } });
     drawPage({ privileges: ['members.confirm'] });
@@ -808,6 +919,222 @@ describe('the parts of the website that are not sections', () => {
     fireEvent.click(within(join).getByRole('button', { name: 'Join' }));
     expect(within(join).getByText('This is a preview, so nothing was sent.')).toBeTruthy();
     expect(api.setGymPage).not.toHaveBeenCalled();
+  });
+
+  it('a line visitors can pay for online (Q7): its tick says so, the note says how each is joined, and the preview has the same Pay online box, sending nothing', async () => {
+    const GOLD = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+    const DESK = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [line(GOLD, 'Gold Monthly', { online: true }), line(DESK, 'Desk Pack', { online: false })] } } });
+    drawPage();
+    const part = await open('memberships');
+    expect(part.textContent).toContain('Where it says Visitors can pay online, they pay online and join at once. For the rest, they are added to your leads and pay when they visit.');
+    expect(part.textContent).toContain('£45.00 every month · Visitors can pay online');
+    expect(part.textContent).not.toContain('They pay when they visit.');
+    const page = await screen.findByTestId('page-frame');
+    const gold = within(page).getAllByTestId('page-membership').find((li) => within(li).queryByRole('heading', { name: 'Gold Monthly' }) !== null);
+    fireEvent.click(within(gold).getByRole('button', { name: 'Join' }));
+    const box = within(gold).getByTestId('join-box');
+    expect(box.textContent).toContain('Join Canal Street Gym online and pay now.');
+    fireEvent.change(within(box).getByLabelText('Name'), { target: { value: 'Asha Rao' } });
+    fireEvent.change(within(box).getByLabelText('Email *'), { target: { value: 'asha@gmail.com' } });
+    fireEvent.click(within(box).getByRole('button', { name: 'Email me a code' }));
+    expect(within(box).getByRole('status').textContent).toBe('Under 18? Join at the front desk with a parent or guardian.');
+    fireEvent.click(within(box).getByLabelText(/I'm 18 or older/));
+    fireEvent.click(within(box).getByRole('button', { name: 'Email me a code' }));
+    expect(within(box).getByRole('status').textContent).toBe('This is a preview, so nothing was sent.');
+    fireEvent.click(within(box).getByRole('button', { name: 'Or send your details and pay when you visit Canal Street Gym' }));
+    expect(within(box).queryByTestId('pay-online')).toBeNull();
+  });
+
+  it('no line paid online: the note says they pay when they visit, and that lines sold in the app can be paid online', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [line('dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'Gold Monthly')] } } });
+    drawPage();
+    const part = await open('memberships');
+    expect(part.textContent).toContain(
+      'People who press it are added to your leads. They pay when they visit. Memberships you sell in the app can be paid for online here while Square takes your payments.',
+    );
+    expect(part.textContent).not.toContain('Visitors can pay online');
+  });
+});
+
+describe('sections of the business’s own (Q10)', () => {
+  const KIDS = 'aaaaaaaa-1111-4aaa-8aaa-aaaaaaaaaaaa';
+  const LADIES = 'bbbbbbbb-2222-4bbb-8bbb-bbbbbbbbbbbb';
+  const KIDS_PHOTO = 'cccccccc-3333-4ccc-8ccc-cccccccccccc';
+  const SAVED = {
+    ...PAGE,
+    shown: true,
+    sections: [
+      { id: KIDS, title: 'Kids classes', words: 'Saturdays, ages 6 to 12.' },
+      { id: LADIES, title: 'Ladies hours', words: 'Weekdays 10 till 12.' },
+    ],
+    // Ladies hours is hidden.
+    parts: ['about', KIDS, 'memberships', 'facilities', 'hours'],
+    photos: [{ id: KIDS_PHOTO, width: 800, height: 600, place: KIDS, uploadKey: 'dddddddd-4444-4ddd-8ddd-dddddddddddd' }],
+  };
+
+  // Second re-check, H: a Save refused because the sections were changed in another window. The builder shows those changes
+  // with this window's own, and Save pressed again does only what this window did.
+  const refused = () => Object.assign(new Error('409'), { response: { status: 409, data: { error: 'sections_changed', message: SECTION_WORDS.changed } } });
+  const typeKids = (words) => {
+    fireEvent.click(within(frame()).getByRole('button', { name: 'Change kids classes' }));
+    const box = screen.getByRole('group', { name: 'Change kids classes' });
+    fireEvent.change(within(box).getByLabelText('What it says about Kids classes'), { target: { value: words } });
+    return box;
+  };
+
+  it('another window added a section: Save is refused in words, the section comes in, and Save pressed again keeps it', async () => {
+    const BOXING = { id: 'eeeeeeee-5555-4eee-8eee-eeeeeeeeeeee', title: 'Boxing', words: 'Pads and bags.' };
+    const THERE = { ...SAVED, sections: [...SAVED.sections, BOXING], parts: ['about', KIDS, BOXING.id, 'memberships', 'facilities', 'hours'] };
+    api.getGymPage.mockResolvedValueOnce({ data: { page: SAVED } }).mockResolvedValue({ data: { page: THERE } });
+    api.setGymPage.mockRejectedValueOnce(refused()).mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...THERE, ...body } } }));
+    drawPage();
+    await screen.findByTestId('page-frame');
+    typeKids('Saturday mornings.');
+    press('Save changes');
+    expect((await screen.findByRole('alert')).textContent).toBe(SECTION_WORDS.changed);
+    // Boxing, added in the other window, is on the website here now; Kids classes keeps the words typed here.
+    await waitFor(() => expect(within(frame()).getByRole('heading', { level: 2, name: 'Boxing' })).toBeTruthy());
+    expect(within(frame()).getByText('Saturday mornings.')).toBeTruthy();
+    press('Save changes');
+    await screen.findByText(SAVED_ON);
+    const again = api.setGymPage.mock.calls[1][1];
+    expect(again).not.toHaveProperty('sectionsRemoved');
+    expect(again).not.toHaveProperty('sectionsAdded');
+    expect(again.sections.map((one) => [one.id, one.words])).toEqual([
+      [KIDS, 'Saturday mornings.'],
+      [LADIES, 'Weekdays 10 till 12.'],
+      [BOXING.id, 'Pads and bags.'],
+    ]);
+  });
+
+  it('the page cannot be read again after the refusal: the words say how to see the changes, never that they are shown', async () => {
+    api.getGymPage.mockResolvedValueOnce({ data: { page: SAVED } }).mockRejectedValue(new Error('offline'));
+    api.setGymPage.mockRejectedValueOnce(refused());
+    drawPage();
+    await screen.findByTestId('page-frame');
+    typeKids('Saturday mornings.');
+    press('Save changes');
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(SECTION_WORDS.changed_unread));
+    // The draft stays as typed, to be saved once the page is read again.
+    expect(within(frame()).getByText('Saturday mornings.')).toBeTruthy();
+  });
+
+  it('another window removed the section being changed: Save is refused in words, its box closes, and it is not put back', async () => {
+    const THERE = { ...SAVED, sections: [SAVED.sections[1]], parts: ['about', 'memberships', 'facilities', 'hours'], photos: [] };
+    api.getGymPage.mockResolvedValueOnce({ data: { page: SAVED } }).mockResolvedValue({ data: { page: THERE } });
+    api.setGymPage.mockRejectedValueOnce(refused()).mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...THERE, ...body } } }));
+    drawPage();
+    await screen.findByTestId('page-frame');
+    // This window changes Kids classes' words and moves it up.
+    const box = typeKids('Saturday mornings.');
+    fireEvent.click(within(box).getByRole('button', { name: 'Move up' }));
+    press('Save changes');
+    expect((await screen.findByRole('alert')).textContent).toBe(SECTION_WORDS.changed);
+    // Kids classes is gone from the website and its box closed; with nothing left of this window's own, nothing to save.
+    await waitFor(() => expect(within(frame()).queryByRole('heading', { level: 2, name: 'Kids classes' })).toBeNull());
+    // Its box closed: the panel is the whole website's again, never an empty box with no title.
+    expect(screen.queryByRole('group', { name: /^Change/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'All of your website' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add a section' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+    expect(api.setGymPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('the worst thing: a section removed goes from the website with its photo on Save, asked first; a hidden one is drawn nowhere', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: SAVED } });
+    api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...SAVED, ...body, photos: [] } } }));
+    drawPage();
+    await screen.findByTestId('page-frame');
+    // Kids classes is drawn with its words and photo, in its place; Ladies hours, hidden, nowhere on the website.
+    expect(drawnParts()).toEqual(['offer', 'top', 'about', KIDS, 'memberships', 'facilities', 'hours', 'contact']);
+    expect(within(frame()).getByRole('heading', { level: 2, name: 'Kids classes' })).toBeTruthy();
+    expect(within(frame()).getByRole('img', { name: 'Kids classes, photo 1 of 1' })).toBeTruthy();
+    expect(within(frame()).queryByText(/Ladies hours|Weekdays 10 till 12/)).toBeNull();
+    // It is listed under Hidden parts by its title.
+    expect(screen.getByRole('button', { name: 'Show Ladies hours' })).toBeTruthy();
+
+    // Pressed, Kids classes opens its own box; Remove asks first, and Keep it keeps it.
+    fireEvent.click(within(frame()).getByRole('button', { name: 'Change kids classes' }));
+    const box = screen.getByRole('group', { name: 'Change kids classes' });
+    expect(within(box).getByLabelText('Title of Kids classes').value).toBe('Kids classes');
+    expect(within(box).getByRole('button', { name: 'Move up' })).toBeTruthy();
+    // Its photos stay in it: none is made the big photo at the top (Q10).
+    expect(within(box).getByRole('button', { name: 'Remove photo 1' })).toBeTruthy();
+    expect(within(box).queryByRole('button', { name: /the big photo at the top/ })).toBeNull();
+    fireEvent.click(within(box).getByRole('button', { name: 'Remove Kids classes' }));
+    expect(screen.getByText('Remove Kids classes?')).toBeTruthy();
+    press('Keep it');
+    expect(within(frame()).getByRole('heading', { level: 2, name: 'Kids classes' })).toBeTruthy();
+    fireEvent.click(within(box).getByRole('button', { name: 'Remove Kids classes' }));
+    press('Remove section');
+    // The box closes, and the section and its photo are off the website at once; nothing is sent until Save.
+    expect(screen.queryByRole('group', { name: 'Change kids classes' })).toBeNull();
+    expect(within(frame()).queryByText(/Kids classes|Saturdays, ages 6 to 12/)).toBeNull();
+    expect(within(frame()).queryByRole('img', { name: /Kids classes/ })).toBeNull();
+    expect(api.setGymPage).not.toHaveBeenCalled();
+
+    // The server, read again after Save: the section and its photo gone.
+    api.getGymPage.mockResolvedValue({ data: { page: { ...SAVED, sections: [SAVED.sections[1]], parts: ['about', 'memberships', 'facilities', 'hours'], photos: [] } } });
+    press('Save changes');
+    await screen.findByText(SAVED_ON);
+    // Every section kept is sent and the one removed named, so it is removed with its photo; the parts no longer name it.
+    expect(api.setGymPage.mock.calls[0][1]).toMatchObject({
+      sections: [{ id: LADIES, title: 'Ladies hours', words: 'Weekdays 10 till 12.' }],
+      sectionsRemoved: [KIDS],
+      parts: ['about', 'memberships', 'facilities', 'hours'],
+    });
+    // The server removes the section's photo with it, in the same save: it is not asked to again.
+    expect(api.removeGymPagePhoto).not.toHaveBeenCalled();
+    expect(api.addGymPagePhoto).not.toHaveBeenCalled();
+    expect(api.orderGymPagePhotos).not.toHaveBeenCalled();
+    expect(screen.queryByText(/couldn.t save/)).toBeNull();
+    expect(within(frame()).queryByText(/Kids classes/)).toBeNull();
+  });
+
+  it('Add a section opens its own box; Save waits for its title, the bar naming it; shown again from Hidden parts it goes where Add section stands', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: SAVED } });
+    api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...SAVED, ...body } } }));
+    drawPage();
+    await screen.findByTestId('page-frame');
+    expect(screen.getByText('2 of 6 sections of your own')).toBeTruthy();
+    press('Add a section');
+    const box = screen.getByRole('group', { name: 'Change new section' });
+    expect(within(box).getByLabelText('Title of the new section').value).toBe('');
+    // Drawn on the website at once, above Opening hours, as Your section until it has a title.
+    expect(drawnParts().at(-3)).toMatch(UUID);
+    expect(within(frame()).getByRole('heading', { level: 2, name: 'Your section' })).toBeTruthy();
+    expect(within(box).getByText('Give this section a title, or remove it.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save changes' }).disabled).toBe(true);
+    fireEvent.click(within(box).getByRole('button', { name: 'All of your website' }));
+    expect(screen.getByText('Your website can’t be saved until a box in New section is fixed.')).toBeTruthy();
+    press('Open New section');
+    const again = screen.getByRole('group', { name: 'Change new section' });
+    fireEvent.change(within(again).getByLabelText('Title of the new section'), { target: { value: '  Personal   training ' } });
+    fireEvent.change(within(again).getByLabelText('What it says about Personal training'), { target: { value: 'One to one.\n\n\n\nBook at the desk.' } });
+    expect(within(frame()).getByRole('heading', { level: 2, name: 'Personal training' })).toBeTruthy();
+    fireEvent.click(within(again).getByRole('button', { name: 'Done' }));
+    // Ladies hours shown again: it goes where Add section stands too.
+    press('Show Ladies hours');
+    press('Save changes');
+    await screen.findByText(SAVED_ON);
+    const sent = api.setGymPage.mock.calls[0][1];
+    const added = sent.sections[2]?.id;
+    expect(added).toMatch(UUID);
+    expect(sent.sections).toEqual([...SAVED.sections, { id: added, title: 'Personal training', words: 'One to one.\n\nBook at the desk.' }]);
+    expect(sent.parts).toEqual(['about', KIDS, 'memberships', 'facilities', added, LADIES, 'hours']);
+  });
+
+  it('a seventh cannot be added; the ideas are titles for the business’s kind, one added once', async () => {
+    const six = Array.from({ length: 6 }, (_, i) => ({ id: `eeeeeeee-000${i}-4eee-8eee-eeeeeeeeeeee`, title: `Section ${i + 1}`, words: '' }));
+    api.getGymPage.mockResolvedValue({ data: { page: { ...SAVED, sections: six, parts: ['about', ...six.map((one) => one.id)], photos: [] } } });
+    drawPage();
+    await screen.findByTestId('page-frame');
+    expect(screen.getByRole('button', { name: 'Add a section' }).disabled).toBe(true);
+    expect(screen.getByText('Your website shows up to 6 sections of your own. Remove one to add another.')).toBeTruthy();
+    const ideas = screen.getByRole('group', { name: 'Section ideas' });
+    expect(within(ideas).getAllByRole('button').map((b) => b.textContent)).toEqual(['Personal training', 'Group classes', 'Kids classes', 'Women-only hours', 'Corporate memberships']);
+    for (const b of within(ideas).getAllByRole('button')) expect(b.disabled).toBe(true);
   });
 });
 
@@ -1025,7 +1352,7 @@ describe('photos, each in its own part (20c-iv-b; Q3)', () => {
         { id: A, place: 'facilities' },
       ],
     ]);
-    expect(api.addGymPagePhoto).toHaveBeenCalledWith(GYM, 'b64-front-desk.jpg', 'key-front-desk.jpg', 'facilities');
+    expect(api.addGymPagePhoto).toHaveBeenCalledWith(GYM, 'b64-front-desk.jpg', 'key-front-desk.jpg', 'facilities', null);
     expect(api.orderGymPagePhotos.mock.calls[1]).toEqual([
       GYM,
       [
@@ -1116,7 +1443,7 @@ describe('photos, each in its own part (20c-iv-b; Q3)', () => {
     save();
     await screen.findByText(SAVED_OFF);
     expect(api.addGymPagePhoto).toHaveBeenCalledTimes(1);
-    expect(api.addGymPagePhoto).toHaveBeenCalledWith(GYM, 'b64-two.jpg', 'key-two.jpg', 'facilities');
+    expect(api.addGymPagePhoto).toHaveBeenCalledWith(GYM, 'b64-two.jpg', 'key-two.jpg', 'facilities', null);
   });
 
   it('while photos are being made ready, nothing else on the website can be changed, Cancel changes included (review L7)', async () => {
@@ -1206,7 +1533,7 @@ describe('the logo (Q2), at the top of the website', () => {
     save();
     await screen.findByText(SAVED_OFF);
     expect(api.setGymPageLogo).toHaveBeenCalledTimes(1);
-    expect(api.setGymPageLogo).toHaveBeenCalledWith(GYM, 'b64-harbour.png');
+    expect(api.setGymPageLogo).toHaveBeenCalledWith(GYM, 'b64-harbour.png', null);
     expect(api.setGymPage).not.toHaveBeenCalled();
     expect(api.removeGymPageLogo).not.toHaveBeenCalled();
     expect(within(box).queryByText('Not saved')).toBeNull();
@@ -1433,5 +1760,180 @@ describe("a lead's messages from the page", () => {
     await waitFor(() => expect(api.getLead).toHaveBeenCalled());
     expect(screen.queryByTestId('page-messages')).toBeNull();
     expect(api.getLeadEnquiries).not.toHaveBeenCalled();
+  });
+});
+
+describe('the coaches and the classes (Q11)', () => {
+  const SAM_USER = '88888888-1111-4888-8888-888888888888';
+  const KIM_USER = '88888888-2222-4888-8888-888888888888';
+  const SAM_ID = '88888888-3333-4888-8888-888888888888';
+  const JO_ID = '88888888-4444-4888-8888-888888888888';
+  const SAM_PHOTO = '88888888-5555-4888-8888-888888888888';
+  const SAM = { id: SAM_ID, staffUserId: SAM_USER, name: 'Sam O.', role: 'Head coach', words: '', agreed: true, version: 2, onStaff: true };
+  const JO = { id: JO_ID, staffUserId: null, name: 'Jo', role: '', words: '', agreed: true, version: 1, onStaff: true };
+  const one = (over) => ({ day: '2027-01-11', startMinute: 1080, minutes: 45, name: 'Spin', cancelled: false, online: false, coachUserId: SAM_USER, ...over });
+  const SAVED = {
+    ...PAGE,
+    shown: true,
+    parts: ['about', 'classes', 'coaches', 'hours'],
+    coaches: [SAM, JO],
+    staff: [{ userId: KIM_USER, name: 'Kim Lee' }],
+    timetable: { today: '2027-01-11', clockFormat: '24h', cutDays: [], kinds: [], classes: [one({})] },
+    photos: [{ id: SAM_PHOTO, width: 800, height: 600, place: `coach:${SAM_ID}`, uploadKey: '88888888-6666-4888-8888-888888888888' }],
+  };
+  const refused = () => Object.assign(new Error('409'), { response: { status: 409, data: { error: 'coaches_changed', message: COACH_WORDS.changed } } });
+
+  it('the worst thing: somebody who left the staff is said so and not on the website, nor named on the timetable, though ticked', async () => {
+    const LEFT = { ...SAVED, coaches: [{ ...SAM, onStaff: false }, JO] };
+    api.getGymPage.mockResolvedValue({ data: { page: LEFT } });
+    drawPage();
+    await screen.findByTestId('page-frame');
+    expect(within(frame()).queryByText('Sam O.')).toBeNull();
+    expect(within(frame()).queryByText(/with Sam O\./)).toBeNull();
+    expect(within(frame()).getByRole('heading', { level: 3, name: 'Jo' })).toBeTruthy();
+    const box = await open('coaches');
+    expect(within(box).getByText('Not shown: no longer on your staff.')).toBeTruthy();
+    // Still named in its list as who they were, so nobody else is put in their place by a press nobody made.
+    expect(within(box).getByLabelText('Who Sam O. is').value).toBe(SAM_USER);
+    expect(within(within(box).getByLabelText('Who Sam O. is')).getByRole('option', { name: 'Sam O. (has left)' })).toBeTruthy();
+    // Picked again as somebody on the staff: the tick comes off, since the agreement was the last person's.
+    fireEvent.change(within(box).getByLabelText('Who Sam O. is'), { target: { value: KIM_USER } });
+    expect(tick('Sam O. agreed to be on our website', box).getAttribute('aria-checked')).toBe('false');
+    expect(within(frame()).queryByText('Sam O.')).toBeNull();
+  });
+
+  it('Publish of a website offline, a coach changed and a photo added: one save of the coaches, then switched on, never refused', async () => {
+    const OFF = { ...SAVED, shown: false };
+    api.getGymPage.mockResolvedValue({ data: { page: OFF } });
+    api.setGymPage.mockImplementation(coachServer(OFF));
+    api.addGymPagePhoto.mockImplementation((_gym, _b64, uploadKey, place) => Promise.resolve({ data: { photo: { id: '99999999-9999-4999-8999-999999999999', width: 800, height: 600, place, uploadKey } } }));
+    drawPage();
+    await screen.findByTestId('page-frame');
+    const box = await open('coaches');
+    fireEvent.change(within(box).getByLabelText('Role of Sam O.'), { target: { value: 'Spin coach' } });
+    fireEvent.change(screen.getByLabelText('Choose a photo of Jo'), { target: { files: [new File(['x'], 'jo.jpg', { type: 'image/jpeg' })] } });
+    await waitFor(() => expect(within(frame()).getByRole('img', { name: 'Jo' })).toBeTruthy());
+    press('Publish');
+    await screen.findByText('Published. Your website is live.');
+    expect(screen.queryByText(COACH_WORDS.changed)).toBeNull();
+    expect(api.setGymPage).toHaveBeenCalledTimes(2);
+    expect(api.setGymPage.mock.calls[0][1]).toMatchObject({ shown: false, coaches: [{ id: SAM_ID, role: 'Spin coach', version: 2 }, { id: JO_ID, version: 1 }] });
+    expect(api.setGymPage.mock.calls[1][1]).toMatchObject({ shown: true });
+    expect(api.setGymPage.mock.calls[1][1]).not.toHaveProperty('coaches');
+    expect(api.addGymPagePhoto.mock.calls.map((call) => call[3])).toEqual([`coach:${JO_ID}`]);
+  });
+
+  it('a coach removed goes, with their photo, asked first; Save sends them as removed, and never their photo on its own', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: SAVED } });
+    api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...SAVED, ...body, coaches: [JO], photos: [] } } }));
+    drawPage();
+    await screen.findByTestId('page-frame');
+    expect(within(frame()).getByRole('img', { name: 'Sam O.' })).toBeTruthy();
+    expect(within(frame()).getByText(/with Sam O\./)).toBeTruthy();
+    const box = await open('coaches');
+    fireEvent.click(within(box).getByRole('button', { name: 'Remove Sam O.' }));
+    expect(screen.getByText('Their name, words and photo come off your website and are deleted when you save.')).toBeTruthy();
+    press('Remove');
+    expect(within(frame()).queryByText('Sam O.')).toBeNull();
+    expect(within(frame()).queryByRole('img', { name: 'Sam O.' })).toBeNull();
+    // Kept unnamed on the timetable: the class is still on.
+    expect(within(frame()).getByText('Spin', { selector: 'b' })).toBeTruthy();
+    expect(within(frame()).queryByText(/with Sam O\./)).toBeNull();
+    press('Save changes');
+    await screen.findByText(SAVED_ON);
+    expect(api.setGymPage.mock.calls[0][1]).toMatchObject({ coaches: [{ id: JO_ID, name: 'Jo' }], coachesRemoved: [SAM_ID] });
+    expect(api.setGymPage.mock.calls[0][1]).not.toHaveProperty('coachesAdded');
+    expect(api.removeGymPagePhoto).not.toHaveBeenCalled();
+  });
+
+  it('another window changed the coaches: Save is refused in words, theirs come in, and Save pressed again keeps both, never a tick taken off there', async () => {
+    const KAI = { id: '88888888-7777-4888-8888-888888888888', staffUserId: null, name: 'Kai', role: '', words: '', agreed: true, version: 1, onStaff: true };
+    // There, Kai was added and Sam's tick taken off.
+    const THERE = { ...SAVED, coaches: [{ ...SAM, agreed: false, version: 3 }, JO, KAI] };
+    api.getGymPage.mockResolvedValueOnce({ data: { page: SAVED } }).mockResolvedValue({ data: { page: THERE } });
+    api.setGymPage.mockRejectedValueOnce(refused()).mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...THERE, ...body } } }));
+    drawPage();
+    await screen.findByTestId('page-frame');
+    const box = await open('coaches');
+    fireEvent.change(within(box).getByLabelText('Role of Jo'), { target: { value: 'Yoga teacher' } });
+    press('Save changes');
+    expect((await screen.findByRole('alert')).textContent).toBe(COACH_WORDS.changed);
+    await waitFor(() => expect(within(frame()).getByRole('heading', { level: 3, name: 'Kai' })).toBeTruthy());
+    expect(within(frame()).getByText('Yoga teacher')).toBeTruthy();
+    press('Save changes');
+    await screen.findByText(SAVED_ON);
+    const again = api.setGymPage.mock.calls[1][1];
+    expect(again).not.toHaveProperty('coachesRemoved');
+    expect(again).not.toHaveProperty('coachesAdded');
+    expect(again.coaches.map((c) => [c.name, c.role, c.agreed, c.version])).toEqual([
+      ['Sam O.', 'Head coach', false, 3],
+      ['Jo', 'Yoga teacher', true, 1],
+      ['Kai', '', true, 1],
+    ]);
+  });
+
+  it('the classes’ box says where the timetable comes from, with a button to Classes; no classes: a button to add one', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: SAVED } });
+    drawPage({ privileges: ['org.manage', 'schedule.manage'] });
+    await screen.findByTestId('page-frame');
+    const box = await open('classes');
+    expect(within(box).getByText('Your website shows your classes for the next 7 days, as Classes has them, and moves on by itself each day.')).toBeTruthy();
+    expect(within(box).getByRole('link', { name: 'Open Classes' }).getAttribute('href')).toBe('/console/canal-street/classes');
+    cleanup();
+    api.getGymPage.mockResolvedValue({ data: { page: { ...SAVED, timetable: { ...SAVED.timetable, classes: [] } } } });
+    drawPage({ privileges: ['org.manage', 'schedule.manage'] });
+    await screen.findByTestId('page-frame');
+    expect(within(frame()).getByText('No classes in the next 7 days. Visitors don’t see this part until there are some in Classes.')).toBeTruthy();
+    const empty = await open('classes');
+    expect(within(empty).getByRole('link', { name: 'Add a class' }).getAttribute('href')).toBe('/console/canal-street/classes?open=add');
+  });
+});
+
+describe('the website on its own address, safe (Q6)', () => {
+  it('the link is the website’s own address as the server sends it, with Copy link and where to put it so Google finds it', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, shown: true, address: 'https://kwazo.fyi/canal-street-gym', takenDownAt: null } } });
+    drawPage();
+    const link = await screen.findByLabelText('Link to your website');
+    expect(link.value).toBe('https://kwazo.fyi/canal-street-gym');
+    expect(screen.getByRole('link', { name: 'Open' }).getAttribute('href')).toBe('https://kwazo.fyi/canal-street-gym');
+    expect(screen.getByText(/On your Google Business Profile, add it as your website, so people who search for you on Google find it\./)).toBeTruthy();
+  });
+
+  it('taken down by KWAZO: Your website says so and how to ask about it, has no Open, and keeps what is saved for when it is back', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, shown: true, address: 'https://kwazo.fyi/canal-street-gym', takenDownAt: '2026-12-12T10:00:00.000Z' } } });
+    drawPage({ timezone: 'Asia/Kolkata' });
+    const note = await screen.findByTestId('website-taken-down');
+    expect(note.textContent).toContain("KWAZO took your website offline on 12 December 2026. Visitors who open its link read that the page isn't available.");
+    expect(note.textContent).toContain('To find out why, or to ask for it back, email support@getkwazo.com.');
+    expect(screen.queryByRole('link', { name: 'Open' })).toBeNull();
+    // Never called Live while visitors see nothing.
+    expect(screen.getByText('Taken down')).toBeTruthy();
+    expect(screen.queryByText('Live')).toBeNull();
+    expect(screen.getByText('Your website is offline: KWAZO took it down. What you save is kept for when it is back.')).toBeTruthy();
+  });
+
+  it('a Save while taken down says it stays offline, never that it is live', async () => {
+    const down = { ...PAGE, shown: true, address: 'https://kwazo.fyi/canal-street-gym', takenDownAt: '2026-12-12T10:00:00.000Z' };
+    api.getGymPage.mockResolvedValue({ data: { page: down } });
+    api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...down, ...body } } }));
+    drawPage();
+    const box = await open('about');
+    fireEvent.change(within(box).getByLabelText('About us'), { target: { value: 'Open early, closed late.' } });
+    press('Save changes');
+    expect(await screen.findByText('Saved. Your website stays offline until KWAZO puts it back.')).toBeTruthy();
+    expect(screen.queryByText(/Your website is live/)).toBeNull();
+  });
+
+  it('payment details in About us are said under its box, hold Save, and the bar opens About us (Kd, 2026-12-12)', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: PAGE } });
+    drawPage();
+    const box = await open('about');
+    fireEvent.change(within(box).getByLabelText('About us'), { target: { value: 'Pay your fees to ironfit@okaxis on Google Pay.' } });
+    expect(within(box).getByText('“ironfit@okaxis” looks like a UPI ID. Payment details can\'t go on your website. Members pay at your front desk or through KWAZO.')).toBeTruthy();
+    expect(screen.getByText('Your website can’t be saved until a box in About us is fixed.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save for later' }).disabled).toBe(true);
+    fireEvent.change(within(box).getByLabelText('About us'), { target: { value: 'We accept UPI, cards and cash at the front desk.' } });
+    expect(within(box).queryByText(/looks like a UPI ID/)).toBeNull();
+    expect(api.setGymPage).not.toHaveBeenCalled();
   });
 });

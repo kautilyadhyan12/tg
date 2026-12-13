@@ -7,7 +7,21 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 vi.mock('../../api/adminApi', () => ({
-  adminService: { door: vi.fn(), makePassword: vi.fn(), openDoor: vi.fn(), lock: vi.fn(), people: vi.fn(), setLimits: vi.fn(), personDays: vi.fn(), day: vi.fn() },
+  adminService: {
+    door: vi.fn(),
+    makePassword: vi.fn(),
+    openDoor: vi.fn(),
+    lock: vi.fn(),
+    people: vi.fn(),
+    setLimits: vi.fn(),
+    personDays: vi.fn(),
+    day: vi.fn(),
+    websites: vi.fn(),
+    takeDown: vi.fn(),
+    putBack: vi.fn(),
+    reports: vi.fn(),
+    reportDone: vi.fn(),
+  },
   isDoorShut: (err) => err?.response?.status === 403 && err?.response?.data?.error === 'admin_locked',
 }));
 const auth = { user: { id: 'kd', displayName: 'Kd', email: 'kd@gmail.com' }, logout: vi.fn(), sendCode: vi.fn(), verifyCode: vi.fn() };
@@ -49,6 +63,7 @@ const OPEN = { passwordSet: true, open: true, openUntil: '2026-11-08T21:40:00.00
 beforeEach(() => {
   auth.user = { id: 'kd', displayName: 'Kd', email: 'kd@gmail.com' };
   vi.mocked(adminService.door).mockResolvedValue(OPEN);
+  vi.mocked(adminService.reports).mockResolvedValue({ reports: [], more: false });
   vi.mocked(adminService.people).mockResolvedValue({ people: [asha, ben, chen], next: null });
   vi.mocked(adminService.setLimits).mockResolvedValue({ changed: 2, unchanged: 0, notFound: 0 });
 });
@@ -446,5 +461,82 @@ describe("the gym console", () => {
     expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
     expect(screen.queryByText('Admin')).toBeNull();
     expect(adminService.door).not.toHaveBeenCalled();
+  });
+});
+
+describe('Business websites (Q6; Kd, 2026-12-12)', () => {
+  const live = { gymId: 'g1', name: 'Iron House', city: 'Guwahati', address: 'https://kwazo.fyi/iron-house', status: 'live', takenDownAt: null };
+  const down = { ...live, status: 'taken_down', takenDownAt: '2026-12-12T10:00:00.000Z' };
+
+  it('finds a website by the address pasted from a complaint, asks first under it, takes it down and says its owners were emailed', async () => {
+    vi.mocked(adminService.websites).mockResolvedValue({ pages: [live], more: false });
+    vi.mocked(adminService.takeDown).mockResolvedValue({ page: down, took: true, owners: 2, emailed: 2 });
+    draw();
+    fireEvent.click(await screen.findByRole('button', { name: 'Business websites' }));
+    fireEvent.change(screen.getByLabelText('Find a business website'), { target: { value: 'https://kwazo.fyi/iron-house' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Find' }));
+    expect(await screen.findByText('Iron House')).toBeTruthy();
+    expect(adminService.websites).toHaveBeenCalledWith('https://kwazo.fyi/iron-house');
+    expect(screen.getByText('Live')).toBeTruthy();
+    // Nothing happens on the first press: a box under it names the business and what will happen.
+    fireEvent.click(screen.getByRole('button', { name: 'Take this website down' }));
+    expect(adminService.takeDown).not.toHaveBeenCalled();
+    const ask = screen.getByRole('group', { name: "Take Iron House's website offline?" });
+    expect(ask.textContent).toContain("Visitors will read that the page isn't available, and Google will drop it. Its owners are emailed. Only you can put it back.");
+    fireEvent.click(within(ask).getByRole('button', { name: 'Take this website down' }));
+    expect(await screen.findByText("Iron House's website is offline. Its owners have been emailed.")).toBeTruthy();
+    expect(adminService.takeDown).toHaveBeenCalledWith('g1');
+    expect(screen.getByText(/^Taken down · /)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Put back online' })).toBeTruthy();
+  });
+
+  it('opened, it lists the websites changed most recently, so a complaint is acted on without knowing the address', async () => {
+    vi.mocked(adminService.websites).mockResolvedValue({ pages: [live], more: true });
+    draw();
+    fireEvent.click(await screen.findByRole('button', { name: 'Business websites' }));
+    expect(await screen.findByText('Iron House')).toBeTruthy();
+    expect(adminService.websites).toHaveBeenCalledWith('');
+    expect(screen.getByText('Websites changed most recently. Type a name above to find any other.')).toBeTruthy();
+    expect(screen.queryByText(/More businesses match/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Take this website down' })).toBeTruthy();
+  });
+
+  it('an email that did not go is said, with what to do; a website already down says so; nothing found says so', async () => {
+    // The list when the tab opens, then the search.
+    vi.mocked(adminService.websites).mockResolvedValueOnce({ pages: [], more: false });
+    vi.mocked(adminService.websites).mockResolvedValueOnce({ pages: [live], more: false });
+    vi.mocked(adminService.takeDown).mockResolvedValueOnce({ page: down, took: true, owners: 2, emailed: 1 });
+    draw();
+    fireEvent.click(await screen.findByRole('button', { name: 'Business websites' }));
+    expect(await screen.findByText('No business has saved a website yet.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Find a business website'), { target: { value: 'iron' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Find' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Take this website down' }));
+    fireEvent.click(within(screen.getByRole('group', { name: "Take Iron House's website offline?" })).getByRole('button', { name: 'Take this website down' }));
+    expect(await screen.findByText("Iron House's website is offline. The email to 1 of its owners didn't go: write to them from support@getkwazo.com.")).toBeTruthy();
+
+    vi.mocked(adminService.websites).mockResolvedValueOnce({ pages: [], more: false });
+    fireEvent.change(screen.getByLabelText('Find a business website'), { target: { value: 'nobody' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Find' }));
+    expect(await screen.findByText('No business website found for “nobody”.')).toBeTruthy();
+  });
+
+  it("Reports to look at: each visitor's reason and words, its website with Take this website down, and Mark as done", async () => {
+    const report = { id: 'r1', page: live, reason: 'scam', details: 'Asks for UPI before the trial.', at: '2026-12-12T09:30:00.000Z' };
+    vi.mocked(adminService.reports).mockResolvedValue({ reports: [report], more: false });
+    vi.mocked(adminService.websites).mockResolvedValue({ pages: [], more: false });
+    vi.mocked(adminService.reportDone).mockResolvedValue(undefined);
+    draw();
+    fireEvent.click(await screen.findByRole('button', { name: 'Business websites' }));
+    expect(await screen.findByText('Reports to look at')).toBeTruthy();
+    expect(await screen.findByText("It's a scam or asks for payment details")).toBeTruthy();
+    expect(screen.getByText('“Asks for UPI before the trial.”')).toBeTruthy();
+    expect(screen.getByText('Iron House')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Take this website down' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as done' }));
+    expect(await screen.findByText('Marked as done.')).toBeTruthy();
+    expect(adminService.reportDone).toHaveBeenCalledWith('r1');
+    expect(screen.queryByText('“Asks for UPI before the trial.”')).toBeNull();
+    expect(screen.getByText('No reports to look at.')).toBeTruthy();
   });
 });

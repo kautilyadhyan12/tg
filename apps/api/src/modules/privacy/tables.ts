@@ -518,6 +518,11 @@ export const USER_LINKED_NOT_PURGED_TABLES = [
   // gym_page_photos.added_by — which member of staff put a photo on the gym's page
   // (`0050`), on gym_leads' footing: the gym's record of its own page; `ON DELETE set null`.
   "gym_page_photos",
+  // gym_page_coaches.staff_user_id — which member of staff a coach on the business's website is (`0276`, Q11), on
+  // gym_page_photos' footing: what the business wrote about its own team, with that person's agreement, for its own page.
+  // Shown only while they are on its staff and their account is active, so an erasure takes them off the website at once;
+  // the business removes the row. A user row is never deleted, so its `ON DELETE cascade` is a backstop.
+  "gym_page_coaches",
   // gym_posts.author_user_id and removed_by_user_id — which member of staff posted one of
   // the gym's Updates and who removed it (`0071`), on gym_page_photos' footing: the gym's
   // own announcement; `ON DELETE set null`, and a post whose author's account is not

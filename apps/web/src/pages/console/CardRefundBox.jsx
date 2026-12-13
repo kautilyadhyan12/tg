@@ -31,6 +31,7 @@ export default function CardRefundBox({ gymId, entryId, m, payment, fee = null, 
       currency={m.currency}
       words={(check) => cardRefundBoxWords(m, name, payment, check, live, fee)}
       reasons={refundReasonsFor(fee)}
+      method={payment.method}
       paymentsTo={paymentsTo}
       onDone={onDone}
       onNote={onNote}
@@ -46,7 +47,7 @@ export default function CardRefundBox({ gymId, entryId, m, payment, fee = null, 
  *  asks about the shelf, each `{ key, label, choices }`. `allLeft`: all that is left goes back, so no amount is asked. `onNote`: told
  *  what stopped the refund, if anything. `thing`: what staff open again to see where a refund stands. Where Square needs the card
  *  present (18d-iv-c) the box asks which Terminal, and waits there; `onStopped`: it stopped with no money sent, or staff left it waiting, so the page reads again and says so. */
-export function RefundToCardBox({ gymId, readKey, read, press, currency, words: wordsFor, reasons, shelves = [], allLeft = false, thing = 'payment', paymentsTo, onDone, onNote, onStopped, onClose, onSending }) {
+export function RefundToCardBox({ gymId, readKey, read, press, currency, words: wordsFor, reasons, method = null, shelves = [], allLeft = false, thing = 'payment', paymentsTo, onDone, onNote, onStopped, onClose, onSending }) {
   const [check, setCheck] = useState(null);
   const [draft, setDraft] = useState(null);
   const [problem, setProblem] = useState(null);
@@ -114,7 +115,7 @@ export function RefundToCardBox({ gymId, readKey, read, press, currency, words: 
   }
 
   const money = { currency };
-  const cardWords = check.card === null ? 'the card' : cardName(check.card);
+  const cardWords = method === 'cash_app' ? 'Cash App' : check.card === null ? 'the card' : cardName(check.card);
   // Every end of a wait lands here: what happened is said in this same place.
   const ended = (seen) => {
     setWaiting(null);
@@ -292,7 +293,7 @@ export function RefundToCardBox({ gymId, readKey, read, press, currency, words: 
       <div className="c-inbox-a">
         <button type="submit" className={MAIN} style={{ whiteSpace: 'normal', maxWidth: '100%', height: 'auto' }} disabled={busy}>
           {busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : <RotateCcw aria-hidden="true" className="w-4 h-4" />}
-          {cardRefundButton(money, check, draft)}
+          {cardRefundButton(money, check, draft, method)}
         </button>
         {check.onTerminal === true ? note : null}
         {back}

@@ -3,7 +3,7 @@
 // dependencies (§1.3 I1), so the same code runs on the phone, in the tests and on the
 // laptop. What it reads, one frame of every person the pose model found, is checked by
 // `movementFrameSchema` in @app/shared before it gets here.
-export type { Down, MovementFrame, SeenPerson, SeenPoint, WorldPoint } from "@app/shared";
+export type { Down, MovementFrame, SeenPerson, SeenPoint, WorldPoint } from "@app/shared/movement";
 export { BONES, LIMB_PAIRS, MAIN_JOINTS, PARENT, POINTS, POINT_NAMES, TRUNK, TRUNK_SIDES } from "./body/points.js";
 export { bodySize } from "./body/size.js";
 export {
@@ -28,6 +28,7 @@ export {
   BODY_MEASURES,
   FOOT_MEASURES,
   HEEL_MEASURES,
+  sideOf,
   type MeasureLimits,
   type MeasureName,
   type MeasuredBody,
@@ -39,6 +40,7 @@ export {
   FACING_HIDES_HEELS,
   MovementMatcher,
   checkMovement,
+  movementOnSide,
   PROMISED_JUMP,
   FOOT_ROOM,
   FOOT_ENDS_AGREE,

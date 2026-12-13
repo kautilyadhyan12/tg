@@ -3,8 +3,8 @@
 // its own way ("short" with its reason for how far, silence for what kind, nothing decided for what was not seen).
 // A table over every class of case, as CLAUDE.md §4 asks of a rule that thresholds.
 import { describe, expect, it } from "vitest";
-import { engineSetSummarySchema, movementSchema, type ExerciseCamera } from "@app/shared";
-import { KP } from "@app/shared";
+import { engineSetSummarySchema, movementSchema, type ExerciseCamera } from "@app/shared/movement";
+import { KP } from "@app/shared/movement";
 import { MATCH_LIMITS, MEASURE_LIST, MovementMatcher, SetRecord, parseMovement, type MeasureName, type MeasuredBody, type Reading, type SteadyBody, type SteadyPoint } from "../src/index.js";
 import { readExercise, readMovement } from "../scripts/movementCheck.js";
 

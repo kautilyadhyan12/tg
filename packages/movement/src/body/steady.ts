@@ -7,7 +7,7 @@
 //
 // Only a used point gets a steady value. A refused point has none, and once it is used again
 // its smoothing starts afresh from where it is, never from where it was before.
-import type { Down, WorldPoint } from "@app/shared";
+import type { Down, WorldPoint } from "@app/shared/movement";
 import { POINTS } from "./points.js";
 import type { CheckedBody, Refusal } from "./possible.js";
 

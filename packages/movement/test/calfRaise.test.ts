@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { SHOWN_MOST, SPOKEN_MOST, exerciseCameraSchema, mistakeMark, movementRuleSchema, voiceLineSchema, type ExerciseCamera } from "@app/shared";
+import { SHOWN_MOST, SPOKEN_MOST, exerciseCameraSchema, mistakeMark, movementRuleSchema, voiceLineSchema, type ExerciseCamera } from "@app/shared/movement";
 import { Coach, FACING_HIDES_HEELS, MovementMatcher, coachWords, parseMovement } from "../src/index.js";
 import { runOf } from "../scripts/measureCheck.js";
 import { FOOT_LEAST, LEAD_IN, MEASURING_FOOT, alsoOf, fit, proofVideos, readExercise, readMovement, replayTable, runMovement } from "../scripts/movementCheck.js";
@@ -195,7 +195,7 @@ describe("its words and voice", () => {
 
   it("a how-to, spoken and never shown, may run to SPOKEN_MOST characters; a sentence the screen shows stays within 80", () => {
     const longest = Math.max(...[SMITH, PLAIN, DUMBBELL].map((f) => f.cue?.words.length ?? 0));
-    expect([longest > 80, longest <= SPOKEN_MOST, SPOKEN_MOST]).toEqual([true, true, 110]);
+    expect([longest > 80, longest <= SPOKEN_MOST, SPOKEN_MOST]).toEqual([true, true, 120]);
     const withCue = (words: string) => exerciseCameraSchema.safeParse({ ...SMITH, cue: { words, source: "x" } }).success;
     expect([withCue(`${"A".repeat(SPOKEN_MOST - 1)}.`), withCue(`${"A".repeat(SPOKEN_MOST)}.`)]).toEqual([true, false]);
     const depth = CALF.rules.find((r) => r.name === "depth");

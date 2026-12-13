@@ -16,7 +16,7 @@ import {
   type PhoneRunHeader,
   type PhoneTestDelegate,
   type VideoFrames,
-} from "@app/shared";
+} from "@app/shared/movement";
 import { BodyPointsError } from "./bodyPoints.js";
 
 /** Google's three sizes of the pose model, each pinned by its own file check (fetched 2026-11-17). The heavy one is

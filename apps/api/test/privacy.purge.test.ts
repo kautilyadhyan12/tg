@@ -40,6 +40,7 @@ import {
   USER_LINKED_NOT_PURGED_TABLES,
 } from "../src/modules/privacy/tables.js";
 import { CONSENT_PROOF_RETENTION_DAYS, DPDP_RETENTION_DAYS } from "../src/retention.js";
+import { WEBSITE_REPORT_KEEP_DAYS } from "@app/shared";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -387,6 +388,25 @@ d("DPDP Day-14 purge (real Postgres)", () => {
     expect(later.consentProofExpired).toBeGreaterThanOrEqual(1);
     expect(await count(nearly.userId)).toBe(0);
     expect(await count(live.userId)).toBe(1);
+  });
+
+  it(`deletes a report made with Report this page ${String(WEBSITE_REPORT_KEEP_DAYS)} days after it was sent, looked at or not, and not a day before (fake clock)`, { timeout: 60_000 }, async () => {
+    const at = (days: number) => new Date(Date.now() - days * DAY_MS);
+    const made = await sql<{ id: string; label: string }[]>`
+      INSERT INTO website_reports (gym_id, reason, details, created_at, handled_at)
+      VALUES (${postGymId}, 'scam', 'due, open', ${at(WEBSITE_REPORT_KEEP_DAYS + 1)}, NULL),
+             (${postGymId}, 'false', 'due, done', ${at(WEBSITE_REPORT_KEEP_DAYS + 1)}, ${at(WEBSITE_REPORT_KEEP_DAYS)}),
+             (${postGymId}, 'other', 'nearly', ${at(WEBSITE_REPORT_KEEP_DAYS - 1)}, ${at(1)})
+      RETURNING id, details AS label`;
+    const left = async () =>
+      (await sql<{ details: string }[]>`SELECT details FROM website_reports WHERE id = ANY(${made.map((r) => r.id)}::uuid[]) ORDER BY details`).map((r) => r.details);
+    expect((await run({ dryRun: true })).websiteReportsExpired).toBe(0);
+    expect(await left()).toEqual(["due, done", "due, open", "nearly"]);
+    const result = await run();
+    expect(result.websiteReportsExpired).toBeGreaterThanOrEqual(2);
+    expect(await left()).toEqual(["nearly"]);
+    await run({ now: new Date(Date.now() + 2 * DAY_MS) });
+    expect(await left()).toEqual([]);
   });
 
   /** Consent rows still held for this user. */
@@ -1050,6 +1070,7 @@ describe("purge shortfall (no database)", () => {
     consentProofExpired: 2,
     waiverSignaturesExpired: 1,
     cardAgreementsExpired: 0,
+    websiteReportsExpired: 0,
     consentProofExpiryFailed: false,
     photoFilesLeft: 0,
     dryRun: false,

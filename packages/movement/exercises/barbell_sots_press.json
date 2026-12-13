@@ -1,0 +1,90 @@
+{
+  "format": 1,
+  "id": "barbell_sots_press",
+  "version": 1,
+  "movement": "sots-press",
+  "research": "Kd's research file \"Barbell Sots Press (Behind the Neck)\"; its clip is made from Barbell Sots Press Behind The Neck2.mp4, filmed from the front and a little turned (54s-ii).",
+  "cue": {
+    "words": "Sit in a deep squat, bar on your upper back. Keep your legs still and press the bar overhead.",
+    "source": "Research file, correct procedure: sit down into a full, deep squat with the bar on your upper back; keep the torso upright and the legs and hips still, no leg drive; press the bar up to lockout."
+  },
+  "mistakes": [
+    {
+      "id": "bar_drifts",
+      "name": "Bar drifting forward",
+      "source": "Research file: \"Pressing the bar forward: This pulls you off balance. Keep it over the back of the head and mid-foot.\"",
+      "camera": "not checked",
+      "why": "The bar is not a body point, and the hands' place against the shoulders and feet at each height of the press is read by no measure yet."
+    },
+    {
+      "id": "leg_drive",
+      "name": "Using leg drive",
+      "source": "Research file: \"Using the legs to help: Bouncing or driving from the bottom turns it into a push press. Stay still below the bar.\"",
+      "camera": "counting",
+      "rule": "legs still"
+    },
+    {
+      "id": "heels_lift",
+      "name": "Heels lifting",
+      "source": "Research file: \"Heels lifting: This points to limited ankle mobility and shifts the weight forward.\"",
+      "camera": "cannot see",
+      "why": "Folded deep over the feet the shins hide the heels, and the pose model guesses the foot there (54w: its length on the picture falls to half of what it was standing); the heel point alone wanders centimetres on proper squats."
+    },
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file: \"Rounded lower back or butt wink in the squat: This is a risk under load.\"",
+      "camera": "cannot see",
+      "why": "No point of the pose model lies on the spine, so the back's shape between the hips and the shoulders is not read."
+    },
+    {
+      "id": "lean_back",
+      "name": "Leaning back or over-arching",
+      "source": "Research file: \"Leaning back or arching the lower back: This is common with tight shoulders.\"",
+      "camera": "not checked",
+      "why": "The camera's lean of the trunk has no direction yet: side on, a lean forward at the top would read as a lean back (54k-ii). Checked once the camera reads which way the trunk leans (54)."
+    },
+    {
+      "id": "soft_lockout",
+      "name": "Soft lockout",
+      "source": "Research file: \"Soft elbows at lockout: The bar is unstable and stresses the shoulders.\"",
+      "camera": "not checked",
+      "why": "A soft lockout stops a few degrees short of straight, and the higher arm's elbow at the top of Kd's two Sots press people's proper reps reads 163.3 degrees at the least: a line short of straight would refuse them. The camera refuses only a press stopped about half way, the elbow under 131: \"Straighten your arms overhead.\""
+    },
+    {
+      "id": "narrow_grip",
+      "name": "Grip too narrow",
+      "source": "Research file: \"Grip too narrow: This forces the elbows forward and strains the shoulder joint.\"",
+      "camera": "not checked",
+      "why": "The hands' width is read only where the picture shows the line across the shoulders, and against the shoulders' own width, which a half-turned body shows short (54k-i: a narrow grip's width given in 0 to 15 of 150 pictures); no video shows it done wrong."
+    },
+    {
+      "id": "drops_bar",
+      "name": "Dropping the bar",
+      "source": "Research file: \"Dropping the bar onto the neck: This can injure the cervical spine. Lower it slowly onto the traps.\"",
+      "camera": "not checked",
+      "why": "A bar dropped onto the neck is a fall of the arms faster than a lowering; no source gives a speed, and Kd's two people each lower it under control, so no line is set."
+    },
+    {
+      "id": "forced_mobility",
+      "name": "Forcing the position",
+      "source": "Research file: \"Forcing the position with poor shoulder mobility: Pain at the front of the shoulder means the range is too much.\"",
+      "camera": "cannot see",
+      "why": "Pain and the shoulder's range against the person's own are not seen."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Going too heavy: The load should stay light so you can keep alignment.\"",
+      "camera": "cannot see",
+      "why": "The camera cannot see a weight, so it cannot tell when one is too heavy for the person."
+    },
+    {
+      "id": "neck_crank",
+      "name": "Looking up and cranking the neck",
+      "source": "Research file: \"Tilting the head or neck: Keep the head neutral and the chin slightly tucked.\"",
+      "camera": "cannot see",
+      "why": "No measure reads the head (52a), and the pose model's face points are few and not used."
+    }
+  ]
+}

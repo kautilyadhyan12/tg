@@ -514,7 +514,7 @@ d("a business's logo on its page (real Postgres, real disk)", () => {
       const kept = ids.find((id) => key.includes(id));
       expect(kept).toBeDefined();
       expect(await filesOf(gym.org.id)).toEqual([key.split("/")[2]]);
-      expect((await consolePage(gym, owner.cookies)).logo).toEqual({ id: kept });
+      expect((await consolePage(gym, owner.cookies)).logo).toEqual({ id: kept, small: false });
     },
     TIMEOUT_MS,
   );

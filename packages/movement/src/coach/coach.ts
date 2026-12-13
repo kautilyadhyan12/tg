@@ -31,7 +31,7 @@
 // encouragement) is left out when it
 // would come within 0.8 s of the line before, about the length of the short count lines; the app's player makes any other line wait for
 // the one speaking, so lines never talk over each other.
-import type { ExerciseCamera, Voice, VoiceWhen } from "@app/shared";
+import type { ExerciseCamera, Voice, VoiceWhen } from "@app/shared/movement";
 import { checkedOf } from "../movement/form.js";
 import type { HoldFrame } from "../movement/hold.js";
 import type { RepResult } from "../movement/matcher.js";

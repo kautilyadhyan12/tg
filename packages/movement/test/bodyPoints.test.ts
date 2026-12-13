@@ -10,7 +10,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { MovementFrame, SeenPerson } from "@app/shared";
+import type { MovementFrame, SeenPerson } from "@app/shared/movement";
 import {
   BodyPointsError,
   FORMAT,

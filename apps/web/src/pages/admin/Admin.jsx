@@ -1,12 +1,13 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { CalendarDays, Check, Lock, LogOut, Search, Users } from 'lucide-react';
+import { CalendarDays, Check, Globe, Lock, LogOut, Search, Users } from 'lucide-react';
 import { adminService, isDoorShut } from '../../api/adminApi';
 import { errorText } from '../../api/orgsApi';
 import { useAuth } from '../../context/AuthContext';
 import { consoleLook } from '../console/consoleMenu';
 import { CodeStep, PasswordStep } from './AdminDoor';
 import { ByDay, PersonDays } from './AdminDays';
+import AdminWebsites from './AdminWebsites';
 import { ADMIN_TABLE, FEATURES, allowanceWords, confirmWords, dateTimeWords, dateWords, doneWords, openUntilWords, planWords } from './adminView';
 import '../../components/console/console.css';
 
@@ -353,8 +354,12 @@ export default function Admin() {
             <CalendarDays size={16} aria-hidden="true" />
             By day
           </button>
+          <button type="button" aria-pressed={view === 'websites'} className={`c-btn c-btn-sm ${view === 'websites' ? 'c-btn-p' : 'c-btn-s'}`} onClick={() => setView('websites')}>
+            <Globe size={16} aria-hidden="true" />
+            Business websites
+          </button>
         </div>
-        {view === 'people' ? <People onShut={readAgain} /> : <ByDay onShut={readAgain} />}
+        {view === 'people' ? <People onShut={readAgain} /> : view === 'day' ? <ByDay onShut={readAgain} /> : <AdminWebsites onShut={readAgain} />}
       </>
     );
   }

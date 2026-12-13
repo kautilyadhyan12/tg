@@ -1,4 +1,5 @@
 import { checkedOf, parseExercise, parseMovementFile, type CameraCounts } from "@app/movement";
+import barbellCurlCamera from "@app/movement/exercises/barbell_curl.json";
 import barbellBackSquatCamera from "@app/movement/exercises/barbell_back_squat.json";
 import barbellForwardLungeCamera from "@app/movement/exercises/barbell_forward_lunge.json";
 import barbellHipThrustCamera from "@app/movement/exercises/barbell_hip_thrust.json";
@@ -6,32 +7,55 @@ import barbellFrontSquatCamera from "@app/movement/exercises/barbell_front_squat
 import barbellGoodMorningCamera from "@app/movement/exercises/barbell_good_morning.json";
 import barbellOverheadPressCamera from "@app/movement/exercises/barbell_overhead_press.json";
 import barbellOverheadSquatCamera from "@app/movement/exercises/barbell_overhead_squat.json";
+import barbellPushJerkCamera from "@app/movement/exercises/barbell_push_jerk.json";
+import barbellPushPressCamera from "@app/movement/exercises/barbell_push_press.json";
 import barbellRackPullCamera from "@app/movement/exercises/barbell_rack_pull.json";
 import barbellRomanianDeadliftCamera from "@app/movement/exercises/barbell_romanian_deadlift.json";
+import barbellSotsPressCamera from "@app/movement/exercises/barbell_sots_press.json";
+import barbellSplitJerkCamera from "@app/movement/exercises/barbell_split_jerk.json";
+import barbellThrusterCamera from "@app/movement/exercises/barbell_thruster.json";
 import zercherSquatCamera from "@app/movement/exercises/barbell_zercher_squat.json";
+import cablePreacherCurlCamera from "@app/movement/exercises/cable_preacher_curl.json";
 import calfRaiseCamera from "@app/movement/exercises/calf_raise.json";
+import closeGripKettlebellFloorPressCamera from "@app/movement/exercises/close_grip_kettlebell_floor_press.json";
 import conventionalDeadliftCamera from "@app/movement/exercises/conventional_barbell_deadlift.json";
+import declineBarbellBenchPressCamera from "@app/movement/exercises/decline_barbell_bench_press.json";
+import declineDumbbellBenchPressCamera from "@app/movement/exercises/decline_dumbbell_bench_press.json";
 import declineSitUpCamera from "@app/movement/exercises/decline_sit_up.json";
+import dumbbellHammerPreacherCurlCamera from "@app/movement/exercises/dumbbell_hammer_preacher_curl.json";
 import dumbbellHipThrustCamera from "@app/movement/exercises/dumbbell_hip_thrust.json";
+import dumbbellOverheadTricepsCamera from "@app/movement/exercises/dumbbell_overhead_triceps_extension.json";
+import dumbbellPreacherCurlCamera from "@app/movement/exercises/dumbbell_preacher_curl.json";
 import dumbbellReverseLungeCamera from "@app/movement/exercises/dumbbell_reverse_lunge.json";
 import dumbbellRomanianDeadliftCamera from "@app/movement/exercises/dumbbell_romanian_deadlift.json";
 import dumbbellShoulderPressCamera from "@app/movement/exercises/dumbbell_shoulder_press.json";
 import dumbbellStepUpCamera from "@app/movement/exercises/dumbbell_step_up.json";
+import ezBarPreacherCurlCamera from "@app/movement/exercises/ez_bar_preacher_curl.json";
+import flatBenchPressCloseGripCamera from "@app/movement/exercises/flat_bench_press_close_grip.json";
+import flatBenchPressMediumGripCamera from "@app/movement/exercises/flat_bench_press_medium_grip.json";
+import flatBenchPressWideGripCamera from "@app/movement/exercises/flat_bench_press_wide_grip.json";
 import hipExtensionCamera from "@app/movement/exercises/hip_extension_45_degree.json";
+import inclineBarbellBenchPressCamera from "@app/movement/exercises/incline_barbell_bench_press.json";
+import inclineDumbbellCurlCamera from "@app/movement/exercises/incline_dumbbell_curl.json";
+import inclineDumbbellTricepsCamera from "@app/movement/exercises/incline_dumbbell_triceps_extension.json";
 import kettlebellDeadliftCamera from "@app/movement/exercises/kettlebell_deadlift.json";
 import kettlebellForwardLungeCamera from "@app/movement/exercises/kettlebell_forward_lunge.json";
 import kettlebellFrontSquatCamera from "@app/movement/exercises/kettlebell_front_squat.json";
 import kettlebellGobletCamera from "@app/movement/exercises/kettlebell_goblet_squat.json";
 import kettlebellOverheadPressCamera from "@app/movement/exercises/kettlebell_overhead_press.json";
+import kettlebellPushPressCamera from "@app/movement/exercises/kettlebell_push_press.json";
+import kettlebellThrusterCamera from "@app/movement/exercises/kettlebell_thruster.json";
 import prisonerSquatCamera from "@app/movement/exercises/prisoner_squat.json";
 import pvcFrontSquatCamera from "@app/movement/exercises/pvc_front_squat.json";
 import pvcOverheadSquatCamera from "@app/movement/exercises/pvc_overhead_squat.json";
 import pvcSnatchGripDeadliftCamera from "@app/movement/exercises/pvc_snatch_grip_deadlift.json";
+import seatedDumbbellCurlCamera from "@app/movement/exercises/seated_dumbbell_curl.json";
 import smithHipThrustCamera from "@app/movement/exercises/smith_machine_hip_thrust.json";
 import smithSplitSquatCamera from "@app/movement/exercises/smith_machine_split_squat.json";
 import smithSquatCamera from "@app/movement/exercises/smith_machine_squat.json";
 import smithCalfRaiseCamera from "@app/movement/exercises/smith_machine_standing_calf_raise.json";
 import squatCamera from "@app/movement/exercises/squat.json";
+import standingEzBarCurlCamera from "@app/movement/exercises/standing_ez_bar_curl.json";
 import squatJackCamera from "@app/movement/exercises/squat_jack.json";
 import squatJumpCamera from "@app/movement/exercises/squat_jump.json";
 import dumbbellCalfRaiseCamera from "@app/movement/exercises/standing_dumbbell_calf_raise.json";
@@ -42,7 +66,9 @@ import plateFrontRaiseCamera from "@app/movement/exercises/weight_plate_front_ra
 import plateGobletCamera from "@app/movement/exercises/weight_plate_goblet_squat.json";
 import plateOverheadPressCamera from "@app/movement/exercises/weight_plate_overhead_press.json";
 import plateSitUpCamera from "@app/movement/exercises/weight_plate_sit_up.json";
+import benchPress from "@app/movement/movements/bench-press.json";
 import calfRaise from "@app/movement/movements/calf-raise.json";
+import curl from "@app/movement/movements/curl.json";
 import deadlift from "@app/movement/movements/deadlift.json";
 import frontRaise from "@app/movement/movements/front-raise.json";
 import goodMorning from "@app/movement/movements/good-morning.json";
@@ -51,9 +77,13 @@ import hipThrust from "@app/movement/movements/hip-thrust.json";
 import lSit from "@app/movement/movements/l-sit.json";
 import lunge from "@app/movement/movements/lunge.json";
 import overheadPress from "@app/movement/movements/overhead-press.json";
+import pushPress from "@app/movement/movements/push-press.json";
+import sotsPress from "@app/movement/movements/sots-press.json";
 import sitUp from "@app/movement/movements/sit-up.json";
 import squatJack from "@app/movement/movements/squat-jack.json";
 import squatJump from "@app/movement/movements/squat-jump.json";
+import thruster from "@app/movement/movements/thruster.json";
+import tricepsExtension from "@app/movement/movements/triceps-extension.json";
 import stepUp from "@app/movement/movements/step-up.json";
 import squat from "@app/movement/movements/squat.json";
 import type { ExerciseCamera } from "@app/shared";
@@ -166,6 +196,49 @@ const dumbbellRomanianDeadliftWithCamera = withCamera(deadlift, dumbbellRomanian
 // checks no mistake yet, so the camera counts it only; the hip extension checks one, leaning back at the top.
 const goodMorningWithCamera = withCamera(goodMorning, barbellGoodMorningCamera);
 const hipExtensionWithCamera = withCamera(hipExtension, hipExtensionCamera);
+// The push press and the jerks (54s-i), a movement of their own: from the rack, the knees dip and drive and the arms finish
+// straight overhead, read on the arm raised higher, so a one-arm kettlebell push press counts as a barbell one does. None
+// checks a mistake yet, so the camera counts them only.
+const barbellPushPressWithCamera = withCamera(pushPress, barbellPushPressCamera);
+const kettlebellPushPressWithCamera = withCamera(pushPress, kettlebellPushPressCamera);
+const barbellPushJerkWithCamera = withCamera(pushPress, barbellPushJerkCamera);
+const barbellSplitJerkWithCamera = withCamera(pushPress, barbellSplitJerkCamera);
+// The squat into a press (54s-ii), two movements of their own: the thruster, a front squat whose drive carries the weight
+// straight overhead, counted from the hips as the squat is and judged about a second after the squat stands, once the press
+// has locked out; and the Sots press, a press made sitting still at the bottom of a deep squat.
+const barbellThrusterWithCamera = withCamera(thruster, barbellThrusterCamera);
+const kettlebellThrusterWithCamera = withCamera(thruster, kettlebellThrusterCamera);
+const barbellSotsPressWithCamera = withCamera(sotsPress, barbellSotsPressCamera);
+
+// The curls (54m-i), a movement of their own read on each arm by itself: from the arm extended, the forearm rises as the elbow
+// bends, the upper arm staying where it is, and back down; standing, seated, on an incline bench or at a preacher bench, both
+// arms or one. The Barbell Curl is the Library's own exercise of the same id.
+const barbellCurlWithCamera = withCamera(curl, barbellCurlCamera);
+const standingEzBarCurlWithCamera = withCamera(curl, standingEzBarCurlCamera);
+const seatedDumbbellCurlWithCamera = withCamera(curl, seatedDumbbellCurlCamera);
+const inclineDumbbellCurlWithCamera = withCamera(curl, inclineDumbbellCurlCamera);
+const ezBarPreacherCurlWithCamera = withCamera(curl, ezBarPreacherCurlCamera);
+const dumbbellPreacherCurlWithCamera = withCamera(curl, dumbbellPreacherCurlCamera);
+const dumbbellHammerPreacherCurlWithCamera = withCamera(curl, dumbbellHammerPreacherCurlCamera);
+const cablePreacherCurlWithCamera = withCamera(curl, cablePreacherCurlCamera);
+
+// The triceps extensions (54m-ii), a movement of their own read on each arm by itself: from the arm extended, the upper arm
+// raised, the forearm lowers behind the head or towards the forehead as the elbow bends, the upper arm staying raised, and
+// back up; overhead (seated or standing) or on an incline bench. None checks a mistake yet, so the camera counts them. The lying
+// EZ-bar extension is counted by hand for now (Kd, 2026-12-12): the pose model loses the man of its clip's source at each bottom.
+const dumbbellOverheadTricepsWithCamera = withCamera(tricepsExtension, dumbbellOverheadTricepsCamera);
+const inclineDumbbellTricepsWithCamera = withCamera(tricepsExtension, inclineDumbbellTricepsCamera);
+
+// The bench presses (54n-i), a movement of their own: lying back on a flat, incline or decline bench or on the floor, the upper
+// arms lower from pointing up as the elbows bend, the forearms upright under the weight, and press back up. The flat bench press
+// in three grips, each its own exercise with its own clip. None checks a mistake yet, so the camera counts them.
+const flatBenchPressCloseGripWithCamera = withCamera(benchPress, flatBenchPressCloseGripCamera);
+const flatBenchPressMediumGripWithCamera = withCamera(benchPress, flatBenchPressMediumGripCamera);
+const flatBenchPressWideGripWithCamera = withCamera(benchPress, flatBenchPressWideGripCamera);
+const inclineBarbellBenchPressWithCamera = withCamera(benchPress, inclineBarbellBenchPressCamera);
+const declineBarbellBenchPressWithCamera = withCamera(benchPress, declineBarbellBenchPressCamera);
+const declineDumbbellBenchPressWithCamera = withCamera(benchPress, declineDumbbellBenchPressCamera);
+const closeGripKettlebellFloorPressWithCamera = withCamera(benchPress, closeGripKettlebellFloorPressCamera);
 
 export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "squat", name: "Squat", ...squatWithCamera, libraryId: "squat", picture: "squat", measuredIn: "reps", target: 10 },
@@ -215,6 +288,30 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "dumbbell-romanian-deadlift", name: "Dumbbell Romanian Deadlift", ...dumbbellRomanianDeadliftWithCamera, libraryId: "dumbbell_romanian_deadlift", picture: null, measuredIn: "reps", target: 10 },
   { key: "good-morning", name: "Barbell Good Morning", ...goodMorningWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "hip-extension", name: "45-Degree Hip Extension", ...hipExtensionWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "barbell-curl", name: "Barbell Curl", ...barbellCurlWithCamera, libraryId: "barbell_curl", picture: null, measuredIn: "reps", target: 10 },
+  { key: "standing-ez-bar-curl", name: "Standing EZ-Bar Curl", ...standingEzBarCurlWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "seated-dumbbell-curl", name: "Seated Dumbbell Curl", ...seatedDumbbellCurlWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "incline-dumbbell-curl", name: "Incline Dumbbell Curl", ...inclineDumbbellCurlWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "ez-bar-preacher-curl", name: "EZ-Bar Preacher Curl", ...ezBarPreacherCurlWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "dumbbell-preacher-curl", name: "Dumbbell Preacher Curl", ...dumbbellPreacherCurlWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "hammer-preacher-curl", name: "Dumbbell Hammer Preacher Curl", ...dumbbellHammerPreacherCurlWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "cable-preacher-curl", name: "Cable Preacher Curl", ...cablePreacherCurlWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "overhead-triceps-extension", name: "Dumbbell Overhead Triceps Extension", ...dumbbellOverheadTricepsWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "incline-triceps-extension", name: "Incline Dumbbell Triceps Extension", ...inclineDumbbellTricepsWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "flat-bench-press-close-grip", name: "Flat Bench Press, Close Grip", ...flatBenchPressCloseGripWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "flat-bench-press-medium-grip", name: "Flat Bench Press, Medium Grip", ...flatBenchPressMediumGripWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "flat-bench-press-wide-grip", name: "Flat Bench Press, Wide Grip", ...flatBenchPressWideGripWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "incline-barbell-bench-press", name: "Incline Barbell Bench Press", ...inclineBarbellBenchPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "decline-barbell-bench-press", name: "Decline Barbell Bench Press", ...declineBarbellBenchPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "decline-dumbbell-bench-press", name: "Decline Dumbbell Bench Press", ...declineDumbbellBenchPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "kettlebell-floor-press", name: "Close-Grip Kettlebell Floor Press", ...closeGripKettlebellFloorPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "barbell-push-press", name: "Barbell Push Press", ...barbellPushPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "kettlebell-push-press", name: "Kettlebell Push Press", ...kettlebellPushPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "barbell-push-jerk", name: "Barbell Push Jerk", ...barbellPushJerkWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "barbell-split-jerk", name: "Barbell Split Jerk", ...barbellSplitJerkWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "barbell-thruster", name: "Barbell Thruster", ...barbellThrusterWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "kettlebell-thruster", name: "Kettlebell Thruster", ...kettlebellThrusterWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "barbell-sots-press", name: "Barbell Sots Press", ...barbellSotsPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "l-sit", name: "L-sit", counts: counted(lSit), camera: null, libraryId: null, picture: null, measuredIn: "time", target: 20 },
 ];
 

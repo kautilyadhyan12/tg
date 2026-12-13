@@ -138,7 +138,7 @@ export async function liveInvite(sql: SqlOrTx, code: string): Promise<InviteRow 
     }[]
   >`
     SELECT g.id AS gym_id, l.user_id, g.name, g.slug, g.city, g.org_type, g.country, g.timezone,
-           COALESCE((SELECT p.shown FROM gym_pages p WHERE p.gym_id = g.id), false) AS page_shown,
+           COALESCE((SELECT p.shown AND p.taken_down_at IS NULL FROM gym_pages p WHERE p.gym_id = g.id), false) AS page_shown,
            (SELECT u.display_name FROM users u WHERE u.id = l.user_id AND u.status = 'active') AS referrer_name
     FROM gym_referral_links l
     JOIN gyms g ON g.id = l.gym_id AND g.status = 'active'
