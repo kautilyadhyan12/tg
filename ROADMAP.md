@@ -957,7 +957,9 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 41c. [x] **The run's voice, motion and steps on iPhone** — merged 2026-12-11 (PR #789).
     - 41d. [x] **A run goes on with the screen locked on iPhone** — merged 2026-12-13 (PR #795).
     - 41e. [x] **The heart strap on iPhone** — merged 2026-12-13 (PR #816).
-    - 41f. [ ] **Apple Health** (`health-connect`'s twin): what item 40 brings from a watch by then, read from Apple Health; the privacy policy names it. Risky.
+    - 41f. **Apple Health** (`health-connect`'s twin): what item 40 brings from a watch by then, read from Apple Health; the privacy policy names it. In two (41f-i's plan, 2026-12-13):
+      - 41f-i. [ ] **Runs and gym workouts from Apple Health**: Set up, the run with its map, heart rate, distance and calories, gym workouts, Disconnect. Risky.
+      - 41f-ii. [ ] **Steps and weight from Apple Health**: the Steps box and Body's weighings on an iPhone. Risky.
     - 41g. [ ] **The camera on iPhone** (`pose-camera`): the same model file, the selfie camera, the same body points handed to the same counting. Ordinary. Exercise folder 1 owns the Android piece: which folder builds 41g and 41h is Kd's word when they are reached.
     - 41h. [ ] **The iPhone's reading matches Android's**: Kd's exercise videos, uploaded to a place of their own that the check reads (Kd, 2026-12-05), are read in the simulator, and the body points and counts must agree with Android's kept readings within a stated limit: the proof for every exercise, each being data. Ordinary.
     - 41i. [x] **KWAZO on TestFlight, set up** — merged 2026-12-11 (PR #788).

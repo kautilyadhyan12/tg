@@ -542,7 +542,12 @@ and the borrowed iPhone proves the rest. Since 41d an outdoor run goes on with a
 the top); an indoor run asks for no location, so a locked iPhone stops the app (or closes it), and at unlock the steps of
 that time are asked of the iPhone's own count every five seconds, nothing decided until they are in, and the lines due
 meanwhile are let go: the result is right at unlock, the voice quiet while locked (Kd, 2026-12-11,
-`rulings/2026-12-11-41d.md`). Google's closed test (12 testers, 14 days)
+`rulings/2026-12-11-41d.md`). Since 41f-i the runs and gym workouts a watch's app saves in Apple Health come in on an
+iPhone as Android's come from Google Health Connect (`modules/apple-health`, HealthKit, read only): each of Apple's
+workout kinds is a run, a gym workout or passed over (`packages/shared/src/appleHealth.ts`, every kind checked against
+Apple's SDK on GitHub's Mac); Apple never says what KWAZO may read and an app cannot take Apple's permission back, so only
+the person's own Set up lets anything be read, and Disconnect says where to turn KWAZO off in Apple Health. Steps and
+weight from Apple Health are 41f-ii. Google's closed test (12 testers, 14 days)
 starts when the app is completely built. From 2026-10-12 a member feature is built for
 the phone only.
 

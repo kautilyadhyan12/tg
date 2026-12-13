@@ -415,6 +415,34 @@ describe("the privacy policy against the code", () => {
     expect(JSON.stringify(washingtonHealthDataPolicy())).toContain("the weighings brought in from it");
   });
 
+  // 41f-i: what the iPhone asks Apple Health for, read from its own code, is named in the policy, with what an iPhone does
+  // otherwise: Apple never says what was allowed, and Disconnect cannot take Apple's permission back.
+  it("every kind of information the iPhone asks Apple Health for is named in the policy, and what it never reads or writes", () => {
+    const swift = readFileSync(new URL("../../mobile/modules/apple-health/ios/AppleHealthModule.swift", import.meta.url), "utf8");
+    const all = swift.split("static let all: Set<HKObjectType> = [")[1]?.split("]")[0] ?? "";
+    const asked = all.split(",").map((entry) => entry.trim()).filter((entry) => entry !== "");
+    const SAID_AS: Record<string, string> = {
+      "HKObjectType.workoutType()": "the runs and gym workouts that other apps, such as your watch's app, have saved there in the last 30 days",
+      "HKSeriesType.workoutRoute()": "route",
+      "HKQuantityType(.heartRate)": "heart rate",
+      "HKQuantityType(.distanceWalkingRunning)": "distance",
+      "HKQuantityType(.activeEnergyBurned)": "active calories",
+    };
+    const policy = JSON.stringify(privacyPolicy());
+    expect(asked).toEqual(Object.keys(SAID_AS));
+    const apple = policy.slice(policy.indexOf("If you set up Apple Health on an iPhone"));
+    expect(asked.filter((kind) => !apple.includes(SAID_AS[kind] ?? `(no words for ${kind})`))).toEqual([]);
+    expect(swift).not.toMatch(/stepCount|bodyMass|sleepAnalysis|heartRateVariability/);
+    expect(policy).toContain("Apple does not tell apps which kinds you allowed");
+    expect(policy).toContain("KWAZO does not read your steps, your weight, sleep, or any other kind of information from Apple Health, and writes nothing to it.");
+    expect(policy).toContain("never with the name you gave your device or its identifier");
+    expect(policy).toContain("it is not used for advertising or marketing, it is not stored in iCloud");
+    expect(policy).toContain("an iPhone app cannot take back the permission you gave it, so to also remove KWAZO's access, turn it off in Apple Health");
+    expect(policy).toContain("setting up Google Health Connect or Apple Health");
+    expect(JSON.stringify(washingtonHealthDataPolicy())).toContain("Runs and gym workouts brought in from Apple Health");
+    expect(JSON.stringify(washingtonHealthDataPolicy())).toContain("Apple Health: if you set it up on an iPhone");
+  });
+
   it("a card the phone hands Instagram, with KWAZO's identifier at Meta, is named in both policies (39d, round one H1)", () => {
     const manifest = readFileSync(new URL("../../mobile/modules/instagram-story/android/src/main/AndroidManifest.xml", import.meta.url), "utf8");
     const story = readFileSync(new URL("../../mobile/modules/instagram-story/android/src/main/java/expo/modules/instagramstory/InstagramStoryModule.kt", import.meta.url), "utf8");

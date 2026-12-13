@@ -195,6 +195,9 @@ function walk() {
       if (server("answers") !== null && server("finish") !== null) say("Setup was finished through the server.");
     }
     if (server("gym") === null) failed = true;
+    // Apple Health (41f-i): the walk's own helper saves a watch's workouts into this pretend iPhone's Apple Health, for
+    // the screens' part 33 to bring in. Never KWAZO; built here, on the Mac, for the pretend iPhone alone.
+    if (!healthSeed(device, unkept, say) || !part("health-seed.yaml", true)) failed = true;
     if (!part("screens", true)) failed = true;
   }
   rmSync(unkept, { recursive: true, force: true });
@@ -227,6 +230,15 @@ function walk() {
   }
   writeFileSync(join(pics, "walk.txt"), `${said.join("\n")}\n`);
   return failed ? 1 : 0;
+}
+
+/** The walk's Apple Health helper (walk/health-seed), built and put on the pretend iPhone; false, said, where it was not. */
+function healthSeed(device, folder, say) {
+  const app = join(folder, "HealthSeed.app");
+  const built = spawnSync("bash", [join(here, "health-seed", "build.sh"), app], { encoding: "utf8" });
+  const installed = built.status === 0 && spawnSync("xcrun", ["simctl", "install", device, app], { encoding: "utf8" }).status === 0;
+  if (!installed) say(`NOT DONE  the Apple Health helper: ${(built.stderr ?? "").split("\n").filter((l) => l.includes("error")).slice(0, 3).join(" | ") || "not installed"}`);
+  return installed;
 }
 
 /** The last look before the kept folder is published, in every run, a line's and a failed walk's too, and after the

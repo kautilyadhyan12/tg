@@ -1,0 +1,57 @@
+# Runs from a watch on an iPhone (ROADMAP Stage 5 41f-i): Apple Health holds a watch's run, a gym workout and a walk, saved
+# by the walk's helper (walk.mjs, health-seed.yaml). Set up opens Apple's box, answered as a person would, every switch on;
+# the run comes in, shown as the last run on the Running page, and the gym workout in Today's Recent Activity. The walk is
+# passed over. Left by its Close.
+appId: ${APP_ID}
+---
+- runFlow: ../start.yaml
+- tapOn:
+    id: "tab-Workout"
+- waitForAnimationToEnd
+# The Workout tab keeps Running, and where it was scrolled to, from the part before (32-running): its button may be off the
+# page, and is pressed only where it shows.
+- tapOn:
+    text: "Running"
+    optional: true
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Set up runs from a watch"
+    direction: DOWN
+- tapOn: "Set up runs from a watch"
+- extendedWaitUntil:
+    visible: "Add the runs and workouts from your watch.*"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 33-apple-health-set-up
+- tapOn: "Set up"
+- extendedWaitUntil:
+    visible: "Turn On All"
+    timeout: 30000
+- takeScreenshot: 33-apple-health-apples-box
+- tapOn: "Turn On All"
+- tapOn: "Allow"
+- extendedWaitUntil:
+    visible: "Connected\\. 1 run added\\."
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 33-apple-health-connected
+- tapOn: "Close"
+- waitForAnimationToEnd
+# The page under the box read again: the run is in Your runs, above the box, from the helper (an Apple Watch's would say
+# Apple Watch). Its row is read as one line ("Morning Run, Sat 12 Dec · 6:22 am · Health Seed, 3.07 miles, ...").
+- scrollUntilVisible:
+    element:
+      text: "Morning Run, .*Health Seed.*"
+    direction: UP
+- takeScreenshot: 33-apple-health-last-run
+- tapOn:
+    id: "tab-Dashboard"
+- waitForAnimationToEnd
+# Its row, read as one line too: "Strength training, 270 kcal, Sun 13 Dec · 45 min · From Health Seed".
+- scrollUntilVisible:
+    element:
+      text: "Strength training, .*From Health Seed"
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: 33-apple-health-today

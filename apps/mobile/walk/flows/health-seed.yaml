@@ -1,0 +1,30 @@
+# The walk's helper for Apple Health (ROADMAP Stage 5 41f-i, walk/health-seed): it saves a watch's run, a gym workout and a
+# walk into this pretend iPhone's Apple Health, as a watch's app would, once Apple's box is answered as a person would,
+# every switch on. Never KWAZO: the app under test reads them in its own part (screens/33-apple-health.yaml).
+appId: com.kwazo.walk.healthseed
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Turn On All|Saved 3|Not saved.*"
+    timeout: 60000
+# Apple's box can give up before it shows on a pretend iPhone just set up ("Authorization session timed out", seen once on
+# the line, 2026-12-13): opened once more, it shows.
+- runFlow:
+    when:
+      visible: "Not saved.*"
+    commands:
+      - launchApp:
+          stopApp: true
+      - extendedWaitUntil:
+          visible: "Turn On All|Saved 3"
+          timeout: 60000
+- runFlow:
+    when:
+      visible: "Turn On All"
+    commands:
+      - tapOn: "Turn On All"
+      - tapOn: "Allow"
+- extendedWaitUntil:
+    visible: "Saved 3"
+    timeout: 60000
+- stopApp
