@@ -5,20 +5,27 @@ import UIKit
 
 // Runs and gym workouts from Apple Health on an iPhone (ROADMAP Stage 5 41f-i), Health Connect's twin (Android's is in
 // modules/health-connect): a watch's own app (Apple's Workout app, Garmin Connect, Strava, ...) saves the workout in Apple
-// Health, and this reads it so the app can bring it into Your runs, Today and Progress.
+// Health, and this reads it so the app can bring it into Your runs, Today and Progress. Steps and weight (41f-ii): each
+// day's steps as Apple Health adds them up, and the weighings a smart scale's app saved there.
 //
 // It only reads and hands over, as Android's does: which workouts are runs and gym workouts, the app's name and the pauses
 // are decided by the app's own code (packages/shared/src/appleHealth.ts, src/watch/appleHealthNative.ts), where they are
 // tested. Nothing here writes to Apple Health, and nothing reads with the app closed.
 //
-// Apple never tells an app what the person allowed it to read: a kind left off reads as no workouts at all. `asked` says
-// only whether Apple's box has been answered; whether KWAZO reads at all is each person's own Set up, kept by the app
-// (src/watch/healthLink.ts), since an app cannot take Apple's permission back.
+// Apple never tells an app what the person allowed it to read: a kind left off reads as no workouts, no steps and no
+// weighings at all. `asked` says only whether Apple's box has been answered, for workouts, steps or weight; whether KWAZO
+// reads at all is each person's own Set up, kept by the app (src/watch/healthLink.ts), since an app cannot take Apple's
+// permission back.
 //
 // `workouts` lists the workouts begun in a stretch of time, light, each with whether a route from the same app lies inside
 // it; `workout` reads one whole: its route (the workout's own), its events, and the heart rate, distance and active
 // calories ITS OWN app saved over its time (another app's numbers for the same minutes are never mixed in), with the totals
 // Apple keeps for it.
+//
+// `stepDays` asks Apple Health for each day's TOTAL (its statistics, which count a step once where the iPhone and a watch
+// both saw it, in the order the person gave the sources there); the step records are never read and added up here. Days
+// are the iPhone's own (AppleHealthReads.stepCalendar). `weighIns` reads every weighing in the time asked, from every app
+// but this one, in kilograms whatever unit its app saved it in.
 
 public class AppleHealthModule: Module {
   private let store = HKHealthStore()
@@ -36,25 +43,30 @@ public class AppleHealthModule: Module {
       Bundle.main.bundleIdentifier ?? ""
     }
 
-    /// Whether Apple's box has been answered for everything KWAZO reads (never what was allowed: Apple never says).
-    AsyncFunction("asked") { (promise: Promise) in
-      guard HKHealthStore.isHealthDataAvailable() else {
+    /// Whether Apple's box has been answered for `what` ("all", "workouts", "steps" or "weight"; never what was allowed:
+    /// Apple never says). Apple failing to answer is a fault, never "not asked": a person's own yes is never undone by it.
+    AsyncFunction("asked") { (what: String, promise: Promise) in
+      guard HKHealthStore.isHealthDataAvailable(), let kinds = AppleHealthReads.kinds(what) else {
         promise.resolve(false)
         return
       }
-      self.store.getRequestStatusForAuthorization(toShare: [], read: AppleHealthReads.all) { status, error in
-        promise.resolve(error == nil && status == .unnecessary)
+      self.store.getRequestStatusForAuthorization(toShare: [], read: kinds) { status, error in
+        if error != nil {
+          promise.reject("ERR_APPLE_HEALTH", "Apple Health could not say now")
+          return
+        }
+        promise.resolve(status == .unnecessary)
       }
     }
 
-    /// Apple's own box, a switch for each kind KWAZO reads; shown only for kinds it has not asked about before. Answered
-    /// when it closes, with whether it was shown and answered (never what was allowed).
-    AsyncFunction("ask") { (promise: Promise) in
-      guard HKHealthStore.isHealthDataAvailable() else {
+    /// Apple's own box, a switch for each kind of `what`; shown only for kinds it has not asked about before. Answered when
+    /// it closes, with whether it was shown and answered (never what was allowed).
+    AsyncFunction("ask") { (what: String, promise: Promise) in
+      guard HKHealthStore.isHealthDataAvailable(), let kinds = AppleHealthReads.kinds(what) else {
         promise.resolve(false)
         return
       }
-      self.store.requestAuthorization(toShare: [], read: AppleHealthReads.all) { done, _ in
+      self.store.requestAuthorization(toShare: [], read: kinds) { done, _ in
         promise.resolve(done)
       }
     }
@@ -67,6 +79,16 @@ public class AppleHealthModule: Module {
     /// One workout whole, as `phoneAppleWholeSchema`; null where it is gone.
     AsyncFunction("workout") { (id: String, promise: Promise) in
       self.workout(id: id, promise: promise)
+    }
+
+    /// The last `days` days' step totals, today last, as `[day, steps]`; a day no app saved steps in is left out.
+    AsyncFunction("stepDays") { (days: Int, promise: Promise) in
+      self.stepDays(days, promise: promise)
+    }
+
+    /// The weighings saved between two times (epoch ms), oldest first, as `phoneAppleWeighInsSchema`.
+    AsyncFunction("weighIns") { (fromMs: Double, toMs: Double, promise: Promise) in
+      self.weighIns(fromMs: fromMs, toMs: toMs, promise: promise)
     }
 
     /// Apple's Health app, where the person sees and changes what KWAZO may read.
@@ -102,6 +124,48 @@ public class AppleHealthModule: Module {
         promise.resolve(found.map { w in AppleHealthReads.header(w, hasRoute: all.contains { AppleHealthReads.inside($0, w) }) })
       }
       self.store.execute(routes)
+    }
+    store.execute(query)
+  }
+
+  private func stepDays(_ days: Int, promise: Promise) {
+    let calendar = AppleHealthReads.stepCalendar()
+    guard HKHealthStore.isHealthDataAvailable(), let window = AppleHealthReads.stepWindow(days, now: Date(), calendar) else {
+      promise.resolve([[Any]]())
+      return
+    }
+    let inside = HKQuery.predicateForSamples(withStart: window.start, end: window.end, options: [])
+    let query = HKStatisticsCollectionQuery(quantityType: HKQuantityType(.stepCount), quantitySamplePredicate: inside, options: .cumulativeSum, anchorDate: window.start, intervalComponents: DateComponents(day: 1))
+    query.initialResultsHandler = { _, results, error in
+      if let error = error, !AppleHealthReads.nothingAllowed(error) {
+        promise.reject("ERR_APPLE_HEALTH", "Apple Health could not be read now")
+        return
+      }
+      var out: [[Any]] = []
+      results?.enumerateStatistics(from: window.start, to: window.end) { day, _ in
+        if let row = AppleHealthReads.stepDay(day.startDate, day.sumQuantity()?.doubleValue(for: .count()), calendar) { out.append(row) }
+      }
+      promise.resolve(Array(out.suffix(AppleHealthReads.mostStepDays)))
+    }
+    store.execute(query)
+  }
+
+  /// Every weighing in the time asked, from every app but this one (KWAZO saves nothing, but a copy that did would never be
+  /// read back as a scale). Newest first, so that past the most it is the oldest that is left out, never today's.
+  private func weighIns(fromMs: Double, toMs: Double, promise: Promise) {
+    guard HKHealthStore.isHealthDataAvailable(), fromMs.isFinite, toMs.isFinite, toMs > fromMs else {
+      promise.resolve([[Any]]())
+      return
+    }
+    let inside = HKQuery.predicateForSamples(withStart: Date(timeIntervalSince1970: fromMs / 1000), end: Date(timeIntervalSince1970: toMs / 1000), options: [])
+    let own = Bundle.main.bundleIdentifier
+    let query = HKSampleQuery(sampleType: HKQuantityType(.bodyMass), predicate: inside, limit: AppleHealthReads.mostWeighings, sortDescriptors: [AppleHealthReads.newestFirst]) { _, samples, error in
+      if let error = error, !AppleHealthReads.nothingAllowed(error) {
+        promise.reject("ERR_APPLE_HEALTH", "Apple Health could not be read now")
+        return
+      }
+      let found = (samples ?? []).compactMap { $0 as? HKQuantitySample }.filter { AppleHealthReads.fromOthers($0.sourceRevision.source.bundleIdentifier, own: own) }
+      promise.resolve(found.reversed().map { AppleHealthReads.weighing($0) })
     }
     store.execute(query)
   }

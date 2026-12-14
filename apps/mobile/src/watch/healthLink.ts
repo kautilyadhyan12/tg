@@ -9,6 +9,7 @@
 import { healthConnectFileSchema, type HealthConnectFile } from "@app/shared";
 import type { TextStore } from "../screens/food/outbox";
 import type { HealthNative } from "./healthNative";
+import { READ_STEPS } from "./stepsSync";
 
 /** Reading the person's weighings (40c): the one permission weight needs. */
 export const READ_WEIGHT = "android.permission.health.READ_WEIGHT";
@@ -123,6 +124,17 @@ export function createHealthLink(opts: {
     } catch {
       // A file that cannot be read is a person not set up on this phone: they press Set up again.
       found = true;
+    }
+    // An iPhone says which kinds Apple's box never asked about (set up before steps and weight came to the iPhone, or
+    // Apple's answers gone with a new iPhone): each is asked in its own place with Allow, never said to be not allowed
+    // (41f-ii's round one, L1), and nobody's yes stands where Apple holds no answer. Apple failing to say changes nothing.
+    if (connected && native?.unasked !== undefined) {
+      const never: unknown = await native.unasked().catch((): string[] => []);
+      if (Array.isArray(never) && never.includes(READ_STEPS)) stepsAsked = false;
+      if (Array.isArray(never) && never.includes(READ_WEIGHT)) {
+        weightAsked = false;
+        weightAllowed = false;
+      }
     }
     if (!found && opts.before !== undefined) {
       connected = await opts.before().catch(() => false);

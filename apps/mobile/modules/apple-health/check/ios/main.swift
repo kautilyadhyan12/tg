@@ -1,7 +1,7 @@
 import Foundation
 import HealthKit
 
-// The Mac's check of Apple Health's numbers and rules (ROADMAP Stage 5 41f-i), compiled with the Mac's own Swift against
+// The Mac's check of Apple Health's numbers and rules (ROADMAP Stage 5 41f-i and 41f-ii), compiled with the Mac's own Swift against
 // Apple's own HealthKit and the module's own rules (ios/AppleHealthReads.swift), no simulator. The app's rules (packages/shared/src/appleHealth.ts) name each of Apple's workout kinds and
 // workout events by its number: each is compiled here by its name, and its number must be Apple's. Every kind Apple's
 // iPhone SDK names (the file handed in, one name a line, read from the SDK's headers by iphone.yml) must be one of them,
@@ -134,6 +134,62 @@ for (said, code, nothing) in answers {
   check(AppleHealthReads.nothingAllowed(HKError(code)) == nothing, "Apple's \"\(said)\" is \(nothing ? "nothing allowed" : "a read that failed")")
 }
 check(!AppleHealthReads.nothingAllowed(NSError(domain: NSCocoaErrorDomain, code: 4)), "an error that is not Apple Health's is a read that failed")
+
+// What Apple's box is asked about (41f-ii): everything at Set up, each kind alone at its own Allow, and nothing else.
+check(AppleHealthReads.all.count == 7, "Set up asks Apple about 7 kinds (it asks about \(AppleHealthReads.all.count))")
+check(AppleHealthReads.kinds("all") == AppleHealthReads.all, "\"all\" is everything KWAZO reads")
+check(AppleHealthReads.kinds("steps") == [HKQuantityType(.stepCount)], "Allow on the Steps box asks about Steps alone")
+check(AppleHealthReads.kinds("weight") == [HKQuantityType(.bodyMass)], "Allow on Body asks about Weight alone")
+check(AppleHealthReads.kinds("workouts") == AppleHealthReads.workouts, "Allow on Runs from a watch asks about workouts alone")
+check(AppleHealthReads.kinds("sleep") == nil, "a word the rules do not know asks about nothing")
+
+// A weighing in kilograms whatever unit its app saved it in, by Apple's own sum (41f-ii): 176.4 lb and 12.6 st are 80.01 kg.
+let pounds = AppleHealthReads.kilograms(HKQuantity(unit: .pound(), doubleValue: 176.4))
+let stones = AppleHealthReads.kilograms(HKQuantity(unit: .stone(), doubleValue: 12.6))
+let grams = AppleHealthReads.kilograms(HKQuantity(unit: .gram(), doubleValue: 80_010))
+check(abs(pounds - 80.0137) < 0.001, "176.4 lb is 80.01 kg (it is \(pounds))")
+check(abs(stones - 80.0137) < 0.001, "12.6 st is 80.01 kg (it is \(stones))")
+check(abs(grams - 80.01) < 0.000_001, "80,010 g is 80.01 kg (it is \(grams))")
+
+// The iPhone's own days for steps (41f-ii), as Android's LocalDate names them.
+let iso = ISO8601DateFormatter()
+func at(_ text: String) -> Date { iso.date(from: text) ?? Date(timeIntervalSince1970: 0) }
+let york = AppleHealthReads.dayCalendar(TimeZone(identifier: "America/New_York") ?? .current)
+let kolkata = AppleHealthReads.dayCalendar(TimeZone(identifier: "Asia/Kolkata") ?? .current)
+// A Buddhist or Japanese calendar on the iPhone never names another year: the days are the Gregorian calendar's.
+var buddhist = Calendar(identifier: .buddhist)
+buddhist.timeZone = TimeZone(identifier: "Asia/Bangkok") ?? .current
+check(buddhist.component(.year, from: at("2026-12-14T06:00:00Z")) == 2569, "a Buddhist calendar names 2026 as 2569 (why the days are the Gregorian calendar's)")
+check(AppleHealthReads.dayName(at("2026-12-14T06:00:00Z"), AppleHealthReads.dayCalendar(TimeZone(identifier: "Asia/Bangkok") ?? .current)) == "2026-12-14", "the iPhone's day in Bangkok is 2026-12-14")
+check(AppleHealthReads.dayName(at("2026-12-14T20:00:00Z"), kolkata) == "2026-12-15", "1:30 am in India on the 15th is the 15th")
+check(AppleHealthReads.dayName(at("2026-12-14T03:00:00Z"), york) == "2026-12-13", "10 pm in New York on the 13th is the 13th")
+// The step days are the iPhone's own: the Gregorian calendar in its time zone now (round one: nothing checked the module's).
+NSTimeZone.default = TimeZone(identifier: "Asia/Kolkata") ?? .current
+check(AppleHealthReads.stepCalendar().identifier == .gregorian, "the step days are the Gregorian calendar's")
+check(AppleHealthReads.stepCalendar().timeZone == TimeZone.current, "the step days are in the iPhone's own time zone (\(TimeZone.current.identifier))")
+// KWAZO's own weighings are never read back as a scale's (round one: nothing checked the module's filter).
+check(!AppleHealthReads.fromOthers("com.kwazo.app", own: "com.kwazo.app"), "a weighing KWAZO saved itself is passed over")
+check(AppleHealthReads.fromOthers("com.withings.wiScaleNG", own: "com.kwazo.app"), "a scale's weighing is read")
+// The day the clocks go forward in New York (8 March 2026) is 23 hours long, and still one day.
+if let window = AppleHealthReads.stepWindow(2, now: at("2026-03-09T16:00:00Z"), york) {
+  check(window.start == at("2026-03-08T05:00:00Z"), "two days in New York begin at midnight on 8 March (\(window.start))")
+  check(window.end == at("2026-03-10T04:00:00Z"), "and end at midnight on 10 March, 47 hours later (\(window.end))")
+} else {
+  check(false, "two days in New York have a window")
+}
+let thirty = AppleHealthReads.stepWindow(30, now: at("2026-12-14T06:00:00Z"), kolkata)
+check(thirty.map { kolkata.dateComponents([.day], from: $0.start, to: $0.end).day == 30 } ?? false, "30 days asked are 30 days read")
+let most = AppleHealthReads.stepWindow(400, now: at("2026-12-14T06:00:00Z"), kolkata)
+check(most.map { kolkata.dateComponents([.day], from: $0.start, to: $0.end).day == AppleHealthReads.mostStepDays } ?? false, "never more days than the schema takes")
+let none = AppleHealthReads.stepWindow(0, now: at("2026-12-14T06:00:00Z"), kolkata)
+check(none.map { kolkata.dateComponents([.day], from: $0.start, to: $0.end).day == 1 } ?? false, "no days asked is today alone")
+// A day's total in whole steps; a day no app saved steps in, or a total no count can be, is left out.
+let day = at("2026-12-13T18:30:00Z")
+check((AppleHealthReads.stepDay(day, 4210.4, kolkata)?[1] as? Double) == 4210, "4,210.4 steps are 4,210")
+check((AppleHealthReads.stepDay(day, 4210.4, kolkata)?[0] as? String) == "2026-12-14", "the total is the day it began on in India")
+check(AppleHealthReads.stepDay(day, nil, kolkata) == nil, "a day with no steps is left out")
+check(AppleHealthReads.stepDay(day, -3, kolkata) == nil, "a total under nothing is left out")
+check(AppleHealthReads.stepDay(day, .nan, kolkata) == nil, "a total that is no number is left out")
 
 // Every kind the iPhone SDK names, as "HKWorkoutActivityTypeRunning": named in the rules, by its Swift name ("running").
 if CommandLine.arguments.count > 1 {

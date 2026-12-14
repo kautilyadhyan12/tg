@@ -411,22 +411,27 @@ describe("the privacy policy against the code", () => {
       expect(said === undefined ? `(no words for ${name})` : policy.includes(said) ? said : `missing: ${said}`, name).toBe(said);
     }
     expect(JSON.stringify(washingtonHealthDataPolicy())).toContain("Gym workouts brought in from Google Health Connect");
-    expect(JSON.stringify(washingtonHealthDataPolicy())).toContain("The total number of steps for each day read from Google Health Connect.");
+    expect(JSON.stringify(washingtonHealthDataPolicy())).toContain("The total number of steps for each day read from Google Health Connect");
     expect(JSON.stringify(washingtonHealthDataPolicy())).toContain("the weighings brought in from it");
   });
 
-  // 41f-i: what the iPhone asks Apple Health for, read from its own code, is named in the policy, with what an iPhone does
-  // otherwise: Apple never says what was allowed, and Disconnect cannot take Apple's permission back.
+  // 41f-i and 41f-ii: what the iPhone asks Apple Health for, read from its own code, is named in the policy, with what an
+  // iPhone does otherwise: Apple never says what was allowed, and Disconnect cannot take Apple's permission back.
   it("every kind of information the iPhone asks Apple Health for is named in the policy, and what it never reads or writes", () => {
     const swift = readFileSync(new URL("../../mobile/modules/apple-health/ios/AppleHealthReads.swift", import.meta.url), "utf8");
-    const all = swift.split("static let all: Set<HKObjectType> = [")[1]?.split("]")[0] ?? "";
-    const asked = all.split(",").map((entry) => entry.trim()).filter((entry) => entry !== "");
+    // Every set Apple's box is asked about, and that they are all of what Set up asks for.
+    const sets = [...swift.matchAll(/static let (\w+): Set<HKObjectType> = \[([^\]]*)\]/g)];
+    expect(sets.map((m) => m[1])).toEqual(["workouts", "steps", "weight"]);
+    expect(swift).toContain("static let all = workouts.union(steps).union(weight)");
+    const asked = sets.flatMap((m) => (m[2] ?? "").split(",").map((entry) => entry.trim()).filter((entry) => entry !== ""));
     const SAID_AS: Record<string, string> = {
       "HKObjectType.workoutType()": "the runs and gym workouts that other apps, such as your watch's app, have saved there in the last 30 days",
       "HKSeriesType.workoutRoute()": "route",
       "HKQuantityType(.heartRate)": "heart rate",
       "HKQuantityType(.distanceWalkingRunning)": "distance",
       "HKQuantityType(.activeEnergyBurned)": "active calories",
+      "HKQuantityType(.stepCount)": "the total number of steps for each of the last 30 days",
+      "HKQuantityType(.bodyMass)": "the weighings saved in Apple Health in the last 30 days",
     };
     const policy = JSON.stringify(privacyPolicy());
     expect(asked).toEqual(Object.keys(SAID_AS));
@@ -437,9 +442,16 @@ describe("the privacy policy against the code", () => {
     expect(from).toBeGreaterThan(-1);
     expect(apple.length).toBeGreaterThan(500);
     expect(asked.filter((kind) => !apple.includes(SAID_AS[kind] ?? `(no words for ${kind})`))).toEqual([]);
-    expect(swift).not.toMatch(/stepCount|bodyMass|sleepAnalysis|heartRateVariability/);
+    expect(swift).not.toMatch(/sleepAnalysis|heartRateVariability/);
     expect(policy).toContain("Apple does not tell apps which kinds you allowed");
-    expect(policy).toContain("KWAZO does not read your steps, your weight, sleep, or any other kind of information from Apple Health, and writes nothing to it.");
+    expect(policy).toContain("KWAZO does not read sleep or any other kind of information from Apple Health, and writes nothing to it.");
+    // 41f-ii: the steps as Apple Health adds them up, and a weighing typed in the Health app sent by Apple Health's name.
+    expect(apple).toContain("counting a step recorded by more than one only once");
+    expect(apple).toContain("A weighing you entered yourself in Apple Health is sent with the name Apple Health.");
+    expect(apple).toContain("Your iPhone asks your permission for Steps and for Weight separately.");
+    expect(apple).toContain("used only to show and calculate your runs, your gym workouts, your steps, and your weight");
+    expect(JSON.stringify(washingtonHealthDataPolicy())).toContain("The total number of steps for each day read from Google Health Connect or Apple Health.");
+    expect(JSON.stringify(washingtonHealthDataPolicy())).toContain("if you set up Google Health Connect or Apple Health, the weighings brought in from it");
     expect(policy).toContain("never with the name you gave your device or its identifier");
     expect(policy).toContain("it is not used for advertising or marketing, it is not stored in iCloud");
     expect(policy).toContain("an iPhone app cannot take back the permission you gave it, so to also remove KWAZO's access, turn it off in Apple Health");

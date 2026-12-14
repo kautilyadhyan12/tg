@@ -32,7 +32,7 @@ import type { HealthNative } from "./healthNative";
 
 export { READ_WEIGHT };
 
-/** How the phone stands with weight for this person: it cannot ("none": no Health Connect, or an iPhone); Health Connect
+/** How the phone stands with weight for this person: it cannot ("none": no Health Connect or Apple Health); Health Connect
  *  is to be installed or updated ("update"); not set up ("off"); set up, and this person has not allowed weight
  *  themselves ("ask": never asked, or Android allows the app only through somebody else's yes on this phone); set up, and
  *  Android does not let KWAZO read it ("blocked": the switch left off in Android's box, or turned off since); set up and
@@ -45,6 +45,9 @@ export interface WeightView {
   added: number;
   /** Another account has set up Health Connect in this app on this phone: its weighings may be theirs, said before Set up. */
   othersHere: boolean;
+  /** The phone could not say whether weight may be read (Health Connect or Apple Health did not answer): said as that, with
+   *  Try again, never as not allowed (41f-ii's re-check). */
+  unsure: boolean;
 }
 
 /** What sending some weighings came to: the server has answered each ("sent", with how many it added), or nothing could
@@ -113,7 +116,9 @@ export function createWeighIns(opts: {
   // Asked each time, never kept: the clock read is the one in force now.
   const now = opts.now ?? (() => Date.now());
   let file: WeightFile = EMPTY_FILE;
-  let view: WeightView = { phase: "loading", added: 0, othersHere: false };
+  let view: WeightView = { phase: "loading", added: 0, othersHere: false, unsure: false };
+  /** The last look at what the phone allows could not be answered. */
+  let unsure = false;
   let stopped = false;
   /** Body's own Set up or Allow is under way: it reads the weighings itself, so the link's word of it is not acted on
    *  twice. */
@@ -128,7 +133,7 @@ export function createWeighIns(opts: {
   const left = () => stopped;
   const change = (next: Partial<WeightView>) => {
     if (stopped) return;
-    view = { ...view, ...next };
+    view = { ...view, ...next, unsure };
     for (const listener of listeners) listener();
   };
   const write = async () => {
@@ -141,9 +146,8 @@ export function createWeighIns(opts: {
   };
 
   const phaseNow = async (): Promise<WeightPhase> => {
+    unsure = false;
     if (native === null) return "none";
-    // An iPhone reads no weight until 41f-ii.
-    if (native.weightStatus?.() === "none") return "none";
     const status = native.status();
     if (status === "none") return "none";
     if (status !== "available") return "update";
@@ -154,6 +158,7 @@ export function createWeighIns(opts: {
       granted = await native.granted();
     } catch {
       // Health Connect did not answer: nothing is read, and nobody's answer is changed for a fault.
+      unsure = true;
       return own.weightAsked ? "blocked" : "ask";
     }
     const appAllows = Array.isArray(granted) && granted.includes(READ_WEIGHT);
