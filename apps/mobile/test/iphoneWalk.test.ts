@@ -176,6 +176,13 @@ describe("a screen the walk did not reach is named, never pictured under its nam
 });
 
 describe("what the walk keeps and talks to", () => {
+  // A part may take 35 minutes, and sign-in, setup and every part still end inside the walk step's own 55: a part cut off
+  // by its own limit leaves its last picture half taken (the large iPhone, run 49283014565, 1,511 s against 25 minutes).
+  it("gives a part 35 minutes, inside the walk step's 55", () => {
+    expect(walk).toContain("timeout: 35 * 60_000");
+    expect(code(workflow)).toContain("timeout-minutes: ${{ matrix.owed != '' && 25 || 55 }}");
+  });
+
   it("keeps its own pictures by their two digits, never Maestro's pictures of a failure", () => {
     expect(isWalkPicture("/x/05-date-of-birth-wheels.png")).toBe(true);
     expect(isWalkPicture("12-setup-back-3.png")).toBe(true);
