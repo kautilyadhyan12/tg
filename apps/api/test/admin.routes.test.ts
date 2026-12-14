@@ -902,7 +902,7 @@ d("the admin page (real Postgres)", () => {
   it("a plan check that read the old number just before a save cannot keep it (integrity L2)", { timeout: 60_000 }, async () => {
     await redis.del(`rl:admin_write:id:${admin.userId}`);
     const pat = await session(`${PREFIX}race-pat@example.com`, "A14i Race Pat");
-    await redis.del(`ent:${pat.userId}`);
+    await redis.del(`ent:v2:${pat.userId}`);
     let atWrite: () => void = () => undefined;
     let release: () => void = () => undefined;
     const reached = new Promise<void>((r) => (atWrite = r));
@@ -911,7 +911,7 @@ d("the admin page (real Postgres)", () => {
     const stalling = {
       ...redis,
       setex: async (key: string, ttl: number, value: string) => {
-        if (key.startsWith(`ent:${pat.userId}`)) {
+        if (key.startsWith(`ent:v2:${pat.userId}`)) {
           atWrite();
           await gate;
         }

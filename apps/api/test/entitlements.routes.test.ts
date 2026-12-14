@@ -243,12 +243,12 @@ d("entitlements + quotas + history gate (real Postgres)", () => {
   });
 
   it("a CORRUPT cache value self-heals to DB resolution, never 500s (T3 P2.4)", { timeout: 30_000 }, async () => {
-    // Poison the cache with non-JSON, then with valid-JSON-wrong-shape. With no mark, the plan check reads `ent:<id>`.
+    // Poison the cache with non-JSON, then with valid-JSON-wrong-shape. With no mark, the plan check reads `ent:v2:<id>`.
     await redis.del("ent-mark:" + userB);
-    await redis.setex("ent:" + userB, 60, "}{ not json");
+    await redis.setex("ent:v2:" + userB, 60, "}{ not json");
     const r1 = await inject({ url: "/v1/entitlements/me", access: cookieB });
     expect(r1.statusCode).toBe(200);
-    await redis.setex("ent:" + userB, 60, JSON.stringify({ source: "bogus", nope: 1 }));
+    await redis.setex("ent:v2:" + userB, 60, JSON.stringify({ source: "bogus", nope: 1 }));
     const r2 = await inject({ url: "/v1/entitlements/me", access: cookieB });
     expect(r2.statusCode).toBe(200);
     expect(r2.json<{ source: string }>().source).toBe("gym_membership"); // re-resolved from DB
