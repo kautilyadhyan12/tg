@@ -1,0 +1,411 @@
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+import { describe, expect, it } from "vitest";
+import { IPHONE_ASKS } from "../app.config";
+import { MODELS } from "../../../packages/movement/scripts/phoneRun";
+import { BODY_RULES } from "../src/camera/skeleton";
+import { ANSWERS, ANSWER_LIMIT, CLIP, MIDDLE_LIMIT, judgeCameraTrial } from "./cameraTrial";
+import { insideTheIphoneCheck, setting } from "./iphoneSetting";
+import { IPHONE_LIBRARY, type LaptopReading } from "./poseTrial";
+
+// The camera screen's camera on an iPhone (ROADMAP Stage 5 41g), modules/pose-camera/ios: in the app people install. The
+// worst thing it could do to a person is keep or send their camera picture or their body's points: a still of them in the
+// iPhone's app switcher, a file, a log line, or Google's usage report (Kd, 2026-10-18: "NOTHING SHOULD BE ONLINE ... EXCEPT
+// THE END RESULT"). GitHub's Linux machines never build it, so its source is read here, as Android's is
+// (test/poseCamera.test.ts); the iPhone check builds it on GitHub's Mac, checks its rules there and reads a clip with it.
+
+const mobile = join(__dirname, "..");
+const MODULE = join(mobile, "modules", "pose-camera", "ios");
+const text = (path: string): string => readFileSync(path, "utf8").replace(/\r\n/g, "\n");
+
+function filesUnder(folder: string): string[] {
+  return readdirSync(folder).flatMap((name) => {
+    const path = join(folder, name);
+    return statSync(path).isDirectory() ? filesUnder(path) : [path];
+  });
+}
+
+const swiftFiles = filesUnder(MODULE).filter((p) => p.endsWith(".swift"));
+const name = (path: string): string => relative(MODULE, path).replace(/\\/g, "/");
+/** The app's own code: every file an iPhone build holds. */
+const appFiles = swiftFiles.filter((p) => !name(p).startsWith("Trial/"));
+const trialFiles = swiftFiles.filter((p) => name(p).startsWith("Trial/"));
+const TRIAL_GATE = "#if KWAZO_POSE_TRIAL && targetEnvironment(simulator)";
+/** The app's code with what only the iPhone check's own build compiles taken out. */
+const withoutTrial = (source: string): string => source.replace(/#if KWAZO_POSE_TRIAL && targetEnvironment\(simulator\)\n[\s\S]*?#endif\n/g, "");
+/** Code without its comments: the words of a comment are never what the code does. */
+const bare = (source: string): string => source.replace(/\/\/.*$/gm, "");
+const code = appFiles.map((p) => bare(withoutTrial(text(p)))).join("\n");
+const file = (n: string): string => text(join(MODULE, n));
+const view = file("PoseCameraView.swift");
+const opening = file("PoseOpening.swift");
+const screen = file("PoseCameraScreen.swift");
+const models = file("PoseModels.swift");
+const camera = file("CameraSource.swift");
+const podspec = file("PoseCamera.podspec");
+const full = MODELS.find((m) => m.size === "full");
+
+describe("the worst thing first: the iPhone's camera keeps and sends nothing of a person (41g)", () => {
+  it("its code is these files, and only these", () => {
+    expect(swiftFiles.map(name).sort()).toEqual([
+      "Ahead.swift",
+      "CameraSource.swift",
+      "Handover.swift",
+      "PhoneAxes.swift",
+      "PoseCameraModule.swift",
+      "PoseCameraScreen.swift",
+      "PoseCameraView.swift",
+      "PoseModels.swift",
+      "PoseOpening.swift",
+      "Trial/CameraTrial.swift",
+      "Trial/ClipSource.swift",
+    ]);
+  });
+
+  it("no file is written, no picture is made into one, nothing is recorded or kept", () => {
+    expect(code).not.toMatch(
+      /FileManager|FileHandle|OutputStream|\.write\(|write\(to:|createFile|fopen|fwrite|AVAssetWriter|AVCaptureMovieFileOutput|AVCapturePhotoOutput|AVCaptureFileOutput|UserDefaults|NSKeyedArchiver|NSCoding|jpegData|pngData|heicData|UIImageWriteToSavedPhotosAlbum|PHPhotoLibrary|PHAsset|NSPersistentContainer|CoreData|sqlite|documentDirectory|cachesDirectory|temporaryDirectory|NSTemporaryDirectory|SecItem|UIPasteboard|ReplayKit|RPScreenRecorder/,
+    );
+    // Its one read: the model the build put in the app.
+    expect(code.match(/Bundle\(|Bundle\.main/g)).toHaveLength(2);
+    expect(models).toContain('Bundle.main.path(forResource: poseModelName, ofType: "task")');
+    expect(models).toContain('?? Bundle(for: Made.self).path(forResource: poseModelName, ofType: "task")');
+  });
+
+  it("nothing reaches the internet: no address, no connection, no web library", () => {
+    expect(code).not.toMatch(/URLSession|URLRequest|NSURLConnection|NWConnection|NWListener|import Network|CFSocket|CFStream|Socket|GTMSession|WKWebView|SFSafari|openURL|https?:\/\//i);
+  });
+
+  it("the iPhone's log is told a failure's kind, never a point", () => {
+    expect(code).not.toMatch(/\bprint\(|debugPrint\(|\bdump\(|os_log|\bLogger\(|OSLog|fputs|FileHandle\.standard/);
+    expect(code.match(/NSLog\(/g)).toHaveLength(1);
+    expect(opening).toContain('NSLog("PoseCamera: the %@ stopped", reason)');
+    // `reason` is one of two words.
+    expect([...opening.matchAll(/fail\("(\w+)"\)/g)].map((m) => m[1]).sort()).toEqual(["camera", "camera", "model", "model", "model"]);
+  });
+
+  it("each answer goes to the screen, with the picture it was read from, and nowhere else", () => {
+    expect(code.match(/onPose\(/g)).toHaveLength(1);
+    expect(view).toContain("self.screen.show(answer)\n        self.onPose(answer.event)");
+    // The picture kept only while it is out with the model, and let go with its answer.
+    expect(opening).toContain("let read = out[at]\n    // It and every earlier picture are no longer out.\n    out = out.filter { $0.key > at }");
+    expect(opening).toContain("out = [:]");
+  });
+
+  it("the iPhone's app switcher keeps no still of the person: the picture is taken off the moment the app leaves the front", () => {
+    expect(screen).toContain("forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in\n      self?.cover(true)");
+    expect(screen).toContain("forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in\n      self?.cover(false)");
+    expect(screen).toContain("shown.layer.contents = nil\n    body.show(nil, aspect: 0)");
+    // Nothing comes back on the screen while the app is not in front, and a view made then starts covered.
+    expect(screen).toContain("func show(_ answer: PoseAnswer) {\n    guard !covered else { return }");
+    expect(screen).toContain("covered = UIApplication.shared.applicationState != .active");
+  });
+
+  it("the module asks for no permission of its own: the camera's question is the app's, asked before the camera screen", () => {
+    expect(code).not.toMatch(/requestAccess|authorizationStatus|requestAuthorization|Info\.plist|NSCameraUsageDescription/);
+    expect(IPHONE_ASKS.NSCameraUsageDescription).toMatch(/count your reps and check your form/);
+  });
+
+  it("what stands in for the camera is in the iPhone check's own build alone, and only in Apple's simulator", () => {
+    for (const path of trialFiles) {
+      const source = text(path).trimEnd();
+      expect(source.startsWith(`${TRIAL_GATE}\n`)).toBe(true);
+      expect(source.endsWith("\n#endif")).toBe(true);
+      expect(source.match(/^#endif$/gm)).toHaveLength(1);
+    }
+    // Every gate in the app's own code is the same, and outside them nothing names the trial.
+    const gates = appFiles.flatMap((p) => text(p).match(/^\s*#if .*$/gm) ?? []);
+    expect(gates.map((g) => g.trim())).toEqual([TRIAL_GATE, TRIAL_GATE]);
+    expect(code).not.toMatch(/ClipSource|CameraTrial\./);
+    expect(view).toContain(`${TRIAL_GATE}\n    if let clip = ClipSource.inDocuments() { return clip }\n    #endif\n    return CameraSource()`);
+    // The podspec takes the trial's files only in a build made with KWAZO_POSE_TRIAL=1 (scripts/iphone-build.sh, alone).
+    const gated = /trial = ENV\['KWAZO_POSE_TRIAL'\] == '1'[\s\S]*if trial\n([\s\S]*?)\n {2}end\nend/.exec(podspec);
+    expect(gated?.[1]).toContain("s.source_files = ['*.swift', 'Trial/*.swift']");
+    expect(gated?.[1]).toContain("SWIFT_ACTIVE_COMPILATION_CONDITIONS");
+    expect(podspec.replace(gated?.[1] ?? "", "")).not.toContain("'Trial/");
+    expect(podspec).toContain("s.source_files   = '*.swift'");
+  });
+});
+
+describe("the camera let go when the screen says so", () => {
+  it("taken off the screen (Follow along, Count this set myself, End) or resting (Pause), the view lets the camera go", () => {
+    expect(view).toContain("if window == nil { stop() } else if wanted { start() }");
+    expect(view).toContain("if active && window != nil { start() } else if !active { stop() }");
+    expect(view).toContain("private func stop() {\n    opening?.close()\n    opening = nil\n    screen.clear()");
+    // Closed: the camera stopped, the motion readings stopped, the model let go, once.
+    expect(opening).toMatch(/func close\(\) \{\n\s+lock\.lock\(\)\n\s+if closed \{[\s\S]*?source\.stop\(\)\n\s+if motion\.isDeviceMotionActive \{ motion\.stopDeviceMotionUpdates\(\) \}/);
+    expect(camera).toContain("if session.isRunning { session.stopRunning() }");
+  });
+
+  it("a camera that gives no picture for five seconds while the app is in front has stopped, and the set is counted by hand", () => {
+    expect(opening).toContain("private let quietSeconds = 5.0");
+    expect(opening).toContain("let inFront = UIApplication.shared.applicationState == .active");
+    expect(opening).toContain("} else if now - lastPicture > quietSeconds {");
+  });
+});
+
+describe("the same camera as Android's (51b-ii, 53a to 53i)", () => {
+  it("the model reads the picture upright and never mirrored; the screen mirrors it as it shows it, the body's points with it", () => {
+    expect(camera).toContain("AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front)");
+    expect(camera).toContain("connection.automaticallyAdjustsVideoMirroring = false\n        connection.isVideoMirrored = false");
+    expect(camera).toContain("connection.videoOrientation = CameraSource.orientation(of: way)");
+    expect(screen).toContain("shown.transform = CGAffineTransform(scaleX: -1, y: 1)");
+    expect(screen).toContain("shown.layer.contentsGravity = .resizeAspectFill");
+    expect(screen).toContain("let tall = max(w / aspect, h)");
+    expect(screen).toContain("xs[k] = w - (left + CGFloat(x) * wide)");
+    expect(screen).toContain("ys[k] = top + CGFloat(y) * tall");
+    expect(screen).toContain("seen[k] = x.isFinite && y.isFinite && p[k * 4 + 2] >= sure && p[k * 4 + 3] >= sure");
+  });
+
+  it("one stream, the model's, at a steady speed no faster than it reads, in the picture 51b-ii ran", () => {
+    expect(camera).toContain("session.sessionPreset = .vga640x480");
+    expect(camera).toContain("output.alwaysDiscardsLateVideoFrames = true");
+    expect(camera.match(/addOutput\(/g)).toHaveLength(1);
+    expect(camera).toContain("device.activeVideoMinFrameDuration = each\n      device.activeVideoMaxFrameDuration = each");
+    expect(file("PhoneAxes.swift")).toContain("static let framesMost = 24\n  static let framesLeast = 15");
+    // The camera never changes the app's sound: the coach's voice and the person's music keep theirs.
+    expect(camera).toContain("session.automaticallyConfiguresApplicationAudioSession = false");
+  });
+
+  it("one picture read and one waiting, one lost after half a second, none handed over to wait for nothing (53f, 53i)", () => {
+    expect(opening).toContain("private let outMost = 2");
+    expect(opening).toContain("private let lostMs: Int64 = 500");
+    expect(opening).toMatch(/guard let model else \{ return \}\n\s+let now = PoseOpening\.nowMs\(\)\n\s+guard handover\.mayHand\(now\) else \{ return \}\n\s+guard let copy = copied\(buffer\)/);
+    expect(opening).toMatch(/handover\.handed\(time\)\n\s+do \{\n\s+try model\.detectAsync\(image: MPImage\(pixelBuffer: copy\), timestampInMilliseconds: Int\(time\)\)/);
+    expect(opening).toContain("handover.answered(at, at: PoseOpening.nowMs())");
+    const handover = file("Handover.swift");
+    expect(handover).toContain("while let first = out.first, now - first > lostMs {");
+    expect(handover).toContain("if out.isEmpty { return true }\n    if out.count >= most { return false }");
+    expect(handover).toContain("guard let read = reads.least(), let gap = gaps.most() else { return true }\n    return readingSince + read - now < gap");
+    expect(handover).toContain("while let next = out.first, next <= time { out.removeFirst() }");
+  });
+
+  it("each set and each Resume reads on a model of its own, made ahead while the person rests, and its answers go to it alone", () => {
+    const ahead = file("Ahead.swift");
+    expect(ahead).toContain("let ready = spare\n    spare = nil\n    let model = try ready ?? make()\n    inUse.append(model)");
+    expect(ahead).toContain("guard given(back: model) else { return }\n    if !shown || !inUse.isEmpty || spare != nil { return }");
+    expect(ahead).toContain("guard let at = inUse.firstIndex(where: { $0 === model }) else { return false }");
+    expect(models).toContain("for name in [UIApplication.didEnterBackgroundNotification, UIApplication.didReceiveMemoryWarningNotification]");
+    expect(opening).toMatch(/let kept = !self\.closed\n\s+if kept \{\n\s+mine\.to = self\n\s+self\.made = mine\n\s+self\.landmarker = mine\.landmarker/);
+    expect(opening).toContain("if !kept { models.unused(mine) }");
+    expect(opening).toContain("mine?.to = nil");
+    expect(opening).toContain("let shown = UIApplication.shared.applicationState != .background");
+    expect(opening).toContain("PoseModels.maker.async { PoseModels.ahead().closed(mine, shown: shown) }");
+  });
+
+  it("the full model, asked for one person, at the sureness every kept file was measured with, on the main chip, reading live", () => {
+    expect(models).toContain('let poseModelName = "pose_landmarker_full"');
+    expect(models).toContain("let poseSure: Float = 0.5");
+    expect(models).toContain("options.baseOptions.delegate = .CPU");
+    expect(models).not.toMatch(/\.GPU|NNAPI|CoreML/);
+    expect(models).toContain("options.runningMode = .liveStream");
+    expect(models).toContain("options.numPoses = 1");
+    for (const setting of ["minPoseDetectionConfidence", "minPosePresenceConfidence", "minTrackingConfidence"]) {
+      expect(models).toContain(`options.${setting} = poseSure`);
+    }
+    expect(models).toContain("options.shouldOutputSegmentationMasks = false");
+  });
+
+  it("the build fetches the very model the laptop measured with, and refuses any other", () => {
+    expect(full).toBeDefined();
+    expect(podspec).toContain(`file: '${String(full?.name)}.task'`);
+    expect(podspec).toContain(`bytes: ${String(full?.bytes)},`);
+    expect(podspec).toContain(`sha256: '${String(full?.sha256)}'`);
+    expect(podspec).toContain(`url: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/${String(full?.name)}/float16/1/${String(full?.name)}.task'`);
+    expect(podspec).toContain("unless fetched && whole_model.call(part)");
+    expect(podspec).toContain("s.resources      = ['model/pose_landmarker_full.task']");
+    expect(readFileSync(join(mobile, ".gitignore"), "utf8")).toContain("modules/pose-camera/ios/model/");
+  });
+
+  it("Google's pose library is Android's own version", () => {
+    const android = text(join(mobile, "modules", "pose-camera", "android", "build.gradle"));
+    const version = /tasks-vision:([\d.]+)"/.exec(android)?.[1];
+    expect(version).toBe("1.0.0");
+    expect(podspec).toContain(`s.dependency 'MediaPipeTasksVision', '${version ?? ""}'`);
+    expect(file("Trial/CameraTrial.swift")).toContain(`static let library = "${IPHONE_LIBRARY}"`);
+  });
+
+  it("each answer carries what Android's does, by the same names, the app's code reading both alike", () => {
+    for (const key of ['"t": Double(time)', '"width": Double(width)', '"height": Double(height)', '"gravity": g ?? [Double]()', '"turn": Double(PhoneAxes.turn(of: way))', '"spin": spin.since(now: CACurrentMediaTime()) ?? [Double]()', '"people": people']) {
+      expect(opening).toContain(key);
+    }
+    expect(opening).toContain('people.append(["points": flat, "world": flatWorld])');
+    // Gravity made Android's (PhoneAxes.swift, checked on the Mac), and judged on the clock the answers are.
+    expect(opening).toContain("PhoneAxes.androidGravity(x: reading.gravity.x, y: reading.gravity.y, z: reading.gravity.z)");
+    expect(opening).toContain("let g = CACurrentMediaTime() - gravityAt <= gravityStaleSeconds ? gravity : nil");
+  });
+
+  it("the app hands over its rules, words and colours, as on Android", () => {
+    const module = file("PoseCameraModule.swift");
+    expect(module).toContain('Prop("drawing") { (view: PoseCameraView, drawing: BodyDrawing) in view.setDrawing(drawing) }');
+    expect(module).toContain('Prop("active") { (view: PoseCameraView, active: Bool) in view.setActive(active) }');
+    expect(module).toContain('Events("onPose", "onProblem")');
+    // The trial draws the app's own lines and joints.
+    const trial = file("Trial/CameraTrial.swift");
+    expect(trial).toContain(`lines: [${BODY_RULES.lines.join(", ")}]`);
+    expect(trial).toContain(`joints: [${BODY_RULES.joints.join(", ")}]`);
+  });
+});
+
+// The camera trial's judging, tested here on every push; the iPhone's own answers are judged on GitHub's Mac, where the check
+// hands this file their path (IPHONE_CAMERA_TRIAL).
+const FIXTURE = join(__dirname, "fixtures", "pose-trial");
+const laptop = JSON.parse(readFileSync(join(FIXTURE, "laptop.json"), "utf8")) as LaptopReading;
+const pinned = { bytes: full?.bytes ?? 0, sha256: full?.sha256 ?? "" };
+
+/** The iPhone's file as CameraTrial.swift writes it: the clip read live, twice and more, from the laptop's points. */
+function iphoneFile(change: (answers: Record<string, unknown>[]) => void = () => undefined): unknown {
+  const answers: Record<string, unknown>[] = [];
+  for (let k = 0; k < ANSWERS + 6; k++) {
+    const frame = k % laptop.frames.length;
+    const points = laptop.frames[frame]?.points ?? [];
+    answers.push({
+      t: 1_000_000 + k * 70,
+      width: CLIP.width,
+      height: CLIP.height,
+      gravity: [],
+      turn: 0,
+      spin: [],
+      people: [{ points: points.flatMap(([x, y]) => [x, y, -0.1, 0.9, 0.99]), world: [] }],
+      frame,
+    });
+  }
+  change(answers);
+  return { library: IPHONE_LIBRARY, model: { file: "pose_landmarker_full.task", ...pinned }, answers };
+}
+
+const moved = (dx: number, dy = 0) => (answers: Record<string, unknown>[]) => {
+  for (const a of answers) {
+    for (const person of a["people"] as { points: number[] }[]) {
+      person.points = person.points.map((v, i) => (i % 5 === 0 ? v + dx : i % 5 === 1 ? v + dy : v));
+    }
+  }
+};
+
+describe("judging the iPhone camera's answers", () => {
+  it("passes the laptop's own points, read live", () => {
+    const verdict = judgeCameraTrial(laptop, pinned, iphoneFile());
+    expect(verdict).toMatchObject({ ok: true, faults: [], answers: ANSWERS + 6, middle: 0, farthest: 0, framesSeen: 30 });
+  });
+
+  it("passes points a little apart, as live reading on another computer gives", () => {
+    expect(judgeCameraTrial(laptop, pinned, iphoneFile(moved(MIDDLE_LIMIT * 0.9))).ok).toBe(true);
+  });
+
+  it.each([
+    [
+      "a mirrored picture: the person's left read as their right",
+      iphoneFile((answers) => {
+        for (const a of answers) for (const p of a["people"] as { points: number[] }[]) p.points = p.points.map((v, i) => (i % 5 === 0 ? 1 - v : v));
+      }),
+      /limit/,
+    ],
+    [
+      "a picture turned a quarter turn",
+      iphoneFile((answers) => {
+        for (const a of answers) {
+          for (const p of a["people"] as { points: number[] }[]) {
+            const turned = [...p.points];
+            for (let n = 0; n < 33; n++) {
+              turned[n * 5] = 1 - (p.points[n * 5 + 1] ?? 0);
+              turned[n * 5 + 1] = p.points[n * 5] ?? 0;
+            }
+            p.points = turned;
+          }
+        }
+      }),
+      /limit/,
+    ],
+    ["every point moved past the middle limit", iphoneFile(moved(MIDDLE_LIMIT * 1.5)), /middle answer/],
+    [
+      "one answer far off",
+      iphoneFile((answers) => {
+        const p = (answers[20]?.["people"] as { points: number[] }[] | undefined)?.[0];
+        if (p) p.points = p.points.map((v, i) => (i % 5 === 1 ? v + ANSWER_LIMIT * 1.5 : v));
+      }),
+      /An answer's points/,
+    ],
+    [
+      "a picture of another size",
+      iphoneFile((answers) => {
+        const a = answers[3];
+        if (a) a["width"] = 480;
+      }),
+      /Answer 4's picture is 480 by 512/,
+    ],
+    [
+      "the screen said turned",
+      iphoneFile((answers) => {
+        const a = answers[5];
+        if (a) a["turn"] = 90;
+      }),
+      /turned 90/,
+    ],
+    [
+      "an answer the app would not take",
+      iphoneFile((answers) => {
+        const a = answers[7];
+        if (a) a["people"] = [{ points: [1, 2, 3], world: [] }];
+      }),
+      /Answer 8 is not an answer the app takes/,
+    ],
+    [
+      "time going back",
+      iphoneFile((answers) => {
+        const a = answers[9];
+        if (a) a["t"] = 0;
+      }),
+      /Answer 10 is not later/,
+    ],
+    [
+      "nobody found in many answers",
+      iphoneFile((answers) => {
+        for (const a of answers.slice(10, 15)) a["people"] = [];
+      }),
+      /5 answers found nobody/,
+    ],
+    [
+      "no frame named",
+      iphoneFile((answers) => {
+        const a = answers[2];
+        if (a) delete a["frame"];
+      }),
+      /Answer 3 names no frame/,
+    ],
+    [
+      "too few answers",
+      iphoneFile((answers) => {
+        answers.splice(ANSWERS - 1);
+      }),
+      /gave 59 answers/,
+    ],
+    ["another model in the app", { ...(iphoneFile() as object), model: { file: "pose_landmarker_lite.task", bytes: 5_777_746, sha256: "0" } }, /not the pinned one/],
+    ["another library", { ...(iphoneFile() as object), library: "MediaPipeTasksVision 0.10.21" }, /not MediaPipeTasksVision 1\.0\.0/],
+    ["the camera could not read the clip", { library: IPHONE_LIBRARY, error: "The camera stopped." }, /could not read the clip/],
+    ["not an object", "[]", /not an object/],
+  ])("fails %s", (_what, made, why) => {
+    const verdict = judgeCameraTrial(laptop, pinned, made);
+    expect(verdict.ok).toBe(false);
+    expect(verdict.faults.join("\n")).toMatch(why);
+  });
+});
+
+const fromTheIphone = setting("IPHONE_CAMERA_TRIAL");
+
+// Inside the iPhone check this half is never skipped: a setting renamed on one side would otherwise leave the check green
+// without judging anything.
+it.runIf(insideTheIphoneCheck)("is handed its file by the iPhone check (IPHONE_CAMERA_TRIAL)", () => {
+  expect(fromTheIphone).toBeDefined();
+});
+
+describe.runIf(fromTheIphone !== undefined)("the iPhone camera's own answers, in Apple's simulator", () => {
+  it("are the app's own, of the clip's picture upright, and agree with the laptop's reading", () => {
+    const verdict = judgeCameraTrial(laptop, pinned, JSON.parse(readFileSync(fromTheIphone ?? "", "utf8")));
+    console.log(
+      `The iPhone's camera gave ${String(verdict.answers)} answers from ${String(verdict.framesSeen)} of the clip's frames; ` +
+        `the middle one's points are ${verdict.middle.toFixed(4)} of the picture from the laptop's (limit ${String(MIDDLE_LIMIT)}), ` +
+        `the farthest ${verdict.farthest.toFixed(4)} (limit ${String(ANSWER_LIMIT)}).`,
+    );
+    expect(verdict.faults).toEqual([]);
+  });
+});

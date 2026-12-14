@@ -6,6 +6,8 @@
 # This app's own Android code (modules/, 37a-ii) is kept; what Gradle builds beside it is not.
 modules/*/android/build/
 modules/*/android/.cxx/
+# The pose model an iPhone build fetches and checks by its SHA-256 (modules/pose-camera/ios/PoseCamera.podspec, 41g).
+modules/pose-camera/ios/model/
 .expo/
 # Firebase's file for the Android app (18b-i), from the kwazo project's console. Each folder copies it in.
 google-services.json

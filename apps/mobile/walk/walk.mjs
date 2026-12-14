@@ -35,6 +35,7 @@ const ASKED_ONLY = new Set([
   "34-workout-asks-equipment-answered",
   "41-food-asks",
   "41-food-asks-answered",
+  "63-try-camera-first",
 ]);
 
 /** What each shared part pictures, from the NAME it is handed (flows/tab.yaml, page.yaml, long-page.yaml). */

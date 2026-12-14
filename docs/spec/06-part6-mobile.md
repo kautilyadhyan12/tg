@@ -575,7 +575,14 @@ the person's own Set up lets anything be read, and Disconnect says where to turn
 the Steps box and Body read Apple Health too: each day's steps as Apple Health adds them up (a step seen by the iPhone and
 a watch counted once, the iPhone's own days), and the weighings a smart scale's app saved there, in kilograms whatever unit
 it used, Apple's Health app's own sent as Apple Health; Apple's box is asked about workouts, steps and weight each on its
-own, and where nothing comes the place says to check Apple Health, with Open Apple Health. Google's closed test (12 testers, 14 days)
+own, and where nothing comes the place says to check Apple Health, with Open Apple Health. Since 41g the camera screen
+counts on an iPhone as on Android (`modules/pose-camera/ios`): the same model file, fetched and checked by its SHA-256 at
+the build, the same settings, the selfie camera's picture upright and unmirrored for the model and mirrored on the
+screen, the body drawn on the very picture read, and each answer in Android's numbers (gravity in m/s², the screen's turn
+in Android's degrees), so the counting and the form check are one code; the moment the app leaves the front the picture is
+taken off the screen, so the iPhone's app switcher keeps no still of the person, and Google's pose library sends no
+usage report. On GitHub's Mac a clip stands in for the camera in the check's own build alone, and the answers must agree
+with the laptop's reading of it; the real selfie camera waits for the borrowed iPhone. Google's closed test (12 testers, 14 days)
 starts when the app is completely built. From 2026-10-12 a member feature is built for
 the phone only.
 

@@ -1,0 +1,41 @@
+# Me's Try the camera (41g), in a folder's copy: a squat's set with the camera. Apple's simulator has no camera, so in this
+# build alone a clip of a person stands in for the selfie camera (modules/pose-camera/ios/Trial; iphone.yml puts it in the
+# app): the camera screen pictured with the body drawn over the person, then left by its End. What stays private is said
+# the first time, and Apple's camera box answered as a person would.
+appId: ${APP_ID}
+---
+- runFlow: ../start.yaml
+- tapOn:
+    id: "tab-Me"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Try the camera"
+- runFlow: ../lift.yaml
+- tapOn: "Try the camera"
+- waitForAnimationToEnd
+- tapOn: "Squat, 10 reps"
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: "Count with the camera"
+    commands:
+      - takeScreenshot: 63-try-camera-first
+      - tapOn: "Turn on the camera"
+- runFlow:
+    when:
+      visible: "Allow"
+    commands:
+      - tapOn: "Allow"
+- extendedWaitUntil:
+    visible:
+      id: "camera-screen"
+    timeout: 30000
+# The model is made and reads the clip's first pictures: a few seconds on the Mac.
+- extendedWaitUntil:
+    visible: "The walk waits here"
+    timeout: 8000
+    optional: true
+- takeScreenshot: 63-try-camera
+- tapOn:
+    id: "box-end"
+- waitForAnimationToEnd
