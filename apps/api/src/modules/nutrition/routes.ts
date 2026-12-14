@@ -11,6 +11,7 @@ import type { AppConfig } from "../../config.js";
 import { REQUEST_TIMEOUT_MS } from "../../requestTimeout.js";
 import type { RedisLike } from "../../redis.js";
 import { createDualRateLimit } from "../auth/rateLimit.js";
+import { proOnly } from "../entitlements/service.js";
 import { quotaLeft, requireQuota, resetsAt } from "../quotas/service.js";
 import { getUserAgeAndGender } from "../users/service.js";
 import type { FoodSearchProvider } from "./openfoodfacts.adapter.js";
@@ -145,6 +146,9 @@ export function registerNutritionRoutes(
     reportError: deps.reportError,
   };
   const readDeps = { sql: deps.sql };
+  // What only KWAZO Pro has (ROADMAP 21e-iii): the meal plan, a business's included, the meal ideas and
+  // the Nutrients page's daily amounts. A free person is refused before the handler runs.
+  const pro = proOnly({ sql: deps.sql, redis: deps.redis });
   // The meal plans a gym gives its members (ROADMAP Stage 2 24a-i), priced by this module.
   registerGymMealPlanRoutes(app, nutritionDeps);
   registerGymRunPlanRoutes(app, nutritionDeps);
@@ -335,7 +339,7 @@ export function registerNutritionRoutes(
   );
 
   /** The published daily amounts for the person's own age and gender (Stage 5 34b). No id to tamper with. */
-  app.get("/v1/nutrition/daily-amounts", { preHandler: [app.authenticate] }, async (req, reply) => {
+  app.get("/v1/nutrition/daily-amounts", { preHandler: [app.authenticate, pro] }, async (req, reply) => {
     const { age, gender } = await getUserAgeAndGender(nutritionDeps.sql, authedUserId(req));
     return reply.send(dailyAmountsFor(age, gender));
   });
@@ -364,7 +368,7 @@ export function registerNutritionRoutes(
   /** Meal ideas for what is left of today (ROADMAP 34d-i). Nothing to parse:
    *  the person is the session's own, so there is no id to change. No model
    *  call and no quota: the ideas are drawn from the food list. */
-  app.get("/v1/nutrition/suggestions", { preHandler: [app.authenticate] }, async (req, reply) => {
+  app.get("/v1/nutrition/suggestions", { preHandler: [app.authenticate, pro] }, async (req, reply) => {
     return reply.send(await service.getMealIdeas(nutritionDeps, authedUserId(req)));
   });
 
@@ -381,7 +385,7 @@ export function registerNutritionRoutes(
    *  session's own id, so there is no plan id to change and nobody reaches another's.
    *  Each change carries the phone's own `changeId`: sent twice, it is made once. No
    *  model call and no quota; the app-wide limit bounds it, as for the meal ideas. */
-  app.get("/v1/nutrition/diet-plan", { preHandler: [app.authenticate] }, async (req, reply) => {
+  app.get("/v1/nutrition/diet-plan", { preHandler: [app.authenticate, pro] }, async (req, reply) => {
     return reply.send(await dietPlan.getDietPlan(readDeps, authedUserId(req)));
   });
 
@@ -395,7 +399,7 @@ export function registerNutritionRoutes(
     identifier: (req) => req.authUser?.id ?? null,
     redis: deps.redis,
   });
-  app.get(MY_GYM_MEAL_PLANS_PATH, { preHandler: [app.authenticate, gymPlansLimit] }, async (req, reply) => {
+  app.get(MY_GYM_MEAL_PLANS_PATH, { preHandler: [app.authenticate, pro, gymPlansLimit] }, async (req, reply) => {
     return reply.send(await dietPlan.getMyGymMealPlans(readDeps, authedUserId(req)));
   });
 
@@ -408,20 +412,20 @@ export function registerNutritionRoutes(
     identifier: (req) => req.authUser?.id ?? null,
     redis: deps.redis,
   });
-  app.post("/v1/nutrition/diet-plan/make", { preHandler: [app.authenticate, planMakeLimit] }, async (req, reply) => {
+  app.post("/v1/nutrition/diet-plan/make", { preHandler: [app.authenticate, pro, planMakeLimit] }, async (req, reply) => {
     const v = parse(makeDietPlanRequestSchema, req.body, req, reply);
     if (v === null) return;
     return reply.send(await dietPlan.makeDietPlan(nutritionDeps, authedUserId(req), v));
   });
 
   // What Recommended For You shows for food (31f): the person's own pick, keyed on the session's id.
-  app.put("/v1/nutrition/diet-plan/choice", { preHandler: [app.authenticate] }, async (req, reply) => {
+  app.put("/v1/nutrition/diet-plan/choice", { preHandler: [app.authenticate, pro] }, async (req, reply) => {
     const v = parse(putFoodChoiceRequestSchema, req.body, req, reply);
     if (v === null) return;
     return reply.send(await dietPlan.putFoodChoice(readDeps, authedUserId(req), v));
   });
 
-  app.put("/v1/nutrition/diet-plan/days/:day", { preHandler: [app.authenticate] }, async (req, reply) => {
+  app.put("/v1/nutrition/diet-plan/days/:day", { preHandler: [app.authenticate, pro] }, async (req, reply) => {
     const p = parse(dietPlanDayParamsSchema, req.params, req, reply);
     if (p === null) return;
     const v = parse(putDietPlanDayRequestSchema, req.body, req, reply);
@@ -429,14 +433,14 @@ export function registerNutritionRoutes(
     return reply.send(await dietPlan.putDietPlanDay(nutritionDeps, authedUserId(req), p.day, v));
   });
 
-  app.get("/v1/nutrition/diet-plan/days/:day/meals/:meal/measures", { preHandler: [app.authenticate] }, async (req, reply) => {
+  app.get("/v1/nutrition/diet-plan/days/:day/meals/:meal/measures", { preHandler: [app.authenticate, pro] }, async (req, reply) => {
     const p = parse(dietPlanMealParamsSchema, req.params, req, reply);
     if (p === null) return;
     const measures = await dietPlan.planMealMeasures(nutritionDeps, authedUserId(req), p.day, p.meal);
     return measures === null ? notFound(req, reply) : reply.send({ measures });
   });
 
-  app.post("/v1/nutrition/diet-plan/days/:day/swap", { preHandler: [app.authenticate] }, async (req, reply) => {
+  app.post("/v1/nutrition/diet-plan/days/:day/swap", { preHandler: [app.authenticate, pro] }, async (req, reply) => {
     const p = parse(dietPlanDayParamsSchema, req.params, req, reply);
     if (p === null) return;
     const v = parse(swapDietPlanMealRequestSchema, req.body, req, reply);

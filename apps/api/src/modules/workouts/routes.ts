@@ -15,6 +15,7 @@ import * as service from "./service.js";
 import { handleWorkoutSync } from "./service.js";
 import { ForeignWorkoutError } from "./repo.js";
 import type { RedisLike } from "../../redis.js";
+import { proOnly } from "../entitlements/service.js";
 import { tellMembersLeaderboards, type LiveNewsSender } from "../live/news.js";
 
 /** Zod-parse the querystring; 400 with issue paths/codes only (R3.10).
@@ -176,8 +177,8 @@ export function registerWorkoutRoutes(app: FastifyInstance, deps: { sql: Sql; re
   });
 
   // Progress's predictions (ROADMAP 35a; spec Part 2B §5). The person is the session's
-  // own, so there is no id to change; no model call and no quota.
-  app.get("/v1/progress/predictions", { preHandler: [app.authenticate] }, async (req, reply) => {
+  // own, so there is no id to change; no model call and no quota. KWAZO Pro's (ROADMAP 21e-iii).
+  app.get("/v1/progress/predictions", { preHandler: [app.authenticate, proOnly({ sql: deps.sql, redis: deps.redis })] }, async (req, reply) => {
     if (parseQuery(progressPredictionsQuerySchema, req, reply) === null) return;
     return reply.status(200).send(await service.progressPredictions(readDeps, authedUserId(req)));
   });

@@ -30,8 +30,17 @@ export const entitlementsSchema = z.object({
   programs: z.enum(["starter", "all"]).default("starter"),
   global_leaderboards: z.boolean().default(false),
   share_watermark: z.boolean().default(true),
+  /** What only KWAZO Pro has, and a paying business gives its members (ROADMAP Stage 5 21e-iii; Kd,
+   *  rulings/2026-12-05-21e-plan.md): the meal plan and What to eat's ideas, the person's own daily
+   *  numbers and the Nutrients page, the run plan, the pace chart and Progress's predictions. Free
+   *  people have none of them; what they made while paying is kept and comes back when they pay. */
+  pro_features: z.boolean().default(false),
 });
 export type Entitlements = z.infer<typeof entitlementsSchema>;
+
+/** The server's refusal of something only KWAZO Pro has, to a person without it (403). The phone
+ *  shows the lock in its place. */
+export const PRO_ONLY = { error: "pro_only", message: "This comes with KWAZO Pro." } as const;
 
 export const METERED_FEATURES = ["meal_scan", "route_gen"] as const;
 export type MeteredFeatureName = (typeof METERED_FEATURES)[number];

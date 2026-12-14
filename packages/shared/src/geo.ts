@@ -221,6 +221,9 @@ export const runDetailSchema = runSummarySchema.extend({
   records: z.array(runRecordKindSchema),
   /** The pace chart (37c-iii); empty for a run saved before it, or too short for one. */
   paceLine: paceLineSchema,
+  /** The run has a pace chart, and it is KWAZO Pro's (ROADMAP 21e-iii): `paceLine` is sent empty to a
+   *  person without it, and the phone shows the lock in its place. */
+  paceLocked: z.boolean().default(false),
   hillLine: hillLineSchema,
   /** Heart rate from a strap or watch (37f-i): beats a minute over the time running; null for a run
    *  with none. */

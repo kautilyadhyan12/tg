@@ -1,7 +1,7 @@
 // P2.4 — entitlements repo: the ONLY file that reads plans/subscriptions/
 // gym_members for resolution (v1 §6.2). The candidate query is Part 4 §4.1's
 // canonical SQL VERBATIM (R4.5) — do not "improve" it.
-import type { Sql } from "postgres";
+import type { Sql, TransactionSql } from "postgres";
 
 export interface CandidateRow {
   rank: number;
@@ -9,7 +9,7 @@ export interface CandidateRow {
   memberEntitlements: unknown; // gym plan's member doc (null for own rows)
 }
 
-export async function getCandidates(sql: Sql, userId: string): Promise<CandidateRow[]> {
+export async function getCandidates(sql: Sql | TransactionSql, userId: string): Promise<CandidateRow[]> {
   const rows = await sql<
     { rank: number; entitlements: unknown; member_entitlements: unknown }[]
   >`
@@ -56,7 +56,7 @@ export async function getGymMemberDocs(sql: Sql, gymIds: readonly string[]): Pro
 
 /** The free plan document — the merge base (§4.1 "start from the `free`
  *  plan document"). Seeded by Part 4 §8; absence is a boot-order bug. */
-export async function getFreePlanDoc(sql: Sql): Promise<unknown> {
+export async function getFreePlanDoc(sql: Sql | TransactionSql): Promise<unknown> {
   const rows = await sql<{ entitlements: unknown }[]>`
     SELECT entitlements FROM plans WHERE code = 'free'`;
   if (rows[0] === undefined) throw new Error("plans seed missing the 'free' row (Part 4 §8)");

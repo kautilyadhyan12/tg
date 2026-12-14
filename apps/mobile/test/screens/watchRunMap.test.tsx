@@ -69,7 +69,7 @@ function savedRun(id: string, s: Held): RunDetail {
     id, startedAt: at.toISOString(), durationS: 1800, distanceM: 5000, routeName: null, kcalPoint: 320, source: "health_connect", name: "Evening Run",
     day: dayKey(at), elapsedS: 1800, climbM: null, shape: null, indoor: false, fromApp: "Samsung Health", polyline: null, distanceFrom: "app", steps: null,
     trackStarts: [0], splitsKm: [], splitsMi: [], effort: null, note: null, leftOutM: 0, leftOutS: 0, bests: { k1: null, mile: null, k5: null, k10: null },
-    records: [], paceLine: [], hillLine: [], heartAvg: null, heartMax: null, heartLine: [], heartZones: null,
+    records: [], paceLine: [], paceLocked: false, hillLine: [], heartAvg: null, heartMax: null, heartLine: [], heartZones: null,
   };
 }
 

@@ -7,7 +7,7 @@
 // Idempotent: upsert on plans.code / feature_flags.key — running twice is a no-op.
 // Exercises = the full Part 2 §6 catalog (58) from @app/shared's reviewed
 // table; definitions / achievements seeds land with their own tasks.
-import { desc, eq, inArray } from "drizzle-orm";
+import { desc, eq, inArray, sql } from "drizzle-orm";
 import { CATALOG_58, GYM_TRIAL_DAYS, exerciseDefinitionSchema, exerciseNameKey } from "@app/shared";
 import squatDef from "@app/engine/definitions/squat.json" with { type: "json" };
 import jumpSquatDef from "@app/engine/definitions/jump_squat.json" with { type: "json" };
@@ -37,6 +37,9 @@ const proEntitlements = {
   programs: "all",
   global_leaderboards: true,
   share_watermark: false,
+  // The meal plan, What to eat's ideas, own daily numbers, the Nutrients page, the run plan, the pace
+  // chart and the predictions (Kd, rulings/2026-12-05-21e-plan.md; ROADMAP 21e-iii).
+  pro_features: true,
 } as const;
 
 /** What a MEMBER of a paying gym gets. **One difference from the paid consumer
@@ -63,6 +66,7 @@ const freeEntitlements = {
   programs: "starter",
   global_leaderboards: false, // v1 §9.1: free = view + gym boards
   share_watermark: true,
+  pro_features: false,
 } as const;
 
 type PlanSeed = typeof plans.$inferInsert;
@@ -275,6 +279,15 @@ async function seedAll(db: SeedDb): Promise<void> {
   await db
     .update(plans)
     .set({ active: false })
+    .where(inArray(plans.code, [...RETIRED_PLAN_CODES]));
+  // Somebody still on a retired plan pays for it, or is a member of a business that does: what only KWAZO Pro has
+  // is theirs too (ROADMAP 21e-iii). A person's plan gives it to them; a business's gives it to its members.
+  await db
+    .update(plans)
+    .set({
+      entitlements: sql`CASE WHEN ${plans.audience} = 'consumer' THEN ${plans.entitlements} || '{"pro_features": true}'::jsonb ELSE ${plans.entitlements} END`,
+      memberEntitlements: sql`CASE WHEN ${plans.memberEntitlements} IS NULL THEN NULL ELSE ${plans.memberEntitlements} || '{"pro_features": true}'::jsonb END`,
+    })
     .where(inArray(plans.code, [...RETIRED_PLAN_CODES]));
   for (const flag of flagRows) {
     await db.insert(featureFlags).values(flag).onConflictDoNothing();

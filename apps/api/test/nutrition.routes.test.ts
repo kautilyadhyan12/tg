@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { MEAL_SCAN_SAVE_SECONDS, bodyMeasurementListResponseSchema, bodyMeasurementSchema, mealPhotoAnalysisSchema, nutritionTargetsResponseSchema, type VisionEvidence, type VisionItem } from "@app/shared";
 import { buildApp } from "../src/app.js";
+import { givePro } from "./givePro.js";
 import { loadConfig } from "../src/config.js";
 import { createMemoryRedis, type RedisLike } from "../src/redis.js";
 import { quotaKey } from "../src/modules/quotas/service.js";
@@ -716,6 +717,8 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
     const call=(method:"GET"|"POST"|"PUT"|"PATCH",path:string,access:string,body?:unknown)=>ring.inject({method,url:path,cookies:access===""?{}:{accessToken:access},headers:body===undefined?{}:{"content-type":"application/json"},...(body===undefined?{}:{payload:JSON.stringify(body)})});
     const person=async(email:string)=>{const reg=await call("POST","/v1/auth/register","",{email,password:PASSWORD,displayName:"P26a Own"});if(reg.statusCode!==201)throw new Error(reg.body);const login=await call("POST","/v1/auth/login","",{email,password:PASSWORD});return{userId:reg.json<{userId:string}>().userId,access:login.cookies.find((c)=>c.name==="accessToken")?.value??""};};
     const t=await person("p26a-own@example.com");
+    // One's own numbers are KWAZO Pro's (21e-iii).
+    await givePro(sql,t.userId);
     const own={source:"own",kcal:1500,proteinG:150,carbsG:120,fatG:45};
     const get=(access:string)=>call("GET","/v1/nutrition/targets",access);
     const put=(access:string,body:unknown)=>call("PUT","/v1/nutrition/targets",access,body);
@@ -803,6 +806,7 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
     // all — and may still not type one. Read off the flag this passes; read off
     // the reasons, as the server does, it is refused at the same figure.
     const teen=await person("p26a-own3@example.com");
+    await givePro(sql,teen.userId);
     expect((await call("PATCH","/v1/users/me/onboarding",teen.access,await ageFirst(sql,teen.userId,{weightGoal:"maintain",age:40,gender:"female",heightCm:165,weightKg:60,dayActivity:"sitting",trainingDays:3,sessionMinutes:45}))).statusCode).toBe(200);
     // A 17-year-old's date of birth (14e-i).
     await setAge(sql, teen.userId, 17);
@@ -820,6 +824,7 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
     // person's numbers are their own and neither set reaches the other. Their
     // body is heavy (120 kg at 175 cm), the plan tests' second golden.
     const u=await person("p26a-own2@example.com");
+    await givePro(sql,u.userId);
     expect((await call("PATCH","/v1/users/me/onboarding",u.access,await ageFirst(sql,u.userId,{weightGoal:"lose",age:35,gender:"male",heightCm:175,weightKg:120,targetWeightKg:90,pace:"steady",dayActivity:"sitting",trainingDays:3,sessionMinutes:45}))).statusCode).toBe(200);
     expect((await get(u.access)).json()).toMatchObject({source:"app",own:null,ownHeld:null,targets:{kcal:2192}});
     expect((await put(u.access,{source:"own",kcal:2400,proteinG:190,carbsG:230,fatG:70})).json()).toMatchObject({source:"own",targets:{kcal:2400,bmr:2124,tdee:2742}});

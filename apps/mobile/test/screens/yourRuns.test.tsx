@@ -62,6 +62,7 @@ function makeRun(n: number, name: string, km: number, minutes: number, daysAgo: 
     bests: { k1: null, mile: null, k5: null, k10: null },
     records: [],
     paceLine: [],
+    paceLocked: false,
     hillLine: [],
     heartAvg: null,
     heartMax: null,

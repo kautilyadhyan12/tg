@@ -17,6 +17,7 @@ import {
   type SaveAppWorkoutRequest,
 } from "@app/shared";
 import { buildApp } from "../src/app.js";
+import { givePro } from "./givePro.js";
 import { loadConfig } from "../src/config.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import { createMemoryRedis } from "../src/redis.js";
@@ -166,6 +167,7 @@ d("gym workouts from a watch (real Postgres)", { timeout: 60_000 }, () => {
     await sql`DELETE FROM user_achievements WHERE user_id IN (${mine})`;
     await sql`DELETE FROM user_xp WHERE user_id IN (${mine})`;
     await sql`DELETE FROM streaks WHERE user_id IN (${mine})`;
+    await sql`DELETE FROM subscriptions WHERE owner_type = 'user' AND owner_id IN (SELECT id FROM users WHERE email LIKE 'appworkouts-%@example.com')`;
     await sql`DELETE FROM users WHERE email LIKE 'appworkouts-%@example.com'`;
   };
 
@@ -340,6 +342,8 @@ d("gym workouts from a watch (real Postgres)", { timeout: 60_000 }, () => {
   describe("every place workouts are counted shows it; what pays XP does not (Kd, 2026-12-04)", () => {
     it("Today's totals and week, Progress's Trends and a training-days goal count it; this week's challenges, which pay XP, do not", async () => {
       const asha = await makeUser();
+      // Progress's Predictions are KWAZO Pro's (21e-iii).
+      await givePro(sql, asha.id);
       const start = Date.now() - 3 * HOUR;
       expect(await send(asha.cookies, workout(start, 50 * MIN, { kcal: 310, pauses: [[20 * MIN, 30 * MIN]] }))).toBe("added");
       const overview = JSON.parse((await inject({ method: "GET", url: "/v1/progress/overview?period=all", cookies: asha.cookies })).body) as Record<string, unknown>;

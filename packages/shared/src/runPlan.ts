@@ -243,7 +243,7 @@ export interface PlanAhead {
 }
 
 export type RunPlan =
-  | { kind: "none"; why: "safe_mode" | "not_for_me" }
+  | { kind: "none"; why: "safe_mode" | "not_for_me" | "pro_only" }
   | {
       kind: "c25k";
       week: number;
@@ -652,7 +652,9 @@ const aheadSchema = z.object({ week: z.number().int(), m: z.number().int().nulla
 const pacesSchema = z.object({ easy: z.tuple([z.number(), z.number()]), steady: z.tuple([z.number(), z.number()]), fast: z.number() });
 
 export const runPlanSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("none"), why: z.enum(["safe_mode", "not_for_me"]) }),
+  // `pro_only`: the run plan is KWAZO Pro's (ROADMAP 21e-iii); the server answers it to a free person
+  // outside Safe mode, with nothing of their plan, which is kept for the day they pay.
+  z.object({ kind: z.literal("none"), why: z.enum(["safe_mode", "not_for_me", "pro_only"]) }),
   z.object({ kind: z.literal("c25k"), week: z.number().int(), days: z.array(planDaySchema), ahead: z.array(aheadSchema), goal: z.enum(RUN_GOALS), repeat: z.boolean() }),
   z.object({
     kind: z.literal("runner"),

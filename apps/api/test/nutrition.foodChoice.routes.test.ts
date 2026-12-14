@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { dietPlanResponseSchema, type DietPlanResponse } from "@app/shared";
 import { buildApp } from "../src/app.js";
+import { giveProByEmail } from "./givePro.js";
 import { loadConfig } from "../src/config.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import type { FoodSearchProvider } from "../src/modules/nutrition/openfoodfacts.adapter.js";
@@ -98,6 +99,7 @@ d("Recommended For You's choice for food (real Postgres)", () => {
     expect(login.statusCode).toBe(200);
     const cookies = cookieMap(login);
     expect((await inject({ method: "PATCH", url: "/v1/users/me/onboarding", body: await ageFirstByEmail(sql, email, PLAN_ANSWERS), cookies })).statusCode).toBe(200);
+await giveProByEmail(sql, email);
     return cookies;
   };
   const parsed = (res: { statusCode: number; body: string }): DietPlanResponse => {
@@ -118,6 +120,7 @@ d("Recommended For You's choice for food (real Postgres)", () => {
   const clear = async () => {
     await sql`DELETE FROM recommended_choices WHERE user_id IN (${mine})`;
     await sql`DELETE FROM diet_plans WHERE user_id IN (${mine})`;
+    await sql`DELETE FROM subscriptions WHERE owner_type = 'user' AND owner_id IN (SELECT id FROM users WHERE email LIKE 'foodchoice-%@example.com')`;
     await sql`DELETE FROM users WHERE email LIKE 'foodchoice-%@example.com'`;
   };
 
