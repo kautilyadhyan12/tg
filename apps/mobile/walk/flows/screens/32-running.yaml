@@ -14,17 +14,13 @@ appId: ${APP_ID}
 # person would. Apple's simulator has no Bluetooth to find a monitor with, so the box says what such a phone says; a real
 # iPhone looks for monitors (the borrowed iPhone's list). Last of this part, so a press it misses costs no picture after it.
 # Left by its Close.
+# Pressed in the middle of the page: found at its bottom edge, a button lies under the tab bar and the press opens Me
+# (21e-iii's merge walk and 41f-ii's, a small iPhone: the free plan's taller training box and the Steps box moved it there).
 - scrollUntilVisible:
     element:
       text: "Connect a heart rate monitor"
     direction: DOWN
-# Found at the bottom edge on the small iPhone, under the tab bar, where a press opened Me (41f-ii's walk, run
-# 49221280681): lifted a quarter of the screen first, on the left, clear of Start, as part 33 does.
-- swipe:
-    start: "15%, 72%"
-    end: "15%, 47%"
-    duration: 800
-- waitForAnimationToEnd
+    centerElement: true
 - tapOn: "Connect a heart rate monitor"
 - runFlow:
     when:
