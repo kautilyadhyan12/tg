@@ -27,11 +27,17 @@ const PASSWORD = "a-Perfectly-fine-pw-1"; // dummy fixture, gitleaks:allow
 const LIVE_PLAN = "zz_memberlist_leak";
 const TEST_TIMEOUT_MS = 60_000;
 
+/** A random word with no digits: a UUID's digits written as letters. Each sentinel is made of these, never of a UUID as it
+ *  is: one in a few hundred UUIDs holds a run of digits that is a card number by the import's own rule ("5774-4213-9616-47"
+ *  in "Marian 60168bff-5774-4213-9616-47b998…", run 49125347390, 2026-12-13), and the cell is then masked as a card,
+ *  so the name is not on the page the test reads, whatever the logger did. */
+const randomWord = (): string => randomUUID().replace(/\d/g, (d) => "ghijklmnop".charAt(Number(d)));
+
 /** Made at run time, so no source line the logger might print can hold them. */
-const NAME = `Marian ${randomUUID()}`;
-const ADDRESS = `${randomUUID()}@realgym.example`;
+const NAME = `Marian ${randomWord()}`;
+const ADDRESS = `${randomWord()}@realgym.example`;
 const PHONE = "+447911223344";
-const MEMBER_NUMBER = `MBR-${randomUUID()}`;
+const MEMBER_NUMBER = `MBR-${randomWord()}`;
 /** **THE THREE WORDS FIT INSIDE `MEMBER_LIST_MAX_STATUS_CHARS`, AND THAT IS NOT
  *  TIDINESS.** A gym's status, membership and payment words are each cut at 40
  *  characters on the way in, so a 43-character sentinel is STORED as a 40-character
@@ -47,21 +53,21 @@ const MEMBER_NUMBER = `MBR-${randomUUID()}`;
  *  295 in 200,000 uuids. The membership column was then not read, the hand-edit
  *  refusal had nothing to refuse, and the confirm answered 200 for 409 on GitHub.
  *  An IBAN's third and fourth characters are digits, so a third letter rules it out. */
-const STATUS_WORD = `Frz${randomUUID()}`;
+const STATUS_WORD = `Frz${randomWord()}`;
 /** THE WIDER RECORD'S OWN SENTINELS (3a-v-b, §11.1): the gym's membership and payment
  *  words, a plain day, and a cell of one of the gym's OWN columns. The cell is the one
  *  worth naming on its own — it is free text a gym can put anything in, and it is the
  *  only value in this file that never existed before Part 2 of the re-plan. */
-const MEMBERSHIP_WORD = `Gym${randomUUID()}`;
-const PAYMENT_WORD = `Pay${randomUUID()}`;
-const OWN_CELL = `Locker-${randomUUID()}`;
+const MEMBERSHIP_WORD = `Gym${randomWord()}`;
+const PAYMENT_WORD = `Pay${randomWord()}`;
+const OWN_CELL = `Locker-${randomWord()}`;
 /** What staff TYPE by hand (3a-iv, §11.6): a person, a changed word, and one of the
  *  gym's own cells, each sent in a request body. */
-const TYPED_NAME = `Typed ${randomUUID()}`;
-const TYPED_ADDRESS = `${randomUUID()}@typed.example`;
+const TYPED_NAME = `Typed ${randomWord()}`;
+const TYPED_ADDRESS = `${randomWord()}@typed.example`;
 const TYPED_PHONE = "+447911998877";
-const TYPED_WORD = `Typ${randomUUID()}`;
-const TYPED_CELL = `Note-${randomUUID()}`;
+const TYPED_WORD = `Typ${randomWord()}`;
+const TYPED_CELL = `Note-${randomWord()}`;
 
 const csv = (rows: string[][]): Buffer => Buffer.from(rows.map((r) => r.join(",")).join("\r\n"), "utf8");
 
@@ -261,7 +267,7 @@ d("a member file reaches no log (real Postgres, the loudest logger)", () => {
         // reply that named the person instead would put a member's name in a 409.
         await sql`
           UPDATE gym_member_list_entries
-          SET membership_type = ${`X-${randomUUID()}`}, hand_edited = ARRAY['membershipType']
+          SET membership_type = ${`X-${randomWord()}`}, hand_edited = ARRAY['membershipType']
           WHERE gym_id = ${gymId}`;
         const again = await json(uploads, body, cookies);
         expect(again.statusCode).toBe(201);
