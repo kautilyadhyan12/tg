@@ -14,10 +14,13 @@ appId: ${APP_ID}
     text: "Running"
     optional: true
 - waitForAnimationToEnd
+# Pressed in the middle of the page: found at its bottom edge, a button lies under the tab bar and the press opens Me
+# (21e-iii's merge walk, a small iPhone: the free plan's taller training box moved it there).
 - scrollUntilVisible:
     element:
       text: "Set up runs from a watch"
     direction: DOWN
+    centerElement: true
 - tapOn: "Set up runs from a watch"
 - extendedWaitUntil:
     visible: "Add the runs and workouts from your watch.*"
@@ -44,6 +47,7 @@ appId: ${APP_ID}
     element:
       text: "(Morning|Afternoon|Evening|Night) Run, .*Health Seed.*"
     direction: UP
+    centerElement: true
 - takeScreenshot: 33-apple-health-last-run
 # Its page: the heart rate its own app saved (128 to 157), never the other app's 199 over the same minutes (the helper's
 # second copy): KWAZO reads a run's heart rate from its own app alone (round one: the filter the laptop cannot run).
