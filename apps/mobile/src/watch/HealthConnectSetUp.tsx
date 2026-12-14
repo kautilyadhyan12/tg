@@ -52,28 +52,26 @@ export function useHealthLink(): { link: HealthLink | null; view: HealthLinkView
   return { link, view };
 }
 
-/** Whether this phone counts steps through Health Connect (Android 14 and later): what Set up and Disconnect name. */
+/** Whether this phone counts steps through Health Connect (Android 14 and later) or Apple Health (every iPhone, 41f-ii):
+ *  what Set up and Disconnect name. */
 export const phoneSteps = (): boolean => healthNative?.stepsStatus() === "available";
-/** Whether this phone reads weight: every Android with Health Connect; an iPhone from 41f-ii. */
-export const phoneWeight = (): boolean => healthNative?.weightStatus?.() !== "none";
 /** "runs, workouts, steps and weight", or "runs, workouts and weight" on a phone that cannot count steps (weight since 40c,
- *  workouts since 40d: they come in with runs, under Android's one Exercise switch), "runs and workouts" on an iPhone until
- *  41f-ii. "Workouts", never "gym workouts": KWAZO is for every kind of fitness business, and a yoga studio's member never
- *  reads "gym" (round one's CI). */
-export const kinds = (steps: boolean, weight = true): string => ["runs", "workouts", ...(steps ? ["steps"] : []), ...(weight ? ["weight"] : [])].reduce(listing);
-export const Kinds = (steps: boolean, weight = true): string => {
-  const said = kinds(steps, weight);
+ *  workouts since 40d: they come in with runs, under Android's one Exercise switch). "Workouts", never "gym workouts": KWAZO
+ *  is for every kind of fitness business, and a yoga studio's member never reads "gym" (round one's CI). */
+export const kinds = (steps: boolean): string => ["runs", "workouts", ...(steps ? ["steps"] : []), "weight"].reduce(listing);
+export const Kinds = (steps: boolean): string => {
+  const said = kinds(steps);
   return said.charAt(0).toUpperCase() + said.slice(1);
 };
 /** "a, b and c", one name at a time. */
 function listing(said: string, next: string, i: number, all: readonly string[]): string {
   return i === all.length - 1 ? `${said} and ${next}` : `${said}, ${next}`;
 }
-/** The switches in the phone's own box that set up allows, as it names them: Android's Exercise, Steps and Weight;
- *  Apple's Workouts (41f-i), "or" between them. */
-function switchNames(steps: boolean, weight: boolean): string {
-  const names = [Platform.OS === "ios" ? "Workouts" : "Exercise", ...(steps ? ["Steps"] : []), ...(weight ? ["Weight"] : [])];
-  return names.length === 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} or ${names.at(-1) ?? ""}`;
+/** The switches in the phone's own box that set up allows, as it names them: Android's Exercise, Steps and Weight; Apple's
+ *  Workouts, Steps and Weight (41f-i, 41f-ii), "or" between them. */
+function switchNames(steps: boolean): string {
+  const names = [Platform.OS === "ios" ? "Workouts" : "Exercise", ...(steps ? ["Steps"] : []), "Weight"];
+  return `${names.slice(0, -1).join(", ")} or ${names.at(-1) ?? ""}`;
 }
 
 /** The Set up step: what KWAZO will read, the watch's own sharing, another account's set up on this phone, and Set up,
@@ -85,7 +83,6 @@ export function SetUpStep({ othersHere, onSetUp, onNotNow }: { othersHere: boole
   /** Android said no to its box: pressed again, it may show nothing, so Health Connect's own page is offered too. */
   const [refused, setRefused] = useState(false);
   const steps = phoneSteps();
-  const weight = phoneWeight();
   const HC = healthStoreName();
   // Disconnected since KWAZO was opened: Android takes the permissions back when it closes, and would undo a Set up now.
   if (link?.needsRestart() === true) {
@@ -101,15 +98,13 @@ export function SetUpStep({ othersHere, onSetUp, onNotNow }: { othersHere: boole
       <Txt kind="body">
         {steps
           ? `Add your runs, workouts, daily steps and weight to KWAZO from ${HC}, starting with the last 30 days. Using a watch or a smart scale? First turn on sharing in its app.`
-          : weight
-            ? `Add the runs and workouts from your watch and the weight from your smart scale to KWAZO, starting with the last 30 days. First, turn on sharing with ${HC} in their apps.`
-            : `Add the runs and workouts from your watch to KWAZO, starting with the last 30 days. If your watch has its own app, first turn on sharing with ${HC} there.`}
+          : `Add the runs and workouts from your watch and the weight from your smart scale to KWAZO, starting with the last 30 days. First, turn on sharing with ${HC} in their apps.`}
       </Txt>
       {othersHere ? (
-        <Txt kind="small" colour="orange">{`Another account on this phone has connected ${HC}, so the ${kinds(steps, weight)} in it may be theirs.`}</Txt>
+        <Txt kind="small" colour="orange">{`Another account on this phone has connected ${HC}, so the ${kinds(steps)} in it may be theirs.`}</Txt>
       ) : null}
       {refused ? (
-        <Txt kind="small" colour="badText">{`To set up, allow ${switchNames(steps, weight)} in ${HC}.`}</Txt>
+        <Txt kind="small" colour="badText">{`To set up, allow ${switchNames(steps)} in ${HC}.`}</Txt>
       ) : null}
       {/* Google asks apps never to offer "Connect" to Health Connect itself, and to say "Set up". */}
       <Button
@@ -139,13 +134,12 @@ export function DisconnectStep({ othersHere, onKeep, onDone }: { othersHere: boo
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const steps = phoneSteps();
-  const weight = phoneWeight();
   const HC = healthStoreName();
   const iPhone = Platform.OS === "ios";
   if (done) {
     return (
       <View style={styles.step}>
-        <Txt kind="body">{`Disconnected. ${Kinds(steps, weight)} already saved stay in your account.`}</Txt>
+        <Txt kind="body">{`Disconnected. ${Kinds(steps)} already saved stay in your account.`}</Txt>
         {iPhone ? (
           <>
             <Txt kind="small">{`KWAZO stays allowed in ${HC} until you turn it off there.`}</Txt>
@@ -160,8 +154,8 @@ export function DisconnectStep({ othersHere, onKeep, onDone }: { othersHere: boo
     <View style={styles.step}>
       <Txt kind="body">
         {othersHere && !iPhone
-          ? `KWAZO will stop reading ${HC} for every account on this phone. ${Kinds(steps, weight)} already saved stay in your account.`
-          : `KWAZO will stop reading your ${kinds(steps, weight)} from ${HC}. ${Kinds(steps, weight)} already saved stay in your account.`}
+          ? `KWAZO will stop reading ${HC} for every account on this phone. ${Kinds(steps)} already saved stay in your account.`
+          : `KWAZO will stop reading your ${kinds(steps)} from ${HC}. ${Kinds(steps)} already saved stay in your account.`}
       </Txt>
       <Button
         kind="danger"

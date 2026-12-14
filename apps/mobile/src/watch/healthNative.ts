@@ -1,6 +1,6 @@
 // Runs from a watch, steps and weight (ROADMAP Stage 5 items 40a, 40b and 40c), through Health Connect: this app's Android code in
-// `modules/health-connect`. On an iPhone, Apple Health's (41f-i: runs and gym workouts; `appleHealthNative.ts`), handed to
-// the same code in the same shapes. The tests hand in their own; a phone without either is a phone with nothing to connect.
+// `modules/health-connect`. On an iPhone, Apple Health's (41f-i and 41f-ii; `appleHealthNative.ts`), handed to the same code
+// in the same shapes. The tests hand in their own; a phone without either is a phone with nothing to connect.
 import { requireOptionalNativeModule } from "expo";
 import { Platform } from "react-native";
 import { appleHealthNative, type AppleNative } from "./appleHealthNative";
@@ -12,6 +12,9 @@ export interface HealthNative {
   ownApp(): string;
   /** The permissions allowed, of those the app asks for. */
   granted(): Promise<string[]>;
+  /** The permissions the phone's own box has never asked this app about: an iPhone's, where Apple says so (41f-ii);
+   *  Android cannot tell, and has none. */
+  unasked?: () => Promise<string[]>;
   /** Health Connect's own box for runs alone (Allow, where runs were left off); the permissions allowed when it closes. */
   ask(): Promise<string[]>;
   /** Set up (40b): Android's own box, once, for everything KWAZO reads (runs, and steps on Android 14 and later), a
@@ -35,8 +38,8 @@ export interface HealthNative {
   openStore(): boolean;
   /** Where Health Connect's "Read privacy policy" link goes. */
   setPrivacyUrl(url: string): boolean;
-  /** Whether this phone can count steps (40b): "available" on Android 14 and later with Health Connect, "update" where
-   *  Health Connect is to be updated, "none" otherwise. */
+  /** Whether this phone can count steps (40b): "available" on Android 14 and later with Health Connect, and on an iPhone
+   *  with Apple Health; "update" where Health Connect is to be updated; "none" otherwise. */
   stepsStatus(): string;
   /** Android's own box asking for Steps alone (40b: Allow, where steps were left off); the permissions allowed when it
    *  closes. */
@@ -49,9 +52,6 @@ export interface HealthNative {
   /** The weighings saved between two times (epoch ms), read through phoneWeighInsSchema; null where weight may not be
    *  read. */
   weighIns(fromMs: number, toMs: number): Promise<unknown>;
-  /** Whether this phone reads weight: "none" on an iPhone until 41f-ii. Android's has none, and reads weight wherever
-   *  Health Connect is (`status`). */
-  weightStatus?: () => string;
 }
 
 export const healthNative: HealthNative | null =

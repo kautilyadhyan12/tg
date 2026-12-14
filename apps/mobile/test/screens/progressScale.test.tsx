@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { AppState, Platform, type AppStateStatus } from "react-native";
 import { weighInsFromAppRequestSchema, type WeighInFromApp } from "@app/shared";
 import { App } from "../../src/App";
+import { appleHealthNative, type AppleKind } from "../../src/watch/appleHealthNative";
 import { phoneRunFiles } from "../../src/screens/running/recorder";
 import type { Ask, AskInit } from "../../src/session/calls";
 import { weighInId } from "../../src/watch/weightSync";
@@ -32,6 +33,7 @@ interface Health {
   allAsks: number;
   weightAsks: number;
   opened: string[];
+  apple: unknown;
   reset: () => void;
 }
 const health = jest.requireMock<{ health: Health }>("../../src/watch/healthNative").health;
@@ -287,5 +289,107 @@ describe("I step on my smart scale, and my weight in KWAZO is that weighing", ()
     expect(await screen.findByText("To add weigh-ins from a smart scale, update Google Health Connect.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Update Google Health Connect" }));
     expect(health.opened).toEqual(["store"]);
+  });
+});
+
+// 41f-ii: on an iPhone the weighings come from Apple Health, said by its name, never Android's. Apple never says whether
+// KWAZO may read Weight, so Body's line, once set up there, says where to check, with Open Apple Health.
+describe("I step on my smart scale with an iPhone, and my weight in KWAZO is that weighing", () => {
+  /** An iPhone's Apple Health holding a scale's two weighings (handed over in kilograms, with the app and no device). */
+  function iPhone() {
+    const apple = { asked: new Set<AppleKind>(), askedFor: [] as string[], opened: 0, cannotSay: false };
+    health.apple = appleHealthNative({
+      status: () => "available",
+      ownApp: () => "com.kwazo.feature2",
+      asked: (what) => (apple.cannotSay ? Promise.reject(new Error("Apple Health could not say now")) : Promise.resolve(apple.asked.has(what))),
+      ask: (what) => {
+        apple.askedFor.push(what);
+        for (const kind of what === "all" ? (["workouts", "steps", "weight"] as const) : [what]) apple.asked.add(kind);
+        return Promise.resolve(true);
+      },
+      workouts: () => Promise.resolve([]),
+      workout: () => Promise.resolve(null),
+      stepDays: () => Promise.resolve([]),
+      weighIns: () =>
+        Promise.resolve([
+          ["5E1C0A2B-0D9E-4F7A-8B6C-1D2E3F4A5B6C", Date.now() - 25 * HOUR, 83.1, "com.withings.wiScaleNG", "Health Mate", null],
+          ["6A7B8C9D-0E1F-4A2B-9C3D-4E5F6A7B8C9D", Date.now() - HOUR, 82.6, "com.withings.wiScaleNG", "Health Mate", null],
+        ]),
+      openHealth: () => {
+        apple.opened += 1;
+        return true;
+      },
+    });
+    return apple;
+  }
+  beforeEach(() => {
+    Object.defineProperty(Platform, "OS", { value: "ios", configurable: true });
+  });
+
+  it("Set up from Body opens Apple's one box; this morning's weighing is the weight, from Health Mate; the line says where to check", async () => {
+    const apple = iPhone();
+    const s = scaleServer();
+    await openBody(s);
+    await fireEvent.press(await screen.findByRole("button", { name: "Set up weigh-ins from a smart scale" }));
+    const setUp = within(await screen.findByTestId("health-connect-set-up"));
+    expect(setUp.getByText("Add your runs, workouts, daily steps and weight to KWAZO from Apple Health, starting with the last 30 days. Using a watch or a smart scale? First turn on sharing in its app.")).toBeTruthy();
+    await fireEvent.press(setUp.getByRole("button", { name: "Set up" }));
+    expect(apple.askedFor).toEqual(["all"]);
+    expect(await screen.findByText("Weigh-ins from your smart scale now come in each time you open KWAZO.")).toBeTruthy();
+    expect(screen.getByText("None coming in? Check that KWAZO is allowed to read Weight in Apple Health.")).toBeTruthy();
+    expect(await screen.findByLabelText(/^Weight 82\.6 kg, /)).toBeTruthy();
+    expect(s.sent.map((w) => [w.weightKg, w.appName, w.app])).toEqual([
+      [83.1, "Health Mate", "com.withings.wiScaleNG"],
+      [82.6, "Health Mate", "com.withings.wiScaleNG"],
+    ]);
+    await fireEvent.press(screen.getByRole("button", { name: "Open Apple Health" }));
+    expect(apple.opened).toBe(1);
+    expect(screen.queryAllByText(/Health Connect/)).toEqual([]);
+  });
+
+  // Round one, L1: set up before weight came to the iPhone, Apple's box never asked about Weight: Body asks, with Allow, and
+  // never says KWAZO isn't allowed.
+  it("set up before weight came to the iPhone: Body asks with Allow, and Apple's box asks about Weight alone", async () => {
+    const apple = iPhone();
+    apple.asked.add("workouts");
+    await setUpFile(RAVI.id, { weightAsked: true });
+    const s = scaleServer();
+    await openBody(s);
+    expect(await screen.findByText("Add weigh-ins from your smart scale.")).toBeTruthy();
+    expect(screen.queryByText(/isn't allowed/)).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Allow weigh-ins from a smart scale" }));
+    expect(await screen.findByText("Weigh-ins from your smart scale now come in each time you open KWAZO.")).toBeTruthy();
+    expect(apple.askedFor).toEqual(["weight"]);
+    expect(s.sent.map((w) => w.weightKg)).toEqual([83.1, 82.6]);
+  });
+
+  // 41f-ii's re-check: Apple not saying what its box was answered for is never said as weight not allowed.
+  it("Apple cannot say what KWAZO may read: Body says the weigh-ins couldn't be checked, and Try again brings them in once it can", async () => {
+    const apple = iPhone();
+    for (const kind of ["workouts", "steps", "weight"] as const) apple.asked.add(kind);
+    apple.cannotSay = true;
+    await setUpFile(RAVI.id);
+    const s = scaleServer();
+    await openBody(s);
+    expect(await screen.findByText("Weigh-ins from your smart scale couldn't be checked.")).toBeTruthy();
+    expect(screen.queryByText(/isn't allowed/)).toBeNull();
+    expect(s.sent).toEqual([]);
+    apple.cannotSay = false;
+    await fireEvent.press(screen.getByRole("button", { name: "Check weigh-ins from a smart scale again" }));
+    expect(await screen.findByLabelText(/^Weight 82\.6 kg, /)).toBeTruthy();
+    expect(screen.queryByText("Weigh-ins from your smart scale couldn't be checked.")).toBeNull();
+    expect(s.sent.map((w) => w.weightKg)).toEqual([83.1, 82.6]);
+  });
+
+  it("somebody else signed in on the same iPhone: nothing is read or sent for them until they set it up themselves", async () => {
+    const apple = iPhone();
+    // Ravi set up on this iPhone: Apple's box answered, and Apple lets the app read for everybody.
+    for (const kind of ["workouts", "steps", "weight"] as const) apple.asked.add(kind);
+    await setUpFile(RAVI.id);
+    const s = scaleServer(ASHA);
+    await openBody(s);
+    expect(await screen.findByRole("button", { name: "Set up weigh-ins from a smart scale" })).toBeTruthy();
+    expect(screen.queryByLabelText(/^Weight 82\.6 kg, /)).toBeNull();
+    expect(s.sent).toEqual([]);
   });
 });

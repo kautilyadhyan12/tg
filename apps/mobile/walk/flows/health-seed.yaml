@@ -6,7 +6,7 @@ appId: com.kwazo.walk.healthseed
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: "Health Access|Saved 3|Not saved.*"
+    visible: "Health Access|Saved 5|Not saved.*"
     timeout: 60000
 # Apple's box can give up before it shows on a pretend iPhone just set up ("Authorization session timed out", seen once on
 # the line, 2026-12-13): opened once more, it shows.
@@ -17,7 +17,7 @@ appId: com.kwazo.walk.healthseed
       - launchApp:
           stopApp: true
       - extendedWaitUntil:
-          visible: "Health Access|Saved 3"
+          visible: "Health Access|Saved 5"
           timeout: 60000
 - runFlow:
     when:
@@ -25,7 +25,7 @@ appId: com.kwazo.walk.healthseed
     commands:
       - runFlow: apple-box.yaml
 - extendedWaitUntil:
-    visible: "Saved 3"
+    visible: "Saved 5"
     timeout: 60000
 - stopApp
 - launchApp:

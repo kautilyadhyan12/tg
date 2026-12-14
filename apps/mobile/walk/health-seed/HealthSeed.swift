@@ -2,15 +2,19 @@ import CoreLocation
 import HealthKit
 import SwiftUI
 
-// THE WALK'S HELPER FOR APPLE HEALTH (ROADMAP Stage 5 41f-i). Never part of KWAZO, never on a real iPhone: built on GitHub's
-// Mac for the pretend iPhone alone (build.sh), it saves into that iPhone's Apple Health what a watch's app would, so the walk
-// can picture KWAZO bringing it in: an outdoor run of 30 hours ago with its route, its heart rate, its distance, its active
-// calories and a pause; a strength workout of 3 hours ago; and a walk of 6 hours ago, which KWAZO passes over.
-// Apple's box asks first; the walk answers it as a person would (flows/health-seed.yaml). It says "Saved 3" when done.
+// THE WALK'S HELPER FOR APPLE HEALTH (ROADMAP Stage 5 41f-i, 41f-ii). Never part of KWAZO, never on a real iPhone: built on
+// GitHub's Mac for the pretend iPhone alone (build.sh), it saves into that iPhone's Apple Health what a watch's or a smart
+// scale's app would, so the walk can picture KWAZO bringing it in: an outdoor run of 30 hours ago with its route, its heart
+// rate, its distance, its active calories and a pause; a strength workout of 3 hours ago; a walk of 6 hours ago, which KWAZO
+// passes over; 8,765 steps yesterday and 4,321 so far today; and a weighing of 174.2 lb two hours ago, saved in pounds as an
+// American scale's app saves it (79.02 kg). Apple's box asks first; the walk answers it as a person would
+// (flows/health-seed.yaml). It says "Saved 5" when done.
 //
 // Built a second time as "Health Other" (build.sh), it is another app: it saves a heart rate of 199 over the run's minutes,
-// and nothing else, saying "Saved other". KWAZO reads a run's heart rate from the run's own app alone, so the run's page
-// never shows 199 (screens/33-apple-health.yaml: round one's test of that filter, which the laptop cannot run).
+// and today's 4,321 steps again over the very same minutes, saying "Saved other". KWAZO reads a run's heart rate from the
+// run's own app alone, so the run's page never shows 199 (round one's test of that filter, which the laptop cannot run);
+// and a day's steps as Apple Health adds them up, a step seen by two apps once, so the Steps box says 4,321, never 8,642
+// (screens/33-apple-health.yaml).
 
 @main
 struct HealthSeedApp: App {
@@ -32,7 +36,17 @@ private let store = HKHealthStore()
 private let heart = HKQuantityType(.heartRate)
 private let distance = HKQuantityType(.distanceWalkingRunning)
 private let energy = HKQuantityType(.activeEnergyBurned)
+private let steps = HKQuantityType(.stepCount)
+private let weight = HKQuantityType(.bodyMass)
 private let bpm = HKUnit.count().unitDivided(by: .minute())
+
+/// Today's steps, for both copies: 4,321 from the start of the day (a second in) to a second before now, the same minutes for
+/// each, so Apple Health counts them once.
+private func todaysSteps() -> HKQuantitySample {
+  let now = Date()
+  let from = Calendar.current.startOfDay(for: now).addingTimeInterval(1)
+  return HKQuantitySample(type: steps, quantity: HKQuantity(unit: .count(), doubleValue: 4321), start: from, end: max(from.addingTimeInterval(1), now.addingTimeInterval(-1)))
+}
 
 /// The run's start, for both copies: 30 hours before now, to the minute, so the other's readings cover the same minutes.
 private func runStart() -> Date {
@@ -44,23 +58,34 @@ private func seed() async -> String {
   guard HKHealthStore.isHealthDataAvailable() else { return "No Apple Health" }
   if Bundle.main.bundleIdentifier?.hasSuffix(".healthother") == true { return await other() }
   do {
-    try await store.requestAuthorization(toShare: [HKObjectType.workoutType(), HKSeriesType.workoutRoute(), heart, distance, energy], read: [])
+    try await store.requestAuthorization(toShare: [HKObjectType.workoutType(), HKSeriesType.workoutRoute(), heart, distance, energy, steps, weight], read: [])
     // Hours before now, clear of the walk's own workout of 26 hours ago (apps/api/tools/iphone-walk.ts), which a watch's
     // workout over the same time would be taken for.
     let now = Date()
     try await run(at: runStart())
     try await workout(.traditionalStrengthTraining, indoor: true, at: now.addingTimeInterval(-3 * 3600), minutes: 45)
     try await workout(.walking, indoor: false, at: now.addingTimeInterval(-6 * 3600), minutes: 20)
-    return "Saved 3"
+    // Yesterday's steps at its noon, and today's so far.
+    let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: Calendar.current.startOfDay(for: now)) ?? now.addingTimeInterval(-86_400)
+    let noon = yesterday.addingTimeInterval(12 * 3600)
+    try await store.save([
+      HKQuantitySample(type: steps, quantity: HKQuantity(unit: .count(), doubleValue: 8765), start: noon, end: noon.addingTimeInterval(3600)),
+      todaysSteps(),
+    ])
+    // A weighing in pounds, as an American scale's app saves it: 174.2 lb is 79.02 kg.
+    let weighed = now.addingTimeInterval(-2 * 3600)
+    try await store.save(HKQuantitySample(type: weight, quantity: HKQuantity(unit: .pound(), doubleValue: 174.2), start: weighed, end: weighed))
+    return "Saved 5"
   } catch {
     return "Not saved: \(error.localizedDescription)"
   }
 }
 
-/// Another app's heart rate of 199 each 10 seconds over the run's 31 minutes, a minute either side.
+/// Another app's heart rate of 199 each 10 seconds over the run's 31 minutes, a minute either side, and today's steps again.
 private func other() async -> String {
   do {
-    try await store.requestAuthorization(toShare: [heart], read: [])
+    try await store.requestAuthorization(toShare: [heart, steps], read: [])
+    try await store.save(todaysSteps())
     let start = runStart().addingTimeInterval(-60)
     let readings = stride(from: 0.0, through: 33 * 60, by: 10.0).map { second in
       HKQuantitySample(type: heart, quantity: HKQuantity(unit: bpm, doubleValue: 199), start: start.addingTimeInterval(second), end: start.addingTimeInterval(second))

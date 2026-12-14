@@ -571,8 +571,11 @@ meanwhile are let go: the result is right at unlock, the voice quiet while locke
 iPhone as Android's come from Google Health Connect (`modules/apple-health`, HealthKit, read only): each of Apple's
 workout kinds is a run, a gym workout or passed over (`packages/shared/src/appleHealth.ts`, every kind checked against
 Apple's SDK on GitHub's Mac); Apple never says what KWAZO may read and an app cannot take Apple's permission back, so only
-the person's own Set up lets anything be read, and Disconnect says where to turn KWAZO off in Apple Health. Steps and
-weight from Apple Health are 41f-ii. Google's closed test (12 testers, 14 days)
+the person's own Set up lets anything be read, and Disconnect says where to turn KWAZO off in Apple Health. Since 41f-ii
+the Steps box and Body read Apple Health too: each day's steps as Apple Health adds them up (a step seen by the iPhone and
+a watch counted once, the iPhone's own days), and the weighings a smart scale's app saved there, in kilograms whatever unit
+it used, Apple's Health app's own sent as Apple Health; Apple's box is asked about workouts, steps and weight each on its
+own, and where nothing comes the place says to check Apple Health, with Open Apple Health. Google's closed test (12 testers, 14 days)
 starts when the app is completely built. From 2026-10-12 a member feature is built for
 the phone only.
 

@@ -31,6 +31,6 @@
   <key>NSHealthShareUsageDescription</key>
   <string>The walk's helper reads nothing.</string>
   <key>NSHealthUpdateUsageDescription</key>
-  <string>The walk's helper saves a made-up run and gym workout for KWAZO to read.</string>
+  <string>The walk's helper saves a made-up run, gym workout, steps and weighing for KWAZO to read.</string>
 </dict>
 </plist>

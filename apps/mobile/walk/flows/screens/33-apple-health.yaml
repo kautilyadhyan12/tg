@@ -1,7 +1,8 @@
-# Runs from a watch on an iPhone (ROADMAP Stage 5 41f-i): Apple Health holds a watch's run, a gym workout and a walk, saved
-# by the walk's helper (walk.mjs, health-seed.yaml). Set up opens Apple's box, answered as a person would, every switch on;
-# the run comes in, shown as the last run on the Running page with its own heart rate, and the gym workout in Today's Recent
-# Activity. The walk is passed over.
+# Runs from a watch on an iPhone (ROADMAP Stage 5 41f-i), steps and weight (41f-ii): Apple Health holds a watch's run, a gym
+# workout, a walk, two days' steps and a weighing in pounds, saved by the walk's helper (walk.mjs, health-seed.yaml). Set up
+# opens Apple's box, answered as a person would, every switch on; the run comes in, shown as the last run on the Running
+# page with its own heart rate, and the gym workout in Today's Recent Activity. The walk is passed over. The Steps box says
+# today's 4,321 steps (saved by two apps over the same minutes, counted once), and Body the scale's weighing.
 appId: ${APP_ID}
 ---
 - runFlow: ../start.yaml
@@ -18,9 +19,17 @@ appId: ${APP_ID}
     element:
       text: "Set up runs from a watch"
     direction: DOWN
+# Found at the bottom edge on the small iPhone, under the tab bar, where a press opened Me (41f-ii's walk, run
+# 49214201234: the Steps box's Set up above it made the page longer): lifted a quarter of the screen first, slowly, as
+# lift.yaml does, but on the left, clear of Start. Where the page ends first it cannot move, and is already above the bar.
+- swipe:
+    start: "15%, 72%"
+    end: "15%, 47%"
+    duration: 800
+- waitForAnimationToEnd
 - tapOn: "Set up runs from a watch"
 - extendedWaitUntil:
-    visible: "Add the runs and workouts from your watch.*"
+    visible: "Add your runs, workouts, daily steps and weight to KWAZO from Apple Health.*"
     timeout: 15000
 - waitForAnimationToEnd
 - takeScreenshot: 33-apple-health-set-up
@@ -70,3 +79,34 @@ appId: ${APP_ID}
     direction: DOWN
     timeout: 30000
 - takeScreenshot: 33-apple-health-today
+# Today's steps on the Running page's Steps box, read as one line ("Steps. 4,321 steps today."): Apple Health's own total,
+# the helper's and its second copy's over the same minutes counted once (never 8,642).
+- tapOn:
+    id: "tab-Workout"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Running"
+    optional: true
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Steps\\. .* steps? today\\."
+    direction: UP
+    timeout: 30000
+- assertVisible: "Steps\\. 4,321 steps today\\."
+- takeScreenshot: 33-apple-health-steps
+# The weighing on Body, saved in pounds by the helper as an American scale's app does (174.2 lb, 79.02 kg), in Recent
+# entries from its app, read as one line ("Today, From Health Seed, 79 kg": BodyTab's day, how it came, weight): never the
+# walker's own 80 kg, which is newer and stays the weight.
+- tapOn:
+    id: "tab-Me"
+- runFlow: ../loaded.yaml
+- tapOn: "Progress"
+- tapOn: "Body"
+- runFlow: ../loaded.yaml
+- scrollUntilVisible:
+    element:
+      text: ".*, From Health Seed, (174\\.2 lb|79 kg)(, .*)?"
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: 33-apple-health-body

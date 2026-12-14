@@ -4,6 +4,7 @@ import { APP_RUN_REFUSED, saveAppRunRequestSchema, type RunSummary, type SaveApp
 import { App } from "../../src/App";
 import { phoneRunFiles } from "../../src/screens/running/recorder";
 import { appleHealthNative } from "../../src/watch/appleHealthNative";
+import { phoneDay } from "../../src/watch/stepsSync";
 import { LOOK_AGAIN_MS, appRunId } from "../../src/watch/watchSync";
 import { RAVI, fakeServer, kept, memoryStore, profile, tokens, type Reply } from "../kit";
 
@@ -382,6 +383,9 @@ function iPhoneHealth(workouts: Record<string, unknown>[]) {
       return Promise.resolve(workouts);
     },
     workout: (id) => Promise.resolve(((w) => (w === undefined ? null : whole(w)))(workouts.find((w) => w["id"] === id))),
+    // An iPhone counts its own steps (41f-ii): the Steps box under this box shows them.
+    stepDays: () => Promise.resolve([[phoneDay(new Date()), 5210]]),
+    weighIns: () => Promise.resolve([]),
     openHealth: () => {
       apple.opened += 1;
       return true;
@@ -410,7 +414,8 @@ describe("on an iPhone, from Apple Health", () => {
     await openRunning(s);
     expect(await screen.findByText("Not set up")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Set up runs from a watch" }));
-    expect(await screen.findByText("Add the runs and workouts from your watch to KWAZO, starting with the last 30 days. If your watch has its own app, first turn on sharing with Apple Health there.")).toBeTruthy();
+    // 41f-ii: an iPhone reads steps and weight too, in the one Set up.
+    expect(await screen.findByText("Add your runs, workouts, daily steps and weight to KWAZO from Apple Health, starting with the last 30 days. Using a watch or a smart scale? First turn on sharing in its app.")).toBeTruthy();
     // Kd, 2026-12-03: no watch's brand in the box, an iPhone's included.
     expect(screen.queryByText(/Apple Watch|Garmin|Samsung|Fitbit/)).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Set up" }));
@@ -434,9 +439,9 @@ describe("on an iPhone, from Apple Health", () => {
     await openRunning(s);
     await fireEvent.press(await screen.findByRole("button", { name: "Manage runs from a watch" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Disconnect" }));
-    expect(await screen.findByText("KWAZO will stop reading your runs and workouts from Apple Health. Runs and workouts already saved stay in your account.")).toBeTruthy();
+    expect(await screen.findByText("KWAZO will stop reading your runs, workouts, steps and weight from Apple Health. Runs, workouts, steps and weight already saved stay in your account.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Disconnect" }));
-    expect(await screen.findByText("Disconnected. Runs and workouts already saved stay in your account.")).toBeTruthy();
+    expect(await screen.findByText("Disconnected. Runs, workouts, steps and weight already saved stay in your account.")).toBeTruthy();
     expect(screen.getByText("KWAZO stays allowed in Apple Health until you turn it off there.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Open Apple Health" }));
     expect(apple.opened).toBe(1);

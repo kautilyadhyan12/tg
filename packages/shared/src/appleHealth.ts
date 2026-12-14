@@ -1,6 +1,7 @@
 // Runs and gym workouts from Apple Health (ROADMAP Stage 5 item 41f-i): on an iPhone, a watch's own app (Apple's Workout
 // app, Garmin Connect, Strava, Polar Flow, ...) saves the workout in Apple Health, and the phone brings it in as Android
-// brings one in from Google Health Connect (40a, 40d). What the iPhone's own code hands over
+// brings one in from Google Health Connect (40a, 40d); a smart scale's app saves its weighings there, brought in as
+// Android's are (40c, 41f-ii). What the iPhone's own code hands over
 // (`apps/mobile/modules/apple-health`, read through these schemas, never trusted) is turned here into the very session
 // Android's hands over (`phoneAppSessionSchema`, `phoneAppRunSchema`), so one set of rules decides for both phones which
 // sessions are runs and gym workouts, and what is sent.
@@ -11,6 +12,7 @@
 // sent: walks, rides outside, swims and sports wait for 40e, as on Android.
 import { z } from "zod";
 import { HC_RUNNING, HC_RUNNING_TREADMILL, HC_SEGMENT_PAUSE, type PhoneAppRun, type PhoneAppSession } from "./appRuns.js";
+import { WEIGH_INS_READ_MOST, type PhoneWeighIns } from "./weighIns.js";
 
 /** Every kind of workout Apple Health knows (`HKWorkoutActivityType`, by its Swift name), with Apple's own number. */
 export const APPLE_KINDS = {
@@ -188,12 +190,15 @@ export function applePauses(events: readonly (readonly [number, number, number])
 const APPLE_OWN = /^com\.apple\.health(\.[0-9A-Za-z-]+)?$/;
 /** The name every one of Apple's own sources is sent with. */
 export const APPLE_OWN_APP = "com.apple.health";
+/** Apple's Health app itself, where a person types a weight in by hand (41f-ii): sent as Apple's own, named "Apple Health". */
+const APPLE_HEALTH_APP = "com.apple.Health";
 
 /** The app a workout came from, as it is sent and shown: its own bundle id and name, but for Apple's own, which is sent as
  *  "com.apple.health" and named by the device that recorded it, "Apple Watch" or "iPhone": the device's own id is never
  *  sent, nor the name the person gave it ("Kd's Apple Watch"). `device`: Apple's model id of the device that recorded it
  *  ("Watch7,3", "iPhone17,1"), null where Apple said none. */
 export function appleAppOf(bundleId: string, sourceName: string, device: string | null): { app: string; appName: string } {
+  if (bundleId === APPLE_HEALTH_APP) return { app: APPLE_OWN_APP, appName: "Apple Health" };
   if (APPLE_OWN.test(bundleId)) {
     const appName = device?.startsWith("Watch") === true ? "Apple Watch" : device?.startsWith("iPhone") === true ? "iPhone" : "Apple Health";
     return { app: APPLE_OWN_APP, appName };
@@ -265,4 +270,22 @@ export function appleRunOf(w: PhoneAppleWhole): PhoneAppRun | null {
     distance: [...whole(w.distanceM), ...w.distance],
     kcal: [...whole(w.kcalTotal), ...w.kcal],
   };
+}
+
+// ── Weight (41f-ii) ─────────────────────────────────────────────────────────────────────────────
+
+/** Each weighing Apple Health holds in the time asked, oldest first, as `[its id, when (epoch ms), kilograms (Apple's own
+ *  sum from the unit it was saved in), the app's bundle id, the app's name, the device's model id or null]`. */
+export const phoneAppleWeighInsSchema = z
+  .array(z.tuple([z.string().min(1).max(200), epochMs, z.number(), z.string().max(255), z.string().max(200), z.string().max(100).nullable()]))
+  .max(WEIGH_INS_READ_MOST);
+export type PhoneAppleWeighIns = z.infer<typeof phoneAppleWeighInsSchema>;
+
+/** The weighings as Android's (`phoneWeighInsSchema`), each from the app named as a workout's is (`appleAppOf`): Apple's own
+ *  sent as "com.apple.health", never the device's id or the name the person gave it. */
+export function appleWeighInsOf(rows: PhoneAppleWeighIns): PhoneWeighIns {
+  return rows.map(([id, atMs, kg, bundleId, sourceName, device]): PhoneWeighIns[number] => {
+    const { app, appName } = appleAppOf(bundleId, sourceName, device);
+    return [id, atMs, kg, app, appName];
+  });
 }
