@@ -53,7 +53,7 @@ export function WeighInsProvider({ store = weightFile, children }: { store?: (us
   return <WeighInsContext.Provider value={weighIns}>{children}</WeighInsContext.Provider>;
 }
 
-const LOADING: WeightView = { phase: "loading", added: 0, othersHere: false };
+const LOADING: WeightView = { phase: "loading", added: 0, othersHere: false, unsure: false };
 const noListen = () => () => undefined;
 
 /** The person's weighings from a smart scale and where they stand now. */
@@ -120,6 +120,17 @@ export function ScaleLine() {
         <Txt kind="small" style={styles.grow}>Add weigh-ins from your smart scale.</Txt>
         {/* Google asks apps never to offer "Connect" to Health Connect itself, and to say "Set up". */}
         <Button label="Set up" say="Set up weigh-ins from a smart scale" small onPress={() => { setSetUp(true); }} />
+      </>
+    );
+  } else if ((view.phase === "blocked" || view.phase === "ask") && view.unsure) {
+    // The phone could not say whether KWAZO may read weight: never said as not allowed (41f-ii's re-check).
+    line = (
+      <>
+        <Txt kind="small" style={styles.grow}>{"Weigh-ins from your smart scale couldn't be checked."}</Txt>
+        <Button kind="link" label="Try again" say="Check weigh-ins from a smart scale again" onPress={() => {
+            if (weighIns !== null) void weighIns.recheck().then(() => weighIns.read(true));
+          }}
+        />
       </>
     );
   } else if (view.phase === "blocked" || view.phase === "ask") {

@@ -297,11 +297,11 @@ describe("I step on my smart scale, and my weight in KWAZO is that weighing", ()
 describe("I step on my smart scale with an iPhone, and my weight in KWAZO is that weighing", () => {
   /** An iPhone's Apple Health holding a scale's two weighings (handed over in kilograms, with the app and no device). */
   function iPhone() {
-    const apple = { asked: new Set<AppleKind>(), askedFor: [] as string[], opened: 0 };
+    const apple = { asked: new Set<AppleKind>(), askedFor: [] as string[], opened: 0, cannotSay: false };
     health.apple = appleHealthNative({
       status: () => "available",
       ownApp: () => "com.kwazo.feature2",
-      asked: (what) => Promise.resolve(apple.asked.has(what)),
+      asked: (what) => (apple.cannotSay ? Promise.reject(new Error("Apple Health could not say now")) : Promise.resolve(apple.asked.has(what))),
       ask: (what) => {
         apple.askedFor.push(what);
         for (const kind of what === "all" ? (["workouts", "steps", "weight"] as const) : [what]) apple.asked.add(kind);
@@ -360,6 +360,24 @@ describe("I step on my smart scale with an iPhone, and my weight in KWAZO is tha
     await fireEvent.press(screen.getByRole("button", { name: "Allow weigh-ins from a smart scale" }));
     expect(await screen.findByText("Weigh-ins from your smart scale now come in each time you open KWAZO.")).toBeTruthy();
     expect(apple.askedFor).toEqual(["weight"]);
+    expect(s.sent.map((w) => w.weightKg)).toEqual([83.1, 82.6]);
+  });
+
+  // 41f-ii's re-check: Apple not saying what its box was answered for is never said as weight not allowed.
+  it("Apple cannot say what KWAZO may read: Body says the weigh-ins couldn't be checked, and Try again brings them in once it can", async () => {
+    const apple = iPhone();
+    for (const kind of ["workouts", "steps", "weight"] as const) apple.asked.add(kind);
+    apple.cannotSay = true;
+    await setUpFile(RAVI.id);
+    const s = scaleServer();
+    await openBody(s);
+    expect(await screen.findByText("Weigh-ins from your smart scale couldn't be checked.")).toBeTruthy();
+    expect(screen.queryByText(/isn't allowed/)).toBeNull();
+    expect(s.sent).toEqual([]);
+    apple.cannotSay = false;
+    await fireEvent.press(screen.getByRole("button", { name: "Check weigh-ins from a smart scale again" }));
+    expect(await screen.findByLabelText(/^Weight 82\.6 kg, /)).toBeTruthy();
+    expect(screen.queryByText("Weigh-ins from your smart scale couldn't be checked.")).toBeNull();
     expect(s.sent.map((w) => w.weightKg)).toEqual([83.1, 82.6]);
   });
 
