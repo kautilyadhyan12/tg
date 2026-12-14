@@ -963,7 +963,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 41f. **Apple Health** (`health-connect`'s twin): what item 40 brings from a watch by then, read from Apple Health; the privacy policy names it. In two (41f-i's plan, 2026-12-13):
       - 41f-i. [x] **Runs and gym workouts from Apple Health** — merged 2026-12-14 (PR #818).
       - 41f-ii. [x] **Steps and weight from Apple Health** — merged 2026-12-14 (PR #822).
-    - 41g. [ ] **The camera on iPhone** (`pose-camera`): the same model file, the selfie camera, the same body points handed to the same counting. Ordinary. Exercise folder 1 owns the Android piece: which folder builds 41g and 41h is Kd's word when they are reached.
+    - 41g. [x] **The camera on iPhone** — merged 2026-12-14 (PR #826).
     - 41h. [ ] **The iPhone's reading matches Android's**: Kd's exercise videos, uploaded to a place of their own that the check reads (Kd, 2026-12-05), are read in the simulator, and the body points and counts must agree with Android's kept readings within a stated limit: the proof for every exercise, each being data. Ordinary.
     - 41i. [x] **KWAZO on TestFlight, set up** — merged 2026-12-11 (PR #788).
     - 41j. [ ] **Notifications on iPhone**: Apple's key, and the server sends to iPhones as it does to Android. Risky.
