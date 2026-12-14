@@ -23,6 +23,8 @@ private let motionEvery = 0.02
 private let outMost = 2
 /// A picture out this long with no answer is taken as lost (53f).
 private let lostMs: Int64 = 500
+/// The pictures out kept to show with their answers: twice what the model holds at once.
+private let keptOut = outMost * 2
 /// The body's 33 points.
 let posePoints = 33
 
@@ -184,10 +186,10 @@ final class PoseOpening: PoseListener {
     let time = max(now, lastTime + 1)
     lastTime = time
     lock.lock()
-    // A picture out longer than the hand-over waits for its answer is lost: let go, so a model that stops answering never
-    // keeps every picture handed to it.
-    out = out.filter { $0.key >= now - lostMs }
     out[time] = (copy, frame)
+    // The newest few pictures out are kept, twice what the model holds: an answer that comes late still finds its picture,
+    // and a model that stops answering keeps no pile of them.
+    while out.count > keptOut, let oldest = out.keys.min() { out[oldest] = nil }
     lock.unlock()
     // Told before the model is given it: its answer may come first.
     handover.handed(time)

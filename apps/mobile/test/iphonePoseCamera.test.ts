@@ -137,7 +137,8 @@ describe("the worst thing first: the iPhone's camera keeps and sends nothing of 
     // Then the app is left as a person leaves it, and the still Apple keeps for the app switcher is measured beside the
     // screen it was taken from.
     expect(step).toContain('xcrun simctl launch "$DEVICE" com.apple.Preferences');
-    expect(step).toContain("SplashBoard/Snapshots");
+    expect(step).toContain('rm -rf "$snapshots"');
+    expect(step).toContain("-name '*.ktx' -not -path '*downscaled*'");
     expect(step).toContain('node apps/mobile/scripts/iphoneCameraChecks.mjs still "$RUNNER_TEMP/shown.bmp" "$RUNNER_TEMP/still.bmp"');
   });
 
@@ -239,8 +240,11 @@ describe("the same camera as Android's (51b-ii, 53a to 53i)", () => {
     expect(opening).toContain("private let outMost = 2");
     expect(opening).toContain("private let lostMs: Int64 = 500");
     expect(opening).toMatch(/guard let model else \{ return \}\n\s+let now = PoseOpening\.nowMs\(\)\n\s+guard handover\.mayHand\(now\) else \{ return \}\n(\s+\/\/.*\n)+\s+guard let copy = copied\(buffer\) else \{\n\s+fail\("model"\)/);
-    // A picture out longer than the hand-over waits is let go, so a model that stops answering keeps no pile of them.
-    expect(opening).toMatch(/out = out\.filter \{ \$0\.key >= now - lostMs \}\n\s+out\[time\] = \(copy, frame\)/);
+    // The newest four pictures out are kept, so a late answer still finds its picture and a model that stops answering
+    // keeps no pile of them.
+    expect(opening).toContain("private let keptOut = outMost * 2");
+    expect(opening).toMatch(/out\[time\] = \(copy, frame\)\n(\s+\/\/.*\n)+\s+while out\.count > keptOut, let oldest = out\.keys\.min\(\) \{ out\[oldest\] = nil \}/);
+    expect(opening).not.toMatch(/now - lostMs/);
     expect(opening).toMatch(/handover\.handed\(time\)\n\s+do \{\n\s+try model\.detectAsync\(image: MPImage\(pixelBuffer: copy\), timestampInMilliseconds: Int\(time\)\)/);
     expect(opening).toContain("handover.answered(at, at: PoseOpening.nowMs())");
     const handover = file("Handover.swift");

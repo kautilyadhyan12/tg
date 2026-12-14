@@ -369,10 +369,17 @@ jobs:
           kill "$sampler" 2> /dev/null || true
           xcrun simctl spawn "$DEVICE" log show --last 4m --info --debug --style compact \
             --predicate "processID == $pid" > "$RUNNER_TEMP/camera-network.log" 2>&1 || true
-          touch "$RUNNER_TEMP/left"
+          # The app's older stills taken away first: the new one is written some seconds after the app leaves, and not
+          # always with a time after it (run 49285056033).
+          snapshots="$data/Library/SplashBoard/Snapshots"
+          rm -rf "$snapshots"
           xcrun simctl launch "$DEVICE" com.apple.Preferences > /dev/null
-          sleep 6
-          still=$(find "$data/Library/SplashBoard/Snapshots" -name '*.ktx' -newer "$RUNNER_TEMP/left" -not -path '*downscaled*' 2> /dev/null | head -1)
+          still=""
+          for _ in $(seq 1 15); do
+            still=$(find "$snapshots" -name '*.ktx' -not -path '*downscaled*' 2> /dev/null | head -1)
+            if [ -n "$still" ]; then break; fi
+            sleep 2
+          done
           xcrun simctl terminate "$DEVICE" "$BUNDLE" || true
           if [ ! -f "$data/Documents/camera-trial.json" ]; then echo "The camera trial wrote nothing in 150 s."; exit 1; fi
           echo "read in $(( $(date +%s) - started )) s"
