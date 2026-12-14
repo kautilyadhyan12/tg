@@ -110,14 +110,14 @@ async function main(): Promise<void> {
   await sql`ANALYZE runs`;
   console.log(`measure-your-runs-cost: ${String(RUNS + 1)} runs for one person · ${cpus()[0]?.model ?? "?"} · ${new Date().toISOString()}`);
 
-  const first = await geo.listRuns(deps, user.id, 20, null);
+  const first = await geo.listRuns(deps, user.id, 20, null, null, null);
   const deep = (await sql<{ started_at: Date; id: string }[]>`SELECT started_at, id FROM runs WHERE user_id = ${user.id} ORDER BY started_at DESC, id DESC OFFSET 1400 LIMIT 1`)[0];
   const picked = (await sql<{ day: string }[]>`SELECT to_char(started_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') AS day FROM runs WHERE id = ${ids[700] ?? ""}`)[0]?.day ?? null;
   const month = first.items[5]?.day.slice(0, 7) ?? "2026-11";
-  await measure("the list's first page (20)", () => geo.listRuns(deps, user.id, 20, null));
-  await measure("a page far down (run 1,400 on)", () => geo.listRuns(deps, user.id, 20, deep === undefined ? null : { at: deep.started_at, id: deep.id }));
-  await measure("a day picked on the calendar", () => geo.listRuns(deps, user.id, 20, null, picked));
-  await measure("the calendar's month", () => geo.runCalendar(deps, user.id, month));
+  await measure("the list's first page (20)", () => geo.listRuns(deps, user.id, 20, null, null, null));
+  await measure("a page far down (run 1,400 on)", () => geo.listRuns(deps, user.id, 20, deep === undefined ? null : { at: deep.started_at, id: deep.id }, null, null));
+  await measure("a day picked on the calendar", () => geo.listRuns(deps, user.id, 20, null, picked, null));
+  await measure("the calendar's month", () => geo.runCalendar(deps, user.id, month, null));
   await measure("a run's page (an hour)", () => geo.getRun(deps, user.id, ids[3] ?? ""));
   await measure("a run's page (twelve hours)", () => geo.getRun(deps, user.id, longId));
   await measure("a change (how it felt)", () => geo.changeRun(deps, user.id, ids[4] ?? "", { effort: 7 }));
@@ -131,7 +131,7 @@ async function main(): Promise<void> {
   const firsts: { wall: number; js: number }[] = [];
   for (let i = 0; i < TIMES; i++) {
     await old();
-    firsts.push(await time(() => geo.listRuns(deps, user.id, 20, null)));
+    firsts.push(await time(() => geo.listRuns(deps, user.id, 20, null, null, null)));
   }
   console.log(`  ${"20 older runs read first, each made its shape".padEnd(44)} total ${fmt(median(firsts.map((r) => r.wall)))} · thread busy ${fmt(median(firsts.map((r) => r.js)))}`);
   await cleanup();

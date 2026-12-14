@@ -265,7 +265,7 @@ async function badgeStats(
   const { getFoodWeek } = await import("../nutrition/service.js");
   const stats = await repo.getStats(deps.sql, userId, tz);
   try {
-    const week = await getFoodWeek({ sql: deps.sql }, userId, 30, now);
+    const week = await getFoodWeek({ sql: deps.sql }, userId, 30, null, now);
     return { ...stats, protein_target_streak: proteinRun(week.days) };
   } catch (err) {
     // A workout's, a meal's or a visit's save never fails on Your week in food: Macro Master is judged at the

@@ -19,11 +19,10 @@ import {
   primaryMusclesFor,
   stretchesFor,
 } from "./summaryContent.js";
-import { getEntitlements } from "../entitlements/service.js";
+import { daysSince, historyGate, laterOf, userTz } from "../entitlements/history.js";
 import type { RedisLike } from "../../redis.js";
 import { z } from "zod";
 import { getUserSyncContext } from "../users/service.js";
-import { namedTimeZone } from "../training/service.js";
 import { getAfterWorkoutIdeas } from "../nutrition/service.js";
 import { runDays, runTotals } from "../geo/service.js";
 import {
@@ -125,24 +124,8 @@ export interface ReadDeps {
   redis: RedisLike;
 }
 
-/** Part 4 §0.2 read-gate (P2.4 GAP-4/GAP-6): free plans see history_days
- *  days back; -1 = unlimited. Reads the keystone resolver (v1 §8) — never
- *  its own idea of the plan. The days are whole days in the person's own zone,
- *  today and the days before it (35c-i): a box saying "90 days" never counts
- *  the evening of a 91st, as a floor of 90×24 hours back from now did. */
-export async function historyGate(
-  deps: ReadDeps,
-  userId: string,
-): Promise<{ floor: Date | null; limitedToDays: number | null; timeZone: string }> {
-  const [{ entitlements }, timeZone] = await Promise.all([getEntitlements(deps, userId), userTz(deps.sql, userId)]);
-  const days = entitlements.history_days;
-  if (days === -1) return { floor: null, limitedToDays: null, timeZone };
-  return { floor: await daysSince(deps.sql, days, timeZone), limitedToDays: days, timeZone };
-}
-
 /** Later of the requested window and the plan floor. */
-const clamp = (since: Date | null, floor: Date | null): Date | null =>
-  floor === null ? since : since === null || floor > since ? floor : since;
+const clamp = laterOf;
 
 /** Opaque-ish cursor: `<startedAt ISO>|<uuid>`. Malformed → null (treated as
  *  first page — never a 500 from a hand-edited cursor). */
@@ -379,25 +362,10 @@ function sinceFor(period: ProgressPeriod, now: Date): Date | null {
 
 const PERIOD_DAYS: Record<ProgressPeriod, number | null> = { "7d": 7, "30d": 30, "90d": 90, "1y": 365, all: null };
 
-/** The start of the first of the last `days` whole days in the person's zone: 7 is today and the 6 before. */
-async function daysSince(sql: Sql, days: number, timeZone: string): Promise<Date> {
-  const [row] = await sql<{ since: Date }[]>`
-    SELECT ((date_trunc('day', now() AT TIME ZONE ${timeZone}) - make_interval(days => ${days - 1})) AT TIME ZONE ${timeZone}) AS since`;
-  if (row === undefined) throw new Error("daysSince: no row");
-  return row.since;
-}
-
 /** The start of the period's first whole day in the person's zone; null for all of it. */
 async function calendarSince(sql: Sql, period: ProgressPeriod, timeZone: string): Promise<Date | null> {
   const days = PERIOD_DAYS[period];
   return days === null ? null : daysSince(sql, days, timeZone);
-}
-
-/** The person's own zone by its name, or UTC. An offset such as "+05:30" is UTC too: Postgres reads
- *  one with the opposite sign, so a day would land west of where it is (`namedTimeZone`). */
-async function userTz(sql: Sql, userId: string): Promise<string> {
-  const ctx = await getUserSyncContext(sql, userId);
-  return namedTimeZone(safeTimeZone(ctx.timezone)) ?? "UTC";
 }
 
 export async function progressOverview(

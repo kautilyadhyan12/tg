@@ -12,6 +12,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { seed } from "../src/db/seed.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
+import { givePro, removePlans } from "./givePro.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -141,6 +142,7 @@ d("saving a workout from the phone (real Postgres)", () => {
     await sql`DELETE FROM user_xp WHERE user_id IN (${mine})`;
     await sql`DELETE FROM streaks WHERE user_id IN (${mine})`;
     await sql`DELETE FROM workouts WHERE user_id IN (${mine})`;
+    await removePlans(sql, "training-%@example.com");
     await sql`DELETE FROM users WHERE email LIKE 'training-%@example.com'`;
   };
 
@@ -473,7 +475,9 @@ d("saving a workout from the phone (real Postgres)", () => {
 
   describe("the old readers meet a workout saved from the phone", () => {
     it("the history, the workout's page, its summary and the exercise mix all read it", async () => {
+      // The workout is of 18 November and the free plan shows the last 7 days (21e-iv-a): this member pays.
       const a = await person();
+      await givePro(sql, a.id);
       const body = workout();
       expect((await save(a, body)).statusCode).toBe(201);
       const get = (path: string) => api().inject({ method: "GET", url: path, remoteAddress: nextIp(), cookies: a.cookies });

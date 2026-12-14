@@ -401,6 +401,21 @@ opens the KWAZO Pro page: What to eat and Recommended For You's Food, My own dai
 day's, a meal's, a photo scan's), the Training plan box and Recommended For You's Running, a run's pace chart (saved and
 right after a run) and Progress's predictions. The phone asks for none of them. Meal ideas after a workout stay free.
 
+**As built (ROADMAP Stage 5 21e-iv-a, 2026-12-14; `src/screens/pro/PastDays.tsx`).** The free plan shows a person's last 7
+whole days (`history_days`, read from the same `GET /v1/entitlements/me`); the server sends nothing older of workouts,
+runs (the list, its months and count, the calendar, the records), the food diary, 30 days of food, body measurements or a
+watch's gym workouts, and deletes nothing. Under Your runs, in its calendar, on the Food page in place of an older day's
+macros and meals, under 30 days of food, under Body and under the workout calendar (month and year), one note says
+"Showing your last 7 days", that any older ones are still saved, and See KWAZO Pro; once on a page: an older day's 30 days
+of food say only "KWAZO Pro shows all 30 days." under the note above. The running records say "From your last 7 days".
+The note's See KWAZO Pro is the dim button (`soft`), never the glowing main one; Food's Week box picks its span with a grey
+switch (`GreySegments`, 7 days or 30 days) and its figure with words and an orange line (`WordTabs`), not orange chips
+(Kd, 2026-12-14, `rulings/2026-12-14-21e-iv-a.md`). The same answer says when the days begin (`history_from`, the
+server's own instant), and the phone marks a day by it, never by its own clock: a day wholly before it is faint on both
+calendars and takes no press, and is the note on Food; a day whose first hours are before it (the server counting in another
+zone) keeps what it has, with the note under it. Your runs' month lines give no total on a limited plan.
+Nothing is said to a payer, or while the plan is not known. A run just finished is a new record against every run.
+
 ## 8. Auth on mobile
 
 Refresh token in **SecureStore** (Keychain/Keystore), access token in

@@ -11,6 +11,7 @@ import type { AppConfig } from "../../config.js";
 import { REQUEST_TIMEOUT_MS } from "../../requestTimeout.js";
 import type { RedisLike } from "../../redis.js";
 import { createDualRateLimit } from "../auth/rateLimit.js";
+import { historyGate } from "../entitlements/history.js";
 import { proOnly } from "../entitlements/service.js";
 import { quotaLeft, requireQuota, resetsAt } from "../quotas/service.js";
 import { getUserAgeAndGender } from "../users/service.js";
@@ -146,6 +147,9 @@ export function registerNutritionRoutes(
     reportError: deps.reportError,
   };
   const readDeps = { sql: deps.sql };
+  // The plan's read-gate (ROADMAP Stage 5 21e-iv-a): a free plan reads back its last 7 days of meals and body
+  // measurements.
+  const gateOf = async (req: FastifyRequest) => await historyGate({ sql: deps.sql, redis: deps.redis }, authedUserId(req));
   // What only KWAZO Pro has (ROADMAP 21e-iii): the meal plan, a business's included, the meal ideas and
   // the Nutrients page's daily amounts. A free person is refused before the handler runs.
   const pro = proOnly({ sql: deps.sql, redis: deps.redis });
@@ -378,7 +382,7 @@ export function registerNutritionRoutes(
   app.get("/v1/nutrition/food-week", { preHandler: [app.authenticate] }, async (req, reply) => {
     const q = parse(foodWeekQuerySchema, req.query, req, reply);
     if (q === null) return;
-    return reply.send(await service.getFoodWeek(readDeps, authedUserId(req), q.days));
+    return reply.send(await service.getFoodWeek(readDeps, authedUserId(req), q.days, (await gateOf(req)).limitedToDays));
   });
 
   /** The person's own diet plan (ROADMAP 34e-i): one plan for each person, keyed on the
@@ -531,7 +535,7 @@ export function registerNutritionRoutes(
     if (q.cursor !== undefined && cursor === null) {
       return reply.status(400).send({ error: "validation_error", message: "cursor: invalid", requestId: req.id });
     }
-    const page = await service.listMeals(nutritionDeps, authedUserId(req), q.limit, cursor, req.id);
+    const page = await service.listMeals(nutritionDeps, authedUserId(req), q.limit, cursor, (await gateOf(req)).floor, req.id);
     return reply.send({
       items: page.items,
       nextCursor: page.next === null ? null : cursorEncode({ at: page.next.takenAt, id: page.next.id }),
@@ -651,7 +655,7 @@ export function registerNutritionRoutes(
     if (q.cursor !== undefined && cursor === null) {
       return reply.status(400).send({ error: "validation_error", message: "cursor: invalid", requestId: req.id });
     }
-    const rows = await service.listMeasurements(readDeps, authedUserId(req), q.limit, cursor);
+    const rows = await service.listMeasurements(readDeps, authedUserId(req), q.limit, cursor, (await gateOf(req)).floor);
     const page = rows.slice(0, q.limit);
     const last = rows.length > q.limit ? page.at(-1) : undefined;
     return reply.send({

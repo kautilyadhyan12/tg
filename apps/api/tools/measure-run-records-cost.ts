@@ -87,7 +87,7 @@ async function main(): Promise<void> {
   await sql`ANALYZE runs`;
   console.log(`measure-run-records-cost: ${String(RUNS)} runs for one person · ${cpus()[0]?.model ?? "?"} · ${new Date().toISOString()}`);
   const deps = { sql };
-  await measure("the records read", () => geo.runRecords(deps, user.id));
+  await measure("the records read", () => geo.runRecords(deps, user.id, null));
   await measure("a run's page, with the records it holds", () => geo.getRun(deps, user.id, ids[3] ?? ""));
   const hour = points(3600, 1);
   const twelve = points(43_199, 2);

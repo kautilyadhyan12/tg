@@ -17,7 +17,7 @@ import {
 } from "@app/shared";
 import { z } from "zod";
 import type { RedisLike } from "../../redis.js";
-import { historyGate } from "../workouts/service.js";
+import { historyGate } from "../entitlements/history.js";
 import { appWorkoutDays, appWorkoutsOfDay } from "../appWorkouts/repo.js";
 import { asAppWorkout } from "../appWorkouts/service.js";
 import * as repo from "./historyRepo.js";

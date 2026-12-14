@@ -22,7 +22,7 @@ import { clock } from "./words";
 // One of the person's workouts, looked back on (ROADMAP Stage 5 64a-v, Kd's drawing of 2026-11-22): opened from a day
 // of Progress's calendar, from Recent Activity on Today, and from My Workout's History. The same look as the screen
 // after a workout (64a-iii): the wall timer with the time trained, calories and sets, the new records, then every set,
-// exercise by exercise. A workout of any age opens, a free plan's older than its 90 days too, as 61b's read allows. Share
+// exercise by exercise. A workout of any age opens, a free plan's older than its 7 days too, as 61b's read allows. Share
 // sits on its picture, across from its ✕ (39b), and shares the workout as this page reads it.
 
 type Read = { kind: "loading" } | { kind: "ok"; workout: HistoryWorkout } | { kind: "gone" } | { kind: "failed" };

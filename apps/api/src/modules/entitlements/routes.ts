@@ -4,6 +4,7 @@
 import type { FastifyInstance } from "fastify";
 import type { Sql } from "postgres";
 import type { RedisLike } from "../../redis.js";
+import { historyGate } from "./history.js";
 import { getEntitlements } from "./service.js";
 
 export function registerEntitlementRoutes(
@@ -13,7 +14,9 @@ export function registerEntitlementRoutes(
   app.get("/v1/entitlements/me", { preHandler: [app.authenticate] }, async (req, reply) => {
     const userId = req.authUser?.id;
     if (userId === undefined) throw new Error("authenticate preHandler did not run");
-    const me = await getEntitlements({ sql: deps.sql, redis: deps.redis }, userId);
-    return reply.status(200).send(me);
+    const [me, gate] = await Promise.all([getEntitlements(deps, userId), historyGate(deps, userId)]);
+    // When the plan's days begin, as the reads count them (21e-iv-a review, L2): the phone marks an older day by it, never by
+    // its own clock, whose zone may not be the one the server counts in.
+    return reply.status(200).send({ ...me, history_from: gate.floor === null ? null : gate.floor.toISOString() });
   });
 }
