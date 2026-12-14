@@ -21,7 +21,7 @@ export const PRO_LINES = {
   ownNumbers: "Personalized daily goals.",
   nutrients: "Comprehensive nutrient tracking.",
   runPlan: "Personalized running plans.",
-  pace: "Pace analysis for every run.",
+  pace: "Pace analysis.",
   predictions: "Predictions from your training.",
 } as const;
 export type TeaserPlace = keyof typeof PRO_LINES;

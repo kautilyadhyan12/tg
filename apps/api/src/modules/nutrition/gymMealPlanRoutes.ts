@@ -6,6 +6,7 @@ import {
   putGymMealPlanDayRequestSchema, renameGymMealPlanRequestSchema,
 } from "@app/shared";
 import { createDualRateLimit } from "../auth/rateLimit.js";
+import { proOnly } from "../entitlements/service.js";
 import { parseOr400, requireUserId } from "../orgs/posts/routes.js";
 import { gymInPath, orgParamsSchema } from "../orgs/schemas.js";
 import * as giving from "./gymMealPlanGivingService.js";
@@ -31,6 +32,7 @@ export function registerGymMealPlanRoutes(app: FastifyInstance, deps: NutritionD
   // A member's phone reads its gym's plan when Food or the Dashboard opens; a gym's members share
   // its wi-fi.
   const mineLimit = limiter("gym_meal_plan_mine", 600, 6000);
+  const pro = proOnly({ sql: deps.sql, redis: deps.redis });
   const gate =
     (limit: (req: FastifyRequest, reply: FastifyReply) => Promise<void>) =>
     (req: FastifyRequest, reply: FastifyReply) =>
@@ -102,7 +104,8 @@ export function registerGymMealPlanRoutes(app: FastifyInstance, deps: NutritionD
 
   // ── Who gets a plan (24a-ii) ──
 
-  app.get("/v1/orgs/:gymId/meal-plans/mine", { preHandler: app.authenticate }, async (req, reply) => {
+  // A member's own plan from the business: KWAZO Pro's, as every meal plan (21e-iii; its review, H3).
+  app.get("/v1/orgs/:gymId/meal-plans/mine", { preHandler: [app.authenticate, pro] }, async (req, reply) => {
     const p = parseOr400(orgParamsSchema, req.params, req, reply);
     if (p === null) return;
     const mine = await giving.myGymMealPlan(deps, requireUserId(req), p.gymId, gate(mineLimit)(req, reply));

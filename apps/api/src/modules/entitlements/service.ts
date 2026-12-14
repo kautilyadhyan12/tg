@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { Sql, TransactionSql } from "postgres";
 import { z } from "zod";
-import { PRO_ONLY, entitlementsSchema, type Entitlements, type EntitlementsMe, type OwnPlanExtra, type YourPlan } from "@app/shared";
+import { PRO_ONLY, entitlementsSchema, paidEntitlementsSchema, type Entitlements, type EntitlementsMe, type OwnPlanExtra, type YourPlan } from "@app/shared";
 import type { RedisLike } from "../../redis.js";
 import * as repo from "./repo.js";
 
@@ -22,7 +22,9 @@ const CACHE_TTL_S = 60; // §4.1: "cache Redis 60 s"
 // clearing, writes it where no later check looks.
 const MARK_TTL_S = 24 * 60 * 60;
 const markKey = (userId: string) => `ent-mark:${userId}`;
-const cacheKey = (userId: string, mark: string | null) => (mark === null ? `ent:${userId}` : `ent:${userId}:${mark}`);
+// v2 since 21e-iii: a memory written before `pro_features` would be read with the key's default, free, for up to 60
+// seconds after the update (its review, H2): it is never read.
+const cacheKey = (userId: string, mark: string | null) => (mark === null ? `ent:v2:${userId}` : `ent:v2:${userId}:${mark}`);
 
 type Source = EntitlementsMe["source"];
 
@@ -66,7 +68,9 @@ export function mergeEntitlements(
   let source: Source = "free";
   for (const c of top) {
     const doc = c.entitlements ?? c.memberEntitlements ?? {};
-    const parsed = entitlementsSchema.parse(doc); // defaults fill gaps with free values (R6.5)
+    // Defaults fill gaps with free values (R6.5), but for what only KWAZO Pro has: a plan that is paid for gives it
+    // unless its document says otherwise.
+    const parsed = paidEntitlementsSchema.parse(doc);
     merged = merged === null ? parsed : mergeEqualRank(merged, parsed);
     // Own subscription wins the label on ties (display hint only, R3.1).
     if (c.entitlements !== null) source = "own_subscription";

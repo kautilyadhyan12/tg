@@ -56,6 +56,8 @@ const LOCKED: readonly { method: "GET" | "POST" | "PUT"; url: string; body?: unk
   { method: "PUT", url: "/v1/geo/run-plan/choice", body: {} },
   { method: "PUT", url: "/v1/geo/run-plan/own", body: {} },
   { method: "GET", url: "/v1/progress/predictions" },
+  // A member's own plan from a business, by its old address (its review, H3).
+  { method: "GET", url: `/v1/orgs/${randomUUID()}/meal-plans/mine` },
 ];
 
 d("what only KWAZO Pro has (real Postgres, RevenueCat's answers from a map)", () => {
@@ -137,7 +139,7 @@ d("what only KWAZO Pro has (real Postgres, RevenueCat's answers from a map)", ()
     await Promise.all(
       LOCKED.map(async (r) => {
         const res = await inject({ method: r.method, url: r.url, body: r.body, access });
-        if (res.statusCode !== 403) return `${r.method} ${r.url}: ${String(res.statusCode)}`;
+        if (res.statusCode !== 403 || res.json<{ error?: string }>().error !== PRO_ONLY.error) return `${r.method} ${r.url}: ${String(res.statusCode)}`;
         expect(res.json()).toMatchObject(PRO_ONLY);
         return `${r.method} ${r.url}: locked`;
       }),
@@ -162,6 +164,7 @@ d("what only KWAZO Pro has (real Postgres, RevenueCat's answers from a map)", ()
     await sql`DELETE FROM subscriptions WHERE owner_type = 'user' AND owner_id IN (${mine})`;
     await sql`DELETE FROM runs WHERE user_id IN (${mine})`;
     await sql`DELETE FROM users WHERE email LIKE ${`${PREFIX}%`}`;
+    await sql`DELETE FROM plans WHERE code LIKE 'profeat\_%'`;
   };
 
   beforeAll(async () => {
@@ -210,13 +213,39 @@ d("what only KWAZO Pro has (real Postgres, RevenueCat's answers from a map)", ()
     });
   });
 
-  it("every plan the app sells, and every retired one still in the database, gives it; the free plan does not", async () => {
-    const rows = await sql<{ code: string; gives: boolean }[]>`
-      SELECT code, coalesce((CASE WHEN audience = 'org' THEN member_entitlements ELSE entitlements END)->>'pro_features', 'false') = 'true' AS gives
-      FROM plans WHERE code = 'free' OR code LIKE 'pro\\_%' OR code LIKE 'org\\_%'`;
-    expect(rows.find((r) => r.code === "free")?.gives).toBe(false);
-    expect(rows.filter((r) => r.code !== "free" && !r.gives).map((r) => r.code)).toEqual([]);
-    expect(rows.filter((r) => r.gives).map((r) => r.code)).toEqual(expect.arrayContaining(["pro_us_m", "pro_us_y", "org_b1_us_m", "org_b1_in_m", "org_b5_us_m", "org_b5_in_m"]));
+  it("WORST THING: a paid plan's row written before the key (a retired plan, any row before the seed) gives it; the free plan's does not", { timeout: 60_000 }, async () => {
+    // As every plan row was before this job: no `pro_features` in either document.
+    await sql`
+      INSERT INTO plans (code, audience, name_key, price_minor, currency, interval, trial_days, rank, entitlements)
+      VALUES ('profeat_old_pro', 'consumer', 'plan.profeat_old_pro', 999, 'USD', 'month', 0, 10, ${sql.json({ exercises: { mode: "all" }, history_days: -1 })})`;
+    await sql`
+      INSERT INTO plans (code, audience, name_key, price_minor, currency, interval, seat_cap, trial_days, rank, entitlements, member_entitlements)
+      VALUES ('profeat_old_org', 'org', 'plan.profeat_old_org', 7900, 'USD', 'month', 200, 14, 10, '{}'::jsonb, ${sql.json({ meal_scan: { window: "day", limit: 7 } })})`;
+    const old = await person("OldPlan");
+    const member = await person("OldMember");
+    await sql`INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider) SELECT 'user', ${old.id}, id, 'active', 'pilot' FROM plans WHERE code = 'profeat_old_pro'`;
+    const owner = await person("OldOwner");
+    const [gym] = await sql<{ id: string }[]>`INSERT INTO gyms (slug, name, owner_user_id) VALUES (${`${PREFIX}${String(seq++)}`}, 'Old Iron', ${owner.id}) RETURNING id`;
+    if (gym === undefined) throw new Error("no gym");
+    await sql`INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider) SELECT 'gym', ${gym.id}, id, 'active', 'pilot' FROM plans WHERE code = 'profeat_old_org'`;
+    await sql`INSERT INTO gym_members (gym_id, user_id) VALUES (${gym.id}, ${member.id})`;
+    for (const p of [old, member]) {
+      expect(await hasPro(p.access)).toBe(true);
+      expect((await answers(p.access)).filter((a) => a.endsWith("locked"))).toEqual([]);
+    }
+    // The free plan's own document is the one read as not giving it, with or without the key.
+    const [free] = await sql<{ gives: string | null }[]>`SELECT entitlements->>'pro_features' AS gives FROM plans WHERE code = 'free'`;
+    expect(free?.gives).toBe("false");
+  });
+
+  it("WORST THING: a memory of a payer's plan written before this job is never read, so they meet no lock in its minute", { timeout: 60_000 }, async () => {
+    const pat = await person("PatMemory");
+    await ownPlan(pat.id, "active");
+    // As the server before this job kept it: the plan's features without `pro_features`, under the old address.
+    const before = { entitlements: { exercises: { mode: "all" }, meal_scan: { window: "day", limit: 15 }, route_gen: { window: "day", limit: 2 }, history_days: -1, programs: "all", global_leaderboards: true, share_watermark: false }, source: "own_subscription" };
+    await redis.setex(`ent:${pat.id}`, 60, JSON.stringify(before));
+    expect(await hasPro(pat.access)).toBe(true);
+    expect((await inject({ url: "/v1/nutrition/daily-amounts", access: pat.access })).statusCode).toBe(200);
   });
 
   describe("a free person, and a member of a business that stopped paying, are refused", () => {
@@ -263,11 +292,14 @@ d("what only KWAZO Pro has (real Postgres, RevenueCat's answers from a map)", ()
       await ownPlan(kim.id, "active");
       const answersBody = { doesRun: "yes", jog: "30plus", days: [1, 3, 5, 7], goal: "10k", weeklyM: 20_000, longestM: 8_000, race: null };
       expect((await inject({ method: "PUT", url: "/v1/geo/run-plan", body: answersBody, access: kim.access })).statusCode).toBe(200);
+      expect((await inject({ method: "PUT", url: "/v1/geo/run-plan/choice", body: { choice: "mine" }, access: kim.access })).statusCode).toBe(200);
       const paying = await runPlan(kim.access);
       expect(paying.answers).not.toBeNull();
+      expect(paying.choice).toBe("mine");
       await sql`UPDATE subscriptions SET status = 'canceled' WHERE owner_type = 'user' AND owner_id = ${kim.id}`;
       const free = await runPlan(kim.access);
-      expect(free).toMatchObject({ answers: null, plan: { kind: "none", why: "pro_only" }, own: null, capM: null, gymChoice: null, gyms: [] });
+      // Not even the pick of whose plan to show (its review, L2).
+      expect(free).toMatchObject({ answers: null, plan: { kind: "none", why: "pro_only" }, choice: "suggested", own: null, capM: null, gymChoice: null, gyms: [] });
       // Paying again, the plan is as it was.
       await sql`UPDATE subscriptions SET status = 'active' WHERE owner_type = 'user' AND owner_id = ${kim.id}`;
       expect((await runPlan(kim.access)).answers).toEqual(paying.answers);

@@ -861,7 +861,7 @@ export async function runPlan(deps: ReadDeps & { now: () => Date }, userId: stri
   if (safeMode) return { answers, plan: { kind: "none", why: "safe_mode" }, today, choice, own: null, capM: null, gymChoice: null, gyms: [] };
   // Safe mode first: nobody is asked to pay for a plan they cannot run yet. Then the run plan is KWAZO Pro's
   // (ROADMAP 21e-iii), a business's included: a free person's answers and weeks are kept, and nothing is sent.
-  if (!pro) return { answers: null, plan: { kind: "none", why: "pro_only" }, today, choice, own: null, capM: null, gymChoice: null, gyms: [] };
+  if (!pro) return { answers: null, plan: { kind: "none", why: "pro_only" }, today, choice: "suggested", own: null, capM: null, gymChoice: null, gyms: [] };
   const startDay = row === null || answers === null ? null : dayInTz(row.startedAt, timeZone);
   const planFrom = startDay !== null && answers !== null && answers.doesRun !== "no" ? runsFrom(startDay, today) : null;
   // The last 30 days, for the 10 % line beside a run of one's own. The suggested plan's own window starts 30
