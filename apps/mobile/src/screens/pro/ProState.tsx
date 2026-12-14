@@ -3,7 +3,7 @@
 // purchase or a restore, and whenever the server refuses something as KWAZO Pro's. A lock opens the KWAZO Pro page from
 // here; a payment on its way is shared with Settings' Subscription part, so both say it until the server holds it. The same
 // answer says how many of their last days a person's past is shown (21e-iv-a: the free plan's 7), for the lists to say so.
-import { PRO_ONLY, proFeaturesMeSchema, subscriptionViewSchema, type SubscriptionView } from "@app/shared";
+import { PRO_ONLY, proFeaturesMeSchema, shownHistoryDays, subscriptionViewSchema, type SubscriptionView } from "@app/shared";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
 import { useSession } from "../../session/SessionProvider";
@@ -18,6 +18,9 @@ interface ProState {
   /** How many of their last days the person's past is shown, as the server says (`history_days`, 21e-iv-a); null for
    *  every day, and while it is not known: nobody who pays is told of a limit. */
   pastDays: number | null;
+  /** When those days begin, as the server counts them (`history_from`); null while not known or from a server that does
+   *  not say, and for every day. */
+  pastFrom: Date | null;
   /** Read again: after a purchase, a restore or a check. */
   again: () => void;
   /** Opens the KWAZO Pro page, over whatever is on screen. */
@@ -27,7 +30,7 @@ interface ProState {
   setWaiting: (waiting: boolean) => void;
 }
 
-const NOBODY: ProState = { now: "unknown", pastDays: null, again: () => undefined, open: () => undefined, waiting: false, setWaiting: () => undefined };
+const NOBODY: ProState = { now: "unknown", pastDays: null, pastFrom: null, again: () => undefined, open: () => undefined, waiting: false, setWaiting: () => undefined };
 const ProContext = createContext<ProState>(NOBODY);
 
 export const useProState = (): ProState => useContext(ProContext);
@@ -45,6 +48,7 @@ export function ProStateProvider({ children }: { children: ReactNode }) {
   const me = state.kind === "in" ? state.user.id : null;
   const [now, setNow] = useState<ProNow>("loading");
   const [pastDays, setPastDays] = useState<number | null>(null);
+  const [pastFrom, setPastFrom] = useState<Date | null>(null);
   const [tries, setTries] = useState(0);
   const [waiting, setWaiting] = useState(false);
   const [page, setPage] = useState(false);
@@ -68,7 +72,11 @@ export function ProStateProvider({ children }: { children: ReactNode }) {
         if (says !== undefined) setNow(says ? "pro" : "free");
         else setNow((was) => (was === "loading" ? "unknown" : was));
         const days = answer.kind === "ok" ? answer.data.entitlements.history_days : undefined;
-        if (days !== undefined) setPastDays(days > 0 ? days : null);
+        if (days !== undefined) {
+          setPastDays(shownHistoryDays(days));
+          const from = answer.kind === "ok" ? answer.data.history_from : undefined;
+          setPastFrom(typeof from === "string" ? new Date(from) : null);
+        }
       });
     };
     read();
@@ -90,6 +98,7 @@ export function ProStateProvider({ children }: { children: ReactNode }) {
   // Somebody else signed in: not known until the server says, never the last person's limit.
   useEffect(() => {
     setPastDays(null);
+    setPastFrom(null);
   }, [me]);
 
   const again = useCallback(() => {
@@ -102,7 +111,7 @@ export function ProStateProvider({ children }: { children: ReactNode }) {
       if (answer.kind === "ok") setView(answer.data);
     });
   }, [session]);
-  const value = useMemo(() => ({ now, pastDays, again, open, waiting, setWaiting }), [now, pastDays, again, open, waiting]);
+  const value = useMemo(() => ({ now, pastDays, pastFrom, again, open, waiting, setWaiting }), [now, pastDays, pastFrom, again, open, waiting]);
   return (
     <ProContext.Provider value={value}>
       {children}

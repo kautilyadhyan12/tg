@@ -13,7 +13,7 @@ import { PictureTop } from "../../look/PictureTop";
 import { FadesAtTop } from "../../look/TopStrip";
 import { fonts, Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
-import { PastDaysNote, lastDaysWords, usePastDays } from "../pro/PastDays";
+import { PastDaysNote, dayStand, lastDaysWords, localDay, usePastDays, usePastFrom } from "../pro/PastDays";
 import { KeptRunWhen, RefusedRuns } from "./RefusedRuns";
 import { RunCalendar, monthWords } from "./RunCalendar";
 import { RunPage, RUNS_PATH } from "./RunPage";
@@ -63,6 +63,7 @@ export function RunsPage({ open, units, onClose, onStart }: { open: boolean; uni
   const [said, setSaid] = useState<string | null>(null);
   // A plan that shows only its last days (21e-iv-a): the server sends those runs alone, and the page says so.
   const pastDays = usePastDays();
+  const pastFrom = usePastFrom();
   const [changed, setChanged] = useState(0);
   // Each first read is numbered: an answer to an older one (a day picked since) is dropped.
   const reading = useRef(0);
@@ -257,9 +258,11 @@ export function RunsPage({ open, units, onClose, onStart }: { open: boolean; uni
             <Txt kind="body">{pastDays === null ? "No runs yet. Your runs show here once you save one." : `No runs in ${lastDaysWords(pastDays)}.`}</Txt>
             <Button label="Start a run" compact onPress={onStart} />
           </View>
-        ) : (
+        ) : dayStand(localDay(upTo), pastFrom) === "shown" ? (
           <Txt kind="body">{`No runs on ${dayWords(upTo)} or before.`}</Txt>
-        )
+        ) : null
+        // A day before the plan's days, or part of one (21e-iv-a review, H1): the note at the list's end says which days
+        // are shown and that the older runs are kept, never "No runs on 3 Dec or before".
       ) : (
         groups.map((g) => {
           const whole = listed.months.get(g.month);
@@ -267,7 +270,9 @@ export function RunsPage({ open, units, onClose, onStart }: { open: boolean; uni
             <View key={g.month} style={styles.group}>
               <View style={styles.monthRow}>
                 <Txt style={styles.monthName}>{monthWords(g.month)}</Txt>
-                {whole === undefined ? null : (
+                {/* A plan's last days (21e-iv-a review, L1): the month's own total would count only those, so the page's
+                    head says the days' total and the month line says none. */}
+                {whole === undefined || pastDays !== null ? null : (
                   <Txt kind="small" colour="textFaint">
                     {runsWords(whole.runs, whole.distanceM, units)}
                   </Txt>

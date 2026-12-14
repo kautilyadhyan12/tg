@@ -1,9 +1,16 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import { useEffect } from "react";
+import { Text } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import type { RunRecords } from "@app/shared";
 import { App } from "../../src/App";
 import { newRecords } from "../../src/screens/running/runRecords";
+import { dayStand, usePastDays } from "../../src/screens/pro/PastDays";
+import { ProStateProvider } from "../../src/screens/pro/ProState";
 import { SEE_PRO } from "../../src/screens/pro/ProTeaser";
-import { dayKey, fakeServer, kept, memoryStore, tokens, type Reply } from "../kit";
+import { SessionProvider, useSession } from "../../src/session/SessionProvider";
+import type { Session } from "../../src/session/session";
+import { RAVI, dayKey, fakeServer, kept, memoryStore, tokens, type Reply } from "../kit";
 
 // The free plan's last 7 days (ROADMAP Stage 5 21e-iv-a; Kd, rulings/2026-12-05-21e-plan.md: "Last 90 days should be 7
 // days"), as the phone says it. The server sends a free person nothing older; the phone says which days are shown, that the
@@ -41,11 +48,21 @@ const RECORD = { runId: RUN.id, name: RUN.name, startedAt: RUN.startedAt, day: R
 /** A weigh-in two days ago, as Body lists it. */
 const WEIGH_IN = { id: "00000000-0000-4000-8000-0000000000b1", measuredAt: new Date(Date.now() - 2 * 86_400_000).toISOString(), weightKg: 70.4, metrics: {}, source: "manual", createdAt: new Date().toISOString() };
 
-/** `days`: the plan's `history_days`, or undefined for a server from before it, which does not say. */
+/** `days`: the plan's `history_days`, or undefined for a server from before it, which does not say. `from`: when the
+ *  server says the days begin; by default the start of the 6th day back on this phone's clock, today the 7th. */
 interface World {
   days: number | undefined;
   measurements?: unknown[];
+  from?: Date;
+  /** The runs calendar's first day, as the server says; by default the run's own. */
+  first?: string;
 }
+
+/** The start of the day `back` days before today, on this phone's clock. */
+const startBack = (back: number): Date => {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - back);
+};
 
 function server(world: World) {
   const free = world.days !== undefined && world.days !== -1;
@@ -53,7 +70,11 @@ function server(world: World) {
     "/v1/auth/refresh": ok({ tokens: tokens(2) }),
     "/v1/entitlements/me": () => ({
       status: 200,
-      body: { entitlements: { pro_features: !free, ...(world.days === undefined ? {} : { history_days: world.days }) }, source: free ? "free" : "own_subscription" },
+      body: {
+        entitlements: { pro_features: !free, ...(world.days === undefined ? {} : { history_days: world.days }) },
+        source: free ? "free" : "own_subscription",
+        ...(world.days === undefined ? {} : { history_from: free ? (world.from ?? startBack(6)).toISOString() : null }),
+      },
     }),
     "/v1/nutrition/targets": ok(TARGETS),
     "/v1/nutrition/meals": ok({ items: [], nextCursor: null }),
@@ -62,7 +83,7 @@ function server(world: World) {
     "/v1/training/days": ok({ from: dayKey(364), to: dayKey(0), days: [], limitedToDays: free ? world.days : null }),
     "/v1/geo/runs": ok({ items: [RUN], nextCursor: null, months: [{ month: RUN.day.slice(0, 7), runs: 1, distanceM: RUN.distanceM }], total: { runs: 1, distanceM: RUN.distanceM } }),
     "/v1/geo/runs/records": ok({ k1: null, mile: null, k5: RECORD, k10: null, longest: null }),
-    "/v1/geo/runs/days": ok({ month: RUN.day.slice(0, 7), days: [{ day: RUN.day, runs: 1, distanceM: RUN.distanceM }], first: RUN.day }),
+    "/v1/geo/runs/days": ok({ month: RUN.day.slice(0, 7), days: [{ day: RUN.day, runs: 1, distanceM: RUN.distanceM }], first: world.first ?? RUN.day }),
   });
 }
 
@@ -196,6 +217,35 @@ describe("a free person is told which days are shown, that the rest is kept, and
     expect(within(await screen.findByTestId(NOTE)).getByText("Showing your last 7 days")).toBeTruthy();
   });
 
+  it("the runs' calendar: a day before the 7 is faint and takes no press, never \"No runs on\" (its review, H1)", async () => {
+    // The calendar is let back a month, so that the day before the 7 can be reached whatever today's date.
+    const s = server({ days: 7, first: dayKey(10) });
+    await open(s);
+    await planRead(s);
+    await openYourRuns();
+    await fireEvent.press(screen.getByRole("button", { name: "Pick a day" }));
+    if (dayKey(7).slice(0, 7) !== dayKey(0).slice(0, 7)) await fireEvent.press(await screen.findByRole("button", { name: "Month before" }));
+    const older = await screen.findByRole("button", { name: calendarSaid(startBack(7)) });
+    expect(older.props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(older);
+    expect(screen.queryByText(/^No runs on /)).toBeNull();
+    expect(screen.queryByText(/^Runs on .* and before$/)).toBeNull();
+    expect(screen.getByText("Pick a day")).toBeTruthy();
+  });
+
+  it("a day whose first hours the server does not read keeps its meals, and says so under its macros (its review, L2)", async () => {
+    // The server counts the days from 5½ hours into the 6th day back (another zone than the phone's).
+    const s = server({ days: 7, from: new Date(startBack(6).getTime() + 330 * 60_000) });
+    await open(s);
+    await planRead(s);
+    await backDays(6);
+    expect(await screen.findByText(/^Macros · /)).toBeTruthy();
+    expect(await screen.findByTestId(NOTE)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Previous day" }));
+    expect(await screen.findByTestId(NOTE)).toBeTruthy();
+    expect(screen.queryByText(/^Macros · /)).toBeNull();
+  });
+
   it("Food: a day before the 7 shows the note in place of its macros and meals, never an empty day; the 7th day back is whole", async () => {
     const s = server({ days: 7 });
     await open(s);
@@ -272,5 +322,76 @@ describe("a run just finished is a new record against every run, whatever the pl
     { who: "none ever: the first", rec: records(null, null), out: [{ kind: "k5", value: 1550, before: null }] },
   ])("$who", ({ rec, out }) => {
     expect(newRecords(bests, 5200, rec, "metric").filter((r) => r.kind === "k5")).toEqual(out);
+  });
+});
+
+/** What a screen reader says for a day of the runs calendar with no run: "Monday 7". */
+const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
+function calendarSaid(day: Date): string {
+  return `${WEEKDAYS[(day.getDay() + 6) % 7] ?? ""} ${String(day.getDate())}`;
+}
+
+describe("where a day stands against the plan's first instant (its review, L2)", () => {
+  const day = new Date(2026, 11, 8, 15, 0);
+  it.each([
+    ["no limit", null, "shown"],
+    ["the days begin at its start", new Date(2026, 11, 8), "shown"],
+    ["they begin days before it", new Date(2026, 11, 1), "shown"],
+    ["they begin 5½ hours into it", new Date(2026, 11, 8, 5, 30), "cut"],
+    ["they begin a minute before its end", new Date(2026, 11, 8, 23, 59), "cut"],
+    ["they begin at the next day's start", new Date(2026, 11, 9), "before"],
+    ["they begin days after it", new Date(2026, 11, 14), "before"],
+  ] as const)("%s: %s", (_name, from, stand) => {
+    expect(dayStand(day, from)).toBe(stand);
+  });
+});
+
+describe("somebody else signs in on the phone: never the last person's 7 days (its review, T4)", () => {
+  const ASHA = { ...RAVI, id: "3c1d2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f", email: "asha@example.com", displayName: "Asha" };
+  const noGoogle = () => Promise.resolve({ kind: "failed" as const });
+
+  it("Ravi is free; Asha signs in and her plan cannot be read: no limit is said, never Ravi's 7 days", async () => {
+    let cannot = false;
+    const s = fakeServer({
+      "/v1/auth/refresh": ok({ tokens: tokens(2) }),
+      "/v1/auth/logout": ok({}),
+      "/v1/auth/code/verify": ok({ user: ASHA, isNewAccount: false, tokens: tokens(7) }),
+      "/v1/entitlements/me": () =>
+        cannot
+          ? { status: 503, body: { error: "unavailable", message: "Try again." } }
+          : { status: 200, body: { entitlements: { pro_features: false, history_days: 7 }, source: "free", history_from: startBack(6).toISOString() } },
+    });
+    const held: { session: Session | null } = { session: null };
+    function Probe() {
+      const { session } = useSession();
+      const days = usePastDays();
+      useEffect(() => {
+        held.session = session;
+      }, [session]);
+      return <Text testID="days">{days === null ? "none" : String(days)}</Text>;
+    }
+    await render(
+      <SafeAreaProvider>
+        <SessionProvider server={{ apiUrl: extra.apiUrl, ask: s.ask }} store={memoryStore(kept(1))} google={noGoogle} wait={noWait}>
+          <ProStateProvider>
+            <Probe />
+          </ProStateProvider>
+        </SessionProvider>
+      </SafeAreaProvider>,
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId("days").props.children).toBe("7");
+    });
+    cannot = true;
+    await act(async () => {
+      await held.session?.signOut();
+    });
+    await act(async () => {
+      await held.session?.verifyCode(ASHA.email, "123456");
+    });
+    await waitFor(() => {
+      expect(s.asked.filter((a) => a.path === "/v1/entitlements/me").length).toBeGreaterThan(1);
+    });
+    expect(screen.getByTestId("days").props.children).toBe("none");
   });
 });

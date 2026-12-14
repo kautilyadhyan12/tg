@@ -21,6 +21,28 @@ export function firstShownDay(days: number, now: Date = new Date()): Date {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1));
 }
 
+/** When the plan's days begin: the server's own instant (`history_from`), or, from a server that does not say, the start
+ *  of the first of them on the phone's clock; null for every day, and while the plan is not known. */
+export function usePastFrom(): Date | null {
+  const { pastDays, pastFrom } = useProState();
+  if (pastDays === null) return null;
+  return pastFrom ?? firstShownDay(pastDays);
+}
+
+/** Where a day of the phone's own calendar stands against the plan's first instant (21e-iv-a review, L2): `before` wholly
+ *  older, so nothing of it is sent; `cut` its first hours older, as when the server counts days in another zone; `shown`. */
+export type DayStand = "shown" | "cut" | "before";
+export function dayStand(day: Date, from: Date | null): DayStand {
+  if (from === null) return "shown";
+  const start = new Date(day.getFullYear(), day.getMonth(), day.getDate());
+  const next = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1);
+  if (next.getTime() <= from.getTime()) return "before";
+  return start.getTime() < from.getTime() ? "cut" : "shown";
+}
+
+/** A day written "2026-12-03", as the phone's own day. */
+export const localDay = (key: string): Date => new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, Number(key.slice(8, 10)));
+
 /** "your last 7 days". */
 export const lastDaysWords = (days: number): string => `your last ${String(days)} ${days === 1 ? "day" : "days"}`;
 

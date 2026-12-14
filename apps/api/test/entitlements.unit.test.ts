@@ -1,5 +1,6 @@
 // P2.4 — PURE unit tests: §4.1 merge rule, quota key/reset math, and the
 // in-memory Redis adapter semantics (fake clock — no sleeps).
+import { shownHistoryDays } from "@app/shared";
 import { describe, expect, it } from "vitest";
 import { mergeEntitlements } from "../src/modules/entitlements/service.js";
 import { quotaKey, resetsAt } from "../src/modules/quotas/service.js";
@@ -61,6 +62,19 @@ describe("what only KWAZO Pro has, through the merge (21e-iii)", () => {
 // How many days back a person reads their past (ROADMAP 21e-iv-a): every class of who a person is, as above. A paid plan
 // reads every day unless its document says how many; a plan row written before the key never reads back only the free 7.
 // The free plan's own document is the base; with none at all, the free 7.
+describe("how many days a plan's history_days shows (21e-iv-a review, L4)", () => {
+  it.each([
+    [-1, null],
+    [7, 7],
+    [30, 30],
+    [1, 1],
+    [0, 1],
+    [-5, 1],
+  ] as const)("%d shows %s", (days, shown) => {
+    expect(shownHistoryDays(days)).toBe(shown);
+  });
+});
+
 describe("how many days of the past, through the merge (21e-iv-a)", () => {
   const FREE_SEED = { ...FREE_DOC, pro_features: false };
   const PRO_SEED = { ...PRO_DOC, pro_features: true };

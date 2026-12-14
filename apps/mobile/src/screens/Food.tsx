@@ -114,7 +114,7 @@ import { newGoalId } from "./goals/words";
 import { FiguresLink, Nutrients, useDailyAmounts } from "./food/MoreFigures";
 import { ExampleMealPlan } from "./pro/proExamples";
 import { GROUND, ProTeaser, useProNow } from "./pro/ProTeaser";
-import { PastDaysNote, firstShownDay, usePastDays } from "./pro/PastDays";
+import { PastDaysNote, dayStand, usePastFrom } from "./pro/PastDays";
 import { FoodWeek, useFoodWeek } from "./food/FoodWeek";
 import { localDayKey, weekBars, type TodayHere } from "./food/weekRules";
 import { FoodTop } from "./food/FoodTop";
@@ -195,9 +195,10 @@ export function FoodScreen() {
   const photoKept = kept.sheet !== null && kept.sheet !== undefined;
   const today = sameDay(day, new Date());
   // A day before the plan's last days (21e-iv-a: the free plan's 7): the server sends none of its meals, so the page says
-  // that in place of the day's macros and meals, never an empty day as if nothing had been eaten.
-  const pastDays = usePastDays();
-  const beyond = pastDays !== null && day.getTime() < firstShownDay(pastDays).getTime();
+  // that in place of the day's macros and meals, never an empty day as if nothing had been eaten. A day whose first hours
+  // are older (`cut`: the server counts days in another zone) keeps what it has, and says so under its macros.
+  const stand = dayStand(day, usePastFrom());
+  const beyond = stand === "before";
   // The day the page last knew as today. Left open past midnight, a page still on that day moves to the
   // new today when the app comes back or the tab is opened again (food hunt B3); another day stays.
   const knownToday = useRef(startOfDay(new Date()).getTime());
@@ -403,6 +404,7 @@ export function FoodScreen() {
         onSetup={setSetupAt}
         foot={rows === null || rows.length === 0 ? null : <NutrientsLine onPress={() => { setDayFigures(true); }} />}
       />}
+      {stand === "cut" ? <PastDaysNote things="meals" /> : null}
       <Sheet open={dayFigures && rows !== null} title={`Nutrients · ${dayWords(day, new Date())}`} onClose={() => { setDayFigures(false); }}>
         <Nutrients
           items={(rows ?? []).flatMap((r) => r.items ?? [])}
@@ -496,7 +498,7 @@ export function FoodScreen() {
             sent={view.sent}
             fresh={weekFresh}
             today={localDayKey(new Date())}
-            noteAbove={beyond}
+            noteAbove={stand !== "shown"}
             // Where the chart sends somebody with no daily numbers: the target weight when it is on the wrong side.
             onSetup={() => { setSetupAt(shownTargets.kind === "ok" && shownTargets.data.targetWrongSide ? "target" : "where"); }}
           />

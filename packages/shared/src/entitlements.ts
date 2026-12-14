@@ -59,7 +59,14 @@ export const proFeaturesMeSchema = z.object({
     /** How many days back the person's past is shown (21e-iv-a); -1 every day. Missing: not known, and no line says so. */
     history_days: z.number().int().optional(),
   }),
+  /** When the plan's days begin (21e-iv-a review, L2): the start of the first of them in the person's own zone, as the
+   *  server reads it; null for every day. Missing from a server before it: the phone counts the days on its own clock. */
+  history_from: z.iso.datetime({ offset: true }).nullable().optional(),
 });
+
+/** How many days a plan's `history_days` shows (21e-iv-a review, L4): null for every day (-1), never fewer than one, today.
+ *  The server's read and the phone's words go by this one rule. */
+export const shownHistoryDays = (days: number): number | null => (days === -1 ? null : Math.max(1, days));
 
 /** The server's refusal of something only KWAZO Pro has, to a person without it (403). The phone
  *  shows the lock in its place. */

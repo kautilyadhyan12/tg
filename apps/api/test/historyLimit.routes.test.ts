@@ -14,6 +14,7 @@ import {
   bodyMeasurementListResponseSchema,
   foodWeekResponseSchema,
   mealPageSchema,
+  proFeaturesMeSchema,
   runDaysResponseSchema,
   runPageSchema,
   runRecordsSchema,
@@ -197,8 +198,15 @@ d("the free plan's last 7 days (real Postgres)", () => {
       const records = runRecordsSchema.parse(await get(ravi.access, "/v1/geo/runs/records"));
       expect(records.k5?.value).toBe(1500);
       expect(records.k5?.before).toBe(1600);
+      // His records are every run's already: no second set beside them.
+      expect(records.allTime).toBeUndefined();
       const food = foodWeekResponseSchema.parse(await get(ravi.access, "/v1/nutrition/food-week?days=30"));
       expect(food.span).toBe(30);
+      // Every month's runs counted, and no first day told to the phone.
+      const page = runPageSchema.parse(await get(ravi.access, "/v1/geo/runs?limit=50"));
+      expect(page.months.reduce((n, m) => n + m.runs, 0)).toBe(2);
+      const me = proFeaturesMeSchema.parse(await get(ravi.access, "/v1/entitlements/me"));
+      expect(me.history_from).toBeNull();
     });
 
     it("Asha, whose business pays (active or on its trial), reads every day", { timeout: 60_000 }, async () => {
@@ -256,6 +264,25 @@ d("the free plan's last 7 days (real Postgres)", () => {
       expect(food.span).toBe(7);
       expect(food.days).toHaveLength(7);
       expect(food.days.reduce((n, x) => n + x.meals, 0)).toBe(1);
+      // The month totals count the 7 days alone (its review, T3), and the phone is told where they begin (L2): the start
+      // of the 7th day back in her own zone, the instant every list reads from.
+      const page = runPageSchema.parse(await get(faye.access, "/v1/geo/runs?limit=50"));
+      expect(page.months).toEqual([{ month: recent.day.slice(0, 7), runs: 1, distanceM: 5200 }]);
+      const me = proFeaturesMeSchema.parse(await get(faye.access, "/v1/entitlements/me"));
+      expect(me.entitlements.history_days).toBe(7);
+      expect(me.history_from).toBe((await dayStart(6)).at.toISOString());
+    });
+
+    it("a new record is judged against every run: an older, faster 5 km is told beside the 7 days' best", { timeout: 60_000 }, async () => {
+      // Its review, T1: the older run is the FASTER one, so the 7 days' best and every run's best differ.
+      const fred = await person("Fred");
+      const recent = await dayStart(2);
+      const old = await dayStart(20);
+      await dayOf(fred, minutes(recent.at, 7 * 60), 1700);
+      await dayOf(fred, minutes(old.at, 7 * 60), 1400);
+      const records = runRecordsSchema.parse(await get(fred.access, "/v1/geo/runs/records"));
+      expect(records.k5?.value).toBe(1700);
+      expect(records.allTime?.k5).toBe(1400);
     });
 
     it("a run's own page still says which of all the person's records it holds", { timeout: 60_000 }, async () => {

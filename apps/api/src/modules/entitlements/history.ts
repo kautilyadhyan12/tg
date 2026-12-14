@@ -5,6 +5,7 @@
 //
 // Its own file, so that the runs' and the food diary's services read it without importing the workouts' service, which
 // imports theirs.
+import { shownHistoryDays } from "@app/shared";
 import type { Sql } from "postgres";
 import { safeTimeZone } from "../gamification/streak.js";
 import { namedTimeZone } from "../training/service.js";
@@ -45,8 +46,9 @@ export async function daysSince(sql: Sql, days: number, timeZone: string): Promi
  *  evening of an 8th, as a floor of 7×24 hours back from now would. */
 export async function historyGate(deps: HistoryGateDeps, userId: string): Promise<HistoryGate> {
   const [{ entitlements }, timeZone] = await Promise.all([getEntitlements(deps, userId), userTz(deps.sql, userId)]);
-  const days = entitlements.history_days;
-  if (days === -1) return { floor: null, limitedToDays: null, timeZone };
+  // -1 every day; 0 or less is today alone, never a floor after today that would show nothing (its review, L4).
+  const days = shownHistoryDays(entitlements.history_days);
+  if (days === null) return { floor: null, limitedToDays: null, timeZone };
   return { floor: await daysSince(deps.sql, days, timeZone), limitedToDays: days, timeZone };
 }
 

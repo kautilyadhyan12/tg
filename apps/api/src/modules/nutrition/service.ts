@@ -983,6 +983,8 @@ export async function getFoodWeek(
   limitedToDays: number | null,
   now: Date = new Date(),
 ): Promise<FoodWeekResponse> {
+  // The answer has two spans, 7 and 30 (its schema), so 7 is the only shorter one: a plan of 8 to 29 days asking for 30
+  // is answered with 7 too, never with days it does not read drawn as days without meals (21e-iv-a review, L3).
   const span = limitedToDays !== null && limitedToDays < asked ? 7 : asked;
   const [{ targets }, ctx] = await Promise.all([getTargets(deps, userId), getUserSyncContext(deps.sql, userId)]);
   const timeZone = safeTimeZone(ctx.timezone);
