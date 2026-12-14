@@ -51,6 +51,16 @@ appId: ${APP_ID}
 - takeScreenshot: 33-apple-health-last-run
 # Its page: the heart rate its own app saved (128 to 157), never the other app's 199 over the same minutes (the helper's
 # second copy): KWAZO reads a run's heart rate from its own app alone (round one: the filter the laptop cannot run).
+# Opened from See all, a page of its own: on Running, START floats over the lower rows and a press there starts a run
+# (21e-iii's merge walk, a small iPhone: the free plan's taller training box moved the row under it). See all sits at the
+# page's right edge, never under START.
+- tapOn: "See all your runs"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "(Morning|Afternoon|Evening|Night) Run, .*Health Seed.*"
+    direction: DOWN
+    centerElement: true
 - tapOn: "(Morning|Afternoon|Evening|Night) Run, .*Health Seed.*"
 # The card's two figures, Avg bpm and Max bpm, over its chart (read aloud as "Heart rate chart. Average 142, highest 157
 # beats a minute."): neither may say 199.
@@ -62,6 +72,9 @@ appId: ${APP_ID}
 - assertVisible: "1[2-5][0-9]"
 - assertNotVisible: ".*highest 199 .*|199"
 - takeScreenshot: 33-apple-health-run-heart
+- tapOn: "Back|Close"
+- waitForAnimationToEnd
+# And the list it was opened from.
 - tapOn: "Back|Close"
 - waitForAnimationToEnd
 - tapOn:
