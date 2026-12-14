@@ -39,7 +39,8 @@ export function PastDaysNote({ things, boxed = true }: { things: PastThings; box
     <View style={[styles.note, boxed ? styles.box : null]} testID="past-days-note">
       <Txt kind="strong">{head}</Txt>
       <Txt kind="body">{line}</Txt>
-      <Button label={SEE_PRO} compact onPress={open} style={styles.button} />
+      {/* The dim button, not the glowing main one (Kd, 2026-12-14): the page's own main button stays the brightest thing. */}
+      <Button label={SEE_PRO} kind="soft" compact onPress={open} style={styles.button} />
     </View>
   );
 }

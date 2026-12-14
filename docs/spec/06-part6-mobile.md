@@ -408,6 +408,9 @@ watch's gym workouts, and deletes nothing. Under Your runs, in its calendar, on 
 macros and meals, under 30 days of food, under Body and under the workout calendar (month and year), one note says
 "Showing your last 7 days", that any older ones are still saved, and See KWAZO Pro; once on a page: an older day's 30 days
 of food say only "KWAZO Pro shows all 30 days." under the note above. The running records say "From your last 7 days".
+The note's See KWAZO Pro is the dim button (`soft`), never the glowing main one; Food's Week box picks its span with a grey
+switch (`GreySegments`, 7 days or 30 days) and its figure with words and an orange line (`WordTabs`), not orange chips
+(Kd, 2026-12-14, `rulings/2026-12-14-21e-iv-a.md`).
 Nothing is said to a payer, or while the plan is not known. A run just finished is a new record against every run.
 
 ## 8. Auth on mobile
