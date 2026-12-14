@@ -135,7 +135,11 @@ export function StepsBox({ focused }: { focused: boolean }) {
     </View>
   );
 
-  if (view.phase === "on" && view.days !== null) {
+  /** An iPhone has counted its steps all along: none at all is Steps left off in Apple's box. Said in the box's own words,
+   *  never inside its button, where a screen reader would not reach it (41f-ii's round one, L2). */
+  const noneOnIPhone = iPhone && view.phase === "on" && view.days !== null && view.days.length === 0;
+
+  if (view.phase === "on" && view.days !== null && !noneOnIPhone) {
     const now = new Date();
     const week = lastDays(view.days, now, STEP_DAYS_SHOWN);
     const today = week[week.length - 1]?.[1] ?? 0;
@@ -158,13 +162,7 @@ export function StepsBox({ focused }: { focused: boolean }) {
               <Txt kind="h1">{count(today)}</Txt>
               <Txt kind="small">{today === 1 ? "step today" : "steps today"}</Txt>
             </View>
-            {view.days.length === 0 && iPhone ? (
-              // An iPhone has counted its steps all along: none at all is Steps left off in Apple's box.
-              <>
-                <Txt kind="small" style={styles.narrow}>{`No steps found. Check that KWAZO is allowed to read Steps in ${HC}.`}</Txt>
-                <Button kind="link" label={`Open ${HC}`} style={styles.start} onPress={openSettings} />
-              </>
-            ) : view.days.length === 0 ? (
+            {view.days.length === 0 ? (
               <Txt kind="small" style={styles.narrow}>
                 Your steps are counted from now. Keep your phone with you.
               </Txt>
@@ -201,7 +199,15 @@ export function StepsBox({ focused }: { focused: boolean }) {
         <Art />
         <View style={styles.inner}>
           {title}
-          {view.phase === "loading" || (view.phase === "on" && !view.failed) ? (
+          {noneOnIPhone ? (
+            <>
+              <Txt kind="small" style={styles.narrow}>{`No steps found. Check that KWAZO is allowed to read Steps in ${HC}.`}</Txt>
+              <View style={styles.actions}>
+                <Button kind="link" label={`Open ${HC}`} onPress={openSettings} />
+                <Button kind="dangerLink" label="Disconnect" say={`Disconnect ${HC}`} onPress={() => { setOpen("disconnect"); }} />
+              </View>
+            </>
+          ) : view.phase === "loading" || (view.phase === "on" && !view.failed) ? (
             <Shown kind="h1" width={96} value={null} />
           ) : view.phase === "on" ? (
             <>

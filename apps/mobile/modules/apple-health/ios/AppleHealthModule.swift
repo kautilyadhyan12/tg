@@ -24,7 +24,7 @@ import UIKit
 //
 // `stepDays` asks Apple Health for each day's TOTAL (its statistics, which count a step once where the iPhone and a watch
 // both saw it, in the order the person gave the sources there); the step records are never read and added up here. Days
-// are the iPhone's own (AppleHealthReads.dayCalendar). `weighIns` reads every weighing in the time asked, from every app
+// are the iPhone's own (AppleHealthReads.stepCalendar). `weighIns` reads every weighing in the time asked, from every app
 // but this one, in kilograms whatever unit its app saved it in.
 
 public class AppleHealthModule: Module {
@@ -129,7 +129,7 @@ public class AppleHealthModule: Module {
   }
 
   private func stepDays(_ days: Int, promise: Promise) {
-    let calendar = AppleHealthReads.dayCalendar(.current)
+    let calendar = AppleHealthReads.stepCalendar()
     guard HKHealthStore.isHealthDataAvailable(), let window = AppleHealthReads.stepWindow(days, now: Date(), calendar) else {
       promise.resolve([[Any]]())
       return
@@ -164,7 +164,7 @@ public class AppleHealthModule: Module {
         promise.reject("ERR_APPLE_HEALTH", "Apple Health could not be read now")
         return
       }
-      let found = (samples ?? []).compactMap { $0 as? HKQuantitySample }.filter { $0.sourceRevision.source.bundleIdentifier != own }
+      let found = (samples ?? []).compactMap { $0 as? HKQuantitySample }.filter { AppleHealthReads.fromOthers($0.sourceRevision.source.bundleIdentifier, own: own) }
       promise.resolve(found.reversed().map { AppleHealthReads.weighing($0) })
     }
     store.execute(query)

@@ -22,6 +22,7 @@ import {
   appleRunOf,
   appleSessionOf,
   appleWeighInsOf,
+  appNameOf,
   isAppGymWorkout,
   isAppRun,
   phoneAppRunSchema,
@@ -392,6 +393,13 @@ describe("weighings from Apple Health", () => {
     ]);
     expect(phoneWeighInsSchema.safeParse(handed).success).toBe(true);
     expect(JSON.stringify(handed)).not.toMatch(/81AE7B4D|Kd/);
+  });
+
+  // Round one, L3 (checked, not a fault): a scale's app with no name is "Apple Health", never Android's "Health Connect".
+  it("a weighing from an app Apple names with nothing is from Apple Health", () => {
+    const handed = appleWeighInsOf([["9D0E1F2A-3B4C-4D5E-8F6A-7B8C9D0E1F2A", at, 80.1, "com.example.scale", " \u0000 ", null]]);
+    expect(handed).toEqual([["9D0E1F2A-3B4C-4D5E-8F6A-7B8C9D0E1F2A", at, 80.1, "com.example.scale", "Apple Health"]]);
+    expect(appNameOf(handed[0]?.[3] ?? "", handed[0]?.[4] ?? null)).toBe("Apple Health");
   });
 
   it.each<[string, unknown]>([

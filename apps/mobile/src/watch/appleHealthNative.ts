@@ -49,16 +49,23 @@ export interface AppleNative {
 /** Apple Health as the app's `HealthNative`; null where this copy of the app has no Apple Health code. */
 export function appleHealthNative(apple: AppleNative | null): HealthNative | null {
   if (apple === null) return null;
-  /** The kinds Apple's box was answered for while the app is open, by its own answer: Apple records it a moment after the
-   *  box closes, and asked at once it can still say no on a slow iPhone (the large pretend iPhone's walk, 2026-12-13).
-   *  Apple never takes an answer back, so each is kept until the app closes. */
+  /** The kinds Apple's box was answered for while the app is open, by the box's own answer or Apple's word: Apple records
+   *  the box's answer a moment after it closes, and asked at once it can still say no on a slow iPhone (the large pretend
+   *  iPhone's walk, 2026-12-13). Apple never takes an answer back, so each is kept until the app closes. */
   const answered = new Set<AppleKind>();
+  /** Whether Apple's box has been answered for `kind`; rejected where Apple could not say. */
+  const isAnswered = async (kind: AppleKind): Promise<boolean> => {
+    if (answered.has(kind)) return true;
+    if (!(await apple.asked(kind))) return false;
+    answered.add(kind);
+    return true;
+  };
   /** What KWAZO reads, of what Apple's box has been answered for. Rejected where Apple could not say: the callers keep
    *  everybody's answers as they were, and read nothing (`weightSync`'s phase, round one of 40c's H1). */
   const granted = async (): Promise<string[]> => {
     const out: string[] = [];
     for (const kind of KINDS) {
-      if (answered.has(kind) || (await apple.asked(kind))) out.push(READ_OF[kind]);
+      if (await isAnswered(kind)) out.push(READ_OF[kind]);
     }
     return out;
   };
@@ -67,12 +74,25 @@ export function appleHealthNative(apple: AppleNative | null): HealthNative | nul
     if (await apple.ask(what).catch(() => false)) {
       for (const kind of what === "all" ? KINDS : [what]) answered.add(kind);
     }
-    return await granted().catch((): string[] => []);
+    // Kind by kind: Apple failing to say about one kind never hides another the box has just been answered for, so a
+    // person's yes is never kept as a no (41f-ii's round one, H1).
+    const out: string[] = [];
+    for (const kind of KINDS) {
+      if (await isAnswered(kind).catch(() => false)) out.push(READ_OF[kind]);
+    }
+    return out;
   };
   return {
     status: () => apple.status(),
     ownApp: () => apple.ownApp(),
     granted,
+    unasked: async () => {
+      const out: string[] = [];
+      for (const kind of KINDS) {
+        if (!(await isAnswered(kind))) out.push(READ_OF[kind]);
+      }
+      return out;
+    },
     ask: () => ask("workouts"),
     askAll: () => ask("all"),
     sessions: async (fromMs, toMs) => {

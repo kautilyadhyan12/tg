@@ -68,12 +68,13 @@ function held(id: string, daysAgo: number, more: Partial<PhoneAppleWhole> = {}):
 }
 
 /** An iPhone: Apple Health holding `workouts`, its step totals and its weighings; the kinds Apple's box was answered for
- *  (`asked`), what each ask was for, and every read counted. `cannotSay`: Apple fails to say what its box was answered for. */
+ *  (`asked`), what each ask was for, and every read counted. `cannotSay`: the kinds Apple fails to say its box was answered
+ *  for. */
 function iPhone(workouts: PhoneAppleWhole[]) {
   const state = {
     asked: new Set<AppleKind>(),
     askedFor: [] as string[],
-    cannotSay: false,
+    cannotSay: new Set<AppleKind>(),
     asks: 0,
     lists: 0,
     reads: [] as string[],
@@ -90,7 +91,7 @@ function iPhone(workouts: PhoneAppleWhole[]) {
   const apple: AppleNative = {
     status: () => "available",
     ownApp: () => "com.kwazo.app",
-    asked: (what) => (state.cannotSay ? Promise.reject(new Error("Apple Health could not say now")) : Promise.resolve(state.asked.has(what))),
+    asked: (what) => (state.cannotSay.has(what) ? Promise.reject(new Error("Apple Health could not say now")) : Promise.resolve(state.asked.has(what))),
     ask: (what) => {
       state.asks += 1;
       state.askedFor.push(what);
@@ -296,7 +297,7 @@ describe("Apple could not say what its box was answered for", () => {
     expect(await first.link.setUp()).toBe("on");
     await first.look();
     expect([first.stepsSent.length, first.weighInsSent.length]).toEqual([1, 1]);
-    p.state.cannotSay = true;
+    for (const kind of EVERY) p.state.cannotSay.add(kind);
     p.reopen();
     const ravi = await open(p, RAVI);
     const stepReads = p.state.stepReads;
@@ -305,12 +306,46 @@ describe("Apple could not say what its box was answered for", () => {
     await ravi.look();
     expect([p.state.stepReads - stepReads, p.state.weighReads - weighReads, ravi.weighInsSent.length]).toEqual([0, 0, 0]);
     expect(ravi.link.view().weightAllowed).toBe(true);
-    p.state.cannotSay = false;
+    p.state.cannotSay.clear();
     await ravi.weight.recheck();
     await ravi.steps.recheck();
     await ravi.look();
     expect([ravi.steps.view().phase, ravi.weight.view().phase]).toEqual(["on", "on"]);
     expect(ravi.weighInsSent.map((w) => w.weightKg)).toEqual([79.6]);
+  });
+
+  // Round one, H1: Apple failing to say about workouts while the person pressed Allow on Body: Apple's box for Weight was
+  // shown and answered, and the person's yes was kept as a no.
+  it("Allow pressed while Apple cannot say about another kind keeps the person's yes; their weighing comes in once Apple can", async () => {
+    const p = iPhone([]);
+    // Set up before weight came to the iPhone: Apple's box answered for workouts alone.
+    p.state.asked.add("workouts");
+    p.files.set(`health-connect-${RAVI}`, { text: JSON.stringify({ version: 1, connected: true, weightAsked: true }) });
+    p.state.cannotSay.add("workouts");
+    const ravi = await open(p, RAVI);
+    await ravi.look();
+    expect([p.state.weighReads, ravi.weighInsSent.length]).toEqual([0, 0]);
+    await ravi.weight.allow();
+    expect(p.state.askedFor).toEqual(["weight"]);
+    expect(ravi.link.view().weightAllowed).toBe(true);
+    p.state.cannotSay.clear();
+    await ravi.weight.recheck();
+    await ravi.look();
+    expect(ravi.weight.view().phase).toBe("on");
+    expect(ravi.weighInsSent.map((w) => w.weightKg)).toEqual([80.01]);
+  });
+
+  it("Allow on the Steps box while Apple cannot say about workouts: steps come in once Apple can, nothing kept as a no", async () => {
+    const p = iPhone([]);
+    p.state.asked.add("workouts");
+    p.files.set(`health-connect-${RAVI}`, { text: JSON.stringify({ version: 1, connected: true, weightAsked: true }) });
+    p.state.cannotSay.add("workouts");
+    const ravi = await open(p, RAVI);
+    expect(await p.native?.askSteps()).toEqual([READ_STEPS]);
+    p.state.cannotSay.clear();
+    await ravi.steps.recheck();
+    await ravi.look();
+    expect([ravi.steps.view().phase, ravi.stepsSent.length]).toEqual(["on", 1]);
   });
 });
 
@@ -374,6 +409,8 @@ describe("steps and weight from Apple Health, through the app's own sync (41f-ii
     expect(ravi.weighInsSent.map((w) => w.weightKg)).toEqual([80.01]);
   });
 
+  // Round one, L1: neither was ever asked about, so neither is said to be not allowed: each is asked about with Allow, as
+  // Android asks somebody set up before steps or weight came (the link's `stepsAsked`, the weight's "ask").
   it("set up before steps and weight came to the iPhone: each is asked about in its own place, Apple's box for it alone", async () => {
     const p = iPhone([]);
     // 41f-i's Set up: Apple's box answered for workouts alone, and the person's file as it wrote it then.
@@ -381,7 +418,8 @@ describe("steps and weight from Apple Health, through the app's own sync (41f-ii
     p.files.set(`health-connect-${RAVI}`, { text: JSON.stringify({ version: 1, connected: true, weightAsked: true }) });
     const ravi = await open(p, RAVI);
     await ravi.look();
-    expect([ravi.watch.view().phase, ravi.steps.view().phase, ravi.weight.view().phase]).toEqual(["on", "blocked", "blocked"]);
+    expect([ravi.watch.view().phase, ravi.steps.view().phase, ravi.weight.view().phase]).toEqual(["on", "blocked", "ask"]);
+    expect([ravi.link.view().stepsAsked, ravi.link.view().weightAsked]).toEqual([false, false]);
     expect([p.state.stepReads, p.state.weighReads]).toEqual([0, 0]);
     expect(await ravi.steps.allow()).toBe("on");
     expect(await ravi.weight.allow()).toBe("on");

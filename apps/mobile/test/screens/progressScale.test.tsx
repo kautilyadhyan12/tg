@@ -347,6 +347,22 @@ describe("I step on my smart scale with an iPhone, and my weight in KWAZO is tha
     expect(screen.queryAllByText(/Health Connect/)).toEqual([]);
   });
 
+  // Round one, L1: set up before weight came to the iPhone, Apple's box never asked about Weight: Body asks, with Allow, and
+  // never says KWAZO isn't allowed.
+  it("set up before weight came to the iPhone: Body asks with Allow, and Apple's box asks about Weight alone", async () => {
+    const apple = iPhone();
+    apple.asked.add("workouts");
+    await setUpFile(RAVI.id, { weightAsked: true });
+    const s = scaleServer();
+    await openBody(s);
+    expect(await screen.findByText("Add weigh-ins from your smart scale.")).toBeTruthy();
+    expect(screen.queryByText(/isn't allowed/)).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Allow weigh-ins from a smart scale" }));
+    expect(await screen.findByText("Weigh-ins from your smart scale now come in each time you open KWAZO.")).toBeTruthy();
+    expect(apple.askedFor).toEqual(["weight"]);
+    expect(s.sent.map((w) => w.weightKg)).toEqual([83.1, 82.6]);
+  });
+
   it("somebody else signed in on the same iPhone: nothing is read or sent for them until they set it up themselves", async () => {
     const apple = iPhone();
     // Ravi set up on this iPhone: Apple's box answered, and Apple lets the app read for everybody.

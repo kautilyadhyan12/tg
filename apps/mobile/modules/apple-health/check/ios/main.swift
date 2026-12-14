@@ -163,6 +163,13 @@ check(buddhist.component(.year, from: at("2026-12-14T06:00:00Z")) == 2569, "a Bu
 check(AppleHealthReads.dayName(at("2026-12-14T06:00:00Z"), AppleHealthReads.dayCalendar(TimeZone(identifier: "Asia/Bangkok") ?? .current)) == "2026-12-14", "the iPhone's day in Bangkok is 2026-12-14")
 check(AppleHealthReads.dayName(at("2026-12-14T20:00:00Z"), kolkata) == "2026-12-15", "1:30 am in India on the 15th is the 15th")
 check(AppleHealthReads.dayName(at("2026-12-14T03:00:00Z"), york) == "2026-12-13", "10 pm in New York on the 13th is the 13th")
+// The step days are the iPhone's own: the Gregorian calendar in its time zone now (round one: nothing checked the module's).
+NSTimeZone.default = TimeZone(identifier: "Asia/Kolkata") ?? .current
+check(AppleHealthReads.stepCalendar().identifier == .gregorian, "the step days are the Gregorian calendar's")
+check(AppleHealthReads.stepCalendar().timeZone == TimeZone.current, "the step days are in the iPhone's own time zone (\(TimeZone.current.identifier))")
+// KWAZO's own weighings are never read back as a scale's (round one: nothing checked the module's filter).
+check(!AppleHealthReads.fromOthers("com.kwazo.app", own: "com.kwazo.app"), "a weighing KWAZO saved itself is passed over")
+check(AppleHealthReads.fromOthers("com.withings.wiScaleNG", own: "com.kwazo.app"), "a scale's weighing is read")
 // The day the clocks go forward in New York (8 March 2026) is 23 hours long, and still one day.
 if let window = AppleHealthReads.stepWindow(2, now: at("2026-03-09T16:00:00Z"), york) {
   check(window.start == at("2026-03-08T05:00:00Z"), "two days in New York begin at midnight on 8 March (\(window.start))")

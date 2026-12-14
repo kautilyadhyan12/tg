@@ -440,8 +440,26 @@ describe("I set up steps on my iPhone, and see today's steps from Apple Health o
     await fireEvent.press((await openSetUp()).getByRole("button", { name: "Set up" }));
     expect(await screen.findByText("No steps found. Check that KWAZO is allowed to read Steps in Apple Health.")).toBeTruthy();
     expect(screen.queryByText("Your steps are counted from now. Keep your phone with you.")).toBeNull();
+    // Round one, L2: the line and its button are the box's own words, never inside a button a screen reader reads as one.
+    expect(screen.queryByRole("button", { name: /^Steps\. / })).toBeNull();
+    expect(screen.getByRole("button", { name: "Disconnect Apple Health" })).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Open Apple Health" }));
     expect(apple.opened).toBe(1);
     expect(s.sent).toEqual([]);
+  });
+
+  // Round one, L1: set up before steps came to the iPhone, Apple's box never asked about Steps: the box asks, with Allow,
+  // and never says KWAZO isn't allowed.
+  it("set up before steps came to the iPhone: the box asks with Allow, and Apple's box asks about Steps alone", async () => {
+    const apple = iPhone(WEEK);
+    apple.asked.add("workouts");
+    await phoneRunFiles.write(`health-connect-${RAVI.id}.json`, JSON.stringify({ version: 1, connected: true, weightAsked: true }));
+    const s = stepsServer();
+    await openRunning(s);
+    expect(await screen.findByText("Track your daily steps from your phone and watch.")).toBeTruthy();
+    expect(screen.queryByText(/isn't allowed/)).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Allow steps" }));
+    expect(await screen.findByRole("button", { name: "Steps. 6,240 steps today." })).toBeTruthy();
+    expect(apple.askedFor).toEqual(["steps"]);
   });
 });

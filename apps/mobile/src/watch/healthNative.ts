@@ -12,6 +12,9 @@ export interface HealthNative {
   ownApp(): string;
   /** The permissions allowed, of those the app asks for. */
   granted(): Promise<string[]>;
+  /** The permissions the phone's own box has never asked this app about: an iPhone's, where Apple says so (41f-ii);
+   *  Android cannot tell, and has none. */
+  unasked?: () => Promise<string[]>;
   /** Health Connect's own box for runs alone (Allow, where runs were left off); the permissions allowed when it closes. */
   ask(): Promise<string[]>;
   /** Set up (40b): Android's own box, once, for everything KWAZO reads (runs, and steps on Android 14 and later), a

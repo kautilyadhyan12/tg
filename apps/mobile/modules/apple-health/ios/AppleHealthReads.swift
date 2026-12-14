@@ -61,6 +61,17 @@ enum AppleHealthReads {
     return calendar
   }
 
+  /// The days steps are counted in: the iPhone's own, in its time zone now.
+  static func stepCalendar() -> Calendar {
+    dayCalendar(.current)
+  }
+
+  /// Whether a weighing was saved by another app than KWAZO: KWAZO saves nothing, but a copy that did would never be read
+  /// back as a scale's.
+  static func fromOthers(_ bundleId: String, own: String?) -> Bool {
+    bundleId != own
+  }
+
   /// "2026-12-14": the day `date` falls on.
   static func dayName(_ date: Date, _ calendar: Calendar) -> String {
     let parts = calendar.dateComponents([.year, .month, .day], from: date)

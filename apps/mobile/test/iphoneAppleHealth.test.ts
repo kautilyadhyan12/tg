@@ -65,6 +65,13 @@ describe("the iPhone's own code and the app", () => {
     // Kilograms, whatever the scale's app saved: the Mac checks pounds and stones (check/ios/main.swift).
     expect(rules).toContain("weight.doubleValue(for: .gramUnit(with: .kilo))");
     expect(check).toContain("176.4 lb is 80.01 kg");
+    // Round one: the module's own rules for KWAZO's own weighings and the step days are the ones the Mac checks.
+    expect(module).toContain(".filter { AppleHealthReads.fromOthers($0.sourceRevision.source.bundleIdentifier, own: own) }");
+    expect(module).toContain("let calendar = AppleHealthReads.stepCalendar()");
+    expect(module).not.toMatch(/Calendar\.current|dayCalendar\(/);
+    expect(rules).toMatch(/static func stepCalendar\(\) -> Calendar \{\n\s+dayCalendar\(\.current\)\n\s+\}/);
+    expect(check).toContain("a weighing KWAZO saved itself is passed over");
+    expect(check).toContain("the step days are in the iPhone's own time zone");
   });
 
   it("hands over the very fields the app reads, a workout's and a whole one's", () => {
