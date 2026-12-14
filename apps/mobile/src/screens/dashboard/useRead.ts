@@ -3,6 +3,7 @@ import { AppState } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { Shape } from "../../session/calls";
 import { useSession } from "../../session/SessionProvider";
+import { isProRefusal, proRefused } from "../pro/ProState";
 
 /** One read of the person's own numbers. `failed` only when nothing was ever read: a read again that
  *  fails keeps what the screen already shows. */
@@ -54,6 +55,8 @@ export function useRead<T>(
       else {
         setRead((before) => (before.kind === "ok" ? before : { kind: "failed" }));
         setFailedFrom(mine);
+        // KWAZO Pro's, and the person no longer has it: the page's lock comes from reading their plan again.
+        if (isProRefusal(answer)) proRefused();
       }
       if (wanted.current) {
         wanted.current = false;

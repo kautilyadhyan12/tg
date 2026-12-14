@@ -1,0 +1,108 @@
+// What only KWAZO Pro has (ROADMAP Stage 5 21e-iii; Kd, rulings/2026-12-05-21e-plan.md): whether the person signed in
+// has it, as the server says (`GET /v1/entitlements/me`), read as the app opens, when it comes back to the front, after a
+// purchase or a restore, and whenever the server refuses something as KWAZO Pro's. A lock opens the KWAZO Pro page from
+// here; a payment on its way is shared with Settings' Subscription part, so both say it until the server holds it.
+import { PRO_ONLY, entitlementsMeSchema, subscriptionViewSchema, type SubscriptionView } from "@app/shared";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AppState } from "react-native";
+import { useSession } from "../../session/SessionProvider";
+import { ProPage } from "./ProPage";
+
+/** `unknown`: the server's answer could not be read. The page is then drawn as it always was, and the server's own
+ *  refusal, if it comes, reads the answer again. */
+export type ProNow = "loading" | "pro" | "free" | "unknown";
+
+interface ProState {
+  now: ProNow;
+  /** Read again: after a purchase, a restore or a check. */
+  again: () => void;
+  /** Opens the KWAZO Pro page, over whatever is on screen. */
+  open: () => void;
+  /** Paid on this phone, and the server does not hold it yet. */
+  waiting: boolean;
+  setWaiting: (waiting: boolean) => void;
+}
+
+const NOBODY: ProState = { now: "unknown", again: () => undefined, open: () => undefined, waiting: false, setWaiting: () => undefined };
+const ProContext = createContext<ProState>(NOBODY);
+
+export const useProState = (): ProState => useContext(ProContext);
+
+/** The server refused something as KWAZO Pro's: every ProState reads the person's plan again. */
+const refusedListeners = new Set<() => void>();
+export function proRefused(): void {
+  for (const listener of refusedListeners) listener();
+}
+export const isProRefusal = (answer: { kind: string; status?: number; error?: string }): boolean =>
+  answer.kind === "refused" && answer.status === 403 && answer.error === PRO_ONLY.error;
+
+export function ProStateProvider({ children }: { children: ReactNode }) {
+  const { session, state } = useSession();
+  const me = state.kind === "in" ? state.user.id : null;
+  const [now, setNow] = useState<ProNow>("loading");
+  const [tries, setTries] = useState(0);
+  const [waiting, setWaiting] = useState(false);
+  const [page, setPage] = useState(false);
+  const [view, setView] = useState<SubscriptionView | null>(null);
+  // Each read is numbered: an answer older than one already drawn is dropped.
+  const sent = useRef(0);
+  const shown = useRef(0);
+
+  useEffect(() => {
+    if (me === null) return;
+    const run = { live: true };
+    const read = () => {
+      sent.current += 1;
+      const mine = sent.current;
+      void session.signedIn({ method: "GET", path: "/v1/entitlements/me" }, entitlementsMeSchema).then((answer) => {
+        const signedIn = session.state();
+        if (!run.live || mine < shown.current || signedIn.kind !== "in" || signedIn.user.id !== me) return;
+        shown.current = mine;
+        if (answer.kind === "ok") setNow(answer.data.entitlements.pro_features ? "pro" : "free");
+        else setNow((was) => (was === "loading" ? "unknown" : was));
+      });
+    };
+    read();
+    const back = AppState.addEventListener("change", (appState) => {
+      if (appState === "active") read();
+    });
+    refusedListeners.add(read);
+    return () => {
+      run.live = false;
+      back.remove();
+      refusedListeners.delete(read);
+    };
+  }, [session, me, tries]);
+
+  useEffect(() => {
+    if (now === "pro") setWaiting(false);
+  }, [now]);
+
+  const again = useCallback(() => {
+    setTries((n) => n + 1);
+  }, []);
+  const open = useCallback(() => {
+    setView(null);
+    setPage(true);
+    void session.signedIn({ method: "GET", path: "/v1/subscription" }, subscriptionViewSchema).then((answer) => {
+      if (answer.kind === "ok") setView(answer.data);
+    });
+  }, [session]);
+  const value = useMemo(() => ({ now, again, open, waiting, setWaiting }), [now, again, open, waiting]);
+  return (
+    <ProContext.Provider value={value}>
+      {children}
+      <ProPage
+        open={page}
+        view={view}
+        onClose={() => { setPage(false); }}
+        onChanged={(changed) => {
+          setView(changed);
+          again();
+        }}
+        waiting={waiting}
+        onWaiting={setWaiting}
+      />
+    </ProContext.Provider>
+  );
+}

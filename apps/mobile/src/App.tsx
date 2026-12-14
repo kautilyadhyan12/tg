@@ -44,6 +44,7 @@ import { forgetNotifications, type GymTapped, type Tapped } from "./notification
 import { emptyPhotoFolder } from "./screens/gym/photoFiles";
 import { forgetExports, rememberPerson } from "./session/personFiles";
 import { PlacesProvider, usePlaces } from "./screens/places";
+import { ProStateProvider } from "./screens/pro/ProState";
 import { tabWord } from "./screens/placesHeading";
 import { FoodScreen } from "./screens/Food";
 import { bodyFile, mealFile, minutesFile, photoSheetFile, runFile } from "./screens/food/fileStore";
@@ -232,7 +233,10 @@ function FiveTabs({ mealStore, bodyStore, runStore }: Stores) {
                       <RunLayerProvider>
                         <WorkoutLayerProvider onNewWorkout={openNewWorkout}>
                           <NotificationsProvider onTapped={openTappedTab}>
-                            <TabsOfPlaces />
+                            {/* Whether the person has KWAZO Pro, and its page opened from a lock (21e-iii). */}
+                            <ProStateProvider>
+                              <TabsOfPlaces />
+                            </ProStateProvider>
                           </NotificationsProvider>
                         </WorkoutLayerProvider>
                       </RunLayerProvider>
