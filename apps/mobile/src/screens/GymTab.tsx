@@ -43,6 +43,7 @@ import { AgreementAsk, AgreementPage, type AgreementPlace } from "./gym/Agreemen
 import { AGREEMENTS_ASK_TITLE, AGREEMENT_ASK_TITLE, agreementAskLine, agreementsAskLine } from "./gym/agreementView";
 import { makePhonePass, phoneDay } from "./gym/phonePass";
 import { NO_ANSWER } from "./SignIn";
+import { useProState } from "./pro/ProState";
 
 // The Gym tab (docs/design/phone/pages/Gym and GymNone): the places the person joined, each with
 // Show my pass, its waiver to sign where it asks for one, its Inbox, its Updates, its Classes, its Events, its Personal training, My membership, Buy where it sells
@@ -137,6 +138,9 @@ export function GymScreen() {
   }, [session]);
 
   const fetchVisits = useCallback((path: string) => session.signedIn({ method: "GET", path }, gymAttendanceHistoryResponseSchema), [session]);
+  // Joining a business that pays gives everything KWAZO Pro has: the person's plan is read again at once (21e-iii's
+  // review, H1), never left to the next opening of the app.
+  const { again: proAgain } = useProState();
 
   const readMine = useCallback(async () => {
     const number = startRead();
@@ -615,7 +619,10 @@ export function GymScreen() {
         started={() => invitesStarted.current}
         onAnswered={(_, kind) => {
           // The page says what happened; the places above read again under it.
-          if (kind === "joined") void readMine();
+          if (kind === "joined") {
+            void readMine();
+            proAgain();
+          }
         }}
       />
 

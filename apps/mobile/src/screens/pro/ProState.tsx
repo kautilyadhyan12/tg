@@ -2,7 +2,7 @@
 // has it, as the server says (`GET /v1/entitlements/me`), read as the app opens, when it comes back to the front, after a
 // purchase or a restore, and whenever the server refuses something as KWAZO Pro's. A lock opens the KWAZO Pro page from
 // here; a payment on its way is shared with Settings' Subscription part, so both say it until the server holds it.
-import { PRO_ONLY, entitlementsMeSchema, subscriptionViewSchema, type SubscriptionView } from "@app/shared";
+import { PRO_ONLY, proFeaturesMeSchema, subscriptionViewSchema, type SubscriptionView } from "@app/shared";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
 import { useSession } from "../../session/SessionProvider";
@@ -54,11 +54,13 @@ export function ProStateProvider({ children }: { children: ReactNode }) {
     const read = () => {
       sent.current += 1;
       const mine = sent.current;
-      void session.signedIn({ method: "GET", path: "/v1/entitlements/me" }, entitlementsMeSchema).then((answer) => {
+      void session.signedIn({ method: "GET", path: "/v1/entitlements/me" }, proFeaturesMeSchema).then((answer) => {
         const signedIn = session.state();
         if (!run.live || mine < shown.current || signedIn.kind !== "in" || signedIn.user.id !== me) return;
         shown.current = mine;
-        if (answer.kind === "ok") setNow(answer.data.entitlements.pro_features ? "pro" : "free");
+        // A server from before 21e-iii does not say: not known, never "free" (its review, H2).
+        const says = answer.kind === "ok" ? answer.data.entitlements.pro_features : undefined;
+        if (says !== undefined) setNow(says ? "pro" : "free");
         else setNow((was) => (was === "loading" ? "unknown" : was));
       });
     };

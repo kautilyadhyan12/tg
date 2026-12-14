@@ -5,7 +5,7 @@ import type { BuyAnswer, Interval, PricesAnswer, PurchaseStore } from "../../src
 import { PRO_WORDS } from "../../src/screens/pro/ProPage";
 import { PRO_LINES, SEE_PRO } from "../../src/screens/pro/ProTeaser";
 import { PaceCard } from "../../src/screens/running/RunParts";
-import { dayKey, fakeServer, kept, memoryStore, tokens, type Reply, type Route } from "../kit";
+import { RAVI, dayKey, fakeServer, kept, memoryStore, tokens, type Reply, type Route } from "../kit";
 
 // What only KWAZO Pro has, as a free person sees it (ROADMAP Stage 5 21e-iii; Kd's drawing of 2026-12-14): a look of the
 // thing from one example, fading under KWAZO Pro and See KWAZO Pro, in its own box alone. The server is the kit's; the
@@ -121,6 +121,60 @@ describe("what only KWAZO Pro has (the worst thing: somebody who pays meets the 
       expect(asks(s, "/v1/nutrition/diet-plan")).toBeGreaterThan(0);
     });
   });
+
+  it("WORST THING: joining a business that pays, on the Gym tab, takes the look away at once, and their things are asked for", async () => {
+    const IRON = { id: "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f", name: "Iron House", city: "Pune", orgType: "gym" };
+    const INVITE = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d";
+    const world: World = { pro: false };
+    let member = false;
+    const s = server(world, {
+      "/v1/orgs/mine": () => ({
+        status: 200,
+        body: {
+          orgs: member ? [{ ...IRON, slug: "iron-house", timezone: "Asia/Kolkata", locale: "en", currencyDisplay: "INR", status: "active", staffRole: null, isMember: true, joinedAt: "2026-10-01T00:00:00.000Z" }] : [],
+          formerOrgs: [],
+        },
+      }),
+      "/v1/orgs/invitations": () => ({
+        status: 200,
+        body: { address: RAVI.email, addressProved: true, invitations: member ? [] : [{ id: INVITE, state: "pending", gym: IRON, canTakeMembers: true, notMe: false, yourPlan: null, waiver: null }] },
+      }),
+      [`/v1/orgs/invitations/${INVITE}/accept`]: () => {
+        member = true;
+        // The server gives a member of a paying business everything KWAZO Pro has from this moment.
+        world.pro = true;
+        return { status: 200, body: { outcome: "joined", gym: { id: IRON.id, slug: "iron-house", name: IRON.name, orgType: IRON.orgType }, featuresOn: true } };
+      },
+    });
+    await render(<App extra={extra} ask={s.ask} store={memoryStore(kept(1))} wait={noWait} />);
+    // The invitation waiting is asked first, before the tabs: put off here, and answered on the Gym tab.
+    await fireEvent.press(await screen.findByRole("button", { name: "Not now" }));
+    expect(await screen.findByTestId("pro-teaser-eat")).toBeTruthy();
+    const gym = (await screen.findAllByRole("tab"))[3];
+    if (gym === undefined) throw new Error("no fourth tab");
+    await fireEvent.press(gym);
+    await fireEvent.press(await screen.findByRole("button", { name: "View invitation from Iron House" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Join Iron House" }));
+    expect(await screen.findByText("You’re a member of Iron House.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+    await openWhatToEat();
+    await waitFor(() => {
+      expect(asks(s, "/v1/nutrition/diet-plan")).toBeGreaterThan(0);
+    });
+    expect(screen.queryAllByTestId(/^pro-teaser-/)).toEqual([]);
+  });
+
+  it("WORST THING: a server that does not say (one from before this) never shows the look to somebody who pays", async () => {
+    const s = server({ pro: true }, {
+      "/v1/entitlements/me": () => ({ status: 200, body: { entitlements: { exercises: { mode: "all" }, history_days: -1 }, source: "own_subscription" } }),
+    });
+    await open(s);
+    await openWhatToEat();
+    await waitFor(() => {
+      expect(asks(s, "/v1/nutrition/diet-plan")).toBeGreaterThan(0);
+    });
+    expect(screen.queryAllByTestId(/^pro-teaser-/)).toEqual([]);
+  });
 });
 
 describe("a free person", () => {
@@ -146,6 +200,26 @@ describe("a free person", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Progress" }));
     expect(await screen.findByTestId("pro-teaser-predictions")).toBeTruthy();
     expect(screen.getByText(PRO_LINES.predictions)).toBeTruthy();
+    expect(paidAsked(s)).toEqual([]);
+  });
+
+  it("in the moment before the server says what their plan is, the phone asks for none of it, nor shows the look", async () => {
+    let answer: (reply: Reply) => void = () => undefined;
+    const s = server({ pro: false }, {
+      "/v1/entitlements/me": () =>
+        new Promise<Reply>((resolve) => {
+          answer = resolve;
+        }),
+    });
+    await open(s);
+    await openWhatToEat();
+    await openTab("Me");
+    await fireEvent.press(await screen.findByRole("button", { name: "Progress" }));
+    await openTab("Food");
+    expect(paidAsked(s)).toEqual([]);
+    expect(screen.queryAllByTestId(/^pro-teaser-/)).toEqual([]);
+    answer({ status: 200, body: { entitlements: { pro_features: false }, source: "free" } });
+    expect(await screen.findByTestId("pro-teaser-eat")).toBeTruthy();
     expect(paidAsked(s)).toEqual([]);
   });
 
