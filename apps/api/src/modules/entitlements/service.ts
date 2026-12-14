@@ -67,10 +67,10 @@ export function mergeEntitlements(
   let merged: Entitlements | null = null;
   let source: Source = "free";
   for (const c of top) {
-    const doc = c.entitlements ?? c.memberEntitlements ?? {};
+    const doc = c.entitlements ?? c.memberEntitlements;
     // Defaults fill gaps with free values (R6.5), but for what only KWAZO Pro has: a plan that is paid for gives it
-    // unless its document says otherwise.
-    const parsed = paidEntitlementsSchema.parse(doc);
+    // unless its document says otherwise. A plan with no document at all for this person gives nothing.
+    const parsed = doc === null || doc === undefined ? entitlementsSchema.parse({}) : paidEntitlementsSchema.parse(doc);
     merged = merged === null ? parsed : mergeEqualRank(merged, parsed);
     // Own subscription wins the label on ties (display hint only, R3.1).
     if (c.entitlements !== null) source = "own_subscription";

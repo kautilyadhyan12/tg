@@ -319,7 +319,9 @@ d("a gym's run plan on the member's phone (real Postgres)", () => {
     await pick(ann, { choice: "gym", gymId: iron });
     expect(await stored(bob)).toEqual([{ choice: "gym", gymId: iron }]);
 
-    // Ann leaves the gym: its plan goes, and the choice falls back to her own week, though the row stays.
+    // Ann leaves the gym: its plan goes, and the choice falls back to her own week, though the row stays. She pays for
+    // KWAZO Pro herself, or leaving would leave her free, and a free person is sent nothing of the run plan (21e-iii).
+    await givePro(sql, ann.userId);
     await sql`UPDATE gym_members SET removed_at = now() WHERE gym_id = ${iron} AND user_id = ${ann.userId}`;
     const gone = await read(ann);
     expect(gone.gyms).toEqual([]);

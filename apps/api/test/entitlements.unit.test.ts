@@ -43,6 +43,7 @@ describe("what only KWAZO Pro has, through the merge (21e-iii)", () => {
     { who: "a business plan written before the key, alone", candidates: [{ rank: 10, entitlements: null, memberEntitlements: PRO_DOC }], pro: true },
     { who: "a business plan with an empty member document", candidates: [{ rank: 10, entitlements: null, memberEntitlements: {} }], pro: true },
     { who: "their own plan written before the key (a retired plan)", candidates: [{ rank: 10, entitlements: PRO_DOC, memberEntitlements: null }], pro: true },
+    { who: "a business plan with no member document at all", candidates: [{ rank: 10, entitlements: null, memberEntitlements: null }], pro: false },
     { who: "a business plan that says no", candidates: [{ rank: 10, entitlements: null, memberEntitlements: NO_PRO }], pro: false },
     { who: "two businesses, one of which says no", candidates: [{ rank: 10, entitlements: null, memberEntitlements: NO_PRO }, { rank: 10, entitlements: null, memberEntitlements: MEMBER_SEED }], pro: true },
     { who: "a lower plan that gives it, under a higher one that says no", candidates: [{ rank: 5, entitlements: PRO_SEED, memberEntitlements: null }, { rank: 10, entitlements: null, memberEntitlements: NO_PRO }], pro: false },
