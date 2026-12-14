@@ -21,6 +21,8 @@ interface ProState {
   /** When those days begin, as the server counts them (`history_from`); null while not known or from a server that does
    *  not say, and for every day. */
   pastFrom: Date | null;
+  /** When the phone last heard `pastFrom`: the days move on from there at each of the phone's midnights. */
+  pastHeard: Date | null;
   /** Read again: after a purchase, a restore or a check. */
   again: () => void;
   /** Opens the KWAZO Pro page, over whatever is on screen. */
@@ -30,7 +32,7 @@ interface ProState {
   setWaiting: (waiting: boolean) => void;
 }
 
-const NOBODY: ProState = { now: "unknown", pastDays: null, pastFrom: null, again: () => undefined, open: () => undefined, waiting: false, setWaiting: () => undefined };
+const NOBODY: ProState = { now: "unknown", pastDays: null, pastFrom: null, pastHeard: null, again: () => undefined, open: () => undefined, waiting: false, setWaiting: () => undefined };
 const ProContext = createContext<ProState>(NOBODY);
 
 export const useProState = (): ProState => useContext(ProContext);
@@ -49,6 +51,7 @@ export function ProStateProvider({ children }: { children: ReactNode }) {
   const [now, setNow] = useState<ProNow>("loading");
   const [pastDays, setPastDays] = useState<number | null>(null);
   const [pastFrom, setPastFrom] = useState<Date | null>(null);
+  const [pastHeard, setPastHeard] = useState<Date | null>(null);
   const [tries, setTries] = useState(0);
   const [waiting, setWaiting] = useState(false);
   const [page, setPage] = useState(false);
@@ -76,6 +79,7 @@ export function ProStateProvider({ children }: { children: ReactNode }) {
           setPastDays(shownHistoryDays(days));
           const from = answer.kind === "ok" ? answer.data.history_from : undefined;
           setPastFrom(typeof from === "string" ? new Date(from) : null);
+          setPastHeard(new Date());
         }
       });
     };
@@ -99,6 +103,7 @@ export function ProStateProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setPastDays(null);
     setPastFrom(null);
+    setPastHeard(null);
   }, [me]);
 
   const again = useCallback(() => {
@@ -111,7 +116,10 @@ export function ProStateProvider({ children }: { children: ReactNode }) {
       if (answer.kind === "ok") setView(answer.data);
     });
   }, [session]);
-  const value = useMemo(() => ({ now, pastDays, pastFrom, again, open, waiting, setWaiting }), [now, pastDays, pastFrom, again, open, waiting]);
+  const value = useMemo(
+    () => ({ now, pastDays, pastFrom, pastHeard, again, open, waiting, setWaiting }),
+    [now, pastDays, pastFrom, pastHeard, again, open, waiting],
+  );
   return (
     <ProContext.Provider value={value}>
       {children}

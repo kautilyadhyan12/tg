@@ -24,9 +24,19 @@ export function firstShownDay(days: number, now: Date = new Date()): Date {
 /** When the plan's days begin: the server's own instant (`history_from`), or, from a server that does not say, the start
  *  of the first of them on the phone's clock; null for every day, and while the plan is not known. */
 export function usePastFrom(): Date | null {
-  const { pastDays, pastFrom } = useProState();
+  const { pastDays, pastFrom, pastHeard } = useProState();
   if (pastDays === null) return null;
-  return pastFrom ?? firstShownDay(pastDays);
+  if (pastFrom === null || pastHeard === null) return firstShownDay(pastDays);
+  return movedOn(pastFrom, pastHeard, new Date());
+}
+
+/** The server's first instant, moved on by as many days as the phone's date has changed since it was heard (its re-check,
+ *  N1): an app left open past midnight marks the day that has just left the plan's days as the server does, before the
+ *  next read. Calendar days, so a clock change moves it by a day, never by 23 or 25 hours. */
+export function movedOn(from: Date, heard: Date, now: Date): Date {
+  const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - new Date(heard.getFullYear(), heard.getMonth(), heard.getDate()).getTime()) / 86_400_000);
+  if (days <= 0) return from;
+  return new Date(from.getFullYear(), from.getMonth(), from.getDate() + days, from.getHours(), from.getMinutes(), from.getSeconds(), from.getMilliseconds());
 }
 
 /** Where a day of the phone's own calendar stands against the plan's first instant (21e-iv-a review, L2): `before` wholly

@@ -5,7 +5,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import type { RunRecords } from "@app/shared";
 import { App } from "../../src/App";
 import { newRecords } from "../../src/screens/running/runRecords";
-import { dayStand, usePastDays } from "../../src/screens/pro/PastDays";
+import { dayStand, movedOn, usePastDays } from "../../src/screens/pro/PastDays";
 import { ProStateProvider } from "../../src/screens/pro/ProState";
 import { SEE_PRO } from "../../src/screens/pro/ProTeaser";
 import { SessionProvider, useSession } from "../../src/session/SessionProvider";
@@ -343,6 +343,25 @@ describe("where a day stands against the plan's first instant (its review, L2)",
     ["they begin days after it", new Date(2026, 11, 14), "before"],
   ] as const)("%s: %s", (_name, from, stand) => {
     expect(dayStand(day, from)).toBe(stand);
+  });
+});
+
+describe("the app left open past midnight: the days move on with the phone's date (its re-check, N1)", () => {
+  const from = new Date(2026, 11, 8, 0, 0);
+  it.each([
+    ["heard today", new Date(2026, 11, 14, 9, 0), new Date(2026, 11, 14, 23, 59), new Date(2026, 11, 8, 0, 0)],
+    ["heard before midnight, read after it", new Date(2026, 11, 14, 23, 50), new Date(2026, 11, 15, 0, 5), new Date(2026, 11, 9, 0, 0)],
+    ["heard three days ago", new Date(2026, 11, 11, 12, 0), new Date(2026, 11, 14, 8, 0), new Date(2026, 11, 11, 0, 0)],
+    ["the phone's clock set back", new Date(2026, 11, 14, 9, 0), new Date(2026, 11, 13, 9, 0), new Date(2026, 11, 8, 0, 0)],
+  ] as const)("%s", (_name, heard, now, moved) => {
+    expect(movedOn(from, heard, now).getTime()).toBe(moved.getTime());
+  });
+
+  it("a day that has just left the plan's days, opened after midnight, is the note, never an empty day", () => {
+    const heard = new Date(2026, 11, 14, 23, 50);
+    const now = new Date(2026, 11, 15, 0, 5);
+    expect(dayStand(new Date(2026, 11, 8, 12, 0), from)).toBe("shown");
+    expect(dayStand(new Date(2026, 11, 8, 12, 0), movedOn(from, heard, now))).toBe("before");
   });
 });
 
