@@ -132,7 +132,9 @@ function walk() {
     args.push(join(here, "flows", flow));
     const started = Date.now();
     // bin/xcrun first: Maestro's live copy of the pretend iPhone's whole log, deleted unread below, is never made.
-    const options = { cwd: out, stdio: "inherit", timeout: 25 * 60_000, env: { ...process.env, PATH: `${join(here, "bin")}:${process.env["PATH"] ?? ""}` } };
+    // 35 minutes a part since 21e-iv-a's merge: the screens part took 1485 s of its 25 minutes at #824's and was stopped at
+    // 1506 s, on its last press, at 21e-iv-a's (runs 49260058785, 49297791905).
+    const options = { cwd: out, stdio: "inherit", timeout: 35 * 60_000, env: { ...process.env, PATH: `${join(here, "bin")}:${process.env["PATH"] ?? ""}` } };
     let run = spawnSync("maestro", args, options);
     // Maestro's helper inside the pretend iPhone did not start (no step was run, so it has no log of steps): once more,
     // as the busy Mac of the walk's eighth run needed. A part that ran any step is never run twice.
