@@ -60,6 +60,13 @@ const yesterday10 = (): number => {
   return Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), d0.getUTCDate(), 10);
 };
 const dayOf = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
+/** Three hours ago, but never before this week began (Monday, 00:00 UTC): a test that reads "this week" saved its workout
+ *  in the last one in the first three hours of every Monday (`master` red on Monday 2026-12-14 at 02:40 UTC). */
+const thisWeekHoursAgo = (): number => {
+  const now = new Date();
+  const monday = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - ((now.getUTCDay() + 6) % 7));
+  return Math.max(now.getTime() - 3 * HOUR, monday + MIN);
+};
 
 /** A gym workout from an app: Strength training by default, `lengthMs` long from `startMs`. */
 const workout = (startMs: number, lengthMs: number, more: Partial<SaveAppWorkoutRequest> = {}): SaveAppWorkoutRequest => ({
@@ -340,7 +347,7 @@ d("gym workouts from a watch (real Postgres)", { timeout: 60_000 }, () => {
   describe("every place workouts are counted shows it; what pays XP does not (Kd, 2026-12-04)", () => {
     it("Today's totals and week, Progress's Trends and a training-days goal count it; this week's challenges, which pay XP, do not", async () => {
       const asha = await makeUser();
-      const start = Date.now() - 3 * HOUR;
+      const start = thisWeekHoursAgo();
       expect(await send(asha.cookies, workout(start, 50 * MIN, { kcal: 310, pauses: [[20 * MIN, 30 * MIN]] }))).toBe("added");
       const overview = JSON.parse((await inject({ method: "GET", url: "/v1/progress/overview?period=all", cookies: asha.cookies })).body) as Record<string, unknown>;
       expect([overview["totalWorkouts"], overview["totalKcal"], overview["totalDurationMs"], overview["avgFormScore"]]).toEqual([1, 310, 40 * MIN, null]);
