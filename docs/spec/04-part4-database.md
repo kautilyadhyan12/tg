@@ -320,10 +320,13 @@ free set = the T1 tag (Part 2 App B #6), swappable as data
 
 **As built (ROADMAP Stage 5 21e-iii, 2026-12-14).** `pro_features`: the meal plan (a business's included), What to eat's
 ideas, one's own daily numbers, the Nutrients page's daily amounts, the run plan, a run's pace line and Progress's
-predictions. KWAZO Pro and every business plan's `member_entitlements` give it; a plan row without the key reads free,
-so the seed writes it into the plans it sells and into every retired plan still in the table. `proOnly` is the routes'
-entitlement step (403 `pro_only`); the run plan's read answers `{kind:"none", why:"pro_only"}` after Safe mode; a run's
-page sends no pace line and `paceLocked`; one's own numbers are kept and the app's plan is used while free.
+predictions. KWAZO Pro and every business plan's `member_entitlements` give it. A paid plan's row without the key gives
+it (`paidEntitlementsSchema`): a retired plan, or any row before the seed has run, never locks out anybody who pays; only
+the free plan's own document, the merge's base, reads as not giving it, and a plan gives nothing only by saying `false`.
+The server's 60-second memory is `ent:v2:…`, so nothing kept before the key is read. `proOnly` is the routes'
+entitlement step (403 `pro_only`); the run plan's read answers `{kind:"none", why:"pro_only"}` after Safe mode, its pick
+sent as `suggested`; a run's page sends no pace line and `paceLocked`; one's own numbers are kept and the app's plan is
+used while free. The phone reads a `/v1/entitlements/me` without the key (an older server) as not known, never free.
 
 **Seed rows (v1 §9 numbers; Micro from Part 3 — prices ratified in Part
 5):** `free` (rank 0: T1 exercises, coach 5/**month**, meal 3/month,
