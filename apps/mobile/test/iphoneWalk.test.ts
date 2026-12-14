@@ -250,8 +250,10 @@ describe("what the walk keeps and talks to", () => {
     expect(code(workflow)).toContain(
       `list=$(jq -c --arg only "$ONLY" '($only | split(",")) as $keys | map(select($only == "" or (.key as $k | any($keys[]; . == $k))))' "$all")`,
     );
-    // The walk ends by its own limit, under the job's, so its pictures are always kept.
-    expect(walkJob).toContain("- name: the walk\n        if: env.LINE != 'true'\n        timeout-minutes: ${{ matrix.owed != '' && 25 || 55 }}\n");
+    // The walk ends by its own limit, under the job's, so its pictures are always kept (65 and 75 since 21e-iv-a's merge,
+    // whose screens part outgrew 25 minutes: walk.mjs gives a part 35).
+    expect(walkJob).toContain("- name: the walk\n        if: env.LINE != 'true'\n        timeout-minutes: ${{ matrix.owed != '' && 25 || 65 }}\n");
+    expect(walkJob).toContain("timeout-minutes: ${{ inputs.what == 'line' && 200 || 75 }}");
   });
 
   // Kd, 2026-12-10 (41b-ii): the walk when asked, and at every merge to master but an iPhone job's (its branch's name starts
