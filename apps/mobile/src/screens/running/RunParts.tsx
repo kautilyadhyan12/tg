@@ -16,6 +16,8 @@ import { useMapSource } from "./mapSource";
 import { climbWords, type ClimbShown } from "./runClimb";
 import { IndoorFrom } from "./IndoorParts";
 import { PaceChart } from "./PaceChart";
+import { ExamplePace } from "../pro/proExamples";
+import { GROUND, ProTeaser } from "../pro/ProTeaser";
 import { PaceWave } from "./RunDrawings";
 import { RunMap, useMapScheme } from "./RunMap";
 import { EFFORT_ENDS, clock, distance, leftOutLine, pace, paceWord, unitWord } from "./runWords";
@@ -227,8 +229,21 @@ export function SplitsCard({ splits, units }: { splits: readonly RunSplit[]; uni
   );
 }
 
-/** The pace chart (37c-iii); nothing for a run too short for one, or saved before it was kept. */
-export function PaceCard({ paceLine, hillLine, distanceM, movingS, units }: { paceLine: readonly number[]; hillLine: readonly number[]; distanceM: number; movingS: number; units: Units }) {
+/** The pace chart (37c-iii); nothing for a run too short for one, or saved before it was kept. `locked`: the run has
+ *  one and it is KWAZO Pro's (21e-iii): an example's line fades under KWAZO Pro, with no pace of this run's. */
+export function PaceCard({ paceLine, hillLine, distanceM, movingS, units, locked = false }: { paceLine: readonly number[]; hillLine: readonly number[]; distanceM: number; movingS: number; units: Units; locked?: boolean }) {
+  if (locked) {
+    return (
+      <View style={styles.card} testID="pace-card">
+        <View style={styles.paceHead}>
+          <Txt kind="h3">Pace</Txt>
+        </View>
+        <ProTeaser place="pace" ground={GROUND.box} inset={16} peek={150}>
+          <ExamplePace units={units} />
+        </ProTeaser>
+      </View>
+    );
+  }
   if (paceLine.length < 2) return null;
   return (
     <View style={styles.card} testID="pace-card">

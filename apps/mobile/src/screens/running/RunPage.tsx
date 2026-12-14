@@ -283,7 +283,7 @@ export function RunPage({ runId, units, onClose, onChanged, onDeleted }: {
               {MAP_WORDS.added}
             </Txt>
           ) : null}
-          <PaceCard paceLine={read.run.paceLine} hillLine={read.run.hillLine} distanceM={read.run.distanceM} movingS={read.run.durationS} units={units} />
+          <PaceCard paceLine={read.run.paceLine} hillLine={read.run.hillLine} distanceM={read.run.distanceM} movingS={read.run.durationS} units={units} locked={read.run.paceLocked} />
           <SavedRunHeart run={read.run} units={units} />
           <SplitsCard splits={units === "imperial" ? read.run.splitsMi : read.run.splitsKm} units={units} />
           {/* Never a record indoors (Kd, 2026-11-28, `rulings/2026-11-28-37q-i.md`). */}

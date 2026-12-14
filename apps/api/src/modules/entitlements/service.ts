@@ -4,9 +4,10 @@
 // on billing/membership events (§4.1); the cache adapter fails soft, so a
 // Redis outage degrades to per-request DB resolution, never an error.
 import { randomUUID } from "node:crypto";
-import type { Sql } from "postgres";
+import type { FastifyReply, FastifyRequest } from "fastify";
+import type { Sql, TransactionSql } from "postgres";
 import { z } from "zod";
-import { entitlementsSchema, type Entitlements, type EntitlementsMe, type OwnPlanExtra, type YourPlan } from "@app/shared";
+import { PRO_ONLY, entitlementsSchema, paidEntitlementsSchema, type Entitlements, type EntitlementsMe, type OwnPlanExtra, type YourPlan } from "@app/shared";
 import type { RedisLike } from "../../redis.js";
 import * as repo from "./repo.js";
 
@@ -21,7 +22,9 @@ const CACHE_TTL_S = 60; // §4.1: "cache Redis 60 s"
 // clearing, writes it where no later check looks.
 const MARK_TTL_S = 24 * 60 * 60;
 const markKey = (userId: string) => `ent-mark:${userId}`;
-const cacheKey = (userId: string, mark: string | null) => (mark === null ? `ent:${userId}` : `ent:${userId}:${mark}`);
+// v2 since 21e-iii: a memory written before `pro_features` would be read with the key's default, free, for up to 60
+// seconds after the update (its review, H2): it is never read.
+const cacheKey = (userId: string, mark: string | null) => (mark === null ? `ent:v2:${userId}` : `ent:v2:${userId}:${mark}`);
 
 type Source = EntitlementsMe["source"];
 
@@ -47,6 +50,7 @@ function mergeEqualRank(a: Entitlements, b: Entitlements): Entitlements {
     programs: a.programs === "all" || b.programs === "all" ? "all" : "starter",
     global_leaderboards: a.global_leaderboards || b.global_leaderboards,
     share_watermark: a.share_watermark && b.share_watermark, // no-watermark wins
+    pro_features: a.pro_features || b.pro_features,
   };
 }
 
@@ -63,8 +67,10 @@ export function mergeEntitlements(
   let merged: Entitlements | null = null;
   let source: Source = "free";
   for (const c of top) {
-    const doc = c.entitlements ?? c.memberEntitlements ?? {};
-    const parsed = entitlementsSchema.parse(doc); // defaults fill gaps with free values (R6.5)
+    const doc = c.entitlements ?? c.memberEntitlements;
+    // Defaults fill gaps with free values (R6.5), but for what only KWAZO Pro has: a plan that is paid for gives it
+    // unless its document says otherwise. A plan with no document at all for this person gives nothing.
+    const parsed = doc === null || doc === undefined ? entitlementsSchema.parse({}) : paidEntitlementsSchema.parse(doc);
     merged = merged === null ? parsed : mergeEqualRank(merged, parsed);
     // Own subscription wins the label on ties (display hint only, R3.1).
     if (c.entitlements !== null) source = "own_subscription";
@@ -159,6 +165,25 @@ export async function yourPlansAt(sql: Sql, userId: string, gymIds: readonly str
     plans.set(gymId, { extras: ownPlanExtras(both, gymAlone), cancelAt });
   }
   return plans;
+}
+
+/** Whether the person has what only KWAZO Pro has (`pro_features`), resolved as `getEntitlements`
+ *  merges plans, read straight from the database: a reader inside a transaction, or with no Redis,
+ *  gets the same answer the 60-second memory holds once a change clears it. */
+export async function proFeaturesOf(sql: Sql | TransactionSql, userId: string): Promise<boolean> {
+  const [freeDoc, candidates] = await Promise.all([repo.getFreePlanDoc(sql), repo.getCandidates(sql, userId)]);
+  return mergeEntitlements(freeDoc, candidates).entitlements.pro_features;
+}
+
+/** The entitlement step of a route (after sign-in, before its limits): a person without KWAZO Pro's
+ *  features is refused with `PRO_ONLY`, and the handler never runs. */
+export function proOnly(deps: EntitlementsDeps): (req: FastifyRequest, reply: FastifyReply) => Promise<void> {
+  return async (req, reply) => {
+    const userId = req.authUser?.id;
+    if (userId === undefined) throw new Error("authenticate preHandler did not run");
+    if ((await getEntitlements(deps, userId)).entitlements.pro_features) return;
+    await reply.status(403).send({ ...PRO_ONLY, requestId: req.id });
+  };
 }
 
 /** §4.1/§10 bust seam — call on ANY billing or membership change. Today's

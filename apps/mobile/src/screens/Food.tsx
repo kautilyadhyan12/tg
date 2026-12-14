@@ -111,11 +111,13 @@ import {
   type Row,
 } from "./food/rows";
 import { newGoalId } from "./goals/words";
-import { FiguresLink, FiguresList, useDailyAmounts } from "./food/MoreFigures";
+import { FiguresLink, Nutrients, useDailyAmounts } from "./food/MoreFigures";
+import { ExampleMealPlan } from "./pro/proExamples";
+import { GROUND, ProTeaser, useProNow } from "./pro/ProTeaser";
 import { FoodWeek, useFoodWeek } from "./food/FoodWeek";
 import { localDayKey, weekBars, type TodayHere } from "./food/weekRules";
 import { FoodTop } from "./food/FoodTop";
-import { MEAL_PICTURES } from "./food/MealCard";
+import { FoodBox, MEAL_PICTURES } from "./food/MealCard";
 import { MacroPlate } from "./food/MacroPlate";
 import { DayPlate, DayPlates } from "./food/DayPlates";
 import { PackWords } from "./food/PackWords";
@@ -139,6 +141,8 @@ const MEAL_CHANGED_WORDS = "This meal was changed on another device. Close it an
 export function FoodScreen() {
   // While the person looks at the app before setup (14d), a meal logged or numbers set wait for setup.
   const first = useSetupFirst();
+  // What to eat's plan and ideas are KWAZO Pro's (21e-iii): a free person sees a look of them under KWAZO Pro.
+  const pro = useProNow();
   // Scan food, Search and a meal added ask how the person eats first, while it is not given (14f).
   const askFirst = useAskFirst();
   const askedFood = useAskFirstContext()?.version ?? 0;
@@ -394,7 +398,7 @@ export function FoodScreen() {
         foot={rows === null || rows.length === 0 ? null : <NutrientsLine onPress={() => { setDayFigures(true); }} />}
       />
       <Sheet open={dayFigures && rows !== null} title={`Nutrients · ${dayWords(day, new Date())}`} onClose={() => { setDayFigures(false); }}>
-        <FiguresList
+        <Nutrients
           items={(rows ?? []).flatMap((r) => r.items ?? [])}
           daily={daily}
           partial={(rows ?? []).some((r) => r.items === null) || (read.kind === "ok" && (read.cut || read.unreadable > 0))}
@@ -444,7 +448,17 @@ export function FoodScreen() {
             </>
           )
         ) : null}
-        {today ? (
+        {today && pro === "loading" ? (
+          tab === "eat" ? <SoftBar width="70%" /> : null
+        ) : today && pro === "free" ? (
+          tab === "eat" ? (
+            <FoodBox choices={null} testID="what-to-eat-pro">
+              <ProTeaser place="eat" ground={GROUND.raised} inset={14}>
+                <ExampleMealPlan />
+              </ProTeaser>
+            </FoodBox>
+          ) : null
+        ) : today ? (
           <View style={tab === "eat" ? null : styles.hidden}>
             <AnswersLine kind="food" />
             <WhatToEatNext
@@ -1023,7 +1037,7 @@ function MealSheet({
   if (mode.kind === "figures" && row.items !== null) {
     return (
       <Sheet open title={`Nutrients · ${row.name}`} onClose={onClose} onBack={back}>
-        <FiguresList items={row.items} daily={daily} />
+        <Nutrients items={row.items} daily={daily} />
       </Sheet>
     );
   }

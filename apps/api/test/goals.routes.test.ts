@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { MAX_GOALS, goalsResponseSchema, type Goal } from "@app/shared";
 import { buildApp } from "../src/app.js";
+import { givePro } from "./givePro.js";
 import { loadConfig } from "../src/config.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import { ageFirst, setAge } from "./setAge.js";
@@ -126,6 +127,7 @@ d("goals routes (real Postgres)", () => {
     // Workouts and meals do not go with the users row; the rest of what these tests make does.
     await sql`DELETE FROM workouts WHERE user_id IN (${mine})`;
     await sql`DELETE FROM meal_logs WHERE user_id IN (${mine})`;
+    await sql`DELETE FROM subscriptions WHERE owner_type = 'user' AND owner_id IN (SELECT id FROM users WHERE email LIKE 'goal-%@example.com')`;
     await sql`DELETE FROM users WHERE email LIKE 'goal-%@example.com'`;
     await sql`DELETE FROM exercises WHERE slug = 'zz_goal_retired'`;
   };
@@ -241,7 +243,8 @@ d("goals routes (real Postgres)", () => {
     });
 
     it("numbers the person typed for the rings, once under what keeps the weight, are not the calories goal's", { timeout: 60_000 }, async () => {
-      const { cookies } = await makeUser("own-numbers");
+      const { cookies, userId } = await makeUser("own-numbers");
+      await givePro(sql, userId);
       await answer(cookies, LOSING_ANSWERS);
       await health(cookies, { hasCondition: false });
       const own = { source: "own", kcal: 1300, proteinG: 100, carbsG: 150, fatG: 40 };

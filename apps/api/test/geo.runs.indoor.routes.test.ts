@@ -16,6 +16,7 @@ import {
   type SaveRunRequest,
 } from "@app/shared";
 import { buildApp } from "../src/app.js";
+import { givePro } from "./givePro.js";
 import { loadConfig } from "../src/config.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 
@@ -126,6 +127,7 @@ d("an indoor run (real Postgres)", () => {
     await sql`DELETE FROM runs WHERE user_id IN (${mine})`;
     await sql`DELETE FROM run_removed_ids WHERE user_id IN (${mine})`;
     await sql`DELETE FROM user_fitness_profiles WHERE user_id IN (${mine})`;
+    await sql`DELETE FROM subscriptions WHERE owner_type = 'user' AND owner_id IN (SELECT id FROM users WHERE email LIKE 'runin-%@example.com')`;
     await sql`DELETE FROM users WHERE email LIKE 'runin-%@example.com'`;
   };
 
@@ -282,6 +284,7 @@ d("an indoor run (real Postgres)", () => {
   describe("an indoor run, saved", () => {
     it("Your runs shows it with no route, and its total counts it", async () => {
       const walker = await makeUser("list", 175);
+      await givePro(sql, walker.id);
       const run = indoorBody(null);
       const kept = await saved(walker.cookies, run);
       expect(kept.indoor).toBe(true);

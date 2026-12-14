@@ -62,6 +62,7 @@ function makeRun(n: number, name: string, km: number, minutes: number, daysAgo: 
     bests: { k1: null, mile: null, k5: null, k10: null },
     records: [],
     paceLine: [],
+    paceLocked: false,
     hillLine: [],
     heartAvg: null,
     heartMax: null,
@@ -553,6 +554,17 @@ describe("The pace chart (37c-iii)", () => {
     expect(within(card).getByText("9:59")).toBeTruthy();
     expect(within(card).getByText("48 m")).toBeTruthy();
     expect(within(card).getByTestId("pace-picked")).toBeTruthy();
+  });
+
+  it("a run the server sends with its pace kept for KWAZO Pro shows the look in the Pace box, none of the run's pace (21e-iii)", async () => {
+    const run = { ...makeRun(1, "Pace Run", 5.2, 26, 1), paceLine: [], hillLine: [], paceLocked: true };
+    const s = runsServer([run]);
+    await openRunning(s);
+    await fireEvent.press(within(await screen.findByTestId("your-runs")).getByRole("button", { name: /^Pace Run, / }));
+    const card = await screen.findByTestId("pace-card", {}, { timeout: 4000 });
+    expect(within(card).getByTestId("pro-teaser-pace")).toBeTruthy();
+    expect(within(card).queryByText("Avg pace", { includeHiddenElements: true })).toBeNull();
+    expect(within(card).queryByText("5:00", { includeHiddenElements: true })).toBeNull();
   });
 
   it("a run saved before the chart was kept has no Pace box, never an empty one", async () => {

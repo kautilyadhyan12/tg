@@ -70,7 +70,7 @@ import {
   type ScanTrouble,
   type SheetRow,
 } from "./photo";
-import { FiguresLink, FiguresList, useDailyAmounts } from "./MoreFigures";
+import { FiguresLink, Nutrients, useDailyAmounts } from "./MoreFigures";
 import type { KeptSheet } from "./PhotoSheetStore";
 import { sharedDish } from "./dishShares";
 import { OwnFood } from "./OwnFood";
@@ -1026,7 +1026,7 @@ function Review({
         >
           {rowFigures && numbers?.items[rowAt] !== undefined ? (
             <>
-              <FiguresList items={[numbers.items[rowAt]]} daily={daily} />
+              <Nutrients items={[numbers.items[rowAt]]} daily={daily} />
               <Button label="Back" kind="quiet" wide onPress={() => { setRowFigures(false); }} />
             </>
           ) : null}

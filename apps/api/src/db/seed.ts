@@ -37,6 +37,9 @@ const proEntitlements = {
   programs: "all",
   global_leaderboards: true,
   share_watermark: false,
+  // The meal plan, What to eat's ideas, own daily numbers, the Nutrients page, the run plan, the pace
+  // chart and the predictions (Kd, rulings/2026-12-05-21e-plan.md; ROADMAP 21e-iii).
+  pro_features: true,
 } as const;
 
 /** What a MEMBER of a paying gym gets. **One difference from the paid consumer
@@ -63,6 +66,7 @@ const freeEntitlements = {
   programs: "starter",
   global_leaderboards: false, // v1 §9.1: free = view + gym boards
   share_watermark: true,
+  pro_features: false,
 } as const;
 
 type PlanSeed = typeof plans.$inferInsert;

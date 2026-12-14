@@ -9,6 +9,7 @@ import { z } from "zod";
 import type { AppConfig } from "../../config.js";
 import type { RedisLike } from "../../redis.js";
 import { createDualRateLimit } from "../auth/rateLimit.js";
+import { proOnly } from "../entitlements/service.js";
 import { requireQuota } from "../quotas/service.js";
 import type { GeocodeResolver } from "./geocode.js";
 import { heightMapFor, type HeightMap } from "./heights.adapter.js";
@@ -503,8 +504,12 @@ export function registerGeoRoutes(
     return reply.send(await service.runPlan(planDeps, authedUserId(req), canShow));
   });
 
+  // Making or changing a run plan is KWAZO Pro's (ROADMAP 21e-iii); the read above answers a free
+  // person with the lock itself, after Safe mode.
+  const pro = proOnly({ sql: deps.sql, redis: deps.redis });
+
   // The whole answers each time: a PUT sent twice leaves the same row.
-  app.put("/v1/geo/run-plan", { preHandler: [app.authenticate, changeLimit] }, async (req, reply) => {
+  app.put("/v1/geo/run-plan", { preHandler: [app.authenticate, pro, changeLimit] }, async (req, reply) => {
     const canShow = showsGyms(req, reply);
     if (canShow === null) return;
     const answers = parse(runPlanAnswersSchema, req.body, req, reply);
@@ -513,7 +518,7 @@ export function registerGeoRoutes(
   });
 
   // Suggested, My plan (ROADMAP 37d-iii-b) or a gym's plan (37w), the person's own only.
-  app.put("/v1/geo/run-plan/choice", { preHandler: [app.authenticate, changeLimit] }, async (req, reply) => {
+  app.put("/v1/geo/run-plan/choice", { preHandler: [app.authenticate, pro, changeLimit] }, async (req, reply) => {
     const canShow = showsGyms(req, reply);
     if (canShow === null) return;
     const input = parse(putRunChoiceRequestSchema, req.body, req, reply);
@@ -522,7 +527,7 @@ export function registerGeoRoutes(
   });
 
   // The person's own week, the whole of it each time: a PUT sent twice leaves the same row.
-  app.put("/v1/geo/run-plan/own", { preHandler: [app.authenticate, changeLimit] }, async (req, reply) => {
+  app.put("/v1/geo/run-plan/own", { preHandler: [app.authenticate, pro, changeLimit] }, async (req, reply) => {
     const canShow = showsGyms(req, reply);
     if (canShow === null) return;
     const input = parse(putOwnRunPlanRequestSchema, req.body, req, reply);

@@ -3,6 +3,7 @@ import { AppState } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { Shape } from "../../session/calls";
 import { useSession } from "../../session/SessionProvider";
+import { isProRefusal, proRefused } from "../pro/ProState";
 
 /** One read of the person's own numbers. `failed` only when nothing was ever read: a read again that
  *  fails keeps what the screen already shows. */
@@ -17,6 +18,8 @@ export function useRead<T>(
   path: string,
   shape: Shape<T>,
   fresh = 0,
+  /** True: not read at all, and the read stays loading (what only KWAZO Pro has, for a free person: 21e-iii). */
+  off = false,
 ): { read: Read<T>; again: () => void; begun: () => number; shownFrom: number; failedFrom: number } {
   const { session, state } = useSession();
   const navigation = useNavigation();
@@ -34,7 +37,7 @@ export function useRead<T>(
   const [failedFrom, setFailedFrom] = useState(0);
 
   const again = useCallback(() => {
-    if (me === null) return;
+    if (me === null || off) return;
     if (away.current) {
       wanted.current = true;
       return;
@@ -54,13 +57,15 @@ export function useRead<T>(
       else {
         setRead((before) => (before.kind === "ok" ? before : { kind: "failed" }));
         setFailedFrom(mine);
+        // KWAZO Pro's, and the person no longer has it: the page's lock comes from reading their plan again.
+        if (isProRefusal(answer)) proRefused();
       }
       if (wanted.current) {
         wanted.current = false;
         again();
       }
     });
-  }, [session, me, path, shape]);
+  }, [session, me, path, shape, off]);
 
   useEffect(() => {
     if (fresh > 0) again();

@@ -10,6 +10,7 @@ import postgres from "postgres";
 import { z } from "zod";
 import { APP_RUN_ROUTE_REFUSED, appRunRouteResponseSchema, runDetailSchema, runRecordsSchema, saveAppRunResponseSchema, type SaveAppRunRequest } from "@app/shared";
 import { buildApp } from "../src/app.js";
+import { givePro } from "./givePro.js";
 import { loadConfig } from "../src/config.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import type { HeightMap } from "../src/modules/geo/heights.adapter.js";
@@ -131,6 +132,7 @@ d("a watch run's map, asked for on its page (real Postgres)", () => {
     expect(login.statusCode).toBe(200);
     const id = (await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${email}`)[0]?.id;
     if (id === undefined) throw new Error(`no fixture ${email}`);
+    await givePro(sql, id);
     return { cookies: cookieMap(login), id };
   };
 
@@ -142,6 +144,7 @@ d("a watch run's map, asked for on its page (real Postgres)", () => {
     await sql`DELETE FROM runs WHERE user_id IN (${mine})`;
     await sql`DELETE FROM run_removed_ids WHERE user_id IN (${mine})`;
     await sql`DELETE FROM user_fitness_profiles WHERE user_id IN (${mine})`;
+    await sql`DELETE FROM subscriptions WHERE owner_type = 'user' AND owner_id IN (SELECT id FROM users WHERE email LIKE 'runroute-%@example.com')`;
     await sql`DELETE FROM users WHERE email LIKE 'runroute-%@example.com'`;
   };
 

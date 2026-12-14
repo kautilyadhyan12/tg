@@ -30,8 +30,27 @@ export const entitlementsSchema = z.object({
   programs: z.enum(["starter", "all"]).default("starter"),
   global_leaderboards: z.boolean().default(false),
   share_watermark: z.boolean().default(true),
+  /** What only KWAZO Pro has, and a paying business gives its members (ROADMAP Stage 5 21e-iii; Kd,
+   *  rulings/2026-12-05-21e-plan.md): the meal plan and What to eat's ideas, the person's own daily
+   *  numbers and the Nutrients page, the run plan, the pace chart and Progress's predictions. Free
+   *  people have none of them; what they made while paying is kept and comes back when they pay. */
+  pro_features: z.boolean().default(false),
 });
 export type Entitlements = z.infer<typeof entitlementsSchema>;
+
+/** A plan a person or their business pays for, read as the merge reads it: what only KWAZO Pro has is given unless its
+ *  document says otherwise, so a plan row written before the key (a retired plan, or any row before the seed that
+ *  writes it runs) never locks out anybody who pays (21e-iii's review, H2). Only the free plan's document is read with
+ *  `entitlementsSchema`, where it is not given. */
+export const paidEntitlementsSchema = entitlementsSchema.extend({ pro_features: z.boolean().default(true) });
+
+/** What the phone reads of GET /v1/entitlements/me (21e-iii): `pro_features` missing (a server from before it) is not
+ *  known, never "free", so nobody who pays is shown KWAZO Pro's looks by an older server. */
+export const proFeaturesMeSchema = z.object({ entitlements: z.object({ pro_features: z.boolean().optional() }) });
+
+/** The server's refusal of something only KWAZO Pro has, to a person without it (403). The phone
+ *  shows the lock in its place. */
+export const PRO_ONLY = { error: "pro_only", message: "This comes with KWAZO Pro." } as const;
 
 export const METERED_FEATURES = ["meal_scan", "route_gen"] as const;
 export type MeteredFeatureName = (typeof METERED_FEATURES)[number];

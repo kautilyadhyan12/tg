@@ -392,6 +392,15 @@ laptop's copy uses (its key from `~/.kwazo`, never in git), gives nothing. `subs
 selling store. Delete account warns while a store plan renews; an account removed for good has its plan ended and its
 RevenueCat record deleted (`DELETE /v1/subscribers`, queued in the purge's transaction). An iPhone sells nothing until 41l.
 
+**As built (ROADMAP Stage 5 21e-iii, 2026-12-14; Kd's drawing, `reviews/21e-iii-drawing`; `src/screens/pro`).** Whether
+the person has what only KWAZO Pro has is read from `GET /v1/entitlements/me` as the tabs open, when the app comes back
+to the front, after a purchase or a check, and when a read is refused `pro_only`; a paid read is held while it is not
+known. A free person sees, in that box alone, a look of the thing from one fixed example (never their own numbers),
+marked EXAMPLE, fading into the box's ground, and over it KWAZO Pro, a line from Kd's own list and See KWAZO Pro, which
+opens the KWAZO Pro page: What to eat and Recommended For You's Food, My own daily numbers, the Nutrients page (the
+day's, a meal's, a photo scan's), the Training plan box and Recommended For You's Running, a run's pace chart (saved and
+right after a run) and Progress's predictions. The phone asks for none of them. Meal ideas after a workout stay free.
+
 ## 8. Auth on mobile
 
 Refresh token in **SecureStore** (Keychain/Keystore), access token in

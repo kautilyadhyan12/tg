@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { runPlanResponseSchema, type OwnWeek, type RunPlanAnswers, type RunPlanResponse } from "@app/shared";
 import { buildApp } from "../src/app.js";
+import { givePro } from "./givePro.js";
 import { loadConfig } from "../src/config.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import { insertRun } from "../src/modules/geo/repo.js";
@@ -70,6 +71,7 @@ d("your own run plan (real Postgres)", () => {
     const id = (await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${email}`)[0]?.id;
     if (id === undefined) throw new Error(`no fixture ${name}`);
     await sql`UPDATE users SET timezone = 'Asia/Kolkata' WHERE id = ${id}`;
+    await givePro(sql, id);
     return { cookies: cookieMap(login), id };
   };
 
@@ -81,6 +83,7 @@ d("your own run plan (real Postgres)", () => {
     await sql`DELETE FROM user_xp WHERE user_id IN (${mine})`;
     await sql`DELETE FROM streaks WHERE user_id IN (${mine})`;
     await sql`DELETE FROM runs WHERE user_id IN (${mine})`;
+    await sql`DELETE FROM subscriptions WHERE owner_type = 'user' AND owner_id IN (SELECT id FROM users WHERE email LIKE 'ownrun-%@example.com')`;
     await sql`DELETE FROM users WHERE email LIKE 'ownrun-%@example.com'`;
   };
 

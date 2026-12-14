@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { foodWeekResponseSchema, nutritionTargetsResponseSchema, type FoodWeekResponse } from "@app/shared";
 import { buildApp } from "../src/app.js";
+import { givePro } from "./givePro.js";
 import { loadConfig } from "../src/config.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import type { FoodSearchProvider } from "../src/modules/nutrition/openfoodfacts.adapter.js";
@@ -116,6 +117,7 @@ d("your week in food (real Postgres)", { timeout: 60_000 }, () => {
   const mine = sql`SELECT id FROM users WHERE email LIKE 'foodweek-%@example.com'`;
   const clear = async () => {
     await sql`DELETE FROM meal_logs WHERE user_id IN (${mine})`;
+    await sql`DELETE FROM subscriptions WHERE owner_type = 'user' AND owner_id IN (SELECT id FROM users WHERE email LIKE 'foodweek-%@example.com')`;
     await sql`DELETE FROM users WHERE email LIKE 'foodweek-%@example.com'`;
   };
 
@@ -423,6 +425,7 @@ d("your week in food (real Postgres)", { timeout: 60_000 }, () => {
 
   it("changing one's own numbers keeps them as today's", async () => {
     const { cookies, id } = await makeUser("own");
+    await givePro(sql, id);
     const put = await inject({ method: "PUT", url: "/v1/nutrition/targets", cookies, body: { source: "own", kcal: 2400, proteinG: 150, carbsG: 250, fatG: 80 } });
     expect(put.statusCode, put.body).toBe(200);
     const kept = await sql<{ kcal: number }[]>`SELECT kcal FROM food_day_targets WHERE user_id = ${id} AND day = ${todayIn("UTC")}::date`;
