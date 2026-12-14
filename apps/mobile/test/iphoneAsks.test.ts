@@ -114,7 +114,7 @@ describe("Google's sign-in package on iPhone", () => {
   });
 });
 
-const fetcher = require("../plugins/mediapipeFetcher.js") as { withFetcherTakenOut: (podfile: string) => string; OBJECTS: string[] };
+const fetcher = require("../plugins/mediapipeFetcher.js") as { withFetcherTakenOut: (podfile: string) => string; OBJECTS: string[]; REPORTER: string[] };
 
 describe("the pose library's hidden copy of Google's download helper", () => {
   const podfile = ["target 'Feature2' do", "  post_install do |installer|", "    react_native_post_install(installer)", "  end", "end"].join("\n");
@@ -127,10 +127,23 @@ describe("the pose library's hidden copy of Google's download helper", () => {
     const once = fetcher.withFetcherTakenOut(podfile);
     const lines = once.split("\n");
     expect(lines[2]).toContain("# mediapipeFetcher");
-    expect(once).toContain("if graph_libraries.any? && installer.pod_targets.any? { |t| t.pod_name == 'GTMSessionFetcher' }");
+    expect(once).toContain("if graph_libraries.any?\n");
     expect(once).toContain("fetcher_objects = ['GTMSessionFetcher.o','GTMSessionFetcherService.o','GTMSessionUploadFetcher.o']");
+    expect(once).toContain("fetcher_objects = [] unless installer.pod_targets.any? { |t| t.pod_name == 'GTMSessionFetcher' }");
     expect(lines.indexOf("    react_native_post_install(installer)")).toBeGreaterThan(lines.indexOf("    # mediapipeFetcher end"));
     expect(fetcher.withFetcherTakenOut(once)).toBe(once);
+  });
+
+  // 41g: Google's usage client, which gathers the library's usage report, keeps it in files and sends it to Google, is taken
+  // out wherever the pose library is, and its start is answered "unavailable" by the camera's own iPhone code: the library
+  // then keeps its own logger that does nothing (Kd, 2026-10-18: nothing goes online).
+  it("takes Google's usage client out wherever the pose library is, and the camera's iPhone code answers its start", () => {
+    expect(fetcher.REPORTER).toEqual(["clearcut_logging_client.o"]);
+    const once = fetcher.withFetcherTakenOut(podfile);
+    expect(once).toContain("reporter_objects = ['clearcut_logging_client.o']");
+    expect(once).toContain("taken_objects = fetcher_objects + reporter_objects");
+    expect(once.match(/taken_objects & /g)).toHaveLength(2);
+    expect(once).not.toMatch(/fetcher_objects & /);
   });
 
   it("refuses a Podfile with no place to do it, rather than build an app that cannot be put together", () => {

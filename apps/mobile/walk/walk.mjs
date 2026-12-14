@@ -35,6 +35,7 @@ const ASKED_ONLY = new Set([
   "34-workout-asks-equipment-answered",
   "41-food-asks",
   "41-food-asks-answered",
+  "63-try-camera-first",
 ]);
 
 /** What each shared part pictures, from the NAME it is handed (flows/tab.yaml, page.yaml, long-page.yaml). */
@@ -132,7 +133,9 @@ function walk() {
     args.push(join(here, "flows", flow));
     const started = Date.now();
     // bin/xcrun first: Maestro's live copy of the pretend iPhone's whole log, deleted unread below, is never made.
-    const options = { cwd: out, stdio: "inherit", timeout: 25 * 60_000, env: { ...process.env, PATH: `${join(here, "bin")}:${process.env["PATH"] ?? ""}` } };
+    // 35 minutes a part: the screen parts took 1,511 s on the large iPhone once Try the camera was among them (run
+    // 49283014565), past the 25 minutes before; with sign-in and setup (844 s there) still inside the walk's 55.
+    const options = { cwd: out, stdio: "inherit", timeout: 35 * 60_000, env: { ...process.env, PATH: `${join(here, "bin")}:${process.env["PATH"] ?? ""}` } };
     let run = spawnSync("maestro", args, options);
     // Maestro's helper inside the pretend iPhone did not start (no step was run, so it has no log of steps): once more,
     // as the busy Mac of the walk's eighth run needed. A part that ran any step is never run twice.
@@ -198,6 +201,7 @@ function walk() {
     // Apple Health (41f-i): the walk's own helper saves a watch's workouts into this pretend iPhone's Apple Health, for
     // the screens' part 33 to bring in. Never KWAZO; built here, on the Mac, for the pretend iPhone alone.
     if (!healthSeed(device, unkept, say) || !part("health-seed.yaml", true)) failed = true;
+    if (!cameraClip(device, appId, say)) failed = true;
     if (!part("screens", true)) failed = true;
   }
   rmSync(unkept, { recursive: true, force: true });
@@ -242,6 +246,21 @@ function healthSeed(device, folder, say) {
     ["HealthSeed.app", "HealthOther.app"].every((app) => spawnSync("xcrun", ["simctl", "install", device, join(apps, app)], { encoding: "utf8" }).status === 0);
   if (!installed) say(`NOT DONE  the Apple Health helper: ${(built.stderr ?? "").split("\n").filter((l) => l.includes("error")).slice(0, 3).join(" | ") || "not installed"}`);
   return installed;
+}
+
+/** The clip that stands in for the selfie camera in this build (41g: Apple's simulator has no camera;
+ *  modules/pose-camera/ios/Trial), for part 63's Try the camera: put in the app's own Documents after sign-in, which starts
+ *  the app with its files cleared (flows/sign-in-email.yaml). False, said, where it could not be. */
+function cameraClip(device, appId, say) {
+  const found = spawnSync("xcrun", ["simctl", "get_app_container", device, appId, "data"], { encoding: "utf8" });
+  const folder = found.status === 0 ? found.stdout.trim() : "";
+  if (folder === "") {
+    say("NOT DONE  the camera's clip: the app's own folder was not found");
+    return false;
+  }
+  mkdirSync(join(folder, "Documents"), { recursive: true });
+  copyFileSync(join(repo, "apps", "mobile", "test", "fixtures", "pose-trial", "clip.mp4"), join(folder, "Documents", "camera-clip.mp4"));
+  return true;
 }
 
 /** The last look before the kept folder is published, in every run, a line's and a failed walk's too, and after the

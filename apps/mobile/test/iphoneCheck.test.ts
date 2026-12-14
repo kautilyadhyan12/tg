@@ -48,7 +48,11 @@ describe("the iPhone check prints nothing private (the worst thing)", () => {
 
   it("keeps in its public download only the files it names, and only the app's own crash reports", () => {
     const kept = [...`${code(workflow)}\n${code(build)}`.matchAll(/"\$OUT\/([^"]+)"/g)].map((m) => m[1]);
-    expect(new Set(kept)).toEqual(new Set(["Info.json", "xcodebuild.log", "pose-trial.json", "opening.png", "opening.log", "app.log"]));
+    // The camera trial's answers, its picture and the app switcher's still (41g) are of the clip made from the website's own
+    // gym photo, never a person's.
+    expect(new Set(kept)).toEqual(
+      new Set(["Info.json", "xcodebuild.log", "pose-trial.json", "camera-trial.json", "camera-trial.png", "camera-still.png", "opening.png", "opening.log", "app.log"]),
+    );
     expect(code(workflow)).toContain('DiagnosticReports/"$EXECUTABLE"-*.ips "$OUT/"');
     expect(code(workflow)).toMatch(/upload-artifact@v4\n\s+with:\n\s+name: iphone-check\n\s+path: iphone-check\//);
   });

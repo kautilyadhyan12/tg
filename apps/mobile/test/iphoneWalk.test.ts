@@ -18,7 +18,7 @@ const typeCode = text("apps", "mobile", "walk", "flows", "sign-in-code.yaml");
 const tool = text("apps", "api", "tools", "iphone-walk.ts");
 const line = text("apps", "mobile", "walk", "line.sh");
 const iphones = JSON.parse(text("apps", "mobile", "walk", "iphones.json")) as { key: string; shape: string; devices: string; text: string; owed: string }[];
-const screens = ["20-dashboard", "21-share", "30-workout", "31-my-workout", "32-running", "33-apple-health", "40-food", "50-gym", "52-gym-pages", "60-me", "61-me-pages"];
+const screens = ["20-dashboard", "21-share", "30-workout", "31-my-workout", "32-running", "33-apple-health", "40-food", "50-gym", "52-gym-pages", "60-me", "61-me-pages", "63-try-camera"];
 const code = (yaml: string): string =>
   yaml
     .split("\n")
@@ -176,6 +176,13 @@ describe("a screen the walk did not reach is named, never pictured under its nam
 });
 
 describe("what the walk keeps and talks to", () => {
+  // A part may take 35 minutes, and sign-in, setup and every part still end inside the walk step's own 55: a part cut off
+  // by its own limit leaves its last picture half taken (the large iPhone, run 49283014565, 1,511 s against 25 minutes).
+  it("gives a part 35 minutes, inside the walk step's 55", () => {
+    expect(walk).toContain("timeout: 35 * 60_000");
+    expect(code(workflow)).toContain("timeout-minutes: ${{ matrix.owed != '' && 25 || 55 }}");
+  });
+
   it("keeps its own pictures by their two digits, never Maestro's pictures of a failure", () => {
     expect(isWalkPicture("/x/05-date-of-birth-wheels.png")).toBe(true);
     expect(isWalkPicture("12-setup-back-3.png")).toBe(true);
@@ -284,10 +291,10 @@ describe("what the walk keeps and talks to", () => {
     expect(code(workflow).match(/github\.event\.head_commit\.message/g)).toHaveLength(2);
     expect(code(workflow).split("\n").filter((line) => line.includes("head_commit") && /^\s*(run:|- run:)/.test(line))).toEqual([]);
     expect(code(workflow)).toContain("CHECKS: ${{ github.event_name != 'workflow_dispatch' || inputs.what == 'everything' }}");
-    // Nine: 41f-i's Apple Health numbers (test/iphoneAppleHealth.test.ts), 41e's heart strap check
-    // (test/iphoneHeartPieces.test.ts), and 41c's motion and voice checks (test/iphoneRunPieces.test.ts), beside the five
-    // before them.
-    expect(code(workflow).match(/^ {8}if: env\.CHECKS == 'true'$/gm)).toHaveLength(9);
+    // Eleven: 41g's camera rules and camera trial (test/iphonePoseCamera.test.ts), 41f-i's Apple Health numbers
+    // (test/iphoneAppleHealth.test.ts), 41e's heart strap check (test/iphoneHeartPieces.test.ts), and 41c's motion and voice
+    // checks (test/iphoneRunPieces.test.ts), beside the five before them.
+    expect(code(workflow).match(/^ {8}if: env\.CHECKS == 'true'$/gm)).toHaveLength(11);
   });
 
   // Round one's H1: an iPhone job's merge walks nothing, so it must never stop another merge's walk still going on master;

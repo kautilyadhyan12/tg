@@ -4,21 +4,28 @@
 // Google's sign-in package brings the helper too, at the version it is built for (5.3.1 on 2026-12-08), so the iPhone
 // app was refused at its last step: "ld: 199 duplicate symbols" (the iPhone check's second run, 2026-12-08). This takes
 // the pose library's copy out when the packages are fetched, so the app holds one, sign-in's own. The pose library reads
-// its model from a file; it uses the helper only to send Google its usage report (seen in the check's third run), which
-// 41g stops before the library reaches anybody's iPhone. The check's pose trial proves at every change that the library
-// still reads its clip on sign-in's copy.
-// Only where both are in the build: a build without the pose library, or without sign-in's helper, is left as it is.
+// its model from a file; it uses the helper only to send Google its usage report (seen in the check's third run).
+// And that report is stopped here too (41g, Kd's rule of 2026-10-18: nothing goes online): Google's usage client
+// (clearcut_logging_client.o) is taken out of the same library, and the camera's own iPhone code answers its start
+// "unavailable" (modules/pose-camera/ios/NoUsageReports.cpp), so the library keeps its own logger that does nothing. The
+// check's pose trial and camera trial prove at every change that the library still reads its clip on what is left.
+// The helper is taken out only where both are in the build; the usage client wherever the pose library is.
 const { withPodfile } = require("expo/config-plugins");
 
 const MARK = "# mediapipeFetcher (apps/mobile/plugins/mediapipeFetcher.js)";
 const END = "# mediapipeFetcher end";
 const OBJECTS = ["GTMSessionFetcher.o", "GTMSessionFetcherService.o", "GTMSessionUploadFetcher.o"];
+/** Google's usage client in the pose library: what gathers its usage report, keeps it in files and sends it (41g). */
+const REPORTER = ["clearcut_logging_client.o"];
 
 const RUBY = `    ${MARK}
     graph_libraries = Dir[File.join(installer.sandbox.root.to_s, 'MediaPipeTasksCommon', 'frameworks', 'graph_libraries', '*.a')]
-    if graph_libraries.any? && installer.pod_targets.any? { |t| t.pod_name == 'GTMSessionFetcher' }
+    if graph_libraries.any?
       require 'tmpdir'
       fetcher_objects = ${JSON.stringify(OBJECTS).replace(/"/g, "'")}
+      reporter_objects = ${JSON.stringify(REPORTER).replace(/"/g, "'")}
+      fetcher_objects = [] unless installer.pod_targets.any? { |t| t.pod_name == 'GTMSessionFetcher' }
+      taken_objects = fetcher_objects + reporter_objects
       graph_libraries.each do |library|
         archs = \`lipo -archs "#{library}"\`.split
         Dir.mktmpdir do |dir|
@@ -30,11 +37,11 @@ const RUBY = `    ${MARK}
               FileUtils.cp(library, thin)
             end
             5.times do
-              present = fetcher_objects & \`ar -t "#{thin}"\`.split("\\n")
+              present = taken_objects & \`ar -t "#{thin}"\`.split("\\n")
               break if present.empty?
               system('ar', '-d', thin, *present, exception: true)
             end
-            left = fetcher_objects & \`ar -t "#{thin}"\`.split("\\n")
+            left = taken_objects & \`ar -t "#{thin}"\`.split("\\n")
             raise "mediapipeFetcher: #{left.join(', ')} still in #{File.basename(library)} (#{arch})" unless left.empty?
             system('ranlib', '-no_warning_for_no_symbols', thin, exception: true)
             thin
@@ -45,7 +52,7 @@ const RUBY = `    ${MARK}
             FileUtils.cp(thins[0], library)
           end
         end
-        Pod::UI.puts "[KWAZO] The pose library's own copy of GTMSessionFetcher taken out of #{File.basename(library)}"
+        Pod::UI.puts "[KWAZO] Google's usage client#{fetcher_objects.empty? ? "" : " and the pose library's own copy of GTMSessionFetcher"} taken out of #{File.basename(library)}"
       end
     end
     ${END}`;
@@ -71,3 +78,4 @@ function mediapipeFetcher(config) {
 module.exports = mediapipeFetcher;
 module.exports.withFetcherTakenOut = withFetcherTakenOut;
 module.exports.OBJECTS = OBJECTS;
+module.exports.REPORTER = REPORTER;

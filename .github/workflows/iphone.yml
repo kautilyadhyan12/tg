@@ -157,6 +157,17 @@ jobs:
           swiftc -o "$RUNNER_TEMP/apple-health-check" ios/AppleHealthReads.swift check/ios/main.swift
           "$RUNNER_TEMP/apple-health-check" "$RUNNER_TEMP/apple-kinds.txt"
 
+      # The worst thing the camera could do on an iPhone (41g) where its rules decide it: the camera keeps showing the person
+      # and never counts again (an answer that never came holds every picture back, two sets given one model), or an
+      # iPhone's gravity read as Android's, upside down or 9.8 times too small. Android's own cases, compiled with the Mac's
+      # own Swift, no simulator (modules/pose-camera/check/ios).
+      - name: the camera's rules on iPhone
+        if: env.CHECKS == 'true'
+        working-directory: apps/mobile/modules/pose-camera
+        run: |
+          swiftc -o "$RUNNER_TEMP/pose-camera-check" ios/Handover.swift ios/Ahead.swift ios/PhoneAxes.swift check/ios/main.swift
+          "$RUNNER_TEMP/pose-camera-check"
+
       - name: this machine
         id: machine
         run: |
@@ -328,6 +339,59 @@ jobs:
           cp "$data/Documents/pose-trial.json" "$OUT/pose-trial.json"
           cd apps/mobile
           IPHONE_POSE_TRIAL="$OUT/pose-trial.json" pnpm exec vitest run test/poseTrial.test.ts
+
+      # The camera screen's own iPhone code (41g) reads the same clip live, as if it were the selfie camera
+      # (modules/pose-camera/ios/Trial, in this build alone): every answer must be one the app's code takes, of the clip's
+      # picture upright, its points the laptop's; the model the one the build fetched. Pictured while the clip still shows.
+      # Google's pose library sends no usage report (NoUsageReports.cpp): with it, the app connected to play.googleapis.com
+      # about a minute after the model started (the line, 2026-12-14); so the app is kept in front two minutes, every
+      # connection its process holds listed every two seconds and its whole log read. Then it is left as a person leaves
+      # it, and the still the iPhone keeps for its app switcher must be dark where the screen showed the clip
+      # (apps/mobile/scripts/iphoneCameraChecks.mjs judges both).
+      - name: the camera reads a clip
+        if: env.CHECKS == 'true'
+        run: |
+          data=$(xcrun simctl get_app_container "$DEVICE" "$BUNDLE" data)
+          mkdir -p "$data/Documents"
+          rm -f "$data/Documents/camera-trial.json"
+          cp apps/mobile/test/fixtures/pose-trial/clip.mp4 "$data/Documents/camera-clip.mp4"
+          started=$(date +%s)
+          launched=$(xcrun simctl launch "$DEVICE" "$BUNDLE" -kwazoCameraTrial)
+          pid="${launched##*: }"
+          ( for _ in $(seq 1 60); do lsof -nP -a -i -p "$pid" 2> /dev/null || true; sleep 2; done ) > "$RUNNER_TEMP/camera-lsof.txt" &
+          sampler=$!
+          for _ in $(seq 1 75); do
+            if [ -f "$data/Documents/camera-trial.json" ]; then break; fi
+            sleep 2
+          done
+          if [ -f "$data/Documents/camera-trial.json" ]; then xcrun simctl io "$DEVICE" screenshot "$OUT/camera-trial.png"; fi
+          while [ $(( $(date +%s) - started )) -lt 120 ] && kill -0 "$pid" 2> /dev/null; do sleep 5; done
+          kill "$sampler" 2> /dev/null || true
+          xcrun simctl spawn "$DEVICE" log show --last 4m --info --debug --style compact \
+            --predicate "processID == $pid" > "$RUNNER_TEMP/camera-network.log" 2>&1 || true
+          # The app's older stills taken away first: the new one is written some seconds after the app leaves, and not
+          # always with a time after it (run 49285056033).
+          snapshots="$data/Library/SplashBoard/Snapshots"
+          rm -rf "$snapshots"
+          xcrun simctl launch "$DEVICE" com.apple.Preferences > /dev/null
+          still=""
+          for _ in $(seq 1 15); do
+            still=$(find "$snapshots" -name '*.ktx' -not -path '*downscaled*' 2> /dev/null | head -1)
+            if [ -n "$still" ]; then break; fi
+            sleep 2
+          done
+          xcrun simctl terminate "$DEVICE" "$BUNDLE" || true
+          if [ ! -f "$data/Documents/camera-trial.json" ]; then echo "The camera trial wrote nothing in 150 s."; exit 1; fi
+          echo "read in $(( $(date +%s) - started )) s"
+          node apps/mobile/scripts/iphoneCameraChecks.mjs connections "$RUNNER_TEMP/camera-network.log" "$RUNNER_TEMP/camera-lsof.txt"
+          if [ -z "$still" ]; then echo "The iPhone kept no still of the app as it left."; exit 1; fi
+          sips -s format png "$still" --out "$OUT/camera-still.png" > /dev/null
+          sips -s format bmp "$OUT/camera-trial.png" --out "$RUNNER_TEMP/shown.bmp" > /dev/null
+          sips -s format bmp "$still" --out "$RUNNER_TEMP/still.bmp" > /dev/null
+          node apps/mobile/scripts/iphoneCameraChecks.mjs still "$RUNNER_TEMP/shown.bmp" "$RUNNER_TEMP/still.bmp"
+          cp "$data/Documents/camera-trial.json" "$OUT/camera-trial.json"
+          cd apps/mobile
+          IPHONE_CAMERA_TRIAL="$OUT/camera-trial.json" pnpm exec vitest run test/iphonePoseCamera.test.ts
 
       - name: the app opens
         if: env.CHECKS == 'true'

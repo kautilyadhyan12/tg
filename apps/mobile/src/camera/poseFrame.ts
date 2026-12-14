@@ -6,7 +6,7 @@ import { KEYPOINT_COUNT, movementFrameSchema, poseCameraEventSchema, type Down, 
 // decides nothing.
 
 /** One answer, as the module sends it. `t`: the phone's own clock, ms, never back. `gravity`: Android's reading in the
- *  phone's own axes, or none. `turn`: how the screen, and so the picture turned upright for it, is turned from those axes,
+ *  phone's own axes (an iPhone's made Android's by its module, 41g), or none. `turn`: how the screen, and so the picture turned upright for it, is turned from those axes,
  *  in degrees (0 on a phone held upright; 90 or 270 on a tablet held upright). `spin`: how far the phone turned since the
  *  answer before, radians about its own three axes, from its gyroscope, or none (53c). Each person: 33 points of 5
  *  numbers, laid end to end, and 33 3D points of 3, or none. */
