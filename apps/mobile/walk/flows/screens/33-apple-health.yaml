@@ -15,18 +15,13 @@ appId: ${APP_ID}
     text: "Running"
     optional: true
 - waitForAnimationToEnd
+# Pressed in the middle of the page: found at its bottom edge, a button lies under the tab bar and the press opens Me
+# (21e-iii's merge walk and 41f-ii's, a small iPhone: the free plan's taller training box and the Steps box moved it there).
 - scrollUntilVisible:
     element:
       text: "Set up runs from a watch"
     direction: DOWN
-# Found at the bottom edge on the small iPhone, under the tab bar, where a press opened Me (41f-ii's walk, run
-# 49214201234: the Steps box's Set up above it made the page longer): lifted a quarter of the screen first, slowly, as
-# lift.yaml does, but on the left, clear of Start. Where the page ends first it cannot move, and is already above the bar.
-- swipe:
-    start: "15%, 72%"
-    end: "15%, 47%"
-    duration: 800
-- waitForAnimationToEnd
+    centerElement: true
 - tapOn: "Set up runs from a watch"
 - extendedWaitUntil:
     visible: "Add your runs, workouts, daily steps and weight to KWAZO from Apple Health.*"
@@ -53,9 +48,20 @@ appId: ${APP_ID}
     element:
       text: "(Morning|Afternoon|Evening|Night) Run, .*Health Seed.*"
     direction: UP
+    centerElement: true
 - takeScreenshot: 33-apple-health-last-run
 # Its page: the heart rate its own app saved (128 to 157), never the other app's 199 over the same minutes (the helper's
 # second copy): KWAZO reads a run's heart rate from its own app alone (round one: the filter the laptop cannot run).
+# Opened from See all, a page of its own: on Running, START floats over the lower rows and a press there starts a run
+# (21e-iii's merge walk, a small iPhone: the free plan's taller training box moved the row under it). See all sits at the
+# page's right edge, never under START.
+- tapOn: "See all your runs"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "(Morning|Afternoon|Evening|Night) Run, .*Health Seed.*"
+    direction: DOWN
+    centerElement: true
 - tapOn: "(Morning|Afternoon|Evening|Night) Run, .*Health Seed.*"
 # The card's two figures, Avg bpm and Max bpm, over its chart (read aloud as "Heart rate chart. Average 142, highest 157
 # beats a minute."): neither may say 199.
@@ -67,6 +73,9 @@ appId: ${APP_ID}
 - assertVisible: "1[2-5][0-9]"
 - assertNotVisible: ".*highest 199 .*|199"
 - takeScreenshot: 33-apple-health-run-heart
+- tapOn: "Back|Close"
+- waitForAnimationToEnd
+# And the list it was opened from.
 - tapOn: "Back|Close"
 - waitForAnimationToEnd
 - tapOn:
