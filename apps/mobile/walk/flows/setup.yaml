@@ -33,11 +33,13 @@ appId: ${APP_ID}
       id: "Height scale"
     direction: LEFT
     duration: 400
+# The last line before Continue, where the page often ends before its middle: never centred, which gives up there (41f-ii's
+# walk, run 49221280681, the small iPhone; as 41c found at the largest text), but lifted off the bar as lift.yaml does.
 - scrollUntilVisible:
     element:
       id: "Weight scale"
     direction: DOWN
-    centerElement: true
+- runFlow: lift.yaml
 - swipe:
     from:
       id: "Weight scale"

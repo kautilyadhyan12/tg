@@ -18,6 +18,13 @@ appId: ${APP_ID}
     element:
       text: "Connect a heart rate monitor"
     direction: DOWN
+# Found at the bottom edge on the small iPhone, under the tab bar, where a press opened Me (41f-ii's walk, run
+# 49221280681): lifted a quarter of the screen first, on the left, clear of Start, as part 33 does.
+- swipe:
+    start: "15%, 72%"
+    end: "15%, 47%"
+    duration: 800
+- waitForAnimationToEnd
 - tapOn: "Connect a heart rate monitor"
 - runFlow:
     when:
