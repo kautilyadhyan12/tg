@@ -13,7 +13,9 @@
 
 #include <cstdint>
 
-namespace {
+// Named, never in an unnamed namespace: a function whose answer is of a type only this file knows would be this file's
+// alone, and the linker would never see it (GitHub's Mac, 2026-12-14: "Undefined symbols ... ClearcutLoggingClient::Create").
+namespace kwazo_no_usage {
 
 /// The answer as the library lays it out (absl::StatusOr<std::unique_ptr<ClearcutLoggingClient>>): its status, then the
 /// client, none here. A destructor of its own makes it be handed back in the caller's memory, as the library's is.
@@ -27,11 +29,13 @@ struct NoClient {
 /// 0, is kept as 1, the number the factory compares the answer with.
 constexpr std::uintptr_t kUnavailable = (std::uintptr_t{14} << 2) + 1;
 
-}  // namespace
+}  // namespace kwazo_no_usage
 
 /// ClearcutLoggingClient::Create(ClearcutLoggingClientOptions), by the library's own name. The options are the library's,
 /// left to it.
-NoClient KwazoNoUsageClient(void* options)
+__attribute__((used, visibility("default"))) kwazo_no_usage::NoClient KwazoNoUsageClient(void* options)
     __asm__("__ZN9mediapipe5tasks4core7logging15google_internal21ClearcutLoggingClient6CreateENS3_28ClearcutLoggingClientOptionsE");
 
-NoClient KwazoNoUsageClient(void* /* options */) { return NoClient{kUnavailable, nullptr}; }
+kwazo_no_usage::NoClient KwazoNoUsageClient(void* /* options */) {
+  return kwazo_no_usage::NoClient{kwazo_no_usage::kUnavailable, nullptr};
+}

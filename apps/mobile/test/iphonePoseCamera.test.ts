@@ -110,7 +110,10 @@ describe("the worst thing first: the iPhone's camera keeps and sends nothing of 
       '__asm__("__ZN9mediapipe5tasks4core7logging15google_internal21ClearcutLoggingClient6CreateENS3_28ClearcutLoggingClientOptionsE");',
     );
     expect(stand).toContain("constexpr std::uintptr_t kUnavailable = (std::uintptr_t{14} << 2) + 1;");
-    expect(stand).toContain("NoClient KwazoNoUsageClient(void* /* options */) { return NoClient{kUnavailable, nullptr}; }");
+    expect(stand).toContain("return kwazo_no_usage::NoClient{kwazo_no_usage::kUnavailable, nullptr};");
+    // Never in an unnamed namespace, which would make the answer this file's alone and the linker never see it.
+    expect(stand).not.toContain("namespace {");
+    expect(stand).toContain('__attribute__((used, visibility("default"))) kwazo_no_usage::NoClient KwazoNoUsageClient(void* options)');
     // Nothing else in it: no include but the integer types, no call out.
     expect(stand.match(/^#include .*$/gm)).toEqual(["#include <cstdint>"]);
     expect(bare(stand)).not.toMatch(/http|socket|fopen|write|NSURL|dlopen|dlsym/i);

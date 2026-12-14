@@ -343,6 +343,9 @@ jobs:
       # The camera screen's own iPhone code (41g) reads the same clip live, as if it were the selfie camera
       # (modules/pose-camera/ios/Trial, in this build alone): every answer must be one the app's code takes, of the clip's
       # picture upright, its points the laptop's; the model the one the build fetched. Pictured while the clip still shows.
+      # And Google's pose library sends no usage report (NoUsageReports.cpp): with it, the app connected to
+      # play.googleapis.com about a minute after the model started (the line, 2026-12-14); so the app is kept open two
+      # minutes, and the iPhone's own log of its connections must name no address outside this Mac.
       - name: the camera reads a clip
         if: env.CHECKS == 'true'
         run: |
@@ -351,15 +354,22 @@ jobs:
           rm -f "$data/Documents/camera-trial.json"
           cp apps/mobile/test/fixtures/pose-trial/clip.mp4 "$data/Documents/camera-clip.mp4"
           started=$(date +%s)
-          xcrun simctl launch "$DEVICE" "$BUNDLE" -kwazoCameraTrial
+          launched=$(xcrun simctl launch "$DEVICE" "$BUNDLE" -kwazoCameraTrial)
+          pid="${launched##*: }"
           for _ in $(seq 1 75); do
             if [ -f "$data/Documents/camera-trial.json" ]; then break; fi
             sleep 2
           done
           if [ -f "$data/Documents/camera-trial.json" ]; then xcrun simctl io "$DEVICE" screenshot "$OUT/camera-trial.png"; fi
+          while [ $(( $(date +%s) - started )) -lt 120 ] && kill -0 "$pid" 2> /dev/null; do sleep 5; done
+          xcrun simctl spawn "$DEVICE" log show --last 4m --info --debug --style compact \
+            --predicate "processID == $pid AND subsystem == \"com.apple.network\"" > "$RUNNER_TEMP/camera-network.log" 2>&1 || true
           xcrun simctl terminate "$DEVICE" "$BUNDLE" || true
           if [ ! -f "$data/Documents/camera-trial.json" ]; then echo "The camera trial wrote nothing in 150 s."; exit 1; fi
           echo "read in $(( $(date +%s) - started )) s"
+          outside=$(grep -oE 'hostname=[^ ]+' "$RUNNER_TEMP/camera-network.log" | grep -v -E '^hostname=(localhost|127\.0\.0\.1)\.?$' | sort -u || true)
+          if [ -n "$outside" ]; then echo "The app looked up addresses outside this Mac while the camera read: $outside"; exit 1; fi
+          echo "In $(( $(date +%s) - started )) s the app looked up no address outside this Mac ($(wc -l < "$RUNNER_TEMP/camera-network.log") lines of its network log)."
           cp "$data/Documents/camera-trial.json" "$OUT/camera-trial.json"
           cd apps/mobile
           IPHONE_CAMERA_TRIAL="$OUT/camera-trial.json" pnpm exec vitest run test/iphonePoseCamera.test.ts
@@ -549,12 +559,6 @@ jobs:
           ditto -x -k "$RUNNER_TEMP/iphone-app.zip" "$RUNNER_TEMP/app"
           app=$(ls -d "$RUNNER_TEMP"/app/*.app | head -1)
           xcrun simctl install "$DEVICE" "$app"
-          # The clip that stands in for the selfie camera in this build (41g; the simulator has no camera), for the walk's
-          # Try the camera.
-          id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
-          data=$(xcrun simctl get_app_container "$DEVICE" "$id" data)
-          mkdir -p "$data/Documents"
-          cp apps/mobile/test/fixtures/pose-trial/clip.mp4 "$data/Documents/camera-clip.mp4"
           echo "APP_ID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")" >> "$GITHUB_ENV"
           echo "EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Info.plist")" >> "$GITHUB_ENV"
           echo "$(cat "$PICS/iphone.txt"), $(xcrun simctl ui "$DEVICE" content_size)"

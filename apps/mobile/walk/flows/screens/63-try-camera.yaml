@@ -1,7 +1,8 @@
 # Me's Try the camera (41g), in a folder's copy: a squat's set with the camera. Apple's simulator has no camera, so in this
-# build alone a clip of a person stands in for the selfie camera (modules/pose-camera/ios/Trial; iphone.yml puts it in the
-# app): the camera screen pictured with the body drawn over the person, then left by its End. What stays private is said
-# the first time, and Apple's camera box answered as a person would.
+# build alone a clip of a person stands in for the selfie camera (modules/pose-camera/ios/Trial; put in the
+# app's own Documents after sign-in, walk.mjs): the camera screen pictured with the body drawn over the person. The walk's
+# last part: the next start leaves it as a person would (../start.yaml). What stays private is said the first time, and
+# Apple's camera box answered as a person would where it shows.
 appId: ${APP_ID}
 ---
 - runFlow: ../start.yaml
@@ -36,6 +37,3 @@ appId: ${APP_ID}
     timeout: 8000
     optional: true
 - takeScreenshot: 63-try-camera
-- tapOn:
-    id: "box-end"
-- waitForAnimationToEnd
