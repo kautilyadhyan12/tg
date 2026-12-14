@@ -9,6 +9,7 @@
 // the person already has (`sameWeighing`) is not kept again. A weighing the person removed from Body never comes back,
 // from that app or from any other.
 import { z } from "zod";
+import { appIdSchema } from "./appRuns.js";
 
 /** The weights a weighing may be, in kilograms: the same range Body's Log takes. Outside it the reading is not the
  *  person's (a bag, a pet, a child, a scale stepped on by mistake) and is never brought in. */
@@ -41,16 +42,16 @@ export const weighInInRange = (kg: number): boolean => Number.isFinite(kg) && hu
 
 // ── What the phone sends ─────────────────────────────────────────────────────────────────────────
 
-/** One weighing from another app. `id`: made by the phone from the person and Health Connect's own id, so the same
- *  weighing sent again, from this phone or another, is one entry. `app`: the Android package that saved it; `appName`:
- *  its name as the phone showed it, said as "From Renpho" under the weigh-in. */
+/** One weighing from another app. `id`: made by the phone from the person and Health Connect's (or Apple Health's) own id,
+ *  so the same weighing sent again, from this phone or another, is one entry. `app`: the Android package or the iPhone
+ *  app's bundle id that saved it (41f-ii, `appIdSchema`); `appName`: its name as the phone showed it, said as "From
+ *  Renpho" under the weigh-in. */
 export const weighInFromAppSchema = z
   .object({
     id: z.uuid().toLowerCase(),
     measuredAt: z.iso.datetime(),
     weightKg: z.number().positive().lt(1000),
-    // An Android package name, as Android writes them.
-    app: z.string().min(3).max(255).regex(/^[A-Za-z0-9_.]+$/),
+    app: appIdSchema,
     // No NUL: the database's text refuses it.
     appName: z.string().trim().min(1).max(60).regex(/^[^\u0000]*$/),
   })
@@ -83,7 +84,7 @@ export type WeighInsFromAppResponse = z.infer<typeof weighInsFromAppResponseSche
 // ── What the phone reads from its Android code, never trusted before this ───────────────────────────
 
 /** Each weighing Health Connect holds in the time asked, as `[its id, when (epoch ms), kilograms, the app's package, the
- *  app's name or null]`. */
+ *  app's name or null]`. An iPhone's are read through `phoneAppleWeighInsSchema` and handed on in this shape. */
 export const phoneWeighInsSchema = z
   .array(z.tuple([z.string().min(1).max(200), z.number(), z.number(), z.string().max(255), z.string().max(200).nullable()]))
   .max(WEIGH_INS_READ_MOST);

@@ -2,10 +2,10 @@
 // weighings read whenever the app comes back and when Progress opens; and Body's one line about it, at the foot of Body
 // Measurements: Set up where the person has not set up Google Health Connect (the one Set up box shared with the Steps
 // box, Runs from a watch and Settings), Allow where weight is not allowed (its own place, Kd's ruling of 2026-12-04), and
-// nothing once weight comes in: each weigh-in then says the app it came from.
+// nothing once weight comes in: each weigh-in then says the app it came from. On an iPhone, through Apple Health (41f-ii),
+// said by its own name; Apple never says whether KWAZO may read Weight, so its Set up or Allow says where to check.
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { AppState, StyleSheet, View } from "react-native";
-import { HEALTH_CONNECT as HC } from "@app/shared";
+import { AppState, Platform, StyleSheet, View } from "react-native";
 import { Button } from "../look/Button";
 import { Sheet } from "../look/Sheet";
 import { Txt } from "../look/Txt";
@@ -13,6 +13,7 @@ import { othersWatchedHere, weightFile } from "../screens/food/fileStore";
 import type { TextStore } from "../screens/food/outbox";
 import { useSession } from "../session/SessionProvider";
 import { SetUpStep, useHealthLink } from "./HealthConnectSetUp";
+import { healthStoreName } from "./healthName";
 import { healthNative } from "./healthNative";
 import { BODY_LOOK_AGAIN_MS, createWeighIns, weighInsSender, type WeighIns, type WeightView } from "./weightSync";
 
@@ -73,6 +74,7 @@ export function ScaleLine() {
   const [refused, setRefused] = useState(false);
   /** Set up or allowed here: said in this same place, once weight comes in. */
   const [done, setDone] = useState(false);
+  const HC = healthStoreName();
 
   useEffect(() => {
     void weighIns?.read(false, BODY_LOOK_AGAIN_MS);
@@ -93,7 +95,18 @@ export function ScaleLine() {
 
   let line: ReactNode = null;
   if (view.phase === "on" && done) {
-    line = <Txt kind="small" colour="goodText" style={styles.grow}>Weigh-ins from your smart scale now come in each time you open KWAZO.</Txt>;
+    line = (
+      <>
+        <Txt kind="small" colour="goodText" style={styles.grow}>Weigh-ins from your smart scale now come in each time you open KWAZO.</Txt>
+        {Platform.OS === "ios" ? (
+          // Apple never says whether Weight was switched on in its box: where to check, in the same place (as runs, 41f-i).
+          <>
+            <Txt kind="small" colour="textSoft" style={styles.whole}>{`None coming in? Check that KWAZO is allowed to read Weight in ${HC}.`}</Txt>
+            <Button kind="link" label={`Open ${HC}`} onPress={() => { healthNative?.openSettings(); }} />
+          </>
+        ) : null}
+      </>
+    );
   } else if (view.phase === "update") {
     line = (
       <>

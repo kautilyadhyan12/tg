@@ -1,9 +1,11 @@
 // Steps through Health Connect (ROADMAP Stage 5 item 40b), on the phone: the signed-in person's steps read whenever the
 // app comes back and each time the Running page is shown; the Steps box under the plan there (today's steps, and the last seven
-// days with today lit, as Kd's drawing of 2026-12-03); and its sheet, with each day's number and Disconnect.
+// days with today lit, as Kd's drawing of 2026-12-03); and its sheet, with each day's number and Disconnect. On an iPhone,
+// through Apple Health (41f-ii), said by its own name; Apple never says whether KWAZO may read Steps, so a box with no steps
+// at all says where to check.
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AppState, Image, Platform, Pressable, StyleSheet, View } from "react-native";
-import { HEALTH_CONNECT as HC, STEP_DAYS_SHOWN } from "@app/shared";
+import { STEP_DAYS_SHOWN } from "@app/shared";
 import { Button } from "../look/Button";
 import { Card } from "../look/Card";
 import { artEdgeFade, barGradient, colours, sizes, weekBarGlow } from "../look/colours";
@@ -18,6 +20,7 @@ import type { TextStore } from "../screens/food/outbox";
 import { phoneTimeZone } from "../session/phoneTimeZone";
 import { useSession } from "../session/SessionProvider";
 import { DisconnectStep, SetUpStep, useHealthLink } from "./HealthConnectSetUp";
+import { healthStoreName } from "./healthName";
 import { healthNative } from "./healthNative";
 import { createSteps, lastDays, stepsSender, type Steps, type StepsView } from "./stepsSync";
 
@@ -94,6 +97,8 @@ export function StepsBox({ focused }: { focused: boolean }) {
   /** Android said no to Allow's box: pressed again, it may show nothing, so Health Connect's own page is offered too. */
   const [refused, setRefused] = useState(false);
   const [busy, setBusy] = useState(false);
+  const HC = healthStoreName();
+  const iPhone = Platform.OS === "ios";
 
   useEffect(() => {
     if (focused) void steps?.read(false);
@@ -153,7 +158,13 @@ export function StepsBox({ focused }: { focused: boolean }) {
               <Txt kind="h1">{count(today)}</Txt>
               <Txt kind="small">{today === 1 ? "step today" : "steps today"}</Txt>
             </View>
-            {view.days.length === 0 ? (
+            {view.days.length === 0 && iPhone ? (
+              // An iPhone has counted its steps all along: none at all is Steps left off in Apple's box.
+              <>
+                <Txt kind="small" style={styles.narrow}>{`No steps found. Check that KWAZO is allowed to read Steps in ${HC}.`}</Txt>
+                <Button kind="link" label={`Open ${HC}`} style={styles.start} onPress={openSettings} />
+              </>
+            ) : view.days.length === 0 ? (
               <Txt kind="small" style={styles.narrow}>
                 Your steps are counted from now. Keep your phone with you.
               </Txt>
@@ -201,7 +212,7 @@ export function StepsBox({ focused }: { focused: boolean }) {
             </>
           ) : view.phase === "none" ? (
             <Txt kind="small" style={styles.narrow}>
-              {Platform.OS === "ios" ? "Coming soon." : "Step counting needs Android 14 or later."}
+              {iPhone ? "Steps can't be counted on this device." : "Step counting needs Android 14 or later."}
             </Txt>
           ) : view.phase === "update" ? (
             <>
@@ -261,12 +272,15 @@ function Art() {
 
 type SheetStart = "main" | "setup" | "disconnect";
 
-/** The sheet: each of the last seven days, newest first; Health Connect's settings; Disconnect, which asks first. Opened
+/** The sheet: each of the last seven days, newest first; Health Connect's settings (Apple Health on an iPhone); Disconnect,
+ *  which asks first. Opened
  *  from Set up, it is the Set up step shared with Runs from a watch and Settings, and closes once set up: the box below
  *  shows the steps. */
 export function StepsSheet({ open, startAt = "main", onClose }: { open: boolean; startAt?: SheetStart; onClose: () => void }) {
   const { steps, view } = useSteps();
   const [step, setStep] = useState<SheetStart>("main");
+  const HC = healthStoreName();
+  const iPhone = Platform.OS === "ios";
 
   useEffect(() => {
     if (open) setStep(startAt);
@@ -312,7 +326,7 @@ export function StepsSheet({ open, startAt = "main", onClose }: { open: boolean;
             </View>
           )}
           <Txt kind="small">{`Using a watch? Turn on sharing with ${HC} in your watch's app to include its steps.`}</Txt>
-          <Button kind="link" label={`${HC} settings`} say={`Open ${HC} settings`} style={styles.centred} onPress={() => { healthNative?.openSettings(); }} />
+          <Button kind="link" label={iPhone ? `Open ${HC}` : `${HC} settings`} say={iPhone ? `Open ${HC}` : `Open ${HC} settings`} style={styles.centred} onPress={() => { healthNative?.openSettings(); }} />
           <Button kind="dangerLink" label="Disconnect" say={`Disconnect ${HC}`} style={styles.centred} onPress={() => { setStep("disconnect"); }} />
         </View>
       )}

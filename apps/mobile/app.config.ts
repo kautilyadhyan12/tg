@@ -111,9 +111,9 @@ export const IPHONE_ASKS = {
   NSLocationAlwaysAndWhenInUseUsageDescription: "KWAZO uses your location to keep measuring your run while your screen is locked.",
   NSMotionUsageDescription: "KWAZO uses your phone's motion to count your steps on an indoor run and to tell when you stop.",
   NSBluetoothAlwaysUsageDescription: "KWAZO connects to your heart rate strap to show your heart rate during a run.",
-  // Apple Health (41f-i): read only. Apple shows the first above its box's switches; the second is never shown, since
-  // KWAZO asks to save nothing, and is written because Apple's upload check asks it of every app that uses Apple Health.
-  NSHealthShareUsageDescription: "KWAZO reads the runs and workouts your watch saves in Apple Health to add them to your account.",
+  // Apple Health (41f-i, 41f-ii): read only. Apple shows the first above its box's switches; the second is never shown,
+  // since KWAZO asks to save nothing, and is written because Apple's upload check asks it of every app that uses Apple Health.
+  NSHealthShareUsageDescription: "KWAZO reads your runs, workouts, daily steps and weigh-ins from Apple Health to add them to your account.",
   NSHealthUpdateUsageDescription: "KWAZO never saves anything to Apple Health.",
 } as const;
 

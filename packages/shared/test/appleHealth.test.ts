@@ -21,12 +21,16 @@ import {
   applePauses,
   appleRunOf,
   appleSessionOf,
+  appleWeighInsOf,
   isAppGymWorkout,
   isAppRun,
   phoneAppRunSchema,
   phoneAppSessionSchema,
+  phoneAppleWeighInsSchema,
   phoneAppleWholeSchema,
   phoneAppleWorkoutsSchema,
+  phoneWeighInsSchema,
+  weighInFromAppSchema,
   saveAppRunRequestSchema,
   saveAppWorkoutRequestSchema,
   type AppleKindName,
@@ -241,6 +245,12 @@ describe("the app a workout came from", () => {
     expect(appIdSchema.safeParse(got.app).success).toBe(true);
   });
 
+  // 41f-ii: a weight typed in Apple's Health app is saved by the Health app itself, "com.apple.Health", named "Health".
+  it("Apple's Health app is sent as Apple's own, named Apple Health, whatever device it ran on", () => {
+    expect(appleAppOf("com.apple.Health", "Health", "iPhone17,1")).toEqual({ app: APPLE_OWN_APP, appName: "Apple Health" });
+    expect(appleAppOf("com.apple.Health", "Health", null)).toEqual({ app: APPLE_OWN_APP, appName: "Apple Health" });
+  });
+
   it("an app with no name is said as Apple Health", () => {
     expect(appleAppOf("com.strava.stravaride", "  \u0000 ", null)).toEqual({ app: "com.strava.stravaride", appName: "Apple Health" });
   });
@@ -362,5 +372,45 @@ describe("what the iPhone's code hands over is read, never trusted", () => {
   });
   it("refuses a whole workout whose events are no list", () => {
     expect(phoneAppleWholeSchema.safeParse({ ...one, points: [], events: "pause", heart: [], distance: [], kcal: [], distanceM: null, kcalTotal: null }).success).toBe(false);
+  });
+});
+
+// 41f-ii: the weighings an iPhone hands over, read through their schema and handed on as Android's are.
+describe("weighings from Apple Health", () => {
+  const at = Date.UTC(2026, 11, 13, 7, 5);
+  it("each is handed on in Android's shape, from the app named as a workout's is; Apple's own never by its device's id or name", () => {
+    const read = phoneAppleWeighInsSchema.parse([
+      ["5E1C0A2B-0D9E-4F7A-8B6C-1D2E3F4A5B6C", at, 80.01, "com.withings.wiScaleNG", "Health Mate", null],
+      ["6A7B8C9D-0E1F-4A2B-9C3D-4E5F6A7B8C9D", at + 1, 80.4, "com.apple.Health", "Health", "iPhone17,1"],
+      ["7B8C9D0E-1F2A-4B3C-8D4E-5F6A7B8C9D0E", at + 2, 80.2, "com.apple.health.81AE7B4D-1C5F-4D8E-9A2B-3F6C7D8E9A0B", "Kd's iPhone", "iPhone17,1"],
+    ]);
+    const handed = appleWeighInsOf(read);
+    expect(handed).toEqual([
+      ["5E1C0A2B-0D9E-4F7A-8B6C-1D2E3F4A5B6C", at, 80.01, "com.withings.wiScaleNG", "Health Mate"],
+      ["6A7B8C9D-0E1F-4A2B-9C3D-4E5F6A7B8C9D", at + 1, 80.4, APPLE_OWN_APP, "Apple Health"],
+      ["7B8C9D0E-1F2A-4B3C-8D4E-5F6A7B8C9D0E", at + 2, 80.2, APPLE_OWN_APP, "iPhone"],
+    ]);
+    expect(phoneWeighInsSchema.safeParse(handed).success).toBe(true);
+    expect(JSON.stringify(handed)).not.toMatch(/81AE7B4D|Kd/);
+  });
+
+  it.each<[string, unknown]>([
+    ["a row with five things (Android's)", [["5E1C0A2B", at, 80, "com.withings.wiScaleNG", "Health Mate"]]],
+    ["a weight that is not a number", [["5E1C0A2B", at, "80", "com.withings.wiScaleNG", "Health Mate", null]]],
+    ["a time that is not one", [["5E1C0A2B", "yesterday", 80, "com.withings.wiScaleNG", "Health Mate", null]]],
+    ["no id", [["", at, 80, "com.withings.wiScaleNG", "Health Mate", null]]],
+    ["more than a read holds", Array.from({ length: 2001 }, (_, i) => [`id-${String(i)}`, at, 80, "com.withings.wiScaleNG", "Health Mate", null])],
+  ])("%s is not read", (_name, raw) => {
+    expect(phoneAppleWeighInsSchema.safeParse(raw).success).toBe(false);
+  });
+
+  it("the server takes an iPhone app's id for a weighing, a hyphen or no dot as the App Store lists them, and still refuses what is no id", () => {
+    const one = { id: "5e1c0a2b-0d9e-4f7a-8b6c-1d2e3f4a5b6c", measuredAt: new Date(at).toISOString(), weightKg: 80.01, appName: "Health Mate" };
+    for (const app of ["com.withings.wiScaleNG", "com.sports-tracker.suunto.iphone", "RunKeeperPro", "com.apple.health", "com.qingniu.renpho"]) {
+      expect(weighInFromAppSchema.safeParse({ ...one, app }).success, app).toBe(true);
+    }
+    for (const app of ["com.renpho; DROP TABLE", "com..renpho", "ab", ""]) {
+      expect(weighInFromAppSchema.safeParse({ ...one, app }).success, app).toBe(false);
+    }
   });
 });

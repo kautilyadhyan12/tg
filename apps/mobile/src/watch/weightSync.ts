@@ -32,7 +32,7 @@ import type { HealthNative } from "./healthNative";
 
 export { READ_WEIGHT };
 
-/** How the phone stands with weight for this person: it cannot ("none": no Health Connect, or an iPhone); Health Connect
+/** How the phone stands with weight for this person: it cannot ("none": no Health Connect or Apple Health); Health Connect
  *  is to be installed or updated ("update"); not set up ("off"); set up, and this person has not allowed weight
  *  themselves ("ask": never asked, or Android allows the app only through somebody else's yes on this phone); set up, and
  *  Android does not let KWAZO read it ("blocked": the switch left off in Android's box, or turned off since); set up and
@@ -142,8 +142,6 @@ export function createWeighIns(opts: {
 
   const phaseNow = async (): Promise<WeightPhase> => {
     if (native === null) return "none";
-    // An iPhone reads no weight until 41f-ii.
-    if (native.weightStatus?.() === "none") return "none";
     const status = native.status();
     if (status === "none") return "none";
     if (status !== "available") return "update";

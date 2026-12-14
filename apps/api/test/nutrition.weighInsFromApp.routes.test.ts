@@ -321,6 +321,27 @@ d("weight from a smart scale (real Postgres)", { timeout: 60_000 }, () => {
       ]);
       expect(Object.keys(items[1] ?? {})).not.toContain("fromApp");
     });
+
+    // 41f-ii: an iPhone sends the app's own bundle id, which may hold a hyphen as some the App Store lists do
+    // (appRuns.test's list of 2026-12-13), and a weighing typed in Apple's Health app as Apple's own, named Apple Health.
+    it("an iPhone's weighings are kept with their apps' names, Apple Health's own included", async () => {
+      const ravi = await makeUser();
+      expect(
+        await send(ravi.cookies, [
+          weighing(81.2, 3 * HOUR, { app: "com.withings.wiScaleNG", appName: "Health Mate" }),
+          weighing(80.9, 2 * HOUR, { app: "com.sports-tracker.suunto.iphone", appName: "Suunto" }),
+          weighing(80.6, HOUR, { app: "com.apple.health", appName: "Apple Health" }),
+        ]),
+      ).toEqual(["added", "added", "added"]);
+      const res = await inject({ method: "GET", url: "/v1/nutrition/body-measurements?limit=10", cookies: ravi.cookies });
+      const items = (JSON.parse(res.body) as { items: Record<string, unknown>[] }).items;
+      expect(items.map((m) => [m["weightKg"], m["fromApp"]])).toEqual([
+        [80.6, "Apple Health"],
+        [80.9, "Suunto"],
+        [81.2, "Health Mate"],
+      ]);
+      expect(await rowsOf(ravi.id)).toHaveLength(3);
+    });
   });
 
   describe("what is refused", () => {

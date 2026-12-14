@@ -3,6 +3,7 @@ import { AppState, Platform, type AppStateStatus } from "react-native";
 import { stepDaysRequestSchema, type StepDaysRequest } from "@app/shared";
 import { App } from "../../src/App";
 import { phoneRunFiles } from "../../src/screens/running/recorder";
+import { appleHealthNative, type AppleKind } from "../../src/watch/appleHealthNative";
 import { stepDayWords } from "../../src/watch/StepsBox";
 import { phoneDay } from "../../src/watch/stepsSync";
 import { RAVI, fakeServer, kept, memoryStore, profile, tokens, type Reply, type Route } from "../kit";
@@ -33,6 +34,7 @@ interface Health {
   allows: string[];
   allAsks: number;
   pending: boolean;
+  apple: unknown;
   reset: () => void;
 }
 const health = jest.requireMock<{ health: Health }>("../../src/watch/healthNative").health;
@@ -381,5 +383,65 @@ describe("I set up steps, and see today's steps and my week on the Running page"
     expect(await screen.findByText(`To count your steps, update ${HC}.`)).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Update" }));
     expect(health.opened).toContain("store");
+  });
+});
+
+// 41f-ii: on an iPhone the steps come from Apple Health, said by its name, never Android's. Apple never says whether KWAZO
+// may read Steps, and an iPhone has counted its steps all along: a box with no steps at all says where to check.
+describe("I set up steps on my iPhone, and see today's steps from Apple Health on the Running page", () => {
+  /** An iPhone's Apple Health holding `days`, read by the app's own `appleHealthNative`. */
+  function iPhone(days: [string, number][]) {
+    const apple = { asked: new Set<AppleKind>(), askedFor: [] as string[], opened: 0 };
+    health.apple = appleHealthNative({
+      status: () => "available",
+      ownApp: () => "com.kwazo.feature2",
+      asked: (what) => Promise.resolve(apple.asked.has(what)),
+      ask: (what) => {
+        apple.askedFor.push(what);
+        for (const kind of what === "all" ? (["workouts", "steps", "weight"] as const) : [what]) apple.asked.add(kind);
+        return Promise.resolve(true);
+      },
+      workouts: () => Promise.resolve([]),
+      workout: () => Promise.resolve(null),
+      stepDays: () => Promise.resolve(days),
+      weighIns: () => Promise.resolve([]),
+      openHealth: () => {
+        apple.opened += 1;
+        return true;
+      },
+    });
+    return apple;
+  }
+  beforeEach(() => {
+    Object.defineProperty(Platform, "OS", { value: "ios", configurable: true });
+  });
+
+  it("Set up opens Apple's one box; today's steps show and the days are sent; Apple Health is named, never Health Connect", async () => {
+    const apple = iPhone(WEEK);
+    const s = stepsServer();
+    await openRunning(s);
+    expect(screen.getByText("Track your daily steps from your phone and watch.")).toBeTruthy();
+    const setUp = await openSetUp();
+    expect(setUp.getByText("Add your runs, workouts, daily steps and weight to KWAZO from Apple Health, starting with the last 30 days. Using a watch or a smart scale? First turn on sharing in its app.")).toBeTruthy();
+    await fireEvent.press(setUp.getByRole("button", { name: "Set up" }));
+    expect(await screen.findByRole("button", { name: "Steps. 6,240 steps today." })).toBeTruthy();
+    expect(apple.askedFor).toEqual(["all"]);
+    await waitFor(() => {
+      expect(s.sent).toHaveLength(1);
+    });
+    expect(s.sent[0]?.days.find((d) => d.day === TODAY)?.steps).toBe(6240);
+    expect(screen.queryAllByText(/Health Connect/)).toEqual([]);
+  });
+
+  it("set up, and Apple Health hands over no steps at all: the box says where to check, and Open Apple Health opens it", async () => {
+    const apple = iPhone([]);
+    const s = stepsServer();
+    await openRunning(s);
+    await fireEvent.press((await openSetUp()).getByRole("button", { name: "Set up" }));
+    expect(await screen.findByText("No steps found. Check that KWAZO is allowed to read Steps in Apple Health.")).toBeTruthy();
+    expect(screen.queryByText("Your steps are counted from now. Keep your phone with you.")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Open Apple Health" }));
+    expect(apple.opened).toBe(1);
+    expect(s.sent).toEqual([]);
   });
 });

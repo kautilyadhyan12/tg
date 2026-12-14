@@ -1,4 +1,4 @@
-// Apple Health on an iPhone (ROADMAP Stage 5 41f-i), held to the app's own code from this side. The Swift is compiled and
+// Apple Health on an iPhone (ROADMAP Stage 5 41f-i and 41f-ii), held to the app's own code from this side. The Swift is compiled and
 // checked on GitHub's Mac (modules/apple-health/check/ios, and the app's build); here, what links it to the app: the same
 // kinds and events by the same numbers as the rules, every function the app calls, the very fields the app reads, only
 // the kinds of information the app says it reads, Apple's permission written into the app, and the check run before the
@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { APPLE_EVENTS, APPLE_KINDS, APPLE_MOST, phoneAppleWholeSchema, phoneAppleWorkoutSchema } from "@app/shared";
+import { APPLE_EVENTS, APPLE_KINDS, APPLE_MOST, STEP_DAYS_READ, WEIGH_INS_READ_MOST, phoneAppleWeighInsSchema, phoneAppleWholeSchema, phoneAppleWorkoutSchema } from "@app/shared";
 import { IPHONE_ASKS, configFor, copyFor, storeConfig } from "../app.config";
 import { runName } from "../src/screens/running/runWords";
 
@@ -54,7 +54,17 @@ describe("the iPhone's own code and the app", () => {
     const swift = [...module.matchAll(/^\s+(?:Async)?Function\("(\w+)"\)/gm)].map((m) => m[1]).sort();
     const called = [...(wrapper.split("export interface AppleNative {")[1]?.split("\n}")[0] ?? "").matchAll(/^\s+(\w+)\(/gm)].map((m) => m[1]).sort();
     expect(swift).toEqual(called);
-    expect(swift).toEqual(["ask", "asked", "openHealth", "ownApp", "status", "workout", "workouts"]);
+    expect(swift).toEqual(["ask", "asked", "openHealth", "ownApp", "status", "stepDays", "weighIns", "workout", "workouts"]);
+  });
+
+  it("hands over a weighing as the app reads it: six things, in the schema's order", () => {
+    const row = rules.split("static func weighing")[1]?.split("\n  }")[0] ?? "";
+    expect(row).toContain("return [sample.uuid.uuidString, epochMs(sample.startDate), kilograms(sample.quantity), source.source.bundleIdentifier, source.source.name, orNull(source.productType)]");
+    const one = ["5E1C0A2B-0D9E-4F7A-8B6C-1D2E3F4A5B6C", 1_797_000_000_000, 80.01, "com.withings.wiScaleNG", "Health Mate", null];
+    expect([phoneAppleWeighInsSchema.safeParse([one]).success, phoneAppleWeighInsSchema.safeParse([one.slice(0, 5)]).success]).toEqual([true, false]);
+    // Kilograms, whatever the scale's app saved: the Mac checks pounds and stones (check/ios/main.swift).
+    expect(rules).toContain("weight.doubleValue(for: .gramUnit(with: .kilo))");
+    expect(check).toContain("176.4 lb is 80.01 kg");
   });
 
   it("hands over the very fields the app reads, a workout's and a whole one's", () => {
@@ -65,15 +75,19 @@ describe("the iPhone's own code and the app", () => {
     expect([...fields, ...whole].sort()).toEqual(Object.keys(phoneAppleWholeSchema.shape).sort());
   });
 
-  it("asks Apple to read workouts, their routes, heart rate, distance on foot and active calories, and nothing else; it writes nothing", () => {
-    const all = rules.split("static let all: Set<HKObjectType> = [")[1]?.split("]")[0] ?? "";
-    expect(all.split(",").map((s) => s.trim()).filter((s) => s !== "")).toEqual([
+  it("asks Apple to read workouts, their routes, heart rate, distance on foot, active calories, steps and weight, and nothing else; it writes nothing", () => {
+    const set = (name: string) => (rules.split(`static let ${name}: Set<HKObjectType> = [`)[1]?.split("]")[0] ?? "").split(",").map((s) => s.trim()).filter((s) => s !== "");
+    expect(set("workouts")).toEqual([
       "HKObjectType.workoutType()",
       "HKSeriesType.workoutRoute()",
       "HKQuantityType(.heartRate)",
       "HKQuantityType(.distanceWalkingRunning)",
       "HKQuantityType(.activeEnergyBurned)",
     ]);
+    // 41f-ii: each day's steps and the weighings, each asked about on its own at its own Allow.
+    expect([set("steps"), set("weight")]).toEqual([["HKQuantityType(.stepCount)"], ["HKQuantityType(.bodyMass)"]]);
+    expect(rules).toContain("static let all = workouts.union(steps).union(weight)");
+    expect([...module.matchAll(/read: (\w+)\)/g)].map((m) => m[1])).toEqual(["kinds", "kinds"]);
     expect(module + rules).not.toMatch(/\.save\(|HKWorkoutBuilder|toShare: AppleHealthReads|sleepAnalysis|heartRateVariability/);
     expect([...module.matchAll(/toShare: (\[\]|\w+)/g)].map((m) => m[1])).toEqual(["[]", "[]"]);
   });
@@ -81,6 +95,7 @@ describe("the iPhone's own code and the app", () => {
   it("reads no more than the app takes", () => {
     const most = (name: string) => Number(new RegExp(`static let ${name} = ([\\d_]+)`).exec(rules)?.[1]?.replaceAll("_", ""));
     expect([most("mostWorkouts"), most("mostPlaces"), most("mostReadings"), most("mostSpans")]).toEqual([APPLE_MOST.workouts, APPLE_MOST.places, APPLE_MOST.readings, APPLE_MOST.spans]);
+    expect([most("mostStepDays"), most("mostWeighings")]).toEqual([STEP_DAYS_READ + 1, WEIGH_INS_READ_MOST]);
   });
 
   it("never logs or prints what it reads", () => {
