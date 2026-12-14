@@ -101,6 +101,23 @@ describe("the worst thing first: the iPhone's camera keeps and sends nothing of 
     expect(screen).toContain("covered = UIApplication.shared.applicationState != .active");
   });
 
+  it("Google's pose library sends Google no usage report: its usage client taken out, its start answered \"unavailable\"", () => {
+    // The library's own fallback, read in its machine code on GitHub's Mac (2026-12-14): a client that cannot start leaves
+    // the library its logger that does nothing. The camera trial shows the model still reading, and no connection opened.
+    const stand = file("NoUsageReports.cpp");
+    expect(filesUnder(MODULE).filter((p) => /\.(cpp|mm|m|c|h)$/.test(p)).map(name)).toEqual(["NoUsageReports.cpp"]);
+    expect(stand).toContain(
+      '__asm__("__ZN9mediapipe5tasks4core7logging15google_internal21ClearcutLoggingClient6CreateENS3_28ClearcutLoggingClientOptionsE");',
+    );
+    expect(stand).toContain("constexpr std::uintptr_t kUnavailable = (std::uintptr_t{14} << 2) + 1;");
+    expect(stand).toContain("NoClient KwazoNoUsageClient(void* /* options */) { return NoClient{kUnavailable, nullptr}; }");
+    // Nothing else in it: no include but the integer types, no call out.
+    expect(stand.match(/^#include .*$/gm)).toEqual(["#include <cstdint>"]);
+    expect(bare(stand)).not.toMatch(/http|socket|fopen|write|NSURL|dlopen|dlsym/i);
+    const plugin = text(join(mobile, "plugins", "mediapipeFetcher.js"));
+    expect(plugin).toContain('const REPORTER = ["clearcut_logging_client.o"];');
+  });
+
   it("the module asks for no permission of its own: the camera's question is the app's, asked before the camera screen", () => {
     expect(code).not.toMatch(/requestAccess|authorizationStatus|requestAuthorization|Info\.plist|NSCameraUsageDescription/);
     expect(IPHONE_ASKS.NSCameraUsageDescription).toMatch(/count your reps and check your form/);
@@ -120,10 +137,10 @@ describe("the worst thing first: the iPhone's camera keeps and sends nothing of 
     expect(view).toContain(`${TRIAL_GATE}\n    if let clip = ClipSource.inDocuments() { return clip }\n    #endif\n    return CameraSource()`);
     // The podspec takes the trial's files only in a build made with KWAZO_POSE_TRIAL=1 (scripts/iphone-build.sh, alone).
     const gated = /trial = ENV\['KWAZO_POSE_TRIAL'\] == '1'[\s\S]*if trial\n([\s\S]*?)\n {2}end\nend/.exec(podspec);
-    expect(gated?.[1]).toContain("s.source_files = ['*.swift', 'Trial/*.swift']");
+    expect(gated?.[1]).toContain("s.source_files = ['*.swift', '*.cpp', 'Trial/*.swift']");
     expect(gated?.[1]).toContain("SWIFT_ACTIVE_COMPILATION_CONDITIONS");
     expect(podspec.replace(gated?.[1] ?? "", "")).not.toContain("'Trial/");
-    expect(podspec).toContain("s.source_files   = '*.swift'");
+    expect(podspec).toContain("s.source_files   = ['*.swift', '*.cpp']");
   });
 });
 

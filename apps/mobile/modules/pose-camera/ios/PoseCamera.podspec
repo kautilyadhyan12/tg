@@ -51,11 +51,12 @@ Pod::Spec.new do |s|
   s.dependency 'MediaPipeTasksVision', '1.0.0'
   s.frameworks     = 'AVFoundation', 'CoreMedia', 'CoreMotion', 'CoreVideo', 'VideoToolbox'
   s.resources      = ['model/pose_landmarker_full.task']
-  s.source_files   = '*.swift'
+  # The Swift, and the answer to Google's usage client (NoUsageReports.cpp, with plugins/mediapipeFetcher.js).
+  s.source_files   = ['*.swift', '*.cpp']
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
 
   if trial
-    s.source_files = ['*.swift', 'Trial/*.swift']
+    s.source_files = ['*.swift', '*.cpp', 'Trial/*.swift']
     s.pod_target_xcconfig = {
       'DEFINES_MODULE' => 'YES',
       'SWIFT_ACTIVE_COMPILATION_CONDITIONS' => '$(inherited) KWAZO_POSE_TRIAL',
