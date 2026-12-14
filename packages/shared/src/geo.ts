@@ -186,13 +186,26 @@ export const runRecordSchema = z.object({
 });
 export type RunRecord = z.infer<typeof runRecordSchema>;
 
-/** GET /v1/geo/runs/records: each record, null while not set. */
+/** Each record's value alone (seconds, or metres for the longest run), null while not set. */
+export const runRecordValuesSchema = z.object({
+  k1: z.number().int().positive().nullable(),
+  mile: z.number().int().positive().nullable(),
+  k5: z.number().int().positive().nullable(),
+  k10: z.number().int().positive().nullable(),
+  longest: z.number().int().positive().nullable(),
+});
+export type RunRecordValues = z.infer<typeof runRecordValuesSchema>;
+
+/** GET /v1/geo/runs/records: each record, null while not set. On a plan that shows only its last days (21e-iv-a), the
+ *  records of those days, and `allTime` the values of every run's: a run just finished is called a new record against
+ *  everything before it, whatever the plan, as a workout's "New record" is (61b). A server from before sends none. */
 export const runRecordsSchema = z.object({
   k1: runRecordSchema.nullable(),
   mile: runRecordSchema.nullable(),
   k5: runRecordSchema.nullable(),
   k10: runRecordSchema.nullable(),
   longest: runRecordSchema.nullable(),
+  allTime: runRecordValuesSchema.optional(),
 });
 export type RunRecords = z.infer<typeof runRecordsSchema>;
 

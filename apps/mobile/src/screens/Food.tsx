@@ -114,6 +114,7 @@ import { newGoalId } from "./goals/words";
 import { FiguresLink, Nutrients, useDailyAmounts } from "./food/MoreFigures";
 import { ExampleMealPlan } from "./pro/proExamples";
 import { GROUND, ProTeaser, useProNow } from "./pro/ProTeaser";
+import { PastDaysNote, firstShownDay, usePastDays } from "./pro/PastDays";
 import { FoodWeek, useFoodWeek } from "./food/FoodWeek";
 import { localDayKey, weekBars, type TodayHere } from "./food/weekRules";
 import { FoodTop } from "./food/FoodTop";
@@ -193,6 +194,10 @@ export function FoodScreen() {
   const [discarding, setDiscarding] = useState(false);
   const photoKept = kept.sheet !== null && kept.sheet !== undefined;
   const today = sameDay(day, new Date());
+  // A day before the plan's last days (21e-iv-a: the free plan's 7): the server sends none of its meals, so the page says
+  // that in place of the day's macros and meals, never an empty day as if nothing had been eaten.
+  const pastDays = usePastDays();
+  const beyond = pastDays !== null && day.getTime() < firstShownDay(pastDays).getTime();
   // The day the page last knew as today. Left open past midnight, a page still on that day moves to the
   // new today when the app comes back or the tab is opened again (food hunt B3); another day stays.
   const knownToday = useRef(startOfDay(new Date()).getTime());
@@ -379,7 +384,8 @@ export function FoodScreen() {
         </Card>
       ))}
       <DayPlates day={day} bars={dayBars} onGo={goTo} onPick={() => { setPicking(true); }} />
-      <Macros
+      {beyond ? <PastDaysNote things="meals" /> : null}
+      {beyond ? null : <Macros
         title={today ? "Today’s Macros" : `Macros · ${dayWords(day, new Date())}`}
         today={today}
         dayGoal={pastGoal}
@@ -396,7 +402,7 @@ export function FoodScreen() {
         about={rows !== null && rows.some((r) => hasEstimate(r.items))}
         onSetup={setSetupAt}
         foot={rows === null || rows.length === 0 ? null : <NutrientsLine onPress={() => { setDayFigures(true); }} />}
-      />
+      />}
       <Sheet open={dayFigures && rows !== null} title={`Nutrients · ${dayWords(day, new Date())}`} onClose={() => { setDayFigures(false); }}>
         <Nutrients
           items={(rows ?? []).flatMap((r) => r.items ?? [])}
@@ -421,7 +427,7 @@ export function FoodScreen() {
         }}
       >
         <FoodTabs tab={tab} onTab={(t) => { setToNext(false); setTab(t); }} />
-        {tab === "meals" ? (
+        {tab === "meals" && !beyond ? (
           rows === null ? (
             read.kind === "failed" ? (
               <>

@@ -1523,7 +1523,7 @@ d("orgs routes (real Postgres)", () => {
       entitlements: { history_days: number };
     };
     expect(afterBody.source).toBe("free");
-    expect(afterBody.entitlements.history_days).toBe(90);
+    expect(afterBody.entitlements.history_days).toBe(7);
   });
 
   it("removing twice answers the same, and removing somebody who was never a member is a 404", { timeout: 60_000 }, async () => {
@@ -2048,7 +2048,7 @@ d("orgs routes (real Postgres)", () => {
       entitlements: { history_days: number };
     };
     expect(beforeBody.source).toBe("free");
-    expect(beforeBody.entitlements.history_days).toBe(90);
+    expect(beforeBody.entitlements.history_days).toBe(7);
 
     // APPLYING GRANTS NOTHING. This is the ruling's entire content on the
     // entitlements side, and it is asserted BETWEEN the two reads rather than
@@ -2062,7 +2062,7 @@ d("orgs routes (real Postgres)", () => {
       entitlements: { history_days: number };
     };
     expect(pendingBody.source).toBe("free");
-    expect(pendingBody.entitlements.history_days).toBe(90);
+    expect(pendingBody.entitlements.history_days).toBe(7);
 
     const confirmed = await post(
       `/v1/orgs/${org.org.id}/applications/${applicationId}/confirm`,

@@ -62,7 +62,9 @@ const freeEntitlements = {
   // one a day).
   meal_scan: { window: "month", limit: 3 },
   route_gen: { window: "month", limit: 2 },
-  history_days: 90, // read-gate, not deletion (Part 4 §0.2)
+  // The last 7 days of workouts, runs, the food diary and body measurements (Kd, rulings/2026-12-05-21e-plan.md: "Last
+  // 90 days should be 7 days"; ROADMAP Stage 5 21e-iv-a). A read-gate, never a deletion (Part 4 §0.2).
+  history_days: 7,
   programs: "starter",
   global_leaderboards: false, // v1 §9.1: free = view + gym boards
   share_watermark: true,

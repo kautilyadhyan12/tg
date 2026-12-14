@@ -210,21 +210,23 @@ async function withShape<T extends repo.RunRow>(deps: ReadDeps, userId: string, 
 }
 
 /** A page of the person's runs, newest first, from the cursor or from the end of the day `upTo`; with
- *  each month the page touches, whole, and every run they have counted. */
+ *  each month the page touches, whole, and every run they have counted. A plan's `floor` (21e-iv-a) leaves out the
+ *  runs begun before it, from the page, the months and the count alike: what is counted is what can be read. */
 export async function listRuns(
   deps: ReadDeps,
   userId: string,
   limit: number,
   cursor: { at: Date; id: string } | null,
-  upTo: string | null = null,
+  upTo: string | null,
+  floor: Date | null,
 ): Promise<{ items: RunSummary[]; next: repo.RunRow | null; months: RunMonthTotal[]; total: { runs: number; distanceM: number } }> {
   const timeZone = await zoneOf(deps, userId);
-  const rows = await repo.listRuns(deps.sql, userId, limit, cursor, timeZone, upTo);
+  const rows = await repo.listRuns(deps.sql, userId, limit, cursor, timeZone, upTo, floor);
   const page = rows.slice(0, limit);
   const shaped: repo.RunRow[] = [];
   for (const row of page) shaped.push(await withShape(deps, userId, row));
   const months = [...new Set(page.map((r) => r.day.slice(0, 7)))];
-  const [totals, total] = await Promise.all([repo.getRunMonths(deps.sql, userId, timeZone, months), repo.getRunCount(deps.sql, userId)]);
+  const [totals, total] = await Promise.all([repo.getRunMonths(deps.sql, userId, timeZone, months, floor), repo.getRunCount(deps.sql, userId, floor)]);
   return {
     items: shaped.map(asRunSummary),
     next: rows.length > limit ? (page.at(-1) ?? null) : null,
@@ -233,10 +235,11 @@ export async function listRuns(
   };
 }
 
-/** The calendar's month: each day the person ran, and the day of their first run. */
-export async function runCalendar(deps: ReadDeps, userId: string, month: string): Promise<RunDaysResponse> {
+/** The calendar's month: each day the person ran, and the day of their first run; both from the plan's `floor` on
+ *  (21e-iv-a), so the calendar goes back no further than the plan reads. */
+export async function runCalendar(deps: ReadDeps, userId: string, month: string, floor: Date | null): Promise<RunDaysResponse> {
   const timeZone = await zoneOf(deps, userId);
-  const [days, first] = await Promise.all([repo.getRunCalendar(deps.sql, userId, timeZone, month), repo.getFirstRunDay(deps.sql, userId, timeZone)]);
+  const [days, first] = await Promise.all([repo.getRunCalendar(deps.sql, userId, timeZone, month, floor), repo.getFirstRunDay(deps.sql, userId, timeZone, floor)]);
   return { month, days, first };
 }
 
@@ -298,18 +301,24 @@ export async function getRun(deps: ReadDeps, userId: string, id: string): Promis
   // Detail includes the polyline (owner-only — the route WHERE already bound it
   // to userId; it is never logged or returned to any other user).
   if (row === null) return null;
-  const [shaped, records, pro] = await Promise.all([withShape(deps, userId, row), repo.getRunRecords(deps.sql, userId, timeZone), proFeaturesOf(deps.sql, userId)]);
+  const [shaped, records, pro] = await Promise.all([withShape(deps, userId, row), repo.getRunRecords(deps.sql, userId, timeZone, null), proFeaturesOf(deps.sql, userId)]);
   return paceForPlan({ ...asRunDetail(shaped), records: heldBy(records, id) }, pro);
 }
 
-/** The person's running records (37c-ii): each null while not set. */
-export async function runRecords(deps: ReadDeps, userId: string): Promise<RunRecords> {
-  const rows = await repo.getRunRecords(deps.sql, userId, await zoneOf(deps, userId));
+/** The person's running records (37c-ii): each null while not set. On a plan with a `floor` (21e-iv-a), from the runs
+ *  it reads back alone, as the workouts' records are; a run's own page still says what it holds of all of them
+ *  (`getRun`), as a workout's "New record" does. */
+export async function runRecords(deps: ReadDeps, userId: string, floor: Date | null): Promise<RunRecords> {
+  const timeZone = await zoneOf(deps, userId);
+  const [rows, all] = await Promise.all([repo.getRunRecords(deps.sql, userId, timeZone, floor), floor === null ? null : repo.getRunRecords(deps.sql, userId, timeZone, null)]);
   const of = (kind: RunRecordKind): RunRecord | null => {
     const r = rows.find((x) => x.kind === kind);
     return r === undefined ? null : { runId: r.runId, name: r.name ?? "Run", startedAt: r.startedAt.toISOString(), day: r.day, value: r.value, before: r.before };
   };
-  return { k1: of("k1"), mile: of("mile"), k5: of("k5"), k10: of("k10"), longest: of("longest") };
+  const records = { k1: of("k1"), mile: of("mile"), k5: of("k5"), k10: of("k10"), longest: of("longest") };
+  if (all === null) return records;
+  const value = (kind: RunRecordKind): number | null => all.find((x) => x.kind === kind)?.value ?? null;
+  return { ...records, allTime: { k1: value("k1"), mile: value("mile"), k5: value("k5"), k10: value("k10"), longest: value("longest") } };
 }
 
 /** The person changes their own run's name, how it felt or its note (37c-i); its numbers never. Null
@@ -319,7 +328,7 @@ export async function changeRun(deps: ReadDeps, userId: string, id: string, inpu
   const timeZone = await zoneOf(deps, userId);
   const row = await repo.changeRun(deps.sql, userId, id, { name: input.name, effort: input.effort, note }, timeZone);
   if (row === null) return null;
-  const [records, pro] = await Promise.all([repo.getRunRecords(deps.sql, userId, timeZone), proFeaturesOf(deps.sql, userId)]);
+  const [records, pro] = await Promise.all([repo.getRunRecords(deps.sql, userId, timeZone, null), proFeaturesOf(deps.sql, userId)]);
   return paceForPlan({ ...asRunDetail(row), records: heldBy(records, id) }, pro);
 }
 

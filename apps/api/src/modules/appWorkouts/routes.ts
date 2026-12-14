@@ -11,6 +11,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Sql } from "postgres";
 import type { RedisLike } from "../../redis.js";
 import { createDualRateLimit, giveBackRateLimit } from "../auth/rateLimit.js";
+import { historyGate } from "../entitlements/history.js";
 import { parseOr400 } from "../orgs/posts/routes.js";
 import * as repo from "./repo.js";
 import { asAppWorkout, deleteAppWorkout, FutureWorkoutError, saveAppWorkout } from "./service.js";
@@ -110,7 +111,9 @@ export function registerAppWorkoutRoutes(app: FastifyInstance, deps: AppWorkoutR
   app.get("/v1/training/app-workouts", { onRequest: [app.authenticate, readLimit] }, async (req, reply) => {
     const query = parseOr400(appWorkoutsQuerySchema, req.query, req, reply);
     if (query === null) return reply;
-    const rows = await repo.listAppWorkouts(deps.sql, authedUserId(req), query.limit);
+    // The plan's read-gate (ROADMAP Stage 5 21e-iv-a), as the workouts' own history reads it.
+    const { floor } = await historyGate({ sql: deps.sql, redis: deps.redis }, authedUserId(req));
+    const rows = await repo.listAppWorkouts(deps.sql, authedUserId(req), query.limit, floor);
     const answer: AppWorkoutsList = { items: rows.map(asAppWorkout) };
     return reply.status(200).send(answer);
   });

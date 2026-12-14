@@ -44,6 +44,7 @@ import {
 } from "./calendarRules";
 import { ArtBox, BoxTitle, Flame, ReadOr } from "./parts";
 import { addDays, dayKeyOf, planWords } from "./progressRules";
+import { PastDaysNote, usePastDays } from "../pro/PastDays";
 
 // Progress's Calendar (ROADMAP Stage 5 35c-i): the web's month and its year of activity in one box,
 // a flame on each day trained, under the trainer and its footprints. Since 64a-v it is the person's workout history:
@@ -253,6 +254,7 @@ function DayBox({ day, onPhone, sent }: { day: string; onPhone: number; sent: nu
   /** What Delete did, said in the day's own box: "Evening flow was deleted." */
   const [said, setSaid] = useState<string | null>(null);
   const { workouts: watchWorkouts } = useWatchWorkouts();
+  const pastDays = usePastDays();
   const deletedLine =
     said === null ? null : (
       <Txt kind="small" colour="goodText" style={styles.centre}>
@@ -268,9 +270,14 @@ function DayBox({ day, onPhone, sent }: { day: string; onPhone: number; sent: nu
           return (
             <View style={styles.dayNone}>
               {deletedLine}
-              <Txt kind="small" style={styles.centre}>
-                {hidden && page.limitedToDays !== null ? planWords(page.limitedToDays) : "No workout this day"}
-              </Txt>
+              {/* A day before the plan's days (21e-iv-a): what it shows, that the rest is kept, and KWAZO Pro. */}
+              {hidden && pastDays !== null ? (
+                <PastDaysNote things="workouts" boxed={false} />
+              ) : (
+                <Txt kind="small" style={styles.centre}>
+                  {hidden && page.limitedToDays !== null ? planWords(page.limitedToDays) : "No workout this day"}
+                </Txt>
+              )}
             </View>
           );
         }

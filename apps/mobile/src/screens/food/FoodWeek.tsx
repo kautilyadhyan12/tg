@@ -30,6 +30,7 @@ import {
   type Bar,
   type TodayHere,
 } from "./weekRules";
+import { PastDaysNote, usePastDays } from "../pro/PastDays";
 
 // Your week in food (ROADMAP Stage 5 34f-ii; one Week tab since 32c-i, Kd's drawing of 2026-11-14): the last
 // 7 or 30 days of any of the four figures, and the facts in words. The 7 days are read once for the page:
@@ -95,6 +96,9 @@ const SET_UP_WORDS = "Set daily numbers";
 function WeekDetail({ week, ctx }: { week: FoodWeekResponse; ctx: Ctx }) {
   const [month, setMonth] = useState(false);
   const [figure, setFigure] = useState<FoodWeekFigure>("kcal");
+  // A plan that shows fewer than 30 days (21e-iv-a: the free plan's 7): 30 days says so, and is not read.
+  const pastDays = usePastDays();
+  const shortPlan = pastDays !== null && pastDays < 30;
   return (
     <View style={styles.detail}>
       <View style={styles.chips} accessibilityRole="radiogroup">
@@ -106,7 +110,15 @@ function WeekDetail({ week, ctx }: { week: FoodWeekResponse; ctx: Ctx }) {
           <Chip key={f.key} label={f.name} small on={figure === f.key} onPress={() => { setFigure(f.key); }} />
         ))}
       </View>
-      {month ? <MonthRead figure={figure} ctx={ctx} /> : <Detail week={week} figure={figure} ctx={ctx} month={false} />}
+      {month ? (
+        shortPlan ? (
+          <PastDaysNote things="meals" boxed={false} />
+        ) : (
+          <MonthRead figure={figure} ctx={ctx} />
+        )
+      ) : (
+        <Detail week={week} figure={figure} ctx={ctx} month={false} />
+      )}
     </View>
   );
 }

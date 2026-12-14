@@ -13,6 +13,7 @@ import { PictureTop } from "../../look/PictureTop";
 import { FadesAtTop } from "../../look/TopStrip";
 import { fonts, Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
+import { PastDaysNote, lastDaysWords, usePastDays } from "../pro/PastDays";
 import { KeptRunWhen, RefusedRuns } from "./RefusedRuns";
 import { RunCalendar, monthWords } from "./RunCalendar";
 import { RunPage, RUNS_PATH } from "./RunPage";
@@ -60,6 +61,8 @@ export function RunsPage({ open, units, onClose, onStart }: { open: boolean; uni
   const [picking, setPicking] = useState(false);
   const [opened, setOpened] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
+  // A plan that shows only its last days (21e-iv-a): the server sends those runs alone, and the page says so.
+  const pastDays = usePastDays();
   const [changed, setChanged] = useState(0);
   // Each first read is numbered: an answer to an older one (a day picked since) is dropped.
   const reading = useRef(0);
@@ -166,7 +169,13 @@ export function RunsPage({ open, units, onClose, onStart }: { open: boolean; uni
         title="Your runs"
         foot={
           <Txt kind="small" colour="textSoft">
-            {total === null ? " " : total.runs === 0 ? "No runs yet" : runsWords(total.runs, total.distanceM, units)}
+            {total === null
+              ? " "
+              : total.runs === 0
+                ? pastDays === null
+                  ? "No runs yet"
+                  : `No runs in ${lastDaysWords(pastDays)}`
+                : `${runsWords(total.runs, total.distanceM, units)}${pastDays === null ? "" : ` in ${lastDaysWords(pastDays)}`}`}
           </Txt>
         }
       />
@@ -245,7 +254,7 @@ export function RunsPage({ open, units, onClose, onStart }: { open: boolean; uni
       ) : listed.items.length === 0 ? (
         upTo === null ? (
           <View style={styles.empty}>
-            <Txt kind="body">No runs yet. Your runs show here once you save one.</Txt>
+            <Txt kind="body">{pastDays === null ? "No runs yet. Your runs show here once you save one." : `No runs in ${lastDaysWords(pastDays)}.`}</Txt>
             <Button label="Start a run" compact onPress={onStart} />
           </View>
         ) : (
@@ -283,6 +292,8 @@ export function RunsPage({ open, units, onClose, onStart }: { open: boolean; uni
       ) : listed.next !== null && (status === "ok" || status === "stale") ? (
         <Button label={more === "loading" ? "Loading…" : "More runs"} kind="link" style={styles.centred} onPress={() => void loadMore()} />
       ) : null}
+      {/* At the list's end: which days it holds, that the older runs are kept, and KWAZO Pro. */}
+      {(status === "ok" || status === "stale") && listed.next === null ? <PastDaysNote things="runs" /> : null}
       <RunCalendar
         open={picking}
         start={upTo}

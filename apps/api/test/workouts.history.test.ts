@@ -9,6 +9,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { seed } from "../src/db/seed.js";
 import { getStreakForUpdate, lockXpForUser } from "../src/modules/gamification/repo.js";
+import { givePro } from "./givePro.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -113,6 +114,8 @@ d("workouts history + progress + gamification (real Postgres)", () => {
   beforeAll(async () => {
     await seed(url ?? "");
     await sql`DELETE FROM workouts WHERE user_id IN
+      (SELECT id FROM users WHERE email LIKE 'p23-%@example.com')`;
+    await sql`DELETE FROM subscriptions WHERE owner_type = 'user' AND owner_id IN
       (SELECT id FROM users WHERE email LIKE 'p23-%@example.com')`;
     await sql`DELETE FROM users WHERE email LIKE 'p23-%@example.com'`;
     app = await buildApp(loadConfig(baseEnv));
@@ -287,8 +290,10 @@ d("workouts history + progress + gamification (real Postgres)", () => {
   });
 
   it("Exercise Categories' 7 days are today and the 6 days before: a part of an eighth day is not counted", { timeout: 60_000 }, async () => {
-    // Inside the last 7×24 hours, on the eighth calendar day back (UTC, the person's zone unset).
+    // Inside the last 7×24 hours, on the eighth calendar day back (UTC, the person's zone unset). On KWAZO Pro, so the
+    // 30 days are the period's own, not the free plan's 7 (21e-iv-a).
     const d = await session("p23-dora@example.com");
+    await givePro(sql, d.userId);
     const edge = new Date(Date.now() - 7 * 86_400_000 + 60_000).toISOString();
     const inside = new Date(Date.now() - 3 * 86_400_000).toISOString();
     expect((await sync(crypto.randomUUID(), edge, [squatSet(1), squatSet(2)], d.access)).statusCode).toBe(201);
@@ -326,23 +331,23 @@ d("workouts history + progress + gamification (real Postgres)", () => {
     expect(dayOf(after)).not.toBe(edge.day);
   });
 
-  // The review's High 1: the plan's 90 days are 90 whole days in the person's zone. A free member's
-  // workout on the evening of the 91st day back is in no box that says 90 days, and the one just after
-  // the first of the 90 midnights is in every one.
-  it("a plan's last 90 days are 90 whole days of the person's own: the evening of the 91st is in none", { timeout: 60_000 }, async () => {
+  // The review's High 1 (35c-i): the plan's days are whole days in the person's zone. A free member's workout on the
+  // evening of the 8th day back is in no box that says 7 days, and the one just after the first of the 7 midnights is in
+  // every one (the free plan's 7 since 21e-iv-a; 90 before).
+  it("a plan's last 7 days are 7 whole days of the person's own: the evening of the 8th is in none", { timeout: 60_000 }, async () => {
     const g = await session("p23-gina@example.com");
     await sql`UPDATE users SET timezone = 'Asia/Kolkata' WHERE id = ${g.userId}`;
     const [first] = await sql<{ at: Date; day: string; before: string }[]>`
-      SELECT ((date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') - interval '89 days') AT TIME ZONE 'Asia/Kolkata') AS at,
-             to_char(date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') - interval '89 days', 'YYYY-MM-DD') AS day,
-             to_char(date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') - interval '90 days', 'YYYY-MM-DD') AS before`;
+      SELECT ((date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') - interval '6 days') AT TIME ZONE 'Asia/Kolkata') AS at,
+             to_char(date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') - interval '6 days', 'YYYY-MM-DD') AS day,
+             to_char(date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') - interval '7 days', 'YYYY-MM-DD') AS before`;
     if (first === undefined) throw new Error("no first day");
     const evening = new Date(first.at.getTime() - 30 * 60_000).toISOString();
     const morning = new Date(first.at.getTime() + 30 * 60_000).toISOString();
     expect((await sync(crypto.randomUUID(), evening, [squatSet(1), squatSet(2)], g.access)).statusCode).toBe(201);
     expect((await sync(crypto.randomUUID(), morning, [squatSet(1)], g.access)).statusCode).toBe(201);
     const year = progressDistributionSchema.parse((await inject({ method: "GET", url: "/v1/progress/distribution?period=1y", access: g.access })).json());
-    expect(year.limitedToDays).toBe(90);
+    expect(year.limitedToDays).toBe(7);
     expect(year.families.reduce((n, f) => n + f.sets, 0)).toBe(1);
     const records = personalRecordsSchema.parse((await inject({ method: "GET", url: "/v1/progress/records", access: g.access })).json());
     expect(records.totalWorkouts).toBe(1);
@@ -367,18 +372,18 @@ d("workouts history + progress + gamification (real Postgres)", () => {
     });
     expect(res.statusCode).toBe(200);
     const body = res.json<{ items: { id: string }[]; limitedToDays: number | null }>();
-    // Asked for a year; the free plan's 90-day gate still decides. The stored
+    // Asked for a year; the free plan's 7-day gate still decides. The stored
     // workout is NOT deleted — it is a read gate — and the response still says
     // so, which is what lets the screen explain itself instead of drawing a
     // blank month (P2.4 GAP-4).
     expect(body.items.map((i) => i.id)).toEqual([recent]);
-    expect(body.limitedToDays).toBe(90);
+    expect(body.limitedToDays).toBe(7);
   });
 
   it("hasAnyWorkouts separates a NEW account from one gated out of its own history", { timeout: 60_000 }, async () => {
     // THE FIELD EXISTS BECAUSE `limitedToDays` CANNOT ANSWER THIS. Every user is
-    // on the free plan's 90-day gate until they subscribe, so the two people
-    // below send byte-identical pages — empty items, limitedToDays 90 — while
+    // on the free plan's 7-day gate until they subscribe, so the two people
+    // below send byte-identical pages — empty items, limitedToDays 7 — while
     // needing opposite sentences on screen. Two Criticals shipped on that
     // ambiguity before the server was asked to resolve it.
     const fresh = await session("p23-dana@example.com");
@@ -389,11 +394,11 @@ d("workouts history + progress + gamification (real Postgres)", () => {
     expect(dRes.statusCode).toBe(200);
     const dana = dRes.json<{ items: unknown[]; limitedToDays: number | null; hasAnyWorkouts: boolean }>();
     expect(dana.items).toEqual([]);
-    expect(dana.limitedToDays).toBe(90);
+    expect(dana.limitedToDays).toBe(7);
     expect(dana.hasAnyWorkouts).toBe(false);
 
     // Erin trained 200 days ago and nothing since: the gate hides every row she
-    // owns, so her page is EMPTY and her gate is the SAME 90.
+    // owns, so her page is EMPTY and her gate is the SAME 7.
     expect((await sync(crypto.randomUUID(), daysAgoIso(200), [squatSet(1)], lapsed.access)).statusCode).toBe(201);
     const eRes = await inject({ method: "GET", url: "/v1/workouts?limit=6", access: lapsed.access });
     expect(eRes.statusCode).toBe(200);
@@ -545,34 +550,38 @@ d("workouts history + progress + gamification (real Postgres)", () => {
   });
 
   it("runs come apart from workouts: the person's own, in the window, on their own day; never a stranger's", { timeout: 30_000 }, async () => {
-    // Alice: a run today and one 10 days ago (outside 7d, inside 30d); Bob: a run today.
+    // Rhea, on KWAZO Pro so that 30 days are read whole (21e-iv-a): a run today and one 10 days ago (outside 7d, inside
+    // 30d), and a workout; Bob: a run today.
+    const rhea = await session("p23-rhea@example.com");
+    await givePro(sql, rhea.userId);
+    expect((await sync(crypto.randomUUID(), daysAgoIso(2), [squatSet(1)], rhea.access)).statusCode).toBe(201);
     await sql`
       INSERT INTO runs (id, user_id, started_at, duration_s, distance_m, route_name, kcal_point, source) VALUES
-        (gen_random_uuid(), ${userA}, now() - interval '1 hour', 1800, 5000, 'Canal', 310, 'mobile'),
-        (gen_random_uuid(), ${userA}, now() - interval '10 days', 1200, 3000, NULL, NULL, 'mobile'),
+        (gen_random_uuid(), ${rhea.userId}, now() - interval '1 hour', 1800, 5000, 'Canal', 310, 'mobile'),
+        (gen_random_uuid(), ${rhea.userId}, now() - interval '10 days', 1200, 3000, NULL, NULL, 'mobile'),
         (gen_random_uuid(), ${userB}, now() - interval '1 hour', 3600, 9000, 'Bob''s', 700, 'mobile')`;
     try {
       const week = progressOverviewSchema.parse(
-        (await inject({ method: "GET", url: "/v1/progress/overview?period=7d", access: cookieA })).json(),
+        (await inject({ method: "GET", url: "/v1/progress/overview?period=7d", access: rhea.access })).json(),
       );
       expect([week.totalRuns, week.runDurationMs, week.runKcal]).toEqual([1, 1_800_000, 310]);
-      expect(week.totalWorkouts).toBe(4); // the browser's "Total Workouts" is untouched
+      expect(week.totalWorkouts).toBe(1); // the browser's "Total Workouts" is untouched
       const month = progressOverviewSchema.parse(
-        (await inject({ method: "GET", url: "/v1/progress/overview?period=30d", access: cookieA })).json(),
+        (await inject({ method: "GET", url: "/v1/progress/overview?period=30d", access: rhea.access })).json(),
       );
       expect([month.totalRuns, month.runDurationMs, month.runKcal]).toEqual([2, 3_000_000, 310]);
 
       const trend = progressTrendSchema.parse(
-        (await inject({ method: "GET", url: "/v1/progress/trend?period=30d", access: cookieA })).json(),
+        (await inject({ method: "GET", url: "/v1/progress/trend?period=30d", access: rhea.access })).json(),
       );
       expect(trend.runDays.reduce((n, d) => n + d.runs, 0)).toBe(2);
-      expect(trend.points.reduce((n, p) => n + p.workouts, 0)).toBe(4); // the workout points are untouched
-      // Alice's time zone is unset (UTC), so a run an hour ago is keyed on the UTC day it fell on.
+      expect(trend.points.reduce((n, p) => n + p.workouts, 0)).toBe(1); // the workout points are untouched
+      // Rhea's time zone is unset (UTC), so a run an hour ago is keyed on the UTC day it fell on.
       const [{ day } = { day: "" }] = await sql<{ day: string }[]>`
         SELECT to_char((now() - interval '1 hour') AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day`;
       expect(trend.runDays.some((d) => d.date === day)).toBe(true);
     } finally {
-      await sql`DELETE FROM runs WHERE user_id IN (${userA}, ${userB})`;
+      await sql`DELETE FROM runs WHERE user_id IN (${rhea.userId}, ${userB})`;
     }
   });
 

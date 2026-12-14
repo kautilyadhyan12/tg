@@ -9,6 +9,7 @@ import { z } from "zod";
 import type { AppConfig } from "../../config.js";
 import type { RedisLike } from "../../redis.js";
 import { createDualRateLimit } from "../auth/rateLimit.js";
+import { historyGate } from "../entitlements/history.js";
 import { proOnly } from "../entitlements/service.js";
 import { requireQuota } from "../quotas/service.js";
 import type { GeocodeResolver } from "./geocode.js";
@@ -112,6 +113,8 @@ export function registerGeoRoutes(
     log: app.log,
   };
   const readDeps = { sql: deps.sql };
+  // The plan's read-gate (ROADMAP Stage 5 21e-iv-a): a free plan reads back its last 7 days of runs.
+  const floorOf = async (req: FastifyRequest): Promise<Date | null> => (await historyGate({ sql: deps.sql, redis: deps.redis }, authedUserId(req))).floor;
   const heights = overrides.heights ?? heightMapFor(deps.config, app.log, deps.redis);
   const work = overrides.runWork ?? createRunWork();
   app.decorateRequest("geoRouteInput", undefined);
@@ -436,7 +439,7 @@ export function registerGeoRoutes(
     if (q.cursor !== undefined && cursor === null) {
       return reply.status(400).send({ error: "validation_error", message: "cursor: invalid", requestId: req.id });
     }
-    const page = await service.listRuns(readDeps, authedUserId(req), q.limit, cursor, q.upTo ?? null);
+    const page = await service.listRuns(readDeps, authedUserId(req), q.limit, cursor, q.upTo ?? null, await floorOf(req));
     return reply.send({
       items: page.items,
       nextCursor: page.next === null ? null : cursorEncode({ at: page.next.startedAt, id: page.next.id }),
@@ -449,11 +452,13 @@ export function registerGeoRoutes(
   app.get("/v1/geo/runs/days", { preHandler: [app.authenticate] }, async (req, reply) => {
     const q = parse(runDaysQuerySchema, req.query, req, reply);
     if (q === null) return;
-    return reply.send(await service.runCalendar(readDeps, authedUserId(req), q.month));
+    return reply.send(await service.runCalendar(readDeps, authedUserId(req), q.month, await floorOf(req)));
   });
 
   // ── Running records (ROADMAP 37c-ii): the person's own, from their own runs ──────────────────
-  app.get("/v1/geo/runs/records", { preHandler: [app.authenticate] }, async (req, reply) => reply.send(await service.runRecords(readDeps, authedUserId(req))));
+  app.get("/v1/geo/runs/records", { preHandler: [app.authenticate] }, async (req, reply) =>
+    reply.send(await service.runRecords(readDeps, authedUserId(req), await floorOf(req))),
+  );
 
   // ── What an indoor run's steps are measured with (ROADMAP 37q): the person's own height and treadmill runs ──
   app.get("/v1/geo/runs/step-length", { preHandler: [app.authenticate] }, async (req, reply) =>

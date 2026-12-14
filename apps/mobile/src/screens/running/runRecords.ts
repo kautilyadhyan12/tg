@@ -91,11 +91,13 @@ export interface NewRecord {
 }
 
 /** The records a run just finished beats, against the person's records as the server last gave them:
- *  strictly faster (a tie keeps the old one, as the server does), or longer for the longest run. */
+ *  strictly faster (a tie keeps the old one, as the server does), or longer for the longest run. Against every run they
+ *  have (`allTime`, on a plan that shows only its last days, 21e-iv-a), never only those days': a run is a new record
+ *  only if nothing before it was better. */
 export function newRecords(bests: RunBests, distanceM: number, records: RunRecords, units: Units): NewRecord[] {
   const out: NewRecord[] = [];
   for (const kind of shownKinds(units)) {
-    const held = records[kind]?.value ?? null;
+    const held = records.allTime === undefined ? (records[kind]?.value ?? null) : records.allTime[kind];
     if (kind === "longest") {
       if (distanceM >= LONGEST_FROM_M && (held === null || distanceM > held)) out.push({ kind, value: distanceM, before: held });
       continue;

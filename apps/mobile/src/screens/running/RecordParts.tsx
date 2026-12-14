@@ -7,6 +7,7 @@ import { medalPicture } from "../../look/medals";
 import { Sheet } from "../../look/Sheet";
 import { fonts, Txt } from "../../look/Txt";
 import { earnedDay } from "../achievements/achievementsRules";
+import { lastDaysWords, usePastDays } from "../pro/PastDays";
 import { MEDALS, beatWords, recordName, recordValue, shownKinds, shownRecords, type NewRecord, type ShownRecord } from "./runRecords";
 
 // Running records' pieces (ROADMAP 37c-ii, Kd's "yes" to reviews/37c-ii-records-mock.png): the gold New
@@ -53,12 +54,15 @@ export function RecordsCard({ records, units, onOpen, most = RECORDS_SHOWN_MOST 
   const now = new Date();
   const rows = shownRecords(records, units);
   const more = rows.length > most;
+  // A plan that shows only its last days (21e-iv-a): the records are of those days, and the card says so.
+  const pastDays = usePastDays();
   return (
     <View style={styles.card} testID="your-records">
       <View style={styles.head}>
         <Txt kind="h3">Your records</Txt>
         {more ? <Button kind="link" label="See all" say="See all your records" onPress={() => { setAll(true); }} /> : null}
       </View>
+      {pastDays === null ? null : <Txt kind="small">{`From ${lastDaysWords(pastDays)}`}</Txt>}
       {rows.slice(0, most).map((r, i) => (
         <RecordLine key={r.kind} r={r} first={i === 0} now={now} onOpen={onOpen} />
       ))}

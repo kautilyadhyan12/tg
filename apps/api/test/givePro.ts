@@ -16,3 +16,8 @@ export async function giveProByEmail(sql: Sql, email: string): Promise<void> {
   if (row === undefined) throw new Error(`no account for ${email}`);
   await givePro(sql, row.id);
 }
+
+/** The plans `givePro` gave the people whose addresses are like `pattern`, removed before the people themselves. */
+export async function removePlans(sql: Sql, pattern: string): Promise<void> {
+  await sql`DELETE FROM subscriptions WHERE owner_type = 'user' AND owner_id IN (SELECT id FROM users WHERE email LIKE ${pattern})`;
+}

@@ -10,7 +10,7 @@ const FREE_DOC = {
   exercises: { mode: "tier", tier: "T1" },
   meal_scan: { window: "month", limit: 3 },
   route_gen: { window: "month", limit: 2 },
-  history_days: 90,
+  history_days: 7,
   programs: "starter",
   global_leaderboards: false,
   share_watermark: true,
@@ -58,12 +58,40 @@ describe("what only KWAZO Pro has, through the merge (21e-iii)", () => {
   });
 });
 
+// How many days back a person reads their past (ROADMAP 21e-iv-a): every class of who a person is, as above. A paid plan
+// reads every day unless its document says how many; a plan row written before the key never reads back only the free 7.
+// The free plan's own document is the base; with none at all, the free 7.
+describe("how many days of the past, through the merge (21e-iv-a)", () => {
+  const FREE_SEED = { ...FREE_DOC, pro_features: false };
+  const PRO_SEED = { ...PRO_DOC, pro_features: true };
+  const MEMBER_SEED = { ...PRO_SEED, meal_scan: { window: "day", limit: 7 } };
+  const NO_KEY: Record<string, unknown> = { ...PRO_SEED };
+  delete NO_KEY["history_days"];
+  const MONTH = { ...PRO_SEED, history_days: 30 };
+  const cases: { who: string; free: unknown; candidates: Parameters<typeof mergeEntitlements>[1]; days: number }[] = [
+    { who: "nobody's plan: the free 7", free: FREE_SEED, candidates: [], days: 7 },
+    { who: "no free document at all: the free 7", free: null, candidates: [], days: 7 },
+    { who: "their own KWAZO Pro: every day", free: FREE_SEED, candidates: [{ rank: 10, entitlements: PRO_SEED, memberEntitlements: null }], days: -1 },
+    { who: "a member of a paying business: every day", free: FREE_SEED, candidates: [{ rank: 10, entitlements: null, memberEntitlements: MEMBER_SEED }], days: -1 },
+    { who: "their own plan written before the key: every day", free: FREE_SEED, candidates: [{ rank: 10, entitlements: NO_KEY, memberEntitlements: null }], days: -1 },
+    { who: "a business plan written before the key: every day", free: FREE_SEED, candidates: [{ rank: 10, entitlements: null, memberEntitlements: NO_KEY }], days: -1 },
+    { who: "a business plan with an empty member document: every day", free: FREE_SEED, candidates: [{ rank: 10, entitlements: null, memberEntitlements: {} }], days: -1 },
+    { who: "a business plan with no member document at all: the free 7", free: FREE_SEED, candidates: [{ rank: 10, entitlements: null, memberEntitlements: null }], days: 7 },
+    { who: "a plan that says 30: 30", free: FREE_SEED, candidates: [{ rank: 10, entitlements: MONTH, memberEntitlements: null }], days: 30 },
+    { who: "30 beside every day, of one rank: every day", free: FREE_SEED, candidates: [{ rank: 10, entitlements: MONTH, memberEntitlements: null }, { rank: 10, entitlements: null, memberEntitlements: MEMBER_SEED }], days: -1 },
+    { who: "a lower plan of every day under a higher one of 30: 30", free: FREE_SEED, candidates: [{ rank: 5, entitlements: PRO_SEED, memberEntitlements: null }, { rank: 10, entitlements: MONTH, memberEntitlements: null }], days: 30 },
+  ];
+  it.each(cases)("$who", ({ free, candidates, days }) => {
+    expect(mergeEntitlements(free, candidates).entitlements.history_days).toBe(days);
+  });
+});
+
 describe("entitlements merge (Part 4 §4.1 + GAP-1)", () => {
   it("no candidates → the free document, source 'free'", () => {
     const r = mergeEntitlements(FREE_DOC, []);
     expect(r.source).toBe("free");
     expect(r.entitlements.route_gen).toEqual({ window: "month", limit: 2 });
-    expect(r.entitlements.history_days).toBe(90);
+    expect(r.entitlements.history_days).toBe(7);
   });
 
   it("own Pro replaces feature blocks wholesale (GAP-1: no cross-window max)", () => {

@@ -11,6 +11,7 @@ import { Icon } from "../../look/Icon";
 import { Sheet } from "../../look/Sheet";
 import { fonts, Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
+import { PastDaysNote } from "../pro/PastDays";
 import { distance, unitWord } from "./runWords";
 
 export const RUN_DAYS_PATH = "/v1/geo/runs/days";
@@ -75,7 +76,8 @@ export function RunCalendar({ open, start, units, onPick, onClose }: { open: boo
   const first = read.kind === "ok" ? read.data.first : null;
   const runs = days.reduce((sum, d) => sum + d.runs, 0);
   const metres = days.reduce((sum, d) => sum + d.distanceM, 0);
-  // Back as far as the month of the first run; forward to this month.
+  // Back as far as the month of the first run the plan shows (21e-iv-a: the server's `first` is of those); forward to
+  // this month.
   const canBack = first !== null && first.slice(0, 7) < month;
   const canOn = month < thisMonth;
 
@@ -141,6 +143,7 @@ export function RunCalendar({ open, start, units, onPick, onClose }: { open: boo
           <Button label="Try again" kind="link" say="Try the calendar again" onPress={again} />
         </View>
       ) : null}
+      <PastDaysNote things="runs" boxed={false} />
     </Sheet>
   );
 }
