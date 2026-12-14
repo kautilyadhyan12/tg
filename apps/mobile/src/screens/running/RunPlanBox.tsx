@@ -19,6 +19,9 @@ import { GymNextRun, GymNoPlan, GymPlanFinished, GymPlanStarts, GymRunFrom, GymR
 import { gymRunTitle, isGymRun } from "./gymRunWords";
 import { guideOf, gymGuideOf } from "./runGuide";
 import { OwnRunWeek } from "./OwnRunWeek";
+import { ChoiceSwitch } from "../../look/ChoiceSwitch";
+import { EXAMPLE_WEEK, EXAMPLE_WEEK_TODAY, exampleWeekLine } from "../pro/proExamples";
+import { ExampleMark, GROUND, ProTeaser } from "../pro/ProTeaser";
 import { RunChoiceRow, isSafeMode, runShownOf, shownDays, shownGym, useRunChoice, type RunShown } from "./RunChoice";
 import { GOAL_WORDS, dayName, ownLine, overCapLine, planDistance, sessionDetail, sessionTitle, weekLeftLine, weekdayLetter } from "./runPlanWords";
 
@@ -143,6 +146,11 @@ function NextRunPart({ days, today, paces, units, guide, onStartToday }: {
 
 /** onStartToday: Start today's run, step by step (37d-ii); null while a run is going on. took: a reply the
  *  person's own change brought (37d-iii-b). */
+const EXAMPLE_CHOICES = [
+  { key: "suggested", label: "Suggested", on: true, onPress: () => undefined },
+  { key: "mine", label: "My plan", on: false, onPress: () => undefined },
+];
+
 export function RunPlanBox({
   read,
   took,
@@ -177,6 +185,27 @@ export function RunPlanBox({
   }
   const data = read.data;
   const plan = data.plan;
+  // The run plan is KWAZO Pro's (21e-iii): the server answers a free person with the lock itself, after Safe mode; the
+  // box keeps its title, and its week shows as a look under KWAZO Pro.
+  if (plan?.kind === "none" && plan.why === "pro_only") {
+    return (
+      <View style={styles.box} testID="run-plan-box">
+        <View style={styles.head}>
+          <Txt kind="h3">Training plan</Txt>
+          <ExampleMark />
+        </View>
+        <ProTeaser place="runPlan" ground={GROUND.box} inset={16} peek={150} mark={false}>
+          <View style={styles.rowGap}>
+            <ChoiceSwitch said="Whose plan" choices={EXAMPLE_CHOICES} trouble={null} />
+          </View>
+          <Txt kind="tiny" colour="textSoft">
+            {exampleWeekLine(units)}
+          </Txt>
+          <FootprintWeek days={EXAMPLE_WEEK} today={EXAMPLE_WEEK_TODAY} />
+        </ProTeaser>
+      </View>
+    );
+  }
   const safe = isSafeMode(data);
   const picked = choice.shown ?? runShownOf(data);
   // Safe mode shows no run from any plan, so there is nothing to pick between (spec Part 6 §16.6).

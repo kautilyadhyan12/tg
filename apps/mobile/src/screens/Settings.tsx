@@ -70,6 +70,7 @@ import { CopyContext } from "./ThisCopy";
 import { subscriptionCheckSchema, subscriptionViewSchema, type SubscriptionView } from "@app/shared";
 import { deleteWarning, deleteWarningUnread, subscriptionLines } from "../purchases/words";
 import { ProPage } from "./pro/ProPage";
+import { useProState } from "./pro/ProState";
 
 // Settings on the phone (ROADMAP Stage 5 item 19a): the browser's Profile name, Units, Hide me, what
 // each place can see and Account, opened over Me. Each part saves on its own and says so in its own
@@ -1254,8 +1255,9 @@ function SubscriptionPart({ subscription }: { subscription: Subscription }) {
   const { session } = useSession();
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
-  // Paid on this phone, and the server does not hold it yet (Kd's click-through: the box closed, nothing said it).
-  const [waiting, setWaiting] = useState(false);
+  // Paid on this phone, and the server does not hold it yet (Kd's click-through: the box closed, nothing said it). Shared
+  // with a lock's KWAZO Pro page (21e-iii), so a payment begun from either is said in both.
+  const { waiting, setWaiting, again } = useProState();
   const [checking, setChecking] = useState(false);
   const checkAgain = async () => {
     if (checking) return;
@@ -1264,6 +1266,7 @@ function SubscriptionPart({ subscription }: { subscription: Subscription }) {
     setChecking(false);
     if (answer.kind !== "ok") return;
     subscription.keep(answer.data.view);
+    again();
     if (answer.data.view.own !== null) setWaiting(false);
   };
   const view = subscription.kind === "ok" ? subscription.view : null;
@@ -1331,7 +1334,17 @@ function SubscriptionPart({ subscription }: { subscription: Subscription }) {
           <Said words={failed ? "Couldn’t open the page. Try again." : null} bad />
         </>
       )}
-      <ProPage open={open} view={view} onClose={() => { setOpen(false); }} onChanged={subscription.keep} waiting={waiting} onWaiting={setWaiting} />
+      <ProPage
+        open={open}
+        view={view}
+        onClose={() => { setOpen(false); }}
+        onChanged={(changed) => {
+          subscription.keep(changed);
+          again();
+        }}
+        waiting={waiting}
+        onWaiting={setWaiting}
+      />
     </Part>
   );
 }

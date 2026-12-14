@@ -25,6 +25,39 @@ const PRO_DOC = {
   share_watermark: false,
 };
 
+// What only KWAZO Pro has (ROADMAP 21e-iii): every class of who a person is, against what the merge gives them. A
+// person's own plan, a business's plan for its members, both at once, a lower plan beside a higher one, and plan rows
+// written before the key existed: a paid plan gives it unless its document says no (its review, H2); only the free
+// plan's document, the base, is read as not giving it.
+describe("what only KWAZO Pro has, through the merge (21e-iii)", () => {
+  const FREE_SEED = { ...FREE_DOC, pro_features: false };
+  const PRO_SEED = { ...PRO_DOC, pro_features: true };
+  const MEMBER_SEED = { ...PRO_SEED, meal_scan: { window: "day", limit: 7 } };
+  const NO_PRO = { ...PRO_DOC, pro_features: false };
+  const cases: { who: string; candidates: Parameters<typeof mergeEntitlements>[1]; pro: boolean }[] = [
+    { who: "nobody's plan: free", candidates: [], pro: false },
+    { who: "their own KWAZO Pro", candidates: [{ rank: 10, entitlements: PRO_SEED, memberEntitlements: null }], pro: true },
+    { who: "a member of a paying business", candidates: [{ rank: 10, entitlements: null, memberEntitlements: MEMBER_SEED }], pro: true },
+    { who: "both their own and a business's", candidates: [{ rank: 10, entitlements: PRO_SEED, memberEntitlements: null }, { rank: 10, entitlements: null, memberEntitlements: MEMBER_SEED }], pro: true },
+    { who: "two businesses, one plan written before the key", candidates: [{ rank: 10, entitlements: null, memberEntitlements: PRO_DOC }, { rank: 10, entitlements: null, memberEntitlements: MEMBER_SEED }], pro: true },
+    { who: "a business plan written before the key, alone", candidates: [{ rank: 10, entitlements: null, memberEntitlements: PRO_DOC }], pro: true },
+    { who: "a business plan with an empty member document", candidates: [{ rank: 10, entitlements: null, memberEntitlements: {} }], pro: true },
+    { who: "their own plan written before the key (a retired plan)", candidates: [{ rank: 10, entitlements: PRO_DOC, memberEntitlements: null }], pro: true },
+    { who: "a business plan with no member document at all", candidates: [{ rank: 10, entitlements: null, memberEntitlements: null }], pro: false },
+    { who: "a business plan that says no", candidates: [{ rank: 10, entitlements: null, memberEntitlements: NO_PRO }], pro: false },
+    { who: "two businesses, one of which says no", candidates: [{ rank: 10, entitlements: null, memberEntitlements: NO_PRO }, { rank: 10, entitlements: null, memberEntitlements: MEMBER_SEED }], pro: true },
+    { who: "a lower plan that gives it, under a higher one that says no", candidates: [{ rank: 5, entitlements: PRO_SEED, memberEntitlements: null }, { rank: 10, entitlements: null, memberEntitlements: NO_PRO }], pro: false },
+    { who: "a higher plan that gives it, over a lower one that says no", candidates: [{ rank: 10, entitlements: PRO_SEED, memberEntitlements: null }, { rank: 5, entitlements: NO_PRO, memberEntitlements: null }], pro: true },
+  ];
+  it.each(cases)("$who", ({ candidates, pro }) => {
+    expect(mergeEntitlements(FREE_SEED, candidates).entitlements.pro_features).toBe(pro);
+  });
+
+  it("a free document written before the key is read as free", () => {
+    expect(mergeEntitlements(FREE_DOC, []).entitlements.pro_features).toBe(false);
+  });
+});
+
 describe("entitlements merge (Part 4 §4.1 + GAP-1)", () => {
   it("no candidates → the free document, source 'free'", () => {
     const r = mergeEntitlements(FREE_DOC, []);

@@ -104,13 +104,14 @@ describe("the worst thing, on the screen", () => {
     await fireEvent.press(screen.getByRole("tab", { name: "Me" }));
     expect(await screen.findByText("ravi@example.com")).toBeTruthy();
     // Every later try has had no answer either, and the person is where they were.
-    // Four tries on opening; the Dashboard's reads, when they come after those, share four more.
+    // Four tries on opening; the Dashboard's reads, and the read of whether the person has KWAZO Pro (21e-iii), when they
+    // come after those, share four more each.
     const refreshes = () => server.paths().filter((path) => path === "/v1/auth/refresh").length;
     await waitFor(() => {
       expect(refreshes()).toBeGreaterThanOrEqual(4);
     });
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
-    expect([4, 8]).toContain(refreshes());
+    expect([4, 8, 12]).toContain(refreshes());
     expect(screen.getByText("ravi@example.com")).toBeTruthy();
     expect(screen.queryByText("Get started.")).toBeNull();
     expect(store.value).toBe(kept(1));
@@ -258,10 +259,12 @@ describe("signing in by email code", () => {
     // On the Dashboard, greeted by name.
     expect(await screen.findByRole("header", { name: "Ravi" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Dashboard" }).props.accessibilityState).toEqual({ selected: true });
-    // The Dashboard's own reads aside (test/screens/dashboard.test.tsx), and setup's answers, read once as the tabs open for
-    // the questions Food and Workout ask first (14f), in whatever order the tabs' reads go.
+    // The Dashboard's own reads aside (test/screens/dashboard.test.tsx), setup's answers, read once as the tabs open for
+    // the questions Food and Workout ask first (14f), and whether the person has KWAZO Pro (21e-iii), in whatever order the
+    // tabs' reads go.
     expect(server.asked.filter((one) => one.path === "/v1/users/me/onboarding").map((one) => one.headers.authorization)).toEqual(["Bearer access-1"]);
-    const signingIn = server.asked.filter((one) => !DASHBOARD_PATHS.includes(one.path) && one.path !== "/v1/users/me/onboarding");
+    expect(server.asked.filter((one) => one.path === "/v1/entitlements/me").map((one) => one.headers.authorization)).toEqual(["Bearer access-1"]);
+    const signingIn = server.asked.filter((one) => !DASHBOARD_PATHS.includes(one.path) && one.path !== "/v1/users/me/onboarding" && one.path !== "/v1/entitlements/me");
     expect(signingIn.map((one) => [one.path, one.body])).toEqual([
       ["/v1/auth/code/send", { email: "ravi@example.com" }],
       // With the phone's own key (12f), made once and kept in the phone's key store.

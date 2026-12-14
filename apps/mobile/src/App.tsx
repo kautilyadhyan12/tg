@@ -44,6 +44,7 @@ import { forgetNotifications, type GymTapped, type Tapped } from "./notification
 import { emptyPhotoFolder } from "./screens/gym/photoFiles";
 import { forgetExports, rememberPerson } from "./session/personFiles";
 import { PlacesProvider, usePlaces } from "./screens/places";
+import { ProStateProvider } from "./screens/pro/ProState";
 import { tabWord } from "./screens/placesHeading";
 import { FoodScreen } from "./screens/Food";
 import { bodyFile, mealFile, minutesFile, photoSheetFile, runFile } from "./screens/food/fileStore";
@@ -220,6 +221,8 @@ const openHeldTab = () => {
 
 function FiveTabs({ mealStore, bodyStore, runStore }: Stores) {
   return (
+    // Whether the person has KWAZO Pro, for every page and layer under it, and its page opened from a lock (21e-iii).
+    <ProStateProvider>
     <PlacesProvider>
       <MealOutboxProvider store={mealStore}>
         <BodyOutboxProvider store={bodyStore}>
@@ -245,6 +248,7 @@ function FiveTabs({ mealStore, bodyStore, runStore }: Stores) {
         </BodyOutboxProvider>
       </MealOutboxProvider>
     </PlacesProvider>
+    </ProStateProvider>
   );
 }
 

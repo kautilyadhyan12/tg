@@ -105,7 +105,9 @@ function runServer(user = RAVI, map: MapSource = OPENFREEMAP, setup?: Route) {
   const posts: { body: unknown; key: string | undefined }[] = [];
   // `postHeld`: a save's answer waits for it; `postDown`: the server answers every save with a fault of its own.
   // `listDown`: the list of runs cannot be read (no signal); `meDown`: nor the account; `weightKg`: the account's weight.
-  const state: { online: boolean; mapHeld: Promise<void> | null; postHeld: Promise<void> | null; postDown: boolean; climb: RunClimb; records: RunRecords | null; listDown: boolean; meDown: boolean; weightKg: number | null } = {
+  // `free`: the person has no KWAZO Pro (21e-iii); otherwise the server does not say, as before it.
+  const state: { online: boolean; mapHeld: Promise<void> | null; postHeld: Promise<void> | null; postDown: boolean; climb: RunClimb; records: RunRecords | null; listDown: boolean; meDown: boolean; weightKg: number | null; free: boolean } = {
+    free: false,
     listDown: false,
     meDown: false,
     weightKg: null,
@@ -129,6 +131,7 @@ function runServer(user = RAVI, map: MapSource = OPENFREEMAP, setup?: Route) {
     // The person's records (37c-ii); none read (no signal) until a test gives some.
     "/v1/geo/runs/records": () => (state.records === null ? { status: 503, body: { error: "unavailable" } } : { status: 200, body: state.records }),
     "/v1/users/me": () => ({ status: 200, body: { user: { ...profile(true, user).user, weightKg: state.weightKg } } }),
+    "/v1/entitlements/me": () => (state.free ? { status: 200, body: { entitlements: { pro_features: false }, source: "free" } } : { status: 503, body: { error: "unavailable" } }),
     [PATH]: (body): Reply => {
       if (body === undefined) {
         const items = saved.map((r) => ({
@@ -2209,6 +2212,20 @@ describe("Elevation gain on the summary (37b-ii)", () => {
     expect(within(card).getByText("Best pace")).toBeTruthy();
     expect(within(card).getAllByText(/^5:3\d$/)).toHaveLength(2);
     expect(await within(card).findByText("Hills")).toBeTruthy();
+  });
+
+  it("a free person's summary shows the look in the Pace box, none of the run's pace (21e-iii)", async () => {
+    const s = runServer();
+    s.state.free = true;
+    await openRunning(s);
+    await startRunning();
+    await feed(0, 201, 3);
+    await fireEvent.press(await screen.findByRole("button", { name: "Pause" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Finish" }));
+    const card = await screen.findByTestId("pace-card");
+    expect(within(card).getByTestId("pro-teaser-pace")).toBeTruthy();
+    expect(within(card).queryByText("Avg pace", { includeHiddenElements: true })).toBeNull();
+    expect(within(card).queryAllByText(/^5:3\d$/, { includeHiddenElements: true })).toEqual([]);
   });
 
   it("a summary of a run under 400 m has no Pace box", async () => {

@@ -15,6 +15,7 @@ import {
   type DietPlanResponse, type MyGymMealPlansResponse,
 } from "@app/shared";
 import { buildApp } from "../src/app.js";
+import { givePro } from "./givePro.js";
 import { loadConfig } from "../src/config.js";
 import type { FoodSearchProvider } from "../src/modules/nutrition/openfoodfacts.adapter.js";
 import { createMemoryRedis } from "../src/redis.js";
@@ -83,6 +84,7 @@ d("the gym's meal plan on the phone (real Postgres)", () => {
     await sql`DELETE FROM gym_staff WHERE gym_id IN (${mine()})`;
     await sql`DELETE FROM audit_log WHERE gym_id IN (${mine()})`;
     await sql`DELETE FROM gyms WHERE id IN (${mine()})`;
+    await sql`DELETE FROM subscriptions WHERE owner_type = 'user' AND owner_id IN (SELECT id FROM users WHERE email LIKE ${MAIL + "%@example.com"})`;
     await sql`DELETE FROM users WHERE email LIKE ${MAIL + "%@example.com"}`;
     await sql`DELETE FROM plans WHERE code = ${LIVE_PLAN}`;
   };
@@ -157,10 +159,11 @@ d("the gym's meal plan on the phone (real Postgres)", () => {
 
   beforeAll(async () => {
     await cleanup();
+    // A business plan gives its members what only KWAZO Pro has, as every business plan of the app's does (21e-iii).
     await sql`
       INSERT INTO plans (code, audience, name_key, price_minor, currency, interval, seat_cap, trial_days, rank, entitlements, member_entitlements)
-      VALUES (${LIVE_PLAN}, 'org', ${"plan." + LIVE_PLAN}, 0, 'INR', 'month', 100000, 0, 10, '{}'::jsonb, '{}'::jsonb)
-      ON CONFLICT (code) DO UPDATE SET active = true`;
+      VALUES (${LIVE_PLAN}, 'org', ${"plan." + LIVE_PLAN}, 0, 'INR', 'month', 100000, 0, 10, '{}'::jsonb, '{"pro_features": true}'::jsonb)
+      ON CONFLICT (code) DO UPDATE SET active = true, member_entitlements = EXCLUDED.member_entitlements`;
     app = await buildApp(loadConfig(baseEnv), {
       redis,
       emailSender: {
@@ -192,6 +195,9 @@ d("the gym's meal plan on the phone (real Postgres)", () => {
     await memberOf(oak, tia, "Tia Next");
     const cal = await makeUser("cal");
     const gus = await makeUser("gus");
+    // Outside a gym they pay for KWAZO Pro themselves, so it is the gym's own rule that answers them.
+    await givePro(sql, cal.userId);
+    await givePro(sql, gus.userId);
     await memberOf(iron, gus, "Gus Old");
     await sql`UPDATE gym_members SET removed_at = now() WHERE gym_id = ${iron} AND user_id = ${gus.userId}`;
 

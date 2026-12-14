@@ -55,7 +55,7 @@ function run(more: Partial<RunDetail> = {}): RunDetail {
     id: "00000000-0000-4000-8000-000000000001", startedAt: "2026-12-05T01:42:00.000Z", durationS: 1721, distanceM: 5200, routeName: null, kcalPoint: 342,
     source: "mobile", name: "Morning Run", day: "2026-12-05", elapsedS: 1800, climbM: 48, shape: null, indoor: false, polyline: encodePolyline(track),
     distanceFrom: "gps", steps: null, trackStarts: [0], splitsKm: [], splitsMi: [], effort: null, note: null, leftOutM: 0, leftOutS: 0,
-    bests: { k1: 300, mile: null, k5: 1600, k10: null }, records: ["k5"], paceLine: [], hillLine: [], heartAvg: 152, heartMax: 178, heartLine: [],
+    bests: { k1: 300, mile: null, k5: 1600, k10: null }, records: ["k5"], paceLine: [], paceLocked: false, hillLine: [], heartAvg: 152, heartMax: 178, heartLine: [],
     heartZones: null, fromApp: null, ...more,
   };
 }
