@@ -314,8 +314,16 @@ free set = the T1 tag (Part 2 App B #6), swappable as data
   "history_days": -1,                                     // -1 = unlimited; free
 = 90 (read-gate, §0.2)
   "programs": "all",                                      // "starter" | "all"
-  "global_leaderboards": true, "share_watermark": false }
+  "global_leaderboards": true, "share_watermark": false,
+  "pro_features": true }                                  // KWAZO Pro's alone (21e-iii): free false
 ```
+
+**As built (ROADMAP Stage 5 21e-iii, 2026-12-14).** `pro_features`: the meal plan (a business's included), What to eat's
+ideas, one's own daily numbers, the Nutrients page's daily amounts, the run plan, a run's pace line and Progress's
+predictions. KWAZO Pro and every business plan's `member_entitlements` give it; a plan row without the key reads free,
+so the seed writes it into the plans it sells and into every retired plan still in the table. `proOnly` is the routes'
+entitlement step (403 `pro_only`); the run plan's read answers `{kind:"none", why:"pro_only"}` after Safe mode; a run's
+page sends no pace line and `paceLocked`; one's own numbers are kept and the app's plan is used while free.
 
 **Seed rows (v1 §9 numbers; Micro from Part 3 — prices ratified in Part
 5):** `free` (rank 0: T1 exercises, coach 5/**month**, meal 3/month,
