@@ -38,6 +38,8 @@ export interface PaceChartProps {
   distanceM: number;
   movingS: number;
   units: Units;
+  /** False: the line alone, with no paces over it (KWAZO Pro's example, 21e-iii, whose numbers are nobody's run). */
+  figures?: boolean;
 }
 
 const each = (units: Units): number => (units === "imperial" ? METRES_PER_MILE : 1000);
@@ -69,7 +71,7 @@ function distanceMarks(distanceM: number, units: Units, most: number): number[] 
   return out;
 }
 
-export function PaceChart({ paceLine, hillLine, distanceM, movingS, units }: PaceChartProps) {
+export function PaceChart({ paceLine, hillLine, distanceM, movingS, units, figures = true }: PaceChartProps) {
   const [width, setWidth] = useState(0);
   const [at, setAt] = useState<number | null>(null);
   const n = paceLine.length;
@@ -148,8 +150,8 @@ export function PaceChart({ paceLine, hillLine, distanceM, movingS, units }: Pac
 
   return (
     <View>
-      <View style={styles.read}>
-        {at === null || picked === null ? (
+      <View style={figures ? styles.read : styles.hidden}>
+        {!figures ? null : at === null || picked === null ? (
           <>
             <Figure value={paceOf(average, units)} label="Avg pace" />
             <Figure value={paceOf(top, units)} label="Best pace" gold />
@@ -204,14 +206,14 @@ export function PaceChart({ paceLine, hillLine, distanceM, movingS, units }: Pac
             )}
           </Svg>
         ) : null}
-        {width > 0
+        {width > 0 && figures
           ? marks.map((m) => (
               <Txt key={m.label} style={[styles.mark, styles.paceMark, { top: y(m.cms) - 8, width: LEFT - 6 }]} numberOfLines={1}>
                 {m.label}
               </Txt>
             ))
           : null}
-        {width > 0
+        {width > 0 && figures
           ? spaced(distanceMarks(distanceM, units, Math.max(2, Math.min(6, Math.floor(plotW / (DISTANCE_W * fontScale))))), (k) => LEFT + (plotW * k * each(units)) / Math.max(1, distanceM), DISTANCE_W * fontScale).map((k, i, all) => {
               const px = LEFT + (plotW * k * each(units)) / Math.max(1, distanceM);
               const end = i === all.length - 1 && px > width - RIGHT - 24;
@@ -270,6 +272,7 @@ function Key({ colour, label, thick = false, dashed = false }: { colour: string;
 
 const styles = StyleSheet.create({
   read: { flexDirection: "row", gap: 18, minHeight: 44, marginTop: 4 },
+  hidden: { display: "none" },
   mark: { position: "absolute", fontFamily: fonts.regular, fontSize: 11, lineHeight: 16, color: colours.textFaint },
   paceMark: { left: 0, textAlign: "right" },
   distanceMark: { top: HEIGHT - 18, width: 64 },

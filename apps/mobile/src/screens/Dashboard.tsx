@@ -57,6 +57,8 @@ import { Clock } from "./dashboard/Clock";
 import { useRead, type Read } from "./dashboard/useRead";
 import { IDEAS_READ } from "./food/MealIdeas";
 import { Recommended } from "./food/MealPlan";
+import { ExampleMealPlan, RecommendedFrame } from "./pro/proExamples";
+import { GROUND, ProTeaser, useProNow } from "./pro/ProTeaser";
 import { useSetupFirst } from "./setupFirst";
 import { useMealOutbox } from "./food/MealOutbox";
 import { useRunOutbox } from "./running/RunOutbox";
@@ -145,6 +147,7 @@ export function DashboardScreen() {
   const [openAppWorkout, setOpenAppWorkout] = useState<string | null>(null);
   // Recommended For You's kind: Food or Running (37d-iii-a).
   const [kind, setKind] = useState<RecommendedKind>("food");
+  const pro = useProNow();
   const units = (state.kind === "in" ? accountUnits(state.user.units) : null) ?? "metric";
   // Your Rank is the person's first gym's board; somebody using the app alone has none while the worldwide board (item 38)
   // waits for users (WORLDWIDE_SHOWN).
@@ -260,6 +263,18 @@ export function DashboardScreen() {
               openRunning();
             })}
           />
+        ) : pro === "loading" ? (
+          // Whether the person has KWAZO Pro is not known yet: nothing of the plan is asked for until it is.
+          <RecommendedFrame kind="food">
+            <SoftBar width="70%" />
+          </RecommendedFrame>
+        ) : pro === "free" ? (
+          // Meal plans and meal ideas are KWAZO Pro's (21e-iii): an example's under KWAZO Pro, and no read of either.
+          <RecommendedFrame kind="food">
+            <ProTeaser place="eat" ground={GROUND.raised} inset={14} peek={170}>
+              <ExampleMealPlan art />
+            </ProTeaser>
+          </RecommendedFrame>
         ) : (
           <Recommended
             onMore={() => {

@@ -1,9 +1,10 @@
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { dailyAmountsResponseSchema, type DailyAmountsResponse, type MealItem } from "@app/shared";
+import { dailyAmountsFor, dailyAmountsResponseSchema, type DailyAmountsResponse, type MealItem } from "@app/shared";
 import { Icon } from "../../look/Icon";
-import { colours } from "../../look/colours";
+import { colours, sizes } from "../../look/colours";
 import { fonts, Txt } from "../../look/Txt";
 import { useRead } from "../dashboard/useRead";
+import { GROUND, ProTeaser, holdsRead, useProNow } from "../pro/ProTeaser";
 import { NutrientJar } from "./NutrientJar";
 import { FIGURES_LINK, figureLines, shareSaid, figuresFromALabel, missingFoodsWords } from "./figures";
 
@@ -14,7 +15,8 @@ export const DAILY_AMOUNTS_READ = "/v1/nutrition/daily-amounts";
 
 /** The person's daily amounts; null until they have loaded, and the figures show without them. */
 export function useDailyAmounts(): { daily: DailyAmountsResponse | null; again: () => void } {
-  const { read, again } = useRead(DAILY_AMOUNTS_READ, dailyAmountsResponseSchema);
+  // The daily amounts are the Nutrients page's, KWAZO Pro's (21e-iii): a free person's phone never asks.
+  const { read, again } = useRead(DAILY_AMOUNTS_READ, dailyAmountsResponseSchema, 0, holdsRead(useProNow()));
   return { daily: read.kind === "ok" ? read.data : null, again };
 }
 
@@ -40,6 +42,30 @@ interface ListProps {
 
 /** Two nutrients to a shelf. */
 const shelves = <T,>(lines: readonly T[]): T[][] => Array.from({ length: Math.ceil(lines.length / 2) }, (_, i) => lines.slice(i * 2, i * 2 + 2));
+
+/** The Nutrients page's example under KWAZO Pro (21e-iii): a plan's breakfast, against the published amounts for a
+ *  woman of 30. Nobody's own meal. */
+const EXAMPLE_ITEMS = [
+  {
+    name: "Oatmeal, soy milk, raspberries and peanuts",
+    canonical: "example",
+    nutritionSource: "usda" as const,
+    more: { fiberG: 12.7, sugarsG: 7.5, satFatG: 2.9, unsatFatG: 17.8, sodiumMg: 144, potassiumMg: 862, calciumMg: 508, ironMg: 4.8, magnesiumMg: 159, vitaminDUg: 4.3 },
+  },
+];
+const EXAMPLE_DAILY = dailyAmountsFor(30, "female");
+
+/** The ten figures, or for a free person a look of them fading under KWAZO Pro (21e-iii), in a box's sheet. */
+export function Nutrients(props: ListProps) {
+  if (useProNow() === "free") {
+    return (
+      <ProTeaser place="nutrients" ground={GROUND.sheet} inset={sizes.edge} peek={300}>
+        <FiguresList items={EXAMPLE_ITEMS} daily={EXAMPLE_DAILY} />
+      </ProTeaser>
+    );
+  }
+  return <FiguresList {...props} />;
+}
 
 export function FiguresList({ items, daily, partial = false, partialWords = null }: ListProps) {
   return (

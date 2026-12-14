@@ -7,6 +7,8 @@ import { Rise } from "../../look/Motion";
 import { fonts, Txt } from "../../look/Txt";
 import { useZoneSaved } from "../../session/TimeZoneSync";
 import { useRead } from "../dashboard/useRead";
+import { EXAMPLE_PREDICTIONS } from "../pro/proExamples";
+import { GROUND, ProTeaser, holdsRead, useProNow } from "../pro/ProTeaser";
 import { ForecastDays } from "./charts";
 import { BandBox, BehindBox, BoxTitle, ReadOr, RingSign } from "./parts";
 import { bestTimeMini, forecastMini, plateauMini, predictionsFrom, weekGoalMini, type Mini } from "./predictionWords";
@@ -24,7 +26,10 @@ const PUSHUP_AT_WORK = { left: 0.184, top: 0.171, width: 0.609 } as const;
 
 export function Overview() {
   const zone = useZoneSaved();
-  const predictions = useRead(PREDICTIONS_READ, progressPredictionsSchema, zone);
+  // The predictions are KWAZO Pro's (21e-iii): a free person's phone never asks, and sees an example's under KWAZO Pro.
+  const pro = useProNow();
+  const free = pro === "free";
+  const predictions = useRead(PREDICTIONS_READ, progressPredictionsSchema, zone, holdsRead(pro));
   const records = useRead(RECORDS_READ, personalRecordsSchema, zone);
   return (
     <>
@@ -36,13 +41,19 @@ export function Overview() {
               icon="sparkles"
               colour="orangeLight"
               title="Predictions"
-              side={predictions.read.kind === "ok" ? <Txt kind="tiny">{predictionsFrom(predictions.read.data.workouts)}</Txt> : undefined}
+              side={!free && predictions.read.kind === "ok" ? <Txt kind="tiny">{predictionsFrom(predictions.read.data.workouts)}</Txt> : undefined}
             />
           }
         >
-          <ReadOr read={predictions.read} again={predictions.again} what="Predictions">
-            {(p) => <PredictionGrid p={p} />}
-          </ReadOr>
+          {free ? (
+            <ProTeaser place="predictions" ground={GROUND.box} inset={16} peek={190}>
+              <PredictionGrid p={EXAMPLE_PREDICTIONS} />
+            </ProTeaser>
+          ) : (
+            <ReadOr read={predictions.read} again={predictions.again} what="Predictions">
+              {(p) => <PredictionGrid p={p} />}
+            </ReadOr>
+          )}
         </BandBox>
       </Rise>
       <Rise delay={180}>

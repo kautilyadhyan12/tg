@@ -18,6 +18,8 @@ export function useRead<T>(
   path: string,
   shape: Shape<T>,
   fresh = 0,
+  /** True: not read at all, and the read stays loading (what only KWAZO Pro has, for a free person: 21e-iii). */
+  off = false,
 ): { read: Read<T>; again: () => void; begun: () => number; shownFrom: number; failedFrom: number } {
   const { session, state } = useSession();
   const navigation = useNavigation();
@@ -35,7 +37,7 @@ export function useRead<T>(
   const [failedFrom, setFailedFrom] = useState(0);
 
   const again = useCallback(() => {
-    if (me === null) return;
+    if (me === null || off) return;
     if (away.current) {
       wanted.current = true;
       return;
@@ -63,7 +65,7 @@ export function useRead<T>(
         again();
       }
     });
-  }, [session, me, path, shape]);
+  }, [session, me, path, shape, off]);
 
   useEffect(() => {
     if (fresh > 0) again();

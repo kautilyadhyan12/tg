@@ -221,6 +221,8 @@ const openHeldTab = () => {
 
 function FiveTabs({ mealStore, bodyStore, runStore }: Stores) {
   return (
+    // Whether the person has KWAZO Pro, for every page and layer under it, and its page opened from a lock (21e-iii).
+    <ProStateProvider>
     <PlacesProvider>
       <MealOutboxProvider store={mealStore}>
         <BodyOutboxProvider store={bodyStore}>
@@ -233,10 +235,7 @@ function FiveTabs({ mealStore, bodyStore, runStore }: Stores) {
                       <RunLayerProvider>
                         <WorkoutLayerProvider onNewWorkout={openNewWorkout}>
                           <NotificationsProvider onTapped={openTappedTab}>
-                            {/* Whether the person has KWAZO Pro, and its page opened from a lock (21e-iii). */}
-                            <ProStateProvider>
-                              <TabsOfPlaces />
-                            </ProStateProvider>
+                            <TabsOfPlaces />
                           </NotificationsProvider>
                         </WorkoutLayerProvider>
                       </RunLayerProvider>
@@ -249,6 +248,7 @@ function FiveTabs({ mealStore, bodyStore, runStore }: Stores) {
         </BodyOutboxProvider>
       </MealOutboxProvider>
     </PlacesProvider>
+    </ProStateProvider>
   );
 }
 

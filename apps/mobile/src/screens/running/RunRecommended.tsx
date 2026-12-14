@@ -26,6 +26,8 @@ import { GymNextRun, GymNoPlan, GymPlanFinished, GymPlanStarts, GymRunFrom, GymR
 import { RunChoiceRow, isSafeMode, runShownOf, shownGym, useRunChoice, useRunPlan } from "./RunChoice";
 import { ClearedSheet, dayName, heldLine, nextRun, todayGuide, weekLine } from "./RunPlanBox";
 import { RunPlanPage } from "./RunPlanPage";
+import { ExampleTodayRun, RecommendedFrame } from "../pro/proExamples";
+import { GROUND, ProTeaser } from "../pro/ProTeaser";
 import { ownCount, overCapLine, sessionDetail, sessionTitle, weekLeftLine } from "./runPlanWords";
 
 export const SAFE_MODE_WORDS = "No training plan until a professional has cleared you to exercise. You can still record a run.";
@@ -52,6 +54,16 @@ export function RunRecommended({ units, onOpenRunning }: { units: Units; onOpenR
   // A gym's run plan (37w): Safe mode shows none of it.
   const gym = read.kind === "ok" && !isSafeMode(read.data) ? shownGym(read.data, picked) : null;
   const going = layer.run !== null;
+  // The run plan is KWAZO Pro's (21e-iii): the server answers a free person with the lock itself, after Safe mode.
+  if (read.kind === "ok" && read.data.plan?.kind === "none" && read.data.plan.why === "pro_only") {
+    return (
+      <RecommendedFrame kind="running">
+        <ProTeaser place="runPlan" ground={GROUND.raised} inset={14} peek={170}>
+          <ExampleTodayRun units={units} />
+        </ProTeaser>
+      </RecommendedFrame>
+    );
+  }
 
   const create = () => {
     if (look !== null) look();
