@@ -792,7 +792,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 21e. **Paying in the app and production** (planned 2026-12-05 on Kd's prices, $7.99 a month and $69.99 a year, and his free plan, `rulings/2026-12-05-21e-plan.md`; split in six, buying first; `handoff/2026-12-05-21e-plan.md` keeps the line as first written and the plan).
       - 21e-i. [x] **A purchase on Google Play reaches the server** · merged 2026-12-13 · PR #794
       - 21e-ii. [x] **The plan page and Buy on the phone** · merged 2026-12-13 · PR #817
-      - 21e-iii. [ ] **What only the paid plan has**: Your meal plan, What to eat's ideas, your own daily numbers, the Nutrients page, the run plan, the pace chart and the predictions; on the free plan each shows a lock, one line and a button to the plan page.
+      - 21e-iii. [x] **What only the paid plan has** · merged 2026-12-14 · PR #823
       - 21e-iv. [ ] **The free plan's limits**: 7 days of history wherever a past day is read (workouts, runs, food, body), nothing deleted; 4 saved workouts of 10 exercises each; the camera on the starter exercises only, one of each family of movement.
       - 21e-v. [ ] **The two extra passes over paying in the app**, 21e-i to 21e-iv, before anybody outside the testers has it.
       - 21e-vi. [ ] **Production**: Stage 4 item 22 first; the store page's words and pictures with workouts and the camera; a business address; then published, on the free plans until the first paying customer, AWS's credit nearly used or sign-ins near Resend's free limit (`rulings/2026-12-05-release-487003.md`). The iPhone version is feature folder 2's item 41 since 2026-12-05 and no longer waits for this.
