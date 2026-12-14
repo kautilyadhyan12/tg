@@ -59,6 +59,7 @@ function server(world: World) {
     "/v1/nutrition/meals": ok({ items: [], nextCursor: null }),
     "/v1/nutrition/body-measurements": () => ({ status: 200, body: { items: world.measurements ?? [WEIGH_IN], nextCursor: null } }),
     "/v1/workouts": ok({ items: [], nextCursor: null, limitedToDays: free ? world.days : null, hasAnyWorkouts: false }),
+    "/v1/training/days": ok({ from: dayKey(364), to: dayKey(0), days: [], limitedToDays: free ? world.days : null }),
     "/v1/geo/runs": ok({ items: [RUN], nextCursor: null, months: [{ month: RUN.day.slice(0, 7), runs: 1, distanceM: RUN.distanceM }], total: { runs: 1, distanceM: RUN.distanceM } }),
     "/v1/geo/runs/records": ok({ k1: null, mile: null, k5: RECORD, k10: null, longest: null }),
     "/v1/geo/runs/days": ok({ month: RUN.day.slice(0, 7), days: [{ day: RUN.day, runs: 1, distanceM: RUN.distanceM }], first: RUN.day }),
@@ -91,6 +92,12 @@ async function openBody() {
   await openTab("Body");
   expect(await screen.findByText("Body Measurements")).toBeTruthy();
 }
+async function openCalendar() {
+  await openTab("Me");
+  await fireEvent.press(await screen.findByRole("button", { name: "Progress" }));
+  await openTab("Calendar");
+  expect(await screen.findByText("Activity")).toBeTruthy();
+}
 async function backDays(n: number) {
   await openTab("Food");
   for (let i = 0; i < n; i++) await fireEvent.press(await screen.findByRole("button", { name: "Previous day" }));
@@ -107,6 +114,16 @@ describe("the free plan's last 7 days on the phone (the worst thing: somebody wh
     expect(screen.queryByText("From your last 7 days")).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Pick a day" }));
     expect(await screen.findByText("Pick a day")).toBeTruthy();
+    expect(screen.queryByTestId(NOTE)).toBeNull();
+  });
+
+  it("WORST THING: Ravi, who pays, is told of no limit under his workouts' calendar, month or year", async () => {
+    const s = server({ days: -1 });
+    await open(s);
+    await planRead(s);
+    await openCalendar();
+    expect(screen.queryByTestId(NOTE)).toBeNull();
+    await fireEvent.press(screen.getByRole("radio", { name: "Year" }));
     expect(screen.queryByTestId(NOTE)).toBeNull();
   });
 
@@ -168,6 +185,17 @@ describe("a free person is told which days are shown, that the rest is kept, and
     });
   });
 
+  it("the workouts' calendar says the 7 days under its days, month and year", async () => {
+    const s = server({ days: 7 });
+    await open(s);
+    await planRead(s);
+    await openCalendar();
+    const note = await screen.findByTestId(NOTE);
+    expect(within(note).getByText("Any older workouts are still saved. KWAZO Pro shows them all.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("radio", { name: "Year" }));
+    expect(within(await screen.findByTestId(NOTE)).getByText("Showing your last 7 days")).toBeTruthy();
+  });
+
   it("Food: a day before the 7 shows the note in place of its macros and meals, never an empty day; the 7th day back is whole", async () => {
     const s = server({ days: 7 });
     await open(s);
@@ -195,6 +223,24 @@ describe("a free person is told which days are shown, that the rest is kept, and
     const note = await screen.findByTestId(NOTE);
     expect(within(note).getByText("Showing your last 7 days")).toBeTruthy();
     expect(s.asked.some((a) => a.path === "/v1/nutrition/food-week" && a.search === "?days=30")).toBe(false);
+  });
+
+  it("an older day's 30 days: the page's one note above, and one line in the box, never the note twice", async () => {
+    const s = server({ days: 7 });
+    await open(s);
+    await planRead(s);
+    await backDays(7);
+    expect(await screen.findByTestId(NOTE)).toBeTruthy();
+    await fireEvent.press(await screen.findByRole("tab", { name: "Week" }));
+    await fireEvent.press(await screen.findByRole("radio", { name: "30 days" }));
+    expect(await screen.findByText("KWAZO Pro shows all 30 days.")).toBeTruthy();
+    expect(screen.getAllByTestId(NOTE)).toHaveLength(1);
+    expect(screen.getAllByText("Showing your last 7 days")).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: SEE_PRO })).toHaveLength(1);
+    await fireEvent.press(screen.getByRole("button", { name: "Next day" }));
+    const note = await screen.findByTestId(NOTE);
+    expect(within(note).getByText("Showing your last 7 days")).toBeTruthy();
+    expect(screen.queryByText("KWAZO Pro shows all 30 days.")).toBeNull();
   });
 
   it("Body: the note under the entries; with none in the 7 days, never \"No measurements yet\"", async () => {

@@ -51,6 +51,8 @@ interface Ctx {
   today: string;
   /** Opens setup where the daily numbers are missing. */
   onSetup: () => void;
+  /** The page already shows the plan's note above (an older day): 30 days says it in one line, never a second note. */
+  noteAbove?: boolean;
 }
 
 /** The last 7 days, read again when the numbers or answers change (`fresh`), a meal is sent, or the day moves on. */
@@ -112,7 +114,11 @@ function WeekDetail({ week, ctx }: { week: FoodWeekResponse; ctx: Ctx }) {
       </View>
       {month ? (
         shortPlan ? (
-          <PastDaysNote things="meals" boxed={false} />
+          ctx.noteAbove === true ? (
+            <Txt kind="body">KWAZO Pro shows all 30 days.</Txt>
+          ) : (
+            <PastDaysNote things="meals" boxed={false} />
+          )
         ) : (
           <MonthRead figure={figure} ctx={ctx} />
         )

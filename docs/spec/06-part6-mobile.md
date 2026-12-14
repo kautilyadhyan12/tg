@@ -405,8 +405,9 @@ right after a run) and Progress's predictions. The phone asks for none of them. 
 whole days (`history_days`, read from the same `GET /v1/entitlements/me`); the server sends nothing older of workouts,
 runs (the list, its months and count, the calendar, the records), the food diary, 30 days of food, body measurements or a
 watch's gym workouts, and deletes nothing. Under Your runs, in its calendar, on the Food page in place of an older day's
-macros and meals, under 30 days of food, under Body and on the workout calendar's older day, one note says "Showing your
-last 7 days", that any older ones are still saved, and See KWAZO Pro; the running records say "From your last 7 days".
+macros and meals, under 30 days of food, under Body and under the workout calendar (month and year), one note says
+"Showing your last 7 days", that any older ones are still saved, and See KWAZO Pro; once on a page: an older day's 30 days
+of food say only "KWAZO Pro shows all 30 days." under the note above. The running records say "From your last 7 days".
 Nothing is said to a payer, or while the plan is not known. A run just finished is a new record against every run.
 
 ## 8. Auth on mobile

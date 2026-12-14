@@ -139,6 +139,8 @@ function Activity({ answer, onPhone, sent }: { answer: HistoryRange; onPhone: nu
       ) : (
         <YearView today={today} days={days} workouts={workouts} onDay={setDay} />
       )}
+      {/* A plan that shows only its last days (21e-iv-a): why the days before them are faint, under the days. */}
+      <PastDaysNote things="workouts" boxed={false} />
       <Sheet
         open={picking}
         title="Pick a month"

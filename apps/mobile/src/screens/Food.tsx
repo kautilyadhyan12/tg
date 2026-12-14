@@ -496,6 +496,7 @@ export function FoodScreen() {
             sent={view.sent}
             fresh={weekFresh}
             today={localDayKey(new Date())}
+            noteAbove={beyond}
             // Where the chart sends somebody with no daily numbers: the target weight when it is on the wrong side.
             onSetup={() => { setSetupAt(shownTargets.kind === "ok" && shownTargets.data.targetWrongSide ? "target" : "where"); }}
           />
