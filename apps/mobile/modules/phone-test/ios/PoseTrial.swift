@@ -21,6 +21,10 @@ public class PoseTrialAppDelegate: ExpoAppDelegateSubscriber {
     if ProcessInfo.processInfo.arguments.contains(PoseTrial.argument) {
       DispatchQueue.global(qos: .userInitiated).async { PoseTrial.run() }
     }
+    // 41h: Kd's proof videos, a picture at a time (PoseVideos.swift).
+    if ProcessInfo.processInfo.arguments.contains(PoseVideos.argument) {
+      DispatchQueue.global(qos: .userInitiated).async { PoseVideos.run() }
+    }
     #endif
     return true
   }

@@ -275,17 +275,23 @@ describe("what the walk keeps and talks to", () => {
     ["push", "41b-ii: a commit of the job's own, not a merge", true],
     ["workflow_dispatch", "", true],
     ["pull_request", "Merge pull request #780 from kautilyadhyan12/41b-i", false],
+    // 41h: the proof videos, asked for by hand, need the built app alone.
+    ["workflow_dispatch:videos", "", false],
+    ["workflow_dispatch:walk", "", true],
+    ["workflow_dispatch:line", "", true],
+    ["workflow_dispatch:everything", "", true],
     ["pull_request", "Merge pull request #783 from kautilyadhyan12/hip-thrusts-sit-up", false],
-  ])("%s %j: the walk comes after, %s", (event, message, walks) => {
-    expect(walksAfter(event, message, "kautilyadhyan12")).toBe(walks);
+  ])("%s %j: the walk comes after, %s", (started, message, walks) => {
+    const [event = "", what] = started.split(":");
+    expect(walksAfter(event, message, "kautilyadhyan12", what)).toBe(walks);
   });
 
   it("walks as afterMerge says, the pushed message handed over as words, while the built app's checks run at every phone change", () => {
     expect(walkJob).toMatch(/^ {4}if: needs\.iphone\.outputs\.walk == 'true'$/m);
     expect(code(workflow)).toContain("walk: ${{ steps.after.outputs.go }}");
-    expect(code(workflow).match(/^ {8}if: steps\.after\.outputs\.go == 'true'$/gm)).toHaveLength(2);
+    expect(code(workflow).match(/^ {8}if: steps\.after\.outputs\.go == 'true' \|\| env\.VIDEOS == 'true'$/gm)).toHaveLength(2);
     expect(code(workflow)).toContain(
-      "        id: after\n        env:\n          EVENT: ${{ github.event_name }}\n          MESSAGE: ${{ github.event.head_commit.message }}\n          OWNER: ${{ github.repository_owner }}\n        run: node apps/mobile/walk/afterMerge.mjs\n",
+      "        id: after\n        env:\n          EVENT: ${{ github.event_name }}\n          MESSAGE: ${{ github.event.head_commit.message }}\n          OWNER: ${{ github.repository_owner }}\n          WHAT: ${{ inputs.what }}\n        run: node apps/mobile/walk/afterMerge.mjs\n",
     );
     // A message is somebody's words: an env's value and the queue's name, never pasted into a script.
     expect(code(workflow).match(/github\.event\.head_commit\.message/g)).toHaveLength(2);

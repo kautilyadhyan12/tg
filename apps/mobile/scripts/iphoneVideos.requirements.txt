@@ -1,0 +1,5 @@
+# The laptop's own decoder, for the iPhone's reading of Kd's proof videos (ROADMAP Stage 5 41h): the laptop's OpenCV
+# (5.0.0.93, the version Android's pictures were made with) and the numpy it needs, on GitHub's Mac (Python 3.12, arm64),
+# each taken only by its SHA-256 as PyPI publishes it. Installed with --require-hashes --only-binary=:all:.
+opencv-python-headless==5.0.0.93 --hash=sha256:030ca5e0837a2963ab36ef896baa9767eb8d2b83353fb28af5a521e40dd8756f
+numpy==2.5.2 --hash=sha256:4bbd96c833ecc8cc069ce518078fc8c60cb9cbfb0fea5b7a803ad65035596d03 --hash=sha256:6e8172ddfcf5cf74b811d372b570b83c60bd2de87a6fbfbebdadb4a9bd9c6cbb
