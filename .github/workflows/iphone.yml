@@ -343,9 +343,11 @@ jobs:
       # The camera screen's own iPhone code (41g) reads the same clip live, as if it were the selfie camera
       # (modules/pose-camera/ios/Trial, in this build alone): every answer must be one the app's code takes, of the clip's
       # picture upright, its points the laptop's; the model the one the build fetched. Pictured while the clip still shows.
-      # And Google's pose library sends no usage report (NoUsageReports.cpp): with it, the app connected to
-      # play.googleapis.com about a minute after the model started (the line, 2026-12-14); so the app is kept open two
-      # minutes, and the iPhone's own log of its connections must name no address outside this Mac.
+      # Google's pose library sends no usage report (NoUsageReports.cpp): with it, the app connected to play.googleapis.com
+      # about a minute after the model started (the line, 2026-12-14); so the app is kept in front two minutes, every
+      # connection its process holds listed every two seconds and its whole log read. Then it is left as a person leaves
+      # it, and the still the iPhone keeps for its app switcher must be dark where the screen showed the clip
+      # (apps/mobile/scripts/iphoneCameraChecks.mjs judges both).
       - name: the camera reads a clip
         if: env.CHECKS == 'true'
         run: |
@@ -356,20 +358,30 @@ jobs:
           started=$(date +%s)
           launched=$(xcrun simctl launch "$DEVICE" "$BUNDLE" -kwazoCameraTrial)
           pid="${launched##*: }"
+          ( for _ in $(seq 1 60); do lsof -nP -a -i -p "$pid" 2> /dev/null || true; sleep 2; done ) > "$RUNNER_TEMP/camera-lsof.txt" &
+          sampler=$!
           for _ in $(seq 1 75); do
             if [ -f "$data/Documents/camera-trial.json" ]; then break; fi
             sleep 2
           done
           if [ -f "$data/Documents/camera-trial.json" ]; then xcrun simctl io "$DEVICE" screenshot "$OUT/camera-trial.png"; fi
           while [ $(( $(date +%s) - started )) -lt 120 ] && kill -0 "$pid" 2> /dev/null; do sleep 5; done
+          kill "$sampler" 2> /dev/null || true
           xcrun simctl spawn "$DEVICE" log show --last 4m --info --debug --style compact \
-            --predicate "processID == $pid AND subsystem == \"com.apple.network\"" > "$RUNNER_TEMP/camera-network.log" 2>&1 || true
+            --predicate "processID == $pid" > "$RUNNER_TEMP/camera-network.log" 2>&1 || true
+          touch "$RUNNER_TEMP/left"
+          xcrun simctl launch "$DEVICE" com.apple.Preferences > /dev/null
+          sleep 6
+          still=$(find "$data/Library/SplashBoard/Snapshots" -name '*.ktx' -newer "$RUNNER_TEMP/left" -not -path '*downscaled*' 2> /dev/null | head -1)
           xcrun simctl terminate "$DEVICE" "$BUNDLE" || true
           if [ ! -f "$data/Documents/camera-trial.json" ]; then echo "The camera trial wrote nothing in 150 s."; exit 1; fi
           echo "read in $(( $(date +%s) - started )) s"
-          outside=$(grep -oE 'hostname=[^ ]+' "$RUNNER_TEMP/camera-network.log" | grep -v -E '^hostname=(localhost|127\.0\.0\.1)\.?$' | sort -u || true)
-          if [ -n "$outside" ]; then echo "The app looked up addresses outside this Mac while the camera read: $outside"; exit 1; fi
-          echo "In $(( $(date +%s) - started )) s the app looked up no address outside this Mac ($(wc -l < "$RUNNER_TEMP/camera-network.log") lines of its network log)."
+          node apps/mobile/scripts/iphoneCameraChecks.mjs connections "$RUNNER_TEMP/camera-network.log" "$RUNNER_TEMP/camera-lsof.txt"
+          if [ -z "$still" ]; then echo "The iPhone kept no still of the app as it left."; exit 1; fi
+          sips -s format png "$still" --out "$OUT/camera-still.png" > /dev/null
+          sips -s format bmp "$OUT/camera-trial.png" --out "$RUNNER_TEMP/shown.bmp" > /dev/null
+          sips -s format bmp "$still" --out "$RUNNER_TEMP/still.bmp" > /dev/null
+          node apps/mobile/scripts/iphoneCameraChecks.mjs still "$RUNNER_TEMP/shown.bmp" "$RUNNER_TEMP/still.bmp"
           cp "$data/Documents/camera-trial.json" "$OUT/camera-trial.json"
           cd apps/mobile
           IPHONE_CAMERA_TRIAL="$OUT/camera-trial.json" pnpm exec vitest run test/iphonePoseCamera.test.ts

@@ -175,10 +175,18 @@ final class PoseOpening: PoseListener {
     guard let model else { return }
     let now = PoseOpening.nowMs()
     guard handover.mayHand(now) else { return }
-    guard let copy = copied(buffer) else { return }
+    // A picture that cannot be copied is the model's stop, said, and the set counted by hand; never a black screen that
+    // counts nothing, as Android's `picture` says any failure.
+    guard let copy = copied(buffer) else {
+      fail("model")
+      return
+    }
     let time = max(now, lastTime + 1)
     lastTime = time
     lock.lock()
+    // A picture out longer than the hand-over waits for its answer is lost: let go, so a model that stops answering never
+    // keeps every picture handed to it.
+    out = out.filter { $0.key >= now - lostMs }
     out[time] = (copy, frame)
     lock.unlock()
     // Told before the model is given it: its answer may come first.

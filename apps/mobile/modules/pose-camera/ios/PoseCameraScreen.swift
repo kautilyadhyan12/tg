@@ -119,6 +119,8 @@ private let cornerWidth: CGFloat = 3
 private let cornerArm: CGFloat = 26
 private let wordsAbove: CGFloat = 22
 private let wordsShadow: CGFloat = 6
+/// How far the words stay from the screen's edge: the camera screen's own corners' (CameraSet.tsx, 16).
+private let wordsEdge: CGFloat = 16
 
 /// The person the model found, drawn over the very picture it was read from. The picture fills the view, cut at its sides or
 /// top, and is mirrored, so a point at x across the picture lies at the mirror of x on the screen. Nothing when it follows
@@ -258,8 +260,13 @@ final class BodyOverlay: UIView {
         string: d.words,
         attributes: [.font: font, .foregroundColor: colour(d.gold), .kern: CGFloat(d.wordsSpacing) * growth, .shadow: shade])
       let lineBox = CGFloat(d.wordsLine) * growth
-      let y = boxTop - wordsAbove + (lineBox - (font.ascender - font.descender)) / 2
-      words.draw(at: CGPoint(x: boxLeft, y: y))
+      // Over the corners, but never off the screen's edge or under the clock, where a person filling the picture would put
+      // them.
+      let inside = safeAreaInsets
+      let wide = words.size().width
+      let x = max(inside.left + wordsEdge, min(boxLeft, w - inside.right - wordsEdge - wide))
+      let y = max(inside.top + wordsEdge / 4, boxTop - wordsAbove + (lineBox - (font.ascender - font.descender)) / 2)
+      words.draw(at: CGPoint(x: x, y: y))
     }
   }
 

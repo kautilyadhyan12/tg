@@ -86,7 +86,10 @@ final class CameraSource: NSObject, PictureSource, AVCaptureVideoDataOutputSampl
         connection.isVideoMirrored = false
       }
     }
-    // A steady speed no faster than the model reads (53a's runs): the camera's own work, and the phone's heat, with it.
+    session.commitConfiguration()
+    // A steady speed no faster than the model reads (53a's runs): the camera's own work, and the phone's heat, with it. Set
+    // once the camera's settings are in, from the speeds its picture then offers: Apple sets the speed back to the camera's
+    // own when its picture, the session's preset or its input changes.
     if let fps = PhoneAxes.frames(offered: device.activeFormat.videoSupportedFrameRateRanges.map { (least: $0.minFrameRate, most: $0.maxFrameRate) }),
       (try? device.lockForConfiguration()) != nil
     {
@@ -95,7 +98,6 @@ final class CameraSource: NSObject, PictureSource, AVCaptureVideoDataOutputSampl
       device.activeVideoMaxFrameDuration = each
       device.unlockForConfiguration()
     }
-    session.commitConfiguration()
     guard !isStopped else { return false }
     session.startRunning()
     return true

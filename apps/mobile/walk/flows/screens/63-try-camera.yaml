@@ -31,9 +31,14 @@ appId: ${APP_ID}
     visible:
       id: "camera-screen"
     timeout: 30000
-# The model is made and reads the clip's first pictures: a few seconds on the Mac.
+# A pause of eight seconds while the model is made and reads the clip (Maestro has no pause of its own: a wait for words
+# no screen shows). Longer than the camera screen's five seconds with no picture, so a camera that stopped has said so.
 - extendedWaitUntil:
-    visible: "The walk waits here"
+    visible: "No screen shows these words"
     timeout: 8000
     optional: true
+# Still the camera's set, never one counted by hand: the camera's own bar is there, and the box a stopped camera opens
+# (with Skip exercise) is not.
+- assertVisible: "Reps, weight, pause"
+- assertNotVisible: "Skip exercise"
 - takeScreenshot: 63-try-camera

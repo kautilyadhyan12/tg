@@ -2,6 +2,9 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { IPHONE_ASKS } from "../app.config";
+import { SHOWN_LEAST, STILL_MOST, brightness, outsideConnections } from "../scripts/iphoneCameraChecks.mjs";
+import { colours } from "../src/look/colours";
+import { MOST_TEXT_GROWTH } from "../src/look/sizing";
 import { MODELS } from "../../../packages/movement/scripts/phoneRun";
 import { BODY_RULES } from "../src/camera/skeleton";
 import { ANSWERS, ANSWER_LIMIT, CLIP, MIDDLE_LIMIT, judgeCameraTrial } from "./cameraTrial";
@@ -63,8 +66,12 @@ describe("the worst thing first: the iPhone's camera keeps and sends nothing of 
   });
 
   it("no file is written, no picture is made into one, nothing is recorded or kept", () => {
+    // What it may use at all: the camera, the motion readings, the pictures' memory, the pose library, the screen. Nothing
+    // that stores (Photos, ImageIO, CloudKit, Core Data, SQLite) or reaches out (Network, WebKit) can be imported.
+    const imported = [...new Set(appFiles.flatMap((p) => [...text(p).matchAll(/^import (\w+)$/gm)].map((m) => m[1])))].sort();
+    expect(imported).toEqual(["AVFoundation", "CoreMotion", "CoreVideo", "ExpoModulesCore", "Foundation", "MediaPipeTasksVision", "QuartzCore", "UIKit", "VideoToolbox"]);
     expect(code).not.toMatch(
-      /FileManager|FileHandle|OutputStream|\.write\(|write\(to:|createFile|fopen|fwrite|AVAssetWriter|AVCaptureMovieFileOutput|AVCapturePhotoOutput|AVCaptureFileOutput|UserDefaults|NSKeyedArchiver|NSCoding|jpegData|pngData|heicData|UIImageWriteToSavedPhotosAlbum|PHPhotoLibrary|PHAsset|NSPersistentContainer|CoreData|sqlite|documentDirectory|cachesDirectory|temporaryDirectory|NSTemporaryDirectory|SecItem|UIPasteboard|ReplayKit|RPScreenRecorder/,
+      /FileManager|FileHandle|OutputStream|\.write\(|write\(to:|createFile|fopen|fwrite|AVAssetWriter|AVCaptureMovieFileOutput|AVCapturePhotoOutput|AVCaptureFileOutput|UserDefaults|NSKeyedArchiver|NSCoding|NSFileCoordinator|jpegData|pngData|heicData|UIImageWriteToSavedPhotosAlbum|PHPhotoLibrary|PHAsset|CGImageDestination|NSUbiquitousKeyValueStore|CKContainer|CKDatabase|NSPersistentContainer|CoreData|sqlite|documentDirectory|cachesDirectory|temporaryDirectory|NSTemporaryDirectory|SecItem|UIPasteboard|ReplayKit|RPScreenRecorder|dlopen|dlsym|NSClassFromString/,
     );
     // Its one read: the model the build put in the app.
     expect(code.match(/Bundle\(|Bundle\.main/g)).toHaveLength(2);
@@ -81,7 +88,7 @@ describe("the worst thing first: the iPhone's camera keeps and sends nothing of 
     expect(code.match(/NSLog\(/g)).toHaveLength(1);
     expect(opening).toContain('NSLog("PoseCamera: the %@ stopped", reason)');
     // `reason` is one of two words.
-    expect([...opening.matchAll(/fail\("(\w+)"\)/g)].map((m) => m[1]).sort()).toEqual(["camera", "camera", "model", "model", "model"]);
+    expect([...opening.matchAll(/fail\("(\w+)"\)/g)].map((m) => m[1]).sort()).toEqual(["camera", "camera", "model", "model", "model", "model"]);
   });
 
   it("each answer goes to the screen, with the picture it was read from, and nowhere else", () => {
@@ -121,6 +128,19 @@ describe("the worst thing first: the iPhone's camera keeps and sends nothing of 
     expect(plugin).toContain('const REPORTER = ["clearcut_logging_client.o"];');
   });
 
+  it("the iPhone check proves it at every change: the still the iPhone keeps as the app leaves, and every connection the app makes", () => {
+    const step = (/- name: the camera reads a clip\n([\s\S]*?)\n {6}- name: /.exec(text(join(mobile, "..", "..", ".github", "workflows", "iphone.yml")))?.[1]) ?? "";
+    // Every connection the app's own process holds, every two seconds while it reads, and all of its log.
+    expect(step).toContain('lsof -nP -a -i -p "$pid"');
+    expect(step).toContain('--predicate "processID == $pid"');
+    expect(step).toContain('node apps/mobile/scripts/iphoneCameraChecks.mjs connections "$RUNNER_TEMP/camera-network.log" "$RUNNER_TEMP/camera-lsof.txt"');
+    // Then the app is left as a person leaves it, and the still Apple keeps for the app switcher is measured beside the
+    // screen it was taken from.
+    expect(step).toContain('xcrun simctl launch "$DEVICE" com.apple.Preferences');
+    expect(step).toContain("SplashBoard/Snapshots");
+    expect(step).toContain('node apps/mobile/scripts/iphoneCameraChecks.mjs still "$RUNNER_TEMP/shown.bmp" "$RUNNER_TEMP/still.bmp"');
+  });
+
   it("the module asks for no permission of its own: the camera's question is the app's, asked before the camera screen", () => {
     expect(code).not.toMatch(/requestAccess|authorizationStatus|requestAuthorization|Info\.plist|NSCameraUsageDescription/);
     expect(IPHONE_ASKS.NSCameraUsageDescription).toMatch(/count your reps and check your form/);
@@ -144,6 +164,24 @@ describe("the worst thing first: the iPhone's camera keeps and sends nothing of 
     expect(gated?.[1]).toContain("SWIFT_ACTIVE_COMPILATION_CONDITIONS");
     expect(podspec.replace(gated?.[1] ?? "", "")).not.toContain("'Trial/");
     expect(podspec).toContain("s.source_files   = ['*.swift', '*.cpp']");
+  });
+});
+
+describe("the walk's Try the camera (part 63)", () => {
+  const part = text(join(mobile, "walk", "flows", "screens", "63-try-camera.yaml"));
+  const walk = text(join(mobile, "walk", "walk.mjs"));
+
+  it("pictures the camera's set only while the camera is still counting it, never one turned to counting by hand", () => {
+    expect(part).toMatch(/- assertVisible: "Reps, weight, pause"\n- assertNotVisible: "Skip exercise"\n- takeScreenshot: 63-try-camera\n/);
+    // The pause outlasts the camera screen's five seconds with no picture.
+    expect(part).toMatch(/visible: "No screen shows these words"\n\s+timeout: 8000/);
+    expect(opening).toContain("private let quietSeconds = 5.0");
+  });
+
+  it("puts the clip in the app's own folder after sign-in, which clears it, and before the screens", () => {
+    expect(walk).toMatch(/if \(!cameraClip\(device, appId, say\)\) failed = true;\n\s+if \(!part\("screens", true\)\) failed = true;/);
+    expect(walk).toContain('join(folder, "Documents", "camera-clip.mp4")');
+    expect(text(join(mobile, "walk", "flows", "sign-in-email.yaml"))).toContain("clearState: true");
   });
 });
 
@@ -175,6 +213,9 @@ describe("the same camera as Android's (51b-ii, 53a to 53i)", () => {
     expect(screen).toContain("xs[k] = w - (left + CGFloat(x) * wide)");
     expect(screen).toContain("ys[k] = top + CGFloat(y) * tall");
     expect(screen).toContain("seen[k] = x.isFinite && y.isFinite && p[k * 4 + 2] >= sure && p[k * 4 + 3] >= sure");
+    // The words over the corners stay on the screen and clear of the clock, wherever the person stands.
+    expect(screen).toContain("let x = max(inside.left + wordsEdge, min(boxLeft, w - inside.right - wordsEdge - wide))");
+    expect(screen).toContain("let y = max(inside.top + wordsEdge / 4, boxTop - wordsAbove + (lineBox - (font.ascender - font.descender)) / 2)");
   });
 
   it("one stream, the model's, at a steady speed no faster than it reads, in the picture 51b-ii ran", () => {
@@ -183,6 +224,13 @@ describe("the same camera as Android's (51b-ii, 53a to 53i)", () => {
     expect(camera.match(/addOutput\(/g)).toHaveLength(1);
     expect(camera).toContain("device.activeVideoMinFrameDuration = each\n      device.activeVideoMaxFrameDuration = each");
     expect(file("PhoneAxes.swift")).toContain("static let framesMost = 24\n  static let framesLeast = 15");
+    // Set once the camera's settings are in and before it starts: Apple sets the speed back as the preset or the input
+    // changes.
+    const committed = camera.indexOf("session.commitConfiguration()\n    // A steady speed");
+    expect(committed).toBeGreaterThan(0);
+    expect(camera.indexOf("device.activeVideoMinFrameDuration = each")).toBeGreaterThan(committed);
+    expect(camera.indexOf("session.startRunning()")).toBeGreaterThan(camera.indexOf("device.unlockForConfiguration()"));
+    expect(camera.match(/session\.commitConfiguration\(\)/g)).toHaveLength(3);
     // The camera never changes the app's sound: the coach's voice and the person's music keep theirs.
     expect(camera).toContain("session.automaticallyConfiguresApplicationAudioSession = false");
   });
@@ -190,7 +238,9 @@ describe("the same camera as Android's (51b-ii, 53a to 53i)", () => {
   it("one picture read and one waiting, one lost after half a second, none handed over to wait for nothing (53f, 53i)", () => {
     expect(opening).toContain("private let outMost = 2");
     expect(opening).toContain("private let lostMs: Int64 = 500");
-    expect(opening).toMatch(/guard let model else \{ return \}\n\s+let now = PoseOpening\.nowMs\(\)\n\s+guard handover\.mayHand\(now\) else \{ return \}\n\s+guard let copy = copied\(buffer\)/);
+    expect(opening).toMatch(/guard let model else \{ return \}\n\s+let now = PoseOpening\.nowMs\(\)\n\s+guard handover\.mayHand\(now\) else \{ return \}\n(\s+\/\/.*\n)+\s+guard let copy = copied\(buffer\) else \{\n\s+fail\("model"\)/);
+    // A picture out longer than the hand-over waits is let go, so a model that stops answering keeps no pile of them.
+    expect(opening).toMatch(/out = out\.filter \{ \$0\.key >= now - lostMs \}\n\s+out\[time\] = \(copy, frame\)/);
     expect(opening).toMatch(/handover\.handed\(time\)\n\s+do \{\n\s+try model\.detectAsync\(image: MPImage\(pixelBuffer: copy\), timestampInMilliseconds: Int\(time\)\)/);
     expect(opening).toContain("handover.answered(at, at: PoseOpening.nowMs())");
     const handover = file("Handover.swift");
@@ -260,10 +310,93 @@ describe("the same camera as Android's (51b-ii, 53a to 53i)", () => {
     expect(module).toContain('Prop("drawing") { (view: PoseCameraView, drawing: BodyDrawing) in view.setDrawing(drawing) }');
     expect(module).toContain('Prop("active") { (view: PoseCameraView, active: Bool) in view.setActive(active) }');
     expect(module).toContain('Events("onPose", "onProblem")');
-    // The trial draws the app's own lines and joints.
+    // The trial draws the app's own drawing (CameraSet.tsx's BODY_DRAWING), every value of it.
     const trial = file("Trial/CameraTrial.swift");
     expect(trial).toContain(`lines: [${BODY_RULES.lines.join(", ")}]`);
     expect(trial).toContain(`joints: [${BODY_RULES.joints.join(", ")}]`);
+    expect(trial).toContain(`nose: ${String(BODY_RULES.nose)},\n    sure: ${String(BODY_RULES.sure)},\n    room: ${String(BODY_RULES.room)},`);
+    const cameraSet = text(join(mobile, "src", "screens", "camera", "CameraSet.tsx"));
+    const words = /export const TRACKING_WORDS = "([^"]+)";/.exec(cameraSet)?.[1] ?? "";
+    expect(trial).toContain(`words: "${words.toUpperCase()}",`);
+    expect(cameraSet).toContain("font: fonts.bold,");
+    const look = text(join(mobile, "src", "look", "Txt.tsx"));
+    expect(trial).toContain(`font: "${/\n\s+bold: "([^"]+)"/.exec(look)?.[1] ?? ""}",`);
+    const eyebrow = /export const EYEBROW = \{ size: ([\d.]+), line: ([\d.]+), spacing: ([\d.]+) \}/.exec(look);
+    expect(trial).toContain(`wordsSize: ${eyebrow?.[1] ?? ""},\n    wordsLine: ${eyebrow?.[2] ?? ""},\n    wordsSpacing: ${eyebrow?.[3] ?? ""},`);
+    expect(trial).toContain(`wordsGrowth: ${String(MOST_TEXT_GROWTH)},`);
+    // Each colour as React Native's processColor hands it over (alpha, red, green, blue; alpha rounded from its share).
+    const argb = (css: string): string => {
+      const hex = /^#([0-9a-f]{6})$/i.exec(css);
+      const rgba = /^rgba\((\d+),(\d+),(\d+),([\d.]+)\)$/.exec(css.replace(/\s/g, ""));
+      const [a, r, g, b] = hex ? [255, ...[0, 2, 4].map((i) => parseInt(hex[1]?.slice(i, i + 2) ?? "", 16))] : rgba ? [Math.round(Number(rgba[4]) * 255), Number(rgba[1]), Number(rgba[2]), Number(rgba[3])] : [];
+      const n = [a, r, g, b].map((v) => (v ?? 0).toString(16).toUpperCase().padStart(2, "0")).join("");
+      return `0x${n.slice(0, 4)}_${n.slice(4)}`;
+    };
+    for (const [key, colour] of [["line", colours.bodyLine], ["glow", colours.bodyGlow], ["halo", colours.bodyHalo], ["joint", colours.bodyJoint], ["gold", colours.gold], ["shadow", colours.wordShadow]] as const) {
+      expect(cameraSet).toContain(`${key}: argb(colours.${{ line: "bodyLine", glow: "bodyGlow", halo: "bodyHalo", joint: "bodyJoint", gold: "gold", shadow: "wordShadow" }[key]}),`);
+      expect(trial).toMatch(new RegExp(`\\b${key}: ${argb(colour)}[,)]`));
+    }
+  });
+});
+
+// The check's two judgements (scripts/iphoneCameraChecks.mjs), on what GitHub's Mac printed on the line (run 49245565753,
+// 2026-12-14): before-log.txt and before-lsof.txt are the app's own lines with Google's usage client still in the library
+// (its log as `log show --info --debug` wrote it, each line cut at 240 characters; its connections as the line's sampler
+// wrote them, lsof's own columns 8 to 10); shown.bmp the trial's own picture of the clip on the screen, made small.
+const CHECKS = join(__dirname, "fixtures", "camera-checks");
+
+describe("judging the app's connections while the camera reads", () => {
+  it("names Google's usage report, as the app sent it with the library as Google builds it", () => {
+    expect(outsideConnections(text(join(CHECKS, "before-log.txt")), text(join(CHECKS, "before-lsof.txt")))).toEqual([
+      "began GTMSessionFetcher",
+      "connected to 172.217.117.4:443",
+      "looked up play.googleapis.com.",
+    ]);
+  });
+
+  it("each sign of it alone is enough: a look-up, a connection, the upload helper's task", () => {
+    expect(outsideConnections("nw_resolver_host_resolve_callback [C1.1.1] error=NoError(0) hostname=play.googleapis.com. addr=IPv4#1", "")).toHaveLength(1);
+    expect(outsideConnections("", "Feature2 23922 runner 30u IPv4 0x1 0t0 TCP 192.168.64.6:55252->172.217.117.4:443 (ESTABLISHED)")).toHaveLength(1);
+    expect(outsideConnections("Created background task <_UIBackgroundTaskInfo: 0x1>: taskID = 2, taskName = GTMSessionFetcher, creationTime = 3128", "")).toHaveLength(1);
+  });
+
+  it("passes what stays on the Mac, and nothing at all", () => {
+    expect(outsideConnections("hostname=localhost. addr=IPv4#7f000001", "Feature2 1 runner 30u IPv4 0x1 0t0 TCP 127.0.0.1:55001->127.0.0.1:3001 (ESTABLISHED)\nFeature2 1 runner 31u IPv6 0x1 0t0 TCP [::1]:55002->[::1]:3001 (ESTABLISHED)")).toEqual([]);
+    expect(outsideConnections("", "")).toEqual([]);
+  });
+});
+
+/** A BMP of the size given, every point the colour given, as `sips -s format bmp` writes one (24 bits, rows from the foot). */
+function plainBmp(width: number, height: number, value: number): Buffer {
+  const row = Math.floor((24 * width + 31) / 32) * 4;
+  const out = Buffer.alloc(54 + row * height, 0);
+  out.write("BM", 0, "latin1");
+  out.writeUInt32LE(out.length, 2);
+  out.writeUInt32LE(54, 10);
+  out.writeUInt32LE(40, 14);
+  out.writeInt32LE(width, 18);
+  out.writeInt32LE(height, 22);
+  out.writeUInt16LE(1, 26);
+  out.writeUInt16LE(24, 28);
+  for (let y = 0; y < height; y++) out.fill(value, 54 + y * row, 54 + y * row + width * 3);
+  return out;
+}
+
+describe("judging the still the iPhone keeps for its app switcher", () => {
+  const shown = readFileSync(join(CHECKS, "shown.bmp"));
+
+  it("knows the clip on the screen for bright, and a black still for dark", () => {
+    expect(brightness(shown)).toBeGreaterThan(SHOWN_LEAST);
+    expect(brightness(plainBmp(60, 130, 0))).toBe(0);
+    expect(brightness(plainBmp(61, 3, 200))).toBe(200);
+  });
+
+  it("would fail a still with the person's picture on it", () => {
+    expect(brightness(shown)).toBeGreaterThan(STILL_MOST);
+  });
+
+  it("refuses what it cannot read", () => {
+    expect(() => brightness(Buffer.from("not a picture"))).toThrow(/Not a BMP/);
   });
 });
 
