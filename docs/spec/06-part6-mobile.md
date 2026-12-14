@@ -401,6 +401,14 @@ opens the KWAZO Pro page: What to eat and Recommended For You's Food, My own dai
 day's, a meal's, a photo scan's), the Training plan box and Recommended For You's Running, a run's pace chart (saved and
 right after a run) and Progress's predictions. The phone asks for none of them. Meal ideas after a workout stay free.
 
+**As built (ROADMAP Stage 5 21e-iv-a, 2026-12-14; `src/screens/pro/PastDays.tsx`).** The free plan shows a person's last 7
+whole days (`history_days`, read from the same `GET /v1/entitlements/me`); the server sends nothing older of workouts,
+runs (the list, its months and count, the calendar, the records), the food diary, 30 days of food, body measurements or a
+watch's gym workouts, and deletes nothing. Under Your runs, in its calendar, on the Food page in place of an older day's
+macros and meals, under 30 days of food, under Body and on the workout calendar's older day, one note says "Showing your
+last 7 days", that any older ones are still saved, and See KWAZO Pro; the running records say "From your last 7 days".
+Nothing is said to a payer, or while the plan is not known. A run just finished is a new record against every run.
+
 ## 8. Auth on mobile
 
 Refresh token in **SecureStore** (Keychain/Keystore), access token in

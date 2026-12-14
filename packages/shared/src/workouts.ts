@@ -99,9 +99,9 @@ export const workoutPageSchema = z.object({
    *  Added 2026-08-15 after the dashboard-stats T3 round 2 found a Critical the
    *  gate alone made unfixable. **`limitedToDays` cannot distinguish two people
    *  who need opposite sentences.** Everyone is on a plan with a gate — no
-   *  subscription resolves to the free plan's 90 days
-   *  (`entitlements/service.ts:95-99` → `seed.ts:44`) — so BOTH of these are
-   *  `{ items: [], limitedToDays: 90 }`:
+   *  subscription resolves to the free plan's days (7 since 21e-iv-a, 90
+   *  before; `seed.ts`'s free plan) — so BOTH of these are
+   *  `{ items: [], limitedToDays: 7 }`:
    *
    *    · someone who signed up ten seconds ago and has never trained;
    *    · someone with years of history, all of it older than the window.
