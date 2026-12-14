@@ -6,12 +6,12 @@ import { PREDICTIONS_CALC_VERSION, type ProgressPredictions, type Units } from "
 import type { ReactNode } from "react";
 import { Image, StyleSheet, View } from "react-native";
 import { Card } from "../../look/Card";
-import { colours } from "../../look/colours";
+import { colours, raisedArtFadeAcross, raisedArtFadeDown } from "../../look/colours";
 import { Field } from "../../look/Field";
 import { Icon } from "../../look/Icon";
 import { Txt } from "../../look/Txt";
 import { useKindTabs, type RecommendedKind } from "../dashboard/KindTabs";
-import { distance, unitWord } from "../running/runWords";
+import { EASY_BY_FEEL, planDistance } from "../running/runPlanWords";
 import { pictures } from "../../look/pictures";
 import { Eyebrow, FoodLines, FromRow, NumberTiles, ART_SIZE, type FoodLine } from "../food/MealCard";
 import { PaceChart } from "../running/PaceChart";
@@ -59,8 +59,9 @@ export function ExampleOwnNumbers() {
     { label: "Carbs (g)", value: "210" },
     { label: "Fat (g)", value: "70" },
   ];
+  // A row of its own over the boxes for the EXAMPLE mark, so it never sits on a box's name.
   return (
-    <View style={styles.fields}>
+    <View style={[styles.fields, styles.markRow]}>
       {boxes.map((b) => (
         <View key={b.label} style={styles.half}>
           <Field label={b.label} value={b.value} onChange={none} disabled />
@@ -133,11 +134,14 @@ export function ExampleTodayRun({ units }: { units: Units }) {
       <View style={[styles.grow, styles.gap]}>
         <FromRow badge={{ icon: "sparkles" }} title="Picked for you" sub={exampleWeekLine(units)} />
         <Eyebrow words="Today’s run" />
-        <Txt kind="h2">{`Easy run · ${distance(EXAMPLE_PLAN.todayM, units)} ${unitWord(units)}`}</Txt>
-        <Txt kind="small">Easy, conversational pace</Txt>
+        <Txt kind="h2">{`Easy run · ${planDistance(EXAMPLE_PLAN.todayM, units)}`}</Txt>
+        <Txt kind="small">{EASY_BY_FEEL}</Txt>
       </View>
+      {/* The drawing melts into the box on every side, as the real box's does (Kd, 2026-11-11). */}
       <View style={styles.art}>
         <Image source={pictures.runner} resizeMode="cover" style={styles.fill} accessible={false} />
+        <View style={[StyleSheet.absoluteFill, styles.fadeAcross]} />
+        <View style={[StyleSheet.absoluteFill, styles.fadeDown]} />
       </View>
     </View>
   );
@@ -145,7 +149,7 @@ export function ExampleTodayRun({ units }: { units: Units }) {
 
 /** "10K plan · Week 2 · 20 km", in the person's own units. */
 export const exampleWeekLine = (units: Units): string =>
-  `${EXAMPLE_PLAN.goal} · Week ${String(EXAMPLE_PLAN.week)} · ${distance(EXAMPLE_PLAN.weekM, units)} ${unitWord(units)}`;
+  `${EXAMPLE_PLAN.goal} · Week ${String(EXAMPLE_PLAN.week)} · ${planDistance(EXAMPLE_PLAN.weekM, units)}`;
 
 /** A 10K plan's second week: runs on Monday, Wednesday, Friday and Sunday, Monday's done. */
 export const EXAMPLE_WEEK = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
@@ -167,6 +171,9 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   art: { width: ART_SIZE, height: ART_SIZE },
   fill: { width: "100%", height: "100%" },
+  fadeAcross: { experimental_backgroundImage: raisedArtFadeAcross },
+  fadeDown: { experimental_backgroundImage: raisedArtFadeDown },
   fields: { flexDirection: "row", flexWrap: "wrap", columnGap: 10, rowGap: 12 },
   half: { flexGrow: 1, flexBasis: 140 },
+  markRow: { paddingTop: 30 },
 });

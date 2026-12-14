@@ -87,7 +87,8 @@ export function PaceChart({ paceLine, hillLine, distanceM, movingS, units, figur
   const lo = n === 0 ? 0 : Math.min(Math.max(Math.min(...paceLine), average * FLOOR_SHARE), slowEdge, average, hi - 1);
   const hills = hillLine.length === n ? hillLine : [];
   const { fontScale } = useWindowDimensions();
-  const LEFT = Math.ceil(LABEL_W * fontScale) + 6;
+  // No room kept for paces that are not written.
+  const LEFT = figures ? Math.ceil(LABEL_W * fontScale) + 6 : 0;
   const plotW = Math.max(0, width - LEFT - RIGHT);
   const plotH = HEIGHT - TOP - BOTTOM;
   const x = (i: number): number => LEFT + (n > 1 ? (plotW * i) / (n - 1) : 0);

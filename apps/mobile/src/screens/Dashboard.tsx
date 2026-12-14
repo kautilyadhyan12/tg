@@ -58,6 +58,7 @@ import { useRead, type Read } from "./dashboard/useRead";
 import { IDEAS_READ } from "./food/MealIdeas";
 import { Recommended } from "./food/MealPlan";
 import { ExampleMealPlan, RecommendedFrame } from "./pro/proExamples";
+import { ART_SIZE } from "./food/MealCard";
 import { GROUND, ProTeaser, useProNow } from "./pro/ProTeaser";
 import { useSetupFirst } from "./setupFirst";
 import { useMealOutbox } from "./food/MealOutbox";
@@ -271,7 +272,7 @@ export function DashboardScreen() {
         ) : pro === "free" ? (
           // Meal plans and meal ideas are KWAZO Pro's (21e-iii): an example's under KWAZO Pro, and no read of either.
           <RecommendedFrame kind="food">
-            <ProTeaser place="eat" ground={GROUND.raised} inset={14} peek={170}>
+            <ProTeaser place="eat" ground={GROUND.raised} inset={14} peek={170} exampleTop={ART_SIZE + 6}>
               <ExampleMealPlan art />
             </ProTeaser>
           </RecommendedFrame>

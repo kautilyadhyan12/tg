@@ -4,7 +4,7 @@
 // KWAZO Pro page. Only that box; the rest of the page is as it always is. The example is never the person's own
 // numbers, and a screen reader hears only KWAZO Pro, the line and the button.
 import type { ReactNode } from "react";
-import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { PixelRatio, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { Button } from "../../look/Button";
 import { colours, raisedShade, sizes } from "../../look/colours";
 import { Icon } from "../../look/Icon";
@@ -43,7 +43,8 @@ export const useProNow = (): ProNow => useProState().now;
 export const holdsRead = (now: ProNow): boolean => now === "free" || now === "loading";
 
 /** The fade is drawn as thin strips of the box's own ground, each a little less see-through, so it ends in exactly the
- *  box's colour whatever that colour is (a raised box's runs from left to right). */
+ *  box's colour whatever that colour is (a raised box's runs from left to right). Each strip starts and ends on a whole
+ *  pixel of the phone's screen: strips that met between pixels left thin lines across the words (21e-iii's walk). */
 const STRIPS = Array.from({ length: 24 }, (_, i) => i);
 const FADE_SHARE = 0.62;
 
@@ -53,6 +54,8 @@ export function ProTeaser({
   ground,
   peek = 150,
   inset = 0,
+  exampleTop = 0,
+  mark = true,
 }: {
   place: TeaserPlace;
   /** The look: one fixed example, the same for everybody. */
@@ -63,23 +66,26 @@ export function ProTeaser({
   peek?: number;
   /** The box's padding at each side, so the fade reaches the box's edges. */
   inset?: number;
+  /** How far down the EXAMPLE mark sits: under a picture at the look's top right, never on it. */
+  exampleTop?: number;
+  /** False: the box draws `ExampleMark` itself, in its title row. */
+  mark?: boolean;
 }) {
   const { open } = useProState();
-  const fade = Math.round(peek * FADE_SHARE);
+  const strip = Math.max(PixelRatio.roundToNearestPixel((peek * FADE_SHARE) / STRIPS.length), 1 / PixelRatio.get());
+  const fade = strip * STRIPS.length;
+  const height = PixelRatio.roundToNearestPixel(peek);
   return (
     <View testID={`pro-teaser-${place}`}>
-      <View style={[styles.look, { height: peek }]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {/* Out to the box's edges, so nothing near them is cut; the look itself keeps the box's own width. */}
+      <View style={[styles.look, { height, marginHorizontal: -inset, paddingHorizontal: inset }]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {children}
-        <View style={[styles.fade, { height: fade, left: -inset, right: -inset }]}>
+        <View style={[styles.fade, { top: height - fade, height: fade, left: 0, right: 0 }]}>
           {STRIPS.map((i) => (
-            <View key={i} style={[styles.strip, ground, { opacity: (i + 1) / STRIPS.length }]} />
+            <View key={i} style={[styles.strip, ground, { top: i * strip, height: strip, opacity: (i + 1) / STRIPS.length }]} />
           ))}
         </View>
-        <View style={styles.example}>
-          <Txt kind="tiny" colour="textSoft" style={styles.exampleWords}>
-            {EXAMPLE_WORD.toUpperCase()}
-          </Txt>
-        </View>
+        {mark ? <ExampleMark style={[styles.markAt, { top: exampleTop, right: inset }]} /> : null}
       </View>
       <View style={styles.pro}>
         <View style={styles.head}>
@@ -95,14 +101,23 @@ export function ProTeaser({
   );
 }
 
+/** EXAMPLE, over a look made from the example: never read out, as the look is not. */
+export function ExampleMark({ style }: { style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[styles.example, style]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Txt kind="tiny" colour="textSoft" style={styles.exampleWords}>
+        {EXAMPLE_WORD.toUpperCase()}
+      </Txt>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   look: { overflow: "hidden" },
-  fade: { position: "absolute", bottom: 0 },
-  strip: { flex: 1 },
+  fade: { position: "absolute" },
+  strip: { position: "absolute", left: 0, right: 0 },
+  markAt: { position: "absolute" },
   example: {
-    position: "absolute",
-    top: 0,
-    right: 0,
     paddingHorizontal: 9,
     paddingVertical: 3,
     borderRadius: sizes.round,
@@ -114,5 +129,5 @@ const styles = StyleSheet.create({
   pro: { alignItems: "center", gap: 6, marginTop: -18, paddingBottom: 4 },
   head: { flexDirection: "row", alignItems: "center", gap: 8 },
   line: { textAlign: "center", color: colours.textSoft },
-  button: { marginTop: 8 },
+  button: { marginTop: 8, alignSelf: "center" },
 });

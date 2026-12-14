@@ -58,7 +58,7 @@ export function RunRecommended({ units, onOpenRunning }: { units: Units; onOpenR
   if (read.kind === "ok" && read.data.plan?.kind === "none" && read.data.plan.why === "pro_only") {
     return (
       <RecommendedFrame kind="running">
-        <ProTeaser place="runPlan" ground={GROUND.raised} inset={14} peek={170}>
+        <ProTeaser place="runPlan" ground={GROUND.raised} inset={14} peek={170} exampleTop={ART_SIZE + 6}>
           <ExampleTodayRun units={units} />
         </ProTeaser>
       </RecommendedFrame>

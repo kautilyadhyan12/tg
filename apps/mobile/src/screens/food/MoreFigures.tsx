@@ -59,8 +59,11 @@ const EXAMPLE_DAILY = dailyAmountsFor(30, "female");
 export function Nutrients(props: ListProps) {
   if (useProNow() === "free") {
     return (
-      <ProTeaser place="nutrients" ground={GROUND.sheet} inset={sizes.edge} peek={300}>
-        <FiguresList items={EXAMPLE_ITEMS} daily={EXAMPLE_DAILY} />
+      <ProTeaser place="nutrients" ground={GROUND.sheet} inset={sizes.edge} peek={320}>
+        {/* A row of its own over the jars for the EXAMPLE mark, so it never sits on one. */}
+        <View style={styles.markRow}>
+          <FiguresList items={EXAMPLE_ITEMS} daily={EXAMPLE_DAILY} />
+        </View>
       </ProTeaser>
     );
   }
@@ -124,4 +127,5 @@ const styles = StyleSheet.create({
   jar: { flex: 1, alignItems: "center", gap: 2, paddingTop: 8 },
   centre: { textAlign: "center" },
   foot: { gap: 4, paddingTop: 4 },
+  markRow: { paddingTop: 30 },
 });

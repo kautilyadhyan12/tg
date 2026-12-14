@@ -119,7 +119,7 @@ export function OwnNumbers({
       />
       {choice === "own" && free ? (
         <View style={styles.proBox}>
-          <ProTeaser place="ownNumbers" ground={GROUND.inner} inset={12} peek={150}>
+          <ProTeaser place="ownNumbers" ground={GROUND.inner} inset={12} peek={175}>
             <ExampleOwnNumbers />
           </ProTeaser>
         </View>

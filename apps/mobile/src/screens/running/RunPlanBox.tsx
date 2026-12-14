@@ -21,7 +21,7 @@ import { guideOf, gymGuideOf } from "./runGuide";
 import { OwnRunWeek } from "./OwnRunWeek";
 import { ChoiceSwitch } from "../../look/ChoiceSwitch";
 import { EXAMPLE_WEEK, EXAMPLE_WEEK_TODAY, exampleWeekLine } from "../pro/proExamples";
-import { GROUND, ProTeaser } from "../pro/ProTeaser";
+import { ExampleMark, GROUND, ProTeaser } from "../pro/ProTeaser";
 import { RunChoiceRow, isSafeMode, runShownOf, shownDays, shownGym, useRunChoice, type RunShown } from "./RunChoice";
 import { GOAL_WORDS, dayName, ownLine, overCapLine, planDistance, sessionDetail, sessionTitle, weekLeftLine, weekdayLetter } from "./runPlanWords";
 
@@ -190,8 +190,11 @@ export function RunPlanBox({
   if (plan?.kind === "none" && plan.why === "pro_only") {
     return (
       <View style={styles.box} testID="run-plan-box">
-        <Txt kind="h3">Training plan</Txt>
-        <ProTeaser place="runPlan" ground={GROUND.box} inset={16} peek={150}>
+        <View style={styles.head}>
+          <Txt kind="h3">Training plan</Txt>
+          <ExampleMark />
+        </View>
+        <ProTeaser place="runPlan" ground={GROUND.box} inset={16} peek={150} mark={false}>
           <View style={styles.rowGap}>
             <ChoiceSwitch said="Whose plan" choices={EXAMPLE_CHOICES} trouble={null} />
           </View>
