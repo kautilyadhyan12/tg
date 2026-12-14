@@ -165,6 +165,10 @@ export const exerciseFileSchema = z
     /** Made by `tools/library-media.ts` from Kd's `final` folder (job 62a); null until it is. */
     clip: exerciseClipSchema.nullable(),
     picture: exercisePictureSchema.nullable(),
+    /** Its movement's starter exercise (ROADMAP Stage 5 21e-iv-b; Kd, rulings/2026-12-14-21e-iv-b.md): the camera counts
+     *  it on the free plan too, and every other exercise only on KWAZO Pro. One a movement, named in the plan of the job
+     *  that first brings the movement into the Library; a movement with none marked has none. Missing: not a starter. */
+    starter: z.literal(true).optional(),
   })
   .strict();
 export type ExerciseFile = z.infer<typeof exerciseFileSchema>;

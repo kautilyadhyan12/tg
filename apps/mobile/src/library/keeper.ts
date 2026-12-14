@@ -1,4 +1,4 @@
-import { PLANNED_WORKOUT_LIMITS } from "@app/shared";
+import { exercisesSaveable, PLANNED_WORKOUT_LIMITS } from "@app/shared";
 import { plannedOf, type MyWorkout, type MyWorkoutStore, type Plan } from "./myWorkout";
 import { savedState, type Planned, type SavedStore } from "./savedWorkouts";
 
@@ -16,7 +16,9 @@ const SETS_MOST = PLANNED_WORKOUT_LIMITS.setsMost;
  *  saves once it has a name. `saving`: a change waits for its pause, or is being kept. `waiting`: the saved workout it
  *  holds is missing from the list on this phone, and the server's list not heard yet, so nothing is saved until it is.
  *  `saved`: My Workout is exactly the saved workout it holds. `full`: a new one, and the person has as many saved workouts
- *  as they may keep. `tooMany`: more sets than a saved workout holds. `lost`: this change could not be kept (the phone's
+ *  as they may keep (`kept` of `most`: more where they saved them while they paid). `tooLong`: more exercises than the
+ *  person's plan saves in one (21e-iv-b), and more than the saved workout already holds. `tooMany`: more sets than a saved
+ *  workout holds. `lost`: this change could not be kept (the phone's
  *  waiting list full, or the server refused it); the next change, or Try again, tries again. */
 export type KeepLine =
   | { kind: "none" }
@@ -24,7 +26,8 @@ export type KeepLine =
   | { kind: "saving" }
   | { kind: "waiting" }
   | { kind: "saved" }
-  | { kind: "full"; most: number }
+  | { kind: "full"; most: number; kept: number }
+  | { kind: "tooLong"; most: number; count: number }
   | { kind: "tooMany"; sets: number }
   | { kind: "lost" };
 
@@ -69,9 +72,14 @@ export function keepNeed(f: KeepFacts): KeepNeed {
   // Before `same`: My Workout took the refused change as its base when it was saved, so it would read as saved.
   if (refused) return { ...say({ kind: "lost" }), refused: "change" };
   if (linked !== null && same) return say({ kind: "saved" });
+  // Past the exercises the person's plan saves (21e-iv-b): never saved, and My Workout keeps it, saying why. A saved workout
+  // made longer while they paid keeps its count, or fewer (`exercisesSaveable`, the server's own rule).
+  const count = f.planned.exercises.length;
+  const held = linked === null ? null : (linked.whole?.length ?? w.base?.exercises.length ?? null);
+  if (f.view.exercisesMost > 0 && !exercisesSaveable(count, held, f.view.exercisesMost)) return say({ kind: "tooLong", most: f.view.exercisesMost, count });
   // A new one is kept on the phone even before the person's list is heard (round one H1); past the most a person may
   // keep, the server refuses it and My Workout keeps it, saying why.
-  if (w.from === null && f.view.most > 0 && f.view.list.length >= f.view.most) return say({ kind: "full", most: f.view.most });
+  if (w.from === null && f.view.most > 0 && f.view.list.length >= f.view.most) return say({ kind: "full", most: f.view.most, kept: f.view.list.length });
   return say({ kind: "saving" }, true);
 }
 

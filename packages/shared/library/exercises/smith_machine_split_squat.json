@@ -173,5 +173,6 @@
     "height": 1280,
     "bytes": 74892,
     "ground": "#D8D5D8"
-  }
+  },
+  "starter": true
 }

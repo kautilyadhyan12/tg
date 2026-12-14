@@ -3,7 +3,6 @@ import { WORKOUT_SAVE_LIMITS, type PhoneLibraryEntry, type RunExercise } from "@
 import { useRef, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { cameraHere } from "../../camera/cameraExercises";
-import { PoseCameraView } from "../../camera/poseCameraNative";
 import { Button } from "../../look/Button";
 import { Badge, Card } from "../../look/Card";
 import { colours, sizes } from "../../look/colours";
@@ -29,6 +28,7 @@ import { SavedPart } from "./SavedPart";
 import { SetUpSheet } from "./SetUpSheet";
 import { useKeeper } from "./useKeeper";
 import { useLibrary, useMyWorkout, useSetupFacts } from "./useLibrary";
+import { useCameraReach } from "./useCameraReach";
 import { useAskFirst } from "../askFirst";
 
 /** Workout → My Workout (ROADMAP Stage 5 63c, 64a-i, as drawn): the workout's name, about how long and how many
@@ -65,6 +65,7 @@ export function MyWorkoutPart({ parts, units, onBrowse, file }: { parts: ReactNo
   const settingPlan = settingItem === null ? null : planOf(settingItem, settingUp);
   const sum = estimate(items, liveOf, facts.weightKg);
   const layer = useWorkoutLayer();
+  const reach = useCameraReach();
   // Start workout asks the training questions first while they are not given (14f).
   const askFirst = useAskFirst();
   const going = layer?.run ?? null;
@@ -73,8 +74,9 @@ export function MyWorkoutPart({ parts, units, onBrowse, file }: { parts: ReactNo
   const toDo: RunExercise[] = items.flatMap((item) => {
     const entry = liveOf(item.id);
     const plan = planOf(item, entry);
-    // The camera counts it on this phone (64b-ii): the workout asks, as it starts, how it is counted.
-    return entry === null || plan === null ? [] : [runExerciseOf(entry, plan, (id, measuredIn) => cameraHere(PoseCameraView !== null, id, measuredIn) !== null)];
+    // The camera counts it on this phone, for this person's plan (64b-ii, 21e-iv-b): the workout asks, as it starts, how it
+    // is counted.
+    return entry === null || plan === null ? [] : [runExerciseOf(entry, plan, (id, measuredIn) => cameraHere(reach, { id, starter: entry.starter }, measuredIn) !== null)];
   });
   const setCount = toDo.reduce((n, e) => n + e.sets.length, 0);
   // As a saved workout holds it (64a-iv), and whether My Workout is one of the person's saved workouts.

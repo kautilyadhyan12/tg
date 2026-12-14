@@ -3,10 +3,17 @@
 // workout names an exercise before it removes it) and the person's own lock (so two new ones at the same
 // instant cannot both pass the limit). In it: somebody else's id is not found; an id the person deleted
 // keeps nothing; a change older than the one kept keeps nothing; an exercise the Library never had refuses
-// the save; a new one past the limit is refused; then the saved workout and all its sets are written.
-import { PLANNED_WORKOUT_LIMITS, plannedExerciseSchema, type SavedWorkout, type SavedWorkoutList, type SavedWorkoutWrite } from "@app/shared";
+// the save; more exercises than the person's plan saves is refused; a new one past the limit is refused; then
+// the saved workout and all its sets are written.
+//
+// The limits are the person's plan's (ROADMAP Stage 5 21e-iv-b): the free plan saves 2 of 5 exercises each, KWAZO Pro and a
+// paying business's plan 50 of 50 (`savedLimitsFor`), read in the save's own transaction, so a person who has just paid is
+// never refused by a memory of the plan. What was saved while paying is never taken away: it stays, can be changed, and
+// never grows past the limit (`exercisesSaveable`).
+import { exercisesSaveable, plannedExerciseSchema, savedLimitsFor, type SavedWorkout, type SavedWorkoutList, type SavedWorkoutWrite } from "@app/shared";
 import type { Sql } from "postgres";
 import { z } from "zod";
+import { proFeaturesOf } from "../entitlements/service.js";
 import { holdLibrary, knownExercises } from "./repo.js";
 import * as repo from "./savedRepo.js";
 import { FUTURE_SLACK_MS, UnknownExercisesError } from "./service.js";
@@ -19,11 +26,19 @@ export class ForeignSavedError extends Error {
   }
 }
 
-/** A new saved workout past the person's limit (409). */
+/** A new saved workout past the person's limit (409): `most`, their plan's. */
 export class SavedFullError extends Error {
-  constructor() {
+  constructor(readonly most: number) {
     super("saved workouts full");
     this.name = "SavedFullError";
+  }
+}
+
+/** More exercises than the person's plan saves in one (409): `most`, their plan's. */
+export class SavedTooLongError extends Error {
+  constructor(readonly most: number) {
+    super("saved workout too long");
+    this.name = "SavedTooLongError";
   }
 }
 
@@ -77,13 +92,16 @@ export async function writeSaved(deps: SavedDeps, userId: string, id: string, in
       }));
     });
 
+    const limits = savedLimitsFor(await proFeaturesOf(tx, userId));
+    const held = state.kind === "mine" ? await repo.exercisesOf(tx, id, userId) : null;
+    if (!exercisesSaveable(input.exercises.length, held, limits.exercisesMost)) throw new SavedTooLongError(limits.exercisesMost);
     if (state.kind === "mine") {
       const kept = await repo.updateSaved(tx, id, userId, input.name, input.editedAt);
       if (kept === null) throw new ForeignSavedError();
       await repo.replaceSets(tx, id, userId, sets);
       return { status: "updated", editedAt: kept.toISOString() };
     }
-    if ((await repo.countOf(tx, userId)) >= PLANNED_WORKOUT_LIMITS.savedMost) throw new SavedFullError();
+    if ((await repo.countOf(tx, userId)) >= limits.savedMost) throw new SavedFullError(limits.savedMost);
     // Under the id's lock nobody else can take it in between; this is a second guard.
     const made = await repo.insertSaved(tx, id, userId, input.name, input.editedAt);
     if (made === null) throw new ForeignSavedError();
@@ -103,7 +121,8 @@ export async function deleteSaved(deps: SavedDeps, userId: string, id: string): 
 }
 
 export async function listSaved(deps: SavedDeps, userId: string): Promise<SavedWorkoutList> {
-  const rows = await repo.listOf(deps.sql, userId);
+  const [rows, pro] = await Promise.all([repo.listOf(deps.sql, userId), proFeaturesOf(deps.sql, userId)]);
+  const limits = savedLimitsFor(pro);
   return {
     savedWorkouts: rows.map((r) => ({
       id: r.id,
@@ -112,7 +131,8 @@ export async function listSaved(deps: SavedDeps, userId: string): Promise<SavedW
       exercises: r.exercises ?? [],
       setsCount: r.sets_count,
     })),
-    most: PLANNED_WORKOUT_LIMITS.savedMost,
+    most: limits.savedMost,
+    exercisesMost: limits.exercisesMost,
   };
 }
 

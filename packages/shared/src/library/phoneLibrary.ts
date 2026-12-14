@@ -90,6 +90,9 @@ export const phoneLibraryEntrySchema = z.object({
     .nullable()
     .catch(null)
     .default(null),
+  /** Its movement's starter exercise (21e-iv-b): the camera counts it on the free plan too. One the phone cannot read, or a
+   *  copy published before it, is not a starter. */
+  starter: z.boolean().catch(false).default(false),
 });
 export type PhoneLibraryEntry = z.infer<typeof phoneLibraryEntrySchema>;
 

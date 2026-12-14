@@ -19,11 +19,31 @@ export const PLANNED_WORKOUT_LIMITS = {
   /** Sets in one planned workout, all its exercises together: as many as a workout done may hold. */
   setsMost: W.setsMost,
   nameMost: W.nameMost,
-  /** Saved workouts a person may keep, on every plan (Kd, 2026-11-19). */
+  /** Saved workouts a person may keep on KWAZO Pro or a paying business's plan (Kd, 2026-11-19); the free plan's are
+   *  `FREE_SAVED_LIMITS`. */
   savedMost: 50,
 } as const;
 
 const P = PLANNED_WORKOUT_LIMITS;
+
+/** What the free plan saves (ROADMAP Stage 5 21e-iv-b; Kd, rulings/2026-12-14-21e-iv-b.md: "2 saved workout and 5
+ *  exercies per workout"). Only saving is limited: a workout of more exercises is still built and started. */
+export const FREE_SAVED_LIMITS = { savedMost: 2, exercisesMost: 5 } as const;
+
+export interface SavedLimits {
+  savedMost: number;
+  exercisesMost: number;
+}
+
+/** A person's saved workout limits, from whether they have what only KWAZO Pro has (`pro_features`, which a paying
+ *  business gives its members): the server's one rule. */
+export const savedLimitsFor = (pro: boolean): SavedLimits =>
+  pro ? { savedMost: P.savedMost, exercisesMost: P.exercisesMost } : { savedMost: FREE_SAVED_LIMITS.savedMost, exercisesMost: FREE_SAVED_LIMITS.exercisesMost };
+
+/** Whether a save of `count` exercises is kept, where the saved workout already holds `held` of them (null: a new one).
+ *  Never past `most`; but one made longer while the person paid keeps its count, or fewer, and never grows: nothing is
+ *  taken away when a paid plan ends (rulings/2026-12-05-21e-plan.md). */
+export const exercisesSaveable = (count: number, held: number | null, most: number): boolean => count <= Math.max(most, held ?? 0);
 
 const noNul = (s: string): boolean => !s.includes("\u0000");
 
@@ -103,13 +123,26 @@ export const SAVED_EDITED_AHEAD = "edited_ahead";
 /** The edited_ahead answer carries the server's clock, so the phone stamps the change again at once (round one, L2). */
 export const savedEditedAheadSchema = z.object({ error: z.literal(SAVED_EDITED_AHEAD), serverTime: instantSchema });
 
-/** The answer (409) to a new saved workout past the person's limit. */
+/** The answer (409) to a new saved workout past the person's limit: `most`, their plan's. `message`, as every refusal
+ *  carries one: without it the phone cannot read the refusal, and says the workout waits on the phone for ever (21e-iv-b). */
 export const savedWorkoutsFullSchema = z.object({
   error: z.literal("saved_workouts_full"),
+  message: z.string(),
   most: z.number().int(),
   requestId: z.string(),
 });
 export type SavedWorkoutsFull = z.infer<typeof savedWorkoutsFullSchema>;
+
+/** The answer (409) to a save of more exercises than the person's plan saves (21e-iv-b): a new one past `most`, or a change
+ *  that takes one past both `most` and the count it held (`exercisesSaveable`). */
+export const SAVED_WORKOUT_TOO_LONG = "saved_workout_too_long";
+export const savedWorkoutTooLongSchema = z.object({
+  error: z.literal(SAVED_WORKOUT_TOO_LONG),
+  message: z.string(),
+  most: z.number().int(),
+  requestId: z.string(),
+});
+export type SavedWorkoutTooLong = z.infer<typeof savedWorkoutTooLongSchema>;
 
 /** One saved workout, whole. */
 export const savedWorkoutSchema = z.object({
@@ -132,7 +165,11 @@ export const savedWorkoutListSchema = z.object({
       setsCount: z.number().int(),
     }),
   ),
+  /** The saved workouts the person's plan keeps: 2 on the free plan, 50 on KWAZO Pro (21e-iv-b). */
   most: z.number().int(),
+  /** The exercises the person's plan saves in one (21e-iv-b): 5 on the free plan, 50 on KWAZO Pro. Missing from a server
+   *  before it: not known, and the phone leaves the limit to the server. */
+  exercisesMost: z.number().int().optional(),
 });
 export type SavedWorkoutList = z.infer<typeof savedWorkoutListSchema>;
 
@@ -159,7 +196,7 @@ export const savedChangeSchema = z.discriminatedUnion("kind", [
 ]);
 export type SavedChange = z.infer<typeof savedChangeSchema>;
 
-/** A save the server would not take (past the limit of 50, or a broken phone's): said on the phone until OK. */
+/** A save the server would not take (past the person's limits, or a broken phone's): said on the phone until OK. */
 export const refusedSavedChangeSchema = z
   .object({ id: changeIdSchema, savedId: z.uuid(), name: z.string().max(P.nameMost), message: z.string().max(500) })
   .strict();
@@ -191,4 +228,12 @@ export const savedBaseSchema = z
 export type SavedBase = z.infer<typeof savedBaseSchema>;
 
 /** The phone's copy of the list; its entries are read one by one, so one that cannot be read is left out. */
-export const keptSavedFrameSchema = z.object({ v: z.literal(1), most: z.number().int().min(0), entries: z.array(z.unknown()) }).strict();
+export const keptSavedFrameSchema = z
+  .object({
+    v: z.literal(1),
+    most: z.number().int().min(0),
+    /** Missing from a copy kept before 21e-iv-b: not known (0). */
+    exercisesMost: z.number().int().min(0).optional(),
+    entries: z.array(z.unknown()),
+  })
+  .strict();

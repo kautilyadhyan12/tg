@@ -186,6 +186,43 @@ describe("what each answer to a save means", () => {
     expect(got.kind === "refused" ? `refused:${got.message}` : got.kind).toBe(want);
   });
 
+  // The free plan's limits (21e-iv-b): the server's own limit is said, the free plan's as its own; a refusal without one
+  // falls back on the phone's last word.
+  const said = (status: number, body: unknown): Exclude<Answer<unknown>, { kind: "ok" }> => ({ kind: "refused", status, error: (body as { error: string }).error, message: "", retryAfterSeconds: null, robotCheckKey: null, body });
+  it.each<[string, Exclude<Answer<unknown>, { kind: "ok" }>, number, string]>([
+    ["the free plan's 2 saved workouts", said(409, { error: "saved_workouts_full", message: "x", most: 2, requestId: "r" }), 1, "You have 2 saved workouts, the most the free plan keeps."],
+    ["KWAZO Pro's 50 saved workouts", said(409, { error: "saved_workouts_full", message: "x", most: 50, requestId: "r" }), 1, "You have 50 saved workouts, the most you can keep."],
+    ["the free plan's 5 exercises", said(409, { error: "saved_workout_too_long", message: "x", most: 5, requestId: "r" }), 7, "The free plan saves workouts of up to 5 exercises. This one has 7."],
+    ["a too long answer the phone cannot read", said(409, { error: "saved_workout_too_long" }), 7, SAVE_REFUSED_WORDS],
+  ])("409, %s", (_, answer, count, want) => {
+    const got = readSaveRefusal(answer, 50, count);
+    expect(got).toEqual({ kind: "refused", message: want });
+  });
+
+  it.each<[number, number, boolean, string]>([
+    [2, 2, true, "You have 2 saved workouts, the most the free plan keeps."],
+    [2, 5, true, "You have 5 saved workouts. The free plan keeps 2."],
+    [50, 50, false, "You have 50 saved workouts, the most you can keep."],
+  ])("a full list of %i, %i kept: the words", (most, kept, free, want) => {
+    expect(fullWords(most, kept, free)).toBe(want);
+  });
+
+  it("the plan's limits from the server's list are kept on the phone, read back with no internet, and 0 from a server that does not say", async () => {
+    const file = disk();
+    const s = server((r) => (r.method === "GET" ? { status: 200, body: { savedWorkouts: [], most: 2, exercisesMost: 5 } } : kept(r)));
+    const st = store(file, s);
+    await st.ready;
+    await st.refresh();
+    expect([st.view().most, st.view().exercisesMost]).toEqual([2, 5]);
+    const offline = store(file, server(() => "none"));
+    await offline.ready;
+    expect([offline.view().most, offline.view().exercisesMost]).toEqual([2, 5]);
+    const older = store(disk(), server((r) => (r.method === "GET" ? { status: 200, body: { savedWorkouts: [], most: 50 } } : kept(r))));
+    await older.ready;
+    await older.refresh();
+    expect([older.view().most, older.view().exercisesMost]).toEqual([50, 0]);
+  });
+
   it("past the limit, the save is said on the phone until OK, and is out of the list", async () => {
     const s = server((r) => (r.method === "PUT" ? { status: 409, body: { error: "saved_workouts_full", most: 50 } } : emptyList));
     const st = store(disk(), s);

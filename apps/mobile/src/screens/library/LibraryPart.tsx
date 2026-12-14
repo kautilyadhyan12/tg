@@ -11,7 +11,6 @@ import { Page } from "../../look/Page";
 import { WholePictureTop } from "../../look/PictureTop";
 import { fonts, Txt } from "../../look/Txt";
 import type { Lit, Sex } from "../../library/figure";
-import { PoseCameraView } from "../../camera/poseCameraNative";
 import { applyFilters, drawnMuscle, FILTER_GROUPS, NO_FILTERS, pickedCount, pickedShapes, toggle, type Filters } from "../../library/filters";
 import { searchExercises } from "../../library/search";
 import { addPress } from "../../library/myWorkout";
@@ -28,6 +27,7 @@ import type { Units } from "../../library/records";
 import { useWorkoutLayer } from "../workout/WorkoutLayer";
 import { useKeeper } from "./useKeeper";
 import { useLibrary, useMyWorkout, useSetupFacts, type MyWorkoutHook } from "./useLibrary";
+import { useCameraReach } from "./useCameraReach";
 
 const NOTHING_LIT: ReadonlyMap<string, Lit> = new Map<string, Lit>();
 
@@ -96,10 +96,12 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
   }, [live]);
   // What search alone shows: Filters counts within it, so its numbers are the list's.
   const searched = useMemo(() => searchExercises(live, search), [live, search]);
+  // Where the camera counts for this person (21e-iv-b): the Camera filter shows what their workout will count.
+  const reach = useCameraReach();
   const shown = useMemo(() => {
-    const kept = new Set(applyFilters(searched, filters, PoseCameraView !== null));
+    const kept = new Set(applyFilters(searched, filters, reach));
     return searched.filter((e) => kept.has(e));
-  }, [searched, filters]);
+  }, [searched, filters, reach]);
   const opened = library?.exercises.find((e) => e.id === open) ?? null;
   const searching = search.trim() !== "";
   const picked = pickedCount(filters);
@@ -269,7 +271,7 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
         <FindByMuscle
           open={finding}
           sex={sex}
-          list={applyFilters(searched, { ...filters, muscle: [] }, PoseCameraView !== null)}
+          list={applyFilters(searched, { ...filters, muscle: [] }, reach)}
           first={null}
           act="Show in Library"
           onAct={(m) => {
