@@ -8,6 +8,7 @@ import { medalPicture } from "../../look/medals";
 import { Sheet } from "../../look/Sheet";
 import { fonts, Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
+import { lastDaysWords, usePastDays } from "../pro/PastDays";
 import { dayWords } from "../running/RecordParts";
 import { RunPage } from "../running/RunPage";
 import { beatWords, shownRecords, type ShownRecord } from "../running/runRecords";
@@ -35,6 +36,8 @@ export function RunningShelf({ records, again }: { records: RunRecords; again: (
   const shown = shownRecords(records, units);
   const now = new Date();
   const rows = [shown.slice(0, 3), shown.slice(3)];
+  // A plan that shows only its last days (21e-iv-a): the records are of those days, and the shelf says so.
+  const pastDays = usePastDays();
   return (
     <View testID="running-shelf">
       <View style={styles.heading}>
@@ -44,6 +47,7 @@ export function RunningShelf({ records, again }: { records: RunRecords; again: (
         <View style={styles.headingLine} />
         <Txt kind="tiny">{`${String(shown.filter((r) => r.record !== null).length)} of ${String(shown.length)}`}</Txt>
       </View>
+      {pastDays === null ? null : <Txt kind="small">{`From ${lastDaysWords(pastDays)}`}</Txt>}
       {rows.map((row) => (
         <View key={row.map((r) => r.kind).join()} style={styles.shelf}>
           <View style={styles.ledge} />

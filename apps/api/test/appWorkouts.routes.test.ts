@@ -17,7 +17,7 @@ import {
   type SaveAppWorkoutRequest,
 } from "@app/shared";
 import { buildApp } from "../src/app.js";
-import { givePro } from "./givePro.js";
+import { givePro, removePlans } from "./givePro.js";
 import { loadConfig } from "../src/config.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import { createMemoryRedis } from "../src/redis.js";
@@ -175,6 +175,7 @@ d("gym workouts from a watch (real Postgres)", { timeout: 60_000 }, () => {
     await sql`DELETE FROM user_xp WHERE user_id IN (${mine})`;
     await sql`DELETE FROM streaks WHERE user_id IN (${mine})`;
     await sql`DELETE FROM subscriptions WHERE owner_type = 'user' AND owner_id IN (SELECT id FROM users WHERE email LIKE 'appworkouts-%@example.com')`;
+    await removePlans(sql, "appworkouts-%@example.com");
     await sql`DELETE FROM users WHERE email LIKE 'appworkouts-%@example.com'`;
   };
 
@@ -449,6 +450,8 @@ d("gym workouts from a watch (real Postgres)", { timeout: 60_000 }, () => {
 
     it("every gym kind is kept, each named as its screens name it", async () => {
       const asha = await makeUser();
+      // Weeks back: KWAZO Pro reads every day of them (21e-iv-a; the free plan's 7 in historyLimit.routes.test.ts).
+      await givePro(sql, asha.id);
       const kinds: [number, string][] = [
         [0, "Workout"], [9, "Indoor cycling"], [10, "Boot camp"], [13, "Calisthenics"], [25, "Elliptical"], [26, "Exercise class"], [36, "HIIT"],
         [48, "Pilates"], [54, "Rowing machine"], [69, "Stair climber"], [70, "Strength training"], [71, "Stretching"], [81, "Weightlifting"], [83, "Yoga"],
@@ -463,6 +466,8 @@ d("gym workouts from a watch (real Postgres)", { timeout: 60_000 }, () => {
     // as "com.apple.health" (packages/shared/src/appleHealth.ts): each is kept, named as it was sent.
     it("gym workouts from iPhone apps are kept, each with its app's name", async () => {
       const asha = await makeUser();
+      // Weeks back: KWAZO Pro reads every day of them (21e-iv-a; the free plan's 7 in historyLimit.routes.test.ts).
+      await givePro(sql, asha.id);
       const apps: [string, string][] = [
         ["com.apple.health", "Apple Watch"],
         ["com.sports-tracker.suunto.iphone", "Suunto"],

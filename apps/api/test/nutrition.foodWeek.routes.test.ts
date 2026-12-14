@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { foodWeekResponseSchema, nutritionTargetsResponseSchema, type FoodWeekResponse } from "@app/shared";
 import { buildApp } from "../src/app.js";
-import { givePro } from "./givePro.js";
+import { givePro, removePlans } from "./givePro.js";
 import { loadConfig } from "../src/config.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import type { FoodSearchProvider } from "../src/modules/nutrition/openfoodfacts.adapter.js";
@@ -118,6 +118,7 @@ d("your week in food (real Postgres)", { timeout: 60_000 }, () => {
   const clear = async () => {
     await sql`DELETE FROM meal_logs WHERE user_id IN (${mine})`;
     await sql`DELETE FROM subscriptions WHERE owner_type = 'user' AND owner_id IN (SELECT id FROM users WHERE email LIKE 'foodweek-%@example.com')`;
+    await removePlans(sql, "foodweek-%@example.com");
     await sql`DELETE FROM users WHERE email LIKE 'foodweek-%@example.com'`;
   };
 
@@ -162,7 +163,9 @@ d("your week in food (real Postgres)", { timeout: 60_000 }, () => {
   });
 
   it("answers the last 7 days by default and 30 on asking; any other span is refused", async () => {
-    const { cookies } = await makeUser("spans");
+    const { cookies, id } = await makeUser("spans");
+    // 30 days are KWAZO Pro's to read (21e-iv-a): the free plan answers 30 with its 7 (historyLimit.routes.test.ts).
+    await givePro(sql, id);
     const seven = await week(cookies);
     expect(seven.span).toBe(7);
     expect(seven.days).toHaveLength(7);

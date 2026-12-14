@@ -20,7 +20,7 @@ import {
   weightGoalSchema,
 } from "@app/shared";
 import { buildApp } from "../src/app.js";
-import { givePro } from "./givePro.js";
+import { givePro, removePlans } from "./givePro.js";
 import { loadConfig } from "../src/config.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import type { UsersEmailSender } from "../src/modules/users/email.js";
@@ -300,6 +300,7 @@ d("onboarding v2 routes (real Postgres)", () => {
   beforeAll(async () => {
     await sql`DELETE FROM consent_log WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'ob-%@example.com')`;
     await sql`DELETE FROM subscriptions WHERE owner_type = 'user' AND owner_id IN (SELECT id FROM users WHERE email LIKE 'ob-%@example.com')`;
+    await removePlans(sql, "ob-%@example.com");
     await sql`DELETE FROM users WHERE email LIKE 'ob-%@example.com'`;
     await sql`DELETE FROM sign_in_codes WHERE email LIKE 'ob-%@example.com'`;
     app = await buildApp(loadConfig(baseEnv), {
@@ -1522,6 +1523,8 @@ d("onboarding v2 routes (real Postgres)", () => {
 
   it("typing the number already showing writes nothing; a same-day retype edits the entry; another day appends", { timeout: 60_000 }, async () => {
     const { userId, cookies } = await makeUser("ob-measure-retype@example.com");
+    // Its history reads back every day on KWAZO Pro (21e-iv-a): the free plan's 7 would hide the weigh-in below.
+    await givePro(sql, userId);
     // A weigh-in of 70 from nine days ago is the number showing.
     const old = await measureOk(cookies, {
       measuredAt: new Date(Date.now() - 9 * 86_400_000).toISOString(),

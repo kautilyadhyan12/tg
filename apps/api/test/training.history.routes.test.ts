@@ -2,7 +2,8 @@
 // `training/routes.ts` against REAL Postgres. DATABASE_URL-gated. The first block is the job's worst
 // thing: one member reading another's workouts, or told "New record" against somebody else's past.
 //
-// The dates are worked out from today, because a free plan reads back 90 days of the real clock.
+// The dates are worked out from today, because a free plan reads back 7 days of the real clock (90 before 21e-iv-a). The
+// people are on KWAZO Pro, which reads every day, but where a test says the free plan.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
@@ -20,6 +21,7 @@ import { loadConfig } from "../src/config.js";
 import { seed } from "../src/db/seed.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import { exerciseRecords, namedWorkouts, newRecordsIn, recentBests, unitAndDone, type SetFact } from "../src/modules/training/records.js";
+import { givePro } from "./givePro.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -92,7 +94,7 @@ d("history and records for each exercise (real Postgres)", () => {
   };
 
   let people = 0;
-  const person = async (): Promise<Person> => {
+  const person = async (plan: "pro" | "free" = "pro"): Promise<Person> => {
     const email = `history-${String(people++)}-${randomUUID().slice(0, 8)}@example.com`;
     const inject = (path: string, body: unknown) =>
       api().inject({ method: "POST", url: path, remoteAddress: nextIp(), headers: { "content-type": "application/json" }, payload: JSON.stringify(body) });
@@ -101,6 +103,8 @@ d("history and records for each exercise (real Postgres)", () => {
     expect(login.statusCode).toBe(200);
     const id = (await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${email}`)[0]?.id;
     if (id === undefined) throw new Error(`no fixture ${email}`);
+    // Before anything of theirs is read, so the server's 60-second memory never holds the free plan for them.
+    if (plan === "pro") await givePro(sql, id);
     return { cookies: cookieMap(login), id };
   };
 
@@ -148,6 +152,7 @@ d("history and records for each exercise (real Postgres)", () => {
     await sql`DELETE FROM user_xp WHERE user_id IN (${mine})`;
     await sql`DELETE FROM streaks WHERE user_id IN (${mine})`;
     await sql`DELETE FROM workouts WHERE user_id IN (${mine})`;
+    await sql`DELETE FROM subscriptions WHERE owner_type = 'user' AND owner_id IN (${mine})`;
     await sql`DELETE FROM users WHERE email LIKE 'history-%@example.com'`;
   };
 
@@ -210,7 +215,7 @@ d("history and records for each exercise (real Postgres)", () => {
       const at = (n: number, minutes: number) => new Date(daysAgo(n).getTime() + 6 * 3_600_000 + minutes * 60_000);
       for (const t of [at(3, 0), at(4, 0), at(4, 45), at(5, 0)]) await save(a, workout(t, [set()]));
       const [k3, k4, k5] = [3, 4, 5].map((n) => dayIn(at(n, 0), "Asia/Kolkata")) as [string, string, string];
-      expect(await range(a, k4, k3)).toEqual({ from: k4, to: k3, days: [{ day: k4, workouts: 2 }, { day: k3, workouts: 1 }], limitedToDays: 90 });
+      expect(await range(a, k4, k3)).toEqual({ from: k4, to: k3, days: [{ day: k4, workouts: 2 }, { day: k3, workouts: 1 }], limitedToDays: null });
       expect((await range(a, k5, k5)).days).toEqual([{ day: k5, workouts: 1 }]);
     });
 
@@ -252,12 +257,13 @@ d("history and records for each exercise (real Postgres)", () => {
       expect(oldDay.workouts.map((w) => [w.exercises, w.exerciseNames])).toEqual([[[slug], [null]]]);
     });
 
-    it("a free plan's year reads back 90 days and says so", async () => {
-      const a = await person();
+    it("a free plan's year reads back 7 days and says so", async () => {
+      const a = await person("free");
       await oldWorkout(a, daysAgo(200));
       await oldWorkout(a, daysAgo(10));
+      await oldWorkout(a, daysAgo(3));
       const today = new Date().toISOString().slice(0, 10);
-      expect(await range(a, yearTo(today), today)).toMatchObject({ days: [{ day: daysAgo(10).toISOString().slice(0, 10), workouts: 1 }], limitedToDays: 90 });
+      expect(await range(a, yearTo(today), today)).toMatchObject({ days: [{ day: daysAgo(3).toISOString().slice(0, 10), workouts: 1 }], limitedToDays: 7 });
     });
 
     it("a workout's page names the weight its calories were worked out at, as the summary does", async () => {
@@ -422,7 +428,7 @@ d("history and records for each exercise (real Postgres)", () => {
         const its = every.filter((x) => x.exercise === exercise);
         const bests = recentBests(its).slice(-7);
         const { days, ...rest } = got;
-        expect(rest).toEqual({ exercise, ...exerciseRecords(its), recent: bests, limitedToDays: 90 });
+        expect(rest).toEqual({ exercise, ...exerciseRecords(its), recent: bests, limitedToDays: null });
         expect(Object.keys(days).sort()).toEqual(namedWorkouts(exerciseRecords(its), bests).sort());
       }
       // The old sets hold records: the first 95-second plank, and the nine squats.
@@ -499,15 +505,15 @@ d("history and records for each exercise (real Postgres)", () => {
       expect(historyDayOutSchema.parse((await get(a, `/v1/training/days/${day}`)).json()).total).toBe(1);
     });
 
-    it("a free plan reads back 90 days and says so; a workout's own page still opens", async () => {
-      const a = await person();
+    it("a free plan reads back 7 days and says so; a workout's own page still opens", async () => {
+      const a = await person("free");
       const long = await oldWorkout(a, daysAgo(200));
       const month = historyMonthOutSchema.parse((await get(a, `/v1/training/month?month=${daysAgo(200).toISOString().slice(0, 7)}`)).json());
-      expect(month).toMatchObject({ days: [], limitedToDays: 90 });
+      expect(month).toMatchObject({ days: [], limitedToDays: 7 });
       const day = historyDayOutSchema.parse((await get(a, `/v1/training/days/${daysAgo(200).toISOString().slice(0, 10)}`)).json());
-      expect(day).toMatchObject({ workouts: [], total: 0, limitedToDays: 90 });
+      expect(day).toMatchObject({ workouts: [], total: 0, limitedToDays: 7 });
       const records = exerciseRecordsSchema.parse((await get(a, "/v1/training/exercises/plank/records")).json());
-      expect(records).toMatchObject({ limitedToDays: 90, time: { longestHold: null }, recent: [] });
+      expect(records).toMatchObject({ limitedToDays: 7, time: { longestHold: null }, recent: [] });
       expect((await get(a, `/v1/training/workouts/${long}`)).statusCode).toBe(200);
     });
 

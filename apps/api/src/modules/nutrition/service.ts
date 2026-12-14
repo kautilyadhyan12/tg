@@ -973,18 +973,27 @@ async function keepTodaysTargets(deps: Pick<NutritionDeps, "sql" | "log">, userI
 }
 
 /** Your week in food (ROADMAP 34f-i): the last 7 or 30 days of the person's own
- *  meals, each against its day's targets, and the facts under them. */
+ *  meals, each against its day's targets, and the facts under them. A plan that reads back fewer days than were asked
+ *  (`limitedToDays`, 21e-iv-a: the free plan's 7) answers with its last 7: a day it does not read is never drawn as a
+ *  day with no meals. Null: every day (the badges' own count). */
 export async function getFoodWeek(
   deps: Pick<NutritionDeps, "sql">,
   userId: string,
-  span: 7 | 30,
+  asked: 7 | 30,
+  limitedToDays: number | null,
   now: Date = new Date(),
 ): Promise<FoodWeekResponse> {
+  // The answer has two spans, 7 and 30 (its schema), so 7 is the only shorter one: a plan of 8 to 29 days asking for 30
+  // is answered with 7 too, never with days it does not read drawn as days without meals (21e-iv-a review, L3).
+  const span = limitedToDays !== null && limitedToDays < asked ? 7 : asked;
   const [{ targets }, ctx] = await Promise.all([getTargets(deps, userId), getUserSyncContext(deps.sql, userId)]);
   const timeZone = safeTimeZone(ctx.timezone);
   const today = dayInTz(now, timeZone);
   const days = spanDays(today, span);
-  const from = days[0] ?? today;
+  // Never a meal from before the plan's days, whatever the span (a plan of fewer than 7).
+  const first = days[0] ?? today;
+  const floorDay = limitedToDays === null ? undefined : spanDays(today, Math.max(limitedToDays, 1))[0];
+  const from = floorDay !== undefined && floorDay > first ? floorDay : first;
   const [logged, kept] = await Promise.all([
     repo.foodDays(deps.sql, userId, timeZone, from, today),
     repo.keptDayTargets(deps.sql, userId, from, today),
@@ -1836,9 +1845,10 @@ export async function listMeals(
   userId: string,
   limit: number,
   cursor: { at: Date; id: string } | null,
+  floor: Date | null,
   requestId: string,
 ): Promise<{ items: Meal[]; next: { takenAt: Date; id: string } | null }> {
-  const listed = await repo.listMeals(deps.sql, userId, limit, cursor);
+  const listed = await repo.listMeals(deps.sql, userId, limit, cursor, floor);
   const page = listed.slice(0, limit);
   const items: Meal[] = [];
   for (const meal of page) {
@@ -2136,8 +2146,9 @@ export async function listMeasurements(
   userId: string,
   limit: number,
   cursor: { at: Date; id: string } | null,
+  floor: Date | null,
 ): Promise<repo.MeasurementRow[]> {
-  return await repo.listMeasurements(deps.sql, userId, limit, cursor);
+  return await repo.listMeasurements(deps.sql, userId, limit, cursor, floor);
 }
 /** The three history writes refuse an account that is not active (a request
  *  that passed sign-in and then waited behind the account's deletion) with the

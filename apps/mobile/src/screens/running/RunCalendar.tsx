@@ -11,6 +11,7 @@ import { Icon } from "../../look/Icon";
 import { Sheet } from "../../look/Sheet";
 import { fonts, Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
+import { PastDaysNote, dayStand, lastDaysWords, localDay, usePastDays, usePastFrom } from "../pro/PastDays";
 import { distance, unitWord } from "./runWords";
 
 export const RUN_DAYS_PATH = "/v1/geo/runs/days";
@@ -75,8 +76,14 @@ export function RunCalendar({ open, start, units, onPick, onClose }: { open: boo
   const first = read.kind === "ok" ? read.data.first : null;
   const runs = days.reduce((sum, d) => sum + d.runs, 0);
   const metres = days.reduce((sum, d) => sum + d.distanceM, 0);
-  // Back as far as the month of the first run; forward to this month.
+  // Back as far as the month of the first run the plan shows (21e-iv-a: the server's `first` is of those); forward to
+  // this month.
   const canBack = first !== null && first.slice(0, 7) < month;
+  // A day before the plan's days (21e-iv-a review, H1): faint and not pressed, as the workout calendar's, never a day that
+  // says it had no run; the month's count says whose days it counts.
+  const pastDays = usePastDays();
+  const from = usePastFrom();
+  const counted = pastDays === null ? "" : ` in ${lastDaysWords(pastDays)}`;
   const canOn = month < thisMonth;
 
   return (
@@ -88,7 +95,7 @@ export function RunCalendar({ open, start, units, onPick, onClose }: { open: boo
             {monthWords(month)}
           </Txt>
           <Txt kind="small" colour="textFaint" style={styles.centred}>
-            {read.kind !== "ok" ? " " : runs === 0 ? "No runs" : `${String(runs)} ${runs === 1 ? "run" : "runs"} · ${distance(metres, units)} ${unitWord(units)}`}
+            {read.kind !== "ok" ? " " : runs === 0 ? `No runs${counted}` : `${String(runs)} ${runs === 1 ? "run" : "runs"} · ${distance(metres, units)} ${unitWord(units)}${counted}`}
           </Txt>
         </View>
         <Arrow name="go" say="Month after" on={canOn} onPress={() => { setMonth(stepMonth(month, 1)); }} />
@@ -105,16 +112,17 @@ export function RunCalendar({ open, start, units, onPick, onClose }: { open: boo
           if (day === null) return <View key={`e${String(i)}`} style={styles.cell} />;
           const ran = byDay.get(day);
           const after = day > today;
+          const older = dayStand(localDay(day), from) === "before";
           const n = Number(day.slice(8));
           const weekday = WEEKDAY_WORDS[(i % 7)] ?? "";
-          const said = ran === undefined ? `${weekday} ${String(n)}, no run` : `${weekday} ${String(n)}, ${String(ran.runs)} ${ran.runs === 1 ? "run" : "runs"}, ${distance(ran.distanceM, units)} ${unitWord(units)}`;
+          const said = older ? `${weekday} ${String(n)}` : ran === undefined ? `${weekday} ${String(n)}, no run` : `${weekday} ${String(n)}, ${String(ran.runs)} ${ran.runs === 1 ? "run" : "runs"}, ${distance(ran.distanceM, units)} ${unitWord(units)}`;
           return (
             <View key={day} style={styles.cell}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={said}
-                accessibilityState={{ disabled: after }}
-                disabled={after}
+                accessibilityState={{ disabled: after || older }}
+                disabled={after || older}
                 onPress={() => {
                   onPick(day);
                 }}
@@ -127,7 +135,7 @@ export function RunCalendar({ open, start, units, onPick, onClose }: { open: boo
                     <Icon name="footprints" size={34} colour="orange" />
                   </View>
                 )}
-                <Txt style={[styles.date, ran === undefined ? null : styles.dateRan, after ? styles.dateAfter : null]}>{String(n)}</Txt>
+                <Txt style={[styles.date, ran === undefined ? null : styles.dateRan, after || older ? styles.dateAfter : null]}>{String(n)}</Txt>
               </Pressable>
             </View>
           );
@@ -141,6 +149,7 @@ export function RunCalendar({ open, start, units, onPick, onClose }: { open: boo
           <Button label="Try again" kind="link" say="Try the calendar again" onPress={again} />
         </View>
       ) : null}
+      <PastDaysNote things="runs" boxed={false} />
     </Sheet>
   );
 }

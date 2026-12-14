@@ -11,6 +11,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import { insertRun } from "../src/modules/geo/repo.js";
+import { givePro, removePlans } from "./givePro.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -90,6 +91,8 @@ d("running records (real Postgres)", () => {
     const id = (await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${email}`)[0]?.id;
     if (id === undefined) throw new Error(`no fixture ${name}`);
     await sql`UPDATE users SET timezone = ${timeZone} WHERE id = ${id}`;
+    // Runs over months: KWAZO Pro reads every day of them (21e-iv-a; the free plan's 7 in historyLimit.routes.test.ts).
+    await givePro(sql, id);
     return { cookies: cookieMap(login), id };
   };
 
@@ -100,6 +103,7 @@ d("running records (real Postgres)", () => {
     await sql`DELETE FROM streaks WHERE user_id IN (${mine})`;
     await sql`DELETE FROM runs WHERE user_id IN (${mine})`;
     await sql`DELETE FROM run_removed_ids WHERE user_id IN (${mine})`;
+    await removePlans(sql, "runrec-%@example.com");
     await sql`DELETE FROM users WHERE email LIKE 'runrec-%@example.com'`;
   };
 
@@ -143,7 +147,7 @@ d("running records (real Postgres)", () => {
       expect(mine.k5?.runId).toBe(run.runId);
       expect(Math.abs((mine.k5?.value ?? 0) - 1250)).toBeLessThanOrEqual(5);
       expect(mine.longest?.runId).toBe(run.runId);
-      for (const r of Object.values(mine)) expect(r?.runId).not.toBe(fast);
+      for (const kind of ["k1", "mile", "k5", "k10", "longest"] as const) expect(mine[kind]?.runId).not.toBe(fast);
 
       const theirs = await records(stranger.cookies);
       expect(theirs.k5?.runId).toBe(fast);

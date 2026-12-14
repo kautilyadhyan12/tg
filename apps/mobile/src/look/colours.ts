@@ -50,6 +50,8 @@ export const colours = {
   track: "rgba(255,255,255,0.08)",
   line: "rgba(255,255,255,0.06)",
   lineStrong: "rgba(255,255,255,0.10)",
+  /** The picked half of a grey switch (Food's 7 days or 30 days, 21e-iv-a): white words on it, no orange. */
+  switchOn: "rgba(255,255,255,0.13)",
   /** A ticket's dashed edge (Invite a friend, 20a, as Kd's drawing of 2026-11-06). */
   ticketEdge: "rgba(255,255,255,0.16)",
   text: "rgba(255,255,255,0.95)",

@@ -132,7 +132,7 @@ d("entitlements + quotas + history gate (real Postgres)", () => {
     expect(me.source).toBe("free");
     expect(me.entitlements["route_gen"]).toEqual({ window: "month", limit: 2 });
     expect(me.entitlements["coach"]).toBeUndefined();
-    expect(me.entitlements["history_days"]).toBe(90);
+    expect(me.entitlements["history_days"]).toBe(7);
     expect(me.entitlements["share_watermark"]).toBe(true);
   });
 
@@ -207,12 +207,12 @@ d("entitlements + quotas + history gate (real Postgres)", () => {
     expect(me.entitlements["meal_scan"]).toEqual({ window: "day", limit: 7 });
   });
 
-  it("history read-gate: free sees 90 days with limitedToDays; pro sees everything (§0.2, GAP-4)", { timeout: 60_000 }, async () => {
+  it("history read-gate: free sees 7 days with limitedToDays; pro sees everything (§0.2, GAP-4; 7 since 21e-iv-a)", { timeout: 60_000 }, async () => {
     const fresh = await session("p24-history@example.com");
     const oldId = crypto.randomUUID();
     const newId = crypto.randomUUID();
     for (const [id, when] of [
-      [oldId, daysAgoIso(120)],
+      [oldId, daysAgoIso(10)],
       [newId, daysAgoIso(1)],
     ] as const) {
       await sql`
@@ -222,13 +222,13 @@ d("entitlements + quotas + history gate (real Postgres)", () => {
 
     const gated = await inject({ url: "/v1/workouts?limit=100", access: fresh.access });
     const gatedBody = gated.json<{ items: { id: string }[]; limitedToDays: number | null }>();
-    expect(gatedBody.limitedToDays).toBe(90);
-    expect(gatedBody.items.map((i) => i.id)).toEqual([newId]); // 120-day-old row invisible
+    expect(gatedBody.limitedToDays).toBe(7);
+    expect(gatedBody.items.map((i) => i.id)).toEqual([newId]); // 10-day-old row invisible
 
     const gatedRecords = await inject({ url: "/v1/progress/records", access: fresh.access });
     const gr = gatedRecords.json<{ totalWorkouts: number; limitedToDays: number | null }>();
     expect(gr.totalWorkouts).toBe(1);
-    expect(gr.limitedToDays).toBe(90);
+    expect(gr.limitedToDays).toBe(7);
 
     await giveProSub(fresh.userId);
     await bustEntitlements(redis, fresh.userId);
