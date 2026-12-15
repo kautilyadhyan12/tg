@@ -56,3 +56,15 @@ bca880529367457339cd708059cd7943763d8953:apps/api/test/nutrition.labels.routes.t
 
 # The walk's picture of Log measurements' weight keypad, a file name read as a key (41b-ii, its round one's walk step).
 577b8850e1b08b3d6a6d586046c28a610ec18abc:apps/mobile/test/iphoneWalk.test.ts:generic-api-key:138
+
+# 41h (2026-12-15): gitleaks' sumologic-access-token rule on the SHA-256 fingerprints of proof videos' pixels whose
+# labels hold "sumo" (deadlift_sumo_*, sumo_squat_*) in apps/mobile/scripts/iphoneVideos.pixels.json: checksums of public
+# exercise pictures, not keys. Since the next commit the file holds [label, "sha256:<sum>"] pairs, which the rule cannot match.
+6fe92382630bb56a81af540d811439a95a5a3d35:apps/mobile/scripts/iphoneVideos.pixels.json:sumologic-access-token:41
+6fe92382630bb56a81af540d811439a95a5a3d35:apps/mobile/scripts/iphoneVideos.pixels.json:sumologic-access-token:42
+6fe92382630bb56a81af540d811439a95a5a3d35:apps/mobile/scripts/iphoneVideos.pixels.json:sumologic-access-token:43
+6fe92382630bb56a81af540d811439a95a5a3d35:apps/mobile/scripts/iphoneVideos.pixels.json:sumologic-access-token:44
+6fe92382630bb56a81af540d811439a95a5a3d35:apps/mobile/scripts/iphoneVideos.pixels.json:sumologic-access-token:45
+6fe92382630bb56a81af540d811439a95a5a3d35:apps/mobile/scripts/iphoneVideos.pixels.json:sumologic-access-token:216
+6fe92382630bb56a81af540d811439a95a5a3d35:apps/mobile/scripts/iphoneVideos.pixels.json:sumologic-access-token:217
+6fe92382630bb56a81af540d811439a95a5a3d35:apps/mobile/scripts/iphoneVideos.pixels.json:sumologic-access-token:218

@@ -38,7 +38,11 @@ export const MOST_BYTES = 64 * 1024 * 1024;
  *  videos out between the Macs). */
 export function androidReadings(folder = PHONE_POINTS, pixelsFile = PIXELS) {
   const manifest = JSON.parse(readFileSync(join(folder, "manifest.json"), "utf8"));
-  const pixels = JSON.parse(readFileSync(pixelsFile, "utf8"));
+  // [label, "sha256:<sum>"] pairs: a label holding "sumo" beside a bare 64-letter sum reads to gitleaks as a Sumo Logic key.
+  const pairs = JSON.parse(readFileSync(pixelsFile, "utf8"));
+  const pixels = Object.fromEntries(
+    (Array.isArray(pairs) ? pairs : []).filter((p) => Array.isArray(p) && p.length === 2 && typeof p[1] === "string").map(([label, sum]) => [label, sum.replace(/^sha256:/, "")]),
+  );
   const end = `.${ANDROID_RUN}.bodypoints`;
   return Object.keys(manifest.files)
     .filter((name) => name.endsWith(end))

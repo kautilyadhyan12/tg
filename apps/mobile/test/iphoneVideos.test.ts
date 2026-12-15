@@ -222,9 +222,9 @@ describe("the videos and the judging shared between machines", () => {
 
   it("knows the pixels Android read of every video the laptop measured, by their fingerprint", () => {
     // iphonePictures.py check, on the laptop, over the PNGs Android was handed: 255 videos, 77,009 frames, every pixel.
-    const pixels: unknown = JSON.parse(text("apps", "mobile", "scripts", "iphoneVideos.pixels.json"));
-    expect(Object.keys(pixels as object).sort()).toEqual(keptLabels());
-    for (const sum of Object.values(pixels as object)) expect(sum).toMatch(/^[0-9a-f]{64}$/);
+    const pixels = JSON.parse(text("apps", "mobile", "scripts", "iphoneVideos.pixels.json")) as [string, string][];
+    expect(pixels.map(([label]) => label).sort()).toEqual(keptLabels());
+    for (const [, sum] of pixels) expect(sum).toMatch(/^sha256:[0-9a-f]{64}$/);
     expect(androidReadings().every((v) => v.pixels !== null)).toBe(true);
   });
 
