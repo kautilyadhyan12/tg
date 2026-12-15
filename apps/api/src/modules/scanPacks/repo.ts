@@ -1,8 +1,10 @@
 // The only file of extra photo scans that touches the database (ROADMAP Stage 5 21i-i). Every write to a person's
 // packs, and every extra scan spent, holds the person's scan-pack lock, so what is left is read and changed in turn:
-// two scans sent at once never spend one extra scan twice, and a refund never takes back a scan being spent. The
-// worker takes it after the RevenueCat record's lock and the person's store-plan lock, always in that order; a scan
-// takes it alone.
+// two scans sent at once never spend one extra scan twice, and a refund reads every scan spent so far. The worker takes
+// it after the RevenueCat record's lock and the person's store-plan lock, always in that order; a scan takes it alone.
+// A scan given back (a failed scan, `quotas/repo.ts` `unrecordUse`) takes its row with its use's, without this lock:
+// one spent while its pack was refunded, then given back, gives back one scan more than the pack had left (round one's
+// L2; one scan, and the store has refunded the money).
 import type { Sql, TransactionSql } from "postgres";
 import { SCAN_PACK } from "@app/shared";
 import type { HeldPack, PackInOrder, PackPurchase } from "./rule.js";
@@ -103,12 +105,24 @@ export async function packRecordClaim(sql: SqlOrTx, recordId: string): Promise<s
   return rows[0]?.user_id ?? null;
 }
 
-/** Spends one extra scan, with the scan's own row in metered_uses, when the person has one left and has made fewer
- *  than `mostADay` scans today: the use's id, or null. `scannedBefore`: today's scans before this one, when the
- *  caller's counter already holds the day (a plan counted by the day); read from metered_uses when it does not. */
+/** Kd set this person's photo scans a day on the admin page (`usage_limits`, ROADMAP Stage 2 item 14a-i): what he sets
+ *  is what they get (Kd, 2026-11-08), so no extra scan is spent and no pack offered (21i-i round one's H1). */
+export async function scansSetByKd(sql: SqlOrTx, userId: string): Promise<boolean> {
+  const rows = await sql<{ one: number }[]>`SELECT 1 AS one FROM usage_limits WHERE user_id = ${userId} AND meal_scans_a_day IS NOT NULL`;
+  return rows.length > 0;
+}
+
+/** Spends one extra scan, with the scan's own row in metered_uses, when the person has one left, has made fewer than
+ *  `mostADay` scans today, and Kd has not set their scans himself: the use's id, or null. `scannedBefore`: today's
+ *  scans before this one, when the caller's counter already holds the day (a plan counted by the day, its count one
+ *  atomic Redis step); read from metered_uses when it does not (a plan counted by the month). An own scan is written
+ *  without this lock, so on the month's count the cap could pass by one only were an own scan and an extra one sent
+ *  together with 14 made today; an own scan is one of the month's first 3, so that needs the month's Redis count lost
+ *  (round one's L3). */
 export async function spendScan(sql: Sql, input: { userId: string; now: Date; scannedBefore: number | null }): Promise<string | null> {
   return await sql.begin(async (tx) => {
     await lockPacks(tx, input.userId);
+    if (await scansSetByKd(tx, input.userId)) return null;
     const today = input.scannedBefore ?? (await scannedToday(tx, input.userId, input.now));
     if (today >= SCAN_PACK.mostADay) return null;
     const rows = await tx<{ left: number }[]>`

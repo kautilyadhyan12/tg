@@ -4,9 +4,11 @@
 //
 // What a person gets (Kd, 2026-12-09 and 2026-12-15): each pack's scans once, by RevenueCat's own id for the purchase;
 // a refund takes back what is unused of that pack, never more, and never what was used; extra scans are spent oldest
-// pack first. An answer that does not hold a list we can read gives nothing and takes nothing back. An answer older
-// than the one that gave a pack never takes it back, and one older than the one that found it gone never brings it
-// back (a refund the store reverses comes back with a newer answer).
+// pack first. A purchase gone from RevenueCat's list is read as refunded: UNVERIFIED (a community answer of RevenueCat's
+// staff, seen in a search's summary; its documents do not say), proved in 21i-ii with a licence tester's purchase,
+// consumed and refunded, before anybody can buy. An answer that does not hold a list we can read gives nothing and
+// takes nothing back. An answer older than the one that gave a pack never takes it back, and one older than the one
+// that found it gone never brings it back (a refund the store reverses comes back with a newer answer).
 import {
   SCAN_PACK,
   revenueCatOneTimePurchasesSchema,
@@ -92,8 +94,10 @@ export function decidePacks(input: { held: readonly HeldPack[]; reading: PackRea
   const inRecord = new Set(reading.packs.map((p) => p.purchaseRef));
   const heldRefs = new Set(held.map((p) => p.purchaseRef));
   const after = (a: Date, b: Date): boolean => a.getTime() > b.getTime();
+  // One purchase listed twice in one answer is one purchase (round one's L1).
+  const listed = [...new Map(reading.packs.map((p) => [p.purchaseRef, p])).values()];
   return {
-    give: reading.packs.filter((p) => !heldRefs.has(p.purchaseRef)),
+    give: listed.filter((p) => !heldRefs.has(p.purchaseRef)),
     refund: held.filter((p) => p.recordId === recordId && p.refunded === null && !inRecord.has(p.purchaseRef) && after(reading.answeredAt, p.answeredAt)),
     restore: held.filter((p) => p.recordId === recordId && p.refunded !== null && inRecord.has(p.purchaseRef) && after(reading.answeredAt, p.refunded.answeredAt)),
   };

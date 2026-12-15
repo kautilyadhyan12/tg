@@ -1,7 +1,9 @@
 // Extra photo scans bought in the app reach the server and are spent (ROADMAP Stage 5 21i-i), against real Postgres,
 // with RevenueCat's network answered from a map in RevenueCat's own shape (revenuecat.com/docs/api-v1/customer-info-model,
-// read 2026-12-15: `non_subscriptions` keyed by product, each purchase `{ id, is_sandbox, purchase_date, store }`, a
-// refunded one taken out of the list). DATABASE_URL-gated.
+// read 2026-12-15: `non_subscriptions` keyed by product, each purchase `{ id, is_sandbox, purchase_date, store }`).
+// UNVERIFIED, and every refund test here rests on it: that RevenueCat takes a refunded purchase out of the list (a
+// community answer of RevenueCat's staff, seen in a search's summary; its documents do not say). 21i-ii's first step
+// proves it with a licence tester's real purchase, consumed and refunded, before anybody can buy. DATABASE_URL-gated.
 //
 // THE WORST THING THIS JOB COULD DO: Priya pays ₹49 and gets no scans, or one purchase read twice gives her 200. The
 // first tests are those, then their neighbours: two scans at once spending one extra scan twice, a refund taking what
@@ -19,11 +21,14 @@ import { createRevenueCatApi } from "../src/modules/storePlans/revenuecat.js";
 import { applyStorePlan, type StorePlanDeps } from "../src/modules/storePlans/service.js";
 import { purgeUser } from "../src/modules/privacy/purge.js";
 import { buildUserExport } from "../src/modules/privacy/export.js";
-import { createMemoryRedis } from "../src/redis.js";
+import { bustEntitlements } from "../src/modules/entitlements/service.js";
+import { createIoRedis, createMemoryRedis } from "../src/redis.js";
 import { MEAL_PHOTO } from "./fixtures/mealPhoto.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
+/** The real Redis where `test:local` and CI's database job give one, its counts run as Lua scripts. */
+const redisUrl = process.env["TEST_REDIS_URL"];
 
 const KEY = ["sk", "ScanPacksRouteSuiteKey01234567"].join("_");
 const PASSWORD = "scan-packs-safe-test-password-1"; // gitleaks:allow
@@ -159,6 +164,7 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     await sql`DELETE FROM audit_log WHERE action LIKE 'scan_pack.%' AND target_id IN (SELECT id::text FROM scan_packs WHERE user_id IN (${mine}))`;
     await sql`DELETE FROM audit_log WHERE action LIKE 'store_plan.%' AND target_id IN (SELECT id::text FROM subscriptions WHERE owner_type = 'user' AND owner_id IN (${mine}))`;
     await sql`DELETE FROM scan_packs WHERE user_id IN (${mine})`;
+    await sql`DELETE FROM usage_limits WHERE user_id IN (${mine})`;
     await sql`DELETE FROM subscriptions WHERE owner_type = 'user' AND owner_id IN (${mine})`;
     await sql`DELETE FROM gym_members WHERE gym_id IN (SELECT id FROM gyms WHERE slug LIKE ${`${PREFIX}%`})`;
     await sql`DELETE FROM subscriptions WHERE owner_type = 'gym' AND owner_id IN (SELECT id FROM gyms WHERE slug LIKE ${`${PREFIX}%`})`;
@@ -231,8 +237,13 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     holds(priya.id, [bought("rc-tx-counter-1")]);
     await applyStorePlan(deps(), priya.id);
     await usedEarlier(priya.id, 99);
-    // A free person's 3 a month, used; then the counter itself, two requests at once.
-    const quotaRedis = createMemoryRedis();
+    // A free person's 3 a month, used; then the counter itself, two requests at once, on the real Redis where there is one.
+    const quotaRedis = redisUrl === undefined || redisUrl === "" ? createMemoryRedis() : createIoRedis(redisUrl);
+    // The real client takes no command before it has connected (no offline queue): wait for it.
+    for (let tries = 0; !(await quotaRedis.setex(`scanpack-t:ready:${priya.id}`, 5, "1")); tries++) {
+      if (tries > 50) throw new Error("the real Redis did not answer");
+      await new Promise((r) => setTimeout(r, 100));
+    }
     const counter = Fastify();
     const counted: CountedUse[] = [];
     counter.post("/scan", {
@@ -257,6 +268,9 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     expect((await counter.inject({ method: "POST", url: "/scan" })).statusCode).toBe(200);
     expect((await view(priya.access)).left).toBe(0);
     await counter.close();
+    const month = new Date();
+    await quotaRedis.del(`quota:meal_scan:${priya.id}:${String(month.getUTCFullYear())}${String(month.getUTCMonth() + 1).padStart(2, "0")}`);
+    await quotaRedis.close();
   });
 
   it("WORST THING: a refund takes back only that pack's unused scans: her other pack stays hers, and nothing goes below nothing", async () => {
@@ -375,6 +389,29 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     expect((await view(priya.access)).left).toBe(92);
   });
 
+  it("Kd's own number on the admin page holds whatever she bought: at 0 she scans nothing, at 3 she scans 3, and no pack is offered", async () => {
+    const own = async (userId: string, n: number) => {
+      await sql`INSERT INTO usage_limits (user_id, meal_scans_a_day) VALUES (${userId}, ${n})`;
+      await bustEntitlements(redis, userId);
+    };
+    const zero = await signedIn("Priya");
+    await memberOf(zero.id, "org_b1_in_m");
+    holds(zero.id, [bought("rc-tx-kd-zero")]);
+    await applyStorePlan(deps(), zero.id);
+    await own(zero.id, 0);
+    expect(await view(zero.access)).toEqual({ offered: false, left: 100, usableToday: 0, mostADay: 15 });
+    expect((await scan(zero.access)).statusCode).toBe(429);
+    expect(await takeExtraScan(sql, { userId: zero.id, now: new Date(), scannedBefore: null })).toBeNull();
+    const three = await signedIn("Meera");
+    await memberOf(three.id, "org_b1_in_m");
+    holds(three.id, [bought("rc-tx-kd-three")]);
+    await applyStorePlan(deps(), three.id);
+    await own(three.id, 3);
+    for (let i = 0; i < 3; i++) expect((await scan(three.access)).statusCode).toBe(200);
+    expect((await scan(three.access)).statusCode).toBe(429);
+    expect(await view(three.access)).toEqual({ offered: false, left: 100, usableToday: 0, mostADay: 15 });
+  });
+
   it("a person on the free plan, with a pack from when she was a member, scans her 3 a month and then extra scans", async () => {
     const asha = await signedIn("Asha");
     holds(asha.id, [bought("rc-tx-free")]);
@@ -407,6 +444,22 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
         false,
       ],
       ["neither: the free plan, offered KWAZO Pro instead", () => Promise.resolve(), false],
+      [
+        "a member of an Indian business whose scans Kd set on the admin page",
+        async (id) => {
+          await memberOf(id, "org_b4_in_m");
+          await sql`INSERT INTO usage_limits (user_id, meal_scans_a_day) VALUES (${id}, 10)`;
+        },
+        false,
+      ],
+      [
+        "a member of an Indian business whose route plans alone Kd set",
+        async (id) => {
+          await memberOf(id, "org_b5_in_m");
+          await sql`INSERT INTO usage_limits (user_id, route_plans_a_day) VALUES (${id}, 1)`;
+        },
+        true,
+      ],
     ];
     for (const [who, setUp, offered] of cases) {
       const person = await signedIn("Case");

@@ -79,6 +79,7 @@ describe("decidePacks: what to give, take back and give back", () => {
 
   const cases: [string, HeldPack[], Parameters<typeof decidePacks>[0]["reading"], { give: string[]; refund: string[]; restore: string[] }][] = [
     ["a new purchase is given", [], read(["a"]), { give: ["a"], refund: [], restore: [] }],
+    ["one purchase listed twice in one answer is given once", [], read(["a", "a"]), { give: ["a"], refund: [], restore: [] }],
     ["a purchase already held is not given again", [held("a")], read(["a"]), { give: [], refund: [], restore: [] }],
     ["one new beside one held: the new one alone", [held("a")], read(["a", "b"]), { give: ["b"], refund: [], restore: [] }],
     ["gone from a newer answer: refunded", [held("a")], read([]), { give: [], refund: ["a"], restore: [] }],
@@ -88,6 +89,7 @@ describe("decidePacks: what to give, take back and give back", () => {
     ["already refunded and still gone: nothing again", [held("a", { refunded: { answeredAt: T0 }, takenBack: 40 })], read([]), { give: [], refund: [], restore: [] }],
     ["refunded, then back in a newer answer: given back", [held("a", { refunded: { answeredAt: T0 }, takenBack: 40 })], read(["a"]), { give: [], refund: [], restore: ["a"] }],
     ["refunded, back only in an older answer: stays refunded", [held("a", { refunded: { answeredAt: T0 }, takenBack: 40 })], read(["a"], earlier), { give: [], refund: [], restore: [] }],
+    ["refunded, back in an answer at the same instant as the refund's: stays refunded", [held("a", { refunded: { answeredAt: T0 }, takenBack: 40 })], read(["a"], T0), { give: [], refund: [], restore: [] }],
     ["refunded from another record, back in this one: not this record's", [held("a", { recordId: "rec-other", refunded: { answeredAt: T0 } })], read(["a"]), { give: [], refund: [], restore: [] }],
   ];
   it.each(cases)("%s", (_why, have, reading, want) => {

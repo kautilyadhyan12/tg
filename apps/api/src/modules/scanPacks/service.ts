@@ -70,25 +70,37 @@ export async function takeExtraScan(sql: Sql, input: { userId: string; now: Date
   return await repo.spendScan(sql, input);
 }
 
-/** How many extra scans the person can still use today. */
+/** How many extra scans the person can still use today: none where Kd set their scans himself. */
 export async function extraUsableToday(sql: Sql, userId: string, now: Date): Promise<number> {
-  const [packs, used, today] = await Promise.all([repo.heldPacks(sql, userId), repo.usedCount(sql, userId), repo.scannedToday(sql, userId, now)]);
-  return usableToday(scansLeft(packs, used), today);
+  const [packs, used, today, setByKd] = await Promise.all([
+    repo.heldPacks(sql, userId),
+    repo.usedCount(sql, userId),
+    repo.scannedToday(sql, userId, now),
+    repo.scansSetByKd(sql, userId),
+  ]);
+  return setByKd ? 0 : usableToday(scansLeft(packs, used), today);
 }
 
 /** What `GET /v1/nutrition/scan-packs` answers: the person's own, from their own session. Offered to a member of a
  *  business on India's price list who has fewer than `mostADay` scans a day of their own (Kd, 2026-12-15: a person
- *  on KWAZO Pro has 15 a day already, and a person with neither is offered KWAZO Pro). */
+ *  on KWAZO Pro has 15 a day already, and a person with neither is offered KWAZO Pro), and never where Kd set their
+ *  scans himself: then none are usable either. */
 export async function scanPackView(deps: { sql: Sql; redis: RedisLike }, userId: string, now: Date): Promise<ScanPacksView> {
-  const [packs, used, today, indian, { entitlements }] = await Promise.all([
+  const [packs, used, today, indian, setByKd, { entitlements }] = await Promise.all([
     repo.heldPacks(deps.sql, userId),
     repo.usedCount(deps.sql, userId),
     repo.scannedToday(deps.sql, userId, now),
     repo.memberOfIndianBusiness(deps.sql, userId),
+    repo.scansSetByKd(deps.sql, userId),
     getEntitlements(deps, userId),
   ]);
   const own = entitlements.meal_scan;
   const ownAtMost = own.window === "day" && own.limit >= SCAN_PACK.mostADay;
   const left = scansLeft(packs, used);
-  return { offered: indian && !ownAtMost, left, usableToday: usableToday(left, today), mostADay: SCAN_PACK.mostADay };
+  return {
+    offered: indian && !ownAtMost && !setByKd,
+    left,
+    usableToday: setByKd ? 0 : usableToday(left, today),
+    mostADay: SCAN_PACK.mostADay,
+  };
 }
