@@ -72,14 +72,15 @@ export function keepNeed(f: KeepFacts): KeepNeed {
   // Before `same`: My Workout took the refused change as its base when it was saved, so it would read as saved.
   if (refused) return { ...say({ kind: "lost" }), refused: "change" };
   if (linked !== null && same) return say({ kind: "saved" });
+  // A new one is kept on the phone even before the person's list is heard (round one H1); past the most a person may
+  // keep, the server refuses it and My Workout keeps it, saying why. Said before the exercises, as the server does: a delete
+  // is what makes room (21e-iv-b round one, L2).
+  if (w.from === null && f.view.most > 0 && f.view.list.length >= f.view.most) return say({ kind: "full", most: f.view.most, kept: f.view.list.length });
   // Past the exercises the person's plan saves (21e-iv-b): never saved, and My Workout keeps it, saying why. A saved workout
   // made longer while they paid keeps its count, or fewer (`exercisesSaveable`, the server's own rule).
   const count = f.planned.exercises.length;
   const held = linked === null ? null : (linked.whole?.length ?? w.base?.exercises.length ?? null);
   if (f.view.exercisesMost > 0 && !exercisesSaveable(count, held, f.view.exercisesMost)) return say({ kind: "tooLong", most: f.view.exercisesMost, count });
-  // A new one is kept on the phone even before the person's list is heard (round one H1); past the most a person may
-  // keep, the server refuses it and My Workout keeps it, saying why.
-  if (w.from === null && f.view.most > 0 && f.view.list.length >= f.view.most) return say({ kind: "full", most: f.view.most, kept: f.view.list.length });
   return say({ kind: "saving" }, true);
 }
 

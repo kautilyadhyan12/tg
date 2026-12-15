@@ -133,8 +133,9 @@ export const savedWorkoutsFullSchema = z.object({
 });
 export type SavedWorkoutsFull = z.infer<typeof savedWorkoutsFullSchema>;
 
-/** The answer (409) to a save of more exercises than the person's plan saves (21e-iv-b): a new one past `most`, or a change
- *  that takes one past both `most` and the count it held (`exercisesSaveable`). */
+/** The answer (403) to a save of more exercises than the person's plan saves (21e-iv-b): a new one past `most`, or a change
+ *  that takes one past both `most` and the count it held (`exercisesSaveable`). 403, as what a plan does not allow (round
+ *  one H3): the store version before it reads a 403 as "This workout couldn't be saved.", which is true. */
 export const SAVED_WORKOUT_TOO_LONG = "saved_workout_too_long";
 export const savedWorkoutTooLongSchema = z.object({
   error: z.literal(SAVED_WORKOUT_TOO_LONG),

@@ -349,8 +349,9 @@ export function cameraHere(reach: CameraReach, entry: { readonly id: string; rea
  *  the free plan's lock is said when the camera is chosen (21e-iv-b, Kd's click-through). */
 export const onThisPhone = (reach: CameraReach): CameraReach => ({ here: reach.here, starterOnly: false });
 
-/** Whether the person's plan leaves this exercise's camera to KWAZO Pro: the free plan, and not its movement's starter. */
-export const cameraLocked = (reach: CameraReach, starter: boolean): boolean => reach.starterOnly && !starter;
+/** Whether the person's plan leaves this exercise's camera to KWAZO Pro: the free plan, and not its movement's starter.
+ *  `starter` undefined, as a workout kept before 21e-iv-b has it: not known, and the camera counts it (round one L1). */
+export const cameraLocked = (reach: CameraReach, starter: boolean | undefined): boolean => reach.starterOnly && starter === false;
 
 /** What KWAZO Pro would add to this exercise: the camera's reading of it where the phone has the camera, the camera counts
  *  the exercise, and only the free plan leaves it to the hand; else null. The exercise's page says so, with See KWAZO Pro. */

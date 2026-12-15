@@ -1,6 +1,6 @@
 import { readPhoneLibrary, type PhoneLibraryEntry } from "@app/shared";
 import { describe, expect, it } from "vitest";
-import { CAMERA_EXERCISES, cameraFor, cameraHere, cameraWithPro, type CameraReach } from "../src/camera/cameraExercises";
+import { CAMERA_EXERCISES, cameraFor, cameraHere, cameraLocked, cameraWithPro, type CameraReach } from "../src/camera/cameraExercises";
 import { countedBy } from "../src/library/filters";
 import { realLibrary } from "./realLibrary";
 
@@ -70,6 +70,13 @@ describe("the free plan: the camera counts the starters alone", () => {
       expect(cameraWithPro(FREE, e, e.set.measuredIn), e.id).toBeNull();
       expect(countedBy(e, PRO), e.id).toBe("hand");
     }
+  });
+
+  it("round one L1: a workout kept before the mark, its exercises with no word of a starter, keeps the camera on the free plan; one marked not a starter says KWAZO Pro", () => {
+    expect(cameraLocked(FREE, undefined)).toBe(false);
+    expect(cameraLocked(FREE, true)).toBe(false);
+    expect(cameraLocked(FREE, false)).toBe(true);
+    expect(cameraLocked(PRO, false)).toBe(false);
   });
 
   it("a phone without the camera counts everything by hand and offers no KWAZO Pro for it, whatever the plan", () => {

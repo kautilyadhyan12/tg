@@ -47,6 +47,9 @@ export function fullWords(most: number, kept: number = most, free = false): stri
   return `You have ${String(most)} saved workouts, the most ${keeps}.`;
 }
 
+/** The free plan's limit of saved workouts, with no count of the person's own: a refusal's words, kept until OK (round one H2). */
+export const freeKeepsWords = (most: number): string => `The free plan keeps ${String(most)} saved workouts.`;
+
 /** What to delete before a new one is saved: one, or more where the person kept more than the plan keeps. */
 export function deleteToSave(most: number, kept: number, what: "save this one" | "make a copy"): string {
   const n = kept - most + 1;
@@ -179,7 +182,8 @@ export function readSaveRefusal(answer: Exclude<Answer<unknown>, { kind: "ok" }>
   if (answer.kind === "no_answer") return { kind: "later" };
   if (answer.status === 401 || answer.status === 422 || answer.status === 429 || answer.status >= 500) return { kind: "later" };
   if (answer.status === 400 && answer.error === SAVED_EDITED_AHEAD) return { kind: "later" };
-  if (answer.status === 409 && answer.error === SAVED_WORKOUT_TOO_LONG) {
+  // Read by its word, whatever its status (403 since round one's H3).
+  if (answer.error === SAVED_WORKOUT_TOO_LONG) {
     const said = savedWorkoutTooLongSchema.safeParse(answer.body);
     if (said.success) return { kind: "refused", message: tooLongWords(said.data.most, count, freeLimit(said.data.most, "exercisesMost")) };
     return { kind: "refused", message: SAVE_REFUSED_WORDS };
@@ -187,7 +191,9 @@ export function readSaveRefusal(answer: Exclude<Answer<unknown>, { kind: "ok" }>
   if (answer.status === 409) {
     const said = savedWorkoutsFullSchema.safeParse(answer.body);
     const limit = said.success ? said.data.most : most;
-    return { kind: "refused", message: fullWords(limit, limit, freeLimit(limit, "savedMost")) };
+    // On the free plan a person may hold more than it keeps (saved while paying), and the phone may not know how many: the
+    // limit alone is said, never a count of theirs that could be false (round one H2).
+    return { kind: "refused", message: freeLimit(limit, "savedMost") ? freeKeepsWords(limit) : fullWords(limit) };
   }
   return { kind: "refused", message: SAVE_REFUSED_WORDS };
 }

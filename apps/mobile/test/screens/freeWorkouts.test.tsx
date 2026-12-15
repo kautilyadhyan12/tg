@@ -14,6 +14,7 @@ import { keepTiming } from "../../src/library/keeper";
 import { forgetStores } from "../../src/library/myWorkout";
 import { LIBRARY_PATH } from "../../src/library/store";
 import { SEE_PRO } from "../../src/screens/pro/ProTeaser";
+import { proRefused } from "../../src/screens/pro/ProState";
 import type { Ask } from "../../src/session/calls";
 import { fakeServer, kept, memoryStore, RAVI, tokens, type Reply, type Route } from "../kit";
 
@@ -43,8 +44,10 @@ interface Held {
   editedAt: string;
   exercises: { exercise: string; measuredIn: string; sets: unknown[] }[];
 }
-function server(plan: Plan, saved = 0) {
-  const limits = plan === "free" ? { most: 2, exercisesMost: 5 } : { most: 50, exercisesMost: 50 };
+function server(start: Plan, saved = 0) {
+  // The plan may change while the app is open: a purchase (`set`).
+  const state = { plan: start, listOnline: true };
+  const limitsNow = () => (state.plan === "free" ? { most: 2, exercisesMost: 5 } : { most: 50, exercisesMost: 50 });
   const account = new Map<string, Held>(
     Array.from({ length: saved }, (_, i): [string, Held] => [
       `0000000${String(i)}-0000-4000-8000-000000000000`,
@@ -56,12 +59,11 @@ function server(plan: Plan, saved = 0) {
     "/v1/auth/refresh": () => ({ status: 200, body: { tokens: tokens(2) } }),
     "/v1/users/me/onboarding": () => ({ status: 200, body: { answers: ANSWERS, plan: null, missing: ["goal"] } }),
     ...records,
-    "/v1/entitlements/me":
-      plan === "unknown"
-        ? (): Reply => {
-            throw new Error("Network request failed");
-          }
-        : () => ({ status: 200, body: { entitlements: { pro_features: plan === "pro", history_days: plan === "pro" ? -1 : 7 }, source: plan === "pro" ? "own_subscription" : "free", history_from: null } }),
+    "/v1/entitlements/me": (): Reply => {
+      if (state.plan === "unknown") throw new Error("Network request failed");
+      const pro = state.plan === "pro";
+      return { status: 200, body: { entitlements: { pro_features: pro, history_days: pro ? -1 : 7 }, source: pro ? "own_subscription" : "free", history_from: null } };
+    },
   };
   const fake = fakeServer(routes);
   const puts: string[] = [];
@@ -70,6 +72,8 @@ function server(plan: Plan, saved = 0) {
     const path = new URL(url).pathname;
     if (path === LIBRARY_PATH) return answer(200, DOWNLOAD);
     if (!path.startsWith("/v1/training/saved")) return fake.ask(url, init);
+    if (!state.listOnline) throw new Error("Network request failed");
+    const limits = limitsNow();
     const id = path.split("/")[4];
     if (id === undefined) {
       const list = [...account.entries()].map(([key, w]) => ({ id: key, name: w.name, editedAt: w.editedAt, exercises: [...new Set(w.exercises.map((e) => e.exercise))], setsCount: w.exercises.length }));
@@ -79,15 +83,15 @@ function server(plan: Plan, saved = 0) {
       puts.push(id);
       const body = JSON.parse(init.body ?? "{}") as Held;
       const had = account.get(id);
-      if (body.exercises.length > Math.max(limits.exercisesMost, had?.exercises.length ?? 0)) return answer(409, { error: "saved_workout_too_long", message: "x", most: limits.exercisesMost, requestId: "r" });
       if (had === undefined && account.size >= limits.most) return answer(409, { error: "saved_workouts_full", message: "x", most: limits.most, requestId: "r" });
+      if (body.exercises.length > Math.max(limits.exercisesMost, had?.exercises.length ?? 0)) return answer(403, { error: "saved_workout_too_long", message: "x", most: limits.exercisesMost, requestId: "r" });
       account.set(id, body);
       return answer(had === undefined ? 201 : 200, { id, status: had === undefined ? "created" : "updated", editedAt: body.editedAt });
     }
     const held = account.get(id);
     return held === undefined ? answer(404, { error: "not_found", message: "x" }) : answer(200, { id, ...held });
   };
-  return { ask, account, puts };
+  return { ask, account, puts, state };
 }
 
 /** The phone's copy of the person's saved list, as a phone that opened My Workout before keeps it. */
@@ -147,7 +151,7 @@ describe("THE WORST THING: a person who pays, or whose plan cannot be read, lose
   it.each<[string, Plan]>([
     ["on KWAZO Pro", "pro"],
     ["with no answer about the plan", "unknown"],
-  ])("%s, a workout of 6 exercises saves itself, with 2 saved already", async (_, plan) => {
+  ])("%s, the server's list (50 of 50) decides, and a workout of 6 exercises saves itself, with 2 saved already", async (_, plan) => {
     myWorkout("Legs", SIX);
     const s = server(plan, 2);
     await openWorkout(s.ask);
@@ -222,5 +226,35 @@ describe("the free plan", () => {
     await settle(100);
     expect(s.account.size).toBe(2);
     expect(screen.queryByText("Saved on this phone.")).toBeNull();
+  });
+
+  it("round one H1: Ravi pays while My Workout is open; once the app hears it, the free plan's line goes and his workout of 6 saves itself", async () => {
+    keptList(2, 5);
+    myWorkout("Legs", SIX);
+    const s = server("free");
+    await openWorkout(s.ask);
+    await openMine();
+    expect(await screen.findByText("The free plan saves workouts of up to 5 exercises. This one has 6. You can still start it.")).toBeTruthy();
+    s.state.plan = "pro";
+    // The purchase's check, as the KWAZO Pro page asks it: every ProState reads the plan again.
+    await act(async () => {
+      proRefused();
+      await Promise.resolve();
+    });
+    expect(await screen.findByText("Saved")).toBeTruthy();
+    expect(screen.queryByText(/workouts of up to/)).toBeNull();
+    expect([...s.account.values()].map((w) => w.exercises.length)).toEqual([6]);
+  });
+
+  it("with no signal, the phone keeps to what the server last said: a free person's copy (2 of 5) says a workout of 6 is not saved, and nothing is sent", async () => {
+    keptList(2, 5);
+    myWorkout("Legs", SIX);
+    const s = server("unknown");
+    s.state.listOnline = false;
+    await openWorkout(s.ask);
+    await openMine();
+    expect(await screen.findByText("The free plan saves workouts of up to 5 exercises. This one has 6. You can still start it.")).toBeTruthy();
+    await settle(100);
+    expect(s.puts).toEqual([]);
   });
 });

@@ -16,6 +16,7 @@ import type { KeeperHook } from "./useKeeper";
 import type { MyWorkoutHook } from "./useLibrary";
 import { useWorkoutLayer } from "../workout/WorkoutLayer";
 import { SeeProButton } from "../pro/SeePro";
+import { useProState } from "../pro/ProState";
 
 // Saved workouts on My Workout (ROADMAP Stage 5 64a-iv, 64c as drawn): under Start workout, a line that says whether My
 // Workout is saved, which it is by itself once it has a name (64c), with Create workout and Make a copy; the person's saved
@@ -58,8 +59,11 @@ export function SavedPart({ mine, planned, entryOf, keeper, onName }: Props) {
   const [boxSaid, setBoxSaid] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [newName, setNewName] = useState("");
-  // The person's list is read when My Workout opens and when the app comes back to it.
+  // The person's list is read when My Workout opens and when the app comes back to it, and again whenever their plan changes:
+  // the limits it says are the plan's, so a person who has just paid is never left with the free plan's (21e-iv-b round one,
+  // H1: Google Play's box brings the app back before the purchase reaches the server).
   const reading = saved?.store ?? null;
+  const plan = useProState().now;
   useEffect(() => {
     if (reading === null) return undefined;
     void reading.refresh();
@@ -69,7 +73,7 @@ export function SavedPart({ mine, planned, entryOf, keeper, onName }: Props) {
     return () => {
       heard.remove();
     };
-  }, [reading]);
+  }, [reading, plan]);
   // My Workout takes the time the account keeps for this phone's own save (re-check, L3).
   const moved = saved === null ? null : rebased(mine.workout, saved.view.list);
   useEffect(() => {

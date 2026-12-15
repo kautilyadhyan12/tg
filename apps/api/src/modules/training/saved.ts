@@ -34,7 +34,7 @@ export class SavedFullError extends Error {
   }
 }
 
-/** More exercises than the person's plan saves in one (409): `most`, their plan's. */
+/** More exercises than the person's plan saves in one (403, as what a plan does not allow): `most`, their plan's. */
 export class SavedTooLongError extends Error {
   constructor(readonly most: number) {
     super("saved workout too long");
@@ -93,6 +93,9 @@ export async function writeSaved(deps: SavedDeps, userId: string, id: string, in
     });
 
     const limits = savedLimitsFor(await proFeaturesOf(tx, userId));
+    // A new one past the person's limit is told so first, as the phone's line says it: a delete is what makes room (round one
+    // L2). Counted under the person's own lock, so two at the same instant cannot both pass.
+    if (state.kind !== "mine" && (await repo.countOf(tx, userId)) >= limits.savedMost) throw new SavedFullError(limits.savedMost);
     const held = state.kind === "mine" ? await repo.exercisesOf(tx, id, userId) : null;
     if (!exercisesSaveable(input.exercises.length, held, limits.exercisesMost)) throw new SavedTooLongError(limits.exercisesMost);
     if (state.kind === "mine") {
@@ -101,7 +104,6 @@ export async function writeSaved(deps: SavedDeps, userId: string, id: string, in
       await repo.replaceSets(tx, id, userId, sets);
       return { status: "updated", editedAt: kept.toISOString() };
     }
-    if ((await repo.countOf(tx, userId)) >= limits.savedMost) throw new SavedFullError(limits.savedMost);
     // Under the id's lock nobody else can take it in between; this is a second guard.
     const made = await repo.insertSaved(tx, id, userId, input.name, input.editedAt);
     if (made === null) throw new ForeignSavedError();

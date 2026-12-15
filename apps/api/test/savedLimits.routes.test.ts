@@ -192,12 +192,12 @@ d("the free plan's saved workouts (real Postgres)", () => {
       expect((await read(lena, first)).name).toBe("Leg day, changed");
       // 9 is past both the free plan's 5 and the 8 it held.
       const nine = await put(lena, first, workoutOf(9));
-      expect(nine.statusCode).toBe(409);
+      expect(nine.statusCode).toBe(403);
       expect(savedWorkoutTooLongSchema.parse(nine.json())).toMatchObject({ error: "saved_workout_too_long", most: 5 });
       expect((await read(lena, first)).exercises).toHaveLength(8);
       // Fewer is kept, and from then on that is what it holds: 7, then 7 again, never 8.
       expect((await put(lena, first, workoutOf(7))).statusCode).toBe(200);
-      expect((await put(lena, first, workoutOf(8))).statusCode).toBe(409);
+      expect((await put(lena, first, workoutOf(8))).statusCode).toBe(403);
       expect((await read(lena, first)).exercises).toHaveLength(7);
       // A new one, even of one exercise, waits until she keeps fewer than 2.
       const fourth = await put(lena, randomUUID(), workoutOf(1));
@@ -218,7 +218,7 @@ d("the free plan's saved workouts (real Postgres)", () => {
       expect(savedWorkoutsFullSchema.parse(full.json())).toMatchObject({ error: "saved_workouts_full", most: 2 });
       expect((await sql`SELECT 1 FROM saved_workouts WHERE id = ${third}`).length).toBe(0);
       const six = await put(faye, first, workoutOf(6));
-      expect(six.statusCode).toBe(409);
+      expect(six.statusCode).toBe(403);
       expect(savedWorkoutTooLongSchema.parse(six.json())).toMatchObject({ error: "saved_workout_too_long", most: 5 });
       expect((await read(faye, first)).exercises).toHaveLength(5);
       const held = await list(faye);
@@ -229,11 +229,20 @@ d("the free plan's saved workouts (real Postgres)", () => {
       expect(apiRefusalSchema.safeParse(six.json()).success).toBe(true);
     });
 
+    it("a new workout of 6 with 2 saved is told it is full first, as the phone's line says: a delete is what makes room (round one L2)", { timeout: 60_000 }, async () => {
+      const faye = await person("Faye");
+      await saveNew(faye, 2, 2);
+      const both = await put(faye, randomUUID(), workoutOf(6));
+      expect(both.statusCode).toBe(409);
+      expect(savedWorkoutsFullSchema.parse(both.json())).toMatchObject({ error: "saved_workouts_full", most: 2 });
+      expect(await countOf(faye)).toBe(2);
+    });
+
     it("a new workout of 6 exercises is refused, even with no other saved, and nothing is kept", { timeout: 60_000 }, async () => {
       const faye = await person("Faye");
       const id = randomUUID();
       const six = await put(faye, id, workoutOf(6));
-      expect(six.statusCode).toBe(409);
+      expect(six.statusCode).toBe(403);
       expect(six.json()).toMatchObject({ error: "saved_workout_too_long", most: 5 });
       expect(await countOf(faye)).toBe(0);
     });
@@ -241,7 +250,7 @@ d("the free plan's saved workouts (real Postgres)", () => {
     it("an exercise counted twice is two of the five: five places are what a workout holds", { timeout: 60_000 }, async () => {
       const faye = await person("Faye");
       const squats = Array.from({ length: 6 }, () => workoutOf(1)).flat();
-      expect((await put(faye, randomUUID(), squats)).statusCode).toBe(409);
+      expect((await put(faye, randomUUID(), squats)).statusCode).toBe(403);
       expect((await put(faye, randomUUID(), squats.slice(0, 5))).statusCode).toBe(201);
     });
 

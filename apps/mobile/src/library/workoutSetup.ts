@@ -55,7 +55,7 @@ export function runExerciseOf(entry: PhoneLibraryEntry, plan: Plan, cameraCounts
     barbell: entry.equipment.includes("barbell"),
     sets: plan.sets.slice(0, RUN_SETS_MOST),
     ...(camera ? { camera: true as const } : {}),
-    ...(entry.starter ? { starter: true as const } : {}),
+    starter: entry.starter,
   };
 }
 

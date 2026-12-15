@@ -104,7 +104,7 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
   const { exercise } = setOf(run);
   const camera = cameraFor(exercise.exercise, exercise.measuredIn);
   const words = askWords(exercise.name, exercise.measuredIn, camera !== null && coaches(camera));
-  const locked = cameraLocked(useCameraReach(), exercise.starter === true);
+  const locked = cameraLocked(useCameraReach(), exercise.starter);
   // Which of the workout's exercises the camera was chosen for, and said to come with KWAZO Pro: the next exercise asks afresh.
   const [proFor, setProFor] = useState<number | null>(null);
   const pro = locked && proFor === run.ex;
@@ -163,7 +163,7 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
  *  (`CameraProSaid`), and the row of links stays as it is. */
 export function StartCameraLink({ run, press, onLocked }: { run: WorkoutRun; press: (p: Press) => void; onLocked: () => void }) {
   const { exercise } = setOf(run);
-  const locked = cameraLocked(useCameraReach(), exercise.starter === true);
+  const locked = cameraLocked(useCameraReach(), exercise.starter);
   const start = useStartCamera(() => {
     press({ kind: "way", way: "camera" });
   });

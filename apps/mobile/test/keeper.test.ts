@@ -570,7 +570,7 @@ describe("the rule, over every kind of My Workout", () => {
       ["free: a new one of 5", named(items(5)), free(), "saving", true],
       ["free: a new one of 6", named(items(6)), free(), "tooLong", false],
       ["free: a new one of 5 with 2 saved", named(items(5)), free({ list: two }), "full", false],
-      ["free: a new one of 6 with 2 saved says the exercises first, which no delete mends", named(items(6)), free({ list: two }), "tooLong", false],
+      ["free: a new one of 6 with 2 saved is told it is full first, as the server tells it (round one L2)", named(items(6)), free({ list: two }), "full", false],
       ["free: one of 8 saved while paying, as it was", longMine(8), free({ list: [longShown(8)] }), "saved", false],
       ["free: one of 8 saved while paying, renamed, still 8", { ...longMine(8), name: "Long day B" }, free({ list: [longShown(8)] }), "saving", true],
       ["free: one of 8 saved while paying, made 6", { ...longMine(8), items: items(6) }, free({ list: [longShown(8)] }), "saving", true],
