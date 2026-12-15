@@ -303,9 +303,9 @@ export function createSavedStore(setup: SavedSetup): SavedStore {
         const held = entries.find((e) => e.id === c.savedId)?.editedAt ?? null;
         return sendSave({ ...c, editedAt: editedAtFor(Date.parse(ahead.data.serverTime), held) }, false);
       }
-      // Past the most a person may keep (409): the list is read again, so the phone knows it is full (64c), or what their
-      // plan saves (21e-iv-b).
-      if (answer.kind === "refused" && answer.status === 409) void refresh();
+      // Past the most a person may keep (409): the list is read again, so the phone knows it is full (64c); past the
+      // exercises their plan saves (403 since 21e-iv-b's round one), so the phone knows what their plan saves (its re-check).
+      if (answer.kind === "refused" && (answer.status === 409 || answer.error === SAVED_WORKOUT_TOO_LONG)) void refresh();
       return readSaveRefusal(answer, most, c.exercises.length);
     }
     const said = answer.data;

@@ -221,6 +221,21 @@ describe("what each answer to a save means", () => {
     expect(st.view().refused.map((r) => [r.name, r.message])).toEqual([["Leg day", "The free plan keeps 2 saved workouts."]]);
   });
 
+  it("the re-check's Low: refused as too long (403), the list is read again, so the phone knows its plan saves 5", async () => {
+    const d = disk();
+    // Limits heard while paying, the plan ended since.
+    await d.file("saved-workouts-me.json").write(JSON.stringify({ v: 1, most: 50, exercisesMost: 50, entries: [] }));
+    const s = server((r) =>
+      r.method === "PUT" ? { status: 403, body: { error: "saved_workout_too_long", message: "x", most: 5, requestId: "r" } } : { status: 200, body: { savedWorkouts: [], most: 2, exercisesMost: 5 } },
+    );
+    const st = store(d, s);
+    await st.ready;
+    await st.save({ savedId: null, name: "Leg day", exercises: [SQUAT] });
+    await settle();
+    expect([st.view().most, st.view().exercisesMost]).toEqual([2, 5]);
+    expect(s.asked.filter((a) => a.method === "GET").length).toBe(1);
+  });
+
   it("the plan's limits from the server's list are kept on the phone, read back with no internet, and 0 from a server that does not say", async () => {
     const file = disk();
     const s = server((r) => (r.method === "GET" ? { status: 200, body: { savedWorkouts: [], most: 2, exercisesMost: 5 } } : kept(r)));
