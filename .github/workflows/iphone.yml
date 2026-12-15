@@ -725,12 +725,18 @@ jobs:
         with:
           python-version: "3.12"
           architecture: x64
+      # GitHub's Python for Intel holds both kinds and runs as the Mac's own unless told (run 49455802005, where the hash
+      # pin refused the Mac's own decoder): every use of it goes through arch -x86_64, Rosetta, by one small wrapper.
       - name: the laptop's own decoder
         run: |
-          python -m venv "$RUNNER_TEMP/decoder"
-          "$RUNNER_TEMP/decoder/bin/pip" install --quiet --require-hashes --only-binary=:all: -r apps/mobile/scripts/iphoneVideos.requirements.txt
-          "$RUNNER_TEMP/decoder/bin/python" -c "import cv2, platform; print('OpenCV', cv2.__version__, 'on', platform.machine())"
-          test "$("$RUNNER_TEMP/decoder/bin/python" -c "import platform; print(platform.machine())")" = x86_64
+          if ! arch -x86_64 /usr/bin/true 2> /dev/null; then sudo softwareupdate --install-rosetta --agree-to-license; fi
+          arch -x86_64 python -m venv "$RUNNER_TEMP/decoder"
+          intel="$RUNNER_TEMP/decoder-intel"
+          printf '#!/bin/sh\nexec arch -x86_64 "%s" "$@"\n' "$RUNNER_TEMP/decoder/bin/python" > "$intel"
+          chmod +x "$intel"
+          "$intel" -m pip install --quiet --require-hashes --only-binary=:all: -r apps/mobile/scripts/iphoneVideos.requirements.txt
+          "$intel" -c "import cv2, platform; print('OpenCV', cv2.__version__, 'on', platform.machine())"
+          test "$("$intel" -c "import platform; print(platform.machine())")" = x86_64
 
       - uses: actions/download-artifact@v4
         with:
@@ -761,7 +767,7 @@ jobs:
           launched=$(xcrun simctl launch "$DEVICE" "$BUNDLE" -kwazoPoseVideos)
           pid="${launched##*: }"
           node apps/mobile/scripts/iphoneVideos.mjs read --part "$PART/3" --videos "$RUNNER_TEMP/proof-videos/videos" \
-            --documents "$DOCUMENTS" --pid "$pid" --out "$READ" --python "$RUNNER_TEMP/decoder/bin/python"
+            --documents "$DOCUMENTS" --pid "$pid" --out "$READ" --python "$RUNNER_TEMP/decoder-intel"
 
       - name: the app closed, never crashed
         if: ${{ always() && env.BUNDLE != '' }}

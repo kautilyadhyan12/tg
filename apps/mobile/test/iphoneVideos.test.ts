@@ -218,7 +218,9 @@ describe("the videos and the judging shared between machines", () => {
     expect(ANDROID_RUN).toBe("pose_landmarker_full.cpu.t4");
     // The pictures made by the laptop's decoder in its Intel form, which makes Android's very pixels (the Mac's own does not).
     expect(videosJob).toContain('          python-version: "3.12"\n          architecture: x64\n');
-    expect(videosJob).toContain('test "$("$RUNNER_TEMP/decoder/bin/python" -c "import platform; print(platform.machine())")" = x86_64');
+    expect(videosJob).toContain('test "$("$intel" -c "import platform; print(platform.machine())")" = x86_64');
+    expect(videosJob).toContain(`printf '#!/bin/sh\\nexec arch -x86_64 "%s" "$@"\\n' "$RUNNER_TEMP/decoder/bin/python" > "$intel"`);
+    expect(videosJob).toContain('--python "$RUNNER_TEMP/decoder-intel"');
     expect(text("apps", "mobile", "scripts", "iphoneVideos.requirements.txt")).toMatch(/^opencv-python-headless==5\.0\.0\.93 --hash=sha256:[0-9a-f]{64}$/m);
     const full = MODELS.find((m) => m.size === "full");
     expect(videosJob).toContain(`curl -sSfL -o "$model" "${full === undefined ? "" : modelUrl(full)}"`);
