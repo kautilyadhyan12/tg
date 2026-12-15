@@ -17,6 +17,7 @@ import type { Sql } from "postgres";
 import type { MeteredFeatureName, MeteredWindow } from "./schemas.js";
 import type { RedisLike } from "../../redis.js";
 import { getEntitlements } from "../entitlements/service.js";
+import { takeExtraScan } from "../scanPacks/service.js";
 import { recordUse, unrecordUse } from "./repo.js";
 
 // quotas.py:8-11 policy, verbatim.
@@ -96,6 +97,21 @@ export function requireQuota(
     }
 
     if (count > limit) {
+      // The day's own are used: an extra photo scan bought in the app pays for it, if one is left and fewer than
+      // the most in a day were made (21i-i). Its row is kept with the use's, and a failed scan gives it back with it.
+      if (feature === "meal_scan") {
+        let extra: string | null;
+        try {
+          extra = await takeExtraScan(deps.sql, { userId, now, scannedBefore: window === "day" ? count - 1 : null });
+        } catch (err) {
+          await deps.redis.decrIfPositive(key);
+          throw err;
+        }
+        if (extra !== null) {
+          onCounted?.(req, { key, useId: extra });
+          return;
+        }
+      }
       // A refused try leaves the count as it found it, so a use given back later
       // (refundQuota) can be used again.
       if ((await deps.redis.decrIfPositive(key)) !== true) {
