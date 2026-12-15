@@ -22,7 +22,7 @@ import { PoseCameraView } from "../../camera/poseCameraNative";
 import { restRowWords, setsWords } from "../camera/CameraBox";
 import { STOPPED_WORDS } from "../camera/CameraSet";
 import { lastCameraSet, lastSetNumber } from "./cameraWords";
-import { CameraAsk, CameraRest, StartCameraLink, WorkoutCameraSet, type CameraKeep } from "./WorkoutCamera";
+import { CameraAsk, CameraProSaid, CameraRest, StartCameraLink, WorkoutCameraSet, type CameraKeep } from "./WorkoutCamera";
 import type { WaitingView } from "../../session/waitingList";
 import { ClipOver } from "../library/ExerciseClip";
 import { useKeepMedia, useOwnPicture, type OwnClip, type OwnPicture } from "../library/ExerciseImage";
@@ -129,6 +129,8 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
   const clockStrip = useTopStrip();
   const heart: { monitor: Monitor | null; bpm: number | null; bluetooth: BluetoothState } = useHeartNow(true);
   const [asking, setAsking] = useState(false);
+  // The workout's exercise whose Start with camera was pressed on the free plan, not a starter (21e-iv-b): said under the links.
+  const [proSaidFor, setProSaidFor] = useState<number | null>(null);
   const askEnd = useCallback(() => {
     setAsking(true);
   }, []);
@@ -428,10 +430,11 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
         {inSet && !run.paused ? (
           <View style={styles.links}>
             <Button label="Reset set" kind="link" onPress={() => { press({ kind: "reset" }); }} />
-            {offerCamera ? <StartCameraLink run={run} press={press} /> : null}
+            {offerCamera ? <StartCameraLink run={run} press={press} onLocked={() => { setProSaidFor(run.ex); }} /> : null}
             <Button label="Skip exercise" kind="link" onPress={() => { press({ kind: "skipExercise" }); }} />
           </View>
         ) : null}
+        {inSet && !run.paused && offerCamera && proSaidFor === run.ex ? <CameraProSaid run={run} /> : null}
       </View>
       {askingWay(run) ? <CameraAsk run={run} press={press} /> : null}
       {endSheet}

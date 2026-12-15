@@ -68,7 +68,7 @@ export function Page({
     if (barUp === undefined) return undefined;
     barUp.current = () => {
       if (barAt.current === null || stuckNow.current) return;
-      scroll.current?.scrollTo({ y: Math.max(0, keptFrom(barAt.current, keptTop, flowTop)), animated: true });
+      scroll.current?.scrollTo({ y: Math.max(0, keptFrom(barAt.current, keptTop, flowTop) - BAR_UP_SHORT), animated: true });
     };
     return () => {
       barUp.current = null;
@@ -171,6 +171,9 @@ export function keptFrom(barY: number, keptTop: number, flowTop: number): number
 const BAR_FOOT = 10;
 /** How near the line the page may stop and the fixed bar still be the one shown. */
 const LINE_SLACK = 1;
+/** How far short of the line `barUp` stops: Android's rounding of where a scroll ends, past the line, had the fixed bar take
+ *  over, and the box being typed in, now hidden, lost what was typed (21e-iv-b's walk, Kd's phone). */
+const BAR_UP_SHORT = 3;
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },

@@ -159,25 +159,29 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
 
 /** Start with camera, for a set being counted by hand (board 5), between Reset set and Skip exercise; where the camera is
  *  turned off for the app, the line that says so, with the phone's settings. On the free plan, for an exercise that is not
- *  its movement's starter (21e-iv-b), a press says in its place that it comes with KWAZO Pro, with See KWAZO Pro. */
-export function StartCameraLink({ run, press }: { run: WorkoutRun; press: (p: Press) => void }) {
+ *  its movement's starter (21e-iv-b), a press calls `onLocked`: the workout says under the links that it comes with KWAZO Pro
+ *  (`CameraProSaid`), and the row of links stays as it is. */
+export function StartCameraLink({ run, press, onLocked }: { run: WorkoutRun; press: (p: Press) => void; onLocked: () => void }) {
   const { exercise } = setOf(run);
   const locked = cameraLocked(useCameraReach(), exercise.starter === true);
-  const [proFor, setProFor] = useState<number | null>(null);
   const start = useStartCamera(() => {
     press({ kind: "way", way: "camera" });
   });
-  if (locked && proFor === run.ex) {
-    return (
-      <View style={styles.proSaid}>
-        <Txt kind="small" style={styles.centre}>{proWordsOf(cameraFor(exercise.exercise, exercise.measuredIn))}</Txt>
-        <SeeProButton />
-      </View>
-    );
-  }
-  if (locked) return <Button label={START_WITH_CAMERA} kind="link" onPress={() => { setProFor(run.ex); }} />;
+  if (locked) return <Button label={START_WITH_CAMERA} kind="link" onPress={onLocked} />;
   if (start.off) return <Button label={OPEN_SETTINGS} kind="link" say={`${CAMERA_OFF.title}. ${OPEN_SETTINGS}`} onPress={() => void Linking.openSettings()} />;
   return <Button label={START_WITH_CAMERA} kind="link" onPress={start.go} />;
+}
+
+/** Under a set's links, once Start with camera was pressed on the free plan for an exercise that is not its movement's
+ *  starter (21e-iv-b): that it comes with KWAZO Pro, with See KWAZO Pro. */
+export function CameraProSaid({ run }: { run: WorkoutRun }) {
+  const { exercise } = setOf(run);
+  return (
+    <View style={styles.proSaid} testID="camera-pro-said">
+      <Txt kind="small" style={styles.centre}>{proWordsOf(cameraFor(exercise.exercise, exercise.measuredIn))}</Txt>
+      <SeeProButton />
+    </View>
+  );
 }
 
 interface HostProps {

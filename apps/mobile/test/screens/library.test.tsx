@@ -3190,9 +3190,10 @@ describe("the Library's bar stays, and an empty workout says what to do (63f)", 
     await laidOut();
     scrolls.mockClear();
     await fireEvent(within(flow()).getByPlaceholderText("Search exercises"), "focus");
-    // The bar at 300 takes over a point past 299: the page stops at 299, the search typed in the bar in the page.
-    expect(downTo()).toEqual([{ y: 299, animated: true }]);
-    await scrollTo(299);
+    // The bar at 300 takes over a point past 299: the page stops three short of it, at 296, so Android's rounding of where it
+    // ends never takes it past (the walk on Kd's phone: past it, the box being typed in hid and lost the word).
+    expect(downTo()).toEqual([{ y: 296, animated: true }]);
+    await scrollTo(296.6);
     expect(shown(flow())).toBe(true);
     expect(shown(kept())).toBe(false);
     await fireEvent.changeText(within(flow()).getByPlaceholderText("Search exercises"), "squat");

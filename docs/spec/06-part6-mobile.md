@@ -422,7 +422,10 @@ KWAZO Pro (`SeeProButton`), and a longer workout is still started. The camera co
 free plan (`starter` on the Library file, Part 2 §13.2): `useCameraReach` (the same `GET /v1/entitlements/me`) gives `cameraHere`
 the plan, so an exercise's page, the Library's Camera filter and the workout's question give one answer; on another exercise the
 page's tag says Manual tracking, and over Start and Add to workout one row says what KWAZO Pro adds in the tag's own words ("Live
-form check comes with KWAZO Pro.", or "Automatic rep counts come with KWAZO Pro.") beside See KWAZO Pro. While the plan is not known (no signal, an older server) the camera counts every exercise it counts, so nobody who pays
+form check comes with KWAZO Pro.", or "Automatic rep counts come with KWAZO Pro.") beside See KWAZO Pro. Its workout still asks
+Start with camera or Count manually (Kd's click-through); choosing the camera says the same line in that box with See KWAZO Pro,
+and Start with camera during a set counted by hand says it under the set's links. Pressed into, the Library's search scrolls its
+bar to the top of the screen (`Page`'s `barUp`), so what it finds shows over the keyboard as it is typed. While the plan is not known (no signal, an older server) the camera counts every exercise it counts, so nobody who pays
 is locked out by a lost signal. A Library copy published before the mark has no starter until the seed publishes it again.
 
 ## 8. Auth on mobile
