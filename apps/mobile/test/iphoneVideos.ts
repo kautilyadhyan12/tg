@@ -1,13 +1,15 @@
 // The iPhone's reading of Kd's proof videos (ROADMAP Stage 5 41h), judged against Android's kept reading of the very same
-// pictures (packages/movement/test/phone-points, the phone's chosen set-up). The rule was set before the iPhone read
-// anything (the plan, Kd's "go" of 2026-12-14):
-//   - told: on every video, under every movement and every exercise, an iPhone user is told what an Android user is told:
-//     the same count, every rep that says something the same (the same verdict and rule at the same place, the same leg),
-//     the same mistakes marked in each rep, and the same coach's words in the same order (phoneCounts.ts `differences`,
-//     the very judge Android's own reading passed against the laptop's);
+// pictures (packages/movement/test/phone-points, the phone's chosen set-up). What it holds to:
+//   - pictures: every video read from the very pixels Android read (iphoneVideos.pixels.json);
 //   - points: in the middle video, 95 in 100 of the iPhone's big joints lie no further from Android's than 95 in 100 of
 //     Android's lie from the laptop's: the gap every exercise is already proven to withstand (replays.ts, "chip's gap");
-//   - pictures: every video read from Android's own pictures, by Android's fingerprint of them.
+//   - the eye: played whole under its own movement, the iPhone counts as a person counts by eye on at least as many
+//     videos as Android;
+//   - told: on every video, under every movement and every exercise, what an iPhone user is told against what an Android
+//     user is told (phoneCounts.ts `differences`, the very judge Android's own reading passed against the laptop's): the
+//     count, every rep that says something, the mistakes marked, the coach's words. The plan held this to every video;
+//     Kd accepted the first clean reading with its 21 videos told apart on a borderline rep (2026-12-15), so a judging
+//     told apart is listed in the proof, never a fault.
 // The work is shared between machines (`partOf`): the points, each movement and each exercise is a unit of its own.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -29,6 +31,9 @@ const TEST = join(MOVEMENT, "test");
 const SAME_TIME = 0.5;
 /** The points rule's share: 95 in 100 big joints. */
 export const POINTS_SHARE = 0.95;
+
+/** The proof kept in the repository: the reading of 2026-12-15 Kd accepted, made with the pose library it names. */
+export const KEPT_PROOF = join(__dirname, "fixtures", "iphone-videos", "proof.json");
 
 // ── The iPhone's file ───────────────────────────────────────────────────────────────
 export interface IphoneReading {
@@ -424,7 +429,13 @@ export function proofFaults(proof: Proof): string[] {
   if (proof.notRead.length > 0) faults.push(`${String(proof.notRead.length)} videos were not read: ${proof.notRead.join("; ")}.`);
   if (proof.otherPictures.length > 0) faults.push(`${String(proof.otherPictures.length)} videos were read from other pictures than Android's: ${proof.otherPictures.join(", ")}.`);
   if (proof.told.noReading > 0) faults.push(`${String(proof.told.noReading)} judgings had no iPhone reading.`);
-  if (proof.told.differs.length > 0) faults.push(`The iPhone tells a person something else than Android in ${String(proof.told.differs.length)} judgings: ${proof.told.differs.join(" | ")}.`);
+  // Kd, 2026-12-15, shown the first clean reading (6,907 of 7,019 judgings the same, 21 videos with a borderline rep
+  // told apart, as many as Android's own from the laptop's; the eye's count Android 194, the iPhone 196 of 208): "yes
+  // accept". A judging told apart is listed in the proof, never a fault; the iPhone must count as the eye does at least
+  // as often as Android.
+  if (proof.eye.videos === 0 || proof.eye.iphone < proof.eye.android) {
+    faults.push(`The iPhone counts as the eye does on ${String(proof.eye.iphone)} of ${String(proof.eye.videos)} videos, fewer than Android's ${String(proof.eye.android)}.`);
+  }
   if (!proof.points.holds) {
     faults.push(`In the middle video 95 in 100 of the iPhone's big joints lie ${proof.points.iphone.toFixed(4)} of a trunk from Android's, more than Android's own ${proof.points.android.toFixed(4)} from the laptop's.`);
   }

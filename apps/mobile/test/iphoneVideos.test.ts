@@ -18,6 +18,7 @@ import {
   keptLabels,
   partOf,
   pointsRule,
+  KEPT_PROOF,
   proofFaults,
   readIphone,
   unitName,
@@ -394,14 +395,41 @@ describe("the whole proof", () => {
     expect(() => wholeProof([part(), part()])).toThrow(/judged \d+ units/);
   });
 
+  it("lists a judging told apart, as Kd accepted, and fails a phone that counts as the eye does less often than Android", () => {
+    const told = { unit: "movement squat", label: "squat_reference", verdict: "differs" as const, why: ["Android counts 3, the iPhone 2"] };
+    const proof = wholeProof([part({ rows: [{ ...told, counts: { eye: 3, android: 3, iphone: 2 } }, { unit: "movement curl", label: "curl_ez_bar", verdict: "same", why: [], counts: { eye: 4, android: 3, iphone: 4 } }] })]);
+    expect(proof.told.differs).toEqual(["movement squat, squat_reference: Android counts 3, the iPhone 2"]);
+    expect(proof.eye).toEqual({ videos: 2, android: 1, iphone: 1 });
+    expect(proofFaults(proof)).toEqual([]);
+    const fewer = wholeProof([part({ rows: [{ ...told, counts: { eye: 3, android: 3, iphone: 2 } }] })]);
+    expect(proofFaults(fewer)).toEqual(["The iPhone counts as the eye does on 0 of 1 videos, fewer than Android's 1."]);
+    expect(proofFaults(wholeProof([part()])).join("\n")).toMatch(/on 0 of 0 videos/);
+  });
+
   it.each<[string, Partial<PartVerdict>, RegExp]>([
-    ["a judging that differs", { rows: [{ unit: "movement squat", label: "squat_reference", verdict: "differs", why: ["Android counts 3, the iPhone 2"] }] }, /something else than Android in 1 judgings: movement squat, squat_reference: Android counts 3, the iPhone 2/],
     ["a judging with no reading", { rows: [{ unit: "movement squat", label: "squat_reference", verdict: "no reading", why: ["x"] }] }, /1 judgings had no iPhone reading/],
     ["a video read from other pictures", { notes: keptLabels().map((label, k) => ({ label, pictures: k === 0 ? "other" : "android" })) }, /1 videos were read from other pictures than Android's/],
     ["a video no Mac read", { notes: keptLabels().slice(1).map((label) => ({ label, pictures: "android" })) }, /1 videos were not read: .*no Mac read it/],
     ["the points further than Android's own", { points: [row(0.3, 0.2)] }, /lie 0\.3000 of a trunk from Android's, more than Android's own 0\.2000/],
   ])("fails with %s", (_what, over, why) => {
     expect(proofFaults(wholeProof([part(over)])).join("\n")).toMatch(why);
+  });
+});
+
+// ── The proof kept in the repository ──────────────────────────────────────────────────
+describe("the proof kept in the repository: the reading of 2026-12-15 Kd accepted", () => {
+  const kept = JSON.parse(readFileSync(KEPT_PROOF, "utf8")) as Proof;
+
+  it("was made with the pose library the app is built with: a new one is read again before it stands", () => {
+    expect(kept.library).toBe(IPHONE_LIBRARY);
+  });
+
+  it("holds: every video from Android's very pixels, the points within Android's own gap, the eye's count as often as Android", () => {
+    expect(proofFaults(kept)).toEqual([]);
+    expect(kept).toMatchObject({ videos: 255, androidPictures: 255, otherPictures: [], notRead: [], told: { judged: 7019, same: 6907, noReading: 0 }, eye: { videos: 208, android: 194, iphone: 196 } });
+    // On the same picture the iPhone's library gives Android's very points: what parts them later is the following.
+    expect(kept.points.firstFrame).toBe(0);
+    expect(new Set(kept.told.differs.map((d) => d.split(": ")[0]?.split(", ")[1])).size).toBe(21);
   });
 });
 
