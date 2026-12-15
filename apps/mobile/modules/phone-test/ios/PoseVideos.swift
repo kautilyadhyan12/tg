@@ -1,5 +1,5 @@
-// The iPhone's reading of Kd's proof videos (ROADMAP Stage 5 41h): the laptop's own pictures of each video, made by
-// points.py on GitHub's Mac exactly as Android's phone test was handed them (PhoneTest.kt, laptopPictures), read by
+// The iPhone's reading of Kd's proof videos (ROADMAP Stage 5 41h): the very pictures Android's phone test was handed
+// (PhoneTest.kt, laptopPictures), made pixel for pixel on GitHub's Mac by apps/mobile/scripts/iphonePictures.py, read by
 // Google's pose library with Android's settings, and every frame's points and 3D points written as Android writes them
 // (PhoneTest.kt, writeFrame). apps/mobile/scripts/iphoneVideos.mjs hands each video over and takes its file back;
 // apps/mobile/test/iphoneVideos.ts judges it against Android's kept reading of the very same pictures.
@@ -8,13 +8,12 @@
 // and only in Apple's simulator, as the pose trial is: no build for a real iPhone can start it. It reads and writes in
 // the app's own Documents alone, and sends nothing anywhere.
 //
-// The hand-over, in Documents/pose-videos: the Mac writes a video's pictures in <n>/ (00000.png on), then <n>.plan.json,
-// put in place whole; this side reads them and puts <n>.jsonl in place whole (or <n>.failed.json), then looks for n + 1.
+// The hand-over, in Documents/pose-videos: the Mac writes a video's pictures in <n>/ (00000.bgr on, each its raw blue,
+// green and red bytes, row after row), then <n>.plan.json with their size, put in place whole; this side reads them and puts <n>.jsonl in place whole (or <n>.failed.json), then looks for n + 1.
 // The Mac writes "done" when it has no more.
 import Foundation
 #if KWAZO_POSE_TRIAL && targetEnvironment(simulator)
 import CoreVideo
-import ImageIO
 import MediaPipeTasksVision
 import QuartzCore
 
@@ -61,9 +60,9 @@ enum PoseVideos {
     var label = "unknown"
     let part = folder.appendingPathComponent("\(n).jsonl.part")
     do {
-      let (named, frames) = try readPlan(plan)
-      label = named
-      try read(label: label, frames: frames, pictures: folder.appendingPathComponent("\(n)"), model: model, into: part)
+      let given = try readPlan(plan)
+      label = given.label
+      try read(given, pictures: folder.appendingPathComponent("\(n)"), model: model, into: part)
       try FileManager.default.moveItem(at: part, to: folder.appendingPathComponent("\(n).jsonl"))
     } catch {
       try? FileManager.default.removeItem(at: part)
@@ -74,17 +73,25 @@ enum PoseVideos {
     }
   }
 
-  static func readPlan(_ plan: URL) throws -> (String, [Frame]) {
+  /** A video as the Mac hands it over: its label, its pictures' size and its frames. */
+  struct Plan {
+    let label: String
+    let width: Int
+    let height: Int
+    let frames: [Frame]
+  }
+
+  static func readPlan(_ plan: URL) throws -> Plan {
     let json = try JSONSerialization.jsonObject(with: Data(contentsOf: plan))
-    guard let object = json as? [String: Any], let label = object["label"] as? String, let list = object["frames"] as? [[Double]] else {
-      throw Failed(description: "The plan is not a label and a list of frames.")
-    }
+    guard let object = json as? [String: Any], let label = object["label"] as? String, let list = object["frames"] as? [[Double]],
+          let width = object["width"] as? Int, let height = object["height"] as? Int, width > 0, height > 0, width <= 4096, height <= 4096
+    else { throw Failed(description: "The plan is not a label, a picture size and a list of frames.") }
     let frames = try list.map { f -> Frame in
       guard f.count == 3 else { throw Failed(description: "A frame of the plan is not three numbers.") }
       return Frame(i: Int(f[0]), t: f[1], ts: Int(f[2]))
     }
     if frames.isEmpty { throw Failed(description: "The plan names no frames.") }
-    return (label, frames)
+    return Plan(label: label, width: width, height: height, frames: frames)
   }
 
   /** Android's settings (PhoneTest.kt options): the video's own frames in order, one person, the three limits at 0.5. */
@@ -100,26 +107,14 @@ enum PoseVideos {
     return try PoseLandmarker(options: options)
   }
 
-  /** A picture as the laptop wrote it, its very pixels copied into the kind of picture the selfie camera gives the model
-   *  (32-bit BGRA, as PoseCameraView.swift hands it over): never drawn through iOS's colour handling, which may change a
-   *  pixel. Android's phone test reads the same PNG to the same pixels (BitmapFactory, ARGB_8888). cv2.imwrite writes
-   *  8 bits a channel, blue-green-red turned to red-green-blue in the file, and no colour profile. */
-  static func picture(_ url: URL) throws -> CVPixelBuffer {
-    guard
-      let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-      let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary),
-      let data = image.dataProvider?.data,
-      let bytes = CFDataGetBytePtr(data)
-    else { throw Failed(description: "The picture \(url.lastPathComponent) cannot be read.") }
-    let perPixel = image.bitsPerPixel / 8
-    let alpha = image.alphaInfo
-    guard image.bitsPerComponent == 8, perPixel == 3 || perPixel == 4,
-          alpha == .none || alpha == .noneSkipLast || alpha == .last || alpha == .premultipliedLast,
-          image.bitmapInfo.intersection(.byteOrderMask).rawValue == 0 || image.bitmapInfo.contains(.byteOrder32Big)
-    else { throw Failed(description: "The picture \(url.lastPathComponent) is not 8-bit red, green and blue.") }
-    let width = image.width
-    let height = image.height
-    let row = image.bytesPerRow
+  /** A picture's raw blue, green and red bytes, copied into the kind of picture the selfie camera gives the model (32-bit
+   *  BGRA, as PoseCameraView.swift hands it over), byte for byte: no file format, no colour handling between the pixels
+   *  Android read and the model. */
+  static func picture(_ url: URL, width: Int, height: Int) throws -> CVPixelBuffer {
+    let data = try Data(contentsOf: url)
+    guard data.count == width * height * 3 else {
+      throw Failed(description: "The picture \(url.lastPathComponent) holds \(data.count) bytes, not \(width) by \(height) by 3.")
+    }
     var made: CVPixelBuffer?
     let attributes = [kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any]()] as CFDictionary
     guard CVPixelBufferCreate(kCFAllocatorDefault, width, height, kCVPixelFormatType_32BGRA, attributes, &made) == kCVReturnSuccess,
@@ -131,22 +126,27 @@ enum PoseVideos {
       throw Failed(description: "No picture could be made for \(url.lastPathComponent).")
     }
     let outRow = CVPixelBufferGetBytesPerRow(buffer)
-    for y in 0..<height {
-      let from = bytes + y * row
-      let to = base + y * outRow
-      for x in 0..<width {
-        let p = from + x * perPixel
-        let q = to + x * 4
-        q[0] = p[2]
-        q[1] = p[1]
-        q[2] = p[0]
-        q[3] = 255
+    data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
+      guard let bytes = raw.bindMemory(to: UInt8.self).baseAddress else { return }
+      for y in 0..<height {
+        let from = bytes + y * width * 3
+        let to = base + y * outRow
+        for x in 0..<width {
+          let p = from + x * 3
+          let q = to + x * 4
+          q[0] = p[0]
+          q[1] = p[1]
+          q[2] = p[2]
+          q[3] = 255
+        }
       }
     }
     return buffer
   }
 
-  static func read(label: String, frames: [Frame], pictures: URL, model: URL, into part: URL) throws {
+  static func read(_ plan: Plan, pictures: URL, model: URL, into part: URL) throws {
+    let label = plan.label
+    let frames = plan.frames
     let started = CACurrentMediaTime()
     let reader = try landmarker(model: model)
     let createMs = (CACurrentMediaTime() - started) * 1000
@@ -157,7 +157,7 @@ enum PoseVideos {
     for (k, frame) in frames.enumerated() {
       try autoreleasepool {
         let decodeStarted = CACurrentMediaTime()
-        let image = try picture(pictures.appendingPathComponent(String(format: "%05d.png", k)))
+        let image = try picture(pictures.appendingPathComponent(String(format: "%05d.bgr", k)), width: plan.width, height: plan.height)
         let decodeMs = (CACurrentMediaTime() - decodeStarted) * 1000
         if k == 0 {
           let width = CVPixelBufferGetWidth(image)

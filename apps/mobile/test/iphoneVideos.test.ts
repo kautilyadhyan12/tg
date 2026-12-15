@@ -69,7 +69,10 @@ describe("the worst thing: nothing of Kd's videos leaves the Mac", () => {
   it("after a whole read the uploaded folder holds the readings and the note alone, and no picture is left in the iPhone", async () => {
     // A Mac's part as the workflow runs it, the decoder and the app played by stand-ins: the decoder writes pictures
     // (a PNG's first bytes) into the iPhone's own folder, the app answers each hand-over with a reading.
-    const videos = folder();
+    const place = folder();
+    const videos = join(place, "videos");
+    mkdirSync(videos);
+    mkdirSync(join(place, "frames"));
     const documents = folder();
     const out = join(folder(), "iphone-videos");
     // A part of two or three videos: the longest videos are each a part of their own.
@@ -77,7 +80,10 @@ describe("the worst thing: nothing of Kd's videos leaves the Mac", () => {
     const part = [...Array(parts).keys()].map((k) => k + 1).find((k) => macPartOf(androidReadings(), k, parts).length >= 2) ?? 0;
     const mine = macPartOf(androidReadings(), part, parts);
     expect(mine.length).toBeGreaterThanOrEqual(2);
-    for (const v of mine) writeFileSync(join(videos, `${v.label}.mp4`), "a video");
+    for (const v of mine) {
+      writeFileSync(join(videos, `${v.label}.mp4`), "a video");
+      writeFileSync(join(place, "frames", `${v.label}.json`), JSON.stringify({ picture: { width: 4, height: 8 }, frames: [[0, 0], [1, 33.3], [2, 66.7]] }));
+    }
     const handOver = join(documents, HAND_OVER);
     let answered = 0;
     let picturesSeen = 0;
@@ -95,7 +101,7 @@ describe("the worst thing: nothing of Kd's videos leaves the Mac", () => {
       writeFileSync(join(handOver, `${String(n)}.jsonl`), lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
       answered = n;
     }, 20);
-    const all = await read({ part, parts, videos, documents, pid: null, out, python: process.execPath, decoder: join(__dirname, "fixtures", "iphone-videos", "decoder.mjs"), work: folder() });
+    const all = await read({ part, parts, videos, documents, pid: null, out, python: process.execPath, decoder: join(__dirname, "fixtures", "iphone-videos", "decoder.mjs") });
     clearInterval(app);
     expect(all).toBe(true);
     expect(picturesSeen).toBe(3 * mine.length);
@@ -214,14 +220,22 @@ describe("the videos and the judging shared between machines", () => {
     for (const p of parts) expect(p.filter((u) => u.kind === "movement" || u.kind === "hold").length).toBeGreaterThanOrEqual(3);
   });
 
+  it("knows the pixels Android read of every video the laptop measured, by their fingerprint", () => {
+    // iphonePictures.py check, on the laptop, over the PNGs Android was handed: 255 videos, 77,009 frames, every pixel.
+    const pixels: unknown = JSON.parse(text("apps", "mobile", "scripts", "iphoneVideos.pixels.json"));
+    expect(Object.keys(pixels as object).sort()).toEqual(keptLabels());
+    for (const sum of Object.values(pixels as object)) expect(sum).toMatch(/^[0-9a-f]{64}$/);
+    expect(androidReadings().every((v) => v.pixels !== null)).toBe(true);
+  });
+
   it("asks the Macs for the iPhone's reading of Android's own run's pictures", () => {
     expect(ANDROID_RUN).toBe("pose_landmarker_full.cpu.t4");
-    // The pictures made by the laptop's decoder in its Intel form, which makes Android's very pixels (the Mac's own does not).
-    expect(videosJob).toContain('          python-version: "3.12"\n          architecture: x64\n');
-    expect(videosJob).toContain('test "$("$intel" -c "import platform; print(platform.machine())")" = x86_64');
-    expect(videosJob).toContain(`printf '#!/bin/sh\\nexec arch -x86_64 "%s" "$@"\\n' "$RUNNER_TEMP/decoder/bin/python" > "$intel"`);
-    expect(videosJob).toContain('--python "$RUNNER_TEMP/decoder-intel"');
-    expect(text("apps", "mobile", "scripts", "iphoneVideos.requirements.txt")).toMatch(/^opencv-python-headless==5\.0\.0\.93 --hash=sha256:[0-9a-f]{64}$/m);
+    // The pictures made by iphonePictures.py with the laptop's own arithmetic, its tools each taken by its SHA-256.
+    expect(videosJob).toContain('"$RUNNER_TEMP/pictures/bin/pip" install --quiet --require-hashes --only-binary=:all: -r apps/mobile/scripts/iphoneVideos.requirements.txt');
+    expect(videosJob).toContain('--python "$RUNNER_TEMP/pictures/bin/python"');
+    const pins = text("apps", "mobile", "scripts", "iphoneVideos.requirements.txt").split("\n").filter((l) => l !== "" && !l.startsWith("#"));
+    expect(pins.map((l) => l.split(" ")[0])).toEqual(["av==19.0.2", "numpy==2.5.2"]);
+    for (const l of pins) expect(l).toMatch(/^\S+==\S+( --hash=sha256:[0-9a-f]{64})+$/);
     const full = MODELS.find((m) => m.size === "full");
     expect(videosJob).toContain(`curl -sSfL -o "$model" "${full === undefined ? "" : modelUrl(full)}"`);
     expect(videosJob).toContain(`test "$(stat -f %z "$model")" = "${String(full?.bytes)}"`);

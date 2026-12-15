@@ -720,23 +720,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # In its Intel form, run by Rosetta: the Mac's own build makes other pixels than Android's (requirements.txt).
+      # The pictures are made by apps/mobile/scripts/iphonePictures.py: PyAV decodes each video to its YUV pixels, the
+      # same on every computer, and numpy does the last step with the laptop's own arithmetic. OpenCV on the Mac, in its
+      # own form or its Intel form, made other pixels than the laptop's (runs 49336900060 and 49459598378).
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          architecture: x64
-      # GitHub's Python for Intel holds both kinds and runs as the Mac's own unless told (run 49455802005, where the hash
-      # pin refused the Mac's own decoder): every use of it goes through arch -x86_64, Rosetta, by one small wrapper.
-      - name: the laptop's own decoder
+      - name: the pictures' tools
         run: |
-          if ! arch -x86_64 /usr/bin/true 2> /dev/null; then sudo softwareupdate --install-rosetta --agree-to-license; fi
-          arch -x86_64 python -m venv "$RUNNER_TEMP/decoder"
-          intel="$RUNNER_TEMP/decoder-intel"
-          printf '#!/bin/sh\nexec arch -x86_64 "%s" "$@"\n' "$RUNNER_TEMP/decoder/bin/python" > "$intel"
-          chmod +x "$intel"
-          "$intel" -m pip install --quiet --require-hashes --only-binary=:all: -r apps/mobile/scripts/iphoneVideos.requirements.txt
-          "$intel" -c "import cv2, platform; print('OpenCV', cv2.__version__, 'on', platform.machine())"
-          test "$("$intel" -c "import platform; print(platform.machine())")" = x86_64
+          python -m venv "$RUNNER_TEMP/pictures"
+          "$RUNNER_TEMP/pictures/bin/pip" install --quiet --require-hashes --only-binary=:all: -r apps/mobile/scripts/iphoneVideos.requirements.txt
+          "$RUNNER_TEMP/pictures/bin/python" -c "import av, numpy; print('PyAV', av.__version__, 'numpy', numpy.__version__)"
 
       - uses: actions/download-artifact@v4
         with:
@@ -767,7 +761,7 @@ jobs:
           launched=$(xcrun simctl launch "$DEVICE" "$BUNDLE" -kwazoPoseVideos)
           pid="${launched##*: }"
           node apps/mobile/scripts/iphoneVideos.mjs read --part "$PART/3" --videos "$RUNNER_TEMP/proof-videos/videos" \
-            --documents "$DOCUMENTS" --pid "$pid" --out "$READ" --python "$RUNNER_TEMP/decoder-intel"
+            --documents "$DOCUMENTS" --pid "$pid" --out "$READ" --python "$RUNNER_TEMP/pictures/bin/python"
 
       - name: the app closed, never crashed
         if: ${{ always() && env.BUNDLE != '' }}

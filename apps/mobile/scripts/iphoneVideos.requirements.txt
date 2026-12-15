@@ -1,10 +1,6 @@
-# The laptop's own decoder, for the iPhone's reading of Kd's proof videos (ROADMAP Stage 5 41h): the laptop's OpenCV
-# (5.0.0.93, the version Android's pictures were made with) and the numpy it needs, on GitHub's Mac in its Intel form
-# (Python 3.12 for x86-64, run by Rosetta), each taken only by its SHA-256 as PyPI publishes it. Installed with
-# --require-hashes --only-binary=:all:.
-#
-# Intel, not the Mac's own: the Mac's own build (arm64) made other pixels than Android's on every video (run
-# 49336900060), while the Linux build for Intel, with a newer decoder in it, made Android's very pictures (measured on the
-# laptop on 2026-12-15, back_squat_barbell_1, f5560f1f...): the pixels follow the processor's kind, not the decoder's version.
-opencv-python-headless==5.0.0.93 --hash=sha256:1e55af3abfb462eeeabe5c775f12bdb36216d8a93a3583d69e6bd6e1d6ba7d00
-numpy==2.5.2 --hash=sha256:65f188481f1669e26f62b701e8205d19e460fa4a9b52a1414ba382330e4a3414 --hash=sha256:14e373cfc6387177e8409dac3c7159be8eb05cd77096cd7c950268b86f62831c
+# What iphonePictures.py needs on GitHub's Mac (Python 3.12, arm64), for the iPhone's reading of Kd's proof videos
+# (ROADMAP Stage 5 41h): PyAV, which decodes a video to its YUV pixels (the same on every computer), and numpy, which does
+# the last step with FFmpeg's x86 arithmetic (the step that differed on the Mac). Each taken only by its SHA-256 as PyPI
+# publishes it, every version older than 14 days. Installed with --require-hashes --only-binary=:all:.
+av==19.0.2 --hash=sha256:b0dff6dfcc6ff9944fbbff15bc4ee2d90a2c1695d493bdea96e86f48823e9feb
+numpy==2.5.2 --hash=sha256:4bbd96c833ecc8cc069ce518078fc8c60cb9cbfb0fea5b7a803ad65035596d03 --hash=sha256:6e8172ddfcf5cf74b811d372b570b83c60bd2de87a6fbfbebdadb4a9bd9c6cbb

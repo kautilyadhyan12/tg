@@ -3,9 +3,9 @@
 //   node apps/mobile/scripts/iphoneVideos.mjs read --part 1/3 --videos <folder> --documents <the app's Documents> --pid <app> --out <folder>
 //   node apps/mobile/scripts/iphoneVideos.mjs kept <folder>
 //
-// read: for each video of its part, the laptop's own decoder (packages/movement/scripts/points.py frames --pictures, the
-// laptop's OpenCV) writes the very pictures Android's phone test was handed, straight into the pretend iPhone's own files;
-// they are checked by Android's fingerprint of them (packages/movement/test/phone-points/manifest.json) and handed to the
+// read: for each video of its part, iphonePictures.py makes the very pictures Android's phone test was handed (the frames
+// its list names, from the private place's frames/<label>.json), as raw pixels, straight into the pretend iPhone's own
+// files; they are checked against the laptop's fingerprint of those pixels (iphoneVideos.pixels.json) and handed to the
 // app (modules/phone-test/ios/PoseVideos.swift), which writes its reading; the reading alone is taken out, the pictures
 // deleted. The next video's pictures are made while the app reads the one before.
 //
@@ -13,35 +13,39 @@
 // folder that is uploaded must hold the iPhone's readings and the parts' notes alone: every file is read whole and
 // refused unless it is JSON of a reading's own shape, with no picture or video in it.
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
 const REPO = resolve(import.meta.dirname, "../../..");
 const PHONE_POINTS = join(REPO, "packages", "movement", "test", "phone-points");
-const POINTS_PY = join(REPO, "packages", "movement", "scripts", "points.py");
+const PICTURES_PY = join(import.meta.dirname, "iphonePictures.py");
+/** Each video's pixels as Android's phone test read them, by the SHA-256 of their raw bytes (iphonePictures.py check, on
+ *  the laptop, over the PNGs Android was handed). */
+const PIXELS = join(import.meta.dirname, "iphoneVideos.pixels.json");
 
 /** Android's chosen set-up (51b-ii), whose kept readings the iPhone's are judged against (phoneCounts.ts CHOSEN_RUN). */
 export const ANDROID_RUN = "pose_landmarker_full.cpu.t4";
-/** Every kept video is measured at 30 frames a second (keptVideos.ts KEPT_MODEL). */
-export const FPS = 30;
 export const LABEL = /^[A-Za-z0-9_-]{1,80}$/;
 /** The hand-over folder in the app's Documents (PoseVideos.swift folderName). */
 export const HAND_OVER = "pose-videos";
 /** The largest file the uploaded folder may hold: the longest reading is about 6 MB. */
 export const MOST_BYTES = 64 * 1024 * 1024;
 
-/** Every video Android read from the laptop's pictures, by label, with the fingerprint of those pictures and the size of
- *  Android's kept reading (how long the video is, for sharing the videos out between the Macs). */
-export function androidReadings(folder = PHONE_POINTS) {
+/** Every video Android read from the laptop's pictures, by label, with the fingerprint of those pictures' pixels (null
+ *  when the laptop never measured it) and the size of Android's kept reading (how long the video is, for sharing the
+ *  videos out between the Macs). */
+export function androidReadings(folder = PHONE_POINTS, pixelsFile = PIXELS) {
   const manifest = JSON.parse(readFileSync(join(folder, "manifest.json"), "utf8"));
+  const pixels = JSON.parse(readFileSync(pixelsFile, "utf8"));
   const end = `.${ANDROID_RUN}.bodypoints`;
-  return Object.entries(manifest.files)
-    .filter(([name]) => name.endsWith(end))
-    .map(([name, sums]) => ({ label: name.slice(0, -end.length), pictures: sums.pictures, size: statSync(join(folder, name)).size }))
+  return Object.keys(manifest.files)
+    .filter((name) => name.endsWith(end))
+    .map((name) => {
+      const label = name.slice(0, -end.length);
+      return { label, pixels: typeof pixels[label] === "string" ? pixels[label] : null, size: statSync(join(folder, name)).size };
+    })
     .sort((a, b) => (a.label < b.label ? -1 : 1));
 }
 
@@ -59,14 +63,7 @@ export function partOf(videos, part, parts) {
   return mine;
 }
 
-/** The fingerprint Android's phone test made of a video's pictures: one SHA-256 over the PNG files in their order. */
-export function picturesSum(folder) {
-  const hash = createHash("sha256");
-  for (const name of pictureNames(folder)) hash.update(readFileSync(join(folder, name)));
-  return hash.digest("hex");
-}
-
-const pictureNames = (folder) => readdirSync(folder).filter((name) => /^\d{5}\.png$/.test(name)).sort();
+const pictureNames = (folder) => readdirSync(folder).filter((name) => /^\d{5}\.bgr$/.test(name)).sort();
 
 // ── What may leave the Mac ──────────────────────────────────────────────────────────
 /** The first bytes of every picture and video kind a phone, a camera or OpenCV writes. */
@@ -188,36 +185,43 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 function run(command, args) {
   return new Promise((done) => {
-    const child = spawn(command, args, { stdio: ["ignore", "ignore", "pipe"] });
+    const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"] });
     let said = "";
+    let printed = "";
+    child.stdout.on("data", (d) => (printed = (printed + String(d)).slice(-600)));
     child.stderr.on("data", (d) => (said = (said + String(d)).slice(-600)));
-    child.on("error", (e) => done({ status: -1, said: e.message }));
-    child.on("close", (status) => done({ status, said }));
+    child.on("error", (e) => done({ status: -1, said: e.message, printed }));
+    child.on("close", (status) => done({ status, said, printed }));
   });
 }
 
 /** A video's pictures made in the hand-over folder, under a name the app does not look at until they are handed over. */
-async function prepare(video, { videos, folder, work, python, decoder }) {
+async function prepare(video, { videos, lists, folder, python, decoder }) {
   const file = join(videos, `${video.label}.mp4`);
-  if (!existsSync(file)) return { video, why: "no video of that name in the private place" };
+  const list = join(lists, `${video.label}.json`);
+  if (!existsSync(file) || !existsSync(list)) return { video, why: "no video or frame list of that name in the private place" };
+  const listed = JSON.parse(readFileSync(list, "utf8"));
+  const frames = listed.frames;
+  const width = listed.picture?.width;
+  const height = listed.picture?.height;
+  if (!Array.isArray(frames) || !Number.isInteger(width) || !Number.isInteger(height)) return { video, why: "its frame list is not a list of frames and a picture size" };
   const pictures = join(folder, `making-${video.label}`);
   rmSync(pictures, { recursive: true, force: true });
   mkdirSync(pictures, { recursive: true });
-  const list = join(work, `${video.label}.frames.json`);
   const started = Date.now();
-  const made = await run(python, [decoder, "frames", "--video", file, "--fps", String(FPS), "--out", list, "--pictures", pictures]);
+  const made = await run(python, [decoder, "frames", "--video", file, "--frames", list, "--out", pictures]);
   if (made.status !== 0) {
     rmSync(pictures, { recursive: true, force: true });
-    return { video, why: `the laptop's decoder could not make its pictures: ${made.said.trim().split("\n").pop() ?? ""}`.slice(0, 300) };
+    return { video, why: `its pictures could not be made: ${(made.said.trim().split("\n").pop() ?? "").slice(0, 200)}` };
   }
-  const frames = JSON.parse(readFileSync(list, "utf8")).frames;
   const count = pictureNames(pictures).length;
-  if (!Array.isArray(frames) || frames.length !== count) {
+  if (frames.length !== count) {
     rmSync(pictures, { recursive: true, force: true });
-    return { video, why: `the decoder listed ${Array.isArray(frames) ? frames.length : 0} frames and wrote ${count} pictures` };
+    return { video, why: `its list names ${frames.length} frames and ${count} pictures were made` };
   }
-  const same = picturesSum(pictures) === video.pictures;
-  return { video, pictures, frames, same, decodeS: seconds(started) };
+  const sum = made.printed.trim().split("\n").pop() ?? "";
+  const same = video.pixels !== null && sum === video.pixels;
+  return { video, pictures, frames, width, height, same, decodeS: seconds(started) };
 }
 
 /** The app's reading of hand-over `n`, waited for while the app lives. */
@@ -243,14 +247,14 @@ async function readingOf(n, frames, { folder, pid }) {
   }
 }
 
-/** `decoder`: points.py, but in the tests, where a stand-in plays it. */
-export async function read({ part, parts, videos, documents, pid, out, python, decoder = POINTS_PY, work: workFolder }) {
+/** `videos`: the private place's videos folder, its frame lists beside it (`frames`); `decoder`: iphonePictures.py, but
+ *  in the tests, where a stand-in plays it. */
+export async function read({ part, parts, videos, documents, pid, out, python, decoder = PICTURES_PY }) {
   const mine = partOf(androidReadings(), part, parts);
   const folder = join(documents, HAND_OVER);
-  const work = workFolder ?? join(tmpdir(), `iphone-videos-${part}`);
-  for (const dir of [folder, work, out]) mkdirSync(dir, { recursive: true });
+  for (const dir of [folder, out]) mkdirSync(dir, { recursive: true });
   const notes = [];
-  const where = { videos, folder, work, python, decoder };
+  const where = { videos, lists: join(videos, "..", "frames"), folder, python, decoder };
   console.log(`Part ${part} of ${parts}: ${mine.length} videos.`);
   let next = mine.length > 0 ? prepare(mine[0], where) : null;
   let n = 0;
@@ -266,7 +270,7 @@ export async function read({ part, parts, videos, documents, pid, out, python, d
     n += 1;
     const started = Date.now();
     renameSync(ready.pictures, join(folder, String(n)));
-    const plan = { label: video.label, frames: ready.frames.map(([i, t]) => [i, t, Math.trunc(t)]) };
+    const plan = { label: video.label, width: ready.width, height: ready.height, frames: ready.frames.map(([i, t]) => [i, t, Math.trunc(t)]) };
     writeFileSync(join(folder, `${n}.plan.json.part`), JSON.stringify(plan));
     renameSync(join(folder, `${n}.plan.json.part`), join(folder, `${n}.plan.json`));
     const got = await readingOf(n, plan.frames.length, { folder, pid });
@@ -283,7 +287,7 @@ export async function read({ part, parts, videos, documents, pid, out, python, d
     const readS = seconds(started);
     const msAPicture = Math.round((readS * 1000) / plan.frames.length);
     notes.push({ label: video.label, pictures, frames: plan.frames.length, decodeS: ready.decodeS, readS, msAPicture });
-    console.log(`${video.label}: ${plan.frames.length} pictures, ${ready.same ? "Android's" : "OTHER than Android's"}, read in ${readS} s (${msAPicture} ms a picture).`);
+    console.log(`${video.label}: ${plan.frames.length} pictures, ${ready.same ? "Android's" : "OTHER than Android's"}, made in ${ready.decodeS} s, read in ${readS} s (${msAPicture} ms a picture).`);
   }
   // Whatever is left of a video not handed over: its pictures never stay.
   const left = await next;
