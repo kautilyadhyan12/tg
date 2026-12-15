@@ -53,7 +53,7 @@ describe("the iPhone check prints nothing private (the worst thing)", () => {
     // The camera trial's answers, its picture and the app switcher's still (41g) are of the clip made from the website's own
     // gym photo, never a person's.
     expect(new Set(kept)).toEqual(
-      new Set(["Info.json", "xcodebuild.log", "pose-trial.json", "camera-trial.json", "camera-trial.png", "camera-still.png", "opening.png", "opening.log", "app.log"]),
+      new Set(["Info.json", "xcodebuild.log", "pose-trial.json", "camera-trial.json", "camera-trial.png", "camera-still.png", "opening.png", "opened-by-link.png", "opening.log", "app.log"]),
     );
     expect(code(workflow)).toContain('DiagnosticReports/"$EXECUTABLE"-*.ips "$OUT/"');
     expect(code(workflow)).toMatch(/upload-artifact@v4\n\s+with:\n\s+name: iphone-check\n\s+path: iphone-check\//);

@@ -155,14 +155,14 @@ jobs:
 
       # Apple Health on an iPhone (41f-i): every one of Apple's workout kinds and events by Apple's own number, and every kind
       # the iPhone SDK names decided (a run, a gym workout, or passed over), so a swim is never brought in as a run; and a
-      # locked iPhone's answer fails a whole read, never sends half of it. The names are read from the SDK's own headers
-      # (modules/apple-health/check/ios).
+      # locked iPhone's answer fails a whole read, never sends half of it. The names are read from the SDK's own headers, but
+      # a kind Apple closes to iPhone apps, which no app can name (scripts/appleHealthKinds.mjs; modules/apple-health/check/ios).
       - name: Apple Health's numbers on iPhone
         if: env.CHECKS == 'true'
         working-directory: apps/mobile/modules/apple-health
         run: |
           headers="$(xcrun --sdk iphonesimulator --show-sdk-path)/System/Library/Frameworks/HealthKit.framework/Headers"
-          grep -rhoE 'HKWorkoutActivityType[A-Z][A-Za-z]+' "$headers" | sort -u > "$RUNNER_TEMP/apple-kinds.txt"
+          node ../../scripts/appleHealthKinds.mjs "$headers" > "$RUNNER_TEMP/apple-kinds.txt"
           swiftc -o "$RUNNER_TEMP/apple-health-check" ios/AppleHealthReads.swift check/ios/main.swift
           "$RUNNER_TEMP/apple-health-check" "$RUNNER_TEMP/apple-kinds.txt"
 
