@@ -30,6 +30,10 @@ export const runExerciseSchema = z
     /** The camera counts it on this phone (job 64b-ii): offered each time the exercise starts. Absent: by hand, as every
      *  exercise of a workout kept before it. */
     camera: z.literal(true).optional(),
+    /** Whether it is its movement's starter exercise (21e-iv-b): the camera counts a starter on the free plan too; on another,
+     *  choosing the camera says it comes with KWAZO Pro (Kd's click-through). Absent from a workout kept before it: not
+     *  known, and the camera counts it as before (round one L1). */
+    starter: z.boolean().optional(),
   })
   .strict();
 export type RunExercise = z.infer<typeof runExerciseSchema>;

@@ -100,7 +100,9 @@ interface Saved {
 }
 
 /** The server: the Library, an empty set of records, and the save route, each workout kept once by its id. */
-function server(library = download()) {
+/** `free`: the person is on the free plan, as GET /v1/entitlements/me says (21e-iv-b); otherwise the server does not say,
+ *  and the camera counts every exercise it counts, as before. */
+function server(library = download(), free = false) {
   const saves: Saved[] = [];
   const bodies: string[] = [];
   const noRecords = (exercise: string): Reply => ({ status: 200, body: { exercise, reps: { heaviest: null, mostReps: null, bestEstimated1rm: null, mostLifted: null }, time: { longestHold: null, heaviest: null }, recent: [], days: {}, limitedToDays: null } });
@@ -109,6 +111,7 @@ function server(library = download()) {
     "/v1/training/exercises/squat/records": () => noRecords("squat"),
     "/v1/training/exercises/kettlebell_goblet_squat/records": () => noRecords("kettlebell_goblet_squat"),
     "/v1/training/exercises/squat_jump/records": () => noRecords("squat_jump"),
+    ...(free ? { "/v1/entitlements/me": () => ({ status: 200, body: { entitlements: { pro_features: false, history_days: 7 }, source: "free", history_from: null } }) } : {}),
   });
   const ask: Ask = async (url, init) => {
     const path = new URL(url).pathname;
@@ -846,5 +849,54 @@ describe("the camera's corner picture (65a)", () => {
     } finally {
       if (landed !== undefined) jest.mocked(File.downloadFileAsync).mockImplementation(landed);
     }
+  });
+});
+
+describe("the free plan's camera (21e-iv-b; Kd's click-through: \"option should as before when tap camera option shows see kwazo pro\")", () => {
+  it("Kettlebell Goblet Squat, not a starter, is still asked; Start with camera says Live form check comes with KWAZO Pro, the camera never comes on, and Count manually counts it", async () => {
+    keptWorkout([{ id: "kettlebell_goblet_squat", sets: 2, reps: 3, rest: null }]);
+    await start(server(download(), true).ask);
+    const box = within(await screen.findByTestId("camera-ask"));
+    await settle(50);
+    await fireEvent.press(box.getByRole("button", { name: "Start with camera" }));
+    expect(await box.findByText("Live form check comes with KWAZO Pro.")).toBeTruthy();
+    expect(box.getByRole("button", { name: "See KWAZO Pro" })).toBeTruthy();
+    expect(box.queryByRole("button", { name: "Start with camera" })).toBeNull();
+    expect(cameraOn()).toBe(false);
+    expect(camera.asked).toBe(0);
+    await fireEvent.press(box.getByRole("button", { name: "Count manually" }));
+    expect(screen.queryByTestId("camera-ask")).toBeNull();
+    expect(cameraOn()).toBe(false);
+  });
+
+  it("during a set counted by hand, Start with camera says the same in its place, with See KWAZO Pro", async () => {
+    keptWorkout([{ id: "kettlebell_goblet_squat", sets: 2, reps: 3, rest: null }]);
+    await start(server(download(), true).ask);
+    await settle(50);
+    await fireEvent.press(within(await screen.findByTestId("camera-ask")).getByRole("button", { name: "Count manually" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    expect(await screen.findByText("Live form check comes with KWAZO Pro.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "See KWAZO Pro" })).toBeTruthy();
+    expect(cameraOn()).toBe(false);
+  });
+
+  it("Squat, a starter, starts the camera on the free plan", async () => {
+    keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: null }]);
+    await start(server(download(), true).ask);
+    await settle(50);
+    await fireEvent.press(within(await screen.findByTestId("camera-ask")).getByRole("button", { name: "Start with camera" }));
+    await settle(50);
+    expect(screen.queryByText("Live form check comes with KWAZO Pro.")).toBeNull();
+    expect(cameraOn()).toBe(true);
+  });
+
+  it("the worst thing: with no answer about the plan, Kettlebell Goblet Squat starts the camera, as it always has", async () => {
+    keptWorkout([{ id: "kettlebell_goblet_squat", sets: 2, reps: 3, rest: null }]);
+    await start(server().ask);
+    await settle(50);
+    await fireEvent.press(within(await screen.findByTestId("camera-ask")).getByRole("button", { name: "Start with camera" }));
+    await settle(50);
+    expect(screen.queryByText("Live form check comes with KWAZO Pro.")).toBeNull();
+    expect(cameraOn()).toBe(true);
   });
 });

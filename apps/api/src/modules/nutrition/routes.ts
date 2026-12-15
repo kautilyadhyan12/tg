@@ -14,6 +14,7 @@ import { createDualRateLimit } from "../auth/rateLimit.js";
 import { historyGate } from "../entitlements/history.js";
 import { proOnly } from "../entitlements/service.js";
 import { quotaLeft, requireQuota, resetsAt } from "../quotas/service.js";
+import { extraUsableToday, scanPackView } from "../scanPacks/service.js";
 import { getUserAgeAndGender } from "../users/service.js";
 import type { FoodSearchProvider } from "./openfoodfacts.adapter.js";
 import { createPackagedSearch } from "./packagedSearch.js";
@@ -183,7 +184,8 @@ export function registerNutritionRoutes(
     // No scans left: answered before any work on the photo. A retake is free, so it is not asked of it.
     if (input.retakeToken === undefined) {
       const scans = await quotaLeft("meal_scan", { sql: deps.sql, redis: deps.redis }, authedUserId(req));
-      if (scans.left === 0) {
+      // Extra scans bought in the app (21i-i) pay once the day's own are used.
+      if (scans.left === 0 && (await extraUsableToday(deps.sql, authedUserId(req), new Date())) === 0) {
         void reply.status(429).send({ error: "quota_exceeded", message: `You've used all ${String(scans.limit)} meal_scan uses for this ${scans.window}.`, resetsAt: resetsAt(scans.window, new Date()), requestId: req.id });
         return;
       }
@@ -340,6 +342,12 @@ export function registerNutritionRoutes(
   /** How many photo scans the person has left: their own, from their own session. */
   app.get("/v1/nutrition/photo-scans", { preHandler: [app.authenticate] }, async (req, reply) =>
     reply.send(await quotaLeft("meal_scan", { sql: deps.sql, redis: deps.redis }, authedUserId(req))),
+  );
+
+  /** The person's extra photo scans bought in the app, and whether a pack may be offered (21i-i): their own, from
+   *  their own session. */
+  app.get("/v1/nutrition/scan-packs", { preHandler: [app.authenticate] }, async (req, reply) =>
+    reply.header("cache-control", "no-store").send(await scanPackView({ sql: deps.sql, redis: deps.redis }, authedUserId(req), new Date())),
   );
 
   /** The published daily amounts for the person's own age and gender (Stage 5 34b). No id to tamper with. */

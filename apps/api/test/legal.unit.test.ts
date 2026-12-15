@@ -216,6 +216,7 @@ const KEPT_TABLES: Record<string, KeptAfterDeletionId> = {
   gym_referral_kept_invites: "business_records",
   invoices: "money_records",
   subscriptions: "money_records",
+  scan_packs: "money_records",
   billing_checkouts: "money_records",
   billing_plan_changes: "money_records",
   audit_log: "change_log",

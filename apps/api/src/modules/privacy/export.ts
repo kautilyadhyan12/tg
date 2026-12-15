@@ -11,6 +11,7 @@ import { DPDP_EXPORT_SCHEMA_VERSION, type DpdpExport } from "@app/shared";
 import { EXPORTED_TABLES, type ExportedTable } from "./tables.js";
 import { EXPORT_READERS, selectExportConsents, selectExportMemberComments,
   selectExportMemberPosts, selectExportUser, selectExportWaiverSignatures } from "./exportRepo.js";
+import { exportPacks } from "../scanPacks/repo.js";
 
 /** Columns stripped from EVERY exported row, whatever table it came from.
  *
@@ -128,6 +129,9 @@ export async function buildUserExport(deps: ExportDeps, userId: string): Promise
 
   // The waivers the person signed at their gyms, with the words (tables.ts).
   data["gym_waiver_signatures"] = await selectExportWaiverSignatures(deps.sql, userId);
+
+  // The extra photo scans the person bought in the app: theirs, though kept after a purge as a purchase's record (tables.ts).
+  data["scan_packs"] = await exportPacks(deps.sql, userId);
 
   const truncated: Record<string, { returned: number; total: number }> = {};
   if (consents.total > consents.rows.length) {

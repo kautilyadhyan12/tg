@@ -10,11 +10,13 @@ import { fonts, Txt } from "../../look/Txt";
 import type { KeepLine } from "../../library/keeper";
 import { fromSaved, NAME_MOST, nameOf as cleanName } from "../../library/myWorkout";
 import { ExerciseThumb } from "./ExerciseImage";
-import { fullWords, rebased, savedState, type Planned, type ShownSaved } from "../../library/savedWorkouts";
+import { deleteToSave, freeLimit, fullWords, rebased, savedState, tooLongWords, type Planned, type ShownSaved } from "../../library/savedWorkouts";
 import { planOf } from "../../library/workoutSetup";
 import type { KeeperHook } from "./useKeeper";
 import type { MyWorkoutHook } from "./useLibrary";
 import { useWorkoutLayer } from "../workout/WorkoutLayer";
+import { SeeProButton } from "../pro/SeePro";
+import { useProState } from "../pro/ProState";
 
 // Saved workouts on My Workout (ROADMAP Stage 5 64a-iv, 64c as drawn): under Start workout, a line that says whether My
 // Workout is saved, which it is by itself once it has a name (64c), with Create workout and Make a copy; the person's saved
@@ -26,7 +28,10 @@ export const SAVED_SHOWN = 3;
 const SETS_MOST = PLANNED_WORKOUT_LIMITS.setsMost;
 
 const plural = (n: number, one: string): string => `${String(n)} ${n === 1 ? one : `${one}s`}`;
-const fullToSave = (most: number): string => `${fullWords(most)} Delete one to save this one.`;
+/** A full list, said where a new workout waits for room: the free plan's 2 said as its own (21e-iv-b). */
+const fullToSave = (most: number, kept: number): string => `${fullWords(most, kept, freeLimit(most, "savedMost"))} ${deleteToSave(most, kept, "save this one")}`;
+/** More exercises than the person's plan saves in one (21e-iv-b). */
+const tooLongToSave = (most: number, count: number): string => tooLongWords(most, count, freeLimit(most, "exercisesMost"));
 const LOST_WORDS = "This workout couldn't be saved.";
 const WAITING_WORDS = "Not saved yet. Connect to the internet.";
 
@@ -54,8 +59,11 @@ export function SavedPart({ mine, planned, entryOf, keeper, onName }: Props) {
   const [boxSaid, setBoxSaid] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [newName, setNewName] = useState("");
-  // The person's list is read when My Workout opens and when the app comes back to it.
+  // The person's list is read when My Workout opens and when the app comes back to it, and again whenever their plan changes:
+  // the limits it says are the plan's, so a person who has just paid is never left with the free plan's (21e-iv-b round one,
+  // H1: Google Play's box brings the app back before the purchase reaches the server).
   const reading = saved?.store ?? null;
+  const plan = useProState().now;
   useEffect(() => {
     if (reading === null) return undefined;
     void reading.refresh();
@@ -65,7 +73,7 @@ export function SavedPart({ mine, planned, entryOf, keeper, onName }: Props) {
     return () => {
       heard.remove();
     };
-  }, [reading]);
+  }, [reading, plan]);
   // My Workout takes the time the account keeps for this phone's own save (re-check, L3).
   const moved = saved === null ? null : rebased(mine.workout, saved.view.list);
   useEffect(() => {
@@ -79,6 +87,8 @@ export function SavedPart({ mine, planned, entryOf, keeper, onName }: Props) {
   const { linked, same, newer } = savedState(mine.workout, list, startOf);
   const line = keeper.line;
   const full = view.most > 0 && list.length >= view.most;
+  // A copy is a new saved workout: never of more exercises than the person's plan saves (21e-iv-b).
+  const copyTooLong = view.exercisesMost > 0 && planned.exercises.length > view.exercisesMost;
   const nameOf = (id: string) => list.find((e) => e.id === id)?.name ?? "This workout";
 
   const close = () => {
@@ -155,7 +165,7 @@ export function SavedPart({ mine, planned, entryOf, keeper, onName }: Props) {
   /** A copy of the saved workout My Workout holds, as a saved workout of its own; My Workout then holds the copy. */
   const makeCopy = async () => {
     const name = cleanName(newName).trim();
-    if (name === "" || full) return;
+    if (name === "" || full || copyTooLong) return;
     setBusy(true);
     await keeper.flush();
     const result = await store.save({ savedId: null, name, exercises: planned.exercises });
@@ -302,10 +312,12 @@ export function SavedPart({ mine, planned, entryOf, keeper, onName }: Props) {
           <View style={styles.boxBody}>
             <Field label="Name" value={newName} onChange={setNewName} maxLength={NAME_MOST} ready onDone={() => { void makeCopy(); }} />
             <Txt kind="body">{`${plural(planned.exercises.length, "exercise")} · ${plural(planned.sets, "set")}`}</Txt>
-            {full ? <Txt kind="small">{`${fullWords(view.most)} Delete one to make a copy.`}</Txt> : null}
+            {full ? <Txt kind="small">{`${fullWords(view.most, list.length, freeLimit(view.most, "savedMost"))} ${deleteToSave(view.most, list.length, "make a copy")}`}</Txt> : null}
+            {copyTooLong ? <Txt kind="small">{tooLongToSave(view.exercisesMost, planned.exercises.length)}</Txt> : null}
             {boxSaid === null ? null : <Txt kind="small" colour="badText">{boxSaid}</Txt>}
-            <Button label="Make a copy" wide raised disabled={newName.trim() === "" || full || busy} onPress={() => { void makeCopy(); }} />
+            <Button label="Make a copy" wide raised disabled={newName.trim() === "" || full || copyTooLong || busy} onPress={() => { void makeCopy(); }} />
             {full ? <Button label="See saved workouts" kind="link" style={styles.self} onPress={() => { setBox({ kind: "all", asking: null }); }} /> : null}
+            {(full && freeLimit(view.most, "savedMost")) || (copyTooLong && freeLimit(view.exercisesMost, "exercisesMost")) ? <SeeProButton style={styles.self} /> : null}
           </View>
         ) : null}
       </Sheet>
@@ -336,7 +348,8 @@ export function SavedPart({ mine, planned, entryOf, keeper, onName }: Props) {
           <ScrollView style={{ maxHeight: height * 0.7 }} contentContainerStyle={styles.boxBody}>
             {saidLine(shownSaid)}
             {rows(list)}
-            <Txt kind="small" style={styles.centre}>{`${plural(list.length, "saved workout")} of ${String(view.most)}`}</Txt>
+            <Txt kind="small" style={styles.centre}>{listCountWords(list.length, view.most)}</Txt>
+            {freeLimit(view.most, "savedMost") ? <SeeProButton style={styles.self} /> : null}
           </ScrollView>
         )}
       </Sheet>
@@ -420,14 +433,22 @@ function Status({ line, onPhone, onName, onSeeAll, onRetry }: { line: KeepLine; 
     case "unnamed":
       return (
         <View style={styles.status}>
-          <Button label="Name this workout to save it" kind="link" icon="pen" onPress={onName} />
+          <Button label="Name this workout to save it" kind="link" icon="pen" style={styles.self} onPress={onName} />
         </View>
       );
     case "full":
       return (
         <View style={styles.status}>
-          <Txt kind="small" style={styles.centre}>{fullToSave(line.most)}</Txt>
-          <Button label="See saved workouts" kind="link" onPress={onSeeAll} />
+          <Txt kind="small" style={styles.centre}>{fullToSave(line.most, line.kept)}</Txt>
+          <Button label="See saved workouts" kind="link" style={styles.self} onPress={onSeeAll} />
+          {freeLimit(line.most, "savedMost") ? <SeeProButton /> : null}
+        </View>
+      );
+    case "tooLong":
+      return (
+        <View style={styles.status}>
+          <Txt kind="small" style={styles.centre}>{`${tooLongToSave(line.most, line.count)} You can still start it.`}</Txt>
+          {freeLimit(line.most, "exercisesMost") ? <SeeProButton /> : null}
         </View>
       );
     case "tooMany":
@@ -440,7 +461,7 @@ function Status({ line, onPhone, onName, onSeeAll, onRetry }: { line: KeepLine; 
       return (
         <View style={styles.status}>
           <Txt kind="small" colour="badText" style={styles.centre}>{LOST_WORDS}</Txt>
-          <Button label="Try again" kind="link" onPress={onRetry} />
+          <Button label="Try again" kind="link" style={styles.self} onPress={onRetry} />
         </View>
       );
     case "none":
@@ -449,6 +470,14 @@ function Status({ line, onPhone, onName, onSeeAll, onRetry }: { line: KeepLine; 
 }
 
 /** The title of the question asked before what nothing keeps gives way. */
+/** Under See all: how many the person keeps of what their plan keeps, the free plan's said as its own (21e-iv-b), and more
+ *  than it keeps where they saved them while they paid. */
+export function listCountWords(kept: number, most: number): string {
+  const free = freeLimit(most, "savedMost");
+  if (kept > most) return `${plural(kept, "saved workout")}. ${free ? "The free plan keeps" : "You can keep"} ${String(most)}.`;
+  return `${plural(kept, "saved workout")} of ${String(most)}${free ? " on the free plan" : ""}`;
+}
+
 function leaveTitle(linked: ShownSaved | null, name: string): string {
   if (linked !== null) return `Save changes to ${linked.name}?`;
   return name.trim() === "" ? "Save this workout?" : `Save ${name.trim()}?`;
@@ -482,7 +511,8 @@ function LeaveAsk({ mine, planned, linked, line, to, busy, said, onSave, onDontS
     <View style={styles.boxBody}>
       <Txt kind="body">{`${what} ${then}`}</Txt>
       {unnamed ? <Field label="Name" value={typed} onChange={(t) => { setTyped(cleanName(t)); }} placeholder="Name this workout" maxLength={NAME_MOST} /> : null}
-      {line.kind === "full" ? <Txt kind="small">{fullToSave(line.most)}</Txt> : null}
+      {line.kind === "full" ? <Txt kind="small">{fullToSave(line.most, line.kept)}</Txt> : null}
+      {line.kind === "tooLong" ? <Txt kind="small">{tooLongToSave(line.most, line.count)}</Txt> : null}
       {line.kind === "waiting" ? <Txt kind="small">{WAITING_WORDS}</Txt> : null}
       {line.kind === "tooMany" ? <Txt kind="small" colour="badText">{`A saved workout holds up to ${String(SETS_MOST)} sets. This one has ${String(line.sets)}.`}</Txt> : null}
       {planned.left.length === 0 ? null : (

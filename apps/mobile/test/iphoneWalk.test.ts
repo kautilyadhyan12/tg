@@ -275,40 +275,32 @@ describe("what the walk keeps and talks to", () => {
     expect(walkJob).toContain("- name: the walk\n        if: env.LINE != 'true'\n        timeout-minutes: ${{ matrix.owed != '' && 25 || 55 }}\n");
   });
 
-  // Kd, 2026-12-10 (41b-ii): the walk when asked, and at every merge to master but an iPhone job's (its branch's name starts
-  // with 41), which walked on its branch before its merge. The merges are this repository's own (git log origin/master).
+  // Kd, 2026-12-15 (rulings/2026-12-15-iphone-walk-when-asked.md): the walk only when asked by hand. No merge to master
+  // starts one, an iPhone job's or any other's; nor does a push or a pull request. The proof videos (41h) need the app alone.
   it.each([
-    ["push", "Merge pull request #780 from kautilyadhyan12/41b-i", false],
-    ["push", "Merge pull request #776 from kautilyadhyan12/41a\n\n41a: The iPhone app builds and opens", false],
-    ["push", "Merge pull request #783 from kautilyadhyan12/hip-thrusts-sit-up", true],
-    ["push", "Merge pull request #779 from kautilyadhyan12/overhead-presses", true],
-    ["push", "Merge pull request #778 from kautilyadhyan12/business-prices-plan", true],
-    ["push", "Merge pull request #777 from kautilyadhyan12/q2-business-logo\n\nq2: the business's logo", true],
-    ["push", "Merge pull request #12 from kautilyadhyan12/4-week-plan", true],
-    ["push", "Merge pull request #900 from somebody-else/41b-ii", true],
-    ["push", "41b-ii: a commit of the job's own, not a merge", true],
+    ["push", "", false],
+    ["pull_request", "", false],
+    ["push", "walk", false],
+    ["schedule", "", false],
+    ["", "", false],
     ["workflow_dispatch", "", true],
-    ["pull_request", "Merge pull request #780 from kautilyadhyan12/41b-i", false],
-    // 41h: the proof videos, asked for by hand, need the built app alone.
-    ["workflow_dispatch:videos", "", false],
-    ["workflow_dispatch:walk", "", true],
-    ["workflow_dispatch:line", "", true],
-    ["workflow_dispatch:everything", "", true],
-    ["pull_request", "Merge pull request #783 from kautilyadhyan12/hip-thrusts-sit-up", false],
-  ])("%s %j: the walk comes after, %s", (started, message, walks) => {
-    const [event = "", what] = started.split(":");
-    expect(walksAfter(event, message, "kautilyadhyan12", what)).toBe(walks);
+    ["workflow_dispatch", "walk", true],
+    ["workflow_dispatch", "line", true],
+    ["workflow_dispatch", "everything", true],
+    ["workflow_dispatch", "videos", false],
+  ])("started by %j, asked for %j: the walk comes after, %s", (event, what, walks) => {
+    expect(walksAfter(event, what)).toBe(walks);
   });
 
-  it("walks as afterMerge says, the pushed message handed over as words, while the built app's checks run at every phone change", () => {
+  it("walks as afterMerge says, while the built app's checks run at every phone change", () => {
     expect(walkJob).toMatch(/^ {4}if: needs\.iphone\.outputs\.walk == 'true'$/m);
     expect(code(workflow)).toContain("walk: ${{ steps.after.outputs.go }}");
     expect(code(workflow).match(/^ {8}if: steps\.after\.outputs\.go == 'true' \|\| env\.VIDEOS == 'true'$/gm)).toHaveLength(2);
     expect(code(workflow)).toContain(
-      "        id: after\n        env:\n          EVENT: ${{ github.event_name }}\n          MESSAGE: ${{ github.event.head_commit.message }}\n          OWNER: ${{ github.repository_owner }}\n          WHAT: ${{ inputs.what }}\n        run: node apps/mobile/walk/afterMerge.mjs\n",
+      "        id: after\n        env:\n          EVENT: ${{ github.event_name }}\n          WHAT: ${{ inputs.what }}\n        run: node apps/mobile/walk/afterMerge.mjs\n",
     );
-    // A message is somebody's words: an env's value and the queue's name, never pasted into a script.
-    expect(code(workflow).match(/github\.event\.head_commit\.message/g)).toHaveLength(2);
+    // A pushed message is somebody's words: nothing here reads one.
+    expect(code(workflow)).not.toContain("head_commit");
     expect(code(workflow).split("\n").filter((line) => line.includes("head_commit") && /^\s*(run:|- run:)/.test(line))).toEqual([]);
     expect(code(workflow)).toContain("CHECKS: ${{ github.event_name != 'workflow_dispatch' || inputs.what == 'everything' }}");
     // Twelve: 41b-iii's link that opens the app, 41g's camera rules and camera trial (test/iphonePoseCamera.test.ts), 41f-i's
@@ -317,18 +309,11 @@ describe("what the walk keeps and talks to", () => {
     expect(code(workflow).match(/^ {8}if: env\.CHECKS == 'true'$/gm)).toHaveLength(12);
   });
 
-  // Round one's H1: an iPhone job's merge walks nothing, so it must never stop another merge's walk still going on master;
-  // every other start keeps replacing an older one of its kind, whose walk the newer one covers.
-  it("an iPhone job's merge to master runs in a queue of its own, by its commit; every other start in its kind's", () => {
+  // A newer start replaces an older one of its kind, and a walk asked for is never replaced by a merge's quick check.
+  it("queues each branch's starts by what they were asked for, the newest replacing the older", () => {
     expect(code(workflow)).toContain(
-      "concurrency:\n  group: iphone-${{ github.event.pull_request.number || (github.event_name == 'push' && contains(github.event.head_commit.message, format(' from {0}/41', github.repository_owner)) && github.sha) || github.ref }}-${{ inputs.what || 'check' }}\n  cancel-in-progress: true\n",
+      "concurrency:\n  group: iphone-${{ github.event.pull_request.number || github.ref }}-${{ inputs.what || 'check' }}\n  cancel-in-progress: true\n",
     );
-    // The queue's own test of a merge agrees with afterMerge's wherever afterMerge skips the walk: GitHub's merge line
-    // holds " from <owner>/41".
-    for (const message of ["Merge pull request #780 from kautilyadhyan12/41b-i", "Merge pull request #776 from kautilyadhyan12/41a\n\n41a: The iPhone app builds and opens"]) {
-      expect(walksAfter("push", message, "kautilyadhyan12")).toBe(false);
-      expect(message.includes(" from kautilyadhyan12/41")).toBe(true);
-    }
   });
 
   it("runs the screens after setup as parts of their own, in order, each from the tabs, carrying on past one that fails", () => {

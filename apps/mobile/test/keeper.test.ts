@@ -373,7 +373,7 @@ describe("past the most a person may keep", () => {
     expect(server.puts).toHaveLength(1);
     expect(mine.workout().name).toBe("Legs");
     expect(mine.workout().from).toBeNull();
-    expect(keeper.lineFor(parts)).toEqual({ kind: "full", most: 2 });
+    expect(keeper.lineFor(parts)).toEqual({ kind: "full", most: 2, kept: 2 });
     // Said once, under Start workout: the refused row of the same save is gone.
     expect(saved.view().refused).toEqual([]);
 
@@ -501,7 +501,7 @@ describe("the waiting list keeps only the newest copy of a saved workout", () =>
 });
 
 describe("the rule, over every kind of My Workout", () => {
-  const known = (over: Partial<SavedView> = {}): SavedView => ({ list: [], most: 50, known: true, heard: true, refused: [], held: false, ...over });
+  const known = (over: Partial<SavedView> = {}): SavedView => ({ list: [], most: 50, exercisesMost: 0, known: true, heard: true, refused: [], held: false, ...over });
   const pushShown = { id: PUSH, name: "Push day", editedAt: push.editedAt, exercises: ["barbell_curl"], setsCount: 1, whole: [CURL], onPhone: false };
   const pushed = fromSaved(PUSH, push.name, push.exercises, push.editedAt);
   const named = (items: MyWorkout["items"], name = "Legs"): MyWorkout => ({ ...EMPTY, name, items });
@@ -545,5 +545,49 @@ describe("the rule, over every kind of My Workout", () => {
   it("a change refused to one still saved (round one L2): not sent again, and still the same saved workout", () => {
     const got = need({ ...pushed, name: "Push day B" }, known({ list: [pushShown], refused: [refusal] }));
     expect([got.line.kind, got.save, got.gone, got.refused]).toEqual(["lost", false, false, "change"]);
+  });
+  describe("the free plan's 2 saved workouts of 5 exercises (21e-iv-b; Kd, rulings/2026-12-14-21e-iv-b.md)", () => {
+    // What the server says of a free person's list, of a payer's, and from a server before 21e-iv-b (not known).
+    const free = (over: Partial<SavedView> = {}) => known({ most: 2, exercisesMost: 5, ...over });
+    const pro = (over: Partial<SavedView> = {}) => known({ most: 50, exercisesMost: 50, ...over });
+    const ids = library.map((e) => e.id);
+    const items = (n: number, from = 0) => ids.slice(from, from + n).map((id) => ({ id, plan: null }));
+    const exercisesOf = (n: number, from = 0) => toPlanned(named(items(n, from)), entryOf).exercises;
+    const LONG = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    /** A saved workout of `n` exercises, saved while the person paid. */
+    const longShown = (n: number) => ({ id: LONG, name: "Long day", editedAt: push.editedAt, exercises: ids.slice(0, n), setsCount: n, whole: exercisesOf(n), onPhone: false });
+    const longMine = (n: number) => fromSaved(LONG, "Long day", exercisesOf(n), push.editedAt);
+    const two = many.slice(0, 2);
+
+    it("the Library holds enough exercises for these cases", () => {
+      expect(ids.length).toBeGreaterThanOrEqual(9);
+    });
+
+    it.each<[string, MyWorkout, SavedView, string, boolean]>([
+      // The worst thing first: a person who pays is never stopped short of 50 of 50.
+      ["KWAZO Pro: a new one of 9 exercises, with 2 saved", named(items(9)), pro({ list: two }), "saving", true],
+      ["the plan not known (an older server): a new one of 9 is left to the server", named(items(9)), known({ exercisesMost: 0 }), "saving", true],
+      ["free: a new one of 5", named(items(5)), free(), "saving", true],
+      ["free: a new one of 6", named(items(6)), free(), "tooLong", false],
+      ["free: a new one of 5 with 2 saved", named(items(5)), free({ list: two }), "full", false],
+      ["free: a new one of 6 with 2 saved is told it is full first, as the server tells it (round one L2)", named(items(6)), free({ list: two }), "full", false],
+      ["free: one of 8 saved while paying, as it was", longMine(8), free({ list: [longShown(8)] }), "saved", false],
+      ["free: one of 8 saved while paying, renamed, still 8", { ...longMine(8), name: "Long day B" }, free({ list: [longShown(8)] }), "saving", true],
+      ["free: one of 8 saved while paying, made 6", { ...longMine(8), items: items(6) }, free({ list: [longShown(8)] }), "saving", true],
+      ["free: one of 8 saved while paying, made 9", { ...longMine(8), items: items(9) }, free({ list: [longShown(8)] }), "tooLong", false],
+      ["free: one of 8 saved while paying, with 3 kept: a change is still saved", { ...longMine(8), name: "Long day B" }, free({ list: [longShown(8), ...two] }), "saving", true],
+    ])("%s", (_, w, view, line, save) => {
+      const got = need(w, view);
+      expect([got.line.kind, got.save]).toEqual([line, save]);
+    });
+
+    it("a full list says how many the person keeps: 3 kept of the free plan's 2", () => {
+      const got = need(named(items(1)), free({ list: [longShown(8), ...two] }));
+      expect(got.line).toEqual({ kind: "full", most: 2, kept: 3 });
+    });
+
+    it("too long says the plan's limit and the workout's count", () => {
+      expect(need(named(items(7)), free()).line).toEqual({ kind: "tooLong", most: 5, count: 7 });
+    });
   });
 });

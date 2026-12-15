@@ -328,10 +328,35 @@ export function cameraFor(libraryId: string, measuredIn: string): CameraExercise
   return CAMERA_EXERCISES.find((e) => e.libraryId === libraryId && e.measuredIn === measuredIn) ?? null;
 }
 
-/** The same, on this phone: none where the phone has no camera module (`here` false), whatever the list holds. The one
- *  answer the Library's page, its filter and the workout's question all read. */
-export function cameraHere(here: boolean, libraryId: string, measuredIn: string): CameraExercise | null {
-  return here ? cameraFor(libraryId, measuredIn) : null;
+/** Where the camera counts for this person, on this phone. `here`: the phone has the camera module. `starterOnly`: the
+ *  person is on the free plan, as the server says (ROADMAP Stage 5 21e-iv-b; Kd, rulings/2026-12-14-21e-iv-b.md), so it
+ *  counts only each movement's starter exercise; while the plan is not known it counts every one, so nobody who pays is
+ *  locked out by a lost signal. */
+export interface CameraReach {
+  readonly here: boolean;
+  readonly starterOnly: boolean;
+}
+
+/** The camera's reading of a Library exercise for this person, on this phone: none where the phone has no camera module,
+ *  or where the free plan leaves it to the hand (not its movement's starter), whatever the list holds. The one answer the
+ *  Library's page, its filter and the workout's question all read. */
+export function cameraHere(reach: CameraReach, entry: { readonly id: string; readonly starter: boolean }, measuredIn: string): CameraExercise | null {
+  if (!reach.here || (reach.starterOnly && !entry.starter)) return null;
+  return cameraFor(entry.id, measuredIn);
+}
+
+/** Where the camera counts on this phone, whatever the person's plan: a workout asks how each exercise is counted from this, and
+ *  the free plan's lock is said when the camera is chosen (21e-iv-b, Kd's click-through). */
+export const onThisPhone = (reach: CameraReach): CameraReach => ({ here: reach.here, starterOnly: false });
+
+/** Whether the person's plan leaves this exercise's camera to KWAZO Pro: the free plan, and not its movement's starter.
+ *  `starter` undefined, as a workout kept before 21e-iv-b has it: not known, and the camera counts it (round one L1). */
+export const cameraLocked = (reach: CameraReach, starter: boolean | undefined): boolean => reach.starterOnly && starter === false;
+
+/** What KWAZO Pro would add to this exercise: the camera's reading of it where the phone has the camera, the camera counts
+ *  the exercise, and only the free plan leaves it to the hand; else null. The exercise's page says so, with See KWAZO Pro. */
+export function cameraWithPro(reach: CameraReach, entry: { readonly id: string; readonly starter: boolean }, measuredIn: string): CameraExercise | null {
+  return reach.here && reach.starterOnly && !entry.starter ? cameraFor(entry.id, measuredIn) : null;
 }
 
 /** A Library exercise's camera file, where the app carries one: its mistakes' names and words, which the form score's box

@@ -4579,6 +4579,7 @@ tests, so GitHub refuses a faulty file.
 | About, steps, mistakes, cautions | in proper wording, each from a named proper source (§11.3 step 5); a caution is its own fact, never a step, and as strong as its source says it (60a); text is kept by language, English first |
 | Clip, still picture | each named by its own sha256, with its shape (and the clip's length, the picture's edge colour); made by job 62a's command from Kd's `final` folder; null until it is ("As built in 62a" below) |
 | Status | live · retired. Before launch a file may simply be deleted (Kd, 2026-11-17: no real members yet); after it, an exercise is retired |
+| Starter | `"starter": true` on one exercise of each movement (ROADMAP Stage 5 21e-iv-b; Kd, `rulings/2026-12-14-21e-iv-b.md`): the camera counts it on the free plan too, and every other exercise only on KWAZO Pro and a paying business's plan. Named in the plan of the job that first brings its movement into the Library; a movement with none marked has none; missing is not a starter. Kd's eight of 2026-12-14: Squat, Squat Jump, Squat Jack, Calf Raise, Smith Machine Split Squat, Smith Machine Hip Thrust, Dumbbell Romanian Deadlift, Barbell Curl |
 
 An exercise's page is written and checked for this file (job 65); the old text is never
 copied across in bulk. A draft may start from the public-domain list free-exercise-db (the
@@ -4911,7 +4912,7 @@ items 36 and 24b take as it is):
   refused, as a broken phone, so what is kept is what reads back): an
   "unchanged" whose `editedAt` differs from the phone's tells it to read the saved workout again. A save and a
   delete of one id take a lock on the id, whoever sends them, so an id has one owner. 422 `unknown_exercise` as for a workout; 409 `saved_workouts_full` past
-  **50 for each person, on every plan** (Kd, 2026-11-19), counted under the person's own lock so two at the same
+  **50 for each person, on every plan** (Kd, 2026-11-19; since 21e-iv-b the person's plan's, below), counted under the person's own lock so two at the same
   instant cannot both pass; 400 for an `editedAt` more than five minutes past the server's clock. It holds the
   publish lock shared, as a workout's save does.
 - **A delete** answers 204, sent twice too, and for an id the server does not hold yet: the id is kept with its
@@ -4926,6 +4927,20 @@ items 36 and 24b take as it is):
   most 7.0 ms on the list (8 KB), 6.3 ms on one (13 KB), 5.4 ms on a new one, 5.9 ms on a change and 2.2 ms on a
   delete; 200 people saving 200 sets at the same instant took 0.9 s in all and the server answered nobody for at
   most 23.7 ms. The publish's question was measured over this folder's 3 Library rows only (2.6 ms).
+
+**As built in 21e-iv-b (2026-12-14; Kd, `rulings/2026-12-14-21e-iv-b.md`: "2 saved workout and 5 exercies per workout").** The
+free plan saves 2 workouts of 5 exercises each; KWAZO Pro and a paying business's plan 50 of 50 (`savedLimitsFor`, from the
+person's `pro_features`, read in the save's own transaction). The list says both (`most`, `exercisesMost`). A save of more
+exercises than the plan saves is 409 `saved_workout_too_long` with `most`, unless the saved workout already holds at least as
+many (`exercisesSaveable`: one made longer while the person paid keeps its count, or fewer, and never grows); a third new one
+is 409 `saved_workouts_full` with the plan's `most`. Both carry a `message`: before, `saved_workouts_full` had none, and the
+phone read it as no answer and said the workout waited on the phone. Nothing is deleted when a plan ends. Only saving is
+limited: My Workout still holds and starts 50 exercises for everybody. On the phone, the line under Start workout says "The free
+plan saves workouts of up to 5 exercises. This one has 6. You can still start it." or "You have 2 saved workouts, the most the free
+plan keeps. Delete one to save this one.", each with the dim See KWAZO Pro; Make a copy says the same and is not offered; See all
+says "1 saved workout of 2 on the free plan" (or "3 saved workouts. The free plan keeps 2."). The limits are the server's last
+word, kept with the phone's copy of the list; until it has said them (a phone that never read the list, an older server), a save
+is sent and the server's refusal says why.
 
 **As built in 64a-ii-b (2026-11-22; Kd's "yes" of 2026-11-21).** A workout counts its time trained, never its pauses: the
 save carries `trainedMs` (the time the workout's screen showed, every pause and every away-time past 10 minutes left out), no

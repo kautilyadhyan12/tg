@@ -274,6 +274,8 @@ d("DPDP Day-14 purge (real Postgres)", () => {
               VALUES (gen_random_uuid(), ${userId}, 70, 'Strength training', now() - interval '1 hour', now(), 3600, 'Garmin Connect', 'com.garmin.android.apps.connectmobile')`;
     await sql`INSERT INTO app_workout_removed_ids (id, user_id, started_at, ended_at) VALUES (gen_random_uuid(), ${userId}, now() - interval '1 day', now() - interval '23 hours')`;
     await sql`INSERT INTO metered_uses (user_id, feature) VALUES (${userId}, 'meal_scan')`;
+    // An extra photo scan bought in the app and used (0280, 21i-i): beside its scan's row, gone with the account.
+    await sql`INSERT INTO scan_pack_uses (metered_use_id, user_id) SELECT id, user_id FROM metered_uses WHERE user_id = ${userId}`;
     // A sign-in with its address and device, and an undo link (21b-i): gone with the account.
     await sql`INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at, revoked_at, ip, user_agent, client)
               VALUES (${userId}, gen_random_uuid(), md5(random()::text), now() + interval '30 days', now(), '203.0.113.7', 'Fixture phone', 'phone')`;
