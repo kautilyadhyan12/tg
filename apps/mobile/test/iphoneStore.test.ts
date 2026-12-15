@@ -12,7 +12,9 @@ import {
   gather,
   iphoneStoreFaults,
   markChecked,
+  NEWEST_IOS_TOOLS,
   readyToSend,
+  SCENE_MANIFEST,
   type IphoneFacts,
 } from "../scripts/iphoneStoreCheck.mjs";
 import { profilePlist, readPlist } from "../scripts/plist.mjs";
@@ -53,7 +55,7 @@ const A_PERSONS_ADDRESS = /[A-Za-z0-9._%+-]+@(?!example\.(?:com|org|net)\b)[A-Za
 
 interface EasJson {
   cli: { version: string; appVersionSource: string; requireCommit: boolean };
-  build: Record<string, { env?: Record<string, string>; credentialsSource?: string; distribution?: string; autoIncrement?: boolean }>;
+  build: Record<string, { env?: Record<string, string>; credentialsSource?: string; distribution?: string; autoIncrement?: boolean; ios?: { image?: string } }>;
   submit: Record<string, { ios?: Record<string, unknown> }>;
 }
 const easJson = JSON.parse(read("eas.json")) as EasJson;
@@ -174,6 +176,14 @@ describe("the store's iPhone app (41i)", () => {
     }
   });
 
+  // 41b-iii: Apple's warning on build 9 (ITMS-90725), iOS 27's tools from April 2027, which alone fill the opened iPhone
+  // Duo. Named, never Expo's choice by the SDK, which is Xcode 26's for SDK 57; the check after the build reads the tools.
+  it("is built on Expo's Mac with Xcode 27 or later, a released one", () => {
+    const image = easJson.build["store"]?.ios?.image ?? "";
+    expect(image).toBe("macos-tahoe-26.6-xcode-27.2");
+    expect(Number(/-xcode-(\d+)\.\d+$/.exec(image)?.[1])).toBeGreaterThanOrEqual(NEWEST_IOS_TOOLS);
+  });
+
   it("is numbered by Expo, one build after another, by the pinned build tool", () => {
     expect(easJson.cli.appVersionSource).toBe("remote");
     expect(easJson.build["store"]?.autoIncrement).toBe(true);
@@ -197,6 +207,8 @@ function good(): IphoneFacts {
       NSAppTransportSecurity: { NSAllowsArbitraryLoads: false, NSAllowsLocalNetworking: true },
       CFBundleURLTypes: [{ CFBundleURLSchemes: ["kwazo", "com.kwazo.app"] }],
       LSApplicationQueriesSchemes: ["instagram-stories"],
+      DTSDKName: "iphoneos27.2",
+      UIApplicationSceneManifest: SCENE_MANIFEST,
       ...IPHONE_ASKS,
     },
     builtIn: { ios: { bundleIdentifier: "com.kwazo.app" }, extra: { apiUrl: "https://api.getkwazo.com", webUrl: "https://getkwazo.com" } },
@@ -262,6 +274,17 @@ describe("the check before an iPhone build goes to Apple", () => {
     ["signed for another app", { ...good(), profile: { Entitlements: { ...SIGNED, "application-identifier": "T.com.kwazo.app.dev" } } }, /signed for T\.com\.kwazo\.app\.dev/],
     ["Apple's practice notifications", { ...good(), profile: { Entitlements: { ...SIGNED, "aps-environment": "development" } } }, /development ones/],
     ["no signing profile", { ...good(), profile: null }, /signing profile could not be read/],
+    // 41b-iii: Apple's warning on 41i's first build (ITMS-90725), and what an app built with Xcode 27 needs at launch.
+    ["built with Apple's iOS 26 tools", withInfo((i) => (i["DTSDKName"] = "iphoneos26.5")), /built with Apple's iOS 26 tools \(iphoneos26\.5\), not iOS 27's or later/],
+    ["built for the simulator", withInfo((i) => (i["DTSDKName"] = "iphonesimulator27.2")), /built with Apple's tools for iphonesimulator27\.2/],
+    ["built with tools it does not name", withInfo((i) => delete i["DTSDKName"]), /built with Apple's tools for undefined/],
+    ["started the old way", withInfo((i) => delete i["UIApplicationSceneManifest"]), /does not start through Expo's one scene/],
+    [
+      "started by a scene not Expo's",
+      withInfo((i) => (i["UIApplicationSceneManifest"] = { ...SCENE_MANIFEST, UISceneConfigurations: { UIWindowSceneSessionRoleApplication: [{ UISceneConfigurationName: "Default Configuration", UISceneDelegateClassName: "KWAZO.SceneDelegate" }] } })),
+      /does not start through Expo's one scene/,
+    ],
+    ["opened in several windows at once", withInfo((i) => (i["UIApplicationSceneManifest"] = { ...SCENE_MANIFEST, UIApplicationSupportsMultipleScenes: true })), /does not start through Expo's one scene/],
   ])("refuses %s", (_case, facts, fault) => {
     const faults = iphoneStoreFaults(facts, expected);
     expect(faults.some((f) => fault.test(f))).toBe(true);

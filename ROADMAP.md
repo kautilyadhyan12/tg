@@ -951,12 +951,12 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 39d. [x] **Straight into an Instagram story** — merged 2026-12-08 (PR #767).
     - 39e. [ ] **Share's two extra passes** (security, data integrity) over 39a to 39d, and their fixes: `reviews/share-security.md` and `share-integrity.md` in feature folder 2, a fresh terminal each (Kd, 2026-12-08: later). Risky.
 42. [x] **Every time zone kept by a name every database knows** — merged 2026-12-08 (PR #773).
-41. **The iPhone version** (Kd, 2026-12-05, `rulings/2026-12-05-iphone-plan.md`; moved here from 21e-vi; `handoff/2026-12-05-iphone-plan.md` keeps the plan: read both before any plan). No iPhone and no Mac: GitHub's Mac builds it and runs Apple's simulator, free while the repository is public; ONE sitting with a borrowed iPhone after 41l; the Apple account ($99 a year, `RUNBOOK/apple-developer-account.md`), approved 2026-12-07; the two extra passes once, over 41j to 41l. Built in two folders (Kd, 2026-12-10, `rulings/2026-12-10-41i.md`): feature folder 2 41b-ii to 41h, feature folder 1 41i to 41m. Thirteen jobs:
+41. **The iPhone version** (Kd, 2026-12-05, `rulings/2026-12-05-iphone-plan.md`; moved here from 21e-vi; `handoff/2026-12-05-iphone-plan.md` keeps the plan: read both before any plan). No iPhone and no Mac: GitHub's Mac builds it and runs Apple's simulator, free while the repository is public; ONE sitting with a borrowed iPhone after 41l; the Apple account ($99 a year, `RUNBOOK/apple-developer-account.md`), approved 2026-12-07; the two extra passes once, over 41j to 41l. Built in two folders (Kd, 2026-12-10, `rulings/2026-12-10-41i.md`; since 2026-12-15, `rulings/2026-12-15-41b-iii.md`): feature folder 1 41i, feature folder 2 every other, 41l after feature folder 1's 21e-v. Thirteen jobs:
     - 41a. [x] **The iPhone app builds and opens** — merged 2026-12-09 (PR #776).
     - 41b. **Every screen on an iPhone**, in two (Kd, 2026-12-09, `rulings/2026-12-09-41b-i.md`): the pictures decide what is put right.
       - 41b-i. [x] **The iPhone walk and Instagram's story on iPhone** — merged 2026-12-10 (PR #780).
       - 41b-ii. [x] **What the iPhone pictures show, put right** — merged 2026-12-10 (PR #785).
-      - 41b-iii. [ ] **The opened iPhone Duo filled** (Kd, 2026-12-10, `rulings/2026-12-10-41b-ii.md`): built with Xcode 27.1 and Apple's new start-up (`ios.enableSceneSupport`), which Apple requires from April 2027; sign-in, links and notifications checked again; the Duo's walk green. After 41h, before April 2027. Ordinary.
+      - 41b-iii. [x] **The opened iPhone Duo filled** — merged 2026-12-16 (PR #830).
     - 41c. [x] **The run's voice, motion and steps on iPhone** — merged 2026-12-11 (PR #789).
     - 41d. [x] **A run goes on with the screen locked on iPhone** — merged 2026-12-13 (PR #795).
     - 41e. [x] **The heart strap on iPhone** — merged 2026-12-13 (PR #816).
@@ -966,7 +966,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 41g. [x] **The camera on iPhone** — merged 2026-12-14 (PR #826).
     - 41h. [x] **The iPhone's reading matches Android's** — merged 2026-12-15 (PR #828).
     - 41i. [x] **KWAZO on TestFlight, set up** — merged 2026-12-11 (PR #788).
-    - 41j. [ ] **Notifications on iPhone**: Apple's key, and the server sends to iPhones as it does to Android. Risky.
+    - 41j. [ ] **Notifications on iPhone**: Apple's key, and the server sends to iPhones as it does to Android. First, the walk put right on iOS 27 and the Duo's walk green (`handoff/2026-12-15-41b-iii.md`, Kd 2026-12-15). Risky.
     - 41k. [ ] **Sign in with Apple and with Google on iPhone**, the server's half with it; deleting an account tells Apple; then friends with iPhones are asked in to TestFlight, Apple reviewing the test once (41i's). Risky; a new package.
     - 41l. [ ] **Paying through the App Store**, after 21e-i and 21e-ii: the two prices, Buy, Restore, and a purchase told by Apple changes the plan once. What a business sells its members stays as it is: the plan quotes Apple's rule for it. Risky.
     - 41m. [ ] **The App Store page and Apple's review**: the pictures, Apple's privacy answers, the reviewers' sign-in and notes, then sent. After the sitting. Ordinary.

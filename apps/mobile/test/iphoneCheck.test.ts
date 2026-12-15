@@ -53,7 +53,7 @@ describe("the iPhone check prints nothing private (the worst thing)", () => {
     // The camera trial's answers, its picture and the app switcher's still (41g) are of the clip made from the website's own
     // gym photo, never a person's.
     expect(new Set(kept)).toEqual(
-      new Set(["Info.json", "xcodebuild.log", "pose-trial.json", "camera-trial.json", "camera-trial.png", "camera-still.png", "opening.png", "opening.log", "app.log"]),
+      new Set(["Info.json", "xcodebuild.log", "pose-trial.json", "camera-trial.json", "camera-trial.png", "camera-still.png", "opening.png", "opened-by-link.png", "opening.log", "app.log"]),
     );
     expect(code(workflow)).toContain('DiagnosticReports/"$EXECUTABLE"-*.ips "$OUT/"');
     expect(code(workflow)).toMatch(/upload-artifact@v4\n\s+with:\n\s+name: iphone-check\n\s+path: iphone-check\//);
@@ -61,6 +61,17 @@ describe("the iPhone check prints nothing private (the worst thing)", () => {
 
   it("judges the opening by the opened app's own log lines, not the trial's before it", () => {
     expect(code(workflow)).toContain('--predicate "processID == $pid" > "$OUT/opening.log"');
+  });
+
+  // 41b-iii: iOS 27's pretend iPhone writes Apple's lines without their words (run 49517502931: the key store's lines were
+  // there, "SecItem" and -34018 were not), so there the key store is judged by its own name and the app's signature.
+  it("judges the key store by its words, or where iOS 27 hides them, by its name and the app signed to run here", () => {
+    const opens = code(workflow).split("- name: the app opens")[1]?.split("- name:")[0] ?? "";
+    expect(opens).toContain('if grep -q "SecItem" "$OUT/opening.log"; then');
+    expect(opens).toContain('elif grep -q "\\[com.apple.securityd:keychain\\]" "$OUT/opening.log"; then');
+    expect(opens).toContain('codesign -dv "$APP" 2>&1 | grep -qx "Signature=adhoc"');
+    expect(opens).toMatch(/else\n\s+echo "The opening's log shows no use of the key store: nothing to judge."; exit 1\n\s+fi/);
+    expect(code(build)).toContain("CODE_SIGN_IDENTITY=-");
   });
 
   it("builds a folder's copy, which talks to a laptop's server and never to the real one", () => {

@@ -3,7 +3,8 @@
 //   · the app's id, its version and build number, and Apple's question on encryption answered;
 //   · the settings built into the app: the online server alone, over https, with no folder's copy named;
 //   · no plain-http traffic allowed, and a sentence before each permission that is KWAZO's own, exactly as written;
-//   · its own code inside it, never loaded from a laptop's bundler, and signed for the App Store, not for debugging.
+//   · its own code inside it, never loaded from a laptop's bundler, and signed for the App Store, not for debugging;
+//   · built with Apple's iOS 27 tools or later, and started through Expo's one scene, which those tools need (41b-iii).
 //   node scripts/iphoneStoreCheck.mjs <the .ipa>     (with KWAZO_BUILD=store-iphone, as `iphone-version` runs it)
 // The rules are iphoneStoreFaults(); gather() only reads the file.
 import { spawnSync } from "node:child_process";
@@ -12,6 +13,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 import { profilePlist, readPlist } from "./plist.mjs";
 
 export const STORE_ID = "com.kwazo.app";
@@ -24,6 +26,19 @@ const COPY_SCHEME = /^(aihomegym-|com\.aihomegym\.)/;
 /** The App Transport Security keys that let plain http through, at the top and for one domain. */
 const ANY_HTTP = ["NSAllowsArbitraryLoads", "NSAllowsArbitraryLoadsInWebContent", "NSAllowsArbitraryLoadsForMedia"];
 const DOMAIN_HTTP = ["NSExceptionAllowsInsecureHTTPLoads", "NSTemporaryExceptionAllowsInsecureHTTPLoads"];
+
+/** The oldest iOS whose tools Apple takes an upload from April 2027 (its warning on 41i's first build, ITMS-90725), and
+ *  the first whose tools let the app fill the opened iPhone Duo. */
+export const NEWEST_IOS_TOOLS = 27;
+
+/** Apple's new way of starting an app (41b-iii), as Expo SDK 57's switch (expo-build-properties, ios.enableSceneSupport)
+ *  writes it: one window, started by Expo's own scene. An app built with iOS 27's tools without it is stopped at launch. */
+export const SCENE_MANIFEST = {
+  UIApplicationSupportsMultipleScenes: false,
+  UISceneConfigurations: {
+    UIWindowSceneSessionRoleApplication: [{ UISceneConfigurationName: "Default Configuration", UISceneDelegateClassName: "EXExpoAppSceneDelegate" }],
+  },
+};
 
 function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value) && !(value instanceof Uint8Array) && !(value instanceof Date);
@@ -88,6 +103,18 @@ export function iphoneStoreFaults(facts, expected) {
   }
 
   if (!facts.ownCode) faults.push("It has no code of its own inside (main.jsbundle): it would load it from a laptop's bundler.");
+
+  const tools = /^iphoneos(\d+)(?:\.\d+)*$/.exec(String(info.DTSDKName));
+  if (tools === null) {
+    faults.push(`It was built with Apple's tools for ${String(info.DTSDKName)}, not an iPhone's iOS ${NEWEST_IOS_TOOLS} or later.`);
+  } else if (Number(tools[1]) < NEWEST_IOS_TOOLS) {
+    faults.push(
+      `It was built with Apple's iOS ${tools[1]} tools (${String(info.DTSDKName)}), not iOS ${NEWEST_IOS_TOOLS}'s or later: Apple refuses those from April 2027, and the opened iPhone Duo shows it in a small box.`,
+    );
+  }
+  if (!isDeepStrictEqual(info.UIApplicationSceneManifest, SCENE_MANIFEST)) {
+    faults.push("It does not start through Expo's one scene (UIApplicationSceneManifest): built with iOS 27's tools, it is stopped at launch.");
+  }
 
   const profile = facts.profile;
   if (!isRecord(profile)) {
