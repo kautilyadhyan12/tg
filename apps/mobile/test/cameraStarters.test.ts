@@ -1,0 +1,127 @@
+import { readPhoneLibrary, type PhoneLibraryEntry } from "@app/shared";
+import { describe, expect, it } from "vitest";
+import { CAMERA_EXERCISES, cameraFor, cameraHere, cameraLocked, cameraWithPro, type CameraReach } from "../src/camera/cameraExercises";
+import { countedBy } from "../src/library/filters";
+import { realLibrary } from "./realLibrary";
+
+// The camera's starter exercises (ROADMAP Stage 5 21e-iv-b; Kd, rulings/2026-12-14-21e-iv-b.md): on the free plan the camera
+// counts one starter exercise of each movement, marked on its Library file; on KWAZO Pro, a paying business's plan, and
+// while the plan is not known, every exercise it counts. A rule that decides what a person gets, so it is tested over every
+// real Library file and every kind of person before anything else.
+//
+// THE WORST THING THIS JOB COULD DO TO A REAL PERSON: Ravi pays for KWAZO Pro and the camera no longer counts his Sumo
+// Squat; or he opens the app with no signal at the gym and his camera is gone. Those come first.
+
+const LIBRARY = realLibrary();
+const PRO: CameraReach = { here: true, starterOnly: false };
+const NOT_KNOWN: CameraReach = { here: true, starterOnly: false };
+const FREE: CameraReach = { here: true, starterOnly: true };
+const NO_CAMERA: CameraReach = { here: false, starterOnly: false };
+
+/** Kd's starters of 2026-12-14, one of each movement the Library holds that day. */
+const KDS_STARTERS = ["barbell_curl", "calf_raise", "dumbbell_romanian_deadlift", "smith_machine_hip_thrust", "smith_machine_split_squat", "squat", "squat_jack", "squat_jump"];
+/** The rest the camera counts that day, by hand on the free plan. */
+const BY_HAND_ON_FREE = ["kettlebell_goblet_squat", "prisoner_squat", "smith_machine_squat", "smith_machine_standing_calf_raise", "standing_dumbbell_calf_raise", "sumo_squat"];
+
+const entry = (id: string): PhoneLibraryEntry => {
+  const found = LIBRARY.find((e) => e.id === id);
+  if (found === undefined) throw new Error(`the Library holds no ${id}`);
+  return found;
+};
+const counted = (e: PhoneLibraryEntry, reach: CameraReach) => cameraHere(reach, e, e.set.measuredIn) !== null;
+const cameraCounted = LIBRARY.filter((e) => cameraFor(e.id, e.set.measuredIn) !== null);
+const movementOf = (libraryId: string): string => {
+  const e = CAMERA_EXERCISES.find((c) => c.libraryId === libraryId);
+  if (e === undefined) throw new Error(`the camera counts no ${libraryId}`);
+  return "movement" in e.counts ? e.counts.movement.name : e.counts.hold.name;
+};
+
+describe("THE WORST THING: a person who pays, or whose plan is not known, loses the camera", () => {
+  it.each([
+    ["KWAZO Pro or a paying business", PRO],
+    ["the plan not known (no signal, an older server)", NOT_KNOWN],
+  ])("on %s, the camera counts every exercise it counts, starters or not", (_who, reach) => {
+    for (const e of cameraCounted) {
+      expect(counted(e, reach), e.id).toBe(true);
+      expect(countedBy(e, reach), e.id).not.toBe("hand");
+      expect(cameraWithPro(reach, e, e.set.measuredIn), e.id).toBeNull();
+    }
+    expect(cameraCounted.map((e) => e.id).sort()).toEqual([...KDS_STARTERS, ...BY_HAND_ON_FREE].sort());
+  });
+});
+
+describe("the free plan: the camera counts the starters alone", () => {
+  it.each(KDS_STARTERS)("%s, a starter, is counted by the camera", (id) => {
+    expect(counted(entry(id), FREE)).toBe(true);
+    expect(countedBy(entry(id), FREE)).not.toBe("hand");
+    expect(cameraWithPro(FREE, entry(id), entry(id).set.measuredIn)).toBeNull();
+  });
+
+  it.each(BY_HAND_ON_FREE)("%s is counted by hand, and its page says the camera counts it with KWAZO Pro", (id) => {
+    expect(counted(entry(id), FREE)).toBe(false);
+    expect(countedBy(entry(id), FREE)).toBe("hand");
+    expect(cameraWithPro(FREE, entry(id), entry(id).set.measuredIn)?.libraryId).toBe(id);
+  });
+
+  it("an exercise the camera does not count says nothing of KWAZO Pro: KWAZO Pro would not count it either", () => {
+    const byHand = LIBRARY.filter((e) => cameraFor(e.id, e.set.measuredIn) === null);
+    expect(byHand.map((e) => e.id)).toContain("plank");
+    for (const e of byHand) {
+      expect(cameraWithPro(FREE, e, e.set.measuredIn), e.id).toBeNull();
+      expect(countedBy(e, PRO), e.id).toBe("hand");
+    }
+  });
+
+  it("round one L1: a workout kept before the mark, its exercises with no word of a starter, keeps the camera on the free plan; one marked not a starter says KWAZO Pro", () => {
+    expect(cameraLocked(FREE, undefined)).toBe(false);
+    expect(cameraLocked(FREE, true)).toBe(false);
+    expect(cameraLocked(FREE, false)).toBe(true);
+    expect(cameraLocked(PRO, false)).toBe(false);
+  });
+
+  it("a phone without the camera counts everything by hand and offers no KWAZO Pro for it, whatever the plan", () => {
+    for (const reach of [NO_CAMERA, { here: false, starterOnly: true }]) {
+      for (const e of LIBRARY) {
+        expect(counted(e, reach), e.id).toBe(false);
+        expect(cameraWithPro(reach, e, e.set.measuredIn), e.id).toBeNull();
+      }
+    }
+  });
+
+  it("a Library copy published before the mark has no starter: the free plan counts by hand, KWAZO Pro still counts", () => {
+    const old = readPhoneLibrary({
+      fingerprint: "b".repeat(64),
+      version: 1,
+      list: {
+        exercises: LIBRARY.map((e) => Object.fromEntries(Object.entries(e).filter(([key]) => key !== "starter"))),
+        camera: [],
+      },
+    });
+    if (old === null) throw new Error("the old copy could not be read");
+    for (const e of old.exercises) {
+      expect(e.starter, e.id).toBe(false);
+      expect(counted(e, FREE), e.id).toBe(false);
+    }
+    expect(old.exercises.filter((e) => counted(e, PRO)).map((e) => e.id).sort()).toEqual(cameraCounted.map((e) => e.id).sort());
+  });
+});
+
+describe("the marks on the Library's files", () => {
+  it("are Kd's eight of 2026-12-14", () => {
+    expect(LIBRARY.filter((e) => e.starter).map((e) => e.id).sort()).toEqual(KDS_STARTERS);
+  });
+
+  it("are one starter at most for each movement, and only on an exercise the camera counts", () => {
+    const starters = LIBRARY.filter((e) => e.starter);
+    for (const e of starters) expect(cameraFor(e.id, e.set.measuredIn), e.id).not.toBeNull();
+    const byMovement = new Map<string, string[]>();
+    for (const e of starters) byMovement.set(movementOf(e.id), [...(byMovement.get(movementOf(e.id)) ?? []), e.id]);
+    for (const [movement, ids] of byMovement) expect(ids, movement).toHaveLength(1);
+  });
+
+  it("every movement the Library's camera exercises are counted on has its starter today", () => {
+    const movements = new Set(cameraCounted.map((e) => movementOf(e.id)));
+    const covered = new Set(LIBRARY.filter((e) => e.starter).map((e) => movementOf(e.id)));
+    expect([...movements].sort()).toEqual([...covered].sort());
+  });
+});

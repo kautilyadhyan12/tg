@@ -113,7 +113,7 @@ export interface SoundSwitch {
   on: boolean;
   flip: () => void;
 }
-const NONE_SAVED: SavedView = { list: [], most: 0, known: false, heard: false, refused: [], held: false };
+const NONE_SAVED: SavedView = { list: [], most: 0, exercisesMost: 0, known: false, heard: false, refused: [], held: false };
 const NONE_OWN: OwnSetsView = { byExercise: new Map(), known: false };
 const NONE_EFFORT: WaitingView<WaitingEffort, WaitingEffort> = { waiting: [], refused: [], sent: [], held: false, unsaved: false };
 

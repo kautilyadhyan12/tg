@@ -7,10 +7,10 @@ import { CoverPage } from "../../look/CoverPage";
 import { Icon } from "../../look/Icon";
 import { fonts, Txt } from "../../look/Txt";
 import type { Sex } from "../../library/figure";
-import { PoseCameraView } from "../../camera/poseCameraNative";
 import { applyFilters, choicesOf, countWith, NO_EQUIPMENT, NO_FILTERS, pickedCount, toggle, type FilterGroup, type Filters } from "../../library/filters";
 import { countedWord, equipmentWord, kindWord, levelWord, muscleTitle } from "../../library/words";
 import { FindByMuscle } from "./FindByMuscle";
+import { useCameraReach } from "./useCameraReach";
 
 const exercisesWord = (n: number) => `${String(n)} ${n === 1 ? "exercise" : "exercises"}`;
 
@@ -64,8 +64,8 @@ export function FiltersPage({
     setShown(open);
     if (open) setDraft(applied);
   }
-  const here = PoseCameraView !== null;
-  const count = applyFilters(list, draft, here).length;
+  const reach = useCameraReach();
+  const count = applyFilters(list, draft, reach).length;
   const muscle = draft.muscle[0];
 
   return (
@@ -121,9 +121,9 @@ export function FiltersPage({
         <View key={group} style={styles.group}>
           <Txt kind="eyebrow">{title}</Txt>
           <View style={styles.chips}>
-            {choicesOf(list, group, here, draft[group]).map((v) => {
+            {choicesOf(list, group, reach, draft[group]).map((v) => {
               const on = draft[group].includes(v);
-              const n = countWith(list, draft, group, v, here);
+              const n = countWith(list, draft, group, v, reach);
               const word = choiceWord(group, v);
               return (
                 <Pressable
@@ -153,7 +153,7 @@ export function FiltersPage({
         <FindByMuscle
           open={choosing}
           sex={sex}
-          list={applyFilters(list, { ...draft, muscle: [] }, here)}
+          list={applyFilters(list, { ...draft, muscle: [] }, reach)}
           first={muscle ?? null}
           act="Use this muscle"
           onAct={(m) => {

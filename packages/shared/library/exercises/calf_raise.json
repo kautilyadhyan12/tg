@@ -104,5 +104,6 @@
     "height": 1088,
     "bytes": 28852,
     "ground": "#E2E1E5"
-  }
+  },
+  "starter": true
 }

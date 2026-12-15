@@ -11,8 +11,7 @@ import { WHOLE_PICTURE_FOOT, WholePictureTop } from "../../look/WholePictureTop"
 import { Sheet } from "../../look/Sheet";
 import { fonts, Txt } from "../../look/Txt";
 import { DEEP_UNDER, litMuscles, sideFor, type Sex, type Side } from "../../library/figure";
-import { cameraHere } from "../../camera/cameraExercises";
-import { PoseCameraView } from "../../camera/poseCameraNative";
+import { cameraHere, cameraWithPro, coaches, onThisPhone } from "../../camera/cameraExercises";
 import { countedBy } from "../../library/filters";
 import { addPress, type Plan } from "../../library/myWorkout";
 import { keptFrom, numbersOf, ownPlanOf, samePlan } from "../../library/ownSets";
@@ -20,6 +19,7 @@ import { oneExercise, planLine, startPlan } from "../../library/workoutSetup";
 import { exercisePicture } from "../../library/pictures";
 import { weightWords, type Units } from "../../library/records";
 import {
+  cameraWithProWords,
   COUNTED_WORDS,
   EFFORT_FLAMES,
   EFFORT_WORDS,
@@ -47,6 +47,8 @@ import { useWorkoutLayer } from "../workout/WorkoutLayer";
 import { MyWorkoutFull } from "./MyWorkoutFull";
 import { SetUpSheet } from "./SetUpSheet";
 import { useMyWorkout, type MyWorkoutHook } from "./useLibrary";
+import { useCameraReach } from "./useCameraReach";
+import { SeeProButton } from "../pro/SeePro";
 
 type Tab = "muscles" | "howto" | "mistakes";
 const TABS = [
@@ -116,7 +118,8 @@ export function ExercisePage({
     if (kept.keep) void ownSets.store.set(entry.id, kept.plan);
   };
   const en = entry.text.en;
-  const countedWay = countedBy(entry, PoseCameraView !== null);
+  const reach = useCameraReach();
+  const countedWay = countedBy(entry, reach);
   const counted = COUNTED_WORDS[countedWay];
 
   // Its own picture (62a), once it has come: shown whole, the name under it. Until then, and for an exercise with none,
@@ -388,7 +391,12 @@ function Foot({
   const id = entry.id;
   const added = mine?.list.includes(id) ?? false;
   const going = layer?.run ?? null;
-  const one = layer === null ? null : oneExercise(entry, (x, measuredIn) => cameraHere(PoseCameraView !== null, x, measuredIn) !== null, numbers);
+  const reach = useCameraReach();
+  // The workout asks how it is counted wherever the phone's camera counts it; on the free plan, choosing the camera for one
+  // that is not a starter says it comes with KWAZO Pro (Kd's click-through).
+  const one = layer === null ? null : oneExercise(entry, (x, measuredIn) => cameraHere(onThisPhone(reach), { id: x, starter: entry.starter }, measuredIn) !== null, numbers);
+  // The free plan's camera counts each movement's starter alone (21e-iv-b): on another it counts by hand, and says so.
+  const withPro = cameraWithPro(reach, entry, numbers?.measuredIn ?? entry.set.measuredIn);
   return (
     <View style={styles.foot}>
       {sets === null ? null : (
@@ -416,6 +424,14 @@ function Foot({
         <Txt kind="small" colour="text" style={styles.centre}>
           {KEEPING_LAST}
         </Txt>
+      ) : null}
+      {withPro !== null ? (
+        <View style={styles.proLine} testID="camera-pro-line">
+          <Txt kind="small" style={styles.grow}>
+            {cameraWithProWords(coaches(withPro) ? "camera_coaches" : "camera_counts")}
+          </Txt>
+          <SeeProButton />
+        </View>
       ) : null}
       <View style={styles.footRow}>
         {mine === null ? null : (
@@ -664,6 +680,8 @@ const styles = StyleSheet.create({
   footRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: 10 },
   footAdd: { flexGrow: 1 },
   footLine: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
+  // The line and its button side by side: one row less in the foot, which stays on screen (21e-iv-b's walk, a small phone).
+  proLine: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 4 },
   tagRow: { alignItems: "flex-end" },
   tag: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 30, paddingHorizontal: 12, borderRadius: sizes.round, borderWidth: 1, borderColor: colours.lineStrong, backgroundColor: colours.overPicture },
   titles: { gap: 4 },

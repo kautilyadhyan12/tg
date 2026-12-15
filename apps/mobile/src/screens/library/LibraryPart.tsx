@@ -11,7 +11,6 @@ import { Page } from "../../look/Page";
 import { WholePictureTop } from "../../look/PictureTop";
 import { fonts, Txt } from "../../look/Txt";
 import type { Lit, Sex } from "../../library/figure";
-import { PoseCameraView } from "../../camera/poseCameraNative";
 import { applyFilters, drawnMuscle, FILTER_GROUPS, NO_FILTERS, pickedCount, pickedShapes, toggle, type Filters } from "../../library/filters";
 import { searchExercises } from "../../library/search";
 import { addPress } from "../../library/myWorkout";
@@ -28,6 +27,7 @@ import type { Units } from "../../library/records";
 import { useWorkoutLayer } from "../workout/WorkoutLayer";
 import { useKeeper } from "./useKeeper";
 import { useLibrary, useMyWorkout, useSetupFacts, type MyWorkoutHook } from "./useLibrary";
+import { useCameraReach } from "./useCameraReach";
 
 const NOTHING_LIT: ReadonlyMap<string, Lit> = new Map<string, Lit>();
 
@@ -73,6 +73,8 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
   // Find by muscle's card under the bar (63f): where its foot is in the boxes, how far the bar covers them, and so whether
   // it is out of sight. Said only when it changes, so the cards are not drawn again as the page scrolls.
   const cardFoot = useRef<number | null>(null);
+  // Pressed into, the search moves to the top of the screen, so what it finds shows over the keyboard as it is typed.
+  const barUp = useRef<(() => void) | null>(null);
   const covered = useRef(0);
   const [cardUnder, setCardUnder] = useState(false);
   // Where the picked filters' line and the kinds' line are slid to, the same for the bar in the page and the fixed one.
@@ -96,10 +98,12 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
   }, [live]);
   // What search alone shows: Filters counts within it, so its numbers are the list's.
   const searched = useMemo(() => searchExercises(live, search), [live, search]);
+  // Where the camera counts for this person (21e-iv-b): the Camera filter shows what their workout will count.
+  const reach = useCameraReach();
   const shown = useMemo(() => {
-    const kept = new Set(applyFilters(searched, filters, PoseCameraView !== null));
+    const kept = new Set(applyFilters(searched, filters, reach));
     return searched.filter((e) => kept.has(e));
-  }, [searched, filters]);
+  }, [searched, filters, reach]);
   const opened = library?.exercises.find((e) => e.id === open) ?? null;
   const searching = search.trim() !== "";
   const picked = pickedCount(filters);
@@ -133,7 +137,7 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
         <>
           <View style={styles.searchRow}>
             <View style={styles.grow}>
-              <Field label="Search exercises" bare icon="search" iconBare value={search} onChange={setSearch} placeholder="Search exercises" maxLength={60} />
+              <Field label="Search exercises" bare icon="search" iconBare value={search} onChange={setSearch} placeholder="Search exercises" maxLength={60} onFocus={() => barUp.current?.()} />
             </View>
             {sex === null || (cardShown && !cardUnder) ? null : <BodyButton sex={sex} library={live} onOpen={() => { setFinding(true); }} />}
             <Pressable
@@ -188,6 +192,7 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
     <Page
       top={top}
       bar={bar}
+      barUp={barUp}
       onCovered={(y) => {
         covered.current = y;
         judge();
@@ -269,7 +274,7 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
         <FindByMuscle
           open={finding}
           sex={sex}
-          list={applyFilters(searched, { ...filters, muscle: [] }, PoseCameraView !== null)}
+          list={applyFilters(searched, { ...filters, muscle: [] }, reach)}
           first={null}
           act="Show in Library"
           onAct={(m) => {

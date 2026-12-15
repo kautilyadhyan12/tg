@@ -7,7 +7,9 @@
 // somebody else's id · 422 an exercise the Library does not know, with their id words.
 //
 // Saved workouts (job 61c), at the end: list, read one, save or save a change (PUT, under the phone's
-// own id), delete. Somebody else's saved workout is 404 to every one of them.
+// own id), delete. Somebody else's saved workout is 404 to every one of them. A save past the person's plan's limits
+// (21e-iv-b: the free plan's 2 of 5 exercises, KWAZO Pro's 50 of 50) is refused with the limit: 409 past the saved
+// workouts, 403 past the exercises.
 //
 // A person's own numbers for each exercise (job 63g), last: the list, and a change to one (PUT, under the exercise's
 // id word). Each person reaches only their own: the key is theirs.
@@ -22,10 +24,11 @@ import {
   ownSetsWriteSchema,
   historyMonthQuerySchema,
   historyRangeQuerySchema,
-  PLANNED_WORKOUT_LIMITS,
+  SAVED_WORKOUT_TOO_LONG,
   savedWorkoutWriteSchema,
   workoutEffortSchema,
   workoutSaveSchema,
+  type SavedWorkoutTooLong,
   type SavedWorkoutsFull,
   type WorkoutSaveRefusal,
 } from "@app/shared";
@@ -37,7 +40,7 @@ import { tellMembersLeaderboards, type LiveNewsSender } from "../live/news.js";
 import { LIST_ITEMS_MOST } from "../../listLimit.js";
 import { ForeignWorkoutError, RefusedSaveError, UnknownExercisesError, saveWorkout } from "./service.js";
 import { giveEffort, workoutSummary } from "./summary.js";
-import { ForeignSavedError, FutureEditError, SavedFullError, deleteSaved, listSaved, readSaved, writeSaved } from "./saved.js";
+import { ForeignSavedError, FutureEditError, SavedFullError, SavedTooLongError, deleteSaved, listSaved, readSaved, writeSaved } from "./saved.js";
 import { listOwnSets, writeOwnSets } from "./ownSets.js";
 
 /** Twelve hours of heart rate at one a second, as text, is about 0.6 MB; the biggest save the schema takes, with 200
@@ -242,8 +245,14 @@ export function registerTrainingRoutes(
         return reply.status(422).send(refusal);
       }
       if (err instanceof SavedFullError) {
-        const full: SavedWorkoutsFull = { error: "saved_workouts_full", most: PLANNED_WORKOUT_LIMITS.savedMost, requestId: req.id };
+        const full: SavedWorkoutsFull = { error: "saved_workouts_full", message: `Your plan keeps ${String(err.most)} saved workouts.`, most: err.most, requestId: req.id };
         return reply.status(409).send(full);
+      }
+      if (err instanceof SavedTooLongError) {
+        // 403, as what a plan does not allow: the store version testers had before it reads a 403 as "This workout couldn't be
+        // saved.", which is true, where its 409 says "You have N saved workouts" (round one H3).
+        const long: SavedWorkoutTooLong = { error: SAVED_WORKOUT_TOO_LONG, message: `Your plan saves workouts of up to ${String(err.most)} exercises.`, most: err.most, requestId: req.id };
+        return reply.status(403).send(long);
       }
       if (err instanceof FutureEditError) {
         return reply.status(400).send({ error: SAVED_EDITED_AHEAD, message: "editedAt: later than the server's clock", serverTime: now().toISOString(), requestId: req.id });
