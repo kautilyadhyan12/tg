@@ -430,24 +430,20 @@ jobs:
             echo "The opening's log shows no use of the key store: nothing to judge."; exit 1
           fi
 
-      # 41b-iii: since the app starts through Expo's scene, a link reaches it there, both when it opens the app and when it
-      # finds the app open. The app's own link, opened both ways: the app must take it and stay open.
-      - name: a link opens the app, open and closed
+      # 41b-iii: since the app starts through Expo's scene, a link reaches it there. The app's own link, opened with the app
+      # open: the app must take it and stay open. Opened with the app closed, iOS asks "Open in ...?" first, which only a
+      # press answers: that half is the walk's (apps/mobile/walk/flows/screens/64-link.yaml).
+      - name: a link reaches the app while it is open
         if: env.CHECKS == 'true'
         run: |
           scheme=$(jq -r '.CFBundleURLTypes[]?.CFBundleURLSchemes[]?' "$OUT/Info.json" | grep -m1 '^aihomegym-' || true)
           if [ -z "$scheme" ]; then echo "The app answers no link of its own."; exit 1; fi
           xcrun simctl openurl "$DEVICE" "$scheme://"
           sleep 10
-          if ! kill -0 "$OPENED_PID" 2>/dev/null; then echo "The app closed when its link was opened with the app open."; exit 1; fi
-          xcrun simctl terminate "$DEVICE" "$BUNDLE"
-          sleep 3
-          xcrun simctl openurl "$DEVICE" "$scheme://"
-          sleep 30
           xcrun simctl io "$DEVICE" screenshot "$OUT/opened-by-link.png"
-          if ! pgrep -f "/$EXECUTABLE.app/$EXECUTABLE" > /dev/null; then echo "The app did not open from its link, or closed within 30 s."; exit 1; fi
+          if ! kill -0 "$OPENED_PID" 2>/dev/null; then echo "The app closed when its link was opened with the app open."; exit 1; fi
           if ls ~/Library/Logs/DiagnosticReports/"$EXECUTABLE"-*.ips > /dev/null 2>&1; then echo "The app crashed."; exit 1; fi
-          echo "The app took $scheme:// while open, and opened from it and stayed open."
+          echo "The app took $scheme:// while open and stayed open."
 
       - name: the app's own log
         if: ${{ always() && env.DEVICE != '' }}
