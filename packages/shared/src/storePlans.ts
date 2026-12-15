@@ -106,6 +106,9 @@ export const revenueCatCustomerSchema = z
         original_app_user_id: z.string().max(200),
         entitlements: z.record(z.string().max(200), entitlementSchema),
         subscriptions: z.record(z.string().max(200), subscriptionSchema),
+        /** One-time purchases, keyed by product: read apart, by `revenueCatOneTimePurchasesSchema` (`scanPacks.ts`),
+         *  so a shape it does not know never stops the plan above being read. */
+        non_subscriptions: z.unknown().optional(),
       })
       .loose(),
   })

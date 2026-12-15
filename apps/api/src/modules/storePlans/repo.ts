@@ -7,6 +7,7 @@
 import type { Sql, TransactionSql } from "postgres";
 import { DPDP_RETENTION_DAYS } from "../../retention.js";
 import { TOMBSTONE_DISPLAY_NAME } from "../privacy/repo.js";
+import { packRecordClaim } from "../scanPacks/repo.js";
 import { keepRevenueCatEvent } from "../webhooks/repo.js";
 import { countedStoreOf, type StorePlan, type StorePlanCode, type StoreRow, type StoreTarget } from "./rule.js";
 
@@ -84,12 +85,13 @@ export async function readStoreRow(sql: SqlOrTx, userId: string): Promise<StoreR
   };
 }
 
-/** Who of our people holds this RevenueCat record already, if anybody. */
+/** Who of our people holds this RevenueCat record already, if anybody: by a plan read from it, or else by extra photo
+ *  scans bought in it (21i-i). */
 export async function recordClaim(sql: SqlOrTx, recordId: string): Promise<string | null> {
   const rows = await sql<{ owner_id: string }[]>`
     SELECT owner_id FROM subscriptions
     WHERE provider = 'revenuecat' AND provider_ref = ${recordId} AND owner_type = 'user'`;
-  return rows[0]?.owner_id ?? null;
+  return rows[0]?.owner_id ?? (await packRecordClaim(sql, recordId));
 }
 
 /** A live plan of the person's own that is not their store plan. */

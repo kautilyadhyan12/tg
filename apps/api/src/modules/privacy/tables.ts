@@ -64,6 +64,9 @@ export const DIRECT_DELETE_TABLES = [
   // (migration 0227, ROADMAP Stage 2 item 14a-ii): about them, so deleted and exported.
   "app_minutes",
   "metered_uses",
+  // Each extra photo scan used, beside its metered_uses row (migration 0280, ROADMAP Stage 5 21i-i): on that row's
+  // footing, deleted and exported. The packs bought (`scan_packs`) are kept, below.
+  "scan_pack_uses",
   // The person's steps each day, as Google Health Connect totalled them on their phone (migration 0258, ROADMAP Stage 5
   // 40b): their own, deleted and exported.
   "step_days",
@@ -740,6 +743,9 @@ export const USER_LINKED_NOT_PURGED_TABLES = [
   "trace_samples",
   "gyms", // gyms.owner_user_id
   "subscriptions", // subscriptions.owner_id — polymorphic, no FK, see below; trial_started_by (4b-ii)
+  // Extra photo scans bought in the app (migration 0280, ROADMAP Stage 5 21i-i): KEPT on subscriptions' footing, the
+  // record of a purchase, linked to the tombstone; nothing in it names the person. It IS in the export (export.ts).
+  "scan_packs",
   "exercise_definitions", // exercise_definitions.published_by
   // The consent log (migration 0025): KEPT past Day 14 on the audit_log
   // footing — it is the proof a disclaimer was tapped, and a row holds only the

@@ -295,6 +295,26 @@ hour with no newer answer is asked about again by itself. The gym plans'
 2-day grace never touches these rows. Store testers' purchases (sandbox)
 grant the plan; nothing on our side counts them as money.
 
+**As built (ROADMAP Stage 5 21i-i, 2026-12-15; `apps/api/src/modules/scanPacks`): extra photo scans.**
+100 scans for ₹49, paid once (Kd, 2026-12-09 and 2026-12-15, `rulings/2026-12-15-21i-i.md`): Google Play's
+one-time product `kwazo_scans_100`, offered to a member of a business on India's price list alone (a live
+membership of a business whose live plan is in rupees, with fewer than 15 scans a day of their own). Read
+from the same RevenueCat record, in the same locked step as the plan above, from `non_subscriptions`: each
+purchase from Google Play or the App Store gives its 100 scans once, by RevenueCat's own purchase id
+(`scan_packs`, unique); the Test Store and a gift give none; a list that does not parse gives and takes
+nothing, and never stops the plan being read. A purchase gone from a newer answer than the one that gave it
+is refunded: it takes back what that pack has unused, packs spent oldest first, so a refund never reaches
+another pack's scans; one back in a newer answer is given back. That RevenueCat takes a refunded purchase out
+of the list, and keeps a consumed one in it, is UNVERIFIED (its documents do not say): 21i-ii proves both with
+a licence tester's real purchase before anybody can buy. Where Kd set a person's scans on the admin page, no
+extra scan is spent and no pack offered: what he sets is what they get. Whose a record is follows the plan's rule,
+a pack holding a record as a plan does. Spending (`quotas/service.ts`): once the day's own scans are used,
+one extra scan, with its own row beside the scan's `metered_uses` row (`scan_pack_uses`), under the person's
+lock, never past 15 scans in a day (UTC, as the scan counter's day); a failed scan gives it back with its
+use. `GET /v1/nutrition/scan-packs` answers `offered`, `left`, `usableToday`, `mostADay`. Kept after an
+account is removed for good, as a purchase's record; the uses are deleted with it; both are in Download
+my data.
+
 ## 5. Checkout & payment-method flows
 
 **5.1 Consumer web IN:** paywall (plan cards, annual pre-selected) → `POST

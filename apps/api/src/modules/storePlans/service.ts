@@ -8,6 +8,7 @@ import { storeUserIdSchema } from "@app/shared";
 import type { Sql } from "postgres";
 import type { RedisLike } from "../../redis.js";
 import { bustEntitlements } from "../entitlements/service.js";
+import { applyScanPacks } from "../scanPacks/service.js";
 import * as webhooks from "../webhooks/repo.js";
 import type { RevenueCatApi } from "./revenuecat.js";
 import * as repo from "./repo.js";
@@ -82,7 +83,7 @@ export async function applyStorePlan(
     deps.log.error({ event: "store_plan.unreadable_plan", why: "product", productId: recorded.plan.unknownProduct }, "a store plan this server cannot read");
   }
   const now = deps.now();
-  const decision = await deps.sql.begin(async (tx): Promise<{ decided: StoreDecision; reading: Reading } | null> => {
+  const decision = await deps.sql.begin(async (tx): Promise<{ decided: StoreDecision; reading: Reading; packs: boolean } | null> => {
     // The record's lock first, then the person's: one record is claimed by one person, in turn.
     await repo.lockRecord(tx, recordId);
     await repo.lockPerson(tx, userId);
@@ -96,13 +97,15 @@ export async function applyStorePlan(
     // Nobody holds the record yet and this person is not its buyer: nothing is written until the buyer claims it.
     if (owner === null) return null;
     const reading: Reading = owner === userId ? recorded : { kind: "another", owner, answeredAt: answeredAtOf(recorded) };
+    // Extra photo scans the record's owner bought (21i-i), under the same two locks: each pack once, a refund's take-back.
+    const packs = owner === userId ? await applyScanPacks(tx, { userId, recordId, customer: answer.customer, now, log: deps.log }) : false;
     const row = await repo.readStoreRow(tx, userId);
     const otherLive = await repo.otherLiveOwnPlan(tx, userId);
     const decided = decideStoreRow({ row, reading, otherLive });
     if (decided.kind === "insert") {
       const rowId = await repo.insertStoreRow(tx, { userId, recordId, plan: decided.plan, now });
       await repo.noteChange(tx, { rowId, event: decided.event, planCode: decided.plan.planCode, status: decided.plan.status, sandbox: decided.plan.sandbox });
-      return { decided, reading };
+      return { decided, reading, packs };
     }
     if (decided.kind === "update" && row !== null) {
       const own = reading.kind === "plan" ? recordId : null;
@@ -111,7 +114,7 @@ export async function applyStorePlan(
       const sandbox = reading.kind === "plan" ? reading.plan.sandbox : null;
       await repo.noteChange(tx, { rowId: row.id, event: decided.event, planCode: decided.to.planCode, status: decided.to.status, sandbox });
     }
-    return { decided, reading };
+    return { decided, reading, packs };
   });
   if (decision === null) return "wait";
   const { reading } = decision;
@@ -120,7 +123,7 @@ export async function applyStorePlan(
   if (reading.kind === "another") {
     deps.log.error({ event: "store_plan.record_of_another" }, "RevenueCat answered with a record another person of ours holds");
   }
-  let outcome: ApplyOutcome = "unchanged";
+  let outcome: ApplyOutcome = decision.packs ? "applied" : "unchanged";
   if (decision.decided.kind === "ignore") {
     if (decision.decided.reason === "beside_other") {
       deps.log.error({ event: "store_plan.beside_other" }, "a store plan was not written: the person has another plan of their own");

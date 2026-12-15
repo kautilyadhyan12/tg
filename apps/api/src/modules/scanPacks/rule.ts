@@ -1,0 +1,136 @@
+// THE ONE RULE for extra photo scans bought in the app (ROADMAP Stage 5 21i-i). Pure: given what RevenueCat's
+// record says the person bought, and the packs we already hold for them, it decides what to write. It never reads a
+// webhook's words, and has no clock of its own: every judgement is at the moment RevenueCat answered.
+//
+// What a person gets (Kd, 2026-12-09 and 2026-12-15): each pack's scans once, by RevenueCat's own id for the purchase;
+// a refund takes back what is unused of that pack, never more, and never what was used; extra scans are spent oldest
+// pack first. A purchase gone from RevenueCat's list is read as refunded: UNVERIFIED (a community answer of RevenueCat's
+// staff, seen in a search's summary; its documents do not say), proved in 21i-ii with a licence tester's purchase,
+// consumed and refunded, before anybody can buy. An answer that does not hold a list we can read gives nothing and
+// takes nothing back. An answer older than the one that gave a pack never takes it back, and one older than the one
+// that found it gone never brings it back (a refund the store reverses comes back with a newer answer).
+import {
+  SCAN_PACK,
+  revenueCatOneTimePurchasesSchema,
+  revenueCatPackPurchasesSchema,
+  scanPackStoreSchema,
+  type RevenueCatCustomer,
+  type ScanPackStore,
+} from "@app/shared";
+
+/** One pack the record holds now. */
+export interface PackPurchase {
+  purchaseRef: string;
+  productId: string;
+  store: ScanPackStore;
+  sandbox: boolean;
+  scans: number;
+  boughtAt: Date;
+}
+
+export type PackReading =
+  /** The record's one-time purchases, read whole: the packs a store that counts sold. */
+  | { kind: "read"; packs: PackPurchase[]; answeredAt: Date }
+  /** A list we cannot read: nothing is given or taken back, and Sentry hears of it. */
+  | { kind: "unknown"; answeredAt: Date };
+
+/** What RevenueCat's record says its owner bought. A purchase of another product, or from a store whose purchases
+ *  do not count (RevenueCat's Test Store), is not a pack. No list at all is a record with no one-time purchase. */
+export function readScanPacks(customer: RevenueCatCustomer): PackReading {
+  const answeredAt = new Date(customer.request_date_ms);
+  const raw = customer.subscriber.non_subscriptions;
+  if (raw === undefined || raw === null) return { kind: "read", packs: [], answeredAt };
+  const byProduct = revenueCatOneTimePurchasesSchema.safeParse(raw);
+  if (!byProduct.success) return { kind: "unknown", answeredAt };
+  const ours = byProduct.data[SCAN_PACK.productId];
+  if (ours === undefined) return { kind: "read", packs: [], answeredAt };
+  const parsed = revenueCatPackPurchasesSchema.safeParse(ours);
+  if (!parsed.success) return { kind: "unknown", answeredAt };
+  const packs: PackPurchase[] = [];
+  for (const purchase of parsed.data) {
+    const store = scanPackStoreSchema.safeParse(purchase.store);
+    if (!store.success) continue;
+    packs.push({
+      purchaseRef: purchase.id,
+      productId: SCAN_PACK.productId,
+      store: store.data,
+      sandbox: purchase.is_sandbox,
+      scans: SCAN_PACK.scans,
+      boughtAt: new Date(purchase.purchase_date),
+    });
+  }
+  return { kind: "read", packs, answeredAt };
+}
+
+/** A pack we hold, as `repo.ts` reads it. */
+export interface HeldPack {
+  id: string;
+  purchaseRef: string;
+  /** The RevenueCat record it was read from. */
+  recordId: string;
+  scans: number;
+  takenBack: number;
+  /** When RevenueCat answered the read that gave it. */
+  answeredAt: Date;
+  refunded: { answeredAt: Date } | null;
+}
+
+export interface PackDecision {
+  /** Packs the record holds that we do not: each given once (its purchase is unique). */
+  give: PackPurchase[];
+  /** Packs of this record that the record no longer holds: refunded. */
+  refund: HeldPack[];
+  /** Refunded packs the record holds again (a refund the store reversed). */
+  restore: HeldPack[];
+}
+
+/** `held`: every pack of the person's. Only packs read from this same record are ever refunded or restored: a
+ *  person's purchases read from another record (they bought signed in somewhere else first) are not that record's to
+ *  take back. */
+export function decidePacks(input: { held: readonly HeldPack[]; reading: PackReading; recordId: string }): PackDecision {
+  const { held, reading, recordId } = input;
+  const none: PackDecision = { give: [], refund: [], restore: [] };
+  if (reading.kind === "unknown") return none;
+  const inRecord = new Set(reading.packs.map((p) => p.purchaseRef));
+  const heldRefs = new Set(held.map((p) => p.purchaseRef));
+  const after = (a: Date, b: Date): boolean => a.getTime() > b.getTime();
+  // One purchase listed twice in one answer is one purchase (round one's L1).
+  const listed = [...new Map(reading.packs.map((p) => [p.purchaseRef, p])).values()];
+  return {
+    give: listed.filter((p) => !heldRefs.has(p.purchaseRef)),
+    refund: held.filter((p) => p.recordId === recordId && p.refunded === null && !inRecord.has(p.purchaseRef) && after(reading.answeredAt, p.answeredAt)),
+    restore: held.filter((p) => p.recordId === recordId && p.refunded !== null && inRecord.has(p.purchaseRef) && after(reading.answeredAt, p.refunded.answeredAt)),
+  };
+}
+
+/** One pack in the order its scans are spent: the oldest we learned of first. */
+export interface PackInOrder {
+  id: string;
+  scans: number;
+  takenBack: number;
+}
+
+/** How many scans each pack has unused, spending `used` oldest pack first. A refunded pack keeps exactly the scans it
+ *  had spent (its scans less what was taken back), so later spending never moves onto it. */
+export function unusedByPack(packs: readonly PackInOrder[], used: number): Map<string, number> {
+  const unused = new Map<string, number>();
+  let toSpend = Math.max(0, used);
+  for (const pack of packs) {
+    const has = Math.max(0, pack.scans - pack.takenBack);
+    const spent = Math.min(has, toSpend);
+    toSpend -= spent;
+    unused.set(pack.id, has - spent);
+  }
+  return unused;
+}
+
+/** What a person has left: every pack's scans, less what refunds took back, less what was used. Never below nothing. */
+export function scansLeft(packs: readonly PackInOrder[], used: number): number {
+  const has = packs.reduce((sum, p) => sum + Math.max(0, p.scans - p.takenBack), 0);
+  return Math.max(0, has - Math.max(0, used));
+}
+
+/** How many extra scans can still be used today: none once `mostADay` scans have been made today, whatever is left. */
+export function usableToday(left: number, scannedToday: number): number {
+  return Math.max(0, Math.min(left, SCAN_PACK.mostADay - scannedToday));
+}

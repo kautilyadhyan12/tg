@@ -1,0 +1,106 @@
+// Extra photo scans bought in the app (ROADMAP Stage 5 21i-i): given from RevenueCat's record inside the store
+// plan's own write (`storePlans/service.ts`), spent by the scan counter once the day's own scans are used
+// (`quotas/service.ts`), and shown to the person (`GET /v1/nutrition/scan-packs`).
+import { SCAN_PACK, type RevenueCatCustomer, type ScanPacksView } from "@app/shared";
+import type { Sql, TransactionSql } from "postgres";
+import type { RedisLike } from "../../redis.js";
+import { getEntitlements } from "../entitlements/service.js";
+import * as repo from "./repo.js";
+import { decidePacks, readScanPacks, scansLeft, unusedByPack, usableToday } from "./rule.js";
+
+export interface PackLog {
+  info(obj: object, msg: string): void;
+  error(obj: object, msg: string): void;
+}
+
+/** Writes what RevenueCat's record says the person bought: each pack once, a refund taking back what that pack has
+ *  unused, a reversed refund giving it back. Runs inside the store plan's transaction, after its record and person
+ *  locks, for the record's owner alone. True when anything changed. */
+export async function applyScanPacks(
+  tx: TransactionSql,
+  input: { userId: string; recordId: string; customer: RevenueCatCustomer; now: Date; log: PackLog },
+): Promise<boolean> {
+  const { userId, recordId, now, log } = input;
+  const reading = readScanPacks(input.customer);
+  if (reading.kind === "unknown") {
+    log.error({ event: "scan_pack.unreadable" }, "RevenueCat's one-time purchases could not be read; no scans given or taken back");
+    return false;
+  }
+  await repo.lockPacks(tx, userId);
+  const held = await repo.heldPacks(tx, userId);
+  const decision = decidePacks({ held, reading, recordId });
+  let changed = false;
+  for (const pack of decision.give) {
+    const id = await repo.givePack(tx, { userId, recordId, pack, answeredAt: reading.answeredAt });
+    if (id === null) {
+      // One purchase is one person's: it is already another of ours. Kd must look.
+      log.error({ event: "scan_pack.held_by_another" }, "a pack's purchase is already another person's");
+      continue;
+    }
+    await repo.notePack(tx, { packId: id, event: "bought", scans: pack.scans, sandbox: pack.sandbox });
+    log.info({ event: "scan_pack.bought" }, "extra scans given");
+    changed = true;
+  }
+  if (decision.refund.length > 0 || decision.restore.length > 0) {
+    for (const pack of decision.restore) {
+      if (await repo.restorePack(tx, { id: pack.id, userId })) {
+        await repo.notePack(tx, { packId: pack.id, event: "restored", scans: pack.takenBack, sandbox: null });
+        log.error({ event: "scan_pack.restored" }, "a refunded pack is in RevenueCat's record again; its scans are given back");
+        changed = true;
+      }
+    }
+    // What each pack has unused, read after the restores. A refund leaves its pack exactly the scans it had spent, so
+    // it moves no other pack's: one reading serves every refund in this answer.
+    const unused = unusedByPack(await repo.heldPacks(tx, userId), await repo.usedCount(tx, userId));
+    for (const pack of decision.refund) {
+      const takeBack = unused.get(pack.id) ?? 0;
+      if (await repo.refundPack(tx, { id: pack.id, userId, takeBack, answeredAt: reading.answeredAt, now })) {
+        await repo.notePack(tx, { packId: pack.id, event: "refunded", scans: takeBack, sandbox: null });
+        log.info({ event: "scan_pack.refunded" }, "a refunded pack's unused scans taken back");
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
+
+/** Spends one extra scan for a scan the day's own did not cover: the use's id, or null when there is none to spend or
+ *  `mostADay` scans were made today. */
+export async function takeExtraScan(sql: Sql, input: { userId: string; now: Date; scannedBefore: number | null }): Promise<string | null> {
+  return await repo.spendScan(sql, input);
+}
+
+/** How many extra scans the person can still use today: none where Kd set their scans himself. */
+export async function extraUsableToday(sql: Sql, userId: string, now: Date): Promise<number> {
+  const [packs, used, today, setByKd] = await Promise.all([
+    repo.heldPacks(sql, userId),
+    repo.usedCount(sql, userId),
+    repo.scannedToday(sql, userId, now),
+    repo.scansSetByKd(sql, userId),
+  ]);
+  return setByKd ? 0 : usableToday(scansLeft(packs, used), today);
+}
+
+/** What `GET /v1/nutrition/scan-packs` answers: the person's own, from their own session. Offered to a member of a
+ *  business on India's price list who has fewer than `mostADay` scans a day of their own (Kd, 2026-12-15: a person
+ *  on KWAZO Pro has 15 a day already, and a person with neither is offered KWAZO Pro), and never where Kd set their
+ *  scans himself: then none are usable either. */
+export async function scanPackView(deps: { sql: Sql; redis: RedisLike }, userId: string, now: Date): Promise<ScanPacksView> {
+  const [packs, used, today, indian, setByKd, { entitlements }] = await Promise.all([
+    repo.heldPacks(deps.sql, userId),
+    repo.usedCount(deps.sql, userId),
+    repo.scannedToday(deps.sql, userId, now),
+    repo.memberOfIndianBusiness(deps.sql, userId),
+    repo.scansSetByKd(deps.sql, userId),
+    getEntitlements(deps, userId),
+  ]);
+  const own = entitlements.meal_scan;
+  const ownAtMost = own.window === "day" && own.limit >= SCAN_PACK.mostADay;
+  const left = scansLeft(packs, used);
+  return {
+    offered: indian && !ownAtMost && !setByKd,
+    left,
+    usableToday: setByKd ? 0 : usableToday(left, today),
+    mostADay: SCAN_PACK.mostADay,
+  };
+}
