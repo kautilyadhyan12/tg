@@ -157,6 +157,9 @@ describe("WORST THING: only the server's count says the scans were added, and on
     const { fake } = serverFor({ offered: true, left: 0, usableToday: 0 });
     await openCamera(fake, storeFor({ test: true }));
     await fireEvent.press(await screen.findByRole("button", { name: BUTTON }));
+    // The box names the store this copy sells through, never Google Play for the Test Store (21e-ii's round one, L6).
+    expect(await screen.findByText("Paid through the Test Store.")).toBeTruthy();
+    expect(screen.queryByText("Paid through Google Play.")).toBeNull();
     await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹49" }));
     expect(await screen.findByText("This was RevenueCat's Test Store, which sells for nothing. No scans are added for it.")).toBeTruthy();
     expect(screen.queryByText("Scans added")).toBeNull();

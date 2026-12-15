@@ -16,7 +16,6 @@ export const PACK_WORDS = {
   paidOnce: "paid once",
   noExpiry: "They don’t expire",
   notNow: "Not now",
-  through: "Paid through Google Play.",
   loading: "Loading the price…",
   none: "Extra scans can’t be bought on this phone.",
   offline: "You’re offline. Connect and try again.",
@@ -43,6 +42,8 @@ export const afterOwnWords = (ownADay: number | null): string => (ownADay === nu
 export const mostADayWords = (most: number): string => `Up to ${String(most)} scans a day in total`;
 export const buyWords = (price: string): string => `Buy for ${price}`;
 export const addedWords = (left: number): string => `You now have ${extraScans(left)}.`;
+/** "Paid through Google Play.": the store this copy sells through, by its own name (a laptop's copy, the Test Store). */
+export const throughWords = (storeName: string): string => `Paid through ${storeName}.`;
 
 /** "₹49.00" as "₹49": a price of whole rupees is said without its paise, as the camera's button says it. */
 export function wholePrice(priceText: string): string {

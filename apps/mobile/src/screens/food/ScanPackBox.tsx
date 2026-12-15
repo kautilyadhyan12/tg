@@ -10,7 +10,7 @@ import { Txt } from "../../look/Txt";
 import { usePurchaseStore, type PackPriceAnswer } from "../../purchases/port";
 import { useSession } from "../../session/SessionProvider";
 import type { Session } from "../../session/session";
-import { PACK_WORDS, addedWords, afterOwnWords, buyWords, mostADayWords, wholePrice } from "./scanPack";
+import { PACK_WORDS, addedWords, afterOwnWords, buyWords, mostADayWords, throughWords, wholePrice } from "./scanPack";
 
 // The box that sells 100 extra photo scans (ROADMAP Stage 5 21i-ii; Kd's drawing of 2026-12-15, rulings/2026-12-15-21i-ii.md),
 // opened from the camera's "Get 100 more photo scans" or its shutter once the day's scans are used. Google Play takes the
@@ -171,7 +171,7 @@ export function ScanPackBox({ open, ownADay, mostADay, before, onClose, onChange
               )}
               <Button label={PACK_WORDS.notNow} kind="link" onPress={onClose} style={styles.middle} />
               <Txt kind="body" style={styles.centre}>
-                {PACK_WORDS.through}
+                {throughWords(store?.name ?? "Google Play")}
               </Txt>
             </>
           ) : price.kind === "loading" ? (
