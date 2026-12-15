@@ -243,11 +243,16 @@ describe("what the walk keeps and talks to", () => {
     expect(walkJob).toContain('echo "54dbb0716425626604973cbb374c585ca30272375d9ce15177a1152765ddd9d7  $zip" | shasum -a 256 -c -');
   });
 
-  // 41b-iii: the app is built with Xcode 27 (iOS 27's tools, which alone fill the opened Duo), and every pretend iPhone
-  // walks it on the same Mac's iOS.
-  it("walks every pretend iPhone on GitHub's Mac with Xcode 27, where the app is built", () => {
-    expect(new Set(iphones.map((iphone) => iphone.runner))).toEqual(new Set(["xcode-27"]));
+  // 41b-iii: the app is built with Xcode 27 (iOS 27's tools, which alone fill the opened Duo). The three ordinary iPhones
+  // walk it on iOS 26, where the walk is green, until 41j puts the walk right on iOS 27 (round one's H1); the Duo on iOS 27.
+  it("builds on GitHub's Mac with Xcode 27, and walks the ordinary iPhones on iOS 26 and the Duo on iOS 27", () => {
     expect(code(workflow)).toContain("  iphone:\n    name: the iPhone app builds and opens\n    runs-on: xcode-27\n");
+    expect(Object.fromEntries(iphones.map((iphone) => [iphone.key, iphone.runner]))).toEqual({
+      small: "macos-26",
+      large: "macos-26",
+      "largest-text": "macos-26",
+      duo: "xcode-27",
+    });
   });
 
   it("walks a small iPhone, a large one, the largest text and the iPhone Duo, each on its own Mac", () => {
@@ -257,9 +262,10 @@ describe("what the walk keeps and talks to", () => {
     expect(walkJob).toContain("include: ${{ fromJSON(needs.iphone.outputs.iphones) }}");
     // Three Macs at a time: the account has five, and every other folder's iPhone check needs one.
     expect(walkJob).toContain("      fail-fast: false\n      max-parallel: 3\n");
-    // None is owed since 41b-iii filled the opened Duo; one marked owed would be walked and pictured, named as owed, its
-    // red not the run's.
-    expect(iphones.filter((iphone) => iphone.owed !== "").map((iphone) => iphone.key)).toEqual([]);
+    // Only the Duo is owed (41b-iii's round one, H1): the app fills it, but its walk on iOS 27 is 41j's to make green.
+    // Walked and pictured, named as owed, its red not the run's.
+    expect(iphones.filter((iphone) => iphone.owed !== "").map((iphone) => iphone.key)).toEqual(["duo"]);
+    expect(iphones.find((iphone) => iphone.key === "duo")?.owed.startsWith("41j: ")).toBe(true);
     expect(workflow).toContain("continue-on-error: ${{ matrix.owed != '' }}");
     expect(workflow).toContain("${{ matrix.owed != '' && ' (owed)' || '' }}");
     expect(code(workflow)).toContain(

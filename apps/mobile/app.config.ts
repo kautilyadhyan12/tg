@@ -377,7 +377,10 @@ function appConfig(build: Build): ExpoConfig {
       // Apple's new way of starting an app (41b-iii): an app built with Xcode 27, which Apple asks of every upload from
       // April 2027 and which fills the opened iPhone Duo, is stopped at launch on iOS 27 unless it starts this way. Expo
       // SDK 57's own switch (SDK 58 starts this way by itself). Handed no Android setting, it changes nothing on Android.
-      ["expo-build-properties", { ios: { enableSceneSupport: true } }],
+      // On iPhone it also writes its own defaults (test/iphoneSceneStart.test.ts holds all four), among them Expo's
+      // ready-made iPhone modules, named here as every Xcode 27 build was made: a patch to one of those modules' iPhone
+      // code would be dropped, so the test is red while any patch touches iPhone code (patches/ today: Android alone).
+      ["expo-build-properties", { ios: { enableSceneSupport: true, usePrecompiledModules: true } }],
       // Google's sign-in package on iPhone (41a): three of its parts set up as the package's own plugin does (its file).
       "./plugins/googleSignInPods.js",
       // The pose library's hidden copy of Google's download helper, taken out so sign-in's own is the one (its file).

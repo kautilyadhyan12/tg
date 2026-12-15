@@ -83,7 +83,8 @@ jobs:
   iphone:
     name: the iPhone app builds and opens
     # GitHub's Mac with Xcode 27 (41b-iii): Apple asks iOS 27's tools of every upload from April 2027, and only an app built
-    # with them fills the opened iPhone Duo. The walk's iPhones are on it too (apps/mobile/walk/iphones.json).
+    # with them fills the opened iPhone Duo. The walk's three ordinary iPhones walk it on the older Mac's iOS 26 until 41j
+    # puts the walk right on iOS 27; the Duo walks on iOS 27, owed (apps/mobile/walk/iphones.json).
     runs-on: xcode-27
     timeout-minutes: 60
     env:
@@ -419,7 +420,8 @@ jobs:
             --predicate "processID == $pid" > "$OUT/opening.log" 2>&1 || true
           # iOS 27's pretend iPhone writes Apple's own lines without their words ("<compose failure [shared UUID]>", 41b-iii):
           # there the key store's use is seen by its own name, and -34018 by what it came from, an app not signed to run
-          # here (41a's third run). The walk keeps a sign-in through every reopening of the app on it.
+          # here (41a's third run). Neither proves a sign-in is kept: the walk does, finding the walker signed in at every
+          # reopening of the app (on iOS 27: walk 49513548482, and the link part on line 49536910919).
           if grep -q "SecItem" "$OUT/opening.log"; then
             if grep -q -- "-34018" "$OUT/opening.log"; then echo "The app cannot use the key store in this build (-34018)."; exit 1; fi
             echo "No key store error at opening: $(grep -c "SecItem" "$OUT/opening.log") key store calls, $(wc -l < "$OUT/opening.log") lines."
@@ -430,10 +432,11 @@ jobs:
             echo "The opening's log shows no use of the key store: nothing to judge."; exit 1
           fi
 
-      # 41b-iii: since the app starts through Expo's scene, a link reaches it there. The app's own link, opened with the app
+      # 41b-iii: since the app starts through Expo's scene, a link comes to it there. The app's own link, opened with the app
       # open: the app must take it and stay open. Opened with the app closed, iOS asks "Open in ...?" first, which only a
-      # press answers: that half is the walk's (apps/mobile/walk/flows/screens/64-link.yaml).
-      - name: a link reaches the app while it is open
+      # press answers: that half is the walk's (apps/mobile/walk/flows/screens/64-link.yaml). The app reads no link's words
+      # yet: that a link's words arrive in the app's code is 41k's, with Google's sign-in answer.
+      - name: the app takes its own link while open and stays open
         if: env.CHECKS == 'true'
         run: |
           scheme=$(jq -r '.CFBundleURLTypes[]?.CFBundleURLSchemes[]?' "$OUT/Info.json" | grep -m1 '^aihomegym-' || true)
@@ -476,9 +479,9 @@ jobs:
           retention-days: 1
 
   # The walk (41b-i): on four pretend iPhones at once (apps/mobile/walk/iphones.json), a made-up walker signs in on the
-  # walk's own server, made on that Mac and gone with it, and every screen is pictured (apps/mobile/walk), each pretend
-  # iPhone on GitHub's Mac with Xcode 27, as the app is built (41b-iii). Asked for as a line, the same Mac is made ready
-  # and the laptop drives it instead.
+  # walk's own server, made on that Mac and gone with it, and every screen is pictured (apps/mobile/walk). The app built
+  # with Xcode 27 walks on iOS 26 on three of them and on iOS 27 on the Duo (41b-iii). Asked for as a line, the same Mac is
+  # made ready and the laptop drives it instead.
   walk:
     name: the ${{ inputs.what == 'line' && 'line to' || 'walk on' }} ${{ matrix.shape }}${{ matrix.owed != '' && ' (owed)' || '' }}
     needs: iphone

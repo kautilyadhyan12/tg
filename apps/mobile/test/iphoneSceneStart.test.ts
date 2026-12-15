@@ -17,7 +17,7 @@ import { SCENE_MANIFEST } from "../scripts/iphoneStoreCheck.mjs";
 const mobile = join(__dirname, "..");
 const require = createRequire(import.meta.url);
 const SDK57_START = readFileSync(join(__dirname, "fixtures", "expo-sdk57", "AppDelegate.swift"), "utf8");
-const SWITCH = ["expo-build-properties", { ios: { enableSceneSupport: true } }];
+const SWITCH = ["expo-build-properties", { ios: { enableSceneSupport: true, usePrecompiledModules: true } }];
 
 const store = iphoneStoreConfig({});
 const builds: [string, ExpoConfig][] = [
@@ -55,7 +55,7 @@ async function prebuilt(config: ExpoConfig, startUp = SDK57_START): Promise<{ st
 }
 
 describe.each(builds)("the worst thing first: %s on an iPhone opens and stays open, built with Xcode 27", (_build, config) => {
-  it("hands Expo's switch the iPhone's new start-up, once, and nothing else", () => {
+  it("hands Expo's switch the iPhone's new start-up and its ready-made modules, once, and nothing else", () => {
     expect((config.plugins ?? []).filter((plugin) => Array.isArray(plugin) && plugin[0] === SWITCH[0])).toEqual([SWITCH]);
   });
 
@@ -77,6 +77,36 @@ describe.each(builds)("the worst thing first: %s on an iPhone opens and stays op
   it("is the same however often the iPhone project is made again", async () => {
     const once = await prebuilt(config);
     expect((await prebuilt(config, once.startUp)).startUp).toBe(once.startUp);
+  });
+});
+
+// Round one's L1: Expo's switch also writes its iPhone defaults into Podfile.properties.json. Each is held here, and the
+// ready-made modules (built by Expo, not from node_modules) against every patch the repository makes.
+describe("the iPhone build settings Expo's switch writes", () => {
+  it("are its four defaults, ready-made modules named on purpose, in every build", async () => {
+    for (const [, config] of builds) {
+      const moded: ExportedConfig = withPlugins({ ...config, _internal: { projectRoot: mobile } }, pluginsOf(config));
+      const podfileProperties = moded.mods?.ios?.podfileProperties;
+      if (podfileProperties === undefined) throw new Error("No plugin writes the iPhone's build settings.");
+      const written = await podfileProperties({ ...moded, modResults: {}, modRequest: request("podfileProperties"), modRawConfig: moded });
+      expect(written.modResults).toMatchObject({
+        EXPO_USE_PRECOMPILED_MODULES: "true",
+        EX_DEV_CLIENT_NETWORK_INSPECTOR: "true",
+        "apple.privacyManifestAggregationEnabled": "true",
+        "ios.forceStaticLinking": "[]",
+      });
+    }
+  });
+
+  it("are red while a patch changes any package's iPhone code, which the ready-made modules would drop", () => {
+    const root = JSON.parse(readFileSync(join(mobile, "..", "..", "package.json"), "utf8")) as { pnpm?: { patchedDependencies?: Record<string, string> } };
+    const patches = Object.values(root.pnpm?.patchedDependencies ?? {});
+    expect(patches.length).toBeGreaterThan(0);
+    for (const patch of patches) {
+      const files = [...readFileSync(join(mobile, "..", "..", patch), "utf8").matchAll(/^diff --git a\/(\S+)/gm)].map((m) => m[1] ?? "");
+      expect(files.length, patch).toBeGreaterThan(0);
+      expect(files.filter((file) => /(^|\/)ios\/|\.(swift|m|mm|h|podspec)$/.test(file)), patch).toEqual([]);
+    }
   });
 });
 

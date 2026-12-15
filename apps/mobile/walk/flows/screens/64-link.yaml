@@ -1,8 +1,9 @@
-# A link opens the app from closed (41b-iii): since the app starts through its scene, a link that starts it reaches it
-# there. iOS asks first, "Open in "Feature 2"?", for any app's link opened from outside (the iPhone check's picture, run
-# 49529674906), so it is pressed Open as a person would; the app must open on its tabs, the walker still signed in. The
-# link is the folder's copy's (aihomegym-feature2://): the iPhone check builds feature folder 2's copy (iphone-build.sh).
-# The walk's last part, after the camera's.
+# A link opens the app from closed (41b-iii): since the app starts through its scene, a link that starts it comes to it
+# there. The app reads no link's words yet (that they arrive in its code is 41k's, with Google's sign-in answer): this
+# part proves the app opens from its link and keeps the walker signed in. iOS asks first, "Open in "Feature 2"?", for
+# any app's link opened from outside (the iPhone check's picture, run 49529674906), so it is pressed Open as a person
+# would; the app must open on its tabs. The link is the folder's copy's (aihomegym-feature2://): the iPhone check builds
+# feature folder 2's copy (iphone-build.sh). The walk's last part, after the camera's.
 appId: ${APP_ID}
 ---
 - stopApp
