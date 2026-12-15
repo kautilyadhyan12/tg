@@ -345,10 +345,10 @@ export function cameraHere(reach: CameraReach, entry: { readonly id: string; rea
   return cameraFor(entry.id, measuredIn);
 }
 
-/** Whether KWAZO Pro would add the camera to this exercise: the phone has it, the camera counts the exercise, and only the
- *  free plan leaves it to the hand. The exercise's page says so, with See KWAZO Pro. */
-export function cameraWithPro(reach: CameraReach, entry: { readonly id: string; readonly starter: boolean }, measuredIn: string): boolean {
-  return reach.here && reach.starterOnly && !entry.starter && cameraFor(entry.id, measuredIn) !== null;
+/** What KWAZO Pro would add to this exercise: the camera's reading of it where the phone has the camera, the camera counts
+ *  the exercise, and only the free plan leaves it to the hand; else null. The exercise's page says so, with See KWAZO Pro. */
+export function cameraWithPro(reach: CameraReach, entry: { readonly id: string; readonly starter: boolean }, measuredIn: string): CameraExercise | null {
+  return reach.here && reach.starterOnly && !entry.starter ? cameraFor(entry.id, measuredIn) : null;
 }
 
 /** A Library exercise's camera file, where the app carries one: its mistakes' names and words, which the form score's box

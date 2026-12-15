@@ -161,7 +161,7 @@ describe("THE WORST THING: a person who pays, or whose plan cannot be read, lose
 });
 
 describe("the free plan", () => {
-  it("Squat, a starter, is counted by the camera; Sumo Squat by hand, saying the camera counts it with KWAZO Pro", async () => {
+  it("Squat, a starter, is counted by the camera; Sumo Squat by hand, saying its Live form check comes with KWAZO Pro", async () => {
     await openWorkout(server("free").ask);
     await openExercise(/^Squat,|^Squat$/);
     expect(await screen.findByText("Live form check")).toBeTruthy();
@@ -170,7 +170,7 @@ describe("the free plan", () => {
     await openExercise(/^Sumo Squat/);
     expect(await screen.findByText("Manual tracking")).toBeTruthy();
     const line = await screen.findByTestId("camera-pro-line");
-    expect(within(line).getByText("The camera counts Sumo Squat with KWAZO Pro.")).toBeTruthy();
+    expect(within(line).getByText("Live form check comes with KWAZO Pro.")).toBeTruthy();
     await fireEvent.press(within(line).getByRole("button", { name: SEE_PRO }));
     expect(await screen.findByTestId("pro-page")).toBeTruthy();
   });

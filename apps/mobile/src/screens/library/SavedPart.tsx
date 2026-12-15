@@ -429,14 +429,14 @@ function Status({ line, onPhone, onName, onSeeAll, onRetry }: { line: KeepLine; 
     case "unnamed":
       return (
         <View style={styles.status}>
-          <Button label="Name this workout to save it" kind="link" icon="pen" onPress={onName} />
+          <Button label="Name this workout to save it" kind="link" icon="pen" style={styles.self} onPress={onName} />
         </View>
       );
     case "full":
       return (
         <View style={styles.status}>
           <Txt kind="small" style={styles.centre}>{fullToSave(line.most, line.kept)}</Txt>
-          <Button label="See saved workouts" kind="link" onPress={onSeeAll} />
+          <Button label="See saved workouts" kind="link" style={styles.self} onPress={onSeeAll} />
           {freeLimit(line.most, "savedMost") ? <SeeProButton /> : null}
         </View>
       );
@@ -457,7 +457,7 @@ function Status({ line, onPhone, onName, onSeeAll, onRetry }: { line: KeepLine; 
       return (
         <View style={styles.status}>
           <Txt kind="small" colour="badText" style={styles.centre}>{LOST_WORDS}</Txt>
-          <Button label="Try again" kind="link" onPress={onRetry} />
+          <Button label="Try again" kind="link" style={styles.self} onPress={onRetry} />
         </View>
       );
     case "none":

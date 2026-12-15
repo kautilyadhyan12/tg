@@ -44,7 +44,7 @@ describe("THE WORST THING: a person who pays, or whose plan is not known, loses 
     for (const e of cameraCounted) {
       expect(counted(e, reach), e.id).toBe(true);
       expect(countedBy(e, reach), e.id).not.toBe("hand");
-      expect(cameraWithPro(reach, e, e.set.measuredIn), e.id).toBe(false);
+      expect(cameraWithPro(reach, e, e.set.measuredIn), e.id).toBeNull();
     }
     expect(cameraCounted.map((e) => e.id).sort()).toEqual([...KDS_STARTERS, ...BY_HAND_ON_FREE].sort());
   });
@@ -54,20 +54,20 @@ describe("the free plan: the camera counts the starters alone", () => {
   it.each(KDS_STARTERS)("%s, a starter, is counted by the camera", (id) => {
     expect(counted(entry(id), FREE)).toBe(true);
     expect(countedBy(entry(id), FREE)).not.toBe("hand");
-    expect(cameraWithPro(FREE, entry(id), entry(id).set.measuredIn)).toBe(false);
+    expect(cameraWithPro(FREE, entry(id), entry(id).set.measuredIn)).toBeNull();
   });
 
   it.each(BY_HAND_ON_FREE)("%s is counted by hand, and its page says the camera counts it with KWAZO Pro", (id) => {
     expect(counted(entry(id), FREE)).toBe(false);
     expect(countedBy(entry(id), FREE)).toBe("hand");
-    expect(cameraWithPro(FREE, entry(id), entry(id).set.measuredIn)).toBe(true);
+    expect(cameraWithPro(FREE, entry(id), entry(id).set.measuredIn)?.libraryId).toBe(id);
   });
 
   it("an exercise the camera does not count says nothing of KWAZO Pro: KWAZO Pro would not count it either", () => {
     const byHand = LIBRARY.filter((e) => cameraFor(e.id, e.set.measuredIn) === null);
     expect(byHand.map((e) => e.id)).toContain("plank");
     for (const e of byHand) {
-      expect(cameraWithPro(FREE, e, e.set.measuredIn), e.id).toBe(false);
+      expect(cameraWithPro(FREE, e, e.set.measuredIn), e.id).toBeNull();
       expect(countedBy(e, PRO), e.id).toBe("hand");
     }
   });
@@ -76,7 +76,7 @@ describe("the free plan: the camera counts the starters alone", () => {
     for (const reach of [NO_CAMERA, { here: false, starterOnly: true }]) {
       for (const e of LIBRARY) {
         expect(counted(e, reach), e.id).toBe(false);
-        expect(cameraWithPro(reach, e, e.set.measuredIn), e.id).toBe(false);
+        expect(cameraWithPro(reach, e, e.set.measuredIn), e.id).toBeNull();
       }
     }
   });

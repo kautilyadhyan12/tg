@@ -11,7 +11,7 @@ import { WHOLE_PICTURE_FOOT, WholePictureTop } from "../../look/WholePictureTop"
 import { Sheet } from "../../look/Sheet";
 import { fonts, Txt } from "../../look/Txt";
 import { DEEP_UNDER, litMuscles, sideFor, type Sex, type Side } from "../../library/figure";
-import { cameraHere, cameraWithPro } from "../../camera/cameraExercises";
+import { cameraHere, cameraWithPro, coaches } from "../../camera/cameraExercises";
 import { countedBy } from "../../library/filters";
 import { addPress, type Plan } from "../../library/myWorkout";
 import { keptFrom, numbersOf, ownPlanOf, samePlan } from "../../library/ownSets";
@@ -19,6 +19,7 @@ import { oneExercise, planLine, startPlan } from "../../library/workoutSetup";
 import { exercisePicture } from "../../library/pictures";
 import { weightWords, type Units } from "../../library/records";
 import {
+  cameraWithProWords,
   COUNTED_WORDS,
   EFFORT_FLAMES,
   EFFORT_WORDS,
@@ -422,9 +423,11 @@ function Foot({
           {KEEPING_LAST}
         </Txt>
       ) : null}
-      {withPro ? (
+      {withPro !== null ? (
         <View style={styles.proLine} testID="camera-pro-line">
-          <Txt kind="small" style={styles.centre}>{`The camera counts ${entry.text.en.name} with KWAZO Pro.`}</Txt>
+          <Txt kind="small" style={styles.grow}>
+            {cameraWithProWords(coaches(withPro) ? "camera_coaches" : "camera_counts")}
+          </Txt>
           <SeeProButton />
         </View>
       ) : null}
@@ -675,7 +678,8 @@ const styles = StyleSheet.create({
   footRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: 10 },
   footAdd: { flexGrow: 1 },
   footLine: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
-  proLine: { alignItems: "center", gap: 6 },
+  // The line and its button side by side: one row less in the foot, which stays on screen (21e-iv-b's walk, a small phone).
+  proLine: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 4 },
   tagRow: { alignItems: "flex-end" },
   tag: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 30, paddingHorizontal: 12, borderRadius: sizes.round, borderWidth: 1, borderColor: colours.lineStrong, backgroundColor: colours.overPicture },
   titles: { gap: 4 },

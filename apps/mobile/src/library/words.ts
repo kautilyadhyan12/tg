@@ -124,6 +124,11 @@ export const COUNTED_WORDS: Readonly<Record<CountedBy, string>> = {
   camera_counts: "Automatic rep counts",
   hand: "Manual tracking",
 };
+/** What KWAZO Pro adds to an exercise the free plan counts by hand (21e-iv-b): the camera's own name for how it would count
+ *  it, the one the page's tag then shows. */
+export function cameraWithProWords(level: Exclude<CountedBy, "hand">): string {
+  return `${COUNTED_WORDS[level]} ${level === "camera_counts" ? "come" : "comes"} with KWAZO Pro.`;
+}
 export const countedWord = (counted: string): string => (has(COUNTED_WORDS, counted) ? COUNTED_WORDS[counted] : plainWord(counted));
 
 /** A mistake's words as what goes wrong (its first sentence) and how to put it right (the rest). A sentence ends

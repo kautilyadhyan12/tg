@@ -416,6 +416,15 @@ calendars and takes no press, and is the note on Food; a day whose first hours a
 zone) keeps what it has, with the note under it. Your runs' month lines give no total on a limited plan.
 Nothing is said to a payer, or while the plan is not known. A run just finished is a new record against every run.
 
+**As built (ROADMAP Stage 5 21e-iv-b, 2026-12-14; Kd, `rulings/2026-12-14-21e-iv-b.md`).** The free plan saves 2 workouts of 5
+exercises (Part 2 §13.5, "As built in 21e-iv-b"): the line under Start workout, Make a copy and See all say so with the dim See
+KWAZO Pro (`SeeProButton`), and a longer workout is still started. The camera counts each movement's starter exercise alone on the
+free plan (`starter` on the Library file, Part 2 §13.2): `useCameraReach` (the same `GET /v1/entitlements/me`) gives `cameraHere`
+the plan, so an exercise's page, the Library's Camera filter and the workout's question give one answer; on another exercise the
+page's tag says Manual tracking, and over Start and Add to workout one row says what KWAZO Pro adds in the tag's own words ("Live
+form check comes with KWAZO Pro.", or "Automatic rep counts come with KWAZO Pro.") beside See KWAZO Pro. While the plan is not known (no signal, an older server) the camera counts every exercise it counts, so nobody who pays
+is locked out by a lost signal. A Library copy published before the mark has no starter until the seed publishes it again.
+
 ## 8. Auth on mobile
 
 Refresh token in **SecureStore** (Keychain/Keystore), access token in
