@@ -93,6 +93,14 @@ export function pictureOrVideo(bytes) {
 const isObject = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 const finite = (v) => typeof v === "number" && Number.isFinite(v);
 const numbers = (list, n) => Array.isArray(list) && list.length === n && list.every(finite);
+/** How far a point may lie from the picture, in pictures, and in depth, and from the hips in metres: in every kept reading
+ *  of the 255 videos, the laptop's and Android's, a point lay within -0.62 to 2.69 across, -1.05 to 4.60 down, -4.0 to 2.6
+ *  deep, and 1.13 m (measured 2026-12-15). A picture's bytes, up to 255, never pass for a point. */
+const PICTURE_MOST = 10;
+const DEPTH_MOST = 20;
+const WORLD_MOST = 5;
+const seenPoint = ([x, y, z, visibility, presence]) =>
+  Math.abs(x) <= PICTURE_MOST && Math.abs(y) <= PICTURE_MOST && Math.abs(z) <= DEPTH_MOST && visibility >= 0 && visibility <= 1 && presence >= 0 && presence <= 1;
 const sameKeys = (o, keys) => Object.keys(o).length === keys.length && keys.every((k) => k in o);
 
 /** Why a line of a reading is not one: null when it is a header, a frame or the end as PoseVideos.swift writes them. */
@@ -112,10 +120,14 @@ function readingLineRefusal(line) {
   }
   if (o.kind === "end") return sameKeys(o, ["kind", "frames", "leftOut", "wallMs"]) && finite(o.frames) && finite(o.leftOut) && finite(o.wallMs) ? null : "its end is not a reading's";
   if (!sameKeys(o, ["i", "t", "decodeMs", "detectMs", "people"]) || ![o.i, o.t, o.decodeMs, o.detectMs].every(finite) || !Array.isArray(o.people)) return "a frame is not a reading's";
+  // The model is asked for one person (PoseVideos.swift numPoses).
+  if (o.people.length > 1) return "a frame holds more than one person";
   for (const person of o.people) {
     if (!isObject(person) || !sameKeys(person, ["points", "world"])) return "a person is not 33 points";
-    if (!Array.isArray(person.points) || person.points.length !== 33 || !person.points.every((p) => numbers(p, 5))) return "a person is not 33 points";
-    if (person.world !== null && (!Array.isArray(person.world) || person.world.length !== 33 || !person.world.every((p) => numbers(p, 3)))) return "a person's 3D points are not 33";
+    if (!Array.isArray(person.points) || person.points.length !== 33 || !person.points.every((p) => numbers(p, 5) && seenPoint(p))) return "a person is not 33 points";
+    if (person.world !== null && (!Array.isArray(person.world) || person.world.length !== 33 || !person.world.every((p) => numbers(p, 3) && p.every((v) => Math.abs(v) <= WORLD_MOST)))) {
+      return "a person's 3D points are not 33";
+    }
   }
   return null;
 }
@@ -237,6 +249,7 @@ async function readingOf(n, frames, { folder, pid }) {
     if (existsSync(done)) return { file: done };
     if (existsSync(failed)) {
       const said = JSON.parse(readFileSync(failed, "utf8"));
+      rmSync(failed, { force: true });
       return { why: `the iPhone could not read it: ${String(said.reason ?? "")}`.slice(0, 300) };
     }
     if (pid !== null) {

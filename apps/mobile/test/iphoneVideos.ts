@@ -8,8 +8,9 @@
 //   - told: on every video, under every movement and every exercise, what an iPhone user is told against what an Android
 //     user is told (phoneCounts.ts `differences`, the very judge Android's own reading passed against the laptop's): the
 //     count, every rep that says something, the mistakes marked, the coach's words. The plan held this to every video;
-//     Kd accepted the first clean reading with its 21 videos told apart on a borderline rep (2026-12-15), so a judging
-//     told apart is listed in the proof, never a fault.
+//     Kd accepted the first clean reading with its 112 judgings on 21 videos told apart, shown to him by name
+//     (2026-12-15): those, word for word, are the iPhone's known cases, as Android's against the laptop are written on
+//     their videos (`phoneOpen`); any other judging told apart fails the proof and goes back to him.
 // The work is shared between machines (`partOf`): the points, each movement and each exercise is a unit of its own.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -422,17 +423,29 @@ export function wholeProof(parts: readonly PartVerdict[], env: { run?: string | 
   };
 }
 
-/** Why the proof does not hold, each in a line; empty when it does. */
-export function proofFaults(proof: Proof): string[] {
+/** The judgings Kd accepted as told apart, word for word: the kept proof's. */
+export function acceptedDifferences(): string[] {
+  const kept: unknown = JSON.parse(readFileSync(KEPT_PROOF, "utf8"));
+  const told = isRecord(kept) ? kept["told"] : undefined;
+  const differs = isRecord(told) ? told["differs"] : undefined;
+  return Array.isArray(differs) ? differs.filter((d): d is string => typeof d === "string") : [];
+}
+
+/** Why the proof does not hold, each in a line; empty when it does. `accepted`: the judgings Kd accepted as told apart. */
+export function proofFaults(proof: Proof, accepted: readonly string[] = acceptedDifferences()): string[] {
   const faults: string[] = [];
   if (proof.library !== IPHONE_LIBRARY) faults.push(`It was read with ${proof.library}, not ${IPHONE_LIBRARY}: read the videos again.`);
   if (proof.notRead.length > 0) faults.push(`${String(proof.notRead.length)} videos were not read: ${proof.notRead.join("; ")}.`);
   if (proof.otherPictures.length > 0) faults.push(`${String(proof.otherPictures.length)} videos were read from other pictures than Android's: ${proof.otherPictures.join(", ")}.`);
   if (proof.told.noReading > 0) faults.push(`${String(proof.told.noReading)} judgings had no iPhone reading.`);
-  // Kd, 2026-12-15, shown the first clean reading (6,907 of 7,019 judgings the same, 21 videos with a borderline rep
-  // told apart, as many as Android's own from the laptop's; the eye's count Android 194, the iPhone 196 of 208): "yes
-  // accept". A judging told apart is listed in the proof, never a fault; the iPhone must count as the eye does at least
-  // as often as Android.
+  // Kd, 2026-12-15, shown the first clean reading's 21 videos told apart by name (on another exercise's video the iPhone
+  // the worse on 3 and the better on 4; on the person's own, against the eye, right on 5 where Android was wrong and
+  // wrong on 3 where Android was right; the eye's count Android 194, the iPhone 196 of 208): "accept". Only those
+  // judgings, word for word, may be told apart; and the iPhone must count as the eye does at least as often as Android.
+  const fresh = proof.told.differs.filter((d) => !accepted.includes(d));
+  if (fresh.length > 0) {
+    faults.push(`The iPhone tells a person something else than Android in ${String(fresh.length)} judgings Kd has not seen: ${fresh.join(" | ")}.`);
+  }
   if (proof.eye.videos === 0 || proof.eye.iphone < proof.eye.android) {
     faults.push(`The iPhone counts as the eye does on ${String(proof.eye.iphone)} of ${String(proof.eye.videos)} videos, fewer than Android's ${String(proof.eye.android)}.`);
   }

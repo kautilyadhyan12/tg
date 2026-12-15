@@ -603,11 +603,14 @@ private repository of their own with a read-only key and never leave GitHub's Ma
 Android's phone test read (`apps/mobile/scripts/iphonePictures.py`: the video's YUV pixels, the same everywhere, turned to
 colour by FFmpeg's x86 arithmetic, which the Mac's own decoder does not do; all 255 videos, 77,009 frames, checked pixel
 for pixel on the laptop), the app's own pose library reads them in the simulator, and every video is played under every
-movement and every exercise from both readings. Kd accepted the first clean reading (2026-12-15): on the same picture the
-two libraries give the same points; over a set they part on a borderline rep in 21 videos, as many as Android does from
-the laptop; counted as a person counts by eye, the iPhone 196 of 208, Android 194. The proof is kept
-(`apps/mobile/test/fixtures/iphone-videos/proof.json`) and names its pose library: a new one is read again before it
-stands. Google's closed test (12 testers, 14 days)
+movement and every exercise from both readings. Kd accepted the first clean reading (2026-12-15), shown its 21 videos
+told apart by name: on the same picture the two libraries give the same points, and over a set they part on 21 videos,
+as many as Android does from the laptop; on another exercise's video the iPhone counts or speaks where Android is quiet on
+3 and the other way round on 4; on the person's own exercise, against the eye, the iPhone is right on 5 where Android is
+wrong and wrong on 3 where Android is right; counted as a person counts by eye, the iPhone 196 of 208, Android 194. The
+proof is kept (`apps/mobile/test/fixtures/iphone-videos/proof.json`): a later reading may tell apart only its 112
+judgings, word for word, and must count as the eye does at least as often as Android; it names its pose library, and a new
+one is read again before it stands. Google's closed test (12 testers, 14 days)
 starts when the app is completely built. From 2026-10-12 a member feature is built for
 the phone only.
 

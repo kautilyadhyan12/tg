@@ -21,7 +21,8 @@
 # runs it with nothing more (apps/mobile/test/iphoneCheck.test.ts holds both). The token is named in two steps alone, which
 # find and fetch an app another run of this repository built from the same files; the actions that take it without being
 # handed it (checkout, setup-node) get it as before. One secret, and only since 41h: the key that reads Kd's proof videos
-# from their own private place, handed to one step of the videos job, which runs only when asked by hand
+# from their own private place, held by the proof-videos environment (master and 41 branches alone) and handed to one
+# step of the videos job, which runs only when asked by hand
 # (apps/mobile/test/iphoneVideos.test.ts holds it there, and the videos' pictures out of every download).
 name: iPhone
 
@@ -680,6 +681,8 @@ jobs:
     name: the iPhone reads the proof videos (${{ matrix.part }} of 3)
     needs: iphone
     if: github.event_name == 'workflow_dispatch' && inputs.what == 'videos'
+    # The private place's key is this environment's alone, which GitHub hands to a job naming it on master or a 41 branch.
+    environment: proof-videos
     runs-on: macos-26
     timeout-minutes: 90
     strategy:
@@ -793,7 +796,7 @@ jobs:
   # machines (apps/mobile/test/iphoneVideos.ts partOf: the points, each movement on every video, each exercise on its
   # movement's videos), then one verdict over them all. Judged even when a Mac fell short: what it did not read is named.
   judge:
-    name: the iPhone tells what Android tells (${{ matrix.part }} of 6)
+    name: the iPhone's judging against Android's (${{ matrix.part }} of 6)
     needs: videos
     if: ${{ !cancelled() && needs.videos.result != 'skipped' && github.event_name == 'workflow_dispatch' && inputs.what == 'videos' }}
     runs-on: ubuntu-latest

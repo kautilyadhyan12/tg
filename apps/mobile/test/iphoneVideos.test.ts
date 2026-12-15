@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,6 +20,7 @@ import {
   partOf,
   pointsRule,
   KEPT_PROOF,
+  acceptedDifferences,
   proofFaults,
   readIphone,
   unitName,
@@ -112,6 +114,71 @@ describe("the worst thing: nothing of Kd's videos leaves the Mac", () => {
     expect(readdirSync(handOver)).toEqual(["done"]);
   }, 20_000);
 
+  /** A part read with stand-ins, the app played by `answer`, which is given each hand-over's number and folder. */
+  async function readWith(answer: (n: number, handOver: string) => "answer" | "fail" | "die" | "wait", appPid: number | null, least = 3) {
+    const place = folder();
+    const videos = join(place, "videos");
+    mkdirSync(videos);
+    mkdirSync(join(place, "frames"));
+    const documents = folder();
+    const out = join(folder(), "iphone-videos");
+    const parts = 80;
+    const part = [...Array(parts).keys()].map((k) => k + 1).find((k) => macPartOf(androidReadings(), k, parts).length >= least) ?? 0;
+    const mine = macPartOf(androidReadings(), part, parts);
+    for (const v of mine) {
+      writeFileSync(join(videos, `${v.label}.mp4`), "a video");
+      writeFileSync(join(place, "frames", `${v.label}.json`), JSON.stringify({ picture: { width: 4, height: 8 }, frames: [[0, 0], [1, 33.3]] }));
+    }
+    const handOver = join(documents, HAND_OVER);
+    let n = 1;
+    const app = setInterval(() => {
+      const plan = join(handOver, `${String(n)}.plan.json`);
+      if (!existsSync(plan)) return;
+      const what = answer(n, handOver);
+      if (what === "wait") return;
+      if (what === "fail") writeFileSync(join(handOver, `${String(n)}.failed.json`), JSON.stringify({ kind: "failed", label: "x", reason: "The picture cannot be read." }));
+      if (what === "answer") {
+        const { label } = JSON.parse(readFileSync(plan, "utf8")) as { label: string };
+        const lines = [{ kind: "iphone-run", version: 1, label, library: IPHONE_LIBRARY, picture: { width: 4, height: 8 }, createMs: 1 }, { i: 0, t: 0, decodeMs: 1, detectMs: 30, people: [] }, { i: 1, t: 33.3, decodeMs: 1, detectMs: 30, people: [] }, { kind: "end", frames: 2, leftOut: 0, wallMs: 60 }];
+        writeFileSync(join(handOver, `${String(n)}.jsonl`), lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+      }
+      n += 1;
+    }, 20);
+    const all = await read({ part, parts, videos, documents, pid: appPid, out, python: process.execPath, decoder: join(__dirname, "fixtures", "iphone-videos", "decoder.mjs") });
+    clearInterval(app);
+    return { all, mine, part, out, handOver, notes: JSON.parse(readFileSync(join(out, `part-${String(part)}.json`), "utf8")) as { videos: { label: string; why?: string }[] } };
+  }
+
+  it("when the app closes part way, stops, keeps what was read and leaves no picture in the iPhone", async () => {
+    const stand = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+    const pid = stand.pid ?? null;
+    try {
+      const r = await readWith((n) => {
+        if (n === 1) return "answer";
+        stand.kill();
+        return "die";
+      }, pid);
+      expect(r.all).toBe(false);
+      expect(r.mine.length).toBeGreaterThanOrEqual(3);
+      expect(r.notes.videos.map((v) => v.why ?? "read")).toEqual(["read", "the app closed while reading it"]);
+      expect(readdirSync(r.out).sort()).toEqual([`${r.mine[0]?.label ?? ""}.jsonl`, `part-${String(r.part)}.json`].sort());
+      expect(keptRefusals(r.out)).toEqual([]);
+      // The second video's pictures and the third's, made while the second was read: gone.
+      expect(readdirSync(r.handOver)).toEqual(["done"]);
+    } finally {
+      stand.kill();
+    }
+  }, 20_000);
+
+  it("when the iPhone cannot read a video, says why, reads the rest and leaves no picture or note in the iPhone", async () => {
+    const r = await readWith((n) => (n === 1 ? "fail" : "answer"), null);
+    expect(r.all).toBe(false);
+    expect(r.notes.videos[0]?.why).toBe("the iPhone could not read it: The picture cannot be read.");
+    expect(r.notes.videos.slice(1).every((v) => v.why === undefined)).toBe(true);
+    expect(keptRefusals(r.out)).toEqual([]);
+    expect(readdirSync(r.handOver)).toEqual(["done"]);
+  }, 20_000);
+
   it("refuses to let any picture, video, folder or stray file leave, and any reading that holds more than points", () => {
     const dir = folder();
     const reading = (frame: object): string =>
@@ -137,6 +204,11 @@ describe("the worst thing: nothing of Kd's videos leaves the Mac", () => {
       ["h.jsonl", "not json at all", /a line is not JSON/],
       ["part-2.json", JSON.stringify({ part: 2, parts: 3, videos: [{ label: "squat_reference", picture: "iVBORw0KGgo=" }] }), /says "picture"/],
       ["part-3.json", JSON.stringify({ part: 3, parts: 3, videos: [{ label: "../../videos/x", frames: 1 }] }), /not named by its label/],
+      ["i.jsonl", reading({ i: 0, t: 0, decodeMs: 1, detectMs: 1, people: [person, person] }), /more than one person/],
+      // A picture's bytes written as points (the round one's case): a PNG's first five, 137 80 78 71 13, in every point.
+      ["j.jsonl", reading({ i: 0, t: 0, decodeMs: 1, detectMs: 1, people: [{ points: Array.from({ length: 33 }, () => [137, 80, 78, 71, 13]), world: null }] }), /a person is not 33 points/],
+      ["k.jsonl", reading({ i: 0, t: 0, decodeMs: 1, detectMs: 1, people: [{ ...person, points: Array.from({ length: 33 }, () => [0.5, 0.5, 0, 1.5, 1]) }] }), /a person is not 33 points/],
+      ["l.jsonl", reading({ i: 0, t: 0, decodeMs: 1, detectMs: 1, people: [{ ...person, world: Array.from({ length: 33 }, () => [0, 255, 0]) }] }), /3D points are not 33/],
     ];
     for (const [name, bytes] of cases) {
       rmSync(dir, { recursive: true, force: true });
@@ -170,10 +242,16 @@ describe("the worst thing: nothing of Kd's videos leaves the Mac", () => {
     );
     expect(videosJob).not.toMatch(/actions\/cache/);
     // The judging machines never hold a video: they download the readings and upload their verdicts alone.
-    for (const name of ["judge", "verdict"]) {
-      expect(job(name)).not.toMatch(/proof-videos|PROOF_VIDEOS_KEY|iphone-app/);
-      expect([...job(name).matchAll(/path: ([^\n]+)\n/g)].map((m) => m[1]).filter((p) => !(p ?? "").includes("runner.temp"))).toEqual([name === "judge" ? "iphone-verdict/" : "iphone-proof/"]);
-    }
+    for (const name of ["judge", "verdict"]) expect(job(name)).not.toMatch(/proof-videos|PROOF_VIDEOS_KEY|iphone-app/);
+    // What each job uploads, read from its upload steps alone.
+    const uploads = (text: string): string[] =>
+      text
+        .split("\n      - ")
+        .filter((step) => step.includes("actions/upload-artifact@v4"))
+        .map((step) => /\n {10}path: ([^\n]+)/.exec(step)?.[1] ?? "no path");
+    expect(uploads(videosJob)).toEqual(["iphone-videos/"]);
+    expect(uploads(job("judge"))).toEqual(["iphone-verdict/"]);
+    expect(uploads(job("verdict"))).toEqual(["iphone-proof/"]);
   });
 
   it("keeps the videos and their pictures outside the repository's folder, and deletes them at the end", () => {
@@ -193,6 +271,9 @@ describe("the worst thing: nothing of Kd's videos leaves the Mac", () => {
       "      - name: Kd's proof videos, from their own private place\n        uses: actions/checkout@v4\n        with:\n          repository: ${{ github.repository_owner }}/tg-proof-videos\n          ssh-key: ${{ secrets.PROOF_VIDEOS_KEY }}\n          persist-credentials: false\n",
     );
     expect(videosJob).toMatch(/^ {4}if: github\.event_name == 'workflow_dispatch' && inputs\.what == 'videos'$/m);
+    // The key is the proof-videos environment's, which GitHub gives only to a job naming it, on master or a 41 branch.
+    expect(videosJob).toMatch(/^ {4}environment: proof-videos$/m);
+    expect(code(workflow).match(/^ {4}environment:/gm)).toHaveLength(1);
     expect(code(workflow)).not.toMatch(/pull_request_target/);
   });
 });
@@ -395,15 +476,19 @@ describe("the whole proof", () => {
     expect(() => wholeProof([part(), part()])).toThrow(/judged \d+ units/);
   });
 
-  it("lists a judging told apart, as Kd accepted, and fails a phone that counts as the eye does less often than Android", () => {
+  it("lets only the judgings Kd accepted be told apart, word for word, and fails a phone that counts as the eye does less often than Android", () => {
     const told = { unit: "movement squat", label: "squat_reference", verdict: "differs" as const, why: ["Android counts 3, the iPhone 2"] };
+    const line = "movement squat, squat_reference: Android counts 3, the iPhone 2";
     const proof = wholeProof([part({ rows: [{ ...told, counts: { eye: 3, android: 3, iphone: 2 } }, { unit: "movement curl", label: "curl_ez_bar", verdict: "same", why: [], counts: { eye: 4, android: 3, iphone: 4 } }] })]);
-    expect(proof.told.differs).toEqual(["movement squat, squat_reference: Android counts 3, the iPhone 2"]);
+    expect(proof.told.differs).toEqual([line]);
     expect(proof.eye).toEqual({ videos: 2, android: 1, iphone: 1 });
-    expect(proofFaults(proof)).toEqual([]);
+    expect(proofFaults(proof, [line])).toEqual([]);
+    expect(proofFaults(proof, [])).toEqual([`The iPhone tells a person something else than Android in 1 judgings Kd has not seen: ${line}.`]);
+    // One word otherwise is another judging: it goes back to Kd.
+    expect(proofFaults(proof, [line.replace("the iPhone 2", "the iPhone 1")])).toHaveLength(1);
     const fewer = wholeProof([part({ rows: [{ ...told, counts: { eye: 3, android: 3, iphone: 2 } }] })]);
-    expect(proofFaults(fewer)).toEqual(["The iPhone counts as the eye does on 0 of 1 videos, fewer than Android's 1."]);
-    expect(proofFaults(wholeProof([part()])).join("\n")).toMatch(/on 0 of 0 videos/);
+    expect(proofFaults(fewer, [line])).toEqual(["The iPhone counts as the eye does on 0 of 1 videos, fewer than Android's 1."]);
+    expect(proofFaults(wholeProof([part()]), []).join("\n")).toMatch(/on 0 of 0 videos/);
   });
 
   it.each<[string, Partial<PartVerdict>, RegExp]>([
@@ -426,6 +511,9 @@ describe("the proof kept in the repository: the reading of 2026-12-15 Kd accepte
 
   it("holds: every video from Android's very pixels, the points within Android's own gap, the eye's count as often as Android", () => {
     expect(proofFaults(kept)).toEqual([]);
+    // Its 112 judgings told apart are the ones Kd was shown by name and accepted, and the only ones a later reading may tell apart.
+    expect(acceptedDifferences()).toEqual(kept.told.differs);
+    expect(kept.told.differs).toHaveLength(112);
     expect(kept).toMatchObject({ videos: 255, androidPictures: 255, otherPictures: [], notRead: [], told: { judged: 7019, same: 6907, noReading: 0 }, eye: { videos: 208, android: 194, iphone: 196 } });
     // On the same picture the iPhone's library gives Android's very points: what parts them later is the following.
     expect(kept.points.firstFrame).toBe(0);
@@ -458,7 +546,7 @@ describe.runIf(readings !== undefined)("one machine's share of the judging", () 
 });
 
 describe.runIf(verdicts !== undefined)("the iPhone's proof over Kd's videos", () => {
-  it("tells a person what Android tells, on every video", () => {
+  it("holds as Kd accepted it: Android's very pixels, the points within Android's own gap, the eye's count as often as Android, no judging told apart that he has not seen", () => {
     const parts = readdirSync(verdicts ?? "")
       .filter((f) => /^verdict-\d+\.json$/.test(f))
       .map((f) => JSON.parse(readFileSync(join(verdicts ?? "", f), "utf8")) as PartVerdict);
@@ -472,6 +560,8 @@ describe.runIf(verdicts !== undefined)("the iPhone's proof over Kd's videos", ()
         `Of ${String(proof.eye.videos)} videos played whole under their own movement, Android counts ${String(proof.eye.android)} as the eye does, the iPhone ${String(proof.eye.iphone)}. ` +
         `A picture took ${String(proof.msAPicture)} ms on the iPhone at the middle.`,
     );
+    const now = acceptedDifferences().filter((d) => !proof.told.differs.includes(d));
+    if (now.length > 0) console.log(`${String(now.length)} judgings Kd accepted as told apart are the same now: keep this proof in their place.`);
     expect(proofFaults(proof)).toEqual([]);
   });
 });
