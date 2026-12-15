@@ -956,7 +956,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 41b. **Every screen on an iPhone**, in two (Kd, 2026-12-09, `rulings/2026-12-09-41b-i.md`): the pictures decide what is put right.
       - 41b-i. [x] **The iPhone walk and Instagram's story on iPhone** — merged 2026-12-10 (PR #780).
       - 41b-ii. [x] **What the iPhone pictures show, put right** — merged 2026-12-10 (PR #785).
-      - 41b-iii. [ ] **The opened iPhone Duo filled** (Kd, 2026-12-10, `rulings/2026-12-10-41b-ii.md`): built with Xcode 27.1 and Apple's new start-up (`ios.enableSceneSupport`), which Apple requires from April 2027; sign-in, links and notifications checked again; the Duo's walk green. After 41h, before April 2027. Ordinary.
+      - 41b-iii. [x] **The opened iPhone Duo filled** — merged 2026-12-16 (PR #830).
     - 41c. [x] **The run's voice, motion and steps on iPhone** — merged 2026-12-11 (PR #789).
     - 41d. [x] **A run goes on with the screen locked on iPhone** — merged 2026-12-13 (PR #795).
     - 41e. [x] **The heart strap on iPhone** — merged 2026-12-13 (PR #816).
