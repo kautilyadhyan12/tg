@@ -315,6 +315,17 @@ use. `GET /v1/nutrition/scan-packs` answers `offered`, `left`, `usableToday`, `m
 account is removed for good, as a purchase's record; the uses are deleted with it; both are in Download
 my data.
 
+**As built (ROADMAP Stage 5 21i-ii, 2026-12-15; `apps/mobile/src/screens/food/scanPack.ts`, `ScanPackBox.tsx`): the
+phone.** The meal camera says the day's own scans and the extra ones ("2 of 3 photo scans left today · 100 extra scans.",
+"100 extra photo scans left."); extra scans are named only while usable or offered, so a person Kd set the scans of never
+sees them as usable. Once both are used and the server offers the pack, "Get 100 more photo scans · ₹49" under the line,
+and the shutter, open a box from the bottom: Google Play's own price, what the scans are (used after the day's own, no
+end date, 15 a day in total), Buy, Not now. RevenueCat is started for the person when the box opens, by their own id, as
+the KWAZO Pro page does. After Buy the server reads the purchase (`POST /v1/subscription/check`) and only a count of extra
+scans grown past the one before the purchase says "Scans added"; otherwise "Payment received" or "Payment pending" with
+Check again, said on the camera too until the count grows. A free person whose month's scans are used is shown See KWAZO
+Pro there; a member of a business never is (Kd, 2026-12-13).
+
 ## 5. Checkout & payment-method flows
 
 **5.1 Consumer web IN:** paywall (plan cards, annual pre-selected) → `POST

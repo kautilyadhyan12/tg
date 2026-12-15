@@ -14,6 +14,8 @@ import {
   labelDraftSchema,
   labelFoodsSchema,
   photoScansLeftSchema,
+  SCAN_PACK,
+  scanPacksViewSchema,
   type LabelDraft,
   type PhotoScansLeft,
   PHOTO_SCAN_CAUTION,
@@ -26,6 +28,7 @@ import {
   type MealType,
   type OwnFoodItem,
   type PhotoSheetPick,
+  type ScanPacksView,
 } from "@app/shared";
 import { Button } from "../../look/Button";
 import { Chip } from "../../look/Chip";
@@ -79,7 +82,12 @@ import { BarcodeOwnFood, BarcodeProduct, TypeBarcode } from "./BarcodeProduct";
 import { NO_READS, PACK_CODES, afterRead, codeFromCamera, troubleWords, type FoundProduct } from "./barcode";
 import { removeCachedPhoto } from "./fileStore";
 import { LabelCheck } from "./LabelCheck";
-import { canReadLabel, labelCostWords, scansLeftWords, typedFromDraft } from "./labelRead";
+import { typedFromDraft } from "./labelRead";
+import { PACK_WORDS, canScanPhoto, labelCostWords, scanFoot } from "./scanPack";
+import { ScanPackBox, readPacksAfterPaying, type PackWaiting } from "./ScanPackBox";
+import { usePurchaseStore } from "../../purchases/port";
+import { SeeProButton } from "../pro/SeePro";
+import { useProState } from "../pro/ProState";
 import { PackWords } from "./PackWords";
 import { Credits, SourceLine } from "./SourceLine";
 import { Kcal, MealCards } from "./MealNumbers";
@@ -178,6 +186,9 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
     shown.current = open;
   }, [open]);
   const [noticeWaits, setNoticeWaits] = useState(false);
+  // Extra scans paid for and not yet counted by the server: kept while the scanner is closed, so the camera still says
+  // so when it opens again, and only for the person who paid.
+  const [packWaiting, setPackWaiting] = useState<PackWaiting | null>(null);
 
   // Each opening starts clean, decided while drawing, before the camera takes its start: with a photo
   // meal kept, its review; else the camera on Meal, or on Barcode where that was asked for, holding no
@@ -333,6 +344,8 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
             }}
             onClose={onClose}
             onSearch={onSearch}
+            packWaiting={packWaiting !== null && packWaiting.userId === me ? packWaiting : null}
+            onPackWaiting={setPackWaiting}
           />
         ) : stage.kind === "reading" ? (
           <Reading uri={stage.uri} what={stage.what} onClose={onClose} />
@@ -411,6 +424,8 @@ function Camera({
   onPhoto,
   onClose,
   onSearch,
+  packWaiting,
+  onPackWaiting,
 }: {
   startMode: CameraMode;
   startCode: string | null;
@@ -422,13 +437,22 @@ function Camera({
   onPhoto: (uri: string) => void;
   onClose: () => void;
   onSearch: () => void;
+  /** Extra scans this person paid for that the server has not counted yet (21i-ii). */
+  packWaiting: PackWaiting | null;
+  onPackWaiting: (waiting: PackWaiting | null) => void;
 }) {
   const { session, state } = useSession();
   const me = state.kind === "in" ? state.user.id : null;
+  const store = usePurchaseStore();
+  const { now: proNow } = useProState();
   const [mode, setMode] = useState<CameraMode>(startMode);
   // The barcode a label photo is for: the pack just found not to be on our list.
   const [labelCode, setLabelCode] = useState<string | null>(startCode);
   const [scans, setScans] = useState<PhotoScansLeft | null>(null);
+  // The extra scans bought (21i-ii): null from a server before them, or while not read.
+  const [packs, setPacks] = useState<ScanPacksView | null>(null);
+  const [buying, setBuying] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [saved, setSaved] = useState<{ items: FoundProduct[] | null; failed: boolean } | null>(null);
   const [torch, setTorch] = useState(false);
   const [look, setLook] = useState<Look>({ kind: "idle" });
@@ -446,16 +470,38 @@ function Camera({
   const [taking, setTaking] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
 
-  // How many photo scans are left, each time the camera opens; never a reason to hold anything up.
+  // How many photo scans are left, the day's own and the extra ones bought, each time the camera opens; never a reason to
+  // hold anything up.
   useEffect(() => {
     let gone = false;
     void session.signedIn({ method: "GET", path: "/v1/nutrition/photo-scans" }, photoScansLeftSchema).then((answer) => {
       if (!gone && answer.kind === "ok") setScans(answer.data);
     });
+    void session.signedIn({ method: "GET", path: "/v1/nutrition/scan-packs" }, scanPacksViewSchema).then((answer) => {
+      if (!gone && answer.kind === "ok") setPacks(answer.data);
+    });
     return () => {
       gone = true;
     };
   }, [session]);
+
+  /** Paid, and not yet counted: the server reads the person's purchases at RevenueCat again, and only a count grown past
+   *  the one before the purchase says the scans are theirs. */
+  const checkPaid = useCallback(async (waiting: PackWaiting) => {
+    setChecking(true);
+    const view = await readPacksAfterPaying(session, waiting.userId);
+    setChecking(false);
+    if (view === null) return;
+    setPacks(view);
+    if (view.left > waiting.before) onPackWaiting(null);
+  }, [session, onPackWaiting]);
+  // A camera opened while a payment is on its way asks once by itself.
+  const askedOnOpen = useRef(false);
+  useEffect(() => {
+    if (packWaiting === null || askedOnOpen.current) return;
+    askedOnOpen.current = true;
+    void checkPaid(packWaiting);
+  }, [packWaiting, checkPaid]);
 
   const openSaved = async () => {
     setSaved({ items: null, failed: false });
@@ -507,9 +553,17 @@ function Camera({
     if (next === "meal") onMealMode();
   };
 
+  /** No photo scan left and the extra ones offered: the box opens in place of a photo the server would refuse. */
+  const offerFirst = (): boolean => {
+    if (mode === "barcode" || packWaiting !== null || scanFoot(scans, packs, proNow, store !== null, new Date()).offer !== "buy") return false;
+    setBuying(true);
+    return true;
+  };
+
   const take = async () => {
     const lens = camera.current;
     if (lens === null || !ready || taking) return;
+    if (offerFirst()) return;
     setTaking(true);
     setFailed(null);
     try {
@@ -523,6 +577,7 @@ function Camera({
     }
   };
   const gallery = async () => {
+    if (offerFirst()) return;
     setFailed(null);
     try {
       const picked = await launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1, exif: false });
@@ -537,7 +592,18 @@ function Camera({
   const scanning = mode === "barcode";
   const trouble = scanning && look.kind === "trouble" ? look : null;
   const words = failed ?? (scanning ? (typing ? null : (trouble?.words ?? null)) : (notice?.words ?? null));
-  const left = scanning ? "Barcode scans are free." : scansLeftWords(scans);
+  const foot = scanFoot(scans, packs, proNow, store !== null, new Date());
+  const paying = packWaiting === null ? null : packWaiting.kind === "pending" ? PACK_WORDS.pendingText : PACK_WORDS.receivedText;
+  const left = scanning ? "Barcode scans are free." : (paying ?? foot.line);
+  /** What the line offers under it: Check again while a payment is on its way, the extra scans, or KWAZO Pro. */
+  const offer =
+    packWaiting !== null ? (
+      <Button label={PACK_WORDS.checkAgain} kind="soft" compact busy={checking} onPress={() => void checkPaid(packWaiting)} style={styles.centreSelf} />
+    ) : foot.offer === "buy" ? (
+      <Button label={PACK_WORDS.button} icon="plus" kind="soft" compact onPress={() => { setBuying(true); }} style={styles.centreSelf} />
+    ) : foot.offer === "see_pro" ? (
+      <SeeProButton />
+    ) : null;
   const allowed = permission?.granted === true;
   return (
     <View style={styles.page}>
@@ -609,17 +675,20 @@ function Camera({
             {trouble?.lost != null ? <Button label="Try again" kind="link" onPress={() => { void lookUp(trouble.lost ?? ""); }} style={styles.centreSelf} /> : null}
             {trouble?.notListed === true ? (
               <>
-                {canReadLabel(scans) ? (
+                {canScanPhoto(scans, packs) ? (
                   <>
                     <Button label="Photo of the label" onPress={() => { toMode("label", trouble.code); }} style={styles.centreSelf} />
                     <Txt kind="tiny" style={styles.centre}>
-                      {labelCostWords(scans)}
+                      {labelCostWords(scans, packs)}
                     </Txt>
                   </>
                 ) : (
-                  <Txt kind="small" colour="gold" style={styles.centre}>
-                    {scansLeftWords(scans)}
-                  </Txt>
+                  <>
+                    <Txt kind="small" colour="gold" style={styles.centre}>
+                      {foot.line}
+                    </Txt>
+                    {offer}
+                  </>
                 )}
                 <Button label="Search food" kind="link" onPress={onSearch} style={styles.centreSelf} />
                 <Button label="Add your own numbers" kind="link" onPress={() => { setOwn(true); }} style={styles.centreSelf} />
@@ -633,10 +702,11 @@ function Camera({
           </Txt>
         ) : null}
         {left === null ? null : (
-          <Txt kind="tiny" colour="text" style={styles.centre}>
+          <Txt kind="body" colour="text" style={styles.centre}>
             {left}
           </Txt>
         )}
+        {scanning ? null : offer}
         <ModeSwitch choices={MODES} on={mode} onPick={(next) => { toMode(next); }} />
         {mode === "label" ? <Button label="Your saved labels" kind="link" onPress={() => { void openSaved(); }} style={styles.centreSelf} /> : null}
         {scanning ? null : (
@@ -663,6 +733,15 @@ function Camera({
         </View>
         )}
       </View>
+      <ScanPackBox
+        open={buying}
+        ownADay={scans !== null && scans.window === "day" ? scans.limit : null}
+        mostADay={packs?.mostADay ?? SCAN_PACK.mostADay}
+        before={packs?.left ?? 0}
+        onClose={() => { setBuying(false); }}
+        onChanged={setPacks}
+        onWaiting={onPackWaiting}
+      />
       {saved === null ? null : (
         <Sheet open title="Your saved labels" onClose={() => { setSaved(null); }}>
           {saved.items === null ? <ActivityIndicator color={colours.orange} /> : null}
