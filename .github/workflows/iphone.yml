@@ -720,14 +720,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # In its Intel form, run by Rosetta: the Mac's own build makes other pixels than Android's (requirements.txt).
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          architecture: x64
       - name: the laptop's own decoder
         run: |
           python -m venv "$RUNNER_TEMP/decoder"
           "$RUNNER_TEMP/decoder/bin/pip" install --quiet --require-hashes --only-binary=:all: -r apps/mobile/scripts/iphoneVideos.requirements.txt
-          "$RUNNER_TEMP/decoder/bin/python" -c "import cv2; print('OpenCV', cv2.__version__)"
+          "$RUNNER_TEMP/decoder/bin/python" -c "import cv2, platform; print('OpenCV', cv2.__version__, 'on', platform.machine())"
+          test "$("$RUNNER_TEMP/decoder/bin/python" -c "import platform; print(platform.machine())")" = x86_64
 
       - uses: actions/download-artifact@v4
         with:
@@ -792,7 +795,7 @@ jobs:
   judge:
     name: the iPhone tells what Android tells (${{ matrix.part }} of 6)
     needs: videos
-    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.what == 'videos' }}
+    if: ${{ !cancelled() && needs.videos.result != 'skipped' && github.event_name == 'workflow_dispatch' && inputs.what == 'videos' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -821,6 +824,9 @@ jobs:
           IPHONE_VIDEOS: ${{ runner.temp }}/readings
           IPHONE_VIDEOS_PART: ${{ matrix.part }}/6
           IPHONE_VIDEOS_OUT: ${{ github.workspace }}/iphone-verdict
+          # Every video's three readings at once (Android's, the iPhone's, the laptop's): a share ran out of Node's usual
+          # memory (run 49336900060); GitHub's machine has 16 GB.
+          NODE_OPTIONS: --max-old-space-size=12288
         run: pnpm exec vitest run test/iphoneVideos.test.ts
       - uses: actions/upload-artifact@v4
         with:
@@ -832,7 +838,7 @@ jobs:
   verdict:
     name: the iPhone's proof over Kd's videos
     needs: [videos, judge]
-    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.what == 'videos' }}
+    if: ${{ !cancelled() && needs.videos.result != 'skipped' && github.event_name == 'workflow_dispatch' && inputs.what == 'videos' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

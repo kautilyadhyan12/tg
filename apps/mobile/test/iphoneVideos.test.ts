@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { readKept } from "../../../packages/movement/scripts/bodyCheck";
+import { readHold } from "../../../packages/movement/scripts/holdCheck";
 import { readMovement } from "../../../packages/movement/scripts/movementCheck";
 import { MOVEMENT_VIDEOS } from "../../../packages/movement/scripts/movementVideos";
 import { MODELS, modelUrl } from "../../../packages/movement/scripts/phoneRun";
@@ -12,6 +13,7 @@ import {
   allUnits,
   inOurWords,
   judge,
+  judgeHold,
   judgePart,
   keptLabels,
   partOf,
@@ -203,13 +205,21 @@ describe("the videos and the judging shared between machines", () => {
   it("judges every unit once over the six machines, each with its share of the movements", () => {
     const units = allUnits();
     expect(units[0]).toEqual({ kind: "points" });
+    // The L-sit is a hold, timed by the camera; the support hold is a plain timer the camera judges nothing in.
+    expect(units.filter((u) => u.kind === "hold").map(unitName)).toEqual(["hold l-sit"]);
+    expect(units.map(unitName)).not.toContain("movement support-hold");
+    expect(units.map(unitName)).not.toContain("movement l-sit");
     const parts = [1, 2, 3, 4, 5, 6].map((k) => partOf(units, k, 6));
     expect(parts.flat().map(unitName).sort()).toEqual(units.map(unitName).sort());
-    for (const p of parts) expect(p.filter((u) => u.kind === "movement").length).toBeGreaterThanOrEqual(3);
+    for (const p of parts) expect(p.filter((u) => u.kind === "movement" || u.kind === "hold").length).toBeGreaterThanOrEqual(3);
   });
 
   it("asks the Macs for the iPhone's reading of Android's own run's pictures", () => {
     expect(ANDROID_RUN).toBe("pose_landmarker_full.cpu.t4");
+    // The pictures made by the laptop's decoder in its Intel form, which makes Android's very pixels (the Mac's own does not).
+    expect(videosJob).toContain('          python-version: "3.12"\n          architecture: x64\n');
+    expect(videosJob).toContain('test "$("$RUNNER_TEMP/decoder/bin/python" -c "import platform; print(platform.machine())")" = x86_64');
+    expect(text("apps", "mobile", "scripts", "iphoneVideos.requirements.txt")).toMatch(/^opencv-python-headless==5\.0\.0\.93 --hash=sha256:[0-9a-f]{64}$/m);
     const full = MODELS.find((m) => m.size === "full");
     expect(videosJob).toContain(`curl -sSfL -o "$model" "${full === undefined ? "" : modelUrl(full)}"`);
     expect(videosJob).toContain(`test "$(stat -f %z "$model")" = "${String(full?.bytes)}"`);
@@ -276,9 +286,27 @@ describe("judging what the iPhone tells a person against what Android tells", ()
   if (entry === undefined) throw new Error("No squat_reference proof video.");
   const squat = readMovement("squat");
 
-  it("is the same when the iPhone reads what Android read", () => {
+  it("is the same when the iPhone reads what Android read, and says what each counts against the eye's", () => {
     const row = judge("movement squat", squat, entry, readingsOf({ squat_reference: readIphone(iphoneText("squat_reference"), "squat_reference") }), null);
-    expect(row).toMatchObject({ verdict: "same", why: [] });
+    expect(row).toMatchObject({ verdict: "same", why: [], counts: { eye: 3, android: 3, iphone: 3 } });
+    // Under an exercise, or under another movement, a video is not its own movement's whole count.
+    const other = judge("movement curl", readMovement("curl"), entry, readingsOf({ squat_reference: readIphone(iphoneText("squat_reference"), "squat_reference") }), null);
+    expect(other.counts).toBeUndefined();
+  });
+
+  it("times a hold on both, the same within the room a person sees on the clock", () => {
+    const lsit = MOVEMENT_VIDEOS.find((e) => e.file === "movement-points/l_sit_bars_1");
+    if (lsit === undefined) throw new Error("No L-sit proof video.");
+    const hold = readHold("l-sit");
+    const same = judgeHold("hold l-sit", hold, lsit, readingsOf({ l_sit_bars_1: readIphone(iphoneText("l_sit_bars_1"), "l_sit_bars_1") }));
+    expect(same).toMatchObject({ verdict: "same", why: [] });
+    // The iPhone sees nobody after the first picture: its clock never runs.
+    const blind = iphoneText("l_sit_bars_1", (lines) => {
+      for (const l of lines.slice(2, -1)) l["people"] = [];
+    });
+    const row = judgeHold("hold l-sit", hold, lsit, readingsOf({ l_sit_bars_1: readIphone(blind, "l_sit_bars_1") }));
+    expect(row.verdict).toBe("differs");
+    expect(row.why[0]).toMatch(/^Android's clock shows \d+\.\d s, the iPhone's 0\.0 s$/);
   });
 
   it("says, in Android's and the iPhone's names, what a person is told differently", () => {
@@ -330,8 +358,18 @@ describe("the whole proof", () => {
   const part = (over: Partial<PartVerdict> = {}): PartVerdict => ({ part: 1, parts: 1, units, rows: [], points: [row(0.1, 0.2)], notes: keptLabels().map((label) => ({ label, pictures: "android", frames: 10, msAPicture: 36 })), ...over });
 
   it("holds when every video was read from Android's pictures and every judging is the same", () => {
-    const proof = wholeProof([part({ rows: [{ unit: "movement squat", label: "squat_reference", verdict: "same", why: [] }] })], { run: "1", commit: "abc" });
-    expect(proof).toMatchObject({ library: IPHONE_LIBRARY, videos: keptLabels().length, androidPictures: keptLabels().length, notRead: [], told: { judged: 1, same: 1, differs: [] } });
+    const proof = wholeProof(
+      [
+        part({
+          rows: [
+            { unit: "movement squat", label: "squat_reference", verdict: "same", why: [], counts: { eye: 3, android: 3, iphone: 3 } },
+            { unit: "movement curl", label: "curl_ez_bar", verdict: "same", why: [], counts: { eye: 4, android: 4, iphone: 4 } },
+          ],
+        }),
+      ],
+      { run: "1", commit: "abc" },
+    );
+    expect(proof).toMatchObject({ library: IPHONE_LIBRARY, videos: keptLabels().length, androidPictures: keptLabels().length, notRead: [], told: { judged: 2, same: 2, differs: [] }, eye: { videos: 2, android: 2, iphone: 2 } });
     expect(proofFaults(proof)).toEqual([]);
   });
 
@@ -387,6 +425,7 @@ describe.runIf(verdicts !== undefined)("the iPhone's proof over Kd's videos", ()
       `${String(proof.videos)} videos; ${String(proof.androidPictures)} read from Android's own pictures; ${String(proof.told.judged)} judgings, ` +
         `${String(proof.told.same)} the same. In the middle video 95 in 100 of the iPhone's big joints lie ${proof.points.iphone.toFixed(4)} of a ` +
         `trunk from Android's (Android's own from the laptop's ${proof.points.android.toFixed(4)}); on the first picture ${proof.points.firstFrame.toFixed(5)}. ` +
+        `Of ${String(proof.eye.videos)} videos played whole under their own movement, Android counts ${String(proof.eye.android)} as the eye does, the iPhone ${String(proof.eye.iphone)}. ` +
         `A picture took ${String(proof.msAPicture)} ms on the iPhone at the middle.`,
     );
     expect(proofFaults(proof)).toEqual([]);

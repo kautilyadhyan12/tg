@@ -13,10 +13,10 @@
 // The Mac writes "done" when it has no more.
 import Foundation
 #if KWAZO_POSE_TRIAL && targetEnvironment(simulator)
+import CoreVideo
 import ImageIO
 import MediaPipeTasksVision
 import QuartzCore
-import UIKit
 
 enum PoseVideos {
   static let argument = "-kwazoPoseVideos"
@@ -100,13 +100,50 @@ enum PoseVideos {
     return try PoseLandmarker(options: options)
   }
 
-  /** A picture as the laptop wrote it, decoded whole before the model is given it. */
-  static func picture(_ url: URL) throws -> UIImage {
+  /** A picture as the laptop wrote it, its very pixels copied into the kind of picture the selfie camera gives the model
+   *  (32-bit BGRA, as PoseCameraView.swift hands it over): never drawn through iOS's colour handling, which may change a
+   *  pixel. Android's phone test reads the same PNG to the same pixels (BitmapFactory, ARGB_8888). cv2.imwrite writes
+   *  8 bits a channel, blue-green-red turned to red-green-blue in the file, and no colour profile. */
+  static func picture(_ url: URL) throws -> CVPixelBuffer {
     guard
       let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-      let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+      let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary),
+      let data = image.dataProvider?.data,
+      let bytes = CFDataGetBytePtr(data)
     else { throw Failed(description: "The picture \(url.lastPathComponent) cannot be read.") }
-    return UIImage(cgImage: image, scale: 1, orientation: .up)
+    let perPixel = image.bitsPerPixel / 8
+    let alpha = image.alphaInfo
+    guard image.bitsPerComponent == 8, perPixel == 3 || perPixel == 4,
+          alpha == .none || alpha == .noneSkipLast || alpha == .last || alpha == .premultipliedLast,
+          image.bitmapInfo.intersection(.byteOrderMask).rawValue == 0 || image.bitmapInfo.contains(.byteOrder32Big)
+    else { throw Failed(description: "The picture \(url.lastPathComponent) is not 8-bit red, green and blue.") }
+    let width = image.width
+    let height = image.height
+    let row = image.bytesPerRow
+    var made: CVPixelBuffer?
+    let attributes = [kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any]()] as CFDictionary
+    guard CVPixelBufferCreate(kCFAllocatorDefault, width, height, kCVPixelFormatType_32BGRA, attributes, &made) == kCVReturnSuccess,
+          let buffer = made
+    else { throw Failed(description: "No picture could be made for \(url.lastPathComponent).") }
+    CVPixelBufferLockBaseAddress(buffer, [])
+    defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
+    guard let base = CVPixelBufferGetBaseAddress(buffer)?.assumingMemoryBound(to: UInt8.self) else {
+      throw Failed(description: "No picture could be made for \(url.lastPathComponent).")
+    }
+    let outRow = CVPixelBufferGetBytesPerRow(buffer)
+    for y in 0..<height {
+      let from = bytes + y * row
+      let to = base + y * outRow
+      for x in 0..<width {
+        let p = from + x * perPixel
+        let q = to + x * 4
+        q[0] = p[2]
+        q[1] = p[1]
+        q[2] = p[0]
+        q[3] = 255
+      }
+    }
+    return buffer
   }
 
   static func read(label: String, frames: [Frame], pictures: URL, model: URL, into part: URL) throws {
@@ -123,14 +160,14 @@ enum PoseVideos {
         let image = try picture(pictures.appendingPathComponent(String(format: "%05d.png", k)))
         let decodeMs = (CACurrentMediaTime() - decodeStarted) * 1000
         if k == 0 {
-          let width = Int(image.size.width)
-          let height = Int(image.size.height)
+          let width = CVPixelBufferGetWidth(image)
+          let height = CVPixelBufferGetHeight(image)
           let header = "{\"kind\":\"iphone-run\",\"version\":1,\"label\":\(quoted(label)),\"library\":\(quoted(PoseTrial.library))," +
             "\"picture\":{\"width\":\(width),\"height\":\(height)},\"createMs\":\(number(createMs))}\n"
           try out.write(contentsOf: Data(header.utf8))
         }
         let detectStarted = CACurrentMediaTime()
-        let found = try reader.detect(videoFrame: try MPImage(uiImage: image), timestampInMilliseconds: frame.ts)
+        let found = try reader.detect(videoFrame: try MPImage(pixelBuffer: image), timestampInMilliseconds: frame.ts)
         let detectMs = (CACurrentMediaTime() - detectStarted) * 1000
         var people: [String] = []
         for (n, person) in found.landmarks.enumerated() {

@@ -11,10 +11,11 @@
 // The work is shared between machines (`partOf`): the points, each movement and each exercise is a unit of its own.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { movementFrameSchema, type ExerciseCamera, type Movement, type MovementFrame } from "@app/shared/movement";
+import { movementFrameSchema, type ExerciseCamera, type HoldMovement, type Movement, type MovementFrame } from "@app/shared/movement";
 import { readKept } from "../../../packages/movement/scripts/bodyCheck";
 import type { Video } from "../../../packages/movement/scripts/bodyCheck";
 import { SCALE } from "../../../packages/movement/scripts/bodyPoints";
+import { HOLD_ROOM, readMovementFile, runHold } from "../../../packages/movement/scripts/holdCheck";
 import { readExercise, readMovement, runMovement } from "../../../packages/movement/scripts/movementCheck";
 import { MOVEMENT_VIDEOS, forMovement, framesOf, labelOf, type MovementVideo } from "../../../packages/movement/scripts/movementVideos";
 import { compareFrames } from "../../../packages/movement/scripts/phoneCheck";
@@ -160,13 +161,22 @@ export function keptLabels(): string[] {
 }
 
 // ── The units of work ───────────────────────────────────────────────────────────────
-export type Unit = { readonly kind: "points" } | { readonly kind: "movement"; readonly name: string } | { readonly kind: "exercise"; readonly id: string };
-export const unitName = (u: Unit): string => (u.kind === "points" ? "points" : u.kind === "movement" ? `movement ${u.name}` : `exercise ${u.id}`);
+export type Unit =
+  | { readonly kind: "points" }
+  | { readonly kind: "movement"; readonly name: string }
+  | { readonly kind: "hold"; readonly name: string }
+  | { readonly kind: "exercise"; readonly id: string };
+export const unitName = (u: Unit): string => (u.kind === "points" ? "points" : u.kind === "exercise" ? `exercise ${u.id}` : `${u.kind} ${u.name}`);
 
-/** The points, every movement and every exercise, in a fixed order. */
+/** The points, every movement the camera counts, every hold it times, and every exercise, in a fixed order. A movement
+ *  timed only (the support hold) is a plain timer the camera judges nothing in: it has nothing to tell apart. */
 export function allUnits(): Unit[] {
   const names = (dir: string): string[] => readdirSync(join(MOVEMENT, dir)).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -".json".length)).sort();
-  return [{ kind: "points" }, ...names("movements").map((name): Unit => ({ kind: "movement", name })), ...names("exercises").map((id): Unit => ({ kind: "exercise", id }))];
+  const movements = names("movements").flatMap((name): Unit[] => {
+    const counting = readMovementFile(name).counting;
+    return counting === "timed only" ? [] : [counting === "hold" ? { kind: "hold", name } : { kind: "movement", name }];
+  });
+  return [{ kind: "points" }, ...movements, ...names("exercises").map((id): Unit => ({ kind: "exercise", id }))];
 }
 
 /** One machine's units: every n-th, from its own place, so each holds a share of the movements, the heaviest units. */
@@ -182,6 +192,8 @@ export interface Row {
   readonly label: string;
   readonly verdict: Verdict;
   readonly why: readonly string[];
+  /** A video played whole under its own movement, its reps counted by eye: what each phone counts. */
+  readonly counts?: { readonly eye: number; readonly android: number; readonly iphone: number };
 }
 
 /** phoneCounts.ts names its two runs the laptop and the phone; here they are Android and the iPhone. */
@@ -213,22 +225,49 @@ function iphoneVideosOf(reading: IphoneReading): Map<string, Video> {
 
 const labelOfEntry = (entry: MovementVideo): string => entry.file.split("/").pop() ?? entry.file;
 
-/** One proof video under one movement (and an exercise's mistakes, when one is given): Android's run against the iPhone's. */
-export function judge(unit: string, movement: Movement, entry: MovementVideo, readings: Readings, exercise: ExerciseCamera | null): Row {
+/** A proof video's two readings as the engine is given them, or why the iPhone has none. */
+function videosOf(entry: MovementVideo, readings: Readings): { label: string; android: Video; iphone: Video } | { label: string; why: string } {
   const label = labelOfEntry(entry);
-  const shown = labelOf(entry, label);
   const reading = readings.iphone.get(label);
-  if (reading === undefined) return { unit, label: shown, verdict: "no reading", why: [readings.refused.get(label) ?? "the iPhone has no reading of it"] };
+  if (reading === undefined) return { label, why: readings.refused.get(label) ?? "the iPhone has no reading of it" };
   const cut = JSON.stringify(entry.cut ?? null);
   const android = videoOf(androidVideos, `${label} ${cut}`, () => framesOf(entry, keptFrames(androidFile(label))));
   const iphone = videoOf(iphoneVideosOf(reading), cut, () => framesOf(entry, reading.frames));
-  const why = differences(runMovement(movement, android, exercise), runMovement(movement, iphone, exercise), exercise).map(inOurWords);
-  return { unit, label: shown, verdict: why.length === 0 ? "same" : "differs", why };
+  return { label, android, iphone };
+}
+
+/** One proof video under one movement (and an exercise's mistakes, when one is given): Android's run against the iPhone's. */
+export function judge(unit: string, movement: Movement, entry: MovementVideo, readings: Readings, exercise: ExerciseCamera | null): Row {
+  const both = videosOf(entry, readings);
+  const shown = labelOf(entry, both.label);
+  if ("why" in both) return { unit, label: shown, verdict: "no reading", why: [both.why] };
+  const a = runMovement(movement, both.android, exercise);
+  const b = runMovement(movement, both.iphone, exercise);
+  const why = differences(a, b, exercise).map(inOurWords);
+  const eye = exercise === null && entry.movement === movement.name ? entry.reps : null;
+  return { unit, label: shown, verdict: why.length === 0 ? "same" : "differs", why, ...(eye === null ? {} : { counts: { eye, android: a.count, iphone: b.count } }) };
+}
+
+/** One proof video timed by a hold: the same when the two clocks lie within `HOLD_ROOM`, as a person would see it, the
+ *  very rule Android's reading passed against the laptop's (holdCheck.ts phoneHoldTable). */
+export function judgeHold(unit: string, hold: HoldMovement, entry: MovementVideo, readings: Readings): Row {
+  const both = videosOf(entry, readings);
+  const shown = labelOf(entry, both.label);
+  if ("why" in both) return { unit, label: shown, verdict: "no reading", why: [both.why] };
+  const a = runHold(hold, both.android).heldMs;
+  const b = runHold(hold, both.iphone).heldMs;
+  const same = Math.abs(a - b) <= HOLD_ROOM;
+  return { unit, label: shown, verdict: same ? "same" : "differs", why: same ? [] : [`Android's clock shows ${(a / 1000).toFixed(1)} s, the iPhone's ${(b / 1000).toFixed(1)} s`] };
 }
 
 /** Every proof video under a movement, or under an exercise's movement with its mistakes. */
 export function rowsOf(unit: Unit, readings: Readings): Row[] {
   if (unit.kind === "points") return [];
+  if (unit.kind === "hold") {
+    const hold = readMovementFile(unit.name);
+    if (hold.counting !== "hold") throw new Error(`${unit.name} is not a hold.`);
+    return MOVEMENT_VIDEOS.map((e) => judgeHold(unitName(unit), hold, forMovement(e, unit.name), readings));
+  }
   const exercise = unit.kind === "exercise" ? readExercise(unit.id) : null;
   const movement = readMovement(unit.kind === "movement" ? unit.name : (exercise?.movement ?? ""));
   // A movement is judged on every video (every other movement's must say nothing on it too); an exercise on its own
@@ -267,7 +306,8 @@ export function pointsRows(labels: readonly string[], readings: Readings): Point
       label,
       frames: android.length,
       iphoneAndroid: reading === undefined ? null : gapOf(android, reading.frames),
-      androidLaptop: gapOf(keptFrames(laptopFile(label)), android),
+      // The laptop's reading is read for this alone and let go: only Android's are kept, for every movement.
+      androidLaptop: gapOf(readKept(new Uint8Array(readFileSync(join(TEST, `${laptopFile(label)}.bodypoints`)))).frames, android),
       firstFrame: first === null || Number.isNaN(first) ? null : first,
       detectMs: reading?.detectMs ?? null,
     };
@@ -332,6 +372,8 @@ export interface Proof {
   readonly otherPictures: readonly string[];
   readonly notRead: readonly string[];
   readonly told: { readonly judged: number; readonly same: number; readonly differs: readonly string[]; readonly noReading: number };
+  /** The videos played whole under their own movement with reps counted by eye: how many each phone counts as the eye does. */
+  readonly eye: { readonly videos: number; readonly android: number; readonly iphone: number };
   readonly points: { readonly iphone: number; readonly android: number; readonly holds: boolean; readonly firstFrame: number };
   readonly msAPicture: number;
   readonly units: number;
@@ -363,6 +405,11 @@ export function wholeProof(parts: readonly PartVerdict[], env: { run?: string | 
       same: rows.filter((r) => r.verdict === "same").length,
       differs: rows.filter((r) => r.verdict === "differs").map((r) => `${r.unit}, ${r.label}: ${r.why.join("; ")}`),
       noReading: rows.filter((r) => r.verdict === "no reading").length,
+    },
+    eye: {
+      videos: rows.filter((r) => r.counts !== undefined).length,
+      android: rows.filter((r) => r.counts !== undefined && r.counts.android === r.counts.eye).length,
+      iphone: rows.filter((r) => r.counts !== undefined && r.counts.iphone === r.counts.eye).length,
     },
     points: { ...rule, firstFrame: middle(points.flatMap((r) => (r.firstFrame === null ? [] : [r.firstFrame]))) },
     msAPicture: middle(notes.flatMap((n) => (n.msAPicture === undefined ? [] : [n.msAPicture]))),
