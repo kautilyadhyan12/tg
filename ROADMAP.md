@@ -964,7 +964,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 41f-i. [x] **Runs and gym workouts from Apple Health** — merged 2026-12-14 (PR #818).
       - 41f-ii. [x] **Steps and weight from Apple Health** — merged 2026-12-14 (PR #822).
     - 41g. [x] **The camera on iPhone** — merged 2026-12-14 (PR #826).
-    - 41h. [ ] **The iPhone's reading matches Android's**: Kd's exercise videos, uploaded to a place of their own that the check reads (Kd, 2026-12-05), are read in the simulator, and the body points and counts must agree with Android's kept readings within a stated limit: the proof for every exercise, each being data. Ordinary.
+    - 41h. [x] **The iPhone's reading matches Android's** — merged 2026-12-15 (PR #828).
     - 41i. [x] **KWAZO on TestFlight, set up** — merged 2026-12-11 (PR #788).
     - 41j. [ ] **Notifications on iPhone**: Apple's key, and the server sends to iPhones as it does to Android. Risky.
     - 41k. [ ] **Sign in with Apple and with Google on iPhone**, the server's half with it; deleting an account tells Apple; then friends with iPhones are asked in to TestFlight, Apple reviewing the test once (41i's). Risky; a new package.
