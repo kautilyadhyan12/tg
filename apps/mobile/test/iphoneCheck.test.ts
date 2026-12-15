@@ -6,10 +6,11 @@ import { MODELS, modelUrl } from "../../../packages/movement/scripts/phoneRun";
 
 // The iPhone check (ROADMAP Stage 5 41a): GitHub's Mac builds the app for Apple's simulator at every phone change.
 // The worst it could do to a real person: the repository is public, so everything the check prints is public, and a
-// secret or a tester's address in it would be published. It uses no secret, its token can only read, and a pull
-// request from somebody else's copy of the repository runs it with nothing more. The token is named in two steps
-// alone: those that find and fetch an app another run of this repository built from the same files (checkout and
-// setup-node take it without being handed it, as before).
+// secret or a tester's address in it would be published. Its token can only read, and a pull request from somebody
+// else's copy of the repository runs it with nothing more. The token is named in two steps alone: those that find and
+// fetch an app another run of this repository built from the same files (checkout and setup-node take it without being
+// handed it, as before). One secret since 41h, the key to Kd's proof videos, held by iphoneVideos.test.ts to one step
+// of a job that runs only when asked by hand.
 
 const repo = join(__dirname, "..", "..", "..");
 const text = (...path: string[]): string => readFileSync(join(repo, ...path), "utf8").replace(/\r\n/g, "\n");
@@ -26,8 +27,9 @@ const code = (yaml: string): string =>
     .join("\n");
 
 describe("the iPhone check prints nothing private (the worst thing)", () => {
-  it("uses no secret, and is never started with the repository's own rights for somebody else's change", () => {
-    expect(code(workflow)).not.toMatch(/secrets\.|GITHUB_TOKEN/);
+  it("uses no secret but the proof videos' key, and is never started with the repository's own rights for somebody else's change", () => {
+    expect(code(workflow).match(/secrets\.[A-Za-z_]+/g)).toEqual(["secrets.PROOF_VIDEOS_KEY"]);
+    expect(code(workflow)).not.toMatch(/GITHUB_TOKEN/);
     // The run's own token, which can only read, and only where the lent app is found and fetched.
     expect(code(workflow).match(/^.*github\.token.*$/gm)?.map((line) => line.trim())).toEqual(["GH_TOKEN: ${{ github.token }}", "github-token: ${{ github.token }}"]);
     // Never started by another run or with the base repository's rights. (`.workflow_run` in the lent app's search is
@@ -185,6 +187,19 @@ describe("the app people install holds none of the trial", () => {
     const outside = swift.replace(/#if KWAZO_POSE_TRIAL && targetEnvironment\(simulator\)\n[\s\S]*?#endif\n/g, "");
     expect(outside).not.toMatch(/MediaPipe|PoseTrial\.|AVFoundation/);
     expect(outside).toContain("return true");
+  });
+
+  it("holds every other file of the trial under the same gate, the proof videos' reading included (41h)", () => {
+    const folder = join(repo, "apps", "mobile", "modules", "phone-test", "ios");
+    const others = readdirSync(folder).filter((f) => f.endsWith(".swift") && f !== "PoseTrial.swift");
+    expect(others).toEqual(["PoseVideos.swift"]);
+    for (const file of others) {
+      const source = text("apps", "mobile", "modules", "phone-test", "ios", file);
+      const gates = source.match(/^\s*#if .*$/gm) ?? [];
+      expect(gates).toEqual(["#if KWAZO_POSE_TRIAL && targetEnvironment(simulator)"]);
+      const outside = source.replace(/#if KWAZO_POSE_TRIAL && targetEnvironment\(simulator\)\n[\s\S]*?#endif\n/g, "");
+      expect(outside.split("\n").filter((line) => line.trim() !== "" && !line.startsWith("//"))).toEqual(["import Foundation"]);
+    }
   });
 
   it("is asked for by the iPhone check's build alone, on its packages step", () => {

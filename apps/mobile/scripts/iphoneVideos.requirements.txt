@@ -1,0 +1,6 @@
+# What iphonePictures.py needs on GitHub's Mac (Python 3.12, arm64), for the iPhone's reading of Kd's proof videos
+# (ROADMAP Stage 5 41h): PyAV, which decodes a video to its YUV pixels (the same on every computer), and numpy, which does
+# the last step with FFmpeg's x86 arithmetic (the step that differed on the Mac). Each taken only by its SHA-256 as PyPI
+# publishes it, every version older than 14 days. Installed with --require-hashes --only-binary=:all:.
+av==19.0.2 --hash=sha256:b0dff6dfcc6ff9944fbbff15bc4ee2d90a2c1695d493bdea96e86f48823e9feb
+numpy==2.5.2 --hash=sha256:4bbd96c833ecc8cc069ce518078fc8c60cb9cbfb0fea5b7a803ad65035596d03 --hash=sha256:6e8172ddfcf5cf74b811d372b570b83c60bd2de87a6fbfbebdadb4a9bd9c6cbb
