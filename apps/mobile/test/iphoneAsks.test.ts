@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { insideTheIphoneCheck, setting } from "./iphoneSetting";
 import { IPHONE_ASKS, IPHONE_ASKS_ABOUT, IPHONE_BACKGROUND, configFor, copyFor, storeConfig } from "../app.config";
+import { NEWEST_IOS_TOOLS, SCENE_MANIFEST } from "../scripts/iphoneStoreCheck.mjs";
 
 // What an iPhone shows under its question before KWAZO may use the camera, location, motion, Bluetooth and photos
 // (ROADMAP Stage 5 41a). Each plugin that writes a sentence keeps one already written only when handed none, so every
@@ -180,6 +181,16 @@ describe.runIf(built !== undefined)("the app the iPhone check built", () => {
   it("may ask the phone about Instagram's story screen, and no other app", () => {
     const plist = JSON.parse(readFileSync(built ?? "", "utf8")) as Record<string, unknown>;
     expect(plist["LSApplicationQueriesSchemes"]).toEqual(["instagram-stories"]);
+  });
+
+  // 41b-iii: built with Apple's iOS 27 tools, which alone fill the opened iPhone Duo and which Apple asks of every upload
+  // from April 2027, the app is stopped at launch on iOS 27 unless it starts through a scene (iphoneSceneStart.test.ts).
+  it("is built with Apple's iOS 27 tools or later, and starts through Expo's one scene", () => {
+    const plist = JSON.parse(readFileSync(built ?? "", "utf8")) as Record<string, unknown>;
+    const tools = /^iphonesimulator(\d+)(?:\.\d+)*$/.exec(String(plist["DTSDKName"]));
+    expect(tools, String(plist["DTSDKName"])).not.toBeNull();
+    expect(Number(tools?.[1])).toBeGreaterThanOrEqual(NEWEST_IOS_TOOLS);
+    expect(plist["UIApplicationSceneManifest"]).toEqual(SCENE_MANIFEST);
   });
 
   // The worst thing first (41d's plan): a runner locks their iPhone and the run stops measuring without a word. Without

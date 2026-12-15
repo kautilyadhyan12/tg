@@ -1,6 +1,11 @@
 export const STORE_ID: string;
 export const STORE_API: string;
 export const STORE_WEB: string;
+export const NEWEST_IOS_TOOLS: number;
+export const SCENE_MANIFEST: {
+  UIApplicationSupportsMultipleScenes: false;
+  UISceneConfigurations: { UIWindowSceneSessionRoleApplication: { UISceneConfigurationName: string; UISceneDelegateClassName: string }[] };
+};
 
 export interface IphoneFacts {
   app?: string;

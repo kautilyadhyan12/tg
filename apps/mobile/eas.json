@@ -12,6 +12,9 @@
       "pnpm": "9.15.4",
       "env": {
         "KWAZO_BUILD": "store-iphone"
+      },
+      "ios": {
+        "image": "macos-tahoe-26.6-xcode-27.2"
       }
     }
   },

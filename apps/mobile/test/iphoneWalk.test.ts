@@ -17,7 +17,7 @@ const askForCode = text("apps", "mobile", "walk", "flows", "sign-in-email.yaml")
 const typeCode = text("apps", "mobile", "walk", "flows", "sign-in-code.yaml");
 const tool = text("apps", "api", "tools", "iphone-walk.ts");
 const line = text("apps", "mobile", "walk", "line.sh");
-const iphones = JSON.parse(text("apps", "mobile", "walk", "iphones.json")) as { key: string; shape: string; devices: string; text: string; owed: string }[];
+const iphones = JSON.parse(text("apps", "mobile", "walk", "iphones.json")) as { key: string; shape: string; runner: string; devices: string; text: string; owed: string }[];
 const screens = ["20-dashboard", "21-share", "30-workout", "31-my-workout", "32-running", "33-apple-health", "40-food", "50-gym", "52-gym-pages", "60-me", "61-me-pages", "63-try-camera"];
 const code = (yaml: string): string =>
   yaml
@@ -242,6 +242,13 @@ describe("what the walk keeps and talks to", () => {
     expect(walkJob).toContain('echo "54dbb0716425626604973cbb374c585ca30272375d9ce15177a1152765ddd9d7  $zip" | shasum -a 256 -c -');
   });
 
+  // 41b-iii: the app is built with Xcode 27 (iOS 27's tools, which alone fill the opened Duo), and every pretend iPhone
+  // walks it on the same Mac's iOS.
+  it("walks every pretend iPhone on GitHub's Mac with Xcode 27, where the app is built", () => {
+    expect(new Set(iphones.map((iphone) => iphone.runner))).toEqual(new Set(["xcode-27"]));
+    expect(code(workflow)).toContain("  iphone:\n    name: the iPhone app builds and opens\n    runs-on: xcode-27\n");
+  });
+
   it("walks a small iPhone, a large one, the largest text and the iPhone Duo, each on its own Mac", () => {
     expect(iphones.map((iphone) => iphone.shape)).toEqual(["a small iPhone", "a large iPhone", "the largest text", "the iPhone Duo"]);
     expect(iphones.find((iphone) => iphone.key === "largest-text")?.text).toBe("accessibility-extra-extra-extra-large");
@@ -249,9 +256,9 @@ describe("what the walk keeps and talks to", () => {
     expect(walkJob).toContain("include: ${{ fromJSON(needs.iphone.outputs.iphones) }}");
     // Three Macs at a time: the account has five, and every other folder's iPhone check needs one.
     expect(walkJob).toContain("      fail-fast: false\n      max-parallel: 3\n");
-    // Only the Duo is owed (41b-iii, Kd 2026-12-10): walked and pictured, named as owed, its red not the run's.
-    expect(iphones.filter((iphone) => iphone.owed !== "").map((iphone) => iphone.key)).toEqual(["duo"]);
-    expect(iphones.find((iphone) => iphone.key === "duo")?.owed.startsWith("41b-iii: ")).toBe(true);
+    // None is owed since 41b-iii filled the opened Duo; one marked owed would be walked and pictured, named as owed, its
+    // red not the run's.
+    expect(iphones.filter((iphone) => iphone.owed !== "").map((iphone) => iphone.key)).toEqual([]);
     expect(workflow).toContain("continue-on-error: ${{ matrix.owed != '' }}");
     expect(workflow).toContain("${{ matrix.owed != '' && ' (owed)' || '' }}");
     expect(code(workflow)).toContain(
