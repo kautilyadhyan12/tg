@@ -417,9 +417,18 @@ jobs:
           # lines: the trial's launch just before it would otherwise answer for it.
           xcrun simctl spawn "$DEVICE" log show --last 2m --style compact \
             --predicate "processID == $pid" > "$OUT/opening.log" 2>&1 || true
-          if ! grep -q "SecItem" "$OUT/opening.log"; then echo "The opening's log shows no use of the key store: nothing to judge."; exit 1; fi
-          if grep -q -- "-34018" "$OUT/opening.log"; then echo "The app cannot use the key store in this build (-34018)."; exit 1; fi
-          echo "No key store error at opening: $(grep -c "SecItem" "$OUT/opening.log") key store calls, $(wc -l < "$OUT/opening.log") lines."
+          # iOS 27's pretend iPhone writes Apple's own lines without their words ("<compose failure [shared UUID]>", 41b-iii):
+          # there the key store's use is seen by its own name, and -34018 by what it came from, an app not signed to run
+          # here (41a's third run). The walk keeps a sign-in through every reopening of the app on it.
+          if grep -q "SecItem" "$OUT/opening.log"; then
+            if grep -q -- "-34018" "$OUT/opening.log"; then echo "The app cannot use the key store in this build (-34018)."; exit 1; fi
+            echo "No key store error at opening: $(grep -c "SecItem" "$OUT/opening.log") key store calls, $(wc -l < "$OUT/opening.log") lines."
+          elif grep -q "\[com.apple.securityd:keychain\]" "$OUT/opening.log"; then
+            if ! codesign -dv "$APP" 2>&1 | grep -qx "Signature=adhoc"; then echo "The app is not signed to run here: the iPhone gives it no key store (-34018)."; exit 1; fi
+            echo "The app used the key store at opening ($(grep -c "com.apple.securityd:" "$OUT/opening.log") lines, Apple's words unreadable here), signed to run here."
+          else
+            echo "The opening's log shows no use of the key store: nothing to judge."; exit 1
+          fi
 
       # 41b-iii: since the app starts through Expo's scene, a link reaches it there, both when it opens the app and when it
       # finds the app open. The app's own link, opened both ways: the app must take it and stay open.
