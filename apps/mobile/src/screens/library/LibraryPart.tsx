@@ -73,6 +73,8 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
   // Find by muscle's card under the bar (63f): where its foot is in the boxes, how far the bar covers them, and so whether
   // it is out of sight. Said only when it changes, so the cards are not drawn again as the page scrolls.
   const cardFoot = useRef<number | null>(null);
+  // Pressed into, the search moves to the top of the screen, so what it finds shows over the keyboard as it is typed.
+  const barUp = useRef<(() => void) | null>(null);
   const covered = useRef(0);
   const [cardUnder, setCardUnder] = useState(false);
   // Where the picked filters' line and the kinds' line are slid to, the same for the bar in the page and the fixed one.
@@ -135,7 +137,7 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
         <>
           <View style={styles.searchRow}>
             <View style={styles.grow}>
-              <Field label="Search exercises" bare icon="search" iconBare value={search} onChange={setSearch} placeholder="Search exercises" maxLength={60} />
+              <Field label="Search exercises" bare icon="search" iconBare value={search} onChange={setSearch} placeholder="Search exercises" maxLength={60} onFocus={() => barUp.current?.()} />
             </View>
             {sex === null || (cardShown && !cardUnder) ? null : <BodyButton sex={sex} library={live} onOpen={() => { setFinding(true); }} />}
             <Pressable
@@ -190,6 +192,7 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
     <Page
       top={top}
       bar={bar}
+      barUp={barUp}
       onCovered={(y) => {
         covered.current = y;
         judge();

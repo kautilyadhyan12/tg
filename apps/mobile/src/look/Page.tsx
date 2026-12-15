@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomRoom } from "./BottomRoom";
@@ -32,6 +32,7 @@ export function Page({
   onDrag,
   onScrolled,
   onCovered,
+  barUp,
   room = 0,
 }: {
   top?: ReactNode;
@@ -42,6 +43,10 @@ export function Page({
   /** How far the page is scrolled, for a page that moves a box into view by what is hidden of it. */
   onScrolled?: (y: number) => void;
   onCovered?: (y: number) => void;
+  /** Filled with a press that scrolls the page until its bar is at the top of the screen, just short of the fixed bar taking
+   *  its place: a search typed in it then shows what it finds over the keyboard (21e-iv-b, Kd's click-through: "the exercises
+   *  does not appear" as he typed). Nothing where the fixed bar already shows. */
+  barUp?: { current: (() => void) | null };
   room?: number;
 }) {
   const insets = useSafeAreaInsets();
@@ -57,6 +62,18 @@ export function Page({
   const [stuck, setStuck] = useState(false);
   const stuckNow = useRef(false);
   const strip = useTopStrip();
+  const ownScroller = useRef<ScrollView | null>(null);
+  const scroll = scroller ?? ownScroller;
+  useEffect(() => {
+    if (barUp === undefined) return undefined;
+    barUp.current = () => {
+      if (barAt.current === null || stuckNow.current) return;
+      scroll.current?.scrollTo({ y: Math.max(0, keptFrom(barAt.current, keptTop, flowTop)), animated: true });
+    };
+    return () => {
+      barUp.current = null;
+    };
+  }, [barUp, scroll, keptTop, flowTop]);
   const scrolled = (y: number) => {
     strip.scrolled(y);
     onScrolled?.(y);
@@ -74,7 +91,7 @@ export function Page({
   };
   const page = (
     <ScrollView
-      ref={scroller}
+      ref={scroll}
       testID={bar === undefined ? undefined : "page-with-bar"}
       style={styles.page}
       keyboardShouldPersistTaps="handled"

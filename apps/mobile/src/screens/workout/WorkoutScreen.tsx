@@ -428,7 +428,7 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
         {inSet && !run.paused ? (
           <View style={styles.links}>
             <Button label="Reset set" kind="link" onPress={() => { press({ kind: "reset" }); }} />
-            {offerCamera ? <StartCameraLink press={press} /> : null}
+            {offerCamera ? <StartCameraLink run={run} press={press} /> : null}
             <Button label="Skip exercise" kind="link" onPress={() => { press({ kind: "skipExercise" }); }} />
           </View>
         ) : null}

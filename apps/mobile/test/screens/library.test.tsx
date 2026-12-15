@@ -3182,6 +3182,28 @@ describe("the Library's bar stays, and an empty workout says what to do (63f)", 
     expect((scroller().props as { keyboardDismissMode?: string }).keyboardDismissMode).toBe("on-drag");
   });
 
+  it("pressed into, the search moves the bar to the top, short of the fixed bar, so what it finds shows over the keyboard (21e-iv-b, Kd's click-through)", async () => {
+    const scrolls = jest.mocked((ScrollView.prototype as unknown as { scrollTo: (to: { x?: number; y?: number; animated: boolean }) => void }).scrollTo);
+    const downTo = () => scrolls.mock.calls.flatMap(([to]) => (to.y === undefined ? [] : [to]));
+    await openLibrary(libraryServer({ gender: "male" }).ask);
+    await screen.findByTestId("muscle-card");
+    await laidOut();
+    scrolls.mockClear();
+    await fireEvent(within(flow()).getByPlaceholderText("Search exercises"), "focus");
+    // The bar at 300 takes over a point past 299: the page stops at 299, the search typed in the bar in the page.
+    expect(downTo()).toEqual([{ y: 299, animated: true }]);
+    await scrollTo(299);
+    expect(shown(flow())).toBe(true);
+    expect(shown(kept())).toBe(false);
+    await fireEvent.changeText(within(flow()).getByPlaceholderText("Search exercises"), "squat");
+    expect(within(flow()).getByPlaceholderText("Search exercises").props.value).toBe("squat");
+    // Already at the top in the fixed bar: the page stays where it is.
+    await scrollTo(450);
+    scrolls.mockClear();
+    await fireEvent(within(kept()).getByPlaceholderText("Search exercises"), "focus");
+    expect(downTo()).toEqual([]);
+  });
+
   it("the chips' line is where it was slid to when the other bar takes over, so the bar does not jump (review L2)", async () => {
     const scrollToX = jest.mocked((ScrollView.prototype as unknown as { scrollTo: (to: { x: number; animated: boolean }) => void }).scrollTo);
     await openLibrary(libraryServer({ gender: "male" }).ask);

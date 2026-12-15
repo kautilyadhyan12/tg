@@ -35,11 +35,13 @@ interface FieldProps {
   iconBare?: boolean;
   /** A white box with dark words, on a coloured box (sign-in's, 12e). */
   light?: boolean;
+  /** Pressed into to type: a page may move the box where what it changes is seen over the keyboard (the Library's search). */
+  onFocus?: () => void;
 }
 
 /** One line to type in, as tall as a main button; its edge turns orange while it is typed in.
  *  The box is a View round the input: Android drops an input's own padding when its edge is restyled. */
-export function Field({ label, bare = false, value, onChange, placeholder, keyboard, fills, maxLength, spaced = false, ready = false, onDone, name = false, lines, disabled = false, icon, iconBare = false, light = false }: FieldProps) {
+export function Field({ label, bare = false, value, onChange, placeholder, keyboard, fills, maxLength, spaced = false, ready = false, onDone, name = false, lines, disabled = false, icon, iconBare = false, light = false, onFocus }: FieldProps) {
   const many = lines !== undefined && lines > 1;
   const [on, setOn] = useState(false);
   // An iPhone's number keypad, and a box of several lines, has no key that puts the keyboard away (41b-ii).
@@ -76,6 +78,7 @@ export function Field({ label, bare = false, value, onChange, placeholder, keybo
           onSubmitEditing={onDone}
           onFocus={() => {
             setOn(true);
+            onFocus?.();
           }}
           onBlur={() => {
             setOn(false);

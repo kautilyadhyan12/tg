@@ -11,7 +11,7 @@ import { WHOLE_PICTURE_FOOT, WholePictureTop } from "../../look/WholePictureTop"
 import { Sheet } from "../../look/Sheet";
 import { fonts, Txt } from "../../look/Txt";
 import { DEEP_UNDER, litMuscles, sideFor, type Sex, type Side } from "../../library/figure";
-import { cameraHere, cameraWithPro, coaches } from "../../camera/cameraExercises";
+import { cameraHere, cameraWithPro, coaches, onThisPhone } from "../../camera/cameraExercises";
 import { countedBy } from "../../library/filters";
 import { addPress, type Plan } from "../../library/myWorkout";
 import { keptFrom, numbersOf, ownPlanOf, samePlan } from "../../library/ownSets";
@@ -392,7 +392,9 @@ function Foot({
   const added = mine?.list.includes(id) ?? false;
   const going = layer?.run ?? null;
   const reach = useCameraReach();
-  const one = layer === null ? null : oneExercise(entry, (x, measuredIn) => cameraHere(reach, { id: x, starter: entry.starter }, measuredIn) !== null, numbers);
+  // The workout asks how it is counted wherever the phone's camera counts it; on the free plan, choosing the camera for one
+  // that is not a starter says it comes with KWAZO Pro (Kd's click-through).
+  const one = layer === null ? null : oneExercise(entry, (x, measuredIn) => cameraHere(onThisPhone(reach), { id: x, starter: entry.starter }, measuredIn) !== null, numbers);
   // The free plan's camera counts each movement's starter alone (21e-iv-b): on another it counts by hand, and says so.
   const withPro = cameraWithPro(reach, entry, numbers?.measuredIn ?? entry.set.measuredIn);
   return (

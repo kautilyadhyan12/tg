@@ -3,7 +3,7 @@ import { useCameraPermissions } from "expo-camera";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Linking, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { cameraFor, coaches, type CameraExercise } from "../../camera/cameraExercises";
+import { cameraFor, cameraLocked, coaches, type CameraExercise } from "../../camera/cameraExercises";
 import { FOLLOW_TICK_MS, followPress, followSounds, startFollow, type Follow, type FollowPress } from "../../camera/followAlong";
 import { LiveSet } from "../../camera/liveSet";
 import { PoseCameraView } from "../../camera/poseCameraNative";
@@ -11,6 +11,7 @@ import type { TryPress, TrySet } from "../../camera/trySet";
 import { clipFor, clipOf } from "../../camera/voice";
 import { cameraEndOf, sayHowTo } from "../../camera/workoutCamera";
 import { holdWords, type Units } from "../../library/records";
+import { cameraWithProWords } from "../../library/words";
 import { cameraReached, cameraSetOf, canPlan, following, leftOf, nextOf, setOf, type Press } from "../../library/workoutRun";
 import { Button } from "../../look/Button";
 import { CAMERA_OFF } from "../../look/cameraWords";
@@ -24,6 +25,8 @@ import { BoxFoot, BoxPills, BoxRows, BoxSheet, CameraBox, Pill, Row, type BoxPla
 import { CameraSet, REPS_BOX_WORDS, TIME_BOX_WORDS } from "../camera/CameraSet";
 import { CAMERA_OFF_WORDS, FollowAlong, FollowBox, FollowDone } from "../camera/FollowAlong";
 import { useReference } from "../camera/Reference";
+import { useCameraReach } from "../library/useCameraReach";
+import { SeeProButton } from "../pro/SeePro";
 import { ASK_PRIVACY, COUNT_MANUALLY, OPEN_SETTINGS, REST_BOX_HOLD_WORDS, REST_BOX_WORDS, RESUMES_WORDS, START_WITH_CAMERA, askWords, lastSetNumber, restWords } from "./cameraWords";
 import { gradeLight } from "./formWords";
 import { countdown, mainWords } from "./words";
@@ -89,18 +92,29 @@ function useStartCamera(onGranted: () => void): { off: boolean; go: () => void }
   return { off: off && permission?.granted !== true, go };
 }
 
+/** The camera's words for what KWAZO Pro adds to this exercise of the workout (21e-iv-b). */
+const proWordsOf = (camera: CameraExercise | null): string => cameraWithProWords(camera !== null && coaches(camera) ? "camera_coaches" : "camera_counts");
+
 /** The question as an exercise the camera counts starts (Kd's words, board 1): from a box at the foot, over the workout's own
- *  screen; asked every time, nothing remembered. */
+ *  screen; asked every time, nothing remembered. On the free plan, for an exercise that is not its movement's starter
+ *  (21e-iv-b), it is asked as for everybody, and choosing the camera says, in this box, that it comes with KWAZO Pro, with See
+ *  KWAZO Pro and Count manually (Kd's click-through: "option should as before when tap camera option shows see kwazo pro"). */
 export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) => void }) {
   const insets = useSafeAreaInsets();
   const { exercise } = setOf(run);
   const camera = cameraFor(exercise.exercise, exercise.measuredIn);
   const words = askWords(exercise.name, exercise.measuredIn, camera !== null && coaches(camera));
+  const locked = cameraLocked(useCameraReach(), exercise.starter === true);
+  // Which of the workout's exercises the camera was chosen for, and said to come with KWAZO Pro: the next exercise asks afresh.
+  const [proFor, setProFor] = useState<number | null>(null);
+  const pro = locked && proFor === run.ex;
   const start = useStartCamera(() => {
     press({ kind: "way", way: "camera" });
   });
+  // The camera's own settings matter only where it can start.
+  const off = start.off && !locked;
   // An exercise with no form rules of its own has no title: its name heads the box.
-  const heading = start.off ? CAMERA_OFF.title : words.title;
+  const heading = off ? CAMERA_OFF.title : words.title;
   return (
     <View style={StyleSheet.absoluteFill}>
       <View style={styles.scrim} />
@@ -108,7 +122,7 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
         <View style={styles.grab} />
         <View style={styles.askHead}>
           <View style={styles.askIcon}>
-            <Icon name={start.off ? "cameraOff" : "camera"} size={24} colour="orangeLight" />
+            <Icon name={off ? "cameraOff" : "camera"} size={24} colour="orangeLight" />
           </View>
           <View style={styles.grow}>
             {heading === null ? null : <Txt kind="eyebrow">{words.eyebrow}</Txt>}
@@ -116,16 +130,20 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
           </View>
         </View>
         <Txt kind="body" colour="text">
-          {start.off ? CAMERA_OFF.line : words.line}
+          {pro ? proWordsOf(camera) : off ? CAMERA_OFF.line : words.line}
         </Txt>
-        {start.off ? null : <Txt kind="small">{ASK_PRIVACY}</Txt>}
+        {off || pro ? null : <Txt kind="small">{ASK_PRIVACY}</Txt>}
         <View style={styles.askRow}>
-          <Button
-            label={start.off ? OPEN_SETTINGS : START_WITH_CAMERA}
-            raised
-            onPress={start.off ? () => void Linking.openSettings() : start.go}
-            style={styles.askMain}
-          />
+          {pro ? (
+            <SeeProButton />
+          ) : (
+            <Button
+              label={off ? OPEN_SETTINGS : START_WITH_CAMERA}
+              raised
+              onPress={locked ? () => { setProFor(run.ex); } : off ? () => void Linking.openSettings() : start.go}
+              style={styles.askMain}
+            />
+          )}
           <Button
             label={COUNT_MANUALLY}
             kind="link"
@@ -140,11 +158,24 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
 }
 
 /** Start with camera, for a set being counted by hand (board 5), between Reset set and Skip exercise; where the camera is
- *  turned off for the app, the line that says so, with the phone's settings. */
-export function StartCameraLink({ press }: { press: (p: Press) => void }) {
+ *  turned off for the app, the line that says so, with the phone's settings. On the free plan, for an exercise that is not
+ *  its movement's starter (21e-iv-b), a press says in its place that it comes with KWAZO Pro, with See KWAZO Pro. */
+export function StartCameraLink({ run, press }: { run: WorkoutRun; press: (p: Press) => void }) {
+  const { exercise } = setOf(run);
+  const locked = cameraLocked(useCameraReach(), exercise.starter === true);
+  const [proFor, setProFor] = useState<number | null>(null);
   const start = useStartCamera(() => {
     press({ kind: "way", way: "camera" });
   });
+  if (locked && proFor === run.ex) {
+    return (
+      <View style={styles.proSaid}>
+        <Txt kind="small" style={styles.centre}>{proWordsOf(cameraFor(exercise.exercise, exercise.measuredIn))}</Txt>
+        <SeeProButton />
+      </View>
+    );
+  }
+  if (locked) return <Button label={START_WITH_CAMERA} kind="link" onPress={() => { setProFor(run.ex); }} />;
   if (start.off) return <Button label={OPEN_SETTINGS} kind="link" say={`${CAMERA_OFF.title}. ${OPEN_SETTINGS}`} onPress={() => void Linking.openSettings()} />;
   return <Button label={START_WITH_CAMERA} kind="link" onPress={start.go} />;
 }
@@ -606,6 +637,9 @@ const styles = StyleSheet.create({
   // The main button as wide as its words on one line, growing into the room left; on a small phone or at the largest text,
   // Count manually goes under it, centred (the 64b-ii walk: "Start with camera" broke in two at 720 by 1520).
   askRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", columnGap: 8, rowGap: 4, marginTop: 12 },
+  centre: { textAlign: "center" },
+  // What a press of Start with camera says in its place on the free plan (21e-iv-b).
+  proSaid: { alignItems: "center", gap: 6 },
   askMain: { flexGrow: 1 },
   label: { fontFamily: fonts.bold, letterSpacing: 1.54 },
   restTop: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-start", gap: 10, paddingHorizontal: 16, paddingBottom: 8 },

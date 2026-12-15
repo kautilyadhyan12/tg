@@ -2,7 +2,7 @@ import { useIsFocused } from "@react-navigation/native";
 import { WORKOUT_SAVE_LIMITS, type PhoneLibraryEntry, type RunExercise } from "@app/shared";
 import { useRef, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
-import { cameraHere } from "../../camera/cameraExercises";
+import { cameraHere, onThisPhone } from "../../camera/cameraExercises";
 import { Button } from "../../look/Button";
 import { Badge, Card } from "../../look/Card";
 import { colours, sizes } from "../../look/colours";
@@ -74,9 +74,9 @@ export function MyWorkoutPart({ parts, units, onBrowse, file }: { parts: ReactNo
   const toDo: RunExercise[] = items.flatMap((item) => {
     const entry = liveOf(item.id);
     const plan = planOf(item, entry);
-    // The camera counts it on this phone, for this person's plan (64b-ii, 21e-iv-b): the workout asks, as it starts, how it
-    // is counted.
-    return entry === null || plan === null ? [] : [runExerciseOf(entry, plan, (id, measuredIn) => cameraHere(reach, { id, starter: entry.starter }, measuredIn) !== null)];
+    // The camera counts it on this phone (64b-ii): the workout asks, as it starts, how it is counted; on the free plan,
+    // choosing the camera for one that is not a starter says it comes with KWAZO Pro (21e-iv-b, Kd's click-through).
+    return entry === null || plan === null ? [] : [runExerciseOf(entry, plan, (id, measuredIn) => cameraHere(onThisPhone(reach), { id, starter: entry.starter }, measuredIn) !== null)];
   });
   const setCount = toDo.reduce((n, e) => n + e.sets.length, 0);
   // As a saved workout holds it (64a-iv), and whether My Workout is one of the person's saved workouts.

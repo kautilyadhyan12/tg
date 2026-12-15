@@ -345,6 +345,13 @@ export function cameraHere(reach: CameraReach, entry: { readonly id: string; rea
   return cameraFor(entry.id, measuredIn);
 }
 
+/** Where the camera counts on this phone, whatever the person's plan: a workout asks how each exercise is counted from this, and
+ *  the free plan's lock is said when the camera is chosen (21e-iv-b, Kd's click-through). */
+export const onThisPhone = (reach: CameraReach): CameraReach => ({ here: reach.here, starterOnly: false });
+
+/** Whether the person's plan leaves this exercise's camera to KWAZO Pro: the free plan, and not its movement's starter. */
+export const cameraLocked = (reach: CameraReach, starter: boolean): boolean => reach.starterOnly && !starter;
+
 /** What KWAZO Pro would add to this exercise: the camera's reading of it where the phone has the camera, the camera counts
  *  the exercise, and only the free plan leaves it to the hand; else null. The exercise's page says so, with See KWAZO Pro. */
 export function cameraWithPro(reach: CameraReach, entry: { readonly id: string; readonly starter: boolean }, measuredIn: string): CameraExercise | null {
