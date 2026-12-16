@@ -15,7 +15,7 @@ export const KNOWN_BROWSER_KEEP_DAYS = 400;
 /** The most alerts one account is sent in a rolling day. */
 export const SIGN_IN_ALERTS_PER_DAY = 10;
 
-export const SIGN_IN_ALERT_METHODS = ["code", "google"] as const;
+export const SIGN_IN_ALERT_METHODS = ["code", "google", "apple"] as const;
 export type SignInAlertMethod = (typeof SIGN_IN_ALERT_METHODS)[number];
 export const SIGN_IN_ALERT_CLIENTS = ["web", "phone"] as const;
 export type SignInAlertClient = (typeof SIGN_IN_ALERT_CLIENTS)[number];
@@ -76,7 +76,7 @@ export const SIGN_IN_ALERT_WORDS = {
   when: "When",
   device: "Device",
   method: "Signed in with",
-  methods: { code: "Email code", google: "Google" } satisfies Record<SignInAlertMethod, string>,
+  methods: { code: "Email code", google: "Google", apple: "Apple" } satisfies Record<SignInAlertMethod, string>,
   noDevice: "Not recorded",
   /** The phone app, as the Device line names it: "KWAZO app", or "KWAZO app on Android". */
   phoneApp: "KWAZO app",
@@ -100,6 +100,8 @@ export const SIGN_IN_ALERT_WORDS = {
       `Your sign-in codes are sent to ${email}. Change the password for that email account so only you can read it, then sign in to KWAZO again.`,
     google: (email: string): string =>
       `This sign-in used the Google Account ${email}. Secure your Google Account, then sign in to KWAZO again.`,
+    // The account's address may be one Apple hides and forwards, which is not the Apple Account's own: it is not named.
+    apple: (): string => "This sign-in used Sign in with Apple. Secure your Apple Account, then sign in to KWAZO again.",
   } satisfies Record<SignInAlertMethod, (email: string) => string>,
   stopFailed: "We couldn't complete this. Try again.",
   loadFailed: "We couldn't load this page. Try again.",

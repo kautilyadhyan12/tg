@@ -27,6 +27,8 @@ import { alertsAfterReply } from "./modules/orgs/ownerAlerts/send.js";
 import { registerSignInAlertRoutes } from "./modules/signInAlerts/routes.js";
 import { alertAfterReply } from "./modules/signInAlerts/send.js";
 import { createGooglePhoneVerifier, createGoogleVerifier, type GooglePhoneVerifier, type GoogleVerifier } from "./modules/auth/google.js";
+import { appleTokensFrom, createAppleVerifier, type AppleTokenService, type AppleVerifier } from "./modules/auth/apple.js";
+import type { AppleTokenBox } from "./modules/auth/appleTokenBox.js";
 import { registerWorkoutRoutes } from "./modules/workouts/routes.js";
 import {
   createDevUsersEmailSender,
@@ -121,6 +123,10 @@ export interface BuildAppOverrides {
   googleVerifier?: GoogleVerifier;
   /** 12d: tests build the real phone verifier with their own signing keys. */
   googlePhoneVerifier?: GooglePhoneVerifier | null;
+  /** Sign in with Apple's check (41k-i): tests hand their own keys; null = not offered. */
+  appleVerifier?: AppleVerifier | null;
+  /** Apple's token service and its box: tests hand a stand-in for Apple; null = none kept. */
+  appleTokens?: { tokens: AppleTokenService; box: AppleTokenBox } | null;
   /** orgs: tests inject a deterministic byte source to drive the join-code and
    *  slug collision retries; unset uses node:crypto. */
   orgs?: OrgRouteOverrides;
@@ -442,6 +448,8 @@ export async function buildApp(
     robotCheck,
     googleVerifier: overrides.googleVerifier ?? createGoogleVerifier(config),
     googlePhoneVerifier: overrides.googlePhoneVerifier === undefined ? createGooglePhoneVerifier(config) : overrides.googlePhoneVerifier,
+    appleVerifier: overrides.appleVerifier === undefined ? createAppleVerifier(config.APPLE_SIGN_IN_CLIENT_ID) : overrides.appleVerifier,
+    appleTokens: overrides.appleTokens === undefined ? appleTokensFrom(config, Date.now) : overrides.appleTokens,
     emailSender,
     ...(overrides.passwordHasher === undefined ? {} : { hasher: overrides.passwordHasher }),
     oldPasswordSignIn: overrides.oldPasswordSignIn === true,

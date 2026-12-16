@@ -10,7 +10,7 @@ import bcrypt from "bcryptjs";
 import { hash as argon2Hash, hashSync as argon2HashSync, verify as argon2Verify } from "@node-rs/argon2";
 import type { FastifyBaseLogger } from "fastify";
 import type { Sql } from "postgres";
-import { EMAIL_CHANGE_WORDS, SIGNED_IN_ELSEWHERE, type SessionClient, type SignInAlertMethod } from "@app/shared";
+import { APPLE_PHONE_WORDS, EMAIL_CHANGE_WORDS, SIGNED_IN_ELSEWHERE, type SessionClient, type SignInAlertMethod } from "@app/shared";
 import type { AppConfig } from "../../config.js";
 import { maskedAddress } from "../../email/templates.js";
 import { DPDP_RETENTION_MS } from "../../retention.js";
@@ -25,6 +25,8 @@ import { deviceName } from "../signInAlerts/device.js";
 import { learnBrowser as learnBrowserRow, type SignInSeen } from "../signInAlerts/repo.js";
 import { signInAlertToken } from "../signInAlerts/link.js";
 import type { AuthUser } from "./schemas.js";
+import type { AppleTokenService } from "./apple.js";
+import type { AppleTokenBox } from "./appleTokenBox.js";
 
 export { AuthError } from "./errors.js";
 
@@ -282,10 +284,16 @@ export async function login(
 
 // ── Google sign-in (google-login card; v1 §6.1) ─────────────────────────────
 
-/** An account that can't accept a Google sign-in: deleted, the only status besides
+/** The outside companies an account can be signed in with, as auth_identities names them. */
+export type OutsideSignIn = "google" | "apple";
+
+/** An account that can't accept a Google or Apple sign-in: deleted, the only status besides
  *  active. The phone shows these words; the browser's callback redirects generically. */
-const googleUnavailable = () =>
-  new AuthError(403, "google_unavailable", "This account was deleted, so it can’t sign in. Use a different account.");
+const outsideUnavailable = (provider: OutsideSignIn) =>
+  new AuthError(403, `${provider}_unavailable`, "This account was deleted, so it can’t sign in. Use a different account.");
+
+/** An Apple answer with no address Apple vouches for can sign in only a person Apple already linked. */
+const appleNoEmail = () => new AuthError(403, "apple_no_email", APPLE_PHONE_WORDS.apple_no_email);
 
 /** Ported fallback (passport.js:55): Google display name, else "New User".
  *  display_name is NOT NULL (identity.ts:25). Bounded defensively. */
@@ -299,14 +307,13 @@ function oauthDisplayName(name: string | null): string {
  *  (DECISIONS: no verified column). Google asserts the address; a proved
  *  sign-in code proves it. The first proof also ends any password and session
  *  set up before it (repo). Runs before the new session is issued. */
-async function ensureEmailVerified(deps: AuthDeps, userId: string, email: string, googleSubject?: string): Promise<boolean> {
-  return await repo.recordVerifiedEmail(
-    deps.sql,
-    userId,
-    email,
-    sha256Hex(mintOpaqueToken()),
-    googleSubject === undefined ? undefined : { provider: "google", subject: googleSubject },
-  );
+async function ensureEmailVerified(
+  deps: AuthDeps,
+  userId: string,
+  email: string,
+  link?: { provider: OutsideSignIn; subject: string },
+): Promise<boolean> {
+  return await repo.recordVerifiedEmail(deps.sql, userId, email, sha256Hex(mintOpaqueToken()), link);
 }
 
 /** An address an account moved off in the last 14 days starts no new account: whoever holds it is told
@@ -334,52 +341,103 @@ export async function googleSignIn(
   /** The browser's own key from its cookie, or the phone app's own key; null from a phone app that sends none. */
   browserKey: string | null = null,
 ): Promise<{ user: AuthUser; tokens: SessionTokens; isNewAccount: boolean; alertId: string | null }> {
-  const how: SignInHow = { browserKey, method: "google" };
+  return await outsideSignIn(deps, "google", identity, meta, client, sharedComputer, browserKey);
+}
+
+/** Sign in with Apple, on the iPhone (41k-i): as Google's, by the person's Apple id first. `identity.email` is the
+ *  address Apple vouches for (apple.ts refuses one Apple has not confirmed) or null when Apple left it out, which signs
+ *  in only a person Apple already linked. `name` is what Apple's box handed the app the first time, typed by the person:
+ *  a new account's name, never anything else. */
+export async function appleSignIn(
+  deps: AuthDeps,
+  identity: { subject: string; email: string | null },
+  name: string | null,
+  meta: RequestMeta,
+  deviceKey: string | null,
+): Promise<{ user: AuthUser; tokens: SessionTokens; isNewAccount: boolean; alertId: string | null }> {
+  return await outsideSignIn(deps, "apple", { ...identity, name }, meta, "phone", false, deviceKey);
+}
+
+async function outsideSignIn(
+  deps: AuthDeps,
+  provider: OutsideSignIn,
+  identity: { subject: string; email: string | null; name: string | null },
+  meta: RequestMeta,
+  client: SessionClient,
+  sharedComputer: boolean,
+  browserKey: string | null,
+): Promise<{ user: AuthUser; tokens: SessionTokens; isNewAccount: boolean; alertId: string | null }> {
+  const how: SignInHow = { browserKey, method: provider };
+  const vouched = identity.email;
   // The account found is linked and signed in only if it still holds the address it was found by, under
   // its row's lock: a Change email or an Undo this change that commits between the read and the write
   // moves it away, and the sign-in looks again (item 19's data-integrity pass, H1, and re-check, N1). So
   // does a create that lost a race on the address.
   for (let look = 0; look < ADDRESS_LOOKS; look += 1) {
-    // 1. Known Google identity → straight login.
-    const linkedUserId = await repo.findUserIdByAuthIdentity(deps.sql, "google", identity.subject);
+    // 1. Known identity → straight login.
+    const linkedUserId = await repo.findUserIdByAuthIdentity(deps.sql, provider, identity.subject);
     if (linkedUserId !== null) {
       const user = await repo.findUserById(deps.sql, linkedUserId);
-      if (user === null || user.status !== "active") throw googleUnavailable();
-      // A link saved before 12d's fix could lack its proof: Google still vouches for this
+      if (user === null || user.status !== "active") throw outsideUnavailable(provider);
+      // A link saved before 12d's fix could lack its proof: the company still vouches for this
       // address, so it is proved now (once; a no-op when it already is).
-      if (user.email?.toLowerCase() === identity.email.toLowerCase() && !(await ensureEmailVerified(deps, user.id, identity.email))) continue;
+      if (vouched !== null && user.email?.toLowerCase() === vouched.toLowerCase() && !(await ensureEmailVerified(deps, user.id, vouched))) continue;
       const issued = await issueSession(deps, user.id, user.email, meta, client, sharedComputer, how);
       if (issued === null) continue;
       return { user: await toAuthUser(deps.sql, user), tokens: issued.tokens, isNewAccount: false, alertId: issued.alertId };
     }
+    // Linking or making an account takes an address the company vouches for.
+    if (vouched === null) throw appleNoEmail();
 
-    // 2. Existing account with this email → link Google to it, then log in. A
+    // 2. Existing account with this email → link the identity to it, then log in. A
     //    password stays only if the address was proved before it; one set on an
     //    address nobody had proved ends here (ensureEmailVerified).
-    const byEmail = await repo.findUserByEmail(deps.sql, identity.email);
+    const byEmail = await repo.findUserByEmail(deps.sql, vouched);
     if (byEmail !== null) {
-      if (byEmail.status !== "active") throw googleUnavailable();
-      if (!(await ensureEmailVerified(deps, byEmail.id, identity.email, identity.subject))) continue;
-      const issued = await issueSession(deps, byEmail.id, identity.email, meta, client, sharedComputer, how);
+      if (byEmail.status !== "active") throw outsideUnavailable(provider);
+      if (!(await ensureEmailVerified(deps, byEmail.id, vouched, { provider, subject: identity.subject }))) continue;
+      const issued = await issueSession(deps, byEmail.id, vouched, meta, client, sharedComputer, how);
       if (issued === null) continue;
       return { user: await toAuthUser(deps.sql, byEmail), tokens: issued.tokens, isNewAccount: false, alertId: issued.alertId };
     }
 
-    // 3. Brand-new OAuth-only user from the Google profile.
-    await refuseIfMovedOff(deps, identity.email);
+    // 3. Brand-new user from the company's profile.
+    await refuseIfMovedOff(deps, vouched);
     const newUserId = await repo.createPasswordlessUser(deps.sql, {
-      email: identity.email,
+      email: vouched,
       displayName: oauthDisplayName(identity.name),
     });
     if (newUserId === null) continue;
-    if (!(await ensureEmailVerified(deps, newUserId, identity.email, identity.subject))) continue;
+    if (!(await ensureEmailVerified(deps, newUserId, vouched, { provider, subject: identity.subject }))) continue;
     const created = await repo.findUserById(deps.sql, newUserId);
-    if (created === null) throw new Error("created Google user could not be re-read");
-    const issued = await issueSession(deps, newUserId, identity.email, meta, client, sharedComputer, how);
+    if (created === null) throw new Error(`created ${provider} user could not be re-read`);
+    const issued = await issueSession(deps, newUserId, vouched, meta, client, sharedComputer, how);
     if (issued === null) continue;
     return { user: await toAuthUser(deps.sql, created), tokens: issued.tokens, isNewAccount: true, alertId: issued.alertId };
   }
-  throw googleUnavailable();
+  throw outsideUnavailable(provider);
+}
+
+/** Keeps Apple's own token for this sign-in, locked, so that deleting the account tells Apple to forget KWAZO (Apple's
+ *  rule; 41k-i). Never fails the sign-in: Apple not answering, or a code Apple refuses, is logged as one word and the
+ *  next sign-in keeps one. A token that arrives after its account was deleted, or its link dropped, is owed to Apple
+ *  at once. */
+export async function keepAppleToken(
+  deps: Pick<AuthDeps, "sql" | "log">,
+  apple: { tokens: AppleTokenService; box: AppleTokenBox } | null,
+  input: { userId: string; subject: string; code: string },
+): Promise<void> {
+  if (apple === null) {
+    deps.log.warn({ event: "auth.apple.token_not_kept", reason: "no_key" }, "Apple's sign-in token is not kept: APPLE_SIGN_IN_KEY_FILE is missing");
+    return;
+  }
+  const answer = await apple.tokens.exchange(input.code, input.subject);
+  if (answer.kind === "refused") {
+    deps.log.warn({ event: "auth.apple.token_not_kept", reason: answer.reason }, "Apple's sign-in token is not kept");
+    return;
+  }
+  const kept = await repo.keepAppleToken(deps.sql, { userId: input.userId, subject: input.subject, sealed: apple.box.lock(answer.refreshToken) });
+  if (kept === "owed") deps.log.info({ event: "auth.apple.token_owed" }, "Apple's sign-in token arrived for an account or link that is gone: Apple is told to forget it");
 }
 
 

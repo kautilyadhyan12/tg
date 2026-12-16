@@ -14,6 +14,7 @@ import { cachedMailDomainCheck, checkMailDomain, type MailResolver } from "../sr
 import { devInviteTransport } from "../src/modules/orgs/invites/sender.js";
 import { inviteSettings } from "../src/modules/orgs/invites/settings.js";
 import { readUnsubscribeToken, unsubscribeToken } from "../src/modules/orgs/invites/token.js";
+import { APPLE_SIGN_IN_TEST_SETTINGS } from "./appleSignInSettings.js";
 
 // =========================================================================
 // THE RULE: MAY THIS EMAIL GO NOW?
@@ -477,6 +478,7 @@ describe("invitation settings", () => {
     PHOTO_DIR: "/srv/aihg/photos",
     HEIGHTS_DIR: "/srv/aihg/heights",
     SUPPORT_EMAIL: "help@example.com",
+    ...APPLE_SIGN_IN_TEST_SETTINGS,
   };
 
   it("production: the key alone keeps invitations readable; sending needs the sender and the api's address too", () => {

@@ -873,7 +873,8 @@ export interface DeletedUserRow {
 }
 
 /** Part 4 §5.2 Day 0, users-owned part, one transaction: soft-delete the row,
- *  close memberships, end staff access (not at a gym they own), delete push tokens. Refresh-token revocation is the
+ *  close memberships, end staff access (not at a gym they own), delete push tokens, owe Apple its sign-in's forget
+ *  (41k-i). Refresh-token revocation is the
  *  auth module's (service call, in users/service.ts). Returns null when the
  *  user was not active (already deleted → idempotent no-op). Throws `OwnsGymError`, and
  *  changes nothing, when the person owns an open gym (19b-ii). */
@@ -990,6 +991,21 @@ export async function softDeleteUser(
                 ${tx.json({ role: ended.role, removedWith: "account_deleted", ...sessions })})`;
     }
     await tx`DELETE FROM push_tokens WHERE user_id = ${userId}`;
+    // Sign in with Apple (41k-i): Apple is told to forget the account's Apple sign-in, as Apple asks of an app that offers
+    // it. The link stays for the undo days, so a restored account signs in by it again (Apple asks the person once more);
+    // only its token goes, owed to Apple for the worker to send. Read under lock after the account's own row, so a sign-in
+    // keeping a token at this instant is seen here, or finds the account deleted and owes it itself (auth repo
+    // `keepAppleToken`). Inline for the reason the membership close is.
+    const appleTokens = await tx<{ sealed: string }[]>`
+      SELECT sealed_refresh_token AS sealed FROM auth_identities
+      WHERE user_id = ${userId} AND sealed_refresh_token IS NOT NULL
+      FOR UPDATE`;
+    if (appleTokens.length > 0) {
+      await tx`
+        INSERT INTO sign_in_revokes (provider, sealed_token)
+        SELECT 'apple', token FROM unnest(${appleTokens.map((t) => t.sealed)}::text[]) AS t(token)`;
+      await tx`UPDATE auth_identities SET sealed_refresh_token = NULL WHERE user_id = ${userId} AND sealed_refresh_token IS NOT NULL`;
+    }
     return { email: row.email, displayName: row.display_name, leftGymIds: closed.map((c) => c.gym_id) };
   });
 }

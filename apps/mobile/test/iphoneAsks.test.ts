@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { insideTheIphoneCheck, setting } from "./iphoneSetting";
-import { IPHONE_ASKS, IPHONE_ASKS_ABOUT, IPHONE_BACKGROUND, configFor, copyFor, storeConfig } from "../app.config";
+import { GOOGLE_IPHONE_URL_SCHEME, IPHONE_ASKS, IPHONE_ASKS_ABOUT, IPHONE_BACKGROUND, configFor, copyFor, storeConfig } from "../app.config";
 import { NEWEST_IOS_TOOLS, SCENE_MANIFEST } from "../scripts/iphoneStoreCheck.mjs";
 
 // What an iPhone shows under its question before KWAZO may use the camera, location, motion, Bluetooth and photos
@@ -85,33 +85,30 @@ describe("the iPhone app's id", () => {
 });
 
 const require = createRequire(import.meta.url);
-const signInPods = require("../plugins/googleSignInPods.js") as { withModularPods: (podfile: string) => string; PODS: string[] };
+const googleIphone = require("../googleIphone.json") as { clientId: string };
 
-describe("Google's sign-in package on iPhone", () => {
-  const podfile = ["target 'Feature2' do", "  use_expo_modules!", "  config = use_native_modules!(config_command)", "end"].join("\n");
+describe("Google's sign-in on iPhone (41k-i)", () => {
+  it("is set up by the package's own plugin in every build, with KWAZO's iPhone client at Google", () => {
+    for (const config of [copy, store]) {
+      expect(config.plugins).toContainEqual(["react-native-nitro-google-signin", { iosUrlScheme: GOOGLE_IPHONE_URL_SCHEME }]);
+    }
+  });
 
-  it("gets the three parts the package's own plugin sets up, as that plugin writes them", () => {
+  it("opens the app again at the address Google gives that client, its id written backwards", () => {
+    expect(googleIphone.clientId).toMatch(/^612346087317-[a-z0-9]{32}\.apps\.googleusercontent\.com$/);
+    expect(GOOGLE_IPHONE_URL_SCHEME).toBe(`com.googleusercontent.apps.${googleIphone.clientId.split(".")[0] ?? ""}`);
+  });
+
+  it("the plugin gives CocoaPods the three parts 41a found it asks for", () => {
     const pkg = dirname(require.resolve("react-native-nitro-google-signin/package.json"));
     const theirs = readFileSync(join(pkg, "plugin", "withNitroGoogleSignIn.js"), "utf8");
-    for (const line of signInPods.PODS) expect(theirs).toContain(line);
-    expect(signInPods.PODS).toHaveLength(3);
+    for (const part of ["AppCheckCore", "GoogleUtilities", "RecaptchaInterop"]) expect(theirs).toContain(`pod '${part}', :modular_headers => true`);
   });
+});
 
-  it("puts them in the app's target, before its native modules, once however often it runs", () => {
-    const once = signInPods.withModularPods(podfile);
-    const lines = once.split("\n");
-    expect(lines.indexOf(signInPods.PODS[0] ?? "")).toBeGreaterThan(lines.indexOf("  use_expo_modules!"));
-    expect(lines.indexOf(signInPods.PODS[2] ?? "")).toBe(lines.findIndex((l) => l.includes("use_native_modules")) - 1);
-    expect(signInPods.withModularPods(once)).toBe(once);
-  });
-
-  it("refuses a Podfile it cannot place them in, rather than build without them", () => {
-    expect(() => signInPods.withModularPods("target 'Feature2' do\nend")).toThrow(/use_native_modules/);
-  });
-
-  it("is in every build", () => {
-    expect(copy.plugins).toContain("./plugins/googleSignInPods.js");
-    expect(store.plugins).toContain("./plugins/googleSignInPods.js");
+describe("Sign in with Apple (41k-i)", () => {
+  it("is a permission of every build, switched on for com.kwazo.app at Apple", () => {
+    for (const config of [copy, store]) expect(config.ios?.entitlements?.["com.apple.developer.applesignin"]).toEqual(["Default"]);
   });
 });
 

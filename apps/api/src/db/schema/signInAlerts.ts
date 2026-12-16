@@ -47,7 +47,7 @@ export const signInAlerts = pgTable(
   },
   (t) => [
     check("sign_in_alerts_client_check", sql`${t.client} IN ('web','phone')`),
-    check("sign_in_alerts_method_check", sql`${t.method} IN ('code','google')`),
+    check("sign_in_alerts_method_check", sql`${t.method} IN ('code','google','apple')`),
     check("sign_in_alerts_device_check", sql`${t.device} IS NULL OR length(${t.device}) <= 80`),
     check("sign_in_alerts_tries_check", sql`${t.tries} >= 0`),
     index("sign_in_alerts_next_try_idx").on(t.nextTryAt).where(sql`${t.nextTryAt} IS NOT NULL`),

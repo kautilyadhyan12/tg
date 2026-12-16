@@ -8,6 +8,8 @@ const google = vi.hoisted(() => ({
   signOut: vi.fn(),
 }));
 vi.mock("react-native-nitro-google-signin", () => ({ GoogleOneTapSignIn: google }));
+const phone = vi.hoisted(() => ({ Platform: { OS: "android" } }));
+vi.mock("react-native", () => phone);
 
 const { askGoogle } = await import("../src/session/google");
 
@@ -15,6 +17,7 @@ const success = (idToken: string) => ({ type: "success", data: { idToken } });
 
 beforeEach(() => {
   vi.resetAllMocks();
+  phone.Platform.OS = "android";
   google.signOut.mockResolvedValue(undefined);
 });
 
@@ -54,5 +57,18 @@ describe("Google's box, as the app reads it", () => {
     google.signOut.mockRejectedValue(new Error("cannot clear"));
     expect(await askGoogle("our-client", "the-word")).toEqual({ kind: "closed" });
     expect(google.signOut).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("Google on an iPhone (41k-i)", () => {
+  it("is asked with KWAZO's iPhone client too, and the answer is still made for the server's", async () => {
+    phone.Platform.OS = "ios";
+    google.createAccount.mockResolvedValue(success("iphone-answer"));
+    expect(await askGoogle("our-client", "the-word")).toEqual({ kind: "token", idToken: "iphone-answer" });
+    expect(google.configure).toHaveBeenCalledWith({
+      webClientId: "our-client",
+      iosClientId: "612346087317-rdg411hh641ht8nt25hugibl2ibv1pd2.apps.googleusercontent.com",
+      nonce: "the-word",
+    });
   });
 });

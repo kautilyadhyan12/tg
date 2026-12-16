@@ -141,7 +141,11 @@ describe("Apple's permission is written into every build", () => {
     ["a folder's copy", copy],
     ["the store's", store],
   ])("%s: Apple Health read, with nothing to share, and its two sentences", (_name, config) => {
-    expect(config.ios?.entitlements).toEqual({ "com.apple.developer.healthkit": true, "com.apple.developer.healthkit.access": [] });
+    expect(config.ios?.entitlements).toEqual({
+      "com.apple.developer.healthkit": true,
+      "com.apple.developer.healthkit.access": [],
+      "com.apple.developer.applesignin": ["Default"],
+    });
     expect(config.ios?.infoPlist?.["NSHealthShareUsageDescription"]).toBe(IPHONE_ASKS.NSHealthShareUsageDescription);
     expect(config.ios?.infoPlist?.["NSHealthUpdateUsageDescription"]).toBe(IPHONE_ASKS.NSHealthUpdateUsageDescription);
   });

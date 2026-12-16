@@ -705,3 +705,123 @@ describe("told before anybody leaves, while they are still the one signed in (37
     expect(told).toHaveLength(1);
   });
 });
+
+describe("Sign in with Apple on an iPhone (41k-i)", () => {
+  const appleServer = (answer: Route = () => ({ status: 200, body: { user: MEERA, isNewAccount: true, tokens: tokens(7) } })) =>
+    fakeServer({
+      "/v1/auth/apple/phone/start": () => ({ status: 200, body: { nonce: "w".repeat(108) } }),
+      "/v1/auth/apple/phone": answer,
+      "/v1/auth/logout": () => ({ status: 200, body: {} }),
+    });
+
+  it("asks Apple with the server's word, sends Apple's answer and the name Apple's box gave, and keeps the sign-in", async () => {
+    const online = appleServer();
+    const asked: string[] = [];
+    const store = memoryStore(null);
+    const session = createSession({
+      server: { apiUrl: API, ask: online.ask },
+      store,
+      onChange: () => undefined,
+      apple: (nonce) => {
+        asked.push(nonce);
+        return Promise.resolve({ kind: "token", identityToken: "apple-id-token", authorizationCode: "c.0.code", givenName: "Meera", familyName: "Iyer" });
+      },
+    });
+    expect((await session.signInWithApple()).kind).toBe("ok");
+    expect(asked).toEqual(["w".repeat(108)]);
+    expect(online.asked.at(-1)).toMatchObject({
+      path: "/v1/auth/apple/phone",
+      body: { identityToken: "apple-id-token", authorizationCode: "c.0.code", givenName: "Meera", familyName: "Iyer" },
+    });
+    expect(session.state()).toEqual(signedInAs(MEERA));
+    expect(JSON.parse(store.value ?? "null")).toMatchObject({ refreshToken: "refresh-7", user: MEERA });
+  });
+
+  it("sends no name Apple did not hand over, as after the first time", async () => {
+    const online = appleServer();
+    const session = createSession({
+      server: { apiUrl: API, ask: online.ask },
+      store: memoryStore(null),
+      onChange: () => undefined,
+      apple: () => Promise.resolve({ kind: "token", identityToken: "apple-id-token", authorizationCode: null, givenName: null, familyName: null }),
+    });
+    await session.signInWithApple();
+    expect(online.asked.at(-1)?.body).toEqual({ identityToken: "apple-id-token" });
+  });
+
+  it.each([
+    ["closed by the person", { kind: "closed" } as const],
+    ["broken", { kind: "failed" } as const],
+  ])("Apple's box %s: nothing is sent and nobody is signed in", async (_name, answer) => {
+    const online = appleServer();
+    const store = memoryStore(null);
+    const session = createSession({ server: { apiUrl: API, ask: online.ask }, store, onChange: () => undefined, apple: () => Promise.resolve(answer) });
+    expect(await session.signInWithApple()).toEqual(answer);
+    expect(online.asked.map((one) => one.path)).toEqual(["/v1/auth/apple/phone/start"]);
+    expect(store.value).toBeNull();
+  });
+
+  it("a refusal of the server's keeps nobody, and its words reach the screen", async () => {
+    const online = appleServer(() => refusal(401, "apple_failed", "Sign in with Apple didn’t work. Try again, or sign in with your email."));
+    const store = memoryStore(null);
+    const session = createSession({
+      server: { apiUrl: API, ask: online.ask },
+      store,
+      onChange: () => undefined,
+      apple: () => Promise.resolve({ kind: "token", identityToken: "t", authorizationCode: null, givenName: null, familyName: null }),
+    });
+    expect(await session.signInWithApple()).toMatchObject({ kind: "refused", status: 401, message: "Sign in with Apple didn’t work. Try again, or sign in with your email." });
+    expect(store.value).toBeNull();
+  });
+
+  it("tells an owed sign-out before it signs anybody in", async () => {
+    const online = appleServer();
+    const owedStore = memoryStore(JSON.stringify({ signOutOwed: ["refresh-1"] }));
+    const session = createSession({
+      server: { apiUrl: API, ask: online.ask },
+      store: memoryStore(null),
+      owedStore,
+      onChange: () => undefined,
+      apple: () => Promise.resolve({ kind: "token", identityToken: "t", authorizationCode: null, givenName: null, familyName: null }),
+    });
+    await session.signInWithApple();
+    expect(online.asked.map((one) => one.path)).toEqual(["/v1/auth/apple/phone/start", "/v1/auth/logout", "/v1/auth/apple/phone"]);
+    expect(owedStore.value).toBeNull();
+  });
+});
+
+// THE WORST THING ON AN IPHONE (41k-i): Apple keeps the key store after the app is deleted. Meera deletes KWAZO and
+// hands the iPhone on; whoever installs it again must not open as Meera, see her things, or get her notifications.
+describe("the first open of a new install on an iPhone", () => {
+  it("signs out the sign-in an earlier install left: never shown, owed to the server, which ends it", async () => {
+    const server = fakeServer({ "/v1/auth/logout": () => ({ status: 200, body: {} }), "/v1/auth/refresh": () => ({ status: 200, body: { tokens: tokens(9) } }) });
+    const store = memoryStore(kept(1, MEERA));
+    const owedStore = memoryStore(null);
+    const seen: SessionState[] = [];
+    const session = createSession({ server: { apiUrl: API, ask: server.ask }, store, owedStore, onChange: (s) => seen.push(s), firstOpen: () => Promise.resolve(true) });
+    await session.start();
+    expect(seen).toEqual([{ kind: "out", note: null }]);
+    expect(store.value).toBeNull();
+    expect(session.accessToken()).toBeNull();
+    expect(server.asked.map((one) => [one.path, one.body])).toEqual([["/v1/auth/logout", { refreshToken: "refresh-1" }]]);
+    expect(owedStore.value).toBeNull();
+  });
+
+  it("with no internet, the old sign-in is still never shown, and stays owed until the server hears it", async () => {
+    const server = fakeServer({ "/v1/auth/logout": lost });
+    const store = memoryStore(kept(1, MEERA));
+    const owedStore = memoryStore(null);
+    const session = createSession({ server: { apiUrl: API, ask: server.ask }, store, owedStore, onChange: () => undefined, firstOpen: () => Promise.resolve(true) });
+    await session.start();
+    expect(session.state()).toEqual({ kind: "out", note: null });
+    expect(store.value).toBeNull();
+    expect(JSON.parse(owedStore.value ?? "null")).toEqual({ signOutOwed: ["refresh-1"] });
+  });
+
+  it("any later open of the same install opens signed in as ever", async () => {
+    const { session, store } = phone({ "/v1/auth/refresh": () => ({ status: 200, body: { tokens: tokens(2) } }) }, kept(1));
+    await session.start();
+    expect(session.state()).toEqual(signedInAs(RAVI));
+    expect(store.value).not.toBeNull();
+  });
+});

@@ -1,0 +1,470 @@
+// Sign in with Apple on the iPhone (ROADMAP Stage 5 41k-i), against real Postgres. DATABASE_URL-gated. Apple's answers
+// are real signed tokens made here with a test key, checked by the REAL verifier (apple.ts: the signature, Apple as the
+// issuer, KWAZO as the audience, the time, the word), handed that key in place of Apple's: nothing here calls Apple. The
+// claims are in the two shapes Apple's tokens really come in (Apple's "Authenticating users with Sign in with Apple":
+// yes and no as true and false, or as the words "true" and "false"), with the claims Apple adds that KWAZO never reads.
+// Apple's token service is a stand-in that holds what it was asked. Where TEST_REDIS_URL is set (`test:local` and CI's
+// database job) the one-time words live in the real Redis.
+import { createHmac, createSign, generateKeyPairSync, type KeyObject } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import postgres from "postgres";
+import { applePhoneStartResponseSchema, verifyCodePhoneResponseSchema } from "@app/shared";
+import { buildApp } from "../src/app.js";
+import { loadConfig } from "../src/config.js";
+import { createAppleVerifier, type AppleExchange, type AppleRevoke, type AppleTokenService } from "../src/modules/auth/apple.js";
+import { sendAppleForgets } from "../src/modules/auth/appleForgets.js";
+import { createAppleTokenBox } from "../src/modules/auth/appleTokenBox.js";
+import { mintGoogleWord } from "../src/modules/auth/googleWord.js";
+import { softDeleteUser } from "../src/modules/users/repo.js";
+import { createIoRedis, createMemoryRedis } from "../src/redis.js";
+
+const url = process.env["DATABASE_URL"];
+const d = describe.skipIf(url === undefined || url === "");
+
+type App = Awaited<ReturnType<typeof buildApp>>;
+
+const KWAZO = "com.kwazo.app";
+const JWT_SECRET = "aphone41k-test-secret-0123456789abcdef-32"; // dummy test value, gitleaks:allow
+const BOX_KEY = Buffer.alloc(32, 7).toString("base64"); // dummy test value, gitleaks:allow
+const baseEnv = {
+  NODE_ENV: "test",
+  DATABASE_URL: url ?? "",
+  WEB_ORIGIN: "http://localhost:5173",
+  JWT_SECRET, // dummy test value, gitleaks:allow
+  LOG_LEVEL: "error",
+};
+
+// A real Redis keeps an address's counts for a minute after a run: each run its own addresses.
+const RUN = 1 + Math.floor(Math.random() * 200);
+let ipCounter = 0;
+const nextIp = () => `10.${String(RUN)}.${String(Math.floor(ipCounter / 250))}.${String((ipCounter++ % 250) + 1)}`;
+const redisUrl = process.env["TEST_REDIS_URL"];
+
+const appleKey = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const strangerKey = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const KID = "W6WcOKB";
+const ring = { find: (kid: string) => Promise.resolve(kid === KID ? appleKey.publicKey : null) };
+
+const b64url = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+/** A signed identity token in Apple's shape. */
+function identityToken(claims: Record<string, unknown>, key: KeyObject = appleKey.privateKey, header: Record<string, unknown> = {}): string {
+  const signed = `${b64url({ kid: KID, alg: "RS256", ...header })}.${b64url(claims)}`;
+  const signature = createSign("RSA-SHA256").update(signed).sign(key).toString("base64url");
+  return `${signed}.${signature}`;
+}
+
+const nowS = () => Math.floor(Date.now() / 1000);
+/** Apple's own sub: six digits, 32 hex, four digits. */
+const appleSub = (n: number) => `00${String(1000 + n)}.${n.toString(16).padStart(32, "a")}.${String(1000 + n)}`;
+/** Apple's newer tokens: yes and no as true and false. */
+const claimsFor = (sub: string, email: string | undefined, nonce: string, extra: Record<string, unknown> = {}) => ({
+  iss: "https://appleid.apple.com",
+  aud: KWAZO,
+  exp: nowS() + 600,
+  iat: nowS(),
+  sub,
+  c_hash: "dGVzdC1jaGFzaA",
+  ...(email === undefined ? {} : { email, email_verified: true, is_private_email: email.includes("@privaterelay.") }),
+  auth_time: nowS(),
+  nonce_supported: true,
+  real_user_status: 2,
+  nonce,
+  ...extra,
+});
+
+/** A stand-in for Apple's token service: a code is good once, for the person it was made for. */
+function fakeAppleTokens() {
+  const codes = new Map<string, { subject: string; refreshToken: string }>();
+  const revoked: string[] = [];
+  let answer: AppleRevoke = "done";
+  const tokens: AppleTokenService = {
+    exchange: (code, subject): Promise<AppleExchange> => {
+      const made = codes.get(code);
+      codes.delete(code);
+      if (made === undefined) return Promise.resolve({ kind: "refused", reason: "code_refused" });
+      if (made.subject !== subject) return Promise.resolve({ kind: "refused", reason: "other_person" });
+      return Promise.resolve({ kind: "token", refreshToken: made.refreshToken });
+    },
+    revoke: (refreshToken) => {
+      if (answer === "done") revoked.push(refreshToken);
+      return Promise.resolve(answer);
+    },
+  };
+  return {
+    tokens,
+    revoked,
+    codeFor: (subject: string, refreshToken: string) => {
+      const code = `c${Math.random().toString(16).slice(2)}.0.${subject.slice(0, 6)}`;
+      codes.set(code, { subject, refreshToken });
+      return code;
+    },
+    answerWith: (next: AppleRevoke) => {
+      answer = next;
+    },
+  };
+}
+
+d("Sign in with Apple on the iPhone (real Postgres)", () => {
+  const sql = postgres(url ?? "", { prepare: false, max: 8 });
+  const apple = fakeAppleTokens();
+  const box = createAppleTokenBox(BOX_KEY);
+  let app: App | undefined;
+  let unconfigured: App | undefined;
+  const api = (): App => {
+    if (app === undefined) throw new Error("beforeAll did not build the app");
+    return app;
+  };
+
+  const post = (path: string, body: unknown, opts: { ip?: string; origin?: string; to?: App } = {}) =>
+    (opts.to ?? api()).inject({
+      method: "POST",
+      url: path,
+      remoteAddress: opts.ip ?? nextIp(),
+      headers: { "content-type": "application/json", ...(opts.origin === undefined ? {} : { origin: opts.origin }) },
+      payload: JSON.stringify(body),
+    });
+
+  const nonce = async (ip?: string): Promise<string> => {
+    const res = await post("/v1/auth/apple/phone/start", {}, ip === undefined ? {} : { ip });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["cache-control"]).toBe("no-store");
+    return applePhoneStartResponseSchema.parse(JSON.parse(res.body)).nonce;
+  };
+  const signIn = (token: string, more: Record<string, unknown> = {}, ip?: string) =>
+    post("/v1/auth/apple/phone", { identityToken: token, ...more }, ip === undefined ? {} : { ip });
+  const errorOf = (res: { body: string }) => JSON.parse(res.body) as { error: string; message: string };
+  const accounts = async (email: string) => (await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${email}`).map((r) => r.id);
+  const linksOf = async (userId: string) =>
+    (await sql<{ provider: string; subject: string }[]>`SELECT provider, subject FROM auth_identities WHERE user_id = ${userId} ORDER BY provider`).map(
+      (r) => `${r.provider}:${r.subject}`,
+    );
+  const liveSessions = async (userId: string) =>
+    (await sql`SELECT 1 FROM refresh_tokens WHERE user_id = ${userId} AND revoked_at IS NULL`).length;
+
+  beforeAll(async () => {
+    await sql`DELETE FROM users WHERE email LIKE 'aphone41k-%' OR email LIKE '%.aphone41k@privaterelay.appleid.com' OR email LIKE '%.aphone41k@private.icloud.com'`;
+    await sql`DELETE FROM sign_in_revokes`;
+    const redis = redisUrl === undefined || redisUrl === "" ? createMemoryRedis() : createIoRedis(redisUrl);
+    // A real Redis answers once it has connected; until then a sign-in says Apple is down.
+    for (let i = 0; i < 50 && (await redis.incrWithTtl("aphone41k:warm", 5)) === null; i++) {
+      await new Promise((done) => setTimeout(done, 100));
+    }
+    app = await buildApp(loadConfig(baseEnv), {
+      appleVerifier: createAppleVerifier(KWAZO, ring),
+      appleTokens: { tokens: apple.tokens, box },
+      redis,
+    });
+    unconfigured = await buildApp(loadConfig(baseEnv), { appleVerifier: null, appleTokens: null });
+  }, 60_000);
+
+  afterAll(async () => {
+    if (app !== undefined) await app.close();
+    if (unconfigured !== undefined) await unconfigured.close();
+    await sql.end({ timeout: 5 });
+  });
+
+  // THE WORST THING (the plan's line): somebody signs in with Apple and lands in another person's account, with an answer
+  // made for another app, copied, signed by anyone but Apple, or carrying an address Apple has not confirmed.
+  describe("the worst thing: nobody gets into an account that is not theirs", () => {
+    const ravi = "aphone41k-ravi@example.com";
+    let raviId = "";
+
+    beforeAll(async () => {
+      const res = await signIn(identityToken(claimsFor(appleSub(1), ravi, await nonce())));
+      expect(res.statusCode).toBe(200);
+      raviId = (await accounts(ravi))[0] ?? "";
+      expect(raviId).not.toBe("");
+    });
+
+    const attacker = appleSub(666);
+    const refusedCases: [string, (n: string) => string][] = [
+      ["made for another app", (n) => identityToken(claimsFor(attacker, ravi, n, { aud: "com.somebody.else" }))],
+      ["made for KWAZO's website, not the app", (n) => identityToken(claimsFor(attacker, ravi, n, { aud: "com.kwazo.web" }))],
+      ["an address Apple marks unconfirmed", (n) => identityToken(claimsFor(attacker, ravi, n, { email_verified: false }))],
+      ["an address Apple marks unconfirmed in words", (n) => identityToken(claimsFor(attacker, ravi, n, { email_verified: "false" }))],
+      ["an address with no word on whether Apple confirmed it", (n) => identityToken(claimsFor(attacker, ravi, n, { email_verified: undefined }))],
+      ["a confirmation Apple never writes", (n) => identityToken(claimsFor(attacker, ravi, n, { email_verified: "yes" }))],
+      ["signed by a key that is not Apple's", (n) => identityToken(claimsFor(attacker, ravi, n), strangerKey.privateKey)],
+      ["naming a key Apple does not publish", (n) => identityToken(claimsFor(attacker, ravi, n), appleKey.privateKey, { kid: "NotApple" })],
+      ["naming no key", (n) => identityToken(claimsFor(attacker, ravi, n), appleKey.privateKey, { kid: undefined })],
+      ["not issued by Apple", (n) => identityToken(claimsFor(attacker, ravi, n, { iss: "https://appleid.apple.com.evil.example" }))],
+      ["out of date", (n) => identityToken(claimsFor(attacker, ravi, n, { iat: nowS() - 7200, exp: nowS() - 3600 }))],
+      ["made more than an hour ago, whatever its end says", (n) => identityToken(claimsFor(attacker, ravi, n, { iat: nowS() - 7200 }))],
+      ["with no one-time word", () => identityToken(claimsFor(attacker, ravi, "", { nonce: undefined }))],
+      ["with a one-time word the server never gave", () => identityToken(claimsFor(attacker, ravi, "a".repeat(64)))],
+      ["with a word in the server's shape, signed by somebody else", () => identityToken(claimsFor(attacker, ravi, mintGoogleWord("somebody-elses-secret-0123456789abcdef", Date.now(), "apple")))],
+      ["with the server's word for Google's door", () => identityToken(claimsFor(attacker, ravi, mintGoogleWord(JWT_SECRET, Date.now(), "google")))],
+      ["with a word of the server's that ran out", () => identityToken(claimsFor(attacker, ravi, mintGoogleWord(JWT_SECRET, Date.now() - 11 * 60 * 1000, "apple")))],
+      ["with its signature cut off", (n) => identityToken(claimsFor(attacker, ravi, n)).slice(0, -10)],
+      ["signed with the shared-secret kind, Apple's public key as the secret", (n) => {
+        const signed = `${b64url({ kid: KID, alg: "HS256" })}.${b64url(claimsFor(attacker, ravi, n))}`;
+        const secret = appleKey.publicKey.export({ type: "spki", format: "pem" });
+        return `${signed}.${createHmac("sha256", secret).update(signed).digest("base64url")}`;
+      }],
+      ["with no signature at all", (n) => `${b64url({ kid: KID, alg: "none" })}.${b64url(claimsFor(attacker, ravi, n))}.`],
+    ];
+    it.each(refusedCases)("an answer %s is refused, and Ravi's account gains no link and no sign-in", async (_name, make) => {
+      const before = await liveSessions(raviId);
+      const res = await signIn(make(await nonce()), { authorizationCode: apple.codeFor(attacker, "attacker-refresh") });
+      expect(res.statusCode).toBe(401);
+      expect(errorOf(res)).toMatchObject({ error: "apple_failed", message: "Sign in with Apple didn’t work. Try again, or sign in with your email." });
+      expect(res.body).not.toContain("refreshToken");
+      expect(await linksOf(raviId)).toEqual([`apple:${appleSub(1)}`]);
+      expect(await liveSessions(raviId)).toBe(before);
+      expect(await sql`SELECT 1 FROM auth_identities WHERE subject = ${attacker}`).toHaveLength(0);
+    });
+
+    it("Ravi's own answer, copied and sent again, is refused", async () => {
+      const token = identityToken(claimsFor(appleSub(1), ravi, await nonce()));
+      expect((await signIn(token)).statusCode).toBe(200);
+      const again = await signIn(token);
+      expect(again.statusCode).toBe(401);
+      expect(errorOf(again).error).toBe("apple_failed");
+    });
+
+    it("the same answer sent ten times at once signs in once", async () => {
+      const email = "aphone41k-burst@example.com";
+      const token = identityToken(claimsFor(appleSub(2), email, await nonce()));
+      const codes = (await Promise.all(Array.from({ length: 10 }, () => signIn(token)))).map((res) => res.statusCode);
+      expect(codes.filter((code) => code === 200)).toHaveLength(1);
+      expect(codes.filter((code) => code === 401)).toHaveLength(9);
+      expect(await accounts(email)).toHaveLength(1);
+    });
+
+    it("an answer with no address signs in only somebody Apple already linked: a stranger with none makes nothing", async () => {
+      const res = await signIn(identityToken(claimsFor(appleSub(3), undefined, await nonce())));
+      expect(res.statusCode).toBe(403);
+      expect(errorOf(res)).toMatchObject({ error: "apple_no_email", message: "Apple didn’t share a confirmed email address. Sign in with your email instead." });
+      expect(await sql`SELECT 1 FROM auth_identities WHERE subject = ${appleSub(3)}`).toHaveLength(0);
+      // Ravi, linked, signs in with no address, as Apple sends after the first time.
+      const ok = await signIn(identityToken(claimsFor(appleSub(1), undefined, await nonce())));
+      expect(ok.statusCode).toBe(200);
+      expect(verifyCodePhoneResponseSchema.parse(JSON.parse(ok.body)).user.id).toBe(raviId);
+    });
+
+    it("a hidden Apple address is an account of its own, never Ravi's", async () => {
+      const hidden = "x7k2mq9pzd.aphone41k@privaterelay.appleid.com";
+      const res = await signIn(identityToken(claimsFor(appleSub(4), hidden, await nonce())));
+      expect(res.statusCode).toBe(200);
+      const body = verifyCodePhoneResponseSchema.parse(JSON.parse(res.body));
+      expect(body.isNewAccount).toBe(true);
+      expect(body.user.id).not.toBe(raviId);
+      expect(body.user.email).toBe(hidden);
+    });
+
+    it("an account that is no longer open is refused", async () => {
+      const email = "aphone41k-closed@example.com";
+      expect((await signIn(identityToken(claimsFor(appleSub(5), email, await nonce())))).statusCode).toBe(200);
+      await sql`UPDATE users SET status = 'deleted' WHERE email = ${email}`;
+      const res = await signIn(identityToken(claimsFor(appleSub(5), email, await nonce())));
+      expect(res.statusCode).toBe(403);
+      expect(errorOf(res)).toMatchObject({ error: "apple_unavailable", message: "This account was deleted, so it can’t sign in. Use a different account." });
+      expect(res.body).not.toContain("refreshToken");
+    });
+  });
+
+  it("a new person gets an account in the name Apple's box gave, and a phone's session", async () => {
+    const email = "aphone41k-maya@example.com";
+    const res = await signIn(identityToken(claimsFor(appleSub(10), email, await nonce())), { givenName: "Maya", familyName: "Rao" });
+    expect(res.statusCode).toBe(200);
+    expect(res.cookies).toEqual([]);
+    const body = verifyCodePhoneResponseSchema.parse(JSON.parse(res.body));
+    expect(body.isNewAccount).toBe(true);
+    expect(body.user).toMatchObject({ email, displayName: "Maya Rao" });
+    const rows = await sql`SELECT client FROM refresh_tokens WHERE user_id = ${body.user.id} AND revoked_at IS NULL`;
+    expect(rows.map((r) => r["client"] as string)).toEqual(["phone"]);
+  });
+
+  it("Apple's older tokens, yes and no written as words, sign in the same way", async () => {
+    const hidden = "q4w8e2r6ty.aphone41k@privaterelay.appleid.com";
+    const res = await signIn(identityToken(claimsFor(appleSub(11), hidden, await nonce(), { email_verified: "true", is_private_email: "true" })));
+    expect(res.statusCode).toBe(200);
+    expect(verifyCodePhoneResponseSchema.parse(JSON.parse(res.body)).user.email).toBe(hidden);
+  });
+
+  it("Apple's newer hidden addresses (@private.icloud.com) are taken as any other", async () => {
+    const hidden = "zz81kq4mp7.aphone41k@private.icloud.com";
+    const res = await signIn(identityToken(claimsFor(appleSub(12), hidden, await nonce(), { is_private_email: true })));
+    expect(res.statusCode).toBe(200);
+    expect(verifyCodePhoneResponseSchema.parse(JSON.parse(res.body)).user.email).toBe(hidden);
+  });
+
+  it("an account made with an email code is found by the address Apple vouches for, and gains the Apple link", async () => {
+    const email = "aphone41k-coded@example.com";
+    const made = await sql<{ id: string }[]>`INSERT INTO users (email, display_name) VALUES (${email}, 'Coded Person') RETURNING id`;
+    const id = made[0]?.id ?? "";
+    const res = await signIn(identityToken(claimsFor(appleSub(13), email, await nonce())));
+    expect(res.statusCode).toBe(200);
+    const body = verifyCodePhoneResponseSchema.parse(JSON.parse(res.body));
+    expect(body).toMatchObject({ isNewAccount: false, user: { id } });
+    expect(await linksOf(id)).toEqual([`apple:${appleSub(13)}`]);
+  });
+
+  it("a first sign-in on a phone is told by email as signed in with Apple", async () => {
+    const email = "aphone41k-alert@example.com";
+    const deviceKey = "ab".repeat(32);
+    expect((await signIn(identityToken(claimsFor(appleSub(14), email, await nonce())))).statusCode).toBe(200);
+    expect((await signIn(identityToken(claimsFor(appleSub(14), email, await nonce())), { deviceKey })).statusCode).toBe(200);
+    const [id] = await accounts(email);
+    const methods = await sql<{ method: string }[]>`SELECT method FROM sign_in_alerts WHERE user_id = ${id ?? ""}`;
+    expect(methods.map((m) => m.method)).toContain("apple");
+  });
+
+  it("a body without Apple's answer is refused, and so is one with a name past Apple's length", async () => {
+    expect(errorOf(await post("/v1/auth/apple/phone", { token: "x" })).error).toBe("validation_error");
+    const long = await signIn(identityToken(claimsFor(appleSub(15), "aphone41k-long@example.com", await nonce())), { givenName: "M".repeat(101) });
+    expect(long.statusCode).toBe(400);
+    expect(errorOf(long).error).toBe("validation_error");
+  });
+
+  it("a browser is refused both routes: it never holds a token a script can read", async () => {
+    const origin = "http://localhost:5173";
+    expect((await post("/v1/auth/apple/phone/start", {}, { origin })).statusCode).toBe(400);
+    const res = await post("/v1/auth/apple/phone", { identityToken: identityToken(claimsFor(appleSub(16), "aphone41k-browser@example.com", await nonce())) }, { origin });
+    expect(res.statusCode).toBe(400);
+    expect(res.body).not.toContain("refreshToken");
+  });
+
+  it("with Apple not offered, the phone is told so in words", async () => {
+    if (unconfigured === undefined) throw new Error("beforeAll did not build the app");
+    const res = await post("/v1/auth/apple/phone/start", {}, { to: unconfigured });
+    expect(res.statusCode).toBe(503);
+    expect(errorOf(res)).toMatchObject({ error: "apple_not_configured", message: "Sign in with Apple isn’t available. Sign in with your email." });
+  });
+
+  // APPLE'S RULE: deleting an account tells Apple to forget KWAZO. The sign-in keeps Apple's token, locked; the deletion
+  // owes it to Apple in its own step; the worker gives it back.
+  describe("deleting the account tells Apple", () => {
+    it("the sign-in keeps Apple's token locked, never as Apple gave it", async () => {
+      const email = "aphone41k-kept@example.com";
+      const sub = appleSub(20);
+      const res = await signIn(identityToken(claimsFor(sub, email, await nonce())), { authorizationCode: apple.codeFor(sub, "apple-refresh-kept-20") });
+      expect(res.statusCode).toBe(200);
+      const [row] = await sql<{ sealed: string | null }[]>`SELECT sealed_refresh_token AS sealed FROM auth_identities WHERE subject = ${sub}`;
+      expect(row?.sealed).toMatch(/^v1\./);
+      expect(row?.sealed).not.toContain("apple-refresh-kept-20");
+      expect(box.open(row?.sealed ?? "")).toBe("apple-refresh-kept-20");
+    });
+
+    it("a code Apple refuses never fails the sign-in, and keeps nothing", async () => {
+      const email = "aphone41k-badcode@example.com";
+      const sub = appleSub(21);
+      const res = await signIn(identityToken(claimsFor(sub, email, await nonce())), { authorizationCode: "c.0.never-given" });
+      expect(res.statusCode).toBe(200);
+      const [row] = await sql<{ sealed: string | null }[]>`SELECT sealed_refresh_token AS sealed FROM auth_identities WHERE subject = ${sub}`;
+      expect(row?.sealed).toBeNull();
+    });
+
+    it("a code made for somebody else keeps nothing on this person's link", async () => {
+      const email = "aphone41k-swapped@example.com";
+      const sub = appleSub(22);
+      const res = await signIn(identityToken(claimsFor(sub, email, await nonce())), { authorizationCode: apple.codeFor(appleSub(99), "someone-elses-refresh") });
+      expect(res.statusCode).toBe(200);
+      const [row] = await sql<{ sealed: string | null }[]>`SELECT sealed_refresh_token AS sealed FROM auth_identities WHERE subject = ${sub}`;
+      expect(row?.sealed).toBeNull();
+    });
+
+    it("the deletion owes the token to Apple in its own step, and the worker gives it back once", async () => {
+      const email = "aphone41k-deleted@example.com";
+      const sub = appleSub(23);
+      const res = await signIn(identityToken(claimsFor(sub, email, await nonce())), { authorizationCode: apple.codeFor(sub, "apple-refresh-23") });
+      const userId = verifyCodePhoneResponseSchema.parse(JSON.parse(res.body)).user.id;
+      await sql`DELETE FROM sign_in_revokes`;
+      expect(await softDeleteUser(sql, userId)).not.toBeNull();
+      const [link] = await sql<{ sealed: string | null }[]>`SELECT sealed_refresh_token AS sealed FROM auth_identities WHERE subject = ${sub}`;
+      expect(link?.sealed).toBeNull();
+      const owed = await sql<{ sealed_token: string }[]>`SELECT sealed_token FROM sign_in_revokes`;
+      expect(owed.map((o) => box.open(o.sealed_token))).toEqual(["apple-refresh-23"]);
+      const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+      const deps = { sql, apple: { tokens: apple.tokens, box }, log: log as never, now: () => new Date() };
+      expect(await sendAppleForgets(deps)).toEqual({ forgotten: 1, later: 0, givenUp: 0 });
+      expect(apple.revoked).toContain("apple-refresh-23");
+      expect(await sendAppleForgets(deps)).toEqual({ forgotten: 0, later: 0, givenUp: 0 });
+      expect(apple.revoked.filter((t) => t === "apple-refresh-23")).toHaveLength(1);
+    });
+
+    it("Apple not answering keeps the forget owed and tries again later", async () => {
+      const email = "aphone41k-later@example.com";
+      const sub = appleSub(24);
+      const res = await signIn(identityToken(claimsFor(sub, email, await nonce())), { authorizationCode: apple.codeFor(sub, "apple-refresh-24") });
+      const userId = verifyCodePhoneResponseSchema.parse(JSON.parse(res.body)).user.id;
+      await sql`DELETE FROM sign_in_revokes`;
+      await softDeleteUser(sql, userId);
+      const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+      const deps = { sql, apple: { tokens: apple.tokens, box }, log: log as never, now: () => new Date() };
+      apple.answerWith("later");
+      try {
+        expect(await sendAppleForgets(deps)).toEqual({ forgotten: 0, later: 1, givenUp: 0 });
+      } finally {
+        apple.answerWith("done");
+      }
+      const [row] = await sql<{ tries: number; due: boolean }[]>`SELECT tries, not_before > now() AS due FROM sign_in_revokes`;
+      expect(row).toEqual({ tries: 1, due: true });
+      // Its minute passes.
+      await sql`UPDATE sign_in_revokes SET not_before = now() - interval '1 minute'`;
+      expect(await sendAppleForgets(deps)).toEqual({ forgotten: 1, later: 0, givenUp: 0 });
+      expect(await sql`SELECT 1 FROM sign_in_revokes`).toHaveLength(0);
+    });
+
+    it("a token that arrives after its account was deleted is owed to Apple at once", async () => {
+      const email = "aphone41k-late@example.com";
+      const sub = appleSub(25);
+      const first = await signIn(identityToken(claimsFor(sub, email, await nonce())));
+      const userId = verifyCodePhoneResponseSchema.parse(JSON.parse(first.body)).user.id;
+      await sql`DELETE FROM sign_in_revokes`;
+      await softDeleteUser(sql, userId);
+      const { keepAppleToken } = await import("../src/modules/auth/repo.js");
+      expect(await keepAppleToken(sql, { userId, subject: sub, sealed: box.lock("arrived-late") })).toBe("owed");
+      const owed = await sql<{ sealed_token: string }[]>`SELECT sealed_token FROM sign_in_revokes`;
+      expect(owed.map((o) => box.open(o.sealed_token))).toEqual(["arrived-late"]);
+      const [link] = await sql<{ sealed: string | null }[]>`SELECT sealed_refresh_token AS sealed FROM auth_identities WHERE subject = ${sub}`;
+      expect(link?.sealed).toBeNull();
+    });
+  });
+
+  // Item 19's security pass, H1: a stranger with a phone left signed in moves the address, and Undo this change gives it
+  // back. An Apple link made since the move may be theirs (an Apple account at their address links by it), so it goes,
+  // and Apple is told; the person's own Apple link, made before, stays.
+  it("Undo this change drops an Apple link made since the move, and owes Apple its token; the person's own stays", async () => {
+    const maya = "aphone41k-undo-maya@example.com";
+    const res = await signIn(identityToken(claimsFor(appleSub(40), maya, await nonce())));
+    const userId = verifyCodePhoneResponseSchema.parse(JSON.parse(res.body)).user.id;
+    await sql`DELETE FROM sign_in_revokes`;
+    const thief = "aphone41k-undo-thief@example.com";
+    const tokenHash = "e".repeat(64);
+    await sql`
+      INSERT INTO email_changes (id, user_id, old_email, new_email, token_hash, expires_at)
+      VALUES (gen_random_uuid(), ${userId}, ${maya}, ${thief}, ${tokenHash}, now() + interval '14 days')`;
+    await sql`UPDATE users SET email = ${thief} WHERE id = ${userId}`;
+    await sql`INSERT INTO auth_identities (user_id, provider, subject, sealed_refresh_token) VALUES (${userId}, 'apple', ${appleSub(41)}, ${box.lock("thiefs-refresh")})`;
+    const { undoEmailChange } = await import("../src/modules/auth/repo.js");
+    expect(await undoEmailChange(sql, tokenHash)).toMatchObject({ kind: "done", oldEmail: maya });
+    expect(await linksOf(userId)).toEqual([`apple:${appleSub(40)}`]);
+    const owed = await sql<{ sealed_token: string }[]>`SELECT sealed_token FROM sign_in_revokes`;
+    expect(owed.map((o) => box.open(o.sealed_token))).toEqual(["thiefs-refresh"]);
+  });
+
+  // THE LOG NEVER HOLDS THE PERSON: a refusal is one fixed word.
+  it("a refused answer is logged as a short reason, never with the person's address, name or the token", async () => {
+    const warned = vi.spyOn(api().log, "warn");
+    try {
+      const email = "aphone41k-logged-priya@example.com";
+      const late = identityToken(claimsFor(appleSub(30), email, await nonce(), { iat: nowS() - 7200, exp: nowS() - 3600 }));
+      const forged = identityToken(claimsFor(appleSub(30), email, await nonce()), strangerKey.privateKey);
+      const cut = late.split(".").slice(0, 2).join(".");
+      for (const token of [late, forged, cut]) expect((await signIn(token, { givenName: "Priya" })).statusCode).toBe(401);
+      const lines = warned.mock.calls.map((call) => JSON.stringify(call));
+      expect(lines.filter((line) => line.includes("auth.apple.phone_refused"))).toHaveLength(3);
+      for (const line of lines) {
+        expect(line).not.toContain(email);
+        expect(line).not.toContain("Priya");
+        expect(line).not.toContain("eyJ");
+      }
+      expect(lines.join("\n")).toMatch(/"reason":"expired"/);
+      expect(lines.join("\n")).toMatch(/"reason":"bad_signature"/);
+      expect(lines.join("\n")).toMatch(/"reason":"malformed"/);
+    } finally {
+      warned.mockRestore();
+    }
+  });
+});

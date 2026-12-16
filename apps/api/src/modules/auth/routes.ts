@@ -12,13 +12,17 @@ import type { AppConfig } from "../../config.js";
 import type { RedisLike } from "../../redis.js";
 import type { EmailSender } from "./email.js";
 import { refusalReason, type GooglePhoneVerifier, type GoogleVerifier } from "./google.js";
+import { AppleRefused, AppleUnreachable, type AppleIdentity, type AppleTokenService, type AppleVerifier } from "./apple.js";
+import type { AppleTokenBox } from "./appleTokenBox.js";
 import { googleWordSecondsLeft, mintGoogleWord } from "./googleWord.js";
 import { WrongGuessError } from "./errors.js";
 import { createDualRateLimit } from "./rateLimit.js";
 import { createCodeDoor } from "./codeDoor.js";
 import type { RobotCheck } from "../orgs/gymPage/robotCheck.js";
 import {
+  APPLE_PHONE_WORDS,
   KNOWN_BROWSER_KEEP_DAYS,
+  applePhoneSignInRequestSchema,
   confirmCodeCheckRequestSchema,
   googlePhoneSignInRequestSchema,
   phoneRefreshRequestSchema,
@@ -186,6 +190,10 @@ export function registerAuthRoutes(
     googleVerifier?: GoogleVerifier | null;
     /** The phone's Google sign-in; null = Google not configured, and the phone is told so. */
     googlePhoneVerifier?: GooglePhoneVerifier | null;
+    /** Sign in with Apple on the iPhone (41k-i); null = not offered, and the phone is told so. */
+    appleVerifier?: AppleVerifier | null;
+    /** Apple's token for a sign-in, asked for and kept locked; null = no key, and none is kept (production refuses). */
+    appleTokens?: { tokens: AppleTokenService; box: AppleTokenBox } | null;
     robotCheck: RobotCheck;
     /** Tests only: a hasher that can hold a password check open; unset is argon2id. */
     hasher?: service.PasswordHasher;
@@ -210,6 +218,8 @@ export function registerAuthRoutes(
   };
   const googleVerifier = deps.googleVerifier ?? null;
   const googlePhoneVerifier = deps.googlePhoneVerifier ?? null;
+  const appleVerifier = deps.appleVerifier ?? null;
+  const appleTokens = deps.appleTokens ?? null;
   const authDeps: service.AuthDeps = {
     sql: deps.sql,
     config: deps.config,
@@ -585,6 +595,59 @@ export function registerAuthRoutes(
     if (uses === null) return googlePhoneRefusal(req, reply, 503, "google_down");
     if (uses !== 1) return refused("word_used");
     const { user, tokens, isNewAccount, alertId } = await service.googleSignIn(authDeps, identity, requestMeta(req), "phone", false, input.deviceKey ?? null);
+    noteAlert(req, alertId);
+    return reply.header("cache-control", "no-store").status(200).send({ user, isNewAccount, tokens });
+  });
+
+  // ── Apple on the iPhone (ROADMAP Stage 5 41k-i) ─────────────────────────────
+  // Google's road, with Apple's box: a one-time word signed for Apple's door alone (googleWord.ts), Apple's signed answer
+  // checked here against Apple's own keys (apple.ts) and the word marked used in Redis, so a copied answer signs nobody
+  // in again. Then the sign-in's own token is asked of Apple and kept, locked, before the reply, so that deleting the
+  // account can tell Apple to forget KWAZO; that step never fails the sign-in. No per-address gate, for Google's reason.
+  const appleWordUsedKey = (word: string) => `apple_word_used:${sha256Hex(word)}`;
+  const applePhoneRefusal = (req: FastifyRequest, reply: FastifyReply, status: number, error: keyof typeof APPLE_PHONE_WORDS) =>
+    reply.status(status).send({ error, message: APPLE_PHONE_WORDS[error], requestId: req.id });
+
+  app.post("/v1/auth/apple/phone/start", async (req, reply) => {
+    if (refusedFromABrowser(req, reply)) return;
+    if (appleVerifier === null) return applePhoneRefusal(req, reply, 503, "apple_not_configured");
+    const nonce = mintGoogleWord(deps.config.JWT_SECRET, Date.now(), "apple");
+    return reply.header("cache-control", "no-store").status(200).send({ nonce });
+  });
+
+  app.post("/v1/auth/apple/phone", { onResponse: sendAlertAfterReply }, async (req, reply) => {
+    if (refusedFromABrowser(req, reply)) return;
+    const input = parseBody(applePhoneSignInRequestSchema, req, reply);
+    if (input === null) return;
+    if (appleVerifier === null) return applePhoneRefusal(req, reply, 503, "apple_not_configured");
+    const refused = (reason: string) => {
+      app.log.warn({ event: "auth.apple.phone_refused", reason }, "apple phone sign-in refused");
+      return applePhoneRefusal(req, reply, 401, "apple_failed");
+    };
+    let identity: AppleIdentity;
+    try {
+      identity = await appleVerifier.verify(input.identityToken);
+    } catch (err) {
+      if (err instanceof AppleUnreachable) return applePhoneRefusal(req, reply, 503, "apple_down");
+      return refused(err instanceof AppleRefused ? err.reason : "other");
+    }
+    // Only once the answer is Apple's: a junk body marks nobody's word.
+    const left = googleWordSecondsLeft(deps.config.JWT_SECRET, identity.nonce, Date.now(), "apple");
+    if (left === null) return refused("word_not_ours");
+    const uses = await deps.redis.incrWithTtl(appleWordUsedKey(identity.nonce), left);
+    if (uses === null) return applePhoneRefusal(req, reply, 503, "apple_down");
+    if (uses !== 1) return refused("word_used");
+    const name = [input.givenName, input.familyName].filter((part): part is string => part !== undefined && part !== "").join(" ");
+    const { user, tokens, isNewAccount, alertId } = await service.appleSignIn(
+      authDeps,
+      identity,
+      name === "" ? null : name,
+      requestMeta(req),
+      input.deviceKey ?? null,
+    );
+    if (input.authorizationCode !== undefined) {
+      await service.keepAppleToken(authDeps, appleTokens, { userId: user.id, subject: identity.subject, code: input.authorizationCode });
+    }
     noteAlert(req, alertId);
     return reply.header("cache-control", "no-store").status(200).send({ user, isNewAccount, tokens });
   });

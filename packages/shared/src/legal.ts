@@ -176,6 +176,14 @@ export const OUTSIDE_SERVICES = [
     gets: "Google receives information indicating that the user is signing in to KWAZO. Google provides KWAZO with the user's Google identifier, email address, and name.",
   },
   {
+    id: "apple_sign_in",
+    healthData: false,
+    businessData: false,
+    name: "Sign in with Apple",
+    forWhat: "Enables users to authenticate through their Apple Accounts on iPhones, where selected, and ends that sign-in when they delete their KWAZO account.",
+    gets: "Apple receives information indicating that the user is signing in to KWAZO, and KWAZO's request to end the sign-in when the user deletes their account. Apple provides KWAZO with the user's Apple identifier, an email address (the user's own, or a private address that Apple forwards to it, as the user chooses), and, the first time, the name the user chooses to share.",
+  },
+  {
     id: "cloudflare",
     healthData: false,
     businessData: true,
@@ -336,6 +344,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           ),
           p("When you give your date of birth, KWAZO also reads your device's time zone and its language and region setting, to work out which minimum age applies where you are (Section 12). The language and region setting is not kept."),
           p("If you choose to sign in with Google, Google provides KWAZO with your Google account identifier, email address, and name."),
+          p("If you choose to sign in with Apple on an iPhone, Apple provides KWAZO with your Apple account identifier, an email address, and, the first time, the name you choose to share. If you choose to hide your email address, Apple gives KWAZO a private address that forwards to your own, and KWAZO's emails reach you through it. You can change the email address of your KWAZO account in Settings."),
           h3("3.2. Authentication and Sign-In Information"),
           p("To keep your account secure and prevent unauthorized access, we collect:"),
           list(
@@ -344,9 +353,10 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "Information identifying the browser or mobile device used to sign in.",
             `Whether you selected "Shared computer" when signing in on the website and, if you did, when that sign-in was last used, so that it can end after ${String(SHARED_COMPUTER_RULES.idleMinutes)} minutes without use.`,
             "When you enter a code sent to your email to confirm your identity before changing a business's payment account, the time the code was entered and the sign-in in which it was entered.",
-            `When your account is signed in on a browser or device it has not used before: the time of the sign-in, the name of the browser or type of device (for example, "Chrome on Windows" or "KWAZO app on Android"), and whether you signed in with an email code or with Google. These are sent in a security email to the email address your account had at the time, so that you can sign your account out on all devices if the sign-in was not yours, and the email's record is deleted ${String(SIGN_IN_ALERT_KEEP_DAYS)} days after the sign-in. To recognize a browser or device, the website keeps a random identifier in a cookie on that browser, and the Application keeps a random identifier in your device's secure storage; KWAZO keeps only a non-reversible form of each identifier, with when it was last used. A browser or device not used for ${String(KNOWN_BROWSER_KEEP_DAYS)} days is forgotten. A sign-in that cannot be recognized, such as one in an earlier version of the Application, is treated as new.`,
+            `When your account is signed in on a browser or device it has not used before: the time of the sign-in, the name of the browser or type of device (for example, "Chrome on Windows" or "KWAZO app on Android"), and whether you signed in with an email code, with Google, or with Apple. These are sent in a security email to the email address your account had at the time, so that you can sign your account out on all devices if the sign-in was not yours, and the email's record is deleted ${String(SIGN_IN_ALERT_KEEP_DAYS)} days after the sign-in. To recognize a browser or device, the website keeps a random identifier in a cookie on that browser, and the Application keeps a random identifier in your device's secure storage; KWAZO keeps only a non-reversible form of each identifier, with when it was last used. A browser or device not used for ${String(KNOWN_BROWSER_KEEP_DAYS)} days is forgotten. A sign-in that cannot be recognized, such as one in an earlier version of the Application, is treated as new.`,
             `When a business's payment account, owners, staff or staff permissions are changed, or its member list is downloaded, the name of the browser and type of device used (for example, "Chrome on Windows"). This is included, with the name of the person who made the change and the time of the change, in a security email sent to each owner of the business, so that an owner can sign that person out if the change was not expected. It is deleted ${String(OWNER_ALERT_KEEP_DAYS)} days after the change.`,
           ),
+          p("If you sign in with Apple, KWAZO keeps a token that Apple gives for that sign-in, stored encrypted. When you delete your account, KWAZO sends the token back to Apple to end KWAZO's access to your Apple sign-in, and then deletes it."),
           p(`KWAZO's servers also record the IP address of each request in server logs, to keep the Services secure. These logs are kept on a rolling basis: each part of KWAZO's server software keeps no more than ${String(SERVER_LOG_MOST_MEGABYTES)} megabytes of stored log files, and older entries are deleted automatically.`),
           h3("3.3. Fitness Profile and Onboarding Information"),
           p("During account setup, and afterwards on the pages that first use them, we collect information used to personalize fitness and nutrition features:"),
@@ -949,7 +959,7 @@ export function termsOfUse(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "Access or use another individual's account without authorization.",
           ),
           p("9.3. Intellectual property. KWAZO and its licensors own all intellectual property rights in the Services, including the software, visual design, written content, and exercise materials. Except for the license in Section 9.1, these Terms grant you no rights in them."),
-          p("9.4. Services provided by others. Some features rely on services provided by others, such as Google Play, the Apple App Store, Google Sign-In, Google Health Connect, Apple Health, and Square. Your use of those services is also governed by their own terms."),
+          p("9.4. Services provided by others. Some features rely on services provided by others, such as Google Play, the Apple App Store, Google Sign-In, Sign in with Apple, Google Health Connect, Apple Health, and Square. Your use of those services is also governed by their own terms."),
         ],
       },
       {
