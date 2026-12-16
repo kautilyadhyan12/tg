@@ -1,23 +1,27 @@
-import type { PhotoScansLeft, ScanPacksView } from "@app/shared";
+import { scanPacksViewSchema, subscriptionCheckSchema, type PhotoScansLeft, type ScanPacksView } from "@app/shared";
+import type { Session } from "../../session/session";
 import type { ProNow } from "../pro/ProState";
-import { MONTH_NAMES } from "./day";
+import { againWords } from "./photo";
 
 // 100 extra photo scans for ₹49 (ROADMAP Stage 5 21i-ii; Kd, rulings/2026-12-09-business-prices-plan.md and
 // rulings/2026-12-15-21i-ii.md): what the camera says under its picture, and when it offers them. The server says who may
 // buy them (`offered`, a member of a business on India's price list) and how many are left; the phone only shows it.
 
-/** The price as Kd set it in Google Play, said on the camera's button before the store is asked; the box shows the
- *  store's own (`PackPriceAnswer`), which is what is charged. */
+/** The price as Kd set it in Google Play, said on the camera's button until the store has been asked; after that the
+ *  button says the store's own (`PackPriceAnswer`), which is what is charged, as the box does. */
 export const PACK_PRICE = "₹49";
 
+/** "Get 100 more photo scans · ₹49", with the store's price once it has been read. */
+export const buttonWords = (price: string | null): string => `Get 100 more photo scans · ${price ?? PACK_PRICE}`;
+
 export const PACK_WORDS = {
-  button: `Get 100 more photo scans · ${PACK_PRICE}`,
   title: "100 more photo scans",
   paidOnce: "paid once",
   noExpiry: "They don’t expire",
   notNow: "Not now",
   loading: "Loading the price…",
-  none: "Extra scans can’t be bought on this phone.",
+  /** The store sells this Google account nothing: Google Play's own country is not India, or the product is not set up. */
+  none: "Extra scans aren’t sold to this Google Play account.",
   offline: "You’re offline. Connect and try again.",
   priceFailed: "Couldn’t load the price. Try again.",
   tryAgain: "Try again",
@@ -53,11 +57,21 @@ export function wholePrice(priceText: string): string {
 const extraScans = (n: number): string => `${String(n)} extra photo ${n === 1 ? "scan" : "scans"}`;
 const windowWords = (window: PhotoScansLeft["window"]): string => (window === "day" ? "today" : "this month");
 
-/** When more scans come, by the phone's own calendar: tomorrow, or the first of next month. */
-function moreWords(window: PhotoScansLeft["window"], now: Date): string {
-  if (window === "day") return "More tomorrow.";
-  return `More on 1 ${MONTH_NAMES[(now.getMonth() + 1) % 12] ?? ""}.`;
+/** When the server counts afresh (21i-ii round one, H2): its day and its month are UTC's (`quotas/service.ts` `resetsAt`),
+ *  so in India they turn at 5:30 in the morning, never at the phone's own midnight. */
+export function scansComeBackAt(window: PhotoScansLeft["window"], now: Date): Date {
+  return new Date(
+    window === "day"
+      ? Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)
+      : Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1),
+  );
 }
+
+/** "later today", "tomorrow" or "on 1 January": when the server counts afresh, said on the phone's own calendar. */
+const againAt = (window: PhotoScansLeft["window"], now: Date): string => againWords(scansComeBackAt(window, now).toISOString(), now) ?? "soon";
+
+/** "More tomorrow.", "More later today." or "More on 1 January.". */
+const moreWords = (window: PhotoScansLeft["window"], now: Date): string => `More ${againAt(window, now)}.`;
 
 /** What the camera's foot holds for photos: its line, and the one thing it offers under it. */
 export interface ScanFoot {
@@ -86,13 +100,19 @@ export function scanFoot(scans: PhotoScansLeft | null, packs: ScanPacksView | nu
   if (extra !== null && extra.usableToday > 0) return { line: `${extraScans(extra.left)} left.`, offer: "none" };
   if (extra !== null) {
     return {
-      line: `You’ve reached ${String(extra.mostADay)} scans today, the daily maximum. Your ${String(extra.left)} extra ${extra.left === 1 ? "scan is" : "scans are"} saved for tomorrow.`,
+      line: `You’ve reached ${String(extra.mostADay)} scans today, the daily maximum. Your ${String(extra.left)} extra ${extra.left === 1 ? "scan is" : "scans are"} saved for ${savedFor(now)}.`,
       offer: "none",
     };
   }
   const line = `No photo scans left ${windowWords(scans.window)}. ${moreWords(scans.window, now)}`;
   if (packs?.offered === true && sells) return { line, offer: "buy" };
   return { line, offer: pro === "free" ? "see_pro" : "none" };
+}
+
+/** "tomorrow" or "later today": when the most a day is counted afresh, by the server's UTC day. */
+function savedFor(now: Date): string {
+  const at = againAt("day", now);
+  return at.startsWith("on ") ? at.slice(3) : at;
 }
 
 /** Whether a photo, of a meal or a label, can be scanned now: a count not read never stops one. */
@@ -104,4 +124,35 @@ export function labelCostWords(scans: PhotoScansLeft | null, packs: ScanPacksVie
   if (scans === null || scans.left === null) return "Uses 1 photo scan.";
   if (scans.left === 0 && packs !== null && packs.usableToday > 0) return `Uses 1 of your ${extraScans(packs.left)}.`;
   return `Uses 1 photo scan. ${String(scans.left)} of ${String(scans.limit)} left ${windowWords(scans.window)}.`;
+}
+
+/** Extra scans paid for that the server has not counted yet: said on the camera, with Check again, for the person who paid
+ *  alone. `before` is their count of extra scans before the purchase; `at` is when it was paid (`Date.now()`). */
+export interface PackWaiting {
+  userId: string;
+  kind: "received" | "pending";
+  before: number;
+  at: number;
+}
+
+/** How long the camera keeps saying a payment is on its way (21i-ii round one, H1): a payment Google never completes (a
+ *  UPI or bank payment not finished, or cancelled) must not hold the camera for ever. After it, the camera offers the scans
+ *  again, and Google itself refuses a second purchase while the first is still pending (`PACK_WORDS.finishing`). As long as
+ *  CLAUDE.md lets a page check while waiting on someone. */
+export const PACK_WAIT_MS = 15 * 60_000;
+
+/** The waiting payment still said for this person now, or null. */
+export function packWaitingFor(waiting: PackWaiting | null, userId: string | null, nowMs: number): PackWaiting | null {
+  if (waiting === null || userId === null || waiting.userId !== userId) return null;
+  return nowMs - waiting.at < PACK_WAIT_MS ? waiting : null;
+}
+
+/** Asks the server to read the person's purchases at RevenueCat, then reads their extra scans: null where either was not
+ *  answered, or anybody but `userId` is signed in by then. */
+export async function readPacksAfterPaying(session: Session, userId: string): Promise<ScanPacksView | null> {
+  await session.signedIn({ method: "POST", path: "/v1/subscription/check" }, subscriptionCheckSchema);
+  const answer = await session.signedIn({ method: "GET", path: "/v1/nutrition/scan-packs" }, scanPacksViewSchema);
+  const now = session.state();
+  if (now.kind !== "in" || now.user.id !== userId) return null;
+  return answer.kind === "ok" ? answer.data : null;
 }

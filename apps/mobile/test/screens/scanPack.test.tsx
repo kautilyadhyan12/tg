@@ -8,7 +8,7 @@ import type { NutritionTargetsResponse } from "@app/shared";
 import { App } from "../../src/App";
 import { MONTH_NAMES } from "../../src/screens/food/day";
 import type { BuyAnswer, PackPriceAnswer, PurchaseStore } from "../../src/purchases/port";
-import { RAVI, fakeServer, kept, memoryStore, tokens, type Reply } from "../kit";
+import { RAVI, fakeServer, kept, memoryStore, profile, tokens, type Reply } from "../kit";
 
 // The camera package, stood in for in the tests: how many photos it took.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -22,9 +22,10 @@ const TARGETS: NutritionTargetsResponse = { targets: PLAN, missing: [], targetWr
 const IRON = { own: null, businesses: [{ id: "4c1d2e3f-5a6b-4c7d-8e9f-0a1b2c3d4e5f", name: "Iron Temple Pune" }] };
 
 /** The server: today's 3 scans used, and Ravi's extra scans as the test sets them. */
-function serverFor(packs: { offered: boolean; left: number; usableToday: number }, opts: { scans?: object; pro?: boolean } = {}) {
+function serverFor(packs: { offered: boolean; left: number; usableToday: number }, opts: { scans?: object; pro?: boolean; routes?: Record<string, () => Reply> } = {}) {
   const now = { ...packs, mostADay: 15 };
   const fake = fakeServer({
+    ...opts.routes,
     "/v1/auth/refresh": ok({ tokens: tokens(2) }),
     "/v1/nutrition/targets": ok(TARGETS),
     "/v1/nutrition/foods/recent": ok({ items: [] }),
@@ -203,12 +204,96 @@ describe("the box, as Ravi meets it", () => {
     expect(await screen.findByText("Google Play is still finishing your last purchase. Check again in a minute.")).toBeTruthy();
   });
 
-  it("a Google account the store sells nothing to: said, with nothing to press but Close", async () => {
+  it("round one's L2: a Google account the store sells nothing to is told once, and then never offered them again", async () => {
     const { fake } = serverFor({ offered: true, left: 0, usableToday: 0 });
     await openCamera(fake, storeFor({ price: { kind: "none" } }));
     await fireEvent.press(await screen.findByRole("button", { name: BUTTON }));
-    expect(await screen.findByText("Extra scans can’t be bought on this phone.")).toBeTruthy();
+    expect(await screen.findByText("Extra scans aren’t sold to this Google Play account.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Buy for/ })).toBeNull();
+    await fireEvent.press(within(screen.getByTestId("scan-pack-offer")).getByRole("button", { name: "Close" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: BUTTON })).toBeNull();
+    });
+    // The shutter is the camera's again: no box that only says the same.
+    await fireEvent.press(screen.getByRole("button", { name: "Take photo" }));
+    await waitFor(() => {
+      expect(camera.pictures).toBe(1);
+    });
+  });
+
+  it("round one's L3: once the store has said its price, the camera's button says the same one", async () => {
+    const { fake } = serverFor({ offered: true, left: 0, usableToday: 0 });
+    await openCamera(fake, storeFor({ price: { kind: "ok", priceText: "₹59.00" } }));
+    await fireEvent.press(await screen.findByRole("button", { name: BUTTON }));
+    expect(await screen.findByRole("button", { name: "Buy for ₹59" })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Not now" }));
+    expect(await screen.findByRole("button", { name: "Get 100 more photo scans · ₹59" })).toBeTruthy();
+  });
+
+  it("round one's H1: a payment Google never finishes never shuts Ravi out: the shutter opens the box on it, with Check again", async () => {
+    const { fake } = serverFor({ offered: true, left: 0, usableToday: 0 });
+    const store = storeFor({ buy: { kind: "pending" } });
+    await openCamera(fake, store);
+    await fireEvent.press(await screen.findByRole("button", { name: BUTTON }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹49" }));
+    await fireEvent.press(within(await screen.findByTestId("scan-pack-waiting")).getByRole("button", { name: "Close" }));
+    await waitFor(() => {
+      expect(screen.queryByTestId("scan-pack-waiting")).toBeNull();
+    });
+    // The count never grows. The shutter takes no photo the server would refuse: it opens the box on the payment.
+    await fireEvent.press(screen.getByRole("button", { name: "Take photo" }));
+    const box = within(await screen.findByTestId("scan-pack-waiting"));
+    expect(box.getByText("Your scans are added once Google Play has your payment.")).toBeTruthy();
+    expect(box.getByRole("button", { name: "Check again" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Buy for/ })).toBeNull();
+    expect(camera.pictures).toBe(0);
+    expect(store.calls.filter((c) => c.startsWith("buyPack"))).toHaveLength(1);
+  });
+});
+
+describe("WORST THING: nobody else is told of Ravi's payment", () => {
+  it("Ravi pays, signs out, and Asha signs in on his phone: her camera says nothing of it", async () => {
+    const ASHA = { ...RAVI, id: "2c9e7d41-5a3b-4f6e-8d2c-1b0a9f8e7d6c", email: "asha@example.com", displayName: "Asha" };
+    const { fake } = serverFor(
+      { offered: true, left: 0, usableToday: 0 },
+      {
+        routes: {
+          "/v1/auth/logout": ok({}),
+          "/v1/auth/code/send": ok({ message: "Sent.", resendAfterSeconds: 60, expiresInSeconds: 600 }),
+          "/v1/auth/code/verify": ok({ user: ASHA, isNewAccount: false, tokens: tokens(7) }),
+        },
+      },
+    );
+    // Who the server answers /v1/users/me for: Ravi until Asha's sign-in.
+    const ask: typeof fake.ask = (url, init) =>
+      new URL(url).pathname === "/v1/users/me" && init.headers?.authorization === "Bearer access-7"
+        ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(profile(true, ASHA)) })
+        : fake.ask(url, init);
+    await openCamera({ ...fake, ask }, storeFor());
+    await fireEvent.press(await screen.findByRole("button", { name: BUTTON }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹49" }));
+    await fireEvent.press(within(await screen.findByTestId("scan-pack-waiting")).getByRole("button", { name: "Close" }));
+    await waitFor(() => {
+      expect(screen.queryByTestId("scan-pack-waiting")).toBeNull();
+    });
+    expect(screen.getByText("Google Play has your payment. Your scans can take a minute to show here.")).toBeTruthy();
+    await fireEvent.press(screen.getAllByRole("button", { name: "Close" })[0] ?? screen.getByRole("button", { name: "Close" }));
+
+    await fireEvent.press(await screen.findByRole("tab", { name: "Me" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Sign out" }));
+    const inTheBox = screen.getAllByRole("button", { name: "Sign out" })[1];
+    if (inTheBox === undefined) throw new Error("the box's Sign out was expected");
+    await fireEvent.press(inTheBox);
+    await fireEvent.changeText(await screen.findByLabelText("Email"), "asha@example.com");
+    await fireEvent.press(screen.getByRole("button", { name: "Continue" }));
+    await fireEvent.changeText(await screen.findByLabelText("6-digit code"), "123456");
+    await fireEvent.press(screen.getByRole("button", { name: "Continue" }));
+
+    await fireEvent.press(await screen.findByRole("tab", { name: "Food" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Scan food" }));
+    expect(await screen.findByRole("button", { name: BUTTON })).toBeTruthy();
+    expect(screen.queryByText("Google Play has your payment. Your scans can take a minute to show here.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
   });
 });
 

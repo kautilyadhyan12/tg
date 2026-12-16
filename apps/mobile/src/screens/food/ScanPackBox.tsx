@@ -1,4 +1,4 @@
-import { scanPacksViewSchema, subscriptionCheckSchema, type ScanPacksView } from "@app/shared";
+import type { ScanPacksView } from "@app/shared";
 import { useEffect, useRef, useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
 import { Button } from "../../look/Button";
@@ -9,32 +9,13 @@ import { Sheet } from "../../look/Sheet";
 import { Txt } from "../../look/Txt";
 import { usePurchaseStore, type PackPriceAnswer } from "../../purchases/port";
 import { useSession } from "../../session/SessionProvider";
-import type { Session } from "../../session/session";
-import { PACK_WORDS, addedWords, afterOwnWords, buyWords, mostADayWords, throughWords, wholePrice } from "./scanPack";
+import { PACK_WORDS, addedWords, afterOwnWords, buyWords, mostADayWords, readPacksAfterPaying, throughWords, wholePrice, type PackWaiting } from "./scanPack";
 
 // The box that sells 100 extra photo scans (ROADMAP Stage 5 21i-ii; Kd's drawing of 2026-12-15, rulings/2026-12-15-21i-ii.md),
 // opened from the camera's "Get 100 more photo scans" or its shutter once the day's scans are used. Google Play takes the
 // payment; the server asks RevenueCat itself (`POST /v1/subscription/check`) and only its count of extra scans says they were
 // added. The phone's word that it bought is never believed, and nothing is bought, or shown, for anybody but the person
 // signed in when it was pressed.
-
-/** Paid, and the server's count has not grown yet: said on the camera, with Check again, until it has. `before` is the
- *  count of extra scans before the purchase. Kept by the scanner, for the person who paid alone. */
-export interface PackWaiting {
-  userId: string;
-  kind: "received" | "pending";
-  before: number;
-}
-
-/** Asks the server to read the person's purchases at RevenueCat, then reads their extra scans: null where either was not
- *  answered, or somebody else signed in meanwhile. */
-export async function readPacksAfterPaying(session: Session, userId: string): Promise<ScanPacksView | null> {
-  await session.signedIn({ method: "POST", path: "/v1/subscription/check" }, subscriptionCheckSchema);
-  const answer = await session.signedIn({ method: "GET", path: "/v1/nutrition/scan-packs" }, scanPacksViewSchema);
-  const now = session.state();
-  if (now.kind !== "in" || now.user.id !== userId) return null;
-  return answer.kind === "ok" ? answer.data : null;
-}
 
 type Stage = { kind: "offer" } | { kind: "added"; left: number } | { kind: "received" } | { kind: "pending" } | { kind: "test" };
 type Price = { kind: "loading" } | PackPriceAnswer;
@@ -46,13 +27,19 @@ interface ScanPackBoxProps {
   mostADay: number;
   /** The extra scans the person has now: a purchase is told by the server's count growing past it. */
   before: number;
+  /** A payment of this person's on its way: the box opens on it, with Check again, never on a second Buy (round one, H1). */
+  waiting: PackWaiting | null;
   onClose: () => void;
   /** The server's count, read after paying: the camera's line is drawn from it. */
   onChanged: (view: ScanPacksView) => void;
   onWaiting: (waiting: PackWaiting | null) => void;
+  /** The store's own price, read for this person: the camera's button says it too (round one, L3). */
+  onPrice: (priceText: string) => void;
+  /** The store sells this person nothing: the camera stops offering it (round one, L2). */
+  onUnsold: () => void;
 }
 
-export function ScanPackBox({ open, ownADay, mostADay, before, onClose, onChanged, onWaiting }: ScanPackBoxProps) {
+export function ScanPackBox({ open, ownADay, mostADay, before, waiting, onClose, onChanged, onWaiting, onPrice, onUnsold }: ScanPackBoxProps) {
   const store = usePurchaseStore();
   const { session, state } = useSession();
   const me = state.kind === "in" ? state.user.id : null;
@@ -61,13 +48,26 @@ export function ScanPackBox({ open, ownADay, mostADay, before, onClose, onChange
   const [busy, setBusy] = useState<"buy" | "check" | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
-  // The count the purchase is measured against, taken when Buy is pressed.
+  // The count the purchase is measured against, taken when Buy is pressed, and when it was paid: Check again never
+  // makes a payment newer than it is, so the camera's wait still ends when it should (PACK_WAIT_MS).
   const from = useRef(before);
+  const paidAt = useRef(0);
   const opened = useRef(0);
+  // The camera's own callbacks, the newest of them, for an answer the store gives later.
+  const tell = useRef({ onPrice, onUnsold });
+  tell.current = { onPrice, onUnsold };
 
+  // Each opening starts on the offer, or on the payment still on its way, measured against the count before it.
+  const waitingOnOpen = useRef(waiting);
+  waitingOnOpen.current = waiting;
   useEffect(() => {
     if (!open) return;
-    setStage({ kind: "offer" });
+    const paid = waitingOnOpen.current;
+    if (paid !== null) {
+      from.current = paid.before;
+      paidAt.current = paid.at;
+    }
+    setStage(paid === null ? { kind: "offer" } : { kind: paid.kind });
     setBusy(null);
     setSaid(null);
   }, [open]);
@@ -80,7 +80,10 @@ export function ScanPackBox({ open, ownADay, mostADay, before, onClose, onChange
     void (async () => {
       const ready = await store.prepare(me);
       const answer: PackPriceAnswer = ready ? await store.packPrice(me) : { kind: "offline" };
-      if (opened.current === mine) setPrice(answer);
+      if (opened.current !== mine) return;
+      setPrice(answer);
+      if (answer.kind === "ok") tell.current.onPrice(answer.priceText);
+      if (answer.kind === "none") tell.current.onUnsold();
     })();
     return () => {
       opened.current += 1;
@@ -109,7 +112,7 @@ export function ScanPackBox({ open, ownADay, mostADay, before, onClose, onChange
       setStage({ kind: "test" });
       return "added";
     }
-    onWaiting({ userId: id, kind: paid, before: from.current });
+    onWaiting({ userId: id, kind: paid, before: from.current, at: paidAt.current });
     setStage({ kind: paid });
     return "waiting";
   };
@@ -122,6 +125,7 @@ export function ScanPackBox({ open, ownADay, mostADay, before, onClose, onChange
     from.current = before;
     const bought = await store.buyPack(id);
     if (!stillMe(id)) return;
+    paidAt.current = Date.now();
     if (bought.kind === "bought") await confirm(id, "received");
     else if (bought.kind === "pending") await confirm(id, "pending");
     else if (bought.kind === "already") setSaid(PACK_WORDS.finishing);

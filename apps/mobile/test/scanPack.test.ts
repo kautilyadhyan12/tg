@@ -7,7 +7,8 @@
 // Pro) is offered them; or a member of a business is sent to KWAZO Pro (Kd, 2026-12-13).
 import { describe, expect, it } from "vitest";
 import type { PhotoScansLeft, ScanPacksView } from "@app/shared";
-import { canScanPhoto, labelCostWords, scanFoot, wholePrice, type ScanFoot } from "../src/screens/food/scanPack";
+import { PACK_WAIT_MS, buttonWords, canScanPhoto, labelCostWords, packWaitingFor, readPacksAfterPaying, scanFoot, wholePrice, type PackWaiting, type ScanFoot } from "../src/screens/food/scanPack";
+import type { Session } from "../src/session/session";
 import type { ProNow } from "../src/screens/pro/ProState";
 
 const DECEMBER = new Date(2026, 11, 15, 20, 0);
@@ -60,9 +61,11 @@ describe("the camera's line and offer, for every kind of person", () => {
     expect(scanFoot(scans, packsView, pro, sells, DECEMBER)).toEqual(foot);
   });
 
-  it("the month's scans come again on the 1st of the next month, by the phone's calendar", () => {
-    expect(scanFoot(month(0), null, "free", true, new Date(2026, 2, 31, 23, 0)).line).toBe("No photo scans left this month. More on 1 April.");
-    expect(scanFoot(month(0), null, "free", true, new Date(2026, 0, 31, 9, 0)).line).toBe("No photo scans left this month. More on 1 February.");
+  it("the month's scans come again on the server's 1st, said on the phone's calendar", () => {
+    expect(scanFoot(month(0), null, "free", true, new Date(2026, 0, 15, 9, 0)).line).toBe("No photo scans left this month. More on 1 February.");
+    // The last evening of a month, on this laptop (India) and on GitHub's machines (UTC) alike, the 1st is tomorrow; India's
+    // 5:30 turn itself is scanPackIndia.test.ts'.
+    expect(scanFoot(month(0), null, "free", true, new Date(2026, 2, 31, 21, 0)).line).toBe("No photo scans left this month. More tomorrow.");
   });
 
   it("the pack is offered again once the extra scans are used too (Kd: they buy again)", () => {
@@ -103,5 +106,74 @@ describe("the store's price, said as the camera's button says it", () => {
     ["€49,00", "€49"],
   ])("%s is said %s", (store, said) => {
     expect(wholePrice(store)).toBe(said);
+  });
+});
+
+describe("the camera's button says the store's price once it is read (round one, L3)", () => {
+  it.each([
+    [null, "Get 100 more photo scans · ₹49"],
+    ["₹59", "Get 100 more photo scans · ₹59"],
+  ])("%s", (price, words) => {
+    expect(buttonWords(price)).toBe(words);
+  });
+});
+
+describe("a payment on its way is said for the person who paid, and for 15 minutes at most (round one, H1)", () => {
+  const RAVI = "7b0c8a52-6f0e-4d59-9a3c-1f2e3d4c5b6a";
+  const ASHA = "2c9e7d41-5a3b-4f6e-8d2c-1b0a9f8e7d6c";
+  const PAID = 1_800_000_000_000;
+  const waiting: PackWaiting = { userId: RAVI, kind: "pending", before: 0, at: PAID };
+
+  it.each<[string, PackWaiting | null, string | null, number, PackWaiting | null]>([
+    ["nothing paid", null, RAVI, PAID, null],
+    ["WORST THING: Asha, signed in after Ravi paid, is never told of his payment", waiting, ASHA, PAID + 1000, null],
+    ["nobody signed in", waiting, null, PAID + 1000, null],
+    ["Ravi, a minute later", waiting, RAVI, PAID + 60_000, waiting],
+    ["Ravi, a moment before 15 minutes", waiting, RAVI, PAID + PACK_WAIT_MS - 1, waiting],
+    ["Ravi, at 15 minutes: Google never finished it, so the camera offers the scans again", waiting, RAVI, PAID + PACK_WAIT_MS, null],
+  ])("%s", (_name, paid, me, now, said) => {
+    expect(packWaitingFor(paid, me, now)).toEqual(said);
+  });
+});
+
+describe("WORST THING: the count read after paying is the payer's alone", () => {
+  const RAVI = { id: "7b0c8a52-6f0e-4d59-9a3c-1f2e3d4c5b6a" };
+  const VIEW = { offered: true, left: 100, usableToday: 12, mostADay: 15 };
+  /** A session whose signed-in person the test moves between the two calls, as a sign-out and a sign-in would. */
+  function sessionOf(steps: { after: (number | null)[]; answers?: unknown[] }) {
+    const asked: string[] = [];
+    let who: string | null = RAVI.id;
+    const session = {
+      signedIn: (call: { method: string; path: string }) => {
+        asked.push(`${call.method} ${call.path}`);
+        const next = steps.after[asked.length - 1];
+        if (next !== undefined) who = next === null ? null : String(next);
+        const answer = steps.answers?.[asked.length - 1];
+        return Promise.resolve(answer ?? { kind: "ok", data: call.path.endsWith("check") ? { view: { own: null, businesses: [] }, read: "read" } : VIEW });
+      },
+      state: () => (who === null ? { kind: "out" } : { kind: "in", user: { id: who } }),
+    } as unknown as Session;
+    return { session, asked };
+  }
+
+  it("the server reads the purchase first, then the count is read, for Ravi", async () => {
+    const { session, asked } = sessionOf({ after: [] });
+    expect(await readPacksAfterPaying(session, RAVI.id)).toEqual(VIEW);
+    expect(asked).toEqual(["POST /v1/subscription/check", "GET /v1/nutrition/scan-packs"]);
+  });
+
+  it("somebody else signed in by the time the count came: nothing is shown", async () => {
+    const { session } = sessionOf({ after: [null, 7] });
+    expect(await readPacksAfterPaying(session, RAVI.id)).toBeNull();
+  });
+
+  it("signed out by then: nothing is shown", async () => {
+    const { session } = sessionOf({ after: [null, null] });
+    expect(await readPacksAfterPaying(session, RAVI.id)).toBeNull();
+  });
+
+  it("a count not answered is no count, never 0", async () => {
+    const { session } = sessionOf({ after: [], answers: [undefined, { kind: "no_answer" }] });
+    expect(await readPacksAfterPaying(session, RAVI.id)).toBeNull();
   });
 });
