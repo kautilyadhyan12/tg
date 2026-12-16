@@ -973,7 +973,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 41j-i. [x] **The iPhone walk on iOS 27, and every page clear of the opened Duo's clock** — merged 2026-12-16 (PR #834).
       - 41j-ii. [x] **Notifications on iPhone** — merged 2026-12-16 (PR #838).
     - 41k. **Sign in with Apple and with Google on iPhone**, in two (41k-i's plan, 2026-12-16):
-      - 41k-i. [ ] **Sign in with Apple and with Google on iPhone**, the server's half with it; deleting an account tells Apple. Risky; a new package.
+      - 41k-i. [x] **Sign in with Apple and with Google on iPhone** — merged 2026-12-16 (PR #840).
       - 41k-ii. [ ] **The online server updated, the full walk on all four iPhones green, and friends asked in to TestFlight**: Apple's two keys on the server, the App Store profile made again, a build, the walk (Kd, 2026-12-16, `rulings/2026-12-16-41j-i.md`), then friends with iPhones, Apple reviewing the test once (41i's). Ordinary.
     - 41l. [ ] **Paying through the App Store**, after 21e-i and 21e-ii: the two prices, Buy, Restore, and a purchase told by Apple changes the plan once. What a business sells its members stays as it is: the plan quotes Apple's rule for it. Then the full walk on all four iPhones green before anything goes to Apple (Kd, 2026-12-16). Risky.
     - 41m. [ ] **The App Store page and Apple's review**: the pictures, Apple's privacy answers, the reviewers' sign-in and notes, then sent. After the sitting. Ordinary.
