@@ -6,9 +6,10 @@
 // the app, or 80 people on a $39 plan. The first tests are that, through the routes an owner presses; the table after
 // them walks every edge (0, 50, 51, 100, 101, 200, 201 members) through each door a size is chosen by.
 //
-// A test here never leaves a Paddle price on a real row: the scenarios that need one (a size change, the smallest size
-// that fits) run inside a transaction that gives the rows a price and is rolled back, so the suites running beside
-// this one never see it.
+// A test here never leaves a Paddle price on a real row. The three sizes the edges are walked against are given a
+// made-up one for this suite's run where they have none (a database the price tool has not run on, as GitHub's), and it
+// is taken off at the end; the scenarios that need a price on every size (a size change, the smallest size that fits)
+// run inside a transaction that gives the rows one and is rolled back.
 import { randomBytes } from "node:crypto";
 import postgres, { type Sql, type TransactionSql } from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -68,7 +69,13 @@ class Rollback extends Error {}
 
 d("the two smaller dollar sizes, on the real price list (real Postgres, fake Paddle)", () => {
   const sql = postgres(url ?? "", { prepare: false, max: 5 });
-  const paddle = new FakePaddle({});
+  /** The fake Paddle's catalogue: each edge size's price, at the row's own amount, filled in before the first test. */
+  const prices: Record<string, { amount: string; currency: string }> = {};
+  const paddle = new FakePaddle(prices);
+  /** A made-up Paddle price for a real row that has none, for this run only: recognisable, so a run cut off is undone by
+   *  the next one. */
+  const MADE_UP = "pri_zzsmallsize";
+  const madeUpPrice = (seatCap: number) => `${MADE_UP}${String(seatCap).padStart(15, "0")}`;
   let app: Awaited<ReturnType<typeof buildApp>> | undefined;
   const api = () => {
     if (app === undefined) throw new Error("beforeAll did not build the app");
@@ -109,10 +116,18 @@ d("the two smaller dollar sizes, on the real price list (real Postgres, fake Pad
 
   beforeAll(async () => {
     await cleanup();
+    await sql`UPDATE plans SET paddle_price_id = NULL WHERE paddle_price_id LIKE ${MADE_UP + "%"}`;
+    for (const size of EDGE_SIZES) {
+      await sql`UPDATE plans SET paddle_price_id = ${madeUpPrice(size.seatCap)} WHERE code = ${size.code} AND paddle_price_id IS NULL`;
+      const row = (await sql<{ id: string; minor: number }[]>`SELECT paddle_price_id AS id, price_minor AS minor FROM plans WHERE code = ${size.code}`)[0];
+      if (row === undefined) throw new Error(`${size.code} is not seeded`);
+      prices[row.id] = { amount: String(row.minor), currency: "USD" };
+    }
     app = await buildApp(loadConfig(baseEnv), { paddleApi: paddle });
   }, HOOK_TIMEOUT_MS);
 
   afterAll(async () => {
+    await sql`UPDATE plans SET paddle_price_id = NULL WHERE paddle_price_id LIKE ${MADE_UP + "%"}`;
     await cleanup();
     await app?.close();
     await releaseLock?.();
@@ -191,8 +206,14 @@ d("the two smaller dollar sizes, on the real price list (real Postgres, fake Pad
       // Refused before anything was written or asked of Paddle.
       expect(await sql`SELECT 1 FROM billing_checkouts WHERE gym_id = ${biz.gymId}`).toHaveLength(0);
       expect(paddle.created).toBe(0);
-      // $59 holds them: whatever answers, it is not the size refusing.
-      expect((await subscribe("org_s100_us_m")).json<{ error?: string }>().error).not.toBe("plan_too_small");
+      // $59 holds them: Paddle's window opens for it, its checkout on the $59 size.
+      const checkoutsOn = async () =>
+        (await sql<{ code: string }[]>`
+          SELECT p.code FROM billing_checkouts c JOIN plans p ON p.id = c.plan_id
+          WHERE c.gym_id = ${biz.gymId} AND c.state IN ('creating','open') ORDER BY c.created_at`).map((r) => r.code);
+      const bigger = await subscribe("org_s100_us_m");
+      expect(bigger.statusCode, bigger.body).toBe(200);
+      expect(await checkoutsOn()).toEqual(["org_s100_us_m"]);
 
       // The owner's list says the same before anybody presses.
       const list = (await send("GET", `/v1/orgs/${biz.gymId}/plans`, biz.cookies)).json<{ plans: { code: string; seatCap: number; priceLabel: string; fits: boolean }[] }>();
@@ -205,7 +226,9 @@ d("the two smaller dollar sizes, on the real price list (real Postgres, fake Pad
 
       // One member leaves: 50 fit the $39 size.
       await sql`UPDATE gym_members SET removed_at = now() WHERE id = (SELECT id FROM gym_members WHERE gym_id = ${biz.gymId} AND removed_at IS NULL LIMIT 1)`;
-      expect((await subscribe("org_s50_us_m")).json<{ error?: string }>().error).not.toBe("plan_too_small");
+      const fits = await subscribe("org_s50_us_m");
+      expect(fits.statusCode, fits.body).toBe(200);
+      expect(await checkoutsOn()).toEqual(["org_s50_us_m"]);
     },
     TEST_TIMEOUT_MS,
   );
@@ -312,7 +335,7 @@ d("the two smaller dollar sizes, on the real price list (real Postgres, fake Pad
             now: new Date(),
             followLeadMs: 0,
           });
-          if (fits) expect(["created", "not_set_up"], at).toContain(begun.kind);
+          if (fits) expect(begun.kind, at).toBe("created");
           else expect(begun, at).toEqual({ kind: "plan_too_small", seatCap: size.seatCap, seatsUsed: edge });
 
           // A smaller size in a paid trial, from the biggest: made at once, so the members must fit now.

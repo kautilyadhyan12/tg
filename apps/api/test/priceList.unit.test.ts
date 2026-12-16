@@ -93,7 +93,7 @@ describe("the business price list leaves money in the worst month (Kd, 2026-12-0
     }
   });
 
-  it.each(["USD", "INR"])("in %s a bigger size always costs more, no two sizes share a limit, and the trial is on the biggest", (currency) => {
+  it.each(["USD", "INR"])("in %s a bigger size always costs more, no two sizes share a limit, and the biggest size offers the free trial (where `trialPlanFor` puts it)", (currency) => {
     const list = sizes.filter((s) => s.currency === currency).sort((a, b) => a.seatCap - b.seatCap);
     expect(list.length).toBeGreaterThan(0);
     for (const [i, size] of list.entries()) {
