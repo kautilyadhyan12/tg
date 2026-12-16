@@ -37,7 +37,7 @@ import {
   gymClockFormatSchema,
   gymHoursModeSchema,
   gymNudgePresetSchema,
-  GYM_TRIAL_MEMBERS,
+  GYM_TRIAL_SCANS,
   LEADERBOARD_CHECKIN_DAYS,
   ON_A_ROLL_LIMIT,
   ON_A_ROLL_MIN_SPAN_DAYS,
@@ -2029,6 +2029,43 @@ export async function listOrgPlansForCurrency(
   }));
 }
 
+/** A price list's row a free trial runs on, as `trialPlanFor` reads it. */
+export interface TrialPlanRow {
+  id: string;
+  seatCap: number;
+  trialDays: number;
+  priceMinor: number;
+  currency: string;
+}
+
+/** THE FREE TRIAL'S SIZE (Kd, 2026-12-16, `rulings/2026-12-16-4a-i.md`): up to the biggest size the business can buy,
+ *  so every member a business could ever pay for can join during it, and a bigger business is told to write to us. It
+ *  is the biggest size of the business's OWN price list that grants a trial, read here and nowhere else: starting a
+ *  trial (`startGymTrial`), the trial's limit for a gym that has none yet (`freeTrialSeatCap`) and the console's words
+ *  (`listOrgPlans`) all ask this. Before 2026-12-16 a trial took the SMALLEST size at 100 members.
+ *
+ *  `seat_cap IS NOT NULL`: a size with no limit would make the trial limitless, the one thing Kd chose against (a
+ *  ceiling on what one made-up business can hand out). `trial_days > 0` means a list with no trial answers "no plan"
+ *  instead of a trial that ended the instant it began; `interval = 'month'` keeps a yearly row from being read as a
+ *  size; the price only breaks a tie between two rows of one size. */
+export async function trialPlanFor(sql: SqlOrTx, currency: string): Promise<TrialPlanRow | null> {
+  const rows = await sql<{ id: string; seat_cap: number; trial_days: number; price_minor: number; currency: string }[]>`
+    SELECT id, seat_cap, trial_days, price_minor, currency
+    FROM plans
+    WHERE audience = 'org'
+      AND currency = ${currency}
+      AND active = true
+      AND interval = 'month'
+      AND trial_days > 0
+      AND seat_cap IS NOT NULL
+    ORDER BY seat_cap DESC, price_minor ASC
+    LIMIT 1`;
+  const row = rows[0];
+  return row === undefined
+    ? null
+    : { id: row.id, seatCap: row.seat_cap, trialDays: row.trial_days, priceMinor: row.price_minor, currency: row.currency };
+}
+
 /** Did the browser with this mark start a free trial, for any gym (2c)? `startGymTrial`'s
  *  own device refusal, asked ahead of the press so the console offers no button it refuses. */
 export async function deviceHadTrial(sql: SqlOrTx, deviceHash: string): Promise<boolean> {
@@ -2276,41 +2313,18 @@ export async function startGymTrial(
       return { kind: "email_not_confirmed", byOwner: input.actorUserId === gym.owner_user_id };
     }
 
-    /** THE TRIAL BAND IS THE SMALLEST ONE, WHICH IS KD'S RULING EXPRESSED AS A
-     *  QUERY RATHER THAN AS A NUMBER. :19129: *"no plan choice at signup · EVERY
-     *  gym trials at the SAME limit, 300 members (200 since 2026-09-22) · the gym subscribes to its real
-     *  band AFTER the trial"*. The seed's own comment says `seat_cap` **is** the
-     *  band boundary, so "band 1" and "the lowest cap" are the same row — and
-     *  ordering by it means the ruling survives a re-priced book without anybody
-     *  remembering to edit a 300 here (Part 0 rule 4: the number lives in the
-     *  seed, quoted, never recalled in code).
-     *
-     *  `NULLS LAST` is load-bearing: `seat_cap` is nullable for a capless tier,
-     *  and in Postgres NULLs sort FIRST on ASC — so without it the trial would
-     *  hand every new gym the uncapped plan, which is the opposite of a cap.
-     *
-     *  `trial_days > 0` means a book with no trial-bearing plan answers "no plan"
-     *  instead of writing a trial that ended the instant it began. `interval =
-     *  'month'` keeps a yearly row from being read as a band. */
-    const planRows = await tx<{ id: string; seat_cap: number | null; trial_days: number; price_minor: number; currency: string }[]>`
-      SELECT id, seat_cap, trial_days, price_minor, currency
-      FROM plans
-      WHERE audience = 'org'
-        AND currency = ${gym.currency_display}
-        AND active = true
-        AND interval = 'month'
-        AND trial_days > 0
-      ORDER BY seat_cap ASC NULLS LAST, price_minor ASC
-      LIMIT 1`;
-    const plan = planRows[0];
-    if (plan === undefined) return { kind: "no_plan" };
+    /** THE TRIAL'S SIZE IS THE BIGGEST ONE OF THE GYM'S OWN LIST (Kd, 2026-12-16; the smallest at 100 members
+     *  before): `trialPlanFor`, which the console's words read too. The trial sits on that row, so every reader of
+     *  `LEAST(p.seat_cap, s.trial_seat_cap)` reads the trial's own limit, and its members' scans are the trial's
+     *  whole (`trial_member_scans`, `GYM_TRIAL_SCANS`), not the row's number a day. */
+    const plan = await trialPlanFor(tx, gym.currency_display);
+    if (plan === null) return { kind: "no_plan" };
 
-    // The trial holds its own member limit, below the band's (Kd, RULINGS 2026-09-29).
-    const trialSeatCap = plan.seat_cap === null ? GYM_TRIAL_MEMBERS : Math.min(plan.seat_cap, GYM_TRIAL_MEMBERS);
+    const trialSeatCap = plan.seatCap;
     const inserted = await tx<{ id: string; status: string; trial_ends_at: Date | null }[]>`
-      INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, trial_ends_at, trial_seat_cap, provider, trial_device_hash)
+      INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, trial_ends_at, trial_seat_cap, trial_member_scans, provider, trial_device_hash)
       VALUES ('gym', ${input.gymId}, ${plan.id}, 'trialing',
-              now() + ${plan.trial_days} * INTERVAL '1 day', ${trialSeatCap}, 'none', ${input.deviceHash})
+              now() + ${plan.trialDays} * INTERVAL '1 day', ${trialSeatCap}, ${GYM_TRIAL_SCANS}, 'none', ${input.deviceHash})
       RETURNING id, status, trial_ends_at`;
     const row = inserted[0];
     if (row === undefined) throw new Error("subscription insert returned no row");
@@ -2325,7 +2339,7 @@ export async function startGymTrial(
       follows_paid_by: null,
       seat_cap: trialSeatCap,
       plan_seat_cap: trialSeatCap,
-      price_minor: plan.price_minor,
+      price_minor: plan.priceMinor,
       currency: plan.currency,
       current_period_end: null,
       cancel_at_period_end: false,
@@ -2394,8 +2408,11 @@ export async function checkTrialFirstPeople(tx: TransactionSql, gymId: string): 
   // are counted once however many accounts their email has (`trial_person_key`; an account
   // with no address is its own person): an invitation to `asha+again@…` makes a new account,
   // and it is still Asha (the passes' re-check, High-1). That gym counts only when its free trial began before this one and it never paid.
-  // A gym on a free trial holds 100 members at a time (`GYM_TRIAL_MEMBERS`), so the whole list
-  // is read: 18–20 ms for 100 people who were each in 3 other gyms (`.cost/measure-2d-trial-check.mts`).
+  // A gym on a free trial holds up to its list's biggest size (2,000 since 4a-i; 100 before), and the whole
+  // list is read on every join, under the gym's lock: measured 2026-12-16 on the local database, each person
+  // in 3 other gyms, the trial left running, a median of 10.3 ms at 100 people and 47.8 ms at 2,000
+  // (`.cost/4a-i/trial-check.mts`). The database's time, not the server's: the joins of that one gym wait
+  // their turn, nobody else does.
   const rows = await tx<{ gym_id: string; came: number; owner_was_there: boolean }[]>`
     WITH me AS (
       -- "The owner" is whoever started this trial (4b-ii): a gym handed over during its trial

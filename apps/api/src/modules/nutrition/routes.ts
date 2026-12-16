@@ -13,7 +13,7 @@ import type { RedisLike } from "../../redis.js";
 import { createDualRateLimit } from "../auth/rateLimit.js";
 import { historyGate } from "../entitlements/history.js";
 import { proOnly } from "../entitlements/service.js";
-import { quotaLeft, requireQuota, resetsAt } from "../quotas/service.js";
+import { photoScansLeft, quotaLeft, quotaRefusal, requireQuota } from "../quotas/service.js";
 import { extraUsableToday, scanPackView } from "../scanPacks/service.js";
 import { getUserAgeAndGender } from "../users/service.js";
 import type { FoodSearchProvider } from "./openfoodfacts.adapter.js";
@@ -186,7 +186,7 @@ export function registerNutritionRoutes(
       const scans = await quotaLeft("meal_scan", { sql: deps.sql, redis: deps.redis }, authedUserId(req));
       // Extra scans bought in the app (21i-i) pay once the day's own are used.
       if (scans.left === 0 && (await extraUsableToday(deps.sql, authedUserId(req), new Date())) === 0) {
-        void reply.status(429).send({ error: "quota_exceeded", message: `You've used all ${String(scans.limit)} meal_scan uses for this ${scans.window}.`, resetsAt: resetsAt(scans.window, new Date()), requestId: req.id });
+        void reply.status(429).send({ ...(await quotaRefusal(deps.sql, "meal_scan", scans.meter, new Date())), requestId: req.id });
         return;
       }
     }
@@ -341,7 +341,7 @@ export function registerNutritionRoutes(
 
   /** How many photo scans the person has left: their own, from their own session. */
   app.get("/v1/nutrition/photo-scans", { preHandler: [app.authenticate] }, async (req, reply) =>
-    reply.send(await quotaLeft("meal_scan", { sql: deps.sql, redis: deps.redis }, authedUserId(req))),
+    reply.send(await photoScansLeft({ sql: deps.sql, redis: deps.redis }, authedUserId(req))),
   );
 
   /** The person's extra photo scans bought in the app, and whether a pack may be offered (21i-i): their own, from

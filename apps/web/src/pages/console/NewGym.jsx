@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
-import { BUSINESS_DOCUMENT_KEYS, GYM_TRIAL_DAYS, GYM_TRIAL_MEMBERS, businessAgreedNow, normaliseIndianMobile } from '@app/shared';
+import { BUSINESS_DOCUMENT_KEYS, GYM_TRIAL_DAYS, businessAgreedNow, normaliseIndianMobile } from '@app/shared';
 import Select from '../../components/common/Select';
 import { ConsoleFailed } from '../../components/console/ConsoleStates';
 import { StepsPage } from '../../components/console/ConsoleBoxes';
@@ -341,8 +341,8 @@ export default function NewGym() {
             1
           </span>
           <span>
-            Choose a plan, or start a {GYM_TRIAL_DAYS}-day free trial for up to {GYM_TRIAL_MEMBERS} {words.people} if you
-            haven&apos;t had one. The trial needs no card.
+            Choose a plan, or start a {GYM_TRIAL_DAYS}-day free trial if you haven&apos;t had one. The
+            trial needs no card.
           </span>
         </li>
         <li>

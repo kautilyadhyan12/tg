@@ -6,13 +6,31 @@
 // with the coach (ROADMAP 9b); a stored plan still holding it parses clean.
 import { z } from "zod";
 
-export const meteredWindowSchema = z.enum(["day", "month"]);
+/** A limit counted afresh each day or month, or once for a business's whole free trial (`trial`). */
+export const meteredWindowSchema = z.enum(["day", "month", "trial"]);
 export type MeteredWindow = z.infer<typeof meteredWindowSchema>;
 
-const meteredFeatureSchema = z
-  .object({ window: meteredWindowSchema, limit: z.number().int().nonnegative() })
+/** A plan's own limit: a plan's document holds only these. */
+const perWindowSchema = z.object({ window: z.enum(["day", "month"]), limit: z.number().int().nonnegative() }).strict();
+
+/** The photo scans a member of a business on its free trial has for the whole trial (Kd, 2026-12-16,
+ *  `rulings/2026-12-16-4a-i.md`), made by the server from the trial itself, never read from a plan's
+ *  document: which trial (its count is its own), whose, and when it ends. */
+const trialMeterSchema = z
+  .object({
+    window: z.literal("trial"),
+    limit: z.number().int().nonnegative(),
+    trial: z.object({ id: z.uuid(), gymId: z.uuid(), endsAt: z.iso.datetime() }).strict(),
+  })
   .strict();
+
+const meteredFeatureSchema = z.discriminatedUnion("window", [perWindowSchema, trialMeterSchema]);
 export type MeteredFeature = z.infer<typeof meteredFeatureSchema>;
+export type TrialMeter = z.infer<typeof trialMeterSchema>;
+
+/** Which of two limits of different kinds gives more: a day's beats a whole trial's, which beats a
+ *  month's (5 in a 15-day trial against the free plan's 3 a month). */
+export const METER_WINDOW_RANK: Readonly<Record<MeteredWindow, number>> = { day: 2, trial: 1, month: 0 };
 
 const exercisesEntitlementSchema = z.union([
   z.object({ mode: z.literal("all") }).strict(),

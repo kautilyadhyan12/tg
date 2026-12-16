@@ -118,6 +118,8 @@ const ORG = {
   subscription: null,
   seatsUsed: 0,
   ownerTrialUsed: false,
+  // The free trial's size, as the server sends it to whoever can pay (4a-i).
+  trialMembers: 2000,
   isMember: true,
   joinedAt: '2026-08-18T09:00:00.000Z',
 };
@@ -213,10 +215,12 @@ describe('the forced trial prompt', () => {
 
     expect(await screen.findByTestId('plan-modal')).toBeTruthy();
     expect(screen.getByRole('dialog')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /start your 10-day free trial/i })).toBeTruthy();
-    // The trial's length and member limit, in Kd's numbers (RULINGS 2026-09-23 and
-    // 2026-09-29), written out here; the server writes the same limit on the trial.
-    expect(screen.getByText('Your first 10 days are free, for up to 100 members. No card needed.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /start your 15-day free trial/i })).toBeTruthy();
+    // The trial's length and member limit, in Kd's numbers (2026-12-16), written out here; the
+    // limit is the server's own, the same it writes on the trial, and a bigger business writes to us.
+    expect(screen.getByText('Your first 15 days are free, for up to 2,000 members. No card needed.')).toBeTruthy();
+    expect(screen.getByText(/More than 2,000 members\? Write to us at/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'support@getkwazo.com' }).getAttribute('href')).toBe('mailto:support@getkwazo.com');
     // And it does not ask for prices — there is nothing to choose between.
     expect(orgService.getPlans).not.toHaveBeenCalled();
   });
@@ -241,7 +245,7 @@ describe('the forced trial prompt', () => {
     // Nor does clicking the backdrop, which is the click a person makes next.
     fireEvent.click(modal);
     expect(screen.getByTestId('plan-modal')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /start your 10-day free trial/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /start your 15-day free trial/i })).toBeTruthy();
 
     // AND ON THE DIALOG ITSELF, not only the backdrop — T3 round 1's instrument
     // note. Focus now moves INTO the dialog, so a real Escape press lands there;
@@ -348,7 +352,7 @@ describe('the forced trial prompt', () => {
     });
     renderConsole(Overview);
 
-    fireEvent.click(await screen.findByRole('button', { name: /start your 10-day free trial/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /start your 15-day free trial/i }));
 
     await waitFor(() => expect(screen.queryByTestId('plan-modal')).toBeNull());
     expect(orgService.startTrial).toHaveBeenCalledTimes(1);
@@ -374,7 +378,7 @@ describe('the forced trial prompt', () => {
     });
     renderConsole(Overview);
 
-    fireEvent.click(await screen.findByRole('button', { name: /start your 10-day free trial/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /start your 15-day free trial/i }));
     await waitFor(() => expect(screen.queryByTestId('plan-modal')).toBeNull());
 
     // The refresh has now failed; the true thing is still on screen.
@@ -398,7 +402,7 @@ describe('the forced trial prompt', () => {
     });
     renderConsole(Overview);
 
-    fireEvent.click(await screen.findByRole('button', { name: /start your 10-day free trial/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /start your 15-day free trial/i }));
 
     await waitFor(() => expect(screen.getByText(/not open for business/i)).toBeTruthy());
     expect(screen.queryByRole('button', { name: /try again/i })).toBeNull();
@@ -421,11 +425,11 @@ describe('the forced trial prompt', () => {
     });
     renderConsole(Overview);
 
-    fireEvent.click(await screen.findByRole('button', { name: /start your 10-day free trial/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /start your 15-day free trial/i }));
 
     await waitFor(() => expect(screen.getByText(/one per person, not one per gym/i)).toBeTruthy());
     expect(await screen.findByTestId('plan-list')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /start your 10-day free trial/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /start your 15-day free trial/i })).toBeNull();
   });
 
   it('turns into the PLANS, saying "this computer" once, when the door says this browser had a trial (2c)', async () => {
@@ -441,13 +445,13 @@ describe('the forced trial prompt', () => {
     });
     renderConsole(Overview);
 
-    fireEvent.click(await screen.findByRole('button', { name: /start your 10-day free trial/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /start your 15-day free trial/i }));
 
     expect(await screen.findByTestId('plan-list')).toBeTruthy();
     expect(
       screen.getAllByText('A free trial has already been used on this computer, so this gym needs a plan to start.'),
     ).toHaveLength(1);
-    expect(screen.queryByRole('button', { name: /start your 10-day free trial/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /start your 15-day free trial/i })).toBeNull();
   });
 
   it('an owner whose email is not confirmed is told so, and the button signs in with a code', async () => {
@@ -464,10 +468,10 @@ describe('the forced trial prompt', () => {
     logout.mockClear();
     renderConsole(Overview);
 
-    fireEvent.click(await screen.findByRole('button', { name: /start your 10-day free trial/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /start your 15-day free trial/i }));
 
     await waitFor(() => expect(screen.getByText(/Confirm your email address to start the free trial/i)).toBeTruthy());
-    expect(screen.queryByRole('button', { name: /start your 10-day free trial/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /start your 15-day free trial/i })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Sign in with an email code' }));
     await waitFor(() => expect(logout).toHaveBeenCalledTimes(1));
   });
@@ -485,10 +489,10 @@ describe('the forced trial prompt', () => {
     });
     renderConsole(Overview);
 
-    fireEvent.click(await screen.findByRole('button', { name: /start your 10-day free trial/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /start your 15-day free trial/i }));
 
     await waitFor(() => expect(screen.getByText(/Only the owner can start this gym's free trial/)).toBeTruthy());
-    expect(screen.queryByRole('button', { name: /start your 10-day free trial/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /start your 15-day free trial/i })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Sign in with an email code' })).toBeNull();
   });
 });
@@ -541,7 +545,7 @@ describe('a gym the moment it is created', () => {
     await createGym();
 
     expect(await screen.findByTestId('plan-modal')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /start your 10-day free trial/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /start your 15-day free trial/i })).toBeTruthy();
     expect(screen.queryByText(/Iron House is ready/i)).toBeNull();
     expect(screen.queryByText('K7QM2X')).toBeNull();
     // With the same two exits and no way past.
@@ -605,7 +609,7 @@ describe('a gym the moment it is created', () => {
     renderNewGym();
     await createGym();
 
-    fireEvent.click(await screen.findByRole('button', { name: /start your 10-day free trial/i }, { timeout: 5000 }));
+    fireEvent.click(await screen.findByRole('button', { name: /start your 15-day free trial/i }, { timeout: 5000 }));
     await waitFor(() => expect(screen.queryByTestId('plan-modal')).toBeNull(), { timeout: 5000 });
     expect(within(await screen.findByTestId('join-code-card', {}, { timeout: 5000 })).getByText('K7QM2X')).toBeTruthy();
   }, 15_000);
@@ -1054,7 +1058,7 @@ describe('who the prompt stops', () => {
     renderConsole(Overview);
 
     await screen.findByTestId('plan-list');
-    expect(screen.queryByRole('button', { name: /start your 10-day free trial/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /start your 15-day free trial/i })).toBeNull();
     expect(screen.getByText(/owner has already used their free trial/i)).toBeTruthy();
   });
 });
@@ -1077,7 +1081,7 @@ describe('V5-c: the prompt in the third look still cannot be closed', () => {
     expect(screen.getByTestId('plan-modal')).toBeTruthy();
     expect(screen.getByRole('dialog')).toBe(dialog);
     expect(within(dialog).queryByRole('button', { name: /close|dismiss|not now|later|skip|×/i })).toBeNull();
-    expect(within(dialog).getByRole('button', { name: /start your 10-day free trial/i })).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: /start your 15-day free trial/i })).toBeTruthy();
   });
 
   it('its two ways out are in its foot, pinned in sight, and lead out of the business, not past the prompt', async () => {

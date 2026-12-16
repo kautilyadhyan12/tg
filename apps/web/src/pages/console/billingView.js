@@ -48,7 +48,7 @@
 // answers with the date its OLD trial ran out. A reader keying on "is this field
 // set" would put "Trial — 0 days left" on a gym that has been paying for a year.
 // Unreachable today only because nothing leaves `trialing`; pinned by a test.
-import { orgWords, PAID_PLAN_GRACE_DAYS, PLAN_CANCEL_DECIDE_HOURS, SMALLER_SIZE_DECIDE_HOURS } from '@app/shared';
+import { GYM_TRIAL_DAYS, LEGAL_FACTS, orgWords, PAID_PLAN_GRACE_DAYS, PLAN_CANCEL_DECIDE_HOURS, SMALLER_SIZE_DECIDE_HOURS } from '@app/shared';
 import { calendarDaysBetween } from '../../utils/joinClock';
 import { getItem, setItem } from '../../utils/storage';
 import { viewerPrivileges } from './consoleView';
@@ -314,6 +314,22 @@ export function cancelBox(org, now = Date.now()) {
     ],
     confirm: 'Cancel plan',
   };
+}
+
+/** THE FREE TRIAL, OFFERED (4a-i; Kd, 2026-12-16): "Your first 15 days are free, for up to 2,000
+ *  members. No card needed." The number is the server's (`trialMembers`, the biggest size of the
+ *  gym's own list); until it has said it, the sentence names none. */
+export function trialOfferText(trialMembers, words) {
+  const people = words?.people ?? 'members';
+  return Number.isFinite(trialMembers) && trialMembers > 0
+    ? `Your first ${GYM_TRIAL_DAYS} days are free, for up to ${trialMembers.toLocaleString()} ${people}. No card needed.`
+    : `Your first ${GYM_TRIAL_DAYS} days are free. No card needed.`;
+}
+
+/** A free trial that is full (4a-i): it already holds the biggest size the business can buy, so
+ *  more members are by arrangement. The address to write to, from the legal facts. */
+export function fullTrialContact() {
+  return LEGAL_FACTS.supportEmail;
 }
 
 /** A NEW OWNER'S PLAN, CHOSEN BEFORE THE PLAN HANDED OVER WITH THE GYM ENDED (4b-vi-a). It starts
@@ -983,6 +999,9 @@ export function bannerFor(org, now = Date.now()) {
   }
 
   if (meter?.pressure === true) {
+    // A free trial already holds the biggest size the business can buy (4a-i): more is by
+    // arrangement, and the banner's button writes to us, for whoever manages billing.
+    const contact = isTrialing(org) && !isSubscribed(org) && canManageBilling(viewerPrivileges(org)) ? fullTrialContact() : null;
     return {
       key: 'seat_pressure',
       tone: 'warn',
@@ -990,8 +1009,13 @@ export function bannerFor(org, now = Date.now()) {
       // readers, not its author.
       text:
         seatLineText(meter, org?.orgType) +
-        (canMakeRoomNow(org) ? ' Press Change size under Plan on the Overview.' : ''),
+        (canMakeRoomNow(org)
+          ? ' Press Change size under Plan on the Overview.'
+          : contact !== null
+            ? ` To have more than ${meter.cap.toLocaleString()} ${words.people}, write to us.`
+            : ''),
       ...(canMakeRoomNow(org) ? { place: 'plan' } : {}),
+      ...(contact !== null ? { mailto: contact } : {}),
       dismissible: false,
     };
   }

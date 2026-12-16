@@ -185,10 +185,22 @@ export const labelFoodParamSchema = z.object({ id: z.uuid() }).strict();
 /** The photo line the spec asks for in the scan screen (Part 2B §7, amended 2026-10-28). */
 export const PHOTO_PRIVACY_LINE = "Photos aren’t kept on our servers. An unsaved one stays on this device until you save or discard it. The scanning service keeps a copy for up to 30 days to check for abuse.";
 
-/** How many photo scans a person has left. `left` is null where the count cannot be read: nothing is said then. */
-export const photoScansLeftSchema = z.object({
-  window: z.enum(["day", "month"]),
-  limit: z.number().int().nonnegative(),
-  left: z.number().int().nonnegative().nullable(),
-}).strict();
+/** How many photo scans a person has left. `left` is null where the count cannot be read: nothing is said then. A
+ *  member of a business on its free trial has `trial`: the scans are the trial's whole (Kd, 2026-12-16), with the
+ *  business's name and its plan's own number a day (`afterADay`, null where its plan counts by the month), for the
+ *  phone's line. The reply for a day or a month keeps the shape it had before, so an older phone still reads it. */
+export const photoScansLeftSchema = z.union([
+  z.object({
+    window: z.enum(["day", "month"]),
+    limit: z.number().int().nonnegative(),
+    left: z.number().int().nonnegative().nullable(),
+  }).strict(),
+  z.object({
+    window: z.literal("trial"),
+    limit: z.number().int().nonnegative(),
+    left: z.number().int().nonnegative().nullable(),
+    gymName: z.string().min(1),
+    afterADay: z.number().int().positive().nullable(),
+  }).strict(),
+]);
 export type PhotoScansLeft = z.infer<typeof photoScansLeftSchema>;

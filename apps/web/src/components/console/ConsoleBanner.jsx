@@ -74,7 +74,7 @@ export default function ConsoleBanner({ org }) {
       <div role="status" data-testid="console-banner" className={`c-banner ${tone}`}>
         <Icon aria-hidden="true" className="c-banner-ic" />
         <p className="c-banner-text c-s14 c-t1 m-0">{banner.text}</p>
-        {banner.place || (banner.dismissible && gymId !== null) ? (
+        {banner.place || banner.mailto || (banner.dismissible && gymId !== null) ? (
           <div className="c-banner-acts">
             {/* A sentence that sends the reader to Plan has a button that opens it (23d). */}
             {banner.place ? (
@@ -87,6 +87,12 @@ export default function ConsoleBanner({ org }) {
               >
                 Open Plan
               </PlaceLink>
+            ) : null}
+            {/* A full free trial: more members are by arrangement (4a-i), so the button writes to us. */}
+            {banner.mailto ? (
+              <a href={`mailto:${banner.mailto}`} className="c-btn c-btn-sm c-btn-s">
+                Write to us
+              </a>
             ) : null}
             {banner.dismissible && gymId !== null ? (
               <button

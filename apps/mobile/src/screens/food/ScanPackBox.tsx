@@ -24,6 +24,8 @@ interface ScanPackBoxProps {
   open: boolean;
   /** The person's own scans a day, as the server says; null while not known. */
   ownADay: number | null;
+  /** A member of a business on its free trial (4a-i): the trial's own scans, used before the extra ones. */
+  trialScans?: number | null;
   mostADay: number;
   /** The extra scans the person has now: a purchase is told by the server's count growing past it. */
   before: number;
@@ -39,7 +41,7 @@ interface ScanPackBoxProps {
   onUnsold: () => void;
 }
 
-export function ScanPackBox({ open, ownADay, mostADay, before, waiting, onClose, onChanged, onWaiting, onPrice, onUnsold }: ScanPackBoxProps) {
+export function ScanPackBox({ open, ownADay, trialScans = null, mostADay, before, waiting, onClose, onChanged, onWaiting, onPrice, onUnsold }: ScanPackBoxProps) {
   const store = usePurchaseStore();
   const { session, state } = useSession();
   const me = state.kind === "in" ? state.user.id : null;
@@ -159,7 +161,7 @@ export function ScanPackBox({ open, ownADay, mostADay, before, waiting, onClose,
                 <Txt kind="hero">{shownPrice ?? " "}</Txt>
                 {shownPrice === null ? null : <Txt kind="body">{PACK_WORDS.paidOnce}</Txt>}
               </View>
-              <Give icon="camera" words={afterOwnWords(ownADay)} />
+              <Give icon="camera" words={afterOwnWords(ownADay, trialScans)} />
               <Give icon="infinity" words={PACK_WORDS.noExpiry} />
               <Give icon="calendar" words={mostADayWords(mostADay)} />
             </View>

@@ -153,6 +153,9 @@ describe("a scan that did not read the photo says why, what next, and keeps the 
     ["no scans left today", refused(429, "quota_exceeded", { resetsAt: new Date(2026, 9, 30, 0, 0).toISOString() }), "You’ve used all your photo scans. More tomorrow.", "keep", true, false],
     ["no scans left, more later on the phone's own day (west of Greenwich)", refused(429, "quota_exceeded", { resetsAt: new Date(2026, 9, 29, 19, 0).toISOString() }), "You’ve used all your photo scans. More later today.", "keep", true, false],
     ["no scans left, no date sent", refused(429, "quota_exceeded"), "You’ve used all your photo scans for now.", "keep", true, false],
+    // A business's free trial (4a-i): its scans are the trial's whole, so never "more on" a date.
+    ["a business's free trial, its 5 used", refused(429, "quota_exceeded", { resetsAt: "2026-12-31T10:00:00.000Z", window: "trial", limit: 5, gymName: "Iron Temple" }), "You’ve used the 5 photo scans in Iron Temple’s free trial.", "keep", true, false],
+    ["a business's free trial with no name sent: as any limit", refused(429, "quota_exceeded", { resetsAt: "2026-11-01T00:00:00.000Z", window: "trial", limit: 5 }), "You’ve used all your photo scans. More on 1 November.", "keep", true, false],
     ["too many tries, or a photo that took too long to send", refused(429, "rate_limited"), "Too many tries. Wait a few minutes, then try again.", "keep", false, false],
     ["the free try ran out", refused(400, "invalid_retake"), "That free try ran out. Take the photo again.", "clear", false, false],
     ["a picture it would not take", refused(400, "invalid_image"), "That photo couldn’t be read. Try another one.", "keep", false, false],

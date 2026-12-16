@@ -1961,6 +1961,13 @@
       "when": 1791072000280,
       "tag": "0280_scan_packs",
       "breakpoints": true
+    },
+    {
+      "idx": 280,
+      "version": "7",
+      "when": 1791072000281,
+      "tag": "0281_trial_member_scans",
+      "breakpoints": true
     }
   ]
 }

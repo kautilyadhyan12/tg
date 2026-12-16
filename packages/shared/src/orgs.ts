@@ -653,15 +653,19 @@ export const SMALLER_SIZE_DECIDE_HOURS = 3;
 export const PLAN_CANCEL_DECIDE_HOURS = 3;
 export type OrgSubscription = z.infer<typeof orgSubscriptionSchema>;
 
-/** How long a gym's free trial lasts (Kd, RULINGS 2026-09-23). The seed writes
- *  it onto every gym plan and the console's trial prompt says it, so the two
- *  agree on any database the seed has run on since; one not re-seeded still
- *  grants whatever its `plans.trial_days` holds. */
-export const GYM_TRIAL_DAYS = 10;
+/** How long a business's free trial lasts (Kd, 2026-12-16, `rulings/2026-12-16-4a-i.md`; 10 days
+ *  since RULINGS 2026-09-23 before). The seed writes it onto every business plan and the console's
+ *  trial prompt says it, so the two agree on any database the seed has run on since; one not
+ *  re-seeded still grants whatever its `plans.trial_days` holds. A trial keeps the end it began
+ *  with. The trial's member limit is no number here: it is the biggest size of the business's
+ *  own price list (`trialPlanFor` in the api), 100 for a trial started before 2026-12-16. */
+export const GYM_TRIAL_DAYS = 15;
 
-/** How many members a gym's free trial holds (Kd, RULINGS 2026-09-29; 200 before). A trial
- *  started before then keeps the limit it was given. */
-export const GYM_TRIAL_MEMBERS = 100;
+/** The photo scans each member of a business on its free trial has for the whole trial, not a day
+ *  (Kd, 2026-12-16, `rulings/2026-12-16-4a-i.md`): its plan's own number a day starts with its
+ *  plan. Kept on the trial when it starts (`subscriptions.trial_member_scans`), so a trial keeps
+ *  the number it began with and one started before 2026-12-16 keeps the plan's number a day. */
+export const GYM_TRIAL_SCANS = 5;
 
 /** Starting the gym's own free trial.
  *
@@ -1224,6 +1228,11 @@ export const myOrgSchema = orgSummarySchema.extend({
    *  (Stage 3 item 2c: one device, one trial). Told to whoever can pay, as `ownerTrialUsed`
    *  is; false when the request carries no mark; null means "we could not ask". */
   deviceTrialUsed: z.boolean().nullable().default(null),
+  /** How many members this business's free trial holds (4a-i; Kd, 2026-12-16): the biggest size of
+   *  its own price list, as starting a trial reads it (`trialPlanFor`), for the prompt that offers
+   *  it. Told to whoever can pay, as `ownerTrialUsed` is; null for anybody else, where the list has
+   *  no size with a trial, or from a server before 4a-i. */
+  trialMembers: z.number().int().positive().nullable().default(null),
   /** IS THIS GYM'S CONSOLE READ-ONLY RIGHT NOW — Part 3 §4.2's *"the console
    *  stays read-only 14 days, then archived"*, and Kd's ruling of 2026-08-29
    *  that it stops **every member of staff**, not only whoever can pay.

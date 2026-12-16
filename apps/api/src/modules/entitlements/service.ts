@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { Sql, TransactionSql } from "postgres";
 import { z } from "zod";
-import { PRO_ONLY, entitlementsSchema, paidEntitlementsSchema, type Entitlements, type EntitlementsMe, type OwnPlanExtra, type YourPlan } from "@app/shared";
+import { METER_WINDOW_RANK, PRO_ONLY, entitlementsSchema, paidEntitlementsSchema, type Entitlements, type EntitlementsMe, type OwnPlanExtra, type TrialMeter, type YourPlan } from "@app/shared";
 import type { RedisLike } from "../../redis.js";
 import * as repo from "./repo.js";
 
@@ -36,8 +36,16 @@ function mergeEqualRank(a: Entitlements, b: Entitlements): Entitlements {
     x: Entitlements["meal_scan"],
     y: Entitlements["meal_scan"],
   ): Entitlements["meal_scan"] => {
-    if (x.window === y.window) return { window: x.window, limit: Math.max(x.limit, y.limit) };
-    return x.window === "day" ? x : y; // day-window plans are the generous tier
+    // Two businesses' free trials: the one with more, then the one that runs longer (then its id, so the answer
+    // never depends on the order the rows came back in). Its count is its own.
+    if (x.window === "trial" && y.window === "trial") {
+      if (x.limit !== y.limit) return x.limit > y.limit ? x : y;
+      if (x.trial.endsAt !== y.trial.endsAt) return x.trial.endsAt > y.trial.endsAt ? x : y;
+      return x.trial.id <= y.trial.id ? x : y;
+    }
+    if (x.window !== "trial" && x.window === y.window) return { window: x.window, limit: Math.max(x.limit, y.limit) };
+    // Different kinds: a day's beats a trial's, which beats a month's (day-window plans are the generous tier).
+    return METER_WINDOW_RANK[x.window] >= METER_WINDOW_RANK[y.window] ? x : y;
   };
   return {
     exercises: a.exercises.mode === "all" || b.exercises.mode === "all" ? { mode: "all" } : a.exercises,
@@ -51,6 +59,23 @@ function mergeEqualRank(a: Entitlements, b: Entitlements): Entitlements {
     global_leaderboards: a.global_leaderboards || b.global_leaderboards,
     share_watermark: a.share_watermark && b.share_watermark, // no-watermark wins
     pro_features: a.pro_features || b.pro_features,
+  };
+}
+
+/** THE FREE TRIAL'S SCANS (Kd, 2026-12-16, `rulings/2026-12-16-4a-i.md`): a member of a business on its own free
+ *  trial (trialing, nobody paying, begun with a number of scans for the whole trial) has those scans for the trial, in
+ *  place of its plan's number a day; its plan's own number starts with its plan. A business that has paid (its paid
+ *  plan is a row of its own, and the trial's row is ended), a plan that follows another, a hand-sold pilot and a trial
+ *  begun before 2026-12-16 (no number kept) keep the plan's own. Null for all of those, and for a person's own plan.
+ *  Pure; exported for its table test. */
+export function freeTrialMeter(gym: repo.GymTrialFacts | null | undefined): TrialMeter | null {
+  if (gym === null || gym === undefined) return null;
+  if (gym.status !== "trialing" || gym.provider !== "none") return null;
+  if (gym.trialMemberScans === null || gym.trialEndsAt === null) return null;
+  return {
+    window: "trial",
+    limit: gym.trialMemberScans,
+    trial: { id: gym.subscriptionId, gymId: gym.gymId, endsAt: gym.trialEndsAt.toISOString() },
   };
 }
 
@@ -70,7 +95,10 @@ export function mergeEntitlements(
     const doc = c.entitlements ?? c.memberEntitlements;
     // Defaults fill gaps with free values (R6.5), but for what only KWAZO Pro has: a plan that is paid for gives it
     // unless its document says otherwise. A plan with no document at all for this person gives nothing.
-    const parsed = doc === null || doc === undefined ? entitlementsSchema.parse({}) : paidEntitlementsSchema.parse(doc);
+    const plan = doc === null || doc === undefined ? entitlementsSchema.parse({}) : paidEntitlementsSchema.parse(doc);
+    // A business on its own free trial gives its members the trial's scans in place of its plan's (4a-i).
+    const trial = c.entitlements === null ? freeTrialMeter(c.gym) : null;
+    const parsed = trial === null ? plan : { ...plan, meal_scan: trial };
     merged = merged === null ? parsed : mergeEqualRank(merged, parsed);
     // Own subscription wins the label on ties (display hint only, R3.1).
     if (c.entitlements !== null) source = "own_subscription";
@@ -128,15 +156,21 @@ export async function getEntitlements(
 }
 
 const meterBeats = (own: Entitlements["meal_scan"], gym: Entitlements["meal_scan"]): boolean =>
-  own.window === gym.window ? own.limit > gym.limit : own.window === "day" && own.limit > 0;
+  own.window === gym.window ? own.limit > gym.limit : METER_WINDOW_RANK[own.window] > METER_WINDOW_RANK[gym.window] && own.limit > 0;
+
+/** A limit as the Join screen names it: how many, and how they are counted; never which trial. */
+const meterShown = (meter: Entitlements["meal_scan"]): { window: Entitlements["meal_scan"]["window"]; limit: number } => ({
+  window: meter.window,
+  limit: meter.limit,
+});
 
 /** What a person's own plan gives beyond a gym's member plan — each feature where the
  *  own one is better, in the terms `mergeEqualRank` uses to call one better. Pure;
  *  exported for its table test. */
 export function ownPlanExtras(own: Entitlements, gym: Entitlements): OwnPlanExtra[] {
   const extras: OwnPlanExtra[] = [];
-  if (meterBeats(own.meal_scan, gym.meal_scan)) extras.push({ feature: "meal_scan", own: own.meal_scan, gym: gym.meal_scan });
-  if (meterBeats(own.route_gen, gym.route_gen)) extras.push({ feature: "route_gen", own: own.route_gen, gym: gym.route_gen });
+  if (meterBeats(own.meal_scan, gym.meal_scan)) extras.push({ feature: "meal_scan", own: meterShown(own.meal_scan), gym: meterShown(gym.meal_scan) });
+  if (meterBeats(own.route_gen, gym.route_gen)) extras.push({ feature: "route_gen", own: meterShown(own.route_gen), gym: meterShown(gym.route_gen) });
   if (gym.history_days !== -1 && (own.history_days === -1 || own.history_days > gym.history_days)) {
     extras.push({ feature: "history", ownDays: own.history_days === -1 ? null : own.history_days, gymDays: gym.history_days });
   }
@@ -156,8 +190,7 @@ export async function yourPlansAt(sql: Sql, userId: string, gymIds: readonly str
   const ownCandidates = own.map((row) => ({ rank: row.rank, entitlements: row.entitlements ?? {}, memberEntitlements: null }));
   const cancelAt = own.every((row) => row.provider === "revenuecat") ? "app_store" : "where_bought";
   const plans = new Map<string, YourPlan>();
-  for (const [gymId, gym] of gyms) {
-    const gymCandidate = { rank: gym.rank, entitlements: null, memberEntitlements: gym.memberEntitlements };
+  for (const [gymId, gymCandidate] of gyms) {
     // What the person gets with both, as the app itself merges them (a higher rank
     // replaces a lower one whole), against the gym's alone.
     const both = mergeEntitlements(freeDoc, [...ownCandidates, gymCandidate]).entitlements;
@@ -190,6 +223,14 @@ export function proOnly(deps: EntitlementsDeps): (req: FastifyRequest, reply: Fa
  *  callers: account deletion (memberships close); P3/gyms add the rest. */
 export async function bustEntitlements(redis: RedisLike, userId: string): Promise<void> {
   await Promise.all([redis.setex(markKey(userId), MARK_TTL_S, randomUUID()), redis.del(cacheKey(userId, null))]);
+}
+
+/** Clears what every live member of a business kept as their allowance (4a-i): a business whose free trial has just
+ *  become a paid plan gives its members its plan's scans a day at once, not once the 60-second memory runs out. As
+ *  `bustEntitlements`, a clearing that fails leaves at most that minute. At most the trial's size: 2,000 people. */
+export async function bustGymMembers(deps: EntitlementsDeps, gymId: string): Promise<void> {
+  const members = await repo.liveMemberIds(deps.sql, gymId);
+  await Promise.allSettled(members.map((id) => bustEntitlements(deps.redis, id)));
 }
 
 /** What each of these people gets, as `getEntitlements` resolves it, read in three statements

@@ -1,7 +1,7 @@
 import { scanPacksViewSchema, subscriptionCheckSchema, type PhotoScansLeft, type ScanPacksView } from "@app/shared";
 import type { Session } from "../../session/session";
 import type { ProNow } from "../pro/ProState";
-import { againWords } from "./photo";
+import { againWords, trialUsedWords } from "./photo";
 
 // 100 extra photo scans for ₹49 (ROADMAP Stage 5 21i-ii; Kd, rulings/2026-12-09-business-prices-plan.md and
 // rulings/2026-12-15-21i-ii.md): what the camera says under its picture, and when it offers them. The server says who may
@@ -41,8 +41,14 @@ export const PACK_WORDS = {
   testText: "This was RevenueCat's Test Store, which sells for nothing. No scans are added for it.",
 } as const;
 
-/** "Used after your 3 daily scans": the person's own number, as the server says it. */
-export const afterOwnWords = (ownADay: number | null): string => (ownADay === null ? "Used after your daily scans" : `Used after your ${String(ownADay)} daily scans`);
+/** "Used after your 3 daily scans": the person's own number, as the server says it; "Used after your 5 free-trial scans"
+ *  for a member of a business on its free trial (4a-i). */
+export const afterOwnWords = (ownADay: number | null, trialScans: number | null = null): string =>
+  trialScans !== null
+    ? `Used after your ${String(trialScans)} free-trial scans`
+    : ownADay === null
+      ? "Used after your daily scans"
+      : `Used after your ${String(ownADay)} daily scans`;
 export const mostADayWords = (most: number): string => `Up to ${String(most)} scans a day in total`;
 export const buyWords = (price: string): string => `Buy for ${price}`;
 export const addedWords = (left: number): string => `You now have ${extraScans(left)}.`;
@@ -55,11 +61,30 @@ export function wholePrice(priceText: string): string {
 }
 
 const extraScans = (n: number): string => `${String(n)} extra photo ${n === 1 ? "scan" : "scans"}`;
-const windowWords = (window: PhotoScansLeft["window"]): string => (window === "day" ? "today" : "this month");
+/** A limit counted afresh: by the day or the month. A business's free trial is counted once, for the whole trial. */
+type Window = "day" | "month";
+const windowWords = (window: Window): string => (window === "day" ? "today" : "this month");
+
+/** A member of a business on its free trial (4a-i; Kd, 2026-12-16, rulings/2026-12-16-4a-i.md): the trial's scans, the
+ *  business's name and its plan's number a day. Its words never say who pays or what is owed. */
+type TrialScans = Extract<PhotoScansLeft, { window: "trial" }>;
+const isTrial = (scans: PhotoScansLeft | null): scans is TrialScans => scans?.window === "trial";
+
+/** "You have KWAZO through Iron Temple: 5 photo scans during its free trial, then 7 a day once its plan starts." */
+export function trialNote(scans: TrialScans): string {
+  const then = scans.afterADay === null ? "" : `, then ${String(scans.afterADay)} a day once its plan starts`;
+  return `You have KWAZO through ${scans.gymName}: ${String(scans.limit)} photo scans during its free trial${then}.`;
+}
+
+/** "You've used the 5 photo scans in Iron Temple's free trial. Members get 7 a day once its plan starts." */
+function trialUsedNote(scans: TrialScans): string {
+  const then = scans.afterADay === null ? "" : ` Members get ${String(scans.afterADay)} a day once its plan starts.`;
+  return `${trialUsedWords(scans.limit, scans.gymName)}${then}`;
+}
 
 /** When the server counts afresh (21i-ii round one, H2): its day and its month are UTC's (`quotas/service.ts` `resetsAt`),
  *  so in India they turn at 5:30 in the morning, never at the phone's own midnight. */
-export function scansComeBackAt(window: PhotoScansLeft["window"], now: Date): Date {
+export function scansComeBackAt(window: Window, now: Date): Date {
   return new Date(
     window === "day"
       ? Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)
@@ -68,14 +93,16 @@ export function scansComeBackAt(window: PhotoScansLeft["window"], now: Date): Da
 }
 
 /** "later today", "tomorrow" or "on 1 January": when the server counts afresh, said on the phone's own calendar. */
-const againAt = (window: PhotoScansLeft["window"], now: Date): string => againWords(scansComeBackAt(window, now).toISOString(), now) ?? "soon";
+const againAt = (window: Window, now: Date): string => againWords(scansComeBackAt(window, now).toISOString(), now) ?? "soon";
 
 /** "More tomorrow.", "More later today." or "More on 1 January.". */
-const moreWords = (window: PhotoScansLeft["window"], now: Date): string => `More ${againAt(window, now)}.`;
+const moreWords = (window: Window, now: Date): string => `More ${againAt(window, now)}.`;
 
-/** What the camera's foot holds for photos: its line, and the one thing it offers under it. */
+/** What the camera's foot holds for photos: its line, the sentence under it (a business's free trial, 4a-i), and the one
+ *  thing it offers under them. */
 export interface ScanFoot {
   line: string | null;
+  note: string | null;
   offer: "none" | "buy" | "see_pro";
 }
 
@@ -91,22 +118,25 @@ export interface ScanFoot {
 export function scanFoot(scans: PhotoScansLeft | null, packs: ScanPacksView | null, pro: ProNow, sells: boolean, now: Date): ScanFoot {
   const extra = packs !== null && packs.left > 0 && (packs.usableToday > 0 || packs.offered) ? packs : null;
   if (scans === null || scans.left === null) {
-    return { line: extra !== null && extra.usableToday > 0 ? `${extraScans(extra.left)} left.` : null, offer: "none" };
+    return { line: extra !== null && extra.usableToday > 0 ? `${extraScans(extra.left)} left.` : null, note: null, offer: "none" };
   }
+  // A business's free trial names whose trial it is, under the line, until its scans and any extra ones are used.
+  const note = isTrial(scans) ? (scans.left > 0 ? trialNote(scans) : trialUsedNote(scans)) : null;
   if (scans.left > 0) {
-    const own = `${String(scans.left)} of ${String(scans.limit)} photo scans left ${windowWords(scans.window)}`;
-    return { line: extra === null ? `${own}.` : `${own} · ${String(extra.left)} extra ${extra.left === 1 ? "scan" : "scans"}.`, offer: "none" };
+    const own = `${String(scans.left)} of ${String(scans.limit)} photo scans left${isTrial(scans) ? "" : ` ${windowWords(scans.window)}`}`;
+    return { line: extra === null ? `${own}.` : `${own} · ${String(extra.left)} extra ${extra.left === 1 ? "scan" : "scans"}.`, note, offer: "none" };
   }
-  if (extra !== null && extra.usableToday > 0) return { line: `${extraScans(extra.left)} left.`, offer: "none" };
+  if (extra !== null && extra.usableToday > 0) return { line: `${extraScans(extra.left)} left.`, note, offer: "none" };
   if (extra !== null) {
     return {
       line: `You’ve reached ${String(extra.mostADay)} scans today, the daily maximum. Your ${String(extra.left)} extra ${extra.left === 1 ? "scan is" : "scans are"} saved for ${savedFor(now)}.`,
+      note: null,
       offer: "none",
     };
   }
-  const line = `No photo scans left ${windowWords(scans.window)}. ${moreWords(scans.window, now)}`;
-  if (packs?.offered === true && sells) return { line, offer: "buy" };
-  return { line, offer: pro === "free" ? "see_pro" : "none" };
+  const line = isTrial(scans) ? "No photo scans left." : `No photo scans left ${windowWords(scans.window)}. ${moreWords(scans.window, now)}`;
+  if (packs?.offered === true && sells) return { line, note, offer: "buy" };
+  return { line, note, offer: pro === "free" ? "see_pro" : "none" };
 }
 
 /** "tomorrow" or "later today": when the most a day is counted afresh, by the server's UTC day. */
@@ -123,6 +153,7 @@ export const canScanPhoto = (scans: PhotoScansLeft | null, packs: ScanPacksView 
 export function labelCostWords(scans: PhotoScansLeft | null, packs: ScanPacksView | null): string {
   if (scans === null || scans.left === null) return "Uses 1 photo scan.";
   if (scans.left === 0 && packs !== null && packs.usableToday > 0) return `Uses 1 of your ${extraScans(packs.left)}.`;
+  if (isTrial(scans)) return `Uses 1 photo scan. ${String(scans.left)} of ${String(scans.limit)} left in ${scans.gymName}’s free trial.`;
   return `Uses 1 photo scan. ${String(scans.left)} of ${String(scans.limit)} left ${windowWords(scans.window)}.`;
 }
 

@@ -53,8 +53,9 @@ export async function listPeople(deps: AdminDeps, query: AdminPeopleQuery): Prom
       lastSeenAt: row.last_active_at === null ? null : row.last_active_at.toISOString(),
       ownPlan: row.own_interval,
       gyms: row.gyms,
-      mealScans: { ...entitlements.meal_scan, yours: row.meal_scans_a_day !== null },
-      routePlans: { ...entitlements.route_gen, yours: row.route_plans_a_day !== null },
+      // The limit and how it is counted; a business's free trial (4a-i) is named, never which one.
+      mealScans: { window: entitlements.meal_scan.window, limit: entitlements.meal_scan.limit, yours: row.meal_scans_a_day !== null },
+      routePlans: { window: entitlements.route_gen.window, limit: entitlements.route_gen.limit, yours: row.route_plans_a_day !== null },
     };
   });
   const last = page[page.length - 1];

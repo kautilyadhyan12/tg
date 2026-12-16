@@ -120,7 +120,7 @@ d("0001_init on a real database", () => {
   //    nowhere was how the old book stayed stale through two rulings.
   //  · individuals — $10 in every country, no trial (RULINGS 2026-09-22);
   //    yearly = 11x monthly (Kd, 2026-08-25). The rupee plan is retired.
-  //  · gym trial 10 days — RULINGS 2026-09-23.
+  //  · gym trial 15 days — Kd, 2026-12-16 (rulings/2026-12-16-4a-i.md; 10 since RULINGS 2026-09-23 before).
   //  · scan/route allowances — paid 20/day, gym member 7/day, free 1/day
   //    (RULINGS 2026-09-15, 2026-09-22) and route_gen 2/day.
   it("seed is idempotent and matches the ruled price book", { timeout: 120_000 }, async () => {
@@ -249,7 +249,7 @@ d("0001_init on a real database", () => {
       expect(r.currency, `${code} currency`).toBe(currency);
       expect(r.seat_cap, `${code} seat cap`).toBe(seatCap);
       expect(r.interval, `${code} interval`).toBe("month");
-      expect(r.trial_days, `${code} trial days`).toBe(10);
+      expect(r.trial_days, `${code} trial days`).toBe(15);
       expect(r.rank, `${code} rank`).toBe(10);
       expect(r.active, `${code} active`).toBe(true);
       expect(r.member_entitlements?.["meal_scan"], `${code} member scans`).toEqual(day(7));

@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { GYM_TRIAL_DAYS, GYM_TRIAL_MEMBERS, orgWords } from '@app/shared';
+import { GYM_TRIAL_DAYS, orgWords } from '@app/shared';
 import { Link } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { orgService, errorCode, errorText, isRetryable } from '../../api/orgsApi';
 import { applyStartedTrial, refreshConsoleOrgsAfterChange } from '../../pages/console/consoleOrgs';
-import { planPriceText, planPromptFor, planSeatLabel, pricesNote } from '../../pages/console/billingView';
+import { fullTrialContact, planPriceText, planPromptFor, planSeatLabel, pricesNote, trialOfferText } from '../../pages/console/billingView';
 import ListDownload from './ListDownload';
 import PaymentsDownloadAll from './PaymentsDownloadAll';
 import ManagePaymentButton from './ManagePaymentButton';
@@ -388,9 +388,17 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
               Your {words.people} get nothing extra for being in your {words.it} until it is on a
               plan.
             </p>
-            <p className="c-s14 c-t2 m-0">
-              Your first {GYM_TRIAL_DAYS} days are free, for up to {GYM_TRIAL_MEMBERS} {words.people}. No card needed.
-            </p>
+            {/* The trial's size is the server's (4a-i): the biggest size of the gym's own list. */}
+            <p className="c-s14 c-t2 m-0">{trialOfferText(org?.trialMembers, words)}</p>
+            {Number.isFinite(org?.trialMembers) && fullTrialContact() !== null ? (
+              <p className="c-s14 c-t2 m-0">
+                More than {org.trialMembers.toLocaleString()} {words.people}? Write to us at{' '}
+                <a href={`mailto:${fullTrialContact()}`} className="c-lk">
+                  {fullTrialContact()}
+                </a>
+                .
+              </p>
+            ) : null}
           </div>
         ) : (
           <div className="c-stack-s">

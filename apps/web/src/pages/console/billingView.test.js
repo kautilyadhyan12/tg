@@ -57,6 +57,7 @@ import {
   planSeatLabel,
   seatLineText,
   seatMeter,
+  trialOfferText,
   trialDaysLeft,
   trialEndDateLabel,
 } from './billingView';
@@ -344,10 +345,11 @@ describe('seatLineText', () => {
     // The banner is a READER of that sentence, not its author. Re-inline a copy
     // here that drifts by one word and this fails; re-inline an identical copy
     // and nothing is lost, which is the honest limit of what this can catch.
-    // A trial's limit cannot grow before the first payment (RULINGS 2026-09-25), so a full
-    // trial is told only that it is full.
+    // A trial's limit cannot grow before the first payment (RULINGS 2026-09-25), and a free trial
+    // already holds the biggest size the business can buy (4a-i), so a full one is told it is full
+    // and that more is by writing to us.
     const full = trialing(20, { seatsUsed: 300 });
-    expect(bannerFor(full, NOW)?.text).toBe(seatLineText(seatMeter(full)));
+    expect(bannerFor(full, NOW)?.text).toBe(`${seatLineText(seatMeter(full))} To have more than 300 members, write to us.`);
   });
 });
 
@@ -578,7 +580,8 @@ describe('bannerFor', () => {
   it('carries one button only, to Plan on the Overview, and only where its sentence sends the reader there', () => {
     // The CTAs §4.2 pairs with each state open a Billing screen that does not exist, so
     // none is offered. A sentence that names Plan on the Overview carries `place: 'plan'`
-    // (23d), where that card is; any other new field has to be added here on purpose.
+    // (23d), where that card is; one that says "write to us" carries `mailto` (4a-i, a full
+    // free trial, for whoever pays); any other new field has to be added here on purpose.
     const trainer = { staffRole: 'trainer', privileges: ['members.read'] };
     const lateBy = (over = {}) => gym({ subscription: { status: 'past_due', trialEndsAt: inDays(-10), seatCap: 100 }, ...over });
     const fullPaid = (over = {}) =>
@@ -592,19 +595,21 @@ describe('bannerFor', () => {
       ['a trial two days from its end, read by whoever pays', trialing(2), true],
       ['the same trial, read by a trainer', trialing(2, trainer), false],
       ['a trial past its end date', trialing(-1), false],
-      ['a full trial', trialing(20, { seatsUsed: 290 }), false],
+      ['a full trial, read by whoever pays', trialing(20, { seatsUsed: 290 }), false, true],
+      ['a full trial, read by a trainer', trialing(20, { seatsUsed: 290, ...trainer }), false],
       ['a failed payment, read by whoever pays', lateBy(), true],
       ['a failed payment, read by a trainer', lateBy(trainer), false],
       ['a full paying gym, read by whoever pays', fullPaid(), true],
       ['a full paying gym, read by a trainer', fullPaid(trainer), false],
       ['a gym with no plan', gym({ consoleReadOnly: true }), false],
     ];
-    for (const [what, org, sent] of cases) {
+    for (const [what, org, sent, mail = false] of cases) {
       const b = bannerFor(org, NOW);
       expect(b, what).not.toBeNull();
       // The button and the words that name its place go together, both ways.
       expect(b.text.includes('under Plan on the Overview'), what).toBe(sent);
-      expect(Object.keys(b).sort(), what).toEqual(['dismissible', 'key', 'text', 'tone', ...(sent ? ['place'] : [])].sort());
+      expect(b.text.includes('write to us'), what).toBe(mail);
+      expect(Object.keys(b).sort(), what).toEqual(['dismissible', 'key', 'text', 'tone', ...(sent ? ['place'] : []), ...(mail ? ['mailto'] : [])].sort());
       expect(b.place, what).toBe(sent ? 'plan' : undefined);
     }
   });
@@ -901,6 +906,25 @@ describe('the banner for a trial the gym has paid for', () => {
     expect(text).toContain('To keep them, choose a plan under Plan on the Overview: you pay today and get its full size at once.');
     expect(text).not.toContain('when the trial ends');
     expect(bannerFor(trialing(2, { staffRole: 'trainer', privileges: ['members.read'] }), NOW)?.text).not.toContain('choose a plan');
+  });
+
+  it('a full free trial writes to us, with a button that opens an email; a paid trial and a paying gym do not', () => {
+    const fullTrial = gym({ subscription: { status: 'trialing', trialEndsAt: inDays(10), seatCap: 2000 }, seatsUsed: 2000 });
+    const b = bannerFor(fullTrial, NOW);
+    expect(b?.text).toBe('2,000 of 2,000 members — your gym is full, so nobody else can join yet. To have more than 2,000 members, write to us.');
+    expect(b?.mailto).toBe('support@getkwazo.com');
+    expect(b?.place).toBeUndefined();
+    const paidTrial = gym({ subscription: { status: 'trialing', trialEndsAt: inDays(10), seatCap: 2000, subscribed: true, priceLabel: '$379', currentPeriodEnd: inDays(10) }, seatsUsed: 2000 });
+    expect(bannerFor(paidTrial, NOW)?.mailto).toBeUndefined();
+    const paying = gym({ subscription: { status: 'active', trialEndsAt: null, seatCap: 100, subscribed: true, priceLabel: '$79', currentPeriodEnd: inDays(20) }, seatsUsed: 100 });
+    expect(bannerFor(paying, NOW)?.mailto).toBeUndefined();
+  });
+
+  it('offers the free trial in the server\'s number, and names none until it has one', () => {
+    expect(trialOfferText(2000, { people: 'members' })).toBe('Your first 15 days are free, for up to 2,000 members. No card needed.');
+    expect(trialOfferText(1000, { people: 'clients' })).toBe('Your first 15 days are free, for up to 1,000 clients. No card needed.');
+    expect(trialOfferText(null, { people: 'members' })).toBe('Your first 15 days are free. No card needed.');
+    expect(trialOfferText(undefined, undefined)).toBe('Your first 15 days are free. No card needed.');
   });
 
   it('never points a full trial at a bigger size, paid for or not', () => {

@@ -441,7 +441,7 @@ d("an Indian gym pays through Razorpay (real Postgres, fake Razorpay)", () => {
   );
 
   it(
-    "a paid trial made before 2f-i: the mandate given, the first payment when the trial ends, the trial's 100 members until then",
+    "a paid trial made before 2f-i: the mandate given, the first payment when the trial ends, the trial's 2,000 members until then",
     async () => {
       const a = await owner();
       await confirmOwnerOf(sql, a.gymId);
@@ -459,10 +459,10 @@ d("an Indian gym pays through Razorpay (real Postgres, fake Razorpay)", () => {
       const trialEnd = new Date(startAt * 1000).toISOString();
       expect(synced).toMatchObject({
         state: "paid",
-        subscription: { status: "trialing", subscribed: true, paidThrough: "razorpay", priceLabel: "₹200", seatCap: 100, nextSeatCap: 5000, currentPeriodEnd: trialEnd },
+        subscription: { status: "trialing", subscribed: true, paidThrough: "razorpay", priceLabel: "₹200", seatCap: 2000, nextSeatCap: 5000, currentPeriodEnd: trialEnd },
       });
       expect(razorpay.invoices.get(win.subscriptionId) ?? []).toEqual([]);
-      expect(await gymSeatCap(sql, a.gymId)).toBe(100);
+      expect(await gymSeatCap(sql, a.gymId)).toBe(2000);
 
       // The trial's last day: Razorpay takes the first payment, and the chosen size starts.
       razorpay.clock = startAt;
