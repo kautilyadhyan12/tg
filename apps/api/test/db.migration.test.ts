@@ -232,6 +232,8 @@ d("0001_init on a real database", () => {
     // ---- gym bands, both books -------------------------------------------
     const bands: [string, number, string, number][] = [
       // code, price_minor, currency, seat_cap
+      ["org_s50_us_m", 3900, "USD", 50],
+      ["org_s100_us_m", 5900, "USD", 100],
       ["org_b1_us_m", 7900, "USD", 200],
       ["org_b2_us_m", 12900, "USD", 500],
       ["org_b3_us_m", 19900, "USD", 1000],
@@ -255,7 +257,7 @@ d("0001_init on a real database", () => {
       expect(r.member_entitlements?.["meal_scan"], `${code} member scans`).toEqual(day(7));
     }
 
-    // WHAT A GYM CAN BE SOLD IS EXACTLY THESE TEN, AND THIS IS THE ASSERTION
+    // WHAT A GYM CAN BE SOLD IS EXACTLY THESE TWELVE, AND THIS IS THE ASSERTION
     // WITH THE MOST TEETH IN THE FILE. It fails three different ways at once:
     // a book that is ABSENT (the state this card found — no USD org row had
     // ever been seeded), an EXTRA active row (a retirement that did not stick,
@@ -292,6 +294,7 @@ d("0001_init on a real database", () => {
     expect(activeOrgCodes.map((r) => r.code)).toEqual([
       "org_b1_in_m", "org_b1_us_m", "org_b2_in_m", "org_b2_us_m", "org_b3_in_m",
       "org_b3_us_m", "org_b4_in_m", "org_b4_us_m", "org_b5_in_m", "org_b5_us_m",
+      "org_s100_us_m", "org_s50_us_m",
     ]);
     // The legacy row this test switched ON above must have been switched back
     // OFF by the seed — the retirement's own subject, named directly so the

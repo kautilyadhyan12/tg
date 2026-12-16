@@ -2642,6 +2642,15 @@ button.c-ov-money-who {
 }
 .c-ov-plan-acts > * { flex: 1 1 auto; }
 .c-ov-plan-acts .c-btn { width: 100%; }
+/* The Plan card drawn wide: a business made today has no attendance beside it, so the side column takes the whole row
+   (Kd at 4a-ii's click-through: a page-wide orange bar). There its buttons keep their own size, side by side, and its
+   members bar a readable length, as a billing card does; in the side column they fill the card, as the board draws. */
+.c-ov-plan { container-type: inline-size; }
+@container (min-width: 600px) {
+  .c-ov-plan-acts > * { flex: 0 0 auto; }
+  .c-ov-plan-acts .c-btn { width: auto; min-width: 180px; }
+  .c-ov-plan .c-bar { max-width: 520px; }
+}
 /* A long button ("Change who can check in") wraps on the narrowest folding phone, never past the box. */
 .c-ov-money .c-btn,
 .c-ov-plan .c-btn {

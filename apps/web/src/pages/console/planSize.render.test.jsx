@@ -154,6 +154,30 @@ describe('paying during the free trial', () => {
     expect(await within(dialog).findByText("You're subscribed. Up to 500 members can now join.")).toBeTruthy();
   });
 
+  // People joined while the window was open, past the size paid for (4a-ii's second review): the
+  // server refunds it, and the page says why, with both numbers, and what to do.
+  it('says the payment will be refunded, with the members and the size, when people joined past it while paying', async () => {
+    orgService.getMine.mockResolvedValue(mineIs({ ...OWNER, subscription: freeTrial }));
+    orgService.startCheckout.mockResolvedValue({
+      data: { checkoutId: '22222222-2222-4222-8222-222222222222', provider: 'paddle', environment: 'sandbox', clientToken: 'test_x', transactionId: 'txn_01j7zbyqs3vah3aafp4jf62qaw' },
+    });
+    orgService.syncCheckout.mockResolvedValue({ data: { state: 'too_many_members', members: 1080, seatCap: 1000 } });
+    openPaddleCheckout.mockImplementation(async ({ onEvent }) => {
+      onEvent({ type: 'completed' });
+    });
+    renderOverview();
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose a plan' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click((await within(dialog).findAllByRole('button', { name: 'Subscribe and pay today' }))[0]);
+    expect(
+      await within(dialog).findByText(
+        'You now have 1,080 members, more than the 1,000 that size allows, so this payment will be refunded in full and nothing has changed. Choose a bigger size.',
+      ),
+    ).toBeTruthy();
+    expect(within(dialog).queryByText(/You're subscribed/)).toBeNull();
+    expect(orgService.syncCheckout).toHaveBeenCalledTimes(1);
+  });
+
   // The server gives this answer only for a trial window made before 2f-i and paid after the
   // gym's trial ended; the page's words for it are what this checks, whichever window it was.
   it('says nothing was charged when the server answers that an old trial window did not start', async () => {

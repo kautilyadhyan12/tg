@@ -501,9 +501,12 @@ export async function syncOrgCheckout(
       const applied = await applyPaddleSubscription(deps, subscriptionId);
       await bustEntitlements(deps.redis, input.userId);
       // Paid but not put on the gym (a newer press closed its window, the gym already had a
-      // plan, or it was paid as somebody other than the owner): refunded. A following plan's
-      // window charged nothing, so it is only cancelled.
-      if (applied === "set_aside") return { state: checkout.follows === null ? "refunded" : "not_started" };
+      // plan, it was paid as somebody other than the owner, or the business has more members than
+      // its size now): refunded. A following plan's window charged nothing, so it is only cancelled.
+      if (applied === "set_aside") {
+        if (checkout.follows !== null) return { state: "not_started" };
+        return (await tooManyMembersReply(deps, input.gymId, checkout, await repo.findPaddleSubscription(deps.sql, subscriptionId))) ?? { state: "refunded" };
+      }
     }
   }
   if (checkout.follows !== null) {
@@ -528,6 +531,20 @@ export async function syncOrgCheckout(
     return { state: "trial_ended" };
   }
   return { state: "waiting" };
+}
+
+/** A payment set aside because the business had more members than its size when it landed (4a-ii): the console says
+ *  so with the two numbers, the members counted now and the size's limit. Null for any other row. */
+async function tooManyMembersReply(
+  deps: BillingDeps,
+  gymId: string,
+  checkout: repo.CheckoutRow,
+  placed: repo.PaddleRow | null,
+): Promise<OrgCheckoutSyncResponse | null> {
+  if (placed === null || placed.gymId !== gymId || placed.cancelReason !== repo.TOO_MANY_MEMBERS) return null;
+  const seatCap = await repo.checkoutSeatCap(deps.sql, { checkoutId: checkout.id, gymId });
+  if (seatCap === null) return null;
+  return { state: "too_many_members", members: await repo.seatsUsed(deps.sql, gymId), seatCap };
 }
 
 /** After Razorpay's window says the mandate was given: fetch the subscription our server
@@ -583,8 +600,11 @@ async function syncRazorpayCheckout(
     if (live !== null && LIVE_STATUSES.has(placed.status)) return { state: "paid", subscription: toOrgSubscription(live) };
     return { state: "waiting" };
   }
-  // Paid but not put on the gym (a newer press closed its window, or the gym already had a plan): refunded.
+  // Paid but not put on the gym (a newer press closed its window, the gym already had a plan, or it
+  // has more members than its size now): refunded.
   const setAsideRow = checkout.providerRef === null ? null : await repo.findProviderSubscription(deps.sql, "razorpay", checkout.providerRef);
+  const tooMany = await tooManyMembersReply(deps, input.gymId, checkout, setAsideRow);
+  if (tooMany !== null) return tooMany;
   if (applied === "set_aside" || (setAsideRow !== null && setAsideRow.gymId === input.gymId && setAsideRow.cancelReason === "duplicate")) {
     return { state: "refunded" };
   }
@@ -1340,6 +1360,8 @@ export async function applyPaddleSubscription(deps: BillingDeps, subscriptionId:
     // its window charged nothing.
     if (outcome.decision.kind === "duplicate" && follows !== null) {
       deps.log.warn({ event: "billing.following_not_started", gymId }, "a new owner's plan could not take the place of the plan it follows: cancelled, nothing charged");
+    } else if (outcome.overSize !== null) {
+      deps.log.warn({ event: "billing.too_many_members", gymId, ...outcome.overSize }, "a plan paid for fewer members than the business has: cancelling and refunding it");
     } else if (outcome.decision.kind === "duplicate") {
       deps.log.error({ event: "billing.duplicate_subscription", gymId }, "a second paid plan for one gym: cancelling and refunding it");
     }
@@ -1806,6 +1828,8 @@ async function applyRazorpay(
     // nothing was charged.
     if (outcome.decision.kind === "duplicate" && follows !== null) {
       deps.log.warn({ event: "billing.following_not_started", provider: "razorpay", gymId }, "a new owner's plan could not take the place of the plan it follows: cancelled, nothing charged");
+    } else if (outcome.overSize !== null) {
+      deps.log.warn({ event: "billing.too_many_members", provider: "razorpay", gymId, ...outcome.overSize }, "a plan paid for fewer members than the business has: cancelling and refunding it");
     } else if (outcome.decision.kind === "duplicate") {
       deps.log.error({ event: "billing.duplicate_subscription", provider: "razorpay", gymId }, "a second paid plan for one gym: cancelling and refunding it");
     }

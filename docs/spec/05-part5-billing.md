@@ -34,6 +34,17 @@ gives each member 5 photo scans for the whole trial, not a day; the plan's own n
 day starts with the plan (paying during the trial starts it at once). A business bigger
 than the biggest size writes to us. A trial already running keeps what it began with.
 
+**AMENDED 2026-12-16 (Kd, `rulings/2026-12-09-business-prices-plan.md`; ROADMAP Stage 3
+4a-ii).** Two smaller sizes on the dollar list, under 200 members: up to 50 members $39 and
+up to 100 $59 a month (`org_s50_us_m`, `org_s100_us_m`; the five bands keep their codes).
+No size at 150. India's own list is 4b's. Every size must still leave money if every member
+uses every scan every day of a 30-day month at four times the measured scan price, after the
+payment company's fee and a twentieth of the app's fixed bills
+(`apps/api/test/priceList.unit.test.ts`). A size is checked against the members when
+Subscribe is pressed and again when the payment lands: during the free trial people may
+join meanwhile, and a payment that lands with more members than its size holds is cancelled
+and refunded in full, the business keeping what it had, and the owner told both numbers.
+
 ## 0. Doctrine & schema addenda
 
 **The one rule everything obeys (v1 §10, made operational):** a webhook is
@@ -102,6 +113,10 @@ percent from web — accept it, never advertise cross-channel price
 matching. One RevenueCat entitlement id: `pro`.
 
 ### 1.2 Organizations — ratified, including Micro
+
+**Retired (switched off, never deleted).** The six codes below sell nothing; a business's
+price list is the amendments at the top of this Part (2026-09-22, and 2026-12-16's $39 for
+50 members and $59 for 100) and RULINGS, read from `apps/api/src/db/seed.ts`.
 
 | Plan code | Seats | India /mo | Intl /mo | Annual (both books) |
 org_types |

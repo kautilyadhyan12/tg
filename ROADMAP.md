@@ -627,7 +627,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 4. **The price list of 2026-12-09** (Kd, `rulings/2026-12-09-business-prices-plan.md`; `handoff/2026-12-09-business-prices-plan.md` keeps the plan: read both before any plan). Built in feature folder 1 (Kd, 2026-12-09), started by name.
    - 4a. **The free trial, then two smaller sizes in dollars** (split 2026-12-16 in two; Kd changed the trial at 4a's plan, `rulings/2026-12-16-4a-i.md`; `handoff/2026-12-16-4a-i.md` keeps the line as first written):
      - 4a-i. [x] **A business's free trial: 15 days, up to its biggest size, 5 photo scans for each member in all** · merged 2026-12-16 · PR #837
-     - 4a-ii. [ ] **Two smaller sizes in dollars**: up to 50 members $39 and up to 100 $59 on Change size, made and run on Paddle's test account. Risky.
+     - 4a-ii. [x] **Two smaller sizes in dollars: $39 for up to 50 members, $59 for up to 100** · merged 2026-12-16 · PR #839
    - 4b. [ ] **India's own price list**, after 4a: ₹799 · ₹1,099 · ₹1,499 · ₹3,499 · ₹6,499 for up to 50 · 100 · 200 · 500 · 1,000, more than 1,000 "Contact us"; a member of an Indian business gets 3 photo scans a day; the rupee list paid only by an Indian card, UPI or bank account; the old rupee sizes switched off, never deleted. Risky.
    - 4c. [ ] **The two extra passes over 4a and 4b**, before a business pays on the new list.
    - 4d. [ ] **The country already filled in when a business is made**, from the browser's time zone; the owner can change it. A screen job; needs nothing.

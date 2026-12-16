@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { orgWords } from '@app/shared';
 import { orgService, errorText } from '../../api/orgsApi';
 import { applyPaidPlan, refreshConsoleOrgsAfterChange } from '../../pages/console/consoleOrgs';
 import { closePaddleCheckout, openPaddleCheckout } from '../../utils/paddleCheckout';
@@ -23,8 +24,9 @@ const SYNC_GAP_MS = 2000;
  *  `paying` is null, or which plan and whether the window is opening, open, or the payment
  *  is being confirmed. `paid` is the gym's plan once the payment is on it. `gymName` heads
  *  Razorpay's window. `subscribe`'s `start` asks the server for the window: Subscribe's, or a
- *  bigger size's on a plan paid through Razorpay (1d-iii-a). */
-export function usePaddleSubscribe(gymId, gymName = '') {
+ *  bigger size's on a plan paid through Razorpay (1d-iii-a). `orgType` names the business's people
+ *  in what the page says. */
+export function usePaddleSubscribe(gymId, gymName = '', orgType = null) {
   const [paying, setPaying] = useState(null);
   const [payNote, setPayNote] = useState(null);
   const [payError, setPayError] = useState(null);
@@ -49,6 +51,19 @@ export function usePaddleSubscribe(gymId, gymName = '') {
           if (mounted.current) {
             setPaying(null);
             setPayError('That payment couldn’t be used, so it will be refunded in full. Your plan hasn’t changed. Reload the page to see it.');
+          }
+          return;
+        }
+        if (res.data?.state === 'too_many_members') {
+          // People joined while the window was open: the size paid for no longer holds them (4a-ii).
+          closeCheckout();
+          refreshConsoleOrgsAfterChange();
+          if (mounted.current) {
+            setPaying(null);
+            const people = orgWords(orgType).people;
+            setPayError(
+              `You now have ${res.data.members.toLocaleString()} ${people}, more than the ${res.data.seatCap.toLocaleString()} that size allows, so this payment will be refunded in full and nothing has changed. Choose a bigger size.`,
+            );
           }
           return;
         }
