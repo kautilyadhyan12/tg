@@ -117,5 +117,8 @@ iPhone's list ("a test purchase and Restore", `handoff/2026-12-05-iphone-plan.md
   on KWAZO's website, and that anybody may buy KWAZO Pro in the app through Apple.
 - Online classes (41l's round one, H1): a business's live online class is joined from the app with a pack or membership
   the member buys in the app through Square; Apple, 3.1.3(d): *"One-to-few and one-to-many real-time services must use
-  in-app purchase."* Kd's option 1 (`rulings/2026-12-16-41l.md`), built by 41l-ii before anything is sent to Apple: on an
-  iPhone, at a business outside the US with an online class on its timetable, Buy and Pay say "Not sold in the app."
+  in-app purchase."* Kd's option 1 (`rulings/2026-12-16-41l.md`, narrowed in `rulings/2026-12-16-41l-ii.md`), built by
+  41l-ii: on an iPhone, at a business outside the US, a membership or pack that can book an online class on the timetable
+  says "Not available for purchase in the app." where Buy was, and its bills "Payment is not available in the app." where
+  Pay now was; the review notes can say so. The server with 41l-ii goes on the online server before an iPhone build that
+  carries it (41k-ii's update does): an older server refuses the iPhone's `iphone=true` on the price list.

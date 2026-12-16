@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { APP_PURCHASE_WORDS, PROMO_CODE_WORDS, formatMinor, appPurchaseRequestSchema, appPurchaseSchema, type AppPaymentState, type ForSaleLine, type ForSaleResponse } from "@app/shared";
+import { APP_PURCHASE_WORDS, PROMO_CODE_WORDS, forSaleQuerySchema, formatMinor, appPurchaseRequestSchema, appPurchaseSchema, myMembershipQuerySchema, type AppPaymentState, type ForSaleLine, type ForSaleResponse } from "@app/shared";
+import { myCancelAskPath } from "../src/screens/gym/cancelView";
+import { myMembershipReadPath } from "../src/screens/gym/membershipView";
 import {
   CARD_NOT_TAKEN,
   NOT_READY,
@@ -229,5 +231,19 @@ describe("a promo code (20j)", () => {
   it("refused at Pay as no longer usable: the list is read again, which says why", () => {
     expect(buyRefusalSaid("app_purchase_promo", PROMO_CODE_WORDS.used_up)).toEqual({ tone: "warn", line: PROMO_CODE_WORDS.used_up, reread: true });
     expect(buyRefusalSaid("promo_code_tries", PROMO_CODE_WORDS.too_many)).toEqual({ tone: "bad", line: PROMO_CODE_WORDS.too_many });
+  });
+});
+
+describe("an iPhone asks what Apple's rule keeps out of the app (41l-ii)", () => {
+  const queryOf = (path: string): Record<string, string> => Object.fromEntries(new URL(path, "http://x").searchParams);
+  it("the list, My membership and the cancel box ask as an iPhone, in words the server's own checks take; Android asks as before", () => {
+    expect(forSaleListPath("g1", "", true)).toBe("/v1/orgs/g1/for-sale?repeating=true&iphone=true");
+    expect(forSaleListPath("g1", "SPRING20", true)).toBe("/v1/orgs/g1/for-sale?repeating=true&iphone=true&code=SPRING20");
+    expect(forSaleQuerySchema.safeParse(queryOf(forSaleListPath("g1", "SPRING20", true))).success).toBe(true);
+    expect(myMembershipReadPath("g1", true)).toBe("/v1/orgs/g1/my-membership?iphone=true");
+    expect(myMembershipReadPath("g1", false)).toBe("/v1/orgs/g1/my-membership");
+    expect(myMembershipQuerySchema.safeParse(queryOf(myMembershipReadPath("g1", true))).success).toBe(true);
+    expect(myCancelAskPath("g1", "m1", true)).toBe("/v1/orgs/g1/my-membership/memberships/m1/cancel?iphone=true");
+    expect(myCancelAskPath("g1", "m1", false)).toBe("/v1/orgs/g1/my-membership/memberships/m1/cancel");
   });
 });

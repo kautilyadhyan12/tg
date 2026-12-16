@@ -1,9 +1,9 @@
 // MY MEMBERSHIP: THE ROUTES (spec Part 3 §14.2; ROADMAP 18j). Authenticate, Zod-parse, then
 // the service decides whose it is, then the limit. Registered from `registerOrgRoutes`.
 //
-//   GET /v1/orgs/:gymId/my-membership                    what the reader holds and paid
+//   GET /v1/orgs/:gymId/my-membership                    what the reader holds and paid (`iphone`: 41l-ii)
 //   GET /v1/orgs/:gymId/my-membership/receipts/:number   one receipt of their own
-//   GET  /v1/orgs/:gymId/my-membership/memberships/:membershipId/cancel   the box under Cancel membership (18l)
+//   GET  /v1/orgs/:gymId/my-membership/memberships/:membershipId/cancel   the box under Cancel membership (18l; `iphone`: 41l-ii)
 //   POST /v1/orgs/:gymId/my-membership/memberships/:membershipId/cancel   cancel it, as the box said
 //   POST /v1/orgs/:gymId/my-membership/cancels/:cancelId/reason           why they are leaving, afterwards
 //   GET  /v1/orgs/:gymId/my-membership/memberships/:membershipId/keep     the box under Keep my membership (18l-ii-a)
@@ -12,7 +12,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Sql } from "postgres";
 import type { z } from "zod";
-import { myCancelReasonRequestSchema, myCancelRequestSchema, myKeepRequestSchema, receiptParamsSchema } from "@app/shared";
+import { myCancelReasonRequestSchema, myCancelRequestSchema, myKeepRequestSchema, myMembershipQuerySchema, receiptParamsSchema } from "@app/shared";
 import type { LiveNewsSender } from "../../live/news.js";
 import type { RedisLike } from "../../../redis.js";
 import { createDualRateLimit } from "../../auth/rateLimit.js";
@@ -64,7 +64,9 @@ export function registerMyMembershipRoutes(
   app.get("/v1/orgs/:gymId/my-membership", { preHandler: app.authenticate }, async (req, reply) => {
     const params = parseOr400(orgParamsSchema, req.params, req, reply);
     if (params === null) return;
-    const mine = await service.getMyMembership(deps, requireUserId(req), params.gymId, gate(req, reply));
+    const query = parseOr400(myMembershipQuerySchema, req.query, req, reply);
+    if (query === null) return;
+    const mine = await service.getMyMembership(deps, requireUserId(req), params.gymId, gate(req, reply), query.iphone === "true");
     if (mine === null) return;
     return reply.status(200).header("cache-control", "no-store").send(mine);
   });
@@ -90,7 +92,9 @@ export function registerMyMembershipRoutes(
   app.get(cancelUrl, { preHandler: app.authenticate }, async (req, reply) => {
     const params = parseOr400(myCancelParamsSchema, req.params, req, reply);
     if (params === null) return;
-    const ask = await cancel.readCancelAsk(cancelDeps, requireUserId(req), params.gymId, params.membershipId, gate(req, reply));
+    const query = parseOr400(myMembershipQuerySchema, req.query, req, reply);
+    if (query === null) return;
+    const ask = await cancel.readCancelAsk(cancelDeps, requireUserId(req), params.gymId, params.membershipId, gate(req, reply), query.iphone === "true");
     if (ask === null) return;
     return reply.status(200).header("cache-control", "no-store").send(ask);
   });

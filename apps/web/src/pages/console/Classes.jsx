@@ -171,7 +171,7 @@ function ClassForm({ draft, setDraft, orgType, staff, disabled, problem, ask = n
 
 /** A new time slot: its days, its start time and dates, and its length, coach
  *  and size, filled in from the class's defaults. */
-function RepeatForm({ draft, setDraft, staff, clockFormat, today, disabled, ask = null }) {
+function RepeatForm({ draft, setDraft, staff, clockFormat, today, disabled, ask = null, country = null }) {
   const problem = repeatProblem(draft);
   const set = (patch) => setDraft({ ...draft, ...patch });
   return (
@@ -212,7 +212,7 @@ function RepeatForm({ draft, setDraft, staff, clockFormat, today, disabled, ask 
       </div>
 
       <RunFields draft={draft} set={set} staff={staff} disabled={disabled} forClass={false} />
-      <OnlineFields draft={draft} set={set} disabled={disabled} />
+      <OnlineFields draft={draft} set={set} disabled={disabled} country={country} />
 
       {/* A bad link is said under its own box. */}
       <Problem text={problem === onlineProblem(draft) ? null : problem} />
@@ -800,6 +800,7 @@ export default function Classes() {
             today={today}
             disabled={locked}
             ask={ask}
+            country={org.country ?? null}
           />
           <SaveFailed text={panelError} />
         </SidePanel>
@@ -1201,6 +1202,7 @@ export default function Classes() {
                                   key={`online:${schedule.id}`}
                                   holder={schedule}
                                   kind="slot"
+                                  country={org.country ?? null}
                                   busy={busy === `online:${schedule.id}`}
                                   onSave={(body) => run(`online:${schedule.id}`, () => orgService.setClassRepeatOnline(gymId, schedule.id, body))}
                                   onClose={() => setOnlineFor(null)}

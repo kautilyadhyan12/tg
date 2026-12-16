@@ -4,6 +4,9 @@
 import { MY_CANCEL_REASONS, MY_CANCEL_REASON_WORDS, type MyCancelReason } from "@app/shared";
 
 export const myCancelPath = (gymId: string, membershipId: string): string => `/v1/orgs/${gymId}/my-membership/memberships/${membershipId}/cancel`;
+/** The box as this phone reads it: on an iPhone, what is owed is said without where to pay it, where Apple's rule keeps the
+ *  membership's bills out of the app (41l-ii). */
+export const myCancelAskPath = (gymId: string, membershipId: string, iphone: boolean): string => `${myCancelPath(gymId, membershipId)}${iphone ? "?iphone=true" : ""}`;
 export const myKeepPath = (gymId: string, membershipId: string): string => `/v1/orgs/${gymId}/my-membership/memberships/${membershipId}/keep`;
 export const myCancelReasonPath = (gymId: string, cancelId: string): string => `/v1/orgs/${gymId}/my-membership/cancels/${cancelId}/reason`;
 

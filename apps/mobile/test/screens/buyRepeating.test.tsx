@@ -147,7 +147,7 @@ describe("the worst thing: the card is charged only for what was shown and ticke
     // The list is asked with its repeating lines, everywhere it is read.
     const lists = server.asked.filter((a) => a.method === "GET" && a.path === forSalePath(IRON));
     expect(lists.length).toBeGreaterThan(0);
-    expect(lists.every((a) => a.search === "?repeating=true")).toBe(true);
+    expect(lists.every((a) => a.search === "?repeating=true&iphone=true")).toBe(true);
 
     await openGold();
     expect(within(screen.getByTestId("buy-card")).getByText("Visa ending 1111")).toBeTruthy();

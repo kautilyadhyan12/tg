@@ -1289,6 +1289,32 @@ describe('an online time slot', () => {
     expect(api.addClassRepeat.mock.calls[0][2]).toMatchObject({ weekdays: [2], online: true, onlineLink: LINK });
   });
 
+  it('ticked Online at a business in London, the form says members on an iPhone cannot buy what includes it in the app; in the United States it does not', async () => {
+    const IPHONE_LINE = /^While this class is online, Apple's App Store rules stop members using an iPhone from buying or paying in the app/;
+    api.getMine.mockResolvedValue({ data: { orgs: [{ ...ORG, country: 'GB' }], formerOrgs: [] } });
+    const london = drawScreen();
+    await screen.findByText('Sunrise Yoga');
+    await openSlotForm();
+    expect(screen.queryByText(IPHONE_LINE)).toBeNull();
+    fireEvent.click(screen.getByLabelText('Online class'));
+    expect(screen.getByTestId('online-iphone').textContent).toMatch(IPHONE_LINE);
+    // The box under a running time slot says it too.
+    fireEvent.click(screen.getByRole('button', { name: /^Make it online: the / }));
+    const box = within(screen.getByRole('group', { name: 'Online class' }));
+    fireEvent.click(box.getByLabelText('Online class'));
+    expect(box.getByTestId('online-iphone').textContent).toMatch(IPHONE_LINE);
+    london.unmount();
+
+    resetConsoleOrgs();
+    api.getMine.mockResolvedValue({ data: { orgs: [{ ...ORG, country: 'US' }], formerOrgs: [] } });
+    drawScreen();
+    await screen.findByText('Sunrise Yoga');
+    await openSlotForm();
+    fireEvent.click(screen.getByLabelText('Online class'));
+    expect(screen.getByText('People who are booked see the link in the app from 30 minutes before the class until it ends. No other member sees it.')).toBeTruthy();
+    expect(screen.queryByTestId('online-iphone')).toBeNull();
+  });
+
   it('a time slot at the gym offers Make it online; Close sends nothing, Save sends the tick and the link', async () => {
     drawScreen();
     await screen.findByText('Sunrise Yoga');

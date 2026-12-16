@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Platform, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import {
   MY_CANCEL_REASON_QUESTION,
   myCancelAskSchema,
@@ -34,6 +34,7 @@ import {
   SKIP,
   cancelTitle,
   keepTitle,
+  myCancelAskPath,
   myCancelPath,
   myCancelReasonPath,
   myKeepPath,
@@ -98,7 +99,7 @@ export function CancelBox({ gymId, open, onDone, onClose }: { gymId: string; ope
     async (target: BoxFor) => {
       asked.current += 1;
       const number = asked.current;
-      const answer = await session.signedIn({ method: "GET", path: myCancelPath(gymId, target.membershipId) }, myCancelAskSchema);
+      const answer = await session.signedIn({ method: "GET", path: myCancelAskPath(gymId, target.membershipId, Platform.OS === "ios") }, myCancelAskSchema);
       if (!live.current || number !== asked.current) return;
       // Only the membership pressed is shown in its box.
       if (answer.kind === "ok" && answer.data.membership.id === target.membershipId) setStep({ kind: "ask", ask: answer.data });

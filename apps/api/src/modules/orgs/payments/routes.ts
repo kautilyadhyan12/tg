@@ -752,7 +752,7 @@ export function registerPaymentRoutes(app: FastifyInstance, deps: Omit<service.P
     const query = parseOr400(forSaleQuerySchema, req.query, req, reply);
     if (query === null) return;
     const typed = query.code === undefined ? null : { text: query.code, tries: codeTries(req) };
-    const list = await readForSale(paymentsDeps, callerId(req), params.gymId, gate(forSaleLimit, req, reply), query.repeating === "true", typed);
+    const list = await readForSale(paymentsDeps, callerId(req), params.gymId, gate(forSaleLimit, req, reply), query.repeating === "true", typed, query.iphone === "true");
     if (list === null) return;
     return reply.status(200).header("cache-control", "no-store").send(list);
   });

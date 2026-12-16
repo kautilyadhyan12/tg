@@ -12,9 +12,9 @@ import { NOT_PAID, PAY_CHECK, PAY_NOT_OPENED, PAY_WAITING, type PaySaid } from "
 const gymPath = (gymId: string): string => `/v1/orgs/${encodeURIComponent(gymId)}`;
 export const forSalePath = (gymId: string): string => `${gymPath(gymId)}/for-sale`;
 /** The list with its repeating memberships too, which this phone pays with the saved card (20i-i), and worked out with
- *  the promo code applied, if any (20j). */
-export const forSaleListPath = (gymId: string, code = ""): string =>
-  `${forSalePath(gymId)}?repeating=true${code === "" ? "" : `&code=${encodeURIComponent(code)}`}`;
+ *  the promo code applied, if any (20j). An iPhone asks which lines Apple's rule keeps out of the app (41l-ii). */
+export const forSaleListPath = (gymId: string, code = "", iphone = false): string =>
+  `${forSalePath(gymId)}?repeating=true${iphone ? "&iphone=true" : ""}${code === "" ? "" : `&code=${encodeURIComponent(code)}`}`;
 export const purchasesPath = (gymId: string): string => `${forSalePath(gymId)}/purchases`;
 export const purchaseClosePath = (gymId: string, purchaseId: string): string => `${purchasesPath(gymId)}/${encodeURIComponent(purchaseId)}/close`;
 
@@ -90,6 +90,12 @@ export const PROMO_INSTEAD = PROMO_CODE_WORDS.instead;
 export const buySay = (line: Pick<ForSaleLine, "name" | "priceMinor" | "currency">): string => `Buy ${line.name}, ${formatMinor(line.priceMinor, line.currency)}`;
 /** "Pay $90.00". */
 export const payLabel = (line: Pick<ForSaleLine, "firstPayment" | "currency">): string => `Pay ${formatMinor(line.firstPayment.amountMinor, line.currency)}`;
+
+/** Where Buy and Pay were, on an iPhone, for a line Apple's rule keeps out of the app (41l-ii, `iphoneSales.ts`). Nothing
+ *  more is said: outside the United States Apple lets the app name no other way to pay. */
+export const NOT_FOR_SALE_IN_APP = "Not available for purchase in the app.";
+/** A line the app may sell here: on an iPhone the server marks the ones it may not; Android never asks, so never reads one. */
+export const sellsHere = (line: Pick<ForSaleLine, "notOnIphone">): boolean => line.notOnIphone !== true;
 
 export const nothingForSale = (gym: string): string => `${gym} isn’t selling anything in the app right now. Ask at the front desk.`;
 export const notSoldNow = (gym: string): string => `This isn’t sold in the app at ${gym} right now. Ask at the front desk.`;

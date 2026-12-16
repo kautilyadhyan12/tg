@@ -114,9 +114,16 @@ export const myMembershipSchema = z
     /** Cancel in the app (18l): the button, who can cancel it instead, or the line once it was cancelled in the app;
      *  null where there is nothing to cancel, and from an api too old to send it. */
     cancel: myMembershipCancelSchema.nullable().default(null),
+    /** Apple's rule keeps its bills out of the iPhone app (41l-ii, `iphoneSales.ts`): its type can book an online class on
+     *  the business's timetable, at a business outside the United States. Its fees buy nothing, and are paid there as
+     *  before. Sent only to a phone that asks (`iphone`), so a phone built before it reads the page as it did. */
+    notOnIphone: z.literal(true).optional(),
   })
   .strict();
 export type MyMembership = z.infer<typeof myMembershipSchema>;
+
+/** `iphone=true`: an iPhone asks, so each membership whose bills Apple's rule keeps out of the app says so. */
+export const myMembershipQuerySchema = z.object({ iphone: z.enum(["true", "false"]).optional() }).strict();
 
 /** One sale at the desk under its receipt number, every line of it. A sale staff voided is not sent. */
 export const myPurchaseSchema = z
