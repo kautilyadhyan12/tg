@@ -337,7 +337,8 @@ d("a person's own subscription on the phone (real Postgres, RevenueCat's answers
     calls.length = 0;
     await sql`INSERT INTO webhook_events (provider, event_id, payload) VALUES ('revenuecat', ${`evt:late-${maya.id}`}, ${sql.json({ type: "RENEWAL", userIds: [maya.id] })})`;
     await processStoreEvents({ sql, redis, revenueCat, log: silent, now: () => new Date(Date.now() + 1000) });
-    expect(calls).toEqual([]);
+    // Nothing about her; the run may also take what other suites on the same database queued.
+    expect(calls.filter((c) => c.endsWith(` ${maya.id}`))).toEqual([]);
   });
 
   it("a forget is asked again while RevenueCat is out of reach, and never for an account still here", async () => {
@@ -376,10 +377,17 @@ d("a person's own subscription on the phone (real Postgres, RevenueCat's answers
     // RevenueCat answers Maya's id with a record first known by somebody else's id (an alias of hers inside it).
     records.set(maya.id, customer(shared, "kwazo_pro:monthly"));
     await removeForGood(maya.id);
+    // Somebody else's account removed meanwhile, as another suite on the same database does (privacy.purge): the worker
+    // sends their delete in the same run, and it is none of this test's business.
+    const other = await signedIn("Other");
+    records.set(other.id, customer(other.id, "kwazo_pro:monthly"));
+    await removeForGood(other.id);
     calls.length = 0;
     await processStoreEvents({ sql, redis, revenueCat, log: silent, now: () => new Date(Date.now() + 1000) });
     expect(calls).toContain(`GET ${maya.id}`);
-    expect(calls.filter((c) => c.startsWith("DELETE"))).toEqual([]);
+    // Only the deletes about Maya's record count: the worker's run also takes deletes other suites queued.
+    expect(calls.filter((c) => c === `DELETE ${maya.id}` || c === `DELETE ${shared}`)).toEqual([]);
+    expect(calls).toContain(`DELETE ${other.id}`);
     const done = await sql<{ status: string }[]>`SELECT status FROM webhook_events WHERE provider = 'revenuecat' AND event_id = ${`forget:${maya.id}`}`;
     expect(done.map((r) => r.status)).toEqual(["done"]);
   });
