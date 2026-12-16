@@ -298,6 +298,25 @@ describe("WORST THING: nobody else is told of Ravi's payment", () => {
   });
 });
 
+describe("a member of a business on its free trial (4a-i)", () => {
+  const TRIAL = (left: number) => ({ window: "trial", limit: 5, left, gymName: "Iron Temple", afterADay: 7 });
+  it("sees whose trial the scans are, under the camera's line, and what comes once its plan starts", async () => {
+    const { fake } = serverFor({ offered: false, left: 0, usableToday: 0 }, { scans: TRIAL(3) });
+    await openCamera(fake, storeFor());
+    expect(await screen.findByText("3 of 5 photo scans left.")).toBeTruthy();
+    expect(screen.getByText("You have KWAZO through Iron Temple: 5 photo scans during its free trial, then 7 a day once its plan starts.")).toBeTruthy();
+  });
+
+  it("WORST THING: all 5 used: no 'more tomorrow', no KWAZO Pro, and the business is never said to owe anything", async () => {
+    const { fake } = serverFor({ offered: false, left: 0, usableToday: 0 }, { scans: TRIAL(0) });
+    await openCamera(fake, storeFor());
+    expect(await screen.findByText("No photo scans left.")).toBeTruthy();
+    expect(screen.getByText("You’ve used the 5 photo scans in Iron Temple’s free trial. Members get 7 a day once its plan starts.")).toBeTruthy();
+    expect(screen.queryByText(/tomorrow|subscribe|pay/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: "See KWAZO Pro" })).toBeNull();
+  });
+});
+
 describe("who is never offered the scans", () => {
   it("a member of a business outside India: no button, and the shutter scans as before", async () => {
     const { fake } = serverFor({ offered: false, left: 0, usableToday: 0 }, { scans: { window: "day", limit: 7, left: 0 } });
