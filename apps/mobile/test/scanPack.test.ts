@@ -14,6 +14,10 @@ import type { ProNow } from "../src/screens/pro/ProState";
 const DECEMBER = new Date(2026, 11, 15, 20, 0);
 const day = (left: number | null, limit = 3): PhotoScansLeft => ({ window: "day", limit, left });
 const month = (left: number | null): PhotoScansLeft => ({ window: "month", limit: 3, left });
+const trial = (left: number, afterADay: number | null = 7): PhotoScansLeft => ({ window: "trial", limit: 5, left, gymName: "Iron Temple", afterADay });
+const trialUnread: PhotoScansLeft = { window: "trial", limit: 5, left: null, gymName: "Iron Temple", afterADay: 7 };
+const TRIAL_NOTE = "You have KWAZO through Iron Temple: 5 photo scans during its free trial, then 7 a day once its plan starts.";
+const TRIAL_USED = "You’ve used the 5 photo scans in Iron Temple’s free trial. Members get 7 a day once its plan starts.";
 const packs = (over: Partial<ScanPacksView>): ScanPacksView => ({ offered: false, left: 0, usableToday: 0, mostADay: 15, ...over });
 
 type Row = [name: string, scans: PhotoScansLeft | null, packs: ScanPacksView | null, pro: ProNow, sells: boolean, foot: ScanFoot];
@@ -22,41 +26,55 @@ const NONE_LEFT_TODAY = "No photo scans left today. More tomorrow.";
 describe("the camera's line and offer, for every kind of person", () => {
   it.each<Row>([
     // A member of a business on India's price list (offered), bought nothing yet.
-    ["Indian member, today's scans left", day(2), packs({ offered: true }), "pro", true, { line: "2 of 3 photo scans left today.", offer: "none" }],
-    ["Indian member, today's used: the pack is offered", day(0), packs({ offered: true }), "pro", true, { line: NONE_LEFT_TODAY, offer: "buy" }],
-    ["Indian member on an iPhone, which sells nothing yet: no offer", day(0), packs({ offered: true }), "pro", false, { line: NONE_LEFT_TODAY, offer: "none" }],
+    ["Indian member, today's scans left", day(2), packs({ offered: true }), "pro", true, { line: "2 of 3 photo scans left today.", note: null, offer: "none" }],
+    ["Indian member, today's used: the pack is offered", day(0), packs({ offered: true }), "pro", true, { line: NONE_LEFT_TODAY, note: null, offer: "buy" }],
+    ["Indian member on an iPhone, which sells nothing yet: no offer", day(0), packs({ offered: true }), "pro", false, { line: NONE_LEFT_TODAY, note: null, offer: "none" }],
     // The same, with extra scans bought.
-    ["WORST THING: bought, today's left: both counts said", day(2), packs({ offered: true, left: 100, usableToday: 13 }), "pro", true, { line: "2 of 3 photo scans left today · 100 extra scans.", offer: "none" }],
-    ["WORST THING: bought, today's used: the extra ones said, never the offer", day(0), packs({ offered: true, left: 100, usableToday: 12 }), "pro", true, { line: "100 extra photo scans left.", offer: "none" }],
-    ["one extra scan left: one scan", day(0), packs({ offered: true, left: 1, usableToday: 1 }), "pro", true, { line: "1 extra photo scan left.", offer: "none" }],
+    ["WORST THING: bought, today's left: both counts said", day(2), packs({ offered: true, left: 100, usableToday: 13 }), "pro", true, { line: "2 of 3 photo scans left today · 100 extra scans.", note: null, offer: "none" }],
+    ["WORST THING: bought, today's used: the extra ones said, never the offer", day(0), packs({ offered: true, left: 100, usableToday: 12 }), "pro", true, { line: "100 extra photo scans left.", note: null, offer: "none" }],
+    ["one extra scan left: one scan", day(0), packs({ offered: true, left: 1, usableToday: 1 }), "pro", true, { line: "1 extra photo scan left.", note: null, offer: "none" }],
     ["15 made today: the extra ones are kept for tomorrow, and none is sold", day(0), packs({ offered: true, left: 85, usableToday: 0 }), "pro", true, {
       line: "You’ve reached 15 scans today, the daily maximum. Your 85 extra scans are saved for tomorrow.",
+      note: null,
       offer: "none",
     }],
     ["15 made today, one extra kept", day(0), packs({ offered: true, left: 1, usableToday: 0 }), "pro", true, {
       line: "You’ve reached 15 scans today, the daily maximum. Your 1 extra scan is saved for tomorrow.",
+      note: null,
       offer: "none",
     }],
     // Kd set the person's scans himself: the server offers nothing and lets none be used; the scans bought are not shown.
-    ["WORST THING: Kd set her scans: bought scans never shown as usable", day(0, 0), packs({ offered: false, left: 50, usableToday: 0 }), "pro", true, { line: NONE_LEFT_TODAY, offer: "none" }],
-    ["WORST THING: Kd set her scans to 3, one left: no extra ones beside it", day(1, 3), packs({ offered: false, left: 50, usableToday: 0 }), "pro", true, { line: "1 of 3 photo scans left today.", offer: "none" }],
+    ["WORST THING: Kd set her scans: bought scans never shown as usable", day(0, 0), packs({ offered: false, left: 50, usableToday: 0 }), "pro", true, { line: NONE_LEFT_TODAY, note: null, offer: "none" }],
+    ["WORST THING: Kd set her scans to 3, one left: no extra ones beside it", day(1, 3), packs({ offered: false, left: 50, usableToday: 0 }), "pro", true, { line: "1 of 3 photo scans left today.", note: null, offer: "none" }],
     // A member of a business outside India (7 a day, the dollar list): never offered the pack, never sent to KWAZO Pro.
-    ["WORST THING: a business outside India: no pack, no KWAZO Pro", day(0, 7), packs({ offered: false }), "pro", true, { line: NONE_LEFT_TODAY, offer: "none" }],
+    ["WORST THING: a business outside India: no pack, no KWAZO Pro", day(0, 7), packs({ offered: false }), "pro", true, { line: NONE_LEFT_TODAY, note: null, offer: "none" }],
     // KWAZO Pro: 15 a day; packs bought before still show while they can be used.
-    ["KWAZO Pro, all 15 used: nothing offered", day(0, 15), packs({ offered: false }), "pro", true, { line: NONE_LEFT_TODAY, offer: "none" }],
-    ["KWAZO Pro with scans bought before", day(4, 15), packs({ offered: false, left: 30, usableToday: 4 }), "pro", true, { line: "4 of 15 photo scans left today · 30 extra scans.", offer: "none" }],
+    ["KWAZO Pro, all 15 used: nothing offered", day(0, 15), packs({ offered: false }), "pro", true, { line: NONE_LEFT_TODAY, note: null, offer: "none" }],
+    ["KWAZO Pro with scans bought before", day(4, 15), packs({ offered: false, left: 30, usableToday: 4 }), "pro", true, { line: "4 of 15 photo scans left today · 30 extra scans.", note: null, offer: "none" }],
     // The free plan: 3 a month; KWAZO Pro is offered once they are used.
-    ["the free plan, scans left", month(2), packs({ offered: false }), "free", true, { line: "2 of 3 photo scans left this month.", offer: "none" }],
-    ["the free plan, the month's 3 used: See KWAZO Pro", month(0), packs({ offered: false }), "free", true, { line: "No photo scans left this month. More on 1 January.", offer: "see_pro" }],
-    ["the free plan on a server before 21i: See KWAZO Pro", month(0), null, "free", true, { line: "No photo scans left this month. More on 1 January.", offer: "see_pro" }],
-    ["the free plan on an iPhone: KWAZO Pro is still the way", month(0), packs({ offered: false }), "free", false, { line: "No photo scans left this month. More on 1 January.", offer: "see_pro" }],
-    ["the plan not known yet: nobody is sent to KWAZO Pro", month(0), packs({ offered: false }), "loading", true, { line: "No photo scans left this month. More on 1 January.", offer: "none" }],
-    ["the plan not readable: nobody is sent to KWAZO Pro", month(0), packs({ offered: false }), "unknown", true, { line: "No photo scans left this month. More on 1 January.", offer: "none" }],
+    ["the free plan, scans left", month(2), packs({ offered: false }), "free", true, { line: "2 of 3 photo scans left this month.", note: null, offer: "none" }],
+    ["the free plan, the month's 3 used: See KWAZO Pro", month(0), packs({ offered: false }), "free", true, { line: "No photo scans left this month. More on 1 January.", note: null, offer: "see_pro" }],
+    ["the free plan on a server before 21i: See KWAZO Pro", month(0), null, "free", true, { line: "No photo scans left this month. More on 1 January.", note: null, offer: "see_pro" }],
+    ["the free plan on an iPhone: KWAZO Pro is still the way", month(0), packs({ offered: false }), "free", false, { line: "No photo scans left this month. More on 1 January.", note: null, offer: "see_pro" }],
+    ["the plan not known yet: nobody is sent to KWAZO Pro", month(0), packs({ offered: false }), "loading", true, { line: "No photo scans left this month. More on 1 January.", note: null, offer: "none" }],
+    ["the plan not readable: nobody is sent to KWAZO Pro", month(0), packs({ offered: false }), "unknown", true, { line: "No photo scans left this month. More on 1 January.", note: null, offer: "none" }],
     // Counts not read.
-    ["a server before 21i: as before", day(2), null, "pro", true, { line: "2 of 3 photo scans left today.", offer: "none" }],
-    ["today's count not read: nothing said", day(null), packs({ offered: true }), "pro", true, { line: null, offer: "none" }],
-    ["no count read, extra ones usable: they are said", null, packs({ offered: true, left: 40, usableToday: 10 }), "pro", true, { line: "40 extra photo scans left.", offer: "none" }],
-    ["nothing read at all", null, null, "pro", true, { line: null, offer: "none" }],
+    ["a server before 21i: as before", day(2), null, "pro", true, { line: "2 of 3 photo scans left today.", note: null, offer: "none" }],
+    ["today's count not read: nothing said", day(null), packs({ offered: true }), "pro", true, { line: null, note: null, offer: "none" }],
+    ["no count read, extra ones usable: they are said", null, packs({ offered: true, left: 40, usableToday: 10 }), "pro", true, { line: "40 extra photo scans left.", note: null, offer: "none" }],
+    ["nothing read at all", null, null, "pro", true, { line: null, note: null, offer: "none" }],
+    // A member of a business on its free trial (4a-i; Kd, 2026-12-16): the trial's 5 for the whole trial, whose trial it
+    // is under the line, and what comes once its plan starts; never "more tomorrow", never who pays.
+    ["a business's free trial, scans left", trial(3), packs({ offered: false }), "pro", true, { line: "3 of 5 photo scans left.", note: TRIAL_NOTE, offer: "none" }],
+    ["WORST THING: a business's free trial, all 5 used: no 'more tomorrow', no KWAZO Pro", trial(0), packs({ offered: false }), "pro", true, { line: "No photo scans left.", note: TRIAL_USED, offer: "none" }],
+    ["an Indian business's free trial, all 5 used: the pack is offered", trial(0), packs({ offered: true }), "pro", true, { line: "No photo scans left.", note: TRIAL_USED, offer: "buy" }],
+    ["an Indian business's free trial, scans bought: both counts said", trial(2), packs({ offered: true, left: 100, usableToday: 13 }), "pro", true, { line: "2 of 5 photo scans left · 100 extra scans.", note: TRIAL_NOTE, offer: "none" }],
+    ["a business's free trial whose plan counts by the month: no number a day", trial(3, null), packs({ offered: false }), "pro", true, {
+      line: "3 of 5 photo scans left.",
+      note: "You have KWAZO through Iron Temple: 5 photo scans during its free trial.",
+      offer: "none",
+    }],
+    ["a business's free trial, its count not read: nothing said", trialUnread, packs({ offered: false }), "pro", true, { line: null, note: null, offer: "none" }],
   ])("%s", (_name, scans, packsView, pro, sells, foot) => {
     expect(scanFoot(scans, packsView, pro, sells, DECEMBER)).toEqual(foot);
   });
@@ -92,6 +110,8 @@ describe("whether a photo can be scanned now, and what a label's photo costs", (
     expect(labelCostWords(day(0), packs({ offered: true, left: 100, usableToday: 12 }))).toBe("Uses 1 of your 100 extra photo scans.");
     expect(labelCostWords(day(2), packs({ offered: true, left: 100, usableToday: 12 }))).toBe("Uses 1 photo scan. 2 of 3 left today.");
     expect(labelCostWords(null, null)).toBe("Uses 1 photo scan.");
+    expect(labelCostWords(trial(3), null)).toBe("Uses 1 photo scan. 3 of 5 left in Iron Temple’s free trial.");
+    expect(canScanPhoto(trial(0), packs({ offered: false }))).toBe(false);
   });
 });
 

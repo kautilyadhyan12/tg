@@ -28,3 +28,20 @@ export async function unrecordUse(sql: Sql, userId: string, useId: string, giveB
     throw err;
   });
 }
+
+/** A business's name, for a member told that its free trial's scans are used (4a-i); null when it has gone. */
+export async function gymNameOf(sql: Sql, gymId: string): Promise<string | null> {
+  const rows = await sql<{ name: string }[]>`SELECT name FROM gyms WHERE id = ${gymId}`;
+  return rows[0]?.name ?? null;
+}
+
+/** What a member of a business on its free trial is told beside the trial's scans (4a-i): the business's name, and
+ *  its plan's own document, whose number a day starts with its plan. Null when the trial or its business has gone. */
+export async function trialShown(sql: Sql, subscriptionId: string): Promise<{ gymName: string; memberEntitlements: unknown } | null> {
+  const rows = await sql<{ name: string; member_entitlements: unknown }[]>`
+    SELECT g.name, p.member_entitlements
+    FROM subscriptions s JOIN gyms g ON g.id = s.owner_id JOIN plans p ON p.id = s.plan_id
+    WHERE s.id = ${subscriptionId} AND s.owner_type = 'gym'`;
+  const row = rows[0];
+  return row === undefined ? null : { gymName: row.name, memberEntitlements: row.member_entitlements };
+}

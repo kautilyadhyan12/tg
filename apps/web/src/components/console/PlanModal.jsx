@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { GYM_TRIAL_DAYS, GYM_TRIAL_MEMBERS, orgWords } from '@app/shared';
+import { GYM_TRIAL_DAYS, orgWords } from '@app/shared';
 import { Link } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { orgService, errorCode, errorText, isRetryable } from '../../api/orgsApi';
 import { applyStartedTrial, refreshConsoleOrgsAfterChange } from '../../pages/console/consoleOrgs';
-import { planPriceText, planPromptFor, planSeatLabel, pricesNote } from '../../pages/console/billingView';
+import { fullTrialContact, planPriceText, planPromptFor, planSeatLabel, pricesNote, trialOfferText } from '../../pages/console/billingView';
 import ListDownload from './ListDownload';
 import PaymentsDownloadAll from './PaymentsDownloadAll';
 import ManagePaymentButton from './ManagePaymentButton';
@@ -204,10 +204,10 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
   };
 
   useEffect(() => {
-    // The price list is read ONLY by the arm that shows prices. A gym starting
-    // its first trial never asks — it has nothing to choose between, and asking
-    // anyway would put a request behind every new gym's first screen.
-    if (showing !== 'subscribe' || gymId === null) return undefined;
+    // The price list is read by both arms that show prices: a gym starting its first trial is
+    // offered its plans beside the trial (Kd, 2026-12-16, at 4a-i's click-through: "where are the
+    // fucking price ... there nedds the options for subscription as well").
+    if ((showing !== 'subscribe' && showing !== 'trial') || gymId === null) return undefined;
     let cancelled = false;
     // NOTHING IS SET SYNCHRONOUSLY HERE — the state starts `loading` and the
     // Try-again button below puts it back, which is the shape `Overview`'s three
@@ -320,6 +320,70 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
     }
   };
 
+  /** Every size of the gym's own price list, its price and its Subscribe button: the subscribe
+   *  arm's whole body, and the trial arm's "Or choose a plan" (Kd, 2026-12-16). */
+  const priceList = (
+    <div>
+      {plans.loading ? (
+        <p role="status" className="c-s14 c-t2 m-0 flex items-center gap-2">
+          <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+          Loading your plans…
+        </p>
+      ) : null}
+
+      {!plans.loading && plans.error !== null ? (
+        <div className="c-callout c-callout-bad flex-col">
+          <p className="c-s14 c-t1 m-0">{plans.error}</p>
+          {/* A failed READ is worth retrying — unlike the trial's two
+              permanent refusals, which is why only this side has a Try
+              again. `isRetryable` withholds the button on a 403 and on
+              the two permanent 409 codes, `gym_not_on_plan` and
+              `trial_already_used`. Neither 409 can arrive on THIS path — it
+              is a plans read — so what the predicate does here is let a
+              genuine failure through. */}
+          {plans.retryable ? (
+            <button
+              type="button"
+              onClick={() => {
+                setPlans({ loading: true, error: null, retryable: true, list: null, payOnline: 'unavailable', supportEmail: null });
+                setAttempt((n) => n + 1);
+              }}
+              className="c-btn c-btn-sm c-btn-s self-start"
+            >
+              Try again
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {!plans.loading && plans.error === null && plans.list !== null ? (
+        plans.list.length > 0 ? (
+          <ul className="c-plan-list" data-testid="plan-list">
+            {plans.list.map((p) => (
+              <PlanRow
+                key={p.code}
+                plan={p}
+                orgType={org?.orgType}
+                canPay={plans.payOnline === 'available'}
+                busy={paying !== null}
+                working={paying?.planCode === p.code}
+                onSubscribe={subscribe}
+              />
+            ))}
+          </ul>
+        ) : (
+          /* AN EMPTY BOOK IS A REAL ANSWER: a gym still carrying a currency the
+             book has since dropped gets a 200 and no plans. The screen says
+             something true rather than leaving the owner on an error card behind
+             a prompt they cannot close. */
+          <p className="c-s14 c-t1 m-0">
+            We don&apos;t have plans listed in your {words.it}&apos;s currency yet.
+          </p>
+        )
+      ) : null}
+    </div>
+  );
+
   return (
     <div data-testid="plan-modal" className="contents">
       {/* The cover: nearly solid, so nothing behind it can be read, and with NO `onClick`. */}
@@ -340,7 +404,7 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
       >
         <h2 id={titleId} className="c-h2 m-0">
           {showing === 'trial'
-            ? `Start your ${words.it}'s free trial`
+            ? 'Start your free trial or choose a plan'
             : showing === 'overdue'
               ? org?.paymentOverdueThrough === 'razorpay'
                 ? 'A payment is overdue'
@@ -383,15 +447,8 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
             ) : null}
           </div>
         ) : showing === 'trial' ? (
-          <div className="c-stack-s">
-            <p className="c-s14 c-t1 m-0">
-              Your {words.people} get nothing extra for being in your {words.it} until it is on a
-              plan.
-            </p>
-            <p className="c-s14 c-t2 m-0">
-              Your first {GYM_TRIAL_DAYS} days are free, for up to {GYM_TRIAL_MEMBERS} {words.people}. No card needed.
-            </p>
-          </div>
+          // The trial's size is the server's (4a-i): the biggest size of the gym's own list.
+          <p className="c-s15 c-t1 m-0">{trialOfferText(org?.trialMembers, words)}</p>
         ) : (
           <div className="c-stack-s">
             <p className="c-s14 c-t1 m-0">
@@ -408,68 +465,8 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
           </div>
         )}
 
-        {/* ── The price list, on the subscribe arm only ──────────────────── */}
-        {showing === 'subscribe' ? (
-          <div>
-            {plans.loading ? (
-              <p role="status" className="c-s14 c-t2 m-0 flex items-center gap-2">
-                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                Loading your plans…
-              </p>
-            ) : null}
-
-            {!plans.loading && plans.error !== null ? (
-              <div className="c-callout c-callout-bad flex-col">
-                <p className="c-s14 c-t1 m-0">{plans.error}</p>
-                {/* A failed READ is worth retrying — unlike the trial's two
-                    permanent refusals, which is why only this side has a Try
-                    again. `isRetryable` withholds the button on a 403 and on
-                    the two permanent 409 codes, `gym_not_on_plan` and
-                    `trial_already_used`. Neither 409 can arrive on THIS path — it
-                    is a plans read — so what the predicate does here is let a
-                    genuine failure through. */}
-                {plans.retryable ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPlans({ loading: true, error: null, retryable: true, list: null, payOnline: 'unavailable', supportEmail: null });
-                      setAttempt((n) => n + 1);
-                    }}
-                    className="c-btn c-btn-sm c-btn-s self-start"
-                  >
-                    Try again
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
-
-            {!plans.loading && plans.error === null && plans.list !== null ? (
-              plans.list.length > 0 ? (
-                <ul className="c-plan-list" data-testid="plan-list">
-                  {plans.list.map((p) => (
-                    <PlanRow
-                      key={p.code}
-                      plan={p}
-                      orgType={org?.orgType}
-                      canPay={plans.payOnline === 'available'}
-                      busy={paying !== null}
-                      working={paying?.planCode === p.code}
-                      onSubscribe={subscribe}
-                    />
-                  ))}
-                </ul>
-              ) : (
-                /* AN EMPTY BOOK IS A REAL ANSWER: a gym still carrying a currency the
-                   book has since dropped gets a 200 and no plans. The screen says
-                   something true rather than leaving the owner on an error card behind
-                   a prompt they cannot close. */
-                <p className="c-s14 c-t1 m-0">
-                  We don&apos;t have plans listed in your {words.it}&apos;s currency yet.
-                </p>
-              )
-            ) : null}
-          </div>
-        ) : null}
+        {/* ── The price list: the subscribe arm's body here; the trial arm's under its button ── */}
+        {showing === 'subscribe' ? priceList : null}
 
         {/* The server's own sentence for a refusal — never re-worded here, and
             never under a Try again: both of the trial door's refusals are
@@ -503,6 +500,33 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
                     : `There's no way to pay online yet. We'll be in touch about setting your ${words.it} up.`}
           </p>
         )}
+
+        {/* Or a plan now (Kd, 2026-12-16): every size, its price and its Subscribe, paid today. */}
+        {showing === 'trial' && !needsCode && !waitsForOwner ? (
+          <div className="c-plan-gate-part c-stack-s" data-testid="trial-plans">
+            <p className="c-eyebrow m-0">Or choose a plan</p>
+            {plans.payOnline === 'available' ? <p className="c-s14 c-t2 m-0">You pay today, and your plan starts at once.</p> : null}
+            {priceList}
+            <p className="c-s14 c-t2 m-0">
+              {paying?.phase === 'confirming'
+                ? 'Confirming your payment…'
+                : payNote !== null
+                  ? payNote
+                  : plans.payOnline === 'available'
+                    ? pricesNote(org?.currencyDisplay)
+                    : `${pricesNote(org?.currencyDisplay)} Paying online isn't available here yet.`}
+            </p>
+            {Number.isFinite(org?.trialMembers) && fullTrialContact() !== null ? (
+              <p className="c-s14 c-t2 m-0">
+                More than {org.trialMembers.toLocaleString()} {words.people}? Write to us at{' '}
+                <a href={`mailto:${fullTrialContact()}`} className="c-lk">
+                  {fullTrialContact()}
+                </a>
+                .
+              </p>
+            ) : null}
+          </div>
+        ) : null}
 
         {/* How to reach us, and a second-trial code from us (2e-i): only where a plan is needed. */}
         {showing === 'subscribe' ? (

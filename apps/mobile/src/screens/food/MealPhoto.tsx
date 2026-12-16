@@ -704,6 +704,11 @@ function Camera({
                     <Txt kind="small" colour="gold" style={styles.centre}>
                       {foot.line}
                     </Txt>
+                    {foot.note === null ? null : (
+                      <Txt kind="small" style={styles.centre}>
+                        {foot.note}
+                      </Txt>
+                    )}
                     {offer}
                   </>
                 )}
@@ -721,6 +726,12 @@ function Camera({
         {left === null ? null : (
           <Txt kind="body" colour="text" style={styles.centre}>
             {left}
+          </Txt>
+        )}
+        {/* A business's free trial (4a-i): whose trial the scans are, and what comes once its plan starts. */}
+        {scanning || paying !== null || foot.note === null ? null : (
+          <Txt kind="small" style={styles.centre}>
+            {foot.note}
           </Txt>
         )}
         {scanning ? null : offer}
@@ -753,6 +764,7 @@ function Camera({
       <ScanPackBox
         open={buying}
         ownADay={scans !== null && scans.window === "day" ? scans.limit : null}
+        trialScans={scans !== null && scans.window === "trial" ? scans.limit : null}
         mostADay={packs?.mostADay ?? SCAN_PACK.mostADay}
         before={packs?.left ?? 0}
         waiting={packWaiting}

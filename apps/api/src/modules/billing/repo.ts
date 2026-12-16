@@ -2,9 +2,9 @@
 // Stage 3 items 1a, 1c-i, 1c-ii, 1c-iii and, for an Indian gym through Razorpay, 1d-i).
 // Every checkout is read with its gym in the WHERE; a Paddle or Razorpay subscription is
 // placed on a gym only through a checkout row our server wrote.
-import { GYM_TRIAL_MEMBERS, type PaddleSubscription } from "@app/shared";
+import type { PaddleSubscription } from "@app/shared";
 import type { Sql, TransactionSql } from "postgres";
-import { insertAudit, lockOrgRow } from "../orgs/repo.js";
+import { insertAudit, lockOrgRow, trialPlanFor } from "../orgs/repo.js";
 import { decide, type Decision, type LocalStatus, type Snapshot } from "./machine.js";
 import { upgradeCharge } from "./razorpayPlan.js";
 
@@ -371,8 +371,8 @@ export async function checkoutsForTransactions(sql: SqlOrTx, transactionIds: rea
 }
 
 /** The member limit of the gym's own free trial: its latest one's (the trial's own limit, or
- *  its plan's for a trial started before it had one), or the trial band of its price list
- *  (the smallest plan with a trial, as starting a trial picks it) at the trial's limit. */
+ *  its plan's for a trial started before it had one), or, for a gym that has had none, the
+ *  trial's size of its price list (`trialPlanFor`, as starting a trial picks it). */
 async function freeTrialSeatCap(tx: SqlOrTx, gymId: string): Promise<number | null> {
   const own = await tx<{ seat_cap: number | null }[]>`
     SELECT LEAST(p.seat_cap, s.trial_seat_cap) AS seat_cap FROM subscriptions s JOIN plans p ON p.id = s.plan_id
@@ -381,13 +381,9 @@ async function freeTrialSeatCap(tx: SqlOrTx, gymId: string): Promise<number | nu
     ORDER BY s.created_at DESC
     LIMIT 1`;
   if (own[0] !== undefined) return own[0].seat_cap;
-  const band = await tx<{ seat_cap: number | null }[]>`
-    SELECT LEAST(p.seat_cap, ${GYM_TRIAL_MEMBERS}::int) AS seat_cap FROM plans p JOIN gyms g ON g.id = ${gymId}
-    WHERE p.audience = 'org' AND p.currency = g.currency_display AND p.active = true
-      AND p.interval = 'month' AND p.trial_days > 0
-    ORDER BY p.seat_cap ASC NULLS LAST, p.price_minor ASC
-    LIMIT 1`;
-  return band[0]?.seat_cap ?? null;
+  const gym = await tx<{ currency_display: string }[]>`SELECT currency_display FROM gyms WHERE id = ${gymId}`;
+  const currency = gym[0]?.currency_display;
+  return currency === undefined ? null : ((await trialPlanFor(tx, currency))?.seatCap ?? null);
 }
 
 /** The member limit of a plan a following plan takes the place of: the following plan keeps it
@@ -508,6 +504,9 @@ export interface ApplyOutcome {
   /** The gym's plan this one took the place of (a bigger size, 1d-iii-a), ended in this write:
    *  the caller cancels it at Razorpay. */
   replaced: { rowId: string; subscriptionRef: string } | null;
+  /** This write ended the gym's own free trial: its members' scans are its plan's from now (4a-i), so
+   *  the caller clears what each member's allowance was kept as. */
+  endedFreeTrial: boolean;
 }
 
 /** Write the provider's record of one subscription onto the gym, through the one rule.
@@ -556,7 +555,7 @@ export async function applySnapshot(
     const existing = rows[0] ?? null;
     // A subscription placed on one gym never moves to another.
     if (existing !== null && existing.owner_id !== input.gymId) {
-      return { decision: { kind: "ignore", reason: "not_ours" }, rowId: existing.id, duplicate: false, replaced: null };
+      return { decision: { kind: "ignore", reason: "not_ours" }, rowId: existing.id, duplicate: false, replaced: null, endedFreeTrial: false };
     }
     // A checkout a newer press closed (`beginCheckout` and `beginSizeCheckout` close it under
     // this same lock) is never the gym's plan, however it was paid in the instant before its
@@ -673,6 +672,7 @@ export async function applySnapshot(
 
     let rowId = existing?.id ?? null;
     let replaced: ApplyOutcome["replaced"] = null;
+    let endedFreeTrial = false;
     if (decision.kind === "insert" || decision.kind === "duplicate") {
       const status = decision.kind === "insert" ? decision.status : "expired";
       const ended = status === "expired" ? input.now : null;
@@ -684,9 +684,11 @@ export async function applySnapshot(
       const trialSeatCap =
         status !== "trialing" ? null : followed !== null ? await followedSeatCap(tx, followed.id) : await freeTrialSeatCap(tx, input.gymId);
       if (localTrial !== null && status !== "expired") {
-        await tx`
+        const ended = await tx`
           UPDATE subscriptions SET status = 'expired', ended_at = ${input.now}, cancel_reason = ${TRIAL_SUBSCRIBED}
-          WHERE id = ${localTrial.id} AND owner_id = ${input.gymId} AND status = 'trialing'`;
+          WHERE id = ${localTrial.id} AND owner_id = ${input.gymId} AND status = 'trialing'
+          RETURNING id`;
+        endedFreeTrial = ended.length > 0;
         await insertAudit(tx, {
           actorUserId: null,
           gymId: input.gymId,
@@ -797,7 +799,7 @@ export async function applySnapshot(
         WHERE id = ${input.checkoutId} AND gym_id = ${input.gymId}`;
     }
     const duplicate = decision.kind === "duplicate" || existing?.cancel_reason === "duplicate";
-    return { decision, rowId, duplicate, replaced };
+    return { decision, rowId, duplicate, replaced, endedFreeTrial };
   });
 }
 

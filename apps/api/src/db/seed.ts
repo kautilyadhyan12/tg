@@ -123,8 +123,9 @@ const consumerRows: PlanSeed[] = [
  *
  *  `seatCap` IS the band's member limit (:17902 §4): `seatCapFor` in
  *  `modules/orgs/repo.ts` reads it through the gym's live subscription to decide
- *  whether the next member gets in, and a trial runs on band 1, so band 1's
- *  limit is the trial's 200.
+ *  whether the next member gets in. A free trial runs on the BIGGEST band of its
+ *  list (Kd, 2026-12-16, `trialPlanFor`), so the top band's limit is the trial's:
+ *  2,000 today, in both currencies.
  *
  *  Dollars for every country but India, with tax added on top at checkout (Kd,
  *  RULINGS 2026-09-24). An Indian gym sees FIXED rupee prices, the dollar prices at

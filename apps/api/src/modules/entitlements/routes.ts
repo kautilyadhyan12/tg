@@ -5,7 +5,7 @@ import type { FastifyInstance } from "fastify";
 import type { Sql } from "postgres";
 import type { RedisLike } from "../../redis.js";
 import { historyGate } from "./history.js";
-import { getEntitlements } from "./service.js";
+import { getEntitlements, shownEntitlements } from "./service.js";
 
 export function registerEntitlementRoutes(
   app: FastifyInstance,
@@ -17,6 +17,7 @@ export function registerEntitlementRoutes(
     const [me, gate] = await Promise.all([getEntitlements(deps, userId), historyGate(deps, userId)]);
     // When the plan's days begin, as the reads count them (21e-iv-a review, L2): the phone marks an older day by it, never by
     // its own clock, whose zone may not be the one the server counts in.
-    return reply.status(200).send({ ...me, history_from: gate.floor === null ? null : gate.floor.toISOString() });
+    // Each limit as the person is shown it: a business's trial is named by its kind, never by its ids (4a-i review, L2).
+    return reply.status(200).send({ ...shownEntitlements(me), history_from: gate.floor === null ? null : gate.floor.toISOString() });
   });
 }

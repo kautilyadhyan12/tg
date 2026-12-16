@@ -581,6 +581,14 @@ export async function listMyOrgs(
     if (r.staffRole === null || pending === null || r.seatsUsed <= pending.seatCap) continue;
     fallbacks.set(r.id, await billingRepo.smallestFittingPlan(deps.sql, { gymId: r.id, members: r.seatsUsed }));
   }
+  // The free trial's size in each currency a caller may pay in (4a-i), for the prompt that offers it:
+  // starting a trial reads the same (`trialPlanFor`), so the console never says a number of its own.
+  const trialSizes = new Map<string, number | null>();
+  for (const r of rows) {
+    if (r.staffRole === null || trialSizes.has(r.currencyDisplay)) continue;
+    if (!privilegesFor(r.staffRole, r.privileges).includes("billing.manage")) continue;
+    trialSizes.set(r.currencyDisplay, (await repo.trialPlanFor(deps.sql, r.currencyDisplay))?.seatCap ?? null);
+  }
   // The menu's amber dot (5b-v-d-iv), asked only for gyms where the caller may see the
   // list's details: a plain member's gym card asks nothing.
   const listReaders = rows.filter((r) => r.staffRole !== null && privilegesFor(r.staffRole, r.privileges).includes("members.confirm"));
@@ -655,6 +663,7 @@ export async function listMyOrgs(
       gymTrialUsed: privileges.includes("billing.manage") ? r.gymTrialUsed : null,
       trialEndedFirstPeople: privileges.includes("billing.manage") ? r.trialEndedFirstPeople : null,
       deviceTrialUsed: privileges.includes("billing.manage") ? deviceTrialUsed : null,
+      trialMembers: privileges.includes("billing.manage") ? (trialSizes.get(r.currencyDisplay) ?? null) : null,
       // IS THIS GYM'S CONSOLE READ-ONLY — Part 3 §4.2, and Kd's ruling of
       // 2026-08-29 that it stops EVERY member of staff rather than only whoever
       // can pay. It is the answer `requireWritablePrivilege` reaches, sent ahead

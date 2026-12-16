@@ -48,7 +48,7 @@ import {
 import type { Sql } from "postgres";
 import type { EmailTransport } from "../../email/resend.js";
 import type { RedisLike } from "../../redis.js";
-import { bustEntitlements } from "../entitlements/service.js";
+import { bustEntitlements, bustGymMembers } from "../entitlements/service.js";
 import { emailHmac } from "../orgs/invites/address.js";
 import { suppressionsFor } from "../orgs/invites/repo.js";
 import * as orgsRepo from "../orgs/repo.js";
@@ -1333,6 +1333,8 @@ export async function applyPaddleSubscription(deps: BillingDeps, subscriptionId:
     now: deps.now(),
     follows,
   });
+  // The free trial became a paid plan: its members' scans are the plan's at once (4a-i).
+  if (outcome.endedFreeTrial) await bustGymMembers(deps, gymId);
   if (outcome.duplicate) {
     // A new owner's window paid too late, or after the gym changed (4b-vi-a): expected, and
     // its window charged nothing.
@@ -1793,6 +1795,8 @@ async function applyRazorpay(
         : { rowId: sizeCheckout.replacesRowId, periodEnd: sizeCheckout.startsAt, afterRenewal: checkout?.direction === "smaller" },
     follows,
   });
+  // The free trial became a paid plan: its members' scans are the plan's at once (4a-i).
+  if (outcome.endedFreeTrial) await bustGymMembers(deps, gymId);
   if (outcome.replaced !== null) {
     deps.log.info({ event: "billing.size_changed", provider: "razorpay", gymId }, "a gym moved to its new size");
     await endReplacedPlan(deps, razorpay, { gymId, ...outcome.replaced });

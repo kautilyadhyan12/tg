@@ -116,6 +116,15 @@ const field = (body: unknown, key: string): string | null => {
   return typeof v === "string" && v !== "" ? v : null;
 };
 
+const wholeField = (body: unknown, key: string): number | null => {
+  if (typeof body !== "object" || body === null) return null;
+  const v: unknown = Reflect.get(body, key);
+  return typeof v === "number" && Number.isSafeInteger(v) && v > 0 ? v : null;
+};
+
+/** "You've used the 5 photo scans in Iron Temple's free trial." (4a-i): a business's free trial counts its scans once. */
+export const trialUsedWords = (limit: number, gymName: string): string => `You’ve used the ${String(limit)} photo scans in ${gymName}’s free trial.`;
+
 const sameDay = (a: Date, b: Date): boolean => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
 /** When more scans come, as a person reads it: "later today", "tomorrow", or "on 1 November", by the
@@ -150,6 +159,10 @@ export function scanTrouble(answer: Refusal | { kind: "no_answer" }, now: Date, 
     return say("Photo scanning isn’t working right now. Search for the food or scan its barcode instead.", given, true);
   }
   if (answer.status === 429 && answer.error === "quota_exceeded") {
+    // A business's free trial: its scans are the trial's whole, so nothing says "more tomorrow".
+    const trialGym = field(answer.body, "window") === "trial" ? field(answer.body, "gymName") : null;
+    const trialLimit = wholeField(answer.body, "limit");
+    if (trialGym !== null && trialLimit !== null) return say(trialUsedWords(trialLimit, trialGym), "keep", true);
     const again = againWords(field(answer.body, "resetsAt"), now);
     return say(again === null ? "You’ve used all your photo scans for now." : `You’ve used all your photo scans. More ${again}.`, "keep", true);
   }

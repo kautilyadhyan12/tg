@@ -80,6 +80,8 @@ describe('the admin page words', () => {
     expect(allowanceWords({ window: 'month', limit: 3, yours: false })).toBe('3 a month');
     expect(allowanceWords({ window: 'day', limit: 15, yours: true })).toBe('15 a day · set by you');
     expect(allowanceWords({ window: 'day', limit: 0, yours: true })).toBe('0 a day · set by you');
+    // A member of a business on its free trial (4a-i): the trial's whole, never "a trial".
+    expect(allowanceWords({ window: 'trial', limit: 5, yours: false })).toBe('5 in a free trial');
   });
 
   it('names a few people, then how many more', () => {
