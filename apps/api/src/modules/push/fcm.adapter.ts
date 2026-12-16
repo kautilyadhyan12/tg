@@ -11,24 +11,7 @@ import {
   googleServiceTokenSchema,
   type FirebaseServiceAccount,
 } from "@app/shared";
-
-export type PushResult = "sent" | "gone" | "failed";
-
-export interface PushMessage {
-  token: string;
-  /** The person it is for: the phone draws it only while they are the one signed in there. */
-  userId: string;
-  title: string;
-  body: string;
-  /** One notification per tag on the phone: the next one with the same tag replaces it. */
-  tag: string;
-  channelId: string;
-  data: Record<string, string>;
-}
-
-export interface PushSender {
-  send(message: PushMessage): Promise<PushResult>;
-}
+import type { PushSender } from "./sender.js";
 
 /** Reads and checks the key file Firebase's console downloads. A file that is missing or not a
  *  service account's key stops the boot. */

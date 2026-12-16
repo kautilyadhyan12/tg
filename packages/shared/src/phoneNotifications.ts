@@ -1,18 +1,40 @@
 // PHONE NOTIFICATIONS (ROADMAP Stage 5 item 18b-i; spec Part 6 §6). The phone gives the server its
-// notification address; the server tells the phone about a gym's new messages through Firebase.
-// One notification a gym, replaced by the next, and none at night (Kd, 2026-11-02).
+// notification address; the server tells the phone about a gym's new messages through Firebase, and an
+// iPhone through Apple's own service (41j-ii). One notification a gym, replaced by the next, and none at
+// night (Kd, 2026-11-02).
 import { z } from "zod";
 import { unreadBadge } from "./gymInboxWords.js";
 import type { MemberFeeKind } from "./memberBills.js";
 import { formatMinor } from "./memberships.js";
 
-/** The phone's notification address, as Firebase gives it to the phone. */
-export const pushTokenRequestSchema = z
-  .object({
-    token: z.string().trim().min(20).max(4096).regex(/^[\x21-\x7e]+$/, "a notification address has no spaces"),
-    platform: z.literal("android"),
-  })
-  .strict();
+/** Where a phone's notifications go: Firebase for Android; Apple's own service for an iPhone, or Apple's test service
+ *  for a copy built for testing (a pretend iPhone, a copy on a cable), never a copy from the App Store or TestFlight
+ *  (41j-ii). An address works only with the service that gave it. */
+export const PUSH_PLATFORMS = ["android", "ios", "ios-sandbox"] as const;
+export type PushPlatform = (typeof PUSH_PLATFORMS)[number];
+
+/** An iPhone's address as Apple gives it, written as hex: 32 bytes today, and Apple says it may grow (to 100 here). */
+export const APPLE_ADDRESS = /^(?:[0-9a-f]{2}){32,100}$/;
+
+/** The phone's notification address, as Firebase or Apple gives it to the phone. */
+export const pushTokenRequestSchema = z.union([
+  z
+    .object({
+      token: z.string().trim().min(20).max(4096).regex(/^[\x21-\x7e]+$/, "a notification address has no spaces"),
+      platform: z.literal("android"),
+    })
+    .strict(),
+  z
+    .object({
+      token: z
+        .string()
+        .trim()
+        .transform((token) => token.toLowerCase())
+        .pipe(z.string().regex(APPLE_ADDRESS, "an iPhone's notification address is Apple's hex")),
+      platform: z.enum(["ios", "ios-sandbox"]),
+    })
+    .strict(),
+]);
 export type PushTokenRequest = z.infer<typeof pushTokenRequestSchema>;
 
 export const pushTokenResponseSchema = z.object({ saved: z.literal(true) }).strict();
@@ -190,6 +212,77 @@ export function commentNotification(input: { gymName: string; comments: readonly
 /** What a comment's notification carries for the app: the gym, and the post whose comments a tap opens. */
 export const gymCommentPushDataSchema = z.object({ kind: z.literal("gym_comment"), gymId: z.uuid(), postId: z.uuid() }).strip();
 export type GymCommentPushData = z.infer<typeof gymCommentPushDataSchema>;
+
+// ── AN IPHONE'S NOTIFICATION (41j-ii) ──
+
+/** The most an iPhone's notification may hold, Apple's own limit for one shown to a person. */
+export const APPLE_PUSH_MOST_BYTES = 4096;
+
+/** What Apple is given for one notification. Apple draws it itself (`aps`), with the app open, in the background or
+ *  closed: the app cannot check first who it is for, as it does on Android (`phonePushSchema`), so the server sends one
+ *  only to an address given under a phone sign-in still open (`liveTokens`). `body` is the key the notifications package
+ *  reads the tap's data from on an iPhone; with it `to`, the person it was sent to, which the app checks when it is open
+ *  or tapped. `thread-id` keeps each kind together, as Android's channels do. */
+export interface ApplePushPayload {
+  aps: {
+    alert: { title: string; body: string };
+    sound: "default";
+    "thread-id": string;
+  };
+  body: Record<string, string>;
+}
+
+const utf8Bytes = (text: string): number => new TextEncoder().encode(text).length;
+
+/** The bytes one character takes once written in JSON as UTF-8: a quote, a backslash and the short escapes (a new line, a tab) 2,
+ *  any other control character or a lone half of a pair 6 (an escape of six characters), the rest as UTF-8 writes it. */
+function jsonBytes(char: string): number {
+  const code = char.codePointAt(0) ?? 0;
+  if (char === '"' || char === "\\" || char === "\n" || char === "\r" || char === "\t" || char === "\b" || char === "\f") return 2;
+  if (code < 0x20 || (code >= 0xd800 && code <= 0xdfff)) return 6;
+  return code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+}
+
+/** One notification for Apple. Words that would pass Apple's limit are shortened, ending "…": a lock screen shows a
+ *  few lines of them, and the app shows the whole message. */
+export function applePushPayload(input: {
+  userId: string;
+  title: string;
+  body: string;
+  channelId: string;
+  data: Readonly<Record<string, string>>;
+}): ApplePushPayload {
+  const make = (body: string): ApplePushPayload => ({
+    aps: { alert: { title: input.title, body }, sound: "default", "thread-id": input.channelId },
+    body: { ...input.data, to: input.userId },
+  });
+  const whole = make(input.body);
+  if (utf8Bytes(JSON.stringify(whole)) <= APPLE_PUSH_MOST_BYTES) return whole;
+  // Room for the words: the limit, less everything else and the "…" (3 bytes). Kept character by character, in one pass.
+  let room = APPLE_PUSH_MOST_BYTES - utf8Bytes(JSON.stringify(make(""))) - 3;
+  const kept: string[] = [];
+  for (const char of input.body) {
+    room -= jsonBytes(char);
+    if (room < 0) break;
+    kept.push(char);
+  }
+  return make(`${kept.join("").trimEnd()}…`);
+}
+
+/** What the app reads of an iPhone's notification of ours, open or tapped: who it was sent to. */
+export const iphonePushToSchema = z.object({ to: z.uuid() }).strip();
+
+/** Apple's answer to a notification that was not sent: its reason, one word (`BadDeviceToken`, `Unregistered`). */
+export const appleErrorReplySchema = z.object({ reason: z.string().min(1).max(100) }).strip();
+
+/** The key Apple's developer site downloads for its notification service (a `.p8` file): one private key, PEM. */
+export const applePushKeyFileSchema = z
+  .string()
+  .transform((text) => text.replace(/\r\n/g, "\n").trim())
+  .pipe(z.string().regex(/^-----BEGIN PRIVATE KEY-----\n[A-Za-z0-9+/=\n]{100,1000}\n-----END PRIVATE KEY-----$/, "not the key Apple downloads"));
+
+/** The ten letters and digits Apple names a key or a team by. */
+export const appleIdSchema = z.string().trim().regex(/^[A-Z0-9]{10}$/, "ten capitals and digits, as Apple writes it");
 
 // ── Google's replies (the adapter parses them here) ──
 

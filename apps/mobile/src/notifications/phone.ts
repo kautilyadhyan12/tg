@@ -1,7 +1,8 @@
-// The phone's own notifications (ROADMAP Stage 5 items 18b-i, 18b-ii-a, 18b-ii-b and 20h): the one file that knows the package.
-// The app draws each of ours itself, only for the person signed in (`drawn.ts`); each has one
-// identifier a gym's Inbox, class or comments, so the next replaces it. In the app, one is shown
-// unless that gym's Inbox (or, for comments, its Updates) is already open.
+// The phone's own notifications (ROADMAP Stage 5 items 18b-i, 18b-ii-a, 18b-ii-b, 20h and 41j-ii): the one file that knows the
+// package. On Android the app draws each of ours itself, only for the person signed in (`drawn.ts`); each has one
+// identifier a gym's Inbox, class or comments, so the next replaces it. On an iPhone Apple draws them, and the app checks
+// whom each was sent to when it is open or tapped. In the app, one is shown unless that gym's Inbox (or, for comments, its
+// Updates) is already open.
 import * as Notifications from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
 import {
@@ -15,9 +16,12 @@ import {
   gymMessagePushDataSchema,
   gymPaymentPushDataSchema,
   gymPlacePushDataSchema,
+  iphonePushToSchema,
   trainingNudgePushDataSchema,
   trainingReminderPushDataSchema,
   type GymPlacePushData,
+  type PhoneAppExtra,
+  type PushPlatform,
 } from "@app/shared";
 
 export type NotificationsAllowed = "yes" | "ask" | "no";
@@ -119,13 +123,22 @@ export const channelOf = (tapped: Tapped): string =>
             ? GYM_PAYMENTS_CHANNEL.id
             : GYM_PLACES_CHANNEL.id;
 
-/** When the tabs open: the channel the phone's settings name, and what shows in the app. Safe to repeat. */
-export function startNotifications(): void {
+/** Whether a notification is for the person signed in here. One Apple drew on an iPhone says whom it was sent to (`to`);
+ *  one the app drew on Android was checked before it was drawn, and carries none. */
+export function forThisPerson(data: unknown, signedIn: string | null): boolean {
+  const sent = iphonePushToSchema.safeParse(data);
+  return !sent.success || sent.data.to === signedIn;
+}
+
+/** When the tabs open, for the person signed in: the channel the phone's settings name, and what shows in the app. Safe
+ *  to repeat. */
+export function startNotifications(signedIn: string | null): void {
   Notifications.setNotificationHandler({
     handleNotification: (notification) => {
-      const gymId = gymOfNotification(notification.request.content.data);
-      const tapped = tappedOf(notification.request.content.data);
-      const show = (gymId === null || gymId !== inboxOpen) && !(tapped?.kind === "comment" && tapped.gymId === updatesOpen);
+      const { data } = notification.request.content;
+      const gymId = gymOfNotification(data);
+      const tapped = tappedOf(data);
+      const show = forThisPerson(data, signedIn) && (gymId === null || gymId !== inboxOpen) && !(tapped?.kind === "comment" && tapped.gymId === updatesOpen);
       return Promise.resolve({ shouldShowBanner: show, shouldShowList: show, shouldPlaySound: false, shouldSetBadge: false });
     },
   });
@@ -170,20 +183,38 @@ export async function askNotifications(): Promise<boolean> {
   }
 }
 
-/** The address Firebase gave this phone, or null when it has none (a copy built without Firebase). */
-export async function phoneAddress(): Promise<string | null> {
+/** A phone's notification address, and the service that gave it, as the server takes it. */
+export interface PhoneAddress {
+  token: string;
+  platform: PushPlatform;
+}
+
+/** Which of Apple's services an iPhone's address is from: Apple's own for the store's app (App Store and TestFlight),
+ *  its test service for a laptop's copy, never signed for the App Store. */
+export const appleServiceOf = (extra: PhoneAppExtra | null): "ios" | "ios-sandbox" => (extra !== null && extra.copyName === undefined ? "ios" : "ios-sandbox");
+
+/** What Firebase or Apple handed the app, as an address; null for anything else (a web token). */
+function addressOf(token: Notifications.DevicePushToken, extra: PhoneAppExtra | null): PhoneAddress | null {
+  if (typeof token.data !== "string") return null;
+  if (token.type === "android") return { token: token.data, platform: "android" };
+  if (token.type === "ios") return { token: token.data, platform: appleServiceOf(extra) };
+  return null;
+}
+
+/** The address Firebase or Apple gave this phone, or null when it has none (a copy built without Firebase). */
+export async function phoneAddress(extra: PhoneAppExtra | null): Promise<PhoneAddress | null> {
   try {
-    const token = await Notifications.getDevicePushTokenAsync();
-    return token.type === "android" && typeof token.data === "string" ? token.data : null;
+    return addressOf(await Notifications.getDevicePushTokenAsync(), extra);
   } catch {
     return null;
   }
 }
 
-/** Firebase gave the phone a new address. */
-export function onNewAddress(listener: (address: string) => void): () => void {
+/** Firebase or Apple gave the phone a new address. */
+export function onNewAddress(extra: PhoneAppExtra | null, listener: (address: PhoneAddress) => void): () => void {
   const subscription = Notifications.addPushTokenListener((token) => {
-    if (token.type === "android" && typeof token.data === "string") listener(token.data);
+    const address = addressOf(token, extra);
+    if (address !== null) listener(address);
   });
   return () => {
     subscription.remove();
@@ -192,27 +223,32 @@ export function onNewAddress(listener: (address: string) => void): () => void {
 
 // A tap is heard from the moment the app starts: one that opened the app arrives before the tabs
 // are drawn, and is held until they are.
-let heldTap: Tapped | null = null;
-const tapWatchers = new Set<(tapped: Tapped) => void>();
+let heldTap: unknown = null;
+const tapWatchers = new Set<(data: unknown) => void>();
 Notifications.addNotificationResponseReceivedListener((response) => {
-  const tapped = tappedOf(response.notification.request.content.data);
-  if (tapped === null) return;
-  if (tapWatchers.size === 0) heldTap = tapped;
-  for (const watcher of tapWatchers) watcher(tapped);
+  const { data } = response.notification.request.content;
+  if (tappedOf(data) === null) return;
+  if (tapWatchers.size === 0) heldTap = data;
+  for (const watcher of tapWatchers) watcher(data);
 });
 
-/** A tap on one of our notifications, including the one that opened the app. */
-export function onTapped(listener: (tapped: Tapped) => void): () => void {
-  tapWatchers.add(listener);
+/** A tap on one of our notifications for the person signed in, including the one that opened the app. One an iPhone shows
+ *  for somebody else (signed out with no signal, then another person signed in) opens the app and nothing in it. */
+export function onTapped(signedIn: string | null, listener: (tapped: Tapped) => void): () => void {
+  const watcher = (data: unknown) => {
+    const tapped = tappedOf(data);
+    if (tapped !== null && forThisPerson(data, signedIn)) listener(tapped);
+  };
+  tapWatchers.add(watcher);
   // The tap that opened the app, which Expo keeps for whoever asks.
   const last = Notifications.getLastNotificationResponse();
-  const opened = last === null ? null : tappedOf(last.notification.request.content.data);
+  const opened = last === null || tappedOf(last.notification.request.content.data) === null ? null : last.notification.request.content.data;
   if (opened !== null) Notifications.clearLastNotificationResponse();
   const held = opened ?? heldTap;
   heldTap = null;
-  if (held !== null) listener(held);
+  if (held !== null) watcher(held);
   return () => {
-    tapWatchers.delete(listener);
+    tapWatchers.delete(watcher);
   };
 }
 
@@ -262,7 +298,8 @@ export async function clearComments(gymId: string): Promise<void> {
 
 /** Signed out: nothing of the person stays on the phone, none is shown while the app is open, and
  *  Firebase forgets the address, so a message on its way reaches nobody even when the server was not
- *  told. Asked again at each opening and each return while signed out: with no signal it fails. */
+ *  told; an iPhone tells Apple it takes none. Asked again at each opening and each return while signed out: with no
+ *  signal it fails. */
 export async function forgetNotifications(): Promise<void> {
   Notifications.setNotificationHandler({
     handleNotification: () => Promise.resolve({ shouldShowBanner: false, shouldShowList: false, shouldPlaySound: false, shouldSetBadge: false }),

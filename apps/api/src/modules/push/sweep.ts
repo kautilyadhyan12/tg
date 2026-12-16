@@ -14,7 +14,7 @@ import {
 } from "@app/shared";
 import type { Sql } from "postgres";
 import { unreadCounts } from "../orgs/messages/repo.js";
-import type { PushSender } from "./fcm.adapter.js";
+import type { PushSender } from "./sender.js";
 import * as repo from "./repo.js";
 
 /** The hour (0 to 23) on a clock named by an IANA zone, or null when the zone cannot be read. */
@@ -82,9 +82,10 @@ export async function sendGymMessageNotifications(deps: {
     }
     const { title, body } = gymMessageNotification(pair.gymName, newest, unread);
     let failed = false;
-    for (const token of tokens) {
+    for (const { token, platform } of tokens) {
       const sent = await sender.send({
         token,
+        platform,
         userId: pair.userId,
         title,
         body,

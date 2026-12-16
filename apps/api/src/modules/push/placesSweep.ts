@@ -20,7 +20,7 @@ import type { Sql } from "postgres";
 import { getBooking } from "../orgs/classes/bookingsService.js";
 import { memberPlace } from "../orgs/events/places.js";
 import { OrgsError } from "../orgs/service.js";
-import type { PushSender } from "./fcm.adapter.js";
+import type { PushSender } from "./sender.js";
 import * as places from "./placesRepo.js";
 import * as repo from "./repo.js";
 
@@ -109,9 +109,10 @@ export async function sendPlaceNotifications(deps: {
     }
     const { title, body } = placeNotification({ notice: place.due, gymName: place.gymName, name: facts.name, when });
     let failed = false;
-    for (const token of tokens) {
+    for (const { token, platform } of tokens) {
       const sent = await sender.send({
         token,
+        platform,
         userId: place.userId,
         title,
         body,

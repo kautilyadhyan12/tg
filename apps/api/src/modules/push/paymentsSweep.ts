@@ -7,7 +7,7 @@
 // recorded as paid, can owe one (the table's CHECK). It goes at any hour: it follows the person's own payment by minutes.
 import { GYM_PAYMENTS_CHANNEL, PUSH_WITHIN_HOURS, paymentNotification } from "@app/shared";
 import type { Sql } from "postgres";
-import type { PushSender } from "./fcm.adapter.js";
+import type { PushSender } from "./sender.js";
 import * as payments from "./paymentsRepo.js";
 import * as repo from "./repo.js";
 import type { PushSweepResult } from "./sweep.js";
@@ -48,9 +48,10 @@ export async function sendPaymentNotifications(deps: {
     }
     const { title, body } = paymentNotification({ gymName: due.gymName, amountMinor: due.amountMinor, currency: due.currency, paidFor: due.paidFor });
     let failed = false;
-    for (const token of tokens) {
+    for (const { token, platform } of tokens) {
       const sent = await sender.send({
         token,
+        platform,
         userId,
         title,
         body,

@@ -1,4 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
+import { Platform } from "react-native";
+import { applePushPayload } from "@app/shared";
 import { App } from "../../src/App";
 import { PUSH_TASK, drawPush, startPushTask } from "../../src/notifications/drawn";
 import { RAVI, fakeServer, kept, memoryStore, refusal, tokens, type Reply, type Route } from "../kit";
@@ -12,6 +14,8 @@ type Stand = {
   afterAsk: unknown;
   asked: number;
   token: string;
+  tokenType: "android" | "ios";
+  tokenListeners: ((token: unknown) => void)[];
   presented: { request: { identifier: string; content: { data: unknown } } }[];
   dismissed: string[];
   dismissedAll: number;
@@ -20,7 +24,7 @@ type Stand = {
   received: ((notification: unknown) => void)[];
   scheduled: { identifier: string; content: unknown; trigger: unknown }[];
   last: unknown;
-  handler: { handleNotification: (n: unknown) => Promise<{ shouldShowBanner: boolean }> } | null;
+  handler: { handleNotification: (n: unknown) => Promise<{ shouldShowBanner: boolean; shouldShowList: boolean }> } | null;
   channels: { id: string; name: string }[];
 };
 const { notifications, reset } = jest.requireMock<{ notifications: Stand; reset: () => void }>("expo-notifications");
@@ -78,8 +82,8 @@ const addressesGiven = (server: { asked: { method: string; path: string; body: u
   server.asked.filter((one) => one.method === "PUT" && one.path === "/v1/push-tokens").map((one) => one.body);
 const tapFor = (gymId: string) => ({ notification: { request: { identifier: `n-${gymId}`, content: { data: { kind: "gym_inbox", gymId } } } } });
 
-async function open(server: ReturnType<typeof fakeServer>) {
-  await render(<App extra={extra} ask={server.ask} store={memoryStore(kept(1))} wait={noWait} />);
+async function open(server: ReturnType<typeof fakeServer>, copy: { copyName?: string; apiUrl: string } = extra) {
+  await render(<App extra={copy} ask={server.ask} store={memoryStore(kept(1))} wait={noWait} />);
   await screen.findAllByRole("tab");
   await settle();
 }
@@ -260,6 +264,111 @@ describe("signing out", () => {
     // Signed out, one that still arrives while the app is open is shown to nobody.
     const shown = await notifications.handler?.handleNotification({ request: { content: { data: { kind: "gym_inbox", gymId: IRON.id } } } });
     expect(shown?.shouldShowBanner).toBe(false);
+  });
+});
+
+// ── 41j-ii: on an iPhone, Apple draws the server's notification itself ──
+
+describe("THE WORST THING on an iPhone: a notification Apple shows for somebody else is never shown in the app, and its tap opens nothing", () => {
+  // What the server gives Apple (the shared builder), read as Expo's package reads it on an iPhone: the notification's data
+  // is the payload's `body`.
+  const fromApple = (data: Record<string, string>, to: string) => applePushPayload({ userId: to, title: "Iron House", body: "Words.", channelId: "gym-messages", data }).body;
+  const inboxData = { kind: "gym_inbox", gymId: IRON.id };
+  const appleTap = (to: string) => ({ notification: { request: { identifier: "apple", content: { data: fromApple(inboxData, to) } } } });
+
+  it("with the app open, Ravi's is shown to Ravi; Meera's, sent before she signed out with no signal, is not", async () => {
+    expect(Platform.OS).toBe("ios");
+    notifications.permission = YES;
+    await open(fakeServer(routes()));
+    const shown = (to: string) => notifications.handler?.handleNotification({ request: { content: { data: fromApple(inboxData, to) } } });
+    expect((await shown(RAVI.id))?.shouldShowBanner).toBe(true);
+    expect((await shown(MEERA.id))?.shouldShowBanner).toBe(false);
+    expect((await shown(MEERA.id))?.shouldShowList).toBe(false);
+  });
+
+  it("Meera's tapped opens nothing of hers; Ravi's opens his gym's Inbox", async () => {
+    notifications.permission = YES;
+    await open(fakeServer(routes()));
+    await act(async () => {
+      for (const tap of notifications.taps) tap(appleTap(MEERA.id));
+      await Promise.resolve();
+    });
+    await settle();
+    expect(screen.queryByTestId("inbox-page")).toBeNull();
+    await act(async () => {
+      for (const tap of notifications.taps) tap(appleTap(RAVI.id));
+      await Promise.resolve();
+    });
+    expect(await within(await screen.findByTestId("inbox-page")).findByText("Class moved to 7 pm.")).toBeTruthy();
+  });
+
+  it("Meera's tap that opened the app opens nothing, and is not kept for later", async () => {
+    notifications.permission = YES;
+    notifications.last = appleTap(MEERA.id);
+    await open(fakeServer(routes()));
+    await settle();
+    expect(screen.queryByTestId("inbox-page")).toBeNull();
+    expect(notifications.last).toBeNull();
+  });
+
+  it("every kind the server sends to an iPhone opens its own page, read from Apple's notification", async () => {
+    notifications.permission = YES;
+    notifications.last = { notification: { request: { identifier: "apple", content: { data: fromApple({ kind: "gym_payment", gymId: IRON.id, paymentId: "c1111111-1111-4111-8111-111111111111", what: "bill" }, RAVI.id) } } } };
+    await open(
+      fakeServer(
+        routes({
+          [`/v1/orgs/${IRON.id}/my-membership`]: ok({ gym: { name: IRON.name }, today: "2026-11-12", record: "own", paidBy: null, memberships: [], paysFor: [], earlierNotShown: 0, purchases: [], purchasesNotShown: 0 }),
+          [`/v1/orgs/${IRON.id}/my-membership/payments`]: ok({ inApp: true, open: [] }),
+        }),
+      ),
+    );
+    expect(await screen.findByTestId("membership-page")).toBeTruthy();
+  });
+});
+
+describe("an iPhone's address (41j-ii)", () => {
+  const APPLE = "740f4707bebcf74f9b7c25d48e3358945f6aa01da5ddb387462c7eaf61bb78ad";
+
+  it("a laptop's copy gives Apple's address as Apple's test service's", async () => {
+    notifications.permission = YES;
+    notifications.tokenType = "ios";
+    notifications.token = APPLE;
+    const server = fakeServer(routes());
+    await open(server);
+    expect(addressesGiven(server)).toEqual([{ token: APPLE, platform: "ios-sandbox" }]);
+  });
+
+  it("the store's app gives it as Apple's own service's, and a new one Apple gives is given again", async () => {
+    notifications.permission = YES;
+    notifications.tokenType = "ios";
+    notifications.token = APPLE;
+    const server = fakeServer(routes());
+    await open(server, { apiUrl: "https://api.getkwazo.com" });
+    expect(addressesGiven(server)).toEqual([{ token: APPLE, platform: "ios" }]);
+    const renewed = `${APPLE.slice(0, 60)}0000`;
+    await act(async () => {
+      for (const listener of notifications.tokenListeners) listener({ type: "ios", data: renewed });
+      await Promise.resolve();
+    });
+    await settle();
+    expect(addressesGiven(server).at(-1)).toEqual({ token: renewed, platform: "ios" });
+  });
+
+  it("Android's drawing task is never started on an iPhone, so nothing Apple drew is drawn a second time", async () => {
+    const tasks = jest.requireMock<{ tasks: Map<string, unknown> }>("expo-task-manager").tasks;
+    const registered = jest.requireMock<{ notifications: { registeredTasks: string[] } }>("expo-notifications").notifications.registeredTasks;
+    tasks.clear();
+    registered.length = 0;
+    startPushTask();
+    expect(registered).toEqual([]);
+    expect(tasks.has(PUSH_TASK)).toBe(false);
+    // Even handed what Expo's package makes of Apple's notification for a background task, the drawing code draws nothing.
+    secureStore.kept.set("session", kept(1));
+    const payload = applePushPayload({ userId: RAVI.id, title: "Iron House", body: "Words.", channelId: "gym-messages", data: { kind: "gym_inbox", gymId: IRON.id } });
+    await act(async () => {
+      await drawPush({ data: { body: payload.body, dataString: JSON.stringify(payload.body) }, aps: payload.aps, notification: payload.aps.alert });
+    });
+    expect(notifications.scheduled).toEqual([]);
   });
 });
 
@@ -579,7 +688,14 @@ describe("THE WORST THING: a message Firebase hands the phone is drawn only for 
     const registered = jest.requireMock<{ notifications: { registeredTasks: string[] } }>("expo-notifications").notifications.registeredTasks;
     tasks.clear();
     registered.length = 0;
-    startPushTask();
+    // The tests run as an iPhone: this one is Android's.
+    const os = Platform.OS;
+    Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
+    try {
+      startPushTask();
+    } finally {
+      Object.defineProperty(Platform, "OS", { value: os, configurable: true });
+    }
     expect(registered).toEqual([PUSH_TASK]);
     const task = tasks.get(PUSH_TASK);
     if (task === undefined) throw new Error("no task defined");
