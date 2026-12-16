@@ -412,8 +412,12 @@ export async function findUserIdByAuthIdentity(
 
 /** Keeps Apple's locked token on the person's Apple link (41k-i), under their account's row: an account deleted at this
  *  instant either waits for this and finds the token, or has already gone, and then the token is owed to Apple at once.
- *  So is one whose link was dropped meanwhile. A token it replaces is owed to Apple (round one, L3). "kept", or "owed". */
-export async function keepAppleToken(sql: Sql, input: { userId: string; subject: string; sealed: string }): Promise<"kept" | "owed"> {
+ *  So is one whose link was dropped meanwhile. A token it replaces is owed to Apple when it was another grant's
+ *  (`oweReplaced`); the same grant's goes with the newest. "kept", or "owed". */
+export async function keepAppleToken(
+  sql: Sql,
+  input: { userId: string; subject: string; sealed: string; oweReplaced?: boolean },
+): Promise<"kept" | "owed"> {
   return await sql.begin(async (tx) => {
     const people = await tx<{ status: string }[]>`SELECT status FROM users WHERE id = ${input.userId} FOR SHARE`;
     if (people[0]?.status === "active") {
@@ -424,21 +428,13 @@ export async function keepAppleToken(sql: Sql, input: { userId: string; subject:
       const link = links[0];
       if (link !== undefined) {
         await tx`UPDATE auth_identities SET sealed_refresh_token = ${input.sealed} WHERE id = ${link.id}`;
-        if (link.sealed !== null) await oweAppleForgets(tx, [link.sealed]);
+        if (link.sealed !== null && input.oweReplaced === true) await oweAppleForgets(tx, [link.sealed]);
         return "kept";
       }
     }
     await oweAppleForgets(tx, [input.sealed]);
     return "owed";
   });
-}
-
-/** Whether this person's Apple link holds a token already (41k-i, round one L3). */
-export async function appleTokenKept(sql: Sql, input: { userId: string; subject: string }): Promise<boolean> {
-  const rows = await sql<{ one: number }[]>`
-    SELECT 1 AS one FROM auth_identities
-    WHERE user_id = ${input.userId} AND provider = 'apple' AND subject = ${input.subject} AND sealed_refresh_token IS NOT NULL`;
-  return rows.length > 0;
 }
 
 /** A token owed to Apple on its own, outside any other step: a sign-in the server refused after Apple's box said yes. */

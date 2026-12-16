@@ -419,10 +419,11 @@ async function outsideSignIn(
 }
 
 /** Keeps Apple's own token for this sign-in, locked, so that deleting the account tells Apple to forget KWAZO (Apple's
- *  rule; 41k-i). Never fails the sign-in: Apple not answering, or a code Apple refuses, is logged as one word and the
- *  next sign-in keeps one. A token that arrives after its account was deleted, or its link dropped, is owed to Apple
- *  at once. A link that holds a token already is not asked of Apple again (the person waits on nothing), unless Apple's
- *  box asked the person afresh (`fresh`: it hands the name only then), whose new token replaces the old, the old owed. */
+ *  rule; 41k-i). Run once the sign-in's reply has gone, so nobody waits on Apple, and never throws: Apple not answering,
+ *  or a code Apple refuses, is logged as one word and the next sign-in keeps one. The newest token is always the one kept,
+ *  so a grant the person gave Apple again is never left with an ended token (re-check, L5); the one it replaces is owed to
+ *  Apple only when Apple's box asked the person afresh (`fresh`: it hands the name only then), a grant of its own. A token
+ *  that arrives after its account was deleted, or its link dropped, is owed to Apple at once. */
 export async function keepAppleToken(
   deps: Pick<AuthDeps, "sql" | "log">,
   apple: { tokens: AppleTokenService; box: AppleTokenBox } | null,
@@ -432,14 +433,22 @@ export async function keepAppleToken(
     deps.log.warn({ event: "auth.apple.token_not_kept", reason: "no_key" }, "Apple's sign-in token is not kept: APPLE_SIGN_IN_KEY_FILE is missing");
     return;
   }
-  if (!input.fresh && (await repo.appleTokenKept(deps.sql, { userId: input.userId, subject: input.subject }))) return;
-  const answer = await apple.tokens.exchange(input.code, input.subject);
-  if (answer.kind === "refused") {
-    deps.log.warn({ event: "auth.apple.token_not_kept", reason: answer.reason }, "Apple's sign-in token is not kept");
-    return;
+  try {
+    const answer = await apple.tokens.exchange(input.code, input.subject);
+    if (answer.kind === "refused") {
+      deps.log.warn({ event: "auth.apple.token_not_kept", reason: answer.reason }, "Apple's sign-in token is not kept");
+      return;
+    }
+    const kept = await repo.keepAppleToken(deps.sql, {
+      userId: input.userId,
+      subject: input.subject,
+      sealed: apple.box.lock(answer.refreshToken),
+      oweReplaced: input.fresh,
+    });
+    if (kept === "owed") deps.log.info({ event: "auth.apple.token_owed" }, "Apple's sign-in token arrived for an account or link that is gone: Apple is told to forget it");
+  } catch {
+    deps.log.warn({ event: "auth.apple.token_not_kept", reason: "store_failed" }, "Apple's sign-in token could not be kept");
   }
-  const kept = await repo.keepAppleToken(deps.sql, { userId: input.userId, subject: input.subject, sealed: apple.box.lock(answer.refreshToken) });
-  if (kept === "owed") deps.log.info({ event: "auth.apple.token_owed" }, "Apple's sign-in token arrived for an account or link that is gone: Apple is told to forget it");
 }
 
 /** A sign-in the server refused after Apple's box had already said yes to KWAZO (a deleted account, no address for a new

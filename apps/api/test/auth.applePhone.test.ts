@@ -77,15 +77,19 @@ function fakeAppleTokens() {
   const codes = new Map<string, { subject: string; refreshToken: string }>();
   const revoked: string[] = [];
   const exchanged: string[] = [];
+  /** While held, Apple answers no exchange: the test sees what the person was told first. */
+  let held: Promise<void> = Promise.resolve();
+  let release: () => void = () => undefined;
   let answer: AppleRevoke = "done";
   const tokens: AppleTokenService = {
-    exchange: (code, subject): Promise<AppleExchange> => {
+    exchange: async (code, subject): Promise<AppleExchange> => {
+      await held;
       exchanged.push(code);
       const made = codes.get(code);
       codes.delete(code);
-      if (made === undefined) return Promise.resolve({ kind: "refused", reason: "code_refused" });
-      if (made.subject !== subject) return Promise.resolve({ kind: "refused", reason: "other_person" });
-      return Promise.resolve({ kind: "token", refreshToken: made.refreshToken });
+      if (made === undefined) return { kind: "refused", reason: "code_refused" };
+      if (made.subject !== subject) return { kind: "refused", reason: "other_person" };
+      return { kind: "token", refreshToken: made.refreshToken };
     },
     revoke: (refreshToken) => {
       if (answer === "done") revoked.push(refreshToken);
@@ -103,6 +107,15 @@ function fakeAppleTokens() {
     },
     answerWith: (next: AppleRevoke) => {
       answer = next;
+    },
+    hold: () => {
+      held = new Promise((done) => {
+        release = done;
+      });
+    },
+    release: () => {
+      release();
+      held = Promise.resolve();
     },
   };
 }
@@ -143,6 +156,19 @@ d("Sign in with Apple on the iPhone (real Postgres)", () => {
     );
   const liveSessions = async (userId: string) =>
     (await sql`SELECT 1 FROM refresh_tokens WHERE user_id = ${userId} AND revoked_at IS NULL`).length;
+  /** The token kept on an Apple link, opened: asked of Apple once the reply has gone, so waited for. */
+  const keptToken = async (sub: string) => {
+    const [row] = await sql<{ sealed: string | null }[]>`SELECT sealed_refresh_token AS sealed FROM auth_identities WHERE subject = ${sub}`;
+    return row?.sealed === null || row?.sealed === undefined ? null : box.open(row.sealed);
+  };
+  const tokenKept = async (sub: string, token: string) => {
+    await expect.poll(() => keptToken(sub), { timeout: 5_000, interval: 20 }).toBe(token);
+  };
+  /** Apple was asked with this code (after the reply), and whatever it led to is written. */
+  const codeAsked = async (code: string) => {
+    await expect.poll(() => apple.exchanged.includes(code), { timeout: 5_000, interval: 20 }).toBe(true);
+    await new Promise((done) => setTimeout(done, 100));
+  };
 
   beforeAll(async () => {
     await sql`DELETE FROM users WHERE email LIKE 'aphone41k-%' OR email LIKE '%.aphone41k@privaterelay.appleid.com' OR email LIKE '%.aphone41k@private.icloud.com'`;
@@ -343,6 +369,7 @@ d("Sign in with Apple on the iPhone (real Postgres)", () => {
       const sub = appleSub(20);
       const res = await signIn(identityToken(claimsFor(sub, email, await nonce())), { authorizationCode: apple.codeFor(sub, "apple-refresh-kept-20") });
       expect(res.statusCode).toBe(200);
+      await tokenKept(sub, "apple-refresh-kept-20");
       const [row] = await sql<{ sealed: string | null }[]>`SELECT sealed_refresh_token AS sealed FROM auth_identities WHERE subject = ${sub}`;
       expect(row?.sealed).toMatch(/^v1\./);
       expect(row?.sealed).not.toContain("apple-refresh-kept-20");
@@ -354,6 +381,7 @@ d("Sign in with Apple on the iPhone (real Postgres)", () => {
       const sub = appleSub(21);
       const res = await signIn(identityToken(claimsFor(sub, email, await nonce())), { authorizationCode: "c.0.never-given" });
       expect(res.statusCode).toBe(200);
+      await codeAsked("c.0.never-given");
       const [row] = await sql<{ sealed: string | null }[]>`SELECT sealed_refresh_token AS sealed FROM auth_identities WHERE subject = ${sub}`;
       expect(row?.sealed).toBeNull();
     });
@@ -361,8 +389,10 @@ d("Sign in with Apple on the iPhone (real Postgres)", () => {
     it("a code made for somebody else keeps nothing on this person's link", async () => {
       const email = "aphone41k-swapped@example.com";
       const sub = appleSub(22);
-      const res = await signIn(identityToken(claimsFor(sub, email, await nonce())), { authorizationCode: apple.codeFor(appleSub(99), "someone-elses-refresh") });
+      const swapped = apple.codeFor(appleSub(99), "someone-elses-refresh");
+      const res = await signIn(identityToken(claimsFor(sub, email, await nonce())), { authorizationCode: swapped });
       expect(res.statusCode).toBe(200);
+      await codeAsked(swapped);
       const [row] = await sql<{ sealed: string | null }[]>`SELECT sealed_refresh_token AS sealed FROM auth_identities WHERE subject = ${sub}`;
       expect(row?.sealed).toBeNull();
     });
@@ -372,6 +402,7 @@ d("Sign in with Apple on the iPhone (real Postgres)", () => {
       const sub = appleSub(23);
       const res = await signIn(identityToken(claimsFor(sub, email, await nonce())), { authorizationCode: apple.codeFor(sub, "apple-refresh-23") });
       const userId = verifyCodePhoneResponseSchema.parse(JSON.parse(res.body)).user.id;
+      await tokenKept(sub, "apple-refresh-23");
       await sql`DELETE FROM sign_in_revokes`;
       expect(await softDeleteUser(sql, userId)).not.toBeNull();
       const [link] = await sql<{ sealed: string | null }[]>`SELECT sealed_refresh_token AS sealed FROM auth_identities WHERE subject = ${sub}`;
@@ -391,6 +422,7 @@ d("Sign in with Apple on the iPhone (real Postgres)", () => {
       const sub = appleSub(24);
       const res = await signIn(identityToken(claimsFor(sub, email, await nonce())), { authorizationCode: apple.codeFor(sub, "apple-refresh-24") });
       const userId = verifyCodePhoneResponseSchema.parse(JSON.parse(res.body)).user.id;
+      await tokenKept(sub, "apple-refresh-24");
       await sql`DELETE FROM sign_in_revokes`;
       await softDeleteUser(sql, userId);
       const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -465,6 +497,7 @@ d("Sign in with Apple on the iPhone (real Postgres)", () => {
       // The stranger, on her phone, with their Apple account at their address: it links to her account by the address.
       const theirs = await signIn(identityToken(claimsFor(appleSub(51), thief, await nonce())), { authorizationCode: apple.codeFor(appleSub(51), "thiefs-refresh-h1") });
       expect(verifyCodePhoneResponseSchema.parse(JSON.parse(theirs.body)).user.id).toBe(own.user.id);
+      await tokenKept(appleSub(51), "thiefs-refresh-h1");
       // She moves her address back with Change email, not Undo.
       expect(await move(own.user.id, thief, maya)).toMatchObject({ kind: "moved" });
       expect(await linksOf(own.user.id)).toEqual([`apple:${appleSub(50)}`]);
@@ -518,28 +551,55 @@ d("Sign in with Apple on the iPhone (real Postgres)", () => {
     });
   });
 
-  // Round one's L3: the token kept is the one given back; a later sign-in waits on Apple for nothing, unless Apple's box
-  // asked the person afresh (it hands the name only then), whose new token replaces the old, the old owed to Apple.
-  describe("a later Apple sign-in and the kept token (round one, L3)", () => {
-    it("is not exchanged again while a token is kept", async () => {
+  // Round one's L3 and the re-check's L5: Apple is asked for the token once the reply has gone, so nobody waits on Apple,
+  // and the newest token is always the one kept, so a grant given again is never left with an ended token. The one it
+  // replaces is owed to Apple only when Apple's box asked the person afresh (it hands the name only then), a grant of its
+  // own; the same grant's goes with the newest.
+  describe("a later Apple sign-in and the kept token (round one L3, re-check L5)", () => {
+    it("the person is answered before Apple is asked", async () => {
+      const email = "aphone41k-l3-first@example.com";
+      const sub = appleSub(69);
+      apple.hold();
+      try {
+        const code = apple.codeFor(sub, "held-refresh-69");
+        const res = await signIn(identityToken(claimsFor(sub, email, await nonce())), { authorizationCode: code });
+        expect(res.statusCode).toBe(200);
+        expect(await keptToken(sub)).toBeNull();
+      } finally {
+        apple.release();
+      }
+      await tokenKept(sub, "held-refresh-69");
+    });
+
+    it("a later sign-in keeps Apple's newest token, the same grant's old one not owed", async () => {
       const email = "aphone41k-l3-kept@example.com";
       const sub = appleSub(70);
       await signIn(identityToken(claimsFor(sub, email, await nonce())), { authorizationCode: apple.codeFor(sub, "first-refresh-70"), givenName: "Lena" });
-      const code = apple.codeFor(sub, "second-refresh-70");
-      expect((await signIn(identityToken(claimsFor(sub, email, await nonce())), { authorizationCode: code })).statusCode).toBe(200);
-      expect(apple.exchanged).not.toContain(code);
-      const [row] = await sql<{ sealed: string | null }[]>`SELECT sealed_refresh_token AS sealed FROM auth_identities WHERE subject = ${sub}`;
-      expect(box.open(row?.sealed ?? "")).toBe("first-refresh-70");
+      await tokenKept(sub, "first-refresh-70");
+      await sql`DELETE FROM sign_in_revokes`;
+      expect((await signIn(identityToken(claimsFor(sub, email, await nonce())), { authorizationCode: apple.codeFor(sub, "second-refresh-70") })).statusCode).toBe(200);
+      await tokenKept(sub, "second-refresh-70");
+      expect(await sql`SELECT 1 FROM sign_in_revokes`).toHaveLength(0);
+    });
+
+    it("a grant given again with no name shared keeps the live token, never the ended one (re-check, L5)", async () => {
+      const email = "aphone41k-l5@example.com";
+      const sub = appleSub(72);
+      await signIn(identityToken(claimsFor(sub, email, await nonce())), { authorizationCode: apple.codeFor(sub, "ended-refresh-72"), givenName: "Noor" });
+      await tokenKept(sub, "ended-refresh-72");
+      // The person removes KWAZO at Apple, then signs in again sharing no name.
+      await signIn(identityToken(claimsFor(sub, email, await nonce())), { authorizationCode: apple.codeFor(sub, "live-refresh-72") });
+      await tokenKept(sub, "live-refresh-72");
     });
 
     it("Apple's box asking afresh replaces the kept token, and the old one is owed to Apple", async () => {
       const email = "aphone41k-l3-again@example.com";
       const sub = appleSub(71);
       await signIn(identityToken(claimsFor(sub, email, await nonce())), { authorizationCode: apple.codeFor(sub, "first-refresh-71"), givenName: "Omar" });
+      await tokenKept(sub, "first-refresh-71");
       await sql`DELETE FROM sign_in_revokes`;
       await signIn(identityToken(claimsFor(sub, email, await nonce())), { authorizationCode: apple.codeFor(sub, "second-refresh-71"), givenName: "Omar" });
-      const [row] = await sql<{ sealed: string | null }[]>`SELECT sealed_refresh_token AS sealed FROM auth_identities WHERE subject = ${sub}`;
-      expect(box.open(row?.sealed ?? "")).toBe("second-refresh-71");
+      await tokenKept(sub, "second-refresh-71");
       const owed = await sql<{ sealed_token: string }[]>`SELECT sealed_token FROM sign_in_revokes`;
       expect(owed.map((o) => box.open(o.sealed_token))).toEqual(["first-refresh-71"]);
     });

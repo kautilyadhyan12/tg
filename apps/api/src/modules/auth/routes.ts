@@ -602,8 +602,14 @@ export function registerAuthRoutes(
   // ── Apple on the iPhone (ROADMAP Stage 5 41k-i) ─────────────────────────────
   // Google's road, with Apple's box: a one-time word signed for Apple's door alone (googleWord.ts), Apple's signed answer
   // checked here against Apple's own keys (apple.ts) and the word marked used in Redis, so a copied answer signs nobody
-  // in again. Then the sign-in's own token is asked of Apple and kept, locked, before the reply, so that deleting the
-  // account can tell Apple to forget KWAZO; that step never fails the sign-in. No per-address gate, for Google's reason.
+  // in again. Once the reply has gone, the sign-in's own token is asked of Apple and kept, locked, so that deleting the
+  // account can tell Apple to forget KWAZO: nobody waits on Apple, and it never fails the sign-in (re-check, L5). No
+  // per-address gate, for Google's reason.
+  const appleCodeOf = new WeakMap<FastifyRequest, { userId: string; subject: string; code: string; fresh: boolean }>();
+  const keepAppleTokenAfterReply = async (req: FastifyRequest): Promise<void> => {
+    const owed = appleCodeOf.get(req);
+    if (owed !== undefined) await service.keepAppleToken(authDeps, appleTokens, owed);
+  };
   const appleWordUsedKey = (word: string) => `apple_word_used:${sha256Hex(word)}`;
   const applePhoneRefusal = (req: FastifyRequest, reply: FastifyReply, status: number, error: keyof typeof APPLE_PHONE_WORDS) =>
     reply.status(status).send({ error, message: APPLE_PHONE_WORDS[error], requestId: req.id });
@@ -615,7 +621,7 @@ export function registerAuthRoutes(
     return reply.header("cache-control", "no-store").status(200).send({ nonce });
   });
 
-  app.post("/v1/auth/apple/phone", { onResponse: sendAlertAfterReply }, async (req, reply) => {
+  app.post("/v1/auth/apple/phone", { onResponse: [sendAlertAfterReply, keepAppleTokenAfterReply] }, async (req, reply) => {
     if (refusedFromABrowser(req, reply)) return;
     const input = parseBody(applePhoneSignInRequestSchema, req, reply);
     if (input === null) return;
@@ -650,9 +656,9 @@ export function registerAuthRoutes(
     }
     const { user, tokens, isNewAccount, alertId } = signedIn;
     if (input.authorizationCode !== undefined) {
-      // Apple's box hands a name only when it asked the person afresh.
+      // Apple's box hands a name only when it asked the person afresh: a new grant, whose replaced token is owed.
       const fresh = input.givenName !== undefined || input.familyName !== undefined;
-      await service.keepAppleToken(authDeps, appleTokens, { userId: user.id, subject: identity.subject, code: input.authorizationCode, fresh });
+      appleCodeOf.set(req, { userId: user.id, subject: identity.subject, code: input.authorizationCode, fresh });
     }
     noteAlert(req, alertId);
     return reply.header("cache-control", "no-store").status(200).send({ user, isNewAccount, tokens });
