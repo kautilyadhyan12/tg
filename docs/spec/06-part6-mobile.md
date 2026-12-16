@@ -404,6 +404,22 @@ laptop's copy uses (its key from `~/.kwazo`, never in git), gives nothing. `subs
 selling store. Delete account warns while a store plan renews; an account removed for good has its plan ended and its
 RevenueCat record deleted (`DELETE /v1/subscribers`, queued in the purge's transaction). An iPhone sells nothing until 41l.
 
+**As built (ROADMAP Stage 5 41l, 2026-12-16; `src/purchases/seller.ts`, `words.ts`).** An iPhone sells KWAZO Pro and the
+extra photo scans through the App Store with the same page, box and package: RevenueCat's key says the store (`goog_` Google
+Play's, `appl_` the App Store's, `test_` the Test Store's on either phone), and a key of the other phone's store sells
+nothing. The words that name the store are each store's own: "the App Store", "Apple Account" ("This Apple Account already
+has KWAZO Pro.", "No KWAZO Pro was found on this Apple Account.", "The App Store has your payment."), and a purchase that
+waits on an iPhone is one waiting to be approved (Ask to Buy): "The App Store is waiting for your purchase to be approved."
+The renew line says "until you cancel it in the App Store"; Settings says Manage in the App Store for a plan bought there,
+wherever it is read, and Manage in Google Play for one bought on Android. The iPhone's store app carries
+`IPHONE_PURCHASES_KEY` (`app.config.ts`), null until the release that sells on the iPhone (`RUNBOOK/app-store.md`, "Paying
+through the App Store"); until then its page says "Not available on this phone yet." Apple's rule on what a business
+sells its members (memberships, packs and classes, paid through Square): 3.1.3(e), *"If your app enables people to purchase
+physical goods or services that will be consumed outside of the app, you must use purchase methods other than in-app
+purchase to collect those payments"*; KWAZO Pro, which a member has through the business, is also sold through Apple, as
+3.1.3(b) asks (*"provided those items are also available as in-app purchases within the app"*). Read 2026-12-16 at
+developer.apple.com/app-store/review/guidelines.
+
 **As built (ROADMAP Stage 5 21e-iii, 2026-12-14; Kd's drawing, `reviews/21e-iii-drawing`; `src/screens/pro`).** Whether
 the person has what only KWAZO Pro has is read from `GET /v1/entitlements/me` as the tabs open, when the app comes back
 to the front, after a purchase or a check, and when a read is refused `pro_only`; a paid read is held while it is not
