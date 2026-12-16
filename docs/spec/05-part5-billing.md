@@ -45,6 +45,20 @@ Subscribe is pressed and again when the payment lands: during the free trial peo
 join meanwhile, and a payment that lands with more members than its size holds is cancelled
 and refunded in full, the business keeping what it had, and the owner told both numbers.
 
+**AMENDED 2026-12-16 (Kd, `rulings/2026-12-09-business-prices-plan.md`; ROADMAP Stage 3
+4b-i).** India has its own list, paid through Razorpay, with no GST until Kd is registered
+(then on top): up to 50 members ₹799 · up to 100 ₹1,099 · up to 200 ₹1,499 · up to 500
+₹3,499 · up to 1,000 ₹6,499 a month (`org_s50_in_m` to `org_s1000_in_m`); more than 1,000
+writes to us, and the Change size box and a full business's banner say so with the address.
+Each member of a business on it has 3 photo scans a day (7 on the dollar list), and a free
+trial there holds up to 1,000. The 2026-09-23 rupee list (`org_b1_in_m` to `org_b5_in_m`,
+₹7,500 to ₹36,500) is switched off, never deleted and never repriced: Razorpay's plans cannot
+be changed. A business paying on one of its rows keeps that row, its price and its members'
+7 a day until it changes size or its plan ends, and is offered India's list alone; a free
+trial begun on one finishes as it began, and its members are told the list's 3 a day that
+start with its plan. Every rupee size is under Razorpay's ₹15,000 a debit for cards and UPI.
+That the rupee list is paid only from India is 4b-ii's.
+
 ## 0. Doctrine & schema addenda
 
 **The one rule everything obeys (v1 §10, made operational):** a webhook is
@@ -116,7 +130,7 @@ matching. One RevenueCat entitlement id: `pro`.
 
 **Retired (switched off, never deleted).** The six codes below sell nothing; a business's
 price list is the amendments at the top of this Part (2026-09-22, and 2026-12-16's $39 for
-50 members and $59 for 100) and RULINGS, read from `apps/api/src/db/seed.ts`.
+50 members, $59 for 100 and India's own list) and RULINGS, read from `apps/api/src/db/seed.ts`.
 
 | Plan code | Seats | India /mo | Intl /mo | Annual (both books) |
 org_types |

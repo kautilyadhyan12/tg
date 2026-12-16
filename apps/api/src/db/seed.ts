@@ -56,6 +56,14 @@ const gymMemberEntitlements = {
   meal_scan: { window: "day", limit: 7 },
 } as const;
 
+/** What a member of a business on India's own price list gets: the same, with 3 photo scans a day (Kd, 2026-12-09,
+ *  `rulings/2026-12-09-business-prices-plan.md`: India's prices leave money in the worst month at four times the
+ *  scan's price only at 3). A member who also buys KWAZO Pro gets its 15, as above. */
+const indiaMemberEntitlements = {
+  ...proEntitlements,
+  meal_scan: { window: "day", limit: 3 },
+} as const;
+
 const freeEntitlements = {
   exercises: { mode: "tier", tier: "T1" },
   // Three photo scans a month without a subscription (Kd, rulings/2026-10-31-33b-iii-c.md; was
@@ -119,32 +127,29 @@ const consumerRows: PlanSeed[] = [
 ];
 
 /** THE GYM PRICE LIST (Kd, RULINGS 2026-09-22 for the dollars and the
- *  limits, 2026-09-23 for the rupees; 2026-12-09 for the two smaller dollar sizes,
- *  `SMALL_USD_SIZES` below). Every size must still leave money if every member uses
- *  every scan every day (`priceList.unit.test.ts`): a lower price or a higher limit
- *  meets that test first.
+ *  limits; 2026-12-09 for the two smaller dollar sizes, `SMALL_USD_SIZES`, and India's
+ *  own list, `INDIA_SIZES`, below). Every size must still leave money if every member
+ *  uses every scan every day (`priceList.unit.test.ts`): a lower price or a higher
+ *  limit meets that test first.
  *
  *  `seatCap` IS the band's member limit (:17902 §4): `seatCapFor` in
  *  `modules/orgs/repo.ts` reads it through the gym's live subscription to decide
- *  whether the next member gets in. A free trial runs on the BIGGEST band of its
- *  list (Kd, 2026-12-16, `trialPlanFor`), so the top band's limit is the trial's:
- *  2,000 today, in both currencies.
+ *  whether the next member gets in. A free trial runs on the BIGGEST size of its
+ *  list (Kd, 2026-12-16, `trialPlanFor`), so the top size's limit is the trial's:
+ *  2,000 in dollars, 1,000 in rupees.
  *
  *  Dollars for every country but India, with tax added on top at checkout (Kd,
- *  RULINGS 2026-09-24). An Indian gym sees FIXED rupee prices, the dollar prices at
- *  2026-09-23's rate rounded to ₹500, with no GST while Kd is not registered for it;
- *  once he is, GST is added on top, as tax is everywhere else (Kd, RULINGS 2026-09-29,
- *  which puts back the 2026-09-23 list in place of 2026-09-24's raised one).
+ *  RULINGS 2026-09-24). India has a list of its own, `INDIA_SIZES` below.
  *
  *  No "more than 2,000" row is seeded: that gym is told "contact us", and a plan
  *  row with no real price is a number waiting to be read as one. */
-const GYM_BANDS: { band: number; seatCap: number; usd: number; inr: number }[] = [
-  //                          members       USD minor     INR minor
-  { band: 1, seatCap: 200, usd: 7900, inr: 750000 }, //   up to 200  $79 / ₹7,500
-  { band: 2, seatCap: 500, usd: 12900, inr: 1250000 }, // up to 500  $129 / ₹12,500
-  { band: 3, seatCap: 1000, usd: 19900, inr: 1900000 }, // up to 1,000 $199 / ₹19,000
-  { band: 4, seatCap: 1500, usd: 27900, inr: 2650000 }, // up to 1,500 $279 / ₹26,500
-  { band: 5, seatCap: 2000, usd: 37900, inr: 3650000 }, // up to 2,000 $379 / ₹36,500
+const GYM_BANDS: { band: number; seatCap: number; usd: number }[] = [
+  //                          members        USD minor
+  { band: 1, seatCap: 200, usd: 7900 }, //   up to 200    $79
+  { band: 2, seatCap: 500, usd: 12900 }, //  up to 500    $129
+  { band: 3, seatCap: 1000, usd: 19900 }, // up to 1,000  $199
+  { band: 4, seatCap: 1500, usd: 27900 }, // up to 1,500  $279
+  { band: 5, seatCap: 2000, usd: 37900 }, // up to 2,000  $379
 ];
 
 /** Two smaller sizes, in dollars only (Kd, 2026-12-09, `rulings/2026-12-09-business-prices-plan.md`; ROADMAP Stage 3
@@ -153,6 +158,20 @@ const GYM_BANDS: { band: number; seatCap: number; usd: number; inr: number }[] =
 const SMALL_USD_SIZES: { code: string; seatCap: number; usd: number }[] = [
   { code: "org_s50_us_m", seatCap: 50, usd: 3900 }, //   up to 50   $39
   { code: "org_s100_us_m", seatCap: 100, usd: 5900 }, // up to 100  $59
+];
+
+/** INDIA'S OWN PRICE LIST (Kd, 2026-12-09, `rulings/2026-12-09-business-prices-plan.md`; ROADMAP Stage 3 4b-i), in
+ *  rupees, with 3 photo scans a day for each member. It replaced the 2026-09-23 rupee list (₹7,500 to ₹36,500, the
+ *  `org_b1_in_m` to `org_b5_in_m` rows, retired below) with NEW rows, never new prices on the old ones: Razorpay's
+ *  plans cannot be changed, and a subscription on an old row would go on charging its old price under a row that said
+ *  the new one. No GST while Kd is not registered for it; once he is, it is added on top (RULINGS 2026-09-29). The list
+ *  stops at 1,000 members: a bigger business writes to us, and no row stands for that. */
+const INDIA_SIZES: { code: string; seatCap: number; inr: number }[] = [
+  { code: "org_s50_in_m", seatCap: 50, inr: 79900 }, //      up to 50     ₹799
+  { code: "org_s100_in_m", seatCap: 100, inr: 109900 }, //   up to 100    ₹1,099
+  { code: "org_s200_in_m", seatCap: 200, inr: 149900 }, //   up to 200    ₹1,499
+  { code: "org_s500_in_m", seatCap: 500, inr: 349900 }, //   up to 500    ₹3,499
+  { code: "org_s1000_in_m", seatCap: 1000, inr: 649900 }, // up to 1,000  ₹6,499
 ];
 
 /** entitlements = the console's own features: Part 4 §3.3 leaves that shape
@@ -175,37 +194,36 @@ const smallOrgRows: PlanSeed[] = SMALL_USD_SIZES.map(({ code, seatCap, usd }) =>
   memberEntitlements: gymMemberEntitlements,
 }));
 
-const bandOrgRows: PlanSeed[] = GYM_BANDS.flatMap(({ band, seatCap, usd, inr }) => [
-  {
-    code: `org_b${String(band)}_us_m`,
-    audience: "org",
-    nameKey: `plan.org_b${String(band)}_us_m`,
-    priceMinor: usd,
-    currency: "USD",
-    interval: "month",
-    seatCap,
-    trialDays: GYM_TRIAL_DAYS,
-    rank: 10,
-    entitlements: {},
-    memberEntitlements: gymMemberEntitlements,
-  },
-  {
-    code: `org_b${String(band)}_in_m`,
-    audience: "org",
-    nameKey: `plan.org_b${String(band)}_in_m`,
-    priceMinor: inr,
-    currency: "INR",
-    interval: "month",
-    seatCap,
-    trialDays: GYM_TRIAL_DAYS,
-    rank: 10,
-    entitlements: {},
-    memberEntitlements: gymMemberEntitlements,
-  },
-]);
+const bandOrgRows: PlanSeed[] = GYM_BANDS.map(({ band, seatCap, usd }) => ({
+  code: `org_b${String(band)}_us_m`,
+  audience: "org",
+  nameKey: `plan.org_b${String(band)}_us_m`,
+  priceMinor: usd,
+  currency: "USD",
+  interval: "month",
+  seatCap,
+  trialDays: GYM_TRIAL_DAYS,
+  rank: 10,
+  entitlements: {},
+  memberEntitlements: gymMemberEntitlements,
+}));
+
+const indiaOrgRows: PlanSeed[] = INDIA_SIZES.map(({ code, seatCap, inr }) => ({
+  code,
+  audience: "org",
+  nameKey: `plan.${code}`,
+  priceMinor: inr,
+  currency: "INR",
+  interval: "month",
+  seatCap,
+  trialDays: GYM_TRIAL_DAYS,
+  rank: 10,
+  entitlements: {},
+  memberEntitlements: indiaMemberEntitlements,
+}));
 
 /** Every business size the seed sells, for the guard that each still leaves money (`priceList.unit.test.ts`). */
-export const orgRows: readonly PlanSeed[] = [...smallOrgRows, ...bandOrgRows];
+export const orgRows: readonly PlanSeed[] = [...smallOrgRows, ...bandOrgRows, ...indiaOrgRows];
 
 const planRows: PlanSeed[] = [...consumerRows, ...orgRows];
 
@@ -228,6 +246,14 @@ const RETIRED_PLAN_CODES = [
   // since RULINGS 2026-09-22. Switched off, never deleted, for the same reason.
   "pro_in_m",
   "pro_in_y",
+  // The 2026-09-23 rupee list (₹7,500 to ₹36,500), replaced by `INDIA_SIZES` (Kd, 2026-12-09; 4b-i). A business
+  // already paying on one stays on it, and its price, until it changes size or its plan ends; a free trial already
+  // running on one finishes as it began. Nobody can choose one again.
+  "org_b1_in_m",
+  "org_b2_in_m",
+  "org_b3_in_m",
+  "org_b4_in_m",
+  "org_b5_in_m",
 ] as const;
 
 // The full Part 2 §6 catalog — all 58, from the REVIEWED CONSTANTS TABLE in

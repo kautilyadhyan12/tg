@@ -368,25 +368,25 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
 
   // ---- spending, and what the phone is told -------------------------------------------------------
 
-  it("a member of an Indian business scans her day's 7, then extra scans up to 15 in the day; a failed scan gives its extra scan back", async () => {
+  it("a member of an Indian business scans her day's 3, then extra scans up to 15 in the day; a failed scan gives its extra scan back", async () => {
     const priya = await signedIn("Priya");
-    await memberOf(priya.id, "org_b1_in_m");
+    await memberOf(priya.id, "org_s200_in_m");
     holds(priya.id, [bought("rc-tx-day")]);
     await applyStorePlan(deps(), priya.id);
     expect(await view(priya.access)).toEqual({ offered: true, left: 100, usableToday: 15, mostADay: 15 });
-    for (let i = 0; i < 7; i++) expect((await scan(priya.access)).statusCode).toBe(200);
+    for (let i = 0; i < 3; i++) expect((await scan(priya.access)).statusCode).toBe(200);
     expect((await view(priya.access)).left).toBe(100); // the day's own first
-    // The scanner fails on the eighth: the extra scan it took is given back.
+    // The scanner fails on the fourth: the extra scan it took is given back.
     vision.fail = true;
     expect((await scan(priya.access)).statusCode).toBe(503);
     vision.fail = false;
     expect((await view(priya.access)).left).toBe(100);
-    for (let i = 0; i < 8; i++) expect((await scan(priya.access)).statusCode).toBe(200);
-    expect(await view(priya.access)).toEqual({ offered: true, left: 92, usableToday: 0, mostADay: 15 });
-    // The sixteenth of the day is refused, with 92 extra scans left for tomorrow.
+    for (let i = 0; i < 12; i++) expect((await scan(priya.access)).statusCode).toBe(200);
+    expect(await view(priya.access)).toEqual({ offered: true, left: 88, usableToday: 0, mostADay: 15 });
+    // The sixteenth of the day is refused, with 88 extra scans left for tomorrow.
     const refused = await scan(priya.access);
     expect(refused.statusCode).toBe(429);
-    expect((await view(priya.access)).left).toBe(92);
+    expect((await view(priya.access)).left).toBe(88);
   });
 
   it("Kd's own number on the admin page holds whatever she bought: at 0 she scans nothing, at 3 she scans 3, and no pack is offered", async () => {
@@ -395,7 +395,7 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
       await bustEntitlements(redis, userId);
     };
     const zero = await signedIn("Priya");
-    await memberOf(zero.id, "org_b1_in_m");
+    await memberOf(zero.id, "org_s200_in_m");
     holds(zero.id, [bought("rc-tx-kd-zero")]);
     await applyStorePlan(deps(), zero.id);
     await own(zero.id, 0);
@@ -403,7 +403,7 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     expect((await scan(zero.access)).statusCode).toBe(429);
     expect(await takeExtraScan(sql, { userId: zero.id, now: new Date(), scannedBefore: null })).toBeNull();
     const three = await signedIn("Meera");
-    await memberOf(three.id, "org_b1_in_m");
+    await memberOf(three.id, "org_s200_in_m");
     holds(three.id, [bought("rc-tx-kd-three")]);
     await applyStorePlan(deps(), three.id);
     await own(three.id, 3);
@@ -431,14 +431,14 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
 
   it("who is offered a pack: a member of a business on India's list alone (Kd, 2026-12-15)", async () => {
     const cases: [string, (id: string) => Promise<void>, boolean][] = [
-      ["a member of an Indian business", (id) => memberOf(id, "org_b1_in_m"), true],
+      ["a member of an Indian business", (id) => memberOf(id, "org_s200_in_m"), true],
       ["a member of a business on the dollar list", (id) => memberOf(id, "org_b1_us_m"), false],
-      ["a member of an Indian business that stopped paying", (id) => memberOf(id, "org_b2_in_m", false), false],
+      ["a member of an Indian business that stopped paying", (id) => memberOf(id, "org_s500_in_m", false), false],
       ["on KWAZO Pro, 15 a day already", (id) => ownPlan(id, "pro_us_m"), false],
       [
         "a member of an Indian business who also pays for KWAZO Pro",
         async (id) => {
-          await memberOf(id, "org_b3_in_m");
+          await memberOf(id, "org_s1000_in_m");
           await ownPlan(id, "pro_us_m");
         },
         false,
@@ -447,7 +447,7 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
       [
         "a member of an Indian business whose scans Kd set on the admin page",
         async (id) => {
-          await memberOf(id, "org_b4_in_m");
+          await memberOf(id, "org_s50_in_m");
           await sql`INSERT INTO usage_limits (user_id, meal_scans_a_day) VALUES (${id}, 10)`;
         },
         false,
@@ -455,7 +455,7 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
       [
         "a member of an Indian business whose route plans alone Kd set",
         async (id) => {
-          await memberOf(id, "org_b5_in_m");
+          await memberOf(id, "org_s100_in_m");
           await sql`INSERT INTO usage_limits (user_id, route_plans_a_day) VALUES (${id}, 1)`;
         },
         true,

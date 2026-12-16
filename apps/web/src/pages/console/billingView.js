@@ -326,10 +326,22 @@ export function trialOfferText(trialMembers, words) {
     : `Try every feature free for ${GYM_TRIAL_DAYS} days.`;
 }
 
-/** A free trial that is full (4a-i): it already holds the biggest size the business can buy, so
- *  more members are by arrangement. The address to write to, from the legal facts. */
+/** A business that is full at the biggest size it can buy (4a-i, a free trial; 4b-i, any plan): more
+ *  members are by arrangement. The address to write to, from the legal facts. */
 export function fullTrialContact() {
   return LEGAL_FACTS.supportEmail;
+}
+
+/** The biggest member limit on a price list the server sent (4b-i): what "More than 1,000 members?
+ *  Write to us" names under the list. Null when the list is empty, or a size on it has no limit. */
+export function biggestListSize(plans) {
+  if (!Array.isArray(plans) || plans.length === 0) return null;
+  let biggest = 0;
+  for (const p of plans) {
+    if (!Number.isFinite(p?.seatCap)) return null;
+    biggest = Math.max(biggest, p.seatCap);
+  }
+  return biggest > 0 ? biggest : null;
 }
 
 /** A NEW OWNER'S PLAN, CHOSEN BEFORE THE PLAN HANDED OVER WITH THE GYM ENDED (4b-vi-a). It starts
@@ -999,11 +1011,14 @@ export function bannerFor(org, now = Date.now()) {
   }
 
   if (meter?.pressure === true) {
-    // A free trial that already holds the biggest size the business can buy (4a-i, `trialMembers`
-    // from the server): more is by arrangement, and the banner's button writes to us, for whoever
-    // manages billing. A trial begun before, on a smaller limit, can still choose a bigger size.
+    // A business that already holds the biggest size it can buy (`trialMembers` from the server,
+    // the biggest size of its own list: 2,000 in dollars, 1,000 in rupees): more is by
+    // arrangement, and the banner's button writes to us, for whoever manages billing. On its free
+    // trial (4a-i), and paying too (4b-i): Change size would list no bigger size. A trial begun
+    // before, or a plan, on a smaller limit can still choose a bigger size.
     const atBiggest = Number.isFinite(org?.trialMembers) && meter.cap >= org.trialMembers;
-    const contact = atBiggest && isTrialing(org) && !isSubscribed(org) && canManageBilling(viewerPrivileges(org)) ? fullTrialContact() : null;
+    const contact = atBiggest && canManageBilling(viewerPrivileges(org)) ? fullTrialContact() : null;
+    const makeRoom = contact === null && canMakeRoomNow(org);
     return {
       key: 'seat_pressure',
       tone: 'warn',
@@ -1011,12 +1026,12 @@ export function bannerFor(org, now = Date.now()) {
       // readers, not its author.
       text:
         seatLineText(meter, org?.orgType) +
-        (canMakeRoomNow(org)
+        (makeRoom
           ? ' Press Change size under Plan on the Overview.'
           : contact !== null
             ? ` To have more than ${meter.cap.toLocaleString()} ${words.people}, write to us.`
             : ''),
-      ...(canMakeRoomNow(org) ? { place: 'plan' } : {}),
+      ...(makeRoom ? { place: 'plan' } : {}),
       ...(contact !== null ? { mailto: contact } : {}),
       dismissible: false,
     };

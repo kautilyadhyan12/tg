@@ -19,6 +19,7 @@ import { paidEntitlementsSchema, type MeteredFeature, type PhotoScansLeft } from
 import type { MeteredFeatureName } from "./schemas.js";
 import type { RedisLike } from "../../redis.js";
 import { getEntitlements } from "../entitlements/service.js";
+import { trialPlanFor } from "../orgs/repo.js";
 import { takeExtraScan } from "../scanPacks/service.js";
 import { gymNameOf, recordUse, trialShown, unrecordUse } from "./repo.js";
 
@@ -218,15 +219,18 @@ export async function quotaLeft(
 }
 
 /** `GET /v1/nutrition/photo-scans`: how many photo scans are left, in the shape it had for a day or a month; for a
- *  member of a business on its free trial (4a-i), with the business's name and its plan's own number a day, which
- *  starts with its plan (null where its plan counts by the month). */
+ *  member of a business on its free trial (4a-i), with the business's name and its price list's own number a day,
+ *  which starts with its plan (null where the list counts by the month, or has no size to offer). Every size of one
+ *  list gives the same number (`priceList.unit.test.ts`), so the list's trial size says it for all: 7 in dollars, 3
+ *  in rupees (4b-i), even for a trial begun on a rupee row since retired, whose own row said 7. */
 export async function photoScansLeft(deps: QuotaDeps, userId: string): Promise<PhotoScansLeft> {
   const { meter, left } = await quotaLeft("meal_scan", deps, userId);
   if (meter.window !== "trial") return { window: meter.window, limit: meter.limit, left };
   const shown = await trialShown(deps.sql, meter.trial.id);
   // The trial or its business gone since the 60-second memory was written: nothing true to say, so nothing is said.
   if (shown === null) return { window: "day", limit: meter.limit, left: null };
-  const plan = paidEntitlementsSchema.safeParse(shown.memberEntitlements ?? {});
+  const list = await trialPlanFor(deps.sql, shown.currency);
+  const plan = paidEntitlementsSchema.safeParse(list?.memberEntitlements ?? {});
   const perDay = plan.success && plan.data.meal_scan.window === "day" ? plan.data.meal_scan.limit : null;
   return { window: "trial", limit: meter.limit, left, gymName: shown.gymName, afterADay: perDay !== null && perDay > 0 ? perDay : null };
 }

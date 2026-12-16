@@ -4,8 +4,10 @@ import { Loader2 } from 'lucide-react';
 import { orgService, errorText } from '../../api/orgsApi';
 import { applyPaidPlan, refreshConsoleOrgsAfterChange } from '../../pages/console/consoleOrgs';
 import {
+  biggestListSize,
   chosenSeatCap,
   firstPaymentText,
+  fullTrialContact,
   followedPlanName,
   isFollowingPlan,
   isPaidThroughRazorpay,
@@ -173,6 +175,9 @@ export default function PlanChoiceDialog({ org, mode, onClose }) {
   const inTrial = sub?.status === 'trialing';
   const firstPaymentOn = trialEndDateLabel(sub?.currentPeriodEnd);
   const rows = mode === 'size' ? sizeRows(plans.list, org) : [];
+  // The list's biggest size, and past it, writing to us (4b-i): India's list stops at 1,000, the dollar one at 2,000.
+  const biggest = biggestListSize(plans.list);
+  const contact = fullTrialContact();
   // A smaller size chosen with too many members: the warning stays on the last screen too.
   const doneWarning = (changed ?? paid)?.pendingSize != null ? (picked?.row.warning ?? null) : null;
 
@@ -325,6 +330,16 @@ export default function PlanChoiceDialog({ org, mode, onClose }) {
                 );
               })}
             </ul>
+          ) : null}
+
+          {plans.list !== null && biggest !== null && contact !== null ? (
+            <p className="c-s14 c-t2 m-0" data-testid="more-than-list">
+              More than {biggest.toLocaleString()} {words.people}? Write to us at{' '}
+              <a href={`mailto:${contact}`} className="c-lk">
+                {contact}
+              </a>
+              .
+            </p>
           ) : null}
 
           {/* With a size chosen these are said in the foot, beside Confirm. */}

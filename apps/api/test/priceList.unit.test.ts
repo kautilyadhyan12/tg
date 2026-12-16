@@ -73,6 +73,16 @@ describe("the business price list leaves money in the worst month (Kd, 2026-12-0
     ]);
   });
 
+  it("sells India's own list as Kd priced it, to 1,000 members, with 3 photo scans a day (Kd, 2026-12-09)", () => {
+    expect(sizes.filter((s) => s.currency === "INR").map((s) => [s.seatCap, s.price, s.scansADay])).toEqual([
+      [50, 799, 3],
+      [100, 1099, 3],
+      [200, 1499, 3],
+      [500, 3499, 3],
+      [1000, 6499, 3],
+    ]);
+  });
+
   it.each(sizes)("$code leaves money with every member scanning every day at four times the scan's price", (size) => {
     expect(leftInWorstMonth(size, SCAN_COST_TIMES), `${size.code}, ${String(size.seatCap)} members`).toBeGreaterThan(0);
   });
@@ -91,6 +101,31 @@ describe("the business price list leaves money in the worst month (Kd, 2026-12-0
     for (const size of sizes.filter((s) => s.currency === "USD")) {
       expect([cents(leftInWorstMonth(size, 1)), cents(leftInWorstMonth(size, SCAN_COST_TIMES))], size.code).toEqual(shown[size.code]);
     }
+  });
+
+  it("reproduces what Kd was shown for India's list on 2026-12-09, at the price and at four times, to within ₹3", () => {
+    // Kd's figures, whole rupees, from the planning terminal (`rulings/2026-12-09-business-prices-plan.md`). Its
+    // rounding is not on record: the sum here gives ₹2,480.56 for ₹2,480, ₹225.74 for ₹225 and ₹116.65 for ₹114, so
+    // each is held within ₹3 of what he read. Every one of them is above nothing, which is the rule.
+    const shown: Record<string, [number, number]> = {
+      org_s50_in_m: [549, 324],
+      org_s100_in_m: [764, 313],
+      org_s200_in_m: [1000, 98],
+      org_s500_in_m: [2480, 225],
+      org_s1000_in_m: [4626, 114],
+    };
+    const india = sizes.filter((s) => s.currency === "INR");
+    expect(india.map((s) => s.code).sort()).toEqual(Object.keys(shown).sort());
+    for (const size of india) {
+      const [atPrice, atFour] = shown[size.code] ?? [Number.NaN, Number.NaN];
+      expect(Math.abs(leftInWorstMonth(size, 1) - atPrice), `${size.code} at the price`).toBeLessThanOrEqual(3);
+      expect(Math.abs(leftInWorstMonth(size, SCAN_COST_TIMES) - atFour), `${size.code} at four times`).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it.each(["USD", "INR"])("in %s every size gives its members the same photo scans a day, which a free trial's members are told before a size is chosen", (currency) => {
+    const list = sizes.filter((s) => s.currency === currency);
+    expect(new Set(list.map((s) => s.scansADay)).size, currency).toBe(1);
   });
 
   it.each(["USD", "INR"])("in %s a bigger size always costs more, no two sizes share a limit, and the biggest size offers the free trial (where `trialPlanFor` puts it)", (currency) => {

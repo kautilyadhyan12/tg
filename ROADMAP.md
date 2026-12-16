@@ -605,7 +605,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
      - 1d-iii. **A bigger or smaller size.** Razorpay refuses to change what an Indian card, UPI or bank mandate charges (tried 2026-10-01), so a new size is a new plan the gym approves in Razorpay's window. Split that day in two:
        - 1d-iii-a. [x] **A bigger size** — merged 2026-10-01 (PR #146).
        - 1d-iii-b. [x] **A smaller size** — merged 2026-10-01 (PR #148).
-     - 1d-iv. [ ] **UPI AutoPay** (Kd, 2026-10-21: *"KEEP UPI TO ROADMAP WILL DO LATER"*): switched on in Razorpay's dashboard (Subscriptions, Settings, UPI) and checked in its window. Razorpay takes UPI and cards only up to ₹15,000 a debit, so the ₹19,000, ₹26,500 and ₹36,500 sizes are paid by bank mandate: options to Kd in its plan.
+     - 1d-iv. [ ] **UPI AutoPay** (Kd, 2026-10-21: *"KEEP UPI TO ROADMAP WILL DO LATER"*): switched on in Razorpay's dashboard (Subscriptions, Settings, UPI) and checked in its window. Razorpay takes UPI and cards only up to ₹15,000 a debit; since 4b-i every rupee size is under it (₹6,499 the most), so no size needs a bank mandate.
    - 1e. [x] **Paddle's window filled in** — merged 2026-10-01 (PR #142).
    - 1f. [x] **The two extra passes' fixes** — merged 2026-10-01 (PR #149).
    - 1g. [x] **Keep my plan for a Paddle plan set to end** — merged 2026-10-20 (PR #325).
@@ -628,7 +628,9 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - 4a. **The free trial, then two smaller sizes in dollars** (split 2026-12-16 in two; Kd changed the trial at 4a's plan, `rulings/2026-12-16-4a-i.md`; `handoff/2026-12-16-4a-i.md` keeps the line as first written):
      - 4a-i. [x] **A business's free trial: 15 days, up to its biggest size, 5 photo scans for each member in all** · merged 2026-12-16 · PR #837
      - 4a-ii. [x] **Two smaller sizes in dollars: $39 for up to 50 members, $59 for up to 100** · merged 2026-12-16 · PR #839
-   - 4b. [ ] **India's own price list**, after 4a: ₹799 · ₹1,099 · ₹1,499 · ₹3,499 · ₹6,499 for up to 50 · 100 · 200 · 500 · 1,000, more than 1,000 "Contact us"; a member of an Indian business gets 3 photo scans a day; the rupee list paid only by an Indian card, UPI or bank account; the old rupee sizes switched off, never deleted. Risky.
+   - 4b. **India's own price list** (split 2026-12-16 in two; `handoff/2026-12-16-4b-i.md` keeps the line as first written):
+     - 4b-i. [ ] **The list**: ₹799 · ₹1,099 · ₹1,499 · ₹3,499 · ₹6,499 for up to 50 · 100 · 200 · 500 · 1,000, more than 1,000 "Write to us"; 3 photo scans a day; the old rupee sizes switched off, never deleted; made and paid on Razorpay's test account. Risky.
+     - 4b-ii. [ ] **Paid only from India**: a card from outside India starts no rupee plan and takes no money, at Subscribe, a changed card and a new size; the page says why, with Change country. Risky.
    - 4c. [ ] **The two extra passes over 4a and 4b**, before a business pays on the new list.
    - 4d. [ ] **The country already filled in when a business is made**, from the browser's time zone; the owner can change it. A screen job; needs nothing.
 

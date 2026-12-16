@@ -54,12 +54,11 @@ type App = Awaited<ReturnType<typeof buildApp>>;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The seeded INR band-1 plan — the row `startGymTrial` itself picks for a gym
- *  whose country resolves to INR (lowest `seat_cap`, active, monthly,
- *  `trial_days > 0`). Named rather than derived so a direct INSERT here lands a
- *  gym on a plan a real gym is actually on (:18652 C/H-1); the code shape is
- *  `seed.ts:202`'s. */
-const INR_BAND_1 = "org_b1_in_m";
+/** The seeded rupee row `startGymTrial` itself picks for a gym whose country
+ *  resolves to INR (the biggest `seat_cap` of India's own list, active, monthly,
+ *  `trial_days > 0`: 4a-i, 4b-i). Named rather than derived so a direct INSERT
+ *  here lands a gym on a plan a real gym is actually on (:18652 C/H-1). */
+const INR_BAND_1 = "org_s1000_in_m";
 
 /** Vitest's default 5 s does not cover a registration (bcrypt cost 10), a login
  *  and a gym against a database that may be in another country. Raised HERE and

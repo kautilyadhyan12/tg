@@ -2036,6 +2036,8 @@ export interface TrialPlanRow {
   trialDays: number;
   priceMinor: number;
   currency: string;
+  /** What each member gets once a plan of this list starts, as stored (parsed by whoever reads it). */
+  memberEntitlements: unknown;
 }
 
 /** THE FREE TRIAL'S SIZE (Kd, 2026-12-16, `rulings/2026-12-16-4a-i.md`): up to the biggest size the business can buy,
@@ -2049,8 +2051,8 @@ export interface TrialPlanRow {
  *  instead of a trial that ended the instant it began; `interval = 'month'` keeps a yearly row from being read as a
  *  size; the price only breaks a tie between two rows of one size. */
 export async function trialPlanFor(sql: SqlOrTx, currency: string): Promise<TrialPlanRow | null> {
-  const rows = await sql<{ id: string; seat_cap: number; trial_days: number; price_minor: number; currency: string }[]>`
-    SELECT id, seat_cap, trial_days, price_minor, currency
+  const rows = await sql<{ id: string; seat_cap: number; trial_days: number; price_minor: number; currency: string; member_entitlements: unknown }[]>`
+    SELECT id, seat_cap, trial_days, price_minor, currency, member_entitlements
     FROM plans
     WHERE audience = 'org'
       AND currency = ${currency}
@@ -2063,7 +2065,14 @@ export async function trialPlanFor(sql: SqlOrTx, currency: string): Promise<Tria
   const row = rows[0];
   return row === undefined
     ? null
-    : { id: row.id, seatCap: row.seat_cap, trialDays: row.trial_days, priceMinor: row.price_minor, currency: row.currency };
+    : {
+        id: row.id,
+        seatCap: row.seat_cap,
+        trialDays: row.trial_days,
+        priceMinor: row.price_minor,
+        currency: row.currency,
+        memberEntitlements: row.member_entitlements,
+      };
 }
 
 /** Did the browser with this mark start a free trial, for any gym (2c)? `startGymTrial`'s

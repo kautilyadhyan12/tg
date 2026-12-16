@@ -58,6 +58,7 @@ import {
   seatLineText,
   seatMeter,
   trialOfferText,
+  biggestListSize,
   trialDaysLeft,
   trialEndDateLabel,
 } from './billingView';
@@ -602,6 +603,7 @@ describe('bannerFor', () => {
       ['a failed payment, read by whoever pays', lateBy(), true],
       ['a failed payment, read by a trainer', lateBy(trainer), false],
       ['a full paying gym, read by whoever pays', fullPaid(), true],
+      ['a full paying gym at its list\'s biggest size, read by whoever pays', fullPaid({ trialMembers: 100 }), false, true],
       ['a full paying gym, read by a trainer', fullPaid(trainer), false],
       ['a gym with no plan', gym({ consoleReadOnly: true }), false],
     ];
@@ -910,22 +912,40 @@ describe('the banner for a trial the gym has paid for', () => {
     expect(bannerFor(trialing(2, { staffRole: 'trainer', privileges: ['members.read'] }), NOW)?.text).not.toContain('choose a plan');
   });
 
-  it('a full free trial writes to us, with a button that opens an email; a paid trial and a paying gym do not', () => {
+  it('a business full at the biggest size it can buy writes to us, with a button that opens an email, on its trial or paying; one on a smaller size does not', () => {
     const fullTrial = gym({ subscription: { status: 'trialing', trialEndsAt: inDays(10), seatCap: 2000 }, seatsUsed: 2000, trialMembers: 2000 });
     const b = bannerFor(fullTrial, NOW);
     expect(b?.text).toBe('2,000 of 2,000 members — your gym is full, so nobody else can join yet. To have more than 2,000 members, write to us.');
     expect(b?.mailto).toBe('support@getkwazo.com');
     expect(b?.place).toBeUndefined();
     const paidTrial = gym({ subscription: { status: 'trialing', trialEndsAt: inDays(10), seatCap: 2000, subscribed: true, priceLabel: '$379', currentPeriodEnd: inDays(10) }, seatsUsed: 2000, trialMembers: 2000 });
-    expect(bannerFor(paidTrial, NOW)?.mailto).toBeUndefined();
-    const paying = gym({ subscription: { status: 'active', trialEndsAt: null, seatCap: 100, subscribed: true, priceLabel: '$79', currentPeriodEnd: inDays(20) }, seatsUsed: 100 });
+    expect(bannerFor(paidTrial, NOW)?.mailto).toBe('support@getkwazo.com');
+    const paying = gym({ subscription: { status: 'active', trialEndsAt: null, seatCap: 100, subscribed: true, priceLabel: '$79', currentPeriodEnd: inDays(20) }, seatsUsed: 100, trialMembers: 2000 });
     expect(bannerFor(paying, NOW)?.mailto).toBeUndefined();
+    expect(bannerFor(paying, NOW)?.text).toContain('Press Change size under Plan on the Overview.');
+    // An Indian business paying for 1,000, its list's biggest (4b-i): Change size has nothing bigger, so it writes to us.
+    const india = gym({ subscription: { status: 'active', trialEndsAt: null, seatCap: 1000, subscribed: true, priceLabel: '₹6,499', currentPeriodEnd: inDays(20) }, seatsUsed: 1000, trialMembers: 1000 });
+    const full = bannerFor(india, NOW);
+    expect(full?.text).toBe('1,000 of 1,000 members — your gym is full, so nobody else can join yet. To have more than 1,000 members, write to us.');
+    expect(full?.mailto).toBe('support@getkwazo.com');
+    expect(full?.place).toBeUndefined();
+    // Read by a trainer: neither button.
+    const trainerReads = bannerFor({ ...india, staffRole: 'trainer', privileges: ['members.read'] }, NOW);
+    expect(trainerReads?.mailto).toBeUndefined();
+    expect(trainerReads?.place).toBeUndefined();
     // A trial begun before 4a-i, full at its old 100: it can still choose a bigger size, so no Write to us (review, L1).
     const oldTrial = gym({ subscription: { status: 'trialing', trialEndsAt: inDays(5), seatCap: 100 }, seatsUsed: 100, trialMembers: 2000 });
     expect(bannerFor(oldTrial, NOW)?.text).toBe('100 of 100 members — your gym is full, so nobody else can join yet.');
     expect(bannerFor(oldTrial, NOW)?.mailto).toBeUndefined();
     // And a server before 4a-i, which does not say the trial's size: none either.
     expect(bannerFor({ ...fullTrial, trialMembers: undefined }, NOW)?.mailto).toBeUndefined();
+  });
+
+  it('names the biggest size of the list the server sent, and none where a size has no limit or the list is empty (4b-i)', () => {
+    expect(biggestListSize([{ seatCap: 50 }, { seatCap: 1000 }, { seatCap: 500 }])).toBe(1000);
+    expect(biggestListSize([{ seatCap: 200 }, { seatCap: null }])).toBeNull();
+    expect(biggestListSize([])).toBeNull();
+    expect(biggestListSize(null)).toBeNull();
   });
 
   it('offers the free trial in the server\'s number, and names none until it has one', () => {
