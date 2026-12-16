@@ -291,19 +291,21 @@ d("gym price list + trial-arm selector (real Postgres)", () => {
 
   // ── 0 · THE WORST THING THIS PRICE LIST COULD DO ────────────────────────────
 
-  /** The ruled list (RULINGS 2026-09-22 and 2026-09-23; the $39 and $59 sizes, Kd 2026-12-09), written out here
-   *  from Kd's words rather than read from the seed: dollars for every country but India, fixed rupees for India,
-   *  and a trial of 15 days on the biggest band, 2,000 members (Kd, 2026-12-16). */
-  const RULED: Record<"USD" | "INR", { codes: string[]; seatCaps: number[]; labels: string[] }> = {
+  /** The ruled list (RULINGS 2026-09-22; the $39 and $59 sizes and India's own list, Kd 2026-12-09), written out here
+   *  from Kd's words rather than read from the seed: dollars for every country but India, India's rupees for India,
+   *  and a trial of 15 days on the biggest size of the list (Kd, 2026-12-16): 2,000 members in dollars, 1,000 in rupees. */
+  const RULED: Record<"USD" | "INR", { codes: string[]; seatCaps: number[]; labels: string[]; trial: { code: string; seatCap: number } }> = {
     USD: {
       codes: ["org_s50_us_m", "org_s100_us_m", "org_b1_us_m", "org_b2_us_m", "org_b3_us_m", "org_b4_us_m", "org_b5_us_m"],
       seatCaps: [50, 100, 200, 500, 1000, 1500, 2000],
       labels: ["$39", "$59", "$79", "$129", "$199", "$279", "$379"],
+      trial: { code: "org_b5_us_m", seatCap: 2000 },
     },
     INR: {
-      codes: ["org_b1_in_m", "org_b2_in_m", "org_b3_in_m", "org_b4_in_m", "org_b5_in_m"],
-      seatCaps: [200, 500, 1000, 1500, 2000],
-      labels: ["₹7,500", "₹12,500", "₹19,000", "₹26,500", "₹36,500"],
+      codes: ["org_s50_in_m", "org_s100_in_m", "org_s200_in_m", "org_s500_in_m", "org_s1000_in_m"],
+      seatCaps: [50, 100, 200, 500, 1000],
+      labels: ["₹799", "₹1,099", "₹1,499", "₹3,499", "₹6,499"],
+      trial: { code: "org_s1000_in_m", seatCap: 1000 },
     },
   };
   const RULED_TRIAL_DAYS = 15;
@@ -324,7 +326,7 @@ d("gym price list + trial-arm selector (real Postgres)", () => {
     { country: "IN", currency: "INR" as const },
     { country: "JP", currency: "USD" as const },
   ])(
-    "a gym in $country trials for 15 days on 2,000 members and is quoted the ruled $currency list",
+    "a gym in $country trials for 15 days on its list's biggest size and is quoted the ruled $currency list",
     async ({ country, currency }) => {
       const owner = await makeUser(`worst-${country.toLowerCase()}`);
       const org = await makeOrg(owner.cookies, country);
@@ -341,7 +343,7 @@ d("gym price list + trial-arm selector (real Postgres)", () => {
       };
       expect(body.outcome).toBe("started");
       expect(body.subscription.status).toBe("trialing");
-      expect(body.subscription.seatCap).toBe(2000);
+      expect(body.subscription.seatCap).toBe(RULED[currency].trial.seatCap);
       const ends = Date.parse(body.subscription.trialEndsAt ?? "");
       // The database's clock stamps it; a minute either side of the request.
       expect(ends).toBeGreaterThanOrEqual(before + RULED_TRIAL_DAYS * DAY_MS - 60_000);
@@ -351,7 +353,7 @@ d("gym price list + trial-arm selector (real Postgres)", () => {
       const onPlan = await sql<{ code: string }[]>`
         SELECT p.code FROM subscriptions s JOIN plans p ON p.id = s.plan_id
         WHERE s.owner_type = 'gym' AND s.owner_id = ${org.org.id} AND s.status = 'trialing'`;
-      expect(onPlan.map((r) => r.code)).toEqual([currency === "INR" ? "org_b5_in_m" : "org_b5_us_m"]);
+      expect(onPlan.map((r) => r.code)).toEqual([RULED[currency].trial.code]);
 
       const book = rulingBands(await readPlans(org.org.id, owner.cookies));
       expect(book.map((p) => p.code)).toEqual(RULED[currency].codes);
@@ -441,10 +443,10 @@ d("gym price list + trial-arm selector (real Postgres)", () => {
         expect(p.currency).toBe("INR");
         expect(p.priceLabel.startsWith("₹")).toBe(true);
       }
-      // The ruled INR band 1 is ₹7,500 (RULINGS 2026-09-29, `seed.ts`). Named
-      // rather than range-checked: a formatter that dropped the thousands
-      // separator or the minor units would still be "greater than zero".
-      expect(book.find((p) => p.code === "org_b1_in_m")?.priceLabel).toBe("₹7,500");
+      // India's up to 200 is ₹1,499 (Kd, 2026-12-09, `seed.ts`). Named rather
+      // than range-checked: a formatter that dropped the thousands separator or
+      // the minor units would still be "greater than zero".
+      expect(book.find((p) => p.code === "org_s200_in_m")?.priceLabel).toBe("₹1,499");
 
       /** A RETIRED BAND IS NEVER QUOTED TO A BUYER — and this assertion exists
        *  because MUTANT O148 SURVIVED WITHOUT IT.

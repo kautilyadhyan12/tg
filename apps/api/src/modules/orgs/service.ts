@@ -1379,6 +1379,8 @@ export function toOrgSubscription(row: repo.GymSubscriptionRow, fallback: { code
     seatCap: row.seatCap,
     // A free trial's size is its own member limit, not its band's.
     planSeatCap: !subscribed && row.status === "trialing" ? row.seatCap : row.planSeatCap,
+    // Which row of the price list is the business's own, for Change size (4b-i): a size of an earlier list is on none.
+    planCode: row.planCode === "" ? null : row.planCode,
     priceLabel: paid ? formatPriceMinor(row.priceMinor, row.currency) : null,
     currentPeriodEnd: paid ? (row.currentPeriodEnd?.toISOString() ?? null) : null,
     cancelAtPeriodEnd: paid && row.cancelAtPeriodEnd,
@@ -1414,6 +1416,7 @@ export function toOrgSubscription(row: repo.GymSubscriptionRow, fallback: { code
       paying && row.pending !== null
         ? {
             seatCap: row.pending.seatCap,
+            planCode: row.pending.planCode,
             priceLabel: formatPriceMinor(row.pending.priceMinor, row.currency),
             from: row.pending.from.toISOString(),
             decideAt: new Date(row.pending.from.getTime() - SMALLER_SIZE_DECIDE_HOURS * 60 * 60 * 1000).toISOString(),

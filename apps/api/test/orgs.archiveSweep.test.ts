@@ -69,11 +69,12 @@ type App = Awaited<ReturnType<typeof buildApp>>;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The seeded INR band-1 plan — the row `startGymTrial` itself picks for a gym
- *  whose country resolves to INR. Named rather than derived so a direct INSERT
- *  lands a gym on a plan a real gym is actually on (:18652 C/H-1);
- *  `orgs.trialSweep.test.ts` uses the same one for the same reason. */
-const INR_BAND_1 = "org_b1_in_m";
+/** The seeded rupee row `startGymTrial` itself picks for a gym whose country
+ *  resolves to INR: the biggest size of India's own list (4a-i, 4b-i). Named
+ *  rather than derived so a direct INSERT lands a gym on a plan a real gym is
+ *  actually on (:18652 C/H-1); `orgs.trialSweep.test.ts` uses the same one for
+ *  the same reason. */
+const INR_BAND_1 = "org_s1000_in_m";
 
 const TEST_TIMEOUT_MS = 30_000;
 const HOOK_TIMEOUT_MS = 60_000;

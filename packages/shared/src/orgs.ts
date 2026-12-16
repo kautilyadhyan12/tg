@@ -562,6 +562,9 @@ export const orgSubscriptionSchema = z.object({
    *  `seatCap` except while a smaller limit holds (a paid trial's, or a smaller size being
    *  made at Paddle this minute). */
   planSeatCap: z.number().int().positive().nullable().default(null),
+  /** The code of the plan the gym is on (4b-i): Change size marks that row of the price list as the gym's own, and a
+   *  size of an earlier list (India's before 2026-12-16) is on no list the gym is sent, so it is shown on its own. */
+  planCode: z.string().min(1).max(64).nullable().default(null),
   /** What a PAID plan costs, formatted by the server ("$79"); null during a free trial. */
   priceLabel: z.string().min(1).nullable().default(null),
   /** When a paid plan's current month ends: it renews then, or stops if
@@ -608,6 +611,8 @@ export const orgSubscriptionSchema = z.object({
   pendingSize: z
     .object({
       seatCap: z.number().int().positive(),
+      /** The code of the size waiting (4b-i), so the row of the list it is can be marked. */
+      planCode: z.string().min(1).max(64).nullable().default(null),
       priceLabel: z.string().min(1),
       from: z.string(),
       decideAt: z.string(),

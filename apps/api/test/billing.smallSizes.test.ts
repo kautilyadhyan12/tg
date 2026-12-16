@@ -386,9 +386,10 @@ d("the two smaller dollar sizes, on the real price list (real Postgres, fake Pad
   it(
     "WORST THING (second review), through Razorpay too: a rupee payment that lands with more members than its size is set aside, each time it is told",
     async () => {
-      const biz = await startTrialWith(201, "IN");
-      const plan = (await sql<{ id: string }[]>`SELECT id FROM plans WHERE code = 'org_b1_in_m'`)[0];
-      if (plan === undefined) throw new Error("org_b1_in_m is not seeded");
+      // India's smallest size (4b-i), ₹799 for up to 50.
+      const biz = await startTrialWith(51, "IN");
+      const plan = (await sql<{ id: string }[]>`SELECT id FROM plans WHERE code = 'org_s50_in_m'`)[0];
+      if (plan === undefined) throw new Error("org_s50_in_m is not seeded");
       const ref = `sub_${randomBytes(7).toString("hex")}`;
       const checkout = (await sql<{ id: string }[]>`
         INSERT INTO billing_checkouts (gym_id, plan_id, created_by, idempotency_key, provider, state, provider_ref)
@@ -406,17 +407,17 @@ d("the two smaller dollar sizes, on the real price list (real Postgres, fake Pad
           now: new Date(),
         });
       const first = await told(new Date());
-      expect(first).toMatchObject({ decision: { kind: "duplicate" }, duplicate: true, overSize: { members: 201, seatCap: 200 }, endedFreeTrial: false });
+      expect(first).toMatchObject({ decision: { kind: "duplicate" }, duplicate: true, overSize: { members: 51, seatCap: 50 }, endedFreeTrial: false });
       const second = await told(new Date(Date.now() + 1000));
       expect(second).toMatchObject({ duplicate: true, overSize: null });
       expect(await plansOf(biz.gymId)).toEqual([
-        { code: "org_b5_in_m", status: "trialing", provider: "none", reason: null },
-        { code: "org_b1_in_m", status: "expired", provider: "razorpay", reason: "too_many_members" },
+        { code: "org_s1000_in_m", status: "trialing", provider: "none", reason: null },
+        { code: "org_s50_in_m", status: "expired", provider: "razorpay", reason: "too_many_members" },
       ]);
       // A second plan set aside before is never opened again either, once the members would fit it.
       await sql`UPDATE subscriptions SET cancel_reason = 'duplicate' WHERE provider = 'razorpay' AND provider_ref = ${ref}`;
-      await sql`UPDATE gym_members SET removed_at = now() WHERE gym_id = ${biz.gymId} AND removed_at IS NULL AND id IN (SELECT id FROM gym_members WHERE gym_id = ${biz.gymId} LIMIT 101)`;
-      expect(await membersOf(biz.gymId)).toBe(100);
+      await sql`UPDATE gym_members SET removed_at = now() WHERE gym_id = ${biz.gymId} AND removed_at IS NULL AND id IN (SELECT id FROM gym_members WHERE gym_id = ${biz.gymId} LIMIT 1)`;
+      expect(await membersOf(biz.gymId)).toBe(50);
       const third = await told(new Date(Date.now() + 2000));
       expect(third).toMatchObject({ decision: { kind: "ignore" }, duplicate: true });
       expect((await plansOf(biz.gymId)).map((p) => p.status)).toEqual(["trialing", "expired"]);

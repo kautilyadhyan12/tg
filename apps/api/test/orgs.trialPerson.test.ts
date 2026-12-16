@@ -196,7 +196,7 @@ d("one free trial per person (real Postgres)", () => {
     // A trial an unconfirmed account already holds (from before this rule) is its own only.
     await sql`
       INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, trial_ends_at, provider)
-      VALUES ('gym', ${squatterGym}, (SELECT id FROM plans WHERE code = 'org_b1_in_m'), 'expired', now() - interval '1 day', 'none')`;
+      VALUES ('gym', ${squatterGym}, (SELECT id FROM plans WHERE code = 'org_s200_in_m'), 'expired', now() - interval '1 day', 'none')`;
 
     const owner = await makeUser(real);
     const gymId = await makeGym(owner);

@@ -230,22 +230,23 @@ d("0001_init on a real database", () => {
     expect(row("pro_in_m").active, "the seed must retire the rupee individual plan").toBe(false);
 
     // ---- gym bands, both books -------------------------------------------
-    const bands: [string, number, string, number][] = [
-      // code, price_minor, currency, seat_cap
-      ["org_s50_us_m", 3900, "USD", 50],
-      ["org_s100_us_m", 5900, "USD", 100],
-      ["org_b1_us_m", 7900, "USD", 200],
-      ["org_b2_us_m", 12900, "USD", 500],
-      ["org_b3_us_m", 19900, "USD", 1000],
-      ["org_b4_us_m", 27900, "USD", 1500],
-      ["org_b5_us_m", 37900, "USD", 2000],
-      ["org_b1_in_m", 750000, "INR", 200],
-      ["org_b2_in_m", 1250000, "INR", 500],
-      ["org_b3_in_m", 1900000, "INR", 1000],
-      ["org_b4_in_m", 2650000, "INR", 1500],
-      ["org_b5_in_m", 3650000, "INR", 2000],
+    // The dollar list's members get 7 photo scans a day; India's own list's 3 (Kd, 2026-12-09; 4b-i).
+    const bands: [string, number, string, number, number][] = [
+      // code, price_minor, currency, seat_cap, member scans a day
+      ["org_s50_us_m", 3900, "USD", 50, 7],
+      ["org_s100_us_m", 5900, "USD", 100, 7],
+      ["org_b1_us_m", 7900, "USD", 200, 7],
+      ["org_b2_us_m", 12900, "USD", 500, 7],
+      ["org_b3_us_m", 19900, "USD", 1000, 7],
+      ["org_b4_us_m", 27900, "USD", 1500, 7],
+      ["org_b5_us_m", 37900, "USD", 2000, 7],
+      ["org_s50_in_m", 79900, "INR", 50, 3],
+      ["org_s100_in_m", 109900, "INR", 100, 3],
+      ["org_s200_in_m", 149900, "INR", 200, 3],
+      ["org_s500_in_m", 349900, "INR", 500, 3],
+      ["org_s1000_in_m", 649900, "INR", 1000, 3],
     ];
-    for (const [code, minor, currency, seatCap] of bands) {
+    for (const [code, minor, currency, seatCap, scans] of bands) {
       const r = row(code);
       expect(r.price_minor, `${code} price`).toBe(minor);
       expect(r.currency, `${code} currency`).toBe(currency);
@@ -254,7 +255,7 @@ d("0001_init on a real database", () => {
       expect(r.trial_days, `${code} trial days`).toBe(15);
       expect(r.rank, `${code} rank`).toBe(10);
       expect(r.active, `${code} active`).toBe(true);
-      expect(r.member_entitlements?.["meal_scan"], `${code} member scans`).toEqual(day(7));
+      expect(r.member_entitlements?.["meal_scan"], `${code} member scans`).toEqual(day(scans));
     }
 
     // WHAT A GYM CAN BE SOLD IS EXACTLY THESE TWELVE, AND THIS IS THE ASSERTION
@@ -292,10 +293,15 @@ d("0001_init on a real database", () => {
       WHERE audience = 'org' AND active AND code LIKE 'org\_%'
       ORDER BY code`;
     expect(activeOrgCodes.map((r) => r.code)).toEqual([
-      "org_b1_in_m", "org_b1_us_m", "org_b2_in_m", "org_b2_us_m", "org_b3_in_m",
-      "org_b3_us_m", "org_b4_in_m", "org_b4_us_m", "org_b5_in_m", "org_b5_us_m",
-      "org_s100_us_m", "org_s50_us_m",
+      "org_b1_us_m", "org_b2_us_m", "org_b3_us_m", "org_b4_us_m", "org_b5_us_m",
+      "org_s1000_in_m", "org_s100_in_m", "org_s100_us_m", "org_s200_in_m", "org_s500_in_m",
+      "org_s50_in_m", "org_s50_us_m",
     ]);
+    // The 2026-09-23 rupee list is switched off, never deleted (4b-i): a database that held it still holds every row,
+    // none of them on sale. On a database that never had it (GitHub's) there is nothing to switch off.
+    const oldRupees = await sql<{ code: string; active: boolean }[]>`
+      SELECT code, active FROM plans WHERE code IN ('org_b1_in_m','org_b2_in_m','org_b3_in_m','org_b4_in_m','org_b5_in_m')`;
+    expect(oldRupees.filter((r) => r.active).map((r) => r.code), "an old rupee size on sale").toEqual([]);
     // The legacy row this test switched ON above must have been switched back
     // OFF by the seed — the retirement's own subject, named directly so the
     // failure says "the retirement did not fire" rather than "expected 11 codes".

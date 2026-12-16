@@ -189,7 +189,7 @@ d("entitlements + quotas + history gate (real Postgres)", () => {
     if (gymId === undefined) throw new Error("gym fixture failed");
     await sql`
       INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider)
-      VALUES ('gym', ${gymId}, ${await planId("org_b1_in_m")}, 'trialing', 'pilot')`;
+      VALUES ('gym', ${gymId}, ${await planId("org_b1_us_m")}, 'trialing', 'pilot')`;
     await sql`INSERT INTO gym_members (gym_id, user_id) VALUES (${gymId}, ${userB})`;
     await bustEntitlements(redis, userB);
     const res = await inject({ url: "/v1/entitlements/me", access: cookieB });
