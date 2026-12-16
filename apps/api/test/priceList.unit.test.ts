@@ -8,7 +8,7 @@
 // An estimate held to a rule, not money handled: nothing here is charged or stored, so the sums are plain numbers.
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { orgRows } from "../src/db/seed.js";
+import { RETIRED_PLAN_CODES, orgRows } from "../src/db/seed.js";
 
 /** One photo scan, measured 2026-10-28 on OpenAI's GPT-6 Luna at high detail (`rulings/2026-10-28-33a.md`). */
 const SCAN_COST_USD = 0.000176;
@@ -138,6 +138,16 @@ describe("the business price list leaves money in the worst month (Kd, 2026-12-0
       expect(next.price, `${next.code} after ${size.code}`).toBeGreaterThan(size.price);
     }
     expect(list.at(-1)?.trialDays).toBeGreaterThan(0);
+  });
+
+  it("switches off every size of the 2026-09-23 rupee list, and none it sells (4b-i)", () => {
+    // Written from the old list's own codes, never read from the seed: GitHub's fresh database never held those rows, so
+    // a test that reads the database cannot see their retirement; the live one holds them switched on until the seed runs.
+    const retired = new Set<string>(RETIRED_PLAN_CODES);
+    for (const code of ["org_b1_in_m", "org_b2_in_m", "org_b3_in_m", "org_b4_in_m", "org_b5_in_m"]) {
+      expect(retired.has(code), `${code} switched off`).toBe(true);
+    }
+    expect(orgRows.filter((row) => retired.has(row.code)).map((row) => row.code)).toEqual([]);
   });
 
   it("refuses a size it cannot price, rather than passing it", () => {

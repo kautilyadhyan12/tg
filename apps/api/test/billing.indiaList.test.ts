@@ -294,6 +294,41 @@ d("India's own price list (real Postgres, real seeded rows, fake Razorpay)", () 
   );
 
   it(
+    "Change size on the old ₹7,500 for 200 (review, T2): the console is told its own plan's code and price, India's 200 is no change of size, and 500 is a bigger one with nothing to pay now",
+    async () => {
+      // Paid through Razorpay half way through a month, then put on the old row, as a business that paid before 4b-i is.
+      razorpay.clock = Math.floor(Date.now() / 1000) - 15 * 24 * 60 * 60;
+      const biz = await business("IN");
+      const win = await checkout(biz.gymId, biz.owner.cookies, "org_s200_in_m");
+      expect(win.statusCode, win.body).toBe(200);
+      const opened = win.json<{ checkoutId: string; subscriptionId: string }>();
+      razorpay.authenticate(opened.subscriptionId);
+      const synced = await send("POST", `/v1/orgs/${biz.gymId}/billing/checkouts/${opened.checkoutId}/sync`, biz.owner.cookies, {});
+      expect(synced.json<{ state: string }>().state, synced.body).toBe("paid");
+      const old = (await sql<{ id: string; plan: string }[]>`SELECT id, razorpay_plan_id AS plan FROM plans WHERE code = 'org_b1_in_m'`)[0];
+      if (old === undefined) throw new Error("no old row");
+      await sql`UPDATE subscriptions SET plan_id = ${old.id} WHERE owner_type = 'gym' AND owner_id = ${biz.gymId} AND status = 'active'`;
+      const held = razorpay.subs.get(opened.subscriptionId);
+      if (held === undefined) throw new Error("no subscription at the fake");
+      razorpay.subs.set(opened.subscriptionId, { ...held, plan_id: old.plan });
+
+      const mine = await send("GET", "/v1/orgs/mine", biz.owner.cookies);
+      const org = mine.json<{ orgs: { id: string; subscription: { planCode: string | null; priceLabel: string | null; seatCap: number | null } | null }[] }>().orgs.find((o) => o.id === biz.gymId);
+      expect(org?.subscription).toMatchObject({ planCode: "org_b1_in_m", priceLabel: "₹7,500", seatCap: 200 });
+
+      const preview = (planCode: string) => send("POST", `/v1/orgs/${biz.gymId}/billing/size/preview`, biz.owner.cookies, { planCode });
+      const same = await preview("org_s200_in_m");
+      expect(same.statusCode, same.body).toBe(409);
+      expect(same.json<{ error: string }>().error).toBe("same_size");
+      const up = await preview("org_s500_in_m");
+      expect(up.statusCode, up.body).toBe(200);
+      // ₹3,499 for 500 costs less than the ₹7,500 it pays: nothing now, ₹3,499 from the next payment.
+      expect(up.json<{ planCode: string; seatCap: number; priceLabel: string; dueNow: unknown }>()).toMatchObject({ planCode: "org_s500_in_m", seatCap: 500, priceLabel: "₹3,499", dueNow: null });
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
     "a business outside India is never offered a rupee size, and cannot choose one",
     async () => {
       const biz = await business("US");

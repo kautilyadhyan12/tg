@@ -1050,6 +1050,34 @@ describe('a smaller size and the Plan card (1c-iii)', () => {
     expect(pendingFit(gym(fallback, 300))?.text).toMatch(/^You have 300 members\. Remove 100 by .* to move to 200\. If not, you stay on 1,000 members \(\$199 a month\)\.$/);
   });
 
+  it('marks the gym’s own plan by its code, and a plan of an earlier price list at its own price (4b-i review, H1)', () => {
+    const INDIA = [
+      { code: 'org_s50_in_m', seatCap: 50, priceLabel: '₹799', currency: 'INR', interval: 'month' },
+      { code: 'org_s200_in_m', seatCap: 200, priceLabel: '₹1,499', currency: 'INR', interval: 'month' },
+      { code: 'org_s500_in_m', seatCap: 500, priceLabel: '₹3,499', currency: 'INR', interval: 'month' },
+    ];
+    // On India's own 200: that row is Current, and no other.
+    const onNew = { ...paying, seatCap: 200, planSeatCap: 200, priceLabel: '₹1,499', planCode: 'org_s200_in_m', paidThrough: 'razorpay' };
+    expect(sizeRows(INDIA, gym(onNew, 120)).map((r) => [r.plan.code, r.kind])).toEqual([
+      ['org_s50_in_m', 'smaller'],
+      ['org_s200_in_m', 'current'],
+      ['org_s500_in_m', 'bigger'],
+    ]);
+    // Still on the old ₹7,500 for 200, a size of no list the gym is sent: its own row at its own price is Current, and
+    // India's 200 is never taken for it, nor offered as a change.
+    const onOld = { ...onNew, priceLabel: '₹7,500', planCode: 'org_b1_in_m' };
+    const rows = sizeRows(INDIA, gym(onOld, 120));
+    expect(rows.map((r) => [r.plan.code, r.plan.priceLabel, r.kind, r.note, r.disabled])).toEqual([
+      ['org_s50_in_m', '₹799', 'smaller', `From ${trialEndDateLabel(END)}`, false],
+      ['org_b1_in_m', '₹7,500', 'current', 'Your size', true],
+      ['org_s200_in_m', '₹1,499', 'same', 'Same size as yours', true],
+      ['org_s500_in_m', '₹3,499', 'bigger', 'Pay the difference now', false],
+    ]);
+    // A size waiting is marked by its code, never by its limit alone.
+    const waitingOn = { ...onNew, pendingSize: { seatCap: 50, planCode: 'org_s50_in_m', priceLabel: '₹799', from: END, decideAt: END, ifTooMany: null } };
+    expect(sizeRows(INDIA, gym(waitingOn, 20)).map((r) => r.kind)).toEqual(['waiting', 'current', 'bigger']);
+  });
+
   it('in a paid trial a smaller size is made at once, so one the members do not fit cannot be chosen', () => {
     const trial = { status: 'trialing', subscribed: true, seatCap: 200, nextSeatCap: 1000, priceLabel: '$199', currentPeriodEnd: END };
     const rows = sizeRows(PLANS, gym(trial, 300));

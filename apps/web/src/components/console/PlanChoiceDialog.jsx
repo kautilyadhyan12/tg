@@ -175,8 +175,9 @@ export default function PlanChoiceDialog({ org, mode, onClose }) {
   const inTrial = sub?.status === 'trialing';
   const firstPaymentOn = trialEndDateLabel(sub?.currentPeriodEnd);
   const rows = mode === 'size' ? sizeRows(plans.list, org) : [];
-  // The list's biggest size, and past it, writing to us (4b-i): India's list stops at 1,000, the dollar one at 2,000.
-  const biggest = biggestListSize(plans.list);
+  // The list's biggest size, and past it, writing to us (4b-i): India's list stops at 1,000, the dollar one at 2,000. In
+  // Change size the gym's own plan counts too: one on an earlier list's 2,000 keeps it, and writes to us past that.
+  const biggest = biggestListSize(mode === 'size' ? rows.map((r) => r.plan) : plans.list);
   const contact = fullTrialContact();
   // A smaller size chosen with too many members: the warning stays on the last screen too.
   const doneWarning = (changed ?? paid)?.pendingSize != null ? (picked?.row.warning ?? null) : null;
@@ -314,7 +315,7 @@ export default function PlanChoiceDialog({ org, mode, onClose }) {
                     </div>
                     {row.kind === 'current' ? (
                       <span className="c-tag c-tag-plain">Current</span>
-                    ) : row.kind === 'waiting' ? null : chosen ? (
+                    ) : row.kind === 'waiting' || row.kind === 'same' ? null : chosen ? (
                       <span className="c-tag c-tag-soft">Chosen</span>
                     ) : (
                       <button

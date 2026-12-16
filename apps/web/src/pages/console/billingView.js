@@ -707,10 +707,19 @@ export function sizeRows(plans, org) {
   const used = org?.seatsUsed;
   const nextOn = trialEndDateLabel(sub.currentPeriodEnd);
   const razorpay = isPaidThroughRazorpay(org);
-  return plans.map((plan) => {
+  // The gym's own row is its plan's, by code (4b-i): a size of the list at the same limit and another price is not its
+  // plan. A server before 4b-i sends no code, and the limit decides, as it did.
+  const ownCode = typeof sub.planCode === 'string' && sub.planCode !== '' ? sub.planCode : null;
+  const waitingCode = typeof sub.pendingSize?.planCode === 'string' ? sub.pendingSize.planCode : null;
+  const isOwn = (plan, cap) => (ownCode !== null ? plan?.code === ownCode : cap === onSize);
+  const isWaiting = (plan, cap) => (waitingCode !== null ? plan?.code === waitingCode : cap !== null && cap === waiting);
+  const rows = plans.map((plan) => {
     const cap = Number.isFinite(plan?.seatCap) ? plan.seatCap : null;
-    if (cap === onSize) return { plan, kind: 'current', note: 'Your size', warning: null, disabled: true };
-    if (cap !== null && cap === waiting) {
+    if (isOwn(plan, cap)) return { plan, kind: 'current', note: 'Your size', warning: null, disabled: true };
+    // A row at the gym's own limit that is not its plan: it is on a size of an earlier price list (India's before 4b-i,
+    // which no real business ever paid), and a change to the same limit is no change of size. Shown, never pressable.
+    if (cap !== null && cap === onSize) return { plan, kind: 'same', note: 'Same size as yours', warning: null, disabled: true };
+    if (isWaiting(plan, cap)) {
       const on = trialEndDateLabel(sub.pendingSize.from);
       return { plan, kind: 'waiting', note: on === null ? 'Changing to this' : `Changing to this on ${on}`, warning: null, disabled: true };
     }
@@ -737,6 +746,19 @@ export function sizeRows(plans, org) {
       disabled: false,
     };
   });
+  // A plan of an earlier price list (India's before 4b-i) is on no list the gym is sent: it is shown at its own limit,
+  // with its own price, as the gym's own, so no row of today's list is taken for it.
+  if (ownCode === null || plans.some((p) => p?.code === ownCode)) return rows;
+  const ownCap = Number.isFinite(sub.planSeatCap) ? sub.planSeatCap : onSize;
+  const own = {
+    plan: { code: ownCode, seatCap: ownCap, priceLabel: sub.priceLabel, currency: plans[0]?.currency, interval: 'month' },
+    kind: 'current',
+    note: 'Your size',
+    warning: null,
+    disabled: true,
+  };
+  const at = rows.findIndex((r) => Number.isFinite(r.plan?.seatCap) && Number.isFinite(ownCap) && r.plan.seatCap >= ownCap);
+  return at === -1 ? [...rows, own] : [...rows.slice(0, at), own, ...rows.slice(at)];
 }
 
 /** When a smaller size chosen now would be decided: its members counted, before the next payment. */

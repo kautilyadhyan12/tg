@@ -235,7 +235,7 @@ const planRows: PlanSeed[] = [...consumerRows, ...orgRows];
  *  and history is soft-state here (R4.3): a deleted plan row makes a past
  *  subscription unreadable. The gym trial and the gym price list read only
  *  `active = true` rows. */
-const RETIRED_PLAN_CODES = [
+export const RETIRED_PLAN_CODES = [
   "org_micro",
   "org_micro_clinic",
   "org_starter",
