@@ -48,6 +48,8 @@ function fakeStore(answers: { prices?: PricesAnswer; buy?: BuyAnswer; restore?: 
       calls.push(`restore ${userId}`);
       return Promise.resolve(answers.restore ?? { kind: "restored" });
     },
+    packPrice: () => Promise.resolve({ kind: "none" }),
+    buyPack: () => Promise.resolve({ kind: "failed" }),
   };
 }
 

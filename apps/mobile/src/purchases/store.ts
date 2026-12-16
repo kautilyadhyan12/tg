@@ -1,4 +1,4 @@
-// The one file that talks to RevenueCat's package (ROADMAP Stage 5 21e-ii; react-native-purchases 11.1.0, its own
+// The one file that talks to RevenueCat's package (ROADMAP Stage 5 21e-ii, and 21i-ii's extra photo scans; react-native-purchases 11.1.0, its own
 // types read in the installed package, 2026-12-13). An adapter: the package's shapes stop here.
 //
 // The rules it keeps (rulings/2026-12-13-21e-ii.md):
@@ -9,8 +9,9 @@
 //   by their own id (`logIn`) before anything of theirs is read or bought.
 // - Right before Google's box opens, RevenueCat must hold this person's id; otherwise nothing is bought.
 // - Nothing is sent to RevenueCat that it does not need: no diagnostics, no device ids for advertising partners.
-import Purchases, { PURCHASES_ERROR_CODE, type PurchasesPackage } from "react-native-purchases";
-import type { BuyAnswer, Interval, PricesAnswer, PurchaseStore, RestoreAnswer, StorePrice } from "./port";
+import { SCAN_PACK } from "@app/shared";
+import Purchases, { PRODUCT_CATEGORY, PURCHASES_ERROR_CODE, type PurchasesPackage, type PurchasesStoreProduct } from "react-native-purchases";
+import type { BuyAnswer, Interval, PackPriceAnswer, PricesAnswer, PurchaseStore, RestoreAnswer, StorePrice } from "./port";
 import { noteUsedHere } from "./usedHere";
 
 /** The error's code, as RevenueCat's package rejects with it; null for anything else. */
@@ -32,6 +33,13 @@ function buyAnswerOf(err: unknown): BuyAnswer {
   return { kind: "failed" };
 }
 
+/** The extra scans among what the store answered: our product, by its id, or the id with a purchase option after it
+ *  (Google Play's one-time products may carry one). */
+function packAmong(products: readonly PurchasesStoreProduct[]): PurchasesStoreProduct | null {
+  const id = SCAN_PACK.productId;
+  return products.find((p) => p.identifier === id || p.identifier.startsWith(`${id}:`)) ?? null;
+}
+
 function priceOf(pkg: PurchasesPackage, interval: Interval): StorePrice {
   return { interval, price: pkg.product.price, priceText: pkg.product.priceString, perMonthText: interval === "year" ? pkg.product.pricePerMonthString : null };
 }
@@ -40,6 +48,8 @@ export function createPurchaseStore(apiKey: string): PurchaseStore {
   /** Who RevenueCat holds now, in this run of the app: one package a run, started once. */
   let holding: string | null = null;
   const packages = new Map<Interval, PurchasesPackage>();
+  /** The extra scans as read for the person RevenueCat holds; forgotten at a switch, as the plans are. */
+  let pack: PurchasesStoreProduct | null = null;
 
   /** One switch at a time: the page and the app's start asking at once never start RevenueCat twice. */
   let turn: Promise<unknown> = Promise.resolve();
@@ -56,6 +66,7 @@ export function createPurchaseStore(apiKey: string): PurchaseStore {
         holding = userId;
       } else if (holding !== userId) {
         packages.clear();
+        pack = null;
         await Purchases.logIn(userId);
         holding = userId;
       }
@@ -98,6 +109,30 @@ export function createPurchaseStore(apiKey: string): PurchaseStore {
       if (pkg === undefined) return { kind: "failed" };
       try {
         await Purchases.purchasePackage(pkg);
+        return { kind: "bought" };
+      } catch (err) {
+        return buyAnswerOf(err);
+      }
+    },
+    async packPrice(userId): Promise<PackPriceAnswer> {
+      if (!(await hold(userId))) return { kind: "offline" };
+      try {
+        const found = packAmong(await Purchases.getProducts([SCAN_PACK.productId], PRODUCT_CATEGORY.NON_SUBSCRIPTION));
+        pack = found;
+        return found === null ? { kind: "none" } : { kind: "ok", priceText: found.priceString };
+      } catch (err) {
+        const code = codeOf(err);
+        return code !== null && OFFLINE.has(code) ? { kind: "offline" } : { kind: "failed" };
+      }
+    },
+    async buyPack(userId): Promise<BuyAnswer> {
+      // As for a plan: the person RevenueCat holds is checked again just before Google's box, and only a price read for
+      // this person is bought.
+      if (!(await hold(userId))) return { kind: "offline" };
+      const product = pack;
+      if (product === null) return { kind: "failed" };
+      try {
+        await Purchases.purchaseStoreProduct(product);
         return { kind: "bought" };
       } catch (err) {
         return buyAnswerOf(err);

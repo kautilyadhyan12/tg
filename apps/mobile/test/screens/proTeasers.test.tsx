@@ -76,6 +76,8 @@ function fakeStore(buy: BuyAnswer = { kind: "bought" }): PurchaseStore & { calls
       return Promise.resolve(buy);
     },
     restore: () => Promise.resolve({ kind: "restored" }),
+    packPrice: () => Promise.resolve({ kind: "none" }),
+    buyPack: () => Promise.resolve({ kind: "failed" }),
   };
 }
 
