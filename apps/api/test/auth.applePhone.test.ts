@@ -5,7 +5,7 @@
 // yes and no as true and false, or as the words "true" and "false"), with the claims Apple adds that KWAZO never reads.
 // Apple's token service is a stand-in that holds what it was asked. Where TEST_REDIS_URL is set (`test:local` and CI's
 // database job) the one-time words live in the real Redis.
-import { createHmac, createSign, generateKeyPairSync, type KeyObject } from "node:crypto";
+import { createHmac, createSign, generateKeyPairSync, randomBytes, randomUUID, type KeyObject } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import postgres from "postgres";
 import { applePhoneStartResponseSchema, verifyCodePhoneResponseSchema } from "@app/shared";
@@ -76,9 +76,11 @@ const claimsFor = (sub: string, email: string | undefined, nonce: string, extra:
 function fakeAppleTokens() {
   const codes = new Map<string, { subject: string; refreshToken: string }>();
   const revoked: string[] = [];
+  const exchanged: string[] = [];
   let answer: AppleRevoke = "done";
   const tokens: AppleTokenService = {
     exchange: (code, subject): Promise<AppleExchange> => {
+      exchanged.push(code);
       const made = codes.get(code);
       codes.delete(code);
       if (made === undefined) return Promise.resolve({ kind: "refused", reason: "code_refused" });
@@ -93,6 +95,7 @@ function fakeAppleTokens() {
   return {
     tokens,
     revoked,
+    exchanged,
     codeFor: (subject: string, refreshToken: string) => {
       const code = `c${Math.random().toString(16).slice(2)}.0.${subject.slice(0, 6)}`;
       codes.set(code, { subject, refreshToken });
@@ -442,6 +445,134 @@ d("Sign in with Apple on the iPhone (real Postgres)", () => {
     expect(await linksOf(userId)).toEqual([`apple:${appleSub(40)}`]);
     const owed = await sql<{ sealed_token: string }[]>`SELECT sealed_token FROM sign_in_revokes`;
     expect(owed.map((o) => box.open(o.sealed_token))).toEqual(["thiefs-refresh"]);
+  });
+
+  // Round one's H1: Change email is the other way a person takes their address back. An Apple link made while an earlier
+  // change could still be undone may be whoever moved the address, and goes with the move, Apple told; the person's
+  // own link, made before, stays.
+  describe("Change email and the Apple links (round one, H1)", () => {
+    const move = async (userId: string, from: string, to: string) => {
+      const { moveEmail } = await import("../src/modules/auth/repo.js");
+      return await moveEmail(sql, { userId, from, to, nameFrom: null, nameTo: "", change: { id: randomUUID(), tokenHash: randomBytes(32).toString("hex") } });
+    };
+
+    it("a stranger who moved the address and linked their own Apple account loses it when the owner moves it back", async () => {
+      const maya = "aphone41k-h1-maya@example.com";
+      const thief = "aphone41k-h1-thief@example.com";
+      const own = verifyCodePhoneResponseSchema.parse(JSON.parse((await signIn(identityToken(claimsFor(appleSub(50), maya, await nonce())))).body));
+      await sql`DELETE FROM sign_in_revokes`;
+      expect(await move(own.user.id, maya, thief)).toMatchObject({ kind: "moved" });
+      // The stranger, on her phone, with their Apple account at their address: it links to her account by the address.
+      const theirs = await signIn(identityToken(claimsFor(appleSub(51), thief, await nonce())), { authorizationCode: apple.codeFor(appleSub(51), "thiefs-refresh-h1") });
+      expect(verifyCodePhoneResponseSchema.parse(JSON.parse(theirs.body)).user.id).toBe(own.user.id);
+      // She moves her address back with Change email, not Undo.
+      expect(await move(own.user.id, thief, maya)).toMatchObject({ kind: "moved" });
+      expect(await linksOf(own.user.id)).toEqual([`apple:${appleSub(50)}`]);
+      const owed = await sql<{ sealed_token: string }[]>`SELECT sealed_token FROM sign_in_revokes`;
+      expect(owed.map((o) => box.open(o.sealed_token))).toEqual(["thiefs-refresh-h1"]);
+      // The stranger's Apple account no longer opens her account: their address has just left it, so it starts nothing
+      // for 14 days (item 19's rule), and links to nothing.
+      const later = await signIn(identityToken(claimsFor(appleSub(51), thief, await nonce())));
+      expect([later.statusCode, errorOf(later).error]).toEqual([409, "email_moved"]);
+      expect(later.body).not.toContain("refreshToken");
+      expect(await linksOf(own.user.id)).toEqual([`apple:${appleSub(50)}`]);
+      // Hers still does.
+      const hers = await signIn(identityToken(claimsFor(appleSub(50), undefined, await nonce())));
+      expect(verifyCodePhoneResponseSchema.parse(JSON.parse(hers.body)).user.id).toBe(own.user.id);
+    });
+
+    it("a person who hid their email and moves to their own keeps signing in with Apple", async () => {
+      const hidden = "h1keep9qz2.aphone41k@privaterelay.appleid.com";
+      const own = "aphone41k-h1-own@example.com";
+      const first = verifyCodePhoneResponseSchema.parse(JSON.parse((await signIn(identityToken(claimsFor(appleSub(52), hidden, await nonce())))).body));
+      expect(await move(first.user.id, hidden, own)).toMatchObject({ kind: "moved" });
+      expect(await move(first.user.id, own, "aphone41k-h1-own2@example.com")).toMatchObject({ kind: "moved" });
+      expect(await linksOf(first.user.id)).toEqual([`apple:${appleSub(52)}`]);
+      const again = await signIn(identityToken(claimsFor(appleSub(52), hidden, await nonce())));
+      expect(verifyCodePhoneResponseSchema.parse(JSON.parse(again.body)).user.id).toBe(first.user.id);
+    });
+  });
+
+  // Round one's L1: Apple's box has already said yes to KWAZO when the server refuses the sign-in; the code it handed is
+  // given back to Apple at once, so a deleted account is not let into Apple's list of apps again with nothing owed.
+  describe("a refused Apple sign-in that carries a code (round one, L1)", () => {
+    it("a deleted account's sign-in is refused, and Apple is told to forget the yes its box just gave", async () => {
+      const email = "aphone41k-l1-deleted@example.com";
+      const sub = appleSub(60);
+      const made = verifyCodePhoneResponseSchema.parse(JSON.parse((await signIn(identityToken(claimsFor(sub, email, await nonce())))).body));
+      await softDeleteUser(sql, made.user.id);
+      await sql`DELETE FROM sign_in_revokes`;
+      const res = await signIn(identityToken(claimsFor(sub, email, await nonce())), { authorizationCode: apple.codeFor(sub, "refused-refresh-60") });
+      expect([res.statusCode, errorOf(res).error]).toEqual([403, "apple_unavailable"]);
+      const owed = await sql<{ sealed_token: string }[]>`SELECT sealed_token FROM sign_in_revokes`;
+      expect(owed.map((o) => box.open(o.sealed_token))).toEqual(["refused-refresh-60"]);
+    });
+
+    it("an answer with no address for nobody linked: nothing made, and the code given back", async () => {
+      const sub = appleSub(61);
+      await sql`DELETE FROM sign_in_revokes`;
+      const res = await signIn(identityToken(claimsFor(sub, undefined, await nonce())), { authorizationCode: apple.codeFor(sub, "refused-refresh-61") });
+      expect([res.statusCode, errorOf(res).error]).toEqual([403, "apple_no_email"]);
+      const owed = await sql<{ sealed_token: string }[]>`SELECT sealed_token FROM sign_in_revokes`;
+      expect(owed.map((o) => box.open(o.sealed_token))).toEqual(["refused-refresh-61"]);
+    });
+  });
+
+  // Round one's L3: the token kept is the one given back; a later sign-in waits on Apple for nothing, unless Apple's box
+  // asked the person afresh (it hands the name only then), whose new token replaces the old, the old owed to Apple.
+  describe("a later Apple sign-in and the kept token (round one, L3)", () => {
+    it("is not exchanged again while a token is kept", async () => {
+      const email = "aphone41k-l3-kept@example.com";
+      const sub = appleSub(70);
+      await signIn(identityToken(claimsFor(sub, email, await nonce())), { authorizationCode: apple.codeFor(sub, "first-refresh-70"), givenName: "Lena" });
+      const code = apple.codeFor(sub, "second-refresh-70");
+      expect((await signIn(identityToken(claimsFor(sub, email, await nonce())), { authorizationCode: code })).statusCode).toBe(200);
+      expect(apple.exchanged).not.toContain(code);
+      const [row] = await sql<{ sealed: string | null }[]>`SELECT sealed_refresh_token AS sealed FROM auth_identities WHERE subject = ${sub}`;
+      expect(box.open(row?.sealed ?? "")).toBe("first-refresh-70");
+    });
+
+    it("Apple's box asking afresh replaces the kept token, and the old one is owed to Apple", async () => {
+      const email = "aphone41k-l3-again@example.com";
+      const sub = appleSub(71);
+      await signIn(identityToken(claimsFor(sub, email, await nonce())), { authorizationCode: apple.codeFor(sub, "first-refresh-71"), givenName: "Omar" });
+      await sql`DELETE FROM sign_in_revokes`;
+      await signIn(identityToken(claimsFor(sub, email, await nonce())), { authorizationCode: apple.codeFor(sub, "second-refresh-71"), givenName: "Omar" });
+      const [row] = await sql<{ sealed: string | null }[]>`SELECT sealed_refresh_token AS sealed FROM auth_identities WHERE subject = ${sub}`;
+      expect(box.open(row?.sealed ?? "")).toBe("second-refresh-71");
+      const owed = await sql<{ sealed_token: string }[]>`SELECT sealed_token FROM sign_in_revokes`;
+      expect(owed.map((o) => box.open(o.sealed_token))).toEqual(["first-refresh-71"]);
+    });
+  });
+
+  // Round one's test note: the token's keeping waits on the account's own row, so a deletion at the same instant either
+  // finds it or is seen by it. Here the deletion holds the row when the token arrives.
+  it("a token kept while the account is being deleted waits for the deletion, then is owed to Apple", { timeout: 30_000 }, async () => {
+    const email = "aphone41k-race@example.com";
+    const sub = appleSub(80);
+    const made = verifyCodePhoneResponseSchema.parse(JSON.parse((await signIn(identityToken(claimsFor(sub, email, await nonce())))).body));
+    await sql`DELETE FROM sign_in_revokes`;
+    const { keepAppleToken } = await import("../src/modules/auth/repo.js");
+    const keeping: { run: Promise<"kept" | "owed"> | null } = { run: null };
+    await sql.begin(async (tx) => {
+      await tx`SELECT 1 FROM users WHERE id = ${made.user.id} FOR UPDATE`;
+      keeping.run = keepAppleToken(sql, { userId: made.user.id, subject: sub, sealed: box.lock("raced-refresh-80") });
+      await expect
+        .poll(
+          async () =>
+            (await sql<{ n: number }[]>`
+              SELECT count(*)::int AS n FROM pg_stat_activity
+              WHERE datname = current_database() AND wait_event_type = 'Lock' AND query ILIKE '%FROM users%FOR SHARE%'`)[0]?.n ?? 0,
+          { timeout: 10_000, interval: 25 },
+        )
+        .toBeGreaterThanOrEqual(1);
+      await tx`UPDATE users SET status = 'deleted', deleted_at = now() WHERE id = ${made.user.id}`;
+    });
+    expect(await keeping.run).toBe("owed");
+    const owed = await sql<{ sealed_token: string }[]>`SELECT sealed_token FROM sign_in_revokes`;
+    expect(owed.map((o) => box.open(o.sealed_token))).toEqual(["raced-refresh-80"]);
+    const [link] = await sql<{ sealed: string | null }[]>`SELECT sealed_refresh_token AS sealed FROM auth_identities WHERE subject = ${sub}`;
+    expect(link?.sealed).toBeNull();
   });
 
   // THE LOG NEVER HOLDS THE PERSON: a refusal is one fixed word.

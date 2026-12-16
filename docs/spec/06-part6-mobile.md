@@ -759,7 +759,9 @@ The terminal's own choices, each a job's to better with a reason.
   "Hide My Email" gives the account Apple's forwarding address, which the Gym tab shows and Change email swaps; KWAZO's
   sending addresses are registered with Apple so its emails reach it. Apple's token for the sign-in is kept locked
   (AES-256-GCM, `APPLE_SIGN_IN_TOKENS_KEY`), and deleting the account owes Apple a forget in the deletion's own step, which
-  the worker sends until Apple answers (Apple's rule); Undo this change drops an Apple link made since the change. Google on
+  the worker sends until Apple answers (Apple's rule); Undo this change drops an Apple link made since the change, and
+  Change email one made while an earlier change could still be undone, the person's own staying. A sign-in refused after
+  Apple's box said yes gives its code back to Apple at once. Google on
   an iPhone is Google's own sign-in page, through the package's own plugin and KWAZO's iPhone client at Google
   (`apps/mobile/googleIphone.json`); its answer is made for the server's client, so the server checks it unchanged. An
   iPhone keeps the key store after the app is deleted, so the first open of a new install signs out a sign-in an earlier

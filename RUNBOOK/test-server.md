@@ -298,7 +298,10 @@ never copied anywhere else (`openssl rand -base64 32`): it locks Apple's tokens 
 token kept so far unreadable, so it is made once. `APPLE_SIGN_IN_CLIENT_ID` stays unset: it is `com.kwazo.app`. To try the
 key from the laptop: `corepack pnpm --filter api exec tsx tools/apple-signin-check.ts` with the first three set. Apple reads
 a code before the key, so only the first real Apple sign-in proves it; the api's log says `auth.apple.token_not_kept` with
-`key_refused` if Apple refuses the key, and the person is signed in all the same.
+`key_refused` if Apple refuses the key, and the person is signed in all the same. Apple answers yes to a forget whatever
+the key (measured 2026-12-16), so the worker's forgets prove nothing about it. **Replacing the key:** make the new one,
+put it on the machine with its ID, and revoke the old one at Apple only once `SELECT count(*) FROM sign_in_revokes` is 0:
+a forget sent with a revoked key may be answered yes and done without Apple forgetting anything.
 
 ## Support mail
 

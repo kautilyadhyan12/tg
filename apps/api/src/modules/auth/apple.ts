@@ -111,13 +111,17 @@ const KEYS_KEPT_MS = 6 * 60 * 60_000;
 const KEYS_AGAIN_MS = 60_000;
 const APPLE_TIMEOUT_MS = 5_000;
 
-/** Apple's own keys, read from Apple and kept. One read at a time, however many sign-ins wait on it. */
+/** Apple's own keys, read from Apple and kept. One read at a time, however many sign-ins wait on it, and at most one a
+ *  minute whatever the keys' age, so neither a key id Apple never published nor Apple's page being down sends every
+ *  sign-in to Apple (round one, L4). A key not found is refused only when Apple's page was read and lacks it; when the
+ *  page could not be read, Apple is down. */
 export function appleKeyRing(deps: { fetch?: typeof fetch; now?: () => number } = {}): AppleKeyRing {
   const ask = deps.fetch ?? fetch;
   const now = deps.now ?? Date.now;
   let kept: { keys: Map<string, KeyObject>; at: number } | null = null;
   let lastRead = Number.NEGATIVE_INFINITY;
-  let reading: Promise<Map<string, KeyObject>> | null = null;
+  let lastFailed = false;
+  let reading: Promise<void> | null = null;
 
   const read = async (): Promise<Map<string, KeyObject>> => {
     const res = await ask(APPLE_KEYS_URL, { signal: AbortSignal.timeout(APPLE_TIMEOUT_MS) });
@@ -129,19 +133,30 @@ export function appleKeyRing(deps: { fetch?: typeof fetch; now?: () => number } 
   return {
     async find(kid) {
       const fresh = kept !== null && now() - kept.at < KEYS_KEPT_MS;
-      if (fresh && kept !== null && kept.keys.has(kid)) return kept.keys.get(kid) ?? null;
-      if (fresh && now() - lastRead < KEYS_AGAIN_MS) return null;
-      lastRead = now();
-      reading ??= read().finally(() => {
-        reading = null;
-      });
-      try {
-        kept = { keys: await reading, at: now() };
-      } catch {
-        // Kept keys a little past their hours still check an answer; with none, nothing can be checked.
-        if (kept === null) throw new AppleUnreachable();
+      const known = kept?.keys.get(kid);
+      if (fresh && known !== undefined) return known;
+      if (reading === null && now() - lastRead >= KEYS_AGAIN_MS) {
+        lastRead = now();
+        reading = read()
+          .then(
+            (keys) => {
+              kept = { keys, at: now() };
+              lastFailed = false;
+            },
+            () => {
+              lastFailed = true;
+            },
+          )
+          .finally(() => {
+            reading = null;
+          });
       }
-      return kept.keys.get(kid) ?? null;
+      if (reading !== null) await reading;
+      // Kept keys a little past their hours still check an answer.
+      const found = kept?.keys.get(kid);
+      if (found !== undefined) return found;
+      if (kept === null || lastFailed) throw new AppleUnreachable();
+      return null;
     },
   };
 }
@@ -200,8 +215,10 @@ export type AppleExchangeRefusal = "code_refused" | "key_refused" | "other_perso
 
 export type AppleExchange = { kind: "token"; refreshToken: string } | { kind: "refused"; reason: AppleExchangeRefusal };
 
-/** `done`: Apple has forgotten the sign-in (Apple answers so for a token it no longer knows too). `key_refused`: the
- *  server's key or settings; `later`: anything else. Both are tried again. */
+/** `done`: Apple answered yes (it does so for a token it no longer knows too). Apple's yes does not prove the server's
+ *  key: on 2026-12-16 Apple answered 200 to a made-up token signed with a key it never made, and to a note that was not a
+ *  signed note at all (round one, L2), so `key_refused` may never be read here; the key is proved by a sign-in's token
+ *  being kept (`auth.apple.token_not_kept` never saying `key_refused`). `later`: anything else. Both are tried again. */
 export type AppleRevoke = "done" | "key_refused" | "later";
 
 export interface AppleTokenService {

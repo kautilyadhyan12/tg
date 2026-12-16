@@ -138,7 +138,7 @@ export type MovedEmail =
 
 /** Change email (19c), in ONE transaction: the account moves to the new address, a name that was
  *  only the old address's first part becomes the new one's, and the Google sign-in tied to the old
- *  address ends. Only an active account still on `from` moves ("stale" otherwise: deleted, or changed
+ *  address ends, as does an Apple sign-in linked while an earlier change could still be undone (41k-i). Only an active account still on `from` moves ("stale" otherwise: deleted, or changed
  *  meanwhile by another request); an address another account took meanwhile is "taken". */
 export async function moveEmail(
   sql: Sql,
@@ -170,6 +170,18 @@ export async function moveEmail(
       const name = input.nameFrom !== null && was.display_name === input.nameFrom ? input.nameTo : was.display_name;
       await tx`UPDATE users SET email = ${input.to}, display_name = ${name} WHERE id = ${input.userId}`;
       await tx`DELETE FROM auth_identities WHERE user_id = ${input.userId} AND provider = 'google'`;
+      // An Apple link made while an earlier change of this account could still be undone may be whoever made that change
+      // (an Apple account at their address links by it), so it goes with this move, and Apple is told. A link made before
+      // any such change is the person's own, by their Apple id, and stays: someone who hid their email moves to their own
+      // and keeps signing in with Apple (41k-i, round one H1).
+      const droppedApple = await tx<{ sealed: string | null }[]>`
+        DELETE FROM auth_identities
+        WHERE user_id = ${input.userId} AND provider = 'apple'
+          AND created_at >= (
+            SELECT min(created_at) FROM email_changes
+            WHERE user_id = ${input.userId} AND undone_at IS NULL AND ended_at IS NULL AND expires_at > now())
+        RETURNING sealed_refresh_token AS sealed`;
+      await oweAppleForgets(tx, droppedApple.flatMap((row) => (row.sealed === null ? [] : [row.sealed])));
       // Kept even if this request ends now: the worker sends the note the request did not, from five
       // minutes on (the request has first go), and its Undo link works for the retention's days.
       if (input.from === null) return { kind: "moved", email: input.to, displayName: name, changeId: null };
@@ -400,19 +412,39 @@ export async function findUserIdByAuthIdentity(
 
 /** Keeps Apple's locked token on the person's Apple link (41k-i), under their account's row: an account deleted at this
  *  instant either waits for this and finds the token, or has already gone, and then the token is owed to Apple at once.
- *  So is one whose link was dropped meanwhile. "kept", or "owed". */
+ *  So is one whose link was dropped meanwhile. A token it replaces is owed to Apple (round one, L3). "kept", or "owed". */
 export async function keepAppleToken(sql: Sql, input: { userId: string; subject: string; sealed: string }): Promise<"kept" | "owed"> {
   return await sql.begin(async (tx) => {
     const people = await tx<{ status: string }[]>`SELECT status FROM users WHERE id = ${input.userId} FOR SHARE`;
     if (people[0]?.status === "active") {
-      const kept = await tx<{ id: string }[]>`
-        UPDATE auth_identities SET sealed_refresh_token = ${input.sealed}
+      const links = await tx<{ id: string; sealed: string | null }[]>`
+        SELECT id, sealed_refresh_token AS sealed FROM auth_identities
         WHERE user_id = ${input.userId} AND provider = 'apple' AND subject = ${input.subject}
-        RETURNING id`;
-      if (kept.length > 0) return "kept";
+        FOR UPDATE`;
+      const link = links[0];
+      if (link !== undefined) {
+        await tx`UPDATE auth_identities SET sealed_refresh_token = ${input.sealed} WHERE id = ${link.id}`;
+        if (link.sealed !== null) await oweAppleForgets(tx, [link.sealed]);
+        return "kept";
+      }
     }
     await oweAppleForgets(tx, [input.sealed]);
     return "owed";
+  });
+}
+
+/** Whether this person's Apple link holds a token already (41k-i, round one L3). */
+export async function appleTokenKept(sql: Sql, input: { userId: string; subject: string }): Promise<boolean> {
+  const rows = await sql<{ one: number }[]>`
+    SELECT 1 AS one FROM auth_identities
+    WHERE user_id = ${input.userId} AND provider = 'apple' AND subject = ${input.subject} AND sealed_refresh_token IS NOT NULL`;
+  return rows.length > 0;
+}
+
+/** A token owed to Apple on its own, outside any other step: a sign-in the server refused after Apple's box said yes. */
+export async function oweAppleForget(sql: Sql, sealed: string): Promise<void> {
+  await sql.begin(async (tx) => {
+    await oweAppleForgets(tx, [sealed]);
   });
 }
 

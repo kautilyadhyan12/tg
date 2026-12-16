@@ -173,6 +173,7 @@ export const OUTSIDE = {
   firebase: { exception: NOT_SHARING.serviceProvider, why: "Delivers KWAZO's notifications." },
   apple_push: { exception: null, why: "Delivers KWAZO's notifications to iPhones alone; on Android the app sends it nothing." },
   google_sign_in: { exception: NOT_SHARING.userInitiated, why: "Only when the person presses Continue with Google." },
+  apple_sign_in: { exception: null, why: "Signs people in on iPhones alone; on Android the app sends it nothing." },
   cloudflare: { exception: NOT_SHARING.serviceProvider, why: "Runs KWAZO's robot check." },
   openfreemap: { exception: NOT_SHARING.serviceProvider, why: "Draws the maps KWAZO shows." },
   sentry: { exception: null, why: "The server's errors only, with no names, addresses or what people wrote; the app sends it nothing." },

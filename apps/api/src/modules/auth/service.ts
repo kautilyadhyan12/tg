@@ -421,16 +421,18 @@ async function outsideSignIn(
 /** Keeps Apple's own token for this sign-in, locked, so that deleting the account tells Apple to forget KWAZO (Apple's
  *  rule; 41k-i). Never fails the sign-in: Apple not answering, or a code Apple refuses, is logged as one word and the
  *  next sign-in keeps one. A token that arrives after its account was deleted, or its link dropped, is owed to Apple
- *  at once. */
+ *  at once. A link that holds a token already is not asked of Apple again (the person waits on nothing), unless Apple's
+ *  box asked the person afresh (`fresh`: it hands the name only then), whose new token replaces the old, the old owed. */
 export async function keepAppleToken(
   deps: Pick<AuthDeps, "sql" | "log">,
   apple: { tokens: AppleTokenService; box: AppleTokenBox } | null,
-  input: { userId: string; subject: string; code: string },
+  input: { userId: string; subject: string; code: string; fresh: boolean },
 ): Promise<void> {
   if (apple === null) {
     deps.log.warn({ event: "auth.apple.token_not_kept", reason: "no_key" }, "Apple's sign-in token is not kept: APPLE_SIGN_IN_KEY_FILE is missing");
     return;
   }
+  if (!input.fresh && (await repo.appleTokenKept(deps.sql, { userId: input.userId, subject: input.subject }))) return;
   const answer = await apple.tokens.exchange(input.code, input.subject);
   if (answer.kind === "refused") {
     deps.log.warn({ event: "auth.apple.token_not_kept", reason: answer.reason }, "Apple's sign-in token is not kept");
@@ -438,6 +440,27 @@ export async function keepAppleToken(
   }
   const kept = await repo.keepAppleToken(deps.sql, { userId: input.userId, subject: input.subject, sealed: apple.box.lock(answer.refreshToken) });
   if (kept === "owed") deps.log.info({ event: "auth.apple.token_owed" }, "Apple's sign-in token arrived for an account or link that is gone: Apple is told to forget it");
+}
+
+/** A sign-in the server refused after Apple's box had already said yes to KWAZO (a deleted account, no address for a new
+ *  one): the code is exchanged and its token owed to Apple at once, so KWAZO is not left in the person's Apple Account
+ *  with nothing to give back (41k-i, round one L1). Never throws: the refusal is what the person is told. */
+export async function forgetAppleCode(
+  deps: Pick<AuthDeps, "sql" | "log">,
+  apple: { tokens: AppleTokenService; box: AppleTokenBox } | null,
+  input: { subject: string; code: string },
+): Promise<void> {
+  if (apple === null) return;
+  try {
+    const answer = await apple.tokens.exchange(input.code, input.subject);
+    if (answer.kind === "refused") {
+      deps.log.warn({ event: "auth.apple.refused_code_not_given_back", reason: answer.reason }, "a refused Apple sign-in's code could not be exchanged");
+      return;
+    }
+    await repo.oweAppleForget(deps.sql, apple.box.lock(answer.refreshToken));
+  } catch {
+    deps.log.warn({ event: "auth.apple.refused_code_not_given_back", reason: "store_failed" }, "a refused Apple sign-in's token could not be kept to give back");
+  }
 }
 
 

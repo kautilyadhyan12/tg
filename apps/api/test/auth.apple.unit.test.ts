@@ -116,6 +116,35 @@ describe("Apple's keys, read from Apple and kept", () => {
     expect(await ring.find("W6WcOKB")).not.toBeNull();
   });
 
+  it("with old keys and Apple's page down, asks Apple at most once a minute, not at every sign-in (round one, L4)", async () => {
+    let at = 0;
+    let up = true;
+    const flaky = vi.fn<typeof fetch>(() => (up ? Promise.resolve(new Response(JSON.stringify(appleAnswer(["W6WcOKB"])))) : Promise.reject(new Error("offline"))));
+    const ring = appleKeyRing({ fetch: flaky, now: () => at });
+    expect(await ring.find("W6WcOKB")).not.toBeNull();
+    up = false;
+    at = 7 * 60 * 60_000;
+    for (let i = 0; i < 20; i++) expect(await ring.find("W6WcOKB")).not.toBeNull();
+    expect(flaky).toHaveBeenCalledTimes(2);
+    at += 61_000;
+    expect(await ring.find("W6WcOKB")).not.toBeNull();
+    expect(flaky).toHaveBeenCalledTimes(3);
+  });
+
+  it("a key id not kept, when Apple's page cannot be read, is Apple being down, not the person's answer refused (round one, L4)", async () => {
+    let at = 0;
+    let up = true;
+    const flaky = vi.fn<typeof fetch>(() => (up ? Promise.resolve(new Response(JSON.stringify(appleAnswer(["W6WcOKB"])))) : Promise.reject(new Error("offline"))));
+    const ring = appleKeyRing({ fetch: flaky, now: () => at });
+    expect(await ring.find("W6WcOKB")).not.toBeNull();
+    up = false;
+    at = 61_000;
+    await expect(ring.find("NewKey")).rejects.toBeInstanceOf(AppleUnreachable);
+    // Within the same minute, still down, and Apple is not asked again.
+    await expect(ring.find("NewKey")).rejects.toBeInstanceOf(AppleUnreachable);
+    expect(flaky).toHaveBeenCalledTimes(2);
+  });
+
   it("refuses a page that is not Apple's list of keys", async () => {
     const odd = answering({ keys: [{ kty: "EC", kid: "x", crv: "P-256" }] });
     await expect(appleKeyRing({ fetch: odd, now: () => 0 }).find("x")).rejects.toBeInstanceOf(AppleUnreachable);

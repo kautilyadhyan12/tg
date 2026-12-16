@@ -15,7 +15,7 @@ import { refusalReason, type GooglePhoneVerifier, type GoogleVerifier } from "./
 import { AppleRefused, AppleUnreachable, type AppleIdentity, type AppleTokenService, type AppleVerifier } from "./apple.js";
 import type { AppleTokenBox } from "./appleTokenBox.js";
 import { googleWordSecondsLeft, mintGoogleWord } from "./googleWord.js";
-import { WrongGuessError } from "./errors.js";
+import { AuthError, WrongGuessError } from "./errors.js";
 import { createDualRateLimit } from "./rateLimit.js";
 import { createCodeDoor } from "./codeDoor.js";
 import type { RobotCheck } from "../orgs/gymPage/robotCheck.js";
@@ -638,15 +638,21 @@ export function registerAuthRoutes(
     if (uses === null) return applePhoneRefusal(req, reply, 503, "apple_down");
     if (uses !== 1) return refused("word_used");
     const name = [input.givenName, input.familyName].filter((part): part is string => part !== undefined && part !== "").join(" ");
-    const { user, tokens, isNewAccount, alertId } = await service.appleSignIn(
-      authDeps,
-      identity,
-      name === "" ? null : name,
-      requestMeta(req),
-      input.deviceKey ?? null,
-    );
+    let signedIn: Awaited<ReturnType<typeof service.appleSignIn>>;
+    try {
+      signedIn = await service.appleSignIn(authDeps, identity, name === "" ? null : name, requestMeta(req), input.deviceKey ?? null);
+    } catch (err) {
+      // Apple's box has said yes to KWAZO already: its code is given back before the refusal is (round one, L1).
+      if (err instanceof AuthError && input.authorizationCode !== undefined) {
+        await service.forgetAppleCode(authDeps, appleTokens, { subject: identity.subject, code: input.authorizationCode });
+      }
+      throw err;
+    }
+    const { user, tokens, isNewAccount, alertId } = signedIn;
     if (input.authorizationCode !== undefined) {
-      await service.keepAppleToken(authDeps, appleTokens, { userId: user.id, subject: identity.subject, code: input.authorizationCode });
+      // Apple's box hands a name only when it asked the person afresh.
+      const fresh = input.givenName !== undefined || input.familyName !== undefined;
+      await service.keepAppleToken(authDeps, appleTokens, { userId: user.id, subject: identity.subject, code: input.authorizationCode, fresh });
     }
     noteAlert(req, alertId);
     return reply.header("cache-control", "no-store").status(200).send({ user, isNewAccount, tokens });
