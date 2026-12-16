@@ -19,7 +19,7 @@ export const pushTokens = pgTable("push_tokens", {
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
   token: text("token").primaryKey(),
-  /** 0281: "android", or an iPhone's: "ios" (Apple's own service) or "ios-sandbox" (Apple's test service). */
+  /** 0282: "android", or an iPhone's: "ios" (Apple's own service) or "ios-sandbox" (Apple's test service). */
   platform: text("platform").notNull(),
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
   createdAt: createdAt(),

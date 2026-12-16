@@ -3,32 +3,71 @@
 // canonical SQL VERBATIM (R4.5) — do not "improve" it.
 import type { Sql, TransactionSql } from "postgres";
 
+/** A business's subscription as the free-trial rule reads it (`freeTrialMeter`): null for a person's own. */
+export interface GymTrialFacts {
+  subscriptionId: string;
+  gymId: string;
+  status: string;
+  provider: string;
+  trialEndsAt: Date | null;
+  trialMemberScans: number | null;
+}
+
 export interface CandidateRow {
   rank: number;
   entitlements: unknown; // own subscription's plan doc (null for gym rows)
   memberEntitlements: unknown; // gym plan's member doc (null for own rows)
+  /** The business's subscription, for a gym row (4a-i): whether it is a free trial decides the scans. */
+  gym?: GymTrialFacts | null;
 }
 
+interface RawCandidate {
+  rank: number;
+  entitlements: unknown;
+  member_entitlements: unknown;
+  sub_id: string | null;
+  gym_id: string | null;
+  status: string | null;
+  provider: string | null;
+  trial_ends_at: Date | null;
+  trial_member_scans: number | null;
+}
+
+const toCandidate = (r: RawCandidate): CandidateRow => ({
+  rank: r.rank,
+  entitlements: r.entitlements,
+  memberEntitlements: r.member_entitlements,
+  gym:
+    r.sub_id === null || r.gym_id === null || r.status === null || r.provider === null
+      ? null
+      : {
+          subscriptionId: r.sub_id,
+          gymId: r.gym_id,
+          status: r.status,
+          provider: r.provider,
+          trialEndsAt: r.trial_ends_at,
+          trialMemberScans: r.trial_member_scans,
+        },
+});
+
 export async function getCandidates(sql: Sql | TransactionSql, userId: string): Promise<CandidateRow[]> {
-  const rows = await sql<
-    { rank: number; entitlements: unknown; member_entitlements: unknown }[]
-  >`
-    SELECT p.rank, p.entitlements, NULL::jsonb AS member_entitlements
+  // Part 4 §4.1's two arms; the gym arm also reads its subscription's trial facts (4a-i).
+  const rows = await sql<RawCandidate[]>`
+    SELECT p.rank, p.entitlements, NULL::jsonb AS member_entitlements,
+           NULL::uuid AS sub_id, NULL::uuid AS gym_id, NULL::text AS status, NULL::text AS provider,
+           NULL::timestamptz AS trial_ends_at, NULL::smallint AS trial_member_scans
     FROM subscriptions s JOIN plans p ON p.id = s.plan_id
     WHERE s.owner_type='user' AND s.owner_id=${userId} AND s.status IN
     ('trialing','active','past_due')
     UNION ALL
-    SELECT p.rank, NULL, p.member_entitlements
+    SELECT p.rank, NULL, p.member_entitlements,
+           s.id, s.owner_id, s.status, s.provider, s.trial_ends_at, s.trial_member_scans
     FROM gym_members m
     JOIN subscriptions s ON s.owner_type='gym' AND s.owner_id=m.gym_id
                          AND s.status IN ('trialing','active','past_due')
     JOIN plans p ON p.id = s.plan_id
     WHERE m.user_id=${userId} AND m.removed_at IS NULL`;
-  return rows.map((r) => ({
-    rank: r.rank,
-    entitlements: r.entitlements,
-    memberEntitlements: r.member_entitlements,
-  }));
+  return rows.map(toCandidate);
 }
 
 /** The person's OWN live plans (not a gym's), with where each was bought: what the Join
@@ -41,17 +80,25 @@ export async function getOwnPlans(sql: Sql, userId: string): Promise<{ rank: num
     ('trialing','active','past_due')`;
 }
 
-/** What a member of each of these gyms gets, from the gym's live plan; a gym with none
- *  is left out. */
-export async function getGymMemberDocs(sql: Sql, gymIds: readonly string[]): Promise<Map<string, { rank: number; memberEntitlements: unknown }>> {
+/** What a member of each of these gyms gets, from the gym's live plan, with its trial facts (4a-i);
+ *  a gym with none is left out. */
+export async function getGymMemberDocs(sql: Sql, gymIds: readonly string[]): Promise<Map<string, CandidateRow>> {
   if (gymIds.length === 0) return new Map();
-  const rows = await sql<{ owner_id: string; rank: number; member_entitlements: unknown }[]>`
-    SELECT DISTINCT ON (s.owner_id) s.owner_id, p.rank, p.member_entitlements
+  const rows = await sql<RawCandidate[]>`
+    SELECT DISTINCT ON (s.owner_id) p.rank, NULL::jsonb AS entitlements, p.member_entitlements,
+           s.id AS sub_id, s.owner_id AS gym_id, s.status, s.provider, s.trial_ends_at, s.trial_member_scans
     FROM subscriptions s JOIN plans p ON p.id = s.plan_id
     WHERE s.owner_type='gym' AND s.owner_id = ANY(${[...gymIds]}::uuid[])
       AND s.status IN ('trialing','active','past_due')
     ORDER BY s.owner_id, p.rank DESC`;
-  return new Map(rows.map((row) => [row.owner_id, { rank: row.rank, memberEntitlements: row.member_entitlements }]));
+  return new Map(rows.flatMap((row) => (row.gym_id === null ? [] : [[row.gym_id, toCandidate(row)] as const])));
+}
+
+/** Who holds a live membership of this business: whose allowance changes with its plan (4a-i). */
+export async function liveMemberIds(sql: Sql, gymId: string): Promise<string[]> {
+  const rows = await sql<{ user_id: string }[]>`
+    SELECT user_id FROM gym_members WHERE gym_id = ${gymId} AND removed_at IS NULL`;
+  return rows.map((r) => r.user_id);
 }
 
 /** The free plan document — the merge base (§4.1 "start from the `free`
@@ -80,20 +127,23 @@ export interface OwnLimits {
 /** `getCandidates` for many people at once, for the admin page's list: the same two arms, keyed by
  *  the person. `admin.routes.test.ts`'s twin check holds the two to one answer. */
 export async function getCandidatesMany(sql: Sql, userIds: readonly string[]): Promise<Map<string, CandidateRow[]>> {
-  const rows = await sql<{ user_id: string; rank: number; entitlements: unknown; member_entitlements: unknown }[]>`
-    SELECT s.owner_id AS user_id, p.rank, p.entitlements, NULL::jsonb AS member_entitlements
+  const rows = await sql<(RawCandidate & { user_id: string })[]>`
+    SELECT s.owner_id AS user_id, p.rank, p.entitlements, NULL::jsonb AS member_entitlements,
+           NULL::uuid AS sub_id, NULL::uuid AS gym_id, NULL::text AS status, NULL::text AS provider,
+           NULL::timestamptz AS trial_ends_at, NULL::smallint AS trial_member_scans
     FROM subscriptions s JOIN plans p ON p.id = s.plan_id
     WHERE s.owner_type='user' AND s.owner_id = ANY(${[...userIds]}::uuid[]) AND s.status IN
     ('trialing','active','past_due')
     UNION ALL
-    SELECT m.user_id, p.rank, NULL, p.member_entitlements
+    SELECT m.user_id, p.rank, NULL, p.member_entitlements,
+           s.id, s.owner_id, s.status, s.provider, s.trial_ends_at, s.trial_member_scans
     FROM gym_members m
     JOIN subscriptions s ON s.owner_type='gym' AND s.owner_id=m.gym_id
                          AND s.status IN ('trialing','active','past_due')
     JOIN plans p ON p.id = s.plan_id
     WHERE m.user_id = ANY(${[...userIds]}::uuid[]) AND m.removed_at IS NULL`;
   const byPerson = new Map<string, CandidateRow[]>(userIds.map((id) => [id, []]));
-  for (const r of rows) byPerson.get(r.user_id)?.push({ rank: r.rank, entitlements: r.entitlements, memberEntitlements: r.member_entitlements });
+  for (const r of rows) byPerson.get(r.user_id)?.push(toCandidate(r));
   return byPerson;
 }
 

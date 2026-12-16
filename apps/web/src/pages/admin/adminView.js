@@ -32,9 +32,11 @@ export function planWords(person) {
   return parts.length === 0 ? 'Free' : parts.join(' · ');
 }
 
-/** "15 a day", "3 a month", and whether the number is Kd's own. */
+/** "15 a day", "3 a month", "5 in a free trial" (a member of a business on its free trial, 4a-i), and
+ *  whether the number is Kd's own. */
 export function allowanceWords(allowance) {
-  return `${String(allowance.limit)} a ${allowance.window}${allowance.yours ? ' · set by you' : ''}`;
+  const per = allowance.window === 'trial' ? 'in a free trial' : `a ${allowance.window}`;
+  return `${String(allowance.limit)} ${per}${allowance.yours ? ' · set by you' : ''}`;
 }
 
 /** "Asha, Ben and 3 more". */

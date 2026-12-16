@@ -27,6 +27,13 @@ card, capped at 200 members; a gym member scans 7 times a day; Paddle sells for 
 buying inside the phone app pays through Apple or Google. Money between a member and
 their GYM is not this Part's: it is Part 3 §14.
 
+**AMENDED 2026-12-16 (Kd, `rulings/2026-12-16-4a-i.md`; ROADMAP Stage 3 4a-i).** A
+business's free trial is 15 days (10 since 2026-09-23), lets in up to the biggest size
+of the business's own price list (2,000 today; 100 since 2026-09-30, 200 before), and
+gives each member 5 photo scans for the whole trial, not a day; the plan's own number a
+day starts with the plan (paying during the trial starts it at once). A business bigger
+than the biggest size writes to us. A trial already running keeps what it began with.
+
 ## 0. Doctrine & schema addenda
 
 **The one rule everything obeys (v1 §10, made operational):** a webhook is

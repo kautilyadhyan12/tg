@@ -441,7 +441,7 @@ d("an Indian gym pays through Razorpay (real Postgres, fake Razorpay)", () => {
   );
 
   it(
-    "a paid trial made before 2f-i: the mandate given, the first payment when the trial ends, the trial's 100 members until then",
+    "a paid trial made before 2f-i: the mandate given, the first payment when the trial ends, the trial's 2,000 members until then",
     async () => {
       const a = await owner();
       await confirmOwnerOf(sql, a.gymId);
@@ -459,10 +459,10 @@ d("an Indian gym pays through Razorpay (real Postgres, fake Razorpay)", () => {
       const trialEnd = new Date(startAt * 1000).toISOString();
       expect(synced).toMatchObject({
         state: "paid",
-        subscription: { status: "trialing", subscribed: true, paidThrough: "razorpay", priceLabel: "₹200", seatCap: 100, nextSeatCap: 5000, currentPeriodEnd: trialEnd },
+        subscription: { status: "trialing", subscribed: true, paidThrough: "razorpay", priceLabel: "₹200", seatCap: 2000, nextSeatCap: 5000, currentPeriodEnd: trialEnd },
       });
       expect(razorpay.invoices.get(win.subscriptionId) ?? []).toEqual([]);
-      expect(await gymSeatCap(sql, a.gymId)).toBe(100);
+      expect(await gymSeatCap(sql, a.gymId)).toBe(2000);
 
       // The trial's last day: Razorpay takes the first payment, and the chosen size starts.
       razorpay.clock = startAt;
@@ -493,6 +493,28 @@ d("an Indian gym pays through Razorpay (real Postgres, fake Razorpay)", () => {
         SELECT status, cancel_reason FROM subscriptions WHERE owner_id = ${a.gymId} AND provider = 'none'`)[0];
       expect(ownRow).toEqual({ status: "expired", cancel_reason: "subscribed" });
       expect(await gymSeatCap(sql, a.gymId)).toBe(5000);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "4a-i: a business that pays through Razorpay during its trial gives its members the plan's scans at once, though their allowance was read a moment before",
+    async () => {
+      const a = await owner();
+      await confirmOwnerOf(sql, a.gymId);
+      expect((await post(`/v1/orgs/${a.gymId}/trial`, {}, a.cookies)).statusCode).toBe(200);
+      // A member who is not the one paying: the sync clears the payer's own allowance anyway, so only hers shows the
+      // business's members being cleared.
+      const priya = await makeUser();
+      await sql`INSERT INTO gym_members (gym_id, user_id) VALUES (${a.gymId}, ${priya.userId})`;
+      const scans = async () => JSON.parse((await get("/v1/nutrition/photo-scans", priya.cookies)).body) as { window: string; limit: number };
+      // Read, and so kept for a minute: the trial's 5 for the whole trial.
+      expect(await scans()).toMatchObject({ window: "trial", limit: 5 });
+      const win = opened(await checkout(a.gymId, a.cookies, BIG));
+      razorpay.authenticate(win.subscriptionId);
+      expect(JSON.parse((await sync(a.gymId, win.checkoutId, a.cookies)).body)).toMatchObject({ state: "paid" });
+      // At once: BIG's own member document, which names no scans, so the plan's default of 3 a month.
+      expect(await scans()).toMatchObject({ window: "month", limit: 3 });
     },
     TEST_TIMEOUT_MS,
   );
