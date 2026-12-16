@@ -53,7 +53,7 @@ import { waitingGiftFor } from "../referrals/memberGiftRepo.js";
 import { taxIncludedOf } from "../register/taxRepo.js";
 import { signsUnder18 } from "../../users/repo.js";
 import { readyForApp } from "./appPayments.js";
-import { formOf, orgNotFound } from "./cards.js";
+import { cardKeptOffIphone, formOf, orgNotFound } from "./cards.js";
 import * as cards from "./cardsRepo.js";
 import { ownCardIn } from "./appCardPurchasesRepo.js";
 import { soldInApp } from "./forSaleRepo.js";
@@ -205,9 +205,19 @@ export async function readForSale(
   // Apple's rule on an iPhone (41l-ii): asked only by an iPhone, and only outside the United States.
   const keptOut = iphone && iphoneKeepsOnlineOut(gym.country) ? await typesBookingOnline(deps.sql, gymId, worded.map((i) => i.typeId), deps.now(), today) : new Set<string>();
   const shown = worded.map((i): ForSaleLine => (keptOut.has(i.typeId) ? { ...i, notOnIphone: true } : i));
+  // And a card saved now on their own record would pay for what books an online class: Buy offers no Add or Update card.
+  const cardKeptOff =
+    iphone && record === "own" && reader.entryId !== null && shown.some((i) => i.repeats) && (await cardKeptOffIphone(deps.sql, gymId, reader.entryId, gym.country, deps.now(), today));
   const promo =
     typed === null
       ? null
       : { code: code ?? (typed.text.trim().toUpperCase().slice(0, 40) || "?"), applied, words: applied ? null : (promoWords ?? PROMO_CODE_WORDS.fits_nothing) };
-  return forSaleResponseSchema.parse({ ...empty, signer: minor === true ? "guardian" : minor === false ? "person" : "either", items: shown, card: repeating ? card : null, promo });
+  return forSaleResponseSchema.parse({
+    ...empty,
+    signer: minor === true ? "guardian" : minor === false ? "person" : "either",
+    items: shown,
+    card: repeating ? card : null,
+    promo,
+    ...(cardKeptOff ? { cardNotOnIphone: true } : {}),
+  });
 }

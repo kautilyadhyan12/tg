@@ -12,7 +12,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Sql } from "postgres";
 import type { z } from "zod";
-import { myCancelReasonRequestSchema, myCancelRequestSchema, myKeepRequestSchema, myMembershipQuerySchema, receiptParamsSchema } from "@app/shared";
+import { iphoneQuerySchema, myCancelReasonRequestSchema, myCancelRequestSchema, myKeepRequestSchema, receiptParamsSchema } from "@app/shared";
 import type { LiveNewsSender } from "../../live/news.js";
 import type { RedisLike } from "../../../redis.js";
 import { createDualRateLimit } from "../../auth/rateLimit.js";
@@ -64,7 +64,7 @@ export function registerMyMembershipRoutes(
   app.get("/v1/orgs/:gymId/my-membership", { preHandler: app.authenticate }, async (req, reply) => {
     const params = parseOr400(orgParamsSchema, req.params, req, reply);
     if (params === null) return;
-    const query = parseOr400(myMembershipQuerySchema, req.query, req, reply);
+    const query = parseOr400(iphoneQuerySchema, req.query, req, reply);
     if (query === null) return;
     const mine = await service.getMyMembership(deps, requireUserId(req), params.gymId, gate(req, reply), query.iphone === "true");
     if (mine === null) return;
@@ -92,7 +92,7 @@ export function registerMyMembershipRoutes(
   app.get(cancelUrl, { preHandler: app.authenticate }, async (req, reply) => {
     const params = parseOr400(myCancelParamsSchema, req.params, req, reply);
     if (params === null) return;
-    const query = parseOr400(myMembershipQuerySchema, req.query, req, reply);
+    const query = parseOr400(iphoneQuerySchema, req.query, req, reply);
     if (query === null) return;
     const ask = await cancel.readCancelAsk(cancelDeps, requireUserId(req), params.gymId, params.membershipId, gate(req, reply), query.iphone === "true");
     if (ask === null) return;

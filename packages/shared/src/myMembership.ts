@@ -122,9 +122,6 @@ export const myMembershipSchema = z
   .strict();
 export type MyMembership = z.infer<typeof myMembershipSchema>;
 
-/** `iphone=true`: an iPhone asks, so each membership whose bills Apple's rule keeps out of the app says so. */
-export const myMembershipQuerySchema = z.object({ iphone: z.enum(["true", "false"]).optional() }).strict();
-
 /** One sale at the desk under its receipt number, every line of it. A sale staff voided is not sent. */
 export const myPurchaseSchema = z
   .object({

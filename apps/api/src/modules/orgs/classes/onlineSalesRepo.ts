@@ -58,6 +58,16 @@ export async function typesBookingOnline(sql: SqlOrTx, gymId: string, typeIds: r
   return new Set(rows.map(coverOf).flatMap((t) => (booksAnOnlineClass(t.cover, online) ? [t.id] : [])));
 }
 
+/** Do these records hold, in use (running or frozen), a membership whose type can book an online class on the business's
+ *  timetable now? What a card saved on them would pay for, and what Buy's "you owe" stands for. */
+export async function recordsBookingOnline(sql: SqlOrTx, gymId: string, entryIds: readonly string[], now: Date, today: string): Promise<boolean> {
+  if (entryIds.length === 0) return false;
+  const rows = await sql<{ id: string }[]>`
+    SELECT h.id FROM gym_held_memberships h
+    WHERE h.gym_id = ${gymId} AND h.entry_id = ANY(${[...entryIds]}::uuid[]) AND h.status IN ('active', 'frozen')`;
+  return (await heldBookingOnline(sql, gymId, rows.map((r) => r.id), now, today)).size > 0;
+}
+
 /** Of these memberships people hold at the business, the ones whose type can book an online class on its timetable now. */
 export async function heldBookingOnline(sql: SqlOrTx, gymId: string, heldIds: readonly string[], now: Date, today: string): Promise<Set<string>> {
   if (heldIds.length === 0) return new Set();

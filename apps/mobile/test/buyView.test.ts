@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { APP_PURCHASE_WORDS, PROMO_CODE_WORDS, forSaleQuerySchema, formatMinor, appPurchaseRequestSchema, appPurchaseSchema, myMembershipQuerySchema, type AppPaymentState, type ForSaleLine, type ForSaleResponse } from "@app/shared";
+import { APP_PURCHASE_WORDS, PROMO_CODE_WORDS, forSaleQuerySchema, formatMinor, appPurchaseRequestSchema, appPurchaseSchema, iphoneQuerySchema, type AppPaymentState, type ForSaleLine, type ForSaleResponse } from "@app/shared";
 import { myCancelAskPath } from "../src/screens/gym/cancelView";
+import { myCardReadPath } from "../src/screens/gym/cardView";
 import { myMembershipReadPath } from "../src/screens/gym/membershipView";
 import {
   CARD_NOT_TAKEN,
@@ -16,6 +17,7 @@ import {
   buySay,
   codeOf,
   forSaleListPath,
+  purchasePostPath,
   promoLine,
   endedBuySaid,
   lineSummary,
@@ -242,8 +244,14 @@ describe("an iPhone asks what Apple's rule keeps out of the app (41l-ii)", () =>
     expect(forSaleQuerySchema.safeParse(queryOf(forSaleListPath("g1", "SPRING20", true))).success).toBe(true);
     expect(myMembershipReadPath("g1", true)).toBe("/v1/orgs/g1/my-membership?iphone=true");
     expect(myMembershipReadPath("g1", false)).toBe("/v1/orgs/g1/my-membership");
-    expect(myMembershipQuerySchema.safeParse(queryOf(myMembershipReadPath("g1", true))).success).toBe(true);
+    expect(iphoneQuerySchema.safeParse(queryOf(myMembershipReadPath("g1", true))).success).toBe(true);
     expect(myCancelAskPath("g1", "m1", true)).toBe("/v1/orgs/g1/my-membership/memberships/m1/cancel?iphone=true");
     expect(myCancelAskPath("g1", "m1", false)).toBe("/v1/orgs/g1/my-membership/memberships/m1/cancel");
+    // The card, and Pay (round one, H1 and H2).
+    expect(myCardReadPath("g1", true)).toBe("/v1/orgs/g1/my-card?iphone=true");
+    expect(myCardReadPath("g1", false)).toBe("/v1/orgs/g1/my-card");
+    expect(purchasePostPath("g1", true)).toBe("/v1/orgs/g1/for-sale/purchases?iphone=true");
+    expect(purchasePostPath("g1", false)).toBe("/v1/orgs/g1/for-sale/purchases");
+    for (const path of [myCardReadPath("g1", true), purchasePostPath("g1", true), myCancelAskPath("g1", "m1", true)]) expect(iphoneQuerySchema.safeParse(queryOf(path)).success, path).toBe(true);
   });
 });

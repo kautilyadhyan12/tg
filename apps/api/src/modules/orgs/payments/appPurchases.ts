@@ -22,6 +22,7 @@ import {
   appPurchaseResponseSchema,
   cardName,
   formatMinor,
+  iphoneKeepsOnlineOut,
   type AppPaymentCloseResponse,
   type AppPurchase,
   type AppPurchaseRequest,
@@ -29,6 +30,7 @@ import {
   type AppPurchaseResponse,
 } from "@app/shared";
 import { dayInTz } from "../../gamification/streak.js";
+import { recordsBookingOnline } from "../classes/onlineSalesRepo.js";
 import { appMemberValues } from "../memberList/placeOnList.js";
 import { memberContact } from "../memberList/repo.js";
 import { readerOf } from "../myMembership/repo.js";
@@ -40,6 +42,7 @@ import { chargeStep } from "./appCardPurchases.js";
 import * as pays from "./appPaymentsRepo.js";
 import * as buys from "./appPurchasesRepo.js";
 import type { CodeTries } from "./forSale.js";
+import * as repo from "./repo.js";
 import { accessContext, type PaymentsDeps } from "./service.js";
 
 /** What the gym's Square Dashboard lists the payment as: no name of the person goes to Square. */
@@ -186,6 +189,27 @@ function refusalOf(outcome: Exclude<buys.PurchasableOutcome, { kind: "ok" }>, gy
   }
 }
 
+/** `refusalOf`, from an iPhone (41l-ii): money owed on a record holding what Apple's rule keeps out of the app is said
+ *  without where to pay it, as nowhere in the app may name another way to pay for it. */
+async function refusalOn(
+  deps: PaymentsDeps,
+  gymId: string,
+  outcome: Exclude<buys.PurchasableOutcome, { kind: "ok" }>,
+  gymName: string,
+  userId: string,
+  body: AppPurchaseRequest,
+  iphone: boolean,
+): Promise<AppPurchaseResponse> {
+  if (outcome.kind === "owed" && iphone) {
+    const gym = await repo.readGym(deps.sql, gymId);
+    const now = deps.now();
+    if (gym !== null && iphoneKeepsOnlineOut(gym.country) && (await recordsBookingOnline(deps.sql, gymId, [outcome.entryId], now, dayInTz(now, gym.timezone)))) {
+      throw new OrgsError(409, "app_purchase_owed", APP_PURCHASE_WORDS.owed_iphone(formatMinor(outcome.amountMinor, outcome.currency), gymName));
+    }
+  }
+  return refusalOf(outcome, gymName, userId, body);
+}
+
 /** Buy: Square's page for the line's first payment, as the list showed it to this reader. The same press sent twice is
  *  one page; a page already open for the same line is given back instead of a second. */
 export async function startPurchase(
@@ -195,6 +219,7 @@ export async function startPurchase(
   body: AppPurchaseRequest,
   limit: Limit,
   tries: CodeTries | null = null,
+  iphone = false,
 ): Promise<Told<AppPurchaseResponse> | null> {
   const own = await buyerOf(deps, gymId, userId);
   if (!(await limit())) return null;
@@ -229,11 +254,11 @@ export async function startPurchase(
   if (counted && !(await tries.take())) throw new OrgsError(429, "promo_code_tries", PROMO_CODE_WORDS.too_many);
   const before = await buys.purchasable(deps.sql, buying);
   if (counted && before.kind !== "promo") await tries.giveBack();
-  if (before.kind !== "ok") return { answer: refusalOf(before, own.gymName, userId, body), tell: null };
+  if (before.kind !== "ok") return { answer: await refusalOn(deps, gymId, before, own.gymName, userId, body, iphone), tell: null };
 
   const token = ready.square.tokens.open(ready.row.accessToken ?? "", accessContext(gymId));
   if (token === null) throw notOffered();
-  if (before.card !== null) return await chargeCard(deps, ready.square, token, buying, body, userId, ready.row.locationId, own.gymName);
+  if (before.card !== null) return await chargeCard(deps, ready.square, token, buying, body, userId, ready.row.locationId, own.gymName, iphone);
   const id = randomUUID();
   const linkKey = randomUUID();
   const made = await ready.square.api.createPaymentLink(token, {
@@ -284,7 +309,7 @@ export async function startPurchase(
   if (gone.kind !== "ok") deps.log.warn({ event: "square.app_purchase_link_left", gymId }, "a purchase's payment page nobody was given could not be deleted");
   if (written.kind === "disconnected") throw notOffered();
   if (written.kind === "key_reused") return { answer: sameOr(written.row, userId, body), tell: null };
-  return { answer: refusalOf(written, own.gymName, userId, body), tell: null };
+  return { answer: await refusalOn(deps, gymId, written, own.gymName, userId, body, iphone), tell: null };
 }
 
 /** Buy on the card (18k-iv): the purchase written under the locks, held by this request, then charged by Square with its
@@ -299,6 +324,7 @@ async function chargeCard(
   userId: string,
   locationId: string,
   gymName: string,
+  iphone: boolean,
 ): Promise<Told<AppPurchaseResponse>> {
   const at = deps.now();
   const leaseUntil = new Date(at.getTime() + APP_PAYMENT.leaseMs);
@@ -314,7 +340,7 @@ async function chargeCard(
   });
   if (written.kind === "key_reused") return { answer: sameOr(written.row, userId, body), tell: null };
   if (written.kind === "disconnected") throw notOffered();
-  if (written.kind !== "new") return { answer: refusalOf(written, gymName, userId, body), tell: null };
+  if (written.kind !== "new") return { answer: await refusalOn(deps, buying.gymId, written, gymName, userId, body, iphone), tell: null };
   const row = written.row;
   let step: Awaited<ReturnType<typeof chargeStep>>;
   try {

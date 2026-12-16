@@ -35,6 +35,7 @@ import {
   cardNameParts,
   cardPaidByLine,
   gymPaymentsAvailability,
+  iphoneKeepsOnlineOut,
   memberCardResponseSchema,
   myCardResponseSchema,
   myCardStaysLine,
@@ -55,6 +56,7 @@ import {
 } from "@app/shared";
 import type { Sql, TransactionSql } from "postgres";
 import { dayInTz } from "../../gamification/streak.js";
+import { recordsBookingOnline } from "../classes/onlineSalesRepo.js";
 import { lockGym } from "../memberList/repo.js";
 import { heldOnListOf } from "../memberships/onList.js";
 import { readerOf } from "../myMembership/repo.js";
@@ -308,7 +310,15 @@ async function ownRecord(deps: PaymentsDeps, gymId: string, userId: string): Pro
   return reader.holders === 1 ? { own: reader.entryId, record: "own" } : { own: null, record: "shared" };
 }
 
-async function myView(deps: PaymentsDeps, gymId: string, mine: { own: string | null; record: "own" | "none" | "shared" }): Promise<MyCardResponse> {
+/** On an iPhone (41l-ii): a card saved on this record would pay for a membership, its own or one it pays for, that can book
+ *  an online class, at a business outside the United States. Apple's rule keeps it out of the app. */
+export async function cardKeptOffIphone(sql: Sql | TransactionSql, gymId: string, entryId: string, country: string | null, now: Date, today: string): Promise<boolean> {
+  if (!iphoneKeepsOnlineOut(country)) return false;
+  const paysFor = await paidForBy(sql, gymId, entryId);
+  return await recordsBookingOnline(sql, gymId, [entryId, ...paysFor.map((p) => p.entryId)], now, today);
+}
+
+async function myView(deps: PaymentsDeps, gymId: string, mine: { own: string | null; record: "own" | "none" | "shared" }, iphone = false): Promise<MyCardResponse> {
   const gym = await repo.readGym(deps.sql, gymId);
   if (gym === null) throw orgNotFound();
   const row = deps.square === null ? null : await repo.readConnection(deps.sql, gymId, deps.square.environment);
@@ -323,9 +333,11 @@ async function myView(deps: PaymentsDeps, gymId: string, mine: { own: string | n
   ]);
   if (person === null) return myCardResponseSchema.parse({ myCard: { ...base, record: "none" } });
   const shown = shownCard(card, deps.square, row);
-  const canSave = state === "ready" && live && payer === null;
   const now = deps.now();
   const today = dayInTz(now, gym.timezone);
+  // Asked by an iPhone (41l-ii): a card that would pay for what books an online class is not saved in the app.
+  const keptOff = iphone && state === "ready" && live && payer === null && (await cardKeptOffIphone(deps.sql, gymId, mine.own, gym.country, now, today));
+  const canSave = state === "ready" && live && payer === null && !keptOff;
   const removal = shown === null || payer !== null ? NOT_SHOWN : await removalOf(deps.sql, gymId, mine.own, now, today);
   return myCardResponseSchema.parse({
     myCard: {
@@ -336,6 +348,7 @@ async function myView(deps: PaymentsDeps, gymId: string, mine: { own: string | n
       canSave,
       form: canSave && deps.square !== null && row !== null ? formOf(deps.square, row, gym, person) : null,
       ...removal,
+      ...(keptOff ? { notOnIphone: true } : {}),
     },
   });
 }
@@ -419,10 +432,10 @@ export async function removeMyCard(deps: PaymentsDeps, userId: string, gymId: st
 
 /** The member's own card, for the phone. Membership first and the limit after it: a stranger's
  *  404 is never a 429. */
-export async function readMyCard(deps: PaymentsDeps, userId: string, gymId: string, limit: Limit): Promise<MyCardResponse | null> {
+export async function readMyCard(deps: PaymentsDeps, userId: string, gymId: string, limit: Limit, iphone = false): Promise<MyCardResponse | null> {
   const mine = await ownRecord(deps, gymId, userId);
   if (!(await limit())) return null;
-  return await myView(deps, gymId, mine);
+  return await myView(deps, gymId, mine, iphone);
 }
 
 /** The switched-on card a press of Save card made for this person's Square customer, found by its mark (M8); unavailable when

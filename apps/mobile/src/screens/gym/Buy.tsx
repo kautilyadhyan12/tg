@@ -73,7 +73,7 @@ import {
   whatYouGet,
 } from "./buyView";
 import { SaidBox } from "./PayPart";
-import { CHECK_AGAIN, NOT_PAID, PAY_WAITING } from "./payView";
+import { CHECK_AGAIN, NOT_PAID, NOT_PAID_IN_APP, PAY_WAITING } from "./payView";
 import { RESUMED, useBuyInApp, type BuyInApp } from "./useBuyInApp";
 
 // Buy in the app (ROADMAP Stage 5 item 20g; spec Part 3 §14.8; Kd's drawing of 2026-11-12, `reviews/20g-mock.png`). The
@@ -340,7 +340,8 @@ function BuyBody({
             <Txt kind="eyebrow" colour="textFaint">
               {BUY_HEADING}
             </Txt>
-            {held.view.record === "shared" ? <Txt colour="orange">{SHARED_LINE}</Txt> : null}
+            {/* Never above lines that are all kept out of the iPhone app (41l-ii): it names the front desk. */}
+            {held.view.record === "shared" && held.view.items.some(sellsHere) ? <Txt colour="orange">{SHARED_LINE}</Txt> : null}
             {held.view.items.map((item) => (
               <LineCard
                 key={item.typeId}
@@ -677,6 +678,8 @@ function LineBody({
   // On an iPhone, a line Apple's rule keeps out of the app (41l-ii): its details read, with nothing to sign or pay, and the
   // foot says so in Pay's place. Before the shared record's line, which would name the front desk.
   const keptOut = line !== null && !sellsHere(line);
+  // A card saved now would pay for what Apple's rule keeps out of the iPhone app (41l-ii): no Add card or Update card.
+  const cardKeptOff = view?.cardNotOnIphone === true;
   // The promo code (20j): the code this line was worked out with; why the code typed takes nothing off here (the list's
   // reason, or this line's where it fits another); and a code typed and not applied, which Pay waits for.
   const codeBusy = promo.busy;
@@ -728,7 +731,7 @@ function LineBody({
             {said.again === true ? <Button label={CHECK_AGAIN} kind="link" small onPress={buy.checkAgain} /> : null}
           </View>
         ) : null}
-        {said?.updateCard === true && how.kind === "card" ? <Button label={UPDATE_CARD} kind="link" icon="card" small onPress={onCard} /> : null}
+        {said?.updateCard === true && how.kind === "card" && !cardKeptOff ? <Button label={UPDATE_CARD} kind="link" icon="card" small onPress={onCard} /> : null}
         {charging ? (
           <View testID="buy-charging" style={styles.said}>
             <SaidBox testID="buy-charging-said" tone="warn" line={PAY_WAITING} />
@@ -738,6 +741,12 @@ function LineBody({
           <Txt colour="orange" style={styles.centre}>
             {how.line}
           </Txt>
+        ) : (how.kind === "add_card" || how.kind === "update_card") && cardKeptOff ? (
+          <View testID="buy-card-not-in-app">
+            <Txt colour="text" style={styles.centre}>
+              {NOT_PAID_IN_APP}
+            </Txt>
+          </View>
         ) : how.kind === "add_card" || how.kind === "update_card" ? (
           <View testID="buy-card-first" style={styles.said}>
             <Txt colour="orange" style={styles.centre}>
@@ -873,7 +882,7 @@ function LineBody({
                   <Txt kind="small">{PAID_WITH}</Txt>
                   <Txt colour="text">{cardName(how.card)}</Txt>
                 </View>
-                <Button label={UPDATE_CARD} kind="link" small disabled={busy !== null} say={`${UPDATE_CARD}, ${cardName(how.card)}`} onPress={onCard} />
+                {cardKeptOff ? null : <Button label={UPDATE_CARD} kind="link" small disabled={busy !== null} say={`${UPDATE_CARD}, ${cardName(how.card)}`} onPress={onCard} />}
               </View>
               <Tick
                 testID="buy-card-tick"

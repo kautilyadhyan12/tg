@@ -10,7 +10,12 @@
 // The server reads which class types have an online class on the timetable and what each membership type covers; this
 // rule says which lines those make. It is the booking rule's own (`pickCover`): a gym-floor membership books only the
 // open-gym class types, any other the classes its type includes.
+import { z } from "zod";
 import type { MembershipAccess } from "./memberships.js";
+
+/** `iphone=true`: an iPhone asks, so what Apple's rule keeps out of the app is marked (`notOnIphone`); the answer is
+ *  otherwise as it was, so a phone built before reads it unchanged. My membership, the cancel box, the card and Buy. */
+export const iphoneQuerySchema = z.object({ iphone: z.enum(["true", "false"]).optional() }).strict();
 
 /** The one country whose App Store lets the app sell, through Square, what books an online class. */
 export const IPHONE_SELLS_ONLINE_CLASSES_IN = "US";

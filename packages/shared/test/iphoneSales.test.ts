@@ -2,17 +2,14 @@
 // A membership type books what the booking rule lets it book (`pickCover`): a gym-floor membership the open-gym class
 // types alone, any other every class type or the ones it names. It is kept out of the iPhone app where one of those has an
 // online class on the timetable, at a business outside the United States. The expected answers are written out case by
-// case from Apple's rule and the booking rule's words, then checked against the booking rule itself. The routes' own test
-// (`apps/api/test/iphoneSales.routes.test.ts`) runs it on a real timetable.
+// case from Apple's rule and the booking rule's words. The routes' own test (`apps/api/test/iphoneSales.routes.test.ts`)
+// runs it on a real timetable, and checks it line by line against the real booking route (round one).
 import { describe, expect, it } from "vitest";
 import {
   SQUARE_COUNTRIES,
   booksAnOnlineClass,
-  giveHeldMembership,
   iphoneKeepsOnlineOut,
-  pickCover,
   type ClassCover,
-  type HeldMembership,
   type OnlineClassType,
 } from "../src/index.js";
 
@@ -47,26 +44,9 @@ const CASES: [string, ClassCover, OnlineClassType[], boolean][] = [
   ["personal training alone (no class), every class type online", trainingAlone, [yoga, spin, floor], false],
 ];
 
-function given(): HeldMembership {
-  const made = giveHeldMembership({ kind: "recurring", termCount: 1, termUnit: "month", packClasses: null, packDays: null, priceMinor: 4999 }, "2026-12-01", true, "2026-12-01");
-  if (!made.ok) throw new Error(`not given: ${made.reason}`);
-  return made.membership;
-}
-
 describe("booksAnOnlineClass", () => {
   it.each(CASES)("%s", (_name, cover, online, kept) => {
     expect(booksAnOnlineClass(cover, online)).toBe(kept);
-  });
-
-  // The booking rule's own answer: kept out exactly where a membership of this type could book one of the online classes.
-  it.each(CASES)("as the booking rule books: %s", (_name, cover, online, kept) => {
-    const membership = given();
-    const books = online.some((type) => {
-      const coversClass = cover.coversAllClasses || cover.classTypeIds.includes(type.id);
-      const held = { id: "h1", membership, access: cover.access, coversClass, bookingsLimit: cover.access === "limited" ? 8 : null, bookingsPeriod: cover.access === "limited" ? ("month" as const) : null, used: 0 };
-      return pickCover({ gymHasTypes: true, openGym: type.openGym, classDay: "2026-12-14", held: [held] }).ok;
-    });
-    expect(books).toBe(kept);
   });
 });
 

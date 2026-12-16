@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Linking, Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { Modal } from "../../look/Modal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -460,7 +460,7 @@ function ClassBox({ c, clock, gym, busy, blocked, said, onSignAgreement, onTake,
   const { take, give } = actionsOf(c);
   const mine = mineText(c, Date.now());
   const places = placesText(c);
-  const why = whyText(c, clock);
+  const why = whyText(c, clock, Platform.OS === "ios");
   const fees = feeLines(c, clock, Date.now(), gym);
   const online = onlineText(c, Date.now());
   const when = whenText(c, clock);

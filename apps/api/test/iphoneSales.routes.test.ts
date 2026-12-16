@@ -14,9 +14,12 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import {
+  APP_PURCHASE_WORDS,
   forSaleResponseSchema,
   myCancelAskSchema,
+  myCardResponseSchema,
   myMembershipResponseSchema,
+  type ForSaleLine,
   type ForSaleResponse,
   type GymClassesResponse,
   type GymMembershipTypesResponse,
@@ -75,6 +78,8 @@ d("what the iPhone app does not sell (real Postgres)", { timeout: T }, () => {
   const cleanup = async () => {
     const mine = sql`SELECT id FROM gyms WHERE owner_user_id IN (SELECT id FROM users WHERE email LIKE 'iphsale-t-%@example.com')`;
     await sql`DELETE FROM gym_member_payers WHERE gym_id IN (${mine})`;
+    await sql`DELETE FROM gym_class_bookings WHERE gym_id IN (${mine})`;
+    await sql`DELETE FROM gym_app_payments WHERE gym_id IN (${mine})`;
     await sql`DELETE FROM gym_member_bills WHERE gym_id IN (${mine})`;
     await sql`DELETE FROM gym_held_memberships WHERE gym_id IN (${mine})`;
     await sql`DELETE FROM gym_class_sessions WHERE gym_id IN (${mine})`;
@@ -334,7 +339,9 @@ d("what the iPhone app does not sell (real Postgres)", { timeout: T }, () => {
     expect(await yogaPack()).toBe("sold");
 
     // An online time slot: not sold; stopped by staff, or past its last day, it makes no more online classes. (The class
-    // made online on its own is put back in the room first, as the clock goes back to before it.)
+    // made online on its own is put back in the room first, as the clock goes back to before it.) Its coming classes all
+    // set back to the room one by one, it still is not sold (round one, L3): the time slot makes online classes again as
+    // the timetable fills, which a pack bought today can book.
     await sql`UPDATE gym_class_sessions SET online = false, online_link = NULL, online_alone = false WHERE id = ${second.id}`;
     clock = T0;
     expect(await yogaPack()).toBe("sold");
@@ -348,6 +355,90 @@ d("what the iPhone app does not sell (real Postgres)", { timeout: T }, () => {
     expect(await yogaPack()).toBe("sold");
     await sql`UPDATE gym_class_schedules SET ends_on = ${today}::date WHERE id = ${online}`;
     expect(await yogaPack()).toBe("not on iPhone");
+  });
+
+  it("kept out exactly where the real booking route books the online yoga, line by line", async () => {
+    clock = T0;
+    const { s, yogaSlot } = await hybridStudio("Kula Studio", UK);
+    const marks = await sold(s, await member(s, "Rhea Patel"));
+    const next = (await classesOf(yogaSlot)).find((c) => c.starts_at.getTime() > clock);
+    if (next === undefined) throw new Error("no coming online class");
+    const answers: Record<string, string> = {};
+    for (const name of Object.keys(marks)) {
+      const holder = await member(s, `Holder ${String(Object.keys(answers).length + 1)}`);
+      await give(s, holder, name);
+      const res = await send("POST", s.path(`/class-sessions/${next.id}/booking`), holder.cookies, { requestKey: randomUUID(), joinWaitlist: false });
+      answers[name] = res.statusCode === 200 ? "not on iPhone" : "sold";
+      if (res.statusCode !== 200) expect(res.body, name).toContain("not_covered");
+    }
+    expect(answers).toEqual(marks);
+    expect(Object.values(answers).filter((a) => a === "not on iPhone")).toHaveLength(3);
+  });
+
+  it("a card that would pay for what books the online yoga is not saved on an iPhone; the gym floor's is (round one, H1)", async () => {
+    clock = T0;
+    const { s } = await hybridStudio("Card Studio", UK);
+    await line(s, "Unlimited monthly", { kind: "recurring" });
+    const card = async (who: Person, query: string) => {
+      const res = await send("GET", s.path(`/my-card${query}`), who.cookies);
+      expect(res.statusCode, res.body).toBe(200);
+      return myCardResponseSchema.parse(JSON.parse(res.body)).myCard;
+    };
+    const nadia = await member(s, "Nadia Khan");
+    await give(s, nadia, "Unlimited classes");
+    const omar = await member(s, "Omar Ali");
+    await give(s, omar, "Gym floor");
+    expect(await card(nadia, "?iphone=true")).toMatchObject({ canSave: false, form: null, notOnIphone: true });
+    // Android, and a phone built before, read it as they did.
+    const android = await card(nadia, "");
+    expect(android.canSave).toBe(true);
+    expect("notOnIphone" in android).toBe(false);
+    expect((await card(omar, "?iphone=true")).canSave).toBe(true);
+    // Buy's card step reads the same answer.
+    expect((await forSale(s, nadia, "?repeating=true&iphone=true")).cardNotOnIphone).toBe(true);
+    expect((await forSale(s, nadia, "?repeating=true")).cardNotOnIphone).toBeUndefined();
+    expect((await forSale(s, omar, "?repeating=true&iphone=true")).cardNotOnIphone).toBeUndefined();
+    // Somebody who pays for a member holding the yoga pack: their card would pay for it too.
+    const priya = await member(s, "Priya Shah");
+    const aarav = await member(s, "Aarav Shah");
+    await give(s, aarav, "Yoga 10-class pack");
+    expect((await card(priya, "?iphone=true")).canSave).toBe(true);
+    const payer = await send("PUT", s.path(`/member-list/entries/${aarav.entryId}/payer`), s.owner.cookies, { payerEntryId: priya.entryId });
+    expect(payer.statusCode, payer.body).toBe(200);
+    expect(await card(priya, "?iphone=true")).toMatchObject({ canSave: false, notOnIphone: true });
+    expect((await send("GET", s.path("/my-card?iphone=yes"), priya.cookies)).statusCode).toBe(400);
+  });
+
+  it("Buy's 'you owe' on an iPhone names no way to pay where the record holds what books the online yoga (round one, H2)", async () => {
+    clock = T0;
+    const { s } = await hybridStudio("Owed Studio", UK);
+    const buyBody = (item: ForSaleLine, name: string) => ({
+      requestKey: randomUUID(),
+      typeId: item.typeId,
+      amountMinor: item.firstPayment.amountMinor,
+      factsKey: item.factsKey,
+      agreement: item.agreement === null ? null : { agreementId: item.agreement.id, signer: "person", name },
+    });
+    const owing = async (name: string, holds: string): Promise<{ who: Member; floor: ForSaleLine }> => {
+      const who = await member(s, name);
+      const held = await give(s, who, holds);
+      await sql`UPDATE gym_member_bills SET due_on = due_on - 30 WHERE gym_id = ${s.id} AND held_membership_id = ${held}`;
+      const floor = (await forSale(s, who, "?repeating=true&iphone=true")).items.find((i) => i.name === "Gym floor");
+      if (floor === undefined) throw new Error("the gym floor is not for sale");
+      return { who, floor };
+    };
+    const message = (res: { body: string }) => (JSON.parse(res.body) as { error: string; message: string });
+    const leah = await owing("Leah Morgan", "Unlimited classes");
+    const onIphone = await send("POST", s.path("/for-sale/purchases?iphone=true"), leah.who.cookies, buyBody(leah.floor, "Leah Morgan"));
+    expect(onIphone.statusCode, onIphone.body).toBe(409);
+    expect(message(onIphone)).toMatchObject({ error: "app_purchase_owed", message: "You owe £2,500.00 at Owed Studio. It must be paid before you buy this." });
+    const onAndroid = await send("POST", s.path("/for-sale/purchases"), leah.who.cookies, buyBody(leah.floor, "Leah Morgan"));
+    expect(message(onAndroid)).toMatchObject({ error: "app_purchase_owed", message: APP_PURCHASE_WORDS.owed("£2,500.00", "Owed Studio") });
+    // Owing on what nothing keeps out: as before, on an iPhone too.
+    const sam = await owing("Sam Lee", "Spin 10-class pack");
+    const samOnIphone = await send("POST", s.path("/for-sale/purchases?iphone=true"), sam.who.cookies, buyBody(sam.floor, "Sam Lee"));
+    expect(message(samOnIphone)).toMatchObject({ error: "app_purchase_owed", message: APP_PURCHASE_WORDS.owed("£3,000.00", "Owed Studio") });
+    expect((await send("POST", s.path("/for-sale/purchases?iphone=yes"), sam.who.cookies, buyBody(sam.floor, "Sam Lee"))).statusCode).toBe(400);
   });
 
   it("the business turns the online classes off: the iPhone sells them again by itself", async () => {

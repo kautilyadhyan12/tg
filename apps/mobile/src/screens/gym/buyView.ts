@@ -16,6 +16,8 @@ export const forSalePath = (gymId: string): string => `${gymPath(gymId)}/for-sal
 export const forSaleListPath = (gymId: string, code = "", iphone = false): string =>
   `${forSalePath(gymId)}?repeating=true${iphone ? "&iphone=true" : ""}${code === "" ? "" : `&code=${encodeURIComponent(code)}`}`;
 export const purchasesPath = (gymId: string): string => `${forSalePath(gymId)}/purchases`;
+/** Pay, as this phone sends it: an iPhone says so, so a refusal names no way to pay that Apple's rule keeps out (41l-ii). */
+export const purchasePostPath = (gymId: string, iphone: boolean): string => `${purchasesPath(gymId)}${iphone ? "?iphone=true" : ""}`;
 export const purchaseClosePath = (gymId: string, purchaseId: string): string => `${purchasesPath(gymId)}/${encodeURIComponent(purchaseId)}/close`;
 
 export const BUY = "Buy";

@@ -164,6 +164,10 @@ export const forSaleResponseSchema = z
       .strict()
       .nullable()
       .default(null),
+    /** Apple's rule keeps a card out of the iPhone app here (41l-ii, `iphoneSales.ts`): a card saved now would pay for a
+     *  membership, the reader's or one they pay for, that can book an online class, at a business outside the United
+     *  States. Buy offers no Add card or Update card. Sent only to a phone that asks (`iphone`). */
+    cardNotOnIphone: z.literal(true).optional(),
   })
   .strict();
 export type ForSaleResponse = z.infer<typeof forSaleResponseSchema>;

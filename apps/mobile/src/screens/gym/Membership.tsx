@@ -17,7 +17,7 @@ import { AgreementPage, type AgreementPlace } from "./Agreement";
 import { membershipAgreementRow } from "./agreementView";
 import { CancelBox, KeepBox, type BoxFor } from "./CancelBox";
 import { CardNotHere, CardOnFile } from "./CardOnFile";
-import { CARD_NOT_READ, askedCardStep, cardBox, cardRemovedLine, cardSavedLine, cardsNotSavedLine, myCardPath, myCardRemovePath, removeRefusalLine } from "./cardView";
+import { CARD_NOT_IN_APP, CARD_NOT_READ, askedCardStep, cardBox, cardRemovedLine, cardSavedLine, cardsNotSavedLine, myCardPath, myCardReadPath, myCardRemovePath, removeRefusalLine } from "./cardView";
 import { RemoveCardAsk, type RemoveAsk } from "./RemoveCardAsk";
 import { BUY_A_MEMBERSHIP } from "./buyView";
 import { NotPaidInApp, PayButton, PayLines } from "./PayPart";
@@ -167,7 +167,7 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
   const loadCard = useCallback(async () => {
     cardStarted.current += 1;
     const number = cardStarted.current;
-    const answer = await session.signedIn({ method: "GET", path: myCardPath(place.id) }, myCardResponseSchema);
+    const answer = await session.signedIn({ method: "GET", path: myCardReadPath(place.id, Platform.OS === "ios") }, myCardResponseSchema);
     if (!live.current || number !== cardStarted.current) return;
     if (answer.kind !== "ok") {
       if (cardAsked.current) setCardFailed(true);
@@ -318,7 +318,7 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
                   />
                 ) : null
               ) : place.addCard === true && cardBox(card, cardSaid !== null) === null && askedCardStep(card) === "off" ? (
-                <CardNotHere onLayout={cardDrawn} line={cardsNotSavedLine(card.gymName)} onAgain={null} />
+                <CardNotHere onLayout={cardDrawn} line={card.notOnIphone === true ? CARD_NOT_IN_APP : cardsNotSavedLine(card.gymName)} onAgain={null} />
               ) : (
                 <CardOnFile
                   onLayout={cardDrawn}

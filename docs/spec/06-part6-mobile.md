@@ -423,7 +423,10 @@ services must use in-app purchase."* Kd's option 1 (`rulings/2026-12-16-41l.md`)
 that can book an online class on the timetable (a class not ended, or a time slot still running, of a class type it
 includes; a gym-floor membership books the open-gym ones) reads, and where Buy was it says "Not available for purchase in
 the app."; its bills say "Payment is not available in the app." where Pay now was; its cancel box says what is still owed
-without where to pay it. Nothing more is said. Fees, which buy nothing, are paid as before; so is everything else, at a US
+without where to pay it. Where a card saved now would pay for it (the member's or a member's they pay for), no card is
+added or updated in the app ("Cards cannot be added in the app."; Buy's card step says "Payment is not available in the
+app."); Buy's "you owe" says "It must be paid before you buy this."; and an online class's refusal names no front desk.
+Nothing more is said. The business's website tells such a member to buy it in the app on Android, or at the front desk. Fees, which buy nothing, are paid as before; so is everything else, at a US
 business, and on Android. The iPhone asks with `iphone=true` and the server marks what is kept out (`notOnIphone`,
 `packages/shared/src/iphoneSales.ts`), so a phone built before reads as it did. The console says it under Online class at a
 business in a Square country outside the US.

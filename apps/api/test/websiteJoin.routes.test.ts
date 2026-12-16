@@ -13,6 +13,8 @@ import {
   squareFinishResponseSchema,
   websiteJoinPaymentResponseSchema,
   websiteJoinQuoteResponseSchema,
+  WEBSITE_JOIN_WORDS,
+  type GymClassesResponse,
   type GymMembershipTypesResponse,
   type WebsiteJoinPaymentResponse,
   type WebsiteJoinQuoteResponse,
@@ -117,6 +119,9 @@ d("Pay online when joining from the website: given once, on the right record, on
     await sql`DELETE FROM gym_member_payments WHERE gym_id IN (${mineSql})`;
     await sql`DELETE FROM gym_held_memberships WHERE gym_id IN (${mineSql})`;
     await sql`DELETE FROM gym_membership_types WHERE gym_id IN (${mineSql})`;
+    await sql`DELETE FROM gym_class_sessions WHERE gym_id IN (${mineSql})`;
+    await sql`DELETE FROM gym_class_schedules WHERE gym_id IN (${mineSql})`;
+    await sql`DELETE FROM gym_class_types WHERE gym_id IN (${mineSql})`;
     await sql`DELETE FROM gym_agreements WHERE gym_id IN (${mineSql})`;
     await sql`DELETE FROM gym_agreement_documents WHERE gym_id IN (${mineSql})`;
     await sql`DELETE FROM gym_invite_sends WHERE gym_id IN (${mineSql})`;
@@ -773,6 +778,48 @@ d("Pay online when joining from the website: given once, on the right record, on
     expect(twice.statusCode, twice.body).toBe(409);
     expect(errorOf(twice)).toBe("already_held");
     expect(await pagesOf(gym.id)).toBe(2);
+  });
+
+  it("a member the app holds, buying what books an online class outside the US: on Android or at the front desk, never only 'in the app' (41l-ii)", async () => {
+    clock = new Date();
+    const gym = await makeGym("Web Join Toronto", account(`WJTO${uniq().slice(-6)}`, "CA"), "CA");
+    const pack = await addType(gym, { name: "10-class pack" });
+    await showOnPage(gym, [pack]);
+    // Hatha Yoga streamed on Zoom on weekday mornings; the pack includes every class.
+    const made = await send("POST", `/v1/orgs/${gym.id}/classes`, gym.owner.cookies, { name: "Hatha Yoga", minutes: 60, places: 20, colour: "blue" });
+    expect(made.statusCode, made.body).toBe(201);
+    const typeId = (JSON.parse(made.body) as GymClassesResponse).entries.find((e) => e.type.name === "Hatha Yoga")?.type.id ?? "";
+    const today = (await sql<{ d: string }[]>`SELECT ((${clock}::timestamptz AT TIME ZONE 'America/Chicago')::date)::text AS d`)[0]?.d ?? "";
+    const slot = await send("POST", `/v1/orgs/${gym.id}/classes/${typeId}/repeats`, gym.owner.cookies, {
+      weekdays: [1, 2, 3, 4, 5],
+      startMinute: 420,
+      startsOn: today,
+      minutes: 60,
+      places: 20,
+      coachUserId: null,
+      online: true,
+      onlineLink: "https://us02web.zoom.us/j/81234567890?pwd=hatha",
+    });
+    expect([200, 201], slot.body).toContain(slot.statusCode);
+    const slotId = (JSON.parse(slot.body) as GymClassesResponse).entries.find((e) => e.type.id === typeId)?.schedules[0]?.id ?? "";
+
+    const email = visitor();
+    const entry = await addRecord(gym, "Mia Chen", email);
+    const mia = await signedIn(email, "Mia Chen");
+    await sql`INSERT INTO gym_members (gym_id, user_id, entry_id) VALUES (${gym.id}, ${mia.userId}, ${entry})`;
+    const q = await quote(gym, pack, "Mia Chen");
+    const code = await askCode(gym, email);
+    const online = await pay(gym, q, { name: "Mia Chen", email, code });
+    expect(online.statusCode, online.body).toBe(409);
+    expect(JSON.parse(online.body)).toMatchObject({ error: "in_app", message: WEBSITE_JOIN_WORDS.in_app_online("Web Join Toronto") });
+    expect(WEBSITE_JOIN_WORDS.in_app_online("Web Join Toronto")).toBe("You're already a member of Web Join Toronto in the KWAZO app. Buy this in the app on Android, or at the front desk.");
+
+    // The business turns the class back to the room: the app sells it on every phone again, and the website says so.
+    const off = await send("PUT", `/v1/orgs/${gym.id}/class-repeats/${slotId}/online`, gym.owner.cookies, { online: false, onlineLink: null });
+    expect(off.statusCode, off.body).toBe(200);
+    const again = await pay(gym, q, { name: "Mia Chen", email, code });
+    expect(again.statusCode, again.body).toBe(409);
+    expect(JSON.parse(again.body)).toMatchObject({ error: "in_app", message: WEBSITE_JOIN_WORDS.in_app("Web Join Toronto") });
   });
 
   it("an enquiry with the same email and name is marked Joined once they pay", async () => {
