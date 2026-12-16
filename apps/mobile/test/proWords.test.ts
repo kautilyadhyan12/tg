@@ -2,7 +2,22 @@
 // free person, a paying one, a member of a business, and what the Delete account box warns of.
 import type { SubscriptionView } from "@app/shared";
 import { describe, expect, it } from "vitest";
-import { PRO_GIVES, continueLabel, dayText, deleteWarning, deleteWarningUnread, haveLine, namesLine, savingPercent, subscriptionLines } from "../src/purchases/words";
+import {
+  PRO_GIVES,
+  continueLabel,
+  dayText,
+  deleteWarning,
+  deleteWarningUnread,
+  haveLine,
+  namesLine,
+  packStoreWords,
+  proStoreWords,
+  renewsLine,
+  savingPercent,
+  sellerName,
+  sellerOfPhone,
+  subscriptionLines,
+} from "../src/purchases/words";
 
 // Midday, so the day is the same on any phone's clock.
 const END = "2027-12-13T12:00:00.000Z";
@@ -107,6 +122,67 @@ describe("the Delete account box, the plan not read (round one's H1)", () => {
     ["ios", "If you pay for KWAZO Pro in the App Store, deleting your account doesn’t cancel it. Cancel it in the App Store first.", "Open the App Store"],
   ])("%s", (os, words, label) => {
     expect(deleteWarningUnread(os)).toMatchObject({ words, label });
+  });
+});
+
+// Each store in its own words (41l): Apple's account is the "Apple Account" (renamed from Apple ID in 2024), and an App
+// Store purchase that waits is one waiting to be approved (Ask to Buy); Google Play's words are 21e-ii's and 21i-ii's,
+// unchanged.
+describe("the words that name the store (41l)", () => {
+  it("each phone's store", () => {
+    expect([sellerOfPhone("android"), sellerOfPhone("ios")]).toEqual(["google_play", "app_store"]);
+    expect([sellerName("google_play"), sellerName("app_store")]).toEqual(["Google Play", "the App Store"]);
+    expect(renewsLine(sellerName("app_store"))).toBe("Renews by itself until you cancel it in the App Store.");
+  });
+
+  it("KWAZO Pro's", () => {
+    expect(proStoreWords("google_play")).toEqual({
+      already: "This Google Play account already has KWAZO Pro. Press Restore purchases.",
+      restoredNone: "No KWAZO Pro was found on this Google Play account.",
+      receivedText: "Google Play has your payment. KWAZO Pro can take a minute to show here.",
+      pendingText: "Google Play is waiting for your payment to go through. KWAZO Pro starts once it does.",
+    });
+    expect(proStoreWords("app_store")).toEqual({
+      already: "This Apple Account already has KWAZO Pro. Press Restore purchases.",
+      restoredNone: "No KWAZO Pro was found on this Apple Account.",
+      receivedText: "The App Store has your payment. KWAZO Pro can take a minute to show here.",
+      pendingText: "The App Store is waiting for your purchase to be approved. KWAZO Pro starts once it is.",
+    });
+  });
+
+  it("the extra photo scans'", () => {
+    expect(packStoreWords("google_play")).toEqual({
+      none: "Extra scans aren’t sold to this Google Play account.",
+      receivedText: "Google Play has your payment. Your scans can take a minute to show here.",
+      pendingText: "Your scans are added once Google Play has your payment.",
+      finishing: "Google Play is still finishing your last purchase. Check again in a minute.",
+    });
+    expect(packStoreWords("app_store")).toEqual({
+      none: "Extra scans aren’t sold to this Apple Account.",
+      receivedText: "The App Store has your payment. Your scans can take a minute to show here.",
+      pendingText: "Your scans are added once your purchase is approved.",
+      finishing: "The App Store is still finishing your last purchase. Check again in a minute.",
+    });
+  });
+
+  it("Settings' Subscription part for a plan bought on an iPhone: managed in the App Store, wherever it is read", () => {
+    const apple = "https://apps.apple.com/account/subscriptions";
+    expect(subscriptionLines(view(own({ from: "app_store" })))).toEqual({
+      plan: "KWAZO Pro · Yearly",
+      date: { label: "Renews", value: "13 Dec 2027" },
+      problem: null,
+      note: null,
+      action: { kind: "manage", label: "Manage in the App Store", url: apple },
+    });
+    expect(subscriptionLines(view(own({ from: "app_store", status: "past_due" })))).toMatchObject({
+      problem: "The App Store couldn’t take your last payment. Update it to keep KWAZO Pro.",
+      action: { kind: "manage", label: "Fix in the App Store", url: apple },
+    });
+    expect(deleteWarning(view(own({ from: "app_store" })))).toEqual({
+      words: "Deleting your account doesn’t cancel KWAZO Pro. The App Store keeps charging you until you cancel it there.",
+      label: "Cancel in the App Store",
+      url: apple,
+    });
   });
 });
 

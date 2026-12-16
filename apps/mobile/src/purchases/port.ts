@@ -5,6 +5,7 @@
 // bought: a purchase is never made, or restored, for whoever used the phone before them. The phone's word that it
 // bought is never believed: the server asks RevenueCat itself (`POST /v1/subscription/check`).
 import { createContext, useContext } from "react";
+import type { Seller } from "./words";
 
 export type Interval = "month" | "year";
 
@@ -47,8 +48,10 @@ export type PackPriceAnswer =
   | { kind: "failed" };
 
 export interface PurchaseStore {
-  /** The store's name, as the page says it ("Google Play"). */
+  /** The store's name, as the page says it ("Google Play", "the App Store"). */
   name: string;
+  /** The store this phone sells through (41l), whose words the page says: a laptop's Test Store copy names its phone's. */
+  seller: Seller;
   /** RevenueCat's Test Store, on a laptop's copy: what it sells is never counted, so the page says so (round one's L6). */
   test: boolean;
   /** Names the signed-in person to the store, by their own id, switching from anybody before them. False: the store
@@ -63,7 +66,7 @@ export interface PurchaseStore {
   buyPack(userId: string): Promise<BuyAnswer>;
 }
 
-/** Null where nothing is sold: an iPhone until it sells through the App Store (41l), or a build with no key. */
+/** Null where nothing is sold: a build with no key, or with a key of the other phone's store (`seller.ts`). */
 export const PurchaseStoreContext = createContext<PurchaseStore | null>(null);
 
 export const usePurchaseStore = (): PurchaseStore | null => useContext(PurchaseStoreContext);

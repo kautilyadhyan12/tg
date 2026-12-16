@@ -146,7 +146,8 @@ describe("what RevenueCat's answer says a person has", () => {
     ["RevenueCat's sample products under our entitlement", answer("annual"), "unsold"],
     ["our subscription without its base plan", answer("kwazo_pro"), "unsold"],
     ["the base plan in capitals", answer("kwazo_pro:MONTHLY"), "unsold"],
-    ["an App Store product (41l's, not sold yet)", answer("kwazo_pro_monthly", { store: "app_store" }), "unsold"],
+    ["the App Store's monthly (41l)", answer("kwazo_pro_monthly", { store: "app_store" }), "plan"],
+    ["the App Store's yearly (41l)", answer("kwazo_pro_yearly", { store: "app_store" }), "plan"],
     ["Kd's monthly gift from the dashboard", answer("rc_promo_pro_monthly", { store: "promotional" }), "plan"],
     ["Kd's yearly gift", answer("rc_promo_pro_yearly", { store: "promotional" }), "plan"],
     // What RevenueCat really answered on 2026-12-11 for a gift given with an end date (21e-i's run on Kd's project).
@@ -266,7 +267,7 @@ describe("WORST THING: only a store that counts gives KWAZO Pro", () => {
     ],
     // The three that count.
     ["Google Play", answer("kwazo_pro:monthly", { store: "play_store" }), "pro_us_m"],
-    ["the App Store", answer("kwazo_pro:yearly", { store: "app_store" }), "pro_us_y"],
+    ["the App Store", answer("kwazo_pro_yearly", { store: "app_store" }), "pro_us_y"],
     ["Kd's own gift", answer("rc_promo_pro_yearly", { store: "promotional" }), "pro_us_y"],
   ])("%s", (_name, customer, expected) => {
     const read = readStorePlan(customer);
@@ -304,6 +305,103 @@ describe("WORST THING: only a store that counts gives KWAZO Pro", () => {
       monthly: { store: "test_store", ends: NOW + 300 * DAY },
     });
     expect(plan(readStorePlan(customer))).toMatchObject({ planCode: "pro_us_m", periodEnd: new Date(NOW + 6 * DAY) });
+  });
+});
+
+// WORST THING (41l): Ravi pays Apple on his iPhone and stays free, or somebody gets KWAZO Pro nobody paid for. The App
+// Store names a plan by its own product id (App Store Connect's, which has no base plans: `kwazo_pro_monthly`), never
+// Google's `kwazo_pro:monthly`; a product counts only from the store that sells it. The outside cases: RevenueCat's own
+// sample answer's App Store subscription, word for word, and the shapes RevenueCat's customer info model page names
+// for the App Store (its `mac_app_store`, `ownership_type` FAMILY_SHARED, Apple's sandbox for TestFlight and App Review).
+describe("WORST THING (41l): the App Store's plans count only as the App Store sold them", () => {
+  const plan = (r: Reading) => (r.kind === "plan" ? r.plan : null);
+  const planCode = (r: Reading) => (r.kind === "plan" ? (r.plan.planCode ?? "unsold") : r.kind);
+
+  it.each([
+    ["the monthly, bought on an iPhone", answer("kwazo_pro_monthly", { store: "app_store" }), "pro_us_m"],
+    ["the yearly", answer("kwazo_pro_yearly", { store: "app_store" }), "pro_us_y"],
+    // TestFlight's testers and Apple's own reviewers buy in Apple's sandbox, for nothing, as Google's testers do with its test cards.
+    ["a TestFlight tester's or Apple's reviewer's purchase", answer("kwazo_pro_monthly", { store: "app_store", is_sandbox: true }), "pro_us_m"],
+    // Family Sharing is never switched on for KWAZO Pro; were it, the family's organiser paid for it.
+    ["shared by Apple's Family Sharing", answer("kwazo_pro_yearly", { store: "app_store", ownership_type: "FAMILY_SHARED" }), "pro_us_y"],
+    // A name the other store sells is no product of this one.
+    ["Google Play's name, said to be sold by the App Store", answer("kwazo_pro:monthly", { store: "app_store" }), "unsold"],
+    ["the App Store's name, said to be sold by Google Play", answer("kwazo_pro_yearly", { store: "play_store" }), "unsold"],
+    ["the App Store's name, bought from RevenueCat's Test Store", answer("kwazo_pro_yearly", { store: "test_store", is_sandbox: true }), "none"],
+    ["the Mac App Store: KWAZO has no Mac app", answer("kwazo_pro_yearly", { store: "mac_app_store" }), "none"],
+    ["the App Store's name in capitals", answer("KWAZO_PRO_MONTHLY", { store: "app_store" }), "unsold"],
+    ["a word every object knows, as a product", answer("constructor", { store: "app_store" }), "unsold"],
+    ["...and another", answer("toString", { store: "play_store" }), "unsold"],
+  ])("%s", (_name, customer, expected) => {
+    expect(planCode(readStorePlan(customer))).toBe(expected);
+  });
+
+  it("RevenueCat's own sample answer's App Store subscription, word for word, under our product's name: read, sandbox, ended", () => {
+    const sub = REVENUECAT_SAMPLE.subscriber.subscriptions.onemonth;
+    const customer = revenueCatCustomerSchema.parse({
+      ...REVENUECAT_SAMPLE,
+      subscriber: {
+        ...REVENUECAT_SAMPLE.subscriber,
+        entitlements: { pro: { expires_date: sub.expires_date, grace_period_expires_date: null, product_identifier: "kwazo_pro_monthly", purchase_date: sub.purchase_date } },
+        subscriptions: { kwazo_pro_monthly: sub },
+      },
+    });
+    expect(plan(readStorePlan(customer))).toMatchObject({
+      planCode: "pro_us_m",
+      status: "expired",
+      store: "app_store",
+      sandbox: true,
+      periodEnd: new Date("2019-06-17T22:47:55Z"),
+    });
+  });
+
+  it.each([
+    // name, answer, status, plan, cancel at the end, period end
+    ["auto-renew turned off in the iPhone's settings: paid to the end", answer("kwazo_pro_monthly", { store: "app_store", unsubscribe_detected_at: iso(NOW - DAY) }), "active", "pro_us_m", true, NOW + 20 * DAY],
+    [
+      "Apple retrying a failed payment with its Billing Grace Period on: still on, marked",
+      answer("kwazo_pro_monthly", { store: "app_store", billing_issues_detected_at: iso(NOW - DAY) }, { entitlementExpires: iso(NOW - DAY), grace: iso(NOW + 15 * DAY) }),
+      "past_due",
+      "pro_us_m",
+      false,
+      NOW + 15 * DAY,
+    ],
+    [
+      "Apple retrying with no grace period: off at the end of what was paid",
+      answer("kwazo_pro_monthly", { store: "app_store", billing_issues_detected_at: iso(NOW - DAY) }, { entitlementExpires: iso(NOW - DAY) }),
+      "expired",
+      "pro_us_m",
+      false,
+      NOW - DAY,
+    ],
+    ["refunded by Apple: over at once", answer("kwazo_pro_yearly", { store: "app_store", refunded_at: iso(NOW - 1000) }), "expired", "pro_us_y", false, NOW + 20 * DAY],
+  ])("%s", (_name, customer, status, code, cancel, end) => {
+    const p = plan(readStorePlan(customer));
+    expect(p).toMatchObject({ status, planCode: code, cancelAtPeriodEnd: cancel, store: "app_store" });
+    expect(p?.periodEnd.getTime()).toBe(end);
+  });
+
+  it("moved up to the yearly in the App Store: the yearly is read, and the row's plan changes", () => {
+    const customer = several("kwazo_pro_yearly", {
+      kwazo_pro_monthly: { store: "app_store", ends: NOW - 1000 },
+      kwazo_pro_yearly: { store: "app_store", ends: NOW + 365 * DAY },
+    });
+    expect(plan(readStorePlan(customer))).toMatchObject({ planCode: "pro_us_y", status: "active", store: "app_store" });
+    const live = { status: "active" as const, planCode: "pro_us_m", periodEnd: new Date(NOW - 1000), cancelAtPeriodEnd: false, answeredAt: new Date(NOW - DAY) };
+    expect(decideStoreRow({ row: live, reading: readStorePlan(customer), otherLive: false })).toMatchObject({ kind: "update", event: "plan_changed" });
+  });
+
+  it("an App Store product that is not ours, on a person with no plan, gives nothing", () => {
+    expect(decideStoreRow({ row: null, reading: readStorePlan(answer("kwazo_pro:yearly", { store: "app_store" })), otherLive: false })).toEqual({ kind: "ignore", reason: "unknown" });
+    expect(decideStoreRow({ row: null, reading: readStorePlan(answer("constructor", { store: "app_store" })), otherLive: false })).toEqual({ kind: "ignore", reason: "unknown" });
+  });
+
+  it("paying on both phones: the later-ending is read, whichever store sold it", () => {
+    const customer = several("kwazo_pro_yearly", {
+      "kwazo_pro:monthly": { store: "play_store", ends: NOW + 5 * DAY },
+      kwazo_pro_yearly: { store: "app_store", ends: NOW + 300 * DAY },
+    });
+    expect(plan(readStorePlan(customer))).toMatchObject({ planCode: "pro_us_y", store: "app_store", periodEnd: new Date(NOW + 300 * DAY) });
   });
 });
 
@@ -383,7 +481,7 @@ describe("what is written", () => {
 
   it("the store that sold it is written only when it counts, and an ending keeps the row's", () => {
     const storeOf = (d: ReturnType<typeof decide>) => (d.kind === "update" ? d.to.store : d.kind === "insert" ? d.plan.store : "none");
-    expect(storeOf(decide(row(), read(answer("kwazo_pro:yearly", { store: "app_store" }))))).toBe("app_store");
+    expect(storeOf(decide(row(), read(answer("kwazo_pro_yearly", { store: "app_store" }))))).toBe("app_store");
     expect(storeOf(decide(row(), read(answer("rc_promo_pro_monthly", { store: "promotional" }, { entitlementExpires: iso(NOW + 40 * DAY) }))))).toBe("promotional");
     expect(storeOf(decide(row(), read(answer(null))))).toBeNull();
     expect(storeOf(decide(null, read(answer("kwazo_pro:monthly"))))).toBe("play_store");

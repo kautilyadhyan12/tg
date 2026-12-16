@@ -1,6 +1,6 @@
 import type { ScanPacksView } from "@app/shared";
 import { useEffect, useRef, useState } from "react";
-import { Image, StyleSheet, View } from "react-native";
+import { Image, Platform, StyleSheet, View } from "react-native";
 import { Button } from "../../look/Button";
 import { colours, sizes } from "../../look/colours";
 import { Icon, type IconName } from "../../look/Icon";
@@ -8,12 +8,13 @@ import { pictures } from "../../look/pictures";
 import { Sheet } from "../../look/Sheet";
 import { Txt } from "../../look/Txt";
 import { usePurchaseStore, type PackPriceAnswer } from "../../purchases/port";
+import { packStoreWords, sellerName, sellerOfPhone } from "../../purchases/words";
 import { useSession } from "../../session/SessionProvider";
 import { PACK_WORDS, addedWords, afterOwnWords, buyWords, mostADayWords, readPacksAfterPaying, throughWords, wholePrice, type PackWaiting } from "./scanPack";
 
 // The box that sells 100 extra photo scans (ROADMAP Stage 5 21i-ii; Kd's drawing of 2026-12-15, rulings/2026-12-15-21i-ii.md),
-// opened from the camera's "Get 100 more photo scans" or its shutter once the day's scans are used. Google Play takes the
-// payment; the server asks RevenueCat itself (`POST /v1/subscription/check`) and only its count of extra scans says they were
+// opened from the camera's "Get 100 more photo scans" or its shutter once the day's scans are used. The store takes the
+// payment (Google Play, or the App Store on an iPhone, 41l); the server asks RevenueCat itself (`POST /v1/subscription/check`) and only its count of extra scans says they were
 // added. The phone's word that it bought is never believed, and nothing is bought, or shown, for anybody but the person
 // signed in when it was pressed.
 
@@ -43,6 +44,9 @@ interface ScanPackBoxProps {
 
 export function ScanPackBox({ open, ownADay, trialScans = null, mostADay, before, waiting, onClose, onChanged, onWaiting, onPrice, onUnsold }: ScanPackBoxProps) {
   const store = usePurchaseStore();
+  // The words that name the store: this phone's own where nothing is sold here.
+  const seller = store?.seller ?? sellerOfPhone(Platform.OS);
+  const storeWords = packStoreWords(seller);
   const { session, state } = useSession();
   const me = state.kind === "in" ? state.user.id : null;
   const [stage, setStage] = useState<Stage>({ kind: "offer" });
@@ -130,7 +134,7 @@ export function ScanPackBox({ open, ownADay, trialScans = null, mostADay, before
     paidAt.current = Date.now();
     if (bought.kind === "bought") await confirm(id, "received");
     else if (bought.kind === "pending") await confirm(id, "pending");
-    else if (bought.kind === "already") setSaid(PACK_WORDS.finishing);
+    else if (bought.kind === "already") setSaid(storeWords.finishing);
     else if (bought.kind === "not_allowed") setSaid(PACK_WORDS.notAllowed);
     else if (bought.kind === "offline") setSaid(PACK_WORDS.offline);
     else if (bought.kind === "failed") setSaid(PACK_WORDS.buyFailed);
@@ -177,7 +181,7 @@ export function ScanPackBox({ open, ownADay, trialScans = null, mostADay, before
               )}
               <Button label={PACK_WORDS.notNow} kind="link" onPress={onClose} style={styles.middle} />
               <Txt kind="body" style={styles.centre}>
-                {throughWords(store?.name ?? "Google Play")}
+                {throughWords(store?.name ?? sellerName(seller))}
               </Txt>
             </>
           ) : price.kind === "loading" ? (
@@ -187,7 +191,7 @@ export function ScanPackBox({ open, ownADay, trialScans = null, mostADay, before
           ) : (
             <>
               <Txt kind="body" style={styles.centre}>
-                {price.kind === "none" ? PACK_WORDS.none : price.kind === "offline" ? PACK_WORDS.offline : PACK_WORDS.priceFailed}
+                {price.kind === "none" ? storeWords.none : price.kind === "offline" ? PACK_WORDS.offline : PACK_WORDS.priceFailed}
               </Txt>
               {price.kind === "none" ? (
                 <Button label="Close" wide onPress={onClose} />
@@ -212,7 +216,7 @@ export function ScanPackBox({ open, ownADay, trialScans = null, mostADay, before
         </View>
       ) : (
         <View style={styles.result} testID="scan-pack-waiting">
-          <Txt style={styles.centre}>{stage.kind === "pending" ? PACK_WORDS.pendingText : PACK_WORDS.receivedText}</Txt>
+          <Txt style={styles.centre}>{stage.kind === "pending" ? storeWords.pendingText : storeWords.receivedText}</Txt>
           {said === null ? null : (
             <Txt kind="body" style={styles.centre}>
               {said}

@@ -63,7 +63,8 @@ d("a plan bought on Google Play reaches the server (real Postgres, RevenueCat's 
   /** One run of the worker's minute, a second ahead (an event's not_before is Postgres's clock). */
   const runWorker = (aheadMs = 1000) => processStoreEvents({ sql, redis, revenueCat, log: silent, now: () => new Date(Date.now() + aheadMs) });
 
-  function customer(id: string, product: string | null, sub: Record<string, unknown> = {}, ent: { expires?: number; grace?: number | null } = {}) {
+  /** `also`: other purchases the record still holds beside the entitled one (an App Store upgrade keeps the old plan's). */
+  function customer(id: string, product: string | null, sub: Record<string, unknown> = {}, ent: { expires?: number; grace?: number | null } = {}, also: Record<string, object> = {}) {
     // RevenueCat answers about an id with the record of the customer it was first known as.
     const expires = new Date(ent.expires ?? Date.now() + 30 * DAY).toISOString();
     const grace = ent.grace === undefined || ent.grace === null ? null : new Date(ent.grace).toISOString();
@@ -97,6 +98,7 @@ d("a plan bought on Google Play reaches the server (real Postgres, RevenueCat's 
                   unsubscribe_detected_at: null,
                   ...sub,
                 },
+                ...also,
               },
       },
     };
@@ -359,6 +361,96 @@ d("a plan bought on Google Play reaches the server (real Postgres, RevenueCat's 
     await runWorker();
     expect((await plan(other)).source).toBe("free");
     expect(await storeRows(anon)).toHaveLength(1);
+  });
+
+  // ---- the App Store (41l): Ravi pays on his iPhone ---------------------------------------------
+
+  /** RevenueCat now holds Ravi's App Store plan: its own product names, its own store. */
+  const paysApple = (id: string, sub: Record<string, unknown> = {}, ent: { expires?: number; grace?: number | null } = {}, product = "kwazo_pro_monthly") => {
+    pays(id, { store: "app_store", store_transaction_id: "2000000815361234", ...sub }, ent, product);
+  };
+  const apple = (type: string, people: Record<string, unknown>, id?: string) =>
+    event(type, { store: "APP_STORE", product_id: "kwazo_pro_monthly", environment: "PRODUCTION", ...people }, id);
+  const storeOf = async (id: string) =>
+    (await sql<{ store: string | null }[]>`SELECT store FROM subscriptions WHERE owner_type = 'user' AND owner_id = ${id}`).map((r) => r.store);
+
+  it("WORST THING (41l): Ravi pays Apple and has KWAZO Pro at once; Apple's message twice and two workers at once are one plan and one note", async () => {
+    const ravi = await person("Ravi");
+    paysApple(ravi);
+    const body = apple("INITIAL_PURCHASE", { app_user_id: ravi }, "evt-apple-the-same-one");
+    expect((await send(body)).statusCode).toBe(200);
+    expect((await send(body)).statusCode).toBe(200);
+    expect(await kept()).toHaveLength(1);
+    expect((await send(apple("RENEWAL", { app_user_id: ravi }))).statusCode).toBe(200);
+    await Promise.all([runWorker(), runWorker()]);
+    await runWorker();
+    expect((await plan(ravi)).source).toBe("own_subscription");
+    expect(await rows(ravi)).toEqual([expect.objectContaining({ status: "active", code: "pro_us_m", ended_at: null })]);
+    expect(await storeOf(ravi)).toEqual(["app_store"]);
+    expect((await notes(ravi)).map((n) => n.action)).toEqual(["store_plan.activated"]);
+  });
+
+  it("WORST THING (41l): a message from Apple about Ravi never gives Leo anything, and Google's name from Apple gives nobody a plan", async () => {
+    const ravi = await person("Ravi");
+    const leo = await person("Leo");
+    paysApple(ravi, {}, {}, "kwazo_pro:monthly");
+    await send(apple("INITIAL_PURCHASE", { app_user_id: ravi, aliases: [ravi, leo] }));
+    await runWorker();
+    expect((await plan(ravi)).source).toBe("free");
+    expect((await plan(leo)).source).toBe("free");
+    expect(await rows(ravi)).toEqual([]);
+    expect(await rows(leo)).toEqual([]);
+  });
+
+  it("Apple's lifecycle: auto-renew off keeps it to the end; a failed payment in Apple's grace keeps it on; moved up to the yearly; refunded by Apple, free at once", async () => {
+    const ravi = await person("Ravi");
+    const end = Date.now() + 20 * DAY;
+    paysApple(ravi, {}, { expires: end });
+    await send(apple("INITIAL_PURCHASE", { app_user_id: ravi }));
+    await runWorker();
+    paysApple(ravi, { unsubscribe_detected_at: new Date().toISOString() }, { expires: end });
+    await send(apple("CANCELLATION", { app_user_id: ravi, cancel_reason: "UNSUBSCRIBE" }));
+    await runWorker();
+    expect(await rows(ravi)).toEqual([expect.objectContaining({ status: "active", cancel_at_period_end: true })]);
+    paysApple(ravi, { billing_issues_detected_at: new Date().toISOString() }, { expires: Date.now() - 1000, grace: Date.now() + 16 * DAY });
+    await send(apple("BILLING_ISSUE", { app_user_id: ravi }));
+    await runWorker();
+    expect(await rows(ravi)).toEqual([expect.objectContaining({ status: "past_due" })]);
+    expect((await plan(ravi)).source).toBe("own_subscription");
+    // Moved up to the yearly: as Apple's record stands after an upgrade, the monthly is still in it, ended at the move.
+    const movedAt = new Date().toISOString();
+    const monthlyEnded = {
+      kwazo_pro_monthly: {
+        billing_issues_detected_at: null,
+        expires_date: movedAt,
+        grace_period_expires_date: null,
+        is_sandbox: false,
+        ownership_type: "PURCHASED",
+        period_type: "normal",
+        refunded_at: null,
+        store: "app_store",
+        store_transaction_id: "2000000815361234",
+        unsubscribe_detected_at: null,
+      },
+    };
+    const yearEnd = Date.now() + 365 * DAY;
+    const yearly = { store: "app_store", store_transaction_id: "2000000815369999" };
+    records.set(ravi, () => customer(ravi, "kwazo_pro_yearly", yearly, { expires: yearEnd }, monthlyEnded));
+    await send(apple("PRODUCT_CHANGE", { app_user_id: ravi, new_product_id: "kwazo_pro_yearly" }));
+    await runWorker();
+    expect(await rows(ravi)).toEqual([expect.objectContaining({ status: "active", code: "pro_us_y", past_due_since: null })]);
+    records.set(ravi, () => customer(ravi, "kwazo_pro_yearly", { ...yearly, refunded_at: new Date().toISOString() }, { expires: yearEnd }, monthlyEnded));
+    await send(apple("CANCELLATION", { app_user_id: ravi, cancel_reason: "CUSTOMER_SUPPORT" }));
+    await runWorker();
+    expect((await plan(ravi)).source).toBe("free");
+    expect(await storeOf(ravi)).toEqual(["app_store"]);
+    expect((await notes(ravi)).map((n) => n.action)).toEqual([
+      "store_plan.activated",
+      "store_plan.cancel_scheduled",
+      "store_plan.payment_failed",
+      "store_plan.recovered",
+      "store_plan.ended",
+    ]);
   });
 
   // ---- what the store says, as the person lives it ----------------------------------------------

@@ -1,5 +1,6 @@
 // The one file that talks to RevenueCat's package (ROADMAP Stage 5 21e-ii, and 21i-ii's extra photo scans; react-native-purchases 11.1.0, its own
-// types read in the installed package, 2026-12-13). An adapter: the package's shapes stop here.
+// types read in the installed package, 2026-12-13). An adapter: the package's shapes stop here. The same calls sell through
+// Google Play on Android and the App Store on an iPhone (41l): RevenueCat's package opens each store's own box.
 //
 // The rules it keeps (rulings/2026-12-13-21e-ii.md):
 // - RevenueCat is started only for a person, by their own id: never with no id, so no purchase is ever made under a
@@ -7,12 +8,14 @@
 // - It is never signed out. RevenueCat's sign-out makes a nameless id, and with the project's "transfer" setting a
 //   nameless id that restores takes the purchase from the person who paid. The next person to sign in is switched to
 //   by their own id (`logIn`) before anything of theirs is read or bought.
-// - Right before Google's box opens, RevenueCat must hold this person's id; otherwise nothing is bought.
+// - Right before the store's box opens, RevenueCat must hold this person's id; otherwise nothing is bought.
 // - Nothing is sent to RevenueCat that it does not need: no diagnostics, no device ids for advertising partners.
 import { SCAN_PACK } from "@app/shared";
 import Purchases, { PRODUCT_CATEGORY, PURCHASES_ERROR_CODE, type PurchasesPackage, type PurchasesStoreProduct } from "react-native-purchases";
 import type { BuyAnswer, Interval, PackPriceAnswer, PricesAnswer, PurchaseStore, RestoreAnswer, StorePrice } from "./port";
+import type { SellsHere } from "./seller";
 import { noteUsedHere } from "./usedHere";
+import { sellerName } from "./words";
 
 /** The error's code, as RevenueCat's package rejects with it; null for anything else. */
 function codeOf(err: unknown): string | null {
@@ -44,7 +47,8 @@ function priceOf(pkg: PurchasesPackage, interval: Interval): StorePrice {
   return { interval, price: pkg.product.price, priceText: pkg.product.priceString, perMonthText: interval === "year" ? pkg.product.pricePerMonthString : null };
 }
 
-export function createPurchaseStore(apiKey: string): PurchaseStore {
+/** `sells`: which store the key sells through on this phone (`sellsHere`), never guessed from the key here. */
+export function createPurchaseStore(apiKey: string, sells: SellsHere): PurchaseStore {
   /** Who RevenueCat holds now, in this run of the app: one package a run, started once. */
   let holding: string | null = null;
   const packages = new Map<Interval, PurchasesPackage>();
@@ -77,9 +81,10 @@ export function createPurchaseStore(apiKey: string): PurchaseStore {
     }
   };
 
-  const test = apiKey.startsWith("test_");
+  const { seller, test } = sells;
   return {
-    name: test ? "the Test Store" : "Google Play",
+    name: test ? "the Test Store" : sellerName(seller),
+    seller,
     test,
     async prepare(userId) {
       const held = await hold(userId);
@@ -102,7 +107,7 @@ export function createPurchaseStore(apiKey: string): PurchaseStore {
       }
     },
     async buy(userId, interval): Promise<BuyAnswer> {
-      // The person RevenueCat holds is checked again just before Google's box: never somebody before them.
+      // The person RevenueCat holds is checked again just before the store's box: never somebody before them.
       if (!(await hold(userId))) return { kind: "offline" };
       // Only a price read for this person: a switch to them forgets the one before.
       const pkg = packages.get(interval);
@@ -126,7 +131,7 @@ export function createPurchaseStore(apiKey: string): PurchaseStore {
       }
     },
     async buyPack(userId): Promise<BuyAnswer> {
-      // As for a plan: the person RevenueCat holds is checked again just before Google's box, and only a price read for
+      // As for a plan: the person RevenueCat holds is checked again just before the store's box, and only a price read for
       // this person is bought.
       if (!(await hold(userId))) return { kind: "offline" };
       const product = pack;

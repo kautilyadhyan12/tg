@@ -39,11 +39,12 @@ function serverFor(packs: { offered: boolean; left: number; usableToday: number 
   return { fake, packs: now };
 }
 
-/** Google Play, stood in for: what it answers, and for whom it was asked. */
-function storeFor(answers: { price?: PackPriceAnswer; buy?: BuyAnswer; test?: boolean } = {}, onBuy: () => void = () => undefined): PurchaseStore & { calls: string[] } {
+/** Google Play, or the App Store on an iPhone (41l), stood in for: what it answers, and for whom it was asked. */
+function storeFor(answers: { price?: PackPriceAnswer; buy?: BuyAnswer; test?: boolean; apple?: boolean } = {}, onBuy: () => void = () => undefined): PurchaseStore & { calls: string[] } {
   const calls: string[] = [];
   return {
-    name: answers.test === true ? "the Test Store" : "Google Play",
+    name: answers.test === true ? "the Test Store" : answers.apple === true ? "the App Store" : "Google Play",
+    seller: answers.apple === true ? "app_store" : "google_play",
     test: answers.test === true,
     calls,
     prepare: (userId) => {
@@ -112,6 +113,39 @@ describe("WORST THING: only the server's count says the scans were added, and on
     await fireEvent.press(screen.getByRole("button", { name: "Scan a meal" }));
     expect(await screen.findByText("100 extra photo scans left.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: BUTTON })).toBeNull();
+  });
+
+  it("WORST THING (41l): Priya pays Apple on her iPhone: 'The App Store has your payment' until the server's count grows, then added", async () => {
+    const { fake, packs } = serverFor({ offered: true, left: 0, usableToday: 0 });
+    const store = storeFor({ apple: true });
+    await openCamera(fake, store);
+    await fireEvent.press(await screen.findByRole("button", { name: BUTTON }));
+    expect(await screen.findByText("Paid through the App Store.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Buy for ₹49" }));
+    const box = within(await screen.findByTestId("scan-pack-waiting"));
+    expect(box.getByText("The App Store has your payment. Your scans can take a minute to show here.")).toBeTruthy();
+    expect(screen.queryByText("Scans added")).toBeNull();
+    expect(screen.queryByText(/Google Play/)).toBeNull();
+    packs.left = 100;
+    packs.usableToday = 12;
+    await fireEvent.press(box.getByRole("button", { name: "Check again" }));
+    expect(await screen.findByText("Scans added")).toBeTruthy();
+    expect(store.calls).toEqual([`prepare ${RAVI.id}`, `packPrice ${RAVI.id}`, `buyPack ${RAVI.id}`]);
+  });
+
+  it("on an iPhone: an Apple Account the App Store sells nothing to, in Apple's words", async () => {
+    const { fake } = serverFor({ offered: true, left: 0, usableToday: 0 });
+    await openCamera(fake, storeFor({ apple: true, price: { kind: "none" } }));
+    await fireEvent.press(await screen.findByRole("button", { name: BUTTON }));
+    expect(await screen.findByText("Extra scans aren’t sold to this Apple Account.")).toBeTruthy();
+  });
+
+  it("on an iPhone: a purchase waiting for approval (Ask to Buy) says so in Apple's words", async () => {
+    const { fake } = serverFor({ offered: true, left: 0, usableToday: 0 });
+    await openCamera(fake, storeFor({ apple: true, buy: { kind: "pending" } }));
+    await fireEvent.press(await screen.findByRole("button", { name: BUTTON }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹49" }));
+    expect(within(await screen.findByTestId("scan-pack-waiting")).getByText("Your scans are added once your purchase is approved.")).toBeTruthy();
   });
 
   it("paid, and the server's count has not grown: never said added; the camera keeps saying so, with Check again, until it has", async () => {

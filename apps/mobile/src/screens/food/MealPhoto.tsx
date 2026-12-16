@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Image, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Modal } from "../../look/Modal";
 import { CAMERA_OFF } from "../../look/cameraWords";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -86,6 +86,7 @@ import { typedFromDraft } from "./labelRead";
 import { PACK_WORDS, buttonWords, canScanPhoto, labelCostWords, packWaitingFor, readPacksAfterPaying, scanFoot, wholePrice, type PackWaiting } from "./scanPack";
 import { ScanPackBox } from "./ScanPackBox";
 import { usePurchaseStore } from "../../purchases/port";
+import { packStoreWords, sellerOfPhone } from "../../purchases/words";
 import { SeeProButton } from "../pro/SeePro";
 import { useProState } from "../pro/ProState";
 import { PackWords } from "./PackWords";
@@ -456,8 +457,8 @@ function Camera({
   const { session, state } = useSession();
   const me = state.kind === "in" ? state.user.id : null;
   const store = usePurchaseStore();
-  // Nothing is offered where the store sells this person nothing (round one, L2): an iPhone until 41l, or a Google account
-  // the store has answered has no product (Google Play's country is not India).
+  // Nothing is offered where the store sells this person nothing (round one, L2): a build with no store, or an account the
+  // store has answered has no product (its country is not India).
   const sells = store !== null && packSold?.unsold !== true;
   const { now: proNow } = useProState();
   const [mode, setMode] = useState<CameraMode>(startMode);
@@ -610,7 +611,8 @@ function Camera({
   const trouble = scanning && look.kind === "trouble" ? look : null;
   const words = failed ?? (scanning ? (typing ? null : (trouble?.words ?? null)) : (notice?.words ?? null));
   const foot = scanFoot(scans, packs, proNow, sells, new Date());
-  const paying = packWaiting === null ? null : packWaiting.kind === "pending" ? PACK_WORDS.pendingText : PACK_WORDS.receivedText;
+  const packWords = packStoreWords(store?.seller ?? sellerOfPhone(Platform.OS));
+  const paying = packWaiting === null ? null : packWaiting.kind === "pending" ? packWords.pendingText : packWords.receivedText;
   const left = scanning ? "Barcode scans are free." : (paying ?? foot.line);
   /** What the line offers under it: Check again while a payment is on its way, the extra scans, or KWAZO Pro. */
   const offer =

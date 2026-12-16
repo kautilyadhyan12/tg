@@ -38,6 +38,7 @@ import { SessionProvider, useSession } from "./session/SessionProvider";
 import { TimeZoneSync } from "./session/TimeZoneSync";
 import { AppMinutes } from "./session/MinutesInApp";
 import { PurchaseStoreContext, usePurchaseStore, type PurchaseStore } from "./purchases/port";
+import { sellsHere } from "./purchases/seller";
 import { createPurchaseStore } from "./purchases/store";
 import { usedHere } from "./purchases/usedHere";
 import { DashboardScreen } from "./screens/Dashboard";
@@ -302,11 +303,13 @@ export function App({ extra, ask = fetch, store = phoneKeyStore, google = askGoo
     },
     [firstOpen, waitingStore],
   );
-  // One store for the app's whole run: RevenueCat's package holds one person at a time.
-  const purchaseStore = useMemo(
-    () => (purchases !== undefined ? purchases : Platform.OS === "android" && purchasesKey !== undefined ? createPurchaseStore(purchasesKey) : null),
-    [purchases, purchasesKey],
-  );
+  // One store for the app's whole run: RevenueCat's package holds one person at a time. Google Play on Android, the App
+  // Store on an iPhone (41l), each by its own key; a key of the other phone's store sells nothing.
+  const purchaseStore = useMemo(() => {
+    if (purchases !== undefined) return purchases;
+    const sells = sellsHere(purchasesKey, Platform.OS);
+    return purchasesKey === undefined || sells === null ? null : createPurchaseStore(purchasesKey, sells);
+  }, [purchases, purchasesKey]);
 
   return (
     <SafeAreaProvider>

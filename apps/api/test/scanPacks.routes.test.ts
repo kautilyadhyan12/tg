@@ -208,6 +208,20 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     expect(errors).toEqual([]);
   });
 
+  it("WORST THING (41l): Priya pays Apple on her iPhone and her 100 scans are hers, once, beside a pack bought on Google Play", async () => {
+    const priya = await signedIn("Priya");
+    holds(priya.id, [bought("rc-tx-apple-1", { store: "app_store" })]);
+    expect(await applyStorePlan(deps(), priya.id)).toBe("applied");
+    await Promise.all([applyStorePlan(deps(), priya.id), applyStorePlan(deps(), priya.id)]);
+    expect(await packs(priya.id)).toEqual([{ purchase_ref: "rc-tx-apple-1", scans: 100, taken_back: 0, refunded: false, store: "app_store", sandbox: true }]);
+    expect((await view(priya.access)).left).toBe(100);
+    // The same person buys again on her Android phone: a second 100, from Google Play.
+    holds(priya.id, [bought("rc-tx-apple-1", { store: "app_store" }), bought("rc-tx-google-2")]);
+    expect(await applyStorePlan(deps(), priya.id)).toBe("applied");
+    expect((await view(priya.access)).left).toBe(200);
+    expect(errors).toEqual([]);
+  });
+
   it("WORST THING: a purchase her phone checks before RevenueCat's message comes is hers, and the message later adds nothing", async () => {
     const priya = await signedIn("Priya");
     holds(priya.id, [bought("rc-tx-early-1")]);
