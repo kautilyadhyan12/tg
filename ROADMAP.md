@@ -976,7 +976,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 41k-i. [x] **Sign in with Apple and with Google on iPhone** — merged 2026-12-16 (PR #840).
       - 41k-ii. [ ] **The online server updated, the full walk on all four iPhones green, and friends asked in to TestFlight**: Apple's two keys on the server, the App Store profile made again, a build, the walk (Kd, 2026-12-16, `rulings/2026-12-16-41j-i.md`), then friends with iPhones, Apple reviewing the test once (41i's). Ordinary.
     - 41l. **Paying through the App Store**, in two (41l-i's round one, 2026-12-16):
-      - 41l-i. [ ] **Paying through the App Store**, after 21e-i and 21e-ii: the two prices, Buy, Restore, and a purchase told by Apple changes the plan once. What a business sells its members stays as it is: the plan quotes Apple's rule for it. Risky.
+      - 41l-i. [x] **Paying through the App Store** — merged 2026-12-16 (PR #841).
       - 41l-ii. [ ] **Online classes and Apple's rule** (Kd, 2026-12-16, `rulings/2026-12-16-41l.md`): on an iPhone, at a business outside the US with an online class on its timetable, Buy and Pay say "Not sold in the app."; the console says so where a class is marked Online. Then the full walk on all four iPhones green before anything goes to Apple (Kd, 2026-12-16). Ordinary.
     - 41m. [ ] **The App Store page and Apple's review**: the pictures, Apple's privacy answers, the reviewers' sign-in and notes, then sent. After the sitting. Ordinary.
 
