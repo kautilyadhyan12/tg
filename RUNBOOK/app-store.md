@@ -13,7 +13,7 @@ and what must change with the app. Why it is done this way: `rulings/2026-12-05-
 | The key | KWAZO's App Store Connect key, a team key with Admin access named "Expo KWAZO": `~/.kwazo/AuthKey_<Key ID>.p8` with `app-store-connect.json` beside it (the Key ID, Issuer ID, Team ID and team type, none secret); a copy in Kd's Google Drive. Expo's tool signs in to Apple with it, never with Kd's password. Never in git (`.gitignore` refuses `.p8` files), a message or a picture |
 | Build numbers | Expo's, one higher each build (`eas.json`, `appVersionSource: remote`) |
 | The tool | Expo's `eas-cli`, pinned in `apps/mobile/tools/eas` (outside the workspace, so no check installs it): `corepack pnpm --filter mobile eas-setup` once per folder |
-| Testers | None yet: friends with iPhones are asked in at the end of 41k (Sign in with Apple and Google), when Apple reviews the test once |
+| Testers | None yet: friends with iPhones are asked in at 41k-ii, after the full walk on all four iPhones, when Apple reviews the test once |
 
 Kd's Expo account holds KWAZO's signing, so it keeps two-step sign-in on (expo.dev → **Account settings** → **Security**).
 
@@ -61,5 +61,15 @@ date (ITMS-90725, the Xcode version from April 2027) is handled before that date
 |---|---|
 | a permission | its sentence in `IPHONE_ASKS` (`app.config.ts`), handed to its package's plugin; the check refuses any other |
 | a kind of data, an outside company, a longer keep | the privacy policy (`packages/shared/src/legal.ts`) and Apple's privacy answers (41m) |
-| Sign in with Apple, notifications, purchases | 41k, 41j, 41l: Expo adds the right to the App Store profile at the next build |
+| a right switched on for `com.kwazo.app` at Apple (Sign in with Apple since 41k-i, notifications, purchases) | Apple marks the App Store profile invalid: delete it before the next build (App Store Connect API `DELETE /v1/profiles/<id>`), and Expo's unattended build makes a new one with the right |
 | a new version for the stores | `STORE.version` in `app.config.ts`, which Android's store app shares |
+
+## Sign in with Apple and with Google on iPhone (41k-i, set up 2026-12-16)
+
+| What | Where |
+|---|---|
+| Sign in with Apple, switched on for `com.kwazo.app` | the team key, by the App Store Connect API (`APPLE_ID_AUTH`, the App ID primary); its App Store profile must be made again before the next build (above) |
+| Sign in with Apple's key | Kd's, Keys → "KWAZO Sign in with Apple" (primary App ID `com.kwazo.app`): `~/.kwazo/signin-<Key ID>.p8` and his Google Drive; the server's copy and its four settings are in `RUNBOOK/test-server.md` |
+| Emails to a hidden Apple address | Certificates, Identifiers & Profiles → Services → Sign in with Apple for Email Communication: `getkwazo.com`, `send.getkwazo.com` (Resend's sending address), `hello@getkwazo.com` and `invites@getkwazo.com`, each with Apple's SPF tick. A new sending address is added there first, or Apple's relay refuses it |
+| Google's iPhone sign-in | Google Cloud, project "AI Home Gym" → Google Auth Platform → Clients → "KWAZO iPhone" (iOS, `com.kwazo.app`): its id is `apps/mobile/googleIphone.json`, not a secret. Google Auth Platform → Audience: In production since 2026-12-16 (it was Testing, with no test users, so Google refused everybody else), branding "KWAZO" with getkwazo.com and its Privacy Policy and Terms, no logo (a logo brings Google's review) |
+
