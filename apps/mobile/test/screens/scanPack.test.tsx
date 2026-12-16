@@ -6,7 +6,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import type { NutritionTargetsResponse } from "@app/shared";
 import { App } from "../../src/App";
-import { MONTH_NAMES } from "../../src/screens/food/day";
 import type { BuyAnswer, PackPriceAnswer, PurchaseStore } from "../../src/purchases/port";
 import { RAVI, fakeServer, kept, memoryStore, profile, tokens, type Reply } from "../kit";
 
@@ -252,6 +251,8 @@ describe("the box, as Ravi meets it", () => {
 });
 
 describe("WORST THING: nobody else is told of Ravi's payment", () => {
+  // Signing out draws the app afresh for Asha, so this is the whole way a person goes; the person check that holds even
+  // where the camera stayed (packWaitingFor) is scanPack.test.ts' table.
   it("Ravi pays, signs out, and Asha signs in on his phone: her camera says nothing of it", async () => {
     const ASHA = { ...RAVI, id: "2c9e7d41-5a3b-4f6e-8d2c-1b0a9f8e7d6c", email: "asha@example.com", displayName: "Asha" };
     const { fake } = serverFor(
@@ -320,7 +321,7 @@ describe("who is never offered the scans", () => {
   it("the free plan with the month's 3 used: See KWAZO Pro, never the scans", async () => {
     const { fake } = serverFor({ offered: false, left: 0, usableToday: 0 }, { scans: { window: "month", limit: 3, left: 0 }, pro: false });
     await openCamera(fake, storeFor());
-    expect(await screen.findByText(`No photo scans left this month. More on 1 ${MONTH_NAMES[(new Date().getMonth() + 1) % 12] ?? ""}.`)).toBeTruthy();
+    expect(await screen.findByText(/^No photo scans left this month\. More (on 1 [A-Z][a-z]+|tomorrow|later today)\.$/)).toBeTruthy();
     expect(await screen.findByRole("button", { name: "See KWAZO Pro" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: BUTTON })).toBeNull();
   });

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import type { NutritionTargetsResponse } from "@app/shared";
 import { App } from "../../src/App";
-import { MONTH_NAMES, mealTypeName, sectionOf } from "../../src/screens/food/day";
+import { mealTypeName, sectionOf } from "../../src/screens/food/day";
 import type { TextStore } from "../../src/screens/food/outbox";
 import { fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply, type Route } from "../kit";
 
@@ -452,7 +452,7 @@ describe("a pack's label (33b-iii-c)", () => {
   it("no scans left: says so, and their own numbers are still there", async () => {
     await openScan(labelRoutes({ "/v1/nutrition/photo-scans": ok({ window: "month", limit: 3, left: 0 }) }));
     await read("ean13", NUTELLA_CODE);
-    expect(await screen.findByText(`No photo scans left this month. More on 1 ${MONTH_NAMES[(new Date().getMonth() + 1) % 12] ?? ""}.`)).toBeTruthy();
+    expect(await screen.findByText(/^No photo scans left this month\. More (on 1 [A-Z][a-z]+|tomorrow|later today)\.$/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Photo of the label" })).toBeNull();
     expect(screen.getByRole("button", { name: "Add your own numbers" })).toBeTruthy();
   });

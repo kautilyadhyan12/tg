@@ -25,7 +25,9 @@ const REPLACED: Readonly<Record<string, string>> = {
   // The camera's line says which scans are gone and the day more come (21i-ii, Kd's drawing of 2026-12-15, after "are the
   // wordin misleading and vague"): "No photo scans left today. More tomorrow." or "… this month. More on 1 January.".
   "No photo scans left.": "\"No photo scans left today.\" and \"No photo scans left this month.\"",
-  "More next month.": "\"More on 1 {next month}.\"",
+  "More next month.": "\"More on 1 January.\" and the rest of \"More {when}.\"",
+  // When more come is the server's UTC day, said on the phone's calendar (21i-ii round one, H2): built, never written whole.
+  "More tomorrow.": "\"More {tomorrow, later today or on 1 January}.\"",
 };
 
 const before: readonly string[] = (JSON.parse(readFileSync(join(__dirname, "fixtures", "food-words.json"), "utf8")) as string[]).map((w) => w.trim()).filter((w) => w !== "");
