@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { configFor, copyFor } from "../app.config";
 import { walksAfter } from "../walk/afterMerge.mjs";
-import { expectedPictures, holdingTheCode, isWalkPicture, withoutTheCode } from "../walk/walk.mjs";
+import { expectedPictures, filesUnder, holdingTheCode, isWalkPicture, withoutTheCode } from "../walk/walk.mjs";
 
 // The iPhone walk (ROADMAP Stage 5 41b-i): GitHub's Mac signs a made-up walker in on four pretend iPhones and pictures every
 // screen. The repository is public, so the pictures and every line kept are published: a sign-in code must never be in one.
@@ -14,11 +14,18 @@ const repo = join(__dirname, "..", "..", "..");
 const text = (...path: string[]): string => readFileSync(join(repo, ...path), "utf8").replace(/\r\n/g, "\n");
 const workflow = text(".github", "workflows", "iphone.yml");
 const walk = text("apps", "mobile", "walk", "walk.mjs");
+/** Every picture the walk took on iOS 26 (41b-iii's last walk there, run 49552114404), by its flows' own names, one a line. */
+const ON_IOS_26 = text("apps", "mobile", "test", "fixtures", "walk-pictures-ios26.txt").trim().split("\n");
 const askForCode = text("apps", "mobile", "walk", "flows", "sign-in-email.yaml");
 const typeCode = text("apps", "mobile", "walk", "flows", "sign-in-code.yaml");
 const tool = text("apps", "api", "tools", "iphone-walk.ts");
 const line = text("apps", "mobile", "walk", "line.sh");
 const iphones = JSON.parse(text("apps", "mobile", "walk", "iphones.json")) as { key: string; shape: string; runner: string; devices: string; text: string; owed: string }[];
+/** The pictures taken only when the app asks, as they were on iOS 26. */
+const ASKED_ONLY_ON_IOS_26 = [
+  "02-email-return-key-did-nothing", "15-setup-your-gym", "19-notifications-ask", "33-workout-asks-training", "33-workout-asks-training-answered",
+  "34-workout-asks-equipment", "34-workout-asks-equipment-answered", "41-food-asks", "41-food-asks-answered", "63-try-camera-first", "64-link-asks",
+];
 const screens = ["20-dashboard", "21-share", "30-workout", "31-my-workout", "32-running", "33-apple-health", "40-food", "50-gym", "52-gym-pages", "60-me", "61-me-pages", "63-try-camera", "64-link"];
 const code = (yaml: string): string =>
   yaml
@@ -177,11 +184,18 @@ describe("a screen the walk did not reach is named, never pictured under its nam
 });
 
 describe("what the walk keeps and talks to", () => {
-  // A part may take 35 minutes, and sign-in, setup and every part still end inside the walk step's own 55: a part cut off
-  // by its own limit leaves its last picture half taken (the large iPhone, run 49283014565, 1,511 s against 25 minutes).
-  it("gives a part 35 minutes, inside the walk step's 55", () => {
-    expect(walk).toContain("timeout: 35 * 60_000");
-    expect(code(workflow)).toContain("timeout-minutes: ${{ matrix.owed != '' && 25 || 55 }}");
+  // A part ends inside the walk, and the walk inside its job with the room to keep its pictures: a part cut off by its own
+  // limit leaves its last picture half taken (the large iPhone, run 49283014565, 1,511 s against 25 minutes), and a walk the
+  // job's limit cuts off leaves its pictures unkept. On iOS 27 (41j-i, run 49513548482) the Duo took 19 min 52 s to get ready,
+  // its screens about 1,730 s, and keeping its pictures after the walk 2 min 44 s; sign-in and setup take about 15 minutes.
+  it("ends a part inside the walk, and the walk inside its job with 20 minutes to get ready and 5 to keep the pictures", () => {
+    const part = Number(/timeout: (\d+) \* 60_000/.exec(walk)?.[1]);
+    const walkStep = Number(/- name: the walk\n {8}if: env\.LINE != 'true'\n {8}timeout-minutes: \$\{\{ matrix\.owed != '' && 25 \|\| (\d+) \}\}/.exec(walkJob)?.[1]);
+    const job = Number(/timeout-minutes: \$\{\{ inputs\.what == 'line' && 200 \|\| (\d+) \}\}/.exec(walkJob)?.[1]);
+    expect([part, walkStep, job].every(Number.isInteger)).toBe(true);
+    expect(part * 60).toBeGreaterThanOrEqual(1_730 + 5 * 60);
+    expect(walkStep).toBeGreaterThanOrEqual(part + 15);
+    expect(job).toBeGreaterThanOrEqual(walkStep + 20 + 5);
   });
 
   it("keeps its own pictures by their two digits, never Maestro's pictures of a failure", () => {
@@ -243,16 +257,32 @@ describe("what the walk keeps and talks to", () => {
     expect(walkJob).toContain('echo "54dbb0716425626604973cbb374c585ca30272375d9ce15177a1152765ddd9d7  $zip" | shasum -a 256 -c -');
   });
 
-  // 41b-iii: the app is built with Xcode 27 (iOS 27's tools, which alone fill the opened Duo). The three ordinary iPhones
-  // walk it on iOS 26, where the walk is green, until 41j puts the walk right on iOS 27 (round one's H1); the Duo on iOS 27.
-  it("builds on GitHub's Mac with Xcode 27, and walks the ordinary iPhones on iOS 26 and the Duo on iOS 27", () => {
+  // 41j-i: the app is built with Xcode 27 (iOS 27's tools, which alone fill the opened Duo), and every pretend iPhone walks it
+  // on iOS 27, the Duo among them, none owed: 41b-iii's walk on iOS 26 for three of them is over.
+  it("builds on GitHub's Mac with Xcode 27, and walks all four iPhones on iOS 27, none owed", () => {
     expect(code(workflow)).toContain("  iphone:\n    name: the iPhone app builds and opens\n    runs-on: xcode-27\n");
     expect(Object.fromEntries(iphones.map((iphone) => [iphone.key, iphone.runner]))).toEqual({
-      small: "macos-26",
-      large: "macos-26",
-      "largest-text": "macos-26",
+      small: "xcode-27",
+      large: "xcode-27",
+      "largest-text": "xcode-27",
       duo: "xcode-27",
     });
+    expect(iphones.filter((iphone) => iphone.owed !== "").map((iphone) => iphone.key)).toEqual([]);
+  });
+
+  // The worst this job could do (41j-i): a walk made green on iOS 27 by leaving a screen out. Every picture the walk took on
+  // iOS 26 (master at 41b-iii, 84) is still asked of every iPhone, and none was moved to the pictures taken only when asked.
+  it("asks every iPhone for every one of the 84 pictures the walk took on iOS 26, and leaves none out on any iPhone", () => {
+    const all = filesUnder(join(repo, "apps", "mobile", "walk", "flows"))
+      .filter((file) => file.endsWith(".yaml"))
+      .map((file) => readFileSync(file, "utf8"));
+    expect(ON_IOS_26).toHaveLength(84);
+    expect(expectedPictures(all)).toEqual(expect.arrayContaining(ON_IOS_26));
+    expect(walk.slice(walk.indexOf("const ASKED_ONLY"), walk.indexOf("]);", walk.indexOf("const ASKED_ONLY"))).match(/"[0-9a-z-]+"/g)).toEqual(
+      ASKED_ONLY_ON_IOS_26.map((name) => `"${name}"`),
+    );
+    // No part is skipped or shortened for one iPhone: a flow never asks which iPhone, which iOS or what size it runs on.
+    for (const flow of all) expect(code(flow)).not.toMatch(/Duo|iOS ?2[67]|platform:|maestro\.platform|DEVICE|SHAPE|TEXT_SIZE/);
   });
 
   it("walks a small iPhone, a large one, the largest text and the iPhone Duo, each on its own Mac", () => {
@@ -262,17 +292,14 @@ describe("what the walk keeps and talks to", () => {
     expect(walkJob).toContain("include: ${{ fromJSON(needs.iphone.outputs.iphones) }}");
     // Three Macs at a time: the account has five, and every other folder's iPhone check needs one.
     expect(walkJob).toContain("      fail-fast: false\n      max-parallel: 3\n");
-    // Only the Duo is owed (41b-iii's round one, H1): the app fills it, but its walk on iOS 27 is 41j's to make green.
-    // Walked and pictured, named as owed, its red not the run's.
-    expect(iphones.filter((iphone) => iphone.owed !== "").map((iphone) => iphone.key)).toEqual(["duo"]);
-    expect(iphones.find((iphone) => iphone.key === "duo")?.owed.startsWith("41j: ")).toBe(true);
+    // An iPhone marked owed is walked and pictured, named as owed, its red not the run's (none is since 41j-i).
     expect(workflow).toContain("continue-on-error: ${{ matrix.owed != '' }}");
     expect(workflow).toContain("${{ matrix.owed != '' && ' (owed)' || '' }}");
     expect(code(workflow)).toContain(
       `list=$(jq -c --arg only "$ONLY" '($only | split(",")) as $keys | map(select($only == "" or (.key as $k | any($keys[]; . == $k))))' "$all")`,
     );
     // The walk ends by its own limit, under the job's, so its pictures are always kept.
-    expect(walkJob).toContain("- name: the walk\n        if: env.LINE != 'true'\n        timeout-minutes: ${{ matrix.owed != '' && 25 || 55 }}\n");
+    expect(walkJob).toContain("- name: the walk\n        if: env.LINE != 'true'\n        timeout-minutes: ${{ matrix.owed != '' && 25 || 80 }}\n");
   });
 
   // Kd, 2026-12-15 (rulings/2026-12-15-iphone-walk-when-asked.md): the walk only when asked by hand. No merge to master

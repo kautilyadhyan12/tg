@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
-import { Image, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Image, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { sizes, wholePictureBlackFoot, wholePictureFade } from "./colours";
 import { PictureGround, type Floor, type Wall } from "./PictureGround";
 import { wholePictureHeight } from "./sizing";
 import { FadesAtTop, useStripBlackFoot } from "./TopStrip";
+import { usePageSize } from "./Sides";
 
 /** The band's own foot under the picture, which the picture's floor runs on over (and a clip's, `ClipOver`'s `below`). */
 export const WHOLE_PICTURE_FOOT = 16;
@@ -41,7 +42,7 @@ export function WholePictureTop({
   testID?: string;
 }) {
   const insets = useSafeAreaInsets();
-  const screen = useWindowDimensions();
+  const screen = usePageSize();
   // The phone's clock, then the row of the close button.
   const top = insets.top + 8 + sizes.press + 8;
   const shown = wholePictureHeight(screen.width, screen.height, { width, height }, top);

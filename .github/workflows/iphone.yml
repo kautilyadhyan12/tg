@@ -475,15 +475,17 @@ jobs:
 
   # The walk (41b-i): on four pretend iPhones at once (apps/mobile/walk/iphones.json), a made-up walker signs in on the
   # walk's own server, made on that Mac and gone with it, and every screen is pictured (apps/mobile/walk). The app built
-  # with Xcode 27 walks on iOS 26 on three of them and on iOS 27 on the Duo (41b-iii). Asked for as a line, the same Mac is
-  # made ready and the laptop drives it instead.
+  # with Xcode 27 walks on iOS 27 on all four (41j-i). Asked for as a line, the same Mac is made ready and the laptop drives
+  # it instead.
   walk:
     name: the ${{ inputs.what == 'line' && 'line to' || 'walk on' }} ${{ matrix.shape }}${{ matrix.owed != '' && ' (owed)' || '' }}
     needs: iphone
     # Only when asked by hand (Kd, 2026-12-15): the iphone job says so.
     if: needs.iphone.outputs.walk == 'true'
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ inputs.what == 'line' && 200 || 65 }}
+    # 110: iOS 27's Macs take up to 20 minutes to get ready (the Duo 19 min 52 s, run 49513548482), the walk up to its own 80,
+    # and keeping its pictures after it nearly 3 (the Duo 2 min 44 s): the walk always ends by its own limit (41j-i).
+    timeout-minutes: ${{ inputs.what == 'line' && 200 || 110 }}
     # A pretend iPhone marked owed (iphones.json) is walked and pictured, and its job's name says what it waits for:
     # its walk going red does not make the run red.
     continue-on-error: ${{ matrix.owed != '' }}
@@ -619,10 +621,11 @@ jobs:
       # Ended by its own limit, never the job's: a walk the job's limit cuts off leaves its pictures half written, and
       # the Duo's could not be kept (run 48378751848). An owed iPhone's walk (iphones.json) is given less.
       # 55 minutes since 41f-i's Apple Health part (its helper and part 33, about 5 minutes): a slow evening Mac took 40
-      # to reach the last part (run 49132161017).
+      # to reach the last part (run 49132161017). 80 since 41j-i, every iPhone on iOS 27: the Duo walked 45 minutes and
+      # had two parts still to walk when its job's 65 ended it (run 49513548482); that limit cut the largest text off too.
       - name: the walk
         if: env.LINE != 'true'
-        timeout-minutes: ${{ matrix.owed != '' && 25 || 55 }}
+        timeout-minutes: ${{ matrix.owed != '' && 25 || 80 }}
         run: node apps/mobile/walk/walk.mjs
 
       # The line (apps/mobile/walk/line.sh): a door for the one key handed in, then a relay address for 60 minutes at a

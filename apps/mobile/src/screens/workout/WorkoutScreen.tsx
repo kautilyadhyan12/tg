@@ -1,6 +1,6 @@
 import type { RefusedWorkout, WorkoutRun, WorkoutSave } from "@app/shared";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
 import { Button } from "../../look/Button";
@@ -36,6 +36,7 @@ import { useHeartNow, type BluetoothState, type Monitor } from "../../heart/moni
 import { Summary } from "./Summary";
 import type { EffortHand, SoundSwitch } from "./WorkoutLayer";
 import { clock, countdown, eyebrowWords, mainWords, nextWords, ringShare, setLine } from "./words";
+import { usePageSize } from "../../look/Sides";
 
 // The workout's own screen (ROADMAP Stage 5 64a-ii, Kd's drawing of 2026-11-21): one screen for the whole workout. The
 // exercise's picture with where the workout is; the gym's LED wall timer with the reps counted (+ for each, the set
@@ -447,7 +448,7 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
  *  The clip stops on its frame while the workout is paused. */
 function OwnTop({ id, uri, picture, clip, playing, above }: { id: string; uri: string | null; picture: OwnPicture; clip: OwnClip | null; playing: boolean; above: ReactNode }) {
   const insets = useSafeAreaInsets();
-  const screen = useWindowDimensions();
+  const screen = usePageSize();
   const height = workoutPictureHeight(screen.width, screen.height, picture);
   const room = insets.top + 12 + TOP + 10;
   // Its fade is black only over its last twentieth: scrolled, the page's colour comes over that alone (21j).

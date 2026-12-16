@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Animated, Image, Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from "react-native";
+import { Animated, Image, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Stop } from "react-native-svg";
 import type { XpView } from "@app/shared";
 import { colours, medal, medalShades, orangeGradient, pictureFadeUnderWords, shadows, sizes } from "../../look/colours";
@@ -11,6 +11,7 @@ import { Button } from "../../look/Button";
 import { FadesAtTop, OnPicture } from "../../look/TopStrip";
 import { SoftBar } from "../../look/Waiting";
 import type { TABS, TabKey } from "./achievementsRules";
+import { usePageSize } from "../../look/Sides";
 
 // Achievements' own pieces (ROADMAP Stage 5 35c-iii; Kd's drawing, reviews/35c-iii-achievements-mock-4.png): the goddess
 // (since 31j Kd's laurel-crowned woman, whole) over the level and the three tabs, a box with a painting on its right, the laurel branch whose leaves turn gold, and
@@ -24,7 +25,7 @@ const LAUREL = { width: 830, height: 900 } as const;
 /** The goddess, big and glowing; the title, the level and its XP, and the three tabs over her. */
 /** `failed`: the level could not be read; its line says so, with Try again (`again`). */
 export function Hero({ xp, failed = false, again, badges, tabs, tab, onTab }: { xp: XpView | null; failed?: boolean; again?: () => void; badges: string | null; tabs: readonly (typeof TABS)[number][]; tab: TabKey; onTab: (t: TabKey) => void }) {
-  const { width, height } = useWindowDimensions();
+  const { width, height } = usePageSize();
   const tall = pictureTopHeight(width, height, 0.95);
   const breathe = useLoop(3200);
   const glow = breathe.interpolate({ inputRange: [0, 1], outputRange: [0.65, 1] });

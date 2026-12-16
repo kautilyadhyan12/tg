@@ -2,7 +2,7 @@
   {
     "key": "small",
     "shape": "a small iPhone",
-    "runner": "macos-26",
+    "runner": "xcode-27",
     "devices": "iPhone SE (3rd generation)|iPhone 16e|iPhone 17e",
     "text": "",
     "owed": ""
@@ -10,7 +10,7 @@
   {
     "key": "large",
     "shape": "a large iPhone",
-    "runner": "macos-26",
+    "runner": "xcode-27",
     "devices": "iPhone 17 Pro Max",
     "text": "",
     "owed": ""
@@ -18,7 +18,7 @@
   {
     "key": "largest-text",
     "shape": "the largest text",
-    "runner": "macos-26",
+    "runner": "xcode-27",
     "devices": "iPhone 17",
     "text": "accessibility-extra-extra-extra-large",
     "owed": ""
@@ -29,6 +29,6 @@
     "runner": "xcode-27",
     "devices": "iPhone Duo",
     "text": "",
-    "owed": "41j: the walk put right on iOS 27 (Apple's own Apple Health box and notification list cannot be pressed by the walk; a swipe on the Duo's right edge pulls down Control Center; its time). The app fills the opened Duo (41b-iii's walk 49513548482), its walk not yet green"
+    "owed": ""
   }
 ]

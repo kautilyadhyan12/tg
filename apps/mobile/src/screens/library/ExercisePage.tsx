@@ -1,6 +1,6 @@
 import { kcalPerMinute, type PhoneLibraryEntry } from "@app/shared";
 import { useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { Button } from "../../look/Button";
 import { Segments } from "../../look/Choice";
 import { colours, shadows, sizes, stageGlow } from "../../look/colours";
@@ -49,6 +49,7 @@ import { SetUpSheet } from "./SetUpSheet";
 import { useMyWorkout, type MyWorkoutHook } from "./useLibrary";
 import { useCameraReach } from "./useCameraReach";
 import { SeeProButton } from "../pro/SeePro";
+import { usePageSize } from "../../look/Sides";
 
 type Tab = "muscles" | "howto" | "mistakes";
 const TABS = [
@@ -532,7 +533,7 @@ function Strip({ entry, over, yours }: { entry: PhoneLibraryEntry; over: boolean
 }
 
 function Muscles({ entry, sex }: { entry: PhoneLibraryEntry; sex: Sex | null }) {
-  const { width } = useWindowDimensions();
+  const { width } = usePageSize();
   const lit = litMuscles(entry.muscles);
   const figure = Math.min(150, Math.floor((width - sizes.edge * 2 - 32 - 26) / 2));
   const labelled = entry.muscles.main[0];
@@ -579,7 +580,7 @@ function Muscles({ entry, sex }: { entry: PhoneLibraryEntry; sex: Sex | null }) 
 }
 
 function HowTo({ entry }: { entry: PhoneLibraryEntry }) {
-  const { width } = useWindowDimensions();
+  const { width } = usePageSize();
   const steps = entry.text.en.steps;
   const card = width - sizes.edge * 2 - 44;
   const step = card + 12;

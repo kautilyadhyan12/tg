@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Modal } from "../../look/Modal";
 import { CAMERA_OFF } from "../../look/cameraWords";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -92,6 +92,7 @@ import { PackWords } from "./PackWords";
 import { Credits, SourceLine } from "./SourceLine";
 import { Kcal, MealCards } from "./MealNumbers";
 import { ModeSwitch, ReadingLight, type ModeChoice } from "./ScanLook";
+import { usePageSize } from "../../look/Sides";
 
 // Log a meal from a photo (ROADMAP Stage 5 33b-i). The live camera opens at once, as food apps open
 // it; a photo taken before is picked from the gallery in the corner. The photo is made small and
@@ -845,7 +846,7 @@ function Review({
   const { session } = useSession();
   const { outbox } = useMealOutbox();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { width, height } = usePageSize();
   // The meal's own photo runs under the phone's clock: scrolled, the page's colour comes in behind it (41b-ii).
   const clockStrip = useTopStrip();
   const [priced, setPriced] = useState<Priced>({ kind: "none" });

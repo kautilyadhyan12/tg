@@ -26,6 +26,7 @@ import { Button } from "../../look/Button";
 import { colours, orangeGradient, sizes } from "../../look/colours";
 import { Icon } from "../../look/Icon";
 import { pictures } from "../../look/pictures";
+import { Sides } from "../../look/Sides";
 import { fonts, Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { invitationsPath } from "../Invitation";
@@ -128,10 +129,13 @@ export function Setup({ open, onClose, onSettled, at = null, mode = "over", agai
         leave.current();
       }}
     >
-      <KeyboardAvoidingView accessibilityViewIsModal behavior="padding" style={[styles.page, { paddingTop: insets.top }]}>
-        <Image source={pictures.setup} resizeMode="cover" accessible={false} style={styles.picture} />
-        {open ? <SetupBody onClose={onClose} {...(onSettled === undefined ? {} : { onSettled })} leave={leave} bottom={insets.bottom} at={at} mode={mode} again={again} /> : null}
-      </KeyboardAvoidingView>
+      {/* Clear of the opened iPhone Duo's clock, as every page is (41j-i): its Sign out lay under it. */}
+      <Sides ground={colours.page}>
+        <KeyboardAvoidingView accessibilityViewIsModal behavior="padding" style={[styles.page, { paddingTop: insets.top }]}>
+          <Image source={pictures.setup} resizeMode="cover" accessible={false} style={styles.picture} />
+          {open ? <SetupBody onClose={onClose} {...(onSettled === undefined ? {} : { onSettled })} leave={leave} bottom={insets.bottom} at={at} mode={mode} again={again} /> : null}
+        </KeyboardAvoidingView>
+      </Sides>
     </Modal>
   );
 }
