@@ -316,14 +316,14 @@ export function cancelBox(org, now = Date.now()) {
   };
 }
 
-/** THE FREE TRIAL, OFFERED (4a-i; Kd, 2026-12-16): "Your first 15 days are free, for up to 2,000
- *  members. No card needed." The number is the server's (`trialMembers`, the biggest size of the
- *  gym's own list); until it has said it, the sentence names none. */
+/** THE FREE TRIAL, OFFERED (4a-i; Kd, 2026-12-16): "Try every feature free for 15 days, for up to
+ *  2,000 members. No card needed." The number is the server's (`trialMembers`, the biggest size of
+ *  the gym's own list); until it has said it, the sentence names none. */
 export function trialOfferText(trialMembers, words) {
   const people = words?.people ?? 'members';
   return Number.isFinite(trialMembers) && trialMembers > 0
-    ? `Your first ${GYM_TRIAL_DAYS} days are free, for up to ${trialMembers.toLocaleString()} ${people}. No card needed.`
-    : `Your first ${GYM_TRIAL_DAYS} days are free. No card needed.`;
+    ? `Try every feature free for ${GYM_TRIAL_DAYS} days, for up to ${trialMembers.toLocaleString()} ${people}. No card needed.`
+    : `Try every feature free for ${GYM_TRIAL_DAYS} days. No card needed.`;
 }
 
 /** A free trial that is full (4a-i): it already holds the biggest size the business can buy, so

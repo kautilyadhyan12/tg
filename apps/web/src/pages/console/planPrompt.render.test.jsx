@@ -218,11 +218,29 @@ describe('the forced trial prompt', () => {
     expect(screen.getByRole('button', { name: /start your 15-day free trial/i })).toBeTruthy();
     // The trial's length and member limit, in Kd's numbers (2026-12-16), written out here; the
     // limit is the server's own, the same it writes on the trial, and a bigger business writes to us.
-    expect(screen.getByText('Your first 15 days are free, for up to 2,000 members. No card needed.')).toBeTruthy();
-    expect(screen.getByText(/More than 2,000 members\? Write to us at/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'support@getkwazo.com' }).getAttribute('href')).toBe('mailto:support@getkwazo.com');
-    // And it does not ask for prices — there is nothing to choose between.
-    expect(orgService.getPlans).not.toHaveBeenCalled();
+    expect(screen.getByText('Try every feature free for 15 days, for up to 2,000 members. No card needed.')).toBeTruthy();
+    // And beside the trial, every size with its price, to pay today (Kd, 2026-12-16, at 4a-i's
+    // click-through: "where are the fucking price ... there nedds the options for subscription as well").
+    expect(orgService.getPlans).toHaveBeenCalledWith(GYM_ID);
+    const plans = within(await screen.findByTestId('trial-plans'));
+    expect(plans.getByText('Or choose a plan')).toBeTruthy();
+    expect(await plans.findByText('$35 a month')).toBeTruthy();
+    expect(plans.getByText('$50 a month')).toBeTruthy();
+    expect(plans.getByText('$129 a month')).toBeTruthy();
+    expect(plans.getByText(/More than 2,000 members\? Write to us at/)).toBeTruthy();
+    expect(plans.getByRole('link', { name: 'support@getkwazo.com' }).getAttribute('href')).toBe('mailto:support@getkwazo.com');
+  });
+
+  it('offers each size beside the trial with its own Subscribe, where paying online works', async () => {
+    orgService.getMine.mockResolvedValue(mineIs(ORG));
+    orgService.getPlans.mockResolvedValue({ data: { plans: PLANS, payOnline: 'available' } });
+    renderConsole(Overview);
+    const plans = within(await screen.findByTestId('trial-plans'));
+    await plans.findByText('$35 a month');
+    expect(plans.getAllByRole('button', { name: 'Subscribe' })).toHaveLength(PLANS.length);
+    expect(plans.getByText('Prices are a month. Tax is added at checkout where it applies.')).toBeTruthy();
+    // The trial is still the first thing, above the plans.
+    expect(screen.getByRole('button', { name: /start your 15-day free trial/i })).toBeTruthy();
   });
 
   it('CANNOT BE CLOSED — no X, no Escape, no click-outside', async () => {

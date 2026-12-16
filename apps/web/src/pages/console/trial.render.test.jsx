@@ -38,6 +38,8 @@ vi.mock('../../api/orgsApi', async (importOriginal) => {
       getMyOwnerRequest: vi.fn(() => Promise.resolve({ data: { request: null } })),
       getAttendanceDay: vi.fn(),
       startTrial: vi.fn(),
+      // The trial prompt offers the price list beside the trial (Kd, 2026-12-16).
+      getPlans: vi.fn(() => Promise.resolve({ data: { plans: [] } })),
     },
   };
 });
