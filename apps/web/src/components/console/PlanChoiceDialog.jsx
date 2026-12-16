@@ -106,7 +106,7 @@ export default function PlanChoiceDialog({ org, mode, onClose }) {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState(null);
   const [changed, setChanged] = useState(null);
-  const { paying, payNote, payError, paid, subscribe } = usePaddleSubscribe(gymId, org?.name ?? '');
+  const { paying, payNote, payError, paid, subscribe } = usePaddleSubscribe(gymId, org?.name ?? '', org?.orgType ?? null);
 
   useEffect(() => {
     if (gymId === null) return undefined;
