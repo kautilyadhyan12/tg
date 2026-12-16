@@ -332,16 +332,6 @@ export default function PlanChoiceDialog({ org, mode, onClose }) {
             </ul>
           ) : null}
 
-          {plans.list !== null && biggest !== null && contact !== null ? (
-            <p className="c-s14 c-t2 m-0" data-testid="more-than-list">
-              More than {biggest.toLocaleString()} {words.people}? Write to us at{' '}
-              <a href={`mailto:${contact}`} className="c-lk">
-                {contact}
-              </a>
-              .
-            </p>
-          ) : null}
-
           {/* With a size chosen these are said in the foot, beside Confirm. */}
           {(error ?? payError) !== null && !(mode === 'size' && picked !== null) ? (
             <p role="alert" className="c-err m-0">
@@ -366,6 +356,17 @@ export default function PlanChoiceDialog({ org, mode, onClose }) {
                     : plans.payOnline === 'coming_soon'
                       ? `Paying online in rupees is coming soon. We'll be in touch about setting your ${words.it} up.`
                       : `There's no way to pay online yet. We'll be in touch about setting your ${words.it} up.`}
+            </p>
+          ) : null}
+
+          {/* Past the list's biggest size, writing to us (4b-i), last, under the prices' note as in the first box. */}
+          {plans.list !== null && biggest !== null && contact !== null ? (
+            <p className="c-s14 c-t2 m-0" data-testid="more-than-list">
+              More than {biggest.toLocaleString()} {words.people}? Write to us at{' '}
+              <a href={`mailto:${contact}`} className="c-lk">
+                {contact}
+              </a>
+              .
             </p>
           ) : null}
         </>
