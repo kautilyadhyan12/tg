@@ -363,6 +363,18 @@ app only renders and deep-links (`aihg://workout/...`,
 `aihg://org/join?code=`). Notification taps land logged-in or route
 through auth first — deep links never dead-end on a login wall.
 
+**On an iPhone (ROADMAP Stage 5 41j-ii, 2026-12-16; `apps/api/src/modules/push/apns.adapter.ts`).** The server sends an
+iPhone's notifications through Apple's own service (HTTP/2, signed in with the team's key, `APNS_KEY_FILE`,
+`APNS_KEY_ID`, `APNS_TEAM_ID`; `APNS_TOPIC` the app's bundle ID), and Android's through Firebase, by the platform each
+address was given with: `android`, `ios` (Apple's own service: the App Store and TestFlight) or `ios-sandbox` (Apple's test
+service: a laptop's copy). The same notifications, words, switches and hours as Android's; the next for the same thing
+replaces the last (`apns-collapse-id`, Android's tag); each kind kept together (`thread-id`, Android's channel). Apple
+draws them itself, with the app closed too, so the app cannot check first who one is for as Android's does: the server
+sends only to an address given under a phone sign-in still open, the address moves to whoever signs in next on that
+iPhone, and Sign out tells the iPhone to take none. Each carries the person it was sent to, and the app, open or tapped,
+shows and opens only those of the person signed in. Words past Apple's limit (4,096 bytes) are shortened, ending "…".
+Apple's "Unregistered", "ExpiredToken" and "BadDeviceToken" forget the address; anything else keeps it.
+
 ## 7. IAP (RevenueCat — mechanics; policy already in Part 5)
 
 Configure RC with **our user UUID** at login (Part 5 §4.3 — deterministic
@@ -742,7 +754,7 @@ The terminal's own choices, each a job's to better with a reason.
   meal, a weigh-in, a run) is written to the phone first and sent when the internet is
   there, each route safe to call twice. Built once, with the workout (item 61), then used
   by the rest. A lost connection never signs anybody out and never loses what they did.
-- **Notifications** (item 18; §6) are sent by the server through Firebase. The six
+- **Notifications** (item 18; §6) are sent by the server through Firebase, and to an iPhone through Apple (41j-ii). The six
   switches the web only drew become real ones, kept on the server (item 38).
 - **No automatic step-down** (RULINGS 2026-08-17 and 2026-10-12): §3.6's ladder is not
   built. The pose model is chosen once, by item 51's test; a phone that cannot keep up

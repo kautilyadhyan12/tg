@@ -65,8 +65,9 @@ services:
   worker:
     <<: *data
     # A merge replaces the list, so the worker names all three. The third is Firebase's service account
-    # (21a-ii), read only by the worker as FIREBASE_SERVICE_ACCOUNT_FILE=/run/kwazo-secrets/firebase.json;
-    # the api, which faces the internet, never gets it. Mode 600, never in git.
+    # (21a-ii), read only by the worker as FIREBASE_SERVICE_ACCOUNT_FILE=/run/kwazo-secrets/firebase.json,
+    # and Apple's notification key (41j-ii) as APNS_KEY_FILE=/run/kwazo-secrets/apns.p8; the api, which
+    # faces the internet, never gets them. Mode 600, never in git.
     volumes:
       - /srv/kwazo/photos:/data/photos
       - /srv/kwazo/heights:/data/heights

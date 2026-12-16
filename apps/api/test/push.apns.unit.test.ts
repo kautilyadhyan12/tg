@@ -10,6 +10,7 @@ import { join } from "node:path";
 import jwt from "jsonwebtoken";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
+import { loadConfig } from "../src/config.js";
 import { createApnsSender, readAppleKey, type AppleKey, type AppleSender } from "../src/modules/push/apns.adapter.js";
 import { createPushRouter, type PushMessage, type PushSender } from "../src/modules/push/sender.js";
 
@@ -250,5 +251,26 @@ describe("createPushRouter", () => {
     expect(await androidOnly.send(message)).toBe("failed");
     const appleOnly = createPushRouter({ android: null, apple: named("apple") });
     expect(await appleOnly.send({ ...message, platform: "android" })).toBe("failed");
+  });
+});
+
+describe("Apple's settings, read once at boot", () => {
+  const base = { NODE_ENV: "test", DATABASE_URL: "postgres://x:y@localhost:5432/z", WEB_ORIGIN: "http://localhost:5173", JWT_SECRET: "apns-test-secret-0123456789abcdefghij" }; // dummy test value, gitleaks:allow
+  const apple = { APNS_KEY_FILE: "/run/kwazo-secrets/apns.p8", APNS_KEY_ID: "ABC123DEFG", APNS_TEAM_ID: "TEAM456XYZ" };
+
+  it("all three or none; KWAZO from the App Store is the app Apple is asked to notify", () => {
+    expect(loadConfig(base).APNS_KEY_FILE).toBeUndefined();
+    expect(loadConfig({ ...base, ...apple })).toMatchObject({ ...apple, APNS_TOPIC: "com.kwazo.app" });
+    expect(loadConfig({ ...base, ...apple, APNS_TOPIC: "com.aihomegym.dev.feature2" }).APNS_TOPIC).toBe("com.aihomegym.dev.feature2");
+    for (const missing of ["APNS_KEY_FILE", "APNS_KEY_ID", "APNS_TEAM_ID"] as const) {
+      const partial = Object.fromEntries(Object.entries({ ...base, ...apple }).filter(([name]) => name !== missing));
+      expect(() => loadConfig(partial), missing).toThrow();
+    }
+  });
+
+  it("refuses IDs Apple never writes, and a topic that is not an app's bundle ID", () => {
+    for (const wrong of [{ APNS_KEY_ID: "abc123defg" }, { APNS_KEY_ID: "ABC123DEF" }, { APNS_TEAM_ID: "TEAM456XYZ1" }, { APNS_TOPIC: "kwazo" }, { APNS_TOPIC: "com.kwazo.app/x" }]) {
+      expect(() => loadConfig({ ...base, ...apple, ...wrong }), JSON.stringify(wrong)).toThrow();
+    }
   });
 });
