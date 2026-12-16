@@ -171,6 +171,7 @@ export const OUTSIDE = {
   openai: { exception: NOT_SHARING.serviceProvider, why: "Finds the foods in a photo for KWAZO, on KWAZO's instructions." },
   resend: { exception: NOT_SHARING.serviceProvider, why: "Delivers KWAZO's emails." },
   firebase: { exception: NOT_SHARING.serviceProvider, why: "Delivers KWAZO's notifications." },
+  apple_push: { exception: null, why: "Delivers KWAZO's notifications to iPhones alone; on Android the app sends it nothing." },
   google_sign_in: { exception: NOT_SHARING.userInitiated, why: "Only when the person presses Continue with Google." },
   cloudflare: { exception: NOT_SHARING.serviceProvider, why: "Runs KWAZO's robot check." },
   openfreemap: { exception: NOT_SHARING.serviceProvider, why: "Draws the maps KWAZO shows." },
