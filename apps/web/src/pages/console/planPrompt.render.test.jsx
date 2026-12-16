@@ -229,6 +229,9 @@ describe('the forced trial prompt', () => {
     expect(plans.getByText('$129 a month')).toBeTruthy();
     expect(plans.getByText(/More than 2,000 members\? Write to us at/)).toBeTruthy();
     expect(plans.getByRole('link', { name: 'support@getkwazo.com' }).getAttribute('href')).toBe('mailto:support@getkwazo.com');
+    // Paying online is off on this server: nothing says "you pay today" (re-check, L3).
+    expect(plans.queryByText('You pay today, and your plan starts at once.')).toBeNull();
+    expect(plans.getByText(/Paying online isn't available here yet\./)).toBeTruthy();
   });
 
   it('offers each size beside the trial with its own Subscribe, where paying online works', async () => {
@@ -238,6 +241,7 @@ describe('the forced trial prompt', () => {
     const plans = within(await screen.findByTestId('trial-plans'));
     await plans.findByText('$35 a month');
     expect(plans.getAllByRole('button', { name: 'Subscribe' })).toHaveLength(PLANS.length);
+    expect(plans.getByText('You pay today, and your plan starts at once.')).toBeTruthy();
     expect(plans.getByText('Prices are a month. Tax is added at checkout where it applies.')).toBeTruthy();
     // The trial is still the first thing, above the plans.
     expect(screen.getByRole('button', { name: /start your 15-day free trial/i })).toBeTruthy();
