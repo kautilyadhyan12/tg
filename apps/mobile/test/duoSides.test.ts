@@ -21,16 +21,29 @@ describe("every page lies inside the phone's sides", () => {
     expect(app).toMatch(/<\/Sides>\n\s+<\/SafeAreaProvider>/);
   });
 
-  it("wraps every page or box that opens over the app: React Native's own Modal is opened only where Sides is inside it", () => {
+  // Round one's weak test: everything a modal holds is inside Sides, nothing drawn before or after it (a scrim, an overlay),
+  // in every modal a file opens, not only the first.
+  it("wraps every page or box that opens over the app: all a React Native Modal holds lies inside Sides", () => {
     const opening = all.filter((file) => /import \{[^}]*\bModal\b[^}]*\} from "react-native"/.test(file.text)).map((file) => file.name);
     expect(opening.sort()).toEqual(["look/Modal.tsx", "screens/gym/BankCheck.tsx", "screens/setup/Setup.tsx"]);
     for (const name of opening) {
       const text = all.find((file) => file.name === name)?.text ?? "";
       // By the name it is imported under (look/Modal.tsx calls it PhoneModal).
       const tag = /\bModal as (\w+)/.exec(text)?.[1] ?? "Modal";
-      expect(text, name).toContain(`<${tag}`);
-      const inside = text.slice(text.indexOf(`<${tag}`), text.indexOf(`</${tag}>`));
-      expect(inside, name).toMatch(/<Sides[ >]/);
+      const opens = [...text.matchAll(new RegExp(`<${tag}\\b`, "g"))].map((m) => m.index);
+      expect(opens.length, name).toBeGreaterThan(0);
+      expect([...text.matchAll(new RegExp(`</${tag}>`, "g"))]).toHaveLength(opens.length);
+      for (const at of opens) {
+        const close = text.indexOf(`</${tag}>`, at);
+        const first = text.indexOf("<Sides", at);
+        const last = text.lastIndexOf("</Sides>", close);
+        expect(first, name).toBeGreaterThan(at);
+        expect(last, name).toBeGreaterThan(first);
+        // Before Sides: the modal's own props, a comment, and look/Modal's sizing box alone; after it, that box's end alone.
+        const before = text.slice(text.indexOf("\n", at), first).replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+        expect(before.match(/<[A-Za-z][\w.]*/g) ?? [], name).toEqual(name === "look/Modal.tsx" ? ["<View"] : []);
+        expect(text.slice(last + "</Sides>".length, close).trim(), name).toBe(name === "look/Modal.tsx" ? "</View>" : "");
+      }
     }
   });
 

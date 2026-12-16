@@ -483,8 +483,9 @@ jobs:
     # Only when asked by hand (Kd, 2026-12-15): the iphone job says so.
     if: needs.iphone.outputs.walk == 'true'
     runs-on: ${{ matrix.runner }}
-    # 100: iOS 27's Macs take about 20 minutes to get ready and up to the walk's 80 to walk (41j-i).
-    timeout-minutes: ${{ inputs.what == 'line' && 200 || 100 }}
+    # 110: iOS 27's Macs take up to 20 minutes to get ready (the Duo 19 min 52 s, run 49513548482), the walk up to its own 80,
+    # and keeping its pictures after it nearly 3 (the Duo 2 min 44 s): the walk always ends by its own limit (41j-i).
+    timeout-minutes: ${{ inputs.what == 'line' && 200 || 110 }}
     # A pretend iPhone marked owed (iphones.json) is walked and pictured, and its job's name says what it waits for:
     # its walk going red does not make the run red.
     continue-on-error: ${{ matrix.owed != '' }}

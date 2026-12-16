@@ -71,6 +71,7 @@ export function Sheet({ open, title, onClose, children, place = "bottom", onBack
     <Modal
       visible={open}
       transparent
+      ground={colours.scrim}
       animationType="fade"
       statusBarTranslucent
       navigationBarTranslucent

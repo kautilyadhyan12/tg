@@ -113,7 +113,7 @@ export function useBankCheck(): { run: (ask: BankCheckAsk) => Promise<BankCheckO
   const view =
     asked === null || !marked ? null : (
       <Modal visible transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
-        <Sides>
+        <Sides ground={colours.scrim}>
           {/* The box covers the screen as soon as the check starts (round one, L2): while Square works it says so, with Cancel;
               where the bank asks, it rises with the bank's page. Square's page stays the same one throughout. */}
           <View testID="bank-check" style={tall ? styles.scrim : styles.waitScrim}>

@@ -184,13 +184,18 @@ describe("a screen the walk did not reach is named, never pictured under its nam
 });
 
 describe("what the walk keeps and talks to", () => {
-  // A part may take 50 minutes, and sign-in, setup and every part still end inside the walk step's own 80, and the walk inside
-  // its job's 100: a part cut off by its own limit leaves its last picture half taken (the large iPhone, run 49283014565,
-  // 1,511 s against 25 minutes); on iOS 27 the Duo's screens took about 1,730 s and its job's 65 cut it off (41j-i).
-  it("gives a part 50 minutes, inside the walk step's 80, inside the job's 100", () => {
-    expect(walk).toContain("timeout: 50 * 60_000");
-    expect(code(workflow)).toContain("timeout-minutes: ${{ matrix.owed != '' && 25 || 80 }}");
-    expect(code(workflow)).toContain("timeout-minutes: ${{ inputs.what == 'line' && 200 || 100 }}");
+  // A part ends inside the walk, and the walk inside its job with the room to keep its pictures: a part cut off by its own
+  // limit leaves its last picture half taken (the large iPhone, run 49283014565, 1,511 s against 25 minutes), and a walk the
+  // job's limit cuts off leaves its pictures unkept. On iOS 27 (41j-i, run 49513548482) the Duo took 19 min 52 s to get ready,
+  // its screens about 1,730 s, and keeping its pictures after the walk 2 min 44 s; sign-in and setup take about 15 minutes.
+  it("ends a part inside the walk, and the walk inside its job with 20 minutes to get ready and 5 to keep the pictures", () => {
+    const part = Number(/timeout: (\d+) \* 60_000/.exec(walk)?.[1]);
+    const walkStep = Number(/- name: the walk\n {8}if: env\.LINE != 'true'\n {8}timeout-minutes: \$\{\{ matrix\.owed != '' && 25 \|\| (\d+) \}\}/.exec(walkJob)?.[1]);
+    const job = Number(/timeout-minutes: \$\{\{ inputs\.what == 'line' && 200 \|\| (\d+) \}\}/.exec(walkJob)?.[1]);
+    expect([part, walkStep, job].every(Number.isInteger)).toBe(true);
+    expect(part * 60).toBeGreaterThanOrEqual(1_730 + 5 * 60);
+    expect(walkStep).toBeGreaterThanOrEqual(part + 15);
+    expect(job).toBeGreaterThanOrEqual(walkStep + 20 + 5);
   });
 
   it("keeps its own pictures by their two digits, never Maestro's pictures of a failure", () => {

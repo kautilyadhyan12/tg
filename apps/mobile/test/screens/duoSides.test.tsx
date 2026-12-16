@@ -1,7 +1,9 @@
 import { act, render, screen } from "@testing-library/react-native";
 import { Dimensions, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { Button } from "../../src/look/Button";
+import { colours } from "../../src/look/colours";
 import { CoverPage } from "../../src/look/CoverPage";
+import { Sheet } from "../../src/look/Sheet";
 import { pageWidth, Sides, usePageSize } from "../../src/look/Sides";
 
 // The opened iPhone Duo (ROADMAP Stage 5 41j-i): its clock and battery run down its right edge, over the page, and the app
@@ -79,6 +81,22 @@ describe("a page keeps clear of the Duo's clock", () => {
     // lies inside too, never at the window's own edge.
     expect(style(inner)).toEqual({ flex: 1 });
     for (const pressed of [screen.getByText("Share Leg day"), screen.getByLabelText("Close")]) expect(within(pressed, inner)).toBe(true);
+  });
+
+  // Round one, L1: a box from the bottom dims the page; the Duo's strip beside it is dimmed alike, and the box, its Close
+  // among it, lies inside, clear of the clock when the box is tall.
+  it("dims the Duo's strip beside a box from the bottom as it dims the page, and lays the box inside", async () => {
+    await render(
+      <Sheet open title="Log measurements" onClose={() => undefined}>
+        <Text>Weight</Text>
+      </Sheet>,
+    );
+    const sides = screen.getByTestId("sides");
+    expect(style(sides).paddingRight).toBe(84);
+    expect(style(sides).backgroundColor).toBe(colours.scrim);
+    const inner = sides.children[0];
+    if (typeof inner === "string" || inner === undefined) throw new Error("Sides draws a view inside its sides.");
+    for (const pressed of [screen.getByText("Weight"), screen.getByLabelText("Close")]) expect(within(pressed, inner)).toBe(true);
   });
 
   it("changes nothing on a phone that keeps nothing at its sides", async () => {
