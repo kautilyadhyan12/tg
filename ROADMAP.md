@@ -967,9 +967,11 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 41g. [x] **The camera on iPhone** — merged 2026-12-14 (PR #826).
     - 41h. [x] **The iPhone's reading matches Android's** — merged 2026-12-15 (PR #828).
     - 41i. [x] **KWAZO on TestFlight, set up** — merged 2026-12-11 (PR #788).
-    - 41j. [ ] **Notifications on iPhone**: Apple's key, and the server sends to iPhones as it does to Android. First, the walk put right on iOS 27 and the Duo's walk green (`handoff/2026-12-15-41b-iii.md`, Kd 2026-12-15). Risky.
-    - 41k. [ ] **Sign in with Apple and with Google on iPhone**, the server's half with it; deleting an account tells Apple; then friends with iPhones are asked in to TestFlight, Apple reviewing the test once (41i's). Risky; a new package.
-    - 41l. [ ] **Paying through the App Store**, after 21e-i and 21e-ii: the two prices, Buy, Restore, and a purchase told by Apple changes the plan once. What a business sells its members stays as it is: the plan quotes Apple's rule for it. Risky.
+    - 41j. **Notifications on iPhone**, in two (41j-i's plan, 2026-12-16): the walk put right on iOS 27 first (Kd, 2026-12-15).
+      - 41j-i. [x] **The iPhone walk on iOS 27, and every page clear of the opened Duo's clock** — merged 2026-12-16 (PR #834).
+      - 41j-ii. [ ] **Notifications on iPhone**: Apple's key, and the server sends to iPhones as it does to Android. Risky.
+    - 41k. [ ] **Sign in with Apple and with Google on iPhone**, the server's half with it; deleting an account tells Apple; then the full walk on all four iPhones green (Kd, 2026-12-16, `rulings/2026-12-16-41j-i.md`), and friends with iPhones are asked in to TestFlight, Apple reviewing the test once (41i's). Risky; a new package.
+    - 41l. [ ] **Paying through the App Store**, after 21e-i and 21e-ii: the two prices, Buy, Restore, and a purchase told by Apple changes the plan once. What a business sells its members stays as it is: the plan quotes Apple's rule for it. Then the full walk on all four iPhones green before anything goes to Apple (Kd, 2026-12-16). Risky.
     - 41m. [ ] **The App Store page and Apple's review**: the pictures, Apple's privacy answers, the reviewers' sign-in and notes, then sent. After the sitting. Ordinary.
 
 **Exercise folder 1 — `D:\Projects\ai-home-gym-ex1`: the camera and the form rules** (spec Part 2 §12, which wins over §11 where they differ). **Re-planned 2026-11-16** (Kd; `rulings/2026-11-16-movement-engine.md`): the counting and the form check are made fresh, beside the old engine, which only the web's old workout pages keep. Each job is built in a fresh terminal. **Since 2026-12-10 job 54's families are built in two folders at once** (Kd; `rulings/2026-12-10-exercise-split.md`): this folder builds 54l-ii, 54s, 54t and 54u; exercise folder 2 builds 54m to 54r.

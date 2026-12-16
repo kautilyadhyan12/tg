@@ -19,6 +19,7 @@ import { readAppExtra } from "./appExtra";
 import { colours } from "./look/colours";
 import type { IconName } from "./look/Icon";
 import { Page } from "./look/Page";
+import { Sides } from "./look/Sides";
 import { TabBar } from "./look/TabBar";
 import { SignUpNoteGate } from "./screens/BeforeYouStart";
 import { InvitationsGate } from "./screens/InvitationsGate";
@@ -293,26 +294,29 @@ export function App({ extra, ask = fetch, store = phoneKeyStore, google = askGoo
   return (
     <SafeAreaProvider>
       <StatusBar barStyle="light-content" />
-      {fontsReady || fontsFailed !== null ? (
-        <CopyContext.Provider value={copy}>
-          {server === null ? (
-            // A copy that opened with no settings has no server to sign in to, and says so.
-            <Page>
-              <ThisCopy />
-            </Page>
-          ) : (
-            <SessionProvider server={server} store={store} google={google} wait={wait}>
-              <PurchaseStoreContext.Provider value={purchaseStore}>
-                <PhotoSheetStoreProvider store={photoStore}>
-                  <SignedInOrOut mealStore={mealStore} bodyStore={bodyStore} runStore={runStore} minutesStore={minutesStore} lookMs={lookMs} waitingStore={waitingStore} turnedAwayStore={turnedAwayStore} />
-                </PhotoSheetStoreProvider>
-              </PurchaseStoreContext.Provider>
-            </SessionProvider>
-          )}
-        </CopyContext.Provider>
-      ) : (
-        <View style={styles.page} />
-      )}
+      {/* Clear of what the phone keeps at its sides: the opened iPhone Duo's clock and battery (41j-i). */}
+      <Sides ground={colours.page}>
+        {fontsReady || fontsFailed !== null ? (
+          <CopyContext.Provider value={copy}>
+            {server === null ? (
+              // A copy that opened with no settings has no server to sign in to, and says so.
+              <Page>
+                <ThisCopy />
+              </Page>
+            ) : (
+              <SessionProvider server={server} store={store} google={google} wait={wait}>
+                <PurchaseStoreContext.Provider value={purchaseStore}>
+                  <PhotoSheetStoreProvider store={photoStore}>
+                    <SignedInOrOut mealStore={mealStore} bodyStore={bodyStore} runStore={runStore} minutesStore={minutesStore} lookMs={lookMs} waitingStore={waitingStore} turnedAwayStore={turnedAwayStore} />
+                  </PhotoSheetStoreProvider>
+                </PurchaseStoreContext.Provider>
+              </SessionProvider>
+            )}
+          </CopyContext.Provider>
+        ) : (
+          <View style={styles.page} />
+        )}
+      </Sides>
     </SafeAreaProvider>
   );
 }

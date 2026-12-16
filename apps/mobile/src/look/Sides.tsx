@@ -1,0 +1,42 @@
+import type { ReactNode } from "react";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
+import { useSafeAreaInsets, type EdgeInsets } from "react-native-safe-area-context";
+
+/** What a phone keeps clear at one side, in points: none unless it says a real amount. */
+const side = (points: number): number => (Number.isFinite(points) && points > 0 ? points : 0);
+
+/** The width a page is drawn in: the window's, less what the phone keeps clear at its sides for its own clock and battery.
+ *  The opened iPhone Duo keeps 84 points on its right, measured on iOS 27.2 (41j-i); every other phone held upright keeps
+ *  none, so a page there is as wide as the window, as before. */
+export function pageWidth(window: number, sides: Pick<EdgeInsets, "left" | "right">): number {
+  return Math.max(0, window - side(sides.left) - side(sides.right));
+}
+
+/** The page's own size: its width inside the phone's sides (`pageWidth`), the window's height, the phone's text size. What
+ *  sizes itself from the screen's width reads it here, never from the window, or it would reach under the Duo's clock. */
+export function usePageSize(): { width: number; height: number; fontScale: number } {
+  const window = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  return { width: pageWidth(window.width, insets), height: window.height, fontScale: window.fontScale };
+}
+
+/** Keeps everything a page draws clear of what the phone keeps at its sides: the opened iPhone Duo's clock and battery run
+ *  down its right edge, over the page, and a press there opens Apple's Control Center instead of the button under it (41j-i;
+ *  Apple: "Use safe areas to make sure controls don't cover your content"). Around the app, and inside every page or box that
+ *  opens over it. The strip left at the side is `ground`, the page's own colour, or what lies behind a box that opens over
+ *  the page. A button placed on a page's edge lies inside, as it lies inside the page. */
+export function Sides({ children, ground }: { children: ReactNode; ground?: string }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      testID="sides"
+      style={[styles.whole, { paddingLeft: side(insets.left), paddingRight: side(insets.right) }, ground === undefined ? null : { backgroundColor: ground }]}
+    >
+      <View style={styles.whole}>{children}</View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  whole: { flex: 1 },
+});

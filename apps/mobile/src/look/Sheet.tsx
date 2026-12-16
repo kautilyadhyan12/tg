@@ -71,6 +71,7 @@ export function Sheet({ open, title, onClose, children, place = "bottom", onBack
     <Modal
       visible={open}
       transparent
+      ground={colours.scrim}
       animationType="fade"
       statusBarTranslucent
       navigationBarTranslucent
@@ -148,7 +149,8 @@ const BAND_ROOM = 58;
 const SHEET_TOP_GAP = 8;
 
 const styles = StyleSheet.create({
-  scrim: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colours.scrim },
+  // Pressed to close; the dim itself is the box's ground, painted once across the whole screen (`Modal`'s `ground`, 41j-i).
+  scrim: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 },
   lift: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, justifyContent: "flex-end" },
   sheet: {
     flexShrink: 1,

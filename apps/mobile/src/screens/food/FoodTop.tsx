@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
-import { Image, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Image, StyleSheet, View } from "react-native";
 import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
 import { colours, floatFade, sizes } from "../../look/colours";
 import { pictures } from "../../look/pictures";
 import { pictureTopHeight } from "../../look/sizing";
 import { FadesAtTop, OnPicture } from "../../look/TopStrip";
 import { Txt } from "../../look/Txt";
+import { usePageSize } from "../../look/Sides";
 
 // The Food tab's own picture (32c-i, Kd's drawing of 2026-11-14): his floating bowl, its ingredients flying
 // up out of it, in warm light on the page's black; joyful, never gloomy, as food should be. Edge to edge
@@ -15,7 +16,7 @@ const BOWL = { width: 481, height: 700 };
 const TALL = 0.95;
 
 export function FoodTop({ eyebrow, title, foot }: { eyebrow: string; title: string; foot: ReactNode }) {
-  const { width, height } = useWindowDimensions();
+  const { width, height } = usePageSize();
   const tall = pictureTopHeight(width, height, TALL);
   const bowlHigh = tall * 0.94;
   const bowlWide = (bowlHigh * BOWL.width) / BOWL.height;

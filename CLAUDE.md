@@ -358,12 +358,12 @@ every size, a Samsung Fold or an iPhone Duo opened, the phone's largest text.
 - A screen built before 2026-10-28 gets the same check the next time a job touches it; the screens
   still owed it are listed in `handoff/2026-10-27-31b.md`.
 
-**The iPhone walk runs only when asked (Kd, 2026-12-15, `rulings/2026-12-15-iphone-walk-when-asked.md`).** No
-merge starts it; the quick check (the iPhone app builds and opens) stays at every phone change. A terminal asks for it
-(`gh workflow run iPhone --ref <branch> -f what=walk -f iphone=small,large,largest-text`) and reads its result and its
-pictures: before an iPhone job (41…) merges; before any other job merges that changes sign-in or the bottom menu or adds a
-phone package; and on `master` before any build goes to testers or to Apple, once every screen added since the last such
-build is in its list (`apps/mobile/walk/flows/screens`).
+**No job runs the iPhone walk; it runs twice (Kd, 2026-12-16, `rulings/2026-12-16-41j-i.md`).** No job runs it, before
+or after its merge; the quick check (the iPhone app builds and opens) stays at every phone change. A job that adds or
+changes an iPhone screen updates the walk's list (`apps/mobile/walk/flows/screens`) and does not run it. The full walk on
+all four iPhones (`gh workflow run iPhone --ref master -f what=walk`) runs twice: after 41k, before friends are invited to
+TestFlight, and after 41l, before anything goes to Apple. No build goes to testers or to Apple until it is green. If one
+iPhone fails, only that one walks again (`-f iphone=<its key>`).
 
 **Exercises (Kd, 2026-11-16, `rulings/2026-11-16-movement-engine.md`; spec Part 2 §12, read
 whole before any plan in an exercise folder).** The counting and the form check are made

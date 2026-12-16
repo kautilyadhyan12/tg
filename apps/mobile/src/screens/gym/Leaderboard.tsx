@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, FlatList, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { AppState, FlatList, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   leaderboardCountedResponseSchema,
@@ -55,6 +55,7 @@ import {
   workoutNotCountedText,
   workoutText,
 } from "./leaderboardView";
+import { usePageSize } from "../../look/Sides";
 
 // A place's leaderboard for its member (spec Part 3 §15.5; ROADMAP Stage 5 item 17c-ii-a): three boards, each ranking one
 // fact the desk, staff or the app recorded. The server takes hidden people out before it gives places, and says what
@@ -88,7 +89,7 @@ type Held = { kind: "loading" } | { kind: "failed"; status: number | null } | { 
 
 function Body({ place, onClose, top, bottom }: { place: LeaderboardPlace; onClose: () => void; top: number; bottom: number }) {
   const { session } = useSession();
-  const { width, height } = useWindowDimensions();
+  const { width, height } = usePageSize();
   const [boardId, setBoardId] = useState<LeaderboardBoard>("gym_days");
   const [period, setPeriod] = useState<LeaderboardPeriod>("this_week");
   const [held, setHeld] = useState<Held>({ kind: "loading" });
