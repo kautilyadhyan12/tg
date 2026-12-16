@@ -43,7 +43,7 @@ export default function SizeDecisionPrompt({ org }) {
   const [closed, setClosed] = useState(() => wasDismissed(org));
   const [working, setWorking] = useState(null);
   const [error, setError] = useState(null);
-  const { paying, payError, paid, subscribe } = usePaddleSubscribe(org?.id ?? null, org?.name ?? '');
+  const { paying, payError, paid, subscribe } = usePaddleSubscribe(org?.id ?? null, org?.name ?? '', org?.orgType ?? null);
   const open = decision !== null && !closed && paid === null;
 
   if (!open) return null;

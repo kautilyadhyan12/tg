@@ -25,6 +25,10 @@ if (!env.success) {
   process.exit(1);
 }
 
+/** KWAZO for every kind of fitness business, never "gyms" alone. */
+const PRODUCT_NAME = "KWAZO for fitness businesses";
+const PRODUCT_DESCRIPTION = "The business console and the members' app, monthly.";
+
 const paddle = createPaddleApi({ apiKey: env.data.PADDLE_API_KEY, environment: env.data.PADDLE_ENV });
 const sql = postgres(env.data.DATABASE_URL, { prepare: false, max: 1 });
 let problems = 0;
@@ -76,7 +80,8 @@ try {
       continue;
     }
     if (productId === null) {
-      const product = await paddle.createProduct({ name: "AI Home Gym for gyms", description: "The gym console and the member app for a gym's members, monthly." });
+      // The name a paying business reads in Paddle's window and on its receipts (4a-ii's second review).
+      const product = await paddle.createProduct({ name: PRODUCT_NAME, description: PRODUCT_DESCRIPTION });
       if (product.kind !== "ok") {
         console.error(`Could not create the product in Paddle (${product.kind}).`);
         process.exitCode = 1;

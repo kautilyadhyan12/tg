@@ -131,7 +131,7 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
   const [attempt, setAttempt] = useState(0);
   const gymId = org?.id ?? null;
   /** A payment under way, in Paddle's window; the prompt closes once it is on the gym. */
-  const { paying, payNote, payError, subscribe } = usePaddleSubscribe(gymId, org?.name ?? '');
+  const { paying, payNote, payError, subscribe } = usePaddleSubscribe(gymId, org?.name ?? '', org?.orgType ?? null);
   /** Said once Paddle's page is open for an overdue payment; null before. */
   const [overdueNote, setOverdueNote] = useState(null);
   const watching = useRef(false);

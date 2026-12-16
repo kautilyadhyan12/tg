@@ -291,14 +291,14 @@ d("gym price list + trial-arm selector (real Postgres)", () => {
 
   // ── 0 · THE WORST THING THIS PRICE LIST COULD DO ────────────────────────────
 
-  /** The ruled list (RULINGS 2026-09-22 and 2026-09-23), written out here from
-   *  Kd's words rather than read from the seed: dollars for every country but
-   *  India, fixed rupees for India, and a trial of 15 days on the biggest band, 2,000 members (Kd, 2026-12-16). */
+  /** The ruled list (RULINGS 2026-09-22 and 2026-09-23; the $39 and $59 sizes, Kd 2026-12-09), written out here
+   *  from Kd's words rather than read from the seed: dollars for every country but India, fixed rupees for India,
+   *  and a trial of 15 days on the biggest band, 2,000 members (Kd, 2026-12-16). */
   const RULED: Record<"USD" | "INR", { codes: string[]; seatCaps: number[]; labels: string[] }> = {
     USD: {
-      codes: ["org_b1_us_m", "org_b2_us_m", "org_b3_us_m", "org_b4_us_m", "org_b5_us_m"],
-      seatCaps: [200, 500, 1000, 1500, 2000],
-      labels: ["$79", "$129", "$199", "$279", "$379"],
+      codes: ["org_s50_us_m", "org_s100_us_m", "org_b1_us_m", "org_b2_us_m", "org_b3_us_m", "org_b4_us_m", "org_b5_us_m"],
+      seatCaps: [50, 100, 200, 500, 1000, 1500, 2000],
+      labels: ["$39", "$59", "$79", "$129", "$199", "$279", "$379"],
     },
     INR: {
       codes: ["org_b1_in_m", "org_b2_in_m", "org_b3_in_m", "org_b4_in_m", "org_b5_in_m"],
@@ -370,9 +370,10 @@ d("gym price list + trial-arm selector (real Postgres)", () => {
   /** KD'S RATIFIED USD BOOK, DRAWN THE WAY THE PROMPT WILL DRAW IT.
    *
    *  The five bands and their limits are RULINGS 2026-09-22's ("up to 200
-   *  members $79 · up to 500 $129 …"). The
+   *  members $79 · up to 500 $129 …"), with the $39 and $59 sizes under them
+   *  (Kd, 2026-12-09). The
    *  ORDER is the assertion that matters as much as the numbers: `seat_cap ASC
-   *  NULLS LAST`, which is the same rule `startGymTrial` picks band 1 by, so the
+   *  NULLS LAST`, so the
    *  list a buyer reads is the ladder Kd priced.
    *
    *  **USD AND NOT INR, DELIBERATELY.** `db.migration.test.ts` reactivates the
@@ -388,9 +389,11 @@ d("gym price list + trial-arm selector (real Postgres)", () => {
 
       const book = seededBook(await readPlans(org.org.id, owner.cookies));
 
-      expect(book.map((p) => p.seatCap)).toEqual([200, 500, 1000, 1500, 2000]);
-      expect(book.map((p) => p.priceLabel)).toEqual(["$79", "$129", "$199", "$279", "$379"]);
+      expect(book.map((p) => p.seatCap)).toEqual([50, 100, 200, 500, 1000, 1500, 2000]);
+      expect(book.map((p) => p.priceLabel)).toEqual(["$39", "$59", "$79", "$129", "$199", "$279", "$379"]);
       expect(book.map((p) => p.code)).toEqual([
+        "org_s50_us_m",
+        "org_s100_us_m",
         "org_b1_us_m",
         "org_b2_us_m",
         "org_b3_us_m",
@@ -666,6 +669,8 @@ d("gym price list + trial-arm selector (real Postgres)", () => {
       expect(body.subscription.seatCap).toBe(2000);
 
       expect(seededBook(await readPlans(org.org.id, owner.cookies)).map((p) => p.priceLabel)).toEqual([
+        "$39",
+        "$59",
         "$79",
         "$129",
         "$199",
