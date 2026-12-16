@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Animated, Image, Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from "react-native";
+import { Animated, Image, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Stop } from "react-native-svg";
 import { Button } from "../../look/Button";
 import { artShade, bandShade, chalk, chalkShadows, colours, orangeGradient, pictureFadeUnderWords, recordsArtShade, recordsFootShade, shadows, sizes, topShade } from "../../look/colours";
@@ -11,6 +11,7 @@ import { fonts, Txt } from "../../look/Txt";
 import { FadesAtTop, OnPicture } from "../../look/TopStrip";
 import { SoftBar } from "../../look/Waiting";
 import type { Read } from "../dashboard/useRead";
+import { usePageSize } from "../../look/Sides";
 
 // Progress's own pieces (ROADMAP Stage 5 35c-i): its top with the four tabs, a box with a chalk
 // drawing behind its words, a box with a drawing across its top, and the flame of a day trained.
@@ -28,7 +29,7 @@ const HERO_LIFT = 0.16;
 
 /** The bandage, big and clear, slowly closing in, its warm glow breathing over it; the title and the four tabs on it. */
 export function Hero({ tab, onTab }: { tab: TabKey; onTab: (t: TabKey) => void }) {
-  const { width, height } = useWindowDimensions();
+  const { width, height } = usePageSize();
   const tall = pictureTopHeight(width, height, 0.95);
   const zoom = useLoop(9000);
   const breathe = useLoop(3200);

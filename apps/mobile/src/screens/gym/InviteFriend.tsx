@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
-import { AppState, Pressable, ScrollView, Share, StyleSheet, useWindowDimensions, View } from "react-native";
+import { AppState, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { memberReferralResponseSchema, referralLineWords, referralShareMessage, type ReferralTickets } from "@app/shared";
 import { Button } from "../../look/Button";
@@ -14,6 +14,7 @@ import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { CopyContext } from "../ThisCopy";
 import { SHARE_NOT_OPENED, inviteLink, inviteNotRead, inviteOff, invitePath, type InviteHeld } from "./inviteView";
+import { usePageSize } from "../../look/Sides";
 
 // Invite a friend (ROADMAP Stage 5 item 20a; Kd's drawing of 2026-11-06): the line at the foot of a
 // business's card on the Gym tab, where it has switched Refer a friend on, and the page it opens:
@@ -117,7 +118,7 @@ function Body({ place, top, bottom, onClose }: { place: InvitePlace; top: number
   const [shareFailed, setShareFailed] = useState(false);
   // The page's own picture has gone under the Back button: it gets a bar, so it never sits on the words.
   const [scrolled, setScrolled] = useState(false);
-  const { width, height } = useWindowDimensions();
+  const { width, height } = usePageSize();
   const started = useRef(0);
   const live = useRef(true);
 

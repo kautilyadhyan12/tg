@@ -966,7 +966,9 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 41g. [x] **The camera on iPhone** — merged 2026-12-14 (PR #826).
     - 41h. [x] **The iPhone's reading matches Android's** — merged 2026-12-15 (PR #828).
     - 41i. [x] **KWAZO on TestFlight, set up** — merged 2026-12-11 (PR #788).
-    - 41j. [ ] **Notifications on iPhone**: Apple's key, and the server sends to iPhones as it does to Android. First, the walk put right on iOS 27 and the Duo's walk green (`handoff/2026-12-15-41b-iii.md`, Kd 2026-12-15). Risky.
+    - 41j. **Notifications on iPhone**, in two (41j-i's plan, 2026-12-16): the walk put right on iOS 27 first (Kd, 2026-12-15).
+      - 41j-i. [ ] **The iPhone walk on iOS 27, and every page clear of the opened Duo's clock**: all four iPhones walk on iOS 27, the Duo's walk green; a page keeps the 84 points the Duo keeps on its right. Ordinary.
+      - 41j-ii. [ ] **Notifications on iPhone**: Apple's key, and the server sends to iPhones as it does to Android. Risky.
     - 41k. [ ] **Sign in with Apple and with Google on iPhone**, the server's half with it; deleting an account tells Apple; then friends with iPhones are asked in to TestFlight, Apple reviewing the test once (41i's). Risky; a new package.
     - 41l. [ ] **Paying through the App Store**, after 21e-i and 21e-ii: the two prices, Buy, Restore, and a purchase told by Apple changes the plan once. What a business sells its members stays as it is: the plan quotes Apple's rule for it. Risky.
     - 41m. [ ] **The App Store page and Apple's review**: the pictures, Apple's privacy answers, the reviewers' sign-in and notes, then sent. After the sitting. Ordinary.

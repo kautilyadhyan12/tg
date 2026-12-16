@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from "react";
-import { Image, Keyboard, LayoutAnimation, Linking, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Image, Keyboard, LayoutAnimation, Linking, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SIGN_IN_CODE_RULES, authEmailSchema } from "@app/shared";
 import { Button } from "../look/Button";
@@ -20,6 +20,7 @@ import { useSession } from "../session/SessionProvider";
 import { legalUrl, type LegalPage } from "./legalLinks";
 import { RobotCheck } from "./RobotCheck";
 import { CopyContext } from "./ThisCopy";
+import { usePageSize } from "../look/Sides";
 
 // "Get started" (12e, Kd's drawing of 2026-11-08): his poster over the whole page, the app's name on it,
 // and the form in one orange box by the thumb (the browser asks the same, apps/web/src/pages/Login.jsx). Sign-up and sign-in are
@@ -65,7 +66,7 @@ export function SignInScreen({ note, waiting }: { note: string | null; waiting: 
     if (url !== null) Linking.openURL(url).catch(() => undefined);
   };
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { width, height } = usePageSize();
   const [step, setStep] = useState<"email" | "code">("email");
   const [typed, setTyped] = useState("");
   /** The address the code was asked for, as the server reads it. */

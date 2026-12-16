@@ -1,0 +1,97 @@
+import { act, render, screen } from "@testing-library/react-native";
+import { Dimensions, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Button } from "../../src/look/Button";
+import { CoverPage } from "../../src/look/CoverPage";
+import { pageWidth, Sides, usePageSize } from "../../src/look/Sides";
+
+// The opened iPhone Duo (ROADMAP Stage 5 41j-i): its clock and battery run down its right edge, over the page, and the app
+// drew under them (41b-iii's pictures: a workout's Share, setup's Sign out, two of Settings' switches); a press there opens
+// Apple's Control Center. iOS 27.2 tells an app to keep 84 points clear on that side (measured on the line to the Duo,
+// 2026-12-16: top 0, left 0, bottom 34, right 84). Every other phone held upright keeps nothing at its sides.
+const DUO = { top: 0, left: 0, bottom: 34, right: 84 };
+const IPHONE = { top: 47, left: 0, bottom: 34, right: 0 };
+let mockInsets = DUO;
+jest.mock("react-native-safe-area-context", () => {
+  const mock = jest.requireActual<{ default: Record<string, unknown> }>("react-native-safe-area-context/jest/mock").default;
+  return { ...mock, useSafeAreaInsets: () => mockInsets };
+});
+
+/** An element the test draws. */
+type Drawn = ReturnType<typeof screen.getByTestId>;
+const style = (node: Drawn): ViewStyle => StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>);
+const within = (node: Drawn, outer: Drawn): boolean => {
+  for (let at: Drawn | null = node; at !== null; at = at.parent) if (at === outer) return true;
+  return false;
+};
+
+afterEach(() => {
+  mockInsets = DUO;
+});
+
+describe("the page's width inside the phone's sides", () => {
+  it.each([
+    ["the opened iPhone Duo, its clock on the right", 466, { left: 0, right: 84 }, 382],
+    ["an iPhone held upright", 402, { left: 0, right: 0 }, 402],
+    ["an Android phone", 412, { left: 0, right: 0 }, 412],
+    ["the Duo with its clock on the left (Split View's other side)", 466, { left: 84, right: 0 }, 382],
+    ["both sides kept", 466, { left: 20, right: 84 }, 362],
+    ["a side the phone cannot read", 466, { left: Number.NaN, right: 84 }, 382],
+    ["a side below nothing", 466, { left: -30, right: 0 }, 466],
+    ["sides wider than the window", 60, { left: 40, right: 40 }, 0],
+  ])("%s: %s points wide, sides %j, a page of %s", (_, window, sides, width) => {
+    expect(pageWidth(window, sides)).toBe(width);
+  });
+
+  it("is what a screen sizing itself from the width reads, never the whole window", async () => {
+    const was = Dimensions.get("window");
+    function Width() {
+      return <Text testID="width">{usePageSize().width}</Text>;
+    }
+    await act(() => {
+      Dimensions.set({ window: { ...was, width: 466, height: 678 } });
+    });
+    try {
+      await render(<Width />);
+      expect(screen.getByTestId("width").props.children).toBe(382);
+    } finally {
+      await act(() => {
+        Dimensions.set({ window: was });
+      });
+    }
+  });
+});
+
+describe("a page keeps clear of the Duo's clock", () => {
+  // The worst of it: a button a person presses lies under the clock, and the press opens Apple's Control Center.
+  it("lays a page's Close and Share inside the Duo's right side, in the page's own colour", async () => {
+    await render(
+      <CoverPage open title="Leg day" picture="greekrun" onClose={() => undefined} pictureAction={<Button label="Share Leg day" onPress={() => undefined} />}>
+        <View />
+      </CoverPage>,
+    );
+    const sides = screen.getByTestId("sides");
+    expect(style(sides).paddingRight).toBe(84);
+    expect(style(sides).paddingLeft).toBe(0);
+    expect(style(sides).backgroundColor).toBeDefined();
+    const inner = sides.children[0];
+    if (typeof inner === "string" || inner === undefined) throw new Error("Sides draws a view inside its sides.");
+    // Everything the page draws is inside the inner view, whose box the padding narrows: a button placed on its edge
+    // lies inside too, never at the window's own edge.
+    expect(style(inner)).toEqual({ flex: 1 });
+    for (const pressed of [screen.getByText("Share Leg day"), screen.getByLabelText("Close")]) expect(within(pressed, inner)).toBe(true);
+  });
+
+  it("changes nothing on a phone that keeps nothing at its sides", async () => {
+    mockInsets = IPHONE;
+    await render(
+      <Sides>
+        <Text>Inside</Text>
+      </Sides>,
+    );
+    const sides = screen.getByTestId("sides");
+    expect(style(sides).paddingRight).toBe(0);
+    expect(style(sides).paddingLeft).toBe(0);
+    // A box that opens over the page shows what lies behind it at its sides: no colour of its own.
+    expect(style(sides).backgroundColor).toBeUndefined();
+  });
+});

@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
-import { Image, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Image, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { pictureFadeLight, pictureFadeUnderWords, pictureShadeUnderWords, sizes } from "./colours";
 import { pictures, wholeTops, type PictureName, type WholeTopName } from "./pictures";
 import { pictureTopHeight, wholeTopFit } from "./sizing";
 import { FadesAtTop, OnPicture } from "./TopStrip";
 import { Txt } from "./Txt";
+import { usePageSize } from "./Sides";
 
 interface TopWords {
   /** Over its top, under the phone's clock: who the page greets. */
@@ -35,7 +36,7 @@ interface PictureTopProps extends TopWords {
  *  Never a box of its own. The page's first words lie over it. On a wide screen it takes part of the
  *  screen's height and keeps its foot, where its figures and words are. */
 export function PictureTop({ picture, tall, band, above, eyebrow, title, foot, footLines = false, fade = "words" }: PictureTopProps) {
-  const { width, height } = useWindowDimensions();
+  const { width, height } = usePageSize();
   const full = Math.round(width * tall);
   return (
     <View style={{ height: pictureTopHeight(width, height, band ?? tall) }}>
@@ -55,7 +56,7 @@ const SOFT_SIDE = 18;
  *  than its share of the screen; where that leaves room at its sides (an opened folding phone, a short phone), the picture's
  *  own ground colour fills it and the picture's sides melt into it, so it still runs edge to edge. */
 export function WholePictureTop({ picture, above, eyebrow, title, foot, footLines = false, fade = "words", most }: TopWords & { picture: WholeTopName; most?: number }) {
-  const { width, height } = useWindowDimensions();
+  const { width, height } = usePageSize();
   const shape = wholeTops[picture];
   const fit = wholeTopFit(width, height, shape, most);
   const clear = `${shape.ground}00`;

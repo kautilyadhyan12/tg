@@ -622,8 +622,11 @@ as many as Android does from the laptop; on another exercise's video the iPhone 
 wrong and wrong on 3 where Android is right; counted as a person counts by eye, the iPhone 196 of 208, Android 194. The
 proof is kept (`apps/mobile/test/fixtures/iphone-videos/proof.json`): a later reading may tell apart only its 112
 judgings, word for word, and must count as the eye does at least as often as Android; it names its pose library, and a new
-one is read again before it stands. Google's closed test (12 testers, 14 days)
-starts when the app is completely built. From 2026-10-12 a member feature is built for
+one is read again before it stands. Since 41j-i every page keeps clear of what an iPhone keeps at its sides
+(`apps/mobile/src/look/Sides.tsx`): the opened iPhone Duo keeps 84 points on its right for its clock and battery (iOS
+27.2, measured), and what sizes itself from the screen's width reads the page's width inside them; a phone held upright
+keeps nothing there. The walk pictures every screen on iOS 27 on four iPhones, the Duo among them. Google's closed test
+(12 testers, 14 days) starts when the app is completely built. From 2026-10-12 a member feature is built for
 the phone only.
 
 ### 16.2 What the member web holds today (read in the code 2026-10-12, not run)

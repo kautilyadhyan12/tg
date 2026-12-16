@@ -5,6 +5,7 @@ import { WebView } from "react-native-webview";
 import { cardFormMessageSchema, minorToPriceText, type CardForm } from "@app/shared";
 import { colours, sizes } from "../../look/colours";
 import { Icon } from "../../look/Icon";
+import { Sides } from "../../look/Sides";
 import { Txt } from "../../look/Txt";
 import { useNoScreenshots } from "../../look/useNoScreenshots";
 import { pageAddress } from "../robotCheckPage";
@@ -112,79 +113,81 @@ export function useBankCheck(): { run: (ask: BankCheckAsk) => Promise<BankCheckO
   const view =
     asked === null || !marked ? null : (
       <Modal visible transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
-        {/* The box covers the screen as soon as the check starts (round one, L2): while Square works it says so, with Cancel;
-            where the bank asks, it rises with the bank's page. Square's page stays the same one throughout. */}
-        <View testID="bank-check" style={tall ? styles.scrim : styles.waitScrim}>
-          <View style={tall ? [styles.sheet, { marginTop: insets.top + 8, paddingBottom: insets.bottom + 12 }] : styles.wait}>
-            {tall ? (
-              <View key="head" testID="bank-check-box" style={styles.head}>
-                <Txt kind="h2" style={styles.title}>
-                  {BANK_TITLE}
-                </Txt>
-                <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={close} style={styles.close}>
-                  <Icon name="x" size={18} />
-                </Pressable>
-              </View>
-            ) : (
-              <View key="wait" testID="bank-check-wait" style={styles.waitBody}>
-                <ActivityIndicator size="large" color={colours.orange} />
-                <Txt colour="text" style={styles.centre}>
-                  {CHECKING_BANK}
-                </Txt>
-                <Button label={CANCEL} kind="link" small style={styles.cancel} onPress={close} />
-              </View>
-            )}
-            <WebView
-              key={`web-${String(asked.round)}`}
-              ref={web}
-              testID="bank-check-page"
-              source={{ html: asked.page, baseUrl: asked.address }}
-              originWhitelist={["*"]}
-              style={styles.web}
-              containerStyle={tall ? styles.web : styles.unseen}
-              scrollEnabled={tall}
-              nestedScrollEnabled={tall}
-              allowFileAccess={false}
-              mixedContentMode="never"
-              onMessage={(event) => {
-                // Only the page itself speaks, never a frame inside it.
-                if (pageAddress(event.nativeEvent.url) !== asked.address) return;
-                let said: unknown;
-                try {
-                  said = JSON.parse(event.nativeEvent.data);
-                } catch {
-                  return;
-                }
-                const message = cardFormMessageSchema.safeParse(said);
-                if (!message.success) return;
-                const m = message.data;
-                if (m.kind === "ready") {
-                  if (started.current) return;
-                  started.current = true;
-                  web.current?.injectJavaScript(CHECK_SCRIPT);
-                } else if (m.kind === "tall") setTall(m.on);
-                else if (m.kind === "pass") {
-                  if (!started.current) return;
-                  finish(passForCard(m.token, asked.cardId) ? { kind: "pass", pass: m.token } : { kind: "card_refused" });
-                } else if (m.kind === "bank_no") {
-                  if (started.current) finish({ kind: "bank_no" });
-                } else if (m.kind === "not_taken") finish({ kind: "card_refused" });
-                else if (m.kind === "blocked") finish({ kind: "not_reached" });
-              }}
-              onError={() => {
-                finish({ kind: "not_reached" });
-              }}
-              onShouldStartLoadWithRequest={(request) => {
-                const where = cardWhereTo(request.url, request.isTopFrame, asked.address);
-                if (where === "outside") void Linking.openURL(request.url);
-                return where === "load";
-              }}
-              onOpenWindow={(event) => {
-                if (cardWhereTo(event.nativeEvent.targetUrl, true, asked.address) === "outside") void Linking.openURL(event.nativeEvent.targetUrl);
-              }}
-            />
+        <Sides>
+          {/* The box covers the screen as soon as the check starts (round one, L2): while Square works it says so, with Cancel;
+              where the bank asks, it rises with the bank's page. Square's page stays the same one throughout. */}
+          <View testID="bank-check" style={tall ? styles.scrim : styles.waitScrim}>
+            <View style={tall ? [styles.sheet, { marginTop: insets.top + 8, paddingBottom: insets.bottom + 12 }] : styles.wait}>
+              {tall ? (
+                <View key="head" testID="bank-check-box" style={styles.head}>
+                  <Txt kind="h2" style={styles.title}>
+                    {BANK_TITLE}
+                  </Txt>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={close} style={styles.close}>
+                    <Icon name="x" size={18} />
+                  </Pressable>
+                </View>
+              ) : (
+                <View key="wait" testID="bank-check-wait" style={styles.waitBody}>
+                  <ActivityIndicator size="large" color={colours.orange} />
+                  <Txt colour="text" style={styles.centre}>
+                    {CHECKING_BANK}
+                  </Txt>
+                  <Button label={CANCEL} kind="link" small style={styles.cancel} onPress={close} />
+                </View>
+              )}
+              <WebView
+                key={`web-${String(asked.round)}`}
+                ref={web}
+                testID="bank-check-page"
+                source={{ html: asked.page, baseUrl: asked.address }}
+                originWhitelist={["*"]}
+                style={styles.web}
+                containerStyle={tall ? styles.web : styles.unseen}
+                scrollEnabled={tall}
+                nestedScrollEnabled={tall}
+                allowFileAccess={false}
+                mixedContentMode="never"
+                onMessage={(event) => {
+                  // Only the page itself speaks, never a frame inside it.
+                  if (pageAddress(event.nativeEvent.url) !== asked.address) return;
+                  let said: unknown;
+                  try {
+                    said = JSON.parse(event.nativeEvent.data);
+                  } catch {
+                    return;
+                  }
+                  const message = cardFormMessageSchema.safeParse(said);
+                  if (!message.success) return;
+                  const m = message.data;
+                  if (m.kind === "ready") {
+                    if (started.current) return;
+                    started.current = true;
+                    web.current?.injectJavaScript(CHECK_SCRIPT);
+                  } else if (m.kind === "tall") setTall(m.on);
+                  else if (m.kind === "pass") {
+                    if (!started.current) return;
+                    finish(passForCard(m.token, asked.cardId) ? { kind: "pass", pass: m.token } : { kind: "card_refused" });
+                  } else if (m.kind === "bank_no") {
+                    if (started.current) finish({ kind: "bank_no" });
+                  } else if (m.kind === "not_taken") finish({ kind: "card_refused" });
+                  else if (m.kind === "blocked") finish({ kind: "not_reached" });
+                }}
+                onError={() => {
+                  finish({ kind: "not_reached" });
+                }}
+                onShouldStartLoadWithRequest={(request) => {
+                  const where = cardWhereTo(request.url, request.isTopFrame, asked.address);
+                  if (where === "outside") void Linking.openURL(request.url);
+                  return where === "load";
+                }}
+                onOpenWindow={(event) => {
+                  if (cardWhereTo(event.nativeEvent.targetUrl, true, asked.address) === "outside") void Linking.openURL(event.nativeEvent.targetUrl);
+                }}
+              />
+            </View>
           </View>
-        </View>
+        </Sides>
       </Modal>
     );
 

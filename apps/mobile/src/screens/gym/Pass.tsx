@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, AppState, Platform, StyleSheet, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, AppState, Platform, StyleSheet, View } from "react-native";
 import Svg, { Path, Rect } from "react-native-svg";
 import * as Brightness from "expo-brightness";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
@@ -12,6 +12,7 @@ import { Txt } from "../../look/Txt";
 import type { Answer } from "../../session/calls";
 import { PASS_GOOD_MS, PASS_QUIET_CELLS, nextPassDelayMs, passCells, passPath } from "./passView";
 import { untilNextWindowMs } from "./phonePass";
+import { usePageSize } from "../../look/Sides";
 
 // The member's pass (spec Part 3 §12.2): the code the front desk reads. One pass a person, good at
 // every place they belong to, new every 30 seconds and taken once. It is never kept on the phone.
@@ -239,7 +240,7 @@ function useOwnPass(makeOwnPass: MakeOwnPass | null): string | null {
 }
 
 function PassCode({ pass }: { pass: string }) {
-  const { width, height } = useWindowDimensions();
+  const { width, height } = usePageSize();
   const cells = passCells(pass);
   if (cells === null) return <Txt colour="badText">{PASS_COULD_NOT}</Txt>;
   const across = cells.length + PASS_QUIET_CELLS * 2;
