@@ -28,7 +28,7 @@ import {
 } from "@app/shared";
 import type { Sql } from "postgres";
 import { RUN_COUNTS_FROM_M, reconcile } from "../gamification/service.js";
-import type { PushSender } from "../push/fcm.adapter.js";
+import type { PushSender } from "../push/sender.js";
 import * as push from "../push/repo.js";
 import type { PushSweepResult } from "../push/sweep.js";
 import { getPlanHealth } from "../users/service.js";
@@ -192,9 +192,10 @@ export async function sendTrainingNudges(deps: {
       const tokens = await push.liveTokens(sql, person.userId, now, shown.kind);
       if (tokens.length === 0) throw new Skip();
       let failed = false;
-      for (const token of tokens) {
+      for (const { token, platform } of tokens) {
         const sent = await sender.send({
           token,
+          platform,
           userId: person.userId,
           title: words.title,
           body: words.body,

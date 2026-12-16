@@ -2,7 +2,16 @@
 // in, and what one says. Every class of case, garbage included.
 import { describe, expect, it } from "vitest";
 import { bookingTime, tellsPlaceFree } from "../src/classBookings.js";
-import { gymPaymentPushDataSchema, paymentNotification, phonePushSchema } from "../src/phoneNotifications.js";
+import {
+  APPLE_PUSH_MOST_BYTES,
+  appleErrorReplySchema,
+  applePushKeyFileSchema,
+  applePushPayload,
+  gymPaymentPushDataSchema,
+  iphonePushToSchema,
+  paymentNotification,
+  phonePushSchema,
+} from "../src/phoneNotifications.js";
 import { COMMENT_NOTIFICATION_LINES, COMMENT_NOTIFICATION_LINE_WORDS, COMMENT_NOTIFICATION_WORDS, commentNotification, gymCommentPushDataSchema, gymMessageNotification, gymPlacePushDataSchema, placeNotification, pushHourOpen, pushTokenRequestSchema } from "../src/phoneNotifications.js";
 
 describe("pushHourOpen: from 04:00 up to 23:00 on the person's clock", () => {
@@ -52,10 +61,112 @@ describe("pushTokenRequestSchema", () => {
       { token: `${token} more`, platform: "android" },
       { token: "x".repeat(4097), platform: "android" },
       { token, platform: "ios" },
+      { token: "ab".repeat(32), platform: "web" },
       { token, platform: "android", userId: "someone" },
       { platform: "android" },
     ]) {
       expect(pushTokenRequestSchema.safeParse(bad).success).toBe(false);
+    }
+  });
+
+  // An iPhone's address as Expo's notifications package gives it on an iPhone: Apple's 32 bytes, as lowercase hex (41j-ii).
+  const apple = "740f4707bebcf74f9b7c25d48e3358945f6aa01da5ddb387462c7eaf61bb78ad";
+
+  it("takes Apple's address for an iPhone, written in either case, as Apple's own service or its test service", () => {
+    for (const platform of ["ios", "ios-sandbox"] as const) {
+      expect(pushTokenRequestSchema.parse({ token: apple, platform })).toEqual({ token: apple, platform });
+      expect(pushTokenRequestSchema.parse({ token: ` ${apple.toUpperCase()} `, platform })).toEqual({ token: apple, platform });
+    }
+    // Apple says its addresses may grow: 100 bytes is still taken.
+    expect(pushTokenRequestSchema.safeParse({ token: "ab".repeat(100), platform: "ios" }).success).toBe(true);
+  });
+
+  it("refuses for an iPhone anything that is not Apple's hex, and an iPhone's for any other platform", () => {
+    for (const bad of [
+      { token: apple.slice(0, 62), platform: "ios" },
+      { token: `${apple}a`, platform: "ios" },
+      { token: "ab".repeat(101), platform: "ios" },
+      { token: `${apple.slice(0, 63)}g`, platform: "ios" },
+      { token: `<${apple.slice(1)}>`, platform: "ios" },
+      { token: `${apple.slice(0, 32)} ${apple.slice(32)}`, platform: "ios" },
+      { token: `dGVzdA:APA91b${"x".repeat(140)}`, platform: "ios-sandbox" },
+      { token: apple, platform: "iphone" },
+      { token: apple, platform: "ios", sandbox: true },
+    ]) {
+      expect(pushTokenRequestSchema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
+    }
+  });
+});
+
+describe("applePushPayload: what Apple is given for an iPhone (41j-ii)", () => {
+  const input = {
+    userId: "11111111-1111-4111-8111-111111111111",
+    title: "Payment received",
+    body: "$49.99 paid to Lotus Yoga for Gold Monthly.",
+    channelId: "gym-payments",
+    data: { kind: "gym_payment", gymId: "22222222-2222-4222-8222-222222222222", paymentId: "33333333-3333-4333-8333-333333333333", what: "bill" },
+  };
+  const bytes = (payload: unknown) => new TextEncoder().encode(JSON.stringify(payload)).length;
+
+  it("is the words Apple draws, and the tap's data with the person it is for, which the app reads back", () => {
+    const payload = applePushPayload(input);
+    expect(payload).toEqual({
+      aps: { alert: { title: "Payment received", body: "$49.99 paid to Lotus Yoga for Gold Monthly." }, sound: "default", "thread-id": "gym-payments" },
+      body: { ...input.data, to: input.userId },
+    });
+    expect(gymPaymentPushDataSchema.parse(payload.body)).toEqual(input.data);
+    expect(iphonePushToSchema.parse(payload.body)).toEqual({ to: input.userId });
+  });
+
+  it("never lets the tap's data name somebody else", () => {
+    expect(applePushPayload({ ...input, data: { ...input.data, to: "99999999-9999-4999-8999-999999999999" } }).body["to"]).toBe(input.userId);
+  });
+
+  it.each([
+    ["plain words", "Class moved to 7 pm. ".repeat(400)],
+    ["Hindi", "कक्षा शाम 7 बजे होगी। ".repeat(400)],
+    ["emoji", "💪🏽🔥 ".repeat(800)],
+    ["quotes and lines", `"Bring water"\n`.repeat(600)],
+    ["control characters, written six bytes each", "\u0001".repeat(2000)],
+    ["lone halves of an emoji, written six bytes each", "\ud83d".repeat(1000)],
+    ["backslashes and tabs, two bytes each", "\\\t".repeat(2000)],
+    ["a mix", "ok \"💪\" कक्षा\n\u0007".repeat(300)],
+  ])("words past Apple's limit (%s) are shortened to fit, ending …", (_case, long) => {
+    const payload = applePushPayload({ ...input, body: long });
+    expect(bytes(payload)).toBeLessThanOrEqual(APPLE_PUSH_MOST_BYTES);
+    expect(payload.aps.alert.body.endsWith("…")).toBe(true);
+    expect(long.startsWith(payload.aps.alert.body.slice(0, -1))).toBe(true);
+    // Never cut more than it needs: within a few characters of the limit.
+    expect(bytes(payload)).toBeGreaterThan(APPLE_PUSH_MOST_BYTES - 64);
+    expect(payload.aps.alert.title).toBe("Payment received");
+  });
+
+  it("words that fit are sent whole", () => {
+    const fits = "x".repeat(3500);
+    expect(applePushPayload({ ...input, body: fits }).aps.alert.body).toBe(fits);
+  });
+});
+
+describe("Apple's answers and key, as the server reads them", () => {
+  it("reads Apple's reason and nothing else", () => {
+    expect(appleErrorReplySchema.parse({ reason: "BadDeviceToken" })).toEqual({ reason: "BadDeviceToken" });
+    expect(appleErrorReplySchema.parse({ reason: "Unregistered", timestamp: 1765866600000 })).toEqual({ reason: "Unregistered" });
+    for (const bad of [{}, { reason: "" }, { reason: 410 }, "Unregistered", null]) expect(appleErrorReplySchema.safeParse(bad).success).toBe(false);
+  });
+
+  it("takes one private key as Apple's .p8 is written, either line ending; refuses anything else", () => {
+    const body = "MIGTAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBHkwdwIBAQQg".padEnd(64, "A");
+    // A key's shape with no key in it. gitleaks:allow
+    const pem = `-----BEGIN PRIVATE KEY-----\n${body}\n${body}\n${body.slice(0, 40)}\n-----END PRIVATE KEY-----\n`; // gitleaks:allow
+    expect(applePushKeyFileSchema.parse(pem.replace(/\n/g, "\r\n"))).toBe(pem.trim());
+    for (const bad of [
+      "",
+      pem.replace("PRIVATE KEY", "PUBLIC KEY"),
+      pem.replace("-----BEGIN PRIVATE KEY-----\n", "-----BEGIN EC PRIVATE KEY-----\n"),
+      `${pem}${pem}`,
+      pem.replace(body.slice(0, 10), "not base64!"),
+    ]) {
+      expect(applePushKeyFileSchema.safeParse(bad).success).toBe(false);
     }
   });
 });

@@ -6,6 +6,7 @@ import { Sheet } from "../look/Sheet";
 import { useSetupComing } from "../screens/setupFirst";
 import { Txt } from "../look/Txt";
 import { payAwayPlace } from "../screens/gym/payAway";
+import { CopyContext } from "../screens/ThisCopy";
 import { useSession } from "../session/SessionProvider";
 import {
   ASK_AGAIN_MS,
@@ -19,13 +20,14 @@ import {
   startNotifications,
   type GymTapped,
   type NotificationsAllowed,
+  type PhoneAddress,
   type Tapped,
 } from "./phone";
 
 // A gym's messages as phone notifications (ROADMAP Stage 5 item 18b-i). Once the tabs show, the app
-// says why before Android asks, and once allowed it gives the server this phone's address for the
-// person signed in, each time the app opens and whenever Firebase changes it. Drawn under the
-// sign-in's own key, so somebody else signing in starts it again and the address moves to them.
+// says why before the phone asks, and once allowed it gives the server this phone's address for the
+// person signed in, each time the app opens and whenever Firebase or Apple changes it (an iPhone's, 41j-ii). Drawn under
+// the sign-in's own key, so somebody else signing in starts it again and the address moves to them.
 // A tap on a gym's notification asks for that gym's Inbox, or for the class or event it is about
 // (`useTapAsked`); a training reminder's tap opens Workout or Food (19e-i). Settings reads whether Android lets the app show them, and turns them on (19d:
 // `usePhoneAllows`).
@@ -40,11 +42,11 @@ const AskedContext = createContext<Asked>({ tapAsked: null, tapOpened: () => und
 export const useTapAsked = () => useContext(AskedContext);
 
 interface PhoneAllows {
-  /** Whether Android lets the app show notifications; null until read. */
+  /** Whether the phone lets the app show notifications; null until read. */
   allowed: NotificationsAllowed | null;
   /** Reads it again (back from the phone's settings); allowed, the server is given this phone's address. */
   readAgain: () => Promise<void>;
-  /** Android's own question, then reads it again. */
+  /** The phone's own question, then reads it again. */
   turnOn: () => Promise<void>;
 }
 
@@ -58,6 +60,7 @@ export const NOTIFICATIONS_ASK = {
 
 export function NotificationsProvider({ children, onTapped }: { children: ReactNode; onTapped?: (tapped: Tapped | GymTapped) => void }) {
   const { session, state } = useSession();
+  const { extra } = useContext(CopyContext);
   const userId = state.kind === "in" ? state.user.id : null;
   const [asking, setAsking] = useState(false);
   const [tapAsked, setTapAsked] = useState<GymTapped | null>(null);
@@ -68,16 +71,16 @@ export function NotificationsProvider({ children, onTapped }: { children: ReactN
   const lastAllowed = useRef<NotificationsAllowed | null>(null);
 
   const give = useCallback(
-    async (known?: string) => {
-      const token = known ?? (await phoneAddress());
-      if (token === null) return;
-      await session.signedIn({ method: "PUT", path: "/v1/push-tokens", body: { token, platform: "android" } }, pushTokenResponseSchema);
+    async (known?: PhoneAddress) => {
+      const address = known ?? (await phoneAddress(extra));
+      if (address === null) return;
+      await session.signedIn({ method: "PUT", path: "/v1/push-tokens", body: { token: address.token, platform: address.platform } }, pushTokenResponseSchema);
     },
-    [session],
+    [session, extra],
   );
 
   useEffect(() => {
-    startNotifications();
+    startNotifications(userId);
     const run = { live: true };
     // Read through a call: the tabs may have closed during a wait.
     const live = () => run.live;
@@ -94,8 +97,8 @@ export function NotificationsProvider({ children, onTapped }: { children: ReactN
       const notNow = await saidNotNowAt();
       if (live() && (notNow === null || Date.now() - notNow >= ASK_AGAIN_MS)) setAsking(true);
     })();
-    const offAddress = onNewAddress((address) => void give(address));
-    const offTap = onNotificationTapped((tapped) => {
+    const offAddress = onNewAddress(extra, (address) => void give(address));
+    const offTap = onNotificationTapped(userId, (tapped) => {
       if (!live()) return;
       // Payment received opens that place's My membership, where its receipt is; a line bought, its Buy on that purchase,
       // where Show my pass is (20h).
@@ -108,7 +111,7 @@ export function NotificationsProvider({ children, onTapped }: { children: ReactN
       offAddress();
       offTap();
     };
-  }, [give, onTapped]);
+  }, [give, onTapped, extra, userId]);
 
   const notNow = () => {
     setAsking(false);

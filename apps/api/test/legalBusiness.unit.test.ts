@@ -73,8 +73,8 @@ describe("the Business Terms and the Data Processing Agreement say only what KWA
 
   it("a change to that list fails here until the agreement's version moves, so every business's owner is asked again", () => {
     expect({ version: BUSINESS_DOCUMENTS.dataAgreement.version, companies: OUTSIDE_SERVICES.filter((s) => s.businessData).map((s) => s.name), host: LEGAL_FACTS.hosting }).toEqual({
-      version: "1",
-      companies: ["Resend", "Google Firebase", "Cloudflare", "Sentry", "Square"],
+      version: "2",
+      companies: ["Resend", "Google Firebase", "Apple Push Notification service", "Cloudflare", "Sentry", "Square"],
       host: { company: "Amazon Web Services (AWS)", place: "Sydney, Australia" },
     });
   });

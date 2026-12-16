@@ -17,7 +17,7 @@ import {
   type ReminderKind,
 } from "@app/shared";
 import type { Sql } from "postgres";
-import type { PushSender } from "../push/fcm.adapter.js";
+import type { PushSender } from "../push/sender.js";
 import * as push from "../push/repo.js";
 import { getPlanHealth } from "../users/service.js";
 import type { PushSweepResult } from "../push/sweep.js";
@@ -97,9 +97,10 @@ export async function sendTrainingReminders(deps: {
         return;
       }
       let failed = false;
-      for (const token of tokens) {
+      for (const { token, platform } of tokens) {
         const sent = await sender.send({
           token,
+          platform,
           userId,
           title: shown.title,
           body: shown.body,

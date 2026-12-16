@@ -11,7 +11,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createMemoryRedis } from "../src/redis.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
-import type { PushMessage, PushResult, PushSender } from "../src/modules/push/fcm.adapter.js";
+import type { PushMessage, PushResult, PushSender } from "../src/modules/push/sender.js";
 import { sendTrainingReminders } from "../src/modules/reminders/sweep.js";
 import { claim } from "../src/modules/reminders/repo.js";
 import { AGREED_TERMS } from "./agreedTerms.js";

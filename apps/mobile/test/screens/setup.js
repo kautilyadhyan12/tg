@@ -273,6 +273,8 @@ jest.mock("expo-notifications", () => {
     afterAsk: off,
     asked: 0,
     token: "phone-address-1",
+    // "ios" on an iPhone's tests: Apple's address, as Expo's package hands it there (41j-ii).
+    tokenType: "android",
     presented: [],
     dismissed: [],
     dismissedAll: 0,
@@ -289,7 +291,7 @@ jest.mock("expo-notifications", () => {
   };
   // Listeners stay: the app listens for taps from the moment it starts, once.
   const reset = () => {
-    Object.assign(notifications, { permission: off, afterAsk: off, asked: 0, token: "phone-address-1", presented: [], dismissed: [], dismissedAll: 0, unregistered: 0, last: null, handler: null, channels: [], channelsOff: [], scheduled: [] });
+    Object.assign(notifications, { permission: off, afterAsk: off, asked: 0, token: "phone-address-1", tokenType: "android", presented: [], dismissed: [], dismissedAll: 0, unregistered: 0, last: null, handler: null, channels: [], channelsOff: [], scheduled: [] });
   };
   return {
     notifications,
@@ -309,7 +311,7 @@ jest.mock("expo-notifications", () => {
       notifications.permission = notifications.afterAsk;
       return Promise.resolve(notifications.afterAsk);
     },
-    getDevicePushTokenAsync: () => Promise.resolve({ type: "android", data: notifications.token }),
+    getDevicePushTokenAsync: () => Promise.resolve({ type: notifications.tokenType, data: notifications.token }),
     addPushTokenListener: (listener) => {
       notifications.tokenListeners.push(listener);
       return { remove: () => { notifications.tokenListeners = notifications.tokenListeners.filter((one) => one !== listener); } };

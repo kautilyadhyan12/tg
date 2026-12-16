@@ -4,7 +4,8 @@ import { generateKeyPairSync } from "node:crypto";
 import jwt from "jsonwebtoken";
 import { describe, expect, it } from "vitest";
 import { firebaseServiceAccountSchema } from "@app/shared";
-import { createFcmSender, type PushMessage } from "../src/modules/push/fcm.adapter.js";
+import { createFcmSender } from "../src/modules/push/fcm.adapter.js";
+import type { PushMessage } from "../src/modules/push/sender.js";
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const account = firebaseServiceAccountSchema.parse({
@@ -15,6 +16,7 @@ const account = firebaseServiceAccountSchema.parse({
 });
 const message: PushMessage = {
   token: "phone-address",
+  platform: "android",
   userId: "11111111-1111-4111-8111-111111111111",
   title: "Lotus Yoga · 2 new messages",
   body: "Class moved to 7 pm.",

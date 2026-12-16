@@ -2,7 +2,9 @@
 // message of ours to this task, with the app open, in the background or closed, and it is drawn only
 // while the person it was sent to is the one signed in here: after a Sign out with no signal, or with
 // somebody else signed in since, it is dropped. The notifications package never draws one by itself:
-// the server's words are not under the keys it reads (`phonePushSchema`).
+// the server's words are not under the keys it reads (`phonePushSchema`). An iPhone has none of this: Apple draws the
+// server's notification itself (41j-ii), so the task is never started there and could never draw a second one.
+import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import * as TaskManager from "expo-task-manager";
 import { phoneKeptSessionSchema, phonePushSchema, phonePushTapDataSchema } from "@app/shared";
@@ -63,8 +65,9 @@ export async function drawPush(payload: unknown): Promise<void> {
   }).catch(() => undefined);
 }
 
-/** Called once, at the top of the app's bundle: Android runs it there with the app closed too. */
+/** Called once, at the top of the app's bundle: Android runs it there with the app closed too. Android's alone. */
 export function startPushTask(): void {
+  if (Platform.OS !== "android") return;
   TaskManager.defineTask(PUSH_TASK, async ({ data }) => {
     await drawPush(data);
   });

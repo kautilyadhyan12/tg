@@ -1,6 +1,8 @@
 // PHONE NOTIFICATIONS: the only file that reads or writes `push_tokens` for sending, and the
 // messages' `push_done_at` (ROADMAP Stage 5 item 18b-i).
+import type { PushPlatform } from "@app/shared";
 import type { Sql, TransactionSql } from "postgres";
+import type { PushAddress } from "./sender.js";
 
 type SqlOrTx = Sql | TransactionSql;
 
@@ -15,10 +17,10 @@ const LIVE_PHONE_FAMILY = (sql: SqlOrTx, userId: string, familyId: string, now: 
 
 /** Keeps the phone's address for this person and this sign-in. An address another account held
  *  moves to this one (the same phone, somebody else signed in), and the sign-in's older address goes
- *  (Firebase gave the phone a new one). Nothing is kept for a sign-in that is not an open phone one. */
+ *  (Firebase or Apple gave the phone a new one). Nothing is kept for a sign-in that is not an open phone one. */
 export async function saveToken(
   sql: Sql,
-  input: { userId: string; familyId: string; token: string; platform: "android"; now: Date },
+  input: { userId: string; familyId: string; token: string; platform: PushPlatform; now: Date },
 ): Promise<boolean> {
   const { userId, familyId, token, platform, now } = input;
   return sql.begin(async (tx) => {
@@ -64,11 +66,12 @@ const SWITCH_COLUMN: Record<PushKind, string | null> = {
 };
 
 /** The addresses a notification of this kind for this person may go to now: none while the person has
- *  switched that kind off, else only those given under a phone sign-in that is still open. */
-export async function liveTokens(sql: SqlOrTx, userId: string, now: Date, kind: PushKind): Promise<string[]> {
+ *  switched that kind off, else only those given under a phone sign-in that is still open. On an iPhone this is
+ *  the only check: Apple draws the notification itself, whoever is signed in there now (41j-ii). */
+export async function liveTokens(sql: SqlOrTx, userId: string, now: Date, kind: PushKind): Promise<PushAddress[]> {
   const column = SWITCH_COLUMN[kind];
-  const rows = await sql<{ token: string }[]>`
-    SELECT p.token FROM push_tokens p
+  const rows = await sql<PushAddress[]>`
+    SELECT p.token, p.platform FROM push_tokens p
     JOIN users u ON u.id = p.user_id
     WHERE p.user_id = ${userId} AND ${column === null ? sql`TRUE` : sql`u.${sql(column)}`}
       AND EXISTS (
@@ -76,7 +79,7 @@ export async function liveTokens(sql: SqlOrTx, userId: string, now: Date, kind: 
         WHERE rt.user_id = p.user_id AND rt.family_id = p.family_id AND rt.client = 'phone'
           AND rt.revoked_at IS NULL AND rt.expires_at > ${now}
       )`;
-  return rows.map((row) => row.token);
+  return rows.map((row) => ({ token: row.token, platform: row.platform }));
 }
 
 /** A notification of any kind reached one of the person's phones: kept with the two before it, so the
@@ -85,7 +88,7 @@ export async function noteReached(sql: SqlOrTx, userId: string, at: Date): Promi
   await sql`UPDATE users SET recent_pushes = (array_prepend(${at}::timestamptz, recent_pushes))[1:3] WHERE id = ${userId}`;
 }
 
-/** An address Firebase says no longer exists. Only for that person, so a late answer never removes
+/** An address Firebase or Apple says no longer exists. Only for that person, so a late answer never removes
  *  an address that has since moved to somebody else. */
 export async function forgetToken(sql: SqlOrTx, userId: string, token: string): Promise<void> {
   await sql`DELETE FROM push_tokens WHERE token = ${token} AND user_id = ${userId}`;

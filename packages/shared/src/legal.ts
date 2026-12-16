@@ -26,7 +26,7 @@ export const LEGAL_PATHS = {
 } as const;
 
 /** The day the words below last changed, `YYYY-MM-DD`. */
-export const LEGAL_UPDATED_ON = "2026-12-15";
+export const LEGAL_UPDATED_ON = "2026-12-16";
 
 /** A report made with Report this page on a business's website is deleted this many days after it was sent, looked at or
  *  not (round one of Q6, H2): the 180 days India's IT Rules (rule 3(1)(g)) keep the records behind a removed page. */
@@ -157,6 +157,14 @@ export const OUTSIDE_SERVICES = [
     businessData: true,
     name: "Google Firebase",
     forWhat: "Delivers push notifications to users' devices.",
+    gets: "Device notification tokens or addresses and the contents of notifications.",
+  },
+  {
+    id: "apple_push",
+    healthData: true,
+    businessData: true,
+    name: "Apple Push Notification service",
+    forWhat: "Delivers push notifications to users' iPhones.",
     gets: "Device notification tokens or addresses and the contents of notifications.",
   },
   {
@@ -1095,6 +1103,7 @@ export function washingtonHealthDataPolicy(facts: LegalFacts = LEGAL_FACTS): Leg
               : `Hosting Infrastructure Provider: ${facts.hosting.company}, responsible for hosting KWAZO's servers and supporting the operation of the Application.`,
             `OpenAI: processes submitted meal and food-label photographs, and the foods identified from them, to identify food. OpenAI may retain them for up to ${String(OPENAI_ABUSE_KEEP_DAYS)} days to monitor for abuse and does not use them to train its models.`,
             "Google Firebase: delivers the Application's notifications, which may contain information about your workouts, training, meals, or payments you make in the Application.",
+            "Apple Push Notification service: delivers the same notifications to iPhones.",
             "OpenFreeMap: provides the maps in the mobile Application, including while a run is recorded, and receives your IP address and the map area around you.",
           ),
           p("The other service providers named in the KWAZO Privacy Policy do not receive consumer health data."),

@@ -25,7 +25,7 @@ import { Redis } from "ioredis";
 import pino from "pino";
 import postgres from "postgres";
 import { loadConfig } from "./config.js";
-import { createFcmSender, readServiceAccount } from "./modules/push/fcm.adapter.js";
+import { pushSendersFrom } from "./modules/push/start.js";
 import { sendCommentNotifications } from "./modules/push/commentsSweep.js";
 import { sendPaymentNotifications } from "./modules/push/paymentsSweep.js";
 import { sendPlaceNotifications } from "./modules/push/placesSweep.js";
@@ -987,19 +987,24 @@ if (square === null) {
   });
 }
 
-// PHONE NOTIFICATIONS (ROADMAP Stage 5 item 18b-i). Their own queue, every minute: a gym's new
+// PHONE NOTIFICATIONS (ROADMAP Stage 5 items 18b-i and 41j-ii). Their own queue, every minute: a gym's new
 // messages told to the phones of the people they are for, one notification a gym. The rows are the
-// queue. Only when Firebase's key file is set.
+// queue. Android's go through Firebase, an iPhone's through Apple: each only when its key file is set.
 export const PUSH_QUEUE = "push";
 export const PUSH_GYM_MESSAGES_JOB = "push.gym_messages";
 
-const pushAccount = config.FIREBASE_SERVICE_ACCOUNT_FILE === undefined ? null : readServiceAccount(config.FIREBASE_SERVICE_ACCOUNT_FILE);
+const push = pushSendersFrom(config, { now: () => new Date() });
+const appleSender = push.apple;
 let pushQueue: Queue | null = null;
 let pushWorker: Worker | null = null;
-if (pushAccount === null) {
-  log.warn({ event: "worker.push_off" }, "phone notifications are not sent: FIREBASE_SERVICE_ACCOUNT_FILE is missing");
-} else {
-  const pushSender = createFcmSender({ account: pushAccount, now: () => new Date() });
+if (!push.android) {
+  log.warn({ event: "worker.push_off" }, "Android notifications are not sent: FIREBASE_SERVICE_ACCOUNT_FILE is missing");
+}
+if (appleSender === null) {
+  log.warn({ event: "worker.push_off_iphone" }, "iPhone notifications are not sent: APNS_KEY_FILE, APNS_KEY_ID and APNS_TEAM_ID are missing");
+}
+if (push.sender !== null) {
+  const pushSender = push.sender;
   pushQueue = new Queue(PUSH_QUEUE, { connection });
   try {
     await pushQueue.upsertJobScheduler(
@@ -1462,6 +1467,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
       await paymentsQueue?.close();
       await storePlansQueue?.close();
       await pushQueue?.close();
+      appleSender?.close();
       await connection.quit();
       await sql.end();
       // T3 round 3 minor: an exception captured moments before SIGTERM would

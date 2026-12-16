@@ -49,7 +49,13 @@ export const BUSINESS_DOCUMENTS: Readonly<Record<BusinessDocumentKey, BusinessDo
     changes:
       "Adds Section 5.6 on the website a business publishes through KWAZO: the business answers for what is on it, payment details are not allowed on it, and KWAZO may take it offline after a complaint.",
   },
-  dataAgreement: { version: "1", updatedOn: "2026-12-04", changes: null },
+  // Version 2 (41j-ii; Kd, 2026-12-16, rulings/2026-12-16-41j-ii.md): Apple carries the app's notifications to iPhones.
+  dataAgreement: {
+    version: "2",
+    updatedOn: "2027-01-18",
+    changes:
+      "Adds Apple Push Notification service to the list of subprocessors: it delivers the app's notifications, such as your business's messages and payment notices, to your members' iPhones.",
+  },
 };
 
 /** The versions a business accepts today, as Create and Accept send them (15c). */
@@ -67,6 +73,7 @@ export function isBusinessAgreedCurrent(agreed: BusinessAgreed): boolean {
 export const SUBPROCESSOR_HEADQUARTERS: Readonly<Record<string, string>> = {
   resend: "United States",
   firebase: "United States",
+  apple_push: "United States",
   cloudflare: "United States",
   sentry: "United States",
   square: "United States; payments are processed by the Square company serving Customer's country",

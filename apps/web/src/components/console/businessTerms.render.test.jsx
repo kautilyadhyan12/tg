@@ -187,7 +187,9 @@ describe("Settings' section", () => {
     inSettings(org, report);
     const lines = await screen.findByTestId('business-terms-lines');
     expect(within(lines).getAllByText('New version')).toHaveLength(2);
-    expect(lines.textContent).toContain('Version 0 accepted by Kd Baruah on 4 December 2026. Version 1 is waiting to be accepted.');
+    // Each document's own waiting version (the Business Terms' and the Data Processing Agreement's move apart).
+    for (const doc of [BT, DPA]) expect(lines.textContent).toContain(`Version 0 accepted by Kd Baruah on 4 December 2026. Version ${doc.version} is waiting to be accepted.`);
+    expect(within(screen.getByTestId('business-doc-dataAgreement')).getByText(/^Version \S+ · Last updated /).textContent).toBe(`Version ${DPA.version} · Last updated ${legalDayText(DPA.updatedOn)}`);
     await waitFor(() => expect(report).toHaveBeenLastCalledWith('kwazo-business-terms', 'main', { line: 'Waiting to be accepted', attention: false, unsaved: false }));
 
     const box = within(screen.getByTestId('business-terms-accept'));
