@@ -218,7 +218,7 @@ describe('the forced trial prompt', () => {
     expect(screen.getByRole('button', { name: /start your 15-day free trial/i })).toBeTruthy();
     // The trial's length and member limit, in Kd's numbers (2026-12-16), written out here; the
     // limit is the server's own, the same it writes on the trial, and a bigger business writes to us.
-    expect(screen.getByText('Try every feature free for 15 days, for up to 2,000 members. No card needed.')).toBeTruthy();
+    expect(screen.getByText('Try every feature free for 15 days, for up to 2,000 members.')).toBeTruthy();
     // And beside the trial, every size with its price, to pay today (Kd, 2026-12-16, at 4a-i's
     // click-through: "where are the fucking price ... there nedds the options for subscription as well").
     expect(orgService.getPlans).toHaveBeenCalledWith(GYM_ID);

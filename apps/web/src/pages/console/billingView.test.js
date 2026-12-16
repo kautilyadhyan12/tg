@@ -929,10 +929,10 @@ describe('the banner for a trial the gym has paid for', () => {
   });
 
   it('offers the free trial in the server\'s number, and names none until it has one', () => {
-    expect(trialOfferText(2000, { people: 'members' })).toBe('Try every feature free for 15 days, for up to 2,000 members. No card needed.');
-    expect(trialOfferText(1000, { people: 'clients' })).toBe('Try every feature free for 15 days, for up to 1,000 clients. No card needed.');
-    expect(trialOfferText(null, { people: 'members' })).toBe('Try every feature free for 15 days. No card needed.');
-    expect(trialOfferText(undefined, undefined)).toBe('Try every feature free for 15 days. No card needed.');
+    expect(trialOfferText(2000, { people: 'members' })).toBe('Try every feature free for 15 days, for up to 2,000 members.');
+    expect(trialOfferText(1000, { people: 'clients' })).toBe('Try every feature free for 15 days, for up to 1,000 clients.');
+    expect(trialOfferText(null, { people: 'members' })).toBe('Try every feature free for 15 days.');
+    expect(trialOfferText(undefined, undefined)).toBe('Try every feature free for 15 days.');
   });
 
   it('never points a full trial at a bigger size, paid for or not', () => {
