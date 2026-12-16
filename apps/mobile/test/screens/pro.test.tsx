@@ -344,6 +344,65 @@ describe("KWAZO Pro on an iPhone, through the App Store (41l)", () => {
   });
 });
 
+// The app's own store (41l; round one's tests that stayed green): no store handed in, so the app makes its own from the
+// copy's RevenueCat key, as a built app does. RevenueCat's package is jest's stand-in (test/screens/setup.js), given here
+// what this needs: who it holds, and the two prices.
+describe("the app's own store, by its key, on each phone (41l)", () => {
+  const purchases = jest.requireMock<{ default: Record<string, unknown> }>("react-native-purchases").default;
+  const configured: string[] = [];
+  let held = "";
+  const pkg = (identifier: string, price: number, priceString: string, pricePerMonthString: string) => ({ identifier, product: { price, priceString, pricePerMonthString } });
+  beforeEach(() => {
+    configured.length = 0;
+    held = "";
+    Object.assign(purchases, {
+      configure: (c: { apiKey: string; appUserID: string }) => {
+        configured.push(`${c.apiKey} ${c.appUserID}`);
+        held = c.appUserID;
+      },
+      getAppUserID: () => Promise.resolve(held),
+      getOfferings: () => Promise.resolve({ current: { monthly: pkg("$rc_monthly", 7.99, "$7.99", "$7.99"), annual: pkg("$rc_annual", 69.99, "$69.99", "$5.83") } }),
+    });
+  });
+
+  async function openProWithKey(purchasesKey: string) {
+    const server = fakeServer(routes({ "/v1/subscription": ok(FREE) }));
+    await render(<App extra={{ ...extra, purchasesKey }} ask={server.ask} store={memoryStore(kept(1))} wait={noWait} />);
+    const tab = (await screen.findAllByRole("tab"))[4];
+    if (tab === undefined) throw new Error("no fifth tab");
+    await fireEvent.press(tab);
+    await fireEvent.press(await screen.findByLabelText("Settings"));
+    await openPro();
+  }
+
+  it("WORST THING: an iPhone with the App Store's key sells through the App Store, started for Ravi alone", async () => {
+    expect(Platform.OS).toBe("ios");
+    await openProWithKey("appl_KeyForTheSuite01");
+    expect(await screen.findByText("Renews by itself until you cancel it in the App Store.", { exact: false })).toBeTruthy();
+    expect(screen.getByTestId("pro-choice-monthly")).toBeTruthy();
+    expect(configured).toEqual([`appl_KeyForTheSuite01 ${RAVI.id}`]);
+  });
+
+  it("an iPhone with Google Play's key sells nothing, and never starts RevenueCat", async () => {
+    await openProWithKey("goog_KeyForTheSuite01");
+    expect(await screen.findByText(PRO_WORDS.none)).toBeTruthy();
+    expect(screen.queryByTestId("pro-choice-monthly")).toBeNull();
+    expect(configured).toEqual([]);
+  });
+
+  it("Android with Google Play's key sells through Google Play", async () => {
+    const was = Platform.OS;
+    Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
+    try {
+      await openProWithKey("goog_KeyForTheSuite01");
+      expect(await screen.findByText("Renews by itself until you cancel it in Google Play.", { exact: false })).toBeTruthy();
+      expect(configured).toEqual([`goog_KeyForTheSuite01 ${RAVI.id}`]);
+    } finally {
+      Object.defineProperty(Platform, "OS", { value: was, configurable: true });
+    }
+  });
+});
+
 describe("Delete account with KWAZO Pro", () => {
   const openDelete = async (subscription: unknown) => {
     const server = fakeServer(routes({ "/v1/subscription": ok(subscription) }));

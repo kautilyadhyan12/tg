@@ -413,12 +413,14 @@ waits on an iPhone is one waiting to be approved (Ask to Buy): "The App Store is
 The renew line says "until you cancel it in the App Store"; Settings says Manage in the App Store for a plan bought there,
 wherever it is read, and Manage in Google Play for one bought on Android. The iPhone's store app carries
 `IPHONE_PURCHASES_KEY` (`app.config.ts`), null until the release that sells on the iPhone (`RUNBOOK/app-store.md`, "Paying
-through the App Store"); until then its page says "Not available on this phone yet." Apple's rule on what a business
-sells its members (memberships, packs and classes, paid through Square): 3.1.3(e), *"If your app enables people to purchase
-physical goods or services that will be consumed outside of the app, you must use purchase methods other than in-app
-purchase to collect those payments"*; KWAZO Pro, which a member has through the business, is also sold through Apple, as
-3.1.3(b) asks (*"provided those items are also available as in-app purchases within the app"*). Read 2026-12-16 at
-developer.apple.com/app-store/review/guidelines.
+through the App Store"); until then its page says "Not available on this phone yet." What a business sells its members
+in the app is paid through Square: for what is used at the business, Apple's 3.1.3(e), *"If your app enables people to
+purchase physical goods or services that will be consumed outside of the app, you must use purchase methods other than
+in-app purchase to collect those payments, such as Apple Pay or traditional credit card entry."* A live online class (17g),
+joined from the app with a pack or membership bought there, is not that: 3.1.3(d), *"One-to-few and one-to-many real-time
+services must use in-app purchase."* Open, Kd's to decide before 41m sends the app to Apple (`rulings/2026-12-16-41l.md`).
+A member's KWAZO Pro is bought by the business, not by the member; 41m's review notes say so, and that anybody may buy
+KWAZO Pro in the app through Apple. Read 2026-12-16 at developer.apple.com/app-store/review/guidelines.
 
 **As built (ROADMAP Stage 5 21e-iii, 2026-12-14; Kd's drawing, `reviews/21e-iii-drawing`; `src/screens/pro`).** Whether
 the person has what only KWAZO Pro has is read from `GET /v1/entitlements/me` as the tabs open, when the app comes back

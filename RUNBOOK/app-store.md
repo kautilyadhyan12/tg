@@ -87,11 +87,12 @@ as of 2026-12-16.
 |---|---|---|
 | 1 | App Store Connect → Business | Kd's **Paid Apps agreement**: his bank account and tax forms. Kd's own, never a terminal's |
 | 2 | Apple Developer → App Store Small Business Program → Enroll | Apple: *"a reduced commission rate of 15% on paid apps and Apple In-App Purchases"*; it needs step 1 first (Apple: *"Review and accept the latest Paid Apps agreement"*). Without it Apple's standard rate applies |
-| 3 | App Store Connect → KWAZO → Subscriptions | One subscription group, **KWAZO Pro**, with two auto-renewable subscriptions: product id `kwazo_pro_monthly`, 1 month, $7.99, and `kwazo_pro_yearly`, 1 year, $69.99 (Kd, 2026-12-05; Apple sets the other countries' prices from the US one). Each with its English name and description, the KWAZO Pro page's picture for Apple's reviewer. **Billing Grace Period on**, so a failed renewal keeps KWAZO Pro while Apple retries, as Google's grace does (the server reads it as `past_due`). **Family Sharing off**. The ids are the server's (`packages/shared/src/storePlans.ts`): any other id gives nothing |
+| 3 | App Store Connect → KWAZO → Subscriptions | One subscription group, **KWAZO Pro**, with two auto-renewable subscriptions: product id `kwazo_pro_monthly`, 1 month, $7.99, and `kwazo_pro_yearly`, 1 year, $69.99 (Kd, 2026-12-05; Apple sets the other countries' prices from the US one). Each with its English name and description, the KWAZO Pro page's picture for Apple's reviewer. **Billing Grace Period on**, so a failed renewal keeps KWAZO Pro while Apple retries, as Google's grace does (the server reads it as `past_due`). **Family Sharing never switched on**. The ids are the server's (`packages/shared/src/storePlans.ts`): any other id gives nothing |
 | 4 | App Store Connect → KWAZO → In-App Purchases | A **Consumable**, product id `kwazo_scans_100`, ₹49, sold in India alone (Kd, 2026-12-09). Same id as Google Play's |
 | 5 | App Store Connect → Users and Access → Integrations → In-App Purchase | A key for RevenueCat (its `.p8`, key id, issuer id) into `~/.kwazo` and RevenueCat (step 6), never into git |
 | 6 | RevenueCat → KWAZO → Apps → New → App Store | Bundle id `com.kwazo.app`, the In-App Purchase key of step 5. RevenueCat then shows its **App Store Server Notifications** address: App Store Connect → KWAZO → App Information → App Store Server Notifications, Version 2, the same address for Production and Sandbox |
 | 7 | RevenueCat → KWAZO → Products, Entitlements, Offerings | `kwazo_pro_monthly` and `kwazo_pro_yearly` attached to the entitlement `pro`; the default offering's **Monthly** package gets `kwazo_pro_monthly` and **Annual** gets `kwazo_pro_yearly`, beside Google's in the same packages. `kwazo_scans_100` (App Store) as **Consumable**, attached to no entitlement |
+| 7b | RevenueCat → KWAZO → Integrations → Webhooks | The one KWAZO webhook covers the App Store app too, in both environments (`RUNBOOK/test-server.md`, "Paying in the app: RevenueCat"). Without it Apple's cancellations, failed payments and refunds never reach the server |
 | 8 | RevenueCat → KWAZO → API keys | The App Store app's public key, `appl_…`, into `IPHONE_PURCHASES_KEY` in `apps/mobile/app.config.ts` (made to be inside the app, like Google's `goog_` key; the test refuses any other shape), committed with the release |
 | 9 | Certificates, Identifiers & Profiles → Identifiers → `com.kwazo.app` | In-App Purchase is ticked. If anything there changes, the App Store profile is made again (the table above) |
 
@@ -100,6 +101,20 @@ purchases are sandbox too, and the server gives KWAZO Pro for them, as for Googl
 (App Store Connect → Users and Access → Sandbox) buys Monthly; RevenueCat's record of the person (`GET
 https://api.revenuecat.com/v1/subscribers/<user id>`, the secret key in `~/.kwazo/revenuecat-secret.txt`, never printed)
 shows `store` `app_store` and `is_sandbox` true, and `GET /v1/subscription` says `from` `app_store`; Settings says "Manage in
-the App Store"; Restore purchases on the same phone brings it back after a reinstall. A member of a business on India's price
+the App Store"; Restore purchases on the same phone brings it back after a reinstall. Then auto-renew turned off in the
+sandbox account's subscriptions reaches the server by itself, within a minute and with nobody pressing Check again: the
+worker's log says `store_plan.cancel_scheduled` and Settings says "Ends on …" (RevenueCat's webhook, step 7b). A member of a business on India's price
 list with today's scans used buys one pack: `GET /v1/nutrition/scan-packs` says 100 more. This is also on the borrowed
 iPhone's list ("a test purchase and Restore", `handoff/2026-12-05-iphone-plan.md`).
+
+**For 41m, the App Store page and Apple's review:**
+
+- Apple, on subscriptions (developer.apple.com/app-store/subscriptions, read 2026-12-16): *"your app and App Store metadata
+  must include links to your Terms of Use and Privacy Policy."* The KWAZO Pro page has both; the listing gets the Privacy
+  Policy address in its own field and the Terms of Use address (`https://getkwazo.com/terms`) in the description or the
+  EULA field.
+- The review notes say that a member of a business has KWAZO Pro through the business's own plan, which the business buys
+  on KWAZO's website, and that anybody may buy KWAZO Pro in the app through Apple.
+- Online classes (41l's round one, H1): a business's live online class is joined from the app with a pack or membership
+  the member buys in the app through Square; Apple, 3.1.3(d): *"One-to-few and one-to-many real-time services must use
+  in-app purchase."* Kd's decision (`rulings/2026-12-16-41l.md`) is settled before anything is sent to Apple.

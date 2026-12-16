@@ -307,3 +307,25 @@ a forget sent with a revoked key may be answered yes and done without Apple forg
 
 support@getkwazo.com is forwarded to Kd's Gmail by Cloudflare Email Routing (getkwazo.com, Email).
 `SUPPORT_EMAIL` in `api.env` and `LEGAL_FACTS.supportEmail` name it.
+
+## Paying in the app: RevenueCat (21e-i, 41l)
+
+The first server update that carries paying (21e-i on Android, 41l on the iPhone; the server and the app go out together,
+above) needs two lines in `api.env`, set together or the server refuses to start:
+`REVENUECAT_SECRET_KEY=<RevenueCat's V1 secret key, sk_…>` (Kd's, `~/.kwazo/revenuecat-secret.txt`, copied, never printed)
+and `REVENUECAT_WEBHOOK_SECRET=<the webhook's signing secret, below>`. Then `$C up -d --force-recreate api worker`.
+
+RevenueCat → KWAZO → Integrations → Webhooks, one webhook for the whole project:
+
+- URL `https://api.getkwazo.com/v1/webhooks/revenuecat`, signing on, its secret the line above.
+- **Every app**: Google Play's and the App Store's. Where RevenueCat offers a choice of apps, both are ticked, and a webhook
+  made before the App Store app was added is opened again once it is (41l's round one: a webhook that leaves out an app
+  sends the server none of its cancellations, failed payments or refunds, and a yearly plan would stay paid until its
+  end).
+- **Both environments**, Production and Sandbox: Google's licence testers, TestFlight's testers and Apple's reviewers buy
+  in the sandbox.
+- **Send test event**: the api's log says `webhook.revenuecat_dropped` with `type` `TEST`.
+
+Proved after the first sandbox purchase on each phone, with nobody pressing Check again: turning auto-renew off in the
+store's own subscriptions page reaches the server within a minute (the worker's log says `store_plan.cancel_scheduled`;
+Settings says "Ends on …").
