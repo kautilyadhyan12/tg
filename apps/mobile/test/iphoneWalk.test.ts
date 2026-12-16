@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { configFor, copyFor } from "../app.config";
 import { walksAfter } from "../walk/afterMerge.mjs";
 import { expectedPictures, holdingTheCode, isWalkPicture, withoutTheCode } from "../walk/walk.mjs";
 
@@ -17,8 +18,8 @@ const askForCode = text("apps", "mobile", "walk", "flows", "sign-in-email.yaml")
 const typeCode = text("apps", "mobile", "walk", "flows", "sign-in-code.yaml");
 const tool = text("apps", "api", "tools", "iphone-walk.ts");
 const line = text("apps", "mobile", "walk", "line.sh");
-const iphones = JSON.parse(text("apps", "mobile", "walk", "iphones.json")) as { key: string; shape: string; devices: string; text: string; owed: string }[];
-const screens = ["20-dashboard", "21-share", "30-workout", "31-my-workout", "32-running", "33-apple-health", "40-food", "50-gym", "52-gym-pages", "60-me", "61-me-pages", "63-try-camera"];
+const iphones = JSON.parse(text("apps", "mobile", "walk", "iphones.json")) as { key: string; shape: string; runner: string; devices: string; text: string; owed: string }[];
+const screens = ["20-dashboard", "21-share", "30-workout", "31-my-workout", "32-running", "33-apple-health", "40-food", "50-gym", "52-gym-pages", "60-me", "61-me-pages", "63-try-camera", "64-link"];
 const code = (yaml: string): string =>
   yaml
     .split("\n")
@@ -242,6 +243,18 @@ describe("what the walk keeps and talks to", () => {
     expect(walkJob).toContain('echo "54dbb0716425626604973cbb374c585ca30272375d9ce15177a1152765ddd9d7  $zip" | shasum -a 256 -c -');
   });
 
+  // 41b-iii: the app is built with Xcode 27 (iOS 27's tools, which alone fill the opened Duo). The three ordinary iPhones
+  // walk it on iOS 26, where the walk is green, until 41j puts the walk right on iOS 27 (round one's H1); the Duo on iOS 27.
+  it("builds on GitHub's Mac with Xcode 27, and walks the ordinary iPhones on iOS 26 and the Duo on iOS 27", () => {
+    expect(code(workflow)).toContain("  iphone:\n    name: the iPhone app builds and opens\n    runs-on: xcode-27\n");
+    expect(Object.fromEntries(iphones.map((iphone) => [iphone.key, iphone.runner]))).toEqual({
+      small: "macos-26",
+      large: "macos-26",
+      "largest-text": "macos-26",
+      duo: "xcode-27",
+    });
+  });
+
   it("walks a small iPhone, a large one, the largest text and the iPhone Duo, each on its own Mac", () => {
     expect(iphones.map((iphone) => iphone.shape)).toEqual(["a small iPhone", "a large iPhone", "the largest text", "the iPhone Duo"]);
     expect(iphones.find((iphone) => iphone.key === "largest-text")?.text).toBe("accessibility-extra-extra-extra-large");
@@ -249,9 +262,10 @@ describe("what the walk keeps and talks to", () => {
     expect(walkJob).toContain("include: ${{ fromJSON(needs.iphone.outputs.iphones) }}");
     // Three Macs at a time: the account has five, and every other folder's iPhone check needs one.
     expect(walkJob).toContain("      fail-fast: false\n      max-parallel: 3\n");
-    // Only the Duo is owed (41b-iii, Kd 2026-12-10): walked and pictured, named as owed, its red not the run's.
+    // Only the Duo is owed (41b-iii's round one, H1): the app fills it, but its walk on iOS 27 is 41j's to make green.
+    // Walked and pictured, named as owed, its red not the run's.
     expect(iphones.filter((iphone) => iphone.owed !== "").map((iphone) => iphone.key)).toEqual(["duo"]);
-    expect(iphones.find((iphone) => iphone.key === "duo")?.owed.startsWith("41b-iii: ")).toBe(true);
+    expect(iphones.find((iphone) => iphone.key === "duo")?.owed.startsWith("41j: ")).toBe(true);
     expect(workflow).toContain("continue-on-error: ${{ matrix.owed != '' }}");
     expect(workflow).toContain("${{ matrix.owed != '' && ' (owed)' || '' }}");
     expect(code(workflow)).toContain(
@@ -289,10 +303,10 @@ describe("what the walk keeps and talks to", () => {
     expect(code(workflow)).not.toContain("head_commit");
     expect(code(workflow).split("\n").filter((line) => line.includes("head_commit") && /^\s*(run:|- run:)/.test(line))).toEqual([]);
     expect(code(workflow)).toContain("CHECKS: ${{ github.event_name != 'workflow_dispatch' || inputs.what == 'everything' }}");
-    // Eleven: 41g's camera rules and camera trial (test/iphonePoseCamera.test.ts), 41f-i's Apple Health numbers
-    // (test/iphoneAppleHealth.test.ts), 41e's heart strap check (test/iphoneHeartPieces.test.ts), and 41c's motion and voice
-    // checks (test/iphoneRunPieces.test.ts), beside the five before them.
-    expect(code(workflow).match(/^ {8}if: env\.CHECKS == 'true'$/gm)).toHaveLength(11);
+    // Twelve: 41b-iii's link that opens the app, 41g's camera rules and camera trial (test/iphonePoseCamera.test.ts), 41f-i's
+    // Apple Health numbers (test/iphoneAppleHealth.test.ts), 41e's heart strap check (test/iphoneHeartPieces.test.ts), and
+    // 41c's motion and voice checks (test/iphoneRunPieces.test.ts), beside the five before them.
+    expect(code(workflow).match(/^ {8}if: env\.CHECKS == 'true'$/gm)).toHaveLength(12);
   });
 
   // A newer start replaces an older one of its kind, and a walk asked for is never replaced by a merge's quick check.
@@ -306,7 +320,7 @@ describe("what the walk keeps and talks to", () => {
     const config = text("apps", "mobile", "walk", "flows", "screens", "config.yaml");
     expect(config).toContain("continueOnFailure: true");
     expect([...config.matchAll(/^ {4}- ([a-z0-9-]+)$/gm)].map((m) => m[1])).toEqual(screens);
-    for (const name of screens.slice(1)) {
+    for (const name of screens.slice(1).filter((n) => n !== "64-link")) {
       const steps = code(text("apps", "mobile", "walk", "flows", "screens", `${name}.yaml`));
       expect(steps).toMatch(/---\n- runFlow: (\.\.\/start\.yaml|\{ file: \.\.\/(tab|page|long-page)\.yaml)/);
     }
@@ -314,6 +328,17 @@ describe("what the walk keeps and talks to", () => {
       expect(code(text("apps", "mobile", "walk", "flows", part))).toMatch(/---\n- runFlow: (leave|start)\.yaml/);
     }
     expect(walk).toContain('part("screens", true)');
+  });
+
+  // 41b-iii: a link that starts the app reaches it through its scene. iOS asks "Open in ...?" first, which only a press
+  // answers, so this half is the walk's (the iPhone check takes the link with the app open).
+  it("opens the app from closed by the copy's own link, pressing iOS's Open, and finds the walker still signed in", () => {
+    const steps = code(text("apps", "mobile", "walk", "flows", "screens", "64-link.yaml"));
+    expect(steps).toMatch(/---\n- stopApp\n- openLink: "([a-z0-9-]+):\/\/"\n/);
+    expect(/openLink: "([a-z0-9-]+):\/\/"/.exec(steps)?.[1]).toBe(configFor(copyFor("feature2")).scheme);
+    expect(steps).toContain('      - tapOn: "Open"');
+    expect(steps).toMatch(/- extendedWaitUntil:\n\s+visible:\n\s+id: "tab-Dashboard"\n\s+timeout: 60000\n- takeScreenshot: 64-opened-by-link/);
+    expect(code(text("apps", "mobile", "scripts", "iphone-build.sh"))).toMatch(/^echo feature2 > \.copy$/m);
   });
 });
 

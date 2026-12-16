@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { APPLE_EVENTS, APPLE_KINDS, APPLE_MOST, STEP_DAYS_READ, WEIGH_INS_READ_MOST, phoneAppleWeighInsSchema, phoneAppleWholeSchema, phoneAppleWorkoutSchema } from "@app/shared";
 import { IPHONE_ASKS, configFor, copyFor, storeConfig } from "../app.config";
+import { sdkKinds } from "../scripts/appleHealthKinds.mjs";
 import { runName } from "../src/screens/running/runWords";
 
 const here = join(__dirname, "..");
@@ -34,6 +35,27 @@ describe("the Mac's check and the app's rules", () => {
     expect(swiftTable("kinds")).toEqual({ ...APPLE_KINDS });
   });
 
+  // 41b-iii: Xcode 27's SDK names two kinds Apple closes to iPhone apps, which no app can name; its own lines, iOS 27.1's
+  // HKWorkoutActivityType.h, and a header that names kinds twice and in its comments.
+  it("are handed every kind the iPhone SDK lets an app name, never one Apple closes to iPhone apps", () => {
+    const ios27 = [
+      "    HKWorkoutActivityTypeTransition API_AVAILABLE(ios(16.0), watchos(9.0), macCatalyst(16.0), macos(13.0)) = 83,",
+      "    HKWorkoutActivityTypeUnderwaterDiving API_AVAILABLE(ios(17.0), watchos(10.0), macCatalyst(17.0), macos(14.0)) = 84,",
+      "    HKWorkoutActivityTypeRest API_UNAVAILABLE(ios, watchos, macCatalyst, macos) = 2998,",
+      "    HKWorkoutActivityTypeGroup API_UNAVAILABLE(ios, watchos, macCatalyst, macos) = 2999,",
+      "    HKWorkoutActivityTypeOther = 3000,",
+    ].join("\r\n");
+    const other = "// HKWorkoutActivityTypeTransition: between the parts of HKWorkoutActivityTypeSwimBikeRun\nHKWorkoutActivityTypeOther;";
+    expect(sdkKinds([ios27, other])).toEqual([
+      "HKWorkoutActivityTypeOther",
+      "HKWorkoutActivityTypeSwimBikeRun",
+      "HKWorkoutActivityTypeTransition",
+      "HKWorkoutActivityTypeUnderwaterDiving",
+    ]);
+    expect(Object.keys(APPLE_KINDS)).not.toContain("rest");
+    expect(Object.keys(APPLE_KINDS)).not.toContain("group");
+  });
+
   it("name every workout event alike, by the same number", () => {
     expect(swiftTable("events")).toEqual({ ...APPLE_EVENTS });
   });
@@ -43,6 +65,7 @@ describe("the Mac's check and the app's rules", () => {
     expect(step).toMatch(/if: env\.CHECKS == 'true'/);
     expect(step).toMatch(/xcrun --sdk iphonesimulator --show-sdk-path/);
     expect(step).toMatch(/HealthKit\.framework\/Headers/);
+    expect(step).toMatch(/node \.\.\/\.\.\/scripts\/appleHealthKinds\.mjs "\$headers" > "\$RUNNER_TEMP\/apple-kinds\.txt"/);
     expect(step).toMatch(/swiftc -o "\$RUNNER_TEMP\/apple-health-check" ios\/AppleHealthReads\.swift check\/ios\/main\.swift/);
     expect(step).toMatch(/"\$RUNNER_TEMP\/apple-health-check" "\$RUNNER_TEMP\/apple-kinds\.txt"/);
     expect(workflow.indexOf("Apple Health's numbers on iPhone")).toBeLessThan(workflow.indexOf("- name: build for the simulator"));

@@ -80,7 +80,10 @@ concurrency:
 jobs:
   iphone:
     name: the iPhone app builds and opens
-    runs-on: macos-26
+    # GitHub's Mac with Xcode 27 (41b-iii): Apple asks iOS 27's tools of every upload from April 2027, and only an app built
+    # with them fills the opened iPhone Duo. The walk's three ordinary iPhones walk it on the older Mac's iOS 26 until 41j
+    # puts the walk right on iOS 27; the Duo walks on iOS 27, owed (apps/mobile/walk/iphones.json).
+    runs-on: xcode-27
     timeout-minutes: 60
     env:
       OUT: ${{ github.workspace }}/iphone-check
@@ -148,14 +151,14 @@ jobs:
 
       # Apple Health on an iPhone (41f-i): every one of Apple's workout kinds and events by Apple's own number, and every kind
       # the iPhone SDK names decided (a run, a gym workout, or passed over), so a swim is never brought in as a run; and a
-      # locked iPhone's answer fails a whole read, never sends half of it. The names are read from the SDK's own headers
-      # (modules/apple-health/check/ios).
+      # locked iPhone's answer fails a whole read, never sends half of it. The names are read from the SDK's own headers, but
+      # a kind Apple closes to iPhone apps, which no app can name (scripts/appleHealthKinds.mjs; modules/apple-health/check/ios).
       - name: Apple Health's numbers on iPhone
         if: env.CHECKS == 'true'
         working-directory: apps/mobile/modules/apple-health
         run: |
           headers="$(xcrun --sdk iphonesimulator --show-sdk-path)/System/Library/Frameworks/HealthKit.framework/Headers"
-          grep -rhoE 'HKWorkoutActivityType[A-Z][A-Za-z]+' "$headers" | sort -u > "$RUNNER_TEMP/apple-kinds.txt"
+          node ../../scripts/appleHealthKinds.mjs "$headers" > "$RUNNER_TEMP/apple-kinds.txt"
           swiftc -o "$RUNNER_TEMP/apple-health-check" ios/AppleHealthReads.swift check/ios/main.swift
           "$RUNNER_TEMP/apple-health-check" "$RUNNER_TEMP/apple-kinds.txt"
 
@@ -405,13 +408,40 @@ jobs:
           xcrun simctl io "$DEVICE" screenshot "$OUT/opening.png"
           if ! kill -0 "$pid" 2>/dev/null; then echo "The app closed by itself within 30 s of opening."; exit 1; fi
           echo "The app is open after 30 s."
+          echo "OPENED_PID=$pid" >> "$GITHUB_ENV"
           # -34018: the app may not use the phone's key store, where it keeps a person's sign-in. Only the opened app's own
           # lines: the trial's launch just before it would otherwise answer for it.
           xcrun simctl spawn "$DEVICE" log show --last 2m --style compact \
             --predicate "processID == $pid" > "$OUT/opening.log" 2>&1 || true
-          if ! grep -q "SecItem" "$OUT/opening.log"; then echo "The opening's log shows no use of the key store: nothing to judge."; exit 1; fi
-          if grep -q -- "-34018" "$OUT/opening.log"; then echo "The app cannot use the key store in this build (-34018)."; exit 1; fi
-          echo "No key store error at opening: $(grep -c "SecItem" "$OUT/opening.log") key store calls, $(wc -l < "$OUT/opening.log") lines."
+          # iOS 27's pretend iPhone writes Apple's own lines without their words ("<compose failure [shared UUID]>", 41b-iii):
+          # there the key store's use is seen by its own name, and -34018 by what it came from, an app not signed to run
+          # here (41a's third run). Neither proves a sign-in is kept: the walk does, finding the walker signed in at every
+          # reopening of the app (on iOS 27: walk 49513548482, and the link part on line 49536910919).
+          if grep -q "SecItem" "$OUT/opening.log"; then
+            if grep -q -- "-34018" "$OUT/opening.log"; then echo "The app cannot use the key store in this build (-34018)."; exit 1; fi
+            echo "No key store error at opening: $(grep -c "SecItem" "$OUT/opening.log") key store calls, $(wc -l < "$OUT/opening.log") lines."
+          elif grep -q "\[com.apple.securityd:keychain\]" "$OUT/opening.log"; then
+            if ! codesign -dv "$APP" 2>&1 | grep -qx "Signature=adhoc"; then echo "The app is not signed to run here: the iPhone gives it no key store (-34018)."; exit 1; fi
+            echo "The app used the key store at opening ($(grep -c "com.apple.securityd:" "$OUT/opening.log") lines, Apple's words unreadable here), signed to run here."
+          else
+            echo "The opening's log shows no use of the key store: nothing to judge."; exit 1
+          fi
+
+      # 41b-iii: since the app starts through Expo's scene, a link comes to it there. The app's own link, opened with the app
+      # open: the app must take it and stay open. Opened with the app closed, iOS asks "Open in ...?" first, which only a
+      # press answers: that half is the walk's (apps/mobile/walk/flows/screens/64-link.yaml). The app reads no link's words
+      # yet: that a link's words arrive in the app's code is 41k's, with Google's sign-in answer.
+      - name: the app takes its own link while open and stays open
+        if: env.CHECKS == 'true'
+        run: |
+          scheme=$(jq -r '.CFBundleURLTypes[]?.CFBundleURLSchemes[]?' "$OUT/Info.json" | grep -m1 '^aihomegym-' || true)
+          if [ -z "$scheme" ]; then echo "The app answers no link of its own."; exit 1; fi
+          xcrun simctl openurl "$DEVICE" "$scheme://"
+          sleep 10
+          xcrun simctl io "$DEVICE" screenshot "$OUT/opened-by-link.png"
+          if ! kill -0 "$OPENED_PID" 2>/dev/null; then echo "The app closed when its link was opened with the app open."; exit 1; fi
+          if ls ~/Library/Logs/DiagnosticReports/"$EXECUTABLE"-*.ips > /dev/null 2>&1; then echo "The app crashed."; exit 1; fi
+          echo "The app took $scheme:// while open and stayed open."
 
       - name: the app's own log
         if: ${{ always() && env.DEVICE != '' }}
@@ -444,8 +474,9 @@ jobs:
           retention-days: 1
 
   # The walk (41b-i): on four pretend iPhones at once (apps/mobile/walk/iphones.json), a made-up walker signs in on the
-  # walk's own server, made on that Mac and gone with it, and every screen is pictured (apps/mobile/walk). The iPhone Duo
-  # is the newer Mac's, which has it. Asked for as a line, the same Mac is made ready and the laptop drives it instead.
+  # walk's own server, made on that Mac and gone with it, and every screen is pictured (apps/mobile/walk). The app built
+  # with Xcode 27 walks on iOS 26 on three of them and on iOS 27 on the Duo (41b-iii). Asked for as a line, the same Mac is
+  # made ready and the laptop drives it instead.
   walk:
     name: the ${{ inputs.what == 'line' && 'line to' || 'walk on' }} ${{ matrix.shape }}${{ matrix.owed != '' && ' (owed)' || '' }}
     needs: iphone
