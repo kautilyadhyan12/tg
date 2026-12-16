@@ -255,6 +255,27 @@ set together (`apps/api/src/config.ts`; the rule is `reviewersCode` in `modules/
 image's `node` user), mounted read-only into the worker alone (the api never reads it). Kd's laptop copy is
 `infra/secrets/firebase.json`, ignored by git. The worker's log says `worker.push_off` when it is missing.
 
+## iPhone notifications: Apple (41j-ii)
+
+Apple's notification key is `/srv/kwazo/secrets/apns.p8` on the machine (file 600, owned by `ubuntu`), in the same
+folder as Firebase's, so the worker alone reads it. Kd made it on 2026-12-16 at developer.apple.com (Keys, "KWAZO
+notifications", Apple Push Notifications service, Sandbox & Production, team scoped); Apple downloads it once, so his
+copies are `~/.kwazo/apns-<Key ID>.p8` on the laptop and his Google Drive. It goes on the machine with the first server
+update that carries 41j-ii's code (the server and the app go out together, above):
+
+```
+scp -i ~/.ssh/kwazo_oracle ~/.kwazo/apns-<Key ID>.p8 ubuntu@13.237.195.91:/srv/kwazo/secrets/apns.p8
+ssh -i ~/.ssh/kwazo_oracle ubuntu@13.237.195.91 'chmod 600 /srv/kwazo/secrets/apns.p8'
+```
+
+Then three lines in `api.env`, the IDs read from the key's file name and `~/.kwazo/app-store-connect.json`'s `teamId`
+(an ID is not a secret, but is still copied, not typed): `APNS_KEY_FILE=/run/kwazo-secrets/apns.p8`,
+`APNS_KEY_ID=<the key's ten characters>`, `APNS_TEAM_ID=<the team's ten characters>`. `APNS_TOPIC` stays unset: it is
+`com.kwazo.app`. The worker's log says `worker.push_off_iphone` while any of the three is missing, and stops at boot if the
+file is not Apple's P-256 key. To try the key against Apple from the laptop, with nobody's iPhone:
+`corepack pnpm --filter api exec tsx tools/apple-push-check.ts` with the three set (Apple answering BadDeviceToken
+means it took the key).
+
 ## Support mail
 
 support@getkwazo.com is forwarded to Kd's Gmail by Cloudflare Email Routing (getkwazo.com, Email).
