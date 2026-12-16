@@ -276,6 +276,33 @@ file is not Apple's P-256 key. To try the key against Apple from the laptop, wit
 `corepack pnpm --filter api exec tsx tools/apple-push-check.ts` with the three set (Apple answering BadDeviceToken
 means it took the key).
 
+## Sign in with Apple (41k-i)
+
+Apple's Sign in with Apple key goes in a folder of its own, `/srv/kwazo/secrets/apple-sign-in/apple-sign-in.p8` (file
+600, owned by `ubuntu`), which both the api and the worker mount read-only at `/run/kwazo-sign-in`
+(`infra/docker-compose.selfhost.yml`): the api asks Apple for each sign-in's token with it, the worker gives tokens back
+when an account is deleted. Kd made it on 2026-12-16 (Keys, "KWAZO Sign in with Apple", Sign in with Apple, primary App ID
+`com.kwazo.app`); his copies are `~/.kwazo/signin-<Key ID>.p8` and his Google Drive. It goes on the machine with the first
+server update that carries 41k-i's code (41k-ii), before the api is started, since production refuses to start without it:
+
+```
+ssh -i ~/.ssh/kwazo_oracle ubuntu@13.237.195.91 'mkdir -p /srv/kwazo/secrets/apple-sign-in && chmod 700 /srv/kwazo/secrets/apple-sign-in'
+scp -i ~/.ssh/kwazo_oracle ~/.kwazo/signin-<Key ID>.p8 ubuntu@13.237.195.91:/srv/kwazo/secrets/apple-sign-in/apple-sign-in.p8
+ssh -i ~/.ssh/kwazo_oracle ubuntu@13.237.195.91 'chmod 600 /srv/kwazo/secrets/apple-sign-in/apple-sign-in.p8'
+```
+
+Then four lines in `api.env`: `APPLE_SIGN_IN_KEY_FILE=/run/kwazo-sign-in/apple-sign-in.p8`,
+`APPLE_SIGN_IN_KEY_ID=<the key's ten characters, from its file name>`, `APPLE_SIGN_IN_TEAM_ID=<the team's, from
+~/.kwazo/app-store-connect.json>`, and `APPLE_SIGN_IN_TOKENS_KEY=<32 random bytes, base64>`, made on the machine and
+never copied anywhere else (`openssl rand -base64 32`): it locks Apple's tokens in the database, and a new one makes every
+token kept so far unreadable, so it is made once. `APPLE_SIGN_IN_CLIENT_ID` stays unset: it is `com.kwazo.app`. To try the
+key from the laptop: `corepack pnpm --filter api exec tsx tools/apple-signin-check.ts` with the first three set. Apple reads
+a code before the key, so only the first real Apple sign-in proves it; the api's log says `auth.apple.token_not_kept` with
+`key_refused` if Apple refuses the key, and the person is signed in all the same. Apple answers yes to a forget whatever
+the key (measured 2026-12-16), so the worker's forgets prove nothing about it. **Replacing the key:** make the new one,
+put it on the machine with its ID, and revoke the old one at Apple only once `SELECT count(*) FROM sign_in_revokes` is 0:
+a forget sent with a revoked key may be answered yes and done without Apple forgetting anything.
+
 ## Support mail
 
 support@getkwazo.com is forwarded to Kd's Gmail by Cloudflare Email Routing (getkwazo.com, Email).

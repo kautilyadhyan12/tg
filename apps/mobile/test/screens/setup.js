@@ -45,6 +45,25 @@ jest.mock("react-native-purchases", () => ({
 }));
 // Google's package runs only on a phone; a screen test hands the app its own Google instead.
 jest.mock("react-native-nitro-google-signin", () => ({ GoogleOneTapSignIn: {} }));
+// Apple's package (41k-i): its box is a test's own (`apple`); its button a plain press, under Apple's own words; it is
+// offered only where a test says so (`appleHere`).
+jest.mock("expo-apple-authentication", () => {
+  const { Pressable, Text } = require("react-native");
+  const React = require("react");
+  return {
+    isAvailableAsync: jest.fn(() => Promise.resolve(false)),
+    signInAsync: jest.fn(() => Promise.reject(Object.assign(new Error("no Apple box in a test"), { code: "ERR_REQUEST_FAILED" }))),
+    AppleAuthenticationScope: { FULL_NAME: 0, EMAIL: 1 },
+    AppleAuthenticationButtonType: { SIGN_IN: 0, CONTINUE: 1, SIGN_UP: 2 },
+    AppleAuthenticationButtonStyle: { WHITE: 0, WHITE_OUTLINE: 1, BLACK: 2 },
+    AppleAuthenticationButton: ({ onPress, testID, buttonType }) =>
+      React.createElement(
+        Pressable,
+        { onPress, testID, accessibilityRole: "button", accessibilityLabel: buttonType === 1 ? "Continue with Apple" : "Sign in with Apple" },
+        React.createElement(Text, null, buttonType === 1 ? "Continue with Apple" : "Sign in with Apple"),
+      ),
+  };
+});
 // The screen's brightness and keeping it awake are the phone's own; a test reads what was asked.
 jest.mock("expo-brightness", () => ({
   getBrightnessAsync: jest.fn(() => Promise.resolve(0.4)),

@@ -3,7 +3,8 @@ import { AppState, Keyboard, StyleSheet, type AppStateStatus, type StyleProp, ty
 import { App } from "../../src/App";
 import { DONE_SAYS } from "../../src/look/DoneBar";
 import type { AskGoogle, GoogleAnswer } from "../../src/session/google";
-import { GOOGLE_FAILED, NO_ANSWER } from "../../src/screens/SignIn";
+import { APPLE_FAILED, GOOGLE_FAILED, NO_ANSWER } from "../../src/screens/SignIn";
+import type { AppleAnswer, AskApple } from "../../src/session/apple";
 import { pictures } from "../../src/look/pictures";
 import { DASHBOARD_READS } from "../../src/screens/Dashboard";
 import { RAVI, fakeServer, kept, lost, memoryStore, refusal, tokens, type Route } from "../kit";
@@ -609,5 +610,137 @@ describe("Continue with Google", () => {
     await press("Continue with Google");
     await screen.findByText(NO_ANSWER);
     expect(asked).toEqual([]);
+  });
+});
+
+describe("Continue with Apple (an iPhone's, 41k-i)", () => {
+  const NONCE = "a".repeat(108);
+  const started: Route = () => ({ status: 200, body: { nonce: NONCE } });
+  /** Apple's box, answering as told, and the words it was asked with. */
+  const appleSays = (answer: AppleAnswer) => {
+    const asked: string[] = [];
+    const apple: AskApple = (nonce) => {
+      asked.push(nonce);
+      return Promise.resolve(answer);
+    };
+    return { apple, asked };
+  };
+  const signedByApple: AppleAnswer = { kind: "token", identityToken: "apple-answer", authorizationCode: "c.0.code", givenName: "Ravi", familyName: "Kumar" };
+
+  async function openIphone(routes: Record<string, Route>, apple: AskApple, opts: { held?: string | null; appleHere?: boolean; firstOpen?: boolean } = {}) {
+    const server = fakeServer(routes);
+    const store = memoryStore(opts.held ?? null);
+    const waiting = memoryStore();
+    await render(
+      <App
+        extra={extra}
+        ask={server.ask}
+        store={store}
+        wait={noWait}
+        waitingStore={waiting}
+        apple={apple}
+        appleHere={() => Promise.resolve(opts.appleHere ?? true)}
+        firstOpen={() => Promise.resolve(opts.firstOpen ?? false)}
+      />,
+    );
+    return { server, store, waiting };
+  }
+
+  it("Apple's own button comes first on an iPhone, above Google's, and signs the person in", async () => {
+    const { apple, asked } = appleSays(signedByApple);
+    const { server, store } = await openIphone({ "/v1/auth/apple/phone/start": started, "/v1/auth/apple/phone": signsIn() }, apple);
+    await screen.findByRole("button", { name: "Continue with Apple" });
+    const names = screen.getAllByRole("button").map((one) => one.props.accessibilityLabel as unknown);
+    expect(names.indexOf("Continue with Apple")).toBeLessThan(names.indexOf("Continue with Google"));
+    expect(names.indexOf("Continue with Apple")).toBeGreaterThan(names.indexOf("Continue"));
+    await press("Continue with Apple");
+    expect(await screen.findByRole("header", { name: "Ravi" })).toBeTruthy();
+    expect(asked).toEqual([NONCE]);
+    expect(server.asked.slice(0, 2).map((one) => [one.path, one.body])).toEqual([
+      ["/v1/auth/apple/phone/start", {}],
+      ["/v1/auth/apple/phone", { identityToken: "apple-answer", authorizationCode: "c.0.code", givenName: "Ravi", familyName: "Kumar", deviceKey: PHONE_KEY() }],
+    ]);
+    expect(store.value).toBe(kept(1));
+  });
+
+  it("is not offered where Apple's box is not (Android)", async () => {
+    const { apple } = appleSays(signedByApple);
+    await openIphone({}, apple, { appleHere: false });
+    await screen.findByText("Get started.");
+    expect(screen.queryByRole("button", { name: "Continue with Apple" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Continue with Google" })).toBeTruthy();
+  });
+
+  it("Apple's box closed by the person: nothing is said, nobody is signed in, and every way in is free again", async () => {
+    const { apple } = appleSays({ kind: "closed" });
+    const { server, store } = await openIphone({ "/v1/auth/apple/phone/start": started }, apple);
+    await screen.findByRole("button", { name: "Continue with Apple" });
+    await press("Continue with Apple");
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Continue with Google" }).props.accessibilityState).toMatchObject({ disabled: false });
+    });
+    expect(server.paths()).not.toContain("/v1/auth/apple/phone");
+    expect(screen.queryByText(APPLE_FAILED)).toBeNull();
+    expect(store.value).toBeNull();
+  });
+
+  it.each<[string, Record<string, Route>, AppleAnswer, string]>([
+    ["Apple's box is broken", { "/v1/auth/apple/phone/start": started }, { kind: "failed" }, APPLE_FAILED],
+    [
+      "the server refuses Apple's answer",
+      { "/v1/auth/apple/phone/start": started, "/v1/auth/apple/phone": () => refusal(401, "apple_failed", "Sign in with Apple didn’t work. Try again, or sign in with your email.") },
+      signedByApple,
+      "Sign in with Apple didn’t work. Try again, or sign in with your email.",
+    ],
+    [
+      "Apple shared no confirmed address for a new person",
+      { "/v1/auth/apple/phone/start": started, "/v1/auth/apple/phone": () => refusal(403, "apple_no_email", "Apple didn’t share a confirmed email address. Sign in with your email instead.") },
+      signedByApple,
+      "Apple didn’t share a confirmed email address. Sign in with your email instead.",
+    ],
+    ["no internet", { "/v1/auth/apple/phone/start": lost }, signedByApple, NO_ANSWER],
+  ])("%s: the line under Apple's button says so, and the email way still works", async (_name, routes, answer, words) => {
+    const { apple } = appleSays(answer);
+    const { store } = await openIphone(routes, apple);
+    await screen.findByRole("button", { name: "Continue with Apple" });
+    await press("Continue with Apple");
+    expect(await screen.findByText(words)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Continue" }).props.accessibilityState).toMatchObject({ disabled: false });
+    expect(store.value).toBeNull();
+  });
+
+  it("while Apple's answer is away, the other ways in wait", async () => {
+    let answer: (value: AppleAnswer) => void = () => undefined;
+    const apple: AskApple = () =>
+      new Promise((done) => {
+        answer = done;
+      });
+    await openIphone({ "/v1/auth/apple/phone/start": started }, apple);
+    await screen.findByRole("button", { name: "Continue with Apple" });
+    await press("Continue with Apple");
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Continue with Google" }).props.accessibilityState).toMatchObject({ disabled: true });
+    });
+    expect(screen.getByRole("button", { name: "Continue" }).props.accessibilityState).toMatchObject({ disabled: true });
+    await act(async () => {
+      answer({ kind: "closed" });
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Continue with Google" }).props.accessibilityState).toMatchObject({ disabled: false });
+    });
+  });
+
+  // THE WORST THING ON AN IPHONE: Apple keeps the key store after the app is deleted. Whoever installs KWAZO again on
+  // Ravi's old iPhone opens to Get started, never to Ravi's tabs, and the server is told to end Ravi's sign-in.
+  it("the first open of a new install never opens as whoever an earlier install left signed in", async () => {
+    const { apple } = appleSays({ kind: "closed" });
+    const { server, store } = await openIphone({ "/v1/auth/logout": () => ({ status: 200, body: {} }) }, apple, { held: kept(1), firstOpen: true });
+    expect(await screen.findByText("Get started.")).toBeTruthy();
+    expect(screen.queryByRole("header", { name: "Ravi" })).toBeNull();
+    expect(store.value).toBeNull();
+    await waitFor(() => {
+      expect(server.asked.map((one) => [one.path, one.body])).toContainEqual(["/v1/auth/logout", { refreshToken: "refresh-1" }]);
+    });
   });
 });

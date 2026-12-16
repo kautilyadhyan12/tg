@@ -750,6 +750,22 @@ The terminal's own choices, each a job's to better with a reason.
   takes the word once, so a copied answer signs nobody in. A new address gets its account,
   a known one its own (the browser's same three steps), as a phone. Each copy of the app is
   an Android client in Google's console (its id and the debug key's SHA-1).
+  **Built in 41k-i (2026-12-16): Sign in with Apple, and Google, on an iPhone.** Apple's own "Continue with Apple" button
+  (Apple draws it, white, round at its ends) above Google's, on an iPhone alone; Apple's box and Face ID, and the server
+  checks Apple's signed answer as it checks Google's: one of Apple's published keys, made for `com.kwazo.app`, by Apple, in
+  date, carrying a one-time word signed for Apple's door alone and taken once (`apps/api/src/modules/auth/apple.ts`). The
+  person is found by Apple's own id, else by the address Apple vouches for (an unconfirmed one is refused), else gets a new
+  account named as Apple's box gave the first time; an answer with no address signs in only somebody Apple already linked.
+  "Hide My Email" gives the account Apple's forwarding address, which the Gym tab shows and Change email swaps; KWAZO's
+  sending addresses are registered with Apple so its emails reach it. Apple's token for the sign-in is kept locked
+  (AES-256-GCM, `APPLE_SIGN_IN_TOKENS_KEY`), and deleting the account owes Apple a forget in the deletion's own step, which
+  the worker sends until Apple answers (Apple's rule); Undo this change drops an Apple link made since the change, and
+  Change email one made while an earlier change could still be undone, the person's own staying. A sign-in refused after
+  Apple's box said yes gives its code back to Apple at once. Google on
+  an iPhone is Google's own sign-in page, through the package's own plugin and KWAZO's iPhone client at Google
+  (`apps/mobile/googleIphone.json`); its answer is made for the server's client, so the server checks it unchanged. An
+  iPhone keeps the key store after the app is deleted, so the first open of a new install signs out a sign-in an earlier
+  install left: never shown, and owed to the server, which ends it.
 - **Kept on the phone until the server has it** (§4): what a person DOES (a workout, a
   meal, a weigh-in, a run) is written to the phone first and sent when the internet is
   there, each route safe to call twice. Built once, with the workout (item 61), then used

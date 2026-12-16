@@ -1,5 +1,6 @@
 import {
   SIGNED_IN_ELSEWHERE,
+  applePhoneStartResponseSchema,
   googlePhoneStartResponseSchema,
   phoneKeptSessionSchema,
   PHONE_SIGN_OUTS_OWED_MAX,
@@ -14,6 +15,7 @@ import {
   type VerifyCodePhoneResponse,
 } from "@app/shared";
 import { call, post, type Answer, type Request, type Server, type Shape } from "./calls";
+import type { AskApple } from "./apple";
 import type { AskGoogle } from "./google";
 
 /** The phone's own key store (Android's Keystore, the iPhone's Keychain), or a test's stand-in. */
@@ -47,6 +49,8 @@ const anything = { safeParse: (raw: unknown) => ({ success: true as const, data:
 
 /** Sign in with Google: the server's answer, or Google's box closed by the person or broken. */
 export type GoogleSignIn = Answer<VerifyCodePhoneResponse> | { kind: "closed" } | { kind: "failed" };
+/** Sign in with Apple (41k-i): the server's answer, or Apple's box closed by the person or broken. */
+export type AppleSignIn = GoogleSignIn;
 
 interface SessionOptions {
   server: Server;
@@ -56,6 +60,11 @@ interface SessionOptions {
   owedStore?: KeyStore;
   /** Google's own box; without one, Google's sign-in is broken on this phone. */
   google?: AskGoogle;
+  /** Apple's own box (41k-i); without one, Apple's sign-in is broken on this phone. */
+  apple?: AskApple;
+  /** True once, at the first open of an install of the app (41k-i): an iPhone keeps the key store after the app is
+   *  deleted, so a sign-in found then was left by an earlier install. False when not given. */
+  firstOpen?: () => Promise<boolean>;
   /** The phone's own key (12f), sent with each sign-in and refresh; null when it has none. None when not given. */
   deviceKey?: () => Promise<string | null>;
   onChange: (state: SessionState) => void;
@@ -72,6 +81,8 @@ export interface Session {
   verifyCode: (email: string, code: string) => Promise<Answer<VerifyCodePhoneResponse>>;
   /** The server's one-time word, Google's box with it, then Google's answer to the server. */
   signInWithGoogle: () => Promise<GoogleSignIn>;
+  /** The server's one-time word, Apple's box with it, then Apple's answer to the server (an iPhone's alone). */
+  signInWithApple: () => Promise<AppleSignIn>;
   /** One at a time: a second call while one is away waits for the same one. */
   refresh: () => Promise<void>;
   refreshIfDue: () => Promise<void>;
@@ -127,6 +138,8 @@ export function createSession({
   store,
   owedStore = memoryKeyStore(),
   google = () => Promise.resolve({ kind: "failed" }),
+  apple = () => Promise.resolve({ kind: "failed" }),
+  firstOpen = () => Promise.resolve(false),
   deviceKey = () => Promise.resolve(null),
   onChange,
   now = Date.now,
@@ -318,6 +331,13 @@ export function createSession({
 
     start: async () => {
       kept = await readKept();
+      const left = kept;
+      if ((await firstOpen()) && left !== null) {
+        // Left by an earlier install of the app on this iPhone, whose key store Apple kept: never shown. Its sign-in is
+        // owed to the server, which ends it and sends this phone none of its notifications (41k-i).
+        await changeOwed((owed) => [...owed.filter((one) => one !== left.refreshToken), left.refreshToken]);
+        await forget();
+      }
       show(kept === null ? { kind: "out", note: null } : { kind: "in", user: kept.user });
       await tellOwedSignOut();
       await refresh();
@@ -353,6 +373,30 @@ export function createSession({
       if (asked.kind !== "token") return asked;
       await tellOwedSignOut();
       const answer = await post(server, "/v1/auth/google/phone", await withKey({ idToken: asked.idToken }), verifyCodePhoneResponseSchema);
+      if (answer.kind === "ok") {
+        const { user, tokens } = answer.data;
+        signIns += 1;
+        here = true;
+        await keep({ refreshToken: tokens.refreshToken, user }, tokens.accessToken);
+        show({ kind: "in", user });
+      }
+      return answer;
+    },
+
+    signInWithApple: async () => {
+      const start = await post(server, "/v1/auth/apple/phone/start", {}, applePhoneStartResponseSchema);
+      if (start.kind !== "ok") return start;
+      const asked = await apple(start.data.nonce);
+      if (asked.kind !== "token") return asked;
+      await tellOwedSignOut();
+      // The name only the first time Apple hands it over: the server gives it to a new account and to nothing else.
+      const body = {
+        identityToken: asked.identityToken,
+        ...(asked.authorizationCode === null ? {} : { authorizationCode: asked.authorizationCode }),
+        ...(asked.givenName === null ? {} : { givenName: asked.givenName }),
+        ...(asked.familyName === null ? {} : { familyName: asked.familyName }),
+      };
+      const answer = await post(server, "/v1/auth/apple/phone", await withKey(body), verifyCodePhoneResponseSchema);
       if (answer.kind === "ok") {
         const { user, tokens } = answer.data;
         signIns += 1;

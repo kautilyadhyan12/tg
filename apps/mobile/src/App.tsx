@@ -32,6 +32,8 @@ import type { Ask } from "./session/calls";
 import { phoneKeyStore, phoneTurnedAwayStore, phoneWaitingStore } from "./session/keyStore";
 import type { KeyStore } from "./session/session";
 import { askGoogle, type AskGoogle } from "./session/google";
+import { appleOnThisPhone, askApple, type AskApple } from "./session/apple";
+import { firstOpenOnThisIphone } from "./session/thisInstall";
 import { SessionProvider, useSession } from "./session/SessionProvider";
 import { TimeZoneSync } from "./session/TimeZoneSync";
 import { AppMinutes } from "./session/MinutesInApp";
@@ -96,6 +98,12 @@ interface AppProps {
   ask?: Ask;
   store?: KeyStore;
   google?: AskGoogle;
+  /** Apple's own box (41k-i), an iPhone's alone. */
+  apple?: AskApple;
+  /** Whether Apple's sign-in is offered on this phone: an iPhone's answer, no elsewhere. */
+  appleHere?: () => Promise<boolean>;
+  /** The first open of this install on an iPhone (41k-i): what an earlier install left in the key store is signed out. */
+  firstOpen?: () => Promise<boolean>;
   wait?: (ms: number) => Promise<void>;
   /** Where a person's waiting meals are kept: the phone's own file, or a test's. */
   mealStore?: (userId: string) => TextStore;
@@ -123,7 +131,7 @@ interface AppProps {
  *  the five tabs. */
 type Stores = { mealStore: (userId: string) => TextStore; bodyStore: (userId: string) => TextStore; runStore: (userId: string) => TextStore };
 
-function SignedInOrOut({ mealStore, bodyStore, runStore, minutesStore, lookMs, waitingStore, turnedAwayStore }: Stores & { minutesStore: (userId: string) => TextStore; lookMs: number | undefined; waitingStore: KeyStore; turnedAwayStore: KeyStore }) {
+function SignedInOrOut({ mealStore, bodyStore, runStore, minutesStore, lookMs, waitingStore, turnedAwayStore, appleHere }: Stores & { minutesStore: (userId: string) => TextStore; lookMs: number | undefined; waitingStore: KeyStore; turnedAwayStore: KeyStore; appleHere: () => Promise<boolean> }) {
   const { session, state } = useSession();
   // A run going on is finished and kept for its person before they are signed out, whatever screen is up (37o): told here,
   // above "Before you start", invitations and setup, as the server can sign them out while one of those is asking.
@@ -154,7 +162,7 @@ function SignedInOrOut({ mealStore, bodyStore, runStore, minutesStore, lookMs, w
   if (state.kind === "out") {
     return (
       <TurnedAwayGate key={state.note ?? "out"} store={turnedAwayStore}>
-        <SignInScreen note={state.note} waiting={waitingStore} />
+        <SignInScreen note={state.note} waiting={waitingStore} appleHere={appleHere} />
       </TurnedAwayGate>
     );
   }
@@ -270,7 +278,7 @@ function TabsOfPlaces() {
   );
 }
 
-export function App({ extra, ask = fetch, store = phoneKeyStore, google = askGoogle, wait, mealStore = mealFile, bodyStore = bodyFile, photoStore = photoSheetFile, runStore = runFile, minutesStore = minutesFile, lookMs, waitingStore = phoneWaitingStore, turnedAwayStore = phoneTurnedAwayStore, purchases }: AppProps) {
+export function App({ extra, ask = fetch, store = phoneKeyStore, google = askGoogle, apple = askApple, appleHere = appleOnThisPhone, firstOpen = firstOpenOnThisIphone, wait, mealStore = mealFile, bodyStore = bodyFile, photoStore = photoSheetFile, runStore = runFile, minutesStore = minutesFile, lookMs, waitingStore = phoneWaitingStore, turnedAwayStore = phoneTurnedAwayStore, purchases }: AppProps) {
   // A font that cannot be read must not leave a blank page: the phone's own font shows instead.
   const [fontsReady, fontsFailed] = useFonts({
     Inter_400Regular,
@@ -285,6 +293,15 @@ export function App({ extra, ask = fetch, store = phoneKeyStore, google = askGoo
   const apiUrl = copy.extra?.apiUrl;
   const server = useMemo(() => (apiUrl === undefined ? null : { apiUrl, ask }), [apiUrl, ask]);
   const purchasesKey = copy.extra?.purchasesKey;
+  // The first open of this install: the code step an earlier install left (its address) goes with its sign-in (41k-i).
+  const firstOpenHere = useMemo(
+    () => async () => {
+      const fresh = await firstOpen();
+      if (fresh) await waitingStore.clear().catch(() => undefined);
+      return fresh;
+    },
+    [firstOpen, waitingStore],
+  );
   // One store for the app's whole run: RevenueCat's package holds one person at a time.
   const purchaseStore = useMemo(
     () => (purchases !== undefined ? purchases : Platform.OS === "android" && purchasesKey !== undefined ? createPurchaseStore(purchasesKey) : null),
@@ -304,10 +321,10 @@ export function App({ extra, ask = fetch, store = phoneKeyStore, google = askGoo
                 <ThisCopy />
               </Page>
             ) : (
-              <SessionProvider server={server} store={store} google={google} wait={wait}>
+              <SessionProvider server={server} store={store} google={google} apple={apple} firstOpen={firstOpenHere} wait={wait}>
                 <PurchaseStoreContext.Provider value={purchaseStore}>
                   <PhotoSheetStoreProvider store={photoStore}>
-                    <SignedInOrOut mealStore={mealStore} bodyStore={bodyStore} runStore={runStore} minutesStore={minutesStore} lookMs={lookMs} waitingStore={waitingStore} turnedAwayStore={turnedAwayStore} />
+                    <SignedInOrOut mealStore={mealStore} bodyStore={bodyStore} runStore={runStore} minutesStore={minutesStore} lookMs={lookMs} waitingStore={waitingStore} turnedAwayStore={turnedAwayStore} appleHere={appleHere} />
                   </PhotoSheetStoreProvider>
                 </PurchaseStoreContext.Provider>
               </SessionProvider>

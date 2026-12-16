@@ -3,6 +3,7 @@
 // documented example has none.
 import { describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config.js";
+import { APPLE_SIGN_IN_TEST_SETTINGS } from "./appleSignInSettings.js";
 
 const base = {
   DATABASE_URL: "postgres://x:y@localhost:5432/z",
@@ -44,6 +45,7 @@ describe("Paddle's settings", () => {
       PHOTO_DIR: "/srv/aihg/photos",
       HEIGHTS_DIR: "/srv/aihg/heights",
       SUPPORT_EMAIL: "help@example.com",
+      ...APPLE_SIGN_IN_TEST_SETTINGS,
       PADDLE_API_KEY: SANDBOX_KEY,
       PADDLE_CLIENT_TOKEN: TOKEN,
     };

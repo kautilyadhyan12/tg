@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
 import type { Server } from "./calls";
+import type { AskApple } from "./apple";
 import type { AskGoogle } from "./google";
 import { phoneDeviceKey, phoneOwedStore } from "./keyStore";
 import { createSession, type KeyStore, type Session, type SessionState } from "./session";
@@ -14,6 +15,8 @@ export function SessionProvider({
   owedStore = phoneOwedStore,
   deviceKey = phoneDeviceKey,
   google,
+  apple,
+  firstOpen,
   wait,
   children,
 }: {
@@ -24,14 +27,29 @@ export function SessionProvider({
   /** The phone's own key (12f); the phone's own key store unless a test gives one. */
   deviceKey?: () => Promise<string | null>;
   google: AskGoogle;
+  /** Apple's own box (41k-i); none: Apple's sign-in is broken on this phone. */
+  apple?: AskApple | undefined;
+  /** The first open of this install (41k-i); none: never. */
+  firstOpen?: (() => Promise<boolean>) | undefined;
   /** A test's stand-in for the pause between two tries of a refresh. */
   wait?: ((ms: number) => Promise<void>) | undefined;
   children: ReactNode;
 }) {
   const [state, setState] = useState<SessionState>({ kind: "starting" });
   const session = useMemo(
-    () => createSession({ server, store, owedStore, google, deviceKey, onChange: setState, ...(wait === undefined ? {} : { wait }) }),
-    [server, store, owedStore, google, deviceKey, wait],
+    () =>
+      createSession({
+        server,
+        store,
+        owedStore,
+        google,
+        deviceKey,
+        onChange: setState,
+        ...(apple === undefined ? {} : { apple }),
+        ...(firstOpen === undefined ? {} : { firstOpen }),
+        ...(wait === undefined ? {} : { wait }),
+      }),
+    [server, store, owedStore, google, apple, firstOpen, deviceKey, wait],
   );
 
   useEffect(() => {

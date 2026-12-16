@@ -9,6 +9,7 @@ import { join } from "node:path";
 import type { ExpoConfig } from "expo/config";
 import type { PhoneAppExtra } from "@app/shared";
 import copies from "./copies.json";
+import googleIphone from "./googleIphone.json";
 
 export interface Copy {
   key: string;
@@ -118,9 +119,19 @@ export const IPHONE_ASKS = {
 } as const;
 
 /** Apple Health (41f-i), read only: the permission Apple asks every app that uses it to carry, with no clinical records
- *  ("access": none). Expo's build turns it on for the app's id at Apple. */
+ *  ("access": none). Expo's build turns it on for the app's id at Apple. Sign in with Apple (41k-i): the permission its
+ *  button and box need, switched on for com.kwazo.app at Apple on 2026-12-16. */
 const NO_CLINICAL_RECORDS: string[] = [];
-export const IPHONE_ENTITLEMENTS = { "com.apple.developer.healthkit": true, "com.apple.developer.healthkit.access": NO_CLINICAL_RECORDS };
+const SIGN_IN_WITH_APPLE: string[] = ["Default"];
+export const IPHONE_ENTITLEMENTS = {
+  "com.apple.developer.healthkit": true,
+  "com.apple.developer.healthkit.access": NO_CLINICAL_RECORDS,
+  "com.apple.developer.applesignin": SIGN_IN_WITH_APPLE,
+};
+
+/** KWAZO's iPhone client at Google (41k-i; Google Cloud, project "AI Home Gym", made 2026-12-16): Google's sign-in page
+ *  opens the app again at this address when it is done. Not a secret: it is inside every copy of the app. */
+export const GOOGLE_IPHONE_URL_SCHEME = `com.googleusercontent.apps.${googleIphone.clientId.replace(/\.apps\.googleusercontent\.com$/, "")}`;
 
 /** The other apps an iPhone may be asked about (41b-i): Instagram's story screen alone, so the Share page offers Add to
  *  Instagram story only where Instagram is there to take it. An iPhone answers no about any app not listed here. */
@@ -313,7 +324,11 @@ function appConfig(build: Build): ExpoConfig {
       bundleIdentifier: build.applicationId,
       icon: { light: BRAND.icon, dark: BRAND.icon, tinted: BRAND.iosTinted },
       infoPlist: { ...IPHONE_ASKS, LSApplicationQueriesSchemes: [...IPHONE_ASKS_ABOUT], UIBackgroundModes: [...IPHONE_BACKGROUND] },
-      entitlements: { ...IPHONE_ENTITLEMENTS, "com.apple.developer.healthkit.access": [...IPHONE_ENTITLEMENTS["com.apple.developer.healthkit.access"]] },
+      entitlements: {
+        ...IPHONE_ENTITLEMENTS,
+        "com.apple.developer.healthkit.access": [...IPHONE_ENTITLEMENTS["com.apple.developer.healthkit.access"]],
+        "com.apple.developer.applesignin": [...IPHONE_ENTITLEMENTS["com.apple.developer.applesignin"]],
+      },
     },
     android: {
       package: build.applicationId,
@@ -381,8 +396,9 @@ function appConfig(build: Build): ExpoConfig {
       // ready-made iPhone modules, named here as every Xcode 27 build was made: a patch to one of those modules' iPhone
       // code would be dropped, so the test is red while any patch touches iPhone code (patches/ today: Android alone).
       ["expo-build-properties", { ios: { enableSceneSupport: true, usePrecompiledModules: true } }],
-      // Google's sign-in package on iPhone (41a): three of its parts set up as the package's own plugin does (its file).
-      "./plugins/googleSignInPods.js",
+      // Google's sign-in package on iPhone (41k-i), by its own plugin: the address Google's page opens the app again at,
+      // and three of its parts given what CocoaPods asks (41a found them). Nothing on Android.
+      ["react-native-nitro-google-signin", { iosUrlScheme: GOOGLE_IPHONE_URL_SCHEME }],
       // The pose library's hidden copy of Google's download helper, taken out so sign-in's own is the one (its file).
       "./plugins/mediapipeFetcher.js",
     ],

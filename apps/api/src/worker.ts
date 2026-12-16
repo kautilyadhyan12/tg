@@ -26,6 +26,8 @@ import pino from "pino";
 import postgres from "postgres";
 import { loadConfig } from "./config.js";
 import { pushSendersFrom } from "./modules/push/start.js";
+import { appleTokensFrom } from "./modules/auth/apple.js";
+import { sendAppleForgets } from "./modules/auth/appleForgets.js";
 import { sendCommentNotifications } from "./modules/push/commentsSweep.js";
 import { sendPaymentNotifications } from "./modules/push/paymentsSweep.js";
 import { sendPlaceNotifications } from "./modules/push/placesSweep.js";
@@ -1144,6 +1146,52 @@ if (push.sender !== null) {
   });
 }
 
+// SIGN IN WITH APPLE'S FORGETS (ROADMAP Stage 5 41k-i). Their own queue, every minute: each deleted account's Apple
+// sign-in, and each dropped Apple link, given back to Apple until Apple says it has forgotten it (Apple's rule for apps
+// that offer Sign in with Apple). Only when the four Apple sign-in settings are set; production refuses to start without.
+export const SIGN_IN_FORGETS_QUEUE = "sign_in_forgets";
+export const APPLE_FORGETS_JOB = "auth.apple_forgets";
+
+const appleSignIn = appleTokensFrom(config, Date.now);
+let forgetsQueue: Queue | null = null;
+let forgetsWorker: Worker | null = null;
+if (appleSignIn === null) {
+  log.warn({ event: "worker.apple_forgets_off" }, "Apple is not told about deleted accounts: APPLE_SIGN_IN_KEY_FILE is missing");
+} else {
+  forgetsQueue = new Queue(SIGN_IN_FORGETS_QUEUE, { connection });
+  try {
+    await forgetsQueue.upsertJobScheduler(
+      APPLE_FORGETS_JOB,
+      { every: 60_000 },
+      {
+        name: APPLE_FORGETS_JOB,
+        // Each owed forget is leased before it is sent and Apple answers yes again for one it has forgotten, so a retry or
+        // a second run at once changes nothing twice.
+        opts: { attempts: 1, removeOnComplete: { count: 50 }, removeOnFail: { count: 200 } },
+      },
+    );
+  } catch (err) {
+    log.fatal({ err }, "failed to register the Apple forgets schedule");
+    process.exit(1);
+  }
+  forgetsWorker = new Worker(
+    SIGN_IN_FORGETS_QUEUE,
+    async (job) => {
+      if (job.name !== APPLE_FORGETS_JOB) throw new Error(`unknown job on ${SIGN_IN_FORGETS_QUEUE}: ${job.name}`);
+      const startedAt = Date.now();
+      const run = await sendAppleForgets({ sql, apple: appleSignIn, log, now: () => new Date() });
+      if (run.forgotten + run.later + run.givenUp > 0) {
+        log.info({ ...run, durationMs: Date.now() - startedAt, event: "job.finished", job: job.name }, "job finished");
+      }
+    },
+    { connection },
+  );
+  forgetsWorker.on("failed", (job, err) => {
+    Sentry.captureException(scrubbedForSentry(err), { tags: { job: job?.name ?? "unknown", queue: SIGN_IN_FORGETS_QUEUE } });
+    log.error({ errName: err.name, errMessage: err.message, event: "job.failed", job: job?.name, jobId: job?.id }, "job failed");
+  });
+}
+
 const worker = new Worker(
   ROLLUPS_QUEUE,
   async (job) => {
@@ -1461,12 +1509,14 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
       await paymentsWorker?.close();
       await storePlansWorker?.close();
       await pushWorker?.close();
+      await forgetsWorker?.close();
       await queue.close();
       await invitesQueue?.close();
       await billingQueue?.close();
       await paymentsQueue?.close();
       await storePlansQueue?.close();
       await pushQueue?.close();
+      await forgetsQueue?.close();
       appleSender?.close();
       await connection.quit();
       await sql.end();

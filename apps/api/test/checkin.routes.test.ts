@@ -6,6 +6,7 @@
 // Those two are the first tests below.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
+import { applePhoneStartResponseSchema } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createMemoryRedis } from "../src/redis.js";
@@ -273,6 +274,7 @@ d("check-in at the front desk (real Postgres)", () => {
           .replace(/:[A-Za-z]+/g, "00000000-0000-4000-8000-000000000000")
           .replace("*", "x");
       const differ: string[] = [];
+      const FRESH_EACH_TIME = new Set(["POST /v1/auth/apple/phone/start"]);
       for (const route of routes) {
         if (route.path === "/v1/checkin/scan") continue;
         const ask = (cookies: Cookies) =>
@@ -285,7 +287,12 @@ d("check-in at the front desk (real Postgres)", () => {
           });
         const asNobody = await ask({});
         const asDesk = await ask(desk.cookies);
-        if (asDesk.statusCode !== asNobody.statusCode || (asDesk.statusCode < 300 && asDesk.body !== asNobody.body)) {
+        // A start of Apple's sign-in hands anybody a new one-time word each time (41k-i): the same answer, its word new.
+        const sameAnswer = FRESH_EACH_TIME.has(`${route.method} ${route.path}`)
+          ? applePhoneStartResponseSchema.strict().safeParse(JSON.parse(asDesk.body)).success &&
+            applePhoneStartResponseSchema.strict().safeParse(JSON.parse(asNobody.body)).success
+          : asDesk.body === asNobody.body;
+        if (asDesk.statusCode !== asNobody.statusCode || (asDesk.statusCode < 300 && !sameAnswer)) {
           differ.push(`${route.method} ${route.path}: ${String(asNobody.statusCode)} → ${String(asDesk.statusCode)}`);
         }
       }

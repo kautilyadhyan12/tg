@@ -13,6 +13,7 @@ import { createLogOnlyEmailSender } from "../src/modules/auth/email.js";
 import { createLogOnlyUsersEmailSender, createResendUsersEmailSender } from "../src/modules/users/email.js";
 import { DPDP_RETENTION_DAYS } from "../src/retention.js";
 import { loadConfig } from "../src/config.js";
+import { APPLE_SIGN_IN_TEST_SETTINGS } from "./appleSignInSettings.js";
 
 /** Structural stand-in for the pino logger — no `as` (R2.2). */
 const quietLog: Pick<FastifyBaseLogger, "info" | "warn" | "error"> = {
@@ -101,6 +102,7 @@ describe("config: email service", () => {
       PHOTO_DIR: "/srv/aihg/photos",
       HEIGHTS_DIR: "/srv/aihg/heights",
       SUPPORT_EMAIL: "help@example.com",
+      ...APPLE_SIGN_IN_TEST_SETTINGS,
     });
     expect(prod.EMAIL_FROM).toBe("AI Home Gym <hi@example.com>");
   });

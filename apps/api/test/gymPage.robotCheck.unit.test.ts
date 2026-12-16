@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config.js";
 import { createRobotCheck, TEST_SECRET_KEY, TEST_SITE_KEY } from "../src/modules/orgs/gymPage/robotCheck.js";
+import { APPLE_SIGN_IN_TEST_SETTINGS } from "./appleSignInSettings.js";
 
 describe("the robot check's keys", () => {
   const prod = {
@@ -16,6 +17,7 @@ describe("the robot check's keys", () => {
     PHOTO_DIR: "/srv/aihg/photos",
     HEIGHTS_DIR: "/srv/aihg/heights",
     SUPPORT_EMAIL: "help@example.com",
+    ...APPLE_SIGN_IN_TEST_SETTINGS,
   };
 
   it("production refuses to start without them, so the always-pass test pair can never be live", () => {
