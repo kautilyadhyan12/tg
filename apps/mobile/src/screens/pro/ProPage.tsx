@@ -1,10 +1,11 @@
 // KWAZO Pro (ROADMAP Stage 5 21e-ii; Kd's drawing of 2026-12-13, reviews/21e-ii-drawing): what it gives, Monthly and
-// Yearly with nothing picked until one is tapped, Continue through Google Play's own box, and Restore purchases, all on
+// Yearly with nothing picked until one is tapped, Continue through the store's own box (Google Play's, or the App Store's
+// on an iPhone, 41l), and Restore purchases, all on
 // one screen under Settings' own picture. Once the store says paid, the server is asked to read the person's plan
 // itself (`POST /v1/subscription/check`); only its answer says "You have KWAZO Pro".
 import { subscriptionCheckSchema, type SubscriptionView } from "@app/shared";
 import { useContext, useEffect, useRef, useState } from "react";
-import { Linking, Pressable, StyleSheet, View } from "react-native";
+import { Linking, Platform, Pressable, StyleSheet, View } from "react-native";
 import { Button } from "../../look/Button";
 import { Card } from "../../look/Card";
 import { colours, sizes } from "../../look/colours";
@@ -13,7 +14,7 @@ import { Icon } from "../../look/Icon";
 import { Sheet } from "../../look/Sheet";
 import { Txt } from "../../look/Txt";
 import { usePurchaseStore, type Interval, type PricesAnswer, type PurchaseStore, type StorePrice } from "../../purchases/port";
-import { PRO, PRO_GIVES, continueLabel, haveLine, renewsLine, savingPercent, subscriptionLines } from "../../purchases/words";
+import { PRO, PRO_GIVES, continueLabel, haveLine, proStoreWords, renewsLine, savingPercent, sellerOfPhone, subscriptionLines } from "../../purchases/words";
 import { useSession } from "../../session/SessionProvider";
 import { legalUrl, type LegalPage } from "../legalLinks";
 import { CopyContext } from "../ThisCopy";
@@ -35,18 +36,14 @@ export const PRO_WORDS = {
   tryAgain: "Try again",
   buyFailed: "The purchase didn’t go through. Try again.",
   notAllowed: "Purchases aren’t allowed on this phone.",
-  already: "This Google Play account already has KWAZO Pro. Press Restore purchases.",
-  restoredNone: "No KWAZO Pro was found on this Google Play account.",
   restoreFailed: "Couldn’t restore your purchases. Try again.",
   pageFailed: "Couldn’t open the page. Try again.",
   haveTitle: "You have KWAZO Pro",
   receivedTitle: "Payment received",
-  receivedText: "Google Play has your payment. KWAZO Pro can take a minute to show here.",
   testTitle: "Test purchase",
   testText: "This was RevenueCat's Test Store, which sells for nothing. KWAZO Pro is not given for it.",
   checkAgain: "Check again",
   pendingTitle: "Payment pending",
-  pendingText: "Google Play is waiting for your payment to go through. KWAZO Pro starts once it does.",
 } as const;
 
 export function ProPage({
@@ -66,6 +63,8 @@ export function ProPage({
   onWaiting: (waiting: boolean) => void;
 }) {
   const store = usePurchaseStore();
+  // The words that name the store: this phone's own where nothing is sold here.
+  const storeWords = proStoreWords(store?.seller ?? sellerOfPhone(Platform.OS));
   const { session, state } = useSession();
   const webUrl = useContext(CopyContext).extra?.webUrl;
   const userId = state.kind === "in" ? state.user.id : null;
@@ -124,7 +123,7 @@ export function ProPage({
       if (pro === null) onWaiting(true);
       setResult(pro === null ? { kind: "received" } : { kind: "pro", view: pro });
     } else if (bought.kind === "pending") setResult({ kind: "pending" });
-    else if (bought.kind === "already") setSaid(PRO_WORDS.already);
+    else if (bought.kind === "already") setSaid(storeWords.already);
     else if (bought.kind === "not_allowed") setSaid(PRO_WORDS.notAllowed);
     else if (bought.kind === "offline") setSaid(PRO_WORDS.offline);
     else if (bought.kind === "failed") setSaid(PRO_WORDS.buyFailed);
@@ -138,7 +137,7 @@ export function ProPage({
     const restored = await now.restore(id);
     if (restored.kind === "restored") {
       const pro = await check();
-      if (pro === null) setSaid(PRO_WORDS.restoredNone);
+      if (pro === null) setSaid(storeWords.restoredNone);
       else setResult({ kind: "pro", view: pro });
     } else setSaid(restored.kind === "offline" ? PRO_WORDS.offline : PRO_WORDS.restoreFailed);
     setBusy(null);
@@ -174,7 +173,7 @@ export function ProPage({
       <View style={styles.foot}>
         {afterBox && said === null ? (
           <Txt kind="small" colour={seller.store.test ? "textSoft" : "goodText"} style={styles.centre}>
-            {seller.store.test ? PRO_WORDS.testText : PRO_WORDS.receivedText}
+            {seller.store.test ? PRO_WORDS.testText : storeWords.receivedText}
           </Txt>
         ) : said !== null ? (
           <Txt kind="small" colour="badText" style={styles.centre}>
@@ -257,7 +256,8 @@ export function ProPage({
           >
             <ResultBox
               result={result}
-              receivedText={store?.test === true ? PRO_WORDS.testText : PRO_WORDS.receivedText}
+              receivedText={store?.test === true ? PRO_WORDS.testText : storeWords.receivedText}
+              pendingText={storeWords.pendingText}
               busy={busy === "check"}
               onDone={() => {
                 setResult(null);
@@ -393,6 +393,7 @@ function Choice({ name, price, per, picked, badge = null, onPress }: { name: str
 function ResultBox({
   result,
   receivedText,
+  pendingText,
   busy,
   onDone,
   onCheckAgain,
@@ -400,6 +401,7 @@ function ResultBox({
 }: {
   result: Result;
   receivedText: string;
+  pendingText: string;
   busy: boolean;
   onDone: () => void;
   onCheckAgain: () => void;
@@ -421,7 +423,7 @@ function ResultBox({
   if (result.kind === "pending") {
     return (
       <View style={styles.result}>
-        <Txt style={styles.centre}>{PRO_WORDS.pendingText}</Txt>
+        <Txt style={styles.centre}>{pendingText}</Txt>
         <Button label="OK" wide onPress={onClose} />
       </View>
     );

@@ -24,6 +24,44 @@ export const MANAGE_URL = {
   app_store: "https://apps.apple.com/account/subscriptions",
 } as const;
 const STORE_NAME = { google_play: "Google Play", app_store: "the App Store" } as const;
+/** What each store calls the account a person buys with: Apple's has been the "Apple Account" since 2024. */
+const ACCOUNT_NAME = { google_play: "Google Play account", app_store: "Apple Account" } as const;
+
+/** The store a phone sells through (41l): Google Play on Android, the App Store on an iPhone. */
+export type Seller = keyof typeof STORE_NAME;
+export const sellerOfPhone = (os: string): Seller => (os === "ios" ? "app_store" : "google_play");
+/** "Google Play", "the App Store": the store's own name, as a sentence says it. */
+export const sellerName = (seller: Seller): string => STORE_NAME[seller];
+
+/** The KWAZO Pro page's words that name the store, in each store's own words. A pending purchase is Google Play's payment
+ *  made another way (cash, a bank), and the App Store's purchase waiting to be approved (Ask to Buy, or the bank's check). */
+export function proStoreWords(seller: Seller) {
+  const store = STORE_NAME[seller];
+  const account = ACCOUNT_NAME[seller];
+  return {
+    already: `This ${account} already has ${PRO}. Press Restore purchases.`,
+    restoredNone: `No ${PRO} was found on this ${account}.`,
+    receivedText: `${capital(store)} has your payment. ${PRO} can take a minute to show here.`,
+    pendingText:
+      seller === "app_store"
+        ? `The App Store is waiting for your purchase to be approved. ${PRO} starts once it is.`
+        : `Google Play is waiting for your payment to go through. ${PRO} starts once it does.`,
+  };
+}
+
+/** The extra photo scans' words that name the store (21i-ii), in each store's own words, as `proStoreWords`. */
+export function packStoreWords(seller: Seller) {
+  const store = STORE_NAME[seller];
+  const account = ACCOUNT_NAME[seller];
+  return {
+    /** The store sells this account nothing: its country is not India, or the product is not set up. */
+    none: `Extra scans aren’t sold to this ${account}.`,
+    receivedText: `${capital(store)} has your payment. Your scans can take a minute to show here.`,
+    pendingText: seller === "app_store" ? "Your scans are added once your purchase is approved." : "Your scans are added once Google Play has your payment.",
+    /** The store holds a purchase of the scans that is not finished yet: a second one is not sold until it is. */
+    finishing: `${capital(store)} is still finishing your last purchase. Check again in a minute.`,
+  };
+}
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -133,7 +171,7 @@ export function deleteWarning(view: SubscriptionView | null): ({ words: string }
 /** In the Delete account box while the person's plan is not read (still on its way, or the read failed): said to everybody,
  *  since it may be true (round one's H1), with the way to this phone's store. */
 export function deleteWarningUnread(os: string): { words: string } & ManageAction {
-  const from = os === "ios" ? "app_store" : "google_play";
+  const from = sellerOfPhone(os);
   const store = STORE_NAME[from];
   return {
     words: `If you pay for ${PRO} in ${store}, deleting your account doesn’t cancel it. Cancel it in ${store} first.`,

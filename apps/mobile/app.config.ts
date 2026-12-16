@@ -278,20 +278,29 @@ export function storeConfig(env: Readonly<Record<string, string | undefined>>, f
  *  are 41j's, and Expo numbers each iPhone build itself. Expo's project is KWAZO's, under Kd's Expo account. */
 export const EXPO_PROJECT = { owner: "dhyanathepro", projectId: "043ceeed-a9aa-485e-9044-0088a196b9ac" } as const;
 
-/** The store's iPhone app. Refused, never guessed: an Android build (its settings are storeConfig's) and a folder's
- *  server address beside it. */
-export function iphoneStoreConfig(env: Readonly<Record<string, string | undefined>>): ExpoConfig {
+/** RevenueCat's public key for KWAZO's App Store app (41l): made to be built into the app, and it sells only through the
+ *  App Store. Written here at the release that sells on the iPhone, once Kd has made RevenueCat's iPhone app
+ *  (`RUNBOOK/app-store.md`, "Paying through the App Store"); until then the iPhone's store app sells nothing, and its KWAZO
+ *  Pro page says so. Never a secret key, never Google Play's. */
+export const IPHONE_PURCHASES_KEY: string | null = null;
+
+/** The store's iPhone app. Refused, never guessed: an Android build (its settings are storeConfig's), a folder's
+ *  server address beside it, and a key to sell through that is not the App Store's. */
+export function iphoneStoreConfig(env: Readonly<Record<string, string | undefined>>, purchasesKey: string | null = IPHONE_PURCHASES_KEY): ExpoConfig {
   if (setting(env, "EAS_BUILD_PLATFORM") === "android") {
     throw new Error("KWAZO_BUILD=store-iphone is the iPhone's. Android's store app is built on the laptop: corepack pnpm --filter mobile store-version.");
   }
   for (const name of ["PHONE_SERVER", "PHONE_WEBSITE"] as const) {
     if (setting(env, name) !== "") throw new Error(`${name} is for a folder's copy. The store's app talks to ${STORE.apiUrl} alone.`);
   }
+  if (purchasesKey !== null && !/^appl_[A-Za-z0-9]{8,80}$/.test(purchasesKey)) {
+    throw new Error("IPHONE_PURCHASES_KEY must be RevenueCat's public key for the App Store app: appl_ and its letters.");
+  }
   const config = appConfig({
     name: STORE.name,
     applicationId: STORE.applicationId,
     scheme: STORE.scheme,
-    extra: { apiUrl: STORE.apiUrl, webUrl: STORE.webUrl },
+    extra: { apiUrl: STORE.apiUrl, webUrl: STORE.webUrl, ...(purchasesKey === null ? {} : { purchasesKey }) },
     version: STORE.version,
     blockedPermissions: STORE_BLOCKED_PERMISSIONS,
     firebase: false,

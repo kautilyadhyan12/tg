@@ -12,12 +12,12 @@ import {
   countedStoreSchema,
   type CountedStore,
   STORE_ENTITLEMENT,
-  STORE_PLAN_PRODUCTS,
-  promotionalPlanCode,
+  storePlanCode,
   type RevenueCatCustomer,
+  type StorePlanCode,
 } from "@app/shared";
 
-export type StorePlanCode = "pro_us_m" | "pro_us_y";
+export type { StorePlanCode };
 export type StoreStatus = "active" | "past_due" | "expired";
 
 export interface StorePlan {
@@ -106,7 +106,7 @@ function readCountedOnly(customer: RevenueCatCustomer, answeredAt: Date): Readin
   let best: { productId: string; end: number } | null = null;
   for (const [productId, subscription] of Object.entries(customer.subscriber.subscriptions)) {
     if (!COUNTED.has(subscription.store)) continue;
-    if ((STORE_PLAN_PRODUCTS[productId] ?? promotionalPlanCode(productId)) === null) continue;
+    if (storePlanCode(subscription.store, productId) === null) continue;
     const expires = at(subscription.expires_date);
     if (expires === null) continue;
     const end = later(expires, at(subscription.grace_period_expires_date)).getTime();
@@ -131,7 +131,8 @@ function readPlan(input: {
   answeredAt: Date;
 }): Reading {
   const { productId, subscription, answeredAt } = input;
-  const planCode = STORE_PLAN_PRODUCTS[productId] ?? promotionalPlanCode(productId);
+  // By the name its own store sells it under (41l): Google's name said to be sold by the App Store is no product of ours.
+  const planCode = storePlanCode(subscription?.store, productId);
   const expires = at(input.expiresDate);
   if (expires === null) return { kind: "unknown", why: "no_end", productId, answeredAt };
   const grace = at(input.graceDate);

@@ -67,6 +67,7 @@ function fakeStore(buy: BuyAnswer = { kind: "bought" }): PurchaseStore & { calls
   const calls: string[] = [];
   return {
     name: "Google Play",
+    seller: "google_play",
     test: false,
     calls,
     prepare: () => Promise.resolve(true),

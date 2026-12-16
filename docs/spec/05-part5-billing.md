@@ -348,6 +348,16 @@ scans grown past the one before the purchase says "Scans added"; otherwise "Paym
 Check again, said on the camera too until the count grows. A free person whose month's scans are used is shown See KWAZO
 Pro there; a member of a business never is (Kd, 2026-12-13).
 
+**As built (ROADMAP Stage 5 41l, 2026-12-16; `packages/shared/src/storePlans.ts`): the App Store.** A product counts only
+by the name its own store sells it under (`storePlanCode`): Google Play's `kwazo_pro:monthly` and `kwazo_pro:yearly`, the
+App Store's `kwazo_pro_monthly` and `kwazo_pro_yearly` (App Store Connect's subscription group KWAZO Pro, which has no base
+plans), Kd's gift `rc_promo_pro_<duration>`. Google's name said to be sold by the App Store, or the other way, gives nothing,
+as the Mac App Store and the Test Store do. Everything else is 21e-i's: the same webhook, record, rule and row, with
+`subscriptions.store` `app_store`; Apple's Billing Grace Period read as `past_due`, its refund ending the plan at once, a
+move to the yearly within the group a plan change. Apple's sandbox (TestFlight's testers, Apple's reviewers) gives the plan,
+as Google's test cards do. The extra scans' `kwazo_scans_100` is the same id in both stores, and the App Store's count as
+21i-i's always allowed.
+
 ## 5. Checkout & payment-method flows
 
 **5.1 Consumer web IN:** paywall (plan cards, annual pre-selected) → `POST
