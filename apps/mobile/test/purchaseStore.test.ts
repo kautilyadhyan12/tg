@@ -81,6 +81,11 @@ const { createPurchaseStore } = await import("../src/purchases/store");
 /** The extra scans as Google Play sells them in India. */
 const PACK = { identifier: "kwazo_scans_100", priceString: "₹49.00" };
 
+/** Which store each key sells through, as `sellsHere` says on each phone. */
+const TEST_STORE = { seller: "google_play", test: true } as const;
+const GOOGLE_PLAY = { seller: "google_play", test: false } as const;
+const APP_STORE = { seller: "app_store", test: false } as const;
+
 const MAYA = "5f0c7c0e-6a3b-4f7e-9a51-2d3b4c5d6e7f";
 const LEO = "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6";
 
@@ -98,7 +103,7 @@ beforeEach(() => {
 
 describe("WORST THING: a purchase is only ever made for the person signed in now", () => {
   it("Leo signs in on Maya's phone: RevenueCat is switched to Leo by his id before his prices or his purchase, and never signed out", async () => {
-    const store = createPurchaseStore("test_KeyForTheSuite01");
+    const store = createPurchaseStore("test_KeyForTheSuite01", TEST_STORE);
     expect(await store.prepare(MAYA)).toBe(true);
     await store.prices(MAYA);
     expect(await store.buy(MAYA, "year")).toEqual({ kind: "bought" });
@@ -120,7 +125,7 @@ describe("WORST THING: a purchase is only ever made for the person signed in now
   });
 
   it("a switch that fails buys nothing and restores nothing: Maya's id is never used for Leo", async () => {
-    const store = createPurchaseStore("test_KeyForTheSuite01");
+    const store = createPurchaseStore("test_KeyForTheSuite01", TEST_STORE);
     await store.prepare(MAYA);
     await store.prices(MAYA);
     logInFails = true;
@@ -132,7 +137,7 @@ describe("WORST THING: a purchase is only ever made for the person signed in now
   });
 
   it("RevenueCat holding anybody but the person asked about, at the moment of buying, buys nothing", async () => {
-    const store = createPurchaseStore("test_KeyForTheSuite01");
+    const store = createPurchaseStore("test_KeyForTheSuite01", TEST_STORE);
     await store.prepare(LEO);
     await store.prices(LEO);
     answerAs = MAYA;
@@ -141,21 +146,74 @@ describe("WORST THING: a purchase is only ever made for the person signed in now
   });
 
   it("RevenueCat is never started with no id, and started once however many ask at the same moment", async () => {
-    const store = createPurchaseStore("test_KeyForTheSuite01");
+    const store = createPurchaseStore("test_KeyForTheSuite01", TEST_STORE);
     await Promise.all([store.prepare(MAYA), store.prepare(MAYA), store.prices(MAYA)]);
     expect(calls.filter((c) => c.startsWith("configure"))).toEqual(["configure 5f0c7c0e-6a3b-4f7e-9a51-2d3b4c5d6e7f diagnostics:false deviceIds:false"]);
     expect(calls).not.toContain("logOut");
   });
 });
 
+describe("WORST THING (41l): on an iPhone too, a purchase is only ever made for the person signed in now", () => {
+  it("Leo signs in on Maya's iPhone: the App Store's plans and scans are priced, bought and restored only as Leo", async () => {
+    const store = createPurchaseStore("appl_KeyForTheSuite01", APP_STORE);
+    expect(await store.prepare(MAYA)).toBe(true);
+    await store.prices(MAYA);
+    expect(await store.buy(MAYA, "month")).toEqual({ kind: "bought" });
+    expect(await store.packPrice(MAYA)).toEqual({ kind: "ok", priceText: "₹49.00" });
+    // Maya signs out; Leo signs in on the same iPhone. Nothing read for Maya is bought for him.
+    expect(await store.prepare(LEO)).toBe(true);
+    expect(await store.buy(LEO, "year")).toEqual({ kind: "failed" });
+    expect(await store.buyPack(LEO)).toEqual({ kind: "failed" });
+    await store.prices(LEO);
+    expect(await store.buy(LEO, "year")).toEqual({ kind: "bought" });
+    expect(await store.restore(LEO)).toEqual({ kind: "restored" });
+    expect(calls).toEqual([
+      "configure 5f0c7c0e-6a3b-4f7e-9a51-2d3b4c5d6e7f diagnostics:false deviceIds:false",
+      `getOfferings as ${MAYA}`,
+      `purchasePackage $rc_monthly as ${MAYA}`,
+      `getProducts kwazo_scans_100 NON_SUBSCRIPTION as ${MAYA}`,
+      `logIn ${LEO}`,
+      `getOfferings as ${LEO}`,
+      `purchasePackage $rc_annual as ${LEO}`,
+      `restorePurchases as ${LEO}`,
+    ]);
+    expect(calls).not.toContain("logOut");
+  });
+
+  it("RevenueCat holding anybody but Leo at the moment of buying buys nothing on an iPhone", async () => {
+    const store = createPurchaseStore("appl_KeyForTheSuite01", APP_STORE);
+    await store.prices(LEO);
+    await store.packPrice(LEO);
+    answerAs = MAYA;
+    expect(await store.buy(LEO, "year")).toEqual({ kind: "offline" });
+    expect(await store.buyPack(LEO)).toEqual({ kind: "offline" });
+    expect(calls.filter((c) => c.startsWith("purchase"))).toEqual([]);
+  });
+
+  it.each([
+    ["closed in Apple's box", coded("1"), "cancelled"],
+    ["Ask to Buy: waiting for the family's organiser to approve", coded("20"), "pending"],
+    ["purchases switched off in Screen Time", coded("3"), "not_allowed"],
+    ["the App Store's own problem", coded("2"), "failed"],
+    ["no network", coded("10"), "offline"],
+  ])("the App Store: %s", async (_name, err, kind) => {
+    const store = createPurchaseStore("appl_KeyForTheSuite01", APP_STORE);
+    await store.prices(MAYA);
+    purchaseError = err;
+    expect((await store.buy(MAYA, "month")).kind).toBe(kind);
+  });
+});
+
 describe("what the store answers", () => {
   it("round one's L6: RevenueCat's Test Store says it is one; Google Play's key is Google Play", () => {
-    expect(createPurchaseStore("test_KeyForTheSuite01")).toMatchObject({ name: "the Test Store", test: true });
-    expect(createPurchaseStore("goog_KeyForTheSuite01")).toMatchObject({ name: "Google Play", test: false });
+    expect(createPurchaseStore("test_KeyForTheSuite01", TEST_STORE)).toMatchObject({ name: "the Test Store", test: true });
+    expect(createPurchaseStore("goog_KeyForTheSuite01", GOOGLE_PLAY)).toMatchObject({ name: "Google Play", seller: "google_play", test: false });
+    expect(createPurchaseStore("appl_KeyForTheSuite01", APP_STORE)).toMatchObject({ name: "the App Store", seller: "app_store", test: false });
+    expect(createPurchaseStore("test_KeyForTheSuite01", { seller: "app_store", test: true })).toMatchObject({ name: "the Test Store", seller: "app_store", test: true });
   });
 
   it("the store's own prices, in its own words; nothing when it has neither plan", async () => {
-    const store = createPurchaseStore("test_KeyForTheSuite01");
+    const store = createPurchaseStore("test_KeyForTheSuite01", TEST_STORE);
     expect(await store.prices(MAYA)).toEqual({
       kind: "ok",
       monthly: { interval: "month", price: 7.99, priceText: "$7.99", perMonthText: null },
@@ -168,7 +226,7 @@ describe("what the store answers", () => {
   });
 
   it("a buy before the prices were read buys nothing", async () => {
-    const store = createPurchaseStore("test_KeyForTheSuite01");
+    const store = createPurchaseStore("test_KeyForTheSuite01", TEST_STORE);
     expect(await store.buy(MAYA, "year")).toEqual({ kind: "failed" });
     expect(calls.filter((c) => c.startsWith("purchasePackage"))).toEqual([]);
   });
@@ -184,7 +242,7 @@ describe("what the store answers", () => {
     ["Google Play's own problem", coded("2"), "failed"],
     ["anything else", new Error("?"), "failed"],
   ])("%s", async (_name, err, kind) => {
-    const store = createPurchaseStore("test_KeyForTheSuite01");
+    const store = createPurchaseStore("test_KeyForTheSuite01", TEST_STORE);
     await store.prices(MAYA);
     purchaseError = err;
     expect((await store.buy(MAYA, "month")).kind).toBe(kind);
@@ -193,7 +251,7 @@ describe("what the store answers", () => {
 
 describe("100 extra photo scans (21i-ii)", () => {
   it("WORST THING: Leo signs in on Priya's phone: the scans are priced and bought only as Leo, and Maya's price is forgotten", async () => {
-    const store = createPurchaseStore("goog_KeyForTheSuite01");
+    const store = createPurchaseStore("goog_KeyForTheSuite01", GOOGLE_PLAY);
     expect(await store.prepare(MAYA)).toBe(true);
     expect(await store.packPrice(MAYA)).toEqual({ kind: "ok", priceText: "₹49.00" });
     // Maya signs out; Leo signs in and presses Buy without his own price read: nothing is bought.
@@ -210,7 +268,7 @@ describe("100 extra photo scans (21i-ii)", () => {
   });
 
   it("WORST THING: RevenueCat holding anybody else at the moment of buying buys nothing", async () => {
-    const store = createPurchaseStore("goog_KeyForTheSuite01");
+    const store = createPurchaseStore("goog_KeyForTheSuite01", GOOGLE_PLAY);
     await store.packPrice(LEO);
     answerAs = MAYA;
     expect(await store.buyPack(LEO)).toEqual({ kind: "offline" });
@@ -218,13 +276,13 @@ describe("100 extra photo scans (21i-ii)", () => {
   });
 
   it("a buy before the price was read buys nothing", async () => {
-    const store = createPurchaseStore("goog_KeyForTheSuite01");
+    const store = createPurchaseStore("goog_KeyForTheSuite01", GOOGLE_PLAY);
     expect(await store.buyPack(MAYA)).toEqual({ kind: "failed" });
     expect(calls.filter((c) => c.startsWith("purchaseStoreProduct"))).toEqual([]);
   });
 
   it("only our product is sold: the store selling none, or another one, sells nothing", async () => {
-    const store = createPurchaseStore("goog_KeyForTheSuite01");
+    const store = createPurchaseStore("goog_KeyForTheSuite01", GOOGLE_PLAY);
     products = [];
     expect(await store.packPrice(MAYA)).toEqual({ kind: "none" });
     expect(await store.buyPack(MAYA)).toEqual({ kind: "failed" });
@@ -239,7 +297,7 @@ describe("100 extra photo scans (21i-ii)", () => {
   });
 
   it("no network while reading the price is offline; anything else is a failure", async () => {
-    const store = createPurchaseStore("goog_KeyForTheSuite01");
+    const store = createPurchaseStore("goog_KeyForTheSuite01", GOOGLE_PLAY);
     productsError = coded("10");
     expect(await store.packPrice(MAYA)).toEqual({ kind: "offline" });
     productsError = new Error("?");
@@ -253,7 +311,7 @@ describe("100 extra photo scans (21i-ii)", () => {
     ["no network", coded("10"), "offline"],
     ["anything else", new Error("?"), "failed"],
   ])("%s", async (_name, err, kind) => {
-    const store = createPurchaseStore("goog_KeyForTheSuite01");
+    const store = createPurchaseStore("goog_KeyForTheSuite01", GOOGLE_PLAY);
     await store.packPrice(MAYA);
     purchaseError = err;
     expect((await store.buyPack(MAYA)).kind).toBe(kind);

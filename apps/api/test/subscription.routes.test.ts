@@ -183,6 +183,28 @@ d("a person's own subscription on the phone (real Postgres, RevenueCat's answers
     expect(await view(maya.access)).toEqual(checked.view);
   });
 
+  it("WORST THING: Ravi pays the App Store on his iPhone and his check gives him KWAZO Pro at once, managed in the App Store (41l)", async () => {
+    const ravi = await signedIn("Ravi");
+    pays(ravi.id, "kwazo_pro_monthly", { store: "app_store" });
+    const checked = await check(ravi.access);
+    expect(checked.read).toBe("read");
+    expect(checked.view.own).toMatchObject({ interval: "month", from: "app_store", status: "active", renews: true });
+    expect((await plan(ravi.id)).source).toBe("own_subscription");
+    expect(await view(ravi.access)).toEqual(checked.view);
+  });
+
+  it.each([
+    ["Google Play's name, said to be sold by the App Store", "kwazo_pro:yearly", "app_store"],
+    ["the App Store's name, said to be sold by Google Play", "kwazo_pro_yearly", "play_store"],
+    ["the App Store's name, bought from RevenueCat's Test Store", "kwazo_pro_yearly", "test_store"],
+    ["the Mac App Store, where KWAZO sells nothing", "kwazo_pro_monthly", "mac_app_store"],
+  ])("WORST THING (41l): a product counts only from the store that sells it: %s gives nothing", async (_name, product, store) => {
+    const maya = await signedIn("Maya");
+    pays(maya.id, product, { store });
+    expect((await check(maya.access)).view.own).toBeNull();
+    expect((await plan(maya.id)).source).toBe("free");
+  });
+
   it("WORST THING: a check reads the signed-in person alone, whatever is sent with it", async () => {
     const maya = await signedIn("Maya");
     const leo = await signedIn("Leo");

@@ -7,7 +7,7 @@ import { againWords, trialUsedWords } from "./photo";
 // rulings/2026-12-15-21i-ii.md): what the camera says under its picture, and when it offers them. The server says who may
 // buy them (`offered`, a member of a business on India's price list) and how many are left; the phone only shows it.
 
-/** The price as Kd set it in Google Play, said on the camera's button until the store has been asked; after that the
+/** The price as Kd set it in the stores, said on the camera's button until the store has been asked; after that the
  *  button says the store's own (`PackPriceAnswer`), which is what is charged, as the box does. */
 export const PACK_PRICE = "₹49";
 
@@ -20,8 +20,6 @@ export const PACK_WORDS = {
   noExpiry: "They don’t expire",
   notNow: "Not now",
   loading: "Loading the price…",
-  /** The store sells this Google account nothing: Google Play's own country is not India, or the product is not set up. */
-  none: "Extra scans aren’t sold to this Google Play account.",
   offline: "You’re offline. Connect and try again.",
   priceFailed: "Couldn’t load the price. Try again.",
   tryAgain: "Try again",
@@ -30,11 +28,7 @@ export const PACK_WORDS = {
   addedTitle: "Scans added",
   scanMeal: "Scan a meal",
   receivedTitle: "Payment received",
-  receivedText: "Google Play has your payment. Your scans can take a minute to show here.",
   pendingTitle: "Payment pending",
-  pendingText: "Your scans are added once Google Play has your payment.",
-  /** Google holds a purchase of the scans that is not finished yet: a second one is not sold until it is. */
-  finishing: "Google Play is still finishing your last purchase. Check again in a minute.",
   notYet: "Not there yet. Check again in a minute.",
   checkAgain: "Check again",
   testTitle: "Test purchase",
@@ -52,7 +46,8 @@ export const afterOwnWords = (ownADay: number | null, trialScans: number | null 
 export const mostADayWords = (most: number): string => `Up to ${String(most)} scans a day in total`;
 export const buyWords = (price: string): string => `Buy for ${price}`;
 export const addedWords = (left: number): string => `You now have ${extraScans(left)}.`;
-/** "Paid through Google Play.": the store this copy sells through, by its own name (a laptop's copy, the Test Store). */
+/** "Paid through Google Play.", "Paid through the App Store.": the store this copy sells through, by its own name (a
+ *  laptop's copy, the Test Store). The words that name the store elsewhere are `packStoreWords`' (purchases/words.ts). */
 export const throughWords = (storeName: string): string => `Paid through ${storeName}.`;
 
 /** "₹49.00" as "₹49": a price of whole rupees is said without its paise, as the camera's button says it. */
@@ -169,7 +164,7 @@ export interface PackWaiting {
 /** How long the camera keeps saying a PENDING payment is on its way (21i-ii round one, H1): a payment Google never
  *  completes (a UPI or bank payment not finished, or cancelled) must not hold the camera for ever. After it, the camera
  *  offers the scans again, and Google itself refuses a second purchase while the first is still pending
- *  (`PACK_WORDS.finishing`). As long as CLAUDE.md lets a page check while waiting on someone. A payment Google has TAKEN
+ *  (`packStoreWords(...).finishing`). As long as CLAUDE.md lets a page check while waiting on someone. A payment Google has TAKEN
  *  never lapses (the re-check's L4): offered again, a consumed product can be bought, and paid for, twice. */
 export const PACK_WAIT_MS = 15 * 60_000;
 

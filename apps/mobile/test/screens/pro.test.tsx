@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { Platform } from "react-native";
-import { deleteWarningUnread } from "../../src/purchases/words";
+import { deleteWarningUnread, proStoreWords, type Seller } from "../../src/purchases/words";
 import { App } from "../../src/App";
 import type { BuyAnswer, Interval, PricesAnswer, PurchaseStore, RestoreAnswer } from "../../src/purchases/port";
 import { PRO_WORDS } from "../../src/screens/pro/ProPage";
@@ -20,16 +20,21 @@ const ok = (body: unknown) => (): Reply => ({ status: 200, body });
 const END = "2027-12-13T12:00:00.000Z";
 const FREE = { own: null, businesses: [] };
 const PRO_YEARLY = { own: { interval: "year", from: "google_play", status: "active", renews: true, periodEnd: END }, businesses: [] };
+const PRO_MONTHLY_APPLE = { own: { interval: "month", from: "app_store", status: "active", renews: true, periodEnd: END }, businesses: [] };
+/** The words that name the store: Google Play's on Android, the App Store's on an iPhone (41l). */
+const PLAY = proStoreWords("google_play");
+const APPLE = proStoreWords("app_store");
 const PRICES: PricesAnswer = {
   kind: "ok",
   monthly: { interval: "month", price: 7.99, priceText: "$7.99", perMonthText: null },
   yearly: { interval: "year", price: 69.99, priceText: "$69.99", perMonthText: "$5.83" },
 };
 
-function fakeStore(answers: { prices?: PricesAnswer; buy?: BuyAnswer; restore?: RestoreAnswer } = {}): PurchaseStore & { calls: string[] } {
+function fakeStore(answers: { prices?: PricesAnswer; buy?: BuyAnswer; restore?: RestoreAnswer } = {}, seller: Seller = "google_play"): PurchaseStore & { calls: string[] } {
   const calls: string[] = [];
   return {
-    name: "Google Play",
+    name: seller === "app_store" ? "the App Store" : "Google Play",
+    seller,
     test: false,
     calls,
     prepare: (userId: string) => {
@@ -91,7 +96,7 @@ describe("KWAZO Pro (the worst thing: the app says Pro the server does not hold,
     await openPro();
     await fireEvent.press(await screen.findByTestId("pro-choice-yearly"));
     await fireEvent.press(screen.getByLabelText("Continue · $69.99 a year"));
-    expect(await screen.findByText(PRO_WORDS.receivedText)).toBeTruthy();
+    expect(await screen.findByText(PLAY.receivedText)).toBeTruthy();
     expect(screen.queryByText(PRO_WORDS.haveTitle)).toBeNull();
     await fireEvent.press(onTop(PRO_WORDS.checkAgain));
     // In the box, and on the page behind it, which now reads the server's answer.
@@ -182,11 +187,11 @@ describe("KWAZO Pro (the worst thing: the app says Pro the server does not hold,
     await openPro();
     await fireEvent.press(await screen.findByTestId("pro-choice-yearly"));
     await fireEvent.press(screen.getByLabelText("Continue · $69.99 a year"));
-    await screen.findByText(PRO_WORDS.receivedText);
+    await screen.findByText(PLAY.receivedText);
     // Closed without Check again: the page says it where Continue was, with Check again in its place.
     await fireEvent.press(within(screen.getByTestId("pro-received")).getByLabelText("Close"));
     await waitFor(() => { expect(screen.queryByLabelText("Continue · $69.99 a year")).toBeNull(); });
-    expect(screen.getByText(PRO_WORDS.receivedText)).toBeTruthy();
+    expect(screen.getByText(PLAY.receivedText)).toBeTruthy();
     // The page's, and Settings' under it.
     expect(screen.getAllByLabelText(PRO_WORDS.checkAgain)).toHaveLength(2);
     // Closed the page: Settings says it, with Check again, and no way to buy it twice.
@@ -216,14 +221,14 @@ describe("KWAZO Pro (the worst thing: the app says Pro the server does not hold,
     await openPro();
     await screen.findByText(PRO_WORDS.pick);
     await fireEvent.press(screen.getByLabelText(PRO_WORDS.restore));
-    expect(await screen.findByText(PRO_WORDS.restoredNone)).toBeTruthy();
+    expect(await screen.findByText(PLAY.restoredNone)).toBeTruthy();
     expect(store.calls).toContain(`restore ${RAVI.id}`);
   });
 
   const buys: [string, BuyAnswer, string | null][] = [
     ["cancelled in Google's box: nothing said", { kind: "cancelled" }, null],
-    ["Google waits for a cash or bank payment", { kind: "pending" }, PRO_WORDS.pendingText],
-    ["already on this Google account", { kind: "already" }, PRO_WORDS.already],
+    ["Google waits for a cash or bank payment", { kind: "pending" }, PLAY.pendingText],
+    ["already on this Google account", { kind: "already" }, PLAY.already],
     ["offline", { kind: "offline" }, PRO_WORDS.offline],
     ["any other failure", { kind: "failed" }, PRO_WORDS.buyFailed],
   ];
@@ -247,7 +252,7 @@ describe("KWAZO Pro (the worst thing: the app says Pro the server does not hold,
     await fireEvent.press(screen.getByLabelText("Continue · $69.99 a year"));
     expect(await screen.findByText(PRO_WORDS.testText)).toBeTruthy();
     expect(screen.getByText(PRO_WORDS.testTitle)).toBeTruthy();
-    expect(screen.queryByText(PRO_WORDS.receivedText)).toBeNull();
+    expect(screen.queryByText(PLAY.receivedText)).toBeNull();
   });
 
   it("no store on this phone: the page says so, and offers nothing to buy", async () => {
@@ -267,6 +272,75 @@ describe("KWAZO Pro (the worst thing: the app says Pro the server does not hold,
     expect(await screen.findByText(PRO_WORDS.offline)).toBeTruthy();
     await fireEvent.press(screen.getByLabelText(PRO_WORDS.tryAgain));
     await waitFor(() => { expect(store.calls.filter((c) => c.startsWith("prices"))).toHaveLength(2); });
+  });
+});
+
+// 41l: the same page on an iPhone sells through the App Store, in its own words. The worst thing is the same as on Android:
+// Ravi pays Apple and the app says he has KWAZO Pro before the server holds it, or never says so when it does.
+describe("KWAZO Pro on an iPhone, through the App Store (41l)", () => {
+  it("WORST THING: Ravi pays Apple: 'The App Store has your payment' until the server holds it, then KWAZO Pro, managed in the App Store", async () => {
+    let checks = 0;
+    const server = fakeServer(
+      routes({
+        "/v1/subscription": ok(FREE),
+        "/v1/subscription/check": () => {
+          checks += 1;
+          return { status: 200, body: checks === 1 ? { view: FREE, read: "pending" } : { view: PRO_MONTHLY_APPLE, read: "read" } };
+        },
+      }),
+    );
+    const store = fakeStore({}, "app_store");
+    await openSettings(server.ask, store);
+    await openPro();
+    expect(await screen.findByText("Renews by itself until you cancel it in the App Store.", { exact: false })).toBeTruthy();
+    await fireEvent.press(await screen.findByTestId("pro-choice-monthly"));
+    await fireEvent.press(screen.getByLabelText("Continue · $7.99 a month"));
+    expect(await screen.findByText(APPLE.receivedText)).toBeTruthy();
+    expect(screen.queryByText(PLAY.receivedText)).toBeNull();
+    expect(screen.queryByText(PRO_WORDS.haveTitle)).toBeNull();
+    await fireEvent.press(onTop(PRO_WORDS.checkAgain));
+    expect((await screen.findAllByText("Monthly. Renews on 13 Dec 2027.")).length).toBe(2);
+    await fireEvent.press(screen.getByLabelText("Done"));
+    await waitFor(async () => {
+      expect((await planRow()).getByText("KWAZO Pro · Monthly")).toBeTruthy();
+    });
+    expect(screen.getByLabelText("Manage in the App Store")).toBeTruthy();
+    expect(store.calls).toEqual([`prepare ${RAVI.id}`, `prices ${RAVI.id}`, `buy ${RAVI.id} month`]);
+  });
+
+  it("Restore purchases with nothing to restore names the Apple Account", async () => {
+    const server = fakeServer(routes({ "/v1/subscription": ok(FREE), "/v1/subscription/check": ok({ view: FREE, read: "read" }) }));
+    await openSettings(server.ask, fakeStore({}, "app_store"));
+    await openPro();
+    await screen.findByText(PRO_WORDS.pick);
+    await fireEvent.press(screen.getByLabelText(PRO_WORDS.restore));
+    expect(await screen.findByText(APPLE.restoredNone)).toBeTruthy();
+  });
+
+  const appleBuys: [string, BuyAnswer, string][] = [
+    ["Ask to Buy: waiting for approval", { kind: "pending" }, APPLE.pendingText],
+    ["this Apple Account already has it", { kind: "already" }, APPLE.already],
+    ["purchases switched off on the iPhone", { kind: "not_allowed" }, PRO_WORDS.notAllowed],
+  ];
+  it.each(appleBuys)("%s", async (_name, buy, said) => {
+    const server = fakeServer(routes({ "/v1/subscription": ok(FREE) }));
+    await openSettings(server.ask, fakeStore({ buy }, "app_store"));
+    await openPro();
+    await fireEvent.press(await screen.findByTestId("pro-choice-yearly"));
+    await fireEvent.press(screen.getByLabelText("Continue · $69.99 a year"));
+    expect(await screen.findByText(said)).toBeTruthy();
+    expect(screen.queryByText(/Google Play/)).toBeNull();
+    expect(server.asked.filter((a) => a.path === "/v1/subscription/check")).toEqual([]);
+  });
+
+  it("a plan bought on Android, read on an iPhone: KWAZO Pro, managed in Google Play, never sold again", async () => {
+    const store = fakeStore({}, "app_store");
+    const server = fakeServer(routes({ "/v1/subscription": ok(PRO_YEARLY) }));
+    await openSettings(server.ask, store);
+    expect((await planRow()).getByText("KWAZO Pro · Yearly")).toBeTruthy();
+    expect(screen.getByLabelText("Manage in Google Play")).toBeTruthy();
+    expect(screen.queryByLabelText("See KWAZO Pro")).toBeNull();
+    expect(store.calls).toEqual([]);
   });
 });
 

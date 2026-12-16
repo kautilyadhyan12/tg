@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { env } from "node:process";
 import { afterEach, describe, expect, it } from "vitest";
 import { phoneAppExtraSchema } from "@app/shared";
-import config, { EXPO_PROJECT, IPHONE_ASKS, IPHONE_ASKS_ABOUT, IPHONE_BACKGROUND, STORE, iphoneStoreConfig } from "../app.config";
+import config, { EXPO_PROJECT, IPHONE_ASKS, IPHONE_ASKS_ABOUT, IPHONE_BACKGROUND, IPHONE_PURCHASES_KEY, STORE, iphoneStoreConfig } from "../app.config";
 import {
   clearChecked,
   expectedFrom,
@@ -155,6 +155,18 @@ describe("the store's iPhone app (41i)", () => {
     const store = iphoneStoreConfig({});
     expect(store.android?.googleServicesFile).toBeUndefined();
     expect(store.plugins).not.toContain("./plugins/storeSigning.js");
+  });
+
+  it("sells through the App Store's own key alone (41l), written in at the release; never Google Play's or the Test Store's", () => {
+    // Today, before Kd makes RevenueCat's iPhone app: no key, so the iPhone's store app sells nothing and says so.
+    expect(iphoneStoreConfig({}).extra?.["purchasesKey"]).toBe(IPHONE_PURCHASES_KEY ?? undefined);
+    const selling = iphoneStoreConfig({}, "appl_KeyForTheSuite01");
+    expect(selling.extra?.["purchasesKey"]).toBe("appl_KeyForTheSuite01");
+    expect(phoneAppExtraSchema.safeParse(selling.extra).success).toBe(true);
+    expect(() => iphoneStoreConfig({}, STORE.purchasesKey)).toThrow(/App Store app/);
+    expect(() => iphoneStoreConfig({}, "test_KeyForTheSuite01")).toThrow(/App Store app/);
+    expect(() => iphoneStoreConfig({}, "sk_KeyForTheSuite0001")).toThrow(/App Store app/);
+    if (IPHONE_PURCHASES_KEY !== null) expect(IPHONE_PURCHASES_KEY).toMatch(/^appl_/);
   });
 
   it("refuses to be built for Android: Android's store app is built on the laptop", () => {
