@@ -305,8 +305,8 @@ purchase from Google Play or the App Store gives its 100 scans once, by RevenueC
 nothing, and never stops the plan being read. A purchase gone from a newer answer than the one that gave it
 is refunded: it takes back what that pack has unused, packs spent oldest first, so a refund never reaches
 another pack's scans; one back in a newer answer is given back. That RevenueCat takes a refunded purchase out
-of the list, and keeps a consumed one in it, is UNVERIFIED (its documents do not say): 21i-ii proves both with
-a licence tester's real purchase before anybody can buy. Where Kd set a person's scans on the admin page, no
+of the list, and keeps a consumed one in it, is UNVERIFIED (its documents do not say): 21i-iii proves both with
+a licence tester's real purchase on release day, before any tester can buy. Where Kd set a person's scans on the admin page, no
 extra scan is spent and no pack offered: what he sets is what they get. Whose a record is follows the plan's rule,
 a pack holding a record as a plan does. Spending (`quotas/service.ts`): once the day's own scans are used,
 one extra scan, with its own row beside the scan's `metered_uses` row (`scan_pack_uses`), under the person's

@@ -5,8 +5,8 @@
 // What a person gets (Kd, 2026-12-09 and 2026-12-15): each pack's scans once, by RevenueCat's own id for the purchase;
 // a refund takes back what is unused of that pack, never more, and never what was used; extra scans are spent oldest
 // pack first. A purchase gone from RevenueCat's list is read as refunded: UNVERIFIED (a community answer of RevenueCat's
-// staff, seen in a search's summary; its documents do not say), proved in 21i-ii with a licence tester's purchase,
-// consumed and refunded, before anybody can buy. An answer that does not hold a list we can read gives nothing and
+// staff, seen in a search's summary; its documents do not say), proved by 21i-iii with a licence tester's purchase,
+// consumed and refunded, on release day before any tester can buy. An answer that does not hold a list we can read gives nothing and
 // takes nothing back. An answer older than the one that gave a pack never takes it back, and one older than the one
 // that found it gone never brings it back (a refund the store reverses comes back with a newer answer).
 import {
