@@ -6,7 +6,7 @@ import { createPrivateKey, type KeyObject } from "node:crypto";
 import { readFileSync } from "node:fs";
 import http2 from "node:http2";
 import jwt from "jsonwebtoken";
-import { APPLE_ADDRESS, APPLE_PUSH_MOST_BYTES, appleErrorReplySchema, applePushKeyFileSchema, applePushPayload } from "@app/shared";
+import { APPLE_ADDRESS, APPLE_PUSH_MOST_BYTES, PUSH_WITHIN_HOURS, appleErrorReplySchema, applePushKeyFileSchema, applePushPayload } from "@app/shared";
 import type { PushResult, PushSender } from "./sender.js";
 
 export interface AppleKey {
@@ -34,6 +34,7 @@ export const APPLE_SERVICES = {
 
 /** Apple refuses a sign-in token more than an hour old, and one made again within 20 minutes. */
 const TOKEN_MINUTES = 40;
+const TOKEN_AGAIN_MINUTES = 20;
 const TIMEOUT_MS = 10_000;
 /** Apple's error answers are a line of JSON; anything longer is not read further. */
 const MOST_ANSWER_BYTES = 4096;
@@ -64,16 +65,18 @@ export function createApnsSender(deps: {
   const services = deps.services ?? APPLE_SERVICES;
   const timeoutMs = deps.timeoutMs ?? TIMEOUT_MS;
   const sessions = new Map<string, http2.ClientHttp2Session>();
-  let signed: { token: string; until: number } | null = null;
+  // `refused`: Apple turned this token down; another is made once 20 minutes have passed since this one, never sooner, or
+  // Apple refuses that one too (`TooManyProviderTokenUpdates`) and its first reason is lost under them.
+  let signed: { token: string; made: number; until: number; refused: boolean } | null = null;
 
   const signIn = (): string => {
     const nowMs = deps.now().getTime();
-    if (signed !== null && signed.until > nowMs) return signed.token;
+    if (signed !== null && signed.until > nowMs && !(signed.refused && nowMs - signed.made >= TOKEN_AGAIN_MINUTES * 60_000)) return signed.token;
     const token = jwt.sign({ iss: deps.key.teamId, iat: Math.floor(nowMs / 1000) }, deps.key.privateKey, {
       algorithm: "ES256",
       keyid: deps.key.keyId,
     });
-    signed = { token, until: nowMs + TOKEN_MINUTES * 60_000 };
+    signed = { token, made: nowMs, until: nowMs + TOKEN_MINUTES * 60_000, refused: false };
     return token;
   };
 
@@ -160,6 +163,9 @@ export function createApnsSender(deps: {
           // Shown to the person, at once: as Android's high priority.
           "apns-push-type": "alert",
           "apns-priority": "10",
+          // Apple keeps one for an iPhone that is off no longer than the server itself would still send it: never one
+          // arriving days later on an iPhone somebody else has signed in on since.
+          "apns-expiration": String(Math.floor(deps.now().getTime() / 1000) + PUSH_WITHIN_HOURS * 3600),
           ...collapse,
           "content-type": "application/json",
         },
@@ -179,7 +185,7 @@ export function createApnsSender(deps: {
       })();
       const reason = error?.success === true ? error.data.reason : "";
       deps.heard?.({ status: reply.status, reason });
-      if (SIGN_IN_REASONS.has(reason)) signed = null;
+      if (SIGN_IN_REASONS.has(reason) && signed !== null && signed.token === token) signed = { ...signed, refused: true };
       // 410 is Apple's own "no longer active for this app". A 400 that is not about the address (a topic this key may
       // not use, the payload) is the server's fault: the address is kept.
       return reply.status === 410 || GONE_REASONS.has(reason) ? "gone" : "failed";

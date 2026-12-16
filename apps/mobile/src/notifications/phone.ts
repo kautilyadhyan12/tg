@@ -190,7 +190,10 @@ export interface PhoneAddress {
 }
 
 /** Which of Apple's services an iPhone's address is from: Apple's own for the store's app (App Store and TestFlight),
- *  its test service for a laptop's copy, never signed for the App Store. */
+ *  its test service for a laptop's copy. That holds while a copy runs on the pretend iPhone or is signed for development
+ *  (Apple's `aps-environment` "development"); a copy ever signed ad hoc or for a company's own iPhones gets Apple's OWN
+ *  service's addresses, which the server would send to the test service, Apple would call BadDeviceToken, and the
+ *  server would forget at every send: such a build must say `ios` here first. */
 export const appleServiceOf = (extra: PhoneAppExtra | null): "ios" | "ios-sandbox" => (extra !== null && extra.copyName === undefined ? "ios" : "ios-sandbox");
 
 /** What Firebase or Apple handed the app, as an address; null for anything else (a web token). */

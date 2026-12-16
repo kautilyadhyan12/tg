@@ -25,9 +25,7 @@ import { Redis } from "ioredis";
 import pino from "pino";
 import postgres from "postgres";
 import { loadConfig } from "./config.js";
-import { createApnsSender, readAppleKey, type AppleSender } from "./modules/push/apns.adapter.js";
-import { createFcmSender, readServiceAccount } from "./modules/push/fcm.adapter.js";
-import { createPushRouter } from "./modules/push/sender.js";
+import { pushSendersFrom } from "./modules/push/start.js";
 import { sendCommentNotifications } from "./modules/push/commentsSweep.js";
 import { sendPaymentNotifications } from "./modules/push/paymentsSweep.js";
 import { sendPlaceNotifications } from "./modules/push/placesSweep.js";
@@ -995,27 +993,18 @@ if (square === null) {
 export const PUSH_QUEUE = "push";
 export const PUSH_GYM_MESSAGES_JOB = "push.gym_messages";
 
-const pushAccount = config.FIREBASE_SERVICE_ACCOUNT_FILE === undefined ? null : readServiceAccount(config.FIREBASE_SERVICE_ACCOUNT_FILE);
-const appleKey =
-  config.APNS_KEY_FILE === undefined || config.APNS_KEY_ID === undefined || config.APNS_TEAM_ID === undefined
-    ? null
-    : readAppleKey({ path: config.APNS_KEY_FILE, keyId: config.APNS_KEY_ID, teamId: config.APNS_TEAM_ID });
+const push = pushSendersFrom(config, { now: () => new Date() });
+const appleSender = push.apple;
 let pushQueue: Queue | null = null;
 let pushWorker: Worker | null = null;
-let appleSender: AppleSender | null = null;
-if (pushAccount === null) {
+if (!push.android) {
   log.warn({ event: "worker.push_off" }, "Android notifications are not sent: FIREBASE_SERVICE_ACCOUNT_FILE is missing");
 }
-if (appleKey === null) {
+if (appleSender === null) {
   log.warn({ event: "worker.push_off_iphone" }, "iPhone notifications are not sent: APNS_KEY_FILE, APNS_KEY_ID and APNS_TEAM_ID are missing");
-} else {
-  appleSender = createApnsSender({ key: appleKey, topic: config.APNS_TOPIC, now: () => new Date() });
 }
-if (pushAccount !== null || appleSender !== null) {
-  const pushSender = createPushRouter({
-    android: pushAccount === null ? null : createFcmSender({ account: pushAccount, now: () => new Date() }),
-    apple: appleSender,
-  });
+if (push.sender !== null) {
+  const pushSender = push.sender;
   pushQueue = new Queue(PUSH_QUEUE, { connection });
   try {
     await pushQueue.upsertJobScheduler(

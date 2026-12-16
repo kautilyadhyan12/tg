@@ -12,6 +12,7 @@ import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { loadConfig } from "../src/config.js";
 import { createApnsSender, readAppleKey, type AppleKey, type AppleSender } from "../src/modules/push/apns.adapter.js";
+import { pushSendersFrom } from "../src/modules/push/start.js";
 import { createPushRouter, type PushMessage, type PushSender } from "../src/modules/push/sender.js";
 
 const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
@@ -108,6 +109,8 @@ describe("createApnsSender", () => {
     expect(header(asked, "apns-topic")).toBe("com.kwazo.app");
     expect(header(asked, "apns-push-type")).toBe("alert");
     expect(header(asked, "apns-priority")).toBe("10");
+    // Kept by Apple for an iPhone that is off for 24 hours at most, the server's own window, never delivered days later.
+    expect(header(asked, "apns-expiration")).toBe(String(Date.parse("2026-12-17T06:30:00Z") / 1000));
     // The next notification for the same gym replaces this one, as Android's tag does.
     expect(header(asked, "apns-collapse-id")).toBe(message.tag);
     const signIn = signInOf(asked);
@@ -129,15 +132,27 @@ describe("createApnsSender", () => {
     expect(apple.asked.map((a) => a.service)).toEqual(["ios-sandbox"]);
   });
 
-  it("signs in once for 40 minutes, then again; refused by Apple, it signs in afresh at the next send", async () => {
-    const { apple, sender, clock } = await setUp([{ status: 200 }, { status: 200 }, { status: 403, body: { reason: "ExpiredProviderToken" } }, { status: 200 }]);
+  it("signs in once for 40 minutes, then again", async () => {
+    const { apple, sender, clock } = await setUp();
     expect(await sender.send(message)).toBe("sent");
     clock.at += 39 * 60_000;
     expect(await sender.send(message)).toBe("sent");
     expect(signInOf(apple.asked[1])).toBe(signInOf(apple.asked[0]));
     clock.at += 2 * 60_000;
-    expect(await sender.send(message)).toBe("failed");
+    expect(await sender.send(message)).toBe("sent");
     expect(signInOf(apple.asked[2])).not.toBe(signInOf(apple.asked[1]));
+  });
+
+  it("refused by Apple, it signs in afresh only 20 minutes after the refused token was made, as Apple allows, never at every send", async () => {
+    const refused = { status: 403, body: { reason: "InvalidProviderToken" } } as const;
+    const { apple, sender, clock } = await setUp([refused, refused, refused, { status: 200 }]);
+    expect(await sender.send(message)).toBe("failed");
+    clock.at += 60_000;
+    expect(await sender.send(message)).toBe("failed");
+    clock.at += 18 * 60_000;
+    expect(await sender.send(message)).toBe("failed");
+    // Three sends over 19 minutes, one token: Apple is never asked to take a new one within 20 minutes.
+    expect(new Set(apple.asked.map(signInOf)).size).toBe(1);
     clock.at += 60_000;
     expect(await sender.send(message)).toBe("sent");
     expect(signInOf(apple.asked[3])).not.toBe(signInOf(apple.asked[2]));
@@ -272,5 +287,55 @@ describe("Apple's settings, read once at boot", () => {
     for (const wrong of [{ APNS_KEY_ID: "abc123defg" }, { APNS_KEY_ID: "ABC123DEF" }, { APNS_TEAM_ID: "TEAM456XYZ1" }, { APNS_TOPIC: "kwazo" }, { APNS_TOPIC: "com.kwazo.app/x" }]) {
       expect(() => loadConfig({ ...base, ...apple, ...wrong }), JSON.stringify(wrong)).toThrow();
     }
+  });
+});
+
+describe("the worker's sender, made from its settings", () => {
+  const folder = mkdtempSync(join(tmpdir(), "push-start-"));
+  afterAll(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+  const appleFile = join(folder, "apns.p8");
+  writeFileSync(appleFile, privateKey.export({ type: "pkcs8", format: "pem" }).toString());
+  const firebaseFile = join(folder, "firebase.json");
+  writeFileSync(
+    firebaseFile,
+    JSON.stringify({
+      type: "service_account",
+      project_id: "kwazo-test",
+      client_email: "sender@kwazo-test.iam.gserviceaccount.com",
+      private_key: generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+    }),
+  );
+  const none = { FIREBASE_SERVICE_ACCOUNT_FILE: undefined, APNS_KEY_FILE: undefined, APNS_KEY_ID: undefined, APNS_TEAM_ID: undefined, APNS_TOPIC: "com.kwazo.app" };
+  const appleSettings = { APNS_KEY_FILE: appleFile, APNS_KEY_ID: "ABC123DEFG", APNS_TEAM_ID: "TEAM456XYZ" };
+
+  it("no key set: nothing is sent at all", () => {
+    expect(pushSendersFrom(none, { now: () => new Date() })).toEqual({ sender: null, android: false, apple: null });
+  });
+
+  it("Apple's three set: an iPhone's notification goes to Apple, as KWAZO, signed with that key and team", async () => {
+    const fake = await fakeApple();
+    const made = pushSendersFrom({ ...none, ...appleSettings }, { now: () => new Date(), appleServices: fake.services });
+    open.push({ sender: { send: () => Promise.resolve("failed"), close: () => made.apple?.close() }, apple: fake });
+    expect(made.android).toBe(false);
+    expect(await made.sender?.send(message)).toBe("sent");
+    expect(await made.sender?.send({ ...message, platform: "android" })).toBe("failed");
+    const asked = fake.asked[0];
+    expect(fake.asked).toHaveLength(1);
+    expect(header(asked, "apns-topic")).toBe("com.kwazo.app");
+    expect(jwt.verify(signInOf(asked), publicKey, { algorithms: ["ES256"] })).toMatchObject({ iss: "TEAM456XYZ" });
+    expect(jwt.decode(signInOf(asked), { complete: true })?.header).toMatchObject({ kid: "ABC123DEFG" });
+  });
+
+  it("Firebase's alone: Android's are sent, an iPhone's is a failure that keeps its address", async () => {
+    const made = pushSendersFrom({ ...none, FIREBASE_SERVICE_ACCOUNT_FILE: firebaseFile }, { now: () => new Date() });
+    expect(made.android).toBe(true);
+    expect(made.apple).toBeNull();
+    expect(await made.sender?.send(message)).toBe("failed");
+  });
+
+  it("a key file that is not Apple's stops the worker at boot", () => {
+    expect(() => pushSendersFrom({ ...none, ...appleSettings, APNS_KEY_FILE: firebaseFile }, { now: () => new Date() })).toThrow();
   });
 });
