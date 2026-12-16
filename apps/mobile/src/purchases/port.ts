@@ -1,4 +1,4 @@
-// What the app asks of the store when somebody buys KWAZO Pro (ROADMAP Stage 5 21e-ii). The screens use this alone;
+// What the app asks of the store when somebody buys KWAZO Pro (ROADMAP Stage 5 21e-ii), or 100 extra photo scans (21i-ii). The screens use this alone;
 // `store.ts` is the one file that talks to RevenueCat's package, and a screen test hands in its own.
 //
 // Every call names the signed-in person by their own id, and the store is switched to them before anything is read or
@@ -38,6 +38,14 @@ export type BuyAnswer =
 
 export type RestoreAnswer = { kind: "restored" } | { kind: "offline" } | { kind: "failed" };
 
+/** 100 extra photo scans (21i-ii), as the store sells them to this person: its price in their own money. */
+export type PackPriceAnswer =
+  | { kind: "ok"; priceText: string }
+  /** The store does not sell it here: not set up, or not sold in this Google account's country. */
+  | { kind: "none" }
+  | { kind: "offline" }
+  | { kind: "failed" };
+
 export interface PurchaseStore {
   /** The store's name, as the page says it ("Google Play"). */
   name: string;
@@ -49,6 +57,10 @@ export interface PurchaseStore {
   prices(userId: string): Promise<PricesAnswer>;
   buy(userId: string, interval: Interval): Promise<BuyAnswer>;
   restore(userId: string): Promise<RestoreAnswer>;
+  /** The price of 100 extra photo scans, read for this person; it must be read before `buyPack`. */
+  packPrice(userId: string): Promise<PackPriceAnswer>;
+  /** Buys 100 extra photo scans, once, for this person. Only the server's count says they were added. */
+  buyPack(userId: string): Promise<BuyAnswer>;
 }
 
 /** Null where nothing is sold: an iPhone until it sells through the App Store (41l), or a build with no key. */

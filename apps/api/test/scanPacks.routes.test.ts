@@ -2,8 +2,8 @@
 // with RevenueCat's network answered from a map in RevenueCat's own shape (revenuecat.com/docs/api-v1/customer-info-model,
 // read 2026-12-15: `non_subscriptions` keyed by product, each purchase `{ id, is_sandbox, purchase_date, store }`).
 // UNVERIFIED, and every refund test here rests on it: that RevenueCat takes a refunded purchase out of the list (a
-// community answer of RevenueCat's staff, seen in a search's summary; its documents do not say). 21i-ii's first step
-// proves it with a licence tester's real purchase, consumed and refunded, before anybody can buy. DATABASE_URL-gated.
+// community answer of RevenueCat's staff, seen in a search's summary; its documents do not say). 21i-iii proves it on
+// release day with a licence tester's real purchase, consumed and refunded, before any tester can buy. DATABASE_URL-gated.
 //
 // THE WORST THING THIS JOB COULD DO: Priya pays ₹49 and gets no scans, or one purchase read twice gives her 200. The
 // first tests are those, then their neighbours: two scans at once spending one extra scan twice, a refund taking what

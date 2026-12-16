@@ -806,7 +806,8 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 21h-iii. [ ] **KWAZO on big screens**: every screen sideways on a tablet and an opened folding phone, then no upright lock there.
     - 21i. **Extra photo scans for a member of an Indian business** (Kd, 2026-12-09, `rulings/2026-12-09-business-prices-plan.md`; the plan in `handoff/2026-12-09-business-prices-plan.md`): 100 scans for ₹49, paid once through the store. After 21e-i, 21e-ii and Stage 3's 4b; its two extra passes ride 21e-v if that has not run.
       - 21i-i. [x] **A pack bought on Google Play reaches the server** · merged 2026-12-15 · PR #831
-      - 21i-ii. [ ] **Buy more scans on the phone**: where the day's scans run out, a box with the price, Buy and Not now; the extra scans left show beside today's. Risky. Its first step (21i-i's round one, H2): a licence tester's pack bought, consumed and refunded, RevenueCat's record read each time, before anybody can buy.
+      - 21i-ii. [x] **Buy more scans on the phone** · merged 2026-12-16 · PR #833
+      - 21i-iii. [ ] **The extra scans proved on Google Play before testers get them** (Kd, 2026-12-16, `rulings/2026-12-15-21i-ii.md`): on the release day of the first version with Buy, that version on internal test first; `kwazo_scans_100` at ₹49, India only; a licence tester's pack bought, a scan used, refunded, RevenueCat's record read each time (21i-i's H2); only then to testers (`RUNBOOK/google-play.md`). Risky.
     - 21j. [x] **The dark bar that comes in at the top as a page scrolls** · merged 2026-12-13 · PR #820
 
 **Feature folder 2 — `D:\Projects\ai-home-gym-b`: the member's own day.**

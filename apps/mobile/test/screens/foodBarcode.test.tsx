@@ -452,7 +452,7 @@ describe("a pack's label (33b-iii-c)", () => {
   it("no scans left: says so, and their own numbers are still there", async () => {
     await openScan(labelRoutes({ "/v1/nutrition/photo-scans": ok({ window: "month", limit: 3, left: 0 }) }));
     await read("ean13", NUTELLA_CODE);
-    expect(await screen.findByText("No photo scans left. More next month.")).toBeTruthy();
+    expect(await screen.findByText(/^No photo scans left this month\. More (on 1 [A-Z][a-z]+|tomorrow|later today)\.$/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Photo of the label" })).toBeNull();
     expect(screen.getByRole("button", { name: "Add your own numbers" })).toBeTruthy();
   });

@@ -26,8 +26,8 @@ const date = z.iso.datetime({ offset: true });
 
 /** One purchase in a RevenueCat record's `non_subscriptions` (revenuecat.com/docs/api-v1/customer-info-model,
  *  read 2026-12-15): `{ id, is_sandbox, purchase_date, store }`, keyed by the product. `id` is RevenueCat's own
- *  for the purchase. That a refunded one is taken out of the list is UNVERIFIED (its documents do not say), proved in
- *  21i-ii before anybody can buy. */
+ *  for the purchase. That a refunded one is taken out of the list is UNVERIFIED (its documents do not say), proved by
+ *  21i-iii on release day, before any tester can buy. */
 export const revenueCatOneTimePurchaseSchema = z
   .object({
     id: z.string().min(1).max(200),
