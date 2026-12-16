@@ -99,6 +99,26 @@ describe("a page keeps clear of the Duo's clock", () => {
     for (const pressed of [screen.getByText("Weight"), screen.getByLabelText("Close")]) expect(within(pressed, inner)).toBe(true);
   });
 
+  // The re-check's N1: the dim is painted once, by the ground across the whole screen; nothing inside paints it again, on
+  // the Duo or on a phone that keeps nothing at its sides (twice over, a page behind a box went 88 % black from 66 %).
+  it.each([
+    ["the Duo", DUO],
+    ["an iPhone held upright", IPHONE],
+  ])("dims the page behind a box from the bottom once, on %s", async (_, sides) => {
+    mockInsets = sides;
+    await render(
+      <Sheet open title="Log measurements" onClose={() => undefined}>
+        <Text>Weight</Text>
+      </Sheet>,
+    );
+    const ground = screen.getByTestId("sides");
+    expect(style(ground).backgroundColor).toBe(colours.scrim);
+    const under = (node: Drawn): Drawn[] => node.children.flatMap((child) => (typeof child === "string" ? [] : [child, ...under(child)]));
+    // An element with no style of its own paints nothing.
+    const painted = under(ground).filter((node) => node.props.style !== undefined && style(node).backgroundColor === colours.scrim);
+    expect(painted).toHaveLength(0);
+  });
+
   it("changes nothing on a phone that keeps nothing at its sides", async () => {
     mockInsets = IPHONE;
     await render(

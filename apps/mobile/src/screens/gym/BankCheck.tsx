@@ -196,7 +196,8 @@ export function useBankCheck(): { run: (ask: BankCheckAsk) => Promise<BankCheckO
 
 const styles = StyleSheet.create({
   unseen: { position: "absolute", top: 0, left: 0, width: 1, height: 1, opacity: 0 },
-  waitScrim: { flex: 1, backgroundColor: colours.scrim, justifyContent: "center", alignItems: "center", padding: sizes.edge },
+  // The dim is `Sides`'s ground, painted once across the whole screen (41j-i).
+  waitScrim: { flex: 1, justifyContent: "center", alignItems: "center", padding: sizes.edge },
   wait: {
     minWidth: 240,
     maxWidth: 360,
@@ -210,7 +211,7 @@ const styles = StyleSheet.create({
   waitBody: { alignItems: "center", gap: 12 },
   centre: { textAlign: "center" },
   cancel: { alignSelf: "center" },
-  scrim: { flex: 1, backgroundColor: colours.scrim, justifyContent: "flex-end" },
+  scrim: { flex: 1, justifyContent: "flex-end" },
   sheet: {
     flex: 1,
     gap: 10,
