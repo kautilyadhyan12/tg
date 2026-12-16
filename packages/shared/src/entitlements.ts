@@ -100,3 +100,14 @@ export const entitlementsMeSchema = z.object({
   source: z.enum(["free", "own_subscription", "gym_membership"]),
 });
 export type EntitlementsMe = z.infer<typeof entitlementsMeSchema>;
+
+/** A limit as a person is shown it: how many, and how they are counted; never which business's trial (4a-i review, L2). */
+export const shownMeterSchema = z.object({ window: meteredWindowSchema, limit: z.number().int().nonnegative() }).strict();
+export type ShownMeter = z.infer<typeof shownMeterSchema>;
+
+/** GET /v1/entitlements/me as it is sent: the resolver's answer with each limit shown, so no subscription's or business's
+ *  id reaches a member's phone. */
+export const entitlementsMeReplySchema = entitlementsMeSchema.extend({
+  entitlements: entitlementsSchema.extend({ meal_scan: shownMeterSchema, route_gen: shownMeterSchema }),
+});
+export type EntitlementsMeReply = z.infer<typeof entitlementsMeReplySchema>;

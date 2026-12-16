@@ -10,7 +10,7 @@
 import { randomBytes } from "node:crypto";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { GYM_TRIAL_DAYS, GYM_TRIAL_SCANS, photoScansLeftSchema, type VisionEvidence } from "@app/shared";
+import { GYM_TRIAL_DAYS, GYM_TRIAL_SCANS, entitlementsMeReplySchema, photoScansLeftSchema, type VisionEvidence } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createMemoryRedis } from "../src/redis.js";
@@ -239,6 +239,23 @@ d("a business's free trial: 15 days, up to its biggest size, 5 photo scans each 
   );
 
   it(
+    "a member's own allowance names the trial by its kind, never by the business's or its subscription's id (review, L2)",
+    async () => {
+      const biz = await trialBusiness();
+      const ravi = await person("Ravi");
+      await join(biz.gymId, ravi.id);
+      const res = await send("GET", "/v1/entitlements/me", ravi.cookies);
+      expect(res.statusCode, res.body).toBe(200);
+      expect(entitlementsMeReplySchema.parse(res.json()).entitlements.meal_scan).toEqual({ window: "trial", limit: GYM_TRIAL_SCANS });
+      const sub = (await sql<{ id: string }[]>`SELECT id FROM subscriptions WHERE owner_type = 'gym' AND owner_id = ${biz.gymId}`)[0]?.id ?? "";
+      expect(sub).not.toBe("");
+      expect(res.body).not.toContain(sub);
+      expect(res.body).not.toContain(biz.gymId);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
     "a member with KWAZO Pro of their own keeps 15 a day in a business on its trial, and the Join screen says what Pro still adds",
     async () => {
       const biz = await trialBusiness();
@@ -296,9 +313,13 @@ d("a business's free trial: 15 days, up to its biggest size, 5 photo scans each 
         SELECT p.code, s.trial_seat_cap, s.trial_member_scans FROM subscriptions s JOIN plans p ON p.id = s.plan_id
         WHERE s.owner_type = 'gym' AND s.owner_id = ${biz.gymId} AND s.status = 'trialing'`;
       expect(rows.map((r) => ({ ...r }))).toEqual([{ code, trial_seat_cap: 2000, trial_member_scans: 5 }]);
-      // The console's trial prompt reads the same size, to whoever can pay.
-      const mine = await send("GET", "/v1/orgs/mine", biz.owner.cookies);
-      expect(mine.json<{ orgs: { id: string; trialMembers: number | null }[] }>().orgs.find((o) => o.id === biz.gymId)?.trialMembers).toBe(2000);
+      // The console's trial prompt reads the same size, to whoever can pay; a trainer is told nothing of it.
+      const sizeFor = async (cookies: Cookies) =>
+        (await send("GET", "/v1/orgs/mine", cookies)).json<{ orgs: { id: string; trialMembers: number | null }[] }>().orgs.find((o) => o.id === biz.gymId)?.trialMembers;
+      expect(await sizeFor(biz.owner.cookies)).toBe(2000);
+      const trainer = await person("Trainer");
+      await sql`INSERT INTO gym_staff (gym_id, user_id, role) VALUES (${biz.gymId}, ${trainer.id}, 'trainer')`;
+      expect(await sizeFor(trainer.cookies)).toBeNull();
     },
     TEST_TIMEOUT_MS,
   );

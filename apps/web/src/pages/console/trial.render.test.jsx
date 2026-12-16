@@ -429,7 +429,7 @@ describe('the banner above every console screen', () => {
 
   it('a full free trial has a Write to us button that opens an email to us (4a-i)', async () => {
     orgService.getMine.mockResolvedValue(
-      mineIs(onTrial({ subscription: { status: 'trialing', trialEndsAt: daysFromNow(10), seatCap: 2000 }, seatsUsed: 2000 })),
+      mineIs(onTrial({ subscription: { status: 'trialing', trialEndsAt: daysFromNow(10), seatCap: 2000 }, seatsUsed: 2000, trialMembers: 2000 })),
     );
     renderConsole(Overview);
     const banner = within(await screen.findByTestId('console-banner'));

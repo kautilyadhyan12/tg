@@ -999,9 +999,11 @@ export function bannerFor(org, now = Date.now()) {
   }
 
   if (meter?.pressure === true) {
-    // A free trial already holds the biggest size the business can buy (4a-i): more is by
-    // arrangement, and the banner's button writes to us, for whoever manages billing.
-    const contact = isTrialing(org) && !isSubscribed(org) && canManageBilling(viewerPrivileges(org)) ? fullTrialContact() : null;
+    // A free trial that already holds the biggest size the business can buy (4a-i, `trialMembers`
+    // from the server): more is by arrangement, and the banner's button writes to us, for whoever
+    // manages billing. A trial begun before, on a smaller limit, can still choose a bigger size.
+    const atBiggest = Number.isFinite(org?.trialMembers) && meter.cap >= org.trialMembers;
+    const contact = atBiggest && isTrialing(org) && !isSubscribed(org) && canManageBilling(viewerPrivileges(org)) ? fullTrialContact() : null;
     return {
       key: 'seat_pressure',
       tone: 'warn',

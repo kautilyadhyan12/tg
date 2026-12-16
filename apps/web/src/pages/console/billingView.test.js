@@ -345,11 +345,12 @@ describe('seatLineText', () => {
     // The banner is a READER of that sentence, not its author. Re-inline a copy
     // here that drifts by one word and this fails; re-inline an identical copy
     // and nothing is lost, which is the honest limit of what this can catch.
-    // A trial's limit cannot grow before the first payment (RULINGS 2026-09-25), and a free trial
-    // already holds the biggest size the business can buy (4a-i), so a full one is told it is full
-    // and that more is by writing to us.
+    // A trial's limit cannot grow before the first payment (RULINGS 2026-09-25), so a full trial is
+    // told it is full; one that already holds the biggest size (4a-i) is also told to write to us.
     const full = trialing(20, { seatsUsed: 300 });
-    expect(bannerFor(full, NOW)?.text).toBe(`${seatLineText(seatMeter(full))} To have more than 300 members, write to us.`);
+    expect(bannerFor(full, NOW)?.text).toBe(seatLineText(seatMeter(full)));
+    const atBiggest = trialing(20, { seatsUsed: 300, trialMembers: 300 });
+    expect(bannerFor(atBiggest, NOW)?.text).toBe(`${seatLineText(seatMeter(atBiggest))} To have more than 300 members, write to us.`);
   });
 });
 
@@ -595,8 +596,9 @@ describe('bannerFor', () => {
       ['a trial two days from its end, read by whoever pays', trialing(2), true],
       ['the same trial, read by a trainer', trialing(2, trainer), false],
       ['a trial past its end date', trialing(-1), false],
-      ['a full trial, read by whoever pays', trialing(20, { seatsUsed: 290 }), false, true],
-      ['a full trial, read by a trainer', trialing(20, { seatsUsed: 290, ...trainer }), false],
+      ['a full trial at the biggest size, read by whoever pays', trialing(20, { seatsUsed: 290, trialMembers: 300 }), false, true],
+      ['a full trial at the biggest size, read by a trainer', trialing(20, { seatsUsed: 290, trialMembers: 300, ...trainer }), false],
+      ['a full trial begun before 4a-i, below the biggest size', trialing(20, { seatsUsed: 290, trialMembers: 2000 }), false],
       ['a failed payment, read by whoever pays', lateBy(), true],
       ['a failed payment, read by a trainer', lateBy(trainer), false],
       ['a full paying gym, read by whoever pays', fullPaid(), true],
@@ -909,15 +911,21 @@ describe('the banner for a trial the gym has paid for', () => {
   });
 
   it('a full free trial writes to us, with a button that opens an email; a paid trial and a paying gym do not', () => {
-    const fullTrial = gym({ subscription: { status: 'trialing', trialEndsAt: inDays(10), seatCap: 2000 }, seatsUsed: 2000 });
+    const fullTrial = gym({ subscription: { status: 'trialing', trialEndsAt: inDays(10), seatCap: 2000 }, seatsUsed: 2000, trialMembers: 2000 });
     const b = bannerFor(fullTrial, NOW);
     expect(b?.text).toBe('2,000 of 2,000 members — your gym is full, so nobody else can join yet. To have more than 2,000 members, write to us.');
     expect(b?.mailto).toBe('support@getkwazo.com');
     expect(b?.place).toBeUndefined();
-    const paidTrial = gym({ subscription: { status: 'trialing', trialEndsAt: inDays(10), seatCap: 2000, subscribed: true, priceLabel: '$379', currentPeriodEnd: inDays(10) }, seatsUsed: 2000 });
+    const paidTrial = gym({ subscription: { status: 'trialing', trialEndsAt: inDays(10), seatCap: 2000, subscribed: true, priceLabel: '$379', currentPeriodEnd: inDays(10) }, seatsUsed: 2000, trialMembers: 2000 });
     expect(bannerFor(paidTrial, NOW)?.mailto).toBeUndefined();
     const paying = gym({ subscription: { status: 'active', trialEndsAt: null, seatCap: 100, subscribed: true, priceLabel: '$79', currentPeriodEnd: inDays(20) }, seatsUsed: 100 });
     expect(bannerFor(paying, NOW)?.mailto).toBeUndefined();
+    // A trial begun before 4a-i, full at its old 100: it can still choose a bigger size, so no Write to us (review, L1).
+    const oldTrial = gym({ subscription: { status: 'trialing', trialEndsAt: inDays(5), seatCap: 100 }, seatsUsed: 100, trialMembers: 2000 });
+    expect(bannerFor(oldTrial, NOW)?.text).toBe('100 of 100 members — your gym is full, so nobody else can join yet.');
+    expect(bannerFor(oldTrial, NOW)?.mailto).toBeUndefined();
+    // And a server before 4a-i, which does not say the trial's size: none either.
+    expect(bannerFor({ ...fullTrial, trialMembers: undefined }, NOW)?.mailto).toBeUndefined();
   });
 
   it('offers the free trial in the server\'s number, and names none until it has one', () => {

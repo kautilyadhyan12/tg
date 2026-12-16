@@ -498,6 +498,28 @@ d("an Indian gym pays through Razorpay (real Postgres, fake Razorpay)", () => {
   );
 
   it(
+    "4a-i: a business that pays through Razorpay during its trial gives its members the plan's scans at once, though their allowance was read a moment before",
+    async () => {
+      const a = await owner();
+      await confirmOwnerOf(sql, a.gymId);
+      expect((await post(`/v1/orgs/${a.gymId}/trial`, {}, a.cookies)).statusCode).toBe(200);
+      // A member who is not the one paying: the sync clears the payer's own allowance anyway, so only hers shows the
+      // business's members being cleared.
+      const priya = await makeUser();
+      await sql`INSERT INTO gym_members (gym_id, user_id) VALUES (${a.gymId}, ${priya.userId})`;
+      const scans = async () => JSON.parse((await get("/v1/nutrition/photo-scans", priya.cookies)).body) as { window: string; limit: number };
+      // Read, and so kept for a minute: the trial's 5 for the whole trial.
+      expect(await scans()).toMatchObject({ window: "trial", limit: 5 });
+      const win = opened(await checkout(a.gymId, a.cookies, BIG));
+      razorpay.authenticate(win.subscriptionId);
+      expect(JSON.parse((await sync(a.gymId, win.checkoutId, a.cookies)).body)).toMatchObject({ state: "paid" });
+      // At once: BIG's own member document, which names no scans, so the plan's default of 3 a month.
+      expect(await scans()).toMatchObject({ window: "month", limit: 3 });
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
     "a trial window not paid before the trial ends is told so, nothing charged",
     async () => {
       const a = await owner();

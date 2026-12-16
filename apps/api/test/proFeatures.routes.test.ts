@@ -9,7 +9,7 @@
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { PRO_ONLY, entitlementsMeSchema, nutritionTargetsResponseSchema, runDetailResponseSchema, runPlanResponseSchema } from "@app/shared";
+import { PRO_ONLY, entitlementsMeReplySchema, nutritionTargetsResponseSchema, runDetailResponseSchema, runPlanResponseSchema } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { insertRun } from "../src/modules/geo/repo.js";
@@ -132,7 +132,7 @@ d("what only KWAZO Pro has (real Postgres, RevenueCat's answers from a map)", ()
   const hasPro = async (access: string): Promise<boolean> => {
     const res = await inject({ url: "/v1/entitlements/me", access });
     expect(res.statusCode).toBe(200);
-    return entitlementsMeSchema.parse(res.json()).entitlements.pro_features;
+    return entitlementsMeReplySchema.parse(res.json()).entitlements.pro_features;
   };
   /** Each locked address's answer to this person: "locked" for KWAZO Pro's refusal, else its status. */
   const answers = async (access: string): Promise<string[]> =>

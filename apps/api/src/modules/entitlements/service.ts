@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { Sql, TransactionSql } from "postgres";
 import { z } from "zod";
-import { METER_WINDOW_RANK, PRO_ONLY, entitlementsSchema, paidEntitlementsSchema, type Entitlements, type EntitlementsMe, type OwnPlanExtra, type TrialMeter, type YourPlan } from "@app/shared";
+import { METER_WINDOW_RANK, PRO_ONLY, entitlementsSchema, paidEntitlementsSchema, type Entitlements, type EntitlementsMe, type EntitlementsMeReply, type OwnPlanExtra, type ShownMeter, type TrialMeter, type YourPlan } from "@app/shared";
 import type { RedisLike } from "../../redis.js";
 import * as repo from "./repo.js";
 
@@ -158,11 +158,18 @@ export async function getEntitlements(
 const meterBeats = (own: Entitlements["meal_scan"], gym: Entitlements["meal_scan"]): boolean =>
   own.window === gym.window ? own.limit > gym.limit : METER_WINDOW_RANK[own.window] > METER_WINDOW_RANK[gym.window] && own.limit > 0;
 
-/** A limit as the Join screen names it: how many, and how they are counted; never which trial. */
-const meterShown = (meter: Entitlements["meal_scan"]): { window: Entitlements["meal_scan"]["window"]; limit: number } => ({
-  window: meter.window,
-  limit: meter.limit,
-});
+/** A limit as a person is shown it (the Join screen, `GET /v1/entitlements/me`): how many, and how they are counted;
+ *  never which trial. */
+const meterShown = (meter: Entitlements["meal_scan"]): ShownMeter => ({ window: meter.window, limit: meter.limit });
+
+/** What `GET /v1/entitlements/me` sends: the person's own answer, each limit shown without the trial's ids (4a-i review,
+ *  L2), which only the server's count needs. */
+export function shownEntitlements(me: EntitlementsMe): EntitlementsMeReply {
+  return {
+    source: me.source,
+    entitlements: { ...me.entitlements, meal_scan: meterShown(me.entitlements.meal_scan), route_gen: meterShown(me.entitlements.route_gen) },
+  };
+}
 
 /** What a person's own plan gives beyond a gym's member plan — each feature where the
  *  own one is better, in the terms `mergeEqualRank` uses to call one better. Pure;
