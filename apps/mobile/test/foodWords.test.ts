@@ -22,6 +22,10 @@ const REPLACED: Readonly<Record<string, string>> = {
   "kcal, the least we plan for anyone.": "\"This day is under {kcal} kcal. Eating less than {kcal} kcal a day isn’t recommended.\"",
   "kcal, what keeps your weight. Eat at least that.": "\"This day is under {kcal} kcal, the amount that keeps your weight. Your plan has no calorie cut, so eat at least that.\"",
   "Photo scanning isn’t available right now. Try again later.": "\"Photo scanning isn’t working right now. Search for the food or scan its barcode instead.\" and the pause's \"… Try again in a few minutes, or search for the food.\"",
+  // The camera's line says which scans are gone and the day more come (21i-ii, Kd's drawing of 2026-12-15, after "are the
+  // wordin misleading and vague"): "No photo scans left today. More tomorrow." or "… this month. More on 1 January.".
+  "No photo scans left.": "\"No photo scans left today.\" and \"No photo scans left this month.\"",
+  "More next month.": "\"More on 1 {next month}.\"",
 };
 
 const before: readonly string[] = (JSON.parse(readFileSync(join(__dirname, "fixtures", "food-words.json"), "utf8")) as string[]).map((w) => w.trim()).filter((w) => w !== "");
