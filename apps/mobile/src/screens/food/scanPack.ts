@@ -135,15 +135,18 @@ export interface PackWaiting {
   at: number;
 }
 
-/** How long the camera keeps saying a payment is on its way (21i-ii round one, H1): a payment Google never completes (a
- *  UPI or bank payment not finished, or cancelled) must not hold the camera for ever. After it, the camera offers the scans
- *  again, and Google itself refuses a second purchase while the first is still pending (`PACK_WORDS.finishing`). As long as
- *  CLAUDE.md lets a page check while waiting on someone. */
+/** How long the camera keeps saying a PENDING payment is on its way (21i-ii round one, H1): a payment Google never
+ *  completes (a UPI or bank payment not finished, or cancelled) must not hold the camera for ever. After it, the camera
+ *  offers the scans again, and Google itself refuses a second purchase while the first is still pending
+ *  (`PACK_WORDS.finishing`). As long as CLAUDE.md lets a page check while waiting on someone. A payment Google has TAKEN
+ *  never lapses (the re-check's L4): offered again, a consumed product can be bought, and paid for, twice. */
 export const PACK_WAIT_MS = 15 * 60_000;
 
-/** The waiting payment still said for this person now, or null. */
+/** The waiting payment still said for this person now, or null: a pending one for PACK_WAIT_MS, a taken one until the
+ *  server counts it (or the app is closed). */
 export function packWaitingFor(waiting: PackWaiting | null, userId: string | null, nowMs: number): PackWaiting | null {
   if (waiting === null || userId === null || waiting.userId !== userId) return null;
+  if (waiting.kind === "received") return waiting;
   return nowMs - waiting.at < PACK_WAIT_MS ? waiting : null;
 }
 

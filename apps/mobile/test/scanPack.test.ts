@@ -118,11 +118,12 @@ describe("the camera's button says the store's price once it is read (round one,
   });
 });
 
-describe("a payment on its way is said for the person who paid, and for 15 minutes at most (round one, H1)", () => {
+describe("a payment on its way is said for the person who paid; a pending one for 15 minutes at most (round one, H1)", () => {
   const RAVI = "7b0c8a52-6f0e-4d59-9a3c-1f2e3d4c5b6a";
   const ASHA = "2c9e7d41-5a3b-4f6e-8d2c-1b0a9f8e7d6c";
   const PAID = 1_800_000_000_000;
   const waiting: PackWaiting = { userId: RAVI, kind: "pending", before: 0, at: PAID };
+  const taken: PackWaiting = { userId: RAVI, kind: "received", before: 0, at: PAID };
 
   it.each<[string, PackWaiting | null, string | null, number, PackWaiting | null]>([
     ["nothing paid", null, RAVI, PAID, null],
@@ -131,6 +132,9 @@ describe("a payment on its way is said for the person who paid, and for 15 minut
     ["Ravi, a minute later", waiting, RAVI, PAID + 60_000, waiting],
     ["Ravi, a moment before 15 minutes", waiting, RAVI, PAID + PACK_WAIT_MS - 1, waiting],
     ["Ravi, at 15 minutes: Google never finished it, so the camera offers the scans again", waiting, RAVI, PAID + PACK_WAIT_MS, null],
+    // The re-check's L4: Google took the money and the server has not counted it: never offered again, never paid twice.
+    ["WORST THING: a payment Google took is still said after 15 minutes, never sold again", taken, RAVI, PAID + PACK_WAIT_MS * 4, taken],
+    ["a payment Google took is still Ravi's alone", taken, ASHA, PAID + 1000, null],
   ])("%s", (_name, paid, me, now, said) => {
     expect(packWaitingFor(paid, me, now)).toEqual(said);
   });
