@@ -1,0 +1,367 @@
+// The two smaller dollar sizes (ROADMAP Stage 3 4a-ii; Kd, rulings/2026-12-09-business-prices-plan.md): up to 50
+// members $39 and up to 100 $59, beside up to 200 $79 and the bigger ones. Driven through the REAL seeded rows, never
+// hand-made ones, against real Postgres with a fake Paddle. DATABASE_URL-gated.
+//
+// THE WORST THING THIS JOB COULD DO: put a business on a size too small for its members — its 51st member shut out of
+// the app, or 80 people on a $39 plan. The first tests are that, through the routes an owner presses; the table after
+// them walks every edge (0, 50, 51, 100, 101, 200, 201 members) through each door a size is chosen by.
+//
+// A test here never leaves a Paddle price on a real row: the scenarios that need one (a size change, the smallest size
+// that fits) run inside a transaction that gives the rows a price and is rolled back, so the suites running beside
+// this one never see it.
+import { randomBytes } from "node:crypto";
+import postgres, { type Sql, type TransactionSql } from "postgres";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildApp } from "../src/app.js";
+import { loadConfig } from "../src/config.js";
+import { beginCheckout, sizeTarget, smallestFittingPlan } from "../src/modules/billing/repo.js";
+import { claimSeatByInvitation, lockOrg, trialPlanFor } from "../src/modules/orgs/repo.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
+import { BILLING_LOCK_WAIT_MS, holdBillingSuiteLock } from "./billingSuiteLock.js";
+import { confirmOwnerOf } from "./confirmOwner.js";
+import { FakePaddle } from "./fakePaddle.js";
+
+const url = process.env["DATABASE_URL"];
+const d = describe.skipIf(url === undefined || url === "");
+
+const PASSWORD = "a-Perfectly-fine-pw-1"; // dummy fixture, gitleaks:allow
+const WEBHOOK_SECRET = ["pdl", "ntfset", "01" + "s".repeat(24), "TestSecretForSmallSizes"].join("_");
+/** Fakes in Paddle's shapes, built at run time so no key-shaped text is in the repository. */
+const fakePaddleKey = ["pdl", "sdbx", "apikey", "01" + "s".repeat(24), "AbCdEfGhIjKlMnOpQrStUv", "Xyz"].join("_");
+
+const baseEnv = {
+  NODE_ENV: "test",
+  DATABASE_URL: url ?? "",
+  WEB_ORIGIN: "http://localhost:5173",
+  JWT_SECRET: "smallsizes-test-secret-0123456789", // dummy test value, gitleaks:allow
+  LOG_LEVEL: "error",
+  PADDLE_ENV: "sandbox",
+  PADDLE_API_KEY: fakePaddleKey,
+  PADDLE_CLIENT_TOKEN: ["test", "1".repeat(27)].join("_"),
+  PADDLE_WEBHOOK_SECRET: WEBHOOK_SECRET,
+};
+
+const TEST_TIMEOUT_MS = 120_000;
+const HOOK_TIMEOUT_MS = 60_000;
+
+/** The dollar list as Kd priced it, smallest first (RULINGS 2026-09-22; rulings/2026-12-09-business-prices-plan.md). */
+const DOLLAR_SIZES = [
+  { code: "org_s50_us_m", seatCap: 50 },
+  { code: "org_s100_us_m", seatCap: 100 },
+  { code: "org_b1_us_m", seatCap: 200 },
+  { code: "org_b2_us_m", seatCap: 500 },
+  { code: "org_b3_us_m", seatCap: 1000 },
+  { code: "org_b4_us_m", seatCap: 1500 },
+  { code: "org_b5_us_m", seatCap: 2000 },
+] as const;
+const DOLLAR_CODES: string[] = DOLLAR_SIZES.map((s) => s.code);
+const isDollarSize = (code: string) => DOLLAR_CODES.includes(code);
+/** The sizes the edges are walked against: the two new ones and the one they sit under. */
+const EDGE_SIZES = DOLLAR_SIZES.slice(0, 3);
+const EDGES = [0, 50, 51, 100, 101, 200, 201] as const;
+
+/** The smallest size of the dollar list that holds `members`, as Kd's list reads. */
+const smallestHolding = (members: number) => DOLLAR_SIZES.find((s) => s.seatCap >= members)?.code ?? null;
+
+type Cookies = Record<string, string>;
+class Rollback extends Error {}
+
+d("the two smaller dollar sizes, on the real price list (real Postgres, fake Paddle)", () => {
+  const sql = postgres(url ?? "", { prepare: false, max: 5 });
+  const paddle = new FakePaddle({});
+  let app: Awaited<ReturnType<typeof buildApp>> | undefined;
+  const api = () => {
+    if (app === undefined) throw new Error("beforeAll did not build the app");
+    return app;
+  };
+
+  let ip = 0;
+  const nextIp = () => `10.42.${String(Math.floor(ip / 250))}.${String((ip++ % 250) + 1)}`;
+  const send = (method: "GET" | "POST", path: string, cookies: Cookies, payload?: unknown, headers: Record<string, string> = {}) =>
+    api().inject({
+      method,
+      url: path,
+      remoteAddress: nextIp(),
+      cookies,
+      headers: payload === undefined ? headers : { "content-type": "application/json", ...headers },
+      ...(payload === undefined ? {} : { payload: JSON.stringify(payload) }),
+    });
+
+  const mine = sql`SELECT id FROM gyms WHERE owner_user_id IN (SELECT id FROM users WHERE email LIKE 'smallsize-t-%@example.com')`;
+  const cleanup = async () => {
+    await sql`DELETE FROM billing_checkouts WHERE gym_id IN (${mine})`;
+    await sql`DELETE FROM billing_plan_changes WHERE gym_id IN (${mine})`;
+    await sql`DELETE FROM subscriptions WHERE owner_type = 'gym' AND owner_id IN (${mine})`;
+    await sql`DELETE FROM gym_join_applications WHERE gym_id IN (${mine})`;
+    await sql`DELETE FROM gym_members WHERE gym_id IN (${mine})`;
+    await sql`DELETE FROM gym_staff WHERE gym_id IN (${mine})`;
+    await sql`DELETE FROM audit_log WHERE gym_id IN (${mine})`;
+    await sql`DELETE FROM gyms WHERE id IN (${mine})`;
+    await sql`DELETE FROM users WHERE email LIKE 'smallsize-t-%@example.com'`;
+    await sql`DELETE FROM users WHERE display_name LIKE 'smallsize-m-%'`;
+  };
+
+  // Another billing suite's worker sweeps every gym's plans: the suites take turns (billingSuiteLock.ts).
+  let releaseLock: (() => Promise<void>) | null = null;
+  beforeAll(async () => {
+    releaseLock = await holdBillingSuiteLock(sql);
+  }, BILLING_LOCK_WAIT_MS);
+
+  beforeAll(async () => {
+    await cleanup();
+    app = await buildApp(loadConfig(baseEnv), { paddleApi: paddle });
+  }, HOOK_TIMEOUT_MS);
+
+  afterAll(async () => {
+    await cleanup();
+    await app?.close();
+    await releaseLock?.();
+    await sql.end();
+  }, HOOK_TIMEOUT_MS);
+
+  let seq = 0;
+  const owner = async (): Promise<{ userId: string; cookies: Cookies; gymId: string }> => {
+    const email = `smallsize-t-${String(seq++)}-${String(Date.now() % 100000)}@example.com`;
+    const reg = await send("POST", "/v1/auth/register", {}, { email, password: PASSWORD, displayName: "Small Sizes" });
+    expect(reg.statusCode, reg.body).toBe(201);
+    const login = await send("POST", "/v1/auth/login", {}, { email, password: PASSWORD });
+    expect(login.statusCode, login.body).toBe(200);
+    const cookies = Object.fromEntries(login.cookies.map((c) => [c.name, c.value]));
+    const made = await send("POST", "/v1/orgs", cookies, { ...AGREED_TERMS, trainsHere: false, name: `Small Studio ${String(seq++)}`, city: "Austin", country: "US", timezone: "America/Chicago" });
+    expect(made.statusCode, made.body).toBe(201);
+    return { userId: reg.json<{ userId: string }>().userId, cookies, gymId: made.json<{ org: { id: string } }>().org.id };
+  };
+
+  /** `n` more members on the business, each a person of their own. */
+  const addMembers = async (db: Sql | TransactionSql, gymId: string, n: number) => {
+    if (n <= 0) return;
+    await db`
+      WITH u AS (INSERT INTO users (display_name) SELECT 'smallsize-m-' || n FROM generate_series(1, ${n}) n RETURNING id)
+      INSERT INTO gym_members (gym_id, user_id) SELECT ${gymId}, id FROM u`;
+  };
+  const membersOf = async (gymId: string) =>
+    (await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM gym_members WHERE gym_id = ${gymId} AND removed_at IS NULL`)[0]?.n ?? -1;
+
+  /** Run `fn` with every dollar size given a Paddle price and the other suites' made-up sizes switched off, then undo
+   *  all of it, whatever `fn` wrote. */
+  const rolledBack = async <T,>(fn: (tx: TransactionSql) => Promise<T>): Promise<T> => {
+    const out: { value: T }[] = [];
+    try {
+      await sql.begin(async (tx) => {
+        await tx`
+          UPDATE plans SET paddle_price_id = coalesce(paddle_price_id, 'pri_' || substr(md5(code), 1, 26))
+          WHERE code IN ${tx(DOLLAR_CODES)}`;
+        await tx`UPDATE plans SET active = false WHERE audience = 'org' AND currency = 'USD' AND code NOT IN ${tx(DOLLAR_CODES)} AND active`;
+        out.push({ value: await fn(tx) });
+        throw new Rollback();
+      });
+    } catch (e) {
+      if (!(e instanceof Rollback)) throw e;
+    }
+    const first = out[0];
+    if (first === undefined) throw new Error("the rolled-back step returned nothing");
+    return first.value;
+  };
+  /** A paid plan placed on the business inside `tx`: through Paddle, on the size `code`. */
+  const placePlan = async (tx: TransactionSql, gymId: string, code: string, status: "trialing" | "active") => {
+    await tx`
+      INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider, provider_ref, current_period_end, trial_ends_at)
+      SELECT 'gym', ${gymId}, id, ${status}, 'paddle', ${"sub_" + randomBytes(13).toString("hex")}, now() + interval '27 days',
+             CASE WHEN ${status} = 'trialing' THEN now() + interval '12 days' END
+      FROM plans WHERE code = ${code}`;
+  };
+
+  // ---- the worst thing ---------------------------------------------------------------------------------------------
+
+  it(
+    "WORST THING: a business of 51 on its free trial is refused the $39 size with the reason, and may take $59; at 50 it may take $39",
+    async () => {
+      const biz = await owner();
+      await confirmOwnerOf(sql, biz.gymId);
+      const trial = await send("POST", `/v1/orgs/${biz.gymId}/trial`, biz.cookies, {});
+      expect(trial.statusCode, trial.body).toBe(200);
+      await addMembers(sql, biz.gymId, 51);
+      expect(await membersOf(biz.gymId)).toBe(51);
+
+      const subscribe = (planCode: string) =>
+        send("POST", `/v1/orgs/${biz.gymId}/billing/checkout`, biz.cookies, { planCode }, { "idempotency-key": randomBytes(8).toString("hex") });
+      const refused = await subscribe("org_s50_us_m");
+      expect(refused.statusCode, refused.body).toBe(409);
+      expect(refused.json()).toMatchObject({ error: "plan_too_small", message: "You have 51 members, more than this plan's 50. Choose a bigger plan." });
+      // Refused before anything was written or asked of Paddle.
+      expect(await sql`SELECT 1 FROM billing_checkouts WHERE gym_id = ${biz.gymId}`).toHaveLength(0);
+      expect(paddle.created).toBe(0);
+      // $59 holds them: whatever answers, it is not the size refusing.
+      expect((await subscribe("org_s100_us_m")).json<{ error?: string }>().error).not.toBe("plan_too_small");
+
+      // The owner's list says the same before anybody presses.
+      const list = (await send("GET", `/v1/orgs/${biz.gymId}/plans`, biz.cookies)).json<{ plans: { code: string; seatCap: number; priceLabel: string; fits: boolean }[] }>();
+      // Only the real sizes: the made-up ones of suites running beside this one are on the same list.
+      expect(list.plans.filter((p) => isDollarSize(p.code)).slice(0, 3).map((p) => [p.code, p.seatCap, p.priceLabel, p.fits])).toEqual([
+        ["org_s50_us_m", 50, "$39", false],
+        ["org_s100_us_m", 100, "$59", true],
+        ["org_b1_us_m", 200, "$79", true],
+      ]);
+
+      // One member leaves: 50 fit the $39 size.
+      await sql`UPDATE gym_members SET removed_at = now() WHERE id = (SELECT id FROM gym_members WHERE gym_id = ${biz.gymId} AND removed_at IS NULL LIMIT 1)`;
+      expect((await subscribe("org_s50_us_m")).json<{ error?: string }>().error).not.toBe("plan_too_small");
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "WORST THING: a business paying in its trial with 51 members is refused a change to the $39 size, with the number to remove",
+    async () => {
+      const biz = await owner();
+      await addMembers(sql, biz.gymId, 51);
+      await sql.begin((tx) => placePlan(tx, biz.gymId, "org_b5_us_m", "trialing"));
+      const preview = await send("POST", `/v1/orgs/${biz.gymId}/billing/size/preview`, biz.cookies, { planCode: "org_s50_us_m" });
+      expect(preview.statusCode, preview.body).toBe(409);
+      expect(preview.json()).toMatchObject({
+        error: "too_many_members",
+        message: "You have 51 members, and that size is for up to 50. Remove 1 first, or keep your size.",
+      });
+      const press = await send("POST", `/v1/orgs/${biz.gymId}/billing/size`, biz.cookies, { planCode: "org_s50_us_m" }, { "idempotency-key": randomBytes(8).toString("hex") });
+      expect(press.statusCode, press.body).toBe(409);
+      expect(press.json<{ error: string }>().error).toBe("too_many_members");
+      // Its plan and its limit are untouched: still 2,000.
+      const on = await sql<{ code: string; pending: string | null }[]>`
+        SELECT p.code, s.pending_plan_id AS pending FROM subscriptions s JOIN plans p ON p.id = s.plan_id
+        WHERE s.owner_type = 'gym' AND s.owner_id = ${biz.gymId}`;
+      expect(on.map((r) => ({ ...r }))).toEqual([{ code: "org_b5_us_m", pending: null }]);
+      expect(paddle.changeCalls).toEqual([]);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "WORST THING: on the $39 size, the 50th member joins and the 51st is refused; a smaller size due with 51 moves to $59, never $39",
+    async () => {
+      const biz = await owner();
+      await addMembers(sql, biz.gymId, 49);
+      const joins = await rolledBack(async (tx) => {
+        await placePlan(tx, biz.gymId, "org_s50_us_m", "active");
+        const kinds: string[] = [];
+        for (const name of ["fiftieth", "fifty-first"]) {
+          const person = (await tx<{ id: string }[]>`INSERT INTO users (display_name) VALUES (${"smallsize-m-" + name}) RETURNING id`)[0];
+          const org = await lockOrg(tx, biz.gymId);
+          if (person === undefined || org === null) throw new Error("no person or no business");
+          kinds.push((await claimSeatByInvitation(tx, { org, userId: person.id, entryId: null, at: new Date() })).kind);
+        }
+        return kinds;
+      });
+      expect(joins).toEqual(["joined", "seat_cap"]);
+
+      // Paying on $79 and $39 asked for from the next bill; by the bill, 51 people: the smallest size that holds them.
+      await addMembers(sql, biz.gymId, 2);
+      expect(await membersOf(biz.gymId)).toBe(51);
+      const fallback = await rolledBack(async (tx) => {
+        await placePlan(tx, biz.gymId, "org_b1_us_m", "active");
+        return await smallestFittingPlan(tx, { gymId: biz.gymId, members: 51 });
+      });
+      expect(fallback).toMatchObject({ code: "org_s100_us_m", seatCap: 100, priceMinor: 5900 });
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "a new business's free trial is still the biggest size, 2,000, with the two smaller sizes on the list",
+    async () => {
+      expect(await trialPlanFor(sql, "USD")).toMatchObject({ seatCap: 2000, priceMinor: 37900, trialDays: 15 });
+      const biz = await owner();
+      await confirmOwnerOf(sql, biz.gymId);
+      const trial = await send("POST", `/v1/orgs/${biz.gymId}/trial`, biz.cookies, {});
+      expect(trial.statusCode, trial.body).toBe(200);
+      const on = await sql<{ code: string; trial_seat_cap: number }[]>`
+        SELECT p.code, s.trial_seat_cap FROM subscriptions s JOIN plans p ON p.id = s.plan_id
+        WHERE s.owner_type = 'gym' AND s.owner_id = ${biz.gymId}`;
+      expect(on.map((r) => ({ ...r }))).toEqual([{ code: "org_b5_us_m", trial_seat_cap: 2000 }]);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  // ---- every edge, through every door -------------------------------------------------------------------------------
+
+  it(
+    "TABLE: at 0, 50, 51, 100, 101, 200 and 201 members, each door holds a size to its own limit",
+    async () => {
+      const biz = await owner();
+      let members = 0;
+      for (const edge of EDGES) {
+        await addMembers(sql, biz.gymId, edge - members);
+        members = edge;
+        expect(await membersOf(biz.gymId), `${String(edge)} members`).toBe(edge);
+
+        // The list: which sizes hold them.
+        const list = (await send("GET", `/v1/orgs/${biz.gymId}/plans`, biz.cookies)).json<{ plans: { code: string; fits: boolean }[] }>();
+        expect(list.plans.filter((p) => isDollarSize(p.code)).map((p) => [p.code, p.fits]), `list at ${String(edge)}`).toEqual(DOLLAR_SIZES.map((s) => [s.code, edge <= s.seatCap]));
+
+        for (const size of EDGE_SIZES) {
+          const at = `${size.code} at ${String(edge)} members`;
+          const fits = edge <= size.seatCap;
+
+          // Subscribe, with no plan yet.
+          const begun = await beginCheckout(sql, {
+            gymId: biz.gymId,
+            userId: biz.userId,
+            planCode: size.code,
+            idempotencyKey: randomBytes(8).toString("hex"),
+            currency: "USD",
+            provider: "paddle",
+            now: new Date(),
+            followLeadMs: 0,
+          });
+          if (fits) expect(["created", "not_set_up"], at).toContain(begun.kind);
+          else expect(begun, at).toEqual({ kind: "plan_too_small", seatCap: size.seatCap, seatsUsed: edge });
+
+          // A smaller size in a paid trial, from the biggest: made at once, so the members must fit now.
+          const inTrial = await rolledBack(async (tx) => {
+            await placePlan(tx, biz.gymId, "org_b5_us_m", "trialing");
+            return await sizeTarget(tx, { gymId: biz.gymId, planCode: size.code, now: new Date() });
+          });
+          if (fits) expect(inTrial, at).toMatchObject({ kind: "ok", target: { direction: "smaller", planCode: size.code, seatCap: size.seatCap } });
+          else expect(inTrial, at).toEqual({ kind: "too_many_members", seatsUsed: edge, seatCap: size.seatCap });
+
+          // On a paying plan the smaller size waits for the bill and is never refused at the press.
+          const paying = await rolledBack(async (tx) => {
+            await placePlan(tx, biz.gymId, "org_b5_us_m", "active");
+            return await sizeTarget(tx, { gymId: biz.gymId, planCode: size.code, now: new Date() });
+          });
+          expect(paying, at).toMatchObject({ kind: "ok", target: { direction: "smaller", planCode: size.code } });
+
+          // A bigger size from the smallest is never refused for the members.
+          if (size.code !== "org_s50_us_m") {
+            const bigger = await rolledBack(async (tx) => {
+              await placePlan(tx, biz.gymId, "org_s50_us_m", "active");
+              return await sizeTarget(tx, { gymId: biz.gymId, planCode: size.code, now: new Date() });
+            });
+            expect(bigger, at).toMatchObject({ kind: "ok", target: { direction: "bigger", planCode: size.code } });
+          }
+
+          // Joining at this size: the next person gets in only while there is room.
+          const join = await rolledBack(async (tx) => {
+            await placePlan(tx, biz.gymId, size.code, "active");
+            const person = (await tx<{ id: string }[]>`INSERT INTO users (display_name) VALUES ('smallsize-m-joiner') RETURNING id`)[0];
+            const org = await lockOrg(tx, biz.gymId);
+            if (person === undefined || org === null) throw new Error("no person or no business");
+            return (await claimSeatByInvitation(tx, { org, userId: person.id, entryId: null, at: new Date() })).kind;
+          });
+          expect(join, at).toBe(edge < size.seatCap ? "joined" : "seat_cap");
+        }
+
+        // When a smaller size falls due, the smallest size that holds everybody, from the biggest.
+        const fallback = await rolledBack(async (tx) => {
+          await placePlan(tx, biz.gymId, "org_b5_us_m", "active");
+          return await smallestFittingPlan(tx, { gymId: biz.gymId, members: edge });
+        });
+        expect(fallback?.code ?? null, `smallest that fits ${String(edge)}`).toBe(smallestHolding(edge));
+      }
+      // Nothing above was left behind: no plan, and no made-up Paddle price on a real row.
+      expect(await sql`SELECT 1 FROM subscriptions WHERE owner_type = 'gym' AND owner_id = ${biz.gymId}`).toHaveLength(0);
+      const priced = await sql<{ code: string }[]>`SELECT code FROM plans WHERE paddle_price_id LIKE 'pri_' || substr(md5(code), 1, 26)`;
+      expect(priced).toEqual([]);
+    },
+    TEST_TIMEOUT_MS,
+  );
+});

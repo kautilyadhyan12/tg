@@ -119,7 +119,10 @@ const consumerRows: PlanSeed[] = [
 ];
 
 /** THE GYM PRICE LIST (Kd, RULINGS 2026-09-22 for the dollars and the
- *  limits, 2026-09-23 for the rupees).
+ *  limits, 2026-09-23 for the rupees; 2026-12-09 for the two smaller dollar sizes,
+ *  `SMALL_USD_SIZES` below). Every size must still leave money if every member uses
+ *  every scan every day (`priceList.unit.test.ts`): a lower price or a higher limit
+ *  meets that test first.
  *
  *  `seatCap` IS the band's member limit (:17902 §4): `seatCapFor` in
  *  `modules/orgs/repo.ts` reads it through the gym's live subscription to decide
@@ -144,13 +147,35 @@ const GYM_BANDS: { band: number; seatCap: number; usd: number; inr: number }[] =
   { band: 5, seatCap: 2000, usd: 37900, inr: 3650000 }, // up to 2,000 $379 / ₹36,500
 ];
 
+/** Two smaller sizes, in dollars only (Kd, 2026-12-09, `rulings/2026-12-09-business-prices-plan.md`; ROADMAP Stage 3
+ *  4a-ii). New codes beside the five bands, never a band renumbered: Paddle's prices and every subscription hang off
+ *  `org_b1` to `org_b5`. India's own list (4b) brings rows of its own. */
+const SMALL_USD_SIZES: { code: string; seatCap: number; usd: number }[] = [
+  { code: "org_s50_us_m", seatCap: 50, usd: 3900 }, //   up to 50   $39
+  { code: "org_s100_us_m", seatCap: 100, usd: 5900 }, // up to 100  $59
+];
+
 /** entitlements = the console's own features: Part 4 §3.3 leaves that shape
  *  unspecified, so `{}` stands (every reader takes defaults).
  *  memberEntitlements = what each member gets, per v1 §9.2.
  *  `orgTypes: null` = every org type, matching the spec's "all" column. Five kinds
  *  can be created today (ROADMAP 5f; clinics and lone trainers are closed at the
  *  door), so naming types here would add a second place to keep in step. */
-const orgRows: PlanSeed[] = GYM_BANDS.flatMap(({ band, seatCap, usd, inr }) => [
+const smallOrgRows: PlanSeed[] = SMALL_USD_SIZES.map(({ code, seatCap, usd }) => ({
+  code,
+  audience: "org",
+  nameKey: `plan.${code}`,
+  priceMinor: usd,
+  currency: "USD",
+  interval: "month",
+  seatCap,
+  trialDays: GYM_TRIAL_DAYS,
+  rank: 10,
+  entitlements: {},
+  memberEntitlements: gymMemberEntitlements,
+}));
+
+const bandOrgRows: PlanSeed[] = GYM_BANDS.flatMap(({ band, seatCap, usd, inr }) => [
   {
     code: `org_b${String(band)}_us_m`,
     audience: "org",
@@ -178,6 +203,9 @@ const orgRows: PlanSeed[] = GYM_BANDS.flatMap(({ band, seatCap, usd, inr }) => [
     memberEntitlements: gymMemberEntitlements,
   },
 ]);
+
+/** Every business size the seed sells, for the guard that each still leaves money (`priceList.unit.test.ts`). */
+export const orgRows: readonly PlanSeed[] = [...smallOrgRows, ...bandOrgRows];
 
 const planRows: PlanSeed[] = [...consumerRows, ...orgRows];
 

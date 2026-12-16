@@ -34,6 +34,14 @@ gives each member 5 photo scans for the whole trial, not a day; the plan's own n
 day starts with the plan (paying during the trial starts it at once). A business bigger
 than the biggest size writes to us. A trial already running keeps what it began with.
 
+**AMENDED 2026-12-16 (Kd, `rulings/2026-12-09-business-prices-plan.md`; ROADMAP Stage 3
+4a-ii).** Two smaller sizes on the dollar list, under 200 members: up to 50 members $39 and
+up to 100 $59 a month (`org_s50_us_m`, `org_s100_us_m`; the five bands keep their codes).
+No size at 150. India's own list is 4b's. Every size must still leave money if every member
+uses every scan every day of a 30-day month at four times the measured scan price, after the
+payment company's fee and a twentieth of the app's fixed bills
+(`apps/api/test/priceList.unit.test.ts`).
+
 ## 0. Doctrine & schema addenda
 
 **The one rule everything obeys (v1 §10, made operational):** a webhook is
