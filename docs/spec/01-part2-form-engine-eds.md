@@ -4334,6 +4334,10 @@ took 280, the three replay machines 17, and the whole run 18 minutes from its fi
 
 ### 12.6 The coach's voice (added to §11.8)
 
+**Amended 2026-12-16 (Kd, `rulings/2026-12-16-53j-plan.md`; ROADMAP 53j, not built yet):** encouragement and an exercise's
+how-to may be said by the clock in a rest, and an encouraging line may fill a long silence during reps. Every line that says
+what the member did (a correction, "Good form") stays only for what the camera has just seen, as below.
+
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say
   this line after this line … it should be relevent to the scene"*). A line belongs to one
   thing the engine detects and plays only when that has just happened; nothing plays on a
