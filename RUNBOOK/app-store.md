@@ -117,4 +117,5 @@ iPhone's list ("a test purchase and Restore", `handoff/2026-12-05-iphone-plan.md
   on KWAZO's website, and that anybody may buy KWAZO Pro in the app through Apple.
 - Online classes (41l's round one, H1): a business's live online class is joined from the app with a pack or membership
   the member buys in the app through Square; Apple, 3.1.3(d): *"One-to-few and one-to-many real-time services must use
-  in-app purchase."* Kd's decision (`rulings/2026-12-16-41l.md`) is settled before anything is sent to Apple.
+  in-app purchase."* Kd's option 1 (`rulings/2026-12-16-41l.md`), built by 41l-ii before anything is sent to Apple: on an
+  iPhone, at a business outside the US with an online class on its timetable, Buy and Pay say "Not sold in the app."

@@ -418,7 +418,8 @@ in the app is paid through Square: for what is used at the business, Apple's 3.1
 purchase physical goods or services that will be consumed outside of the app, you must use purchase methods other than
 in-app purchase to collect those payments, such as Apple Pay or traditional credit card entry."* A live online class (17g),
 joined from the app with a pack or membership bought there, is not that: 3.1.3(d), *"One-to-few and one-to-many real-time
-services must use in-app purchase."* Open, Kd's to decide before 41m sends the app to Apple (`rulings/2026-12-16-41l.md`).
+services must use in-app purchase."* Kd's option 1 (`rulings/2026-12-16-41l.md`), built by 41l-ii: on an iPhone, at a
+business outside the US with an online class on its timetable, Buy and Pay say "Not sold in the app."
 A member's KWAZO Pro is bought by the business, not by the member; 41m's review notes say so, and that anybody may buy
 KWAZO Pro in the app through Apple. Read 2026-12-16 at developer.apple.com/app-store/review/guidelines.
 
