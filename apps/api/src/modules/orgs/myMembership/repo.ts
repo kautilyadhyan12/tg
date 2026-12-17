@@ -5,6 +5,8 @@ import type { Sql, TransactionSql } from "postgres";
 export interface Reader {
   gymName: string;
   timezone: string;
+  /** The business's country; null where it has none. */
+  country: string | null;
   /** The record the reader's live account is linked to; null for none. */
   entryId: string | null;
   /** The live app accounts of active people holding that record, the reader's among them. */
@@ -13,15 +15,15 @@ export interface Reader {
 
 /** The reader as a live app member of an active gym, or null for anybody else. */
 export async function readerOf(sql: Sql | TransactionSql, gymId: string, userId: string): Promise<Reader | null> {
-  const [row] = await sql<{ name: string; timezone: string; entry_id: string | null; holders: number }[]>`
-    SELECT g.name, g.timezone, m.entry_id,
+  const [row] = await sql<{ name: string; timezone: string; country: string | null; entry_id: string | null; holders: number }[]>`
+    SELECT g.name, g.timezone, g.country, m.entry_id,
            (SELECT count(*) FROM gym_members o JOIN users u ON u.id = o.user_id AND u.status = 'active'
             WHERE o.gym_id = g.id AND o.entry_id = m.entry_id AND o.removed_at IS NULL)::int AS holders
     FROM gyms g
     JOIN gym_members m ON m.gym_id = g.id AND m.user_id = ${userId} AND m.removed_at IS NULL
     JOIN users r ON r.id = m.user_id AND r.status = 'active'
     WHERE g.id = ${gymId} AND g.status = 'active'`;
-  return row === undefined ? null : { gymName: row.name, timezone: row.timezone, entryId: row.entry_id, holders: row.holders };
+  return row === undefined ? null : { gymName: row.name, timezone: row.timezone, country: row.country, entryId: row.entry_id, holders: row.holders };
 }
 
 /** The record a receipt of the gym is for, and whether it is a desk sale's (a sale or its

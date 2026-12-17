@@ -17,6 +17,9 @@
 // dates, within its uses, once per member where the gym asks; then each line is worked out with it where it fits, in place
 // of the friend's gift. Codes that take nothing off are counted (`CodeTries`), so nobody tries a gym's codes one by one; once
 // too many were tried, a code is not looked at, and the list says so in words (round one, L2).
+//
+// An iPhone asks with `iphone` (41l-ii): at a business outside the United States, a line that can book an online class on
+// the timetable says Apple's rule keeps it out of the app (`notOnIphone`, `iphoneSales.ts`). It is listed all the same.
 import {
   PROMO_CODE_WORDS,
   cardExpired,
@@ -24,6 +27,7 @@ import {
   discountFits,
   forSaleResponseSchema,
   forSaleWorked,
+  iphoneKeepsOnlineOut,
   promoCodeFrom,
   promoFits,
   promoRefusalWords,
@@ -49,10 +53,11 @@ import { waitingGiftFor } from "../referrals/memberGiftRepo.js";
 import { taxIncludedOf } from "../register/taxRepo.js";
 import { signsUnder18 } from "../../users/repo.js";
 import { readyForApp } from "./appPayments.js";
-import { formOf, orgNotFound } from "./cards.js";
+import { cardKeptOffIphone, formOf, orgNotFound } from "./cards.js";
 import * as cards from "./cardsRepo.js";
 import { ownCardIn } from "./appCardPurchasesRepo.js";
 import { soldInApp } from "./forSaleRepo.js";
+import { typesBookingOnline } from "../classes/onlineSalesRepo.js";
 import * as repo from "./repo.js";
 import type { PaymentsDeps } from "./service.js";
 
@@ -108,6 +113,7 @@ export async function readForSale(
   limit: Limit,
   repeating = false,
   typed: { text: string; tries: CodeTries } | null = null,
+  iphone = false,
 ): Promise<ForSaleResponse | null> {
   const reader = await readerOf(deps.sql, gymId, userId);
   if (reader === null) throw orgNotFound();
@@ -195,10 +201,23 @@ export async function readForSale(
   // Where the code takes something off one line, each line it does not says so; where it fits none, the list says it once.
   const applied = items.some((i) => i.firstPayment.promo !== null);
   if (typed !== null && applied) await typed.tries.giveBack();
-  const shown = usable !== null && applied ? items.map((i) => (i.firstPayment.promo === null ? { ...i, promoWords: PROMO_CODE_WORDS.not_for(i.name) } : i)) : items;
+  const worded = usable !== null && applied ? items.map((i) => (i.firstPayment.promo === null ? { ...i, promoWords: PROMO_CODE_WORDS.not_for(i.name) } : i)) : items;
+  // Apple's rule on an iPhone (41l-ii): asked only by an iPhone, and only outside the United States.
+  const keptOut = iphone && iphoneKeepsOnlineOut(gym.country) ? await typesBookingOnline(deps.sql, gymId, worded.map((i) => i.typeId), deps.now(), today) : new Set<string>();
+  const shown = worded.map((i): ForSaleLine => (keptOut.has(i.typeId) ? { ...i, notOnIphone: true } : i));
+  // And a card saved now on their own record would pay for what books an online class: Buy offers no Add or Update card.
+  const cardKeptOff =
+    iphone && record === "own" && reader.entryId !== null && shown.some((i) => i.repeats) && (await cardKeptOffIphone(deps.sql, gymId, reader.entryId, gym.country, deps.now(), today));
   const promo =
     typed === null
       ? null
       : { code: code ?? (typed.text.trim().toUpperCase().slice(0, 40) || "?"), applied, words: applied ? null : (promoWords ?? PROMO_CODE_WORDS.fits_nothing) };
-  return forSaleResponseSchema.parse({ ...empty, signer: minor === true ? "guardian" : minor === false ? "person" : "either", items: shown, card: repeating ? card : null, promo });
+  return forSaleResponseSchema.parse({
+    ...empty,
+    signer: minor === true ? "guardian" : minor === false ? "person" : "either",
+    items: shown,
+    card: repeating ? card : null,
+    promo,
+    ...(cardKeptOff ? { cardNotOnIphone: true } : {}),
+  });
 }

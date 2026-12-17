@@ -104,6 +104,7 @@ import {
   appPaymentRequestSchema,
   appPurchaseRequestSchema,
   forSaleQuerySchema,
+  iphoneQuerySchema,
   terminalPaymentRequestSchema,
   terminalSaleRequestSchema,
   terminalSaveRequestSchema,
@@ -643,7 +644,9 @@ export function registerPaymentRoutes(app: FastifyInstance, deps: Omit<service.P
   app.get("/v1/orgs/:gymId/my-card", { preHandler: app.authenticate }, async (req, reply) => {
     const params = parseOr400(orgParamsSchema, req.params, req, reply);
     if (params === null) return;
-    const mine = await cards.readMyCard(paymentsDeps, callerId(req), params.gymId, gate(myCardReadLimit, req, reply));
+    const query = parseOr400(iphoneQuerySchema, req.query, req, reply);
+    if (query === null) return;
+    const mine = await cards.readMyCard(paymentsDeps, callerId(req), params.gymId, gate(myCardReadLimit, req, reply), query.iphone === "true");
     if (mine === null) return;
     return reply.status(200).header("cache-control", "no-store").send(mine);
   });
@@ -663,7 +666,9 @@ export function registerPaymentRoutes(app: FastifyInstance, deps: Omit<service.P
     if (params === null) return;
     const body = parseOr400(removeMyCardRequestSchema, req.body, req, reply);
     if (body === null) return;
-    const mine = await cards.removeMyCard(paymentsDeps, callerId(req), params.gymId, body, gate(myCardWriteLimit, req, reply));
+    const query = parseOr400(iphoneQuerySchema, req.query, req, reply);
+    if (query === null) return;
+    const mine = await cards.removeMyCard(paymentsDeps, callerId(req), params.gymId, body, gate(myCardWriteLimit, req, reply), query.iphone === "true");
     if (mine === null) return;
     return reply.status(200).send(mine);
   });
@@ -721,8 +726,10 @@ export function registerPaymentRoutes(app: FastifyInstance, deps: Omit<service.P
     if (params === null) return;
     const body = parseOr400(appPurchaseRequestSchema, req.body, req, reply);
     if (body === null) return;
+    const query = parseOr400(iphoneQuerySchema, req.query, req, reply);
+    if (query === null) return;
     // A code sent with Buy that takes nothing off is a try too (18k-v): Buy says why a code cannot be used.
-    const done = await appPurchases.startPurchase(paymentsDeps, callerId(req), params.gymId, body, gate(appPayLimit, req, reply), codeTries(req));
+    const done = await appPurchases.startPurchase(paymentsDeps, callerId(req), params.gymId, body, gate(appPayLimit, req, reply), codeTries(req), query.iphone === "true");
     if (done === null) return;
     told(params.gymId, done.tell);
     return reply.status(200).header("cache-control", "no-store").send(done.answer);
@@ -752,7 +759,7 @@ export function registerPaymentRoutes(app: FastifyInstance, deps: Omit<service.P
     const query = parseOr400(forSaleQuerySchema, req.query, req, reply);
     if (query === null) return;
     const typed = query.code === undefined ? null : { text: query.code, tries: codeTries(req) };
-    const list = await readForSale(paymentsDeps, callerId(req), params.gymId, gate(forSaleLimit, req, reply), query.repeating === "true", typed);
+    const list = await readForSale(paymentsDeps, callerId(req), params.gymId, gate(forSaleLimit, req, reply), query.repeating === "true", typed, query.iphone === "true");
     if (list === null) return;
     return reply.status(200).header("cache-control", "no-store").send(list);
   });

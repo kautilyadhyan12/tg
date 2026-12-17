@@ -5,10 +5,12 @@ import { describe, expect, it } from 'vitest';
 import { removeAsk } from './classBookingsListView';
 import { repeatDraft, repeatProblem, repeatRequest } from './classesView';
 import {
+  ONLINE_IPHONE,
   onlineAffectedLine,
   onlineButton,
   onlineChanged,
   onlineDraft,
+  onlineIphoneNote,
   onlineLine,
   onlineNeedsLink,
   onlineProblem,
@@ -17,6 +19,17 @@ import {
 } from './classOnlineView';
 
 const LINK = 'https://us02web.zoom.us/j/81234567890?pwd=abc';
+
+describe('the line about the iPhone app under the tick (41l-ii)', () => {
+  it('is said where the business sells in the app outside the United States, and nowhere else', () => {
+    expect(ONLINE_IPHONE).toBe(
+      "While this class is online, Apple's App Store rules stop members using an iPhone from buying or paying in the app for a membership or pack that includes it. Sell those at your front desk.",
+    );
+    for (const country of ['GB', 'CA', 'IE', 'FR', 'ES', 'AU', 'JP']) expect(onlineIphoneNote(country), country).toBe(ONLINE_IPHONE);
+    // The United States: Apple lets the app sell it. India: nothing is sold in the app until Razorpay. No country: unknown.
+    for (const country of ['US', 'IN', null, undefined, '']) expect(onlineIphoneNote(country), String(country)).toBe('');
+  });
+});
 
 describe('the Online class tick and its link', () => {
   it('a time slot or class at the gym says nothing; an online one says whether its link is there', () => {

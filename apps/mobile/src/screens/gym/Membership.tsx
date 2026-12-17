@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
+import { AppState, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
 import { Modal } from "../../look/Modal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { formatMinor, myCardResponseSchema, myMembershipResponseSchema, receiptSchema, type MyCardView, type MyMembership, type MyMembershipAgreement, type MyMembershipResponse, type Receipt } from "@app/shared";
@@ -17,10 +17,10 @@ import { AgreementPage, type AgreementPlace } from "./Agreement";
 import { membershipAgreementRow } from "./agreementView";
 import { CancelBox, KeepBox, type BoxFor } from "./CancelBox";
 import { CardNotHere, CardOnFile } from "./CardOnFile";
-import { CARD_NOT_READ, askedCardStep, cardBox, cardRemovedLine, cardSavedLine, cardsNotSavedLine, myCardPath, myCardRemovePath, removeRefusalLine } from "./cardView";
+import { CARD_NOT_IN_APP, CARD_NOT_READ, askedCardStep, cardBox, cardRemovedLine, cardSavedLine, cardsNotSavedLine, myCardReadPath, myCardRemovePath, removeRefusalLine } from "./cardView";
 import { RemoveCardAsk, type RemoveAsk } from "./RemoveCardAsk";
 import { BUY_A_MEMBERSHIP } from "./buyView";
-import { PayButton, PayLines } from "./PayPart";
+import { NotPaidInApp, PayButton, PayLines } from "./PayPart";
 import { billKeyStart, billTarget, feeKey, feeTarget } from "./payView";
 import { usePayInApp, type PayInApp } from "./usePayInApp";
 import {
@@ -33,7 +33,7 @@ import {
   datesText,
   feeText,
   feesOf,
-  myMembershipPath,
+  myMembershipReadPath,
   myReceiptPath,
   noMembershipText,
   noRecordText,
@@ -150,7 +150,7 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
     async (quiet: boolean) => {
       started.current += 1;
       const number = started.current;
-      const answer = await session.signedIn({ method: "GET", path: myMembershipPath(place.id) }, myMembershipResponseSchema);
+      const answer = await session.signedIn({ method: "GET", path: myMembershipReadPath(place.id, Platform.OS === "ios") }, myMembershipResponseSchema);
       if (!live.current || number !== started.current) return;
       if (answer.kind === "ok") setHeld({ kind: "ok", view: answer.data });
       // A read made by itself never takes the page away over a lost connection; a place that no longer shows it does.
@@ -167,7 +167,7 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
   const loadCard = useCallback(async () => {
     cardStarted.current += 1;
     const number = cardStarted.current;
-    const answer = await session.signedIn({ method: "GET", path: myCardPath(place.id) }, myCardResponseSchema);
+    const answer = await session.signedIn({ method: "GET", path: myCardReadPath(place.id, Platform.OS === "ios") }, myCardResponseSchema);
     if (!live.current || number !== cardStarted.current) return;
     if (answer.kind !== "ok") {
       if (cardAsked.current) setCardFailed(true);
@@ -217,7 +217,7 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
     if (shown === null || removing === null || removing.busy) return;
     setRemoving({ ...removing, busy: true, problem: null });
     cardStarted.current += 1;
-    const answer = await session.signedIn({ method: "POST", path: myCardRemovePath(place.id), body: { last4: shown.last4, savedAt: shown.savedAt } }, myCardResponseSchema);
+    const answer = await session.signedIn({ method: "POST", path: myCardRemovePath(place.id, Platform.OS === "ios"), body: { last4: shown.last4, savedAt: shown.savedAt } }, myCardResponseSchema);
     if (!live.current) return;
     const done = (now: MyCardView) => {
       setCard(now);
@@ -237,7 +237,7 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
     }
     if (answer.kind === "no_answer") {
       // The press may have gone through before the answer was lost: read the card again.
-      const now = await session.signedIn({ method: "GET", path: myCardPath(place.id) }, myCardResponseSchema);
+      const now = await session.signedIn({ method: "GET", path: myCardReadPath(place.id, Platform.OS === "ios") }, myCardResponseSchema);
       // The page may have closed while it read: a ref read again after an await.
       if (closed()) return;
       if (now.kind === "ok" && gone(now.data.myCard)) done(now.data.myCard);
@@ -318,7 +318,7 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
                   />
                 ) : null
               ) : place.addCard === true && cardBox(card, cardSaid !== null) === null && askedCardStep(card) === "off" ? (
-                <CardNotHere onLayout={cardDrawn} line={cardsNotSavedLine(card.gymName)} onAgain={null} />
+                <CardNotHere onLayout={cardDrawn} line={card.notOnIphone === true ? CARD_NOT_IN_APP : cardsNotSavedLine(card.gymName)} onAgain={null} />
               ) : (
                 <CardOnFile
                   onLayout={cardDrawn}
@@ -613,9 +613,10 @@ function MembershipCard({
           <Txt colour={TEXT_TONES[owed.tone]} style={styles.grow}>
             {owed.text}
           </Txt>
-          <PayButton target={billTarget(m, today)} pay={pay} />
+          <PayButton target={billTarget(m, today)} pay={pay} keptOut={m.notOnIphone === true} />
         </View>
       )}
+      {owed === null ? null : <NotPaidInApp testID={`not-paid-${m.id}`} target={billTarget(m, today)} pay={pay} keptOut={m.notOnIphone === true} />}
       {/* What Pay did stays under the membership once the bill it paid is gone from it. */}
       <PayLines testID={`pay-${m.id}`} mine={(key) => key.startsWith(billKeyStart(m.id))} check={m.owed?.check === true} pay={pay} />
       {m.payments.map((p) => {

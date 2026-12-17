@@ -418,8 +418,18 @@ in the app is paid through Square: for what is used at the business, Apple's 3.1
 purchase physical goods or services that will be consumed outside of the app, you must use purchase methods other than
 in-app purchase to collect those payments, such as Apple Pay or traditional credit card entry."* A live online class (17g),
 joined from the app with a pack or membership bought there, is not that: 3.1.3(d), *"One-to-few and one-to-many real-time
-services must use in-app purchase."* Kd's option 1 (`rulings/2026-12-16-41l.md`), built by 41l-ii: on an iPhone, at a
-business outside the US with an online class on its timetable, Buy and Pay say "Not sold in the app."
+services must use in-app purchase."* Kd's option 1 (`rulings/2026-12-16-41l.md`), narrowed by him the same evening
+(`rulings/2026-12-16-41l-ii.md`). **As built (41l-ii):** on an iPhone, at a business outside the US, a membership or pack
+that can book an online class on the timetable (a class not ended, or a time slot still running, of a class type it
+includes; a gym-floor membership books the open-gym ones) reads, and where Buy was it says "Not available for purchase in
+the app."; its bills say "Payment is not available in the app." where Pay now was; its cancel box says what is still owed
+without where to pay it. Where a card saved now would pay for it (the member's or a member's they pay for; it renews on
+the card, or has a bill still open, whatever became of the membership), no card is added or updated in the app ("Cards cannot be added in the app."; Buy's card step says "Payment is not available in the
+app."); Buy's "you owe" says "It must be paid before you buy this."; and an online class's refusal names no front desk.
+Nothing more is said. The business's website tells such a member to buy it in the app on Android, or at the front desk. Fees, which buy nothing, are paid as before; so is everything else, at a US
+business, and on Android. The iPhone asks with `iphone=true` and the server marks what is kept out (`notOnIphone`,
+`packages/shared/src/iphoneSales.ts`), so a phone built before reads as it did. The console says it under Online class at a
+business in a Square country outside the US.
 A member's KWAZO Pro is bought by the business, not by the member; 41m's review notes say so, and that anybody may buy
 KWAZO Pro in the app through Apple. Read 2026-12-16 at developer.apple.com/app-store/review/guidelines.
 

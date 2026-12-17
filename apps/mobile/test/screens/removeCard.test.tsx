@@ -71,7 +71,7 @@ async function openMembership(ask: Ask, place: Place) {
   await fireEvent.press(await screen.findByLabelText(`My membership at ${place.name}`));
 }
 const page = () => within(screen.getByTestId("membership-page"));
-const removePosts = (asked: { method: string; path: string; body: unknown }[]) => asked.filter((a) => a.method === "POST" && a.path.endsWith("/my-card/remove"));
+const removePosts = (asked: { method: string; path: string; search?: string; body: unknown }[]) => asked.filter((a) => a.method === "POST" && a.path.endsWith("/my-card/remove"));
 /** The box from the bottom's own Remove card: the last one on the screen. */
 const confirmRemove = async () => {
   const buttons = await screen.findAllByText("Remove card");
@@ -111,6 +111,8 @@ describe("the worst thing: a card removed at one gym is that gym's card alone", 
     const posts = removePosts(server.asked);
     expect(posts).toHaveLength(1);
     expect(posts[0]?.path).toBe(removePath(LOTUS));
+    // Sent as an iPhone, as this phone is here, so the answer says whether a card can be added again (41l-ii, L4).
+    expect(posts[0]?.search).toBe("?iphone=true");
     expect(posts[0]?.body).toEqual({ last4: "1111", savedAt: "2026-11-10T10:00:00.000Z" });
     expect(server.asked.some((a) => a.path.startsWith(`/v1/orgs/${IRON.id}/my-card`))).toBe(false);
   });

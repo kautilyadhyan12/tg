@@ -126,7 +126,7 @@ describe("the worst thing: what Pay charges is what the screen showed, with the 
     // The code is sent as the gym writes it, whatever the case or spaces it was typed with.
     await applyCode(" spring20 ");
     expect(await screen.findByText("SPRING20 applied")).toBeTruthy();
-    expect(lists(server.asked).at(-1)?.search).toBe("?repeating=true&code=SPRING20");
+    expect(lists(server.asked).at(-1)?.search).toBe("?repeating=true&iphone=true&code=SPRING20");
     expect(within(screen.getByTestId("buy-today")).getByText("$72.00")).toBeTruthy();
     expect(within(screen.getByTestId("buy-today")).getByText("SPRING20 · Spring offer: −\u2060$18.00")).toBeTruthy();
     await fireEvent.press(screen.getByLabelText("Pay $72.00 for 10-class pack"));
@@ -145,7 +145,7 @@ describe("the worst thing: what Pay charges is what the screen showed, with the 
     // Removed: the list is read without it, and nothing Pay sends names it.
     await fireEvent.press(screen.getByLabelText("Remove the code SPRING20"));
     expect(await screen.findByLabelText("Pay $90.00 for 10-class pack")).toBeTruthy();
-    expect(lists(server.asked).at(-1)?.search).toBe("?repeating=true");
+    expect(lists(server.asked).at(-1)?.search).toBe("?repeating=true&iphone=true");
     await fireEvent.press(screen.getByLabelText("Pay $90.00 for 10-class pack"));
     await waitFor(() => {
       expect(presses(server.asked)).toHaveLength(2);
@@ -237,7 +237,7 @@ describe("the worst thing: what Pay charges is what the screen showed, with the 
     await screen.findByTestId("buy-paid");
     expect(presses(server.asked)[0]).toMatchObject({ amountMinor: 3999, code: "SPRING20", charge: { words: gold.charge, verificationToken: PASS } });
     await waitFor(() => {
-      expect(lists(server.asked).at(-1)?.search).toBe("?repeating=true");
+      expect(lists(server.asked).at(-1)?.search).toBe("?repeating=true&iphone=true");
     });
   });
 
@@ -254,7 +254,7 @@ describe("the worst thing: what Pay charges is what the screen showed, with the 
     await screen.findByText("SPRING20 applied");
     await closeLine();
     await waitFor(() => {
-      expect(lists(server.asked).at(-1)?.search).toBe("?repeating=true");
+      expect(lists(server.asked).at(-1)?.search).toBe("?repeating=true&iphone=true");
     });
     expect(await onBuy().findByLabelText("Buy 10-class pack, $90.00")).toBeTruthy();
     expect(onBuy().queryByText("$72.00 today, with the code SPRING20")).toBeNull();
@@ -291,13 +291,13 @@ describe("a code that takes nothing off says why, in the server's words, and is 
     await openPack();
     await applyCode("summer-20");
     expect(await screen.findByText(words)).toBeTruthy();
-    expect(lists(server.asked).at(-1)?.search).toBe("?repeating=true&code=SUMMER-20");
+    expect(lists(server.asked).at(-1)?.search).toBe("?repeating=true&iphone=true&code=SUMMER-20");
     expect(screen.queryByText("SUMMER-20 applied")).toBeNull();
     expect(screen.getByLabelText("Promo code").props).toMatchObject({ value: "SUMMER-20" });
     // Back in the app later, the list is read without it: a refused code is not tried again by itself.
     await appIs("active");
     await waitFor(() => {
-      expect(lists(server.asked).at(-1)?.search).toBe("?repeating=true");
+      expect(lists(server.asked).at(-1)?.search).toBe("?repeating=true&iphone=true");
     });
     // The refusal is on screen, so Pay is not held back: it charges the full price, with no code.
     await fireEvent.press(screen.getByLabelText("Pay $90.00 for 10-class pack"));
@@ -395,7 +395,7 @@ describe("a code that takes nothing off says why, in the server's words, and is 
     // Back in the app, the list is asked for without the code dropped.
     await appIs("active");
     await waitFor(() => {
-      expect(lists(server.asked).at(-1)?.search).toBe("?repeating=true");
+      expect(lists(server.asked).at(-1)?.search).toBe("?repeating=true&iphone=true");
     });
     expect(lists(server.asked).filter((a) => a.search?.includes("code=")).length).toBe(1);
   });
@@ -424,7 +424,7 @@ describe("a code that takes nothing off says why, in the server's words, and is 
     expect(await onBuy().findByText("Try again")).toBeTruthy();
     expect(onBuy().queryByText("$72.00 today, with the code SPRING20")).toBeNull();
     await fireEvent.press(onBuy().getByText("Try again"));
-    expect(lists(server.asked).at(-1)?.search).toBe("?repeating=true");
+    expect(lists(server.asked).at(-1)?.search).toBe("?repeating=true&iphone=true");
     await openPack();
     expect(await screen.findByLabelText("Promo code")).toBeTruthy();
     expect(screen.queryByText("SPRING20 applied")).toBeNull();

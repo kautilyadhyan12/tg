@@ -274,9 +274,11 @@ export function myCancelLines(f: MyCancelFacts): string[] {
   return lines;
 }
 
-/** Under the choices: money owed before the cancel stays owed, and who can charge it. */
-export function myCancelOwedNote(owedMinor: number, currency: string, gymName: string, savedCard: { brand: string; last4: string } | null): string {
-  const pay = `You still owe ${formatMinor(owedMinor, currency)}. Pay it in the app or at the front desk.`;
+/** Under the choices: money owed before the cancel stays owed, and who can charge it. `inApp` false: on an iPhone where
+ *  Apple's rule keeps the membership's bills out of the app (41l-ii, `iphoneSales.ts`), where to pay is not said. */
+export function myCancelOwedNote(owedMinor: number, currency: string, gymName: string, savedCard: { brand: string; last4: string } | null, inApp = true): string {
+  const owed = `You still owe ${formatMinor(owedMinor, currency)}.`;
+  const pay = inApp ? `${owed} Pay it in the app or at the front desk.` : owed;
   return savedCard === null ? pay : `${pay} ${gymName} can charge your saved card, ${cardName(savedCard)}, for it.`;
 }
 

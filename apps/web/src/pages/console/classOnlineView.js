@@ -1,4 +1,4 @@
-import { CLASS_ONLINE_LINK_BEFORE_MINUTES, classOnlineLinkSchema } from '@app/shared';
+import { CLASS_ONLINE_LINK_BEFORE_MINUTES, classOnlineLinkSchema, gymPaymentsAvailability, iphoneKeepsOnlineOut } from '@app/shared';
 
 // ONLINE CLASSES ON THE CONSOLE (spec Part 3 §13.3; ROADMAP 17g): the words and the form
 // of a time slot's, and one class's, "Online class" tick and its video link. The gym
@@ -6,6 +6,17 @@ import { CLASS_ONLINE_LINK_BEFORE_MINUTES, classOnlineLinkSchema } from '@app/sh
 
 /** Under the tick, on every form that has it. */
 export const ONLINE_HELP = `People who are booked see the link in the app from ${String(CLASS_ONLINE_LINK_BEFORE_MINUTES)} minutes before the class until it ends. No other member sees it.`;
+
+/** Under the tick, at a business that sells in the app outside the United States (41l-ii): Apple's rule keeps what books an
+ *  online class out of the iPhone app (`iphoneSales.ts`). Today that is Square's countries; India joins with Razorpay. */
+export const ONLINE_IPHONE =
+  "While this class is online, Apple's App Store rules stop members using an iPhone from buying or paying in the app for a membership or pack that includes it. Sell those at your front desk.";
+
+/** The line above for this business's country, or '' where it does not apply. */
+export function onlineIphoneNote(country) {
+  const where = typeof country === 'string' && country !== '' ? country : null;
+  return gymPaymentsAvailability(where) === 'square' && iphoneKeepsOnlineOut(where) ? ONLINE_IPHONE : '';
+}
 
 /** Under the link box. */
 export const ONLINE_LINK_HELP = 'Paste the link from Zoom, Google Meet or whatever you use. You can add it later.';

@@ -46,6 +46,9 @@ export function payBody(target: PayTarget, requestKey: string): AppPaymentReques
 }
 
 export const PAY = "Pay now";
+/** Where Pay now was, on an iPhone, for a bill Apple's rule keeps out of the app (41l-ii, `iphoneSales.ts`). Nothing more
+ *  is said: outside the United States Apple lets the app name no other way to pay. */
+export const NOT_PAID_IN_APP = "Payment is not available in the app.";
 /** What a screen reader says for Pay: "Pay $49.00 for Gold Monthly". */
 export const paySay = (target: PayTarget): string => `Pay ${formatMinor(target.amountMinor, target.currency)} for ${target.what}`;
 

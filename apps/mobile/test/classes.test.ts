@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classBookingViewSchema, type ClassBookingView } from "@app/shared";
+import { CLASS_BOOKING_WORDS, classBookingViewSchema, type ClassBookingView } from "@app/shared";
 import {
   actionsOf,
   askedLate,
@@ -126,6 +126,20 @@ describe("why a class cannot be booked, on the gym's clock", () => {
     ["bookable", klass({ can: { book: true } }), "12h", null],
   ] as const)("%s", (_, c, clock, words) => {
     expect(whyText(c, clock)).toBe(words);
+  });
+
+  // On an iPhone, an online class names no way to buy or pay for what books it (41l-ii round one, L2); a class at the
+  // business, and Android, read as before.
+  const live = { state: "not_booked" as const, opensAt: "2026-11-02T12:30:00.000Z", link: null };
+  it.each([
+    ["no membership", "no_membership", "You need a membership to book this class."],
+    ["not covered", "not_covered", "Your membership doesn't include this class."],
+    ["payment overdue", "payment_overdue", "Your payment is overdue, so you can't book this class."],
+    ["full, as before", "class_full", "This class is full."],
+  ] as const)("an online class on an iPhone, %s", (_, why, words) => {
+    expect(whyText(klass({ can: { why }, online: live }), "12h", true)).toBe(words);
+    expect(whyText(klass({ can: { why }, online: live }), "12h", false)).toBe(CLASS_BOOKING_WORDS[why]);
+    expect(whyText(klass({ can: { why } }), "12h", true)).toBe(CLASS_BOOKING_WORDS[why]);
   });
 });
 

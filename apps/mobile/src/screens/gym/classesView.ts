@@ -159,8 +159,16 @@ export function actionsOf(c: ClassBookingView): { take: Take | null; give: { lat
   return { take, give };
 }
 
-/** One plain line for a class the person cannot book or wait for, or null. */
-export function whyText(c: ClassBookingView, clock: GymClockFormat): string | null {
+/** On an iPhone, for an online class (41l-ii, `iphoneSales.ts`): why it cannot be booked, without naming the front desk,
+ *  since Apple's rule lets the app name no other way to buy or pay for what books it. */
+export const IPHONE_ONLINE_WHY: Readonly<Partial<Record<NonNullable<ClassBookingView["can"]["why"]>, string>>> = {
+  no_membership: "You need a membership to book this class.",
+  not_covered: "Your membership doesn't include this class.",
+  payment_overdue: "Your payment is overdue, so you can't book this class.",
+};
+
+/** One plain line for a class the person cannot book or wait for, or null. `iphone`: the phone is an iPhone. */
+export function whyText(c: ClassBookingView, clock: GymClockFormat, iphone = false): string | null {
   if (c.cancelled) return CLASS_BOOKING_WORDS.class_cancelled;
   if (c.can.claim) return "A place is free. The first person on the waitlist to claim it gets it.";
   const why = c.can.why;
@@ -169,7 +177,8 @@ export function whyText(c: ClassBookingView, clock: GymClockFormat): string | nu
     const opens = instantText(c.opensAt, c.timezone, clock);
     return opens === "" ? CLASS_BOOKING_WORDS.not_open_yet : `Booking opens ${opens}.`;
   }
-  return CLASS_BOOKING_WORDS[why];
+  const own = iphone && c.online !== null ? IPHONE_ONLINE_WHY[why] : undefined;
+  return own ?? CLASS_BOOKING_WORDS[why];
 }
 
 /** How long past a class's end, by this phone's clock, a link the server last sent is still offered:

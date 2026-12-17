@@ -19,6 +19,7 @@ import {
   MEMBER_LIST_MAX_NAME_CHARS,
   WEBSITE_JOIN_WORDS,
   formatMinor,
+  iphoneKeepsOnlineOut,
   websiteJoinPaymentResponseSchema,
   websiteJoinQuoteResponseSchema,
   type WebsiteJoinPayRequest,
@@ -37,6 +38,7 @@ import { AuthError, WrongGuessError } from "../../auth/errors.js";
 import type { RedisLike } from "../../../redis.js";
 import { provedEmailCodeLately, redeemEmailCode, requestEmailCode } from "../../auth/service.js";
 import { forSaleKeyOf } from "../agreement/factsKey.js";
+import { typesBookingOnline } from "../classes/onlineSalesRepo.js";
 import { typeDocumentSql } from "../agreement/repo.js";
 import { livePage } from "../gymPage/service.js";
 import { cleanContact } from "../leads/service.js";
@@ -213,12 +215,20 @@ function sameOr(row: pays.AppPayRow, body: WebsiteJoinPayRequest, email: string,
   throw changed();
 }
 
-function refusalOf(outcome: Exclude<buys.PurchasableOutcome, { kind: "ok" }>, gymName: string, body: WebsiteJoinPayRequest, email: string): WebsiteJoinPaymentResponse {
+/** "Buy this in the app", for a member the app already holds: on Android only, or at the front desk, for a line the iPhone
+ *  app does not sell (41l-ii, `iphoneSales.ts`), so nobody is sent to an app that will not sell it. */
+async function inAppWords(deps: Pick<WebsiteJoinDeps, "sql" | "now">, gym: { gymId: string; name: string; country: string | null }, typeId: string, today: string): Promise<string> {
+  const notOnIphone = iphoneKeepsOnlineOut(gym.country) && (await typesBookingOnline(deps.sql, gym.gymId, [typeId], deps.now(), today)).has(typeId);
+  return notOnIphone ? WEBSITE_JOIN_WORDS.in_app_online(gym.name) : WEBSITE_JOIN_WORDS.in_app(gym.name);
+}
+
+/** `inApp`: the words of an `in_app` refusal (`inAppWords`). */
+function refusalOf(outcome: Exclude<buys.PurchasableOutcome, { kind: "ok" }>, gymName: string, body: WebsiteJoinPayRequest, email: string, inApp: string): WebsiteJoinPaymentResponse {
   switch (outcome.kind) {
     case "open":
       return sameOr(outcome.row, body, email, gymName);
     case "in_app":
-      throw new OrgsError(409, "in_app", WEBSITE_JOIN_WORDS.in_app(gymName));
+      throw new OrgsError(409, "in_app", inApp);
     case "guardian_needed":
       throw new OrgsError(409, "under_18", WEBSITE_JOIN_WORDS.under_18);
     case "already_held":
@@ -303,7 +313,7 @@ export async function payWebsiteJoin(
     now,
   };
   const before = await buys.purchasable(deps.sql, buying);
-  if (before.kind !== "ok") return refusalOf(before, gym.name, body, body.email);
+  if (before.kind !== "ok") return refusalOf(before, gym.name, body, body.email, before.kind === "in_app" ? await inAppWords(deps, gym, body.typeId, buying.today) : "");
 
   const token = ready.square.tokens.open(ready.row.accessToken ?? "", accessContext(gym.gymId));
   if (token === null) throw notOffered(gym.name);
@@ -358,7 +368,7 @@ export async function payWebsiteJoin(
   if (gone.kind !== "ok") deps.log.warn({ event: "square.website_join_link_left", gymId: gym.gymId }, "a joining payment page nobody was given could not be deleted");
   if (written.kind === "disconnected") throw notOffered(gym.name);
   if (written.kind === "key_reused") return sameOr(written.row, body, body.email, gym.name);
-  return refusalOf(written, gym.name, body, body.email);
+  return refusalOf(written, gym.name, body, body.email, written.kind === "in_app" ? await inAppWords(deps, gym, body.typeId, buying.today) : "");
 }
 
 /** Back from Square's page: how the payment named in the website's address went. Square is asked while it is open. The
