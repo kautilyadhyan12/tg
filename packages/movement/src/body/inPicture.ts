@@ -1,0 +1,40 @@
+// What of the person the picture holds (ROADMAP Stage 5 53l): whether every part of the body an exercise needs lies in it, so
+// that the camera screen says "Step back until your whole body is in view." to a squatter whose feet are cut off, and nothing to
+// somebody curling with their legs out of the picture, whose reps count all the same.
+//
+// Out of the picture is not hidden. The pose model puts a part it thinks lies past the picture's edge outside the picture, or
+// says it is not present; a part behind a bench, a plate or the body itself it puts inside, present, and is not sure it sees it.
+// Measured on the 271 kept videos: the ankles of a lying triceps extension filmed from the waist up are outside in 95 to 99 in
+// 100 pictures; a flat bench press's, behind the bench, inside and present in all of them. Only the first is told: stepping back
+// shows nobody's hidden feet.
+import { KP, type SeenPerson } from "@app/shared/movement";
+import { LIMITS } from "./possible.js";
+
+/** What of the body the camera needs to see for an exercise: "whole", from the shoulders to the ankles; "upper", one the arms
+ *  alone do (a curl, a triceps extension, a bench press), from the shoulders to the hips, with the arms. */
+export type BodyNeeded = "whole" | "upper";
+
+/** Each part on either side: side on, the far one may be hidden behind the near one. */
+const PARTS: Readonly<Record<BodyNeeded, readonly (readonly [number, number])[]>> = {
+  whole: [
+    [KP.left_shoulder, KP.right_shoulder],
+    [KP.left_hip, KP.right_hip],
+    [KP.left_knee, KP.right_knee],
+    [KP.left_ankle, KP.right_ankle],
+  ],
+  upper: [
+    [KP.left_shoulder, KP.right_shoulder],
+    [KP.left_elbow, KP.right_elbow],
+    [KP.left_wrist, KP.right_wrist],
+    [KP.left_hip, KP.right_hip],
+  ],
+};
+
+/** Whether every part the exercise needs lies in the picture, hidden there or not. */
+export function inPicture(person: SeenPerson, needs: BodyNeeded): boolean {
+  const here = (i: number): boolean => {
+    const p = person.points[i];
+    return p !== undefined && p[0] >= 0 && p[0] <= 1 && p[1] >= 0 && p[1] <= 1 && p[4] >= LIMITS.sure;
+  };
+  return PARTS[needs].every((sides) => sides.some(here));
+}

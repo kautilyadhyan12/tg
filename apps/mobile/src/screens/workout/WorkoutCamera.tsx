@@ -289,11 +289,19 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera, of }: HostPr
   // This camera set's own engine, kept by the set's name (`cameraSetOf`): Reset set, and the next set, each get a new one.
   // The exercise's how-to is said on the first set of it the camera counts in this workout, whatever its number, and never in
   // the middle of a set the app was closed in (`sayHowTo`); nor where the rest before has said it, or the member knows it by
-  // now (`howTos.ts`, 53j).
+  // now (`howTos.ts`, 53j). Where the phone goes is said on the same sets, and counted by itself (53l).
   const coach = keep.coach(run);
   const live = keep.live(
     `${run.workoutId}/${of}`,
-    () => new LiveSet(camera.counts, camera.camera, run.set + 1, sayHowTo(run, exercise.exercise) && coach.howToDue(exercise.exercise, Date.now()), coach.said),
+    () => {
+      const first = sayHowTo(run, exercise.exercise);
+      const now = Date.now();
+      return new LiveSet(camera.counts, camera.camera, run.set + 1, first && coach.howToDue(exercise.exercise, now), coach.said, {
+        needs: camera.needs,
+        spot: camera.spot,
+        sayPlace: first && coach.placeDue(exercise.exercise, now),
+      });
+    },
   );
   const say = useCallback(
     (said: Say) => {

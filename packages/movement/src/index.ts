@@ -6,6 +6,8 @@
 export type { Down, MovementFrame, SeenPerson, SeenPoint, WorldPoint } from "@app/shared/movement";
 export { BONES, LIMB_PAIRS, MAIN_JOINTS, PARENT, POINTS, POINT_NAMES, TRUNK, TRUNK_SIDES } from "./body/points.js";
 export { bodySize } from "./body/size.js";
+export { inPicture, type BodyNeeded } from "./body/inPicture.js";
+export { MOVED_M, Stillness } from "./body/stillness.js";
 export {
   OnePerson,
   PERSON_LIMITS,

@@ -19,6 +19,13 @@ export const VOICE_FORMAT = 1;
  *     how-to, 54a), the first wording being those words exactly;
  *   - "halfway", "two more", "last one": the set's count against its target;
  *   - "set complete": the set has ended;
+ *   - "place the phone": the camera screen opens for an exercise: where the phone goes, like the picture (53l); "alone": for an
+ *     exercise with no picture of its own, which is told nothing of a picture;
+ *   - "step back ...", "phone back ...": some part of the body the exercise needs ("whole", or "upper" for one the arms alone
+ *     do) is not in the picture: the person steps back, or, where the exercise is done at a bench, a machine, a rack or a
+ *     bar that stands still, the phone is moved back (53l);
+ *   - "start position": all the camera needs is in view, and the person is not in the exercise's start position (53l);
+ *   - "no reps": the person has been in view and moving for a while and no rep has counted (53l);
  *   - "lost": the camera has not seen the person for a while;
  *   - "moved": the phone itself is moving (knocked, picked up or held by hand), so nothing it sees counts (53c);
  *   - "hold still": the camera sees the person and waits for them to stand still in their start position before it can
@@ -45,6 +52,16 @@ export const VOICE_WHENS = [
   "two more",
   "last one",
   "set complete",
+  "place the phone",
+  "place the phone alone",
+  "step back whole",
+  "step back upper",
+  "phone back whole",
+  "phone back upper",
+  "start position",
+  "start position alone",
+  "no reps",
+  "no reps alone",
   "lost",
   "moved",
   "hold still",
@@ -72,7 +89,8 @@ export const WORKOUT_WHENS: readonly VoiceWhen[] = ["get ready", "rest", "next e
 /** A wording: one short whole sentence, as the coach says it; a how-to two (`SPOKEN_MOST`). Every line said for a rule
  *  is one of the very sentences a movement or exercise file gives (voiceLines.ts `voiceGaps`); every line but a how-to
  *  (`HOW_TO`) stays within the screen's `SHOWN_MOST`, since the screen shows the first wording of some ("counts now",
- *  "better", "good form"); only a how-to, spoken and never shown, is longer (54h's review, L2). */
+ *  "better", "good form"); only a how-to, spoken and never shown (54h's review, L2), and "no reps", which the screen says in
+ *  fewer words (53l), are longer. */
 const wording = z
   .string()
   .min(2)
@@ -101,8 +119,8 @@ export const voiceLineSchema = z
   .strict()
   .refine((l) => new Set(l.wordings).size === l.wordings.length, { message: "every wording of a line is its own" })
   .refine((l) => l.id.startsWith(NAME) === (l.when === "name"), { message: `an exercise's name, and no other line, is ${NAME}<exercise>` })
-  .refine((l) => l.id.startsWith(HOW_TO) || l.wordings.every((w) => w.length <= SHOWN_MOST), {
-    message: `a line the screen may show stays within ${String(SHOWN_MOST)} characters; only a how-to (${HOW_TO}...) is longer`,
+  .refine((l) => l.id.startsWith(HOW_TO) || l.when === "no reps" || l.wordings.every((w) => w.length <= SHOWN_MOST), {
+    message: `a line the screen may show stays within ${String(SHOWN_MOST)} characters; only a how-to (${HOW_TO}...) and "no reps", which the screen says shorter, are longer`,
   });
 
 export const voiceSchema = z

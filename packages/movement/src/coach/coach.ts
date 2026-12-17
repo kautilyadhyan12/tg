@@ -23,7 +23,8 @@
 //   - a long silence filled (53j, Kd 2026-12-16): "Keep going." once four counted reps have gone by with nothing said, and
 //     "Keep holding." after 15 s of a hold with nothing said. Neither says how the member did, since nothing need have been
 //     seen; neither is said on a rep in which a checked mistake was made;
-//   - the exercise's how-to, once, as its first set is set up (54a).
+//   - the exercise's how-to, once, as its first set is set up (54a);
+//   - where the phone goes, and the person, as the set is set up, and that no rep has counted yet (53l, `guide`);
 //   - the person lost: once, until they are back, and not again within 10 s;
 //   - the phone moving (53c): "Keep the phone still.", once, until it stands again, and not again within 10 s; it outranks
 //     every other line, since nothing the camera sees while it moves is read;
@@ -55,6 +56,10 @@ export type SayKind =
   | "keep going"
   | "keep holding"
   | "how to"
+  | "place"
+  | "step back"
+  | "start position"
+  | "no reps"
   | "lost"
   | "moved"
   | "hold still"
@@ -238,6 +243,12 @@ export class Coach {
     if (words === null) return null;
     this.howToWords = null;
     return this.say(words, "how to", t);
+  }
+
+  /** Where the phone goes, and the person (53l): the app decides which line and when, from what the camera sees of them
+   *  (`setUpGuide.ts`); its turn and its wordings are the coach's. */
+  guide(words: string, kind: "place" | "step back" | "start position" | "no reps", t: number): Say {
+    return this.say(words, kind, t);
   }
 
   /** A rep judged: `count`, the set's count as the screen shows it (the person's own changes with it); `target`, its reps

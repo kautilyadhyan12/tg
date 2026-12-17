@@ -1,7 +1,8 @@
-import { COACH_LIMITS, CameraSet, Coach, HoldRecord, MATCH_LIMITS, PHONE_LIMITS, SetRecord, type CameraCounts, type MatchFrame, type Say } from "@app/movement";
+import { COACH_LIMITS, CameraSet, Coach, HoldRecord, MATCH_LIMITS, PHONE_LIMITS, SetRecord, Stillness, inPicture, type CameraCounts, type MatchFrame, type Say } from "@app/movement";
 import type { EngineSetSummary, ExerciseCamera, SeenPerson } from "@app/shared";
 import { answerOf, frameOf } from "./poseFrame";
-import { COACH_WORDS } from "./voice";
+import { SetUpGuide, adviceWords, guideWhen, type Place } from "./setUpGuide";
+import { COACH_WORDS, wordsFor } from "./voice";
 
 // The camera screen (ROADMAP Stage 5 53a, 53b-i; spec Part 2 §12.1, §12.6; Kd's drawing of 2026-11-26): what the screen
 // shows and the coach says of one set, from each answer of the phone's pose model. The movement engine decides every count
@@ -14,7 +15,8 @@ import { COACH_WORDS } from "./voice";
 // has lost the person, that it waits for them to stand still in their place, or to hold still before it can count (54a),
 // that the phone itself is moving ("Keep the phone still.", 53c), or the coach's correction or praise as it says it. Every
 // other movement gets no count and no word (§12.1). A wait is said aloud too, and the short "go" sound says when the camera
-// can count, so that a wait is never taken for a fault (Kd, 2026-12-01).
+// can count, so that a wait is never taken for a fault (Kd, 2026-12-01). From the moment it opens until their reps count, it
+// says where the phone goes, and the person (53l, `setUpGuide.ts`).
 
 /** How long a counted rep's number stays green. */
 export const FLASH_MS = 600;
@@ -134,6 +136,9 @@ export interface LiveView {
   /** The camera sees the person facing the phone too squarely to read their heels and waits for them to turn a little
    *  (`ASIDE_WORDS`): the set-up's words while they set up, the line at the foot after. */
   readonly aside: boolean;
+  /** What to do for the camera to see them as it needs, or where the phone goes as no rep counts (53l): the set-up's words while
+   *  they set up, the line at the foot after; null while nothing calls for it. */
+  readonly advice: string | null;
   /** The camera can count now: the person first read ready (a rep's start position, a hold's position), or had again for
    *  `HAD_MS` in a row after the screen said it did not have them or waited for them (`WAIT_WORDS`, `LOST_WORDS`,
    *  `TURN_BACK_WORDS`, `SETTLE_WORDS`, `FACE_WORDS`, `ASIDE_WORDS`), or after the phone moved: true in that one answer only, once for each wait, for the
@@ -146,11 +151,22 @@ export interface LiveView {
 export interface SetNow {
   readonly byHand: number;
   readonly target: number | null;
+  /** Whether the exercise's picture is on the screen: with none, nothing is said of a picture (53l). It is, where left out. */
+  readonly picture?: boolean;
+  /** Whether the voice is saying something, or has something waiting: the set-up's own lines wait for it (53l). */
+  readonly speaking?: boolean;
 }
+
+/** How this set is set up (53l): what the camera needs to see and who moves, and whether the coach says where the phone goes. */
+export interface SetUp extends Place {
+  readonly sayPlace: boolean;
+}
+
+const STANDING_FREE: SetUp = { needs: "whole", spot: "free", sayPlace: false };
 
 const NO_SET: SetNow = { byHand: 0, target: null };
 
-export const NO_VIEW: LiveView = { stage: "setUp", reps: 0, heldMs: 0, flash: false, line: null, say: null, body: null, aspect: 3 / 4, still: false, settling: false, facing: false, aside: false, back: false };
+export const NO_VIEW: LiveView = { stage: "setUp", reps: 0, heldMs: 0, flash: false, line: null, say: null, body: null, aspect: 3 / 4, still: false, settling: false, facing: false, aside: false, advice: null, back: false };
 
 /** The lines that say the camera does not have the person, or waits for them: none goes by the clock, each stays until
  *  the camera can count again. */
@@ -163,10 +179,10 @@ export class LiveSet {
   private readonly camera: CameraSet;
   private readonly coach: Coach;
   private readonly record: SetRecord | HoldRecord | null;
-  /** Whether the coach says the exercise's how-to as this set is set up: the first set of its exercise the camera counts. */
-  private readonly sayHowTo: boolean;
-  /** Whether this set has said it. */
-  private saidHowTo = false;
+  /** Where the phone goes, the how-to of the exercise's first set the camera counts, and what else a set-up needs (53l). */
+  private readonly guide: SetUpGuide;
+  private readonly setUp: SetUp;
+  private readonly stillness = new Stillness();
   private firstAt: number | null = null;
   private lastT = -1;
   private seenAt: number | null = null;
@@ -198,11 +214,13 @@ export class LiveSet {
   /** `exercise`: the exercise's camera file, when it has one, which its summary and its corrections need; `set`: the set's
    *  number, from 1; `howTo`: whether this is the first set of its exercise the camera counts, where the coach says the
    *  exercise's how-to (54a; by default, the first set); `said`: how often the coach said each line in the sets before, which
-   *  this set counts on (53j; nothing said yet, by default). */
-  constructor(counts: CameraCounts, exercise: ExerciseCamera | null, set: number, howTo: boolean = set === 1, said?: Map<string, number>) {
+   *  this set counts on (53j; nothing said yet, by default); `setUp`: what the camera needs to see for this exercise, whether the
+   *  person can step back, and whether the coach says where the phone goes (53l). */
+  constructor(counts: CameraCounts, exercise: ExerciseCamera | null, set: number, howTo: boolean = set === 1, said?: Map<string, number>, setUp: SetUp = STANDING_FREE) {
     this.camera = new CameraSet(counts);
     this.coach = new Coach(exercise, COACH_WORDS, COACH_LIMITS, said);
-    this.sayHowTo = howTo;
+    this.guide = new SetUpGuide({ place: setUp.sayPlace, howTo }, "hold" in counts);
+    this.setUp = setUp;
     this.record = exercise === null ? null : "hold" in counts ? new HoldRecord(exercise, counts.hold, set) : new SetRecord(exercise, counts.movement, set);
   }
 
@@ -221,7 +239,8 @@ export class LiveSet {
     const frame = frameOf(e, t);
     if (frame === null) return same;
     // The camera had stopped (a Pause, the app away) while the clock ran on: what it last saw is not what is there now.
-    if (this.lastT >= 0 && t - this.lastT > GAP_MS) {
+    const gap = this.lastT >= 0 && t - this.lastT > GAP_MS;
+    if (gap) {
       if (this.seenAt !== null) this.seenAt = t;
       this.refusedSince = null;
       this.settlingSince = null;
@@ -316,8 +335,9 @@ export class LiveSet {
     const faceShown = line?.words === FACE_WORDS || (stage === "setUp" && facing);
     // The phone moving: said until it stands again, at the foot once the set has seen the person ready. While the person
     // sets up, only once it has moved `SET_UP_STILL_MS` in a row: a phone being put in its place is no fault, and one held in
-    // a hand from the start would otherwise never count and never say why (Kd's walk, 2026-11-28).
-    const still = moving && (stage === "counting" || t - (this.movingSince ?? t) >= SET_UP_STILL_MS);
+    // a hand from the start would otherwise never count and never say why (Kd's walk, 2026-11-28). Nor while they are putting it
+    // where the coach has just told them to (53l).
+    const still = moving && (stage === "counting" || (t - (this.movingSince ?? t) >= SET_UP_STILL_MS && !this.guide.placing(t)));
     if (still && stage === "counting") line = { words: STILL_WORDS, tone: "unseen" };
     else if (line?.words === STILL_WORDS) line = null;
     const movedSay = this.coach.moved(t, still);
@@ -326,9 +346,35 @@ export class LiveSet {
     const waitSay = this.coach.waiting(t, waitShown);
     const settleSay = this.coach.settling(t, settleShown && !still);
     const faceSay = this.coach.facing(t, faceShown && !still);
-    // The exercise's how-to (54a), once, as the first set of it the camera counts is set up, when nothing else is to be said.
-    say = movedSay ?? lostSay ?? waitSay ?? faceSay ?? settleSay ?? say ?? (this.sayHowTo && stage === "setUp" ? this.coach.howTo(t) : null);
-    if (say?.kind === "how to") this.saidHowTo = true;
+    say = movedSay ?? lostSay ?? waitSay ?? faceSay ?? settleSay ?? say;
+    // Where the phone goes, then the exercise's how-to (54a) once the person is seen, and what else the set-up needs (53l), each
+    // only when nothing else is said or to be said.
+    const moved = this.stillness.moved(body, frame.aspect);
+    const held = hold !== null && (hold.holding || hold.heldMs > 0);
+    const guided = this.guide.next({
+      t,
+      gap,
+      standing: !moving,
+      view: body === null ? "nobody" : inPicture(body, this.setUp.needs) ? "all" : "part",
+      inPosition: match !== null ? match.poised || match.state !== "waiting" : held,
+      ready: match !== null ? match.state !== "waiting" : held,
+      resting: match?.state === "ready" && !moved,
+      inRep: match?.state === "rep",
+      count: reps + now.byHand,
+      told: (match?.rep?.reason ?? null) !== null,
+      waits: moving || waiting || turnBack || lost || refused || this.settlingSince !== null || this.facingSince !== null || this.asideSince !== null,
+      quiet: say === null && now.speaking !== true,
+    });
+    const picture = now.picture !== false;
+    if (guided.say === "how to") say = this.coach.howTo(t);
+    else if (guided.say !== null) say = this.coach.guide(wordsFor(guideWhen(guided.say, this.setUp, picture)), guided.say, t);
+    const advice = guided.advice === null ? null : adviceWords(guided.advice, this.setUp, picture);
+    // At the foot once the set counts, under any line that says what the camera has just seen.
+    if (advice !== null && stage === "counting" && line === null) {
+      line = { words: advice, tone: "coach" };
+      // Kept by the guide, answer by answer, not by the clock.
+      this.lineUntil = t;
+    }
     // The camera can count now: the person first read ready (a rep's start position, a hold's position), or had again, for
     // `HAD_MS` in a row, after a line that said it did not have them or waited for them, the set-up's own words, or the phone
     // moving: once for each such wait.
@@ -336,14 +382,19 @@ export class LiveSet {
     if ((line !== null && NOT_SEEN.has(line.words)) || still || (stage === "setUp" && (settling || facing || aside))) this.owed = true;
     const back = body !== null && (first || (this.owed && hadLong));
     if (back) this.owed = false;
-    this.view = { stage, reps, heldMs, flash: t < this.flashUntil, line, say, body, aspect: frame.aspect, still, settling, facing, aside, back };
+    this.view = { stage, reps, heldMs, flash: t < this.flashUntil, line, say, body, aspect: frame.aspect, still, settling, facing, aside, advice, back };
     return this.view;
   }
 
   /** Whether the exercise's how-to is still owed: this set was to say it and has not yet. A set started again in its place
    *  (Reset set, back from Follow along) says it only then, so that it is said once (the camera hunt's B9). */
   get howToOwed(): boolean {
-    return this.sayHowTo && !this.saidHowTo;
+    return this.guide.owes("how to");
+  }
+
+  /** Whether where the phone goes is still owed, in the same way (53l). */
+  get placeOwed(): boolean {
+    return this.guide.owes("place");
   }
 
   /** The set has ended: a rep held at its far end, or a hold going on, is judged at the last answer, once. The reps the

@@ -53,7 +53,7 @@
       "atLeast": 32,
       "seen": "always",
       "short": "Go lower to count.",
-      "unseen": "Keep your whole body in view.",
+      "unseen": "Keep your upper body in view.",
       "from": "Set by movement-check from 7 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 230 reps: a quarter of the way back towards standing from the shallowest rep (43.88; standing 0)."
     },
     {

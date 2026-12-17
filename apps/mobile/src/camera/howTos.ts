@@ -12,6 +12,10 @@ export const HOW_TO_WORKOUTS = 3;
 /** Not done for this long, the exercise's how-to is said again, in the workout that comes back to it. */
 export const HOW_TO_AGAIN_MS = 30 * 24 * 60 * 60_000;
 
+/** Where the phone goes for an exercise is said as often as its how-to, and counted beside it, in the same file (53l): an
+ *  exercise's id holds no slash. */
+export const placeOf = (exercise: string): string => `${exercise}/phone`;
+
 export interface HowTos {
   /** The file read. */
   ready: Promise<void>;

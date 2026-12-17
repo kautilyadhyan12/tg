@@ -52,7 +52,7 @@ describe("the worst thing: a proper triceps extension is never miscounted, nor t
 
   it("the lying clip's own source loses him at each bottom, written on it: counted 0 of 2, told only that the camera cannot see him", () => {
     const row = TABLE.rows.find((r) => r.label === "triceps_extension_lying_ez");
-    expect([row?.count, row?.entry.reps, row === undefined ? [] : told(row.reps)]).toEqual([0, 2, ["Keep your whole body in view.", "Keep your whole body in view.", "Keep your whole body in view."]]);
+    expect([row?.count, row?.entry.reps, row === undefined ? [] : told(row.reps)]).toEqual([0, 2, ["Keep your upper body in view.", "Keep your upper body in view.", "Keep your upper body in view."]]);
     expect(row?.entry.open).toContain("finds nobody");
   });
 });

@@ -43,6 +43,9 @@ const sayHere = (say: Say): void => {
   if (clip !== null) soundNative?.speak(clip);
 };
 
+/** A set's own engine, which says where the phone goes (53l) and the exercise's how-to where they are still to be said. */
+const liveOf = (e: CameraExercise, sayPlace: boolean, howTo: boolean): LiveSet => new LiveSet(e.counts, e.camera, 1, howTo, undefined, { needs: e.needs, spot: e.spot, sayPlace });
+
 type Step = { kind: "first"; exercise: CameraExercise } | { kind: "set"; exercise: CameraExercise };
 
 export function TryCameraLink() {
@@ -116,7 +119,7 @@ function TrySetScreen({ exercise, onClose }: { exercise: CameraExercise; onClose
   const { state } = useSession();
   const units = (state.kind === "in" ? accountUnits(state.user.units) : null) ?? "metric";
   // A new one when the set starts again (Reset set): its count and its form score are the new set's alone.
-  const [live, setLive] = useState(() => new LiveSet(exercise.counts, exercise.camera, 1));
+  const [live, setLive] = useState(() => liveOf(exercise, true, true));
   const [set, setSet] = useState<TrySet>(() => startTry(exercise.measuredIn, exercise.target));
   const [box, setBox] = useState(false);
   const [stopped, setStopped] = useState<"failed" | "byHand" | null>(null);
@@ -148,7 +151,7 @@ function TrySetScreen({ exercise, onClose }: { exercise: CameraExercise; onClose
       // engine hunt's A4).
       if (p.kind === "pause" || p.kind === "stopped" || p.kind === "reset") soundNative?.hush();
       // The set started again: the how-to is said only if the set before had not yet said it (the camera hunt's B9).
-      if (p.kind === "reset") setLive((old) => new LiveSet(exercise.counts, exercise.camera, 1, old.howToOwed));
+      if (p.kind === "reset") setLive((old) => liveOf(exercise, old.placeOwed, old.howToOwed));
       setSet((s) => pressTry(s, p));
     },
     [exercise],
@@ -192,7 +195,7 @@ function TrySetScreen({ exercise, onClose }: { exercise: CameraExercise; onClose
     setFollow(null);
     setFollowBox(false);
     setBox(false);
-    setLive((old) => new LiveSet(exercise.counts, exercise.camera, 1, old.howToOwed));
+    setLive((old) => liveOf(exercise, old.placeOwed, old.howToOwed));
     const again = { ...startTry(set.measuredIn, target), weightGrams: set.weightGrams };
     setSet(byHand ? pressTry(again, { kind: "stopped" }) : again);
     setStopped(byHand ? "byHand" : null);

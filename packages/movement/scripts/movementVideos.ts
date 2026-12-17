@@ -1658,7 +1658,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     under: {
       "triceps-extension": {
         open:
-          "Counted 0 of 2, told \"Keep your whole body in view.\" at each bottom: the pose model finds nobody in the pictures where the " +
+          "Counted 0 of 2, told \"Keep your upper body in view.\" at each bottom: the pose model finds nobody in the pictures where the " +
           "bar goes behind his head, side on (3.0 to 4.4 s, 6.9 to 8.3 s, from 10.4 s), so no rep is seen whole. Why is not known from his " +
           "videos: the same drawn man lowering the bar to his forehead, the plate over his face, is found throughout and counts 2 of 2 " +
           "(Lying EZ-Bar Triceps Extension wrong); only this video has a green disc drawn behind his head; no unpainted person side on " +
@@ -1667,7 +1667,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
         phoneOpen: {
           why:
             "The phone's own pose model loses him at each bottom too, and counts 0 as the laptop does; the two lose sight of him at " +
-            "slightly different pictures, so the phone says \"Keep your whole body in view.\" at another moment than the laptop.",
+            "slightly different pictures, so the phone says \"Keep your upper body in view.\" at another moment than the laptop.",
           differences: ["the laptop says 5.9 s unseen (depth), the phone 9.4 s unseen (depth)", "the phone does not say 9.4 s unseen (depth)"],
         },
       },
@@ -1979,7 +1979,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
         told:
           "54n-i: played 1.5 times or twice as slowly, as he presses the dumbbells up from his chest (1.5 to 2.0 s as filmed) his forearms " +
           "lean 41 to 46 degrees from upright, and with his upper arms unread from above his head the triceps extension tells that " +
-          "\"Keep your whole body in view.\"; never counted, and as filmed told nothing.",
+          "\"Keep your upper body in view.\"; never counted, and as filmed told nothing.",
       },
     },
   },
@@ -3617,7 +3617,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   },
   floorOther("usual_v09", "floor", "side", "The phone on the floor, upright: he stands at a chair, one leg lifted and bent."),
   { ...floorOther("usual_v10", "floor", "side", "The phone on the floor, on its long side: he sits on a chair, gets up, sits (54)."), under: { curl: { told: "Told \"Curl all the way up to count.\" once under the curl with pictures dropped unevenly, or played slower or twice as slowly, never as filmed: as he gets up from the chair a forearm rises to 71 from hanging, the elbow bent, short of the curl's line, 78. No job yet (54m-i's handoff, for Kd)." } } },
-  { ...floorOther("usual_v12", "raised", "between", "The phone raised, upright: he sits on a chair from the front and the side, stands, puts one knee on the chair."), under: { curl: { open: "Counted 4 under the curl: standing with one knee on the chair he waves his left hand, the forearm rising 79 to 154 degrees with the upper arm still: a curl's movement with no weight, and told \"Curl all the way up to count.\" four times as his hand rises short of the curl's line and \"Keep your whole body in view.\" once (54m-i's limit, no job yet (its handoff, for Kd): the camera cannot see a weight in the hand).", told: "Told \"Curl all the way up to count.\" four times under the curl as he waves his hand, the forearm rising short of the curl's line, and \"Keep your whole body in view.\" once as it goes out of sight (54m-i's limit, no job yet: its handoff, for Kd)." } } },
+  { ...floorOther("usual_v12", "raised", "between", "The phone raised, upright: he sits on a chair from the front and the side, stands, puts one knee on the chair."), under: { curl: { open: "Counted 4 under the curl: standing with one knee on the chair he waves his left hand, the forearm rising 79 to 154 degrees with the upper arm still: a curl's movement with no weight, and told \"Curl all the way up to count.\" four times as his hand rises short of the curl's line and \"Keep your upper body in view.\" once (54m-i's limit, no job yet (its handoff, for Kd): the camera cannot see a weight in the hand).", told: "Told \"Curl all the way up to count.\" four times under the curl as he waves his hand, the forearm rising short of the curl's line, and \"Keep your upper body in view.\" once as it goes out of sight (54m-i's limit, no job yet: its handoff, for Kd)." } } },
   {
     ...floorOther("usual_v13", "raised", "side", "The phone raised, on its long side: he lies on a bed, raises a leg, sits up."),
     under: { curl: { told: "Told \"Curl all the way up to count.\" once under the curl at 8 pictures a second, never as filmed: sitting up on the bed a forearm rises to 76 from hanging with the upper arm still, short of the curl's line, 78 (54m-i's limit, no job yet: its handoff, for Kd).", replayOpen: { replays: ["uneven"], why: "Sitting up on the bed a forearm rises to 78 from hanging with the upper arm still, a curl's movement with no weight: with unevenly dropped pictures it lasts the curl's half second and counts 1. No job yet (54m-i's handoff, for Kd)." } } },
@@ -3631,7 +3631,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     under: {
       curl: {
         told:
-          "Told \"Keep your whole body in view.\" under the curl, tilted, with pictures dropped unevenly and played twice as slowly: as he turns " +
+          "Told \"Keep your upper body in view.\" under the curl, tilted, with pictures dropped unevenly and played twice as slowly: as he turns " +
           "round an arm rises 131 to 147 degrees like a curl and goes out of sight behind his body before it comes down, a curl lost from view." +
           " No job yet (54m-i's handoff, for Kd).",
       },

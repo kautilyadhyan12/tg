@@ -796,7 +796,7 @@ jest.mock("../../src/camera/poseCameraNative", () => {
 // The app's sound player (64a-vi, 53b-i), expo-audio's: `played` lists each sound handed to it, in order, `spoken` each of
 // the coach's clips, and `lasting` those of them asked as true whenever heard (the camera hunt's B4).
 jest.mock("../../src/sound/soundNative", () => {
-  const sounds = { played: [], spoken: [], lasting: [], hushed: 0 };
+  const sounds = { played: [], spoken: [], lasting: [], hushed: 0, speaking: false };
   return {
     sounds,
     soundNative: {
@@ -812,6 +812,8 @@ jest.mock("../../src/sound/soundNative", () => {
       hush: () => {
         sounds.hushed += 1;
       },
+      // `speaking`: as if a clip were being said.
+      speaking: () => sounds.speaking,
     },
   };
 });

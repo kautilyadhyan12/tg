@@ -23,9 +23,10 @@ import { BoxFoot } from "./CameraBox";
 // while there is something to say. A tap anywhere opens the box of everything else (`children`, the host's own).
 
 export const STOPPED_WORDS = "The camera stopped. Count this set yourself.";
-export const SET_UP_WORDS = "Step back until the camera sees you like the picture.";
-/** The set-up's words for an exercise with no picture of its own yet: there is no picture to stand like. */
-export const SET_UP_WORDS_ALONE = "Step back until the camera sees all of you, head to feet.";
+/** The set-up's words until the camera sees something to say more of (`LiveView.advice`, 53l). */
+export const SET_UP_WORDS = "Place your phone like the picture, then get into position.";
+/** For an exercise with no picture of its own yet: nothing is said of a picture. */
+export const SET_UP_WORDS_ALONE = "Place your phone where it can see you, then get into position.";
 export const SET_UP_LINE = "Stand the phone on the floor, a bench or a shelf, 2 to 3 m away. From another angle the count may be wrong.";
 export const TAP_WORDS = "Tap the screen to change reps, weight or pause";
 /** The button at the foot that opens the set's box: what is in it, for a set of reps and for a hold. */
@@ -113,7 +114,7 @@ export function CameraSet({ live, title, digits, of, paused, sound, say = inOrde
   const Camera = PoseCameraView;
   // Read at each answer without making a new handler for every change of the count or the target.
   const set = useRef(now);
-  set.current = now;
+  set.current = { ...now, picture: reference !== null };
   // Gone, the screen does nothing with an answer still on its way from the camera: no count, no sound, no word (53b-ii:
   // Follow along takes this screen and the camera away, and nothing the camera saw is the set's).
   const gone = useRef(false);
@@ -133,7 +134,7 @@ export function CameraSet({ live, title, digits, of, paused, sound, say = inOrde
   const pose = useCallback(
     (e: NativeSyntheticEvent<PoseEvent>) => {
       if (gone.current || resting.current) return;
-      const next = live.next(e.nativeEvent, set.current);
+      const next = live.next(e.nativeEvent, { ...set.current, speaking: soundNative?.speaking() ?? false });
       const last = shown.current;
       // The coach speaks what the camera has just seen (53b-i), whether or not the screen changes with it.
       if (next.say !== null && sound) {
@@ -206,7 +207,7 @@ export function CameraSet({ live, title, digits, of, paused, sound, say = inOrde
             <View style={styles.setUp}>
               {/* A phone held in a hand never counts: the set-up says so, above the line that says where the phone stands. */}
               <Txt kind="h2" style={styles.shadow}>
-                {view.still ? STILL_WORDS : view.facing ? FACE_WORDS : view.aside ? ASIDE_WORDS : view.settling ? SETTLE_WORDS : reference === null ? SET_UP_WORDS_ALONE : SET_UP_WORDS}
+                {view.still ? STILL_WORDS : view.facing ? FACE_WORDS : view.aside ? ASIDE_WORDS : view.settling ? SETTLE_WORDS : (view.advice ?? (reference === null ? SET_UP_WORDS_ALONE : SET_UP_WORDS))}
               </Txt>
               <Txt kind="body" colour="text" style={styles.shadow}>
                 {SET_UP_LINE}
@@ -272,7 +273,7 @@ const second = (ms: number): number => Math.floor(ms / 1000);
 
 /** Whether the screen, apart from the body's lines, says anything else after this picture. */
 function saysOtherwise(a: LiveView, b: LiveView): boolean {
-  return a.stage !== b.stage || a.reps !== b.reps || second(a.heldMs) !== second(b.heldMs) || a.flash !== b.flash || a.line?.words !== b.line?.words || a.line?.tone !== b.line?.tone || a.still !== b.still || a.settling !== b.settling;
+  return a.stage !== b.stage || a.reps !== b.reps || second(a.heldMs) !== second(b.heldMs) || a.flash !== b.flash || a.line?.words !== b.line?.words || a.line?.tone !== b.line?.tone || a.still !== b.still || a.settling !== b.settling || a.facing !== b.facing || a.aside !== b.aside || a.advice !== b.advice;
 }
 
 const styles = StyleSheet.create({
