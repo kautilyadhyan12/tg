@@ -1589,11 +1589,11 @@
     },
     {
       "file": "encourage_5.m4a",
-      "words": "Strong work.",
-      "heard": "Strong work.",
+      "words": "Solid work.",
+      "heard": "Solid work.",
       "by": "ggml-base.en",
-      "sha256": "09277da804411b9b581d810b28d8fd9d80775d3f65ce8d24b7c915918ed4e26e",
-      "seconds": 1.3
+      "sha256": "34305858a1d78436bcb0ca7d06ce7ec8acf40f02c5ac652dde367639ddf9ddf1",
+      "seconds": 1.23
     },
     {
       "file": "encourage_6.m4a",
@@ -1706,14 +1706,6 @@
       "by": "ggml-base.en",
       "sha256": "b360bf06c3a1d64937b6ea1c8bf245eb7ef374c19d3cc6688c7a1ac538005864",
       "seconds": 1.31
-    },
-    {
-      "file": "encourage_20.m4a",
-      "words": "Solid work.",
-      "heard": "Solid work.",
-      "by": "ggml-base.en",
-      "sha256": "34305858a1d78436bcb0ca7d06ce7ec8acf40f02c5ac652dde367639ddf9ddf1",
-      "seconds": 1.23
     }
   ]
 }

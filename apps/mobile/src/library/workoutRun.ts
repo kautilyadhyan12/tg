@@ -26,8 +26,9 @@ import { REST_MOST, REST_STEP, stepTime, stepWeight } from "./workoutSetup";
 // ends by itself at its target. After a set comes its rest, then the next set by itself. A set measured in time with
 // no rest before it (the first set, after Skip exercise, after "no rest") has 10 s to get ready first.
 //
-// With the camera (64b-ii; §11.8's steps 3 to 6): an exercise the camera counts on this phone asks, as it starts, how it is
-// counted, every time; its set waits for the answer. Chosen, each of its sets is counted by the camera, and ends at its
+// With the camera (64b-ii; §11.8's steps 3 to 6): the first exercise the camera counts on this phone asks, as it starts, how it is
+// counted; its set waits for the answer, which holds for every exercise after it in this workout (53j; Kd, 2026-12-17), and a new
+// workout asks again. Chosen, each of its sets is counted by the camera, and ends at its
 // target with what the camera judged of it (`cameraDone`, which the screen sends with the engine's summary): the set keeps
 // the camera's facts, the only set that does. Count this set myself, or the camera stopping, leaves the camera for the rest
 // of that set (`leave`); Follow along puts the camera off and the set is the person's own count or the timer's.
@@ -62,9 +63,11 @@ export type Press =
   | { kind: "resume" }
   /** End and save. */
   | { kind: "end" }
-  /** How the exercise is counted, as it starts (Start with camera, Count manually); "camera" also turns the camera on for a
-   *  set being counted by hand. */
-  | { kind: "way"; way: "camera" | "hand" }
+  /** How the workout's exercises are counted, as the first the camera counts starts (Start with camera, Count manually);
+   *  "camera" also turns the camera on for a set being counted by hand, and for the exercises after it. `startersOnly`: the free
+   *  plan, whose camera counts only the starter exercises; `choice`: what the person wanted, where this exercise cannot have it
+   *  (the camera chosen, then Count manually for one the free plan leaves to the hand). */
+  | { kind: "way"; way: "camera" | "hand"; choice?: "camera"; startersOnly?: boolean }
   /** The camera's own count and a hold's time held, each time either changes. */
   | { kind: "camera"; of: string; reps: number; heldMs: number }
   /** The camera's set ends: at its target, or on Set done. `say`: what the coach says of it (`LiveSet.end`), heard with the
@@ -175,6 +178,18 @@ export function nextOf(r: WorkoutRun): { ex: number; set: number } | null {
   if (r.ex + 1 < r.exercises.length) return { ex: r.ex + 1, set: 0 };
   return null;
 }
+
+/** How an exercise after the workout's question is counted, unasked: as the person chose, by hand where the free plan leaves its
+ *  camera to KWAZO Pro; undefined, so that it is asked, until they have chosen, and for one the camera does not count. */
+function chosenWay(r: WorkoutRun, ex: number): WorkoutRun["way"] {
+  const e = r.exercises[ex];
+  if (e?.camera !== true) return undefined;
+  return proOnly(r, ex) ? "hand" : r.choice;
+}
+
+/** The camera was chosen for this workout, and the free plan leaves this exercise's to KWAZO Pro: it is counted by hand, and the
+ *  screen says why. */
+export const proOnly = (r: WorkoutRun, ex: number = r.ex): boolean => r.choice === "camera" && r.startersOnly === true && r.exercises[ex]?.camera === true && r.exercises[ex].starter === false;
 
 /** The workout asks how the exercise is counted: the camera counts it on this phone and nothing is chosen yet. Its set, or
  *  its get-ready, waits for the answer. */
@@ -287,9 +302,9 @@ function complete(r: WorkoutRun, done: number): WorkoutRun {
   const ran: WorkoutRun = { ...r, done: [...r.done, set], count: 0, cam: undefined, follow: undefined, own: undefined };
   const next = nextOf(r);
   if (next === null || ran.done.length >= L.setsMost) return { ...ran, phase: "done", phaseAt: r.activeMs, phaseEndsAt: null };
-  // The next exercise is asked about afresh.
+  // The next exercise is counted as the person chose for this workout.
   // A set followed with the clip: the same exercise's next set is followed too (until the camera is turned on again).
-  const moved: WorkoutRun = { ...ran, ex: next.ex, set: next.set, ...(next.ex === r.ex ? (r.follow === true ? { follow: true as const } : {}) : { way: undefined }) };
+  const moved: WorkoutRun = { ...ran, ex: next.ex, set: next.set, ...(next.ex === r.ex ? (r.follow === true ? { follow: true as const } : {}) : { way: chosenWay(r, next.ex) }) };
   const rest = restSeconds ?? 0;
   if (rest > 0) return { ...moved, phase: "rest", phaseAt: r.activeMs, phaseEndsAt: r.activeMs + rest * 1000 };
   return begin(moved, false);
@@ -441,7 +456,7 @@ export function press(r: WorkoutRun, p: Press, now: number): Outcome {
       if (run.ex + 1 >= run.exercises.length) {
         return run.done.length === 0 ? { kind: "gone" } : on({ ...run, phase: "done", phaseAt: run.activeMs, phaseEndsAt: null, cam: undefined, follow: undefined, own: undefined });
       }
-      return on(begin({ ...run, ex: run.ex + 1, set: 0, way: undefined }, false));
+      return on(begin({ ...run, ex: run.ex + 1, set: 0, way: chosenWay(run, run.ex + 1) }, false));
     }
     case "way":
     case "camera":
@@ -467,18 +482,20 @@ function cameraPress(run: WorkoutRun, p: Press): WorkoutRun | null {
   const timed = exerciseOf(run).measuredIn === "time";
   switch (p.kind) {
     case "way": {
+      // Kept for the exercises after this one, whenever it is pressed.
+      const chose = { choice: p.choice ?? p.way, startersOnly: p.startersOnly === true ? (true as const) : undefined };
       if (asking(run)) {
         // Chosen: the camera's set starts now. Counted by hand: the set, or a hold's get-ready, starts now.
-        if (p.way === "camera") return begin({ ...run, way: "camera" }, true);
-        return begin({ ...run, way: "hand" }, run.phase === "set");
+        if (p.way === "camera") return begin({ ...run, ...chose, way: "camera" }, true);
+        return begin({ ...run, ...chose, way: "hand" }, run.phase === "set");
       }
       if (p.way !== "camera" || exerciseOf(run).camera !== true) return run;
       // Start with camera on a set counted by hand, or back from Follow along: the camera counts from now. A set of reps keeps
       // the reps already counted (the person's own); a hold, and a set followed, start again.
-      if (run.phase === "ready" && run.way === "hand") return begin({ ...run, way: "camera" }, true);
+      if (run.phase === "ready" && run.way === "hand") return begin({ ...run, ...chose, way: "camera" }, true);
       if (run.phase !== "set" || tracking(run) || (run.cam !== undefined && run.cam.left !== null)) return run;
       const again = following(run) || timed;
-      return { ...run, way: "camera", follow: undefined, own: undefined, cam: freshCamera(run), ...(again ? { count: 0, phaseAt: run.activeMs } : {}) };
+      return { ...run, ...chose, way: "camera", follow: undefined, own: undefined, cam: freshCamera(run), ...(again ? { count: 0, phaseAt: run.activeMs } : {}) };
     }
     case "camera": {
       if (!tracking(run) || run.cam === undefined || p.of !== cameraSetOf(run)) return run;

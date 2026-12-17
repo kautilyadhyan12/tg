@@ -3,7 +3,7 @@ import { MOVEMENT_ENGINE_VERSION } from "@app/movement";
 import { setFormScore, WORKOUT_SAVE_LIMITS, workoutRunSchema, workoutSaveSchema, type CameraSummary, type EngineSetSummary, type RunExercise, type SavedSet, type WorkoutRun } from "@app/shared";
 import { cameraFor } from "../src/camera/cameraExercises";
 import { cameraEndOf, cameraSummaryOf, firstCameraSet, sayHowTo } from "../src/camera/workoutCamera";
-import { asking, cameraReached, cameraSetOf, endsAt, following, notBegun, press, reopened, startRun, toSave, tracking, type CameraEnd, type Press } from "../src/library/workoutRun";
+import { asking, cameraReached, cameraSetOf, endsAt, following, notBegun, press, proOnly, reopened, startRun, toSave, tracking, type CameraEnd, type Press } from "../src/library/workoutRun";
 
 // The camera in a workout (ROADMAP Stage 5 64b-ii; spec Part 2 §11.8 steps 3 to 6, §13.5): the workout's steps for a set the
 // camera counts, as a table. Each row is a workout, presses at seconds from Start, and what it must then be.
@@ -87,10 +87,10 @@ describe("the worst thing first: a form score only for a set the camera counted"
     expect(score(first)).toBeNull();
   });
 
-  it("the camera's facts are on a camera set alone, set by set: hand, camera, then the next exercise by hand", () => {
+  it("the camera's facts are on a camera set alone, set by set: the camera's, then an exercise it does not count", () => {
     const run = play(
-      [{ ...squat, sets: sets(1, 10, 0) }, { ...squat, exercise: "kettlebell_goblet_squat", name: "Kettlebell Goblet Squat", sets: sets(1, 5, 0) }],
-      [[2, { kind: "way", way: "camera" }], ...counts(5, 10), [40, { kind: "cameraDone", of: NOW, end: end(10) }], [41, { kind: "way", way: "hand" }], ...counts(42, 5), [50, { kind: "main" }]],
+      [{ ...squat, sets: sets(1, 10, 0) }, { ...curl, sets: sets(1, 5, 0) }],
+      [[2, { kind: "way", way: "camera" }], ...counts(5, 10), [40, { kind: "cameraDone", of: NOW, end: end(10) }], ...counts(42, 5), [50, { kind: "main" }]],
     );
     expect(run.phase).toBe("done");
     const [a, b] = saved(run);
@@ -225,7 +225,7 @@ describe("the question, as each exercise the camera counts starts", () => {
     ["not asked for an exercise the camera does not count", [curl], [], false, undefined],
     ["Start with camera", [squat], [[3, { kind: "way", way: "camera" }]], false, "camera"],
     ["Count manually", [squat], [[3, { kind: "way", way: "hand" }]], false, "hand"],
-    ["asked again at the next exercise the camera counts", [{ ...squat, sets: sets(1, 10, 0) }, squat], [[3, { kind: "way", way: "hand" }], [20, { kind: "main" }]], true, undefined],
+    ["not asked again at the next exercise the camera counts (53j)", [{ ...squat, sets: sets(1, 10, 0) }, squat], [[3, { kind: "way", way: "hand" }], [20, { kind: "main" }]], false, "hand"],
     ["not asked again for the same exercise's next set", [squat], [[3, { kind: "way", way: "hand" }], [20, { kind: "main" }], [81, { kind: "tick" }]], false, "hand"],
     ["Skip exercise answers nothing: the next one asks for itself", [squat, { ...squat, exercise: "kettlebell_goblet_squat" }], [[3, { kind: "skipExercise" }]], true, undefined],
   ])("%s", (_, exercises, presses, asks, way) => {
@@ -424,9 +424,9 @@ describe("leaving the camera in a set", () => {
     // Camera off, tap to turn on: that set and the ones after it are the camera's.
     const back = play([squat], [...followed, [111, { kind: "tick" }], [115, { kind: "way", way: "camera" }], ...counts(120, 10), [160, { kind: "cameraDone", of: NOW, end: end(10) }], [221, { kind: "tick" }]]);
     expect([back.set, tracking(back), following(back)]).toEqual([2, true, false]);
-    // The next exercise is asked about afresh, whatever the last one did.
+    // The next exercise is the camera's, as chosen for the workout (53j): Follow along is the one exercise's.
     const other = play([{ ...squat, sets: sets(1, 10, 0) }, squat], followed);
-    expect([asking(other), other.way, other.follow]).toEqual([true, undefined, undefined]);
+    expect([asking(other), other.way, other.follow, tracking(other)]).toEqual([false, "camera", undefined, true]);
   });
   it("Follow along's own Count this set myself is for that set: by hand on the workout's screen, the next set followed again", () => {
     const own: [number, Press][] = [[2, { kind: "way", way: "camera" }], [20, { kind: "follow" }], [30, { kind: "handSet" }]];
@@ -439,6 +439,99 @@ describe("leaving the camera in a set", () => {
   it("Follow along, then back to the camera: the set starts again, the camera's", () => {
     const run = play([squat], [[2, { kind: "way", way: "camera" }], ...counts(5, 4), [20, { kind: "follow" }], [30, { kind: "way", way: "camera" }]]);
     expect([following(run), tracking(run), run.count, run.cam?.done, run.phaseAt]).toEqual([false, true, 0, 0, 30_000]);
+  });
+});
+
+// 53j, Kd 2026-12-17: "if user sets manual count or camera count after a exercise ends for the next exercies i think it should not
+// ask again ... what the user choosed at start that should continue"; a new workout asks again.
+describe("the choice is kept for the whole workout", () => {
+  const one = (e: RunExercise, rest: number | null = 0): RunExercise => ({ ...e, sets: sets(1, e.measuredIn === "time" ? 20 : 10, rest) });
+  const jump: RunExercise = { ...squat, exercise: "squat_jump", name: "Squat Jump" };
+  /** On the free plan: a movement's starter, and one that is not. */
+  const starter: RunExercise = { ...one(squat), starter: true };
+  const locked: RunExercise = { ...one(jump), starter: false };
+  const way = (w: "camera" | "hand", more: object = {}): Press => ({ kind: "way", way: w, ...more });
+  const cameraSet = (at: number): [number, Press] => [at, { kind: "cameraDone", of: NOW, end: end(10) }];
+  const state = (r: WorkoutRun) => [r.ex, asking(r), r.way, tracking(r)];
+
+  it("the worst thing first: Count manually, and the camera never comes on by itself in any exercise after it", () => {
+    let run = play([one(squat), one(jump), one(hold), one(squat)], [[2, way("hand")]]);
+    expect(state(run)).toEqual([0, false, "hand", false]);
+    run = more(run, [[20, { kind: "main" }]]);
+    expect(state(run)).toEqual([1, false, "hand", false]);
+    run = more(run, [[40, { kind: "main" }]]);
+    // A hold by hand with no rest before it gets ready first, as ever.
+    expect([...state(run), run.phase]).toEqual([2, false, "hand", false, "ready"]);
+    run = more(run, [[51, { kind: "tick" }], [72, { kind: "tick" }]]);
+    expect(state(run)).toEqual([3, false, "hand", false]);
+    expect(run.done.map((d) => d.counted)).toEqual(["hand", "hand", "timer"]);
+  });
+
+  it("Start with camera: the next exercises the camera counts start with it, unasked, after a rest or none", () => {
+    const none = play([one(squat), one(jump)], [[2, way("camera")], cameraSet(20)]);
+    expect(state(none)).toEqual([1, false, "camera", true]);
+    const resting = play([one(squat, 60), one(jump)], [[2, way("camera")], cameraSet(20)]);
+    expect([...state(resting), resting.phase]).toEqual([1, false, "camera", false, "rest"]);
+    expect(state(more(resting, [[81, { kind: "tick" }]]))).toEqual([1, false, "camera", true]);
+  });
+
+  it("an exercise the camera does not count is by hand, with nothing of the camera, and the one after it is as chosen again", () => {
+    let run = play([one(squat), one(curl), one(jump)], [[2, way("camera")], cameraSet(20)]);
+    expect([...state(run), run.cam]).toEqual([1, false, undefined, false, undefined]);
+    run = more(run, [[40, { kind: "main" }]]);
+    expect(state(run)).toEqual([2, false, "camera", true]);
+    expect(run.done[1]?.camera).toBeUndefined();
+  });
+
+  it("a workout whose first exercise the camera does not count asks at the first it does, and not before", () => {
+    const run = play([one(curl), one(squat), one(jump)], []);
+    expect([asking(run), run.way]).toEqual([false, undefined]);
+    expect(state(more(run, [[10, { kind: "main" }]]))).toEqual([1, true, undefined, false]);
+  });
+
+  it("Skip exercise keeps the choice; skipped at the question, the next exercise asks", () => {
+    expect(state(play([one(squat), one(jump)], [[2, way("camera")], [10, { kind: "skipExercise" }]]))).toEqual([1, false, "camera", true]);
+    expect(state(play([one(squat), one(jump)], [[2, way("hand")], [10, { kind: "skipExercise" }]]))).toEqual([1, false, "hand", false]);
+    expect(state(play([one(squat), one(jump)], [[2, { kind: "skipExercise" }]]))).toEqual([1, true, undefined, false]);
+  });
+
+  it("Start with camera pressed in a set by hand is the choice from then on", () => {
+    expect(state(play([one(squat), one(jump)], [[2, way("hand")], [5, way("camera")], cameraSet(20)]))).toEqual([1, false, "camera", true]);
+  });
+
+  it("a new workout asks again", () => {
+    const first = play([one(squat)], [[2, way("camera")], cameraSet(20)]);
+    expect(first.phase).toBe("done");
+    expect(state(play([one(squat)], []))).toEqual([0, true, undefined, false]);
+  });
+
+  it("the app closed and opened in the middle keeps it", () => {
+    const run = play([one(squat, 60), one(jump)], [[2, way("camera")], cameraSet(20)]);
+    const kept = workoutRunSchema.parse(JSON.parse(JSON.stringify(run)));
+    expect(state(more(reopened(kept), [[81, { kind: "tick" }]]))).toEqual([1, false, "camera", true]);
+    // A file kept before the choice was: the next exercise asks, as it did.
+    const before = workoutRunSchema.parse(JSON.parse(JSON.stringify({ ...run, choice: undefined, way: undefined })));
+    expect(state(more(before, [[81, { kind: "tick" }]]))).toEqual([1, true, undefined, false]);
+  });
+
+  it("the free plan: the camera counts the starters alone; the others are by hand and say why, and a starter after them is the camera's again", () => {
+    let run = play([starter, locked, starter], [[2, way("camera", { startersOnly: true })], cameraSet(20)]);
+    expect([...state(run), proOnly(run)]).toEqual([1, false, "hand", false, true]);
+    run = more(run, [[40, { kind: "main" }]]);
+    expect([...state(run), proOnly(run)]).toEqual([2, false, "camera", true, false]);
+  });
+
+  it("the free plan, the first exercise not a starter: the camera wanted, then counted by hand, and the starter after it is the camera's", () => {
+    const run = play([locked, starter], [[2, way("hand", { choice: "camera", startersOnly: true })], [20, { kind: "main" }]]);
+    expect(state(run)).toEqual([1, false, "camera", true]);
+    // Count manually at once is by hand for all, and nothing is said of KWAZO Pro.
+    const hand = play([locked, starter], [[2, way("hand")], [20, { kind: "main" }]]);
+    expect([...state(hand), proOnly(hand)]).toEqual([1, false, "hand", false, false]);
+  });
+
+  it("with KWAZO Pro, or the plan not known, every exercise the camera counts is the camera's", () => {
+    expect(state(play([starter, locked], [[2, way("camera", { startersOnly: false })], cameraSet(20)]))).toEqual([1, false, "camera", true]);
+    expect(state(play([starter, { ...locked, starter: undefined }], [[2, way("camera", { startersOnly: true })], cameraSet(20)]))).toEqual([1, false, "camera", true]);
   });
 });
 

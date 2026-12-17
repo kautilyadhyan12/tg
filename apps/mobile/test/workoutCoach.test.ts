@@ -218,6 +218,14 @@ describe("with the camera", () => {
     expect(ids(phone)).toEqual(["set_complete", "rest", "encourage", "next_exercise", "how_squat_jump"]);
   });
 
+  it("an exercise the workout no longer asks about begins by itself after the rest, so \"Get ready.\" is said before it", () => {
+    const phone = new Phone([cameraSquat(1), cameraJump(1)]).press({ kind: "way", way: "camera" });
+    phone.coach.howToSaid("squat", phone.now);
+    phone.cameraSet().wait(61);
+    expect(ids(phone)).toEqual(["set_complete", "rest", "encourage", "next_exercise", "how_squat_jump", "get_ready"]);
+    expect([phone.run.phase, phone.run.way]).toEqual(["set", "camera"]);
+  });
+
   it("followed with the clip: its timer has said the set is complete, and says \"Get ready.\" itself", () => {
     const phone = new Phone([cameraSquat(2)]).press({ kind: "way", way: "camera" }).press({ kind: "follow" }).wait(40).press({ kind: "followed", done: 10 });
     expect(ids(phone)).toEqual(["rest", "encourage"]);

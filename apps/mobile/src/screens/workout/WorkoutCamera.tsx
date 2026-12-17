@@ -29,13 +29,13 @@ import { CAMERA_OFF_WORDS, FollowAlong, FollowBox, FollowDone } from "../camera/
 import { useReference } from "../camera/Reference";
 import { useCameraReach } from "../library/useCameraReach";
 import { SeeProButton } from "../pro/SeePro";
-import { ASK_PRIVACY, COUNT_MANUALLY, OPEN_SETTINGS, REST_BOX_HOLD_WORDS, REST_BOX_WORDS, RESUMES_WORDS, START_WITH_CAMERA, askWords, lastSetNumber, restWords } from "./cameraWords";
+import { ASK_ONCE, ASK_PRIVACY, COUNT_MANUALLY, OPEN_SETTINGS, REST_BOX_HOLD_WORDS, REST_BOX_WORDS, RESUMES_WORDS, START_WITH_CAMERA, askWords, lastSetNumber, restWords } from "./cameraWords";
 import { gradeLight } from "./formWords";
 import { countdown, mainWords } from "./words";
 import type { SoundSwitch } from "./WorkoutLayer";
 
 // The camera in the workout (ROADMAP Stage 5 64b-ii; spec Part 2 §11.8 steps 3 to 6; Kd's drawing of 2026-11-28 and his
-// words for its question): as an exercise the camera counts starts, the question, every time; then the camera screen of 53a
+// words for its question): as the first exercise the camera counts starts, the question, once a workout (53j); then the camera screen of 53a
 // unchanged, its box, Follow along and Count this set myself; the set ends by itself at its target with what the camera
 // judged, and the rest after it is read from where the person stands, with the camera off. Every step is the workout's own
 // (`workoutRun.ts`); these screens only draw it and hand the camera's answers in.
@@ -103,8 +103,9 @@ function useStartCamera(onGranted: () => void): { off: boolean; go: () => void }
 /** The camera's words for what KWAZO Pro adds to this exercise of the workout (21e-iv-b). */
 const proWordsOf = (camera: CameraExercise | null): string => cameraWithProWords(camera !== null && coaches(camera) ? "camera_coaches" : "camera_counts");
 
-/** The question as an exercise the camera counts starts (Kd's words, board 1): from a box at the foot, over the workout's own
- *  screen; asked every time, nothing remembered. On the free plan, for an exercise that is not its movement's starter
+/** The question as the first exercise the camera counts starts (Kd's words, board 1): from a box at the foot, over the workout's
+ *  own screen; asked once a workout, its answer kept for the exercises after it, which the box says where there are any (53j; Kd,
+ *  2026-12-17). On the free plan, for an exercise that is not its movement's starter
  *  (21e-iv-b), it is asked as for everybody, and choosing the camera says, in this box, that it comes with KWAZO Pro, with See
  *  KWAZO Pro and Count manually (Kd's click-through: "option should as before when tap camera option shows see kwazo pro"). */
 export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) => void }) {
@@ -112,12 +113,15 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
   const { exercise } = setOf(run);
   const camera = cameraFor(exercise.exercise, exercise.measuredIn);
   const words = askWords(exercise.name, exercise.measuredIn, camera !== null && coaches(camera));
-  const locked = cameraLocked(useCameraReach(), exercise.starter);
-  // Which of the workout's exercises the camera was chosen for, and said to come with KWAZO Pro: the next exercise asks afresh.
+  const reach = useCameraReach();
+  const locked = cameraLocked(reach, exercise.starter);
+  const startersOnly = reach.starterOnly;
+  const more = run.exercises.some((e, i) => i > run.ex && e.camera === true);
+  // Which of the workout's exercises the camera was chosen for, and said to come with KWAZO Pro.
   const [proFor, setProFor] = useState<number | null>(null);
   const pro = locked && proFor === run.ex;
   const start = useStartCamera(() => {
-    press({ kind: "way", way: "camera" });
+    press({ kind: "way", way: "camera", startersOnly });
   });
   // The camera's own settings matter only where it can start.
   const off = start.off && !locked;
@@ -141,6 +145,7 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
           {pro ? proWordsOf(camera) : off ? CAMERA_OFF.line : words.line}
         </Txt>
         {off || pro ? null : <Txt kind="small">{ASK_PRIVACY}</Txt>}
+        {off || pro || !more ? null : <Txt kind="strong">{ASK_ONCE}</Txt>}
         <View style={styles.askRow}>
           {pro ? (
             <SeeProButton />
@@ -156,7 +161,8 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
             label={COUNT_MANUALLY}
             kind="link"
             onPress={() => {
-              press({ kind: "way", way: "hand" });
+              // The camera wanted, and this exercise's left to KWAZO Pro: the ones the camera may count are still counted by it.
+              press(pro ? { kind: "way", way: "hand", choice: "camera", startersOnly } : { kind: "way", way: "hand" });
             }}
           />
         </View>
@@ -171,9 +177,10 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
  *  (`CameraProSaid`), and the row of links stays as it is. */
 export function StartCameraLink({ run, press, onLocked }: { run: WorkoutRun; press: (p: Press) => void; onLocked: () => void }) {
   const { exercise } = setOf(run);
-  const locked = cameraLocked(useCameraReach(), exercise.starter);
+  const reach = useCameraReach();
+  const locked = cameraLocked(reach, exercise.starter);
   const start = useStartCamera(() => {
-    press({ kind: "way", way: "camera" });
+    press({ kind: "way", way: "camera", startersOnly: reach.starterOnly });
   });
   if (locked) return <Button label={START_WITH_CAMERA} kind="link" onPress={onLocked} />;
   if (start.off) return <Button label={OPEN_SETTINGS} kind="link" say={`${CAMERA_OFF.title}. ${OPEN_SETTINGS}`} onPress={() => void Linking.openSettings()} />;

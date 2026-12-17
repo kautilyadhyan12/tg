@@ -1335,8 +1335,9 @@ read as a reference for the idea only.
    adds an exercise of their own (RULINGS 2026-08-16 stands).
 2. **Start** opens ONE screen for the whole workout: each exercise with its sets (reps,
    time, weight), the rest timer and the next exercise (item 64).
-3. For each exercise the person picks **Camera** or **Count myself**, every time; nothing is
-   remembered. Count this set myself stays on the camera screen (RULINGS 2026-08-07).
+3. The person picks **Camera** or **Count manually** once a workout, as its first exercise the camera
+   counts starts; the exercises after it keep the choice, and a new workout asks again (Kd, 2026-12-17,
+   53j; every exercise asked until then). Count this set myself stays on the camera screen (RULINGS 2026-08-07).
 4. With the camera, the exercise's reference picture shows where the phone goes and which
    way to face, with one line: "Set up your phone like the picture. From another angle the
    count may be wrong." The set starts at once; nothing waits for a check to pass. If the
@@ -4359,7 +4360,7 @@ every set has many wordings, not two or three, since a member who trains every d
   five counted reps with nothing said, never two running but for "Last one." (`coach.test.ts`).
 - **During a hold:** "Halfway." from 20 s as before, and "Keep holding." after 15 s held with nothing said, never within 5 s of
   "Halfway." to come or of the end.
-- **The wordings:** every line said each set has 6, the encouragement at a set's end 20, "Keep going." 11, "Keep holding." 5. How often a line was said is
+- **The wordings:** every line said each set has 6, the encouragement at a set's end 19, "Keep going." 11, "Keep holding." 5. How often a line was said is
   kept for the whole workout (one map, handed to each set's `Coach`), so every wording is heard before one comes back; the order is the
   workout's own, worked out from its id (`wordingAt`). Until 53j each set counted from nothing, so the second wordings of the count's
   lines were never heard.
@@ -4371,8 +4372,8 @@ every set has many wordings, not two or three, since a member who trains every d
   each to it); one counted by hand with no how-to recorded has the rest's other lines.
 - **The player** (`VoiceQueue`) says several clips one after the other; a newer line takes the place of those still to come. A clip has
   a player of the phone's only while it is said (`OneClip`): until 53j each clip heard kept its own, an ExoPlayer with its decoder and
-  sound track, for as long as the app was open, which many wordings would have turned into dozens. The 214 clips take 7.9 MB in the
-  app, 1.6 MB of it 53j's 82.
+  sound track, for as long as the app was open, which many wordings would have turned into dozens. The 213 clips take 7.9 MB in the
+  app, 1.6 MB of it 53j's 81.
 
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say
   this line after this line … it should be relevent to the scene"*). A line belongs to one
@@ -5363,13 +5364,17 @@ The camera in the workout (§11.8 steps 3 to 6):
 - **Which exercises:** those the camera counts on this phone, the same way the Library measures them (`cameraFor`: today the
   Squat, judged by its camera file, and the Kettlebell Goblet Squat, counted by the squat's movement with no form rules of its
   own), marked as Start workout is pressed (`RunExercise.camera`); a phone without the camera's module marks none.
-- **The question,** as such an exercise starts, every time, nothing remembered (`asking`; the set, or a hold's get-ready, waits
+- **The question,** once a workout, as the first such exercise starts (`asking`; the set, or a hold's get-ready, waits
   for it): a box at the foot, in Kd's words, "SQUAT", "Live form check", "Use your camera for automatic rep counts and
   feedback.", "Your phone processes the camera feed. KWAZO never saves the video or sends it to servers or any third
   party.", Start with camera, Count manually. An exercise with no form rules has no title, its name alone heading the box, never a
   form check (Kd, of a title "Live rep count": *"remove it"*).
   The camera turned off for the app: "Camera access is off", Open
-  settings. The answer holds for that exercise's sets in this workout; the next exercise is asked afresh.
+  settings. The answer is kept for every exercise after it in this workout (`choice`; Kd, 2026-12-17, 53j), which the box says where
+  the camera counts another ("Your choice is kept for this whole workout."); a new workout asks again. Start with camera in a set by
+  hand changes it from there on. An exercise the camera does not count is by hand and leaves the choice as it was; Follow along is
+  for its own exercise. On the free plan the exercises that are not a movement's starter are by hand, and the first set of each says
+  why, with See KWAZO Pro (`proOnly`); the camera wanted at such an exercise still counts the starters after it.
 - **The steps** (`workoutRun.ts`, table-tested in `test/workoutCamera.test.ts`): chosen, each set is counted by the camera
   (`cam`: what the set took of the camera's count, none while paused, the person's own + and − beside it), and a hold is timed
   by the camera with no get-ready. At its target the screen ends the set with what the camera judged (`cameraDone`, the

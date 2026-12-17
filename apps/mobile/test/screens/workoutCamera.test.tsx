@@ -21,7 +21,7 @@ import { CAMERA_OFF } from "../../src/look/cameraWords";
 import { forgetStores } from "../../src/library/myWorkout";
 import { LIBRARY_PATH } from "../../src/library/store";
 import { PAUSED_WORDS, SET_UP_WORDS, STOPPED_WORDS } from "../../src/screens/camera/CameraSet";
-import { ASK_PRIVACY, RESUMES_WORDS } from "../../src/screens/workout/cameraWords";
+import { ASK_ONCE, ASK_PRIVACY, RESUMES_WORDS } from "../../src/screens/workout/cameraWords";
 import type { Ask } from "../../src/session/calls";
 import { fakeServer, kept, memoryStore, RAVI, tokens, type Reply } from "../kit";
 
@@ -270,15 +270,46 @@ describe("the question", () => {
     expect(screen.getByText("Live form check")).toBeTruthy();
     expect(screen.getByText("Use your camera for automatic rep counts and feedback.")).toBeTruthy();
     expect(screen.getByText(ASK_PRIVACY)).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Count manually" }));
-    await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
-    // The next exercise the camera counts is asked about afresh.
+    // The answer holds for the exercise after it too (53j), and the box says so.
+    expect(screen.getByText(ASK_ONCE)).toBeTruthy();
+    // Skipped unanswered, the next exercise the camera counts asks.
+    await fireEvent.press(screen.getByRole("button", { name: "Skip exercise" }));
     const box = within(await screen.findByTestId("camera-ask"));
+    expect(box.queryByText(ASK_ONCE)).toBeNull();
     // No mistake its camera checks yet (the squat jump: every one marked, none checked; the kettlebell goblet squat checks the
     // squat's since 54k-i): its name heads the box, with no title, and never "Live form check".
     expect(box.getByText("Squat Jump")).toBeTruthy();
     expect(box.getByText("Use your camera for automatic rep counts and feedback.")).toBeTruthy();
     expect(screen.queryByText(/form check|rep count$/i)).toBeNull();
+  });
+
+  it("Count manually holds for the next exercise: no question, no camera; a new workout asks again (53j)", async () => {
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }, { id: "squat_jump", sets: 1, reps: 3, rest: null }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Count manually" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
+    expect((await screen.findAllByText("Squat Jump")).length).toBeGreaterThan(0);
+    expect(screen.queryByTestId("camera-ask")).toBeNull();
+    expect(cameraOn()).toBe(false);
+    expect(poseCamera.actives).toEqual([]);
+    // The camera is still one press away.
+    expect(screen.getByRole("button", { name: "Start with camera" })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
+    expect(await screen.findByText("Workout complete")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Start workout" }));
+    expect(await screen.findByTestId("camera-ask")).toBeTruthy();
+  });
+
+  it("Start with camera holds for the next exercise: its camera comes on by itself (53j)", async () => {
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }, { id: "squat_jump", sets: 1, reps: 3, rest: null }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await play(SQUATS);
+    expect(await screen.findByText(/^Squat Jump · Set 1 of 1$/)).toBeTruthy();
+    expect(screen.queryByTestId("camera-ask")).toBeNull();
+    expect(cameraOn()).toBe(true);
+    expect(screen.getByLabelText("00 / 3")).toBeTruthy();
   });
 
   it("the camera turned off for the app in the phone's settings: the question says so, with the settings and Count manually", async () => {
@@ -648,6 +679,7 @@ describe("the coach in the rest (53j)", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Follow along" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Time, weight, pause" }));
     await fireEvent.press(screen.getByRole("button", { name: /^Set done/ }));
+    await fireEvent.press(await screen.findByRole("button", { name: "One rep more" }));
     const hushed = sounds.hushed;
     await fireEvent.press(await screen.findByRole("button", { name: /^Done · \d+ reps?$/ }));
     expect(ids()).toEqual(["get_ready", "set_complete", "rest", "encourage"]);
@@ -768,10 +800,10 @@ describe("back from the camera's question (Kd's click-through of 63e)", () => {
   });
 
   it("a later question, a set already done: back puts the workout away, still in progress", async () => {
-    keptWorkout([{ id: "kettlebell_goblet_squat", sets: 1, reps: 3, rest: null }, { id: "squat", sets: 1, reps: 3, rest: null }]);
-    await start(server().ask);
-    await fireEvent.press(within(await screen.findByTestId("camera-ask")).getByRole("button", { name: "Count manually" }));
-    await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
+    // The first exercise is one the camera does not count, so the workout asks at its second.
+    keptWorkout([{ id: "box_squat", sets: 1, reps: 3, rest: null }, { id: "squat", sets: 1, reps: 3, rest: null }]);
+    await start(server(download((e) => (e["id"] === "kettlebell_goblet_squat" ? { ...e, id: "box_squat" } : e))).ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Set done · 3 reps" }));
     expect(within(await screen.findByTestId("camera-ask")).getByText("SQUAT")).toBeTruthy();
     await back();
     expect(await screen.findByText("Workout in progress")).toBeTruthy();
@@ -959,6 +991,21 @@ describe("the free plan's camera (21e-iv-b; Kd's click-through: \"option should 
     expect(await screen.findByText("Live form check comes with KWAZO Pro.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "See KWAZO Pro" })).toBeTruthy();
     expect(cameraOn()).toBe(false);
+  });
+
+  it("the camera chosen at Squat, a starter: Kettlebell Goblet Squat after it is by hand, unasked, and says why with nothing pressed (53j)", async () => {
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }, { id: "kettlebell_goblet_squat", sets: 2, reps: 3, rest: null }]);
+    await start(server(download(), true).ask);
+    await settle(50);
+    await fireEvent.press(within(await screen.findByTestId("camera-ask")).getByRole("button", { name: "Start with camera" }));
+    await play(SQUATS);
+    expect(await screen.findByTestId("camera-pro-said")).toBeTruthy();
+    expect(screen.getByText("Live form check comes with KWAZO Pro.")).toBeTruthy();
+    expect(screen.queryByTestId("camera-ask")).toBeNull();
+    expect(cameraOn()).toBe(false);
+    // Said once, on its first set.
+    await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
+    expect(screen.queryByTestId("camera-pro-said")).toBeNull();
   });
 
   it("Squat, a starter, starts the camera on the free plan", async () => {

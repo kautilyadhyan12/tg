@@ -213,7 +213,6 @@ import clip_encourage_16 from "../../assets/voice/encourage_16.m4a";
 import clip_encourage_17 from "../../assets/voice/encourage_17.m4a";
 import clip_encourage_18 from "../../assets/voice/encourage_18.m4a";
 import clip_encourage_19 from "../../assets/voice/encourage_19.m4a";
-import clip_encourage_20 from "../../assets/voice/encourage_20.m4a";
 
 /** The lines file's version the clips were recorded for. */
 export const VOICE_CLIPS_VERSION = 22;
@@ -322,5 +321,5 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   workout_complete: [clip_workout_complete_1, clip_workout_complete_2, clip_workout_complete_3, clip_workout_complete_4, clip_workout_complete_5],
   keep_going: [clip_keep_going_1, clip_keep_going_2, clip_keep_going_3, clip_keep_going_4, clip_keep_going_5, clip_keep_going_6, clip_keep_going_7, clip_keep_going_8, clip_keep_going_9, clip_keep_going_10, clip_keep_going_11],
   keep_holding: [clip_keep_holding_1, clip_keep_holding_2, clip_keep_holding_3, clip_keep_holding_4, clip_keep_holding_5],
-  encourage: [clip_encourage_1, clip_encourage_2, clip_encourage_3, clip_encourage_4, clip_encourage_5, clip_encourage_6, clip_encourage_7, clip_encourage_8, clip_encourage_9, clip_encourage_10, clip_encourage_11, clip_encourage_12, clip_encourage_13, clip_encourage_14, clip_encourage_15, clip_encourage_16, clip_encourage_17, clip_encourage_18, clip_encourage_19, clip_encourage_20],
+  encourage: [clip_encourage_1, clip_encourage_2, clip_encourage_3, clip_encourage_4, clip_encourage_5, clip_encourage_6, clip_encourage_7, clip_encourage_8, clip_encourage_9, clip_encourage_10, clip_encourage_11, clip_encourage_12, clip_encourage_13, clip_encourage_14, clip_encourage_15, clip_encourage_16, clip_encourage_17, clip_encourage_18, clip_encourage_19],
 };
