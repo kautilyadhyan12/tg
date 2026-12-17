@@ -388,6 +388,30 @@ describe('the gym’s own details', () => {
     expect(screen.getByLabelText('Time zone').value).toBe('America/Chicago');
   });
 
+  it('reads as New business does: no examples in the boxes, no Optional, no lines under Country or Time zone (Kd, 2026-12-17)', async () => {
+    await openSettings();
+    expect(screen.getByLabelText('City').getAttribute('placeholder')).toBeNull();
+    expect(screen.getByLabelText('Postal address').getAttribute('placeholder')).toBeNull();
+    const form = within(screen.getByLabelText('City').closest('form'));
+    expect(form.queryByText('Optional')).toBeNull();
+    expect(form.queryByText(/decides the currency/i)).toBeNull();
+    expect(form.queryByText(/daily figures use this/i)).toBeNull();
+  });
+
+  it('a city the gym has cannot be emptied, and the page says so; a new one saves', async () => {
+    await openSettings();
+    fireEvent.change(screen.getByLabelText('City'), { target: { value: '' } });
+    expect(screen.getByText('Type the city your gym is in.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save changes' }).disabled).toBe(true);
+    // Enter in a box submits the form whatever the button is doing.
+    fireEvent.submit(screen.getByLabelText('City').closest('form'));
+    expect(orgService.updateOrg).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('City'), { target: { value: 'Dallas' } });
+    expect(screen.queryByText('Type the city your gym is in.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(orgService.updateOrg).toHaveBeenCalledWith(ORG.id, { city: 'Dallas' }));
+  });
+
   it('names the money the gym is billed in, and says we decide it', async () => {
     await openSettings();
     expect(screen.getByText(/billed in USD/i)).toBeTruthy();
@@ -507,14 +531,6 @@ describe('the gym’s own details', () => {
     orgService.getMine.mockResolvedValue({ data: { orgs: [ORG] } });
     await openSettings();
     expect(screen.queryByLabelText("Owner's mobile number")).toBeNull();
-  });
-
-  it('clears a city with null rather than an empty string', async () => {
-    await openSettings();
-    fireEvent.change(screen.getByLabelText('City'), { target: { value: '' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-    await waitFor(() => expect(orgService.updateOrg).toHaveBeenCalledTimes(1));
-    expect(orgService.updateOrg).toHaveBeenCalledWith(ORG.id, { city: null });
   });
 
   /** THE PICKER MUST CONTAIN THE GYM'S OWN ZONE, or opening Settings to fix a

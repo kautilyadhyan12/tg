@@ -39,12 +39,11 @@ import {
 // ruling: the server derives the gym's currency from it and REFUSES a country
 // we have no prices for, rather than quoting somebody else's money.
 
-/** A field: its label, the line under it, then the box (8 between, spec §17.11). */
-function Field({ label, hint, children }) {
+/** A field: its label, then the box (8 between, spec §17.11). */
+function Field({ label, children }) {
   return (
     <label className="c-field">
       <span className="c-label">{label}</span>
-      {hint ? <span className="c-hint">{hint}</span> : null}
       {children}
     </label>
   );
@@ -109,7 +108,7 @@ export default function NewGym() {
   const inIndia = country === 'IN';
   const mobileOk = !inIndia || normaliseIndianMobile(mobile) !== null;
   const canSubmit =
-    name.trim() !== '' && country !== '' && timezone.trim() !== '' && mobileOk && trainsHere !== null && agreed && !submitting;
+    name.trim() !== '' && city.trim() !== '' && country !== '' && timezone.trim() !== '' && mobileOk && trainsHere !== null && agreed && !submitting;
   const trainChoices = trainsHereChoices(orgType);
 
   const submit = async (e) => {
@@ -125,7 +124,7 @@ export default function NewGym() {
       // its own currency is a gym that can be billed in the wrong money.
       const res = await orgService.createOrg({
         name: name.trim(),
-        city: city.trim() === '' ? null : city.trim(),
+        city: city.trim(),
         orgType,
         country,
         timezone: timezone.trim(),
@@ -191,25 +190,23 @@ export default function NewGym() {
           value={name}
           onChange={(e) => setName(e.target.value)}
           maxLength={120}
-          placeholder={words.placeholder}
           aria-label={words.nameLabel}
           className="c-input"
         />
       </Field>
 
-      <Field label="City" hint="Optional">
+      <Field label="City">
         <input
           type="text"
           value={city}
           onChange={(e) => setCity(e.target.value)}
           maxLength={120}
-          placeholder="Austin"
           aria-label="City"
           className="c-input"
         />
       </Field>
 
-      <Field label="Country" hint="This decides the currency you are billed in.">
+      <Field label="Country">
         <Select newLook value={country} onChange={setCountry} options={countries} ariaLabel="Country" placeholder="Choose a country" />
       </Field>
 
@@ -222,7 +219,6 @@ export default function NewGym() {
             value={mobile}
             onChange={(e) => setMobile(e.target.value)}
             maxLength={40}
-            placeholder="98765 43210"
             aria-label="Mobile number"
             className="c-input"
           />
@@ -234,7 +230,7 @@ export default function NewGym() {
         </Field>
       ) : null}
 
-      <Field label="Timezone" hint="Your daily figures use this.">
+      <Field label="Timezone">
         {zones.length > 0 ? (
           // A native select for ~400 options: the OS picker scrolls and type-ahead
           // searches, which the app's own dropdown does not, and on a phone it is the

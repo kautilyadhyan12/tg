@@ -16,8 +16,10 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { BUSINESS_TERMS_CHANGED_MESSAGE, businessAgreedNow, memberListEntryDetailSchema } from '@app/shared';
 import { WEEK_STARTS, attendanceDay, attendee, overview } from './__fixtures__/overview';
 
-/** Create (15c): its one tick for KWAZO's Business Terms and Data Processing Agreement, then Create. */
+/** Create: the city when a test has not typed one (4d), the one tick for KWAZO's documents (15c), then Create. */
 const pressCreate = () => {
+  const city = screen.getByLabelText('City');
+  if (city.value === '') fireEvent.change(city, { target: { value: 'Pune' } });
   const tick = within(screen.getByTestId('terms-tick')).getByRole('checkbox');
   if (!tick.checked) fireEvent.click(tick);
   fireEvent.click(screen.getByText('Create'));
@@ -672,6 +674,32 @@ describe('Create a gym', () => {
     expect(orgService.createOrg.mock.calls[0][0]).toMatchObject({ country: 'IN', billingMobile: '98765 43210' });
   });
 
+  it('asks for the city, and Create waits for one (Kd, 2026-12-17)', async () => {
+    drawNew();
+    fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Pune Fitness' } });
+    fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '98765 43210' } });
+    fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
+    fireEvent.click(within(screen.getByTestId('terms-tick')).getByRole('checkbox'));
+    const create = screen.getByRole('button', { name: 'Create' });
+    expect(create.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('City'), { target: { value: '   ' } });
+    expect(create.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('City'), { target: { value: ' Pune ' } });
+    expect(create.disabled).toBe(false);
+    orgService.createOrg.mockResolvedValue({ data: { org: { ...ORG }, joinCode: null } });
+    fireEvent.click(create);
+    await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(1));
+    expect(orgService.createOrg.mock.calls[0][0].city).toBe('Pune');
+  });
+
+  it('no box holds an example, and no line explains the country or the time zone (Kd, 2026-12-17)', () => {
+    drawNew();
+    for (const name of ['Gym name', 'City', 'Mobile number']) expect(screen.getByLabelText(name).getAttribute('placeholder'), name).toBeNull();
+    expect(screen.queryByText('Optional')).toBeNull();
+    expect(screen.queryByText(/decides the currency/i)).toBeNull();
+    expect(screen.queryByText(/daily figures use this/i)).toBeNull();
+  });
+
   it('the owner can choose another country, and that one is sent', async () => {
     drawNew();
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Austin Barbell' } });
@@ -805,6 +833,7 @@ describe('Create a gym', () => {
     orgService.createOrg.mockResolvedValue({ data: { org: { ...ORG }, joinCode: null } });
     drawNew();
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
+    fireEvent.change(screen.getByLabelText('City'), { target: { value: 'Austin' } });
     await chooseCountry('United States');
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
     const tick = screen.getByTestId('terms-tick');

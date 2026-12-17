@@ -180,7 +180,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
    *
    *  Derived, the sentence appears the moment the box is emptied and no click is
    *  needed to earn it. */
-  const problem = gymDetailsProblem(draft, org?.orgType);
+  const problem = gymDetailsProblem(draft, org?.orgType, serverOrg);
   const canSave = patch !== null && problem === null && !saving && !readOnly;
   // A STRING, not "not null": the sentence below claims the country is missing,
   // and a missing FIELD (an api older than this build) is the same situation as
@@ -263,11 +263,11 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
           <input type="text" value={draft.name} onChange={(e) => edit('name', e.target.value)} maxLength={120} aria-label={words.nameLabel} className="c-input" />
         </Field>
 
-        <Field label="City" hint="Optional">
-          <input type="text" value={draft.city} onChange={(e) => edit('city', e.target.value)} maxLength={120} placeholder="Austin" aria-label="City" className="c-input" />
+        <Field label="City">
+          <input type="text" value={draft.city} onChange={(e) => edit('city', e.target.value)} maxLength={120} aria-label="City" className="c-input" />
         </Field>
 
-        <Field label="Country" id={SETTINGS_SECTION.country} hint={`This decides the currency your ${words.it} is billed in.`}>
+        <Field label="Country" id={SETTINGS_SECTION.country}>
           <Select newLook value={draft.country} onChange={(value) => edit('country', value)} options={countries} ariaLabel="Country" placeholder="Choose a country" />
         </Field>
         {/* WHAT THE GYM IS BILLED IN, ALWAYS: the server derives it and every row has one, so it
@@ -286,7 +286,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
           )}
         </div>
 
-        <Field label="Time zone" hint={`Your ${words.it}'s daily figures use this.`}>
+        <Field label="Time zone">
           {zones.length > 0 ? (
             // A native select for ~400 options: the system's picker scrolls and searches as you
             // type, which the app's own dropdown does not.
@@ -314,7 +314,6 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
             onChange={(e) => edit('postalAddress', e.target.value)}
             maxLength={GYM_POSTAL_ADDRESS_MAX_CHARS}
             rows={3}
-            placeholder={'12 High Street\nLeeds LS1 1AA'}
             aria-label="Postal address"
             className="c-area"
           />
@@ -329,7 +328,6 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
               value={draft.billingMobile}
               onChange={(e) => edit('billingMobile', e.target.value)}
               maxLength={40}
-              placeholder="98765 43210"
               aria-label="Owner's mobile number"
               className="c-input"
             />

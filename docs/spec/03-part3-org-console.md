@@ -4273,7 +4273,8 @@ businesses in {country}. If your gym is in another country, choose it here." and
 is a gym with no country. People who use the app for themselves may be anywhere. **New business
 starts on the country the browser's time zone is in** (4d; Kd, 2026-12-17, `rulings/2026-12-17-4d.md`),
 and the owner can choose another; a browser that hides its zone, or is in a country not on the list,
-starts it on "Choose a country", and Create waits for one. The server keeps the country sent.
+starts it on "Choose a country", and Create waits for one. The server keeps the country sent. Create waits
+for the city too, and Gym details can't empty it.
 
 **At the desk, three ways, each recorded on the bill or the sale:**
 - **The Square Terminal** (18d-vi): KWAZO sends the amount, on a bill or at Sell. For a
