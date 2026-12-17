@@ -1,4 +1,4 @@
-import { CameraSet, Coach, HoldRecord, MATCH_LIMITS, PHONE_LIMITS, SetRecord, type CameraCounts, type MatchFrame, type Say } from "@app/movement";
+import { COACH_LIMITS, CameraSet, Coach, HoldRecord, MATCH_LIMITS, PHONE_LIMITS, SetRecord, type CameraCounts, type MatchFrame, type Say } from "@app/movement";
 import type { EngineSetSummary, ExerciseCamera, SeenPerson } from "@app/shared";
 import { answerOf, frameOf } from "./poseFrame";
 import { COACH_WORDS } from "./voice";
@@ -197,10 +197,11 @@ export class LiveSet {
 
   /** `exercise`: the exercise's camera file, when it has one, which its summary and its corrections need; `set`: the set's
    *  number, from 1; `howTo`: whether this is the first set of its exercise the camera counts, where the coach says the
-   *  exercise's how-to (54a; by default, the first set). */
-  constructor(counts: CameraCounts, exercise: ExerciseCamera | null, set: number, howTo: boolean = set === 1) {
+   *  exercise's how-to (54a; by default, the first set); `said`: how often the coach said each line in the sets before, which
+   *  this set counts on (53j; nothing said yet, by default). */
+  constructor(counts: CameraCounts, exercise: ExerciseCamera | null, set: number, howTo: boolean = set === 1, said?: Map<string, number>) {
     this.camera = new CameraSet(counts);
-    this.coach = new Coach(exercise, COACH_WORDS);
+    this.coach = new Coach(exercise, COACH_WORDS, COACH_LIMITS, said);
     this.sayHowTo = howTo;
     this.record = exercise === null ? null : "hold" in counts ? new HoldRecord(exercise, counts.hold, set) : new SetRecord(exercise, counts.movement, set);
   }

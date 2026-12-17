@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { File, Paths } from "expo-file-system";
-import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
+import { AppState, StyleSheet, type AppStateStatus, type StyleProp, type ViewStyle } from "react-native";
 import { decodeBodyPoints } from "../../../../packages/movement/scripts/bodyPoints";
 import { App } from "../../src/App";
 import type { PoseEvent } from "../../src/camera/poseFrame";
@@ -21,7 +21,7 @@ import { CAMERA_OFF } from "../../src/look/cameraWords";
 import { forgetStores } from "../../src/library/myWorkout";
 import { LIBRARY_PATH } from "../../src/library/store";
 import { PAUSED_WORDS, SET_UP_WORDS, STOPPED_WORDS } from "../../src/screens/camera/CameraSet";
-import { ASK_PRIVACY, RESUMES_WORDS } from "../../src/screens/workout/cameraWords";
+import { ASK_ONCE, ASK_PRIVACY, RESUMES_WORDS } from "../../src/screens/workout/cameraWords";
 import type { Ask } from "../../src/session/calls";
 import { fakeServer, kept, memoryStore, RAVI, tokens, type Reply } from "../kit";
 
@@ -37,7 +37,7 @@ interface PoseCameraFake {
   reset: () => void;
 }
 const poseCamera = jest.requireMock<{ poseCamera: PoseCameraFake }>("../../src/camera/poseCameraNative").poseCamera;
-const camera = jest.requireMock<{ camera: { permission: unknown; afterAsk: unknown; asked: number } }>("expo-camera").camera;
+const camera = jest.requireMock<{ camera: { permission: unknown; afterAsk: unknown; asked: number; late: boolean } }>("expo-camera").camera;
 const sounds = jest.requireMock<{ sounds: { played: string[]; spoken: { id: string; index: number }[]; lasting: { id: string; index: number }[]; hushed: number } }>("../../src/sound/soundNative").sounds;
 
 const GRANTED = { granted: true, canAskAgain: true, status: "granted", expires: "never" };
@@ -189,6 +189,7 @@ beforeEach(() => {
   camera.permission = GRANTED;
   camera.afterAsk = GRANTED;
   camera.asked = 0;
+  camera.late = false;
   sounds.played.length = 0;
   sounds.spoken.length = 0;
   sounds.lasting.length = 0;
@@ -232,10 +233,10 @@ describe("the worst thing first", () => {
     expect(screen.getByText(RESUMES_WORDS)).toBeTruthy();
     expect(screen.getByText("Set 2 of 2 · 3 reps")).toBeTruthy();
     // The coach said the squat's how-to as its first set began, and that the set was complete: her squats' knees seen and
-    // right, "Set complete. Great form." (54a).
-    expect(sounds.spoken.map((c) => c.id)).toEqual(["how_squat", "last_one", "great_set"]);
-    // "Set complete. Great form." is true whenever heard: never dropped for waiting behind a long line (the camera hunt's B4).
-    expect(sounds.lasting.map((c) => c.id)).toEqual(["great_set"]);
+    // right, "Set complete. Great form." (54a), then that it is time to rest (53j).
+    expect(sounds.spoken.map((c) => c.id)).toEqual(["how_squat", "last_one", "great_set", "rest"]);
+    // Both are true whenever heard: never dropped for waiting behind a long line (the camera hunt's B4).
+    expect(sounds.lasting.map((c) => c.id)).toEqual(["great_set", "rest"]);
     // Skip rest: the next set is the camera's, nothing asked.
     await fireEvent.press(screen.getByRole("button", { name: "Skip rest" }));
     expect(await screen.findByTestId("pose-camera")).toBeTruthy();
@@ -270,15 +271,46 @@ describe("the question", () => {
     expect(screen.getByText("Live form check")).toBeTruthy();
     expect(screen.getByText("Use your camera for automatic rep counts and feedback.")).toBeTruthy();
     expect(screen.getByText(ASK_PRIVACY)).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Count manually" }));
-    await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
-    // The next exercise the camera counts is asked about afresh.
+    // The answer holds for the exercise after it too (53j), and the box says so.
+    expect(screen.getByText(ASK_ONCE)).toBeTruthy();
+    // Skipped unanswered, the next exercise the camera counts asks.
+    await fireEvent.press(screen.getByRole("button", { name: "Skip exercise" }));
     const box = within(await screen.findByTestId("camera-ask"));
+    expect(box.queryByText(ASK_ONCE)).toBeNull();
     // No mistake its camera checks yet (the squat jump: every one marked, none checked; the kettlebell goblet squat checks the
     // squat's since 54k-i): its name heads the box, with no title, and never "Live form check".
     expect(box.getByText("Squat Jump")).toBeTruthy();
     expect(box.getByText("Use your camera for automatic rep counts and feedback.")).toBeTruthy();
     expect(screen.queryByText(/form check|rep count$/i)).toBeNull();
+  });
+
+  it("Count manually holds for the next exercise: no question, no camera; a new workout asks again (53j)", async () => {
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }, { id: "squat_jump", sets: 1, reps: 3, rest: null }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Count manually" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
+    expect((await screen.findAllByText("Squat Jump")).length).toBeGreaterThan(0);
+    expect(screen.queryByTestId("camera-ask")).toBeNull();
+    expect(cameraOn()).toBe(false);
+    expect(poseCamera.actives).toEqual([]);
+    // The camera is still one press away.
+    expect(screen.getByRole("button", { name: "Start with camera" })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
+    expect(await screen.findByText("Workout complete")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Start workout" }));
+    expect(await screen.findByTestId("camera-ask")).toBeTruthy();
+  });
+
+  it("Start with camera holds for the next exercise: its camera comes on by itself (53j)", async () => {
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }, { id: "squat_jump", sets: 1, reps: 3, rest: null }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await play(SQUATS);
+    expect(await screen.findByText(/^Squat Jump · Set 1 of 1$/)).toBeTruthy();
+    expect(screen.queryByTestId("camera-ask")).toBeNull();
+    expect(cameraOn()).toBe(true);
+    expect(screen.getByLabelText("00 / 3")).toBeTruthy();
   });
 
   it("the camera turned off for the app in the phone's settings: the question says so, with the settings and Count manually", async () => {
@@ -599,9 +631,106 @@ describe("the camera's sounds and voice (53h)", () => {
     await openBox();
     await fireEvent.press(within(screen.getByTestId("camera-box")).getByRole("button", { name: "One rep more" }));
     expect(await screen.findByTestId("camera-rest")).toBeTruthy();
-    expect(sounds.spoken[sounds.spoken.length - 1]?.id).toBe("set_complete");
     expect(sounds.spoken.some((c) => c.id === "great_set")).toBe(false);
-    expect(sounds.lasting.map((c) => c.id)).toEqual(["set_complete"]);
+    expect(sounds.lasting.map((c) => c.id)).toEqual(["set_complete", "rest", "encourage"]);
+  });
+});
+
+// The coach through the whole workout (53j): the rules are test/workoutCoach.test.ts's; here, that the screens speak by them.
+describe("the coach in the rest (53j)", () => {
+  const ids = () => sounds.spoken.map((c) => c.id);
+  const howTosFile = () => new File(Paths.document, `workout-how-tos-${RAVI.id}.json`);
+
+  it("a set counted by hand: its end and the rest are said, nothing cuts them short, and Skip rest stops the voice", async () => {
+    keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: 60 }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Count manually" }));
+    const hushed = sounds.hushed;
+    await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
+    expect(ids()).toEqual(["set_complete", "rest", "encourage"]);
+    expect(sounds.hushed).toBe(hushed);
+    await fireEvent.press(await screen.findByRole("button", { name: "Skip rest" }));
+    expect(sounds.hushed).toBe(hushed + 1);
+    await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
+    expect(ids().at(-1)).toBe("workout_complete");
+  });
+
+  // The fault this job found: every set said its lines in the same first words.
+  it("two camera sets in a row say the same line in other words: the count of what was said is the whole workout's", async () => {
+    keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: 60 }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await play(SQUATS);
+    await fireEvent.press(await screen.findByRole("button", { name: "Skip rest" }));
+    await screen.findByTestId("pose-camera");
+    await play(SQUATS);
+    expect(await screen.findByText("Workout complete")).toBeTruthy();
+    const last = sounds.spoken.filter((c) => c.id === "last_one").map((c) => c.index);
+    expect(last).toHaveLength(2);
+    expect(new Set(last).size).toBe(2);
+  });
+
+  it("as the rest runs out the workout's own clock has \"Get ready.\" said, with nothing pressed", async () => {
+    keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: 6 }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Count manually" }));
+    // The workout's clock moves only while the app is in front, which a test's phone does not say by itself.
+    const was = Object.getOwnPropertyDescriptor(AppState, "currentState");
+    Object.defineProperty(AppState, "currentState", { value: "active", configurable: true, writable: true });
+    try {
+      await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
+      expect(ids()).toEqual(["set_complete"]);
+      await settle(1500);
+      expect(ids()).toEqual(["set_complete", "get_ready"]);
+    } finally {
+      if (was !== undefined) Object.defineProperty(AppState, "currentState", was);
+    }
+  });
+
+  it("the rest after a set followed with its clip: said once the person has given their reps, and not cut short as the clip's screen goes", async () => {
+    keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: 60 }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await screen.findByTestId("pose-camera");
+    await fireEvent.press(screen.getByRole("button", { name: "Follow along" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Time, weight, pause" }));
+    await fireEvent.press(screen.getByRole("button", { name: /^Set done/ }));
+    await fireEvent.press(await screen.findByRole("button", { name: "One rep more" }));
+    const hushed = sounds.hushed;
+    await fireEvent.press(await screen.findByRole("button", { name: /^Done · \d+ reps?$/ }));
+    expect(ids()).toEqual(["get_ready", "set_complete", "rest", "encourage"]);
+    expect(sounds.hushed).toBe(hushed);
+  });
+
+  it("sound off: a set by hand and its rest say nothing", async () => {
+    keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: 60 }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Count manually" }));
+    await fireEvent.press(screen.getByRole("switch", { name: "Sound" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
+    expect(ids()).toEqual([]);
+  });
+
+  it("the how-to said as the camera's set is set up is kept on the phone; a member who has heard it in three workouts does not hear it", async () => {
+    keptWorkout([{ id: "squat", sets: 1, reps: 10, rest: null }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await play(SQUATS.slice(0, 40));
+    expect(ids()).toContain("how_squat");
+    await settle(50);
+    const kept1 = JSON.parse(await howTosFile().text()) as { squat: { workouts: number; at: number } };
+    expect(kept1.squat.workouts).toBe(1);
+    await screen.unmount();
+    forgetStores();
+    // Another workout, some days on, the how-to heard in three before it.
+    for (const one of Paths.document.list()) if (one.name.startsWith("workout-now")) one.delete();
+    howTosFile().write(JSON.stringify({ squat: { workouts: 3, at: Date.now() - 2 * 24 * 60 * 60_000, workoutId: "before", due: true, said: true } }));
+    sounds.spoken.length = 0;
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await play(SQUATS);
+    expect(screen.getByLabelText("03 / 10")).toBeTruthy();
+    expect(ids()).not.toContain("how_squat");
   });
 });
 
@@ -687,10 +816,10 @@ describe("back from the camera's question (Kd's click-through of 63e)", () => {
   });
 
   it("a later question, a set already done: back puts the workout away, still in progress", async () => {
-    keptWorkout([{ id: "kettlebell_goblet_squat", sets: 1, reps: 3, rest: null }, { id: "squat", sets: 1, reps: 3, rest: null }]);
-    await start(server().ask);
-    await fireEvent.press(within(await screen.findByTestId("camera-ask")).getByRole("button", { name: "Count manually" }));
-    await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
+    // The first exercise is one the camera does not count, so the workout asks at its second.
+    keptWorkout([{ id: "box_squat", sets: 1, reps: 3, rest: null }, { id: "squat", sets: 1, reps: 3, rest: null }]);
+    await start(server(download((e) => (e["id"] === "kettlebell_goblet_squat" ? { ...e, id: "box_squat" } : e))).ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Set done · 3 reps" }));
     expect(within(await screen.findByTestId("camera-ask")).getByText("SQUAT")).toBeTruthy();
     await back();
     expect(await screen.findByText("Workout in progress")).toBeTruthy();
@@ -878,6 +1007,129 @@ describe("the free plan's camera (21e-iv-b; Kd's click-through: \"option should 
     expect(await screen.findByText("Live form check comes with KWAZO Pro.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "See KWAZO Pro" })).toBeTruthy();
     expect(cameraOn()).toBe(false);
+  });
+
+  it("the camera chosen at Squat, a starter: Kettlebell Goblet Squat after it is by hand, unasked, and says why with nothing pressed (53j)", async () => {
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }, { id: "kettlebell_goblet_squat", sets: 2, reps: 3, rest: null }]);
+    await start(server(download(), true).ask);
+    await settle(50);
+    await fireEvent.press(within(await screen.findByTestId("camera-ask")).getByRole("button", { name: "Start with camera" }));
+    await play(SQUATS);
+    expect(await screen.findByTestId("camera-pro-said")).toBeTruthy();
+    expect(screen.getByText("Live form check comes with KWAZO Pro.")).toBeTruthy();
+    expect(screen.queryByTestId("camera-ask")).toBeNull();
+    expect(cameraOn()).toBe(false);
+    // Said once, on its first set.
+    await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
+    expect(screen.queryByTestId("camera-pro-said")).toBeNull();
+  });
+
+  // Round one, H1: the camera turned back on from Follow along lost the free plan's lock for every exercise after it.
+  it("Follow along and back to the camera at Squat: Kettlebell Goblet Squat after it is still by hand", async () => {
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }, { id: "kettlebell_goblet_squat", sets: 1, reps: 3, rest: null }]);
+    await start(server(download(), true).ask);
+    await settle(50);
+    await fireEvent.press(within(await screen.findByTestId("camera-ask")).getByRole("button", { name: "Start with camera" }));
+    await screen.findByTestId("pose-camera");
+    await fireEvent.press(screen.getByRole("button", { name: "Follow along" }));
+    await fireEvent.press(await screen.findByRole("button", { name: /^Camera off/ }));
+    expect(await screen.findByTestId("pose-camera")).toBeTruthy();
+    await play(SQUATS);
+    expect(await screen.findByTestId("camera-pro-said")).toBeTruthy();
+    expect(cameraOn()).toBe(false);
+  });
+
+  // Round one, H4: the camera came on for a starter though the phone had never been asked.
+  it("the phone never asked for its camera: the starter after an exercise that is not one asks the workout's question, then the phone's, before any camera", async () => {
+    camera.permission = { granted: false, canAskAgain: true, status: "undetermined", expires: "never" };
+    keptWorkout([{ id: "kettlebell_goblet_squat", sets: 1, reps: 3, rest: null }, { id: "squat", sets: 1, reps: 3, rest: null }]);
+    await start(server(download(), true).ask);
+    await settle(50);
+    const first = within(await screen.findByTestId("camera-ask"));
+    await fireEvent.press(first.getByRole("button", { name: "Start with camera" }));
+    await fireEvent.press(await first.findByRole("button", { name: "Count manually" }));
+    expect(camera.asked).toBe(0);
+    await fireEvent.press(await screen.findByRole("button", { name: "Set done · 3 reps" }));
+    const again = within(await screen.findByTestId("camera-ask"));
+    expect(again.getByText("SQUAT")).toBeTruthy();
+    expect(cameraOn()).toBe(false);
+    await fireEvent.press(again.getByRole("button", { name: "Start with camera" }));
+    expect(await screen.findByTestId("pose-camera")).toBeTruthy();
+    expect(camera.asked).toBe(1);
+  });
+
+  // The re-check's N1: a phone says whether its camera is allowed only a moment after the screen asks.
+  it.each([["not allowed: the question, with the camera's screen never drawn and the voice never cut off", false], ["allowed: the camera", true]])("the phone's answer comes a moment late, %s", async (_, allowed) => {
+    camera.late = true;
+    if (!allowed) camera.permission = { granted: false, canAskAgain: true, status: "undetermined", expires: "never" };
+    keptWorkout([{ id: "kettlebell_goblet_squat", sets: 1, reps: 3, rest: null }, { id: "squat", sets: 1, reps: 3, rest: null }]);
+    await start(server(download(), true).ask);
+    await settle(50);
+    const first = within(await screen.findByTestId("camera-ask"));
+    await fireEvent.press(first.getByRole("button", { name: "Start with camera" }));
+    await fireEvent.press(await first.findByRole("button", { name: "Count manually" }));
+    const hushed = sounds.hushed;
+    await fireEvent.press(await screen.findByRole("button", { name: "Set done · 3 reps" }));
+    if (allowed) {
+      expect(await screen.findByTestId("pose-camera")).toBeTruthy();
+      expect(screen.queryByTestId("camera-ask")).toBeNull();
+      return;
+    }
+    expect(within(await screen.findByTestId("camera-ask")).getByText("SQUAT")).toBeTruthy();
+    expect(poseCamera.actives).toEqual([]);
+    expect(sounds.hushed).toBe(hushed);
+    expect(sounds.spoken.map((c) => c.id)).toEqual(["set_complete", "next_exercise", "name_squat", "how_squat"]);
+  });
+
+  // The re-check's N2: KWAZO Pro bought in the set it was offered in.
+  it("KWAZO Pro bought in the middle of a set: the line that the camera comes with it goes", async () => {
+    const body = { plan: "free" };
+    const heard: ((state: AppStateStatus) => void)[] = [];
+    // The test setup's own stand-in, put back after, as the camera's own tests do.
+    const spy = jest.spyOn(AppState, "addEventListener");
+    const setup = spy.getMockImplementation();
+    spy.mockImplementation((type, listener) => {
+      if (type === "change") heard.push(listener);
+      return { remove: () => undefined };
+    });
+    try {
+      keptWorkout([{ id: "kettlebell_goblet_squat", sets: 2, reps: 3, rest: null }]);
+      const s = server(download(), true);
+      const ask: Ask = async (url, init) =>
+        new URL(url).pathname === "/v1/entitlements/me" && body.plan !== "free"
+          ? { ok: true, status: 200, json: () => Promise.resolve({ entitlements: { pro_features: true, history_days: -1 }, source: "own_subscription", history_from: null }) }
+          : s.ask(url, init);
+      await start(ask);
+      await settle(50);
+      await fireEvent.press(within(await screen.findByTestId("camera-ask")).getByRole("button", { name: "Count manually" }));
+      await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+      expect(await screen.findByTestId("camera-pro-said")).toBeTruthy();
+      body.plan = "pro";
+      await act(async () => {
+        for (const told of heard) told("active");
+        await Promise.resolve();
+      });
+      await settle(50);
+      expect(screen.queryByTestId("camera-pro-said")).toBeNull();
+    } finally {
+      if (setup !== undefined) spy.mockImplementation(setup);
+    }
+  });
+
+  // Round one, L4.
+  it("the box says the choice is kept only where it is for another exercise on the person's plan", async () => {
+    const two = [{ id: "squat", sets: 1, reps: 3, rest: null }, { id: "kettlebell_goblet_squat", sets: 1, reps: 3, rest: null }];
+    keptWorkout(two);
+    await start(server(download(), true).ask);
+    await settle(50);
+    await screen.findByTestId("camera-ask");
+    expect(screen.queryByText(ASK_ONCE)).toBeNull();
+    await screen.unmount();
+    forgetStores();
+    for (const one of Paths.document.list()) if (one.name.startsWith("workout-now")) one.delete();
+    keptWorkout(two);
+    await start(server().ask);
+    expect(await screen.findByText(ASK_ONCE)).toBeTruthy();
   });
 
   it("Squat, a starter, starts the camera on the free plan", async () => {

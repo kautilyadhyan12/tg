@@ -8,6 +8,8 @@ import { setLine } from "./words";
 
 /** Under the question, every time: what stays on the phone (Kd's words), the camera screens' one sentence. */
 export const ASK_PRIVACY = CAMERA_PRIVACY;
+/** Under it, where the camera counts another exercise of this workout: the answer holds for them all (53j; Kd, 2026-12-17). */
+export const ASK_ONCE = "Your choice is kept for this whole workout.";
 /** What the camera does, the same line for every exercise it counts (Kd's words): it gives every one feedback, a rep's
  *  reason ("Go lower to count.") where it has no form rules of its own. */
 export const ASK_LINE = "Use your camera for automatic rep counts and feedback.";

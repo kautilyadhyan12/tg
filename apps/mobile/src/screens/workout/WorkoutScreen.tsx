@@ -1,5 +1,5 @@
 import type { RefusedWorkout, WorkoutRun, WorkoutSave } from "@app/shared";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
@@ -15,7 +15,7 @@ import { FadesAtTop, STRIP_THROTTLE, StripPicture, useStripBlackFoot, useTopStri
 import { fonts, Txt } from "../../look/Txt";
 import { exercisePicture } from "../../library/pictures";
 import { weightParts, type Units } from "../../library/records";
-import { asking as askingWay, canPlan, following, leftOf, setOf, setsInAll, tracking, type Press } from "../../library/workoutRun";
+import { asking as askingWay, canPlan, following, leftOf, proOnly, setOf, setsInAll, tracking, type Press } from "../../library/workoutRun";
 import { clockDigits } from "../../library/workoutSetup";
 import type { Finished } from "../../library/workoutRunStore";
 import { PoseCameraView } from "../../camera/poseCameraNative";
@@ -25,6 +25,7 @@ import { lastCameraSet, lastSetNumber } from "./cameraWords";
 import { CameraAsk, CameraProSaid, CameraRest, StartCameraLink, WorkoutCameraSet, type CameraKeep } from "./WorkoutCamera";
 import type { WaitingView } from "../../session/waitingList";
 import { ClipOver } from "../library/ExerciseClip";
+import { useCameraReach } from "../library/useCameraReach";
 import { useKeepMedia, useOwnPicture, type OwnClip, type OwnPicture } from "../library/ExerciseImage";
 import { Led } from "../library/Records";
 import { useNamed } from "../library/useLibrary";
@@ -132,6 +133,10 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
   const [asking, setAsking] = useState(false);
   // The workout's exercise whose Start with camera was pressed on the free plan, not a starter (21e-iv-b): said under the links.
   const [proSaidFor, setProSaidFor] = useState<number | null>(null);
+  // The exercise the workout's question was last asked at: its box says itself what comes with KWAZO Pro.
+  const { starterOnly } = useCameraReach();
+  const askedAt = useRef<number | null>(null);
+  if (askingWay(run)) askedAt.current = run.ex;
   const askEnd = useCallback(() => {
     setAsking(true);
   }, []);
@@ -435,7 +440,9 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
             <Button label="Skip exercise" kind="link" onPress={() => { press({ kind: "skipExercise" }); }} />
           </View>
         ) : null}
-        {inSet && !run.paused && offerCamera && proSaidFor === run.ex ? <CameraProSaid run={run} /> : null}
+        {/* Said unpressed on an exercise's first set where the camera was chosen for the workout and the free plan leaves this one
+            to the hand: else nobody would know why the camera did not come on (53j). */}
+        {inSet && !run.paused && offerCamera && ((starterOnly && proSaidFor === run.ex) || (run.set === 0 && proOnly(run, starterOnly) && askedAt.current !== run.ex)) ? <CameraProSaid run={run} /> : null}
       </View>
       {askingWay(run) ? <CameraAsk run={run} press={press} /> : null}
       {endSheet}

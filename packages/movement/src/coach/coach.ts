@@ -20,6 +20,9 @@
 //     after reps in a row in which every checked mistake it saw was done right (an exercise whose form it does not check
 //     never hears it), and "Keep pushing. Stay strong." once a set, when a rep takes clearly longer than the person's own
 //     first reps (they tire);
+//   - a long silence filled (53j, Kd 2026-12-16): "Keep going." once four counted reps have gone by with nothing said, and
+//     "Keep holding." after 15 s of a hold with nothing said. Neither says how the member did, since nothing need have been
+//     seen; neither is said on a rep in which a checked mistake was made;
 //   - the exercise's how-to, once, as its first set is set up (54a).
 //   - the person lost: once, until they are back, and not again within 10 s;
 //   - the phone moving (53c): "Keep the phone still.", once, until it stands again, and not again within 10 s; it outranks
@@ -31,6 +34,11 @@
 // encouragement) is left out when it
 // would come within 0.8 s of the line before, about the length of the short count lines; the app's player makes any other line wait for
 // the one speaking, so lines never talk over each other.
+// Nor does the coach talk on two reps running (53j): after a line the next rep is quiet, unless what is due must be heard: a
+// rep's reason, a correction, the answer to either ("Better.", "That one counts."), or "Last one.". Praise and
+// encouragement also give way to a count line due on the next rep.
+// A line heard every set would soon tire a member who trains every day (Kd, 2026-12-17), so how often each was said is kept
+// from set to set (`said`, the host's own map for the whole workout), and the app goes through all its wordings.
 import type { ExerciseCamera, Voice, VoiceWhen } from "@app/shared/movement";
 import { checkedOf } from "../movement/form.js";
 import type { HoldFrame } from "../movement/hold.js";
@@ -44,6 +52,8 @@ export type SayKind =
   | "count"
   | "good form"
   | "keep pushing"
+  | "keep going"
+  | "keep holding"
   | "how to"
   | "lost"
   | "moved"
@@ -56,7 +66,8 @@ export interface Say {
   /** The line, by its first wording: the screen's own words where the screen says it. */
   readonly words: string;
   readonly kind: SayKind;
-  /** How many times this set has said the line before: the app says its wordings in turn. */
+  /** How many times the line was said before, in this set or, where the host keeps the map, in this workout: the app says
+   *  its wordings in turn. */
   readonly times: number;
   /** When, in the set's own time, ms. */
   readonly t: number;
@@ -78,6 +89,8 @@ export interface CoachWords {
   readonly goodForm: string;
   readonly keepPushing: string;
   readonly greatSet: string;
+  readonly keepGoing: string;
+  readonly keepHolding: string;
 }
 
 export interface CoachLimits {
@@ -105,6 +118,14 @@ export interface CoachLimits {
   readonly paceOf: number;
   /** "Great form." at the end of a set of at least this many counted reps. */
   readonly greatFrom: number;
+  /** "Keep going." on the first counted rep after this many in a row with nothing said, once at least `fillAfter` ms have
+   *  gone by too, so that a set of fast jumps is not talked through. */
+  readonly fillReps: number;
+  readonly fillAfter: number;
+  /** "Keep holding." once a hold has gone this long with nothing said, ms; never within `holdClear` ms of "Halfway." to
+   *  come or of the hold's end. */
+  readonly holdFill: number;
+  readonly holdClear: number;
 }
 
 /** The numbers are a coach's sense of when to speak, not measured thresholds: two reps running is the least "more than
@@ -112,7 +133,8 @@ export interface CoachLimits {
  *  quiet of 2 s lost every "Last one." of theirs); 10 s lets a person back in view settle before being told again. "Halfway." from 8 reps or 20 s held, "Two more." from 4, so that a short set is not talked through.
  *  Praise after 3 good reps in a row, then 5, so that a set of 10 hears it twice at most beside its count (54a). The pace:
  *  measured on Kd's proper sets of 4 reps or more (2026-12-01), each later rep took 0.81 to 1.17 times the middle of its
- *  set's first three, so 1.5 times is a person slowing, never a fresh set's own spread. */
+ *  set's first three, so 1.5 times is a person slowing, never a fresh set's own spread. Four quiet reps and 15 quiet seconds
+ *  of a hold are the plan's own (`rulings/2026-12-16-53j-plan.md`), changed freely after a click-through. */
 export const COACH_LIMITS: CoachLimits = {
   repsMade: 2,
   quiet: 800,
@@ -126,6 +148,10 @@ export const COACH_LIMITS: CoachLimits = {
   tiring: 1.5,
   paceOf: 3,
   greatFrom: 2,
+  fillReps: 4,
+  fillAfter: 6000,
+  holdFill: 15_000,
+  holdClear: 5000,
 };
 
 /** The set's own lines from the voice file, each by its first wording; refused when the file lacks one. */
@@ -150,12 +176,13 @@ export function coachWords(voice: Voice): CoachWords {
     goodForm: first("good form"),
     keepPushing: first("keep pushing"),
     greatSet: first("great set"),
+    keepGoing: first("keep going"),
+    keepHolding: first("keep holding"),
   };
 }
 
 export class Coach {
   private readonly corrections: ReadonlyMap<string, string>;
-  private readonly said = new Map<string, number>();
   private lastAt = Number.NEGATIVE_INFINITY;
   /** Each checked mistake's run of counted reps it was made in. */
   private readonly runs = new Map<string, number>();
@@ -184,11 +211,19 @@ export class Coach {
   private allGood = true;
   private readonly times: number[] = [];
   private pushed = false;
+  /** Reps judged so far, and the one a line was last said on or after (0: before the first; -1: no line yet). */
+  private reps = 0;
+  private spokeAt = -1;
+  /** Counted reps since the last line, and when the first rep, or a hold, began. */
+  private quietReps = 0;
+  private beganAt: number | null = null;
 
+  /** `said`: how often each line was said, by its first wording; the host hands in one map for all the sets of a workout. */
   constructor(
     exercise: ExerciseCamera | null,
     private readonly words: CoachWords,
     private readonly limits: CoachLimits = COACH_LIMITS,
+    private readonly said: Map<string, number> = new Map<string, number>(),
   ) {
     const out = new Map<string, string>();
     if (exercise !== null) for (const m of checkedOf(exercise)) if ("words" in m.coach) out.set(m.id, m.coach.words);
@@ -209,6 +244,8 @@ export class Coach {
    *  (null with none). */
   rep(rep: RepResult, count: number, target: number | null): Say | null {
     const t = rep.end;
+    this.reps += 1;
+    this.beganAt ??= rep.start;
     if (rep.verdict === "counted") return this.counted(rep, count, target, t);
     // A rep refused for a mistake, or one that fell short (a quarter rep: the camera file's "counting" mistake, told "Go
     // lower to count."), is a mistake the camera saw: no praise run goes through it, and the set is not "great form"
@@ -230,6 +267,9 @@ export class Coach {
 
   private counted(rep: RepResult, count: number, target: number | null, t: number): Say | null {
     this.reason = null;
+    this.quietReps += 1;
+    // Nothing was said on the rep before, so this one may be spoken on.
+    const free = this.spokeAt < this.reps - 1;
     let correction: string | null = null;
     let better = false;
     for (const f of rep.form) {
@@ -262,15 +302,17 @@ export class Coach {
     if (better) return this.encourage(this.words.better, "better", t);
     if (countsNow) return this.encourage(this.words.countsNow, "counts now", t);
     const line = target === null ? null : this.countLine(count, target);
-    if (line !== null) return this.encourage(line, "count", t);
+    if (line !== null) return free || line === this.words.lastOne ? this.encourage(line, "count", t) : null;
     // The rep that reaches the target ends the set: "Set complete." follows, nothing before it.
     if (target !== null && count >= target) return null;
+    if (!free || (target !== null && this.countLine(count + 1, target) !== null)) return null;
     if (this.tiring()) {
       const said = this.encourage(this.words.keepPushing, "keep pushing", t);
       if (said !== null) this.pushed = true;
       return said;
     }
-    if (this.goodRun >= (this.praised === 0 ? this.limits.praiseFirst : this.limits.praiseAgain)) {
+    const praiseAt = this.praised === 0 ? this.limits.praiseFirst : this.limits.praiseAgain;
+    if (this.goodRun >= praiseAt) {
       const said = this.encourage(this.words.goodForm, "good form", t);
       if (said !== null) {
         this.praised += 1;
@@ -278,7 +320,16 @@ export class Coach {
       }
       return said;
     }
-    return null;
+    // A long silence: never on a rep the camera saw a mistake in, where "Keep it up." would be heard as "that was right"; and
+    // not one rep before praise is earned, which says more.
+    const filled = this.quietReps > this.limits.fillReps && this.silentFor(t) >= this.limits.fillAfter;
+    if (!filled || seen.some((f) => f.status === "made") || this.goodRun + 1 === praiseAt) return null;
+    return this.say(this.words.keepGoing, "keep going", t);
+  }
+
+  /** How long nothing has been said, since the set's first rep, or its hold, began. */
+  private silentFor(t: number): number {
+    return t - Math.max(this.lastAt, this.beganAt ?? t);
   }
 
   /** Whether this counted rep took clearly longer than the person's own pace (the middle of the set's first counted reps),
@@ -352,13 +403,19 @@ export class Coach {
       return null;
     }
     this.unreadSince = null;
-    if (frame.holding) this.holdTold = false;
-    if (!this.halfwayHeld && target !== null && target >= this.limits.holdHalfwayFrom && frame.heldMs >= (target * 1000) / 2) {
+    if (!frame.holding) return null;
+    this.holdTold = false;
+    this.beganAt ??= t;
+    const L = this.limits;
+    const endMs = target === null ? Number.POSITIVE_INFINITY : target * 1000;
+    const halfMs = !this.halfwayHeld && target !== null && target >= L.holdHalfwayFrom ? endMs / 2 : Number.POSITIVE_INFINITY;
+    if (frame.heldMs >= halfMs) {
       // Left out within the quiet after another line, it is said at the next frame past it: a hold goes on.
       const said = this.encourage(this.words.halfway, "count", t);
       if (said !== null) this.halfwayHeld = true;
       return said;
     }
+    if (this.silentFor(t) >= L.holdFill && Math.min(halfMs, endMs) - frame.heldMs >= L.holdClear) return this.say(this.words.keepHolding, "keep holding", t);
     return null;
   }
 
@@ -379,6 +436,8 @@ export class Coach {
     const times = this.said.get(words) ?? 0;
     this.said.set(words, times + 1);
     this.lastAt = t;
+    this.spokeAt = this.reps;
+    this.quietReps = 0;
     return { words, kind, times, t };
   }
 }

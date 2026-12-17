@@ -5,9 +5,9 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { clipName, voiceHeardSchema } from "@app/shared/movement";
-import { CLIPS, HEARD_FILE, PAUSE, readFiles, readVoice, ruleWords, scriptParts, scriptText, voiceGaps, wordingsOf } from "../scripts/voiceLines.js";
-import { heardOf, LEAST_GAP, loudnessOf, saysIt, silencesOf, silentClip, spansOf, wordsOf } from "../scripts/voiceCut.js";
+import { NAME, clipName, voiceHeardSchema } from "@app/shared/movement";
+import { CLIPS, HEARD_FILE, PART_SIZE, PAUSE, partsOf, readFiles, readVoice, ruleWords, scriptParts, scriptText, voiceGaps, wordingsOf } from "../scripts/voiceLines.js";
+import { LEVEL, atLevel, heardOf, LEAST_GAP, loudnessOf, saysIt, foundIn, silencesOf, silentClip, spansOf, stretchesOf, wordsOf } from "../scripts/voiceCut.js";
 import { CLIPS_MODULE, clipsModule } from "../scripts/voiceClips.js";
 
 const VOICE = readVoice();
@@ -31,6 +31,7 @@ describe("the worst thing: a clip is kept only when it is heard saying exactly i
     ["a number written as a figure", "2 more.", "Two more."],
     ["an apostrophe the reader leaves out", "The camera cant see you.", "The camera can't see you."],
     ["a curly apostrophe", "That’s the set.", "That's the set."],
+    ["a number of two words written as a figure", "45 degree hip extension.", "Forty-five degree hip extension."],
   ] as const)("the same words written another way are the same: %s", (_, heard, wording) => {
     expect(saysIt(heard, wording)).toBe(true);
     expect(wordsOf(heard)).toEqual(wordsOf(wording));
@@ -43,14 +44,12 @@ describe("the worst thing: a clip is kept only when it is heard saying exactly i
     expect(silentClip(Number("-inf"))).toBe(true);
     expect(silentClip(Number.NEGATIVE_INFINITY)).toBe(true);
     expect(silentClip(Number.NaN)).toBe(true);
-    // As ffmpeg prints a silent stretch, and a spoken one.
-    const silent = loudnessOf('[Parsed_loudnorm_2 @ 0x1]\n{\n\t"input_i" : "-inf",\n\t"input_tp" : "-inf",\n\t"input_lra" : "0.00",\n\t"input_thresh" : "-inf",\n\t"target_offset" : "inf"\n}\n');
-    expect(silentClip(Number(silent.input_i))).toBe(true);
-    // An offset loudnorm cannot take back ("inf", on a short clip) is no fine-tune: 0.
-    expect(silent.target_offset).toBe("0");
-    const spoken = loudnessOf('{\n\t"input_i" : "-21.43",\n\t"input_tp" : "-3.10",\n\t"input_lra" : "1.20",\n\t"input_thresh" : "-31.80",\n\t"output_i" : "-16.02",\n\t"target_offset" : "0.02"\n}');
-    expect([spoken.input_i, silentClip(Number(spoken.input_i))]).toEqual(["-21.43", false]);
-    expect(() => loudnessOf('{ "input_i": "-21" }')).toThrow(/loudnorm gave no/);
+    // As ffmpeg prints a silent stretch, and a spoken one after a running line that must not be read for it.
+    const summary = (i: string) => `[Parsed_ebur128_0 @ 0x1] t: 0.5 TARGET:-23 LUFS M: -12.0 S:-120.7 I: -9.9 LUFS\n[Parsed_ebur128_0 @ 0x1] Summary:\n\n  Integrated loudness:\n    I:         ${i} LUFS\n    Threshold: -31.4 LUFS\n`;
+    expect(silentClip(loudnessOf(summary("-inf")))).toBe(true);
+    expect(silentClip(loudnessOf(summary("-70.0")))).toBe(true);
+    expect([loudnessOf(summary("-21.4")), silentClip(loudnessOf(summary("-21.4")))]).toEqual([-21.4, false]);
+    expect(() => loudnessOf("no summary")).toThrow(/gave no loudness/);
   });
 
   it("the reader's own output: times and bracketed notes are not words", () => {
@@ -112,6 +111,29 @@ describe("where each wording lies in a part", () => {
     if (typeof spans === "string") throw new Error(spans);
     expect(spans.length).toBe(12);
     expect(spans[0]?.start).toBeGreaterThan(0.2);
+  });
+});
+
+// 53j: the clips cut again, each line looked for by its words among all the recordings, in whatever order they come.
+describe("a line found among any recordings", () => {
+  const spans = [0, 2, 4, 6].map((t) => ({ start: t, end: t + 1 }));
+  it.each([
+    ["one stretch that says it", ["Rest.", "Good work.", "Two more.", "Plank."], "Two more.", [[4, 5]]],
+    ["a line with a long pause of its own: two stretches together", ["Better.", "That one counts.", "Rest.", "Plank."], "Better. That one counts.", [[0, 3]]],
+    ["every take of it", ["Plank.", "Plank.", "Rest.", "Plank."], "Plank.", [[0, 1], [2, 3], [6, 7]]],
+    ["half of it, or it and more, is not it", ["Barbell curl.", "Barbell", "curl now.", "Easy bar curl."], "Barbell.", [[2, 3]]],
+    ["nobody says it", ["Rest.", "Good work.", "", "Plank."], "Get ready.", []],
+    ["a stretch heard as nothing joins nothing", ["", "Set done.", "", ""], "Set done. Great form.", []],
+  ] as const)("%s", (_, heard, wording, at) => {
+    const wanted = foundIn(heard, spans, wording).map((s) => [s.start, s.end]);
+    for (const a of at) expect(wanted).toContainEqual([...a]);
+    if (at.length === 0) expect(wanted).toEqual([]);
+  });
+
+  it("Kd's part 1 comes as its twelve stretches without being told how many there are", () => {
+    const found = stretchesOf(silencesOf(log(PART_1), PART_1_S), PART_1_S);
+    expect(found).toEqual(spansOf(silencesOf(log(PART_1), PART_1_S), PART_1_S, 12));
+    expect(found).toHaveLength(12);
   });
 });
 
@@ -207,17 +229,33 @@ describe("the lines file and the movement files agree", () => {
     ]);
   });
 
+  it("every exercise has its name recorded with its how-to (53j; Kd, 2026-12-17: later ones too, without being reminded)", () => {
+    const named = new Set(VOICE.lines.filter((l) => l.when === "name").map((l) => l.id));
+    const missing = readFiles().exercises.filter((e) => !named.has(`${NAME}${e.id}`)).map((e) => `${e.id}: add a "${NAME}${e.id}" line to voice/lines.json, and have its name recorded`);
+    expect(missing).toEqual([]);
+  });
+
   it("a sentence with no line is found", () => {
     expect(voiceGaps(VOICE, [...ruleWords(readFiles()), "Jump higher to count."])).toEqual(['no line says "Jump higher to count."']);
   });
 
   it("the script: every wording once, in parts of at most 12 as even as they can be, a pause written for Eleven v4 between two", () => {
     const parts = scriptParts(VOICE);
-    expect(parts.map((p) => p.length)).toEqual([12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12]);
+    expect(parts.map((p) => p.length)).toEqual([...Array.from({ length: 23 }, () => 12), 3]);
     expect(parts.flat().map((w) => w.words)).toEqual(wordingsOf(VOICE).map((w) => w.words));
     const text = scriptText(parts[0] ?? []);
     expect(text.split(PAUSE).length).toBe(12);
     expect(text).not.toMatch(/<break/);
+  });
+
+  it("new wordings alone come in the same parts, in order, however many (53j: 82 at once); none makes no part", () => {
+    const all = wordingsOf(VOICE);
+    for (const n of [1, 12, 13, 30, 82]) {
+      const parts = partsOf(all.slice(0, n));
+      expect(parts.flat()).toEqual(all.slice(0, n));
+      expect(Math.max(...parts.map((p) => p.length)), String(n)).toBeLessThanOrEqual(PART_SIZE);
+    }
+    expect(partsOf([])).toEqual([]);
   });
 });
 
@@ -238,6 +276,13 @@ describe("every clip in the app was heard saying its own words", () => {
     });
     expect(record).not.toBeNull();
     expect(wrong).toEqual([]);
+  });
+
+  // Kd, 2026-12-17: "some sound are loud some are very low even when the volume is same level".
+  it("every clip is as loud as every other, to 1 LU, measured on the kept file itself", () => {
+    expect(atLevel(LEVEL)).toBe(true);
+    expect([-14.9, -17.1, -67.1, Number.NEGATIVE_INFINITY].map(atLevel)).toEqual([false, false, false, false]);
+    expect((record?.clips ?? []).filter((c) => !atLevel(c.lufs)).map((c) => `${c.file}: ${String(c.lufs)}`)).toEqual([]);
   });
 
   it("the app's list of clips is the one the lines make", () => {

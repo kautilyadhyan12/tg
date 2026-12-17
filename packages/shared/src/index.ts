@@ -24,6 +24,7 @@ export * from "./library/workoutHistory.js";
 export * from "./library/formGrade.js";
 export * from "./library/plannedWorkout.js";
 export * from "./library/ownSets.js";
+export * from "./library/howTosHeard.js";
 export * from "./library/workoutRun.js";
 export * from "./library/kcalPerMinute.js";
 export * from "./library/workoutAfter.js";

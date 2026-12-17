@@ -169,7 +169,7 @@ jest.mock("expo-camera", () => {
   const { createElement, forwardRef, useCallback, useEffect, useImperativeHandle, useState } = require("react");
   const { View } = require("react-native");
   const granted = { granted: true, canAskAgain: true, status: "granted", expires: "never" };
-  const camera = { permission: granted, afterAsk: granted, asked: 0, pictures: 0, fails: false };
+  const camera = { permission: granted, afterAsk: granted, asked: 0, pictures: 0, fails: false, late: false };
   const CameraView = forwardRef(function CameraView(props, ref) {
     useImperativeHandle(ref, () => ({
       takePictureAsync: () => {
@@ -193,9 +193,15 @@ jest.mock("expo-camera", () => {
     });
   });
   // As Expo's hook: read once when first shown; asked, the phone's answer becomes its setting; read again, the setting as it
-  // is now (a test changes `camera.permission` for one changed in the phone's settings), never asked.
+  // is now (a test changes `camera.permission` for one changed in the phone's settings), never asked. `late`: nothing is known
+  // (null) until a moment after it is first shown, as on a phone.
   function useCameraPermissions() {
-    const [now, setNow] = useState(camera.permission);
+    const [now, setNow] = useState(camera.late ? null : camera.permission);
+    useEffect(() => {
+      if (!camera.late) return undefined;
+      const timer = setTimeout(() => setNow(camera.permission), 20);
+      return () => clearTimeout(timer);
+    }, []);
     const ask = useCallback(() => {
       camera.asked += 1;
       camera.permission = camera.afterAsk;
@@ -795,9 +801,13 @@ jest.mock("../../src/sound/soundNative", () => {
     sounds,
     soundNative: {
       play: (name) => sounds.played.push(name),
-      speak: (clip, lasting) => {
-        sounds.spoken.push(clip);
-        if (lasting === true) sounds.lasting.push(clip);
+      // Each clip is heard to its end at once, as whoever asked is told on a phone.
+      speak: (clips, waits, told) => {
+        for (const clip of [clips].flat()) {
+          sounds.spoken.push(clip);
+          if (waits === "lasting") sounds.lasting.push(clip);
+          told?.(clip, true);
+        }
       },
       hush: () => {
         sounds.hushed += 1;
