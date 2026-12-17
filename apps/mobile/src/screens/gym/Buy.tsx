@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { AppState, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WAIVER_NAME_MAX_CHARS, AGREEMENT_AGREE_LABEL, PROMO_CODE_WORDS, cardName, cleanSignedName, forSaleResponseSchema, formatMinor, waiverReadyToSign, type DeskSigner, type ForSaleLine, type ForSaleResponse } from "@app/shared";
 import { Button } from "../../look/Button";
@@ -29,6 +29,7 @@ import {
   CONFIRMING_TITLE,
   MY_PURCHASES,
   NOT_COMPLETED_TITLE,
+  NOT_FOR_SALE_IN_APP,
   PAID_TITLE,
   PASS_LINE,
   PAY_SECURE,
@@ -64,6 +65,8 @@ import {
   payLabel,
   promoApplied,
   promoLine,
+  saidLine,
+  sellsHere,
   signerOf,
   todayLine,
   todayParts,
@@ -71,7 +74,7 @@ import {
   whatYouGet,
 } from "./buyView";
 import { SaidBox } from "./PayPart";
-import { CHECK_AGAIN, NOT_PAID, PAY_WAITING } from "./payView";
+import { CHECK_AGAIN, NOT_PAID, NOT_PAID_IN_APP, PAY_WAITING } from "./payView";
 import { RESUMED, useBuyInApp, type BuyInApp } from "./useBuyInApp";
 
 // Buy in the app (ROADMAP Stage 5 item 20g; spec Part 3 §14.8; Kd's drawing of 2026-11-12, `reviews/20g-mock.png`). The
@@ -93,7 +96,8 @@ export interface BuyPlace {
   resume?: string | null;
 }
 
-/** Which of these places sell something in the app now, read with the places. A read that fails leaves a place as it was. */
+/** Which of these places sell something in the app now, read with the places. A read that fails leaves a place as it was.
+ *  On an iPhone a line Apple's rule keeps out of the app is not counted (41l-ii): with none left, the place shows no Buy. */
 export function useSellsInApp(gymIds: readonly string[], read: unknown): ReadonlySet<string> {
   const { session } = useSession();
   const [sells, setSells] = useState<ReadonlySet<string>>(new Set());
@@ -103,10 +107,10 @@ export function useSellsInApp(gymIds: readonly string[], read: unknown): Readonl
     const asked = ids === "" ? [] : ids.split(",");
     void Promise.all(
       asked.map(async (id) => {
-        const answer = await session.signedIn({ method: "GET", path: forSaleListPath(id) }, forSaleResponseSchema);
+        const answer = await session.signedIn({ method: "GET", path: forSaleListPath(id, "", Platform.OS === "ios") }, forSaleResponseSchema);
         // Only "not found" means the place sells nothing to this reader; a refusal for too many asks or a failing server keeps
         // what was known.
-        return { id, sells: answer.kind === "ok" ? answer.data.items.length > 0 : answer.kind === "refused" && answer.status === 404 ? false : null };
+        return { id, sells: answer.kind === "ok" ? answer.data.items.some(sellsHere) : answer.kind === "refused" && answer.status === 404 ? false : null };
       }),
     ).then((answers) => {
       if (!run.live) return;
@@ -172,7 +176,7 @@ function BuyBody({
     async (quiet: boolean, asked: string = code.current): Promise<Read> => {
       started.current += 1;
       const number = started.current;
-      const answer = await session.signedIn({ method: "GET", path: forSaleListPath(place.id, asked) }, forSaleResponseSchema);
+      const answer = await session.signedIn({ method: "GET", path: forSaleListPath(place.id, asked, Platform.OS === "ios") }, forSaleResponseSchema);
       if (!live.current || number !== started.current) return "stale";
       if (answer.kind === "ok") {
         const takes = asked !== "" && answer.data.promo?.applied === true;
@@ -337,7 +341,8 @@ function BuyBody({
             <Txt kind="eyebrow" colour="textFaint">
               {BUY_HEADING}
             </Txt>
-            {held.view.record === "shared" ? <Txt colour="orange">{SHARED_LINE}</Txt> : null}
+            {/* Never above lines that are all kept out of the iPhone app (41l-ii): it names the front desk. */}
+            {held.view.record === "shared" && held.view.items.some(sellsHere) ? <Txt colour="orange">{SHARED_LINE}</Txt> : null}
             {held.view.items.map((item) => (
               <LineCard
                 key={item.typeId}
@@ -513,11 +518,13 @@ function PromoBox({
 
 function LineCard({ item, canBuy, onOpen }: { item: ForSaleLine; canBuy: boolean; onOpen: () => void }) {
   const summary = lineSummary(item);
-  const today = todayLine(item);
+  // On an iPhone, a line Apple's rule keeps out of the app (41l-ii): its details read, and where Buy was, it says so.
+  const sells = sellsHere(item);
+  const today = sells ? todayLine(item) : null;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${item.name}, ${formatMinor(item.priceMinor, item.currency)}. ${DETAILS}`}
+      accessibilityLabel={`${item.name}, ${formatMinor(item.priceMinor, item.currency)}.${sells ? "" : ` ${NOT_FOR_SALE_IN_APP}`} ${DETAILS}`}
       onPress={onOpen}
       style={({ pressed }) => (pressed ? styles.pressed : null)}
     >
@@ -544,12 +551,23 @@ function LineCard({ item, canBuy, onOpen }: { item: ForSaleLine; canBuy: boolean
           )}
           {item.promoWords === null ? null : <Txt kind="small">{item.promoWords}</Txt>}
         </View>
-        <View style={[styles.row, styles.rule]}>
-          <Txt kind="small" colour="orange" style={styles.grow}>
-            {DETAILS}
-          </Txt>
-          {canBuy ? <Button label={BUY} compact say={buySay(item)} onPress={onOpen} /> : null}
-        </View>
+        {sells ? (
+          <View style={[styles.row, styles.rule]}>
+            <Txt kind="small" colour="orange" style={styles.grow}>
+              {DETAILS}
+            </Txt>
+            {canBuy ? <Button label={BUY} compact say={buySay(item)} onPress={onOpen} /> : null}
+          </View>
+        ) : (
+          <View testID={`not-for-sale-${item.typeId}`} style={[styles.row, styles.rule]}>
+            <Txt kind="small" colour="text" style={styles.grow}>
+              {NOT_FOR_SALE_IN_APP}
+            </Txt>
+            <Txt kind="small" colour="orange">
+              {DETAILS}
+            </Txt>
+          </View>
+        )}
       </Card>
     </Pressable>
   );
@@ -658,6 +676,11 @@ function LineBody({
   const charging = buy.waiting === typeId && busy === null && said === null;
   // A record two app accounts share buys at the front desk: its page reads, with nothing to sign or pay.
   const shared = view?.record === "shared";
+  // On an iPhone, a line Apple's rule keeps out of the app (41l-ii): its details read, with nothing to sign or pay, and the
+  // foot says so in Pay's place. Before the shared record's line, which would name the front desk.
+  const keptOut = line !== null && !sellsHere(line);
+  // A card saved now would pay for what Apple's rule keeps out of the iPhone app (41l-ii): no Add card or Update card.
+  const cardKeptOff = view?.cardNotOnIphone === true;
   // The promo code (20j): the code this line was worked out with; why the code typed takes nothing off here (the list's
   // reason, or this line's where it fits another); and a code typed and not applied, which Pay waits for.
   const codeBusy = promo.busy;
@@ -667,6 +690,7 @@ function LineBody({
   const unapplied = !codeBusy && typedCode !== "" && typedCode !== lineCode && codeSaid === null;
   const ready =
     line !== null &&
+    !keptOut &&
     !shared &&
     !codeBusy &&
     !unapplied &&
@@ -684,7 +708,13 @@ function LineBody({
   };
 
   const foot =
-    line === null ? undefined : shared ? (
+    line === null ? undefined : keptOut ? (
+      <View testID="buy-not-for-sale">
+        <Txt colour="text" style={styles.centre}>
+          {NOT_FOR_SALE_IN_APP}
+        </Txt>
+      </View>
+    ) : shared ? (
       <View testID="buy-shared">
         <Txt colour="orange" style={styles.centre}>
           {SHARED_LINE}
@@ -698,11 +728,11 @@ function LineBody({
           </Txt>
         ) : said !== null ? (
           <View style={styles.said}>
-            <SaidBox testID="buy-said" tone={said.tone} line={said.line} />
+            <SaidBox testID="buy-said" tone={said.tone} line={saidLine(said, cardKeptOff)} />
             {said.again === true ? <Button label={CHECK_AGAIN} kind="link" small onPress={buy.checkAgain} /> : null}
           </View>
         ) : null}
-        {said?.updateCard === true && how.kind === "card" ? <Button label={UPDATE_CARD} kind="link" icon="card" small onPress={onCard} /> : null}
+        {said?.updateCard === true && how.kind === "card" && !cardKeptOff ? <Button label={UPDATE_CARD} kind="link" icon="card" small onPress={onCard} /> : null}
         {charging ? (
           <View testID="buy-charging" style={styles.said}>
             <SaidBox testID="buy-charging-said" tone="warn" line={PAY_WAITING} />
@@ -712,6 +742,12 @@ function LineBody({
           <Txt colour="orange" style={styles.centre}>
             {how.line}
           </Txt>
+        ) : (how.kind === "add_card" || how.kind === "update_card") && cardKeptOff ? (
+          <View testID="buy-card-not-in-app">
+            <Txt colour="text" style={styles.centre}>
+              {NOT_PAID_IN_APP}
+            </Txt>
+          </View>
         ) : how.kind === "add_card" || how.kind === "update_card" ? (
           <View testID="buy-card-first" style={styles.said}>
             <Txt colour="orange" style={styles.centre}>
@@ -738,7 +774,7 @@ function LineBody({
     <CoverPage open title={line?.name ?? ""} onClose={onClose} foot={foot}>
       {line === null ? (
         <Card testID="buy-gone" style={styles.paper}>
-          {said === null ? null : <SaidBox testID="buy-said" tone={said.tone} line={said.line} />}
+          {said === null ? null : <SaidBox testID="buy-said" tone={said.tone} line={saidLine(said, cardKeptOff)} />}
           <Txt colour="text">{view === null ? couldNotLoadForSale(null, place.name) : view.items.length === 0 ? nothingForSale(view.gym.name) : notSoldNow(view.gym.name)}</Txt>
         </Card>
       ) : (
@@ -767,20 +803,22 @@ function LineBody({
               </View>
             ))}
           </View>
-          <View testID="buy-today" style={styles.today}>
-            <View style={styles.grow}>
-              <Txt colour="text">{TODAY_TITLE}</Txt>
-              {parts === null ? null : <Txt kind="small">{parts}</Txt>}
-              {off === null ? null : (
-                <Txt kind="small" colour="goodText">
-                  {off}
-                </Txt>
-              )}
-              {line.firstPayment.promo?.instead == null ? null : <Txt kind="small">{PROMO_INSTEAD}</Txt>}
+          {keptOut ? null : (
+            <View testID="buy-today" style={styles.today}>
+              <View style={styles.grow}>
+                <Txt colour="text">{TODAY_TITLE}</Txt>
+                {parts === null ? null : <Txt kind="small">{parts}</Txt>}
+                {off === null ? null : (
+                  <Txt kind="small" colour="goodText">
+                    {off}
+                  </Txt>
+                )}
+                {line.firstPayment.promo?.instead == null ? null : <Txt kind="small">{PROMO_INSTEAD}</Txt>}
+              </View>
+              <Txt kind="h3">{formatMinor(line.firstPayment.amountMinor, line.currency)}</Txt>
             </View>
-            <Txt kind="h3">{formatMinor(line.firstPayment.amountMinor, line.currency)}</Txt>
-          </View>
-          {shared ? null : (
+          )}
+          {shared || keptOut ? null : (
             <PromoBox applied={lineCode} typed={promo.typed} busy={codeBusy || busy !== null} said={codeSaid} onType={promo.onType} onApply={promo.onApply} onRemove={promo.onRemove} />
           )}
           <Txt kind="eyebrow" colour="textFaint">
@@ -798,7 +836,7 @@ function LineBody({
               </View>
             ))}
           </View>
-          {line.agreement === null || shared ? null : (
+          {line.agreement === null || shared || keptOut ? null : (
             <>
               <View style={styles.line} />
               <Txt kind="eyebrow" colour="textFaint">
@@ -836,7 +874,7 @@ function LineBody({
               />
             </>
           )}
-          {how.kind !== "card" || shared ? null : (
+          {how.kind !== "card" || shared || keptOut ? null : (
             <>
               <View style={styles.line} />
               <View testID="buy-card" style={styles.row}>
@@ -845,7 +883,7 @@ function LineBody({
                   <Txt kind="small">{PAID_WITH}</Txt>
                   <Txt colour="text">{cardName(how.card)}</Txt>
                 </View>
-                <Button label={UPDATE_CARD} kind="link" small disabled={busy !== null} say={`${UPDATE_CARD}, ${cardName(how.card)}`} onPress={onCard} />
+                {cardKeptOff ? null : <Button label={UPDATE_CARD} kind="link" small disabled={busy !== null} say={`${UPDATE_CARD}, ${cardName(how.card)}`} onPress={onCard} />}
               </View>
               <Tick
                 testID="buy-card-tick"

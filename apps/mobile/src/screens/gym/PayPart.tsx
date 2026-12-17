@@ -3,16 +3,30 @@ import { Button } from "../../look/Button";
 import { colours } from "../../look/colours";
 import { Icon } from "../../look/Icon";
 import { Txt } from "../../look/Txt";
-import { CHECK_AGAIN, PAY, PAY_CHECK, paySay, type PayTarget, type PayTone } from "./payView";
+import { CHECK_AGAIN, NOT_PAID_IN_APP, PAY, PAY_CHECK, paySay, type PayTarget, type PayTone } from "./payView";
 import type { PayInApp } from "./usePayInApp";
 
 // Pay on My membership (ROADMAP Stage 5 item 20f): the button beside what is due, and under it what Pay is doing or
 // how it ended, said in that same place.
 
-/** Pay beside a bill or fee that can be paid in the app now; nothing where it cannot. */
-export function PayButton({ target, pay }: { target: PayTarget | null; pay: PayInApp }) {
-  if (target === null || !pay.inApp) return null;
+/** Pay beside a bill or fee that can be paid in the app now; nothing where it cannot. `keptOut`: on an iPhone, a bill Apple's
+ *  rule keeps out of the app (41l-ii), which `NotPaidInApp` says under it instead. */
+export function PayButton({ target, pay, keptOut = false }: { target: PayTarget | null; pay: PayInApp; keptOut?: boolean }) {
+  if (target === null || !pay.inApp || keptOut) return null;
   return <Button label={PAY} compact say={paySay(target)} busy={pay.busy?.key === target.key} disabled={pay.busy !== null && pay.busy.key !== target.key} onPress={() => { pay.pay(target); }} />;
+}
+
+/** Under a bill Pay would be beside, on an iPhone where Apple's rule keeps it out of the app (41l-ii): that it is not paid in
+ *  the app, and nothing more. */
+export function NotPaidInApp({ target, pay, keptOut, testID }: { target: PayTarget | null; pay: PayInApp; keptOut: boolean; testID: string }) {
+  if (target === null || !pay.inApp || !keptOut) return null;
+  return (
+    <View testID={testID}>
+      <Txt kind="small" colour="text">
+        {NOT_PAID_IN_APP}
+      </Txt>
+    </View>
+  );
 }
 
 const TONE_STYLE = { good: "goodSaid", plain: "plainSaid", warn: "warnSaid", bad: "badSaid" } as const;

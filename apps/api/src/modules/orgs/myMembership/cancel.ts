@@ -11,6 +11,9 @@
 // the record's locks, has that key. Whose it is is asked again under those locks: the member's own record, which their
 // account alone holds and nobody else pays for, or a record they pay for. Strangers, other gyms and other members get
 // 404, as every member route answers.
+//
+// An iPhone asks with `iphone` (41l-ii): where Apple's rule keeps the membership's bills out of the app, the box says what
+// is still owed without saying where to pay it (`myCancelOwedNote`).
 import { createHash } from "node:crypto";
 import type { Sql, TransactionSql } from "postgres";
 import {
@@ -26,6 +29,7 @@ import {
   myCancelDoneSchema,
   myCancelFrontDeskSooner,
   myCancelFrozen,
+  iphoneKeepsOnlineOut,
   memberGiftOff,
   periodListedMinor,
   myCancelLines,
@@ -49,6 +53,7 @@ import {
 import { dayInTz } from "../../gamification/streak.js";
 import type { LiveNewsSender } from "../../live/news.js";
 import { endMembershipBookings, membershipBookingsAsk } from "../classes/bookingChanges.js";
+import { heldBookingOnline } from "../classes/onlineSalesRepo.js";
 import { emailHmac } from "../invites/address.js";
 import { gymNameForEmail } from "../invites/gymText.js";
 import { suppressionsFor } from "../invites/repo.js";
@@ -86,6 +91,8 @@ const changed = (): OrgsError => new OrgsError(409, "cancel_changed", MY_CANCEL_
 export interface Whose {
   gymName: string;
   timezone: string;
+  /** The business's country; null where it has none. */
+  country: string | null;
   /** The record the membership is on. */
   entryId: string;
   /** The reader's own record. */
@@ -102,10 +109,10 @@ export async function whoseOf(sql: Sql | TransactionSql, gymId: string, userId: 
   if (entryId === own) {
     const payer = await payerOf(sql, gymId, own);
     if (payer !== null) throw new OrgsError(409, "paid_by_someone", myCancelPaidByLine(payer.name));
-    return { gymName: reader.gymName, timezone: reader.timezone, entryId, ownId: own };
+    return { gymName: reader.gymName, timezone: reader.timezone, country: reader.country, entryId, ownId: own };
   }
   if (!(await paidForBy(sql, gymId, own)).some((p) => p.entryId === entryId)) throw notFound();
-  return { gymName: reader.gymName, timezone: reader.timezone, entryId, ownId: own };
+  return { gymName: reader.gymName, timezone: reader.timezone, country: reader.country, entryId, ownId: own };
 }
 
 /** The payments still to come before `lastDay`, after the cancel, as their bills will open: none for one that no longer
@@ -142,7 +149,7 @@ interface Worked {
 
 /** THE BOX, worked out from the membership, its bills and its bookings as they stand: the same read for the box and,
  *  under the locks, for the press. */
-async function workOut(tx: TransactionSql, gymId: string, whose: Whose, membershipId: string, today: string, now: Date): Promise<Worked> {
+async function workOut(tx: TransactionSql, gymId: string, whose: Whose, membershipId: string, today: string, now: Date, iphone = false): Promise<Worked> {
   const row = (await heldRowsOf(tx, gymId, [membershipId])).get(membershipId);
   if (row === undefined) throw notFound();
   const [bills, payments, fees] = await Promise.all([billsFor(tx, gymId, [row.id]), paymentsFor(tx, gymId, [row.id]), feesFor(tx, gymId, [row.id])]);
@@ -222,7 +229,9 @@ async function workOut(tx: TransactionSql, gymId: string, whose: Whose, membersh
   const notes: string[] = [];
   if (owedMinor > 0 && choices.some((c) => c.when !== "cooling_off")) {
     const payer = (await payerOf(tx, gymId, whose.entryId))?.entryId ?? whose.entryId;
-    notes.push(myCancelOwedNote(owedMinor, row.currency, whose.gymName, await cancels.chargeableCard(tx, gymId, payer)));
+    // Apple's rule on an iPhone (41l-ii): asked only by an iPhone, and only outside the United States.
+    const keptOut = iphone && iphoneKeepsOnlineOut(whose.country) && (await heldBookingOnline(tx, gymId, [row.id], now, today)).has(row.id);
+    notes.push(myCancelOwedNote(owedMinor, row.currency, whose.gymName, await cancels.chargeableCard(tx, gymId, payer), !keptOut));
   }
   if (choices.length > 0 && myCancelFrontDeskSooner(m, today)) notes.push(MY_CANCEL_WORDS.frontDeskSooner);
   if (choices.length === 0 && blocked !== null) notes.push(blocked);
@@ -231,7 +240,7 @@ async function workOut(tx: TransactionSql, gymId: string, whose: Whose, membersh
 }
 
 /** The box under Cancel membership. */
-export async function readCancelAsk(deps: CancelDeps, userId: string, gymId: string, membershipId: string, limit: Limit): Promise<MyCancelAsk | null> {
+export async function readCancelAsk(deps: CancelDeps, userId: string, gymId: string, membershipId: string, limit: Limit, iphone = false): Promise<MyCancelAsk | null> {
   const whose = await whoseOf(deps.sql, gymId, userId, membershipId);
   if (!(await limit())) return null;
   const now = deps.now();
@@ -242,7 +251,7 @@ export async function readCancelAsk(deps: CancelDeps, userId: string, gymId: str
     if (row === undefined) throw notFound();
     return myCancelAskSchema.parse({ membership: { id: row.id, name: row.typeName }, currency: row.currency, choices: [], notes: [] });
   }
-  return await deps.sql.begin("isolation level repeatable read read only", async (tx) => (await workOut(tx, gymId, whose, membershipId, today, now)).ask);
+  return await deps.sql.begin("isolation level repeatable read read only", async (tx) => (await workOut(tx, gymId, whose, membershipId, today, now, iphone)).ask);
 }
 
 /** What the desk's step refused, in the member's words. */

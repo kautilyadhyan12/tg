@@ -52,7 +52,12 @@ export function askedCardStep(view: MyCardView): "add" | "box" | "off" {
 export const CARD_REMOVE_AT_DESK = "To remove this card, ask the front desk.";
 
 export const myCardPath = (gymId: string): string => `/v1/orgs/${gymId}/my-card`;
-export const myCardRemovePath = (gymId: string): string => `/v1/orgs/${gymId}/my-card/remove`;
+/** The card as this phone reads it: an iPhone asks whether Apple's rule keeps a card out of the app here (41l-ii). */
+export const myCardReadPath = (gymId: string, iphone: boolean): string => `${myCardPath(gymId)}${iphone ? "?iphone=true" : ""}`;
+/** On an iPhone, where a card saved would pay for what Apple's rule keeps out of the app (41l-ii): nothing more is said. */
+export const CARD_NOT_IN_APP = "Cards cannot be added in the app.";
+/** Remove card, as this phone sends it: the answer is the card as the read above gives it. */
+export const myCardRemovePath = (gymId: string, iphone: boolean): string => `/v1/orgs/${gymId}/my-card/remove${iphone ? "?iphone=true" : ""}`;
 
 /** "Card saved: Visa ending 1111." */
 export const cardSavedLine = (card: { brand: string; last4: string }): string => `Card saved: ${cardName(card)}.`;

@@ -265,6 +265,10 @@ export const myCardViewSchema = z
       .strict()
       .nullable()
       .default(null),
+    /** Apple's rule keeps a card out of the iPhone app here (41l-ii, `iphoneSales.ts`): a card saved now would pay for a
+     *  membership, theirs or one they pay for, that can book an online class, at a business outside the United States.
+     *  `canSave` is then false. Sent only to a phone that asks (`iphone`). */
+    notOnIphone: z.literal(true).optional(),
   })
   .strict();
 export type MyCardView = z.infer<typeof myCardViewSchema>;

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import { appPurchaseResponseSchema, type AppPurchase, type AppPurchaseRequest } from "@app/shared";
 import { openInTab } from "../../look/browserTab";
 import { colours } from "../../look/colours";
 import { useSession } from "../../session/SessionProvider";
 import type { BankCheckOutcome } from "./BankCheck";
-import { CHARGING, CHECKING_BANK, bankSaid, buyRefusalSaid, endedBuySaid, purchaseClosePath, purchasesPath, withPass, type BuySaid } from "./buyView";
+import { CHARGING, CHECKING_BANK, bankSaid, buyRefusalSaid, endedBuySaid, purchaseClosePath, purchasePostPath, withPass, type BuySaid } from "./buyView";
 import { newRequestKey } from "./classesView";
 import { forgetPayAway, keepPayAway } from "./payAway";
 import { PAY_CHECKING, PAY_NO_ANSWER, PAY_NOT_OPENED, PAY_OPENING } from "./payView";
@@ -187,7 +187,7 @@ export function useBuyInApp(gymId: string, onEnded: () => void): BuyInApp {
           sent = withPass(body, outcome.pass);
           working({ at: typeId, line: CHARGING });
         }
-        const send = (requestKey: string) => session.signedIn({ method: "POST", path: purchasesPath(gymId), body: { ...sent, requestKey } }, appPurchaseResponseSchema);
+        const send = (requestKey: string) => session.signedIn({ method: "POST", path: purchasePostPath(gymId, Platform.OS === "ios"), body: { ...sent, requestKey } }, appPurchaseResponseSchema);
         let requestKey = lost?.requestKey ?? newRequestKey();
         let answer = await send(requestKey);
         // The page a lost press made has ended since: this press asks for a page of its own. A card's pass is used once, so

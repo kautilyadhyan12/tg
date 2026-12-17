@@ -103,7 +103,7 @@ export type PurchasableOutcome =
   /** A visitor to the website whose record somebody holds in the app (Q7): they buy in the app. */
   | { kind: "in_app" }
   /** Money of theirs is overdue: paid first (18l). */
-  | { kind: "owed"; amountMinor: number; currency: string }
+  | { kind: "owed"; amountMinor: number; currency: string; entryId: string }
   /** The code typed cannot be used now, or takes nothing off this line (18k-v): the member's own sentence. */
   | { kind: "promo"; words: string };
 
@@ -273,8 +273,10 @@ async function purchasableIn(tx: TransactionSql, s: Buying): Promise<Purchasable
   if (promo !== null && item.firstPayment.promo === null) return { kind: "promo", words: PROMO_CODE_WORDS.not_for(item.name) };
   // Money overdue on their own record is paid before anything new is bought (18l; Kd, 2026-11-12): by the gym's own
   // days of grace, the rule the bill on their page and the booking stop read (17i), in the line's own money.
-  const late = landsOn === null ? null : await overdueOwed(tx, s.gymId, landsOn, s.today, item.currency);
-  if (late !== null) return { kind: "owed", ...late };
+  if (landsOn !== null) {
+    const late = await overdueOwed(tx, s.gymId, landsOn, s.today, item.currency);
+    if (late !== null) return { kind: "owed", ...late, entryId: landsOn };
+  }
   // Only what the screen showed: its first payment, its details, what it gives and the gym's words for it, to the character.
   if (item.firstPayment.amountMinor !== s.amountMinor || forSaleKeyOf(item) !== s.factsKey) return { kind: "changed" };
   const asked = await askedWording(tx, s.gymId, s.typeId);

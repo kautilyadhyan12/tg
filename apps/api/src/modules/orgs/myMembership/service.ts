@@ -11,10 +11,15 @@
 //
 // The memberships and bills are the person's page's own read (`readOwnHeld`), so the app and
 // the console never give two answers; what staff did and can do is left out here.
+//
+// An iPhone asks with `iphone` (41l-ii): at a business outside the United States, each membership
+// whose type can book an online class on the timetable says Apple's rule keeps its bills out of
+// the app (`notOnIphone`, `iphoneSales.ts`). Its fees buy nothing, and are paid in the app as before.
 import {
   PURCHASES_SHOWN,
   RECEIPT_WORDS,
   agreementSignable,
+  iphoneKeepsOnlineOut,
   membershipTerms,
   MY_CANCEL_WORDS,
   MY_KEEP_BUTTON,
@@ -37,6 +42,7 @@ import { dayInTz } from "../../gamification/streak.js";
 import { OrgsError } from "../service.js";
 import { readOwnHeld } from "../memberships/heldService.js";
 import { heldRowsOf } from "../memberships/heldRepo.js";
+import { heldBookingOnline } from "../classes/onlineSalesRepo.js";
 import { cancelsOf, followersOf } from "./cancelRepo.js";
 import { keepable } from "./keep.js";
 import { atDeskOf, myMembershipAgreements } from "../agreement/toSign.js";
@@ -132,7 +138,7 @@ function purchasesFrom(lines: readonly SaleRow[]): MyPurchase[] {
   });
 }
 
-export async function getMyMembership(deps: MyMembershipDeps, userId: string, gymId: string, limit: Limit): Promise<MyMembershipResponse | null> {
+export async function getMyMembership(deps: MyMembershipDeps, userId: string, gymId: string, limit: Limit, iphone = false): Promise<MyMembershipResponse | null> {
   const reader = await readerOr404(deps, gymId, userId);
   if (!(await limit())) return null;
   const today = dayInTz(deps.now(), reader.timezone);
@@ -153,7 +159,13 @@ export async function getMyMembership(deps: MyMembershipDeps, userId: string, gy
   );
   // Cancel in the app (18l): the button, who can instead, or the line once it was cancelled in the app.
   const ids = [...held.memberships.map((m) => m.id), ...paysFor.flatMap((p) => p.memberships.map((m) => m.id))];
-  const [rows, cancelled] = await Promise.all([heldRowsOf(deps.sql, gymId, ids), cancelsOf(deps.sql, gymId, ids)]);
+  const [rows, cancelled, keptOut] = await Promise.all([
+    heldRowsOf(deps.sql, gymId, ids),
+    cancelsOf(deps.sql, gymId, ids),
+    // Apple's rule on an iPhone (41l-ii): asked only by an iPhone, and only outside the United States.
+    iphone && iphoneKeepsOnlineOut(reader.country) ? heldBookingOnline(deps.sql, gymId, ids, deps.now(), today) : Promise.resolve(new Set<string>()),
+  ]);
+  const apple = (m: MyMembership): MyMembership => (keptOut.has(m.id) ? { ...m, notOnIphone: true } : m);
   const followed = await followersOf(deps.sql, gymId, [...cancelled.keys()], today);
   const cancelOf = (id: string, paidBy: string | null): MyMembershipCancel | null => {
     const done = cancelled.get(id);
@@ -167,7 +179,7 @@ export async function getMyMembership(deps: MyMembershipDeps, userId: string, gy
     if (paidBy !== null) return { state: "elsewhere", line: myCancelPaidByLine(paidBy) };
     return { state: "can", button: only?.when === "cooling_off" ? "Cancel with full refund" : "Cancel membership" };
   };
-  for (const p of paysFor) p.memberships = p.memberships.map((m) => ({ ...m, cancel: cancelOf(m.id, null) }));
+  for (const p of paysFor) p.memberships = p.memberships.map((m) => apple({ ...m, cancel: cancelOf(m.id, null) }));
   const purchases = purchasesFrom(bought?.sales ?? []);
   // Each own membership's agreement (20c): to sign in the app, signed, or at the front desk.
   const atDesk = await atDeskOf(deps.sql, { gymId, userId, entryId: reader.own, today, now: deps.now(), paidByOther: payer !== null });
@@ -178,7 +190,7 @@ export async function getMyMembership(deps: MyMembershipDeps, userId: string, gy
     held.memberships.map((m) => ({ id: m.id, signable: agreementSignable(m.view.status) })),
     atDesk,
   );
-  const own = held.memberships.map((m) => ({ ...membershipOf(m), agreement: agreements.get(m.id) ?? null, cancel: cancelOf(m.id, payer?.name ?? null) }));
+  const own = held.memberships.map((m) => apple({ ...membershipOf(m), agreement: agreements.get(m.id) ?? null, cancel: cancelOf(m.id, payer?.name ?? null) }));
   return myMembershipResponseSchema.parse({
     ...empty,
     record: "own",
