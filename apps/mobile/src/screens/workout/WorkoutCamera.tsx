@@ -143,7 +143,7 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
             <Txt kind="h2">{heading ?? exercise.name}</Txt>
           </View>
         </View>
-        <Txt kind="body" colour="text">
+        <Txt kind="strong" style={styles.askLine}>
           {pro ? proWordsOf(camera) : off ? CAMERA_OFF.line : words.line}
         </Txt>
         {off || pro ? null : <CameraPrivacy />}
@@ -690,6 +690,7 @@ const styles = StyleSheet.create({
   askIcon: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: colours.orangeFill, borderWidth: 1, borderColor: colours.orangeLine },
   // The main button as wide as its words on one line, growing into the room left; on a small phone or at the largest text,
   // Count manually goes under it, centred (the 64b-ii walk: "Start with camera" broke in two at 720 by 1520).
+  askLine: { fontFamily: fonts.medium },
   askRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", columnGap: 8, rowGap: 4, marginTop: 12 },
   centre: { textAlign: "center" },
   // What a press of Start with camera says in its place on the free plan (21e-iv-b).

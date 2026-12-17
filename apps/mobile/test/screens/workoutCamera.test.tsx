@@ -288,12 +288,12 @@ describe("the question", () => {
     await start(server().ask);
     expect(await screen.findByText("SQUAT")).toBeTruthy();
     expect(screen.getByText("Live form check")).toBeTruthy();
-    expect(screen.getByText("Use your camera for automatic rep counts and feedback.")).toBeTruthy();
+    expect(screen.getByText("Your camera checks your form, counts your reps and gives feedback.")).toBeTruthy();
     // What stays private is no small print (Kd, 2026-12-17: "very gloomy like it has no importance"): as bright as the box's own
     // words and no smaller, with its lock.
     const privacy = within(screen.getByTestId("camera-privacy")).getByText(CAMERA_PRIVACY);
     const size = (node: typeof privacy) => StyleSheet.flatten(node.props.style as TextStyle);
-    const main = size(screen.getByText("Use your camera for automatic rep counts and feedback."));
+    const main = size(screen.getByText("Your camera checks your form, counts your reps and gives feedback."));
     expect([size(privacy).color, (size(privacy).fontSize ?? 0) >= (main.fontSize ?? 99)]).toEqual([colours.text, true]);
     // The answer holds for the exercise after it too (53j), and the box says so.
     expect(screen.getByText(ASK_ONCE)).toBeTruthy();
@@ -304,7 +304,7 @@ describe("the question", () => {
     // No mistake its camera checks yet (the squat jump: every one marked, none checked; the kettlebell goblet squat checks the
     // squat's since 54k-i): its name heads the box, with no title, and never "Live form check".
     expect(box.getByText("Squat Jump")).toBeTruthy();
-    expect(box.getByText("Use your camera for automatic rep counts and feedback.")).toBeTruthy();
+    expect(box.getByText("Your camera counts your reps and gives feedback.")).toBeTruthy();
     expect(screen.queryByText(/form check|rep count$/i)).toBeNull();
   });
 
@@ -785,7 +785,7 @@ describe("Start on an exercise's page (63e)", () => {
     const box = within(await screen.findByTestId("camera-ask"));
     expect(box.getByText("SQUAT")).toBeTruthy();
     expect(box.getByText("Live form check")).toBeTruthy();
-    expect(box.getByText("Use your camera for automatic rep counts and feedback.")).toBeTruthy();
+    expect(box.getByText("Your camera checks your form, counts your reps and gives feedback.")).toBeTruthy();
     expect(box.getByText(CAMERA_PRIVACY)).toBeTruthy();
     expect(box.getByRole("button", { name: "Start with camera" })).toBeTruthy();
     // Nothing is picked before the person picks.

@@ -5434,8 +5434,8 @@ The camera in the workout (§11.8 steps 3 to 6):
   Squat, judged by its camera file, and the Kettlebell Goblet Squat, counted by the squat's movement with no form rules of its
   own), marked as Start workout is pressed (`RunExercise.camera`); a phone without the camera's module marks none.
 - **The question,** once a workout, as the first such exercise starts (`asking`; the set, or a hold's get-ready, waits
-  for it): a box at the foot, in Kd's words, "SQUAT", "Live form check", "Use your camera for automatic rep counts and
-  feedback.", "Your phone processes the camera feed. KWAZO never saves the video or sends it to servers or any third
+  for it): a box at the foot, in Kd's words, "SQUAT", "Live form check", "Your camera checks your form, counts your reps and
+  gives feedback." (Kd, 2026-12-17, 53l; "Your camera counts your reps and gives feedback." where it has no form rules), "Your phone processes the camera feed. KWAZO never saves the video or sends it to servers or any third
   party.", Start with camera, Count manually. An exercise with no form rules has no title, its name alone heading the box, never a
   form check (Kd, of a title "Live rep count": *"remove it"*).
   The camera turned off for the app: "Camera access is off", Open

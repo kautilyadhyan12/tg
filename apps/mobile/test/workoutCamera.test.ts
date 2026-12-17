@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { MOVEMENT_ENGINE_VERSION } from "@app/movement";
 import { setFormScore, WORKOUT_SAVE_LIMITS, workoutRunSchema, workoutSaveSchema, type CameraSummary, type EngineSetSummary, type RunExercise, type SavedSet, type WorkoutRun } from "@app/shared";
-import { cameraFor } from "../src/camera/cameraExercises";
+import { CAMERA_EXERCISES, cameraFor, coaches } from "../src/camera/cameraExercises";
 import { cameraEndOf, cameraSummaryOf, firstCameraSet, sayHowTo } from "../src/camera/workoutCamera";
 import { asking, cameraReached, cameraSetOf, endsAt, following, notBegun, press, proOnly, reopened, shownAt, startRun, toSave, tracking, type CameraEnd, type Press } from "../src/library/workoutRun";
+import { askWords } from "../src/screens/workout/cameraWords";
 
 // The camera in a workout (ROADMAP Stage 5 64b-ii; spec Part 2 §11.8 steps 3 to 6, §13.5): the workout's steps for a set the
 // camera counts, as a table. Each row is a workout, presses at seconds from Start, and what it must then be.
@@ -634,5 +635,19 @@ describe("which exercises the camera counts in a workout", () => {
     ["plank", "time", null],
   ])("%s measured in %s", (id, measuredIn, key) => {
     expect(cameraFor(id, measuredIn)?.key ?? null).toBe(key);
+  });
+});
+
+// Kd, 2026-12-17: "your camera checks your form countsyour reps and gives feedback".
+describe("what the question says the camera does", () => {
+  it("a form check is promised for exactly the exercises whose form the camera checks, and every other one is said without it", () => {
+    const told = CAMERA_EXERCISES.map((e) => ({ e, words: askWords(e.name, e.measuredIn, coaches(e)) }));
+    const promised = told.filter(({ words }) => /form/i.test(`${words.title ?? ""} ${words.line}`)).map(({ e }) => e.key);
+    expect(promised).toEqual(CAMERA_EXERCISES.filter(coaches).map((e) => e.key));
+    expect(promised.length).toBeGreaterThan(5);
+    expect(promised.length).toBeLessThan(CAMERA_EXERCISES.length);
+    expect(askWords("Squat", "reps", true).line).toBe("Your camera checks your form, counts your reps and gives feedback.");
+    expect(askWords("Calf Raise", "reps", false).line).toBe("Your camera counts your reps and gives feedback.");
+    expect(told.filter(({ e, words }) => e.measuredIn === "time" && /reps/.test(words.line)).map(({ e }) => e.key)).toEqual([]);
   });
 });
