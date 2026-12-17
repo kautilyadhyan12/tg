@@ -326,10 +326,22 @@ export function trialOfferText(trialMembers, words) {
     : `Try every feature free for ${GYM_TRIAL_DAYS} days.`;
 }
 
-/** A free trial that is full (4a-i): it already holds the biggest size the business can buy, so
- *  more members are by arrangement. The address to write to, from the legal facts. */
+/** A business that is full at the biggest size it can buy (4a-i, a free trial; 4b-i, any plan): more
+ *  members are by arrangement. The address to write to, from the legal facts. */
 export function fullTrialContact() {
   return LEGAL_FACTS.supportEmail;
+}
+
+/** The biggest member limit on a price list the server sent (4b-i): what "More than 1,000 members?
+ *  Write to us" names under the list. Null when the list is empty, or a size on it has no limit. */
+export function biggestListSize(plans) {
+  if (!Array.isArray(plans) || plans.length === 0) return null;
+  let biggest = 0;
+  for (const p of plans) {
+    if (!Number.isFinite(p?.seatCap)) return null;
+    biggest = Math.max(biggest, p.seatCap);
+  }
+  return biggest > 0 ? biggest : null;
 }
 
 /** A NEW OWNER'S PLAN, CHOSEN BEFORE THE PLAN HANDED OVER WITH THE GYM ENDED (4b-vi-a). It starts
@@ -695,10 +707,19 @@ export function sizeRows(plans, org) {
   const used = org?.seatsUsed;
   const nextOn = trialEndDateLabel(sub.currentPeriodEnd);
   const razorpay = isPaidThroughRazorpay(org);
-  return plans.map((plan) => {
+  // The gym's own row is its plan's, by code (4b-i): a size of the list at the same limit and another price is not its
+  // plan. A server before 4b-i sends no code, and the limit decides, as it did.
+  const ownCode = typeof sub.planCode === 'string' && sub.planCode !== '' ? sub.planCode : null;
+  const waitingCode = typeof sub.pendingSize?.planCode === 'string' ? sub.pendingSize.planCode : null;
+  const isOwn = (plan, cap) => (ownCode !== null ? plan?.code === ownCode : cap === onSize);
+  const isWaiting = (plan, cap) => (waitingCode !== null ? plan?.code === waitingCode : cap !== null && cap === waiting);
+  const rows = plans.map((plan) => {
     const cap = Number.isFinite(plan?.seatCap) ? plan.seatCap : null;
-    if (cap === onSize) return { plan, kind: 'current', note: 'Your size', warning: null, disabled: true };
-    if (cap !== null && cap === waiting) {
+    if (isOwn(plan, cap)) return { plan, kind: 'current', note: 'Your size', warning: null, disabled: true };
+    // A row at the gym's own limit that is not its plan: it is on a size of an earlier price list (India's before 4b-i,
+    // which no real business ever paid), and a change to the same limit is no change of size. Shown, never pressable.
+    if (cap !== null && cap === onSize) return { plan, kind: 'same', note: 'Same size as yours', warning: null, disabled: true };
+    if (isWaiting(plan, cap)) {
       const on = trialEndDateLabel(sub.pendingSize.from);
       return { plan, kind: 'waiting', note: on === null ? 'Changing to this' : `Changing to this on ${on}`, warning: null, disabled: true };
     }
@@ -725,6 +746,19 @@ export function sizeRows(plans, org) {
       disabled: false,
     };
   });
+  // A plan of an earlier price list (India's before 4b-i) is on no list the gym is sent: it is shown at its own limit,
+  // with its own price, as the gym's own, so no row of today's list is taken for it.
+  if (ownCode === null || plans.some((p) => p?.code === ownCode)) return rows;
+  const ownCap = Number.isFinite(sub.planSeatCap) ? sub.planSeatCap : onSize;
+  const own = {
+    plan: { code: ownCode, seatCap: ownCap, priceLabel: sub.priceLabel, currency: plans[0]?.currency, interval: 'month' },
+    kind: 'current',
+    note: 'Your size',
+    warning: null,
+    disabled: true,
+  };
+  const at = rows.findIndex((r) => Number.isFinite(r.plan?.seatCap) && Number.isFinite(ownCap) && r.plan.seatCap >= ownCap);
+  return at === -1 ? [...rows, own] : [...rows.slice(0, at), own, ...rows.slice(at)];
 }
 
 /** When a smaller size chosen now would be decided: its members counted, before the next payment. */
@@ -999,11 +1033,14 @@ export function bannerFor(org, now = Date.now()) {
   }
 
   if (meter?.pressure === true) {
-    // A free trial that already holds the biggest size the business can buy (4a-i, `trialMembers`
-    // from the server): more is by arrangement, and the banner's button writes to us, for whoever
-    // manages billing. A trial begun before, on a smaller limit, can still choose a bigger size.
+    // A business that already holds the biggest size it can buy (`trialMembers` from the server,
+    // the biggest size of its own list: 2,000 in dollars, 1,000 in rupees): more is by
+    // arrangement, and the banner's button writes to us, for whoever manages billing. On its free
+    // trial (4a-i), and paying too (4b-i): Change size would list no bigger size. A trial begun
+    // before, or a plan, on a smaller limit can still choose a bigger size.
     const atBiggest = Number.isFinite(org?.trialMembers) && meter.cap >= org.trialMembers;
-    const contact = atBiggest && isTrialing(org) && !isSubscribed(org) && canManageBilling(viewerPrivileges(org)) ? fullTrialContact() : null;
+    const contact = atBiggest && canManageBilling(viewerPrivileges(org)) ? fullTrialContact() : null;
+    const makeRoom = contact === null && canMakeRoomNow(org);
     return {
       key: 'seat_pressure',
       tone: 'warn',
@@ -1011,12 +1048,12 @@ export function bannerFor(org, now = Date.now()) {
       // readers, not its author.
       text:
         seatLineText(meter, org?.orgType) +
-        (canMakeRoomNow(org)
+        (makeRoom
           ? ' Press Change size under Plan on the Overview.'
           : contact !== null
             ? ` To have more than ${meter.cap.toLocaleString()} ${words.people}, write to us.`
             : ''),
-      ...(canMakeRoomNow(org) ? { place: 'plan' } : {}),
+      ...(makeRoom ? { place: 'plan' } : {}),
       ...(contact !== null ? { mailto: contact } : {}),
       dismissible: false,
     };

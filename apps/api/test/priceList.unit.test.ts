@@ -8,7 +8,7 @@
 // An estimate held to a rule, not money handled: nothing here is charged or stored, so the sums are plain numbers.
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { orgRows } from "../src/db/seed.js";
+import { RETIRED_PLAN_CODES, orgRows } from "../src/db/seed.js";
 
 /** One photo scan, measured 2026-10-28 on OpenAI's GPT-6 Luna at high detail (`rulings/2026-10-28-33a.md`). */
 const SCAN_COST_USD = 0.000176;
@@ -73,6 +73,16 @@ describe("the business price list leaves money in the worst month (Kd, 2026-12-0
     ]);
   });
 
+  it("sells India's own list as Kd priced it, to 1,000 members, with 3 photo scans a day (Kd, 2026-12-09)", () => {
+    expect(sizes.filter((s) => s.currency === "INR").map((s) => [s.seatCap, s.price, s.scansADay])).toEqual([
+      [50, 799, 3],
+      [100, 1099, 3],
+      [200, 1499, 3],
+      [500, 3499, 3],
+      [1000, 6499, 3],
+    ]);
+  });
+
   it.each(sizes)("$code leaves money with every member scanning every day at four times the scan's price", (size) => {
     expect(leftInWorstMonth(size, SCAN_COST_TIMES), `${size.code}, ${String(size.seatCap)} members`).toBeGreaterThan(0);
   });
@@ -93,6 +103,31 @@ describe("the business price list leaves money in the worst month (Kd, 2026-12-0
     }
   });
 
+  it("reproduces what Kd was shown for India's list on 2026-12-09, at the price and at four times, to within ₹3", () => {
+    // Kd's figures, whole rupees, from the planning terminal (`rulings/2026-12-09-business-prices-plan.md`). Its
+    // rounding is not on record: the sum here gives ₹2,480.56 for ₹2,480, ₹225.74 for ₹225 and ₹116.65 for ₹114, so
+    // each is held within ₹3 of what he read. Every one of them is above nothing, which is the rule.
+    const shown: Record<string, [number, number]> = {
+      org_s50_in_m: [549, 324],
+      org_s100_in_m: [764, 313],
+      org_s200_in_m: [1000, 98],
+      org_s500_in_m: [2480, 225],
+      org_s1000_in_m: [4626, 114],
+    };
+    const india = sizes.filter((s) => s.currency === "INR");
+    expect(india.map((s) => s.code).sort()).toEqual(Object.keys(shown).sort());
+    for (const size of india) {
+      const [atPrice, atFour] = shown[size.code] ?? [Number.NaN, Number.NaN];
+      expect(Math.abs(leftInWorstMonth(size, 1) - atPrice), `${size.code} at the price`).toBeLessThanOrEqual(3);
+      expect(Math.abs(leftInWorstMonth(size, SCAN_COST_TIMES) - atFour), `${size.code} at four times`).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it.each(["USD", "INR"])("in %s every size gives its members the same photo scans a day, which a free trial's members are told before a size is chosen", (currency) => {
+    const list = sizes.filter((s) => s.currency === currency);
+    expect(new Set(list.map((s) => s.scansADay)).size, currency).toBe(1);
+  });
+
   it.each(["USD", "INR"])("in %s a bigger size always costs more, no two sizes share a limit, and the biggest size offers the free trial (where `trialPlanFor` puts it)", (currency) => {
     const list = sizes.filter((s) => s.currency === currency).sort((a, b) => a.seatCap - b.seatCap);
     expect(list.length).toBeGreaterThan(0);
@@ -103,6 +138,16 @@ describe("the business price list leaves money in the worst month (Kd, 2026-12-0
       expect(next.price, `${next.code} after ${size.code}`).toBeGreaterThan(size.price);
     }
     expect(list.at(-1)?.trialDays).toBeGreaterThan(0);
+  });
+
+  it("switches off every size of the 2026-09-23 rupee list, and none it sells (4b-i)", () => {
+    // Written from the old list's own codes, never read from the seed: GitHub's fresh database never held those rows, so
+    // a test that reads the database cannot see their retirement; the live one holds them switched on until the seed runs.
+    const retired = new Set<string>(RETIRED_PLAN_CODES);
+    for (const code of ["org_b1_in_m", "org_b2_in_m", "org_b3_in_m", "org_b4_in_m", "org_b5_in_m"]) {
+      expect(retired.has(code), `${code} switched off`).toBe(true);
+    }
+    expect(orgRows.filter((row) => retired.has(row.code)).map((row) => row.code)).toEqual([]);
   });
 
   it("refuses a size it cannot price, rather than passing it", () => {

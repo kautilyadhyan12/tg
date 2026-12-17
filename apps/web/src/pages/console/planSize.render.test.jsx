@@ -584,6 +584,50 @@ describe('Change size through Razorpay (1d-iii-a)', () => {
     return dialog;
   };
 
+  it('India’s own list ends at 1,000 members, and under it says more is by writing to us, with the address to press (4b-i)', async () => {
+    const INDIA_LIST = [
+      { code: 'org_s50_in_m', priceLabel: '₹799', currency: 'INR', interval: 'month', seatCap: 50, fits: false },
+      { code: 'org_s100_in_m', priceLabel: '₹1,099', currency: 'INR', interval: 'month', seatCap: 100, fits: false },
+      { code: 'org_s200_in_m', priceLabel: '₹1,499', currency: 'INR', interval: 'month', seatCap: 200, fits: true },
+      { code: 'org_s500_in_m', priceLabel: '₹3,499', currency: 'INR', interval: 'month', seatCap: 500, fits: true },
+      { code: 'org_s1000_in_m', priceLabel: '₹6,499', currency: 'INR', interval: 'month', seatCap: 1000, fits: true },
+    ];
+    orgService.getMine.mockResolvedValue(mineIs({ ...INDIA, subscription: { ...rupees, priceLabel: '₹1,499' } }));
+    orgService.getPlans.mockResolvedValue({ data: { plans: INDIA_LIST, payOnline: 'available' } });
+    renderOverview();
+    fireEvent.click(await screen.findByRole('button', { name: 'Change size' }));
+    const dialog = await screen.findByRole('dialog');
+    const line = await within(dialog).findByTestId('more-than-list');
+    expect(line.textContent).toBe('More than 1,000 members? Write to us at support@getkwazo.com.');
+    expect(within(line).getByRole('link', { name: 'support@getkwazo.com' }).getAttribute('href')).toBe('mailto:support@getkwazo.com');
+    expect(within(dialog).getAllByText(/^₹[\d,]+ a month$/).map((n) => n.textContent)).toEqual(['₹799 a month', '₹1,099 a month', '₹1,499 a month', '₹3,499 a month', '₹6,499 a month']);
+  });
+
+  it('a business still on the old ₹7,500 for 200 reads its own price as Current, never India’s ₹1,499, which it cannot press (4b-i review, H1)', async () => {
+    const INDIA_LIST = [
+      { code: 'org_s100_in_m', priceLabel: '₹1,099', currency: 'INR', interval: 'month', seatCap: 100, fits: true },
+      { code: 'org_s200_in_m', priceLabel: '₹1,499', currency: 'INR', interval: 'month', seatCap: 200, fits: true },
+      { code: 'org_s500_in_m', priceLabel: '₹3,499', currency: 'INR', interval: 'month', seatCap: 500, fits: true },
+    ];
+    const onOld = { ...rupees, seatCap: 200, planSeatCap: 200, priceLabel: '₹7,500', planCode: 'org_b1_in_m' };
+    orgService.getMine.mockResolvedValue(mineIs({ ...INDIA, seatsUsed: 80, subscription: onOld }));
+    orgService.getPlans.mockResolvedValue({ data: { plans: INDIA_LIST, payOnline: 'available' } });
+    renderOverview();
+    fireEvent.click(await screen.findByRole('button', { name: 'Change size' }));
+    const dialog = await screen.findByRole('dialog');
+    const list = await within(dialog).findByTestId('size-list');
+    const rows = within(list).getAllByRole('listitem').map((li) => [li.textContent.replace(/\s+/g, ' ').trim(), li.getAttribute('data-kind')]);
+    expect(rows).toEqual([
+      [expect.stringContaining('₹1,099 a month'), 'smaller'],
+      [expect.stringMatching(/Up to 200 members.*₹7,500 a month.*Your size.*Current/), 'current'],
+      [expect.stringMatching(/Up to 200 members.*₹1,499 a month.*Same size as yours$/), 'same'],
+      [expect.stringContaining('₹3,499 a month'), 'bigger'],
+    ]);
+    const same = within(list).getAllByRole('listitem')[2];
+    expect(within(same).queryByRole('button')).toBeNull();
+    expect(within(same).queryByText('Current')).toBeNull();
+  });
+
   it('WORST THING: one press opens one Razorpay window, and nothing says the size changed until the server says the plan on the gym is the new one', async () => {
     orgService.startRazorpaySizeChange.mockResolvedValue({ data: WINDOW });
     orgService.syncCheckout

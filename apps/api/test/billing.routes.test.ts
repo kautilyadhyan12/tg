@@ -622,12 +622,12 @@ d("a gym pays through Paddle (real Postgres, fake Paddle)", () => {
       expect((await checkout(a.gymId, stranger.cookies, BIG)).statusCode).toBe(404);
       expect((await post(`/v1/orgs/${a.gymId}/billing/checkout`, { planCode: BIG }, a.cookies)).statusCode).toBe(400);
       expect((await checkout(a.gymId, a.cookies, "org_nope")).statusCode).toBe(404);
-      expect((await checkout(a.gymId, a.cookies, "org_b1_in_m")).statusCode).toBe(404);
+      expect((await checkout(a.gymId, a.cookies, "org_s200_in_m")).statusCode).toBe(404);
 
       // A rupee gym pays through Razorpay, never Paddle: on a server without Razorpay it cannot pay.
       const india = await owner("IN");
       const txnsBefore = paddle.txns.size;
-      const rupees = await checkout(india.gymId, india.cookies, "org_b1_in_m");
+      const rupees = await checkout(india.gymId, india.cookies, "org_s200_in_m");
       expect(rupees.statusCode).toBe(503);
       expect(JSON.parse(rupees.body)).toMatchObject({ error: "payments_unavailable" });
       expect(paddle.txns.size).toBe(txnsBefore);

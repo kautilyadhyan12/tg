@@ -296,15 +296,16 @@ d("a business's free trial: 15 days, up to its biggest size, 5 photo scans each 
   // ---- the trial's size --------------------------------------------------------------------------------------------
 
   it.each([
-    { country: "US", code: "org_b5_us_m" },
-    { country: "IN", code: "org_b5_in_m" },
+    { country: "US", code: "org_b5_us_m", seatCap: 2000, afterADay: 7 },
+    // India's own list stops at 1,000 members, with 3 photo scans a day (Kd, 2026-12-09; 4b-i).
+    { country: "IN", code: "org_s1000_in_m", seatCap: 1000, afterADay: 3 },
   ])(
-    "a business in $country trials for 15 days on the biggest size of its own list, 2,000 members, and is told so",
-    async ({ country, code }) => {
+    "a business in $country trials for 15 days on the biggest size of its own list, $seatCap members, and is told so",
+    async ({ country, code, seatCap, afterADay }) => {
       const before = Date.now();
       const biz = await trialBusiness(country);
       const after = Date.now();
-      expect(biz.started.seatCap).toBe(2000);
+      expect(biz.started.seatCap).toBe(seatCap);
       const ends = Date.parse(biz.started.trialEndsAt ?? "");
       expect(ends).toBeGreaterThanOrEqual(before + GYM_TRIAL_DAYS * DAY_MS - 60_000);
       expect(ends).toBeLessThanOrEqual(after + GYM_TRIAL_DAYS * DAY_MS + 60_000);
@@ -312,11 +313,15 @@ d("a business's free trial: 15 days, up to its biggest size, 5 photo scans each 
       const rows = await sql<{ code: string; trial_seat_cap: number; trial_member_scans: number }[]>`
         SELECT p.code, s.trial_seat_cap, s.trial_member_scans FROM subscriptions s JOIN plans p ON p.id = s.plan_id
         WHERE s.owner_type = 'gym' AND s.owner_id = ${biz.gymId} AND s.status = 'trialing'`;
-      expect(rows.map((r) => ({ ...r }))).toEqual([{ code, trial_seat_cap: 2000, trial_member_scans: 5 }]);
+      expect(rows.map((r) => ({ ...r }))).toEqual([{ code, trial_seat_cap: seatCap, trial_member_scans: 5 }]);
+      // Its members are told the trial's 5, then the list's own number a day once its plan starts.
+      const member = await person("Told");
+      await join(biz.gymId, member.id);
+      expect(await scansLeft(member.cookies)).toEqual({ window: "trial", limit: GYM_TRIAL_SCANS, left: GYM_TRIAL_SCANS, gymName: biz.name, afterADay });
       // The console's trial prompt reads the same size, to whoever can pay; a trainer is told nothing of it.
       const sizeFor = async (cookies: Cookies) =>
         (await send("GET", "/v1/orgs/mine", cookies)).json<{ orgs: { id: string; trialMembers: number | null }[] }>().orgs.find((o) => o.id === biz.gymId)?.trialMembers;
-      expect(await sizeFor(biz.owner.cookies)).toBe(2000);
+      expect(await sizeFor(biz.owner.cookies)).toBe(seatCap);
       const trainer = await person("Trainer");
       await sql`INSERT INTO gym_staff (gym_id, user_id, role) VALUES (${biz.gymId}, ${trainer.id}, 'trainer')`;
       expect(await sizeFor(trainer.cookies)).toBeNull();

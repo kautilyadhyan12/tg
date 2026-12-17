@@ -58,6 +58,7 @@ import {
   seatLineText,
   seatMeter,
   trialOfferText,
+  biggestListSize,
   trialDaysLeft,
   trialEndDateLabel,
 } from './billingView';
@@ -602,6 +603,7 @@ describe('bannerFor', () => {
       ['a failed payment, read by whoever pays', lateBy(), true],
       ['a failed payment, read by a trainer', lateBy(trainer), false],
       ['a full paying gym, read by whoever pays', fullPaid(), true],
+      ['a full paying gym at its list\'s biggest size, read by whoever pays', fullPaid({ trialMembers: 100 }), false, true],
       ['a full paying gym, read by a trainer', fullPaid(trainer), false],
       ['a gym with no plan', gym({ consoleReadOnly: true }), false],
     ];
@@ -910,22 +912,40 @@ describe('the banner for a trial the gym has paid for', () => {
     expect(bannerFor(trialing(2, { staffRole: 'trainer', privileges: ['members.read'] }), NOW)?.text).not.toContain('choose a plan');
   });
 
-  it('a full free trial writes to us, with a button that opens an email; a paid trial and a paying gym do not', () => {
+  it('a business full at the biggest size it can buy writes to us, with a button that opens an email, on its trial or paying; one on a smaller size does not', () => {
     const fullTrial = gym({ subscription: { status: 'trialing', trialEndsAt: inDays(10), seatCap: 2000 }, seatsUsed: 2000, trialMembers: 2000 });
     const b = bannerFor(fullTrial, NOW);
     expect(b?.text).toBe('2,000 of 2,000 members — your gym is full, so nobody else can join yet. To have more than 2,000 members, write to us.');
     expect(b?.mailto).toBe('support@getkwazo.com');
     expect(b?.place).toBeUndefined();
     const paidTrial = gym({ subscription: { status: 'trialing', trialEndsAt: inDays(10), seatCap: 2000, subscribed: true, priceLabel: '$379', currentPeriodEnd: inDays(10) }, seatsUsed: 2000, trialMembers: 2000 });
-    expect(bannerFor(paidTrial, NOW)?.mailto).toBeUndefined();
-    const paying = gym({ subscription: { status: 'active', trialEndsAt: null, seatCap: 100, subscribed: true, priceLabel: '$79', currentPeriodEnd: inDays(20) }, seatsUsed: 100 });
+    expect(bannerFor(paidTrial, NOW)?.mailto).toBe('support@getkwazo.com');
+    const paying = gym({ subscription: { status: 'active', trialEndsAt: null, seatCap: 100, subscribed: true, priceLabel: '$79', currentPeriodEnd: inDays(20) }, seatsUsed: 100, trialMembers: 2000 });
     expect(bannerFor(paying, NOW)?.mailto).toBeUndefined();
+    expect(bannerFor(paying, NOW)?.text).toContain('Press Change size under Plan on the Overview.');
+    // An Indian business paying for 1,000, its list's biggest (4b-i): Change size has nothing bigger, so it writes to us.
+    const india = gym({ subscription: { status: 'active', trialEndsAt: null, seatCap: 1000, subscribed: true, priceLabel: '₹6,499', currentPeriodEnd: inDays(20) }, seatsUsed: 1000, trialMembers: 1000 });
+    const full = bannerFor(india, NOW);
+    expect(full?.text).toBe('1,000 of 1,000 members — your gym is full, so nobody else can join yet. To have more than 1,000 members, write to us.');
+    expect(full?.mailto).toBe('support@getkwazo.com');
+    expect(full?.place).toBeUndefined();
+    // Read by a trainer: neither button.
+    const trainerReads = bannerFor({ ...india, staffRole: 'trainer', privileges: ['members.read'] }, NOW);
+    expect(trainerReads?.mailto).toBeUndefined();
+    expect(trainerReads?.place).toBeUndefined();
     // A trial begun before 4a-i, full at its old 100: it can still choose a bigger size, so no Write to us (review, L1).
     const oldTrial = gym({ subscription: { status: 'trialing', trialEndsAt: inDays(5), seatCap: 100 }, seatsUsed: 100, trialMembers: 2000 });
     expect(bannerFor(oldTrial, NOW)?.text).toBe('100 of 100 members — your gym is full, so nobody else can join yet.');
     expect(bannerFor(oldTrial, NOW)?.mailto).toBeUndefined();
     // And a server before 4a-i, which does not say the trial's size: none either.
     expect(bannerFor({ ...fullTrial, trialMembers: undefined }, NOW)?.mailto).toBeUndefined();
+  });
+
+  it('names the biggest size of the list the server sent, and none where a size has no limit or the list is empty (4b-i)', () => {
+    expect(biggestListSize([{ seatCap: 50 }, { seatCap: 1000 }, { seatCap: 500 }])).toBe(1000);
+    expect(biggestListSize([{ seatCap: 200 }, { seatCap: null }])).toBeNull();
+    expect(biggestListSize([])).toBeNull();
+    expect(biggestListSize(null)).toBeNull();
   });
 
   it('offers the free trial in the server\'s number, and names none until it has one', () => {
@@ -1028,6 +1048,34 @@ describe('a smaller size and the Plan card (1c-iii)', () => {
     expect(over[0]?.disabled).toBe(false);
     const fallback = { ...waiting, paidThrough: 'razorpay', pendingSize: { ...waiting.pendingSize, seatCap: 200, priceLabel: '$79', ifTooMany: { planCode: 'b2', seatCap: 500, priceLabel: '$129' } } };
     expect(pendingFit(gym(fallback, 300))?.text).toMatch(/^You have 300 members\. Remove 100 by .* to move to 200\. If not, you stay on 1,000 members \(\$199 a month\)\.$/);
+  });
+
+  it('marks the gym’s own plan by its code, and a plan of an earlier price list at its own price (4b-i review, H1)', () => {
+    const INDIA = [
+      { code: 'org_s50_in_m', seatCap: 50, priceLabel: '₹799', currency: 'INR', interval: 'month' },
+      { code: 'org_s200_in_m', seatCap: 200, priceLabel: '₹1,499', currency: 'INR', interval: 'month' },
+      { code: 'org_s500_in_m', seatCap: 500, priceLabel: '₹3,499', currency: 'INR', interval: 'month' },
+    ];
+    // On India's own 200: that row is Current, and no other.
+    const onNew = { ...paying, seatCap: 200, planSeatCap: 200, priceLabel: '₹1,499', planCode: 'org_s200_in_m', paidThrough: 'razorpay' };
+    expect(sizeRows(INDIA, gym(onNew, 120)).map((r) => [r.plan.code, r.kind])).toEqual([
+      ['org_s50_in_m', 'smaller'],
+      ['org_s200_in_m', 'current'],
+      ['org_s500_in_m', 'bigger'],
+    ]);
+    // Still on the old ₹7,500 for 200, a size of no list the gym is sent: its own row at its own price is Current, and
+    // India's 200 is never taken for it, nor offered as a change.
+    const onOld = { ...onNew, priceLabel: '₹7,500', planCode: 'org_b1_in_m' };
+    const rows = sizeRows(INDIA, gym(onOld, 120));
+    expect(rows.map((r) => [r.plan.code, r.plan.priceLabel, r.kind, r.note, r.disabled])).toEqual([
+      ['org_s50_in_m', '₹799', 'smaller', `From ${trialEndDateLabel(END)}`, false],
+      ['org_b1_in_m', '₹7,500', 'current', 'Your size', true],
+      ['org_s200_in_m', '₹1,499', 'same', 'Same size as yours', true],
+      ['org_s500_in_m', '₹3,499', 'bigger', 'Pay the difference now', false],
+    ]);
+    // A size waiting is marked by its code, never by its limit alone.
+    const waitingOn = { ...onNew, pendingSize: { seatCap: 50, planCode: 'org_s50_in_m', priceLabel: '₹799', from: END, decideAt: END, ifTooMany: null } };
+    expect(sizeRows(INDIA, gym(waitingOn, 20)).map((r) => r.kind)).toEqual(['waiting', 'current', 'bigger']);
   });
 
   it('in a paid trial a smaller size is made at once, so one the members do not fit cannot be chosen', () => {

@@ -255,13 +255,13 @@ d("join-application sweep + nudge (real Postgres)", () => {
     // rather than a way round the gate.
     //
     // A SEEDED band rather than a fixture plan: this suite has no seat-cap test
-    // for `org_b1_in_m`'s 300 places to interfere with, and one less row to seed
+    // for `org_s200_in_m`'s 200 places to interfere with, and one less row to seed
     // and clean up. `provider='pilot'` is P2.4 GAP-5's precedent for pre-billing
     // rows.
     await sql`
       INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider)
       VALUES ('gym', ${created.org.id},
-              (SELECT id FROM plans WHERE code = 'org_b1_in_m'), 'trialing', 'pilot')`;
+              (SELECT id FROM plans WHERE code = 'org_s200_in_m'), 'trialing', 'pilot')`;
     return created;
   };
 
@@ -300,7 +300,7 @@ d("join-application sweep + nudge (real Postgres)", () => {
     await sql`DELETE FROM subscriptions WHERE owner_type = 'gym' AND owner_id = ${gymId}`;
     await sql`
       INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider)
-      VALUES ('gym', ${gymId}, (SELECT id FROM plans WHERE code = 'org_b1_in_m'), 'trialing', 'pilot')`;
+      VALUES ('gym', ${gymId}, (SELECT id FROM plans WHERE code = 'org_s200_in_m'), 'trialing', 'pilot')`;
   };
 
   const applyWithCode = async (cookies: Record<string, string>, code: string) => {
