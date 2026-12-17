@@ -382,6 +382,8 @@ export interface CreateOrgInput {
   agreed: BusinessAgreed;
   /** The form's key for this press, or null; a gym already made with it is answered again. */
   createKey: string | null;
+  /** The form's earlier press got no answer: a gym it made takes these details, until it is on a plan. */
+  again: boolean;
   /** The owner's starting ticks, computed by the service from the owner role's
    *  template — policy stays in one place, storage in this one. */
   ownerPrivileges: readonly string[];
@@ -398,6 +400,57 @@ export interface CreateOrgResult {
 export async function findUserEmail(sql: SqlOrTx, userId: string): Promise<string | null> {
   const rows = await sql<{ email: string | null }[]>`SELECT email FROM users WHERE id = ${userId}`;
   return rows[0]?.email ?? null;
+}
+
+/** The gym an unanswered press made takes what the owner typed before pressing again: the country on their screen is the
+ *  one they are billed in. Only while it is still theirs and has never had a plan; null otherwise, or where nothing
+ *  differs. Under the gym's lock, which starting a trial takes first. */
+async function keepLastTyped(tx: TransactionSql, gymId: string, input: CreateOrgInput): Promise<OrgRow | null> {
+  await lockOrgRow(tx, gymId);
+  const before = (
+    await tx<(RawOrg & { billing_mobile: string | null })[]>`
+      SELECT id, slug, name, city, country, org_type, timezone, locale,
+             currency_display, clock_format, manual_attendance_enabled, status, billing_mobile
+      FROM gyms g WHERE id = ${gymId} AND owner_user_id = ${input.ownerUserId}
+        AND NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.owner_type = 'gym' AND s.owner_id = g.id)`
+  )[0];
+  if (before === undefined) return null;
+  const changed = [
+    ...(before.name === input.name ? [] : ["name"]),
+    ...(before.city === input.city ? [] : ["city"]),
+    ...(before.country === input.country ? [] : ["country"]),
+    ...(before.currency_display === input.currencyDisplay ? [] : ["currencyDisplay"]),
+    ...(before.org_type === input.orgType ? [] : ["orgType"]),
+    ...(before.timezone === input.timezone ? [] : ["timezone"]),
+    ...(before.billing_mobile === input.billingMobile ? [] : ["billingMobile"]),
+  ];
+  if (changed.length === 0) return null;
+  const rows = await tx<RawOrg[]>`
+    UPDATE gyms SET name = ${input.name}, city = ${input.city}, country = ${input.country},
+                    currency_display = ${input.currencyDisplay}, org_type = ${input.orgType},
+                    timezone = ${input.timezone}, billing_mobile = ${input.billingMobile}
+    WHERE id = ${gymId} AND owner_user_id = ${input.ownerUserId}
+    RETURNING id, slug, name, city, country, org_type, timezone, locale,
+              currency_display, clock_format, manual_attendance_enabled, status`;
+  const raw = rows[0];
+  if (raw === undefined) throw new Error("UPDATE gyms changed no row under the org lock");
+  // What it was before, as `updateOrg` writes it down.
+  await insertAudit(tx, {
+    actorUserId: input.ownerUserId,
+    gymId,
+    action: "org.updated",
+    targetType: "gyms",
+    targetId: gymId,
+    meta: {
+      changed,
+      name: changed.includes("name") ? before.name : null,
+      city: changed.includes("city") ? before.city : null,
+      country: changed.includes("country") ? before.country : null,
+      currencyDisplay: changed.includes("currencyDisplay") ? before.currency_display : null,
+      timezone: changed.includes("timezone") ? before.timezone : null,
+    },
+  });
+  return toOrgRow(raw);
 }
 
 /** One attempt at Part 3 §4.0's steps 1 and 4 as a single transaction: the org, its
@@ -430,7 +483,8 @@ export async function createOrgAttempt(
         if (madeOrg !== undefined) {
           const codes = await tx<{ code: string; label: string }[]>`
             SELECT code, label FROM gym_codes WHERE gym_id = ${madeOrg.id} ORDER BY created_at, id LIMIT 1`;
-          return { org: toOrgRow(madeOrg), code: codes[0] ?? null, replayed: true };
+          const kept = input.again ? await keepLastTyped(tx, madeOrg.id, input) : null;
+          return { org: kept ?? toOrgRow(madeOrg), code: codes[0] ?? null, replayed: true };
         }
       }
       // A gym "paid" as 2d stamps it: any of its plans reached Paid or Payment due.

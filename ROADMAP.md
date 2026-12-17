@@ -631,8 +631,8 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - 4b. **India's own price list** (split 2026-12-16 in two; `handoff/2026-12-16-4b-i.md` keeps the line as first written):
      - 4b-i. [x] **India's own price list, 3 photo scans a day** · merged 2026-12-16 · PR #842
      - 4b-ii. [x] **Paid only from India** · merged 2026-12-17 · PR #845
-   - 4c. [ ] **The two extra passes over 4a and 4b**, before a business pays on the new list.
-   - 4d. [ ] **A business's country comes from where it is made, and only we can change it** (Kd, 2026-12-17, `rulings/2026-12-17-4b-ii.md`): from the browser's time zone, for every country; the owner can't choose or change it, and no screen says so; we change it on the admin page. A browser that hides its time zone: the plan asks Kd (recommended: the owner picks from the list). Risky: it decides the price list.
+   - 4c. [ ] **The two extra passes over 4a and 4b**, before a business pays on the new list; with 4d's one server part (`keepLastTyped`, a press after a lost answer).
+   - 4d. [x] **A new business's country fills itself in, and the owner can change it** · merged 2026-12-17 · PR #847
 
 ## Stage 4 — Launch readiness
 

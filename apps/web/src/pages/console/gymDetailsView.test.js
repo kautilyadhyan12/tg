@@ -211,6 +211,15 @@ describe('what the form refuses to send at all', () => {
     );
   });
 
+  it('a city the business has cannot be emptied; one it never had stops nothing (4d)', () => {
+    expect(gymDetailsProblem({ ...gymDetailsDraft(ORG), city: '  ' }, 'studio', ORG)).toBe('Type the city your studio is in.');
+    expect(gymDetailsProblem({ ...gymDetailsDraft(ORG), city: 'Dallas' }, 'gym', ORG)).toBeNull();
+    for (const city of [null, '']) {
+      const older = { ...ORG, city };
+      expect(gymDetailsProblem({ ...gymDetailsDraft(older), name: 'Renamed' }, 'gym', older)).toBeNull();
+    }
+  });
+
   /** An empty COUNTRY is not an error — it is what every pre-`0014` gym holds.
    *  Refusing to save a name because a gym was never asked where it is would be
    *  this screen inventing a requirement the server does not have. */
@@ -290,9 +299,8 @@ describe('what actually gets sent', () => {
     expect(patch).toEqual({ name: 'Renamed' });
   });
 
-  /** `city` is the one field with three states, and the PATCH's whole point:
-   *  absent leaves it alone, `null` clears it. */
-  it('clears a city with null, and sets one that was never there', () => {
+  /** An emptied city is refused by `gymDetailsProblem`; the patch still says it, so the form reads as changed. */
+  it('reads an emptied city as a change, and sets one that was never there', () => {
     expect(gymDetailsPatch({ ...gymDetailsDraft(ORG), city: '  ' }, ORG)).toEqual({ city: null });
     const noCity = { ...ORG, city: null };
     expect(gymDetailsPatch({ ...gymDetailsDraft(noCity), city: 'Austin' }, noCity)).toEqual({

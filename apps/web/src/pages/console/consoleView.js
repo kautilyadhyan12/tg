@@ -6,7 +6,7 @@
 // does not know: a country the server would refuse, a timezone that is not the
 // user's own, a member count taken off one page of a cursor walk, or a join
 // code printed as usable when the join path will turn it away.
-import { ROLE_PRIVILEGES, SUPPORTED_COUNTRIES, isServedCountry, orgWords } from '@app/shared';
+import { ROLE_PRIVILEGES, SUPPORTED_COUNTRIES, isServedCountry, normaliseIndianMobile, orgWords } from '@app/shared';
 
 /** Region names from the browser's own database rather than a table typed here.
  *  A hand-written name table is a second place to be wrong about a country's
@@ -346,6 +346,23 @@ export function trainsHereChoices(orgType) {
       },
     ],
   };
+}
+
+/** Said wherever the city is missing: New business, and Gym details when one is emptied. */
+export const cityNeededWords = (orgType) => `Type the city your ${orgWords(orgType).it} is in.`;
+
+/** What New business still needs, as one sentence about the first thing missing from the top of the page; null when Create
+ *  can be pressed. Create is off exactly while this says something, so a button that is off always has its reason beside it. */
+export function newBusinessMissing({ name, city, country, mobile, timezone, zonesListed, trainsHere, agreed }, orgType) {
+  const { it } = orgWords(orgType);
+  if (name.trim() === '') return `Type your ${it}'s name.`;
+  if (city.trim() === '') return cityNeededWords(orgType);
+  if (country === '') return `Choose the country your ${it} is in.`;
+  if (country === 'IN' && mobile.trim() === '') return 'Type your mobile number.';
+  if (country === 'IN' && normaliseIndianMobile(mobile) === null) return 'Check your mobile number.';
+  if (timezone.trim() === '') return zonesListed ? 'Choose your timezone.' : 'Type your timezone, for example America/Chicago.';
+  if (trainsHere === null) return 'Choose whether you train here too.';
+  return agreed ? null : 'Tick the box above to agree.';
 }
 
 /** T3 L-4: WHICH code the console puts on screen under "Join code".
