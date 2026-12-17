@@ -14,6 +14,7 @@ import {
   endExpiredGraces,
   sendDueRazorpayCancels,
   settleOwedRefunds,
+  type ApplyResult,
   type BillingDeps,
   type PendingSizesRun,
   type RazorpayCancelsRun,
@@ -49,6 +50,18 @@ export interface PaddleEventsRun {
   handedOverEnded: number;
 }
 
+/** Act on one message. An error from it is that message's alone (4c): it is told to us and the message is asked again
+ *  later, its try counted, so one business's fault never stops the minute's other payments, refunds and cancels. */
+async function actOn(deps: BillingDeps, message: { id: string; provider: "paddle" | "razorpay" }, act: () => Promise<ApplyResult>): Promise<ApplyResult> {
+  try {
+    return await act();
+  } catch (err) {
+    deps.log.error({ event: "billing.event_failed", provider: message.provider, webhookEventId: message.id, errName: err instanceof Error ? err.name : typeof err }, "a payment message could not be acted on; asking again");
+    deps.report?.(err instanceof Error ? err : new Error("A payment message could not be acted on: find it in the log as billing.event_failed."));
+    return "retry";
+  }
+}
+
 export async function processPaddleEvents(deps: BillingDeps): Promise<PaddleEventsRun> {
   const run: PaddleEventsRun = {
     applied: 0,
@@ -71,12 +84,13 @@ export async function processPaddleEvents(deps: BillingDeps): Promise<PaddleEven
       run.givenUp += 1;
       continue;
     }
-    const result = await applyPaddleSubscription(deps, event.payload.subscriptionId);
+    const { subscriptionId } = event.payload;
+    const result = await actOn(deps, { id: event.id, provider: "paddle" }, () => applyPaddleSubscription(deps, subscriptionId));
     if (result === "retry") {
       if (event.tries + 1 >= PADDLE_EVENTS.maxTries) {
         await webhooks.finishEvent(deps.sql, event, "failed", deps.now());
-        deps.log.error({ event: "billing.event_given_up", webhookEventId: event.id }, "Paddle could not be asked about an event; given up");
-        deps.report?.(new Error("Paddle could not be asked about a payment message for most of a day, so we stopped asking: find it in the log as billing.event_given_up and put it right by hand."));
+        deps.log.error({ event: "billing.event_given_up", webhookEventId: event.id }, "a Paddle message could not be finished; given up");
+        deps.report?.(new Error("A payment message from Paddle could not be finished for most of a day, so we stopped asking: find it in the log as billing.event_given_up and put it right by hand."));
         run.givenUp += 1;
       } else {
         const wait = PADDLE_EVENTS.retryAfterMs[Math.min(event.tries, PADDLE_EVENTS.retryAfterMs.length - 1)] ?? 60_000;
@@ -164,12 +178,14 @@ export async function processRazorpayEvents(deps: BillingDeps): Promise<Razorpay
       run.givenUp += 1;
       continue;
     }
-    const result = await applyRazorpaySubscription(deps, event.payload.subscriptionId);
+    const { subscriptionId } = event.payload;
+    const result = await actOn(deps, { id: event.id, provider: "razorpay" }, () => applyRazorpaySubscription(deps, subscriptionId));
     if (result === "retry") {
       if (event.tries + 1 >= PADDLE_EVENTS.maxTries) {
         await webhooks.finishEvent(deps.sql, event, "failed", deps.now());
-        deps.log.error({ event: "billing.event_given_up", provider: "razorpay", webhookEventId: event.id }, "Razorpay could not be asked about an event; given up");
-        deps.report?.(new Error("Razorpay could not be asked about a payment message for most of a day, so we stopped asking: find it in the log as billing.event_given_up and put it right by hand."));
+        deps.log.error({ event: "billing.event_given_up", provider: "razorpay", webhookEventId: event.id }, "a Razorpay message could not be finished; given up");
+        // It may be a payment we owe back that Razorpay never named (`setAsideRazorpay`): the owner was told it is refunded.
+        deps.report?.(new Error("A payment message from Razorpay could not be finished for most of a day, so we stopped asking: find it in the log as billing.event_given_up, look at that plan on Razorpay's dashboard, and give back by hand any payment we set aside (RUNBOOK/set-up-razorpay.md)."));
         run.givenUp += 1;
       } else {
         const wait = PADDLE_EVENTS.retryAfterMs[Math.min(event.tries, PADDLE_EVENTS.retryAfterMs.length - 1)] ?? 60_000;

@@ -227,17 +227,27 @@ export function proOnly(deps: EntitlementsDeps): (req: FastifyRequest, reply: Fa
 }
 
 /** §4.1/§10 bust seam — call on ANY billing or membership change. Today's
- *  callers: account deletion (memberships close); P3/gyms add the rest. */
-export async function bustEntitlements(redis: RedisLike, userId: string): Promise<void> {
-  await Promise.all([redis.setex(markKey(userId), MARK_TTL_S, randomUUID()), redis.del(cacheKey(userId, null))]);
+ *  callers: account deletion (memberships close); P3/gyms add the rest. False when Redis did not answer. */
+export async function bustEntitlements(redis: RedisLike, userId: string): Promise<boolean> {
+  const [marked] = await Promise.all([redis.setex(markKey(userId), MARK_TTL_S, randomUUID()), redis.del(cacheKey(userId, null))]);
+  return marked;
 }
+
+/** How many members' allowances are cleared before the server answers somebody else (4c): 2,000 at once kept it from
+ *  answering anybody for 92 to 241 ms. */
+export const BUST_AT_ONCE = 100;
 
 /** Clears what every live member of a business kept as their allowance (4a-i): a business whose free trial has just
  *  become a paid plan gives its members its plan's scans a day at once, not once the 60-second memory runs out. As
- *  `bustEntitlements`, a clearing that fails leaves at most that minute. At most the trial's size: 2,000 people. */
+ *  `bustEntitlements`, a clearing that fails leaves at most that minute; a batch Redis does not answer ends it there, so
+ *  a payment never waits on a Redis that is down. At most the trial's size: 2,000 people. */
 export async function bustGymMembers(deps: EntitlementsDeps, gymId: string): Promise<void> {
   const members = await repo.liveMemberIds(deps.sql, gymId);
-  await Promise.allSettled(members.map((id) => bustEntitlements(deps.redis, id)));
+  for (let from = 0; from < members.length; from += BUST_AT_ONCE) {
+    const cleared = await Promise.all(members.slice(from, from + BUST_AT_ONCE).map((id) => bustEntitlements(deps.redis, id)));
+    if (!cleared.includes(true)) return;
+    await new Promise((next) => setImmediate(next));
+  }
 }
 
 /** What each of these people gets, as `getEntitlements` resolves it, read in three statements

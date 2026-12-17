@@ -9,6 +9,7 @@ import {
   jsonb,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -189,6 +190,8 @@ export const gyms = pgTable(
     /** The key the create form sent (0137), so a second press with it answers the gym the
      *  first one made; null for a gym made before it or by a caller with none. */
     createKey: uuid("create_key"),
+    /** The latest press of that form the gym has taken (4c), from 1: an earlier one arriving after it changes nothing. */
+    createPress: smallint("create_press").notNull().default(1),
     createdAt: createdAt(),
   },
   (t) => [

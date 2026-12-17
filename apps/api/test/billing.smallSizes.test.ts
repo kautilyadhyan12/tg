@@ -342,7 +342,7 @@ d("the two smaller dollar sizes, on the real price list (real Postgres, fake Pad
       const subId = paddle.pay(transactionId);
       const synced = await syncOf(biz, checkoutId);
       expect(synced.statusCode, synced.body).toBe(200);
-      expect(synced.json()).toEqual({ state: "too_many_members", members: 80, seatCap: 50 });
+      expect(synced.json()).toEqual({ state: "too_many_members", members: 80, seatCap: 50, charged: true });
       // Nothing placed: the free trial of 2,000 goes on; the payment is cancelled at Paddle and its refund written down.
       expect(await plansOf(biz.gymId)).toEqual([
         { code: "org_b5_us_m", status: "trialing", provider: "none", reason: null },
@@ -356,7 +356,7 @@ d("the two smaller dollar sizes, on the real price list (real Postgres, fake Pad
 
       // Told again (the console's next ask, or Paddle's own message): the same answer, and nothing more written.
       const again = await syncOf(biz, checkoutId);
-      expect(again.json()).toEqual({ state: "too_many_members", members: 80, seatCap: 50 });
+      expect(again.json()).toEqual({ state: "too_many_members", members: 80, seatCap: 50, charged: true });
       expect(await plansOf(biz.gymId)).toHaveLength(2);
       expect(await refunds()).toHaveLength(1);
 

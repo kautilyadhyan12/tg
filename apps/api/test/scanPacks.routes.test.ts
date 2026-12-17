@@ -403,6 +403,29 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     expect((await view(priya.access)).left).toBe(88);
   });
 
+  it("4c: on the day her business's free trial becomes its plan, the scans made before it still count towards the day's 15", async () => {
+    const priya = await signedIn("Priya");
+    await memberOf(priya.id, "org_s200_in_m");
+    holds(priya.id, [bought("rc-tx-midday")]);
+    await applyStorePlan(deps(), priya.id);
+    const trialing = async (on: boolean) => {
+      await sql`
+        UPDATE subscriptions SET status = ${on ? "trialing" : "active"}, provider = ${on ? "none" : "pilot"},
+                                 trial_ends_at = ${on ? new Date(Date.now() + 5 * DAY) : null}, trial_member_scans = ${on ? 5 : null}
+        WHERE owner_type = 'gym' AND owner_id IN (SELECT gym_id FROM gym_members WHERE user_id = ${priya.id})`;
+      await bustEntitlements(redis, priya.id);
+    };
+    await trialing(true);
+    // The trial's 5, then 10 of her own pack: 15 today.
+    for (let i = 0; i < 15; i++) expect((await scan(priya.access)).statusCode).toBe(200);
+    expect((await scan(priya.access)).statusCode).toBe(429);
+    await trialing(false);
+    // The plan's own 3 a day are hers from its first minute; no extra scan is spent past the day's 15.
+    for (let i = 0; i < 3; i++) expect((await scan(priya.access)).statusCode).toBe(200);
+    expect((await scan(priya.access)).statusCode).toBe(429);
+    expect((await view(priya.access)).left).toBe(90);
+  });
+
   it("Kd's own number on the admin page holds whatever she bought: at 0 she scans nothing, at 3 she scans 3, and no pack is offered", async () => {
     const own = async (userId: string, n: number) => {
       await sql`INSERT INTO usage_limits (user_id, meal_scans_a_day) VALUES (${userId}, ${n})`;

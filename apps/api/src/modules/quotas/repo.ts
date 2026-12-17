@@ -37,12 +37,12 @@ export async function gymNameOf(sql: Sql, gymId: string): Promise<string | null>
 
 /** What a member of a business on its free trial is told beside the trial's scans (4a-i): the business's name, and
  *  the currency of its price list, whose own number a day starts with its plan (4b-i: read from the list as it is
- *  now, never from the row the trial began on, which may be a retired one). Null when the trial or its business has
- *  gone. */
+ *  now, never from the row the trial began on, which may be a retired one, or another country's: 4c). Null when the
+ *  trial or its business has gone. */
 export async function trialShown(sql: Sql, subscriptionId: string): Promise<{ gymName: string; currency: string } | null> {
   const rows = await sql<{ name: string; currency: string }[]>`
-    SELECT g.name, p.currency
-    FROM subscriptions s JOIN gyms g ON g.id = s.owner_id JOIN plans p ON p.id = s.plan_id
+    SELECT g.name, g.currency_display AS currency
+    FROM subscriptions s JOIN gyms g ON g.id = s.owner_id
     WHERE s.id = ${subscriptionId} AND s.owner_type = 'gym'`;
   const row = rows[0];
   return row === undefined ? null : { gymName: row.name, currency: row.currency };

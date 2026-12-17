@@ -73,9 +73,13 @@ export function usePaddleSubscribe(gymId, gymName = '', orgType = null) {
           refreshConsoleOrgsAfterChange();
           if (mounted.current) {
             setPaying(null);
-            const people = orgWords(orgType).people;
+            // The count when it was set aside, so it is never less than the size it is said to be more than. A new owner's
+            // plan chosen before the old one ends takes nothing in its window (4b-vi): nothing to give back.
+            const tooMany = `You had ${res.data.members.toLocaleString()} ${orgWords(orgType).people} when this went through, more than the ${res.data.seatCap.toLocaleString()} that size allows`;
             setPayError(
-              `You now have ${res.data.members.toLocaleString()} ${people}, more than the ${res.data.seatCap.toLocaleString()} that size allows, so this payment will be refunded in full and nothing has changed. Choose a bigger size.`,
+              res.data.charged
+                ? `${tooMany}, so this payment will be refunded in full and nothing has changed. Choose a bigger size.`
+                : `${tooMany}, so the new plan didn’t start and nothing was charged. Choose a bigger size.`,
             );
           }
           return;

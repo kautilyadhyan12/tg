@@ -24,6 +24,7 @@ import type { RedisLike } from "../../../redis.js";
 import { accountAddress } from "../../auth/service.js";
 import { bustEntitlements, yourPlansAt } from "../../entitlements/service.js";
 import { claimSeatByInvitation, gymHasLivePlan, insertAudit, lockOrg, type OrgRow } from "../repo.js";
+import { inJoinTurn } from "../joinTurns.js";
 import { OrgsError } from "../service.js";
 import { lockLiveAccount } from "../staffInvites/repo.js";
 import * as waiverRepo from "../waiver/repo.js";
@@ -120,7 +121,7 @@ export async function acceptInvitation(
   if (gymId === null) throw noInvitation(address.email);
   const at = deps.now();
 
-  const outcome = await deps.sql.begin(async (tx): Promise<AcceptOutcome> => {
+  const join = async (tx: TransactionSql): Promise<AcceptOutcome> => {
     const org = await lockOrg(tx, gymId);
     if (org === null || org.status !== "active") return { kind: "none" };
     // The account, read live and held: a deletion committed before this is seen, and one
@@ -172,7 +173,8 @@ export async function acceptInvitation(
     // after it, not assumed from the check above.
     const featuresOn = await gymHasLivePlan(tx, gymId);
     return { kind: claim.kind === "joined" ? "joined" : "already_member", org, featuresOn };
-  });
+  };
+  const outcome = await inJoinTurn(gymId, async () => await deps.sql.begin(join));
 
   switch (outcome.kind) {
     case "none":

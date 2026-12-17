@@ -77,8 +77,9 @@ export const orgCheckoutSyncResponseSchema = z.discriminatedUnion("state", [
    *  and what was paid is refunded. */
   z.object({ state: z.literal("foreign_card") }),
   /** Paid for a size that no longer held the business's members when the payment landed (4a-ii): nothing changed, and
-   *  what was paid is refunded. `members` is the count now, `seatCap` the size's limit. */
-  z.object({ state: z.literal("too_many_members"), members: z.number().int().nonnegative(), seatCap: z.number().int().positive() }),
+   *  what was paid is refunded. `members` is the count then, `seatCap` the size's limit. `charged`: false for a new
+   *  owner's plan chosen before the old one ends (4b-vi), whose window takes nothing, so there is nothing to give back. */
+  z.object({ state: z.literal("too_many_members"), members: z.number().int().nonnegative(), seatCap: z.number().int().positive(), charged: z.boolean() }),
   /** A new owner's plan chosen before the handed-over plan ended, not put on the gym (the gym
    *  changed meanwhile): its window charged nothing, and it is cancelled (4b-vi-a). */
   z.object({ state: z.literal("not_started") }),

@@ -14,6 +14,7 @@
 // claim (:8707): the two DPDP statements are the whole exception, and any
 // THIRD writer of these tables is a defect, not a precedent.
 import type { Sql, TransactionSql } from "postgres";
+import { GRACE_EXPIRED, SET_ASIDE_REASONS } from "../billing/cancelReasons.js";
 import { slotKeyFor } from "./attendanceSlot.js";
 import { endLeaversBookings } from "./classes/bookingChanges.js";
 import { reworkInstants as reworkEventInstants } from "./events/repo.js";
@@ -382,8 +383,8 @@ export interface CreateOrgInput {
   agreed: BusinessAgreed;
   /** The form's key for this press, or null; a gym already made with it is answered again. */
   createKey: string | null;
-  /** The form's earlier press got no answer: a gym it made takes these details, until it is on a plan. */
-  again: boolean;
+  /** Which press of that form this is, from 1: a gym made by an earlier one takes these details, until it is on a plan. */
+  press: number;
   /** The owner's starting ticks, computed by the service from the owner role's
    *  template — policy stays in one place, storage in this one. */
   ownerPrivileges: readonly string[];
@@ -394,6 +395,8 @@ export interface CreateOrgResult {
   code: { code: string; label: string } | null;
   /** The gym was made by an earlier press with the same key: nothing was made now. */
   replayed: boolean;
+  /** That gym took what this press held. */
+  changed: boolean;
 }
 
 /** The account's email, or null for an account without one. */
@@ -403,16 +406,18 @@ export async function findUserEmail(sql: SqlOrTx, userId: string): Promise<strin
 }
 
 /** The gym an unanswered press made takes what the owner typed before pressing again: the country on their screen is the
- *  one they are billed in. Only while it is still theirs and has never had a plan; null otherwise, or where nothing
+ *  one they are billed in. Only while it is still theirs, in use, and has never had a plan, and only from a later press
+ *  than any it has heard (4c): one that arrives late never puts older details back. Null otherwise, or where nothing
  *  differs. Under the gym's lock, which starting a trial takes first. */
 async function keepLastTyped(tx: TransactionSql, gymId: string, input: CreateOrgInput): Promise<OrgRow | null> {
   await lockOrgRow(tx, gymId);
   const before = (
     await tx<(RawOrg & { billing_mobile: string | null })[]>`
-      SELECT id, slug, name, city, country, org_type, timezone, locale,
-             currency_display, clock_format, manual_attendance_enabled, status, billing_mobile
-      FROM gyms g WHERE id = ${gymId} AND owner_user_id = ${input.ownerUserId}
-        AND NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.owner_type = 'gym' AND s.owner_id = g.id)`
+      UPDATE gyms g SET create_press = ${input.press}
+      WHERE id = ${gymId} AND owner_user_id = ${input.ownerUserId} AND status = 'active' AND create_press < ${input.press}
+        AND NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.owner_type = 'gym' AND s.owner_id = g.id)
+      RETURNING id, slug, name, city, country, org_type, timezone, locale,
+                currency_display, clock_format, manual_attendance_enabled, status, billing_mobile`
   )[0];
   if (before === undefined) return null;
   const changed = [
@@ -483,8 +488,8 @@ export async function createOrgAttempt(
         if (madeOrg !== undefined) {
           const codes = await tx<{ code: string; label: string }[]>`
             SELECT code, label FROM gym_codes WHERE gym_id = ${madeOrg.id} ORDER BY created_at, id LIMIT 1`;
-          const kept = input.again ? await keepLastTyped(tx, madeOrg.id, input) : null;
-          return { org: kept ?? toOrgRow(madeOrg), code: codes[0] ?? null, replayed: true };
+          const kept = input.press > 1 ? await keepLastTyped(tx, madeOrg.id, input) : null;
+          return { org: kept ?? toOrgRow(madeOrg), code: codes[0] ?? null, replayed: true, changed: kept !== null };
         }
       }
       // A gym "paid" as 2d stamps it: any of its plans reached Paid or Payment due.
@@ -498,11 +503,11 @@ export async function createOrgAttempt(
       if ((unpaid[0]?.n ?? 0) >= input.unpaidLimit) throw new UnpaidGymLimitError();
       const orgRows = await tx<RawOrg[]>`
         INSERT INTO gyms (slug, name, city, country, org_type, timezone, locale,
-                          currency_display, owner_user_id, billing_mobile, create_key)
+                          currency_display, owner_user_id, billing_mobile, create_key, create_press)
         VALUES (${input.slug}, ${input.name}, ${input.city}, ${input.country},
                 ${input.orgType}, ${input.timezone}, ${input.locale},
                 ${input.currencyDisplay}, ${input.ownerUserId}, ${input.billingMobile},
-                ${input.createKey})
+                ${input.createKey}, ${input.press})
         RETURNING id, slug, name, city, country, org_type, timezone, locale,
                   currency_display, clock_format, manual_attendance_enabled, status`;
       const rawOrg = orgRows[0];
@@ -553,7 +558,7 @@ export async function createOrgAttempt(
         meta: { orgType: org.orgType },
       });
 
-      return { org, code, replayed: false };
+      return { org, code, replayed: false, changed: false };
     });
   } catch (err) {
     if (isUniqueViolation(err)) {
@@ -1227,11 +1232,14 @@ export async function updateOrg(
       input.patch.currencyDisplay !== undefined &&
       input.patch.currencyDisplay !== before.currencyDisplay;
     if (movesMoney) {
+      // A payment set aside (4c) was never the gym's plan, and its money goes back: a foreign card's is refused for the
+      // very country the owner is putting right.
       const billed = await tx<{ n: number }[]>`
         SELECT count(*)::int AS n FROM subscriptions
         WHERE owner_type = 'gym'
           AND owner_id = ${input.gymId}
-          AND (status <> 'trialing' OR provider NOT IN ('none','pilot'))`;
+          AND (status <> 'trialing' OR provider NOT IN ('none','pilot'))
+          AND (cancel_reason IS NULL OR cancel_reason <> ALL(${[...SET_ASIDE_REASONS]}::text[]))`;
       if ((billed[0]?.n ?? 0) > 0) return { kind: "currency_locked" };
     }
     // A gym's Square account is in one country and money (18d-i), checked when it was
@@ -1325,6 +1333,17 @@ export async function updateOrg(
                 currency_display, clock_format, manual_attendance_enabled, status`;
     const raw = rows[0];
     if (raw === undefined) throw new Error("UPDATE gyms changed no row under the org lock");
+    // The free trial moves with the money (4c): it runs on a size of the gym's own list, so it holds as many members as
+    // that list sells, and its members are told that list's scans. Its days and its scans stay. Nobody already in is
+    // removed: a gym with more members than the new list sells lets nobody else join, as any full one.
+    if (changed.includes("currencyDisplay")) {
+      const list = await trialPlanFor(tx, raw.currency_display);
+      if (list !== null) {
+        await tx`
+          UPDATE subscriptions SET plan_id = ${list.id}, trial_seat_cap = ${list.seatCap}
+          WHERE owner_type = 'gym' AND owner_id = ${input.gymId} AND status = 'trialing' AND provider = 'none'`;
+      }
+    }
     // A detail emptied here, or typed into an empty box, comes off the business's website until its own tick is pressed
     // there (Q9-a): never a home address or own mobile put online by a tick pressed for an earlier one.
     const fresh = (before: string | null, after: string | null): boolean => before !== after && (before === null || after === null);
@@ -2152,6 +2171,8 @@ export async function deviceHadTrial(sql: SqlOrTx, deviceHash: string): Promise<
 export type StartTrialOutcome =
   | { kind: "started"; subscription: GymSubscriptionRow }
   | { kind: "already_subscribed"; subscription: GymSubscriptionRow }
+  // A plan whose payment failed and whose grace ran out: paying that bill opens it again.
+  | { kind: "payment_overdue"; provider: string }
   // `byOwner`: whether the person who pressed is the owner, whose trial it was.
   | { kind: "trial_already_used"; byOwner: boolean; gymOnly: boolean }
   | { kind: "trial_used_on_device" }
@@ -2268,40 +2289,15 @@ export async function startGymTrial(
     if (gym === undefined) return { kind: "not_found" };
     if (toOrgStatus(gym.status) === "archived") return { kind: "org_archived" };
 
-    // §4.1's live set, the same three statuses `seatCapFor` and `getCandidates`
-    // treat as granting. Written out rather than shared as a fragment: R3.8
-    // forbids the shared-`sql` shape, and :14493 Low-2 is what happens when two
-    // readers of one rule drift.
-    const live = await tx<RawGymSubscription[]>`
-      SELECT s.status, s.trial_ends_at,
-             LEAST(p.seat_cap, s.trial_seat_cap, CASE WHEN s.pending_held_at IS NOT NULL THEN np.seat_cap END) AS seat_cap,
-             p.seat_cap AS plan_seat_cap, p.code AS plan_code, s.trial_seat_cap, p.price_minor, p.currency,
-             s.current_period_end, s.cancel_at_period_end, s.cancel_sent_at, s.provider,
-             ap.seat_cap AS pending_seat_cap, ap.price_minor AS pending_price_minor, ap.code AS pending_plan_code, s.pending_from,
-             CASE WHEN lc.failure = 'too_many_members' AND s.pending_plan_id IS NULL AND lc.recent THEN lc.seat_cap END AS kept_seat_cap,
-             CASE WHEN lc.failure = 'too_many_members' AND s.pending_plan_id IS NULL AND lc.recent THEN lc.members_counted END AS kept_members,
-             CASE WHEN lc.state = 'done' AND lc.asked_seat_cap IS NOT NULL AND s.pending_plan_id IS NULL AND lc.recent THEN lc.asked_seat_cap END AS fitted_asked_seat_cap,
-             CASE WHEN lc.state = 'done' AND lc.asked_seat_cap IS NOT NULL AND s.pending_plan_id IS NULL AND lc.recent THEN lc.members_counted END AS fitted_members
-      FROM subscriptions s JOIN plans p ON p.id = s.plan_id
-      LEFT JOIN plans np ON np.id = s.pending_plan_id
-      -- The size asked for, which the card names; np is what is being made.
-      LEFT JOIN plans ap ON ap.id = COALESCE(s.pending_requested_plan_id, s.pending_plan_id)
-      LEFT JOIN LATERAL (
-        SELECT c.state, c.failure, c.members_counted, kp.seat_cap, rp.seat_cap AS asked_seat_cap,
-               -- Said until the payment after the one it was decided for.
-               c.created_at > s.current_period_end - interval '32 days' AS recent
-        FROM billing_plan_changes c JOIN plans kp ON kp.id = c.to_plan_id
-        LEFT JOIN plans rp ON rp.id = c.requested_plan_id
-        WHERE c.gym_id = s.owner_id AND c.subscription_id = s.id
-        ORDER BY c.created_at DESC
-        LIMIT 1
-      ) lc ON true
-      WHERE s.owner_type = 'gym' AND s.owner_id = ${input.gymId}
-        AND s.status IN ('trialing','active','past_due')`;
-    const existing = live[0];
-    if (existing !== undefined) {
-      return { kind: "already_subscribed", subscription: toGymSubscription(existing) };
-    }
+    const existing = await gymLiveSubscription(tx, input.gymId);
+    if (existing !== null) return { kind: "already_subscribed", subscription: existing };
+    // An unpaid plan its company still retries (4c): paying it opens it again, so it is paid, as Subscribe says too
+    // (`beginCheckout`). A trial beside it would open the console with nothing paid, and stand in that plan's way.
+    const overdue = await tx<{ provider: string }[]>`
+      SELECT provider FROM subscriptions
+      WHERE owner_type = 'gym' AND owner_id = ${input.gymId} AND cancel_reason = ${GRACE_EXPIRED}
+      LIMIT 1`;
+    if (overdue[0] !== undefined) return { kind: "payment_overdue", provider: overdue[0].provider };
 
     // One trial per PERSON (Stage 3 item 2b): the owner's own account, and every other
     // account whose address is a spelling of the same mailbox and was proved by its owner.
@@ -2487,7 +2483,7 @@ export async function checkTrialFirstPeople(tx: TransactionSql, gymId: string): 
   // list is read on every join, under the gym's lock: measured 2026-12-16 on the local database, each person
   // in 3 other gyms, the trial left running, a median of 10.3 ms at 100 people and 47.8 ms at 2,000
   // (`.cost/4a-i/trial-check.mts`). The database's time, not the server's: the joins of that one gym wait
-  // their turn, nobody else does.
+  // their turn (`joinTurns.ts`, 4c), each holding no database connection while it waits, so nobody else does.
   const rows = await tx<{ gym_id: string; came: number; owner_was_there: boolean }[]>`
     WITH me AS (
       -- "The owner" is whoever started this trial (4b-ii): a gym handed over during its trial

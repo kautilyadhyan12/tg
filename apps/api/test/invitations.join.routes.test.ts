@@ -17,6 +17,7 @@ import { argon2idHasher, type PasswordHasher } from "../src/modules/auth/service
 import { verifyAccessTokenClaims } from "../src/modules/auth/tokens.js";
 import { emailHmac } from "../src/modules/orgs/invites/address.js";
 import { acceptInvitation, type JoinDeps } from "../src/modules/orgs/invites/join.js";
+import { businessesJoining, inJoinTurn } from "../src/modules/orgs/joinTurns.js";
 import { restore } from "../src/modules/orgs/memberList/byHandService.js";
 import { softDeleteUser } from "../src/modules/users/repo.js";
 import { inviteSettings } from "../src/modules/orgs/invites/settings.js";
@@ -109,6 +110,27 @@ const gatedHasher: PasswordHasher = {
     return ok;
   },
 };
+
+describe("one business's joins take turns (4c)", () => {
+  it("in the order they came, one at a time, past one that fails, and beside another business's", async () => {
+    const steps: string[] = [];
+    const pause = () => new Promise((r) => setTimeout(r, 5));
+    const turn = (gym: string, name: string, fails = false) =>
+      inJoinTurn(gym, async () => {
+        steps.push(`${name} in`);
+        await pause();
+        steps.push(`${name} out`);
+        if (fails) throw new Error(`${name} failed`);
+        return name;
+      });
+    const results = await Promise.allSettled([turn("a", "Asha"), turn("a", "Ben", true), turn("a", "Cy"), turn("b", "Dee")]);
+    expect(results.map((r) => (r.status === "fulfilled" ? r.value : (r.reason as Error).message))).toEqual(["Asha", "Ben failed", "Cy", "Dee"]);
+    expect(steps.filter((s) => !s.startsWith("Dee"))).toEqual(["Asha in", "Asha out", "Ben in", "Ben out", "Cy in", "Cy out"]);
+    // The other business never waited.
+    expect(steps.indexOf("Dee in")).toBeLessThan(steps.indexOf("Asha out"));
+    expect(businessesJoining()).toBe(0);
+  });
+});
 
 d("join by invitation (real Postgres)", () => {
   const sql = postgres(url ?? "", { prepare: false, max: 5 });
@@ -280,6 +302,59 @@ d("join by invitation (real Postgres)", () => {
     await app?.close();
     await sql.end({ timeout: 5 });
   }, HOOK_TIMEOUT_MS);
+
+  it(
+    "4c: many people joining one business at once wait in line without holding up another business, and all of them get in",
+    async () => {
+      const busy = await makeGym("Busy House");
+      const other = await makeGym("Quiet House");
+      const people: { who: User; inviteId: string }[] = [];
+      for (let i = 0; i < 4; i++) {
+        const email = addr(`crowd-${String(i)}`);
+        await addInvited(busy, { fullName: `Crowd ${String(i)}`, email });
+        people.push({ who: await signIn(email), inviteId: await inviteIdOf(busy, email) });
+      }
+      // A server with two database connections, and somebody holding the busy business's lock.
+      const small = await buildApp(loadConfig({ ...baseEnv, DATABASE_POOL_MAX: "2" }));
+      const holder = postgres(url ?? "", { prepare: false, max: 1 });
+      try {
+        let release = (): void => undefined;
+        const released = new Promise<void>((r) => (release = r));
+        let locked = (): void => undefined;
+        const isLocked = new Promise<void>((r) => (locked = r));
+        const holding = holder.begin(async (tx) => {
+          await tx`SELECT 1 FROM gyms WHERE id = ${busy.id} FOR UPDATE`;
+          locked();
+          await released;
+        });
+        await isLocked;
+        const joins = people.map(({ who, inviteId }) =>
+          small.inject({ method: "POST", url: `/v1/orgs/invitations/${inviteId}/accept`, remoteAddress: nextIp(), cookies: who.cookies, headers: { "content-type": "application/json" }, payload: "{}" }),
+        );
+        // Until one of them waits for the lock, holding one of the two connections.
+        for (let i = 0; i < 200; i++) {
+          const waiting = await sql`SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%FROM gyms%FOR UPDATE%'`;
+          if (waiting.length > 0) break;
+          await new Promise((r) => setTimeout(r, 25));
+        }
+        await new Promise((r) => setTimeout(r, 300));
+        const answered = await Promise.race([
+          small.inject({ method: "GET", url: "/v1/orgs/mine", remoteAddress: nextIp(), cookies: other.owner.cookies }).then((res) => res.statusCode),
+          new Promise<string>((r) => setTimeout(() => r("held up by the joins"), 5000)),
+        ]);
+        release();
+        await holding;
+        expect((await Promise.all(joins)).map((res) => res.statusCode)).toEqual([200, 200, 200, 200]);
+        expect(answered).toBe(200);
+        expect(await liveMembers(busy)).toBe(4);
+        expect(businessesJoining()).toBe(0);
+      } finally {
+        await holder.end();
+        await small.close();
+      }
+    },
+    TEST_TIMEOUT_MS,
+  );
 
   // =========================================================================
   // THE WORST THING: AN INVITATION OPENING FOR SOMEBODY ELSE

@@ -894,9 +894,8 @@ describe('Create a gym', () => {
     await waitFor(() => expect(screen.getByText('Create').closest('button').disabled).toBe(false));
     pressCreate();
     await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(2));
-    // The second press says it follows one whose answer was lost, so what it holds is what is kept.
-    expect(orgService.createOrg.mock.calls[0][0]).not.toHaveProperty('again');
-    expect(orgService.createOrg.mock.calls[1][0].again).toBe(true);
+    // Each press says which it is, so what the last one holds is what is kept, whichever arrives last (4c).
+    expect(orgService.createOrg.mock.calls.map((c) => c[0].press)).toEqual([1, 2]);
     const [first, second] = orgService.createOrg.mock.calls.map((c) => c[0].createKey);
     expect(first).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(second).toBe(first);
