@@ -79,7 +79,7 @@ describe("one clip at a time", () => {
   it("its time runs out with a line waiting: the silent clip is stopped before the waiting one speaks, never under it (the camera hunt's B5)", () => {
     const { queue, log, runOut } = rig();
     queue.speak(1);
-    queue.speak(2, true);
+    queue.speak(2, "lasting");
     runOut();
     expect(log).toEqual(["play 1", "stop", "play 2"]);
   });
@@ -105,7 +105,7 @@ describe("one clip at a time", () => {
     // The same wait for "Set complete.": said.
     queue.speak(1);
     later(3000);
-    queue.speak(3, true);
+    queue.speak(3, "lasting");
     later(2000);
     queue.ended();
     expect(log).toEqual(["play 1", "rest", "play 1", "play 3"]);
@@ -204,7 +204,7 @@ describe("one clip at a time", () => {
 describe("several clips asked for together", () => {
   it("each starts as the one before ends, however long that is, and then the voice rests", () => {
     const { queue, log, later } = rig();
-    queue.speak([1, 2, 3], true);
+    queue.speak([1, 2, 3], "lasting");
     expect(log).toEqual(["play 1"]);
     later(9000);
     queue.ended();
@@ -218,7 +218,7 @@ describe("several clips asked for together", () => {
   it("asked for while a line speaks, they wait for it, all of them", () => {
     const { queue, log, later } = rig();
     queue.speak(9);
-    queue.speak([1, 2], true);
+    queue.speak([1, 2], "lasting");
     later(5000);
     queue.ended();
     queue.ended();
@@ -226,19 +226,76 @@ describe("several clips asked for together", () => {
     expect(log).toEqual(["play 9", "play 1", "play 2", "rest"]);
   });
 
-  it("a newer line takes the place of those still to come, never of the one speaking", () => {
+  // Round one, H5: the next exercise's name and how-to were lost to the first line of its camera screen.
+  it("what the camera has just seen is said between two of them, and none is lost", () => {
     const { queue, log } = rig();
-    queue.speak([1, 2, 3], true);
+    queue.speak([1, 2, 3], "lasting");
     queue.speak(7);
     expect(log).toEqual(["play 1"]);
+    for (let i = 0; i < 4; i++) queue.ended();
+    expect(log).toEqual(["play 1", "play 7", "play 2", "play 3", "rest"]);
+  });
+
+  it("of two lines of the camera's that wait, the newer is said; one that waited too long is dropped, and those still to come are not", () => {
+    const { queue, log, later } = rig();
+    queue.speak([1, 2], "lasting");
+    queue.speak(7);
+    queue.speak(8);
+    queue.ended();
+    queue.speak(9);
+    later(STALE_MS + 1);
     queue.ended();
     queue.ended();
-    expect(log).toEqual(["play 1", "play 7", "rest"]);
+    expect(log).toEqual(["play 1", "play 8", "play 2", "rest"]);
+  });
+
+  it("a set's end takes the place of all that waits; a rest's line goes behind it, and is dropped when its turn comes too late", () => {
+    const { queue, log, later } = rig();
+    queue.speak([1, 2, 3], "lasting");
+    queue.speak([4, 5], "lasting");
+    queue.speak(6, "after");
+    queue.ended();
+    queue.ended();
+    later(STALE_MS + 1);
+    queue.ended();
+    expect(log).toEqual(["play 1", "play 4", "play 5", "rest"]);
+    queue.speak(1);
+    queue.speak([7, 8], "after");
+    queue.ended();
+    queue.ended();
+    queue.ended();
+    expect(log.slice(4)).toEqual(["play 1", "play 7", "play 8", "rest"]);
+  });
+
+  it("whoever asked is told of each clip once: heard to its end, or not (dropped, replaced, hushed, unable to play)", async () => {
+    const heard: [number, boolean][] = [];
+    const told = (file: number, ok: boolean) => heard.push([file, ok]);
+    const { queue, later } = rig([5]);
+    queue.speak([1, 2, 3], "lasting", told);
+    queue.speak(7, "now", told);
+    queue.speak(8, "now", told);
+    expect(heard).toEqual([[7, false]]);
+    queue.ended();
+    queue.ended();
+    expect(heard.slice(1)).toEqual([[1, true], [8, true]]);
+    queue.speak(4, "lasting", told);
+    expect(heard.slice(3)).toEqual([[3, false]]);
+    queue.hush();
+    expect(heard.slice(4)).toEqual([[2, false], [4, false]]);
+    queue.speak(5, "now", told);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(heard.slice(6)).toEqual([[5, false]]);
+    queue.speak(1, "now", told);
+    queue.speak(6, "after", told);
+    later(STALE_MS + 1);
+    queue.ended();
+    expect(heard.slice(7)).toEqual([[1, true], [6, false]]);
   });
 
   it("hushed, none of those still to come is ever said", () => {
     const { queue, log, plays } = rig();
-    queue.speak([1, 2, 3], true);
+    queue.speak([1, 2, 3], "lasting");
     queue.hush();
     queue.ended();
     expect(log).toEqual(["play 1", "stop", "rest"]);
@@ -247,7 +304,7 @@ describe("several clips asked for together", () => {
 
   it("one that cannot play, or never says it ended, lets the next be said", async () => {
     const { queue, log, runOut } = rig([1]);
-    queue.speak([1, 2, 3], true);
+    queue.speak([1, 2, 3], "lasting");
     await Promise.resolve();
     await Promise.resolve();
     expect(log).toEqual(["play 1", "play 2"]);

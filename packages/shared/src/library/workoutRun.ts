@@ -105,8 +105,6 @@ export const workoutRunSchema = z
     /** How the person chose to have this workout's exercises counted (53j; Kd, 2026-12-17): asked once, at the first exercise the
      *  camera counts, and kept for the ones after it. Absent until answered, as in a file kept before it. */
     choice: z.enum(["camera", "hand"]).optional(),
-    /** With it: the free plan, whose camera counts only each movement's starter exercise (21e-iv-b); absent otherwise. */
-    startersOnly: z.literal(true).optional(),
     /** The set being counted by the camera; absent for every other set. */
     cam: runCameraSchema.optional(),
     /** The set being followed with the exercise's clip, the camera off (Follow along); absent otherwise. */

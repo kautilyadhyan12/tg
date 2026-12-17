@@ -25,6 +25,7 @@ import { lastCameraSet, lastSetNumber } from "./cameraWords";
 import { CameraAsk, CameraProSaid, CameraRest, StartCameraLink, WorkoutCameraSet, type CameraKeep } from "./WorkoutCamera";
 import type { WaitingView } from "../../session/waitingList";
 import { ClipOver } from "../library/ExerciseClip";
+import { useCameraReach } from "../library/useCameraReach";
 import { useKeepMedia, useOwnPicture, type OwnClip, type OwnPicture } from "../library/ExerciseImage";
 import { Led } from "../library/Records";
 import { useNamed } from "../library/useLibrary";
@@ -133,6 +134,7 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
   // The workout's exercise whose Start with camera was pressed on the free plan, not a starter (21e-iv-b): said under the links.
   const [proSaidFor, setProSaidFor] = useState<number | null>(null);
   // The exercise the workout's question was last asked at: its box says itself what comes with KWAZO Pro.
+  const { starterOnly } = useCameraReach();
   const askedAt = useRef<number | null>(null);
   if (askingWay(run)) askedAt.current = run.ex;
   const askEnd = useCallback(() => {
@@ -440,7 +442,7 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
         ) : null}
         {/* Said unpressed on an exercise's first set where the camera was chosen for the workout and the free plan leaves this one
             to the hand: else nobody would know why the camera did not come on (53j). */}
-        {inSet && !run.paused && offerCamera && (proSaidFor === run.ex || (run.set === 0 && proOnly(run) && askedAt.current !== run.ex)) ? <CameraProSaid run={run} /> : null}
+        {inSet && !run.paused && offerCamera && (proSaidFor === run.ex || (run.set === 0 && proOnly(run, starterOnly) && askedAt.current !== run.ex)) ? <CameraProSaid run={run} /> : null}
       </View>
       {askingWay(run) ? <CameraAsk run={run} press={press} /> : null}
       {endSheet}

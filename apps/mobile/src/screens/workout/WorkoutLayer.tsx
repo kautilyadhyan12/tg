@@ -24,6 +24,7 @@ import { useSession } from "../../session/SessionProvider";
 import { soundOnIn, soundText } from "../../sound/soundChoice";
 import { soundNative } from "../../sound/soundNative";
 import type { TextStore } from "../food/outbox";
+import { useCameraReach } from "../library/useCameraReach";
 import { accountUnits } from "../setup/Setup";
 import { clock } from "./words";
 import { createCameraKeep, type CameraKeep } from "./WorkoutCamera";
@@ -137,6 +138,10 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
   // a store read again from the file while an old counter was still kept would take that counter's whole count twice.
   const [made, setMade] = useState<{ store: RunStore; waiting: WorkoutWaiting; effort: EffortWaiting; saved: SavedStore; own: OwnSetsStore | null; keep: CameraKeep } | null>(null);
   const [shown, setShown] = useState(false);
+  // The plan as it is now, for every press and every tick: bought in the middle of a workout, its next exercise has it.
+  const { starterOnly } = useCameraReach();
+  const planNow = useRef(starterOnly);
+  planNow.current = starterOnly;
   const [now, setNow] = useState(() => Date.now());
   // Sound on until the person's own file says off; read once they sign in.
   const [soundOn, setSoundOn] = useState(true);
@@ -168,14 +173,19 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
       appVersion: appVersion(),
       clock: Date.now,
       heart: heart.take,
+      starterOnly: () => planNow.current,
       sound: (sounds) => {
         if (!soundRef.current) return;
         for (const one of sounds) soundNative?.play(one);
       },
       heard: (before, after, p, now) => {
-        const { hush, clips, lasting } = keep.coach(before).hear(before, after, p, now, soundRef.current);
+        const coach = keep.coach(before);
+        const { hush, clips, waits } = coach.hear(before, after, p, now, soundRef.current);
         if (hush) soundNative?.hush();
-        if (clips.length > 0) soundNative?.speak(clips, lasting);
+        if (clips.length === 0) return;
+        soundNative?.speak(clips, waits, (clip, heard) => {
+          coach.told(clip, heard, Date.now());
+        });
       },
     });
     soundFiles.current = soundFile;
@@ -316,7 +326,7 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
     };
   }, [up]);
 
-  const run = useMemo(() => (kept === null ? null : shownAt(kept, Math.max(now, kept.seenAt))), [kept, now]);
+  const run = useMemo(() => (kept === null ? null : shownAt(kept, Math.max(now, kept.seenAt), starterOnly)), [kept, now, starterOnly]);
   // The pages' copy: the same workout, kept until its place changes.
   const place = placeKey(kept);
   // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -17,7 +17,7 @@ import setEnd from "../../assets/sounds/set-end.wav";
 import type { Clip } from "../camera/voice";
 import { VOICE_CLIPS } from "../camera/voiceClips";
 import { OneClip } from "./oneClip";
-import { VoiceQueue } from "./voiceQueue";
+import { VoiceQueue, type Waits } from "./voiceQueue";
 
 export type SoundName = "rep" | "setEnd" | "count" | "go";
 
@@ -25,9 +25,9 @@ export interface SoundNative {
   play(name: SoundName): void;
   /** One of the coach's clips: the music lowered while it speaks. A clip asked for while another speaks waits for it to
    *  end, and a newer one takes the waiting one's place, so lines never talk over each other or pile up. One that waited
-   *  too long is dropped (`STALE_MS`), unless `lasting`: true whenever it is heard ("Set complete.", "Workout complete.").
-   *  Several clips are said one after the other ("Set complete." "Rest.", 53j). */
-  speak(clips: Clip | readonly Clip[], lasting?: boolean): void;
+   *  too long is dropped, unless it is true whenever it is heard (`Waits`; "now" by default). Several clips are said one after
+   *  the other ("Set complete." "Rest.", 53j). `told`: told of each clip once, heard to its end or not. */
+  speak(clips: Clip | readonly Clip[], waits?: Waits, told?: (clip: Clip, heard: boolean) => void): void;
   /** The coach falls silent: what waits is dropped and what speaks is stopped (Sound off, Pause, the count by hand, the
    *  screen closed). */
   hush(): void;
@@ -111,13 +111,21 @@ function phonePlayer(): SoundNative | null {
         })
         .catch(() => undefined);
     },
-    speak: (clips, lasting = false) => {
-      const files = [clips].flat().flatMap((clip) => VOICE_CLIPS[clip.id]?.[clip.index] ?? []);
-      if (files.length === 0) return;
+    speak: (clips, waits = "now", told) => {
+      const byFile = new Map<number, Clip>();
+      for (const clip of [clips].flat()) {
+        const file = VOICE_CLIPS[clip.id]?.[clip.index];
+        if (file === undefined) told?.(clip, false);
+        else byFile.set(file, clip);
+      }
+      if (byFile.size === 0) return;
       void ready
         .then((loaded) => {
           audio = loaded;
-          queue.speak(files, lasting);
+          queue.speak([...byFile.keys()], waits, (file, heard) => {
+            const clip = byFile.get(file);
+            if (clip !== undefined) told?.(clip, heard);
+          });
         })
         .catch(() => undefined);
     },

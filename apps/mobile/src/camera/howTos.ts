@@ -1,3 +1,4 @@
+import { howTosHeardSchema, type HowToTold } from "@app/shared";
 import type { TextStore } from "../screens/food/outbox";
 
 // When the coach says how to do an exercise (ROADMAP Stage 5 53j; Kd, 2026-12-17: a member who trains every day must not hear
@@ -11,16 +12,6 @@ export const HOW_TO_WORKOUTS = 3;
 /** Not done for this long, the exercise's how-to is said again, in the workout that comes back to it. */
 export const HOW_TO_AGAIN_MS = 30 * 24 * 60 * 60_000;
 
-/** One exercise: the workouts its how-to was said in; when it was last said or a set of it done; and, for the last workout
- *  with it, whether its how-to is to be said there, and whether it was. */
-interface Told {
-  readonly workouts: number;
-  readonly at: number;
-  readonly workoutId: string;
-  readonly due: boolean;
-  readonly said: boolean;
-}
-
 export interface HowTos {
   /** The file read. */
   ready: Promise<void>;
@@ -31,26 +22,11 @@ export interface HowTos {
   done: (exercise: string, workoutId: string, now: number) => void;
 }
 
-const isTold = (v: unknown): v is Told =>
-  typeof v === "object" &&
-  v !== null &&
-  "workouts" in v &&
-  Number.isInteger(v.workouts) &&
-  "at" in v &&
-  Number.isFinite(v.at) &&
-  "workoutId" in v &&
-  typeof v.workoutId === "string" &&
-  "due" in v &&
-  typeof v.due === "boolean" &&
-  "said" in v &&
-  typeof v.said === "boolean";
-
 /** The file's exercises; none of one that cannot be read. */
-export function howTosIn(text: string | null): Map<string, Told> {
+export function howTosIn(text: string | null): Map<string, HowToTold> {
   try {
-    const kept: unknown = JSON.parse(text ?? "{}");
-    if (typeof kept !== "object" || kept === null) return new Map();
-    return new Map(Object.entries(kept).filter((e): e is [string, Told] => isTold(e[1])));
+    const kept = howTosHeardSchema.safeParse(JSON.parse(text ?? "{}"));
+    return new Map(kept.success ? Object.entries(kept.data) : []);
   } catch {
     return new Map();
   }
@@ -58,7 +34,7 @@ export function howTosIn(text: string | null): Map<string, Told> {
 
 /** `file`: the person's own; none in a test that never asks, where nothing is kept past this. */
 export function createHowTos(file: TextStore | null): HowTos {
-  let told = new Map<string, Told>();
+  let told = new Map<string, HowToTold>();
   let writing: Promise<void> = Promise.resolve();
   const ready = (file === null ? Promise.resolve(null) : file.read()).then(
     (text) => {
@@ -69,13 +45,13 @@ export function createHowTos(file: TextStore | null): HowTos {
   );
   /** The exercise in this workout: decided once, as the workout first comes to it, so that a set done in it, or its how-to
    *  said, changes nothing for the rest of it. */
-  const here = (exercise: string, workoutId: string, now: number): Told => {
+  const here = (exercise: string, workoutId: string, now: number): HowToTold => {
     const was = told.get(exercise);
     if (was === undefined) return { workouts: 0, at: now, workoutId, due: true, said: false };
     if (was.workoutId === workoutId) return was;
     return { workouts: was.workouts, at: was.at, workoutId, due: was.workouts < HOW_TO_WORKOUTS || now - was.at >= HOW_TO_AGAIN_MS, said: false };
   };
-  const keep = (exercise: string, next: Told) => {
+  const keep = (exercise: string, next: HowToTold) => {
     told.set(exercise, next);
     if (file === null) return;
     writing = writing

@@ -6,7 +6,7 @@ import { ASIDE_WORDS, FACE_WORDS, NO_VIEW, SETTLE_WORDS, STILL_WORDS, type LineT
 import { PoseCameraView, type BodyDrawing } from "../../camera/poseCameraNative";
 import type { PoseEvent } from "../../camera/poseFrame";
 import { BODY_RULES } from "../../camera/skeleton";
-import { clipOf, type Clip } from "../../camera/voice";
+import { clipOf } from "../../camera/voice";
 import { Button } from "../../look/Button";
 import { colours, shadows } from "../../look/colours";
 import { Icon } from "../../look/Icon";
@@ -64,6 +64,11 @@ export const BODY_DRAWING: BodyDrawing = {
   shadow: argb(colours.wordShadow),
 };
 
+const inOrder = (say: Say): void => {
+  const clip = clipOf(say);
+  if (clip !== null) soundNative?.speak(clip);
+};
+
 export interface CameraSetProps {
   /** The host's own set, which it asks for the set's end. */
   live: LiveSet;
@@ -75,8 +80,8 @@ export interface CameraSetProps {
   paused: boolean;
   /** A short sound for each counted rep, and the coach's voice. */
   sound: boolean;
-  /** The clip of what the coach says, asked as it is said; by default each line's wordings in the file's own order. */
-  clip?: (say: Say) => Clip | null;
+  /** Says what the coach says; by default each line's wordings in the file's own order. */
+  say?: (say: Say) => void;
   /** The set as the screen shows it apart from the camera: the person's own changes to the count, and its target. */
   now: SetNow;
   /** The camera is off for the rest of the set: it stopped, or the person counts it themselves. */
@@ -99,7 +104,7 @@ export interface CameraSetProps {
   children?: ReactNode;
 }
 
-export function CameraSet({ live, title, digits, of, paused, sound, clip = clipOf, now, stopped, reference, onCamera, onProblem, onTap, boxWords, onFollow, onEnd, onResume, children }: CameraSetProps) {
+export function CameraSet({ live, title, digits, of, paused, sound, say = inOrder, now, stopped, reference, onCamera, onProblem, onTap, boxWords, onFollow, onEnd, onResume, children }: CameraSetProps) {
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
   const sizes = cameraSizes(screen.height);
@@ -132,8 +137,7 @@ export function CameraSet({ live, title, digits, of, paused, sound, clip = clipO
       const last = shown.current;
       // The coach speaks what the camera has just seen (53b-i), whether or not the screen changes with it.
       if (next.say !== null && sound) {
-        const said = clip(next.say);
-        if (said !== null) soundNative?.speak(said);
+        say(next.say);
       }
       // The camera can count now (first ready, back in their place after a Pause, still again after a turn): start now.
       if (next.back && sound) soundNative?.play("go");
@@ -146,7 +150,7 @@ export function CameraSet({ live, title, digits, of, paused, sound, clip = clipO
         if (next.reps > last.reps && sound) soundNative?.play("rep");
       }
     },
-    [live, onCamera, sound, clip],
+    [live, onCamera, sound, say],
   );
 
   const on = Camera !== null && stopped === null;

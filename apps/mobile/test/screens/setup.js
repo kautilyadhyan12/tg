@@ -795,10 +795,12 @@ jest.mock("../../src/sound/soundNative", () => {
     sounds,
     soundNative: {
       play: (name) => sounds.played.push(name),
-      speak: (clips, lasting) => {
+      // Each clip is heard to its end at once, as whoever asked is told on a phone.
+      speak: (clips, waits, told) => {
         for (const clip of [clips].flat()) {
           sounds.spoken.push(clip);
-          if (lasting === true) sounds.lasting.push(clip);
+          if (waits === "lasting") sounds.lasting.push(clip);
+          told?.(clip, true);
         }
       },
       hush: () => {

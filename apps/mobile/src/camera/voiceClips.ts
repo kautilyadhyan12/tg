@@ -188,7 +188,6 @@ import clip_keep_going_7 from "../../assets/voice/keep_going_7.m4a";
 import clip_keep_going_8 from "../../assets/voice/keep_going_8.m4a";
 import clip_keep_going_9 from "../../assets/voice/keep_going_9.m4a";
 import clip_keep_going_10 from "../../assets/voice/keep_going_10.m4a";
-import clip_keep_going_11 from "../../assets/voice/keep_going_11.m4a";
 import clip_keep_holding_1 from "../../assets/voice/keep_holding_1.m4a";
 import clip_keep_holding_2 from "../../assets/voice/keep_holding_2.m4a";
 import clip_keep_holding_3 from "../../assets/voice/keep_holding_3.m4a";
@@ -211,8 +210,6 @@ import clip_encourage_14 from "../../assets/voice/encourage_14.m4a";
 import clip_encourage_15 from "../../assets/voice/encourage_15.m4a";
 import clip_encourage_16 from "../../assets/voice/encourage_16.m4a";
 import clip_encourage_17 from "../../assets/voice/encourage_17.m4a";
-import clip_encourage_18 from "../../assets/voice/encourage_18.m4a";
-import clip_encourage_19 from "../../assets/voice/encourage_19.m4a";
 import clip_name_squat_1 from "../../assets/voice/name_squat_1.m4a";
 import clip_name_kettlebell_goblet_squat_1 from "../../assets/voice/name_kettlebell_goblet_squat_1.m4a";
 import clip_name_barbell_back_squat_1 from "../../assets/voice/name_barbell_back_squat_1.m4a";
@@ -388,9 +385,9 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   rest: [clip_rest_1, clip_rest_2, clip_rest_3, clip_rest_4, clip_rest_5, clip_rest_6],
   next_exercise: [clip_next_exercise_1, clip_next_exercise_2, clip_next_exercise_3, clip_next_exercise_4, clip_next_exercise_5],
   workout_complete: [clip_workout_complete_1, clip_workout_complete_2, clip_workout_complete_3, clip_workout_complete_4, clip_workout_complete_5],
-  keep_going: [clip_keep_going_1, clip_keep_going_2, clip_keep_going_3, clip_keep_going_4, clip_keep_going_5, clip_keep_going_6, clip_keep_going_7, clip_keep_going_8, clip_keep_going_9, clip_keep_going_10, clip_keep_going_11],
+  keep_going: [clip_keep_going_1, clip_keep_going_2, clip_keep_going_3, clip_keep_going_4, clip_keep_going_5, clip_keep_going_6, clip_keep_going_7, clip_keep_going_8, clip_keep_going_9, clip_keep_going_10],
   keep_holding: [clip_keep_holding_1, clip_keep_holding_2, clip_keep_holding_3, clip_keep_holding_4, clip_keep_holding_5],
-  encourage: [clip_encourage_1, clip_encourage_2, clip_encourage_3, clip_encourage_4, clip_encourage_5, clip_encourage_6, clip_encourage_7, clip_encourage_8, clip_encourage_9, clip_encourage_10, clip_encourage_11, clip_encourage_12, clip_encourage_13, clip_encourage_14, clip_encourage_15, clip_encourage_16, clip_encourage_17, clip_encourage_18, clip_encourage_19],
+  encourage: [clip_encourage_1, clip_encourage_2, clip_encourage_3, clip_encourage_4, clip_encourage_5, clip_encourage_6, clip_encourage_7, clip_encourage_8, clip_encourage_9, clip_encourage_10, clip_encourage_11, clip_encourage_12, clip_encourage_13, clip_encourage_14, clip_encourage_15, clip_encourage_16, clip_encourage_17],
   name_squat: [clip_name_squat_1],
   name_kettlebell_goblet_squat: [clip_name_kettlebell_goblet_squat_1],
   name_barbell_back_squat: [clip_name_barbell_back_squat_1],

@@ -4369,19 +4369,23 @@ every set has many wordings, not two or three, since a member who trains every d
   five counted reps with nothing said, never two running but for "Last one." (`coach.test.ts`).
 - **During a hold:** "Halfway." from 20 s as before, and "Keep holding." after 15 s held with nothing said, never within 5 s of
   "Halfway." to come or of the end.
-- **The wordings:** every line said each set has 6, the encouragement at a set's end 19, "Keep going." 11, "Keep holding." 5. How often a line was said is
+- **The wordings:** every line said each set has 6, the encouragement at a set's end 17, "Keep going." 10, "Keep holding." 5 (none that says how the
+  member did: round one, L3). How often a line was said is
   kept for the whole workout (one map, handed to each set's `Coach`), so every wording is heard before one comes back; the order is the
   workout's own, worked out from its id (`wordingAt`). Until 53j each set counted from nothing, so the second wordings of the count's
   lines were never heard.
-- **The how-to** (Kd, 2026-12-17): once in a workout at most, in the first three workouts with that exercise, then no more until it
+- **The how-to** (Kd, 2026-12-17): counted as said only once its clip is heard to the end, so one cut off by Skip rest or Pause is still
+  owed; once in a workout at most, in the first three workouts with that exercise, then no more until it
   has not been done for 30 days (`howTos.ts`; a file of the person's own on the phone, never sent, removed with the account). Where the
   camera says it as its first set is set up (54a), the rest after does not say it again; where a rest has said it, the camera does
   not.
 - **Later exercises** need nothing: an exercise that joins the Library with a camera file says its `cue` in the rest (a test holds
   each to it); one counted by hand with no how-to recorded has the rest's other lines.
-- **The player** (`VoiceQueue`) says several clips one after the other; a newer line takes the place of those still to come. A clip has
+- **The player** (`VoiceQueue`) says several clips one after the other. A line of the camera's that comes meanwhile is said between two
+  of them, so the next exercise's name is never lost to "Hold still for a moment." (round one, H5); a set's end takes the place of all
+  that waits; a rest's line goes behind. A clip has
   a player of the phone's only while it is said (`OneClip`): until 53j each clip heard kept its own, an ExoPlayer with its decoder and
-  sound track, for as long as the app was open, which many wordings would have turned into dozens. The 282 clips take about 10 MB in
+  sound track, for as long as the app was open, which many wordings would have turned into dozens. The 279 clips take about 10 MB in
   the app: the names 2 MB, the how-tos 5 MB, both to be downloaded (ROADMAP 53k).
 - **Every clip is as loud as every other** (Kd: *"some sound are loud some are very low even when the volume is same level"*): -16 LUFS to
   1 LU, measured on the kept file itself, written in `heard.json` and held by a test. Until 53j `voice-cut` evened them with ffmpeg's
@@ -5389,7 +5393,10 @@ The camera in the workout (§11.8 steps 3 to 6):
   the camera counts another ("Your choice is kept for this whole workout."); a new workout asks again. Start with camera in a set by
   hand changes it from there on. An exercise the camera does not count is by hand and leaves the choice as it was; Follow along is
   for its own exercise. On the free plan the exercises that are not a movement's starter are by hand, and the first set of each says
-  why, with See KWAZO Pro (`proOnly`); the camera wanted at such an exercise still counts the starters after it.
+  why, with See KWAZO Pro (`proOnly`); the camera wanted at such an exercise still counts the starters after it. The plan is read as
+  each exercise begins and never kept in the workout, so KWAZO Pro bought in the middle counts from the next one. Where a camera set
+  begins and the phone has not allowed its camera, the workout asks again, and Start with camera asks the phone (`askAgain`); once the
+  camera has counted in the set, the rest of it is by hand.
 - **The steps** (`workoutRun.ts`, table-tested in `test/workoutCamera.test.ts`): chosen, each set is counted by the camera
   (`cam`: what the set took of the camera's count, none while paused, the person's own + and − beside it), and a hold is timed
   by the camera with no get-ready. At its target the screen ends the set with what the camera judged (`cameraDone`, the

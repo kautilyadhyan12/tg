@@ -654,6 +654,21 @@ describe("the coach in the rest (53j)", () => {
     expect(ids().at(-1)).toBe("workout_complete");
   });
 
+  // The fault this job found: every set said its lines in the same first words.
+  it("two camera sets in a row say the same line in other words: the count of what was said is the whole workout's", async () => {
+    keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: 60 }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await play(SQUATS);
+    await fireEvent.press(await screen.findByRole("button", { name: "Skip rest" }));
+    await screen.findByTestId("pose-camera");
+    await play(SQUATS);
+    expect(await screen.findByText("Workout complete")).toBeTruthy();
+    const last = sounds.spoken.filter((c) => c.id === "last_one").map((c) => c.index);
+    expect(last).toHaveLength(2);
+    expect(new Set(last).size).toBe(2);
+  });
+
   it("as the rest runs out the workout's own clock has \"Get ready.\" said, with nothing pressed", async () => {
     keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: 6 }]);
     await start(server().ask);
@@ -1006,6 +1021,56 @@ describe("the free plan's camera (21e-iv-b; Kd's click-through: \"option should 
     // Said once, on its first set.
     await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
     expect(screen.queryByTestId("camera-pro-said")).toBeNull();
+  });
+
+  // Round one, H1: the camera turned back on from Follow along lost the free plan's lock for every exercise after it.
+  it("Follow along and back to the camera at Squat: Kettlebell Goblet Squat after it is still by hand", async () => {
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }, { id: "kettlebell_goblet_squat", sets: 1, reps: 3, rest: null }]);
+    await start(server(download(), true).ask);
+    await settle(50);
+    await fireEvent.press(within(await screen.findByTestId("camera-ask")).getByRole("button", { name: "Start with camera" }));
+    await screen.findByTestId("pose-camera");
+    await fireEvent.press(screen.getByRole("button", { name: "Follow along" }));
+    await fireEvent.press(await screen.findByRole("button", { name: /^Camera off/ }));
+    expect(await screen.findByTestId("pose-camera")).toBeTruthy();
+    await play(SQUATS);
+    expect(await screen.findByTestId("camera-pro-said")).toBeTruthy();
+    expect(cameraOn()).toBe(false);
+  });
+
+  // Round one, H4: the camera came on for a starter though the phone had never been asked.
+  it("the phone never asked for its camera: the starter after an exercise that is not one asks the workout's question, then the phone's, before any camera", async () => {
+    camera.permission = { granted: false, canAskAgain: true, status: "undetermined", expires: "never" };
+    keptWorkout([{ id: "kettlebell_goblet_squat", sets: 1, reps: 3, rest: null }, { id: "squat", sets: 1, reps: 3, rest: null }]);
+    await start(server(download(), true).ask);
+    await settle(50);
+    const first = within(await screen.findByTestId("camera-ask"));
+    await fireEvent.press(first.getByRole("button", { name: "Start with camera" }));
+    await fireEvent.press(await first.findByRole("button", { name: "Count manually" }));
+    expect(camera.asked).toBe(0);
+    await fireEvent.press(await screen.findByRole("button", { name: "Set done · 3 reps" }));
+    const again = within(await screen.findByTestId("camera-ask"));
+    expect(again.getByText("SQUAT")).toBeTruthy();
+    expect(cameraOn()).toBe(false);
+    await fireEvent.press(again.getByRole("button", { name: "Start with camera" }));
+    expect(await screen.findByTestId("pose-camera")).toBeTruthy();
+    expect(camera.asked).toBe(1);
+  });
+
+  // Round one, L4.
+  it("the box says the choice is kept only where it is for another exercise on the person's plan", async () => {
+    const two = [{ id: "squat", sets: 1, reps: 3, rest: null }, { id: "kettlebell_goblet_squat", sets: 1, reps: 3, rest: null }];
+    keptWorkout(two);
+    await start(server(download(), true).ask);
+    await settle(50);
+    await screen.findByTestId("camera-ask");
+    expect(screen.queryByText(ASK_ONCE)).toBeNull();
+    await screen.unmount();
+    forgetStores();
+    for (const one of Paths.document.list()) if (one.name.startsWith("workout-now")) one.delete();
+    keptWorkout(two);
+    await start(server().ask);
+    expect(await screen.findByText(ASK_ONCE)).toBeTruthy();
   });
 
   it("Squat, a starter, starts the camera on the free plan", async () => {

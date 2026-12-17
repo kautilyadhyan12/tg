@@ -14,7 +14,7 @@ import { cameraEndOf, sayHowTo } from "../../camera/workoutCamera";
 import { WorkoutCoach } from "../../camera/workoutCoach";
 import { holdWords, type Units } from "../../library/records";
 import { cameraWithProWords } from "../../library/words";
-import { cameraReached, cameraSetOf, canPlan, following, leftOf, setOf, type Press } from "../../library/workoutRun";
+import { cameraReached, cameraSetOf, canPlan, following, leftOf, setOf, tracking, type Press } from "../../library/workoutRun";
 import { Button } from "../../look/Button";
 import { CAMERA_OFF } from "../../look/cameraWords";
 import { colours, shadows, sizes } from "../../look/colours";
@@ -115,13 +115,13 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
   const words = askWords(exercise.name, exercise.measuredIn, camera !== null && coaches(camera));
   const reach = useCameraReach();
   const locked = cameraLocked(reach, exercise.starter);
-  const startersOnly = reach.starterOnly;
-  const more = run.exercises.some((e, i) => i > run.ex && e.camera === true);
+  // Another exercise after this one that the camera may count, on the person's plan: what the answer is kept for.
+  const more = run.exercises.some((e, i) => i > run.ex && e.camera === true && !cameraLocked(reach, e.starter));
   // Which of the workout's exercises the camera was chosen for, and said to come with KWAZO Pro.
   const [proFor, setProFor] = useState<number | null>(null);
   const pro = locked && proFor === run.ex;
   const start = useStartCamera(() => {
-    press({ kind: "way", way: "camera", startersOnly });
+    press({ kind: "way", way: "camera" });
   });
   // The camera's own settings matter only where it can start.
   const off = start.off && !locked;
@@ -162,7 +162,7 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
             kind="link"
             onPress={() => {
               // The camera wanted, and this exercise's left to KWAZO Pro: the ones the camera may count are still counted by it.
-              press(pro ? { kind: "way", way: "hand", choice: "camera", startersOnly } : { kind: "way", way: "hand" });
+              press(pro ? { kind: "way", way: "hand", choice: "camera" } : { kind: "way", way: "hand" });
             }}
           />
         </View>
@@ -177,10 +177,9 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
  *  (`CameraProSaid`), and the row of links stays as it is. */
 export function StartCameraLink({ run, press, onLocked }: { run: WorkoutRun; press: (p: Press) => void; onLocked: () => void }) {
   const { exercise } = setOf(run);
-  const reach = useCameraReach();
-  const locked = cameraLocked(reach, exercise.starter);
+  const locked = cameraLocked(useCameraReach(), exercise.starter);
   const start = useStartCamera(() => {
-    press({ kind: "way", way: "camera", startersOnly: reach.starterOnly });
+    press({ kind: "way", way: "camera" });
   });
   if (locked) return <Button label={START_WITH_CAMERA} kind="link" onPress={onLocked} />;
   if (start.off) return <Button label={OPEN_SETTINGS} kind="link" say={`${CAMERA_OFF.title}. ${OPEN_SETTINGS}`} onPress={() => void Linking.openSettings()} />;
@@ -234,6 +233,14 @@ export const WorkoutCameraSet = memo(
     const { exercise } = setOf(props.run);
     const camera = cameraFor(exercise.exercise, exercise.measuredIn);
     const of = cameraSetOf(props.run) ?? "";
+    // The camera starts unasked after the workout's question (53j), so here, where every camera set begins, the phone's own yes is
+    // looked at: without it the workout asks again, whose Start with camera asks the phone (round one, H4).
+    const [permission] = useCameraPermissions();
+    const refused = permission !== null && !permission.granted && tracking(props.run);
+    const { press } = props;
+    useEffect(() => {
+      if (refused) press({ kind: "askAgain" });
+    }, [refused, of, press]);
     if (camera === null || PoseCameraView === null) return <CameraGone of={of} press={props.press} />;
     // One screen for one set: the next set, begun with no rest, gets its own, with its box shut and nothing of the set before
     // still on its way. Reset set keeps the screen, and its box open, and changes the set's name (`of`).
@@ -283,10 +290,13 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera, of }: HostPr
     `${run.workoutId}/${of}`,
     () => new LiveSet(camera.counts, camera.camera, run.set + 1, sayHowTo(run, exercise.exercise) && coach.howToDue(exercise.exercise, Date.now()), coach.said),
   );
-  const clip = useCallback(
-    (say: Say) => {
-      if (say.kind === "how to") coach.howToSaid(exercise.exercise, Date.now());
-      return coach.clip(say);
+  const say = useCallback(
+    (said: Say) => {
+      const clip = coach.clip(said, exercise.exercise);
+      if (clip === null) return;
+      soundNative?.speak(clip, "now", (one, heard) => {
+        coach.told(one, heard, Date.now());
+      });
     },
     [coach, exercise.exercise],
   );
@@ -370,7 +380,7 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera, of }: HostPr
       of={timed ? `/ ${holdWords(target)}` : `/ ${String(target)}`}
       paused={run.paused}
       sound={sound.on}
-      clip={clip}
+      say={say}
       now={{ byHand: run.count - (run.cam?.seenReps ?? 0), target }}
       stopped={null}
       reference={reference("tile", !run.paused)}
@@ -461,7 +471,7 @@ function FollowHost({ run, units, sound, press, keep, onEnd, camera }: HostProps
       const heard = followSounds(before, after, p, now);
       for (const beep of heard.beeps) soundNative?.play(beep);
       const clip = heard.say === null ? null : coach.line(heard.say);
-      if (clip !== null) soundNative?.speak(clip, heard.say === "set complete");
+      if (clip !== null) soundNative?.speak(clip, heard.say === "set complete" ? "lasting" : "now");
     },
     [keep, key, press, coach],
   );

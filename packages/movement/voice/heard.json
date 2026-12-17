@@ -1696,15 +1696,6 @@
       "lufs": -16.1
     },
     {
-      "file": "keep_going_11.m4a",
-      "words": "Nice and steady.",
-      "heard": "Nice and steady.",
-      "by": "ggml-base.en",
-      "sha256": "c0b732a0b7bc290f475e71afed0066d933760f7c0ee6d40469fbd730773ae495",
-      "seconds": 1.44,
-      "lufs": -16
-    },
-    {
       "file": "keep_holding_1.m4a",
       "words": "Keep holding.",
       "heard": "Keep holding.",
@@ -1796,21 +1787,21 @@
     },
     {
       "file": "encourage_6.m4a",
-      "words": "You're doing well.",
-      "heard": "You're doing well.",
+      "words": "You're working hard.",
+      "heard": "You're working hard.",
       "by": "ggml-base.en",
-      "sha256": "a59d744391cb491b269103dd67311ab84c4c47601c11f0f322a3ee68a8a4d948",
-      "seconds": 1.08,
+      "sha256": "b360bf06c3a1d64937b6ea1c8bf245eb7ef374c19d3cc6688c7a1ac538005864",
+      "seconds": 1.31,
       "lufs": -16
     },
     {
       "file": "encourage_7.m4a",
-      "words": "That's good progress.",
-      "heard": "That's good progress.",
+      "words": "Great effort. Stay focused.",
+      "heard": "Great effort. Stay focused.",
       "by": "ggml-base.en",
-      "sha256": "86894250c133a2ce9c12484492203779e1d473fd7c9293523e6915e03d1700fd",
-      "seconds": 1.38,
-      "lufs": -16.1
+      "sha256": "b1397b5c4fa8e4ebe7996f4242a849563d7faa82e912acfb04f5363ccd684617",
+      "seconds": 2.29,
+      "lufs": -16.2
     },
     {
       "file": "encourage_8.m4a",
@@ -1901,24 +1892,6 @@
       "sha256": "4b6e1601cc9b384f9a5f296b8880849f7785141f6ac6439af2308594cd522b8c",
       "seconds": 1.88,
       "lufs": -16.1
-    },
-    {
-      "file": "encourage_18.m4a",
-      "words": "Great effort. Stay focused.",
-      "heard": "Great effort. Stay focused.",
-      "by": "ggml-base.en",
-      "sha256": "b1397b5c4fa8e4ebe7996f4242a849563d7faa82e912acfb04f5363ccd684617",
-      "seconds": 2.29,
-      "lufs": -16.2
-    },
-    {
-      "file": "encourage_19.m4a",
-      "words": "You're working hard.",
-      "heard": "You're working hard.",
-      "by": "ggml-base.en",
-      "sha256": "b360bf06c3a1d64937b6ea1c8bf245eb7ef374c19d3cc6688c7a1ac538005864",
-      "seconds": 1.31,
-      "lufs": -16
     },
     {
       "file": "name_squat_1.m4a",

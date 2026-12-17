@@ -6,8 +6,9 @@
 // its turn: a clip still starting up when the voice is hushed, or replaced, never plays, and its failure ends nobody
 // else's clip (the re-check's A). A line that waited too long behind a long one is dropped, unless it is true whenever it is
 // heard ("Set complete."): what the camera saw a moment ago may no longer be so (the camera hunt's B4). Several clips asked for
-// together are said one after the other ("Set complete." "Rest.", 53j): those still to come wait as any line does, so a newer
-// line takes their place. Pure but for its timer, its clock and the app's state, which a test hands in.
+// together are said one after the other ("Set complete." "Next exercise.", 53j), and none of them is lost to the camera's own
+// line, which is said between two of them (round one, H5). Whoever asked is told of each clip, whether it was heard to its end.
+// Pure but for its timer, its clock and the app's state, which a test hands in.
 
 export interface VoiceDeck {
   /** Lowers other sound and plays the clip from its start, unless `current` says, after each wait, that its turn has
@@ -29,17 +30,29 @@ export const LONGEST_CLIP_MS = 10000;
  *  comes: said 2 s late, "Stand still where you started." may be said to somebody already counting. */
 export const STALE_MS = 1500;
 
-interface Waiting {
+/** How a line waits for the one speaking:
+ *   - "now": what the camera has just seen. It goes before everything waiting, takes the place of another such line, and is dropped
+ *     once it has waited past `STALE_MS`;
+ *   - "lasting": true whenever it is heard ("Set complete.", "Workout complete."). It takes the place of all that waits;
+ *   - "after": the rest's own lines, by the clock ("Next exercise.", "Get ready."). It goes behind what waits, and is dropped past
+ *     `STALE_MS` as a "now" line is. */
+export type Waits = "now" | "lasting" | "after";
+
+/** Told of each clip asked for, once: heard to its end, or not (dropped, hushed, or it could not play). */
+export type Told = (file: number, heard: boolean) => void;
+
+/** Clips said one after the other, the first yet to start. */
+interface Group {
   readonly files: readonly number[];
-  /** When it was asked for, by the queue's clock. */
+  readonly waits: Waits;
+  /** When they were asked for, by the queue's clock. */
   readonly at: number;
-  /** True whenever it is heard: never dropped for its wait. */
-  readonly lasting: boolean;
+  readonly told: Told | null;
 }
 
 export class VoiceQueue<Timer = ReturnType<typeof setTimeout>> {
-  private speaking = false;
-  private waiting: Waiting | null = null;
+  private speaking: { readonly file: number; readonly told: Told | null } | null = null;
+  private waiting: Group[] = [];
   private timer: Timer | null = null;
   /** The turn of the clip that speaks: raised for each clip started and at each hush. */
   private turn = 0;
@@ -52,51 +65,69 @@ export class VoiceQueue<Timer = ReturnType<typeof setTimeout>> {
     private readonly longest: number = LONGEST_CLIP_MS,
   ) {}
 
-  /** One clip, or several said one after the other. `lasting`: the line is true whenever it is heard ("Set complete.",
-   *  "Workout complete."), so a long wait never drops it. */
-  speak(files: number | readonly number[], lasting = false): void {
-    const all = typeof files === "number" ? [files] : files;
-    if (all.length === 0) return;
-    if (this.speaking) this.waiting = { files: all, at: this.clock(), lasting };
-    else this.startAll(all);
-  }
-
-  /** The clip that speaks has ended, or its time ran out: the waiting one speaks, unless it has waited past `STALE_MS` and
-   *  is not lasting; else the voice rests. */
-  ended(): void {
-    this.clear();
-    const next = this.waiting;
-    this.waiting = null;
-    if (next !== null && (next.lasting || this.clock() - next.at <= STALE_MS)) {
-      this.startAll(next.files);
+  /** One clip, or several said one after the other. */
+  speak(files: number | readonly number[], waits: Waits = "now", told: Told | null = null): void {
+    const group: Group = { files: typeof files === "number" ? [files] : files, waits, at: this.clock(), told };
+    if (group.files.length === 0) return;
+    if (this.speaking === null) {
+      this.startAll(group);
       return;
     }
-    if (this.speaking) this.deck.rest();
-    this.speaking = false;
+    if (waits === "after") {
+      this.waiting = [...this.waiting, group];
+      return;
+    }
+    const gone = waits === "lasting" ? this.waiting : this.waiting.filter((g) => g.waits === "now");
+    this.waiting = waits === "lasting" ? [group] : [group, ...this.waiting.filter((g) => g.waits !== "now")];
+    gone.forEach(drop);
+  }
+
+  /** The clip that speaks has ended, or its time ran out: the next waiting one speaks, unless it has waited past `STALE_MS` and
+   *  is not lasting; with none, the voice rests. `heard`: it was said to its end. */
+  ended(heard = true): void {
+    this.clear();
+    const said = this.speaking;
+    this.speaking = null;
+    said?.told?.(said.file, heard);
+    for (;;) {
+      const next = this.waiting.shift();
+      if (next === undefined) break;
+      if (next.waits === "lasting" || this.clock() - next.at <= STALE_MS) {
+        this.startAll(next);
+        return;
+      }
+      drop(next);
+    }
+    if (said !== null) this.deck.rest();
   }
 
   hush(): void {
     this.turn += 1;
     this.clear();
-    this.waiting = null;
-    if (!this.speaking) return;
-    this.speaking = false;
-    this.deck.stop();
-    this.deck.rest();
+    const said = this.speaking;
+    const gone = this.waiting;
+    this.speaking = null;
+    this.waiting = [];
+    if (said !== null) {
+      this.deck.stop();
+      this.deck.rest();
+      said.told?.(said.file, false);
+    }
+    gone.forEach(drop);
   }
 
-  /** The first speaks now; the others wait for it, however long it is. */
-  private startAll(files: readonly number[]): void {
-    const [first, ...others] = files;
+  /** The first speaks now; the others follow it, however long it is. */
+  private startAll(group: Group): void {
+    const [first, ...others] = group.files;
     if (first === undefined) return;
-    this.waiting = others.length === 0 ? null : { files: others, at: this.clock(), lasting: true };
-    this.start(first);
+    if (others.length > 0) this.waiting = [{ ...group, files: others, waits: "lasting" }, ...this.waiting];
+    this.start(first, group.told);
   }
 
-  private start(file: number): void {
+  private start(file: number, told: Told | null): void {
     this.turn += 1;
     const mine = this.turn;
-    this.speaking = true;
+    this.speaking = { file, told };
     this.clear();
     this.timer = this.wait(() => {
       this.timer = null;
@@ -108,7 +139,7 @@ export class VoiceQueue<Timer = ReturnType<typeof setTimeout>> {
     this.deck
       .play(file, () => mine === this.turn)
       .catch(() => {
-        if (mine === this.turn) this.ended();
+        if (mine === this.turn) this.ended(false);
       });
   }
 
@@ -123,4 +154,9 @@ export class VoiceQueue<Timer = ReturnType<typeof setTimeout>> {
     if (this.timer !== null) this.unwait(this.timer);
     this.timer = null;
   }
+}
+
+/** Clips that will never be said. */
+function drop(group: Group): void {
+  for (const file of group.files) group.told?.(file, false);
 }
