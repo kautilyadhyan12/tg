@@ -6,6 +6,7 @@
 // first test is that. Then: charged exactly our price, never twice, never touching what
 // something else on the same Razorpay account made.
 import { createHash, createHmac, randomBytes } from "node:crypto";
+import * as Sentry from "@sentry/node";
 import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
@@ -58,10 +59,15 @@ d("an Indian gym pays through Razorpay (real Postgres, fake Razorpay)", () => {
    *  once where it should be waiting (seen on CI, PR #138). */
   const startClock = razorpay.clock;
   const INDIAN_CARD = razorpay.paidWith;
+  const FOREIGN_CARD = { international: true, card: { international: true } };
+  /** What the worker told us of (Sentry, on the server). */
+  const reported: string[] = [];
   beforeEach(() => {
     razorpay.clock = startClock;
     razorpay.paidWith = INDIAN_CARD;
     razorpay.paymentFailures = 0;
+    razorpay.paymentAnswer = null;
+    reported.length = 0;
   });
   const SMALL_PLAN = razorpay.addPlan(10000);
   const BIG_PLAN = razorpay.addPlan(20000);
@@ -72,8 +78,6 @@ d("an Indian gym pays through Razorpay (real Postgres, fake Razorpay)", () => {
     return app;
   };
   const silent = { info: () => undefined, warn: () => undefined, error: () => undefined };
-  /** What the worker told us of (Sentry, on the server). */
-  const reported: string[] = [];
   /** One run of the worker's job; `aheadMs` runs it that far in the future (see the Paddle
    *  suite: an event's `not_before` is Postgres's clock, so at least a second ahead). */
   const runWorker = (aheadMs = 1000) =>
@@ -552,7 +556,254 @@ d("an Indian gym pays through Razorpay (real Postgres, fake Razorpay)", () => {
       expect(JSON.parse((await sync(a.gymId, win.checkoutId, a.cookies)).body)).toMatchObject({ state: "paid" });
       expect(await refundsOf(win.subscriptionId)).toEqual([]);
       expect(reported).toHaveLength(told);
-      for (const message of reported) expect(message).toMatch(/no longer says/);
+      for (const message of reported) expect(message).toMatch(/did not say whether/);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  // Round one, H1: an answer asking again would not change never keeps a business that paid waiting.
+  it.each([
+    ["Razorpay refuses to say (a 400)", () => (razorpay.paymentAnswer = { kind: "refused", status: 400, code: "BAD_REQUEST_ERROR" })],
+    ["Razorpay knows no such payment", () => (razorpay.paymentAnswer = { kind: "not_found" })],
+    ["its answer is one we cannot read", () => (razorpay.paymentAnswer = { kind: "unavailable", status: 200 })],
+    [
+      "its paid bill names no payment",
+      (ref: string) => razorpay.invoices.set(ref, (razorpay.invoices.get(ref) ?? []).map((i) => ({ ...i, payment_id: null }))),
+    ],
+  ] as const)(
+    "WORST THING (4b-ii, round one H1): an Indian business that paid gets its plan at once, and we are told: %s",
+    async (_name, breakIt) => {
+      const a = await owner();
+      // Razorpay's clock is the real one here: paid a moment ago.
+      razorpay.clock = Math.floor(Date.now() / 1000);
+      const win = opened(await checkout(a.gymId, a.cookies, BIG));
+      razorpay.authenticate(win.subscriptionId);
+      breakIt(win.subscriptionId);
+      expect((await signedWebhook(win.subscriptionId)).statusCode).toBe(200);
+      await runWorker();
+      expect((await paidRows(a.gymId)).map((r) => [r.status, r.cancel_reason])).toEqual([["active", null]]);
+      expect(reported).toHaveLength(1);
+      expect(reported[0]).toMatch(/did not say whether a payment came from outside India, and the plan runs/);
+      expect(JSON.parse((await sync(a.gymId, win.checkoutId, a.cookies)).body)).toMatchObject({ state: "paid" });
+      expect(await refundsOf(win.subscriptionId)).toEqual([]);
+      await runWorker();
+      expect(reported).toHaveLength(1);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "WORST THING (4b-ii, round one H1): Razorpay silent about a payment holds the plan back ten minutes, never longer",
+    async () => {
+      const a = await owner();
+      razorpay.clock = Math.floor(Date.now() / 1000);
+      const win = opened(await checkout(a.gymId, a.cookies, BIG));
+      razorpay.authenticate(win.subscriptionId);
+      razorpay.paymentFailures = 1000;
+      const at = (minutes: number) =>
+        applyRazorpaySubscription(
+          { sql, redis: createMemoryRedis(), paddle: null, razorpay: { api: razorpay, keyId: KEY_ID }, log: silent, report: (err) => void reported.push(err.message), now: () => new Date(razorpay.clock * 1000 + minutes * 60_000) },
+          win.subscriptionId,
+        );
+      expect(await at(0)).toBe("retry");
+      expect(await at(9)).toBe("retry");
+      expect(await paidRows(a.gymId)).toEqual([]);
+      expect(reported).toEqual([]);
+      expect(await at(10)).toBe("applied");
+      expect((await paidRows(a.gymId)).map((r) => [r.status, r.cancel_reason])).toEqual([["active", null]]);
+      expect(reported).toHaveLength(1);
+      expect(await refundsOf(win.subscriptionId)).toEqual([]);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "4b-ii (round one, L3 and the past-due half): a plan first seen after its money was taken is checked whatever Razorpay says of it by then, and one ended before it was ever the business's is refunded",
+    async () => {
+      // First seen with its next debit failing: the foreign payment that started it is still never placed.
+      const a = await owner();
+      const pending = opened(await checkout(a.gymId, a.cookies, BIG));
+      razorpay.paidWith = FOREIGN_CARD;
+      razorpay.authenticate(pending.subscriptionId);
+      razorpay.fail(pending.subscriptionId);
+      expect(JSON.parse((await sync(a.gymId, pending.checkoutId, a.cookies)).body)).toEqual({ state: "foreign_card" });
+      expect((await paidRows(a.gymId)).map((r) => [r.status, r.cancel_reason])).toEqual([["expired", "foreign_card"]]);
+
+      // Ended at Razorpay first: an Indian card's money goes back too, since the business never had the plan.
+      razorpay.paidWith = INDIAN_CARD;
+      const b = await owner();
+      const ended = opened(await checkout(b.gymId, b.cookies, BIG));
+      razorpay.authenticate(ended.subscriptionId);
+      const taken = (razorpay.invoices.get(ended.subscriptionId) ?? [])[0]?.payment_id ?? "";
+      await razorpay.cancelSubscriptionNow(ended.subscriptionId);
+      expect(JSON.parse((await sync(b.gymId, ended.checkoutId, b.cookies)).body)).toEqual({ state: "refunded" });
+      expect((await paidRows(b.gymId)).map((r) => [r.status, r.cancel_reason])).toEqual([["expired", "duplicate"]]);
+      await runWorker();
+      await runWorker();
+      expect(await refundsOf(ended.subscriptionId)).toEqual([[taken, "requested"]]);
+      expect(razorpay.refunds.filter((r) => r === taken)).toEqual([taken]);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "4b-ii (round one, L4): a foreign payment whose window a newer press closed goes back, and we are told all the same",
+    async () => {
+      const a = await owner();
+      const first = opened(await checkout(a.gymId, a.cookies, BIG));
+      razorpay.paidWith = FOREIGN_CARD;
+      // Paid in the instant the newer press cancels it.
+      razorpay.duringNextCancel = (id) => {
+        razorpay.authenticate(id);
+        razorpay.paidWith = INDIAN_CARD;
+        return Promise.resolve();
+      };
+      const second = opened(await checkout(a.gymId, a.cookies, BIG));
+      expect((await signedWebhook(first.subscriptionId, "subscription.cancelled")).statusCode).toBe(200);
+      await runWorker();
+      await runWorker();
+      expect((await paidRows(a.gymId)).map((r) => [r.provider_ref, r.status, r.cancel_reason])).toEqual([[first.subscriptionId, "expired", "foreign_card"]]);
+      expect(reported.filter((m) => /is being refunded/.test(m))).toHaveLength(1);
+      expect((await refundsOf(first.subscriptionId)).map((r) => r[1])).toEqual(["requested"]);
+      razorpay.authenticate(second.subscriptionId);
+      expect(JSON.parse((await sync(a.gymId, second.checkoutId, a.cookies)).body)).toMatchObject({ state: "paid" });
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "4b-ii: the api itself sends the alert to Sentry, with nothing about the business in it (round one: the wiring)",
+    async () => {
+      const sent: string[] = [];
+      const recording = () => ({
+        send: (envelope: unknown) => {
+          sent.push(JSON.stringify(envelope));
+          return Promise.resolve({ statusCode: 200 });
+        },
+        flush: () => Promise.resolve(true),
+      });
+      const alerting = await buildApp(loadConfig({ ...baseEnv, SENTRY_DSN: "https://public@sentry.example.invalid/1" }), { razorpayApi: razorpay, sentryTransport: recording });
+      try {
+        const a = await owner();
+        const win = opened(await checkout(a.gymId, a.cookies, BIG));
+        razorpay.paidWith = FOREIGN_CARD;
+        razorpay.authenticate(win.subscriptionId);
+        expect(JSON.parse((await post(`/v1/orgs/${a.gymId}/billing/checkouts/${win.checkoutId}/sync`, {}, a.cookies, {}, alerting)).body)).toEqual({ state: "foreign_card" });
+        await Sentry.flush(2000);
+        const alerts = sent.filter((s) => s.includes("card from outside India"));
+        expect(alerts).toHaveLength(1);
+        for (const secret of [a.gymId, a.userId, win.subscriptionId, win.checkoutId]) expect(alerts[0]).not.toContain(secret);
+      } finally {
+        await alerting.close();
+        await Sentry.close(2000);
+      }
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it.each([
+    [
+      "a trial's first payment (converted)",
+      async (a: { gymId: string; userId: string; cookies: Cookies }) => {
+        await confirmOwnerOf(sql, a.gymId);
+        expect((await post(`/v1/orgs/${a.gymId}/trial`, {}, a.cookies)).statusCode).toBe(200);
+        const win = await trialWindow(a, BIG);
+        razorpay.authenticate(win.subscriptionId);
+        expect((await signedWebhook(win.subscriptionId, "subscription.authenticated")).statusCode).toBe(200);
+        await runWorker();
+        expect((await paidRows(a.gymId)).map((r) => r.status)).toEqual(["trialing"]);
+        razorpay.paidWith = FOREIGN_CARD;
+        razorpay.clock = razorpay.subs.get(win.subscriptionId)?.start_at ?? razorpay.clock;
+        razorpay.charge(win.subscriptionId);
+        return win.subscriptionId;
+      },
+    ],
+    [
+      "an overdue bill paid (recovered)",
+      async (a: { gymId: string; userId: string; cookies: Cookies }) => {
+        const win = opened(await checkout(a.gymId, a.cookies, BIG));
+        razorpay.authenticate(win.subscriptionId);
+        expect(JSON.parse((await sync(a.gymId, win.checkoutId, a.cookies)).body)).toMatchObject({ state: "paid" });
+        razorpay.fail(win.subscriptionId);
+        expect((await signedWebhook(win.subscriptionId, "subscription.pending")).statusCode).toBe(200);
+        await runWorker();
+        expect((await paidRows(a.gymId)).map((r) => r.status)).toEqual(["past_due"]);
+        razorpay.paidWith = FOREIGN_CARD;
+        // Razorpay's clock moves on, so this payment is the newest.
+        razorpay.clock += 3600;
+        razorpay.retrySucceeds(win.subscriptionId);
+        return win.subscriptionId;
+      },
+    ],
+    [
+      "a plan paid after its grace ran out (reactivated)",
+      async (a: { gymId: string; userId: string; cookies: Cookies }) => {
+        const win = opened(await checkout(a.gymId, a.cookies, BIG));
+        razorpay.authenticate(win.subscriptionId);
+        expect(JSON.parse((await sync(a.gymId, win.checkoutId, a.cookies)).body)).toMatchObject({ state: "paid" });
+        razorpay.fail(win.subscriptionId, "halted");
+        expect((await signedWebhook(win.subscriptionId, "subscription.halted")).statusCode).toBe(200);
+        await runWorker();
+        await sql`UPDATE subscriptions SET past_due_since = now() - interval '3 days' WHERE owner_id = ${a.gymId} AND provider = 'razorpay'`;
+        await runWorker();
+        expect((await paidRows(a.gymId)).map((r) => [r.status, r.cancel_reason])).toEqual([["expired", "grace_expired"]]);
+        razorpay.paidWith = FOREIGN_CARD;
+        razorpay.clock += 3600;
+        razorpay.chargeUnpaid(win.subscriptionId);
+        return win.subscriptionId;
+      },
+    ],
+  ] as const)(
+    "4b-ii: a payment from outside India on a plan already the business's is reported, and the plan runs: %s",
+    async (_name, arrive) => {
+      const a = await owner();
+      const ref = await arrive(a);
+      reported.length = 0;
+      expect((await signedWebhook(ref)).statusCode).toBe(200);
+      await runWorker(2000);
+      expect((await paidRows(a.gymId)).map((r) => [r.status, r.cancel_reason])).toEqual([["active", null]]);
+      expect(reported).toHaveLength(1);
+      expect(reported[0]).toMatch(/took a month of a running plan from a card from outside India/);
+      expect(await refundsOf(ref)).toEqual([]);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "4b-ii (round one, L1): a later month Razorpay could not be asked about is reported too, once",
+    async () => {
+      const a = await owner();
+      const win = opened(await checkout(a.gymId, a.cookies, BIG));
+      razorpay.authenticate(win.subscriptionId);
+      expect(JSON.parse((await sync(a.gymId, win.checkoutId, a.cookies)).body)).toMatchObject({ state: "paid" });
+      razorpay.charge(win.subscriptionId);
+      razorpay.paymentFailures = 1;
+      expect((await signedWebhook(win.subscriptionId)).statusCode).toBe(200);
+      await runWorker();
+      await runWorker();
+      expect(reported).toHaveLength(1);
+      expect(reported[0]).toMatch(/did not say whether a payment came from outside India, and the plan runs/);
+      expect((await paidRows(a.gymId)).map((r) => [r.status, r.cancel_reason])).toEqual([["active", null]]);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "4b-ii: a payment message nobody could act on for a day is reported to us when it is given up (round one, H1)",
+    async () => {
+      const a = await owner();
+      const win = opened(await checkout(a.gymId, a.cookies, BIG));
+      razorpay.authenticate(win.subscriptionId);
+      expect((await signedWebhook(win.subscriptionId)).statusCode).toBe(200);
+      await sql`UPDATE webhook_events SET tries = 11 WHERE provider = 'razorpay' AND payload->>'subscriptionId' = ${win.subscriptionId}`;
+      razorpay.down = true;
+      try {
+        await runWorker();
+      } finally {
+        razorpay.down = false;
+      }
+      expect(reported).toHaveLength(1);
+      expect(reported[0]).toMatch(/billing\.event_given_up/);
     },
     TEST_TIMEOUT_MS,
   );
@@ -561,6 +812,7 @@ d("an Indian gym pays through Razorpay (real Postgres, fake Razorpay)", () => {
     "4b-ii: a payment Razorpay cannot be asked about yet starts nothing and refunds nothing, and is asked again",
     async () => {
       const a = await owner();
+      razorpay.clock = Math.floor(Date.now() / 1000);
       const win = opened(await checkout(a.gymId, a.cookies, BIG));
       razorpay.authenticate(win.subscriptionId);
       razorpay.paymentFailures = 1;

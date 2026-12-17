@@ -13,7 +13,7 @@ import {
 } from "@app/shared";
 import { describe, expect, it } from "vitest";
 import {
-  newestPaymentRef,
+  newestPaidBill,
   oldestOwedInvoice,
   razorpayCancelOutcome,
   razorpayOwes,
@@ -251,15 +251,18 @@ describe("where a payment came from", () => {
   it("the newest paid bill's payment is the one asked about: never another plan's, an unpaid one's, or an older month's", () => {
     const mine = "sub_ThrbKTOqIAPlzK";
     const bill = (over: Partial<RazorpayInvoice>): RazorpayInvoice => ({ id: "inv_ThvJuDTjESSOx9", entity: "invoice", status: "paid", subscription_id: mine, payment_id: "pay_AAAAAAAAAAAAAA", paid_at: 100, created_at: 90, ...over });
-    expect(newestPaymentRef(mine, [])).toBeNull();
-    expect(newestPaymentRef(mine, [bill({ status: "issued", payment_id: null, paid_at: null })])).toBeNull();
-    expect(newestPaymentRef(mine, [bill({ subscription_id: "sub_BBBBBBBBBBBBBB" })])).toBeNull();
+    expect(newestPaidBill(mine, [])).toBeNull();
+    expect(newestPaidBill(mine, [bill({ status: "issued", payment_id: null, paid_at: null })])).toBeNull();
+    expect(newestPaidBill(mine, [bill({ subscription_id: "sub_BBBBBBBBBBBBBB" })])).toBeNull();
+    // Paid, and the bill names no payment: not the same as no bill paid (round one, H1).
+    expect(newestPaidBill(mine, [bill({ payment_id: null })])).toEqual({ paymentRef: null });
+    expect(newestPaidBill(mine, [bill({ payment_id: "pay_OLDOLDOLDOLDOL", paid_at: 50 }), bill({ payment_id: null, paid_at: 200 })])).toEqual({ paymentRef: null });
     const older = bill({ payment_id: "pay_OLDOLDOLDOLDOL", paid_at: 50 });
     const newer = bill({ payment_id: "pay_NEWNEWNEWNEWNE", paid_at: 200 });
     const owed = bill({ payment_id: null, status: "issued", paid_at: null, created_at: 300 });
-    expect(newestPaymentRef(mine, [newer, owed, older])).toBe("pay_NEWNEWNEWNEWNE");
-    expect(newestPaymentRef(mine, [older, newer, owed])).toBe("pay_NEWNEWNEWNEWNE");
+    expect(newestPaidBill(mine, [newer, owed, older])).toEqual({ paymentRef: "pay_NEWNEWNEWNEWNE" });
+    expect(newestPaidBill(mine, [older, newer, owed])).toEqual({ paymentRef: "pay_NEWNEWNEWNEWNE" });
     // A bill with no time of payment is placed by when it was made.
-    expect(newestPaymentRef(mine, [older, bill({ payment_id: "pay_MADEMADEMADEMA", paid_at: null, created_at: 60 })])).toBe("pay_MADEMADEMADEMA");
+    expect(newestPaidBill(mine, [older, bill({ payment_id: "pay_MADEMADEMADEMA", paid_at: null, created_at: 60 })])).toEqual({ paymentRef: "pay_MADEMADEMADEMA" });
   });
 });

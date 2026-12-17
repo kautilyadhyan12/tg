@@ -71,8 +71,13 @@ d("a gym paying through Razorpay moves to a bigger size (real Postgres, fake Raz
     return app;
   };
   const silent = { info: () => undefined, warn: () => undefined, error: () => undefined };
+  /** What the worker told us of (Sentry, on the server). */
+  const reported: string[] = [];
   const runWorker = () =>
     processRazorpayEvents({
+      report: (err) => {
+        reported.push(err.message);
+      },
       sql,
       redis: createMemoryRedis(),
       paddle: null,
@@ -543,6 +548,27 @@ d("a gym paying through Razorpay moves to a bigger size (real Postgres, fake Raz
       razorpay.authenticate(second.subscriptionId);
       expect(JSON.parse((await sync(gym.gymId, second.checkoutId, gym.cookies)).body)).toMatchObject({ state: "paid", subscription: { seatCap: 5000 } });
       expect(razorpay.refunds).not.toContain((razorpay.invoices.get(second.subscriptionId) ?? [])[0]?.payment_id);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "4b-ii (round one, L4): a bigger size paid from outside India whose window a newer press closed goes back, and we are told",
+    async () => {
+      const gym = await payingGym();
+      const first = opened(await bigger(gym.gymId, gym.cookies, MID));
+      razorpay.paidWith = { international: true, card: { international: true } };
+      razorpay.authenticate(first.subscriptionId);
+      razorpay.paidWith = INDIAN_CARD;
+      // Ended at Razorpay (the newer press) before anything asked about its payment.
+      await razorpay.cancelSubscriptionNow(first.subscriptionId);
+      reported.length = 0;
+      await webhook(first.subscriptionId);
+      await runWorker();
+      await runWorker();
+      expect(reported.filter((m) => /is being refunded/.test(m))).toHaveLength(1);
+      expect(razorpay.refunds).toContain((razorpay.invoices.get(first.subscriptionId) ?? [])[0]?.payment_id);
+      expect((await rows(gym.gymId)).filter((r) => r.status === "active").map((r) => r.provider_ref)).toEqual([gym.oldSub]);
     },
     TEST_TIMEOUT_MS,
   );

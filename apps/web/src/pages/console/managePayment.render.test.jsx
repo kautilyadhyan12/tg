@@ -438,7 +438,11 @@ describe('a plan paid through Razorpay (an Indian gym, 1d-i and 1d-ii)', () => {
     // A card from a bank outside India, refused in the window (4b-ii): the plan's own card is still on it.
     act(() => options.onEvent({ type: 'foreign_card' }));
     act(() => options.onEvent({ type: 'closed' }));
-    expect(screen.getByText(/That card is from a bank outside India\..* Your plan is still paid the way it was\./).getAttribute('role')).toBe('alert');
+    const why = screen.getByText(/That card is from a bank outside India, so your payment method hasn’t changed\./);
+    expect(why.getAttribute('role')).toBe('alert');
+    // This plan is overdue: told how to pay it, never that it is paid (round one, H2).
+    expect(why.textContent).toMatch(/To pay the bill that's owed, press Pay now\.$/);
+    expect(why.textContent).not.toMatch(/still paid/);
     expect(screen.queryByText(/Your payment method is updated/)).toBeNull();
     expect(orgService.razorpayRefresh).not.toHaveBeenCalled();
     // Another card, taken: the refusal goes.

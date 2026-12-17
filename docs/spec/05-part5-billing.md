@@ -66,8 +66,12 @@ then refuses a card from a bank outside India at Subscribe, at the ₹5 card che
 why and what to use, under the size that was pressed or beside Confirm. (2) Our server reads where the newest payment
 came from before it places a plan that has taken money (the payment's `international` and its card's, never the card's
 `issuer`): one from outside India is set aside, cancelled and refunded (`cancel_reason` `foreign_card`, sync state
-`foreign_card`), and a bigger size paid so leaves the business on its size. A payment that says neither starts the plan and
-is reported to us. A later month paid from outside India is reported to us, and the plan is left running.
+`foreign_card`), and a bigger size paid so leaves the business on its size. A business that has paid never waits on
+Razorpay's word: a payment Razorpay answers about without saying starts the plan at once, one it does not answer about starts
+it ten minutes after it was paid, and either is reported to us. A plan that took money and was ended at Razorpay before it was
+ever the business's is refunded, whoever paid it. On a plan already the business's, a month paid from outside India is
+reported to us, its money kept and the plan left running; so is the first payment of a new owner's next plan and of a smaller
+size, which are placed before they take anything.
 
 ## 0. Doctrine & schema addenda
 

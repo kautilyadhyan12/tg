@@ -51,6 +51,8 @@ export class FakeRazorpay implements RazorpayApi {
   paidWith: Pick<RazorpayPayment, "international" | "card"> = { international: false, card: { international: false } };
   /** Answer this many asks about a payment with a 503. */
   paymentFailures = 0;
+  /** Answer every ask about a payment with this, for good: a refusal, or a 200 our schema cannot read. */
+  paymentAnswer: RazorpayResult<RazorpayPayment> | null = null;
   /** Answer this many refund requests with a 503, making nothing. */
   refundFailures = 0;
   /** Answer this many cancels-at-once with a 503, cancelling nothing. */
@@ -190,6 +192,7 @@ export class FakeRazorpay implements RazorpayApi {
   }
 
   getPayment(id: string): Promise<RazorpayResult<RazorpayPayment>> {
+    if (this.paymentAnswer !== null) return Promise.resolve(this.paymentAnswer);
     if (this.paymentFailures > 0) {
       this.paymentFailures -= 1;
       return Promise.resolve({ kind: "unavailable", status: 503 });

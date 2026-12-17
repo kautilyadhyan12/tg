@@ -58,11 +58,16 @@ const BIG = "zz_rzpsm_big"; // up to 5,000 members, ₹200
 d("a gym paying through Razorpay moves to a smaller size (real Postgres, fake Razorpay)", () => {
   const sql = postgres(url ?? "", { prepare: false, max: 5 });
   const razorpay = new FakeRazorpay();
+  const INDIAN_CARD = razorpay.paidWith;
+  /** What the worker told us of (Sentry, on the server). */
+  const reported: string[] = [];
   // Razorpay's clock half way through the month the gym first pays for.
   beforeEach(() => {
     razorpay.clock = Math.floor(Date.now() / 1000) - 15 * DAY_S;
     razorpay.down = false;
     razorpay.cancelFailures = 0;
+    razorpay.paidWith = INDIAN_CARD;
+    reported.length = 0;
   });
   const SMALL_PLAN = razorpay.addPlan(10000);
   const MID_PLAN = razorpay.addPlan(15000);
@@ -84,6 +89,9 @@ d("a gym paying through Razorpay moves to a smaller size (real Postgres, fake Ra
       razorpay: { api: razorpay, keyId: KEY_ID },
       log: silent,
       now: () => new Date(atMs),
+      report: (err) => {
+        reported.push(err.message);
+      },
       mail: {
         transport: {
           send: (message: EmailMessage) => {
@@ -339,6 +347,25 @@ d("a gym paying through Razorpay moves to a smaller size (real Postgres, fake Ra
         ["active", win.subscriptionId],
       ]);
       expect(after2[1]?.current_period_end?.getTime()).toBe((Math.floor(gym.oldEnd.getTime() / 1000) + MONTH_S) * 1000);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "4b-ii: a smaller size takes nothing in its window, so its first month is a month of a running plan: from outside India, it is reported and the plan runs",
+    async () => {
+      const gym = await payingGym(BIG);
+      const win = await chooseAndApprove(gym);
+      await decideRun(gym);
+      razorpay.paidWith = { international: true, card: { international: true } };
+      await monthEnds(gym, win.subscriptionId, gym.oldSub);
+      expect((await rows(gym.gymId)).map((r) => [r.status, r.plan, r.cancel_reason])).toEqual([
+        ["expired", BIG, "replaced"],
+        ["active", SMALL, null],
+      ]);
+      expect(kept(win.subscriptionId)).toEqual([10000]);
+      expect(reported).toHaveLength(1);
+      expect(reported[0]).toMatch(/took a month of a running plan from a card from outside India/);
     },
     TEST_TIMEOUT_MS,
   );

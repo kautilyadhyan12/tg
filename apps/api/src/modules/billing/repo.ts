@@ -557,6 +557,8 @@ export async function applySnapshot(
     follows?: { rowId: string; until: Date } | null;
     /** Paid with a card from outside India, on India's price list (4b-ii): never placed. */
     foreignCard?: boolean;
+    /** Took money and was ended at Razorpay before it was ever the gym's plan: never placed, and its money goes back. */
+    endedUnplaced?: boolean;
   },
 ): Promise<ApplyOutcome> {
   return await sql.begin(async (tx) => {
@@ -671,8 +673,9 @@ export async function applySnapshot(
     // under this lock: Subscribe counted them when it was pressed, and the free trial lets people join until the payment
     // lands. More than it holds, and it is set aside and refunded, and the business keeps what it had (4a-ii).
     const foreignCard = existing === null && input.foreignCard === true;
+    const endedUnplaced = existing === null && input.endedUnplaced === true;
     const overSize =
-      existing === null && !foreignCard && !closedByNewerPress && replaces === null && follows === null ? await membersOverSize(tx, input.gymId, input.snapshot.planId) : null;
+      existing === null && !foreignCard && !endedUnplaced && !closedByNewerPress && replaces === null && follows === null ? await membersOverSize(tx, input.gymId, input.snapshot.planId) : null;
     // A payment set aside before (a second plan, one paid for fewer members than the business had, or one paid with a
     // card from outside India) never becomes the
     // plan, whatever is told about it later: a message read while it was still live, carrying the same time, would
@@ -682,7 +685,7 @@ export async function applySnapshot(
     // ended or changed, it is a second plan, set aside, nothing charged.
     const decision: Decision = setAsideBefore
       ? { kind: "ignore", reason: "unchanged" }
-      : closedByNewerPress || foreignCard || (follows !== null && followed === null) || overSize !== null ? { kind: "duplicate" } : decide({
+      : closedByNewerPress || foreignCard || endedUnplaced || (follows !== null && followed === null) || overSize !== null ? { kind: "duplicate" } : decide({
       row:
         existing === null
           ? null

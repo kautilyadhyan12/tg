@@ -214,10 +214,13 @@ export function razorpayBillOwed(org) {
 
 /** What an Indian business is told when its card is from a bank outside India (4b-ii; Kd, 2026-12-17: named by the bank,
  *  since "an Indian card" was read as RuPay alone). `refused`: Razorpay's window refused it and took nothing. `change`: the
- *  same at Update payment method. `refunded`: it was taken and goes back. */
-export function foreignCardWords(what) {
+ *  same at Update payment method, which a business that owes a bill presses too (`owed`). `refunded`: it was taken and
+ *  goes back. */
+export function foreignCardWords(what, owed = false) {
   const use = 'Use a Visa, Mastercard or RuPay card from an Indian bank, UPI, or an Indian bank account.';
-  if (what === 'change') return `That card is from a bank outside India. ${use} Your plan is still paid the way it was.`;
+  if (what === 'change') {
+    return `That card is from a bank outside India, so your payment method hasn’t changed. ${use}${owed ? " To pay the bill that's owed, press Pay now." : ''}`;
+  }
   return what === 'refunded'
     ? `That card is from a bank outside India, so this payment will be refunded in full and nothing has changed. ${use}`
     : `That card is from a bank outside India, so you haven’t been charged. ${use}`;

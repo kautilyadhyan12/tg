@@ -115,7 +115,7 @@ export default function RazorpayPlanActions({ org, cancel = false, openTab = () 
         changeMethod: true,
         onEvent: (event) => {
           if (!mounted.current) return;
-          if (event.type === 'foreign_card') setError(foreignCardWords('change'));
+          if (event.type === 'foreign_card') setError(foreignCardWords('change', owed));
           if (event.type !== 'completed') return;
           setError(null);
           setNote(

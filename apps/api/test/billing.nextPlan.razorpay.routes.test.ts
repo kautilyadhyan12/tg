@@ -316,6 +316,27 @@ d("a new owner chooses their plan before a Razorpay plan handed over with the gy
       expect(await consolePlan(gym, cora)).toMatchObject({ status: "active", followsPaidBy: null, seatCap: 1000 });
     }, TEST_TIMEOUT_MS);
 
+    it("4b-ii: a new owner's plan takes nothing in its window, so its first payment is a month of a running plan: from outside India, it is reported and the plan runs", async () => {
+      const { gym, cora } = await handedOverGym();
+      const win = opened(await checkout(gym, cora));
+      razorpay.authenticate(win.subscriptionId);
+      expect(await sync(gym.id, win.checkoutId, cora)).toMatchObject({ state: "paid" });
+      oldMonthEnds(gym);
+      const indian = razorpay.paidWith;
+      const told: string[] = [];
+      try {
+        razorpay.paidWith = { international: true, card: { international: true } };
+        razorpay.charge(win.subscriptionId);
+        expect(await applyRazorpaySubscription({ ...deps(() => new Date(gym.end.getTime() + 60_000)), report: (err) => void told.push(err.message) }, win.subscriptionId)).toBe("applied");
+      } finally {
+        razorpay.paidWith = indian;
+      }
+      expect(await planRow(gym.id, win.subscriptionId)).toMatchObject({ status: "active", cancel_reason: null });
+      expect(keptPayments(win.subscriptionId)).toHaveLength(1);
+      expect(told).toHaveLength(1);
+      expect(told[0]).toMatch(/took a month of a running plan from a card from outside India/);
+    }, TEST_TIMEOUT_MS);
+
     it("the old plan Razorpay charges anyway after the new one took its place: that month goes back to the old owner", async () => {
       const { gym, cora } = await handedOverGym();
       const win = opened(await checkout(gym, cora));
