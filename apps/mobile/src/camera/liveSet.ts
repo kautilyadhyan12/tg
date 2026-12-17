@@ -361,6 +361,7 @@ export class LiveSet {
       resting: match?.state === "ready" && !moved,
       inRep: match?.state === "rep",
       count: reps + now.byHand,
+      begun: reps > 0 || held,
       told: (match?.rep?.reason ?? null) !== null,
       waits: moving || waiting || turnBack || lost || refused || this.settlingSince !== null || this.facingSince !== null || this.asideSince !== null,
       quiet: say === null && now.speaking !== true,

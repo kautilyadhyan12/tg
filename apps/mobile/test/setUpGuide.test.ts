@@ -240,7 +240,7 @@ describe("one line at a time: the guide waits until the voice is quiet", () => {
 });
 
 describe("the guide's own clock, answer by answer", () => {
-  const seen = (t: number, over: Partial<GuideSeen> = {}): GuideSeen => ({ t, gap: false, standing: true, view: "all", inPosition: false, ready: false, resting: false, inRep: false, count: 0, told: false, waits: false, quiet: true, ...over });
+  const seen = (t: number, over: Partial<GuideSeen> = {}): GuideSeen => ({ t, gap: false, standing: true, view: "all", inPosition: false, ready: false, resting: false, inRep: false, count: 0, begun: false, told: false, waits: false, quiet: true, ...over });
   const run = (ms: number, at: (t: number) => Partial<GuideSeen>, owed = { place: false, howTo: false }, timed = false): [string, number][] => {
     const guide = new SetUpGuide(owed, timed);
     const out: [string, number][] = [];
@@ -274,6 +274,13 @@ describe("the guide's own clock, answer by answer", () => {
     expect(run(3_000, (t) => ({ view: t < 1_000 ? "nobody" : "all", waits: true }), owed)).toEqual([["how to", 1_000]]);
     expect(run(3_000, () => ({ ...trying, inRep: true }), owed)).toEqual([]);
     expect(run(3_000, () => ({ view: "part" }), owed)).toEqual([]);
+  });
+
+  it("the first reps counted by hand, then the camera turned on: where the phone goes and how to do it are said all the same, and never that no rep counted", () => {
+    const owed = { place: true, howTo: true };
+    expect(run(45_000, () => ({ ...trying, count: 2 }), owed)).toEqual([["place", 0], ["how to", 100]]);
+    // The camera's own first rep counted, they are under way.
+    expect(run(45_000, () => ({ ...trying, count: 1, begun: true }), owed)).toEqual([]);
   });
 
   it("a hold has no reps: never told that none counted; the start position, yes", () => {

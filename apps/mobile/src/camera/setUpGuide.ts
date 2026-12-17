@@ -63,8 +63,10 @@ export interface GuideSeen {
   /** They stand ready, between reps or before the first, and have not moved in this answer; and they are in a rep. */
   readonly resting: boolean;
   readonly inRep: boolean;
-  /** The set's count, as the screen shows it. */
+  /** The set's count, as the screen shows it: the reps counted by hand before the camera came on are in it. */
   readonly count: number;
+  /** The camera has counted a rep of this set (a hold: held): they are under way with it, and need no telling how to begin. */
+  readonly begun: boolean;
   /** A rep was told why it did not count: the camera reads their reps, so its place is not what is wrong. */
   readonly told: boolean;
   /** Another line says what to do (hold still, turn, the person lost), or is about to: it, and not the start position, is what is
@@ -172,7 +174,7 @@ export class SetUpGuide {
 
   /** The line this answer calls for, where the phone goes before any other. */
   private due(s: GuideSeen, seen: boolean, stepBack: boolean, position: boolean, noReps: boolean): GuideLine | null {
-    const before = !s.inRep && s.count <= 0;
+    const before = !s.inRep && !s.begun;
     if (before && this.owes("place")) return "place";
     if (before && s.standing && seen && this.owes("how to")) return "how to";
     if (stepBack && !this.said.has("step back")) return "step back";
