@@ -171,10 +171,10 @@ export const INVITATION_WORDS = {
   /** Join, when every record the business has at this address is somebody younger than `age`, the app's age for its
    *  country (14e-ii; 18 everywhere until then, RULINGS 2026-09-24). */
   under_age: (gymName: string, age: number): string =>
-    `${gymName}'s list has this email address for someone under ${String(age)}, so it can't be used to join in the app. If that's not right, ask ${gymName} to check your date of birth.`,
+    `${gymName}'s records show this email address for someone under ${String(age)}, so it can't be used to join in the app. If that's wrong, ask ${gymName} to correct the date of birth.`,
   /** Join, for somebody younger than `age` by their own date of birth or another business's list, the younger winning
    *  (14e-i's one answer; 14e-ii). */
-  too_young: (gymName: string, age: number): string => `You're under ${String(age)}, so you can't join ${gymName} in the app. Ask ${gymName} at the front desk.`,
+  too_young: (gymName: string, age: number): string => `You must be ${String(age)} or older to join ${gymName} in the app. Please ask at the front desk.`,
   /** On the card after "Not me". */
   said_not_me: (gymName: string): string => `You told ${gymName} this invitation isn't for you. They'll check the address they have.`,
 } as const;

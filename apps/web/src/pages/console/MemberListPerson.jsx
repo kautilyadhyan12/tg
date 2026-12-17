@@ -1473,7 +1473,7 @@ export default function MemberListPerson({
     return (
       <div className="flex flex-wrap gap-2">
         {main !== null ? (
-          <button type="button" onClick={main.onPick} disabled={busy || readOnly} className={`${PLAIN} whitespace-nowrap`}>
+          <button type="button" onClick={main.onPick} disabled={busy || readOnly} className="c-btn c-btn-soft whitespace-nowrap">
             <Mail aria-hidden="true" className="w-4 h-4" />
             {main.label}
           </button>

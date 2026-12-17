@@ -8097,9 +8097,8 @@ email and gym software write it; where a quote below differs, these words win:
   time."; a past member, "Remove Grace Hall's app access?"; Not this person, "Remove du's app
   access?" with **Remove access**; notices "Member added.", "Changes saved.", "Moved to past
   members. Their details are kept.", "App access removed. …", "Restored to your member list.",
-  "Invitation sent. It will arrive within a few minutes."; under the business's age, "According
-  to your list, this person is under 18. In your country the app is for ages 18 and over, so
-  they can't be invited yet." and "They can be invited from 14 March 2028, when they turn 18. If
+  "Invitation sent. It will arrive within a few minutes."; under the business's age, "This member
+  is under 18. The app is for ages 18 and over, so they can't be invited yet." and "They can be invited from 14 March 2028, when they turn 18. If
   the date of birth is incorrect, select Edit to update it." (16 in both where the business
   invites from 16, 14e-ii)
 - **Lines:** an invitation email that did not go, "Invitation not sent: …" (for example "…this

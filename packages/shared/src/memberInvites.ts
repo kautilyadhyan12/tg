@@ -71,7 +71,7 @@ export type MemberInviteEmailReason = z.infer<typeof memberInviteEmailReasonSche
 /** The sentence staff read beside an email that did not go. */
 export const MEMBER_INVITE_EMAIL_REASON_WORDS: Readonly<Record<MemberInviteEmailReason, string>> = {
   not_on_list: "Invitation not sent: this person wasn't on your list when it was due. Invite them again.",
-  under_age: "Invitation not sent: your list showed this person as too young for the app when it was due.",
+  under_age: "Invitation not sent: this person is under the app's minimum age.",
   in_app: "Invitation not sent: this person already uses the app.",
   unsubscribed: "Invitation not sent: this person unsubscribed from your emails.",
   complained: "Invitation not sent: this person marked a previous email from you as spam.",
@@ -235,7 +235,7 @@ export type MemberInviteRefusal = keyof typeof MEMBER_INVITE_WORDS | "under_age"
 /** Inviting somebody the business's list says is younger than `age`, the app's age for the business's country
  *  (14e-ii, `businessAppAge`). */
 export const memberInviteUnderAgeWords = (age: number): string =>
-  `According to your list, this person is under ${String(age)}. In your country the app is for ages ${String(age)} and over, so they can't be invited yet.`;
+  `This member is under ${String(age)}. The app is for ages ${String(age)} and over, so they can't be invited yet.`;
 
 /** The unsubscribe token in an invitation's links: the invitation's id and a MAC. */
 export const MEMBER_INVITE_UNSUBSCRIBE_TOKEN = /^[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{22}$/;
