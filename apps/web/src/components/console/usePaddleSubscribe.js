@@ -23,7 +23,8 @@ const SYNC_GAP_MS = 2000;
  *  by the Plan card's "Choose a plan" during a free trial.
  *
  *  `paying` is null, or which plan and whether the window is opening, open, or the payment
- *  is being confirmed. `paid` is the gym's plan once the payment is on it. `gymName` heads
+ *  is being confirmed. `payError` is about the plan `payErrorFor`, the one pressed last, so a
+ *  price list says it under that plan's own button. `paid` is the gym's plan once the payment is on it. `gymName` heads
  *  Razorpay's window. `subscribe`'s `start` asks the server for the window: Subscribe's, or a
  *  bigger size's on a plan paid through Razorpay (1d-iii-a). `orgType` names the business's people
  *  in what the page says. */
@@ -31,6 +32,7 @@ export function usePaddleSubscribe(gymId, gymName = '', orgType = null) {
   const [paying, setPaying] = useState(null);
   const [payNote, setPayNote] = useState(null);
   const [payError, setPayError] = useState(null);
+  const [pressed, setPressed] = useState(null);
   const [paid, setPaid] = useState(null);
   const mounted = useRef(true);
   useEffect(() => {
@@ -122,6 +124,7 @@ export function usePaddleSubscribe(gymId, gymName = '', orgType = null) {
   const subscribe = async (planCode, start = orgService.startCheckout) => {
     if (gymId === null || paying !== null) return;
     setPaying({ planCode, phase: 'opening' });
+    setPressed(planCode);
     setPayNote(null);
     setPayError(null);
     try {
@@ -170,5 +173,5 @@ export function usePaddleSubscribe(gymId, gymName = '', orgType = null) {
     }
   };
 
-  return { paying, payNote, payError, paid, subscribe };
+  return { paying, payNote, payError, payErrorFor: payError === null ? null : pressed, paid, subscribe };
 }

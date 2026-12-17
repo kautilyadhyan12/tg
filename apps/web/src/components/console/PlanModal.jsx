@@ -68,8 +68,9 @@ import { usePaddleSubscribe } from './usePaddleSubscribe';
 /** One plan as the price list draws it. The row states two server facts and
  *  computes neither: `priceLabel` is formatted server-side and is the only money
  *  field on the wire (there is no minor-unit integer to divide — R10.4), and the
- *  cap is the only human fact a plan row carries. */
-export function PlanRow({ plan, orgType, canPay, busy, working, onSubscribe, buttonText = 'Subscribe' }) {
+ *  cap is the only human fact a plan row carries. `why`: why this plan's last press didn't go
+ *  through, said under its button, where it was pressed; null when there is nothing to say. */
+export function PlanRow({ plan, orgType, canPay, busy, working, onSubscribe, buttonText = 'Subscribe', why = null }) {
   const price = planPriceText(plan);
   if (price === null) return null;
   const fits = plan?.fits !== false;
@@ -92,6 +93,11 @@ export function PlanRow({ plan, orgType, canPay, busy, working, onSubscribe, but
           </button>
         ) : null}
       </div>
+      {why !== null ? (
+        <p role="alert" className="c-err c-plan-row-why m-0">
+          {why}
+        </p>
+      ) : null}
     </li>
   );
 }
@@ -131,7 +137,7 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
   const [attempt, setAttempt] = useState(0);
   const gymId = org?.id ?? null;
   /** A payment under way, in Paddle's window; the prompt closes once it is on the gym. */
-  const { paying, payNote, payError, subscribe } = usePaddleSubscribe(gymId, org?.name ?? '', org?.orgType ?? null);
+  const { paying, payNote, payError, payErrorFor, subscribe } = usePaddleSubscribe(gymId, org?.name ?? '', org?.orgType ?? null);
   /** Said once Paddle's page is open for an overdue payment; null before. */
   const [overdueNote, setOverdueNote] = useState(null);
   const watching = useRef(false);
@@ -368,6 +374,7 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
                 busy={paying !== null}
                 working={paying?.planCode === p.code}
                 onSubscribe={subscribe}
+                why={payErrorFor === p.code ? payError : null}
               />
             ))}
           </ul>
@@ -472,9 +479,9 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
             never under a Try again: both of the trial door's refusals are
             permanent, so a retry button would promise that pressing again
             might work. */}
-        {(error ?? payError) !== null ? (
+        {error !== null ? (
           <p role="alert" className="c-err m-0">
-            {error ?? payError}
+            {error}
           </p>
         ) : null}
 

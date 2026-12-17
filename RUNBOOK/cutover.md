@@ -320,6 +320,9 @@ the operational wrapper around it.
       (seven since 4a-ii: $39, $59, $79, $129, $199, $279, $379), checks the ones made before against the seed, and
       ends by checking the key may read customers; it must end with no line saying a plan needs attention. A size
       with no Paddle price is refused at Subscribe ("payments_unavailable").
+- [ ] **Razorpay's live account is set up for India's prices** (`RUNBOOK/set-up-razorpay.md`, ROADMAP Stage 3 4b): the
+      five plans recorded, UPI listed in its window, and **International payments off** (step 4): that setting is what
+      refuses a card from a bank outside India.
 
 ## Procedure (target downtime < 30 min, Part 4 §7)
 

@@ -1438,6 +1438,8 @@
 .c-plan-row-on { border-color: var(--accent); background: var(--soft); }
 .c-plan-row-words { display: flex; flex-direction: column; gap: 2px; flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
 .c-plan-row-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; flex: 0 1 auto; max-width: 100%; }
+/* Why a payment for this size didn't go through, under its own button (4b-ii). */
+.c-plan-row-why { flex: 1 1 100%; }
 .c-plan-row .c-btn { height: auto; min-height: 36px; white-space: normal; text-align: center; max-width: 100%; }
 @media (max-width: 479px) {
   .c-plan-row-end { flex: 1 1 100%; justify-content: space-between; }

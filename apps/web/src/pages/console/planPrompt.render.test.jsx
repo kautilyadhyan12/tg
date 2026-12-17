@@ -966,6 +966,8 @@ describe('subscribing from the prompt', () => {
     opened.onEvent({ type: 'closed' });
     const why = await screen.findByText(/That card is from a bank outside India, so you haven’t been charged\./);
     expect(why.getAttribute('role')).toBe('alert');
+    // Under the button that was pressed, so it is in sight wherever the list was scrolled to.
+    expect(why.closest('li')).toBe(screen.getByRole('button', { name: /^subscribe$/i }).closest('li'));
     expect(orgService.syncCheckout).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: /^subscribe$/i }));
     await waitFor(() => expect(openRazorpayCheckout).toHaveBeenCalledTimes(2));
