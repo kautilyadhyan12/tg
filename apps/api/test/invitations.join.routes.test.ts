@@ -211,9 +211,9 @@ d("join by invitation (real Postgres)", () => {
   };
 
   let gymCount = 0;
-  const makeGym = async (name: string, plan: string = LIVE_PLAN): Promise<Gym> => {
+  const makeGym = async (name: string, plan: string = LIVE_PLAN, place = { country: "GB", timezone: "Europe/London" }): Promise<Gym> => {
     const owner = await registerWithPassword(addr(`owner-${String(++gymCount)}`));
-    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: false, name, city: "Leeds", country: "GB", timezone: "Europe/London" }, owner.cookies);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: false, name, city: "Leeds", ...place }, owner.cookies);
     expect(res.statusCode, res.body).toBe(201);
     const { org } = JSON.parse(res.body) as { org: { id: string; name: string } };
     await subscribe(org.id, plan);
@@ -228,7 +228,7 @@ d("join by invitation (real Postgres)", () => {
   /** Staff add a person and the gym has invited them. The invitation row is written here
    *  rather than by Invite: its email is 3b-i's, and an email left queued would be sent
    *  by another suite's worker running at the same time. */
-  const addInvited = async (gym: Gym, body: { fullName: string; email: string; memberNumber?: string }): Promise<MemberListEntryWritten> => {
+  const addInvited = async (gym: Gym, body: { fullName: string; email: string; memberNumber?: string; dateOfBirth?: string }): Promise<MemberListEntryWritten> => {
     const res = await post(entriesUrl(gym), body, gym.owner.cookies);
     expect([200, 201], res.body).toContain(res.statusCode);
     const written = memberListEntryWrittenSchema.parse(JSON.parse(res.body));
@@ -454,28 +454,80 @@ d("join by invitation (real Postgres)", () => {
   );
 
   it(
-    "Join refuses somebody under 18 by their own date of birth, though the business's record says 30 (14e-i: the one under-18 answer, the younger winning)",
+    "THE WORST THING (14e-ii): Join lets nobody in under the app's age for the business's country, by its list, their own date of birth or another business's list, and lets in 16 and 17 where it is 16",
     async () => {
-      const gym = await makeGym("Grown Club");
-      await addInvited(gym, { fullName: "Lena Park", email: addr("lena-own-dob") });
-      const lena = await signIn(addr("lena-own-dob"));
-      await sql`UPDATE gym_member_list_entries SET date_of_birth = ((now() AT TIME ZONE 'UTC')::date - interval '30 years')::date WHERE gym_id = ${gym.id} AND email = ${addr("lena-own-dob")}`;
-      await sql`UPDATE users SET date_of_birth = ((now() AT TIME ZONE 'UTC')::date - interval '17 years')::date WHERE id = ${lena.userId}`;
-      const refused = await accept(lena, await inviteIdOf(gym, addr("lena-own-dob")));
-      expect(refused.statusCode, refused.body).toBe(409);
-      expect(errorOf(refused)).toEqual(expect.objectContaining({ error: "under_age", message: INVITATION_WORDS.under_18("Grown Club") }));
-      expect(await membershipsOf(gym, lena)).toEqual([]);
-      expect((await inviteStateOf(gym, addr("lena-own-dob")))?.state).toBe("pending");
-      // 18 by her own date of birth: she joins.
-      await sql`UPDATE users SET date_of_birth = ((now() AT TIME ZONE 'UTC')::date - interval '18 years' - interval '2 days')::date WHERE id = ${lena.userId}`;
-      const joined = await accept(lena, await inviteIdOf(gym, addr("lena-own-dob")));
-      expect(joined.statusCode, joined.body).toBe(200);
+      // The ages are the laws' (memberInvites.routes.test.ts says which): the United States 16; India 18; Australia,
+      // a business with no country, and New Zealand, a country no business can pick, 18, nobody having read their law.
+      // Dates are kept days away from a birthday: the person's own day and the business's are both read.
+      const us = await makeGym("Queens Barbell", LIVE_PLAN, { country: "US", timezone: "America/New_York" });
+      const india = await makeGym("Pune Power House", LIVE_PLAN, { country: "IN", timezone: "Asia/Kolkata" });
+      const australia = await makeGym("Bondi Lift", LIVE_PLAN, { country: "AU", timezone: "Australia/Sydney" });
+      const none = await makeGym("Old Iron Works", LIVE_PLAN);
+      await sql`UPDATE gyms SET country = NULL WHERE id = ${none.id}`;
+      const newZealand = await makeGym("Kiwi Barbell", LIVE_PLAN, { country: "GB", timezone: "Pacific/Auckland" });
+      await sql`UPDATE gyms SET country = 'NZ' WHERE id = ${newZealand.id}`;
+      const other = await makeGym("Leeds Other Gym");
+
+      interface Case {
+        local: string;
+        gym: Gym;
+        /** The business's list's date of birth for them, in years and days before today. */
+        listAge: [number, number] | null;
+        /** Their own date of birth, given on Before you start. */
+        ownAge: [number, number] | null;
+        joins: boolean;
+        message: string | null;
+      }
+      const cases: Case[] = [
+        { local: "w14-us-list15", gym: us, listAge: [15, 100], ownAge: [30, 0], joins: false, message: INVITATION_WORDS.under_age(us.name, 16) },
+        { local: "w14-us-own16", gym: us, listAge: null, ownAge: [16, 3], joins: true, message: null },
+        { local: "w14-us-list17", gym: us, listAge: [17, 100], ownAge: null, joins: true, message: null },
+        { local: "w14-in-own17", gym: india, listAge: [30, 0], ownAge: [17, 100], joins: false, message: INVITATION_WORDS.too_young(india.name, 18) },
+        { local: "w14-in-list17", gym: india, listAge: [17, 100], ownAge: null, joins: false, message: INVITATION_WORDS.under_age(india.name, 18) },
+        { local: "w14-in-own18", gym: india, listAge: null, ownAge: [18, 3], joins: true, message: null },
+        { local: "w14-au-own17", gym: australia, listAge: null, ownAge: [17, 100], joins: false, message: INVITATION_WORDS.too_young(australia.name, 18) },
+        { local: "w14-none-own16", gym: none, listAge: null, ownAge: [16, 100], joins: false, message: INVITATION_WORDS.too_young(none.name, 18) },
+        { local: "w14-nz-own17", gym: newZealand, listAge: null, ownAge: [17, 100], joins: false, message: INVITATION_WORDS.too_young(newZealand.name, 18) },
+      ];
+      const yearsAgo = ([years, days]: [number, number]): string => {
+        const now = new Date();
+        return new Date(Date.UTC(now.getUTCFullYear() - years, now.getUTCMonth(), now.getUTCDate() - days)).toISOString().slice(0, 10);
+      };
+      for (const one of cases) {
+        await addInvited(one.gym, { fullName: `Pat ${one.local}`, email: addr(one.local), ...(one.listAge === null ? {} : { dateOfBirth: yearsAgo(one.listAge) }) });
+        const who = await signIn(addr(one.local));
+        if (one.ownAge !== null) await sql`UPDATE users SET date_of_birth = ${yearsAgo(one.ownAge)} WHERE id = ${who.userId}`;
+        const invitation = (await invitationsOf(who)).invitations.find((found) => found.gym.id === one.gym.id);
+        // Under 18 by either date of birth: a parent or guardian signs the business's waiver at the front desk.
+        const minor = [one.listAge, one.ownAge].some((age) => age !== null && age[0] < 18);
+        expect([one.local, invitation?.minor]).toEqual([one.local, minor]);
+        const res = await accept(who, await inviteIdOf(one.gym, addr(one.local)));
+        expect([one.local, res.statusCode], res.body).toEqual([one.local, one.joins ? 200 : 409]);
+        if (one.joins) {
+          expect(acceptInvitationResponseSchema.parse(JSON.parse(res.body)).outcome).toBe("joined");
+        } else {
+          expect([one.local, errorOf(res).error, errorOf(res).message]).toEqual([one.local, "under_age", one.message]);
+          expect([one.local, await membershipsOf(one.gym, who)]).toEqual([one.local, []]);
+          expect([one.local, (await inviteStateOf(one.gym, addr(one.local)))?.state]).toEqual([one.local, "pending"]);
+        }
+      }
+
+      // Another business's list says 15: the younger answer wins, at a business in the United States too.
+      await addInvited(other, { fullName: "Lou Young", email: addr("w14-other-list15") });
+      await addInvited(us, { fullName: "Lou Young", email: addr("w14-other-list15") });
+      const lou = await signIn(addr("w14-other-list15"));
+      await sql`UPDATE users SET date_of_birth = ${yearsAgo([30, 0])} WHERE id = ${lou.userId}`;
+      expect((await accept(lou, await inviteIdOf(other, addr("w14-other-list15")))).statusCode).toBe(200);
+      await sql`UPDATE gym_member_list_entries SET date_of_birth = ${yearsAgo([15, 100])} WHERE gym_id = ${other.id} AND email = ${addr("w14-other-list15")}`;
+      const refused = await accept(lou, await inviteIdOf(us, addr("w14-other-list15")));
+      expect([refused.statusCode, errorOf(refused).error, errorOf(refused).message]).toEqual([409, "under_age", INVITATION_WORDS.too_young(us.name, 16)]);
+      expect(await membershipsOf(us, lou)).toEqual([]);
     },
     TEST_TIMEOUT_MS,
   );
 
   it(
-    "Join refuses an address every record of which the list says is under 18 — an email that went before the date was corrected, or a link passed on by hand (RULINGS 2026-09-24)",
+    "Join refuses an address every record of which the list says is under the business's country's age: an email that went before the date was corrected, or a link passed on by hand",
     async () => {
       const gym = await makeGym("Family Club");
       const fourteen = `${String(new Date().getUTCFullYear() - 14)}-05-05`;
@@ -485,7 +537,7 @@ d("join by invitation (real Postgres)", () => {
       const signedIn = await signIn(addr("ella"));
       const refused = await accept(signedIn, await inviteIdOf(gym, addr("ella")));
       expect(refused.statusCode, refused.body).toBe(409);
-      expect(errorOf(refused)).toEqual(expect.objectContaining({ error: "under_age", message: INVITATION_WORDS.under_age("Family Club") }));
+      expect(errorOf(refused)).toEqual(expect.objectContaining({ error: "under_age", message: INVITATION_WORDS.under_age("Family Club", 16) }));
       expect(await membershipsOf(gym, signedIn)).toEqual([]);
       expect((await inviteStateOf(gym, addr("ella")))?.state).toBe("pending");
 
@@ -658,6 +710,7 @@ d("join by invitation (real Postgres)", () => {
           notMe: false,
           yourPlan: null,
           waiver: null,
+          minor: false,
         },
       ]);
       const inviteId = sees.invitations[0]?.id ?? "";

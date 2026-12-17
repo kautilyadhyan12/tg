@@ -12,6 +12,7 @@ import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom';
 import {
   MEMBER_INVITE_WORDS,
+  memberInviteUnderAgeWords,
   memberInvitePeopleSchema,
   memberInvitePreviewSchema,
   memberListEntryDetailSchema,
@@ -134,7 +135,7 @@ const invitee = (fullName, over = {}) => ({
   status: 'Active',
   membershipType: 'Gold',
   reason: 'reach',
-  turns18On: null,
+  invitableFrom: null,
   sameAddressAs: null,
   app: { word: 'not_in_app', tone: 'grey', at: null, line: 'Not invited yet', lineTone: 'plain' },
   ...over,
@@ -229,11 +230,27 @@ describe('the worst thing: nobody the gym did not choose is emailed', () => {
     expect(box().getByRole('tab', { name: 'Not included 17' })).toBeTruthy();
   });
 
+  it('at a business in the United States, which invites from 16 (14e-ii), says "Under 16" before Send and after it (round one, T2)', async () => {
+    const US = { ...IRON, country: 'US', timezone: 'America/New_York' };
+    const leftOut = [
+      invitee('Mia Rossi', { reason: 'underAge', invitableFrom: '2028-03-14', app: { word: 'not_in_app', tone: 'grey', at: null, line: 'Under 16', lineTone: 'plain' } }),
+    ];
+    openInvite(preview({ reach: 2, skipped: { ...NONE, underAge: 1 } }), FILTERS, { leftOut }, US);
+    orgService.pressInvite.mockResolvedValue({ data: { invited: { queued: 2, skipped: { ...NONE, underAge: 1 }, version: 7 } } });
+    fireEvent.click(await box().findByRole('tab', { name: 'Not included 1' }));
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    expect(whyOf('Mia Rossi')).toBe('Under 16 (can be invited from 14 Mar 2028)If the date of birth is incorrect, update it on their page.');
+    tick();
+    fireEvent.click(box().getByRole('button', { name: 'Send 2 invitations' }));
+    expect(await box().findByText('2 invitations are being sent.')).toBeTruthy();
+    expect(within(box().getByTestId('invite-left-out')).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1 under 16']);
+  });
+
   it('shows everyone left out with their own reason, in the words their own row uses, and what to do', async () => {
     const leftOut = [
       invitee('Priya Shah', { email: 'arjun@members.example', reason: 'alreadyInvited', sameAddressAs: 'Arjun Shah' }),
       invitee('Liam Hughes', { email: null, reason: 'noEmail', app: { word: 'not_in_app', tone: 'grey', at: null, line: 'No email address', lineTone: 'plain' } }),
-      invitee('Mia Rossi', { reason: 'underAge', turns18On: '2030-03-14', app: { word: 'not_in_app', tone: 'grey', at: null, line: 'Under 18', lineTone: 'plain' } }),
+      invitee('Mia Rossi', { reason: 'underAge', invitableFrom: '2030-03-14', app: { word: 'not_in_app', tone: 'grey', at: null, line: 'Under 18', lineTone: 'plain' } }),
       invitee('Olivia Bennett', { reason: 'inApp', app: { word: 'in_app', tone: 'green', at: null, line: null, lineTone: 'plain' } }),
       invitee('Mark Bennett', {
         email: 'olivia@members.example',
@@ -456,7 +473,8 @@ describe("a person's page", () => {
 
   it('says why somebody the list says is under 18 cannot be invited, with nothing to press', async () => {
     openPerson(person({ dateOfBirth: '2010-03-14', app: { word: 'not_in_app', tone: 'grey', at: null, line: 'Under 18', lineTone: 'plain' } }));
-    expect((await page().findByTestId('under-age-note')).textContent).toBe(MEMBER_INVITE_WORDS.under_age);
+    expect((await page().findByTestId('under-age-note')).textContent).toBe(memberInviteUnderAgeWords(18));
+    expect(page().getByTestId('under-age-note').textContent).toBe("This member is under 18. The app is for ages 18 and over, so they can't be invited yet.");
     // When they can be, and what to do if the date is wrong (Kd, 2026-09-27).
     expect(page().getByTestId('under-age-when').textContent).toBe(
       'They can be invited from 14 March 2028, when they turn 18. If the date of birth is incorrect, select Edit to update it.',
@@ -469,7 +487,7 @@ describe("a person's page", () => {
   it('a child at a parent\'s invited address, or one corrected after inviting, is offered nothing to send or share', async () => {
     // The invitation hangs on the address, so the child's page carries the parent's.
     openPerson(person({ dateOfBirth: '2010-03-14', invitation: invitation(wentEmail), app: { word: 'not_in_app', tone: 'grey', at: null, line: 'Under 18', lineTone: 'plain' } }));
-    expect((await page().findByTestId('under-age-note')).textContent).toBe(MEMBER_INVITE_WORDS.under_age);
+    expect((await page().findByTestId('under-age-note')).textContent).toBe(memberInviteUnderAgeWords(18));
     expect(page().getByText('Under 18')).toBeTruthy();
     expect(page().queryByText(/^Invited/)).toBeNull();
     expect(page().queryByRole('button', { name: 'Send again' })).toBeNull();
@@ -478,12 +496,27 @@ describe("a person's page", () => {
     expect(page().getByRole('menuitem', { name: /^Remove/ })).toBeTruthy();
   });
 
+  it('at a business in the United States, which invites from 16 (14e-ii), offers a 16-year-old Invite and says when a 12-year-old can be invited', async () => {
+    const US = { ...IRON, country: 'US', timezone: 'America/New_York' };
+    openPerson(person({ dateOfBirth: '2010-03-14' }), US);
+    expect(await page().findByRole('button', { name: 'Invite to app' })).toBeTruthy();
+    expect(page().queryByTestId('under-age-note')).toBeNull();
+    cleanup();
+    openPerson(person({ dateOfBirth: '2014-03-14', app: { word: 'not_in_app', tone: 'grey', at: null, line: 'Under 16', lineTone: 'plain' } }), US);
+    expect((await page().findByTestId('under-age-note')).textContent).toBe("This member is under 16. The app is for ages 16 and over, so they can't be invited yet.");
+    expect(page().getByTestId('under-age-when').textContent).toBe(
+      'They can be invited from 14 March 2030, when they turn 16. If the date of birth is incorrect, select Edit to update it.',
+    );
+    expect(page().getByText('Under 16')).toBeTruthy();
+    expect(page().queryByRole('button', { name: 'Invite to app' })).toBeNull();
+  });
+
   it("shows the server's refusal when the gym's own day says under 18", async () => {
     openPerson(person());
-    orgService.inviteMemberListEntry.mockRejectedValue(refusal(409, { error: 'under_age', message: MEMBER_INVITE_WORDS.under_age }));
+    orgService.inviteMemberListEntry.mockRejectedValue(refusal(409, { error: 'under_age', message: memberInviteUnderAgeWords(18) }));
     fireEvent.click(await page().findByRole('button', { name: 'Invite to app' }));
     fireEvent.click(page().getByRole('button', { name: 'Send invitation' }));
-    expect(await page().findByText(MEMBER_INVITE_WORDS.under_age)).toBeTruthy();
+    expect(await page().findByText(memberInviteUnderAgeWords(18))).toBeTruthy();
     expect(page().queryByText(/Invited\./)).toBeNull();
   });
 

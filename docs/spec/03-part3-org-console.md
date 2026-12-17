@@ -1776,6 +1776,7 @@ gym's wi-fi at an induction (ROADMAP Stage 4 item 10's lesson); the list read 60
 - Routes: `GET /v1/orgs/invitations` (`{ address, invitations }`: `pending` and `declined` ones, at an active gym whose current list holds the address, where the caller is not a member, each with `canTakeMembers`), `POST …/:invitationId/accept`, `POST …/:invitationId/decline`. Limits: 60 reads an hour a person, 3,000 an address; answers 10 a person, 600 an address (200 people each tapping Join, perhaps No thanks and Join again).
 - **Who an invitation opens for.** The caller's account address must be proved AND the caller's sign-in session must be live and have begun at or after the first proof; an access token now carries its session (`fid`). Everything is looked up by the HMAC of that address; any other invitation id is `404 no_invitation`, whose sentence names only the caller's own address. The first proof of an address (a code, Google, the old verification link) ends any password and session set up before it, in the proof's own transaction: `POST /v1/auth/register` let anybody make a password account under an address they do not hold ("pre-account hijacking", Sudhodanan & Paverd, USENIX Security 2022). Since 2026-12-04 the password routes exist only on test servers and every account password is wiped (`rulings/2026-12-04-old-password-sign-in.md`); the same migration ended every sign-in still open on an address never proved. A password sign-in or change that was checked before the proof cannot write after it: each write holds the same users row lock and needs the checked hash still in place (round one's C1). A sign-in that has not proved the address reads `addressProved: false`, and Join and No thanks answer `403 address_not_proved`: "To see your invitations, sign in again with a code sent to {address}."
 - **Join**, under the gym's lock: the gym active; the invitation `pending` or `declined` (a declined one may still join, RULINGS 2026-09-23 gap C); a current record holding the address; a live plan (else `409 gym_not_taking_members`, "{gym} can't take new members in the app right now — tell the front desk", never why); a free place (else `409 gym_full`, and the invitation reads `pending` with `waiting_since`, which staff see on the person's page). The membership has no code, the tap's consent time, `last_listed_at`, and `entry_id` when exactly ONE current record holds the address — a family sharing an address is linked to neither, since the list cannot say whose it is. Already a member: `already_member`, linking the record where the membership had none. Twice is one membership (the gym's lock and the live-membership unique index).
+- **The age** (14e-ii; `rulings/2026-12-17-14e-ii.md`): Invite, Send again, the sender's last check before each email and Join use the app's age for the business's country, read at that moment (`businessAppAge`: 16 in the United States, Canada, the United Kingdom and the EU, 18 in India, anywhere whose law was not read, and with no country). Join refuses (`409 under_age`) a person under it by their own date of birth (on their own day or the business's), by any live business's list, or when every record at the address is under it. A member under 18 joins with no signature kept: a parent or guardian signs the waiver at the front desk. My Invitations says so with `minor`.
 - **Withdrawn**: taking a record off by hand withdraws the invitation unless another current record still holds the address (the family's other person stays invited); removing a member, one or by Remove all, withdraws theirs. Putting a record back re-opens nothing; Send again does, before its "an email is still waiting" check (an email waiting for a withdrawn invitation would otherwise be skipped by the worker, and the person could never join). A whole-list upload that drops somebody withdraws nothing: they are let in again the moment a good upload holds them. The worker's reason for a withdrawn invitation's email is `invitation_withdrawn`, "you took this person off your list or removed them from the app".
 - Joining two records moves `entry_id` onto the kept one; deleting a record clears it and keeps the membership.
 - The web (the member web, until the phone app): straight after "Before you start" and before setup, a person with a `pending` invitation sees "You're invited to {gym}", the "What {gym} can see" sheet, and Join · No thanks, with Not now (for the visit) or Continue; a read that fails lets them on. A gym that cannot take members shows its sentence in place of the sheet, and No thanks without Join, so the invitation can still be answered. The console's routes never ask. Settings → Gym lists open invitations, a declined one with Join. `/join/{slug}` sends a signed-out person to sign in through the member door and a signed-in one to `/invitations`. The food-and-weight switch of RULINGS 2026-09-22 comes with ROADMAP 19e.
@@ -2048,7 +2049,9 @@ they never saw, or put a signature on a relative when a family shares one email 
   {gym} can see", with a box for the person's full name and a tick; Join waits for both.
   `POST …/invitations/:id/accept` takes `{ waiver: { id, name } }` and writes the signature
   in the membership's own transaction, under the gym's lock, which Save also takes. With no
-  signature it joins nobody (`409 waiver_needed`). A gym with no waiver is joined on the
+  signature it joins nobody (`409 waiver_needed`), but a member under 18 (their own date of
+  birth, or the one record at the address) joins with nothing kept, and a parent or guardian
+  signs at the front desk (14e-ii). A gym with no waiver is joined on the
   one tap, as before.
 - **People already in the app** are asked on their gym's card in My Gyms: "Read and sign",
   the words, the name, the tick, Sign. `GET /v1/orgs/:gymId/waiver/mine` and
@@ -5654,8 +5657,8 @@ two, Membership ending, Payment overdue) are 20b-ii, below, and the class remind
   birthday when five of the gym's records share that date; on any 1 January or 31
   December (what a list holds when only a year was known, a system's first day, and that
   day written west of Greenwich); when it makes the person under 18, today's date and a
-  later one among them (nobody under 18 is invited, and a form's date box starts at
-  today); or over 110 years back. A real birthday that looks like one of these gets no
+  later one among them (a form's date box starts at today; kept at 18 when 14e-ii let a
+  business invite from 16); or over 110 years back. A real birthday that looks like one of these gets no
   message, which is the safe side; the box says so.
 - **A member's switches**, under their Inbox, shut behind one button, **Choose what {gym}
   can send you**, with the news switch of 16.8 (Kd, RULINGS 2026-10-11)
@@ -8085,7 +8088,7 @@ email and gym software write it; where a quote below differs, these words win:
   38 not included", and then the Not included tab opens first); tabs **Recipients** · **Not
   included**; columns Name · Status · Membership · Email (or Reason); "Filtered by Status:
   Active"; reasons "No email address" (Add an email address to invite them.), "Under 18 (can
-  be invited from 1 May 2030)", "Already in the app", "Shares an email address with Arjun
+  be invited from 1 May 2030)" ("Under 16" where the business invites from 16, 14e-ii), "Already in the app", "Shares an email address with Arjun
   Shah, who is being invited", "Invitation sent · 22 Sep" (To resend, open their page.),
   "Email address bounces", "Shared email address (such as info@)", "Unsubscribed from your
   emails"; after Send, "20 invitations are being sent." and "Share the invitation".
@@ -8094,9 +8097,10 @@ email and gym software write it; where a quote below differs, these words win:
   time."; a past member, "Remove Grace Hall's app access?"; Not this person, "Remove du's app
   access?" with **Remove access**; notices "Member added.", "Changes saved.", "Moved to past
   members. Their details are kept.", "App access removed. …", "Restored to your member list.",
-  "Invitation sent. It will arrive within a few minutes."; under 18, "They can be invited from
-  14 March 2028, when they turn 18. If the date of birth is incorrect, select Edit to update
-  it."
+  "Invitation sent. It will arrive within a few minutes."; under the business's age, "This member
+  is under 18. The app is for ages 18 and over, so they can't be invited yet." and "They can be invited from 14 March 2028, when they turn 18. If
+  the date of birth is incorrect, select Edit to update it." (16 in both where the business
+  invites from 16, 14e-ii)
 - **Lines:** an invitation email that did not go, "Invitation not sent: …" (for example "…this
   member wasn't on your list when it was due. Invite them again."); a full plan, "Noah tried
   to join, but all 500 places on your plan are in use. Upgrade your plan or remove a member
@@ -8335,7 +8339,7 @@ first match wins, exactly as the table says. A screen shows **three words**: **I
 two people, 1b, 2, 3, 8) asks staff to check something and is shown on the list under the
 row; every other line only explains ("Invitation sent · 22 Sep", "Removed from app · 26 Sep",
 "Left the app", "Declined the invitation", "Unsubscribed from your emails", "Not invited yet",
-"No email address", "Under 18", "Maria Park uses the app with this email.") and is shown on
+"No email address", "Under 18" or "Under 16" (14e-ii), "Maria Park uses the app with this email.") and is shown on
 the person's own page only. The Filter's App choices are **In the app · Invited · Not in the
 app · Needs checking** (everyone with a red or amber line), and Check these reads "3 members
 need checking · See who" (Needs checking). Every product read that day shows about this
@@ -8351,7 +8355,7 @@ must come out as a word and never throw). First match wins:
 | 1 | A current member row reaches someone in the app (§9.7's one-row-per-person match) | **In the app** (green) | Two people in the app on one row: "Maria Park and Leo Park use the app with these details." (amber). Names are never compared (AMENDED 2026-09-28). |
 | 1b | A past member row whose person is still in the app | **In the app** (amber) | "Grace still uses the app through your gym. Remove them from the app if they've left." |
 | 1c | Nobody in the app on this row, but someone in the app with this row's email is matched to another row (a household) | **Not invited** (grey) | "Maria Park uses the app with this email." (the other row's name) |
-| 1d | A current row with an email whose date of birth makes them under 18 by the gym's day | **Not invited** (grey) | "Under 18" — whatever the address's invitation says: Invite never reaches them, so it was a parent's or came before the date was corrected |
+| 1d | A current row with an email whose date of birth makes them under the business's age by the gym's day (18, or 16 by its country, 14e-ii) | **Not invited** (grey) | "Under 18" or "Under 16" — whatever the address's invitation says: Invite never reaches them, so it was a parent's or came before the date was corrected |
 | 2 | Invitation declined as "Not me" | **Wrong email** (red) | "Whoever gets email at {email} says they aren't {first name}. Check the address with {first name}." |
 | 3 | Invitation waiting for a place | **Waiting for a place** (amber) | "{First name} tapped Join, but all {cap} places in your plan are taken." |
 | 4 | Invitation stopped with a removed date | **Removed from app · 26 Sep** (grey) | — |
@@ -8360,7 +8364,7 @@ must come out as a word and never throw). First match wins:
 | 7 | Declined | **Declined** (grey) | — |
 | 8 | Email bounced, failed or refused, or not sent for an address, delivery or gym reason | **Email didn't arrive** (amber) | the reason's sentence (`MEMBER_INVITE_EMAIL_RESULT_WORDS` / `…_REASON_WORDS`), e.g. "The email bounced. Check the address with Emma." |
 | 9 | Invitation waiting (queued, sending, sent, delivered, or not known) | **Invited** (grey) | the day, "22 Sep"; not known: "We couldn't confirm this email went. Only send it again if they say they didn't get it." |
-| 10 | Never invited, or the invitation was cancelled when they were moved to past members | **Not invited** (grey) | "No email address" · "Under 18" (the list's date of birth, the gym's today) · "Invitation cancelled" |
+| 10 | Never invited, or the invitation was cancelled when they were moved to past members | **Not invited** (grey) | "No email address" · "Under 18" or "Under 16" (the list's date of birth, the gym's today, the business's age) · "Invitation cancelled" |
 
 **Built in 5b-v-a-i (2026-09-27):** `appWord` in `apps/api/src/modules/orgs/memberList/appWord.ts`,
 its facts gathered in `appViews.ts`, its table in `memberList.appWord.unit.test.ts` (the
@@ -8407,7 +8411,7 @@ more", **See all** (the names, 100 at a time).
 
 - **Invite to the app** (`MembersInvite`): "You selected all 312 members." · the big number
   "41 will get an email invitation" and names · "271 won't": Already in the app · Invited before
-  · No email address · Under 18 · Unsubscribed · Their address bounces (and the other skip
+  · No email address · Under 18 (Under 16 where the business invites from 16) · Unsubscribed · Their address bounces (and the other skip
   reasons the server has, each its own line) · "Each gets one email from Iron House Gym with a
   link to the app." · the tick "These are Iron House Gym's members, and I have permission to email them." (RULINGS 2026-09-27; `MEMBER_INVITE_PERMISSION_WORDS` changes with it) ·
   Cancel · **Send 41 invitations**. After: today's "41 invitations are on the way.", the batches

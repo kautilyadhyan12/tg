@@ -17,7 +17,8 @@ export interface SendFacts {
   gym: { active: boolean; onPlan: boolean; stopped: boolean; hasPostalAddress: boolean; named: boolean } | null;
   /** A current entry of the gym holds exactly this address. */
   onList: boolean;
-  /** Every current entry holding it is somebody the list says is under 18 today. */
+  /** Every current entry holding it is somebody the list says is under the app's age for the business's country
+   *  today (14e-ii). */
   onlyUnderAge: boolean;
   /** A member of the gym is matched to one of those entries (§9.7). */
   inApp: boolean;

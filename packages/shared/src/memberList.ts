@@ -2341,8 +2341,9 @@ export const memberInvitePersonSchema = z
     status: z.string().nullable(),
     membershipType: z.string().nullable(),
     reason: memberInviteReasonSchema,
-    /** Someone under 18: the day they turn 18, 'YYYY-MM-DD'; else null. */
-    turns18On: memberListDaySchema.nullable(),
+    /** Someone under the app's age for the business's country (14e-ii): the day they reach it, 'YYYY-MM-DD'; else
+     *  null. */
+    invitableFrom: memberListDaySchema.nullable(),
     /** Left out because the same address is emailed for someone earlier in this Invite:
      *  that person's name on the list; else null. */
     sameAddressAs: z.string().nullable(),

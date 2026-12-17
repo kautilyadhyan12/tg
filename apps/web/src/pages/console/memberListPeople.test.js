@@ -34,6 +34,9 @@ import {
   mayBeOnListWords,
   patchFrom,
   personInviteAction,
+  inviteAgeOf,
+  inviteWhyNot,
+  underAgeWhen,
   pageTickState,
   rowCells,
   rowWords,
@@ -706,7 +709,18 @@ describe("what a person's page offers about the invitation — every class", () 
     ['16 by the list, invited before the date was corrected', { dateOfBirth: '2010-03-14', invitation: inv() }, 'under_age'],
     ['16 by the list, but already joined', { dateOfBirth: '2010-03-14', invitation: inv({ state: 'accepted' }) }, null],
   ])('%s', (_name, over, action) => {
-    expect(personInviteAction(entry(over), '2026-09-25')).toBe(action);
+    expect(personInviteAction(entry(over), '2026-09-25', 18)).toBe(action);
+  });
+
+  // A business whose country's age is 16 (14e-ii), the United States's or the United Kingdom's.
+  it.each([
+    ['16 by the list, never invited', { dateOfBirth: '2010-03-14' }, 'invite'],
+    ['17 by the list, invited before', { dateOfBirth: '2009-03-14', invitation: inv() }, 'again'],
+    ['turns 16 tomorrow', { dateOfBirth: '2010-09-26' }, 'under_age'],
+    ['turned 16 today', { dateOfBirth: '2010-09-25' }, 'invite'],
+    ['12 by the list', { dateOfBirth: '2014-03-14' }, 'under_age'],
+  ])('where the business invites from 16: %s', (_name, over, action) => {
+    expect(personInviteAction(entry(over), '2026-09-25', 16)).toBe(action);
   });
 });
 
@@ -737,7 +751,7 @@ describe('Invite: what the count asks and the press sends', () => {
 
 describe('who an Invite leaves out, in words', () => {
   it('one line a reason, zeros left out, one person said as one', () => {
-    const lines = skippedLines({ noEmail: 1, underAge: 3, inApp: 0, alreadyInvited: 2, unsubscribed: 0, bounced: 1, refused: 0, sharedAddress: 1 });
+    const lines = skippedLines({ noEmail: 1, underAge: 3, inApp: 0, alreadyInvited: 2, unsubscribed: 0, bounced: 1, refused: 0, sharedAddress: 1 }, 18);
     expect(lines.map((line) => line.text)).toEqual([
       '1 without an email address',
       '3 under 18',
@@ -745,6 +759,31 @@ describe('who an Invite leaves out, in words', () => {
       '1 with an email address that bounces',
       '1 with a shared email address such as info@',
     ]);
+  });
+  it("names the business's own age where it invites from 16 (14e-ii)", () => {
+    const lines = skippedLines({ noEmail: 0, underAge: 1, inApp: 0, alreadyInvited: 0, unsubscribed: 0, bounced: 0, refused: 0, sharedAddress: 0 }, 16);
+    expect(lines.map((line) => line.text)).toEqual(['1 under 16']);
+  });
+});
+
+describe("the age a business invites from, as the console reads it (14e-ii)", () => {
+  it.each([
+    ['the United States', { country: 'US' }, 16],
+    ['the United Kingdom', { country: 'GB' }, 16],
+    ['India', { country: 'IN' }, 18],
+    ['Australia, whose law nobody has read', { country: 'AU' }, 18],
+    ['a business with no country', { country: null }, 18],
+    ['a business not read yet', null, 18],
+  ])('%s', (_name, gym, age) => {
+    expect(inviteAgeOf(gym)).toBe(age);
+  });
+  it('Invite says why a 15-year-old is left out, in the business\'s own age', () => {
+    const app = { word: 'not_in_app', tone: 'grey', at: null, line: 'Under 16', lineTone: 'plain' };
+    expect(inviteWhyNot({ reason: 'underAge', invitableFrom: '2027-03-14', app }, '2026-09-25', 16)).toEqual({
+      text: 'Under 16 (can be invited from 14 Mar 2027)',
+      hint: 'If the date of birth is incorrect, update it on their page.',
+    });
+    expect(underAgeWhen('2011-03-14', 16)).toBe('They can be invited from 14 March 2027, when they turn 16. If the date of birth is incorrect, select Edit to update it.');
   });
 });
 describe("the gym's own day for a birthday", () => {

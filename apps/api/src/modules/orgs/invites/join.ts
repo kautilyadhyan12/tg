@@ -22,6 +22,7 @@ import {
 import type { Sql, TransactionSql } from "postgres";
 import type { RedisLike } from "../../../redis.js";
 import { accountAddress } from "../../auth/service.js";
+import { dayInTz } from "../../gamification/streak.js";
 import { bustEntitlements, yourPlansAt } from "../../entitlements/service.js";
 import { claimSeatByInvitation, gymHasLivePlan, insertAudit, lockOrg, type OrgRow } from "../repo.js";
 import { inJoinTurn } from "../joinTurns.js";
@@ -30,9 +31,10 @@ import { lockLiveAccount } from "../staffInvites/repo.js";
 import * as waiverRepo from "../waiver/repo.js";
 import { toRead } from "../waiver/service.js";
 import { emailHmac } from "./address.js";
-import { underAgeAt } from "./age.js";
+import { businessAppAge, underAgeAt } from "./age.js";
 import * as repo from "./repo.js";
-import { personAge } from "../../users/repo.js";
+import { personAge, personUnderAge } from "../../users/repo.js";
+import { signerUnder18 } from "../../users/age.js";
 import type { InviteSettings } from "./settings.js";
 
 export interface JoinDeps {
@@ -64,6 +66,15 @@ async function callerAddress(deps: JoinDeps, caller: Caller): Promise<Address> {
   return { email: account.email, proved: true, hmac: emailHmac(deps.invites.hmacKey, account.email) };
 }
 
+/** Join's waiver for somebody under 18 (14e-ii), by the rule a business's agreements use (`signerUnder18`): their one
+ *  answer (their own day), their own date of birth on the business's day `today`, or the business's one record at their
+ *  address, which the membership is linked to. A parent or guardian signs the waiver at the front desk, and nothing the
+ *  person sends is kept as a signature, as the app's own waiver page refuses them (14e-i). */
+function joinsAsMinor(person: { dateOfBirth: string | null; under18: boolean } | null, holders: readonly repo.AddressHolder[], today: string): boolean {
+  const record = holders.length === 1 ? holders[0] : undefined;
+  return signerUnder18(person, record?.dateOfBirth ?? null, today) === true;
+}
+
 const noInvitation = (email: string): OrgsError => new OrgsError(404, "no_invitation", INVITATION_WORDS.no_invitation(email));
 
 /** Nothing can be answered for an address this sign-in has not proved. */
@@ -85,10 +96,15 @@ export async function myInvitations(deps: JoinDeps, caller: Caller): Promise<MyI
   );
   // The waiver each gym asks for is read and agreed to before Join (3e-i).
   const waivers = await waiverRepo.waiversInUse(deps.sql, [...new Set(rows.map((row) => row.gymId))]);
+  const now = deps.now();
+  const person = rows.length > 0 ? await personAge(deps.sql, caller.id, now) : null;
+  const minors = await Promise.all(
+    rows.map(async (row) => joinsAsMinor(person, await repo.addressHolders(deps.sql, row.gymId, address.email), dayInTz(now, row.gymTimezone))),
+  );
   return {
     address: address.email,
     addressProved: true,
-    invitations: rows.map((row) => ({
+    invitations: rows.map((row, at) => ({
       id: row.id,
       state: row.state,
       gym: { id: row.gymId, name: row.gymName, city: row.gymCity, orgType: orgTypeSchema.parse(row.orgType) },
@@ -96,6 +112,7 @@ export async function myInvitations(deps: JoinDeps, caller: Caller): Promise<MyI
       notMe: row.notMe,
       yourPlan: plans.get(row.gymId) ?? null,
       waiver: ((waiver) => (waiver === undefined ? null : toRead(waiver)))(waivers.get(row.gymId)),
+      minor: minors[at] ?? false,
     })),
   };
 }
@@ -103,7 +120,7 @@ export async function myInvitations(deps: JoinDeps, caller: Caller): Promise<MyI
 type AcceptOutcome =
   | { kind: "none" }
   | { kind: "joined" | "already_member"; org: OrgRow; featuresOn: boolean }
-  | { kind: "full" | "not_taking" | "under_age" | "under_18" | "waiver_needed" | "waiver_changed"; org: OrgRow };
+  | { kind: "full" | "not_taking" | "under_age" | "too_young" | "waiver_needed" | "waiver_changed"; org: OrgRow };
 
 /** Join: the ONE tap, on "What {gym} can see". Everything that decides it is checked
  *  again under the gym's lock at the moment of the tap. Where the gym asks for a waiver,
@@ -137,16 +154,20 @@ export async function acceptInvitation(
     const holders = await repo.addressHolders(tx, gymId, address.email);
     if (holders.length === 0) return { kind: "none" };
     // The worker's rule, at the moment that admits: an email may have gone before a date
-    // of birth was corrected, or been passed on by hand.
-    if (holders.every((holder) => underAgeAt(holder.dateOfBirth, at, org.timezone))) return { kind: "under_age", org };
-    // The one under-18 answer (14e-i): the person's own date of birth, or any business's list, the younger winning.
-    if ((await personAge(tx, caller.id)).under18) return { kind: "under_18", org };
+    // of birth was corrected, or been passed on by hand. The business's country is read now.
+    if (holders.every((holder) => underAgeAt(holder.dateOfBirth, at, org))) return { kind: "under_age", org };
+    // The person's own date of birth, or the list of a business they belong to, the younger winning (14e-i's one
+    // answer), against the app's age for this business's country (14e-ii).
+    const today = dayInTz(at, org.timezone);
+    if (await personUnderAge(tx, caller.id, businessAppAge(org.country), at, today)) return { kind: "too_young", org };
+    const minor = joinsAsMinor(await personAge(tx, caller.id, at), holders, today);
     if (!(await gymHasLivePlan(tx, gymId))) return { kind: "not_taking", org };
     // A family sharing one address has several records; which of them this person is,
     // the list cannot say, so the membership is linked to none of them.
     const entryId = holders.length === 1 ? (holders[0]?.entryId ?? null) : null;
     // Saving a waiver takes this same lock, so the wording read here is the gym's now.
-    const waiver = await waiverRepo.waiverInUse(tx, gymId);
+    // Under 18, the waiver is a parent's or guardian's to sign at the front desk: Join asks for none and keeps none.
+    const waiver = minor ? null : await waiverRepo.waiverInUse(tx, gymId);
     if (waiver !== null && body.waiver === undefined) return { kind: "waiver_needed", org };
     if (waiver !== null && body.waiver?.id !== waiver.id) return { kind: "waiver_changed", org };
     const claim = await claimSeatByInvitation(tx, { org, userId: caller.id, entryId, at });
@@ -184,9 +205,9 @@ export async function acceptInvitation(
     case "not_taking":
       throw new OrgsError(409, "gym_not_taking_members", INVITATION_WORDS.gym_not_taking_members(outcome.org.name, outcome.org.orgType));
     case "under_age":
-      throw new OrgsError(409, "under_age", INVITATION_WORDS.under_age(outcome.org.name));
-    case "under_18":
-      throw new OrgsError(409, "under_age", INVITATION_WORDS.under_18(outcome.org.name));
+      throw new OrgsError(409, "under_age", INVITATION_WORDS.under_age(outcome.org.name, businessAppAge(outcome.org.country)));
+    case "too_young":
+      throw new OrgsError(409, "under_age", INVITATION_WORDS.too_young(outcome.org.name, businessAppAge(outcome.org.country)));
     case "waiver_needed":
       throw new OrgsError(409, "waiver_needed", WAIVER_WORDS.waiver_needed(outcome.org.name));
     case "waiver_changed":

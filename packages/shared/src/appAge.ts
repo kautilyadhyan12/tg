@@ -131,11 +131,17 @@ export function appAgeFor(countries: readonly (string | null)[]): number {
   return Math.max(...countries.map((country) => (country === null ? ADULT_AGE : (APP_AGE_LAWS[country]?.age ?? ADULT_AGE))));
 }
 
+/** The age a business invites people from and lets them join in the app (14e-ii): the app's age for the business's own
+ *  country (`gyms.country`), so 16 where that country's law was read and 18 in India, in a country nobody has read, and
+ *  for a business whose country was never asked. Read every time, so a business that changes its country is held to
+ *  the new one at once. */
+export const businessAppAge = (country: string | null): number => appAgeFor([country]);
+
 const leap = (year: number): boolean => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
 
 /** Whole years from a date of birth to `today` (both 'YYYY-MM-DD'), or null for a date in any
  *  other shape or after today. Somebody born on 29 February has their birthday on 1 March in a
- *  year without one, as `turns18On` counts it. */
+ *  year without one, as `turnsAgeOn` counts it. */
 export function ageOn(dateOfBirth: string, today: string): number | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth) || !/^\d{4}-\d{2}-\d{2}$/.test(today) || dateOfBirth > today) return null;
   const year = Number(today.slice(0, 4));

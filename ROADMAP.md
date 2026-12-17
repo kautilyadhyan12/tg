@@ -721,7 +721,10 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 14e-i. [x] **The app for 16 and over** — merged 2026-12-05 (PR #750).
       - 14e-i-b. [x] **A parent signs when a 16- or 17-year-old buys in the app** — merged 2026-12-06 (PR #752).
       - 14e-i-c. [x] **Change your date of birth in Settings, as Strava does** — merged 2026-12-07 (PR #757).
-      - 14e-ii. [ ] **Businesses invite members of 16 and 17** (the second web folder's, since 2026-12-12): Invite, Send again, Join and the member list move from 18 to the age for the business's country; under 18 a parent still signs at the front desk (since 14e-i Join also refuses somebody under 18 by their own date of birth, `INVITATION_WORDS.under_18`, and the words "the app is for 18 and over" are no longer true). Merged straight after 14e-i.
+      - 14e-ii. [x] **Businesses invite members of 16 and 17** — merged 2026-12-17 (PR #851).
+      - 14e-ii-b. [ ] **A parent signs the waiver on the phone when a 16- or 17-year-old joins** (feature folder 1's; Kd, 2026-12-17,
+        `rulings/2026-12-17-14e-ii.md`): Join's waiver asks the parent's own name and "I'm their parent or guardian", as 14e-i-b's purchase
+        does, and keeps who signed; the business sees it; waits for 14e-ii.
       - 14e-iii. [ ] **Google Play's own age check, and the store says 16 and over**: where Play gives a person's age range, the app uses the younger of it and the date typed (a new package, in beta); Play Console's target ages, content rating and page words, Kd's clicks guided. Before production; waits (Kd, 2026-12-11: *"will do it later"*, `rulings/2026-12-11-21e-i.md`).
     - 14f. [x] **A shorter setup** — merged 2026-12-08 (PR #766).
 15. **The pass** (spec Part 3 §12.2) and the days you came (split 2026-10-28 in three: the pass first).

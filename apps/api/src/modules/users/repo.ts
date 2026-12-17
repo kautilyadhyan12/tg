@@ -11,7 +11,8 @@ import type { Sql, TransactionSql } from "postgres";
 import { DPDP_RETENTION_DAYS } from "../../retention.js";
 import { currentWeightKg, recordTypedWeight } from "../nutrition/repo.js";
 import { CURRENT_DISCLAIMER_VERSION, CURRENT_PARENT_VERSION } from "./schemas.js";
-import { ageFacts, listUnder18Sql, signerUnder18 } from "./age.js";
+import { underAgeOn } from "@app/shared";
+import { ageFacts, listUnder18Sql, listUnderSql, personToday, signerUnder18 } from "./age.js";
 import type { PatchOnboardingRequest, UpdateProfileRequest } from "./schemas.js";
 
 /** Reads that run both standalone and inside a tx. postgres.js's Sql and
@@ -329,6 +330,22 @@ export async function personAge(
   if (row === undefined) return { dateOfBirth: null, age: null, under18: false };
   const facts = await ageFacts(sql, { dateOfBirth: row.date_of_birth, timezone: row.timezone, listUnder18: row.list_under_18 }, at ?? new Date());
   return { dateOfBirth: row.date_of_birth, age: facts.age, under18: facts.under18 };
+}
+
+/** Whether the person is younger than `years`, the app's age for a business's country (14e-ii, Join): by their own date
+ *  of birth on their own day or on the business's day `businessToday`, or by the list of any business they are a live
+ *  member of, each on its own day. The younger wins, as in the one under-18 answer. */
+export async function personUnderAge(sql: SqlOrTx, userId: string, years: number, at: Date, businessToday: string): Promise<boolean> {
+  const rows = await sql<{ date_of_birth: string | null; timezone: string | null; list_under: boolean }[]>`
+    SELECT u.date_of_birth::text AS date_of_birth, u.timezone, ${listUnderSql(sql, at.toISOString(), years)} AS list_under
+    FROM users u WHERE u.id = ${userId}`;
+  const row = rows[0];
+  if (row === undefined) return false;
+  if (row.list_under) return true;
+  const own = row.date_of_birth;
+  if (own === null) return false;
+  const ownToday = await personToday(sql, row.timezone, at);
+  return underAgeOn(own, ownToday, years) || underAgeOn(own, businessToday, years);
 }
 
 /** Whether a parent or guardian signs a business's agreement for this person in the app (users/age.ts
