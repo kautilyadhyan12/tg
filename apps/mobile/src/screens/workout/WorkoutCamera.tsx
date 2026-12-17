@@ -165,6 +165,7 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
           <Button
             label={COUNT_MANUALLY}
             kind="link"
+            style={styles.askSecond}
             onPress={() => {
               // The camera wanted, and this exercise's left to KWAZO Pro: the ones the camera may count are still counted by it.
               press(pro ? { kind: "way", way: "hand", choice: "camera" } : { kind: "way", way: "hand" });
@@ -704,6 +705,8 @@ const styles = StyleSheet.create({
   askSplit: { height: 1, backgroundColor: colours.lineStrong, marginLeft: ASK_COLUMN + ASK_GAP, marginVertical: 6 },
   // The main button as wide as the box on every phone, Count manually under it: one shape, whatever the phone's width or text.
   askFoot: { alignItems: "center", gap: 2, marginTop: 14 },
+  // A button of words stands at its own left unless told otherwise.
+  askSecond: { alignSelf: "center" },
   centre: { textAlign: "center" },
   // What a press of Start with camera says in its place on the free plan (21e-iv-b).
   proSaid: { alignItems: "center", gap: 6 },
