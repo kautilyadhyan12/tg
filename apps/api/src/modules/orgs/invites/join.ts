@@ -10,7 +10,6 @@
 // signed in (see `auth/repo.ts`'s `recordVerifiedEmail`), so it is answered as if
 // unproved.
 import {
-  ADULT_AGE,
   INVITATION_WORDS,
   WAIVER_WORDS,
   orgTypeSchema,
@@ -32,9 +31,10 @@ import { lockLiveAccount } from "../staffInvites/repo.js";
 import * as waiverRepo from "../waiver/repo.js";
 import { toRead } from "../waiver/service.js";
 import { emailHmac } from "./address.js";
-import { businessAppAge, underAgeAt, underAgeOn } from "./age.js";
+import { businessAppAge, underAgeAt } from "./age.js";
 import * as repo from "./repo.js";
 import { personAge, personUnderAge } from "../../users/repo.js";
+import { signerUnder18 } from "../../users/age.js";
 import type { InviteSettings } from "./settings.js";
 
 export interface JoinDeps {
@@ -66,13 +66,13 @@ async function callerAddress(deps: JoinDeps, caller: Caller): Promise<Address> {
   return { email: account.email, proved: true, hmac: emailHmac(deps.invites.hmacKey, account.email) };
 }
 
-/** Join's waiver for somebody under 18 (14e-ii): by their one answer (their own date of birth, or the list of a business
- *  they belong to), or by the business's one record at their address, which the membership is linked to, on the business's
- *  day `today`. A parent or guardian signs the waiver at the front desk, and nothing the person sends is kept as a
- *  signature, as the app's own waiver page refuses them (14e-i). */
-function joinsAsMinor(personUnder18: boolean, holders: readonly repo.AddressHolder[], today: string): boolean {
+/** Join's waiver for somebody under 18 (14e-ii), by the rule a business's agreements use (`signerUnder18`): their one
+ *  answer (their own day), their own date of birth on the business's day `today`, or the business's one record at their
+ *  address, which the membership is linked to. A parent or guardian signs the waiver at the front desk, and nothing the
+ *  person sends is kept as a signature, as the app's own waiver page refuses them (14e-i). */
+function joinsAsMinor(person: { dateOfBirth: string | null; under18: boolean } | null, holders: readonly repo.AddressHolder[], today: string): boolean {
   const record = holders.length === 1 ? holders[0] : undefined;
-  return personUnder18 || (record !== undefined && underAgeOn(record.dateOfBirth, today, ADULT_AGE));
+  return signerUnder18(person, record?.dateOfBirth ?? null, today) === true;
 }
 
 const noInvitation = (email: string): OrgsError => new OrgsError(404, "no_invitation", INVITATION_WORDS.no_invitation(email));
@@ -97,9 +97,9 @@ export async function myInvitations(deps: JoinDeps, caller: Caller): Promise<MyI
   // The waiver each gym asks for is read and agreed to before Join (3e-i).
   const waivers = await waiverRepo.waiversInUse(deps.sql, [...new Set(rows.map((row) => row.gymId))]);
   const now = deps.now();
-  const personUnder18 = rows.length > 0 && (await personAge(deps.sql, caller.id, now)).under18;
+  const person = rows.length > 0 ? await personAge(deps.sql, caller.id, now) : null;
   const minors = await Promise.all(
-    rows.map(async (row) => joinsAsMinor(personUnder18, await repo.addressHolders(deps.sql, row.gymId, address.email), dayInTz(now, row.gymTimezone))),
+    rows.map(async (row) => joinsAsMinor(person, await repo.addressHolders(deps.sql, row.gymId, address.email), dayInTz(now, row.gymTimezone))),
   );
   return {
     address: address.email,
@@ -160,7 +160,7 @@ export async function acceptInvitation(
     // answer), against the app's age for this business's country (14e-ii).
     const today = dayInTz(at, org.timezone);
     if (await personUnderAge(tx, caller.id, businessAppAge(org.country), at, today)) return { kind: "too_young", org };
-    const minor = joinsAsMinor((await personAge(tx, caller.id, at)).under18, holders, today);
+    const minor = joinsAsMinor(await personAge(tx, caller.id, at), holders, today);
     if (!(await gymHasLivePlan(tx, gymId))) return { kind: "not_taking", org };
     // A family sharing one address has several records; which of them this person is,
     // the list cannot say, so the membership is linked to none of them.

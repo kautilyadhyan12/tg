@@ -71,7 +71,7 @@ export type MemberInviteEmailReason = z.infer<typeof memberInviteEmailReasonSche
 /** The sentence staff read beside an email that did not go. */
 export const MEMBER_INVITE_EMAIL_REASON_WORDS: Readonly<Record<MemberInviteEmailReason, string>> = {
   not_on_list: "Invitation not sent: this person wasn't on your list when it was due. Invite them again.",
-  under_age: "Invitation not sent: this person is under the app's minimum age.",
+  under_age: "Invitation not sent: this person was too young for the app when it was due. Invite them again.",
   in_app: "Invitation not sent: this person already uses the app.",
   unsubscribed: "Invitation not sent: this person unsubscribed from your emails.",
   complained: "Invitation not sent: this person marked a previous email from you as spam.",

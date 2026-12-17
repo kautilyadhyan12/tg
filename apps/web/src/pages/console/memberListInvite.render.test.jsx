@@ -230,6 +230,22 @@ describe('the worst thing: nobody the gym did not choose is emailed', () => {
     expect(box().getByRole('tab', { name: 'Not included 17' })).toBeTruthy();
   });
 
+  it('at a business in the United States, which invites from 16 (14e-ii), says "Under 16" before Send and after it (round one, T2)', async () => {
+    const US = { ...IRON, country: 'US', timezone: 'America/New_York' };
+    const leftOut = [
+      invitee('Mia Rossi', { reason: 'underAge', invitableFrom: '2028-03-14', app: { word: 'not_in_app', tone: 'grey', at: null, line: 'Under 16', lineTone: 'plain' } }),
+    ];
+    openInvite(preview({ reach: 2, skipped: { ...NONE, underAge: 1 } }), FILTERS, { leftOut }, US);
+    orgService.pressInvite.mockResolvedValue({ data: { invited: { queued: 2, skipped: { ...NONE, underAge: 1 }, version: 7 } } });
+    fireEvent.click(await box().findByRole('tab', { name: 'Not included 1' }));
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    expect(whyOf('Mia Rossi')).toBe('Under 16 (can be invited from 14 Mar 2028)If the date of birth is incorrect, update it on their page.');
+    tick();
+    fireEvent.click(box().getByRole('button', { name: 'Send 2 invitations' }));
+    expect(await box().findByText('2 invitations are being sent.')).toBeTruthy();
+    expect(within(box().getByTestId('invite-left-out')).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1 under 16']);
+  });
+
   it('shows everyone left out with their own reason, in the words their own row uses, and what to do', async () => {
     const leftOut = [
       invitee('Priya Shah', { email: 'arjun@members.example', reason: 'alreadyInvited', sameAddressAs: 'Arjun Shah' }),

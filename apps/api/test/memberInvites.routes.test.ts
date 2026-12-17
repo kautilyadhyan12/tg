@@ -1729,6 +1729,19 @@ d("press Invite (real Postgres)", () => {
       }
     }, HOOK_TIMEOUT_MS * 3);
 
+    it("the Members list's line, read from the server, names the business's own age (round one, T1)", async () => {
+      for (const place of places) {
+        const gym = gymOf(place);
+        for (const person of people(place)) {
+          const res = await get(`${entriesUrl(gym)}?query=${encodeURIComponent(addr(person.local))}`, ownerOf(gym).cookies);
+          const entry = memberListEntriesPageSchema.parse((JSON.parse(res.body) as { page: unknown }).page).entries[0];
+          const line = entry?.app.line ?? null;
+          const under = person.age < place.age;
+          expect([place.name, person.age, under ? line : /^Under/.test(line ?? "")]).toEqual([place.name, person.age, under ? `Under ${String(place.age)}` : false]);
+        }
+      }
+    });
+
     it(
       "Invite counts, queues and the worker sends only to people of the business's country's age, and inviting one person refuses the rest",
       async () => {

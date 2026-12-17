@@ -84,7 +84,9 @@ export function yourPlanWords(gymName: string, plan: YourPlan): { lead: string; 
 }
 
 /** One invitation the signed-in person may answer. A declined one stays listed, with
- *  Join, while the person is still on the gym's list (RULINGS 2026-09-23). */
+ *  Join, while the person is still on the gym's list (RULINGS 2026-09-23). Not strict, nor
+ *  the answer around it: only the phone and the console read them, and a phone already
+ *  installed must still read an answer a later server adds a field to (14e-ii). */
 export const myInvitationSchema = z
   .object({
     id: z.uuid(),
@@ -110,8 +112,7 @@ export const myInvitationSchema = z
      *  their address (14e-ii): Join keeps no signature of theirs, and a parent or guardian signs the waiver at the front
      *  desk. */
     minor: z.boolean().default(false),
-  })
-  .strict();
+  });
 export type MyInvitation = z.infer<typeof myInvitationSchema>;
 
 export const myInvitationsResponseSchema = z
@@ -123,8 +124,7 @@ export const myInvitationsResponseSchema = z
      *  person to sign in again with a code. */
     addressProved: z.boolean(),
     invitations: z.array(myInvitationSchema),
-  })
-  .strict();
+  });
 export type MyInvitationsResponse = z.infer<typeof myInvitationsResponseSchema>;
 
 export const invitationParamsSchema = z.object({ invitationId: z.uuid() }).strict();

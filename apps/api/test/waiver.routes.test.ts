@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import postgres from "postgres";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
+import { dayInTz } from "../src/modules/gamification/streak.js";
 import { emailHmac } from "../src/modules/orgs/invites/address.js";
 import { inviteSettings } from "../src/modules/orgs/invites/settings.js";
 import { buildUserExport } from "../src/modules/privacy/export.js";
@@ -491,6 +492,29 @@ d("a gym's waiver (real Postgres)", () => {
       // An adult joins and signs as before.
       const { who: ada } = await member(gym, "grown-ada", "Ada Grown");
       expect(await myWaiver(gym, ada)).toMatchObject({ minor: false, signed: { name: "Ada Grown" } });
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "Join reads under 18 as a business's agreements do: 18 on their own day but 17 on the business's keeps no signature (14e-ii round one, L1)",
+    async () => {
+      // Kiritimati is UTC+14 and Pago Pago UTC-11: their calendar days are always one or two days apart.
+      const ownDay = dayInTz(new Date(), "Pacific/Kiritimati");
+      // Eighteen years before a 29 February there is none, so that day has no such birthday.
+      if (ownDay.endsWith("-02-29")) return;
+      const gym = await makeGym("Pago Barbell", true, { country: "US", timezone: "Pacific/Pago_Pago" });
+      const v1 = savedId(await save(gym, PASTED));
+      await addInvited(gym, { fullName: "Kai Edge", email: addr("edge-kai") });
+      const kai = await signIn(addr("edge-kai"));
+      const born = `${String(Number(ownDay.slice(0, 4)) - 18)}${ownDay.slice(4)}`;
+      await sql`UPDATE users SET date_of_birth = ${born}, timezone = 'Pacific/Kiritimati' WHERE id = ${kai.userId}`;
+      const invitation = await invitationAt(kai, gym);
+      expect(invitation).toMatchObject({ minor: true });
+      const joined = await join(kai, invitation.id, { waiver: { id: v1, name: "Kai Edge" } });
+      expect(joined.statusCode, joined.body).toBe(200);
+      expect(await isMember(gym, kai)).toBe(true);
+      expect((await signaturesAt(gym)).filter((row) => row.user_id === kai.userId)).toEqual([]);
     },
     TEST_TIMEOUT_MS,
   );
