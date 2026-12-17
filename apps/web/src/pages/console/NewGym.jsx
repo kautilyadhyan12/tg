@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
-import { BUSINESS_DOCUMENT_KEYS, GYM_TRIAL_DAYS, businessAgreedNow, normaliseIndianMobile } from '@app/shared';
+import { BUSINESS_DOCUMENT_KEYS, GYM_TRIAL_DAYS, businessAgreedNow, businessCountryOfZone, normaliseIndianMobile } from '@app/shared';
 import Select from '../../components/common/Select';
 import { ConsoleFailed } from '../../components/console/ConsoleStates';
 import { StepsPage } from '../../components/console/ConsoleBoxes';
@@ -66,18 +66,10 @@ export default function NewGym() {
   const [createKey] = useState(() => crypto.randomUUID());
   const [city, setCity] = useState('');
   const [orgType, setOrgType] = useState('gym');
-  // T3 C/H-1 — NO PRESELECTED COUNTRY, and this is the whole ruling in one line.
-  // It used to default to `'US'`. The field decides `currency_display`, the
-  // server writes it once at creation, and there is no settings route to change
-  // it — so an owner outside the US who typed a name and pressed Create got a gym
-  // billed in US dollars, permanently, and was then told "set up in USD".
-  // Kd's currency ruling refuses an unsupported country rather than giving it a
-  // fallback (*"a fallback currency is how a gym in Sydney gets quoted in
-  // rupees"*), and it rejected deriving the country from the TIMEZONE because
-  // "most of the time" is a guess. A hardcoded `US` is a guess with a worse hit
-  // rate than the one that was already rejected. Empty, and `canSubmit` below
-  // holds the button until a person chooses.
-  const [country, setCountry] = useState('');
+  // It starts on the country this device's time zone is in, and the owner can choose another
+  // (Kd, 2026-12-17, 4d). A device that hides its zone, or is in a country no business may be
+  // in, starts on none: `canSubmit` below holds Create until a person chooses. Never a default.
+  const [country, setCountry] = useState(() => businessCountryOfZone(detected) ?? '');
   // An Indian gym's owner's mobile, for its payments only (ROADMAP 1d-i; Kd, RULINGS
   // 2026-09-29): Razorpay's window is given it, so it asks nothing.
   const [mobile, setMobile] = useState('');
@@ -248,6 +240,12 @@ export default function NewGym() {
           // searches, which the app's own dropdown does not, and on a phone it is the
           // right control. `Select.jsx` is used for the 24-item country list.
           <select value={timezone} onChange={(e) => setTimezone(e.target.value)} aria-label="Timezone" className="c-sel">
+            {/* A browser that gives no zone: the list says so, never its first zone as if it were picked. */}
+            {timezone === '' ? (
+              <option value="" disabled>
+                Choose a timezone
+              </option>
+            ) : null}
             {zones.map((z) => (
               <option key={z} value={z}>
                 {z}

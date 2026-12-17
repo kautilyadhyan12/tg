@@ -552,7 +552,7 @@ describe('a gym the moment it is created', () => {
   const createGym = async () => {
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
     fireEvent.click(screen.getByLabelText('Country'));
-    fireEvent.click(await screen.findByText('United States'));
+    fireEvent.click(await screen.findByRole('option', { name: 'United States' }));
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
     pressCreate();
   };

@@ -216,13 +216,26 @@ const drawAt = (path, element, pattern) =>
     </MemoryRouter>,
   );
 
-/** Pick a country in the wizard. Needed by every test that submits the form,
- *  because there is deliberately NO default (T3 C/H-1) — and the two tests that
- *  broke when that default was removed had been leaning on it, which is the
- *  clearest evidence the fix reaches real behaviour. */
+/** Pick a country on the New business form: an option of its list, since the box itself already
+ *  shows the one it starts on (4d). */
 const chooseCountry = async (name) => {
   fireEvent.click(screen.getByLabelText('Country'));
-  fireEvent.click(await screen.findByText(name));
+  fireEvent.click(await screen.findByRole('option', { name }));
+};
+
+/** The device's own time zone, as the browser says it: the suite's is India's. Put back after each test. */
+let zoneSpy = null;
+afterEach(() => {
+  zoneSpy?.mockRestore();
+  zoneSpy = null;
+});
+const onDeviceZone = (zone) => {
+  const own = Intl.DateTimeFormat.prototype.resolvedOptions;
+  const here = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  zoneSpy = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(function read() {
+    const said = own.call(this);
+    return said.timeZone === here ? { ...said, timeZone: zone } : said;
+  });
 };
 
 /** Opens the end date's calendar and picks its last day that can be chosen; answers the day picked. */
@@ -646,33 +659,67 @@ describe('Create a gym', () => {
     expect(screen.getByLabelText('Timezone').value).toBe(detectTimezone());
   });
 
-  it('does NOT preselect a country — the currency is permanent and must be chosen', async () => {
-    // T3 C/H-1's regression test. It used to default to 'US', so an owner in
-    // India who typed a name and pressed Create got a gym billed in USD with no
-    // screen anywhere to change it. Two assertions, because either alone is
-    // satisfiable by the wrong fix: the control shows a PROMPT rather than a
-    // country, and pressing Create with only a name sends NOTHING.
+  it("starts on the country of the device's time zone, and sends what the owner sees", async () => {
+    // The suite's zone is India's (4d; Kd, 2026-12-17).
     drawNew();
-    expect(screen.getByLabelText('Country').textContent).toContain('Choose a country');
-    expect(screen.queryByText('United States')).toBeNull();
+    expect(screen.getByLabelText('Country').textContent).toBe('India');
+    fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Pune Fitness' } });
+    fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '98765 43210' } });
+    fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
+    orgService.createOrg.mockResolvedValue({ data: { org: { ...ORG }, joinCode: null } });
+    pressCreate();
+    await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(1));
+    expect(orgService.createOrg.mock.calls[0][0]).toMatchObject({ country: 'IN', billingMobile: '98765 43210' });
+  });
 
+  it('the owner can choose another country, and that one is sent', async () => {
+    drawNew();
+    fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Austin Barbell' } });
+    await chooseCountry('United States');
+    expect(screen.getByLabelText('Country').textContent).toBe('United States');
+    // What they chose stays when the time zone is changed after it.
+    fireEvent.change(screen.getByLabelText('Timezone'), { target: { value: 'Asia/Tokyo' } });
+    expect(screen.getByLabelText('Country').textContent).toBe('United States');
+    fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
+    orgService.createOrg.mockResolvedValue({ data: { org: { ...ORG }, joinCode: null } });
+    pressCreate();
+    await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(1));
+    expect(orgService.createOrg.mock.calls[0][0].country).toBe('US');
+    expect(orgService.createOrg.mock.calls[0][0]).not.toHaveProperty('billingMobile');
+  });
+
+  it.each([
+    ['America/Chicago', 'United States'],
+    ['Europe/Dublin', 'Ireland'],
+    ['Asia/Tokyo', 'Japan'],
+    ['Australia/Perth', 'Australia'],
+  ])('on a device in %s it starts on %s, with no mobile number asked', (zone, name) => {
+    onDeviceZone(zone);
+    drawNew();
+    expect(screen.getByLabelText('Country').textContent).toBe(name);
+    expect(screen.queryByLabelText('Mobile number')).toBeNull();
+  });
+
+  it.each([['UTC'], ['Asia/Colombo'], ['Europe/Berlin'], [undefined]])('on a device that says %s it starts on none, and Create waits for one', async (zone) => {
+    // A browser that hides its zone, or one in a country no business may be in: never a guess, since the country decides
+    // the money the business pays in.
+    onDeviceZone(zone);
+    drawNew();
+    expect(screen.getByLabelText('Country').textContent).toBe('Choose a country');
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
+    if (zone === undefined) {
+      const zones = screen.getByLabelText('Timezone');
+      expect(zones.options[zones.selectedIndex].textContent).toBe('Choose a timezone');
+      fireEvent.change(zones, { target: { value: 'America/New_York' } });
+    }
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
     pressCreate();
     await waitFor(() => expect(orgService.createOrg).not.toHaveBeenCalled());
-
-    // And it submits once a country IS chosen — a fix that simply broke the
-    // form would pass everything above.
-    fireEvent.click(screen.getByLabelText('Country'));
-    fireEvent.click(await screen.findByText('India'));
-    fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '98765 43210' } });
-    orgService.createOrg.mockResolvedValue({
-      data: { org: { ...ORG }, joinCode: { code: 'K7QM2X', label: 'Front Desk' } },
-    });
-    fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
+    await chooseCountry('United States');
+    orgService.createOrg.mockResolvedValue({ data: { org: { ...ORG }, joinCode: null } });
     pressCreate();
     await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(1));
-    expect(orgService.createOrg.mock.calls[0][0].country).toBe('IN');
+    expect(orgService.createOrg.mock.calls[0][0].country).toBe('US');
   });
 
   it('asks a gym in India for the owner’s mobile, for payments only, and nobody else', async () => {
