@@ -1644,7 +1644,10 @@ videos, or which source). Adding or removing an exercise changes no engine code.
    (`name_<exercise>`, written as it is said, "Easy bar curl.")**, which the coach says after "Next
    exercise." (Kd, 2026-12-17, 53j). An exercise with no name recorded fails GitHub's checks
    (`voice.test.ts`; a Library exercise with no camera file, `cameraLibraryJoin.test.ts`), so no
-   terminal has to be reminded.
+   terminal has to be reminded. **Its line in `CAMERA_EXERCISES` says what of the body the camera needs (`needs`: "whole" or
+   "upper") and whether the person can step back (`spot`: "free" or "fixed")** (53l): the app does not compile without them. An
+   exercise that needs something else in view (the legs alone, at a machine) adds that word to `BodyNeeded` (`inPicture.ts`) and
+   records its two lines, "Step back until ..." and "Move the phone back until ...", in its own job.
 
 ### 12.5 The proof table (it replaces §11.2 tool 4 and §11.6)
 
@@ -4356,8 +4359,8 @@ every set has many wordings, not two or three, since a member who trains every d
   always announced, whatever its rest** (Kd, whose rests were 15 s: *"the next exrcise and how to do it etc is not talking when
   after a rest a new exrcise comes"*): in a rest under 30 s right after the set's end, "Next exercise.", its name and, from 15 s, how
   to do it, with "Get ready." only where it has room (from 22 s, or where no how-to is due); a rest cut short before the exercise was
-  announced announces it at once. With no rest, "Set complete." and, where another exercise begins at once, "Next exercise.", its
-  name and, where the camera waits for the person, how to do it. Skip
+  announced announces it at once. With no rest, "Set complete." and, where another exercise begins at once, "Next exercise." and its
+  name; where the camera counts it, its own screen says the rest once it sees the person (53l, below). Skip
   rest, Pause, End and Skip exercise stop the voice; a clock read more than 1.5 s late says nothing (the app away); paused or with
   sound off nothing is said. A set followed with its clip has "Set complete." from its own timer and the rest's lines once the
   person has given their reps. The clips fit their places: a test holds the longest recorded ones to it.
@@ -4410,8 +4413,36 @@ not in the app: the app stays the same size however many exercises there are.
 - **Not here yet, or no internet:** that line is left unsaid, "Next exercise." still said, and the how-to stays owed.
 - **Try the camera** (a folder's copy alone) has every how-to built in, since most exercises whose camera work is done are not in the
   Library yet. A release build leaves them out (`tryClips.ts`): 142 clips in its bundle, 3.3 MB, none of them an exercise's.
-- **On a member's phone:** about 0.1 MB an exercise, 0.35 MB with its picture and clip (measured on the 13 that have both): about
+- **On a member's phone (53k):** about 0.1 MB an exercise, 0.35 MB with its picture and clip (measured on the 13 that have both): about
   70 MB for all of 200, kept only for the exercises they open or add.
+
+**As built, the coach says where the phone goes (53l, 2026-12-17; `rulings/2026-12-17-53l-plan.md`, `rulings/2026-12-17-53l.md`).** For
+somebody who has never used the camera, from the moment its screen opens until their reps count (`SetUpGuide`,
+`apps/mobile/src/camera/setUpGuide.ts`, pure). Each line only while what the camera sees calls for it:
+
+| When | The coach says (its first wording) | How often |
+|---|---|---|
+| The camera screen opens | "Place your phone like the picture. Match the same angle." | the first camera set of an exercise, in its first three workouts, then again after 30 days without it: counted beside the how-to, by itself (`placeOf`, the same file) |
+| The person is seen | how to do the exercise | as before (53j); never now to an empty room |
+| 8 s after the phone stands (or after it was told where to), nobody seen, or a part the exercise needs out of the picture for 2 s | "Step back until your whole body is in view.", or "upper body"; "Move the phone back until ..." where the person cannot step back | once a set |
+| All of them seen, 6 s out of the start position | "Copy the starting position in the picture." | once a set |
+| 20 s in view, moving, no rep counted | "No reps counted yet. Make sure the camera sees you from the same angle as the person in the picture." | once a set |
+
+- **What the camera needs, and who moves, is each exercise's own** (Kd: *"some exercises do not need whole body"*): `needs` and `spot`
+  in `CAMERA_EXERCISES`, which the app does not compile without, and a test holds each to its movement's own words. "Upper" for a
+  movement that reads the arms and the trunk alone (the curl, the triceps extension, the bench press), whose rep lost from view
+  now says "Keep your upper body in view."; "fixed" at a bench, a machine, a box, a rack or a loaded bar, or lying on the
+  floor: nobody with a bar on their shoulders is told to walk backwards.
+- **Out of the picture is not hidden** (`inPicture`): the model puts a part past the picture's edge outside it, or says it is not
+  present; one behind a bench it puts inside, present. Only the first is told.
+- **An exercise with no picture** (the barbell curl, 2026-12-17) has lines of its own that name none.
+- **Silent** to somebody standing ready and still however long, whose reps count, during a rep, after a rep was told why it did not
+  count, and while the voice says anything else (`soundNative.speaking`); a hold, which has no reps, never hears the last. Nothing is dropped for
+  having waited. The screen shows the same words, sound on or off, for as long as they are true ("No reps counted yet. Use the
+  same angle as the picture.", since the coach's own line is too long to read from 3 m).
+- **Where the numbers come from:** on the kept videos of proper reps the longest anybody took to get into position, once in view, was
+  4.0 s, and from ready to the first counted rep 10.2 s; Kd stood in his place 3.5 s after putting his phone down.
+- **"Keep the phone still."** waits until 8 s after they were told where the phone goes: it is moving because they are putting it there.
 
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say
   this line after this line … it should be relevent to the scene"*). A line belongs to one

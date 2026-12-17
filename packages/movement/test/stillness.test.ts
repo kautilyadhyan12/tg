@@ -34,7 +34,7 @@ describe("somebody standing still does not", () => {
   if (first === undefined || person === undefined) throw new Error("no picture");
   /** The same body `cm` lower on the picture, by its own size there. */
   const size = 0.45;
-  const lower = (cm: number) => ({ ...person, points: person.points.map((p) => [p[0], p[1] + (cm / 100) * size, p[2], p[3], p[4]] as const) });
+  const lower = (cm: number) => ({ ...person, points: person.points.map((p) => [p[0], p[1] + (cm / 100) * size, p[2], p[3], p[4]] as [number, number, number, number, number]) });
 
   it("the same picture, and a sway of 1 cm either way, is still; a move of 20 cm is not, once, and then still again where they are", () => {
     const s = new Stillness();

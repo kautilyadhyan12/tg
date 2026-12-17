@@ -67,7 +67,8 @@ export interface GuideSeen {
   readonly count: number;
   /** A rep was told why it did not count: the camera reads their reps, so its place is not what is wrong. */
   readonly told: boolean;
-  /** Another line says what to do (hold still, turn, the person lost). */
+  /** Another line says what to do (hold still, turn, the person lost), or is about to: it, and not the start position, is what is
+   *  wanted of them. How to do the exercise is said all the same. */
   readonly waits: boolean;
   /** Nothing is being said, and nothing else is to be. */
   readonly quiet: boolean;
@@ -173,7 +174,7 @@ export class SetUpGuide {
   private due(s: GuideSeen, seen: boolean, stepBack: boolean, position: boolean, noReps: boolean): GuideLine | null {
     const before = !s.inRep && s.count <= 0;
     if (before && this.owes("place")) return "place";
-    if (before && s.standing && seen && !s.waits && this.owes("how to")) return "how to";
+    if (before && s.standing && seen && this.owes("how to")) return "how to";
     if (stepBack && !this.said.has("step back")) return "step back";
     if (position && !this.said.has("start position")) return "start position";
     return noReps ? "no reps" : null;

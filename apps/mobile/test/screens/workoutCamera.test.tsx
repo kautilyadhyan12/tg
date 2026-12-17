@@ -250,9 +250,9 @@ describe("the worst thing first", () => {
     expect(screen.getByText("Camera off")).toBeTruthy();
     expect(screen.getByText(RESUMES_WORDS)).toBeTruthy();
     expect(screen.getByText("Set 2 of 2 · 3 reps")).toBeTruthy();
-    // The coach said the squat's how-to as its first set began, and that the set was complete: her squats' knees seen and
+    // The coach said where the phone goes (53l) and the squat's how-to as its first set began, and that the set was complete: her squats' knees seen and
     // right, "Set complete. Great form." (54a), then that it is time to rest (53j).
-    expect(sounds.spoken.map((c) => c.id)).toEqual(["how_squat", "last_one", "great_set", "rest"]);
+    expect(sounds.spoken.map((c) => c.id)).toEqual(["place_phone", "how_squat", "last_one", "great_set", "rest"]);
     // Both are true whenever heard: never dropped for waiting behind a long line (the camera hunt's B4).
     expect(sounds.lasting.map((c) => c.id)).toEqual(["great_set", "rest"]);
     // Skip rest: the next set is the camera's, nothing asked.
@@ -736,8 +736,9 @@ describe("the coach in the rest (53j)", () => {
     await play(SQUATS.slice(0, 40));
     expect(ids()).toContain("how_squat");
     await settle(50);
-    const kept1 = JSON.parse(await howTosFile().text()) as { squat: { workouts: number; at: number } };
-    expect(kept1.squat.workouts).toBe(1);
+    const kept1 = JSON.parse(await howTosFile().text()) as Record<string, { workouts: number; at: number } | undefined>;
+    // Where the phone goes is counted beside it, by itself (53l).
+    expect([kept1["squat"]?.workouts, kept1["squat/phone"]?.workouts]).toEqual([1, 1]);
     await screen.unmount();
     forgetStores();
     // Another workout, some days on, the how-to heard in three before it.
@@ -749,6 +750,17 @@ describe("the coach in the rest (53j)", () => {
     await play(SQUATS);
     expect(screen.getByLabelText("03 / 10")).toBeTruthy();
     expect(ids()).not.toContain("how_squat");
+    expect(ids()).toContain("place_phone");
+  });
+
+  it("where the phone goes, heard in three workouts, is not said in the fourth, nor on an exercise's second set (53l)", async () => {
+    const heard = { workouts: 3, at: Date.now() - 2 * 24 * 60 * 60_000, workoutId: "before", due: true, said: true };
+    howTosFile().write(JSON.stringify({ squat: heard, "squat/phone": heard }));
+    keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: null }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await play(SQUATS);
+    expect(ids().filter((id) => /^(place_phone|how_)/.test(id))).toEqual([]);
   });
 });
 
@@ -1096,9 +1108,10 @@ describe("the free plan's camera (21e-iv-b; Kd's click-through: \"option should 
     expect(within(await screen.findByTestId("camera-ask")).getByText("SQUAT")).toBeTruthy();
     expect(poseCamera.actives).toEqual([]);
     expect(sounds.hushed).toBe(hushed);
-    expect(sounds.spoken.map((c) => c.id)).toEqual(["set_complete", "next_exercise", "name_squat", "how_squat"]);
-    // From the very files heard saying the squat's own name and how-to (53k).
-    expect(sounds.spoken.slice(2).map((c) => wordsOf(c.from))).toEqual(["Squat.", "Feet shoulder-width apart. Push your hips back and keep your chest up."]);
+    // How to do it waits for the camera's own screen, once it sees them (53l).
+    expect(sounds.spoken.map((c) => c.id)).toEqual(["set_complete", "next_exercise", "name_squat"]);
+    // From the very file heard saying the squat's own name (53k).
+    expect(sounds.spoken.slice(2).map((c) => wordsOf(c.from))).toEqual(["Squat."]);
   });
 
   // The re-check's N2: KWAZO Pro bought in the set it was offered in.

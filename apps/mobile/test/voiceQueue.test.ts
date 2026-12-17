@@ -48,6 +48,21 @@ function rig(fails: readonly ClipFile[] = []) {
 }
 
 describe("one clip at a time", () => {
+  it("it is busy while a clip speaks or one waits, and quiet once the last has ended or it was hushed (53l)", () => {
+    const { queue } = rig();
+    const busy = [queue.busy];
+    queue.speak([1, 2]);
+    busy.push(queue.busy);
+    queue.ended();
+    busy.push(queue.busy);
+    queue.ended();
+    busy.push(queue.busy);
+    queue.speak(3);
+    queue.hush();
+    busy.push(queue.busy);
+    expect(busy).toEqual([false, true, true, false, false]);
+  });
+
   it("a clip speaks at once; when it ends the voice rests", () => {
     const { queue, log } = rig();
     queue.speak(1);

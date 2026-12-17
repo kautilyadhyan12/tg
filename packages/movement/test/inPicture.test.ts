@@ -1,4 +1,4 @@
-import { KP, type SeenPerson } from "@app/shared";
+import { KP, type SeenPerson } from "@app/shared/movement";
 import { describe, expect, it } from "vitest";
 import { MOVEMENT_VIDEOS } from "../scripts/movementVideos.js";
 import { proofVideos, readMovement } from "../scripts/movementCheck.js";
@@ -8,11 +8,11 @@ import { readFiles, ruleWords } from "../scripts/voiceLines.js";
 // What of the person the picture holds (ROADMAP Stage 5 53l; Kd, 2026-12-17: "some exercises do not need whole body").
 
 /** A body whole in the picture, standing. */
-const BODY: SeenPerson = { points: Array.from({ length: 33 }, (_, i) => [0.5, 0.1 + (0.8 * i) / 33, 0, 0.99, 0.99] as const), world: null };
+const BODY: SeenPerson = { points: Array.from({ length: 33 }, (_, i) => [0.5, 0.1 + (0.8 * i) / 33, 0, 0.99, 0.99] as [number, number, number, number, number]), world: null };
 /** The same body with these parts given so: [x, y, visibility, presence]. */
 const withParts = (parts: readonly number[], at: readonly [number, number, number, number]): SeenPerson => ({
   ...BODY,
-  points: BODY.points.map((p, i) => (parts.includes(i) ? ([at[0], at[1], 0, at[2], at[3]] as const) : p)),
+  points: BODY.points.map((p, i) => (parts.includes(i) ? ([at[0], at[1], 0, at[2], at[3]] as [number, number, number, number, number]) : p)),
 });
 const ANKLES = [KP.left_ankle, KP.right_ankle];
 const KNEES = [KP.left_knee, KP.right_knee];
@@ -54,8 +54,8 @@ describe("real videos", () => {
     ["triceps_extension_lying_ez", "upper", 95, "a lying triceps extension, the legs out of the picture"],
     ["bench_flat_barbell", "upper", 100, "a bench press from the head end, the legs behind him"],
     ["prisoner_squat_1", "whole", 100, "a squat, head to feet"],
-  ] as const)("%s, %s: about %i in 100 pictures (%s)", (file, needs, about) => {
-    expect(Math.abs(share(file, needs) - about)).toBeLessThanOrEqual(5);
+  ] as const)("%s, %s: about %i in 100 pictures (%s)", (file, needs, about, why) => {
+    expect(Math.abs(share(file, needs) - about), why).toBeLessThanOrEqual(5);
   });
 });
 

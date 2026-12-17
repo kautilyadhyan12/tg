@@ -269,6 +269,13 @@ describe("the guide's own clock, answer by answer", () => {
     expect(run(45_000, at)).toEqual(expected);
   });
 
+  it("how to do it is said as soon as they are seen, though they have still to hold still or turn; never during a rep, nor to nobody", () => {
+    const owed = { place: false, howTo: true };
+    expect(run(3_000, (t) => ({ view: t < 1_000 ? "nobody" : "all", waits: true }), owed)).toEqual([["how to", 1_000]]);
+    expect(run(3_000, () => ({ ...trying, inRep: true }), owed)).toEqual([]);
+    expect(run(3_000, () => ({ view: "part" }), owed)).toEqual([]);
+  });
+
   it("a hold has no reps: never told that none counted; the start position, yes", () => {
     expect(run(45_000, () => ({}), undefined, true)).toEqual([["start position", START_MS]]);
     expect(run(45_000, () => ({ ready: true, inPosition: true }), undefined, true)).toEqual([]);

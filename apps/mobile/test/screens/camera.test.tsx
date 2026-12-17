@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { AppState, Linking, StyleSheet, processColor, type AppStateStatus } from "react-native";
 import { decodeBodyPoints } from "../../../../packages/movement/scripts/bodyPoints";
 import { App } from "../../src/App";
-import { STILL_WORDS } from "../../src/camera/liveSet";
+import { ASIDE_WORDS, STILL_WORDS } from "../../src/camera/liveSet";
 import type { PoseEvent } from "../../src/camera/poseFrame";
 import { FIRST_LINE, FIRST_TITLE } from "../../src/screens/camera/CameraFirst";
 import type { BodyDrawing } from "../../src/camera/poseCameraNative";
@@ -37,7 +37,7 @@ interface PoseCameraFake {
 }
 const poseCamera = jest.requireMock<{ poseCamera: PoseCameraFake }>("../../src/camera/poseCameraNative").poseCamera;
 const camera = jest.requireMock<{ camera: { permission: unknown; afterAsk: unknown; asked: number } }>("expo-camera").camera;
-const sounds = jest.requireMock<{ sounds: { played: string[]; spoken: { id: string; index: number }[]; lasting: { id: string; index: number }[]; hushed: number } }>("../../src/sound/soundNative").sounds;
+const sounds = jest.requireMock<{ sounds: { played: string[]; spoken: { id: string; index: number }[]; lasting: { id: string; index: number }[]; hushed: number; speaking: boolean } }>("../../src/sound/soundNative").sounds;
 interface FakeFile {
   delete: () => void;
   exists: boolean;
@@ -132,6 +132,7 @@ beforeEach(() => {
   sounds.spoken.length = 0;
   sounds.lasting.length = 0;
   sounds.hushed = 0;
+  sounds.speaking = false;
 });
 afterEach(() => {
   jest.restoreAllMocks();
@@ -290,8 +291,10 @@ describe("I stand my phone up, step back, do my squats, and the phone counts the
     await fireEvent.press(screen.getByTestId("camera-box-close"));
     await play(SQUATS);
     expect(countSays()).toBe("03 / 4");
-    // First, as she sets up, the squat's how-to (54a): Try the camera's set is the exercise's first.
+    // First, as she sets up, where the phone goes (53l), then, seen, the squat's how-to (54a): Try the camera's set is the
+    // exercise's first.
     expect(sounds.spoken).toEqual([
+      { id: "place_phone", index: 0 },
       // A folder's copy has every how-to built in (53k), most exercises not being in the Library yet.
       { id: "how_squat", index: 0, from: expect.any(Number) as number },
       { id: "two_more", index: 0 },
@@ -379,15 +382,17 @@ describe("I stand my phone up, step back, do my squats, and the phone counts the
     expect(screen.queryByText(STILL_WORDS)).toBeNull();
   });
 
-  it("I hold the phone in my hand from the start: after 5 s the set-up says \"Keep the phone still.\", the coach says it once, and nothing counts (53c)", async () => {
+  it("I hold the phone in my hand from the start: 8 s after being told where it goes the set-up says \"Keep the phone still.\", the coach says it once, and nothing counts (53c)", async () => {
     await openTry();
     await turnOn();
     expect(screen.getByText(SET_UP_WORDS)).toBeTruthy();
-    // Seven seconds of answers, the phone in the hand all through.
-    expect(SQUATS.length).toBeGreaterThan(210);
-    for (const [k, e] of SQUATS.slice(0, 210).entries()) {
+    // Nine seconds of answers, the phone in the hand all through: putting it in its place takes them a while (53l).
+    const first = SQUATS[0];
+    if (first === undefined) throw new Error("no video");
+    for (let k = 0; k < 270; k++) {
+      if (k === 235) expect(screen.queryByText(STILL_WORDS)).toBeNull();
       await act(() => {
-        poseCamera.answer({ ...e, spin: [k % 2 === 0 ? 0.02 : -0.02, 0.005, 0] });
+        poseCamera.answer({ ...first, t: first.t + (k * 1000) / 30, spin: [k % 2 === 0 ? 0.02 : -0.02, 0.005, 0] });
       });
     }
     expect(screen.getByText(STILL_WORDS)).toBeTruthy();
@@ -645,6 +650,75 @@ describe("when the camera cannot count the set", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Count myself" }));
     expect(camera.asked).toBe(0);
     expect(screen.queryByText(FIRST_TITLE)).toBeNull();
+  });
+});
+
+// 53l, Kd 2026-12-17: "people need to know that so in which circumcentaces should the voice need to say it to user".
+describe("somebody new to the camera is told where the phone goes, and where to stand", () => {
+  /** Nobody in front of the phone, for this long. */
+  const empty = (ms: number, from = 0): PoseEvent[] => Array.from({ length: Math.round(ms / 100) }, (_, k) => ({ ...(SQUATS[0] as PoseEvent), t: from + k * 100, people: [] }));
+  const spokenIds = () => sounds.spoken.map((c) => c.id);
+
+  it("the screen opens: where the phone goes; nobody seen 8 s later: step back, said and shown; seen: how to do it, and the reps count", async () => {
+    await openTry();
+    await turnOn();
+    await play(empty(7_500));
+    expect(spokenIds()).toEqual(["place_phone"]);
+    expect(screen.getByText(SET_UP_WORDS)).toBeTruthy();
+    await play(empty(1_000, 7_500));
+    expect(spokenIds()).toEqual(["place_phone", "step_back_whole"]);
+    expect(screen.getByText("Step back until your whole body is in view.")).toBeTruthy();
+    expect(screen.queryByText(SET_UP_WORDS)).toBeNull();
+    const t0 = SQUATS[0]?.t ?? 0;
+    await play(SQUATS.map((e) => ({ ...e, t: e.t - t0 + 8_500 })));
+    expect(spokenIds()).toEqual(["place_phone", "step_back_whole", "how_squat", "good_form"]);
+    expect(screen.queryByText("Step back until your whole body is in view.")).toBeNull();
+    expect(countSays()).toBe("03 / 10");
+  });
+
+  it("the barbell curl, which has no picture yet and needs the upper body alone: told so, and nothing of a picture", async () => {
+    await openTry("Barbell Curl");
+    await turnOn();
+    await play(empty(9_000));
+    expect(spokenIds()).toEqual(["place_phone_alone", "step_back_upper"]);
+    expect(screen.getByText("Step back until your upper body is in view.")).toBeTruthy();
+    expect(screen.queryByText(/picture/)).toBeNull();
+  });
+
+  it("at a bench the phone is moved back, not the person", async () => {
+    await openTry("Seated Dumbbell Curl");
+    await turnOn();
+    await play(empty(9_000));
+    expect(spokenIds()).toEqual(["place_phone_alone", "phone_back_upper"]);
+  });
+
+  it("while the voice is saying something else, none of it is asked for; then it is", async () => {
+    await openTry();
+    await turnOn();
+    sounds.speaking = true;
+    await play(SQUATS.slice(0, 20));
+    expect(spokenIds()).toEqual([]);
+    sounds.speaking = false;
+    await play(SQUATS.slice(20, 22));
+    expect(spokenIds()).toEqual(["place_phone", "how_squat"]);
+  });
+
+  it("with sound off nothing is said, and the screen still says it", async () => {
+    await openTry();
+    await turnOn();
+    await fireEvent.press(screen.getByTestId("camera-tap"));
+    await fireEvent.press(within(screen.getByTestId("camera-box")).getByRole("button", { name: /^Sound/ }));
+    await fireEvent.press(screen.getByTestId("camera-box-close"));
+    await play(empty(9_000));
+    expect(spokenIds()).toEqual([]);
+    expect(screen.getByText("Step back until your whole body is in view.")).toBeTruthy();
+  });
+
+  it("a calf raise faced straight on: the screen says to turn a little, the one line no voice says (54h's, which the screen was never drawn again for)", async () => {
+    await openTry("Standing Dumbbell Calf Raise");
+    await turnOn();
+    await play(squats("fresh_calf_raise_dumbbell_2"));
+    expect(screen.getByText(ASIDE_WORDS)).toBeTruthy();
   });
 });
 
