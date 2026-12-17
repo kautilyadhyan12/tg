@@ -81,8 +81,7 @@ import { sendDueCardExpiryNotices } from "./modules/orgs/payments/cardExpiry.js"
 import { sendDueCardRequestEmails } from "./modules/orgs/payments/cardRequestEmails.js";
 import { sendDueRenewalReminders } from "./modules/orgs/memberships/renewalReminders.js";
 import { sendDueCardNotices } from "./modules/orgs/payments/cardNotices.js";
-// The worker busts no entitlement cache: a gym's members pick a change up within the cache's 60 s.
-import { createIoRedis, createMemoryRedis } from "./redis.js";
+import { createIoRedis } from "./redis.js";
 import { sentryOptions } from "./sentry.js";
 import { scrubbedForSentry } from "./logSafety.js";
 import { createRevenueCatApi } from "./modules/storePlans/revenuecat.js";
@@ -846,7 +845,9 @@ if (paddle !== null || razorpay !== null) {
       const report = (err: Error) => {
         Sentry.captureException(scrubbedForSentry(err), { tags: { job: job.name, queue: BILLING_QUEUE } });
       };
-      const deps: ReportingBillingDeps = { sql, redis: createMemoryRedis(), paddle, razorpay, log, now: () => new Date(), mail: billingMail, report };
+      // The api's own Redis: a business whose free trial this run turns into its plan gives its members that plan's scans
+      // at once, here as when the owner's page asks (4a-i), so what the api keeps of each member is cleared (4c).
+      const deps: ReportingBillingDeps = { sql, redis: seamRedis, paddle, razorpay, log, now: () => new Date(), mail: billingMail, report };
       let providerFailed = false;
       try {
         if (razorpay !== null) {

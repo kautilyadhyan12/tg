@@ -114,8 +114,10 @@ export async function scansSetByKd(sql: SqlOrTx, userId: string): Promise<boolea
 
 /** Spends one extra scan, with the scan's own row in metered_uses, when the person has one left, has made fewer than
  *  `mostADay` scans today, and Kd has not set their scans himself: the use's id, or null. `scannedBefore`: today's
- *  scans before this one, when the caller's counter already holds the day (a plan counted by the day, its count one
- *  atomic Redis step); read from metered_uses when it does not (a plan counted by the month). An own scan is written
+ *  scans before this one, when the caller's counter holds the day (a plan counted by the day, its count one atomic Redis
+ *  step), null when it does not (the month's, a free trial's). The larger of it and the day's rows in metered_uses is
+ *  today's count: a counter that began in the middle of the day, as on the day a business's free trial becomes its plan,
+ *  does not know the scans before it (4c). An own scan is written
  *  without this lock, so on the month's count the cap could pass by one only were an own scan and an extra one sent
  *  together with 14 made today; an own scan is one of the month's first 3, so that needs the month's Redis count lost
  *  (round one's L3). */
@@ -123,7 +125,7 @@ export async function spendScan(sql: Sql, input: { userId: string; now: Date; sc
   return await sql.begin(async (tx) => {
     await lockPacks(tx, input.userId);
     if (await scansSetByKd(tx, input.userId)) return null;
-    const today = input.scannedBefore ?? (await scannedToday(tx, input.userId, input.now));
+    const today = Math.max(input.scannedBefore ?? 0, await scannedToday(tx, input.userId, input.now));
     if (today >= SCAN_PACK.mostADay) return null;
     const rows = await tx<{ left: number }[]>`
       SELECT (COALESCE((SELECT sum(scans - taken_back) FROM scan_packs WHERE user_id = ${input.userId}), 0)

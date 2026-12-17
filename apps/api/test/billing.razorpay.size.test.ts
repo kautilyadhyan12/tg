@@ -14,7 +14,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { processRazorpayEvents } from "../src/modules/billing/events.js";
 import { upgradeCharge } from "../src/modules/billing/razorpayPlan.js";
-import { SIZE_WINDOW_MS } from "../src/modules/billing/service.js";
+import { SIZE_WINDOW_MS, applyRazorpaySubscription } from "../src/modules/billing/service.js";
 import { gymSeatCap } from "../src/modules/orgs/repo.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { BILLING_LOCK_WAIT_MS, holdBillingSuiteLock } from "./billingSuiteLock.js";
@@ -548,6 +548,33 @@ d("a gym paying through Razorpay moves to a bigger size (real Postgres, fake Raz
       razorpay.authenticate(second.subscriptionId);
       expect(JSON.parse((await sync(gym.gymId, second.checkoutId, gym.cookies)).body)).toMatchObject({ state: "paid", subscription: { seatCap: 5000 } });
       expect(razorpay.refunds).not.toContain((razorpay.invoices.get(second.subscriptionId) ?? [])[0]?.payment_id);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it.each([{ paid: true }, { paid: false }])(
+    "4c: a bigger size's window closed in the moment it was paid (paid: $paid) is asked about for ten minutes, so a bill listed late still goes back",
+    async ({ paid }) => {
+      const gym = await payingGym();
+      razorpay.clock = Math.floor(Date.now() / 1000);
+      const win = opened(await bigger(gym.gymId, gym.cookies, MID));
+      if (paid) razorpay.authenticate(win.subscriptionId);
+      const bills = razorpay.invoices.get(win.subscriptionId) ?? [];
+      // Razorpay ends it before it lists the bill as paid: nothing in its record says money was taken.
+      razorpay.invoices.set(win.subscriptionId, bills.map((i) => ({ ...i, status: "issued", payment_id: null })));
+      await razorpay.cancelSubscriptionNow(win.subscriptionId);
+      const askAt = async (minutes: number) =>
+        await applyRazorpaySubscription(
+          { sql, redis: createMemoryRedis(), paddle: null, razorpay: { api: razorpay, keyId: KEY_ID }, log: silent, now: () => new Date(Date.now() + minutes * 60_000) },
+          win.subscriptionId,
+        );
+      expect(await askAt(1)).toBe("retry");
+      razorpay.invoices.set(win.subscriptionId, bills);
+      expect(await askAt(6)).toBe(paid ? "set_aside" : "retry");
+      // Never paid: after ten minutes it is let go, and nothing is owed.
+      expect(await askAt(11)).toBe(paid ? "set_aside" : "unchanged");
+      expect((await sql`SELECT transaction_ref FROM billing_refunds WHERE subscription_ref = ${win.subscriptionId}`).map((r) => r["transaction_ref"] as string)).toEqual(paid ? [bills[0]?.payment_id] : []);
+      expect((await rows(gym.gymId)).filter((r) => r.status === "active").map((r) => r.provider_ref)).toEqual([gym.oldSub]);
     },
     TEST_TIMEOUT_MS,
   );

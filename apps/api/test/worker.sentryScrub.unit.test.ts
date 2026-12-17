@@ -21,6 +21,11 @@ describe("the worker's error reports", () => {
     expect(worker).not.toContain("processSquareWork(");
   });
 
+  it("the worker keeps no Redis of its own: what it clears is what the api kept (4c; a member waited a minute for a plan it had started)", () => {
+    expect(worker).not.toContain("createMemoryRedis");
+    expect(worker).toMatch(/const deps: ReportingBillingDeps = \{ sql, redis: seamRedis,/);
+  });
+
   it("nothing else in the server sends Sentry anything: only app.ts and worker.ts capture", () => {
     const dir = new URL("../src/", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
     const files = (d: string): string[] =>

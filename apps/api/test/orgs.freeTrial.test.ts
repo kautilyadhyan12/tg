@@ -13,9 +13,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { GYM_TRIAL_DAYS, GYM_TRIAL_SCANS, entitlementsMeReplySchema, photoScansLeftSchema, type VisionEvidence } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
-import { createMemoryRedis } from "../src/redis.js";
+import { createMemoryRedis, type RedisLike } from "../src/redis.js";
 import { claimSeatByInvitation, lockOrg } from "../src/modules/orgs/repo.js";
-import { yourPlansAt } from "../src/modules/entitlements/service.js";
+import { BUST_AT_ONCE, bustGymMembers, yourPlansAt } from "../src/modules/entitlements/service.js";
 import { VisionProviderError, type VisionProvider } from "../src/modules/nutrition/vision.adapter.js";
 import { BILLING_LOCK_WAIT_MS, holdBillingSuiteLock } from "./billingSuiteLock.js";
 import { FakePaddle, paddleId } from "./fakePaddle.js";
@@ -89,7 +89,7 @@ d("a business's free trial: 15 days, up to its biggest size, 5 photo scans each 
   const nextIp = () => `10.56.${String(Math.floor(ip / 250))}.${String((ip++ % 250) + 1)}`;
   let seq = 0;
   type Cookies = Record<string, string>;
-  const send = (method: "GET" | "POST", path: string, cookies: Cookies, body?: unknown, headers: Record<string, string> = {}) =>
+  const send = (method: "GET" | "POST" | "PATCH", path: string, cookies: Cookies, body?: unknown, headers: Record<string, string> = {}) =>
     api().inject({
       method,
       url: path,
@@ -325,6 +325,64 @@ d("a business's free trial: 15 days, up to its biggest size, 5 photo scans each 
       const trainer = await person("Trainer");
       await sql`INSERT INTO gym_staff (gym_id, user_id, role) VALUES (${biz.gymId}, ${trainer.id}, 'trainer')`;
       expect(await sizeFor(trainer.cookies)).toBeNull();
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it.each([
+    { from: "US", to: "IN", code: "org_s1000_in_m", seatCap: 1000, afterADay: 3 },
+    { from: "IN", to: "US", code: "org_b5_us_m", seatCap: 2000, afterADay: 7 },
+    // Dollars to dollars: the same list, and nothing about the trial moves.
+    { from: "US", to: "GB", code: "org_b5_us_m", seatCap: 2000, afterADay: 7 },
+  ])(
+    "4c: a business that moves from $from to $to on its free trial trials on that country's list: $seatCap members, and its members are told $afterADay a day",
+    async ({ from, to, code, seatCap, afterADay }) => {
+      const biz = await trialBusiness(from);
+      const member = await person("Moved");
+      await join(biz.gymId, member.id);
+      expect((await scan(member.cookies)).statusCode).toBe(200);
+      const moved = await send("PATCH", `/v1/orgs/${biz.gymId}`, biz.owner.cookies, { country: to });
+      expect(moved.statusCode, moved.body).toBe(200);
+      const rows = await sql<{ code: string; trial_seat_cap: number; trial_member_scans: number; trial_ends_at: Date }[]>`
+        SELECT p.code, s.trial_seat_cap, s.trial_member_scans, s.trial_ends_at FROM subscriptions s JOIN plans p ON p.id = s.plan_id
+        WHERE s.owner_type = 'gym' AND s.owner_id = ${biz.gymId}`;
+      expect(rows.map((r) => ({ ...r, trial_ends_at: r.trial_ends_at.toISOString() }))).toEqual([
+        { code, trial_seat_cap: seatCap, trial_member_scans: GYM_TRIAL_SCANS, trial_ends_at: biz.started.trialEndsAt },
+      ]);
+      // The scan already made is still counted: the trial is the same one.
+      expect(await scansLeft(member.cookies)).toEqual({ window: "trial", limit: GYM_TRIAL_SCANS, left: GYM_TRIAL_SCANS - 1, gymName: biz.name, afterADay });
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "4c: paying clears what each member's allowance was kept as, a hundred at a time, and stops at once where Redis does not answer",
+    async () => {
+      const biz = await trialBusiness();
+      await sql`
+        WITH u AS (INSERT INTO users (email, display_name) SELECT ${PREFIX} || 'bust-' || n || '@example.com', 'Bust' FROM generate_series(1, 250) n RETURNING id)
+        INSERT INTO gym_members (gym_id, user_id) SELECT ${biz.gymId}, id FROM u`;
+      const run = async (up: boolean) => {
+        const seen = { cleared: 0, now: 0, most: 0 };
+        const counting: RedisLike = {
+          ...createMemoryRedis(),
+          setex: async () => {
+            seen.now += 1;
+            seen.most = Math.max(seen.most, seen.now);
+            await new Promise((r) => setTimeout(r, 5));
+            seen.now -= 1;
+            return up;
+          },
+          del: () => {
+            seen.cleared += 1;
+            return Promise.resolve();
+          },
+        };
+        await bustGymMembers({ sql, redis: counting }, biz.gymId);
+        return seen;
+      };
+      expect(await run(true)).toEqual({ cleared: 250, now: 0, most: BUST_AT_ONCE });
+      expect(await run(false)).toEqual({ cleared: BUST_AT_ONCE, now: 0, most: BUST_AT_ONCE });
     },
     TEST_TIMEOUT_MS,
   );
