@@ -385,7 +385,9 @@ is either checked by the camera or marked "the camera cannot see this from here"
 exercise is done when it passes the proof table (spec §12.5) and its generated clip passes
 its own rules; one that does not pass is published as "count by hand". Kd tries one
 exercise of each kind of movement on the phone, never each exercise. The coach's lines are
-in proper coaching language and play only for what the camera has just seen. Accuracy is a
+in proper coaching language; one that says how the member did (a correction, "Good form") plays only for what the
+camera has just seen, while encouragement and how to do the exercise may go by the clock, and a line heard every set has
+many wordings (Kd, 2026-12-16 and 2026-12-17, `rulings/2026-12-17-53j.md`). Accuracy is a
 number shown to him, never a promise.
 
 **Tests.** Route tests via `fastify.inject` covering the happy path, a validation failure

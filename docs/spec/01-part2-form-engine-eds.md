@@ -4334,9 +4334,42 @@ took 280, the three replay machines 17, and the whole run 18 minutes from its fi
 
 ### 12.6 The coach's voice (added to §11.8)
 
-**Amended 2026-12-16 (Kd, `rulings/2026-12-16-53j-plan.md`; ROADMAP 53j, not built yet):** encouragement and an exercise's
-how-to may be said by the clock in a rest, and an encouraging line may fill a long silence during reps. Every line that says
-what the member did (a correction, "Good form") stays only for what the camera has just seen, as below.
+**Amended 2026-12-16 and 2026-12-17 (Kd, `rulings/2026-12-16-53j-plan.md`, `rulings/2026-12-17-53j.md`):** encouragement and an
+exercise's how-to may be said by the clock in a rest, and an encouraging line may fill a long silence during reps. Every line
+that says what the member did (a correction, "Good form") stays only for what the camera has just seen, as below. A line heard
+every set has many wordings, not two or three, since a member who trains every day tires of one.
+
+**As built, the coach through the whole workout (53j, 2026-12-17).**
+- **The rest's lines go by the workout's clock** (`WorkoutCoach`, `apps/mobile/src/camera/workoutCoach.ts`, pure), however the set
+  was counted: from each press and tick of the workout (`RunStoreSetup.heard`), its screen up or put away. As a set ends: "Set
+  complete." (or the camera's "Set complete. Great form."), then, where a rest of 30 s or more follows, "Rest." and one line of
+  encouragement (none after "Great form."); the workout's last set "Workout complete." alone. Near the rest's end: 16.5 s before it
+  "Next exercise." where another comes, then how to do it; 14 s before it how to do the same exercise; 5.5 s before it "Get ready.",
+  where the next set begins by itself (not before the question how an exercise is counted, nor before Follow along, whose own
+  timer says it). Between them nothing. A rest under 30 s has the set's end and one line near its own: "Get ready.", or "Next
+  exercise." before the question. With no rest, "Set complete." and, where another exercise begins at once, "Next exercise.". Skip
+  rest, Pause, End and Skip exercise stop the voice; a clock read more than 1.5 s late says nothing (the app away); paused or with
+  sound off nothing is said. A set followed with its clip has "Set complete." from its own timer and the rest's lines once the
+  person has given their reps. The clips fit their places: a test holds the longest recorded ones to it.
+- **During reps** (`Coach`): on the first counted rep after four with nothing said, and at least 6 s of silence, "Keep going." (a
+  set of 20 at its 5th and 15th; a set of 10 hears what it did before); never on a rep the camera saw a mistake in, nor one rep
+  before praise is earned. After a line the next rep is quiet, unless what is due must be heard: a rep's reason, a correction, the
+  answer to either ("Better.", "That one counts.") or "Last one."; "Halfway." and "Two more." are left out then, and praise and
+  encouragement also give way to a count line due on the next rep. Every set of 1 to 60 reps, its form seen or not: never more than
+  five counted reps with nothing said, never two running but for "Last one." (`coach.test.ts`).
+- **During a hold:** "Halfway." from 20 s as before, and "Keep holding." after 15 s held with nothing said, never within 5 s of
+  "Halfway." to come or of the end.
+- **The wordings:** every line said each set has 6, the encouragement at a set's end 20, "Keep going." 12. How often a line was said is
+  kept for the whole workout (one map, handed to each set's `Coach`), so every wording is heard before one comes back; the order is the
+  workout's own, worked out from its id (`wordingAt`). Until 53j each set counted from nothing, so the second wordings of the count's
+  lines were never heard.
+- **The how-to** (Kd, 2026-12-17): once in a workout at most, in the first three workouts with that exercise, then no more until it
+  has not been done for 30 days (`howTos.ts`; a file of the person's own on the phone, never sent, removed with the account). Where the
+  camera says it as its first set is set up (54a), the rest after does not say it again; where a rest has said it, the camera does
+  not.
+- **Later exercises** need nothing: an exercise that joins the Library with a camera file says its `cue` in the rest (a test holds
+  each to it); one counted by hand with no how-to recorded has the rest's other lines.
+- **The player** (`VoiceQueue`) says several clips one after the other; a newer line takes the place of those still to come.
 
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say
   this line after this line … it should be relevent to the scene"*). A line belongs to one
@@ -4350,7 +4383,7 @@ what the member did (a correction, "Good form") stays only for what the camera h
 - **Proper wording** (Kd: Opus's wording through the project was *"very cheap … like
   talking with friend"*). The terms certified coaches use; a correction says what to do in
   a few words; calm; no slang, hype or jokes; one phrase for one thing in every exercise;
-  two or three wordings a line; always a whole sentence, never glued from pieces. The
+  two or three wordings a line, many for a line heard every set (53j); always a whole sentence, never glued from pieces. The
   register: "Lower your hips to knee level." · "Keep your chest up." · "Keep your knees in
   line with your toes." · "Slower on the way down." · "Better. That's the depth." · "Two
   more." · "Set complete. Rest."
@@ -5370,7 +5403,7 @@ The camera in the workout (§11.8 steps 3 to 6):
   camera set or a followed set ended while paused leaves the workout paused. On a phone without the camera every exercise is
   counted by hand on its page and in the filter (`cameraHere`), as its workout is.
 - **Not in 64b-ii:** the form score after the workout and in History (64b-ii-b); the coach's "Rest." and "Next exercise."
-  lines, recorded for 64b and not yet said.
+  lines, recorded for 64b and said since 53j (§12.6).
 
 **As built in 63e (2026-11-29, Kd's drawing of that day; `rulings/2026-11-29-63e.md`).** One exercise, from the Library itself:
 - **The plus** on every exercise's card in the Library, in its picture's top corner (the corner the muscle box and the kind leave
