@@ -51,8 +51,12 @@ Sent to Sentry by the api or the worker; the log line of the same moment holds t
 - **"Razorpay did not say whether a payment came from outside India"** (`billing.payment_origin_unknown`): the plan runs. Open
   that payment on Razorpay's dashboard and treat a foreign one as above. Many of these at once: Razorpay's API changed; read
   its "Payments Entity" page again.
-- **"could not be asked about a payment message for most of a day"** (`billing.event_given_up`): find the subscription on the
-  provider's dashboard and the business in our console, and put right whichever is behind.
+- **"A payment message from Razorpay (or Paddle) could not be finished for most of a day"** (`billing.event_given_up`): find the
+  subscription on the provider's dashboard and the business in our console, and put right whichever is behind. If the log has
+  `billing.refund_bill_missing` for the same business, Razorpay took a payment we set aside and never named it on its bill: the owner
+  has been told it will be refunded in full, so refund it by hand there (Transactions → Payments → that payment → Issue refund).
+- **Any other error with the tag `billing`, and `billing.event_failed` in the log**: one business's payment message hit a fault of our
+  own. The others went on. It is asked again by itself for most of a day, so mend the fault within it.
 
 ## Verify recovered
 

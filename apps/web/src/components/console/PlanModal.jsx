@@ -300,6 +300,8 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
       if (errorCode(err) === 'trial_already_used') setTrialSpent(true);
       if (errorCode(err) === 'email_not_confirmed') setNeedsCode(true);
       if (errorCode(err) === 'owner_email_not_confirmed') setWaitsForOwner(true);
+      // A plan's bill went unpaid since this page was read (4c): read again, so this box turns into the one that pays it.
+      if (errorCode(err) === 'payment_overdue') refreshConsoleOrgsAfterChange();
       setError(errorText(err, "We couldn't start your trial. Please try again."));
     } finally {
       setBusy(false);

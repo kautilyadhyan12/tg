@@ -340,7 +340,11 @@ d("join by invitation (real Postgres)", () => {
         await new Promise((r) => setTimeout(r, 300));
         const answered = await Promise.race([
           small.inject({ method: "GET", url: "/v1/orgs/mine", remoteAddress: nextIp(), cookies: other.owner.cookies }).then((res) => res.statusCode),
-          new Promise<string>((r) => setTimeout(() => r("held up by the joins"), 5000)),
+          new Promise<string>((r) => {
+            setTimeout(() => {
+              r("held up by the joins");
+            }, 5000);
+          }),
         ]);
         release();
         await holding;

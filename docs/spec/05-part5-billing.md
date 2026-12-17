@@ -73,6 +73,20 @@ ever the business's is refunded, whoever paid it. On a plan already the business
 reported to us, its money kept and the plan left running; so is the first payment of a new owner's next plan and of a smaller
 size, which are placed before they take anything.
 
+**AMENDED 2026-12-17 (the two extra passes over this price list; ROADMAP Stage 3 4c, `rulings/2026-12-17-4c.md`).**
+- A size is checked against the members when ANY new plan lands, a new owner's next plan included (4b-vi): its window stays
+  payable for up to a month while the old plan's bigger size lets people in. Too many, and it is cancelled, nothing having been
+  charged; the old plan stays, and the owner is told the two numbers counted at that moment.
+- A payment set aside is not finished until as many paid bills name their payment as Razorpay says it took, so every refund
+  is written down; after most of a day without that, we are told to give it back by hand.
+- A business with a plan whose payment is overdue past its grace starts no free trial: it is told to pay, as Subscribe says. Where
+  one is already beside it, paying the old bill opens the plan again and ends the trial.
+- One business's payment message that fails is put off and reported to us by itself; the minute's other messages go on.
+- A business that changes country on its free trial moves to that country's price list at once: the trial's limit and the scans its
+  members are told of are the new list's; its days and its scans used stay. Nobody already in is removed.
+- A payment set aside (`duplicate`, `too_many_members`, `foreign_card`) was never the business's plan: it holds neither its
+  country nor another business's payment page.
+
 ## 0. Doctrine & schema addenda
 
 **The one rule everything obeys (v1 §10, made operational):** a webhook is

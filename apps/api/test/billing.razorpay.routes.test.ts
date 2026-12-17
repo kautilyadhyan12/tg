@@ -854,13 +854,18 @@ d("an Indian gym pays through Razorpay (real Postgres, fake Razorpay)", () => {
       razorpay.authenticate(win.subscriptionId);
       expect(JSON.parse((await sync(a.gymId, win.checkoutId, a.cookies)).body)).toMatchObject({ state: "paid" });
       reported.length = 0;
-      razorpay.charge(win.subscriptionId);
+      // Razorpay takes a month's payment once that month begins.
+      const nextMonth = () => {
+        razorpay.clock = razorpay.subs.get(win.subscriptionId)?.current_end ?? razorpay.clock;
+        razorpay.charge(win.subscriptionId);
+      };
+      nextMonth();
       expect((await signedWebhook(win.subscriptionId)).statusCode).toBe(200);
       await runWorker();
       expect(reported).toEqual([]);
 
       razorpay.paidWith = { international: true, card: { international: true } };
-      razorpay.charge(win.subscriptionId);
+      nextMonth();
       expect((await signedWebhook(win.subscriptionId)).statusCode).toBe(200);
       await runWorker();
       expect(reported).toHaveLength(1);
