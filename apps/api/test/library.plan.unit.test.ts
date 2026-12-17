@@ -19,17 +19,17 @@ const curl = real("barbell_curl");
 
 /** A row as the database holds it once a file was published: its entry read back. */
 const published = (file: ExerciseFile, exerciseId: string, status?: string, old = false): PublishedRow => {
-  const entry: unknown = JSON.parse(JSON.stringify(entryOf(file, compendium)));
+  const entry: unknown = JSON.parse(JSON.stringify(entryOf(file, compendium, null)));
   return { exerciseId, slug: file.id, status: status ?? file.status, old, entry };
 };
 /** A row whose file went earlier: 'hidden' or 'removed', its entry as it was marked hidden or kept. */
 const gone = (file: ExerciseFile, exerciseId: string, status: "hidden" | "removed", old = false): PublishedRow => ({
   ...published(file, exerciseId, status, old),
-  entry: status === "hidden" ? { ...entryOf(file, compendium), status: "hidden" } : JSON.parse(JSON.stringify(entryOf(file, compendium))),
+  entry: status === "hidden" ? { ...entryOf(file, compendium, null), status: "hidden" } : JSON.parse(JSON.stringify(entryOf(file, compendium, null))),
 });
 
 const plan = (files: ExerciseFile[], rows: PublishedRow[], named: string[] = []) =>
-  planPublish({ files, compendium, rows, named: new Set(named) });
+  planPublish({ files, compendium, voiceOf: () => null, rows, named: new Set(named) });
 
 const nameIn = (entry: unknown): string | undefined => libraryEntrySchema.safeParse(entry).data?.text.en.name;
 const statusIn = (entry: unknown): string | undefined => libraryEntrySchema.safeParse(entry).data?.status;
@@ -41,7 +41,7 @@ describe("the worst thing: a saved set never loses its exercise's name", () => {
     const kept = p.list.find((l) => l.id === "barbell_curl");
     expect(kept).toBeDefined();
     expect(nameIn(kept?.entry)).toBe("Barbell Curl");
-    expect(kept?.entry).toEqual({ ...entryOf(curl, compendium), status: "hidden" });
+    expect(kept?.entry).toEqual({ ...entryOf(curl, compendium, null), status: "hidden" });
     expect(p.markRemoved).toEqual([]);
   });
 
@@ -118,12 +118,12 @@ describe("every case of a file and a row", () => {
 
 describe("an entry", () => {
   it("reads its MET from the Compendium table by its code, never from the old list", () => {
-    expect(entryOf(squat, compendium).met).toBe(3);
-    expect(entryOf(plank, compendium).met).toBe(2.8);
+    expect(entryOf(squat, compendium, null).met).toBe(3);
+    expect(entryOf(plank, compendium, null).met).toBe(2.8);
   });
 
   it("a stored entry read back with its keys in another order is not called changed", () => {
-    const entry = entryOf(squat, compendium);
+    const entry = entryOf(squat, compendium, null);
     const reordered: unknown = Object.fromEntries(Object.entries(entry).reverse());
     expect(canonicalJson(reordered)).toBe(canonicalJson(entry));
     expect(plan([squat], [{ exerciseId: "s", slug: "squat", status: "live", old: true, entry: reordered }]).write).toEqual([]);

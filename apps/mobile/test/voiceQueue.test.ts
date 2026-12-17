@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { readHeard } from "../../../packages/movement/scripts/voiceLines";
+import type { ClipFile } from "../src/camera/voice";
 import { LONGEST_CLIP_MS, STALE_MS, VoiceQueue, type VoiceDeck } from "../src/sound/voiceQueue";
 
 // The coach's voice, one clip at a time (53b-i, round one): the queue the phone's player speaks through, with a deck
 // and a timer handed in.
 
-function rig(fails: readonly number[] = []) {
+function rig(fails: readonly ClipFile[] = []) {
   const log: string[] = [];
   const timers: { then: () => void; ms: number; live: boolean }[] = [];
   /** Each clip asked to play: whether its turn is still current, and a way to make it fail late. */
-  const plays: { file: number; current: () => boolean; fail: () => void }[] = [];
+  const plays: { file: ClipFile; current: () => boolean; fail: () => void }[] = [];
   const deck: VoiceDeck = {
     play: (file, current) => {
       log.push(`play ${String(file)}`);
@@ -268,8 +269,8 @@ describe("several clips asked for together", () => {
   });
 
   it("whoever asked is told of each clip once: heard to its end, or not (dropped, replaced, hushed, unable to play)", async () => {
-    const heard: [number, boolean][] = [];
-    const told = (file: number, ok: boolean) => heard.push([file, ok]);
+    const heard: [ClipFile, boolean][] = [];
+    const told = (file: ClipFile, ok: boolean) => heard.push([file, ok]);
     const { queue, later } = rig([5]);
     queue.speak([1, 2, 3], "lasting", told);
     queue.speak(7, "now", told);
@@ -291,6 +292,19 @@ describe("several clips asked for together", () => {
     later(STALE_MS + 1);
     queue.ended();
     expect(heard.slice(7)).toEqual([[1, true], [6, false]]);
+  });
+
+  it("a downloaded clip, named by its address on the phone, takes its turn among the app's own (53k)", () => {
+    const heard: [ClipFile, boolean][] = [];
+    const { queue, log } = rig();
+    queue.speak([1, "file:///kept/name.m4a", "file:///kept/how.m4a"], "lasting", (file, ok) => heard.push([file, ok]));
+    queue.ended();
+    queue.ended();
+    queue.ended();
+    expect(log.filter((l) => l.startsWith("play"))).toEqual(["play 1", "play file:///kept/name.m4a", "play file:///kept/how.m4a"]);
+    expect(heard).toEqual([[1, true], ["file:///kept/name.m4a", true], ["file:///kept/how.m4a", true]]);
+    queue.speak("file:///kept/how.m4a");
+    expect(log.at(-1)).toBe("play file:///kept/how.m4a");
   });
 
   it("hushed, none of those still to come is ever said", () => {

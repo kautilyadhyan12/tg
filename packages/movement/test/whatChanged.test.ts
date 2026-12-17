@@ -11,8 +11,8 @@ import { join, relative, resolve } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { readingFiles, takenBy } from "../scripts/keptReadings.js";
-import { CLIPS_MODULE } from "../scripts/voiceClips.js";
-import { CLIPS } from "../scripts/voiceLines.js";
+import { CLIPS_MODULE, TRY_MODULE } from "../scripts/voiceClips.js";
+import { CLIPS, EXERCISE_CLIPS } from "../scripts/voiceLines.js";
 import { PULL_REQUEST_FILES } from "./fixtures/pullRequestFiles.js";
 
 const REPO = resolve(import.meta.dirname, "../../..");
@@ -202,7 +202,10 @@ describe("what the movement's tests and proof read", () => {
   it("the phone's files a test opens are in MOVEMENT_READS", () => {
     expect(inRepo(CLIPS)).toBe("apps/mobile/assets/voice");
     expect(inRepo(CLIPS_MODULE)).toBe("apps/mobile/src/camera/voiceClips.ts");
-    expect([`${inRepo(CLIPS)}/breathe_out_0.m4a`, inRepo(CLIPS_MODULE)].filter(neverRead)).toEqual([]);
+    expect(inRepo(TRY_MODULE)).toBe("apps/mobile/src/camera/voiceClipsTry.ts");
+    // An exercise's own clips are the movement package's, which nothing leaves out (53k).
+    expect(inRepo(EXERCISE_CLIPS)).toBe("packages/movement/voice/clips");
+    expect([`${inRepo(CLIPS)}/breathe_out_0.m4a`, inRepo(CLIPS_MODULE), inRepo(TRY_MODULE), `${inRepo(EXERCISE_CLIPS)}/how_squat_1.m4a`].filter(neverRead)).toEqual([]);
     // Beside them, what a movement test opens by a path of its own lies in no folder of the list.
     expect(["packages/shared/library/exercises/squat.json", ".github/workflows/ci.yml", ".gitattributes", ".gitignore", "packages/shared/package.json"].filter(neverRead)).toEqual([]);
   });
@@ -258,6 +261,8 @@ describe.skipIf(!HAS_BASH)("which pull requests leave the movement's tests and p
     ["a shared file moved out from under the movement's door, under both its names", ["packages/shared/src/gymVoice.ts", "packages/shared/src/voice.ts"], "true"],
     ["a coach's clip recorded again", ["apps/mobile/assets/voice/breathe_out_0.m4a"], "true"],
     ["the app's list of clips", ["apps/mobile/src/camera/voiceClips.ts"], "true"],
+    ["Try the camera's list of clips", ["apps/mobile/src/camera/voiceClipsTry.ts"], "true"],
+    ["an exercise's own clip", ["packages/movement/voice/clips/how_squat_1.m4a"], "true"],
     ["the old engine", ["packages/engine/src/counter.ts"], "true"],
     ["the shared settings", ["packages/config/eslint-base.js"], "true"],
     ["this checks file among a server job's", [...SERVER_AND_WEBSITE, ".github/workflows/ci.yml"], "true"],

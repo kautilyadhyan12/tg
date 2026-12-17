@@ -16,25 +16,27 @@ export interface LibraryMediaStore {
   read: (file: LibraryMediaFile) => Promise<Buffer | null>;
 }
 
+/** A file's bytes, or null when there is no such file. */
+export async function bytesAt(path: string | URL): Promise<Buffer | null> {
+  try {
+    return await readFile(path);
+  } catch (err) {
+    if (err instanceof Error && "code" in err && (err.code === "ENOENT" || err.code === "ENOTDIR")) return null;
+    throw err;
+  }
+}
+
 /** A folder of the server's own disk. The name is a checked sha256 with its ending (`libraryMediaFileSchema`), so it
  *  can name nothing outside the folder. */
 export function createDiskMediaStore(dir: string): LibraryMediaStore {
-  return {
-    read: async (file) => {
-      try {
-        return await readFile(join(dir, file));
-      } catch (err) {
-        if (err instanceof Error && "code" in err && (err.code === "ENOENT" || err.code === "ENOTDIR")) return null;
-        throw err;
-      }
-    },
-  };
+  return { read: (file) => bytesAt(join(dir, file)) };
 }
 
-export const mediaType = (file: LibraryMediaFile): "video/mp4" | "image/webp" => (file.endsWith(".mp4") ? "video/mp4" : "image/webp");
+export const mediaType = (file: LibraryMediaFile): "video/mp4" | "audio/mp4" | "image/webp" =>
+  file.endsWith(".mp4") ? "video/mp4" : file.endsWith(".m4a") ? "audio/mp4" : "image/webp";
 
 /** Whether these bytes are the file the name names: their sha256 is the name, and they are what its ending says (a
- *  WebP picture: RIFF, then WEBP; an MP4 clip: "ftyp" as its first box). Anything else is never sent. */
+ *  WebP picture: RIFF, then WEBP; an MP4 clip and an M4A voice clip: "ftyp" as the first box). Anything else is never sent. */
 export function holdsItsName(file: LibraryMediaFile, bytes: Buffer): boolean {
   if (createHash("sha256").update(bytes).digest("hex") !== file.slice(0, 64)) return false;
   if (file.endsWith(".webp")) return bytes.length > 12 && bytes.toString("latin1", 0, 4) === "RIFF" && bytes.toString("latin1", 8, 12) === "WEBP";

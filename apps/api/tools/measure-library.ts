@@ -11,7 +11,7 @@
 import { performance } from "node:perf_hooks";
 import { gzipSync } from "node:zlib";
 import postgres from "postgres";
-import { checkLibrary, exerciseFileSchema, libraryListSchema, type LibraryInput } from "@app/shared";
+import { checkLibrary, exerciseFileSchema, libraryListSchema, type ExerciseVoice, type LibraryInput } from "@app/shared";
 import { canonicalJson, sha256 } from "../src/modules/library/canonical.js";
 import { readLibraryFolder } from "../src/modules/library/folder.js";
 import { planPublish } from "../src/modules/library/plan.js";
@@ -31,7 +31,10 @@ function library200(): LibraryInput {
     if (base === undefined) throw new Error("the real folder is empty");
     const id = `measure_${String(i).padStart(3, "0")}`;
     const text = { en: { ...base.text.en, name: `Measure ${String(i)} ${base.text.en.name}`, otherNames: base.text.en.otherNames.map((n) => `Measure ${String(i)} ${n}`) } };
-    return { name: `${id}.json`, text: JSON.stringify({ ...base, id, text }, null, 2) };
+    // A picture, clip or voice belongs to one exercise, so each measured one names files of its own.
+    const picture = base.picture === null ? null : { ...base.picture, file: `${sha256(`${id} picture`)}.webp` };
+    const clip = base.clip === null ? null : { ...base.clip, file: `${sha256(`${id} clip`)}.mp4` };
+    return { name: `${id}.json`, text: JSON.stringify({ ...base, id, text, picture, clip }, null, 2) };
   });
   return { exerciseFiles, compendium: real.compendium };
 }
@@ -44,6 +47,7 @@ const ms = (x: number): string => `${x.toFixed(1)} ms`;
 
 class RolledBack extends Error {}
 
+const voiceOf = (id: string): ExerciseVoice => ({ name: `${sha256(`${id} name`)}.m4a`, howTo: `${sha256(`${id} how-to`)}.m4a` });
 const input = library200();
 const sql = postgres(url, { prepare: false, max: 1 });
 try {
@@ -55,7 +59,7 @@ try {
     const t0 = performance.now();
     const checked = checkLibrary(input);
     if (checked.compendium === null || checked.faults.length > 0) throw new Error("the measured files are faulty");
-    const plan = planPublish({ files: checked.exercises, compendium: checked.compendium, rows: [], named: new Set() });
+    const plan = planPublish({ files: checked.exercises, compendium: checked.compendium, voiceOf, rows: [], named: new Set() });
     const list = libraryListSchema.parse({ exercises: plan.list.map((l) => l.entry), camera: [] });
     body = canonicalJson(list);
     sha256(body);
@@ -64,7 +68,7 @@ try {
     const t1 = performance.now();
     await sql
       .begin(async (tx) => {
-        await publishLibrary(tx, input);
+        await publishLibrary(tx, input, voiceOf);
         throw new RolledBack();
       })
       .catch((err: unknown) => {

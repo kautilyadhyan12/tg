@@ -3,6 +3,7 @@
 // camera data. The server sends it from a numbered copy; its fingerprint is the copy's sha256 and
 // the reply's ETag, so a phone that already holds it is answered "not changed" (304).
 import { z } from "zod";
+import { exerciseVoiceSchema } from "../voice.js";
 import { exerciseFileSchema, metSchema } from "./exerciseFile.js";
 
 /** An exercise in the download:
@@ -12,11 +13,13 @@ import { exerciseFileSchema, metSchema } from "./exerciseFile.js";
 export const LIBRARY_ENTRY_STATUSES = ["live", "retired", "hidden"] as const;
 export type LibraryEntryStatus = (typeof LIBRARY_ENTRY_STATUSES)[number];
 
-/** One exercise as the download carries it: its file, with its status, and the MET read from the
- *  Compendium table by the file's code. */
+/** One exercise as the download carries it: its file, with its status, the MET read from the
+ *  Compendium table by the file's code, and its own voice (53k), read from the recordings when it is
+ *  published; absent where none is recorded. */
 export const libraryEntrySchema = exerciseFileSchema.extend({
   status: z.enum(LIBRARY_ENTRY_STATUSES),
   met: metSchema,
+  voice: exerciseVoiceSchema.optional(),
 });
 export type LibraryEntry = z.infer<typeof libraryEntrySchema>;
 

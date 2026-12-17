@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Say } from "@app/movement";
-import type { RunExercise, WorkoutRun } from "@app/shared";
+import { exerciseVoiceOf, type RunExercise, type WorkoutRun } from "@app/shared";
 import { readFiles, readHeard } from "../../../packages/movement/scripts/voiceLines";
 import { CAMERA_EXERCISES } from "../src/camera/cameraExercises";
 import { HOW_TO_AGAIN_MS, HOW_TO_WORKOUTS, createHowTos, howTosIn, type HowTos } from "../src/camera/howTos";
 import { COACH_WORDS, VOICE, clipOf, wordingAt, wordsFor, type Clip } from "../src/camera/voice";
-import { HOW_TO_AT_MS, HOW_TO_REST_MS, NAMED_MS, NEXT_AT_MS, READY_AT_MS, READY_REST_MS, SHORT_REST_MS, WorkoutCoach, howToOf } from "../src/camera/workoutCoach";
+import { HOW_TO_AT_MS, HOW_TO_REST_MS, NAMED_MS, NEXT_AT_MS, READY_AT_MS, READY_REST_MS, SHORT_REST_MS, WorkoutCoach } from "../src/camera/workoutCoach";
 import { cameraSetOf, press, startRun, type Press } from "../src/library/workoutRun";
 import { VoiceQueue } from "../src/sound/voiceQueue";
 
@@ -15,10 +15,24 @@ import { VoiceQueue } from "../src/sound/voiceQueue";
 // THE WORST THING THIS JOB COULD DO TO A REAL PERSON: teach them another exercise's movement just before they lift, or tell
 // them in a rest that they did the set wrong, or right, when no camera saw it. That comes first.
 
+/** Every recorded clip, its place in this list the number the player knows it by, and how long it lasts. */
+const HEARD = readHeard();
+const CLIPS = HEARD?.clips ?? [];
+/** Every how-to's words, by the exercise whose camera file gives them. */
+const CUES = new Map(readFiles().exercises.flatMap((e): [string, string][] => (e.cue === undefined ? [] : [[e.id, e.cue.words]])));
+/** An exercise's own voice as the server publishes it and the Library names it (53k). */
+const voiceOf = (id: string): Pick<RunExercise, "voice"> => {
+  const voice = HEARD === null ? null : exerciseVoiceOf(HEARD, id, CUES.get(id) ?? null);
+  return voice === null ? {} : { voice };
+};
+/** Where the phone keeps a downloaded file. */
+const KEPT = "file:///documents/library-media/";
+const all = (file: string): string => `${KEPT}${file}`;
+
 const T0 = Date.parse("2026-12-17T10:00:00.000Z");
 const DAY = 24 * 60 * 60_000;
 const sets = (n: number, target: number, rest: number | null = 60): RunExercise["sets"] => Array.from({ length: n }, () => ({ target, weightGrams: null, restSeconds: rest }));
-const exercise = (id: string, n: number, rest: number | null = 60, more: Partial<RunExercise> = {}): RunExercise => ({ exercise: id, name: id, kind: "strength", measuredIn: "reps", barbell: false, sets: sets(n, 10, rest), ...more });
+const exercise = (id: string, n: number, rest: number | null = 60, more: Partial<RunExercise> = {}): RunExercise => ({ exercise: id, name: id, kind: "strength", measuredIn: "reps", barbell: false, sets: sets(n, 10, rest), ...voiceOf(id), ...more });
 /** Counted by hand: no camera for it on this phone. */
 const squat = (n: number, rest: number | null = 60) => exercise("squat", n, rest);
 const curl = (n: number, rest: number | null = 60) => exercise("barbell_curl", n, rest);
@@ -28,7 +42,10 @@ const cameraJump = (n: number, rest: number | null = 60) => exercise("squat_jump
 /** No how-to is recorded for it. */
 const plank = (n: number, rest: number | null = 60): RunExercise => ({ ...exercise("plank", n, rest), measuredIn: "time", sets: sets(n, 30, rest) });
 
-const wordsOf = (c: Clip): string => VOICE.lines.find((l) => l.id === c.id)?.wordings[c.index] ?? "no such line";
+/** A clip as the player plays it: the very file it names, a downloaded one by its bytes' sha256, one of the app's own by its name. */
+const fileOf = (c: Clip): number => CLIPS.findIndex((x) => (c.from === undefined ? x.file === `${c.id}_${String(c.index + 1)}.m4a` : c.from === `${KEPT}${x.sha256}.m4a`));
+/** What that file was heard saying. */
+const wordsOf = (c: Clip): string => CLIPS[fileOf(c)]?.words ?? "no such clip";
 const GREAT: Say = { words: COACH_WORDS.greatSet, kind: "set complete", times: 0, t: 0 };
 const PLAIN: Say = { words: COACH_WORDS.setComplete, kind: "set complete", times: 0, t: 0 };
 
@@ -39,14 +56,11 @@ interface Line {
   words: string;
 }
 
-/** Every recorded clip, its place in this list the number the player knows it by, and how long it lasts. */
-const CLIPS = readHeard()?.clips ?? [];
-const fileOf = (c: Clip): number => CLIPS.findIndex((x) => x.file === `${c.id}_${String(c.index + 1)}.m4a`);
 /** How long the phone takes to start a clip, ms. */
 const START = 400;
 const HOLD_STILL: Say = { words: COACH_WORDS.holdStill, kind: "hold still", times: 0, t: 0 };
 /** The how-to as the camera's own coach says it while a set is set up. */
-const howToSay = (id: string): Say => ({ words: howToOf(id) ?? "", kind: "how to", times: 0, t: 0 });
+const howToSay = (id: string): Say => ({ words: CUES.get(id) ?? "", kind: "how to", times: 0, t: 0 });
 
 /** One workout on a phone: its presses, its clock read four times a second as the app's is, and all the coach says. */
 class Phone {
@@ -64,7 +78,7 @@ class Phone {
   readonly queue = new VoiceQueue<number>(
     {
       play: (file) => {
-        this.playing = { file, until: this.now + START + (CLIPS[file]?.seconds ?? 0) * 1000 };
+        this.playing = { file: Number(file), until: this.now + START + (CLIPS[Number(file)]?.seconds ?? 0) * 1000 };
         return Promise.resolve();
       },
       stop: () => {
@@ -78,12 +92,12 @@ class Phone {
     () => this.now,
   );
 
-  constructor(exercises: RunExercise[], readonly howTos: HowTos = createHowTos(null), at = T0, id = "11111111-1111-4111-8111-111111111111") {
+  constructor(exercises: RunExercise[], readonly howTos: HowTos = createHowTos(null), at = T0, id = "11111111-1111-4111-8111-111111111111", kept: (file: string) => string | null = all) {
     this.now = at;
     const run = startRun({ workoutId: id, name: "Legs", now: at, timeZone: "UTC", exercises });
     if (run === null) throw new Error("no workout");
     this.run = run;
-    this.coach = new WorkoutCoach(run, howTos);
+    this.coach = new WorkoutCoach(run, howTos, kept);
   }
 
   press(p: Press): this {
@@ -112,7 +126,9 @@ class Phone {
 
   /** What the camera's own coach says, in a set of the exercise the workout is at. */
   camera(say: Say): this {
-    const clip = this.coach.clip(say, this.run.exercises[this.run.ex]?.exercise ?? "");
+    const here = this.run.exercises[this.run.ex];
+    if (here === undefined) throw new Error("no exercise here");
+    const clip = this.coach.clip(say, here);
     if (clip !== null) this.say([clip], "now");
     return this;
   }
@@ -153,27 +169,39 @@ class Phone {
 const ids = (phone: Phone): string[] => phone.heard().map(([id]) => id);
 
 describe("the worst thing first", () => {
-  const files = readFiles();
-  /** Every how-to's words, by the exercise whose file gives them. */
-  const cues = new Map(files.exercises.flatMap((e): [string, string][] => (e.cue === undefined ? [] : [[e.id, e.cue.words]])));
+  const nameLine = (id: string): string | undefined => VOICE.lines.find((l) => l.id === `name_${id}`)?.wordings[0];
 
   it.each([60, 30, 15])("in every rest of %i s, the name and the how-to are the coming exercise's own, whatever was done before it", (rest) => {
-    const all = CAMERA_EXERCISES.flatMap((e) => (e.libraryId === null ? [] : [e.libraryId]));
-    expect(all.length).toBeGreaterThan(10);
-    for (const before of all) {
-      for (const coming of all) {
+    const every = CAMERA_EXERCISES.flatMap((e) => (e.libraryId === null ? [] : [e.libraryId]));
+    expect(every.length).toBeGreaterThan(10);
+    for (const before of every) {
+      for (const coming of every) {
         if (before === coming) continue;
         const phone = new Phone([exercise(before, 1, rest), exercise(coming, 1)]).set().wait(rest - 1);
         const said = phone.lines.filter((l) => l.id.startsWith("how_") || l.id.startsWith("name_"));
-        expect(said.map((l) => l.id === `name_${coming}` ? "its name" : l.words), `${before} then ${coming}`).toEqual(["its name", cues.get(coming)]);
+        // The words each very file was heard saying.
+        expect(said.map((l) => l.words), `${before} then ${coming}`).toEqual([nameLine(coming), CUES.get(coming)]);
       }
     }
   });
 
-  it("a Library exercise whose own file has a how-to says that one, and no exercise says another's", () => {
-    for (const e of CAMERA_EXERCISES) if (e.libraryId !== null) expect(howToOf(e.libraryId), e.libraryId).toBe(cues.get(e.libraryId) ?? null);
-    expect(howToOf("plank")).toBeNull();
-    expect(howToOf("no_such_exercise")).toBeNull();
+  it("the camera's how-to is the file of the exercise being done, whatever words it was asked for with", () => {
+    const ids = [...CUES.keys()];
+    expect(ids.length).toBeGreaterThan(60);
+    ids.forEach((id, i) => {
+      const phone = new Phone([exercise(id, 2, 60, { camera: true })]);
+      const here = phone.run.exercises[0];
+      if (here === undefined) throw new Error("no exercise");
+      // Asked for with another exercise's words, as a camera file changed since the recording would.
+      const clip = phone.coach.clip(howToSay(ids[(i + 1) % ids.length] ?? ""), here);
+      expect(clip === null ? null : wordsOf(clip), id).toBe(CUES.get(id));
+    });
+  });
+
+  it("a file of the exercise that has not come to this phone is silence, never another file", () => {
+    const missing = new Phone([squat(1), curl(1)], createHowTos(null), T0, undefined, () => null).set().wait(61);
+    expect(ids(missing)).toEqual(["set_complete", "rest", "encourage", "next_exercise", "get_ready"]);
+    expect(missing.said).toEqual(missing.said.filter((id) => !/^(how|name)_/.test(id)));
   });
 
   it("no wording of a line said by the clock says how the set or the rep was done: no correction, no praise of form, no count", () => {
@@ -405,6 +433,59 @@ describe("an exercise with no how-to recorded", () => {
   });
 });
 
+// 53k: an exercise's name and how-to are downloaded with it, so a member may begin before they have come, or with no internet.
+describe("an exercise's voice not on this phone yet", () => {
+  const comes = (here: Set<string>) => (file: string) => (here.has(file) ? all(file) : null);
+  const files = (e: RunExercise): string[] => [e.voice?.name, e.voice?.howTo].filter((f): f is string => typeof f === "string");
+  const phoneWith = (here: Set<string>, exercises: RunExercise[]): Phone => new Phone(exercises, createHowTos(null), T0, undefined, comes(here));
+
+  it("not here in the first rest, come by the second: the how-to is still owed, and said then, whole", () => {
+    const here = new Set<string>();
+    const phone = phoneWith(here, [squat(3)]).set().wait(61);
+    expect(ids(phone)).toEqual(["set_complete", "rest", "encourage", "get_ready"]);
+    expect(phone.coach.howToDue("squat", phone.now)).toBe(true);
+    for (const f of files(squat(1))) here.add(f);
+    expect(ids(phone.set().wait(61))).toContain("how_squat");
+    expect(phone.said).toContain("how_squat");
+    expect(ids(phone.set())).toEqual(["workout_complete"]);
+  });
+
+  it("the name come and the how-to not: the name is said, and \"Get ready.\" has the short rest's room", () => {
+    const name = curl(1).voice?.name ?? "";
+    expect(ids(phoneWith(new Set([name]), [squat(1, 15), curl(1)]).set().wait(16))).toEqual(["set_complete", "next_exercise", "name_barbell_curl", "get_ready"]);
+  });
+
+  it("Start pressed at once: come while the first camera set is set up, the camera's coach says it; not come, the rest after it does", () => {
+    const here = new Set<string>();
+    const early = phoneWith(here, [cameraSquat(2)]).press({ kind: "way", way: "camera" });
+    expect(early.coach.howToDue("squat", early.now)).toBe(true);
+    early.camera(howToSay("squat")).wait(2);
+    expect(early.said).toEqual([]);
+    for (const f of files(squat(1))) here.add(f);
+    expect(early.cameraSet().wait(61).said).toContain("how_squat");
+    const late = phoneWith(here, [cameraSquat(2)]).press({ kind: "way", way: "camera" }).camera(howToSay("squat")).wait(10);
+    expect(late.said).toEqual(["how_squat"]);
+  });
+
+  it("a workout kept from before its exercises named their voice goes on, with the rest's other lines", () => {
+    const before = (e: RunExercise): RunExercise => {
+      const old = { ...e };
+      delete old.voice;
+      return old;
+    };
+    expect(ids(new Phone([before(squat(1)), before(curl(1))]).set().wait(61))).toEqual(["set_complete", "rest", "encourage", "next_exercise", "get_ready"]);
+  });
+
+  it("none of it ever comes: no how-to is counted as heard", () => {
+    const howTos = createHowTos(null);
+    for (const n of [1, 2, 3, 4]) {
+      const phone = new Phone([squat(2)], howTos, T0 + n * DAY, `11111111-1111-4111-8111-00000000000${String(n)}`, () => null);
+      while (!phone.over) phone.set().wait(61);
+    }
+    expect(howTos.due("squat", "w5", T0 + 5 * DAY)).toBe(true);
+  });
+});
+
 describe("the rest changed, left or paused", () => {
   it("Skip rest stops what is being said, and says nothing more of it", () => {
     const phone = new Phone([squat(2)]).set().wait(47);
@@ -512,7 +593,7 @@ describe("a member who trains every day", () => {
 
   it("the how-to is heard once a workout, in the first three with the exercise, then no more", () => {
     const howTos = createHowTos(null);
-    const squats = howToOf("squat") ?? "";
+    const squats = CUES.get("squat") ?? "";
     const heard = Array.from({ length: 30 }, (_, n) => everyday(howTos, T0 + n * DAY, idOf(n)).filter((w) => w === squats).length);
     expect(heard).toEqual([1, 1, 1, ...Array.from({ length: 27 }, () => 0)]);
     expect(HOW_TO_WORKOUTS).toBe(3);
@@ -520,7 +601,7 @@ describe("a member who trains every day", () => {
 
   it("not done for 30 days, it is heard again, once, in the workout that comes back to it", () => {
     const howTos = createHowTos(null);
-    const squats = howToOf("squat") ?? "";
+    const squats = CUES.get("squat") ?? "";
     const on = (day: number): number => everyday(howTos, T0 + day * DAY, idOf(day)).filter((w) => w === squats).length;
     expect([0, 1, 2, 3].map(on)).toEqual([1, 1, 1, 0]);
     // 29 days after the last, 31 days after that, and the day after.
@@ -610,7 +691,7 @@ describe("what the phone keeps of the how-tos", () => {
 });
 
 describe("the recorded clips fit their places in a rest", () => {
-  const clips = readHeard()?.clips ?? [];
+  const clips = CLIPS;
   const longest = (prefix: string): number => Math.max(...clips.filter((c) => c.file.startsWith(prefix)).map((c) => c.seconds)) * 1000;
   /** "Next exercise.", a name and a how-to, each the longest of its kind. */
   const announced = START + longest("next_exercise_") + START + longest("name_") + START + longest("how_");
@@ -627,9 +708,11 @@ describe("the recorded clips fit their places in a rest", () => {
   it("in a short rest another exercise's name and how-to end with the rest, and leave room for \"Get ready.\" from 22 s; every recorded pair", () => {
     const end = START + longest("set_complete_");
     const pairs = files.exercises.map((e) => {
-      const clip = (prefix: string) => (clips.find((c) => c.file === `${prefix}${e.id}_1.m4a`)?.seconds ?? 0) * 1000;
-      return [e.id, end + START + longest("next_exercise_") + START + clip("name_") + START + clip("how_")] as const;
+      const { voice } = voiceOf(e.id);
+      const lasts = (file: string | null | undefined) => (clips.find((c) => `${c.sha256}.m4a` === file)?.seconds ?? Number.NaN) * 1000;
+      return [e.id, end + START + longest("next_exercise_") + START + lasts(voice?.name) + START + lasts(voice?.howTo)] as const;
     });
+    expect(pairs.filter(([, ms]) => Number.isNaN(ms))).toEqual([]);
     expect(pairs.filter(([, ms]) => ms > HOW_TO_REST_MS)).toEqual([]);
     expect(pairs.filter(([, ms]) => ms > READY_REST_MS - READY_AT_MS)).toEqual([]);
   });

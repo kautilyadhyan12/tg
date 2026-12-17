@@ -6,7 +6,8 @@
 // stays, byte for byte, as long as it is still the very clip heard saying its line; with --find <recordings>, every wording
 // with no clip, or whose clip is not as loud as the rest, is looked for by its words in any of them, in any order (53j). Each part is
 // cut at its pauses into one clip a wording, its loudness evened (EBU R128, -16 LUFS), kept as AAC in the app
-// (apps/mobile/assets/voice), and read back as text by whisper.cpp: every clip must say exactly its own wording, or
+// (apps/mobile/assets/voice) or, an exercise's name and how-to, beside the lines for the phone to download
+// (packages/movement/voice/clips, 53k), and read back as text by whisper.cpp: every clip must say exactly its own wording, or
 // nothing at all is written. What each clip was heard saying is kept in packages/movement/voice/heard.json.
 //
 // whisper.cpp lives outside git, on the laptop only (Kd's yes, 53b-i's plan): `WHISPER_CLI` and `WHISPER_MODEL` name it,
@@ -19,9 +20,9 @@ import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync
 import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { clipName, type VoiceHeard } from "@app/shared/movement";
-import { CLIPS, HEARD_FILE, newWordings, partsOf, readHeard, readVoice, scriptParts, wordingsOf, type Wording } from "./voiceLines.js";
+import { CLIPS, EXERCISE_CLIPS, HEARD_FILE, clipFolder, clipPath, newWordings, partsOf, readHeard, readVoice, scriptParts, wordingsOf, type Wording } from "./voiceLines.js";
 import { LEVEL, atLevel, foundIn, heardOf, loudnessOf, QUIET_DB, QUIET_S, saysIt, silencesOf, silentClip, spansOf, stretchesOf, type Silence, type Span } from "./voiceCut.js";
-import { CLIPS_MODULE, clipsModule } from "./voiceClips.js";
+import { CLIPS_MODULE, TRY_MODULE, clipsModule, tryModule } from "./voiceClips.js";
 
 const WHISPER_HOME = join(homedir(), "tools", "whisper.cpp-1.9.5");
 const READER = process.env.WHISPER_CLI ?? join(WHISPER_HOME, "bin", "Release", "whisper-cli.exe");
@@ -125,7 +126,7 @@ if (fresh) {
     const name = clipName(w.line, w.index);
     if (cutting.has(name)) continue;
     const old = heardBefore?.clips.find((c) => c.file === name && c.words === w.words);
-    const file = join(CLIPS, name);
+    const file = clipPath(name);
     const sha = old === undefined ? null : createHash("sha256").update(readFileSync(file)).digest("hex");
     if (old === undefined || sha !== old.sha256) wrong.push(name);
     else kept.set(name, old);
@@ -137,7 +138,7 @@ if (find) {
   for (const w of wordingsOf(voice)) {
     const name = clipName(w.line, w.index);
     const old = heardBefore?.clips.find((c) => c.file === name && c.words === w.words);
-    if (old !== undefined && atLevel(old.lufs) && shaOf(join(CLIPS, name)) === old.sha256) kept.set(name, old);
+    if (old !== undefined && atLevel(old.lufs) && shaOf(clipPath(name)) === old.sha256) kept.set(name, old);
     else wanted.push(w);
   }
 }
@@ -283,9 +284,11 @@ try {
     console.log(`\nNothing written. ${String(refused.length)} to put right (generate that part again, or that line alone and give it with --redo):\n  ${refused.join("\n  ")}`);
     process.exitCode = 1;
   } else {
-    mkdirSync(CLIPS, { recursive: true });
     const keep = new Set([...rows.map((r) => r.file), ...kept.keys()]);
-    for (const old of readdirSync(CLIPS)) if (old.endsWith(".m4a") && !keep.has(old)) unlinkSync(join(CLIPS, old));
+    for (const folder of [CLIPS, EXERCISE_CLIPS]) {
+      mkdirSync(folder, { recursive: true });
+      for (const old of readdirSync(folder)) if (old.endsWith(".m4a") && (!keep.has(old) || clipFolder(old) !== folder)) unlinkSync(join(folder, old));
+    }
     // Every wording's clip, in the lines' order: the one just cut, or with --new the one kept from before.
     const clips: VoiceHeard["clips"] = wordingsOf(voice).flatMap((w) => {
       const name = clipName(w.line, w.index);
@@ -293,16 +296,17 @@ try {
       if (old !== undefined) return [old];
       const r = rows.find((x) => x.file === name);
       if (r === undefined) return [];
-      copyFileSync(r.m4a, join(CLIPS, r.file));
-      const sha256 = createHash("sha256").update(readFileSync(join(CLIPS, r.file))).digest("hex");
+      copyFileSync(r.m4a, clipPath(r.file));
+      const sha256 = createHash("sha256").update(readFileSync(clipPath(r.file))).digest("hex");
       return [{ file: r.file, words: r.wording.words, heard: r.heard, by: r.by, sha256, seconds: Math.round(r.seconds * 100) / 100, lufs: Math.round(r.lufs * 10) / 10 }];
     });
     const record: VoiceHeard = { version: voice.version, voice: `${voice.voice.name}, ${voice.voice.model}`, reader: `whisper.cpp 1.9.5: ${MODELS.map(modelName).join(", then ")} where the one before did not hear the clip`, clips };
     writeFileSync(HEARD_FILE, `${JSON.stringify(record, null, 2)}\n`);
     writeFileSync(CLIPS_MODULE, clipsModule(voice));
-    const bytes = clips.reduce((n, c) => n + statSync(join(CLIPS, c.file)).size, 0);
+    writeFileSync(TRY_MODULE, tryModule(voice));
+    const bytes = clips.reduce((n, c) => n + statSync(clipPath(c.file)).size, 0);
     const told = fresh || find ? `${String(rows.length)} new clips, ${String(kept.size)} kept as they were heard; all ${String(clips.length)}` : `All ${String(clips.length)} clips`;
-    console.log(`\n${told} say their own words: written to apps/mobile/assets/voice (${(bytes / 1024).toFixed(0)} KB), with heard.json and the app's list of clips.`);
+    console.log(`\n${told} say their own words: written to apps/mobile/assets/voice and packages/movement/voice/clips (${(bytes / 1024).toFixed(0)} KB), with heard.json and the app's lists of clips.`);
   }
 } finally {
   rmSync(work, { recursive: true, force: true });

@@ -164,3 +164,25 @@ export type VoiceHeard = z.infer<typeof voiceHeardSchema>;
 
 /** A clip's file name: the line's id and the wording's place, from 1. */
 export const clipName = (line: Pick<VoiceLine, "id">, wordingIndex: number): string => `${line.id}_${String(wordingIndex + 1)}.m4a`;
+
+/** Whether a line, or a clip, is one exercise's own: its how-to or its name. Those are kept in packages/movement/voice/clips and
+ *  downloaded with the exercise's picture and clip (53k), so that the app stays the same size however many exercises there are;
+ *  every other line's clips are in the app. */
+export const ofOneExercise = (idOrFile: string): boolean => idOrFile.startsWith(HOW_TO) || idOrFile.startsWith(NAME);
+
+/** A voice clip's file on the server and on the phone: its own sha256, as a picture's and a clip's, so the name can only ever
+ *  fetch the recording it names. */
+export const voiceFileSchema = z.string().regex(/^[0-9a-f]{64}\.m4a$/, { message: "a voice clip is named by its sha256: 64 hex digits, then .m4a" });
+
+/** An exercise's own voice (53k), in the Library's download: its name spoken, and how to do it. Null: not recorded. */
+export const exerciseVoiceSchema = z.object({ name: voiceFileSchema.nullable(), howTo: voiceFileSchema.nullable() }).strict();
+export type ExerciseVoice = z.infer<typeof exerciseVoiceSchema>;
+
+/** An exercise's own voice, found by what each clip was heard saying: the name is the clip of its own name line; the how-to is
+ *  the how-to clip heard saying the very words its camera file gives (`cue`), never another's. Null where it has neither. */
+export function exerciseVoiceOf(heard: VoiceHeard, exercise: string, cue: string | null): ExerciseVoice | null {
+  const fileOf = (clip: VoiceHeard["clips"][number] | undefined): string | null => (clip === undefined ? null : `${clip.sha256}.m4a`);
+  const name = fileOf(heard.clips.find((c) => c.file === clipName({ id: `${NAME}${exercise}` }, 0)));
+  const howTo = cue === null ? null : fileOf(heard.clips.find((c) => c.file.startsWith(HOW_TO) && c.words === cue));
+  return name === null && howTo === null ? null : { name, howTo };
+}

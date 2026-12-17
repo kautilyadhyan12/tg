@@ -1,3 +1,4 @@
+import type { Say } from "@app/movement";
 import { useCameraPermissions } from "expo-camera";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
@@ -6,6 +7,7 @@ import { CAMERA_EXERCISES, type CameraExercise } from "../../camera/cameraExerci
 import { FOLLOW_TICK_MS, followPress, followSounds, startFollow, targetAfterFollow, type Follow, type FollowPress } from "../../camera/followAlong";
 import { LiveSet } from "../../camera/liveSet";
 import { PoseCameraView } from "../../camera/poseCameraNative";
+import { loadTryHowTos, tryClipOf } from "../../camera/tryHowTos";
 import { clipFor, clipOf } from "../../camera/voice";
 import { ended, pressTry, shownOffset, shownReps, startTry, type TryPress, type TrySet } from "../../camera/trySet";
 import { cameraToldFile } from "../../library/files";
@@ -35,6 +37,12 @@ export { FOLLOW_TICK_MS };
 
 const AWAKE_TAG = "camera";
 
+/** Says what the camera's coach says, an exercise's how-to from this copy's own clips (53k). */
+const sayHere = (say: Say): void => {
+  const clip = tryClipOf(say);
+  if (clip !== null) soundNative?.speak(clip);
+};
+
 type Step = { kind: "first"; exercise: CameraExercise } | { kind: "set"; exercise: CameraExercise };
 
 export function TryCameraLink() {
@@ -49,6 +57,7 @@ export function TryCameraLink() {
   // it once, when first shown (the engine hunt's A3).
   useEffect(() => {
     if (!shown) return undefined;
+    loadTryHowTos();
     const heard = AppState.addEventListener("change", (state) => {
       if (state === "active") void read().catch(() => undefined);
     });
@@ -271,6 +280,7 @@ function TrySetScreen({ exercise, onClose }: { exercise: CameraExercise; onClose
       of={timed ? `/ ${holdWords(set.target)}` : `/ ${String(set.target)}`}
       paused={set.paused || result !== null}
       sound={soundOn}
+      say={sayHere}
       now={{ byHand: shownOffset(set), target: set.target }}
       stopped={stopped}
       reference={referenceOf("tile", !set.paused && result === null)}

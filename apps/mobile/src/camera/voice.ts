@@ -1,20 +1,27 @@
 import { coachWords, type CoachWords, type Say } from "@app/movement";
 import voiceJson from "@app/movement/voice/lines.json";
-import { NAME, voiceSchema, type Voice, type VoiceWhen } from "@app/shared";
+import { voiceSchema, type Voice, type VoiceWhen } from "@app/shared";
 
 // The coach's voice (ROADMAP Stage 5 53b-i; spec Part 2 §12.6): the lines file the engine's coach speaks from, checked
 // once, and which clip says a line. A line is found by its first wording, the screen's own words; the coach says its
 // wordings in turn, all of them before one comes back, in an order of the workout's own (53j, Kd 2026-12-17: a member who
 // trains every day tires of the same words), so a line that comes back is said another way.
+//
+// An exercise's own clips, its name and its how-to, are not in the app: they are downloaded with it (53k, `workoutCoach.ts`).
 
 export const VOICE: Voice = voiceSchema.parse(voiceJson);
 export const COACH_WORDS: CoachWords = coachWords(VOICE);
 
-/** A clip: its line's id and the wording's place in it. */
+/** A clip: its line's id and the wording's place in it. `from`: where an exercise's own clip is, its file on this phone (53k);
+ *  without it, the clip is one of the app's own (`VOICE_CLIPS`). */
 export interface Clip {
   readonly id: string;
   readonly index: number;
+  readonly from?: ClipFile;
 }
+
+/** What the phone's player plays: one of the app's own sounds, by Metro's number, or a file's address on this phone. */
+export type ClipFile = number | string;
 
 /** A number from a text, always the same one for the same text (FNV-1a, its bits then mixed). */
 function numberOf(text: string): number {
@@ -43,12 +50,6 @@ export function clipOf(say: Pick<Say, "words" | "times">, order = "", voice: Voi
 
 /** A set's or the workout's own line: one of each, unlike the files' words and the exercises' names. */
 export type OwnWhen = Exclude<VoiceWhen, "rule" | "name">;
-
-/** An exercise's name, spoken; null until it is recorded. */
-export function nameOf(exercise: string, voice: Voice = VOICE): Clip | null {
-  const line = voice.lines.find((l) => l.id === `${NAME}${exercise}`);
-  return line === undefined ? null : { id: line.id, index: 0 };
-}
 
 /** The set's or the workout's own line for this ("get ready", "halfway"), as the coach's words for it: its first wording. */
 export function wordsFor(when: OwnWhen, voice: Voice = VOICE): string {

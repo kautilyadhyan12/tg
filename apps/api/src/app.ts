@@ -47,6 +47,7 @@ import { registerPushRoutes } from "./modules/push/routes.js";
 import { registerReminderRoutes } from "./modules/reminders/routes.js";
 import { registerExerciseRoutes } from "./modules/exercises/routes.js";
 import { createDiskMediaStore, MEDIA_FOLDER, type LibraryMediaStore } from "./modules/library/media.js";
+import { withVoices } from "./modules/library/voice.js";
 import { registerLibraryRoutes } from "./modules/library/routes.js";
 import { registerTrainingRoutes } from "./modules/training/routes.js";
 import { registerGamificationRoutes } from "./modules/gamification/routes.js";
@@ -485,7 +486,7 @@ export async function buildApp(
   registerReminderRoutes(app, { sql, redis, ...(overrides.reminders?.now === undefined ? {} : { now: overrides.reminders.now }) });
   registerExerciseRoutes(app, { sql });
   // An exercise's picture and clip: the server's own disk until Cloudflare R2 (Stage 4 item 4).
-  registerLibraryRoutes(app, { sql, media: overrides.libraryMedia ?? createDiskMediaStore(config.LIBRARY_MEDIA_DIR ?? MEDIA_FOLDER) });
+  registerLibraryRoutes(app, { sql, media: overrides.libraryMedia ?? withVoices(createDiskMediaStore(config.LIBRARY_MEDIA_DIR ?? MEDIA_FOLDER)) });
   registerTrainingRoutes(app, { sql, redis, news, ...(overrides.training?.now === undefined ? {} : { now: overrides.training.now }) });
   registerGamificationRoutes(app, { sql });
   registerGoalRoutes(app, { sql, ...(overrides.goals?.now === undefined ? {} : { now: overrides.goals.now }) });

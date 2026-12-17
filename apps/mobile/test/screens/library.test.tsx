@@ -135,6 +135,11 @@ async function openLibrary(ask: Ask) {
   await render(<App extra={extra} store={memoryStore(kept(1))} ask={ask} />);
   await fireEvent.press(await screen.findByRole("tab", { name: "Workout" }));
 }
+/** The Library open with this many cards. Its whole number is said on the screen only from 200 exercises on (53k). */
+const cardsListed = (count: number) =>
+  waitFor(() => {
+    expect(screen.getAllByRole("button", { name: /^(Add .+ to|Remove .+ from) My Workout$/ })).toHaveLength(count);
+  });
 const openExercise = async (name: RegExp) => {
   await fireEvent.press(await screen.findByRole("button", { name }));
 };
@@ -318,7 +323,7 @@ describe("62a: each exercise's own picture", () => {
   it("every exercise in the real folder is offered, each with the app's picture until its own has come", async () => {
     const all = readdirSync(FOLDER);
     await openLibrary(libraryServer({ library: () => ({ status: 200, body: download([], "b".repeat(64), all) }) }).ask);
-    expect(await screen.findByText(`${String(all.length)} exercises · A to Z`)).toBeTruthy();
+    await cardsListed(all.length);
     await settle(50);
     for (const name of all) expect(screen.getByTestId(`kind-picture-${name.replace(/\.json$/, "")}`)).toBeTruthy();
   });
@@ -688,7 +693,7 @@ describe("53h: kept pictures and clips cleaned up, and fetched two at a time", (
     forgetAskedMedia();
   });
   const BYTES = new Map<string, string>();
-  const named = (text: string, ending: "webp" | "mp4") => {
+  const named = (text: string, ending: "webp" | "mp4" | "m4a") => {
     const name = `${sha(text)}.${ending}`;
     BYTES.set(name, text);
     return name;
@@ -745,6 +750,30 @@ describe("53h: kept pictures and clips cleaned up, and fetched two at a time", (
     expect(six.map((name) => keptMedia(name) !== null)).toEqual([true, true, true, true, true, true]);
   });
 
+  it("a voice clip never waits behind pictures and clips: it has a line of its own, two at a time (53k)", async () => {
+    const pictures = [named("p1", "mp4"), named("p2", "mp4"), named("p3", "webp")];
+    const voice = [named("v1", "m4a"), named("v2", "m4a"), named("v3", "m4a")];
+    const got = [...pictures, ...voice].map((name) => fetchMedia(extra.apiUrl, name, signIn));
+    await settle(10);
+    expect(held.map((h) => h.name)).toEqual([...pictures.slice(0, 2), ...voice.slice(0, 2)]);
+    await act(async () => {
+      held[2]?.land();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    // The voice's place is the voice's: the third picture still waits.
+    expect(held.map((h) => h.name)).toEqual([...pictures.slice(0, 2), ...voice]);
+    await act(async () => {
+      for (const at of [0, 1, 3, 4]) held[at]?.land();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      held[5]?.land();
+      await Promise.all(got);
+    });
+    expect([...pictures, ...voice].map(has)).toEqual(Array.from({ length: 6 }, () => true));
+    // Kept while the Library names them; a recording made again leaves its old one unnamed.
+    expect(cleanMedia(new Set([...pictures, voice[0] ?? "", voice[1] ?? ""]))).toBe(1);
+    expect(voice.map(has)).toEqual([true, true, false]);
+  });
+
   it("cleaned only once the server has answered: opened with no internet, an old file stays; opened online, it goes and the named ones stay", async () => {
     const picture = named("the goblet squat's own picture", "webp");
     const clip = named("the goblet squat's own clip", "mp4");
@@ -762,20 +791,20 @@ describe("53h: kept pictures and clips cleaned up, and fetched two at a time", (
       return Promise.resolve(to as File);
     });
     await openLibrary(server.ask);
-    expect(await screen.findByText("4 Exercises")).toBeTruthy();
+    await cardsListed(4);
     await settle(100);
     await screen.unmount();
     // An old picture the Library no longer names, beside its own three (the clip is asked for only where it plays).
     put(C, picture, clip, retired);
     server.set(noInternet);
     await openLibrary(server.ask);
-    expect(await screen.findByText("4 Exercises")).toBeTruthy();
+    await cardsListed(4);
     await settle(500);
     expect(has(C)).toBe(true);
     await screen.unmount();
     server.set(() => ({ status: 200, body: download([goblet, old]) }));
     await openLibrary(server.ask);
-    expect(await screen.findByText("4 Exercises")).toBeTruthy();
+    await cardsListed(4);
     await settle(500);
     expect([C, picture, clip, retired].map(has)).toEqual([false, true, true, true]);
   });
@@ -798,7 +827,7 @@ describe("53h: kept pictures and clips cleaned up, and fetched two at a time", (
     landAtOnce();
     const server = libraryServer({ library: () => ({ status: 200, body: download([gobletWith(before)]) }) });
     await openLibrary(server.ask);
-    expect(await screen.findByText("4 Exercises")).toBeTruthy();
+    await cardsListed(4);
     await settle(100);
     await screen.unmount();
     put(before, C);
@@ -807,7 +836,7 @@ describe("53h: kept pictures and clips cleaned up, and fetched two at a time", (
     // reads the Library asks for it), and no picture lands either.
     const spy = jest.spyOn(File.prototype, "move").mockImplementation(() => Promise.reject(new Error("no space left")));
     await openLibrary(server.ask);
-    expect(await screen.findByText("4 Exercises")).toBeTruthy();
+    await cardsListed(4);
     await settle(500);
     spy.mockRestore();
     expect(await new File(Paths.document, `library-${RAVI.id}.json`).text()).toContain(before);
@@ -823,7 +852,7 @@ describe("53h: kept pictures and clips cleaned up, and fetched two at a time", (
     other.write(JSON.stringify(download([gobletWith(theirs)], "c".repeat(64))));
     put(theirs, C);
     await openLibrary(libraryServer({ library: () => ({ status: 200, body: download([gobletWith(ours)]) }) }).ask);
-    expect(await screen.findByText("4 Exercises")).toBeTruthy();
+    await cardsListed(4);
     await settle(500);
     expect([theirs, C].map(has)).toEqual([true, false]);
   });
@@ -869,8 +898,7 @@ describe("the Library", () => {
   it("lists the exercises A to Z, each card saying its level, muscles, target and effort", async () => {
     const server = libraryServer();
     await openLibrary(server.ask);
-    expect(await screen.findByText("3 Exercises")).toBeTruthy();
-    expect(screen.getByText("3 exercises · A to Z")).toBeTruthy();
+    await cardsListed(3);
     const cards = screen.getAllByRole("button", { name: /^(Barbell Curl|Plank|Squat),/ }).map((c) => String(c.props.accessibilityLabel));
     expect(cards).toEqual([
       "Barbell Curl, Intermediate, Biceps, 3 × 10 reps, Moderate intensity",
@@ -892,14 +920,43 @@ describe("the Library", () => {
     await fireEvent.changeText(box, "burpee");
     expect(await screen.findByText("No exercises match “burpee”")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Clear search and filters" }));
-    expect(await screen.findByText("3 exercises · A to Z")).toBeTruthy();
+    await cardsListed(3);
+  });
+
+  // Kd, 2026-12-17: "since there are only 15 exrcises can we hide that line not delete we will bring it back once we have 200".
+  describe("its whole number", () => {
+    const plank = JSON.parse(readFileSync(`${FOLDER}plank.json`, "utf8")) as { text: { en: object } } & Record<string, unknown>;
+    const some = (count: number) => Array.from({ length: count }, (_, i) => ({ ...plank, id: `made_${String(i)}`, status: "live", met: 2.8, text: { en: { ...plank.text.en, name: `Made ${String(i)}`, otherNames: [] } } }));
+    const counts = () => screen.queryAllByText(/^\d+ exercises?( · A to Z)?$/i).map((t) => t.props.children as unknown);
+
+    it("is not said while it is small: not over the picture, not over the cards, not on Filters' Show; what is found always is", async () => {
+      await openLibrary(libraryServer({ gender: "male" }).ask);
+      await cardsListed(3);
+      expect(counts()).toEqual([]);
+      await fireEvent.press(screen.getByRole("button", { name: "Filters" }));
+      expect(await screen.findByRole("button", { name: "Show exercises" })).toBeTruthy();
+      await fireEvent.press(screen.getByRole("checkbox", { name: /^Beginner, / }));
+      await fireEvent.press(await screen.findByRole("button", { name: "Show 1 exercise" }));
+      expect(await screen.findByText("1 exercise · A to Z")).toBeTruthy();
+      await fireEvent.press(screen.getByRole("button", { name: "Clear all" }));
+      await cardsListed(3);
+      expect(counts()).toEqual([]);
+      await fireEvent.changeText(screen.getByPlaceholderText("Search exercises"), "plank");
+      expect(await screen.findByText("1 exercise")).toBeTruthy();
+    });
+
+    it.each([[199, false], [200, true]])("of %i exercises: said, %s", async (count, said) => {
+      await openLibrary(libraryServer({ library: () => ({ status: 200, body: download(some(count - TESTED.length)) }) }).ask);
+      expect(await screen.findByRole("button", { name: /^Barbell Curl,/ })).toBeTruthy();
+      expect(counts()).toEqual(said ? ["200 Exercises", "200 exercises · A to Z"] : []);
+    }, 60_000);
   });
 
   it("the kinds offered are only those the Library holds, and a picked one narrows the list", async () => {
     const plank = JSON.parse(readFileSync(`${FOLDER}plank.json`, "utf8")) as { text: { en: Record<string, unknown> } } & Record<string, unknown>;
     const catCow = { ...plank, id: "cat_cow", status: "live", kind: "mobility", met: 2.3, text: { en: { ...plank.text.en, name: "Cat-Cow", otherNames: [] } } };
     await openLibrary(libraryServer({ library: () => ({ status: 200, body: download([catCow]) }) }).ask);
-    expect(await screen.findByText("4 Exercises")).toBeTruthy();
+    await cardsListed(4);
     expect(screen.getAllByRole("radio").map((c) => String(c.props.accessibilityLabel))).toEqual(["All", "Strength", "Mobility"]);
     await fireEvent.press(screen.getByRole("radio", { name: "Mobility" }));
     expect(await screen.findByText("1 exercise · A to Z")).toBeTruthy();
@@ -918,23 +975,23 @@ describe("the Library", () => {
     expect(await screen.findByText("Couldn’t load the exercises")).toBeTruthy();
     server.set(() => ({ status: 200, body: download() }));
     await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText("3 Exercises")).toBeTruthy();
+    await cardsListed(3);
   });
 
   it("once opened, it is kept: the next open asks only whether it changed, and works with no internet", async () => {
     const server = libraryServer();
     await openLibrary(server.ask);
-    expect(await screen.findByText("3 Exercises")).toBeTruthy();
+    await cardsListed(3);
     await screen.unmount();
     await openLibrary(server.ask);
     await settle(500);
-    expect(screen.getByText("3 Exercises")).toBeTruthy();
+    await cardsListed(3);
     expect(server.libraryAsks).toEqual([undefined, `"${"a".repeat(64)}"`]);
     await screen.unmount();
     server.set(noInternet);
     await openLibrary(server.ask);
     await settle(500);
-    expect(screen.getByText("3 Exercises")).toBeTruthy();
+    await cardsListed(3);
     expect(screen.queryByText("Couldn’t load the exercises")).toBeNull();
   });
 
@@ -944,7 +1001,7 @@ describe("the Library", () => {
       { ...plank, id: "old_crunch", status: "retired", text: { en: { ...(plank.text as { en: object }).en, name: "Old Crunch", otherNames: [] } } },
       { ...plank, id: "copenhagen", status: "live", kind: "calisthenics", level: "elite", text: { en: { ...(plank.text as { en: object }).en, name: "Copenhagen Plank", otherNames: [] } } },
     ]) }) }).ask);
-    expect(await screen.findByText("4 Exercises")).toBeTruthy();
+    await cardsListed(4);
     expect(screen.queryByRole("button", { name: /^Old Crunch,/ })).toBeNull();
     expect(screen.getByRole("button", { name: /^Copenhagen Plank, Elite,/ })).toBeTruthy();
     expect(screen.getByRole("radio", { name: "Calisthenics" })).toBeTruthy();
@@ -1000,7 +1057,7 @@ describe("Filters and Find by muscle (63b)", () => {
     expect(screen.queryByRole("checkbox", { name: /^Automatic rep counts/ })).toBeNull();
     expect(screen.getByRole("checkbox", { name: "Manual tracking, 1 exercise" })).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "Strength, 3 exercises" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Show 3 exercises" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Show exercises" })).toBeTruthy();
 
     await fireEvent.press(screen.getByRole("checkbox", { name: "Intermediate, 2 exercises" }));
     // The other groups count within it: of the two intermediate exercises, one needs a barbell, one nothing.
@@ -1109,7 +1166,7 @@ describe("Filters and Find by muscle (63b)", () => {
     await fireEvent.press(screen.getByRole("checkbox", { name: "Beginner, 1 exercise" }));
     expect(await screen.findByRole("button", { name: "Show 1 exercise" })).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Clear all" }));
-    expect(await screen.findByRole("button", { name: "Show 3 exercises" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Show exercises" })).toBeTruthy();
     await fireEvent.press(screen.getByRole("checkbox", { name: "Beginner, 1 exercise" }));
     await fireEvent.press(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => { expect(listed()).toEqual(["Barbell Curl", "Plank", "Squat"]); });
@@ -1222,7 +1279,7 @@ describe("an exercise's page", () => {
     let release: (reply: Reply) => void = () => undefined;
     const held = () => new Promise<Reply>((resolve) => { release = resolve; });
     await openLibrary(libraryServer({ gender: "female", onboarding: held }).ask);
-    expect(await screen.findByText("3 Exercises")).toBeTruthy();
+    await cardsListed(3);
     const anyFigure = () => ["male", "female"].flatMap((x) => ["front", "back"].flatMap((y) => screen.queryAllByTestId(`figure-${x}-${y}`)));
     expect(anyFigure()).toHaveLength(0);
     await openExercise(/^Plank,/);
@@ -1367,7 +1424,7 @@ describe("your records, calories and My Workout on an exercise's page (63c)", ()
     await fireEvent.press(screen.getByRole("button", { name: "Remove Barbell Curl" }));
     expect(await screen.findByText("Add exercises to your workout")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Add exercises" }));
-    expect(await screen.findByText("3 Exercises")).toBeTruthy();
+    await cardsListed(3);
   });
 
   it("an exercise opens its page from My Workout's set-up, already added", async () => {
@@ -1630,7 +1687,7 @@ describe("setting up My Workout's sets (64a-i)", () => {
     await add(/^Squat,/);
     await openMine();
     await fireEvent.press(await screen.findByRole("button", { name: "Add exercises" }));
-    expect(await screen.findByText("3 Exercises")).toBeTruthy();
+    await cardsListed(3);
   });
 });
 
@@ -2065,7 +2122,7 @@ describe("doing a workout (64a-ii)", () => {
   it("after it: New workout opens the Library", async () => {
     await finishSquat(withAfter().ask);
     await fireEvent.press(screen.getByRole("button", { name: "New workout" }));
-    expect(await screen.findByText("3 Exercises")).toBeTruthy();
+    await cardsListed(3);
   });
 
   it("after it, round one L2: the stars say Saved only once the server has them", async () => {
@@ -2985,7 +3042,7 @@ describe("the plus on a card and Start on an exercise's page (63e)", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "End and save" }));
     expect(await screen.findByText("Workout complete")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "New workout" }));
-    expect(await screen.findByText("3 Exercises")).toBeTruthy();
+    await cardsListed(3);
     await waitFor(() => {
       expect(screen.queryByRole("button", { name: "Start Barbell Curl now" })).toBeNull();
     });
@@ -3081,7 +3138,7 @@ describe("the Library's bar stays, and an empty workout says what to do (63f)", 
     expect((scroller().props as { stickyHeaderIndices?: number[] }).stickyHeaderIndices).toBeUndefined();
     expect(inside(kept(), scroller())).toBe(false);
     expect(inside(bar, scroller())).toBe(true);
-    // Both hold the tabs, the search, Filters and the chips; never a card, Find by muscle's card or the count.
+    // Both hold the tabs, the search, Filters and the chips; never a card, Find by muscle's card or a count.
     for (const one of [bar, kept()]) {
       const inBar = within(one);
       for (const name of ["Exercises", "My Workout", "Running", "Filters"]) expect(inBar.getByRole("button", { name, includeHiddenElements: true })).toBeTruthy();
@@ -3089,11 +3146,10 @@ describe("the Library's bar stays, and an empty workout says what to do (63f)", 
       expect(inBar.getByPlaceholderText("Search exercises", { includeHiddenElements: true })).toBeTruthy();
       expect(inBar.queryByRole("button", { name: /^Barbell Curl,/, includeHiddenElements: true })).toBeNull();
       expect(inBar.queryByRole("button", { name: "Find by muscle. Tap a muscle on the body.", includeHiddenElements: true })).toBeNull();
-      expect(inBar.queryByText(/exercises · A to Z$/, { includeHiddenElements: true })).toBeNull();
+      expect(inBar.queryByText(/exercises? · A to Z$/, { includeHiddenElements: true })).toBeNull();
     }
     const boxes = within(screen.getAllByTestId("page-boxes").find((b) => within(b).queryByRole("button", { name: /^Barbell Curl,/ }) !== null) ?? bar);
     expect(boxes.getByRole("button", { name: "Find by muscle. Tap a muscle on the body." })).toBeTruthy();
-    expect(boxes.getByText("3 exercises · A to Z")).toBeTruthy();
     // A filter picked shows in the bar, its tag in the sliding line and Clear all beside it, never inside it (review L3).
     await fireEvent.press(within(bar).getByRole("button", { name: "Filters" }));
     await fireEvent.press(await screen.findByRole("checkbox", { name: /^No equipment, / }));
@@ -3261,7 +3317,7 @@ describe("the Library's bar stays, and an empty workout says what to do (63f)", 
     expect(await screen.findByText("Add exercises to your workout")).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText("Workout name"), "Monday Strength");
     await fireEvent.press(screen.getByRole("button", { name: "Add exercises" }));
-    expect(await screen.findByText("3 Exercises")).toBeTruthy();
+    await cardsListed(3);
   });
 });
 
