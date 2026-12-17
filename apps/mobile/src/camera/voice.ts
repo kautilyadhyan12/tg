@@ -23,6 +23,10 @@ export interface Clip {
 /** What the phone's player plays: one of the app's own sounds, by Metro's number, or a file's address on this phone. */
 export type ClipFile = number | string;
 
+/** The file that says this clip: an exercise's own, downloaded, before one of the app's own (`clips`, by line and wording); none
+ *  where it has neither, and then it is left unsaid. */
+export const fileOf = (clip: Clip, clips: Readonly<Record<string, readonly number[]>>): ClipFile | undefined => clip.from ?? clips[clip.id]?.[clip.index];
+
 /** A number from a text, always the same one for the same text (FNV-1a, its bits then mixed). */
 function numberOf(text: string): number {
   let h = 2_166_136_261;

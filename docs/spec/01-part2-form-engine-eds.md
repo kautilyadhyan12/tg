@@ -4766,7 +4766,7 @@ the seed after the old rows. The download is `GET /v1/library` (`libraryDownload
   37 KB; 596 KB for the three. The server's check of a file before it sends it (its sha256): 0.28 to 0.34 ms a clip, 0.06 to
   0.07 ms a picture, once for each phone, which keeps it.
 - **Where they are kept.** The server's own disk (`LIBRARY_MEDIA_DIR`, unset: `media/library/` at the repository's root) until
-  Cloudflare R2 (Stage 4 item 4). `GET /v1/library/media/<sha256>.<webp|mp4>`, signed in: 400 for any other name; 404 for a file no
+  Cloudflare R2 (Stage 4 item 4). `GET /v1/library/media/<sha256>.<webp|mp4|m4a>` (the voice, `.m4a`: §12.6, 53k), signed in: 400 for any other name; 404 for a file no
   live, retired or hidden exercise names, one the server does not hold, or one whose bytes are not its name's sha256 and what its
   ending says (logged by its name alone); 304 to a phone that holds it; kept a year. A server without the files answers 404 and
   the phone keeps the app's own picture.

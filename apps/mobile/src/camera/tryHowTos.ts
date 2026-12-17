@@ -19,9 +19,9 @@ export function loadTryHowTos(): void {
 }
 
 /** The clip of what the camera's coach says in Try the camera, an exercise's how-to among them. */
-export function tryClipOf(say: Say): Clip | null {
+export function tryClipOf(say: Say, built = clips): Clip | null {
   const clip = clipOf(say);
   if (clip === null || say.kind !== "how to") return clip;
-  const from = clips?.[clip.id]?.[clip.index];
+  const from = built?.[clip.id]?.[clip.index];
   return from === undefined ? null : { ...clip, from };
 }

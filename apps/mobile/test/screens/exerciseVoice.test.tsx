@@ -48,8 +48,15 @@ function library() {
   return { fingerprint: "d".repeat(64), version: 1, list: { exercises, camera: [] } };
 }
 
+/** A saved workout of the account's: a barbell curl alone, in none of the phone's lists yet. */
+const PULL = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const SAVED = { name: "Pull day", editedAt: "2026-11-21T10:00:00.000Z" };
+const CURL_SETS = [{ target: 8, weightGrams: 25_000, restSeconds: 60 }];
+
 function server(): Ask {
   const rest = fakeServer({
+    "/v1/training/saved": () => ({ status: 200, body: { savedWorkouts: [{ id: PULL, ...SAVED, exercises: ["barbell_curl"], setsCount: 1 }], most: 50 } }),
+    [`/v1/training/saved/${PULL}`]: () => ({ status: 200, body: { id: PULL, ...SAVED, exercises: [{ exercise: "barbell_curl", measuredIn: "reps", sets: CURL_SETS }] } }),
     "/v1/auth/refresh": () => ({ status: 200, body: { tokens: tokens(2) } }),
     ...Object.fromEntries(
       IDS.map((id) => [
@@ -155,6 +162,18 @@ describe("it comes by itself, with nothing pressed for it", () => {
     await settle();
     expect([...asked].sort()).toEqual([...both("squat"), ...both("sumo_squat")].sort());
     expect(here("barbell_curl")).toEqual([false, false]);
+  });
+
+  it("a saved workout opened on My Workout: its exercises' voices, before Start is pressed (53k's review, T4)", async () => {
+    await openWorkoutTab();
+    await fireEvent.press(await screen.findByRole("button", { name: /^My Workout/ }));
+    await settle();
+    expect(asked).toEqual([]);
+    await fireEvent.press(await screen.findByRole("button", { name: /^Load Pull day/ }));
+    expect(await screen.findByText("Pull day is in My Workout.")).toBeTruthy();
+    await waitFor(() => { expect(here("barbell_curl")).toEqual([true, true]); });
+    expect(asked).toEqual(both("barbell_curl"));
+    expect(screen.getByRole("button", { name: "Start workout" })).toBeTruthy();
   });
 });
 

@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { CAMERA_EXERCISES, cameraFileOf, cameraFor, coaches } from "../src/camera/cameraExercises";
 import { readFiles, readHeard } from "../../../packages/movement/scripts/voiceLines";
 import { NAME, exerciseVoiceOf } from "@app/shared";
-import { VOICE } from "../src/camera/voice";
+import { tryClipOf } from "../src/camera/tryHowTos";
+import { VOICE, fileOf } from "../src/camera/voice";
 import { realLibrary } from "./realLibrary";
 
 // Where the Library meets the camera (ROADMAP Stage 5 65a; spec Part 2 §13.3): the squat's family in the Library, each
@@ -79,6 +80,49 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     expect(LIBRARY.filter((e) => !VOICE.lines.some((l) => l.id === `${NAME}${e.id}`)).map((e) => `${e.id}: record its name (a "${NAME}${e.id}" line in packages/movement/voice/lines.json)`)).toEqual([]);
     const known = new Set([...LIBRARY.map((e) => e.id), ...readFiles().exercises.map((e) => e.id)]);
     expect(VOICE.lines.filter((l) => l.when === "name" && !known.has(l.id.slice(NAME.length))).map((l) => l.id)).toEqual([]);
+  });
+
+  // 53k's review, T1: a name line recorded for one exercise with another's name would be said just before the lift.
+  it("the name the coach says is the exercise's own, as it is written in the Library and in Try the camera", () => {
+    /** Written one way and said another, so that the voice says it right: each looked at by hand. */
+    const SAID_AS: Readonly<Record<string, string>> = {
+      "45-Degree Hip Extension": "Forty-five degree hip extension.",
+      "Standing EZ-Bar Curl": "Standing easy bar curl.",
+      "EZ-Bar Preacher Curl": "Easy bar preacher curl.",
+    };
+    const plain = (words: string): string => words.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const written = [
+      ...LIBRARY.map((e) => [e.id, e.text.en.name] as const),
+      ...CAMERA_EXERCISES.flatMap((e) => (e.camera === null ? [] : [[e.camera.id, e.name] as const])),
+    ];
+    expect(written.length).toBeGreaterThan(LIBRARY.length + 60);
+    const wrong = written.flatMap(([id, name]) => {
+      const said = VOICE.lines.find((l) => l.id === `${NAME}${id}`)?.wordings[0] ?? "nothing";
+      return plain(said) === plain(SAID_AS[name] ?? name) ? [] : [`${id} is written "${name}" and said "${said}": record its name again, or where it is only said another way, add it to SAID_AS`];
+    });
+    expect(wrong).toEqual([]);
+  });
+
+  it("Try the camera says the how-to of the exercise being tried, by its own line's clip, and nothing where it has none (53k's review, T3)", () => {
+    // Every how-to line a number of its own.
+    const built = Object.fromEntries(VOICE.lines.filter((l) => l.id.startsWith("how_")).map((l, i) => [l.id, [1000 + i]]));
+    const tried = CAMERA_EXERCISES.flatMap((e) => (e.camera?.cue === undefined ? [] : [e.camera.cue.words]));
+    expect(tried.length).toBeGreaterThan(60);
+    for (const words of tried) {
+      const line = VOICE.lines.find((l) => l.wordings[0] === words);
+      const say = { words, kind: "how to", times: 0, t: 0 } as const;
+      expect(tryClipOf(say, built)?.from, words).toBe(built[line?.id ?? ""]?.[0]);
+      expect(tryClipOf(say, null), words).toBeNull();
+    }
+  });
+
+  it("the player is handed the exercise's downloaded file, one of the app's own for a shared line, and nothing for a clip nobody has (T2)", () => {
+    const own = { rest: [7, 8], how_squat: [9] };
+    expect(fileOf({ id: "name_squat", index: 0, from: "file:///kept/name.m4a" }, own)).toBe("file:///kept/name.m4a");
+    expect(fileOf({ id: "how_squat", index: 0, from: "file:///kept/how.m4a" }, own)).toBe("file:///kept/how.m4a");
+    expect(fileOf({ id: "rest", index: 1 }, own)).toBe(8);
+    expect(fileOf({ id: "name_squat", index: 0 }, own)).toBeUndefined();
+    expect(fileOf({ id: "rest", index: 5 }, own)).toBeUndefined();
   });
 
   it("no two camera exercises name one Library exercise, so the first found is never a stand-in for the right one", () => {
