@@ -143,20 +143,26 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
             <Txt kind="h2">{heading ?? exercise.name}</Txt>
           </View>
         </View>
+        {/* The title, what the camera does and what stays private start on one line down the box, each icon in the column beside it
+            (Kd, 2026-12-17: "scatered arouund not propel allignment"); the buttons and what the answer holds for are in its middle. */}
         <Txt kind="strong" style={styles.askLine}>
           {pro ? proWordsOf(camera) : off ? CAMERA_OFF.line : words.line}
         </Txt>
-        {off || pro ? null : <CameraPrivacy />}
-        {off || pro || !more ? null : <Txt kind="strong">{ASK_ONCE}</Txt>}
-        <View style={styles.askRow}>
+        {off || pro ? null : (
+          <>
+            <View style={styles.askSplit} />
+            <CameraPrivacy column={ASK_COLUMN} />
+          </>
+        )}
+        <View style={styles.askFoot}>
           {pro ? (
             <SeeProButton />
           ) : (
             <Button
               label={off ? OPEN_SETTINGS : START_WITH_CAMERA}
               raised
+              wide
               onPress={locked ? () => { setProFor(run.ex); } : off ? () => void Linking.openSettings() : start.go}
-              style={styles.askMain}
             />
           )}
           <Button
@@ -167,6 +173,11 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
               press(pro ? { kind: "way", way: "hand", choice: "camera" } : { kind: "way", way: "hand" });
             }}
           />
+          {off || pro || !more ? null : (
+            <Txt kind="small" style={styles.centre}>
+              {ASK_ONCE}
+            </Txt>
+          )}
         </View>
       </View>
     </View>
@@ -668,6 +679,10 @@ export function CameraRest({ run, last, units, sound, press, onEnd }: { run: Wor
   );
 }
 
+/** The question's column of icons, the round picture of its title the widest, and the room between it and the words. */
+const ASK_COLUMN = 48;
+const ASK_GAP = 12;
+
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
   grow: { flex: 1 },
@@ -686,16 +701,15 @@ const styles = StyleSheet.create({
     boxShadow: shadows.sheet,
   },
   grab: { alignSelf: "center", width: 40, height: 4, borderRadius: sizes.round, backgroundColor: colours.grab },
-  askHead: { flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 8 },
-  askIcon: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: colours.orangeFill, borderWidth: 1, borderColor: colours.orangeLine },
-  // The main button as wide as its words on one line, growing into the room left; on a small phone or at the largest text,
-  // Count manually goes under it, centred (the 64b-ii walk: "Start with camera" broke in two at 720 by 1520).
-  askLine: { fontFamily: fonts.medium },
-  askRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", columnGap: 8, rowGap: 4, marginTop: 12 },
+  askHead: { flexDirection: "row", alignItems: "center", gap: ASK_GAP, paddingTop: 10 },
+  askIcon: { width: ASK_COLUMN, height: ASK_COLUMN, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: colours.orangeFill, borderWidth: 1, borderColor: colours.orangeLine },
+  askLine: { fontFamily: fonts.medium, marginLeft: ASK_COLUMN + ASK_GAP, marginTop: -2 },
+  askSplit: { height: 1, backgroundColor: colours.lineStrong, marginLeft: ASK_COLUMN + ASK_GAP, marginVertical: 6 },
+  // The main button as wide as the box on every phone, Count manually under it: one shape, whatever the phone's width or text.
+  askFoot: { alignItems: "center", gap: 2, marginTop: 14 },
   centre: { textAlign: "center" },
   // What a press of Start with camera says in its place on the free plan (21e-iv-b).
   proSaid: { alignItems: "center", gap: 6 },
-  askMain: { flexGrow: 1 },
   label: { fontFamily: fonts.bold, letterSpacing: 1.54 },
   restTop: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-start", gap: 10, paddingHorizontal: 16, paddingBottom: 8 },
   restTimer: { gap: 8 },
