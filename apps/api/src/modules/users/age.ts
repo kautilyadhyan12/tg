@@ -19,18 +19,21 @@ export async function personToday(sql: SqlOrTx, timezone: string | null, at: Dat
   return dayInTz(at, zone);
 }
 
-/** Under 18 by the date of birth on the record of ANY business the person is a live member of, each on the
+/** Under `years` by the date of birth on the record of ANY business the person is a live member of, each on the
  *  business's own day. Reads the alias `u` (users) of the query it sits in. */
-export function listUnder18Sql(sql: SqlOrTx, at: string | null) {
+export function listUnderSql(sql: SqlOrTx, at: string | null, years: number) {
   const instant = at === null ? sql`now()` : sql`${at}::timestamptz`;
   return sql`EXISTS (
     SELECT 1 FROM gym_members bm
     JOIN gyms bg ON bg.id = bm.gym_id
     JOIN gym_member_list_entries be ON be.gym_id = bm.gym_id AND be.id = bm.entry_id
     WHERE bm.user_id = u.id AND bm.removed_at IS NULL
-      AND be.date_of_birth > ((${instant} AT TIME ZONE bg.timezone)::date - interval '18 years')::date
+      AND be.date_of_birth > ((${instant} AT TIME ZONE bg.timezone)::date - make_interval(years => ${years}::int))::date
   )`;
 }
+
+/** `listUnderSql` at 18: the one under-18 answer's lists. */
+export const listUnder18Sql = (sql: SqlOrTx, at: string | null) => listUnderSql(sql, at, ADULT_AGE);
 
 /** THE under-18 answer for a list of people read in one statement (a leaderboard): the person's own date of
  *  birth on the day before the UTC day, so on an 18th birthday the hours where the person's own day and UTC's

@@ -430,7 +430,8 @@ d("One Remove (real Postgres)", () => {
       await accept(await signIn(addr("inv-olivia"), "Olivia Bennett"));
       for (let i = 1; i <= 7; i++) await add(gym, { fullName: `Reach ${String(i)}`, email: addr(`inv-${String(i)}`) }, false);
       await add(gym, { fullName: "Liam Hughes", phone: "+447911123457" }, false);
-      await add(gym, { fullName: "Mia Rossi", email: addr("inv-mia"), dateOfBirth: "2012-03-14" }, false);
+      // 12, at a business in the United Kingdom, which invites from 16 (14e-ii).
+      await add(gym, { fullName: "Mia Rossi", email: addr("inv-mia"), dateOfBirth: "2014-03-14" }, false);
       const peopleOf = async (group: string, who: User = gym.owner) => {
         const res = await get(`/v1/orgs/${gym.id}/member-list/invites/people?group=${group}`, who.cookies);
         expect(res.statusCode, res.body).toBe(200);
@@ -439,7 +440,7 @@ d("One Remove (real Postgres)", () => {
       const reach = await peopleOf("reach");
       expect(reach.people.map((p) => p.fullName)).toEqual(["Reach 1", "Reach 2", "Reach 3", "Reach 4", "Reach 5", "Reach 6", "Reach 7"]);
       const left = await peopleOf("left_out");
-      expect(left.people.map((p) => [p.fullName, p.reason, p.turns18On])).toEqual([
+      expect(left.people.map((p) => [p.fullName, p.reason, p.invitableFrom])).toEqual([
         ["Olivia Bennett", "inApp", null],
         ["Liam Hughes", "noEmail", null],
         ["Mia Rossi", "underAge", "2030-03-14"],

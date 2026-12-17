@@ -67,6 +67,8 @@ export interface AppWordInput {
   /** The gym's own calendar day, 'YYYY-MM-DD', and its time zone. */
   today: string;
   timeZone: string;
+  /** The app's age for the business's country (14e-ii, `businessAppAge`): nobody younger is invited. */
+  inviteAge: number;
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -143,7 +145,8 @@ const SHOWN: Readonly<Record<AppReasonKind, { word: MemberAppView["word"]; line:
   // The email is in the app; whose record it is, the list can't say.
   in_app_unsure: { word: "in_app", line: null },
   shares_email: { word: "not_in_app", line: null },
-  under_age: { word: "not_in_app", line: "Under 18" },
+  // Its line names the business's age (`appReason`).
+  under_age: { word: "not_in_app", line: null },
   waiting: { word: "invited", line: null },
   not_arrived: { word: "invited", line: null },
   // Never emailed at all, so not "Invited" (Kd, 2026-09-27: "Invited · Not sent" read as
@@ -203,10 +206,11 @@ export function appReason(input: AppWordInput): AppReason {
     return view("shares_email", "grey", `${input.sharedWith} uses the app with this email address.`);
   }
 
-  // 1d: Invite never reaches someone the list says is under 18 (RULINGS 2026-09-24), so an
-  // invitation at their address was a parent's, or came before the date was corrected.
-  if (!input.former && input.email !== null && underAgeOn(input.dateOfBirth, input.today)) {
-    return view("under_age", "grey");
+  // 1d: Invite never reaches someone the list says is under the app's age for the business's
+  // country (14e-ii; 18 everywhere until then, RULINGS 2026-09-24), so an invitation at their
+  // address was a parent's, or came before the date was corrected.
+  if (!input.former && input.email !== null && underAgeOn(input.dateOfBirth, input.today, input.inviteAge)) {
+    return view("under_age", "grey", `Under ${String(input.inviteAge)}`);
   }
 
   if (inv !== null) {

@@ -7,6 +7,7 @@
 import { z } from "zod";
 import { gymContactSchema } from "./gymContact.js";
 import { underAgeOn } from "./memberInvites.js";
+import { ADULT_AGE } from "./users.js";
 import { classOnlineLinkSchema } from "./classOnline.js";
 import { instantSchema } from "./time.js";
 
@@ -293,7 +294,7 @@ function isBirthday(birthday: string, today: string): boolean {
  *    first day of many systems' calendars (1970, 1980, 2000, 2001);
  *  - 31 December: 1 January as an export made west of Greenwich writes it;
  *  - a date that makes the person under 18, today's and a later one among them: a form
- *    whose date box starts at today, and nobody under 18 is invited to a gym;
+ *    whose date box starts at today. Kept at 18 when 14e-ii let a business invite from 16;
  *  - a date over 110 years back: a spreadsheet's first day (1900). */
 export function trustedBirthday(dateOfBirth: string | null, today: string, shared: boolean): string | null {
   if (dateOfBirth === null || shared) return null;
@@ -301,7 +302,7 @@ export function trustedBirthday(dateOfBirth: string | null, today: string, share
   if (age === null || age < 0) return null;
   const monthDay = dateOfBirth.slice(5);
   if (monthDay === "01-01" || monthDay === "12-31") return null;
-  if (underAgeOn(dateOfBirth, today)) return null;
+  if (underAgeOn(dateOfBirth, today, ADULT_AGE)) return null;
   if (Number(today.slice(0, 4)) - Number(dateOfBirth.slice(0, 4)) > 110) return null;
   return monthDay;
 }

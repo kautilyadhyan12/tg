@@ -16,6 +16,7 @@ import {
   invitePeopleQuery,
   inviteQueryString,
   inviteSummary,
+  inviteAgeOf,
   inviteWhyNot,
   inviteWho,
   selectedInviteBody,
@@ -116,6 +117,8 @@ export default function MemberListInvite({
     };
   }, []);
   const today = gymToday(gym?.timezone);
+  // Who is too young to invite: the app's age for the business's country (14e-ii).
+  const inviteAge = inviteAgeOf(gym);
 
   // A "Select all" that now holds other people: nothing was done. Its new count goes back
   // to the list, the tick is asked again, and the numbers and names are read again.
@@ -262,7 +265,7 @@ export default function MemberListInvite({
   let body;
   let footer;
   if (sent !== null) {
-    const left = skippedLines(sent.skipped);
+    const left = skippedLines(sent.skipped, inviteAge);
     body = (
       <>
         <p className="c-s16 c-w6 c-t1 flex items-center gap-2" role="status">
@@ -396,7 +399,7 @@ export default function MemberListInvite({
             </div>
             <ul>
               {shown.people.map((p, i) => {
-                const why = tab === 'reach' ? null : inviteWhyNot(p, today);
+                const why = tab === 'reach' ? null : inviteWhyNot(p, today, inviteAge);
                 const gymWords = [p.status, p.membershipType].filter((w) => w !== null && w !== '').join(' · ');
                 return (
                   <li key={p.entryId} className={i > 0 ? 'border-t' : 'md:border-t'} style={{ borderColor: 'var(--line)' }}>

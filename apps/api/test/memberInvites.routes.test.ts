@@ -26,6 +26,7 @@ import {
   MEMBER_INVITE_EMAIL_REASON_WORDS,
   MEMBER_INVITE_WORDS,
   memberInviteOneSchema,
+  memberInviteUnderAgeWords,
   memberInvitePeopleSchema,
   memberInvitePreviewSchema,
   memberInvitedSchema,
@@ -161,9 +162,9 @@ d("press Invite (real Postgres)", () => {
       VALUES ('gym', ${gymId}, (SELECT id FROM plans WHERE code = ${LIVE_PLAN}), ${status}, 'pilot')`;
   };
 
-  /** A gym on a trial with its postal address set. */
-  const makeGym = async (owner: User, name: string): Promise<CreatedOrg> => {
-    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: true, name, city: "Leeds", country: "GB", timezone: "Europe/London" }, owner.cookies);
+  /** A gym on a trial with its postal address set; in Leeds unless `place` says otherwise. */
+  const makeGym = async (owner: User, name: string, place = { country: "GB", timezone: "Europe/London" }): Promise<CreatedOrg> => {
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: true, name, city: "Leeds", ...place }, owner.cookies);
     expect(res.statusCode).toBe(201);
     const created = JSON.parse(res.body) as CreatedOrg;
     await subscribeGym(created.org.id);
@@ -428,7 +429,8 @@ d("press Invite (real Postgres)", () => {
       // A couple at one address: one invitation, for the first of them on the list.
       await typeIn(gym, owner, { fullName: "Priya Shah", email: addr("page-shah"), ...active });
       await typeIn(gym, owner, { fullName: "Liam Hughes", phone: "07400 200107", ...active });
-      await typeIn(gym, owner, { fullName: "Mia Rossi", email: addr("page-mia"), dateOfBirth: "2012-03-14", ...active });
+      // 12, at a business in the United Kingdom, which invites from 16 (14e-ii).
+      await typeIn(gym, owner, { fullName: "Mia Rossi", email: addr("page-mia"), dateOfBirth: "2014-03-14", ...active });
       await typeIn(gym, owner, { fullName: "Ravi Kumar", email: `info+page@${DOMAIN}`, ...active });
       await typeIn(gym, owner, { fullName: "Thomas Moore", email: addr("page-thomas"), status: "Expired", membershipType: "Gold" });
       const olivia = await makeUser("page-olivia");
@@ -452,7 +454,7 @@ d("press Invite (real Postgres)", () => {
         ["Arjun Shah", addr("page-shah"), "Active", "Gold"],
       ]);
       expect([reach.total, reach.cursor]).toEqual([preview.reach, null]);
-      expect(leftOut.people.map((p) => [p.fullName, p.reason, p.sameAddressAs, p.turns18On])).toEqual([
+      expect(leftOut.people.map((p) => [p.fullName, p.reason, p.sameAddressAs, p.invitableFrom])).toEqual([
         ["Priya Shah", "alreadyInvited", "Arjun Shah", null],
         ["Liam Hughes", "noEmail", null, null],
         ["Mia Rossi", "underAge", null, "2030-03-14"],
@@ -1650,131 +1652,212 @@ d("press Invite (real Postgres)", () => {
   }, TEST_TIMEOUT_MS);
 
   // =========================================================================
-  // NOBODY THE LIST SAYS IS UNDER 18 IS INVITED (RULINGS 2026-09-24; ROADMAP 5b-ii)
+  // THE WORST THING (14e-ii): AN INVITATION TO SOMEBODY UNDER THE APP'S AGE WHERE THE BUSINESS IS
   // =========================================================================
-  // The worst thing 5b-ii could do to a real person: email a 16-year-old on a family
-  // plan an invitation into an app that is for 18 and over. The birthdays are worked
-  // out from the gym's own today (Europe/London), so these hold on any date. In this
-  // file, not their own: the worker sends every due email in the database, so two
-  // files running it side by side take each other's.
+  // A business invites from the app's age for its own country (Kd, 2026-12-05: 16 where the country's law has been
+  // read, 18 in India and wherever nobody has read it; `rulings/2026-12-05-14e-plan.md`). The ages are the laws',
+  // read for 14e-i: COPPA for the United States, UK GDPR Article 8 for the United Kingdom, the DPDP Act 2023 for
+  // India. Australia is a country a business can be in whose law nobody has read; 59 businesses were made before a
+  // business's country was asked and have none; New Zealand, written straight into the row, is a country no business
+  // can pick and the table has never heard of. Each list holds a 15-year-old whose 16th birthday is tomorrow, a
+  // 16-year-old whose birthday is today, a 17-year-old whose 18th is tomorrow, an 18-year-old whose birthday is today
+  // and a parent, each on the business's own day. In this file, not their own: the worker sends every due email in
+  // the database, so two files running it side by side take each other's.
 
-  describe("nobody under 18 is invited", () => {
-    /** The day `years` years and `days` days before the gym's today, 'YYYY-MM-DD'. */
-    const bornBefore = (years: number, days = 0): string => {
-      const [y, m, dd] = dayInTz(new Date(), "Europe/London").split("-").map(Number) as [number, number, number];
+  describe("THE WORST THING (14e-ii): nobody under the app's age for the business's country is invited", () => {
+    interface Place {
+      key: string;
+      name: string;
+      /** What the business's row holds. */
+      country: string | null;
+      timezone: string;
+      /** The age the laws give, written here by hand, never read from the code. */
+      age: number;
+    }
+    const places: Place[] = [
+      { key: "us", name: "Brooklyn Barbell", country: "US", timezone: "America/New_York", age: 16 },
+      { key: "gb", name: "Leeds Lifting", country: "GB", timezone: "Europe/London", age: 16 },
+      { key: "in", name: "Pune Power", country: "IN", timezone: "Asia/Kolkata", age: 18 },
+      { key: "au", name: "Bondi Boxing", country: "AU", timezone: "Australia/Sydney", age: 18 },
+      { key: "none", name: "Old Iron", country: null, timezone: "Europe/London", age: 18 },
+      { key: "nz", name: "Kiwi Strength", country: "NZ", timezone: "Pacific/Auckland", age: 18 },
+    ];
+    /** The day `years` years and `days` days before the business's today, 'YYYY-MM-DD'. */
+    const bornBefore = (timezone: string, years: number, days = 0): string => {
+      const [y, m, dd] = dayInTz(new Date(), timezone).split("-").map(Number) as [number, number, number];
       return new Date(Date.UTC(y - years, m - 1, dd - days)).toISOString().slice(0, 10);
     };
-    let owner: User;
-    let gym = "";
-    const idOf = async (name: string): Promise<string> => {
-      const res = await get(`${entriesUrl(gym)}?query=${encodeURIComponent(name)}`, owner.cookies);
+    const people = (place: Place) => [
+      { local: `w14-${place.key}-fifteen`, fullName: "Finn Young", dateOfBirth: bornBefore(place.timezone, 16, -1), age: 15 },
+      { local: `w14-${place.key}-sixteen`, fullName: "Sara Young", dateOfBirth: bornBefore(place.timezone, 16), age: 16 },
+      { local: `w14-${place.key}-seventeen`, fullName: "Seb Young", dateOfBirth: bornBefore(place.timezone, 18, -1), age: 17 },
+      { local: `w14-${place.key}-eighteen`, fullName: "Ella Grown", dateOfBirth: bornBefore(place.timezone, 18), age: 18 },
+      { local: `w14-${place.key}-parent`, fullName: "Pat Young", dateOfBirth: "1980-06-15", age: 46 },
+    ];
+    const gyms = new Map<string, string>();
+    /** Each business's own owner: one account may make only a few businesses. */
+    const owners = new Map<string, User>();
+    const ownerOf = (gym: string): User => {
+      const found = owners.get(gym);
+      if (found === undefined) throw new Error(`${gym} has no owner`);
+      return found;
+    };
+    const gymOf = (place: Place): string => {
+      const gym = gyms.get(place.key);
+      if (gym === undefined) throw new Error(`${place.name} was not made`);
+      return gym;
+    };
+    const idOf = async (gym: string, email: string): Promise<string> => {
+      const res = await get(`${entriesUrl(gym)}?query=${encodeURIComponent(email)}`, ownerOf(gym).cookies);
       const found = memberListEntriesPageSchema.parse((JSON.parse(res.body) as { page: unknown }).page).entries[0];
-      if (found === undefined) throw new Error(`${name} is not on the list`);
+      if (found === undefined) throw new Error(`${email} is not on the list`);
       return found.entryId;
     };
 
     beforeAll(async () => {
-      owner = await makeUser("age-owner");
-      gym = (await makeGym(owner, "Family Fitness")).org.id;
-    }, HOOK_TIMEOUT_MS);
+      for (const place of places) {
+        const owner = await makeUser(`w14-owner-${place.key}`);
+        const listed = place.country === null || place.country === "NZ" ? "GB" : place.country;
+        const made = await makeGym(owner, place.name, { country: listed, timezone: place.timezone });
+        owners.set(made.org.id, owner);
+        // A business with no country, or one no business can pick, is written into the row as it would be found.
+        if (place.country === null || place.country === "NZ") await sql`UPDATE gyms SET country = ${place.country} WHERE id = ${made.org.id}`;
+        gyms.set(place.key, made.org.id);
+        for (const person of people(place)) {
+          await typeIn(made.org.id, owner, { fullName: person.fullName, email: addr(person.local), status: "Active", dateOfBirth: person.dateOfBirth });
+        }
+      }
+    }, HOOK_TIMEOUT_MS * 3);
 
     it(
-      "Invite skips the children of a family plan and anyone turning 18 tomorrow, and says how many",
+      "Invite counts, queues and the worker sends only to people of the business's country's age, and inviting one person refuses the rest",
       async () => {
-        // A family plan as a gym's software exports it: the son listed first, both at the
-        // parent's address; a junior at an address of their own; the rest adults or unknown.
-        await typeIn(gym, owner, { fullName: "Arjun Shah", email: addr("age-family"), status: "Family", dateOfBirth: bornBefore(16) });
-        await typeIn(gym, owner, { fullName: "Priya Shah", email: addr("age-family"), status: "Family", dateOfBirth: "1979-06-02" });
-        await typeIn(gym, owner, { fullName: "Leo Park", email: addr("age-leo"), status: "Junior", dateOfBirth: bornBefore(16, 40) });
-        await typeIn(gym, owner, { fullName: "Maya Cole", email: addr("age-maya"), status: "Active", dateOfBirth: bornBefore(18, -1) });
-        await typeIn(gym, owner, { fullName: "Sam Reid", email: addr("age-sam"), status: "Active", dateOfBirth: bornBefore(18) });
-        await typeIn(gym, owner, { fullName: "Noah Hill", email: addr("age-noah"), status: "Active" });
-
-        const preview = await previewOf(gym, owner);
-        expect(preview.reach).toBe(3);
-        expect(preview.skipped.underAge).toBe(3);
-        expect(preview.skipped.alreadyInvited).toBe(0);
-        expect(await previewOf(gym, owner, "?status=Junior")).toMatchObject({ reach: 0, skipped: { underAge: 1 } });
-
-        const pressed = await press(gym, owner, preview);
-        expect(pressed.statusCode, pressed.body).toBe(200);
-        expect(memberInvitedSchema.parse((JSON.parse(pressed.body) as { invited: unknown }).invited)).toMatchObject({
-          queued: 3,
-          skipped: { underAge: 3 },
-        });
+        for (const place of places) {
+          const gym = gymOf(place);
+          const tooYoung = people(place).filter((person) => person.age < place.age);
+          const preview = await previewOf(gym, ownerOf(gym));
+          expect([place.name, preview.reach, preview.skipped.underAge]).toEqual([place.name, 5 - tooYoung.length, tooYoung.length]);
+          const pressed = await press(gym, ownerOf(gym), preview);
+          expect(pressed.statusCode, pressed.body).toBe(200);
+          expect(memberInvitedSchema.parse((JSON.parse(pressed.body) as { invited: unknown }).invited)).toMatchObject({
+            queued: 5 - tooYoung.length,
+            skipped: { underAge: tooYoung.length },
+          });
+          for (const person of tooYoung) {
+            const one = await post(`${entryUrl(gym, await idOf(gym, addr(person.local)))}/invite`, {}, ownerOf(gym).cookies);
+            expect([place.name, person.age, one.statusCode]).toEqual([place.name, person.age, 409]);
+            expect(errorOf(one)).toMatchObject({ error: "under_age", message: memberInviteUnderAgeWords(place.age) });
+          }
+        }
         await runSender();
-        expect(emailsTo(addr("age-family"))).toHaveLength(1);
-        expect(emailsTo(addr("age-sam"))).toHaveLength(1);
-        expect(emailsTo(addr("age-noah"))).toHaveLength(1);
-        expect(emailsTo(addr("age-leo"))).toHaveLength(0);
-        expect(emailsTo(addr("age-maya"))).toHaveLength(0);
-        const [none] = await sql`
-          SELECT count(*)::int AS n FROM gym_invites
-          WHERE gym_id = ${gym}
-            AND email_hmac IN (${emailHmac(settings.hmacKey, addr("age-leo"))}, ${emailHmac(settings.hmacKey, addr("age-maya"))})`;
-        expect(none).toEqual({ n: 0 });
+        for (const place of places) {
+          for (const person of people(place)) {
+            const expected = person.age >= place.age ? 1 : 0;
+            expect([place.name, person.age, emailsTo(addr(person.local)).length]).toEqual([place.name, person.age, expected]);
+          }
+          // Nothing at all was written for the people under the age: no invitation a later press could send.
+          const young = people(place)
+            .filter((person) => person.age < place.age)
+            .map((person) => emailHmac(settings.hmacKey, addr(person.local)));
+          const [none] = await sql`SELECT count(*)::int AS n FROM gym_invites WHERE gym_id = ${gymOf(place)} AND email_hmac IN ${sql(young)}`;
+          expect([place.name, none]).toEqual([place.name, { n: 0 }]);
+        }
       },
-      TEST_TIMEOUT_MS,
+      TEST_TIMEOUT_MS * 3,
     );
 
     it(
-      "inviting one person, and Add and invite, refuse somebody under 18 and write nothing",
+      "Add and invite refuses somebody under the business's country's age and writes nothing, and adds and invites somebody of it",
       async () => {
-        const one = await post(`${entryUrl(gym, await idOf("Leo Park"))}/invite`, {}, owner.cookies);
-        expect(one.statusCode, one.body).toBe(409);
-        expect(errorOf(one).error).toBe("under_age");
-
-        const walkIn = await post(entriesUrl(gym), { fullName: "Zoe Walk", email: addr("age-zoe"), dateOfBirth: bornBefore(17), invite: true }, owner.cookies);
-        expect(walkIn.statusCode, walkIn.body).toBe(409);
-        expect(errorOf(walkIn).error).toBe("under_age");
-        const [zoe] = await sql`SELECT 1 FROM gym_member_list_entries WHERE gym_id = ${gym} AND email = ${addr("age-zoe")}`;
-        expect(zoe).toBeUndefined();
-        const [invites] = await sql`
-          SELECT count(*)::int AS n FROM gym_invites
-          WHERE gym_id = ${gym}
-            AND email_hmac IN (${emailHmac(settings.hmacKey, addr("age-leo"))}, ${emailHmac(settings.hmacKey, addr("age-zoe"))})`;
-        expect(invites).toEqual({ n: 0 });
-      },
-      TEST_TIMEOUT_MS,
-    );
-
-    it(
-      "Send again refuses once the list's date of birth says under 18",
-      async () => {
-        const noah = await idOf("Noah Hill");
-        expect((await patch(entryUrl(gym, noah), { dateOfBirth: bornBefore(15) }, owner.cookies)).statusCode).toBe(200);
-        const again = await post(`${entryUrl(gym, noah)}/invite/resend`, {}, owner.cookies);
-        expect(again.statusCode, again.body).toBe(409);
-        expect(errorOf(again).error).toBe("under_age");
-      },
-      TEST_TIMEOUT_MS,
-    );
-
-    it(
-      "an email queued for an adult is not sent once the only record at its address is under 18",
-      async () => {
-        const ella = await typeIn(gym, owner, { fullName: "Ella Rose", email: addr("age-ella"), dateOfBirth: "1990-01-01", invite: true });
-        expect(ella.invite?.outcome).toBe("queued");
-        // A typo corrected before the worker's turn: the date of birth was her daughter's.
-        expect((await patch(entryUrl(gym, ella.entry.entryId), { dateOfBirth: bornBefore(14) }, owner.cookies)).statusCode).toBe(200);
+        const [us, india] = [places[0], places[2]] as [Place, Place];
+        const walkIns: [Place, string, string, number][] = [
+          [us, "w14-us-walk15", bornBefore(us.timezone, 16, -1), 409],
+          [us, "w14-us-walk16", bornBefore(us.timezone, 16), 201],
+          [india, "w14-in-walk17", bornBefore(india.timezone, 18, -1), 409],
+          [india, "w14-in-walk18", bornBefore(india.timezone, 18), 201],
+        ];
+        for (const [place, local, dateOfBirth, status] of walkIns) {
+          const res = await post(entriesUrl(gymOf(place)), { fullName: "Walk In", email: addr(local), dateOfBirth, invite: true }, ownerOf(gymOf(place)).cookies);
+          expect([local, res.statusCode], res.body).toEqual([local, status]);
+          if (status === 409) {
+            expect(errorOf(res)).toMatchObject({ error: "under_age", message: memberInviteUnderAgeWords(place.age) });
+            const [kept] = await sql`SELECT count(*)::int AS n FROM gym_member_list_entries WHERE gym_id = ${gymOf(place)} AND email = ${addr(local)}`;
+            expect([local, kept]).toEqual([local, { n: 0 }]);
+          } else {
+            expect(memberListEntryWrittenSchema.parse(JSON.parse(res.body)).invite?.outcome).toBe("queued");
+          }
+        }
         await runSender();
-        expect(emailsTo(addr("age-ella"))).toHaveLength(0);
-        const page = memberListEntryDetailSchema.parse(
-          (JSON.parse((await get(entryUrl(gym, ella.entry.entryId), owner.cookies)).body) as { entry: unknown }).entry,
-        );
-        expect(page.invitation?.email).toMatchObject({ state: "skipped", reason: "under_age" });
+        expect([emailsTo(addr("w14-us-walk15")).length, emailsTo(addr("w14-us-walk16")).length]).toEqual([0, 1]);
+        expect([emailsTo(addr("w14-in-walk17")).length, emailsTo(addr("w14-in-walk18")).length]).toEqual([0, 1]);
       },
       TEST_TIMEOUT_MS,
     );
 
     it(
-      "a parent's record at the shared address keeps the family's email going when a child's record is there too",
+      "Send again refuses once the list's date of birth is under the business's country's age, and sends at that age",
       async () => {
-        const kim = await typeIn(gym, owner, { fullName: "Kim Lowe", email: addr("age-lowe"), dateOfBirth: "1985-04-04", invite: true });
-        await typeIn(gym, owner, { fullName: "Tom Lowe", email: addr("age-lowe"), dateOfBirth: bornBefore(12) });
+        const [us, india] = [places[0], places[2]] as [Place, Place];
+        const cases: [Place, number, string, number][] = [
+          [us, 15, bornBefore(us.timezone, 16, -1), 409],
+          [india, 17, bornBefore(india.timezone, 18, -1), 409],
+          [us, 16, bornBefore(us.timezone, 16), 200],
+        ];
+        for (const [place, age, dateOfBirth, status] of cases) {
+          const gym = gymOf(place);
+          const parent = await idOf(gym, addr(`w14-${place.key}-parent`));
+          expect((await patch(entryUrl(gym, parent), { dateOfBirth }, ownerOf(gym).cookies)).statusCode).toBe(200);
+          const again = await post(`${entryUrl(gym, parent)}/invite/resend`, {}, ownerOf(gym).cookies);
+          expect([place.name, age, again.statusCode], again.body).toEqual([place.name, age, status]);
+          if (status === 409) expect(errorOf(again)).toMatchObject({ error: "under_age", message: memberInviteUnderAgeWords(place.age) });
+        }
+        const before = emailsTo(addr("w14-us-parent")).length;
+        await runSender();
+        expect(emailsTo(addr("w14-us-parent")).length).toBe(before + 1);
+        expect(emailsTo(addr("w14-in-parent")).length).toBe(1);
+      },
+      TEST_TIMEOUT_MS,
+    );
+
+    it(
+      "an email queued for a 16-year-old is not sent once the business's country reads 18, or the list's date of birth says 15",
+      async () => {
+        const us = places[0] as Place;
+        const gym = gymOf(us);
+        // Before the worker's turn, Tess's date of birth is corrected to her brother's, 15.
+        const typo = await typeIn(gym, ownerOf(gym), { fullName: "Tess Young", email: addr("w14-us-typo"), dateOfBirth: bornBefore(us.timezone, 16), invite: true });
+        expect(typo.invite?.outcome).toBe("queued");
+        expect((await patch(entryUrl(gym, typo.entry.entryId), { dateOfBirth: bornBefore(us.timezone, 16, -1) }, ownerOf(gym).cookies)).statusCode).toBe(200);
+        await runSender();
+        expect(emailsTo(addr("w14-us-typo")).length).toBe(0);
+        // Before the worker's turn, the business sets its country to India, where the app is for 18 and over.
+        const moved = await typeIn(gym, ownerOf(gym), { fullName: "Mo Young", email: addr("w14-us-moved"), dateOfBirth: bornBefore(us.timezone, 16), invite: true });
+        expect(moved.invite?.outcome).toBe("queued");
+        await sql`UPDATE gyms SET country = 'IN' WHERE id = ${gym}`;
+        try {
+          await runSender();
+          expect([emailsTo(addr("w14-us-moved")).length, emailsTo(addr("w14-us-typo")).length]).toEqual([0, 0]);
+          for (const entryId of [moved.entry.entryId, typo.entry.entryId]) {
+            const page = memberListEntryDetailSchema.parse((JSON.parse((await get(entryUrl(gym, entryId), ownerOf(gym).cookies)).body) as { entry: unknown }).entry);
+            expect(page.invitation?.email).toMatchObject({ state: "skipped", reason: "under_age" });
+          }
+        } finally {
+          await sql`UPDATE gyms SET country = 'US' WHERE id = ${gym}`;
+        }
+      },
+      TEST_TIMEOUT_MS,
+    );
+
+    it(
+      "a parent's record at the shared address keeps the family's email going when a child's record under the age is there too",
+      async () => {
+        const india = places[2] as Place;
+        const gym = gymOf(india);
+        const kim = await typeIn(gym, ownerOf(gym), { fullName: "Kim Lowe", email: addr("w14-lowe"), dateOfBirth: "1985-04-04", invite: true });
+        await typeIn(gym, ownerOf(gym), { fullName: "Tom Lowe", email: addr("w14-lowe"), dateOfBirth: bornBefore(india.timezone, 17) });
         expect(kim.invite?.outcome).toBe("queued");
         await runSender();
-        expect(emailsTo(addr("age-lowe"))).toHaveLength(1);
+        expect(emailsTo(addr("w14-lowe"))).toHaveLength(1);
       },
       TEST_TIMEOUT_MS,
     );
@@ -1782,14 +1865,15 @@ d("press Invite (real Postgres)", () => {
     it(
       "a press without the permission tick invites nobody, and a press with it is recorded with who ticked",
       async () => {
-        await typeIn(gym, owner, { fullName: "Tia Moss", email: addr("age-tia"), dateOfBirth: "1992-02-02" });
-        const preview = await previewOf(gym, owner);
-        const unticked = await post(`${listUrl(gym)}/invites`, { version: preview.version, expectedCount: preview.reach }, owner.cookies);
+        const gym = gymOf(places[1] as Place);
+        await typeIn(gym, ownerOf(gym), { fullName: "Tia Moss", email: addr("w14-tia"), dateOfBirth: "1992-02-02" });
+        const preview = await previewOf(gym, ownerOf(gym));
+        const unticked = await post(`${listUrl(gym)}/invites`, { version: preview.version, expectedCount: preview.reach }, ownerOf(gym).cookies);
         expect(unticked.statusCode, unticked.body).toBe(409);
         expect(errorOf(unticked)).toMatchObject({ error: "permission_needed", message: MEMBER_INVITE_WORDS.permission_needed });
-        const refused = await post(`${listUrl(gym)}/invites`, { version: preview.version, expectedCount: preview.reach, permissionConfirmed: false }, owner.cookies);
+        const refused = await post(`${listUrl(gym)}/invites`, { version: preview.version, expectedCount: preview.reach, permissionConfirmed: false }, ownerOf(gym).cookies);
         expect(errorOf(refused).error).toBe("permission_needed");
-        const [none] = await sql`SELECT count(*)::int AS n FROM gym_invites WHERE gym_id = ${gym} AND email_hmac = ${emailHmac(settings.hmacKey, addr("age-tia"))}`;
+        const [none] = await sql`SELECT count(*)::int AS n FROM gym_invites WHERE gym_id = ${gym} AND email_hmac = ${emailHmac(settings.hmacKey, addr("w14-tia"))}`;
         expect(none).toEqual({ n: 0 });
         // Refused before the rate limit: an unticked press spends none of the desk's allowance.
         let limited = 0;
@@ -1799,15 +1883,15 @@ d("press Invite (real Postgres)", () => {
           return Promise.resolve(true);
         };
         await expect(
-          pressInvite(deps, owner.userId, gym, { version: preview.version, expectedCount: preview.reach }, counted),
+          pressInvite(deps, ownerOf(gym).userId, gym, { version: preview.version, expectedCount: preview.reach }, counted),
         ).rejects.toMatchObject({ code: "permission_needed" });
         expect(limited).toBe(0);
 
-        expect((await press(gym, owner, preview)).statusCode).toBe(200);
+        expect((await press(gym, ownerOf(gym), preview)).statusCode).toBe(200);
         const [audit] = await sql<{ actor: string; ticked: string }[]>`
           SELECT actor_user_id::text AS actor, meta->>'permissionConfirmed' AS ticked FROM audit_log
           WHERE gym_id = ${gym} AND action = 'org.member_list_invited' ORDER BY id DESC LIMIT 1`;
-        expect(audit).toEqual({ actor: owner.userId, ticked: "true" });
+        expect(audit).toEqual({ actor: ownerOf(gym).userId, ticked: "true" });
       },
       TEST_TIMEOUT_MS,
     );

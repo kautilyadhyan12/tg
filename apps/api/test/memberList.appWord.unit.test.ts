@@ -31,6 +31,7 @@ const base: AppWordInput = {
   places: { live: true, cap: 500, used: 500 },
   today: "2026-09-27",
   timeZone: "Europe/London",
+  inviteAge: 18,
 };
 
 const invitation = (over: Partial<MemberListInvitation> = {}): MemberListInvitation => ({
@@ -131,8 +132,12 @@ describe("the spec's table, one case a row (§18.4)", () => {
     ],
     ["10 never invited", {}, { reason: "not_invited", tone: "grey", at: null, line: null, lineTone: "plain" }],
     ["10 no email address", { email: null }, { reason: "not_invited", tone: "grey", at: null, line: "No email address", lineTone: "plain" }],
-    ["1d under 18 by the gym's day", { dateOfBirth: "2008-09-28" }, { reason: "under_age", tone: "grey", at: null, line: null, lineTone: "plain" }],
+    ["1d under 18 by the gym's day", { dateOfBirth: "2008-09-28" }, { reason: "under_age", tone: "grey", at: null, line: "Under 18", lineTone: "plain" }],
     ["10 eighteen today", { dateOfBirth: "2008-09-27" }, { reason: "not_invited", tone: "grey", at: null, line: null, lineTone: "plain" }],
+    // A business whose country's age is 16 (14e-ii).
+    ["1d under 16 by the gym's day, where it invites from 16", { dateOfBirth: "2010-09-28", inviteAge: 16 }, { reason: "under_age", tone: "grey", at: null, line: "Under 16", lineTone: "plain" }],
+    ["10 sixteen today, where it invites from 16", { dateOfBirth: "2010-09-27", inviteAge: 16 }, { reason: "not_invited", tone: "grey", at: null, line: null, lineTone: "plain" }],
+    ["10 seventeen, where it invites from 16", { dateOfBirth: "2009-09-28", inviteAge: 16 }, { reason: "not_invited", tone: "grey", at: null, line: null, lineTone: "plain" }],
     [
       "10 invitation cancelled when moved to past members",
       { former: true, invitation: invitation({ state: "withdrawn" }) },
@@ -226,19 +231,21 @@ describe("a household the list can't place: the person in the app gave a name on
   });
 });
 
-describe("someone the list says is under 18", () => {
+describe("someone the list says is under the business's age", () => {
   const child = { fullName: "Leo Park", dateOfBirth: "2012-05-01" };
-  it("reads 'Not in the app · Under 18' whatever their address's invitation says: it was a parent's, or came before the date was corrected", () => {
-    for (const state of memberInviteStateSchema.options) {
-      for (const over of [{}, { notMeAt: AT }, { waitingSince: AT }, { removedAt: REMOVED }, { wrongPersonAt: AT }, { email: email() }]) {
-        expect(word({ ...child, invitation: invitation({ state, ...over }) }), `${state} ${JSON.stringify(over)}`).toEqual({
-          word: "not_in_app",
-          tone: "grey",
-          at: null,
-          line: "Under 18",
-          lineTone: "plain",
-        });
-        expect(reason({ ...child, invitation: invitation({ state, ...over }) }).reason).toBe("under_age");
+  it("reads 'Not in the app · Under 18', or 'Under 16' where the business invites from 16, whatever their address's invitation says: it was a parent's, or came before the date was corrected", () => {
+    for (const inviteAge of [18, 16]) {
+      for (const state of memberInviteStateSchema.options) {
+        for (const over of [{}, { notMeAt: AT }, { waitingSince: AT }, { removedAt: REMOVED }, { wrongPersonAt: AT }, { email: email() }]) {
+          expect(word({ ...child, inviteAge, invitation: invitation({ state, ...over }) }), `${String(inviteAge)} ${state} ${JSON.stringify(over)}`).toEqual({
+            word: "not_in_app",
+            tone: "grey",
+            at: null,
+            line: `Under ${String(inviteAge)}`,
+            lineTone: "plain",
+          });
+          expect(reason({ ...child, inviteAge, invitation: invitation({ state, ...over }) }).reason).toBe("under_age");
+        }
       }
     }
   });

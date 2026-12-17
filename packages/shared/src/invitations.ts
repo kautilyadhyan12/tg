@@ -106,6 +106,10 @@ export const myInvitationSchema = z
     yourPlan: yourPlanSchema.nullable().default(null),
     /** The waiver the gym asks a person to agree to before Join (3e-i), or null. */
     waiver: waiverToReadSchema.nullable().default(null),
+    /** Under 18 by their own date of birth, the list of a business they belong to, or this business's one record at
+     *  their address (14e-ii): Join keeps no signature of theirs, and a parent or guardian signs the waiver at the front
+     *  desk. */
+    minor: z.boolean().default(false),
   })
   .strict();
 export type MyInvitation = z.infer<typeof myInvitationSchema>;
@@ -164,12 +168,13 @@ export const INVITATION_WORDS = {
   gym_not_taking_members: (gymName: string, orgType: unknown): string =>
     `${gymName} can't take new ${orgWords(orgType).people} in the app right now — tell the front desk.`,
   already_member: (gymName: string, orgType: unknown): string => `You're already a ${orgWords(orgType).person} of ${gymName}.`,
-  /** Join, when every record the gym has at this address is somebody under 18
-   *  (RULINGS 2026-09-24). */
-  under_age: (gymName: string): string =>
-    `${gymName}'s list has this email address for someone under 18, and the app is for 18 and over. If that's not right, ask ${gymName} to check your date of birth.`,
-  /** Join, for somebody under 18 by their own date of birth (14e-i): businesses add people of 18 and over in the app until 14e-ii. */
-  under_18: (gymName: string): string => `You're under 18, so you can't join a business in the app. Ask ${gymName} at the front desk.`,
+  /** Join, when every record the business has at this address is somebody younger than `age`, the app's age for its
+   *  country (14e-ii; 18 everywhere until then, RULINGS 2026-09-24). */
+  under_age: (gymName: string, age: number): string =>
+    `${gymName}'s list has this email address for someone under ${String(age)}, so it can't be used to join in the app. If that's not right, ask ${gymName} to check your date of birth.`,
+  /** Join, for somebody younger than `age` by their own date of birth or another business's list, the younger winning
+   *  (14e-i's one answer; 14e-ii). */
+  too_young: (gymName: string, age: number): string => `You're under ${String(age)}, so you can't join ${gymName} in the app. Ask ${gymName} at the front desk.`,
   /** On the card after "Not me". */
   said_not_me: (gymName: string): string => `You told ${gymName} this invitation isn't for you. They'll check the address they have.`,
 } as const;
