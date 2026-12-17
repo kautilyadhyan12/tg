@@ -333,6 +333,38 @@ d("the free trial's doors after the two passes (real Postgres)", () => {
   );
 
   it(
+    "a press again that waited while the gym went to another owner changes nothing of theirs",
+    async () => {
+      const owner = await makeUser();
+      const next = await makeUser();
+      const createKey = randomUUID();
+      const gymId = (JSON.parse((await createGym(owner, { createKey })).body) as { org: { id: string } }).org.id;
+      const other = postgres(url ?? "", { prepare: false, max: 1 });
+      let waiting: ReturnType<typeof createGym> | undefined;
+      try {
+        await other.begin(async (tx) => {
+          await tx`SELECT 1 FROM gyms WHERE id = ${gymId} FOR UPDATE`;
+          waiting = createGym(owner, { createKey, typed: { country: "US", timezone: "America/Chicago", again: true } });
+          void waiting.then(() => undefined);
+          // Until the press is waiting for this gym's lock.
+          for (let i = 0; i < 100; i++) {
+            const held = await sql`SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%FROM gyms WHERE id%FOR UPDATE%'`;
+            if (held.length > 0) break;
+            await new Promise((r) => setTimeout(r, 50));
+          }
+          await tx`UPDATE gyms SET owner_user_id = ${next.userId} WHERE id = ${gymId}`;
+        });
+        expect((await waiting)?.statusCode).toBe(201);
+      } finally {
+        await other.end();
+      }
+      expect((await sql`SELECT country, currency_display FROM gyms WHERE id = ${gymId}`)[0]).toEqual({ country: "IN", currency_display: "INR" });
+      expect(await sql`SELECT 1 FROM audit_log WHERE gym_id = ${gymId} AND action = 'org.updated'`).toHaveLength(0);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
     "a purged person's second-trial codes keep nothing their address can be checked against",
     async () => {
       const person = await makeUser();

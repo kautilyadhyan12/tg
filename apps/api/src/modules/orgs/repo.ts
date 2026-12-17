@@ -403,15 +403,15 @@ export async function findUserEmail(sql: SqlOrTx, userId: string): Promise<strin
 }
 
 /** The gym an unanswered press made takes what the owner typed before pressing again: the country on their screen is the
- *  one they are billed in. Only while it has never had a plan, when nothing can have been set up in it; null where it has
- *  had one, or where nothing differs. Under the gym's lock, which starting a trial takes first. */
+ *  one they are billed in. Only while it is still theirs and has never had a plan; null otherwise, or where nothing
+ *  differs. Under the gym's lock, which starting a trial takes first. */
 async function keepLastTyped(tx: TransactionSql, gymId: string, input: CreateOrgInput): Promise<OrgRow | null> {
   await lockOrgRow(tx, gymId);
   const before = (
     await tx<(RawOrg & { billing_mobile: string | null })[]>`
       SELECT id, slug, name, city, country, org_type, timezone, locale,
              currency_display, clock_format, manual_attendance_enabled, status, billing_mobile
-      FROM gyms g WHERE id = ${gymId}
+      FROM gyms g WHERE id = ${gymId} AND owner_user_id = ${input.ownerUserId}
         AND NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.owner_type = 'gym' AND s.owner_id = g.id)`
   )[0];
   if (before === undefined) return null;
@@ -429,7 +429,7 @@ async function keepLastTyped(tx: TransactionSql, gymId: string, input: CreateOrg
     UPDATE gyms SET name = ${input.name}, city = ${input.city}, country = ${input.country},
                     currency_display = ${input.currencyDisplay}, org_type = ${input.orgType},
                     timezone = ${input.timezone}, billing_mobile = ${input.billingMobile}
-    WHERE id = ${gymId}
+    WHERE id = ${gymId} AND owner_user_id = ${input.ownerUserId}
     RETURNING id, slug, name, city, country, org_type, timezone, locale,
               currency_display, clock_format, manual_attendance_enabled, status`;
   const raw = rows[0];
