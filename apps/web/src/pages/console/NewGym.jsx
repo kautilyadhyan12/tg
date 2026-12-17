@@ -222,7 +222,7 @@ export default function NewGym() {
       </Field>
 
       {inIndia ? (
-        <Field label="Mobile number for payments">
+        <Field label="Mobile number">
           <input
             type="tel"
             inputMode="tel"
@@ -231,7 +231,7 @@ export default function NewGym() {
             onChange={(e) => setMobile(e.target.value)}
             maxLength={40}
             placeholder="98765 43210"
-            aria-label="Mobile number for payments"
+            aria-label="Mobile number"
             className="c-input"
           />
           {mobile.trim() !== '' && !mobileOk ? (

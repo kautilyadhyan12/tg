@@ -468,7 +468,7 @@ describe('each answer goes to the business it sits beside (V5-d)', () => {
     fireEvent.change(screen.getByLabelText('Studio name'), { target: { value: 'Core Pilates' } });
     await chooseCountry('India');
     await chooseCountry('Canada');
-    expect(screen.queryByLabelText('Mobile number for payments')).toBeNull();
+    expect(screen.queryByLabelText('Mobile number')).toBeNull();
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
     fireEvent.click(screen.getByRole('radio', { name: /^No, I only run it/ }));
     orgService.createOrg.mockResolvedValue({ data: { org: { ...ORG, name: 'Core Pilates', orgType: 'pilates_studio' }, joinCode: { code: 'K7QM2X', label: 'Front Desk' } } });
@@ -624,7 +624,7 @@ describe('Create a gym', () => {
     expect(screen.queryByLabelText('Gym name')).toBeNull();
     fireEvent.change(screen.getByLabelText('Studio name'), { target: { value: 'Core Pilates' } });
     await chooseCountry('India');
-    fireEvent.change(screen.getByLabelText('Mobile number for payments'), { target: { value: '98765 43210' } });
+    fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '98765 43210' } });
     orgService.createOrg.mockResolvedValue({
       data: {
         org: { ...ORG, name: 'Core Pilates', orgType: 'pilates_studio', currencyDisplay: 'INR' },
@@ -665,7 +665,7 @@ describe('Create a gym', () => {
     // form would pass everything above.
     fireEvent.click(screen.getByLabelText('Country'));
     fireEvent.click(await screen.findByText('India'));
-    fireEvent.change(screen.getByLabelText('Mobile number for payments'), { target: { value: '98765 43210' } });
+    fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '98765 43210' } });
     orgService.createOrg.mockResolvedValue({
       data: { org: { ...ORG }, joinCode: { code: 'K7QM2X', label: 'Front Desk' } },
     });
@@ -679,20 +679,20 @@ describe('Create a gym', () => {
     drawNew();
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Pune Fitness' } });
     await chooseCountry('United States');
-    expect(screen.queryByLabelText('Mobile number for payments')).toBeNull();
+    expect(screen.queryByLabelText('Mobile number')).toBeNull();
 
     await chooseCountry('India');
-    // Its name says what it is for: no line under it (Kd, 2026-12-17).
-    expect(screen.getByLabelText('Mobile number for payments')).toBeTruthy();
+    // Its name is enough: no line under it (Kd, 2026-12-17).
+    expect(screen.getByLabelText('Mobile number')).toBeTruthy();
     expect(screen.queryByText(/Razorpay uses it for messages/)).toBeNull();
     // Create waits for a real Indian mobile, and says what is wrong with one that is not.
-    fireEvent.change(screen.getByLabelText('Mobile number for payments'), { target: { value: '020 2612 3456' } });
+    fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '020 2612 3456' } });
     expect(screen.getByTestId('mobile-check').textContent).toBe("This isn't a mobile number. Type your 10-digit mobile number, for example 98765 43210.");
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
     pressCreate();
     await waitFor(() => expect(orgService.createOrg).not.toHaveBeenCalled());
 
-    fireEvent.change(screen.getByLabelText('Mobile number for payments'), { target: { value: '+91 98765-43210' } });
+    fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '+91 98765-43210' } });
     expect(screen.queryByTestId('mobile-check')).toBeNull();
     orgService.createOrg.mockResolvedValue({ data: { org: { ...ORG }, joinCode: { code: 'K7QM2X', label: 'Front Desk' } } });
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
@@ -731,7 +731,7 @@ describe('Create a gym', () => {
     drawNew();
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Sydney Iron' } });
     await chooseCountry('India');
-    fireEvent.change(screen.getByLabelText('Mobile number for payments'), { target: { value: '98765 43210' } });
+    fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '98765 43210' } });
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
     pressCreate();
     expect(await screen.findByText(/take businesses in that country/i)).toBeTruthy();
