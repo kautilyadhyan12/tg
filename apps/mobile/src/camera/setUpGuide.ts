@@ -36,7 +36,7 @@ export const START_MS = 6_000;
 /** In view this long with no rep counted. On the same videos the longest from standing ready to the first counted rep was 10.2 s
  *  (a man who first stood talking). */
 export const NO_REPS_MS = 20_000;
-/** Standing ready and still longer than this is a rest, or somebody yet to begin: that time is not counted towards `NO_REPS_MS`. */
+/** Still longer than this, in position or not, is a rest, or somebody yet to begin: that time is not counted towards `NO_REPS_MS`. */
 export const REST_MS = 3_000;
 /** How long the screen keeps "No reps counted yet. ...". */
 export const NO_REPS_SHOWN_MS = 8_000;
@@ -60,8 +60,8 @@ export interface GuideSeen {
   readonly inPosition: boolean;
   /** The camera has read them ready (a hold: held). */
   readonly ready: boolean;
-  /** They stand ready, between reps or before the first, and have not moved in this answer; and they are in a rep. */
-  readonly resting: boolean;
+  /** They have not moved in this answer (`Stillness`); and they are in a rep. */
+  readonly still: boolean;
   readonly inRep: boolean;
   /** The set's count, as the screen shows it: the reps counted by hand before the camera came on are in it. */
   readonly count: number;
@@ -112,7 +112,7 @@ export class SetUpGuide {
   private found = false;
   private readonly missing = new Lasting();
   private readonly out = new Lasting();
-  private readySince: number | null = null;
+  private stillSince: number | null = null;
   /** Time in view, trying, with no rep counted. */
   private trying = 0;
   private noRepsUntil = -1;
@@ -144,7 +144,7 @@ export class SetUpGuide {
     if (s.gap) {
       this.missing.again();
       this.out.again();
-      this.readySince = null;
+      this.stillSince = null;
     }
     // Read ready for the first time, the camera has them: the wait for a rep begins now, however long they took to get there.
     if (s.ready && !this.found) {
@@ -152,11 +152,12 @@ export class SetUpGuide {
       this.trying = 0;
     }
     const seen = s.view === "all" || s.inPosition;
-    const missing = this.missing.next(t, s.standing && !this.found && !seen);
+    // Not while somebody else's body is in the picture before theirs, which says nothing of where they stand (the review's H2).
+    const missing = this.missing.next(t, s.standing && !this.found && !seen && !s.waits);
     const out = this.out.next(t, s.standing && !this.found && s.view === "all" && !s.inPosition && !s.waits);
-    this.readySince = s.resting ? (this.readySince ?? t) : null;
+    this.stillSince = s.still ? (this.stillSince ?? t) : null;
     if (s.told || s.count > 0) this.trying = 0;
-    else if (s.standing && seen && !s.waits && (this.readySince === null || t - this.readySince <= REST_MS)) this.trying += passed;
+    else if (s.standing && seen && !s.waits && (this.stillSince === null || t - this.stillSince <= REST_MS)) this.trying += passed;
 
     const stepBack = missing >= PART_MS && t - this.standsAt >= STEP_BACK_MS;
     const position = out >= START_MS;

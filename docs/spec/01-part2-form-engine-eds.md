@@ -2718,7 +2718,7 @@ with each answer, as on a tablet held upright; then (gx, gy, −gz) over its siz
 than 2 m/s² from Earth's, or with a turn that is not a quarter turn), and the
 set is the engine's own `CameraSet` (`LiveSet`), which also keeps its summary where the exercise has a camera file. Every
 exercise gets this one screen; only what it counts is the exercise's own. **What it shows** (Kd's drawing of 2026-11-26):
-until the person first stands ready, "Step back until the camera sees you like the picture." and where the phone may stand;
+until the person first stands ready, where the phone goes ("Place your phone like the picture, then get into position." since 53l) and where it may stand;
 then the count in the top left in lit digits with no unlit ones behind them, green for 0.6 s with the workout's rep sound at
 each counted rep; the exercise's reference clip in the top right; the person's own lines, joints and gold corners while the
 lock follows them; and one line at the foot, only while there is something to say: a rep's reason in its movement's own words
@@ -3169,8 +3169,8 @@ and the other still reads nothing. And side on, every proper jack was another mo
 only facing the phone (a rule asking the feet to go wide) now reads a person ready only facing it (the hips' line past 0.5
 of itself, as its narrowest is read), and their start position held side on (`MatchFrame.sideOn`) is a wait the camera
 screen shows and the coach says once from a second in, "Turn to face the phone." (`FACE_WORDS`; Kd's ruling of 2026-12-01,
-every wait said aloud), as they set up and between reps. With no picture of its own, the set-up says "Step back until the
-camera sees all of you, head to feet." in place of "like the picture". **Its re-check:** a person read standing a little
+every wait said aloud), as they set up and between reps. With no picture of its own, the set-up says where the phone goes with
+no word of a picture (since 53l; "Step back until the camera sees all of you, head to feet." until then). **Its re-check:** a person read standing a little
 turned (past 0.5) whose jacks never turned past side on (0.57) at the bottom still got no word; now, once a jack is another
 movement only because its width went unread at a side-on bottom, they are told the same as they stand, until they face the
 phone past 0.57 or a jack counts. Kd's second man, standing at 0.56 and opening to 0.65 to 0.73 at the bottom, never is.
@@ -3914,7 +3914,7 @@ Dumbbell Hammer Preacher Curl2 (three quarters) and Cable Preacher Curl2 (from t
 - **Limits and known cases, in plain sight:** four moments of Kd's own floor videos are a curl's movement with no weight, and the camera
   cannot see a weight: facing the phone he lifts a forearm as he sinks into a squat (counted 1), after a squat he lifts a hand (1),
   sitting cross-legged he raises a hand to his chin (2), with a knee on a chair he waves (4, and told "Curl all the way up to count."
-  four times and "Keep your whole body in view." once). Since round one no other video is told anything as filmed (getting up from a
+  four times and "Keep your whole body in view." once; its curls, triceps extensions and bench presses say "upper body" since 53l). Since round one no other video is told anything as filmed (getting up from a
   chair and sitting up on a bed were told the curl's words: "curled up" at 78 leaves their forearms short of three quarters of the way,
   never tried, and "trunk still" at 47 refuses the bed's sitting up). No job removes them yet; the curls are published counting
   with them written, Kd's ruling at round one. At a preacher bench the trunk and the hips are read through the pad. **Each reference** counts every curl as filmed, under every replay that must hold and from a phone on the floor, nothing marked
@@ -3936,7 +3936,7 @@ Dumbbell Hammer Preacher Curl2 (three quarters) and Cable Preacher Curl2 (from t
   behind the neck (a barbell lunge) or across the back (a back squat), an arm swung while he turns round, between squats, or as he sits
   up on the floor or a bed (Kd's floor videos). A tighter time than half a second would lose his quickest curl played faster (0.8 s).
   Told the curl's words under some replays, never as filmed, each written (`told`): getting up from a chair and sitting up on a bed
-  ("Curl all the way up to count."), turning round, an arm going out of sight ("Keep your whole body in view.").
+  ("Curl all the way up to count."), turning round, an arm going out of sight ("Keep your whole body in view.", "upper body" since 53l).
 - **From a phone on the floor** (the redraw, shown, not held, `curlsProof.test.ts`): every judged set counts by eye, nothing said, but
   four, written there with the rule that loses each: the incline curler of Curlcorrect5 3 of 4 and the cable reference 0 of 2 ("hips
   stay"), EZ-Bar Preacher Curl1 1 of 2 ("elbow bends"), and Dumbbell Preacher Curl2 0 of 2 (it begins mid-set: no curl begins).
@@ -4021,7 +4021,7 @@ lying "wrong1" clip, whose man lowers 0.8 s after the pose model first finds him
   0.3 s only before his one rep: never seen held still, no start).
 - **The lying clip's source, in plain sight** (`open` under the triceps extension): the pose model, on the laptop and on the phone,
   finds nobody in the 108 of its 334 pictures where the bar goes behind his head, side on, at each bottom, so no rep is seen whole:
-  counted 0 of 2, told "Keep your whole body in view." at each bottom. Why is not known from Kd's videos: the same drawn man lowering
+  counted 0 of 2, told "Keep your whole body in view." ("upper body" since 53l) at each bottom. Why is not known from Kd's videos: the same drawn man lowering
   the bar to his forehead, the plate over his face, is found throughout and counts 2 of 2; only this video has a green disc drawn
   behind his head; the lying man filmed from beyond his head, the bar behind it, counts his one; no unpainted person side on lowering
   behind the head is among them (round one, H1: the first explanation, a face hidden, did not hold). **Kd's ruling:** the clip
@@ -4426,7 +4426,7 @@ somebody who has never used the camera, from the moment its screen opens until t
 | The person is seen | how to do the exercise | as before (53j); never now to an empty room |
 | 8 s after the phone stands (or after it was told where to), nobody seen, or a part the exercise needs out of the picture for 2 s | "Step back until your whole body is in view.", or "upper body"; "Move the phone back until ..." where the person cannot step back | once a set |
 | All of them seen, 6 s out of the start position | "Copy the starting position in the picture." | once a set |
-| 20 s in view, moving, no rep counted | "No reps counted yet. Make sure the camera sees you from the same angle as the person in the picture." | once a set |
+| 20 s in view, moving (`Stillness`), no rep counted | "No reps counted yet. Make sure the camera sees you from the same angle as the person in the picture." | once a set |
 
 - **What the camera needs, and who moves, is each exercise's own** (Kd: *"some exercises do not need whole body"*): `needs` and `spot`
   in `CAMERA_EXERCISES`, which the app does not compile without, and a test holds each to its movement's own words. "Upper" for a
@@ -4436,7 +4436,13 @@ somebody who has never used the camera, from the moment its screen opens until t
 - **Out of the picture is not hidden** (`inPicture`): the model puts a part past the picture's edge outside it, or says it is not
   present; one behind a bench it puts inside, present. Only the first is told.
 - **An exercise with no picture** (the barbell curl, 2026-12-17) has lines of its own that name none.
-- **Silent** to somebody standing ready and still however long, whose reps count, during a rep, after a rep was told why it did not
+- **Nobody who cannot step back is told to, by any line:** lost from view in the middle of a set they hear "The camera can't see you." alone,
+  never its other wording, "Step back into view of the camera." (round one, H1: the line is older than this rule).
+- **Somebody else in the picture is not them gone:** while another body is held back as a stranger, "step back" waits (round one, H2).
+- **Moving or still** (`Stillness`): two of the shoulders, hips and knees past 6 cm, or, where an arm drives the movement, a hand past 20. One part
+  alone may be the model's guess of one it cannot see: a barbell squatter standing still had a hidden elbow and wrist wander 14 and 16 cm.
+  Real people standing moved 2 to 5 cm, and 4 to 13 of a hand; a calf raise rises 7 to 13, a hand in an arm's rep goes 16 to 73.
+- **Silent** to somebody standing still however long, whose reps count, during a rep, after a rep was told why it did not
   count, and while the voice says anything else (`soundNative.speaking`); a hold, which has no reps, never hears the last. Nothing is dropped for
   having waited. The screen shows the same words, sound on or off, for as long as they are true ("No reps counted yet. Use the
   same angle as the picture.", since the coach's own line is too long to read from 3 m).

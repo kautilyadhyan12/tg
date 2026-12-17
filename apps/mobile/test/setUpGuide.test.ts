@@ -7,7 +7,7 @@ import { CAMERA_EXERCISES, type CameraExercise } from "../src/camera/cameraExerc
 import { LiveSet, STILL_WORDS, type LiveView } from "../src/camera/liveSet";
 import type { PoseEvent } from "../src/camera/poseFrame";
 import { NO_REPS_MS, NO_REPS_SHOWN_MS, NO_REPS_WORDS, OVER_MS, PART_MS, REST_MS, START_MS, STEP_BACK_MS, SetUpGuide, adviceWords, guideWhen, type GuideSeen } from "../src/camera/setUpGuide";
-import { VOICE, wordsFor } from "../src/camera/voice";
+import { VOICE, clipOf, wordsFor } from "../src/camera/voice";
 
 // Where the phone goes, and the person (ROADMAP Stage 5 53l; Kd, rulings/2026-12-17-53l-plan.md), on real people's kept videos
 // played to the screen's own pieces, as cameraLive.test.ts does.
@@ -32,7 +32,7 @@ const exercise = (key: string): CameraExercise => {
   if (e === undefined) throw new Error(key);
   return e;
 };
-const VIDEOS = proofVideos(MOVEMENT_VIDEOS.filter((v) => v.movement !== null && (v.reps ?? 0) > 0));
+const VIDEOS = proofVideos(MOVEMENT_VIDEOS.filter((v) => (v.movement !== null && (v.reps ?? 0) > 0) || v.file.endsWith("/usual_v02")));
 const video = (label: string): ProofVideo => {
   const v = VIDEOS.find((x) => x.video.label === label || x.entry.file === `movement-points/${label}`);
   if (v === undefined) throw new Error(label);
@@ -69,6 +69,18 @@ const looped = (frames: readonly MovementFrame[], ms: number): MovementFrame[] =
   const whole = last.t - a.t + (b.t - a.t);
   return Array.from({ length: Math.ceil(ms / whole) }, (_, k) => frames.map((f) => ({ ...f, t: f.t - a.t + k * whole }))).flat();
 };
+/** Somebody standing, the very pictures of it (`from` and `to`, s of the video) played forwards and back for this long, the first
+ *  held a second before them. */
+function standing(label: string, from: number, to: number, ms: number): MovementFrame[] {
+  const all = video(label).video.frames;
+  const t0 = all[0]?.t ?? 0;
+  const part = all.filter((f) => f.t - t0 >= from * 1000 && f.t - t0 <= to * 1000);
+  const step = (all[1]?.t ?? 0) - t0;
+  const [first] = part;
+  if (first === undefined || part.length < 20) throw new Error(label);
+  const there = [...part, ...[...part].reverse()];
+  return [...Array.from({ length: Math.round(1000 / step) }, () => first), ...Array.from({ length: Math.round(ms / step) }, (_, k) => there[k % there.length] ?? first)].map((f, k) => ({ ...f, t: k * step }));
+}
 const person = (f: MovementFrame, change: (p: SeenPerson) => SeenPerson): MovementFrame => ({ ...f, people: f.people.map(change) });
 const nobody = (f: MovementFrame): MovementFrame => ({ ...f, people: [] });
 /** The phone nearer and higher: the legs fall below the picture, the rest as it was. */
@@ -103,15 +115,26 @@ describe("the worst thing: nobody doing it right is told to move", () => {
     expect(wrong).toEqual([]);
   }, 180_000);
 
+  // Round one, L1 and T1: real people standing, never one frozen picture, the model guessing an arm it cannot see and all.
   it.each([
-    ["squat", "prisoner_squat_2"],
-    ["squat-jump", "squat_jump_1"],
-    ["barbell-curl", "bicep_curl_reference"],
-    ["dumbbell-calf-raise", "fresh_calf_raise_dumbbell_1"],
-  ] as const)("%s: somebody standing ready for half a minute before the first rep is left in peace, and so are the reps after", (key, label) => {
-    const { said, views } = play(exercise(key), heldFirst(withLeadIn(video(label).video).frames, 30_000));
+    ["back-squat", "back_squat_barbell_3", 7.4, 8.3, "the bar on his back, his hidden arm guessed 22 cm about"],
+    ["smith-calf-raise", "calf_raise_smith_1 0-8.7 s", 2, 3.2, "a hand moving 12 cm"],
+    ["squat", "usual_v02", 2.9, 7.1, "his hands moving 36 cm"],
+    ["seated-dumbbell-curl", "curl_seated_dumbbell_1", 3.8, 4.5, "the dumbbells hanging"],
+    ["barbell-curl", "bicep_curl_reference", 0.8, 1.9, "the bar hanging"],
+  ] as const)("%s, standing ready for 45 s, as filmed (%s, %f to %f s: %s): left in peace", (key, label, from, to, _why) => {
+    expect(_why).not.toBe("");
+    const { said, views } = play(exercise(key), standing(label, from, to, 45_000));
     expect(kinds(said)).toEqual(["place", "how to"]);
     expect(views.some(({ w }) => w.advice !== null)).toBe(false);
+  });
+
+  it.each([
+    ["squat", "prisoner_squat_2"],
+    ["barbell-curl", "bicep_curl_reference"],
+  ] as const)("%s: half a minute of it, then the set: the reps count, and nothing more is said", (key, label) => {
+    const { said, views } = play(exercise(key), heldFirst(withLeadIn(video(label).video).frames, 30_000));
+    expect(kinds(said)).toEqual(["place", "how to"]);
     expect(views[views.length - 1]?.w.reps).toBeGreaterThan(0);
   });
 
@@ -151,6 +174,19 @@ describe("a part the exercise needs is out of the picture (Kd, 2026-12-17: \"som
     expect(back.said[1]?.t).toBeGreaterThanOrEqual(5_000);
   });
 
+  // Round one, H2: in a gym somebody is always walking past.
+  it("another person walks between them and the phone for 3 s before they are in position: not told to step back, who stands whole in view", () => {
+    // Standing, to a sit-up whole in view and out of position; from 6.5 to 9.3 s the picture holds a larger body instead.
+    const still = standing("prisoner_squat_2", 0, 1, 20_000);
+    const passer = (f: MovementFrame): MovementFrame =>
+      f.t < 6_500 || f.t > 9_300 ? f : person(f, (p) => ({ ...p, points: p.points.map((q) => [0.8 + (q[0] - 0.5) * 1.7, 0.55 + (q[1] - 0.5) * 1.7, q[2], q[3], q[4]] as const) }));
+    for (const key of ["sit-up", "conventional-deadlift", "barbell-hip-thrust"]) {
+      const { said, views } = play(exercise(key), still.map(passer), {}, { place: false, howTo: false });
+      expect([key, kinds(said).includes("step back")]).toEqual([key, false]);
+      expect(views.some(({ w }) => w.body === null)).toBe(true);
+    }
+  });
+
   it("at a machine, a bench, a rack or a loaded bar the phone is moved, never the person", () => {
     const words = (key: string) => play(exercise(key), squat.map(nobody)).said[1]?.words;
     expect([words("back-squat"), words("smith-squat"), words("incline-dumbbell-curl"), words("barbell-curl"), words("squat")]).toEqual([
@@ -160,6 +196,46 @@ describe("a part the exercise needs is out of the picture (Kd, 2026-12-17: \"som
       "Step back until your upper body is in view.",
       "Step back until your whole body is in view.",
     ]);
+  });
+});
+
+// Round one, H1: the rule is older lines' too.
+describe("somebody who cannot step back is never told to, by any line", () => {
+  const FIXED = CAMERA_EXERCISES.filter((e) => e.spot === "fixed");
+  const stepsBack = (words: string | undefined): boolean => /step back/i.test(words ?? "");
+  /** A set, then nobody, twice over: the clips the coach says of losing them, in many workouts' own orders. */
+  const lostClips = (e: CameraExercise, label: string): (string | undefined)[] => {
+    const set = withLeadIn(video(label).video).frames;
+    const step = (set[1]?.t ?? 0) - (set[0]?.t ?? 0);
+    const last = set[set.length - 1];
+    if (last === undefined) throw new Error(label);
+    const gone = Array.from({ length: Math.round(12_000 / step) }, () => nobody(last));
+    const frames = [...set, ...gone, ...set, ...gone].map((f, k) => ({ ...f, t: k * step }));
+    const live = new LiveSet(e.counts, e.camera, 2, false, undefined, { needs: e.needs, spot: e.spot, sayPlace: false });
+    const says = frames.flatMap((f) => live.next(eventOf(f), { byHand: 0, target: null }).say ?? []).filter((x) => x.kind === "lost");
+    expect(says.length, e.key).toBeGreaterThan(0);
+    return says.flatMap((say) => Array.from({ length: 12 }, (_, k) => clipOf(say, `workout ${String(k)}`))).map((clip) => VOICE.lines.find((l) => l.id === clip?.id)?.wordings[clip?.index ?? 0]);
+  };
+
+  it("lost from view in the middle of a set, every movement done at something that stands still: \"The camera can't see you.\", never \"Step back\"", () => {
+    const seen = new Set<string>();
+    for (const e of FIXED) {
+      const movement = e.camera?.movement;
+      const v = VIDEOS.find((x) => x.entry.movement === movement && x.entry.open === undefined);
+      if (movement === undefined || seen.has(movement) || v === undefined) continue;
+      seen.add(movement);
+      expect([e.key, new Set(lostClips(e, v.video.label))]).toEqual([e.key, new Set(["The camera can't see you."])]);
+    }
+    expect(seen.size).toBeGreaterThan(8);
+  }, 120_000);
+
+  it("somebody free to step back hears either wording", () => {
+    expect(new Set(lostClips(exercise("squat"), "prisoner_squat_2"))).toEqual(new Set(["The camera can't see you.", "Step back into view of the camera."]));
+  });
+
+  it("no other line tells anybody to step back but those kept for who can, and no such exercise's how-to does", () => {
+    expect(VOICE.lines.filter((l) => l.wordings.some(stepsBack) && !l.id.startsWith("how_")).map((l) => l.id).sort()).toEqual(["lost", "step_back_upper", "step_back_whole"]);
+    expect(FIXED.filter((e) => stepsBack(e.camera?.cue?.words)).map((e) => e.key)).toEqual([]);
   });
 });
 
@@ -240,7 +316,7 @@ describe("one line at a time: the guide waits until the voice is quiet", () => {
 });
 
 describe("the guide's own clock, answer by answer", () => {
-  const seen = (t: number, over: Partial<GuideSeen> = {}): GuideSeen => ({ t, gap: false, standing: true, view: "all", inPosition: false, ready: false, resting: false, inRep: false, count: 0, begun: false, told: false, waits: false, quiet: true, ...over });
+  const seen = (t: number, over: Partial<GuideSeen> = {}): GuideSeen => ({ t, gap: false, standing: true, view: "all", inPosition: false, ready: false, still: false, inRep: false, count: 0, begun: false, told: false, waits: false, quiet: true, ...over });
   const run = (ms: number, at: (t: number) => Partial<GuideSeen>, owed = { place: false, howTo: false }, timed = false): [string, number][] => {
     const guide = new SetUpGuide(owed, timed);
     const out: [string, number][] = [];
@@ -254,7 +330,8 @@ describe("the guide's own clock, answer by answer", () => {
   it.each<[string, (t: number) => Partial<GuideSeen>, [string, number][]]>([
     ["whole in view, never in position: the start position, then that no rep counts", () => ({}), [["start position", START_MS], ["no reps", NO_REPS_MS]]],
     ["in position from the first: nothing until 20 s of trying", () => trying, [["no reps", NO_REPS_MS]]],
-    ["standing ready, at rest: nothing, however long", () => ({ ...trying, resting: true }), []],
+    ["standing ready, at rest: nothing, however long", () => ({ ...trying, still: true }), []],
+    ["still and out of position, loading a bar or sitting by it: the start position, and never that no rep counted", () => ({ still: true }), [["start position", START_MS]]],
     ["reps counting: nothing", () => ({ ...trying, count: 1 }), []],
     ["20 s to get into position, then ready: the wait for a rep begins at ready", (t) => (t < 19_000 ? { view: "all", waits: true } : trying), [["no reps", 18_900 + NO_REPS_MS]]],
     ["told why a rep did not count every 10 s: the phone's angle is not what is wrong", (t) => ({ ...trying, told: t % 10_000 === 0 }), []],
@@ -289,7 +366,7 @@ describe("the guide's own clock, answer by answer", () => {
   });
 
   it("a rest between tries no longer than 3 s is trying: four tries of 5 s", () => {
-    const at = run(30_000, (t) => ({ ...trying, resting: t % 5_000 >= 5_000 - REST_MS }));
+    const at = run(30_000, (t) => ({ ...trying, still: t % 5_000 >= 5_000 - REST_MS }));
     expect(at).toEqual([["no reps", NO_REPS_MS]]);
   });
 
@@ -305,20 +382,27 @@ describe("the guide's own clock, answer by answer", () => {
 
   it("what the screen shows does not flicker: it goes once what called for it has been over half a second", () => {
     const guide = new SetUpGuide({ place: false, howTo: false }, false);
-    const shown = Array.from({ length: 130 }, (_, k) => guide.next(seen(k * 100, { view: k === 100 || k >= 120 ? "all" : "part", inPosition: k === 100 || k >= 120, waits: true })).advice);
+    const shown = Array.from({ length: 130 }, (_, k) => guide.next(seen(k * 100, { view: k === 100 || k >= 120 ? "all" : "part", inPosition: k === 100 || k >= 120 })).advice);
     expect(shown.slice(79, 127)).toEqual([null, ...Array.from({ length: 45 }, () => "step back"), null, null]);
   });
 });
 
 describe("what is said, and shown", () => {
-  it("every exercise says what the camera needs of the body, as its movement reads it, and the phone moves wherever the person cannot", () => {
+  it("who can step back is decided for each exercise, by name: a new one fails here until somebody has asked whether a person with it in their hands, on their back or under it can walk backwards", () => {
+    expect(CAMERA_EXERCISES.filter((e) => e.spot === "free").map((e) => e.key).sort()).toEqual([
+      "barbell-curl", "calf-raise", "dumbbell-calf-raise", "dumbbell-reverse-lunge", "dumbbell-romanian-deadlift", "dumbbell-shoulder-press",
+      "goblet", "kettlebell-deadlift", "kettlebell-forward-lunge", "kettlebell-front-squat", "kettlebell-overhead-press", "kettlebell-push-press",
+      "kettlebell-thruster", "lunge", "overhead-triceps-extension", "plate-front-raise", "plate-goblet-squat", "plate-lunge", "plate-overhead-press",
+      "prisoner-squat", "pvc-front-squat", "pvc-overhead-squat", "pvc-snatch-grip-deadlift", "squat", "squat-jack", "squat-jump",
+      "standing-ez-bar-curl", "sumo-squat",
+    ]);
+  });
+
+  it("every exercise says what the camera needs of the body, as its movement reads it", () => {
     const unseen = new Map(readFiles().movements.map(({ file }) => [file.name, "rules" in file ? file.rules.flatMap((r) => r.unseen ?? []) : "unseen" in file ? [file.unseen] : []]));
     for (const e of CAMERA_EXERCISES) {
       const name = "movement" in e.counts ? e.counts.movement.name : e.counts.hold.name;
       expect(new Set(unseen.get(name)), e.key).toEqual(new Set([`Keep your ${e.needs} body in view.`]));
-      // A rack, a bench, a machine, a box or the floor, by the exercise's own name; a curl's bar goes where its hands go.
-      const stays = /Barbell|Smith|Bench|Preacher|Incline|Decline|Seated|Cable|Floor|Rack|Step-Up|Sit-up|Sit-Up|Hip|L-sit/.test(e.name) && e.name !== "Barbell Curl";
-      expect([e.key, e.spot]).toEqual([e.key, stays ? "fixed" : "free"]);
     }
   });
 

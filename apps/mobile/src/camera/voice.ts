@@ -46,10 +46,10 @@ export function wordingAt(id: string, count: number, times: number, order: strin
 
 /** The clip that says this line this time; null for words no line has (none: a test holds every sentence to a line).
  *  `order`: the workout's own order of wordings. */
-export function clipOf(say: Pick<Say, "words" | "times">, order = "", voice: Voice = VOICE): Clip | null {
+export function clipOf(say: Pick<Say, "words" | "times" | "first">, order = "", voice: Voice = VOICE): Clip | null {
   const line = voice.lines.find((l) => l.wordings[0] === say.words);
   if (line === undefined) return null;
-  return { id: line.id, index: wordingAt(line.id, line.wordings.length, say.times, order) };
+  return { id: line.id, index: say.first === true ? 0 : wordingAt(line.id, line.wordings.length, say.times, order) };
 }
 
 /** A set's or the workout's own line: one of each, unlike the files' words and the exercises' names. */

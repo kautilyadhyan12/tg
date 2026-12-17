@@ -1,4 +1,4 @@
-import { COACH_LIMITS, CameraSet, Coach, HoldRecord, MATCH_LIMITS, PHONE_LIMITS, SetRecord, Stillness, inPicture, type CameraCounts, type MatchFrame, type Say } from "@app/movement";
+import { COACH_LIMITS, CameraSet, Coach, HoldRecord, MATCH_LIMITS, PHONE_LIMITS, SetRecord, Stillness, inPicture, worksOf, type CameraCounts, type MatchFrame, type Say } from "@app/movement";
 import type { EngineSetSummary, ExerciseCamera, SeenPerson } from "@app/shared";
 import { answerOf, frameOf } from "./poseFrame";
 import { SetUpGuide, adviceWords, guideWhen, type Place } from "./setUpGuide";
@@ -182,7 +182,7 @@ export class LiveSet {
   /** Where the phone goes, the how-to of the exercise's first set the camera counts, and what else a set-up needs (53l). */
   private readonly guide: SetUpGuide;
   private readonly setUp: SetUp;
-  private readonly stillness = new Stillness();
+  private readonly stillness: Stillness;
   private firstAt: number | null = null;
   private lastT = -1;
   private seenAt: number | null = null;
@@ -221,6 +221,7 @@ export class LiveSet {
     this.coach = new Coach(exercise, COACH_WORDS, COACH_LIMITS, said);
     this.guide = new SetUpGuide({ place: setUp.sayPlace, howTo }, "hold" in counts);
     this.setUp = setUp;
+    this.stillness = new Stillness("movement" in counts ? worksOf(counts.movement) : "body");
     this.record = exercise === null ? null : "hold" in counts ? new HoldRecord(exercise, counts.hold, set) : new SetRecord(exercise, counts.movement, set);
   }
 
@@ -342,7 +343,7 @@ export class LiveSet {
     else if (line?.words === STILL_WORDS) line = null;
     const movedSay = this.coach.moved(t, still);
     // The coach is told what the screen shows, so that a line held on the screen is not said a second time.
-    const lostSay = this.coach.seen(t, lostShown);
+    const lostSay = this.coach.seen(t, lostShown, this.setUp.spot === "fixed");
     const waitSay = this.coach.waiting(t, waitShown);
     const settleSay = this.coach.settling(t, settleShown && !still);
     const faceSay = this.coach.facing(t, faceShown && !still);
@@ -358,7 +359,7 @@ export class LiveSet {
       view: body === null ? "nobody" : inPicture(body, this.setUp.needs) ? "all" : "part",
       inPosition: match !== null ? match.poised || match.state !== "waiting" : held,
       ready: match !== null ? match.state !== "waiting" : held,
-      resting: match?.state === "ready" && !moved,
+      still: !moved,
       inRep: match?.state === "rep",
       count: reps + now.byHand,
       begun: reps > 0 || held,

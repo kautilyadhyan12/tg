@@ -148,7 +148,7 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
         {off || pro ? null : (
           <>
             <View style={styles.askSplit} />
-            <CameraPrivacy column={ASK_COLUMN} />
+            <CameraPrivacy column={ASK_COLUMN} gap={ASK_GAP} />
           </>
         )}
         <View style={styles.askFoot}>
