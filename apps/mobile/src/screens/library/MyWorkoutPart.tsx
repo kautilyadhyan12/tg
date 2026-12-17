@@ -27,6 +27,7 @@ import { ExercisePage } from "./ExercisePage";
 import { SavedPart } from "./SavedPart";
 import { SetUpSheet } from "./SetUpSheet";
 import { useKeeper } from "./useKeeper";
+import { useMyWorkoutVoices } from "./useMyWorkoutVoices";
 import { useLibrary, useMyWorkout, useSetupFacts } from "./useLibrary";
 import { useCameraReach } from "./useCameraReach";
 import { useAskFirst } from "../askFirst";
@@ -52,6 +53,7 @@ export function MyWorkoutPart({ parts, units, onBrowse, file }: { parts: ReactNo
   const library = state.kind === "ready" ? state.library : null;
   // Every change to a named workout saves itself (64c).
   const keeper = useKeeper(library);
+  useMyWorkoutVoices(library, mine?.list ?? NO_LIST);
   const entryOf = (id: string): PhoneLibraryEntry | null => library?.exercises.find((e) => e.id === id) ?? null;
   const liveOf = (id: string): PhoneLibraryEntry | null => {
     const e = entryOf(id);
@@ -433,6 +435,7 @@ export function emptyTitle(name: string): string {
 }
 
 /** As many sets as one workout holds; past it, Start workout does the first ones (round one, L3). */
+const NO_LIST: readonly string[] = [];
 const RUN_SETS_LIMIT = WORKOUT_SAVE_LIMITS.setsMost;
 
 const styles = StyleSheet.create({

@@ -4385,14 +4385,33 @@ every set has many wordings, not two or three, since a member who trains every d
   of them, so the next exercise's name is never lost to "Hold still for a moment." (round one, H5); a set's end takes the place of all
   that waits; a rest's line goes behind. A clip has
   a player of the phone's only while it is said (`OneClip`): until 53j each clip heard kept its own, an ExoPlayer with its decoder and
-  sound track, for as long as the app was open, which many wordings would have turned into dozens. The 279 clips take about 10 MB in
-  the app: the names 2 MB, the how-tos 5 MB, both to be downloaded (ROADMAP 53k).
+  sound track, for as long as the app was open, which many wordings would have turned into dozens. The 279 clips were about 10 MB in
+  the app; since 53k it holds 3.3 MB of them (below).
 - **Every clip is as loud as every other** (Kd: *"some sound are loud some are very low even when the volume is same level"*): -16 LUFS to
   1 LU, measured on the kept file itself, written in `heard.json` and held by a test. Until 53j `voice-cut` evened them with ffmpeg's
   loudnorm, which fails on anything shorter than its 3 s window: all 68 clips of 3 s or more were right, 183 of the 211 shorter ones 1
   to 54 LU too quiet ("That one counts." all but silent) since 53b-i. The tool now sets each clip's gain from its own measured
   loudness, holds its peaks under -1.5 dB and measures the result. `voice-cut --find <recordings>` looks for every wording with no good
   clip by its words, in any recordings, in any order; the original recordings are kept in `measured/voice-recordings` (outside git).
+
+**As built, each exercise's own voice downloaded (53k, 2026-12-17; `rulings/2026-12-17-53k.md`).** An exercise's name and its how-to are
+not in the app: the app stays the same size however many exercises there are.
+- **Where they are:** in git beside the lines they say, `packages/movement/voice/clips` (`voice-cut` puts each clip where it belongs),
+  so they go up with the server's own image and nobody copies them. The app's own clips, every other line's, stay in
+  `apps/mobile/assets/voice`. Asked for as a picture is, by their own sha256, at the same address (`/v1/library/media/<sha256>.m4a`,
+  signed in, and only where a published exercise names it).
+- **Which clip is whose** is never typed: publishing reads it from what each clip was heard saying (`heard.json`), the name from the
+  exercise's own name line, the how-to from the clip heard saying the very words of its own camera file's `cue`
+  (`exerciseVoiceOf`). The Library's entry carries both files (`voice`), a workout keeps them from its Start, and the coach says
+  those files and no others. An exercise that joins the Library later needs nothing more than its recordings.
+- **When it comes:** by itself, with nothing pressed and nothing shown: as the exercise's page opens (Start is on it), as it is added
+  to My Workout or My Workout opens holding it, and as a workout starts; one that has not come is asked for again at each set's end.
+  A line of its own for the voice, two at a time, so that it never waits behind pictures and clips.
+- **Not here yet, or no internet:** that line is left unsaid, "Next exercise." still said, and the how-to stays owed.
+- **Try the camera** (a folder's copy alone) has every how-to built in, since most exercises whose camera work is done are not in the
+  Library yet. A release build leaves them out (`tryClips.ts`): 142 clips in its bundle, 3.3 MB, none of them an exercise's.
+- **On a member's phone:** about 0.1 MB an exercise, 0.35 MB with its picture and clip (measured on the 13 that have both): about
+  70 MB for all of 200, kept only for the exercises they open or add.
 
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say
   this line after this line … it should be relevent to the scene"*). A line belongs to one
@@ -4747,7 +4766,7 @@ the seed after the old rows. The download is `GET /v1/library` (`libraryDownload
   37 KB; 596 KB for the three. The server's check of a file before it sends it (its sha256): 0.28 to 0.34 ms a clip, 0.06 to
   0.07 ms a picture, once for each phone, which keeps it.
 - **Where they are kept.** The server's own disk (`LIBRARY_MEDIA_DIR`, unset: `media/library/` at the repository's root) until
-  Cloudflare R2 (Stage 4 item 4). `GET /v1/library/media/<sha256>.<webp|mp4>`, signed in: 400 for any other name; 404 for a file no
+  Cloudflare R2 (Stage 4 item 4). `GET /v1/library/media/<sha256>.<webp|mp4|m4a>` (the voice, `.m4a`: §12.6, 53k), signed in: 400 for any other name; 404 for a file no
   live, retired or hidden exercise names, one the server does not hold, or one whose bytes are not its name's sha256 and what its
   ending says (logged by its name alone); 304 to a phone that holds it; kept a year. A server without the files answers 404 and
   the phone keeps the app's own picture.

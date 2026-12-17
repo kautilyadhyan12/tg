@@ -17,6 +17,7 @@ import { loadConfig } from "../src/config.js";
 import { seed } from "../src/db/seed.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import { createDiskMediaStore, holdsItsName, type LibraryMediaStore } from "../src/modules/library/media.js";
+import { readVoices, withVoices } from "../src/modules/library/voice.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -103,7 +104,7 @@ d("an exercise's picture and clip (real Postgres)", () => {
   beforeAll(async () => {
     await seed(url ?? "");
     await sql`DELETE FROM users WHERE email = 'library-media@example.com'`;
-    app = await buildApp(loadConfig(baseEnv), { emailSender: silentAuthSender(), libraryMedia: store });
+    app = await buildApp(loadConfig(baseEnv), { emailSender: silentAuthSender(), libraryMedia: withVoices(store) });
     const inject = (path: string, body: unknown) =>
       api().inject({ method: "POST", url: path, remoteAddress: nextIp(), headers: { "content-type": "application/json" }, payload: JSON.stringify(body) });
     expect((await inject("/v1/auth/register", { email: "library-media@example.com", password: PASSWORD, displayName: "Media Fixture" })).statusCode).toBe(201);
@@ -198,9 +199,9 @@ d("an exercise's picture and clip (real Postgres)", () => {
       }
     });
 
-    it("anything that is not a sha256 with .webp or .mp4 is refused before anything is read", async () => {
+    it("anything that is not a sha256 with .webp, .mp4 or .m4a is refused before anything is read", async () => {
       const hash = SQUAT_PICTURE_FILE.slice(0, 64);
-      for (const bad of ["..%2F..%2Fpackage.json", "squat.webp", hash.toUpperCase() + ".webp", `${hash}.png`, `${hash}.webp.webp`, `${hash.slice(1)}.webp`]) {
+      for (const bad of ["..%2F..%2Fpackage.json", "squat.webp", hash.toUpperCase() + ".webp", `${hash}.png`, `${hash}.webp.webp`, "how_squat_1.m4a", `${hash.slice(1)}.webp`]) {
         const res = await media(bad);
         expect(res.statusCode, bad).toBe(400);
         expect(res.json()).toMatchObject({ error: "validation_error" });
@@ -211,6 +212,34 @@ d("an exercise's picture and clip (real Postgres)", () => {
       const res = await media(SQUAT_PICTURE_FILE, {}, {});
       expect(res.statusCode).toBe(401);
       expect(res.rawPayload.includes(Buffer.from("the squat's own picture"))).toBe(false);
+    });
+  });
+
+  describe("an exercise's own voice (53k): the real recordings, as the seed published them", () => {
+    const voiceOf = readVoices();
+    const squat = voiceOf("squat");
+
+    it("the Library's entry names its own name and how-to, and each is sent whole, as sound", async () => {
+      const [row] = await sql<{ voice: unknown }[]>`
+        SELECT l.entry->'voice' AS voice FROM library_exercises l JOIN exercises e ON e.id = l.exercise_id WHERE e.slug = 'smith_machine_squat'`;
+      expect(row?.voice).toEqual(voiceOf("smith_machine_squat"));
+      for (const file of [squat?.name, squat?.howTo]) {
+        const res = await media(file ?? "");
+        expect(res.statusCode).toBe(200);
+        expect(res.headers["content-type"]).toBe("audio/mp4");
+        expect(`${sha(res.rawPayload)}.m4a`).toBe(file);
+      }
+    });
+
+    it("a signed-out caller gets 401", async () => {
+      expect((await media(squat?.howTo ?? "", {}, {})).statusCode).toBe(401);
+    });
+
+    it("the voice of an exercise not in the Library, and of a removed one, is 404 though the server holds it", async () => {
+      const unpublished = voiceOf("barbell_back_squat")?.howTo ?? "";
+      expect(await withVoices(store).read(named(unpublished))).not.toBeNull();
+      expect((await media(unpublished)).statusCode).toBe(404);
+      expect((await media(voiceOf("barbell_curl")?.howTo ?? "")).statusCode).toBe(404);
     });
   });
 

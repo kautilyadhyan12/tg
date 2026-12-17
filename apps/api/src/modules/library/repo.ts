@@ -136,13 +136,14 @@ export async function checkedCopyText(sql: Sql | TransactionSql, version: number
   return copy.body;
 }
 
-/** Whether a published exercise names this picture or clip (job 62a): one the Library shows or history still names,
+/** Whether a published exercise names this picture, clip (job 62a) or voice clip (53k): one the Library shows or history still names,
  *  never a removed one's, and never a file no exercise names. A read of the Library's rows, about 200 at most. */
 export async function namesMedia(sql: Sql | TransactionSql, file: string): Promise<boolean> {
   const rows = await sql<{ named: boolean }[]>`
     SELECT EXISTS (
       SELECT 1 FROM library_exercises
-      WHERE status <> 'removed' AND (entry->'picture'->>'file' = ${file} OR entry->'clip'->>'file' = ${file})
+      WHERE status <> 'removed' AND (entry->'picture'->>'file' = ${file} OR entry->'clip'->>'file' = ${file}
+        OR entry->'voice'->>'name' = ${file} OR entry->'voice'->>'howTo' = ${file})
     ) AS named`;
   return rows[0]?.named === true;
 }

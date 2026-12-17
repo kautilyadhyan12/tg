@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { ClipFile } from "../src/camera/voice";
 import { OneClip } from "../src/sound/oneClip";
 
 // The coach's voice holds one of the phone's players at a time (53j): a phone gives an app only so many, and a member who
@@ -6,7 +7,7 @@ import { OneClip } from "../src/sound/oneClip";
 
 /** Players handed in, each with what was asked of it. */
 function rig() {
-  const players: { file: number; log: string[]; free: boolean; end: () => void }[] = [];
+  const players: { file: ClipFile; log: string[]; free: boolean; end: () => void }[] = [];
   const voice = new OneClip((file, ended) => {
     const one = { file, log: [] as string[], free: false, end: ended };
     players.push(one);

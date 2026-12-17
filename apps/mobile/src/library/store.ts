@@ -70,13 +70,23 @@ export function offered(library: PhoneLibrary): PhoneLibrary["exercises"] {
   return library.exercises.filter((e) => e.status === "live");
 }
 
-/** Every picture and clip the Library names, of every exercise in it, live or not: a workout in progress may hold an
+/** How many exercises the Library offers before it says its whole number (Kd, 2026-12-17: not while there are 15, "we will bring
+ *  it back once we have 200 or more"); what a search or a filter finds is always counted. */
+export const COUNT_SAID_FROM = 200;
+
+/** An exercise's own voice files (53k): its name and its how-to, those that are recorded. */
+export function voiceFiles(voice: { name: string | null; howTo: string | null } | null | undefined): string[] {
+  return [voice?.name, voice?.howTo].filter((f): f is string => typeof f === "string");
+}
+
+/** Every picture, clip and voice clip the Library names, of every exercise in it, live or not: a workout in progress may hold an
  *  exercise the Library has since taken off its list, and its files stay while the download still names them. */
 export function mediaNames(library: PhoneLibrary): Set<string> {
   const names = new Set<string>();
   for (const e of library.exercises) {
     if (e.picture !== null) names.add(e.picture.file);
     if (e.clip !== null) names.add(e.clip.file);
+    for (const file of voiceFiles(e.voice)) names.add(file);
   }
   return names;
 }

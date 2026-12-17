@@ -82,9 +82,9 @@ const sourceSchema = z
   })
   .strict();
 
-/** A picture's or a clip's file on the server: its own sha256, so the name can only ever fetch those bytes, and a
- *  file swapped or broken on the way is refused by its name (job 62a). Nothing else may be asked for. */
-export const libraryMediaFileSchema = z.string().regex(/^[0-9a-f]{64}\.(?:webp|mp4)$/, { message: "a picture or clip is named by its sha256: 64 hex digits, then .webp or .mp4" });
+/** A picture's, a clip's or a voice clip's (53k) file on the server: its own sha256, so the name can only ever fetch those
+ *  bytes, and a file swapped or broken on the way is refused by its name (job 62a). Nothing else may be asked for. */
+export const libraryMediaFileSchema = z.string().regex(/^[0-9a-f]{64}\.(?:webp|mp4|m4a)$/, { message: "a picture, clip or voice clip is named by its sha256: 64 hex digits, then .webp, .mp4 or .m4a" });
 export type LibraryMediaFile = z.infer<typeof libraryMediaFileSchema>;
 
 const sideSchema = z.number().int().min(16).max(4096);

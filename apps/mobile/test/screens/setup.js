@@ -815,6 +815,8 @@ jest.mock("../../src/sound/soundNative", () => {
     },
   };
 });
+// A folder's copy's own how-to clips (53k): Node's test runner has no import() of a file, so the same file is required.
+jest.mock("../../src/camera/tryClips", () => ({ loadTryClips: () => Promise.resolve(require("../../src/camera/voiceClipsTry").TRY_CLIPS) }));
 // The heart rate monitor's Bluetooth (37f-i), modules/heart-rate's Android code. `strap.near`: the monitors in
 // reach, each with the bytes it sends (`send(id, bytes, at)` hands one notification over as the Android code
 // would, whether it is watched or not: the app's own code must leave out what is not its monitor's).

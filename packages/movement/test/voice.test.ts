@@ -2,13 +2,12 @@
 // wrongly would speak the wrong advice, so the cutting tool refuses any clip whose read-back is not exactly its own
 // wording, and every clip in the app is one that was heard saying its own words.
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { NAME, clipName, voiceHeardSchema } from "@app/shared/movement";
-import { CLIPS, HEARD_FILE, PART_SIZE, PAUSE, partsOf, readFiles, readVoice, ruleWords, scriptParts, scriptText, voiceGaps, wordingsOf } from "../scripts/voiceLines.js";
+import { NAME, clipName, exerciseVoiceOf, ofOneExercise, voiceHeardSchema } from "@app/shared/movement";
+import { CLIPS, EXERCISE_CLIPS, HEARD_FILE, PART_SIZE, PAUSE, clipPath, partsOf, readFiles, readVoice, ruleWords, scriptParts, scriptText, voiceGaps, wordingsOf } from "../scripts/voiceLines.js";
 import { LEVEL, atLevel, heardOf, LEAST_GAP, loudnessOf, saysIt, foundIn, silencesOf, silentClip, spansOf, stretchesOf, wordsOf } from "../scripts/voiceCut.js";
-import { CLIPS_MODULE, clipsModule } from "../scripts/voiceClips.js";
+import { CLIPS_MODULE, TRY_MODULE, clipsModule, tryModule } from "../scripts/voiceClips.js";
 
 const VOICE = readVoice();
 
@@ -269,7 +268,7 @@ describe("every clip in the app was heard saying its own words", () => {
 
   it("each clip's bytes are the very clip the tool kept (its SHA-256), and the record it wrote says its wording", () => {
     const wrong = (record?.clips ?? []).flatMap((c) => {
-      const file = join(CLIPS, c.file);
+      const file = clipPath(c.file);
       if (!existsSync(file)) return [`${c.file}: missing`];
       const sha = createHash("sha256").update(readFileSync(file)).digest("hex");
       return sha === c.sha256 && saysIt(c.heard, c.words) ? [] : [`${c.file}: ${sha === c.sha256 ? `heard "${c.heard}"` : "changed since it was heard"}`];
@@ -285,8 +284,27 @@ describe("every clip in the app was heard saying its own words", () => {
     expect((record?.clips ?? []).filter((c) => !atLevel(c.lufs)).map((c) => `${c.file}: ${String(c.lufs)}`)).toEqual([]);
   });
 
-  it("the app's list of clips is the one the lines make", () => {
-    // A Windows checkout may hold it with its own line ends.
+  it("the app's lists of clips are the ones the lines make", () => {
+    // A Windows checkout may hold them with its own line ends.
     expect(readFileSync(CLIPS_MODULE, "utf8").replace(/\r\n/g, "\n")).toBe(clipsModule(VOICE));
+    expect(readFileSync(TRY_MODULE, "utf8").replace(/\r\n/g, "\n")).toBe(tryModule(VOICE));
+  });
+
+  // Kd, 2026-12-17: "as we will add more exercises there will be more voices so in that way the size will increase".
+  it("an exercise's own name and how-to are kept out of the app, and every other clip is in it: no clip in both, none left over", () => {
+    const files = (record?.clips ?? []).map((c) => c.file);
+    expect(readdirSync(EXERCISE_CLIPS).sort()).toEqual(files.filter(ofOneExercise).sort());
+    expect(readdirSync(CLIPS).sort()).toEqual(files.filter((f) => !ofOneExercise(f)).sort());
+    expect(clipsModule(VOICE)).not.toMatch(/how_|name_|voice\/clips/);
+  });
+
+  it("every exercise's name and how-to can be downloaded: both are found for it, and are the clips heard saying its own (53k)", () => {
+    if (record === null) throw new Error("nothing recorded");
+    const saying = (file: string | null | undefined) => record.clips.find((c) => `${c.sha256}.m4a` === file)?.words ?? null;
+    for (const e of readFiles().exercises) {
+      const voice = exerciseVoiceOf(record, e.id, e.cue?.words ?? null);
+      expect(saying(voice?.name), e.id).toBe(VOICE.lines.find((l) => l.id === `${NAME}${e.id}`)?.wordings[0]);
+      expect(saying(voice?.howTo), e.id).toBe(e.cue?.words ?? null);
+    }
   });
 });

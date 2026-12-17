@@ -14,7 +14,7 @@ import count from "../../assets/sounds/count.wav";
 import go from "../../assets/sounds/go.wav";
 import rep from "../../assets/sounds/rep.wav";
 import setEnd from "../../assets/sounds/set-end.wav";
-import type { Clip } from "../camera/voice";
+import { fileOf, type Clip, type ClipFile } from "../camera/voice";
 import { VOICE_CLIPS } from "../camera/voiceClips";
 import { OneClip } from "./oneClip";
 import { VoiceQueue, type Waits } from "./voiceQueue";
@@ -112,9 +112,9 @@ function phonePlayer(): SoundNative | null {
         .catch(() => undefined);
     },
     speak: (clips, waits = "now", told) => {
-      const byFile = new Map<number, Clip>();
+      const byFile = new Map<ClipFile, Clip>();
       for (const clip of [clips].flat()) {
-        const file = VOICE_CLIPS[clip.id]?.[clip.index];
+        const file = fileOf(clip, VOICE_CLIPS);
         if (file === undefined) told?.(clip, false);
         else byFile.set(file, clip);
       }

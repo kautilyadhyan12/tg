@@ -134,7 +134,11 @@ Close the tunnel afterwards (`taskkill` the `ssh.exe` holding port 15432).
 
 ## The Exercise Library's pictures and clips
 
-They are not in git and not in the image (job 62a): the laptop command writes them to `media/library/` of an exercise
+(Each exercise's voice is neither: it is in git and in the image, `packages/movement/voice/clips`, and needs no copying, 53k. The
+seed publishes which is whose, so run it after an update that adds recordings; and an app version that downloads the voice goes
+to the stores only once the online server has 53k, or its coach leaves the names and how-tos unsaid.)
+
+The pictures and clips are not in git and not in the image (job 62a): the laptop command writes them to `media/library/` of an exercise
 folder, each named by its own sha256. On the machine they live in `/srv/kwazo/photos/library-media/`, which the api
 reaches as `/data/photos/library-media` through the photo folder's mount (`LIBRARY_MEDIA_DIR` in `api.env`, since
 2026-11-30); nothing removes a file there but by its name, and the nightly backup carries them. When an exercise's file

@@ -10,10 +10,12 @@
 // line, which is said between two of them (round one, H5). Whoever asked is told of each clip, whether it was heard to its end.
 // Pure but for its timer, its clock and the app's state, which a test hands in.
 
+import type { ClipFile } from "../camera/voice";
+
 export interface VoiceDeck {
   /** Lowers other sound and plays the clip from its start, unless `current` says, after each wait, that its turn has
    *  passed. */
-  play(file: number, current: () => boolean): Promise<void>;
+  play(file: ClipFile, current: () => boolean): Promise<void>;
   /** Stops the clip that is speaking. */
   stop(): void;
   /** Other sound back to mixing. */
@@ -39,11 +41,11 @@ export const STALE_MS = 1500;
 export type Waits = "now" | "lasting" | "after";
 
 /** Told of each clip asked for, once: heard to its end, or not (dropped, hushed, or it could not play). */
-export type Told = (file: number, heard: boolean) => void;
+export type Told = (file: ClipFile, heard: boolean) => void;
 
 /** Clips said one after the other, the first yet to start. */
 interface Group {
-  readonly files: readonly number[];
+  readonly files: readonly ClipFile[];
   readonly waits: Waits;
   /** When they were asked for, by the queue's clock. */
   readonly at: number;
@@ -51,7 +53,7 @@ interface Group {
 }
 
 export class VoiceQueue<Timer = ReturnType<typeof setTimeout>> {
-  private speaking: { readonly file: number; readonly told: Told | null } | null = null;
+  private speaking: { readonly file: ClipFile; readonly told: Told | null } | null = null;
   private waiting: Group[] = [];
   private timer: Timer | null = null;
   /** The turn of the clip that speaks: raised for each clip started and at each hush. */
@@ -66,8 +68,8 @@ export class VoiceQueue<Timer = ReturnType<typeof setTimeout>> {
   ) {}
 
   /** One clip, or several said one after the other. */
-  speak(files: number | readonly number[], waits: Waits = "now", told: Told | null = null): void {
-    const group: Group = { files: typeof files === "number" ? [files] : files, waits, at: this.clock(), told };
+  speak(files: ClipFile | readonly ClipFile[], waits: Waits = "now", told: Told | null = null): void {
+    const group: Group = { files: typeof files === "object" ? files : [files], waits, at: this.clock(), told };
     if (group.files.length === 0) return;
     if (this.speaking === null) {
       this.startAll(group);
@@ -124,7 +126,7 @@ export class VoiceQueue<Timer = ReturnType<typeof setTimeout>> {
     this.start(first, group.told);
   }
 
-  private start(file: number, told: Told | null): void {
+  private start(file: ClipFile, told: Told | null): void {
     this.turn += 1;
     const mine = this.turn;
     this.speaking = { file, told };

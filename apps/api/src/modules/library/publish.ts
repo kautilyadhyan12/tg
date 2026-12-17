@@ -4,10 +4,11 @@
 // exercise's row and, only when the content changed, one new numbered copy of the whole list for each
 // of live and beta. A copy is never changed.
 import type { TransactionSql } from "postgres";
-import { checkLibrary, faultLine, libraryEntrySchema, storedLibraryEntrySchema, type LibraryFault, type LibraryInput, type PublishedList, type StoredLibraryEntry } from "@app/shared";
+import { checkLibrary, faultLine, libraryEntrySchema, storedLibraryEntrySchema, type ExerciseVoice, type LibraryFault, type LibraryInput, type PublishedList, type StoredLibraryEntry } from "@app/shared";
 import { canonicalJson, sha256 } from "./canonical.js";
 import { planPublish, rowsWithoutFile } from "./plan.js";
 import * as repo from "./repo.js";
+import { readVoices } from "./voice.js";
 
 export class LibraryRefused extends Error {
   constructor(readonly faults: readonly LibraryFault[]) {
@@ -36,14 +37,15 @@ export function copyText(list: PublishedList): string {
   return canonicalJson(list);
 }
 
-export async function publishLibrary(tx: TransactionSql, input: LibraryInput): Promise<PublishOutcome> {
+/** `voiceOf`: each exercise's own voice (53k), read from the recordings (`readVoices`). */
+export async function publishLibrary(tx: TransactionSql, input: LibraryInput, voiceOf: (exercise: string) => ExerciseVoice | null = readVoices()): Promise<PublishOutcome> {
   const checked = checkLibrary(input);
   if (checked.faults.length > 0 || checked.compendium === null) throw new LibraryRefused(checked.faults);
 
   await repo.lockPublishing(tx);
   const rows = await repo.publishedRows(tx);
   const named = await repo.namedBySavedSets(tx, rowsWithoutFile(checked.exercises, rows).map((r) => r.exerciseId));
-  const plan = planPublish({ files: checked.exercises, compendium: checked.compendium, rows, named });
+  const plan = planPublish({ files: checked.exercises, compendium: checked.compendium, voiceOf, rows, named });
 
   // Every entry is checked before anything is written, the hidden ones' stored entries included: a
   // stored entry that no longer reads as an entry refuses the publish instead of reaching a phone. A file's

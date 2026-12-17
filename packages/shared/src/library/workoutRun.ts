@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { HEART_BPM_LEAST, HEART_BPM_MOST } from "../heartRate.js";
 import { instantSchema } from "../time.js";
+import { exerciseVoiceSchema } from "../voice.js";
 import { exerciseIdSchema } from "./exerciseFile.js";
 import { plannedSetSchema } from "./plannedWorkout.js";
 import { cameraSummarySchema, savedSetSchema, WORKOUT_SAVE_LIMITS } from "./workoutSave.js";
@@ -34,6 +35,9 @@ export const runExerciseSchema = z
      *  choosing the camera says it comes with KWAZO Pro (Kd's click-through). Absent from a workout kept before it: not
      *  known, and the camera counts it as before (round one L1). */
     starter: z.boolean().optional(),
+    /** Its own voice (53k), as the Library named it at Start: the coach says these files and no other for it. Absent where none
+     *  is recorded, and from a workout kept before it. */
+    voice: exerciseVoiceSchema.optional(),
   })
   .strict();
 export type RunExercise = z.infer<typeof runExerciseSchema>;

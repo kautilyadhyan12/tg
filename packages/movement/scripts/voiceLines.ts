@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkedOf, parseExercise, parseMovementFile } from "../src/index.js";
-import { clipName, voiceHeardSchema, voiceSchema, type MovementFile, type Voice, type VoiceHeard, type VoiceLine } from "@app/shared/movement";
+import { clipName, ofOneExercise, voiceHeardSchema, voiceSchema, type MovementFile, type Voice, type VoiceHeard, type VoiceLine } from "@app/shared/movement";
 
 const PACKAGE = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const VOICE_FILE = join(PACKAGE, "voice", "lines.json");
@@ -13,8 +13,14 @@ export const VOICE_FILE = join(PACKAGE, "voice", "lines.json");
 export const HEARD_FILE = join(PACKAGE, "voice", "heard.json");
 const MOVEMENTS = join(PACKAGE, "movements");
 const EXERCISES = join(PACKAGE, "exercises");
-/** Where the app keeps the clips. */
+/** The clips inside the app: every line but an exercise's own. */
 export const CLIPS = join(PACKAGE, "..", "..", "apps", "mobile", "assets", "voice");
+/** Each exercise's own clips, its name and its how-to (53k): the server sends them and the phone keeps them, so that the app
+ *  stays the same size however many exercises there are. */
+export const EXERCISE_CLIPS = join(PACKAGE, "voice", "clips");
+export const clipFolder = (file: string): string => (ofOneExercise(file) ? EXERCISE_CLIPS : CLIPS);
+/** Where a clip is kept, by its file's name. */
+export const clipPath = (file: string): string => join(clipFolder(file), file);
 
 export function readVoice(): Voice {
   return voiceSchema.parse(JSON.parse(readFileSync(VOICE_FILE, "utf8")));
