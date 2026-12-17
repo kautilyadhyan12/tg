@@ -116,7 +116,7 @@ export function equipmentLine(entry: PhoneLibraryEntry): string {
 }
 
 /** How the exercise is counted (§13.3; `countedBy`): by the camera with its form checked, by the camera alone (no form rules
- *  of its own yet), or by hand or timer. The same words as the workout's question for it (64b-ii, Kd's "Live form check"):
+ *  of its own yet), or by hand or timer. Kd's "Live form check" (64b-ii):
  *  one name for one thing. */
 export type CountedBy = "camera_coaches" | "camera_counts" | "hand";
 export const COUNTED_WORDS: Readonly<Record<CountedBy, string>> = {

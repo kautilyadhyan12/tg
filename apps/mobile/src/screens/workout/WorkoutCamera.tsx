@@ -31,7 +31,7 @@ import { CAMERA_OFF_WORDS, FollowAlong, FollowBox, FollowDone } from "../camera/
 import { useReference } from "../camera/Reference";
 import { useCameraReach } from "../library/useCameraReach";
 import { SeeProButton } from "../pro/SeePro";
-import { ASK_ONCE, COUNT_MANUALLY, OPEN_SETTINGS, REST_BOX_HOLD_WORDS, REST_BOX_WORDS, RESUMES_WORDS, START_WITH_CAMERA, askWords, lastSetNumber, restWords } from "./cameraWords";
+import { ASK_ONCE, COUNT_MANUALLY, OPEN_SETTINGS, REST_BOX_HOLD_WORDS, REST_BOX_WORDS, RESUMES_WORDS, START_WITH_CAMERA, askLine, lastSetNumber, restWords } from "./cameraWords";
 import { gradeLight } from "./formWords";
 import { countdown, mainWords } from "./words";
 import type { SoundSwitch } from "./WorkoutLayer";
@@ -114,7 +114,6 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
   const insets = useSafeAreaInsets();
   const { exercise } = setOf(run);
   const camera = cameraFor(exercise.exercise, exercise.measuredIn);
-  const words = askWords(exercise.name, exercise.measuredIn, camera !== null && coaches(camera));
   const reach = useCameraReach();
   const locked = cameraLocked(reach, exercise.starter);
   // Another exercise after this one that the camera may count, on the person's plan: what the answer is kept for.
@@ -127,8 +126,6 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
   });
   // The camera's own settings matter only where it can start.
   const off = start.off && !locked;
-  // An exercise with no form rules of its own has no title: its name heads the box.
-  const heading = off ? CAMERA_OFF.title : words.title;
   return (
     <View style={StyleSheet.absoluteFill}>
       <View style={styles.scrim} />
@@ -139,14 +136,14 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
             <Icon name={off ? "cameraOff" : "camera"} size={24} colour="orangeLight" />
           </View>
           <View style={styles.grow}>
-            {heading === null ? null : <Txt kind="eyebrow">{words.eyebrow}</Txt>}
-            <Txt kind="h2">{heading ?? exercise.name}</Txt>
+            {off ? <Txt kind="eyebrow">{exercise.name.toUpperCase()}</Txt> : null}
+            <Txt kind="h2">{off ? CAMERA_OFF.title : exercise.name}</Txt>
           </View>
         </View>
         {/* The title, what the camera does and what stays private start on one line down the box, each icon in the column beside it
             (Kd, 2026-12-17: "scatered arouund not propel allignment"); the buttons and what the answer holds for are in its middle. */}
         <Txt kind="strong" style={styles.askLine}>
-          {pro ? proWordsOf(camera) : off ? CAMERA_OFF.line : words.line}
+          {pro ? proWordsOf(camera) : off ? CAMERA_OFF.line : askLine(exercise.measuredIn, camera !== null && coaches(camera))}
         </Txt>
         {off || pro ? null : (
           <>

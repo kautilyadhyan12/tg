@@ -220,13 +220,13 @@ describe("the worst thing first", () => {
     keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: null }]);
     const s = server();
     await start(s.ask);
-    expect(await screen.findByText("Live form check")).toBeTruthy();
+    expect(await screen.findByTestId("camera-ask")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Count manually" }));
     expect(cameraOn()).toBe(false);
     expect(poseCamera.actives).toEqual([]);
     await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
     // The same exercise's next set is not asked about again.
-    expect(screen.queryByText("Live form check")).toBeNull();
+    expect(screen.queryByTestId("camera-ask")).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
     expect(await screen.findByText("Workout complete")).toBeTruthy();
     await settle(50);
@@ -259,7 +259,7 @@ describe("the worst thing first", () => {
     // Skip rest: the next set is the camera's, nothing asked.
     await fireEvent.press(screen.getByRole("button", { name: "Skip rest" }));
     expect(await screen.findByTestId("pose-camera")).toBeTruthy();
-    expect(screen.queryByText("Live form check")).toBeNull();
+    expect(screen.queryByTestId("camera-ask")).toBeNull();
     expect(screen.getByLabelText("00 / 3")).toBeTruthy();
     await openBox();
     await endAndSave();
@@ -286,8 +286,9 @@ describe("the question", () => {
   it("in Kd's words, and never a form check for an exercise the camera only counts", async () => {
     keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }, { id: "squat_jump", sets: 1, reps: 3, rest: null }]);
     await start(server().ask);
-    expect(await screen.findByText("SQUAT")).toBeTruthy();
-    expect(screen.getByText("Live form check")).toBeTruthy();
+    // Headed by the exercise's own name alone (Kd, 2026-12-17: "simplyy be the exercoise name not live form check").
+    expect(within(await screen.findByTestId("camera-ask")).getByText("Squat")).toBeTruthy();
+    expect(screen.queryByText(/^(SQUAT|Live form check)$/)).toBeNull();
     expect(screen.getByText("Your camera checks your form, counts your reps and gives feedback.")).toBeTruthy();
     // What stays private is no small print (Kd, 2026-12-17: "very gloomy like it has no importance"): as bright as the box's own
     // words and no smaller, with its lock.
@@ -302,7 +303,7 @@ describe("the question", () => {
     const box = within(await screen.findByTestId("camera-ask"));
     expect(box.queryByText(ASK_ONCE)).toBeNull();
     // No mistake its camera checks yet (the squat jump: every one marked, none checked; the kettlebell goblet squat checks the
-    // squat's since 54k-i): its name heads the box, with no title, and never "Live form check".
+    // squat's since 54k-i): its line says nothing of form.
     expect(box.getByText("Squat Jump")).toBeTruthy();
     expect(box.getByText("Your camera counts your reps and gives feedback.")).toBeTruthy();
     expect(screen.queryByText(/form check|rep count$/i)).toBeNull();
@@ -783,8 +784,7 @@ describe("Start on an exercise's page (63e)", () => {
     const s = server();
     await startSquat(s.ask);
     const box = within(await screen.findByTestId("camera-ask"));
-    expect(box.getByText("SQUAT")).toBeTruthy();
-    expect(box.getByText("Live form check")).toBeTruthy();
+    expect(box.getByText("Squat")).toBeTruthy();
     expect(box.getByText("Your camera checks your form, counts your reps and gives feedback.")).toBeTruthy();
     expect(box.getByText(CAMERA_PRIVACY)).toBeTruthy();
     expect(box.getByRole("button", { name: "Start with camera" })).toBeTruthy();
@@ -856,7 +856,7 @@ describe("back from the camera's question (Kd's click-through of 63e)", () => {
     keptWorkout([{ id: "box_squat", sets: 1, reps: 3, rest: null }, { id: "squat", sets: 1, reps: 3, rest: null }]);
     await start(server(download((e) => (e["id"] === "kettlebell_goblet_squat" ? { ...e, id: "box_squat" } : e))).ask);
     await fireEvent.press(await screen.findByRole("button", { name: "Set done · 3 reps" }));
-    expect(within(await screen.findByTestId("camera-ask")).getByText("SQUAT")).toBeTruthy();
+    expect(within(await screen.findByTestId("camera-ask")).getByText("Squat")).toBeTruthy();
     await back();
     expect(await screen.findByText("Workout in progress")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Open workout" }).length).toBeGreaterThan(0);
@@ -1087,7 +1087,7 @@ describe("the free plan's camera (21e-iv-b; Kd's click-through: \"option should 
     expect(camera.asked).toBe(0);
     await fireEvent.press(await screen.findByRole("button", { name: "Set done · 3 reps" }));
     const again = within(await screen.findByTestId("camera-ask"));
-    expect(again.getByText("SQUAT")).toBeTruthy();
+    expect(again.getByText("Squat")).toBeTruthy();
     expect(cameraOn()).toBe(false);
     await fireEvent.press(again.getByRole("button", { name: "Start with camera" }));
     expect(await screen.findByTestId("pose-camera")).toBeTruthy();
@@ -1111,7 +1111,7 @@ describe("the free plan's camera (21e-iv-b; Kd's click-through: \"option should 
       expect(screen.queryByTestId("camera-ask")).toBeNull();
       return;
     }
-    expect(within(await screen.findByTestId("camera-ask")).getByText("SQUAT")).toBeTruthy();
+    expect(within(await screen.findByTestId("camera-ask")).getByText("Squat")).toBeTruthy();
     expect(poseCamera.actives).toEqual([]);
     expect(sounds.hushed).toBe(hushed);
     // How to do it waits for the camera's own screen, once it sees them (53l).

@@ -23,12 +23,11 @@ export const RESUMES_WORDS = "Camera tracking resumes when the rest ends.";
 export const REST_BOX_WORDS = "Rest, reps, pause";
 export const REST_BOX_HOLD_WORDS = "Rest, pause";
 
-/** The question as an exercise the camera counts starts: its name, "Live form check" under it only where the exercise has
- *  form rules of its own (its camera file), and Kd's line. With no form rules there is no title: the name alone heads the
- *  box, never a form check the camera does not make. */
-export function askWords(name: string, measuredIn: "reps" | "time", judged: boolean): { eyebrow: string; title: string | null; line: string } {
-  const line = measuredIn === "time" ? (judged ? ASK_HOLD_FORM_LINE : ASK_HOLD_LINE) : judged ? ASK_LINE : ASK_COUNT_LINE;
-  return { eyebrow: name.toUpperCase(), title: judged ? "Live form check" : null, line };
+/** What the question says the camera does for the exercise it heads (Kd, 2026-12-17: "the headline shoud simplyy be the exercoise
+ *  name not live form check"): the form check only where the exercise has form rules of its own (its camera file). */
+export function askLine(measuredIn: "reps" | "time", judged: boolean): string {
+  if (measuredIn === "time") return judged ? ASK_HOLD_FORM_LINE : ASK_HOLD_LINE;
+  return judged ? ASK_LINE : ASK_COUNT_LINE;
 }
 
 /** The number of the set just done, within its exercise. */
