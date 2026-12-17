@@ -1171,6 +1171,25 @@ describe('the look and colour (Q3)', () => {
     expect(api.setGymPage.mock.calls[1][1]).toEqual({ shown: false, headline: '', about: 'Open late.', facilities: [], ownFacilities: [] });
   });
 
+  it('Comic (Q13-a): one look more, drawn at once with the drawings for the business’s own kind, waiting for Save', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: PAGE } });
+    api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...PAGE, ...body } } }));
+    drawPage({ orgType: 'yoga_studio' });
+    await screen.findByRole('radiogroup', { name: 'Look' });
+    expect(within(screen.getByRole('radiogroup', { name: 'Look' })).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Clean', 'Bold', 'Big photo', 'Calm', 'Comic']);
+    expect(within(frame()).queryAllByTestId('comic-panel')).toEqual([]);
+    fireEvent.click(look('Comic'));
+    expect(frame().querySelector('.pg-in').className).toContain('pg-comic');
+    const drawn = within(frame()).getAllByTestId('comic-panel').map((figure) => figure.querySelector('img').getAttribute('src'));
+    // The top's and Get in touch's: this website has no part with anything in it yet, so none sits beside a part.
+    expect(drawn).toEqual([expect.stringMatching(/\/comic\/yoga_studio\/1-720\.webp$/), expect.stringMatching(/\/comic\/yoga_studio\/6-720\.webp$/)]);
+    expect(api.setGymPage).not.toHaveBeenCalled();
+    save();
+    await screen.findByText(SAVED_OFF);
+    expect(api.setGymPage).toHaveBeenCalledTimes(1);
+    expect(api.setGymPage.mock.calls[0][1]).toMatchObject({ look: 'comic' });
+  });
+
   it('Cancel changes puts back the saved look and colour', async () => {
     api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, look: 'calm', colour: 'teal' } } });
     drawPage();

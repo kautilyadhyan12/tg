@@ -17,7 +17,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createMemoryRedis } from "../src/redis.js";
 import type { RobotCheck } from "../src/modules/orgs/gymPage/robotCheck.js";
-import { ENQUIRY_WORDS, gymMembershipTypesResponseSchema, gymPageResponseSchema, publicGymPageResponseSchema } from "@app/shared";
+import { ENQUIRY_WORDS, GYM_PAGE_LOOKS, gymMembershipTypesResponseSchema, gymPageResponseSchema, publicGymPageResponseSchema } from "@app/shared";
 import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
@@ -377,6 +377,25 @@ d("a business's page in a look and a colour (real Postgres)", () => {
   );
 
   it(
+    "every look on the list is kept, Comic (Q13-a) among them: saved by the owner, read back in Your website and by visitors",
+    async () => {
+      const owner = await makeUser("every-look-owner");
+      const gym = await makeOrg(owner.cookies, "Every Look Gym");
+      expect(GYM_PAGE_LOOKS).toEqual(["clean", "bold", "photo", "calm", "comic"]);
+      for (const look of [...GYM_PAGE_LOOKS].reverse()) {
+        expect((await put(pageUrl(gym.org.id), { ...PAGE, look, colour: "purple" }, owner.cookies)).statusCode, look).toBe(200);
+        expect(await stored(gym.org.id), look).toEqual({ look, colour: "purple", parts: EVERY_PART });
+        expect(gymPageResponseSchema.parse(JSON.parse((await get(pageUrl(gym.org.id), owner.cookies)).body)).page.look, look).toBe(look);
+        expect(await publicLook(gym.org.slug), look).toEqual({ look, colour: "purple" });
+      }
+      // Comic kept by the database itself, as the four before it.
+      await sql`UPDATE gym_pages SET look = 'comic' WHERE gym_id = ${gym.org.id}`;
+      expect(await publicLook(gym.org.slug)).toEqual({ look: "comic", colour: "purple" });
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
     "a look or a colour that is not on the lists is refused, and the page stays as it was",
     async () => {
       const owner = await makeUser("refused-owner");
@@ -384,6 +403,8 @@ d("a business's page in a look and a colour (real Postgres)", () => {
       expect((await put(pageUrl(gym.org.id), { ...PAGE, look: "photo", colour: "green" }, owner.cookies)).statusCode).toBe(200);
       const wrongs = [
         { look: "neon" },
+        { look: "Comic" },
+        { look: "comic " },
         { colour: "gold" },
         { look: "" },
         { colour: "BLUE" },
@@ -405,6 +426,7 @@ d("a business's page in a look and a colour (real Postgres)", () => {
       expect(await stored(gym.org.id)).toEqual({ look: "photo", colour: "green", parts: EVERY_PART });
       // The database refuses one too, whatever writes it.
       await expect(sql`UPDATE gym_pages SET look = 'neon' WHERE gym_id = ${gym.org.id}`).rejects.toThrow(/gym_pages_look_check/);
+      await expect(sql`UPDATE gym_pages SET look = 'Comic' WHERE gym_id = ${gym.org.id}`).rejects.toThrow(/gym_pages_look_check/);
       await expect(sql`UPDATE gym_pages SET colour = 'gold' WHERE gym_id = ${gym.org.id}`).rejects.toThrow(/gym_pages_colour_check/);
       await expect(sql`UPDATE gym_pages SET parts = '{about,contact}' WHERE gym_id = ${gym.org.id}`).rejects.toThrow(/gym_pages_parts_check/);
       // A part named twice, wherever in the list (round one's test gap); every order of the four, or fewer, is kept.

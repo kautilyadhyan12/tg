@@ -4083,13 +4083,15 @@ button.c-ov-money-who {
 .c-wb-tick:disabled .c-check { opacity: 0.5; }
 .c-wb-tick:disabled .c-t1,
 .c-wb-tick:disabled .c-hint { color: var(--dis-t); }
-/* Each part of the website in its frame: lit while asked about or open; on the whole website, pressed to change it. */
+/* Each part of the website in its frame: lit while asked about or open; on the whole website, pressed to change it. Its
+   corners clip the website without making it a scrolling box of its own, so the comic's drawings (Q13-a) stay in sight and
+   are inked in as the website beside the panel is scrolled, as visitors will see them. */
 .c-pged-frame {
   width: 100%;
   margin: 0 auto;
   border: 1px solid var(--line);
   border-radius: 16px;
-  overflow: hidden;
+  overflow: clip;
   background: var(--sheet);
 }
 .c-pged-frame[data-size='phone'] { max-width: 390px; }

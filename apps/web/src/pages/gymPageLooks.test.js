@@ -13,8 +13,8 @@ import { COLOUR_CHOICES, LOOK_CHOICES, PAGE_COLOURS, PAGE_LOOKS, contrast, field
 describe('the worst thing: words a visitor cannot read', () => {
   it('every word on the page is 7 to 1 or more on what it sits on, in every look and every colour', () => {
     const pairs = wordPairs();
-    // Four looks: words and grey words on 5 backgrounds, a problem on 3, and per colour 1 button and 3 page pairs.
-    expect(pairs).toHaveLength(4 * (10 + 3 + 9 * 4));
+    // Five looks: words and grey words on 5 backgrounds, a problem on 3, and per colour 1 button and 3 page pairs.
+    expect(pairs).toHaveLength(5 * (10 + 3 + 9 * 4));
     const low = pairs.filter(([, words, behind]) => contrast(words, behind) < 7).map(([what, words, behind]) => `${what}: ${contrast(words, behind).toFixed(2)}`);
     expect(low).toEqual([]);
   });
@@ -47,15 +47,15 @@ describe('the lists', () => {
   it("has a look and a colour for every one the server keeps, and none it does not", () => {
     expect(Object.keys(PAGE_LOOKS).sort()).toEqual([...GYM_PAGE_LOOKS].sort());
     expect(Object.keys(PAGE_COLOURS).sort()).toEqual([...GYM_PAGE_COLOURS].sort());
-    expect(LOOK_CHOICES.map((c) => c.name)).toEqual(['Clean', 'Bold', 'Big photo', 'Calm']);
+    expect(LOOK_CHOICES.map((c) => c.name)).toEqual(['Clean', 'Bold', 'Big photo', 'Calm', 'Comic']);
     expect(COLOUR_CHOICES.map((c) => c.name)).toEqual(['Orange', 'Red', 'Pink', 'Purple', 'Blue', 'Teal', 'Green', 'Yellow', 'Black']);
   });
 
   it('Bold draws the dark shade of a colour, the light looks the light shade', () => {
     expect(pageColours('bold', 'blue')['--pg-fill']).toBe(PAGE_COLOURS.blue.dark.fill);
-    for (const look of ['clean', 'photo', 'calm']) expect(pageColours(look, 'blue')['--pg-fill']).toBe(PAGE_COLOURS.blue.light.fill);
+    for (const look of ['clean', 'photo', 'calm', 'comic']) expect(pageColours(look, 'blue')['--pg-fill']).toBe(PAGE_COLOURS.blue.light.fill);
     expect(robotCheckTheme('bold')).toBe('dark');
-    for (const look of ['clean', 'photo', 'calm']) expect(robotCheckTheme(look)).toBe('light');
+    for (const look of ['clean', 'photo', 'calm', 'comic']) expect(robotCheckTheme(look)).toBe('light');
   });
 
   it('a page with no look, or one this web does not know yet, is drawn as every page was before: Clean, orange', () => {
