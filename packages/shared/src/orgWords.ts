@@ -60,8 +60,6 @@ export interface OrgWords {
   readonly coachesCap: string;
   /** What the create screen calls the name box. */
   readonly nameLabel: string;
-  /** An example name, shown greyed in that box. */
-  readonly placeholder: string;
 }
 
 const GYM: OrgWords = {
@@ -80,7 +78,6 @@ const GYM: OrgWords = {
   coachesCap: "Trainers",
   coachCap: "Trainer",
   nameLabel: "Gym name",
-  placeholder: "Iron House",
 };
 
 const STUDIO: OrgWords = {
@@ -99,7 +96,6 @@ const STUDIO: OrgWords = {
   coachesCap: "Coaches",
   coachCap: "Coach",
   nameLabel: "Studio name",
-  placeholder: "Flow Studio",
 };
 
 /** Kd's five kinds of business (2026-10-16, ROADMAP 5f): a CrossFit's members and
@@ -123,7 +119,6 @@ const CROSSFIT_BOX: OrgWords = {
   coachesCap: "Coaches",
   coachCap: "Coach",
   nameLabel: "Gym name",
-  placeholder: "Steel City CrossFit",
 };
 
 const YOGA_STUDIO: OrgWords = {
@@ -142,7 +137,6 @@ const YOGA_STUDIO: OrgWords = {
   coachesCap: "Trainers",
   coachCap: "Trainer",
   nameLabel: "Studio name",
-  placeholder: "Lotus Yoga",
 };
 
 const PILATES_STUDIO: OrgWords = {
@@ -161,7 +155,6 @@ const PILATES_STUDIO: OrgWords = {
   coachesCap: "Instructors",
   coachCap: "Instructor",
   nameLabel: "Studio name",
-  placeholder: "Core Pilates",
 };
 
 /** Closed at sign-up on 2026-10-16 (Kd: a trainer working alone is not a kind of
@@ -182,7 +175,6 @@ const PERSONAL_TRAINER: OrgWords = {
   coachesCap: "Coaches",
   coachCap: "Coach",
   nameLabel: "Your business name",
-  placeholder: "Coach Priya",
 };
 
 /** Kd's ruling of 2026-08-18 shut the door on NEW clinics (`createOrgTypeSchema`
@@ -206,7 +198,6 @@ const CLINIC: OrgWords = {
   coachesCap: "Clinicians",
   coachCap: "Clinician",
   nameLabel: "Clinic name",
-  placeholder: "Green Lane Practice",
 };
 
 /** **TYPED BY `OrgType`, so a type added to the schema without words is a

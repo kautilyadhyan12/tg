@@ -37,6 +37,8 @@ import { attendanceDay, overview } from './__fixtures__/overview';
 
 /** Create (15c): its one tick for KWAZO's Business Terms and Data Processing Agreement, then Create. */
 const pressCreate = () => {
+  const city = screen.getByLabelText('City');
+  if (city.value === '') fireEvent.change(city, { target: { value: 'Pune' } });
   const tick = within(screen.getByTestId('terms-tick')).getByRole('checkbox');
   if (!tick.checked) fireEvent.click(tick);
   fireEvent.click(screen.getByText('Create'));
@@ -552,7 +554,7 @@ describe('a gym the moment it is created', () => {
   const createGym = async () => {
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
     fireEvent.click(screen.getByLabelText('Country'));
-    fireEvent.click(await screen.findByText('United States'));
+    fireEvent.click(await screen.findByRole('option', { name: 'United States' }));
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
     pressCreate();
   };

@@ -252,8 +252,9 @@ export function normaliseIndianMobile(typed: string): string | null {
  *
  *  `country` is an ADDITION to the wizard the spec describes, and it is here
  *  because Kd's currency ruling needs a location to follow and `city` is free
- *  text that cannot be mapped. It is NOT derived from `timezone`: that would be
- *  a guess, and a wrong guess puts the wrong currency in front of a paying gym.
+ *  text that cannot be mapped. The server never works it out from `timezone`: the
+ *  form starts on the browser's country (`businessCountryOfZone`, 4d) and the owner
+ *  can choose another, so what arrives here is what they saw when they pressed Create.
  *
  *  `currencyDisplay` is deliberately NOT accepted from the client — the server
  *  computes it from `country`. */
@@ -294,6 +295,10 @@ export const createOrgRequestSchema = z
     /** Made by the form when it opens: a second press with it, after an answer that never
      *  arrived, answers the gym the first press made instead of making another. */
     createKey: z.uuid().optional(),
+    /** An earlier press with this key got no answer, so this one holds what the owner last typed: where that press did
+     *  make the gym, and it has never been on a plan, these details are what it keeps. A press that does not say so
+     *  changes nothing, so the first one arriving late never puts an older country back. */
+    again: z.boolean().optional(),
   })
   .strict();
 export type CreateOrgRequest = z.infer<typeof createOrgRequestSchema>;
