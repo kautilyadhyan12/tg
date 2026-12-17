@@ -151,6 +151,8 @@ export const voiceHeardSchema = z
             by: z.string().min(1).max(60),
             sha256: z.string().regex(/^[0-9a-f]{64}$/),
             seconds: z.number().positive(),
+            /** How loud the kept clip itself is, LUFS (EBU R128), measured on its own file after it was made. */
+            lufs: z.number(),
           })
           .strict(),
       )

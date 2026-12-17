@@ -213,6 +213,75 @@ import clip_encourage_16 from "../../assets/voice/encourage_16.m4a";
 import clip_encourage_17 from "../../assets/voice/encourage_17.m4a";
 import clip_encourage_18 from "../../assets/voice/encourage_18.m4a";
 import clip_encourage_19 from "../../assets/voice/encourage_19.m4a";
+import clip_name_squat_1 from "../../assets/voice/name_squat_1.m4a";
+import clip_name_kettlebell_goblet_squat_1 from "../../assets/voice/name_kettlebell_goblet_squat_1.m4a";
+import clip_name_barbell_back_squat_1 from "../../assets/voice/name_barbell_back_squat_1.m4a";
+import clip_name_barbell_front_squat_1 from "../../assets/voice/name_barbell_front_squat_1.m4a";
+import clip_name_kettlebell_front_squat_1 from "../../assets/voice/name_kettlebell_front_squat_1.m4a";
+import clip_name_barbell_zercher_squat_1 from "../../assets/voice/name_barbell_zercher_squat_1.m4a";
+import clip_name_pvc_front_squat_1 from "../../assets/voice/name_pvc_front_squat_1.m4a";
+import clip_name_barbell_overhead_squat_1 from "../../assets/voice/name_barbell_overhead_squat_1.m4a";
+import clip_name_pvc_overhead_squat_1 from "../../assets/voice/name_pvc_overhead_squat_1.m4a";
+import clip_name_weight_plate_goblet_squat_1 from "../../assets/voice/name_weight_plate_goblet_squat_1.m4a";
+import clip_name_smith_machine_squat_1 from "../../assets/voice/name_smith_machine_squat_1.m4a";
+import clip_name_prisoner_squat_1 from "../../assets/voice/name_prisoner_squat_1.m4a";
+import clip_name_sumo_squat_1 from "../../assets/voice/name_sumo_squat_1.m4a";
+import clip_name_squat_jump_1 from "../../assets/voice/name_squat_jump_1.m4a";
+import clip_name_squat_jack_1 from "../../assets/voice/name_squat_jack_1.m4a";
+import clip_name_weight_plate_forward_lunge_1 from "../../assets/voice/name_weight_plate_forward_lunge_1.m4a";
+import clip_name_kettlebell_forward_lunge_1 from "../../assets/voice/name_kettlebell_forward_lunge_1.m4a";
+import clip_name_barbell_forward_lunge_1 from "../../assets/voice/name_barbell_forward_lunge_1.m4a";
+import clip_name_dumbbell_reverse_lunge_1 from "../../assets/voice/name_dumbbell_reverse_lunge_1.m4a";
+import clip_name_smith_machine_split_squat_1 from "../../assets/voice/name_smith_machine_split_squat_1.m4a";
+import clip_name_dumbbell_step_up_1 from "../../assets/voice/name_dumbbell_step_up_1.m4a";
+import clip_name_weight_plate_sit_up_1 from "../../assets/voice/name_weight_plate_sit_up_1.m4a";
+import clip_name_decline_sit_up_1 from "../../assets/voice/name_decline_sit_up_1.m4a";
+import clip_name_weight_plate_front_raise_1 from "../../assets/voice/name_weight_plate_front_raise_1.m4a";
+import clip_name_weight_plate_overhead_press_1 from "../../assets/voice/name_weight_plate_overhead_press_1.m4a";
+import clip_name_barbell_overhead_press_1 from "../../assets/voice/name_barbell_overhead_press_1.m4a";
+import clip_name_kettlebell_overhead_press_1 from "../../assets/voice/name_kettlebell_overhead_press_1.m4a";
+import clip_name_dumbbell_shoulder_press_1 from "../../assets/voice/name_dumbbell_shoulder_press_1.m4a";
+import clip_name_barbell_hip_thrust_1 from "../../assets/voice/name_barbell_hip_thrust_1.m4a";
+import clip_name_dumbbell_hip_thrust_1 from "../../assets/voice/name_dumbbell_hip_thrust_1.m4a";
+import clip_name_smith_machine_hip_thrust_1 from "../../assets/voice/name_smith_machine_hip_thrust_1.m4a";
+import clip_name_smith_machine_standing_calf_raise_1 from "../../assets/voice/name_smith_machine_standing_calf_raise_1.m4a";
+import clip_name_calf_raise_1 from "../../assets/voice/name_calf_raise_1.m4a";
+import clip_name_standing_dumbbell_calf_raise_1 from "../../assets/voice/name_standing_dumbbell_calf_raise_1.m4a";
+import clip_name_conventional_barbell_deadlift_1 from "../../assets/voice/name_conventional_barbell_deadlift_1.m4a";
+import clip_name_sumo_barbell_deadlift_1 from "../../assets/voice/name_sumo_barbell_deadlift_1.m4a";
+import clip_name_kettlebell_deadlift_1 from "../../assets/voice/name_kettlebell_deadlift_1.m4a";
+import clip_name_barbell_rack_pull_1 from "../../assets/voice/name_barbell_rack_pull_1.m4a";
+import clip_name_pvc_snatch_grip_deadlift_1 from "../../assets/voice/name_pvc_snatch_grip_deadlift_1.m4a";
+import clip_name_barbell_romanian_deadlift_1 from "../../assets/voice/name_barbell_romanian_deadlift_1.m4a";
+import clip_name_dumbbell_romanian_deadlift_1 from "../../assets/voice/name_dumbbell_romanian_deadlift_1.m4a";
+import clip_name_barbell_good_morning_1 from "../../assets/voice/name_barbell_good_morning_1.m4a";
+import clip_name_hip_extension_45_degree_1 from "../../assets/voice/name_hip_extension_45_degree_1.m4a";
+import clip_name_barbell_curl_1 from "../../assets/voice/name_barbell_curl_1.m4a";
+import clip_name_standing_ez_bar_curl_1 from "../../assets/voice/name_standing_ez_bar_curl_1.m4a";
+import clip_name_seated_dumbbell_curl_1 from "../../assets/voice/name_seated_dumbbell_curl_1.m4a";
+import clip_name_incline_dumbbell_curl_1 from "../../assets/voice/name_incline_dumbbell_curl_1.m4a";
+import clip_name_ez_bar_preacher_curl_1 from "../../assets/voice/name_ez_bar_preacher_curl_1.m4a";
+import clip_name_dumbbell_preacher_curl_1 from "../../assets/voice/name_dumbbell_preacher_curl_1.m4a";
+import clip_name_dumbbell_hammer_preacher_curl_1 from "../../assets/voice/name_dumbbell_hammer_preacher_curl_1.m4a";
+import clip_name_cable_preacher_curl_1 from "../../assets/voice/name_cable_preacher_curl_1.m4a";
+import clip_name_dumbbell_overhead_triceps_extension_1 from "../../assets/voice/name_dumbbell_overhead_triceps_extension_1.m4a";
+import clip_name_incline_dumbbell_triceps_extension_1 from "../../assets/voice/name_incline_dumbbell_triceps_extension_1.m4a";
+import clip_name_flat_bench_press_close_grip_1 from "../../assets/voice/name_flat_bench_press_close_grip_1.m4a";
+import clip_name_flat_bench_press_medium_grip_1 from "../../assets/voice/name_flat_bench_press_medium_grip_1.m4a";
+import clip_name_flat_bench_press_wide_grip_1 from "../../assets/voice/name_flat_bench_press_wide_grip_1.m4a";
+import clip_name_incline_barbell_bench_press_1 from "../../assets/voice/name_incline_barbell_bench_press_1.m4a";
+import clip_name_decline_barbell_bench_press_1 from "../../assets/voice/name_decline_barbell_bench_press_1.m4a";
+import clip_name_decline_dumbbell_bench_press_1 from "../../assets/voice/name_decline_dumbbell_bench_press_1.m4a";
+import clip_name_close_grip_kettlebell_floor_press_1 from "../../assets/voice/name_close_grip_kettlebell_floor_press_1.m4a";
+import clip_name_barbell_push_press_1 from "../../assets/voice/name_barbell_push_press_1.m4a";
+import clip_name_kettlebell_push_press_1 from "../../assets/voice/name_kettlebell_push_press_1.m4a";
+import clip_name_barbell_push_jerk_1 from "../../assets/voice/name_barbell_push_jerk_1.m4a";
+import clip_name_barbell_split_jerk_1 from "../../assets/voice/name_barbell_split_jerk_1.m4a";
+import clip_name_barbell_thruster_1 from "../../assets/voice/name_barbell_thruster_1.m4a";
+import clip_name_kettlebell_thruster_1 from "../../assets/voice/name_kettlebell_thruster_1.m4a";
+import clip_name_barbell_sots_press_1 from "../../assets/voice/name_barbell_sots_press_1.m4a";
+import clip_name_plank_1 from "../../assets/voice/name_plank_1.m4a";
+import clip_name_lying_ez_bar_triceps_extension_1 from "../../assets/voice/name_lying_ez_bar_triceps_extension_1.m4a";
 
 /** The lines file's version the clips were recorded for. */
 export const VOICE_CLIPS_VERSION = 22;
@@ -322,4 +391,73 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   keep_going: [clip_keep_going_1, clip_keep_going_2, clip_keep_going_3, clip_keep_going_4, clip_keep_going_5, clip_keep_going_6, clip_keep_going_7, clip_keep_going_8, clip_keep_going_9, clip_keep_going_10, clip_keep_going_11],
   keep_holding: [clip_keep_holding_1, clip_keep_holding_2, clip_keep_holding_3, clip_keep_holding_4, clip_keep_holding_5],
   encourage: [clip_encourage_1, clip_encourage_2, clip_encourage_3, clip_encourage_4, clip_encourage_5, clip_encourage_6, clip_encourage_7, clip_encourage_8, clip_encourage_9, clip_encourage_10, clip_encourage_11, clip_encourage_12, clip_encourage_13, clip_encourage_14, clip_encourage_15, clip_encourage_16, clip_encourage_17, clip_encourage_18, clip_encourage_19],
+  name_squat: [clip_name_squat_1],
+  name_kettlebell_goblet_squat: [clip_name_kettlebell_goblet_squat_1],
+  name_barbell_back_squat: [clip_name_barbell_back_squat_1],
+  name_barbell_front_squat: [clip_name_barbell_front_squat_1],
+  name_kettlebell_front_squat: [clip_name_kettlebell_front_squat_1],
+  name_barbell_zercher_squat: [clip_name_barbell_zercher_squat_1],
+  name_pvc_front_squat: [clip_name_pvc_front_squat_1],
+  name_barbell_overhead_squat: [clip_name_barbell_overhead_squat_1],
+  name_pvc_overhead_squat: [clip_name_pvc_overhead_squat_1],
+  name_weight_plate_goblet_squat: [clip_name_weight_plate_goblet_squat_1],
+  name_smith_machine_squat: [clip_name_smith_machine_squat_1],
+  name_prisoner_squat: [clip_name_prisoner_squat_1],
+  name_sumo_squat: [clip_name_sumo_squat_1],
+  name_squat_jump: [clip_name_squat_jump_1],
+  name_squat_jack: [clip_name_squat_jack_1],
+  name_weight_plate_forward_lunge: [clip_name_weight_plate_forward_lunge_1],
+  name_kettlebell_forward_lunge: [clip_name_kettlebell_forward_lunge_1],
+  name_barbell_forward_lunge: [clip_name_barbell_forward_lunge_1],
+  name_dumbbell_reverse_lunge: [clip_name_dumbbell_reverse_lunge_1],
+  name_smith_machine_split_squat: [clip_name_smith_machine_split_squat_1],
+  name_dumbbell_step_up: [clip_name_dumbbell_step_up_1],
+  name_weight_plate_sit_up: [clip_name_weight_plate_sit_up_1],
+  name_decline_sit_up: [clip_name_decline_sit_up_1],
+  name_weight_plate_front_raise: [clip_name_weight_plate_front_raise_1],
+  name_weight_plate_overhead_press: [clip_name_weight_plate_overhead_press_1],
+  name_barbell_overhead_press: [clip_name_barbell_overhead_press_1],
+  name_kettlebell_overhead_press: [clip_name_kettlebell_overhead_press_1],
+  name_dumbbell_shoulder_press: [clip_name_dumbbell_shoulder_press_1],
+  name_barbell_hip_thrust: [clip_name_barbell_hip_thrust_1],
+  name_dumbbell_hip_thrust: [clip_name_dumbbell_hip_thrust_1],
+  name_smith_machine_hip_thrust: [clip_name_smith_machine_hip_thrust_1],
+  name_smith_machine_standing_calf_raise: [clip_name_smith_machine_standing_calf_raise_1],
+  name_calf_raise: [clip_name_calf_raise_1],
+  name_standing_dumbbell_calf_raise: [clip_name_standing_dumbbell_calf_raise_1],
+  name_conventional_barbell_deadlift: [clip_name_conventional_barbell_deadlift_1],
+  name_sumo_barbell_deadlift: [clip_name_sumo_barbell_deadlift_1],
+  name_kettlebell_deadlift: [clip_name_kettlebell_deadlift_1],
+  name_barbell_rack_pull: [clip_name_barbell_rack_pull_1],
+  name_pvc_snatch_grip_deadlift: [clip_name_pvc_snatch_grip_deadlift_1],
+  name_barbell_romanian_deadlift: [clip_name_barbell_romanian_deadlift_1],
+  name_dumbbell_romanian_deadlift: [clip_name_dumbbell_romanian_deadlift_1],
+  name_barbell_good_morning: [clip_name_barbell_good_morning_1],
+  name_hip_extension_45_degree: [clip_name_hip_extension_45_degree_1],
+  name_barbell_curl: [clip_name_barbell_curl_1],
+  name_standing_ez_bar_curl: [clip_name_standing_ez_bar_curl_1],
+  name_seated_dumbbell_curl: [clip_name_seated_dumbbell_curl_1],
+  name_incline_dumbbell_curl: [clip_name_incline_dumbbell_curl_1],
+  name_ez_bar_preacher_curl: [clip_name_ez_bar_preacher_curl_1],
+  name_dumbbell_preacher_curl: [clip_name_dumbbell_preacher_curl_1],
+  name_dumbbell_hammer_preacher_curl: [clip_name_dumbbell_hammer_preacher_curl_1],
+  name_cable_preacher_curl: [clip_name_cable_preacher_curl_1],
+  name_dumbbell_overhead_triceps_extension: [clip_name_dumbbell_overhead_triceps_extension_1],
+  name_incline_dumbbell_triceps_extension: [clip_name_incline_dumbbell_triceps_extension_1],
+  name_flat_bench_press_close_grip: [clip_name_flat_bench_press_close_grip_1],
+  name_flat_bench_press_medium_grip: [clip_name_flat_bench_press_medium_grip_1],
+  name_flat_bench_press_wide_grip: [clip_name_flat_bench_press_wide_grip_1],
+  name_incline_barbell_bench_press: [clip_name_incline_barbell_bench_press_1],
+  name_decline_barbell_bench_press: [clip_name_decline_barbell_bench_press_1],
+  name_decline_dumbbell_bench_press: [clip_name_decline_dumbbell_bench_press_1],
+  name_close_grip_kettlebell_floor_press: [clip_name_close_grip_kettlebell_floor_press_1],
+  name_barbell_push_press: [clip_name_barbell_push_press_1],
+  name_kettlebell_push_press: [clip_name_kettlebell_push_press_1],
+  name_barbell_push_jerk: [clip_name_barbell_push_jerk_1],
+  name_barbell_split_jerk: [clip_name_barbell_split_jerk_1],
+  name_barbell_thruster: [clip_name_barbell_thruster_1],
+  name_kettlebell_thruster: [clip_name_kettlebell_thruster_1],
+  name_barbell_sots_press: [clip_name_barbell_sots_press_1],
+  name_plank: [clip_name_plank_1],
+  name_lying_ez_bar_triceps_extension: [clip_name_lying_ez_bar_triceps_extension_1],
 };

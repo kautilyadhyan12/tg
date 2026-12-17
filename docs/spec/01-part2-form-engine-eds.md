@@ -4381,8 +4381,14 @@ every set has many wordings, not two or three, since a member who trains every d
   each to it); one counted by hand with no how-to recorded has the rest's other lines.
 - **The player** (`VoiceQueue`) says several clips one after the other; a newer line takes the place of those still to come. A clip has
   a player of the phone's only while it is said (`OneClip`): until 53j each clip heard kept its own, an ExoPlayer with its decoder and
-  sound track, for as long as the app was open, which many wordings would have turned into dozens. The 213 clips take 7.9 MB in the
-  app, 1.6 MB of it 53j's 81.
+  sound track, for as long as the app was open, which many wordings would have turned into dozens. The 282 clips take about 10 MB in
+  the app: the names 2 MB, the how-tos 5 MB, both to be downloaded (ROADMAP 53k).
+- **Every clip is as loud as every other** (Kd: *"some sound are loud some are very low even when the volume is same level"*): -16 LUFS to
+  1 LU, measured on the kept file itself, written in `heard.json` and held by a test. Until 53j `voice-cut` evened them with ffmpeg's
+  loudnorm, which fails on anything shorter than its 3 s window: all 68 clips of 3 s or more were right, 183 of the 211 shorter ones 1
+  to 54 LU too quiet ("That one counts." all but silent) since 53b-i. The tool now sets each clip's gain from its own measured
+  loudness, holds its peaks under -1.5 dB and measures the result. `voice-cut --find <recordings>` looks for every wording with no good
+  clip by its words, in any recordings, in any order; the original recordings are kept in `measured/voice-recordings` (outside git).
 
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say
   this line after this line … it should be relevent to the scene"*). A line belongs to one
