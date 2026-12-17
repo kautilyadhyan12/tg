@@ -410,8 +410,9 @@ jobs:
           echo "The app is open after 30 s."
           echo "OPENED_PID=$pid" >> "$GITHUB_ENV"
           # -34018: the app may not use the phone's key store, where it keeps a person's sign-in. Only the opened app's own
-          # lines: the trial's launch just before it would otherwise answer for it.
-          xcrun simctl spawn "$DEVICE" log show --last 2m --style compact \
+          # lines: the trial's launch just before it would otherwise answer for it. They are its own by its number, so the
+          # time is only an outer limit: at 2 minutes a slow Mac asked just too late and missed them (run 50055433956).
+          xcrun simctl spawn "$DEVICE" log show --last 10m --style compact \
             --predicate "processID == $pid" > "$OUT/opening.log" 2>&1 || true
           # iOS 27's pretend iPhone writes Apple's own lines without their words ("<compose failure [shared UUID]>", 41b-iii):
           # there the key store's use is seen by its own name, and -34018 by what it came from, an app not signed to run
