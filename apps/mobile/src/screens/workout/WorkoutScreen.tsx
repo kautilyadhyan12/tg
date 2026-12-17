@@ -442,7 +442,7 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
         ) : null}
         {/* Said unpressed on an exercise's first set where the camera was chosen for the workout and the free plan leaves this one
             to the hand: else nobody would know why the camera did not come on (53j). */}
-        {inSet && !run.paused && offerCamera && (proSaidFor === run.ex || (run.set === 0 && proOnly(run, starterOnly) && askedAt.current !== run.ex)) ? <CameraProSaid run={run} /> : null}
+        {inSet && !run.paused && offerCamera && ((starterOnly && proSaidFor === run.ex) || (run.set === 0 && proOnly(run, starterOnly) && askedAt.current !== run.ex)) ? <CameraProSaid run={run} /> : null}
       </View>
       {askingWay(run) ? <CameraAsk run={run} press={press} /> : null}
       {endSheet}

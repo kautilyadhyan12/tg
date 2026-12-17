@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { File, Paths } from "expo-file-system";
-import { AppState, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
+import { AppState, StyleSheet, type AppStateStatus, type StyleProp, type ViewStyle } from "react-native";
 import { decodeBodyPoints } from "../../../../packages/movement/scripts/bodyPoints";
 import { App } from "../../src/App";
 import type { PoseEvent } from "../../src/camera/poseFrame";
@@ -37,7 +37,7 @@ interface PoseCameraFake {
   reset: () => void;
 }
 const poseCamera = jest.requireMock<{ poseCamera: PoseCameraFake }>("../../src/camera/poseCameraNative").poseCamera;
-const camera = jest.requireMock<{ camera: { permission: unknown; afterAsk: unknown; asked: number } }>("expo-camera").camera;
+const camera = jest.requireMock<{ camera: { permission: unknown; afterAsk: unknown; asked: number; late: boolean } }>("expo-camera").camera;
 const sounds = jest.requireMock<{ sounds: { played: string[]; spoken: { id: string; index: number }[]; lasting: { id: string; index: number }[]; hushed: number } }>("../../src/sound/soundNative").sounds;
 
 const GRANTED = { granted: true, canAskAgain: true, status: "granted", expires: "never" };
@@ -189,6 +189,7 @@ beforeEach(() => {
   camera.permission = GRANTED;
   camera.afterAsk = GRANTED;
   camera.asked = 0;
+  camera.late = false;
   sounds.played.length = 0;
   sounds.spoken.length = 0;
   sounds.lasting.length = 0;
@@ -1055,6 +1056,64 @@ describe("the free plan's camera (21e-iv-b; Kd's click-through: \"option should 
     await fireEvent.press(again.getByRole("button", { name: "Start with camera" }));
     expect(await screen.findByTestId("pose-camera")).toBeTruthy();
     expect(camera.asked).toBe(1);
+  });
+
+  // The re-check's N1: a phone says whether its camera is allowed only a moment after the screen asks.
+  it.each([["not allowed: the question, with the camera's screen never drawn and the voice never cut off", false], ["allowed: the camera", true]])("the phone's answer comes a moment late, %s", async (_, allowed) => {
+    camera.late = true;
+    if (!allowed) camera.permission = { granted: false, canAskAgain: true, status: "undetermined", expires: "never" };
+    keptWorkout([{ id: "kettlebell_goblet_squat", sets: 1, reps: 3, rest: null }, { id: "squat", sets: 1, reps: 3, rest: null }]);
+    await start(server(download(), true).ask);
+    await settle(50);
+    const first = within(await screen.findByTestId("camera-ask"));
+    await fireEvent.press(first.getByRole("button", { name: "Start with camera" }));
+    await fireEvent.press(await first.findByRole("button", { name: "Count manually" }));
+    const hushed = sounds.hushed;
+    await fireEvent.press(await screen.findByRole("button", { name: "Set done · 3 reps" }));
+    if (allowed) {
+      expect(await screen.findByTestId("pose-camera")).toBeTruthy();
+      expect(screen.queryByTestId("camera-ask")).toBeNull();
+      return;
+    }
+    expect(within(await screen.findByTestId("camera-ask")).getByText("SQUAT")).toBeTruthy();
+    expect(poseCamera.actives).toEqual([]);
+    expect(sounds.hushed).toBe(hushed);
+    expect(sounds.spoken.map((c) => c.id)).toEqual(["set_complete", "next_exercise", "name_squat", "how_squat"]);
+  });
+
+  // The re-check's N2: KWAZO Pro bought in the set it was offered in.
+  it("KWAZO Pro bought in the middle of a set: the line that the camera comes with it goes", async () => {
+    const body = { plan: "free" };
+    const heard: ((state: AppStateStatus) => void)[] = [];
+    // The test setup's own stand-in, put back after, as the camera's own tests do.
+    const spy = jest.spyOn(AppState, "addEventListener");
+    const setup = spy.getMockImplementation();
+    spy.mockImplementation((type, listener) => {
+      if (type === "change") heard.push(listener);
+      return { remove: () => undefined };
+    });
+    try {
+      keptWorkout([{ id: "kettlebell_goblet_squat", sets: 2, reps: 3, rest: null }]);
+      const s = server(download(), true);
+      const ask: Ask = async (url, init) =>
+        new URL(url).pathname === "/v1/entitlements/me" && body.plan !== "free"
+          ? { ok: true, status: 200, json: () => Promise.resolve({ entitlements: { pro_features: true, history_days: -1 }, source: "own_subscription", history_from: null }) }
+          : s.ask(url, init);
+      await start(ask);
+      await settle(50);
+      await fireEvent.press(within(await screen.findByTestId("camera-ask")).getByRole("button", { name: "Count manually" }));
+      await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+      expect(await screen.findByTestId("camera-pro-said")).toBeTruthy();
+      body.plan = "pro";
+      await act(async () => {
+        for (const told of heard) told("active");
+        await Promise.resolve();
+      });
+      await settle(50);
+      expect(screen.queryByTestId("camera-pro-said")).toBeNull();
+    } finally {
+      if (setup !== undefined) spy.mockImplementation(setup);
+    }
   });
 
   // Round one, L4.

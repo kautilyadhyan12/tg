@@ -236,11 +236,15 @@ export const WorkoutCameraSet = memo(
     // The camera starts unasked after the workout's question (53j), so here, where every camera set begins, the phone's own yes is
     // looked at: without it the workout asks again, whose Start with camera asks the phone (round one, H4).
     const [permission] = useCameraPermissions();
-    const refused = permission !== null && !permission.granted && tracking(props.run);
+    const counting = tracking(props.run);
+    const refused = counting && permission !== null && !permission.granted;
     const { press } = props;
     useEffect(() => {
       if (refused) press({ kind: "askAgain" });
     }, [refused, of, press]);
+    // Until the phone has said so (a moment), and where it has not: no camera screen, which would open the camera and, taken away
+    // again, cut off what the coach is saying (the re-check's N1).
+    if (refused || (counting && permission === null)) return <View style={styles.page} />;
     if (camera === null || PoseCameraView === null) return <CameraGone of={of} press={props.press} />;
     // One screen for one set: the next set, begun with no rest, gets its own, with its box shut and nothing of the set before
     // still on its way. Reset set keeps the screen, and its box open, and changes the set's name (`of`).
