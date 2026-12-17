@@ -1,9 +1,9 @@
 import type { Say } from "@app/movement";
 import { HOW_TO, NAME, type RunExercise, type SavedSet, type WorkoutRun } from "@app/shared";
-import { asking, tracking, type Press } from "../library/workoutRun";
+import { asking, type Press } from "../library/workoutRun";
 import { SOUND_LATE_MS } from "../library/workoutSounds";
 import type { Waits } from "../sound/voiceQueue";
-import type { HowTos } from "./howTos";
+import { placeOf, type HowTos } from "./howTos";
 import { COACH_WORDS, clipOf, wordsFor, type Clip, type OwnWhen } from "./voice";
 
 // The coach through the whole workout (ROADMAP Stage 5 53j; spec Part 2 §12.6; Kd, rulings/2026-12-16-53j-plan.md): what is
@@ -18,8 +18,8 @@ import { COACH_WORDS, clipOf, wordsFor, type Clip, type OwnWhen } from "./voice"
 //   - a shorter rest, before the same exercise: the set's end and "Get ready.". Before another exercise all of it comes at once,
 //     right after the set's end: "Next exercise.", its name, how to do it (from a rest of 15 s), and "Get ready." only where the
 //     how-to leaves room for it (Kd, 2026-12-17: a new exercise is always announced, whatever its rest).
-//   - no rest before another exercise: "Next exercise." and its name; how to do it where the camera counts it, whose set waits
-//     for the person to take their place.
+//   - no rest before another exercise: "Next exercise." and its name. Where the camera counts it, its screen then says where the
+//     phone goes and, once it sees the person, how to do it (53l, `setUpGuide.ts`).
 // An exercise's name and its how-to are its own files, downloaded with its picture and clip and named by the Library as the
 // workout started (53k): the coach says the files of that very exercise and no others. One that has not come to this phone is
 // left unsaid: "Next exercise." still is, and the how-to stays owed for the next time it would be said.
@@ -69,8 +69,8 @@ export class WorkoutCoach {
   /** The rest "Next exercise." was said in, and the short one filled to its end by a how-to, by the sets done before each. */
   private nextSaidIn = -1;
   private filled = -1;
-  /** The how-tos asked for and not yet told of, each by its clip's id: not asked for a second time, and counted as said only once
-   *  heard to the end (round one, H5 and L2). */
+  /** The how-tos, and where the phone goes, asked for and not yet told of, each by its clip's id: not asked for a second time, and
+   *  counted as said only once heard to the end (round one, H5 and L2). */
   private readonly asked = new Map<string, string>();
 
   /** Made as the workout starts, or is taken up again after the app was closed: its wordings then come in another order. */
@@ -83,9 +83,13 @@ export class WorkoutCoach {
     this.order = `${run.workoutId}/${String(run.done.length)}`;
   }
 
-  /** The clip of what the camera's coach says in a set of this exercise: its how-to is its own file, whatever the words. */
+  /** The clip of what the camera's coach says in a set of this exercise: its how-to is its own file, whatever the words; where
+   *  the phone goes is counted for this exercise (53l). */
   clip(say: Say, exercise: RunExercise): Clip | null {
-    return say.kind === "how to" ? this.ask(exercise) : clipOf(say, this.order);
+    if (say.kind === "how to") return this.ask(exercise);
+    const clip = clipOf(say, this.order);
+    if (clip !== null && say.kind === "place") this.asked.set(clip.id, placeOf(exercise.exercise));
+    return clip;
   }
 
   /** The clip of one of the workout's own lines, in its next wording. */
@@ -97,6 +101,11 @@ export class WorkoutCoach {
    *  set up. */
   howToDue(exercise: string, now: number): boolean {
     return ![...this.asked.values()].includes(exercise) && this.howTos.due(exercise, this.workoutId, now);
+  }
+
+  /** Whether where the phone goes for this exercise is still to be said in this workout: as often as its how-to (53l). */
+  placeDue(exercise: string, now: number): boolean {
+    return this.howToDue(placeOf(exercise), now);
   }
 
   /** A clip asked for was heard to its end, or was not (dropped, or stopped by Skip rest, Pause, Sound off): a how-to not heard is
@@ -116,6 +125,7 @@ export class WorkoutCoach {
     const last = after.done[after.done.length - 1];
     if (last !== undefined && after.done.length > before.done.length) {
       this.howTos.done(last.exercise, this.workoutId, now);
+      this.howTos.done(placeOf(last.exercise), this.workoutId, now);
       return sound && !late ? { hush: false, clips: this.setEnd(after, p, last, now), waits: "lasting" } : NOTHING;
     }
     // Paused, ended, or the rest cut short: what is being said of it stops.
@@ -132,7 +142,8 @@ export class WorkoutCoach {
     // A set ended while paused leaves its rest waiting.
     if (after.paused) return this.clips(complete);
     const coming = comingAfter(after, last.exercise);
-    if (after.phase !== "rest") return this.clips(complete, ...(coming === null ? [] : [...this.nextExercise(after, coming), tracking(after) ? this.howTo(coming, now) : null]));
+    // No rest: the camera's own screen says the rest of it, once the voice is quiet (53l).
+    if (after.phase !== "rest") return this.clips(complete, ...(coming === null ? [] : this.nextExercise(after, coming)));
     const rest = left(after);
     if (rest < SHORT_REST_MS) {
       if (coming === null) return this.clips(complete);

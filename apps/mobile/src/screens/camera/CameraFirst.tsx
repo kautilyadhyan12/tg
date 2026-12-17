@@ -1,10 +1,11 @@
 import { Linking, Pressable, StyleSheet, View } from "react-native";
 import { Button } from "../../look/Button";
-import { CAMERA_OFF, CAMERA_PRIVACY } from "../../look/cameraWords";
+import { CAMERA_OFF } from "../../look/cameraWords";
 import { colours, sizes } from "../../look/colours";
 import { Icon } from "../../look/Icon";
 import { PictureTop } from "../../look/PictureTop";
 import { Txt } from "../../look/Txt";
+import { CameraPrivacy } from "./CameraPrivacy";
 
 // Before the camera is turned on the first time (ROADMAP Stage 5 53a; spec Part 2 §11.8 step 7; Kd's drawing of 2026-11-26,
 // board 1): what stays private, said once, on the screen before the phone first asks for the camera (Kd: "user should be
@@ -12,7 +13,6 @@ import { Txt } from "../../look/Txt";
 // one button that opens them.
 
 export const FIRST_TITLE = "Count with the camera";
-export const FIRST_LINE = CAMERA_PRIVACY;
 
 export function CameraFirst({ off, onTurnOn, onByHand, onBack }: { off: boolean; onTurnOn: () => void; onByHand: () => void; onBack: () => void }) {
   return (
@@ -29,9 +29,13 @@ export function CameraFirst({ off, onTurnOn, onByHand, onBack }: { off: boolean;
         }
       />
       <View style={styles.words}>
-        <Txt kind="body" colour="text">
-          {off ? CAMERA_OFF.line : FIRST_LINE}
-        </Txt>
+        {off ? (
+          <Txt kind="body" colour="text">
+            {CAMERA_OFF.line}
+          </Txt>
+        ) : (
+          <CameraPrivacy />
+        )}
         <View style={styles.row}>
           <Button label={off ? "Open settings" : "Turn on the camera"} raised onPress={off ? () => void Linking.openSettings() : onTurnOn} style={styles.grow} />
           <Button label="Count myself" kind="link" onPress={onByHand} />

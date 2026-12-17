@@ -23,7 +23,8 @@
 //   - a long silence filled (53j, Kd 2026-12-16): "Keep going." once four counted reps have gone by with nothing said, and
 //     "Keep holding." after 15 s of a hold with nothing said. Neither says how the member did, since nothing need have been
 //     seen; neither is said on a rep in which a checked mistake was made;
-//   - the exercise's how-to, once, as its first set is set up (54a).
+//   - the exercise's how-to, once, as its first set is set up (54a);
+//   - where the phone goes, and the person, as the set is set up, and that no rep has counted yet (53l, `guide`);
 //   - the person lost: once, until they are back, and not again within 10 s;
 //   - the phone moving (53c): "Keep the phone still.", once, until it stands again, and not again within 10 s; it outranks
 //     every other line, since nothing the camera sees while it moves is read;
@@ -55,6 +56,10 @@ export type SayKind =
   | "keep going"
   | "keep holding"
   | "how to"
+  | "place"
+  | "step back"
+  | "start position"
+  | "no reps"
   | "lost"
   | "moved"
   | "hold still"
@@ -69,6 +74,9 @@ export interface Say {
   /** How many times the line was said before, in this set or, where the host keeps the map, in this workout: the app says
    *  its wordings in turn. */
   readonly times: number;
+  /** Said in its first wording alone, whatever wording's turn it is: another of them would tell the person to step back, and they
+   *  cannot (53l's review, H1: a barbell squatter mid-set, the bar on their shoulders). */
+  readonly first?: true;
   /** When, in the set's own time, ms. */
   readonly t: number;
 }
@@ -240,6 +248,12 @@ export class Coach {
     return this.say(words, "how to", t);
   }
 
+  /** Where the phone goes, and the person (53l): the app decides which line and when, from what the camera sees of them
+   *  (`setUpGuide.ts`); its turn and its wordings are the coach's. */
+  guide(words: string, kind: "place" | "step back" | "start position" | "no reps", t: number): Say {
+    return this.say(words, kind, t);
+  }
+
   /** A rep judged: `count`, the set's count as the screen shows it (the person's own changes with it); `target`, its reps
    *  (null with none). */
   rep(rep: RepResult, count: number, target: number | null): Say | null {
@@ -349,9 +363,11 @@ export class Coach {
     return null;
   }
 
-  /** Each answer: whether the screen has lost the person (unseen long enough that it says so). */
-  seen(t: number, lost: boolean): Say | null {
-    return this.state("lost", this.words.lost, t, lost);
+  /** Each answer: whether the screen has lost the person (unseen long enough that it says so). `stays`: they cannot step back (a
+   *  bar on their shoulders, a bench, a machine), so no wording may tell them to. */
+  seen(t: number, lost: boolean, stays = false): Say | null {
+    const said = this.state("lost", this.words.lost, t, lost);
+    return said !== null && stays ? { ...said, first: true } : said;
   }
 
   /** Each answer: whether the phone itself is moving (knocked, picked up or held by hand), so that nothing it sees counts. */

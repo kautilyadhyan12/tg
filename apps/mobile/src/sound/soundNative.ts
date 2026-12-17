@@ -31,6 +31,8 @@ export interface SoundNative {
   /** The coach falls silent: what waits is dropped and what speaks is stopped (Sound off, Pause, the count by hand, the
    *  screen closed). */
   hush(): void;
+  /** Whether the voice is saying something, or has something to say: the set-up's lines wait until it has not (53l). */
+  speaking(): boolean;
 }
 
 const FILES: Record<SoundName, number> = { rep, setEnd, count, go };
@@ -95,6 +97,8 @@ function phonePlayer(): SoundNative | null {
     () => Date.now(),
   );
   queue.hushWhenAway((listener) => AppState.addEventListener("change", listener));
+  // Asked for, and not yet in the queue: the sound package is still loading.
+  let coming = 0;
 
   return {
     // Each play on its own, never behind the one before: a seek that never settled would otherwise silence every sound
@@ -119,7 +123,11 @@ function phonePlayer(): SoundNative | null {
         else byFile.set(file, clip);
       }
       if (byFile.size === 0) return;
+      coming += 1;
       void ready
+        .finally(() => {
+          coming -= 1;
+        })
         .then((loaded) => {
           audio = loaded;
           queue.speak([...byFile.keys()], waits, (file, heard) => {
@@ -132,6 +140,7 @@ function phonePlayer(): SoundNative | null {
     hush: () => {
       queue.hush();
     },
+    speaking: () => coming > 0 || queue.busy,
   };
 }
 

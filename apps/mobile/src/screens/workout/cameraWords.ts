@@ -1,20 +1,19 @@
 import { setFormScore, type SavedSet, type WorkoutRun } from "@app/shared";
 import { setOf } from "../../library/workoutRun";
 import type { Units } from "../../library/records";
-import { CAMERA_PRIVACY } from "../../look/cameraWords";
 import { setLine } from "./words";
 
 // The camera's words in a workout (ROADMAP Stage 5 64b-ii; Kd's own words for the question, 2026-11-28). Pure.
 
-/** Under the question, every time: what stays on the phone (Kd's words), the camera screens' one sentence. */
-export const ASK_PRIVACY = CAMERA_PRIVACY;
 /** Under it, where the camera counts another exercise of this workout: the answer holds for them all (53j; Kd, 2026-12-17). */
 export const ASK_ONCE = "Your choice is kept for this whole workout.";
-/** What the camera does, the same line for every exercise it counts (Kd's words): it gives every one feedback, a rep's
- *  reason ("Go lower to count.") where it has no form rules of its own. */
-export const ASK_LINE = "Use your camera for automatic rep counts and feedback.";
+/** What the camera does for this exercise (Kd's words, 2026-12-17): the form check said first where it checks form, and never where it
+ *  only counts; it gives every one feedback, a rep's reason ("Go lower to count.") where it has no form rules of its own. */
+export const ASK_LINE = "Your camera checks your form, counts your reps and gives feedback.";
+export const ASK_COUNT_LINE = "Your camera counts your reps and gives feedback.";
 /** A hold's, in the same words: the camera times a hold, it never counts it. */
-export const ASK_HOLD_LINE = "Use your camera for automatic hold timing and feedback.";
+export const ASK_HOLD_LINE = "Your camera times your hold and gives feedback.";
+export const ASK_HOLD_FORM_LINE = "Your camera checks your form, times your hold and gives feedback.";
 export const START_WITH_CAMERA = "Start with camera";
 export const COUNT_MANUALLY = "Count manually";
 export const OPEN_SETTINGS = "Open settings";
@@ -24,13 +23,11 @@ export const RESUMES_WORDS = "Camera tracking resumes when the rest ends.";
 export const REST_BOX_WORDS = "Rest, reps, pause";
 export const REST_BOX_HOLD_WORDS = "Rest, pause";
 
-/** The question as an exercise the camera counts starts: its name, "Live form check" under it only where the exercise has
- *  form rules of its own (its camera file), and Kd's line. With no form rules there is no title: the name alone heads the
- *  box, never a form check the camera does not make. */
-export function askWords(name: string, measuredIn: "reps" | "time", judged: boolean): { eyebrow: string; title: string | null; line: string } {
-  const eyebrow = name.toUpperCase();
-  if (measuredIn === "time") return { eyebrow, title: judged ? "Live form check" : null, line: ASK_HOLD_LINE };
-  return { eyebrow, title: judged ? "Live form check" : null, line: ASK_LINE };
+/** What the question says the camera does for the exercise it heads (Kd, 2026-12-17: "the headline shoud simplyy be the exercoise
+ *  name not live form check"): the form check only where the exercise has form rules of its own (its camera file). */
+export function askLine(measuredIn: "reps" | "time", judged: boolean): string {
+  if (measuredIn === "time") return judged ? ASK_HOLD_FORM_LINE : ASK_HOLD_LINE;
+  return judged ? ASK_LINE : ASK_COUNT_LINE;
 }
 
 /** The number of the set just done, within its exercise. */

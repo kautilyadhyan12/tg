@@ -1644,7 +1644,10 @@ videos, or which source). Adding or removing an exercise changes no engine code.
    (`name_<exercise>`, written as it is said, "Easy bar curl.")**, which the coach says after "Next
    exercise." (Kd, 2026-12-17, 53j). An exercise with no name recorded fails GitHub's checks
    (`voice.test.ts`; a Library exercise with no camera file, `cameraLibraryJoin.test.ts`), so no
-   terminal has to be reminded.
+   terminal has to be reminded. **Its line in `CAMERA_EXERCISES` says what of the body the camera needs (`needs`: "whole" or
+   "upper") and whether the person can step back (`spot`: "free" or "fixed")** (53l): the app does not compile without them. An
+   exercise that needs something else in view (the legs alone, at a machine) adds that word to `BodyNeeded` (`inPicture.ts`) and
+   records its two lines, "Step back until ..." and "Move the phone back until ...", in its own job.
 
 ### 12.5 The proof table (it replaces §11.2 tool 4 and §11.6)
 
@@ -2715,7 +2718,7 @@ with each answer, as on a tablet held upright; then (gx, gy, −gz) over its siz
 than 2 m/s² from Earth's, or with a turn that is not a quarter turn), and the
 set is the engine's own `CameraSet` (`LiveSet`), which also keeps its summary where the exercise has a camera file. Every
 exercise gets this one screen; only what it counts is the exercise's own. **What it shows** (Kd's drawing of 2026-11-26):
-until the person first stands ready, "Step back until the camera sees you like the picture." and where the phone may stand;
+until the person first stands ready, where the phone goes ("Place your phone like the picture, then get into position." since 53l) and where it may stand;
 then the count in the top left in lit digits with no unlit ones behind them, green for 0.6 s with the workout's rep sound at
 each counted rep; the exercise's reference clip in the top right; the person's own lines, joints and gold corners while the
 lock follows them; and one line at the foot, only while there is something to say: a rep's reason in its movement's own words
@@ -3166,8 +3169,8 @@ and the other still reads nothing. And side on, every proper jack was another mo
 only facing the phone (a rule asking the feet to go wide) now reads a person ready only facing it (the hips' line past 0.5
 of itself, as its narrowest is read), and their start position held side on (`MatchFrame.sideOn`) is a wait the camera
 screen shows and the coach says once from a second in, "Turn to face the phone." (`FACE_WORDS`; Kd's ruling of 2026-12-01,
-every wait said aloud), as they set up and between reps. With no picture of its own, the set-up says "Step back until the
-camera sees all of you, head to feet." in place of "like the picture". **Its re-check:** a person read standing a little
+every wait said aloud), as they set up and between reps. With no picture of its own, the set-up says where the phone goes with
+no word of a picture (since 53l; "Step back until the camera sees all of you, head to feet." until then). **Its re-check:** a person read standing a little
 turned (past 0.5) whose jacks never turned past side on (0.57) at the bottom still got no word; now, once a jack is another
 movement only because its width went unread at a side-on bottom, they are told the same as they stand, until they face the
 phone past 0.57 or a jack counts. Kd's second man, standing at 0.56 and opening to 0.65 to 0.73 at the bottom, never is.
@@ -3911,7 +3914,7 @@ Dumbbell Hammer Preacher Curl2 (three quarters) and Cable Preacher Curl2 (from t
 - **Limits and known cases, in plain sight:** four moments of Kd's own floor videos are a curl's movement with no weight, and the camera
   cannot see a weight: facing the phone he lifts a forearm as he sinks into a squat (counted 1), after a squat he lifts a hand (1),
   sitting cross-legged he raises a hand to his chin (2), with a knee on a chair he waves (4, and told "Curl all the way up to count."
-  four times and "Keep your whole body in view." once). Since round one no other video is told anything as filmed (getting up from a
+  four times and "Keep your whole body in view." once; its curls, triceps extensions and bench presses say "upper body" since 53l). Since round one no other video is told anything as filmed (getting up from a
   chair and sitting up on a bed were told the curl's words: "curled up" at 78 leaves their forearms short of three quarters of the way,
   never tried, and "trunk still" at 47 refuses the bed's sitting up). No job removes them yet; the curls are published counting
   with them written, Kd's ruling at round one. At a preacher bench the trunk and the hips are read through the pad. **Each reference** counts every curl as filmed, under every replay that must hold and from a phone on the floor, nothing marked
@@ -3933,7 +3936,7 @@ Dumbbell Hammer Preacher Curl2 (three quarters) and Cable Preacher Curl2 (from t
   behind the neck (a barbell lunge) or across the back (a back squat), an arm swung while he turns round, between squats, or as he sits
   up on the floor or a bed (Kd's floor videos). A tighter time than half a second would lose his quickest curl played faster (0.8 s).
   Told the curl's words under some replays, never as filmed, each written (`told`): getting up from a chair and sitting up on a bed
-  ("Curl all the way up to count."), turning round, an arm going out of sight ("Keep your whole body in view.").
+  ("Curl all the way up to count."), turning round, an arm going out of sight ("Keep your whole body in view.", "upper body" since 53l).
 - **From a phone on the floor** (the redraw, shown, not held, `curlsProof.test.ts`): every judged set counts by eye, nothing said, but
   four, written there with the rule that loses each: the incline curler of Curlcorrect5 3 of 4 and the cable reference 0 of 2 ("hips
   stay"), EZ-Bar Preacher Curl1 1 of 2 ("elbow bends"), and Dumbbell Preacher Curl2 0 of 2 (it begins mid-set: no curl begins).
@@ -4018,7 +4021,7 @@ lying "wrong1" clip, whose man lowers 0.8 s after the pose model first finds him
   0.3 s only before his one rep: never seen held still, no start).
 - **The lying clip's source, in plain sight** (`open` under the triceps extension): the pose model, on the laptop and on the phone,
   finds nobody in the 108 of its 334 pictures where the bar goes behind his head, side on, at each bottom, so no rep is seen whole:
-  counted 0 of 2, told "Keep your whole body in view." at each bottom. Why is not known from Kd's videos: the same drawn man lowering
+  counted 0 of 2, told "Keep your whole body in view." ("upper body" since 53l) at each bottom. Why is not known from Kd's videos: the same drawn man lowering
   the bar to his forehead, the plate over his face, is found throughout and counts 2 of 2; only this video has a green disc drawn
   behind his head; the lying man filmed from beyond his head, the bar behind it, counts his one; no unpainted person side on lowering
   behind the head is among them (round one, H1: the first explanation, a face hidden, did not hold). **Kd's ruling:** the clip
@@ -4356,8 +4359,8 @@ every set has many wordings, not two or three, since a member who trains every d
   always announced, whatever its rest** (Kd, whose rests were 15 s: *"the next exrcise and how to do it etc is not talking when
   after a rest a new exrcise comes"*): in a rest under 30 s right after the set's end, "Next exercise.", its name and, from 15 s, how
   to do it, with "Get ready." only where it has room (from 22 s, or where no how-to is due); a rest cut short before the exercise was
-  announced announces it at once. With no rest, "Set complete." and, where another exercise begins at once, "Next exercise.", its
-  name and, where the camera waits for the person, how to do it. Skip
+  announced announces it at once. With no rest, "Set complete." and, where another exercise begins at once, "Next exercise." and its
+  name; where the camera counts it, its own screen says the rest once it sees the person (53l, below). Skip
   rest, Pause, End and Skip exercise stop the voice; a clock read more than 1.5 s late says nothing (the app away); paused or with
   sound off nothing is said. A set followed with its clip has "Set complete." from its own timer and the rest's lines once the
   person has given their reps. The clips fit their places: a test holds the longest recorded ones to it.
@@ -4410,8 +4413,42 @@ not in the app: the app stays the same size however many exercises there are.
 - **Not here yet, or no internet:** that line is left unsaid, "Next exercise." still said, and the how-to stays owed.
 - **Try the camera** (a folder's copy alone) has every how-to built in, since most exercises whose camera work is done are not in the
   Library yet. A release build leaves them out (`tryClips.ts`): 142 clips in its bundle, 3.3 MB, none of them an exercise's.
-- **On a member's phone:** about 0.1 MB an exercise, 0.35 MB with its picture and clip (measured on the 13 that have both): about
+- **On a member's phone (53k):** about 0.1 MB an exercise, 0.35 MB with its picture and clip (measured on the 13 that have both): about
   70 MB for all of 200, kept only for the exercises they open or add.
+
+**As built, the coach says where the phone goes (53l, 2026-12-17; `rulings/2026-12-17-53l-plan.md`, `rulings/2026-12-17-53l.md`).** For
+somebody who has never used the camera, from the moment its screen opens until their reps count (`SetUpGuide`,
+`apps/mobile/src/camera/setUpGuide.ts`, pure). Each line only while what the camera sees calls for it:
+
+| When | The coach says (its first wording) | How often |
+|---|---|---|
+| The camera screen opens | "Place your phone like the picture. Match the same angle." | the first camera set of an exercise, in its first three workouts, then again after 30 days without it: counted beside the how-to, by itself (`placeOf`, the same file) |
+| The person is seen | how to do the exercise | as before (53j); never now to an empty room |
+| 8 s after the phone stands (or after it was told where to), nobody seen, or a part the exercise needs out of the picture for 2 s | "Step back until your whole body is in view.", or "upper body"; "Move the phone back until ..." where the person cannot step back | once a set |
+| All of them seen, 6 s out of the start position | "Copy the starting position in the picture." | once a set |
+| 20 s in view, moving (`Stillness`), no rep counted | "No reps counted yet. Make sure the camera sees you from the same angle as the person in the picture." | once a set |
+
+- **What the camera needs, and who moves, is each exercise's own** (Kd: *"some exercises do not need whole body"*): `needs` and `spot`
+  in `CAMERA_EXERCISES`, which the app does not compile without, and a test holds each to its movement's own words. "Upper" for a
+  movement that reads the arms and the trunk alone (the curl, the triceps extension, the bench press), whose rep lost from view
+  now says "Keep your upper body in view."; "fixed" at a bench, a machine, a box, a rack or a loaded bar, or lying on the
+  floor: nobody with a bar on their shoulders is told to walk backwards.
+- **Out of the picture is not hidden** (`inPicture`): the model puts a part past the picture's edge outside it, or says it is not
+  present; one behind a bench it puts inside, present. Only the first is told.
+- **An exercise with no picture** (the barbell curl, 2026-12-17) has lines of its own that name none.
+- **Nobody who cannot step back is told to, by any line:** lost from view in the middle of a set they hear "The camera can't see you." alone,
+  never its other wording, "Step back into view of the camera." (round one, H1: the line is older than this rule).
+- **Somebody else in the picture is not them gone:** while another body is held back as a stranger, "step back" waits (round one, H2).
+- **Moving or still** (`Stillness`): two of the shoulders, hips and knees past 6 cm, or, where an arm drives the movement, a hand past 20. One part
+  alone may be the model's guess of one it cannot see: a barbell squatter standing still had a hidden elbow and wrist wander 14 and 16 cm.
+  Real people standing moved 2 to 5 cm, and 4 to 13 of a hand; a calf raise rises 7 to 13, a hand in an arm's rep goes 16 to 73.
+- **Silent** to somebody standing still however long, whose reps count, during a rep, after a rep was told why it did not
+  count, and while the voice says anything else (`soundNative.speaking`); a hold, which has no reps, never hears the last. Nothing is dropped for
+  having waited. The screen shows the same words, sound on or off, for as long as they are true ("No reps counted yet. Use the
+  same angle as the picture.", since the coach's own line is too long to read from 3 m).
+- **Where the numbers come from:** on the kept videos of proper reps the longest anybody took to get into position, once in view, was
+  4.0 s, and from ready to the first counted rep 10.2 s; Kd stood in his place 3.5 s after putting his phone down.
+- **"Keep the phone still."** waits until 8 s after they were told where the phone goes: it is moving because they are putting it there.
 
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say
   this line after this line … it should be relevent to the scene"*). A line belongs to one
@@ -5403,9 +5440,9 @@ The camera in the workout (§11.8 steps 3 to 6):
   Squat, judged by its camera file, and the Kettlebell Goblet Squat, counted by the squat's movement with no form rules of its
   own), marked as Start workout is pressed (`RunExercise.camera`); a phone without the camera's module marks none.
 - **The question,** once a workout, as the first such exercise starts (`asking`; the set, or a hold's get-ready, waits
-  for it): a box at the foot, in Kd's words, "SQUAT", "Live form check", "Use your camera for automatic rep counts and
-  feedback.", "Your phone processes the camera feed. KWAZO never saves the video or sends it to servers or any third
-  party.", Start with camera, Count manually. An exercise with no form rules has no title, its name alone heading the box, never a
+  for it): a box at the foot, headed by the exercise's name alone (Kd, 2026-12-17, 53l; "Live form check" until then), "Your camera checks your form, counts your reps and
+  gives feedback." (Kd, 2026-12-17, 53l; "Your camera counts your reps and gives feedback." where it has no form rules), "Your phone processes the camera feed. KWAZO never saves the video or sends it to servers or any third
+  party.", Start with camera, Count manually. An exercise with no form rules is never promised a
   form check (Kd, of a title "Live rep count": *"remove it"*).
   The camera turned off for the app: "Camera access is off", Open
   settings. The answer is kept for every exercise after it in this workout (`choice`; Kd, 2026-12-17, 53j), which the box says where
@@ -5444,7 +5481,8 @@ The camera in the workout (§11.8 steps 3 to 6):
   `test/workoutCamera.test.ts`'s first block (seven ways to do a set without the camera, the camera saying all along that it
   counted) and `test/screens/workoutCamera.test.tsx`'s first block (Count manually turns no camera on; a real set of squats
   saves its numbers and nothing of the body; no camera in the rest).
-- **One privacy sentence** (Kd, 2026-11-28): that sentence is every camera screen's (`CAMERA_PRIVACY`): the question, the
+- **One privacy sentence** (Kd, 2026-11-28): that sentence is every camera screen's (`CAMERA_PRIVACY`, drawn by `CameraPrivacy` since 53l: a
+  lock beside it, as bright as the words it stands with; never said aloud, Kd, 2026-12-17): the question, the
   camera's box and the first-time screen, in place of 53a's "The video stays on your phone. It is never saved or sent."
 - **What the camera says is one set's alone:** each count, end and leaving carries the camera set it is of (`cameraSetOf`: the
   set's place among the workout's sets and when it began) and is taken by that set only, so nothing still on its way from the

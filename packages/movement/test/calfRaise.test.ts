@@ -203,11 +203,11 @@ describe("its words and voice", () => {
     expect([shortSaying(`${"A".repeat(79)}.`), shortSaying(`${"A".repeat(80)}.`)]).toEqual([true, false]);
   });
 
-  it("a voice line the screen may show stays within SHOWN_MOST; only a how-to's (how_...) runs to SPOKEN_MOST (54h's review, L2)", () => {
+  it("a voice line the screen may show stays within SHOWN_MOST; only a how-to's (how_...), and \"no reps\", which the screen says shorter (53l), run to SPOKEN_MOST (54h's review, L2)", () => {
     const line = (id: string, words: string) => voiceLineSchema.safeParse({ id, when: "rule", wordings: [words] }).success;
     const long = `${"A".repeat(SHOWN_MOST)}.`;
     expect([SHOWN_MOST, line("rise_higher", `${"A".repeat(SHOWN_MOST - 1)}.`), line("rise_higher", long), line("how_calf_raise", long)]).toEqual([80, true, false, true]);
-    expect(readVoice().lines.filter((l) => !l.id.startsWith("how_") && l.wordings.some((w) => w.length > SHOWN_MOST))).toEqual([]);
+    expect(readVoice().lines.filter((l) => !l.id.startsWith("how_") && l.when !== "no reps" && l.wordings.some((w) => w.length > SHOWN_MOST))).toEqual([]);
   });
 
   it.each([

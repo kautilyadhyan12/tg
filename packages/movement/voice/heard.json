@@ -1,5 +1,5 @@
 {
-  "version": 22,
+  "version": 23,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -173,6 +173,24 @@
       "sha256": "f072457823d0c14bc3aec7d36a890c4d882e701fc8118ec43d2d14b92e3b7371",
       "seconds": 2.45,
       "lufs": -16
+    },
+    {
+      "file": "upper_body_1.m4a",
+      "words": "Keep your upper body in view.",
+      "heard": "Keep your upper body in view.",
+      "by": "ggml-base.en",
+      "sha256": "dd274bb7c2a40aa8d3702b6b445299e358c310aaa0830c52f76dd1dcb141ac45",
+      "seconds": 1.88,
+      "lufs": -16.1
+    },
+    {
+      "file": "upper_body_2.m4a",
+      "words": "Make sure the camera can see your upper body.",
+      "heard": "Make sure the camera can see your upper body.",
+      "by": "ggml-base.en",
+      "sha256": "a893b7c4fd5657a05d777a3b0b116c5cc5f72b2d83701507936404187d852adb",
+      "seconds": 2.58,
+      "lufs": -16.1
     },
     {
       "file": "chest_up_1.m4a",
@@ -1108,6 +1126,204 @@
       "by": "ggml-base.en",
       "sha256": "1fe6b39289e6806c89177a12460ec37603920e950532145dc5c7fd0c65ddf6e3",
       "seconds": 1.41,
+      "lufs": -16.2
+    },
+    {
+      "file": "place_phone_1.m4a",
+      "words": "Place your phone like the picture. Match the same angle.",
+      "heard": "Place your phone like the picture. Match the same angle.",
+      "by": "ggml-base.en",
+      "sha256": "a3a668721ac2df9f47446e6d7f196cd7c5ec848c0c2c9250f27f3c459681916d",
+      "seconds": 3.34,
+      "lufs": -16.1
+    },
+    {
+      "file": "place_phone_2.m4a",
+      "words": "Set your phone down like the picture, at the same angle.",
+      "heard": "Set your phone down like the picture at the same angle.",
+      "by": "ggml-base.en",
+      "sha256": "f62db8f7cf617f583eed64f10c18228423337a75d65f9a0c064ed0411465480d",
+      "seconds": 3.13,
+      "lufs": -16.1
+    },
+    {
+      "file": "place_phone_3.m4a",
+      "words": "Look at the picture. Place your phone at the same angle.",
+      "heard": "Look at the picture. Place your phone at the same angle.",
+      "by": "ggml-base.en",
+      "sha256": "7d685756b4aee071b803205a59165bc035d5449e2193eae79f3a3bcc5d4a10cc",
+      "seconds": 3.36,
+      "lufs": -16.2
+    },
+    {
+      "file": "place_phone_4.m4a",
+      "words": "Place your phone where the picture shows, at the same angle.",
+      "heard": "Place your phone where the picture shows at the same angle.",
+      "by": "ggml-base.en",
+      "sha256": "5fabb548be5f251b89133775d727a0a53498031f3bd0f67c84f5012ae8182082",
+      "seconds": 3.32,
+      "lufs": -16
+    },
+    {
+      "file": "place_phone_5.m4a",
+      "words": "Use the picture to place your phone. Keep the same angle.",
+      "heard": "Use the picture to place your phone. Keep the same angle.",
+      "by": "ggml-base.en",
+      "sha256": "64beed2bb8c8aa9c827653c96ada3470c674ac6f067441ee186ac6bb104df5c1",
+      "seconds": 3.52,
+      "lufs": -16.2
+    },
+    {
+      "file": "place_phone_alone_1.m4a",
+      "words": "Place your phone a few steps away, where it can see you.",
+      "heard": "Place your phone a few steps away where it can see you.",
+      "by": "ggml-base.en",
+      "sha256": "278e4342bdbb4b419391eb11ac05685628a544df4c63a4fe5f741406e8d13788",
+      "seconds": 3.12,
+      "lufs": -16
+    },
+    {
+      "file": "place_phone_alone_2.m4a",
+      "words": "Stand your phone a few steps away, facing you.",
+      "heard": "Stand your phone a few steps away, facing you.",
+      "by": "ggml-base.en",
+      "sha256": "331fbb02ef699764caf3b45c120c530f2f749c42de90aa7e1adfbb19b2e1a322",
+      "seconds": 2.99,
+      "lufs": -16.2
+    },
+    {
+      "file": "step_back_whole_1.m4a",
+      "words": "Step back until your whole body is in view.",
+      "heard": "Step back until your whole body is in view.",
+      "by": "ggml-base.en",
+      "sha256": "d3bea05d32f714404ed5724be32e85cea045c43caa1907e03d5c5b65a253bee0",
+      "seconds": 2.84,
+      "lufs": -16.1
+    },
+    {
+      "file": "step_back_whole_2.m4a",
+      "words": "Take a step back. Your whole body needs to be in view.",
+      "heard": "Take a step back. Your whole body needs to be in view.",
+      "by": "ggml-base.en",
+      "sha256": "6ee606b82b9cbc5bc7cf81626b9a56c5a591b13ee4240fa548437fe823fbf498",
+      "seconds": 3.28,
+      "lufs": -16.2
+    },
+    {
+      "file": "step_back_upper_1.m4a",
+      "words": "Step back until your upper body is in view.",
+      "heard": "Step back until your upper body is in view.",
+      "by": "ggml-base.en",
+      "sha256": "3ba04a665a65405ef1939d0818502dbe74d2a713b2ec6f9ffe9b775b17d2b64a",
+      "seconds": 2.72,
+      "lufs": -16.2
+    },
+    {
+      "file": "step_back_upper_2.m4a",
+      "words": "Take a step back. Your upper body needs to be in view.",
+      "heard": "Take a step back. Your upper body needs to be in view.",
+      "by": "ggml-base.en",
+      "sha256": "94797297d48059ee373d6b005642dc056eaaede50c0c235a9d384f5c12b898c3",
+      "seconds": 3.59,
+      "lufs": -16.2
+    },
+    {
+      "file": "phone_back_whole_1.m4a",
+      "words": "Move the phone back until your whole body is in view.",
+      "heard": "Move the phone back until your whole body is in view.",
+      "by": "ggml-base.en",
+      "sha256": "d82c1f68a6bf7603436c80fea25491acb725d0a1678b3bae5cf4daf74ae3a7b3",
+      "seconds": 3.14,
+      "lufs": -16.1
+    },
+    {
+      "file": "phone_back_whole_2.m4a",
+      "words": "Move your phone further back. Your whole body needs to be in view.",
+      "heard": "Move your phone further back. Your whole body needs to be in view.",
+      "by": "ggml-base.en",
+      "sha256": "ddb8b87d9d7f69787b21335e67cc0265c841960eea6761a682035b4817903e26",
+      "seconds": 3.75,
+      "lufs": -16.1
+    },
+    {
+      "file": "phone_back_upper_1.m4a",
+      "words": "Move the phone back until your upper body is in view.",
+      "heard": "Move the phone back until your upper body is in view.",
+      "by": "ggml-base.en",
+      "sha256": "fcdacb902c6825b1d8146d968eb16d0dc522d8ac40a2300a615bceb71f395563",
+      "seconds": 2.98,
+      "lufs": -16.1
+    },
+    {
+      "file": "phone_back_upper_2.m4a",
+      "words": "Move your phone further back. Your upper body needs to be in view.",
+      "heard": "Move your phone further back. Your upper body needs to be in view.",
+      "by": "ggml-base.en",
+      "sha256": "8db3b673fab290ef93f96b286f523c2e9afb1faa33270b8ddeac5a35d0a0e1da",
+      "seconds": 3.9,
+      "lufs": -16.1
+    },
+    {
+      "file": "start_position_1.m4a",
+      "words": "Copy the starting position in the picture.",
+      "heard": "Copy the starting position in the picture.",
+      "by": "ggml-base.en",
+      "sha256": "292f538808d068a225ee2ed3ba8f1a87d9a91bc3d7c64057e0317026092ea6d6",
+      "seconds": 2.3,
+      "lufs": -16.1
+    },
+    {
+      "file": "start_position_2.m4a",
+      "words": "Get into the starting position shown in the picture.",
+      "heard": "Get into the starting position shown in the picture.",
+      "by": "ggml-base.en",
+      "sha256": "f4a25e15c83d2125d7cb6a42c4ee30977d032864959d1bd2049b328af52648e2",
+      "seconds": 2.55,
+      "lufs": -16.1
+    },
+    {
+      "file": "start_position_alone_1.m4a",
+      "words": "Get into your starting position.",
+      "heard": "Get into your starting position.",
+      "by": "ggml-base.en",
+      "sha256": "45bc7ec14ee08d6550db5973776e6c30b3702c5a91e1a291dbc03cd463d10eff",
+      "seconds": 1.75,
+      "lufs": -16.1
+    },
+    {
+      "file": "no_reps_1.m4a",
+      "words": "No reps counted yet. Make sure the camera sees you from the same angle as the person in the picture.",
+      "heard": "No reps counted yet. Make sure the camera sees you from the same angle as the person in the picture.",
+      "by": "ggml-base.en",
+      "sha256": "9559d06f44dfb8d800cb46f9e858517ad34dae2277e9fa2a554d2aae02525e08",
+      "seconds": 5.44,
+      "lufs": -16.1
+    },
+    {
+      "file": "no_reps_2.m4a",
+      "words": "No reps counted yet. Check that the camera sees you from the same angle as in the picture.",
+      "heard": "No reps counted yet. Check that the camera sees you from the same angle as in the picture.",
+      "by": "ggml-base.en",
+      "sha256": "65b4a902dcbd4745315fe16e32f7a3785e618b444400bd81819408be68807301",
+      "seconds": 5.01,
+      "lufs": -16.1
+    },
+    {
+      "file": "no_reps_alone_1.m4a",
+      "words": "No reps counted yet. Try moving your phone to a different angle.",
+      "heard": "No reps counted yet. Try moving your phone to a different angle.",
+      "by": "ggml-base.en",
+      "sha256": "fd52f656eb0d0ad7cc2e61249c9890dfc3b78fe4b0f447afff85224859ddded9",
+      "seconds": 3.82,
+      "lufs": -16.2
+    },
+    {
+      "file": "no_reps_alone_2.m4a",
+      "words": "No reps counted yet. Try placing your phone on another side of you.",
+      "heard": "No reps counted yet. Try placing your phone on another side of you.",
+      "by": "ggml-base.en",
+      "sha256": "1d794a1f7751a581206728613a10ce8bb5feaf764efee70b70af17212404f8a3",
+      "seconds": 4.06,
       "lufs": -16.2
     },
     {

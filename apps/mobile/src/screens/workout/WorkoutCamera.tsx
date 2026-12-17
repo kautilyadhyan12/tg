@@ -25,12 +25,13 @@ import { fonts, Txt } from "../../look/Txt";
 import { soundNative } from "../../sound/soundNative";
 import { Led } from "../library/Records";
 import { BoxFoot, BoxPills, BoxRows, BoxSheet, CameraBox, Pill, Row, type BoxPlan } from "../camera/CameraBox";
+import { CameraPrivacy } from "../camera/CameraPrivacy";
 import { CameraSet, REPS_BOX_WORDS, TIME_BOX_WORDS } from "../camera/CameraSet";
 import { CAMERA_OFF_WORDS, FollowAlong, FollowBox, FollowDone } from "../camera/FollowAlong";
 import { useReference } from "../camera/Reference";
 import { useCameraReach } from "../library/useCameraReach";
 import { SeeProButton } from "../pro/SeePro";
-import { ASK_ONCE, ASK_PRIVACY, COUNT_MANUALLY, OPEN_SETTINGS, REST_BOX_HOLD_WORDS, REST_BOX_WORDS, RESUMES_WORDS, START_WITH_CAMERA, askWords, lastSetNumber, restWords } from "./cameraWords";
+import { ASK_ONCE, COUNT_MANUALLY, OPEN_SETTINGS, REST_BOX_HOLD_WORDS, REST_BOX_WORDS, RESUMES_WORDS, START_WITH_CAMERA, askLine, lastSetNumber, restWords } from "./cameraWords";
 import { gradeLight } from "./formWords";
 import { countdown, mainWords } from "./words";
 import type { SoundSwitch } from "./WorkoutLayer";
@@ -113,7 +114,6 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
   const insets = useSafeAreaInsets();
   const { exercise } = setOf(run);
   const camera = cameraFor(exercise.exercise, exercise.measuredIn);
-  const words = askWords(exercise.name, exercise.measuredIn, camera !== null && coaches(camera));
   const reach = useCameraReach();
   const locked = cameraLocked(reach, exercise.starter);
   // Another exercise after this one that the camera may count, on the person's plan: what the answer is kept for.
@@ -126,8 +126,6 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
   });
   // The camera's own settings matter only where it can start.
   const off = start.off && !locked;
-  // An exercise with no form rules of its own has no title: its name heads the box.
-  const heading = off ? CAMERA_OFF.title : words.title;
   return (
     <View style={StyleSheet.absoluteFill}>
       <View style={styles.scrim} />
@@ -138,34 +136,46 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
             <Icon name={off ? "cameraOff" : "camera"} size={24} colour="orangeLight" />
           </View>
           <View style={styles.grow}>
-            {heading === null ? null : <Txt kind="eyebrow">{words.eyebrow}</Txt>}
-            <Txt kind="h2">{heading ?? exercise.name}</Txt>
+            {off ? <Txt kind="eyebrow">{exercise.name.toUpperCase()}</Txt> : null}
+            <Txt kind="h2">{off ? CAMERA_OFF.title : exercise.name}</Txt>
           </View>
         </View>
-        <Txt kind="body" colour="text">
-          {pro ? proWordsOf(camera) : off ? CAMERA_OFF.line : words.line}
+        {/* The title, what the camera does and what stays private start on one line down the box, each icon in the column beside it
+            (Kd, 2026-12-17: "scatered arouund not propel allignment"); the buttons and what the answer holds for are in its middle. */}
+        <Txt kind="strong" style={styles.askLine}>
+          {pro ? proWordsOf(camera) : off ? CAMERA_OFF.line : askLine(exercise.measuredIn, camera !== null && coaches(camera))}
         </Txt>
-        {off || pro ? null : <Txt kind="small">{ASK_PRIVACY}</Txt>}
-        {off || pro || !more ? null : <Txt kind="strong">{ASK_ONCE}</Txt>}
-        <View style={styles.askRow}>
+        {off || pro ? null : (
+          <>
+            <View style={styles.askSplit} />
+            <CameraPrivacy column={ASK_COLUMN} gap={ASK_GAP} />
+          </>
+        )}
+        <View style={styles.askFoot}>
           {pro ? (
             <SeeProButton />
           ) : (
             <Button
               label={off ? OPEN_SETTINGS : START_WITH_CAMERA}
               raised
+              wide
               onPress={locked ? () => { setProFor(run.ex); } : off ? () => void Linking.openSettings() : start.go}
-              style={styles.askMain}
             />
           )}
           <Button
             label={COUNT_MANUALLY}
             kind="link"
+            style={styles.askSecond}
             onPress={() => {
               // The camera wanted, and this exercise's left to KWAZO Pro: the ones the camera may count are still counted by it.
               press(pro ? { kind: "way", way: "hand", choice: "camera" } : { kind: "way", way: "hand" });
             }}
           />
+          {off || pro || !more ? null : (
+            <Txt kind="small" style={styles.centre}>
+              {ASK_ONCE}
+            </Txt>
+          )}
         </View>
       </View>
     </View>
@@ -289,11 +299,19 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera, of }: HostPr
   // This camera set's own engine, kept by the set's name (`cameraSetOf`): Reset set, and the next set, each get a new one.
   // The exercise's how-to is said on the first set of it the camera counts in this workout, whatever its number, and never in
   // the middle of a set the app was closed in (`sayHowTo`); nor where the rest before has said it, or the member knows it by
-  // now (`howTos.ts`, 53j).
+  // now (`howTos.ts`, 53j). Where the phone goes is said on the same sets, and counted by itself (53l).
   const coach = keep.coach(run);
   const live = keep.live(
     `${run.workoutId}/${of}`,
-    () => new LiveSet(camera.counts, camera.camera, run.set + 1, sayHowTo(run, exercise.exercise) && coach.howToDue(exercise.exercise, Date.now()), coach.said),
+    () => {
+      const first = sayHowTo(run, exercise.exercise);
+      const now = Date.now();
+      return new LiveSet(camera.counts, camera.camera, run.set + 1, first && coach.howToDue(exercise.exercise, now), coach.said, {
+        needs: camera.needs,
+        spot: camera.spot,
+        sayPlace: first && coach.placeDue(exercise.exercise, now),
+      });
+    },
   );
   const say = useCallback(
     (said: Say) => {
@@ -659,6 +677,10 @@ export function CameraRest({ run, last, units, sound, press, onEnd }: { run: Wor
   );
 }
 
+/** The question's column of icons, the round picture of its title the widest, and the room between it and the words. */
+const ASK_COLUMN = 48;
+const ASK_GAP = 12;
+
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
   grow: { flex: 1 },
@@ -677,15 +699,17 @@ const styles = StyleSheet.create({
     boxShadow: shadows.sheet,
   },
   grab: { alignSelf: "center", width: 40, height: 4, borderRadius: sizes.round, backgroundColor: colours.grab },
-  askHead: { flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 8 },
-  askIcon: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: colours.orangeFill, borderWidth: 1, borderColor: colours.orangeLine },
-  // The main button as wide as its words on one line, growing into the room left; on a small phone or at the largest text,
-  // Count manually goes under it, centred (the 64b-ii walk: "Start with camera" broke in two at 720 by 1520).
-  askRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", columnGap: 8, rowGap: 4, marginTop: 12 },
+  askHead: { flexDirection: "row", alignItems: "center", gap: ASK_GAP, paddingTop: 10 },
+  askIcon: { width: ASK_COLUMN, height: ASK_COLUMN, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: colours.orangeFill, borderWidth: 1, borderColor: colours.orangeLine },
+  askLine: { fontFamily: fonts.medium, marginLeft: ASK_COLUMN + ASK_GAP, marginTop: -2 },
+  askSplit: { height: 1, backgroundColor: colours.lineStrong, marginLeft: ASK_COLUMN + ASK_GAP, marginVertical: 6 },
+  // The main button as wide as the box on every phone, Count manually under it: one shape, whatever the phone's width or text.
+  askFoot: { alignItems: "center", gap: 2, marginTop: 14 },
+  // A button of words stands at its own left unless told otherwise.
+  askSecond: { alignSelf: "center" },
   centre: { textAlign: "center" },
   // What a press of Start with camera says in its place on the free plan (21e-iv-b).
   proSaid: { alignItems: "center", gap: 6 },
-  askMain: { flexGrow: 1 },
   label: { fontFamily: fonts.bold, letterSpacing: 1.54 },
   restTop: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-start", gap: 10, paddingHorizontal: 16, paddingBottom: 8 },
   restTimer: { gap: 8 },

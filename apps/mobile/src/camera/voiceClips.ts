@@ -1,5 +1,5 @@
 // Made by voice-cut (packages/movement/scripts/voice-cut.ts) from the coach's lines (packages/movement/voice/lines.json,
-// version 22) and Kd's recording, every clip read back saying its own words: never edited by hand.
+// version 23) and Kd's recording, every clip read back saying its own words: never edited by hand.
 import clip_go_lower_1 from "../../assets/voice/go_lower_1.m4a";
 import clip_go_lower_2 from "../../assets/voice/go_lower_2.m4a";
 import clip_go_lower_3 from "../../assets/voice/go_lower_3.m4a";
@@ -19,6 +19,8 @@ import clip_stand_up_on_box_1 from "../../assets/voice/stand_up_on_box_1.m4a";
 import clip_stand_up_on_box_2 from "../../assets/voice/stand_up_on_box_2.m4a";
 import clip_whole_body_1 from "../../assets/voice/whole_body_1.m4a";
 import clip_whole_body_2 from "../../assets/voice/whole_body_2.m4a";
+import clip_upper_body_1 from "../../assets/voice/upper_body_1.m4a";
+import clip_upper_body_2 from "../../assets/voice/upper_body_2.m4a";
 import clip_chest_up_1 from "../../assets/voice/chest_up_1.m4a";
 import clip_chest_up_2 from "../../assets/voice/chest_up_2.m4a";
 import clip_chest_up_3 from "../../assets/voice/chest_up_3.m4a";
@@ -55,6 +57,28 @@ import clip_set_complete_3 from "../../assets/voice/set_complete_3.m4a";
 import clip_set_complete_4 from "../../assets/voice/set_complete_4.m4a";
 import clip_set_complete_5 from "../../assets/voice/set_complete_5.m4a";
 import clip_set_complete_6 from "../../assets/voice/set_complete_6.m4a";
+import clip_place_phone_1 from "../../assets/voice/place_phone_1.m4a";
+import clip_place_phone_2 from "../../assets/voice/place_phone_2.m4a";
+import clip_place_phone_3 from "../../assets/voice/place_phone_3.m4a";
+import clip_place_phone_4 from "../../assets/voice/place_phone_4.m4a";
+import clip_place_phone_5 from "../../assets/voice/place_phone_5.m4a";
+import clip_place_phone_alone_1 from "../../assets/voice/place_phone_alone_1.m4a";
+import clip_place_phone_alone_2 from "../../assets/voice/place_phone_alone_2.m4a";
+import clip_step_back_whole_1 from "../../assets/voice/step_back_whole_1.m4a";
+import clip_step_back_whole_2 from "../../assets/voice/step_back_whole_2.m4a";
+import clip_step_back_upper_1 from "../../assets/voice/step_back_upper_1.m4a";
+import clip_step_back_upper_2 from "../../assets/voice/step_back_upper_2.m4a";
+import clip_phone_back_whole_1 from "../../assets/voice/phone_back_whole_1.m4a";
+import clip_phone_back_whole_2 from "../../assets/voice/phone_back_whole_2.m4a";
+import clip_phone_back_upper_1 from "../../assets/voice/phone_back_upper_1.m4a";
+import clip_phone_back_upper_2 from "../../assets/voice/phone_back_upper_2.m4a";
+import clip_start_position_1 from "../../assets/voice/start_position_1.m4a";
+import clip_start_position_2 from "../../assets/voice/start_position_2.m4a";
+import clip_start_position_alone_1 from "../../assets/voice/start_position_alone_1.m4a";
+import clip_no_reps_1 from "../../assets/voice/no_reps_1.m4a";
+import clip_no_reps_2 from "../../assets/voice/no_reps_2.m4a";
+import clip_no_reps_alone_1 from "../../assets/voice/no_reps_alone_1.m4a";
+import clip_no_reps_alone_2 from "../../assets/voice/no_reps_alone_2.m4a";
 import clip_lost_1 from "../../assets/voice/lost_1.m4a";
 import clip_lost_2 from "../../assets/voice/lost_2.m4a";
 import clip_phone_still_1 from "../../assets/voice/phone_still_1.m4a";
@@ -144,7 +168,7 @@ import clip_encourage_16 from "../../assets/voice/encourage_16.m4a";
 import clip_encourage_17 from "../../assets/voice/encourage_17.m4a";
 
 /** The lines file's version the clips were recorded for. */
-export const VOICE_CLIPS_VERSION = 22;
+export const VOICE_CLIPS_VERSION = 23;
 
 /** Each line's clips, one a wording, in the line's own order, by the line's id; an exercise's own lines are not here, but
  *  downloaded with it (53k). */
@@ -158,6 +182,7 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   rise_higher: [clip_rise_higher_1, clip_rise_higher_2],
   stand_up_on_box: [clip_stand_up_on_box_1, clip_stand_up_on_box_2],
   whole_body: [clip_whole_body_1, clip_whole_body_2],
+  upper_body: [clip_upper_body_1, clip_upper_body_2],
   chest_up: [clip_chest_up_1, clip_chest_up_2, clip_chest_up_3],
   straight_line_top: [clip_straight_line_top_1, clip_straight_line_top_2],
   curl_higher: [clip_curl_higher_1, clip_curl_higher_2],
@@ -167,6 +192,16 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   two_more: [clip_two_more_1, clip_two_more_2, clip_two_more_3, clip_two_more_4, clip_two_more_5, clip_two_more_6],
   last_one: [clip_last_one_1, clip_last_one_2, clip_last_one_3, clip_last_one_4, clip_last_one_5, clip_last_one_6],
   set_complete: [clip_set_complete_1, clip_set_complete_2, clip_set_complete_3, clip_set_complete_4, clip_set_complete_5, clip_set_complete_6],
+  place_phone: [clip_place_phone_1, clip_place_phone_2, clip_place_phone_3, clip_place_phone_4, clip_place_phone_5],
+  place_phone_alone: [clip_place_phone_alone_1, clip_place_phone_alone_2],
+  step_back_whole: [clip_step_back_whole_1, clip_step_back_whole_2],
+  step_back_upper: [clip_step_back_upper_1, clip_step_back_upper_2],
+  phone_back_whole: [clip_phone_back_whole_1, clip_phone_back_whole_2],
+  phone_back_upper: [clip_phone_back_upper_1, clip_phone_back_upper_2],
+  start_position: [clip_start_position_1, clip_start_position_2],
+  start_position_alone: [clip_start_position_alone_1],
+  no_reps: [clip_no_reps_1, clip_no_reps_2],
+  no_reps_alone: [clip_no_reps_alone_1, clip_no_reps_alone_2],
   lost: [clip_lost_1, clip_lost_2],
   phone_still: [clip_phone_still_1, clip_phone_still_2],
   hold_still: [clip_hold_still_1, clip_hold_still_2],

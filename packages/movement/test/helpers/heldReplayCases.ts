@@ -113,7 +113,7 @@ export const HELD_CASES: readonly HeldCase[] = [
     told: [
       // Told the curl's own words, each written on its video (`told` under the curl), never as filmed: getting up from a chair or
       // sitting up on a bed, an arm rising part way ("Curl all the way up to count."), and turning round, an arm rising and going out
-      // of sight ("Keep your whole body in view.").
+      // of sight ("Keep your upper body in view.").
       "tilted left: usual_v14",
       "15 a second: usual_v08",
       "8 a second: usual_v08",
@@ -145,7 +145,7 @@ export const HELD_CASES: readonly HeldCase[] = [
       "nearer: triceps_lying_ez_1 0-4.47 s",
     ],
     // The bench presses (54n-i), played slower, told a word and never counted, each written on its video: the flat bench's hands
-    // sliding out along the bar ("Go lower to count."), the decline dumbbell press's upper arms unread ("Keep your whole body in view.").
+    // sliding out along the bar ("Go lower to count."), the decline dumbbell press's upper arms unread ("Keep your upper body in view.").
     told: ["slower: bench_decline_dumbbell_2 0-3.17 s", "twice as slow: bench_flat_barbell 0-6.13 s", "twice as slow: bench_decline_dumbbell_2 0-3.17 s"],
     stillCounted: true,
   },

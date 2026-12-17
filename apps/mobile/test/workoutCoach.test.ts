@@ -61,6 +61,8 @@ const START = 400;
 const HOLD_STILL: Say = { words: COACH_WORDS.holdStill, kind: "hold still", times: 0, t: 0 };
 /** The how-to as the camera's own coach says it while a set is set up. */
 const howToSay = (id: string): Say => ({ words: CUES.get(id) ?? "", kind: "how to", times: 0, t: 0 });
+/** Where the phone goes, as it says it as a set's screen opens (53l). */
+const PLACE: Say = { words: wordsFor("place the phone"), kind: "place", times: 0, t: 0 };
 
 /** One workout on a phone: its presses, its clock read four times a second as the app's is, and all the coach says. */
 class Phone {
@@ -370,21 +372,26 @@ describe("a short rest, and none", () => {
     expect(ids(phone)).toEqual(["get_ready"]);
   });
 
-  it("no rest: the set's end; another exercise's name too, and how to do it where the camera waits for the person", () => {
+  it("no rest: the set's end, and another exercise's name; how to do it is left to the camera's own screen, once it sees the person (53l)", () => {
     expect(ids(new Phone([squat(2, null)]).set())).toEqual(["set_complete"]);
     expect(ids(new Phone([squat(1, null), curl(1)]).set())).toEqual(["set_complete", "next_exercise", "name_barbell_curl"]);
     const camera = new Phone([cameraSquat(1, null), cameraJump(1)]).press({ kind: "way", way: "camera" }).cameraSet();
-    expect(ids(camera)).toEqual(["set_complete", "next_exercise", "name_squat_jump", "how_squat_jump"]);
-    // Said there, the camera does not say it again as it sets up.
-    expect(camera.coach.howToDue("squat_jump", camera.now)).toBe(false);
+    expect(ids(camera)).toEqual(["set_complete", "next_exercise", "name_squat_jump"]);
+    expect([camera.coach.placeDue("squat_jump", camera.now), camera.coach.howToDue("squat_jump", camera.now)]).toEqual([true, true]);
   });
 
   // Round one, H5.
-  it.each([0.5, 1.25, 2, 3, 5])("no rest, and the next camera screen speaks %f s after the set's end: the name and the how-to are still heard, whole", (after) => {
-    const phone = new Phone([cameraSquat(1, null), cameraJump(1)]).press({ kind: "way", way: "camera" }).cameraSet().wait(after).camera(HOLD_STILL).wait(20);
-    expect(phone.said.filter((id) => id !== "hold_still")).toEqual(["set_complete", "next_exercise", "name_squat_jump", "how_squat_jump"]);
+  it.each([0.5, 1.25, 2, 3, 5])("no rest, and the next camera screen speaks %f s after the set's end: the name is still heard, whole, then where the phone goes and how to do it, each asked for once the voice is quiet", (after) => {
+    const phone = new Phone([cameraSquat(1, null), cameraJump(1)]).press({ kind: "way", way: "camera" }).cameraSet();
+    expect(phone.queue.busy).toBe(true);
+    phone.wait(after).camera(HOLD_STILL).wait(20);
+    expect(phone.said.filter((id) => id !== "hold_still")).toEqual(["set_complete", "next_exercise", "name_squat_jump"]);
     expect(phone.said.filter((id) => id === "hold_still").length).toBeLessThanOrEqual(1);
-    expect(phone.coach.howToDue("squat_jump", phone.now)).toBe(false);
+    expect(phone.queue.busy).toBe(false);
+    phone.said = [];
+    phone.camera(PLACE).wait(8).camera(howToSay("squat_jump")).wait(10);
+    expect(phone.said).toEqual(["place_phone", "how_squat_jump"]);
+    expect([phone.coach.placeDue("squat_jump", phone.now), phone.coach.howToDue("squat_jump", phone.now)]).toEqual([false, false]);
   });
 
   // Round one, L1.
@@ -420,6 +427,53 @@ describe("a short rest, and none", () => {
     const phone = new Phone([squats]).set().wait(16);
     expect(ids(phone)).not.toContain("how_squat");
     expect(ids(phone.set().wait(61))).toContain("how_squat");
+  });
+});
+
+// 53l, Kd 2026-12-17: "in the first 3 workouts with that exercise, then again after 30 days without it, as the how-to".
+describe("where the phone goes is said as often as the how-to, and counted by itself", () => {
+  /** One workout with the camera on this day: whether it was due as the first set opened, said where it was, the set then done. */
+  const workout = (howTos: HowTos, day: number, hear = true): boolean => {
+    const id = `1111111${String(day % 10)}-1111-4111-8111-${String(day).padStart(12, "0")}`;
+    const phone = new Phone([cameraSquat(1)], howTos, T0 + day * DAY, id).press({ kind: "way", way: "camera" });
+    const due = phone.coach.placeDue("squat", phone.now);
+    if (due) phone.camera(PLACE);
+    expect(phone.coach.placeDue("squat", phone.now)).toBe(false);
+    if (!hear) phone.press({ kind: "pause" }).press({ kind: "resume" });
+    phone.cameraSet();
+    return due;
+  };
+
+  it("in the first three workouts, then no more, and again after 30 days without the exercise", () => {
+    const howTos = createHowTos(null);
+    expect([0, 1, 2, 3, 4, 20, 49, 80, 81].map((day) => workout(howTos, day))).toEqual([true, true, true, false, false, false, false, true, false]);
+    expect(HOW_TO_AGAIN_MS).toBe(30 * DAY);
+  });
+
+  it("cut off by a Pause it is still owed, in the same workout and the next", () => {
+    const howTos = createHowTos(null);
+    const phone = new Phone([cameraSquat(2)], howTos).press({ kind: "way", way: "camera" }).camera(PLACE).wait(0.5).press({ kind: "pause" });
+    expect(phone.said).toEqual(["place_phone..."]);
+    expect(phone.coach.placeDue("squat", phone.now)).toBe(true);
+  });
+
+  it("it and the how-to are each their own: heard, neither counts for the other, nor for another exercise", () => {
+    const phone = new Phone([cameraSquat(2), cameraJump(1)]).press({ kind: "way", way: "camera" }).camera(PLACE).wait(8);
+    expect(phone.said).toEqual(["place_phone"]);
+    expect([phone.coach.placeDue("squat", phone.now), phone.coach.howToDue("squat", phone.now), phone.coach.placeDue("squat_jump", phone.now)]).toEqual([false, true, true]);
+  });
+
+  it("a member who knew the how-to before this was built is told where the phone goes all the same", () => {
+    const howTos = createHowTos(null);
+    for (const day of [0, 1, 2]) howTos.said("squat", `w${String(day)}`, T0 + day * DAY);
+    const phone = new Phone([cameraSquat(1)], howTos, T0 + 3 * DAY);
+    expect([phone.coach.howToDue("squat", phone.now), phone.coach.placeDue("squat", phone.now)]).toEqual([false, true]);
+  });
+
+  it("the rest's lines, and a set counted by hand, never say it", () => {
+    const phone = new Phone([squat(2, 60), cameraJump(2, 60)]);
+    while (!phone.over && phone.run.ex === 0) phone.set().wait(61);
+    expect(phone.lines.some((l) => l.id.startsWith("place_phone"))).toBe(false);
   });
 });
 

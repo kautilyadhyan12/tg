@@ -67,6 +67,11 @@ export class VoiceQueue<Timer = ReturnType<typeof setTimeout>> {
     private readonly longest: number = LONGEST_CLIP_MS,
   ) {}
 
+  /** A clip is being said, or one waits to be. */
+  get busy(): boolean {
+    return this.speaking !== null || this.waiting.length > 0;
+  }
+
   /** One clip, or several said one after the other. */
   speak(files: ClipFile | readonly ClipFile[], waits: Waits = "now", told: Told | null = null): void {
     const group: Group = { files: typeof files === "object" ? files : [files], waits, at: this.clock(), told };
