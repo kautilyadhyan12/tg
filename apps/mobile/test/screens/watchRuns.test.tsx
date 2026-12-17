@@ -3,6 +3,8 @@ import { AppState, Platform, type AppStateStatus } from "react-native";
 import { APP_RUN_REFUSED, saveAppRunRequestSchema, type RunSummary, type SaveAppRunRequest } from "@app/shared";
 import { App } from "../../src/App";
 import { phoneRunFiles } from "../../src/screens/running/recorder";
+import { appleHealthNative } from "../../src/watch/appleHealthNative";
+import { phoneDay } from "../../src/watch/stepsSync";
 import { LOOK_AGAIN_MS, appRunId } from "../../src/watch/watchSync";
 import { RAVI, fakeServer, kept, memoryStore, profile, tokens, type Reply } from "../kit";
 
@@ -29,6 +31,7 @@ interface Held {
 }
 interface Health {
   missing: boolean;
+  apple: ReturnType<typeof appleHealthNative>;
   status: string;
   granted: string[];
   allows: string[];
@@ -350,13 +353,106 @@ describe("what stands in the way, with the button that clears it", () => {
     expect(screen.queryByRole("button", { name: "Set up runs from a watch" })).toBeNull();
   });
 
-  it("an iPhone: Coming soon, with no button to press", async () => {
+  it("an iPhone with no Apple Health code: the row says so, with no button to press", async () => {
     Object.defineProperty(Platform, "OS", { value: "ios", configurable: true });
     health.missing = true;
     const s = watchServer();
     await openRunning(s);
-    expect(await screen.findByText("Coming soon")).toBeTruthy();
+    expect(await screen.findByText("Not on this device")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Set up runs from a watch" })).toBeNull();
+  });
+});
+
+/** An iPhone's Apple Health (41f-i) holding `workouts` as Apple's own code hands them over, with Apple's box answered or not,
+ *  read by the app's own `appleHealthNative`. */
+function iPhoneHealth(workouts: Record<string, unknown>[]) {
+  const apple = { asked: false, asks: 0, opened: 0, lists: 0 };
+  const whole = (w: Record<string, unknown>) => ({ ...w, points: [], events: [], heart: [], distance: [], kcal: [], distanceM: 5000, kcalTotal: 330 });
+  health.missing = false;
+  health.apple = appleHealthNative({
+    status: () => "available",
+    ownApp: () => "com.kwazo.feature2",
+    asked: () => Promise.resolve(apple.asked),
+    ask: () => {
+      apple.asks += 1;
+      apple.asked = true;
+      return Promise.resolve(true);
+    },
+    workouts: () => {
+      apple.lists += 1;
+      return Promise.resolve(workouts);
+    },
+    workout: (id) => Promise.resolve(((w) => (w === undefined ? null : whole(w)))(workouts.find((w) => w["id"] === id))),
+    // An iPhone counts its own steps (41f-ii): the Steps box under this box shows them.
+    stepDays: () => Promise.resolve([[phoneDay(new Date()), 5210]]),
+    weighIns: () => Promise.resolve([]),
+    openHealth: () => {
+      apple.opened += 1;
+      return true;
+    },
+  });
+  return apple;
+}
+
+/** An Apple Watch's run of 30 minutes, `daysAgo` days back at 6:30 in the morning, as Apple Health lists it. */
+function watchRun(id: string, daysAgo: number): Record<string, unknown> {
+  const at = new Date(Date.now() - daysAgo * DAY);
+  at.setHours(6, 30, 0, 0);
+  return { id, app: "com.apple.health.81AE7B4D-1C5F-4D8E-9A2B-3F6C7D8E9A0B", appName: "Ravi's Apple Watch", device: "Watch7,3", kind: 37, indoor: false, startMs: at.getTime(), endMs: at.getTime() + 30 * 60_000, route: false };
+}
+
+// 41f-i: on an iPhone the runs come from Apple Health, said by its name, never Android's; Apple never says what KWAZO may
+// read, and an app cannot take Apple's permission back, so the box says where both are done.
+describe("on an iPhone, from Apple Health", () => {
+  beforeEach(() => {
+    Object.defineProperty(Platform, "OS", { value: "ios", configurable: true });
+  });
+
+  it("Set up opens Apple's box once, the watch's run comes in from Apple Watch, and the box says where to check a run that does not", async () => {
+    const apple = iPhoneHealth([watchRun("A1", 1)]);
+    const s = watchServer();
+    await openRunning(s);
+    expect(await screen.findByText("Not set up")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Set up runs from a watch" }));
+    // 41f-ii: an iPhone reads steps and weight too, in the one Set up.
+    expect(await screen.findByText("Add your runs, workouts, daily steps and weight to KWAZO from Apple Health, starting with the last 30 days. Using a watch or a smart scale? First turn on sharing in its app.")).toBeTruthy();
+    // Kd, 2026-12-03: no watch's brand in the box, an iPhone's included.
+    expect(screen.queryByText(/Apple Watch|Garmin|Samsung|Fitbit/)).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Set up" }));
+    expect(await screen.findByText("Connected. 1 run added.")).toBeTruthy();
+    expect(apple.asks).toBe(1);
+    expect(s.sent.map((r) => r.app)).toEqual([{ id: "com.apple.health", name: "Apple Watch" }]);
+    expect(screen.getByText("Missing a run? Check that KWAZO is allowed to read Workouts in Apple Health.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Open Apple Health" }));
+    expect(apple.opened).toBe(1);
+    expect(screen.queryAllByText(/Health Connect|Google Play/)).toEqual([]);
+    await fireEvent.press(screen.getByRole("button", { name: "Close" }));
+    expect(await screen.findByText(/ · Apple Watch$/)).toBeTruthy();
+    expect(screen.getByText("Connected")).toBeTruthy();
+  });
+
+  it("Disconnect stops it for this person and says Apple Health still allows KWAZO until it is turned off there, with the button", async () => {
+    const apple = iPhoneHealth([watchRun("A1", 1)]);
+    apple.asked = true;
+    await connectedFile(RAVI.id, { last: { at: Date.now(), added: 0 } });
+    const s = watchServer();
+    await openRunning(s);
+    await fireEvent.press(await screen.findByRole("button", { name: "Manage runs from a watch" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Disconnect" }));
+    expect(await screen.findByText("KWAZO will stop reading your runs, workouts, steps and weight from Apple Health. Runs, workouts, steps and weight already saved stay in your account.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Disconnect" }));
+    expect(await screen.findByText("Disconnected. Runs, workouts, steps and weight already saved stay in your account.")).toBeTruthy();
+    expect(screen.getByText("KWAZO stays allowed in Apple Health until you turn it off there.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Open Apple Health" }));
+    expect(apple.opened).toBe(1);
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+    // Apple still allows it, and nothing more is read for him: his own Set up is off.
+    const lists = apple.lists;
+    await turn("background");
+    await turn("active");
+    expect(await screen.findByText("Not set up")).toBeTruthy();
+    expect(apple.lists).toBe(lists);
+    expect(JSON.parse((await phoneRunFiles.read(`health-connect-${RAVI.id}.json`)) ?? "null")).toEqual({ version: 1, connected: false });
   });
 });
 

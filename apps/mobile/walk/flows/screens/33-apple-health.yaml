@@ -1,0 +1,121 @@
+# Runs from a watch on an iPhone (ROADMAP Stage 5 41f-i), steps and weight (41f-ii): Apple Health holds a watch's run, a gym
+# workout, a walk, two days' steps and a weighing in pounds, saved by the walk's helper (walk.mjs, health-seed.yaml). Set up
+# opens Apple's box, answered as a person would, every switch on; the run comes in, shown as the last run on the Running
+# page with its own heart rate, and the gym workout in Today's Recent Activity. The walk is passed over. The Steps box says
+# today's 4,321 steps (saved by two apps over the same minutes, counted once), and Body the scale's weighing.
+appId: ${APP_ID}
+---
+- runFlow: ../start.yaml
+- tapOn:
+    id: "tab-Workout"
+- waitForAnimationToEnd
+# The Workout tab keeps Running, and where it was scrolled to, from the part before (32-running): its button may be off the
+# page, and is pressed only where it shows.
+- tapOn:
+    text: "Running"
+    optional: true
+- waitForAnimationToEnd
+# Pressed in the middle of the page: found at its bottom edge, a button lies under the tab bar and the press opens Me
+# (21e-iii's merge walk and 41f-ii's, a small iPhone: the free plan's taller training box and the Steps box moved it there).
+- scrollUntilVisible:
+    element:
+      text: "Set up runs from a watch"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Set up runs from a watch"
+- extendedWaitUntil:
+    visible: "Add your runs, workouts, daily steps and weight to KWAZO from Apple Health.*"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 33-apple-health-set-up
+- tapOn: "Set up"
+- extendedWaitUntil:
+    visible: "Health Access"
+    timeout: 30000
+- takeScreenshot: 33-apple-health-apples-box
+- runFlow: ../apple-box.yaml
+- extendedWaitUntil:
+    visible: "Connected\\. 1 run added\\."
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 33-apple-health-connected
+- tapOn: "Close"
+- waitForAnimationToEnd
+# The page under the box read again: the run is in Your runs, above the box, from the helper (an Apple Watch's would say
+# Apple Watch). Its row is read as one line ("Morning Run, Sat 12 Dec · 6:22 am · Health Seed, 3.07 miles, ..."); a run
+# its app gave no title is named by the hour it began on this iPhone's clock, so by the hour the walk runs (round one, L1).
+- scrollUntilVisible:
+    element:
+      text: "(Morning|Afternoon|Evening|Night) Run, .*Health Seed.*"
+    direction: UP
+    centerElement: true
+- takeScreenshot: 33-apple-health-last-run
+# Its page: the heart rate its own app saved (128 to 157), never the other app's 199 over the same minutes (the helper's
+# second copy): KWAZO reads a run's heart rate from its own app alone (round one: the filter the laptop cannot run).
+# Opened from See all, a page of its own: on Running, START floats over the lower rows and a press there starts a run
+# (21e-iii's merge walk, a small iPhone: the free plan's taller training box moved the row under it). See all sits at the
+# page's right edge, never under START.
+- tapOn: "See all your runs"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "(Morning|Afternoon|Evening|Night) Run, .*Health Seed.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "(Morning|Afternoon|Evening|Night) Run, .*Health Seed.*"
+# The card's two figures, Avg bpm and Max bpm, over its chart (read aloud as "Heart rate chart. Average 142, highest 157
+# beats a minute."): neither may say 199.
+- scrollUntilVisible:
+    element:
+      text: "Max bpm"
+    direction: DOWN
+    timeout: 30000
+- assertVisible: "1[2-5][0-9]"
+- assertNotVisible: ".*highest 199 .*|199"
+- takeScreenshot: 33-apple-health-run-heart
+- tapOn: "Back|Close"
+- waitForAnimationToEnd
+# And the list it was opened from.
+- tapOn: "Back|Close"
+- waitForAnimationToEnd
+- tapOn:
+    id: "tab-Dashboard"
+- waitForAnimationToEnd
+# Its row, read as one line too: "Strength training, 270 kcal, Sun 13 Dec · 45 min · From Health Seed".
+- scrollUntilVisible:
+    element:
+      text: "Strength training, .*From Health Seed"
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: 33-apple-health-today
+# Today's steps on the Running page's Steps box, read as one line ("Steps. 4,321 steps today."): Apple Health's own total,
+# the helper's and its second copy's over the same minutes counted once (never 8,642).
+- tapOn:
+    id: "tab-Workout"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Running"
+    optional: true
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Steps\\. .* steps? today\\."
+    direction: UP
+    timeout: 30000
+- assertVisible: "Steps\\. 4,321 steps today\\."
+- takeScreenshot: 33-apple-health-steps
+# The weighing on Body, saved in pounds by the helper as an American scale's app does (174.2 lb, 79.02 kg), in Recent
+# entries from its app, read as one line ("Today, From Health Seed, 79 kg": BodyTab's day, how it came, weight): never the
+# walker's own 80 kg, which is newer and stays the weight.
+- tapOn:
+    id: "tab-Me"
+- runFlow: ../loaded.yaml
+- tapOn: "Progress"
+- tapOn: "Body"
+- runFlow: ../loaded.yaml
+- scrollUntilVisible:
+    element:
+      text: ".*, From Health Seed, (174\\.2 lb|79 kg)(, .*)?"
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: 33-apple-health-body

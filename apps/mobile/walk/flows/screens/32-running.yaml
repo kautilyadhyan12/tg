@@ -10,3 +10,28 @@ appId: ${APP_ID}
 - takeScreenshot: 32-workout-running
 - scroll
 - takeScreenshot: 32-workout-running-lower
+# The heart rate monitor's box on an iPhone (41e): Connect shows Apple's Bluetooth question at once, answered Allow as a
+# person would. Apple's simulator has no Bluetooth to find a monitor with, so the box says what such a phone says; a real
+# iPhone looks for monitors (the borrowed iPhone's list). Last of this part, so a press it misses costs no picture after it.
+# Left by its Close.
+# Pressed in the middle of the page: found at its bottom edge, a button lies under the tab bar and the press opens Me
+# (21e-iii's merge walk and 41f-ii's, a small iPhone: the free plan's taller training box and the Steps box moved it there).
+- scrollUntilVisible:
+    element:
+      text: "Connect a heart rate monitor"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Connect a heart rate monitor"
+- runFlow:
+    when:
+      visible: ".*Would Like to Use Bluetooth.*"
+    commands:
+      - tapOn: "Allow"
+      - waitForAnimationToEnd
+# The box's own Close: the page under it says "Heart rate monitor" too.
+- extendedWaitUntil:
+    visible: "Close"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 32-workout-running-heart-monitor
+- tapOn: "Close"

@@ -363,6 +363,18 @@ app only renders and deep-links (`aihg://workout/...`,
 `aihg://org/join?code=`). Notification taps land logged-in or route
 through auth first — deep links never dead-end on a login wall.
 
+**On an iPhone (ROADMAP Stage 5 41j-ii, 2026-12-16; `apps/api/src/modules/push/apns.adapter.ts`).** The server sends an
+iPhone's notifications through Apple's own service (HTTP/2, signed in with the team's key, `APNS_KEY_FILE`,
+`APNS_KEY_ID`, `APNS_TEAM_ID`; `APNS_TOPIC` the app's bundle ID), and Android's through Firebase, by the platform each
+address was given with: `android`, `ios` (Apple's own service: the App Store and TestFlight) or `ios-sandbox` (Apple's test
+service: a laptop's copy). The same notifications, words, switches and hours as Android's; the next for the same thing
+replaces the last (`apns-collapse-id`, Android's tag); each kind kept together (`thread-id`, Android's channel). Apple
+draws them itself, with the app closed too, so the app cannot check first who one is for as Android's does: the server
+sends only to an address given under a phone sign-in still open, the address moves to whoever signs in next on that
+iPhone, and Sign out tells the iPhone to take none. Each carries the person it was sent to, and the app, open or tapped,
+shows and opens only those of the person signed in. Words past Apple's limit (4,096 bytes) are shortened, ending "…".
+Apple's "Unregistered", "ExpiredToken" and "BadDeviceToken" forget the address; anything else keeps it.
+
 ## 7. IAP (RevenueCat — mechanics; policy already in Part 5)
 
 Configure RC with **our user UUID** at login (Part 5 §4.3 — deterministic
@@ -375,6 +387,87 @@ list: purchase, renewal (accelerated), billing-issue grace, cancel,
 restore on second device, PRODUCT_CHANGE m↔y — each asserting our
 `subscriptions` row lands correctly via the RC webhook, because the app
 never writes entitlements (Part 5 §10).
+
+**As built (ROADMAP Stage 5 21e-ii, 2026-12-13; `apps/mobile/src/purchases`, `src/screens/pro`, `apps/api/src/modules/subscription`).**
+Settings' **Subscription** part (under the person's name) reads `GET /v1/subscription`: Free with See KWAZO Pro; KWAZO Pro
+Monthly or Yearly, Renews or Ends and Manage in Google Play (Fix in Google Play while a payment is retried); Kd's gift with
+no button; a member of a business only "Included with {business}", never set against KWAZO Pro. The KWAZO Pro page lists
+Kd's seven lines, Monthly and Yearly (the store's own prices; nothing picked until one is tapped), Continue through Google
+Play's box and Restore purchases, on one screen. RevenueCat's package (react-native-purchases 11.1.0) is started only for
+a person who opened the page on that phone, by their own id, then at each start of the app there; it is never signed out
+(its sign-out makes an anonymous id that, with the project's "transfer" restore setting, would take the purchase); the
+next person is switched to by `logIn`, and a purchase is made only while RevenueCat holds the signed-in person.
+Diagnostics and device identifiers are off. After a purchase or a restore the phone asks `POST /v1/subscription/check`,
+where the server reads the person's own record at RevenueCat (ten a minute a person); only its answer says "You have
+KWAZO Pro". Only Google Play, the App Store and Kd's gift ("promotional") give the plan: RevenueCat's Test Store, which a
+laptop's copy uses (its key from `~/.kwazo`, never in git), gives nothing. `subscriptions.store` (0279) keeps the
+selling store. Delete account warns while a store plan renews; an account removed for good has its plan ended and its
+RevenueCat record deleted (`DELETE /v1/subscribers`, queued in the purge's transaction). An iPhone sells nothing until 41l.
+
+**As built (ROADMAP Stage 5 41l, 2026-12-16; `src/purchases/seller.ts`, `words.ts`).** An iPhone sells KWAZO Pro and the
+extra photo scans through the App Store with the same page, box and package: RevenueCat's key says the store (`goog_` Google
+Play's, `appl_` the App Store's, `test_` the Test Store's on either phone), and a key of the other phone's store sells
+nothing. The words that name the store are each store's own: "the App Store", "Apple Account" ("This Apple Account already
+has KWAZO Pro.", "No KWAZO Pro was found on this Apple Account.", "The App Store has your payment."), and a purchase that
+waits on an iPhone is one waiting to be approved (Ask to Buy): "The App Store is waiting for your purchase to be approved."
+The renew line says "until you cancel it in the App Store"; Settings says Manage in the App Store for a plan bought there,
+wherever it is read, and Manage in Google Play for one bought on Android. The iPhone's store app carries
+`IPHONE_PURCHASES_KEY` (`app.config.ts`), null until the release that sells on the iPhone (`RUNBOOK/app-store.md`, "Paying
+through the App Store"); until then its page says "Not available on this phone yet." What a business sells its members
+in the app is paid through Square: for what is used at the business, Apple's 3.1.3(e), *"If your app enables people to
+purchase physical goods or services that will be consumed outside of the app, you must use purchase methods other than
+in-app purchase to collect those payments, such as Apple Pay or traditional credit card entry."* A live online class (17g),
+joined from the app with a pack or membership bought there, is not that: 3.1.3(d), *"One-to-few and one-to-many real-time
+services must use in-app purchase."* Kd's option 1 (`rulings/2026-12-16-41l.md`), narrowed by him the same evening
+(`rulings/2026-12-16-41l-ii.md`). **As built (41l-ii):** on an iPhone, at a business outside the US, a membership or pack
+that can book an online class on the timetable (a class not ended, or a time slot still running, of a class type it
+includes; a gym-floor membership books the open-gym ones) reads, and where Buy was it says "Not available for purchase in
+the app."; its bills say "Payment is not available in the app." where Pay now was; its cancel box says what is still owed
+without where to pay it. Where a card saved now would pay for it (the member's or a member's they pay for; it renews on
+the card, or has a bill still open, whatever became of the membership), no card is added or updated in the app ("Cards cannot be added in the app."; Buy's card step says "Payment is not available in the
+app."); Buy's "you owe" says "It must be paid before you buy this."; and an online class's refusal names no front desk.
+Nothing more is said. The business's website tells such a member to buy it in the app on Android, or at the front desk. Fees, which buy nothing, are paid as before; so is everything else, at a US
+business, and on Android. The iPhone asks with `iphone=true` and the server marks what is kept out (`notOnIphone`,
+`packages/shared/src/iphoneSales.ts`), so a phone built before reads as it did. The console says it under Online class at a
+business in a Square country outside the US.
+A member's KWAZO Pro is bought by the business, not by the member; 41m's review notes say so, and that anybody may buy
+KWAZO Pro in the app through Apple. Read 2026-12-16 at developer.apple.com/app-store/review/guidelines.
+
+**As built (ROADMAP Stage 5 21e-iii, 2026-12-14; Kd's drawing, `reviews/21e-iii-drawing`; `src/screens/pro`).** Whether
+the person has what only KWAZO Pro has is read from `GET /v1/entitlements/me` as the tabs open, when the app comes back
+to the front, after a purchase or a check, and when a read is refused `pro_only`; a paid read is held while it is not
+known. A free person sees, in that box alone, a look of the thing from one fixed example (never their own numbers),
+marked EXAMPLE, fading into the box's ground, and over it KWAZO Pro, a line from Kd's own list and See KWAZO Pro, which
+opens the KWAZO Pro page: What to eat and Recommended For You's Food, My own daily numbers, the Nutrients page (the
+day's, a meal's, a photo scan's), the Training plan box and Recommended For You's Running, a run's pace chart (saved and
+right after a run) and Progress's predictions. The phone asks for none of them. Meal ideas after a workout stay free.
+
+**As built (ROADMAP Stage 5 21e-iv-a, 2026-12-14; `src/screens/pro/PastDays.tsx`).** The free plan shows a person's last 7
+whole days (`history_days`, read from the same `GET /v1/entitlements/me`); the server sends nothing older of workouts,
+runs (the list, its months and count, the calendar, the records), the food diary, 30 days of food, body measurements or a
+watch's gym workouts, and deletes nothing. Under Your runs, in its calendar, on the Food page in place of an older day's
+macros and meals, under 30 days of food, under Body and under the workout calendar (month and year), one note says
+"Showing your last 7 days", that any older ones are still saved, and See KWAZO Pro; once on a page: an older day's 30 days
+of food say only "KWAZO Pro shows all 30 days." under the note above. The running records say "From your last 7 days".
+The note's See KWAZO Pro is the dim button (`soft`), never the glowing main one; Food's Week box picks its span with a grey
+switch (`GreySegments`, 7 days or 30 days) and its figure with words and an orange line (`WordTabs`), not orange chips
+(Kd, 2026-12-14, `rulings/2026-12-14-21e-iv-a.md`). The same answer says when the days begin (`history_from`, the
+server's own instant), and the phone marks a day by it, never by its own clock: a day wholly before it is faint on both
+calendars and takes no press, and is the note on Food; a day whose first hours are before it (the server counting in another
+zone) keeps what it has, with the note under it. Your runs' month lines give no total on a limited plan.
+Nothing is said to a payer, or while the plan is not known. A run just finished is a new record against every run.
+
+**As built (ROADMAP Stage 5 21e-iv-b, 2026-12-14; Kd, `rulings/2026-12-14-21e-iv-b.md`).** The free plan saves 2 workouts of 5
+exercises (Part 2 §13.5, "As built in 21e-iv-b"): the line under Start workout, Make a copy and See all say so with the dim See
+KWAZO Pro (`SeeProButton`), and a longer workout is still started. The camera counts each movement's starter exercise alone on the
+free plan (`starter` on the Library file, Part 2 §13.2): `useCameraReach` (the same `GET /v1/entitlements/me`) gives `cameraHere`
+the plan, so an exercise's page, the Library's Camera filter and the workout's question give one answer; on another exercise the
+page's tag says Manual tracking, and over Start and Add to workout one row says what KWAZO Pro adds in the tag's own words ("Live
+form check comes with KWAZO Pro.", or "Automatic rep counts come with KWAZO Pro.") beside See KWAZO Pro. Its workout still asks
+Start with camera or Count manually (Kd's click-through); choosing the camera says the same line in that box with See KWAZO Pro,
+and Start with camera during a set counted by hand says it under the set's links. Pressed into, the Library's search scrolls its
+bar to the top of the screen (`Page`'s `barUp`), so what it finds shows over the keyboard as it is typed. While the plan is not known (no signal, an older server) the camera counts every exercise it counts, so nobody who pays
+is locked out by a lost signal. A Library copy published before the mark has no starter until the seed publishes it again.
 
 ## 8. Auth on mobile
 
@@ -542,8 +635,39 @@ and the borrowed iPhone proves the rest. Since 41d an outdoor run goes on with a
 the top); an indoor run asks for no location, so a locked iPhone stops the app (or closes it), and at unlock the steps of
 that time are asked of the iPhone's own count every five seconds, nothing decided until they are in, and the lines due
 meanwhile are let go: the result is right at unlock, the voice quiet while locked (Kd, 2026-12-11,
-`rulings/2026-12-11-41d.md`). Google's closed test (12 testers, 14 days)
-starts when the app is completely built. From 2026-10-12 a member feature is built for
+`rulings/2026-12-11-41d.md`). Since 41f-i the runs and gym workouts a watch's app saves in Apple Health come in on an
+iPhone as Android's come from Google Health Connect (`modules/apple-health`, HealthKit, read only): each of Apple's
+workout kinds is a run, a gym workout or passed over (`packages/shared/src/appleHealth.ts`, every kind checked against
+Apple's SDK on GitHub's Mac); Apple never says what KWAZO may read and an app cannot take Apple's permission back, so only
+the person's own Set up lets anything be read, and Disconnect says where to turn KWAZO off in Apple Health. Since 41f-ii
+the Steps box and Body read Apple Health too: each day's steps as Apple Health adds them up (a step seen by the iPhone and
+a watch counted once, the iPhone's own days), and the weighings a smart scale's app saved there, in kilograms whatever unit
+it used, Apple's Health app's own sent as Apple Health; Apple's box is asked about workouts, steps and weight each on its
+own, and where nothing comes the place says to check Apple Health, with Open Apple Health. Since 41g the camera screen
+counts on an iPhone as on Android (`modules/pose-camera/ios`): the same model file, fetched and checked by its SHA-256 at
+the build, the same settings, the selfie camera's picture upright and unmirrored for the model and mirrored on the
+screen, the body drawn on the very picture read, and each answer in Android's numbers (gravity in m/s², the screen's turn
+in Android's degrees), so the counting and the form check are one code; the moment the app leaves the front the picture is
+taken off the screen, so the iPhone's app switcher keeps no still of the person, and Google's pose library sends no
+usage report. On GitHub's Mac a clip stands in for the camera in the check's own build alone, and the answers must agree
+with the laptop's reading of it; the real selfie camera waits for the borrowed iPhone. Since 41h the iPhone's reading
+is proven against Android's on all of Kd's proof videos, when asked by hand (`what: videos`): the videos are read from a
+private repository of their own with a read-only key and never leave GitHub's Mac; the Mac makes the very pixels
+Android's phone test read (`apps/mobile/scripts/iphonePictures.py`: the video's YUV pixels, the same everywhere, turned to
+colour by FFmpeg's x86 arithmetic, which the Mac's own decoder does not do; all 255 videos, 77,009 frames, checked pixel
+for pixel on the laptop), the app's own pose library reads them in the simulator, and every video is played under every
+movement and every exercise from both readings. Kd accepted the first clean reading (2026-12-15), shown its 21 videos
+told apart by name: on the same picture the two libraries give the same points, and over a set they part on 21 videos,
+as many as Android does from the laptop; on another exercise's video the iPhone counts or speaks where Android is quiet on
+3 and the other way round on 4; on the person's own exercise, against the eye, the iPhone is right on 5 where Android is
+wrong and wrong on 3 where Android is right; counted as a person counts by eye, the iPhone 196 of 208, Android 194. The
+proof is kept (`apps/mobile/test/fixtures/iphone-videos/proof.json`): a later reading may tell apart only its 112
+judgings, word for word, and must count as the eye does at least as often as Android; it names its pose library, and a new
+one is read again before it stands. Since 41j-i every page keeps clear of what an iPhone keeps at its sides
+(`apps/mobile/src/look/Sides.tsx`): the opened iPhone Duo keeps 84 points on its right for its clock and battery (iOS
+27.2, measured), and what sizes itself from the screen's width reads the page's width inside them; a phone held upright
+keeps nothing there. The walk pictures every screen on iOS 27 on four iPhones, the Duo among them. Google's closed test
+(12 testers, 14 days) starts when the app is completely built. From 2026-10-12 a member feature is built for
 the phone only.
 
 ### 16.2 What the member web holds today (read in the code 2026-10-12, not run)
@@ -655,11 +779,27 @@ The terminal's own choices, each a job's to better with a reason.
   takes the word once, so a copied answer signs nobody in. A new address gets its account,
   a known one its own (the browser's same three steps), as a phone. Each copy of the app is
   an Android client in Google's console (its id and the debug key's SHA-1).
+  **Built in 41k-i (2026-12-16): Sign in with Apple, and Google, on an iPhone.** Apple's own "Continue with Apple" button
+  (Apple draws it, white, round at its ends) above Google's, on an iPhone alone; Apple's box and Face ID, and the server
+  checks Apple's signed answer as it checks Google's: one of Apple's published keys, made for `com.kwazo.app`, by Apple, in
+  date, carrying a one-time word signed for Apple's door alone and taken once (`apps/api/src/modules/auth/apple.ts`). The
+  person is found by Apple's own id, else by the address Apple vouches for (an unconfirmed one is refused), else gets a new
+  account named as Apple's box gave the first time; an answer with no address signs in only somebody Apple already linked.
+  "Hide My Email" gives the account Apple's forwarding address, which the Gym tab shows and Change email swaps; KWAZO's
+  sending addresses are registered with Apple so its emails reach it. Apple's token for the sign-in is kept locked
+  (AES-256-GCM, `APPLE_SIGN_IN_TOKENS_KEY`), and deleting the account owes Apple a forget in the deletion's own step, which
+  the worker sends until Apple answers (Apple's rule); Undo this change drops an Apple link made since the change, and
+  Change email one made while an earlier change could still be undone, the person's own staying. A sign-in refused after
+  Apple's box said yes gives its code back to Apple at once. Google on
+  an iPhone is Google's own sign-in page, through the package's own plugin and KWAZO's iPhone client at Google
+  (`apps/mobile/googleIphone.json`); its answer is made for the server's client, so the server checks it unchanged. An
+  iPhone keeps the key store after the app is deleted, so the first open of a new install signs out a sign-in an earlier
+  install left: never shown, and owed to the server, which ends it.
 - **Kept on the phone until the server has it** (§4): what a person DOES (a workout, a
   meal, a weigh-in, a run) is written to the phone first and sent when the internet is
   there, each route safe to call twice. Built once, with the workout (item 61), then used
   by the rest. A lost connection never signs anybody out and never loses what they did.
-- **Notifications** (item 18; §6) are sent by the server through Firebase. The six
+- **Notifications** (item 18; §6) are sent by the server through Firebase, and to an iPhone through Apple (41j-ii). The six
   switches the web only drew become real ones, kept on the server (item 38).
 - **No automatic step-down** (RULINGS 2026-08-17 and 2026-10-12): §3.6's ladder is not
   built. The pose model is chosen once, by item 51's test; a phone that cannot keep up

@@ -255,7 +255,77 @@ set together (`apps/api/src/config.ts`; the rule is `reviewersCode` in `modules/
 image's `node` user), mounted read-only into the worker alone (the api never reads it). Kd's laptop copy is
 `infra/secrets/firebase.json`, ignored by git. The worker's log says `worker.push_off` when it is missing.
 
+## iPhone notifications: Apple (41j-ii)
+
+Apple's notification key is `/srv/kwazo/secrets/apns.p8` on the machine (file 600, owned by `ubuntu`), in the same
+folder as Firebase's, so the worker alone reads it. Kd made it on 2026-12-16 at developer.apple.com (Keys, "KWAZO
+notifications", Apple Push Notifications service, Sandbox & Production, team scoped); Apple downloads it once, so his
+copies are `~/.kwazo/apns-<Key ID>.p8` on the laptop and his Google Drive. It goes on the machine with the first server
+update that carries 41j-ii's code (the server and the app go out together, above):
+
+```
+scp -i ~/.ssh/kwazo_oracle ~/.kwazo/apns-<Key ID>.p8 ubuntu@13.237.195.91:/srv/kwazo/secrets/apns.p8
+ssh -i ~/.ssh/kwazo_oracle ubuntu@13.237.195.91 'chmod 600 /srv/kwazo/secrets/apns.p8'
+```
+
+Then three lines in `api.env`, the IDs read from the key's file name and `~/.kwazo/app-store-connect.json`'s `teamId`
+(an ID is not a secret, but is still copied, not typed): `APNS_KEY_FILE=/run/kwazo-secrets/apns.p8`,
+`APNS_KEY_ID=<the key's ten characters>`, `APNS_TEAM_ID=<the team's ten characters>`. `APNS_TOPIC` stays unset: it is
+`com.kwazo.app`. The worker's log says `worker.push_off_iphone` while any of the three is missing, and stops at boot if the
+file is not Apple's P-256 key. To try the key against Apple from the laptop, with nobody's iPhone:
+`corepack pnpm --filter api exec tsx tools/apple-push-check.ts` with the three set (Apple answering BadDeviceToken
+means it took the key).
+
+## Sign in with Apple (41k-i)
+
+Apple's Sign in with Apple key goes in a folder of its own, `/srv/kwazo/secrets/apple-sign-in/apple-sign-in.p8` (file
+600, owned by `ubuntu`), which both the api and the worker mount read-only at `/run/kwazo-sign-in`
+(`infra/docker-compose.selfhost.yml`): the api asks Apple for each sign-in's token with it, the worker gives tokens back
+when an account is deleted. Kd made it on 2026-12-16 (Keys, "KWAZO Sign in with Apple", Sign in with Apple, primary App ID
+`com.kwazo.app`); his copies are `~/.kwazo/signin-<Key ID>.p8` and his Google Drive. It goes on the machine with the first
+server update that carries 41k-i's code (41k-ii), before the api is started, since production refuses to start without it:
+
+```
+ssh -i ~/.ssh/kwazo_oracle ubuntu@13.237.195.91 'mkdir -p /srv/kwazo/secrets/apple-sign-in && chmod 700 /srv/kwazo/secrets/apple-sign-in'
+scp -i ~/.ssh/kwazo_oracle ~/.kwazo/signin-<Key ID>.p8 ubuntu@13.237.195.91:/srv/kwazo/secrets/apple-sign-in/apple-sign-in.p8
+ssh -i ~/.ssh/kwazo_oracle ubuntu@13.237.195.91 'chmod 600 /srv/kwazo/secrets/apple-sign-in/apple-sign-in.p8'
+```
+
+Then four lines in `api.env`: `APPLE_SIGN_IN_KEY_FILE=/run/kwazo-sign-in/apple-sign-in.p8`,
+`APPLE_SIGN_IN_KEY_ID=<the key's ten characters, from its file name>`, `APPLE_SIGN_IN_TEAM_ID=<the team's, from
+~/.kwazo/app-store-connect.json>`, and `APPLE_SIGN_IN_TOKENS_KEY=<32 random bytes, base64>`, made on the machine and
+never copied anywhere else (`openssl rand -base64 32`): it locks Apple's tokens in the database, and a new one makes every
+token kept so far unreadable, so it is made once. `APPLE_SIGN_IN_CLIENT_ID` stays unset: it is `com.kwazo.app`. To try the
+key from the laptop: `corepack pnpm --filter api exec tsx tools/apple-signin-check.ts` with the first three set. Apple reads
+a code before the key, so only the first real Apple sign-in proves it; the api's log says `auth.apple.token_not_kept` with
+`key_refused` if Apple refuses the key, and the person is signed in all the same. Apple answers yes to a forget whatever
+the key (measured 2026-12-16), so the worker's forgets prove nothing about it. **Replacing the key:** make the new one,
+put it on the machine with its ID, and revoke the old one at Apple only once `SELECT count(*) FROM sign_in_revokes` is 0:
+a forget sent with a revoked key may be answered yes and done without Apple forgetting anything.
+
 ## Support mail
 
 support@getkwazo.com is forwarded to Kd's Gmail by Cloudflare Email Routing (getkwazo.com, Email).
 `SUPPORT_EMAIL` in `api.env` and `LEGAL_FACTS.supportEmail` name it.
+
+## Paying in the app: RevenueCat (21e-i, 41l)
+
+The first server update that carries paying (21e-i on Android, 41l on the iPhone; the server and the app go out together,
+above) needs two lines in `api.env`, set together or the server refuses to start:
+`REVENUECAT_SECRET_KEY=<RevenueCat's V1 secret key, sk_…>` (Kd's, `~/.kwazo/revenuecat-secret.txt`, copied, never printed)
+and `REVENUECAT_WEBHOOK_SECRET=<the webhook's signing secret, below>`. Then `$C up -d --force-recreate api worker`.
+
+RevenueCat → KWAZO → Integrations → Webhooks, one webhook for the whole project:
+
+- URL `https://api.getkwazo.com/v1/webhooks/revenuecat`, signing on, its secret the line above.
+- **Every app**: Google Play's and the App Store's. Where RevenueCat offers a choice of apps, both are ticked, and a webhook
+  made before the App Store app was added is opened again once it is (41l's round one: a webhook that leaves out an app
+  sends the server none of its cancellations, failed payments or refunds, and a yearly plan would stay paid until its
+  end).
+- **Both environments**, Production and Sandbox: Google's licence testers, TestFlight's testers and Apple's reviewers buy
+  in the sandbox.
+- **Send test event**: the api's log says `webhook.revenuecat_dropped` with `type` `TEST`.
+
+Proved after the first sandbox purchase on each phone, with nobody pressing Check again: turning auto-renew off in the
+store's own subscriptions page reaches the server within a minute (the worker's log says `store_plan.cancel_scheduled`;
+Settings says "Ends on …").

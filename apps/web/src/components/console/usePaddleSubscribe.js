@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { orgWords } from '@app/shared';
 import { orgService, errorText } from '../../api/orgsApi';
 import { applyPaidPlan, refreshConsoleOrgsAfterChange } from '../../pages/console/consoleOrgs';
+import { foreignCardWords } from '../../pages/console/billingView';
 import { closePaddleCheckout, openPaddleCheckout } from '../../utils/paddleCheckout';
 import { closeRazorpayCheckout, openRazorpayCheckout } from '../../utils/razorpayCheckout';
 
@@ -21,13 +23,16 @@ const SYNC_GAP_MS = 2000;
  *  by the Plan card's "Choose a plan" during a free trial.
  *
  *  `paying` is null, or which plan and whether the window is opening, open, or the payment
- *  is being confirmed. `paid` is the gym's plan once the payment is on it. `gymName` heads
+ *  is being confirmed. `payError` is about the plan `payErrorFor`, the one pressed last, so a
+ *  price list says it under that plan's own button. `paid` is the gym's plan once the payment is on it. `gymName` heads
  *  Razorpay's window. `subscribe`'s `start` asks the server for the window: Subscribe's, or a
- *  bigger size's on a plan paid through Razorpay (1d-iii-a). */
-export function usePaddleSubscribe(gymId, gymName = '') {
+ *  bigger size's on a plan paid through Razorpay (1d-iii-a). `orgType` names the business's people
+ *  in what the page says. */
+export function usePaddleSubscribe(gymId, gymName = '', orgType = null) {
   const [paying, setPaying] = useState(null);
   const [payNote, setPayNote] = useState(null);
   const [payError, setPayError] = useState(null);
+  const [pressed, setPressed] = useState(null);
   const [paid, setPaid] = useState(null);
   const mounted = useRef(true);
   useEffect(() => {
@@ -49,6 +54,29 @@ export function usePaddleSubscribe(gymId, gymName = '') {
           if (mounted.current) {
             setPaying(null);
             setPayError('That payment couldn’t be used, so it will be refunded in full. Your plan hasn’t changed. Reload the page to see it.');
+          }
+          return;
+        }
+        if (res.data?.state === 'foreign_card') {
+          // Taken by Razorpay from a bank outside India, which India's prices are not paid from (4b-ii).
+          closeCheckout();
+          refreshConsoleOrgsAfterChange();
+          if (mounted.current) {
+            setPaying(null);
+            setPayError(foreignCardWords('refunded'));
+          }
+          return;
+        }
+        if (res.data?.state === 'too_many_members') {
+          // People joined while the window was open: the size paid for no longer holds them (4a-ii).
+          closeCheckout();
+          refreshConsoleOrgsAfterChange();
+          if (mounted.current) {
+            setPaying(null);
+            const people = orgWords(orgType).people;
+            setPayError(
+              `You now have ${res.data.members.toLocaleString()} ${people}, more than the ${res.data.seatCap.toLocaleString()} that size allows, so this payment will be refunded in full and nothing has changed. Choose a bigger size.`,
+            );
           }
           return;
         }
@@ -96,6 +124,7 @@ export function usePaddleSubscribe(gymId, gymName = '') {
   const subscribe = async (planCode, start = orgService.startCheckout) => {
     if (gymId === null || paying !== null) return;
     setPaying({ planCode, phase: 'opening' });
+    setPressed(planCode);
     setPayNote(null);
     setPayError(null);
     try {
@@ -104,7 +133,11 @@ export function usePaddleSubscribe(gymId, gymName = '') {
       const { checkoutId } = res.data;
       const onEvent = (event) => {
         if (!mounted.current) return;
-        if (event.type === 'completed') {
+        if (event.type === 'foreign_card') {
+          // Razorpay's window refused it and stays open for another; this is read once it is closed.
+          setPayError(foreignCardWords('refused'));
+        } else if (event.type === 'completed') {
+          setPayError(null);
           setPaying({ planCode, phase: 'confirming' });
           void confirmPayment(checkoutId);
         } else if (event.type === 'closed') {
@@ -140,5 +173,5 @@ export function usePaddleSubscribe(gymId, gymName = '') {
     }
   };
 
-  return { paying, payNote, payError, paid, subscribe };
+  return { paying, payNote, payError, payErrorFor: payError === null ? null : pressed, paid, subscribe };
 }

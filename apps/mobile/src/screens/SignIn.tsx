@@ -1,7 +1,8 @@
 import { useContext, useEffect, useRef, useState } from "react";
-import { Image, Keyboard, LayoutAnimation, Linking, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Image, Keyboard, LayoutAnimation, Linking, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { SIGN_IN_CODE_RULES, authEmailSchema } from "@app/shared";
+import { APPLE_PHONE_WORDS, SIGN_IN_CODE_RULES, authEmailSchema } from "@app/shared";
+import { AppleButton } from "../look/AppleButton";
 import { Button } from "../look/Button";
 import { Card } from "../look/Card";
 import { CodeBoxes } from "../look/CodeBoxes";
@@ -20,14 +21,17 @@ import { useSession } from "../session/SessionProvider";
 import { legalUrl, type LegalPage } from "./legalLinks";
 import { RobotCheck } from "./RobotCheck";
 import { CopyContext } from "./ThisCopy";
+import { usePageSize } from "../look/Sides";
 
 // "Get started" (12e, Kd's drawing of 2026-11-08): his poster over the whole page, the app's name on it,
 // and the form in one orange box by the thumb (the browser asks the same, apps/web/src/pages/Login.jsx). Sign-up and sign-in are
 // the same act: an email, the 6-digit code, and a new address gets its account on the spot.
-// Or Google: its own box from the bottom, and the server checks what Google answered.
+// Or Google: its own box from the bottom, and the server checks what Google answered. On an iPhone, Apple's own button
+// first (41k-i): Apple's box, Face ID, and the server checks what Apple answered, as Google's.
 
 export const NO_ANSWER = "Can’t connect. Check your internet and try again.";
 export const GOOGLE_FAILED = "Google sign-in didn’t work. Try again, or sign in with your email.";
+export const APPLE_FAILED = APPLE_PHONE_WORDS.apple_failed;
 /** The resend gap in words, from the number the server enforces. */
 const gapWords = (seconds: number) =>
   seconds === 60 ? "a minute" : seconds % 60 === 0 ? `${String(seconds / 60)} minutes` : `${String(seconds)} seconds`;
@@ -55,7 +59,8 @@ function wordsFor(answer: Exclude<Answer<unknown>, { kind: "ok" }>, fallback: st
 
 /** `waiting`: where the code step is kept while the person fetches their code, so a reopen after Android closed the
  *  app comes back to it. */
-export function SignInScreen({ note, waiting }: { note: string | null; waiting: KeyStore }) {
+/** `appleHere`: whether Apple's sign-in is offered on this phone, an iPhone's answer (41k-i); no when not given. */
+export function SignInScreen({ note, waiting, appleHere }: { note: string | null; waiting: KeyStore; appleHere?: () => Promise<boolean> }) {
   const { session } = useSession();
   const apiUrl = useContext(CopyContext).extra?.apiUrl ?? "";
   const webUrl = useContext(CopyContext).extra?.webUrl;
@@ -65,7 +70,7 @@ export function SignInScreen({ note, waiting }: { note: string | null; waiting: 
     if (url !== null) Linking.openURL(url).catch(() => undefined);
   };
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { width, height } = usePageSize();
   const [step, setStep] = useState<"email" | "code">("email");
   const [typed, setTyped] = useState("");
   /** The address the code was asked for, as the server reads it. */
@@ -77,6 +82,10 @@ export function SignInScreen({ note, waiting }: { note: string | null; waiting: 
   /** Google's sign-in is away, and what it last said, under its own button. */
   const [googleBusy, setGoogleBusy] = useState(false);
   const [googleProblem, setGoogleProblem] = useState("");
+  /** Apple's, the same (41k-i): offered once the phone says Apple's box is here. */
+  const [appleOffered, setAppleOffered] = useState(false);
+  const [appleBusy, setAppleBusy] = useState(false);
+  const [appleProblem, setAppleProblem] = useState("");
   /** How the code step was reached: a code went out, or the server refused inside its gap and none did. */
   const [arrival, setArrival] = useState<"sent" | "too-soon">("sent");
   /** A code whose check got no answer: the server may have taken it and its reply been lost. */
@@ -101,6 +110,16 @@ export function SignInScreen({ note, waiting }: { note: string | null; waiting: 
       hidden.remove();
     };
   }, []);
+
+  useEffect(() => {
+    let live = true;
+    void (appleHere ?? (() => Promise.resolve(false)))().then((here) => {
+      if (live) setAppleOffered(here);
+    });
+    return () => {
+      live = false;
+    };
+  }, [appleHere]);
 
   useEffect(() => {
     if (step !== "code" || resendAt <= now) return undefined;
@@ -171,8 +190,9 @@ export function SignInScreen({ note, waiting }: { note: string | null; waiting: 
 
   async function continueWithEmail(robotToken?: string) {
     if (busy) return;
-    // The other way in is being tried: what Google last said no longer stands.
+    // The other way in is being tried: what Google or Apple last said no longer stands.
     setGoogleProblem("");
+    setAppleProblem("");
     if (typed.trim() === "") {
       setProblem("Enter your email address.");
       return;
@@ -253,9 +273,10 @@ export function SignInScreen({ note, waiting }: { note: string | null; waiting: 
   };
 
   async function continueWithGoogle() {
-    if (busy || googleBusy) return;
+    if (busy || googleBusy || appleBusy) return;
     setGoogleBusy(true);
     setGoogleProblem("");
+    setAppleProblem("");
     setProblem("");
     const answer = await session.signInWithGoogle();
     // Signed in: the tabs take this screen's place, and any kept code step goes.
@@ -269,10 +290,29 @@ export function SignInScreen({ note, waiting }: { note: string | null; waiting: 
     setGoogleBusy(false);
   }
 
+  async function continueWithApple() {
+    if (busy || googleBusy || appleBusy) return;
+    setAppleBusy(true);
+    setAppleProblem("");
+    setGoogleProblem("");
+    setProblem("");
+    const answer = await session.signInWithApple();
+    // Signed in: the tabs take this screen's place, and any kept code step goes.
+    if (answer.kind === "ok") {
+      void forgetWaiting(waiting);
+      return;
+    }
+    // Closed by the person: nothing to say, and the page is as it was.
+    if (answer.kind === "failed") setAppleProblem(APPLE_FAILED);
+    else if (answer.kind !== "closed") setAppleProblem(wordsFor(answer, APPLE_FAILED));
+    setAppleBusy(false);
+  }
+
   const changeEmail = () => {
     void forgetWaiting(waiting);
     setStep("email");
     setGoogleProblem("");
+    setAppleProblem("");
     setCode("");
     setProblem("");
     setSaid("");
@@ -357,7 +397,7 @@ export function SignInScreen({ note, waiting }: { note: string | null; waiting: 
                   onDone={() => void continueWithEmail()}
                 />
                 {problem === "" ? null : <Said tone="bad" words={problem} />}
-                <Button label="Continue" kind="dark" wide raised busy={busy} disabled={googleBusy} onPress={() => void continueWithEmail()} />
+                <Button label="Continue" kind="dark" wide raised busy={busy} disabled={googleBusy || appleBusy} onPress={() => void continueWithEmail()} />
                 <View style={styles.or}>
                   <View style={styles.orLine} />
                   <Txt kind="tiny" colour="onSignIn">
@@ -365,6 +405,8 @@ export function SignInScreen({ note, waiting }: { note: string | null; waiting: 
                   </Txt>
                   <View style={styles.orLine} />
                 </View>
+                {appleOffered ? <AppleButton waiting={busy || googleBusy || appleBusy} onPress={() => void continueWithApple()} /> : null}
+                {appleProblem === "" ? null : <Said tone="bad" words={appleProblem} />}
                 <Button
                   label="Continue with Google"
                   kind="light"
@@ -372,7 +414,7 @@ export function SignInScreen({ note, waiting }: { note: string | null; waiting: 
                   raised
                   lead={<GoogleMark />}
                   busy={googleBusy}
-                  disabled={busy}
+                  disabled={busy || appleBusy}
                   onPress={() => void continueWithGoogle()}
                 />
                 {googleProblem === "" ? null : <Said tone="bad" words={googleProblem} />}

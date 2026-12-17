@@ -9,6 +9,7 @@
 import { createHmac, randomBytes } from "node:crypto";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { GYM_TRIAL_DAYS } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import type { EmailMessage } from "../src/email/resend.js";
 import { loadConfig } from "../src/config.js";
@@ -621,12 +622,12 @@ d("a gym pays through Paddle (real Postgres, fake Paddle)", () => {
       expect((await checkout(a.gymId, stranger.cookies, BIG)).statusCode).toBe(404);
       expect((await post(`/v1/orgs/${a.gymId}/billing/checkout`, { planCode: BIG }, a.cookies)).statusCode).toBe(400);
       expect((await checkout(a.gymId, a.cookies, "org_nope")).statusCode).toBe(404);
-      expect((await checkout(a.gymId, a.cookies, "org_b1_in_m")).statusCode).toBe(404);
+      expect((await checkout(a.gymId, a.cookies, "org_s200_in_m")).statusCode).toBe(404);
 
       // A rupee gym pays through Razorpay, never Paddle: on a server without Razorpay it cannot pay.
       const india = await owner("IN");
       const txnsBefore = paddle.txns.size;
-      const rupees = await checkout(india.gymId, india.cookies, "org_b1_in_m");
+      const rupees = await checkout(india.gymId, india.cookies, "org_s200_in_m");
       expect(rupees.statusCode).toBe(503);
       expect(JSON.parse(rupees.body)).toMatchObject({ error: "payments_unavailable" });
       expect(paddle.txns.size).toBe(txnsBefore);
@@ -1141,25 +1142,25 @@ d("a gym pays through Paddle (real Postgres, fake Paddle)", () => {
   );
 
   it(
-    "WORST THING: a paid trial made before 2f-i: nothing charged, the trial's 100 members until the first payment, and the chosen size from then",
+    "WORST THING: a paid trial made before 2f-i: nothing charged, the trial's 2,000 members until the first payment, and the chosen size from then",
     async () => {
       const a = await payingInTrial(BIG);
-      // The trial checkout asked for exactly the days left of the gym's own 10.
-      expect(paddle.trialCheckouts.at(-1)).toMatchObject({ trialDays: 10, planCode: BIG, amountMinor: 2000, currency: "USD" });
+      // The trial checkout asked for exactly the days left of the gym's own 15.
+      expect(paddle.trialCheckouts.at(-1)).toMatchObject({ trialDays: GYM_TRIAL_DAYS, planCode: BIG, amountMinor: 2000, currency: "USD" });
       const trialEnd = paddle.subs.get(a.subId)?.next_billed_at ?? null;
-      // Paddle counted 10 whole days from the fake's clock; the charge was moved to the gym's
+      // Paddle counted 15 whole days from the fake's clock; the charge was moved to the gym's
       // own trial end, to the millisecond, so no free day is added.
       const own = (await sql<{ trial_ends_at: Date }[]>`
         SELECT trial_ends_at FROM subscriptions WHERE owner_id = ${a.gymId} AND provider = 'none'`)[0];
       expect(trialEnd).toBe(own?.trial_ends_at.toISOString());
       expect(paddle.trialMoves.filter((m) => m.subscriptionId === a.subId)).toHaveLength(1);
-      // Choosing 5,000 does not open 5,000 places for free: the trial's 100 hold until Paddle is paid
+      // Choosing 5,000 does not open 5,000 places for free: the trial's 2,000 hold until Paddle is paid
       // (Kd, RULINGS 2027-09-25), on the screen and where a join is refused.
       expect(a.synced).toMatchObject({
         state: "paid",
-        subscription: { status: "trialing", subscribed: true, priceLabel: "$20", seatCap: 100, nextSeatCap: 5000, currentPeriodEnd: trialEnd, trialEndsAt: trialEnd },
+        subscription: { status: "trialing", subscribed: true, priceLabel: "$20", seatCap: 2000, nextSeatCap: 5000, currentPeriodEnd: trialEnd, trialEndsAt: trialEnd },
       });
-      expect(await gymSeatCap(sql, a.gymId)).toBe(100);
+      expect(await gymSeatCap(sql, a.gymId)).toBe(2000);
       // Its own free trial gave way to the paid one; the owner's one free trial stays spent.
       const rows = await sql<{ provider: string; status: string; cancel_reason: string | null }[]>`
         SELECT provider, status, cancel_reason FROM subscriptions WHERE owner_type = 'gym' AND owner_id = ${a.gymId} ORDER BY created_at`;
@@ -1199,7 +1200,7 @@ d("a gym pays through Paddle (real Postgres, fake Paddle)", () => {
   // ── Paying during the trial (ROADMAP Stage 3 item 2f-i) ─────────────────────
   //
   // THE WORST THING THIS JOB COULD DO: take a gym's money in its free trial and hold it to the
-  // trial's 100 members, or sell it a trial it never asked for.
+  // trial's 2,000 members, or sell it a trial it never asked for.
 
   /** A gym in its own free trial, nothing chosen yet. */
   const inTrial = async () => {
@@ -1263,14 +1264,16 @@ d("a gym pays through Paddle (real Postgres, fake Paddle)", () => {
   );
 
   it(
-    "a free trial holds 100 members from its first day; a trial started before holds what it was given",
+    "a free trial holds 2,000 members from its first day; a trial started before holds what it was given",
     async () => {
       const a = await inTrial();
-      expect(a.started.subscription).toMatchObject({ status: "trialing", seatCap: 100, planSeatCap: 100, subscribed: false });
-      expect(await gymSeatCap(sql, a.gymId)).toBe(100);
-      expect((await myGym(a.gymId, a.cookies))?.subscription).toMatchObject({ seatCap: 100, planSeatCap: 100 });
-      // A trial written before the limit had its own column keeps its band's 200.
-      await sql`UPDATE subscriptions SET trial_seat_cap = NULL WHERE owner_id = ${a.gymId} AND provider = 'none'`;
+      expect(a.started.subscription).toMatchObject({ status: "trialing", seatCap: 2000, planSeatCap: 2000, subscribed: false });
+      expect(await gymSeatCap(sql, a.gymId)).toBe(2000);
+      expect((await myGym(a.gymId, a.cookies))?.subscription).toMatchObject({ seatCap: 2000, planSeatCap: 2000 });
+      // A trial written before the limit had its own column ran on the smallest band (before 4a-i) and keeps its 200.
+      await sql`
+        UPDATE subscriptions SET trial_seat_cap = NULL, plan_id = (SELECT id FROM plans WHERE code = 'org_b1_us_m')
+        WHERE owner_id = ${a.gymId} AND provider = 'none'`;
       expect(await gymSeatCap(sql, a.gymId)).toBe(200);
       expect((await myGym(a.gymId, a.cookies))?.subscription).toMatchObject({ seatCap: 200, planSeatCap: 200 });
       // ... and a paid trial made from it before 2f-i keeps that 200 until the first payment.
@@ -1308,14 +1311,14 @@ d("a gym pays through Paddle (real Postgres, fake Paddle)", () => {
   );
 
   it(
-    "a paid trial whose card fails when the trial ends keeps the trial's 100 until Paddle collects",
+    "a paid trial whose card fails when the trial ends keeps the trial's 2,000 until Paddle collects",
     async () => {
-      // The first charge fails: the 5,000 chosen were never paid for, so the trial's 100 hold.
+      // The first charge fails: the 5,000 chosen were never paid for, so the trial's 2,000 hold.
       const b = await payingInTrial(BIG);
       await paddleSays(b.subId, { status: "past_due" });
       expect(await graceRow(b.subId)).toMatchObject({ status: "past_due" });
-      expect((await myGym(b.gymId, b.cookies))?.subscription).toMatchObject({ status: "past_due", seatCap: 100, nextSeatCap: 5000 });
-      expect(await gymSeatCap(sql, b.gymId)).toBe(100);
+      expect((await myGym(b.gymId, b.cookies))?.subscription).toMatchObject({ status: "past_due", seatCap: 2000, nextSeatCap: 5000 });
+      expect(await gymSeatCap(sql, b.gymId)).toBe(2000);
       // Paddle collects: the chosen size starts.
       await paddleSays(b.subId, { status: "active" });
       expect((await myGym(b.gymId, b.cookies))?.subscription).toMatchObject({ status: "active", seatCap: 5000, nextSeatCap: null });
@@ -1331,7 +1334,7 @@ d("a gym pays through Paddle (real Postgres, fake Paddle)", () => {
       await confirmOwnerOf(sql, a.gymId);
       expect((await post(`/v1/orgs/${a.gymId}/trial`, {}, a.cookies)).statusCode).toBe(200);
       const txn = await trialWindow(a, BIG);
-      expect(paddle.trialCheckouts.at(-1)?.trialDays).toBe(10);
+      expect(paddle.trialCheckouts.at(-1)?.trialDays).toBe(GYM_TRIAL_DAYS);
       // The gym's own trial runs out and is swept; the old window, still showing
       // "Due today $0.00", is paid before the worker closes it.
       await sql`UPDATE subscriptions SET trial_ends_at = now() - interval '1 day' WHERE owner_id = ${a.gymId} AND provider = 'none'`;
@@ -1466,9 +1469,9 @@ d("a gym pays through Paddle (real Postgres, fake Paddle)", () => {
       expect(preview.nextPaymentAt).toBe(paddle.subs.get(a.subId)?.next_billed_at);
       const res = await sizeChange(a.gymId, a.cookies, BIG);
       expect(res.statusCode).toBe(200);
-      // SMALL's 1 place was under the trial's 100; BIG's 5,000 wait for the first payment.
-      expect(JSON.parse(res.body)).toMatchObject({ subscription: { status: "trialing", seatCap: 100, nextSeatCap: 5000, priceLabel: "$20", subscribed: true } });
-      expect(await gymSeatCap(sql, a.gymId)).toBe(100);
+      // SMALL's 1 place was under the trial's 2,000; BIG's 5,000 wait for the first payment.
+      expect(JSON.parse(res.body)).toMatchObject({ subscription: { status: "trialing", seatCap: 2000, nextSeatCap: 5000, priceLabel: "$20", subscribed: true } });
+      expect(await gymSeatCap(sql, a.gymId)).toBe(2000);
       expect(paddle.changeCalls.filter((c) => c.subscriptionId === a.subId)).toEqual([{ subscriptionId: a.subId, priceId: BIG_PRICE, mode: "do_not_bill" }]);
       expect(chargesFor(a.subId)).toEqual([]);
     },
@@ -1919,7 +1922,7 @@ d("a gym pays through Paddle (real Postgres, fake Paddle)", () => {
       paddle.declineNextChange = true;
       expect(JSON.parse((await sizeChange(b.gymId, b.cookies, MID)).body)).toMatchObject({ error: "change_declined" });
       expect(await pendingOf(b.subId)).toEqual({ code: null, pending_from: null });
-      expect(await gymSeatCap(sql, b.gymId)).toBe(100);
+      expect(await gymSeatCap(sql, b.gymId)).toBe(2000);
       expect(await planOf(b.subId)).toEqual({ code: BIG, status: "trialing" });
     },
     TEST_TIMEOUT_MS,
@@ -2070,14 +2073,14 @@ d("a gym pays through Paddle (real Postgres, fake Paddle)", () => {
         INSERT INTO billing_plan_changes (gym_id, subscription_id, from_plan_id, to_plan_id, idempotency_key, provider, created_at)
         VALUES (${a.gymId}, ${row.id}, ${row.plan_id}, (SELECT id FROM plans WHERE code = ${MID}), 'cut-off-n1', 'paddle', now() - interval '5 minutes')`;
       expect(await gymSeatCap(sql, a.gymId)).toBe(50);
-      // The worker's attempt fails at Paddle: the trial's 100 hold again.
+      // The worker's attempt fails at Paddle: the trial's 2,000 hold again.
       paddle.down = true;
       try {
         await runWorker();
       } finally {
         paddle.down = false;
       }
-      expect(await gymSeatCap(sql, a.gymId)).toBe(100);
+      expect(await gymSeatCap(sql, a.gymId)).toBe(2000);
       // 51 people join meanwhile.
       await sql`
         WITH u AS (INSERT INTO users (display_name) SELECT 'billing-n1-' || n FROM generate_series(1, 51) n RETURNING id)

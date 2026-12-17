@@ -29,7 +29,7 @@ export const plans = pgTable(
     currency: text("currency").notNull(),
     interval: text("interval").notNull(),
     seatCap: integer("seat_cap"), // org plans; every live membership counts, the owner's and staff's included (§10.4)
-    trialDays: smallint("trial_days").notNull().default(0), // a gym plan: GYM_TRIAL_DAYS (10); 0 for an individual
+    trialDays: smallint("trial_days").notNull().default(0), // a gym plan: GYM_TRIAL_DAYS (15); 0 for an individual
     rank: smallint("rank").notNull(), // resolver precedence: free=0, pro=10, org member_entitlements=10
     entitlements: jsonb("entitlements").notNull(), // what the SUBSCRIBER gets
     memberEntitlements: jsonb("member_entitlements"), // org plans: what each MEMBER gets (Pro-level per v1 §9.2)
@@ -99,6 +99,10 @@ export const subscriptions = pgTable(
     /** A trial the gym paid for keeps its free trial's member limit until the first
      *  payment (migration `0044`); null on every other row. */
     trialSeatCap: integer("trial_seat_cap"),
+    /** The photo scans each member has for the whole of a business's free trial, kept when the trial starts
+     *  (`GYM_TRIAL_SCANS`, Kd 2026-12-16, ROADMAP Stage 3 4a-i); null on every other row, and on a trial begun
+     *  before, whose members keep its plan's number a day. */
+    trialMemberScans: smallint("trial_member_scans"),
     /** A smaller size the gym chose (migration `0045`), due when its paid month ends
      *  (`pendingFrom`); the gym keeps its whole size until then. */
     pendingPlanId: uuid("pending_plan_id").references(() => plans.id),
@@ -146,10 +150,15 @@ export const subscriptions = pgTable(
     /** A new owner's plan chosen before the handed-over plan it follows ended (4b-vi-a, migration
      *  `0145`): its first payment is at that plan's end, which then ends in our records. */
     followsSubscriptionId: uuid("follows_subscription_id"),
+    /** Which store sold a plan bought in the app (21e-ii, migration `0279`): Google Play, the App
+     *  Store, or Kd's own gift from RevenueCat's dashboard. Null on every other row. The phone says
+     *  where it is managed by it, and a gift does not renew. */
+    store: text("store"),
     createdAt: createdAt(),
   },
   (t) => [
     check("subscriptions_owner_type_check", sql`${t.ownerType} IN ('user','gym')`),
+    check("subscriptions_store_check", sql`${t.store} IS NULL OR (${t.provider} = 'revenuecat' AND ${t.store} IN ('play_store','app_store','promotional'))`),
     check(
       "subscriptions_status_check",
       sql`${t.status} IN ('trialing','active','past_due','canceled','expired')`,
@@ -174,6 +183,7 @@ export const subscriptions = pgTable(
       sql`${t.pastDueSince} IS NULL OR ${t.status} IN ('past_due','expired')`,
     ),
     check("subscriptions_trial_seat_cap_check", sql`${t.trialSeatCap} IS NULL OR ${t.trialSeatCap} > 0`),
+    check("subscriptions_trial_member_scans_check", sql`${t.trialMemberScans} IS NULL OR ${t.trialMemberScans} > 0`),
     check("subscriptions_trial_check_check", sql`${t.trialCheck} IS NULL OR ${t.trialCheck} IN ('ended','look')`),
     check("subscriptions_trial_device_hash_check", sql`${t.trialDeviceHash} IS NULL OR ${t.trialDeviceHash} ~ '^[0-9a-f]{64}$'`),
     index("subscriptions_trial_device_idx").on(t.trialDeviceHash).where(sql`${t.trialDeviceHash} IS NOT NULL`),

@@ -27,6 +27,52 @@ card, capped at 200 members; a gym member scans 7 times a day; Paddle sells for 
 buying inside the phone app pays through Apple or Google. Money between a member and
 their GYM is not this Part's: it is Part 3 §14.
 
+**AMENDED 2026-12-16 (Kd, `rulings/2026-12-16-4a-i.md`; ROADMAP Stage 3 4a-i).** A
+business's free trial is 15 days (10 since 2026-09-23), lets in up to the biggest size
+of the business's own price list (2,000 today; 100 since 2026-09-30, 200 before), and
+gives each member 5 photo scans for the whole trial, not a day; the plan's own number a
+day starts with the plan (paying during the trial starts it at once). A business bigger
+than the biggest size writes to us. A trial already running keeps what it began with.
+
+**AMENDED 2026-12-16 (Kd, `rulings/2026-12-09-business-prices-plan.md`; ROADMAP Stage 3
+4a-ii).** Two smaller sizes on the dollar list, under 200 members: up to 50 members $39 and
+up to 100 $59 a month (`org_s50_us_m`, `org_s100_us_m`; the five bands keep their codes).
+No size at 150. India's own list is 4b's. Every size must still leave money if every member
+uses every scan every day of a 30-day month at four times the measured scan price, after the
+payment company's fee and a twentieth of the app's fixed bills
+(`apps/api/test/priceList.unit.test.ts`). A size is checked against the members when
+Subscribe is pressed and again when the payment lands: during the free trial people may
+join meanwhile, and a payment that lands with more members than its size holds is cancelled
+and refunded in full, the business keeping what it had, and the owner told both numbers.
+
+**AMENDED 2026-12-16 (Kd, `rulings/2026-12-09-business-prices-plan.md`; ROADMAP Stage 3
+4b-i).** India has its own list, paid through Razorpay, with no GST until Kd is registered
+(then on top): up to 50 members ₹799 · up to 100 ₹1,099 · up to 200 ₹1,499 · up to 500
+₹3,499 · up to 1,000 ₹6,499 a month (`org_s50_in_m` to `org_s1000_in_m`); more than 1,000
+writes to us, and the Change size box and a full business's banner say so with the address.
+Each member of a business on it has 3 photo scans a day (7 on the dollar list), and a free
+trial there holds up to 1,000. The 2026-09-23 rupee list (`org_b1_in_m` to `org_b5_in_m`,
+₹7,500 to ₹36,500) is switched off, never deleted and never repriced: Razorpay's plans cannot
+be changed. A business paying on one of its rows keeps that row, its price and its members'
+7 a day until it changes size or its plan ends, and is offered India's list alone; a free
+trial begun on one finishes as it began, and its members are told the list's 3 a day that
+start with its plan. Every rupee size is under Razorpay's ₹15,000 a debit for cards and UPI.
+
+**AMENDED 2026-12-17 (Kd, `rulings/2026-12-09-business-prices-plan.md` and `rulings/2026-12-17-4b-ii.md`; ROADMAP
+Stage 3 4b-ii).** India's list is paid only from India: a Visa, Mastercard or RuPay card from an Indian bank, UPI, or an
+Indian bank account. Two locks. (1) Razorpay's own setting "International payments" stays off on our account: its window
+then refuses a card from a bank outside India at Subscribe, at the ₹5 card check and at a changed card, and takes nothing
+(tried on the test account, 2026-12-17; `payment.failed`, reason `international_transaction_not_allowed`). The console says
+why and what to use, under the size that was pressed or beside Confirm. (2) Our server reads where the newest payment
+came from before it places a plan that has taken money (the payment's `international` and its card's, never the card's
+`issuer`): one from outside India is set aside, cancelled and refunded (`cancel_reason` `foreign_card`, sync state
+`foreign_card`), and a bigger size paid so leaves the business on its size. A business that has paid never waits on
+Razorpay's word: a payment Razorpay answers about without saying starts the plan at once, one it does not answer about starts
+it about ten minutes after it was paid, and either is reported to us. A plan that took money and was ended at Razorpay before it was
+ever the business's is refunded, whoever paid it. On a plan already the business's, a month paid from outside India is
+reported to us, its money kept and the plan left running; so is the first payment of a new owner's next plan and of a smaller
+size, which are placed before they take anything.
+
 ## 0. Doctrine & schema addenda
 
 **The one rule everything obeys (v1 §10, made operational):** a webhook is
@@ -95,6 +141,10 @@ percent from web — accept it, never advertise cross-channel price
 matching. One RevenueCat entitlement id: `pro`.
 
 ### 1.2 Organizations — ratified, including Micro
+
+**Retired (switched off, never deleted).** The six codes below sell nothing; a business's
+price list is the amendments at the top of this Part (2026-09-22, and 2026-12-16's $39 for
+50 members, $59 for 100 and India's own list) and RULINGS, read from `apps/api/src/db/seed.ts`.
 
 | Plan code | Seats | India /mo | Intl /mo | Annual (both books) |
 org_types |
@@ -294,6 +344,47 @@ over a newer one (`provider_updated_at` holds RevenueCat's
 hour with no newer answer is asked about again by itself. The gym plans'
 2-day grace never touches these rows. Store testers' purchases (sandbox)
 grant the plan; nothing on our side counts them as money.
+
+**As built (ROADMAP Stage 5 21i-i, 2026-12-15; `apps/api/src/modules/scanPacks`): extra photo scans.**
+100 scans for ₹49, paid once (Kd, 2026-12-09 and 2026-12-15, `rulings/2026-12-15-21i-i.md`): Google Play's
+one-time product `kwazo_scans_100`, offered to a member of a business on India's price list alone (a live
+membership of a business whose live plan is in rupees, with fewer than 15 scans a day of their own). Read
+from the same RevenueCat record, in the same locked step as the plan above, from `non_subscriptions`: each
+purchase from Google Play or the App Store gives its 100 scans once, by RevenueCat's own purchase id
+(`scan_packs`, unique); the Test Store and a gift give none; a list that does not parse gives and takes
+nothing, and never stops the plan being read. A purchase gone from a newer answer than the one that gave it
+is refunded: it takes back what that pack has unused, packs spent oldest first, so a refund never reaches
+another pack's scans; one back in a newer answer is given back. That RevenueCat takes a refunded purchase out
+of the list, and keeps a consumed one in it, is UNVERIFIED (its documents do not say): 21i-iii proves both with
+a licence tester's real purchase on release day, before any tester can buy. Where Kd set a person's scans on the admin page, no
+extra scan is spent and no pack offered: what he sets is what they get. Whose a record is follows the plan's rule,
+a pack holding a record as a plan does. Spending (`quotas/service.ts`): once the day's own scans are used,
+one extra scan, with its own row beside the scan's `metered_uses` row (`scan_pack_uses`), under the person's
+lock, never past 15 scans in a day (UTC, as the scan counter's day); a failed scan gives it back with its
+use. `GET /v1/nutrition/scan-packs` answers `offered`, `left`, `usableToday`, `mostADay`. Kept after an
+account is removed for good, as a purchase's record; the uses are deleted with it; both are in Download
+my data.
+
+**As built (ROADMAP Stage 5 21i-ii, 2026-12-15; `apps/mobile/src/screens/food/scanPack.ts`, `ScanPackBox.tsx`): the
+phone.** The meal camera says the day's own scans and the extra ones ("2 of 3 photo scans left today · 100 extra scans.",
+"100 extra photo scans left."); extra scans are named only while usable or offered, so a person Kd set the scans of never
+sees them as usable. Once both are used and the server offers the pack, "Get 100 more photo scans · ₹49" under the line,
+and the shutter, open a box from the bottom: Google Play's own price, what the scans are (used after the day's own, no
+end date, 15 a day in total), Buy, Not now. RevenueCat is started for the person when the box opens, by their own id, as
+the KWAZO Pro page does. After Buy the server reads the purchase (`POST /v1/subscription/check`) and only a count of extra
+scans grown past the one before the purchase says "Scans added"; otherwise "Payment received" or "Payment pending" with
+Check again, said on the camera too until the count grows. A free person whose month's scans are used is shown See KWAZO
+Pro there; a member of a business never is (Kd, 2026-12-13).
+
+**As built (ROADMAP Stage 5 41l, 2026-12-16; `packages/shared/src/storePlans.ts`): the App Store.** A product counts only
+by the name its own store sells it under (`storePlanCode`): Google Play's `kwazo_pro:monthly` and `kwazo_pro:yearly`, the
+App Store's `kwazo_pro_monthly` and `kwazo_pro_yearly` (App Store Connect's subscription group KWAZO Pro, which has no base
+plans), Kd's gift `rc_promo_pro_<duration>`. Google's name said to be sold by the App Store, or the other way, gives nothing,
+as the Mac App Store and the Test Store do. Everything else is 21e-i's: the same webhook, record, rule and row, with
+`subscriptions.store` `app_store`; Apple's Billing Grace Period read as `past_due`, its refund ending the plan at once, a
+move to the yearly within the group a plan change. Apple's sandbox (TestFlight's testers, Apple's reviewers) gives the plan,
+as Google's test cards do. The extra scans' `kwazo_scans_100` is the same id in both stores, and the App Store's count as
+21i-i's always allowed.
 
 ## 5. Checkout & payment-method flows
 

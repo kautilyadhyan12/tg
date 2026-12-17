@@ -7,6 +7,7 @@ import {
   canKeepRazorpayPlan,
   canManageRazorpayPlan,
   cancelBox,
+  foreignCardWords,
   razorpayBillOwed,
 } from '../../pages/console/billingView';
 import { openRazorpayCheckout } from '../../utils/razorpayCheckout';
@@ -101,6 +102,7 @@ export default function RazorpayPlanActions({ org, cancel = false, openTab = () 
     if (busy !== null || gymId === null) return;
     setBusy('method');
     setError(null);
+    setNote(null);
     try {
       const res = await orgService.razorpayMethod(gymId);
       const { keyId, subscriptionId, email, contact } = res.data;
@@ -112,7 +114,10 @@ export default function RazorpayPlanActions({ org, cancel = false, openTab = () 
         contact,
         changeMethod: true,
         onEvent: (event) => {
-          if (!mounted.current || event.type !== 'completed') return;
+          if (!mounted.current) return;
+          if (event.type === 'foreign_card') setError(foreignCardWords('change', owed));
+          if (event.type !== 'completed') return;
+          setError(null);
           setNote(
             owed
               ? "Your payment method is updated. It doesn't pay the bill that's owed: press Pay now to pay it."

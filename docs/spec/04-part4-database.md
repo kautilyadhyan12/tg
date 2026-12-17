@@ -38,9 +38,10 @@ running.** Nothing else in the doc set changes.
 §7.1's "nightly job prunes free-tier history > 90 days"). Aggregate-only
 rows cost ~2 KB/workout; deleting them destroys an upsell ("upgrade and
 your full history is *still there*") to save pennies, and contradicts Part
-3 §4.2's "data is never deleted" promise to orgs. The 90-day window is
-enforced in the workouts repo's read path from
-`entitlements.history_days`; hard deletion happens only via account
+3 §4.2's "data is never deleted" promise to orgs. The free plan's window
+(7 days since ROADMAP Stage 5 21e-iv-a; 90 before) is enforced in the read
+paths of workouts, runs, the food diary and body measurements from
+`entitlements.history_days` (`entitlements/history.ts`); hard deletion happens only via account
 deletion (§5.2). One less destructive cron to fear.
 3. **`workouts` carries no `gym_id`** (supersedes v1 §7.1's `gym_id null`
 column). Part 3 §2.1's membership-interval rule makes stored attribution
@@ -312,10 +313,21 @@ free set = the T1 tag (Part 2 App B #6), swappable as data
   "meal_scan":   { "window": "day",     "limit": 15  },  // free 3 a month, gym member 7 a day (Kd, 2026-10-31)
   "route_gen":   { "window": "day",     "limit": 5   },
   "history_days": -1,                                     // -1 = unlimited; free
-= 90 (read-gate, §0.2)
+= 7 (read-gate, §0.2; 90 until 21e-iv-a)
   "programs": "all",                                      // "starter" | "all"
-  "global_leaderboards": true, "share_watermark": false }
+  "global_leaderboards": true, "share_watermark": false,
+  "pro_features": true }                                  // KWAZO Pro's alone (21e-iii): free false
 ```
+
+**As built (ROADMAP Stage 5 21e-iii, 2026-12-14).** `pro_features`: the meal plan (a business's included), What to eat's
+ideas, one's own daily numbers, the Nutrients page's daily amounts, the run plan, a run's pace line and Progress's
+predictions. KWAZO Pro and every business plan's `member_entitlements` give it. A paid plan's row without the key gives
+it (`paidEntitlementsSchema`): a retired plan, or any row before the seed has run, never locks out anybody who pays; only
+the free plan's own document, the merge's base, reads as not giving it, and a plan gives nothing only by saying `false`.
+The server's 60-second memory is `ent:v2:…`, so nothing kept before the key is read. `proOnly` is the routes'
+entitlement step (403 `pro_only`); the run plan's read answers `{kind:"none", why:"pro_only"}` after Safe mode, its pick
+sent as `suggested`; a run's page sends no pace line and `paceLocked`; one's own numbers are kept and the app's plan is
+used while free. The phone reads a `/v1/entitlements/me` without the key (an older server) as not known, never free.
 
 **Seed rows (v1 §9 numbers; Micro from Part 3 — prices ratified in Part
 5):** `free` (rank 0: T1 exercises, coach 5/**month**, meal 3/month,

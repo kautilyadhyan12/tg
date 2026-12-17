@@ -13,7 +13,7 @@ and what must change with the app. Why it is done this way: `rulings/2026-12-05-
 | The key | KWAZO's App Store Connect key, a team key with Admin access named "Expo KWAZO": `~/.kwazo/AuthKey_<Key ID>.p8` with `app-store-connect.json` beside it (the Key ID, Issuer ID, Team ID and team type, none secret); a copy in Kd's Google Drive. Expo's tool signs in to Apple with it, never with Kd's password. Never in git (`.gitignore` refuses `.p8` files), a message or a picture |
 | Build numbers | Expo's, one higher each build (`eas.json`, `appVersionSource: remote`) |
 | The tool | Expo's `eas-cli`, pinned in `apps/mobile/tools/eas` (outside the workspace, so no check installs it): `corepack pnpm --filter mobile eas-setup` once per folder |
-| Testers | None yet: friends with iPhones are asked in at the end of 41k (Sign in with Apple and Google), when Apple reviews the test once |
+| Testers | None yet: friends with iPhones are asked in at 41k-ii, after the full walk on all four iPhones, when Apple reviews the test once |
 
 Kd's Expo account holds KWAZO's signing, so it keeps two-step sign-in on (expo.dev → **Account settings** → **Security**).
 
@@ -61,5 +61,64 @@ date (ITMS-90725, the Xcode version from April 2027) is handled before that date
 |---|---|
 | a permission | its sentence in `IPHONE_ASKS` (`app.config.ts`), handed to its package's plugin; the check refuses any other |
 | a kind of data, an outside company, a longer keep | the privacy policy (`packages/shared/src/legal.ts`) and Apple's privacy answers (41m) |
-| Sign in with Apple, notifications, purchases | 41k, 41j, 41l: Expo adds the right to the App Store profile at the next build |
+| a right switched on for `com.kwazo.app` at Apple (Sign in with Apple since 41k-i, notifications, purchases) | Apple marks the App Store profile invalid: delete it before the next build (App Store Connect API `DELETE /v1/profiles/<id>`), and Expo's unattended build makes a new one with the right |
 | a new version for the stores | `STORE.version` in `app.config.ts`, which Android's store app shares |
+
+## Sign in with Apple and with Google on iPhone (41k-i, set up 2026-12-16)
+
+| What | Where |
+|---|---|
+| Sign in with Apple, switched on for `com.kwazo.app` | the team key, by the App Store Connect API (`APPLE_ID_AUTH`, the App ID primary); its App Store profile must be made again before the next build (above) |
+| Sign in with Apple's key | Kd's, Keys → "KWAZO Sign in with Apple" (primary App ID `com.kwazo.app`): `~/.kwazo/signin-<Key ID>.p8` and his Google Drive; the server's copy and its four settings are in `RUNBOOK/test-server.md` |
+| Emails to a hidden Apple address | Certificates, Identifiers & Profiles → Services → Sign in with Apple for Email Communication: `getkwazo.com`, `send.getkwazo.com` (Resend's sending address), the `hello@` and `invites@` addresses on getkwazo.com, each with Apple's SPF tick. A new sending address is added there first, or Apple's relay refuses it |
+| Google's iPhone sign-in | Google Cloud, project "AI Home Gym" → Google Auth Platform → Clients → "KWAZO iPhone" (iOS, `com.kwazo.app`): its id is `apps/mobile/googleIphone.json`, not a secret. Google Auth Platform → Audience: In production since 2026-12-16 (it was Testing, with no test users, so Google refused everybody else), branding "KWAZO" with getkwazo.com and its Privacy Policy and Terms, no logo (a logo brings Google's review) |
+
+
+## Paying through the App Store (41l; set up at the release that carries it)
+
+41l built the code alone, as 21e-ii did for Google Play (Kd, 2026-12-16: *"i am not going to be adding my actual bank account
+today"*). Until these steps are done the iPhone's store app has no key to sell with (`IPHONE_PURCHASES_KEY` is null in
+`apps/mobile/app.config.ts`) and its KWAZO Pro page says "Not available on this phone yet." Apple sells nothing, not even to
+its sandbox testers, until the agreement in step 1 is active: these steps come before anybody pays on an iPhone and before
+41m sends the app for review. Walked with Kd screen by screen at the release; the menu names are Apple's and RevenueCat's
+as of 2026-12-16.
+
+| # | Where | What |
+|---|---|---|
+| 1 | App Store Connect → Business | Kd's **Paid Apps agreement**: his bank account and tax forms. Kd's own, never a terminal's |
+| 2 | Apple Developer → App Store Small Business Program → Enroll | Apple: *"a reduced commission rate of 15% on paid apps and Apple In-App Purchases"*; it needs step 1 first (Apple: *"Review and accept the latest Paid Apps agreement"*). Without it Apple's standard rate applies |
+| 3 | App Store Connect → KWAZO → Subscriptions | One subscription group, **KWAZO Pro**, with two auto-renewable subscriptions: product id `kwazo_pro_monthly`, 1 month, $7.99, and `kwazo_pro_yearly`, 1 year, $69.99 (Kd, 2026-12-05; Apple sets the other countries' prices from the US one). Each with its English name and description, the KWAZO Pro page's picture for Apple's reviewer. **Billing Grace Period on**, so a failed renewal keeps KWAZO Pro while Apple retries, as Google's grace does (the server reads it as `past_due`). **Family Sharing never switched on**. The ids are the server's (`packages/shared/src/storePlans.ts`): any other id gives nothing |
+| 4 | App Store Connect → KWAZO → In-App Purchases | A **Consumable**, product id `kwazo_scans_100`, ₹49, sold in India alone (Kd, 2026-12-09). Same id as Google Play's |
+| 5 | App Store Connect → Users and Access → Integrations → In-App Purchase | A key for RevenueCat (its `.p8`, key id, issuer id) into `~/.kwazo` and RevenueCat (step 6), never into git |
+| 6 | RevenueCat → KWAZO → Apps → New → App Store | Bundle id `com.kwazo.app`, the In-App Purchase key of step 5. RevenueCat then shows its **App Store Server Notifications** address: App Store Connect → KWAZO → App Information → App Store Server Notifications, Version 2, the same address for Production and Sandbox |
+| 7 | RevenueCat → KWAZO → Products, Entitlements, Offerings | `kwazo_pro_monthly` and `kwazo_pro_yearly` attached to the entitlement `pro`; the default offering's **Monthly** package gets `kwazo_pro_monthly` and **Annual** gets `kwazo_pro_yearly`, beside Google's in the same packages. `kwazo_scans_100` (App Store) as **Consumable**, attached to no entitlement |
+| 7b | RevenueCat → KWAZO → Integrations → Webhooks | The one KWAZO webhook covers the App Store app too, in both environments (`RUNBOOK/test-server.md`, "Paying in the app: RevenueCat"). Without it Apple's cancellations, failed payments and refunds never reach the server |
+| 8 | RevenueCat → KWAZO → API keys | The App Store app's public key, `appl_…`, into `IPHONE_PURCHASES_KEY` in `apps/mobile/app.config.ts` (made to be inside the app, like Google's `goog_` key; the test refuses any other shape), committed with the release |
+| 9 | Certificates, Identifiers & Profiles → Identifiers → `com.kwazo.app` | In-App Purchase is ticked. If anything there changes, the App Store profile is made again (the table above) |
+
+**Before anybody pays, on the TestFlight build that carries the key** (Apple's sandbox takes no money; TestFlight's
+purchases are sandbox too, and the server gives KWAZO Pro for them, as for Google's test cards): a Sandbox Apple Account
+(App Store Connect → Users and Access → Sandbox) buys Monthly; RevenueCat's record of the person (`GET
+https://api.revenuecat.com/v1/subscribers/<user id>`, the secret key in `~/.kwazo/revenuecat-secret.txt`, never printed)
+shows `store` `app_store` and `is_sandbox` true, and `GET /v1/subscription` says `from` `app_store`; Settings says "Manage in
+the App Store"; Restore purchases on the same phone brings it back after a reinstall. Then auto-renew turned off in the
+sandbox account's subscriptions reaches the server by itself, within a minute and with nobody pressing Check again: the
+worker's log says `store_plan.cancel_scheduled` and Settings says "Ends on …" (RevenueCat's webhook, step 7b). A member of a business on India's price
+list with today's scans used buys one pack: `GET /v1/nutrition/scan-packs` says 100 more. This is also on the borrowed
+iPhone's list ("a test purchase and Restore", `handoff/2026-12-05-iphone-plan.md`).
+
+**For 41m, the App Store page and Apple's review:**
+
+- Apple, on subscriptions (developer.apple.com/app-store/subscriptions, read 2026-12-16): *"your app and App Store metadata
+  must include links to your Terms of Use and Privacy Policy."* The KWAZO Pro page has both; the listing gets the Privacy
+  Policy address in its own field and the Terms of Use address (`https://getkwazo.com/terms`) in the description or the
+  EULA field.
+- The review notes say that a member of a business has KWAZO Pro through the business's own plan, which the business buys
+  on KWAZO's website, and that anybody may buy KWAZO Pro in the app through Apple.
+- Online classes (41l's round one, H1): a business's live online class is joined from the app with a pack or membership
+  the member buys in the app through Square; Apple, 3.1.3(d): *"One-to-few and one-to-many real-time services must use
+  in-app purchase."* Kd's option 1 (`rulings/2026-12-16-41l.md`, narrowed in `rulings/2026-12-16-41l-ii.md`), built by
+  41l-ii: on an iPhone, at a business outside the US, a membership or pack that can book an online class on the timetable
+  says "Not available for purchase in the app." where Buy was, and its bills "Payment is not available in the app." where
+  Pay now was; the review notes can say so. The server with 41l-ii goes on the online server before an iPhone build that
+  carries it (41k-ii's update does): an older server refuses the iPhone's `iphone=true` on the price list.

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Animated, Image, Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from "react-native";
+import { Animated, Image, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Stop } from "react-native-svg";
 import type { XpView } from "@app/shared";
 import { colours, medal, medalShades, orangeGradient, pictureFadeUnderWords, shadows, sizes } from "../../look/colours";
@@ -8,8 +8,10 @@ import { pictures, type PictureName } from "../../look/pictures";
 import { pictureTopHeight } from "../../look/sizing";
 import { fonts, Txt } from "../../look/Txt";
 import { Button } from "../../look/Button";
+import { FadesAtTop, OnPicture } from "../../look/TopStrip";
 import { SoftBar } from "../../look/Waiting";
 import type { TABS, TabKey } from "./achievementsRules";
+import { usePageSize } from "../../look/Sides";
 
 // Achievements' own pieces (ROADMAP Stage 5 35c-iii; Kd's drawing, reviews/35c-iii-achievements-mock-4.png): the goddess
 // (since 31j Kd's laurel-crowned woman, whole) over the level and the three tabs, a box with a painting on its right, the laurel branch whose leaves turn gold, and
@@ -23,7 +25,7 @@ const LAUREL = { width: 830, height: 900 } as const;
 /** The goddess, big and glowing; the title, the level and its XP, and the three tabs over her. */
 /** `failed`: the level could not be read; its line says so, with Try again (`again`). */
 export function Hero({ xp, failed = false, again, badges, tabs, tab, onTab }: { xp: XpView | null; failed?: boolean; again?: () => void; badges: string | null; tabs: readonly (typeof TABS)[number][]; tab: TabKey; onTab: (t: TabKey) => void }) {
-  const { width, height } = useWindowDimensions();
+  const { width, height } = usePageSize();
   const tall = pictureTopHeight(width, height, 0.95);
   const breathe = useLoop(3200);
   const glow = breathe.interpolate({ inputRange: [0, 1], outputRange: [0.65, 1] });
@@ -46,51 +48,56 @@ export function Hero({ xp, failed = false, again, badges, tabs, tab, onTab }: { 
         <Image source={pictures.laurel} resizeMode="contain" accessible={false} style={[styles.goddess, { height: tall * 0.86, width: tall * 0.86 * (LAUREL.width / LAUREL.height) }]} />
       </View>
       <View style={[StyleSheet.absoluteFill, styles.fade]} />
-      <View style={styles.words}>
-        <Txt kind="hero" numberOfLines={1} fit style={styles.title}>
-          ACHIEVEMENTS
-        </Txt>
-        <View style={styles.level}>
-          <LevelWreath level={xp?.level ?? null} failed={failed} />
-          <View style={styles.grow}>
-            {xp === null && failed ? (
-              <View style={styles.failedRow}>
-                <Txt kind="small" colour="text">Your level couldn’t load.</Txt>
-                {again === undefined ? null : <Button label="Try again" kind="link" say="Load your level again" onPress={again} />}
-              </View>
-            ) : xp === null ? (
-              <SoftBar width={120} />
-            ) : (
-              <Txt kind="strong" numberOfLines={1} fit>
-                {`${count(xp.total)} XP`}
-                {badges === null ? null : <Txt kind="strong" colour="orange">{` · ${badges}`}</Txt>}
+      {/* Scrolled, the hero's words, then its tabs, fade as each nears the bar (21j). */}
+      <OnPicture testID="hero-words" style={styles.words}>
+        <FadesAtTop testID="hero-title" style={styles.titleLines}>
+          <Txt kind="hero" numberOfLines={1} fit style={styles.title}>
+            ACHIEVEMENTS
+          </Txt>
+          <View style={styles.level}>
+            <LevelWreath level={xp?.level ?? null} failed={failed} />
+            <View style={styles.grow}>
+              {xp === null && failed ? (
+                <View style={styles.failedRow}>
+                  <Txt kind="small" colour="text">Your level couldn’t load.</Txt>
+                  {again === undefined ? null : <Button label="Try again" kind="link" say="Load your level again" onPress={again} />}
+                </View>
+              ) : xp === null ? (
+                <SoftBar width={120} />
+              ) : (
+                <Txt kind="strong" numberOfLines={1} fit>
+                  {`${count(xp.total)} XP`}
+                  {badges === null ? null : <Txt kind="strong" colour="orange">{` · ${badges}`}</Txt>}
+                </Txt>
+              )}
+              <Txt kind="small" colour="textSoft" numberOfLines={1}>
+                {xp === null || toNext === null ? " " : `${count(toNext)} XP to Level ${String(xp.level + 1)}`}
               </Txt>
-            )}
-            <Txt kind="small" colour="textSoft" numberOfLines={1}>
-              {xp === null || toNext === null ? " " : `${count(toNext)} XP to Level ${String(xp.level + 1)}`}
-            </Txt>
-            <GreekKey share={xp === null ? 0 : xp.progressPct / 100} />
+              <GreekKey share={xp === null ? 0 : xp.progressPct / 100} />
+            </View>
           </View>
-        </View>
-        <View style={styles.tabs} accessibilityRole="tablist">
-          {tabs.map((t) => (
-            <Pressable
-              key={t.key}
-              accessibilityRole="tab"
-              accessibilityLabel={t.label}
-              accessibilityState={{ selected: tab === t.key }}
-              onPress={() => {
-                onTab(t.key);
-              }}
-              style={[styles.tab, tab === t.key ? styles.tabOn : null]}
-            >
-              <Txt kind="small" colour={tab === t.key ? "onOrange" : "textSoft"} numberOfLines={1} fit style={styles.tabWords}>
-                {t.label}
-              </Txt>
-            </Pressable>
-          ))}
-        </View>
-      </View>
+        </FadesAtTop>
+        <FadesAtTop testID="hero-tabs" style={styles.tabsAt}>
+          <View style={styles.tabs} accessibilityRole="tablist">
+            {tabs.map((t) => (
+              <Pressable
+                key={t.key}
+                accessibilityRole="tab"
+                accessibilityLabel={t.label}
+                accessibilityState={{ selected: tab === t.key }}
+                onPress={() => {
+                  onTab(t.key);
+                }}
+                style={[styles.tab, tab === t.key ? styles.tabOn : null]}
+              >
+                <Txt kind="small" colour={tab === t.key ? "onOrange" : "textSoft"} numberOfLines={1} fit style={styles.tabWords}>
+                  {t.label}
+                </Txt>
+              </Pressable>
+            ))}
+          </View>
+        </FadesAtTop>
+      </OnPicture>
     </View>
   );
 }
@@ -260,6 +267,7 @@ const styles = StyleSheet.create({
   goddess: { position: "absolute", right: 6, top: "6%" },
   fade: { experimental_backgroundImage: pictureFadeUnderWords },
   words: { position: "absolute", left: sizes.edge, right: sizes.edge, bottom: 14, gap: 8 },
+  titleLines: { gap: 8 },
   level: { flexDirection: "row", alignItems: "center", gap: 14 },
   grow: { flex: 1, minWidth: 0, gap: 2 },
   wreath: { width: WREATH, height: WREATH, alignItems: "center", justifyContent: "center" },
@@ -267,7 +275,9 @@ const styles = StyleSheet.create({
   key: { height: 16, marginTop: 4, maxWidth: 260 },
   levelWord: { width: 40, textAlign: "center", fontFamily: fonts.carved, letterSpacing: 0.6, color: medal.levelWord, marginTop: -4 },
   levelNumber: { fontFamily: fonts.carved, fontSize: 28, lineHeight: 32, color: medal.goldLight },
-  tabs: { flexDirection: "row", marginTop: 6, padding: 4, borderRadius: sizes.round, backgroundColor: colours.fill, borderWidth: 1, borderColor: colours.line },
+  // The row's gap under the level is its fading frame's, so the frame's top is the row's own (21j).
+  tabsAt: { marginTop: 6 },
+  tabs: { flexDirection: "row", padding: 4, borderRadius: sizes.round, backgroundColor: colours.fill, borderWidth: 1, borderColor: colours.line },
   tab: { flex: 1, minHeight: sizes.press - 4, alignItems: "center", justifyContent: "center", borderRadius: sizes.round, paddingHorizontal: 6 },
   tabOn: { backgroundColor: colours.orange, experimental_backgroundImage: orangeGradient, boxShadow: shadows.chip },
   tabWords: { fontWeight: "600" },

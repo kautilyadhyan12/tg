@@ -6,20 +6,24 @@
 # nothing it is built from changes, and the walk (below) pictures every screen on four pretend iPhones at once.
 #
 # When each part runs. The checks of the built app: at every phone change. The walk, which takes about 40 minutes on three
-# of the account's five Macs: when asked by hand, and at every merge to master but an iPhone job's (its branch's name
-# starts with 41), which walked on its branch before it merged (Kd, 2026-12-10, rulings/2026-12-10-41b-ii.md; decided by
-# apps/mobile/walk/afterMerge.mjs). Never at a pull request's push. It is asked for before each iPhone job merges, and on
-# master before any build goes to testers or to Apple. Asked by hand (Run workflow): `everything`, the checks and the walk;
+# of the account's five Macs: only when asked by hand, never at a push or a merge (Kd, 2026-12-15,
+# rulings/2026-12-15-iphone-walk-when-asked.md; decided by apps/mobile/walk/afterMerge.mjs). It is asked for before each
+# iPhone job merges, before a job merges that changes sign-in or the bottom menu or adds a phone package, and on master
+# before any build goes to testers or to Apple. Asked by hand (Run workflow): `everything`, the checks and the walk;
 # `walk`, the walk alone, with the app already built; `line`, a line to one pretend iPhone that the terminal on the
-# laptop drives itself over SSH (apps/mobile/walk/line.sh), for putting the walk right a press at a time.
+# laptop drives itself over SSH (apps/mobile/walk/line.sh), for putting the walk right a press at a time; `videos` (41h),
+# the iPhone's reading of Kd's proof videos, below.
 #
 # Its own file, not a part of ci.yml: master does not require it yet (41a's plan), and a red iPhone check must not make
 # ci.yml's run red, which would make "what changed" judge from an older green run.
 #
-# The repository is public, so every line this prints is public: it uses no secret, its token can only read, and a pull
-# request from a fork runs it with nothing more (apps/mobile/test/iphoneCheck.test.ts holds all three). The token is
-# named in two steps alone, which find and fetch an app another run of this repository built from the same files; the
-# actions that take it without being handed it (checkout, setup-node) get it as before.
+# The repository is public, so every line this prints is public: its token can only read, and a pull request from a fork
+# runs it with nothing more (apps/mobile/test/iphoneCheck.test.ts holds both). The token is named in two steps alone, which
+# find and fetch an app another run of this repository built from the same files; the actions that take it without being
+# handed it (checkout, setup-node) get it as before. One secret, and only since 41h: the key that reads Kd's proof videos
+# from their own private place, held by the proof-videos environment (master and 41 branches alone) and handed to one
+# step of the videos job, which runs only when asked by hand
+# (apps/mobile/test/iphoneVideos.test.ts holds it there, and the videos' pictures out of every download).
 name: iPhone
 
 on:
@@ -51,9 +55,9 @@ on:
   workflow_dispatch:
     inputs:
       what:
-        description: "everything: the checks and the walk. walk: the walk alone. line: a line to one pretend iPhone."
+        description: "everything: the checks and the walk. walk: the walk alone. line: a line to one pretend iPhone. videos: the iPhone reads Kd's proof videos (41h)."
         type: choice
-        options: [everything, walk, line]
+        options: [everything, walk, line, videos]
         default: everything
       iphone:
         description: "Only these pretend iPhones, by key and comma: small, large, largest-text, duo (apps/mobile/walk/iphones.json). Empty: all; a line takes one, small when empty."
@@ -69,22 +73,25 @@ permissions:
   contents: read
 
 concurrency:
-  # A newer start replaces an older one of its kind, its walk covering both. But an iPhone job's merge to master (the
-  # merged branch's name starts with 41) walks nothing (afterMerge.mjs), so it runs in a queue of its own, by its commit,
-  # and never stops another merge's walk still going (41b-ii's round one, H1). The message is only read here, never run.
-  group: iphone-${{ github.event.pull_request.number || (github.event_name == 'push' && contains(github.event.head_commit.message, format(' from {0}/41', github.repository_owner)) && github.sha) || github.ref }}-${{ inputs.what || 'check' }}
+  # A newer start replaces an older one of its kind on the same branch: the newer one covers both.
+  group: iphone-${{ github.event.pull_request.number || github.ref }}-${{ inputs.what || 'check' }}
   cancel-in-progress: true
 
 jobs:
   iphone:
     name: the iPhone app builds and opens
-    runs-on: macos-26
+    # GitHub's Mac with Xcode 27 (41b-iii): Apple asks iOS 27's tools of every upload from April 2027, and only an app built
+    # with them fills the opened iPhone Duo. The walk's three ordinary iPhones walk it on the older Mac's iOS 26 until 41j
+    # puts the walk right on iOS 27; the Duo walks on iOS 27, owed (apps/mobile/walk/iphones.json).
+    runs-on: xcode-27
     timeout-minutes: 60
     env:
       OUT: ${{ github.workspace }}/iphone-check
       BUILT: ${{ github.workspace }}/built-app
       # A walk or a line asked for by hand needs only the built app: the checks run at every other start.
       CHECKS: ${{ github.event_name != 'workflow_dispatch' || inputs.what == 'everything' }}
+      # The proof videos asked for by hand (41h): the built app is handed to the three Macs that read them.
+      VIDEOS: ${{ github.event_name == 'workflow_dispatch' && inputs.what == 'videos' }}
     outputs:
       iphones: ${{ steps.iphones.outputs.list }}
       walk: ${{ steps.after.outputs.go }}
@@ -94,14 +101,12 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      # Whether the walk comes after this run (apps/mobile/walk/afterMerge.mjs): the message is handed over as words, never
-      # pasted into the script.
+      # Whether the walk comes after this run: only when asked by hand (apps/mobile/walk/afterMerge.mjs).
       - name: whether the walk comes after
         id: after
         env:
           EVENT: ${{ github.event_name }}
-          MESSAGE: ${{ github.event.head_commit.message }}
-          OWNER: ${{ github.repository_owner }}
+          WHAT: ${{ inputs.what }}
         run: node apps/mobile/walk/afterMerge.mjs
 
       # The worst thing Instagram's story could do on an iPhone (41b-i): leave a person's photo on the clipboard for other
@@ -133,6 +138,40 @@ jobs:
         run: |
           swiftc -o "$RUNNER_TEMP/run-voice-check" ios/VoicePick.swift ios/LateLine.swift check/ios/main.swift
           "$RUNNER_TEMP/run-voice-check"
+
+      # The worst thing the heart strap could do on an iPhone (41e): another member's heart rate kept as the person's, or one
+      # kept that the app cannot read, losing the rest. The rules that pick the one monitor, keep its readings and call it
+      # again, and Apple's own codes for a refused pairing, read from the Mac's Core Bluetooth (modules/heart-rate/check/ios).
+      - name: the heart strap on iPhone
+        if: env.CHECKS == 'true'
+        working-directory: apps/mobile/modules/heart-rate
+        run: |
+          swiftc -o "$RUNNER_TEMP/heart-rate-check" ios/StrapRules.swift check/ios/main.swift
+          "$RUNNER_TEMP/heart-rate-check"
+
+      # Apple Health on an iPhone (41f-i): every one of Apple's workout kinds and events by Apple's own number, and every kind
+      # the iPhone SDK names decided (a run, a gym workout, or passed over), so a swim is never brought in as a run; and a
+      # locked iPhone's answer fails a whole read, never sends half of it. The names are read from the SDK's own headers, but
+      # a kind Apple closes to iPhone apps, which no app can name (scripts/appleHealthKinds.mjs; modules/apple-health/check/ios).
+      - name: Apple Health's numbers on iPhone
+        if: env.CHECKS == 'true'
+        working-directory: apps/mobile/modules/apple-health
+        run: |
+          headers="$(xcrun --sdk iphonesimulator --show-sdk-path)/System/Library/Frameworks/HealthKit.framework/Headers"
+          node ../../scripts/appleHealthKinds.mjs "$headers" > "$RUNNER_TEMP/apple-kinds.txt"
+          swiftc -o "$RUNNER_TEMP/apple-health-check" ios/AppleHealthReads.swift check/ios/main.swift
+          "$RUNNER_TEMP/apple-health-check" "$RUNNER_TEMP/apple-kinds.txt"
+
+      # The worst thing the camera could do on an iPhone (41g) where its rules decide it: the camera keeps showing the person
+      # and never counts again (an answer that never came holds every picture back, two sets given one model), or an
+      # iPhone's gravity read as Android's, upside down or 9.8 times too small. Android's own cases, compiled with the Mac's
+      # own Swift, no simulator (modules/pose-camera/check/ios).
+      - name: the camera's rules on iPhone
+        if: env.CHECKS == 'true'
+        working-directory: apps/mobile/modules/pose-camera
+        run: |
+          swiftc -o "$RUNNER_TEMP/pose-camera-check" ios/Handover.swift ios/Ahead.swift ios/PhoneAxes.swift check/ios/main.swift
+          "$RUNNER_TEMP/pose-camera-check"
 
       - name: this machine
         id: machine
@@ -306,6 +345,59 @@ jobs:
           cd apps/mobile
           IPHONE_POSE_TRIAL="$OUT/pose-trial.json" pnpm exec vitest run test/poseTrial.test.ts
 
+      # The camera screen's own iPhone code (41g) reads the same clip live, as if it were the selfie camera
+      # (modules/pose-camera/ios/Trial, in this build alone): every answer must be one the app's code takes, of the clip's
+      # picture upright, its points the laptop's; the model the one the build fetched. Pictured while the clip still shows.
+      # Google's pose library sends no usage report (NoUsageReports.cpp): with it, the app connected to play.googleapis.com
+      # about a minute after the model started (the line, 2026-12-14); so the app is kept in front two minutes, every
+      # connection its process holds listed every two seconds and its whole log read. Then it is left as a person leaves
+      # it, and the still the iPhone keeps for its app switcher must be dark where the screen showed the clip
+      # (apps/mobile/scripts/iphoneCameraChecks.mjs judges both).
+      - name: the camera reads a clip
+        if: env.CHECKS == 'true'
+        run: |
+          data=$(xcrun simctl get_app_container "$DEVICE" "$BUNDLE" data)
+          mkdir -p "$data/Documents"
+          rm -f "$data/Documents/camera-trial.json"
+          cp apps/mobile/test/fixtures/pose-trial/clip.mp4 "$data/Documents/camera-clip.mp4"
+          started=$(date +%s)
+          launched=$(xcrun simctl launch "$DEVICE" "$BUNDLE" -kwazoCameraTrial)
+          pid="${launched##*: }"
+          ( for _ in $(seq 1 60); do lsof -nP -a -i -p "$pid" 2> /dev/null || true; sleep 2; done ) > "$RUNNER_TEMP/camera-lsof.txt" &
+          sampler=$!
+          for _ in $(seq 1 75); do
+            if [ -f "$data/Documents/camera-trial.json" ]; then break; fi
+            sleep 2
+          done
+          if [ -f "$data/Documents/camera-trial.json" ]; then xcrun simctl io "$DEVICE" screenshot "$OUT/camera-trial.png"; fi
+          while [ $(( $(date +%s) - started )) -lt 120 ] && kill -0 "$pid" 2> /dev/null; do sleep 5; done
+          kill "$sampler" 2> /dev/null || true
+          xcrun simctl spawn "$DEVICE" log show --last 4m --info --debug --style compact \
+            --predicate "processID == $pid" > "$RUNNER_TEMP/camera-network.log" 2>&1 || true
+          # The app's older stills taken away first: the new one is written some seconds after the app leaves, and not
+          # always with a time after it (run 49285056033).
+          snapshots="$data/Library/SplashBoard/Snapshots"
+          rm -rf "$snapshots"
+          xcrun simctl launch "$DEVICE" com.apple.Preferences > /dev/null
+          still=""
+          for _ in $(seq 1 15); do
+            still=$(find "$snapshots" -name '*.ktx' -not -path '*downscaled*' 2> /dev/null | head -1)
+            if [ -n "$still" ]; then break; fi
+            sleep 2
+          done
+          xcrun simctl terminate "$DEVICE" "$BUNDLE" || true
+          if [ ! -f "$data/Documents/camera-trial.json" ]; then echo "The camera trial wrote nothing in 150 s."; exit 1; fi
+          echo "read in $(( $(date +%s) - started )) s"
+          node apps/mobile/scripts/iphoneCameraChecks.mjs connections "$RUNNER_TEMP/camera-network.log" "$RUNNER_TEMP/camera-lsof.txt"
+          if [ -z "$still" ]; then echo "The iPhone kept no still of the app as it left."; exit 1; fi
+          sips -s format png "$still" --out "$OUT/camera-still.png" > /dev/null
+          sips -s format bmp "$OUT/camera-trial.png" --out "$RUNNER_TEMP/shown.bmp" > /dev/null
+          sips -s format bmp "$still" --out "$RUNNER_TEMP/still.bmp" > /dev/null
+          node apps/mobile/scripts/iphoneCameraChecks.mjs still "$RUNNER_TEMP/shown.bmp" "$RUNNER_TEMP/still.bmp"
+          cp "$data/Documents/camera-trial.json" "$OUT/camera-trial.json"
+          cd apps/mobile
+          IPHONE_CAMERA_TRIAL="$OUT/camera-trial.json" pnpm exec vitest run test/iphonePoseCamera.test.ts
+
       - name: the app opens
         if: env.CHECKS == 'true'
         run: |
@@ -316,13 +408,40 @@ jobs:
           xcrun simctl io "$DEVICE" screenshot "$OUT/opening.png"
           if ! kill -0 "$pid" 2>/dev/null; then echo "The app closed by itself within 30 s of opening."; exit 1; fi
           echo "The app is open after 30 s."
+          echo "OPENED_PID=$pid" >> "$GITHUB_ENV"
           # -34018: the app may not use the phone's key store, where it keeps a person's sign-in. Only the opened app's own
           # lines: the trial's launch just before it would otherwise answer for it.
           xcrun simctl spawn "$DEVICE" log show --last 2m --style compact \
             --predicate "processID == $pid" > "$OUT/opening.log" 2>&1 || true
-          if ! grep -q "SecItem" "$OUT/opening.log"; then echo "The opening's log shows no use of the key store: nothing to judge."; exit 1; fi
-          if grep -q -- "-34018" "$OUT/opening.log"; then echo "The app cannot use the key store in this build (-34018)."; exit 1; fi
-          echo "No key store error at opening: $(grep -c "SecItem" "$OUT/opening.log") key store calls, $(wc -l < "$OUT/opening.log") lines."
+          # iOS 27's pretend iPhone writes Apple's own lines without their words ("<compose failure [shared UUID]>", 41b-iii):
+          # there the key store's use is seen by its own name, and -34018 by what it came from, an app not signed to run
+          # here (41a's third run). Neither proves a sign-in is kept: the walk does, finding the walker signed in at every
+          # reopening of the app (on iOS 27: walk 49513548482, and the link part on line 49536910919).
+          if grep -q "SecItem" "$OUT/opening.log"; then
+            if grep -q -- "-34018" "$OUT/opening.log"; then echo "The app cannot use the key store in this build (-34018)."; exit 1; fi
+            echo "No key store error at opening: $(grep -c "SecItem" "$OUT/opening.log") key store calls, $(wc -l < "$OUT/opening.log") lines."
+          elif grep -q "\[com.apple.securityd:keychain\]" "$OUT/opening.log"; then
+            if ! codesign -dv "$APP" 2>&1 | grep -qx "Signature=adhoc"; then echo "The app is not signed to run here: the iPhone gives it no key store (-34018)."; exit 1; fi
+            echo "The app used the key store at opening ($(grep -c "com.apple.securityd:" "$OUT/opening.log") lines, Apple's words unreadable here), signed to run here."
+          else
+            echo "The opening's log shows no use of the key store: nothing to judge."; exit 1
+          fi
+
+      # 41b-iii: since the app starts through Expo's scene, a link comes to it there. The app's own link, opened with the app
+      # open: the app must take it and stay open. Opened with the app closed, iOS asks "Open in ...?" first, which only a
+      # press answers: that half is the walk's (apps/mobile/walk/flows/screens/64-link.yaml). The app reads no link's words
+      # yet: that a link's words arrive in the app's code is 41k's, with Google's sign-in answer.
+      - name: the app takes its own link while open and stays open
+        if: env.CHECKS == 'true'
+        run: |
+          scheme=$(jq -r '.CFBundleURLTypes[]?.CFBundleURLSchemes[]?' "$OUT/Info.json" | grep -m1 '^aihomegym-' || true)
+          if [ -z "$scheme" ]; then echo "The app answers no link of its own."; exit 1; fi
+          xcrun simctl openurl "$DEVICE" "$scheme://"
+          sleep 10
+          xcrun simctl io "$DEVICE" screenshot "$OUT/opened-by-link.png"
+          if ! kill -0 "$OPENED_PID" 2>/dev/null; then echo "The app closed when its link was opened with the app open."; exit 1; fi
+          if ls ~/Library/Logs/DiagnosticReports/"$EXECUTABLE"-*.ips > /dev/null 2>&1; then echo "The app crashed."; exit 1; fi
+          echo "The app took $scheme:// while open and stayed open."
 
       - name: the app's own log
         if: ${{ always() && env.DEVICE != '' }}
@@ -342,27 +461,31 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-      # For the walk's four Macs, within this run only. A folder's copy for the simulator: no secret is in it.
+      # For the walk's four Macs, or the three that read the proof videos, within this run only. A folder's copy for the
+      # simulator: no secret is in it.
       - name: hand the app to the walk
-        if: steps.after.outputs.go == 'true'
+        if: steps.after.outputs.go == 'true' || env.VIDEOS == 'true'
         run: ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/iphone-app.zip"
       - uses: actions/upload-artifact@v4
-        if: steps.after.outputs.go == 'true'
+        if: steps.after.outputs.go == 'true' || env.VIDEOS == 'true'
         with:
           name: iphone-app
           path: ${{ runner.temp }}/iphone-app.zip
           retention-days: 1
 
   # The walk (41b-i): on four pretend iPhones at once (apps/mobile/walk/iphones.json), a made-up walker signs in on the
-  # walk's own server, made on that Mac and gone with it, and every screen is pictured (apps/mobile/walk). The iPhone Duo
-  # is the newer Mac's, which has it. Asked for as a line, the same Mac is made ready and the laptop drives it instead.
+  # walk's own server, made on that Mac and gone with it, and every screen is pictured (apps/mobile/walk). The app built
+  # with Xcode 27 walks on iOS 27 on all four (41j-i). Asked for as a line, the same Mac is made ready and the laptop drives
+  # it instead.
   walk:
     name: the ${{ inputs.what == 'line' && 'line to' || 'walk on' }} ${{ matrix.shape }}${{ matrix.owed != '' && ' (owed)' || '' }}
     needs: iphone
-    # When asked, and at a merge to master but an iPhone job's (Kd, 2026-12-10): the iphone job says which.
+    # Only when asked by hand (Kd, 2026-12-15): the iphone job says so.
     if: needs.iphone.outputs.walk == 'true'
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ inputs.what == 'line' && 200 || 50 }}
+    # 110: iOS 27's Macs take up to 20 minutes to get ready (the Duo 19 min 52 s, run 49513548482), the walk up to its own 80,
+    # and keeping its pictures after it nearly 3 (the Duo 2 min 44 s): the walk always ends by its own limit (41j-i).
+    timeout-minutes: ${{ inputs.what == 'line' && 200 || 110 }}
     # A pretend iPhone marked owed (iphones.json) is walked and pictured, and its job's name says what it waits for:
     # its walk going red does not make the run red.
     continue-on-error: ${{ matrix.owed != '' }}
@@ -497,9 +620,12 @@ jobs:
 
       # Ended by its own limit, never the job's: a walk the job's limit cuts off leaves its pictures half written, and
       # the Duo's could not be kept (run 48378751848). An owed iPhone's walk (iphones.json) is given less.
+      # 55 minutes since 41f-i's Apple Health part (its helper and part 33, about 5 minutes): a slow evening Mac took 40
+      # to reach the last part (run 49132161017). 80 since 41j-i, every iPhone on iOS 27: the Duo walked 45 minutes and
+      # had two parts still to walk when its job's 65 ended it (run 49513548482); that limit cut the largest text off too.
       - name: the walk
         if: env.LINE != 'true'
-        timeout-minutes: ${{ matrix.owed != '' && 25 || 40 }}
+        timeout-minutes: ${{ matrix.owed != '' && 25 || 80 }}
         run: node apps/mobile/walk/walk.mjs
 
       # The line (apps/mobile/walk/line.sh): a door for the one key handed in, then a relay address for 60 minutes at a
@@ -571,4 +697,208 @@ jobs:
           name: iphone-walk-${{ matrix.key }}
           path: iphone-walk/
           retention-days: 14
+          if-no-files-found: ignore
+
+  # The iPhone's reading of Kd's proof videos (41h), only when asked by hand (`what: videos`): three Macs at once, each
+  # reading a third of the videos (apps/mobile/scripts/iphoneVideos.mjs read): the laptop's own decoder makes the very
+  # pictures Android's phone test read, checked by Android's fingerprint of them, and the app reads them as Android did
+  # (modules/phone-test/ios/PoseVideos.swift). The videos come from their own private place, read with its own key (Kd,
+  # 2026-12-05: "WE CAN UPLOAD THEM", rulings/2026-12-05-iphone-plan.md). The worst this could do: publish the videos,
+  # real people's faces. They and their pictures stay outside the repository's folder and are deleted at the end; the one
+  # folder uploaded holds the iPhone's readings alone, every file checked first (iphoneVideos.mjs kept).
+  videos:
+    name: the iPhone reads the proof videos (${{ matrix.part }} of 3)
+    needs: iphone
+    if: github.event_name == 'workflow_dispatch' && inputs.what == 'videos'
+    # The private place's key is this environment's alone, which GitHub hands to a job naming it on master or a 41 branch.
+    environment: proof-videos
+    runs-on: macos-26
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      # Three Macs, never the account's five.
+      max-parallel: 3
+      matrix:
+        part: [1, 2, 3]
+    env:
+      READ: ${{ github.workspace }}/iphone-videos
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: a pretend iPhone starts
+        run: |
+          device=$(xcrun simctl create kwazo-videos "iPhone 17")
+          xcrun simctl boot "$device"
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
+
+      # The private place's own key, handed to this step alone and kept nowhere after it.
+      - name: Kd's proof videos, from their own private place
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/tg-proof-videos
+          ssh-key: ${{ secrets.PROOF_VIDEOS_KEY }}
+          persist-credentials: false
+          fetch-depth: 1
+          path: proof-videos
+      - name: the videos moved out of the repository's folder
+        run: |
+          mv proof-videos "$RUNNER_TEMP/proof-videos"
+          echo "$(find "$RUNNER_TEMP/proof-videos/videos" -name '*.mp4' | wc -l | tr -d ' ') videos, $(du -sh "$RUNNER_TEMP/proof-videos/videos" | cut -f1)"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # The pictures are made by apps/mobile/scripts/iphonePictures.py: PyAV decodes each video to its YUV pixels, the
+      # same on every computer, and numpy does the last step with the laptop's own arithmetic. OpenCV on the Mac, in its
+      # own form or its Intel form, made other pixels than the laptop's (runs 49336900060 and 49459598378).
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: the pictures' tools
+        run: |
+          python -m venv "$RUNNER_TEMP/pictures"
+          "$RUNNER_TEMP/pictures/bin/pip" install --quiet --require-hashes --only-binary=:all: -r apps/mobile/scripts/iphoneVideos.requirements.txt
+          "$RUNNER_TEMP/pictures/bin/python" -c "import av, numpy; print('PyAV', av.__version__, 'numpy', numpy.__version__)"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: iphone-app
+          path: ${{ runner.temp }}
+      # The phone's own model, as the pose trial fetches it: its address, size and SHA-256.
+      - name: the app and the phone's own pose model in the pretend iPhone
+        run: |
+          xcrun simctl bootstatus "$DEVICE" -b
+          ditto -x -k "$RUNNER_TEMP/iphone-app.zip" "$RUNNER_TEMP/app"
+          app=$(ls -d "$RUNNER_TEMP"/app/*.app | head -1)
+          xcrun simctl install "$DEVICE" "$app"
+          bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
+          echo "BUNDLE=$bundle" >> "$GITHUB_ENV"
+          echo "EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Info.plist")" >> "$GITHUB_ENV"
+          model="$RUNNER_TEMP/pose_landmarker_full.task"
+          curl -sSfL -o "$model" "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task"
+          test "$(stat -f %z "$model")" = "9398198"
+          echo "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1  $model" | shasum -a 256 -c -
+          data=$(xcrun simctl get_app_container "$DEVICE" "$bundle" data)
+          mkdir -p "$data/Documents"
+          cp "$model" "$data/Documents/pose_landmarker_full.task"
+          echo "DOCUMENTS=$data/Documents" >> "$GITHUB_ENV"
+
+      - name: the iPhone reads its part of the videos
+        timeout-minutes: 75
+        run: |
+          launched=$(xcrun simctl launch "$DEVICE" "$BUNDLE" -kwazoPoseVideos)
+          pid="${launched##*: }"
+          node apps/mobile/scripts/iphoneVideos.mjs read --part "$PART/3" --videos "$RUNNER_TEMP/proof-videos/videos" \
+            --documents "$DOCUMENTS" --pid "$pid" --out "$READ" --python "$RUNNER_TEMP/pictures/bin/python"
+
+      - name: the app closed, never crashed
+        if: ${{ always() && env.BUNDLE != '' }}
+        run: |
+          xcrun simctl terminate "$DEVICE" "$BUNDLE" || true
+          if ls ~/Library/Logs/DiagnosticReports/"$EXECUTABLE"-*.ips > /dev/null 2>&1; then echo "The app crashed while reading."; exit 1; fi
+          echo "The app never crashed."
+
+      - name: only the iPhone's readings leave the Mac
+        id: kept
+        if: ${{ always() }}
+        run: node apps/mobile/scripts/iphoneVideos.mjs kept "$READ"
+      - name: keep the iPhone's readings
+        if: ${{ always() && steps.kept.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: iphone-videos-${{ matrix.part }}
+          path: iphone-videos/
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: the videos and their pictures gone from the Mac
+        if: ${{ always() }}
+        run: |
+          rm -rf "$RUNNER_TEMP/proof-videos"
+          if [ -n "${DOCUMENTS:-}" ]; then rm -rf "$DOCUMENTS/pose-videos"; fi
+
+  # What the iPhone's readings tell a person, against what Android's tell (41h), shared out on six of GitHub's ordinary
+  # machines (apps/mobile/test/iphoneVideos.ts partOf: the points, each movement on every video, each exercise on its
+  # movement's videos), then one verdict over them all. Judged even when a Mac fell short: what it did not read is named.
+  judge:
+    name: the iPhone's judging against Android's (${{ matrix.part }} of 6)
+    needs: videos
+    if: ${{ !cancelled() && needs.videos.result != 'skipped' && github.event_name == 'workflow_dispatch' && inputs.what == 'videos' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: iphone-videos-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/readings
+      - name: judged
+        working-directory: apps/mobile
+        env:
+          IPHONE_VIDEOS: ${{ runner.temp }}/readings
+          IPHONE_VIDEOS_PART: ${{ matrix.part }}/6
+          IPHONE_VIDEOS_OUT: ${{ github.workspace }}/iphone-verdict
+          # Every video's three readings at once (Android's, the iPhone's, the laptop's): a share ran out of Node's usual
+          # memory (run 49336900060); GitHub's machine has 16 GB.
+          NODE_OPTIONS: --max-old-space-size=12288
+        run: pnpm exec vitest run test/iphoneVideos.test.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iphone-verdict-${{ matrix.part }}
+          path: iphone-verdict/
+          retention-days: 14
+          if-no-files-found: error
+
+  verdict:
+    name: the iPhone's proof over Kd's videos
+    needs: [videos, judge]
+    if: ${{ !cancelled() && needs.videos.result != 'skipped' && github.event_name == 'workflow_dispatch' && inputs.what == 'videos' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: iphone-verdict-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/verdicts
+      - name: the proof
+        working-directory: apps/mobile
+        env:
+          IPHONE_VIDEOS_VERDICTS: ${{ runner.temp }}/verdicts
+          IPHONE_VIDEOS_OUT: ${{ github.workspace }}/iphone-proof
+        run: pnpm exec vitest run test/iphoneVideos.test.ts
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: iphone-proof
+          path: iphone-proof/
+          retention-days: 90
           if-no-files-found: ignore

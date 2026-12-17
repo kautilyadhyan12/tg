@@ -39,6 +39,7 @@ import type {
 import { z } from "zod";
 import { onWorkoutSynced } from "../gamification/service.js";
 import { dayInTz } from "../gamification/streak.js";
+import { proFeaturesOf } from "../entitlements/service.js";
 import { isLiveMemberOf, memberGymRunPlans } from "../nutrition/gymRunPlanService.js";
 import { knownTimeZone } from "../timeZones/repo.js";
 import { getUserPlanAndCutRules, getUserSyncContext } from "../users/service.js";
@@ -209,21 +210,23 @@ async function withShape<T extends repo.RunRow>(deps: ReadDeps, userId: string, 
 }
 
 /** A page of the person's runs, newest first, from the cursor or from the end of the day `upTo`; with
- *  each month the page touches, whole, and every run they have counted. */
+ *  each month the page touches, whole, and every run they have counted. A plan's `floor` (21e-iv-a) leaves out the
+ *  runs begun before it, from the page, the months and the count alike: what is counted is what can be read. */
 export async function listRuns(
   deps: ReadDeps,
   userId: string,
   limit: number,
   cursor: { at: Date; id: string } | null,
-  upTo: string | null = null,
+  upTo: string | null,
+  floor: Date | null,
 ): Promise<{ items: RunSummary[]; next: repo.RunRow | null; months: RunMonthTotal[]; total: { runs: number; distanceM: number } }> {
   const timeZone = await zoneOf(deps, userId);
-  const rows = await repo.listRuns(deps.sql, userId, limit, cursor, timeZone, upTo);
+  const rows = await repo.listRuns(deps.sql, userId, limit, cursor, timeZone, upTo, floor);
   const page = rows.slice(0, limit);
   const shaped: repo.RunRow[] = [];
   for (const row of page) shaped.push(await withShape(deps, userId, row));
   const months = [...new Set(page.map((r) => r.day.slice(0, 7)))];
-  const [totals, total] = await Promise.all([repo.getRunMonths(deps.sql, userId, timeZone, months), repo.getRunCount(deps.sql, userId)]);
+  const [totals, total] = await Promise.all([repo.getRunMonths(deps.sql, userId, timeZone, months, floor), repo.getRunCount(deps.sql, userId, floor)]);
   return {
     items: shaped.map(asRunSummary),
     next: rows.length > limit ? (page.at(-1) ?? null) : null,
@@ -232,10 +235,11 @@ export async function listRuns(
   };
 }
 
-/** The calendar's month: each day the person ran, and the day of their first run. */
-export async function runCalendar(deps: ReadDeps, userId: string, month: string): Promise<RunDaysResponse> {
+/** The calendar's month: each day the person ran, and the day of their first run; both from the plan's `floor` on
+ *  (21e-iv-a), so the calendar goes back no further than the plan reads. */
+export async function runCalendar(deps: ReadDeps, userId: string, month: string, floor: Date | null): Promise<RunDaysResponse> {
   const timeZone = await zoneOf(deps, userId);
-  const [days, first] = await Promise.all([repo.getRunCalendar(deps.sql, userId, timeZone, month), repo.getFirstRunDay(deps.sql, userId, timeZone)]);
+  const [days, first] = await Promise.all([repo.getRunCalendar(deps.sql, userId, timeZone, month, floor), repo.getFirstRunDay(deps.sql, userId, timeZone, floor)]);
   return { month, days, first };
 }
 
@@ -267,6 +271,7 @@ const asRunDetail = (row: repo.RunDetailRow): RunDetail => {
     splitsKm: splits.success ? splits.data.km : [],
     splitsMi: splits.success ? splits.data.mi : [],
     paceLine: splits.success && !row.legacy ? (splits.data.pace ?? []) : [],
+    paceLocked: false,
     hillLine: splits.success && !row.legacy ? (splits.data.hills ?? []) : [],
     heartLine: splits.success && !row.legacy && row.heart !== null ? (splits.data.heart ?? []) : [],
     heartZones: zonesOf(row),
@@ -281,6 +286,11 @@ const asRunDetail = (row: repo.RunDetailRow): RunDetail => {
   };
 };
 
+/** A run's page as the person's plan shows it: the pace chart is KWAZO Pro's (ROADMAP 21e-iii), so
+ *  without it the line is not sent, and the page says it is locked where the run has one. */
+const paceForPlan = (detail: RunDetail, pro: boolean): RunDetail =>
+  pro || detail.paceLine.length === 0 ? detail : { ...detail, paceLine: [], paceLocked: true };
+
 /** The records this run holds now, from the person's records (37c-ii). */
 const heldBy = (records: readonly repo.RunRecordRow[], runId: string): RunRecordKind[] =>
   records.filter((r) => r.runId === runId).map((r) => r.kind);
@@ -291,18 +301,24 @@ export async function getRun(deps: ReadDeps, userId: string, id: string): Promis
   // Detail includes the polyline (owner-only — the route WHERE already bound it
   // to userId; it is never logged or returned to any other user).
   if (row === null) return null;
-  const detail = asRunDetail(await withShape(deps, userId, row));
-  return { ...detail, records: heldBy(await repo.getRunRecords(deps.sql, userId, timeZone), id) };
+  const [shaped, records, pro] = await Promise.all([withShape(deps, userId, row), repo.getRunRecords(deps.sql, userId, timeZone, null), proFeaturesOf(deps.sql, userId)]);
+  return paceForPlan({ ...asRunDetail(shaped), records: heldBy(records, id) }, pro);
 }
 
-/** The person's running records (37c-ii): each null while not set. */
-export async function runRecords(deps: ReadDeps, userId: string): Promise<RunRecords> {
-  const rows = await repo.getRunRecords(deps.sql, userId, await zoneOf(deps, userId));
+/** The person's running records (37c-ii): each null while not set. On a plan with a `floor` (21e-iv-a), from the runs
+ *  it reads back alone, as the workouts' records are; a run's own page still says what it holds of all of them
+ *  (`getRun`), as a workout's "New record" does. */
+export async function runRecords(deps: ReadDeps, userId: string, floor: Date | null): Promise<RunRecords> {
+  const timeZone = await zoneOf(deps, userId);
+  const [rows, all] = await Promise.all([repo.getRunRecords(deps.sql, userId, timeZone, floor), floor === null ? null : repo.getRunRecords(deps.sql, userId, timeZone, null)]);
   const of = (kind: RunRecordKind): RunRecord | null => {
     const r = rows.find((x) => x.kind === kind);
     return r === undefined ? null : { runId: r.runId, name: r.name ?? "Run", startedAt: r.startedAt.toISOString(), day: r.day, value: r.value, before: r.before };
   };
-  return { k1: of("k1"), mile: of("mile"), k5: of("k5"), k10: of("k10"), longest: of("longest") };
+  const records = { k1: of("k1"), mile: of("mile"), k5: of("k5"), k10: of("k10"), longest: of("longest") };
+  if (all === null) return records;
+  const value = (kind: RunRecordKind): number | null => all.find((x) => x.kind === kind)?.value ?? null;
+  return { ...records, allTime: { k1: value("k1"), mile: value("mile"), k5: value("k5"), k10: value("k10"), longest: value("longest") } };
 }
 
 /** The person changes their own run's name, how it felt or its note (37c-i); its numbers never. Null
@@ -311,7 +327,9 @@ export async function changeRun(deps: ReadDeps, userId: string, id: string, inpu
   const note = input.note === undefined ? undefined : input.note === null || input.note === "" ? null : input.note;
   const timeZone = await zoneOf(deps, userId);
   const row = await repo.changeRun(deps.sql, userId, id, { name: input.name, effort: input.effort, note }, timeZone);
-  return row === null ? null : { ...asRunDetail(row), records: heldBy(await repo.getRunRecords(deps.sql, userId, timeZone), id) };
+  if (row === null) return null;
+  const [records, pro] = await Promise.all([repo.getRunRecords(deps.sql, userId, timeZone, null), proFeaturesOf(deps.sql, userId)]);
+  return paceForPlan({ ...asRunDetail(row), records: heldBy(records, id) }, pro);
 }
 
 /** The person deletes their own run (37c-i): it and its route go for good, and the streak, badges and
@@ -833,11 +851,12 @@ const pickOf = (row: repo.OwnRunPlanRow | null): RunPick | null => {
 /** The person's answers and the plan from them and from the runs they recorded, their pick, their own week
  *  and each gym's run plan for them. Safe mode makes no plan of any kind, answered or not, and says so. */
 export async function runPlan(deps: ReadDeps & { now: () => Date }, userId: string, canShow = false): Promise<RunPlanResponse> {
-  const [row, ownRow, ctx, rules] = await Promise.all([
+  const [row, ownRow, ctx, rules, pro] = await Promise.all([
     repo.getRunPlan(deps.sql, userId),
     repo.getOwnRunPlan(deps.sql, userId),
     getUserSyncContext(deps.sql, userId),
     getUserPlanAndCutRules(deps.sql, userId, null),
+    proFeaturesOf(deps.sql, userId),
   ]);
   const safeMode = rules.answers.health?.safeMode === true;
   const answers = row === null ? null : answersOf(row.answers);
@@ -849,6 +868,9 @@ export async function runPlan(deps: ReadDeps & { now: () => Date }, userId: stri
   const today = dayInTz(deps.now(), timeZone);
   // No gym's plan is read or marked as reached: it reaches the member once they can see it.
   if (safeMode) return { answers, plan: { kind: "none", why: "safe_mode" }, today, choice, own: null, capM: null, gymChoice: null, gyms: [] };
+  // Safe mode first: nobody is asked to pay for a plan they cannot run yet. Then the run plan is KWAZO Pro's
+  // (ROADMAP 21e-iii), a business's included: a free person's answers and weeks are kept, and nothing is sent.
+  if (!pro) return { answers: null, plan: { kind: "none", why: "pro_only" }, today, choice: "suggested", own: null, capM: null, gymChoice: null, gyms: [] };
   const startDay = row === null || answers === null ? null : dayInTz(row.startedAt, timeZone);
   const planFrom = startDay !== null && answers !== null && answers.doesRun !== "no" ? runsFrom(startDay, today) : null;
   // The last 30 days, for the 10 % line beside a run of one's own. The suggested plan's own window starts 30

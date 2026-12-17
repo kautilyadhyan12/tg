@@ -12,6 +12,7 @@ import {
   gymMealPlansResponseSchema, mealMeasuresResponseSchema, type GymMealPlanResponse,
 } from "@app/shared";
 import { buildApp } from "../src/app.js";
+import { givePro } from "./givePro.js";
 import { loadConfig } from "../src/config.js";
 import type { FoodSearchProvider } from "../src/modules/nutrition/openfoodfacts.adapter.js";
 import { createMemoryRedis } from "../src/redis.js";
@@ -70,6 +71,7 @@ d("the meal plans a gym gives its members (real Postgres)", () => {
     await sql`DELETE FROM audit_log WHERE gym_id IN (${mine()})`;
     await sql`DELETE FROM gyms WHERE id IN (${mine()})`;
     await sql`DELETE FROM diet_plans WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'gmplans-t-%@example.com')`;
+    await sql`DELETE FROM subscriptions WHERE owner_type = 'user' AND owner_id IN (SELECT id FROM users WHERE email LIKE 'gmplans-t-%@example.com')`;
     await sql`DELETE FROM users WHERE email LIKE 'gmplans-t-%@example.com'`;
     await sql`DELETE FROM plans WHERE code = ${LIVE_PLAN}`;
   };
@@ -256,6 +258,8 @@ d("the meal plans a gym gives its members (real Postgres)", () => {
 
   it("a day saves and reads back at the numbers the same foods have in a person's own meal plan", { timeout: T }, async () => {
     const owner = await makeUser("n-owner");
+    // The owner's own meal plan is KWAZO Pro's (21e-iii).
+    await givePro(sql, owner.userId);
     const gym = await makeGym(owner, "Plans Numbers Gym");
     const plan = await create(gym.org.id, owner.cookies, "Week one");
     expect(plan.days.every((d) => d.meals.length === 0)).toBe(true);

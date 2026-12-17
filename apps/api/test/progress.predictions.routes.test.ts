@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { progressOverviewSchema, progressPredictionsSchema, type ProgressPredictions } from "@app/shared";
 import { buildApp } from "../src/app.js";
+import { givePro } from "./givePro.js";
 import { loadConfig } from "../src/config.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import { dayInTz } from "../src/modules/gamification/streak.js";
@@ -68,7 +69,8 @@ d("progress's predictions (real Postgres)", () => {
       ...(opts.body !== undefined ? { payload: JSON.stringify(opts.body) } : {}),
     });
 
-  const makeUser = async (name: string, answers: Record<string, unknown> | null = PLAN_ANSWERS): Promise<{ cookies: Cookies; id: string }> => {
+  /** `pro` false: a person of this file's own plan, whose rank KWAZO Pro's would outrank. */
+  const makeUser = async (name: string, answers: Record<string, unknown> | null = PLAN_ANSWERS, pro = true): Promise<{ cookies: Cookies; id: string }> => {
     const email = `predictions-${name}@example.com`;
     const reg = await inject({ method: "POST", url: "/v1/auth/register", body: { email, password: PASSWORD, displayName: "Predictions Fixture" } });
     expect(reg.statusCode).toBe(201);
@@ -83,6 +85,7 @@ d("progress's predictions (real Postgres)", () => {
     const rows = await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${email}`;
     const id = rows[0]?.id;
     if (id === undefined) throw new Error(`no fixture ${name}`);
+if (pro) await givePro(sql, id);
     return { cookies, id };
   };
 
@@ -208,10 +211,10 @@ d("progress's predictions (real Postgres)", () => {
   });
 
   it("a plan that shows 30 days of history: nothing older is read", async () => {
-    const { cookies, id } = await makeUser("limit30");
+    const { cookies, id } = await makeUser("limit30", PLAN_ANSWERS, false);
     await sql`
       INSERT INTO plans (code, audience, name_key, price_minor, currency, interval, trial_days, rank, entitlements)
-      VALUES (${PLAN_30}, 'consumer', ${"plan." + PLAN_30}, 0, 'USD', 'month', 0, 5, ${sql.json({ history_days: 30 })})
+      VALUES (${PLAN_30}, 'consumer', ${"plan." + PLAN_30}, 0, 'USD', 'month', 0, 5, ${sql.json({ history_days: 30, pro_features: true })})
       ON CONFLICT (code) DO UPDATE SET active = true, entitlements = EXCLUDED.entitlements`;
     await sql`
       INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider)

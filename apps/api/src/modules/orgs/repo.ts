@@ -37,7 +37,7 @@ import {
   gymClockFormatSchema,
   gymHoursModeSchema,
   gymNudgePresetSchema,
-  GYM_TRIAL_MEMBERS,
+  GYM_TRIAL_SCANS,
   LEADERBOARD_CHECKIN_DAYS,
   ON_A_ROLL_LIMIT,
   ON_A_ROLL_MIN_SPAN_DAYS,
@@ -382,6 +382,8 @@ export interface CreateOrgInput {
   agreed: BusinessAgreed;
   /** The form's key for this press, or null; a gym already made with it is answered again. */
   createKey: string | null;
+  /** The form's earlier press got no answer: a gym it made takes these details, until it is on a plan. */
+  again: boolean;
   /** The owner's starting ticks, computed by the service from the owner role's
    *  template — policy stays in one place, storage in this one. */
   ownerPrivileges: readonly string[];
@@ -398,6 +400,57 @@ export interface CreateOrgResult {
 export async function findUserEmail(sql: SqlOrTx, userId: string): Promise<string | null> {
   const rows = await sql<{ email: string | null }[]>`SELECT email FROM users WHERE id = ${userId}`;
   return rows[0]?.email ?? null;
+}
+
+/** The gym an unanswered press made takes what the owner typed before pressing again: the country on their screen is the
+ *  one they are billed in. Only while it is still theirs and has never had a plan; null otherwise, or where nothing
+ *  differs. Under the gym's lock, which starting a trial takes first. */
+async function keepLastTyped(tx: TransactionSql, gymId: string, input: CreateOrgInput): Promise<OrgRow | null> {
+  await lockOrgRow(tx, gymId);
+  const before = (
+    await tx<(RawOrg & { billing_mobile: string | null })[]>`
+      SELECT id, slug, name, city, country, org_type, timezone, locale,
+             currency_display, clock_format, manual_attendance_enabled, status, billing_mobile
+      FROM gyms g WHERE id = ${gymId} AND owner_user_id = ${input.ownerUserId}
+        AND NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.owner_type = 'gym' AND s.owner_id = g.id)`
+  )[0];
+  if (before === undefined) return null;
+  const changed = [
+    ...(before.name === input.name ? [] : ["name"]),
+    ...(before.city === input.city ? [] : ["city"]),
+    ...(before.country === input.country ? [] : ["country"]),
+    ...(before.currency_display === input.currencyDisplay ? [] : ["currencyDisplay"]),
+    ...(before.org_type === input.orgType ? [] : ["orgType"]),
+    ...(before.timezone === input.timezone ? [] : ["timezone"]),
+    ...(before.billing_mobile === input.billingMobile ? [] : ["billingMobile"]),
+  ];
+  if (changed.length === 0) return null;
+  const rows = await tx<RawOrg[]>`
+    UPDATE gyms SET name = ${input.name}, city = ${input.city}, country = ${input.country},
+                    currency_display = ${input.currencyDisplay}, org_type = ${input.orgType},
+                    timezone = ${input.timezone}, billing_mobile = ${input.billingMobile}
+    WHERE id = ${gymId} AND owner_user_id = ${input.ownerUserId}
+    RETURNING id, slug, name, city, country, org_type, timezone, locale,
+              currency_display, clock_format, manual_attendance_enabled, status`;
+  const raw = rows[0];
+  if (raw === undefined) throw new Error("UPDATE gyms changed no row under the org lock");
+  // What it was before, as `updateOrg` writes it down.
+  await insertAudit(tx, {
+    actorUserId: input.ownerUserId,
+    gymId,
+    action: "org.updated",
+    targetType: "gyms",
+    targetId: gymId,
+    meta: {
+      changed,
+      name: changed.includes("name") ? before.name : null,
+      city: changed.includes("city") ? before.city : null,
+      country: changed.includes("country") ? before.country : null,
+      currencyDisplay: changed.includes("currencyDisplay") ? before.currency_display : null,
+      timezone: changed.includes("timezone") ? before.timezone : null,
+    },
+  });
+  return toOrgRow(raw);
 }
 
 /** One attempt at Part 3 §4.0's steps 1 and 4 as a single transaction: the org, its
@@ -430,7 +483,8 @@ export async function createOrgAttempt(
         if (madeOrg !== undefined) {
           const codes = await tx<{ code: string; label: string }[]>`
             SELECT code, label FROM gym_codes WHERE gym_id = ${madeOrg.id} ORDER BY created_at, id LIMIT 1`;
-          return { org: toOrgRow(madeOrg), code: codes[0] ?? null, replayed: true };
+          const kept = input.again ? await keepLastTyped(tx, madeOrg.id, input) : null;
+          return { org: kept ?? toOrgRow(madeOrg), code: codes[0] ?? null, replayed: true };
         }
       }
       // A gym "paid" as 2d stamps it: any of its plans reached Paid or Payment due.
@@ -538,6 +592,7 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
       sub_trial_ends_at: Date | null;
       sub_seat_cap: number | null;
       sub_plan_seat_cap: number | null;
+      sub_plan_code: string | null;
       sub_price_minor: number | null;
       sub_currency: string | null;
       sub_current_period_end: Date | null;
@@ -551,6 +606,7 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
       sub_provider: string | null;
       sub_pending_seat_cap: number | null;
       sub_pending_price_minor: number | null;
+      sub_pending_plan_code: string | null;
       sub_pending_from: Date | null;
       sub_trial_seat_cap: number | null;
       sub_kept_seat_cap: number | null;
@@ -599,6 +655,7 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
            sub.trial_ends_at AS sub_trial_ends_at,
            sub.seat_cap AS sub_seat_cap,
            sub.plan_seat_cap AS sub_plan_seat_cap,
+           sub.plan_code AS sub_plan_code,
            sub.price_minor AS sub_price_minor,
            sub.currency AS sub_currency,
            sub.current_period_end AS sub_current_period_end,
@@ -612,6 +669,7 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
            sub.provider AS sub_provider,
            sub.pending_seat_cap AS sub_pending_seat_cap,
            sub.pending_price_minor AS sub_pending_price_minor,
+           sub.pending_plan_code AS sub_pending_plan_code,
            sub.pending_from AS sub_pending_from,
            sub.trial_seat_cap AS sub_trial_seat_cap,
            sub.kept_seat_cap AS sub_kept_seat_cap,
@@ -776,13 +834,13 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
     LEFT JOIN LATERAL (
       SELECT su.status, su.trial_ends_at,
              LEAST(p.seat_cap, su.trial_seat_cap, CASE WHEN su.pending_held_at IS NOT NULL THEN np.seat_cap END) AS seat_cap,
-             p.seat_cap AS plan_seat_cap, su.trial_seat_cap, p.price_minor, p.currency,
+             p.seat_cap AS plan_seat_cap, p.code AS plan_code, su.trial_seat_cap, p.price_minor, p.currency,
              su.current_period_end, su.cancel_at_period_end, su.cancel_sent_at, su.provider, su.handed_over_from, CASE WHEN su.handed_over_at IS NOT NULL THEN COALESCE((SELECT hu.display_name FROM users hu WHERE hu.id = su.handed_over_from), '') END AS handed_over_by,
              CASE WHEN su.handed_over_at IS NOT NULL
                        AND CASE su.provider WHEN 'paddle' THEN su.handed_over_end_sent_at WHEN 'razorpay' THEN su.cancel_taken_at END IS NOT NULL
                        AND su.cancel_at_period_end AND su.status IN ('trialing','active') THEN su.current_period_end END AS next_plan_from,
              fo.follows_paid_by, fo.follows_paid_from,
-             ap.seat_cap AS pending_seat_cap, ap.price_minor AS pending_price_minor, su.pending_from,
+             ap.seat_cap AS pending_seat_cap, ap.price_minor AS pending_price_minor, ap.code AS pending_plan_code, su.pending_from,
              CASE WHEN lc.failure = 'too_many_members' AND su.pending_plan_id IS NULL AND lc.recent THEN lc.seat_cap END AS kept_seat_cap,
              CASE WHEN lc.failure = 'too_many_members' AND su.pending_plan_id IS NULL AND lc.recent THEN lc.members_counted END AS kept_members,
              CASE WHEN lc.state = 'done' AND lc.asked_seat_cap IS NOT NULL AND su.pending_plan_id IS NULL AND lc.recent THEN lc.asked_seat_cap END AS fitted_asked_seat_cap,
@@ -832,6 +890,7 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
             trial_ends_at: r.sub_trial_ends_at,
             seat_cap: r.sub_seat_cap,
             plan_seat_cap: r.sub_plan_seat_cap,
+            plan_code: r.sub_plan_code ?? "",
             price_minor: r.sub_price_minor ?? 0,
             currency: r.sub_currency ?? "",
             current_period_end: r.sub_current_period_end,
@@ -845,6 +904,7 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
             provider: r.sub_provider ?? "none",
             pending_seat_cap: r.sub_pending_seat_cap,
             pending_price_minor: r.sub_pending_price_minor,
+            pending_plan_code: r.sub_pending_plan_code,
             pending_from: r.sub_pending_from,
             trial_seat_cap: r.sub_trial_seat_cap,
             kept_seat_cap: r.sub_kept_seat_cap,
@@ -1913,6 +1973,8 @@ export interface GymSubscriptionRow {
   seatCap: number | null;
   /** The plan's own limit: in a paid trial it starts with the first payment. */
   planSeatCap: number | null;
+  /** The plan's own code (4b-i): a size of an earlier price list is on no list the console is sent. */
+  planCode: string;
   /** The plan's price: shown for a paid plan, never for a free trial. */
   priceMinor: number;
   currency: string;
@@ -1937,7 +1999,7 @@ export interface GymSubscriptionRow {
   /** A paid trial's free-trial limit, held until the first payment; null otherwise. */
   trialSeatCap: number | null;
   /** A smaller size waiting, due at `from` (the end of the month paid). */
-  pending: { seatCap: number; priceMinor: number; from: Date } | null;
+  pending: { seatCap: number; priceMinor: number; from: Date; planCode: string | null } | null;
   /** The smaller size last chosen was not made: the members counted did not fit it. */
   kept: { seatCap: number; members: number } | null;
   /** A bigger size than the one asked for was made: the members counted did not fit that. */
@@ -2027,6 +2089,54 @@ export async function listOrgPlansForCurrency(
     interval: planIntervalSchema.parse(r.interval),
     seatCap: r.seat_cap,
   }));
+}
+
+/** A price list's row a free trial runs on, as `trialPlanFor` reads it. */
+export interface TrialPlanRow {
+  id: string;
+  code: string;
+  seatCap: number;
+  trialDays: number;
+  priceMinor: number;
+  currency: string;
+  /** What each member gets once a plan of this list starts, as stored (parsed by whoever reads it). */
+  memberEntitlements: unknown;
+}
+
+/** THE FREE TRIAL'S SIZE (Kd, 2026-12-16, `rulings/2026-12-16-4a-i.md`): up to the biggest size the business can buy,
+ *  so every member a business could ever pay for can join during it, and a bigger business is told to write to us. It
+ *  is the biggest size of the business's OWN price list that grants a trial, read here and nowhere else: starting a
+ *  trial (`startGymTrial`), the trial's limit for a gym that has none yet (`freeTrialSeatCap`) and the console's words
+ *  (`listOrgPlans`) all ask this. Before 2026-12-16 a trial took the SMALLEST size at 100 members.
+ *
+ *  `seat_cap IS NOT NULL`: a size with no limit would make the trial limitless, the one thing Kd chose against (a
+ *  ceiling on what one made-up business can hand out). `trial_days > 0` means a list with no trial answers "no plan"
+ *  instead of a trial that ended the instant it began; `interval = 'month'` keeps a yearly row from being read as a
+ *  size; the price only breaks a tie between two rows of one size. */
+export async function trialPlanFor(sql: SqlOrTx, currency: string): Promise<TrialPlanRow | null> {
+  const rows = await sql<{ id: string; code: string; seat_cap: number; trial_days: number; price_minor: number; currency: string; member_entitlements: unknown }[]>`
+    SELECT id, code, seat_cap, trial_days, price_minor, currency, member_entitlements
+    FROM plans
+    WHERE audience = 'org'
+      AND currency = ${currency}
+      AND active = true
+      AND interval = 'month'
+      AND trial_days > 0
+      AND seat_cap IS NOT NULL
+    ORDER BY seat_cap DESC, price_minor ASC
+    LIMIT 1`;
+  const row = rows[0];
+  return row === undefined
+    ? null
+    : {
+        id: row.id,
+        code: row.code,
+        seatCap: row.seat_cap,
+        trialDays: row.trial_days,
+        priceMinor: row.price_minor,
+        currency: row.currency,
+        memberEntitlements: row.member_entitlements,
+      };
 }
 
 /** Did the browser with this mark start a free trial, for any gym (2c)? `startGymTrial`'s
@@ -2165,9 +2275,9 @@ export async function startGymTrial(
     const live = await tx<RawGymSubscription[]>`
       SELECT s.status, s.trial_ends_at,
              LEAST(p.seat_cap, s.trial_seat_cap, CASE WHEN s.pending_held_at IS NOT NULL THEN np.seat_cap END) AS seat_cap,
-             p.seat_cap AS plan_seat_cap, s.trial_seat_cap, p.price_minor, p.currency,
+             p.seat_cap AS plan_seat_cap, p.code AS plan_code, s.trial_seat_cap, p.price_minor, p.currency,
              s.current_period_end, s.cancel_at_period_end, s.cancel_sent_at, s.provider,
-             ap.seat_cap AS pending_seat_cap, ap.price_minor AS pending_price_minor, s.pending_from,
+             ap.seat_cap AS pending_seat_cap, ap.price_minor AS pending_price_minor, ap.code AS pending_plan_code, s.pending_from,
              CASE WHEN lc.failure = 'too_many_members' AND s.pending_plan_id IS NULL AND lc.recent THEN lc.seat_cap END AS kept_seat_cap,
              CASE WHEN lc.failure = 'too_many_members' AND s.pending_plan_id IS NULL AND lc.recent THEN lc.members_counted END AS kept_members,
              CASE WHEN lc.state = 'done' AND lc.asked_seat_cap IS NOT NULL AND s.pending_plan_id IS NULL AND lc.recent THEN lc.asked_seat_cap END AS fitted_asked_seat_cap,
@@ -2276,41 +2386,18 @@ export async function startGymTrial(
       return { kind: "email_not_confirmed", byOwner: input.actorUserId === gym.owner_user_id };
     }
 
-    /** THE TRIAL BAND IS THE SMALLEST ONE, WHICH IS KD'S RULING EXPRESSED AS A
-     *  QUERY RATHER THAN AS A NUMBER. :19129: *"no plan choice at signup · EVERY
-     *  gym trials at the SAME limit, 300 members (200 since 2026-09-22) · the gym subscribes to its real
-     *  band AFTER the trial"*. The seed's own comment says `seat_cap` **is** the
-     *  band boundary, so "band 1" and "the lowest cap" are the same row — and
-     *  ordering by it means the ruling survives a re-priced book without anybody
-     *  remembering to edit a 300 here (Part 0 rule 4: the number lives in the
-     *  seed, quoted, never recalled in code).
-     *
-     *  `NULLS LAST` is load-bearing: `seat_cap` is nullable for a capless tier,
-     *  and in Postgres NULLs sort FIRST on ASC — so without it the trial would
-     *  hand every new gym the uncapped plan, which is the opposite of a cap.
-     *
-     *  `trial_days > 0` means a book with no trial-bearing plan answers "no plan"
-     *  instead of writing a trial that ended the instant it began. `interval =
-     *  'month'` keeps a yearly row from being read as a band. */
-    const planRows = await tx<{ id: string; seat_cap: number | null; trial_days: number; price_minor: number; currency: string }[]>`
-      SELECT id, seat_cap, trial_days, price_minor, currency
-      FROM plans
-      WHERE audience = 'org'
-        AND currency = ${gym.currency_display}
-        AND active = true
-        AND interval = 'month'
-        AND trial_days > 0
-      ORDER BY seat_cap ASC NULLS LAST, price_minor ASC
-      LIMIT 1`;
-    const plan = planRows[0];
-    if (plan === undefined) return { kind: "no_plan" };
+    /** THE TRIAL'S SIZE IS THE BIGGEST ONE OF THE GYM'S OWN LIST (Kd, 2026-12-16; the smallest at 100 members
+     *  before): `trialPlanFor`, which the console's words read too. The trial sits on that row, so every reader of
+     *  `LEAST(p.seat_cap, s.trial_seat_cap)` reads the trial's own limit, and its members' scans are the trial's
+     *  whole (`trial_member_scans`, `GYM_TRIAL_SCANS`), not the row's number a day. */
+    const plan = await trialPlanFor(tx, gym.currency_display);
+    if (plan === null) return { kind: "no_plan" };
 
-    // The trial holds its own member limit, below the band's (Kd, RULINGS 2026-09-29).
-    const trialSeatCap = plan.seat_cap === null ? GYM_TRIAL_MEMBERS : Math.min(plan.seat_cap, GYM_TRIAL_MEMBERS);
+    const trialSeatCap = plan.seatCap;
     const inserted = await tx<{ id: string; status: string; trial_ends_at: Date | null }[]>`
-      INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, trial_ends_at, trial_seat_cap, provider, trial_device_hash)
+      INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, trial_ends_at, trial_seat_cap, trial_member_scans, provider, trial_device_hash)
       VALUES ('gym', ${input.gymId}, ${plan.id}, 'trialing',
-              now() + ${plan.trial_days} * INTERVAL '1 day', ${trialSeatCap}, 'none', ${input.deviceHash})
+              now() + ${plan.trialDays} * INTERVAL '1 day', ${trialSeatCap}, ${GYM_TRIAL_SCANS}, 'none', ${input.deviceHash})
       RETURNING id, status, trial_ends_at`;
     const row = inserted[0];
     if (row === undefined) throw new Error("subscription insert returned no row");
@@ -2325,7 +2412,8 @@ export async function startGymTrial(
       follows_paid_by: null,
       seat_cap: trialSeatCap,
       plan_seat_cap: trialSeatCap,
-      price_minor: plan.price_minor,
+      plan_code: plan.code,
+      price_minor: plan.priceMinor,
       currency: plan.currency,
       current_period_end: null,
       cancel_at_period_end: false,
@@ -2333,6 +2421,7 @@ export async function startGymTrial(
       provider: "none",
       pending_seat_cap: null,
       pending_price_minor: null,
+      pending_plan_code: null,
       pending_from: null,
       trial_seat_cap: trialSeatCap,
       kept_seat_cap: null,
@@ -2394,8 +2483,11 @@ export async function checkTrialFirstPeople(tx: TransactionSql, gymId: string): 
   // are counted once however many accounts their email has (`trial_person_key`; an account
   // with no address is its own person): an invitation to `asha+again@…` makes a new account,
   // and it is still Asha (the passes' re-check, High-1). That gym counts only when its free trial began before this one and it never paid.
-  // A gym on a free trial holds 100 members at a time (`GYM_TRIAL_MEMBERS`), so the whole list
-  // is read: 18–20 ms for 100 people who were each in 3 other gyms (`.cost/measure-2d-trial-check.mts`).
+  // A gym on a free trial holds up to its list's biggest size (2,000 since 4a-i; 100 before), and the whole
+  // list is read on every join, under the gym's lock: measured 2026-12-16 on the local database, each person
+  // in 3 other gyms, the trial left running, a median of 10.3 ms at 100 people and 47.8 ms at 2,000
+  // (`.cost/4a-i/trial-check.mts`). The database's time, not the server's: the joins of that one gym wait
+  // their turn, nobody else does.
   const rows = await tx<{ gym_id: string; came: number; owner_was_there: boolean }[]>`
     WITH me AS (
       -- "The owner" is whoever started this trial (4b-ii): a gym handed over during its trial
@@ -2487,6 +2579,8 @@ interface RawGymSubscription {
   /** The limit in force: a paid trial's is its free trial's until a payment is taken. */
   seat_cap: number | null;
   plan_seat_cap: number | null;
+  /** The plan's own code: which row of the price list is the business's (4b-i). */
+  plan_code: string;
   price_minor: number;
   currency: string;
   current_period_end: Date | null;
@@ -2505,6 +2599,7 @@ interface RawGymSubscription {
   follows_paid_by_you?: boolean | null;
   pending_seat_cap: number | null;
   pending_price_minor: number | null;
+  pending_plan_code: string | null;
   pending_from: Date | null;
   trial_seat_cap: number | null;
   kept_seat_cap: number | null;
@@ -2519,6 +2614,7 @@ function toGymSubscription(raw: RawGymSubscription): GymSubscriptionRow {
     trialEndsAt: raw.trial_ends_at,
     seatCap: raw.seat_cap,
     planSeatCap: raw.plan_seat_cap,
+    planCode: raw.plan_code,
     priceMinor: raw.price_minor,
     currency: raw.currency,
     currentPeriodEnd: raw.current_period_end,
@@ -2534,7 +2630,7 @@ function toGymSubscription(raw: RawGymSubscription): GymSubscriptionRow {
     pending:
       raw.pending_from === null || raw.pending_price_minor === null || raw.pending_seat_cap === null
         ? null
-        : { seatCap: raw.pending_seat_cap, priceMinor: raw.pending_price_minor, from: raw.pending_from },
+        : { seatCap: raw.pending_seat_cap, priceMinor: raw.pending_price_minor, from: raw.pending_from, planCode: raw.pending_plan_code },
     kept: raw.kept_seat_cap === null || raw.kept_members === null ? null : { seatCap: raw.kept_seat_cap, members: raw.kept_members },
     fitted:
       raw.fitted_asked_seat_cap === null || raw.fitted_members === null
@@ -2548,13 +2644,13 @@ export async function gymLiveSubscription(sql: SqlOrTx, gymId: string): Promise<
   const rows = await sql<RawGymSubscription[]>`
     SELECT s.status, s.trial_ends_at,
            LEAST(p.seat_cap, s.trial_seat_cap, CASE WHEN s.pending_held_at IS NOT NULL THEN np.seat_cap END) AS seat_cap,
-           p.seat_cap AS plan_seat_cap, s.trial_seat_cap, p.price_minor, p.currency,
+           p.seat_cap AS plan_seat_cap, p.code AS plan_code, s.trial_seat_cap, p.price_minor, p.currency,
            s.current_period_end, s.cancel_at_period_end, s.cancel_sent_at, s.provider, CASE WHEN s.handed_over_at IS NOT NULL THEN COALESCE((SELECT hu.display_name FROM users hu WHERE hu.id = s.handed_over_from), '') END AS handed_over_by,
            CASE WHEN s.handed_over_at IS NOT NULL
                      AND CASE s.provider WHEN 'paddle' THEN s.handed_over_end_sent_at WHEN 'razorpay' THEN s.cancel_taken_at END IS NOT NULL
                      AND s.cancel_at_period_end AND s.status IN ('trialing','active') THEN s.current_period_end END AS next_plan_from,
            fo.follows_paid_by,
-           ap.seat_cap AS pending_seat_cap, ap.price_minor AS pending_price_minor, s.pending_from,
+           ap.seat_cap AS pending_seat_cap, ap.price_minor AS pending_price_minor, ap.code AS pending_plan_code, s.pending_from,
            CASE WHEN lc.failure = 'too_many_members' AND s.pending_plan_id IS NULL AND lc.recent THEN lc.seat_cap END AS kept_seat_cap,
            CASE WHEN lc.failure = 'too_many_members' AND s.pending_plan_id IS NULL AND lc.recent THEN lc.members_counted END AS kept_members,
            CASE WHEN lc.state = 'done' AND lc.asked_seat_cap IS NOT NULL AND s.pending_plan_id IS NULL AND lc.recent THEN lc.asked_seat_cap END AS fitted_asked_seat_cap,

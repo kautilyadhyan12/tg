@@ -942,7 +942,7 @@ d("orgs routes (real Postgres)", () => {
 
     // And it lets go again, so the field is a fact about today rather than a
     // one-way flag.
-    await subscribeGym(org.org.id, "org_b1_in_m");
+    await subscribeGym(org.org.id, "org_s200_in_m");
     expect((await read())?.orgCanConfirm).toBe(true);
   });
 
@@ -988,7 +988,7 @@ d("orgs routes (real Postgres)", () => {
 
     // And the ordinary direction, which is the worse defect if it breaks: a gym
     // that is paying perfectly well must not be described as unable to confirm.
-    await subscribeGym(org.org.id, "org_b1_in_m");
+    await subscribeGym(org.org.id, "org_s200_in_m");
     const healthy = await post("/v1/orgs/join", { code: org.joinCode.code }, {
       cookies: member.cookies,
     });
@@ -1501,7 +1501,7 @@ d("orgs routes (real Postgres)", () => {
     const owner = await makeUser("rment-owner");
     const member = await makeUser("rment-member");
     const org = await makeOrg(owner.cookies, "Orgs Test Remove Ent");
-    await subscribeGym(org.org.id, "org_b1_in_m"); // member_entitlements = the gym-member doc
+    await subscribeGym(org.org.id, "org_s200_in_m"); // member_entitlements = the gym-member doc
     await joinAsMember(member.cookies, org, owner.cookies);
 
     const warm = await get("/v1/entitlements/me", { cookies: member.cookies });
@@ -1523,7 +1523,7 @@ d("orgs routes (real Postgres)", () => {
       entitlements: { history_days: number };
     };
     expect(afterBody.source).toBe("free");
-    expect(afterBody.entitlements.history_days).toBe(90);
+    expect(afterBody.entitlements.history_days).toBe(7);
   });
 
   it("removing twice answers the same, and removing somebody who was never a member is a 404", { timeout: 60_000 }, async () => {
@@ -2037,7 +2037,7 @@ d("orgs routes (real Postgres)", () => {
     const owner = await makeUser("ent-owner");
     const member = await makeUser("ent-member");
     const org = await makeOrg(owner.cookies, "Orgs Test Ent");
-    await subscribeGym(org.org.id, "org_b1_in_m"); // member_entitlements = the gym-member doc
+    await subscribeGym(org.org.id, "org_s200_in_m"); // member_entitlements = the gym-member doc
 
     // Populate the cache with the free answer FIRST — without this read the
     // assertion below passes on a cold cache and proves nothing.
@@ -2048,7 +2048,7 @@ d("orgs routes (real Postgres)", () => {
       entitlements: { history_days: number };
     };
     expect(beforeBody.source).toBe("free");
-    expect(beforeBody.entitlements.history_days).toBe(90);
+    expect(beforeBody.entitlements.history_days).toBe(7);
 
     // APPLYING GRANTS NOTHING. This is the ruling's entire content on the
     // entitlements side, and it is asserted BETWEEN the two reads rather than
@@ -2062,7 +2062,7 @@ d("orgs routes (real Postgres)", () => {
       entitlements: { history_days: number };
     };
     expect(pendingBody.source).toBe("free");
-    expect(pendingBody.entitlements.history_days).toBe(90);
+    expect(pendingBody.entitlements.history_days).toBe(7);
 
     const confirmed = await post(
       `/v1/orgs/${org.org.id}/applications/${applicationId}/confirm`,
@@ -2090,7 +2090,7 @@ d("orgs routes (real Postgres)", () => {
     const owner = await makeUser("guard-owner");
     const waiting = await makeUser("guard-waiting");
     const org = await makeOrg(owner.cookies, "Orgs Test Guard", { ...AGREED_TERMS, trainsHere: false });
-    await subscribeGym(org.org.id, "org_b1_in_m"); // a gym whose plan grants the member block
+    await subscribeGym(org.org.id, "org_s200_in_m"); // a gym whose plan grants the member block
     await applyWithCode(waiting.cookies, org.joinCode.code);
 
     // 1. The §4.1 entitlement resolver — the money one.
@@ -2270,7 +2270,7 @@ d("orgs routes (real Postgres)", () => {
 
     // The gym starts paying by a route that busts nobody's cache — which is
     // what a subscription webhook looked like before P3 existed.
-    await subscribeGym(org.org.id, "org_b1_in_m");
+    await subscribeGym(org.org.id, "org_s200_in_m");
 
     const retype = await post(
       "/v1/orgs/join",
@@ -5912,16 +5912,17 @@ d("orgs routes (real Postgres)", () => {
   /** THE RULING, END TO END, AGAINST THE REAL SEEDED PRICE BOOK — not a fixture.
    *
    *  :19129: *"no plan choice at signup · EVERY gym trials at the SAME limit, 300
-   *  members"*. The repo expresses that as "the lowest-capped active monthly org
-   *  plan in the gym's currency" rather than as a literal 300, so the only thing
+   *  members"*. The repo expresses that as "the biggest-capped active monthly org
+   *  plan with a trial in the gym's currency" (`trialPlanFor`) rather than as a literal, so the only thing
    *  that can prove the ruling holds is asserting the NUMBER a US gym actually
    *  gets. A fixture plan here would assert the mechanism and say nothing about
    *  the ruling — :18652's C/H-1 exactly, tests pointed at a plan nobody is on.
    *
-   *  100 members (RULINGS 2026-09-29; 200 before) and 10 days (RULINGS 2026-09-23; the
-   *  length is `GYM_TRIAL_DAYS` in `@app/shared`); the window is wide because the clock is
-   *  the database's, not this process's. */
-  it("an owner starts the gym's 10-day trial and gets 100 members", { timeout: 30_000 }, async () => {
+   *  Since 2026-12-16 (Kd, rulings/2026-12-16-4a-i.md) the trial holds the BIGGEST size of the
+   *  gym's own list, 2,000 (100 before, the smallest), for 15 days (10 before; the length is
+   *  `GYM_TRIAL_DAYS` in `@app/shared`); the window is wide because the clock is the database's,
+   *  not this process's. */
+  it("an owner starts the gym's 15-day trial and gets 2,000 members", { timeout: 30_000 }, async () => {
     const owner = await makeUser("trial-ok");
     const org = await makeOrg(owner.cookies, "Orgs Test Trial Ok", { country: "US", plan: null });
 
@@ -5931,13 +5932,13 @@ d("orgs routes (real Postgres)", () => {
     const body = JSON.parse(res.body) as TrialBody;
     expect(body.outcome).toBe("started");
     expect(body.subscription.status).toBe("trialing");
-    expect(body.subscription.seatCap).toBe(100);
+    expect(body.subscription.seatCap).toBe(2000);
 
     const endsAt = body.subscription.trialEndsAt;
     if (endsAt === null) throw new Error("a trial with no end date is not a trial");
     const days = (Date.parse(endsAt) - Date.now()) / 86_400_000;
-    expect(days).toBeGreaterThan(9);
-    expect(days).toBeLessThan(11);
+    expect(days).toBeGreaterThan(14);
+    expect(days).toBeLessThan(16);
 
     // Read the ROW back rather than trusting the response about itself: this is
     // the first statement in the product that has ever written `subscriptions`,
@@ -5953,7 +5954,7 @@ d("orgs routes (real Postgres)", () => {
       SELECT action, target_id, meta FROM audit_log
       WHERE gym_id = ${org.org.id} AND action = 'org.trial_started'`;
     expect(audit).toHaveLength(1);
-    expect(audit[0]?.meta["seatCap"]).toBe("100");
+    expect(audit[0]?.meta["seatCap"]).toBe("2000");
     // THE ROW POINTS AT THE SUBSCRIPTION IT NAMES (T3 round 1, Low-6). It said
     // `targetType: 'subscription'` while carrying the GYM's id, so it could not
     // be joined to the thing it was about — and P3's Done gate asks that any
@@ -5964,10 +5965,10 @@ d("orgs routes (real Postgres)", () => {
     expect(audit[0]?.target_id).not.toBe(org.org.id);
   });
 
-  /** A trial lets in 100 members, not 101 (RULINGS 2026-09-29), on the real
-   *  seeded band. 99 members are written straight in; the 100th and 101st come
-   *  through the front desk's Confirm. */
-  it("a trial confirms the 100th member and refuses the 101st", { timeout: 60_000 }, async () => {
+  /** A trial lets in 2,000 members, not 2,001 (Kd, 2026-12-16: up to the biggest size the
+   *  business can buy), on the real seeded list. 1,999 members are written straight in; the
+   *  2,000th and 2,001st come through the front desk's Confirm. */
+  it("a trial confirms the 2,000th member and refuses the 2,001st", { timeout: 60_000 }, async () => {
     const owner = await makeUser("trial-fill");
     const org = await makeOrg(owner.cookies, "Orgs Test Trial Fill", { country: "US", plan: null, ...AGREED_TERMS, trainsHere: false });
     await confirmOwnerOf(sql, org.org.id);
@@ -5977,17 +5978,17 @@ d("orgs routes (real Postgres)", () => {
     const filler = await sql<{ id: string }[]>`
       INSERT INTO users (display_name, email)
       SELECT 'Trial fill', 'orgs-t-trial-fill-' || g || '-' || ${org.org.id} || '@example.com'
-      FROM generate_series(1, 99) g
+      FROM generate_series(1, 1999) g
       RETURNING id`;
     await sql`
       INSERT INTO gym_members (gym_id, user_id, complimentary)
       SELECT ${org.org.id}, id, false FROM users WHERE id IN ${sql(filler.map((u) => u.id))}`;
 
-    const one00 = await makeUser("trial-fill-100");
-    await joinAsMember(one00.cookies, org, owner.cookies);
+    const last = await makeUser("trial-fill-2000");
+    await joinAsMember(last.cookies, org, owner.cookies);
 
-    const one01 = await makeUser("trial-fill-101");
-    const application = await applyWithCode(one01.cookies, org.joinCode.code);
+    const over = await makeUser("trial-fill-2001");
+    const application = await applyWithCode(over.cookies, org.joinCode.code);
     const full = await post(
       `/v1/orgs/${org.org.id}/applications/${application}/confirm`,
       {},
@@ -5996,7 +5997,7 @@ d("orgs routes (real Postgres)", () => {
     expect(full.statusCode).toBe(409);
     const body = JSON.parse(full.body) as { error: string; message: string };
     expect(body.error).toBe("seat_cap_reached");
-    expect(body.message).toMatch(/\b100\b/);
+    expect(body.message).toMatch(/\b2000\b/);
   });
 
   /** THE PROMISE THE WHOLE CARD IS FOR: the gym starts paying (in trial), and its
@@ -6009,10 +6010,10 @@ d("orgs routes (real Postgres)", () => {
    *  only differ if the trial genuinely busted it. Without that first read the
    *  assertion passes on a cold cache and proves nothing (:5543's fixture lesson).
    *
-   *  7 vs 1 is the observable, and it is Kd's own ruling twice over: a gym's
-   *  member gets 7 meal scans a day (RULINGS 2026-09-15) and the free tier gets 1. Read
-   *  through `/v1/entitlements/me` — the resolver — rather than out of the plans
-   *  table, so it is the answer a screen would actually be given. */
+   *  5 for the whole trial vs 3 a month is the observable: a member of a business on its
+   *  free trial gets 5 meal scans for the trial (Kd, 2026-12-16; 7 a day before 4a-i) and the
+   *  free tier gets 3 a month. Read through `/v1/entitlements/me` — the resolver — rather
+   *  than out of the plans table, so it is the answer a screen would actually be given. */
   it("members get the gym plan the moment the trial starts", { timeout: 60_000 }, async () => {
     const owner = await makeUser("trial-ents");
     const org = await makeOrg(owner.cookies, "Orgs Test Trial Ents", { country: "US", plan: null });
@@ -6029,8 +6030,8 @@ d("orgs routes (real Postgres)", () => {
 
     const after = await get("/v1/entitlements/me", { cookies: owner.cookies });
     expect(after.statusCode).toBe(200);
-    expect((JSON.parse(after.body) as { entitlements: { meal_scan: { limit: number } } })
-      .entitlements.meal_scan.limit).toBe(7);
+    expect((JSON.parse(after.body) as { entitlements: { meal_scan: { window: string; limit: number } } })
+      .entitlements.meal_scan).toMatchObject({ window: "trial", limit: 5 });
   });
 
   /** A double tap is a person, not an error — and the assertion with teeth is the
@@ -6049,7 +6050,7 @@ d("orgs routes (real Postgres)", () => {
     expect(second.statusCode).toBe(200);
     const body = JSON.parse(second.body) as TrialBody;
     expect(body.outcome).toBe("already_subscribed");
-    expect(body.subscription.seatCap).toBe(100);
+    expect(body.subscription.seatCap).toBe(2000);
     expect(await readSubs(org.org.id)).toHaveLength(1);
   });
 
@@ -6352,9 +6353,9 @@ d("orgs routes (real Postgres)", () => {
 
     const row = await mineRow(owner.cookies, org.org.id);
     expect(row.subscription?.status).toBe("trialing");
-    // The trial's own 100, the same the trial response asserts — the two
+    // The trial's own 2,000, the same the trial response asserts — the two
     // readers must not be able to disagree about the cap.
-    expect(row.subscription?.seatCap).toBe(100);
+    expect(row.subscription?.seatCap).toBe(2000);
     expect(row.subscription?.trialEndsAt).not.toBeNull();
   });
 

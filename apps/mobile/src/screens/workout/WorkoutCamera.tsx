@@ -1,17 +1,20 @@
+import type { Say } from "@app/movement";
 import type { SavedSet, WorkoutRun } from "@app/shared";
 import { useCameraPermissions } from "expo-camera";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Linking, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { cameraFor, coaches, type CameraExercise } from "../../camera/cameraExercises";
+import { cameraFor, cameraLocked, coaches, type CameraExercise } from "../../camera/cameraExercises";
 import { FOLLOW_TICK_MS, followPress, followSounds, startFollow, type Follow, type FollowPress } from "../../camera/followAlong";
 import { LiveSet } from "../../camera/liveSet";
 import { PoseCameraView } from "../../camera/poseCameraNative";
 import type { TryPress, TrySet } from "../../camera/trySet";
-import { clipFor, clipOf } from "../../camera/voice";
+import type { HowTos } from "../../camera/howTos";
 import { cameraEndOf, sayHowTo } from "../../camera/workoutCamera";
+import { WorkoutCoach } from "../../camera/workoutCoach";
 import { holdWords, type Units } from "../../library/records";
-import { cameraReached, cameraSetOf, canPlan, following, leftOf, nextOf, setOf, type Press } from "../../library/workoutRun";
+import { cameraWithProWords } from "../../library/words";
+import { cameraReached, cameraSetOf, canPlan, following, leftOf, setOf, tracking, type Press } from "../../library/workoutRun";
 import { Button } from "../../look/Button";
 import { CAMERA_OFF } from "../../look/cameraWords";
 import { colours, shadows, sizes } from "../../look/colours";
@@ -24,29 +27,37 @@ import { BoxFoot, BoxPills, BoxRows, BoxSheet, CameraBox, Pill, Row, type BoxPla
 import { CameraSet, REPS_BOX_WORDS, TIME_BOX_WORDS } from "../camera/CameraSet";
 import { CAMERA_OFF_WORDS, FollowAlong, FollowBox, FollowDone } from "../camera/FollowAlong";
 import { useReference } from "../camera/Reference";
-import { ASK_PRIVACY, COUNT_MANUALLY, OPEN_SETTINGS, REST_BOX_HOLD_WORDS, REST_BOX_WORDS, RESUMES_WORDS, START_WITH_CAMERA, askWords, lastSetNumber, restWords } from "./cameraWords";
+import { useCameraReach } from "../library/useCameraReach";
+import { SeeProButton } from "../pro/SeePro";
+import { ASK_ONCE, ASK_PRIVACY, COUNT_MANUALLY, OPEN_SETTINGS, REST_BOX_HOLD_WORDS, REST_BOX_WORDS, RESUMES_WORDS, START_WITH_CAMERA, askWords, lastSetNumber, restWords } from "./cameraWords";
 import { gradeLight } from "./formWords";
 import { countdown, mainWords } from "./words";
 import type { SoundSwitch } from "./WorkoutLayer";
 
 // The camera in the workout (ROADMAP Stage 5 64b-ii; spec Part 2 §11.8 steps 3 to 6; Kd's drawing of 2026-11-28 and his
-// words for its question): as an exercise the camera counts starts, the question, every time; then the camera screen of 53a
+// words for its question): as the first exercise the camera counts starts, the question, once a workout (53j); then the camera screen of 53a
 // unchanged, its box, Follow along and Count this set myself; the set ends by itself at its target with what the camera
 // judged, and the rest after it is read from where the person stands, with the camera off. Every step is the workout's own
 // (`workoutRun.ts`); these screens only draw it and hand the camera's answers in.
 
 /** The camera's set kept while the workout's screen is put away and opened again (the screen goes; the set's engine stays),
- *  and Follow along's timer with it: one of each, for the set being done. */
+ *  and Follow along's timer with it: one of each, for the set being done; and the coach of the whole workout (53j). */
 export interface CameraKeep {
+  coach: (run: WorkoutRun) => WorkoutCoach;
   live: (key: string, make: () => LiveSet) => LiveSet;
   follow: (key: string) => Follow | null;
   setFollow: (key: string, follow: Follow) => void;
 }
 
-export function createCameraKeep(): CameraKeep {
+export function createCameraKeep(howTos: HowTos): CameraKeep {
+  let coach: WorkoutCoach | null = null;
   let live: { key: string; set: LiveSet } | null = null;
   let follow: { key: string; follow: Follow } | null = null;
   return {
+    coach: (run) => {
+      if (coach === null || coach.workoutId !== run.workoutId) coach = new WorkoutCoach(run, howTos);
+      return coach;
+    },
     live: (key, make) => {
       if (live === null || live.key !== key) live = { key, set: make() };
       return live.set;
@@ -89,18 +100,33 @@ function useStartCamera(onGranted: () => void): { off: boolean; go: () => void }
   return { off: off && permission?.granted !== true, go };
 }
 
-/** The question as an exercise the camera counts starts (Kd's words, board 1): from a box at the foot, over the workout's own
- *  screen; asked every time, nothing remembered. */
+/** The camera's words for what KWAZO Pro adds to this exercise of the workout (21e-iv-b). */
+const proWordsOf = (camera: CameraExercise | null): string => cameraWithProWords(camera !== null && coaches(camera) ? "camera_coaches" : "camera_counts");
+
+/** The question as the first exercise the camera counts starts (Kd's words, board 1): from a box at the foot, over the workout's
+ *  own screen; asked once a workout, its answer kept for the exercises after it, which the box says where there are any (53j; Kd,
+ *  2026-12-17). On the free plan, for an exercise that is not its movement's starter
+ *  (21e-iv-b), it is asked as for everybody, and choosing the camera says, in this box, that it comes with KWAZO Pro, with See
+ *  KWAZO Pro and Count manually (Kd's click-through: "option should as before when tap camera option shows see kwazo pro"). */
 export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) => void }) {
   const insets = useSafeAreaInsets();
   const { exercise } = setOf(run);
   const camera = cameraFor(exercise.exercise, exercise.measuredIn);
   const words = askWords(exercise.name, exercise.measuredIn, camera !== null && coaches(camera));
+  const reach = useCameraReach();
+  const locked = cameraLocked(reach, exercise.starter);
+  // Another exercise after this one that the camera may count, on the person's plan: what the answer is kept for.
+  const more = run.exercises.some((e, i) => i > run.ex && e.camera === true && !cameraLocked(reach, e.starter));
+  // Which of the workout's exercises the camera was chosen for, and said to come with KWAZO Pro.
+  const [proFor, setProFor] = useState<number | null>(null);
+  const pro = locked && proFor === run.ex;
   const start = useStartCamera(() => {
     press({ kind: "way", way: "camera" });
   });
+  // The camera's own settings matter only where it can start.
+  const off = start.off && !locked;
   // An exercise with no form rules of its own has no title: its name heads the box.
-  const heading = start.off ? CAMERA_OFF.title : words.title;
+  const heading = off ? CAMERA_OFF.title : words.title;
   return (
     <View style={StyleSheet.absoluteFill}>
       <View style={styles.scrim} />
@@ -108,7 +134,7 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
         <View style={styles.grab} />
         <View style={styles.askHead}>
           <View style={styles.askIcon}>
-            <Icon name={start.off ? "cameraOff" : "camera"} size={24} colour="orangeLight" />
+            <Icon name={off ? "cameraOff" : "camera"} size={24} colour="orangeLight" />
           </View>
           <View style={styles.grow}>
             {heading === null ? null : <Txt kind="eyebrow">{words.eyebrow}</Txt>}
@@ -116,21 +142,27 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
           </View>
         </View>
         <Txt kind="body" colour="text">
-          {start.off ? CAMERA_OFF.line : words.line}
+          {pro ? proWordsOf(camera) : off ? CAMERA_OFF.line : words.line}
         </Txt>
-        {start.off ? null : <Txt kind="small">{ASK_PRIVACY}</Txt>}
+        {off || pro ? null : <Txt kind="small">{ASK_PRIVACY}</Txt>}
+        {off || pro || !more ? null : <Txt kind="strong">{ASK_ONCE}</Txt>}
         <View style={styles.askRow}>
-          <Button
-            label={start.off ? OPEN_SETTINGS : START_WITH_CAMERA}
-            raised
-            onPress={start.off ? () => void Linking.openSettings() : start.go}
-            style={styles.askMain}
-          />
+          {pro ? (
+            <SeeProButton />
+          ) : (
+            <Button
+              label={off ? OPEN_SETTINGS : START_WITH_CAMERA}
+              raised
+              onPress={locked ? () => { setProFor(run.ex); } : off ? () => void Linking.openSettings() : start.go}
+              style={styles.askMain}
+            />
+          )}
           <Button
             label={COUNT_MANUALLY}
             kind="link"
             onPress={() => {
-              press({ kind: "way", way: "hand" });
+              // The camera wanted, and this exercise's left to KWAZO Pro: the ones the camera may count are still counted by it.
+              press(pro ? { kind: "way", way: "hand", choice: "camera" } : { kind: "way", way: "hand" });
             }}
           />
         </View>
@@ -140,13 +172,30 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
 }
 
 /** Start with camera, for a set being counted by hand (board 5), between Reset set and Skip exercise; where the camera is
- *  turned off for the app, the line that says so, with the phone's settings. */
-export function StartCameraLink({ press }: { press: (p: Press) => void }) {
+ *  turned off for the app, the line that says so, with the phone's settings. On the free plan, for an exercise that is not
+ *  its movement's starter (21e-iv-b), a press calls `onLocked`: the workout says under the links that it comes with KWAZO Pro
+ *  (`CameraProSaid`), and the row of links stays as it is. */
+export function StartCameraLink({ run, press, onLocked }: { run: WorkoutRun; press: (p: Press) => void; onLocked: () => void }) {
+  const { exercise } = setOf(run);
+  const locked = cameraLocked(useCameraReach(), exercise.starter);
   const start = useStartCamera(() => {
     press({ kind: "way", way: "camera" });
   });
+  if (locked) return <Button label={START_WITH_CAMERA} kind="link" onPress={onLocked} />;
   if (start.off) return <Button label={OPEN_SETTINGS} kind="link" say={`${CAMERA_OFF.title}. ${OPEN_SETTINGS}`} onPress={() => void Linking.openSettings()} />;
   return <Button label={START_WITH_CAMERA} kind="link" onPress={start.go} />;
+}
+
+/** Under a set's links, once Start with camera was pressed on the free plan for an exercise that is not its movement's
+ *  starter (21e-iv-b): that it comes with KWAZO Pro, with See KWAZO Pro. */
+export function CameraProSaid({ run }: { run: WorkoutRun }) {
+  const { exercise } = setOf(run);
+  return (
+    <View style={styles.proSaid} testID="camera-pro-said">
+      <Txt kind="small" style={styles.centre}>{proWordsOf(cameraFor(exercise.exercise, exercise.measuredIn))}</Txt>
+      <SeeProButton />
+    </View>
+  );
 }
 
 interface HostProps {
@@ -184,6 +233,18 @@ export const WorkoutCameraSet = memo(
     const { exercise } = setOf(props.run);
     const camera = cameraFor(exercise.exercise, exercise.measuredIn);
     const of = cameraSetOf(props.run) ?? "";
+    // The camera starts unasked after the workout's question (53j), so here, where every camera set begins, the phone's own yes is
+    // looked at: without it the workout asks again, whose Start with camera asks the phone (round one, H4).
+    const [permission] = useCameraPermissions();
+    const counting = tracking(props.run);
+    const refused = counting && permission !== null && !permission.granted;
+    const { press } = props;
+    useEffect(() => {
+      if (refused) press({ kind: "askAgain" });
+    }, [refused, of, press]);
+    // Until the phone has said so (a moment), and where it has not: no camera screen, which would open the camera and, taken away
+    // again, cut off what the coach is saying (the re-check's N1).
+    if (refused || (counting && permission === null)) return <View style={styles.page} />;
     if (camera === null || PoseCameraView === null) return <CameraGone of={of} press={props.press} />;
     // One screen for one set: the next set, begun with no rest, gets its own, with its box shut and nothing of the set before
     // still on its way. Reset set keeps the screen, and its box open, and changes the set's name (`of`).
@@ -226,11 +287,24 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera, of }: HostPr
   const timed = exercise.measuredIn === "time";
   // This camera set's own engine, kept by the set's name (`cameraSetOf`): Reset set, and the next set, each get a new one.
   // The exercise's how-to is said on the first set of it the camera counts in this workout, whatever its number, and never in
-  // the middle of a set the app was closed in (`sayHowTo`).
-  const live = keep.live(`${run.workoutId}/${of}`, () => new LiveSet(camera.counts, camera.camera, run.set + 1, sayHowTo(run, exercise.exercise)));
+  // the middle of a set the app was closed in (`sayHowTo`); nor where the rest before has said it, or the member knows it by
+  // now (`howTos.ts`, 53j).
+  const coach = keep.coach(run);
+  const live = keep.live(
+    `${run.workoutId}/${of}`,
+    () => new LiveSet(camera.counts, camera.camera, run.set + 1, sayHowTo(run, exercise.exercise) && coach.howToDue(exercise.exercise, Date.now()), coach.said),
+  );
+  const say = useCallback(
+    (said: Say) => {
+      const clip = coach.clip(said, exercise.exercise);
+      if (clip === null) return;
+      soundNative?.speak(clip, "now", (one, heard) => {
+        coach.told(one, heard, Date.now());
+      });
+    },
+    [coach, exercise.exercise],
+  );
   const [box, setBox] = useState(false);
-  const soundNow = useRef(sound.on);
-  soundNow.current = sound.on;
   const ended = useRef(false);
   // The set's end, or its leaving, is said once: a second press of Set done, or one made as the camera counts the last rep,
   // says nothing more.
@@ -243,7 +317,6 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera, of }: HostPr
     },
     [],
   );
-  const last = nextOf(run) === null;
   // The count is not the camera's alone once the person changed it: no "Great form." then (the camera hunt's B7).
   const byHand = run.count !== (run.cam?.done ?? 0);
   const endSet = useCallback(() => {
@@ -251,12 +324,9 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera, of }: HostPr
     said.current = true;
     ended.current = true;
     const end = live.end(byHand);
-    press({ kind: "cameraDone", of, end: cameraEndOf(end) });
-    if (!soundNow.current) return;
-    const clip = last ? clipFor("workout complete") : end.say === null ? null : clipOf(end.say);
-    // True whenever it is heard: said even after a long line before it (the camera hunt's B4).
-    if (clip !== null) soundNative?.speak(clip, true);
-  }, [live, press, last, of, byHand]);
+    // The workout's coach says it, with the rest's own lines (`WorkoutCoach.hear`).
+    press({ kind: "cameraDone", of, end: cameraEndOf(end), say: end.say });
+  }, [live, press, of, byHand]);
   // At its target the set ends by itself, with what the camera judged of it.
   const reached = cameraReached(run);
   useEffect(() => {
@@ -314,6 +384,7 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera, of }: HostPr
       of={timed ? `/ ${holdWords(target)}` : `/ ${String(target)}`}
       paused={run.paused}
       sound={sound.on}
+      say={say}
       now={{ byHand: run.count - (run.cam?.seenReps ?? 0), target }}
       stopped={null}
       reference={reference("tile", !run.paused)}
@@ -372,15 +443,18 @@ function FollowHost({ run, units, sound, press, keep, onEnd, camera }: HostProps
   const [box, setBox] = useState(false);
   const soundNow = useRef(sound.on);
   soundNow.current = sound.on;
+  const coach = keep.coach(run);
   useEffect(() => {
     keep.setFollow(key, made.follow);
     if (!made.fresh || !soundNow.current) return;
-    const clip = clipFor("get ready");
+    const clip = coach.line("get ready");
     if (clip !== null) soundNative?.speak(clip);
-  }, [keep, key, made]);
+  }, [keep, key, made, coach]);
+  // Gone, the clip's coach falls silent; a set that ended has its rest's lines said over the rest (53j).
+  const ended = useRef(false);
   useEffect(
     () => () => {
-      soundNative?.hush();
+      if (!ended.current) soundNative?.hush();
     },
     [],
   );
@@ -400,10 +474,10 @@ function FollowHost({ run, units, sound, press, keep, onEnd, camera }: HostProps
       if (!soundNow.current) return;
       const heard = followSounds(before, after, p, now);
       for (const beep of heard.beeps) soundNative?.play(beep);
-      const clip = heard.say === null ? null : clipFor(heard.say);
-      if (clip !== null) soundNative?.speak(clip, heard.say === "set complete");
+      const clip = heard.say === null ? null : coach.line(heard.say);
+      if (clip !== null) soundNative?.speak(clip, heard.say === "set complete" ? "lasting" : "now");
     },
-    [keep, key, press],
+    [keep, key, press, coach],
   );
   // The workout paused by itself (away from the app too long): the clip's timer with it.
   useEffect(() => {
@@ -441,6 +515,7 @@ function FollowHost({ run, units, sound, press, keep, onEnd, camera }: HostProps
           follow={follow}
           press={pressFollow}
           onDone={() => {
+            ended.current = true;
             press({ kind: "followed", done: exercise.measuredIn === "time" ? Math.floor(follow.doneMs / 1000) : follow.reps });
           }}
         />
@@ -606,6 +681,9 @@ const styles = StyleSheet.create({
   // The main button as wide as its words on one line, growing into the room left; on a small phone or at the largest text,
   // Count manually goes under it, centred (the 64b-ii walk: "Start with camera" broke in two at 720 by 1520).
   askRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", columnGap: 8, rowGap: 4, marginTop: 12 },
+  centre: { textAlign: "center" },
+  // What a press of Start with camera says in its place on the free plan (21e-iv-b).
+  proSaid: { alignItems: "center", gap: 6 },
   askMain: { flexGrow: 1 },
   label: { fontFamily: fonts.bold, letterSpacing: 1.54 },
   restTop: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-start", gap: 10, paddingHorizontal: 16, paddingBottom: 8 },

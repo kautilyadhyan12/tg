@@ -21,6 +21,8 @@ import { MONTHS_SHORT } from "./visitsView";
 // (apps/web/src/pages/console/receiptView.js), so the phone and the printed receipt never differ.
 
 export const myMembershipPath = (gymId: string) => `/v1/orgs/${encodeURIComponent(gymId)}/my-membership`;
+/** My membership as this phone reads it: an iPhone asks whose bills Apple's rule keeps out of the app (41l-ii). */
+export const myMembershipReadPath = (gymId: string, iphone: boolean) => `${myMembershipPath(gymId)}${iphone ? "?iphone=true" : ""}`;
 export const myReceiptPath = (gymId: string, number: number) => `${myMembershipPath(gymId)}/receipts/${String(number)}`;
 
 /** "4 Oct 2026"; the day as it came for one that cannot be read. */
@@ -133,7 +135,8 @@ export interface FeeItem {
   membershipId: string;
 }
 
-/** Every fee of these memberships, newest day first. */
+/** Every fee of these memberships, newest day first. A fee buys nothing, so it is paid in the app on an iPhone too, even
+ *  on a membership whose bills Apple's rule keeps out (41l-ii). */
 export function feesOf(memberships: readonly MyMembership[]): FeeItem[] {
   return memberships
     .flatMap((m) => m.fees.map((fee) => ({ fee, currency: m.currency, membership: m.name, membershipId: m.id })))

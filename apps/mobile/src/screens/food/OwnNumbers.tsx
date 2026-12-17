@@ -6,6 +6,9 @@ import { Options } from "../../look/Choice";
 import { Field } from "../../look/Field";
 import { Sheet } from "../../look/Sheet";
 import { Txt } from "../../look/Txt";
+import { colours } from "../../look/colours";
+import { ExampleOwnNumbers } from "../pro/proExamples";
+import { GROUND, ProTeaser, useProNow } from "../pro/ProTeaser";
 import { useSession } from "../../session/SessionProvider";
 import { count } from "../dashboard/words";
 import { fourWords, holdWords, macroKcal, wholeNumber } from "./numbers";
@@ -43,6 +46,9 @@ export function OwnNumbers({
 }) {
   const { session } = useSession();
   const { height } = useWindowDimensions();
+  // One's own numbers are KWAZO Pro's (21e-iii): for a free person My own shows a look of the boxes under KWAZO Pro,
+  // and only the app's plan is saved.
+  const free = useProNow() === "free";
   const start = targets.own ?? targets.appTargets;
   const typedFrom = (): Record<Key, string> => ({
     kcal: start === null ? "" : String(start.kcal),
@@ -111,7 +117,13 @@ export function OwnNumbers({
         }}
         disabled={busy}
       />
-      {choice === "own" ? (
+      {choice === "own" && free ? (
+        <View style={styles.proBox}>
+          <ProTeaser place="ownNumbers" ground={GROUND.inner} inset={12} peek={175}>
+            <ExampleOwnNumbers />
+          </ProTeaser>
+        </View>
+      ) : choice === "own" ? (
         <>
           <View style={styles.fields}>
             {FIELDS.map((f) => (
@@ -143,6 +155,7 @@ export function OwnNumbers({
           {trouble ?? hold}
         </Txt>
       )}
+      {choice === "own" && free ? null : (
       <Button
         label={choice === "own" ? "Use my numbers" : "Use the app’s plan"}
         wide
@@ -152,6 +165,7 @@ export function OwnNumbers({
           void save();
         }}
       />
+      )}
       </ScrollView>
     </Sheet>
   );
@@ -161,4 +175,5 @@ const styles = StyleSheet.create({
   list: { gap: 12, paddingBottom: 4 },
   fields: { flexDirection: "row", flexWrap: "wrap", columnGap: 10, rowGap: 12 },
   half: { flexGrow: 1, flexBasis: 140 },
+  proBox: { borderRadius: 16, borderWidth: 1, borderColor: colours.lineStrong, backgroundColor: colours.raised, padding: 12 },
 });

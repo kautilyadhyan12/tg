@@ -42,6 +42,15 @@ export async function savedState(tx: TransactionSql, id: string, userId: string,
   return r === undefined ? { kind: "none" } : r.mine ? { kind: "removed" } : { kind: "theirs" };
 }
 
+/** How many exercises the person's own saved workout holds, an exercise done twice counted twice (its places). */
+export async function exercisesOf(tx: TransactionSql, id: string, userId: string): Promise<number> {
+  const rows = await tx<{ n: number }[]>`
+    SELECT count(DISTINCT s.exercise_place)::int AS n
+    FROM saved_workout_sets s JOIN saved_workouts w ON w.id = s.saved_workout_id
+    WHERE s.saved_workout_id = ${id} AND w.user_id = ${userId}`;
+  return rows[0]?.n ?? 0;
+}
+
 export async function countOf(tx: TransactionSql, userId: string): Promise<number> {
   const rows = await tx<{ n: number }[]>`SELECT count(*)::int AS n FROM saved_workouts WHERE user_id = ${userId}`;
   return rows[0]?.n ?? 0;

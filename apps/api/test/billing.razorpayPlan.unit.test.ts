@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import {
   razorpayInvoiceListSchema,
+  razorpayPaymentSchema,
   razorpayPayLinkSchema,
   razorpaySubscriptionSchema,
   type RazorpayInvoice,
@@ -12,9 +13,11 @@ import {
 } from "@app/shared";
 import { describe, expect, it } from "vitest";
 import {
+  newestPaidBill,
   oldestOwedInvoice,
   razorpayCancelOutcome,
   razorpayOwes,
+  razorpayPaidFrom,
   razorpayPaidThrough,
   type CancelOutcome,
   type CancelRow,
@@ -209,5 +212,57 @@ describe("a Razorpay page link", () => {
   ];
   it.each(table)("%s → %s", (link, ok) => {
     expect(razorpayPayLinkSchema.safeParse(link).success).toBe(ok);
+  });
+});
+
+// India's prices are paid only from India (4b-ii). The real answers are Razorpay's own, from the test account on
+// 2026-12-17: an Indian bank's Visa, its ₹5 check, UPI, and a foreign test card refused at Subscribe and at a changed card.
+describe("where a payment came from", () => {
+  const real = fixture("razorpay-payment-origins.json") as Record<string, Record<string, unknown>>;
+  const read = (payment: unknown) => razorpayPaidFrom(razorpayPaymentSchema.parse(payment));
+  const card = real["indianCard"] ?? {};
+  const table: [string, unknown, "india" | "abroad" | "unsaid"][] = [
+    ["an Indian bank's Visa", real["indianCard"], "india"],
+    ["an Indian bank's Visa, its ₹5 check given back", real["indianCardCheck"], "india"],
+    ["UPI, which has no card", real["upi"], "india"],
+    ["a foreign card at Subscribe, whose bank Razorpay names as an Indian one", real["foreignCardAtSubscribe"], "abroad"],
+    ["a foreign card at a changed card", real["foreignCardAtCardChange"], "abroad"],
+    ["an Indian bank's Mastercard", { ...card, card: { network: "MasterCard", issuer: "HDFC", international: false } }, "india"],
+    ["an Indian bank's RuPay", { ...card, card: { network: "RuPay", issuer: "SBIN", international: false } }, "india"],
+    // Razorpay's documents: "This attribute will not be set for the card issued by a foreign bank" (HSBC India, Amex India).
+    ["an Indian card of a foreign bank, with no bank named", { ...card, card: { network: "American Express", issuer: null, international: false } }, "india"],
+    ["a bank account (e-mandate), which has no card", { ...card, method: "emandate", card: undefined }, "india"],
+    ["only the card marked foreign", { ...card, international: false, card: { international: true } }, "abroad"],
+    ["only the payment marked foreign", { ...card, international: true, card: { international: false } }, "abroad"],
+    ["only the payment marked, and the card not shown", { ...card, international: true, card: null }, "abroad"],
+    ["neither mark there", { ...card, international: undefined, card: undefined }, "unsaid"],
+    ["both marks null", { ...card, international: null, card: { international: null } }, "unsaid"],
+    ["marks that are no yes or no", { ...card, international: "no", card: { international: 0 } }, "unsaid"],
+    ["no mark on the payment, an Indian card", { ...card, international: undefined }, "india"],
+  ];
+  it.each(table)("%s", (_name, payment, from) => {
+    expect(read(payment)).toBe(from);
+  });
+
+  it("a mark Razorpay sends in a new shape never stops a payment being read, so a refund is never held up", () => {
+    expect(razorpayPaymentSchema.safeParse({ ...card, international: "yes", card: "hidden" }).success).toBe(true);
+  });
+
+  it("the newest paid bill's payment is the one asked about: never another plan's, an unpaid one's, or an older month's", () => {
+    const mine = "sub_ThrbKTOqIAPlzK";
+    const bill = (over: Partial<RazorpayInvoice>): RazorpayInvoice => ({ id: "inv_ThvJuDTjESSOx9", entity: "invoice", status: "paid", subscription_id: mine, payment_id: "pay_AAAAAAAAAAAAAA", paid_at: 100, created_at: 90, ...over });
+    expect(newestPaidBill(mine, [])).toBeNull();
+    expect(newestPaidBill(mine, [bill({ status: "issued", payment_id: null, paid_at: null })])).toBeNull();
+    expect(newestPaidBill(mine, [bill({ subscription_id: "sub_BBBBBBBBBBBBBB" })])).toBeNull();
+    // Paid, and the bill names no payment: not the same as no bill paid (round one, H1).
+    expect(newestPaidBill(mine, [bill({ payment_id: null })])).toEqual({ paymentRef: null, paidAt: 100 });
+    expect(newestPaidBill(mine, [bill({ payment_id: "pay_OLDOLDOLDOLDOL", paid_at: 50 }), bill({ payment_id: null, paid_at: 200 })])).toEqual({ paymentRef: null, paidAt: 200 });
+    const older = bill({ payment_id: "pay_OLDOLDOLDOLDOL", paid_at: 50 });
+    const newer = bill({ payment_id: "pay_NEWNEWNEWNEWNE", paid_at: 200 });
+    const owed = bill({ payment_id: null, status: "issued", paid_at: null, created_at: 300 });
+    expect(newestPaidBill(mine, [newer, owed, older])).toEqual({ paymentRef: "pay_NEWNEWNEWNEWNE", paidAt: 200 });
+    expect(newestPaidBill(mine, [older, newer, owed])).toEqual({ paymentRef: "pay_NEWNEWNEWNEWNE", paidAt: 200 });
+    // A bill with no time of payment is placed by when it was made.
+    expect(newestPaidBill(mine, [older, bill({ payment_id: "pay_MADEMADEMADEMA", paid_at: null, created_at: 60 })])).toEqual({ paymentRef: "pay_MADEMADEMADEMA", paidAt: null });
   });
 });

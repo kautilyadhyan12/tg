@@ -938,6 +938,27 @@ describe('an online class on the Calendar', () => {
     expect(screen.queryByRole('group', { name: 'Online class' })).toBeNull();
   });
 
+  it('at a business in London, the class panel says members on an iPhone cannot buy what includes it in the app; in the United States it does not (41l-ii)', async () => {
+    const IPHONE_LINE = /^While this class is online, Apple's App Store rules stop members using an iPhone from buying or paying in the app/;
+    api.getMine.mockResolvedValue({ data: { orgs: [{ ...ORG, country: 'GB' }], formerOrgs: [] } });
+    api.getClassWeek.mockResolvedValue(week({ sessions: [online(), YOGA_WED] }));
+    const london = draw();
+    await openDay('Spin on Tue 22 Sep 2026 at 18:00, online');
+    fireEvent.click(screen.getByRole('button', { name: 'Change link' }));
+    const box = within(screen.getByRole('group', { name: 'Online class' }));
+    expect(box.getByTestId('online-iphone').textContent).toMatch(IPHONE_LINE);
+    london.unmount();
+
+    resetConsoleOrgs();
+    api.getMine.mockResolvedValue({ data: { orgs: [{ ...ORG, country: 'US' }], formerOrgs: [] } });
+    draw();
+    await openDay('Spin on Tue 22 Sep 2026 at 18:00, online');
+    fireEvent.click(screen.getByRole('button', { name: 'Change link' }));
+    const usBox = within(screen.getByRole('group', { name: 'Online class' }));
+    expect(usBox.getByLabelText('Video link')).toBeTruthy();
+    expect(usBox.queryByTestId('online-iphone')).toBeNull();
+  });
+
   it('with no link yet it says so and the button adds it; a class at the gym offers Make it online', async () => {
     api.getClassWeek.mockResolvedValue(week({ sessions: [online({ onlineLink: null }), day({ id: 'x3', localDate: '2026-09-25' })] }));
     draw();

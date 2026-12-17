@@ -605,7 +605,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
      - 1d-iii. **A bigger or smaller size.** Razorpay refuses to change what an Indian card, UPI or bank mandate charges (tried 2026-10-01), so a new size is a new plan the gym approves in Razorpay's window. Split that day in two:
        - 1d-iii-a. [x] **A bigger size** — merged 2026-10-01 (PR #146).
        - 1d-iii-b. [x] **A smaller size** — merged 2026-10-01 (PR #148).
-     - 1d-iv. [ ] **UPI AutoPay** (Kd, 2026-10-21: *"KEEP UPI TO ROADMAP WILL DO LATER"*): switched on in Razorpay's dashboard (Subscriptions, Settings, UPI) and checked in its window. Razorpay takes UPI and cards only up to ₹15,000 a debit, so the ₹19,000, ₹26,500 and ₹36,500 sizes are paid by bank mandate: options to Kd in its plan.
+     - 1d-iv. [ ] **UPI AutoPay** (Kd, 2026-10-21: *"KEEP UPI TO ROADMAP WILL DO LATER"*): switched on in Razorpay's dashboard (Subscriptions, Settings, UPI) and checked in its window. Razorpay takes UPI and cards only up to ₹15,000 a debit; since 4b-i every rupee size is under it (₹6,499 the most), so no size needs a bank mandate.
    - 1e. [x] **Paddle's window filled in** — merged 2026-10-01 (PR #142).
    - 1f. [x] **The two extra passes' fixes** — merged 2026-10-01 (PR #149).
    - 1g. [x] **Keep my plan for a Paddle plan set to end** — merged 2026-10-20 (PR #325).
@@ -625,10 +625,14 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - 2h. [x] **The two extra passes' fixes** — merged 2026-10-17 (PR #310).
 3. ~~Gym-collects-from-members~~ **Re-planned 2026-09-22 as Stage 2 item 18** (18c is this line; 18a, 18b and the Connect buttons are new).
 4. **The price list of 2026-12-09** (Kd, `rulings/2026-12-09-business-prices-plan.md`; `handoff/2026-12-09-business-prices-plan.md` keeps the plan: read both before any plan). Built in feature folder 1 (Kd, 2026-12-09), started by name.
-   - 4a. [ ] **Two smaller sizes in dollars**: up to 50 members $39 and up to 100 $59 on Change size; a new business's free trial still holds 100 members. Risky.
-   - 4b. [ ] **India's own price list**, after 4a: ₹799 · ₹1,099 · ₹1,499 · ₹3,499 · ₹6,499 for up to 50 · 100 · 200 · 500 · 1,000, more than 1,000 "Contact us"; a member of an Indian business gets 3 photo scans a day; the rupee list paid only by an Indian card, UPI or bank account; the old rupee sizes switched off, never deleted. Risky.
-   - 4c. [ ] **The two extra passes over 4a and 4b**, before a business pays on the new list.
-   - 4d. [ ] **The country already filled in when a business is made**, from the browser's time zone; the owner can change it. A screen job; needs nothing.
+   - 4a. **The free trial, then two smaller sizes in dollars** (split 2026-12-16 in two; Kd changed the trial at 4a's plan, `rulings/2026-12-16-4a-i.md`; `handoff/2026-12-16-4a-i.md` keeps the line as first written):
+     - 4a-i. [x] **A business's free trial: 15 days, up to its biggest size, 5 photo scans for each member in all** · merged 2026-12-16 · PR #837
+     - 4a-ii. [x] **Two smaller sizes in dollars: $39 for up to 50 members, $59 for up to 100** · merged 2026-12-16 · PR #839
+   - 4b. **India's own price list** (split 2026-12-16 in two; `handoff/2026-12-16-4b-i.md` keeps the line as first written):
+     - 4b-i. [x] **India's own price list, 3 photo scans a day** · merged 2026-12-16 · PR #842
+     - 4b-ii. [x] **Paid only from India** · merged 2026-12-17 · PR #845
+   - 4c. [ ] **The two extra passes over 4a and 4b**, before a business pays on the new list; with 4d's one server part (`keepLastTyped`, a press after a lost answer).
+   - 4d. [x] **A new business's country fills itself in, and the owner can change it** · merged 2026-12-17 · PR #847
 
 ## Stage 4 — Launch readiness
 
@@ -791,10 +795,12 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 21d. [ ] **Google's closed test**, 14 days, at least 12 testers: starts once 21a to 21c, 21f, 12e, 14d, 31h and Stage 2's 14a-i and 14a-ii are done (Kd raises his testers' meal scans on the admin page), never waiting for workouts or exercises, which arrive by update. Production access is applied for the day after, while at least 12 testers are still in; publishing waits for the finished app.
     - 21e. **Paying in the app and production** (planned 2026-12-05 on Kd's prices, $7.99 a month and $69.99 a year, and his free plan, `rulings/2026-12-05-21e-plan.md`; split in six, buying first; `handoff/2026-12-05-21e-plan.md` keeps the line as first written and the plan).
       - 21e-i. [x] **A purchase on Google Play reaches the server** · merged 2026-12-13 · PR #794
-      - 21e-ii. [ ] **The plan page and Buy on the phone**: what the paid plan gives, the two prices, Buy through Google Play, Restore, and Settings says the plan and where to manage it. Risky; a new package. Its first step: the two plans in Play Console, `kwazo_pro` with base plans `monthly` and `yearly` (Kd, 2026-12-11; `handoff/2026-12-11-21e-i.md` says what is set up).
-      - 21e-iii. [ ] **What only the paid plan has**: Your meal plan, What to eat's ideas, your own daily numbers, the Nutrients page, the run plan, the pace chart and the predictions; on the free plan each shows a lock, one line and a button to the plan page.
-      - 21e-iv. [ ] **The free plan's limits**: 7 days of history wherever a past day is read (workouts, runs, food, body), nothing deleted; 4 saved workouts of 10 exercises each; the camera on the starter exercises only, one of each family of movement.
-      - 21e-v. [ ] **The two extra passes over paying in the app**, 21e-i to 21e-iv, before anybody outside the testers has it.
+      - 21e-ii. [x] **The plan page and Buy on the phone** · merged 2026-12-13 · PR #817
+      - 21e-iii. [x] **What only the paid plan has** · merged 2026-12-14 · PR #823
+      - 21e-iv. **The free plan's limits** (split 2026-12-14 in two: the history alone touches as many places as 21e-iii; the other two are the Workout section's; the line as first written is in `handoff/2026-12-14-21e-iv-a.md`).
+        - 21e-iv-a. [x] **7 days of history** · merged 2026-12-14 · PR #825
+        - 21e-iv-b. [x] **2 saved workouts of 5 exercises, and the camera on the starter exercises** · merged 2026-12-15 · PR #829
+      - 21e-v. [ ] **The two extra passes over paying in the app**, once, after 41l-i, over paying on both phones: 21e-i to 21e-iv and 41l-i (Kd, 2026-12-16, `rulings/2026-12-16-41l.md`); before anybody outside the testers has it, and before 41m.
       - 21e-vi. [ ] **Production**: Stage 4 item 22 first; the store page's words and pictures with workouts and the camera; a business address; then published, on the free plans until the first paying customer, AWS's credit nearly used or sign-ins near Resend's free limit (`rulings/2026-12-05-release-487003.md`). The iPhone version is feature folder 2's item 41 since 2026-12-05 and no longer waits for this.
     - 21f. [x] **Minutes in the app** · merged 2026-11-09 · PR #512
     - 21g. [x] **The KWAZO wizard: the app's icon, opening screen and store pictures** · merged 2026-11-15 · PR #556
@@ -803,8 +809,10 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 21h-ii. [ ] **No old Android 15 window settings**: ours changed, a library's patched until it ships its own fix.
       - 21h-iii. [ ] **KWAZO on big screens**: every screen sideways on a tablet and an opened folding phone, then no upright lock there.
     - 21i. **Extra photo scans for a member of an Indian business** (Kd, 2026-12-09, `rulings/2026-12-09-business-prices-plan.md`; the plan in `handoff/2026-12-09-business-prices-plan.md`): 100 scans for ₹49, paid once through the store. After 21e-i, 21e-ii and Stage 3's 4b; its two extra passes ride 21e-v if that has not run.
-      - 21i-i. [ ] **A pack bought on Google Play reaches the server**: 100 scans added once; used after the day's own 3, kept until used, never more than 15 a day; a refund takes the unused ones back. Server only. Risky.
-      - 21i-ii. [ ] **Buy more scans on the phone**: where the day's scans run out, a box with the price, Buy and Not now; the extra scans left show beside today's. Risky.
+      - 21i-i. [x] **A pack bought on Google Play reaches the server** · merged 2026-12-15 · PR #831
+      - 21i-ii. [x] **Buy more scans on the phone** · merged 2026-12-16 · PR #833
+      - 21i-iii. [ ] **The extra scans proved on Google Play before testers get them** (Kd, 2026-12-16, `rulings/2026-12-15-21i-ii.md`): on the release day of the first version with Buy, that version on internal test first; `kwazo_scans_100` at ₹49, India only; a licence tester's pack bought, a scan used, refunded, RevenueCat's record read each time (21i-i's H2); only then to testers (`RUNBOOK/google-play.md`). Risky.
+    - 21j. [x] **The dark bar that comes in at the top as a page scrolls** · merged 2026-12-13 · PR #820
 
 **Feature folder 2 — `D:\Projects\ai-home-gym-b`: the member's own day.**
 
@@ -948,22 +956,30 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 39d. [x] **Straight into an Instagram story** — merged 2026-12-08 (PR #767).
     - 39e. [ ] **Share's two extra passes** (security, data integrity) over 39a to 39d, and their fixes: `reviews/share-security.md` and `share-integrity.md` in feature folder 2, a fresh terminal each (Kd, 2026-12-08: later). Risky.
 42. [x] **Every time zone kept by a name every database knows** — merged 2026-12-08 (PR #773).
-41. **The iPhone version** (Kd, 2026-12-05, `rulings/2026-12-05-iphone-plan.md`; moved here from 21e-vi; `handoff/2026-12-05-iphone-plan.md` keeps the plan: read both before any plan). No iPhone and no Mac: GitHub's Mac builds it and runs Apple's simulator, free while the repository is public; ONE sitting with a borrowed iPhone after 41l; the Apple account ($99 a year, `RUNBOOK/apple-developer-account.md`), approved 2026-12-07; the two extra passes once, over 41j to 41l. Built in two folders (Kd, 2026-12-10, `rulings/2026-12-10-41i.md`): feature folder 2 41b-ii to 41h, feature folder 1 41i to 41m. Thirteen jobs:
+41. **The iPhone version** (Kd, 2026-12-05, `rulings/2026-12-05-iphone-plan.md`; moved here from 21e-vi; `handoff/2026-12-05-iphone-plan.md` keeps the plan: read both before any plan). No iPhone and no Mac: GitHub's Mac builds it and runs Apple's simulator, free while the repository is public; ONE sitting with a borrowed iPhone after 41l; the Apple account ($99 a year, `RUNBOOK/apple-developer-account.md`), approved 2026-12-07; the two extra passes over paying once, after 41l-i, over both phones (21e-v; Kd, 2026-12-16, `rulings/2026-12-16-41l.md`). Built in two folders (Kd, 2026-12-10, `rulings/2026-12-10-41i.md`; since 2026-12-15, `rulings/2026-12-15-41b-iii.md`): feature folder 1 41i, feature folder 2 every other. Thirteen jobs:
     - 41a. [x] **The iPhone app builds and opens** — merged 2026-12-09 (PR #776).
     - 41b. **Every screen on an iPhone**, in two (Kd, 2026-12-09, `rulings/2026-12-09-41b-i.md`): the pictures decide what is put right.
       - 41b-i. [x] **The iPhone walk and Instagram's story on iPhone** — merged 2026-12-10 (PR #780).
       - 41b-ii. [x] **What the iPhone pictures show, put right** — merged 2026-12-10 (PR #785).
-      - 41b-iii. [ ] **The opened iPhone Duo filled** (Kd, 2026-12-10, `rulings/2026-12-10-41b-ii.md`): built with Xcode 27.1 and Apple's new start-up (`ios.enableSceneSupport`), which Apple requires from April 2027; sign-in, links and notifications checked again; the Duo's walk green. After 41h, before April 2027. Ordinary.
+      - 41b-iii. [x] **The opened iPhone Duo filled** — merged 2026-12-16 (PR #830).
     - 41c. [x] **The run's voice, motion and steps on iPhone** — merged 2026-12-11 (PR #789).
     - 41d. [x] **A run goes on with the screen locked on iPhone** — merged 2026-12-13 (PR #795).
-    - 41e. [ ] **The heart strap on iPhone** (`heart-rate`), kept through a locked screen. Ordinary.
-    - 41f. [ ] **Apple Health** (`health-connect`'s twin): what item 40 brings from a watch by then, read from Apple Health; the privacy policy names it. Risky.
-    - 41g. [ ] **The camera on iPhone** (`pose-camera`): the same model file, the selfie camera, the same body points handed to the same counting. Ordinary. Exercise folder 1 owns the Android piece: which folder builds 41g and 41h is Kd's word when they are reached.
-    - 41h. [ ] **The iPhone's reading matches Android's**: Kd's exercise videos, uploaded to a place of their own that the check reads (Kd, 2026-12-05), are read in the simulator, and the body points and counts must agree with Android's kept readings within a stated limit: the proof for every exercise, each being data. Ordinary.
+    - 41e. [x] **The heart strap on iPhone** — merged 2026-12-13 (PR #816).
+    - 41f. **Apple Health** (`health-connect`'s twin): what item 40 brings from a watch by then, read from Apple Health; the privacy policy names it. In two (41f-i's plan, 2026-12-13):
+      - 41f-i. [x] **Runs and gym workouts from Apple Health** — merged 2026-12-14 (PR #818).
+      - 41f-ii. [x] **Steps and weight from Apple Health** — merged 2026-12-14 (PR #822).
+    - 41g. [x] **The camera on iPhone** — merged 2026-12-14 (PR #826).
+    - 41h. [x] **The iPhone's reading matches Android's** — merged 2026-12-15 (PR #828).
     - 41i. [x] **KWAZO on TestFlight, set up** — merged 2026-12-11 (PR #788).
-    - 41j. [ ] **Notifications on iPhone**: Apple's key, and the server sends to iPhones as it does to Android. Risky.
-    - 41k. [ ] **Sign in with Apple and with Google on iPhone**, the server's half with it; deleting an account tells Apple; then friends with iPhones are asked in to TestFlight, Apple reviewing the test once (41i's). Risky; a new package.
-    - 41l. [ ] **Paying through the App Store**, after 21e-i and 21e-ii: the two prices, Buy, Restore, and a purchase told by Apple changes the plan once. What a business sells its members stays as it is: the plan quotes Apple's rule for it. Risky.
+    - 41j. **Notifications on iPhone**, in two (41j-i's plan, 2026-12-16): the walk put right on iOS 27 first (Kd, 2026-12-15).
+      - 41j-i. [x] **The iPhone walk on iOS 27, and every page clear of the opened Duo's clock** — merged 2026-12-16 (PR #834).
+      - 41j-ii. [x] **Notifications on iPhone** — merged 2026-12-16 (PR #838).
+    - 41k. **Sign in with Apple and with Google on iPhone**, in two (41k-i's plan, 2026-12-16):
+      - 41k-i. [x] **Sign in with Apple and with Google on iPhone** — merged 2026-12-16 (PR #840).
+      - 41k-ii. [ ] **The online server updated, the full walk on all four iPhones green, and friends asked in to TestFlight**: Apple's two keys on the server, the App Store profile made again, a build, the walk (Kd, 2026-12-16, `rulings/2026-12-16-41j-i.md`), then friends with iPhones, Apple reviewing the test once (41i's). Ordinary.
+    - 41l. **Paying through the App Store**, in two (41l-i's round one, 2026-12-16):
+      - 41l-i. [x] **Paying through the App Store** — merged 2026-12-16 (PR #841).
+      - 41l-ii. [x] **Online classes and Apple's rule** — merged 2026-12-17 (PR #844).
     - 41m. [ ] **The App Store page and Apple's review**: the pictures, Apple's privacy answers, the reviewers' sign-in and notes, then sent. After the sitting. Ordinary.
 
 **Exercise folder 1 — `D:\Projects\ai-home-gym-ex1`: the camera and the form rules** (spec Part 2 §12, which wins over §11 where they differ). **Re-planned 2026-11-16** (Kd; `rulings/2026-11-16-movement-engine.md`): the counting and the form check are made fresh, beside the old engine, which only the web's old workout pages keep. Each job is built in a fresh terminal. **Since 2026-12-10 job 54's families are built in two folders at once** (Kd; `rulings/2026-12-10-exercise-split.md`): this folder builds 54l-ii, 54s, 54t and 54u; exercise folder 2 builds 54m to 54r.
@@ -1019,6 +1035,8 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 53g. [x] **The camera set in a workout** — merged 2026-12-01 (PR #703).
     - 53h. [x] **The camera's sounds and voice say only what is true; kept clips cleaned up** — merged 2026-12-01 (PR #704).
     - 53i. [x] **The camera's lag** — merged 2026-12-02 (PR #712).
+    - 53j. [x] **The coach through the whole workout** — merged 2026-12-17 (PR #846).
+    - 53k. [ ] **Each exercise's voice, its how-to and its name, downloaded, not carried in the app** (Kd, 2026-12-17, `rulings/2026-12-17-53j.md`; after 53j, before 54t): fetched once with the exercise's picture and clip and kept on the phone (§11.8), so the app's size stays the same however many exercises there are; the clips saved at about half their size if they sound as good. One not yet downloaded is left unsaid.
 54. [ ] **Exercises, movement by movement** (§12.4), towards about 200, with no fixed first list: Kd names one and gives its videos and research file; an exercise that does not pass the proof is published as "count by hand". Since 52b-ii-a: the squat's stance width with its twins, and its hips rising first and knees far forward once more bodies are filmed from the floor (`exercises/squat.json`). Since 52c-i: the squat jack (Kd's two videos jump up out of each wide squat, which the squat jump counts) and the Smith machine split squat, a twin of the lunge that stays split between reps (4 of 10 counted). Since 52c-ii: more hip-thrust and L-sit videos (two people each pass with both, neither with the other left out), the tuck L-sit (a seated body's shape), a long sit on the floor (it reads as an L-sit) and the decline crunch. Since 52d-i (Kd's choice): his sit-and-stand on a chair (`usual_v08`) counts its chair squat under the squat and says "Go lower to count." at 8 pictures a second and on the phone's reading of his first sit.
     - 54a. [x] **The squat's family, and every wait told** — merged 2026-12-01 (PR #700).
     - 54b. [x] **The squat jack** — merged 2026-12-02 (PR #715).

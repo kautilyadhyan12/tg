@@ -3,8 +3,9 @@ import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { configFor, copyFor } from "../app.config";
 import { walksAfter } from "../walk/afterMerge.mjs";
-import { expectedPictures, holdingTheCode, isWalkPicture, withoutTheCode } from "../walk/walk.mjs";
+import { expectedPictures, filesUnder, holdingTheCode, isWalkPicture, withoutTheCode } from "../walk/walk.mjs";
 
 // The iPhone walk (ROADMAP Stage 5 41b-i): GitHub's Mac signs a made-up walker in on four pretend iPhones and pictures every
 // screen. The repository is public, so the pictures and every line kept are published: a sign-in code must never be in one.
@@ -13,12 +14,19 @@ const repo = join(__dirname, "..", "..", "..");
 const text = (...path: string[]): string => readFileSync(join(repo, ...path), "utf8").replace(/\r\n/g, "\n");
 const workflow = text(".github", "workflows", "iphone.yml");
 const walk = text("apps", "mobile", "walk", "walk.mjs");
+/** Every picture the walk took on iOS 26 (41b-iii's last walk there, run 49552114404), by its flows' own names, one a line. */
+const ON_IOS_26 = text("apps", "mobile", "test", "fixtures", "walk-pictures-ios26.txt").trim().split("\n");
 const askForCode = text("apps", "mobile", "walk", "flows", "sign-in-email.yaml");
 const typeCode = text("apps", "mobile", "walk", "flows", "sign-in-code.yaml");
 const tool = text("apps", "api", "tools", "iphone-walk.ts");
 const line = text("apps", "mobile", "walk", "line.sh");
-const iphones = JSON.parse(text("apps", "mobile", "walk", "iphones.json")) as { key: string; shape: string; devices: string; text: string; owed: string }[];
-const screens = ["20-dashboard", "21-share", "30-workout", "31-my-workout", "32-running", "40-food", "50-gym", "52-gym-pages", "60-me", "61-me-pages"];
+const iphones = JSON.parse(text("apps", "mobile", "walk", "iphones.json")) as { key: string; shape: string; runner: string; devices: string; text: string; owed: string }[];
+/** The pictures taken only when the app asks, as they were on iOS 26. */
+const ASKED_ONLY_ON_IOS_26 = [
+  "02-email-return-key-did-nothing", "15-setup-your-gym", "19-notifications-ask", "33-workout-asks-training", "33-workout-asks-training-answered",
+  "34-workout-asks-equipment", "34-workout-asks-equipment-answered", "41-food-asks", "41-food-asks-answered", "63-try-camera-first", "64-link-asks",
+];
+const screens = ["20-dashboard", "21-share", "30-workout", "31-my-workout", "32-running", "33-apple-health", "40-food", "50-gym", "52-gym-pages", "60-me", "61-me-pages", "63-try-camera", "64-link"];
 const code = (yaml: string): string =>
   yaml
     .split("\n")
@@ -176,6 +184,20 @@ describe("a screen the walk did not reach is named, never pictured under its nam
 });
 
 describe("what the walk keeps and talks to", () => {
+  // A part ends inside the walk, and the walk inside its job with the room to keep its pictures: a part cut off by its own
+  // limit leaves its last picture half taken (the large iPhone, run 49283014565, 1,511 s against 25 minutes), and a walk the
+  // job's limit cuts off leaves its pictures unkept. On iOS 27 (41j-i, run 49513548482) the Duo took 19 min 52 s to get ready,
+  // its screens about 1,730 s, and keeping its pictures after the walk 2 min 44 s; sign-in and setup take about 15 minutes.
+  it("ends a part inside the walk, and the walk inside its job with 20 minutes to get ready and 5 to keep the pictures", () => {
+    const part = Number(/timeout: (\d+) \* 60_000/.exec(walk)?.[1]);
+    const walkStep = Number(/- name: the walk\n {8}if: env\.LINE != 'true'\n {8}timeout-minutes: \$\{\{ matrix\.owed != '' && 25 \|\| (\d+) \}\}/.exec(walkJob)?.[1]);
+    const job = Number(/timeout-minutes: \$\{\{ inputs\.what == 'line' && 200 \|\| (\d+) \}\}/.exec(walkJob)?.[1]);
+    expect([part, walkStep, job].every(Number.isInteger)).toBe(true);
+    expect(part * 60).toBeGreaterThanOrEqual(1_730 + 5 * 60);
+    expect(walkStep).toBeGreaterThanOrEqual(part + 15);
+    expect(job).toBeGreaterThanOrEqual(walkStep + 20 + 5);
+  });
+
   it("keeps its own pictures by their two digits, never Maestro's pictures of a failure", () => {
     expect(isWalkPicture("/x/05-date-of-birth-wheels.png")).toBe(true);
     expect(isWalkPicture("12-setup-back-3.png")).toBe(true);
@@ -235,6 +257,34 @@ describe("what the walk keeps and talks to", () => {
     expect(walkJob).toContain('echo "54dbb0716425626604973cbb374c585ca30272375d9ce15177a1152765ddd9d7  $zip" | shasum -a 256 -c -');
   });
 
+  // 41j-i: the app is built with Xcode 27 (iOS 27's tools, which alone fill the opened Duo), and every pretend iPhone walks it
+  // on iOS 27, the Duo among them, none owed: 41b-iii's walk on iOS 26 for three of them is over.
+  it("builds on GitHub's Mac with Xcode 27, and walks all four iPhones on iOS 27, none owed", () => {
+    expect(code(workflow)).toContain("  iphone:\n    name: the iPhone app builds and opens\n    runs-on: xcode-27\n");
+    expect(Object.fromEntries(iphones.map((iphone) => [iphone.key, iphone.runner]))).toEqual({
+      small: "xcode-27",
+      large: "xcode-27",
+      "largest-text": "xcode-27",
+      duo: "xcode-27",
+    });
+    expect(iphones.filter((iphone) => iphone.owed !== "").map((iphone) => iphone.key)).toEqual([]);
+  });
+
+  // The worst this job could do (41j-i): a walk made green on iOS 27 by leaving a screen out. Every picture the walk took on
+  // iOS 26 (master at 41b-iii, 84) is still asked of every iPhone, and none was moved to the pictures taken only when asked.
+  it("asks every iPhone for every one of the 84 pictures the walk took on iOS 26, and leaves none out on any iPhone", () => {
+    const all = filesUnder(join(repo, "apps", "mobile", "walk", "flows"))
+      .filter((file) => file.endsWith(".yaml"))
+      .map((file) => readFileSync(file, "utf8"));
+    expect(ON_IOS_26).toHaveLength(84);
+    expect(expectedPictures(all)).toEqual(expect.arrayContaining(ON_IOS_26));
+    expect(walk.slice(walk.indexOf("const ASKED_ONLY"), walk.indexOf("]);", walk.indexOf("const ASKED_ONLY"))).match(/"[0-9a-z-]+"/g)).toEqual(
+      ASKED_ONLY_ON_IOS_26.map((name) => `"${name}"`),
+    );
+    // No part is skipped or shortened for one iPhone: a flow never asks which iPhone, which iOS or what size it runs on.
+    for (const flow of all) expect(code(flow)).not.toMatch(/Duo|iOS ?2[67]|platform:|maestro\.platform|DEVICE|SHAPE|TEXT_SIZE/);
+  });
+
   it("walks a small iPhone, a large one, the largest text and the iPhone Duo, each on its own Mac", () => {
     expect(iphones.map((iphone) => iphone.shape)).toEqual(["a small iPhone", "a large iPhone", "the largest text", "the iPhone Duo"]);
     expect(iphones.find((iphone) => iphone.key === "largest-text")?.text).toBe("accessibility-extra-extra-extra-large");
@@ -242,71 +292,62 @@ describe("what the walk keeps and talks to", () => {
     expect(walkJob).toContain("include: ${{ fromJSON(needs.iphone.outputs.iphones) }}");
     // Three Macs at a time: the account has five, and every other folder's iPhone check needs one.
     expect(walkJob).toContain("      fail-fast: false\n      max-parallel: 3\n");
-    // Only the Duo is owed (41b-iii, Kd 2026-12-10): walked and pictured, named as owed, its red not the run's.
-    expect(iphones.filter((iphone) => iphone.owed !== "").map((iphone) => iphone.key)).toEqual(["duo"]);
-    expect(iphones.find((iphone) => iphone.key === "duo")?.owed.startsWith("41b-iii: ")).toBe(true);
+    // An iPhone marked owed is walked and pictured, named as owed, its red not the run's (none is since 41j-i).
     expect(workflow).toContain("continue-on-error: ${{ matrix.owed != '' }}");
     expect(workflow).toContain("${{ matrix.owed != '' && ' (owed)' || '' }}");
     expect(code(workflow)).toContain(
       `list=$(jq -c --arg only "$ONLY" '($only | split(",")) as $keys | map(select($only == "" or (.key as $k | any($keys[]; . == $k))))' "$all")`,
     );
     // The walk ends by its own limit, under the job's, so its pictures are always kept.
-    expect(walkJob).toContain("- name: the walk\n        if: env.LINE != 'true'\n        timeout-minutes: ${{ matrix.owed != '' && 25 || 40 }}\n");
+    expect(walkJob).toContain("- name: the walk\n        if: env.LINE != 'true'\n        timeout-minutes: ${{ matrix.owed != '' && 25 || 80 }}\n");
   });
 
-  // Kd, 2026-12-10 (41b-ii): the walk when asked, and at every merge to master but an iPhone job's (its branch's name starts
-  // with 41), which walked on its branch before its merge. The merges are this repository's own (git log origin/master).
+  // Kd, 2026-12-15 (rulings/2026-12-15-iphone-walk-when-asked.md): the walk only when asked by hand. No merge to master
+  // starts one, an iPhone job's or any other's; nor does a push or a pull request. The proof videos (41h) need the app alone.
   it.each([
-    ["push", "Merge pull request #780 from kautilyadhyan12/41b-i", false],
-    ["push", "Merge pull request #776 from kautilyadhyan12/41a\n\n41a: The iPhone app builds and opens", false],
-    ["push", "Merge pull request #783 from kautilyadhyan12/hip-thrusts-sit-up", true],
-    ["push", "Merge pull request #779 from kautilyadhyan12/overhead-presses", true],
-    ["push", "Merge pull request #778 from kautilyadhyan12/business-prices-plan", true],
-    ["push", "Merge pull request #777 from kautilyadhyan12/q2-business-logo\n\nq2: the business's logo", true],
-    ["push", "Merge pull request #12 from kautilyadhyan12/4-week-plan", true],
-    ["push", "Merge pull request #900 from somebody-else/41b-ii", true],
-    ["push", "41b-ii: a commit of the job's own, not a merge", true],
+    ["push", "", false],
+    ["pull_request", "", false],
+    ["push", "walk", false],
+    ["schedule", "", false],
+    ["", "", false],
     ["workflow_dispatch", "", true],
-    ["pull_request", "Merge pull request #780 from kautilyadhyan12/41b-i", false],
-    ["pull_request", "Merge pull request #783 from kautilyadhyan12/hip-thrusts-sit-up", false],
-  ])("%s %j: the walk comes after, %s", (event, message, walks) => {
-    expect(walksAfter(event, message, "kautilyadhyan12")).toBe(walks);
+    ["workflow_dispatch", "walk", true],
+    ["workflow_dispatch", "line", true],
+    ["workflow_dispatch", "everything", true],
+    ["workflow_dispatch", "videos", false],
+  ])("started by %j, asked for %j: the walk comes after, %s", (event, what, walks) => {
+    expect(walksAfter(event, what)).toBe(walks);
   });
 
-  it("walks as afterMerge says, the pushed message handed over as words, while the built app's checks run at every phone change", () => {
+  it("walks as afterMerge says, while the built app's checks run at every phone change", () => {
     expect(walkJob).toMatch(/^ {4}if: needs\.iphone\.outputs\.walk == 'true'$/m);
     expect(code(workflow)).toContain("walk: ${{ steps.after.outputs.go }}");
-    expect(code(workflow).match(/^ {8}if: steps\.after\.outputs\.go == 'true'$/gm)).toHaveLength(2);
+    expect(code(workflow).match(/^ {8}if: steps\.after\.outputs\.go == 'true' \|\| env\.VIDEOS == 'true'$/gm)).toHaveLength(2);
     expect(code(workflow)).toContain(
-      "        id: after\n        env:\n          EVENT: ${{ github.event_name }}\n          MESSAGE: ${{ github.event.head_commit.message }}\n          OWNER: ${{ github.repository_owner }}\n        run: node apps/mobile/walk/afterMerge.mjs\n",
+      "        id: after\n        env:\n          EVENT: ${{ github.event_name }}\n          WHAT: ${{ inputs.what }}\n        run: node apps/mobile/walk/afterMerge.mjs\n",
     );
-    // A message is somebody's words: an env's value and the queue's name, never pasted into a script.
-    expect(code(workflow).match(/github\.event\.head_commit\.message/g)).toHaveLength(2);
+    // A pushed message is somebody's words: nothing here reads one.
+    expect(code(workflow)).not.toContain("head_commit");
     expect(code(workflow).split("\n").filter((line) => line.includes("head_commit") && /^\s*(run:|- run:)/.test(line))).toEqual([]);
     expect(code(workflow)).toContain("CHECKS: ${{ github.event_name != 'workflow_dispatch' || inputs.what == 'everything' }}");
-    // Seven: 41c's motion and voice checks (test/iphoneRunPieces.test.ts) beside the five before them.
-    expect(code(workflow).match(/^ {8}if: env\.CHECKS == 'true'$/gm)).toHaveLength(7);
+    // Twelve: 41b-iii's link that opens the app, 41g's camera rules and camera trial (test/iphonePoseCamera.test.ts), 41f-i's
+    // Apple Health numbers (test/iphoneAppleHealth.test.ts), 41e's heart strap check (test/iphoneHeartPieces.test.ts), and
+    // 41c's motion and voice checks (test/iphoneRunPieces.test.ts), beside the five before them.
+    expect(code(workflow).match(/^ {8}if: env\.CHECKS == 'true'$/gm)).toHaveLength(12);
   });
 
-  // Round one's H1: an iPhone job's merge walks nothing, so it must never stop another merge's walk still going on master;
-  // every other start keeps replacing an older one of its kind, whose walk the newer one covers.
-  it("an iPhone job's merge to master runs in a queue of its own, by its commit; every other start in its kind's", () => {
+  // A newer start replaces an older one of its kind, and a walk asked for is never replaced by a merge's quick check.
+  it("queues each branch's starts by what they were asked for, the newest replacing the older", () => {
     expect(code(workflow)).toContain(
-      "concurrency:\n  group: iphone-${{ github.event.pull_request.number || (github.event_name == 'push' && contains(github.event.head_commit.message, format(' from {0}/41', github.repository_owner)) && github.sha) || github.ref }}-${{ inputs.what || 'check' }}\n  cancel-in-progress: true\n",
+      "concurrency:\n  group: iphone-${{ github.event.pull_request.number || github.ref }}-${{ inputs.what || 'check' }}\n  cancel-in-progress: true\n",
     );
-    // The queue's own test of a merge agrees with afterMerge's wherever afterMerge skips the walk: GitHub's merge line
-    // holds " from <owner>/41".
-    for (const message of ["Merge pull request #780 from kautilyadhyan12/41b-i", "Merge pull request #776 from kautilyadhyan12/41a\n\n41a: The iPhone app builds and opens"]) {
-      expect(walksAfter("push", message, "kautilyadhyan12")).toBe(false);
-      expect(message.includes(" from kautilyadhyan12/41")).toBe(true);
-    }
   });
 
   it("runs the screens after setup as parts of their own, in order, each from the tabs, carrying on past one that fails", () => {
     const config = text("apps", "mobile", "walk", "flows", "screens", "config.yaml");
     expect(config).toContain("continueOnFailure: true");
     expect([...config.matchAll(/^ {4}- ([a-z0-9-]+)$/gm)].map((m) => m[1])).toEqual(screens);
-    for (const name of screens.slice(1)) {
+    for (const name of screens.slice(1).filter((n) => n !== "64-link")) {
       const steps = code(text("apps", "mobile", "walk", "flows", "screens", `${name}.yaml`));
       expect(steps).toMatch(/---\n- runFlow: (\.\.\/start\.yaml|\{ file: \.\.\/(tab|page|long-page)\.yaml)/);
     }
@@ -314,6 +355,17 @@ describe("what the walk keeps and talks to", () => {
       expect(code(text("apps", "mobile", "walk", "flows", part))).toMatch(/---\n- runFlow: (leave|start)\.yaml/);
     }
     expect(walk).toContain('part("screens", true)');
+  });
+
+  // 41b-iii: a link that starts the app reaches it through its scene. iOS asks "Open in ...?" first, which only a press
+  // answers, so this half is the walk's (the iPhone check takes the link with the app open).
+  it("opens the app from closed by the copy's own link, pressing iOS's Open, and finds the walker still signed in", () => {
+    const steps = code(text("apps", "mobile", "walk", "flows", "screens", "64-link.yaml"));
+    expect(steps).toMatch(/---\n- stopApp\n- openLink: "([a-z0-9-]+):\/\/"\n/);
+    expect(/openLink: "([a-z0-9-]+):\/\/"/.exec(steps)?.[1]).toBe(configFor(copyFor("feature2")).scheme);
+    expect(steps).toContain('      - tapOn: "Open"');
+    expect(steps).toMatch(/- extendedWaitUntil:\n\s+visible:\n\s+id: "tab-Dashboard"\n\s+timeout: 60000\n- takeScreenshot: 64-opened-by-link/);
+    expect(code(text("apps", "mobile", "scripts", "iphone-build.sh"))).toMatch(/^echo feature2 > \.copy$/m);
   });
 });
 

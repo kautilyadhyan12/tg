@@ -19,6 +19,7 @@ import {
   MEAL_SCAN_TTL_SECONDS,
   MORE_NOT_KNOWN,
   MOST_KCAL_PER_100G,
+  PRO_ONLY,
   mealItemSchema,
   isNoValueWord,
   mealIdeasResponseSchema,
@@ -49,6 +50,7 @@ import {
 } from "@app/shared";
 import type { RedisLike } from "../../redis.js";
 import { onMealLogged } from "../gamification/service.js";
+import { proFeaturesOf } from "../entitlements/service.js";
 import { refundUse, type CountedUse } from "../quotas/service.js";
 import { dayInTz, hourInTz, safeTimeZone } from "../gamification/streak.js";
 import { getUserFoodAnswers, getUserPlanAndCutRules, getUserSyncContext } from "../users/service.js";
@@ -783,6 +785,14 @@ export const totals = (items: readonly MealItem[]) => ({
   fatG: round1(items.reduce((n, i) => n + i.fatG, 0)),
 });
 
+/** The person's pick of daily numbers as the app applies it: their own numbers only while they have
+ *  KWAZO Pro's features (ROADMAP 21e-iii); without them, the app's plan, their own numbers kept for
+ *  the day they pay. Every reader of the rings' numbers reads the pick here. */
+async function ringPickOf(sql: repo.SqlOrTx, userId: string): Promise<Awaited<ReturnType<typeof repo.getRingTargets>>> {
+  const [pick, pro] = await Promise.all([repo.getRingTargets(sql, userId), proFeaturesOf(sql, userId)]);
+  return pro ? pick : { source: "app", own: pick.own };
+}
+
 /** Daily calorie + macro targets for the signed-in user (R3.1: derived
  *  server-side from stored profile data, never from anything the client sends).
  *  Returns targets OR the list of details still missing — never a default. */
@@ -794,7 +804,7 @@ export async function getTargets(deps: { sql: repo.SqlOrTx }, userId: string): P
   // refine() — and the source-matches-the-numbers one — hold for every caller.
   const [{ plan: planResult, noCutReasons }, pick] = await Promise.all([
     getUserPlanAndCutRules(deps.sql, userId, null),
-    repo.getRingTargets(deps.sql, userId),
+    ringPickOf(deps.sql, userId),
   ]);
   return targetsFromPlan(planResult, pick, noCutReasons);
 }
@@ -811,7 +821,7 @@ export async function getMealIdeas(deps: Pick<NutritionDeps, "sql">, userId: str
     getUserPlanAndCutRules(deps.sql, userId, null),
     getUserSyncContext(deps.sql, userId),
   ]);
-  const { targets } = targetsFromPlan(read.plan, await repo.getRingTargets(deps.sql, userId), read.noCutReasons);
+  const { targets } = targetsFromPlan(read.plan, await ringPickOf(deps.sql, userId), read.noCutReasons);
   const { diet, mealsPerDay } = answers;
   if (diet === null || mealsPerDay === null) {
     return mealIdeasResponseSchema.parse({
@@ -857,7 +867,7 @@ export async function getAfterWorkoutIdeas(
     getUserPlanAndCutRules(deps.sql, userId, null),
     getUserSyncContext(deps.sql, userId),
   ]);
-  const { targets } = targetsFromPlan(read.plan, await repo.getRingTargets(deps.sql, userId), read.noCutReasons);
+  const { targets } = targetsFromPlan(read.plan, await ringPickOf(deps.sql, userId), read.noCutReasons);
   const diet = answers.diet ?? "vegan";
   const timeZone = safeTimeZone(ctx.timezone);
   const today = dayInTz(now, timeZone);
@@ -881,7 +891,7 @@ export async function targetsForPlan(
   userId: string,
   read: { plan: PlanResponse; noCutReasons: readonly NoDeficitReason[] },
 ): Promise<NutritionTargetsResponse> {
-  return targetsFromPlan(read.plan, await repo.getRingTargets(deps.sql, userId), read.noCutReasons);
+  return targetsFromPlan(read.plan, await ringPickOf(deps.sql, userId), read.noCutReasons);
 }
 
 /** The switch over the rings, saved (ROADMAP 7a-iv-e): the app's plan, or the
@@ -896,6 +906,8 @@ export async function putTargets(
   userId: string,
   body: PutNutritionTargetsRequest,
 ): Promise<NutritionTargetsResponse> {
+  // One's own numbers are KWAZO Pro's (ROADMAP 21e-iii); going back to the app's plan is for everybody.
+  if (body.source === "own" && !(await proFeaturesOf(deps.sql, userId))) throw new NutritionError(403, PRO_ONLY.error, PRO_ONLY.message);
   const { plan: planResult, noCutReasons } = await getUserPlanAndCutRules(deps.sql, userId, null);
   const own =
     body.source === "own"
@@ -961,18 +973,27 @@ async function keepTodaysTargets(deps: Pick<NutritionDeps, "sql" | "log">, userI
 }
 
 /** Your week in food (ROADMAP 34f-i): the last 7 or 30 days of the person's own
- *  meals, each against its day's targets, and the facts under them. */
+ *  meals, each against its day's targets, and the facts under them. A plan that reads back fewer days than were asked
+ *  (`limitedToDays`, 21e-iv-a: the free plan's 7) answers with its last 7: a day it does not read is never drawn as a
+ *  day with no meals. Null: every day (the badges' own count). */
 export async function getFoodWeek(
   deps: Pick<NutritionDeps, "sql">,
   userId: string,
-  span: 7 | 30,
+  asked: 7 | 30,
+  limitedToDays: number | null,
   now: Date = new Date(),
 ): Promise<FoodWeekResponse> {
+  // The answer has two spans, 7 and 30 (its schema), so 7 is the only shorter one: a plan of 8 to 29 days asking for 30
+  // is answered with 7 too, never with days it does not read drawn as days without meals (21e-iv-a review, L3).
+  const span = limitedToDays !== null && limitedToDays < asked ? 7 : asked;
   const [{ targets }, ctx] = await Promise.all([getTargets(deps, userId), getUserSyncContext(deps.sql, userId)]);
   const timeZone = safeTimeZone(ctx.timezone);
   const today = dayInTz(now, timeZone);
   const days = spanDays(today, span);
-  const from = days[0] ?? today;
+  // Never a meal from before the plan's days, whatever the span (a plan of fewer than 7).
+  const first = days[0] ?? today;
+  const floorDay = limitedToDays === null ? undefined : spanDays(today, Math.max(limitedToDays, 1))[0];
+  const from = floorDay !== undefined && floorDay > first ? floorDay : first;
   const [logged, kept] = await Promise.all([
     repo.foodDays(deps.sql, userId, timeZone, from, today),
     repo.keptDayTargets(deps.sql, userId, from, today),
@@ -1824,9 +1845,10 @@ export async function listMeals(
   userId: string,
   limit: number,
   cursor: { at: Date; id: string } | null,
+  floor: Date | null,
   requestId: string,
 ): Promise<{ items: Meal[]; next: { takenAt: Date; id: string } | null }> {
-  const listed = await repo.listMeals(deps.sql, userId, limit, cursor);
+  const listed = await repo.listMeals(deps.sql, userId, limit, cursor, floor);
   const page = listed.slice(0, limit);
   const items: Meal[] = [];
   for (const meal of page) {
@@ -2124,8 +2146,9 @@ export async function listMeasurements(
   userId: string,
   limit: number,
   cursor: { at: Date; id: string } | null,
+  floor: Date | null,
 ): Promise<repo.MeasurementRow[]> {
-  return await repo.listMeasurements(deps.sql, userId, limit, cursor);
+  return await repo.listMeasurements(deps.sql, userId, limit, cursor, floor);
 }
 /** The three history writes refuse an account that is not active (a request
  *  that passed sign-in and then waited behind the account's deletion) with the

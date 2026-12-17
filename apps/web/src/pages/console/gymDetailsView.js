@@ -7,7 +7,7 @@
 // gym's day boundary by accident, and turn a rename into a refusal for a gym
 // that is paying us.
 import { normaliseIndianMobile, orgWords } from '@app/shared';
-import { timezoneOptions } from './consoleView';
+import { cityNeededWords, timezoneOptions } from './consoleView';
 
 /** MAY THIS PERSON EDIT THE GYM'S DETAILS?
  *
@@ -147,12 +147,19 @@ export function timezoneChoices(detected, ...wanted) {
  *  field out. Refusing to save a name because a gym has never been asked where
  *  it is would be this screen inventing a requirement the server does not have.
  *
+ *  The CITY is asked for when a business is made (Kd, 2026-12-17, 4d), so one the gym has
+ *  (`held`, the row the server last gave) cannot be emptied; a gym made before that with none
+ *  still saves everything else.
+ *
  *  Nothing here checks a LENGTH ceiling: the boxes carry `maxLength`, which is
  *  where the create wizard puts the same bound. */
-export function gymDetailsProblem(draft, orgType) {
+export function gymDetailsProblem(draft, orgType, held = null) {
   const words = orgWords(orgType);
   if ((draft?.name ?? '').trim() === '') {
     return `Your ${words.it} needs a name — it is what your ${words.people} see.`;
+  }
+  if ((draft?.city ?? '').trim() === '' && (held?.city ?? '').trim() !== '') {
+    return cityNeededWords(orgType);
   }
   if ((draft?.timezone ?? '').trim() === '') {
     return `Your ${words.it} needs a time zone — it decides when your ${words.it}'s day ends.`;

@@ -4,8 +4,8 @@
 // (item 64) will read the same.
 //
 // THE WORST THING HERE: a heart rate that is not the person's shown as theirs, so they push harder than is
-// safe. So a reading counts only from the one monitor the app was told to watch, by its Bluetooth address,
-// never another strap near by with the same name; a reading the strap says has no skin under it, or that
+// safe. So a reading counts only from the one monitor the app was told to watch, by its Bluetooth address (on an
+// iPhone, the name the iPhone gives it: 41e), never another strap near by with the same name; a reading the strap says has no skin under it, or that
 // no heart beats, is no reading (`heartReadingOf`); and a reading older than HEART_FRESH_MS is never shown
 // as now: the screen says No signal.
 import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
@@ -13,6 +13,7 @@ import { AppState, PermissionsAndroid, Platform } from "react-native";
 import { File, Paths } from "expo-file-system";
 import {
   addressChanges,
+  bluetoothAskSchema,
   heartBondSchema,
   heartReadingOf,
   keptHeartMonitorSchema,
@@ -369,9 +370,30 @@ export function monitorBluetoothState(): BluetoothState {
   return status.success && status.data.finding ? "location" : "on";
 }
 
-/** Android's "Nearby devices" (12 and later), or the location older Androids need to find a monitor.
- *  "blocked": the person said Don't allow before, so only the app's settings can change it. */
+/** What the person allows for a monitor, by the name their phone gives it in its settings: Android's "Nearby devices",
+ *  an iPhone's "Bluetooth" (41e). */
+export const allowName = (): string => (Platform.OS === "ios" ? "Bluetooth" : "Nearby devices");
+
+/** Whether pressing Allow can still show the phone's own question. An iPhone asks once: after Don't Allow only its
+ *  Settings can (41e). Android says so only when asked again (`askNearby`'s "blocked"). */
+export function bluetoothAskable(): boolean {
+  if (Platform.OS !== "ios") return true;
+  return native?.canAsk?.() === true;
+}
+
+/** On an iPhone (41e, round one's L2): the monitor saved is one this iPhone has never connected to, so it is never found
+ *  here. An iPhone's name for a monitor is that iPhone's alone, and the file naming it comes over to a new iPhone in a
+ *  backup. The iPhone's code listens for such a one (`finding`); a monitor it knows it connects straight away. */
+export function monitorUnknownHere(): boolean {
+  if (Platform.OS !== "ios" || native === null) return false;
+  const status = phoneHeartStatusSchema.safeParse(native.status());
+  return status.success && status.data.finding;
+}
+
+/** Android's "Nearby devices" (12 and later), or the location older Androids need to find a monitor; an iPhone's own
+ *  Bluetooth box (41e). "blocked": the person said Don't allow before, so only the app's settings can change it. */
 export async function askNearby(): Promise<"granted" | "denied" | "blocked"> {
+  if (Platform.OS === "ios") return bluetoothAskSchema.parse(await native?.ask?.());
   if (Platform.OS !== "android") return "denied";
   const needs =
     typeof Platform.Version === "number" && Platform.Version >= 31

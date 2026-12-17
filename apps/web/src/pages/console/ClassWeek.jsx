@@ -99,7 +99,7 @@ function DayFields({ draft, setDraft, staff, clockFormat, saving, scope, setScop
 /** One date, opened from the right. Its actions follow what the server says it is: a
  *  started class has none, a cancelled one can be un-cancelled, any other can be edited
  *  or cancelled. */
-function DayPanel({ gymId, session, clockFormat, staff, locked, busy, error, peopleVersion, trainingTo, onOpenPerson, onClose, onChange, onCancel, onRestore, onOnline }) {
+function DayPanel({ gymId, session, clockFormat, staff, locked, busy, error, peopleVersion, trainingTo, onOpenPerson, onClose, onChange, onCancel, onRestore, onOnline, country = null }) {
   const readAffected = () => orgService.getClassDayOnline(gymId, session.id);
   const [mode, setMode] = useState(null);
   const [draft, setDraft] = useState(() => dayDraft(session));
@@ -363,7 +363,7 @@ function DayPanel({ gymId, session, clockFormat, staff, locked, busy, error, peo
         ) : null}
         {onlineOpen ? (
           <div className="flex flex-col gap-4" role="group" aria-label="Online class">
-            <OnlineBody online={online} holder={session} kind="class" busy={busy} />
+            <OnlineBody online={online} holder={session} kind="class" busy={busy} country={country} />
           </div>
         ) : null}
         {session.started ? <p className="c-s14 c-t2 m-0">This class has started, so its time, coach and places can&apos;t be changed.</p> : null}
@@ -660,6 +660,7 @@ export default function ClassWeek({ gymId, org, readOnly, staff, locked, startDa
           session={open}
           clockFormat={lists.clockFormat}
           trainingTo={placeTo(org?.slug, 'personalTraining')}
+          country={org?.country ?? null}
           staff={staff}
           locked={locked}
           busy={busy}

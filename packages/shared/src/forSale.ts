@@ -120,6 +120,10 @@ export const forSaleLineSchema = forSaleItemSchema
     charge: z.string().min(1).max(1000).nullable().default(null),
     /** Why the code typed takes nothing off this line, where it takes something off another (18k-v); null otherwise. */
     promoWords: z.string().min(1).max(200).nullable().default(null),
+    /** Apple's rule keeps it out of the iPhone app (41l-ii, `iphoneSales.ts`): it can book an online class on the
+     *  business's timetable, at a business outside the United States. Sent only to a phone that asks (`iphone`), so a
+     *  phone built before it reads the list as it did. */
+    notOnIphone: z.literal(true).optional(),
   })
   .strict();
 export type ForSaleLine = z.infer<typeof forSaleLineSchema>;
@@ -160,12 +164,19 @@ export const forSaleResponseSchema = z
       .strict()
       .nullable()
       .default(null),
+    /** Apple's rule keeps a card out of the iPhone app here (41l-ii, `iphoneSales.ts`): a card saved now would pay for a
+     *  membership, the reader's or one they pay for, that can book an online class, at a business outside the United
+     *  States. Buy offers no Add card or Update card. Sent only to a phone that asks (`iphone`). */
+    cardNotOnIphone: z.literal(true).optional(),
   })
   .strict();
 export type ForSaleResponse = z.infer<typeof forSaleResponseSchema>;
 
-/** `repeating=true`: the list with its repeating lines too (18k-iv), for a phone that pays them with a saved card. */
-export const forSaleQuerySchema = z.object({ repeating: z.enum(["true", "false"]).optional(), code: z.string().min(1).max(40).optional() }).strict();
+/** `repeating=true`: the list with its repeating lines too (18k-iv), for a phone that pays them with a saved card.
+ *  `iphone=true`: an iPhone asks, so each line Apple's rule keeps out of the app says so (`notOnIphone`, 41l-ii). */
+export const forSaleQuerySchema = z
+  .object({ repeating: z.enum(["true", "false"]).optional(), code: z.string().min(1).max(40).optional(), iphone: z.enum(["true", "false"]).optional() })
+  .strict();
 
 /** A line of the price list, as the list reads it. */
 export interface ForSaleType {

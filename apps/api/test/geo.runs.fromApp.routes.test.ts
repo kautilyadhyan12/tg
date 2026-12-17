@@ -355,6 +355,21 @@ d("a run from a watch through Health Connect (real Postgres)", () => {
       expect(shown.splitsKm.length).toBeGreaterThan(3);
     });
 
+    // 41f-i: an iPhone sends the apps' own bundle ids, as Apple's App Store listed them on 2026-12-13, and Apple's own watch
+    // as "com.apple.health" (packages/shared/src/appleHealth.ts): each is saved, and its page names the app.
+    it.each<[string, string]>([
+      ["com.apple.health", "Apple Watch"],
+      ["com.nike.nikeplus-gps", "Nike Run Club"],
+      ["RunKeeperPro", "ASICS Runkeeper"],
+      ["Q5AWL8WCY6.iMapMyRun", "Map My Run"],
+    ])("from an iPhone app (%s): saved, and its page names %s", async (id, name) => {
+      const runner = await makeUser();
+      const run = await savedApp(runner.cookies, garminRun(12 * HOUR, { app: { id, name } }));
+      expect(run).toMatchObject({ distanceM: 5000, distanceFrom: "app" });
+      expect((await detail(runner.cookies, run.id)).fromApp).toBe(name);
+      expect((await rowsOf(runner.id))[0]).toMatchObject({ source: "health_connect" });
+    });
+
     it("a treadmill run from a watch: its app's distance, no route", async () => {
       const runner = await makeUser();
       const run = await savedApp(runner.cookies, garminRun(12 * HOUR, { treadmill: true, name: "Treadmill Run", distanceM: 4200 }));
@@ -408,7 +423,8 @@ d("a run from a watch through Health Connect (real Postgres)", () => {
     it.each<[string, Record<string, unknown>]>([
       ["a treadmill run with a route", { treadmill: true, points: northRoute(60, 2.5) }],
       ["under a minute long", { elapsedMs: 59_000 }],
-      ["an app that is no Android app", { app: { id: "not a package", name: "Garmin Connect" } }],
+      ["an app whose id is no app's", { app: { id: "not a package", name: "Garmin Connect" } }],
+      ["an app whose id holds a slash", { app: { id: "com.strava/../x", name: "Strava" } }],
       ["an app with no name", { app: { id: "com.strava", name: "   " } }],
       ["a field the phone never sends", { effort: 5 }],
     ])("%s: refused as a broken phone", async (_name, over) => {

@@ -16,8 +16,10 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { BUSINESS_TERMS_CHANGED_MESSAGE, businessAgreedNow, memberListEntryDetailSchema } from '@app/shared';
 import { WEEK_STARTS, attendanceDay, attendee, overview } from './__fixtures__/overview';
 
-/** Create (15c): its one tick for KWAZO's Business Terms and Data Processing Agreement, then Create. */
+/** Create: the city when a test has not typed one (4d), the one tick for KWAZO's documents (15c), then Create. */
 const pressCreate = () => {
+  const city = screen.getByLabelText('City');
+  if (city.value === '') fireEvent.change(city, { target: { value: 'Pune' } });
   const tick = within(screen.getByTestId('terms-tick')).getByRole('checkbox');
   if (!tick.checked) fireEvent.click(tick);
   fireEvent.click(screen.getByText('Create'));
@@ -216,13 +218,26 @@ const drawAt = (path, element, pattern) =>
     </MemoryRouter>,
   );
 
-/** Pick a country in the wizard. Needed by every test that submits the form,
- *  because there is deliberately NO default (T3 C/H-1) — and the two tests that
- *  broke when that default was removed had been leaning on it, which is the
- *  clearest evidence the fix reaches real behaviour. */
+/** Pick a country on the New business form: an option of its list, since the box itself already
+ *  shows the one it starts on (4d). */
 const chooseCountry = async (name) => {
   fireEvent.click(screen.getByLabelText('Country'));
-  fireEvent.click(await screen.findByText(name));
+  fireEvent.click(await screen.findByRole('option', { name }));
+};
+
+/** The device's own time zone, as the browser says it: the suite's is India's. Put back after each test. */
+let zoneSpy = null;
+afterEach(() => {
+  zoneSpy?.mockRestore();
+  zoneSpy = null;
+});
+const onDeviceZone = (zone) => {
+  const own = Intl.DateTimeFormat.prototype.resolvedOptions;
+  const here = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  zoneSpy = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(function read() {
+    const said = own.call(this);
+    return said.timeZone === here ? { ...said, timeZone: zone } : said;
+  });
 };
 
 /** Opens the end date's calendar and picks its last day that can be chosen; answers the day picked. */
@@ -468,7 +483,7 @@ describe('each answer goes to the business it sits beside (V5-d)', () => {
     fireEvent.change(screen.getByLabelText('Studio name'), { target: { value: 'Core Pilates' } });
     await chooseCountry('India');
     await chooseCountry('Canada');
-    expect(screen.queryByLabelText('Mobile number for payments')).toBeNull();
+    expect(screen.queryByLabelText('Mobile number')).toBeNull();
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
     fireEvent.click(screen.getByRole('radio', { name: /^No, I only run it/ }));
     orgService.createOrg.mockResolvedValue({ data: { org: { ...ORG, name: 'Core Pilates', orgType: 'pilates_studio' }, joinCode: { code: 'K7QM2X', label: 'Front Desk' } } });
@@ -624,7 +639,7 @@ describe('Create a gym', () => {
     expect(screen.queryByLabelText('Gym name')).toBeNull();
     fireEvent.change(screen.getByLabelText('Studio name'), { target: { value: 'Core Pilates' } });
     await chooseCountry('India');
-    fireEvent.change(screen.getByLabelText('Mobile number for payments'), { target: { value: '98765 43210' } });
+    fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '98765 43210' } });
     orgService.createOrg.mockResolvedValue({
       data: {
         org: { ...ORG, name: 'Core Pilates', orgType: 'pilates_studio', currencyDisplay: 'INR' },
@@ -646,51 +661,183 @@ describe('Create a gym', () => {
     expect(screen.getByLabelText('Timezone').value).toBe(detectTimezone());
   });
 
-  it('does NOT preselect a country — the currency is permanent and must be chosen', async () => {
-    // T3 C/H-1's regression test. It used to default to 'US', so an owner in
-    // India who typed a name and pressed Create got a gym billed in USD with no
-    // screen anywhere to change it. Two assertions, because either alone is
-    // satisfiable by the wrong fix: the control shows a PROMPT rather than a
-    // country, and pressing Create with only a name sends NOTHING.
+  it("starts on the country of the device's time zone, and sends what the owner sees", async () => {
+    // The suite's zone is India's (4d; Kd, 2026-12-17).
     drawNew();
-    expect(screen.getByLabelText('Country').textContent).toContain('Choose a country');
-    expect(screen.queryByText('United States')).toBeNull();
+    expect(screen.getByLabelText('Country').textContent).toBe('India');
+    fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Pune Fitness' } });
+    fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '98765 43210' } });
+    fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
+    orgService.createOrg.mockResolvedValue({ data: { org: { ...ORG }, joinCode: null } });
+    pressCreate();
+    await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(1));
+    expect(orgService.createOrg.mock.calls[0][0]).toMatchObject({ country: 'IN', billingMobile: '98765 43210' });
+  });
 
+  it('asks for the city, and Create waits for one (Kd, 2026-12-17)', async () => {
+    drawNew();
+    fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Pune Fitness' } });
+    fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '98765 43210' } });
+    fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
+    fireEvent.click(within(screen.getByTestId('terms-tick')).getByRole('checkbox'));
+    const create = screen.getByRole('button', { name: 'Create' });
+    expect(create.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('City'), { target: { value: '   ' } });
+    expect(create.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('City'), { target: { value: ' Pune ' } });
+    expect(create.disabled).toBe(false);
+    orgService.createOrg.mockResolvedValue({ data: { org: { ...ORG }, joinCode: null } });
+    fireEvent.click(create);
+    await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(1));
+    expect(orgService.createOrg.mock.calls[0][0].city).toBe('Pune');
+  });
+
+  it('no box holds an example, and no line explains the country or the time zone (Kd, 2026-12-17)', () => {
+    drawNew();
+    for (const name of ['Gym name', 'City', 'Mobile number']) expect(screen.getByLabelText(name).getAttribute('placeholder'), name).toBeNull();
+    expect(screen.queryByText('Optional')).toBeNull();
+    expect(screen.queryByText(/decides the currency/i)).toBeNull();
+    expect(screen.queryByText(/daily figures use this/i)).toBeNull();
+  });
+
+  it('changing the Timezone box leaves the filled-in country as it is', async () => {
+    drawNew();
+    fireEvent.change(screen.getByLabelText('Timezone'), { target: { value: 'America/Chicago' } });
+    expect(screen.getByLabelText('Country').textContent).toBe('India');
+    fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Pune Fitness' } });
+    fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '98765 43210' } });
+    fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
+    orgService.createOrg.mockResolvedValue({ data: { org: { ...ORG }, joinCode: null } });
+    pressCreate();
+    await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(1));
+    expect(orgService.createOrg.mock.calls[0][0]).toMatchObject({ country: 'IN', timezone: 'America/Chicago' });
+  });
+
+  it('says beside Create the first thing still missing, and nothing once it can be pressed', async () => {
+    drawNew();
+    const create = screen.getByRole('button', { name: 'Create' });
+    const says = () => {
+      const line = document.getElementById('create-missing');
+      // The sentence and the button never disagree.
+      expect(create.disabled).toBe(line !== null);
+      return line?.textContent ?? null;
+    };
+    expect(says()).toBe("Type your gym's name.");
+    fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Pune Fitness' } });
+    expect(says()).toBe('Type the city your gym is in.');
+    fireEvent.change(screen.getByLabelText('City'), { target: { value: 'Pune' } });
+    expect(says()).toBe('Type your mobile number.');
+    fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '020 2612 3456' } });
+    expect(says()).toBe('Check your mobile number.');
+    fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '98765 43210' } });
+    expect(says()).toBe('Choose whether you train here too.');
+    fireEvent.click(screen.getByRole('radio', { name: /^No/ }));
+    expect(says()).toBe('Tick the box above to agree.');
+    fireEvent.click(within(screen.getByTestId('terms-tick')).getByRole('checkbox'));
+    expect(says()).toBeNull();
+    // In the business's own word.
+    fireEvent.click(screen.getByText('Pilates studio'));
+    fireEvent.change(screen.getByLabelText('City'), { target: { value: '' } });
+    expect(says()).toBe('Type the city your Pilates studio is in.');
+    expect(create.getAttribute('aria-describedby')).toBe('create-missing');
+  });
+
+  it('asks for the country, then the timezone, on a device that gives neither', async () => {
+    onDeviceZone(undefined);
+    drawNew();
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
+    fireEvent.change(screen.getByLabelText('City'), { target: { value: 'Austin' } });
+    expect(screen.getByText('Choose the country your gym is in.')).toBeTruthy();
+    await chooseCountry('United States');
+    expect(screen.getByText('Choose your timezone.')).toBeTruthy();
+  });
+
+  it('a browser with no list of time zones is told how one is written', () => {
+    const list = vi.spyOn(Intl, 'supportedValuesOf').mockReturnValue([]);
+    onDeviceZone(undefined);
+    try {
+      drawNew();
+      expect(screen.getByLabelText('Timezone').getAttribute('placeholder')).toBeNull();
+      fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
+      fireEvent.change(screen.getByLabelText('City'), { target: { value: 'Austin' } });
+      fireEvent.click(screen.getByLabelText('Country'));
+      fireEvent.click(screen.getByRole('option', { name: 'United States' }));
+      expect(screen.getByText('Type your timezone, for example America/Chicago.')).toBeTruthy();
+    } finally {
+      list.mockRestore();
+    }
+  });
+
+  it('the owner can choose another country, and that one is sent', async () => {
+    drawNew();
+    fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Austin Barbell' } });
+    // Typed while the box said India: not sent once it says somewhere else, where the server refuses one.
+    fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '98765 43210' } });
+    await chooseCountry('United States');
+    expect(screen.getByLabelText('Country').textContent).toBe('United States');
+    // What they chose stays when the time zone is changed after it.
+    fireEvent.change(screen.getByLabelText('Timezone'), { target: { value: 'Asia/Tokyo' } });
+    expect(screen.getByLabelText('Country').textContent).toBe('United States');
+    fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
+    orgService.createOrg.mockResolvedValue({ data: { org: { ...ORG }, joinCode: null } });
+    pressCreate();
+    await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(1));
+    expect(orgService.createOrg.mock.calls[0][0].country).toBe('US');
+    expect(orgService.createOrg.mock.calls[0][0]).not.toHaveProperty('billingMobile');
+  });
+
+  it.each([
+    ['America/Chicago', 'United States'],
+    ['Europe/Dublin', 'Ireland'],
+    ['Asia/Tokyo', 'Japan'],
+    ['Australia/Perth', 'Australia'],
+  ])('on a device in %s it starts on %s, with no mobile number asked', (zone, name) => {
+    onDeviceZone(zone);
+    drawNew();
+    expect(screen.getByLabelText('Country').textContent).toBe(name);
+    expect(screen.queryByLabelText('Mobile number')).toBeNull();
+  });
+
+  it.each([['UTC'], ['Asia/Colombo'], ['Europe/Berlin'], [undefined]])('on a device that says %s it starts on none, and Create waits for one', async (zone) => {
+    // A browser that hides its zone, or one in a country no business may be in: never a guess, since the country decides
+    // the money the business pays in.
+    onDeviceZone(zone);
+    drawNew();
+    expect(screen.getByLabelText('Country').textContent).toBe('Choose a country');
+    fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
+    if (zone === undefined) {
+      const zones = screen.getByLabelText('Timezone');
+      expect(zones.options[zones.selectedIndex].textContent).toBe('Choose a timezone');
+      fireEvent.change(zones, { target: { value: 'America/New_York' } });
+    }
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
     pressCreate();
     await waitFor(() => expect(orgService.createOrg).not.toHaveBeenCalled());
-
-    // And it submits once a country IS chosen — a fix that simply broke the
-    // form would pass everything above.
-    fireEvent.click(screen.getByLabelText('Country'));
-    fireEvent.click(await screen.findByText('India'));
-    fireEvent.change(screen.getByLabelText('Mobile number for payments'), { target: { value: '98765 43210' } });
-    orgService.createOrg.mockResolvedValue({
-      data: { org: { ...ORG }, joinCode: { code: 'K7QM2X', label: 'Front Desk' } },
-    });
-    fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
+    await chooseCountry('United States');
+    orgService.createOrg.mockResolvedValue({ data: { org: { ...ORG }, joinCode: null } });
     pressCreate();
     await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(1));
-    expect(orgService.createOrg.mock.calls[0][0].country).toBe('IN');
+    expect(orgService.createOrg.mock.calls[0][0].country).toBe('US');
   });
 
   it('asks a gym in India for the owner’s mobile, for payments only, and nobody else', async () => {
     drawNew();
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Pune Fitness' } });
     await chooseCountry('United States');
-    expect(screen.queryByLabelText('Mobile number for payments')).toBeNull();
+    expect(screen.queryByLabelText('Mobile number')).toBeNull();
 
     await chooseCountry('India');
-    expect(screen.getByText('Yours, as the owner: Razorpay uses it for messages about your payments. Only people who manage billing here can see it.')).toBeTruthy();
+    // Its name is enough: no line under it (Kd, 2026-12-17).
+    expect(screen.getByLabelText('Mobile number')).toBeTruthy();
+    expect(screen.queryByText(/Razorpay uses it for messages/)).toBeNull();
     // Create waits for a real Indian mobile, and says what is wrong with one that is not.
-    fireEvent.change(screen.getByLabelText('Mobile number for payments'), { target: { value: '020 2612 3456' } });
+    fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '020 2612 3456' } });
     expect(screen.getByTestId('mobile-check').textContent).toBe("This isn't a mobile number. Type your 10-digit mobile number, for example 98765 43210.");
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
     pressCreate();
     await waitFor(() => expect(orgService.createOrg).not.toHaveBeenCalled());
 
-    fireEvent.change(screen.getByLabelText('Mobile number for payments'), { target: { value: '+91 98765-43210' } });
+    fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '+91 98765-43210' } });
     expect(screen.queryByTestId('mobile-check')).toBeNull();
     orgService.createOrg.mockResolvedValue({ data: { org: { ...ORG }, joinCode: { code: 'K7QM2X', label: 'Front Desk' } } });
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
@@ -729,7 +876,7 @@ describe('Create a gym', () => {
     drawNew();
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Sydney Iron' } });
     await chooseCountry('India');
-    fireEvent.change(screen.getByLabelText('Mobile number for payments'), { target: { value: '98765 43210' } });
+    fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '98765 43210' } });
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
     pressCreate();
     expect(await screen.findByText(/take businesses in that country/i)).toBeTruthy();
@@ -747,6 +894,9 @@ describe('Create a gym', () => {
     await waitFor(() => expect(screen.getByText('Create').closest('button').disabled).toBe(false));
     pressCreate();
     await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(2));
+    // The second press says it follows one whose answer was lost, so what it holds is what is kept.
+    expect(orgService.createOrg.mock.calls[0][0]).not.toHaveProperty('again');
+    expect(orgService.createOrg.mock.calls[1][0].again).toBe(true);
     const [first, second] = orgService.createOrg.mock.calls.map((c) => c[0].createKey);
     expect(first).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(second).toBe(first);
@@ -756,6 +906,7 @@ describe('Create a gym', () => {
     orgService.createOrg.mockResolvedValue({ data: { org: { ...ORG }, joinCode: null } });
     drawNew();
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
+    fireEvent.change(screen.getByLabelText('City'), { target: { value: 'Austin' } });
     await chooseCountry('United States');
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
     const tick = screen.getByTestId('terms-tick');

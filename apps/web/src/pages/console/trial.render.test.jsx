@@ -38,6 +38,8 @@ vi.mock('../../api/orgsApi', async (importOriginal) => {
       getMyOwnerRequest: vi.fn(() => Promise.resolve({ data: { request: null } })),
       getAttendanceDay: vi.fn(),
       startTrial: vi.fn(),
+      // The trial prompt offers the price list beside the trial (Kd, 2026-12-16).
+      getPlans: vi.fn(() => Promise.resolve({ data: { plans: [] } })),
     },
   };
 });
@@ -205,7 +207,7 @@ describe('the plan card', () => {
     // bare "no such button" would now pass just as well over a card that had
     // quietly grown one back.
     const modal = screen.getByTestId('plan-modal');
-    const trialButtons = screen.getAllByRole('button', { name: /start your 10-day free trial/i });
+    const trialButtons = screen.getAllByRole('button', { name: /start your 15-day free trial/i });
     expect(trialButtons).toHaveLength(1);
     expect(modal.contains(trialButtons[0])).toBe(true);
     // And no banner, because there is no plan for §4.2 to have a state about.
@@ -244,7 +246,7 @@ describe('the plan card', () => {
     expect(await screen.findByText('Free trial')).toBeTruthy();
     expect(screen.getByText(/^Ends /)).toBeTruthy();
     expect(screen.getByText(/12 of 300 members/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /start your 10-day free trial/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /start your 15-day free trial/i })).toBeNull();
   });
 
   it('does NOT print an end date for a gym that is past its trial', async () => {
@@ -425,6 +427,17 @@ describe('the banner above every console screen', () => {
     } finally {
       Element.prototype.scrollIntoView = had;
     }
+  });
+
+  it('a full free trial has a Write to us button that opens an email to us (4a-i)', async () => {
+    orgService.getMine.mockResolvedValue(
+      mineIs(onTrial({ subscription: { status: 'trialing', trialEndsAt: daysFromNow(10), seatCap: 2000 }, seatsUsed: 2000, trialMembers: 2000 })),
+    );
+    renderConsole(Overview);
+    const banner = within(await screen.findByTestId('console-banner'));
+    expect(banner.getByText(/your gym is full, so nobody else can join yet\. To have more than 2,000 members, write to us\./)).toBeTruthy();
+    expect(banner.getByRole('link', { name: 'Write to us' }).getAttribute('href')).toBe('mailto:support@getkwazo.com');
+    expect(banner.queryByRole('link', { name: 'Open Plan' })).toBeNull();
   });
 
   it('a banner that sends nobody anywhere has no button', async () => {

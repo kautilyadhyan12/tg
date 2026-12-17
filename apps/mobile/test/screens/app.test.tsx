@@ -138,8 +138,9 @@ describe("Me says which copy this is and whether it reaches its server", () => {
     // the questions Food and Workout ask first, 14f) and the Dashboard's own reads, only the copy's own check.
     const dashboard = Object.values(DASHBOARD_READS).map((path) => `http://localhost:3000${path}`);
     expect(asked.filter((url) => url.includes("/v1/users/me/onboarding"))).toHaveLength(1);
+    // Whether the person has KWAZO Pro is read as the app opens too (21e-iii).
     const opening = (url: string) =>
-      url.includes("/v1/auth/") || url.includes("/v1/orgs/") || url.endsWith("/v1/users/me") || url.includes("/v1/users/me/onboarding");
+      url.includes("/v1/auth/") || url.includes("/v1/orgs/") || url.endsWith("/v1/users/me") || url.includes("/v1/users/me/onboarding") || url.endsWith("/v1/entitlements/me");
     expect(asked.filter((url) => !opening(url) && !dashboard.includes(url))).toEqual(["http://localhost:3000/health"]);
   });
 

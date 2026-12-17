@@ -40,6 +40,7 @@ import {
 } from "./bodyRules";
 import { dateWords, entryDay } from "./otherRules";
 import { ArtBox, BoxTitle, ReadOr } from "./parts";
+import { PastDaysNote, lastDaysWords, usePastDays } from "../pro/PastDays";
 
 // Progress's Body (ROADMAP Stage 5 35c-i, 35c-ii): the browser's Body Measurements. The newest weight
 // big; a chip for each measurement logged and its line; the recent entries, each with its bin; and
@@ -67,8 +68,10 @@ export function BodyTab() {
 
   const merged = bodyList(read ?? [], view);
   // What waits on the phone is shown even while the list cannot be read.
-  // The read reached the end of the person's list: only then is anything said to be their first or none.
-  const complete = list.read.kind === "ok" && list.read.data.nextCursor === null;
+  // The read reached the end of the person's list: only then is anything said to be their first or none. Never on a plan
+  // that shows only its last days (21e-iv-a): the end of those days is not the end of their list.
+  const pastDays = usePastDays();
+  const complete = list.read.kind === "ok" && list.read.data.nextCursor === null && pastDays === null;
   const shownRead: Read<null> = list.read.kind === "ok" || merged.items.length > 0 ? { kind: "ok", data: null } : list.read;
   return (
     <Rise delay={60}>
@@ -105,7 +108,8 @@ export function BodyTab() {
                   <Button label="Try again" kind="link" say="Load your measurements again" onPress={list.again} />
                 </View>
               )}
-              <Body items={merged.items} waiting={merged.waiting} units={units} whole={list.read.kind === "ok"} complete={complete} onRemove={setRemoving} />
+              <Body items={merged.items} waiting={merged.waiting} units={units} whole={list.read.kind === "ok"} complete={complete} pastDays={pastDays} onRemove={setRemoving} />
+              {list.read.kind === "ok" ? <PastDaysNote things="entries" boxed={false} /> : null}
             </>
           )}
         </ReadOr>
@@ -146,7 +150,7 @@ export function BodyTab() {
 /** `whole` false: only what waits on the phone is known, so nothing is said of the person's history
  *  (no chart, no change, no "No weight yet"). `complete`: the list read reached its end, so "first" and
  *  "none" can be said. */
-function Body({ items, waiting, units, whole, complete, onRemove }: { items: readonly BodyMeasurement[]; waiting: ReadonlySet<string>; units: string; whole: boolean; complete: boolean; onRemove: (m: BodyMeasurement) => void }) {
+function Body({ items, waiting, units, whole, complete, pastDays, onRemove }: { items: readonly BodyMeasurement[]; waiting: ReadonlySet<string>; units: string; whole: boolean; complete: boolean; pastDays: number | null; onRemove: (m: BodyMeasurement) => void }) {
   const logged = loggedMeasures(items);
   const [picked, setPicked] = useState<MeasureKey>("weight");
   const key = logged.includes(picked) ? picked : (logged[0] ?? "weight");
@@ -154,7 +158,7 @@ function Body({ items, waiting, units, whole, complete, onRemove }: { items: rea
   const measure = MEASURES.find((m) => m.key === key) ?? MEASURES[0];
   const points = series(items, key);
   const change = changeWords(points, key, units);
-  if (items.length === 0) return <Txt kind="strong">No measurements yet</Txt>;
+  if (items.length === 0) return <Txt kind="strong">{pastDays === null ? "No measurements yet" : `No measurements in ${lastDaysWords(pastDays)}`}</Txt>;
   return (
     <>
       {latest === null || latest.weightKg === null ? (

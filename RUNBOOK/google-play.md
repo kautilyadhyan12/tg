@@ -27,6 +27,23 @@ where they live, never by value: the reviewers' pair is `~/.kwazo/review.txt` on
 
 Verify: the release reads "Available to testers" on the Alpha track, and a tester's Play Store offers the new version.
 
+### The first version that sells extra photo scans (ROADMAP 21i-iii; Kd, 2026-12-16)
+
+Before step 2 sends it to testers, and with the live server on the same commit:
+
+1. **Test and release** → **Testing** → **Internal testing** → **Create new release** → upload the `.aab` → **Save** and roll
+   it out to internal testing alone. Google lets products be made only once a file that takes payments is uploaded.
+2. **Monetize with Play** → **Products** → **One-time products** → **Create**: product id `kwazo_scans_100`, ₹49, sold in India
+   alone; **Activate**. **Settings** → **License testing**: the phone's Google account.
+3. RevenueCat → KWAZO (Play Store) → the product `kwazo_scans_100`, type **Consumable**, attached to no entitlement.
+4. On the phone, the internal test's version, signed in as a member of a business on India's price list with today's scans
+   used: buy one pack (a licence tester pays nothing), scan once, then refund it (RevenueCat → the customer → the purchase →
+   **Refund**). Read the person's record after each step (`GET https://api.revenuecat.com/v1/subscribers/<user id>`, its
+   `non_subscriptions`, with the secret key in `~/.kwazo/revenuecat-secret.txt`, never printed) and
+   `GET /v1/nutrition/scan-packs`: 100 after the purchase, 99 after the scan, 0 after the refund. If RevenueCat keeps the
+   refunded purchase in `non_subscriptions`, stop: the server must read refunds another way before any tester gets Buy.
+5. Only then step 2: the closed test.
+
 ## When the app changes, what changes with it
 
 | The app gains… | Change too, in the same pull request or the same day |

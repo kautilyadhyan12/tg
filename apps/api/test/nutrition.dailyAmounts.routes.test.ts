@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { dailyAmountsResponseSchema } from "@app/shared";
 import { buildApp } from "../src/app.js";
+import { giveProByEmail } from "./givePro.js";
 import { loadConfig } from "../src/config.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import type { FoodSearchProvider } from "../src/modules/nutrition/openfoodfacts.adapter.js";
@@ -42,6 +43,7 @@ d("GET /v1/nutrition/daily-amounts", () => {
     await app.ready();
   });
   afterAll(async () => {
+    if (emails.length > 0) await sql`DELETE FROM subscriptions WHERE owner_type = 'user' AND owner_id IN (SELECT id FROM users WHERE email = ANY(${emails}))`;
     if (emails.length > 0) await sql`DELETE FROM users WHERE email = ANY(${emails})`;
     await sql.end();
     await app.close();
@@ -57,6 +59,7 @@ d("GET /v1/nutrition/daily-amounts", () => {
     expect(res.statusCode, res.body).toBe(201);
     const login = await app.inject({ method: "POST", url: "/v1/auth/login", remoteAddress: nextIp(), payload: { email, password: PASSWORD } });
     expect(login.statusCode, login.body).toBe(200);
+await giveProByEmail(sql, email);
     return Object.fromEntries(login.cookies.map((c) => [c.name, c.value]));
   };
   const read = (cookies: Record<string, string>) => app.inject({ method: "GET", url: "/v1/nutrition/daily-amounts", cookies });

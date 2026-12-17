@@ -1,0 +1,44 @@
+# Me's Try the camera (41g), in a folder's copy: a squat's set with the camera. Apple's simulator has no camera, so in this
+# build alone a clip of a person stands in for the selfie camera (modules/pose-camera/ios/Trial; put in the
+# app's own Documents after sign-in, walk.mjs): the camera screen pictured with the body drawn over the person. The walk's
+# last part: the next start leaves it as a person would (../start.yaml). What stays private is said the first time, and
+# Apple's camera box answered as a person would where it shows.
+appId: ${APP_ID}
+---
+- runFlow: ../start.yaml
+- tapOn:
+    id: "tab-Me"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Try the camera"
+- runFlow: ../lift.yaml
+- tapOn: "Try the camera"
+- waitForAnimationToEnd
+- tapOn: "Squat, 10 reps"
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: "Count with the camera"
+    commands:
+      - takeScreenshot: 63-try-camera-first
+      - tapOn: "Turn on the camera"
+- runFlow:
+    when:
+      visible: "Allow"
+    commands:
+      - tapOn: "Allow"
+- extendedWaitUntil:
+    visible:
+      id: "camera-screen"
+    timeout: 30000
+# A pause of eight seconds while the model is made and reads the clip (Maestro has no pause of its own: a wait for words
+# no screen shows). Longer than the camera screen's five seconds with no picture, so a camera that stopped has said so.
+- extendedWaitUntil:
+    visible: "No screen shows these words"
+    timeout: 8000
+    optional: true
+# Still the camera's set, never one counted by hand: the camera's own bar is there, and the box a stopped camera opens
+# (with Skip exercise) is not.
+- assertVisible: "Reps, weight, pause"
+- assertNotVisible: "Skip exercise"
+- takeScreenshot: 63-try-camera

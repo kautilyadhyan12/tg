@@ -17,6 +17,7 @@ import {
   type SaveAppWorkoutRequest,
 } from "@app/shared";
 import { buildApp } from "../src/app.js";
+import { givePro, removePlans } from "./givePro.js";
 import { loadConfig } from "../src/config.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import { createMemoryRedis } from "../src/redis.js";
@@ -60,6 +61,13 @@ const yesterday10 = (): number => {
   return Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), d0.getUTCDate(), 10);
 };
 const dayOf = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
+/** Three hours ago, but never before this week began (Monday, 00:00 UTC): a test that reads "this week" saved its workout
+ *  in the last one in the first three hours of every Monday (`master` red on Monday 2026-12-14 at 02:40 UTC). */
+const thisWeekHoursAgo = (): number => {
+  const now = new Date();
+  const monday = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - ((now.getUTCDay() + 6) % 7));
+  return Math.max(now.getTime() - 3 * HOUR, monday + MIN);
+};
 
 /** A gym workout from an app: Strength training by default, `lengthMs` long from `startMs`. */
 const workout = (startMs: number, lengthMs: number, more: Partial<SaveAppWorkoutRequest> = {}): SaveAppWorkoutRequest => ({
@@ -166,6 +174,8 @@ d("gym workouts from a watch (real Postgres)", { timeout: 60_000 }, () => {
     await sql`DELETE FROM user_achievements WHERE user_id IN (${mine})`;
     await sql`DELETE FROM user_xp WHERE user_id IN (${mine})`;
     await sql`DELETE FROM streaks WHERE user_id IN (${mine})`;
+    await sql`DELETE FROM subscriptions WHERE owner_type = 'user' AND owner_id IN (SELECT id FROM users WHERE email LIKE 'appworkouts-%@example.com')`;
+    await removePlans(sql, "appworkouts-%@example.com");
     await sql`DELETE FROM users WHERE email LIKE 'appworkouts-%@example.com'`;
   };
 
@@ -340,7 +350,9 @@ d("gym workouts from a watch (real Postgres)", { timeout: 60_000 }, () => {
   describe("every place workouts are counted shows it; what pays XP does not (Kd, 2026-12-04)", () => {
     it("Today's totals and week, Progress's Trends and a training-days goal count it; this week's challenges, which pay XP, do not", async () => {
       const asha = await makeUser();
-      const start = Date.now() - 3 * HOUR;
+      // Progress's Predictions are KWAZO Pro's (21e-iii).
+      await givePro(sql, asha.id);
+      const start = thisWeekHoursAgo();
       expect(await send(asha.cookies, workout(start, 50 * MIN, { kcal: 310, pauses: [[20 * MIN, 30 * MIN]] }))).toBe("added");
       const overview = JSON.parse((await inject({ method: "GET", url: "/v1/progress/overview?period=all", cookies: asha.cookies })).body) as Record<string, unknown>;
       expect([overview["totalWorkouts"], overview["totalKcal"], overview["totalDurationMs"], overview["avgFormScore"]]).toEqual([1, 310, 40 * MIN, null]);
@@ -438,6 +450,8 @@ d("gym workouts from a watch (real Postgres)", { timeout: 60_000 }, () => {
 
     it("every gym kind is kept, each named as its screens name it", async () => {
       const asha = await makeUser();
+      // Weeks back: KWAZO Pro reads every day of them (21e-iv-a; the free plan's 7 in historyLimit.routes.test.ts).
+      await givePro(sql, asha.id);
       const kinds: [number, string][] = [
         [0, "Workout"], [9, "Indoor cycling"], [10, "Boot camp"], [13, "Calisthenics"], [25, "Elliptical"], [26, "Exercise class"], [36, "HIIT"],
         [48, "Pilates"], [54, "Rowing machine"], [69, "Stair climber"], [70, "Strength training"], [71, "Stretching"], [81, "Weightlifting"], [83, "Yoga"],
@@ -446,6 +460,30 @@ d("gym workouts from a watch (real Postgres)", { timeout: 60_000 }, () => {
       for (const [i, [kind]] of kinds.entries()) expect(await send(asha.cookies, workout(base + i * 2 * HOUR, 30 * MIN, { kind, name: "Gym" }))).toBe("added");
       const kept = (await today(asha.cookies)).map((w) => [w.kind, w.kindName]);
       expect(kept.sort((a, b) => Number(a[0]) - Number(b[0]))).toEqual(kinds);
+    });
+
+    // 41f-i: an iPhone sends the apps' own bundle ids, as Apple's App Store listed them on 2026-12-13, and Apple's own watch
+    // as "com.apple.health" (packages/shared/src/appleHealth.ts): each is kept, named as it was sent.
+    it("gym workouts from iPhone apps are kept, each with its app's name", async () => {
+      const asha = await makeUser();
+      // Weeks back: KWAZO Pro reads every day of them (21e-iv-a; the free plan's 7 in historyLimit.routes.test.ts).
+      await givePro(sql, asha.id);
+      const apps: [string, string][] = [
+        ["com.apple.health", "Apple Watch"],
+        ["com.sports-tracker.suunto.iphone", "Suunto"],
+        ["HM.wristband", "Zepp Life"],
+      ];
+      const base = Date.now() - 18 * 24 * HOUR;
+      for (const [i, [id, name]] of apps.entries()) expect(await send(asha.cookies, workout(base + i * 3 * HOUR, 40 * MIN, { app: { id, name } }))).toBe("added");
+      const kept = await today(asha.cookies);
+      expect(kept.map((w) => w.fromApp).sort()).toEqual(apps.map(([, name]) => name).sort());
+    });
+
+    it.each(["not a package", "com.strava/../x", "a.b;DROP"])("an app id %j is refused: 400, nothing kept", async (id) => {
+      const asha = await makeUser();
+      const res = await post(asha.cookies, workout(yesterday10(), 30 * MIN, { app: { id, name: "Strava" } }));
+      expect(res.statusCode, res.body).toBe(400);
+      expect(await keptOf(asha.id)).toBe(0);
     });
 
     // Round one, L4: the key is read as the body's id is, in lower case.

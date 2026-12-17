@@ -141,5 +141,6 @@
     "height": 1280,
     "bytes": 51166,
     "ground": "#A3A1A4"
-  }
+  },
+  "starter": true
 }

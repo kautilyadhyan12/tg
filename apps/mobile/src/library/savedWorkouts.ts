@@ -6,8 +6,11 @@ import {
   SAVED_EDITED_AHEAD,
   savedChangeSchema,
   savedEditedAheadSchema,
+  SAVED_WORKOUT_TOO_LONG,
   savedWorkoutListSchema,
   savedWorkoutSchema,
+  savedWorkoutsFullSchema,
+  savedWorkoutTooLongSchema,
   savedWorkoutWrittenSchema,
   type KeptSavedEntry,
   type PhoneLibraryEntry,
@@ -35,8 +38,31 @@ export const SAVED_MOST = PLANNED_WORKOUT_LIMITS.savedMost;
 /** Saves and deletes that may wait on one phone for the server. */
 export const CHANGES_WAITING_MOST = 200;
 export const SAVE_REFUSED_WORDS = "This workout couldn't be saved.";
-/** The one sentence for a full list, wherever it is said (round one L1); each place adds what to do next. */
-export const fullWords = (most: number): string => `You have ${String(most)} saved workouts, the most you can keep.`;
+/** The one sentence for a full list, wherever it is said (round one L1); each place adds what to do next. `kept`: how many
+ *  the person has, more than `most` where they saved them while they paid; `free`: the free plan's limit, said as its own
+ *  (21e-iv-b). */
+export function fullWords(most: number, kept: number = most, free = false): string {
+  const keeps = free ? "the free plan keeps" : "you can keep";
+  if (kept > most) return `You have ${String(kept)} saved workouts. ${free ? "The free plan keeps" : "You can keep"} ${String(most)}.`;
+  return `You have ${String(most)} saved workouts, the most ${keeps}.`;
+}
+
+/** The free plan's limit of saved workouts, with no count of the person's own: a refusal's words, kept until OK (round one H2). */
+export const freeKeepsWords = (most: number): string => `The free plan keeps ${String(most)} saved workouts.`;
+
+/** What to delete before a new one is saved: one, or more where the person kept more than the plan keeps. */
+export function deleteToSave(most: number, kept: number, what: "save this one" | "make a copy"): string {
+  const n = kept - most + 1;
+  return `Delete ${n <= 1 ? "one" : String(n)} to ${what}.`;
+}
+
+/** More exercises than the person's plan saves in one (21e-iv-b): the free plan's 5, said as its own. */
+export function tooLongWords(most: number, count: number, free = false): string {
+  return `${free ? "The free plan saves" : "Your plan saves"} workouts of up to ${String(most)} exercises. This one has ${String(count)}.`;
+}
+
+/** The free plan's limits said where the person meets one: past `PLANNED_WORKOUT_LIMITS`' own, a plan keeps fewer. */
+export const freeLimit = (most: number, of: "savedMost" | "exercisesMost"): boolean => most > 0 && most < PLANNED_WORKOUT_LIMITS[of];
 
 type SignedIn = <T>(request: Omit<Request, "token">, shape: Shape<T>) => Promise<Answer<T>>;
 
@@ -150,12 +176,25 @@ export function mergeList(kept: readonly KeptSavedEntry[], heard: SavedWorkoutLi
 
 /** What became of one save. Not now: no answer, a sign-in being renewed, too many at once, the server's own fault, an
  *  exercise it does not know (422, as for a workout), or a change made past its clock from a phone whose clock runs fast
- *  (`edited_ahead`): kept and sent again. Past the limit (409) it says so; anything else it will refuse again. */
-export function readSaveRefusal(answer: Exclude<Answer<unknown>, { kind: "ok" }>, most: number): SendAnswer {
+ *  (`edited_ahead`): kept and sent again. Past a limit (409) it says which, with the limit the server gives (`most`, the
+ *  phone's own where it gives none); `count`: the exercises the save held. Anything else it will refuse again. */
+export function readSaveRefusal(answer: Exclude<Answer<unknown>, { kind: "ok" }>, most: number, count = 0): SendAnswer {
   if (answer.kind === "no_answer") return { kind: "later" };
   if (answer.status === 401 || answer.status === 422 || answer.status === 429 || answer.status >= 500) return { kind: "later" };
   if (answer.status === 400 && answer.error === SAVED_EDITED_AHEAD) return { kind: "later" };
-  if (answer.status === 409) return { kind: "refused", message: fullWords(most) };
+  // Read by its word, whatever its status (403 since round one's H3).
+  if (answer.error === SAVED_WORKOUT_TOO_LONG) {
+    const said = savedWorkoutTooLongSchema.safeParse(answer.body);
+    if (said.success) return { kind: "refused", message: tooLongWords(said.data.most, count, freeLimit(said.data.most, "exercisesMost")) };
+    return { kind: "refused", message: SAVE_REFUSED_WORDS };
+  }
+  if (answer.status === 409) {
+    const said = savedWorkoutsFullSchema.safeParse(answer.body);
+    const limit = said.success ? said.data.most : most;
+    // On the free plan a person may hold more than it keeps (saved while paying), and the phone may not know how many: the
+    // limit alone is said, never a count of theirs that could be false (round one H2).
+    return { kind: "refused", message: freeLimit(limit, "savedMost") ? freeKeepsWords(limit) : fullWords(limit) };
+  }
   return { kind: "refused", message: SAVE_REFUSED_WORDS };
 }
 
@@ -163,7 +202,11 @@ export function readSaveRefusal(answer: Exclude<Answer<unknown>, { kind: "ok" }>
 
 export interface SavedView {
   list: readonly ShownSaved[];
+  /** The saved workouts the person's plan keeps, as the server last said (2 on the free plan, 50 on KWAZO Pro). */
   most: number;
+  /** The exercises the person's plan saves in one, as the server last said (21e-iv-b); 0 while not known, when the limit is
+   *  left to the server. */
+  exercisesMost: number;
   /** The phone's copy has been read, or the server's list heard: until then the list is not known. */
   known: boolean;
   /** The server's list has been heard since the app opened: one missing from it was deleted (64c). */
@@ -213,6 +256,7 @@ export function createSavedStore(setup: SavedSetup): SavedStore {
   const clock = setup.clock ?? Date.now;
   let entries: KeptSavedEntry[] = [];
   let most: number = SAVED_MOST;
+  let exercisesMost = 0;
   const flags = { copyRead: false, heard: false, stopped: false };
   // Moves on with every answer the copy takes, so a list asked for before it is never laid over what came after.
   let gen = 0;
@@ -223,7 +267,7 @@ export function createSavedStore(setup: SavedSetup): SavedStore {
 
   const keepCopy = () => {
     if (!flags.copyRead) return;
-    const text = JSON.stringify({ v: 1, most, entries });
+    const text = JSON.stringify({ v: 1, most, exercisesMost, entries });
     writing = writing.then(() => setup.copy.write(text)).catch(() => undefined);
   };
   const upsert = (e: KeptSavedEntry) => {
@@ -259,9 +303,10 @@ export function createSavedStore(setup: SavedSetup): SavedStore {
         const held = entries.find((e) => e.id === c.savedId)?.editedAt ?? null;
         return sendSave({ ...c, editedAt: editedAtFor(Date.parse(ahead.data.serverTime), held) }, false);
       }
-      // Past the most a person may keep (409): the list is read again, so the phone knows it is full (64c).
-      if (answer.kind === "refused" && answer.status === 409) void refresh();
-      return readSaveRefusal(answer, most);
+      // Past the most a person may keep (409): the list is read again, so the phone knows it is full (64c); past the
+      // exercises their plan saves (403 since 21e-iv-b's round one), so the phone knows what their plan saves (its re-check).
+      if (answer.kind === "refused" && (answer.status === 409 || answer.error === SAVED_WORKOUT_TOO_LONG)) void refresh();
+      return readSaveRefusal(answer, most, c.exercises.length);
     }
     const said = answer.data;
     if (said.status === "removed") drop(c.savedId);
@@ -294,10 +339,10 @@ export function createSavedStore(setup: SavedSetup): SavedStore {
     clock,
   });
 
-  let view: SavedView = { list: [], most, known: false, heard: false, refused: [], held: false };
+  let view: SavedView = { list: [], most, exercisesMost, known: false, heard: false, refused: [], held: false };
   const changed = () => {
     const w = waiting.view();
-    view = { list: shownList(entries, w.waiting), most, known: flags.copyRead || flags.heard, heard: flags.heard, refused: w.refused, held: w.held };
+    view = { list: shownList(entries, w.waiting), most, exercisesMost, known: flags.copyRead || flags.heard, heard: flags.heard, refused: w.refused, held: w.held };
     for (const l of [...listeners]) l();
   };
   waiting.subscribe(changed);
@@ -314,6 +359,7 @@ export function createSavedStore(setup: SavedSetup): SavedStore {
       try {
         const frame = keptSavedFrameSchema.parse(JSON.parse(text));
         most = frame.most;
+        exercisesMost = frame.exercisesMost ?? 0;
         entries = frame.entries.flatMap((raw) => {
           const ok = keptSavedEntrySchema.safeParse(raw);
           return ok.success ? [ok.data] : [];
@@ -342,6 +388,7 @@ export function createSavedStore(setup: SavedSetup): SavedStore {
           if (asked !== genNow()) continue;
           entries = mergeList(entries, answer.data.savedWorkouts);
           most = answer.data.most;
+          exercisesMost = answer.data.exercisesMost ?? 0;
           flags.heard = true;
           keepCopy();
           changed();

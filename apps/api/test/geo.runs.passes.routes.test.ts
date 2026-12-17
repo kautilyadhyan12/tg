@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { RUNS_A_DAY_MOST, RUN_WORDS, type RunPlanAnswers, type SaveRunRequest } from "@app/shared";
 import { buildApp } from "../src/app.js";
+import { givePro } from "./givePro.js";
 import { loadConfig } from "../src/config.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import { createMemoryRedis } from "../src/redis.js";
@@ -111,6 +112,7 @@ d("the two extra passes over running (real Postgres)", () => {
     await sql`DELETE FROM run_plans WHERE user_id IN (${mine})`;
     await sql`DELETE FROM gym_members WHERE user_id IN (${mine})`;
     await sql`DELETE FROM gyms WHERE slug LIKE 'runpass-%'`;
+    await sql`DELETE FROM subscriptions WHERE owner_type = 'user' AND owner_id IN (SELECT id FROM users WHERE email LIKE 'runpass-%@example.com')`;
     await sql`DELETE FROM users WHERE email LIKE 'runpass-%@example.com'`;
   };
 
@@ -220,6 +222,7 @@ d("the two extra passes over running (real Postgres)", () => {
 
   it("two plan changes at the same instant are made one after the other: a new weekly distance always starts the plan again (integrity 3)", async () => {
     const me = await makeUser("plan");
+    await givePro(sql, me.id);
     const put = (answers: RunPlanAnswers) => call(app, { method: "PUT", url: "/v1/geo/run-plan", body: answers, cookies: me.cookies });
     expect((await put(RUNNER)).statusCode).toBe(200);
     const weekAgo = new Date(Date.now() - 7 * 86_400_000);

@@ -196,6 +196,70 @@ export function Segments<V extends string | number>({
   );
 }
 
+interface Choice<V> {
+  value: V;
+  label: string;
+}
+
+/** One of two or three, quieter than `Segments`: a grey track whose picked part is a lighter grey with white words (Food's
+ *  7 days or 30 days, 21e-iv-a, Kd: the orange chips were too many). A radio group: one press picks, a screen reader says
+ *  which is picked. */
+export function GreySegments<V extends string | number>({ options, selected, onPick }: { options: readonly Choice<V>[]; selected: V; onPick: (value: V) => void }) {
+  return (
+    <View style={styles.greyTrack} accessibilityRole="radiogroup">
+      {options.map((o) => {
+        const on = o.value === selected;
+        return (
+          <Pressable
+            key={String(o.value)}
+            accessibilityRole="radio"
+            accessibilityLabel={o.label}
+            accessibilityState={{ selected: on }}
+            onPress={() => {
+              onPick(o.value);
+            }}
+            style={({ pressed }) => [styles.greySegment, on ? styles.greySegmentOn : null, pressed ? styles.pressed : null]}
+          >
+            <Txt numberOfLines={1} style={[styles.segmentLabel, on ? styles.greyLabelOn : null]}>
+              {o.label}
+            </Txt>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** A few words side by side, the picked one white with a short orange line under it (Food's Calories, Protein, Carbs and
+ *  Fat, 21e-iv-a): what a chart shows, said without a row of buttons. A radio group, each word pressed over 44. */
+export function WordTabs<V extends string | number>({ options, selected, onPick }: { options: readonly Choice<V>[]; selected: V; onPick: (value: V) => void }) {
+  return (
+    <View style={styles.wordRow} accessibilityRole="radiogroup">
+      {options.map((o) => {
+        const on = o.value === selected;
+        return (
+          <Pressable
+            key={String(o.value)}
+            accessibilityRole="radio"
+            accessibilityLabel={o.label}
+            accessibilityState={{ selected: on }}
+            onPress={() => {
+              onPick(o.value);
+            }}
+            style={({ pressed }) => [styles.word, pressed ? styles.pressed : null]}
+          >
+            <View style={[styles.wordInner, on ? styles.wordInnerOn : null]}>
+              <Txt numberOfLines={1} fit style={[styles.wordLabel, on ? styles.wordLabelOn : null]}>
+                {o.label}
+              </Txt>
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 const box = {
   borderRadius: 14,
   borderWidth: 1,
@@ -248,6 +312,26 @@ const styles = StyleSheet.create({
   segmentLabelOn: { fontFamily: fonts.semibold, color: colours.onOrange },
   segmentInner: { flexDirection: "row", alignItems: "center", gap: 5, flexShrink: 1, maxWidth: "100%" },
   segmentLabelShrink: { flexShrink: 1 },
+  greyTrack: {
+    flexDirection: "row",
+    padding: 3,
+    gap: 3,
+    borderRadius: sizes.round,
+    backgroundColor: colours.fill,
+    borderWidth: 1,
+    borderColor: colours.lineStrong,
+  },
+  greySegment: { flex: 1, minHeight: sizes.press - 6, alignItems: "center", justifyContent: "center", paddingHorizontal: 6, borderRadius: sizes.round },
+  greySegmentOn: { backgroundColor: colours.switchOn },
+  greyLabelOn: { fontFamily: fonts.semibold, color: colours.text },
+  // Each word as wide as itself, spread across the row (the first at the left, the last at the right), so a long word
+  // never runs into the next one on a small phone.
+  wordRow: { flexDirection: "row", justifyContent: "space-between", gap: 8, borderBottomWidth: 1, borderBottomColor: colours.lineStrong },
+  word: { flexShrink: 1, minHeight: sizes.press, alignItems: "center", justifyContent: "flex-end", paddingHorizontal: 4 },
+  wordInner: { paddingHorizontal: 2, paddingBottom: 8, borderBottomWidth: 3, borderBottomColor: "transparent", marginBottom: -1 },
+  wordInnerOn: { borderBottomColor: colours.orange },
+  wordLabel: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20, color: colours.textSoft },
+  wordLabelOn: { fontFamily: fonts.semibold, color: colours.text },
   segmentCount: { minWidth: 18, height: 18, paddingHorizontal: 5, alignItems: "center", justifyContent: "center", borderRadius: sizes.round, backgroundColor: colours.orange },
   segmentCountOn: { backgroundColor: colours.onOrange },
   segmentCountWords: { fontFamily: fonts.bold, fontSize: 11, lineHeight: 14, color: colours.onOrange },

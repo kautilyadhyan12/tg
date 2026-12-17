@@ -51,6 +51,8 @@ if (!process.argv.includes("--start")) {
   // The Android project is made afresh from app.config.ts, then built for this
   // phone alone and one part at a time: a plain build wants more memory than a
   // 16 GB laptop has spare beside its other work (measured 2026-10-12).
+  // Gradle's own memory is 2 GB since 21e-ii (2026-12-13): with RevenueCat's package the last step,
+  // joining the app's code (mergeExtDexDebug), ran out of 1.5 GB; 2 GB built it.
   const abi = read("adb", ["shell", "getprop", "ro.product.cpu.abi"]).text.trim();
   if (!/^[A-Za-z0-9_-]+$/.test(abi)) stop(`The phone did not say which chip it has (it answered "${abi}").`);
   run("corepack", ["pnpm", "exec", "expo", "prebuild", "--platform", "android", "--no-install"]);
@@ -60,7 +62,7 @@ if (!process.argv.includes("--start")) {
       "assembleDebug",
       `-PreactNativeDevServerPort=${String(ports.metroPort)}`,
       `-PreactNativeArchitectures=${abi}`,
-      '"-Dorg.gradle.jvmargs=-Xmx1536m -XX:MaxMetaspaceSize=512m"',
+      '"-Dorg.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=512m"',
       "-Pkotlin.compiler.execution.strategy=in-process",
       "--max-workers=1",
       "--console=plain",

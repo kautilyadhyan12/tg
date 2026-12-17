@@ -2,8 +2,7 @@ import { useIsFocused } from "@react-navigation/native";
 import { WORKOUT_SAVE_LIMITS, type PhoneLibraryEntry, type RunExercise } from "@app/shared";
 import { useRef, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
-import { cameraHere } from "../../camera/cameraExercises";
-import { PoseCameraView } from "../../camera/poseCameraNative";
+import { cameraHere, onThisPhone } from "../../camera/cameraExercises";
 import { Button } from "../../look/Button";
 import { Badge, Card } from "../../look/Card";
 import { colours, sizes } from "../../look/colours";
@@ -11,6 +10,7 @@ import { Icon } from "../../look/Icon";
 import { Page } from "../../look/Page";
 import { PictureTop } from "../../look/PictureTop";
 import { Sheet } from "../../look/Sheet";
+import { FadesAtTop, OnPicture } from "../../look/TopStrip";
 import { bpmWords, HeartMonitorSheet, monitorName } from "../../heart/HeartMonitor";
 import { useHeartNow } from "../../heart/monitor";
 import { fonts, Txt } from "../../look/Txt";
@@ -28,6 +28,7 @@ import { SavedPart } from "./SavedPart";
 import { SetUpSheet } from "./SetUpSheet";
 import { useKeeper } from "./useKeeper";
 import { useLibrary, useMyWorkout, useSetupFacts } from "./useLibrary";
+import { useCameraReach } from "./useCameraReach";
 import { useAskFirst } from "../askFirst";
 
 /** Workout → My Workout (ROADMAP Stage 5 63c, 64a-i, as drawn): the workout's name, about how long and how many
@@ -64,6 +65,7 @@ export function MyWorkoutPart({ parts, units, onBrowse, file }: { parts: ReactNo
   const settingPlan = settingItem === null ? null : planOf(settingItem, settingUp);
   const sum = estimate(items, liveOf, facts.weightKg);
   const layer = useWorkoutLayer();
+  const reach = useCameraReach();
   // Start workout asks the training questions first while they are not given (14f).
   const askFirst = useAskFirst();
   const going = layer?.run ?? null;
@@ -72,8 +74,9 @@ export function MyWorkoutPart({ parts, units, onBrowse, file }: { parts: ReactNo
   const toDo: RunExercise[] = items.flatMap((item) => {
     const entry = liveOf(item.id);
     const plan = planOf(item, entry);
-    // The camera counts it on this phone (64b-ii): the workout asks, as it starts, how it is counted.
-    return entry === null || plan === null ? [] : [runExerciseOf(entry, plan, (id, measuredIn) => cameraHere(PoseCameraView !== null, id, measuredIn) !== null)];
+    // The camera counts it on this phone (64b-ii): the workout asks, as it starts, how it is counted; on the free plan,
+    // choosing the camera for one that is not a starter says it comes with KWAZO Pro (21e-iv-b, Kd's click-through).
+    return entry === null || plan === null ? [] : [runExerciseOf(entry, plan, (id, measuredIn) => cameraHere(onThisPhone(reach), { id, starter: entry.starter }, measuredIn) !== null)];
   });
   const setCount = toDo.reduce((n, e) => n + e.sets.length, 0);
   // As a saved workout holds it (64a-iv), and whether My Workout is one of the person's saved workouts.
@@ -86,9 +89,11 @@ export function MyWorkoutPart({ parts, units, onBrowse, file }: { parts: ReactNo
       picture="exhero"
       tall={0.62}
       eyebrow="My Workout"
+      // Each line fades as itself nears the phone's clock: the name first, Add your weight last (21j's round one, L1).
+      footLines
       foot={
-        <View style={styles.foot}>
-          <View style={styles.nameRow}>
+        <OnPicture style={styles.foot}>
+          <FadesAtTop testID="my-workout-name" style={styles.nameRow}>
             <TextInput
               ref={nameBox}
               value={mine?.workout.name ?? ""}
@@ -112,20 +117,26 @@ export function MyWorkoutPart({ parts, units, onBrowse, file }: { parts: ReactNo
             >
               <Icon name="pen" size={16} colour="textSoft" />
             </Pressable>
-          </View>
-          {count === 0 ? null : <Txt kind="body">{summaryLine(count, sum, units)}</Txt>}
-          {count === 0 || sum.assumedKg === null || sum.kcal === null ? null : (
-            <Button
-              label="Add your weight"
-              kind="link"
-              small
-              style={styles.start2}
-              onPress={() => {
-                setProgress("body");
-              }}
-            />
+          </FadesAtTop>
+          {count === 0 ? null : (
+            <FadesAtTop testID="my-workout-summary">
+              <Txt kind="body">{summaryLine(count, sum, units)}</Txt>
+            </FadesAtTop>
           )}
-        </View>
+          {count === 0 || sum.assumedKg === null || sum.kcal === null ? null : (
+            <FadesAtTop testID="my-workout-weight">
+              <Button
+                label="Add your weight"
+                kind="link"
+                small
+                style={styles.start2}
+                onPress={() => {
+                  setProgress("body");
+                }}
+              />
+            </FadesAtTop>
+          )}
+        </OnPicture>
       }
     />
   );

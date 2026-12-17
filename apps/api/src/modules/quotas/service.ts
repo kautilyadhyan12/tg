@@ -11,13 +11,17 @@
 // route whose work then fails through no fault of the person's gives the use
 // back with refundQuota (Part 8 §5.3).
 // Keys per v1 §7.2: quota:{feature}:{user}:{yyyymmdd} (day) / :{yyyymm}
-// (month); quotas stay UTC (Part 4 §3.1 note).
+// (month); quotas stay UTC (Part 4 §3.1 note). A business's free trial (4a-i)
+// counts once for the whole trial: quota:{feature}:{user}:trial:{its id}.
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { Sql } from "postgres";
-import type { MeteredFeatureName, MeteredWindow } from "./schemas.js";
+import { paidEntitlementsSchema, type MeteredFeature, type PhotoScansLeft } from "@app/shared";
+import type { MeteredFeatureName } from "./schemas.js";
 import type { RedisLike } from "../../redis.js";
 import { getEntitlements } from "../entitlements/service.js";
-import { recordUse, unrecordUse } from "./repo.js";
+import { trialPlanFor } from "../orgs/repo.js";
+import { takeExtraScan } from "../scanPacks/service.js";
+import { gymNameOf, recordUse, trialShown, unrecordUse } from "./repo.js";
 
 // quotas.py:8-11 policy, verbatim.
 const FAIL_OPEN: Record<MeteredFeatureName, boolean> = {
@@ -31,17 +35,34 @@ const MONTH_TTL_S = 32 * 24 * 60 * 60 + 60; // key embeds the month; TTL just ou
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-export function quotaKey(feature: string, userId: string, window: MeteredWindow, now: Date): string {
+/** A limit, or just its window where it counts by the day or the month. */
+type Counted = MeteredFeature | "day" | "month";
+const meterOf = (counted: Counted): MeteredFeature => (typeof counted === "string" ? { window: counted, limit: 0 } : counted);
+
+export function quotaKey(feature: string, userId: string, counted: Counted, now: Date): string {
+  const meter = meterOf(counted);
+  // A trial's own count, whatever the day: a second trial, at another business, starts afresh.
+  if (meter.window === "trial") return `quota:${feature}:${userId}:trial:${meter.trial.id}`;
   const y = now.getUTCFullYear();
   const m = pad(now.getUTCMonth() + 1);
-  const bucket = window === "day" ? `${String(y)}${m}${pad(now.getUTCDate())}` : `${String(y)}${m}`;
+  const bucket = meter.window === "day" ? `${String(y)}${m}${pad(now.getUTCDate())}` : `${String(y)}${m}`;
   return `quota:${feature}:${userId}:${bucket}`;
 }
 
-/** Next UTC reset instant for the friendly 429 (v1 §9.3: "resets tomorrow"). */
-export function resetsAt(window: MeteredWindow, now: Date): string {
+/** How long a count is kept: past its window, and a trial's a day past the trial's end (the sweep ends
+ *  a trial up to a day late, and its members keep it until then). */
+function keepSeconds(meter: MeteredFeature, now: Date): number {
+  if (meter.window !== "trial") return meter.window === "day" ? DAY_TTL_S : MONTH_TTL_S;
+  return Math.max(60, Math.ceil((Date.parse(meter.trial.endsAt) - now.getTime()) / 1000) + DAY_TTL_S);
+}
+
+/** Next UTC reset instant for the friendly 429 (v1 §9.3: "resets tomorrow"); a trial's scans are not
+ *  counted afresh, and the trial's end is when it stops counting them. */
+export function resetsAt(counted: Counted, now: Date): string {
+  const meter = meterOf(counted);
+  if (meter.window === "trial") return meter.trial.endsAt;
   const next =
-    window === "day"
+    meter.window === "day"
       ? Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)
       : Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1);
   return new Date(next).toISOString();
@@ -75,10 +96,11 @@ export function requireQuota(
     const now = (deps.now ?? (() => new Date()))();
 
     const { entitlements } = await getEntitlements(deps, userId);
-    const { window, limit } = entitlements[feature];
+    const meter = entitlements[feature];
+    const { window, limit } = meter;
 
-    const key = quotaKey(feature, userId, window, now);
-    const count = await deps.redis.incrWithTtl(key, window === "day" ? DAY_TTL_S : MONTH_TTL_S);
+    const key = quotaKey(feature, userId, meter, now);
+    const count = await deps.redis.incrWithTtl(key, keepSeconds(meter, now));
 
     if (count === null) {
       // Redis down — cannot meter (quotas.py:49-58).
@@ -96,17 +118,27 @@ export function requireQuota(
     }
 
     if (count > limit) {
+      // The day's own are used: an extra photo scan bought in the app pays for it, if one is left and fewer than
+      // the most in a day were made (21i-i). Its row is kept with the use's, and a failed scan gives it back with it.
+      if (feature === "meal_scan") {
+        let extra: string | null;
+        try {
+          extra = await takeExtraScan(deps.sql, { userId, now, scannedBefore: window === "day" ? count - 1 : null });
+        } catch (err) {
+          await deps.redis.decrIfPositive(key);
+          throw err;
+        }
+        if (extra !== null) {
+          onCounted?.(req, { key, useId: extra });
+          return;
+        }
+      }
       // A refused try leaves the count as it found it, so a use given back later
       // (refundQuota) can be used again.
       if ((await deps.redis.decrIfPositive(key)) !== true) {
         req.log.warn({ event: "quota.refusal_not_uncounted", feature, userId }, "a refused use stayed counted");
       }
-      await reply.status(429).send({
-        error: "quota_exceeded",
-        message: `You've used all ${String(limit)} ${feature} uses for this ${window}.`,
-        resetsAt: resetsAt(window, now),
-        requestId: req.id,
-      });
+      await reply.status(429).send({ ...(await quotaRefusal(deps.sql, feature, meter, now)), requestId: req.id });
       return;
     }
     let useId: string;
@@ -118,6 +150,24 @@ export function requireQuota(
     }
     onCounted?.(req, { key, useId });
   };
+}
+
+/** The 429 for a use past its limit. A member of a business on its free trial (4a-i) is also told whose trial it
+ *  is and how many it held, as the phone's line under the camera says it. */
+export async function quotaRefusal(
+  sql: Sql,
+  feature: MeteredFeatureName,
+  meter: MeteredFeature,
+  now: Date,
+): Promise<{ error: "quota_exceeded"; message: string; resetsAt: string; window?: "trial"; limit?: number; gymName?: string }> {
+  const base = {
+    error: "quota_exceeded" as const,
+    message: `You've used all ${String(meter.limit)} ${feature} uses for this ${meter.window}.`,
+    resetsAt: resetsAt(meter, now),
+  };
+  if (meter.window !== "trial") return base;
+  const gymName = await gymNameOf(sql, meter.trial.gymId);
+  return gymName === null ? base : { ...base, window: "trial", limit: meter.limit, gymName };
 }
 
 /** Gives back one use counted under `key` (the key requireQuota's onCounted
@@ -158,12 +208,29 @@ export async function quotaLeft(
   feature: MeteredFeatureName,
   deps: QuotaDeps,
   userId: string,
-): Promise<{ window: MeteredWindow; limit: number; left: number | null }> {
+): Promise<{ meter: MeteredFeature; left: number | null }> {
   const now = (deps.now ?? (() => new Date()))();
   const { entitlements } = await getEntitlements(deps, userId);
-  const { window, limit } = entitlements[feature];
-  const held = await deps.redis.get(quotaKey(feature, userId, window, now));
-  if (held === null && !(await deps.redis.setex(`quota:reachable:${userId}`, 60, "1"))) return { window, limit, left: null };
+  const meter = entitlements[feature];
+  const held = await deps.redis.get(quotaKey(feature, userId, meter, now));
+  if (held === null && !(await deps.redis.setex(`quota:reachable:${userId}`, 60, "1"))) return { meter, left: null };
   const used = held === null ? 0 : Number(held);
-  return { window, limit, left: Number.isSafeInteger(used) ? Math.max(0, limit - used) : null };
+  return { meter, left: Number.isSafeInteger(used) ? Math.max(0, meter.limit - used) : null };
+}
+
+/** `GET /v1/nutrition/photo-scans`: how many photo scans are left, in the shape it had for a day or a month; for a
+ *  member of a business on its free trial (4a-i), with the business's name and its price list's own number a day,
+ *  which starts with its plan (null where the list counts by the month, or has no size to offer). Every size of one
+ *  list gives the same number (`priceList.unit.test.ts`), so the list's trial size says it for all: 7 in dollars, 3
+ *  in rupees (4b-i), even for a trial begun on a rupee row since retired, whose own row said 7. */
+export async function photoScansLeft(deps: QuotaDeps, userId: string): Promise<PhotoScansLeft> {
+  const { meter, left } = await quotaLeft("meal_scan", deps, userId);
+  if (meter.window !== "trial") return { window: meter.window, limit: meter.limit, left };
+  const shown = await trialShown(deps.sql, meter.trial.id);
+  // The trial or its business gone since the 60-second memory was written: nothing true to say, so nothing is said.
+  if (shown === null) return { window: "day", limit: meter.limit, left: null };
+  const list = await trialPlanFor(deps.sql, shown.currency);
+  const plan = paidEntitlementsSchema.safeParse(list?.memberEntitlements ?? {});
+  const perDay = plan.success && plan.data.meal_scan.window === "day" ? plan.data.meal_scan.limit : null;
+  return { window: "trial", limit: meter.limit, left, gymName: shown.gymName, afterADay: perDay !== null && perDay > 0 ? perDay : null };
 }

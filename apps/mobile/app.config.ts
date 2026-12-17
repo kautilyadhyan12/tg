@@ -4,10 +4,12 @@
 // The store's app, KWAZO, is the one Google Play gets (`KWAZO_BUILD=store`, scripts/store.mjs).
 // Expo loads this file alone, so the rule lives here and imports no other .ts.
 import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import type { ExpoConfig } from "expo/config";
 import type { PhoneAppExtra } from "@app/shared";
 import copies from "./copies.json";
+import googleIphone from "./googleIphone.json";
 
 export interface Copy {
   key: string;
@@ -110,19 +112,40 @@ export const IPHONE_ASKS = {
   NSLocationAlwaysAndWhenInUseUsageDescription: "KWAZO uses your location to keep measuring your run while your screen is locked.",
   NSMotionUsageDescription: "KWAZO uses your phone's motion to count your steps on an indoor run and to tell when you stop.",
   NSBluetoothAlwaysUsageDescription: "KWAZO connects to your heart rate strap to show your heart rate during a run.",
+  // Apple Health (41f-i, 41f-ii): read only. Apple shows the first above its box's switches; the second is never shown,
+  // since KWAZO asks to save nothing, and is written because Apple's upload check asks it of every app that uses Apple Health.
+  NSHealthShareUsageDescription: "KWAZO reads your runs, workouts, daily steps and weigh-ins from Apple Health to add them to your account.",
+  NSHealthUpdateUsageDescription: "KWAZO never saves anything to Apple Health.",
 } as const;
+
+/** Apple Health (41f-i), read only: the permission Apple asks every app that uses it to carry, with no clinical records
+ *  ("access": none). Expo's build turns it on for the app's id at Apple. Sign in with Apple (41k-i): the permission its
+ *  button and box need, switched on for com.kwazo.app at Apple on 2026-12-16. */
+const NO_CLINICAL_RECORDS: string[] = [];
+const SIGN_IN_WITH_APPLE: string[] = ["Default"];
+export const IPHONE_ENTITLEMENTS = {
+  "com.apple.developer.healthkit": true,
+  "com.apple.developer.healthkit.access": NO_CLINICAL_RECORDS,
+  "com.apple.developer.applesignin": SIGN_IN_WITH_APPLE,
+};
+
+/** KWAZO's iPhone client at Google (41k-i; Google Cloud, project "AI Home Gym", made 2026-12-16): Google's sign-in page
+ *  opens the app again at this address when it is done. Not a secret: it is inside every copy of the app. */
+export const GOOGLE_IPHONE_URL_SCHEME = `com.googleusercontent.apps.${googleIphone.clientId.replace(/\.apps\.googleusercontent\.com$/, "")}`;
 
 /** The other apps an iPhone may be asked about (41b-i): Instagram's story screen alone, so the Share page offers Add to
  *  Instagram story only where Instagram is there to take it. An iPhone answers no about any app not listed here. */
 export const IPHONE_ASKS_ABOUT = ["instagram-stories"] as const;
 
-/** What an iPhone lets the app go on doing with its screen locked (41d), and nothing else. "location": a run's location,
- *  started while the app is on screen, keeps coming with "While Using the App", the iPhone showing its location mark at
- *  the top (Apple's page on allowsBackgroundLocationUpdates); without it the location package refuses a run's start
- *  outright. "audio": the run's voice is heard while the screen is locked. An indoor run asks for no location, so a locked
- *  iPhone stops the app until it is opened again, and the steps the iPhone counted meanwhile are taken in then (Kd,
- *  2026-12-11, rulings/2026-12-11-41d.md). */
-export const IPHONE_BACKGROUND = ["audio", "location"] as const;
+/** What an iPhone lets the app go on doing with its screen locked (41d, 41e), and nothing else. "location": a run's
+ *  location, started while the app is on screen, keeps coming with "While Using the App", the iPhone showing its location
+ *  mark at the top (Apple's page on allowsBackgroundLocationUpdates); without it the location package refuses a run's start
+ *  outright. "audio": the run's voice is heard while the screen is locked. "bluetooth-central" (41e): the heart rate
+ *  monitor the person connected goes on sending, and Apple wakes the app for each reading (Apple's Core Bluetooth
+ *  background page), so a run keeps its heart rate with the screen locked, indoors as well. An indoor run asks for no
+ *  location, so a locked iPhone with no monitor stops the app until it is opened again, and the steps the iPhone counted
+ *  meanwhile are taken in then (Kd, 2026-12-11, rulings/2026-12-11-41d.md). */
+export const IPHONE_BACKGROUND = ["audio", "bluetooth-central", "location"] as const;
 
 /** The KWAZO wizard (ROADMAP Stage 5 item 21g): every file the phone needs, and the night colour behind
  *  Android's icon shapes, so no edge can show whatever shape a phone maker cuts. */
@@ -146,6 +169,9 @@ export const STORE = {
   apiUrl: "https://api.getkwazo.com",
   webUrl: "https://getkwazo.com",
   version: "1.0.0",
+  /** RevenueCat's public key for KWAZO's Google Play app (21e-ii; Kd, from RevenueCat's API keys page, 2026-12-13): made to
+   *  be built into the app, and it sells only through Google Play. Never a secret key. */
+  purchasesKey: "goog_YlzVppPtVuGUNBrOekGLgBppHkG", // gitleaks:allow a public key, inside every copy of the app
 } as const;
 
 /** What the store's app leaves out besides the screenshot block's: the bundler's overlay, which only a folder's
@@ -172,12 +198,26 @@ interface Build {
   signedForTheStore: boolean;
 }
 
-export function configFor(copy: Copy, firebase = false): ExpoConfig {
+/** RevenueCat's Test Store key for a folder's copy (21e-ii): `REVENUECAT_TEST_KEY`, or the laptop's own file
+ *  `~/.kwazo/revenuecat-test-key.txt`, never in git. A copy's application id is not the store's, so Google Play sells it
+ *  nothing; the Test Store sells it for nothing, and the server never counts what it sells. None: the copy sells
+ *  nothing. A key not of the Test Store's shape is refused, never guessed. */
+export function testStoreKey(env: Readonly<Record<string, string | undefined>>, home: string): string | null {
+  const file = join(home, ".kwazo", "revenuecat-test-key.txt");
+  const written = setting(env, "REVENUECAT_TEST_KEY") || (existsSync(file) ? readFileSync(file, "utf8").trim() : "");
+  if (written === "") return null;
+  if (!/^test_[A-Za-z0-9]{8,80}$/.test(written)) {
+    throw new Error("REVENUECAT_TEST_KEY (or ~/.kwazo/revenuecat-test-key.txt) must be RevenueCat's Test Store key, test_ and its letters.");
+  }
+  return written;
+}
+
+export function configFor(copy: Copy, firebase = false, purchasesKey: string | null = null): ExpoConfig {
   return appConfig({
     name: copy.name,
     applicationId: copy.applicationId,
     scheme: copy.scheme,
-    extra: { copyName: copy.name, apiUrl: copy.apiUrl, webUrl: copy.webUrl },
+    extra: { copyName: copy.name, apiUrl: copy.apiUrl, webUrl: copy.webUrl, ...(purchasesKey === null ? {} : { purchasesKey }) },
     version: "0.0.1",
     blockedPermissions: [...SCREENSHOT_PERMISSIONS, ...PHOTO_READ_PERMISSIONS],
     firebase,
@@ -223,7 +263,7 @@ export function storeConfig(env: Readonly<Record<string, string | undefined>>, f
     name: STORE.name,
     applicationId: STORE.applicationId,
     scheme: STORE.scheme,
-    extra: { apiUrl: STORE.apiUrl, webUrl: STORE.webUrl },
+    extra: { apiUrl: STORE.apiUrl, webUrl: STORE.webUrl, purchasesKey: STORE.purchasesKey },
     version: STORE.version,
     versionCode,
     blockedPermissions: STORE_BLOCKED_PERMISSIONS,
@@ -238,20 +278,29 @@ export function storeConfig(env: Readonly<Record<string, string | undefined>>, f
  *  are 41j's, and Expo numbers each iPhone build itself. Expo's project is KWAZO's, under Kd's Expo account. */
 export const EXPO_PROJECT = { owner: "dhyanathepro", projectId: "043ceeed-a9aa-485e-9044-0088a196b9ac" } as const;
 
-/** The store's iPhone app. Refused, never guessed: an Android build (its settings are storeConfig's) and a folder's
- *  server address beside it. */
-export function iphoneStoreConfig(env: Readonly<Record<string, string | undefined>>): ExpoConfig {
+/** RevenueCat's public key for KWAZO's App Store app (41l): made to be built into the app, and it sells only through the
+ *  App Store. Written here at the release that sells on the iPhone, once Kd has made RevenueCat's iPhone app
+ *  (`RUNBOOK/app-store.md`, "Paying through the App Store"); until then the iPhone's store app sells nothing, and its KWAZO
+ *  Pro page says so. Never a secret key, never Google Play's. */
+export const IPHONE_PURCHASES_KEY: string | null = null;
+
+/** The store's iPhone app. Refused, never guessed: an Android build (its settings are storeConfig's), a folder's
+ *  server address beside it, and a key to sell through that is not the App Store's. */
+export function iphoneStoreConfig(env: Readonly<Record<string, string | undefined>>, purchasesKey: string | null = IPHONE_PURCHASES_KEY): ExpoConfig {
   if (setting(env, "EAS_BUILD_PLATFORM") === "android") {
     throw new Error("KWAZO_BUILD=store-iphone is the iPhone's. Android's store app is built on the laptop: corepack pnpm --filter mobile store-version.");
   }
   for (const name of ["PHONE_SERVER", "PHONE_WEBSITE"] as const) {
     if (setting(env, name) !== "") throw new Error(`${name} is for a folder's copy. The store's app talks to ${STORE.apiUrl} alone.`);
   }
+  if (purchasesKey !== null && !/^appl_[A-Za-z0-9]{8,80}$/.test(purchasesKey)) {
+    throw new Error("IPHONE_PURCHASES_KEY must be RevenueCat's public key for the App Store app: appl_ and its letters.");
+  }
   const config = appConfig({
     name: STORE.name,
     applicationId: STORE.applicationId,
     scheme: STORE.scheme,
-    extra: { apiUrl: STORE.apiUrl, webUrl: STORE.webUrl },
+    extra: { apiUrl: STORE.apiUrl, webUrl: STORE.webUrl, ...(purchasesKey === null ? {} : { purchasesKey }) },
     version: STORE.version,
     blockedPermissions: STORE_BLOCKED_PERMISSIONS,
     firebase: false,
@@ -284,6 +333,11 @@ function appConfig(build: Build): ExpoConfig {
       bundleIdentifier: build.applicationId,
       icon: { light: BRAND.icon, dark: BRAND.icon, tinted: BRAND.iosTinted },
       infoPlist: { ...IPHONE_ASKS, LSApplicationQueriesSchemes: [...IPHONE_ASKS_ABOUT], UIBackgroundModes: [...IPHONE_BACKGROUND] },
+      entitlements: {
+        ...IPHONE_ENTITLEMENTS,
+        "com.apple.developer.healthkit.access": [...IPHONE_ENTITLEMENTS["com.apple.developer.healthkit.access"]],
+        "com.apple.developer.applesignin": [...IPHONE_ENTITLEMENTS["com.apple.developer.applesignin"]],
+      },
     },
     android: {
       package: build.applicationId,
@@ -344,8 +398,16 @@ function appConfig(build: Build): ExpoConfig {
       // The run's map (37a) on iPhone (41a): its setup adds the map library to the iPhone project, which has no other
       // way to get it. Handed no Android settings, it changes nothing on Android.
       "@maplibre/maplibre-react-native",
-      // Google's sign-in package on iPhone (41a): three of its parts set up as the package's own plugin does (its file).
-      "./plugins/googleSignInPods.js",
+      // Apple's new way of starting an app (41b-iii): an app built with Xcode 27, which Apple asks of every upload from
+      // April 2027 and which fills the opened iPhone Duo, is stopped at launch on iOS 27 unless it starts this way. Expo
+      // SDK 57's own switch (SDK 58 starts this way by itself). Handed no Android setting, it changes nothing on Android.
+      // On iPhone it also writes its own defaults (test/iphoneSceneStart.test.ts holds all four), among them Expo's
+      // ready-made iPhone modules, named here as every Xcode 27 build was made: a patch to one of those modules' iPhone
+      // code would be dropped, so the test is red while any patch touches iPhone code (patches/ today: Android alone).
+      ["expo-build-properties", { ios: { enableSceneSupport: true, usePrecompiledModules: true } }],
+      // Google's sign-in package on iPhone (41k-i), by its own plugin: the address Google's page opens the app again at,
+      // and three of its parts given what CocoaPods asks (41a found them). Nothing on Android.
+      ["react-native-nitro-google-signin", { iosUrlScheme: GOOGLE_IPHONE_URL_SCHEME }],
       // The pose library's hidden copy of Google's download helper, taken out so sign-in's own is the one (its file).
       "./plugins/mediapipeFetcher.js",
     ],
@@ -377,5 +439,5 @@ export default function config(): ExpoConfig {
       `apps/mobile/.copy is missing. Write one word in it: ${COPY_KEYS.join(", ")}.`,
     );
   }
-  return configFor(withServer(copyFor(written), process.env), existsSync(join(__dirname, GOOGLE_SERVICES_FILE)));
+  return configFor(withServer(copyFor(written), process.env), existsSync(join(__dirname, GOOGLE_SERVICES_FILE)), testStoreKey(process.env, homedir()));
 }

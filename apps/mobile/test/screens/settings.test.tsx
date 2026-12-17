@@ -6,6 +6,7 @@ import { NO_ANSWER } from "../../src/screens/SignIn";
 import { memberSinceText } from "../../src/screens/Settings";
 import { phoneRunFiles } from "../../src/screens/running/recorder";
 import type { Ask } from "../../src/session/calls";
+import { appleHealthNative } from "../../src/watch/appleHealthNative";
 import { RAVI, fakeServer, kept, lost, memoryStore, profile, refusal, tokens, type Reply, type Route } from "../kit";
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000" };
@@ -549,7 +550,7 @@ describe("Google Health Connect", () => {
   it("Set up here asks Android once for runs and steps, and the line says Connected; Disconnect asks first and stops both", async () => {
     await openSettings(fakeServer(routes()).ask);
     // The Me page's Settings line names it, where it sits on the Settings page.
-    expect(screen.getByText("Name, units, heart rate monitor, Google Health Connect, notifications, privacy and account")).toBeTruthy();
+    expect(screen.getByText("Subscription, name, units, heart rate monitor, Google Health Connect, notifications, privacy and account")).toBeTruthy();
     expect(await screen.findByText(HC)).toBeTruthy();
     expect(screen.getByText("Runs, workouts, steps and weight")).toBeTruthy();
     expect(await screen.findByText("Not set up")).toBeTruthy();
@@ -662,13 +663,65 @@ describe("Google Health Connect", () => {
 });
 
 // What the iPhone's pictures showed (ROADMAP Stage 5 item 41b-ii): an iPhone never names Android's Health Connect. Its own,
-// Apple Health, is read from item 41f; until then it is coming. Jest's phone is an iPhone, with no such code.
+// Apple Health, is read from item 41f-i (runs and workouts) and 41f-ii (steps and weight). Jest's phone is an iPhone.
 describe("Settings on an iPhone", () => {
-  it("names Apple Health, coming soon, on the Me page and in Settings, and never Google Health Connect", async () => {
+  const health = jest.requireMock<{ health: { missing: boolean; apple: unknown; reset: () => void } }>("../../src/watch/healthNative").health;
+  afterEach(() => {
+    health.reset();
+  });
+
+  it("names Apple Health on the Me page and in Settings, runs, workouts, steps and weight, with Set up; never Google Health Connect", async () => {
+    health.missing = false;
+    health.apple = appleHealthNative({
+      status: () => "available",
+      ownApp: () => "com.kwazo.feature2",
+      asked: () => Promise.resolve(false),
+      ask: () => Promise.resolve(true),
+      workouts: () => Promise.resolve([]),
+      workout: () => Promise.resolve(null),
+      stepDays: () => Promise.resolve([]),
+      weighIns: () => Promise.resolve([]),
+      openHealth: () => true,
+    });
     await openSettings(fakeServer(routes()).ask);
-    expect(screen.getByText("Name, units, heart rate monitor, Apple Health, notifications, privacy and account")).toBeTruthy();
+    expect(screen.getByText("Subscription, name, units, heart rate monitor, Apple Health, notifications, privacy and account")).toBeTruthy();
     expect(await screen.findByText("Apple Health")).toBeTruthy();
-    expect(screen.getAllByText("Coming soon").length).toBeGreaterThan(0);
+    expect(await screen.findByText("Runs, workouts, steps and weight")).toBeTruthy();
+    expect(await screen.findByText("Not set up")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Set up Apple Health" })).toBeTruthy();
+    expect(screen.queryAllByText(/Health Connect/)).toEqual([]);
+  });
+
+  // Round one, L3: Apple never says what was switched on in its box, so Set up's result says where to check, with the button
+  // (41f-ii: runs, steps and weigh-ins).
+  it("Set up says it is set up, and where to check what never comes, with Open Apple Health", async () => {
+    let opened = 0;
+    let answered = false;
+    health.missing = false;
+    health.apple = appleHealthNative({
+      status: () => "available",
+      ownApp: () => "com.kwazo.feature2",
+      asked: () => Promise.resolve(answered),
+      ask: () => {
+        answered = true;
+        return Promise.resolve(true);
+      },
+      workouts: () => Promise.resolve([]),
+      workout: () => Promise.resolve(null),
+      stepDays: () => Promise.resolve([]),
+      weighIns: () => Promise.resolve([]),
+      openHealth: () => {
+        opened += 1;
+        return true;
+      },
+    });
+    await openSettings(fakeServer(routes()).ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Set up Apple Health" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Set up" }));
+    expect(await screen.findByText("Set up. KWAZO adds your runs, workouts, steps and weight each time you open it.")).toBeTruthy();
+    expect(screen.getByText("Missing runs, steps or weigh-ins? Check that KWAZO is allowed to read them in Apple Health.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Open Apple Health" }));
+    expect(opened).toBe(1);
     expect(screen.queryAllByText(/Health Connect/)).toEqual([]);
   });
 });

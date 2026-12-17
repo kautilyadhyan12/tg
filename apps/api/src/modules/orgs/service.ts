@@ -314,6 +314,7 @@ export async function createOrg(
         trainsHere: req.trainsHere,
         agreed: req.agreed,
         createKey: req.createKey ?? null,
+        again: req.again ?? false,
         // §4.0 step 1's owner row starts with the owner role's whole set. Same
         // source as an appointment's, so "what does an owner start with" has
         // one answer in one place.
@@ -360,7 +361,7 @@ export async function createOrg(
 function billingMobileAt(country: string, typed: string | null | undefined): string | null {
   const given = typed === undefined || typed === null || typed.trim() === "" ? null : typed;
   if (given === null) return null;
-  if (country !== "IN") throw new OrgsError(400, "mobile_india_only", "A mobile number for payments is asked for only in India.");
+  if (country !== "IN") throw new OrgsError(400, "mobile_india_only", "A mobile number is asked for only in India.");
   const mobile = normaliseIndianMobile(given);
   if (mobile === null) throw new OrgsError(400, "mobile_invalid", "This isn't a mobile number. Type your 10-digit mobile number, for example 98765 43210.");
   return mobile;
@@ -470,7 +471,7 @@ export async function updateOrg(
   // Razorpay sends the gym's payment messages), and only on a gym in India.
   const seesMobile = await holdsPrivilege(deps, gymId, userId, "billing.manage");
   if ("billingMobile" in req && req.billingMobile !== undefined) {
-    if (!seesMobile) throw new OrgsError(403, "forbidden", "Only staff who manage billing can change the mobile number for payments.");
+    if (!seesMobile) throw new OrgsError(403, "forbidden", "Only staff who manage billing can change the owner's mobile number.");
     if (req.billingMobile === null || req.billingMobile.trim() === "") patch.billingMobile = null;
     else patch.billingMobile = billingMobileAt(patch.country ?? org.country ?? "", req.billingMobile);
   } else if (patch.country !== undefined && patch.country !== "IN") {
@@ -581,6 +582,14 @@ export async function listMyOrgs(
     if (r.staffRole === null || pending === null || r.seatsUsed <= pending.seatCap) continue;
     fallbacks.set(r.id, await billingRepo.smallestFittingPlan(deps.sql, { gymId: r.id, members: r.seatsUsed }));
   }
+  // The free trial's size in each currency a caller may pay in (4a-i), for the prompt that offers it:
+  // starting a trial reads the same (`trialPlanFor`), so the console never says a number of its own.
+  const trialSizes = new Map<string, number | null>();
+  for (const r of rows) {
+    if (r.staffRole === null || trialSizes.has(r.currencyDisplay)) continue;
+    if (!privilegesFor(r.staffRole, r.privileges).includes("billing.manage")) continue;
+    trialSizes.set(r.currencyDisplay, (await repo.trialPlanFor(deps.sql, r.currencyDisplay))?.seatCap ?? null);
+  }
   // The menu's amber dot (5b-v-d-iv), asked only for gyms where the caller may see the
   // list's details: a plain member's gym card asks nothing.
   const listReaders = rows.filter((r) => r.staffRole !== null && privilegesFor(r.staffRole, r.privileges).includes("members.confirm"));
@@ -655,6 +664,7 @@ export async function listMyOrgs(
       gymTrialUsed: privileges.includes("billing.manage") ? r.gymTrialUsed : null,
       trialEndedFirstPeople: privileges.includes("billing.manage") ? r.trialEndedFirstPeople : null,
       deviceTrialUsed: privileges.includes("billing.manage") ? deviceTrialUsed : null,
+      trialMembers: privileges.includes("billing.manage") ? (trialSizes.get(r.currencyDisplay) ?? null) : null,
       // IS THIS GYM'S CONSOLE READ-ONLY — Part 3 §4.2, and Kd's ruling of
       // 2026-08-29 that it stops EVERY member of staff rather than only whoever
       // can pay. It is the answer `requireWritablePrivilege` reaches, sent ahead
@@ -1370,6 +1380,8 @@ export function toOrgSubscription(row: repo.GymSubscriptionRow, fallback: { code
     seatCap: row.seatCap,
     // A free trial's size is its own member limit, not its band's.
     planSeatCap: !subscribed && row.status === "trialing" ? row.seatCap : row.planSeatCap,
+    // Which row of the price list is the business's own, for Change size (4b-i): a size of an earlier list is on none.
+    planCode: row.planCode === "" ? null : row.planCode,
     priceLabel: paid ? formatPriceMinor(row.priceMinor, row.currency) : null,
     currentPeriodEnd: paid ? (row.currentPeriodEnd?.toISOString() ?? null) : null,
     cancelAtPeriodEnd: paid && row.cancelAtPeriodEnd,
@@ -1405,6 +1417,7 @@ export function toOrgSubscription(row: repo.GymSubscriptionRow, fallback: { code
       paying && row.pending !== null
         ? {
             seatCap: row.pending.seatCap,
+            planCode: row.pending.planCode,
             priceLabel: formatPriceMinor(row.pending.priceMinor, row.currency),
             from: row.pending.from.toISOString(),
             decideAt: new Date(row.pending.from.getTime() - SMALLER_SIZE_DECIDE_HOURS * 60 * 60 * 1000).toISOString(),

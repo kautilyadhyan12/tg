@@ -19,9 +19,10 @@ appId: ${APP_ID}
     visible: "Share your workout"
     timeout: 15000
 - takeScreenshot: 22-share-your-photo
-# The next card, by a thumb's swipe across the cards.
+# The next card, by a thumb's swipe across the cards, begun inside the page: the opened Duo's page ends at 82% of its width,
+# the rest kept clear for its clock (41j-i).
 - swipe:
-    start: "85%, 40%"
+    start: "75%, 40%"
     end: "15%, 40%"
     duration: 400
 - waitForAnimationToEnd

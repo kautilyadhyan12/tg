@@ -6,7 +6,7 @@ import { PACE_LINE_MOST, RUN_MAX_ELAPSED_MS, RUN_MAX_PAUSES, RUN_MAX_POINTS, dec
 import { RUN_SHAPE_MOST_CHARS } from "./runShape.js";
 import { isNumberIn, isWholeIn, isWholePair, quickList } from "./quickList.js";
 import { INDOOR_MOST_STEPS, LEARN_RUNS, STEP_FACTOR_LEAST, STEP_FACTOR_MOST } from "./indoorRun.js";
-import { APP_RUN_LEAST_MS } from "./appRuns.js";
+import { APP_RUN_LEAST_MS, appIdSchema } from "./appRuns.js";
 import { HEART_BPM_LEAST, HEART_BPM_MOST, heartLineSchema, heartMaxSchema, heartSamplesSchema, heartZonesSchema } from "./heartRate.js";
 
 // ── route generation (POST /v1/geo/routes/generate) ─────────────────────────
@@ -186,13 +186,26 @@ export const runRecordSchema = z.object({
 });
 export type RunRecord = z.infer<typeof runRecordSchema>;
 
-/** GET /v1/geo/runs/records: each record, null while not set. */
+/** Each record's value alone (seconds, or metres for the longest run), null while not set. */
+export const runRecordValuesSchema = z.object({
+  k1: z.number().int().positive().nullable(),
+  mile: z.number().int().positive().nullable(),
+  k5: z.number().int().positive().nullable(),
+  k10: z.number().int().positive().nullable(),
+  longest: z.number().int().positive().nullable(),
+});
+export type RunRecordValues = z.infer<typeof runRecordValuesSchema>;
+
+/** GET /v1/geo/runs/records: each record, null while not set. On a plan that shows only its last days (21e-iv-a), the
+ *  records of those days, and `allTime` the values of every run's: a run just finished is called a new record against
+ *  everything before it, whatever the plan, as a workout's "New record" is (61b). A server from before sends none. */
 export const runRecordsSchema = z.object({
   k1: runRecordSchema.nullable(),
   mile: runRecordSchema.nullable(),
   k5: runRecordSchema.nullable(),
   k10: runRecordSchema.nullable(),
   longest: runRecordSchema.nullable(),
+  allTime: runRecordValuesSchema.optional(),
 });
 export type RunRecords = z.infer<typeof runRecordsSchema>;
 
@@ -221,6 +234,9 @@ export const runDetailSchema = runSummarySchema.extend({
   records: z.array(runRecordKindSchema),
   /** The pace chart (37c-iii); empty for a run saved before it, or too short for one. */
   paceLine: paceLineSchema,
+  /** The run has a pace chart, and it is KWAZO Pro's (ROADMAP 21e-iii): `paceLine` is sent empty to a
+   *  person without it, and the phone shows the lock in its place. */
+  paceLocked: z.boolean().default(false),
   hillLine: hillLineSchema,
   /** Heart rate from a strap or watch (37f-i): beats a minute over the time running; null for a run
    *  with none. */
@@ -356,12 +372,6 @@ export type SaveRunRequest = z.infer<typeof saveRunRequestSchema>;
 // number out again. With its route, from the route, as for a run recorded in KWAZO; with none (Garmin Connect shares
 // none, and a treadmill has none), the distance its app wrote, taken only where somebody could have run it in that
 // time. Its id is worked out on the phone from the person and Health Connect's id, so reading it again saves nothing.
-/** An Android app's package name, as Health Connect names the app that wrote a run. */
-const androidPackageSchema = z
-  .string()
-  .min(3)
-  .max(255)
-  .regex(/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/);
 export const saveAppRunRequestSchema = z
   .object({
     runId: z.uuid(),
@@ -372,8 +382,8 @@ export const saveAppRunRequestSchema = z
     pauses: quickList(z.tuple([msIntoRun, msIntoRun]), isMsPair, RUN_MAX_PAUSES, "too many pauses"),
     heart: heartSamplesSchema.optional(),
     timeZone: z.string().min(1).max(64).optional(),
-    /** The app that wrote it: its package name, and its name as the phone shows it. */
-    app: z.object({ id: androidPackageSchema, name: z.string().max(200).transform(noNul).pipe(z.string().trim().min(1).max(60)) }).strict(),
+    /** The app that wrote it: its package name or an iPhone app's bundle id (`appIdSchema`), and its name as the phone shows it. */
+    app: z.object({ id: appIdSchema, name: z.string().max(200).transform(noNul).pipe(z.string().trim().min(1).max(60)) }).strict(),
     /** A treadmill run: no route. */
     treadmill: z.boolean(),
     /** The distance and active calories its app wrote for it, null where it wrote none. Any whole number is read: one

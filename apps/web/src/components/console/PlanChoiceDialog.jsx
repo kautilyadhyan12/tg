@@ -4,8 +4,10 @@ import { Loader2 } from 'lucide-react';
 import { orgService, errorText } from '../../api/orgsApi';
 import { applyPaidPlan, refreshConsoleOrgsAfterChange } from '../../pages/console/consoleOrgs';
 import {
+  biggestListSize,
   chosenSeatCap,
   firstPaymentText,
+  fullTrialContact,
   followedPlanName,
   isFollowingPlan,
   isPaidThroughRazorpay,
@@ -106,7 +108,7 @@ export default function PlanChoiceDialog({ org, mode, onClose }) {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState(null);
   const [changed, setChanged] = useState(null);
-  const { paying, payNote, payError, paid, subscribe } = usePaddleSubscribe(gymId, org?.name ?? '');
+  const { paying, payNote, payError, payErrorFor, paid, subscribe } = usePaddleSubscribe(gymId, org?.name ?? '', org?.orgType ?? null);
 
   useEffect(() => {
     if (gymId === null) return undefined;
@@ -173,6 +175,10 @@ export default function PlanChoiceDialog({ org, mode, onClose }) {
   const inTrial = sub?.status === 'trialing';
   const firstPaymentOn = trialEndDateLabel(sub?.currentPeriodEnd);
   const rows = mode === 'size' ? sizeRows(plans.list, org) : [];
+  // The list's biggest size, and past it, writing to us (4b-i): India's list stops at 1,000, the dollar one at 2,000. In
+  // Change size the gym's own plan counts too: one on an earlier list's 2,000 keeps it, and writes to us past that.
+  const biggest = biggestListSize(mode === 'size' ? rows.map((r) => r.plan) : plans.list);
+  const contact = fullTrialContact();
   // A smaller size chosen with too many members: the warning stays on the last screen too.
   const doneWarning = (changed ?? paid)?.pendingSize != null ? (picked?.row.warning ?? null) : null;
 
@@ -285,6 +291,7 @@ export default function PlanChoiceDialog({ org, mode, onClose }) {
                   working={paying?.planCode === p.code}
                   onSubscribe={subscribe}
                   buttonText={mode === 'next' ? 'Choose this plan' : 'Subscribe and pay today'}
+                  why={payErrorFor === p.code ? payError : null}
                 />
               ))}
             </ul>
@@ -309,14 +316,14 @@ export default function PlanChoiceDialog({ org, mode, onClose }) {
                     </div>
                     {row.kind === 'current' ? (
                       <span className="c-tag c-tag-plain">Current</span>
-                    ) : row.kind === 'waiting' ? null : chosen ? (
+                    ) : row.kind === 'waiting' || row.kind === 'same' ? null : chosen ? (
                       <span className="c-tag c-tag-soft">Chosen</span>
                     ) : (
                       <button
                         type="button"
                         onClick={() => void pick(row)}
                         disabled={row.disabled || confirming || paying !== null}
-                        className="c-btn c-btn-sm c-btn-s"
+                        className="c-btn c-btn-sm c-btn-soft"
                       >
                         Choose
                       </button>
@@ -327,8 +334,8 @@ export default function PlanChoiceDialog({ org, mode, onClose }) {
             </ul>
           ) : null}
 
-          {/* With a size chosen these are said in the foot, beside Confirm. */}
-          {(error ?? payError) !== null && !(mode === 'size' && picked !== null) ? (
+          {/* With a size chosen these are said in the foot, beside Confirm; a plan's own payment, under its button. */}
+          {(error ?? (mode === 'size' ? payError : null)) !== null && !(mode === 'size' && picked !== null) ? (
             <p role="alert" className="c-err m-0">
               {error ?? payError}
             </p>
@@ -351,6 +358,17 @@ export default function PlanChoiceDialog({ org, mode, onClose }) {
                     : plans.payOnline === 'coming_soon'
                       ? `Paying online in rupees is coming soon. We'll be in touch about setting your ${words.it} up.`
                       : `There's no way to pay online yet. We'll be in touch about setting your ${words.it} up.`}
+            </p>
+          ) : null}
+
+          {/* Past the list's biggest size, writing to us (4b-i), last, under the prices' note as in the first box. */}
+          {plans.list !== null && biggest !== null && contact !== null ? (
+            <p className="c-s14 c-t2 m-0" data-testid="more-than-list">
+              More than {biggest.toLocaleString()} {words.people}? Write to us at{' '}
+              <a href={`mailto:${contact}`} className="c-lk">
+                {contact}
+              </a>
+              .
             </p>
           ) : null}
         </>

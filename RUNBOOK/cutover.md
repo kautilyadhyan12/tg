@@ -314,6 +314,15 @@ the operational wrapper around it.
       and the two outstanding rotations (`GROQ_API_KEY`, `GOOGLE_CLIENT_SECRET`)
       are still owed — see OWED.md.
 - [ ] Backup/restore drill for the target Postgres performed (Part 8).
+- [ ] **Every business size has its price in Paddle's live account** (ROADMAP Stage 3 4a-ii). After the seed, with
+      the live key: `$env:DATABASE_URL='…'; $env:PADDLE_ENV='production'; $env:PADDLE_API_KEY='…'; corepack pnpm
+      --filter api exec tsx tools/paddle-prices.ts`. It makes a price for each active dollar size that has none
+      (seven since 4a-ii: $39, $59, $79, $129, $199, $279, $379), checks the ones made before against the seed, and
+      ends by checking the key may read customers; it must end with no line saying a plan needs attention. A size
+      with no Paddle price is refused at Subscribe ("payments_unavailable").
+- [ ] **Razorpay's live account is set up for India's prices** (`RUNBOOK/set-up-razorpay.md`, ROADMAP Stage 3 4b): the
+      five plans recorded, UPI listed in its window, and **International payments off** (step 4): that setting is what
+      refuses a card from a bank outside India.
 
 ## Procedure (target downtime < 30 min, Part 4 §7)
 

@@ -1,5 +1,5 @@
 {
-  "version": 21,
+  "version": 22,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -8,72 +8,81 @@
       "words": "Go lower to count.",
       "heard": "Go lower to count.",
       "by": "ggml-base.en",
-      "sha256": "1f7b22a6d3523393d4f1017eaf446d5aa18d6c56f30c0a00353714f9a7417e71",
-      "seconds": 1.58
+      "sha256": "a7c5688cde2cc1a3d8f5536778c69a50f9d2b2c59a7261dcc80f756aafb2bb5c",
+      "seconds": 1.58,
+      "lufs": -16.2
     },
     {
       "file": "go_lower_2.m4a",
       "words": "A little lower to count.",
       "heard": "A little lower to count.",
       "by": "ggml-base.en",
-      "sha256": "417c1a03f88c262ec6e65022971e5175271402ebf95b338771ebc963f9d38bee",
-      "seconds": 1.83
+      "sha256": "5a845146d135fd3aa523bd9b3226c446f35e22105fb27bbba8b2f4fd6262e7e5",
+      "seconds": 1.83,
+      "lufs": -16.1
     },
     {
       "file": "go_lower_3.m4a",
       "words": "Go a little deeper to count.",
       "heard": "Go a little deeper to count.",
       "by": "ggml-base.en",
-      "sha256": "34735ce7282cf26e27a102b33eca641b4f9fcb77ae0da68a840648b2b5656c33",
-      "seconds": 1.95
+      "sha256": "d66f845777e1b30ee66ebe285a3e4aa10b17016b4436b61b7d9938a74b936920",
+      "seconds": 1.95,
+      "lufs": -16
     },
     {
       "file": "sit_up_higher_1.m4a",
       "words": "Sit up higher to count.",
       "heard": "Sit up higher to count.",
       "by": "ggml-base.en",
-      "sha256": "12c14939ae948e4e9a9a5e477e4bdb99b3fb576bd2a9197b3d1dcb6eed0c98f7",
-      "seconds": 1.68
+      "sha256": "2c2643a2a14ea814981bcfe693f21d5e8b91fcbc1ff348b07f2d6c69185c92d4",
+      "seconds": 1.68,
+      "lufs": -16.2
     },
     {
       "file": "sit_up_higher_2.m4a",
       "words": "Come up a little higher to count.",
       "heard": "Come up a little higher to count.",
       "by": "ggml-base.en",
-      "sha256": "f048dd7017576e8c7df6d27937c674da65731b5ef1efd32761e1f23043723422",
-      "seconds": 1.97
+      "sha256": "8ab5d8e2c445dc0c53dff66abdbccd532ec93e5a4d517fbf7bb0964dea537183",
+      "seconds": 1.97,
+      "lufs": -16
     },
     {
       "file": "hips_higher_1.m4a",
       "words": "Push your hips higher to count.",
       "heard": "Push your hips higher to count.",
       "by": "ggml-base.en",
-      "sha256": "c8e70ed65737aa2d1f05d72002bc3b0db03847c224475409c419608400382301",
-      "seconds": 2.01
+      "sha256": "89755f36441656c3355adee8c735a7201a41e9571447ad8c538efe4caed86392",
+      "seconds": 2.01,
+      "lufs": -16.2
     },
     {
       "file": "hips_higher_2.m4a",
       "words": "Drive your hips a little higher to count.",
       "heard": "Drive your hips a little higher to count.",
       "by": "ggml-base.en",
-      "sha256": "ecbc701c0c38bb31f658607005cf67c91b17299e472fe11e492bab7ab9ee98b5",
-      "seconds": 2.42
+      "sha256": "07b50452f0b350a2ac5bc87539643c3fcdbab2e881cc59eab5efebc7075beb03",
+      "seconds": 2.42,
+      "lufs": -16.1
     },
     {
       "file": "raise_to_shoulders_1.m4a",
       "words": "Raise the plate to shoulder height.",
       "heard": "Raise the plate to shoulder height.",
       "by": "ggml-base.en",
-      "sha256": "6edd64512b0949d86e8334de5a540f9e2ac2f1c8bc1e69962a38fe722d410775",
-      "seconds": 2.04
+      "sha256": "7c7fdcca75f09cf859c2f65532126079952736e6300ed53f7f88df70f04938f7",
+      "seconds": 2.04,
+      "lufs": -16.1
     },
     {
       "file": "raise_to_shoulders_2.m4a",
       "words": "Lift the plate a little higher.",
       "heard": "Lift the plate a little higher.",
       "by": "ggml-base.en",
-      "sha256": "91ee58aa375772cbdea0307438de9957a0aa8307ec233b92ba9c9348043d26bd",
-      "seconds": 1.92
+      "sha256": "ba30d57211d77e0a4b5dcf458faab82f03c924d52172d7e3beb16b45d83e7c2b",
+      "seconds": 1.92,
+      "lufs": -16
     },
     {
       "file": "press_higher_1.m4a",
@@ -81,23 +90,26 @@
       "heard": "Press all the way up.",
       "by": "ggml-base.en",
       "sha256": "72a244a2d22f818abe75a1f4e19f44e7471165ec062ccde0f8e85fb0d528d645",
-      "seconds": 1.53
+      "seconds": 1.53,
+      "lufs": -16
     },
     {
       "file": "press_higher_2.m4a",
       "words": "Press a little higher.",
       "heard": "Press a little higher.",
       "by": "ggml-base.en",
-      "sha256": "ae7236316af849bf9d53996004ef1ec80a8b816394d3095dd97494f1a3c4e393",
-      "seconds": 1.37
+      "sha256": "28f6b3390889cc2b856432d7583d22bb1461eb6ced2acff514d00b3574f8c521",
+      "seconds": 1.37,
+      "lufs": -16.2
     },
     {
       "file": "arms_straight_1.m4a",
       "words": "Straighten your arms overhead.",
       "heard": "Straighten your arms overhead.",
       "by": "ggml-base.en",
-      "sha256": "c12f786df846012ca97e090e82e4a1c7a56acd13123f3ad8337b746c9548d1cf",
-      "seconds": 1.89
+      "sha256": "0022ce32776d4495aa8bc305ec05991f4c41f13423e003145fbb149d9c4519f2",
+      "seconds": 1.89,
+      "lufs": -16.1
     },
     {
       "file": "arms_straight_2.m4a",
@@ -105,39 +117,44 @@
       "heard": "Fully extend your arms overhead.",
       "by": "ggml-base.en",
       "sha256": "706d6a9216190f4ba15a0ec26c30787297b49683b396d7dad7da8e454c434da1",
-      "seconds": 2.3
+      "seconds": 2.3,
+      "lufs": -16
     },
     {
       "file": "rise_higher_1.m4a",
       "words": "Rise higher onto your toes to count.",
       "heard": "Rise higher onto your toes to count.",
       "by": "ggml-base.en",
-      "sha256": "423f7349c4353329bfd669dfe0ba3c5d4aa07154d6b4650f7c9cd89c418360e3",
-      "seconds": 2.39
+      "sha256": "cba45f94f5e7ace198de08af601410a90b8ce163c1b74e5a8840c87e265b19cc",
+      "seconds": 2.39,
+      "lufs": -16.2
     },
     {
       "file": "rise_higher_2.m4a",
       "words": "Lift your heels a little higher to count.",
       "heard": "Lift your heels a little higher to count.",
       "by": "ggml-base.en",
-      "sha256": "06501421089ab56bb20f068d0e9a15b49e81752b9e35913569c3ec25b4b09394",
-      "seconds": 2.49
+      "sha256": "98a29d50f31caccdc09d07538d755ed6f42ff6314396810c817cf91ec6d5100e",
+      "seconds": 2.49,
+      "lufs": -16.2
     },
     {
       "file": "stand_up_on_box_1.m4a",
       "words": "Stand all the way up on the box to count.",
       "heard": "Stand all the way up on the box to count.",
       "by": "ggml-base.en",
-      "sha256": "75cade09b96e59a44fd27779f87316e803cd6f8973fa205d1b8d25a95c7a8ea1",
-      "seconds": 2.69
+      "sha256": "2e7f382688c11d25134d72768e5ccb7d7ba76b9f913a4cb1647a6fb32b2d7beb",
+      "seconds": 2.69,
+      "lufs": -16.1
     },
     {
       "file": "stand_up_on_box_2.m4a",
       "words": "Stand up tall on the box to count.",
       "heard": "Stand up tall on the box to count.",
       "by": "ggml-base.en",
-      "sha256": "d8bc4c85d4e3ba9ce157537838199c2a4708f88be1361bacf24c47194ac210c4",
-      "seconds": 2.31
+      "sha256": "e7e75e9e3d768521ed1b31b8a0b48691457968a24e5817ebdcbc4c03d7bbd356",
+      "seconds": 2.31,
+      "lufs": -16
     },
     {
       "file": "whole_body_1.m4a",
@@ -145,39 +162,44 @@
       "heard": "Keep your whole body in view.",
       "by": "ggml-base.en",
       "sha256": "0f105229fed37e9f009c3deeb14b15461433010b95bcbf37f371ce99fa5b1bc7",
-      "seconds": 1.93
+      "seconds": 1.93,
+      "lufs": -16.3
     },
     {
       "file": "whole_body_2.m4a",
       "words": "Make sure the camera can see your whole body.",
       "heard": "Make sure the camera can see your whole body.",
       "by": "ggml-base.en",
-      "sha256": "deb86be2eb6179171b0bdfb3c2f3a2f50dcde9028428c4862e7cf7344992c2ed",
-      "seconds": 2.45
+      "sha256": "f072457823d0c14bc3aec7d36a890c4d882e701fc8118ec43d2d14b92e3b7371",
+      "seconds": 2.45,
+      "lufs": -16
     },
     {
       "file": "chest_up_1.m4a",
       "words": "Keep your chest up.",
-      "heard": "Keep your chest up.",
+      "heard": "Keep your chest up!",
       "by": "ggml-base.en",
-      "sha256": "e88f59766582a5667749c1e1ba28dbda7e2eeb1b9c5d51d6fc6365009e750615",
-      "seconds": 1.27
+      "sha256": "a1b3f6c379148dfec55e22a4381c95f7fcd52c876d3fe03c8db46cf3c9803062",
+      "seconds": 1.27,
+      "lufs": -16.1
     },
     {
       "file": "chest_up_2.m4a",
       "words": "Lift your chest.",
       "heard": "Lift your chest.",
       "by": "ggml-base.en",
-      "sha256": "deb911c6087077086ba59e9cb293c4dcbc6825d4d22bdbe6b85a95b2f3da222a",
-      "seconds": 1.24
+      "sha256": "4a05a615831acdc06f892b2c360545b30789aafeab19e13b1e32c5d16b55a9b2",
+      "seconds": 1.24,
+      "lufs": -16.1
     },
     {
       "file": "chest_up_3.m4a",
       "words": "Chest up.",
       "heard": "Chest up.",
       "by": "ggml-base.en",
-      "sha256": "7fc85d8217e9ec6bf4f31e96f57976d028f1b94b79c3d094b88195341458fa13",
-      "seconds": 0.85
+      "sha256": "af38cb67366f295af5316e7cdcd9821a13c3ddc1dbf4d0206dbbaa02e1c3901f",
+      "seconds": 0.85,
+      "lufs": -16.1
     },
     {
       "file": "how_squat_1.m4a",
@@ -185,7 +207,8 @@
       "heard": "Feet shoulder width apart. Push your hips back and keep your chest up.",
       "by": "ggml-base.en",
       "sha256": "f5a60dde94ed3668a0c8202c0f4357e68789751f30957a0c949a64905b9310f6",
-      "seconds": 4.33
+      "seconds": 4.33,
+      "lufs": -16.5
     },
     {
       "file": "how_prisoner_squat_1.m4a",
@@ -193,7 +216,8 @@
       "heard": "Hands behind your head, elbows wide. Push your hips back, chest up.",
       "by": "ggml-base.en",
       "sha256": "ff9909d804653bdf5df3ca2dd309838c1648057deb035e5b43e6574ee0b5de18",
-      "seconds": 4.81
+      "seconds": 4.81,
+      "lufs": -16.3
     },
     {
       "file": "how_sumo_squat_1.m4a",
@@ -201,7 +225,8 @@
       "heard": "Take a wide stance, toes turned out. Keep your chest up as you sit down.",
       "by": "ggml-base.en",
       "sha256": "d26545b5fda893d2c46d933b75fe3c417eeed20d476d896c60931c01f49fbc4d",
-      "seconds": 4.93
+      "seconds": 4.93,
+      "lufs": -16.4
     },
     {
       "file": "how_squat_jump_1.m4a",
@@ -209,7 +234,8 @@
       "heard": "Sink into a half squat, then jump straight up. Land softly with bent knees.",
       "by": "ggml-base.en",
       "sha256": "68750fb6bd427ff943a160b1b13b4a15697525f3c82062259e3743748cc9a824",
-      "seconds": 5.13
+      "seconds": 5.13,
+      "lufs": -16.5
     },
     {
       "file": "how_squat_jack_1.m4a",
@@ -217,7 +243,8 @@
       "heard": "Jump your feet out wide into a squat, then jump them back together.",
       "by": "ggml-base.en",
       "sha256": "ea26ebd8ee7f9a8b75dfe7fc7b31f986d87d5930d27ac1d34ee99af7f8b6b75c",
-      "seconds": 4.21
+      "seconds": 4.21,
+      "lufs": -16.2
     },
     {
       "file": "how_plate_goblet_squat_1.m4a",
@@ -225,7 +252,8 @@
       "heard": "Plate against your chest. Push your hips back and keep your chest up.",
       "by": "ggml-small.en",
       "sha256": "3d1892c22c09d0f61990a2e7e9fe85b67a083ddeb3fad95a069b0ec38542f4ab",
-      "seconds": 4.32
+      "seconds": 4.32,
+      "lufs": -16.6
     },
     {
       "file": "how_plate_lunge_1.m4a",
@@ -233,7 +261,8 @@
       "heard": "Take a long step forward. Lower your hips straight down, chest up.",
       "by": "ggml-base.en",
       "sha256": "1d7d5f0161a573ad2ea0532db340178f0d359b1fcc6c2347983af71cc670180f",
-      "seconds": 4.8
+      "seconds": 4.8,
+      "lufs": -16.2
     },
     {
       "file": "how_weighted_sit_up_1.m4a",
@@ -241,7 +270,8 @@
       "heard": "Curl up until your torso is upright, then lower back down slowly.",
       "by": "ggml-base.en",
       "sha256": "8724c95eb30976d54751a8f02f458f4619301f9e0647054fefcbed571106a649",
-      "seconds": 4.5
+      "seconds": 4.5,
+      "lufs": -16.1
     },
     {
       "file": "how_plate_front_raise_1.m4a",
@@ -249,7 +279,8 @@
       "heard": "Raise the plate to shoulder height, elbows soft. Lower it slowly.",
       "by": "ggml-small.en",
       "sha256": "a42d11affee433684886df7f0ae7b0bdf067b1dbf4d1fd9755287e9ef8d260cd",
-      "seconds": 4.72
+      "seconds": 4.72,
+      "lufs": -16.2
     },
     {
       "file": "how_plate_overhead_press_1.m4a",
@@ -257,7 +288,8 @@
       "heard": "Press the plate straight up from your chest until your arms are straight.",
       "by": "ggml-base.en",
       "sha256": "635318b0ea008a649b0147e973dbd2677e6c1eb8836739d6d1df106d7aec2e2f",
-      "seconds": 3.76
+      "seconds": 3.76,
+      "lufs": -16.2
     },
     {
       "file": "how_smith_squat_1.m4a",
@@ -265,7 +297,8 @@
       "heard": "Feet a little in front of the bar. Sit down and back, chest up.",
       "by": "ggml-base.en",
       "sha256": "e455384cf8e7d4e178db5e49ffe0e6c3bfd39a9ab0339536c9c621833df1fc46",
-      "seconds": 4.46
+      "seconds": 4.46,
+      "lufs": -16.3
     },
     {
       "file": "how_smith_hip_thrust_1.m4a",
@@ -273,7 +306,8 @@
       "heard": "Upper back on the bench. Drive your hips up until your body is level.",
       "by": "ggml-small.en",
       "sha256": "e2ffcf20c92952fe891ec853ed4a2ea4e574bca5de7cbba997139ac93039e018",
-      "seconds": 4.44
+      "seconds": 4.44,
+      "lufs": -16.7
     },
     {
       "file": "how_smith_split_squat_1.m4a",
@@ -281,7 +315,8 @@
       "heard": "Front foot forward, back heel up. Lower your hips straight down, chest up.",
       "by": "ggml-base.en",
       "sha256": "4a798f52862e23d13e2f5c04cc6b5888132a3458c5f231b933e1831273c55b0a",
-      "seconds": 5.56
+      "seconds": 5.56,
+      "lufs": -16.7
     },
     {
       "file": "how_smith_calf_raise_1.m4a",
@@ -289,7 +324,8 @@
       "heard": "Balls of your feet on the step, heels hanging off. Rise as high as you can, then lower slowly.",
       "by": "ggml-base.en",
       "sha256": "3c2412e79a2814936e045e04dd8f3f785261bfaecc9c2de0366ef8f0a907a9b4",
-      "seconds": 6.13
+      "seconds": 6.13,
+      "lufs": -16.3
     },
     {
       "file": "how_calf_raise_1.m4a",
@@ -297,7 +333,8 @@
       "heard": "Hold a wall for balance if you need to. Rise onto your toes as high as you can, then lower slowly.",
       "by": "ggml-base.en",
       "sha256": "73ccd1baccef284f6fda3757c2a80ad86fb4264e650852e9ef195b9385cf95a8",
-      "seconds": 6.25
+      "seconds": 6.25,
+      "lufs": -16.4
     },
     {
       "file": "how_dumbbell_calf_raise_1.m4a",
@@ -305,7 +342,8 @@
       "heard": "Dumbbells at your sides, legs straight. Rise onto your toes as high as you can, then lower slowly.",
       "by": "ggml-base.en",
       "sha256": "24054edf408348bb6f57afcda986e5ce0f927736eff635f40bffdb3e27da7f39",
-      "seconds": 6.5
+      "seconds": 6.5,
+      "lufs": -16.4
     },
     {
       "file": "how_back_squat_1.m4a",
@@ -313,7 +351,8 @@
       "heard": "Bar across your upper back, feet shoulder width. Push your hips back and keep your chest up.",
       "by": "ggml-base.en",
       "sha256": "7965b70d04f5d7533b6c18c24501524a03e03a6fe8c17bebfcc23504776e0473",
-      "seconds": 5.94
+      "seconds": 5.94,
+      "lufs": -16.8
     },
     {
       "file": "how_front_squat_1.m4a",
@@ -321,7 +360,8 @@
       "heard": "Bar on the front of your shoulders, elbows high. Sit straight down, keeping your chest tall.",
       "by": "ggml-base.en",
       "sha256": "9deb655f003d0f0c74a76bb85929bbe90687fd42955ef797393b109057f8b400",
-      "seconds": 5.53
+      "seconds": 5.53,
+      "lufs": -16.5
     },
     {
       "file": "how_kettlebell_front_squat_1.m4a",
@@ -329,7 +369,8 @@
       "heard": "Bells at your chest, elbows tucked in. Push your hips back and bend your knees together.",
       "by": "ggml-base.en",
       "sha256": "14c6c5e68d59e4aab86175ad30d36e1c31f9ce173c8e32a365c36dc9b0bbc4a6",
-      "seconds": 5.42
+      "seconds": 5.42,
+      "lufs": -16.5
     },
     {
       "file": "how_kettlebell_goblet_squat_1.m4a",
@@ -337,7 +378,8 @@
       "heard": "Hold the bell close to your chest. Squat down with your elbows inside your knees.",
       "by": "ggml-base.en",
       "sha256": "f36c3e66027645906882570d22b4f52f000527b0dd3dd57b9d5fa3e7b0a1c803",
-      "seconds": 4.8
+      "seconds": 4.8,
+      "lufs": -16.7
     },
     {
       "file": "how_zercher_squat_1.m4a",
@@ -345,7 +387,8 @@
       "heard": "Bar in the crooks of your elbows, hands together. Sit your hips down between your heels, chest up.",
       "by": "ggml-base.en",
       "sha256": "a6b99b02948a8cd3bf9482a61335255de00c860bf1724da4653c2430b0270562",
-      "seconds": 6.3
+      "seconds": 6.3,
+      "lufs": -16.4
     },
     {
       "file": "how_pvc_front_squat_1.m4a",
@@ -353,7 +396,8 @@
       "heard": "Pipe across the front of your shoulders, elbows up. Bend your knees and push your hips back together.",
       "by": "ggml-base.en",
       "sha256": "c113194f875e3bdc7de06b4af47645c39a3ef11605b732bd00c1311a9b64b080",
-      "seconds": 5.81
+      "seconds": 5.81,
+      "lufs": -16.6
     },
     {
       "file": "how_overhead_squat_1.m4a",
@@ -361,7 +405,8 @@
       "heard": "Wide grip, arms locked overhead. Sit down between your heels, keeping the bar over your feet.",
       "by": "ggml-base.en",
       "sha256": "abd1acb505e197b22c5634e5683be35ad4d46d250121b10b1e85d29bf17f516d",
-      "seconds": 6.01
+      "seconds": 6.01,
+      "lufs": -16.5
     },
     {
       "file": "how_pvc_overhead_squat_1.m4a",
@@ -369,7 +414,8 @@
       "heard": "Wide grip, pipe locked overhead in line with your ears. Push your hips back, chest up.",
       "by": "ggml-base.en",
       "sha256": "dea8944394bc2e3621c7696f9bd83b5648173138e8afa39cec0043205397038b",
-      "seconds": 5.98
+      "seconds": 5.98,
+      "lufs": -16.8
     },
     {
       "file": "how_barbell_overhead_press_1.m4a",
@@ -377,7 +423,8 @@
       "heard": "Bar on your upper chest, grip just outside your shoulders. Press straight up and lock out overhead.",
       "by": "ggml-base.en",
       "sha256": "2b918c95446afbcf5161713949dd04185bef659c79aecfd93037639640c3a708",
-      "seconds": 6.5
+      "seconds": 6.5,
+      "lufs": -16.3
     },
     {
       "file": "how_kettlebell_overhead_press_1.m4a",
@@ -385,7 +432,8 @@
       "heard": "Bells at your shoulders, elbows tucked in. Press straight up until your arms are locked out.",
       "by": "ggml-base.en",
       "sha256": "85f6e6c62f163c685803b8d627d9bb43e6a2bce43756a9cf971682f68ae5df86",
-      "seconds": 5.64
+      "seconds": 5.64,
+      "lufs": -16.4
     },
     {
       "file": "how_dumbbell_shoulder_press_1.m4a",
@@ -393,7 +441,8 @@
       "heard": "Dumbbells at your shoulders, elbows slightly forward. Press straight up and lock out overhead.",
       "by": "ggml-base.en",
       "sha256": "e47defacbc1e1b5641f0ae864b3c66f2b9b48a980e433ffe499ccbd7911928d1",
-      "seconds": 6.09
+      "seconds": 6.09,
+      "lufs": -16.3
     },
     {
       "file": "how_kettlebell_forward_lunge_1.m4a",
@@ -401,7 +450,8 @@
       "heard": "Hold the bell at your chest. Step forward and lower your hips straight down, chest up.",
       "by": "ggml-base.en",
       "sha256": "62afb3545f149f65922e94ca51e5980c57a2e55a4677a62cbe00d1d433ee4dd9",
-      "seconds": 5.89
+      "seconds": 5.89,
+      "lufs": -16.5
     },
     {
       "file": "how_barbell_forward_lunge_1.m4a",
@@ -409,7 +459,8 @@
       "heard": "Bar across your upper back. Step forward and lower your hips straight down, chest up.",
       "by": "ggml-base.en",
       "sha256": "b96206b622cad4a699a1267b67dca0c94dca5f16eca35db0f7a2144956219429",
-      "seconds": 5.94
+      "seconds": 5.94,
+      "lufs": -16.2
     },
     {
       "file": "how_dumbbell_reverse_lunge_1.m4a",
@@ -417,7 +468,8 @@
       "heard": "Dumbbells at your sides. Step back and lower straight down your front shin upright.",
       "by": "ggml-base.en",
       "sha256": "5548e54d09e001ee17aa18355075fadb8d89a5395986728b55f073d761e06a00",
-      "seconds": 5.63
+      "seconds": 5.63,
+      "lufs": -16.5
     },
     {
       "file": "how_dumbbell_step_up_1.m4a",
@@ -425,7 +477,8 @@
       "heard": "Plant your whole foot on the box. Drive through your heel and stand tall on top.",
       "by": "ggml-base.en",
       "sha256": "d52d7c978905758cb85d57eb326a0ac7d210a101fb155d042ecf85064f47ba3f",
-      "seconds": 4.94
+      "seconds": 4.94,
+      "lufs": -16.4
     },
     {
       "file": "how_barbell_hip_thrust_1.m4a",
@@ -433,7 +486,8 @@
       "heard": "Upper back on the bench, bar in your hip crease. Drive your hips up until your body is level.",
       "by": "ggml-small.en",
       "sha256": "fc2b53ff05cec663e12f11d0eeea97ba48fb0659575061497f842f05266fca5c",
-      "seconds": 5.99
+      "seconds": 5.99,
+      "lufs": -16.4
     },
     {
       "file": "how_dumbbell_hip_thrust_1.m4a",
@@ -441,7 +495,8 @@
       "heard": "Dumbbell in your hip crease, upper back on the bench. Drive your hips up until your body is level.",
       "by": "ggml-base.en",
       "sha256": "de71934b9b3d88f13936cdbfdb7cbabe34b23725bec86ca1ab511806701b1a47",
-      "seconds": 6.13
+      "seconds": 6.13,
+      "lufs": -16.3
     },
     {
       "file": "how_decline_sit_up_1.m4a",
@@ -449,7 +504,8 @@
       "heard": "Hook your feet under the pads, knees bent. Curl up until your torso is upright, then lower slowly.",
       "by": "ggml-base.en",
       "sha256": "dfc62465edd35d14cbf33fb10535c50487f8e2f05170013f99be6667251c9384",
-      "seconds": 6.75
+      "seconds": 6.75,
+      "lufs": -16
     },
     {
       "file": "how_conventional_deadlift_1.m4a",
@@ -457,7 +513,8 @@
       "heard": "Bar over the middle of your feet, back flat. Push the floor away and stand tall.",
       "by": "ggml-base.en",
       "sha256": "c3f303c22ac1fcffdf2938ecac51d22ab10604b3603a91729355f37304562839",
-      "seconds": 5.33
+      "seconds": 5.33,
+      "lufs": -16.6
     },
     {
       "file": "how_sumo_deadlift_1.m4a",
@@ -465,7 +522,8 @@
       "heard": "Wide stance, toes turned out, hands inside your knees. Push your knees out and stand tall.",
       "by": "ggml-base.en",
       "sha256": "d0d66e40cb52918379ddc5e3cc7446090c1509567a4e04a5714bfe120542fd51",
-      "seconds": 5.99
+      "seconds": 5.99,
+      "lufs": -16.5
     },
     {
       "file": "how_kettlebell_deadlift_1.m4a",
@@ -473,7 +531,8 @@
       "heard": "Bell between your feet. Push your hips back with a flat back, then stand tall.",
       "by": "ggml-base.en",
       "sha256": "f9f91c3e8e6ee516ca9ba87a088329150e2a0e9b39881dec5d19683de074b136",
-      "seconds": 4.97
+      "seconds": 4.97,
+      "lufs": -16.5
     },
     {
       "file": "how_rack_pull_1.m4a",
@@ -481,7 +540,8 @@
       "heard": "Bar on the pins at knee height. Keep it against your thighs and stand tall.",
       "by": "ggml-base.en",
       "sha256": "e87f27506c2df38784f8d4e03f26d889bbe22a28b720ba61b3f7f7ed6499ae26",
-      "seconds": 4.65
+      "seconds": 4.65,
+      "lufs": -16.4
     },
     {
       "file": "how_pvc_snatch_grip_deadlift_1.m4a",
@@ -489,7 +549,8 @@
       "heard": "Wide grip, the pipe at your hip crease. Push your hips back and slide it down your thighs.",
       "by": "ggml-base.en",
       "sha256": "7e9e50a0a27f9e50f8a2f9c9343619aecfaeb0d497a276d2d2cc8573b746532e",
-      "seconds": 5.64
+      "seconds": 5.64,
+      "lufs": -16.5
     },
     {
       "file": "how_barbell_romanian_deadlift_1.m4a",
@@ -497,7 +558,8 @@
       "heard": "Stand tall, knees soft. Push your hips back and slide the bar down your legs.",
       "by": "ggml-base.en",
       "sha256": "e4bc9836c006d47c56ade130b14139693151f29323f384dd58f2d081fc8c4e82",
-      "seconds": 5.29
+      "seconds": 5.29,
+      "lufs": -16
     },
     {
       "file": "how_dumbbell_romanian_deadlift_1.m4a",
@@ -505,7 +567,8 @@
       "heard": "Knees soft, weights against your thighs. Push your hips back and keep them close to your legs.",
       "by": "ggml-base.en",
       "sha256": "dbf0b449041dd0cdd0aff7bafeb82e727a6f5a917d8d3f6b7459ea0d634750e0",
-      "seconds": 5.65
+      "seconds": 5.65,
+      "lufs": -16.5
     },
     {
       "file": "how_good_morning_1.m4a",
@@ -513,7 +576,8 @@
       "heard": "Bar across your upper back, knees soft. Push your hips back with a flat back, then stand tall.",
       "by": "ggml-base.en",
       "sha256": "729604a7cc8077d37892e0ecb3170909a68bbdc6182f8cfdbf39405359f0e86e",
-      "seconds": 7
+      "seconds": 7,
+      "lufs": -16.5
     },
     {
       "file": "how_hip_extension_1.m4a",
@@ -521,7 +585,8 @@
       "heard": "Pad just below your hips, arms crossed. Bend at the hips, then rise until your body is straight.",
       "by": "ggml-base.en",
       "sha256": "b3a7b7dbd09fc5258cda3e41ab6f4cdf94f549ac887f683144e17fcb263901e7",
-      "seconds": 6.66
+      "seconds": 6.66,
+      "lufs": -16.5
     },
     {
       "file": "how_push_press_1.m4a",
@@ -529,7 +594,8 @@
       "heard": "Bar on your shoulders, elbows forward. Dip your knees a little, drive up and press the bar overhead.",
       "by": "ggml-base.en",
       "sha256": "8137c9bc5711aa7deff793a9d429b7b1ff62628d1cb7705032713553be956ab6",
-      "seconds": 6.55
+      "seconds": 6.55,
+      "lufs": -16.4
     },
     {
       "file": "how_kettlebell_push_press_1.m4a",
@@ -537,7 +603,8 @@
       "heard": "Bell at your shoulder, free arm out. Dip your knees a little, drive up, and punch the bell overhead.",
       "by": "ggml-base.en",
       "sha256": "59a6a84b2d0acec679e47e5e0210d4a3fb539093b408e6924c699f8aab9de923",
-      "seconds": 6.38
+      "seconds": 6.38,
+      "lufs": -16.1
     },
     {
       "file": "how_push_jerk_1.m4a",
@@ -545,7 +612,8 @@
       "heard": "Bar on your shoulders. Dip and drive. Drop under the bar with straight arms, then stand tall.",
       "by": "ggml-base.en",
       "sha256": "dea90df6804541ded5c66bd8450a4348cdddbc679c955f126afe972c3271104a",
-      "seconds": 6.18
+      "seconds": 6.18,
+      "lufs": -16.5
     },
     {
       "file": "how_split_jerk_1.m4a",
@@ -553,7 +621,8 @@
       "heard": "Bar on your shoulders. Dip and drive, split your feet as you punch under, then step them together.",
       "by": "ggml-base.en",
       "sha256": "c9d0e2b919d845959d8065d3fc3629c6ae8bbae4f6761c324ce8395164efe6e6",
-      "seconds": 6.34
+      "seconds": 6.34,
+      "lufs": -16.7
     },
     {
       "file": "how_thruster_1.m4a",
@@ -561,7 +630,8 @@
       "heard": "Bar on the front of your shoulders, elbows high. Squat to parallel, then drive up and press the bar overhead.",
       "by": "ggml-base.en",
       "sha256": "2569f0dcb94b4fd77de5cee4163b62a2036dd146aee6d17a2617e71cfb5d2d58",
-      "seconds": 6.87
+      "seconds": 6.87,
+      "lufs": -16.6
     },
     {
       "file": "how_kettlebell_thruster_1.m4a",
@@ -569,7 +639,8 @@
       "heard": "Hold the bell at your chest with both hands. Squat down, then drive up and press it overhead.",
       "by": "ggml-base.en",
       "sha256": "9557626902d77b293590eed47ed691fca45c93056eee6a7bda1efc209144cdcc",
-      "seconds": 5.56
+      "seconds": 5.56,
+      "lufs": -16.8
     },
     {
       "file": "how_sots_press_1.m4a",
@@ -577,23 +648,26 @@
       "heard": "Sit in a deep squat, bar on your upper back. Keep your legs still and press the bar overhead.",
       "by": "ggml-base.en",
       "sha256": "92038089636afab34f6f704f4b182ef9eea4870eff5d9f44c6872ccba4b2d5ca",
-      "seconds": 6.12
+      "seconds": 6.12,
+      "lufs": -16.2
     },
     {
       "file": "straight_line_top_1.m4a",
       "words": "Stop when your body is in a straight line.",
       "heard": "Stop when your body is in a straight line.",
       "by": "ggml-base.en",
-      "sha256": "e4b14aacd4e76ffde2cd305120dbbd7affabeef1283f94258f5189c492127ba7",
-      "seconds": 2.56
+      "sha256": "39613cf0f05eec1e07bf416b564335d25c821e1d9365aeaa6da716ea4ee9d41f",
+      "seconds": 2.56,
+      "lufs": -16.2
     },
     {
       "file": "straight_line_top_2.m4a",
       "words": "Rise only until your body is straight.",
       "heard": "Rise only until your body is straight.",
       "by": "ggml-base.en",
-      "sha256": "eb87973415323538424b8426b0bef9bbaedfa6e2a3ad4ca8c04d97fea7d06a8c",
-      "seconds": 2.79
+      "sha256": "46e91fe42b21af28fa502d640b56f827e870a2d6f3e02339ac720100d403a817",
+      "seconds": 2.79,
+      "lufs": -16.1
     },
     {
       "file": "how_barbell_curl_1.m4a",
@@ -601,7 +675,8 @@
       "heard": "Elbows pinned to your sides. Curl the bar to your shoulders, then lower it slowly.",
       "by": "ggml-base.en",
       "sha256": "bd4f80d82c2753e1b5120d66f91db67c3363da0945d463c0b4e0e3bb3f3a0f70",
-      "seconds": 5.26
+      "seconds": 5.26,
+      "lufs": -16.6
     },
     {
       "file": "how_ez_bar_curl_1.m4a",
@@ -609,7 +684,8 @@
       "heard": "Hold the angled grips, elbows at your sides. Curl to your upper chest and lower it slowly.",
       "by": "ggml-base.en",
       "sha256": "a11931c658234e8bf79f5b9be04f56aa0698a3a2572b5bccc2bf48fd7dca5542",
-      "seconds": 6.05
+      "seconds": 6.05,
+      "lufs": -16.4
     },
     {
       "file": "how_seated_dumbbell_curl_1.m4a",
@@ -617,7 +693,8 @@
       "heard": "Sit tall, elbows close to your body. Curl the weights up, then lower them slowly.",
       "by": "ggml-base.en",
       "sha256": "094d723cf42615572960f2a604d9baa86a5cae85a421f998f630d254a27c4890",
-      "seconds": 5.73
+      "seconds": 5.73,
+      "lufs": -16.6
     },
     {
       "file": "how_incline_dumbbell_curl_1.m4a",
@@ -625,7 +702,8 @@
       "heard": "Lie back on the bench, arms hanging straight. Keep your upper arms still and curl up.",
       "by": "ggml-base.en",
       "sha256": "641cf54266db34175cb3a7d46cca6598718a9b91c4d1d2698ab0b1ae0423a98f",
-      "seconds": 5.61
+      "seconds": 5.61,
+      "lufs": -16.4
     },
     {
       "file": "how_ez_bar_preacher_curl_1.m4a",
@@ -633,7 +711,8 @@
       "heard": "Armpits at the top of the pad. Curl the bar up and lower it slowly without locking out.",
       "by": "ggml-small.en",
       "sha256": "37462412b27519faa9d01605bf0f8a10b99d3a305139f35fb701b302187b3607",
-      "seconds": 5.76
+      "seconds": 5.76,
+      "lufs": -16.4
     },
     {
       "file": "how_dumbbell_preacher_curl_1.m4a",
@@ -641,7 +720,8 @@
       "heard": "Upper arm flat on the pad. Curl the weight up, then lower it slowly without locking out.",
       "by": "ggml-base.en",
       "sha256": "c46926144abe73bb87d882cef0c245cda0eb8134abd3e04da90dbe19847b5c67",
-      "seconds": 5.69
+      "seconds": 5.69,
+      "lufs": -16.3
     },
     {
       "file": "how_hammer_preacher_curl_1.m4a",
@@ -649,7 +729,8 @@
       "heard": "Thumb up, upper arm on the pad. Curl up and lower slowly, keeping the grip the same.",
       "by": "ggml-base.en",
       "sha256": "3f362849131d2034d470dfa1ad5aa6628982eb7662e9f038ed0d4a18500e855c",
-      "seconds": 5.91
+      "seconds": 5.91,
+      "lufs": -16.6
     },
     {
       "file": "how_cable_preacher_curl_1.m4a",
@@ -657,39 +738,44 @@
       "heard": "Upper arms flat on the pad. Curl the bar up and lower it slowly without resting the stack.",
       "by": "ggml-base.en",
       "sha256": "b6e1d7b188df8b066fc60ad08433efad99dc50eb8a5ff15ad7c768add0f48415",
-      "seconds": 6.03
+      "seconds": 6.03,
+      "lufs": -16.3
     },
     {
       "file": "curl_higher_1.m4a",
       "words": "Curl all the way up to count.",
       "heard": "Curl all the way up to count.",
       "by": "ggml-base.en",
-      "sha256": "ee367705af575141abf49b2cadb89b34eaca6ec74834424ae19b35b325aeadab",
-      "seconds": 1.93
+      "sha256": "9f5807569f13d3f69c689d6a028cc21e76f2db8c4a4b33225e2d18064536e234",
+      "seconds": 1.93,
+      "lufs": -16.1
     },
     {
       "file": "curl_higher_2.m4a",
       "words": "Curl a little higher to count.",
       "heard": "Curl a little higher to count.",
       "by": "ggml-base.en",
-      "sha256": "54e279d82433d4c1f667eda9ec299a40e3441e8db2855029104ab50c471ec577",
-      "seconds": 1.95
+      "sha256": "9d1d7e53d41d75b087ee0f2245c553da463e97811e53b38603fb7e6a1aac13e9",
+      "seconds": 1.95,
+      "lufs": -16.1
     },
     {
       "file": "elbows_at_sides_1.m4a",
       "words": "Keep your elbows at your sides.",
       "heard": "Keep your elbows at your sides.",
       "by": "ggml-base.en",
-      "sha256": "b96bf7115002f06316a1c7ac5cb6d489830daf7108c754973bfb36d5337d053c",
-      "seconds": 1.91
+      "sha256": "5e752cd5e24f3b8fbcb8cc4d5434d62ad3bae7ab8db67ce54ba44f11d085a77e",
+      "seconds": 1.91,
+      "lufs": -16.1
     },
     {
       "file": "elbows_at_sides_2.m4a",
       "words": "Keep your upper arms still.",
       "heard": "Keep your upper arms still.",
       "by": "ggml-base.en",
-      "sha256": "7e002af9eba309a8b6deaed34ad27a2e32e4d4b3e427531770127d36e32f9545",
-      "seconds": 1.9
+      "sha256": "d7cc3e0b098a0b81301e584aee176dbbe36cb4d3e49cb5efb9c1fe5f71846633",
+      "seconds": 1.75,
+      "lufs": -16.1
     },
     {
       "file": "how_overhead_triceps_extension_1.m4a",
@@ -697,7 +783,8 @@
       "heard": "Dumbbell overhead in both hands, upper arms by your ears. Lower it behind your head, then straighten your arms.",
       "by": "ggml-base.en",
       "sha256": "fe3adfbca86153dd48e516bb302446da91a668a8286064ea883d7f86492cdf76",
-      "seconds": 7.36
+      "seconds": 7.36,
+      "lufs": -16.4
     },
     {
       "file": "how_incline_triceps_extension_1.m4a",
@@ -705,7 +792,8 @@
       "heard": "Lie back, arms straight up, palms facing in. Lower the weights beside your head, then straighten your arms.",
       "by": "ggml-base.en",
       "sha256": "30e179df019e25205a2f483c42453ac5f2eb6fbbeefddf5927487296aca0655a",
-      "seconds": 7.21
+      "seconds": 7.21,
+      "lufs": -16.5
     },
     {
       "file": "how_lying_triceps_extension_1.m4a",
@@ -713,7 +801,8 @@
       "heard": "Bar over your shoulders, elbows pointing up. Lower it toward your forehead, then straighten your arms.",
       "by": "ggml-base.en",
       "sha256": "b97eed5bd1d52f2ed3b697844370831139e558d654a5f0fd2f10a8ad1d29428d",
-      "seconds": 7.23
+      "seconds": 7.23,
+      "lufs": -16.5
     },
     {
       "file": "how_flat_bench_close_grip_1.m4a",
@@ -721,7 +810,8 @@
       "heard": "Hands about shoulder width apart, elbows tucked. Lower the bar to your lower chest, then press it back up.",
       "by": "ggml-base.en",
       "sha256": "83748572a15f5025b4f7c4c763f350332a09822628e20553837586eb7d4375d1",
-      "seconds": 6.9
+      "seconds": 6.9,
+      "lufs": -16.3
     },
     {
       "file": "how_flat_bench_medium_grip_1.m4a",
@@ -729,7 +819,8 @@
       "heard": "Hands one and a half shoulder widths apart. Lower the bar to your mid chest, then press it back up.",
       "by": "ggml-base.en",
       "sha256": "6fb3d2b084701bb12caf215ccf3062e3921a0e5e912692d6891f6cdea84ba892",
-      "seconds": 6.16
+      "seconds": 6.16,
+      "lufs": -16.2
     },
     {
       "file": "how_flat_bench_wide_grip_1.m4a",
@@ -737,7 +828,8 @@
       "heard": "Take a wide grip, shoulder blades pinched. Lower the bar to your mid chest, then press it back up.",
       "by": "ggml-base.en",
       "sha256": "9f578a46fecf099e1968b4f47aafb4a696c59c66b4f9f99a07c1c73ed4af2f78",
-      "seconds": 6.42
+      "seconds": 6.42,
+      "lufs": -16.5
     },
     {
       "file": "how_incline_bench_press_1.m4a",
@@ -745,7 +837,8 @@
       "heard": "Bench at about 30 degrees. Lower the bar to your upper chest, then press it back over your shoulders.",
       "by": "ggml-base.en",
       "sha256": "650dd05ccd76086692a793fb8822ec7c55768f81ab9b714077a8364622122491",
-      "seconds": 6.54
+      "seconds": 6.54,
+      "lufs": -16.5
     },
     {
       "file": "how_decline_barbell_bench_press_1.m4a",
@@ -753,7 +846,8 @@
       "heard": "Ankle's hooked under the pads. Lower the bar to your lower chest, then press it back up.",
       "by": "ggml-base.en",
       "sha256": "c8841537830fb81f2b43e65791a5ac50870e0c0d678552740ba84113f0cbea7b",
-      "seconds": 5.55
+      "seconds": 5.55,
+      "lufs": -16.5
     },
     {
       "file": "how_decline_dumbbell_bench_press_1.m4a",
@@ -761,7 +855,8 @@
       "heard": "Ankle's hooked under the pads. Lower the dumbbells beside your lower chest, then press them back up.",
       "by": "ggml-base.en",
       "sha256": "baaa7d084834ee1713d019b08fc8172cc7c87bc5edc528056266e3cc96373c77",
-      "seconds": 6.13
+      "seconds": 6.13,
+      "lufs": -16.4
     },
     {
       "file": "how_kettlebell_floor_press_1.m4a",
@@ -769,39 +864,44 @@
       "heard": "Hold the bell by the horns, elbows tucked. Lower until your upper arms touch the floor, then press up.",
       "by": "ggml-base.en",
       "sha256": "a6527376fd9af0c4238ebd7930cdde3d57991dfc871067961100745bfc9d1c70",
-      "seconds": 7.44
+      "seconds": 7.44,
+      "lufs": -16.3
     },
     {
       "file": "knees_out_1.m4a",
       "words": "Keep your knees in line with your toes.",
       "heard": "Keep your knees in line with your toes.",
       "by": "ggml-base.en",
-      "sha256": "cda1ad5eb1647e06ce9b4c09e12655dc36d3a15b2db49c666bd11a39a39f8b0d",
-      "seconds": 2.38
+      "sha256": "55cbdfbc49bdbd097e69a6d5a6d8a43f813c0f376df64904b04c4bea5c4d7cbe",
+      "seconds": 2.38,
+      "lufs": -16.1
     },
     {
       "file": "knees_out_2.m4a",
       "words": "Push your knees out over your toes.",
       "heard": "Push your knees out over your toes.",
       "by": "ggml-base.en",
-      "sha256": "75e279f3918b862470091f8d653113150909a26aadc24a05a8f5ec34c9c3bb22",
-      "seconds": 2.47
+      "sha256": "549496519357b656ed9ba18d9ce540dd429f3945632cc04b764065fa76bb2bea",
+      "seconds": 2.47,
+      "lufs": -16.1
     },
     {
       "file": "knees_out_3.m4a",
       "words": "Knees in line with your toes.",
       "heard": "Knees in line with your toes.",
       "by": "ggml-base.en",
-      "sha256": "69d1dc87a88eebc5fbb72b968996853cb344730ed96f7646d92b3396c81911b4",
-      "seconds": 1.74
+      "sha256": "ab3f5523ee501869ad2364ed02ecbb9937c36d8231f84201a423474f37e2f55d",
+      "seconds": 1.74,
+      "lufs": -16.1
     },
     {
       "file": "halfway_1.m4a",
       "words": "Halfway.",
       "heard": "halfway.",
       "by": "ggml-base.en",
-      "sha256": "ee6b0429e92d4b5a589d9f1de9a3bd9f0a16847f8136e01733a495292b40b8f3",
-      "seconds": 0.84
+      "sha256": "3f697f577b510d8a8ef9e2e708ed11acb74d29b80344eee808ae09492e20777d",
+      "seconds": 0.84,
+      "lufs": -16.1
     },
     {
       "file": "halfway_2.m4a",
@@ -809,7 +909,44 @@
       "heard": "Halfway there!",
       "by": "ggml-base.en",
       "sha256": "8b4f1e08f415defcd38ebc57f4dcb086138b0cafc43eef19ecb1838b9870dbb3",
-      "seconds": 1.09
+      "seconds": 1.09,
+      "lufs": -16
+    },
+    {
+      "file": "halfway_3.m4a",
+      "words": "That's half.",
+      "heard": "That's half.",
+      "by": "ggml-base.en",
+      "sha256": "b5c7bb03c534beddd34a956b10e8bb7b244e6983a00b9f1c373bfc75d93b6263",
+      "seconds": 1.07,
+      "lufs": -16.2
+    },
+    {
+      "file": "halfway_4.m4a",
+      "words": "You're halfway.",
+      "heard": "You're halfway.",
+      "by": "ggml-base.en",
+      "sha256": "60cb6e247f2cefb1cf37b6c3b5b2323b0d71a18333b275f0637c15a6aa663a1f",
+      "seconds": 1.11,
+      "lufs": -16.2
+    },
+    {
+      "file": "halfway_5.m4a",
+      "words": "Half of it done.",
+      "heard": "Half of it done.",
+      "by": "ggml-base.en",
+      "sha256": "8254bd4ed3c672c627017623346a4660fe6edf074a8c0241fffbcd4a8c406ccb",
+      "seconds": 1.14,
+      "lufs": -16.1
+    },
+    {
+      "file": "halfway_6.m4a",
+      "words": "Halfway. Keep going.",
+      "heard": "Halfway. Keep going.",
+      "by": "ggml-base.en",
+      "sha256": "fc192f5762af52f1eb75b228c43f71289b0239d6c686d170928ca289e0b851a6",
+      "seconds": 1.75,
+      "lufs": -16
     },
     {
       "file": "two_more_1.m4a",
@@ -817,7 +954,8 @@
       "heard": "Two more.",
       "by": "ggml-base.en",
       "sha256": "8bad1f533a0a20efc441f4f8d880db19171af03d0bead49c637358783665a070",
-      "seconds": 0.81
+      "seconds": 0.81,
+      "lufs": -16
     },
     {
       "file": "two_more_2.m4a",
@@ -825,39 +963,152 @@
       "heard": "Two more to go.",
       "by": "ggml-base.en",
       "sha256": "495a9b09dce04e6bed4840ebac4095dfe074653e67575ca7ff7906a55d7f0d8f",
-      "seconds": 1.04
+      "seconds": 1.04,
+      "lufs": -16
+    },
+    {
+      "file": "two_more_3.m4a",
+      "words": "Just two more.",
+      "heard": "Just two more.",
+      "by": "ggml-base.en",
+      "sha256": "62af29d45f4f69e9ef9e8b3544ead6d37f0a9e544f3987611638e27b5c4ab5e9",
+      "seconds": 1.18,
+      "lufs": -16
+    },
+    {
+      "file": "two_more_4.m4a",
+      "words": "Only two more.",
+      "heard": "Only two more.",
+      "by": "ggml-base.en",
+      "sha256": "b0f70d99c5929d7dd7f23649ee4c6944b4519912a0c444c405da2c4c02d6f4da",
+      "seconds": 1.29,
+      "lufs": -16.4
+    },
+    {
+      "file": "two_more_5.m4a",
+      "words": "Two reps left.",
+      "heard": "Two reps left.",
+      "by": "ggml-base.en",
+      "sha256": "a98c226bc81ff99f4a24d7df335465f1ddd2a2e5d7b5ac395eede2d7d11836c7",
+      "seconds": 1.25,
+      "lufs": -16.2
+    },
+    {
+      "file": "two_more_6.m4a",
+      "words": "Two reps to go.",
+      "heard": "Two reps to go.",
+      "by": "ggml-base.en",
+      "sha256": "b3364660c4c88c70d476c0e0855d1d68d14a041c25d3750a0380d74fe61a95fd",
+      "seconds": 1.15,
+      "lufs": -16
     },
     {
       "file": "last_one_1.m4a",
       "words": "Last one.",
       "heard": "Last one.",
       "by": "ggml-base.en",
-      "sha256": "b49016fb57abbc18a6bc35f202d222f2d0b4f9b886fe7443c8eeea657600f0b3",
-      "seconds": 1
+      "sha256": "dc0e87aff13e9c175a3ce890e62a3f72e612ba01a99b424195d091e029d75f16",
+      "seconds": 1,
+      "lufs": -16.4
     },
     {
       "file": "last_one_2.m4a",
       "words": "Last rep.",
       "heard": "Last rep.",
       "by": "ggml-base.en",
-      "sha256": "543b5e542cd2fea50849f7d02e3e593232afd21fc7c925fc73f3a0332c173ae0",
-      "seconds": 0.92
+      "sha256": "b1d0594fb0b8f677c995b763bc3dc18b59a749453faf029b006d3bbc45068f5d",
+      "seconds": 0.92,
+      "lufs": -16.3
+    },
+    {
+      "file": "last_one_3.m4a",
+      "words": "One more.",
+      "heard": "One more.",
+      "by": "ggml-base.en",
+      "sha256": "bf1978e6bf54a4e1ca26cb37ae5295ce3aa0b4e9d2cb3aa4916fdcfc73b74261",
+      "seconds": 0.92,
+      "lufs": -16.1
+    },
+    {
+      "file": "last_one_4.m4a",
+      "words": "One rep left.",
+      "heard": "One rep left.",
+      "by": "ggml-base.en",
+      "sha256": "282875586c21ef86689c6244680a9e86fa1cf76ef52644fc5f38cf5bbc7ac3c6",
+      "seconds": 1.33,
+      "lufs": -16.1
+    },
+    {
+      "file": "last_one_5.m4a",
+      "words": "Final rep.",
+      "heard": "Final rep",
+      "by": "ggml-base.en",
+      "sha256": "9b259565fc2d51d06b5ecd1ba1598f0dab3bae49306368ae3c33a4cf13363d29",
+      "seconds": 1.19,
+      "lufs": -16.2
+    },
+    {
+      "file": "last_one_6.m4a",
+      "words": "This is your last rep.",
+      "heard": "This is your last rep.",
+      "by": "ggml-base.en",
+      "sha256": "796b715ea9b05a74544017f9f76d2b33978a4eed23046c316bc11238ea595825",
+      "seconds": 1.52,
+      "lufs": -16.2
     },
     {
       "file": "set_complete_1.m4a",
       "words": "Set complete.",
       "heard": "Set complete!",
       "by": "ggml-base.en",
-      "sha256": "14cc5d394a522500045eb68a4fa342aac92d305c204fd93f85551a594dab72f0",
-      "seconds": 1.14
+      "sha256": "f8ebed840e95192a4ae6d519bf27dcfef77336825f7f632a918dc1ab1922d7d7",
+      "seconds": 1.14,
+      "lufs": -16.2
     },
     {
       "file": "set_complete_2.m4a",
       "words": "That's the set.",
       "heard": "That's the set.",
       "by": "ggml-base.en",
-      "sha256": "ea12fa87a64822819815450e732991106db5e3f1eb199d17b2ee2f9c35a4622a",
-      "seconds": 1.01
+      "sha256": "05407a23f17c6c97a341854af895bc5e3014c6d405542905780a49c89f368eba",
+      "seconds": 1.01,
+      "lufs": -16.2
+    },
+    {
+      "file": "set_complete_3.m4a",
+      "words": "Set done.",
+      "heard": "set done.",
+      "by": "ggml-base.en",
+      "sha256": "76d2d1d32225ab9a0732a22b8b118d2bf97df95d1c0b314879a10408398a110f",
+      "seconds": 1.05,
+      "lufs": -16.2
+    },
+    {
+      "file": "set_complete_4.m4a",
+      "words": "Set finished.",
+      "heard": "Set finished!",
+      "by": "ggml-base.en",
+      "sha256": "30303ffdc270ce88a5d0e3cadda999edf6cf48c4e25a54a1fa7bd886a890bd39",
+      "seconds": 1.15,
+      "lufs": -16.2
+    },
+    {
+      "file": "set_complete_5.m4a",
+      "words": "That set is done.",
+      "heard": "That set is done.",
+      "by": "ggml-base.en",
+      "sha256": "87d97e8516b65b7909e2701a17b8eb6e063264faed8edad8b91290680d3a9530",
+      "seconds": 1.41,
+      "lufs": -16.2
+    },
+    {
+      "file": "set_complete_6.m4a",
+      "words": "You've finished that set.",
+      "heard": "You've finished that set.",
+      "by": "ggml-base.en",
+      "sha256": "1fe6b39289e6806c89177a12460ec37603920e950532145dc5c7fd0c65ddf6e3",
+      "seconds": 1.41,
+      "lufs": -16.2
     },
     {
       "file": "lost_1.m4a",
@@ -865,87 +1116,116 @@
       "heard": "The camera can't see you.",
       "by": "ggml-base.en",
       "sha256": "3609fe4142637d023aea81861514de8ec6b195b3804919b45b896e40eda0f02f",
-      "seconds": 1.51
+      "seconds": 1.51,
+      "lufs": -16
     },
     {
       "file": "lost_2.m4a",
       "words": "Step back into view of the camera.",
       "heard": "Step back into view of the camera.",
       "by": "ggml-base.en",
-      "sha256": "b3e40371ce559aec2f54e0fa2041b253c9ea9aee6aa007d03c2605a981b2f0b6",
-      "seconds": 2
+      "sha256": "f542ba6dffa32db639d42b6773ec06704a3c8ec8864124705fba346330a33041",
+      "seconds": 2,
+      "lufs": -16
     },
     {
       "file": "phone_still_1.m4a",
       "words": "Keep the phone still.",
       "heard": "Keep the phone still.",
       "by": "ggml-base.en",
-      "sha256": "df3f4bf8da32384b56d9e36927ce8ba4d9824cbaec118fb8348d0a1e74fa4540",
-      "seconds": 1.64
+      "sha256": "fd4e59a27599c69c957c73f666905c49360f290632825c9b2f30bee132a7849f",
+      "seconds": 1.64,
+      "lufs": -16.1
     },
     {
       "file": "phone_still_2.m4a",
       "words": "Stand the phone and keep it still.",
       "heard": "Stand the phone and keep it still.",
       "by": "ggml-base.en",
-      "sha256": "3532c2ddb9e86d7fc8f0c1afbba83f374d0f01b7e48d7968f2f99ec6df609e10",
-      "seconds": 2.42
+      "sha256": "accbe380039fe840ed58c6f007b5386bb6ce84554b3ded16afee391209baf06b",
+      "seconds": 2.42,
+      "lufs": -16.1
     },
     {
       "file": "hold_still_1.m4a",
       "words": "Hold still so the camera can find you.",
       "heard": "Hold still so the camera can find you.",
       "by": "ggml-base.en",
-      "sha256": "cb298e5275b39ef81de9c1cff40d4bcf950ae0d8461e89345d0191326d73e3de",
-      "seconds": 2.21
+      "sha256": "92dfe6a5908eb4b2f25383ba67bb1f939d5474ad9d081cbe3bc4c1ac2bb0eff5",
+      "seconds": 2.21,
+      "lufs": -16.2
     },
     {
       "file": "hold_still_2.m4a",
       "words": "Hold still for a moment.",
       "heard": "Hold still for a moment.",
       "by": "ggml-base.en",
-      "sha256": "2798fe3c674f05af48eb0b6881d1ae47c92f7412f2d87d0278e95a5ed0bcf2c4",
-      "seconds": 1.46
+      "sha256": "162c25741ac65848c8e4efea6d80ac0138576553df9ae6ada3a5484e86dac022",
+      "seconds": 1.46,
+      "lufs": -16
     },
     {
       "file": "face_phone_1.m4a",
       "words": "Turn to face the phone.",
       "heard": "Turn to face the phone.",
       "by": "ggml-base.en",
-      "sha256": "dc307988f7dbe1539090950ba3de043dd40faaf7fa71acf992d46a3f0a3dac96",
-      "seconds": 1.53
+      "sha256": "6c068b5c29c37e58c4bcbf502dcbf8c19bf8a9a8887951f37c7b2d64a411181d",
+      "seconds": 1.53,
+      "lufs": -16.1
     },
     {
       "file": "stand_still_1.m4a",
       "words": "Stand still where you started.",
       "heard": "Stand still where you started.",
       "by": "ggml-base.en",
-      "sha256": "264a73e267027828d28d94760bdcfca69d21ceb53252f324efd59e553d0a7d65",
-      "seconds": 1.8
+      "sha256": "272a7f355952ab1a760c4202dc18bdbd38b124ee5de9031aee5f92e2e4095f7e",
+      "seconds": 1.8,
+      "lufs": -16.2
     },
     {
       "file": "stand_still_2.m4a",
       "words": "Hold still where you started.",
       "heard": "Hold still where you started.",
       "by": "ggml-base.en",
-      "sha256": "efb872e23be1c61944ade615a46c39717042c1953c3af7da34e0d366444c617b",
-      "seconds": 1.6
+      "sha256": "d80ef8147c8feac673c8ffe1915cb808166f5f4ce751635f3e7ee77f52b0aa38",
+      "seconds": 1.6,
+      "lufs": -16.2
     },
     {
       "file": "counts_now_1.m4a",
       "words": "That one counts.",
       "heard": "That one counts.",
       "by": "ggml-base.en",
-      "sha256": "2569280a660c0353b834387d91bf9584afed17f1c777152636d7789015297c3c",
-      "seconds": 1.18
+      "sha256": "d9670fcfe44eb97901cff3b9a284209dfe3f0eeb9dee6caf3ca375190e315124",
+      "seconds": 1.18,
+      "lufs": -16.7
     },
     {
       "file": "counts_now_2.m4a",
       "words": "Better. That one counts.",
       "heard": "Better. That one counts.",
       "by": "ggml-base.en",
-      "sha256": "0fbc8c4884d0de5a543a437c246a9c8e41538bdb7482d96853e420f45d0700a1",
-      "seconds": 1.99
+      "sha256": "89f7d53cc534da0eb09b4227d164f80b7374c42c908590eb89a367deec7a807b",
+      "seconds": 1.99,
+      "lufs": -16.4
+    },
+    {
+      "file": "counts_now_3.m4a",
+      "words": "That rep counts.",
+      "heard": "That rep counts.",
+      "by": "ggml-base.en",
+      "sha256": "6eefc45a8bad0791622321bfae440c7b9a4b3b150c13332d4fa27334262759c6",
+      "seconds": 1.32,
+      "lufs": -16.2
+    },
+    {
+      "file": "counts_now_4.m4a",
+      "words": "Good. That one counts.",
+      "heard": "Good, that one counts.",
+      "by": "ggml-base.en",
+      "sha256": "cb760a7778307f485b6a381d68d60d9c12ad5dfbce67c33957c8db1ed06f87d2",
+      "seconds": 1.7,
+      "lufs": -16.2
     },
     {
       "file": "better_1.m4a",
@@ -953,63 +1233,179 @@
       "heard": "Better.",
       "by": "ggml-base.en",
       "sha256": "cacbe3a464cc77bb7313a5a059ff192d9093be2c32699605d7defb6c2c398683",
-      "seconds": 0.59
+      "seconds": 0.59,
+      "lufs": -16.9
     },
     {
       "file": "better_2.m4a",
       "words": "That's better.",
       "heard": "That's better.",
       "by": "ggml-base.en",
-      "sha256": "9ffac43de69dcaddb3a057a739f13cbeb0b7806e2e3dbdd3dac322127945fb84",
-      "seconds": 0.95
+      "sha256": "d355b242ef4e2513db6ac2276c45df72451c39a1ec1c77e9a9408c809d8e96d2",
+      "seconds": 0.95,
+      "lufs": -16.3
+    },
+    {
+      "file": "better_3.m4a",
+      "words": "Much better.",
+      "heard": "Much better.",
+      "by": "ggml-base.en",
+      "sha256": "99bb57380c3f10ad0abd7cf7d7bbc79ae3225708b4f4908fb57ac2ca4409892b",
+      "seconds": 1.05,
+      "lufs": -16.2
+    },
+    {
+      "file": "better_4.m4a",
+      "words": "Better. Keep that up.",
+      "heard": "Better. Keep that up.",
+      "by": "ggml-base.en",
+      "sha256": "59b0ad06b53f8e5cfb2aac3b167f2ac7403ca809f2f9506e671c1e71a78b68b6",
+      "seconds": 1.44,
+      "lufs": -16.2
     },
     {
       "file": "good_form_1.m4a",
       "words": "Good form. Keep it up.",
       "heard": "Good form. Keep it up.",
       "by": "ggml-base.en",
-      "sha256": "1af96121f3e8670a31cbfe542da91ba1d97a20ddea3be33ea954864babc42edb",
-      "seconds": 1.64
+      "sha256": "6385f132d3ec7c73268e6e510d22277284112047556cadd87e1f5b229010897e",
+      "seconds": 1.64,
+      "lufs": -16
     },
     {
       "file": "good_form_2.m4a",
       "words": "That's good form.",
       "heard": "That's good form.",
       "by": "ggml-base.en",
-      "sha256": "ae909d0693211015e89686ba357392419c4735f5da3254dafe6c952f66db4cf0",
-      "seconds": 1.33
+      "sha256": "36ef96a49a8bb27f85a66e02abea7f94f888a9416d93f494b19754dc1b9eee1d",
+      "seconds": 1.33,
+      "lufs": -16.1
+    },
+    {
+      "file": "good_form_3.m4a",
+      "words": "Good form.",
+      "heard": "Good form!",
+      "by": "ggml-base.en",
+      "sha256": "2bb1d32e395dd3b39183402a596d11984bbe8c67bf1a279db916ac3465627ae8",
+      "seconds": 0.94,
+      "lufs": -16
+    },
+    {
+      "file": "good_form_4.m4a",
+      "words": "Your form looks good.",
+      "heard": "Your form looks good.",
+      "by": "ggml-base.en",
+      "sha256": "42f96a2757a283eaa232ff66e7889496e85999ac20b8fc078a0c971c10123507",
+      "seconds": 1.21,
+      "lufs": -16
+    },
+    {
+      "file": "good_form_5.m4a",
+      "words": "Nice form. Keep going.",
+      "heard": "Nice form. Keep going.",
+      "by": "ggml-base.en",
+      "sha256": "81d66633cc2e46b3c75041565052e84c7b9c5846cd4535e50d931f623abfebd7",
+      "seconds": 1.88,
+      "lufs": -16.1
+    },
+    {
+      "file": "good_form_6.m4a",
+      "words": "Form is looking good.",
+      "heard": "Form is looking good.",
+      "by": "ggml-base.en",
+      "sha256": "f30ae9ac21081b3ab8859e372b0d6bb0fdf1c5cb2b71cb9b0d46df71f5abb650",
+      "seconds": 1.26,
+      "lufs": -16
     },
     {
       "file": "keep_pushing_1.m4a",
       "words": "Keep pushing. Stay strong.",
       "heard": "Keep pushing. Stay strong.",
       "by": "ggml-base.en",
-      "sha256": "1dc81958918c9e5d8dfed6a7b74074f973325d2719944648fb41ce33cd27f988",
-      "seconds": 2.07
+      "sha256": "46cc680b5fc403b5e7af871c31cb0bf59c2ee7b3782caac370cca8af17770adf",
+      "seconds": 2.07,
+      "lufs": -16.2
     },
     {
       "file": "keep_pushing_2.m4a",
       "words": "Stay strong. Keep going.",
       "heard": "Stay strong. Keep going.",
       "by": "ggml-base.en",
-      "sha256": "5d2f69793d28e9495cfc3d2405bd4d714d94e6eae1e51a63f5bcee21a7606e65",
-      "seconds": 2
+      "sha256": "6f517c3375707a7e7f7d0d0a31ce75d43660a0ca5656eb8305ac6a8cacaa19d6",
+      "seconds": 2,
+      "lufs": -16.1
+    },
+    {
+      "file": "keep_pushing_3.m4a",
+      "words": "Keep pushing. You can do this.",
+      "heard": "Keep pushing. You can do this.",
+      "by": "ggml-base.en",
+      "sha256": "87c848dc96f3572404a3f5967b0b61875c7c4695445d06f308ff8d828bda2a21",
+      "seconds": 2.56,
+      "lufs": -16
+    },
+    {
+      "file": "keep_pushing_4.m4a",
+      "words": "Stay strong. You've got this.",
+      "heard": "Stay strong. You've got this.",
+      "by": "ggml-base.en",
+      "sha256": "5efa7a59a362ad7f2820055d20c40f61313440d09534f25fde19564bec89c928",
+      "seconds": 2.43,
+      "lufs": -16
+    },
+    {
+      "file": "keep_pushing_5.m4a",
+      "words": "Keep pushing through.",
+      "heard": "Keep pushing through.",
+      "by": "ggml-base.en",
+      "sha256": "434cbcff97b412c04da78f3bd36fea2692d021d504ca74e72533d77e282ff3a1",
+      "seconds": 1.36,
+      "lufs": -16.1
     },
     {
       "file": "great_set_1.m4a",
       "words": "Set complete. Great form.",
       "heard": "Set complete. Great form.",
       "by": "ggml-base.en",
-      "sha256": "8b26ce667ddee95629aea0cd4af2fcae245ecca3a15fcb375778a2984372667b",
-      "seconds": 2.14
+      "sha256": "32b4c43aefb0f2dd8823a0b3f768c4b1f9d82834e1a94adaae9db7162547e1b4",
+      "seconds": 2.14,
+      "lufs": -16.1
     },
     {
       "file": "great_set_2.m4a",
       "words": "That's the set. Great form.",
       "heard": "That's the set. Great form.",
       "by": "ggml-base.en",
-      "sha256": "4c5d8c322ee0fd917a0b1228e1247e3ee58e27701ef60598ac44781b96ae2040",
-      "seconds": 2.12
+      "sha256": "b30a367ab1291198d93a51214288cbac4c5be60b0e59d71eea10e887f9af5cb7",
+      "seconds": 2.12,
+      "lufs": -16.2
+    },
+    {
+      "file": "great_set_3.m4a",
+      "words": "Set done. Great form.",
+      "heard": "Set done. Great form.",
+      "by": "ggml-base.en",
+      "sha256": "6230d2c48b45f37c4d13f498f3f366ddea4213b3dd3d87b56c672190a437955e",
+      "seconds": 2.28,
+      "lufs": -16.1
+    },
+    {
+      "file": "great_set_4.m4a",
+      "words": "Great form in that set.",
+      "heard": "Great form in that set.",
+      "by": "ggml-base.en",
+      "sha256": "1b09b32a0b13ca05762236c7b59b6b6394ffcd3d5069dd1862bfc268582f7713",
+      "seconds": 1.72,
+      "lufs": -16.1
+    },
+    {
+      "file": "great_set_5.m4a",
+      "words": "Great form. Set complete.",
+      "heard": "Great form. Set complete.",
+      "by": "ggml-base.en",
+      "sha256": "5b6057bc51b063d9c391d5a445ef1443d481812b08d377dd43316a39f1f0cc6a",
+      "seconds": 2.34,
+      "lufs": -16.1
     },
     {
       "file": "get_ready_1.m4a",
@@ -1017,47 +1413,1106 @@
       "heard": "Get ready!",
       "by": "ggml-base.en",
       "sha256": "6751651aa8df503153a6205f07e4dbce253e94d261a7439d692e5d3d3912be03",
-      "seconds": 0.86
+      "seconds": 0.86,
+      "lufs": -16
+    },
+    {
+      "file": "get_ready_2.m4a",
+      "words": "Get into position.",
+      "heard": "Get into position.",
+      "by": "ggml-base.en",
+      "sha256": "91ff6697c18d226c9401c1fa18eb6671c8520578ef2f4f42acaa08e6f2f65470",
+      "seconds": 1.22,
+      "lufs": -16
+    },
+    {
+      "file": "get_ready_3.m4a",
+      "words": "Get set.",
+      "heard": "Get set!",
+      "by": "ggml-base.en",
+      "sha256": "7a1d698ae5d53dfe17e0dc8cb37d00a7df7d147162ed0bc81ddd8ea22251bc03",
+      "seconds": 0.96,
+      "lufs": -16.1
+    },
+    {
+      "file": "get_ready_4.m4a",
+      "words": "Get ready to start.",
+      "heard": "Get ready to start.",
+      "by": "ggml-base.en",
+      "sha256": "da5787e2922fbc1cf9edde1662ffd2c3fb3632590996f4ea67ff737e4cac4910",
+      "seconds": 1.09,
+      "lufs": -16
+    },
+    {
+      "file": "get_ready_5.m4a",
+      "words": "Almost time. Get ready.",
+      "heard": "Almost time. Get ready.",
+      "by": "ggml-base.en",
+      "sha256": "788026d59535be0ab4559d61cd3b117e953cf965fe303a2d3f5ac697850ab042",
+      "seconds": 1.85,
+      "lufs": -16
+    },
+    {
+      "file": "get_ready_6.m4a",
+      "words": "Time to get into position.",
+      "heard": "Time to get into position.",
+      "by": "ggml-base.en",
+      "sha256": "346009b3791a1b8e5cab364fdb00eb6f0881e25192c8c8280884840ec723053a",
+      "seconds": 1.53,
+      "lufs": -16.1
     },
     {
       "file": "rest_1.m4a",
       "words": "Rest.",
-      "heard": "Rest.",
+      "heard": "rest",
       "by": "ggml-base.en",
-      "sha256": "fe33ebfd5bfd8ea3eeadbcc78067a028280e8b4645a735c7ac16ebbc5fbbf897",
-      "seconds": 0.84
+      "sha256": "48d6b61c02b0133e136a9f6853512f2385bf9642d5b6dcadc2be92844509be84",
+      "seconds": 0.84,
+      "lufs": -16.1
     },
     {
       "file": "rest_2.m4a",
       "words": "Take a rest.",
       "heard": "Take a rest.",
       "by": "ggml-base.en",
-      "sha256": "55e4b296c5108aa10939ecde5ffa3853b924e8ff40f1d47ecafde2e897203aff",
-      "seconds": 1.07
+      "sha256": "6b374699ab41681f591fc71d2387c08f62fc7d7958adf2142c6f83659899a1ac",
+      "seconds": 1.07,
+      "lufs": -16.1
+    },
+    {
+      "file": "rest_3.m4a",
+      "words": "Rest now.",
+      "heard": "Rest now.",
+      "by": "ggml-base.en",
+      "sha256": "cd033a3a97d5ce46e9045df75184ad21859d88c60426b08b74fa3117546c9ad1",
+      "seconds": 0.85,
+      "lufs": -16.2
+    },
+    {
+      "file": "rest_4.m4a",
+      "words": "Time to rest.",
+      "heard": "Time to rest.",
+      "by": "ggml-base.en",
+      "sha256": "7187aada941636b6c7b889b0627e6bffd846f2ee0b9b92935ebe144add565542",
+      "seconds": 1.45,
+      "lufs": -16.1
+    },
+    {
+      "file": "rest_5.m4a",
+      "words": "Take your rest.",
+      "heard": "Take your rest.",
+      "by": "ggml-base.en",
+      "sha256": "0e7fd9fc349361dd9b20fc4ba84db530371614a649847165b42513f52d9697fe",
+      "seconds": 1.15,
+      "lufs": -16
+    },
+    {
+      "file": "rest_6.m4a",
+      "words": "Rest and recover.",
+      "heard": "Rest and recover.",
+      "by": "ggml-base.en",
+      "sha256": "a258457d7ba6f7461659b355d5d7be6ec47b5402b753f24aacc4d5e2e6b9c2b5",
+      "seconds": 1.35,
+      "lufs": -16.2
     },
     {
       "file": "next_exercise_1.m4a",
       "words": "Next exercise.",
       "heard": "Next exercise.",
       "by": "ggml-base.en",
-      "sha256": "ed91bed5c11b0fc76f78345abcd0a09368a00abfedff7b57d9af3e4f75e57a3f",
-      "seconds": 1.35
+      "sha256": "25697c8e1dcb15f089359ef7430fd280d70121e1c2cd4adebd764666d7253dcc",
+      "seconds": 1.35,
+      "lufs": -16.2
+    },
+    {
+      "file": "next_exercise_2.m4a",
+      "words": "On to the next exercise.",
+      "heard": "On to the next exercise.",
+      "by": "ggml-small.en",
+      "sha256": "dc478b48b70e0bd70857dd9d968ed138d66cd949b81fb4518776109f9a92924f",
+      "seconds": 1.65,
+      "lufs": -16.2
+    },
+    {
+      "file": "next_exercise_3.m4a",
+      "words": "Time for the next exercise.",
+      "heard": "Time for the next exercise.",
+      "by": "ggml-base.en",
+      "sha256": "bc05a51f99a546757e90b71158016838ab9013921047bc3782014d05da675f94",
+      "seconds": 1.69,
+      "lufs": -16.2
+    },
+    {
+      "file": "next_exercise_4.m4a",
+      "words": "Here's the next exercise.",
+      "heard": "Here's the next exercise.",
+      "by": "ggml-base.en",
+      "sha256": "fbf99fedede683ab7351e72e11d8020feda30e024d6e00afa8f97800f92ddb60",
+      "seconds": 1.6,
+      "lufs": -16.2
+    },
+    {
+      "file": "next_exercise_5.m4a",
+      "words": "Moving on to the next exercise.",
+      "heard": "Moving on to the next exercise.",
+      "by": "ggml-base.en",
+      "sha256": "81d1ad6690df3e28cab162ea778c2e2c6311f549479fd2388e8c0aad7af42e0a",
+      "seconds": 2,
+      "lufs": -16.2
     },
     {
       "file": "workout_complete_1.m4a",
       "words": "Workout complete.",
       "heard": "Workout complete.",
       "by": "ggml-small.en",
-      "sha256": "c4bdba93c26dbccc57865b38aa8828914efe5fdfadad02199da7ca6f49416b86",
-      "seconds": 1.42
+      "sha256": "92188a0c0b46c87866b7dc7b40fbfdd554d86d3c1274c4fd6cc08994ee199ea0",
+      "seconds": 1.42,
+      "lufs": -16.2
     },
     {
       "file": "workout_complete_2.m4a",
       "words": "That's the workout.",
       "heard": "That's the workout.",
       "by": "ggml-base.en",
-      "sha256": "69c535570033346e246dee3d18c1b7a32bf300d407052ca50ab27c4d3fb0e62d",
-      "seconds": 1.19
+      "sha256": "055a5d808903245228c56e8519c97a756494509b376c5c435a0dba1710c851c7",
+      "seconds": 1.19,
+      "lufs": -16
+    },
+    {
+      "file": "workout_complete_3.m4a",
+      "words": "Workout done.",
+      "heard": "Workout done.",
+      "by": "ggml-base.en",
+      "sha256": "cf2310e8d1e1f58bfd4136dfcad0232fbc92ae4c2cd57013a3276a958e61f25c",
+      "seconds": 1.2,
+      "lufs": -16.2
+    },
+    {
+      "file": "workout_complete_4.m4a",
+      "words": "Workout finished.",
+      "heard": "Workout finished!",
+      "by": "ggml-base.en",
+      "sha256": "80f4ffc355a53ab17e12682f35adccbffa96a7e941d5bc576e1d2a86399dd639",
+      "seconds": 1.21,
+      "lufs": -16.1
+    },
+    {
+      "file": "workout_complete_5.m4a",
+      "words": "You've finished your workout.",
+      "heard": "You've finished your workout.",
+      "by": "ggml-base.en",
+      "sha256": "43ecbe5e5e3e7d9e2d575dee71699bb75819616932c98c5b0277f606532f9756",
+      "seconds": 1.54,
+      "lufs": -16.1
+    },
+    {
+      "file": "keep_going_1.m4a",
+      "words": "Keep going.",
+      "heard": "Keep going.",
+      "by": "ggml-base.en",
+      "sha256": "686bc7f118634b10827d518005a0c23b6c6688cd5c5a00a8c28e653e2fb35b1d",
+      "seconds": 0.97,
+      "lufs": -16
+    },
+    {
+      "file": "keep_going_2.m4a",
+      "words": "Keep it up.",
+      "heard": "Keep it up!",
+      "by": "ggml-base.en",
+      "sha256": "c91adf7ecac1881a486bb48827d7a9273446110f7178a74547166af81eef166d",
+      "seconds": 0.81,
+      "lufs": -16
+    },
+    {
+      "file": "keep_going_3.m4a",
+      "words": "Stay with it.",
+      "heard": "Stay with it.",
+      "by": "ggml-base.en",
+      "sha256": "aa63e378378162c3ae1621f83ebe094d89a9a4d70d8b6af5c2e770358ace18e3",
+      "seconds": 1.29,
+      "lufs": -16.2
+    },
+    {
+      "file": "keep_going_4.m4a",
+      "words": "You've got this.",
+      "heard": "You've got this.",
+      "by": "ggml-base.en",
+      "sha256": "8a0121d77c2d97621f1af12d8161e4ca81b89921911367b97ae4cf62d805833a",
+      "seconds": 1.32,
+      "lufs": -16.2
+    },
+    {
+      "file": "keep_going_5.m4a",
+      "words": "Keep moving.",
+      "heard": "Keep moving.",
+      "by": "ggml-base.en",
+      "sha256": "780ec15fb1ee49409c87a29dc15ed480dbb4d32a2c586bfc35c6374d6ff42fd6",
+      "seconds": 1.03,
+      "lufs": -16
+    },
+    {
+      "file": "keep_going_6.m4a",
+      "words": "Stay focused.",
+      "heard": "Stay focused.",
+      "by": "ggml-base.en",
+      "sha256": "8f987da9981dd1837611720ce1703160e2ec94904b0490b030acad490ab5eeec",
+      "seconds": 1.49,
+      "lufs": -16.2
+    },
+    {
+      "file": "keep_going_7.m4a",
+      "words": "Keep working.",
+      "heard": "Keep working.",
+      "by": "ggml-base.en",
+      "sha256": "8c5335df050c9e91cc463153d97493c72eb9b47d34a96a7e8ffb6532f117529f",
+      "seconds": 1.05,
+      "lufs": -16
+    },
+    {
+      "file": "keep_going_8.m4a",
+      "words": "One rep at a time.",
+      "heard": "One rep at a time.",
+      "by": "ggml-base.en",
+      "sha256": "d987d71904510289f11c6f5d8a0652b02750f9eb9b0e70396601501eb8c9bb6d",
+      "seconds": 1.4,
+      "lufs": -16.1
+    },
+    {
+      "file": "keep_going_9.m4a",
+      "words": "Stay strong.",
+      "heard": "Stay strong.",
+      "by": "ggml-base.en",
+      "sha256": "490d10c4614b0065d2821fbde53b283adf8abc04c4c84dd2a34cdef9eb3ffdc4",
+      "seconds": 1.35,
+      "lufs": -16.1
+    },
+    {
+      "file": "keep_going_10.m4a",
+      "words": "Keep your rhythm.",
+      "heard": "Keep your rhythm.",
+      "by": "ggml-base.en",
+      "sha256": "6068028f00b18d11ea235bc618a1d255780a592b75fd3dad97b754ea07b2af42",
+      "seconds": 1.07,
+      "lufs": -16.1
+    },
+    {
+      "file": "keep_holding_1.m4a",
+      "words": "Keep holding.",
+      "heard": "Keep holding.",
+      "by": "ggml-base.en",
+      "sha256": "05245dbe0121d6b3c1f0e8cf6d3265699b6a14b97a833384892e2e3c71c41f27",
+      "seconds": 0.99,
+      "lufs": -16
+    },
+    {
+      "file": "keep_holding_2.m4a",
+      "words": "Hold it there.",
+      "heard": "Hold it there.",
+      "by": "ggml-base.en",
+      "sha256": "02ff4df1453a29b391f027c3dd951ea40d51caca302e46f298cadc5ed3afed75",
+      "seconds": 0.92,
+      "lufs": -16.2
+    },
+    {
+      "file": "keep_holding_3.m4a",
+      "words": "Stay steady.",
+      "heard": "Stay Steady!",
+      "by": "ggml-base.en",
+      "sha256": "cc4827db41564291bdff00b429b82cd9e9ae8e88b25bb73a8e549a2416331995",
+      "seconds": 1.19,
+      "lufs": -16
+    },
+    {
+      "file": "keep_holding_4.m4a",
+      "words": "Hold strong.",
+      "heard": "Hold strong.",
+      "by": "ggml-base.en",
+      "sha256": "8d93a16f53209114a96ac63aa446dc7d7b9e03ae34e8255a4c59265f86be2271",
+      "seconds": 1.17,
+      "lufs": -16
+    },
+    {
+      "file": "keep_holding_5.m4a",
+      "words": "Keep it steady.",
+      "heard": "Keep it steady.",
+      "by": "ggml-base.en",
+      "sha256": "f5e27ca18468c52599cea8ab2e347a8b7e887268679a1371316c7ca698a0bf6f",
+      "seconds": 1.05,
+      "lufs": -16.1
+    },
+    {
+      "file": "encourage_1.m4a",
+      "words": "Good work.",
+      "heard": "Good work!",
+      "by": "ggml-base.en",
+      "sha256": "d024ec59796a3b0f7d96fe8053e2248bc70a3451f6b10af0e82cc6ae271a76ad",
+      "seconds": 0.96,
+      "lufs": -16
+    },
+    {
+      "file": "encourage_2.m4a",
+      "words": "Well done.",
+      "heard": "Well done!",
+      "by": "ggml-base.en",
+      "sha256": "fcdfc8f28240c67728381f8dc6f4810a1c31853684f899a44792c606bd4c0269",
+      "seconds": 1.11,
+      "lufs": -16
+    },
+    {
+      "file": "encourage_3.m4a",
+      "words": "Good effort.",
+      "heard": "Good effort!",
+      "by": "ggml-base.en",
+      "sha256": "1b085d7a94981725411ac94853fbc392f37c9a1be382f74bef6c16209f8c7ef5",
+      "seconds": 0.95,
+      "lufs": -16
+    },
+    {
+      "file": "encourage_4.m4a",
+      "words": "Nice work.",
+      "heard": "Nice work!",
+      "by": "ggml-base.en",
+      "sha256": "b8920583029e92c9ff1914f5a453332768ab3c2ecc38101caec108ff46a4a842",
+      "seconds": 1.08,
+      "lufs": -16
+    },
+    {
+      "file": "encourage_5.m4a",
+      "words": "Solid work.",
+      "heard": "Solid work.",
+      "by": "ggml-base.en",
+      "sha256": "8bf59bc738040ff684d8526ab0d7def5f923cd99bfc24d5fd6807a65f2cbaefb",
+      "seconds": 1.23,
+      "lufs": -16.2
+    },
+    {
+      "file": "encourage_6.m4a",
+      "words": "You're working hard.",
+      "heard": "You're working hard.",
+      "by": "ggml-base.en",
+      "sha256": "b360bf06c3a1d64937b6ea1c8bf245eb7ef374c19d3cc6688c7a1ac538005864",
+      "seconds": 1.31,
+      "lufs": -16
+    },
+    {
+      "file": "encourage_7.m4a",
+      "words": "Great effort. Stay focused.",
+      "heard": "Great effort. Stay focused.",
+      "by": "ggml-base.en",
+      "sha256": "b1397b5c4fa8e4ebe7996f4242a849563d7faa82e912acfb04f5363ccd684617",
+      "seconds": 2.29,
+      "lufs": -16.2
+    },
+    {
+      "file": "encourage_8.m4a",
+      "words": "You earned it.",
+      "heard": "You earned it.",
+      "by": "ggml-base.en",
+      "sha256": "b8076482d74bde669cf1dc44d024c971a890f49db59857fe742bdd7033eec584",
+      "seconds": 1.19,
+      "lufs": -16.1
+    },
+    {
+      "file": "encourage_9.m4a",
+      "words": "Breathe slowly.",
+      "heard": "Breathe slowly.",
+      "by": "ggml-base.en",
+      "sha256": "b2c076d944d8266c3c86a4cdc00b7e497cb9f8c8fcf0d96c2543ea5e5694b4f0",
+      "seconds": 1.48,
+      "lufs": -16
+    },
+    {
+      "file": "encourage_10.m4a",
+      "words": "Take a few deep breaths.",
+      "heard": "Take a few deep breaths.",
+      "by": "ggml-base.en",
+      "sha256": "088813dd953da5628a82fd32f2b106175fc659b06100c6f87b91a71fc5486bed",
+      "seconds": 1.8,
+      "lufs": -16
+    },
+    {
+      "file": "encourage_11.m4a",
+      "words": "Let your breathing settle.",
+      "heard": "Let your breathing settle.",
+      "by": "ggml-base.en",
+      "sha256": "d88c1e7dde189ee99db3ea64ef2dd7d7c425e4d9669176c4a7567cb038caa0a7",
+      "seconds": 1.57,
+      "lufs": -16
+    },
+    {
+      "file": "encourage_12.m4a",
+      "words": "Relax your shoulders and breathe.",
+      "heard": "Relax your shoulders and breathe.",
+      "by": "ggml-base.en",
+      "sha256": "575a283e065b642bdac9cb4877c04620119dc7e7c8bbd2090609257220520e8b",
+      "seconds": 2.49,
+      "lufs": -16
+    },
+    {
+      "file": "encourage_13.m4a",
+      "words": "Good work. Keep it up.",
+      "heard": "Good work. Keep it up.",
+      "by": "ggml-base.en",
+      "sha256": "1a665a5036d644b9bf8a549f152d4af330c7575eab44cdea6aa75eee30baafbc",
+      "seconds": 1.59,
+      "lufs": -16
+    },
+    {
+      "file": "encourage_14.m4a",
+      "words": "Well done. Catch your breath.",
+      "heard": "Well done. Catch your breath.",
+      "by": "ggml-base.en",
+      "sha256": "8425f21892158a794cc489c00413d80eb6bb6f709f0620479b0c43685b9f9090",
+      "seconds": 2.06,
+      "lufs": -16.1
+    },
+    {
+      "file": "encourage_15.m4a",
+      "words": "Another set behind you.",
+      "heard": "Another set behind you.",
+      "by": "ggml-base.en",
+      "sha256": "c81f2cfd9f48e62a21c1b04f06ea54af13dbadbd909aaa1968e394c871359e73",
+      "seconds": 1.44,
+      "lufs": -16.1
+    },
+    {
+      "file": "encourage_16.m4a",
+      "words": "Every set counts.",
+      "heard": "Every set counts.",
+      "by": "ggml-base.en",
+      "sha256": "7bb420d2617cc844066c5e5e662ce5369f20238115f51149128e588f90bf5d37",
+      "seconds": 1.62,
+      "lufs": -16.2
+    },
+    {
+      "file": "encourage_17.m4a",
+      "words": "One step closer to your goal.",
+      "heard": "One step closer to your goal.",
+      "by": "ggml-base.en",
+      "sha256": "4b6e1601cc9b384f9a5f296b8880849f7785141f6ac6439af2308594cd522b8c",
+      "seconds": 1.88,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_squat_1.m4a",
+      "words": "Squat.",
+      "heard": "squat",
+      "by": "ggml-base.en",
+      "sha256": "f83059778ed2fdba5f98eb9031f1bbf17ba1dafc3682f3e76d82d1cd7fcf4097",
+      "seconds": 0.93,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_kettlebell_goblet_squat_1.m4a",
+      "words": "Kettlebell goblet squat.",
+      "heard": "kettlebell goblet squat",
+      "by": "ggml-base.en",
+      "sha256": "c34930c4c05c2bf7b30d9a8d9b026bb3b5b8237b9fa5d70688f63a47482a8a0b",
+      "seconds": 1.76,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_barbell_back_squat_1.m4a",
+      "words": "Barbell back squat.",
+      "heard": "barbell back squat",
+      "by": "ggml-base.en",
+      "sha256": "34673e6e3dd8269d87f0414a233da26b9b6d512c8a374925261c3baca1291fb9",
+      "seconds": 1.58,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_barbell_front_squat_1.m4a",
+      "words": "Barbell front squat.",
+      "heard": "barbell front squat",
+      "by": "ggml-base.en",
+      "sha256": "619e5d5bd8960f1b41952219c77282db3359bab42477f5acbdb96a958fcdbe81",
+      "seconds": 1.49,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_kettlebell_front_squat_1.m4a",
+      "words": "Kettlebell front squat.",
+      "heard": "Kettlebell front squat.",
+      "by": "ggml-base.en",
+      "sha256": "0a145f9a4d1249ccb950efc7dd9bf82fa3310f6179da317d72df110a8f06547b",
+      "seconds": 1.43,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_barbell_zercher_squat_1.m4a",
+      "words": "Barbell Zercher squat.",
+      "heard": "Barbell zercher squat.",
+      "by": "ggml-small.en",
+      "sha256": "8ade663fe9f712a98d39e601ebbb406f9cfab1e216388213fd2a448058132f86",
+      "seconds": 1.89,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_pvc_front_squat_1.m4a",
+      "words": "PVC front squat.",
+      "heard": "PVC front squat.",
+      "by": "ggml-base.en",
+      "sha256": "a1e0b241a6d212e47c324f44fde039502739e4397ba8606d65b6c4608b3f8a9e",
+      "seconds": 1.64,
+      "lufs": -16
+    },
+    {
+      "file": "name_barbell_overhead_squat_1.m4a",
+      "words": "Barbell overhead squat.",
+      "heard": "barbell overhead squat",
+      "by": "ggml-base.en",
+      "sha256": "58a91bf80f75f468d42481e40b4d56150fbb6b2e43f9196b7b210f8f9ea7a083",
+      "seconds": 1.79,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_pvc_overhead_squat_1.m4a",
+      "words": "PVC overhead squat.",
+      "heard": "PVC overhead squat.",
+      "by": "ggml-base.en",
+      "sha256": "10d5dad5cfc7d25aa94580fdbbf6276950855722d536fe449b78bb8566ef4b3c",
+      "seconds": 1.81,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_weight_plate_goblet_squat_1.m4a",
+      "words": "Plate goblet squat.",
+      "heard": "plate goblet squat.",
+      "by": "ggml-base.en",
+      "sha256": "c1da7c6119fd1fbe8585db9dd2783893c9400229a16a109dfe082ad9e314861d",
+      "seconds": 1.5,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_smith_machine_squat_1.m4a",
+      "words": "Smith machine squat.",
+      "heard": "Smith Machine Squat",
+      "by": "ggml-small.en",
+      "sha256": "eb6974f7aa9565477503ce947695e2283de4d280d444cc8a2c52a424bee01844",
+      "seconds": 1.6,
+      "lufs": -15.9
+    },
+    {
+      "file": "name_prisoner_squat_1.m4a",
+      "words": "Prisoner squat.",
+      "heard": "prisoner squat.",
+      "by": "ggml-base.en",
+      "sha256": "6dae0e408dd41f09a2f9ed237e2e439acfb53738d32852bbb90f990ef8d59dbc",
+      "seconds": 1.09,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_sumo_squat_1.m4a",
+      "words": "Sumo squat.",
+      "heard": "Sumo squat.",
+      "by": "ggml-base.en",
+      "sha256": "b13b696027ea2d578e688761f5f50669fd6636485af62d43b7fb5270533f2b57",
+      "seconds": 1.14,
+      "lufs": -16
+    },
+    {
+      "file": "name_squat_jump_1.m4a",
+      "words": "Squat jump.",
+      "heard": "Squat jump.",
+      "by": "ggml-base.en",
+      "sha256": "62d6bdc70be831178312d2f9695abdd5c19f9b93efa60c32e3d5126b69946e07",
+      "seconds": 1.13,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_squat_jack_1.m4a",
+      "words": "Squat jack.",
+      "heard": "Squat Jack.",
+      "by": "ggml-base.en",
+      "sha256": "70d502cf02d8c44e9c864412269ed332951de49ee9bbee0d21cb1ced4f0450f1",
+      "seconds": 1.13,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_weight_plate_forward_lunge_1.m4a",
+      "words": "Plate forward lunge.",
+      "heard": "Plate Forward Lunge",
+      "by": "ggml-base.en",
+      "sha256": "056052dc63c54b73918662433a5d719f0056e512ba36d561b994f5d9f56fd954",
+      "seconds": 1.67,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_kettlebell_forward_lunge_1.m4a",
+      "words": "Kettlebell forward lunge.",
+      "heard": "kettlebell forward lunge",
+      "by": "ggml-base.en",
+      "sha256": "0069112b9b6f27fc3594ce90b9902cf4314e57b622a55c404b7fa62b12c69b52",
+      "seconds": 1.73,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_barbell_forward_lunge_1.m4a",
+      "words": "Barbell forward lunge.",
+      "heard": "Barbell Forward Lunge",
+      "by": "ggml-base.en",
+      "sha256": "d955cd16c667277d6c4589d240d265a344bb9e072b7e407154df57c06d77208b",
+      "seconds": 1.73,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_dumbbell_reverse_lunge_1.m4a",
+      "words": "Dumbbell reverse lunge.",
+      "heard": "Dumbbell Reverse Lunge",
+      "by": "ggml-base.en",
+      "sha256": "4a52437864b96e3291334dbf177320d546bbdb50b30daca4137baf700da90c29",
+      "seconds": 1.89,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_smith_machine_split_squat_1.m4a",
+      "words": "Smith machine split squat.",
+      "heard": "Smith Machine Split Squat",
+      "by": "ggml-small.en",
+      "sha256": "e510c3319cfaa9e4ddf5829549136d74a632b4f308c7ecb529241d15bfc79a77",
+      "seconds": 1.83,
+      "lufs": -16
+    },
+    {
+      "file": "name_dumbbell_step_up_1.m4a",
+      "words": "Dumbbell step-up.",
+      "heard": "Dumbbell Step Up",
+      "by": "ggml-base.en",
+      "sha256": "f699939902ca3f82d25d3f04399330932e352fc8cd1831bfcb8fa05374c134fe",
+      "seconds": 1.52,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_weight_plate_sit_up_1.m4a",
+      "words": "Weighted sit-up.",
+      "heard": "Weighted sit-up.",
+      "by": "ggml-base.en",
+      "sha256": "53cb10a24970719dd269ec57b4426c256a9e043d0b9c1d4079435d7ddd18e53f",
+      "seconds": 1.32,
+      "lufs": -16
+    },
+    {
+      "file": "name_decline_sit_up_1.m4a",
+      "words": "Decline sit-up.",
+      "heard": "Decline sit up.",
+      "by": "ggml-base.en",
+      "sha256": "e2838b8de1f5628ddf21abf7597c256482375ed2749e3ac8653b0e3cbd3bc961",
+      "seconds": 1.45,
+      "lufs": -16
+    },
+    {
+      "file": "name_weight_plate_front_raise_1.m4a",
+      "words": "Plate front raise.",
+      "heard": "plate front raise",
+      "by": "ggml-base.en",
+      "sha256": "d765077d69d001746ce86fe9895c79a1ca3647f1496114d22fb15d2073a9c186",
+      "seconds": 1.43,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_weight_plate_overhead_press_1.m4a",
+      "words": "Plate overhead press.",
+      "heard": "Plate overhead press.",
+      "by": "ggml-base.en",
+      "sha256": "4e01fdbb6aa62d54a51e3b809c39d4b5205b93ff78b62d175831549584db4ec5",
+      "seconds": 1.77,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_barbell_overhead_press_1.m4a",
+      "words": "Barbell overhead press.",
+      "heard": "barbell overhead press",
+      "by": "ggml-base.en",
+      "sha256": "1f2c792d2725027ec01f6330405b3c0477010dd365620c0573a6c8ffc08a895a",
+      "seconds": 1.85,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_kettlebell_overhead_press_1.m4a",
+      "words": "Kettlebell overhead press.",
+      "heard": "kettlebell overhead press.",
+      "by": "ggml-base.en",
+      "sha256": "4ea309dbd74cdfa3cc76a798ad7023a94ace778b1886995344b268db811064b8",
+      "seconds": 1.86,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_dumbbell_shoulder_press_1.m4a",
+      "words": "Dumbbell shoulder press.",
+      "heard": "Dumbbell shoulder press.",
+      "by": "ggml-base.en",
+      "sha256": "0209d23b1f6a0d1efc7fd5932e121a4bb4c154d8781d3aee63818d56be4011f5",
+      "seconds": 1.7,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_barbell_hip_thrust_1.m4a",
+      "words": "Barbell hip thrust.",
+      "heard": "Barbell hip thrust",
+      "by": "ggml-base.en",
+      "sha256": "bdd64aeb203cdc1998528545f49e5afb2d53e931cc127cb95d84fed593269588",
+      "seconds": 1.59,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_dumbbell_hip_thrust_1.m4a",
+      "words": "Dumbbell hip thrust.",
+      "heard": "Dumbbell hip thrust.",
+      "by": "ggml-base.en",
+      "sha256": "c10604e64551f87111dd1b6c4fa7a7b0524b1f9667f1032b46e6308dbe176ec1",
+      "seconds": 1.48,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_smith_machine_hip_thrust_1.m4a",
+      "words": "Smith machine hip thrust.",
+      "heard": "Smith Machine Hip Thrust",
+      "by": "ggml-base.en",
+      "sha256": "d5b3c9e761267944b85d87fb553baf4f0da0580a5a8bb7dd42feaf55f09a7af0",
+      "seconds": 1.77,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_smith_machine_standing_calf_raise_1.m4a",
+      "words": "Smith machine standing calf raise.",
+      "heard": "Smith machine standing calf raise.",
+      "by": "ggml-base.en",
+      "sha256": "dcc49452cd2c077e61b23cc4cd606ea0ce8652167a043f25268d13ff0fe8248c",
+      "seconds": 2.38,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_calf_raise_1.m4a",
+      "words": "Calf raise.",
+      "heard": "calf raise",
+      "by": "ggml-small.en",
+      "sha256": "e8f75fba8b3182527da6a993e87db51fe62fabf1a4d79e599cb2dad82f86ac36",
+      "seconds": 1.05,
+      "lufs": -16.5
+    },
+    {
+      "file": "name_standing_dumbbell_calf_raise_1.m4a",
+      "words": "Standing dumbbell calf raise.",
+      "heard": "Standing dumbbell calf raise.",
+      "by": "ggml-base.en",
+      "sha256": "a2b3fb3e212d7214749ada90b6e623365a54182352cc0b47cec79401b4c84abe",
+      "seconds": 2.05,
+      "lufs": -16
+    },
+    {
+      "file": "name_conventional_barbell_deadlift_1.m4a",
+      "words": "Conventional barbell deadlift.",
+      "heard": "conventional barbell deadlift",
+      "by": "ggml-base.en",
+      "sha256": "4d66ee529e666f804ecac2c880212f01ca99f44d7740cdb6d1abd0ed46216a80",
+      "seconds": 2.15,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_sumo_barbell_deadlift_1.m4a",
+      "words": "Sumo barbell deadlift.",
+      "heard": "Sumo barbell deadlift.",
+      "by": "ggml-base.en",
+      "sha256": "577765f71a34dd3cfb3cb816a8740c25ea12f0383248f90e2f0774393b8ac8b9",
+      "seconds": 1.74,
+      "lufs": -16
+    },
+    {
+      "file": "name_kettlebell_deadlift_1.m4a",
+      "words": "Kettlebell deadlift.",
+      "heard": "kettlebell deadlift",
+      "by": "ggml-base.en",
+      "sha256": "f1eb160a726ae7c1bb9f1cc61ab9373df7ed1e87722a7687db10e5e8691d3e7c",
+      "seconds": 1.59,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_barbell_rack_pull_1.m4a",
+      "words": "Barbell rack pull.",
+      "heard": "Barbell Rack Pull",
+      "by": "ggml-small.en",
+      "sha256": "7acf4fa6d8aa44c89743f606946c227d053dc26cd665de3ef082774689e53b54",
+      "seconds": 1.53,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_pvc_snatch_grip_deadlift_1.m4a",
+      "words": "PVC snatch-grip deadlift.",
+      "heard": "PVC snatch grip deadlift",
+      "by": "ggml-base.en",
+      "sha256": "93e19261e64c73b93c05b748a668d1ba33fa2aac758f28184799000c73b26237",
+      "seconds": 2.32,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_barbell_romanian_deadlift_1.m4a",
+      "words": "Barbell Romanian deadlift.",
+      "heard": "Barbell Romanian deadlift.",
+      "by": "ggml-base.en",
+      "sha256": "33a137963aeddb26019ae01799fe1f49828bceffd89ea0a47980c1e344f736d9",
+      "seconds": 2.15,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_dumbbell_romanian_deadlift_1.m4a",
+      "words": "Dumbbell Romanian deadlift.",
+      "heard": "Dumbbell Romanian deadlift.",
+      "by": "ggml-base.en",
+      "sha256": "9c7b9abb3b93eff3151bc0820019d5db9757db4f54cf845503c7f65833d332b9",
+      "seconds": 1.98,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_barbell_good_morning_1.m4a",
+      "words": "Barbell good morning.",
+      "heard": "Barbell Good Morning.",
+      "by": "ggml-base.en",
+      "sha256": "53d242181ea53a906e6bb7c14c814379bfa929ca6dcc01446792fd986b5bd8b1",
+      "seconds": 1.51,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_hip_extension_45_degree_1.m4a",
+      "words": "Forty-five degree hip extension.",
+      "heard": "45 degree hip extension.",
+      "by": "ggml-base.en",
+      "sha256": "6dac6c1c3debe262a48a9e5837767ee784b8b05222c272657ac36bcaa33aeab5",
+      "seconds": 2.18,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_barbell_curl_1.m4a",
+      "words": "Barbell curl.",
+      "heard": "barbell curl",
+      "by": "ggml-base.en",
+      "sha256": "dc8bc6cba47894923e4f0f580fa64440ddcec7f4c33ef669957143539f40ffca",
+      "seconds": 1.17,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_standing_ez_bar_curl_1.m4a",
+      "words": "Standing easy bar curl.",
+      "heard": "Standing Easy Bar Curl.",
+      "by": "ggml-base.en",
+      "sha256": "6d84cf33da5b08f83d83d4a20b2ef9266312ba506179a569b6192d2327723eee",
+      "seconds": 1.85,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_seated_dumbbell_curl_1.m4a",
+      "words": "Seated dumbbell curl.",
+      "heard": "Seated Dumbbell Curl.",
+      "by": "ggml-base.en",
+      "sha256": "8e37e1fbac458979a51e30f5d529211b05396eaeef5bc3b88e428b4ce2c9397d",
+      "seconds": 1.57,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_incline_dumbbell_curl_1.m4a",
+      "words": "Incline dumbbell curl.",
+      "heard": "incline dumbbell curl",
+      "by": "ggml-base.en",
+      "sha256": "13d6038072a003700d724adb52d00579a6315de0f9d7593013587bda74c1a153",
+      "seconds": 1.56,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_ez_bar_preacher_curl_1.m4a",
+      "words": "Easy bar preacher curl.",
+      "heard": "Easy bar preacher curl.",
+      "by": "ggml-base.en",
+      "sha256": "239b1cf9a1d302ebaed23977f84fd8c618fad85cdda2b5446ba0613957d806f8",
+      "seconds": 1.66,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_dumbbell_preacher_curl_1.m4a",
+      "words": "Dumbbell preacher curl.",
+      "heard": "Dumbbell Preacher Curl",
+      "by": "ggml-base.en",
+      "sha256": "f4e318c515f1ef76794cd06a979747d48e308cf242ae1487e8e44eea457fbce9",
+      "seconds": 1.57,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_dumbbell_hammer_preacher_curl_1.m4a",
+      "words": "Dumbbell hammer preacher curl.",
+      "heard": "Dumbbell Hammer Preacher Curl.",
+      "by": "ggml-base.en",
+      "sha256": "30682332b365e284b86e2cd2cc31d4625b7ad270c1c8b477453aa681454f00bb",
+      "seconds": 2.07,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_cable_preacher_curl_1.m4a",
+      "words": "Cable preacher curl.",
+      "heard": "Cable preacher curl.",
+      "by": "ggml-base.en",
+      "sha256": "203676fcd955e2301f5776239f10cd283accf0bd0b66eda394c6b5b172f822a1",
+      "seconds": 1.46,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_dumbbell_overhead_triceps_extension_1.m4a",
+      "words": "Dumbbell overhead triceps extension.",
+      "heard": "Dumbbell overhead triceps extension.",
+      "by": "ggml-base.en",
+      "sha256": "953146e88d15fee0700944a0950c47f74689e2c03153218776eab974c5555c8f",
+      "seconds": 2.61,
+      "lufs": -16
+    },
+    {
+      "file": "name_incline_dumbbell_triceps_extension_1.m4a",
+      "words": "Incline dumbbell triceps extension.",
+      "heard": "Incline dumbbell triceps extension.",
+      "by": "ggml-base.en",
+      "sha256": "41f25e69bac5fd98cbc52fe1e9d04f5999555e6e6571529207018627ececb54f",
+      "seconds": 2.34,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_flat_bench_press_close_grip_1.m4a",
+      "words": "Flat bench press, close grip.",
+      "heard": "Flat bench press, close grip.",
+      "by": "ggml-base.en",
+      "sha256": "843efb3ab8976cb6ae9cb0033cfa717f49e5d3ecd5e296795101fe07491579ba",
+      "seconds": 2.13,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_flat_bench_press_medium_grip_1.m4a",
+      "words": "Flat bench press, medium grip.",
+      "heard": "Flat bench press, medium grip.",
+      "by": "ggml-base.en",
+      "sha256": "cc542e65ccaa33bc3eb66712c51e8606a4a6aefcdb6f0a023b07078bff733518",
+      "seconds": 2.31,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_flat_bench_press_wide_grip_1.m4a",
+      "words": "Flat bench press, wide grip.",
+      "heard": "Flat bench press, wide grip.",
+      "by": "ggml-base.en",
+      "sha256": "6e8d0a1e0f52497656893ca881b91d402e20f72b8feacc83adb6fa31d3607ab1",
+      "seconds": 2.13,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_incline_barbell_bench_press_1.m4a",
+      "words": "Incline barbell bench press.",
+      "heard": "Incline Barbell Bench Press.",
+      "by": "ggml-base.en",
+      "sha256": "7630319903e3a89e6f408d5bb8e486a1ccd5e41d28bc31dd9af924b8b72d1a15",
+      "seconds": 2.06,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_decline_barbell_bench_press_1.m4a",
+      "words": "Decline barbell bench press.",
+      "heard": "Decline Barbell Bench Press.",
+      "by": "ggml-base.en",
+      "sha256": "ee4f5c3055dfb2cd802bd3abc358fe9e95a37797d6acca7f5563a885739cc905",
+      "seconds": 2.05,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_decline_dumbbell_bench_press_1.m4a",
+      "words": "Decline dumbbell bench press.",
+      "heard": "Decline dumbbell bench press.",
+      "by": "ggml-base.en",
+      "sha256": "5ac9f5f1d8a439bfc60e5d200843ee6ab22b4ba3e082643be4c6a32eacbccaee",
+      "seconds": 2.11,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_close_grip_kettlebell_floor_press_1.m4a",
+      "words": "Close-grip kettlebell floor press.",
+      "heard": "Close Grip Kettlebell Floor Press",
+      "by": "ggml-small.en",
+      "sha256": "5bd7ed6d2b58c28d11ddd19b6d4ea786acfed04a804077f917a64b6e57637ce2",
+      "seconds": 2.27,
+      "lufs": -16
+    },
+    {
+      "file": "name_barbell_push_press_1.m4a",
+      "words": "Barbell push press.",
+      "heard": "barbell push press",
+      "by": "ggml-base.en",
+      "sha256": "e50284806f408c631ee211139324d9d4a50b8a030913b51fe152168f0045a93d",
+      "seconds": 1.66,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_kettlebell_push_press_1.m4a",
+      "words": "Kettlebell push press.",
+      "heard": "kettlebell push press",
+      "by": "ggml-base.en",
+      "sha256": "952d55fdbc505adab2feaf14ae4db8d31f347ddf16790eb417033df874b9fb6f",
+      "seconds": 1.64,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_barbell_push_jerk_1.m4a",
+      "words": "Barbell push jerk.",
+      "heard": "barbell push jerk",
+      "by": "ggml-base.en",
+      "sha256": "3d0d2fc55ef30c79a2add4999a97e7a629ff7a50e2c54f8f226d43239f241762",
+      "seconds": 1.66,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_barbell_split_jerk_1.m4a",
+      "words": "Barbell split jerk.",
+      "heard": "barbell split jerk",
+      "by": "ggml-base.en",
+      "sha256": "13dceee9a4c74e0ddfeb0a9bcf13831780e2ebd075e8e703bb40bf2723e937d1",
+      "seconds": 1.64,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_barbell_thruster_1.m4a",
+      "words": "Barbell thruster.",
+      "heard": "Barbell Thruster",
+      "by": "ggml-base.en",
+      "sha256": "d66a4168f68fbc96edcac8962d2d5804ddd021bfdbd8fd6165dbe0e6a4677885",
+      "seconds": 1.45,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_kettlebell_thruster_1.m4a",
+      "words": "Kettlebell thruster.",
+      "heard": "kettlebell thruster",
+      "by": "ggml-base.en",
+      "sha256": "6aef5b35df069d7487c36dfb3bffecf1953788ae45b097597bd06f6e12bc227f",
+      "seconds": 1.38,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_barbell_sots_press_1.m4a",
+      "words": "Barbell Sots press.",
+      "heard": "Barbell Sots Press.",
+      "by": "ggml-base.en",
+      "sha256": "6d3e9d7b8df7ae10168409fc528e2bdacaa557c46f4a04decdf56ffffdcd9e28",
+      "seconds": 1.74,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_plank_1.m4a",
+      "words": "Plank.",
+      "heard": "Plank",
+      "by": "ggml-base.en",
+      "sha256": "8be4568528aabee0127f3fdff7153429264bb82422a7025a37923856790c34f0",
+      "seconds": 0.8,
+      "lufs": -15.9
+    },
+    {
+      "file": "name_lying_ez_bar_triceps_extension_1.m4a",
+      "words": "Lying easy bar triceps extension.",
+      "heard": "Lying easy bar triceps extension.",
+      "by": "ggml-base.en",
+      "sha256": "44bd1b9bfbcf0417680f2193cb65f9294449204bb7227cfd2bc9d6627147faa7",
+      "seconds": 2.62,
+      "lufs": -16.1
     }
   ]
 }

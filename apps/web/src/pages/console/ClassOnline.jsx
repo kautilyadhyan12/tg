@@ -7,16 +7,19 @@ import {
   ONLINE_LINK_HELP,
   ONLINE_NOT_TOLD,
   onlineAffectedLine,
+  onlineIphoneNote,
   onlineProblem,
   onlineScopeNote,
 } from './classOnlineView';
 
 // The "Online class" tick and its link (spec Part 3 §13.3; ROADMAP 17g), drawn from
 // `console.css`. `OnlineFields` sits inside the new-time-slot form; `OnlineBox` is the
-// box under a time slot's row; `OnlineBody` is its fields, in a class's panel on the Calendar.
+// box under a time slot's row; `OnlineBody` is its fields, in a class's panel on the Calendar. `country`: the business's,
+// for the line about the iPhone app (41l-ii).
 
-export function OnlineFields({ draft, set, disabled }) {
+export function OnlineFields({ draft, set, disabled, country = null }) {
   const problem = onlineProblem(draft);
+  const iphone = onlineIphoneNote(country);
   return (
     <div className="c-field">
       <Tick checked={draft.online === true} onChange={(online) => set({ online })} disabled={disabled}>
@@ -25,6 +28,11 @@ export function OnlineFields({ draft, set, disabled }) {
       {draft.online === true ? (
         <>
           <p className="c-s14 c-t2 m-0">{ONLINE_HELP}</p>
+          {iphone === '' ? null : (
+            <p className="c-s14 c-t2 m-0" data-testid="online-iphone">
+              {iphone}
+            </p>
+          )}
           <label className="c-field">
             <span className="c-label">Video link</span>
             <input
@@ -51,11 +59,11 @@ export function OnlineFields({ draft, set, disabled }) {
 }
 
 /** The tick, the link and what a change reaches, without the buttons. */
-export function OnlineBody({ online, holder, kind, busy }) {
+export function OnlineBody({ online, holder, kind, busy, country = null }) {
   const reaches = onlineAffectedLine(kind, online.affected);
   return (
     <>
-      <OnlineFields draft={online.draft} set={(patch) => online.setDraft({ ...online.draft, ...patch })} disabled={busy} />
+      <OnlineFields draft={online.draft} set={(patch) => online.setDraft({ ...online.draft, ...patch })} disabled={busy} country={country} />
       <p className="c-s14 c-t2 m-0">{onlineScopeNote(kind, holder)}</p>
       {reaches === '' ? null : (
         <p className="c-s14 c-w5 c-t1 m-0" data-testid="online-affected">
@@ -68,12 +76,12 @@ export function OnlineBody({ online, holder, kind, busy }) {
 }
 
 /** Under a time slot on Classes. `onSave(body)` answers true when it was saved. */
-export function OnlineBox({ holder, kind, busy, onSave, onClose, readAffected }) {
+export function OnlineBox({ holder, kind, busy, onSave, onClose, readAffected, country = null }) {
   const online = useOnlineDraft(holder, readAffected);
   const { body, changed } = online;
   return (
     <div className="c-cls-ask flex flex-col gap-4 c-narrow" role="group" aria-label="Online class" ref={intoView}>
-      <OnlineBody online={online} holder={holder} kind={kind} busy={busy} />
+      <OnlineBody online={online} holder={holder} kind={kind} busy={busy} country={country} />
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"

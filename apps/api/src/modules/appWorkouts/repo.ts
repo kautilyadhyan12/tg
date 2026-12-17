@@ -152,11 +152,11 @@ export async function saveAppWorkout(sql: Sql, userId: string, w: NewAppWorkout)
   });
 }
 
-/** The person's newest shown, the first `most`. */
-export async function listAppWorkouts(sql: Sql, userId: string, most: number): Promise<AppWorkoutRow[]> {
+/** The person's newest shown, the first `most`; none begun before the plan's `floor` (21e-iv-a). */
+export async function listAppWorkouts(sql: Sql, userId: string, most: number, floor: Date | null): Promise<AppWorkoutRow[]> {
   const rows = await sql<DbRow[]>`
     SELECT ${columns(sql)} FROM app_workouts a
-    WHERE a.user_id = ${userId} AND ${shown(sql)}
+    WHERE a.user_id = ${userId} AND ${shown(sql)} AND (${floor === null} OR a.started_at >= ${floor})
     ORDER BY a.started_at DESC, a.id
     LIMIT ${most}`;
   return rows.map(toRow);

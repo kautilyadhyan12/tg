@@ -46,10 +46,14 @@ services:
   api:
     <<: *data
     # The api writes a business website's head into the built page (Q6), read from the same folder Caddy serves, read-only.
+    # Sign in with Apple's key (41k-i), alone in a folder of its own, read-only: the api asks Apple for a sign-in's token
+    # with it, and the worker gives tokens back with it, so both see it at the one path api.env names
+    # (APPLE_SIGN_IN_KEY_FILE=/run/kwazo-sign-in/apple-sign-in.p8). The api gets no other key.
     volumes:
       - /srv/kwazo/photos:/data/photos
       - /srv/kwazo/heights:/data/heights
       - ./web:/srv/web:ro
+      - /srv/kwazo/secrets/apple-sign-in:/run/kwazo-sign-in:ro
     environment:
       NODE_ENV: production
       LIVE_LINES: apart
@@ -64,13 +68,15 @@ services:
 
   worker:
     <<: *data
-    # A merge replaces the list, so the worker names all three. The third is Firebase's service account
-    # (21a-ii), read only by the worker as FIREBASE_SERVICE_ACCOUNT_FILE=/run/kwazo-secrets/firebase.json;
-    # the api, which faces the internet, never gets it. Mode 600, never in git.
+    # A merge replaces the list, so the worker names all four. The third is Firebase's service account
+    # (21a-ii), read only by the worker as FIREBASE_SERVICE_ACCOUNT_FILE=/run/kwazo-secrets/firebase.json,
+    # and Apple's notification key (41j-ii) as APNS_KEY_FILE=/run/kwazo-secrets/apns.p8; the api, which
+    # faces the internet, never gets them. Mode 600, never in git.
     volumes:
       - /srv/kwazo/photos:/data/photos
       - /srv/kwazo/heights:/data/heights
       - /srv/kwazo/secrets:/run/kwazo-secrets:ro
+      - /srv/kwazo/secrets/apple-sign-in:/run/kwazo-sign-in:ro
 
   postgres:
     <<: *logs

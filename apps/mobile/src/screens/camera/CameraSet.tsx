@@ -1,3 +1,4 @@
+import type { Say } from "@app/movement";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View, processColor, useWindowDimensions, type NativeSyntheticEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -63,6 +64,11 @@ export const BODY_DRAWING: BodyDrawing = {
   shadow: argb(colours.wordShadow),
 };
 
+const inOrder = (say: Say): void => {
+  const clip = clipOf(say);
+  if (clip !== null) soundNative?.speak(clip);
+};
+
 export interface CameraSetProps {
   /** The host's own set, which it asks for the set's end. */
   live: LiveSet;
@@ -74,6 +80,8 @@ export interface CameraSetProps {
   paused: boolean;
   /** A short sound for each counted rep, and the coach's voice. */
   sound: boolean;
+  /** Says what the coach says; by default each line's wordings in the file's own order. */
+  say?: (say: Say) => void;
   /** The set as the screen shows it apart from the camera: the person's own changes to the count, and its target. */
   now: SetNow;
   /** The camera is off for the rest of the set: it stopped, or the person counts it themselves. */
@@ -96,7 +104,7 @@ export interface CameraSetProps {
   children?: ReactNode;
 }
 
-export function CameraSet({ live, title, digits, of, paused, sound, now, stopped, reference, onCamera, onProblem, onTap, boxWords, onFollow, onEnd, onResume, children }: CameraSetProps) {
+export function CameraSet({ live, title, digits, of, paused, sound, say = inOrder, now, stopped, reference, onCamera, onProblem, onTap, boxWords, onFollow, onEnd, onResume, children }: CameraSetProps) {
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
   const sizes = cameraSizes(screen.height);
@@ -129,8 +137,7 @@ export function CameraSet({ live, title, digits, of, paused, sound, now, stopped
       const last = shown.current;
       // The coach speaks what the camera has just seen (53b-i), whether or not the screen changes with it.
       if (next.say !== null && sound) {
-        const clip = clipOf(next.say);
-        if (clip !== null) soundNative?.speak(clip);
+        say(next.say);
       }
       // The camera can count now (first ready, back in their place after a Pause, still again after a turn): start now.
       if (next.back && sound) soundNative?.play("go");
@@ -143,7 +150,7 @@ export function CameraSet({ live, title, digits, of, paused, sound, now, stopped
         if (next.reps > last.reps && sound) soundNative?.play("rep");
       }
     },
-    [live, onCamera, sound],
+    [live, onCamera, sound, say],
   );
 
   const on = Camera !== null && stopped === null;

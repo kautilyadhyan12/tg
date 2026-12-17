@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
-import { AppState, FlatList, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { AppState, FlatList, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   GYM_POST_WORDS,
@@ -33,6 +33,7 @@ import { photoFiles, type PhotoFiles } from "./photoFiles";
 import { asFeed, noPostsLine, personPlacesPath, personPostsPath, placeStats, postsStat, type ProfilePerson, type ProfileStat } from "./personView";
 import { AskSheet, BlockedSheet, PhotoViewer, PostCard, phoneZone, type Asking } from "./PostCard";
 import { couldNotRead, missingThing, photoPath, postedText, reactionPath, withPage, withPost, withReaction, withoutAuthor, withoutPost } from "./updatesView";
+import { usePageSize } from "../../look/Sides";
 
 export type { ProfilePerson } from "./personView";
 
@@ -114,7 +115,7 @@ const BACK_BAR = BACK_TOP + sizes.press + 8;
 
 function Body({ place, person, period, shared, onClose, onChanged, top, bottom }: Inside & { shared: Shared }) {
   const { session } = useSession();
-  const { width, height } = useWindowDimensions();
+  const { width, height } = usePageSize();
   const apiUrl = useContext(CopyContext).extra?.apiUrl ?? "";
   const { files, keptComments } = shared;
   const [places, setPlaces] = useState<Places>({ kind: "loading" });

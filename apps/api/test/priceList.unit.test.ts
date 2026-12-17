@@ -1,0 +1,156 @@
+// THE PRICE LIST STILL LEAVES MONEY (Kd, 2026-12-09, `rulings/2026-12-09-business-prices-plan.md`: *"make a price list so
+// that even in worst case we can profit even in 4x"*; ROADMAP Stage 3 4a-ii). Every business size the seed sells is
+// held here to the worst month there is: every member uses every photo scan every day of a 30-day month, each scan
+// costing four times what it was measured at, after the payment company's fee and the size's share of the app's fixed
+// bills. Whoever lowers a price or raises a member's scans meets this first. Read from the seed's own rows, never a
+// copy of them.
+//
+// An estimate held to a rule, not money handled: nothing here is charged or stored, so the sums are plain numbers.
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { RETIRED_PLAN_CODES, orgRows } from "../src/db/seed.js";
+
+/** One photo scan, measured 2026-10-28 on OpenAI's GPT-6 Luna at high detail (`rulings/2026-10-28-33a.md`). */
+const SCAN_COST_USD = 0.000176;
+/** Kd's margin of safety on the scan's price (2026-12-09). */
+const SCAN_COST_TIMES = 4;
+const MONTH_DAYS = 30;
+/** The app's fixed bills a month on Hetzner, about $31, shared by the launch shape of 20 businesses (RULINGS
+ *  2026-09-20; `handoff/2026-12-09-business-prices-plan.md`). */
+const FIXED_SHARE_USD = 31 / 20;
+/** Rupees a dollar, as the rupee list was priced (2026-12-09). */
+const INR_PER_USD = 94.9;
+
+/** What the payment company keeps of one month's price, in the price's own money: Paddle 5 % + 50¢ a payment (spec
+ *  Part 5, amended 2026-09-22, Paddle's page that day); Razorpay 2.9 % on a card with 18 % GST on the fee (RULINGS
+ *  2026-09-29). A currency with no fee known here fails the guard rather than passing unpriced. */
+const FEES: Record<string, { rate: number; fixed: number; perUsd: number }> = {
+  USD: { rate: 0.05, fixed: 0.5, perUsd: 1 },
+  INR: { rate: 0.029 * 1.18, fixed: 0, perUsd: INR_PER_USD },
+};
+
+const memberScans = z.object({ meal_scan: z.object({ window: z.literal("day"), limit: z.number().int().positive() }) });
+
+interface Size {
+  code: string;
+  currency: string;
+  seatCap: number;
+  price: number;
+  scansADay: number;
+  trialDays: number;
+}
+
+const sizes: Size[] = orgRows.map((row) => {
+  if (row.seatCap === null || row.seatCap === undefined) throw new Error(`${row.code}: a business size with no member limit`);
+  return {
+    code: row.code,
+    currency: row.currency,
+    seatCap: row.seatCap,
+    price: row.priceMinor / 100,
+    scansADay: memberScans.parse(row.memberEntitlements).meal_scan.limit,
+    trialDays: row.trialDays ?? 0,
+  };
+});
+
+/** What is left of one month's price when every member scans every time, every day, at `times` the scan's price. */
+function leftInWorstMonth(size: Size, times: number): number {
+  const fee = FEES[size.currency];
+  if (fee === undefined) throw new Error(`${size.code}: no payment fee known for ${size.currency}`);
+  const scans = size.seatCap * size.scansADay * MONTH_DAYS * SCAN_COST_USD * times * fee.perUsd;
+  return size.price - (size.price * fee.rate + fee.fixed) - FIXED_SHARE_USD * fee.perUsd - scans;
+}
+
+describe("the business price list leaves money in the worst month (Kd, 2026-12-09)", () => {
+  it("sells the dollar sizes Kd priced, the two smaller ones included", () => {
+    expect(sizes.filter((s) => s.currency === "USD").map((s) => [s.seatCap, s.price])).toEqual([
+      [50, 39],
+      [100, 59],
+      [200, 79],
+      [500, 129],
+      [1000, 199],
+      [1500, 279],
+      [2000, 379],
+    ]);
+  });
+
+  it("sells India's own list as Kd priced it, to 1,000 members, with 3 photo scans a day (Kd, 2026-12-09)", () => {
+    expect(sizes.filter((s) => s.currency === "INR").map((s) => [s.seatCap, s.price, s.scansADay])).toEqual([
+      [50, 799, 3],
+      [100, 1099, 3],
+      [200, 1499, 3],
+      [500, 3499, 3],
+      [1000, 6499, 3],
+    ]);
+  });
+
+  it.each(sizes)("$code leaves money with every member scanning every day at four times the scan's price", (size) => {
+    expect(leftInWorstMonth(size, SCAN_COST_TIMES), `${size.code}, ${String(size.seatCap)} members`).toBeGreaterThan(0);
+  });
+
+  it("reproduces what Kd was shown for the dollar list on 2026-12-09, at the price and at four times", () => {
+    const shown: Record<string, [number, number]> = {
+      org_s50_us_m: [33.15, 27.61],
+      org_s100_us_m: [50.3, 39.22],
+      org_b1_us_m: [65.61, 43.43],
+      org_b2_us_m: [102.02, 46.58],
+      org_b3_us_m: [150.04, 39.16],
+      org_b4_us_m: [207.56, 41.24],
+      org_b5_us_m: [284.08, 62.32],
+    };
+    const cents = (n: number) => Math.round(n * 100) / 100;
+    for (const size of sizes.filter((s) => s.currency === "USD")) {
+      expect([cents(leftInWorstMonth(size, 1)), cents(leftInWorstMonth(size, SCAN_COST_TIMES))], size.code).toEqual(shown[size.code]);
+    }
+  });
+
+  it("reproduces what Kd was shown for India's list on 2026-12-09, at the price and at four times, to within ₹3", () => {
+    // Kd's figures, whole rupees, from the planning terminal (`rulings/2026-12-09-business-prices-plan.md`). Its
+    // rounding is not on record: the sum here gives ₹2,480.56 for ₹2,480, ₹225.74 for ₹225 and ₹116.65 for ₹114, so
+    // each is held within ₹3 of what he read. Every one of them is above nothing, which is the rule.
+    const shown: Record<string, [number, number]> = {
+      org_s50_in_m: [549, 324],
+      org_s100_in_m: [764, 313],
+      org_s200_in_m: [1000, 98],
+      org_s500_in_m: [2480, 225],
+      org_s1000_in_m: [4626, 114],
+    };
+    const india = sizes.filter((s) => s.currency === "INR");
+    expect(india.map((s) => s.code).sort()).toEqual(Object.keys(shown).sort());
+    for (const size of india) {
+      const [atPrice, atFour] = shown[size.code] ?? [Number.NaN, Number.NaN];
+      expect(Math.abs(leftInWorstMonth(size, 1) - atPrice), `${size.code} at the price`).toBeLessThanOrEqual(3);
+      expect(Math.abs(leftInWorstMonth(size, SCAN_COST_TIMES) - atFour), `${size.code} at four times`).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it.each(["USD", "INR"])("in %s every size gives its members the same photo scans a day, which a free trial's members are told before a size is chosen", (currency) => {
+    const list = sizes.filter((s) => s.currency === currency);
+    expect(new Set(list.map((s) => s.scansADay)).size, currency).toBe(1);
+  });
+
+  it.each(["USD", "INR"])("in %s a bigger size always costs more, no two sizes share a limit, and the biggest size offers the free trial (where `trialPlanFor` puts it)", (currency) => {
+    const list = sizes.filter((s) => s.currency === currency).sort((a, b) => a.seatCap - b.seatCap);
+    expect(list.length).toBeGreaterThan(0);
+    for (const [i, size] of list.entries()) {
+      const next = list[i + 1];
+      if (next === undefined) continue;
+      expect(next.seatCap, `${next.code} after ${size.code}`).toBeGreaterThan(size.seatCap);
+      expect(next.price, `${next.code} after ${size.code}`).toBeGreaterThan(size.price);
+    }
+    expect(list.at(-1)?.trialDays).toBeGreaterThan(0);
+  });
+
+  it("switches off every size of the 2026-09-23 rupee list, and none it sells (4b-i)", () => {
+    // Written from the old list's own codes, never read from the seed: GitHub's fresh database never held those rows, so
+    // a test that reads the database cannot see their retirement; the live one holds them switched on until the seed runs.
+    const retired = new Set<string>(RETIRED_PLAN_CODES);
+    for (const code of ["org_b1_in_m", "org_b2_in_m", "org_b3_in_m", "org_b4_in_m", "org_b5_in_m"]) {
+      expect(retired.has(code), `${code} switched off`).toBe(true);
+    }
+    expect(orgRows.filter((row) => retired.has(row.code)).map((row) => row.code)).toEqual([]);
+  });
+
+  it("refuses a size it cannot price, rather than passing it", () => {
+    expect(() => leftInWorstMonth({ code: "x", currency: "EUR", seatCap: 1, price: 1, scansADay: 1, trialDays: 0 }, 1)).toThrow("no payment fee");
+  });
+});

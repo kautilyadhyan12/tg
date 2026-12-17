@@ -329,13 +329,15 @@ export interface ListedMeal {
   row: MealRow | null;
 }
 
-/** A page of meals, newest first. A row whose items cannot be read costs that row, never the page: it is
- *  given as null for the service to leave out and log; a read of one meal, and every write, still throw. */
+/** A page of meals, newest first, none eaten before the plan's `floor` (21e-iv-a). A row whose items cannot be read
+ *  costs that row, never the page: it is given as null for the service to leave out and log; a read of one meal, and
+ *  every write, still throw. */
 export async function listMeals(
   sql: Sql,
   userId: string,
   limit: number,
   cursor: { at: Date; id: string } | null,
+  floor: Date | null,
 ): Promise<ListedMeal[]> {
   const rows = await sql<MealDbRow[]>`
     SELECT id, taken_at, meal_type, meal_name, items, kcal_point, kcal_low, kcal_high,
@@ -343,6 +345,7 @@ export async function listMeals(
              nutrition_sources, calc_version FROM meal_logs
     WHERE user_id = ${userId}
       AND (${cursor === null} OR (taken_at, id) < (${cursor?.at ?? null}, ${cursor?.id ?? null}))
+      AND (${floor === null} OR taken_at >= ${floor})
     ORDER BY taken_at DESC, id DESC
     LIMIT ${limit + 1}`;
   return rows.map((r) => {
@@ -856,16 +859,19 @@ async function lockOwner(tx: TransactionSql, userId: string): Promise<void> {
   if (rows.length === 0) throw new AccountNotActiveError();
 }
 
+/** A page of the person's body measurements, newest first, none measured before the plan's `floor` (21e-iv-a). */
 export async function listMeasurements(
   sql: Sql,
   userId: string,
   limit: number,
   cursor: { at: Date; id: string } | null,
+  floor: Date | null,
 ): Promise<MeasurementRow[]> {
   const rows = await sql<MeasurementDbRow[]>`
     SELECT id, measured_at, weight_kg, metrics, source, from_app, created_at FROM body_measurements
     WHERE user_id = ${userId}
       AND (${cursor === null} OR (measured_at, id) < (${cursor?.at ?? null}, ${cursor?.id ?? null}))
+      AND (${floor === null} OR measured_at >= ${floor})
     ORDER BY measured_at DESC, id DESC
     LIMIT ${limit + 1}`;
   return rows.map(toMeasurement);

@@ -1,0 +1,25 @@
+# Apple's Health box answered as a person would, every switch on (41f-i): Turn On All, then Allow. At the largest text the
+# box's words fill the screen and both are below it (the largest-text walk, run 49132161017): each is scrolled to first.
+# iOS 27 names the first "Select All 7 Topics", the count being the kinds asked for (41j-i, the line to the Duo).
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      text: "Turn On All|Select All [0-9]+ Topics"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "Turn On All|Select All [0-9]+ Topics"
+# iOS 27 puts Allow and Don't Allow at the foot of the box's list, and keeps a pair of its own at the top that nothing
+# draws, both on one line, where a press misses (the line to the Duo, 2026-12-16). The pair drawn is one above the other.
+- scrollUntilVisible:
+    element:
+      text: "Don.t Allow"
+      below:
+        text: "Allow"
+    direction: DOWN
+    # The list is three screens long at the largest text, and a swipe takes about 5 s on a busy Mac.
+    timeout: 120000
+- tapOn:
+    text: "Allow"
+    above:
+      text: "Don.t Allow"

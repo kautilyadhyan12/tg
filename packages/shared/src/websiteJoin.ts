@@ -89,6 +89,8 @@ export const WEBSITE_JOIN_WORDS = {
   /** The answers to Pay. */
   not_offered: (gym: string): string => `${gym} doesn't take payments online right now. Visit ${gym} to pay and join.`,
   in_app: (gym: string): string => `You're already a member of ${gym} in the KWAZO app. Buy this in the app.`,
+  /** The same for a line the iPhone app does not sell (41l-ii, `iphoneSales.ts`): Apple's rule binds the app, not the website. */
+  in_app_online: (gym: string): string => `You're already a member of ${gym} in the KWAZO app. Buy this in the app on Android, or at the front desk.`,
   under_18: "As you're under 18, join at the front desk with a parent or guardian.",
   already_held: (name: string): string => `You already have ${name}.`,
   owed: (amount: string, gym: string): string => `You owe ${amount} at ${gym}. Pay it at the front desk, then join.`,

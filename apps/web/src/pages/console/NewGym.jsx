@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
-import { BUSINESS_DOCUMENT_KEYS, GYM_TRIAL_DAYS, GYM_TRIAL_MEMBERS, businessAgreedNow, normaliseIndianMobile } from '@app/shared';
+import { BUSINESS_DOCUMENT_KEYS, GYM_TRIAL_DAYS, businessAgreedNow, businessCountryOfZone, normaliseIndianMobile } from '@app/shared';
 import Select from '../../components/common/Select';
 import { ConsoleFailed } from '../../components/console/ConsoleStates';
 import { StepsPage } from '../../components/console/ConsoleBoxes';
@@ -14,6 +14,7 @@ import {
   ORG_TYPE_CHOICES,
   countryOptions,
   detectTimezone,
+  newBusinessMissing,
   orgWords,
   timezoneOptions,
   trainsHereChoices,
@@ -39,12 +40,11 @@ import {
 // ruling: the server derives the gym's currency from it and REFUSES a country
 // we have no prices for, rather than quoting somebody else's money.
 
-/** A field: its label, the line under it, then the box (8 between, spec §17.11). */
-function Field({ label, hint, children }) {
+/** A field: its label, then the box (8 between, spec §17.11). */
+function Field({ label, children }) {
   return (
     <label className="c-field">
       <span className="c-label">{label}</span>
-      {hint ? <span className="c-hint">{hint}</span> : null}
       {children}
     </label>
   );
@@ -64,20 +64,15 @@ export default function NewGym() {
   // One key for this form: pressing Create again after an answer that never arrived gets the
   // gym the first press made, not a second one.
   const [createKey] = useState(() => crypto.randomUUID());
+  // A press that failed may still have made the gym, its answer lost: the next one says it follows it, so the gym keeps
+  // what is on the screen then, and not the country as it was first filled in.
+  const pressedBefore = useRef(false);
   const [city, setCity] = useState('');
   const [orgType, setOrgType] = useState('gym');
-  // T3 C/H-1 — NO PRESELECTED COUNTRY, and this is the whole ruling in one line.
-  // It used to default to `'US'`. The field decides `currency_display`, the
-  // server writes it once at creation, and there is no settings route to change
-  // it — so an owner outside the US who typed a name and pressed Create got a gym
-  // billed in US dollars, permanently, and was then told "set up in USD".
-  // Kd's currency ruling refuses an unsupported country rather than giving it a
-  // fallback (*"a fallback currency is how a gym in Sydney gets quoted in
-  // rupees"*), and it rejected deriving the country from the TIMEZONE because
-  // "most of the time" is a guess. A hardcoded `US` is a guess with a worse hit
-  // rate than the one that was already rejected. Empty, and `canSubmit` below
-  // holds the button until a person chooses.
-  const [country, setCountry] = useState('');
+  // It starts on the country this device's time zone is in, and the owner can choose another
+  // (Kd, 2026-12-17, 4d). A device that hides its zone, or is in a country no business may be
+  // in, starts on none: `canSubmit` below holds Create until a person chooses. Never a default.
+  const [country, setCountry] = useState(() => businessCountryOfZone(detected) ?? '');
   // An Indian gym's owner's mobile, for its payments only (ROADMAP 1d-i; Kd, RULINGS
   // 2026-09-29): Razorpay's window is given it, so it asks nothing.
   const [mobile, setMobile] = useState('');
@@ -116,8 +111,8 @@ export default function NewGym() {
 
   const inIndia = country === 'IN';
   const mobileOk = !inIndia || normaliseIndianMobile(mobile) !== null;
-  const canSubmit =
-    name.trim() !== '' && country !== '' && timezone.trim() !== '' && mobileOk && trainsHere !== null && agreed && !submitting;
+  const missing = newBusinessMissing({ name, city, country, mobile, timezone, zonesListed: zones.length > 0, trainsHere, agreed }, orgType);
+  const canSubmit = missing === null && !submitting;
   const trainChoices = trainsHereChoices(orgType);
 
   const submit = async (e) => {
@@ -133,7 +128,7 @@ export default function NewGym() {
       // its own currency is a gym that can be billed in the wrong money.
       const res = await orgService.createOrg({
         name: name.trim(),
-        city: city.trim() === '' ? null : city.trim(),
+        city: city.trim(),
         orgType,
         country,
         timezone: timezone.trim(),
@@ -142,6 +137,7 @@ export default function NewGym() {
         // The versions this page shows; the server keeps them only while they are the ones in force.
         agreed: businessAgreedNow(),
         createKey,
+        ...(pressedBefore.current ? { again: true } : {}),
       });
       // THE CONSOLE HAS TO BE TOLD, AND THIS IS THE ONLY PLACE THAT CAN TELL IT
       // (T3 C/H-1). Every console screen reads one kept answer to "which gyms do
@@ -156,6 +152,7 @@ export default function NewGym() {
       refreshConsoleOrgs();
       navigate(`/console/${res.data.org.slug}`);
     } catch (err) {
+      pressedBefore.current = true;
       // The server's own sentence, verbatim: "We're not open in that country
       // yet…" is authored for this reader and is more use than anything a
       // client-side rewrite would produce.
@@ -199,30 +196,28 @@ export default function NewGym() {
           value={name}
           onChange={(e) => setName(e.target.value)}
           maxLength={120}
-          placeholder={words.placeholder}
           aria-label={words.nameLabel}
           className="c-input"
         />
       </Field>
 
-      <Field label="City" hint="Optional">
+      <Field label="City">
         <input
           type="text"
           value={city}
           onChange={(e) => setCity(e.target.value)}
           maxLength={120}
-          placeholder="Austin"
           aria-label="City"
           className="c-input"
         />
       </Field>
 
-      <Field label="Country" hint="This decides the currency you are billed in.">
+      <Field label="Country">
         <Select newLook value={country} onChange={setCountry} options={countries} ariaLabel="Country" placeholder="Choose a country" />
       </Field>
 
       {inIndia ? (
-        <Field label="Mobile number for payments" hint="Yours, as the owner: Razorpay uses it for messages about your payments. Only people who manage billing here can see it.">
+        <Field label="Mobile number">
           <input
             type="tel"
             inputMode="tel"
@@ -230,8 +225,7 @@ export default function NewGym() {
             value={mobile}
             onChange={(e) => setMobile(e.target.value)}
             maxLength={40}
-            placeholder="98765 43210"
-            aria-label="Mobile number for payments"
+            aria-label="Mobile number"
             className="c-input"
           />
           {mobile.trim() !== '' && !mobileOk ? (
@@ -242,12 +236,18 @@ export default function NewGym() {
         </Field>
       ) : null}
 
-      <Field label="Timezone" hint="Your daily figures use this.">
+      <Field label="Timezone">
         {zones.length > 0 ? (
           // A native select for ~400 options: the OS picker scrolls and type-ahead
           // searches, which the app's own dropdown does not, and on a phone it is the
           // right control. `Select.jsx` is used for the 24-item country list.
           <select value={timezone} onChange={(e) => setTimezone(e.target.value)} aria-label="Timezone" className="c-sel">
+            {/* A browser that gives no zone: the list says so, never its first zone as if it were picked. */}
+            {timezone === '' ? (
+              <option value="" disabled>
+                Choose a timezone
+              </option>
+            ) : null}
             {zones.map((z) => (
               <option key={z} value={z}>
                 {z}
@@ -261,7 +261,6 @@ export default function NewGym() {
             type="text"
             value={timezone}
             onChange={(e) => setTimezone(e.target.value)}
-            placeholder="America/Chicago"
             aria-label="Timezone"
             className="c-input"
           />
@@ -317,7 +316,7 @@ export default function NewGym() {
       ) : null}
       <AgreeTick keys={BUSINESS_DOCUMENT_KEYS} forName={name.trim() === '' ? `your ${words.it}` : name.trim()} checked={agreed} onChange={setAgreed} disabled={submitting} />
       <div className="c-flow">
-        <button type="submit" disabled={!canSubmit} className="c-btn c-btn-lg c-btn-p">
+        <button type="submit" disabled={!canSubmit} aria-describedby={missing === null ? undefined : 'create-missing'} className="c-btn c-btn-lg c-btn-p">
           {submitting ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : null}
           {submitting ? 'Creating…' : 'Create'}
         </button>
@@ -326,6 +325,11 @@ export default function NewGym() {
             Cancel
           </Link>
         ) : null}
+        {missing === null ? null : (
+          <span id="create-missing" className="c-s14 c-t2">
+            {missing}
+          </span>
+        )}
       </div>
     </div>
   );
@@ -341,8 +345,8 @@ export default function NewGym() {
             1
           </span>
           <span>
-            Choose a plan, or start a {GYM_TRIAL_DAYS}-day free trial for up to {GYM_TRIAL_MEMBERS} {words.people} if you
-            haven&apos;t had one. The trial needs no card.
+            Choose a plan, or start a {GYM_TRIAL_DAYS}-day free trial if you haven&apos;t had one. The
+            trial needs no card.
           </span>
         </li>
         <li>

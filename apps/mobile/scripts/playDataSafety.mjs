@@ -56,7 +56,7 @@ export const COLLECTED = [
     required: false,
     ephemeral: false,
     purposes: ["App functionality"],
-    what: "A run's route, when the person lets the phone give only their approximate location.",
+    what: "A run's route, when the person lets the phone give only their approximate location; the country RevenueCat reads from the phone's internet address once the person opens KWAZO Pro.",
   },
   {
     type: "Precise location",
@@ -105,7 +105,7 @@ export const COLLECTED = [
     required: false,
     ephemeral: false,
     purposes: ["App functionality"],
-    what: "Memberships and other things bought from a business in the app, their payments and receipts; a KWAZO plan bought through Google Play, with its dates, so the app gives its features.",
+    what: "Memberships and other things bought from a business in the app, their payments and receipts; a KWAZO plan or extra photo scans bought through Google Play, with their dates, so the app gives what was bought.",
   },
   {
     type: "Health info",
@@ -171,13 +171,15 @@ export const OUTSIDE = {
   openai: { exception: NOT_SHARING.serviceProvider, why: "Finds the foods in a photo for KWAZO, on KWAZO's instructions." },
   resend: { exception: NOT_SHARING.serviceProvider, why: "Delivers KWAZO's emails." },
   firebase: { exception: NOT_SHARING.serviceProvider, why: "Delivers KWAZO's notifications." },
+  apple_push: { exception: null, why: "Delivers KWAZO's notifications to iPhones alone; on Android the app sends it nothing." },
   google_sign_in: { exception: NOT_SHARING.userInitiated, why: "Only when the person presses Continue with Google." },
+  apple_sign_in: { exception: null, why: "Signs people in on iPhones alone; on Android the app sends it nothing." },
   cloudflare: { exception: NOT_SHARING.serviceProvider, why: "Runs KWAZO's robot check." },
   openfreemap: { exception: NOT_SHARING.serviceProvider, why: "Draws the maps KWAZO shows." },
   sentry: { exception: null, why: "The server's errors only, with no names, addresses or what people wrote; the app sends it nothing." },
   square: { exception: NOT_SHARING.userInitiated, why: "Only when the person pays a business or saves a card for it, in Square's own form." },
   paddle_razorpay: { exception: null, why: "A business paying KWAZO, on the website; the app sends it nothing." },
-  revenuecat: { exception: NOT_SHARING.serviceProvider, why: "Records a plan bought through Google Play for KWAZO, on KWAZO's instructions, and tells KWAZO's server which plan a person has." },
+  revenuecat: { exception: NOT_SHARING.serviceProvider, why: "Records a plan or extra photo scans bought through Google Play for KWAZO, on KWAZO's instructions, and tells KWAZO's server which plan and scans a person has; the app talks to it once the person opens KWAZO Pro." },
 };
 
 /** A business the person joins sees what the join screen names (the privacy policy's section 7): the person's own
@@ -197,7 +199,7 @@ export const POLICY_PARTS = {
   "3.9. Body Measurements": ["Health info"],
   "3.10. Running and Location Information": ["Precise location", "Approximate location", "Fitness info"],
   "3.11. Heart Rate From a Heart Rate Monitor": ["Fitness info"],
-  "3.12. Google Health Connect": ["Fitness info", "Precise location", "Health info"],
+  "3.12. Google Health Connect and Apple Health": ["Fitness info", "Precise location", "Health info"],
   "3.13. Run Plans": ["Fitness info"],
   "3.14. Business Page and Community Information": ["Photos", "Other user-generated content", "Other actions"],
   "3.15. Notification Information": ["Device or other IDs"],
@@ -205,7 +207,7 @@ export const POLICY_PARTS = {
   "3.17. Application Usage Information": ["App interactions"],
   "3.18. Communications": { none: "Emails the person sends KWAZO's support address, outside the app." },
   "3.19. Payments to Fitness Businesses": ["User payment info", "Purchase history"],
-  "3.20. KWAZO Plans Bought in the Application": ["Purchase history"],
+  "3.20. KWAZO Plans and Extra Photo Scans Bought in the Application": ["Purchase history", "Approximate location"],
 };
 
 const NOTHING_LEAVES = "Works on the phone itself; nothing it reaches leaves the phone.";
@@ -238,6 +240,8 @@ export const PERMISSIONS = {
   "android.permission.health.READ_STEPS": ["Fitness info"],
   "android.permission.health.READ_WEIGHT": ["Health info"],
   "com.google.android.c2dm.permission.RECEIVE": ["Device or other IDs"],
+  // Google Play's billing (21e-ii), brought by RevenueCat's package: KWAZO Pro bought through Google Play's own box.
+  "com.android.vending.BILLING": ["Purchase history"],
   "android.permission.FOREGROUND_SERVICE": { none: "Keeps a run recording with the screen locked; what it records is under Precise location and Fitness info." },
   "android.permission.HIGH_SAMPLING_RATE_SENSORS": { none: "Lets an indoor run's service start for a run without steps; no sensor is read faster, and nothing leaves the phone." },
   "android.permission.INTERNET": { none: "Reaches KWAZO's server; what is sent is answered by type." },

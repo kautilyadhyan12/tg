@@ -1,30 +1,31 @@
 import type { RefusedWorkout, WorkoutRun, WorkoutSave } from "@app/shared";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
 import { Button } from "../../look/Button";
-import { colours, raisedOrangeGradient, shadows, sizes, workoutPictureFade, type ColourName } from "../../look/colours";
+import { colours, raisedOrangeGradient, shadows, sizes, workoutPictureBlackFoot, workoutPictureFade, type ColourName } from "../../look/colours";
 import { Icon } from "../../look/Icon";
 import { useReducedMotion } from "../../look/Motion";
 import { PictureTop } from "../../look/PictureTop";
 import { PictureGround } from "../../look/PictureGround";
 import { workoutPictureHeight } from "../../look/sizing";
 import { Sheet } from "../../look/Sheet";
-import { STRIP_THROTTLE, useTopStrip } from "../../look/TopStrip";
+import { FadesAtTop, STRIP_THROTTLE, StripPicture, useStripBlackFoot, useTopStrip } from "../../look/TopStrip";
 import { fonts, Txt } from "../../look/Txt";
 import { exercisePicture } from "../../library/pictures";
 import { weightParts, type Units } from "../../library/records";
-import { asking as askingWay, canPlan, following, leftOf, setOf, setsInAll, tracking, type Press } from "../../library/workoutRun";
+import { asking as askingWay, canPlan, following, leftOf, proOnly, setOf, setsInAll, tracking, type Press } from "../../library/workoutRun";
 import { clockDigits } from "../../library/workoutSetup";
 import type { Finished } from "../../library/workoutRunStore";
 import { PoseCameraView } from "../../camera/poseCameraNative";
 import { restRowWords, setsWords } from "../camera/CameraBox";
 import { STOPPED_WORDS } from "../camera/CameraSet";
 import { lastCameraSet, lastSetNumber } from "./cameraWords";
-import { CameraAsk, CameraRest, StartCameraLink, WorkoutCameraSet, type CameraKeep } from "./WorkoutCamera";
+import { CameraAsk, CameraProSaid, CameraRest, StartCameraLink, WorkoutCameraSet, type CameraKeep } from "./WorkoutCamera";
 import type { WaitingView } from "../../session/waitingList";
 import { ClipOver } from "../library/ExerciseClip";
+import { useCameraReach } from "../library/useCameraReach";
 import { useKeepMedia, useOwnPicture, type OwnClip, type OwnPicture } from "../library/ExerciseImage";
 import { Led } from "../library/Records";
 import { useNamed } from "../library/useLibrary";
@@ -36,6 +37,7 @@ import { useHeartNow, type BluetoothState, type Monitor } from "../../heart/moni
 import { Summary } from "./Summary";
 import type { EffortHand, SoundSwitch } from "./WorkoutLayer";
 import { clock, countdown, eyebrowWords, mainWords, nextWords, ringShare, setLine } from "./words";
+import { usePageSize } from "../../look/Sides";
 
 // The workout's own screen (ROADMAP Stage 5 64a-ii, Kd's drawing of 2026-11-21): one screen for the whole workout. The
 // exercise's picture with where the workout is; the gym's LED wall timer with the reps counted (+ for each, the set
@@ -129,6 +131,12 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
   const clockStrip = useTopStrip();
   const heart: { monitor: Monitor | null; bpm: number | null; bluetooth: BluetoothState } = useHeartNow(true);
   const [asking, setAsking] = useState(false);
+  // The workout's exercise whose Start with camera was pressed on the free plan, not a starter (21e-iv-b): said under the links.
+  const [proSaidFor, setProSaidFor] = useState<number | null>(null);
+  // The exercise the workout's question was last asked at: its box says itself what comes with KWAZO Pro.
+  const { starterOnly } = useCameraReach();
+  const askedAt = useRef<number | null>(null);
+  if (askingWay(run)) askedAt.current = run.ex;
   const askEnd = useCallback(() => {
     setAsking(true);
   }, []);
@@ -285,7 +293,9 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
         {/* The page's rule too: its own picture whole once it has come (small, it comes first), the clip over it. */}
         {own.picture !== null && ownUri !== null ? (
           <>
-            <OwnTop id={exercise.exercise} uri={ownUri} picture={own.picture} clip={reduced === false ? own.clip : null} playing={!run.paused} above={top} />
+            <StripPicture strip={clockStrip}>
+              <OwnTop id={exercise.exercise} uri={ownUri} picture={own.picture} clip={reduced === false ? own.clip : null} playing={!run.paused} above={top} />
+            </StripPicture>
             <View style={styles.ownWords}>
               <Txt kind="eyebrow">{eyebrowWords(run)}</Txt>
               <Txt kind="h2">{exercise.name}</Txt>
@@ -293,14 +303,16 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
             </View>
           </>
         ) : (
-          <PictureTop
-            picture={exercisePicture(exercise.exercise, exercise.kind)}
-            tall={0.62}
-            above={top}
-            eyebrow={eyebrowWords(run)}
-            title={exercise.name}
-            {...(run.phase === "rest" ? { foot: <Txt kind="body" colour="text">{setLine(run, units)}</Txt> } : {})}
-          />
+          <StripPicture strip={clockStrip}>
+            <PictureTop
+              picture={exercisePicture(exercise.exercise, exercise.kind)}
+              tall={0.62}
+              above={top}
+              eyebrow={eyebrowWords(run)}
+              title={exercise.name}
+              {...(run.phase === "rest" ? { foot: <Txt kind="body" colour="text">{setLine(run, units)}</Txt> } : {})}
+            />
+          </StripPicture>
         )}
         <View style={styles.body}>
           {pills}
@@ -424,10 +436,13 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
         {inSet && !run.paused ? (
           <View style={styles.links}>
             <Button label="Reset set" kind="link" onPress={() => { press({ kind: "reset" }); }} />
-            {offerCamera ? <StartCameraLink press={press} /> : null}
+            {offerCamera ? <StartCameraLink run={run} press={press} onLocked={() => { setProSaidFor(run.ex); }} /> : null}
             <Button label="Skip exercise" kind="link" onPress={() => { press({ kind: "skipExercise" }); }} />
           </View>
         ) : null}
+        {/* Said unpressed on an exercise's first set where the camera was chosen for the workout and the free plan leaves this one
+            to the hand: else nobody would know why the camera did not come on (53j). */}
+        {inSet && !run.paused && offerCamera && ((starterOnly && proSaidFor === run.ex) || (run.set === 0 && proOnly(run, starterOnly) && askedAt.current !== run.ex)) ? <CameraProSaid run={run} /> : null}
       </View>
       {askingWay(run) ? <CameraAsk run={run} press={press} /> : null}
       {endSheet}
@@ -440,18 +455,23 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
  *  The clip stops on its frame while the workout is paused. */
 function OwnTop({ id, uri, picture, clip, playing, above }: { id: string; uri: string | null; picture: OwnPicture; clip: OwnClip | null; playing: boolean; above: ReactNode }) {
   const insets = useSafeAreaInsets();
-  const screen = useWindowDimensions();
+  const screen = usePageSize();
   const height = workoutPictureHeight(screen.width, screen.height, picture);
+  const room = insets.top + 12 + TOP + 10;
+  // Its fade is black only over its last twentieth: scrolled, the page's colour comes over that alone (21j).
+  useStripBlackFoot(Math.round((room + height + OWN_FOOT) * workoutPictureBlackFoot));
   return (
     // The picture's own colour, read from the picture: the one colour a screen takes from data.
-    <View style={[styles.ownBand, { backgroundColor: picture.ground, paddingTop: insets.top + 12 + TOP + 10 }]}>
+    <View style={[styles.ownBand, { backgroundColor: picture.ground, paddingTop: room }]}>
       <View style={{ height }}>
         <PictureGround shape={picture} ground={picture.ground} wall={picture.wall} floor={picture.floor} below={OWN_FOOT} testID={`workout-ground-${id}`} />
         {uri === null ? null : <Image testID={`workout-picture-${id}`} source={{ uri }} resizeMode="contain" style={styles.ownFill} accessible={false} />}
         <ClipOver id={id} clip={clip} playing={playing} ground={picture.ground} below={OWN_FOOT} />
       </View>
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.ownFade]} />
-      <View style={[styles.ownAbove, { top: insets.top + 12 }]}>{above}</View>
+      <FadesAtTop testID="own-above" style={[styles.ownAbove, { top: insets.top + 12 }]}>
+        {above}
+      </FadesAtTop>
     </View>
   );
 }

@@ -2,16 +2,16 @@
 // up stands, read from the very places the Steps box, Runs from a watch and Body's smart scale line (40c) read theirs, so
 // they never disagree; Set up, Disconnect, and Allow where Android allows nothing (one Set up box again). A kind left off
 // alone is said here, and its Allow is in its own place only, the Steps box, Runs from a watch or Body (Kd's ruling of
-// 2026-12-04).
+// 2026-12-04). On an iPhone the line is Apple Health's (41f-i, 41f-ii).
 import { useEffect, useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
-import { HEALTH_CONNECT as HC } from "@app/shared";
 import { Button } from "../look/Button";
 import { Sheet } from "../look/Sheet";
 import { Txt } from "../look/Txt";
 import { othersWatchedHere } from "../screens/food/fileStore";
 import { useSession } from "../session/SessionProvider";
 import { DisconnectStep, Kinds, SetUpStep, kinds, phoneSteps, useHealthLink } from "./HealthConnectSetUp";
+import { healthStoreName } from "./healthName";
 import { healthNative } from "./healthNative";
 import type { StepsPhase } from "./stepsSync";
 import { useSteps } from "./StepsBox";
@@ -22,14 +22,13 @@ import type { WeightPhase } from "./weightSync";
 
 type Kind = "runs" | "steps" | "weight";
 /** The kinds this phone reads, in the order said: steps only where the phone counts them. */
-const kindsHere = (phoneCounts: boolean): Kind[] => (phoneCounts ? ["runs", "steps", "weight"] : ["runs", "weight"]);
+const kindsHere = (phoneCounts: boolean): Kind[] => ["runs" as const, ...(phoneCounts ? ["steps" as const] : []), "weight" as const];
 /** "exercise", "exercise and steps", "exercise, steps and weight". */
 export const listed = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`);
 const capital = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 /** Each kind as a sentence names it where some are allowed and some are not: runs and gym workouts by the name of their one
- *  switch in Android's box and Google Health Connect, "Exercise" (40d), so the person finds it there. */
-const NAMES: Record<Kind, string> = { runs: "exercise", steps: "steps", weight: "weight" };
-const named = (list: readonly Kind[]): string => listed(list.map((k) => NAMES[k]));
+ *  switch in Android's box and Google Health Connect, "Exercise" (40d), so the person finds it there; Apple's is "Workouts". */
+const named = (list: readonly Kind[]): string => listed(list.map((k) => (k === "runs" ? (Platform.OS === "ios" ? "workouts" : "exercise") : k)));
 
 /** What the person set up and Android does not allow, as the runs, the steps and the weight read it: a phase still being
  *  read is neither (it is said once it is read). */
@@ -39,6 +38,7 @@ export function notAllowed(runs: WatchPhase, steps: StepsPhase, weight: WeightPh
 
 /** What Set up came to, in one sentence, once Android's box has closed: only what was allowed is named. */
 export function setUpWords(runs: WatchPhase, steps: StepsPhase, weight: WeightPhase, phoneCounts: boolean): string {
+  const HC = healthStoreName();
   const off = notAllowed(runs, steps, weight, phoneCounts);
   const here = kindsHere(phoneCounts);
   const offKinds = here.filter((k) => off[k]);
@@ -64,6 +64,7 @@ export function HealthConnectRow() {
   const [othersHere, setOthersHere] = useState(false);
   const status = healthNative?.status() ?? "none";
   const counts = phoneSteps();
+  const HC = healthStoreName();
   const off = notAllowed(runsView.phase, stepsView.phase, weightView.phase, counts);
   const here = kindsHere(counts);
   const offKinds = here.filter((k) => off[k]);
@@ -86,7 +87,7 @@ export function HealthConnectRow() {
   const words =
     healthNative === null || status === "none"
       ? Platform.OS === "ios"
-        ? "Coming soon"
+        ? "Not on this device"
         : "Not on this phone"
       : status !== "available"
         ? `Needs ${HC}`
@@ -138,6 +139,14 @@ export function HealthConnectRow() {
         ) : open === "setUpDone" ? (
           <View style={styles.step}>
             <Txt kind="body">{setUpWords(runsView.phase, stepsView.phase, weightView.phase, counts)}</Txt>
+            {/* Apple never says what KWAZO may read, so "Set up." is said whatever was switched on in its box: where to check
+                is said here too, as in Runs from a watch (41f-i, round one L3), the Steps box and Body (41f-ii). */}
+            {Platform.OS === "ios" ? (
+              <>
+                <Txt kind="small" colour="textSoft">{`Missing runs, steps or weigh-ins? Check that KWAZO is allowed to read them in ${HC}.`}</Txt>
+                <Button kind="link" label={`Open ${HC}`} style={styles.centred} onPress={() => { healthNative?.openSettings(); }} />
+              </>
+            ) : null}
             <Button kind="link" label="Done" style={styles.centred} onPress={close} />
           </View>
         ) : (

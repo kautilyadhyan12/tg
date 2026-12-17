@@ -26,7 +26,7 @@ export const LEGAL_PATHS = {
 } as const;
 
 /** The day the words below last changed, `YYYY-MM-DD`. */
-export const LEGAL_UPDATED_ON = "2026-12-13";
+export const LEGAL_UPDATED_ON = "2026-12-16";
 
 /** A report made with Report this page on a business's website is deleted this many days after it was sent, looked at or
  *  not (round one of Q6, H2): the 180 days India's IT Rules (rule 3(1)(g)) keep the records behind a removed page. */
@@ -160,12 +160,28 @@ export const OUTSIDE_SERVICES = [
     gets: "Device notification tokens or addresses and the contents of notifications.",
   },
   {
+    id: "apple_push",
+    healthData: true,
+    businessData: true,
+    name: "Apple Push Notification service",
+    forWhat: "Delivers push notifications to users' iPhones.",
+    gets: "Device notification tokens or addresses and the contents of notifications.",
+  },
+  {
     id: "google_sign_in",
     healthData: false,
     businessData: false,
     name: "Google Sign-In",
     forWhat: "Enables users to authenticate through their Google accounts, where selected.",
     gets: "Google receives information indicating that the user is signing in to KWAZO. Google provides KWAZO with the user's Google identifier, email address, and name.",
+  },
+  {
+    id: "apple_sign_in",
+    healthData: false,
+    businessData: false,
+    name: "Sign in with Apple",
+    forWhat: "Enables users to authenticate through their Apple Accounts on iPhones, where selected, and ends that sign-in when they delete their KWAZO account.",
+    gets: "Apple receives information indicating that the user is signing in to KWAZO, and KWAZO's request to end the sign-in when the user deletes their account. Apple provides KWAZO with the user's Apple identifier, an email address (the user's own, or a private address that Apple forwards to it, as the user chooses), and, the first time, the name the user chooses to share.",
   },
   {
     id: "cloudflare",
@@ -212,8 +228,8 @@ export const OUTSIDE_SERVICES = [
     healthData: false,
     businessData: false,
     name: "RevenueCat",
-    forWhat: "Records purchases of KWAZO plans made through Google Play or the Apple App Store, and tells KWAZO which plan a user has and until when.",
-    gets: "The user's KWAZO account identifier, not their name or email address, and the purchase details that Google Play or the Apple App Store provide, such as the plan, its dates, the price paid, and the country of purchase.",
+    forWhat: "Records purchases of KWAZO plans and of extra photo scans made through Google Play or the Apple App Store, and tells KWAZO which plan a user has and until when, and which extra photo scans they have bought.",
+    gets: "The user's KWAZO account identifier, not their name or email address; the purchase details that Google Play or the Apple App Store provide, such as the plan, its dates, the price paid, and the country of purchase; and, once the user opens KWAZO Pro or the box that sells extra photo scans in the Application, their device's IP address, from which RevenueCat finds their country.",
   },
 ] as const;
 export type OutsideServiceId = (typeof OUTSIDE_SERVICES)[number]["id"];
@@ -248,7 +264,7 @@ export const KEPT_AFTER_DELETION = [
   },
   {
     id: "money_records",
-    what: "Invoices and billing records relating to a participating business's KWAZO subscription, and the record of a KWAZO plan bought in the Application, with its dates",
+    what: "Invoices and billing records relating to a participating business's KWAZO subscription, and the record of a KWAZO plan or of extra photo scans bought in the Application, with its dates",
     howLong: "Retained for the period required under applicable tax laws.",
   },
   {
@@ -328,6 +344,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           ),
           p("When you give your date of birth, KWAZO also reads your device's time zone and its language and region setting, to work out which minimum age applies where you are (Section 12). The language and region setting is not kept."),
           p("If you choose to sign in with Google, Google provides KWAZO with your Google account identifier, email address, and name."),
+          p("If you choose to sign in with Apple on an iPhone, Apple provides KWAZO with your Apple account identifier, an email address, and, the first time, the name you choose to share. If you choose to hide your email address, Apple gives KWAZO a private address that forwards to your own, and KWAZO's emails reach you through it. You can change the email address of your KWAZO account in Settings."),
           h3("3.2. Authentication and Sign-In Information"),
           p("To keep your account secure and prevent unauthorized access, we collect:"),
           list(
@@ -336,9 +353,10 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "Information identifying the browser or mobile device used to sign in.",
             `Whether you selected "Shared computer" when signing in on the website and, if you did, when that sign-in was last used, so that it can end after ${String(SHARED_COMPUTER_RULES.idleMinutes)} minutes without use.`,
             "When you enter a code sent to your email to confirm your identity before changing a business's payment account, the time the code was entered and the sign-in in which it was entered.",
-            `When your account is signed in on a browser or device it has not used before: the time of the sign-in, the name of the browser or type of device (for example, "Chrome on Windows" or "KWAZO app on Android"), and whether you signed in with an email code or with Google. These are sent in a security email to the email address your account had at the time, so that you can sign your account out on all devices if the sign-in was not yours, and the email's record is deleted ${String(SIGN_IN_ALERT_KEEP_DAYS)} days after the sign-in. To recognize a browser or device, the website keeps a random identifier in a cookie on that browser, and the Application keeps a random identifier in your device's secure storage; KWAZO keeps only a non-reversible form of each identifier, with when it was last used. A browser or device not used for ${String(KNOWN_BROWSER_KEEP_DAYS)} days is forgotten. A sign-in that cannot be recognized, such as one in an earlier version of the Application, is treated as new.`,
+            `When your account is signed in on a browser or device it has not used before: the time of the sign-in, the name of the browser or type of device (for example, "Chrome on Windows" or "KWAZO app on Android"), and whether you signed in with an email code, with Google, or with Apple. These are sent in a security email to the email address your account had at the time, so that you can sign your account out on all devices if the sign-in was not yours, and the email's record is deleted ${String(SIGN_IN_ALERT_KEEP_DAYS)} days after the sign-in. To recognize a browser or device, the website keeps a random identifier in a cookie on that browser, and the Application keeps a random identifier in your device's secure storage; KWAZO keeps only a non-reversible form of each identifier, with when it was last used. A browser or device not used for ${String(KNOWN_BROWSER_KEEP_DAYS)} days is forgotten. A sign-in that cannot be recognized, such as one in an earlier version of the Application, is treated as new.`,
             `When a business's payment account, owners, staff or staff permissions are changed, or its member list is downloaded, the name of the browser and type of device used (for example, "Chrome on Windows"). This is included, with the name of the person who made the change and the time of the change, in a security email sent to each owner of the business, so that an owner can sign that person out if the change was not expected. It is deleted ${String(OWNER_ALERT_KEEP_DAYS)} days after the change.`,
           ),
+          p("If you sign in with Apple, KWAZO keeps a token that Apple gives for that sign-in, stored encrypted. When you delete your account, KWAZO sends the token back to Apple to end KWAZO's access to your Apple sign-in, and then deletes it."),
           p(`KWAZO's servers also record the IP address of each request in server logs, to keep the Services secure. These logs are kept on a rolling basis: each part of KWAZO's server software keeps no more than ${String(SERVER_LOG_MOST_MEGABYTES)} megabytes of stored log files, and older entries are deleted automatically.`),
           h3("3.3. Fitness Profile and Onboarding Information"),
           p("During account setup, and afterwards on the pages that first use them, we collect information used to personalize fitness and nutrition features:"),
@@ -430,9 +448,9 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("While you record a run, the monitor's readings are kept on your device and are sent with the run when you save it. For each run, KWAZO keeps your average and highest heart rate, your heart rate along the route (one value for each of up to 150 points along it, for the heart rate chart), and the time spent in each of five heart rate zones."),
           p("While you do a workout, the readings are handled in the same way, and KWAZO keeps the workout's average and highest heart rate. The readings themselves are not kept after a run or workout is saved."),
           p("Your heart rate zones are calculated from a maximum heart rate: 220 less your age, worked out from your date of birth, or a maximum heart rate you enter yourself, which is kept until you remove it or delete your account."),
-          p("The monitor you connect is stored on your device only. If its Bluetooth address changes from time to time, as a watch's may, KWAZO asks your device to pair with it so that the device can find it again. The pairing is kept in your device's Bluetooth settings until you remove it there."),
+          p("The monitor you connect is stored on your device only. On an Android device, if its Bluetooth address changes from time to time, as a watch's may, KWAZO asks your device to pair with it so that the device can find it again. On an iPhone, when the monitor asks to be paired, your iPhone asks you to pair it. The pairing is kept in your device's Bluetooth settings until you remove it there."),
           p("When voice updates are switched on for your runs, your heart rate is announced after each kilometre or mile. The announcements are spoken by your device, and nothing they say is sent to KWAZO."),
-          h3("3.12. Google Health Connect"),
+          h3("3.12. Google Health Connect and Apple Health"),
           p("If you set up Google Health Connect on an Android device, KWAZO reads the runs that other apps, such as your watch's app, have saved there: for each run, its type, title, start and end time, route, pauses, distance, heart rate, and active calories, and the name of the app that saved it. Your device asks your permission for each kind of information separately, and KWAZO reads only what you allow."),
           p("KWAZO reads Google Health Connect only while the Application is open: the runs of the last 30 days, and the route of a run whose map you request on its page. To find your runs and gym workouts, KWAZO checks the type of each workout saved in Google Health Connect, and passes over every one that is neither a run nor a gym workout without keeping or sending it. KWAZO does not read sleep or any other kind of information from Google Health Connect, and writes nothing to it."),
           p("A run brought in from Google Health Connect is sent to KWAZO and kept in the same way as a run you record, together with the name of the app it came from. A run is not kept if it has no distance or no moving time, if its distance cannot be correct, or if it is the same run as one you already have. If its calories cannot be correct, they are calculated from its pace instead. The heart rate, distance, and calorie readings themselves are not kept after the run is saved. Whether you have set up Google Health Connect, and which runs have already been brought in, is stored on your device only."),
@@ -441,6 +459,10 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("If you set up Google Health Connect, KWAZO also reads the weighings that other apps, such as your smart scale's app, have saved there in the last 30 days: for each weighing, its time, the weight, and the name of the app that saved it. KWAZO reads them only while the Application is open. Your device asks your permission for Weight separately, and KWAZO reads your weighings only if you allow them. Each weighing is sent to KWAZO and kept with your body measurements in the same way as a weight you record yourself, together with the name of the app it came from, and it is used in the same way, including to set and adjust your nutrition plan. A weighing is not kept if its weight is under 20 kg or over 400 kg, if its time is more than a day in the future, or if it is the same weighing as one you already have. If you remove a weighing that came from another app, KWAZO keeps its time and weight until you delete your account, so that the same weighing is not brought in again from that app or another. Which weighings have already been sent is stored on your device only."),
           p("If you set up Google Health Connect, KWAZO also reads the gym workouts that other apps, such as your watch's app, have saved there in the last 30 days: strength training, weightlifting, high-intensity interval training, boot camp, calisthenics, yoga, Pilates, stretching, exercise classes, workouts on an elliptical, a rowing machine, a stair climber, or an exercise bike, and workouts saved without a type. For each, KWAZO reads its type, title, start and end time, pauses, heart rate, and active calories, and the name of the app that saved it, while the Application is open. Each gym workout is sent to KWAZO and kept with your account: its type, title, start and end time, its time without pauses, its active calories, its average and highest heart rate, and the name of the app it came from; the heart rate readings themselves are not kept. It appears in your Calendar and your recent activity, it counts in your workout totals and toward your own goals, and it keeps your training streak, as a gym visit does; it earns no experience points of its own and does not count toward challenges. A gym workout is not kept if it is the same workout as one you already have, whether recorded in KWAZO, as a run, or by another app, and its calories are not kept if they cannot be correct. If you delete a gym workout that came from another app, KWAZO keeps its start and end time until you delete your account, so that the same workout is not brought in again from that app or another. Which workouts have already been sent is stored on your device only."),
           p("The use of information received from Google Health Connect adheres to the Health Connect Permissions policy, including its Limited Use requirements: it is used only to show and calculate your runs, your gym workouts, your steps, and your weight, it is not sold, it is not used for advertising, and it is not shared except as this Policy describes for runs, gym workouts, steps, and weight. You can stop KWAZO from reading Google Health Connect at any time with Disconnect on the Running page, in Runs from a watch or in the Steps box, or in Settings, or in Google Health Connect's own settings. Disconnect stops KWAZO from reading your runs, your gym workouts, your steps, and your weight. Runs, gym workouts, and weighings already brought in remain until you delete them or your account; steps already sent remain until you delete your account."),
+          p("If you set up Apple Health on an iPhone, KWAZO reads the runs and gym workouts that other apps, such as your watch's app, have saved there in the last 30 days: for each workout, its type, whether it was saved as indoors, its start and end time, route, pauses, distance, heart rate, and active calories, and the name of the app that saved it. Your iPhone asks your permission for each kind of information separately, and KWAZO reads only what you allow. Apple does not tell apps which kinds you allowed, so a kind you did not allow simply appears to KWAZO as having nothing in it."),
+          p("KWAZO reads Apple Health only while the Application is open. To find your runs and gym workouts, KWAZO checks the type of each workout saved in Apple Health, and passes over every one that is neither a run nor a gym workout without keeping or sending it; a ride or a row counts as a gym workout only if it was saved as indoors. A workout recorded by Apple's own apps is sent with the name of the kind of device that recorded it, such as Apple Watch or iPhone, and never with the name you gave your device or its identifier. Runs and gym workouts brought in from Apple Health are checked, sent to KWAZO, and kept in the same way as those brought in from Google Health Connect, as described above. KWAZO does not read sleep or any other kind of information from Apple Health, and writes nothing to it. Whether you have set up Apple Health, and which workouts have already been brought in, is stored on your device only."),
+          p("If you set up Apple Health, KWAZO also reads the total number of steps for each of the last 30 days. Apple Health counts the steps you take with your iPhone and includes the steps that other apps, such as your watch's app, have saved there, counting a step recorded by more than one only once. KWAZO reads only these daily totals, never the individual step records. KWAZO also reads the weighings saved in Apple Health in the last 30 days, by other apps, such as your smart scale's app, or by you yourself: for each weighing, its time, the weight, and the name of the app that saved it. A weighing you entered yourself in Apple Health is sent with the name Apple Health. Your iPhone asks your permission for Steps and for Weight separately. Steps and weighings brought in from Apple Health are checked, sent to KWAZO, and kept in the same way as those brought in from Google Health Connect, as described above. The totals last sent, and which weighings have already been sent, are stored on your device only."),
+          p("Information received from Apple Health is used only to show and calculate your runs, your gym workouts, your steps, and your weight. It is not sold, it is not used for advertising or marketing, it is not stored in iCloud, and it is not shared except as this Policy describes for runs, gym workouts, steps, and weight. You can stop KWAZO from reading Apple Health at any time with Disconnect on the Running page, in Runs from a watch or in the Steps box, or in Settings. Disconnect stops KWAZO from reading Apple Health for your account on that iPhone; an iPhone app cannot take back the permission you gave it, so to also remove KWAZO's access, turn it off in Apple Health. Runs, gym workouts, and weighings already brought in remain until you delete them or your account; steps already sent remain until you delete your account."),
           h3("3.13. Run Plans"),
           p("If you request a run plan, KWAZO keeps your answers to its questions: whether you currently run, how long you can jog without stopping, the days you can run, and the distance you are aiming for, and, if you provide them, your usual weekly distance, your longest run in the last month, and a recent race time. Your plan is calculated from these answers and from the runs you record, and is not kept."),
           p("If you write your own run plan, KWAZO keeps the run you set for each day of the week. KWAZO also keeps which plan you chose: the suggested plan, your own, or a run plan given to you by a fitness business of which you are a member."),
@@ -475,8 +497,8 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("We collect the information you provide when contacting or communicating with KWAZO."),
           h3("3.19. Payments to Fitness Businesses"),
           p("When you pay a fitness business or save a card for it in the Application, you enter your card details in Square's own form, and they are held by Square. KWAZO keeps the card's brand, last four digits, and expiry date, so that you and the business can recognize it, and keeps the memberships and other items you buy from the business, with their payments and receipts, as records of that business (Section 7.6)."),
-          h3("3.20. KWAZO Plans Bought in the Application"),
-          p("When you buy a KWAZO plan in the Application, you pay Google Play or the Apple App Store, which handles the payment; KWAZO does not receive your payment card details. RevenueCat records the purchase for KWAZO and tells KWAZO which plan you have. KWAZO keeps the plan, the dates it runs between, whether it will renew, and whether the store has reported a problem with a payment, so that the Application can give you the plan's features."),
+          h3("3.20. KWAZO Plans and Extra Photo Scans Bought in the Application"),
+          p("When you buy a KWAZO plan in the Application, you pay Google Play or the Apple App Store, which handles the payment; KWAZO does not receive your payment card details. RevenueCat records the purchase for KWAZO and tells KWAZO which plan you have. KWAZO keeps the plan, the dates it runs between, whether it will renew, and whether the store has reported a problem with a payment, so that the Application can give you the plan's features. A member of a fitness business in India can also buy extra photo scans in the Application in the same way; KWAZO keeps each purchase (how many scans, when, from which store, and any refund the store reports) and each extra scan used, so that the scans are counted correctly. When you open KWAZO Pro, or the box that sells extra photo scans, in the Application, the Application connects to RevenueCat with your KWAZO account identifier, so that a purchase is recorded as yours, and does so again each time the Application starts on that device; RevenueCat also receives your device's IP address, from which it finds your country. The Application does not send RevenueCat your name, your email address, or identifiers of your device. When your account is permanently deleted, KWAZO asks RevenueCat to delete its record of you."),
         ],
       },
       {
@@ -487,8 +509,8 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           h3("4.1. Providing the Services"),
           p("KWAZO processes the information needed to provide the features you request, including personalized fitness and nutrition plans, calculations, workout tracking, nutrition logging, running features, and the features of the fitness businesses you join. This processing is necessary to perform our agreement with you under the KWAZO Terms of Use."),
           h3("4.2. Consent"),
-          p("Your health screening answer, your body weight and body measurements, and the heart rate and Google Health Connect information you choose to share are processed with your consent. You give it by answering the screening question, entering the information, or connecting a heart rate monitor or setting up Google Health Connect."),
-          p("You may withdraw your consent at any time by deleting the information, disconnecting the monitor or Google Health Connect, or deleting your account. Withdrawal does not affect processing carried out before it."),
+          p("Your health screening answer, your body weight and body measurements, and the heart rate, Google Health Connect, and Apple Health information you choose to share are processed with your consent. You give it by answering the screening question, entering the information, connecting a heart rate monitor, or setting up Google Health Connect or Apple Health."),
+          p("You may withdraw your consent at any time by deleting the information, disconnecting the monitor, Google Health Connect, or Apple Health, or deleting your account. Withdrawal does not affect processing carried out before it."),
           p("Device permissions, such as location, camera, Bluetooth, and notifications, are requested when you first use a feature that needs them, and you can turn them off at any time in your device's settings."),
           h3("4.3. Security and Prevention of Misuse"),
           p("Based on KWAZO's legitimate interest in keeping the Services secure and available to everyone, we process:"),
@@ -937,7 +959,7 @@ export function termsOfUse(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "Access or use another individual's account without authorization.",
           ),
           p("9.3. Intellectual property. KWAZO and its licensors own all intellectual property rights in the Services, including the software, visual design, written content, and exercise materials. Except for the license in Section 9.1, these Terms grant you no rights in them."),
-          p("9.4. Services provided by others. Some features rely on services provided by others, such as Google Play, the Apple App Store, Google Sign-In, Google Health Connect, and Square. Your use of those services is also governed by their own terms."),
+          p("9.4. Services provided by others. Some features rely on services provided by others, such as Google Play, the Apple App Store, Google Sign-In, Sign in with Apple, Google Health Connect, Apple Health, and Square. Your use of those services is also governed by their own terms."),
         ],
       },
       {
@@ -1041,7 +1063,7 @@ export function washingtonHealthDataPolicy(facts: LegalFacts = LEGAL_FACTS): Leg
           h3("2.1. Health-Related Screening Information"),
           p("Your answer to the Application's health-related screening question, including whether a qualified healthcare professional has provided clearance for physical activity. It is used to apply additional caution and to provide more appropriate fitness guidance."),
           h3("2.2. Body Weight and Measurements"),
-          p("The body weight and body measurements you choose to record in the Application, and, if you set up Google Health Connect, the weighings brought in from it. They are used to show your fitness progress and to set and adjust your personalized fitness and nutrition plans."),
+          p("The body weight and body measurements you choose to record in the Application, and, if you set up Google Health Connect or Apple Health, the weighings brought in from it. They are used to show your fitness progress and to set and adjust your personalized fitness and nutrition plans."),
           h3("2.3. Nutrition and Dietary Information"),
           p("The meals you record, including food items, calories, and nutritional information. It is used to calculate and track your intake against your nutrition plan."),
           h3("2.4. Exercise and Physical Activity Information"),
@@ -1053,7 +1075,8 @@ export function washingtonHealthDataPolicy(facts: LegalFacts = LEGAL_FACTS): Leg
             "The maximum heart rate you enter for your heart rate zones.",
             "Runs brought in from Google Health Connect, with the name of the app each came from.",
             "Gym workouts brought in from Google Health Connect, with their type, time, calories, average and highest heart rate, and the name of the app each came from.",
-            "The total number of steps for each day read from Google Health Connect.",
+            "The total number of steps for each day read from Google Health Connect or Apple Health.",
+            "Runs and gym workouts brought in from Apple Health, kept in the same way as those from Google Health Connect, with the name of the app or the kind of device each came from.",
           ),
           p("It is used to track your physical activity, calculate training measures, and show your fitness progress."),
           h3("2.5. Derived Fitness and Nutrition Information"),
@@ -1072,6 +1095,7 @@ export function washingtonHealthDataPolicy(facts: LegalFacts = LEGAL_FACTS): Leg
             "Steps: counted by your device's motion sensor while you record an indoor run, such as on a treadmill. For each indoor run, only its number of steps, the distance calculated from them and, if you enter it, the distance shown by your treadmill are kept.",
             "Heart Rate: readings from a heart rate monitor you connect through your device's Bluetooth, while you record a run or do a workout. For each run, only its average and highest heart rate, its heart rate along the route, and its time in each heart rate zone are kept; for each workout, only its average and highest heart rate.",
             "Google Health Connect: if you set it up on an Android device, the runs of the last 30 days that other apps, such as your watch's app, saved in Google Health Connect, with each run's route, pauses, distance, heart rate, and active calories, and the name of the app that saved it. Each run is kept in the same way as a run you record; the heart rate, distance, and calorie readings themselves are not kept. On Android 14 or later, if you allow Steps, the total number of steps for each of the last 30 days, which is kept for each day. If you allow Weight, the weighings of the last 30 days that other apps, such as your smart scale's app, saved there, each kept with your body measurements with the name of the app that saved it. The gym workouts of the last 30 days that other apps saved there, each kept with its type, time, calories, average and highest heart rate, and the name of the app that saved it; the heart rate readings themselves are not kept.",
+            "Apple Health: if you set it up on an iPhone, the runs and gym workouts of the last 30 days that other apps, such as your watch's app, saved in Apple Health, with each one's route, pauses, distance, heart rate, and active calories, and the name of the app or the kind of device that saved it. Each is kept in the same way as a run or gym workout brought in from Google Health Connect; the heart rate, distance, and calorie readings themselves are not kept. If you allow Steps, the total number of steps for each of the last 30 days, which is kept for each day. If you allow Weight, the weighings of the last 30 days that other apps, such as your smart scale's app, or you yourself, saved there, each kept with your body measurements with the name of the app that saved it.",
           ),
         ],
       },
@@ -1089,6 +1113,7 @@ export function washingtonHealthDataPolicy(facts: LegalFacts = LEGAL_FACTS): Leg
               : `Hosting Infrastructure Provider: ${facts.hosting.company}, responsible for hosting KWAZO's servers and supporting the operation of the Application.`,
             `OpenAI: processes submitted meal and food-label photographs, and the foods identified from them, to identify food. OpenAI may retain them for up to ${String(OPENAI_ABUSE_KEEP_DAYS)} days to monitor for abuse and does not use them to train its models.`,
             "Google Firebase: delivers the Application's notifications, which may contain information about your workouts, training, meals, or payments you make in the Application.",
+            "Apple Push Notification service: delivers the same notifications to iPhones.",
             "OpenFreeMap: provides the maps in the mobile Application, including while a run is recorded, and receives your IP address and the map area around you.",
           ),
           p("The other service providers named in the KWAZO Privacy Policy do not receive consumer health data."),

@@ -10,19 +10,37 @@ import { z } from "zod";
 /** The entitlement the plan page sells (spec Part 6 §7). */
 export const STORE_ENTITLEMENT = "pro";
 
-/** The store's products, each with the plan it is (the codes `db/seed.ts` writes). Google Play
- *  names a subscription's base plan after a colon ("premium_sub:p1m", RevenueCat's event fields
- *  page); Play Console holds one subscription, `kwazo_pro`, with the two base plans. The App
- *  Store's are 41l's. A product not here grants nothing. */
-export const STORE_PLAN_PRODUCTS: Readonly<Record<string, "pro_us_m" | "pro_us_y">> = {
-  "kwazo_pro:monthly": "pro_us_m",
-  "kwazo_pro:yearly": "pro_us_y",
-};
+export type StorePlanCode = "pro_us_m" | "pro_us_y";
+
+/** Each store's products, each with the plan it is (the codes `db/seed.ts` writes), by the name that
+ *  store sells it under. Google Play names a subscription's base plan after a colon ("premium_sub:p1m",
+ *  RevenueCat's event fields page); Play Console holds one subscription, `kwazo_pro`, with the two base
+ *  plans. The App Store (41l) has no base plans: App Store Connect holds two subscriptions in one group,
+ *  KWAZO Pro, each named by its own product id. A product counts only from the store that sells it, and
+ *  a product not here grants nothing. */
+export const STORE_PLAN_PRODUCTS = {
+  play_store: new Map<string, StorePlanCode>([
+    ["kwazo_pro:monthly", "pro_us_m"],
+    ["kwazo_pro:yearly", "pro_us_y"],
+  ]),
+  app_store: new Map<string, StorePlanCode>([
+    ["kwazo_pro_monthly", "pro_us_m"],
+    ["kwazo_pro_yearly", "pro_us_y"],
+  ]),
+} as const;
+
+/** The plan a store's product is: one that store sells, or Kd's gift from RevenueCat's dashboard; null
+ *  for anything else, whatever its name. */
+export function storePlanCode(store: string | null | undefined, productId: string): StorePlanCode | null {
+  if (store === "play_store" || store === "app_store") return STORE_PLAN_PRODUCTS[store].get(productId) ?? null;
+  if (store === "promotional") return promotionalPlanCode(productId);
+  return null;
+}
 
 /** A plan Kd gives from RevenueCat's dashboard (a "promotional" grant, named
  *  `rc_promo_<entitlement>_<duration>`): a year's or longer counts as the yearly plan, any shorter
  *  one as the monthly. A lifetime grant has no end and grants nothing here. */
-export function promotionalPlanCode(productId: string): "pro_us_m" | "pro_us_y" | null {
+export function promotionalPlanCode(productId: string): StorePlanCode | null {
   const match = /^rc_promo_pro_([a-z_]+)$/.exec(productId);
   const duration = match?.[1];
   if (duration === undefined || duration === "lifetime") return null;
@@ -106,8 +124,15 @@ export const revenueCatCustomerSchema = z
         original_app_user_id: z.string().max(200),
         entitlements: z.record(z.string().max(200), entitlementSchema),
         subscriptions: z.record(z.string().max(200), subscriptionSchema),
+        /** One-time purchases, keyed by product: read apart, by `revenueCatOneTimePurchasesSchema` (`scanPacks.ts`),
+         *  so a shape it does not know never stops the plan above being read. */
+        non_subscriptions: z.unknown().optional(),
       })
       .loose(),
   })
   .loose();
 export type RevenueCatCustomer = z.infer<typeof revenueCatCustomerSchema>;
+
+/** `DELETE /v1/subscribers/{app_user_id}`'s answer (revenuecat.com/docs/api-v1/customers, read 2026-12-13):
+ *  "`deleted`: Whether or not the customer delete request was accepted". */
+export const revenueCatDeleteAnswerSchema = z.object({ deleted: z.boolean() }).loose();

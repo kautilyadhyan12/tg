@@ -158,7 +158,7 @@ function TrySetScreen({ exercise, onClose }: { exercise: CameraExercise; onClose
     const heard = followSounds(before, after, p, now);
     for (const beep of heard.beeps) soundNative?.play(beep);
     const clip = heard.say === null ? null : clipFor(heard.say);
-    if (clip !== null) soundNative?.speak(clip, heard.say === "set complete");
+    if (clip !== null) soundNative?.speak(clip, heard.say === "set complete" ? "lasting" : "now");
   }, []);
   // The clip made the set: the camera's set is put aside and the set starts again, its target made a time, its weight
   // kept. A set is counted one way: the camera's reps and the person's own count of the clip are never added together.
@@ -213,7 +213,7 @@ function TrySetScreen({ exercise, onClose }: { exercise: CameraExercise; onClose
     setBox(false);
     // "Set complete.", by the coach (53b-i).
     const clip = end.say === null ? null : clipOf(end.say);
-    if (clip !== null && soundOn) soundNative?.speak(clip, true);
+    if (clip !== null && soundOn) soundNative?.speak(clip, "lasting");
   }, [set, live, result, soundOn, stopped]);
 
   const referenceOf = useReference(exercise);

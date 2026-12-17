@@ -18,6 +18,13 @@ export const phoneAppExtraSchema = z
       .string()
       .regex(/^https?:\/\/[^/?#@\s]+$/)
       .optional(),
+    /** RevenueCat's public key for buying KWAZO Pro (21e-ii): Google Play's (`goog_`) in Android's store app, the App
+     *  Store's (`appl_`, 41l) in the iPhone's, RevenueCat's Test Store's (`test_`, which sells for nothing and which the
+     *  server never counts) in a laptop's copy. A public key, made to be in an app; absent, the app sells nothing. */
+    purchasesKey: z
+      .string()
+      .regex(/^(goog|appl|test)_[A-Za-z0-9]{8,80}$/)
+      .optional(),
   })
   .refine((extra) => extra.copyName !== undefined || extra.apiUrl.startsWith("https://"), {
     path: ["apiUrl"],
@@ -26,5 +33,9 @@ export const phoneAppExtraSchema = z
   .refine((extra) => extra.copyName !== undefined || extra.webUrl === undefined || extra.webUrl.startsWith("https://"), {
     path: ["webUrl"],
     message: "the store's app shares https links only",
+  })
+  .refine((extra) => extra.copyName !== undefined || extra.purchasesKey === undefined || !extra.purchasesKey.startsWith("test_"), {
+    path: ["purchasesKey"],
+    message: "the store's app sells through the store, never RevenueCat's Test Store",
   });
 export type PhoneAppExtra = z.infer<typeof phoneAppExtraSchema>;

@@ -1,6 +1,6 @@
 # The phone test's iPhone half (ROADMAP Stage 5 41a), linked by Expo from apps/mobile/modules as the Android half is.
-# Today it is the iPhone check's pose trial alone: Google's pose library reads one clip in Apple's simulator
-# (.github/workflows/iphone.yml). As on Android, the app people install holds none of it: only a build made with
+# It is the iPhone check's pose trial: Google's pose library reads one clip in Apple's simulator
+# (.github/workflows/iphone.yml), and since 41h Kd's proof videos, the laptop's own pictures of each (PoseVideos.swift). As on Android, the app people install holds none of it: only a build made with
 # KWAZO_POSE_TRIAL=1 at `pod install` takes the library and the trial's code; any other build gets an empty piece.
 trial = ENV['KWAZO_POSE_TRIAL'] == '1'
 

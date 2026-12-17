@@ -122,11 +122,11 @@ d("gym price list + trial-arm selector (real Postgres)", () => {
    *
    *  **USD and `trial_days = 0`, both deliberate.** USD because the seeded-book
    *  filter above already excludes any `zz_` code from the exact ladders, so this
-   *  row cannot pollute them; `trial_days = 0` because `startGymTrial` picks the
-   *  LOWEST-capped plan carrying a trial, and a 42-seat row with a trial would
-   *  quietly become the band every US gym trials on — breaking the 200-seat
-   *  assertion in a sibling suite. `CAP1_PLAN` next door is 0 for the same
-   *  reason. */
+   *  row cannot pollute them; `trial_days = 0` because `startGymTrial` picks a
+   *  plan carrying a trial (the biggest since 4a-i, the lowest before), and a row
+   *  with a trial could quietly become the band every US gym trials on — breaking
+   *  the trial's assertion in a sibling suite. `CAP1_PLAN` next door is 0 for the
+   *  same reason. */
   const FRACTIONAL_PLAN = "zz_plans_frac";
 
   /** A FOREIGN FIXTURE PLAN THAT MUST NEVER COUNT AS PRICES — added by T3 round
@@ -291,22 +291,24 @@ d("gym price list + trial-arm selector (real Postgres)", () => {
 
   // ── 0 · THE WORST THING THIS PRICE LIST COULD DO ────────────────────────────
 
-  /** The ruled list (RULINGS 2026-09-22 and 2026-09-23), written out here from
-   *  Kd's words rather than read from the seed: dollars for every country but
-   *  India, fixed rupees for India, and a trial of 10 days on the 200-member band. */
-  const RULED: Record<"USD" | "INR", { codes: string[]; seatCaps: number[]; labels: string[] }> = {
+  /** The ruled list (RULINGS 2026-09-22; the $39 and $59 sizes and India's own list, Kd 2026-12-09), written out here
+   *  from Kd's words rather than read from the seed: dollars for every country but India, India's rupees for India,
+   *  and a trial of 15 days on the biggest size of the list (Kd, 2026-12-16): 2,000 members in dollars, 1,000 in rupees. */
+  const RULED: Record<"USD" | "INR", { codes: string[]; seatCaps: number[]; labels: string[]; trial: { code: string; seatCap: number } }> = {
     USD: {
-      codes: ["org_b1_us_m", "org_b2_us_m", "org_b3_us_m", "org_b4_us_m", "org_b5_us_m"],
-      seatCaps: [200, 500, 1000, 1500, 2000],
-      labels: ["$79", "$129", "$199", "$279", "$379"],
+      codes: ["org_s50_us_m", "org_s100_us_m", "org_b1_us_m", "org_b2_us_m", "org_b3_us_m", "org_b4_us_m", "org_b5_us_m"],
+      seatCaps: [50, 100, 200, 500, 1000, 1500, 2000],
+      labels: ["$39", "$59", "$79", "$129", "$199", "$279", "$379"],
+      trial: { code: "org_b5_us_m", seatCap: 2000 },
     },
     INR: {
-      codes: ["org_b1_in_m", "org_b2_in_m", "org_b3_in_m", "org_b4_in_m", "org_b5_in_m"],
-      seatCaps: [200, 500, 1000, 1500, 2000],
-      labels: ["₹7,500", "₹12,500", "₹19,000", "₹26,500", "₹36,500"],
+      codes: ["org_s50_in_m", "org_s100_in_m", "org_s200_in_m", "org_s500_in_m", "org_s1000_in_m"],
+      seatCaps: [50, 100, 200, 500, 1000],
+      labels: ["₹799", "₹1,099", "₹1,499", "₹3,499", "₹6,499"],
+      trial: { code: "org_s1000_in_m", seatCap: 1000 },
     },
   };
-  const RULED_TRIAL_DAYS = 10;
+  const RULED_TRIAL_DAYS = 15;
   const DAY_MS = 24 * 60 * 60 * 1000;
   /** Everything a gym is quoted, less the rows other suites own for a while:
    *  their `zz_` fixtures, and `org_micro`, which `db.migration.test.ts` turns
@@ -324,7 +326,7 @@ d("gym price list + trial-arm selector (real Postgres)", () => {
     { country: "IN", currency: "INR" as const },
     { country: "JP", currency: "USD" as const },
   ])(
-    "a gym in $country trials for 10 days on 100 members and is quoted the ruled $currency list",
+    "a gym in $country trials for 15 days on its list's biggest size and is quoted the ruled $currency list",
     async ({ country, currency }) => {
       const owner = await makeUser(`worst-${country.toLowerCase()}`);
       const org = await makeOrg(owner.cookies, country);
@@ -341,17 +343,17 @@ d("gym price list + trial-arm selector (real Postgres)", () => {
       };
       expect(body.outcome).toBe("started");
       expect(body.subscription.status).toBe("trialing");
-      expect(body.subscription.seatCap).toBe(100);
+      expect(body.subscription.seatCap).toBe(RULED[currency].trial.seatCap);
       const ends = Date.parse(body.subscription.trialEndsAt ?? "");
       // The database's clock stamps it; a minute either side of the request.
       expect(ends).toBeGreaterThanOrEqual(before + RULED_TRIAL_DAYS * DAY_MS - 60_000);
       expect(ends).toBeLessThanOrEqual(after + RULED_TRIAL_DAYS * DAY_MS + 60_000);
-      // The trial sits on band 1 of the gym's OWN list: after it, the gym is
-      // quoted from the list its trial was on.
+      // The trial sits on the biggest band of the gym's OWN list (4a-i): after it, the
+      // gym is quoted from the list its trial was on.
       const onPlan = await sql<{ code: string }[]>`
         SELECT p.code FROM subscriptions s JOIN plans p ON p.id = s.plan_id
         WHERE s.owner_type = 'gym' AND s.owner_id = ${org.org.id} AND s.status = 'trialing'`;
-      expect(onPlan.map((r) => r.code)).toEqual([currency === "INR" ? "org_b1_in_m" : "org_b1_us_m"]);
+      expect(onPlan.map((r) => r.code)).toEqual([RULED[currency].trial.code]);
 
       const book = rulingBands(await readPlans(org.org.id, owner.cookies));
       expect(book.map((p) => p.code)).toEqual(RULED[currency].codes);
@@ -370,9 +372,10 @@ d("gym price list + trial-arm selector (real Postgres)", () => {
   /** KD'S RATIFIED USD BOOK, DRAWN THE WAY THE PROMPT WILL DRAW IT.
    *
    *  The five bands and their limits are RULINGS 2026-09-22's ("up to 200
-   *  members $79 · up to 500 $129 …"). The
+   *  members $79 · up to 500 $129 …"), with the $39 and $59 sizes under them
+   *  (Kd, 2026-12-09). The
    *  ORDER is the assertion that matters as much as the numbers: `seat_cap ASC
-   *  NULLS LAST`, which is the same rule `startGymTrial` picks band 1 by, so the
+   *  NULLS LAST`, so the
    *  list a buyer reads is the ladder Kd priced.
    *
    *  **USD AND NOT INR, DELIBERATELY.** `db.migration.test.ts` reactivates the
@@ -388,9 +391,11 @@ d("gym price list + trial-arm selector (real Postgres)", () => {
 
       const book = seededBook(await readPlans(org.org.id, owner.cookies));
 
-      expect(book.map((p) => p.seatCap)).toEqual([200, 500, 1000, 1500, 2000]);
-      expect(book.map((p) => p.priceLabel)).toEqual(["$79", "$129", "$199", "$279", "$379"]);
+      expect(book.map((p) => p.seatCap)).toEqual([50, 100, 200, 500, 1000, 1500, 2000]);
+      expect(book.map((p) => p.priceLabel)).toEqual(["$39", "$59", "$79", "$129", "$199", "$279", "$379"]);
       expect(book.map((p) => p.code)).toEqual([
+        "org_s50_us_m",
+        "org_s100_us_m",
         "org_b1_us_m",
         "org_b2_us_m",
         "org_b3_us_m",
@@ -438,10 +443,10 @@ d("gym price list + trial-arm selector (real Postgres)", () => {
         expect(p.currency).toBe("INR");
         expect(p.priceLabel.startsWith("₹")).toBe(true);
       }
-      // The ruled INR band 1 is ₹7,500 (RULINGS 2026-09-29, `seed.ts`). Named
-      // rather than range-checked: a formatter that dropped the thousands
-      // separator or the minor units would still be "greater than zero".
-      expect(book.find((p) => p.code === "org_b1_in_m")?.priceLabel).toBe("₹7,500");
+      // India's up to 200 is ₹1,499 (Kd, 2026-12-09, `seed.ts`). Named rather
+      // than range-checked: a formatter that dropped the thousands separator or
+      // the minor units would still be "greater than zero".
+      expect(book.find((p) => p.code === "org_s200_in_m")?.priceLabel).toBe("₹1,499");
 
       /** A RETIRED BAND IS NEVER QUOTED TO A BUYER — and this assertion exists
        *  because MUTANT O148 SURVIVED WITHOUT IT.
@@ -647,9 +652,9 @@ d("gym price list + trial-arm selector (real Postgres)", () => {
    *  (:22215 §3.5). A Canadian gym could be created and then refused its own
    *  trial with "We're not open for business in your country yet" — the brick
    *  wall an unskippable prompt turns into a dead end. It now trials on the USD
-   *  band like any American gym, and gets the same 100 members. */
+   *  band like any American gym, and gets the same 2,000 members (4a-i). */
   it(
-    "a Canadian gym starts its trial on the dollar book, at the same 100 members",
+    "a Canadian gym starts its trial on the dollar book, at the same 2,000 members",
     async () => {
       const owner = await makeUser("ca-trial");
       const org = await makeOrg(owner.cookies, "CA");
@@ -663,9 +668,11 @@ d("gym price list + trial-arm selector (real Postgres)", () => {
         subscription: { status: string; seatCap: number | null };
       };
       expect(body.outcome).toBe("started");
-      expect(body.subscription.seatCap).toBe(100);
+      expect(body.subscription.seatCap).toBe(2000);
 
       expect(seededBook(await readPlans(org.org.id, owner.cookies)).map((p) => p.priceLabel)).toEqual([
+        "$39",
+        "$59",
         "$79",
         "$129",
         "$199",

@@ -147,6 +147,10 @@ export const ownSetsFile = (userId: string): TextStore => personFile(userId, `ow
  *  account (`forgetPersonFiles`), as its name names them. */
 export const workoutSoundsFile = (userId: string): TextStore => personFile(userId, `workout-sounds-${userId}.json`);
 
+/** How often the coach has said how to do each exercise (53j), so that a member who does it every week is not told every time;
+ *  on this phone alone, and removed with the account (`forgetPersonFiles`), as its name names them. */
+export const howTosFile = (userId: string): TextStore => personFile(userId, `workout-how-tos-${userId}.json`);
+
 /** Whether the person has been told what the camera keeps private (53a, spec Part 2 §11.8 step 7), `{"told":true}` once
  *  they have: told on the screen before the phone first asks for the camera, and never again. */
 export const cameraToldFile = (userId: string): TextStore => personFile(userId, `camera-told-${userId}.json`);

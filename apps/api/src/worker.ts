@@ -25,7 +25,9 @@ import { Redis } from "ioredis";
 import pino from "pino";
 import postgres from "postgres";
 import { loadConfig } from "./config.js";
-import { createFcmSender, readServiceAccount } from "./modules/push/fcm.adapter.js";
+import { pushSendersFrom } from "./modules/push/start.js";
+import { appleTokensFrom } from "./modules/auth/apple.js";
+import { sendAppleForgets } from "./modules/auth/appleForgets.js";
 import { sendCommentNotifications } from "./modules/push/commentsSweep.js";
 import { sendPaymentNotifications } from "./modules/push/paymentsSweep.js";
 import { sendPlaceNotifications } from "./modules/push/placesSweep.js";
@@ -70,7 +72,7 @@ import { sendDueSignInAlerts } from "./modules/signInAlerts/send.js";
 import { createDiskPhotoStore } from "./modules/orgs/gymPage/photoStore.js";
 import { processPaddleEvents, processRazorpayEvents } from "./modules/billing/events.js";
 import { paddleSettings, razorpaySettings } from "./modules/billing/settings.js";
-import { sendPlanEndReminders } from "./modules/billing/service.js";
+import { sendPlanEndReminders, type ReportingBillingDeps } from "./modules/billing/service.js";
 import { squareSettings } from "./modules/orgs/payments/settings.js";
 import { squareMinute } from "./modules/orgs/payments/work.js";
 import { createLogOnlyAgreementEmailSender, createResendAgreementEmailSender } from "./modules/orgs/agreement/email.js";
@@ -841,7 +843,10 @@ if (paddle !== null || razorpay !== null) {
     BILLING_QUEUE,
     async (job) => {
       if (job.name !== BILLING_PADDLE_EVENTS_JOB) throw new Error(`unknown job on ${BILLING_QUEUE}: ${job.name}`);
-      const deps = { sql, redis: createMemoryRedis(), paddle, razorpay, log, now: () => new Date(), mail: billingMail };
+      const report = (err: Error) => {
+        Sentry.captureException(scrubbedForSentry(err), { tags: { job: job.name, queue: BILLING_QUEUE } });
+      };
+      const deps: ReportingBillingDeps = { sql, redis: createMemoryRedis(), paddle, razorpay, log, now: () => new Date(), mail: billingMail, report };
       let providerFailed = false;
       try {
         if (razorpay !== null) {
@@ -987,19 +992,24 @@ if (square === null) {
   });
 }
 
-// PHONE NOTIFICATIONS (ROADMAP Stage 5 item 18b-i). Their own queue, every minute: a gym's new
+// PHONE NOTIFICATIONS (ROADMAP Stage 5 items 18b-i and 41j-ii). Their own queue, every minute: a gym's new
 // messages told to the phones of the people they are for, one notification a gym. The rows are the
-// queue. Only when Firebase's key file is set.
+// queue. Android's go through Firebase, an iPhone's through Apple: each only when its key file is set.
 export const PUSH_QUEUE = "push";
 export const PUSH_GYM_MESSAGES_JOB = "push.gym_messages";
 
-const pushAccount = config.FIREBASE_SERVICE_ACCOUNT_FILE === undefined ? null : readServiceAccount(config.FIREBASE_SERVICE_ACCOUNT_FILE);
+const push = pushSendersFrom(config, { now: () => new Date() });
+const appleSender = push.apple;
 let pushQueue: Queue | null = null;
 let pushWorker: Worker | null = null;
-if (pushAccount === null) {
-  log.warn({ event: "worker.push_off" }, "phone notifications are not sent: FIREBASE_SERVICE_ACCOUNT_FILE is missing");
-} else {
-  const pushSender = createFcmSender({ account: pushAccount, now: () => new Date() });
+if (!push.android) {
+  log.warn({ event: "worker.push_off" }, "Android notifications are not sent: FIREBASE_SERVICE_ACCOUNT_FILE is missing");
+}
+if (appleSender === null) {
+  log.warn({ event: "worker.push_off_iphone" }, "iPhone notifications are not sent: APNS_KEY_FILE, APNS_KEY_ID and APNS_TEAM_ID are missing");
+}
+if (push.sender !== null) {
+  const pushSender = push.sender;
   pushQueue = new Queue(PUSH_QUEUE, { connection });
   try {
     await pushQueue.upsertJobScheduler(
@@ -1135,6 +1145,52 @@ if (pushAccount === null) {
   );
   pushWorker.on("failed", (job, err) => {
     Sentry.captureException(scrubbedForSentry(err), { tags: { job: job?.name ?? "unknown", queue: PUSH_QUEUE } });
+    log.error({ errName: err.name, errMessage: err.message, event: "job.failed", job: job?.name, jobId: job?.id }, "job failed");
+  });
+}
+
+// SIGN IN WITH APPLE'S FORGETS (ROADMAP Stage 5 41k-i). Their own queue, every minute: each deleted account's Apple
+// sign-in, and each dropped Apple link, given back to Apple until Apple says it has forgotten it (Apple's rule for apps
+// that offer Sign in with Apple). Only when the four Apple sign-in settings are set; production refuses to start without.
+export const SIGN_IN_FORGETS_QUEUE = "sign_in_forgets";
+export const APPLE_FORGETS_JOB = "auth.apple_forgets";
+
+const appleSignIn = appleTokensFrom(config, Date.now);
+let forgetsQueue: Queue | null = null;
+let forgetsWorker: Worker | null = null;
+if (appleSignIn === null) {
+  log.warn({ event: "worker.apple_forgets_off" }, "Apple is not told about deleted accounts: APPLE_SIGN_IN_KEY_FILE is missing");
+} else {
+  forgetsQueue = new Queue(SIGN_IN_FORGETS_QUEUE, { connection });
+  try {
+    await forgetsQueue.upsertJobScheduler(
+      APPLE_FORGETS_JOB,
+      { every: 60_000 },
+      {
+        name: APPLE_FORGETS_JOB,
+        // Each owed forget is leased before it is sent and Apple answers yes again for one it has forgotten, so a retry or
+        // a second run at once changes nothing twice.
+        opts: { attempts: 1, removeOnComplete: { count: 50 }, removeOnFail: { count: 200 } },
+      },
+    );
+  } catch (err) {
+    log.fatal({ err }, "failed to register the Apple forgets schedule");
+    process.exit(1);
+  }
+  forgetsWorker = new Worker(
+    SIGN_IN_FORGETS_QUEUE,
+    async (job) => {
+      if (job.name !== APPLE_FORGETS_JOB) throw new Error(`unknown job on ${SIGN_IN_FORGETS_QUEUE}: ${job.name}`);
+      const startedAt = Date.now();
+      const run = await sendAppleForgets({ sql, apple: appleSignIn, log, now: () => new Date() });
+      if (run.forgotten + run.later + run.givenUp > 0) {
+        log.info({ ...run, durationMs: Date.now() - startedAt, event: "job.finished", job: job.name }, "job finished");
+      }
+    },
+    { connection },
+  );
+  forgetsWorker.on("failed", (job, err) => {
+    Sentry.captureException(scrubbedForSentry(err), { tags: { job: job?.name ?? "unknown", queue: SIGN_IN_FORGETS_QUEUE } });
     log.error({ errName: err.name, errMessage: err.message, event: "job.failed", job: job?.name, jobId: job?.id }, "job failed");
   });
 }
@@ -1456,12 +1512,15 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
       await paymentsWorker?.close();
       await storePlansWorker?.close();
       await pushWorker?.close();
+      await forgetsWorker?.close();
       await queue.close();
       await invitesQueue?.close();
       await billingQueue?.close();
       await paymentsQueue?.close();
       await storePlansQueue?.close();
       await pushQueue?.close();
+      await forgetsQueue?.close();
+      appleSender?.close();
       await connection.quit();
       await sql.end();
       // T3 round 3 minor: an exception captured moments before SIGTERM would

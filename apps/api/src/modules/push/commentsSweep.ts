@@ -12,7 +12,7 @@ import { COMMENTS_AGAIN_MINUTES, GYM_COMMENTS_CHANNEL, PUSH_WITHIN_HOURS, commen
 import type { Sql } from "postgres";
 import { commentsToTell } from "../orgs/posts/commentsService.js";
 import * as comments from "./commentsRepo.js";
-import type { PushSender } from "./fcm.adapter.js";
+import type { PushSender } from "./sender.js";
 import * as repo from "./repo.js";
 import { localHour, type PushSweepResult } from "./sweep.js";
 
@@ -63,9 +63,10 @@ export async function sendCommentNotifications(deps: {
     }
     const { title, body } = shown;
     let failed = false;
-    for (const token of tokens) {
+    for (const { token, platform } of tokens) {
       const sent = await sender.send({
         token,
+        platform,
         userId: pair.userId,
         title,
         body,

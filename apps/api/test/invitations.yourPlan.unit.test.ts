@@ -73,6 +73,10 @@ describe("the words", () => {
     expect(ownPlanExtraWords({ feature: "meal_scan", own: { window: "day", limit: 15 }, gym: { window: "day", limit: 7 } })).toBe(
       "15 photo scans a day instead of 7",
     );
+    // A business on India's own list gives 3 a day (Kd, 2026-12-09; 4b-i): the number is the business's, never written here.
+    expect(ownPlanExtraWords({ feature: "meal_scan", own: { window: "day", limit: 15 }, gym: { window: "day", limit: 3 } })).toBe(
+      "15 photo scans a day instead of 3",
+    );
     expect(ownPlanExtraWords({ feature: "meal_scan", own: { window: "day", limit: 1 }, gym: { window: "month", limit: 30 } })).toBe(
       "1 photo scan a day instead of 30 a month",
     );

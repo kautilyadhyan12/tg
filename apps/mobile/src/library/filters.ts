@@ -2,7 +2,7 @@
 // and kind, each choice with its count. Pure, and tested as a table: a choice's count is always exactly what the
 // list then shows.
 import { EXERCISE_EQUIPMENT, EXERCISE_KINDS, EXERCISE_LEVELS, type PhoneLibraryEntry } from "@app/shared";
-import { cameraHere, coaches } from "../camera/cameraExercises";
+import { cameraHere, coaches, type CameraReach } from "../camera/cameraExercises";
 import { DEEP_UNDER, type Lit } from "./figure";
 import type { CountedBy } from "./words";
 
@@ -33,12 +33,13 @@ export function roleOf(entry: PhoneLibraryEntry, muscle: string): "Primary" | "S
   return entry.muscles.main.some((m) => drawnMuscle(m) === muscle) ? "Primary" : "Secondary";
 }
 
-/** How an exercise is counted on this phone (§13.3): read from the one list the workout reads (`cameraHere`, 64b-ii), so
- *  its page, the filter and the workout's question give one answer. `here`: this phone has the camera; without it every
+/** How an exercise is counted on this phone, for this person (§13.3): read from the one list the workout reads
+ *  (`cameraHere`, 64b-ii), so its page, the filter and the workout's question give one answer. `reach`: whether this phone
+ *  has the camera, and whether the free plan leaves all but the starters to the hand (21e-iv-b); without the camera every
  *  exercise is counted by hand, as its workout will be. Until the Library's download carries the camera files, that list
  *  rides in the app. */
-export function countedBy(entry: PhoneLibraryEntry, here: boolean): CountedBy {
-  const camera = cameraHere(here, entry.id, entry.set.measuredIn);
+export function countedBy(entry: PhoneLibraryEntry, reach: CameraReach): CountedBy {
+  const camera = cameraHere(reach, entry, entry.set.measuredIn);
   if (camera === null) return "hand";
   return coaches(camera) ? "camera_coaches" : "camera_counts";
 }
@@ -49,8 +50,8 @@ export function musclesOf(entry: PhoneLibraryEntry): string[] {
   return [...new Set([...entry.muscles.main, ...entry.muscles.also].map(drawnMuscle))];
 }
 
-/** The values an exercise has in one group, on this phone (`here`: it has the camera). */
-export function valuesOf(entry: PhoneLibraryEntry, group: FilterGroup, here: boolean): string[] {
+/** The values an exercise has in one group, on this phone, for this person (`reach`: where the camera counts). */
+export function valuesOf(entry: PhoneLibraryEntry, group: FilterGroup, reach: CameraReach): string[] {
   switch (group) {
     case "muscle":
       return musclesOf(entry);
@@ -59,37 +60,37 @@ export function valuesOf(entry: PhoneLibraryEntry, group: FilterGroup, here: boo
     case "level":
       return [entry.level];
     case "counted":
-      return [countedBy(entry, here)];
+      return [countedBy(entry, reach)];
     case "kind":
       return [entry.kind];
   }
 }
 
 /** Whether an exercise passes every group's choices, leaving out `skip`'s. */
-function passes(entry: PhoneLibraryEntry, filters: Filters, here: boolean, skip?: FilterGroup): boolean {
+function passes(entry: PhoneLibraryEntry, filters: Filters, reach: CameraReach, skip?: FilterGroup): boolean {
   return FILTER_GROUPS.every((g) => {
     const picked = filters[g];
     if (g === skip || picked.length === 0) return true;
-    const has = valuesOf(entry, g, here);
+    const has = valuesOf(entry, g, reach);
     return picked.some((p) => has.includes(p));
   });
 }
 
-export function applyFilters(list: readonly PhoneLibraryEntry[], filters: Filters, here: boolean): PhoneLibraryEntry[] {
-  return list.filter((e) => passes(e, filters, here));
+export function applyFilters(list: readonly PhoneLibraryEntry[], filters: Filters, reach: CameraReach): PhoneLibraryEntry[] {
+  return list.filter((e) => passes(e, filters, reach));
 }
 
 /** The exercises that have this choice, with every other group's choices kept and this group's other choices set
  *  aside, as a filter count is in any shop's. With no other choice on in its group, it is the list the choice gives. */
-export function countWith(list: readonly PhoneLibraryEntry[], filters: Filters, group: FilterGroup, value: string, here: boolean): number {
-  return list.filter((e) => passes(e, filters, here, group) && valuesOf(e, group, here).includes(value)).length;
+export function countWith(list: readonly PhoneLibraryEntry[], filters: Filters, group: FilterGroup, value: string, reach: CameraReach): number {
+  return list.filter((e) => passes(e, filters, reach, group) && valuesOf(e, group, reach).includes(value)).length;
 }
 
 /** The choices a group offers: the values the Library holds, and every choice already on (`picked`) even where the
  *  list no longer holds it (a search took it away), so it is seen and can be let go. In the word list's order, then any
  *  word this phone does not know, A to Z. No equipment comes first. Muscles by their words, A to Z. */
-export function choicesOf(list: readonly PhoneLibraryEntry[], group: FilterGroup, here: boolean, picked: readonly string[] = []): string[] {
-  const present = new Set([...list.flatMap((e) => valuesOf(e, group, here)), ...picked]);
+export function choicesOf(list: readonly PhoneLibraryEntry[], group: FilterGroup, reach: CameraReach, picked: readonly string[] = []): string[] {
+  const present = new Set([...list.flatMap((e) => valuesOf(e, group, reach)), ...picked]);
   const order: readonly string[] =
     group === "equipment" ? [NO_EQUIPMENT, ...EXERCISE_EQUIPMENT] : group === "level" ? EXERCISE_LEVELS : group === "kind" ? EXERCISE_KINDS : group === "counted" ? ["camera_coaches", "camera_counts", "hand"] : [];
   const known = order.filter((v) => present.has(v));

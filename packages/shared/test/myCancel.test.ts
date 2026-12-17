@@ -179,6 +179,9 @@ describe("what the box says", () => {
     expect(myCancelDoneLine(facts({ way: { when: "cooling_off", endsOn: TODAY }, refundMinor: 5000 }))).toBe("Cancelled. Iron Gym refunds the $50.00 you paid.");
     expect(myCancelOwedNote(4999, "USD", "Iron Gym", null)).toBe("You still owe $49.99. Pay it in the app or at the front desk.");
     expect(myCancelOwedNote(4999, "USD", "Iron Gym", card)).toBe("You still owe $49.99. Pay it in the app or at the front desk. Iron Gym can charge your saved card, Visa ending 1111, for it.");
+    // On an iPhone, where Apple's rule keeps the membership's bills out of the app (41l-ii): where to pay is not said.
+    expect(myCancelOwedNote(4999, "GBP", "Iron Gym", null, false)).toBe("You still owe £49.99.");
+    expect(myCancelOwedNote(4999, "GBP", "Iron Gym", card, false)).toBe("You still owe £49.99. Iron Gym can charge your saved card, Visa ending 1111, for it.");
     expect(myCancelPaidByLine("Priya Sharma")).toBe("Priya Sharma pays for this membership, so Priya Sharma can cancel it in the app. Or ask the front desk.");
     expect(myCancelledLine("2026-11-10", true, "Maya Test")).toBe("You cancelled it in the app on 10 Nov 2026.");
     expect(myCancelledLine("2026-11-10", false, "Priya Sharma")).toBe("Priya Sharma cancelled it in the app on 10 Nov 2026.");

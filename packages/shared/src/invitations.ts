@@ -34,16 +34,19 @@ export const yourPlanSchema = z
   .strict();
 export type YourPlan = z.infer<typeof yourPlanSchema>;
 
-const meterWords = (meter: { limit: number; window: MeteredWindow }): string => `${String(meter.limit)} a ${meter.window}`;
+/** "a day", "a month", or "during the free trial" for a business's trial (Kd, 2026-12-16). */
+const perWords = (window: MeteredWindow): string => (window === "trial" ? "during the free trial" : `a ${window}`);
+const meterWords = (meter: { limit: number; window: MeteredWindow }): string => `${String(meter.limit)} ${perWords(meter.window)}`;
 
-/** The words for one extra: "15 photo scans a day instead of 7". */
+/** The words for one extra: "15 photo scans a day instead of 7", "15 photo scans a day instead of 5 during the free
+ *  trial". */
 export function ownPlanExtraWords(extra: OwnPlanExtra): string {
   switch (extra.feature) {
     case "meal_scan":
     case "route_gen": {
       const noun = `${extra.feature === "meal_scan" ? "photo scan" : "route plan"}${extra.own.limit === 1 ? "" : "s"}`;
       const gym = extra.own.window === extra.gym.window ? String(extra.gym.limit) : meterWords(extra.gym);
-      return `${String(extra.own.limit)} ${noun} a ${extra.own.window} instead of ${gym}`;
+      return `${String(extra.own.limit)} ${noun} ${perWords(extra.own.window)} instead of ${gym}`;
     }
     case "history":
       return extra.ownDays === null

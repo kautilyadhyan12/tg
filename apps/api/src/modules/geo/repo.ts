@@ -165,14 +165,16 @@ const dayEarly = (sql: Sql, day: string, timeZone: string) => sql`((${day}::date
 const monthLate = (sql: Sql, first: string, timeZone: string) => sql`((${first}::date + interval '1 month 2 days')::timestamp AT TIME ZONE ${timeZone})`;
 
 /** A page of the person's runs, newest first, from the cursor, or from the end of the day `upTo` of
- *  their own time zone (`timeZone`, a safeTimeZone-validated IANA name, always a parameterized value). */
+ *  their own time zone (`timeZone`, a safeTimeZone-validated IANA name, always a parameterized value); none begun before
+ *  the plan's `floor` (21e-iv-a). */
 export async function listRuns(
   sql: Sql,
   userId: string,
   limit: number,
   cursor: { at: Date; id: string } | null,
   timeZone: string,
-  upTo: string | null = null,
+  upTo: string | null,
+  floor: Date | null,
 ): Promise<RunRow[]> {
   // Summary read: the saved line is never sent, only read here to make a shape for a run that has none
   // yet (saved before 37c-i), once.
@@ -186,20 +188,21 @@ export async function listRuns(
     WHERE user_id = ${userId}
       AND (${cursor === null} OR (started_at, id) < (${cursor?.at ?? null}, ${cursor?.id ?? null}))
       AND (${upTo === null} OR (started_at < ((${upTo}::date + 3)::timestamp AT TIME ZONE ${timeZone}) AND ${runLocal(sql, timeZone)}::date <= ${upTo}::date))
+      AND (${floor === null} OR started_at >= ${floor})
     ORDER BY started_at DESC, id DESC
     LIMIT ${limit + 1}`;
   return rows.map(toRun);
 }
 
-/** Every run the person has, counted, and its metres. */
-export async function getRunCount(sql: Sql, userId: string): Promise<{ runs: number; distanceM: number }> {
+/** Every run the person has from the plan's `floor` (21e-iv-a), counted, and its metres. */
+export async function getRunCount(sql: Sql, userId: string, floor: Date | null): Promise<{ runs: number; distanceM: number }> {
   const [r] = await sql<{ n: string; m: string }[]>`
-    SELECT count(*) AS n, coalesce(sum(distance_m), 0) AS m FROM runs WHERE user_id = ${userId}`;
+    SELECT count(*) AS n, coalesce(sum(distance_m), 0) AS m FROM runs WHERE user_id = ${userId} AND (${floor === null} OR started_at >= ${floor})`;
   return { runs: Number(r?.n ?? 0), distanceM: Number(r?.m ?? 0) };
 }
 
-/** Each named month's runs and metres, whole, in the person's own time zone (YYYY-MM). */
-export async function getRunMonths(sql: Sql, userId: string, timeZone: string, months: readonly string[]): Promise<{ month: string; runs: number; distanceM: number }[]> {
+/** Each named month's runs and metres, whole, in the person's own time zone (YYYY-MM); from the plan's `floor` on. */
+export async function getRunMonths(sql: Sql, userId: string, timeZone: string, months: readonly string[], floor: Date | null): Promise<{ month: string; runs: number; distanceM: number }[]> {
   if (months.length === 0) return [];
   const sorted = [...months].sort();
   const from = `${sorted[0] ?? ""}-01`;
@@ -209,13 +212,15 @@ export async function getRunMonths(sql: Sql, userId: string, timeZone: string, m
     WHERE user_id = ${userId}
       AND started_at >= ${dayEarly(sql, from, timeZone)}
       AND started_at < ${monthLate(sql, `${sorted[sorted.length - 1] ?? ""}-01`, timeZone)}
+      AND (${floor === null} OR started_at >= ${floor})
     GROUP BY month`;
   const wanted = new Set(months);
   return rows.filter((r) => wanted.has(r.month)).map((r) => ({ month: r.month, runs: Number(r.n), distanceM: Number(r.m) }));
 }
 
-/** The days of one month the person ran, in their own time zone, with each day's runs and metres. */
-export async function getRunCalendar(sql: Sql, userId: string, timeZone: string, month: string): Promise<{ day: string; runs: number; distanceM: number }[]> {
+/** The days of one month the person ran, in their own time zone, with each day's runs and metres; from the plan's
+ *  `floor` on. */
+export async function getRunCalendar(sql: Sql, userId: string, timeZone: string, month: string, floor: Date | null): Promise<{ day: string; runs: number; distanceM: number }[]> {
   const first = `${month}-01`;
   const rows = await sql<{ day: string; n: string; m: string }[]>`
     SELECT to_char(${runLocal(sql, timeZone)}, 'YYYY-MM-DD') AS day, count(*) AS n, coalesce(sum(distance_m), 0) AS m
@@ -225,14 +230,15 @@ export async function getRunCalendar(sql: Sql, userId: string, timeZone: string,
       AND started_at < ${monthLate(sql, first, timeZone)}
       AND ${runLocal(sql, timeZone)}::date >= ${first}::date
       AND ${runLocal(sql, timeZone)}::date < (${first}::date + interval '1 month')::date
+      AND (${floor === null} OR started_at >= ${floor})
     GROUP BY day ORDER BY day`;
   return rows.map((r) => ({ day: r.day, runs: Number(r.n), distanceM: Number(r.m) }));
 }
 
-/** The day of the person's first run, in their own time zone; null with none. */
-export async function getFirstRunDay(sql: Sql, userId: string, timeZone: string): Promise<string | null> {
+/** The day of the person's first run from the plan's `floor` on, in their own time zone; null with none. */
+export async function getFirstRunDay(sql: Sql, userId: string, timeZone: string, floor: Date | null): Promise<string | null> {
   const [r] = await sql<{ day: string | null }[]>`
-    SELECT to_char(min(${runLocal(sql, timeZone)}), 'YYYY-MM-DD') AS day FROM runs WHERE user_id = ${userId}`;
+    SELECT to_char(min(${runLocal(sql, timeZone)}), 'YYYY-MM-DD') AS day FROM runs WHERE user_id = ${userId} AND (${floor === null} OR started_at >= ${floor})`;
   return r?.day ?? null;
 }
 
@@ -345,12 +351,13 @@ export interface RunRecordRow {
  *  counts them) outdoors: each distance's fastest time, the longest run from LONGEST_RUN_FROM_M, a tie held by
  *  the run that set it first; and the best before that run, from the runs begun earlier. An indoor run (37q) is the
  *  phone's guess from steps or the person's own word, so it sets none. */
-export async function getRunRecords(sql: Sql, userId: string, timeZone: string): Promise<RunRecordRow[]> {
+export async function getRunRecords(sql: Sql, userId: string, timeZone: string, floor: Date | null): Promise<RunRecordRow[]> {
   const rows = await sql<{ kind: RunRecordKind; id: string; name: string | null; started_at: Date; day: string; value: number; before: number | null }[]>`
     WITH mine AS (
       SELECT id, name, started_at, distance_m, best_1k_s, best_mile_s, best_5k_s, best_10k_s,
              to_char(${runLocal(sql, timeZone)}, 'YYYY-MM-DD') AS day
       FROM runs WHERE user_id = ${userId} AND run_calc_version IS NOT NULL AND kind = 'outdoor'
+        AND (${floor === null} OR started_at >= ${floor})
     ), fastest AS (
       SELECT m.id, m.name, m.started_at, m.day, k.kind,
              CASE k.kind WHEN 'k1' THEN m.best_1k_s WHEN 'mile' THEN m.best_mile_s

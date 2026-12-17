@@ -1,5 +1,6 @@
 // Env → typed config, parsed ONCE at boot (R2.3). process.env is read only here
 // (and in drizzle.config.ts, a build-time tool). Fail-fast: bad env = no boot.
+import { appleIdSchema } from "@app/shared";
 import { z } from "zod";
 
 const envSchema = z.object({
@@ -88,6 +89,37 @@ const envSchema = z.object({
   // Phone notifications (ROADMAP Stage 5 item 18b-i): the path of the service account's key file that
   // Firebase's console downloads, kept outside the repository. Unset = the worker sends none.
   FIREBASE_SERVICE_ACCOUNT_FILE: z.string().trim().min(1).optional(),
+  // iPhone notifications (41j-ii): the path of the key Apple's developer site downloads for its notification service (a
+  // .p8 file, kept outside the repository), that key's ID and the team's. All three or none: none = the worker tells no
+  // iPhone. RUNBOOK/test-server.md says where the online server keeps it.
+  APNS_KEY_FILE: z.string().trim().min(1).optional(),
+  APNS_KEY_ID: appleIdSchema.optional(),
+  APNS_TEAM_ID: appleIdSchema.optional(),
+  // The app Apple is asked to notify: KWAZO from the App Store and TestFlight. A laptop's server that tells its own copy of
+  // the app (`com.aihomegym.dev.<copy>`) names that copy here.
+  APNS_TOPIC: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/, "APNS_TOPIC is an app's bundle ID, such as com.kwazo.app")
+    .default("com.kwazo.app"),
+  // Sign in with Apple (41k-i): the app whose answers are taken, Apple's "audience": KWAZO from the App Store and
+  // TestFlight. Checking an answer needs only this and Apple's public keys, which Apple publishes.
+  APPLE_SIGN_IN_CLIENT_ID: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/, "APPLE_SIGN_IN_CLIENT_ID is an app's bundle ID, such as com.kwazo.app")
+    .default("com.kwazo.app"),
+  // The key Apple's developer site downloads for Sign in with Apple (a .p8 file, kept outside the repository), that key's
+  // ID, the team's, and the key that locks Apple's tokens in the database (32 bytes, base64). All four or none: with none,
+  // an Apple sign-in keeps no token, so deleting the account cannot tell Apple to forget KWAZO, and production refuses to
+  // start. RUNBOOK/test-server.md says where the online server keeps them.
+  APPLE_SIGN_IN_KEY_FILE: z.string().trim().min(1).optional(),
+  APPLE_SIGN_IN_KEY_ID: appleIdSchema.optional(),
+  APPLE_SIGN_IN_TEAM_ID: appleIdSchema.optional(),
+  APPLE_SIGN_IN_TOKENS_KEY: z
+    .string()
+    .regex(/^[A-Za-z0-9+/]{43}=$/, "APPLE_SIGN_IN_TOKENS_KEY must be 32 bytes, base64")
+    .optional(),
   // google-login card: v1 §6.1's Google OAuth. All three unset = Google
   // sign-in cleanly disabled (the routes redirect with ?error=google_not_
   // configured), the rest of auth runs — porting the old `googleConfigured`
@@ -284,6 +316,27 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     .refine((c) => c.INVITE_EMAIL_FROM === undefined || c.RESEND_API_KEY !== undefined, {
       path: ["RESEND_API_KEY"],
       message: "RESEND_API_KEY is required when INVITE_EMAIL_FROM is set",
+    })
+    .refine((c) => new Set([c.APNS_KEY_FILE === undefined, c.APNS_KEY_ID === undefined, c.APNS_TEAM_ID === undefined]).size === 1, {
+      path: ["APNS_KEY_FILE"],
+      message: "APNS_KEY_FILE, APNS_KEY_ID and APNS_TEAM_ID are set together",
+    })
+    .refine(
+      (c) =>
+        new Set([
+          c.APPLE_SIGN_IN_KEY_FILE === undefined,
+          c.APPLE_SIGN_IN_KEY_ID === undefined,
+          c.APPLE_SIGN_IN_TEAM_ID === undefined,
+          c.APPLE_SIGN_IN_TOKENS_KEY === undefined,
+        ]).size === 1,
+      {
+        path: ["APPLE_SIGN_IN_KEY_FILE"],
+        message: "APPLE_SIGN_IN_KEY_FILE, APPLE_SIGN_IN_KEY_ID, APPLE_SIGN_IN_TEAM_ID and APPLE_SIGN_IN_TOKENS_KEY are set together",
+      },
+    )
+    .refine((c) => c.NODE_ENV !== "production" || c.APPLE_SIGN_IN_KEY_FILE !== undefined, {
+      path: ["APPLE_SIGN_IN_KEY_FILE"],
+      message: "APPLE_SIGN_IN_KEY_FILE is required in production (deleting an account tells Apple to forget KWAZO, as Apple asks)",
     })
     .refine((c) => (c.TURNSTILE_SITE_KEY === undefined) === (c.TURNSTILE_SECRET_KEY === undefined), {
       path: ["TURNSTILE_SECRET_KEY"],

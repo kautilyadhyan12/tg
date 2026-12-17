@@ -1,0 +1,641 @@
+import { describe, expect, it } from "vitest";
+import type { Say } from "@app/movement";
+import type { RunExercise, WorkoutRun } from "@app/shared";
+import { readFiles, readHeard } from "../../../packages/movement/scripts/voiceLines";
+import { CAMERA_EXERCISES } from "../src/camera/cameraExercises";
+import { HOW_TO_AGAIN_MS, HOW_TO_WORKOUTS, createHowTos, howTosIn, type HowTos } from "../src/camera/howTos";
+import { COACH_WORDS, VOICE, clipOf, wordingAt, wordsFor, type Clip } from "../src/camera/voice";
+import { HOW_TO_AT_MS, HOW_TO_REST_MS, NAMED_MS, NEXT_AT_MS, READY_AT_MS, READY_REST_MS, SHORT_REST_MS, WorkoutCoach, howToOf } from "../src/camera/workoutCoach";
+import { cameraSetOf, press, startRun, type Press } from "../src/library/workoutRun";
+import { VoiceQueue } from "../src/sound/voiceQueue";
+
+// The coach through the whole workout (ROADMAP Stage 5 53j; Kd, rulings/2026-12-16-53j-plan.md): whole workouts played press by
+// press and second by second, every line and when it is said.
+//
+// THE WORST THING THIS JOB COULD DO TO A REAL PERSON: teach them another exercise's movement just before they lift, or tell
+// them in a rest that they did the set wrong, or right, when no camera saw it. That comes first.
+
+const T0 = Date.parse("2026-12-17T10:00:00.000Z");
+const DAY = 24 * 60 * 60_000;
+const sets = (n: number, target: number, rest: number | null = 60): RunExercise["sets"] => Array.from({ length: n }, () => ({ target, weightGrams: null, restSeconds: rest }));
+const exercise = (id: string, n: number, rest: number | null = 60, more: Partial<RunExercise> = {}): RunExercise => ({ exercise: id, name: id, kind: "strength", measuredIn: "reps", barbell: false, sets: sets(n, 10, rest), ...more });
+/** Counted by hand: no camera for it on this phone. */
+const squat = (n: number, rest: number | null = 60) => exercise("squat", n, rest);
+const curl = (n: number, rest: number | null = 60) => exercise("barbell_curl", n, rest);
+/** The camera counts it: the workout asks how, as it starts. */
+const cameraSquat = (n: number, rest: number | null = 60) => exercise("squat", n, rest, { camera: true });
+const cameraJump = (n: number, rest: number | null = 60) => exercise("squat_jump", n, rest, { camera: true });
+/** No how-to is recorded for it. */
+const plank = (n: number, rest: number | null = 60): RunExercise => ({ ...exercise("plank", n, rest), measuredIn: "time", sets: sets(n, 30, rest) });
+
+const wordsOf = (c: Clip): string => VOICE.lines.find((l) => l.id === c.id)?.wordings[c.index] ?? "no such line";
+const GREAT: Say = { words: COACH_WORDS.greatSet, kind: "set complete", times: 0, t: 0 };
+const PLAIN: Say = { words: COACH_WORDS.setComplete, kind: "set complete", times: 0, t: 0 };
+
+interface Line {
+  /** Seconds left of the rest it was asked for in, null outside a rest. */
+  left: number | null;
+  id: string;
+  words: string;
+}
+
+/** Every recorded clip, its place in this list the number the player knows it by, and how long it lasts. */
+const CLIPS = readHeard()?.clips ?? [];
+const fileOf = (c: Clip): number => CLIPS.findIndex((x) => x.file === `${c.id}_${String(c.index + 1)}.m4a`);
+/** How long the phone takes to start a clip, ms. */
+const START = 400;
+const HOLD_STILL: Say = { words: COACH_WORDS.holdStill, kind: "hold still", times: 0, t: 0 };
+/** The how-to as the camera's own coach says it while a set is set up. */
+const howToSay = (id: string): Say => ({ words: howToOf(id) ?? "", kind: "how to", times: 0, t: 0 });
+
+/** One workout on a phone: its presses, its clock read four times a second as the app's is, and all the coach says. */
+class Phone {
+  now: number;
+  run: WorkoutRun;
+  over = false;
+  /** What the coach asked for, and what was then really said by the app's own queue, each clip for as long as it lasts: to its end,
+   *  or cut off ("...") . */
+  lines: Line[] = [];
+  said: string[] = [];
+  hushes = 0;
+  sound = true;
+  readonly coach: WorkoutCoach;
+  private playing: { file: number; until: number } | null = null;
+  readonly queue = new VoiceQueue<number>(
+    {
+      play: (file) => {
+        this.playing = { file, until: this.now + START + (CLIPS[file]?.seconds ?? 0) * 1000 };
+        return Promise.resolve();
+      },
+      stop: () => {
+        if (this.playing !== null) this.said.push(`${CLIPS[this.playing.file]?.file.replace(/_\d+\.m4a$/, "") ?? ""}...`);
+        this.playing = null;
+      },
+      rest: () => undefined,
+    },
+    () => 0,
+    () => undefined,
+    () => this.now,
+  );
+
+  constructor(exercises: RunExercise[], readonly howTos: HowTos = createHowTos(null), at = T0, id = "11111111-1111-4111-8111-111111111111") {
+    this.now = at;
+    const run = startRun({ workoutId: id, name: "Legs", now: at, timeZone: "UTC", exercises });
+    if (run === null) throw new Error("no workout");
+    this.run = run;
+    this.coach = new WorkoutCoach(run, howTos);
+  }
+
+  press(p: Press): this {
+    const before = this.run;
+    const out = press(before, p, this.now);
+    const after = out.kind === "gone" ? null : out.run;
+    const heard = this.coach.hear(before, after, p, this.now, this.sound);
+    if (heard.hush) {
+      this.hushes += 1;
+      this.queue.hush();
+    }
+    const left = after?.phase === "rest" && after.phaseEndsAt !== null ? (after.phaseEndsAt - after.activeMs) / 1000 : null;
+    for (const c of heard.clips) this.lines.push({ left, id: c.id, words: wordsOf(c) });
+    this.say(heard.clips, heard.waits);
+    if (after === null || after.phase === "done") this.over = true;
+    if (after !== null) this.run = after;
+    return this;
+  }
+
+  private say(clips: readonly Clip[], waits: "now" | "lasting" | "after"): void {
+    this.queue.speak(clips.map(fileOf), waits, (file, heard) => {
+      const clip = clips.find((c) => fileOf(c) === file);
+      if (clip !== undefined) this.coach.told(clip, heard, this.now);
+    });
+  }
+
+  /** What the camera's own coach says, in a set of the exercise the workout is at. */
+  camera(say: Say): this {
+    const clip = this.coach.clip(say, this.run.exercises[this.run.ex]?.exercise ?? "");
+    if (clip !== null) this.say([clip], "now");
+    return this;
+  }
+
+  /** The clock runs on, and the voice with it. */
+  wait(seconds: number, step = 250): this {
+    for (let ms = 0; ms < seconds * 1000; ms += step) {
+      this.now += step;
+      while (this.playing !== null && this.playing.until <= this.now) {
+        this.said.push(CLIPS[this.playing.file]?.file.replace(/_\d+\.m4a$/, "") ?? "");
+        this.playing = null;
+        this.queue.ended();
+      }
+      if (!this.over) this.press({ kind: "tick" });
+    }
+    return this;
+  }
+
+  /** The set by hand, done after 20 s. */
+  set(): this {
+    return this.wait(20).press({ kind: "main" });
+  }
+
+  /** The set the camera counts, done after 20 s, with what the camera's coach says of it. */
+  cameraSet(say: Say = PLAIN, reps = 10): this {
+    this.wait(20);
+    return this.press({ kind: "cameraDone", of: cameraSetOf(this.run) ?? "", end: { reps, heldMs: 0, summary: null }, say });
+  }
+
+  /** What was said since the last look: each line's id, and what was left of its rest. */
+  heard(): [string, number | null][] {
+    const out = this.lines.map((l): [string, number | null] => [l.id, l.left]);
+    this.lines = [];
+    return out;
+  }
+}
+
+const ids = (phone: Phone): string[] => phone.heard().map(([id]) => id);
+
+describe("the worst thing first", () => {
+  const files = readFiles();
+  /** Every how-to's words, by the exercise whose file gives them. */
+  const cues = new Map(files.exercises.flatMap((e): [string, string][] => (e.cue === undefined ? [] : [[e.id, e.cue.words]])));
+
+  it.each([60, 30, 15])("in every rest of %i s, the name and the how-to are the coming exercise's own, whatever was done before it", (rest) => {
+    const all = CAMERA_EXERCISES.flatMap((e) => (e.libraryId === null ? [] : [e.libraryId]));
+    expect(all.length).toBeGreaterThan(10);
+    for (const before of all) {
+      for (const coming of all) {
+        if (before === coming) continue;
+        const phone = new Phone([exercise(before, 1, rest), exercise(coming, 1)]).set().wait(rest - 1);
+        const said = phone.lines.filter((l) => l.id.startsWith("how_") || l.id.startsWith("name_"));
+        expect(said.map((l) => l.id === `name_${coming}` ? "its name" : l.words), `${before} then ${coming}`).toEqual(["its name", cues.get(coming)]);
+      }
+    }
+  });
+
+  it("a Library exercise whose own file has a how-to says that one, and no exercise says another's", () => {
+    for (const e of CAMERA_EXERCISES) if (e.libraryId !== null) expect(howToOf(e.libraryId), e.libraryId).toBe(cues.get(e.libraryId) ?? null);
+    expect(howToOf("plank")).toBeNull();
+    expect(howToOf("no_such_exercise")).toBeNull();
+  });
+
+  it("no wording of a line said by the clock says how the set or the rep was done: no correction, no praise of form, no count", () => {
+    const byClock = VOICE.lines.filter((l) => l.when === "encourage" || l.when === "keep going" || l.when === "keep holding" || l.when === "rest" || l.when === "get ready" || l.when === "next exercise");
+    expect(byClock.map((l) => l.id).sort()).toEqual(["encourage", "get_ready", "keep_going", "keep_holding", "next_exercise", "rest"]);
+    const judging = /\b(you're doing|progress|nice and|form|wrong|right|correct|perfect|clean|better|best|count|depth|deep(er)?|lower|higher|straight|knees?|back|chest|elbows?|hips?|reps? (was|were)|too|not|don't)\b/i;
+    expect(byClock.flatMap((l) => l.wordings).filter((w) => judging.test(w))).toEqual(["Take a few deep breaths."]);
+  });
+
+  it("a set counted by hand, by a timer or followed is never told \"Great form.\", however well a camera set before it went", () => {
+    const phone = new Phone([cameraSquat(1), squat(1), plank(2), cameraJump(2)]).press({ kind: "way", way: "camera" }).cameraSet(GREAT);
+    expect(ids(phone)[0]).toBe("great_set");
+    phone.wait(61).set().wait(61).wait(31).wait(61).wait(31).wait(61);
+    phone.press({ kind: "way", way: "camera" }).press({ kind: "follow" }).wait(5).press({ kind: "followed", done: 10 });
+    expect(ids(phone).filter((id) => id === "great_set" || id === "good_form")).toEqual([]);
+  });
+});
+
+describe("a whole workout by hand: three sets of squats, two of curls, a minute's rest", () => {
+  it("every line, and when", () => {
+    const phone = new Phone([squat(3), curl(2)]).set();
+    expect(phone.heard()).toEqual([["set_complete", 60], ["rest", 60], ["encourage", 60]]);
+    phone.wait(61);
+    // The squat's first rest says how to do it; its later ones do not.
+    expect(phone.heard()).toEqual([["how_squat", HOW_TO_AT_MS / 1000], ["get_ready", READY_AT_MS / 1000]]);
+    phone.set().wait(61);
+    expect(phone.heard()).toEqual([["set_complete", 60], ["rest", 60], ["encourage", 60], ["get_ready", READY_AT_MS / 1000]]);
+    phone.set().wait(61);
+    expect(phone.heard()).toEqual([
+      ["set_complete", 60],
+      ["rest", 60],
+      ["encourage", 60],
+      ["next_exercise", NEXT_AT_MS / 1000],
+      ["name_barbell_curl", NEXT_AT_MS / 1000],
+      ["how_barbell_curl", NEXT_AT_MS / 1000],
+      ["get_ready", READY_AT_MS / 1000],
+    ]);
+    phone.set().wait(61);
+    expect(ids(phone)).toEqual(["set_complete", "rest", "encourage", "get_ready"]);
+    phone.set();
+    expect(phone.heard()).toEqual([["workout_complete", null]]);
+    expect(phone.over).toBe(true);
+    // Nothing was cut short.
+    expect(phone.hushes).toBe(0);
+  });
+
+  it("during a set by hand nothing is said, however long it takes", () => {
+    const phone = new Phone([squat(2)]).wait(300);
+    for (let i = 0; i < 9; i++) phone.press({ kind: "count", by: 1 }).wait(5);
+    expect(phone.heard()).toEqual([]);
+  });
+
+  it("between its first lines and its last the rest is quiet", () => {
+    const phone = new Phone([squat(2, 90)]).set();
+    phone.heard();
+    phone.wait(90 - HOW_TO_AT_MS / 1000 - 1);
+    expect(phone.heard()).toEqual([]);
+  });
+});
+
+describe("with the camera", () => {
+  it("\"Great form.\" is praise enough: no encouragement after it; a plain set has one", () => {
+    const phone = new Phone([cameraSquat(3)]).press({ kind: "way", way: "camera" }).cameraSet(GREAT);
+    expect(ids(phone)).toEqual(["great_set", "rest"]);
+    phone.wait(61);
+    phone.heard();
+    expect(ids(phone.cameraSet(PLAIN))).toEqual(["set_complete", "rest", "encourage"]);
+  });
+
+  it("a set ended with no rep done has no \"Good work.\": its end and the rest alone (the walk on the phone)", () => {
+    const phone = new Phone([cameraSquat(3)]).press({ kind: "way", way: "camera" }).cameraSet(PLAIN, 0);
+    expect(phone.run.done[0]?.done).toBe(0);
+    expect(ids(phone)).toEqual(["set_complete", "rest"]);
+    phone.wait(61);
+    phone.heard();
+    expect(ids(phone.cameraSet(PLAIN, 1))).toEqual(["set_complete", "rest", "encourage"]);
+  });
+
+  it("the how-to said as the camera's first set was set up is not said again in the rest after it", () => {
+    const phone = new Phone([cameraSquat(2)]).press({ kind: "way", way: "camera" });
+    expect(phone.coach.howToDue("squat", phone.now)).toBe(true);
+    phone.camera(howToSay("squat"));
+    // Being said, it is not due a second time; heard, it is said.
+    expect(phone.coach.howToDue("squat", phone.now)).toBe(false);
+    phone.cameraSet().wait(61);
+    expect(ids(phone)).toEqual(["set_complete", "rest", "encourage", "get_ready"]);
+  });
+
+  it("the how-to said in the rest before is not said again as the camera's set is set up", () => {
+    const phone = new Phone([cameraSquat(1), cameraJump(2)]).press({ kind: "way", way: "hand" }).set().wait(61);
+    expect(ids(phone)).toContain("how_squat_jump");
+    expect(phone.coach.howToDue("squat_jump", phone.now)).toBe(false);
+  });
+
+  it("before an exercise the workout asks about, no \"Get ready.\": the member begins it by answering", () => {
+    const phone = new Phone([squat(1), cameraJump(1)]).set().wait(61);
+    expect(ids(phone)).toEqual(["set_complete", "rest", "encourage", "next_exercise", "name_squat_jump", "how_squat_jump"]);
+  });
+
+  it("an exercise the workout no longer asks about begins by itself after the rest, so \"Get ready.\" is said before it", () => {
+    const phone = new Phone([cameraSquat(1), cameraJump(1)]).press({ kind: "way", way: "camera" });
+    phone.camera(howToSay("squat")).cameraSet().wait(61);
+    expect(ids(phone)).toEqual(["set_complete", "rest", "encourage", "next_exercise", "name_squat_jump", "how_squat_jump", "get_ready"]);
+    expect([phone.run.phase, phone.run.way]).toEqual(["set", "camera"]);
+  });
+
+  it("followed with the clip: its timer has said the set is complete, and says \"Get ready.\" itself", () => {
+    const phone = new Phone([cameraSquat(2)]).press({ kind: "way", way: "camera" }).press({ kind: "follow" }).wait(40).press({ kind: "followed", done: 10 });
+    expect(ids(phone)).toEqual(["rest", "encourage"]);
+    phone.wait(61);
+    expect(ids(phone)).toEqual(["how_squat"]);
+  });
+});
+
+describe("a short rest, and none", () => {
+  it.each([15, 29])("%i s before the same exercise: the set's end and \"Get ready.\" alone, no how-to", (rest) => {
+    const phone = new Phone([squat(2, rest)]).set().wait(rest + 1);
+    expect(phone.heard()).toEqual([["set_complete", rest], ["get_ready", READY_AT_MS / 1000]]);
+  });
+
+  it("the shortest rest with its own lines has them, and they fit", () => {
+    const phone = new Phone([squat(2, SHORT_REST_MS / 1000)]).set().wait(31);
+    expect(ids(phone)).toEqual(["set_complete", "rest", "encourage", "how_squat", "get_ready"]);
+  });
+
+  // Kd, 2026-12-17: "the next exrcise and how to do it etc is not talking when after a rest a new exrcise comes".
+  it("15 s before another exercise: announced at once, with its name and how to do it, which leaves no room for \"Get ready.\"", () => {
+    const phone = new Phone([squat(1, 15), curl(2, 15)]).set().wait(16);
+    expect(phone.heard()).toEqual([["set_complete", 15], ["next_exercise", 15], ["name_barbell_curl", 15], ["how_barbell_curl", 15]]);
+    // Asked how it is counted, the same.
+    expect(ids(new Phone([squat(1, 15), cameraJump(1)]).set().wait(16))).toEqual(["set_complete", "next_exercise", "name_squat_jump", "how_squat_jump"]);
+  });
+
+  it("the how-to heard in three workouts: its name still, and then there is room for \"Get ready.\"", () => {
+    const howTos = createHowTos(null);
+    for (const n of [1, 2, 3]) howTos.said("barbell_curl", `w${String(n)}`, T0 - DAY);
+    expect(ids(new Phone([squat(1, 15), curl(1)], howTos).set().wait(16))).toEqual(["set_complete", "next_exercise", "name_barbell_curl", "get_ready"]);
+  });
+
+  it("a rest of 22 to 29 s has room for both; one under 15 s for the name alone", () => {
+    expect(ids(new Phone([squat(1, 22), curl(1)]).set().wait(23))).toEqual(["set_complete", "next_exercise", "name_barbell_curl", "how_barbell_curl", "get_ready"]);
+    expect(ids(new Phone([squat(1, 10), curl(1)]).set().wait(11))).toEqual(["set_complete", "next_exercise", "name_barbell_curl", "get_ready"]);
+  });
+
+  it("an exercise whose name is not recorded is still announced, and shown on the screen", () => {
+    expect(ids(new Phone([squat(1, 15), exercise("a_new_one", 1)]).set().wait(16))).toEqual(["set_complete", "next_exercise", "get_ready"]);
+  });
+
+  it("a long rest cut to a short one before the exercise was announced: announced at once, with its how-to where there is time", () => {
+    const cut = new Phone([squat(1, 45), curl(1)]).set().wait(12);
+    cut.heard();
+    // 33 s left, then 18.
+    cut.press({ kind: "rest", by: -1 }).wait(1);
+    expect(ids(cut)).toEqual(["next_exercise", "name_barbell_curl", "how_barbell_curl"]);
+    const shorter = new Phone([squat(1, 30), curl(1)]).set().wait(5);
+    shorter.heard();
+    // 25 s left, then 10.
+    shorter.press({ kind: "rest", by: -1 }).wait(11);
+    expect(ids(shorter)).toEqual(["next_exercise", "name_barbell_curl", "get_ready"]);
+  });
+
+  it("a short rest made long after the how-to: \"Get ready.\" has its room again, and nothing is said twice", () => {
+    const phone = new Phone([squat(1, 15), curl(1)]).set().wait(5);
+    phone.heard();
+    phone.press({ kind: "rest", by: 1 }).wait(26);
+    expect(ids(phone)).toEqual(["get_ready"]);
+  });
+
+  it("no rest: the set's end; another exercise's name too, and how to do it where the camera waits for the person", () => {
+    expect(ids(new Phone([squat(2, null)]).set())).toEqual(["set_complete"]);
+    expect(ids(new Phone([squat(1, null), curl(1)]).set())).toEqual(["set_complete", "next_exercise", "name_barbell_curl"]);
+    const camera = new Phone([cameraSquat(1, null), cameraJump(1)]).press({ kind: "way", way: "camera" }).cameraSet();
+    expect(ids(camera)).toEqual(["set_complete", "next_exercise", "name_squat_jump", "how_squat_jump"]);
+    // Said there, the camera does not say it again as it sets up.
+    expect(camera.coach.howToDue("squat_jump", camera.now)).toBe(false);
+  });
+
+  // Round one, H5.
+  it.each([0.5, 1.25, 2, 3, 5])("no rest, and the next camera screen speaks %f s after the set's end: the name and the how-to are still heard, whole", (after) => {
+    const phone = new Phone([cameraSquat(1, null), cameraJump(1)]).press({ kind: "way", way: "camera" }).cameraSet().wait(after).camera(HOLD_STILL).wait(20);
+    expect(phone.said.filter((id) => id !== "hold_still")).toEqual(["set_complete", "next_exercise", "name_squat_jump", "how_squat_jump"]);
+    expect(phone.said.filter((id) => id === "hold_still").length).toBeLessThanOrEqual(1);
+    expect(phone.coach.howToDue("squat_jump", phone.now)).toBe(false);
+  });
+
+  // Round one, L1.
+  it.each([5, 7.5, 8.5, 10])("a rest of 30 s cut by 15 s after %f s: the next exercise's name is heard, whatever else there is time for", (after) => {
+    const phone = new Phone([squat(1, 30), curl(1)]).set().wait(after).press({ kind: "rest", by: -1 }).wait(25);
+    const at = phone.said.indexOf("next_exercise");
+    expect(phone.said[at + 1]).toBe("name_barbell_curl");
+  });
+
+  // Round one, L2.
+  it("the how-to cut off by Skip rest, or by Pause, is still owed: the camera says it as its set is set up, or the next rest does", () => {
+    const skipped = new Phone([cameraSquat(1, 60), cameraJump(2)]).press({ kind: "way", way: "camera" }).cameraSet().wait(46);
+    expect(skipped.coach.howToDue("squat_jump", skipped.now)).toBe(false);
+    skipped.press({ kind: "main" });
+    expect(skipped.said.at(-1)).toBe("how_squat_jump...");
+    expect(skipped.coach.howToDue("squat_jump", skipped.now)).toBe(true);
+    const paused = new Phone([squat(3)]).set().wait(48).press({ kind: "pause" }).press({ kind: "resume" }).wait(20);
+    expect(paused.said).toContain("how_squat...");
+    paused.said = [];
+    expect(paused.set().wait(61).said).toContain("how_squat");
+  });
+
+  it("every line asked for in a whole workout by hand is heard to its end, in its order", () => {
+    const phone = new Phone([squat(2, 60), curl(2, 30), exercise("squat_jump", 2, 15)]);
+    while (!phone.over) phone.set().wait(61);
+    phone.wait(10);
+    expect(phone.said).toEqual(phone.lines.map((l) => l.id));
+    expect(phone.said.at(-1)).toBe("workout_complete");
+  });
+
+  it("the how-to a short rest had no room for is still owed to the next rest that has", () => {
+    const squats = { ...squat(3), sets: [{ target: 10, weightGrams: null, restSeconds: 15 }, { target: 10, weightGrams: null, restSeconds: 60 }, { target: 10, weightGrams: null, restSeconds: 60 }] };
+    const phone = new Phone([squats]).set().wait(16);
+    expect(ids(phone)).not.toContain("how_squat");
+    expect(ids(phone.set().wait(61))).toContain("how_squat");
+  });
+});
+
+describe("an exercise with no how-to recorded", () => {
+  it("has the rest's other lines", () => {
+    const phone = new Phone([squat(1), plank(2)]).set().wait(61);
+    expect(ids(phone)).toEqual(["set_complete", "rest", "encourage", "next_exercise", "name_plank", "get_ready"]);
+    // Its timer ends the set by itself: said from the clock, as from a press.
+    phone.wait(30);
+    expect(ids(phone)).toEqual(["set_complete", "rest", "encourage"]);
+  });
+});
+
+describe("the rest changed, left or paused", () => {
+  it("Skip rest stops what is being said, and says nothing more of it", () => {
+    const phone = new Phone([squat(2)]).set().wait(47);
+    phone.heard();
+    phone.press({ kind: "main" });
+    expect([phone.hushes, phone.heard()]).toEqual([1, []]);
+  });
+
+  it("Pause stops it; paused nothing is said; resumed, the rest of the lines come at their times", () => {
+    const phone = new Phone([squat(2)]).set().wait(30);
+    phone.heard();
+    phone.press({ kind: "pause" }).wait(120);
+    expect([phone.hushes, phone.heard()]).toEqual([1, []]);
+    phone.press({ kind: "resume" }).wait(31);
+    expect(phone.heard()).toEqual([["how_squat", HOW_TO_AT_MS / 1000], ["get_ready", READY_AT_MS / 1000]]);
+  });
+
+  it("15 s more after the next exercise was named: it is not named again, nor its how-to said again; \"Get ready.\" is", () => {
+    const phone = new Phone([squat(1), curl(1)]).set().wait(50);
+    expect(ids(phone)).toEqual(["set_complete", "rest", "encourage", "next_exercise", "name_barbell_curl", "how_barbell_curl"]);
+    phone.press({ kind: "rest", by: 1 }).wait(26);
+    expect(ids(phone)).toEqual(["get_ready"]);
+  });
+
+  it("a camera set ended while paused: its end is said, the rest, which waits, is not", () => {
+    const phone = new Phone([cameraSquat(2)]).press({ kind: "way", way: "camera" }).wait(10).press({ kind: "pause" });
+    phone.press({ kind: "cameraDone", of: cameraSetOf(phone.run) ?? "", end: { reps: 4, heldMs: 0, summary: null }, say: PLAIN });
+    expect(ids(phone)).toEqual(["set_complete"]);
+  });
+
+  it("End, and Skip exercise, stop the voice and say nothing", () => {
+    const ended = new Phone([squat(2)]).set().wait(5);
+    ended.heard();
+    ended.press({ kind: "end" });
+    expect([ended.hushes, ended.heard()]).toEqual([1, []]);
+    const skipped = new Phone([squat(2), curl(1)]).wait(5).press({ kind: "skipExercise" });
+    expect([skipped.hushes, skipped.heard()]).toEqual([1, []]);
+    // Ended with nothing done, the workout is gone.
+    const gone = new Phone([squat(2)]).wait(5).press({ kind: "end" });
+    expect([gone.hushes, gone.heard()]).toEqual([1, []]);
+  });
+});
+
+describe("the app away, and sound off", () => {
+  it("back after a while, nothing of what was missed is said", () => {
+    const phone = new Phone([plank(3)]).wait(11);
+    phone.now += 55_000;
+    phone.press({ kind: "tick" });
+    expect(phone.run.done).toHaveLength(1);
+    expect(phone.heard()).toEqual([]);
+    const other = new Phone([plank(3)]).wait(11);
+    other.now += 55_000;
+    other.press({ kind: "back" });
+    expect(other.run.done).toHaveLength(1);
+    expect(other.heard()).toEqual([]);
+  });
+
+  it("sound off: nothing is said, and the how-to not heard is still owed once it is on", () => {
+    const phone = new Phone([squat(3)]);
+    phone.sound = false;
+    phone.set().wait(61);
+    expect(phone.heard()).toEqual([]);
+    phone.sound = true;
+    expect(ids(phone.set().wait(61))).toContain("how_squat");
+  });
+});
+
+// Kd, 2026-12-17: "if same thing is said i over and over a regular user will get annoyed".
+describe("a member who trains every day", () => {
+  /** Five exercises of three sets, a minute's rest: every line of one workout, in words. */
+  const everyday = (howTos: HowTos, at: number, id: string): string[] => {
+    const phone = new Phone([squat(3), curl(3), exercise("squat_jump", 3), exercise("sumo_squat", 3), exercise("calf_raise", 3)], howTos, at, id);
+    while (!phone.over) phone.set().wait(61);
+    return phone.lines.map((l) => l.words);
+  };
+  const idOf = (n: number): string => `11111111-1111-4111-8111-${String(n).padStart(12, "0")}`;
+  const linesOf = (when: string): readonly string[] => VOICE.lines.find((l) => l.when === when)?.wordings ?? [];
+
+  it("in one workout no encouragement is heard twice, and no other line comes back before all its wordings were heard", () => {
+    const said = everyday(createHowTos(null), T0, idOf(1));
+    const praise = said.filter((w) => linesOf("encourage").includes(w));
+    expect(praise).toHaveLength(14);
+    expect(new Set(praise).size).toBe(14);
+    for (const when of ["set complete", "rest", "get ready", "next exercise"]) {
+      const of = linesOf(when);
+      const heard = said.filter((w) => of.includes(w));
+      expect(heard.length, when).toBeGreaterThan(3);
+      heard.forEach((w, i) => {
+        expect(heard.slice(Math.max(0, i - of.length + 1), i), when).not.toContain(w);
+      });
+    }
+  });
+
+  it("the next day's workout says them in another order", () => {
+    const howTos = createHowTos(null);
+    const days = [1, 2, 3, 4, 5].map((n) => everyday(howTos, T0 + n * DAY, idOf(n)).filter((w) => linesOf("encourage").includes(w)).join(" "));
+    expect(new Set(days).size).toBe(5);
+  });
+
+  it("each line heard every set has at least six wordings, a hold's five, and the encouragement more than a workout of 15 sets needs", () => {
+    expect(linesOf("keep holding").length).toBeGreaterThanOrEqual(5);
+    for (const when of ["halfway", "two more", "last one", "set complete", "get ready", "rest", "keep going"]) expect(linesOf(when).length, when).toBeGreaterThanOrEqual(6);
+    expect(linesOf("encourage").length).toBeGreaterThanOrEqual(15);
+  });
+
+  it("the how-to is heard once a workout, in the first three with the exercise, then no more", () => {
+    const howTos = createHowTos(null);
+    const squats = howToOf("squat") ?? "";
+    const heard = Array.from({ length: 30 }, (_, n) => everyday(howTos, T0 + n * DAY, idOf(n)).filter((w) => w === squats).length);
+    expect(heard).toEqual([1, 1, 1, ...Array.from({ length: 27 }, () => 0)]);
+    expect(HOW_TO_WORKOUTS).toBe(3);
+  });
+
+  it("not done for 30 days, it is heard again, once, in the workout that comes back to it", () => {
+    const howTos = createHowTos(null);
+    const squats = howToOf("squat") ?? "";
+    const on = (day: number): number => everyday(howTos, T0 + day * DAY, idOf(day)).filter((w) => w === squats).length;
+    expect([0, 1, 2, 3].map(on)).toEqual([1, 1, 1, 0]);
+    // 29 days after the last, 31 days after that, and the day after.
+    expect([32, 63, 64].map(on)).toEqual([0, 1, 0]);
+  });
+});
+
+describe("the wordings' order", () => {
+  it.each([1, 2, 5, 6, 12, 20])("%i wordings: each once before any comes back, over and over", (count) => {
+    for (const order of ["", "a", "b", "workout/3"]) {
+      const said = Array.from({ length: count * 3 }, (_, times) => wordingAt("line", count, times, order));
+      for (let from = 0; from + count <= said.length; from++) expect(new Set(said.slice(from, from + count)).size).toBe(count);
+    }
+  });
+
+  it("with no order, the file's own; with one, the same each time it is asked; two lines of one workout differ", () => {
+    expect([0, 1, 2, 3].map((t) => wordingAt("x", 4, t, ""))).toEqual([0, 1, 2, 3]);
+    const of = (line: string, order: string) => Array.from({ length: 12 }, (_, t) => wordingAt(line, 12, t, order)).join();
+    expect(of("x", "w")).toBe(of("x", "w"));
+    expect(of("x", "w")).not.toBe(of("y", "w"));
+    expect(of("x", "w")).not.toBe(of("x", "v"));
+  });
+
+  it("any wording may come first: over many workouts each is first about as often", () => {
+    const first = Array.from({ length: 2000 }, (_, i) => wordingAt("encourage", 20, 0, `workout ${String(i)}`));
+    const times = Array.from({ length: 20 }, (_, w) => first.filter((f) => f === w).length);
+    expect(Math.min(...times)).toBeGreaterThan(60);
+    expect(Math.max(...times)).toBeLessThan(140);
+  });
+
+  it("the words on the screen find the line whatever wording is said; words no line has say nothing", () => {
+    expect(clipOf({ words: wordsFor("halfway"), times: 1 })).toEqual({ id: "halfway", index: 1 });
+    expect(clipOf({ words: "Jump higher.", times: 0 })).toBeNull();
+  });
+});
+
+describe("what the phone keeps of the how-tos", () => {
+  const file = (text: string | null) => {
+    const kept = { text, writes: 0 };
+    return { kept, store: { read: () => Promise.resolve(kept.text), write: (t: string) => { kept.text = t; kept.writes += 1; return Promise.resolve(); } } };
+  };
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+  it("kept over a closed app: the fourth workout, after the file is read again, says none", async () => {
+    const { store, kept } = file(null);
+    for (const n of [1, 2, 3]) {
+      const howTos = createHowTos(store);
+      await howTos.ready;
+      expect(howTos.due("squat", `w${String(n)}`, T0 + n * DAY), String(n)).toBe(true);
+      howTos.said("squat", `w${String(n)}`, T0 + n * DAY);
+      howTos.done("squat", `w${String(n)}`, T0 + n * DAY);
+      await settled();
+      // Opened again in the middle of the same workout: not said a second time.
+      const again = createHowTos(store);
+      await again.ready;
+      expect(again.due("squat", `w${String(n)}`, T0 + n * DAY)).toBe(false);
+    }
+    const fourth = createHowTos(store);
+    await fourth.ready;
+    expect(fourth.due("squat", "w4", T0 + 4 * DAY)).toBe(false);
+    expect(fourth.due("barbell_curl", "w4", T0 + 4 * DAY)).toBe(true);
+    expect(kept.text).toContain("squat");
+  });
+
+  it("back after 30 days with a set already done, it is still owed for that workout", () => {
+    const howTos = createHowTos(null);
+    for (const n of [1, 2, 3]) howTos.said("squat", `w${String(n)}`, T0);
+    const later = T0 + HOW_TO_AGAIN_MS;
+    howTos.done("squat", "back", later);
+    expect(howTos.due("squat", "back", later + 60_000)).toBe(true);
+    howTos.said("squat", "back", later + 60_000);
+    expect(howTos.due("squat", "back", later + 120_000)).toBe(false);
+  });
+
+  it.each([["not JSON", "{"], ["a list", "[1,2]"], ["nothing", ""], ["null", "null"], ["an exercise with fields missing", '{"squat":{"workouts":3}}'], ["wrong kinds", '{"squat":{"workouts":"3","at":1,"workoutId":"w","due":true,"said":true}}']])("a file that cannot be read (%s) starts again", (_, text) => {
+    expect(howTosIn(text).size).toBe(0);
+  });
+
+  it("what was said while the file was still being read is not lost, and the file's other exercises are kept", async () => {
+    const { store, kept } = file('{"squat":{"workouts":3,"at":1,"workoutId":"old","due":true,"said":true}}');
+    const howTos = createHowTos(store);
+    howTos.said("barbell_curl", "w", T0);
+    await howTos.ready;
+    await settled();
+    expect(Object.keys(JSON.parse(kept.text ?? "{}") as object).sort()).toEqual(["barbell_curl", "squat"]);
+  });
+});
+
+describe("the recorded clips fit their places in a rest", () => {
+  const clips = readHeard()?.clips ?? [];
+  const longest = (prefix: string): number => Math.max(...clips.filter((c) => c.file.startsWith(prefix)).map((c) => c.seconds)) * 1000;
+  /** "Next exercise.", a name and a how-to, each the longest of its kind. */
+  const announced = START + longest("next_exercise_") + START + longest("name_") + START + longest("how_");
+  const files = readFiles();
+
+  it("the longest how-to, after the longest \"Next exercise.\", ends before \"Get ready.\"; and that before the last 3 s' beeps", () => {
+    expect(clips.length).toBeGreaterThan(0);
+    expect(HOW_TO_AT_MS - START - longest("how_")).toBeGreaterThan(READY_AT_MS);
+    expect(announced).toBeLessThanOrEqual(NAMED_MS);
+    expect(NEXT_AT_MS - announced).toBeGreaterThan(READY_AT_MS);
+    expect(READY_AT_MS - START - longest("get_ready_")).toBeGreaterThan(3000);
+  });
+
+  it("in a short rest another exercise's name and how-to end with the rest, and leave room for \"Get ready.\" from 22 s; every recorded pair", () => {
+    const end = START + longest("set_complete_");
+    const pairs = files.exercises.map((e) => {
+      const clip = (prefix: string) => (clips.find((c) => c.file === `${prefix}${e.id}_1.m4a`)?.seconds ?? 0) * 1000;
+      return [e.id, end + START + longest("next_exercise_") + START + clip("name_") + START + clip("how_")] as const;
+    });
+    expect(pairs.filter(([, ms]) => ms > HOW_TO_REST_MS)).toEqual([]);
+    expect(pairs.filter(([, ms]) => ms > READY_REST_MS - READY_AT_MS)).toEqual([]);
+  });
+
+  it("the shortest rest with its own lines is quiet between its first and its last", () => {
+    const first = START + longest("set_complete_") + START + longest("rest_") + START + longest("encourage_");
+    expect(SHORT_REST_MS - first - NEXT_AT_MS).toBeGreaterThan(4000);
+  });
+});

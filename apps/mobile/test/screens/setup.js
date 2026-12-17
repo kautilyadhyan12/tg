@@ -28,8 +28,42 @@ jest.mock("react-native-webview", () => {
   }
   return { WebView, boxes };
 });
+// RevenueCat's package runs only on a phone; a screen test hands the app its own store (21e-ii). Its codes are its own.
+jest.mock("react-native-purchases", () => ({
+  __esModule: true,
+  default: {},
+  PURCHASES_ERROR_CODE: {
+    PURCHASE_CANCELLED_ERROR: "1",
+    STORE_PROBLEM_ERROR: "2",
+    PURCHASE_NOT_ALLOWED_ERROR: "3",
+    PRODUCT_ALREADY_PURCHASED_ERROR: "6",
+    RECEIPT_ALREADY_IN_USE_ERROR: "7",
+    NETWORK_ERROR: "10",
+    PAYMENT_PENDING_ERROR: "20",
+    OFFLINE_CONNECTION_ERROR: "35",
+  },
+}));
 // Google's package runs only on a phone; a screen test hands the app its own Google instead.
 jest.mock("react-native-nitro-google-signin", () => ({ GoogleOneTapSignIn: {} }));
+// Apple's package (41k-i): its box is a test's own (`apple`); its button a plain press, under Apple's own words; it is
+// offered only where a test says so (`appleHere`).
+jest.mock("expo-apple-authentication", () => {
+  const { Pressable, Text } = require("react-native");
+  const React = require("react");
+  return {
+    isAvailableAsync: jest.fn(() => Promise.resolve(false)),
+    signInAsync: jest.fn(() => Promise.reject(Object.assign(new Error("no Apple box in a test"), { code: "ERR_REQUEST_FAILED" }))),
+    AppleAuthenticationScope: { FULL_NAME: 0, EMAIL: 1 },
+    AppleAuthenticationButtonType: { SIGN_IN: 0, CONTINUE: 1, SIGN_UP: 2 },
+    AppleAuthenticationButtonStyle: { WHITE: 0, WHITE_OUTLINE: 1, BLACK: 2 },
+    AppleAuthenticationButton: ({ onPress, testID, buttonType }) =>
+      React.createElement(
+        Pressable,
+        { onPress, testID, accessibilityRole: "button", accessibilityLabel: buttonType === 1 ? "Continue with Apple" : "Sign in with Apple" },
+        React.createElement(Text, null, buttonType === 1 ? "Continue with Apple" : "Sign in with Apple"),
+      ),
+  };
+});
 // The screen's brightness and keeping it awake are the phone's own; a test reads what was asked.
 jest.mock("expo-brightness", () => ({
   getBrightnessAsync: jest.fn(() => Promise.resolve(0.4)),
@@ -135,7 +169,7 @@ jest.mock("expo-camera", () => {
   const { createElement, forwardRef, useCallback, useEffect, useImperativeHandle, useState } = require("react");
   const { View } = require("react-native");
   const granted = { granted: true, canAskAgain: true, status: "granted", expires: "never" };
-  const camera = { permission: granted, afterAsk: granted, asked: 0, pictures: 0, fails: false };
+  const camera = { permission: granted, afterAsk: granted, asked: 0, pictures: 0, fails: false, late: false };
   const CameraView = forwardRef(function CameraView(props, ref) {
     useImperativeHandle(ref, () => ({
       takePictureAsync: () => {
@@ -159,9 +193,15 @@ jest.mock("expo-camera", () => {
     });
   });
   // As Expo's hook: read once when first shown; asked, the phone's answer becomes its setting; read again, the setting as it
-  // is now (a test changes `camera.permission` for one changed in the phone's settings), never asked.
+  // is now (a test changes `camera.permission` for one changed in the phone's settings), never asked. `late`: nothing is known
+  // (null) until a moment after it is first shown, as on a phone.
   function useCameraPermissions() {
-    const [now, setNow] = useState(camera.permission);
+    const [now, setNow] = useState(camera.late ? null : camera.permission);
+    useEffect(() => {
+      if (!camera.late) return undefined;
+      const timer = setTimeout(() => setNow(camera.permission), 20);
+      return () => clearTimeout(timer);
+    }, []);
     const ask = useCallback(() => {
       camera.asked += 1;
       camera.permission = camera.afterAsk;
@@ -258,6 +298,8 @@ jest.mock("expo-notifications", () => {
     afterAsk: off,
     asked: 0,
     token: "phone-address-1",
+    // "ios" on an iPhone's tests: Apple's address, as Expo's package hands it there (41j-ii).
+    tokenType: "android",
     presented: [],
     dismissed: [],
     dismissedAll: 0,
@@ -274,7 +316,7 @@ jest.mock("expo-notifications", () => {
   };
   // Listeners stay: the app listens for taps from the moment it starts, once.
   const reset = () => {
-    Object.assign(notifications, { permission: off, afterAsk: off, asked: 0, token: "phone-address-1", presented: [], dismissed: [], dismissedAll: 0, unregistered: 0, last: null, handler: null, channels: [], channelsOff: [], scheduled: [] });
+    Object.assign(notifications, { permission: off, afterAsk: off, asked: 0, token: "phone-address-1", tokenType: "android", presented: [], dismissed: [], dismissedAll: 0, unregistered: 0, last: null, handler: null, channels: [], channelsOff: [], scheduled: [] });
   };
   return {
     notifications,
@@ -294,7 +336,7 @@ jest.mock("expo-notifications", () => {
       notifications.permission = notifications.afterAsk;
       return Promise.resolve(notifications.afterAsk);
     },
-    getDevicePushTokenAsync: () => Promise.resolve({ type: "android", data: notifications.token }),
+    getDevicePushTokenAsync: () => Promise.resolve({ type: notifications.tokenType, data: notifications.token }),
     addPushTokenListener: (listener) => {
       notifications.tokenListeners.push(listener);
       return { remove: () => { notifications.tokenListeners = notifications.tokenListeners.filter((one) => one !== listener); } };
@@ -759,9 +801,13 @@ jest.mock("../../src/sound/soundNative", () => {
     sounds,
     soundNative: {
       play: (name) => sounds.played.push(name),
-      speak: (clip, lasting) => {
-        sounds.spoken.push(clip);
-        if (lasting === true) sounds.lasting.push(clip);
+      // Each clip is heard to its end at once, as whoever asked is told on a phone.
+      speak: (clips, waits, told) => {
+        for (const clip of [clips].flat()) {
+          sounds.spoken.push(clip);
+          if (waits === "lasting") sounds.lasting.push(clip);
+          told?.(clip, true);
+        }
       },
       hush: () => {
         sounds.hushed += 1;
@@ -776,11 +822,13 @@ jest.mock("../../src/sound/soundNative", () => {
 // `locationOff` for Android 11 and older with Location off (37n). Watching is refused while Nearby devices is, as the
 // Android code refuses it: `watches` lists only the watches it took, `asks` counts every watch asked, refused or not.
 // `finding`: the Android code is listening for the watched monitor before connecting it (37n).
+// An iPhone's own Bluetooth box (41e): `canAsk` while it can still be shown, `askAnswer` what the person presses in it
+// ("granted" allows Bluetooth, "blocked" leaves only Settings), `askCount` the times it was shown.
 // Pairing (37f-ii-b): `bonded` is the phone's list of paired devices, `pairs` the addresses asked to pair,
 // `pairAnswer` what asking says, and `bond(device, state)` hands over one of Android's paired-or-not messages and
 // is what asking a device's state says after it (`silent` keeps the message from the app, as a lost one).
 jest.mock("../../src/heart/heartNative", () => {
-  const fresh = () => ({ radio: "on", allowed: true, locationOff: false, finding: false, asks: 0, missing: false, near: [], watched: null, watches: [], waiting: [], scans: 0, bonded: [], pairs: [], pairAnswer: "started", states: {}, asked: 0 });
+  const fresh = () => ({ radio: "on", allowed: true, locationOff: false, finding: false, asks: 0, missing: false, near: [], watched: null, watches: [], waiting: [], scans: 0, bonded: [], pairs: [], pairAnswer: "started", states: {}, asked: 0, canAsk: false, askAnswer: "granted", askCount: 0 });
   const strap = { ...fresh(), found: new Set(), bonds: new Set() };
   strap.send = (id, bytes, at = Date.now()) => {
     strap.waiting.push({ device: id, at, bytes });
@@ -797,6 +845,14 @@ jest.mock("../../src/heart/heartNative", () => {
   const native = {
     radio: () => strap.radio,
     allowed: () => strap.allowed,
+    canAsk: () => strap.canAsk,
+    ask: () => {
+      if (!strap.canAsk) return Promise.resolve(strap.allowed ? "granted" : "blocked");
+      strap.askCount += 1;
+      strap.canAsk = false;
+      strap.allowed = strap.askAnswer === "granted";
+      return Promise.resolve(strap.askAnswer);
+    },
     locationOff: () => strap.locationOff,
     scan: () => {
       if (strap.radio !== "on" || !strap.allowed || strap.locationOff) return false;
@@ -881,6 +937,9 @@ jest.mock("../../src/watch/healthNative", () => {
     weightAsks: 0,
     allAsks: 0,
     pending: false,
+    // An iPhone's Apple Health (41f-i): a test hands in the app's own `appleHealthNative` over its own Apple, and the app
+    // reads that in place of this Android stand-in.
+    apple: null,
   });
   const health = fresh();
   health.whole = (s) => ({ ...s, points: s.route === "data" ? (health.routes[s.id] ?? []) : [], segments: [], heart: [], distance: [[s.startMs, s.endMs, 5000]], kcal: [[s.startMs, s.endMs, 320]] });
@@ -953,7 +1012,7 @@ jest.mock("../../src/watch/healthNative", () => {
   return {
     health,
     get healthNative() {
-      return health.missing ? null : native;
+      return health.missing ? null : (health.apple ?? native);
     },
   };
 });

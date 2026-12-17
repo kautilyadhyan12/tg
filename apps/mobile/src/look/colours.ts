@@ -50,6 +50,8 @@ export const colours = {
   track: "rgba(255,255,255,0.08)",
   line: "rgba(255,255,255,0.06)",
   lineStrong: "rgba(255,255,255,0.10)",
+  /** The picked half of a grey switch (Food's 7 days or 30 days, 21e-iv-a): white words on it, no orange. */
+  switchOn: "rgba(255,255,255,0.13)",
   /** A ticket's dashed edge (Invite a friend, 20a, as Kd's drawing of 2026-11-06). */
   ticketEdge: "rgba(255,255,255,0.16)",
   text: "rgba(255,255,255,0.95)",
@@ -295,14 +297,25 @@ export const floatFade =
 export const pictureFadeUnderWords =
   "linear-gradient(to top, rgba(10,9,8,1) 0%, rgba(10,9,8,0.82) 20%, rgba(10,9,8,0.18) 55%, rgba(10,9,8,0.62) 100%)";
 
+/** Behind the phone's clock while a page's picture slides up under it (21j): as dark at the very top as the pictures' own
+ *  fades are there, still a little at the clock's foot (`clock` tall), and none `below` it, so it never has an edge. */
+export function clockShade(clock: number, below: number): string {
+  const foot = Math.round((clock / (clock + below)) * 100);
+  return `linear-gradient(to bottom, rgba(10,9,8,0.55) 0%, rgba(10,9,8,0.4) ${String(foot)}%, rgba(10,9,8,0) 100%)`;
+}
+
 /** Over a whole picture on its own colour (an exercise's, 62a): darker only at the very top, under the phone's clock,
  *  and running into the page's black at its foot; never over the person. */
 export const wholePictureFade =
   "linear-gradient(to bottom, rgba(10,9,8,0.55) 0%, rgba(10,9,8,0) 12%, rgba(10,9,8,0) 94%, rgba(10,9,8,1) 100%)";
+/** How much of a whole picture's height its fade takes from clear to the page's black: its last 6%. */
+export const wholePictureBlackFoot = 0.06;
 /** The same at the top of a workout (62b): darker and deeper at the top, where the workout's name, its time, Pause and End
  *  sit over the exercise's own grey. */
 export const workoutPictureFade =
   "linear-gradient(to bottom, rgba(10,9,8,0.72) 0%, rgba(10,9,8,0.4) 16%, rgba(10,9,8,0) 27%, rgba(10,9,8,0) 95%, rgba(10,9,8,1) 100%)";
+/** How much of a workout's picture its fade takes from clear to the page's black: its last 5%. */
+export const workoutPictureBlackFoot = 0.05;
 
 /** Under the Running page's START, over the page's foot: the page fading out as it scrolls under it. */
 export const dockShade = "linear-gradient(to bottom, rgba(10,9,8,0) 0%, rgba(10,9,8,0.9) 30%, rgba(10,9,8,1) 100%)";

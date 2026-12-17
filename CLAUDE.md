@@ -358,6 +358,13 @@ every size, a Samsung Fold or an iPhone Duo opened, the phone's largest text.
 - A screen built before 2026-10-28 gets the same check the next time a job touches it; the screens
   still owed it are listed in `handoff/2026-10-27-31b.md`.
 
+**No job runs the iPhone walk; it runs twice (Kd, 2026-12-16, `rulings/2026-12-16-41j-i.md`).** No job runs it, before
+or after its merge; the quick check (the iPhone app builds and opens) stays at every phone change. A job that adds or
+changes an iPhone screen updates the walk's list (`apps/mobile/walk/flows/screens`) and does not run it. The full walk on
+all four iPhones (`gh workflow run iPhone --ref master -f what=walk`) runs twice: after 41k, before friends are invited to
+TestFlight, and after 41l, before anything goes to Apple. No build goes to testers or to Apple until it is green. If one
+iPhone fails, only that one walks again (`-f iphone=<its key>`).
+
 **Exercises (Kd, 2026-11-16, `rulings/2026-11-16-movement-engine.md`; spec Part 2 §12, read
 whole before any plan in an exercise folder).** The counting and the form check are made
 fresh: never a rule added on top of the old counter in `packages/engine`, which only the
@@ -378,7 +385,9 @@ is either checked by the camera or marked "the camera cannot see this from here"
 exercise is done when it passes the proof table (spec §12.5) and its generated clip passes
 its own rules; one that does not pass is published as "count by hand". Kd tries one
 exercise of each kind of movement on the phone, never each exercise. The coach's lines are
-in proper coaching language and play only for what the camera has just seen. Accuracy is a
+in proper coaching language; one that says how the member did (a correction, "Good form") plays only for what the
+camera has just seen, while encouragement and how to do the exercise may go by the clock, and a line heard every set has
+many wordings (Kd, 2026-12-16 and 2026-12-17, `rulings/2026-12-17-53j.md`). Accuracy is a
 number shown to him, never a promise.
 
 **Tests.** Route tests via `fastify.inject` covering the happy path, a validation failure

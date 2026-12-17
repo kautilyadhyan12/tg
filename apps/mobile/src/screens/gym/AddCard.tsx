@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
-import { Linking, StyleSheet, View } from "react-native";
+import { Linking, Platform, StyleSheet, View } from "react-native";
 import { WebView } from "react-native-webview";
 import { MEMBER_CARD_WORDS, cardFormMessageSchema, myCardResponseSchema, type MyCardView } from "@app/shared";
 import { Button } from "../../look/Button";
@@ -17,6 +17,7 @@ import { SAVE_SCRIPT, cardPage, cardWhereTo } from "./cardPage";
 import {
   ADD_CARD,
   CARD_NOT_LOADED,
+  CARD_NOT_IN_APP,
   CARD_NOT_READY,
   CARD_NOT_SAVED,
   CARD_NOT_TAKEN,
@@ -25,6 +26,7 @@ import {
   cardReadyToSave,
   cardRefusalLine,
   myCardPath,
+  myCardReadPath,
 } from "./cardView";
 import { newRequestKey } from "./classesView";
 
@@ -90,7 +92,7 @@ function Body({ place, onClose, onSaved }: { place: CardPlace; onClose: () => vo
   const savedBefore = useRef<string | null>(null);
 
   const load = useCallback(async (): Promise<MyCardView | null> => {
-    const answer = await session.signedIn({ method: "GET", path: myCardPath(place.id) }, myCardResponseSchema);
+    const answer = await session.signedIn({ method: "GET", path: myCardReadPath(place.id, Platform.OS === "ios") }, myCardResponseSchema);
     if (!live.current) return null;
     if (answer.kind === "ok") {
       setHeld({ kind: "ok", view: answer.data.myCard });
@@ -219,7 +221,7 @@ function Body({ place, onClose, onSaved }: { place: CardPlace; onClose: () => vo
               />
             </>
           ) : !canSave ? (
-            <Txt colour="text">{problem === "" ? MEMBER_CARD_WORDS.not_taken : problem}</Txt>
+            <Txt colour="text">{problem !== "" ? problem : view?.notOnIphone === true ? CARD_NOT_IN_APP : MEMBER_CARD_WORDS.not_taken}</Txt>
           ) : (
             <>
               {blocked ? (

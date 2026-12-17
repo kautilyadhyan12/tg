@@ -4,7 +4,8 @@
 // exercise the Library does not know, the limit of 50 (two at the same instant included), the broken
 // requests, and the write limit.
 //
-// Each person may write thirty a minute, so every test makes the people it needs.
+// Each person may write thirty a minute, so every test makes the people it needs. Each is on KWAZO Pro, whose limits
+// are 50 of 50: the free plan's 2 of 5 (21e-iv-b) are `savedLimits.routes.test.ts`'.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
@@ -84,6 +85,7 @@ d("saved workouts (real Postgres)", () => {
     expect(login.statusCode).toBe(200);
     const id = (await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${email}`)[0]?.id;
     if (id === undefined) throw new Error(`no fixture ${email}`);
+    await sql`INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider) SELECT 'user', ${id}, id, 'active', 'pilot' FROM plans WHERE code = 'pro_us_m'`;
     return { cookies: cookieMap(login), id };
   };
 
@@ -126,6 +128,7 @@ d("saved workouts (real Postgres)", () => {
   const clear = async () => {
     await sql`DELETE FROM saved_workouts WHERE user_id IN (${mine})`;
     await sql`DELETE FROM saved_workout_removed_ids WHERE user_id IN (${mine})`;
+    await sql`DELETE FROM subscriptions WHERE owner_type = 'user' AND owner_id IN (${mine})`;
     await sql`DELETE FROM users WHERE email LIKE 'saved-%@example.com'`;
   };
 
@@ -243,6 +246,7 @@ d("saved workouts (real Postgres)", () => {
           { id: older, name: "Older", editedAt: edited(30), exercises: ["squat", "barbell_curl", "plank"], setsCount: 7 },
         ],
         most: PLANNED_WORKOUT_LIMITS.savedMost,
+        exercisesMost: PLANNED_WORKOUT_LIMITS.exercisesMost,
       });
     });
 

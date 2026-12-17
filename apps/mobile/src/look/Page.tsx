@@ -1,9 +1,9 @@
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomRoom } from "./BottomRoom";
 import { colours, shadows, sizes } from "./colours";
-import { STRIP_THROTTLE, useTopStrip } from "./TopStrip";
+import { STRIP_THROTTLE, StripPicture, useTopStrip } from "./TopStrip";
 
 /** A tab's page: the near-black page, its boxes one under another. `top` is its own picture, edge to
  *  edge from the top of the phone; a page with none starts clear of the phone's own top bar. `scroller` lets the page take the person to one of its boxes (another page's
@@ -22,7 +22,8 @@ import { STRIP_THROTTLE, useTopStrip } from "./TopStrip";
  *  Library's cards were all drawn again there, which left the bar over its picture for about a second: Kd's "the bar is
  *  like stuck", 65b).
  *  Scrolled, the page's own colour comes in behind the phone's clock and battery, so the boxes never print over them
- *  (`TopStrip`, 41b-ii); the fixed bar, once it has taken over, lies over the strip. */
+ *  (`TopStrip`, 41b-ii): over a picture only at its foot, its words fading as they near the clock (21j); the fixed bar,
+ *  once it has taken over, lies over the strip. */
 export function Page({
   top,
   bar,
@@ -31,6 +32,7 @@ export function Page({
   onDrag,
   onScrolled,
   onCovered,
+  barUp,
   room = 0,
 }: {
   top?: ReactNode;
@@ -41,6 +43,10 @@ export function Page({
   /** How far the page is scrolled, for a page that moves a box into view by what is hidden of it. */
   onScrolled?: (y: number) => void;
   onCovered?: (y: number) => void;
+  /** Filled with a press that scrolls the page until its bar is at the top of the screen, just short of the fixed bar taking
+   *  its place: a search typed in it then shows what it finds over the keyboard (21e-iv-b, Kd's click-through: "the exercises
+   *  does not appear" as he typed). Nothing where the fixed bar already shows. */
+  barUp?: { current: (() => void) | null };
   room?: number;
 }) {
   const insets = useSafeAreaInsets();
@@ -56,6 +62,18 @@ export function Page({
   const [stuck, setStuck] = useState(false);
   const stuckNow = useRef(false);
   const strip = useTopStrip();
+  const ownScroller = useRef<ScrollView | null>(null);
+  const scroll = scroller ?? ownScroller;
+  useEffect(() => {
+    if (barUp === undefined) return undefined;
+    barUp.current = () => {
+      if (barAt.current === null || stuckNow.current) return;
+      scroll.current?.scrollTo({ y: Math.max(0, keptFrom(barAt.current, keptTop, flowTop) - BAR_UP_SHORT), animated: true });
+    };
+    return () => {
+      barUp.current = null;
+    };
+  }, [barUp, scroll, keptTop, flowTop]);
   const scrolled = (y: number) => {
     strip.scrolled(y);
     onScrolled?.(y);
@@ -73,7 +91,7 @@ export function Page({
   };
   const page = (
     <ScrollView
-      ref={scroller}
+      ref={scroll}
       testID={bar === undefined ? undefined : "page-with-bar"}
       style={styles.page}
       keyboardShouldPersistTaps="handled"
@@ -86,7 +104,11 @@ export function Page({
       onScrollEndDrag={bar === undefined ? undefined : settled}
       onMomentumScrollEnd={bar === undefined ? undefined : settled}
     >
-      {top}
+      {hasTop ? (
+        <StripPicture strip={strip} testID="page-top">
+          {top}
+        </StripPicture>
+      ) : null}
       {bar === undefined ? null : (
         <View
           testID="page-bar"
@@ -149,6 +171,9 @@ export function keptFrom(barY: number, keptTop: number, flowTop: number): number
 const BAR_FOOT = 10;
 /** How near the line the page may stop and the fixed bar still be the one shown. */
 const LINE_SLACK = 1;
+/** How far short of the line `barUp` stops: Android's rounding of where a scroll ends, past the line, had the fixed bar take
+ *  over, and the box being typed in, now hidden, lost what was typed (21e-iv-b's walk, Kd's phone). */
+const BAR_UP_SHORT = 3;
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },

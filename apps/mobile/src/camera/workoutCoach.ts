@@ -1,0 +1,184 @@
+import type { Say } from "@app/movement";
+import type { SavedSet, WorkoutRun } from "@app/shared";
+import { asking, tracking, type Press } from "../library/workoutRun";
+import { SOUND_LATE_MS } from "../library/workoutSounds";
+import { cameraFileOf } from "./cameraExercises";
+import type { Waits } from "../sound/voiceQueue";
+import type { HowTos } from "./howTos";
+import { COACH_WORDS, clipOf, nameOf, wordsFor, type Clip, type OwnWhen } from "./voice";
+
+// The coach through the whole workout (ROADMAP Stage 5 53j; spec Part 2 §12.6; Kd, rulings/2026-12-16-53j-plan.md): what is
+// said as a set ends, in its rest and as the next set nears, however the set was counted. The movement engine's own coach
+// speaks during a camera set; these lines go by the workout's clock, so none of them ever says how a set was done, but the
+// set's own end where the camera judged it ("Great form.").
+//
+//   - a set ends: "Set complete.", then, where a rest of 30 s or more follows, "Rest." and one line of encouragement; after
+//     "Great form.", or a set ended with nothing done, no encouragement. The workout's last set: "Workout complete.". Then quiet.
+//   - near the rest's end: before another exercise "Next exercise." and its name; how to do the exercise coming, where one is recorded and
+//     it is still to be said (`howTos.ts`); then "Get ready.", where the next set begins by itself.
+//   - a shorter rest, before the same exercise: the set's end and "Get ready.". Before another exercise all of it comes at once,
+//     right after the set's end: "Next exercise.", its name, how to do it (from a rest of 15 s), and "Get ready." only where the
+//     how-to leaves room for it (Kd, 2026-12-17: a new exercise is always announced, whatever its rest).
+//   - no rest before another exercise: "Next exercise." and its name; how to do it where the camera counts it, whose set waits
+//     for the person to take their place.
+// Pure but for what it remembers of this workout: how often each line was said, so that every wording is heard before one
+// comes back, and the rest "Next exercise." was said in.
+
+/** A rest shorter than this has no room for the rest's own lines and a quiet between them. */
+export const SHORT_REST_MS = 30_000;
+/** A rest from which a short one has room for a how-to before another exercise, and one with room for "Get ready." after it. */
+export const HOW_TO_REST_MS = 15_000;
+export const READY_REST_MS = 22_000;
+/** How long before the rest's end each line starts. The longest how-to (7.44 s) ends before "Get ready.", which ends before
+ *  the beeps of the last 3 s (a test holds the recorded clips to it). */
+export const NEXT_AT_MS = 19_000;
+/** What "Next exercise.", the longest name and the longest how-to take together, said one after the other. */
+export const NAMED_MS = 14_000;
+export const HOW_TO_AT_MS = 14_000;
+export const READY_AT_MS = 5500;
+
+/** What a press makes heard: the voice stopped first, then these clips, one after the other. `waits`: how they wait for a line
+ *  that is speaking (`voiceQueue.ts`): a set's end is true whenever it is heard; a rest's lines go behind what waits. */
+export interface Heard {
+  readonly hush: boolean;
+  readonly clips: readonly Clip[];
+  readonly waits: Waits;
+}
+
+const NOTHING: Heard = { hush: false, clips: [], waits: "after" };
+const HUSH: Heard = { ...NOTHING, hush: true };
+
+/** The words of how to do a Library exercise, where a clip is recorded: its camera file's. */
+export const howToOf = (exercise: string): string | null => cameraFileOf(exercise)?.cue?.words ?? null;
+
+/** The exercise the workout is at now, where it is another than the one just done; null for the same one again. */
+function comingAfter(r: WorkoutRun, lastExercise: string): string | null {
+  const coming = r.exercises[r.ex]?.exercise;
+  return coming === undefined || coming === lastExercise ? null : coming;
+}
+
+const left = (r: WorkoutRun): number => (r.phaseEndsAt ?? 0) - r.activeMs;
+
+export class WorkoutCoach {
+  readonly workoutId: string;
+  /** How often each line was said in this workout, by its first wording: the camera's coach counts in it too. */
+  readonly said = new Map<string, number>();
+  private readonly order: string;
+  /** The rest "Next exercise." was said in, and the short one filled to its end by a how-to, by the sets done before each. */
+  private nextSaidIn = -1;
+  private filled = -1;
+  /** The how-tos asked for and not yet told of, each by its clip's id: not asked for a second time, and counted as said only once
+   *  heard to the end (round one, H5 and L2). */
+  private readonly asked = new Map<string, string>();
+
+  /** Made as the workout starts, or is taken up again after the app was closed: its wordings then come in another order. */
+  constructor(
+    run: WorkoutRun,
+    private readonly howTos: HowTos,
+  ) {
+    this.workoutId = run.workoutId;
+    this.order = `${run.workoutId}/${String(run.done.length)}`;
+  }
+
+  /** The clip of what the camera's coach says in a set of this exercise. */
+  clip(say: Say, exercise: string): Clip | null {
+    const clip = clipOf(say, this.order);
+    if (say.kind === "how to" && clip !== null) this.asked.set(clip.id, exercise);
+    return clip;
+  }
+
+  /** The clip of one of the workout's own lines, in its next wording. */
+  line(when: OwnWhen): Clip | null {
+    return this.next(wordsFor(when));
+  }
+
+  /** Whether the exercise's how-to is still to be said in this workout. */
+  howToDue(exercise: string, now: number): boolean {
+    return howToOf(exercise) !== null && ![...this.asked.values()].includes(exercise) && this.howTos.due(exercise, this.workoutId, now);
+  }
+
+  /** A clip asked for was heard to its end, or was not (dropped, or stopped by Skip rest, Pause, Sound off): a how-to not heard is
+   *  still owed. */
+  told(clip: Clip, heard: boolean, now: number): void {
+    const exercise = this.asked.get(clip.id);
+    if (exercise === undefined) return;
+    this.asked.delete(clip.id);
+    if (heard) this.howTos.said(exercise, this.workoutId, now);
+  }
+
+  /** What this press makes heard: `before` and `after` it, the workout (null when it ended with nothing to keep). `sound`:
+   *  whether the person has sound on; with it off nothing is said, nor taken as said. */
+  hear(before: WorkoutRun, after: WorkoutRun | null, p: Press, now: number, sound: boolean): Heard {
+    if (after === null) return HUSH;
+    const late = p.kind === "back" || (p.kind === "tick" && now - before.seenAt > SOUND_LATE_MS);
+    const last = after.done[after.done.length - 1];
+    if (last !== undefined && after.done.length > before.done.length) {
+      this.howTos.done(last.exercise, this.workoutId, now);
+      return sound && !late ? { hush: false, clips: this.setEnd(after, p, last, now), waits: "lasting" } : NOTHING;
+    }
+    // Paused, ended, or the rest cut short: what is being said of it stops.
+    if (p.kind !== "tick" && (p.kind === "pause" || after.phase !== before.phase || after.ex !== before.ex)) return HUSH;
+    if (!sound || late || p.kind !== "tick" || last === undefined || before.phase !== "rest" || after.phase !== "rest" || before.paused || after.paused) return NOTHING;
+    return { hush: false, clips: this.restNears(before, after, last.exercise, now), waits: "after" };
+  }
+
+  private setEnd(after: WorkoutRun, p: Press, last: SavedSet, now: number): Clip[] {
+    if (after.phase === "done") return this.clips(this.line("workout complete"));
+    // Follow along's own timer has said its set is complete.
+    const judged = p.kind === "cameraDone" ? (p.say ?? null) : null;
+    const complete = p.kind === "followed" ? null : judged !== null ? clipOf(judged, this.order) : this.line("set complete");
+    // A set ended while paused leaves its rest waiting.
+    if (after.paused) return this.clips(complete);
+    const coming = comingAfter(after, last.exercise);
+    if (after.phase !== "rest") return this.clips(complete, ...(coming === null ? [] : [...this.nextExercise(after, coming), tracking(after) ? this.howTo(coming, now) : null]));
+    const rest = left(after);
+    if (rest < SHORT_REST_MS) {
+      if (coming === null) return this.clips(complete);
+      const how = rest >= HOW_TO_REST_MS ? this.howTo(coming, now) : null;
+      if (how !== null && rest < READY_REST_MS) this.filled = after.done.length;
+      return this.clips(complete, ...this.nextExercise(after, coming), how);
+    }
+    return this.clips(complete, this.line("rest"), last.done > 0 && judged?.words !== COACH_WORDS.greatSet ? this.line("encourage") : null);
+  }
+
+  private restNears(before: WorkoutRun, after: WorkoutRun, lastExercise: string, now: number): Clip[] {
+    const passed = (ms: number): boolean => left(before) > ms && left(after) <= ms;
+    const coming = comingAfter(after, lastExercise);
+    const restMs = (after.phaseEndsAt ?? 0) - after.phaseAt;
+    // By what is left, not by the moment it is passed: a rest cut to less (−15) still names the exercise coming, and how to do it
+    // where there is time for it.
+    if (coming !== null && this.nextSaidIn !== after.done.length && left(after) <= NEXT_AT_MS) {
+      return this.clips(...this.nextExercise(after, coming), left(after) >= NAMED_MS ? this.howTo(coming, now) : null);
+    }
+    if (coming === null && restMs >= SHORT_REST_MS && passed(HOW_TO_AT_MS)) return this.clips(this.howTo(lastExercise, now));
+    if (!passed(READY_AT_MS) || (this.filled === after.done.length && restMs < READY_REST_MS)) return [];
+    // Asked how the exercise is counted, the member begins the set by answering; followed, the clip's timer says it.
+    if (asking({ ...after, phase: "set" }) || (after.way === "camera" && after.follow === true)) return [];
+    return this.clips(this.line("get ready"));
+  }
+
+  /** "Next exercise." and its name, once a rest. */
+  private nextExercise(r: WorkoutRun, coming: string): (Clip | null)[] {
+    if (this.nextSaidIn === r.done.length) return [];
+    this.nextSaidIn = r.done.length;
+    return [this.line("next exercise"), nameOf(coming)];
+  }
+
+  private howTo(exercise: string, now: number): Clip | null {
+    const words = howToOf(exercise);
+    if (words === null || !this.howToDue(exercise, now)) return null;
+    const clip = this.next(words);
+    if (clip !== null) this.asked.set(clip.id, exercise);
+    return clip;
+  }
+
+  private next(words: string): Clip | null {
+    const times = this.said.get(words) ?? 0;
+    this.said.set(words, times + 1);
+    return clipOf({ words, times }, this.order);
+  }
+
+  private clips(...all: (Clip | null)[]): Clip[] {
+    return all.filter((c): c is Clip => c !== null);
+  }
+}

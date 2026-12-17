@@ -132,7 +132,7 @@ d("entitlements + quotas + history gate (real Postgres)", () => {
     expect(me.source).toBe("free");
     expect(me.entitlements["route_gen"]).toEqual({ window: "month", limit: 2 });
     expect(me.entitlements["coach"]).toBeUndefined();
-    expect(me.entitlements["history_days"]).toBe(90);
+    expect(me.entitlements["history_days"]).toBe(7);
     expect(me.entitlements["share_watermark"]).toBe(true);
   });
 
@@ -189,7 +189,7 @@ d("entitlements + quotas + history gate (real Postgres)", () => {
     if (gymId === undefined) throw new Error("gym fixture failed");
     await sql`
       INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider)
-      VALUES ('gym', ${gymId}, ${await planId("org_b1_in_m")}, 'trialing', 'pilot')`;
+      VALUES ('gym', ${gymId}, ${await planId("org_b1_us_m")}, 'trialing', 'pilot')`;
     await sql`INSERT INTO gym_members (gym_id, user_id) VALUES (${gymId}, ${userB})`;
     await bustEntitlements(redis, userB);
     const res = await inject({ url: "/v1/entitlements/me", access: cookieB });
@@ -207,12 +207,12 @@ d("entitlements + quotas + history gate (real Postgres)", () => {
     expect(me.entitlements["meal_scan"]).toEqual({ window: "day", limit: 7 });
   });
 
-  it("history read-gate: free sees 90 days with limitedToDays; pro sees everything (§0.2, GAP-4)", { timeout: 60_000 }, async () => {
+  it("history read-gate: free sees 7 days with limitedToDays; pro sees everything (§0.2, GAP-4; 7 since 21e-iv-a)", { timeout: 60_000 }, async () => {
     const fresh = await session("p24-history@example.com");
     const oldId = crypto.randomUUID();
     const newId = crypto.randomUUID();
     for (const [id, when] of [
-      [oldId, daysAgoIso(120)],
+      [oldId, daysAgoIso(10)],
       [newId, daysAgoIso(1)],
     ] as const) {
       await sql`
@@ -222,13 +222,13 @@ d("entitlements + quotas + history gate (real Postgres)", () => {
 
     const gated = await inject({ url: "/v1/workouts?limit=100", access: fresh.access });
     const gatedBody = gated.json<{ items: { id: string }[]; limitedToDays: number | null }>();
-    expect(gatedBody.limitedToDays).toBe(90);
-    expect(gatedBody.items.map((i) => i.id)).toEqual([newId]); // 120-day-old row invisible
+    expect(gatedBody.limitedToDays).toBe(7);
+    expect(gatedBody.items.map((i) => i.id)).toEqual([newId]); // 10-day-old row invisible
 
     const gatedRecords = await inject({ url: "/v1/progress/records", access: fresh.access });
     const gr = gatedRecords.json<{ totalWorkouts: number; limitedToDays: number | null }>();
     expect(gr.totalWorkouts).toBe(1);
-    expect(gr.limitedToDays).toBe(90);
+    expect(gr.limitedToDays).toBe(7);
 
     await giveProSub(fresh.userId);
     await bustEntitlements(redis, fresh.userId);
@@ -243,12 +243,12 @@ d("entitlements + quotas + history gate (real Postgres)", () => {
   });
 
   it("a CORRUPT cache value self-heals to DB resolution, never 500s (T3 P2.4)", { timeout: 30_000 }, async () => {
-    // Poison the cache with non-JSON, then with valid-JSON-wrong-shape. With no mark, the plan check reads `ent:<id>`.
+    // Poison the cache with non-JSON, then with valid-JSON-wrong-shape. With no mark, the plan check reads `ent:v2:<id>`.
     await redis.del("ent-mark:" + userB);
-    await redis.setex("ent:" + userB, 60, "}{ not json");
+    await redis.setex("ent:v2:" + userB, 60, "}{ not json");
     const r1 = await inject({ url: "/v1/entitlements/me", access: cookieB });
     expect(r1.statusCode).toBe(200);
-    await redis.setex("ent:" + userB, 60, JSON.stringify({ source: "bogus", nope: 1 }));
+    await redis.setex("ent:v2:" + userB, 60, JSON.stringify({ source: "bogus", nope: 1 }));
     const r2 = await inject({ url: "/v1/entitlements/me", access: cookieB });
     expect(r2.statusCode).toBe(200);
     expect(r2.json<{ source: string }>().source).toBe("gym_membership"); // re-resolved from DB

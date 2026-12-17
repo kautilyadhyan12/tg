@@ -27,6 +27,8 @@ import { alertsAfterReply } from "./modules/orgs/ownerAlerts/send.js";
 import { registerSignInAlertRoutes } from "./modules/signInAlerts/routes.js";
 import { alertAfterReply } from "./modules/signInAlerts/send.js";
 import { createGooglePhoneVerifier, createGoogleVerifier, type GooglePhoneVerifier, type GoogleVerifier } from "./modules/auth/google.js";
+import { appleTokensFrom, createAppleVerifier, type AppleTokenService, type AppleVerifier } from "./modules/auth/apple.js";
+import type { AppleTokenBox } from "./modules/auth/appleTokenBox.js";
 import { registerWorkoutRoutes } from "./modules/workouts/routes.js";
 import {
   createDevUsersEmailSender,
@@ -73,7 +75,9 @@ import type { PaddleApi } from "./modules/billing/paddle.js";
 import type { RazorpayApi } from "./modules/billing/razorpay.js";
 import { registerBillingRoutes } from "./modules/billing/routes.js";
 import { paddleSettings, razorpaySettings } from "./modules/billing/settings.js";
+import { createRevenueCatApi, type RevenueCatApi } from "./modules/storePlans/revenuecat.js";
 import { registerStorePlanRoutes } from "./modules/storePlans/routes.js";
+import { registerSubscriptionRoutes } from "./modules/subscription/routes.js";
 import { registerPaymentRoutes } from "./modules/orgs/payments/routes.js";
 import { joinCodeSenderFor, onlineLines, type JoinCodeSender } from "./modules/orgs/payments/websiteJoin.js";
 import { registerWebsiteJoinRoutes } from "./modules/orgs/payments/websiteJoinRoutes.js";
@@ -119,6 +123,10 @@ export interface BuildAppOverrides {
   googleVerifier?: GoogleVerifier;
   /** 12d: tests build the real phone verifier with their own signing keys. */
   googlePhoneVerifier?: GooglePhoneVerifier | null;
+  /** Sign in with Apple's check (41k-i): tests hand their own keys; null = not offered. */
+  appleVerifier?: AppleVerifier | null;
+  /** Apple's token service and its box: tests hand a stand-in for Apple; null = none kept. */
+  appleTokens?: { tokens: AppleTokenService; box: AppleTokenBox } | null;
   /** orgs: tests inject a deterministic byte source to drive the join-code and
    *  slug collision retries; unset uses node:crypto. */
   orgs?: OrgRouteOverrides;
@@ -136,6 +144,8 @@ export interface BuildAppOverrides {
   razorpayApi?: RazorpayApi;
   /** Tests replace Square's API with a fake; the keys in the config still switch it on. */
   squareApi?: SquareApi;
+  /** Tests replace RevenueCat's API with a fake (21e-ii); unset, the secret key in the config switches it on. */
+  revenueCat?: RevenueCatApi;
   /** Tests answer the robot check themselves; unset asks Cloudflare. */
   robotCheck?: RobotCheck;
   /** Tests keep a gym page's photos where they can look; unset is `PHOTO_DIR`. */
@@ -438,6 +448,8 @@ export async function buildApp(
     robotCheck,
     googleVerifier: overrides.googleVerifier ?? createGoogleVerifier(config),
     googlePhoneVerifier: overrides.googlePhoneVerifier === undefined ? createGooglePhoneVerifier(config) : overrides.googlePhoneVerifier,
+    appleVerifier: overrides.appleVerifier === undefined ? createAppleVerifier(config.APPLE_SIGN_IN_CLIENT_ID) : overrides.appleVerifier,
+    appleTokens: overrides.appleTokens === undefined ? appleTokensFrom(config, Date.now) : overrides.appleTokens,
     emailSender,
     ...(overrides.passwordHasher === undefined ? {} : { hasher: overrides.passwordHasher }),
     oldPasswordSignIn: overrides.oldPasswordSignIn === true,
@@ -502,7 +514,17 @@ export async function buildApp(
   const square = squareSettings(config, overrides.squareApi);
   const paddle = paddleSettings(config, overrides.paddleApi);
   const razorpay = razorpaySettings(config, overrides.razorpayApi);
-  const billing = { sql, redis, paddle, razorpay, log: app.log, now: () => new Date() };
+  const billing = {
+    sql,
+    redis,
+    paddle,
+    razorpay,
+    log: app.log,
+    now: () => new Date(),
+    report: (err: Error) => {
+      reportError(err, "billing");
+    },
+  };
   // Member emails come from "Iron House via KWAZO", on the invitations' mailbox where one is set.
   const memberMailbox = config.INVITE_EMAIL_FROM ?? config.EMAIL_FROM;
   const agreementEmail =
@@ -592,6 +614,13 @@ export async function buildApp(
     sql,
     webhookSecret: config.REVENUECAT_WEBHOOK_SECRET,
     nowSeconds: () => Math.floor(Date.now() / 1000),
+  });
+  // A person's own subscription, and the check the phone asks for right after a purchase (21e-ii).
+  const revenueCat = overrides.revenueCat ?? (config.REVENUECAT_SECRET_KEY === undefined ? null : createRevenueCatApi({ secretKey: config.REVENUECAT_SECRET_KEY }));
+  registerSubscriptionRoutes(app, {
+    sql,
+    redis,
+    storePlans: revenueCat === null ? null : { sql, redis, revenueCat, log: app.log, now: () => new Date() },
   });
 
   return app;

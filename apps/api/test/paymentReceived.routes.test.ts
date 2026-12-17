@@ -31,7 +31,7 @@ import type { EmailSender } from "../src/modules/auth/email.js";
 import { APP_PAYMENT } from "../src/modules/orgs/payments/appPayments.js";
 import { squareSettings } from "../src/modules/orgs/payments/settings.js";
 import { processSquareWork } from "../src/modules/orgs/payments/work.js";
-import type { PushMessage, PushResult, PushSender } from "../src/modules/push/fcm.adapter.js";
+import type { PushMessage, PushResult, PushSender } from "../src/modules/push/sender.js";
 import { claimPayment, duePayments, unclaimPayment } from "../src/modules/push/paymentsRepo.js";
 import { sendPaymentNotifications } from "../src/modules/push/paymentsSweep.js";
 import { account, fakeSquare, type Account } from "./fakeSquareTerminal.js";

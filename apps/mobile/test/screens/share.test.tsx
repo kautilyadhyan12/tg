@@ -83,7 +83,7 @@ function makeRun(more: Partial<RunDetail> = {}): RunDetail {
     id: "00000000-0000-4000-8000-000000000001", startedAt: at.toISOString(), durationS: 1740, distanceM: 5200, routeName: null, kcalPoint: 338,
     source: "mobile", name: "Morning Run", day: dayKey(at), elapsedS: 1830, climbM: 12, shape: routeShape(track, [0]), polyline: encodePolyline(track),
     trackStarts: [0], splitsKm: [], splitsMi: [], effort: null, note: null, leftOutM: 0, leftOutS: 0, bests: { k1: 320, mile: null, k5: 1700, k10: null },
-    records: ["k5"], paceLine: [], hillLine: [], heartAvg: 152, heartMax: 176, heartLine: [], heartZones: null, indoor: false, fromApp: null,
+    records: ["k5"], paceLine: [], paceLocked: false, hillLine: [], heartAvg: 152, heartMax: 176, heartLine: [], heartZones: null, indoor: false, fromApp: null,
     distanceFrom: "gps", steps: null, ...more,
   };
 }

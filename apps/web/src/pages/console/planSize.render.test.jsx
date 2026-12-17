@@ -154,6 +154,30 @@ describe('paying during the free trial', () => {
     expect(await within(dialog).findByText("You're subscribed. Up to 500 members can now join.")).toBeTruthy();
   });
 
+  // People joined while the window was open, past the size paid for (4a-ii's second review): the
+  // server refunds it, and the page says why, with both numbers, and what to do.
+  it('says the payment will be refunded, with the members and the size, when people joined past it while paying', async () => {
+    orgService.getMine.mockResolvedValue(mineIs({ ...OWNER, subscription: freeTrial }));
+    orgService.startCheckout.mockResolvedValue({
+      data: { checkoutId: '22222222-2222-4222-8222-222222222222', provider: 'paddle', environment: 'sandbox', clientToken: 'test_x', transactionId: 'txn_01j7zbyqs3vah3aafp4jf62qaw' },
+    });
+    orgService.syncCheckout.mockResolvedValue({ data: { state: 'too_many_members', members: 1080, seatCap: 1000 } });
+    openPaddleCheckout.mockImplementation(async ({ onEvent }) => {
+      onEvent({ type: 'completed' });
+    });
+    renderOverview();
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose a plan' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click((await within(dialog).findAllByRole('button', { name: 'Subscribe and pay today' }))[0]);
+    expect(
+      await within(dialog).findByText(
+        'You now have 1,080 members, more than the 1,000 that size allows, so this payment will be refunded in full and nothing has changed. Choose a bigger size.',
+      ),
+    ).toBeTruthy();
+    expect(within(dialog).queryByText(/You're subscribed/)).toBeNull();
+    expect(orgService.syncCheckout).toHaveBeenCalledTimes(1);
+  });
+
   // The server gives this answer only for a trial window made before 2f-i and paid after the
   // gym's trial ended; the page's words for it are what this checks, whichever window it was.
   it('says nothing was charged when the server answers that an old trial window did not start', async () => {
@@ -560,6 +584,50 @@ describe('Change size through Razorpay (1d-iii-a)', () => {
     return dialog;
   };
 
+  it('India’s own list ends at 1,000 members, and under it says more is by writing to us, with the address to press (4b-i)', async () => {
+    const INDIA_LIST = [
+      { code: 'org_s50_in_m', priceLabel: '₹799', currency: 'INR', interval: 'month', seatCap: 50, fits: false },
+      { code: 'org_s100_in_m', priceLabel: '₹1,099', currency: 'INR', interval: 'month', seatCap: 100, fits: false },
+      { code: 'org_s200_in_m', priceLabel: '₹1,499', currency: 'INR', interval: 'month', seatCap: 200, fits: true },
+      { code: 'org_s500_in_m', priceLabel: '₹3,499', currency: 'INR', interval: 'month', seatCap: 500, fits: true },
+      { code: 'org_s1000_in_m', priceLabel: '₹6,499', currency: 'INR', interval: 'month', seatCap: 1000, fits: true },
+    ];
+    orgService.getMine.mockResolvedValue(mineIs({ ...INDIA, subscription: { ...rupees, priceLabel: '₹1,499' } }));
+    orgService.getPlans.mockResolvedValue({ data: { plans: INDIA_LIST, payOnline: 'available' } });
+    renderOverview();
+    fireEvent.click(await screen.findByRole('button', { name: 'Change size' }));
+    const dialog = await screen.findByRole('dialog');
+    const line = await within(dialog).findByTestId('more-than-list');
+    expect(line.textContent).toBe('More than 1,000 members? Write to us at support@getkwazo.com.');
+    expect(within(line).getByRole('link', { name: 'support@getkwazo.com' }).getAttribute('href')).toBe('mailto:support@getkwazo.com');
+    expect(within(dialog).getAllByText(/^₹[\d,]+ a month$/).map((n) => n.textContent)).toEqual(['₹799 a month', '₹1,099 a month', '₹1,499 a month', '₹3,499 a month', '₹6,499 a month']);
+  });
+
+  it('a business still on the old ₹7,500 for 200 reads its own price as Current, never India’s ₹1,499, which it cannot press (4b-i review, H1)', async () => {
+    const INDIA_LIST = [
+      { code: 'org_s100_in_m', priceLabel: '₹1,099', currency: 'INR', interval: 'month', seatCap: 100, fits: true },
+      { code: 'org_s200_in_m', priceLabel: '₹1,499', currency: 'INR', interval: 'month', seatCap: 200, fits: true },
+      { code: 'org_s500_in_m', priceLabel: '₹3,499', currency: 'INR', interval: 'month', seatCap: 500, fits: true },
+    ];
+    const onOld = { ...rupees, seatCap: 200, planSeatCap: 200, priceLabel: '₹7,500', planCode: 'org_b1_in_m' };
+    orgService.getMine.mockResolvedValue(mineIs({ ...INDIA, seatsUsed: 80, subscription: onOld }));
+    orgService.getPlans.mockResolvedValue({ data: { plans: INDIA_LIST, payOnline: 'available' } });
+    renderOverview();
+    fireEvent.click(await screen.findByRole('button', { name: 'Change size' }));
+    const dialog = await screen.findByRole('dialog');
+    const list = await within(dialog).findByTestId('size-list');
+    const rows = within(list).getAllByRole('listitem').map((li) => [li.textContent.replace(/\s+/g, ' ').trim(), li.getAttribute('data-kind')]);
+    expect(rows).toEqual([
+      [expect.stringContaining('₹1,099 a month'), 'smaller'],
+      [expect.stringMatching(/Up to 200 members.*₹7,500 a month.*Your size.*Current/), 'current'],
+      [expect.stringMatching(/Up to 200 members.*₹1,499 a month.*Same size as yours$/), 'same'],
+      [expect.stringContaining('₹3,499 a month'), 'bigger'],
+    ]);
+    const same = within(list).getAllByRole('listitem')[2];
+    expect(within(same).queryByRole('button')).toBeNull();
+    expect(within(same).queryByText('Current')).toBeNull();
+  });
+
   it('WORST THING: one press opens one Razorpay window, and nothing says the size changed until the server says the plan on the gym is the new one', async () => {
     orgService.startRazorpaySizeChange.mockResolvedValue({ data: WINDOW });
     orgService.syncCheckout
@@ -594,6 +662,18 @@ describe('Change size through Razorpay (1d-iii-a)', () => {
       ),
     ).toBeTruthy();
     expect(within(dialog).queryByTestId('plan-choice-done')).toBeNull();
+  });
+
+  it('a bigger size paid with a card from a bank outside India says the money goes back, the size hasn’t changed and what to use (4b-ii)', async () => {
+    orgService.startRazorpaySizeChange.mockResolvedValue({ data: WINDOW });
+    orgService.syncCheckout.mockResolvedValue({ data: { state: 'foreign_card' } });
+    const dialog = await openBigger();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Continue to payment' }));
+    await waitFor(() => expect(openRazorpayCheckout).toHaveBeenCalledTimes(1));
+    openRazorpayCheckout.mock.calls[0][0].onEvent({ type: 'completed' });
+    expect(await within(dialog).findByText(/so this payment will be refunded in full and nothing has changed\. Use a Visa, Mastercard or RuPay card from an Indian bank/)).toBeTruthy();
+    expect(within(dialog).queryByTestId('plan-choice-done')).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Continue to payment' }).hasAttribute('disabled')).toBe(false);
   });
 
   it('a refusal says the server’s words; closing the window changes nothing, and each press is a new request', async () => {

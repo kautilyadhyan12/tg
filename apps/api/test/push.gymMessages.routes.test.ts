@@ -4,6 +4,7 @@
 //
 // The worst thing this job could do to a real person: show one person's gym message on a phone that
 // is now signed in as somebody else, or no longer signed in at all. Those are first.
+import { createHash } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { verifyCodePhoneResponseSchema, type PhoneSessionTokens } from "@app/shared";
@@ -11,7 +12,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createMemoryRedis } from "../src/redis.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
-import type { PushMessage, PushResult, PushSender } from "../src/modules/push/fcm.adapter.js";
+import type { PushMessage, PushResult, PushSender } from "../src/modules/push/sender.js";
 import { hourIn, sendGymMessageNotifications } from "../src/modules/push/sweep.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
 
@@ -41,6 +42,8 @@ const uniq = (): string => `${String(Date.now())}${String(seq++)}`;
 const email = (local: string) => `push-t-${local}-${uniq()}@example.com`;
 /** A phone's notification address, as Firebase's are: long and with no spaces. */
 const address = (name: string) => `fcm-${name}-${uniq()}:APA91b${"x".repeat(60)}`;
+/** An iPhone's notification address, as Apple gives it (41j-ii): 32 bytes, written as 64 hex digits. */
+const appleAddress = (name: string) => createHash("sha256").update(`${name}-${uniq()}`).digest("hex");
 
 /** Noon in India today (06:30 UTC): the hours notifications go out. */
 const noonIndia = (): Date => {
@@ -132,8 +135,9 @@ d("phone notifications for a gym's messages (real Postgres)", () => {
     expect(res.statusCode).toBe(200);
     return Object.fromEntries(res.cookies.map((c) => [c.name, c.value]));
   };
-  const giveAddress = (phone: { accessToken: string }, token: string, ip?: string) =>
-    request("PUT", "/v1/push-tokens", { bearer: phone.accessToken, payload: { token, platform: "android" }, ...(ip === undefined ? {} : { ip }) });
+  const giveAddress = (phone: { accessToken: string }, token: string, ip?: string, platform = "android") =>
+    request("PUT", "/v1/push-tokens", { bearer: phone.accessToken, payload: { token, platform }, ...(ip === undefined ? {} : { ip }) });
+  const giveIphoneAddress = (phone: { accessToken: string }, token: string, platform: "ios" | "ios-sandbox" = "ios") => giveAddress(phone, token, undefined, platform);
   /** Settings' switch, through the real route the phone calls. */
   const switchTo = async (phone: Phone, on: boolean) => {
     const res = await request("PATCH", "/v1/users/me", { bearer: phone.accessToken, payload: { pushGymMessages: on } });
@@ -223,6 +227,53 @@ d("phone notifications for a gym's messages (real Postgres)", () => {
     await message(gymB, ravi.userId, "Welcome to Iron Works.", minutes(at, 1));
     await sweep(minutes(at, 2));
     expect(sentTo(phoneToken).map((m) => [m.title, m.body, m.tag, m.userId])).toEqual([["Iron Works", "Welcome to Iron Works.", gymB, ravi.userId]]);
+  });
+
+  it("an iPhone signed out, or signed in as somebody else, is never told the first person's messages; Apple is asked for the next person's (41j-ii)", { timeout: TIMEOUT_MS }, async () => {
+    // On an iPhone Apple draws a notification itself with the app closed, so the app cannot check who it is for: the
+    // server's own rule is all there is between Asha's message and Ravi's lock screen.
+    const at = minutes(noonIndia(), 30);
+    const iphone = appleAddress("shared-iphone");
+    const ashaEmail = email("iphone-asha");
+    const asha = await phoneSignIn(ashaEmail);
+    await join(gymA, asha.userId);
+    expect((await giveIphoneAddress(asha, iphone)).statusCode).toBe(200);
+    await message(gymA, asha.userId, "Pool closed today.", minutes(at, -10));
+    await sweep(minutes(at, -9));
+    expect(sentTo(iphone).map((m) => [m.platform, m.userId, m.body])).toEqual([["ios", asha.userId, "Pool closed today."]]);
+
+    // Signed out: Asha's next message reaches nobody's iPhone.
+    await signOut(asha);
+    await message(gymA, asha.userId, "Class moved to 7 pm.", minutes(at, -5));
+    await sweep(at);
+    expect(sentTo(iphone)).toHaveLength(1);
+
+    // Ravi signs in on the same iPhone, which gives the same address; Asha signs in again on the web.
+    const ravi = await phoneSignIn(email("iphone-ravi"));
+    await join(gymB, ravi.userId);
+    expect((await giveIphoneAddress(ravi, iphone)).statusCode).toBe(200);
+    await browserSignIn(ashaEmail);
+    await message(gymA, asha.userId, "Your membership ends on Friday.", minutes(at, 1));
+    await message(gymB, ravi.userId, "Welcome to Iron Works.", minutes(at, 1));
+    await sweep(minutes(at, 2));
+    expect(sentTo(iphone).slice(1).map((m) => [m.platform, m.title, m.body, m.tag, m.userId])).toEqual([["ios", "Iron Works", "Welcome to Iron Works.", gymB, ravi.userId]]);
+  });
+
+  it("an iPhone Meera signed out of with no signal (the server never told), then Ravi signed in on, is told only Ravi's (41j-ii)", { timeout: TIMEOUT_MS }, async () => {
+    // Android's app would drop Meera's when it arrived; an iPhone's lock screen would show it. The address moving to Ravi
+    // as he signs in is what keeps it off.
+    const at = minutes(noonIndia(), 60);
+    const iphone = appleAddress("left-iphone");
+    const meera = await phoneSignIn(email("iphone-meera"));
+    await join(gymA, meera.userId);
+    expect((await giveIphoneAddress(meera, iphone)).statusCode).toBe(200);
+    const ravi = await phoneSignIn(email("iphone-ravi-2"));
+    await join(gymB, ravi.userId);
+    expect((await giveIphoneAddress(ravi, iphone)).statusCode).toBe(200);
+    await message(gymA, meera.userId, "Your locker code is 4471.", minutes(at, 1));
+    await message(gymB, ravi.userId, "Pool closed today.", minutes(at, 1));
+    await sweep(minutes(at, 2));
+    expect(sentTo(iphone).map((m) => [m.platform, m.userId, m.body])).toEqual([["ios", ravi.userId, "Pool closed today."]]);
   });
 
   it("Messages switched off in Settings: that person's phone is told none, a member of the same gym still is, and switching on again sends nothing old (19d)", { timeout: TIMEOUT_MS }, async () => {
@@ -344,6 +395,29 @@ d("phone notifications for a gym's messages (real Postgres)", () => {
       expect((await request("PUT", "/v1/push-tokens", { bearer: phone.accessToken, payload })).statusCode).toBe(400);
     }
     expect(await sql`SELECT 1 FROM push_tokens WHERE user_id = ${phone.userId}`).toHaveLength(0);
+  });
+
+  it("an iPhone's address is Apple's 64 hex digits, kept as Apple's own service or its test service; anything else is refused (41j-ii)", { timeout: TIMEOUT_MS }, async () => {
+    const phone = await phoneSignIn(email("iphone-shape"));
+    const apple = appleAddress("shape");
+    for (const payload of [
+      { token: apple.slice(0, 63), platform: "ios" },
+      { token: `${apple.slice(0, 63)}g`, platform: "ios" },
+      { token: `${apple} `.repeat(2).trim(), platform: "ios" },
+      { token: address("firebase"), platform: "ios-sandbox" },
+      { token: apple, platform: "iphone" },
+      { token: apple, platform: "web" },
+    ]) {
+      expect((await request("PUT", "/v1/push-tokens", { bearer: phone.accessToken, payload })).statusCode, JSON.stringify(payload)).toBe(400);
+    }
+    expect(await sql`SELECT 1 FROM push_tokens WHERE user_id = ${phone.userId}`).toHaveLength(0);
+    // Written in capitals, it is the same address.
+    expect((await giveIphoneAddress(phone, apple.toUpperCase())).statusCode).toBe(200);
+    expect(await sql`SELECT token, platform FROM push_tokens WHERE user_id = ${phone.userId}`).toEqual([{ token: apple, platform: "ios" }]);
+    // A copy built for Apple's test service says so, and its address replaces the sign-in's older one.
+    const test = appleAddress("sandbox");
+    expect((await giveIphoneAddress(phone, test, "ios-sandbox")).statusCode).toBe(200);
+    expect(await sql`SELECT token, platform FROM push_tokens WHERE user_id = ${phone.userId}`).toEqual([{ token: test, platform: "ios-sandbox" }]);
   });
 
   it("a new address for the same sign-in replaces the old one", { timeout: TIMEOUT_MS }, async () => {

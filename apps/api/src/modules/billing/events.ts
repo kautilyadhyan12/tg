@@ -24,8 +24,9 @@ import {
 export const PADDLE_EVENTS = {
   perRun: 200,
   leaseMs: 5 * 60 * 1000,
-  /** Paddle could not be asked: try again this long after. */
-  retryAfterMs: [60_000, 5 * 60_000, 15 * 60_000, 60 * 60_000, 3 * 60 * 60_000],
+  /** Paddle or Razorpay could not be asked: try again this long after. The third ask falls just past `ORIGIN_WAIT_MS`
+   *  (1, 6, then 11 minutes), when a plan whose payment Razorpay is silent about starts. */
+  retryAfterMs: [60_000, 5 * 60_000, 5 * 60_000, 15 * 60_000, 60 * 60_000, 3 * 60 * 60_000],
   maxTries: 12,
   keepDays: 90,
 } as const;
@@ -75,6 +76,7 @@ export async function processPaddleEvents(deps: BillingDeps): Promise<PaddleEven
       if (event.tries + 1 >= PADDLE_EVENTS.maxTries) {
         await webhooks.finishEvent(deps.sql, event, "failed", deps.now());
         deps.log.error({ event: "billing.event_given_up", webhookEventId: event.id }, "Paddle could not be asked about an event; given up");
+        deps.report?.(new Error("Paddle could not be asked about a payment message for most of a day, so we stopped asking: find it in the log as billing.event_given_up and put it right by hand."));
         run.givenUp += 1;
       } else {
         const wait = PADDLE_EVENTS.retryAfterMs[Math.min(event.tries, PADDLE_EVENTS.retryAfterMs.length - 1)] ?? 60_000;
@@ -167,6 +169,7 @@ export async function processRazorpayEvents(deps: BillingDeps): Promise<Razorpay
       if (event.tries + 1 >= PADDLE_EVENTS.maxTries) {
         await webhooks.finishEvent(deps.sql, event, "failed", deps.now());
         deps.log.error({ event: "billing.event_given_up", provider: "razorpay", webhookEventId: event.id }, "Razorpay could not be asked about an event; given up");
+        deps.report?.(new Error("Razorpay could not be asked about a payment message for most of a day, so we stopped asking: find it in the log as billing.event_given_up and put it right by hand."));
         run.givenUp += 1;
       } else {
         const wait = PADDLE_EVENTS.retryAfterMs[Math.min(event.tries, PADDLE_EVENTS.retryAfterMs.length - 1)] ?? 60_000;

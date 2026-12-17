@@ -1,0 +1,100 @@
+{
+  "indianCard": {
+    "id": "pay_UCvnGq82Z9graA",
+    "entity": "payment",
+    "amount": 79900,
+    "currency": "INR",
+    "status": "captured",
+    "amount_refunded": 0,
+    "refund_status": null,
+    "method": "card",
+    "international": false,
+    "invoice_id": "inv_UCvdtzkthP7yHE",
+    "error_reason": null,
+    "created_at": 1797470609,
+    "card": {
+      "entity": "card",
+      "network": "Visa",
+      "type": "credit",
+      "issuer": "UTIB",
+      "international": false
+    }
+  },
+  "indianCardCheck": {
+    "id": "pay_UCm0K8wbiiQg04",
+    "entity": "payment",
+    "amount": 500,
+    "currency": "INR",
+    "status": "refunded",
+    "amount_refunded": 500,
+    "refund_status": "full",
+    "method": "card",
+    "international": false,
+    "invoice_id": null,
+    "error_reason": null,
+    "created_at": 1797436134,
+    "card": {
+      "entity": "card",
+      "network": "Visa",
+      "type": "credit",
+      "issuer": "UTIB",
+      "international": false
+    }
+  },
+  "upi": {
+    "id": "pay_UClucbgxx3u0m5",
+    "entity": "payment",
+    "amount": 79900,
+    "currency": "INR",
+    "status": "captured",
+    "amount_refunded": 0,
+    "refund_status": null,
+    "method": "upi",
+    "international": false,
+    "invoice_id": "inv_UClu7ug2LonxtK",
+    "error_reason": null,
+    "created_at": 1797435809
+  },
+  "foreignCardAtSubscribe": {
+    "id": "pay_UCvgxKTsvvgjib",
+    "entity": "payment",
+    "amount": 79900,
+    "currency": "INR",
+    "status": "failed",
+    "amount_refunded": 0,
+    "refund_status": null,
+    "method": "card",
+    "international": true,
+    "invoice_id": "inv_UCvdtzkthP7yHE",
+    "error_reason": "international_transaction_not_allowed",
+    "created_at": 1797470250,
+    "card": {
+      "entity": "card",
+      "network": "MasterCard",
+      "type": "debit",
+      "issuer": "KARB",
+      "international": true
+    }
+  },
+  "foreignCardAtCardChange": {
+    "id": "pay_UCvo9mpJFCuyEg",
+    "entity": "payment",
+    "amount": 500,
+    "currency": "INR",
+    "status": "failed",
+    "amount_refunded": 0,
+    "refund_status": null,
+    "method": "card",
+    "international": true,
+    "invoice_id": null,
+    "error_reason": "international_transaction_not_allowed",
+    "created_at": 1797470659,
+    "card": {
+      "entity": "card",
+      "network": "MasterCard",
+      "type": "debit",
+      "issuer": "KARB",
+      "international": true
+    }
+  }
+}

@@ -10,7 +10,13 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: "Continue with Google"
     timeout: 90000
+# Sign in with Apple (41k-i): Apple's own button, above Google's, on every iPhone.
+- assertVisible:
+    id: "continue-with-apple"
 - takeScreenshot: 01-get-started
+# Get started's box slides up as the page opens: a tap before it stops misses the field, and nothing is typed (21e-iii's
+# merge walk, a large iPhone).
+- waitForAnimationToEnd
 - tapOn: "Email address"
 - inputText: ${EMAIL}
 - takeScreenshot: 02-email-and-keyboard

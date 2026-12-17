@@ -69,7 +69,7 @@ export const users = pgTable(
 );
 
 export const authIdentities = pgTable(
-  "auth_identities", // Google today; providers later
+  "auth_identities", // Google, and Apple since 41k-i (0283)
   {
     id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
     userId: uuid("user_id")
@@ -78,8 +78,34 @@ export const authIdentities = pgTable(
     provider: text("provider").notNull(),
     subject: text("subject").notNull(),
     createdAt: createdAt(),
+    /** Apple's refresh token for this sign-in, locked (auth/appleTokenBox.ts): what tells Apple to forget KWAZO when
+     *  the account is deleted (0283). Apple's links alone; never exported, never logged. */
+    sealedRefreshToken: text("sealed_refresh_token"),
   },
-  (t) => [unique("auth_identities_provider_subject_uq").on(t.provider, t.subject)],
+  (t) => [
+    unique("auth_identities_provider_subject_uq").on(t.provider, t.subject),
+    check("auth_identities_sealed_token_check", sql`${t.provider} = 'apple' OR ${t.sealedRefreshToken} IS NULL`),
+  ],
+);
+
+/** Sign-ins an outside company is still to be told to forget (0283; Apple's rule for Sign in with Apple): written in the
+ *  same step that lets a link go (the account deleted, the link dropped) and sent by the worker until Apple says so. Only
+ *  the locked token is kept, with no account and no person: nothing here says whose it was. */
+export const signInRevokes = pgTable(
+  "sign_in_revokes",
+  {
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    provider: text("provider").notNull(),
+    sealedToken: text("sealed_token").notNull(),
+    tries: integer("tries").notNull().default(0),
+    notBefore: timestamp("not_before", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("sign_in_revokes_provider_check", sql`${t.provider} IN ('apple')`),
+    check("sign_in_revokes_tries_check", sql`${t.tries} >= 0`),
+    index("sign_in_revokes_due_idx").on(t.notBefore),
+  ],
 );
 
 // P2.1 GAP-3 (DECISIONS 2026-07-11): storage for hashed one-time tokens

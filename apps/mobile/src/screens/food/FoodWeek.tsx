@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { foodWeekResponseSchema, type FoodWeekFigure, type FoodWeekResponse } from "@app/shared";
 import { Button } from "../../look/Button";
 import { Card } from "../../look/Card";
-import { Chip } from "../../look/Chip";
+import { GreySegments, WordTabs } from "../../look/Choice";
 import Svg, { Line } from "react-native-svg";
 import type { FoodBand } from "@app/shared";
 import { colours, weekBarGlow, weekBarLight, type ColourName } from "../../look/colours";
@@ -30,6 +30,7 @@ import {
   type Bar,
   type TodayHere,
 } from "./weekRules";
+import { PastDaysNote, usePastDays } from "../pro/PastDays";
 
 // Your week in food (ROADMAP Stage 5 34f-ii; one Week tab since 32c-i, Kd's drawing of 2026-11-14): the last
 // 7 or 30 days of any of the four figures, and the facts in words. The 7 days are read once for the page:
@@ -50,6 +51,8 @@ interface Ctx {
   today: string;
   /** Opens setup where the daily numbers are missing. */
   onSetup: () => void;
+  /** The page already shows the plan's note above (an older day): 30 days says it in one line, never a second note. */
+  noteAbove?: boolean;
 }
 
 /** The last 7 days, read again when the numbers or answers change (`fresh`), a meal is sent, or the day moves on. */
@@ -91,22 +94,36 @@ function useAgainOn(moved: number | string, again: () => void) {
 }
 
 const SET_UP_WORDS = "Set daily numbers";
+const SPANS = [
+  { value: "week", label: "7 days" },
+  { value: "month", label: "30 days" },
+] as const;
 
 function WeekDetail({ week, ctx }: { week: FoodWeekResponse; ctx: Ctx }) {
   const [month, setMonth] = useState(false);
   const [figure, setFigure] = useState<FoodWeekFigure>("kcal");
+  // A plan that shows fewer than 30 days (21e-iv-a: the free plan's 7): 30 days says so, and is not read.
+  const pastDays = usePastDays();
+  const shortPlan = pastDays !== null && pastDays < 30;
   return (
     <View style={styles.detail}>
-      <View style={styles.chips} accessibilityRole="radiogroup">
-        <Chip label="7 days" small on={!month} onPress={() => { setMonth(false); }} />
-        <Chip label="30 days" small on={month} onPress={() => { setMonth(true); }} />
-      </View>
-      <View style={styles.chips} accessibilityRole="radiogroup">
-        {WEEK_FIGURES.map((f) => (
-          <Chip key={f.key} label={f.name} small on={figure === f.key} onPress={() => { setFigure(f.key); }} />
-        ))}
-      </View>
-      {month ? <MonthRead figure={figure} ctx={ctx} /> : <Detail week={week} figure={figure} ctx={ctx} month={false} />}
+      {/* Quiet on purpose (Kd at 21e-iv-a's click-through, 2026-12-14: the orange chips were too many): a grey switch for the
+          span, words with an orange line for the figure. */}
+      <GreySegments options={SPANS} selected={month ? "month" : "week"} onPick={(s) => { setMonth(s === "month"); }} />
+      <WordTabs options={WEEK_FIGURES.map((f) => ({ value: f.key, label: f.name }))} selected={figure} onPick={setFigure} />
+      {month ? (
+        shortPlan ? (
+          ctx.noteAbove === true ? (
+            <Txt kind="body">KWAZO Pro shows all 30 days.</Txt>
+          ) : (
+            <PastDaysNote things="meals" boxed={false} />
+          )
+        ) : (
+          <MonthRead figure={figure} ctx={ctx} />
+        )
+      ) : (
+        <Detail week={week} figure={figure} ctx={ctx} month={false} />
+      )}
     </View>
   );
 }
@@ -309,7 +326,6 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   start: { alignSelf: "flex-start" },
   detail: { gap: 12 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   facts: { gap: 8 },
   chart: { gap: 6 },
   bars: { flexDirection: "row", alignItems: "flex-end", gap: 6 },

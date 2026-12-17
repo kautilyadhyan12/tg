@@ -46,7 +46,7 @@ What was done, and the plan for the jobs: `handoff/2026-12-09-business-prices-pl
   that the rupee list is about a fifth of the dollar one and that the country is the owner's own choice: *"i agree with
   you a forigner choosing indian [rice would be disaster"*). The price follows the payment, as Netflix and Spotify do
   it. Built in 4b; how Razorpay marks a foreign card is read and proved on its test account in that plan.
-- 2026-12-09 · **The country is already filled in when a business is made, and the owner can change it** (Kd asked
+- 2026-12-09 · *(Stands: `rulings/2026-12-17-4b-ii.md`'s "only we can change it" was replaced the same day by `rulings/2026-12-17-4d.md`.)* **The country is already filled in when a business is made, and the owner can change it** (Kd asked
   *"can we make the application automaticlly detec user location instaed of them writing the location"*; told yes, as a
   filled-in box and never a hidden decision, from the browser's own time zone, with no IP lookup, no GPS and nothing new
   kept about anybody: his own ask, the way of it the terminal's, his to overrule). ROADMAP Stage 3 4d. Nothing changes on the phone: a person's own plan is

@@ -164,7 +164,7 @@ export async function insertGroupMessage(tx: TransactionSql, message: NewGroupMe
 
 export interface SentMessageRow {
   id: string;
-  /** Null for a message sent before 0279. */
+  /** Null for a message sent before 0284. */
   kind: GymGroupMessageKind | null;
   /** Written to one person from the At risk list. */
   onePerson: boolean;

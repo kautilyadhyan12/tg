@@ -26,7 +26,7 @@ import { Icon, type IconName } from "../../look/Icon";
 import { Modal } from "../../look/Modal";
 import { PictureTop } from "../../look/PictureTop";
 import { Sheet } from "../../look/Sheet";
-import { STRIP_THROTTLE, useTopStrip } from "../../look/TopStrip";
+import { STRIP_THROTTLE, StripPicture, useTopStrip } from "../../look/TopStrip";
 import { fonts, Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { useHeartMax } from "../../heart/heartMax";
@@ -81,6 +81,7 @@ import { indoorPace, stepsAMinute } from "./indoorSteps";
 import { runMotionNative } from "./runMotionNative";
 import { TreadmillCard } from "./IndoorParts";
 import { clock, distance, pace, paceWord, runName, runWhen, unitWord, METRES_PER_MILE } from "./runWords";
+import { useProNow } from "../pro/ProTeaser";
 
 /** What stood in the way of Start, said under it with its button. */
 /** "battery": the phone limits this app in the background, so a run stops recording with the screen off (37l).
@@ -863,6 +864,8 @@ function RoundButton({ label, kind, onPress, busy }: { label: "Pause" | "Resume"
 // ── After Finish ──────────────────────────────────────────────────────────────────────────────
 
 function Summary({ run, units, kg, onSaved }: { run: LiveRun; units: Units; kg: number; onSaved: (name: string, runId: string) => void }) {
+  // The pace chart is KWAZO Pro's (21e-iii).
+  const free = useProNow() === "free";
   const { outbox, view } = useRunOutbox();
   const insets = useSafeAreaInsets();
   const clockStrip = useTopStrip();
@@ -934,7 +937,7 @@ function Summary({ run, units, kg, onSaved }: { run: LiveRun; units: Units; kg: 
   return (
     <View style={styles.summaryPage}>
       <ScrollView contentContainerStyle={[styles.summaryBody, { paddingBottom: 24 }]} keyboardShouldPersistTaps="handled" scrollEventThrottle={STRIP_THROTTLE} onScroll={clockStrip.onScroll}>
-        <View style={styles.bleed}>
+        <StripPicture strip={clockStrip} style={styles.bleed}>
           <PictureTop
             picture="greekrun"
             tall={0.7}
@@ -970,7 +973,7 @@ function Summary({ run, units, kg, onSaved }: { run: LiveRun; units: Units; kg: 
               )
             }
           />
-        </View>
+        </StripPicture>
         {beaten.map((rec) => (
           <NewRecordBox key={rec.kind} rec={rec} units={units} />
         ))}
@@ -991,7 +994,7 @@ function Summary({ run, units, kg, onSaved }: { run: LiveRun; units: Units; kg: 
         ) : (
           <TreadmillCard units={units} stepsM={indoorNow.stepsM} movingS={indoorNow.movingS} taken={indoorNow.distanceFrom === "treadmill"} onTyped={setTreadmillM} />
         )}
-        <PaceCard paceLine={sums.paceLine} hillLine={climb.kind === "done" ? climb.hills : []} distanceM={sums.distanceM} movingS={sums.movingS} units={units} />
+        <PaceCard paceLine={sums.paceLine} hillLine={climb.kind === "done" ? climb.hills : []} distanceM={sums.distanceM} movingS={sums.movingS} units={units} locked={free && sums.paceLine.length >= 2} />
         <HeartCard
           heartAvg={heart?.avg ?? null}
           heartMax={heart?.max ?? null}

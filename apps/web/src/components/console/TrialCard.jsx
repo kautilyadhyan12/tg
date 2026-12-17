@@ -68,7 +68,7 @@ import { viewerPrivileges } from '../../pages/console/consoleView';
 // ── THREE THINGS THIS CARD STILL DELIBERATELY DOES NOT SAY ─────────────────
 //
 // **It does not print how many places the plan gives until the server has said
-// so.** Every new trial holds the same limit (100 members since RULINGS 2026-09-29), but
+// so.** Every new trial holds the biggest size of its own list (2,000 members since 4a-i), but
 // the server writes it on each trial and an older trial keeps the limit it was given, so a
 // number written here could be wrong for the gym on screen.
 //

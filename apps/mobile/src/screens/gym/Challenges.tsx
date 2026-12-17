@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { AppState, FlatList, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { AppState, FlatList, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   gymChallengeBoardResponseSchema,
@@ -20,7 +20,7 @@ import { PictureTop } from "../../look/PictureTop";
 import { Steps } from "../../look/Progress";
 import { Sheet } from "../../look/Sheet";
 import { pictureTopHeight } from "../../look/sizing";
-import { STRIP_THROTTLE, useTopStrip } from "../../look/TopStrip";
+import { STRIP_THROTTLE, StripPicture, useTopStrip } from "../../look/TopStrip";
 import { fonts, Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { NO_ANSWER } from "../SignIn";
@@ -64,6 +64,7 @@ import {
 import { LeaderboardPage, NameBox } from "./Leaderboard";
 import { NOT_RANKED, hiddenText, updatedText } from "./leaderboardView";
 import { PersonProfile, type ProfilePerson } from "./PersonProfile";
+import { usePageSize } from "../../look/Sides";
 
 // A place's challenges for its member (spec Part 3 §15.6; ROADMAP Stage 5 item 17d): a short list, and each challenge on
 // a page of its own, its whole board one press on. The server works every number and place out and leaves hidden people
@@ -213,9 +214,9 @@ function Body({ place, firstOpen, onClose, onChanged, top, bottom }: BodyProps) 
         scrollEventThrottle={STRIP_THROTTLE}
         onScroll={clockStrip.onScroll}
         ListHeaderComponent={
-          <View onLayout={clockStrip.measure}>
+          <StripPicture strip={clockStrip}>
             <PictureTop picture="weeklychallenges" tall={LIST_PICTURE_TALL} eyebrow={place.name} title="Challenges" />
-          </View>
+          </StripPicture>
         }
         ListEmptyComponent={<View style={styles.edge}>{empty}</View>}
         renderItem={({ item }) =>
@@ -378,7 +379,7 @@ function Loaded({ place, list, challenge, busy, said, top, bottom, onPress, onRe
   const [person, setPerson] = useState<ProfilePerson | null>(null);
   // The page's own picture has gone under the Back button: it gets a bar, so it never sits on the words.
   const [scrolled, setScrolled] = useState(false);
-  const { width, height } = useWindowDimensions();
+  const { width, height } = usePageSize();
   const gym = place.name;
   const chip = challengeChip(challenge, list.today);
   const result = resultOf(challenge, list.today, gym);
@@ -881,7 +882,7 @@ function WholeBoard({ open, place, challenge, timezone, top, bottom, onClose, on
   const [held, setHeld] = useState<BoardHeld>({ kind: "loading" });
   const [person, setPerson] = useState<ProfilePerson | null>(null);
   const [round, setRound] = useState(0);
-  const { width, height } = useWindowDimensions();
+  const { width, height } = usePageSize();
   const [scrolled, setScrolled] = useState(false);
   const { id } = challenge;
 

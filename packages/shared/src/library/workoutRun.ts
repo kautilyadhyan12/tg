@@ -30,6 +30,10 @@ export const runExerciseSchema = z
     /** The camera counts it on this phone (job 64b-ii): offered each time the exercise starts. Absent: by hand, as every
      *  exercise of a workout kept before it. */
     camera: z.literal(true).optional(),
+    /** Whether it is its movement's starter exercise (21e-iv-b): the camera counts a starter on the free plan too; on another,
+     *  choosing the camera says it comes with KWAZO Pro (Kd's click-through). Absent from a workout kept before it: not
+     *  known, and the camera counts it as before (round one L1). */
+    starter: z.boolean().optional(),
   })
   .strict();
 export type RunExercise = z.infer<typeof runExerciseSchema>;
@@ -95,9 +99,12 @@ export const workoutRunSchema = z
       .array(z.tuple([z.number().int().min(0).max(W.lengthMostMs), z.number().int().min(HEART_BPM_LEAST).max(HEART_BPM_MOST)]))
       .max(W.heartMost)
       .optional(),
-    /** How the exercise being done is counted (job 64b-ii), asked as it starts where the camera counts it: absent until
+    /** How the exercise being done is counted (job 64b-ii), where the camera counts it: absent until the workout's question is
      *  answered, and for an exercise the camera does not count. */
     way: z.enum(["camera", "hand"]).optional(),
+    /** How the person chose to have this workout's exercises counted (53j; Kd, 2026-12-17): asked once, at the first exercise the
+     *  camera counts, and kept for the ones after it. Absent until answered, as in a file kept before it. */
+    choice: z.enum(["camera", "hand"]).optional(),
     /** The set being counted by the camera; absent for every other set. */
     cam: runCameraSchema.optional(),
     /** The set being followed with the exercise's clip, the camera off (Follow along); absent otherwise. */

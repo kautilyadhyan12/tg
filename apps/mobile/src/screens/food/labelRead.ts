@@ -1,28 +1,9 @@
-import { labelFoodSaveSchema, type LabelDraft, type LabelFoodSave, type PhotoScansLeft } from "@app/shared";
+import { labelFoodSaveSchema, type LabelDraft, type LabelFoodSave } from "@app/shared";
 import type { FoundProduct } from "./barcode";
 import { formatAmount } from "./measures";
 
-// A pack's label on the phone (ROADMAP Stage 5 33b-iii-c): how many photo scans are left, what the
-// check box holds as typed, and what is sent or still missing.
-
-const windowWords = (window: PhotoScansLeft["window"]): string => (window === "day" ? "today" : "this month");
-const nextWords = (window: PhotoScansLeft["window"]): string => (window === "day" ? "More tomorrow." : "More next month.");
-
-/** "5 of 7 photo scans left today." Null where the count could not be read: nothing is said then. */
-export function scansLeftWords(scans: PhotoScansLeft | null): string | null {
-  if (scans === null || scans.left === null) return null;
-  if (scans.left === 0) return `No photo scans left. ${nextWords(scans.window)}`;
-  return `${String(scans.left)} of ${String(scans.limit)} photo scans left ${windowWords(scans.window)}.`;
-}
-
-/** Said under "Photo of the label": what it costs, before it is pressed. */
-export function labelCostWords(scans: PhotoScansLeft | null): string {
-  if (scans === null || scans.left === null) return "Uses 1 photo scan.";
-  return `Uses 1 photo scan. ${String(scans.left)} of ${String(scans.limit)} left ${windowWords(scans.window)}.`;
-}
-
-/** Whether "Photo of the label" can be offered. A count not read does not take it away. */
-export const canReadLabel = (scans: PhotoScansLeft | null): boolean => scans?.left !== 0;
+// A pack's label on the phone (ROADMAP Stage 5 33b-iii-c): what the check box holds as typed, and what is sent or still
+// missing. How many photo scans are left is said by `scanPack.ts` (21i-ii), with the extra ones bought.
 
 /** What the check box holds, as typed. */
 export interface TypedLabel {

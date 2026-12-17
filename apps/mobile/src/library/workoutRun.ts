@@ -1,4 +1,4 @@
-import { MOVEMENT_ENGINE_VERSION } from "@app/movement";
+import { MOVEMENT_ENGINE_VERSION, type Say } from "@app/movement";
 import {
   HEART_BPM_LEAST,
   HEART_BPM_MOST,
@@ -26,8 +26,9 @@ import { REST_MOST, REST_STEP, stepTime, stepWeight } from "./workoutSetup";
 // ends by itself at its target. After a set comes its rest, then the next set by itself. A set measured in time with
 // no rest before it (the first set, after Skip exercise, after "no rest") has 10 s to get ready first.
 //
-// With the camera (64b-ii; §11.8's steps 3 to 6): an exercise the camera counts on this phone asks, as it starts, how it is
-// counted, every time; its set waits for the answer. Chosen, each of its sets is counted by the camera, and ends at its
+// With the camera (64b-ii; §11.8's steps 3 to 6): the first exercise the camera counts on this phone asks, as it starts, how it is
+// counted; its set waits for the answer, which holds for every exercise after it in this workout (53j; Kd, 2026-12-17), and a new
+// workout asks again. Chosen, each of its sets is counted by the camera, and ends at its
 // target with what the camera judged of it (`cameraDone`, which the screen sends with the engine's summary): the set keeps
 // the camera's facts, the only set that does. Count this set myself, or the camera stopping, leaves the camera for the rest
 // of that set (`leave`); Follow along puts the camera off and the set is the person's own count or the timer's.
@@ -62,13 +63,19 @@ export type Press =
   | { kind: "resume" }
   /** End and save. */
   | { kind: "end" }
-  /** How the exercise is counted, as it starts (Start with camera, Count manually); "camera" also turns the camera on for a
-   *  set being counted by hand. */
-  | { kind: "way"; way: "camera" | "hand" }
+  /** How the workout's exercises are counted, as the first the camera counts starts (Start with camera, Count manually);
+   *  "camera" also turns the camera on for a set being counted by hand, and for the exercises after it. `choice`: what the
+   *  person wanted, where this exercise cannot have it (the camera chosen, then Count manually for one the free plan leaves to
+   *  the hand). */
+  | { kind: "way"; way: "camera" | "hand"; choice?: "camera" }
+  /** The camera's set has begun and the phone has not allowed the app its camera: asked again (Start with camera asks the phone
+   *  too), or, once the camera has counted in the set, the rest of it by hand. */
+  | { kind: "askAgain" }
   /** The camera's own count and a hold's time held, each time either changes. */
   | { kind: "camera"; of: string; reps: number; heldMs: number }
-  /** The camera's set ends: at its target, or on Set done. */
-  | { kind: "cameraDone"; of: string; end: CameraEnd }
+  /** The camera's set ends: at its target, or on Set done. `say`: what the coach says of it (`LiveSet.end`), heard with the
+   *  rest's own lines (53j); it changes nothing of the workout. */
+  | { kind: "cameraDone"; of: string; end: CameraEnd; say?: Say | null }
   /** The rest of the set by hand: Count this set myself, or the camera stopped. */
   | { kind: "leave"; of: string; why: "chosen" | "camera_stopped"; end: CameraEnd }
   /** Follow along: the camera off, the set started again, followed with the clip. */
@@ -175,6 +182,19 @@ export function nextOf(r: WorkoutRun): { ex: number; set: number } | null {
   return null;
 }
 
+/** How an exercise after the workout's question is counted, unasked: as the person chose, by hand where the free plan leaves its
+ *  camera to KWAZO Pro; undefined, so that it is asked, until they have chosen, and for one the camera does not count. */
+function chosenWay(r: WorkoutRun, ex: number, starterOnly: boolean): WorkoutRun["way"] {
+  const e = r.exercises[ex];
+  if (e?.camera !== true) return undefined;
+  return proOnly(r, starterOnly, ex) ? "hand" : r.choice;
+}
+
+/** The camera was chosen for this workout, and the free plan leaves this exercise's to KWAZO Pro: it is counted by hand, and the
+ *  screen says why. `starterOnly`: the person is on the free plan now (`CameraReach`): asked each time and never kept in the
+ *  workout, since they may buy KWAZO Pro in the middle of it (round one, H1 and H2). */
+export const proOnly = (r: WorkoutRun, starterOnly: boolean, ex: number = r.ex): boolean => starterOnly && r.choice === "camera" && r.exercises[ex]?.camera === true && r.exercises[ex].starter === false;
+
 /** The workout asks how the exercise is counted: the camera counts it on this phone and nothing is chosen yet. Its set, or
  *  its get-ready, waits for the answer. */
 export const asking = (r: WorkoutRun): boolean => (r.phase === "set" || r.phase === "ready") && r.way === undefined && exerciseOf(r).camera === true;
@@ -266,7 +286,7 @@ function cameraFacts(r: WorkoutRun, cam: RunCamera, measuredIn: "reps" | "time",
 /** The set being done is done, with `done` reps or seconds; then its rest, the next set, or the end. THE WORST THING HERE: a
  *  form score kept for a set no camera watched. A set keeps the camera's facts only where the camera was chosen and counted
  *  it (`cam`): never one counted by hand, by a timer, or followed with the clip. */
-function complete(r: WorkoutRun, done: number): WorkoutRun {
+function complete(r: WorkoutRun, done: number, starterOnly: boolean): WorkoutRun {
   const { exercise, target, weightGrams, restSeconds } = setOf(r);
   const durationMs = Math.min(r.activeMs - r.phaseAt, timeLeftMs(r));
   const most = exercise.measuredIn === "reps" ? L.repsMost : Math.min(L.secondsMost, Math.floor(durationMs / 1000));
@@ -286,39 +306,40 @@ function complete(r: WorkoutRun, done: number): WorkoutRun {
   const ran: WorkoutRun = { ...r, done: [...r.done, set], count: 0, cam: undefined, follow: undefined, own: undefined };
   const next = nextOf(r);
   if (next === null || ran.done.length >= L.setsMost) return { ...ran, phase: "done", phaseAt: r.activeMs, phaseEndsAt: null };
-  // The next exercise is asked about afresh.
+  // The next exercise is counted as the person chose for this workout.
   // A set followed with the clip: the same exercise's next set is followed too (until the camera is turned on again).
-  const moved: WorkoutRun = { ...ran, ex: next.ex, set: next.set, ...(next.ex === r.ex ? (r.follow === true ? { follow: true as const } : {}) : { way: undefined }) };
+  const moved: WorkoutRun = { ...ran, ex: next.ex, set: next.set, ...(next.ex === r.ex ? (r.follow === true ? { follow: true as const } : {}) : { way: chosenWay(r, next.ex, starterOnly) }) };
   const rest = restSeconds ?? 0;
   if (rest > 0) return { ...moved, phase: "rest", phaseAt: r.activeMs, phaseEndsAt: r.activeMs + rest * 1000 };
   return begin(moved, false);
 }
 
 /** The rest is over: the rest taken is kept with the set before it, and the next set starts. */
-function endRest(r: WorkoutRun): WorkoutRun {
+function endRest(r: WorkoutRun, starterOnly: boolean): WorkoutRun {
   const taken = Math.min(L.restSecondsMost, Math.floor((r.activeMs - r.phaseAt) / 1000), Math.floor(timeLeftMs(r) / 1000));
   const last = r.done[r.done.length - 1];
   const done = last === undefined ? r.done : [...r.done.slice(0, -1), { ...last, restSeconds: taken > 0 ? taken : null }];
-  return begin({ ...r, done }, true);
+  // Another exercise begins: as chosen, by the plan as it is now (KWAZO Pro may have been bought in the rest).
+  return begin({ ...r, done, ...(r.set === 0 ? { way: chosenWay(r, r.ex, starterOnly) } : {}) }, true);
 }
 
 /** The set being done ends now, with what it shows: reps counted (the target where none were), or the time held. */
-function setDone(r: WorkoutRun): WorkoutRun {
+function setDone(r: WorkoutRun, starterOnly: boolean): WorkoutRun {
   const { exercise, target } = setOf(r);
-  if (exercise.measuredIn === "time") return complete(r, Math.min(target, Math.floor((r.activeMs - r.phaseAt) / 1000)));
-  return complete(r, r.count > 0 ? r.count : target);
+  if (exercise.measuredIn === "time") return complete(r, Math.min(target, Math.floor((r.activeMs - r.phaseAt) / 1000)), starterOnly);
+  return complete(r, r.count > 0 ? r.count : target, starterOnly);
 }
 
 /** The phase that ended by itself at its time. */
-function expire(r: WorkoutRun): WorkoutRun {
-  if (r.phase === "rest") return endRest(r);
+function expire(r: WorkoutRun, starterOnly: boolean): WorkoutRun {
+  if (r.phase === "rest") return endRest(r, starterOnly);
   if (r.phase === "ready") return begin(r, true);
-  return complete(r, setOf(r).target);
+  return complete(r, setOf(r).target, starterOnly);
 }
 
 /** The workout moved on to the phone's clock `now`: every phase that ended meanwhile ends at its own time, in order.
  *  A workout done stops its clocks. */
-function advance(r: WorkoutRun, now: number, pressed: boolean): WorkoutRun {
+function advance(r: WorkoutRun, now: number, pressed: boolean, starterOnly: boolean): WorkoutRun {
   const dt = Math.max(0, now - r.seenAt);
   let run: WorkoutRun = { ...r, seenAt: now };
   if (run.phase === "done") return run;
@@ -332,15 +353,16 @@ function advance(r: WorkoutRun, now: number, pressed: boolean): WorkoutRun {
   for (;;) {
     const end = endsAt(run);
     if (end === null || end > to) break;
-    run = expire({ ...run, activeMs: Math.max(run.activeMs, end) });
+    run = expire({ ...run, activeMs: Math.max(run.activeMs, end) }, starterOnly);
     if (run.phase === "done") return { ...run, totalMs: capped(startTotal + (run.activeMs - startActive)) };
   }
   return { ...run, activeMs: to, totalMs: Math.max(to, capped(startTotal + dt)) };
 }
 
-/** One press, at the phone's clock `now`. */
-export function press(r: WorkoutRun, p: Press, now: number): Outcome {
-  const run = advance(r, now, true);
+/** One press, at the phone's clock `now`. `starterOnly`: the person is on the free plan now, whose camera counts only each
+ *  movement's starter exercise (21e-iv-b), which says how an exercise beginning with this press is counted. */
+export function press(r: WorkoutRun, p: Press, now: number, starterOnly = false): Outcome {
+  const run = advance(r, now, true, starterOnly);
   if (run.phase === "done") return { kind: "on", run };
   const on = (next: WorkoutRun): Outcome => ({ kind: "on", run: next });
   const { exercise, target, weightGrams, restSeconds } = setOf(run);
@@ -349,10 +371,10 @@ export function press(r: WorkoutRun, p: Press, now: number): Outcome {
   if (p.kind === "pause") return on({ ...run, paused: true });
   if (p.kind === "resume") return on({ ...run, paused: false });
   if (p.kind === "end") {
-    const ended = run.phase === "rest" ? endRest(run) : run;
+    const ended = run.phase === "rest" ? endRest(run, starterOnly) : run;
     return ended.done.length === 0 ? { kind: "gone" } : on({ ...ended, phase: "done", phaseAt: ended.activeMs, phaseEndsAt: null, paused: false, cam: undefined, follow: undefined, own: undefined });
   }
-  const camera = cameraPress(run, p);
+  const camera = cameraPress(run, p, starterOnly);
   if (camera !== null) return on(camera);
   // While the workout asks how the exercise is counted, its set waits: only Skip exercise moves it.
   if (asking(run) && p.kind !== "skipExercise") return on(run);
@@ -373,17 +395,17 @@ export function press(r: WorkoutRun, p: Press, now: number): Outcome {
   const planning = run.phase === "set" || run.phase === "ready";
   switch (p.kind) {
     case "main":
-      if (run.phase === "rest") return on(endRest(run));
+      if (run.phase === "rest") return on(endRest(run, starterOnly));
       if (run.phase === "ready") return on(begin(run, true));
       // The camera's set ends with what the camera judged (`cameraDone`); a set followed, with the person's count.
       if (tracking(run) || following(run)) return on(run);
-      return on(setDone(run));
+      return on(setDone(run, starterOnly));
     case "count": {
       if (run.phase !== "set" || timed || following(run)) return on(run);
       const count = Math.max(0, Math.min(L.repsMost, run.count + p.by));
       // The camera's set reaching its target is ended by the screen, with what the camera judged.
       if (tracking(run)) return on({ ...run, count });
-      return on(count >= target ? complete({ ...run, count }, count) : { ...run, count });
+      return on(count >= target ? complete({ ...run, count }, count, starterOnly) : { ...run, count });
     }
     case "target": {
       if (run.phase !== "set" || following(run)) return on(run);
@@ -391,9 +413,9 @@ export function press(r: WorkoutRun, p: Press, now: number): Outcome {
       const changed = withSet({ target: next });
       if (tracking(run)) return on(changed);
       // Reps counted already reach the new target: the set is done with them.
-      if (!timed && changed.count > 0 && changed.count >= next) return on(complete(changed, changed.count));
+      if (!timed && changed.count > 0 && changed.count >= next) return on(complete(changed, changed.count, starterOnly));
       // A time cut below what has been held ends the set at once, at the time held.
-      if (timed && changed.activeMs - changed.phaseAt >= next * 1000) return on(complete(changed, next));
+      if (timed && changed.activeMs - changed.phaseAt >= next * 1000) return on(complete(changed, next, starterOnly));
       return on(changed);
     }
     case "weight":
@@ -402,7 +424,7 @@ export function press(r: WorkoutRun, p: Press, now: number): Outcome {
     case "rest": {
       if (run.phase !== "rest" || run.phaseEndsAt === null) return on(run);
       const ends = Math.min(run.phaseAt + L.restSecondsMost * 1000, run.phaseEndsAt + p.by * REST_STEP_MS);
-      return on(ends <= run.activeMs ? endRest(run) : { ...run, phaseEndsAt: ends });
+      return on(ends <= run.activeMs ? endRest(run, starterOnly) : { ...run, phaseEndsAt: ends });
     }
     case "last": {
       const last = run.done[run.done.length - 1];
@@ -440,9 +462,10 @@ export function press(r: WorkoutRun, p: Press, now: number): Outcome {
       if (run.ex + 1 >= run.exercises.length) {
         return run.done.length === 0 ? { kind: "gone" } : on({ ...run, phase: "done", phaseAt: run.activeMs, phaseEndsAt: null, cam: undefined, follow: undefined, own: undefined });
       }
-      return on(begin({ ...run, ex: run.ex + 1, set: 0, way: undefined }, false));
+      return on(begin({ ...run, ex: run.ex + 1, set: 0, way: chosenWay(run, run.ex + 1, starterOnly), follow: undefined, own: undefined }, false));
     }
     case "way":
+    case "askAgain":
     case "camera":
     case "cameraDone":
     case "leave":
@@ -462,22 +485,29 @@ export function canPlan(r: WorkoutRun, kind: PlanKind, by: 1 | -1): boolean {
 
 /** A press of the camera's (64b-ii), at the workout moved on to now; null for every other press. Each works while paused:
  *  the camera's count is kept as said but taken by the set only while it runs. */
-function cameraPress(run: WorkoutRun, p: Press): WorkoutRun | null {
+function cameraPress(run: WorkoutRun, p: Press, starterOnly: boolean): WorkoutRun | null {
   const timed = exerciseOf(run).measuredIn === "time";
   switch (p.kind) {
     case "way": {
+      // Kept for the exercises after this one, whenever it is pressed.
+      const chose = { choice: p.choice ?? p.way };
       if (asking(run)) {
         // Chosen: the camera's set starts now. Counted by hand: the set, or a hold's get-ready, starts now.
-        if (p.way === "camera") return begin({ ...run, way: "camera" }, true);
-        return begin({ ...run, way: "hand" }, run.phase === "set");
+        if (p.way === "camera") return begin({ ...run, ...chose, way: "camera" }, true);
+        return begin({ ...run, ...chose, way: "hand" }, run.phase === "set");
       }
       if (p.way !== "camera" || exerciseOf(run).camera !== true) return run;
       // Start with camera on a set counted by hand, or back from Follow along: the camera counts from now. A set of reps keeps
       // the reps already counted (the person's own); a hold, and a set followed, start again.
-      if (run.phase === "ready" && run.way === "hand") return begin({ ...run, way: "camera" }, true);
+      if (run.phase === "ready" && run.way === "hand") return begin({ ...run, ...chose, way: "camera" }, true);
       if (run.phase !== "set" || tracking(run) || (run.cam !== undefined && run.cam.left !== null)) return run;
       const again = following(run) || timed;
-      return { ...run, way: "camera", follow: undefined, own: undefined, cam: freshCamera(run), ...(again ? { count: 0, phaseAt: run.activeMs } : {}) };
+      return { ...run, ...chose, way: "camera", follow: undefined, own: undefined, cam: freshCamera(run), ...(again ? { count: 0, phaseAt: run.activeMs } : {}) };
+    }
+    case "askAgain": {
+      if (!tracking(run) || run.cam === undefined) return run;
+      if (run.count === 0 && run.cam.heldMs === 0) return begin({ ...run, way: undefined, choice: undefined }, false);
+      return { ...run, cam: { ...run.cam, left: "camera_stopped" }, ...(timed ? { phaseAt: Math.max(0, run.activeMs - run.cam.heldMs) } : {}) };
     }
     case "camera": {
       if (!tracking(run) || run.cam === undefined || p.of !== cameraSetOf(run)) return run;
@@ -489,7 +519,7 @@ function cameraPress(run: WorkoutRun, p: Press): WorkoutRun | null {
       const t = taken(run, run.cam, p.end.reps, p.end.heldMs);
       // Ended while paused (its box's Set done, or a target lowered to the count), the workout stays paused: its rest waits.
       const ending: WorkoutRun = { ...run, count: t.count, cam: { ...t.cam, summary: p.end.summary } };
-      return complete(ending, timed ? Math.floor(t.cam.heldMs / 1000) : t.count);
+      return complete(ending, timed ? Math.floor(t.cam.heldMs / 1000) : t.count, starterOnly);
     }
     case "leave": {
       if (!tracking(run) || run.cam === undefined || p.of !== cameraSetOf(run)) return run;
@@ -504,7 +534,7 @@ function cameraPress(run: WorkoutRun, p: Press): WorkoutRun | null {
     case "followed": {
       if (!following(run)) return run;
       const done = Number.isFinite(p.done) ? Math.max(0, Math.floor(p.done)) : 0;
-      return complete(run, done);
+      return complete(run, done, starterOnly);
     }
     case "handSet":
       if (!following(run)) return run;
@@ -546,8 +576,8 @@ export function withHeart(r: WorkoutRun, readings: readonly HeartIn[], now: numb
 }
 
 /** What the screen shows of the clocks at the phone's clock `now`, without pressing anything. */
-export function shownAt(r: WorkoutRun, now: number): WorkoutRun {
-  return advance(r, now, false);
+export function shownAt(r: WorkoutRun, now: number, starterOnly = false): WorkoutRun {
+  return advance(r, now, false, starterOnly);
 }
 
 /** Milliseconds left of the phase that ends by itself, and how long it is in all; null for a set by hand. */

@@ -252,8 +252,9 @@ export function normaliseIndianMobile(typed: string): string | null {
  *
  *  `country` is an ADDITION to the wizard the spec describes, and it is here
  *  because Kd's currency ruling needs a location to follow and `city` is free
- *  text that cannot be mapped. It is NOT derived from `timezone`: that would be
- *  a guess, and a wrong guess puts the wrong currency in front of a paying gym.
+ *  text that cannot be mapped. The server never works it out from `timezone`: the
+ *  form starts on the browser's country (`businessCountryOfZone`, 4d) and the owner
+ *  can choose another, so what arrives here is what they saw when they pressed Create.
  *
  *  `currencyDisplay` is deliberately NOT accepted from the client — the server
  *  computes it from `country`. */
@@ -294,6 +295,10 @@ export const createOrgRequestSchema = z
     /** Made by the form when it opens: a second press with it, after an answer that never
      *  arrived, answers the gym the first press made instead of making another. */
     createKey: z.uuid().optional(),
+    /** An earlier press with this key got no answer, so this one holds what the owner last typed: where that press did
+     *  make the gym, and it has never been on a plan, these details are what it keeps. A press that does not say so
+     *  changes nothing, so the first one arriving late never puts an older country back. */
+    again: z.boolean().optional(),
   })
   .strict();
 export type CreateOrgRequest = z.infer<typeof createOrgRequestSchema>;
@@ -562,6 +567,9 @@ export const orgSubscriptionSchema = z.object({
    *  `seatCap` except while a smaller limit holds (a paid trial's, or a smaller size being
    *  made at Paddle this minute). */
   planSeatCap: z.number().int().positive().nullable().default(null),
+  /** The code of the plan the gym is on (4b-i): Change size marks that row of the price list as the gym's own, and a
+   *  size of an earlier list (India's before 2026-12-16) is on no list the gym is sent, so it is shown on its own. */
+  planCode: z.string().min(1).max(64).nullable().default(null),
   /** What a PAID plan costs, formatted by the server ("$79"); null during a free trial. */
   priceLabel: z.string().min(1).nullable().default(null),
   /** When a paid plan's current month ends: it renews then, or stops if
@@ -608,6 +616,8 @@ export const orgSubscriptionSchema = z.object({
   pendingSize: z
     .object({
       seatCap: z.number().int().positive(),
+      /** The code of the size waiting (4b-i), so the row of the list it is can be marked. */
+      planCode: z.string().min(1).max(64).nullable().default(null),
       priceLabel: z.string().min(1),
       from: z.string(),
       decideAt: z.string(),
@@ -653,15 +663,19 @@ export const SMALLER_SIZE_DECIDE_HOURS = 3;
 export const PLAN_CANCEL_DECIDE_HOURS = 3;
 export type OrgSubscription = z.infer<typeof orgSubscriptionSchema>;
 
-/** How long a gym's free trial lasts (Kd, RULINGS 2026-09-23). The seed writes
- *  it onto every gym plan and the console's trial prompt says it, so the two
- *  agree on any database the seed has run on since; one not re-seeded still
- *  grants whatever its `plans.trial_days` holds. */
-export const GYM_TRIAL_DAYS = 10;
+/** How long a business's free trial lasts (Kd, 2026-12-16, `rulings/2026-12-16-4a-i.md`; 10 days
+ *  since RULINGS 2026-09-23 before). The seed writes it onto every business plan and the console's
+ *  trial prompt says it, so the two agree on any database the seed has run on since; one not
+ *  re-seeded still grants whatever its `plans.trial_days` holds. A trial keeps the end it began
+ *  with. The trial's member limit is no number here: it is the biggest size of the business's
+ *  own price list (`trialPlanFor` in the api), 100 for a trial started before 2026-12-16. */
+export const GYM_TRIAL_DAYS = 15;
 
-/** How many members a gym's free trial holds (Kd, RULINGS 2026-09-29; 200 before). A trial
- *  started before then keeps the limit it was given. */
-export const GYM_TRIAL_MEMBERS = 100;
+/** The photo scans each member of a business on its free trial has for the whole trial, not a day
+ *  (Kd, 2026-12-16, `rulings/2026-12-16-4a-i.md`): its plan's own number a day starts with its
+ *  plan. Kept on the trial when it starts (`subscriptions.trial_member_scans`), so a trial keeps
+ *  the number it began with and one started before 2026-12-16 keeps the plan's number a day. */
+export const GYM_TRIAL_SCANS = 5;
 
 /** Starting the gym's own free trial.
  *
@@ -1224,6 +1238,11 @@ export const myOrgSchema = orgSummarySchema.extend({
    *  (Stage 3 item 2c: one device, one trial). Told to whoever can pay, as `ownerTrialUsed`
    *  is; false when the request carries no mark; null means "we could not ask". */
   deviceTrialUsed: z.boolean().nullable().default(null),
+  /** How many members this business's free trial holds (4a-i; Kd, 2026-12-16): the biggest size of
+   *  its own price list, as starting a trial reads it (`trialPlanFor`), for the prompt that offers
+   *  it. Told to whoever can pay, as `ownerTrialUsed` is; null for anybody else, where the list has
+   *  no size with a trial, or from a server before 4a-i. */
+  trialMembers: z.number().int().positive().nullable().default(null),
   /** IS THIS GYM'S CONSOLE READ-ONLY RIGHT NOW — Part 3 §4.2's *"the console
    *  stays read-only 14 days, then archived"*, and Kd's ruling of 2026-08-29
    *  that it stops **every member of staff**, not only whoever can pay.

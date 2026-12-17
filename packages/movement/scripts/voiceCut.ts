@@ -72,39 +72,48 @@ export function spansOf(silences: readonly Silence[], duration: number, n: numbe
   return spans;
 }
 
+/** Every stretch of sound in a recording between two pauses long enough to part two wordings, whatever it holds and however many
+ *  there are (`voice-cut --find`, 53j), each padded into its pauses as `spansOf` does. A line with a long pause of its own
+ *  ("Better. That one counts.") comes as two: `joined` gives what two or three neighbours say together. */
+export function stretchesOf(silences: readonly Silence[], duration: number): Span[] {
+  const inner = silences.filter((s) => s.start > 0.01 && s.end < duration - 0.01 && s.end - s.start >= LEAST_GAP).length;
+  const spans = spansOf(silences, duration, inner + 1);
+  return typeof spans === "string" ? [] : spans;
+}
+
+/** Where a wording is said among the stretches of a recording, each with what was heard in it: one stretch, or up to three in a
+ *  row said as one line, only where together they say exactly the wording. */
+export function foundIn(heard: readonly string[], spans: readonly Span[], wording: string): Span[] {
+  const out: Span[] = [];
+  for (let i = 0; i < spans.length; i++) {
+    for (let n = 1; n <= 3 && i + n <= spans.length; n++) {
+      const first = spans[i];
+      const last = spans[i + n - 1];
+      if (first !== undefined && last !== undefined && saysIt(heard.slice(i, i + n).join(" "), wording)) out.push({ start: first.start, end: last.end });
+    }
+  }
+  return out;
+}
+
 /** A clip quieter than this as recorded holds no speech, LUFS: a spoken line from ElevenLabs reads about -20, and a
  *  silent stretch -70 or "-inf". */
 export const LOUDEST_SILENCE = -45;
 
 export const silentClip = (lufs: number): boolean => !(lufs > LOUDEST_SILENCE);
 
-/** The loudness ffmpeg's loudnorm measured, from its log (`print_format=json`, the last block it prints). */
-export interface Loudness {
-  readonly input_i: string;
-  readonly input_tp: string;
-  readonly input_lra: string;
-  readonly input_thresh: string;
-  readonly target_offset: string;
-}
+/** How loud every clip is, LUFS, and how far from it one may be: a line must never be lost beside a louder one. */
+export const LEVEL = -16;
+export const LEVEL_WITHIN = 1;
 
-export function loudnessOf(log: string): Loudness {
-  const block = log.slice(log.lastIndexOf("{"), log.lastIndexOf("}") + 1);
-  const json: unknown = JSON.parse(block);
-  const field = (key: string): string => {
-    const v: unknown = typeof json === "object" && json !== null ? Object.getOwnPropertyDescriptor(json, key)?.value : undefined;
-    if (typeof v !== "string" || !/^-?(\d+(\.\d+)?|inf)$/.test(v)) throw new Error(`loudnorm gave no ${key}: ${block}`);
-    return v;
-  };
-  // The offset is only the second pass's fine-tune; on a short clip loudnorm can print "inf", which its second pass
-  // refuses ("That one counts.", 1.18 s, 2026-11-27), so a number that is not finite is no fine-tune at all.
-  const offset = field("target_offset");
-  return {
-    input_i: field("input_i"),
-    input_tp: field("input_tp"),
-    input_lra: field("input_lra"),
-    input_thresh: field("input_thresh"),
-    target_offset: Number.isFinite(Number(offset)) ? offset : "0",
-  };
+export const atLevel = (lufs: number): boolean => Math.abs(lufs - LEVEL) <= LEVEL_WITHIN;
+
+/** The whole loudness of a file, from the log of ffmpeg's ebur128 (its closing summary): "-inf", or the meter's own floor of -70,
+ *  for silence. ffmpeg's loudnorm evened the clips until 53j and left 183 of the 211 clips shorter than its 3 s window 1 to 54
+ *  LU too quiet (Kd, 2026-12-17: "some sound are loud some are very low"), so the tool sets each clip's gain itself. */
+export function loudnessOf(log: string): number {
+  const said = /Integrated loudness:\s+I:\s+(-?[\d.]+|-inf) LUFS/.exec(log.slice(log.lastIndexOf("Summary:")))?.[1];
+  if (said === undefined) throw new Error(`ebur128 gave no loudness: ${log.slice(-300)}`);
+  return said === "-inf" ? Number.NEGATIVE_INFINITY : Number(said);
 }
 
 /** A lone number as the read-back may write it, and its word. The tens since 54n-i: whisper hears Kd's "Bench at about thirty
@@ -124,6 +133,7 @@ const NUMBERS: Readonly<Record<string, string>> = {
   "20": "twenty",
   "30": "thirty",
   "40": "forty",
+  "45": "forty five",
   "50": "fifty",
   "60": "sixty",
   "70": "seventy",
@@ -140,7 +150,7 @@ export function wordsOf(text: string): string[] {
     .replace(/-/g, " ")
     .split(/\s+/)
     .filter((w) => w.length > 0)
-    .map((w) => NUMBERS[w] ?? w);
+    .flatMap((w) => (NUMBERS[w] ?? w).split(" "));
 }
 
 /** Whether a clip's read-back says exactly its own wording: every word, in order, nothing more. Never near enough: a
