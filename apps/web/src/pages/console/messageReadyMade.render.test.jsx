@@ -257,8 +257,10 @@ describe('ready-made messages in Send message', () => {
     expect(orgService.getReadyMade).toHaveBeenCalledTimes(2);
   });
 
-  it('Save as ready-made keeps the words under a title with their kind; it is first in the list after', async () => {
-    const box = await open();
+  it('Save as ready-made keeps the words under a title with their kind, and says where it is', async () => {
+    // A business with one of its own already, whose title comes first.
+    const bank = { id: 'cccccccc-cccc-4ccc-8ccc-000000000009', title: 'Bank holiday hours', kind: 'notice', words: 'We open at [time] on [day].' };
+    const box = await open(previewOf(), listOf({ own: [bank] }));
     type(box, '  Lockers are emptied on [day].  ');
     fireEvent.click(box.getByTestId('message-save-open'));
     fireEvent.change(box.getByTestId('message-save-title'), { target: { value: 'Locker keys' } });
@@ -274,12 +276,47 @@ describe('ready-made messages in Send message', () => {
     fireEvent.click(box.getByTestId('message-save-yes'));
     expect((await within(box.getByTestId('message-save-form')).findByRole('alert')).textContent).toBe(GYM_READY_MADE_WORDS.title_taken('Locker keys'));
     const saved = own({ words: 'Lockers are emptied on [day].' });
-    orgService.saveReadyMade.mockResolvedValueOnce({ data: gymOwnReadyMadeSavedResponseSchema.parse({ readyMade: { own: [saved], country: 'IN', cardsInApp: false }, saved }) });
+    // The server sorts a business's own by title: the new one is second.
+    orgService.saveReadyMade.mockResolvedValueOnce({ data: gymOwnReadyMadeSavedResponseSchema.parse({ readyMade: { own: [bank, saved], country: 'IN', cardsInApp: false }, saved }) });
     fireEvent.click(box.getByTestId('message-save-yes'));
-    expect((await box.findByTestId('message-saved')).textContent).toBe("Saved as “Locker keys”. It's first in Ready-made messages.");
+    expect((await box.findByTestId('message-saved')).textContent).toBe('Saved as “Locker keys”. You\'ll find it under Your ready-made messages, at the top of Ready-made messages.');
     expect(orgService.saveReadyMade.mock.calls[1]).toEqual([GYM, { title: 'Locker keys', kind: 'notice', words: 'Lockers are emptied on [day].' }]);
     const list = await openList(box);
-    expect(within(list.getByTestId('ready-group-own')).getByText('Locker keys')).toBeTruthy();
+    // Where the line says: in the first group, in the server's order.
+    expect(list.getAllByRole('heading')[0]?.textContent).toBe('Your ready-made messages');
+    expect(within(list.getByTestId('ready-group-own')).getAllByRole('button', { name: /^(Bank holiday hours|Locker keys)/ }).map((b) => b.querySelector('.c-w6')?.textContent)).toEqual([
+      'Bank holiday hours',
+      'Locker keys',
+    ]);
+  });
+
+  it("the words in the box follow their own message: changed to an offer, they go as one; removed, the box asks again", async () => {
+    const box = await open(previewOf(), listOf({ own: [own()] }));
+    let list = await openList(box);
+    fireEvent.click(list.getByTestId(`ready-own-${OWN}`));
+    expect(box.getByTestId('message-kind').textContent).toBe("Notice Everyone gets it, however many offers or greetings they've had this week.");
+    // Back in the list, Locker keys becomes an offer or greeting, and staff go back without picking it again.
+    list = await openList(box);
+    const mine = within(list.getByTestId('ready-group-own'));
+    fireEvent.click(mine.getByRole('button', { name: 'Change Locker keys' }));
+    fireEvent.click(within(mine.getByTestId('ready-change')).getByTestId('kind-news'));
+    const changed = own({ kind: 'news' });
+    orgService.changeReadyMade.mockResolvedValue({ data: gymOwnReadyMadeSavedResponseSchema.parse({ readyMade: { own: [changed], country: 'IN', cardsInApp: false }, saved: changed }) });
+    fireEvent.click(mine.getByTestId('ready-change-save'));
+    await mine.findByTestId('ready-said');
+    fireEvent.click(box.getByTestId('ready-back'));
+    expect(box.getByTestId('message-kind').textContent).toBe('Offer or greeting A member gets at most 3 offers or greetings a week from you, Monday to Sunday.');
+    expect(press(box).textContent).toBe('Send to 1 person');
+    // Removed: nobody has said what the words in the box are, so the box asks.
+    list = await openList(box);
+    fireEvent.click(within(list.getByTestId('ready-group-own')).getByRole('button', { name: 'Remove Locker keys' }));
+    orgService.removeReadyMade.mockResolvedValue(listOf());
+    fireEvent.click(list.getByTestId('ready-remove-yes'));
+    await list.findByTestId('ready-said');
+    fireEvent.click(box.getByTestId('ready-back'));
+    expect(box.queryByTestId('message-kind')).toBeNull();
+    expect(box.getByTestId('message-kind-ask')).toBeTruthy();
+    expect(press(box).disabled).toBe(true);
   });
 
   it("a business's own is changed and removed under itself; Remove asks first", async () => {

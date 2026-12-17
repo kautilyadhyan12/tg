@@ -14,7 +14,6 @@ import {
   GYM_GROUP_MESSAGE_WORDS,
   GYM_MESSAGE_KEPT_DAYS,
   GYM_NOTICES_A_DAY,
-  GYM_OFFERS_A_WEEK,
   GYM_READY_MADE_OWN_MAX,
   GYM_READY_MADE_WORDS,
   READY_MADE_MESSAGES,
@@ -117,11 +116,6 @@ describe("who an offer or greeting goes to", () => {
     // Nobody is in two groups, and the counts add up.
     expect(news.send.length + news.kept.reduce((sum, group) => sum + group.count, 0)).toBe(people.length + gone);
     expect(news.kept.map((group) => group.reason)).toEqual([...(full.length > 0 ? ["week_full"] : []), ...(gone > 0 ? ["gone"] : [])]);
-  });
-  it("the limit is three", () => {
-    expect(GYM_OFFERS_A_WEEK).toBe(3);
-    expect(GYM_NOTICES_A_DAY).toBe(5);
-    expect(GYM_GROUP_MESSAGES_A_DAY).toBe(3);
   });
 });
 
@@ -340,7 +334,7 @@ d("ready-made messages: blanks, three offers a week, notices, and a business's o
           FROM gym_member_messages x
           JOIN gym_group_messages g ON g.gym_id = x.gym_id AND g.id::text = x.occasion
           JOIN users u ON u.id = x.user_id
-          WHERE x.kind = 'group' AND x.gym_id = ${gym.id} AND g.kind = 'news' AND NOT g.one_person
+          WHERE x.kind = 'group' AND x.gym_id = ${gym.id} AND g.kind IS DISTINCT FROM 'notice' AND NOT g.one_person
           GROUP BY u.display_name`
       ).map((row) => [row.name, row.n]),
     );
@@ -555,10 +549,54 @@ d("ready-made messages: blanks, three offers a week, notices, and a business's o
       ["notice", "We're closed today because of a power cut."],
     ]);
     expect([page.leftToday, page.noticesLeftToday]).toEqual([2, 4]);
-    // A message sent before 28b is an offer or greeting.
-    expect(await sql`SELECT column_default FROM information_schema.columns WHERE table_name = 'gym_group_messages' AND column_name = 'kind'`).toEqual([
-      { column_default: "'news'::text" },
-    ]);
+  });
+
+  it("a message sent before kinds were kept shows none on Sent messages, and counts as an offer or greeting", async () => {
+    clock = MONDAY;
+    const gym = await makeGym("Rdym Old Gym");
+    const ada = await member(gym, "Ada Old");
+    await send(gym, [ada.entryId], "news", "We're closed on Monday.");
+    // Sent before 0279: the same row with no kind, as every older row has.
+    await sql`UPDATE gym_group_messages SET kind = NULL WHERE gym_id = ${gym.id}`;
+    const res = await inject("GET", `${base(gym)}/messages`, gym.owner.cookies);
+    expect(res.statusCode, res.body).toBe(200);
+    const page = gymSentMessagesResponseSchema.parse(JSON.parse(res.body)).page;
+    // Nobody said it was an offer, so no tag says so.
+    expect(page.messages.map((m) => [m.kind, m.body])).toEqual([[null, "We're closed on Monday."]]);
+    // It is one of the day's three offers or greetings, not one of its five notices.
+    expect([page.leftToday, page.noticesLeftToday]).toEqual([2, 5]);
+    // And one of Ada's three this week: two more and she has had three.
+    clock = new Date(MONDAY.getTime() + 60_000);
+    await send(gym, [ada.entryId], "news", "Offer two.");
+    clock = noonOn(6);
+    await send(gym, [ada.entryId], "news", "Offer three.");
+    const box = await preview(gym, [ada.entryId]);
+    expect(box.news.weekFull.people.map((p) => p.name)).toEqual(["Ada Old"]);
+    expect([box.news.sendCount, box.sendCount]).toEqual([0, 1]);
+  });
+
+  it("the same press again as the other kind is another message: refused, and nothing more goes", async () => {
+    clock = MONDAY;
+    const gym = await makeGym("Rdym Key Gym");
+    const ada = await member(gym, "Ada Key");
+    const box = await preview(gym, [ada.entryId]);
+    const key = randomUUID();
+    const once = (kind: GymGroupMessageKind) =>
+      inject("POST", `${base(gym)}/selected/message`, gym.owner.cookies, {
+        selection: ticked([ada.entryId]),
+        kind,
+        body: "The sauna is fixed.",
+        sendCount: 1,
+        sendDigest: kind === "notice" ? box.sendDigest : box.news.sendDigest,
+        key,
+      });
+    expect((await once("notice")).statusCode).toBe(200);
+    // The same press again, as the same kind: it went once, and the answer says so.
+    expect((await once("notice")).statusCode).toBe(200);
+    // The answer was switched to an offer and pressed with the same box: not this message again.
+    const other = await once("news");
+    expect([other.statusCode, errorOf(other), messageOf(other)]).toEqual([409, "group_message_earlier_sent", GYM_GROUP_MESSAGE_WORDS.earlier_sent(1)]);
+    expect(await written(gym)).toHaveLength(1);
   });
 
   it("THE WORST THING (28c): nobody but the business's own staff who may send messages reads, changes or removes its saved messages", async () => {

@@ -196,7 +196,8 @@ export default function MemberListMessage({ gymId, selection, picked, onSelectio
 
   const pick = (message) => {
     setTyped(message.words);
-    setFrom({ title: message.title, kind: message.kind, words: message.words });
+    // A business's own carries its id, so a change to it in the list reaches the box.
+    setFrom({ id: message.id ?? null, title: message.title, kind: message.kind, words: message.words });
     setAnswered(null);
     setChoosing(false);
     setSaving(false);
@@ -290,7 +291,15 @@ export default function MemberListMessage({ gymId, selection, picked, onSelectio
         }}
         askFirst={ownWords}
         onPick={pick}
-        onListChanged={(list) => setReadyMade({ list, error: null })}
+        onListChanged={(list) => {
+          setReadyMade({ list, error: null });
+          // The words in the box came from one of the business's own that was just changed or
+          // removed: its kind follows the change; removed, the box asks again what it is.
+          if (from === null || from.id === null) return;
+          const now = list.own.find((one) => one.id === from.id);
+          setFrom(now === undefined ? null : { ...from, title: now.title, kind: now.kind });
+          setAnswered(null);
+        }}
       />
     );
     footer = (
@@ -409,7 +418,7 @@ export default function MemberListMessage({ gymId, selection, picked, onSelectio
                 onSaved={(list, saved) => {
                   setReadyMade({ list, error: null });
                   setSaving(false);
-                  setSavedLine(`Saved as “${saved.title}”. It's first in Ready-made messages.`);
+                  setSavedLine(`Saved as “${saved.title}”. You'll find it under Your ready-made messages, at the top of Ready-made messages.`);
                 }}
                 onCancel={() => setSaving(false)}
               />

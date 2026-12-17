@@ -308,6 +308,15 @@ describe('the Sent messages page', () => {
     expect(list.map((one) => within(one).getByTestId('sent-message-kind').textContent)).toEqual(['Notice', 'Offer or greeting', 'Come-back message']);
   });
 
+  it('a message sent before kinds were kept has no kind beside it', async () => {
+    orgService.getSentMessages.mockResolvedValue(answer([message(2, { kind: 'notice' }), message(1, { kind: null, body: "We're closed on Monday." })]));
+    draw();
+    const list = await rows();
+    expect(within(list[0]).getByTestId('sent-message-kind').textContent).toBe('Notice');
+    expect(within(list[1]).queryByTestId('sent-message-kind')).toBeNull();
+    expect(within(list[1]).queryByText(/Offer or greeting|Notice/)).toBeNull();
+  });
+
   it('a full day says so with no button to the list, and a gym that can change nothing has neither', async () => {
     orgService.getSentMessages.mockResolvedValue(answer([message(1)], null, 0, 0));
     draw();

@@ -293,9 +293,11 @@ export default function MembersSentMessages() {
                       <span className="c-s15 c-w6 c-t1 c-ell">{one.sentByName ?? MEMBER_NOTE_NO_AUTHOR_WORDS}</span>
                       <span className="flex flex-wrap items-center gap-2">
                         <span className="c-s14 c-t2 c-num">{sentTime(one.sentAt, org?.timezone, org?.clockFormat)}</span>
-                        <span data-testid="sent-message-kind">
-                          <KindTag kind={one.kind} />
-                        </span>
+                        {one.kind !== null ? (
+                          <span data-testid="sent-message-kind">
+                            <KindTag kind={one.kind} />
+                          </span>
+                        ) : null}
                       </span>
                     </p>
                   </div>

@@ -53,7 +53,7 @@ export interface SentToday {
  *  A message written to one person from the At risk list is not one of them. */
 export async function sentOnDay(sql: SqlOrTx, gymId: string, gymDay: string): Promise<SentToday> {
   const rows = await sql<{ notice: number; news: number }[]>`
-    SELECT count(*) FILTER (WHERE kind = 'notice')::int AS notice, count(*) FILTER (WHERE kind = 'news')::int AS news
+    SELECT count(*) FILTER (WHERE kind = 'notice')::int AS notice, count(*) FILTER (WHERE kind IS DISTINCT FROM 'notice')::int AS news
     FROM gym_group_messages WHERE gym_id = ${gymId} AND gym_day = ${gymDay}::date AND NOT one_person`;
   return { notice: rows[0]?.notice ?? 0, news: rows[0]?.news ?? 0 };
 }
@@ -69,7 +69,7 @@ export async function offersThisWeek(sql: SqlOrTx, gymId: string, userIds: reado
   const rows = await sql<{ user_id: string; n: number }[]>`
     WITH week AS (
       SELECT g.id::text AS occasion FROM gym_group_messages g
-      WHERE g.gym_id = ${gymId} AND g.kind = 'news' AND NOT g.one_person
+      WHERE g.gym_id = ${gymId} AND g.kind IS DISTINCT FROM 'notice' AND NOT g.one_person
         AND g.gym_day BETWEEN date_trunc('week', ${today}::date)::date AND ${today}::date
     )
     SELECT c.user_id, count(*)::int AS n
@@ -82,9 +82,9 @@ export async function offersThisWeek(sql: SqlOrTx, gymId: string, userIds: reado
 }
 
 /** The message already sent from this box, if one was. */
-export async function byKey(sql: SqlOrTx, gymId: string, sendKey: string): Promise<{ id: string; people: number; body: string } | null> {
-  const rows = await sql<{ id: string; people: number; body: string }[]>`
-    SELECT id, people, body FROM gym_group_messages WHERE gym_id = ${gymId} AND send_key = ${sendKey}`;
+export async function byKey(sql: SqlOrTx, gymId: string, sendKey: string): Promise<{ id: string; people: number; body: string; kind: GymGroupMessageKind | null } | null> {
+  const rows = await sql<{ id: string; people: number; body: string; kind: GymGroupMessageKind | null }[]>`
+    SELECT id, people, body, kind FROM gym_group_messages WHERE gym_id = ${gymId} AND send_key = ${sendKey}`;
   return rows[0] ?? null;
 }
 
@@ -164,7 +164,8 @@ export async function insertGroupMessage(tx: TransactionSql, message: NewGroupMe
 
 export interface SentMessageRow {
   id: string;
-  kind: GymGroupMessageKind;
+  /** Null for a message sent before 0279. */
+  kind: GymGroupMessageKind | null;
   /** Written to one person from the At risk list. */
   onePerson: boolean;
   body: string;
@@ -177,7 +178,7 @@ export interface SentMessageRow {
 /** This gym's sent messages, newest first, sent after `since`. `after` is the id of the
  *  last message of the page before; an id that is not this gym's message gives no rows. */
 export async function sentMessages(sql: SqlOrTx, gymId: string, since: Date, after: string | null, limit: number): Promise<SentMessageRow[]> {
-  const rows = await sql<{ id: string; kind: GymGroupMessageKind; one_person: boolean; body: string; sent_at: Date; people: number; sent_by_name: string | null }[]>`
+  const rows = await sql<{ id: string; kind: GymGroupMessageKind | null; one_person: boolean; body: string; sent_at: Date; people: number; sent_by_name: string | null }[]>`
     SELECT g.id, g.kind, g.one_person, g.body, g.sent_at, g.people,
            CASE WHEN u.deleted_at IS NULL THEN u.display_name END AS sent_by_name
     FROM gym_group_messages g

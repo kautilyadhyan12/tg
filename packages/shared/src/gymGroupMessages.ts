@@ -266,11 +266,12 @@ export const GYM_SENT_MESSAGE_KINDS = ["notice", "news", "come_back"] as const;
 export type GymSentMessageKind = (typeof GYM_SENT_MESSAGE_KINDS)[number];
 
 /** One message as the gym sent it. Who got it is a count here; the names are asked for
- *  one message at a time. `sentByName` is null when that member of staff's account is gone. */
+ *  one message at a time. `sentByName` is null when that member of staff's account is gone;
+ *  `kind` is null for a message sent before kinds were kept (28b), which nobody said. */
 export const gymSentMessageSchema = z
   .object({
     id: z.uuid(),
-    kind: z.enum(GYM_SENT_MESSAGE_KINDS),
+    kind: z.enum(GYM_SENT_MESSAGE_KINDS).nullable(),
     body: z.string().min(1),
     sentByName: z.string().nullable(),
     sentAt: instantSchema,

@@ -16,6 +16,8 @@ const SAVED_KIND_QUESTION = 'Does everyone you send it to need to know it on the
 
 /** A message's kind, as a tag beside its title: a notice, an offer or greeting, or a come-back message. */
 export function KindTag({ kind }) {
+  // A message sent before kinds were kept: nobody said what it was, so no tag.
+  if (kind === null) return null;
   return <span className={`c-tag ${kind === 'notice' ? 'c-tag-info' : kind === 'come_back' ? 'c-tag-soft' : 'c-tag-plain'}`}>{MESSAGE_KIND_WORDS[kind]}</span>;
 }
 

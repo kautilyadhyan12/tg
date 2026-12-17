@@ -80,8 +80,9 @@ export const gymGroupMessages = pgTable(
     /** Made once for the box it was sent from: the same press again sends nothing more. */
     sendKey: uuid("send_key").notNull(),
     /** A `notice` always goes; `news` (an offer or greeting) counts towards a member's three
-     *  a week from this gym (0279). Every message sent before 0279 is news. */
-    kind: text("kind").notNull().default("news"),
+     *  a week from this gym (0279). NULL for a message sent before 0279: counted as news, shown
+     *  with no kind. */
+    kind: text("kind"),
   },
   (t) => [
     uniqueIndex("gym_group_messages_key_uq").on(t.gymId, t.sendKey),

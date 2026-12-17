@@ -214,8 +214,8 @@ export async function sendGroupMessage(
     const sentToday = await groupRepo.sentOnDay(tx, gymId, gym.today);
     const before = await groupRepo.byKey(tx, gymId, request.key);
     if (before !== null) {
-      // The same press again. With other words it is another message, and it has not gone.
-      if (before.body !== body) throw new OrgsError(409, "group_message_earlier_sent", GYM_GROUP_MESSAGE_WORDS.earlier_sent(before.people));
+      // The same press again. With other words, or as the other kind, it is another message, and it has not gone.
+      if (before.body !== body || (before.kind ?? "news") !== kind) throw new OrgsError(409, "group_message_earlier_sent", GYM_GROUP_MESSAGE_WORDS.earlier_sent(before.people));
       return { sent: before.people, kept: [], ...leftOf(sentToday) };
     }
     if (kind === "news" && sentToday.news >= GYM_GROUP_MESSAGES_A_DAY) throw new OrgsError(409, "group_messages_day_full", GYM_GROUP_MESSAGE_WORDS.day_full);

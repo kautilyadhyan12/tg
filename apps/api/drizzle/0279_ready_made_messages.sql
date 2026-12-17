@@ -2,8 +2,9 @@
 -- journal entry is part of this commit.
 --
 -- Each message to a group says its kind: a notice, what a member needs to know, which always goes; or news, an offer or
--- greeting, of which one member gets at most 3 a week from one business. Every message sent before this is news.
-ALTER TABLE "gym_group_messages" ADD COLUMN "kind" text NOT NULL DEFAULT 'news';
+-- greeting, of which one member gets at most 3 a week from one business. A message sent before this has no kind (NULL):
+-- it counts as news, as spec §16.10 says, and Sent messages shows it with no kind, since nobody said what it was.
+ALTER TABLE "gym_group_messages" ADD COLUMN "kind" text;
 ALTER TABLE "gym_group_messages" ADD CONSTRAINT "gym_group_messages_kind_check" CHECK ("kind" IN ('notice','news'));
 --
 -- A business's own ready-made messages (28c): Save as ready-made in the Send message box keeps the words under a title the
