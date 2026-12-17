@@ -1,5 +1,5 @@
 // Made by voice-cut (packages/movement/scripts/voice-cut.ts) from the coach's lines (packages/movement/voice/lines.json,
-// version 21) and Kd's recording, every clip read back saying its own words: never edited by hand.
+// version 22) and Kd's recording, every clip read back saying its own words: never edited by hand.
 import clip_go_lower_1 from "../../assets/voice/go_lower_1.m4a";
 import clip_go_lower_2 from "../../assets/voice/go_lower_2.m4a";
 import clip_go_lower_3 from "../../assets/voice/go_lower_3.m4a";
@@ -101,12 +101,28 @@ import clip_knees_out_2 from "../../assets/voice/knees_out_2.m4a";
 import clip_knees_out_3 from "../../assets/voice/knees_out_3.m4a";
 import clip_halfway_1 from "../../assets/voice/halfway_1.m4a";
 import clip_halfway_2 from "../../assets/voice/halfway_2.m4a";
+import clip_halfway_3 from "../../assets/voice/halfway_3.m4a";
+import clip_halfway_4 from "../../assets/voice/halfway_4.m4a";
+import clip_halfway_5 from "../../assets/voice/halfway_5.m4a";
+import clip_halfway_6 from "../../assets/voice/halfway_6.m4a";
 import clip_two_more_1 from "../../assets/voice/two_more_1.m4a";
 import clip_two_more_2 from "../../assets/voice/two_more_2.m4a";
+import clip_two_more_3 from "../../assets/voice/two_more_3.m4a";
+import clip_two_more_4 from "../../assets/voice/two_more_4.m4a";
+import clip_two_more_5 from "../../assets/voice/two_more_5.m4a";
+import clip_two_more_6 from "../../assets/voice/two_more_6.m4a";
 import clip_last_one_1 from "../../assets/voice/last_one_1.m4a";
 import clip_last_one_2 from "../../assets/voice/last_one_2.m4a";
+import clip_last_one_3 from "../../assets/voice/last_one_3.m4a";
+import clip_last_one_4 from "../../assets/voice/last_one_4.m4a";
+import clip_last_one_5 from "../../assets/voice/last_one_5.m4a";
+import clip_last_one_6 from "../../assets/voice/last_one_6.m4a";
 import clip_set_complete_1 from "../../assets/voice/set_complete_1.m4a";
 import clip_set_complete_2 from "../../assets/voice/set_complete_2.m4a";
+import clip_set_complete_3 from "../../assets/voice/set_complete_3.m4a";
+import clip_set_complete_4 from "../../assets/voice/set_complete_4.m4a";
+import clip_set_complete_5 from "../../assets/voice/set_complete_5.m4a";
+import clip_set_complete_6 from "../../assets/voice/set_complete_6.m4a";
 import clip_lost_1 from "../../assets/voice/lost_1.m4a";
 import clip_lost_2 from "../../assets/voice/lost_2.m4a";
 import clip_phone_still_1 from "../../assets/voice/phone_still_1.m4a";
@@ -118,23 +134,89 @@ import clip_stand_still_1 from "../../assets/voice/stand_still_1.m4a";
 import clip_stand_still_2 from "../../assets/voice/stand_still_2.m4a";
 import clip_counts_now_1 from "../../assets/voice/counts_now_1.m4a";
 import clip_counts_now_2 from "../../assets/voice/counts_now_2.m4a";
+import clip_counts_now_3 from "../../assets/voice/counts_now_3.m4a";
+import clip_counts_now_4 from "../../assets/voice/counts_now_4.m4a";
 import clip_better_1 from "../../assets/voice/better_1.m4a";
 import clip_better_2 from "../../assets/voice/better_2.m4a";
+import clip_better_3 from "../../assets/voice/better_3.m4a";
+import clip_better_4 from "../../assets/voice/better_4.m4a";
 import clip_good_form_1 from "../../assets/voice/good_form_1.m4a";
 import clip_good_form_2 from "../../assets/voice/good_form_2.m4a";
+import clip_good_form_3 from "../../assets/voice/good_form_3.m4a";
+import clip_good_form_4 from "../../assets/voice/good_form_4.m4a";
+import clip_good_form_5 from "../../assets/voice/good_form_5.m4a";
+import clip_good_form_6 from "../../assets/voice/good_form_6.m4a";
 import clip_keep_pushing_1 from "../../assets/voice/keep_pushing_1.m4a";
 import clip_keep_pushing_2 from "../../assets/voice/keep_pushing_2.m4a";
+import clip_keep_pushing_3 from "../../assets/voice/keep_pushing_3.m4a";
+import clip_keep_pushing_4 from "../../assets/voice/keep_pushing_4.m4a";
+import clip_keep_pushing_5 from "../../assets/voice/keep_pushing_5.m4a";
 import clip_great_set_1 from "../../assets/voice/great_set_1.m4a";
 import clip_great_set_2 from "../../assets/voice/great_set_2.m4a";
+import clip_great_set_3 from "../../assets/voice/great_set_3.m4a";
+import clip_great_set_4 from "../../assets/voice/great_set_4.m4a";
+import clip_great_set_5 from "../../assets/voice/great_set_5.m4a";
 import clip_get_ready_1 from "../../assets/voice/get_ready_1.m4a";
+import clip_get_ready_2 from "../../assets/voice/get_ready_2.m4a";
+import clip_get_ready_3 from "../../assets/voice/get_ready_3.m4a";
+import clip_get_ready_4 from "../../assets/voice/get_ready_4.m4a";
+import clip_get_ready_5 from "../../assets/voice/get_ready_5.m4a";
+import clip_get_ready_6 from "../../assets/voice/get_ready_6.m4a";
 import clip_rest_1 from "../../assets/voice/rest_1.m4a";
 import clip_rest_2 from "../../assets/voice/rest_2.m4a";
+import clip_rest_3 from "../../assets/voice/rest_3.m4a";
+import clip_rest_4 from "../../assets/voice/rest_4.m4a";
+import clip_rest_5 from "../../assets/voice/rest_5.m4a";
+import clip_rest_6 from "../../assets/voice/rest_6.m4a";
 import clip_next_exercise_1 from "../../assets/voice/next_exercise_1.m4a";
+import clip_next_exercise_2 from "../../assets/voice/next_exercise_2.m4a";
+import clip_next_exercise_3 from "../../assets/voice/next_exercise_3.m4a";
+import clip_next_exercise_4 from "../../assets/voice/next_exercise_4.m4a";
+import clip_next_exercise_5 from "../../assets/voice/next_exercise_5.m4a";
 import clip_workout_complete_1 from "../../assets/voice/workout_complete_1.m4a";
 import clip_workout_complete_2 from "../../assets/voice/workout_complete_2.m4a";
+import clip_workout_complete_3 from "../../assets/voice/workout_complete_3.m4a";
+import clip_workout_complete_4 from "../../assets/voice/workout_complete_4.m4a";
+import clip_workout_complete_5 from "../../assets/voice/workout_complete_5.m4a";
+import clip_keep_going_1 from "../../assets/voice/keep_going_1.m4a";
+import clip_keep_going_2 from "../../assets/voice/keep_going_2.m4a";
+import clip_keep_going_3 from "../../assets/voice/keep_going_3.m4a";
+import clip_keep_going_4 from "../../assets/voice/keep_going_4.m4a";
+import clip_keep_going_5 from "../../assets/voice/keep_going_5.m4a";
+import clip_keep_going_6 from "../../assets/voice/keep_going_6.m4a";
+import clip_keep_going_7 from "../../assets/voice/keep_going_7.m4a";
+import clip_keep_going_8 from "../../assets/voice/keep_going_8.m4a";
+import clip_keep_going_9 from "../../assets/voice/keep_going_9.m4a";
+import clip_keep_going_10 from "../../assets/voice/keep_going_10.m4a";
+import clip_keep_going_11 from "../../assets/voice/keep_going_11.m4a";
+import clip_keep_holding_1 from "../../assets/voice/keep_holding_1.m4a";
+import clip_keep_holding_2 from "../../assets/voice/keep_holding_2.m4a";
+import clip_keep_holding_3 from "../../assets/voice/keep_holding_3.m4a";
+import clip_keep_holding_4 from "../../assets/voice/keep_holding_4.m4a";
+import clip_keep_holding_5 from "../../assets/voice/keep_holding_5.m4a";
+import clip_encourage_1 from "../../assets/voice/encourage_1.m4a";
+import clip_encourage_2 from "../../assets/voice/encourage_2.m4a";
+import clip_encourage_3 from "../../assets/voice/encourage_3.m4a";
+import clip_encourage_4 from "../../assets/voice/encourage_4.m4a";
+import clip_encourage_5 from "../../assets/voice/encourage_5.m4a";
+import clip_encourage_6 from "../../assets/voice/encourage_6.m4a";
+import clip_encourage_7 from "../../assets/voice/encourage_7.m4a";
+import clip_encourage_8 from "../../assets/voice/encourage_8.m4a";
+import clip_encourage_9 from "../../assets/voice/encourage_9.m4a";
+import clip_encourage_10 from "../../assets/voice/encourage_10.m4a";
+import clip_encourage_11 from "../../assets/voice/encourage_11.m4a";
+import clip_encourage_12 from "../../assets/voice/encourage_12.m4a";
+import clip_encourage_13 from "../../assets/voice/encourage_13.m4a";
+import clip_encourage_14 from "../../assets/voice/encourage_14.m4a";
+import clip_encourage_15 from "../../assets/voice/encourage_15.m4a";
+import clip_encourage_16 from "../../assets/voice/encourage_16.m4a";
+import clip_encourage_17 from "../../assets/voice/encourage_17.m4a";
+import clip_encourage_18 from "../../assets/voice/encourage_18.m4a";
+import clip_encourage_19 from "../../assets/voice/encourage_19.m4a";
+import clip_encourage_20 from "../../assets/voice/encourage_20.m4a";
 
 /** The lines file's version the clips were recorded for. */
-export const VOICE_CLIPS_VERSION = 21;
+export const VOICE_CLIPS_VERSION = 22;
 
 /** Each line's clips, one a wording, in the line's own order, by the line's id. */
 export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
@@ -220,22 +302,25 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   how_decline_dumbbell_bench_press: [clip_how_decline_dumbbell_bench_press_1],
   how_kettlebell_floor_press: [clip_how_kettlebell_floor_press_1],
   knees_out: [clip_knees_out_1, clip_knees_out_2, clip_knees_out_3],
-  halfway: [clip_halfway_1, clip_halfway_2],
-  two_more: [clip_two_more_1, clip_two_more_2],
-  last_one: [clip_last_one_1, clip_last_one_2],
-  set_complete: [clip_set_complete_1, clip_set_complete_2],
+  halfway: [clip_halfway_1, clip_halfway_2, clip_halfway_3, clip_halfway_4, clip_halfway_5, clip_halfway_6],
+  two_more: [clip_two_more_1, clip_two_more_2, clip_two_more_3, clip_two_more_4, clip_two_more_5, clip_two_more_6],
+  last_one: [clip_last_one_1, clip_last_one_2, clip_last_one_3, clip_last_one_4, clip_last_one_5, clip_last_one_6],
+  set_complete: [clip_set_complete_1, clip_set_complete_2, clip_set_complete_3, clip_set_complete_4, clip_set_complete_5, clip_set_complete_6],
   lost: [clip_lost_1, clip_lost_2],
   phone_still: [clip_phone_still_1, clip_phone_still_2],
   hold_still: [clip_hold_still_1, clip_hold_still_2],
   face_phone: [clip_face_phone_1],
   stand_still: [clip_stand_still_1, clip_stand_still_2],
-  counts_now: [clip_counts_now_1, clip_counts_now_2],
-  better: [clip_better_1, clip_better_2],
-  good_form: [clip_good_form_1, clip_good_form_2],
-  keep_pushing: [clip_keep_pushing_1, clip_keep_pushing_2],
-  great_set: [clip_great_set_1, clip_great_set_2],
-  get_ready: [clip_get_ready_1],
-  rest: [clip_rest_1, clip_rest_2],
-  next_exercise: [clip_next_exercise_1],
-  workout_complete: [clip_workout_complete_1, clip_workout_complete_2],
+  counts_now: [clip_counts_now_1, clip_counts_now_2, clip_counts_now_3, clip_counts_now_4],
+  better: [clip_better_1, clip_better_2, clip_better_3, clip_better_4],
+  good_form: [clip_good_form_1, clip_good_form_2, clip_good_form_3, clip_good_form_4, clip_good_form_5, clip_good_form_6],
+  keep_pushing: [clip_keep_pushing_1, clip_keep_pushing_2, clip_keep_pushing_3, clip_keep_pushing_4, clip_keep_pushing_5],
+  great_set: [clip_great_set_1, clip_great_set_2, clip_great_set_3, clip_great_set_4, clip_great_set_5],
+  get_ready: [clip_get_ready_1, clip_get_ready_2, clip_get_ready_3, clip_get_ready_4, clip_get_ready_5, clip_get_ready_6],
+  rest: [clip_rest_1, clip_rest_2, clip_rest_3, clip_rest_4, clip_rest_5, clip_rest_6],
+  next_exercise: [clip_next_exercise_1, clip_next_exercise_2, clip_next_exercise_3, clip_next_exercise_4, clip_next_exercise_5],
+  workout_complete: [clip_workout_complete_1, clip_workout_complete_2, clip_workout_complete_3, clip_workout_complete_4, clip_workout_complete_5],
+  keep_going: [clip_keep_going_1, clip_keep_going_2, clip_keep_going_3, clip_keep_going_4, clip_keep_going_5, clip_keep_going_6, clip_keep_going_7, clip_keep_going_8, clip_keep_going_9, clip_keep_going_10, clip_keep_going_11],
+  keep_holding: [clip_keep_holding_1, clip_keep_holding_2, clip_keep_holding_3, clip_keep_holding_4, clip_keep_holding_5],
+  encourage: [clip_encourage_1, clip_encourage_2, clip_encourage_3, clip_encourage_4, clip_encourage_5, clip_encourage_6, clip_encourage_7, clip_encourage_8, clip_encourage_9, clip_encourage_10, clip_encourage_11, clip_encourage_12, clip_encourage_13, clip_encourage_14, clip_encourage_15, clip_encourage_16, clip_encourage_17, clip_encourage_18, clip_encourage_19, clip_encourage_20],
 };

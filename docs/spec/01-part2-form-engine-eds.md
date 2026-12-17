@@ -4359,7 +4359,7 @@ every set has many wordings, not two or three, since a member who trains every d
   five counted reps with nothing said, never two running but for "Last one." (`coach.test.ts`).
 - **During a hold:** "Halfway." from 20 s as before, and "Keep holding." after 15 s held with nothing said, never within 5 s of
   "Halfway." to come or of the end.
-- **The wordings:** every line said each set has 6, the encouragement at a set's end 20, "Keep going." 12. How often a line was said is
+- **The wordings:** every line said each set has 6, the encouragement at a set's end 20, "Keep going." 11, "Keep holding." 5. How often a line was said is
   kept for the whole workout (one map, handed to each set's `Coach`), so every wording is heard before one comes back; the order is the
   workout's own, worked out from its id (`wordingAt`). Until 53j each set counted from nothing, so the second wordings of the count's
   lines were never heard.
@@ -4369,7 +4369,10 @@ every set has many wordings, not two or three, since a member who trains every d
   not.
 - **Later exercises** need nothing: an exercise that joins the Library with a camera file says its `cue` in the rest (a test holds
   each to it); one counted by hand with no how-to recorded has the rest's other lines.
-- **The player** (`VoiceQueue`) says several clips one after the other; a newer line takes the place of those still to come.
+- **The player** (`VoiceQueue`) says several clips one after the other; a newer line takes the place of those still to come. A clip has
+  a player of the phone's only while it is said (`OneClip`): until 53j each clip heard kept its own, an ExoPlayer with its decoder and
+  sound track, for as long as the app was open, which many wordings would have turned into dozens. The 214 clips take 7.9 MB in the
+  app, 1.6 MB of it 53j's 82.
 
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say
   this line after this line … it should be relevent to the scene"*). A line belongs to one

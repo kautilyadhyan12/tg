@@ -16,6 +16,7 @@ import rep from "../../assets/sounds/rep.wav";
 import setEnd from "../../assets/sounds/set-end.wav";
 import type { Clip } from "../camera/voice";
 import { VOICE_CLIPS } from "../camera/voiceClips";
+import { OneClip } from "./oneClip";
 import { VoiceQueue } from "./voiceQueue";
 
 export type SoundName = "rep" | "setEnd" | "count" | "go";
@@ -47,35 +48,43 @@ function phonePlayer(): SoundNative | null {
     return audio;
   });
   const players = new Map<SoundName, AudioPlayer>();
-  const voices = new Map<number, AudioPlayer>();
   let audio: Audio | null = null;
-  let speaking: AudioPlayer | null = null;
+  // The coach's clips, each with a player of its own only while it is said (oneClip.ts).
+  const voice = new OneClip((file, ended) => {
+    if (audio === null) throw new Error("the sound package is not loaded");
+    const player = audio.createAudioPlayer(file);
+    player.addListener("playbackStatusUpdate", (status) => {
+      if (status.didJustFinish) ended();
+    });
+    return {
+      play: () => {
+        player.play();
+      },
+      pause: () => {
+        player.pause();
+      },
+      free: () => {
+        player.remove();
+        player.release();
+      },
+    };
+  });
   // One clip at a time (voiceQueue.ts); the clip's own end, or its time running out, lets the next one speak.
   const queue: VoiceQueue = new VoiceQueue(
     {
       play: async (file, current) => {
         if (audio === null) return;
         await audio.setAudioModeAsync(DUCK);
-        const made = voices.get(file);
-        if (made !== undefined) await made.seekTo(0);
         // Hushed or replaced while it was starting up: it never plays (the re-check's A).
         if (!current()) return;
-        const player = made ?? audio.createAudioPlayer(file);
-        if (made === undefined) {
-          player.addListener("playbackStatusUpdate", (status) => {
-            if (status.didJustFinish && speaking === player) queue.ended();
-          });
-          voices.set(file, player);
-        }
-        speaking = player;
-        player.play();
+        voice.play(file, () => {
+          queue.ended();
+        });
       },
       stop: () => {
-        speaking?.pause();
-        speaking = null;
+        voice.stop();
       },
       rest: () => {
-        speaking = null;
         void audio?.setAudioModeAsync(MIX).catch(() => undefined);
       },
     },

@@ -355,8 +355,9 @@ describe("a member who trains every day", () => {
     expect(new Set(days).size).toBe(5);
   });
 
-  it("each line heard every set has at least six wordings, and the encouragement more than a workout of 15 sets needs", () => {
-    for (const when of ["halfway", "two more", "last one", "set complete", "get ready", "rest", "keep going", "keep holding"]) expect(linesOf(when).length, when).toBeGreaterThanOrEqual(6);
+  it("each line heard every set has at least six wordings, a hold's five, and the encouragement more than a workout of 15 sets needs", () => {
+    expect(linesOf("keep holding").length).toBeGreaterThanOrEqual(5);
+    for (const when of ["halfway", "two more", "last one", "set complete", "get ready", "rest", "keep going"]) expect(linesOf(when).length, when).toBeGreaterThanOrEqual(6);
     expect(linesOf("encourage").length).toBeGreaterThanOrEqual(15);
   });
 

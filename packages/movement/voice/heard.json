@@ -1,5 +1,5 @@
 {
-  "version": 21,
+  "version": 22,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -812,6 +812,38 @@
       "seconds": 1.09
     },
     {
+      "file": "halfway_3.m4a",
+      "words": "That's half.",
+      "heard": "That's half.",
+      "by": "ggml-base.en",
+      "sha256": "7c23dea21d02c7150733504dac29be516076e4f173f8a493109214c290467e90",
+      "seconds": 1.07
+    },
+    {
+      "file": "halfway_4.m4a",
+      "words": "You're halfway.",
+      "heard": "You're halfway.",
+      "by": "ggml-base.en",
+      "sha256": "cb849c39b14a93acffdd87cdd30278d492b99a45ad2580ec3838fa59f5409504",
+      "seconds": 1.11
+    },
+    {
+      "file": "halfway_5.m4a",
+      "words": "Half of it done.",
+      "heard": "Half of it done.",
+      "by": "ggml-base.en",
+      "sha256": "8253bb551f6fa1aedfe13ed8cb650d7d152bbd833fc4ea41bb514a0c896cb2a9",
+      "seconds": 1.14
+    },
+    {
+      "file": "halfway_6.m4a",
+      "words": "Halfway. Keep going.",
+      "heard": "Halfway, keep going.",
+      "by": "ggml-base.en",
+      "sha256": "f90409e2a0e9f32d13a2f3534e69795b7e266c35a7329bb1fe43d65469fb31e3",
+      "seconds": 1.75
+    },
+    {
       "file": "two_more_1.m4a",
       "words": "Two more.",
       "heard": "Two more.",
@@ -826,6 +858,38 @@
       "by": "ggml-base.en",
       "sha256": "495a9b09dce04e6bed4840ebac4095dfe074653e67575ca7ff7906a55d7f0d8f",
       "seconds": 1.04
+    },
+    {
+      "file": "two_more_3.m4a",
+      "words": "Just two more.",
+      "heard": "Just two more.",
+      "by": "ggml-base.en",
+      "sha256": "62af29d45f4f69e9ef9e8b3544ead6d37f0a9e544f3987611638e27b5c4ab5e9",
+      "seconds": 1.18
+    },
+    {
+      "file": "two_more_4.m4a",
+      "words": "Only two more.",
+      "heard": "Only two more.",
+      "by": "ggml-base.en",
+      "sha256": "b0f70d99c5929d7dd7f23649ee4c6944b4519912a0c444c405da2c4c02d6f4da",
+      "seconds": 1.29
+    },
+    {
+      "file": "two_more_5.m4a",
+      "words": "Two reps left.",
+      "heard": "Two reps left.",
+      "by": "ggml-base.en",
+      "sha256": "27154a79f4e3eb3c935ff9ee65e6c6d190195eff80f5c3ba7f8bea388c7472c3",
+      "seconds": 1.25
+    },
+    {
+      "file": "two_more_6.m4a",
+      "words": "Two reps to go.",
+      "heard": "Two reps to go.",
+      "by": "ggml-base.en",
+      "sha256": "39a48f56d990164cf73cdfa6e0b0efba892387402c300c290dd8a9ead6379ce6",
+      "seconds": 1.15
     },
     {
       "file": "last_one_1.m4a",
@@ -844,6 +908,38 @@
       "seconds": 0.92
     },
     {
+      "file": "last_one_3.m4a",
+      "words": "One more.",
+      "heard": "One more.",
+      "by": "ggml-base.en",
+      "sha256": "4ace38054cdce27fa480817752603c095df4292992114e2041425635b4517ad1",
+      "seconds": 0.92
+    },
+    {
+      "file": "last_one_4.m4a",
+      "words": "One rep left.",
+      "heard": "One rep left.",
+      "by": "ggml-base.en",
+      "sha256": "81d436cae145caf31d6c96d3ffbe7b9f9b229a4690644ed8120536d0fa4df04d",
+      "seconds": 1.33
+    },
+    {
+      "file": "last_one_5.m4a",
+      "words": "Final rep.",
+      "heard": "final rep",
+      "by": "ggml-base.en",
+      "sha256": "0a2234a47a7d54d54d36cab2acfa1f2c44641c0cac9ed43bebc8c5c49a13ec20",
+      "seconds": 1.19
+    },
+    {
+      "file": "last_one_6.m4a",
+      "words": "This is your last rep.",
+      "heard": "This is your last rep.",
+      "by": "ggml-base.en",
+      "sha256": "b1c559befaa32a44a924635c7ebbc2df382b677f6e2e5d898cd04f7b0382aea2",
+      "seconds": 1.52
+    },
+    {
       "file": "set_complete_1.m4a",
       "words": "Set complete.",
       "heard": "Set complete!",
@@ -858,6 +954,38 @@
       "by": "ggml-base.en",
       "sha256": "ea12fa87a64822819815450e732991106db5e3f1eb199d17b2ee2f9c35a4622a",
       "seconds": 1.01
+    },
+    {
+      "file": "set_complete_3.m4a",
+      "words": "Set done.",
+      "heard": "set done.",
+      "by": "ggml-base.en",
+      "sha256": "dc2f98b9deb1e61c13ce0d6aca693648162eb3fb883fa72d35703ba544099065",
+      "seconds": 1.05
+    },
+    {
+      "file": "set_complete_4.m4a",
+      "words": "Set finished.",
+      "heard": "Set finished.",
+      "by": "ggml-base.en",
+      "sha256": "33301cfb7e37edce7bbe58cb1bf7270dd77f056c7ac0ed8070f045bb669464c8",
+      "seconds": 1.15
+    },
+    {
+      "file": "set_complete_5.m4a",
+      "words": "That set is done.",
+      "heard": "That set is done.",
+      "by": "ggml-base.en",
+      "sha256": "10af12dbfb90f3df3a6dfa732a150fe1343f254fd974a8d0b3346480ceee0a6a",
+      "seconds": 1.41
+    },
+    {
+      "file": "set_complete_6.m4a",
+      "words": "You've finished that set.",
+      "heard": "You've finished that set.",
+      "by": "ggml-base.en",
+      "sha256": "da3bf0ee1ea3fd5fb3e7de537d75f55ac8e4a8bf11f761c3597511a2dd73e4a4",
+      "seconds": 1.41
     },
     {
       "file": "lost_1.m4a",
@@ -948,6 +1076,22 @@
       "seconds": 1.99
     },
     {
+      "file": "counts_now_3.m4a",
+      "words": "That rep counts.",
+      "heard": "That rep counts.",
+      "by": "ggml-base.en",
+      "sha256": "65edd2d2517247d7249b59c554d8fe07f92a07248095aade15fa660ddff0dedc",
+      "seconds": 1.32
+    },
+    {
+      "file": "counts_now_4.m4a",
+      "words": "Good. That one counts.",
+      "heard": "Good, that one counts.",
+      "by": "ggml-base.en",
+      "sha256": "1fe0df1e159e5ce81815cb062eab1a2de6639bcdab0462a64c400402027075e2",
+      "seconds": 1.7
+    },
+    {
       "file": "better_1.m4a",
       "words": "Better.",
       "heard": "Better.",
@@ -962,6 +1106,22 @@
       "by": "ggml-base.en",
       "sha256": "9ffac43de69dcaddb3a057a739f13cbeb0b7806e2e3dbdd3dac322127945fb84",
       "seconds": 0.95
+    },
+    {
+      "file": "better_3.m4a",
+      "words": "Much better.",
+      "heard": "Much better.",
+      "by": "ggml-base.en",
+      "sha256": "ae918f40153b3edb1c7f65672c58d0e219986f58aadd3e711f1174071c597485",
+      "seconds": 1.05
+    },
+    {
+      "file": "better_4.m4a",
+      "words": "Better. Keep that up.",
+      "heard": "Better. Keep that up.",
+      "by": "ggml-base.en",
+      "sha256": "14d0034ca8d405edf8fd5366119e671f933bba7780b10452356c4718e2d358dc",
+      "seconds": 1.44
     },
     {
       "file": "good_form_1.m4a",
@@ -980,6 +1140,38 @@
       "seconds": 1.33
     },
     {
+      "file": "good_form_3.m4a",
+      "words": "Good form.",
+      "heard": "Good form!",
+      "by": "ggml-base.en",
+      "sha256": "fc29a697c7bf077aa0f5ead638da28b4d9736eb574d245a79a1cd13d0b6c033f",
+      "seconds": 0.94
+    },
+    {
+      "file": "good_form_4.m4a",
+      "words": "Your form looks good.",
+      "heard": "Your form looks good.",
+      "by": "ggml-base.en",
+      "sha256": "2502653a410eba9ab97bd582ac12d263bfe11bc974d784e98030ba2e260d3f42",
+      "seconds": 1.21
+    },
+    {
+      "file": "good_form_5.m4a",
+      "words": "Nice form. Keep going.",
+      "heard": "Nice form. Keep going.",
+      "by": "ggml-base.en",
+      "sha256": "5f0c5aa361628ac0ab6f5950a1da4dab50c88844c647aab5f10497a38187fe88",
+      "seconds": 1.88
+    },
+    {
+      "file": "good_form_6.m4a",
+      "words": "Form is looking good.",
+      "heard": "Form is looking good.",
+      "by": "ggml-base.en",
+      "sha256": "f30ae9ac21081b3ab8859e372b0d6bb0fdf1c5cb2b71cb9b0d46df71f5abb650",
+      "seconds": 1.26
+    },
+    {
       "file": "keep_pushing_1.m4a",
       "words": "Keep pushing. Stay strong.",
       "heard": "Keep pushing. Stay strong.",
@@ -994,6 +1186,30 @@
       "by": "ggml-base.en",
       "sha256": "5d2f69793d28e9495cfc3d2405bd4d714d94e6eae1e51a63f5bcee21a7606e65",
       "seconds": 2
+    },
+    {
+      "file": "keep_pushing_3.m4a",
+      "words": "Keep pushing. You can do this.",
+      "heard": "Keep pushing. You can do this.",
+      "by": "ggml-base.en",
+      "sha256": "a1e1e4b02130bb6f4a1395422171544c12be317e0e782981efcb238cb294f674",
+      "seconds": 2.56
+    },
+    {
+      "file": "keep_pushing_4.m4a",
+      "words": "Stay strong. You've got this.",
+      "heard": "Stay strong. You've got this.",
+      "by": "ggml-base.en",
+      "sha256": "b134ef0013e1b26bf0e1b75b9e9b4d7d4ff8474fefc2957b7a2e855537f1ca53",
+      "seconds": 2.43
+    },
+    {
+      "file": "keep_pushing_5.m4a",
+      "words": "Keep pushing through.",
+      "heard": "Keep pushing through.",
+      "by": "ggml-base.en",
+      "sha256": "f004abc08b00d0d15b00fd18177fef773e69ce196337260e0fc53617272f7b16",
+      "seconds": 1.36
     },
     {
       "file": "great_set_1.m4a",
@@ -1012,12 +1228,76 @@
       "seconds": 2.12
     },
     {
+      "file": "great_set_3.m4a",
+      "words": "Set done. Great form.",
+      "heard": "Set done. Great form.",
+      "by": "ggml-base.en",
+      "sha256": "35061f3e74fe6d7ee0a6e3e8fd04f83ead59692fffb1a46f1c8a55f5f1a70e0d",
+      "seconds": 2.28
+    },
+    {
+      "file": "great_set_4.m4a",
+      "words": "Great form in that set.",
+      "heard": "Great form in that set.",
+      "by": "ggml-base.en",
+      "sha256": "006c1492a448dd9ee73a1934aabd6442797184524697dece9932b762b42aa2e3",
+      "seconds": 1.72
+    },
+    {
+      "file": "great_set_5.m4a",
+      "words": "Great form. Set complete.",
+      "heard": "Great form. Set complete.",
+      "by": "ggml-base.en",
+      "sha256": "49f61dfbec7d54b92387f84acf4acd7bd3382fcfc308cfd6b5b2cc2ad983716d",
+      "seconds": 2.34
+    },
+    {
       "file": "get_ready_1.m4a",
       "words": "Get ready.",
       "heard": "Get ready!",
       "by": "ggml-base.en",
       "sha256": "6751651aa8df503153a6205f07e4dbce253e94d261a7439d692e5d3d3912be03",
       "seconds": 0.86
+    },
+    {
+      "file": "get_ready_2.m4a",
+      "words": "Get into position.",
+      "heard": "Get into position.",
+      "by": "ggml-base.en",
+      "sha256": "f7ce9d58683d07b8cb014279df92fe2a7392e195e192a9ca3434bd117d545ece",
+      "seconds": 1.22
+    },
+    {
+      "file": "get_ready_3.m4a",
+      "words": "Get set.",
+      "heard": "Get set!",
+      "by": "ggml-base.en",
+      "sha256": "19dc6a91422d5f07f8c0466ad2366fd25a9e4deed87cca0f449af472dc86ea04",
+      "seconds": 0.96
+    },
+    {
+      "file": "get_ready_4.m4a",
+      "words": "Get ready to start.",
+      "heard": "Get ready to start.",
+      "by": "ggml-base.en",
+      "sha256": "c776af07ae3903acad1a69636f985e373407be1da24b1f3728d60e34d42bc4a0",
+      "seconds": 1.09
+    },
+    {
+      "file": "get_ready_5.m4a",
+      "words": "Almost time. Get ready.",
+      "heard": "Almost time. Get ready.",
+      "by": "ggml-base.en",
+      "sha256": "788026d59535be0ab4559d61cd3b117e953cf965fe303a2d3f5ac697850ab042",
+      "seconds": 1.85
+    },
+    {
+      "file": "get_ready_6.m4a",
+      "words": "Time to get into position.",
+      "heard": "Time to get into position.",
+      "by": "ggml-base.en",
+      "sha256": "7a4a5ad859246b9c0141ca2d6974c79978d49ce99a4ecb57c276a5d7a2d62319",
+      "seconds": 1.53
     },
     {
       "file": "rest_1.m4a",
@@ -1036,12 +1316,76 @@
       "seconds": 1.07
     },
     {
+      "file": "rest_3.m4a",
+      "words": "Rest now.",
+      "heard": "Rest now.",
+      "by": "ggml-base.en",
+      "sha256": "7ee0d8f8fb8e6ba724683c5707d7a43c5c42e2506bfe28ac089aad64fd067eed",
+      "seconds": 0.85
+    },
+    {
+      "file": "rest_4.m4a",
+      "words": "Time to rest.",
+      "heard": "Time to rest.",
+      "by": "ggml-base.en",
+      "sha256": "583fc3ba5caca05adb478146a3817963977365f737dbe73b4282e2b4bcabc3c1",
+      "seconds": 1.45
+    },
+    {
+      "file": "rest_5.m4a",
+      "words": "Take your rest.",
+      "heard": "Take your rest.",
+      "by": "ggml-base.en",
+      "sha256": "e760d939cb3636dea902e2c971fd5c3f57e0cbfe3307c10921895edf5ce1c9bf",
+      "seconds": 1.15
+    },
+    {
+      "file": "rest_6.m4a",
+      "words": "Rest and recover.",
+      "heard": "Rest and recover.",
+      "by": "ggml-base.en",
+      "sha256": "ce43fe9016caee28c705c331033c0d2d9ff21b524bc6f912624b61bcec126052",
+      "seconds": 1.35
+    },
+    {
       "file": "next_exercise_1.m4a",
       "words": "Next exercise.",
       "heard": "Next exercise.",
       "by": "ggml-base.en",
       "sha256": "ed91bed5c11b0fc76f78345abcd0a09368a00abfedff7b57d9af3e4f75e57a3f",
       "seconds": 1.35
+    },
+    {
+      "file": "next_exercise_2.m4a",
+      "words": "On to the next exercise.",
+      "heard": "On to the next exercise.",
+      "by": "ggml-small.en",
+      "sha256": "5de2bc9b125610056e1564290eb543e7f45ca15254bfacc308bfec3e8811de2f",
+      "seconds": 1.65
+    },
+    {
+      "file": "next_exercise_3.m4a",
+      "words": "Time for the next exercise.",
+      "heard": "Time for the next exercise.",
+      "by": "ggml-base.en",
+      "sha256": "f7185fe5606423ab67028ee89420fdfca547a2ee95bf24f1b659f2e1523464f2",
+      "seconds": 1.69
+    },
+    {
+      "file": "next_exercise_4.m4a",
+      "words": "Here's the next exercise.",
+      "heard": "Here's the next exercise.",
+      "by": "ggml-base.en",
+      "sha256": "41b359339068ef4d7d8101c1398f3d44a0de45a74c933f6d039a117c28476539",
+      "seconds": 1.6
+    },
+    {
+      "file": "next_exercise_5.m4a",
+      "words": "Moving on to the next exercise.",
+      "heard": "Moving on to the next exercise.",
+      "by": "ggml-base.en",
+      "sha256": "d6afbff710d79864e01dbefacdf5eacbc66427762248dca4c8bbaa02c238bc2a",
+      "seconds": 2
     },
     {
       "file": "workout_complete_1.m4a",
@@ -1058,6 +1402,318 @@
       "by": "ggml-base.en",
       "sha256": "69c535570033346e246dee3d18c1b7a32bf300d407052ca50ab27c4d3fb0e62d",
       "seconds": 1.19
+    },
+    {
+      "file": "workout_complete_3.m4a",
+      "words": "Workout done.",
+      "heard": "Workout done.",
+      "by": "ggml-base.en",
+      "sha256": "bd2eec5139696d957ef14219ce74c40a739a28a5962a66bcecd118157f11cc18",
+      "seconds": 1.2
+    },
+    {
+      "file": "workout_complete_4.m4a",
+      "words": "Workout finished.",
+      "heard": "Workout finished.",
+      "by": "ggml-base.en",
+      "sha256": "6355910a220f9b3e7018f6cb3d4e54f6c8c85a0aa7c990846dadcf1521f0c76b",
+      "seconds": 1.21
+    },
+    {
+      "file": "workout_complete_5.m4a",
+      "words": "You've finished your workout.",
+      "heard": "You've finished your workout.",
+      "by": "ggml-base.en",
+      "sha256": "10100717ce473ca36e6880b129d56918c6d496e1deba1ce1b8ccdf77958ab1fe",
+      "seconds": 1.54
+    },
+    {
+      "file": "keep_going_1.m4a",
+      "words": "Keep going.",
+      "heard": "Keep going.",
+      "by": "ggml-base.en",
+      "sha256": "4cef994b88ba9d71712dce25ac2d07a82aa2ccdbb5f5627b72d41e78cefa083a",
+      "seconds": 0.97
+    },
+    {
+      "file": "keep_going_2.m4a",
+      "words": "Keep it up.",
+      "heard": "Keep it up!",
+      "by": "ggml-base.en",
+      "sha256": "c91adf7ecac1881a486bb48827d7a9273446110f7178a74547166af81eef166d",
+      "seconds": 0.81
+    },
+    {
+      "file": "keep_going_3.m4a",
+      "words": "Stay with it.",
+      "heard": "Stay with it.",
+      "by": "ggml-base.en",
+      "sha256": "adb9aa23ba3ed6e7b99d9dbec3de77939330bb990c1bfdd009034e7e2f24bd28",
+      "seconds": 1.29
+    },
+    {
+      "file": "keep_going_4.m4a",
+      "words": "You've got this.",
+      "heard": "You've got this.",
+      "by": "ggml-base.en",
+      "sha256": "cb7e1fb5bd9e988b4ca097dcd9da1241aa4920747fd0d9d4ac7ed81fef0ba5d6",
+      "seconds": 1.32
+    },
+    {
+      "file": "keep_going_5.m4a",
+      "words": "Keep moving.",
+      "heard": "Keep moving.",
+      "by": "ggml-base.en",
+      "sha256": "780ec15fb1ee49409c87a29dc15ed480dbb4d32a2c586bfc35c6374d6ff42fd6",
+      "seconds": 1.03
+    },
+    {
+      "file": "keep_going_6.m4a",
+      "words": "Stay focused.",
+      "heard": "Stay focused.",
+      "by": "ggml-base.en",
+      "sha256": "7a14ccd5dec6f50e74e52434b5d7dd63cdbdd2e807e0d54def2b12576fc573ed",
+      "seconds": 1.49
+    },
+    {
+      "file": "keep_going_7.m4a",
+      "words": "Keep working.",
+      "heard": "Keep working.",
+      "by": "ggml-base.en",
+      "sha256": "8c5335df050c9e91cc463153d97493c72eb9b47d34a96a7e8ffb6532f117529f",
+      "seconds": 1.05
+    },
+    {
+      "file": "keep_going_8.m4a",
+      "words": "One rep at a time.",
+      "heard": "One rep at a time.",
+      "by": "ggml-base.en",
+      "sha256": "3a6badb92470df58ff764ea6426387fa27e05c0703684b78c9bd51468e900636",
+      "seconds": 1.4
+    },
+    {
+      "file": "keep_going_9.m4a",
+      "words": "Stay strong.",
+      "heard": "Stay strong.",
+      "by": "ggml-base.en",
+      "sha256": "89ba30dc96cf3388d112e6e5c2f745e9ee2083921afcf1637ee0e8ad2afdca46",
+      "seconds": 1.35
+    },
+    {
+      "file": "keep_going_10.m4a",
+      "words": "Keep your rhythm.",
+      "heard": "Keep your rhythm.",
+      "by": "ggml-base.en",
+      "sha256": "9dd9581b04eded88be205491c1d9eabfbd801cf4d844d3b9dbf8e52c7b3bb144",
+      "seconds": 1.07
+    },
+    {
+      "file": "keep_going_11.m4a",
+      "words": "Nice and steady.",
+      "heard": "Nice and steady.",
+      "by": "ggml-base.en",
+      "sha256": "c0b732a0b7bc290f475e71afed0066d933760f7c0ee6d40469fbd730773ae495",
+      "seconds": 1.44
+    },
+    {
+      "file": "keep_holding_1.m4a",
+      "words": "Keep holding.",
+      "heard": "Keep holding.",
+      "by": "ggml-base.en",
+      "sha256": "05245dbe0121d6b3c1f0e8cf6d3265699b6a14b97a833384892e2e3c71c41f27",
+      "seconds": 0.99
+    },
+    {
+      "file": "keep_holding_2.m4a",
+      "words": "Hold it there.",
+      "heard": "Hold it there.",
+      "by": "ggml-base.en",
+      "sha256": "9822ea26af7a80b60f87b6bc3fc5a61fb75a9f39b23cf5a9ec0f1ce075ed7a0c",
+      "seconds": 0.93
+    },
+    {
+      "file": "keep_holding_3.m4a",
+      "words": "Stay steady.",
+      "heard": "Stay Steady!",
+      "by": "ggml-base.en",
+      "sha256": "b26e6d63d474cfc03982a06403586f0465a9dca280c6fc70448370d5485acb7e",
+      "seconds": 1.23
+    },
+    {
+      "file": "keep_holding_4.m4a",
+      "words": "Hold strong.",
+      "heard": "Hold strong.",
+      "by": "ggml-base.en",
+      "sha256": "8d93a16f53209114a96ac63aa446dc7d7b9e03ae34e8255a4c59265f86be2271",
+      "seconds": 1.17
+    },
+    {
+      "file": "keep_holding_5.m4a",
+      "words": "Keep it steady.",
+      "heard": "Keep it steady.",
+      "by": "ggml-base.en",
+      "sha256": "7b9c16bd4333deac6f286b6b9241ebb91062a7ae4086cca9932ea1f2d057661e",
+      "seconds": 1.05
+    },
+    {
+      "file": "encourage_1.m4a",
+      "words": "Good work.",
+      "heard": "Good work!",
+      "by": "ggml-base.en",
+      "sha256": "d024ec59796a3b0f7d96fe8053e2248bc70a3451f6b10af0e82cc6ae271a76ad",
+      "seconds": 0.96
+    },
+    {
+      "file": "encourage_2.m4a",
+      "words": "Well done.",
+      "heard": "Well done!",
+      "by": "ggml-base.en",
+      "sha256": "adf36dc81c2071ce8c71b7d811b22145f8b95781840e95870ec34263c63bd8ba",
+      "seconds": 1.11
+    },
+    {
+      "file": "encourage_3.m4a",
+      "words": "Good effort.",
+      "heard": "Good effort!",
+      "by": "ggml-base.en",
+      "sha256": "1b085d7a94981725411ac94853fbc392f37c9a1be382f74bef6c16209f8c7ef5",
+      "seconds": 0.95
+    },
+    {
+      "file": "encourage_4.m4a",
+      "words": "Nice work.",
+      "heard": "Nice work!",
+      "by": "ggml-base.en",
+      "sha256": "20b33e044d54b5d8497306898acf1dd7358501da4f1de86f03f9f9c26c6e0944",
+      "seconds": 1.08
+    },
+    {
+      "file": "encourage_5.m4a",
+      "words": "Strong work.",
+      "heard": "Strong work.",
+      "by": "ggml-base.en",
+      "sha256": "09277da804411b9b581d810b28d8fd9d80775d3f65ce8d24b7c915918ed4e26e",
+      "seconds": 1.3
+    },
+    {
+      "file": "encourage_6.m4a",
+      "words": "You're doing well.",
+      "heard": "You're doing well.",
+      "by": "ggml-base.en",
+      "sha256": "a59d744391cb491b269103dd67311ab84c4c47601c11f0f322a3ee68a8a4d948",
+      "seconds": 1.08
+    },
+    {
+      "file": "encourage_7.m4a",
+      "words": "That's good progress.",
+      "heard": "That's good progress.",
+      "by": "ggml-base.en",
+      "sha256": "2d0d1add73274fb91a79d04e44401868155e70dd3c66f2c92b61d0e032ba8c47",
+      "seconds": 1.38
+    },
+    {
+      "file": "encourage_8.m4a",
+      "words": "You earned it.",
+      "heard": "You earned it.",
+      "by": "ggml-base.en",
+      "sha256": "8726bced38bcdd0195cd4a90efe7806c0f8c33d254a9f181aae067000204eb59",
+      "seconds": 1.2
+    },
+    {
+      "file": "encourage_9.m4a",
+      "words": "Breathe slowly.",
+      "heard": "Breathe slowly.",
+      "by": "ggml-base.en",
+      "sha256": "b2c076d944d8266c3c86a4cdc00b7e497cb9f8c8fcf0d96c2543ea5e5694b4f0",
+      "seconds": 1.48
+    },
+    {
+      "file": "encourage_10.m4a",
+      "words": "Take a few deep breaths.",
+      "heard": "Take a few deep breaths.",
+      "by": "ggml-base.en",
+      "sha256": "1bb94f471c036e34ea0b4dc3e02421054e325e8afc83a8ed171a0287691f54e3",
+      "seconds": 1.8
+    },
+    {
+      "file": "encourage_11.m4a",
+      "words": "Let your breathing settle.",
+      "heard": "Let your breathing settle.",
+      "by": "ggml-base.en",
+      "sha256": "bd311a80890373cb90cb4a203355ceb40508db79bc0b88d6e100bd8dde22689a",
+      "seconds": 1.57
+    },
+    {
+      "file": "encourage_12.m4a",
+      "words": "Relax your shoulders and breathe.",
+      "heard": "Relax your shoulders and breathe.",
+      "by": "ggml-base.en",
+      "sha256": "864836c74c2b125bc2c1bbca55ed7ab4621e12b81f6c4cdfca28f53e79ea62c4",
+      "seconds": 2.49
+    },
+    {
+      "file": "encourage_13.m4a",
+      "words": "Good work. Keep it up.",
+      "heard": "Good work. Keep it up.",
+      "by": "ggml-base.en",
+      "sha256": "26737c5e85b66c20a1f074e6a7e90e469fdc425e30d3dda4b019d39cca47ab68",
+      "seconds": 1.59
+    },
+    {
+      "file": "encourage_14.m4a",
+      "words": "Well done. Catch your breath.",
+      "heard": "Well done. Catch your breath.",
+      "by": "ggml-base.en",
+      "sha256": "8950e84cf636b29a58b0109d1e5b042d2ed0abd8b2cea79b9f0181b537d18887",
+      "seconds": 2.06
+    },
+    {
+      "file": "encourage_15.m4a",
+      "words": "Another set behind you.",
+      "heard": "Another set behind you.",
+      "by": "ggml-base.en",
+      "sha256": "2ba3543ab0d99659bad32928b28862306ffda73e3ae1e8c8b31cfa53cd36b9af",
+      "seconds": 1.44
+    },
+    {
+      "file": "encourage_16.m4a",
+      "words": "Every set counts.",
+      "heard": "Every set counts.",
+      "by": "ggml-base.en",
+      "sha256": "4489c9e66108527c92773b6f699a1cf684d7fefd1e3f19e5af13790c0312c66d",
+      "seconds": 1.62
+    },
+    {
+      "file": "encourage_17.m4a",
+      "words": "One step closer to your goal.",
+      "heard": "One step closer to your goal.",
+      "by": "ggml-base.en",
+      "sha256": "bb4f90e6b0f32e14654c9662a9ea2f55b40e7026eb441552461edbc95fb18c6e",
+      "seconds": 1.88
+    },
+    {
+      "file": "encourage_18.m4a",
+      "words": "Great effort. Stay focused.",
+      "heard": "Great effort. Stay focused.",
+      "by": "ggml-base.en",
+      "sha256": "a4c2c48717f387718697ae292c9e1d78ed0c2315b808df7947f622462a0cf2ba",
+      "seconds": 2.29
+    },
+    {
+      "file": "encourage_19.m4a",
+      "words": "You're working hard.",
+      "heard": "You're working hard.",
+      "by": "ggml-base.en",
+      "sha256": "b360bf06c3a1d64937b6ea1c8bf245eb7ef374c19d3cc6688c7a1ac538005864",
+      "seconds": 1.31
+    },
+    {
+      "file": "encourage_20.m4a",
+      "words": "Solid work.",
+      "heard": "Solid work.",
+      "by": "ggml-base.en",
+      "sha256": "34305858a1d78436bcb0ca7d06ce7ec8acf40f02c5ac652dde367639ddf9ddf1",
+      "seconds": 1.23
     }
   ]
 }

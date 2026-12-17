@@ -111,8 +111,8 @@
     { "id": "rest", "when": "rest", "wordings": ["Rest.", "Take a rest.", "Rest now.", "Time to rest.", "Take your rest.", "Rest and recover."] },
     { "id": "next_exercise", "when": "next exercise", "wordings": ["Next exercise.", "On to the next exercise.", "Time for the next exercise.", "Here's the next exercise.", "Moving on to the next exercise."] },
     { "id": "workout_complete", "when": "workout complete", "wordings": ["Workout complete.", "That's the workout.", "Workout done.", "Workout finished.", "You've finished your workout."] },
-    { "id": "keep_going", "when": "keep going", "wordings": ["Keep going.", "Keep it up.", "Stay with it.", "You've got this.", "Keep moving.", "Stay focused.", "Keep working.", "One rep at a time.", "Stay strong.", "Keep your rhythm.", "Nice and steady.", "Breathe and keep going."] },
-    { "id": "keep_holding", "when": "keep holding", "wordings": ["Keep holding.", "Hold it there.", "Stay steady.", "Hold strong.", "Breathe and hold.", "Keep it steady."] },
+    { "id": "keep_going", "when": "keep going", "wordings": ["Keep going.", "Keep it up.", "Stay with it.", "You've got this.", "Keep moving.", "Stay focused.", "Keep working.", "One rep at a time.", "Stay strong.", "Keep your rhythm.", "Nice and steady."] },
+    { "id": "keep_holding", "when": "keep holding", "wordings": ["Keep holding.", "Hold it there.", "Stay steady.", "Hold strong.", "Keep it steady."] },
     { "id": "encourage", "when": "encourage", "wordings": ["Good work.", "Well done.", "Good effort.", "Nice work.", "Strong work.", "You're doing well.", "That's good progress.", "You earned it.", "Breathe slowly.", "Take a few deep breaths.", "Let your breathing settle.", "Relax your shoulders and breathe.", "Good work. Keep it up.", "Well done. Catch your breath.", "Another set behind you.", "Every set counts.", "One step closer to your goal.", "Great effort. Stay focused.", "You're working hard.", "Solid work."] }
   ]
 }
