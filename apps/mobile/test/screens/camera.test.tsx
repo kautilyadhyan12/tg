@@ -292,7 +292,8 @@ describe("I stand my phone up, step back, do my squats, and the phone counts the
     expect(countSays()).toBe("03 / 4");
     // First, as she sets up, the squat's how-to (54a): Try the camera's set is the exercise's first.
     expect(sounds.spoken).toEqual([
-      { id: "how_squat", index: 0 },
+      // A folder's copy has every how-to built in (53k), most exercises not being in the Library yet.
+      { id: "how_squat", index: 0, from: expect.any(Number) as number },
       { id: "two_more", index: 0 },
       { id: "last_one", index: 0 },
     ]);

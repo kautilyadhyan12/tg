@@ -7,12 +7,12 @@
 // manually keeps no camera facts and never turns the camera on; in a rest, after Count this set myself, after the camera
 // stops and with the workout put away, there is no camera at all; and a real set of squats saves its numbers and nothing of
 // the body.
-import { formGrade, setFormScore, type MovementFrame } from "@app/shared";
+import { exerciseVoiceOf, formGrade, setFormScore, voiceHeardSchema, type MovementFrame } from "@app/shared";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { File, Paths } from "expo-file-system";
+import { Directory, File, Paths } from "expo-file-system";
 import { AppState, StyleSheet, type AppStateStatus, type StyleProp, type ViewStyle } from "react-native";
 import { decodeBodyPoints } from "../../../../packages/movement/scripts/bodyPoints";
 import { App } from "../../src/App";
@@ -38,7 +38,22 @@ interface PoseCameraFake {
 }
 const poseCamera = jest.requireMock<{ poseCamera: PoseCameraFake }>("../../src/camera/poseCameraNative").poseCamera;
 const camera = jest.requireMock<{ camera: { permission: unknown; afterAsk: unknown; asked: number; late: boolean } }>("expo-camera").camera;
-const sounds = jest.requireMock<{ sounds: { played: string[]; spoken: { id: string; index: number }[]; lasting: { id: string; index: number }[]; hushed: number } }>("../../src/sound/soundNative").sounds;
+const sounds = jest.requireMock<{ sounds: { played: string[]; spoken: { id: string; index: number; from?: string }[]; lasting: { id: string; index: number }[]; hushed: number } }>("../../src/sound/soundNative").sounds;
+
+const MOVEMENT = `${__dirname}/../../../../packages/movement/`;
+const HEARD = voiceHeardSchema.parse(JSON.parse(readFileSync(`${MOVEMENT}voice/heard.json`, "utf8")));
+/** An exercise's own voice as the server publishes it (53k), and what each file was heard saying. */
+const voiceOf = (id: string) => {
+  const file = JSON.parse(readFileSync(`${MOVEMENT}exercises/${id}.json`, "utf8")) as { cue?: { words: string } };
+  return exerciseVoiceOf(HEARD, id, file.cue?.words ?? null);
+};
+const wordsOf = (from: string | undefined) => HEARD.clips.find((c) => from?.endsWith(`/${c.sha256}.m4a`) === true)?.words;
+/** Downloaded already: this phone keeps the voice of these exercises. */
+const keepVoices = (...ids: string[]) => {
+  const folder = new Directory(Paths.document, "library-media");
+  folder.create({ intermediates: true, idempotent: true });
+  for (const id of ids) for (const file of Object.values(voiceOf(id) ?? {})) if (file !== null) new File(folder, file).write("its recording");
+};
 
 const GRANTED = { granted: true, canAskAgain: true, status: "granted", expires: "never" };
 const BLOCKED = { granted: false, canAskAgain: false, status: "denied", expires: "never" };
@@ -91,7 +106,7 @@ async function play(events: readonly PoseEvent[]) {
 /** The Library as the server publishes it: the squat (its camera file judges its form), the kettlebell goblet squat (the
  *  squat's twin, judging the squat's mistakes since 54k-i) and the squat jump (its camera file checks no mistake yet). */
 function download(change: (exercise: Record<string, unknown>) => Record<string, unknown> = (e) => e) {
-  const exercises = ["squat.json", "kettlebell_goblet_squat.json", "squat_jump.json"].map((name) => change({ ...(JSON.parse(readFileSync(`${FOLDER}${name}`, "utf8")) as Record<string, unknown>), status: "live", met: 3 }));
+  const exercises = ["squat.json", "kettlebell_goblet_squat.json", "squat_jump.json"].map((name) => change({ ...(JSON.parse(readFileSync(`${FOLDER}${name}`, "utf8")) as Record<string, unknown>), voice: voiceOf(name.replace(".json", "")), status: "live", met: 3 }));
   return { fingerprint: "c".repeat(64), version: 1, list: { exercises, camera: [] } };
 }
 
@@ -184,6 +199,9 @@ async function endAndSave() {
 
 beforeEach(() => {
   for (const one of Paths.document.list()) if (one.name.startsWith("library-") || one.name.startsWith("figure-") || one.name.startsWith("my-workout-") || one.name.startsWith("workout") || one.name.startsWith("saved-")) one.delete();
+  const folder = new Directory(Paths.document, "library-media");
+  if (folder.exists) folder.delete();
+  keepVoices("squat", "kettlebell_goblet_squat", "squat_jump");
   forgetStores();
   poseCamera.reset();
   camera.permission = GRANTED;
@@ -1079,6 +1097,8 @@ describe("the free plan's camera (21e-iv-b; Kd's click-through: \"option should 
     expect(poseCamera.actives).toEqual([]);
     expect(sounds.hushed).toBe(hushed);
     expect(sounds.spoken.map((c) => c.id)).toEqual(["set_complete", "next_exercise", "name_squat", "how_squat"]);
+    // From the very files heard saying the squat's own name and how-to (53k).
+    expect(sounds.spoken.slice(2).map((c) => wordsOf(c.from))).toEqual(["Squat.", "Feet shoulder-width apart. Push your hips back and keep your chest up."]);
   });
 
   // The re-check's N2: KWAZO Pro bought in the set it was offered in.

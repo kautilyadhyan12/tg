@@ -12,6 +12,7 @@ import type { TryPress, TrySet } from "../../camera/trySet";
 import type { HowTos } from "../../camera/howTos";
 import { cameraEndOf, sayHowTo } from "../../camera/workoutCamera";
 import { WorkoutCoach } from "../../camera/workoutCoach";
+import { keptMedia } from "../../library/media";
 import { holdWords, type Units } from "../../library/records";
 import { cameraWithProWords } from "../../library/words";
 import { cameraReached, cameraSetOf, canPlan, following, leftOf, setOf, tracking, type Press } from "../../library/workoutRun";
@@ -55,7 +56,7 @@ export function createCameraKeep(howTos: HowTos): CameraKeep {
   let follow: { key: string; follow: Follow } | null = null;
   return {
     coach: (run) => {
-      if (coach === null || coach.workoutId !== run.workoutId) coach = new WorkoutCoach(run, howTos);
+      if (coach === null || coach.workoutId !== run.workoutId) coach = new WorkoutCoach(run, howTos, keptMedia);
       return coach;
     },
     live: (key, make) => {
@@ -296,13 +297,13 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera, of }: HostPr
   );
   const say = useCallback(
     (said: Say) => {
-      const clip = coach.clip(said, exercise.exercise);
+      const clip = coach.clip(said, exercise);
       if (clip === null) return;
       soundNative?.speak(clip, "now", (one, heard) => {
         coach.told(one, heard, Date.now());
       });
     },
-    [coach, exercise.exercise],
+    [coach, exercise],
   );
   const [box, setBox] = useState(false);
   const ended = useRef(false);

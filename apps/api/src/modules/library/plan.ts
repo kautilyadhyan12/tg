@@ -6,7 +6,7 @@
 //   set names it, and always for one of the old 58, which the old save route can still name.
 // - Otherwise it is 'removed': out of the download, its entry kept. Every publish asks again about
 //   every gone row, so a set that arrives later (an offline phone) brings it back as 'hidden'.
-import type { CompendiumTable, ExerciseFile, LibraryEntry } from "@app/shared";
+import type { CompendiumTable, ExerciseFile, ExerciseVoice, LibraryEntry } from "@app/shared";
 import { canonicalJson } from "./canonical.js";
 
 /** A row already published: its exercise, its id word, its status, whether it is one of the old 58
@@ -37,12 +37,12 @@ export function rowsWithoutFile(files: readonly ExerciseFile[], rows: readonly P
   return rows.filter((r) => !ids.has(r.slug));
 }
 
-/** The entry for a file: the file as it is, with the MET its Compendium code names. */
-export function entryOf(file: ExerciseFile, compendium: CompendiumTable): LibraryEntry {
+/** The entry for a file: the file as it is, with the MET its Compendium code names and its own voice, where one is recorded. */
+export function entryOf(file: ExerciseFile, compendium: CompendiumTable, voice: ExerciseVoice | null): LibraryEntry {
   const row = compendium.rows.find((r) => r.code === file.energy.compendium);
   // The check refuses a file whose code the table lacks, so this is a broken caller, never a file.
   if (row === undefined) throw new Error(`plan: ${file.id} names ${file.energy.compendium}, which the checked table lacks`);
-  return { ...file, met: row.met };
+  return { ...file, met: row.met, ...(voice === null ? {} : { voice }) };
 }
 
 /** A stored entry, marked hidden. Every fact it was published with is kept: the phone names the
@@ -55,6 +55,8 @@ export function hiddenEntry(stored: unknown): unknown {
 export function planPublish(input: {
   files: readonly ExerciseFile[];
   compendium: CompendiumTable;
+  /** Each exercise's own voice (53k); null for one with none recorded. */
+  voiceOf: (exercise: string) => ExerciseVoice | null;
   rows: readonly PublishedRow[];
   /** Of the rows whose file is gone, the exercise ids a saved set names. */
   named: ReadonlySet<string>;
@@ -63,7 +65,7 @@ export function planPublish(input: {
   const plan: PublishPlan = { list: [], write: [], markRemoved: [] };
 
   for (const file of input.files) {
-    const entry = entryOf(file, input.compendium);
+    const entry = entryOf(file, input.compendium, input.voiceOf(file.id));
     const row = bySlug.get(file.id);
     if (row === undefined || row.status !== entry.status || canonicalJson(row.entry) !== canonicalJson(entry)) {
       plan.write.push({ slug: file.id, exerciseId: row?.exerciseId ?? null });

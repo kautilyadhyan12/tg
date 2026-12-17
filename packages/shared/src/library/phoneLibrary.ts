@@ -4,6 +4,7 @@
 // fact is kept out of the way, and one exercise that cannot be read is left out while the rest are shown.
 // What is never loosened: an exercise whose cautions cannot be read is left out, never shown without them.
 import { z } from "zod";
+import { voiceFileSchema } from "../voice.js";
 
 const word = z.string().min(1).max(60);
 const line = z.string().min(1).max(600);
@@ -17,6 +18,8 @@ const phoneFloorSchema = z
  *  when the phone cannot read it. */
 const phoneWallSide = z.array(z.string().regex(/^#[0-9A-Fa-f]{6}$/)).min(2).max(17);
 const phoneWallSchema = z.object({ left: phoneWallSide, right: phoneWallSide }).nullable().catch(null).default(null);
+
+const phoneVoiceFile = voiceFileSchema.nullable().catch(null).default(null);
 
 /** One exercise as the phone reads it. Facts it does not know are ignored (not refused). */
 export const phoneLibraryEntrySchema = z.object({
@@ -90,6 +93,9 @@ export const phoneLibraryEntrySchema = z.object({
     .nullable()
     .catch(null)
     .default(null),
+  /** Its own voice (53k): the coach's clips of its name and of how to do it. One the phone cannot read, or a copy published
+   *  before it, has none, and the coach leaves that line unsaid. */
+  voice: z.object({ name: phoneVoiceFile, howTo: phoneVoiceFile }).nullable().catch(null).default(null),
   /** Its movement's starter exercise (21e-iv-b): the camera counts it on the free plan too. One the phone cannot read, or a
    *  copy published before it, is not a starter. */
   starter: z.boolean().catch(false).default(false),

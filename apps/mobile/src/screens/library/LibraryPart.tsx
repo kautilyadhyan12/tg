@@ -15,7 +15,7 @@ import { applyFilters, drawnMuscle, FILTER_GROUPS, NO_FILTERS, pickedCount, pick
 import { searchExercises } from "../../library/search";
 import { addPress } from "../../library/myWorkout";
 import { ownPlanOf, type OwnShown } from "../../library/ownSets";
-import { offered, type LibraryFile } from "../../library/store";
+import { COUNT_SAID_FROM, offered, type LibraryFile } from "../../library/store";
 import { kindWord } from "../../library/words";
 import { ExerciseCard } from "./ExerciseCard";
 import { ExercisePage } from "./ExercisePage";
@@ -26,9 +26,11 @@ import { MyWorkoutFull } from "./MyWorkoutFull";
 import type { Units } from "../../library/records";
 import { useWorkoutLayer } from "../workout/WorkoutLayer";
 import { useKeeper } from "./useKeeper";
+import { useMyWorkoutVoices } from "./useMyWorkoutVoices";
 import { useLibrary, useMyWorkout, useSetupFacts, type MyWorkoutHook } from "./useLibrary";
 import { useCameraReach } from "./useCameraReach";
 
+const NO_LIST: readonly string[] = [];
 const NOTHING_LIT: ReadonlyMap<string, Lit> = new Map<string, Lit>();
 
 /** Workout → Exercises (ROADMAP Stage 5 63a, spec Part 2 §13.6): the Exercise Library kept on the phone,
@@ -50,6 +52,7 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
   const mine = useMyWorkout();
   // A change made here, with a card's plus or an exercise's page, saves a named workout by itself too (64c).
   useKeeper(state.kind === "ready" ? state.library : null);
+  useMyWorkoutVoices(state.kind === "ready" ? state.library : null, mine?.list ?? NO_LIST);
   const ownSets = useWorkoutLayer()?.ownSets ?? null;
   const ownStore = ownSets?.store ?? null;
   // The person's own numbers as their account holds them now, so a change made on another phone shows here (63g): read when
@@ -106,6 +109,8 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
   }, [searched, filters, reach]);
   const opened = library?.exercises.find((e) => e.id === open) ?? null;
   const searching = search.trim() !== "";
+  // The Library's whole number is said once it is a big one (`COUNT_SAID_FROM`).
+  const wholeCounted = live.length >= COUNT_SAID_FROM;
   const picked = pickedCount(filters);
   // The choices beside the kind, shown as tags: the kind has its own chips.
   const tags = FILTER_GROUPS.filter((g) => g !== "kind").flatMap((g) => filters[g].map((v) => ({ group: g, value: v })));
@@ -122,7 +127,7 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
       eyebrow="Exercise Library"
       foot={
         <Txt kind="hero" numberOfLines={1}>
-          {library === null ? "Exercises" : `${String(live.length)} ${live.length === 1 ? "Exercise" : "Exercises"}`}
+          {wholeCounted ? `${String(live.length)} Exercises` : "Exercises"}
         </Txt>
       }
     />
@@ -249,9 +254,11 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
             </View>
           ) : (
             <>
-              <Txt kind="small" colour="textFaint">
-                {`${String(shown.length)} ${shown.length === 1 ? "exercise" : "exercises"}${searching ? "" : " · A to Z"}`}
-              </Txt>
+              {wholeCounted || searching || picked > 0 ? (
+                <Txt kind="small" colour="textFaint">
+                  {`${String(shown.length)} ${shown.length === 1 ? "exercise" : "exercises"}${searching ? "" : " · A to Z"}`}
+                </Txt>
+              ) : null}
               <Cards entries={shown} sex={sex} mine={mine} own={ownSets?.view.byExercise ?? null} onOpen={setOpen} onFull={openFull} />
             </>
           )}
@@ -260,6 +267,7 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
       <FiltersPage
         open={filtering}
         list={searched}
+        counted={wholeCounted || searching}
         applied={filters}
         sex={sex}
         onShow={(next) => {

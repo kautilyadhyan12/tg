@@ -49,9 +49,10 @@ export function useOwnClip(clip: OwnClip | null): string | null {
   return useKeptFile(clip?.file ?? null);
 }
 
-/** Asks for every one of these files that the phone does not keep yet, once (a workout's pictures and clips, when it
- *  opens, so none is missing mid-workout with no internet). One that does not come is asked for again when shown. */
-export function useKeepMedia(files: readonly string[]): void {
+/** Asks for every one of these files that the phone does not keep yet, once (a workout's pictures, clips and voice, when it
+ *  opens, so none is missing mid-workout with no internet). One that does not come is asked for again when shown, or when
+ *  `again` changes. */
+export function useKeepMedia(files: readonly string[], again = 0): void {
   const { session } = useSession();
   const apiUrl = useContext(CopyContext).extra?.apiUrl ?? "";
   const key = files.join(" ");
@@ -60,7 +61,7 @@ export function useKeepMedia(files: readonly string[]): void {
     for (const file of key.split(" ")) {
       if (keptMedia(file) === null) fetchMedia(apiUrl, file, session).catch(() => undefined);
     }
-  }, [key, apiUrl, session]);
+  }, [key, again, apiUrl, session]);
 }
 
 /** An exercise's small picture, in a box the caller sizes: its own picture whole on its own wall and floor once it has

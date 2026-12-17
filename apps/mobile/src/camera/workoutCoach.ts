@@ -1,11 +1,10 @@
 import type { Say } from "@app/movement";
-import type { SavedSet, WorkoutRun } from "@app/shared";
+import { HOW_TO, NAME, type RunExercise, type SavedSet, type WorkoutRun } from "@app/shared";
 import { asking, tracking, type Press } from "../library/workoutRun";
 import { SOUND_LATE_MS } from "../library/workoutSounds";
-import { cameraFileOf } from "./cameraExercises";
 import type { Waits } from "../sound/voiceQueue";
 import type { HowTos } from "./howTos";
-import { COACH_WORDS, clipOf, nameOf, wordsFor, type Clip, type OwnWhen } from "./voice";
+import { COACH_WORDS, clipOf, wordsFor, type Clip, type OwnWhen } from "./voice";
 
 // The coach through the whole workout (ROADMAP Stage 5 53j; spec Part 2 §12.6; Kd, rulings/2026-12-16-53j-plan.md): what is
 // said as a set ends, in its rest and as the next set nears, however the set was counted. The movement engine's own coach
@@ -21,6 +20,9 @@ import { COACH_WORDS, clipOf, nameOf, wordsFor, type Clip, type OwnWhen } from "
 //     how-to leaves room for it (Kd, 2026-12-17: a new exercise is always announced, whatever its rest).
 //   - no rest before another exercise: "Next exercise." and its name; how to do it where the camera counts it, whose set waits
 //     for the person to take their place.
+// An exercise's name and its how-to are its own files, downloaded with its picture and clip and named by the Library as the
+// workout started (53k): the coach says the files of that very exercise and no others. One that has not come to this phone is
+// left unsaid: "Next exercise." still is, and the how-to stays owed for the next time it would be said.
 // Pure but for what it remembers of this workout: how often each line was said, so that every wording is heard before one
 // comes back, and the rest "Next exercise." was said in.
 
@@ -48,13 +50,13 @@ export interface Heard {
 const NOTHING: Heard = { hush: false, clips: [], waits: "after" };
 const HUSH: Heard = { ...NOTHING, hush: true };
 
-/** The words of how to do a Library exercise, where a clip is recorded: its camera file's. */
-export const howToOf = (exercise: string): string | null => cameraFileOf(exercise)?.cue?.words ?? null;
+/** Where one of an exercise's own files is on this phone; null until it has come. */
+export type KeptFile = (file: string) => string | null;
 
 /** The exercise the workout is at now, where it is another than the one just done; null for the same one again. */
-function comingAfter(r: WorkoutRun, lastExercise: string): string | null {
-  const coming = r.exercises[r.ex]?.exercise;
-  return coming === undefined || coming === lastExercise ? null : coming;
+function comingAfter(r: WorkoutRun, lastExercise: string): RunExercise | null {
+  const coming = r.exercises[r.ex];
+  return coming === undefined || coming.exercise === lastExercise ? null : coming;
 }
 
 const left = (r: WorkoutRun): number => (r.phaseEndsAt ?? 0) - r.activeMs;
@@ -75,16 +77,15 @@ export class WorkoutCoach {
   constructor(
     run: WorkoutRun,
     private readonly howTos: HowTos,
+    private readonly kept: KeptFile,
   ) {
     this.workoutId = run.workoutId;
     this.order = `${run.workoutId}/${String(run.done.length)}`;
   }
 
-  /** The clip of what the camera's coach says in a set of this exercise. */
-  clip(say: Say, exercise: string): Clip | null {
-    const clip = clipOf(say, this.order);
-    if (say.kind === "how to" && clip !== null) this.asked.set(clip.id, exercise);
-    return clip;
+  /** The clip of what the camera's coach says in a set of this exercise: its how-to is its own file, whatever the words. */
+  clip(say: Say, exercise: RunExercise): Clip | null {
+    return say.kind === "how to" ? this.ask(exercise) : clipOf(say, this.order);
   }
 
   /** The clip of one of the workout's own lines, in its next wording. */
@@ -92,9 +93,10 @@ export class WorkoutCoach {
     return this.next(wordsFor(when));
   }
 
-  /** Whether the exercise's how-to is still to be said in this workout. */
+  /** Whether the exercise's how-to is still to be said in this workout, come to this phone or not: it may come while its set is
+   *  set up. */
   howToDue(exercise: string, now: number): boolean {
-    return howToOf(exercise) !== null && ![...this.asked.values()].includes(exercise) && this.howTos.due(exercise, this.workoutId, now);
+    return ![...this.asked.values()].includes(exercise) && this.howTos.due(exercise, this.workoutId, now);
   }
 
   /** A clip asked for was heard to its end, or was not (dropped, or stopped by Skip rest, Pause, Sound off): a how-to not heard is
@@ -150,7 +152,8 @@ export class WorkoutCoach {
     if (coming !== null && this.nextSaidIn !== after.done.length && left(after) <= NEXT_AT_MS) {
       return this.clips(...this.nextExercise(after, coming), left(after) >= NAMED_MS ? this.howTo(coming, now) : null);
     }
-    if (coming === null && restMs >= SHORT_REST_MS && passed(HOW_TO_AT_MS)) return this.clips(this.howTo(lastExercise, now));
+    const again = after.exercises[after.ex];
+    if (coming === null && again !== undefined && restMs >= SHORT_REST_MS && passed(HOW_TO_AT_MS)) return this.clips(this.howTo(again, now));
     if (!passed(READY_AT_MS) || (this.filled === after.done.length && restMs < READY_REST_MS)) return [];
     // Asked how the exercise is counted, the member begins the set by answering; followed, the clip's timer says it.
     if (asking({ ...after, phase: "set" }) || (after.way === "camera" && after.follow === true)) return [];
@@ -158,18 +161,27 @@ export class WorkoutCoach {
   }
 
   /** "Next exercise." and its name, once a rest. */
-  private nextExercise(r: WorkoutRun, coming: string): (Clip | null)[] {
+  private nextExercise(r: WorkoutRun, coming: RunExercise): (Clip | null)[] {
     if (this.nextSaidIn === r.done.length) return [];
     this.nextSaidIn = r.done.length;
-    return [this.line("next exercise"), nameOf(coming)];
+    return [this.line("next exercise"), this.own(`${NAME}${coming.exercise}`, coming.voice?.name)];
   }
 
-  private howTo(exercise: string, now: number): Clip | null {
-    const words = howToOf(exercise);
-    if (words === null || !this.howToDue(exercise, now)) return null;
-    const clip = this.next(words);
-    if (clip !== null) this.asked.set(clip.id, exercise);
+  private howTo(exercise: RunExercise, now: number): Clip | null {
+    return this.howToDue(exercise.exercise, now) ? this.ask(exercise) : null;
+  }
+
+  /** The exercise's how-to, asked for; null until its file has come, and then it is still owed. */
+  private ask(exercise: RunExercise): Clip | null {
+    const clip = this.own(`${HOW_TO}${exercise.exercise}`, exercise.voice?.howTo);
+    if (clip !== null) this.asked.set(clip.id, exercise.exercise);
     return clip;
+  }
+
+  /** One of an exercise's own clips, where it is recorded and has come to this phone. */
+  private own(id: string, file: string | null | undefined): Clip | null {
+    const from = typeof file === "string" ? this.kept(file) : null;
+    return from === null ? null : { id, index: 0, from };
   }
 
   private next(words: string): Clip | null {

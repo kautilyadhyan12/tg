@@ -40,10 +40,12 @@ const GROUPS: readonly { group: FilterGroup; title: string }[] = [
 /** Filters (63b, the second drawing): the muscle as one row that opens the body, then equipment, level, how it is
  *  counted and kind as choices with how many exercises each would show. Shown on the Library only by Show; the ✕
  *  leaves it as it was. `list`: the exercises the Library would show before these filters (its search kept), so every
- *  number here is the number the Library then shows. */
+ *  number here is the number the Library then shows. `counted`: whether Show says how many with nothing picked, as the Library
+ *  does (`COUNT_SAID_FROM`). */
 export function FiltersPage({
   open,
   list,
+  counted,
   applied,
   sex,
   onShow,
@@ -51,6 +53,7 @@ export function FiltersPage({
 }: {
   open: boolean;
   list: readonly PhoneLibraryEntry[];
+  counted: boolean;
   applied: Filters;
   sex: Sex | null;
   onShow: (filters: Filters) => void;
@@ -76,7 +79,7 @@ export function FiltersPage({
       action={<Button label="Clear all" kind="link" disabled={pickedCount(draft) === 0} onPress={() => { setDraft(NO_FILTERS); }} />}
       foot={
         <Button
-          label={count === 0 ? "No exercises match" : `Show ${exercisesWord(count)}`}
+          label={count === 0 ? "No exercises match" : counted || pickedCount(draft) > 0 ? `Show ${exercisesWord(count)}` : "Show exercises"}
           raised
           wide
           disabled={count === 0}

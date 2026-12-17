@@ -2,17 +2,17 @@ import * as Crypto from "expo-crypto";
 import { Directory, File, Paths } from "expo-file-system";
 import type { PhotoSignIn } from "../screens/gym/photoFiles";
 
-/** An exercise's own picture and clip on the phone (62a). Each is the app's content, named by its own sha256, so it is
+/** An exercise's own picture, clip (62a) and voice (53k) on the phone. Each is the app's content, named by its own sha256, so it is
  *  kept by that name in the app's documents folder, for everybody signed in on this phone, and never asked for again.
  *  React Native's own picture sends no headers on Android, so each is downloaded with the person's token first. A
  *  download is kept only when its bytes are the file its name names: a broken or swapped file is thrown away, and the
- *  exercise goes on showing the app's own picture of its kind. Two download at a time, and what the newest Library no
+ *  exercise goes on showing the app's own picture of its kind, or the coach leaves that line unsaid. Two download at a time, and what the newest Library no
  *  longer names is deleted (the camera hunt's D1: the folder only grew, and a workout asked for every file at once). */
 
 export const mediaPath = (file: string): string => `/v1/library/media/${file}`;
 
 const folder = () => new Directory(Paths.document, "library-media");
-const NAMED = /^[0-9a-f]{64}\.(?:webp|mp4)$/;
+const NAMED = /^[0-9a-f]{64}\.(?:webp|mp4|m4a)$/;
 
 /** The file's address on this phone when it has come; null until then, and for a name that is not one. */
 export function keptMedia(file: string): string | null {
@@ -38,19 +38,27 @@ const refusedSignIn = (failure: unknown) => failure instanceof Error && /\b401\b
 const asked = new Map<string, Promise<string>>();
 
 /** At most this many downloads run at once, the rest waiting their turn in the order asked: each is read whole into the
- *  app's memory to be checked (a clip up to 20 MB), and a workout may ask for 50 exercises' pictures and clips at once. */
+ *  app's memory to be checked (a clip up to 20 MB), and a workout may ask for 50 exercises' pictures and clips at once.
+ *  The voice has a line of its own, as many at a time: a voice clip is small (0.1 MB at most), and one asked for as Start is
+ *  pressed must not wait behind a workout's pictures and clips (53k). */
 export const AT_ONCE = 2;
-let running = 0;
-const waiting: (() => void)[] = [];
+interface Lane {
+  running: number;
+  waiting: (() => void)[];
+}
+const newLane = (): Lane => ({ running: 0, waiting: [] });
+let pictures = newLane();
+let voices = newLane();
+const laneOf = (file: string): Lane => (file.endsWith(".m4a") ? voices : pictures);
 
-/** Runs `job` once fewer than `AT_ONCE` run, in the order asked. */
-function inTurn<T>(job: () => Promise<T>): Promise<T> {
+/** Runs `job` once fewer than `AT_ONCE` of its line run, in the order asked. */
+function inTurn<T>(lane: Lane, job: () => Promise<T>): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const go = () => {
-      running += 1;
+      lane.running += 1;
       const next = () => {
-        running = Math.max(0, running - 1);
-        waiting.shift()?.();
+        lane.running -= 1;
+        lane.waiting.shift()?.();
       };
       void job().then(
         (value) => {
@@ -63,19 +71,19 @@ function inTurn<T>(job: () => Promise<T>): Promise<T> {
         },
       );
     };
-    if (running < AT_ONCE) go();
-    else waiting.push(go);
+    if (lane.running < AT_ONCE) go();
+    else lane.waiting.push(go);
   });
 }
 
 /** Forgets the downloads in flight and waiting (a test's fresh start). */
 export function forgetAskedMedia(): void {
   asked.clear();
-  running = 0;
-  waiting.length = 0;
+  pictures = newLane();
+  voices = newLane();
 }
 
-/** Deletes every kept picture and clip the Library no longer names, and every unfinished download nobody is making. A
+/** Deletes every kept picture, clip and voice clip the Library no longer names, and every unfinished download nobody is making. A
  *  file being downloaded now is never touched. `named`: every file the newest Library names. Never throws; returns how
  *  many it removed. */
 export function cleanMedia(named: ReadonlySet<string>): number {
@@ -110,10 +118,10 @@ export function cleanMedia(named: ReadonlySet<string>): number {
 export function fetchMedia(apiUrl: string, file: string, signIn: PhotoSignIn, hash: Hasher = sha256): Promise<string> {
   const kept = keptMedia(file);
   if (kept !== null) return Promise.resolve(kept);
-  if (!NAMED.test(file)) return Promise.reject(new Error("not a picture's or clip's name"));
+  if (!NAMED.test(file)) return Promise.reject(new Error("not a picture's, clip's or voice clip's name"));
   const had = asked.get(file);
   if (had !== undefined) return had;
-  const next = inTurn(() => download(apiUrl, file, signIn, hash));
+  const next = inTurn(laneOf(file), () => download(apiUrl, file, signIn, hash));
   asked.set(file, next);
   void next.then(
     () => asked.delete(file),

@@ -149,6 +149,34 @@ describe("an exercise's own picture and clip (62a)", () => {
   });
 });
 
+describe("an exercise's own voice (53k)", () => {
+  const file = (c: string) => `${c.repeat(64)}.m4a`;
+  const readOne = (voice: unknown) => {
+    const squat = realEntries().find((e) => e.id === "squat");
+    const read = readPhoneLibrary(download([voice === undefined ? squat : { ...squat, voice }]));
+    if (read?.exercises.length !== 1) throw new Error("the exercise itself was not read");
+    return read.exercises[0]?.voice;
+  };
+
+  it("is read as the server sends it, its how-to alone missing too", () => {
+    const voice = { name: file("a"), howTo: file("b") };
+    expect(libraryEntrySchema.parse({ ...realEntries().find((e) => e.id === "squat"), voice }).voice).toEqual(voice);
+    expect(readOne(voice)).toEqual(voice);
+    expect(readOne({ name: file("a"), howTo: null })).toEqual({ name: file("a"), howTo: null });
+  });
+
+  it.each([
+    ["none, from a copy published before it", undefined, null],
+    ["not a voice at all", "squat.m4a", null],
+    ["a name that is no sha256", { name: "how_squat_1.m4a", howTo: file("b") }, { name: null, howTo: file("b") }],
+    ["a file of another kind", { name: file("a"), howTo: `${"b".repeat(64)}.mp4` }, { name: file("a"), howTo: null }],
+    ["a way out of the folder", { name: "../../library-x.json", howTo: null }, { name: null, howTo: null }],
+    ["something more said of it later", { name: file("a"), howTo: file("b"), inHindi: file("c") }, { name: file("a"), howTo: file("b") }],
+  ])("%s: that line is left unsaid, and the exercise is still shown", (_, sent, read) => {
+    expect(readOne(sent)).toEqual(read);
+  });
+});
+
 describe("what cannot be read", () => {
   it("one broken exercise is left out and counted; the second of two with one id too", () => {
     const read = readPhoneLibrary(download([...realEntries(), { id: "broken" }, plank()]));

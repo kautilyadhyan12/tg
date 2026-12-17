@@ -23,7 +23,9 @@ import type { WaitingView } from "../../session/waitingList";
 import { useSession } from "../../session/SessionProvider";
 import { soundOnIn, soundText } from "../../sound/soundChoice";
 import { soundNative } from "../../sound/soundNative";
+import { voiceFiles } from "../../library/store";
 import type { TextStore } from "../food/outbox";
+import { useKeepMedia } from "../library/ExerciseImage";
 import { useCameraReach } from "../library/useCameraReach";
 import { accountUnits } from "../setup/Setup";
 import { clock } from "./words";
@@ -278,6 +280,12 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
   useEffect(() => {
     if (finishedId !== null) setShown(true);
   }, [finishedId]);
+
+  // Its exercises' own voice (53k), asked for as it starts or is taken up again, its screen up or put away; one that has not come
+  // is asked for again at each set's end.
+  const doing = kept?.exercises ?? null;
+  const voices = useMemo(() => (doing ?? []).flatMap((e) => voiceFiles(e.voice)), [doing]);
+  useKeepMedia(voices, kept?.done.length ?? 0);
 
   // The clocks move while a workout runs: the screen's numbers, and the phases that end by themselves.
   const running = kept !== null && !kept.paused;

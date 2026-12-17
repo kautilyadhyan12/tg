@@ -10,7 +10,8 @@
     ".": "./src/index.ts",
     "./movements/*.json": "./movements/*.json",
     "./exercises/*.json": "./exercises/*.json",
-    "./voice/*.json": "./voice/*.json"
+    "./voice/*.json": "./voice/*.json",
+    "./voice/clips/*.m4a": "./voice/clips/*.m4a"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

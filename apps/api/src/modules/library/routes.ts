@@ -6,7 +6,7 @@
 // A copy never changes, so its text is kept in memory by its number once it has been read and
 // checked: a download costs two small reads and no parsing.
 //
-// An exercise's picture and clip (job 62a): GET /v1/library/media/<sha256>.<webp|mp4>, for a signed-in person. Only a
+// An exercise's picture, clip (job 62a) and voice (53k): GET /v1/library/media/<sha256>.<webp|mp4|m4a>, for a signed-in person. Only a
 // file a published exercise names is sent, and only when its bytes are the ones its name names; anything else is 404.
 import type { FastifyInstance } from "fastify";
 import type { Sql } from "postgres";
@@ -70,7 +70,7 @@ export function registerLibraryRoutes(app: FastifyInstance, deps: { sql: Sql; me
       return reply.status(400).send({ error: "validation_error", message: "file: invalid_format", requestId: req.id });
     }
     const { file } = params.data;
-    const notHere = () => reply.status(404).send({ error: "not_found", message: "no such picture or clip", requestId: req.id });
+    const notHere = () => reply.status(404).send({ error: "not_found", message: "no such picture, clip or voice", requestId: req.id });
 
     if (!(await repo.namesMedia(deps.sql, file))) return notHere();
     // A file never changes under its name, so a phone that holds it is told so before it is read.
