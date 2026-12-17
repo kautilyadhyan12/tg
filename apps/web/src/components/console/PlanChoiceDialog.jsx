@@ -108,7 +108,7 @@ export default function PlanChoiceDialog({ org, mode, onClose }) {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState(null);
   const [changed, setChanged] = useState(null);
-  const { paying, payNote, payError, paid, subscribe } = usePaddleSubscribe(gymId, org?.name ?? '', org?.orgType ?? null);
+  const { paying, payNote, payError, payErrorFor, paid, subscribe } = usePaddleSubscribe(gymId, org?.name ?? '', org?.orgType ?? null);
 
   useEffect(() => {
     if (gymId === null) return undefined;
@@ -291,6 +291,7 @@ export default function PlanChoiceDialog({ org, mode, onClose }) {
                   working={paying?.planCode === p.code}
                   onSubscribe={subscribe}
                   buttonText={mode === 'next' ? 'Choose this plan' : 'Subscribe and pay today'}
+                  why={payErrorFor === p.code ? payError : null}
                 />
               ))}
             </ul>
@@ -322,7 +323,7 @@ export default function PlanChoiceDialog({ org, mode, onClose }) {
                         type="button"
                         onClick={() => void pick(row)}
                         disabled={row.disabled || confirming || paying !== null}
-                        className="c-btn c-btn-sm c-btn-s"
+                        className="c-btn c-btn-sm c-btn-soft"
                       >
                         Choose
                       </button>
@@ -333,8 +334,8 @@ export default function PlanChoiceDialog({ org, mode, onClose }) {
             </ul>
           ) : null}
 
-          {/* With a size chosen these are said in the foot, beside Confirm. */}
-          {(error ?? payError) !== null && !(mode === 'size' && picked !== null) ? (
+          {/* With a size chosen these are said in the foot, beside Confirm; a plan's own payment, under its button. */}
+          {(error ?? (mode === 'size' ? payError : null)) !== null && !(mode === 'size' && picked !== null) ? (
             <p role="alert" className="c-err m-0">
               {error ?? payError}
             </p>

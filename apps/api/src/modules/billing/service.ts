@@ -54,17 +54,20 @@ import { suppressionsFor } from "../orgs/invites/repo.js";
 import * as orgsRepo from "../orgs/repo.js";
 import { formatPriceMinor, holdsPrivilege, OrgsError, requirePrivilege, toOrgSubscription } from "../orgs/service.js";
 import { dayLabel, momentLabel, planEndReminderEmail, sizeFittedEmail, sizeKeptEmail, sizeWarningEmail, type PlanEndAction } from "./emails.js";
-import type { Snapshot } from "./machine.js";
+import type { BillingEvent, Snapshot } from "./machine.js";
 import { onlinePaymentFor } from "./online.js";
 import { paddleWindowCountry, type PaddleApi, type PaddleEnvironment, type ProrationMode, type TrialCheckout } from "./paddle.js";
 import type { RazorpayApi } from "./razorpay.js";
 import {
   ENDED_AT_RAZORPAY,
+  newestPaidBill,
   oldestOwedInvoice,
   razorpayCancelOutcome,
   razorpayOwes,
+  razorpayPaidFrom,
   razorpayPaidThrough,
   upgradeCharge,
+  type PaidFrom,
 } from "./razorpayPlan.js";
 import * as repo from "./repo.js";
 
@@ -96,7 +99,12 @@ export interface BillingDeps {
   /** How the worker emails a gym's billing staff about a smaller size; absent or null: not
    *  sent (a laptop with no Resend key), and the Plan card still says it. */
   mail?: BillingMail | null;
+  /** Tells us (Sentry) of something only we can put right; absent in most tests. */
+  report?: (err: Error) => void;
 }
+
+/** What the api and the worker themselves pass: one that tells nobody does not compile. */
+export type ReportingBillingDeps = BillingDeps & { report: (err: Error) => void };
 
 export interface BillingMail {
   transport: EmailTransport;
@@ -568,6 +576,9 @@ async function syncRazorpayCheckout(
       await bustEntitlements(deps.redis, input.userId);
     }
   }
+  // Paid with a card from outside India (4b-ii), whichever window it was: not placed, and refunded.
+  const written = checkout.providerRef === null ? null : await repo.findProviderSubscription(deps.sql, "razorpay", checkout.providerRef);
+  if (written !== null && written.gymId === input.gymId && written.cancelReason === repo.FOREIGN_CARD) return { state: "foreign_card" };
   const live = await orgsRepo.gymLiveSubscription(deps.sql, input.gymId);
   if (checkout.follows !== null) {
     // A new owner's plan chosen before the handed-over plan ends (4b-vi-b): done only when the
@@ -1716,7 +1727,12 @@ async function applyRazorpay(
       const invoices = await razorpay.api.listSubscriptionInvoices(sub.id);
       if (invoices.kind !== "ok") return "retry";
       if (invoices.value.some((i) => i.subscription_id === sub.id && i.status === "paid")) {
-        return await setAsideRazorpay(deps, razorpay, sub, gymId, "duplicate");
+        const { from } = await newestPaidFrom(razorpay, sub.id);
+        // This branch keeps no row, so every message about it comes here: told once, as its refund is written down.
+        const paidGymId = gymId;
+        return await setAsideRazorpay(deps, razorpay, sub, gymId, "duplicate", null, (owed) => {
+          if (owed > 0 && from === "abroad") tellForeignCard(deps, paidGymId);
+        });
       }
     }
     return "unchanged";
@@ -1803,6 +1819,23 @@ async function applyRazorpay(
       snapshot = { ...snapshot, status: "active" };
     }
   }
+  // India's prices are paid only from India (4b-ii): before a new plan that has taken money is placed, Razorpay is asked
+  // where that payment came from. No answer is asked again for `ORIGIN_WAIT_MS`; after that, or when Razorpay answers
+  // without saying, the plan starts all the same and we are told: a business that has paid never waits on Razorpay's word.
+  let foreignCard = false;
+  let originUnknown = false;
+  const unplacedAndPaid = placed === null && (sub.paid_count > 0 || (sizeCheckout !== null && sizeCheckout.upfrontMinor !== null));
+  // Ended at Razorpay before it was ever the gym's: it got nothing for that money, so the money goes back, whoever paid it.
+  const endedUnplaced = unplacedAndPaid && ENDED_AT_RAZORPAY.has(sub.status);
+  if (unplacedAndPaid) {
+    const { from, paidAt } = await newestPaidFrom(razorpay, sub.id);
+    // Razorpay gives a bigger size no `current_start` before its first month, and its window may be paid half an hour
+    // after it was made: the bill's own time comes first.
+    const since = (paidAt ?? sub.current_start ?? sub.created_at) * 1000;
+    if (from === "unread" && !endedUnplaced && askedAt.getTime() - since < ORIGIN_WAIT_MS) return "retry";
+    foreignCard = from === "abroad";
+    originUnknown = from === "unsaid" || from === "unread";
+  }
   const outcome = await repo.applySnapshot(deps.sql, {
     gymId,
     provider: "razorpay",
@@ -1810,6 +1843,8 @@ async function applyRazorpay(
     customerId: sub.customer_id ?? null,
     snapshot,
     checkoutId,
+    foreignCard,
+    endedUnplaced,
     now: deps.now(),
     replaces:
       sizeCheckout === null
@@ -1826,7 +1861,8 @@ async function applyRazorpay(
   if (outcome.duplicate) {
     // A new owner's window approved too late, or after the gym changed (4b-vi-b): expected, and
     // nothing was charged.
-    if (outcome.decision.kind === "duplicate" && follows !== null) {
+    if (foreignCard) tellForeignCard(deps, gymId);
+    else if (outcome.decision.kind === "duplicate" && follows !== null) {
       deps.log.warn({ event: "billing.following_not_started", provider: "razorpay", gymId }, "a new owner's plan could not take the place of the plan it follows: cancelled, nothing charged");
     } else if (outcome.overSize !== null) {
       deps.log.warn({ event: "billing.too_many_members", provider: "razorpay", gymId, ...outcome.overSize }, "a plan paid for fewer members than the business has: cancelling and refunding it");
@@ -1849,7 +1885,57 @@ async function applyRazorpay(
     return "unchanged";
   }
   deps.log.info({ event: "billing.applied", provider: "razorpay", gymId, decision: outcome.decision.kind }, "a gym's paid plan changed");
+  if (outcome.decision.kind === "insert" && originUnknown) tellOriginUnknown(deps, gymId);
+  // A month paid with a card from outside India on a plan already the business's is for us to put right by hand: a running
+  // plan is never ended for it. So is the first payment of a plan placed before it took any (a new owner's next plan, a
+  // smaller size). Razorpay refuses such a card at each of their windows too, so this means its setting was switched on.
+  if (outcome.decision.kind === "update" && PAID_AGAIN.has(outcome.decision.event)) {
+    const { from } = await newestPaidFrom(razorpay, sub.id);
+    if (from === "abroad") {
+      deps.log.error({ event: "billing.foreign_card_month", provider: "razorpay", gymId }, "a month at India's price was paid with a card from outside India");
+      deps.report?.(new Error("Razorpay took a month of a running plan from a card from outside India: International payments is switched on there and must be off (RUNBOOK/set-up-razorpay.md). The plan still runs and the money was kept."));
+    } else if (from !== "india") tellOriginUnknown(deps, gymId);
+  }
   return "applied";
+}
+
+/** What a live plan's record says when a payment of it was taken. */
+const PAID_AGAIN: ReadonlySet<BillingEvent> = new Set(["converted", "renewed", "recovered", "reactivated"]);
+
+/** How long after a payment Razorpay is asked where it came from, before the plan starts without the answer. */
+export const ORIGIN_WAIT_MS = 10 * 60 * 1000;
+
+function tellForeignCard(deps: BillingDeps, gymId: string): void {
+  deps.log.error({ event: "billing.foreign_card", provider: "razorpay", gymId }, "a plan at India's price was paid with a card from outside India: cancelling and refunding it");
+  deps.report?.(new Error("Razorpay took a payment from a card from outside India: International payments is switched on there and must be off (RUNBOOK/set-up-razorpay.md). The payment is being refunded."));
+}
+
+function tellOriginUnknown(deps: BillingDeps, gymId: string): void {
+  deps.log.error({ event: "billing.payment_origin_unknown", provider: "razorpay", gymId }, "Razorpay did not say whether a payment came from outside India; the plan runs");
+  deps.report?.(new Error("Razorpay did not say whether a payment came from outside India, and the plan runs all the same: look at that payment on Razorpay's dashboard (RUNBOOK/set-up-razorpay.md)."));
+}
+
+/** Where the newest payment this plan took came from, by Razorpay's own record of it. `unread`: Razorpay could not be
+ *  asked, or no bill shows as paid yet, so asking again may tell. `unsaid`: it answered, and asking again would answer the
+ *  same (no mark on the payment, a refusal, an answer we cannot read, a paid bill that names no payment). Razorpay itself
+ *  refuses a card from outside India while its "International payments" is off (tried on the test account at Subscribe, at
+ *  the ₹5 card check and at a changed card, 2026-12-17: no money moves), so this is the second lock, and a payment that
+ *  does not say is an Indian business that paid. `paidAt`: when it was paid (Unix seconds), where its bill says. */
+async function newestPaidFrom(razorpay: RazorpaySettings, subscriptionId: string): Promise<{ from: PaidFrom | "unread"; paidAt: number | null }> {
+  const invoices = await razorpay.api.listSubscriptionInvoices(subscriptionId);
+  if (invoices.kind !== "ok") return { from: answeredForGood(invoices) ? "unsaid" : "unread", paidAt: null };
+  const bill = newestPaidBill(subscriptionId, invoices.value);
+  if (bill === null) return { from: "unread", paidAt: null };
+  const { paymentRef, paidAt } = bill;
+  if (paymentRef === null) return { from: "unsaid", paidAt };
+  const payment = await razorpay.api.getPayment(paymentRef);
+  if (payment.kind === "ok") return { from: razorpayPaidFrom(payment.value), paidAt };
+  return { from: answeredForGood(payment) ? "unsaid" : "unread", paidAt };
+}
+
+/** Razorpay gave an answer that asking again would not change: a refusal, an id it does not know, or a 2xx we cannot read. */
+function answeredForGood(answer: { kind: "not_found" } | { kind: "refused" } | { kind: "unavailable"; status: number | null }): boolean {
+  return answer.kind !== "unavailable" || (answer.status !== null && answer.status >= 200 && answer.status < 300);
 }
 
 /** Razorpay took a payment for a month after the gym's plan was to end: the plan ends at the
@@ -2028,7 +2114,7 @@ export async function settleOwedRefunds(deps: BillingDeps): Promise<RefundsRun> 
         continue;
       }
       if (pay.status === "captured") {
-        const made = await razorpay.api.refundPayment(owed.transactionRef, "Duplicate or unmatched subscription, refunded automatically");
+        const made = await razorpay.api.refundPayment(owed.transactionRef, "This payment couldn't be used, refunded automatically");
         if (made.kind === "ok") {
           await repo.settleRefund(deps.sql, owed.id, "requested");
           run.requested += 1;
@@ -2086,7 +2172,7 @@ export async function settleOwedRefunds(deps: BillingDeps): Promise<RefundsRun> 
       continue;
     }
     if (txn.value.status === "completed") {
-      const made = await paddle.api.refundTransaction(owed.transactionRef, "Duplicate or unmatched subscription, refunded automatically");
+      const made = await paddle.api.refundTransaction(owed.transactionRef, "This payment couldn't be used, refunded automatically");
       if (made.kind === "ok") {
         await repo.settleRefund(deps.sql, owed.id, "requested");
         run.requested += 1;

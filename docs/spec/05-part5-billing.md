@@ -57,7 +57,21 @@ be changed. A business paying on one of its rows keeps that row, its price and i
 7 a day until it changes size or its plan ends, and is offered India's list alone; a free
 trial begun on one finishes as it began, and its members are told the list's 3 a day that
 start with its plan. Every rupee size is under Razorpay's ₹15,000 a debit for cards and UPI.
-That the rupee list is paid only from India is 4b-ii's.
+
+**AMENDED 2026-12-17 (Kd, `rulings/2026-12-09-business-prices-plan.md` and `rulings/2026-12-17-4b-ii.md`; ROADMAP
+Stage 3 4b-ii).** India's list is paid only from India: a Visa, Mastercard or RuPay card from an Indian bank, UPI, or an
+Indian bank account. Two locks. (1) Razorpay's own setting "International payments" stays off on our account: its window
+then refuses a card from a bank outside India at Subscribe, at the ₹5 card check and at a changed card, and takes nothing
+(tried on the test account, 2026-12-17; `payment.failed`, reason `international_transaction_not_allowed`). The console says
+why and what to use, under the size that was pressed or beside Confirm. (2) Our server reads where the newest payment
+came from before it places a plan that has taken money (the payment's `international` and its card's, never the card's
+`issuer`): one from outside India is set aside, cancelled and refunded (`cancel_reason` `foreign_card`, sync state
+`foreign_card`), and a bigger size paid so leaves the business on its size. A business that has paid never waits on
+Razorpay's word: a payment Razorpay answers about without saying starts the plan at once, one it does not answer about starts
+it about ten minutes after it was paid, and either is reported to us. A plan that took money and was ended at Razorpay before it was
+ever the business's is refunded, whoever paid it. On a plan already the business's, a month paid from outside India is
+reported to us, its money kept and the plan left running; so is the first payment of a new owner's next plan and of a smaller
+size, which are placed before they take anything.
 
 ## 0. Doctrine & schema addenda
 

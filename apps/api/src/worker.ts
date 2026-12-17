@@ -72,7 +72,7 @@ import { sendDueSignInAlerts } from "./modules/signInAlerts/send.js";
 import { createDiskPhotoStore } from "./modules/orgs/gymPage/photoStore.js";
 import { processPaddleEvents, processRazorpayEvents } from "./modules/billing/events.js";
 import { paddleSettings, razorpaySettings } from "./modules/billing/settings.js";
-import { sendPlanEndReminders } from "./modules/billing/service.js";
+import { sendPlanEndReminders, type ReportingBillingDeps } from "./modules/billing/service.js";
 import { squareSettings } from "./modules/orgs/payments/settings.js";
 import { squareMinute } from "./modules/orgs/payments/work.js";
 import { createLogOnlyAgreementEmailSender, createResendAgreementEmailSender } from "./modules/orgs/agreement/email.js";
@@ -843,7 +843,10 @@ if (paddle !== null || razorpay !== null) {
     BILLING_QUEUE,
     async (job) => {
       if (job.name !== BILLING_PADDLE_EVENTS_JOB) throw new Error(`unknown job on ${BILLING_QUEUE}: ${job.name}`);
-      const deps = { sql, redis: createMemoryRedis(), paddle, razorpay, log, now: () => new Date(), mail: billingMail };
+      const report = (err: Error) => {
+        Sentry.captureException(scrubbedForSentry(err), { tags: { job: job.name, queue: BILLING_QUEUE } });
+      };
+      const deps: ReportingBillingDeps = { sql, redis: createMemoryRedis(), paddle, razorpay, log, now: () => new Date(), mail: billingMail, report };
       let providerFailed = false;
       try {
         if (razorpay !== null) {
