@@ -213,7 +213,7 @@ export async function declineInvitation(deps: JoinDeps, caller: Caller, inviteId
   if (gymId === null) throw noInvitation(address.email);
   const at = deps.now();
 
-  const outcome = await deps.sql.begin(async (tx): Promise<{ kind: "none" | "declined" } | { kind: "member"; org: OrgRow }> => {
+  const decline = async (tx: TransactionSql): Promise<{ kind: "none" | "declined" } | { kind: "member"; org: OrgRow }> => {
     const org = await lockOrg(tx, gymId);
     if (org === null || org.status !== "active") return { kind: "none" };
     const invite = await repo.lockInvitation(tx, { gymId, inviteId, hmac });
@@ -232,7 +232,8 @@ export async function declineInvitation(deps: JoinDeps, caller: Caller, inviteId
       meta: {},
     });
     return { kind: "declined" };
-  });
+  };
+  const outcome = await inJoinTurn(gymId, async () => await deps.sql.begin(decline));
 
   if (outcome.kind === "none") throw noInvitation(address.email);
   if (outcome.kind === "member") {
@@ -250,7 +251,7 @@ export async function notMeInvitation(deps: JoinDeps, caller: Caller, inviteId: 
   if (gymId === null) throw noInvitation(address.email);
   const at = deps.now();
 
-  const outcome = await deps.sql.begin(async (tx): Promise<{ kind: "none" | "done" } | { kind: "member"; org: OrgRow }> => {
+  const refuse = async (tx: TransactionSql): Promise<{ kind: "none" | "done" } | { kind: "member"; org: OrgRow }> => {
     const org = await lockOrg(tx, gymId);
     if (org === null || org.status !== "active") return { kind: "none" };
     const invite = await repo.lockInvitation(tx, { gymId, inviteId, hmac });
@@ -260,7 +261,8 @@ export async function notMeInvitation(deps: JoinDeps, caller: Caller, inviteId: 
     if ((await repo.addressHolders(tx, gymId, address.email)).length === 0) return { kind: "none" };
     await recordNotMe(tx, { gymId, inviteId: invite.id, actorUserId: caller.id, via: "app", at });
     return { kind: "done" };
-  });
+  };
+  const outcome = await inJoinTurn(gymId, async () => await deps.sql.begin(refuse));
 
   if (outcome.kind === "none") throw noInvitation(address.email);
   if (outcome.kind === "member") {
@@ -281,7 +283,7 @@ export type NotMeByLink =
 export async function notMeByLink(sql: Sql, inviteId: string, at: Date): Promise<NotMeByLink> {
   const found = await repo.inviteForUnsubscribe(sql, inviteId);
   if (found === null) return { kind: "gone" };
-  return await sql.begin(async (tx): Promise<NotMeByLink> => {
+  const refuse = async (tx: TransactionSql): Promise<NotMeByLink> => {
     const org = await lockOrg(tx, found.gymId);
     if (org === null) return { kind: "gone" };
     const invite = await repo.lockInvitationById(tx, found.gymId, inviteId);
@@ -291,7 +293,8 @@ export async function notMeByLink(sql: Sql, inviteId: string, at: Date): Promise
     if (invite.notMe) return { kind: "already_told", gymName: org.name };
     await recordNotMe(tx, { gymId: found.gymId, inviteId, actorUserId: null, via: "email", at });
     return { kind: "told", gymName: org.name };
-  });
+  };
+  return await inJoinTurn(found.gymId, async () => await sql.begin(refuse));
 }
 
 async function recordNotMe(

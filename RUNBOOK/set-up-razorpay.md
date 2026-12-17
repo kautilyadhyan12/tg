@@ -55,6 +55,9 @@ Sent to Sentry by the api or the worker; the log line of the same moment holds t
   subscription on the provider's dashboard and the business in our console, and put right whichever is behind. If the log has
   `billing.refund_bill_missing` for the same business, Razorpay took a payment we set aside and never named it on its bill: the owner
   has been told it will be refunded in full, so refund it by hand there (Transactions → Payments → that payment → Issue refund).
+- **"A smaller size no longer wanted took a payment that Razorpay never named"** (`billing.refund_given_up`): refund it by hand, as above.
+- **"A business's old plan opened again after its free trial let in more members"** (`billing.reopened_over_size`): the plan runs, its
+  month was paid for, and nobody else can join. Write to the owner to choose a bigger size.
 - **Any other error with the tag `billing`, and `billing.event_failed` in the log**: one business's payment message hit a fault of our
   own. The others went on. It is asked again by itself for most of a day, so mend the fault within it.
 

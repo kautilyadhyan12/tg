@@ -509,6 +509,9 @@ export interface ApplyOutcome {
   endedFreeTrial: boolean;
   /** Set aside in this write because the business had more members than the size paid for (4a-ii). */
   overSize: OverSize | null;
+  /** An old plan opened again in this write, in a free trial's place, for fewer members than the trial let in (4c). It
+   *  runs, since its month was paid for, and we are told. */
+  reopenedOver: OverSize | null;
 }
 
 export interface OverSize {
@@ -575,7 +578,7 @@ export async function applySnapshot(
     const existing = rows[0] ?? null;
     // A subscription placed on one gym never moves to another.
     if (existing !== null && existing.owner_id !== input.gymId) {
-      return { decision: { kind: "ignore", reason: "not_ours" }, rowId: existing.id, duplicate: false, replaced: null, endedFreeTrial: false, overSize: null };
+      return { decision: { kind: "ignore", reason: "not_ours" }, rowId: existing.id, duplicate: false, replaced: null, endedFreeTrial: false, overSize: null, reopenedOver: null };
     }
     // A checkout a newer press closed (`beginCheckout` and `beginSizeCheckout` close it under
     // this same lock) is never the gym's plan, however it was paid in the instant before its
@@ -710,14 +713,15 @@ export async function applySnapshot(
     let rowId = existing?.id ?? null;
     let replaced: ApplyOutcome["replaced"] = null;
     let endedFreeTrial = false;
-    /** The gym's own free trial gives way to a plan that is live from this write (a gym holds one live plan). */
-    const endLocalTrial = async (): Promise<void> => {
-      if (localTrial === null) return;
+    let reopenedOver: OverSize | null = null;
+    /** The gym's own free trial gives way to a plan that is live from this write (a gym holds one live plan): true when
+     *  there was one to end. */
+    const endLocalTrial = async (): Promise<boolean> => {
+      if (localTrial === null) return false;
       const ended = await tx`
         UPDATE subscriptions SET status = 'expired', ended_at = ${input.now}, cancel_reason = ${TRIAL_SUBSCRIBED}
         WHERE id = ${localTrial.id} AND owner_id = ${input.gymId} AND status = 'trialing'
         RETURNING id`;
-      endedFreeTrial = ended.length > 0;
       await insertAudit(tx, {
         actorUserId: null,
         gymId: input.gymId,
@@ -726,6 +730,7 @@ export async function applySnapshot(
         targetId: localTrial.id,
         meta: { provider: input.provider, via: input.provider },
       });
+      return ended.length > 0;
     };
     if (decision.kind === "insert" || decision.kind === "duplicate") {
       const status = decision.kind === "insert" ? decision.status : "expired";
@@ -737,7 +742,7 @@ export async function applySnapshot(
       // A following plan keeps the size of the plan it follows until its first payment.
       const trialSeatCap =
         status !== "trialing" ? null : followed !== null ? await followedSeatCap(tx, followed.id) : await freeTrialSeatCap(tx, input.gymId);
-      if (status !== "expired") await endLocalTrial();
+      if (status !== "expired") endedFreeTrial = await endLocalTrial();
       if (replaceable !== null && replaceable.provider_ref !== null && status !== "expired") {
         // Ended first (a gym holds one live plan), set to end so any later payment of it is
         // refunded (`razorpayCancelOutcome`); `cancel_sent_at` waits for Razorpay to have ended it.
@@ -806,7 +811,8 @@ export async function applySnapshot(
       }
     } else if (decision.kind === "update" && existing !== null) {
       // An old bill paid while the gym is on its own free trial opens the plan again, in the trial's place (4c).
-      if (decision.status !== "expired") await endLocalTrial();
+      if (decision.status !== "expired") endedFreeTrial = await endLocalTrial();
+      if (endedFreeTrial) reopenedOver = await membersOverSize(tx, input.gymId, s.planId);
       await tx`
         UPDATE subscriptions
         SET status = ${decision.status}, plan_id = ${s.planId}, current_period_end = ${s.currentPeriodEnd},
@@ -852,7 +858,7 @@ export async function applySnapshot(
     }
     // Set aside now or before: every later word about it cancels and refunds it again, until both are done.
     const duplicate = decision.kind === "duplicate" || setAsideBefore;
-    return { decision, rowId, duplicate, replaced, endedFreeTrial, overSize };
+    return { decision, rowId, duplicate, replaced, endedFreeTrial, overSize, reopenedOver };
   });
 }
 

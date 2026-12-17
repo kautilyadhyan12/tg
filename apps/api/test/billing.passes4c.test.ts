@@ -273,12 +273,64 @@ d("the two extra passes over the price lists (real Postgres, stand-in Razorpay a
     TEST_TIMEOUT_MS,
   );
 
+  it.each([{ paid: true }, { paid: false }])(
+    "4c: a first window closed in the moment it was paid (paid: $paid), its count and its bill both late, is asked about for ten minutes and goes back",
+    async ({ paid }) => {
+      const biz = await business("IN");
+      const win = await subscribe(biz, MANY);
+      if (paid) razorpay.authenticate(win.subscriptionId);
+      const bills = razorpay.invoices.get(win.subscriptionId) ?? [];
+      razorpay.invoices.set(win.subscriptionId, []);
+      await razorpay.cancelSubscriptionNow(win.subscriptionId);
+      const ended = razorpay.subs.get(win.subscriptionId) ?? expect.fail("no plan");
+      razorpay.subs.set(win.subscriptionId, { ...ended, paid_count: 0, current_start: null, current_end: null });
+      expect(await applyRazorpaySubscription(deps(60_000), win.subscriptionId)).toBe("retry");
+      razorpay.invoices.set(win.subscriptionId, bills);
+      expect(await applyRazorpaySubscription(deps(6 * 60_000), win.subscriptionId)).toBe(paid ? "set_aside" : "retry");
+      expect(await applyRazorpaySubscription(deps(11 * 60_000), win.subscriptionId)).toBe(paid ? "set_aside" : "unchanged");
+      expect((await refundsOf(win.subscriptionId)).map((r) => r.transaction_ref)).toEqual(paid ? [bills[0]?.payment_id] : []);
+      expect(told).toEqual([]);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "4c: a plan ended by its cancel asks about the payments after it alone: an old month's bill that names no payment is not money owed back",
+    async () => {
+      const biz = await business("IN");
+      const win = await subscribe(biz, MANY);
+      razorpay.authenticate(win.subscriptionId);
+      expect((await sync(biz, win.checkoutId))["state"]).toBe("paid");
+      const first = (razorpay.invoices.get(win.subscriptionId) ?? []).map((i) => ({ ...i, payment_id: null }));
+      razorpay.invoices.set(win.subscriptionId, first);
+      await sql`
+        UPDATE subscriptions SET status = 'expired', cancel_at_period_end = true, ended_at = now(), cancel_sent_at = now() + interval '1 minute',
+                                 current_period_end = now() + interval '1 minute'
+        WHERE provider_ref = ${win.subscriptionId}`;
+      // The worker asks a day on: nothing was taken after the end, so nothing is owed and it is finished.
+      razorpay.clock += 24 * 60 * 60;
+      await razorpay.cancelSubscriptionNow(win.subscriptionId);
+      await sql`UPDATE subscriptions SET ended_at = now() + interval '1 minute' WHERE provider_ref = ${win.subscriptionId}`;
+      expect(await applyRazorpaySubscription(deps(DAY_MS), win.subscriptionId)).toBe("set_aside");
+      expect(await refundsOf(win.subscriptionId)).toEqual([]);
+      // One taken after it, its bill naming no payment, is owed back, and asked about until it does.
+      razorpay.charge(win.subscriptionId);
+      const late = razorpay.invoices.get(win.subscriptionId)?.at(-1) ?? expect.fail("no bill");
+      razorpay.invoices.set(win.subscriptionId, [...first, { ...late, payment_id: null }]);
+      expect(await applyRazorpaySubscription(deps(DAY_MS + 60_000), win.subscriptionId)).toBe("retry");
+      razorpay.invoices.set(win.subscriptionId, [...first, late]);
+      expect(await applyRazorpaySubscription(deps(DAY_MS + 120_000), win.subscriptionId)).toBe("set_aside");
+      expect((await refundsOf(win.subscriptionId)).map((r) => r.transaction_ref)).toEqual([late.payment_id]);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
   // ---- an old bill beside a free trial -----------------------------------------------------------------------------
 
   /** A plan paid for a month, whose next payment failed and whose two days' grace ran out. */
-  const lapsed = async (through: "razorpay" | "paddle") => {
+  const lapsed = async (through: "razorpay" | "paddle", planCode = through === "razorpay" ? MANY : DOLLARS) => {
     const biz = await business(through === "razorpay" ? "IN" : "US");
-    const win = await subscribe(biz, through === "razorpay" ? MANY : DOLLARS);
+    const win = await subscribe(biz, planCode);
     let ref: string;
     if (through === "razorpay") {
       razorpay.authenticate(win.subscriptionId);
@@ -328,6 +380,28 @@ d("the two extra passes over the price lists (real Postgres, stand-in Razorpay a
         { provider: through, status: "active", cancel_reason: null },
         { provider: "none", status: "expired", cancel_reason: "subscribed" },
       ]);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "4c: an old plan that opens again for fewer members than the trial let in still runs, and we are told once",
+    async () => {
+      const { biz, ref } = await lapsed("razorpay", ONE);
+      await sql`
+        INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, trial_ends_at, trial_seat_cap, trial_member_scans, provider)
+        SELECT 'gym', ${biz.gymId}, id, 'trialing', now() + interval '10 days', 1000, 5, 'none' FROM plans WHERE code = 'org_s1000_in_m'`;
+      await join(biz, 2);
+      for (let i = 0; i < 2; i++) {
+        await paysOldBill("razorpay", ref);
+        await processRazorpayEvents(deps(1000 + i * 60_000));
+      }
+      expect((await plansOf(biz.gymId)).map((p) => [p.provider, p.status])).toEqual([
+        ["razorpay", "active"],
+        ["none", "expired"],
+      ]);
+      expect(told).toHaveLength(1);
+      expect(told[0]).toContain("choose a bigger size");
     },
     TEST_TIMEOUT_MS,
   );

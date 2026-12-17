@@ -449,6 +449,28 @@ d("a gym paying through Razorpay moves to a smaller size (real Postgres, fake Ra
   );
 
   it(
+    "4c: a smaller size no longer wanted, its payment never named by Razorpay, is asked about for a day, then we are told once and it is let go",
+    async () => {
+      const gym = await payingGym();
+      const win = await chooseAndApprove(gym);
+      razorpay.clock = Math.floor(Date.now() / 1000);
+      razorpay.charge(win.subscriptionId);
+      razorpay.invoices.set(win.subscriptionId, (razorpay.invoices.get(win.subscriptionId) ?? []).map((i) => ({ ...i, payment_id: null })));
+      expect((await keepSize(gym.gymId, gym.cookies)).statusCode).toBe(200);
+      const state = async () => (await sql<{ state: string }[]>`SELECT state FROM billing_checkouts WHERE provider_ref = ${win.subscriptionId}`)[0]?.state;
+      const HOUR = 60 * 60 * 1000;
+      await runWorker(Date.now() + 23 * HOUR);
+      expect([await state(), reported]).toEqual(["approved", []]);
+      for (const hours of [25, 26]) await runWorker(Date.now() + hours * HOUR);
+      expect(await state()).toBe("dropped");
+      expect(reported).toHaveLength(1);
+      expect(reported[0]).toContain("refund it by hand");
+      expect((await rows(gym.gymId)).map((r) => [r.status, r.provider_ref])).toEqual([["active", gym.oldSub]]);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
     "a second smaller size replaces the first: the first is cancelled at Razorpay, the second is made on the day; choosing the one already waiting is refused",
     async () => {
       const gym = await payingGym(BIG);

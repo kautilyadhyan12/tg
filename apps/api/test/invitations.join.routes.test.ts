@@ -304,7 +304,7 @@ d("join by invitation (real Postgres)", () => {
   }, HOOK_TIMEOUT_MS);
 
   it(
-    "4c: many people joining one business at once wait in line without holding up another business, and all of them get in",
+    "4c: many people answering one business's invitations at once (Join, No thanks, Not me) wait in line without holding up another business, and all are answered",
     async () => {
       const busy = await makeGym("Busy House");
       const other = await makeGym("Quiet House");
@@ -328,8 +328,8 @@ d("join by invitation (real Postgres)", () => {
           await released;
         });
         await isLocked;
-        const joins = people.map(({ who, inviteId }) =>
-          small.inject({ method: "POST", url: `/v1/orgs/invitations/${inviteId}/accept`, remoteAddress: nextIp(), cookies: who.cookies, headers: { "content-type": "application/json" }, payload: "{}" }),
+        const joins = people.map(({ who, inviteId }, i) =>
+          small.inject({ method: "POST", url: `/v1/orgs/invitations/${inviteId}/${["accept", "decline", "not-me", "accept"][i] ?? "accept"}`, remoteAddress: nextIp(), cookies: who.cookies, headers: { "content-type": "application/json" }, payload: "{}" }),
         );
         // Until one of them waits for the lock, holding one of the two connections.
         for (let i = 0; i < 200; i++) {
@@ -350,7 +350,7 @@ d("join by invitation (real Postgres)", () => {
         await holding;
         expect((await Promise.all(joins)).map((res) => res.statusCode)).toEqual([200, 200, 200, 200]);
         expect(answered).toBe(200);
-        expect(await liveMembers(busy)).toBe(4);
+        expect(await liveMembers(busy)).toBe(2);
         expect(businessesJoining()).toBe(0);
       } finally {
         await holder.end();
