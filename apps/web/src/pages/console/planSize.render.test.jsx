@@ -156,12 +156,16 @@ describe('paying during the free trial', () => {
 
   // People joined while the window was open, past the size paid for (4a-ii's second review): the
   // server refunds it, and the page says why, with both numbers, and what to do.
-  it('says the payment will be refunded, with the members and the size, when people joined past it while paying', async () => {
+  it.each([
+    [true, 'so this payment will be refunded in full and nothing has changed. Choose a bigger size.'],
+    // A new owner's plan chosen before the old one ends takes nothing in its window (4c): nothing to give back.
+    [false, 'so the new plan didn’t start and nothing was charged. Choose a bigger size.'],
+  ])('says what happened, with the members and the size, when people joined past it while paying (charged: %s)', async (charged, ending) => {
     orgService.getMine.mockResolvedValue(mineIs({ ...OWNER, subscription: freeTrial }));
     orgService.startCheckout.mockResolvedValue({
       data: { checkoutId: '22222222-2222-4222-8222-222222222222', provider: 'paddle', environment: 'sandbox', clientToken: 'test_x', transactionId: 'txn_01j7zbyqs3vah3aafp4jf62qaw' },
     });
-    orgService.syncCheckout.mockResolvedValue({ data: { state: 'too_many_members', members: 1080, seatCap: 1000 } });
+    orgService.syncCheckout.mockResolvedValue({ data: { state: 'too_many_members', members: 1080, seatCap: 1000, charged } });
     openPaddleCheckout.mockImplementation(async ({ onEvent }) => {
       onEvent({ type: 'completed' });
     });
@@ -171,7 +175,7 @@ describe('paying during the free trial', () => {
     fireEvent.click((await within(dialog).findAllByRole('button', { name: 'Subscribe and pay today' }))[0]);
     expect(
       await within(dialog).findByText(
-        'You now have 1,080 members, more than the 1,000 that size allows, so this payment will be refunded in full and nothing has changed. Choose a bigger size.',
+        `You had 1,080 members when this went through, more than the 1,000 that size allows, ${ending}`,
       ),
     ).toBeTruthy();
     expect(within(dialog).queryByText(/You're subscribed/)).toBeNull();

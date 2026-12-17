@@ -48,8 +48,10 @@ const HOOK_TIMEOUT_MS = 60_000;
 const TEST_TIMEOUT_MS = 120_000;
 const PLAN = "zz_next_plan_200";
 const PLAN_BIG = "zz_next_plan_500";
+const PLAN_TINY = "zz_next_plan_1";
 const PRICE = "pri_" + "w".repeat(26);
 const PRICE_BIG = "pri_" + "x".repeat(26);
+const PRICE_TINY = "pri_" + "y".repeat(26);
 const addr = (local: string) => `nextpl-t-${local}@nextpl-t.example.com`;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
@@ -77,7 +79,7 @@ d("A new owner chooses their plan before the handed-over plan ends (real Postgre
   const signInCodes = new Map<string, string>();
   /** What this file's own billing steps logged, as "level event". */
   const logged: string[] = [];
-  const paddle = new FakePaddle({ [PRICE]: { amount: "2900", currency: "USD" }, [PRICE_BIG]: { amount: "4900", currency: "USD" } });
+  const paddle = new FakePaddle({ [PRICE]: { amount: "2900", currency: "USD" }, [PRICE_BIG]: { amount: "4900", currency: "USD" }, [PRICE_TINY]: { amount: "1900", currency: "USD" } });
   const billing: BillingDeps = {
     sql,
     redis: createMemoryRedis(),
@@ -109,7 +111,7 @@ d("A new owner chooses their plan before the handed-over plan ends (real Postgre
     await sql`DELETE FROM one_time_tokens WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'nextpl-t-%')`;
     await sql`DELETE FROM users WHERE email LIKE 'nextpl-t-%'`;
     await sql`DELETE FROM sign_in_codes WHERE email LIKE 'nextpl-t-%'`;
-    await sql`DELETE FROM plans WHERE code IN (${PLAN}, ${PLAN_BIG})`;
+    await sql`DELETE FROM plans WHERE code IN (${PLAN}, ${PLAN_BIG}, ${PLAN_TINY})`;
   };
 
   const send = (method: "GET" | "POST" | "PUT" | "DELETE", path: string, who: User, payload?: unknown, headers: Record<string, string> = {}) =>
@@ -266,6 +268,7 @@ d("A new owner chooses their plan before the handed-over plan ends (real Postgre
     for (const [code, price, cap, amount] of [
       [PLAN, PRICE, 200, 2900],
       [PLAN_BIG, PRICE_BIG, 500, 4900],
+      [PLAN_TINY, PRICE_TINY, 1, 1900],
     ] as const) {
       await sql`
         INSERT INTO plans (code, audience, name_key, price_minor, currency, interval,
@@ -334,6 +337,33 @@ d("A new owner chooses their plan before the handed-over plan ends (real Postgre
       expect(old?.status).toBe("expired");
       expect(old?.cancel_reason).toBe("followed");
       expect(next?.follows_subscription_id).toBe(old?.id);
+    }, TEST_TIMEOUT_MS);
+
+    it.each([
+      { members: 2, says: { state: "too_many_members", members: 2, seatCap: 1, charged: false } },
+      { members: 1, says: { state: "paid" } },
+    ])("4c WORST THING: a window for up to 1 member, paid when the business has $members, is the plan only where they fit; nothing is taken either way", async ({ members, says }) => {
+      const { gym, cora } = await handedOverGym();
+      const res = await choose(gym, cora, PLAN_TINY);
+      expect(res.statusCode, res.body).toBe(200);
+      const window = orgCheckoutResponseSchema.parse(JSON.parse(res.body));
+      if (window.provider !== "paddle") throw new Error("not Paddle's window");
+      // People go on joining under the old plan's bigger size while the window waits to be paid.
+      for (let i = 0; i < members; i++) {
+        const joiner = await person("Joiner");
+        await sql`INSERT INTO gym_members (gym_id, user_id) VALUES (${gym.id}, ${joiner.userId})`;
+      }
+      const sub = paddle.pay(window.transactionId, "api", true, cora.email);
+      expect(await sync(gym, cora, window.checkoutId)).toMatchObject(says);
+      const fits = members <= 1;
+      expect(await liveRef(gym)).toBe(fits ? sub : gym.sub);
+      expect(await rowOf(sub)).toMatchObject(fits ? { status: "trialing" } : { status: "expired", cancel_reason: "too_many_members" });
+      expect(paddle.cancelledSubs.includes(sub)).toBe(!fits);
+      expect(charged(sub)).toEqual([]);
+      expect(await sql`SELECT 1 FROM billing_refunds WHERE subscription_ref = ${sub}`).toHaveLength(0);
+      // Asked again, the page is told the same, with the numbers counted then.
+      await sql`UPDATE gym_members SET removed_at = now() WHERE gym_id = ${gym.id}`;
+      expect(await sync(gym, cora, window.checkoutId)).toMatchObject(says);
     }, TEST_TIMEOUT_MS);
 
     it("handed back to the old owner before the window is paid: the new plan is cancelled, nothing charged, and the old plan stays", async () => {

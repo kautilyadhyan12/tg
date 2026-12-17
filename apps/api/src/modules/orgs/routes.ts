@@ -341,8 +341,8 @@ export function registerOrgRoutes(
       if (!(err instanceof service.OrgsError && err.code === "unpaid_gym_limit")) await giveBackRateLimit(createLimitOptions, req);
       throw err;
     }
-    // The same press again made nothing, so it is given back too.
-    if (created.replayed) await giveBackRateLimit(createLimitOptions, req);
+    // The same press again made nothing, so it is given back too; one that changed the gym it made counts (4c).
+    if (created.replayed && !created.changed) await giveBackRateLimit(createLimitOptions, req);
     return reply.status(201).send(created.response);
   });
 

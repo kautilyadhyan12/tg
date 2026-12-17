@@ -64,9 +64,9 @@ export default function NewGym() {
   // One key for this form: pressing Create again after an answer that never arrived gets the
   // gym the first press made, not a second one.
   const [createKey] = useState(() => crypto.randomUUID());
-  // A press that failed may still have made the gym, its answer lost: the next one says it follows it, so the gym keeps
-  // what is on the screen then, and not the country as it was first filled in.
-  const pressedBefore = useRef(false);
+  // A press that failed may still have made the gym, its answer lost: each press says which it is, so the gym keeps what
+  // is on the screen at the last one, and not the country as it was first filled in.
+  const presses = useRef(0);
   const [city, setCity] = useState('');
   const [orgType, setOrgType] = useState('gym');
   // It starts on the country this device's time zone is in, and the owner can choose another
@@ -122,6 +122,7 @@ export default function NewGym() {
     setError(null);
     setThrowaway(false);
     setTermsChanged(false);
+    presses.current += 1;
     try {
       // The body is `.strict()` server-side, so only the wizard's own fields go
       // up. `currencyDisplay` is deliberately absent — a gym that could declare
@@ -137,7 +138,7 @@ export default function NewGym() {
         // The versions this page shows; the server keeps them only while they are the ones in force.
         agreed: businessAgreedNow(),
         createKey,
-        ...(pressedBefore.current ? { again: true } : {}),
+        press: presses.current,
       });
       // THE CONSOLE HAS TO BE TOLD, AND THIS IS THE ONLY PLACE THAT CAN TELL IT
       // (T3 C/H-1). Every console screen reads one kept answer to "which gyms do
@@ -152,7 +153,6 @@ export default function NewGym() {
       refreshConsoleOrgs();
       navigate(`/console/${res.data.org.slug}`);
     } catch (err) {
-      pressedBefore.current = true;
       // The server's own sentence, verbatim: "We're not open in that country
       // yet…" is authored for this reader and is more use than anything a
       // client-side rewrite would produce.

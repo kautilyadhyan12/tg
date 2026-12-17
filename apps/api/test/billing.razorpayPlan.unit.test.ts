@@ -14,6 +14,7 @@ import {
 import { describe, expect, it } from "vitest";
 import {
   newestPaidBill,
+  paymentsTaken,
   oldestOwedInvoice,
   razorpayCancelOutcome,
   razorpayOwes,
@@ -264,5 +265,31 @@ describe("where a payment came from", () => {
     expect(newestPaidBill(mine, [older, newer, owed])).toEqual({ paymentRef: "pay_NEWNEWNEWNEWNE", paidAt: 200 });
     // A bill with no time of payment is placed by when it was made.
     expect(newestPaidBill(mine, [older, bill({ payment_id: "pay_MADEMADEMADEMA", paid_at: null, created_at: 60 })])).toEqual({ paymentRef: "pay_MADEMADEMADEMA", paidAt: null });
+    // Asked about one month (4c): a bill paid before it began is an earlier month's, but for Razorpay's clock being a little
+    // early; one that says no time of payment may be this month's, so it is asked about.
+    const start = 1_000_000;
+    const at = (paid: number | null, ref: string) => bill({ payment_id: ref, paid_at: paid, created_at: 60 });
+    expect(newestPaidBill(mine, [at(start - 30 * 86_400, "pay_OLDOLDOLDOLDOL")], start)).toBeNull();
+    expect(newestPaidBill(mine, [at(start - 3_601, "pay_OLDOLDOLDOLDOL")], start)).toBeNull();
+    for (const paid of [start - 3_600, start, start + 2 * 86_400]) expect(newestPaidBill(mine, [at(paid, "pay_NEWNEWNEWNEWNE")], start)).toEqual({ paymentRef: "pay_NEWNEWNEWNEWNE", paidAt: paid });
+    expect(newestPaidBill(mine, [at(null, "pay_MADEMADEMADEMA")], start)).toEqual({ paymentRef: "pay_MADEMADEMADEMA", paidAt: null });
+  });
+
+  it("how many payments a plan took, by Razorpay's own record (4c)", () => {
+    const cases = [
+      ["created", 0, false, 0],
+      ["authenticated", 0, false, 0],
+      ["authenticated", 0, true, 1], // a bigger size's rest of the month, which Razorpay does not count
+      ["active", 0, false, 1], // its word that one was taken, before it counts it
+      ["active", 1, false, 1],
+      ["active", 2, true, 3],
+      ["pending", 1, false, 1],
+      ["halted", 3, false, 3],
+      ["cancelled", 0, false, 0],
+      ["cancelled", 1, false, 1],
+      ["expired", 0, false, 0],
+      ["completed", 120, false, 120],
+    ] as const;
+    for (const [status, paid_count, addOn, taken] of cases) expect(paymentsTaken({ status, paid_count }, addOn), `${status} ${String(paid_count)} ${String(addOn)}`).toBe(taken);
   });
 });
