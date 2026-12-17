@@ -553,6 +553,25 @@ d("a gym paying through Razorpay moves to a bigger size (real Postgres, fake Raz
   );
 
   it(
+    "4b-ii (re-check, N2): a bigger size's wait counts from its payment, not from when its window was made",
+    async () => {
+      const gym = await payingGym();
+      // The window made a quarter of an hour before it is paid, with a foreign card.
+      razorpay.clock = Math.floor(Date.now() / 1000) - 15 * 60;
+      const win = opened(await bigger(gym.gymId, gym.cookies, BIG));
+      razorpay.clock = Math.floor(Date.now() / 1000);
+      razorpay.paidWith = { international: true, card: { international: true } };
+      razorpay.authenticate(win.subscriptionId);
+      razorpay.paymentFailures = 1;
+      expect(JSON.parse((await sync(gym.gymId, win.checkoutId, gym.cookies)).body)).toEqual({ state: "waiting" });
+      expect((await rows(gym.gymId)).map((r) => r.provider_ref)).toEqual([gym.oldSub]);
+      expect(JSON.parse((await sync(gym.gymId, win.checkoutId, gym.cookies)).body)).toEqual({ state: "foreign_card" });
+      expect(await gymSeatCap(sql, gym.gymId)).toBe(1);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
     "4b-ii (round one, L4): a bigger size paid from outside India whose window a newer press closed goes back, and we are told",
     async () => {
       const gym = await payingGym();
@@ -563,9 +582,12 @@ d("a gym paying through Razorpay moves to a bigger size (real Postgres, fake Raz
       // Ended at Razorpay (the newer press) before anything asked about its payment.
       await razorpay.cancelSubscriptionNow(first.subscriptionId);
       reported.length = 0;
-      await webhook(first.subscriptionId);
-      await runWorker();
-      await runWorker();
+      // Razorpay sends several messages about it, and the page asks too: told once (re-check, N3).
+      for (let i = 0; i < 4; i += 1) {
+        await webhook(first.subscriptionId);
+        await runWorker();
+      }
+      expect(JSON.parse((await sync(gym.gymId, first.checkoutId, gym.cookies)).body)).toEqual({ state: "refunded" });
       expect(reported.filter((m) => /is being refunded/.test(m))).toHaveLength(1);
       expect(razorpay.refunds).toContain((razorpay.invoices.get(first.subscriptionId) ?? [])[0]?.payment_id);
       expect((await rows(gym.gymId)).filter((r) => r.status === "active").map((r) => r.provider_ref)).toEqual([gym.oldSub]);

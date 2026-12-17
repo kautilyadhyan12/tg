@@ -1727,8 +1727,12 @@ async function applyRazorpay(
       const invoices = await razorpay.api.listSubscriptionInvoices(sub.id);
       if (invoices.kind !== "ok") return "retry";
       if (invoices.value.some((i) => i.subscription_id === sub.id && i.status === "paid")) {
-        if ((await newestPaidFrom(razorpay, sub.id)) === "abroad") tellForeignCard(deps, gymId);
-        return await setAsideRazorpay(deps, razorpay, sub, gymId, "duplicate");
+        const { from } = await newestPaidFrom(razorpay, sub.id);
+        // This branch keeps no row, so every message about it comes here: told once, as its refund is written down.
+        const paidGymId = gymId;
+        return await setAsideRazorpay(deps, razorpay, sub, gymId, "duplicate", null, (owed) => {
+          if (owed > 0 && from === "abroad") tellForeignCard(deps, paidGymId);
+        });
       }
     }
     return "unchanged";
@@ -1824,9 +1828,11 @@ async function applyRazorpay(
   // Ended at Razorpay before it was ever the gym's: it got nothing for that money, so the money goes back, whoever paid it.
   const endedUnplaced = unplacedAndPaid && ENDED_AT_RAZORPAY.has(sub.status);
   if (unplacedAndPaid) {
-    const from = await newestPaidFrom(razorpay, sub.id);
-    const paidAt = (sub.current_start ?? sub.created_at) * 1000;
-    if (from === "unread" && !endedUnplaced && askedAt.getTime() - paidAt < ORIGIN_WAIT_MS) return "retry";
+    const { from, paidAt } = await newestPaidFrom(razorpay, sub.id);
+    // Razorpay gives a bigger size no `current_start` before its first month, and its window may be paid half an hour
+    // after it was made: the bill's own time comes first.
+    const since = (paidAt ?? sub.current_start ?? sub.created_at) * 1000;
+    if (from === "unread" && !endedUnplaced && askedAt.getTime() - since < ORIGIN_WAIT_MS) return "retry";
     foreignCard = from === "abroad";
     originUnknown = from === "unsaid" || from === "unread";
   }
@@ -1884,7 +1890,7 @@ async function applyRazorpay(
   // plan is never ended for it. So is the first payment of a plan placed before it took any (a new owner's next plan, a
   // smaller size). Razorpay refuses such a card at each of their windows too, so this means its setting was switched on.
   if (outcome.decision.kind === "update" && PAID_AGAIN.has(outcome.decision.event)) {
-    const from = await newestPaidFrom(razorpay, sub.id);
+    const { from } = await newestPaidFrom(razorpay, sub.id);
     if (from === "abroad") {
       deps.log.error({ event: "billing.foreign_card_month", provider: "razorpay", gymId }, "a month at India's price was paid with a card from outside India");
       deps.report?.(new Error("Razorpay took a month of a running plan from a card from outside India: International payments is switched on there and must be off (RUNBOOK/set-up-razorpay.md). The plan still runs and the money was kept."));
@@ -1914,16 +1920,17 @@ function tellOriginUnknown(deps: BillingDeps, gymId: string): void {
  *  same (no mark on the payment, a refusal, an answer we cannot read, a paid bill that names no payment). Razorpay itself
  *  refuses a card from outside India while its "International payments" is off (tried on the test account at Subscribe, at
  *  the ₹5 card check and at a changed card, 2026-12-17: no money moves), so this is the second lock, and a payment that
- *  does not say is an Indian business that paid. */
-async function newestPaidFrom(razorpay: RazorpaySettings, subscriptionId: string): Promise<PaidFrom | "unread"> {
+ *  does not say is an Indian business that paid. `paidAt`: when it was paid (Unix seconds), where its bill says. */
+async function newestPaidFrom(razorpay: RazorpaySettings, subscriptionId: string): Promise<{ from: PaidFrom | "unread"; paidAt: number | null }> {
   const invoices = await razorpay.api.listSubscriptionInvoices(subscriptionId);
-  if (invoices.kind !== "ok") return answeredForGood(invoices) ? "unsaid" : "unread";
+  if (invoices.kind !== "ok") return { from: answeredForGood(invoices) ? "unsaid" : "unread", paidAt: null };
   const bill = newestPaidBill(subscriptionId, invoices.value);
-  if (bill === null) return "unread";
-  if (bill.paymentRef === null) return "unsaid";
-  const payment = await razorpay.api.getPayment(bill.paymentRef);
-  if (payment.kind === "ok") return razorpayPaidFrom(payment.value);
-  return answeredForGood(payment) ? "unsaid" : "unread";
+  if (bill === null) return { from: "unread", paidAt: null };
+  const { paymentRef, paidAt } = bill;
+  if (paymentRef === null) return { from: "unsaid", paidAt };
+  const payment = await razorpay.api.getPayment(paymentRef);
+  if (payment.kind === "ok") return { from: razorpayPaidFrom(payment.value), paidAt };
+  return { from: answeredForGood(payment) ? "unsaid" : "unread", paidAt };
 }
 
 /** Razorpay gave an answer that asking again would not change: a refusal, an id it does not know, or a 2xx we cannot read. */

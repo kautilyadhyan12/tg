@@ -51,7 +51,7 @@ Sent to Sentry by the api or the worker; the log line of the same moment holds t
 - **"Razorpay did not say whether a payment came from outside India"** (`billing.payment_origin_unknown`): the plan runs. Open
   that payment on Razorpay's dashboard and treat a foreign one as above. Many of these at once: Razorpay's API changed; read
   its "Payments Entity" page again.
-- **"could not be asked about a payment message for a day"** (`billing.event_given_up`): find the subscription on the
+- **"could not be asked about a payment message for most of a day"** (`billing.event_given_up`): find the subscription on the
   provider's dashboard and the business in our console, and put right whichever is behind.
 
 ## Verify recovered

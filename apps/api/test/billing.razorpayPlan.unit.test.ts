@@ -255,14 +255,14 @@ describe("where a payment came from", () => {
     expect(newestPaidBill(mine, [bill({ status: "issued", payment_id: null, paid_at: null })])).toBeNull();
     expect(newestPaidBill(mine, [bill({ subscription_id: "sub_BBBBBBBBBBBBBB" })])).toBeNull();
     // Paid, and the bill names no payment: not the same as no bill paid (round one, H1).
-    expect(newestPaidBill(mine, [bill({ payment_id: null })])).toEqual({ paymentRef: null });
-    expect(newestPaidBill(mine, [bill({ payment_id: "pay_OLDOLDOLDOLDOL", paid_at: 50 }), bill({ payment_id: null, paid_at: 200 })])).toEqual({ paymentRef: null });
+    expect(newestPaidBill(mine, [bill({ payment_id: null })])).toEqual({ paymentRef: null, paidAt: 100 });
+    expect(newestPaidBill(mine, [bill({ payment_id: "pay_OLDOLDOLDOLDOL", paid_at: 50 }), bill({ payment_id: null, paid_at: 200 })])).toEqual({ paymentRef: null, paidAt: 200 });
     const older = bill({ payment_id: "pay_OLDOLDOLDOLDOL", paid_at: 50 });
     const newer = bill({ payment_id: "pay_NEWNEWNEWNEWNE", paid_at: 200 });
     const owed = bill({ payment_id: null, status: "issued", paid_at: null, created_at: 300 });
-    expect(newestPaidBill(mine, [newer, owed, older])).toEqual({ paymentRef: "pay_NEWNEWNEWNEWNE" });
-    expect(newestPaidBill(mine, [older, newer, owed])).toEqual({ paymentRef: "pay_NEWNEWNEWNEWNE" });
+    expect(newestPaidBill(mine, [newer, owed, older])).toEqual({ paymentRef: "pay_NEWNEWNEWNEWNE", paidAt: 200 });
+    expect(newestPaidBill(mine, [older, newer, owed])).toEqual({ paymentRef: "pay_NEWNEWNEWNEWNE", paidAt: 200 });
     // A bill with no time of payment is placed by when it was made.
-    expect(newestPaidBill(mine, [older, bill({ payment_id: "pay_MADEMADEMADEMA", paid_at: null, created_at: 60 })])).toEqual({ paymentRef: "pay_MADEMADEMADEMA" });
+    expect(newestPaidBill(mine, [older, bill({ payment_id: "pay_MADEMADEMADEMA", paid_at: null, created_at: 60 })])).toEqual({ paymentRef: "pay_MADEMADEMADEMA", paidAt: null });
   });
 });

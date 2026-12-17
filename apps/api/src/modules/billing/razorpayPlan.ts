@@ -113,16 +113,16 @@ export function oldestOwedInvoice(subscriptionId: string, invoices: readonly Raz
   return oldest;
 }
 
-/** The newest bill this plan has paid and the payment behind it (null when the bill names none), or null when no bill
- *  shows as paid. */
-export function newestPaidBill(subscriptionId: string, invoices: readonly RazorpayInvoice[]): { paymentRef: string | null } | null {
-  let newest: { paymentRef: string | null; at: number } | null = null;
+/** The newest bill this plan has paid: the payment behind it and when it was paid (Unix seconds), each null when the bill
+ *  does not say; or null when no bill shows as paid. */
+export function newestPaidBill(subscriptionId: string, invoices: readonly RazorpayInvoice[]): { paymentRef: string | null; paidAt: number | null } | null {
+  let newest: { paymentRef: string | null; paidAt: number | null; at: number } | null = null;
   for (const invoice of invoices) {
     if (invoice.subscription_id !== subscriptionId || invoice.status !== "paid") continue;
     const at = invoice.paid_at ?? invoiceTime(invoice);
-    if (newest === null || at >= newest.at) newest = { paymentRef: invoice.payment_id ?? null, at };
+    if (newest === null || at >= newest.at) newest = { paymentRef: invoice.payment_id ?? null, paidAt: invoice.paid_at ?? null, at };
   }
-  return newest === null ? null : { paymentRef: newest.paymentRef };
+  return newest === null ? null : { paymentRef: newest.paymentRef, paidAt: newest.paidAt };
 }
 
 /** Where a payment came from, as Razorpay marks it: India's price list is paid only from India (Kd, RULINGS 2026-12-09;

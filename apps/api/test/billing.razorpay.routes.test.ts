@@ -618,6 +618,28 @@ d("an Indian gym pays through Razorpay (real Postgres, fake Razorpay)", () => {
   );
 
   it(
+    "4b-ii (re-check, N1): with the tab closed, the worker's own asks start that plan eleven minutes after the payment",
+    async () => {
+      const a = await owner();
+      razorpay.clock = Math.floor(Date.now() / 1000);
+      const win = opened(await checkout(a.gymId, a.cookies, BIG));
+      razorpay.authenticate(win.subscriptionId);
+      razorpay.paymentFailures = 1000;
+      expect((await signedWebhook(win.subscriptionId)).statusCode).toBe(200);
+      // A run every minute, as the worker runs: which minute the plan starts in.
+      let startedAt: number | null = null;
+      for (let minute = 0; minute <= 25 && startedAt === null; minute += 1) {
+        await runWorker(1000 + minute * 60_000 + minute * 10);
+        if ((await paidRows(a.gymId)).length > 0) startedAt = minute;
+      }
+      expect(startedAt).toBe(11);
+      expect((await paidRows(a.gymId)).map((r) => [r.status, r.cancel_reason])).toEqual([["active", null]]);
+      expect(reported).toHaveLength(1);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
     "4b-ii (round one, L3 and the past-due half): a plan first seen after its money was taken is checked whatever Razorpay says of it by then, and one ended before it was ever the business's is refunded",
     async () => {
       // First seen with its next debit failing: the foreign payment that started it is still never placed.
