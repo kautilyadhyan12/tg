@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { clipName, voiceHeardSchema } from "@app/shared/movement";
-import { CLIPS, HEARD_FILE, PAUSE, readFiles, readVoice, ruleWords, scriptParts, scriptText, voiceGaps, wordingsOf } from "../scripts/voiceLines.js";
+import { CLIPS, HEARD_FILE, PART_SIZE, PAUSE, partsOf, readFiles, readVoice, ruleWords, scriptParts, scriptText, voiceGaps, wordingsOf } from "../scripts/voiceLines.js";
 import { heardOf, LEAST_GAP, loudnessOf, saysIt, silencesOf, silentClip, spansOf, wordsOf } from "../scripts/voiceCut.js";
 import { CLIPS_MODULE, clipsModule } from "../scripts/voiceClips.js";
 
@@ -213,11 +213,21 @@ describe("the lines file and the movement files agree", () => {
 
   it("the script: every wording once, in parts of at most 12 as even as they can be, a pause written for Eleven v4 between two", () => {
     const parts = scriptParts(VOICE);
-    expect(parts.map((p) => p.length)).toEqual([12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12]);
+    expect(parts.map((p) => p.length)).toEqual(Array.from({ length: 18 }, () => 12));
     expect(parts.flat().map((w) => w.words)).toEqual(wordingsOf(VOICE).map((w) => w.words));
     const text = scriptText(parts[0] ?? []);
     expect(text.split(PAUSE).length).toBe(12);
     expect(text).not.toMatch(/<break/);
+  });
+
+  it("new wordings alone come in the same parts, in order, however many (53j: 84 at once); none makes no part", () => {
+    const all = wordingsOf(VOICE);
+    for (const n of [1, 12, 13, 30, 84]) {
+      const parts = partsOf(all.slice(0, n));
+      expect(parts.flat()).toEqual(all.slice(0, n));
+      expect(Math.max(...parts.map((p) => p.length)), String(n)).toBeLessThanOrEqual(PART_SIZE);
+    }
+    expect(partsOf([])).toEqual([]);
   });
 });
 

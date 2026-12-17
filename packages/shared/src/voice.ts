@@ -6,8 +6,9 @@
 // A line belongs to one thing the engine detects (§12.6: "a line belongs to one thing the engine detects and plays only
 // when that has just happened"): `when` names it. A "rule" line is what a movement's or an exercise's own words say
 // (a rep's reason, "Go lower to count."; a mistake's correction, "Keep your knees in line with your toes."), found by
-// those very words, so one phrase is one thing in every exercise. Two or three wordings a line, each a whole sentence,
-// the first the screen's own words; the coach says another wording when a line comes back.
+// those very words, so one phrase is one thing in every exercise. Several wordings a line, each a whole sentence, the first
+// the screen's own words: a line heard every set has the most, since a member who trains every day would soon tire of one
+// (Kd, 2026-12-17). The coach goes through a line's wordings before any comes back.
 import { z } from "zod";
 import { SHOWN_MOST, SPOKEN_MOST } from "./movementDefinition.js";
 
@@ -31,6 +32,9 @@ export const VOICE_FORMAT = 1;
  *   - "good form": reps in a row in which every mistake the camera checks and saw was done right (54a);
  *   - "keep pushing": a rep that took clearly longer than the person's own first reps, as they tire (54a);
  *   - "great set": the set has ended, every counted rep's checked mistakes seen and done right (54a);
+ *   - "keep going", "keep holding": encouragement in a long silence during reps, or during a hold (53j);
+ *   - "encourage": encouragement as a set's rest begins (53j). None of the three says how the set was done, since no camera
+ *     need have seen it;
  *   - "get ready", "rest", "next exercise", "workout complete": the workout's own (job 64b), recorded once with the rest;
  *     "get ready" also begins a set followed along with its clip (53b-ii). */
 export const VOICE_WHENS = [
@@ -49,6 +53,9 @@ export const VOICE_WHENS = [
   "good form",
   "keep pushing",
   "great set",
+  "keep going",
+  "keep holding",
+  "encourage",
   "get ready",
   "rest",
   "next exercise",
@@ -69,6 +76,9 @@ const wording = z
   .max(SPOKEN_MOST)
   .regex(/^[A-Z][^\n<>]*[.!]$/);
 
+/** The most wordings a line has: the encouragement at each set's end, heard the most in a workout (53j). */
+export const WORDINGS_MOST = 20;
+
 /** A how-to's line id begins so: `how_<exercise>`. */
 export const HOW_TO = "how_";
 
@@ -81,7 +91,7 @@ export const voiceLineSchema = z
       .max(40)
       .regex(/^[a-z][a-z0-9_]*$/),
     when: z.enum(VOICE_WHENS),
-    wordings: z.array(wording).min(1).max(3),
+    wordings: z.array(wording).min(1).max(WORDINGS_MOST),
   })
   .strict()
   .refine((l) => new Set(l.wordings).size === l.wordings.length, { message: "every wording of a line is its own" })

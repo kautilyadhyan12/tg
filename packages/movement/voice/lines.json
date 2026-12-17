@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 21,
+  "version": 22,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -93,23 +93,26 @@
       "when": "rule",
       "wordings": ["Keep your knees in line with your toes.", "Push your knees out over your toes.", "Knees in line with your toes."]
     },
-    { "id": "halfway", "when": "halfway", "wordings": ["Halfway.", "Halfway there."] },
-    { "id": "two_more", "when": "two more", "wordings": ["Two more.", "Two more to go."] },
-    { "id": "last_one", "when": "last one", "wordings": ["Last one.", "Last rep."] },
-    { "id": "set_complete", "when": "set complete", "wordings": ["Set complete.", "That's the set."] },
+    { "id": "halfway", "when": "halfway", "wordings": ["Halfway.", "Halfway there.", "That's half.", "You're halfway.", "Half of it done.", "Halfway. Keep going."] },
+    { "id": "two_more", "when": "two more", "wordings": ["Two more.", "Two more to go.", "Just two more.", "Only two more.", "Two reps left.", "Two reps to go."] },
+    { "id": "last_one", "when": "last one", "wordings": ["Last one.", "Last rep.", "One more.", "One rep left.", "Final rep.", "This is your last rep."] },
+    { "id": "set_complete", "when": "set complete", "wordings": ["Set complete.", "That's the set.", "Set done.", "Set finished.", "That set is done.", "You've finished that set."] },
     { "id": "lost", "when": "lost", "wordings": ["The camera can't see you.", "Step back into view of the camera."] },
     { "id": "phone_still", "when": "moved", "wordings": ["Keep the phone still.", "Stand the phone and keep it still."] },
     { "id": "hold_still", "when": "hold still", "wordings": ["Hold still so the camera can find you.", "Hold still for a moment."] },
     { "id": "face_phone", "when": "face the phone", "wordings": ["Turn to face the phone."] },
     { "id": "stand_still", "when": "waiting", "wordings": ["Stand still where you started.", "Hold still where you started."] },
-    { "id": "counts_now", "when": "counts now", "wordings": ["That one counts.", "Better. That one counts."] },
-    { "id": "better", "when": "better", "wordings": ["Better.", "That's better."] },
-    { "id": "good_form", "when": "good form", "wordings": ["Good form. Keep it up.", "That's good form."] },
-    { "id": "keep_pushing", "when": "keep pushing", "wordings": ["Keep pushing. Stay strong.", "Stay strong. Keep going."] },
-    { "id": "great_set", "when": "great set", "wordings": ["Set complete. Great form.", "That's the set. Great form."] },
-    { "id": "get_ready", "when": "get ready", "wordings": ["Get ready."] },
-    { "id": "rest", "when": "rest", "wordings": ["Rest.", "Take a rest."] },
-    { "id": "next_exercise", "when": "next exercise", "wordings": ["Next exercise."] },
-    { "id": "workout_complete", "when": "workout complete", "wordings": ["Workout complete.", "That's the workout."] }
+    { "id": "counts_now", "when": "counts now", "wordings": ["That one counts.", "Better. That one counts.", "That rep counts.", "Good. That one counts."] },
+    { "id": "better", "when": "better", "wordings": ["Better.", "That's better.", "Much better.", "Better. Keep that up."] },
+    { "id": "good_form", "when": "good form", "wordings": ["Good form. Keep it up.", "That's good form.", "Good form.", "Your form looks good.", "Nice form. Keep going.", "Form is looking good."] },
+    { "id": "keep_pushing", "when": "keep pushing", "wordings": ["Keep pushing. Stay strong.", "Stay strong. Keep going.", "Keep pushing. You can do this.", "Stay strong. You've got this.", "Keep pushing through."] },
+    { "id": "great_set", "when": "great set", "wordings": ["Set complete. Great form.", "That's the set. Great form.", "Set done. Great form.", "Great form in that set.", "Great form. Set complete."] },
+    { "id": "get_ready", "when": "get ready", "wordings": ["Get ready.", "Get into position.", "Get set.", "Get ready to start.", "Almost time. Get ready.", "Time to get into position."] },
+    { "id": "rest", "when": "rest", "wordings": ["Rest.", "Take a rest.", "Rest now.", "Time to rest.", "Take your rest.", "Rest and recover."] },
+    { "id": "next_exercise", "when": "next exercise", "wordings": ["Next exercise.", "On to the next exercise.", "Time for the next exercise.", "Here's the next exercise.", "Moving on to the next exercise."] },
+    { "id": "workout_complete", "when": "workout complete", "wordings": ["Workout complete.", "That's the workout.", "Workout done.", "Workout finished.", "You've finished your workout."] },
+    { "id": "keep_going", "when": "keep going", "wordings": ["Keep going.", "Keep it up.", "Stay with it.", "You've got this.", "Keep moving.", "Stay focused.", "Keep working.", "One rep at a time.", "Stay strong.", "Keep your rhythm.", "Nice and steady.", "Breathe and keep going."] },
+    { "id": "keep_holding", "when": "keep holding", "wordings": ["Keep holding.", "Hold it there.", "Stay steady.", "Hold strong.", "Breathe and hold.", "Keep it steady."] },
+    { "id": "encourage", "when": "encourage", "wordings": ["Good work.", "Well done.", "Good effort.", "Nice work.", "Strong work.", "You're doing well.", "That's good progress.", "You earned it.", "Breathe slowly.", "Take a few deep breaths.", "Let your breathing settle.", "Relax your shoulders and breathe.", "Good work. Keep it up.", "Well done. Catch your breath.", "Another set behind you.", "Every set counts.", "One step closer to your goal.", "Great effort. Stay focused.", "You're working hard.", "Solid work."] }
   ]
 }

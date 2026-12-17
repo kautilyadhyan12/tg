@@ -14,10 +14,10 @@ export interface Said {
 }
 
 /** What the coach says over a set's reps, with the count as the camera counted it and the target given (none: no count
- *  lines). The lines that only encourage on what the camera saw done right ("Good form.", "Keep pushing.", 54a) are never
- *  said here: they follow from each rep's marks and pace, which the proof judges itself, and the coach's own tests hold
- *  when each is said; so that "nothing said" on a good-form video still means no correction and no reason. */
-const PROOF_COACH: CoachLimits = { ...COACH_LIMITS, praiseFirst: Number.POSITIVE_INFINITY, praiseAgain: Number.POSITIVE_INFINITY, tiring: Number.POSITIVE_INFINITY };
+ *  lines). The lines that only encourage ("Good form.", "Keep pushing.", 54a; "Keep going.", 53j) are never said here: they
+ *  follow from each rep's marks and pace, or a silence, which the proof judges itself, and the coach's own tests hold when
+ *  each is said; so that "nothing said" on a good-form video still means no correction and no reason. */
+const PROOF_COACH: CoachLimits = { ...COACH_LIMITS, praiseFirst: Number.POSITIVE_INFINITY, praiseAgain: Number.POSITIVE_INFINITY, tiring: Number.POSITIVE_INFINITY, fillReps: Number.POSITIVE_INFINITY };
 
 export function saidOf(reps: readonly RepResult[], exercise: ExerciseCamera | null, target: number | null = null): Said[] {
   const coach = new Coach(exercise, WORDS, PROOF_COACH);

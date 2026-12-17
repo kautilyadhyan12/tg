@@ -795,9 +795,11 @@ jest.mock("../../src/sound/soundNative", () => {
     sounds,
     soundNative: {
       play: (name) => sounds.played.push(name),
-      speak: (clip, lasting) => {
-        sounds.spoken.push(clip);
-        if (lasting === true) sounds.lasting.push(clip);
+      speak: (clips, lasting) => {
+        for (const clip of [clips].flat()) {
+          sounds.spoken.push(clip);
+          if (lasting === true) sounds.lasting.push(clip);
+        }
       },
       hush: () => {
         sounds.hushed += 1;

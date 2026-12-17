@@ -63,6 +63,9 @@ export interface RunStoreSetup {
   heart?: () => readonly HeartIn[];
   /** What a press sounds (64a-vi): the layer plays them, or not where the person turned sound off. */
   sound?: (sounds: readonly WorkoutSound[]) => void;
+  /** Each press, with the workout before and after it (null when it ended with nothing to keep): the coach speaks from it
+   *  (53j). */
+  heard?: (before: WorkoutRun, after: WorkoutRun | null, p: Press, now: number) => void;
 }
 
 const placeOf = (r: WorkoutRun): string => `${r.phase}/${String(r.ex)}/${String(r.set)}/${String(r.paused)}/${String(r.done.length)}`;
@@ -185,8 +188,10 @@ export function createRunStore(setup: RunStoreSetup): RunStore {
       const before = run;
       // The readings that came since the last press belong to the workout as it was until now (paused: none).
       const out = pressRun(withHeart(before, setup.heart?.() ?? [], now), p, now);
-      const sounds = soundsOf(before, out.kind === "gone" ? null : out.run, p, now);
+      const after = out.kind === "gone" ? null : out.run;
+      const sounds = soundsOf(before, after, p, now);
       if (sounds.length > 0) setup.sound?.(sounds);
+      setup.heard?.(before, after, p, now);
       if (out.kind === "gone") {
         run = null;
         void write("");

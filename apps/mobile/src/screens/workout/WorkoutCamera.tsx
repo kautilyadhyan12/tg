@@ -1,3 +1,4 @@
+import type { Say } from "@app/movement";
 import type { SavedSet, WorkoutRun } from "@app/shared";
 import { useCameraPermissions } from "expo-camera";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
@@ -8,11 +9,12 @@ import { FOLLOW_TICK_MS, followPress, followSounds, startFollow, type Follow, ty
 import { LiveSet } from "../../camera/liveSet";
 import { PoseCameraView } from "../../camera/poseCameraNative";
 import type { TryPress, TrySet } from "../../camera/trySet";
-import { clipFor, clipOf } from "../../camera/voice";
+import type { HowTos } from "../../camera/howTos";
 import { cameraEndOf, sayHowTo } from "../../camera/workoutCamera";
+import { WorkoutCoach } from "../../camera/workoutCoach";
 import { holdWords, type Units } from "../../library/records";
 import { cameraWithProWords } from "../../library/words";
-import { cameraReached, cameraSetOf, canPlan, following, leftOf, nextOf, setOf, type Press } from "../../library/workoutRun";
+import { cameraReached, cameraSetOf, canPlan, following, leftOf, setOf, type Press } from "../../library/workoutRun";
 import { Button } from "../../look/Button";
 import { CAMERA_OFF } from "../../look/cameraWords";
 import { colours, shadows, sizes } from "../../look/colours";
@@ -39,17 +41,23 @@ import type { SoundSwitch } from "./WorkoutLayer";
 // (`workoutRun.ts`); these screens only draw it and hand the camera's answers in.
 
 /** The camera's set kept while the workout's screen is put away and opened again (the screen goes; the set's engine stays),
- *  and Follow along's timer with it: one of each, for the set being done. */
+ *  and Follow along's timer with it: one of each, for the set being done; and the coach of the whole workout (53j). */
 export interface CameraKeep {
+  coach: (run: WorkoutRun) => WorkoutCoach;
   live: (key: string, make: () => LiveSet) => LiveSet;
   follow: (key: string) => Follow | null;
   setFollow: (key: string, follow: Follow) => void;
 }
 
-export function createCameraKeep(): CameraKeep {
+export function createCameraKeep(howTos: HowTos): CameraKeep {
+  let coach: WorkoutCoach | null = null;
   let live: { key: string; set: LiveSet } | null = null;
   let follow: { key: string; follow: Follow } | null = null;
   return {
+    coach: (run) => {
+      if (coach === null || coach.workoutId !== run.workoutId) coach = new WorkoutCoach(run, howTos);
+      return coach;
+    },
     live: (key, make) => {
       if (live === null || live.key !== key) live = { key, set: make() };
       return live.set;
@@ -261,11 +269,21 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera, of }: HostPr
   const timed = exercise.measuredIn === "time";
   // This camera set's own engine, kept by the set's name (`cameraSetOf`): Reset set, and the next set, each get a new one.
   // The exercise's how-to is said on the first set of it the camera counts in this workout, whatever its number, and never in
-  // the middle of a set the app was closed in (`sayHowTo`).
-  const live = keep.live(`${run.workoutId}/${of}`, () => new LiveSet(camera.counts, camera.camera, run.set + 1, sayHowTo(run, exercise.exercise)));
+  // the middle of a set the app was closed in (`sayHowTo`); nor where the rest before has said it, or the member knows it by
+  // now (`howTos.ts`, 53j).
+  const coach = keep.coach(run);
+  const live = keep.live(
+    `${run.workoutId}/${of}`,
+    () => new LiveSet(camera.counts, camera.camera, run.set + 1, sayHowTo(run, exercise.exercise) && coach.howToDue(exercise.exercise, Date.now()), coach.said),
+  );
+  const clip = useCallback(
+    (say: Say) => {
+      if (say.kind === "how to") coach.howToSaid(exercise.exercise, Date.now());
+      return coach.clip(say);
+    },
+    [coach, exercise.exercise],
+  );
   const [box, setBox] = useState(false);
-  const soundNow = useRef(sound.on);
-  soundNow.current = sound.on;
   const ended = useRef(false);
   // The set's end, or its leaving, is said once: a second press of Set done, or one made as the camera counts the last rep,
   // says nothing more.
@@ -278,7 +296,6 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera, of }: HostPr
     },
     [],
   );
-  const last = nextOf(run) === null;
   // The count is not the camera's alone once the person changed it: no "Great form." then (the camera hunt's B7).
   const byHand = run.count !== (run.cam?.done ?? 0);
   const endSet = useCallback(() => {
@@ -286,12 +303,9 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera, of }: HostPr
     said.current = true;
     ended.current = true;
     const end = live.end(byHand);
-    press({ kind: "cameraDone", of, end: cameraEndOf(end) });
-    if (!soundNow.current) return;
-    const clip = last ? clipFor("workout complete") : end.say === null ? null : clipOf(end.say);
-    // True whenever it is heard: said even after a long line before it (the camera hunt's B4).
-    if (clip !== null) soundNative?.speak(clip, true);
-  }, [live, press, last, of, byHand]);
+    // The workout's coach says it, with the rest's own lines (`WorkoutCoach.hear`).
+    press({ kind: "cameraDone", of, end: cameraEndOf(end), say: end.say });
+  }, [live, press, of, byHand]);
   // At its target the set ends by itself, with what the camera judged of it.
   const reached = cameraReached(run);
   useEffect(() => {
@@ -349,6 +363,7 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera, of }: HostPr
       of={timed ? `/ ${holdWords(target)}` : `/ ${String(target)}`}
       paused={run.paused}
       sound={sound.on}
+      clip={clip}
       now={{ byHand: run.count - (run.cam?.seenReps ?? 0), target }}
       stopped={null}
       reference={reference("tile", !run.paused)}
@@ -407,15 +422,18 @@ function FollowHost({ run, units, sound, press, keep, onEnd, camera }: HostProps
   const [box, setBox] = useState(false);
   const soundNow = useRef(sound.on);
   soundNow.current = sound.on;
+  const coach = keep.coach(run);
   useEffect(() => {
     keep.setFollow(key, made.follow);
     if (!made.fresh || !soundNow.current) return;
-    const clip = clipFor("get ready");
+    const clip = coach.line("get ready");
     if (clip !== null) soundNative?.speak(clip);
-  }, [keep, key, made]);
+  }, [keep, key, made, coach]);
+  // Gone, the clip's coach falls silent; a set that ended has its rest's lines said over the rest (53j).
+  const ended = useRef(false);
   useEffect(
     () => () => {
-      soundNative?.hush();
+      if (!ended.current) soundNative?.hush();
     },
     [],
   );
@@ -435,10 +453,10 @@ function FollowHost({ run, units, sound, press, keep, onEnd, camera }: HostProps
       if (!soundNow.current) return;
       const heard = followSounds(before, after, p, now);
       for (const beep of heard.beeps) soundNative?.play(beep);
-      const clip = heard.say === null ? null : clipFor(heard.say);
+      const clip = heard.say === null ? null : coach.line(heard.say);
       if (clip !== null) soundNative?.speak(clip, heard.say === "set complete");
     },
-    [keep, key, press],
+    [keep, key, press, coach],
   );
   // The workout paused by itself (away from the app too long): the clip's timer with it.
   useEffect(() => {
@@ -476,6 +494,7 @@ function FollowHost({ run, units, sound, press, keep, onEnd, camera }: HostProps
           follow={follow}
           press={pressFollow}
           onDone={() => {
+            ended.current = true;
             press({ kind: "followed", done: exercise.measuredIn === "time" ? Math.floor(follow.doneMs / 1000) : follow.reps });
           }}
         />

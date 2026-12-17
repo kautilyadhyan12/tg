@@ -1,4 +1,4 @@
-import { MOVEMENT_ENGINE_VERSION } from "@app/movement";
+import { MOVEMENT_ENGINE_VERSION, type Say } from "@app/movement";
 import {
   HEART_BPM_LEAST,
   HEART_BPM_MOST,
@@ -67,8 +67,9 @@ export type Press =
   | { kind: "way"; way: "camera" | "hand" }
   /** The camera's own count and a hold's time held, each time either changes. */
   | { kind: "camera"; of: string; reps: number; heldMs: number }
-  /** The camera's set ends: at its target, or on Set done. */
-  | { kind: "cameraDone"; of: string; end: CameraEnd }
+  /** The camera's set ends: at its target, or on Set done. `say`: what the coach says of it (`LiveSet.end`), heard with the
+   *  rest's own lines (53j); it changes nothing of the workout. */
+  | { kind: "cameraDone"; of: string; end: CameraEnd; say?: Say | null }
   /** The rest of the set by hand: Count this set myself, or the camera stopped. */
   | { kind: "leave"; of: string; why: "chosen" | "camera_stopped"; end: CameraEnd }
   /** Follow along: the camera off, the set started again, followed with the clip. */

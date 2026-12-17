@@ -2,7 +2,7 @@
 //   corepack pnpm --filter @app/movement voice-cut [part1.mp3 part2.mp3 ...]
 // With no files it takes the newest ElevenLabs downloads in Downloads, one a part of the script (voice-script), the
 // oldest first; with --redo <clip>, the newest download is that one wording generated again on its own; with --new, the
-// newest download holds only the wordings that have no clip yet (voice-script --new, 53c), and every clip already kept
+// newest downloads hold only the wordings that have no clip yet (voice-script --new, 53c), and every clip already kept
 // stays, byte for byte, as long as it is still the very clip heard saying its line. Each part is
 // cut at its pauses into one clip a wording, its loudness evened (EBU R128, -16 LUFS), kept as AAC in the app
 // (apps/mobile/assets/voice), and read back as text by whisper.cpp: every clip must say exactly its own wording, or
@@ -18,7 +18,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync
 import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { clipName, type VoiceHeard } from "@app/shared/movement";
-import { CLIPS, HEARD_FILE, newWordings, readHeard, readVoice, scriptParts, wordingsOf, type Wording } from "./voiceLines.js";
+import { CLIPS, HEARD_FILE, newWordings, partsOf, readHeard, readVoice, scriptParts, wordingsOf, type Wording } from "./voiceLines.js";
 import { heardOf, loudnessOf, QUIET_DB, QUIET_S, saysIt, silencesOf, silentClip, spansOf, type Span } from "./voiceCut.js";
 import { CLIPS_MODULE, clipsModule } from "./voiceClips.js";
 
@@ -85,16 +85,16 @@ function newestDownloads(count: number): string[] {
 
 const voice = readVoice();
 const args = process.argv.slice(2);
-// --new: only the wordings with no clip yet, one part; every other clip kept as it was heard.
+// --new: only the wordings with no clip yet, in voice-script --new's own parts; every other clip kept as it was heard.
 const fresh = args.includes("--new");
 const heardBefore = readHeard();
-const parts = fresh ? [newWordings(voice, heardBefore)] : scriptParts(voice);
-if (fresh && (parts[0] ?? []).length === 0) throw new Error("Every wording has its clip already: nothing to cut.");
+const parts = fresh ? partsOf(newWordings(voice, heardBefore)) : scriptParts(voice);
+if (fresh && parts.length === 0) throw new Error("Every wording has its clip already: nothing to cut.");
 /** With --new, every clip kept from before, by its file: the very clip heard saying its wording (its SHA-256), or the cut
  *  is refused. */
 const kept = new Map<string, VoiceHeard["clips"][number]>();
 if (fresh) {
-  const cutting = new Set((parts[0] ?? []).map((w) => clipName(w.line, w.index)));
+  const cutting = new Set(parts.flat().map((w) => clipName(w.line, w.index)));
   const wrong: string[] = [];
   for (const w of wordingsOf(voice)) {
     const name = clipName(w.line, w.index);

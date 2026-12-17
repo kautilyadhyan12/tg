@@ -9,7 +9,8 @@ import { colours, shadows, sizes } from "../../look/colours";
 import { Modal } from "../../look/Modal";
 import { fonts, Txt } from "../../look/Txt";
 import { heartQueue, holdHeart, loadMonitor } from "../../heart/monitor";
-import { effortWaitingFile, ownSetsFile, savedCopyFile, savedWaitingFile, workoutRunFile, workoutSoundsFile, workoutsWaitingFile } from "../../library/files";
+import { effortWaitingFile, howTosFile, ownSetsFile, savedCopyFile, savedWaitingFile, workoutRunFile, workoutSoundsFile, workoutsWaitingFile } from "../../library/files";
+import { createHowTos } from "../../camera/howTos";
 import { createOwnSetsStore, type OwnSetsStore, type OwnSetsView } from "../../library/ownSets";
 import { createSavedStore, type SavedStore, type SavedView } from "../../library/savedWorkouts";
 import { effortSender, effortWaiting, type EffortWaiting } from "../../library/effortSaving";
@@ -96,6 +97,8 @@ export interface WorkoutFiles {
   sounds?: (userId: string) => TextStore;
   /** The person's own numbers for each exercise (63g); absent in a test that never asks. */
   ownSets?: (userId: string) => TextStore;
+  /** How often the coach has said how to do each exercise (53j); absent in a test that never asks. */
+  howTos?: (userId: string) => TextStore;
 }
 
 const PHONE_FILES: WorkoutFiles = {
@@ -106,6 +109,7 @@ const PHONE_FILES: WorkoutFiles = {
   savedWaiting: savedWaitingFile,
   sounds: workoutSoundsFile,
   ownSets: ownSetsFile,
+  howTos: howTosFile,
 };
 
 /** The workout's sounds on or off, and the press that changes it (64a-vi). */
@@ -155,6 +159,7 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
       },
       () => undefined,
     );
+    const keep = createCameraKeep(createHowTos(files.howTos?.(me) ?? null));
     const waiting = workoutWaiting(files.waiting(me), workoutSender((request, shape) => session.signedIn(request, shape)));
     const store = createRunStore({
       file: files.run(me),
@@ -166,6 +171,11 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
       sound: (sounds) => {
         if (!soundRef.current) return;
         for (const one of sounds) soundNative?.play(one);
+      },
+      heard: (before, after, p, now) => {
+        const { hush, clips, lasting } = keep.coach(before).hear(before, after, p, now, soundRef.current);
+        if (hush) soundNative?.hush();
+        if (clips.length > 0) soundNative?.speak(clips, lasting);
       },
     });
     soundFiles.current = soundFile;
@@ -181,7 +191,7 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
     // The person's own numbers for each exercise go from here too; their list is read when the Library opens (LibraryPart).
     const ownFile = files.ownSets?.(me) ?? null;
     const own = ownFile === null ? null : createOwnSetsStore({ file: ownFile, signedIn: (request, shape) => session.signedIn(request, shape) });
-    setMade({ store, waiting, effort, saved, own, keep: createCameraKeep() });
+    setMade({ store, waiting, effort, saved, own, keep });
     void saved.ready.then(() => saved.send(true));
     void own?.send(true);
     void waiting.start().then(() => waiting.send(true));
@@ -389,6 +399,7 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
             onPutAway={putAway}
             onDiscard={() => {
               store?.discard();
+              soundNative?.hush();
               setShown(false);
             }}
             onFinished={() => {

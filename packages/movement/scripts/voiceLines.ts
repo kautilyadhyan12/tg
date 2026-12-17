@@ -47,7 +47,12 @@ export function wordingsOf(voice: Voice): Wording[] {
 
 /** The script, in parts of at most `size` wordings: what each part's text says, in order. */
 export function scriptParts(voice: Voice, size: number = PART_SIZE): Wording[][] {
-  const all = wordingsOf(voice);
+  return partsOf(wordingsOf(voice), size);
+}
+
+/** These wordings in parts of at most `size`, in order: the whole script's, or only the new ones' (53j: 84 at once). */
+export function partsOf(all: readonly Wording[], size: number = PART_SIZE): Wording[][] {
+  if (all.length === 0) return [];
   const count = Math.ceil(all.length / size);
   // Parts as even as they can be, so that no last part holds a lone wording.
   const each = Math.ceil(all.length / count);

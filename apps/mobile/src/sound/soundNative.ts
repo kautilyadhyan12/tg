@@ -24,8 +24,9 @@ export interface SoundNative {
   play(name: SoundName): void;
   /** One of the coach's clips: the music lowered while it speaks. A clip asked for while another speaks waits for it to
    *  end, and a newer one takes the waiting one's place, so lines never talk over each other or pile up. One that waited
-   *  too long is dropped (`STALE_MS`), unless `lasting`: true whenever it is heard ("Set complete.", "Workout complete."). */
-  speak(clip: Clip, lasting?: boolean): void;
+   *  too long is dropped (`STALE_MS`), unless `lasting`: true whenever it is heard ("Set complete.", "Workout complete.").
+   *  Several clips are said one after the other ("Set complete." "Rest.", 53j). */
+  speak(clips: Clip | readonly Clip[], lasting?: boolean): void;
   /** The coach falls silent: what waits is dropped and what speaks is stopped (Sound off, Pause, the count by hand, the
    *  screen closed). */
   hush(): void;
@@ -101,13 +102,13 @@ function phonePlayer(): SoundNative | null {
         })
         .catch(() => undefined);
     },
-    speak: (clip, lasting = false) => {
-      const file = VOICE_CLIPS[clip.id]?.[clip.index];
-      if (file === undefined) return;
+    speak: (clips, lasting = false) => {
+      const files = [clips].flat().flatMap((clip) => VOICE_CLIPS[clip.id]?.[clip.index] ?? []);
+      if (files.length === 0) return;
       void ready
         .then((loaded) => {
           audio = loaded;
-          queue.speak(file, lasting);
+          queue.speak(files, lasting);
         })
         .catch(() => undefined);
     },

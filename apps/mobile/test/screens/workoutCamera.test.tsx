@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { File, Paths } from "expo-file-system";
-import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
+import { AppState, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import { decodeBodyPoints } from "../../../../packages/movement/scripts/bodyPoints";
 import { App } from "../../src/App";
 import type { PoseEvent } from "../../src/camera/poseFrame";
@@ -232,10 +232,10 @@ describe("the worst thing first", () => {
     expect(screen.getByText(RESUMES_WORDS)).toBeTruthy();
     expect(screen.getByText("Set 2 of 2 · 3 reps")).toBeTruthy();
     // The coach said the squat's how-to as its first set began, and that the set was complete: her squats' knees seen and
-    // right, "Set complete. Great form." (54a).
-    expect(sounds.spoken.map((c) => c.id)).toEqual(["how_squat", "last_one", "great_set"]);
-    // "Set complete. Great form." is true whenever heard: never dropped for waiting behind a long line (the camera hunt's B4).
-    expect(sounds.lasting.map((c) => c.id)).toEqual(["great_set"]);
+    // right, "Set complete. Great form." (54a), then that it is time to rest (53j).
+    expect(sounds.spoken.map((c) => c.id)).toEqual(["how_squat", "last_one", "great_set", "rest"]);
+    // Both are true whenever heard: never dropped for waiting behind a long line (the camera hunt's B4).
+    expect(sounds.lasting.map((c) => c.id)).toEqual(["great_set", "rest"]);
     // Skip rest: the next set is the camera's, nothing asked.
     await fireEvent.press(screen.getByRole("button", { name: "Skip rest" }));
     expect(await screen.findByTestId("pose-camera")).toBeTruthy();
@@ -599,9 +599,90 @@ describe("the camera's sounds and voice (53h)", () => {
     await openBox();
     await fireEvent.press(within(screen.getByTestId("camera-box")).getByRole("button", { name: "One rep more" }));
     expect(await screen.findByTestId("camera-rest")).toBeTruthy();
-    expect(sounds.spoken[sounds.spoken.length - 1]?.id).toBe("set_complete");
     expect(sounds.spoken.some((c) => c.id === "great_set")).toBe(false);
-    expect(sounds.lasting.map((c) => c.id)).toEqual(["set_complete"]);
+    expect(sounds.lasting.map((c) => c.id)).toEqual(["set_complete", "rest", "encourage"]);
+  });
+});
+
+// The coach through the whole workout (53j): the rules are test/workoutCoach.test.ts's; here, that the screens speak by them.
+describe("the coach in the rest (53j)", () => {
+  const ids = () => sounds.spoken.map((c) => c.id);
+  const howTosFile = () => new File(Paths.document, `workout-how-tos-${RAVI.id}.json`);
+
+  it("a set counted by hand: its end and the rest are said, nothing cuts them short, and Skip rest stops the voice", async () => {
+    keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: 60 }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Count manually" }));
+    const hushed = sounds.hushed;
+    await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
+    expect(ids()).toEqual(["set_complete", "rest", "encourage"]);
+    expect(sounds.hushed).toBe(hushed);
+    await fireEvent.press(await screen.findByRole("button", { name: "Skip rest" }));
+    expect(sounds.hushed).toBe(hushed + 1);
+    await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
+    expect(ids().at(-1)).toBe("workout_complete");
+  });
+
+  it("as the rest runs out the workout's own clock has \"Get ready.\" said, with nothing pressed", async () => {
+    keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: 6 }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Count manually" }));
+    // The workout's clock moves only while the app is in front, which a test's phone does not say by itself.
+    const was = Object.getOwnPropertyDescriptor(AppState, "currentState");
+    Object.defineProperty(AppState, "currentState", { value: "active", configurable: true, writable: true });
+    try {
+      await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
+      expect(ids()).toEqual(["set_complete"]);
+      await settle(1500);
+      expect(ids()).toEqual(["set_complete", "get_ready"]);
+    } finally {
+      if (was !== undefined) Object.defineProperty(AppState, "currentState", was);
+    }
+  });
+
+  it("the rest after a set followed with its clip: said once the person has given their reps, and not cut short as the clip's screen goes", async () => {
+    keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: 60 }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await screen.findByTestId("pose-camera");
+    await fireEvent.press(screen.getByRole("button", { name: "Follow along" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Time, weight, pause" }));
+    await fireEvent.press(screen.getByRole("button", { name: /^Set done/ }));
+    const hushed = sounds.hushed;
+    await fireEvent.press(await screen.findByRole("button", { name: /^Done · \d+ reps?$/ }));
+    expect(ids()).toEqual(["get_ready", "set_complete", "rest", "encourage"]);
+    expect(sounds.hushed).toBe(hushed);
+  });
+
+  it("sound off: a set by hand and its rest say nothing", async () => {
+    keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: 60 }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Count manually" }));
+    await fireEvent.press(screen.getByRole("switch", { name: "Sound" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
+    expect(ids()).toEqual([]);
+  });
+
+  it("the how-to said as the camera's set is set up is kept on the phone; a member who has heard it in three workouts does not hear it", async () => {
+    keptWorkout([{ id: "squat", sets: 1, reps: 10, rest: null }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await play(SQUATS.slice(0, 40));
+    expect(ids()).toContain("how_squat");
+    await settle(50);
+    const kept1 = JSON.parse(await howTosFile().text()) as { squat: { workouts: number; at: number } };
+    expect(kept1.squat.workouts).toBe(1);
+    await screen.unmount();
+    forgetStores();
+    // Another workout, some days on, the how-to heard in three before it.
+    for (const one of Paths.document.list()) if (one.name.startsWith("workout-now")) one.delete();
+    howTosFile().write(JSON.stringify({ squat: { workouts: 3, at: Date.now() - 2 * 24 * 60 * 60_000, workoutId: "before", due: true, said: true } }));
+    sounds.spoken.length = 0;
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await play(SQUATS);
+    expect(screen.getByLabelText("03 / 10")).toBeTruthy();
+    expect(ids()).not.toContain("how_squat");
   });
 });
 

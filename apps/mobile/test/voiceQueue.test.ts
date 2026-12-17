@@ -199,3 +199,69 @@ describe("one clip at a time", () => {
     expect(log).toEqual(["play 1", "stop", "rest"]);
   });
 });
+
+// 53j: a set's end and its rest's first lines, said one after the other.
+describe("several clips asked for together", () => {
+  it("each starts as the one before ends, however long that is, and then the voice rests", () => {
+    const { queue, log, later } = rig();
+    queue.speak([1, 2, 3], true);
+    expect(log).toEqual(["play 1"]);
+    later(9000);
+    queue.ended();
+    later(9000);
+    queue.ended();
+    expect(log).toEqual(["play 1", "play 2", "play 3"]);
+    queue.ended();
+    expect(log).toEqual(["play 1", "play 2", "play 3", "rest"]);
+  });
+
+  it("asked for while a line speaks, they wait for it, all of them", () => {
+    const { queue, log, later } = rig();
+    queue.speak(9);
+    queue.speak([1, 2], true);
+    later(5000);
+    queue.ended();
+    queue.ended();
+    queue.ended();
+    expect(log).toEqual(["play 9", "play 1", "play 2", "rest"]);
+  });
+
+  it("a newer line takes the place of those still to come, never of the one speaking", () => {
+    const { queue, log } = rig();
+    queue.speak([1, 2, 3], true);
+    queue.speak(7);
+    expect(log).toEqual(["play 1"]);
+    queue.ended();
+    queue.ended();
+    expect(log).toEqual(["play 1", "play 7", "rest"]);
+  });
+
+  it("hushed, none of those still to come is ever said", () => {
+    const { queue, log, plays } = rig();
+    queue.speak([1, 2, 3], true);
+    queue.hush();
+    queue.ended();
+    expect(log).toEqual(["play 1", "stop", "rest"]);
+    expect(plays[0]?.current()).toBe(false);
+  });
+
+  it("one that cannot play, or never says it ended, lets the next be said", async () => {
+    const { queue, log, runOut } = rig([1]);
+    queue.speak([1, 2, 3], true);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(log).toEqual(["play 1", "play 2"]);
+    runOut();
+    expect(log).toEqual(["play 1", "play 2", "stop", "play 3"]);
+  });
+
+  it("none at all says nothing, and leaves what is being said", () => {
+    const { queue, log } = rig();
+    queue.speak([]);
+    expect(log).toEqual([]);
+    queue.speak(1);
+    queue.speak([]);
+    queue.ended();
+    expect(log).toEqual(["play 1", "rest"]);
+  });
+});

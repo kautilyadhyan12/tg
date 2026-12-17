@@ -5,8 +5,9 @@
 // sent to the background (the re-check's B: expo-audio plays again, on return, a player it paused itself). Each clip has
 // its turn: a clip still starting up when the voice is hushed, or replaced, never plays, and its failure ends nobody
 // else's clip (the re-check's A). A line that waited too long behind a long one is dropped, unless it is true whenever it is
-// heard ("Set complete."): what the camera saw a moment ago may no longer be so (the camera hunt's B4). Pure but for its
-// timer, its clock and the app's state, which a test hands in.
+// heard ("Set complete."): what the camera saw a moment ago may no longer be so (the camera hunt's B4). Several clips asked for
+// together are said one after the other ("Set complete." "Rest.", 53j): those still to come wait as any line does, so a newer
+// line takes their place. Pure but for its timer, its clock and the app's state, which a test hands in.
 
 export interface VoiceDeck {
   /** Lowers other sound and plays the clip from its start, unless `current` says, after each wait, that its turn has
@@ -29,7 +30,7 @@ export const LONGEST_CLIP_MS = 10000;
 export const STALE_MS = 1500;
 
 interface Waiting {
-  readonly file: number;
+  readonly files: readonly number[];
   /** When it was asked for, by the queue's clock. */
   readonly at: number;
   /** True whenever it is heard: never dropped for its wait. */
@@ -51,10 +52,13 @@ export class VoiceQueue<Timer = ReturnType<typeof setTimeout>> {
     private readonly longest: number = LONGEST_CLIP_MS,
   ) {}
 
-  /** `lasting`: the line is true whenever it is heard ("Set complete.", "Workout complete."), so a long wait never drops it. */
-  speak(file: number, lasting = false): void {
-    if (this.speaking) this.waiting = { file, at: this.clock(), lasting };
-    else this.start(file);
+  /** One clip, or several said one after the other. `lasting`: the line is true whenever it is heard ("Set complete.",
+   *  "Workout complete."), so a long wait never drops it. */
+  speak(files: number | readonly number[], lasting = false): void {
+    const all = typeof files === "number" ? [files] : files;
+    if (all.length === 0) return;
+    if (this.speaking) this.waiting = { files: all, at: this.clock(), lasting };
+    else this.startAll(all);
   }
 
   /** The clip that speaks has ended, or its time ran out: the waiting one speaks, unless it has waited past `STALE_MS` and
@@ -64,7 +68,7 @@ export class VoiceQueue<Timer = ReturnType<typeof setTimeout>> {
     const next = this.waiting;
     this.waiting = null;
     if (next !== null && (next.lasting || this.clock() - next.at <= STALE_MS)) {
-      this.start(next.file);
+      this.startAll(next.files);
       return;
     }
     if (this.speaking) this.deck.rest();
@@ -79,6 +83,14 @@ export class VoiceQueue<Timer = ReturnType<typeof setTimeout>> {
     this.speaking = false;
     this.deck.stop();
     this.deck.rest();
+  }
+
+  /** The first speaks now; the others wait for it, however long it is. */
+  private startAll(files: readonly number[]): void {
+    const [first, ...others] = files;
+    if (first === undefined) return;
+    this.waiting = others.length === 0 ? null : { files: others, at: this.clock(), lasting: true };
+    this.start(first);
   }
 
   private start(file: number): void {
