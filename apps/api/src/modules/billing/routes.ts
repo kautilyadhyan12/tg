@@ -55,7 +55,7 @@ function requireUserId(req: FastifyRequest): string {
 
 export function registerBillingRoutes(
   app: FastifyInstance,
-  deps: service.BillingDeps & {
+  deps: service.ReportingBillingDeps & {
     redis: RedisLike;
     webhookSecret: string | undefined;
     razorpayWebhookSecret?: string | undefined;

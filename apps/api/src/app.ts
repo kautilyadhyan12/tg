@@ -514,7 +514,17 @@ export async function buildApp(
   const square = squareSettings(config, overrides.squareApi);
   const paddle = paddleSettings(config, overrides.paddleApi);
   const razorpay = razorpaySettings(config, overrides.razorpayApi);
-  const billing = { sql, redis, paddle, razorpay, log: app.log, now: () => new Date() };
+  const billing = {
+    sql,
+    redis,
+    paddle,
+    razorpay,
+    log: app.log,
+    now: () => new Date(),
+    report: (err: Error) => {
+      reportError(err, "billing");
+    },
+  };
   // Member emails come from "Iron House via KWAZO", on the invitations' mailbox where one is set.
   const memberMailbox = config.INVITE_EMAIL_FROM ?? config.EMAIL_FROM;
   const agreementEmail =

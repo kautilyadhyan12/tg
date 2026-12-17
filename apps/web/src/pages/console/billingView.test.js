@@ -15,6 +15,7 @@
 import { describe, expect, it, beforeEach, vi, afterEach } from 'vitest';
 import {
   cancelBox,
+  foreignCardWords,
   canCancelRazorpayPlan,
   canKeepPaddlePlan,
   canKeepRazorpayPlan,
@@ -848,6 +849,25 @@ describe('biggerPlans', () => {
   it('lists nothing past no limit, or for a list it cannot read', () => {
     expect(biggerPlans(list, null)).toEqual([]);
     expect(biggerPlans(null, 200)).toEqual([]);
+  });
+});
+
+describe('a card from a bank outside India (4b-ii)', () => {
+  it('names the bank, never "an Indian card", says what happened to the money and what to use', () => {
+    expect(foreignCardWords('refused')).toBe(
+      'That card is from a bank outside India, so you haven’t been charged. Use a Visa, Mastercard or RuPay card from an Indian bank, UPI, or an Indian bank account.',
+    );
+    expect(foreignCardWords('refunded')).toBe(
+      'That card is from a bank outside India, so this payment will be refunded in full and nothing has changed. Use a Visa, Mastercard or RuPay card from an Indian bank, UPI, or an Indian bank account.',
+    );
+    expect(foreignCardWords('change')).toBe(
+      'That card is from a bank outside India, so your payment method hasn’t changed. Use a Visa, Mastercard or RuPay card from an Indian bank, UPI, or an Indian bank account.',
+    );
+    // A business that owes a bill is never told its plan is paid (round one, H2).
+    expect(foreignCardWords('change', true)).toBe(
+      "That card is from a bank outside India, so your payment method hasn’t changed. Use a Visa, Mastercard or RuPay card from an Indian bank, UPI, or an Indian bank account. To pay the bill that's owed, press Pay now.",
+    );
+    for (const what of ['refused', 'refunded', 'change']) expect(foreignCardWords(what, true)).not.toMatch(/still paid|plan is paid/);
   });
 });
 

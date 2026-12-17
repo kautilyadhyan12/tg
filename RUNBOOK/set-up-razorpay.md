@@ -35,9 +35,28 @@ and Razorpay's webhook for renewals and failed payments.
    200 visible characters), kept in escrow as `RAZORPAY_WEBHOOK_SECRET` and set on the api;
    events: every `subscription.*` event, and `invoice.paid` (a bill paid from its own page,
    which a gym's Pay now opens, does not always change the subscription).
+4. Leave **International payments** off: Account & Settings → Payment methods → International payments. Never press
+   Activate there. India's price list is paid only from India (ROADMAP Stage 3 4b-ii), and while it is off Razorpay's own
+   window refuses a card from a bank outside India, taking nothing.
+
+## Alerts from us about where a payment came from
+
+Sent to Sentry by the api or the worker; the log line of the same moment holds the business's id.
+
+- **"International payments is switched on there"**: Razorpay has taken a payment from a card from outside India. Switch the
+  setting of step 4 off. "The payment is being refunded" (`billing.foreign_card`): a new plan or a bigger size, which has not
+  started; nothing else to do. "The plan still runs and the money was kept" (`billing.foreign_card_month`): a month of a running
+  plan, or the first payment of a new owner's next plan or of a smaller size. Write to the owner to put an Indian card on it
+  (Update payment method), or end the plan with them.
+- **"Razorpay did not say whether a payment came from outside India"** (`billing.payment_origin_unknown`): the plan runs. Open
+  that payment on Razorpay's dashboard and treat a foreign one as above. Many of these at once: Razorpay's API changed; read
+  its "Payments Entity" page again.
+- **"could not be asked about a payment message for most of a day"** (`billing.event_given_up`): find the subscription on the
+  provider's dashboard and the business in our console, and put right whichever is behind.
 
 ## Verify recovered
 
+- With the test key, the test card 5104 0155 5555 5558 at Subscribe is refused: "International cards are not supported".
 - `SELECT code, razorpay_plan_id FROM plans WHERE currency = 'INR' AND active;` has an id on
   every row.
 - An Indian gym's plan list says "Prices are a month, with no GST added." and Subscribe opens Razorpay's window.

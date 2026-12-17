@@ -73,6 +73,9 @@ export const orgCheckoutSyncResponseSchema = z.discriminatedUnion("state", [
   /** A bigger size paid after the plan changed meanwhile (1d-iii-a): nothing changed, and what
    *  was paid is refunded. */
   z.object({ state: z.literal("refunded") }),
+  /** An Indian business's payment taken from a card from outside India (4b-ii): the plan didn't start, nothing changed,
+   *  and what was paid is refunded. */
+  z.object({ state: z.literal("foreign_card") }),
   /** Paid for a size that no longer held the business's members when the payment landed (4a-ii): nothing changed, and
    *  what was paid is refunded. `members` is the count now, `seatCap` the size's limit. */
   z.object({ state: z.literal("too_many_members"), members: z.number().int().nonnegative(), seatCap: z.number().int().positive() }),

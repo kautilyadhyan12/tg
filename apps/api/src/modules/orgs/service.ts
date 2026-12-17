@@ -360,7 +360,7 @@ export async function createOrg(
 function billingMobileAt(country: string, typed: string | null | undefined): string | null {
   const given = typed === undefined || typed === null || typed.trim() === "" ? null : typed;
   if (given === null) return null;
-  if (country !== "IN") throw new OrgsError(400, "mobile_india_only", "A mobile number for payments is asked for only in India.");
+  if (country !== "IN") throw new OrgsError(400, "mobile_india_only", "A mobile number is asked for only in India.");
   const mobile = normaliseIndianMobile(given);
   if (mobile === null) throw new OrgsError(400, "mobile_invalid", "This isn't a mobile number. Type your 10-digit mobile number, for example 98765 43210.");
   return mobile;
@@ -470,7 +470,7 @@ export async function updateOrg(
   // Razorpay sends the gym's payment messages), and only on a gym in India.
   const seesMobile = await holdsPrivilege(deps, gymId, userId, "billing.manage");
   if ("billingMobile" in req && req.billingMobile !== undefined) {
-    if (!seesMobile) throw new OrgsError(403, "forbidden", "Only staff who manage billing can change the mobile number for payments.");
+    if (!seesMobile) throw new OrgsError(403, "forbidden", "Only staff who manage billing can change the owner's mobile number.");
     if (req.billingMobile === null || req.billingMobile.trim() === "") patch.billingMobile = null;
     else patch.billingMobile = billingMobileAt(patch.country ?? org.country ?? "", req.billingMobile);
   } else if (patch.country !== undefined && patch.country !== "IN") {

@@ -664,6 +664,18 @@ describe('Change size through Razorpay (1d-iii-a)', () => {
     expect(within(dialog).queryByTestId('plan-choice-done')).toBeNull();
   });
 
+  it('a bigger size paid with a card from a bank outside India says the money goes back, the size hasn’t changed and what to use (4b-ii)', async () => {
+    orgService.startRazorpaySizeChange.mockResolvedValue({ data: WINDOW });
+    orgService.syncCheckout.mockResolvedValue({ data: { state: 'foreign_card' } });
+    const dialog = await openBigger();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Continue to payment' }));
+    await waitFor(() => expect(openRazorpayCheckout).toHaveBeenCalledTimes(1));
+    openRazorpayCheckout.mock.calls[0][0].onEvent({ type: 'completed' });
+    expect(await within(dialog).findByText(/so this payment will be refunded in full and nothing has changed\. Use a Visa, Mastercard or RuPay card from an Indian bank/)).toBeTruthy();
+    expect(within(dialog).queryByTestId('plan-choice-done')).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Continue to payment' }).hasAttribute('disabled')).toBe(false);
+  });
+
   it('a refusal says the server’s words; closing the window changes nothing, and each press is a new request', async () => {
     orgService.startRazorpaySizeChange
       .mockRejectedValueOnce(

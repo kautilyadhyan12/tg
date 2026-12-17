@@ -321,7 +321,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
         </Field>
 
         {draft.country === 'IN' && canManageBilling(viewerPrivileges(org)) ? (
-          <Field label="Mobile number for payments" hint="The owner's: Razorpay uses it for messages about your payments. Only people who manage billing here can see it.">
+          <Field label="Owner's mobile number">
             <input
               type="tel"
               inputMode="tel"
@@ -330,7 +330,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
               onChange={(e) => edit('billingMobile', e.target.value)}
               maxLength={40}
               placeholder="98765 43210"
-              aria-label="Mobile number for payments"
+              aria-label="Owner's mobile number"
               className="c-input"
             />
           </Field>

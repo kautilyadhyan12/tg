@@ -959,7 +959,26 @@ describe('subscribing from the prompt', () => {
       contact: '+917012345678',
     });
 
-    opened.onEvent({ type: 'completed' });
+    // A card from a bank outside India, refused in Razorpay's window (4b-ii): read on the page once the window is closed,
+    // and Subscribe can be pressed again. Nothing is asked of the server: nothing was paid.
+    opened.onEvent({ type: 'foreign_card' });
+    opened.onEvent({ type: 'foreign_card' });
+    opened.onEvent({ type: 'closed' });
+    const why = await screen.findByText(/That card is from a bank outside India, so you haven’t been charged\./);
+    expect(why.getAttribute('role')).toBe('alert');
+    // Under the button that was pressed, so it is in sight wherever the list was scrolled to.
+    expect(why.closest('li')).toBe(screen.getByRole('button', { name: /^subscribe$/i }).closest('li'));
+    expect(orgService.syncCheckout).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /^subscribe$/i }));
+    await waitFor(() => expect(openRazorpayCheckout).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText(/from a bank outside India/)).toBeNull();
+
+    // Refused, then another card in the same window: paid, and the refusal is no longer said.
+    const second = openRazorpayCheckout.mock.calls[1][0];
+    second.onEvent({ type: 'foreign_card' });
+    expect(await screen.findByText(/from a bank outside India/)).toBeTruthy();
+    second.onEvent({ type: 'completed' });
+    await waitFor(() => expect(screen.queryByText(/from a bank outside India/)).toBeNull());
     await waitFor(() => expect(screen.queryByTestId('plan-modal')).toBeNull(), { timeout: 5000 });
     expect(orgService.syncCheckout).toHaveBeenCalledWith(GYM_ID, 'c9');
     expect(closeRazorpayCheckout).toHaveBeenCalled();

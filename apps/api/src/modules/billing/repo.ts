@@ -21,6 +21,10 @@ export const FOLLOWED = "followed";
  *  for (4a-ii's second review): people may join between Subscribe and the payment, as the free trial lets them. It is
  *  cancelled and refunded as a second plan is, and the business keeps what it had. */
 export const TOO_MANY_MEMBERS = "too_many_members";
+/** `cancel_reason` of a payment set aside because it came from a card from outside India, on India's price list (4b-ii). */
+export const FOREIGN_CARD = "foreign_card";
+/** A payment set aside, never the business's plan: cancelled and refunded each time anything is told about it. */
+const SET_ASIDE: ReadonlySet<string | null | undefined> = new Set(["duplicate", TOO_MANY_MEMBERS, FOREIGN_CARD]);
 /** A following plan's first charge may be this much before the end of the plan it follows,
  *  never more: Paddle's clock and ours differ a little. Razorpay's is that end itself, rounded up
  *  to its whole second (4b-vi-b). */
@@ -551,6 +555,10 @@ export async function applySnapshot(
     /** A new owner's plan chosen before the handed-over plan it follows ended (4b-vi-a): that
      *  plan, and its end when the window was opened. */
     follows?: { rowId: string; until: Date } | null;
+    /** Paid with a card from outside India, on India's price list (4b-ii): never placed. */
+    foreignCard?: boolean;
+    /** Took money and was ended at Razorpay before it was ever the gym's plan: never placed, and its money goes back. */
+    endedUnplaced?: boolean;
   },
 ): Promise<ApplyOutcome> {
   return await sql.begin(async (tx) => {
@@ -664,17 +672,20 @@ export async function applySnapshot(
     // A new plan of its own (no plan replaced or followed) is placed only while its size holds the members counted now,
     // under this lock: Subscribe counted them when it was pressed, and the free trial lets people join until the payment
     // lands. More than it holds, and it is set aside and refunded, and the business keeps what it had (4a-ii).
+    const foreignCard = existing === null && input.foreignCard === true;
+    const endedUnplaced = existing === null && input.endedUnplaced === true;
     const overSize =
-      existing === null && !closedByNewerPress && replaces === null && follows === null ? await membersOverSize(tx, input.gymId, input.snapshot.planId) : null;
-    // A payment set aside before (a second plan, or one paid for fewer members than the business had) never becomes the
+      existing === null && !foreignCard && !endedUnplaced && !closedByNewerPress && replaces === null && follows === null ? await membersOverSize(tx, input.gymId, input.snapshot.planId) : null;
+    // A payment set aside before (a second plan, one paid for fewer members than the business had, or one paid with a
+    // card from outside India) never becomes the
     // plan, whatever is told about it later: a message read while it was still live, carrying the same time, would
     // otherwise open it again beside the free trial, or in its place once the trial had ended. It is set aside again.
-    const setAsideBefore = existing !== null && (existing.cancel_reason === "duplicate" || existing.cancel_reason === TOO_MANY_MEMBERS);
+    const setAsideBefore = existing !== null && SET_ASIDE.has(existing.cancel_reason);
     // A following plan is only ever placed in the place of the plan it follows: with that plan
     // ended or changed, it is a second plan, set aside, nothing charged.
     const decision: Decision = setAsideBefore
       ? { kind: "ignore", reason: "unchanged" }
-      : closedByNewerPress || (follows !== null && followed === null) || overSize !== null ? { kind: "duplicate" } : decide({
+      : closedByNewerPress || foreignCard || endedUnplaced || (follows !== null && followed === null) || overSize !== null ? { kind: "duplicate" } : decide({
       row:
         existing === null
           ? null
@@ -759,7 +770,7 @@ export async function applySnapshot(
                                    past_due_since, follows_subscription_id)
         VALUES ('gym', ${input.gymId}, ${s.planId}, ${status}, ${trialEndsAt}, ${trialSeatCap},
                 ${s.currentPeriodEnd}, ${s.cancelAtPeriodEnd}, ${input.provider}, ${input.subscriptionId}, ${input.customerId},
-                ${s.updatedAt}, ${ended}, ${decision.kind !== "duplicate" ? null : overSize !== null ? TOO_MANY_MEMBERS : "duplicate"},
+                ${s.updatedAt}, ${ended}, ${decision.kind !== "duplicate" ? null : foreignCard ? FOREIGN_CARD : overSize !== null ? TOO_MANY_MEMBERS : "duplicate"},
                 ${pastDueSince}, ${followed !== null && status !== "expired" ? followed.id : null})
         RETURNING id`;
       rowId = inserted[0]?.id ?? null;
@@ -773,7 +784,8 @@ export async function applySnapshot(
           targetId: rowId,
           meta: { provider: input.provider, via: input.provider, members: String(overSize.members), seatCap: String(overSize.seatCap) },
         });
-      } else await audit(rowId, decision.kind === "duplicate" ? "billing.duplicate" : `billing.${decision.event}`);
+      } else if (foreignCard) await audit(rowId, "billing.foreign_card");
+      else await audit(rowId, decision.kind === "duplicate" ? "billing.duplicate" : `billing.${decision.event}`);
       if (followed !== null && status !== "expired") {
         await insertAudit(tx, {
           actorUserId: null,
@@ -839,7 +851,7 @@ export async function applySnapshot(
         WHERE id = ${input.checkoutId} AND gym_id = ${input.gymId}`;
     }
     // Set aside now or before: every later word about it cancels and refunds it again, until both are done.
-    const duplicate = decision.kind === "duplicate" || existing?.cancel_reason === "duplicate" || existing?.cancel_reason === TOO_MANY_MEMBERS;
+    const duplicate = decision.kind === "duplicate" || SET_ASIDE.has(existing?.cancel_reason);
     return { decision, rowId, duplicate, replaced, endedFreeTrial, overSize };
   });
 }

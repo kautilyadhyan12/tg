@@ -651,6 +651,8 @@ export const NOT_STAFF: ReadonlySet<string> = new Set([
   "billing.duplicate",
   // A payment that landed with more members than its size (4a-ii): the worker sets it aside, and the owner is told then.
   "billing.too_many_members",
+  // A payment from a card from outside India, on India's prices (4b-ii): set aside the same way.
+  "billing.foreign_card",
   "billing.trial_started",
   "billing.converted",
   "billing.activated",
