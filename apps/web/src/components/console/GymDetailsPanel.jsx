@@ -321,7 +321,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
         </Field>
 
         {draft.country === 'IN' && canManageBilling(viewerPrivileges(org)) ? (
-          <Field label="Mobile number for payments" hint="The owner's: Razorpay uses it for messages about your payments.">
+          <Field label="Mobile number for payments">
             <input
               type="tel"
               inputMode="tel"

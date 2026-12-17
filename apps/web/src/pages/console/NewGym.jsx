@@ -222,7 +222,7 @@ export default function NewGym() {
       </Field>
 
       {inIndia ? (
-        <Field label="Mobile number for payments" hint="Yours, as the owner: Razorpay uses it for messages about your payments.">
+        <Field label="Mobile number for payments">
           <input
             type="tel"
             inputMode="tel"
