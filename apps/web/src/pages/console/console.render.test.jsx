@@ -682,7 +682,7 @@ describe('Create a gym', () => {
     expect(screen.queryByLabelText('Mobile number for payments')).toBeNull();
 
     await chooseCountry('India');
-    expect(screen.getByText('Yours, as the owner: Razorpay uses it for messages about your payments. Only people who manage billing here can see it.')).toBeTruthy();
+    expect(screen.getByText('Yours, as the owner: Razorpay uses it for messages about your payments.')).toBeTruthy();
     // Create waits for a real Indian mobile, and says what is wrong with one that is not.
     fireEvent.change(screen.getByLabelText('Mobile number for payments'), { target: { value: '020 2612 3456' } });
     expect(screen.getByTestId('mobile-check').textContent).toBe("This isn't a mobile number. Type your 10-digit mobile number, for example 98765 43210.");

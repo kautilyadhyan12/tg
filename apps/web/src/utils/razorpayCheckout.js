@@ -42,8 +42,9 @@ export async function openRazorpayCheckout({ keyId, subscriptionId, name, descri
     subscription_id: subscriptionId,
     // The plan's card or bank account changed (1d-ii; Razorpay checkout's
     // `subscription_card_change`): Razorpay checks the new one with ₹5 it refunds, and the plan
-    // is otherwise unchanged.
-    ...(changeMethod ? { subscription_card_change: 1 } : {}),
+    // is otherwise unchanged. `true`, as Razorpay's own page for a plan sends it: with `1` its newer window says
+    // "Something went wrong" for anybody who saved their card there, and offers nobody UPI (tried 2026-12-17).
+    ...(changeMethod ? { subscription_card_change: true } : {}),
     name,
     ...(description ? { description } : {}),
     // Razorpay asks every payer for a mobile number and an email, unless the app already knows

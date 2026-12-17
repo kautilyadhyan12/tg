@@ -323,7 +323,7 @@ export default function PlanChoiceDialog({ org, mode, onClose }) {
                         type="button"
                         onClick={() => void pick(row)}
                         disabled={row.disabled || confirming || paying !== null}
-                        className="c-btn c-btn-sm c-btn-s"
+                        className="c-btn c-btn-sm c-btn-soft"
                       >
                         Choose
                       </button>

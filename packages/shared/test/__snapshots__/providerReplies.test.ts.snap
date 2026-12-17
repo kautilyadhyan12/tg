@@ -369,6 +369,7 @@ exports[`a provider's documented reply is read > razorpayPaymentSchema #1 1`] = 
   "currency": "INR",
   "entity": "payment",
   "id": "pay_00000000000001",
+  "international": false,
   "status": "captured",
 }
 `;

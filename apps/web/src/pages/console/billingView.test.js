@@ -860,9 +860,8 @@ describe('a card from a bank outside India (4b-ii)', () => {
     expect(foreignCardWords('refunded')).toBe(
       'That card is from a bank outside India, so this payment will be refunded in full and nothing has changed. Use a Visa, Mastercard or RuPay card from an Indian bank, UPI, or an Indian bank account.',
     );
-    // Update payment method's window offers no UPI, so it is not named there.
     expect(foreignCardWords('change')).toBe(
-      'That card is from a bank outside India. Use a Visa, Mastercard or RuPay card from an Indian bank, or an Indian bank account. Your plan is still paid the way it was.',
+      'That card is from a bank outside India. Use a Visa, Mastercard or RuPay card from an Indian bank, UPI, or an Indian bank account. Your plan is still paid the way it was.',
     );
   });
 });

@@ -59,7 +59,9 @@ describe("Razorpay's window", () => {
   it('changes the card or bank account of the plan only when asked to (1d-ii)', async () => {
     const made = fakeRazorpay();
     await openRazorpayCheckout({ keyId: 'rzp_test_AAAAAAAAAAAAAA', subscriptionId: 'sub_AAAAAAAAAAAAAA', name: 'Pune Fitness', email: null, contact: null, changeMethod: true, onEvent: vi.fn() });
-    expect(made[0]).toMatchObject({ subscription_id: 'sub_AAAAAAAAAAAAAA', subscription_card_change: 1 });
+    // `true`, never `1`: Razorpay's newer window refuses to open with a number for a payer who saved their card.
+    expect(made[0].subscription_id).toBe('sub_AAAAAAAAAAAAAA');
+    expect(made[0].subscription_card_change).toBe(true);
     expect(made[0]).not.toHaveProperty('description');
     await openRazorpayCheckout({ keyId: 'rzp_test_AAAAAAAAAAAAAA', subscriptionId: 'sub_AAAAAAAAAAAAAA', name: 'Pune Fitness', description: 'x', email: null, contact: null, onEvent: vi.fn() });
     expect(made[1]).not.toHaveProperty('subscription_card_change');

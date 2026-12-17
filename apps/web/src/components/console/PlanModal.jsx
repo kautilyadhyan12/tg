@@ -87,7 +87,7 @@ export function PlanRow({ plan, orgType, canPay, busy, working, onSubscribe, but
       <div className="c-plan-row-end">
         <span className="c-s15 c-w7 c-t1 c-num">{price}</span>
         {canPay && fits ? (
-          <button type="button" onClick={() => onSubscribe(plan.code)} disabled={busy} className="c-btn c-btn-sm c-btn-s">
+          <button type="button" onClick={() => onSubscribe(plan.code)} disabled={busy} className="c-btn c-btn-sm c-btn-soft">
             {working ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : null}
             {buttonText}
           </button>
