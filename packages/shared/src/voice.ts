@@ -35,6 +35,8 @@ export const VOICE_FORMAT = 1;
  *   - "keep going", "keep holding": encouragement in a long silence during reps, or during a hold (53j);
  *   - "encourage": encouragement as a set's rest begins (53j). None of the three says how the set was done, since no camera
  *     need have seen it;
+ *   - "name": an exercise's name (its line's id is `name_<exercise>`), said after "Next exercise." (53j; Kd, 2026-12-17). Spoken only,
+ *     never shown, so it is written as it is said ("Easy bar curl.");
  *   - "get ready", "rest", "next exercise", "workout complete": the workout's own (job 64b), recorded once with the rest;
  *     "get ready" also begins a set followed along with its clip (53b-ii). */
 export const VOICE_WHENS = [
@@ -56,6 +58,7 @@ export const VOICE_WHENS = [
   "keep going",
   "keep holding",
   "encourage",
+  "name",
   "get ready",
   "rest",
   "next exercise",
@@ -81,6 +84,8 @@ export const WORDINGS_MOST = 20;
 
 /** A how-to's line id begins so: `how_<exercise>`. */
 export const HOW_TO = "how_";
+/** An exercise's name's line id: `name_<exercise>`, the exercise's own id. */
+export const NAME = "name_";
 
 export const voiceLineSchema = z
   .object({
@@ -88,13 +93,14 @@ export const voiceLineSchema = z
     id: z
       .string()
       .min(1)
-      .max(40)
+      .max(60)
       .regex(/^[a-z][a-z0-9_]*$/),
     when: z.enum(VOICE_WHENS),
     wordings: z.array(wording).min(1).max(WORDINGS_MOST),
   })
   .strict()
   .refine((l) => new Set(l.wordings).size === l.wordings.length, { message: "every wording of a line is its own" })
+  .refine((l) => l.id.startsWith(NAME) === (l.when === "name"), { message: `an exercise's name, and no other line, is ${NAME}<exercise>` })
   .refine((l) => l.id.startsWith(HOW_TO) || l.wordings.every((w) => w.length <= SHOWN_MOST), {
     message: `a line the screen may show stays within ${String(SHOWN_MOST)} characters; only a how-to (${HOW_TO}...) is longer`,
   });
@@ -112,14 +118,14 @@ export const voiceSchema = z
         settings: z.string().min(1).max(400),
       })
       .strict(),
-    lines: z.array(voiceLineSchema).min(1).max(200),
+    lines: z.array(voiceLineSchema).min(1).max(800),
   })
   .strict()
   .refine((v) => new Set(v.lines.map((l) => l.id)).size === v.lines.length, { message: "every line has its own id" })
   .refine((v) => new Set(v.lines.flatMap((l) => l.wordings)).size === v.lines.reduce((n, l) => n + l.wordings.length, 0), {
     message: "a wording belongs to one line",
   })
-  .refine((v) => VOICE_WHENS.every((w) => w === "rule" || v.lines.filter((l) => l.when === w).length <= 1), {
+  .refine((v) => VOICE_WHENS.every((w) => w === "rule" || w === "name" || v.lines.filter((l) => l.when === w).length <= 1), {
     message: "the set's own lines are one each",
   });
 
@@ -148,7 +154,7 @@ export const voiceHeardSchema = z
           })
           .strict(),
       )
-      .max(600),
+      .max(2000),
   })
   .strict();
 

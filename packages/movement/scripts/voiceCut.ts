@@ -124,6 +124,7 @@ const NUMBERS: Readonly<Record<string, string>> = {
   "20": "twenty",
   "30": "thirty",
   "40": "forty",
+  "45": "forty five",
   "50": "fifty",
   "60": "sixty",
   "70": "seventy",
@@ -140,7 +141,7 @@ export function wordsOf(text: string): string[] {
     .replace(/-/g, " ")
     .split(/\s+/)
     .filter((w) => w.length > 0)
-    .map((w) => NUMBERS[w] ?? w);
+    .flatMap((w) => (NUMBERS[w] ?? w).split(" "));
 }
 
 /** Whether a clip's read-back says exactly its own wording: every word, in order, nothing more. Never near enough: a

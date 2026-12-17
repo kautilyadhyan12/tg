@@ -1639,7 +1639,12 @@ videos, or which source). Adding or removing an exercise changes no engine code.
    rule come from measuring the videos, since an article's angle is not measured the way
    the camera measures it. A safety claim is checked against one proper source (§11.3
    step 5).
-5. The proof of §12.5, then the voice script (§12.6), then the clip (§11.3 step 8).
+5. The proof of §12.5, then the voice script (§12.6), then the clip (§11.3 step 8). **Two lines are
+   recorded for every exercise, together: its how-to (`how_<exercise>`) and its name
+   (`name_<exercise>`, written as it is said, "Easy bar curl.")**, which the coach says after "Next
+   exercise." (Kd, 2026-12-17, 53j). An exercise with no name recorded fails GitHub's checks
+   (`voice.test.ts`; a Library exercise with no camera file, `cameraLibraryJoin.test.ts`), so no
+   terminal has to be reminded.
 
 ### 12.5 The proof table (it replaces §11.2 tool 4 and §11.6)
 
@@ -4344,11 +4349,15 @@ every set has many wordings, not two or three, since a member who trains every d
 - **The rest's lines go by the workout's clock** (`WorkoutCoach`, `apps/mobile/src/camera/workoutCoach.ts`, pure), however the set
   was counted: from each press and tick of the workout (`RunStoreSetup.heard`), its screen up or put away. As a set ends: "Set
   complete." (or the camera's "Set complete. Great form."), then, where a rest of 30 s or more follows, "Rest." and one line of
-  encouragement (none after "Great form.", nor after a set ended with nothing done); the workout's last set "Workout complete." alone. Near the rest's end: 16.5 s before it
-  "Next exercise." where another comes, then how to do it; 14 s before it how to do the same exercise; 5.5 s before it "Get ready.",
+  encouragement (none after "Great form.", nor after a set ended with nothing done); the workout's last set "Workout complete." alone. Near the rest's end: 19 s before it
+  "Next exercise." and its name where another comes, then how to do it; 14 s before it how to do the same exercise; 5.5 s before it "Get ready.",
   where the next set begins by itself (not before the question how an exercise is counted, nor before Follow along, whose own
-  timer says it). Between them nothing. A rest under 30 s has the set's end and one line near its own: "Get ready.", or "Next
-  exercise." before the question. With no rest, "Set complete." and, where another exercise begins at once, "Next exercise.". Skip
+  timer says it). Between them nothing. A rest under 30 s before the same exercise has the set's end and "Get ready.". **A new exercise is
+  always announced, whatever its rest** (Kd, whose rests were 15 s: *"the next exrcise and how to do it etc is not talking when
+  after a rest a new exrcise comes"*): in a rest under 30 s right after the set's end, "Next exercise.", its name and, from 15 s, how
+  to do it, with "Get ready." only where it has room (from 22 s, or where no how-to is due); a rest cut short before the exercise was
+  announced announces it at once. With no rest, "Set complete." and, where another exercise begins at once, "Next exercise.", its
+  name and, where the camera waits for the person, how to do it. Skip
   rest, Pause, End and Skip exercise stop the voice; a clock read more than 1.5 s late says nothing (the app away); paused or with
   sound off nothing is said. A set followed with its clip has "Set complete." from its own timer and the rest's lines once the
   person has given their reps. The clips fit their places: a test holds the longest recorded ones to it.

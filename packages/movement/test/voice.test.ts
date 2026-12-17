@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { clipName, voiceHeardSchema } from "@app/shared/movement";
+import { NAME, clipName, voiceHeardSchema } from "@app/shared/movement";
 import { CLIPS, HEARD_FILE, PART_SIZE, PAUSE, partsOf, readFiles, readVoice, ruleWords, scriptParts, scriptText, voiceGaps, wordingsOf } from "../scripts/voiceLines.js";
 import { heardOf, LEAST_GAP, loudnessOf, saysIt, silencesOf, silentClip, spansOf, wordsOf } from "../scripts/voiceCut.js";
 import { CLIPS_MODULE, clipsModule } from "../scripts/voiceClips.js";
@@ -31,6 +31,7 @@ describe("the worst thing: a clip is kept only when it is heard saying exactly i
     ["a number written as a figure", "2 more.", "Two more."],
     ["an apostrophe the reader leaves out", "The camera cant see you.", "The camera can't see you."],
     ["a curly apostrophe", "That’s the set.", "That's the set."],
+    ["a number of two words written as a figure", "45 degree hip extension.", "Forty-five degree hip extension."],
   ] as const)("the same words written another way are the same: %s", (_, heard, wording) => {
     expect(saysIt(heard, wording)).toBe(true);
     expect(wordsOf(heard)).toEqual(wordsOf(wording));
@@ -207,13 +208,19 @@ describe("the lines file and the movement files agree", () => {
     ]);
   });
 
+  it("every exercise has its name recorded with its how-to (53j; Kd, 2026-12-17: later ones too, without being reminded)", () => {
+    const named = new Set(VOICE.lines.filter((l) => l.when === "name").map((l) => l.id));
+    const missing = readFiles().exercises.filter((e) => !named.has(`${NAME}${e.id}`)).map((e) => `${e.id}: add a "${NAME}${e.id}" line to voice/lines.json, and have its name recorded`);
+    expect(missing).toEqual([]);
+  });
+
   it("a sentence with no line is found", () => {
     expect(voiceGaps(VOICE, [...ruleWords(readFiles()), "Jump higher to count."])).toEqual(['no line says "Jump higher to count."']);
   });
 
   it("the script: every wording once, in parts of at most 12 as even as they can be, a pause written for Eleven v4 between two", () => {
     const parts = scriptParts(VOICE);
-    expect(parts.map((p) => p.length)).toEqual([...Array.from({ length: 17 }, () => 12), 9]);
+    expect(parts.map((p) => p.length)).toEqual([...Array.from({ length: 23 }, () => 12), 6]);
     expect(parts.flat().map((w) => w.words)).toEqual(wordingsOf(VOICE).map((w) => w.words));
     const text = scriptText(parts[0] ?? []);
     expect(text.split(PAUSE).length).toBe(12);

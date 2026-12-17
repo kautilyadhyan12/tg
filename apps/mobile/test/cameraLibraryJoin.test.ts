@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { CAMERA_EXERCISES, cameraFileOf, cameraFor, coaches } from "../src/camera/cameraExercises";
 import { readFiles } from "../../../packages/movement/scripts/voiceLines";
+import { NAME } from "@app/shared";
+import { VOICE, nameOf } from "../src/camera/voice";
 import { howToOf } from "../src/camera/workoutCoach";
 import { realLibrary } from "./realLibrary";
 
@@ -67,6 +69,12 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     const files = readFiles().exercises.filter((e) => e.cue !== undefined && libraryIds.has(e.id));
     expect(files.length).toBeGreaterThan(10);
     for (const e of files) expect(howToOf(e.id), e.id).toBe(e.cue?.words);
+  });
+
+  it("every Library exercise has its name recorded for the coach, and no name is of an exercise that is not (53j)", () => {
+    expect(LIBRARY.filter((e) => nameOf(e.id) === null).map((e) => `${e.id}: record its name (a "${NAME}${e.id}" line in packages/movement/voice/lines.json)`)).toEqual([]);
+    const known = new Set([...LIBRARY.map((e) => e.id), ...readFiles().exercises.map((e) => e.id)]);
+    expect(VOICE.lines.filter((l) => l.when === "name" && !known.has(l.id.slice(NAME.length))).map((l) => l.id)).toEqual([]);
   });
 
   it("no two camera exercises name one Library exercise, so the first found is never a stand-in for the right one", () => {

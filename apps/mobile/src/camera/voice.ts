@@ -1,6 +1,6 @@
 import { coachWords, type CoachWords, type Say } from "@app/movement";
 import voiceJson from "@app/movement/voice/lines.json";
-import { voiceSchema, type Voice, type VoiceWhen } from "@app/shared";
+import { NAME, voiceSchema, type Voice, type VoiceWhen } from "@app/shared";
 
 // The coach's voice (ROADMAP Stage 5 53b-i; spec Part 2 §12.6): the lines file the engine's coach speaks from, checked
 // once, and which clip says a line. A line is found by its first wording, the screen's own words; the coach says its
@@ -41,8 +41,17 @@ export function clipOf(say: Pick<Say, "words" | "times">, order = "", voice: Voi
   return { id: line.id, index: wordingAt(line.id, line.wordings.length, say.times, order) };
 }
 
+/** A set's or the workout's own line: one of each, unlike the files' words and the exercises' names. */
+export type OwnWhen = Exclude<VoiceWhen, "rule" | "name">;
+
+/** An exercise's name, spoken; null until it is recorded. */
+export function nameOf(exercise: string, voice: Voice = VOICE): Clip | null {
+  const line = voice.lines.find((l) => l.id === `${NAME}${exercise}`);
+  return line === undefined ? null : { id: line.id, index: 0 };
+}
+
 /** The set's or the workout's own line for this ("get ready", "halfway"), as the coach's words for it: its first wording. */
-export function wordsFor(when: Exclude<VoiceWhen, "rule">, voice: Voice = VOICE): string {
+export function wordsFor(when: OwnWhen, voice: Voice = VOICE): string {
   const words = voice.lines.find((l) => l.when === when)?.wordings[0];
   if (words === undefined) throw new Error(`The voice file has no "${when}" line.`);
   return words;
@@ -50,4 +59,4 @@ export function wordsFor(when: Exclude<VoiceWhen, "rule">, voice: Voice = VOICE)
 
 /** The clip of such a line in its first wording: Follow along's timer in Try the camera (53b-ii) says each at most once a
  *  set, Reset set starting the set again. */
-export const clipFor = (when: Exclude<VoiceWhen, "rule">): Clip | null => clipOf({ words: wordsFor(when), times: 0 });
+export const clipFor = (when: OwnWhen): Clip | null => clipOf({ words: wordsFor(when), times: 0 });
