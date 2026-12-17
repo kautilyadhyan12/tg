@@ -843,7 +843,10 @@ if (paddle !== null || razorpay !== null) {
     BILLING_QUEUE,
     async (job) => {
       if (job.name !== BILLING_PADDLE_EVENTS_JOB) throw new Error(`unknown job on ${BILLING_QUEUE}: ${job.name}`);
-      const deps = { sql, redis: createMemoryRedis(), paddle, razorpay, log, now: () => new Date(), mail: billingMail };
+      const report = (err: Error) => {
+        Sentry.captureException(scrubbedForSentry(err), { tags: { job: job.name, queue: BILLING_QUEUE } });
+      };
+      const deps = { sql, redis: createMemoryRedis(), paddle, razorpay, log, now: () => new Date(), mail: billingMail, report };
       let providerFailed = false;
       try {
         if (razorpay !== null) {

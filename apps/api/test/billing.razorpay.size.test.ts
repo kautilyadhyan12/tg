@@ -53,12 +53,14 @@ const BIG = "zz_rzpsz_big"; // up to 5,000 members, ₹200
 d("a gym paying through Razorpay moves to a bigger size (real Postgres, fake Razorpay)", () => {
   const sql = postgres(url ?? "", { prepare: false, max: 5 });
   const razorpay = new FakeRazorpay();
+  const INDIAN_CARD = razorpay.paidWith;
   // Razorpay's clock half way through the month the gym first pays for: that month is the one
   // being priced, against the server's own (real) clock.
   beforeEach(() => {
     razorpay.clock = Math.floor(Date.now() / 1000) - 15 * DAY_S;
     razorpay.down = false;
     razorpay.cancelFailures = 0;
+    razorpay.paidWith = INDIAN_CARD;
   });
   const SMALL_PLAN = razorpay.addPlan(10000);
   const MID_PLAN = razorpay.addPlan(15000);
@@ -294,6 +296,37 @@ d("a gym paying through Razorpay moves to a bigger size (real Postgres, fake Raz
       ]);
       expect(after2[1]?.current_period_end?.getTime()).toBe((Math.floor(gym.oldEnd.getTime() / 1000) + MONTH_S) * 1000);
       expect(razorpay.refunds).not.toContain(first);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "WORST THING (4b-ii): a bigger size paid with a card from outside India is not made: the business keeps its size, and what was taken goes back once",
+    async () => {
+      const gym = await payingGym();
+      const win = opened(await bigger(gym.gymId, gym.cookies, BIG));
+      razorpay.paidWith = { international: true, card: { international: true } };
+      razorpay.authenticate(win.subscriptionId);
+      const taken = (razorpay.invoices.get(win.subscriptionId) ?? [])[0]?.payment_id ?? "";
+      expect(JSON.parse((await sync(gym.gymId, win.checkoutId, gym.cookies)).body)).toEqual({ state: "foreign_card" });
+      expect((await rows(gym.gymId)).map((r) => [r.status, r.provider_ref, r.cancel_reason])).toEqual([
+        ["active", gym.oldSub, null],
+        ["expired", win.subscriptionId, "foreign_card"],
+      ]);
+      expect(await gymSeatCap(sql, gym.gymId)).toBe(1);
+      expect(razorpay.cancelled).toContain(win.subscriptionId);
+      expect(razorpay.cancelled).not.toContain(gym.oldSub);
+      await webhook(win.subscriptionId);
+      await runWorker();
+      await runWorker();
+      expect(razorpay.refunds.filter((r) => r === taken)).toEqual([taken]);
+      expect(JSON.parse((await sync(gym.gymId, win.checkoutId, gym.cookies)).body)).toEqual({ state: "foreign_card" });
+
+      // With an Indian card the bigger size is made.
+      razorpay.paidWith = INDIAN_CARD;
+      const again = opened(await bigger(gym.gymId, gym.cookies, BIG));
+      razorpay.authenticate(again.subscriptionId);
+      expect(JSON.parse((await sync(gym.gymId, again.checkoutId, gym.cookies)).body)).toMatchObject({ state: "paid", subscription: { seatCap: 5000 } });
     },
     TEST_TIMEOUT_MS,
   );

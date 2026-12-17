@@ -117,6 +117,16 @@ export const razorpayPaymentSchema = z.object({
   currency: z.string().length(3),
   status: z.string(),
   amount_refunded: z.number().int().nonnegative(),
+  /** "Whether the payment is done via an international card or a domestic one" (docs, "Payments Entity"); said on the
+   *  payment and on its card. On the test account, 2026-12-17: true on a foreign test card, false on every Indian card and
+   *  UPI payment. Never read from the card's `issuer`: that foreign test card names an Indian bank there. A value that is
+   *  no yes or no is "not said", so a refund of the payment is never held up by it. */
+  international: z.boolean().nullable().optional().catch(null),
+  card: z
+    .object({ international: z.boolean().nullable().optional() })
+    .nullable()
+    .optional()
+    .catch(null),
 });
 export type RazorpayPayment = z.infer<typeof razorpayPaymentSchema>;
 

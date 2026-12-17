@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { orgWords } from '@app/shared';
 import { orgService, errorText } from '../../api/orgsApi';
 import { applyPaidPlan, refreshConsoleOrgsAfterChange } from '../../pages/console/consoleOrgs';
+import { foreignCardWords } from '../../pages/console/billingView';
 import { closePaddleCheckout, openPaddleCheckout } from '../../utils/paddleCheckout';
 import { closeRazorpayCheckout, openRazorpayCheckout } from '../../utils/razorpayCheckout';
 
@@ -51,6 +52,16 @@ export function usePaddleSubscribe(gymId, gymName = '', orgType = null) {
           if (mounted.current) {
             setPaying(null);
             setPayError('That payment couldn’t be used, so it will be refunded in full. Your plan hasn’t changed. Reload the page to see it.');
+          }
+          return;
+        }
+        if (res.data?.state === 'foreign_card') {
+          // Taken by Razorpay from a bank outside India, which India's prices are not paid from (4b-ii).
+          closeCheckout();
+          refreshConsoleOrgsAfterChange();
+          if (mounted.current) {
+            setPaying(null);
+            setPayError(foreignCardWords('refunded'));
           }
           return;
         }
@@ -119,7 +130,11 @@ export function usePaddleSubscribe(gymId, gymName = '', orgType = null) {
       const { checkoutId } = res.data;
       const onEvent = (event) => {
         if (!mounted.current) return;
-        if (event.type === 'completed') {
+        if (event.type === 'foreign_card') {
+          // Razorpay's window refused it and stays open for another; this is read once it is closed.
+          setPayError(foreignCardWords('refused'));
+        } else if (event.type === 'completed') {
+          setPayError(null);
           setPaying({ planCode, phase: 'confirming' });
           void confirmPayment(checkoutId);
         } else if (event.type === 'closed') {

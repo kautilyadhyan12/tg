@@ -45,6 +45,12 @@ export class FakeRazorpay implements RazorpayApi {
   shiftNextExpire = 0;
   /** Make the next subscription carry a bill from the moment it is made. */
   billNextAtCreate = false;
+  /** What Razorpay says of where the payments it takes from now on came from (4b-ii): an Indian card by default, as the
+   *  real answers in `fixtures/razorpay-payment-origins.json`. A foreign card is taken only where "International payments"
+   *  is switched on there; off, its window refuses it and nothing of this happens. */
+  paidWith: Pick<RazorpayPayment, "international" | "card"> = { international: false, card: { international: false } };
+  /** Answer this many asks about a payment with a 503. */
+  paymentFailures = 0;
   /** Answer this many refund requests with a 503, making nothing. */
   refundFailures = 0;
   /** Answer this many cancels-at-once with a 503, cancelling nothing. */
@@ -184,6 +190,10 @@ export class FakeRazorpay implements RazorpayApi {
   }
 
   getPayment(id: string): Promise<RazorpayResult<RazorpayPayment>> {
+    if (this.paymentFailures > 0) {
+      this.paymentFailures -= 1;
+      return Promise.resolve({ kind: "unavailable", status: 503 });
+    }
     const payment = this.payments.get(id);
     if (payment === undefined) return Promise.resolve({ kind: "not_found" });
     return Promise.resolve(this.ok({ ...payment }));
@@ -244,7 +254,7 @@ export class FakeRazorpay implements RazorpayApi {
       if (inv === undefined) continue;
       const paymentId = razorpayId("pay");
       const amount = inv.amount_due ?? 0;
-      this.payments.set(paymentId, { id: paymentId, entity: "payment", amount, currency: "INR", status: "captured", amount_refunded: 0 });
+      this.payments.set(paymentId, { id: paymentId, entity: "payment", amount, currency: "INR", status: "captured", amount_refunded: 0, ...this.paidWith });
       list[index] = { ...inv, status: "paid", payment_id: paymentId, amount_paid: amount, amount_due: 0, paid_at: this.clock };
       this.invoices.set(subId, list);
       return;
@@ -277,7 +287,7 @@ export class FakeRazorpay implements RazorpayApi {
     if (plan === undefined) throw new Error("fake Razorpay lost a plan");
     const start = sub.current_end ?? Math.max(sub.start_at ?? this.clock, this.clock);
     const paymentId = razorpayId("pay");
-    this.payments.set(paymentId, { id: paymentId, entity: "payment", amount: plan.item.amount, currency: plan.item.currency, status: "captured", amount_refunded: 0 });
+    this.payments.set(paymentId, { id: paymentId, entity: "payment", amount: plan.item.amount, currency: plan.item.currency, status: "captured", amount_refunded: 0, ...this.paidWith });
     const list = this.invoices.get(id) ?? [];
     list.push(this.invoice({ status: "paid", subscription_id: id, payment_id: paymentId, amount_paid: plan.item.amount, amount_due: 0, paid_at: this.clock, billing_end: start + MONTH_S }));
     this.invoices.set(id, list);
@@ -327,7 +337,7 @@ export class FakeRazorpay implements RazorpayApi {
         if (inv.status !== "issued") return inv;
         const paymentId = razorpayId("pay");
         const amount = inv.amount_due ?? 0;
-        this.payments.set(paymentId, { id: paymentId, entity: "payment", amount, currency: "INR", status: "captured", amount_refunded: 0 });
+        this.payments.set(paymentId, { id: paymentId, entity: "payment", amount, currency: "INR", status: "captured", amount_refunded: 0, ...this.paidWith });
         return { ...inv, status: "paid", payment_id: paymentId, amount_paid: amount, amount_due: 0, paid_at: this.clock };
       }),
     );

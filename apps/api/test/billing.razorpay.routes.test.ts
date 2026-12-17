@@ -57,8 +57,11 @@ d("an Indian gym pays through Razorpay (real Postgres, fake Razorpay)", () => {
    *  trials begun in the same second end in the same second, so the next one was charged at
    *  once where it should be waiting (seen on CI, PR #138). */
   const startClock = razorpay.clock;
+  const INDIAN_CARD = razorpay.paidWith;
   beforeEach(() => {
     razorpay.clock = startClock;
+    razorpay.paidWith = INDIAN_CARD;
+    razorpay.paymentFailures = 0;
   });
   const SMALL_PLAN = razorpay.addPlan(10000);
   const BIG_PLAN = razorpay.addPlan(20000);
@@ -69,10 +72,15 @@ d("an Indian gym pays through Razorpay (real Postgres, fake Razorpay)", () => {
     return app;
   };
   const silent = { info: () => undefined, warn: () => undefined, error: () => undefined };
+  /** What the worker told us of (Sentry, on the server). */
+  const reported: string[] = [];
   /** One run of the worker's job; `aheadMs` runs it that far in the future (see the Paddle
    *  suite: an event's `not_before` is Postgres's clock, so at least a second ahead). */
   const runWorker = (aheadMs = 1000) =>
     processRazorpayEvents({
+      report: (err) => {
+        reported.push(err.message);
+      },
       sql,
       redis: createMemoryRedis(),
       paddle: null,
@@ -472,6 +480,124 @@ d("an Indian gym pays through Razorpay (real Postgres, fake Razorpay)", () => {
       await runWorker();
       expect((await myGym(a.gymId, a.cookies))?.subscription).toMatchObject({ status: "active", seatCap: 5000, nextSeatCap: null, paidThrough: "razorpay" });
       expect(await sql`SELECT 1 FROM audit_log WHERE gym_id = ${a.gymId} AND action = 'billing.converted'`).toHaveLength(1);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  // India's prices are paid only from India (4b-ii). Razorpay refuses a foreign card itself while its "International
+  // payments" is off; these are the day it is on, and the answers an honest business's payment may come with.
+  const refundsOf = async (subscriptionRef: string) =>
+    (await sql<{ transaction_ref: string; state: string }[]>`SELECT transaction_ref, state FROM billing_refunds WHERE subscription_ref = ${subscriptionRef} ORDER BY created_at`).map((r) => [r.transaction_ref, r.state]);
+
+  it.each([
+    ["both marks", { international: true, card: { international: true } }],
+    ["the card's mark alone", { international: false, card: { international: true } }],
+    ["the payment's mark alone", { international: true, card: null }],
+  ] as const)(
+    "WORST THING (4b-ii): a card from outside India never starts a plan at India's price, and every rupee it paid goes back, once (%s)",
+    async (_name, marks) => {
+      const a = await owner();
+      await confirmOwnerOf(sql, a.gymId);
+      expect((await post(`/v1/orgs/${a.gymId}/trial`, {}, a.cookies)).statusCode).toBe(200);
+      const trialCap = await gymSeatCap(sql, a.gymId);
+      const win = opened(await checkout(a.gymId, a.cookies, BIG));
+      razorpay.paidWith = marks;
+      razorpay.authenticate(win.subscriptionId);
+      const taken = (razorpay.invoices.get(win.subscriptionId) ?? [])[0]?.payment_id ?? "";
+      expect(JSON.parse((await sync(a.gymId, win.checkoutId, a.cookies)).body)).toEqual({ state: "foreign_card" });
+
+      // Not the business's plan: cancelled at Razorpay, the free trial still running as it was.
+      expect((await paidRows(a.gymId)).map((r) => [r.status, r.cancel_reason])).toEqual([["expired", "foreign_card"]]);
+      expect(razorpay.subs.get(win.subscriptionId)?.status).toBe("cancelled");
+      expect((await myGym(a.gymId, a.cookies))?.subscription).toMatchObject({ status: "trialing" });
+      expect(await gymSeatCap(sql, a.gymId)).toBe(trialCap);
+
+      // Told again by the page, by Razorpay's messages and by two runs of the worker: the same answer, one refund.
+      expect((await signedWebhook(win.subscriptionId)).statusCode).toBe(200);
+      await runWorker();
+      await runWorker();
+      expect(JSON.parse((await sync(a.gymId, win.checkoutId, a.cookies)).body)).toEqual({ state: "foreign_card" });
+      expect(razorpay.refunds.filter((r) => r === taken)).toEqual([taken]);
+      expect(await refundsOf(win.subscriptionId)).toEqual([[taken, "requested"]]);
+      expect(await paidRows(a.gymId)).toHaveLength(1);
+      expect(await sql`SELECT 1 FROM audit_log WHERE gym_id = ${a.gymId} AND action = 'billing.foreign_card'`).toHaveLength(1);
+
+      // The same business with an Indian card: its plan starts, and nothing of it goes back.
+      razorpay.paidWith = INDIAN_CARD;
+      const again = opened(await checkout(a.gymId, a.cookies, BIG));
+      razorpay.authenticate(again.subscriptionId);
+      expect(JSON.parse((await sync(a.gymId, again.checkoutId, a.cookies)).body)).toMatchObject({ state: "paid", subscription: { seatCap: 5000 } });
+      await runWorker();
+      expect(await refundsOf(again.subscriptionId)).toEqual([]);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it.each([
+    ["an Indian bank's card", { international: false, card: { international: false } }, 0],
+    ["UPI or a bank account, with no card", { international: false }, 0],
+    ["a payment Razorpay says nothing of, and we are told", {}, 1],
+  ] as const)(
+    "WORST THING (4b-ii): an honest Indian business is never refused: its plan starts and nothing is refunded (%s)",
+    async (_name, marks, told) => {
+      const a = await owner();
+      const win = opened(await checkout(a.gymId, a.cookies, BIG));
+      razorpay.paidWith = marks;
+      razorpay.authenticate(win.subscriptionId);
+      reported.length = 0;
+      // Its tab closed: Razorpay's own message brings it, through the worker.
+      expect((await signedWebhook(win.subscriptionId, "subscription.activated")).statusCode).toBe(200);
+      await runWorker();
+      expect((await paidRows(a.gymId)).map((r) => [r.status, r.cancel_reason])).toEqual([["active", null]]);
+      expect(JSON.parse((await sync(a.gymId, win.checkoutId, a.cookies)).body)).toMatchObject({ state: "paid" });
+      expect(await refundsOf(win.subscriptionId)).toEqual([]);
+      expect(reported).toHaveLength(told);
+      for (const message of reported) expect(message).toMatch(/no longer says/);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "4b-ii: a payment Razorpay cannot be asked about yet starts nothing and refunds nothing, and is asked again",
+    async () => {
+      const a = await owner();
+      const win = opened(await checkout(a.gymId, a.cookies, BIG));
+      razorpay.authenticate(win.subscriptionId);
+      razorpay.paymentFailures = 1;
+      expect(JSON.parse((await sync(a.gymId, win.checkoutId, a.cookies)).body)).toEqual({ state: "waiting" });
+      expect(await paidRows(a.gymId)).toEqual([]);
+      expect(await refundsOf(win.subscriptionId)).toEqual([]);
+      expect(JSON.parse((await sync(a.gymId, win.checkoutId, a.cookies)).body)).toMatchObject({ state: "paid" });
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "4b-ii: a later month taken from a card from outside India is reported to us, and the business's plan is left running",
+    async () => {
+      const a = await owner();
+      const win = opened(await checkout(a.gymId, a.cookies, BIG));
+      razorpay.authenticate(win.subscriptionId);
+      expect(JSON.parse((await sync(a.gymId, win.checkoutId, a.cookies)).body)).toMatchObject({ state: "paid" });
+      reported.length = 0;
+      razorpay.charge(win.subscriptionId);
+      expect((await signedWebhook(win.subscriptionId)).statusCode).toBe(200);
+      await runWorker();
+      expect(reported).toEqual([]);
+
+      razorpay.paidWith = { international: true, card: { international: true } };
+      razorpay.charge(win.subscriptionId);
+      expect((await signedWebhook(win.subscriptionId)).statusCode).toBe(200);
+      await runWorker();
+      expect(reported).toHaveLength(1);
+      expect(reported[0]).toMatch(/card from outside India/);
+      expect(reported[0]).not.toContain(a.gymId);
+      expect((await paidRows(a.gymId)).map((r) => [r.status, r.cancel_reason])).toEqual([["active", null]]);
+      expect(await refundsOf(win.subscriptionId)).toEqual([]);
+      // Told again about the same month: once is enough.
+      expect((await signedWebhook(win.subscriptionId)).statusCode).toBe(200);
+      await runWorker();
+      expect(reported).toHaveLength(1);
     },
     TEST_TIMEOUT_MS,
   );

@@ -212,6 +212,20 @@ export function razorpayBillOwed(org) {
   );
 }
 
+/** What an Indian business is told when its card is from a bank outside India (4b-ii; Kd, 2026-12-17: named by the bank,
+ *  since "an Indian card" was read as RuPay alone). `refused`: Razorpay's window refused it and took nothing. `change`: the
+ *  same at Update payment method, whose window offers no UPI to a plan paid by card. `refunded`: it was taken and goes back. */
+export function foreignCardWords(what) {
+  const bank = 'a Visa, Mastercard or RuPay card from an Indian bank';
+  if (what === 'change') {
+    return `That card is from a bank outside India. Use ${bank}, or an Indian bank account. Your plan is still paid the way it was.`;
+  }
+  const use = `Use ${bank}, UPI, or an Indian bank account.`;
+  return what === 'refunded'
+    ? `That card is from a bank outside India, so this payment will be refunded in full and nothing has changed. ${use}`
+    : `That card is from a bank outside India, so you haven’t been charged. ${use}`;
+}
+
 /** MAY THIS VIEWER CANCEL THE RAZORPAY PLAN HERE? A live plan not already set to end. A new
  *  owner's plan not yet started has its own Cancel new plan (`canCancelFollowingPlan`). */
 export function canCancelRazorpayPlan(org) {

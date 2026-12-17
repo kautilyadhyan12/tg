@@ -5,7 +5,7 @@
 // exactly as it was: `active`, the next charge still set, nothing scheduled (tried on the test
 // account, 2026-10-01). So a cancel is our own record (`cancel_at_period_end`), sent to Razorpay
 // in the hours before the paid month ends, and these rules read Razorpay's record against it.
-import type { RazorpayInvoice, RazorpaySubscription } from "@app/shared";
+import type { RazorpayInvoice, RazorpayPayment, RazorpaySubscription } from "@app/shared";
 import type { LocalStatus } from "./machine.js";
 
 /** Razorpay may charge a little after the moment a month ends; a period end this close to the
@@ -111,6 +111,29 @@ export function oldestOwedInvoice(subscriptionId: string, invoices: readonly Raz
     if (oldest === null || invoiceTime(invoice) < invoiceTime(oldest)) oldest = invoice;
   }
   return oldest;
+}
+
+/** The payment behind the newest bill this plan has paid, or null when none shows as paid. */
+export function newestPaymentRef(subscriptionId: string, invoices: readonly RazorpayInvoice[]): string | null {
+  let newest: { ref: string; at: number } | null = null;
+  for (const invoice of invoices) {
+    const ref = invoice.payment_id ?? null;
+    if (invoice.subscription_id !== subscriptionId || invoice.status !== "paid" || ref === null) continue;
+    const at = invoice.paid_at ?? invoiceTime(invoice);
+    if (newest === null || at >= newest.at) newest = { ref, at };
+  }
+  return newest?.ref ?? null;
+}
+
+/** Where a payment came from, as Razorpay marks it: India's price list is paid only from India (Kd, RULINGS 2026-12-09;
+ *  4b-ii). `abroad` when either mark says a card from outside India; `india` when Razorpay says it was not one (an Indian
+ *  bank's Visa, Mastercard or RuPay, UPI, a bank account); `unsaid` when it says neither. */
+export type PaidFrom = "india" | "abroad" | "unsaid";
+
+export function razorpayPaidFrom(payment: Pick<RazorpayPayment, "international" | "card">): PaidFrom {
+  const marks = [payment.international, payment.card?.international];
+  if (marks.includes(true)) return "abroad";
+  return marks.includes(false) ? "india" : "unsaid";
 }
 
 function invoiceTime(invoice: RazorpayInvoice): number {

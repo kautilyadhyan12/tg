@@ -27,8 +27,13 @@ function loadScript() {
   return loading;
 }
 
+/** Razorpay's reason when its window refuses a card from a bank outside India. It moves no money, says so twice, and leaves
+ *  the window open for another card (tried on the test account, 2026-12-17). */
+const FOREIGN_CARD_REASON = 'international_transaction_not_allowed';
+
 /** Open Razorpay's window for the subscription our server made. `onEvent` hears `completed`
- *  (the mandate was given, or the first payment taken) and `closed`. Resolves once the window
+ *  (the mandate was given, or the first payment taken), `foreign_card` (a card from a bank outside
+ *  India was refused: the window stays open, and its own words do not say what to use) and `closed`. Resolves once the window
  *  is asked to open; rejects when Razorpay's script cannot be loaded. */
 export async function openRazorpayCheckout({ keyId, subscriptionId, name, description, email, contact, onEvent, changeMethod = false }) {
   const Razorpay = await loadScript();
@@ -53,6 +58,9 @@ export async function openRazorpayCheckout({ keyId, subscriptionId, name, descri
     theme: { color: '#FF8A1F' },
     handler: () => onEvent({ type: 'completed' }),
     modal: { ondismiss: () => onEvent({ type: 'closed' }), confirm_close: true },
+  });
+  instance.on('payment.failed', (failure) => {
+    if (failure?.error?.reason === FOREIGN_CARD_REASON) onEvent({ type: 'foreign_card' });
   });
   open = instance;
   instance.open();
