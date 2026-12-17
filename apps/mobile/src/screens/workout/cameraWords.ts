@@ -1,13 +1,10 @@
 import { setFormScore, type SavedSet, type WorkoutRun } from "@app/shared";
 import { setOf } from "../../library/workoutRun";
 import type { Units } from "../../library/records";
-import { CAMERA_PRIVACY } from "../../look/cameraWords";
 import { setLine } from "./words";
 
 // The camera's words in a workout (ROADMAP Stage 5 64b-ii; Kd's own words for the question, 2026-11-28). Pure.
 
-/** Under the question, every time: what stays on the phone (Kd's words), the camera screens' one sentence. */
-export const ASK_PRIVACY = CAMERA_PRIVACY;
 /** Under it, where the camera counts another exercise of this workout: the answer holds for them all (53j; Kd, 2026-12-17). */
 export const ASK_ONCE = "Your choice is kept for this whole workout.";
 /** What the camera does, the same line for every exercise it counts (Kd's words): it gives every one feedback, a rep's

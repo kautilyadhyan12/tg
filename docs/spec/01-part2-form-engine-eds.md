@@ -5475,7 +5475,8 @@ The camera in the workout (§11.8 steps 3 to 6):
   `test/workoutCamera.test.ts`'s first block (seven ways to do a set without the camera, the camera saying all along that it
   counted) and `test/screens/workoutCamera.test.tsx`'s first block (Count manually turns no camera on; a real set of squats
   saves its numbers and nothing of the body; no camera in the rest).
-- **One privacy sentence** (Kd, 2026-11-28): that sentence is every camera screen's (`CAMERA_PRIVACY`): the question, the
+- **One privacy sentence** (Kd, 2026-11-28): that sentence is every camera screen's (`CAMERA_PRIVACY`, drawn by `CameraPrivacy` since 53l: a
+  lock beside it, as bright as the words it stands with; never said aloud, Kd, 2026-12-17): the question, the
   camera's box and the first-time screen, in place of 53a's "The video stays on your phone. It is never saved or sent."
 - **What the camera says is one set's alone:** each count, end and leaving carries the camera set it is of (`cameraSetOf`: the
   set's place among the workout's sets and when it began) and is taken by that set only, so nothing still on its way from the

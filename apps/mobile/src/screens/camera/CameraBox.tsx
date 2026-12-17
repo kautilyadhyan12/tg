@@ -10,7 +10,7 @@ import { colours, shadows, sizes } from "../../look/colours";
 import { Icon, type IconName } from "../../look/Icon";
 import { Txt } from "../../look/Txt";
 import { Led } from "../library/Records";
-import { FIRST_LINE } from "./CameraFirst";
+import { CameraPrivacy } from "./CameraPrivacy";
 
 // The box a tap on the camera screen opens (ROADMAP Stage 5 53a; Kd's drawing of 2026-11-26, board 4, "A tap: reps, weight,
 // pause"): everything a person changes in the middle of a set, as the workout's own set has it (64a-ii), in a small box
@@ -90,9 +90,7 @@ export function CameraBox({ set, units, sound, press, plan, byHand, onClose, onB
         <Button label="Skip exercise" kind="link" onPress={onSkip} />
       </BoxLinks>
       {/* The camera screen's one line of privacy (spec Part 2 §11.8, step 7), here and not over the person. */}
-      <Txt kind="small" colour="textSoft" style={styles.privacy}>
-        {FIRST_LINE}
-      </Txt>
+      <CameraPrivacy />
     </BoxSheet>
   );
 }
@@ -286,6 +284,5 @@ const styles = StyleSheet.create({
   faint: { opacity: 0.35 },
   rowsScroll: { flexGrow: 0, flexShrink: 1 },
   pill: { flex: 1, minHeight: sizes.button, borderRadius: sizes.round, borderWidth: 1, borderColor: colours.lineStrong, backgroundColor: colours.raised, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 10 },
-  privacy: { textAlign: "center" },
   open: { alignSelf: "center", minHeight: sizes.button, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 18, paddingVertical: 8, borderRadius: sizes.round, borderWidth: 1, borderColor: colours.lineStrong, backgroundColor: colours.raised },
 });

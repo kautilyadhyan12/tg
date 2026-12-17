@@ -7,7 +7,8 @@ import { decodeBodyPoints } from "../../../../packages/movement/scripts/bodyPoin
 import { App } from "../../src/App";
 import { ASIDE_WORDS, STILL_WORDS } from "../../src/camera/liveSet";
 import type { PoseEvent } from "../../src/camera/poseFrame";
-import { FIRST_LINE, FIRST_TITLE } from "../../src/screens/camera/CameraFirst";
+import { CAMERA_PRIVACY } from "../../src/look/cameraWords";
+import { FIRST_TITLE } from "../../src/screens/camera/CameraFirst";
 import type { BodyDrawing } from "../../src/camera/poseCameraNative";
 import { BODY_LINES } from "../../src/camera/skeleton";
 import { colours } from "../../src/look/colours";
@@ -184,15 +185,15 @@ describe("the worst thing first: nothing of the person leaves the screen", () =>
 
   it("what the person is told before the camera first comes on, and the screen keeps saying it", async () => {
     await openTry();
-    expect(await screen.findByText(FIRST_LINE)).toBeTruthy();
+    expect(await screen.findByText(CAMERA_PRIVACY)).toBeTruthy();
     await turnOn();
     await play(SQUATS.slice(0, 5));
     // While setting up, the set-up's words; the line of privacy is the first screen's, and the camera screen's in its box
     // (spec Part 2 §11.8, step 7), never over the person.
     expect(screen.getByText(SET_UP_WORDS)).toBeTruthy();
-    expect(screen.queryByText(FIRST_LINE)).toBeNull();
+    expect(screen.queryByText(CAMERA_PRIVACY)).toBeNull();
     await fireEvent.press(screen.getByTestId("camera-tap"));
-    expect(within(screen.getByTestId("camera-box")).getByText(FIRST_LINE)).toBeTruthy();
+    expect(within(screen.getByTestId("camera-box")).getByText(CAMERA_PRIVACY)).toBeTruthy();
   });
 });
 

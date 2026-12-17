@@ -13,15 +13,16 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Directory, File, Paths } from "expo-file-system";
-import { AppState, StyleSheet, type AppStateStatus, type StyleProp, type ViewStyle } from "react-native";
+import { AppState, StyleSheet, type AppStateStatus, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { decodeBodyPoints } from "../../../../packages/movement/scripts/bodyPoints";
 import { App } from "../../src/App";
 import type { PoseEvent } from "../../src/camera/poseFrame";
-import { CAMERA_OFF } from "../../src/look/cameraWords";
+import { CAMERA_OFF, CAMERA_PRIVACY } from "../../src/look/cameraWords";
+import { colours } from "../../src/look/colours";
 import { forgetStores } from "../../src/library/myWorkout";
 import { LIBRARY_PATH } from "../../src/library/store";
 import { PAUSED_WORDS, SET_UP_WORDS, STOPPED_WORDS } from "../../src/screens/camera/CameraSet";
-import { ASK_ONCE, ASK_PRIVACY, RESUMES_WORDS } from "../../src/screens/workout/cameraWords";
+import { ASK_ONCE, RESUMES_WORDS } from "../../src/screens/workout/cameraWords";
 import type { Ask } from "../../src/session/calls";
 import { fakeServer, kept, memoryStore, RAVI, tokens, type Reply } from "../kit";
 
@@ -288,7 +289,12 @@ describe("the question", () => {
     expect(await screen.findByText("SQUAT")).toBeTruthy();
     expect(screen.getByText("Live form check")).toBeTruthy();
     expect(screen.getByText("Use your camera for automatic rep counts and feedback.")).toBeTruthy();
-    expect(screen.getByText(ASK_PRIVACY)).toBeTruthy();
+    // What stays private is no small print (Kd, 2026-12-17: "very gloomy like it has no importance"): as bright as the box's own
+    // words and no smaller, with its lock.
+    const privacy = within(screen.getByTestId("camera-privacy")).getByText(CAMERA_PRIVACY);
+    const size = (node: typeof privacy) => StyleSheet.flatten(node.props.style as TextStyle);
+    const main = size(screen.getByText("Use your camera for automatic rep counts and feedback."));
+    expect([size(privacy).color, (size(privacy).fontSize ?? 0) >= (main.fontSize ?? 99)]).toEqual([colours.text, true]);
     // The answer holds for the exercise after it too (53j), and the box says so.
     expect(screen.getByText(ASK_ONCE)).toBeTruthy();
     // Skipped unanswered, the next exercise the camera counts asks.
@@ -780,7 +786,7 @@ describe("Start on an exercise's page (63e)", () => {
     expect(box.getByText("SQUAT")).toBeTruthy();
     expect(box.getByText("Live form check")).toBeTruthy();
     expect(box.getByText("Use your camera for automatic rep counts and feedback.")).toBeTruthy();
-    expect(box.getByText(ASK_PRIVACY)).toBeTruthy();
+    expect(box.getByText(CAMERA_PRIVACY)).toBeTruthy();
     expect(box.getByRole("button", { name: "Start with camera" })).toBeTruthy();
     // Nothing is picked before the person picks.
     expect(cameraOn()).toBe(false);

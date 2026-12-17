@@ -25,12 +25,13 @@ import { fonts, Txt } from "../../look/Txt";
 import { soundNative } from "../../sound/soundNative";
 import { Led } from "../library/Records";
 import { BoxFoot, BoxPills, BoxRows, BoxSheet, CameraBox, Pill, Row, type BoxPlan } from "../camera/CameraBox";
+import { CameraPrivacy } from "../camera/CameraPrivacy";
 import { CameraSet, REPS_BOX_WORDS, TIME_BOX_WORDS } from "../camera/CameraSet";
 import { CAMERA_OFF_WORDS, FollowAlong, FollowBox, FollowDone } from "../camera/FollowAlong";
 import { useReference } from "../camera/Reference";
 import { useCameraReach } from "../library/useCameraReach";
 import { SeeProButton } from "../pro/SeePro";
-import { ASK_ONCE, ASK_PRIVACY, COUNT_MANUALLY, OPEN_SETTINGS, REST_BOX_HOLD_WORDS, REST_BOX_WORDS, RESUMES_WORDS, START_WITH_CAMERA, askWords, lastSetNumber, restWords } from "./cameraWords";
+import { ASK_ONCE, COUNT_MANUALLY, OPEN_SETTINGS, REST_BOX_HOLD_WORDS, REST_BOX_WORDS, RESUMES_WORDS, START_WITH_CAMERA, askWords, lastSetNumber, restWords } from "./cameraWords";
 import { gradeLight } from "./formWords";
 import { countdown, mainWords } from "./words";
 import type { SoundSwitch } from "./WorkoutLayer";
@@ -145,7 +146,7 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
         <Txt kind="body" colour="text">
           {pro ? proWordsOf(camera) : off ? CAMERA_OFF.line : words.line}
         </Txt>
-        {off || pro ? null : <Txt kind="small">{ASK_PRIVACY}</Txt>}
+        {off || pro ? null : <CameraPrivacy />}
         {off || pro || !more ? null : <Txt kind="strong">{ASK_ONCE}</Txt>}
         <View style={styles.askRow}>
           {pro ? (
