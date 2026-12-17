@@ -4274,7 +4274,9 @@ is a gym with no country. People who use the app for themselves may be anywhere.
 starts on the country the browser's time zone is in** (4d; Kd, 2026-12-17, `rulings/2026-12-17-4d.md`),
 and the owner can choose another; a browser that hides its zone, or is in a country not on the list,
 starts it on "Choose a country", and Create waits for one. The server keeps the country sent. Create waits
-for the city too, and Gym details can't empty it.
+for the city too, and Gym details can't empty it. A button that is off says beside it the first thing
+still missing. Pressed again after an answer that never arrived, Create keeps what is on the screen then,
+on the one business, while it has never had a plan.
 
 **At the desk, three ways, each recorded on the bill or the sale:**
 - **The Square Terminal** (18d-vi): KWAZO sends the amount, on a bill or at Sell. For a
