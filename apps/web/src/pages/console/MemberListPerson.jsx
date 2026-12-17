@@ -19,7 +19,7 @@ import {
 import {
   MEMBER_INVITE_AGAIN_PER_PERSON,
   MEMBER_INVITE_AGAIN_PERSON_DAYS,
-  MEMBER_INVITE_WORDS,
+  memberInviteUnderAgeWords,
   MEMBER_LIST_QUERY_MAX_CHARS,
   memberListReviewWords,
 } from '@app/shared';
@@ -73,6 +73,7 @@ import {
   outcomeWords,
   pairWhyWords,
   personInviteAction,
+  inviteAgeOf,
   pastWords,
   patchFrom,
   rowCells,
@@ -1472,7 +1473,7 @@ export default function MemberListPerson({
     return (
       <div className="flex flex-wrap gap-2">
         {main !== null ? (
-          <button type="button" onClick={main.onPick} disabled={busy || readOnly} className={`${PLAIN} whitespace-nowrap`}>
+          <button type="button" onClick={main.onPick} disabled={busy || readOnly} className="c-btn c-btn-soft whitespace-nowrap">
             <Mail aria-hidden="true" className="w-4 h-4" />
             {main.label}
           </button>
@@ -1499,7 +1500,8 @@ export default function MemberListPerson({
   const renderDetails = (p) => {
     // A birthday is the gym's day, as the server decides it.
     const today = gymToday(gym?.timezone);
-    const action = personInviteAction(p, today);
+    const inviteAge = inviteAgeOf(gym);
+    const action = personInviteAction(p, today, inviteAge);
     const edited = new Set(p.handEdited);
     const contact = [
       ['email', p.email],
@@ -1530,10 +1532,10 @@ export default function MemberListPerson({
         {action === 'under_age' ? (
           <div className="flex flex-col gap-1">
             <p className="c-s14 c-t2 m-0" data-testid="under-age-note">
-              {MEMBER_INVITE_WORDS.under_age}
+              {memberInviteUnderAgeWords(inviteAge)}
             </p>
             <p className="c-s14 c-t1 m-0" data-testid="under-age-when">
-              {underAgeWhen(p.dateOfBirth)}
+              {underAgeWhen(p.dateOfBirth, inviteAge)}
             </p>
           </div>
         ) : null}
@@ -2120,7 +2122,7 @@ export default function MemberListPerson({
   // Their details on screen: the head holds the page's buttons, and the strip its next step.
   // Edit's panel opens over their page, which stays as it is behind it.
   const viewing = (mode === 'view' || mode === 'edit' || asking) && shown !== null && deleted === null && loadError === null && id !== null;
-  const inviteNow = viewing ? personInviteAction(shown, gymToday(gym?.timezone)) : null;
+  const inviteNow = viewing ? personInviteAction(shown, gymToday(gym?.timezone), inviteAgeOf(gym)) : null;
   const step = viewing
     ? personNextStep({
         held: heldNow,

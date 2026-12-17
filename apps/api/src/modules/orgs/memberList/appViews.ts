@@ -6,6 +6,7 @@ import type { MemberAppFilter, MemberAppView, MemberAppWordCount } from "@app/sh
 import { MEMBER_APP_FILTER_ORDER } from "@app/shared";
 import { dayInTz } from "../../gamification/streak.js";
 import { emailHmac } from "../invites/address.js";
+import { businessAppAge } from "../invites/age.js";
 import * as invitesRepo from "../invites/repo.js";
 import { invitationsOf } from "../invites/service.js";
 import type { InviteSettings } from "../invites/settings.js";
@@ -53,17 +54,19 @@ export async function appFactsOf(
   now: Date,
 ): Promise<AppFact[]> {
   if (rows.length === 0) return [];
-  const [invitations, optedOut, timeZone, cap, live, used] = await Promise.all([
+  const [invitations, optedOut, gym, cap, live, used] = await Promise.all([
     // The word never reads how many times an invitation was sent again.
     invitationsOf(sql, settings, gymId, rows, { countSentAgain: false }),
     optOutsOf(sql, settings, gymId, rows),
-    repo.gymTimeZone(sql, gymId),
+    invitesRepo.inviteGym(sql, gymId),
     gymSeatCap(sql, gymId),
     gymHasLivePlan(sql, gymId),
     paidPlacesUsed(sql, gymId),
   ]);
   const places = { live, cap, used };
+  const timeZone = gym.timezone;
   const today = dayInTz(now, timeZone);
+  const inviteAge = businessAppAge(gym.country);
 
   // Each record's own people in the app (`whose.ts`), the people a shared email leaves
   // unplaced, and each address someone in the app has proved with the record that is
@@ -104,13 +107,14 @@ export async function appFactsOf(
       places,
       today,
       timeZone,
+      inviteAge,
     });
   });
 }
 
 /** The App choices a person answers to: their word; "not_invited" for somebody Invite
  *  would email and no invitation email has reached (never a relative's address in the
- *  app, nor someone under 18), "removed" for those the gym took out; and "needs_check"
+ *  app, nor someone under the business's age), "removed" for those the gym took out; and "needs_check"
  *  when their line asks staff to check something. */
 export function appChoices({ view, reason }: AppFact): MemberAppFilter[] {
   const choices: MemberAppFilter[] = [view.word];

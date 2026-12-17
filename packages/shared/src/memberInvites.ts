@@ -6,26 +6,26 @@
 // The filters an Invite takes are the list's own, so the preview and the press are in
 // memberList.ts beside them; this file imports nothing from it.
 import { z } from "zod";
-import { ADULT_AGE } from "./users.js";
 
-/** Whether a date of birth ('YYYY-MM-DD', or null) on a gym's list makes the person
- *  under 18 on `today` ('YYYY-MM-DD'): nobody under 18 is invited (RULINGS 2026-09-24).
- *  Someone born on 29 February turns 18 on 1 March, since 18 years after a leap year is
- *  never one. A date of birth in the future is a typo and is not taken as an adult. No
- *  date of birth: invited as before. */
-export function underAgeOn(dateOfBirth: string | null, today: string): boolean {
+/** Whether a date of birth ('YYYY-MM-DD', or null) on a business's list makes the person
+ *  younger than `age` on `today` ('YYYY-MM-DD'). Nobody under the app's age for the
+ *  business's country is invited (14e-ii, `businessAppAge`; 18 everywhere until then,
+ *  RULINGS 2026-09-24). Someone born on 29 February has their birthday on 1 March in a
+ *  year without one. A date of birth in the future is a typo and is not taken as old
+ *  enough. No date of birth: invited as before. */
+export function underAgeOn(dateOfBirth: string | null, today: string, age: number): boolean {
   if (dateOfBirth === null) return false;
-  const birthday = turns18On(dateOfBirth);
-  // A date in any other shape cannot be judged, and is never taken as an adult.
+  const birthday = turnsAgeOn(dateOfBirth, age);
+  // A date in any other shape cannot be judged, and is never taken as old enough.
   return birthday === null || today < birthday;
 }
 
-/** The day someone born on `dateOfBirth` ('YYYY-MM-DD') turns 18, the first day Invite
- *  reaches them; 29 February's birthday falls on 1 March in a year without one. Null for
- *  a date in any other shape. */
-export function turns18On(dateOfBirth: string): string | null {
+/** The day someone born on `dateOfBirth` ('YYYY-MM-DD') turns `age`, the first day Invite
+ *  reaches them where that is the business's age; 29 February's birthday falls on 1 March
+ *  in a year without one. Null for a date in any other shape. */
+export function turnsAgeOn(dateOfBirth: string, age: number): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth)) return null;
-  const year = Number(dateOfBirth.slice(0, 4)) + ADULT_AGE;
+  const year = Number(dateOfBirth.slice(0, 4)) + age;
   const monthDay = dateOfBirth.slice(5);
   const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
   return monthDay === "02-29" && !leap ? `${String(year)}-03-01` : `${String(year)}-${monthDay}`;
@@ -71,7 +71,7 @@ export type MemberInviteEmailReason = z.infer<typeof memberInviteEmailReasonSche
 /** The sentence staff read beside an email that did not go. */
 export const MEMBER_INVITE_EMAIL_REASON_WORDS: Readonly<Record<MemberInviteEmailReason, string>> = {
   not_on_list: "Invitation not sent: this person wasn't on your list when it was due. Invite them again.",
-  under_age: "Invitation not sent: this person is under 18. The app is for ages 18 and over.",
+  under_age: "Invitation not sent: this person was too young for the app when it was due. Invite them again.",
   in_app: "Invitation not sent: this person already uses the app.",
   unsubscribed: "Invitation not sent: this person unsubscribed from your emails.",
   complained: "Invitation not sent: this person marked a previous email from you as spam.",
@@ -115,7 +115,7 @@ export type MemberInviteSkipReason = z.infer<typeof memberInviteSkipReasonSchema
 export const memberInviteSkippedSchema = z
   .object({
     noEmail: z.number().int().min(0),
-    /** The list's date of birth makes them under 18 today (RULINGS 2026-09-24). */
+    /** The list's date of birth makes them younger than the app's age for the business's country today (14e-ii). */
     underAge: z.number().int().min(0),
     inApp: z.number().int().min(0),
     alreadyInvited: z.number().int().min(0),
@@ -217,7 +217,6 @@ export const MEMBER_INVITE_WORDS = {
   invites_off: "Invitations can't be sent yet.",
   sending_stopped: "Your invitations are paused because too many emails bounced or were marked as spam. Contact us to resume them.",
   no_email: "This person has no email address. Add one to invite them.",
-  under_age: "According to your list, this person is under 18. The app is for ages 18 and over, so they can't be invited.",
   not_on_list: "This person is no longer on your list.",
   in_app: "This person already uses the app.",
   unsubscribed: "This person unsubscribed from your emails, so they can't be invited.",
@@ -231,7 +230,12 @@ export const MEMBER_INVITE_WORDS = {
   again_person_limit: `An invitation can be sent again ${String(MEMBER_INVITE_AGAIN_PER_PERSON)} times in ${String(MEMBER_INVITE_AGAIN_PERSON_DAYS)} days. Try again later.`,
   again_gym_limit: `You can send ${String(MEMBER_INVITE_AGAIN_PER_GYM_DAY)} invitations again a day. Try again tomorrow.`,
 } as const;
-export type MemberInviteRefusal = keyof typeof MEMBER_INVITE_WORDS;
+export type MemberInviteRefusal = keyof typeof MEMBER_INVITE_WORDS | "under_age";
+
+/** Inviting somebody the business's list says is younger than `age`, the app's age for the business's country
+ *  (14e-ii, `businessAppAge`). */
+export const memberInviteUnderAgeWords = (age: number): string =>
+  `This member is under ${String(age)}. The app is for ages ${String(age)} and over, so they can't be invited yet.`;
 
 /** The unsubscribe token in an invitation's links: the invitation's id and a MAC. */
 export const MEMBER_INVITE_UNSUBSCRIBE_TOKEN = /^[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{22}$/;

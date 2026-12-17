@@ -26,12 +26,10 @@ export type OwnPlanExtra = z.infer<typeof ownPlanExtraSchema>;
 /** The person pays for a plan of their own: what it still adds over this gym's, and
  *  where it is cancelled (only the person can: an App Store or Google Play plan is
  *  theirs, a web one was bought by them). */
-export const yourPlanSchema = z
-  .object({
-    extras: z.array(ownPlanExtraSchema),
-    cancelAt: z.enum(["app_store", "where_bought"]),
-  })
-  .strict();
+export const yourPlanSchema = z.object({
+  extras: z.array(ownPlanExtraSchema),
+  cancelAt: z.enum(["app_store", "where_bought"]),
+});
 export type YourPlan = z.infer<typeof yourPlanSchema>;
 
 /** "a day", "a month", or "during the free trial" for a business's trial (Kd, 2026-12-16). */
@@ -84,19 +82,20 @@ export function yourPlanWords(gymName: string, plan: YourPlan): { lead: string; 
 }
 
 /** One invitation the signed-in person may answer. A declined one stays listed, with
- *  Join, while the person is still on the gym's list (RULINGS 2026-09-23). */
+ *  Join, while the person is still on the gym's list (RULINGS 2026-09-23). Not strict, nor
+ *  the answer around it, its gym, its plan or its waiver: only the phone and the console
+ *  read them, and a phone already installed drops a field a later server adds to any of
+ *  them (14e-ii). A plan's extras stay strict, each kind of extra being drawn by name. */
 export const myInvitationSchema = z
   .object({
     id: z.uuid(),
     state: z.enum(["pending", "declined"]),
-    gym: z
-      .object({
-        id: z.uuid(),
-        name: z.string(),
-        city: z.string().nullable(),
-        orgType: orgTypeSchema,
-      })
-      .strict(),
+    gym: z.object({
+      id: z.uuid(),
+      name: z.string(),
+      city: z.string().nullable(),
+      orgType: orgTypeSchema,
+    }),
     /** False while the gym has no live plan: Join would be refused, so the screen says
      *  so before the tap. */
     canTakeMembers: z.boolean(),
@@ -105,9 +104,12 @@ export const myInvitationSchema = z
     /** Null unless the person pays for a plan of their own and the gym can take them. */
     yourPlan: yourPlanSchema.nullable().default(null),
     /** The waiver the gym asks a person to agree to before Join (3e-i), or null. */
-    waiver: waiverToReadSchema.nullable().default(null),
-  })
-  .strict();
+    waiver: z.object(waiverToReadSchema.shape).nullable().default(null),
+    /** Under 18 by their own date of birth, the list of a business they belong to, or this business's one record at
+     *  their address (14e-ii): Join keeps no signature of theirs, and a parent or guardian signs the waiver at the front
+     *  desk. */
+    minor: z.boolean().default(false),
+  });
 export type MyInvitation = z.infer<typeof myInvitationSchema>;
 
 export const myInvitationsResponseSchema = z
@@ -119,8 +121,7 @@ export const myInvitationsResponseSchema = z
      *  person to sign in again with a code. */
     addressProved: z.boolean(),
     invitations: z.array(myInvitationSchema),
-  })
-  .strict();
+  });
 export type MyInvitationsResponse = z.infer<typeof myInvitationsResponseSchema>;
 
 export const invitationParamsSchema = z.object({ invitationId: z.uuid() }).strict();
@@ -164,12 +165,13 @@ export const INVITATION_WORDS = {
   gym_not_taking_members: (gymName: string, orgType: unknown): string =>
     `${gymName} can't take new ${orgWords(orgType).people} in the app right now — tell the front desk.`,
   already_member: (gymName: string, orgType: unknown): string => `You're already a ${orgWords(orgType).person} of ${gymName}.`,
-  /** Join, when every record the gym has at this address is somebody under 18
-   *  (RULINGS 2026-09-24). */
-  under_age: (gymName: string): string =>
-    `${gymName}'s list has this email address for someone under 18, and the app is for 18 and over. If that's not right, ask ${gymName} to check your date of birth.`,
-  /** Join, for somebody under 18 by their own date of birth (14e-i): businesses add people of 18 and over in the app until 14e-ii. */
-  under_18: (gymName: string): string => `You're under 18, so you can't join a business in the app. Ask ${gymName} at the front desk.`,
+  /** Join, when every record the business has at this address is somebody younger than `age`, the app's age for its
+   *  country (14e-ii; 18 everywhere until then, RULINGS 2026-09-24). */
+  under_age: (gymName: string, age: number): string =>
+    `${gymName}'s records show this email address for someone under ${String(age)}, so it can't be used to join in the app. If that's wrong, ask ${gymName} to correct the date of birth.`,
+  /** Join, for somebody younger than `age` by their own date of birth or another business's list, the younger winning
+   *  (14e-i's one answer; 14e-ii). */
+  too_young: (gymName: string, age: number): string => `You must be ${String(age)} or older to join ${gymName} in the app. Please ask at the front desk.`,
   /** On the card after "Not me". */
   said_not_me: (gymName: string): string => `You told ${gymName} this invitation isn't for you. They'll check the address they have.`,
 } as const;

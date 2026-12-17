@@ -14,6 +14,7 @@ import {
   MEMBER_INVITE_AGAIN_PERSON_DAYS,
   MEMBER_INVITE_WORDS,
   MEMBER_LIST_BY_HAND_WORDS,
+  memberInviteUnderAgeWords,
   type MemberInviteBlocked,
   type MemberInviteOne,
   type MemberInvitePreview,
@@ -35,7 +36,7 @@ import type { MemberListDeps } from "../memberList/service.js";
 import { OrgsError, requirePrivilege, requireWritablePrivilege } from "../service.js";
 import { dayInTz } from "../../gamification/streak.js";
 import { emailHmac, isSharedAddress } from "./address.js";
-import { underAgeAt, underAgeOn } from "./age.js";
+import { businessAppAge, underAgeAt, underAgeOn } from "./age.js";
 import { addressInApp } from "./inApp.js";
 import * as repo from "./repo.js";
 import type { InviteSettings } from "./settings.js";
@@ -43,7 +44,10 @@ import { heldOnListOf, heldPassing } from "../memberships/onList.js";
 
 type SqlOrTx = Sql | TransactionSql;
 
-const refuse = (status: number, code: MemberInviteRefusal): OrgsError => new OrgsError(status, code, MEMBER_INVITE_WORDS[code]);
+const refuse = (status: number, code: Exclude<MemberInviteRefusal, "under_age">): OrgsError => new OrgsError(status, code, MEMBER_INVITE_WORDS[code]);
+
+/** Somebody the business's list says is under `age`, the app's age for its country (14e-ii). */
+const refuseUnderAge = (age: number): OrgsError => new OrgsError(409, "under_age", memberInviteUnderAgeWords(age));
 
 /** The press's own refusal: the group moved since the preview. */
 export class InviteChanged extends Error {
@@ -97,13 +101,15 @@ interface Group {
  *  out — each person under the first reason that applies, in the order the counts are
  *  listed. Two people sharing one address are one invitation: the first in the list's
  *  order is reached and the others count as already invited. `today` is the gym's own
- *  calendar day, for the list's dates of birth. */
+ *  calendar day, for the list's dates of birth, and `age` the app's age for its country
+ *  (14e-ii, `businessAppAge`). */
 export async function workOutGroup(
   sql: SqlOrTx,
   settings: InviteSettings,
   gymId: string,
   filters: repo.WordFilters,
   today: string,
+  age: number,
 ): Promise<Group> {
   // A word filter reads what the list shows: somebody who holds a membership here passes
   // by the app's own words (23a-i), as on the list's own pages (`entriesFilter`).
@@ -144,7 +150,7 @@ export async function workOutGroup(
     const invite = invites.get(person.hmac);
     // Before the address is taken: a parent later in the list who shares it is still
     // reached, and a child alone at it is not.
-    const why: MemberInviteReason = underAgeOn(candidate.dateOfBirth, today)
+    const why: MemberInviteReason = underAgeOn(candidate.dateOfBirth, today, age)
       ? "underAge"
       : inAppAddresses.has(person.email.toLowerCase())
         ? "inApp"
@@ -221,7 +227,7 @@ export async function previewInvite(
   const state = await listRepo.listState(deps.sql, gymId);
   const blocked = await blockedFor(deps.sql, settings, gymId, org.status);
   if (settings === null) return { version: state?.version ?? 0, reach: 0, skipped: noneSkipped(), blocked, digest: reachDigest(gymId, []) };
-  const group = await workOutGroup(deps.sql, settings, gymId, await filtersFor(deps, gymId, query, userId), dayInTz(deps.now(), org.timezone));
+  const group = await workOutGroup(deps.sql, settings, gymId, await filtersFor(deps, gymId, query, userId), dayInTz(deps.now(), org.timezone), businessAppAge(org.country));
   return { version: state?.version ?? 0, reach: group.reach.length, skipped: group.skipped, blocked, digest: reachDigest(gymId, group.reach) };
 }
 
@@ -261,15 +267,16 @@ export async function pressInvite(
   if (!(await limit())) return null;
   const at = deps.now();
   const today = dayInTz(at, org.timezone);
+  const age = businessAppAge(org.country);
   const filters = await filtersFor(deps, gymId, request, userId);
   const changed = async (): Promise<InviteChanged> => {
     const version = (await listRepo.listState(deps.sql, gymId))?.version ?? 0;
-    const group = await workOutGroup(deps.sql, settings, gymId, filters, today);
+    const group = await workOutGroup(deps.sql, settings, gymId, filters, today, age);
     return new InviteChanged({ version, reach: group.reach.length, skipped: group.skipped, blocked: null, digest: reachDigest(gymId, group.reach) });
   };
 
   const version = (await listRepo.listState(deps.sql, gymId))?.version ?? 0;
-  const group = await workOutGroup(deps.sql, settings, gymId, filters, today);
+  const group = await workOutGroup(deps.sql, settings, gymId, filters, today, age);
   const digest = reachDigest(gymId, group.reach);
   if (version !== request.version || group.reach.length !== request.expectedCount || digest !== request.expectedDigest) {
     throw new InviteChanged({ version, reach: group.reach.length, skipped: group.skipped, blocked: null, digest });
@@ -335,7 +342,8 @@ async function inviteable(
   if (entry.formerAt !== null) throw refuse(409, "not_on_list");
   const email = entry.values.email;
   if (email === null) throw refuse(409, "no_email");
-  if (underAgeAt(entry.values.dateOfBirth, at, await repo.gymTimeZone(tx, gymId))) throw refuse(409, "under_age");
+  const gym = await repo.inviteGym(tx, gymId);
+  if (underAgeAt(entry.values.dateOfBirth, at, gym)) throw refuseUnderAge(businessAppAge(gym.country));
   if (await addressInApp(tx, gymId, email, await repo.addressHolders(tx, gymId, email))) throw refuse(409, "in_app");
   const hmac = emailHmac(settings.hmacKey, email);
   const invite = (await repo.invitesFor(tx, gymId, [hmac])).get(hmac) ?? null;

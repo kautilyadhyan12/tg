@@ -16,8 +16,9 @@ import {
   GYM_OFFERS_A_WEEK,
   groupMessageLength,
   MEMBER_TAGS_MAX_PER_PERSON,
+  businessAppAge,
   heldNamesLine,
-  turns18On,
+  turnsAgeOn,
   underAgeOn,
 } from '@app/shared';
 import { dayWords } from './memberListView';
@@ -297,12 +298,15 @@ export function goneWords(person, today = null) {
   return { facts: facts.join(' · '), added };
 }
 
-/** When somebody the list says is under 18 can be invited, and what to do if the date
- *  is wrong (Kd, 2026-09-27: "now if gyms update can they join?"). */
-export function underAgeWhen(dateOfBirth) {
-  const from = dateOfBirth === null ? null : turns18On(dateOfBirth);
+/** The age the business invites from: the app's age for its country (14e-ii), 16 or 18. */
+export const inviteAgeOf = (gym) => businessAppAge(gym?.country ?? null);
+
+/** When somebody the list says is under the business's age (`inviteAgeOf`) can be invited,
+ *  and what to do if the date is wrong (Kd, 2026-09-27: "now if gyms update can they join?"). */
+export function underAgeWhen(dateOfBirth, age) {
+  const from = dateOfBirth === null ? null : turnsAgeOn(dateOfBirth, age);
   const fix = 'If the date of birth is incorrect, select Edit to update it.';
-  return from === null ? fix : `They can be invited from ${dayWords(from)}, when they turn 18. ${fix}`;
+  return from === null ? fix : `They can be invited from ${dayWords(from)}, when they turn ${age}. ${fix}`;
 }
 
 /** The day someone became a past member, "3 Sep 2026", or null. */
@@ -572,11 +576,12 @@ export function inviteIgnores(filters) {
     : null;
 }
 
-/** Who an Invite leaves out, one line a reason, in the server's order; none for a zero. */
-export function skippedLines(skipped) {
+/** Who an Invite leaves out, one line a reason, in the server's order; none for a zero.
+ *  `age` is the business's (`inviteAgeOf`). */
+export function skippedLines(skipped, age) {
   const lines = [
     ['noEmail', skipped.noEmail, (k) => `${n(k)} without an email address`],
-    ['underAge', skipped.underAge, (k) => `${n(k)} under 18`],
+    ['underAge', skipped.underAge, (k) => `${n(k)} under ${age}`],
     ['inApp', skipped.inApp, (k) => `${n(k)} already in the app`],
     ['alreadyInvited', skipped.alreadyInvited, (k) => `${n(k)} already invited, or sharing an invited email address`],
     ['unsubscribed', skipped.unsubscribed, (k) => `${n(k)} unsubscribed from your emails`],
@@ -604,14 +609,15 @@ export function inviteSummary(preview, filters, words) {
 }
 
 /** Why Invite leaves one person out, in the words their own row and page use (§18.4,
- *  §18.6), and what staff can do about it, when there is something. */
-export function inviteWhyNot(person, today = null) {
+ *  §18.6), and what staff can do about it, when there is something. `age` is the
+ *  business's (`inviteAgeOf`). */
+export function inviteWhyNot(person, today, age) {
   switch (person.reason) {
     case 'noEmail':
       return { text: 'No email address', hint: 'Add an email address to invite them.' };
     case 'underAge':
       return {
-        text: person.turns18On === null ? 'Under 18' : `Under 18 (can be invited from ${shortDay(person.turns18On, today)})`,
+        text: person.invitableFrom === null ? `Under ${age}` : `Under ${age} (can be invited from ${shortDay(person.invitableFrom, today)})`,
         hint: 'If the date of birth is incorrect, update it on their page.',
       };
     case 'inApp':
@@ -675,13 +681,14 @@ export function inviteBlockedWords(blocked, words, canSetAddress = true) {
 /** What a person's page offers about the invitation on `today` (the staff member's
  *  'YYYY-MM-DD'): `invite` (never invited, or every email so far was not sent), `again`
  *  (invited; for when the person asks), `under_age` (the list's date of birth says under
- *  18: nothing to press), or null. The server checks everything again on the gym's day. */
-export function personInviteAction(entry, today) {
+ *  `age`, the business's (`inviteAgeOf`): nothing to press), or null. The server checks
+ *  everything again on the gym's day. */
+export function personInviteAction(entry, today, age) {
   if (entry.formerAt !== null || entry.inApp || entry.email === null) return null;
   const inv = entry.invitation;
   if (inv !== null && inv.state === 'accepted') return null;
   // The server refuses them whatever the button; the page says why instead.
-  if (underAgeOn(entry.dateOfBirth, today)) return 'under_age';
+  if (underAgeOn(entry.dateOfBirth, today, age)) return 'under_age';
   if (inv === null) return 'invite';
   if (inv.state === 'declined' && inv.notMeAt !== null) return null;
   // A stopped invitation: nothing goes to an address staff said is somebody else's; any

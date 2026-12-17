@@ -15,6 +15,7 @@ import {
   type MemberInviteState,
   type MemberListInvitation,
 } from "@app/shared";
+import type { InviteGym } from "./age.js";
 import { INVITE_STANDING, mayGymSend, type GateFacts, type GymCounts, type StopReason } from "./standing.js";
 
 type SqlOrTx = Sql | TransactionSql;
@@ -168,12 +169,12 @@ export async function heldAddresses(sql: SqlOrTx, gymId: string, emails: readonl
   return new Set(rows.map((row) => row.email));
 }
 
-/** The gym's time zone, for its own calendar day. */
-export async function gymTimeZone(sql: SqlOrTx, gymId: string): Promise<string> {
-  const rows = await sql<{ timezone: string }[]>`SELECT timezone FROM gyms WHERE id = ${gymId}`;
+/** The business's time zone, for its own calendar day, and its country, for the age it invites from (14e-ii). */
+export async function inviteGym(sql: SqlOrTx, gymId: string): Promise<InviteGym> {
+  const rows = await sql<{ timezone: string; country: string | null }[]>`SELECT timezone, country FROM gyms WHERE id = ${gymId}`;
   const found = rows[0];
   if (found === undefined) throw new Error("a gym vanished while its invitation was checked");
-  return found.timezone;
+  return { timezone: found.timezone, country: found.country };
 }
 
 /** The gym's postal address, for the check before anything is queued. */
@@ -780,6 +781,8 @@ export interface SendContext {
     slug: string;
     postalAddress: string | null;
     timezone: string;
+    /** Its country, for the age it invites from (14e-ii); null where it was never asked. */
+    country: string | null;
     active: boolean;
     onPlan: boolean;
     stopped: boolean;
@@ -798,12 +801,13 @@ export async function sendContext(sql: SqlOrTx, send: ClaimedSend): Promise<Send
       slug: string;
       postal_address: string | null;
       timezone: string;
+      country: string | null;
       status: string;
       on_plan: boolean;
       stopped: boolean;
     }[]
   >`
-    SELECT g.name, g.city, g.slug, g.postal_address, g.timezone, g.status, g.invites_stopped_at IS NOT NULL AS stopped,
+    SELECT g.name, g.city, g.slug, g.postal_address, g.timezone, g.country, g.status, g.invites_stopped_at IS NOT NULL AS stopped,
            EXISTS (
              SELECT 1 FROM subscriptions s
              WHERE s.owner_type = 'gym' AND s.owner_id = g.id
@@ -823,6 +827,7 @@ export async function sendContext(sql: SqlOrTx, send: ClaimedSend): Promise<Send
             slug: gym.slug,
             postalAddress: gym.postal_address,
             timezone: gym.timezone,
+            country: gym.country,
             active: gym.status === "active",
             onPlan: gym.on_plan,
             stopped: gym.stopped,
@@ -1094,6 +1099,8 @@ export interface WaitingInvitationRow {
   gymName: string;
   gymCity: string | null;
   orgType: string;
+  /** The business's time zone, for its own calendar day. */
+  gymTimezone: string;
   onPlan: boolean;
   /** Its person said it is not theirs. */
   notMe: boolean;
@@ -1113,11 +1120,12 @@ export async function invitationsForAddress(
       name: string;
       city: string | null;
       org_type: string;
+      timezone: string;
       on_plan: boolean;
       not_me: boolean;
     }[]
   >`
-    SELECT i.id, i.state, g.id AS gym_id, g.name, g.city, g.org_type, i.not_me_at IS NOT NULL AS not_me,
+    SELECT i.id, i.state, g.id AS gym_id, g.name, g.city, g.org_type, g.timezone, i.not_me_at IS NOT NULL AS not_me,
            EXISTS (
              SELECT 1 FROM subscriptions s
              WHERE s.owner_type = 'gym' AND s.owner_id = g.id
@@ -1144,6 +1152,7 @@ export async function invitationsForAddress(
       gymName: row.name,
       gymCity: row.city,
       orgType: row.org_type,
+      gymTimezone: row.timezone,
       onPlan: row.on_plan,
       notMe: row.not_me,
     };
