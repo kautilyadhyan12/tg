@@ -401,8 +401,12 @@ describe('the gym’s own details', () => {
   it('a city the gym has cannot be emptied, and the page says so; a new one saves', async () => {
     await openSettings();
     fireEvent.change(screen.getByLabelText('City'), { target: { value: '' } });
-    expect(screen.getByText('Type the city your gym is in.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Save changes' }).disabled).toBe(true);
+    const why = screen.getByText('Type the city your gym is in.');
+    const save = screen.getByRole('button', { name: 'Save changes' });
+    expect(save.disabled).toBe(true);
+    // Beside Save, which stays in sight, and in place of the line that says only that something changed.
+    expect(why.parentElement).toBe(save.parentElement);
+    expect(screen.queryByText("You have changes that aren't saved.")).toBeNull();
     // Enter in a box submits the form whatever the button is doing.
     fireEvent.submit(screen.getByLabelText('City').closest('form'));
     expect(orgService.updateOrg).not.toHaveBeenCalled();
@@ -410,6 +414,17 @@ describe('the gym’s own details', () => {
     expect(screen.queryByText('Type the city your gym is in.')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(orgService.updateOrg).toHaveBeenCalledWith(ORG.id, { city: 'Dallas' }));
+  });
+
+  it('a city just saved cannot be emptied either, before the console has read it again', async () => {
+    orgService.getMine.mockResolvedValue({ data: { orgs: [{ ...ORG, city: null }] } });
+    await openSettings();
+    orgService.updateOrg.mockResolvedValue({ data: { org: { ...ORG, city: 'Dallas' }, postalAddress: null } });
+    fireEvent.change(screen.getByLabelText('City'), { target: { value: 'Dallas' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Saved.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('City'), { target: { value: '' } });
+    expect(screen.getByText('Type the city your gym is in.')).toBeTruthy();
   });
 
   it('names the money the gym is billed in, and says we decide it', async () => {

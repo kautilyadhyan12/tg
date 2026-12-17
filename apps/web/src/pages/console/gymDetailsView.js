@@ -7,7 +7,7 @@
 // gym's day boundary by accident, and turn a rename into a refusal for a gym
 // that is paying us.
 import { normaliseIndianMobile, orgWords } from '@app/shared';
-import { timezoneOptions } from './consoleView';
+import { cityNeededWords, timezoneOptions } from './consoleView';
 
 /** MAY THIS PERSON EDIT THE GYM'S DETAILS?
  *
@@ -159,7 +159,7 @@ export function gymDetailsProblem(draft, orgType, held = null) {
     return `Your ${words.it} needs a name — it is what your ${words.people} see.`;
   }
   if ((draft?.city ?? '').trim() === '' && (held?.city ?? '').trim() !== '') {
-    return `Type the city your ${words.it} is in.`;
+    return cityNeededWords(orgType);
   }
   if ((draft?.timezone ?? '').trim() === '') {
     return `Your ${words.it} needs a time zone — it decides when your ${words.it}'s day ends.`;

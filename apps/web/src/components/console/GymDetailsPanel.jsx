@@ -300,7 +300,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
           ) : (
             // This browser cannot list zones. Typing one beats a list without the gym's own; the
             // server refuses a zone that does not exist.
-            <input type="text" value={draft.timezone} onChange={(e) => edit('timezone', e.target.value)} placeholder="America/Chicago" aria-label="Time zone" className="c-input" />
+            <input type="text" value={draft.timezone} onChange={(e) => edit('timezone', e.target.value)} aria-label="Time zone" className="c-input" />
           )}
         </Field>
 
@@ -334,21 +334,20 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
           </Field>
         ) : null}
 
-        {problem !== null ? (
-          <p className="c-err" role="alert">
-            {problem}
-          </p>
-        ) : null}
-
         {error !== null ? <ConsoleFailed message={error} newLook /> : null}
 
-        {/* Save stays at the foot of the window while the form is on it (Kd, 2026-11-29). */}
+        {/* Save stays at the foot of the window while the form is on it (Kd, 2026-11-29), and what stops it is said
+            beside it: the box it is about may be far above. */}
         <div className="c-box-foot c-set-foot">
           <button type="submit" disabled={!canSave} className="c-btn c-btn-p">
             {saving ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
             {saving ? 'Saving…' : 'Save changes'}
           </button>
-          {saved ? (
+          {problem !== null ? (
+            <span className="c-err" role="alert">
+              {problem}
+            </span>
+          ) : saved ? (
             <span className="c-s14 c-t2" role="status">
               Saved.
             </span>

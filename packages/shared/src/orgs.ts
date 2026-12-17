@@ -295,6 +295,10 @@ export const createOrgRequestSchema = z
     /** Made by the form when it opens: a second press with it, after an answer that never
      *  arrived, answers the gym the first press made instead of making another. */
     createKey: z.uuid().optional(),
+    /** An earlier press with this key got no answer, so this one holds what the owner last typed: where that press did
+     *  make the gym, and it has never been on a plan, these details are what it keeps. A press that does not say so
+     *  changes nothing, so the first one arriving late never puts an older country back. */
+    again: z.boolean().optional(),
   })
   .strict();
 export type CreateOrgRequest = z.infer<typeof createOrgRequestSchema>;

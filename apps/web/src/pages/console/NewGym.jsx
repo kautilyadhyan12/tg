@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { BUSINESS_DOCUMENT_KEYS, GYM_TRIAL_DAYS, businessAgreedNow, businessCountryOfZone, normaliseIndianMobile } from '@app/shared';
@@ -14,6 +14,7 @@ import {
   ORG_TYPE_CHOICES,
   countryOptions,
   detectTimezone,
+  newBusinessMissing,
   orgWords,
   timezoneOptions,
   trainsHereChoices,
@@ -63,6 +64,9 @@ export default function NewGym() {
   // One key for this form: pressing Create again after an answer that never arrived gets the
   // gym the first press made, not a second one.
   const [createKey] = useState(() => crypto.randomUUID());
+  // A press that failed may still have made the gym, its answer lost: the next one says it follows it, so the gym keeps
+  // what is on the screen then, and not the country as it was first filled in.
+  const pressedBefore = useRef(false);
   const [city, setCity] = useState('');
   const [orgType, setOrgType] = useState('gym');
   // It starts on the country this device's time zone is in, and the owner can choose another
@@ -107,8 +111,8 @@ export default function NewGym() {
 
   const inIndia = country === 'IN';
   const mobileOk = !inIndia || normaliseIndianMobile(mobile) !== null;
-  const canSubmit =
-    name.trim() !== '' && city.trim() !== '' && country !== '' && timezone.trim() !== '' && mobileOk && trainsHere !== null && agreed && !submitting;
+  const missing = newBusinessMissing({ name, city, country, mobile, timezone, zonesListed: zones.length > 0, trainsHere, agreed }, orgType);
+  const canSubmit = missing === null && !submitting;
   const trainChoices = trainsHereChoices(orgType);
 
   const submit = async (e) => {
@@ -133,6 +137,7 @@ export default function NewGym() {
         // The versions this page shows; the server keeps them only while they are the ones in force.
         agreed: businessAgreedNow(),
         createKey,
+        ...(pressedBefore.current ? { again: true } : {}),
       });
       // THE CONSOLE HAS TO BE TOLD, AND THIS IS THE ONLY PLACE THAT CAN TELL IT
       // (T3 C/H-1). Every console screen reads one kept answer to "which gyms do
@@ -147,6 +152,7 @@ export default function NewGym() {
       refreshConsoleOrgs();
       navigate(`/console/${res.data.org.slug}`);
     } catch (err) {
+      pressedBefore.current = true;
       // The server's own sentence, verbatim: "We're not open in that country
       // yet…" is authored for this reader and is more use than anything a
       // client-side rewrite would produce.
@@ -255,7 +261,6 @@ export default function NewGym() {
             type="text"
             value={timezone}
             onChange={(e) => setTimezone(e.target.value)}
-            placeholder="America/Chicago"
             aria-label="Timezone"
             className="c-input"
           />
@@ -311,7 +316,7 @@ export default function NewGym() {
       ) : null}
       <AgreeTick keys={BUSINESS_DOCUMENT_KEYS} forName={name.trim() === '' ? `your ${words.it}` : name.trim()} checked={agreed} onChange={setAgreed} disabled={submitting} />
       <div className="c-flow">
-        <button type="submit" disabled={!canSubmit} className="c-btn c-btn-lg c-btn-p">
+        <button type="submit" disabled={!canSubmit} aria-describedby={missing === null ? undefined : 'create-missing'} className="c-btn c-btn-lg c-btn-p">
           {submitting ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : null}
           {submitting ? 'Creating…' : 'Create'}
         </button>
@@ -320,6 +325,11 @@ export default function NewGym() {
             Cancel
           </Link>
         ) : null}
+        {missing === null ? null : (
+          <span id="create-missing" className="c-s14 c-t2">
+            {missing}
+          </span>
+        )}
       </div>
     </div>
   );

@@ -700,9 +700,79 @@ describe('Create a gym', () => {
     expect(screen.queryByText(/daily figures use this/i)).toBeNull();
   });
 
+  it('changing the Timezone box leaves the filled-in country as it is', async () => {
+    drawNew();
+    fireEvent.change(screen.getByLabelText('Timezone'), { target: { value: 'America/Chicago' } });
+    expect(screen.getByLabelText('Country').textContent).toBe('India');
+    fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Pune Fitness' } });
+    fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '98765 43210' } });
+    fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
+    orgService.createOrg.mockResolvedValue({ data: { org: { ...ORG }, joinCode: null } });
+    pressCreate();
+    await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(1));
+    expect(orgService.createOrg.mock.calls[0][0]).toMatchObject({ country: 'IN', timezone: 'America/Chicago' });
+  });
+
+  it('says beside Create the first thing still missing, and nothing once it can be pressed', async () => {
+    drawNew();
+    const create = screen.getByRole('button', { name: 'Create' });
+    const says = () => {
+      const line = document.getElementById('create-missing');
+      // The sentence and the button never disagree.
+      expect(create.disabled).toBe(line !== null);
+      return line?.textContent ?? null;
+    };
+    expect(says()).toBe("Type your gym's name.");
+    fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Pune Fitness' } });
+    expect(says()).toBe('Type the city your gym is in.');
+    fireEvent.change(screen.getByLabelText('City'), { target: { value: 'Pune' } });
+    expect(says()).toBe('Type your mobile number.');
+    fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '020 2612 3456' } });
+    expect(says()).toBe('Check your mobile number.');
+    fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '98765 43210' } });
+    expect(says()).toBe('Choose whether you train here too.');
+    fireEvent.click(screen.getByRole('radio', { name: /^No/ }));
+    expect(says()).toBe('Tick the box above to agree.');
+    fireEvent.click(within(screen.getByTestId('terms-tick')).getByRole('checkbox'));
+    expect(says()).toBeNull();
+    // In the business's own word.
+    fireEvent.click(screen.getByText('Pilates studio'));
+    fireEvent.change(screen.getByLabelText('City'), { target: { value: '' } });
+    expect(says()).toBe('Type the city your Pilates studio is in.');
+    expect(create.getAttribute('aria-describedby')).toBe('create-missing');
+  });
+
+  it('asks for the country, then the timezone, on a device that gives neither', async () => {
+    onDeviceZone(undefined);
+    drawNew();
+    fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
+    fireEvent.change(screen.getByLabelText('City'), { target: { value: 'Austin' } });
+    expect(screen.getByText('Choose the country your gym is in.')).toBeTruthy();
+    await chooseCountry('United States');
+    expect(screen.getByText('Choose your timezone.')).toBeTruthy();
+  });
+
+  it('a browser with no list of time zones is told how one is written', () => {
+    const list = vi.spyOn(Intl, 'supportedValuesOf').mockReturnValue([]);
+    onDeviceZone(undefined);
+    try {
+      drawNew();
+      expect(screen.getByLabelText('Timezone').getAttribute('placeholder')).toBeNull();
+      fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
+      fireEvent.change(screen.getByLabelText('City'), { target: { value: 'Austin' } });
+      fireEvent.click(screen.getByLabelText('Country'));
+      fireEvent.click(screen.getByRole('option', { name: 'United States' }));
+      expect(screen.getByText('Type your timezone, for example America/Chicago.')).toBeTruthy();
+    } finally {
+      list.mockRestore();
+    }
+  });
+
   it('the owner can choose another country, and that one is sent', async () => {
     drawNew();
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Austin Barbell' } });
+    // Typed while the box said India: not sent once it says somewhere else, where the server refuses one.
+    fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '98765 43210' } });
     await chooseCountry('United States');
     expect(screen.getByLabelText('Country').textContent).toBe('United States');
     // What they chose stays when the time zone is changed after it.
@@ -824,6 +894,9 @@ describe('Create a gym', () => {
     await waitFor(() => expect(screen.getByText('Create').closest('button').disabled).toBe(false));
     pressCreate();
     await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(2));
+    // The second press says it follows one whose answer was lost, so what it holds is what is kept.
+    expect(orgService.createOrg.mock.calls[0][0]).not.toHaveProperty('again');
+    expect(orgService.createOrg.mock.calls[1][0].again).toBe(true);
     const [first, second] = orgService.createOrg.mock.calls.map((c) => c[0].createKey);
     expect(first).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(second).toBe(first);

@@ -314,6 +314,7 @@ export async function createOrg(
         trainsHere: req.trainsHere,
         agreed: req.agreed,
         createKey: req.createKey ?? null,
+        again: req.again ?? false,
         // §4.0 step 1's owner row starts with the owner role's whole set. Same
         // source as an appointment's, so "what does an owner start with" has
         // one answer in one place.

@@ -99,7 +99,7 @@ d("the free trial's doors after the two passes (real Postgres)", () => {
   };
 
   let gymSeq = 0;
-  const createGym = (owner: Account, opts: { createKey?: string; ip?: string } = {}) =>
+  const createGym = (owner: Account, opts: { createKey?: string; ip?: string; typed?: Record<string, unknown> } = {}) =>
     api().inject({
       method: "POST",
       url: "/v1/orgs",
@@ -113,6 +113,7 @@ d("the free trial's doors after the two passes (real Postgres)", () => {
         country: "IN",
         timezone: "Asia/Kolkata",
         ...(opts.createKey === undefined ? {} : { createKey: opts.createKey }),
+        ...opts.typed,
       }),
     });
   const makeGym = async (owner: Account): Promise<string> => {
@@ -274,6 +275,59 @@ d("the free trial's doors after the two passes (real Postgres)", () => {
       await makeGym(owner);
       await makeGym(owner);
       expect(await sql`SELECT 1 FROM gyms WHERE owner_user_id = ${owner.userId}`).toHaveLength(4);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    "a press after a lost answer keeps what the owner last typed, on the one gym, until it is on a plan",
+    async () => {
+      const owner = await makeUser();
+      const createKey = randomUUID();
+      const held = async () =>
+        (
+          await sql<Record<string, unknown>[]>`
+            SELECT name, city, country, currency_display, org_type, timezone, billing_mobile FROM gyms WHERE owner_user_id = ${owner.userId}`
+        ).map((row) => ({ ...row }));
+      const first = await createGym(owner, { createKey, typed: { name: `Trial Passes Lost ${run}`, billingMobile: "98765 43210" } });
+      expect(first.statusCode, first.body).toBe(201);
+      const gymId = (JSON.parse(first.body) as { org: { id: string } }).org.id;
+      const asMade = { name: `Trial Passes Lost ${run}`, city: "Pune", country: "IN", currency_display: "INR", org_type: "gym", timezone: "Asia/Kolkata", billing_mobile: "+919876543210" };
+      expect(await held()).toEqual([asMade]);
+
+      // The first press arriving late, or sent twice, never says it follows another: it changes nothing.
+      const corrected = { name: `Trial Passes Found ${run}`, city: "Austin", country: "US", orgType: "studio", timezone: "America/Chicago" };
+      expect((await createGym(owner, { createKey, typed: corrected })).statusCode).toBe(201);
+      expect(await held()).toEqual([asMade]);
+
+      // Corrected and pressed again: the same gym, in the country and the money on the screen, its mobile gone with India.
+      const again = await createGym(owner, { createKey, typed: { ...corrected, again: true } });
+      expect(again.statusCode, again.body).toBe(201);
+      expect((JSON.parse(again.body) as { org: Record<string, unknown> }).org).toMatchObject({ id: gymId, country: "US", currencyDisplay: "USD", orgType: "studio", city: "Austin" });
+      const asCorrected = { name: corrected.name, city: "Austin", country: "US", currency_display: "USD", org_type: "studio", timezone: "America/Chicago", billing_mobile: null };
+      expect(await held()).toEqual([asCorrected]);
+      const noted = await sql<{ meta: { changed?: string[]; country?: string | null } }[]>`
+        SELECT meta FROM audit_log WHERE gym_id = ${gymId} AND action = 'org.updated'`;
+      expect(noted).toHaveLength(1);
+      expect(noted[0]?.meta).toMatchObject({ country: "IN", currencyDisplay: "INR" });
+      expect(noted[0]?.meta.changed).toEqual(["name", "city", "country", "currencyDisplay", "orgType", "timezone", "billingMobile"]);
+      // Pressed once more with nothing new: nothing is written.
+      expect((await createGym(owner, { createKey, typed: { ...corrected, again: true } })).statusCode).toBe(201);
+      expect(await sql`SELECT 1 FROM audit_log WHERE gym_id = ${gymId} AND action = 'org.updated'`).toHaveLength(1);
+
+      // A country no business may be in is refused, and the gym stays as it was.
+      expect(body(await createGym(owner, { createKey, typed: { ...corrected, country: "DE", again: true } })).error).toBe("country_unsupported");
+      expect(await held()).toEqual([asCorrected]);
+
+      // Somebody else with the key makes a gym of their own.
+      const other = await makeUser();
+      expect((await createGym(other, { createKey, typed: { country: "GB", again: true } })).statusCode).toBe(201);
+      expect(await held()).toEqual([asCorrected]);
+
+      // On a trial the gym is in use: Settings changes it from there, never this form.
+      expect(body(await press(owner, gymId)).outcome).toBe("started");
+      expect((await createGym(owner, { createKey, typed: { country: "IN", again: true } })).statusCode).toBe(201);
+      expect(await held()).toEqual([asCorrected]);
     },
     TIMEOUT_MS,
   );
