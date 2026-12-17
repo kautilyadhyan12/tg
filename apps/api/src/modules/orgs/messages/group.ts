@@ -3,21 +3,28 @@
 // Staff tick people on the Members list, read who will get it and who won't, type one
 // message, and it lands in each person's inbox in the app. `groupMessagePlan` is the ONE
 // rule that decides who is sent it: only somebody selected, on this gym's list now, with
-// one live app account that has not switched these messages off.
+// one live app account that has not switched these messages off. An offer or greeting
+// (`news`, 28b) also leaves out whoever already had `GYM_OFFERS_A_WEEK` from this gym this
+// week (`newsMessagePlan`); a notice always goes. A blank ("[day]") is never sent.
 //
 // Gates in CLAUDE.md §4's order: privilege (and a live plan, for the send), then the rate
 // limit, then the handler.
 import {
   GYM_GROUP_MESSAGES_A_DAY,
   GYM_GROUP_MESSAGE_BOX_NAMES_MAX,
+  GYM_NOTICES_A_DAY,
+  GYM_OFFERS_A_WEEK,
   GYM_GROUP_MESSAGE_PROBLEM_WORDS,
   GYM_GROUP_MESSAGE_WORDS,
   GYM_MESSAGE_KEPT_DAYS,
   GYM_SENT_MESSAGES_KEPT_DAYS,
   GYM_SENT_MESSAGES_PAGE,
+  groupMessageBlankWords,
+  groupMessageBlanks,
   groupMessageProblem,
   tidyGroupMessage,
   type GymGroupMessageDone,
+  type GymGroupMessageKind,
   type GymGroupMessageKeptReason,
   type GymGroupMessagePerson,
   type GymGroupMessagePreview,
@@ -28,7 +35,7 @@ import {
   type GymSentMessagesQuery,
 } from "@app/shared";
 import { createHash } from "node:crypto";
-import type { Sql } from "postgres";
+import type { Sql, TransactionSql } from "postgres";
 import { insertAudit } from "../repo.js";
 import { OrgsError, requirePrivilege, requireWritablePrivilege } from "../service.js";
 import { lockGym } from "../memberList/repo.js";
@@ -78,6 +85,22 @@ export function groupMessagePlan(rows: readonly groupRepo.GroupStateRow[], selec
   return { send, kept };
 }
 
+/** WHO AN OFFER OR GREETING GOES TO: who a notice goes to, but those who already had
+ *  `GYM_OFFERS_A_WEEK` offers or greetings from this gym this week, who are kept out with
+ *  that reason. `offersThisWeek` is how many each account has had, by the account. */
+export function newsMessagePlan(plan: GroupPlan, offersThisWeek: ReadonlyMap<string, number>): GroupPlan & { weekFull: GymGroupMessagePerson[] } {
+  const send: GroupPlan["send"] = [];
+  const weekFull: GymGroupMessagePerson[] = [];
+  for (const person of plan.send) {
+    if ((offersThisWeek.get(person.userId) ?? 0) >= GYM_OFFERS_A_WEEK) weekFull.push({ entryId: person.entryId, name: person.name });
+    else send.push(person);
+  }
+  if (weekFull.length === 0) return { send, kept: plan.kept, weekFull };
+  // Named with the other reasons, before the count of those no longer on the list.
+  const kept = [...plan.kept.filter((group) => group.reason !== "gone"), { reason: "week_full" as const, people: weekFull, count: weekFull.length }, ...plan.kept.filter((group) => group.reason === "gone")];
+  return { send, kept, weekFull };
+}
+
 /** Who exactly the box will send it to: the gym, and each record with the app account it
  *  goes to, in order. */
 function sendDigestOf(gymId: string, send: readonly { entryId: string; userId: string }[]): string {
@@ -86,17 +109,48 @@ function sendDigestOf(gymId: string, send: readonly { entryId: string; userId: s
     .digest("hex");
 }
 
-const leftOf = (sent: number): number => Math.max(0, GYM_GROUP_MESSAGES_A_DAY - sent);
+/** How many more of each kind the gym can send today. */
+const leftOf = (sent: groupRepo.SentToday): { leftToday: number; noticesLeftToday: number } => ({
+  leftToday: Math.max(0, GYM_GROUP_MESSAGES_A_DAY - sent.news),
+  noticesLeftToday: Math.max(0, GYM_NOTICES_A_DAY - sent.notice),
+});
 
-function previewOf(gymId: string, plan: GroupPlan, selected: number, sentToday: number): GymGroupMessagePreview {
+const firstNames = (people: readonly GymGroupMessagePerson[]): GymGroupMessagePerson[] =>
+  people.slice(0, GYM_GROUP_MESSAGE_BOX_NAMES_MAX).map(({ entryId, name }) => ({ entryId, name }));
+
+/** Both kinds' people, the offers and greetings each account has had this week read once. */
+async function plansOf(
+  sql: Sql | TransactionSql,
+  gymId: string,
+  ids: readonly string[],
+  today: string,
+): Promise<{ notice: GroupPlan; news: ReturnType<typeof newsMessagePlan> }> {
+  const notice = groupMessagePlan(await groupRepo.groupStateOf(sql, gymId, ids), ids.length);
+  const had = await groupRepo.offersThisWeek(
+    sql,
+    gymId,
+    notice.send.map((person) => person.userId),
+    today,
+  );
+  return { notice, news: newsMessagePlan(notice, had) };
+}
+
+function previewOf(gymId: string, plans: { notice: GroupPlan; news: ReturnType<typeof newsMessagePlan> }, selected: number, sentToday: groupRepo.SentToday): GymGroupMessagePreview {
   // The box names the first people of each group and counts the rest.
+  const { notice, news } = plans;
   return {
     selected,
-    sendCount: plan.send.length,
-    send: plan.send.slice(0, GYM_GROUP_MESSAGE_BOX_NAMES_MAX).map(({ entryId, name }) => ({ entryId, name })),
-    kept: plan.kept.map((group) => ({ ...group, people: group.people.slice(0, GYM_GROUP_MESSAGE_BOX_NAMES_MAX) })),
-    leftToday: leftOf(sentToday),
-    sendDigest: sendDigestOf(gymId, plan.send),
+    sendCount: notice.send.length,
+    send: firstNames(notice.send),
+    kept: notice.kept.map((group) => ({ ...group, people: firstNames(group.people) })),
+    sendDigest: sendDigestOf(gymId, notice.send),
+    news: {
+      sendCount: news.send.length,
+      send: firstNames(news.send),
+      weekFull: { count: news.weekFull.length, people: firstNames(news.weekFull) },
+      sendDigest: sendDigestOf(gymId, news.send),
+    },
+    ...leftOf(sentToday),
   };
 }
 
@@ -115,8 +169,8 @@ export async function previewGroupMessage(
   const ids = await selectedIds(deps, gymId, request.selection, userId);
   const gym = await gymNow(deps.sql, gymId, deps.now());
   if (gym === null) throw gymNotFound();
-  const [rows, sentToday] = await Promise.all([groupRepo.groupStateOf(deps.sql, gymId, ids), groupRepo.sentOnDay(deps.sql, gymId, gym.today)]);
-  return previewOf(gymId, groupMessagePlan(rows, ids.length), ids.length, sentToday);
+  const [plans, sentToday] = await Promise.all([plansOf(deps.sql, gymId, ids, gym.today), groupRepo.sentOnDay(deps.sql, gymId, gym.today)]);
+  return previewOf(gymId, plans, ids.length, sentToday);
 }
 
 /** The people who would get it are not the ones the box named: nothing was sent, and this
@@ -129,8 +183,9 @@ export class GroupPeopleChanged extends Error {
 
 /** Send the message to the people selected. A "Select all" is resolved first, against its
  *  own digest (`selection_changed`); who is sent it is then worked out again with the gym
- *  held, and it goes only if those are exactly the people the box named. The same box
- *  pressed twice sends once. Null when the rate limit has answered. */
+ *  held, for the message's kind, and it goes only if those are exactly the people the box
+ *  named. A blank left in it and nothing goes. The same box pressed twice sends once. Null
+ *  when the rate limit has answered. */
 export async function sendGroupMessage(
   deps: MemberListDeps,
   userId: string,
@@ -143,8 +198,11 @@ export async function sendGroupMessage(
   const body = tidyGroupMessage(request.body);
   const problem = groupMessageProblem(body);
   if (problem !== null) throw new OrgsError(400, `group_message_${problem}`, GYM_GROUP_MESSAGE_PROBLEM_WORDS[problem]);
+  const blanks = groupMessageBlanks(body);
+  if (blanks.length > 0) throw new OrgsError(400, "group_message_blank", groupMessageBlankWords(blanks));
   const words = badWordsIn(body);
   if (words.length > 0) throw new OrgsError(400, "group_message_bad_words", GYM_GROUP_MESSAGE_WORDS.bad_words(words));
+  const kind: GymGroupMessageKind = request.kind;
   const ids = await selectedIds(deps, gymId, request.selection, userId);
   return await deps.sql.begin(async (tx): Promise<GymGroupMessageDone> => {
     // The gym's row: a join, a removal and another send wait, so the day's count and the
@@ -156,18 +214,21 @@ export async function sendGroupMessage(
     const sentToday = await groupRepo.sentOnDay(tx, gymId, gym.today);
     const before = await groupRepo.byKey(tx, gymId, request.key);
     if (before !== null) {
-      // The same press again. With other words it is another message, and it has not gone.
-      if (before.body !== body) throw new OrgsError(409, "group_message_earlier_sent", GYM_GROUP_MESSAGE_WORDS.earlier_sent(before.people));
-      return { sent: before.people, kept: [], leftToday: leftOf(sentToday) };
+      // The same press again. With other words, or as the other kind, it is another message, and it has not gone.
+      if (before.body !== body || (before.kind ?? "news") !== kind) throw new OrgsError(409, "group_message_earlier_sent", GYM_GROUP_MESSAGE_WORDS.earlier_sent(before.people));
+      return { sent: before.people, kept: [], ...leftOf(sentToday) };
     }
-    if (sentToday >= GYM_GROUP_MESSAGES_A_DAY) throw new OrgsError(409, "group_messages_day_full", GYM_GROUP_MESSAGE_WORDS.day_full);
-    const plan = groupMessagePlan(await groupRepo.groupStateOf(tx, gymId, ids), ids.length);
+    if (kind === "news" && sentToday.news >= GYM_GROUP_MESSAGES_A_DAY) throw new OrgsError(409, "group_messages_day_full", GYM_GROUP_MESSAGE_WORDS.day_full);
+    if (kind === "notice" && sentToday.notice >= GYM_NOTICES_A_DAY) throw new OrgsError(409, "group_notices_day_full", GYM_GROUP_MESSAGE_WORDS.notices_day_full);
+    // Who already had three this week is read here, with the gym held: another send waits.
+    const plans = await plansOf(tx, gymId, ids, gym.today);
+    const plan = plans[kind];
     if (plan.send.length !== request.sendCount || sendDigestOf(gymId, plan.send) !== request.sendDigest) {
-      throw new GroupPeopleChanged(previewOf(gymId, plan, ids.length, sentToday));
+      throw new GroupPeopleChanged(previewOf(gymId, plans, ids.length, sentToday));
     }
     const written = await groupRepo.insertGroupMessage(
       tx,
-      { gymId, sentBy: userId, body, gymDay: gym.today, sendKey: request.key, userIds: plan.send.map((person) => person.userId) },
+      { gymId, sentBy: userId, body, kind, gymDay: gym.today, sendKey: request.key, userIds: plan.send.map((person) => person.userId) },
       now,
       GYM_MESSAGE_KEPT_DAYS,
     );
@@ -179,9 +240,10 @@ export async function sendGroupMessage(
       action: "org.group_message_sent",
       targetType: "group_message",
       targetId: written.id,
-      meta: { people: String(written.sent) },
+      meta: { people: String(written.sent), kind },
     });
-    return { sent: written.sent, kept: plan.kept.map(({ reason, count }) => ({ reason, count })), leftToday: leftOf(sentToday + 1) };
+    const after = { ...sentToday, [kind]: sentToday[kind] + 1 };
+    return { sent: written.sent, kept: plan.kept.map(({ reason, count }) => ({ reason, count })), ...leftOf(after) };
   });
 }
 
@@ -212,9 +274,16 @@ export async function readSentMessages(
   ]);
   const shown = rows.slice(0, GYM_SENT_MESSAGES_PAGE);
   return {
-    messages: shown.map((row) => ({ id: row.id, body: row.body, sentByName: row.sentByName, sentAt: row.sentAt.toISOString(), people: row.people })),
+    messages: shown.map((row) => ({
+      id: row.id,
+      kind: row.onePerson ? ("come_back" as const) : row.kind,
+      body: row.body,
+      sentByName: row.sentByName,
+      sentAt: row.sentAt.toISOString(),
+      people: row.people,
+    })),
     next: rows.length > GYM_SENT_MESSAGES_PAGE ? (shown[shown.length - 1]?.id ?? null) : null,
-    leftToday: leftOf(sentToday),
+    ...leftOf(sentToday),
   };
 }
 

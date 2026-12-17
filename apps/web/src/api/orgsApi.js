@@ -196,6 +196,8 @@ import {
   gymGroupMessagePreviewSchema,
   gymSentMessagePeopleResponseSchema,
   gymSentMessagesResponseSchema,
+  gymOwnReadyMadeSavedResponseSchema,
+  gymReadyMadeResponseSchema,
 } from '@app/shared';
 import authApi from './authApi';
 // The API's error replies read the same way everywhere (`apiErrors.js`, which a business's website uses alone, Q6).
@@ -1836,6 +1838,15 @@ export const orgService = {
     readThrough(gymGroupMessagePreviewResponseSchema, 'who would get it', authApi.post(`${tagsUrl(gymId)}/selected/message-preview`, { selection })),
   sendGroupMessage: (gymId, body) =>
     readThrough(gymGroupMessageDoneResponseSchema, 'that message', authApi.post(`${tagsUrl(gymId)}/selected/message`, body)),
+  // Ready-made messages (28b): the business's own, and what decides which of the app's it sees; its own
+  // saved, changed and removed (28c). `body` is { title, kind, words }.
+  getReadyMade: (gymId) => readThrough(gymReadyMadeResponseSchema, 'your ready-made messages', authApi.get(`${tagsUrl(gymId)}/ready-made-messages`)),
+  saveReadyMade: (gymId, body) =>
+    readThrough(gymOwnReadyMadeSavedResponseSchema, 'that ready-made message', authApi.post(`${tagsUrl(gymId)}/ready-made-messages`, body)),
+  changeReadyMade: (gymId, messageId, body) =>
+    readThrough(gymOwnReadyMadeSavedResponseSchema, 'that ready-made message', authApi.put(`${tagsUrl(gymId)}/ready-made-messages/${encodeURIComponent(messageId)}`, body)),
+  removeReadyMade: (gymId, messageId) =>
+    readThrough(gymReadyMadeResponseSchema, 'your ready-made messages', authApi.delete(`${tagsUrl(gymId)}/ready-made-messages/${encodeURIComponent(messageId)}`)),
   // Ask to add card (18d-vii): who would be asked and who won't, then the press.
   previewCardRequest: (gymId, selection) =>
     readThrough(cardRequestPreviewResponseSchema, 'who would be asked', authApi.post(`${tagsUrl(gymId)}/selected/card-request-preview`, { selection })),

@@ -15,6 +15,7 @@ import MemberListPerson from './MemberListPerson';
 import { Refusal } from './MemberListTags';
 import { AskSheet } from '../../components/console/ConsoleBoxes';
 import { initialsOf, sentByDay, sentGoneWords, sentTime, sentToWords, sentTodayWords } from './memberListPeople';
+import { KindTag } from './MessageReadyMade';
 
 // SENT MESSAGES (spec Part 3 §16.8; ROADMAP 20f-ii): the messages this gym sent to the
 // people it chose, newest first under a heading for each day, twenty at a time: who sent
@@ -119,7 +120,7 @@ export default function MembersSentMessages() {
   const may = privileges.includes('members.confirm');
   const readOnly = consoleIsReadOnly(org);
 
-  const [page, setPage] = useState({ loading: true, error: null, messages: [], next: null, leftToday: null });
+  const [page, setPage] = useState({ loading: true, error: null, messages: [], next: null, leftToday: null, noticesLeftToday: null });
   const [tick, setTick] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
   /** The message whose names are open. */
@@ -138,7 +139,7 @@ export default function MembersSentMessages() {
         if (live) setPage({ loading: false, error: null, ...res.data.page });
       },
       (err) => {
-        if (live) setPage({ loading: false, error: errorText(err, "We couldn't load your sent messages."), messages: [], next: null, leftToday: null });
+        if (live) setPage({ loading: false, error: errorText(err, "We couldn't load your sent messages."), messages: [], next: null, leftToday: null, noticesLeftToday: null });
       },
     );
     return () => {
@@ -154,7 +155,7 @@ export default function MembersSentMessages() {
       setPage((was) => {
         // A message already shown is never drawn twice.
         const have = new Set(was.messages.map((one) => one.id));
-        return { ...was, error: null, messages: [...was.messages, ...more.messages.filter((one) => !have.has(one.id))], next: more.next, leftToday: more.leftToday };
+        return { ...was, error: null, messages: [...was.messages, ...more.messages.filter((one) => !have.has(one.id))], next: more.next, leftToday: more.leftToday, noticesLeftToday: more.noticesLeftToday };
       });
     } catch (err) {
       setPage((was) => ({ ...was, error: errorText(err, "We couldn't load more.") }));
@@ -267,8 +268,8 @@ export default function MembersSentMessages() {
               nothing sends none, so it has neither. */}
           {!readOnly && page.leftToday !== null ? (
             <section className="c-card px-4 py-3.5 md:px-5 flex flex-wrap items-center gap-x-4 gap-y-3" data-testid="sent-today">
-              <p className="c-s15 c-t1 m-0 flex-1 min-w-[220px]">{sentTodayWords(page.leftToday, words.people)}</p>
-              {page.leftToday > 0 ? (
+              <p className="c-s15 c-t1 m-0 flex-1 min-w-[220px]">{sentTodayWords(page.leftToday, page.noticesLeftToday, words.people)}</p>
+              {page.leftToday > 0 || page.noticesLeftToday > 0 ? (
                 <Link to={back} className="c-btn c-btn-soft c-btn-lg" data-testid="sent-send-one">
                   {`Go to ${words.people}`}
                 </Link>
@@ -290,7 +291,14 @@ export default function MembersSentMessages() {
                     </span>
                     <p className="m-0 flex flex-col flex-1 min-w-0" data-testid="sent-message-by">
                       <span className="c-s15 c-w6 c-t1 c-ell">{one.sentByName ?? MEMBER_NOTE_NO_AUTHOR_WORDS}</span>
-                      <span className="c-s14 c-t2 c-num">{sentTime(one.sentAt, org?.timezone, org?.clockFormat)}</span>
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="c-s14 c-t2 c-num">{sentTime(one.sentAt, org?.timezone, org?.clockFormat)}</span>
+                        {one.kind !== null ? (
+                          <span data-testid="sent-message-kind">
+                            <KindTag kind={one.kind} />
+                          </span>
+                        ) : null}
+                      </span>
                     </p>
                   </div>
                   <button

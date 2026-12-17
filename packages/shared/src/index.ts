@@ -125,6 +125,7 @@ export * from "./gymMessages.js";
 export * from "./gymMessageMemberships.js";
 export * from "./gymClassReminders.js";
 export * from "./gymGroupMessages.js";
+export * from "./readyMadeMessages.js";
 export * from "./atRisk.js";
 export * from "./staffActivity.js";
 export * from "./register.js";

@@ -409,6 +409,8 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     '../../pages/console/MemberListDelete.jsx',
     '../../pages/console/MemberListTags.jsx',
     '../../pages/console/MemberListMessage.jsx',
+    // 28b: the ready-made messages the Send message box opens.
+    '../../pages/console/MessageReadyMade.jsx',
     '../../pages/console/MemberListCardAsk.jsx',
     '../../pages/console/MemberListInvite.jsx',
     // V3b-i: In the app, a person opened from it, Waiting to join, and Sent messages' own page.
