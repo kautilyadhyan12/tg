@@ -26,12 +26,10 @@ export type OwnPlanExtra = z.infer<typeof ownPlanExtraSchema>;
 /** The person pays for a plan of their own: what it still adds over this gym's, and
  *  where it is cancelled (only the person can: an App Store or Google Play plan is
  *  theirs, a web one was bought by them). */
-export const yourPlanSchema = z
-  .object({
-    extras: z.array(ownPlanExtraSchema),
-    cancelAt: z.enum(["app_store", "where_bought"]),
-  })
-  .strict();
+export const yourPlanSchema = z.object({
+  extras: z.array(ownPlanExtraSchema),
+  cancelAt: z.enum(["app_store", "where_bought"]),
+});
 export type YourPlan = z.infer<typeof yourPlanSchema>;
 
 /** "a day", "a month", or "during the free trial" for a business's trial (Kd, 2026-12-16). */
@@ -85,20 +83,19 @@ export function yourPlanWords(gymName: string, plan: YourPlan): { lead: string; 
 
 /** One invitation the signed-in person may answer. A declined one stays listed, with
  *  Join, while the person is still on the gym's list (RULINGS 2026-09-23). Not strict, nor
- *  the answer around it: only the phone and the console read them, and a phone already
- *  installed must still read an answer a later server adds a field to (14e-ii). */
+ *  the answer around it, its gym, its plan or its waiver: only the phone and the console
+ *  read them, and a phone already installed drops a field a later server adds to any of
+ *  them (14e-ii). A plan's extras stay strict, each kind of extra being drawn by name. */
 export const myInvitationSchema = z
   .object({
     id: z.uuid(),
     state: z.enum(["pending", "declined"]),
-    gym: z
-      .object({
-        id: z.uuid(),
-        name: z.string(),
-        city: z.string().nullable(),
-        orgType: orgTypeSchema,
-      })
-      .strict(),
+    gym: z.object({
+      id: z.uuid(),
+      name: z.string(),
+      city: z.string().nullable(),
+      orgType: orgTypeSchema,
+    }),
     /** False while the gym has no live plan: Join would be refused, so the screen says
      *  so before the tap. */
     canTakeMembers: z.boolean(),
@@ -107,7 +104,7 @@ export const myInvitationSchema = z
     /** Null unless the person pays for a plan of their own and the gym can take them. */
     yourPlan: yourPlanSchema.nullable().default(null),
     /** The waiver the gym asks a person to agree to before Join (3e-i), or null. */
-    waiver: waiverToReadSchema.nullable().default(null),
+    waiver: z.object(waiverToReadSchema.shape).nullable().default(null),
     /** Under 18 by their own date of birth, the list of a business they belong to, or this business's one record at
      *  their address (14e-ii): Join keeps no signature of theirs, and a parent or guardian signs the waiver at the front
      *  desk. */

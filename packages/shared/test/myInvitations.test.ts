@@ -31,6 +31,17 @@ describe("My invitations, as a phone reads it", () => {
     expect(Object.keys(read)).toEqual(["address", "addressProved", "invitations"]);
   });
 
+  it("still reads it when a later server adds a field to its business, its plan or its waiver (re-check, Low)", () => {
+    const waiver = { id: "3e4f5a6b-7c8d-4e9f-8a1b-2c3d4e5f6a7b", version: 1, text: "I train at my own risk." };
+    const yourPlan = { extras: [], cancelAt: "app_store" };
+    const read = myInvitationsResponseSchema.parse({
+      address: "ravi@example.com",
+      addressProved: true,
+      invitations: [{ ...invitation, gym: { ...invitation.gym, laterField: 1 }, yourPlan: { ...yourPlan, laterField: 1 }, waiver: { ...waiver, laterField: 1 } }],
+    });
+    expect(read.invitations).toEqual([{ ...invitation, yourPlan, waiver }]);
+  });
+
   it("reads an answer from a server before 14e-ii, with no `minor`, as an adult's", () => {
     const before = Object.fromEntries(Object.entries(invitation).filter(([key]) => key !== "minor"));
     const read = myInvitationsResponseSchema.parse({ address: "ravi@example.com", addressProved: true, invitations: [before] });
