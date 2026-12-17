@@ -113,16 +113,32 @@ export function oldestOwedInvoice(subscriptionId: string, invoices: readonly Raz
   return oldest;
 }
 
+/** Razorpay's own clock may stamp a month's payment a little before that month's start; one paid longer before it than this
+ *  (in seconds) is an earlier month's. */
+const MONTH_START_SLACK_S = 60 * 60;
+
 /** The newest bill this plan has paid: the payment behind it and when it was paid (Unix seconds), each null when the bill
- *  does not say; or null when no bill shows as paid. */
-export function newestPaidBill(subscriptionId: string, invoices: readonly RazorpayInvoice[]): { paymentRef: string | null; paidAt: number | null } | null {
+ *  does not say; or null when no bill shows as paid. With `monthStart` (Unix seconds), a bill paid before that month began
+ *  is not its payment: Razorpay may say the month is paid before it lists the bill, and last month's says nothing of it. */
+export function newestPaidBill(
+  subscriptionId: string,
+  invoices: readonly RazorpayInvoice[],
+  monthStart: number | null = null,
+): { paymentRef: string | null; paidAt: number | null } | null {
   let newest: { paymentRef: string | null; paidAt: number | null; at: number } | null = null;
   for (const invoice of invoices) {
     if (invoice.subscription_id !== subscriptionId || invoice.status !== "paid") continue;
+    if (monthStart !== null && invoice.paid_at != null && invoice.paid_at < monthStart - MONTH_START_SLACK_S) continue;
     const at = invoice.paid_at ?? invoiceTime(invoice);
     if (newest === null || at >= newest.at) newest = { paymentRef: invoice.payment_id ?? null, paidAt: invoice.paid_at ?? null, at };
   }
   return newest === null ? null : { paymentRef: newest.paymentRef, paidAt: newest.paidAt };
+}
+
+/** How many payments of this plan Razorpay's record says it took: its months (`paid_count`), at least one once it is
+ *  `active`, and `addOn`, a bigger size's rest of the month, which Razorpay does not count among them. */
+export function paymentsTaken(sub: Pick<RazorpaySubscription, "status" | "paid_count">, addOn: boolean): number {
+  return Math.max(sub.paid_count, sub.status === "active" ? 1 : 0) + (addOn ? 1 : 0);
 }
 
 /** Where a payment came from, as Razorpay marks it: India's price list is paid only from India (Kd, RULINGS 2026-12-09;

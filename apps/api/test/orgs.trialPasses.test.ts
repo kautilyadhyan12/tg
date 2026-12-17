@@ -301,7 +301,7 @@ d("the free trial's doors after the two passes (real Postgres)", () => {
       expect(await held()).toEqual([asMade]);
 
       // Corrected and pressed again: the same gym, in the country and the money on the screen, its mobile gone with India.
-      const again = await createGym(owner, { createKey, typed: { ...corrected, again: true } });
+      const again = await createGym(owner, { createKey, typed: { ...corrected, press: 2 } });
       expect(again.statusCode, again.body).toBe(201);
       expect((JSON.parse(again.body) as { org: Record<string, unknown> }).org).toMatchObject({ id: gymId, country: "US", currencyDisplay: "USD", orgType: "studio", city: "Austin" });
       const asCorrected = { name: corrected.name, city: "Austin", country: "US", currency_display: "USD", org_type: "studio", timezone: "America/Chicago", billing_mobile: null };
@@ -312,22 +312,63 @@ d("the free trial's doors after the two passes (real Postgres)", () => {
       expect(noted[0]?.meta).toMatchObject({ country: "IN", currencyDisplay: "INR" });
       expect(noted[0]?.meta.changed).toEqual(["name", "city", "country", "currencyDisplay", "orgType", "timezone", "billingMobile"]);
       // Pressed once more with nothing new: nothing is written.
-      expect((await createGym(owner, { createKey, typed: { ...corrected, again: true } })).statusCode).toBe(201);
+      expect((await createGym(owner, { createKey, typed: { ...corrected, press: 4 } })).statusCode).toBe(201);
       expect(await sql`SELECT 1 FROM audit_log WHERE gym_id = ${gymId} AND action = 'org.updated'`).toHaveLength(1);
 
+      // 4c: the third press, arriving after the fourth, puts nothing back; nor does the second, sent twice.
+      for (const press of [3, 2]) {
+        expect((await createGym(owner, { createKey, typed: { country: "GB", timezone: "Europe/London", press } })).statusCode).toBe(201);
+        expect(await held()).toEqual([asCorrected]);
+      }
+
       // A country no business may be in is refused, and the gym stays as it was.
-      expect(body(await createGym(owner, { createKey, typed: { ...corrected, country: "DE", again: true } })).error).toBe("country_unsupported");
+      expect(body(await createGym(owner, { createKey, typed: { ...corrected, country: "DE", press: 5 } })).error).toBe("country_unsupported");
       expect(await held()).toEqual([asCorrected]);
 
       // Somebody else with the key makes a gym of their own.
       const other = await makeUser();
-      expect((await createGym(other, { createKey, typed: { country: "GB", again: true } })).statusCode).toBe(201);
+      expect((await createGym(other, { createKey, typed: { country: "GB", press: 6 } })).statusCode).toBe(201);
       expect(await held()).toEqual([asCorrected]);
 
       // On a trial the gym is in use: Settings changes it from there, never this form.
       expect(body(await press(owner, gymId)).outcome).toBe("started");
-      expect((await createGym(owner, { createKey, typed: { country: "IN", again: true } })).statusCode).toBe(201);
+      expect((await createGym(owner, { createKey, typed: { country: "IN", press: 7 } })).statusCode).toBe(201);
       expect(await held()).toEqual([asCorrected]);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    "4c: the press that made the gym was itself the third: the first two, arriving after it, change nothing",
+    async () => {
+      const owner = await makeUser();
+      const createKey = randomUUID();
+      const gymId = (JSON.parse((await createGym(owner, { createKey, typed: { country: "US", timezone: "America/Chicago", press: 3 } })).body) as { org: { id: string } }).org.id;
+      for (const typed of [{ country: "GB", press: 2 }, { country: "IN" }]) expect((await createGym(owner, { createKey, typed })).statusCode).toBe(201);
+      expect((await sql`SELECT country, currency_display FROM gyms WHERE id = ${gymId}`)[0]).toEqual({ country: "US", currency_display: "USD" });
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    "4c: an archived gym takes nothing from a press again, and a press that changes a gym counts towards the hour's limit while one that changes nothing is given back",
+    async () => {
+      const owner = await makeUser();
+      const createKey = randomUUID();
+      const gymId = (JSON.parse((await createGym(owner, { createKey })).body) as { org: { id: string } }).org.id;
+      // One made. Repeats that change nothing are free, however many.
+      for (let i = 0; i < 6; i++) expect((await createGym(owner, { createKey, typed: { name: `Trial Passes Same ${run}`, press: 1 } })).statusCode).toBe(201);
+      // Each of these changes its city: four more and the hour's five are used.
+      for (let press = 2; press <= 5; press++) expect((await createGym(owner, { createKey, typed: { city: `City ${String(press)}`, press } })).statusCode).toBe(201);
+      expect((await createGym(owner, { createKey, typed: { city: "One Too Many", press: 6 } })).statusCode).toBe(429);
+      expect((await sql`SELECT city FROM gyms WHERE id = ${gymId}`)[0]).toEqual({ city: "City 5" });
+
+      const another = await makeUser();
+      const anotherKey = randomUUID();
+      const archived = (JSON.parse((await createGym(another, { createKey: anotherKey })).body) as { org: { id: string } }).org.id;
+      await sql`UPDATE gyms SET status = 'archived' WHERE id = ${archived}`;
+      expect((await createGym(another, { createKey: anotherKey, typed: { country: "GB", press: 2 } })).statusCode).toBe(201);
+      expect((await sql`SELECT country FROM gyms WHERE id = ${archived}`)[0]).toEqual({ country: "IN" });
     },
     TIMEOUT_MS,
   );
@@ -344,7 +385,7 @@ d("the free trial's doors after the two passes (real Postgres)", () => {
       try {
         await other.begin(async (tx) => {
           await tx`SELECT 1 FROM gyms WHERE id = ${gymId} FOR UPDATE`;
-          waiting = createGym(owner, { createKey, typed: { country: "US", timezone: "America/Chicago", again: true } });
+          waiting = createGym(owner, { createKey, typed: { country: "US", timezone: "America/Chicago", press: 2 } });
           void waiting.then(() => undefined);
           // Until the press is waiting for this gym's lock.
           for (let i = 0; i < 100; i++) {

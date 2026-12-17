@@ -456,6 +456,20 @@ describe('the forced trial prompt', () => {
     expect(screen.queryByRole('button', { name: /start your 15-day free trial/i })).toBeNull();
   });
 
+  it('turns into the box that pays the bill when the server says a payment is overdue (4c)', async () => {
+    // The page was opened before the plan's payment failed, so it still offers the trial.
+    orgService.getMine.mockResolvedValueOnce(mineIs(ORG));
+    orgService.getMine.mockResolvedValue(mineIs({ ...ORG, paymentOverdue: true, paymentOverdueThrough: 'razorpay' }));
+    orgService.startTrial.mockRejectedValue({
+      response: { status: 409, data: { error: 'payment_overdue', message: 'A payment is overdue. Press Pay now on your plan to pay it and carry on.' } },
+    });
+    renderConsole(Overview);
+    expect(screen.queryByRole('button', { name: 'Pay now' })).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: /start your 15-day free trial/i }));
+    expect(await screen.findByRole('button', { name: 'Pay now' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /start your 15-day free trial/i })).toBeNull();
+  });
+
   it('turns into the PLANS, saying "this computer" once, when the door says this browser had a trial (2c)', async () => {
     orgService.getMine.mockResolvedValue(mineIs(ORG));
     orgService.startTrial.mockRejectedValue({

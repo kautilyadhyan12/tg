@@ -271,7 +271,7 @@ export async function createOrg(
   deps: OrgsDeps,
   ownerUserId: string,
   req: CreateOrgRequest,
-): Promise<{ response: CreateOrgResponse; replayed: boolean }> {
+): Promise<{ response: CreateOrgResponse; replayed: boolean; changed: boolean }> {
   // Throwaway addresses are refused at the Manage door (Stage 3 item 2b).
   const ownerEmail = await repo.findUserEmail(deps.sql, ownerUserId);
   if (ownerEmail !== null && isThrowawayEmail(ownerEmail)) {
@@ -314,7 +314,7 @@ export async function createOrg(
         trainsHere: req.trainsHere,
         agreed: req.agreed,
         createKey: req.createKey ?? null,
-        again: req.again ?? false,
+        press: req.press ?? 1,
         // §4.0 step 1's owner row starts with the owner role's whole set. Same
         // source as an appointment's, so "what does an owner start with" has
         // one answer in one place.
@@ -333,6 +333,7 @@ export async function createOrg(
           joinCode: created.code,
         }),
         replayed: created.replayed,
+        changed: created.changed,
       };
     } catch (err) {
       if (err instanceof repo.OrgNameTakenError) continue;
@@ -1195,6 +1196,12 @@ export async function requireWritableGym(deps: Pick<OrgsDeps, "sql">, org: repo.
   if (org.status !== "active") throw new OrgsError(409, "org_archived", archivedMessage(org.orgType));
 }
 
+/** What is said where a payment is overdue and paying it carries on (4c): the same from Subscribe and from the trial. */
+export const paymentOverdueMessage = (provider: string): string =>
+  provider === "razorpay"
+    ? "A payment is overdue. Press Pay now on your plan to pay it and carry on."
+    : "A payment is overdue. Update your payment method to pay it and carry on.";
+
 /** START THE GYM'S OWN FREE TRIAL.
  *
  *  **KD RULING 2026-08-27, reversing :11072 ruling 1: a gym starts its own trial,
@@ -1278,6 +1285,10 @@ export async function startOrgTrial(
         outcome: "already_subscribed",
         subscription: toOrgSubscription(outcome.subscription),
       });
+    case "payment_overdue":
+      // Subscribe's own answer (`beginRefusal`): the console shows the plan to pay in place of the trial, so only a page
+      // left open from before asks this.
+      throw new OrgsError(409, "payment_overdue", paymentOverdueMessage(outcome.provider));
     case "trial_already_used":
       // Names the rule and the ONE fact that makes it feel fair rather than
       // arbitrary — it is per person, not per gym, so "make another gym" is

@@ -403,6 +403,25 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     expect((await view(priya.access)).left).toBe(88);
   });
 
+  // The day a business's free trial becomes its plan, the plan's counter begins at nothing with scans already made that day
+  // (4c). The photo route's first look reads the day's rows; this is the counter's own rule, for presses that race past it.
+  it.each([
+    { rows: 15, counter: 3, spends: false },
+    { rows: 14, counter: 3, spends: true },
+    { rows: 3, counter: 15, spends: false }, // the counter ahead of the rows: a scan counted and not yet written down
+    { rows: 3, counter: 14, spends: true },
+    { rows: 15, counter: null, spends: false },
+    { rows: 14, counter: null, spends: true },
+  ])("4c: with $rows scans written down today and the day's counter at $counter, an extra scan is spent: $spends", async ({ rows, counter, spends }) => {
+    const priya = await signedIn("Priya");
+    holds(priya.id, [bought(`rc-tx-cap-${String(rows)}-${String(counter)}`)]);
+    await applyStorePlan(deps(), priya.id);
+    const now = new Date();
+    await sql`INSERT INTO metered_uses (user_id, feature, at) SELECT ${priya.id}, 'meal_scan', ${now} FROM generate_series(1, ${rows})`;
+    expect((await takeExtraScan(sql, { userId: priya.id, now, scannedBefore: counter })) !== null).toBe(spends);
+    expect((await view(priya.access)).left).toBe(spends ? 99 : 100);
+  });
+
   it("Kd's own number on the admin page holds whatever she bought: at 0 she scans nothing, at 3 she scans 3, and no pack is offered", async () => {
     const own = async (userId: string, n: number) => {
       await sql`INSERT INTO usage_limits (user_id, meal_scans_a_day) VALUES (${userId}, ${n})`;

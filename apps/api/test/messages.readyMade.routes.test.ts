@@ -556,7 +556,7 @@ d("ready-made messages: blanks, three offers a week, notices, and a business's o
     const gym = await makeGym("Rdym Old Gym");
     const ada = await member(gym, "Ada Old");
     await send(gym, [ada.entryId], "news", "We're closed on Monday.");
-    // Sent before 0284: the same row with no kind, as every older row has.
+    // Sent before 0285: the same row with no kind, as every older row has.
     await sql`UPDATE gym_group_messages SET kind = NULL WHERE gym_id = ${gym.id}`;
     const res = await inject("GET", `${base(gym)}/messages`, gym.owner.cookies);
     expect(res.statusCode, res.body).toBe(200);

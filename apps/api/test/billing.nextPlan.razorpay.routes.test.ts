@@ -50,6 +50,7 @@ const HOUR_MS = 60 * 60 * 1000;
 
 const BIG = "zz_rzp_next_big"; // up to 5,000 members, ₹200
 const SMALL = "zz_rzp_next_small"; // up to 1,000 members, ₹100
+const TINY = "zz_rzp_next_tiny"; // up to 1 member, ₹50
 
 type Cookies = Record<string, string>;
 interface User {
@@ -88,6 +89,7 @@ d("a new owner chooses their plan before a Razorpay plan handed over with the gy
   });
   const BIG_PLAN = razorpay.addPlan(20000);
   const SMALL_PLAN = razorpay.addPlan(10000);
+  const TINY_PLAN = razorpay.addPlan(5000);
   const logged: string[] = [];
   const log = {
     info: () => undefined,
@@ -131,6 +133,7 @@ d("a new owner chooses their plan before a Razorpay plan handed over with the gy
     for (const [code, cap, price, planId] of [
       [BIG, 5000, 20000, BIG_PLAN],
       [SMALL, 1000, 10000, SMALL_PLAN],
+      [TINY, 1, 5000, TINY_PLAN],
     ] as const) {
       await sql`
         INSERT INTO plans (code, audience, name_key, price_minor, currency, interval, seat_cap,
@@ -148,7 +151,7 @@ d("a new owner chooses their plan before a Razorpay plan handed over with the gy
 
   afterAll(async () => {
     await cleanup();
-    await sql`DELETE FROM plans WHERE code IN (${BIG}, ${SMALL})`;
+    await sql`DELETE FROM plans WHERE code IN (${BIG}, ${SMALL}, ${TINY})`;
     await app?.close();
     await releaseLock?.();
     await sql.end();
@@ -296,7 +299,7 @@ d("a new owner chooses their plan before a Razorpay plan handed over with the gy
       expect(next).toMatchObject({ status: "trialing", follows_subscription_id: old?.id, trial_seat_cap: 5000 });
       expect(next?.current_period_end?.getTime()).toBe(Math.ceil(gym.end.getTime() / 1000) * 1000);
       expect((await liveRows(gym.id)).map((r) => r.provider_ref)).toEqual([win.subscriptionId]);
-      // Its own size where that is smaller: nobody was over it, or the window would not have opened.
+      // Its own size where that is smaller: nobody was over it when the window was paid, or it would not have been placed.
       expect(await consolePlan(gym, cora)).toMatchObject({ status: "trialing", followsPaidBy: "Kd", followsPaidByYou: false, nextPlanUntil: null, seatCap: 1000 });
 
       // A day before: nothing taken from either owner.
@@ -314,6 +317,32 @@ d("a new owner chooses their plan before a Razorpay plan handed over with the gy
       expect(keptPayments(win.subscriptionId)).toHaveLength(1);
       expect(await planRow(gym.id, win.subscriptionId)).toMatchObject({ status: "active", trial_seat_cap: null });
       expect(await consolePlan(gym, cora)).toMatchObject({ status: "active", followsPaidBy: null, seatCap: 1000 });
+    }, TEST_TIMEOUT_MS);
+
+    it.each([
+      { members: 2, says: { state: "too_many_members", members: 2, seatCap: 1, charged: false } },
+      { members: 1, says: { state: "paid" } },
+    ])("4c WORST THING: a window for up to 1 member, paid when the business has $members, is the plan only where they fit; nothing is taken either way", async ({ members, says }) => {
+      const { gym, cora } = await handedOverGym();
+      const win = opened(await checkout(gym, cora, TINY));
+      // People go on joining under the old plan's bigger size while the window waits to be paid.
+      for (let i = 0; i < members; i++) {
+        const joiner = await person("Joiner");
+        await sql`INSERT INTO gym_members (gym_id, user_id) VALUES (${gym.id}, ${joiner.userId})`;
+      }
+      razorpay.authenticate(win.subscriptionId);
+      expect(await sync(gym.id, win.checkoutId, cora)).toMatchObject(says);
+      expect(keptPayments(win.subscriptionId)).toEqual([]);
+      const fits = members <= 1;
+      // Too many: ended at Razorpay, and the old plan stays the gym's, still ending with its month.
+      expect(razorpay.cancelled.includes(win.subscriptionId)).toBe(!fits);
+      expect(await planRow(gym.id, win.subscriptionId)).toMatchObject(fits ? { status: "trialing" } : { status: "expired", cancel_reason: "too_many_members" });
+      expect((await liveRows(gym.id)).map((r) => r.provider_ref)).toEqual([fits ? win.subscriptionId : gym.sub]);
+      // Asked again, the page is told the same, with the numbers counted then.
+      await sql`UPDATE gym_members SET removed_at = now() WHERE gym_id = ${gym.id}`;
+      expect(await sync(gym.id, win.checkoutId, cora)).toMatchObject(says);
+      await runAt(gym.end, -DAY_MS);
+      expect(await sql`SELECT 1 FROM billing_refunds WHERE subscription_ref = ${win.subscriptionId}`).toHaveLength(0);
     }, TEST_TIMEOUT_MS);
 
     it("4b-ii: a new owner's plan takes nothing in its window, so its first payment is a month of a running plan: from outside India, it is reported and the plan runs", async () => {

@@ -4276,7 +4276,8 @@ and the owner can choose another; a browser that hides its zone, or is in a coun
 starts it on "Choose a country", and Create waits for one. The server keeps the country sent. Create waits
 for the city too, and Gym details can't empty it. A button that is off says beside it the first thing
 still missing. Pressed again after an answer that never arrived, Create keeps what is on the screen then,
-on the one business, while it has never had a plan.
+on the one business, while it has never had a plan and is not archived. Each press says which it is, so one
+that arrives late never puts older details back (4c).
 
 **At the desk, three ways, each recorded on the bill or the sale:**
 - **The Square Terminal** (18d-vi): KWAZO sends the amount, on a bill or at Sell. For a
