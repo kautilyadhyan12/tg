@@ -159,6 +159,7 @@ d("the list of sent messages: whose it is, who may read it, and how long it is k
     expect(box.statusCode, box.body).toBe(200);
     const res = await inject("POST", `/v1/orgs/${gym.id}/member-list/selected/message`, by.cookies, {
       selection,
+      kind: "news",
       body,
       sendCount: entryIds.length,
       sendDigest: (JSON.parse(box.body) as { preview: { sendDigest: string } }).preview.sendDigest,
@@ -231,7 +232,7 @@ d("the list of sent messages: whose it is, who may read it, and how long it is k
     // In the list, who got it is a count: nobody's name or id but the sender's name. (Zed's
     // name is in the words staff typed, and nowhere else.)
     const raw = JSON.parse((await ask(iron, iron.owner.cookies)).body) as { page: { messages: Record<string, unknown>[] } };
-    expect(raw.page.messages.map((m) => Object.keys(m).sort())).toEqual([["body", "id", "people", "sentAt", "sentByName"]]);
+    expect(raw.page.messages.map((m) => Object.keys(m).sort())).toEqual([["body", "id", "kind", "people", "sentAt", "sentByName"]]);
     expect(JSON.stringify(raw)).not.toContain("Maya");
     expect(JSON.stringify(raw)).not.toContain(zed.person.userId);
     expect(JSON.stringify(raw)).not.toContain(zed.entryId);
@@ -353,7 +354,7 @@ d("the list of sent messages: whose it is, who may read it, and how long it is k
     expect(only.messages).toHaveLength(GYM_SENT_MESSAGES_PAGE);
     expect(only.next).toBeNull();
     // A gym that has sent nothing.
-    expect(await list(await makeGym("Sentm Empty"))).toEqual({ messages: [], next: null, leftToday: 3 });
+    expect(await list(await makeGym("Sentm Empty"))).toEqual({ messages: [], next: null, leftToday: 3, noticesLeftToday: 5 });
   });
 
   it("a page mark that is not an id is refused, and one of a message that is gone gives nothing", async () => {

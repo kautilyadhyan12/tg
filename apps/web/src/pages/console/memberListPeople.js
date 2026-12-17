@@ -10,8 +10,10 @@ import {
   MEMBER_LIST_MERGE_KEEPS_OWN,
   MEMBER_LIST_OVERDUE_WORD,
   MEMBER_LIST_TICKED_MAX,
-  GYM_GROUP_MESSAGE_WORDS,
+  GYM_GROUP_MESSAGES_A_DAY,
   GYM_MESSAGE_BODY_MAX,
+  GYM_NOTICES_A_DAY,
+  GYM_OFFERS_A_WEEK,
   groupMessageLength,
   MEMBER_TAGS_MAX_PER_PERSON,
   heldNamesLine,
@@ -1044,34 +1046,80 @@ export function tagDoneLine(done) {
 
 // ── A MESSAGE TO THE PEOPLE SELECTED (20f-i) ──
 
-/** The box before a message goes: who gets it, its button, one line for each group that
- *  won't get it, and how many more the gym can send today. */
-export function messageBoxWords(preview) {
-  const k = preview.sendCount;
+/** What kind a sent message was, as its tag says it (28b). */
+export const MESSAGE_KIND_WORDS = { notice: 'Notice', news: 'Offer or greeting', come_back: 'Come-back message' };
+
+/** The two answers to "Does everyone you selected need to know this today?" (28b). */
+export const MESSAGE_KIND_QUESTION = 'Does everyone you selected need to know this today?';
+export const MESSAGE_KIND_CHOICES = [
+  { kind: 'notice', label: "Yes, it's a notice", hint: 'Such as closed, a class cancelled or moved, or fees due. Everyone gets it.' },
+  {
+    kind: 'news',
+    label: "No, it's an offer or greeting",
+    hint: `Such as an offer, an event or festival wishes. A member gets at most ${String(GYM_OFFERS_A_WEEK)} a week from you.`,
+  },
+];
+
+/** Under the words, once their kind is known. */
+export const MESSAGE_KIND_LINES = {
+  notice: `Everyone gets it, however many offers or greetings they've had this week.`,
+  news: `A member gets at most ${String(GYM_OFFERS_A_WEEK)} offers or greetings a week from you, Monday to Sunday.`,
+};
+
+const offersWord = (n) => (n === 1 ? '1 offer or greeting' : `${String(n)} offers or greetings`);
+const noticesWord = (n) => (n === 1 ? '1 notice' : `${String(n)} notices`);
+
+/** How many more of each kind the gym can send today, in one sentence. */
+export function todayWords(left, noticesLeft) {
+  if (left > 0 && noticesLeft > 0) return `Today you can still send ${offersWord(left)} and ${noticesWord(noticesLeft)}.`;
+  if (noticesLeft > 0) return `You've sent ${String(GYM_GROUP_MESSAGES_A_DAY)} offers or greetings today, the most for one day. You can still send ${noticesWord(noticesLeft)} today.`;
+  if (left > 0) return `You've sent ${String(GYM_NOTICES_A_DAY)} notices today, the most for one day. You can still send ${offersWord(left)} today.`;
+  return `You've sent ${String(GYM_GROUP_MESSAGES_A_DAY)} offers or greetings and ${String(GYM_NOTICES_A_DAY)} notices today, the most for one day. You can send again tomorrow.`;
+}
+
+/** Who a message of this kind goes to: a notice to everybody who can get one; an offer or
+ *  greeting (`news`) to the same people but those who already had three this week, who are
+ *  kept with that reason. `kind` is null before it is known: the notice's people. */
+export function messagePlanFor(preview, kind) {
+  if (kind !== 'news') return { sendCount: preview.sendCount, send: preview.send, kept: preview.kept, sendDigest: preview.sendDigest };
+  const full = preview.news.weekFull;
+  const kept =
+    full.count === 0
+      ? preview.kept
+      : [...preview.kept.filter((group) => group.reason !== 'gone'), { reason: 'week_full', count: full.count, people: full.people }, ...preview.kept.filter((group) => group.reason === 'gone')];
+  return { sendCount: preview.news.sendCount, send: preview.news.send, kept, sendDigest: preview.news.sendDigest };
+}
+
+/** The box before a message goes: who gets it for its kind, its button, one line for each
+ *  group that won't get it, and how many more of each kind the gym can send today. */
+export function messageBoxWords(preview, kind = null) {
+  const plan = messagePlanFor(preview, kind);
+  const k = plan.sendCount;
   const lines = {
     not_in_app: 'Not in the app yet. Messages are read in the app.',
     switched_off: 'Switched your messages off in their app.',
     shared: "Two app accounts are on this one person's page, so we can't tell whose inbox it is. Open their page to see both.",
     former: 'No longer a member.',
+    week_full: `Already had ${String(GYM_OFFERS_A_WEEK)} offers or greetings from you this week. They can get the next one from Monday.`,
     gone: 'No longer on your list.',
   };
-  const kept = preview.kept.reduce((sum, group) => sum + group.count, 0);
-  const left = preview.leftToday;
+  const kept = plan.kept.reduce((sum, group) => sum + group.count, 0);
+  const left = kind === 'news' ? preview.leftToday : kind === 'notice' ? preview.noticesLeftToday : preview.leftToday + preview.noticesLeftToday;
   return {
+    plan,
     heading: k === 0 ? null : `${people(k)} will get this message`,
-    nobody: 'Nobody you selected can get a message.',
+    nobody:
+      kind === 'news' && preview.sendCount > 0
+        ? `Nobody you selected can get an offer or greeting until Monday. A notice still goes to them.`
+        : 'Nobody you selected can get a message.',
     button: k === 0 || left === 0 ? null : `Send to ${people(k)}`,
     keptHeading: kept === 0 ? null : `${people(kept)} won't get it`,
-    kept: preview.kept.map((group) => ({ key: group.reason, count: group.count, people: group.people, line: lines[group.reason] })),
+    kept: plan.kept.map((group) => ({ key: group.reason, count: group.count, people: group.people, line: lines[group.reason] })),
     // What each reason opens, for staff to set it right (L7): Invite, or the person's page.
     invite: 'Invite them to the app',
-    today:
-      left === 0
-        ? GYM_GROUP_MESSAGE_WORDS.day_full
-        : left === 1
-          ? 'You can send 1 more message to a group today.'
-          : `You can send ${String(left)} more messages to groups today.`,
-    full: left === 0,
+    today: todayWords(preview.leftToday, preview.noticesLeftToday),
+    // Somebody can get a message, and one of the two kinds can still go today.
+    canWrite: preview.sendCount > 0 && (preview.leftToday > 0 || preview.noticesLeftToday > 0),
   };
 }
 
@@ -1197,11 +1245,11 @@ export function initialsOf(name) {
   return ((first[0] ?? '') + ([...(parts[parts.length - 1] ?? '')][0] ?? '')).toUpperCase();
 }
 
-/** The line at the top of Sent messages: how many more can go today, and how to send one. */
-export function sentTodayWords(left, peopleWord = 'members') {
-  if (left === 0) return GYM_GROUP_MESSAGE_WORDS.day_full;
-  const more = left === 1 ? 'You can send 1 more message to a group today.' : `You can send ${String(left)} more messages to groups today.`;
-  return `${more} To send one, tick the ${peopleWord} you want on your list, then press Send message.`;
+/** The line at the top of Sent messages: how many more of each kind can go today, and how to send one. */
+export function sentTodayWords(left, noticesLeft, peopleWord = 'members') {
+  const today = todayWords(left, noticesLeft);
+  if (left === 0 && noticesLeft === 0) return today;
+  return `${today} To send one, tick the ${peopleWord} you want on your list, then press Send message.`;
 }
 
 /** The line in the box of names for the people who cannot be named any more. */

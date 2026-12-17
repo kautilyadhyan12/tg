@@ -222,7 +222,7 @@ d("a message to a chosen group: who gets it, who may send it, and how often (rea
     return res.statusCode === 200 ? gymGroupMessagePreviewResponseSchema.parse(JSON.parse(res.body)).preview.sendDigest : "none";
   };
   const press = async (gym: Gym, entryIds: string[], body: string, sendCount: number, by: Person = gym.owner, key: string = randomUUID(), ip?: string) =>
-    await inject("POST", `${base(gym)}/selected/message`, by.cookies, { selection: ticked(entryIds), body, sendCount, sendDigest: await digestNow(gym, ticked(entryIds)), key }, ip);
+    await inject("POST", `${base(gym)}/selected/message`, by.cookies, { selection: ticked(entryIds), kind: "news", body, sendCount, sendDigest: await digestNow(gym, ticked(entryIds)), key }, ip);
   const send = async (gym: Gym, entryIds: string[], body: string, sendCount: number, by: Person = gym.owner, key: string = randomUUID()) => {
     const res = await press(gym, entryIds, body, sendCount, by, key);
     expect(res.statusCode, res.body).toBe(200);
@@ -344,7 +344,7 @@ d("a message to a chosen group: who gets it, who may send it, and how often (rea
     const stranger = await signedIn("Sam Stranger");
     const trainer = await onStaff(iron, "Tia Trainer", "trainer");
     const body = { selection: ticked([maya.entryId, zed.entryId]) };
-    const sendBody = { ...body, body: "From somebody who may not.", sendCount: 2, sendDigest: await digestNow(iron, body.selection), key: randomUUID() };
+    const sendBody = { ...body, kind: "news", body: "From somebody who may not.", sendCount: 2, sendDigest: await digestNow(iron, body.selection), key: randomUUID() };
     for (const [who, status] of [
       [stranger, 404],
       [oak.owner, 404],
@@ -425,10 +425,12 @@ d("a message to a chosen group: who gets it, who may send it, and how often (rea
     const race = await Promise.all([press(other, [bo.entryId], "Three a.", 1), press(other, [bo.entryId], "Three b.", 1)]);
     expect(race.map((res) => res.statusCode).sort()).toEqual([200, 409]);
     expect(await written(other)).toHaveLength(3);
-    // Past midnight in Kolkata it is a new day, though the same day in UTC.
+    // Past midnight in Kolkata it is a new day, though the same day in UTC. (Ada has had her
+    // three offers this week, 28b: Cal has had none.)
     clock = new Date("2026-10-09T18:45:00Z");
+    const cal = await member(gym, "Cal Limit");
     expect((await preview(gym, [ada.entryId])).leftToday).toBe(3);
-    expect((await send(gym, [ada.entryId], "Good morning.", 1)).leftToday).toBe(2);
+    expect((await send(gym, [cal.entryId], "Good morning.", 1)).leftToday).toBe(2);
   });
 
   it("words that cannot go are refused in a sentence and nothing is written; what is kept is tidied", async () => {
@@ -449,8 +451,11 @@ d("a message to a chosen group: who gets it, who may send it, and how often (rea
     }
     // A body no screen of ours sends is a plain validation refusal.
     expect((await press(gym, [ada.entryId], "y".repeat(4001), 1)).statusCode).toBe(400);
-    expect((await inject("POST", `${base(gym)}/selected/message`, gym.owner.cookies, { selection: ticked([ada.entryId]), body: "Hi", sendCount: 0, key: randomUUID() })).statusCode).toBe(400);
-    expect((await inject("POST", `${base(gym)}/selected/message`, gym.owner.cookies, { selection: ticked([ada.entryId]), body: "Hi", sendCount: 1 })).statusCode).toBe(400);
+    expect((await inject("POST", `${base(gym)}/selected/message`, gym.owner.cookies, { selection: ticked([ada.entryId]), kind: "news", body: "Hi", sendCount: 0, key: randomUUID() })).statusCode).toBe(400);
+    expect((await inject("POST", `${base(gym)}/selected/message`, gym.owner.cookies, { selection: ticked([ada.entryId]), kind: "news", body: "Hi", sendCount: 1 })).statusCode).toBe(400);
+    // A kind no screen sends.
+    expect((await inject("POST", `${base(gym)}/selected/message`, gym.owner.cookies, { selection: ticked([ada.entryId]), kind: "urgent", body: "Hi", sendCount: 1, sendDigest: "x", key: randomUUID() })).statusCode).toBe(400);
+    expect((await inject("POST", `${base(gym)}/selected/message`, gym.owner.cookies, { selection: ticked([ada.entryId]), body: "Hi", sendCount: 1, sendDigest: "x", key: randomUUID() })).statusCode).toBe(400);
     expect(await written(gym)).toEqual([]);
     expect(await sentRows(gym)).toEqual([]);
     // A refusal used none of the day's three.
@@ -475,6 +480,7 @@ d("a message to a chosen group: who gets it, who may send it, and how often (rea
     await inApp(gym, await signedIn("Cee Later"), cee);
     const res = await inject("POST", `${base(gym)}/selected/message`, gym.owner.cookies, {
       selection: ticked([abe.entryId, cee]),
+      kind: "news",
       body: "Saturday's class is full.",
       sendCount: box.sendCount,
       sendDigest: box.sendDigest,
@@ -528,12 +534,12 @@ d("a message to a chosen group: who gets it, who may send it, and how often (rea
     expect([box.selected, box.sendCount, kept(box.kept)]).toEqual([3, 2, { not_in_app: 1 }]);
     // Somebody is added to the list: the same Select all is now other people.
     await record(gym, "Di New");
-    const moved = await inject("POST", `${base(gym)}/selected/message`, gym.owner.cookies, { selection: all, body: "Hello all.", sendCount: 2, sendDigest: box.sendDigest, key: randomUUID() });
+    const moved = await inject("POST", `${base(gym)}/selected/message`, gym.owner.cookies, { selection: all, kind: "news", body: "Hello all.", sendCount: 2, sendDigest: box.sendDigest, key: randomUUID() });
     expect([moved.statusCode, errorOf(moved)]).toEqual([409, "selection_changed"]);
     expect(await written(gym)).toEqual([]);
     const again = await inject("POST", `${base(gym)}/selection`, gym.owner.cookies, { filter: {} });
     const fresh = { kind: "all" as const, filter: {}, ...(JSON.parse(again.body) as { selection: { count: number; digest: string } }).selection };
-    const ok = await inject("POST", `${base(gym)}/selected/message`, gym.owner.cookies, { selection: fresh, body: "Hello all.", sendCount: 2, sendDigest: box.sendDigest, key: randomUUID() });
+    const ok = await inject("POST", `${base(gym)}/selected/message`, gym.owner.cookies, { selection: fresh, kind: "news", body: "Hello all.", sendCount: 2, sendDigest: box.sendDigest, key: randomUUID() });
     expect(ok.statusCode, ok.body).toBe(200);
     expect(await written(gym)).toEqual(["Grpm All Gym: Ada All: Hello all.", "Grpm All Gym: Bo All: Hello all."]);
     expect((await inbox(gym, ada.person)).unread).toBe(1);

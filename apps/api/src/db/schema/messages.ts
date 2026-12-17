@@ -6,7 +6,8 @@
 // `gym_message_settings` mirrors `0095_gym_message_settings.sql`. `0096_class_reminder.sql`
 // adds the `class_reminder` kind to each list and `hours` to a gym's settings;
 // `0113_review_message.sql` the `review` kind, `visits` and `link` to a gym's settings, and
-// `link` to a message; `0240_card_requests.sql` the `card_request` kind.
+// `link` to a message; `0240_card_requests.sql` the `card_request` kind; `0285_ready_made_messages.sql` a group
+// message's `kind` and `gym_ready_made_messages`.
 import { sql } from "drizzle-orm";
 import { boolean, check, date, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { users } from "./identity.js";
@@ -78,12 +79,42 @@ export const gymGroupMessages = pgTable(
     onePerson: boolean("one_person").notNull().default(false),
     /** Made once for the box it was sent from: the same press again sends nothing more. */
     sendKey: uuid("send_key").notNull(),
+    /** A `notice` always goes; `news` (an offer or greeting) counts towards a member's three
+     *  a week from this gym (0285). NULL for a message sent before 0285: counted as news, shown
+     *  with no kind. */
+    kind: text("kind"),
   },
   (t) => [
     uniqueIndex("gym_group_messages_key_uq").on(t.gymId, t.sendKey),
     index("gym_group_messages_day_idx").on(t.gymId, t.gymDay),
     check("gym_group_messages_body_check", sql`length(${t.body}) BETWEEN 1 AND 500`),
     check("gym_group_messages_people_check", sql`${t.people} >= 1`),
+    check("gym_group_messages_kind_check", sql`${t.kind} IN ('notice','news')`),
+  ],
+);
+
+/** A business's own ready-made message (0285; ROADMAP 28c): words saved under a title, with
+ *  their kind, for the Send message box. One title once a business. */
+export const gymReadyMadeMessages = pgTable(
+  "gym_ready_made_messages",
+  {
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    kind: text("kind").notNull(),
+    body: text("body").notNull(),
+    /** The business's record of who saved it, kept when their account goes. */
+    savedBy: uuid("saved_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("gym_ready_made_messages_kind_check", sql`${t.kind} IN ('notice','news')`),
+    check("gym_ready_made_messages_title_check", sql`char_length(${t.title}) BETWEEN 1 AND 60`),
+    check("gym_ready_made_messages_body_check", sql`char_length(${t.body}) BETWEEN 1 AND 500`),
+    uniqueIndex("gym_ready_made_messages_title_uq").on(t.gymId, sql`lower(${t.title})`),
   ],
 );
 

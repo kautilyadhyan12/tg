@@ -1,7 +1,8 @@
 // What a message to a chosen group costs the server (ROADMAP 20f-i; CLAUDE.md §4 "Cost at
 // full size"). One gym at the biggest size the app sells, 2,000 people on its list and in
 // the app (--people= for another size), beside 19 gyms of 200: the box and the send, read
-// through the service the routes call, with Select all.
+// through the service the routes call, with Select all. Since 28b the box also reads how many
+// offers or greetings each person has had this week: it is measured with two each already.
 //
 // Two numbers each: how long it takes, and how long the server's one thread is busy and
 // answers nobody.
@@ -14,7 +15,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { monitorEventLoopDelay, performance } from "node:perf_hooks";
 import os from "node:os";
 import postgres from "postgres";
-import type { MemberListSelection } from "@app/shared";
+import type { GymGroupMessageKind, MemberListSelection } from "@app/shared";
 import { idsMatching, selectionDigest } from "../src/modules/orgs/memberList/selection.js";
 import type { MemberListDeps } from "../src/modules/orgs/memberList/service.js";
 import { previewGroupMessage, sendGroupMessage } from "../src/modules/orgs/messages/group.js";
@@ -106,7 +107,8 @@ try {
   await sql`ANALYZE gym_member_list_entries`;
   await sql`ANALYZE users`;
 
-  // Each send is on a day of its own, so the day's three never stop a run.
+  // Each send is on a day of its own, so the day's three never stop a run; an offer is in a
+  // week of its own, so nobody has had three.
   let day = 0;
   const deps: MemberListDeps = {
     sql,
@@ -129,16 +131,18 @@ try {
     return selection;
   };
 
-  const digests = new Map<string, string>();
+  const digests = new Map<string, Record<GymGroupMessageKind, string>>();
   const box = async (gym: Gym): Promise<number> => {
     const preview = await previewGroupMessage(deps, gym.owner, gym.gymId, { selection: selectionOf(gym) }, pass);
     if (preview?.sendCount !== gym.people) throw new Error(`the box named ${String(preview?.sendCount)} of ${String(gym.people)}`);
-    digests.set(gym.gymId, preview.sendDigest);
+    if (preview.news.sendCount !== gym.people) throw new Error(`the box named ${String(preview.news.sendCount)} of ${String(gym.people)} for an offer`);
+    digests.set(gym.gymId, { notice: preview.sendDigest, news: preview.news.sendDigest });
     return JSON.stringify(preview).length;
   };
   const BODY = "We're closed on Monday for the holiday. Back on Tuesday at 6am. ".repeat(4).trim();
-  const send = async (gym: Gym): Promise<void> => {
-    const done = await sendGroupMessage(deps, gym.owner, gym.gymId, { selection: selectionOf(gym), body: BODY, sendCount: gym.people, sendDigest: digests.get(gym.gymId) ?? "", key: randomUUID() }, pass);
+  const send = async (gym: Gym, kind: GymGroupMessageKind = "news"): Promise<void> => {
+    const sendDigest = digests.get(gym.gymId)?.[kind] ?? "";
+    const done = await sendGroupMessage(deps, gym.owner, gym.gymId, { selection: selectionOf(gym), kind, body: BODY, sendCount: gym.people, sendDigest, key: randomUUID() }, pass);
     if (done?.sent !== gym.people) throw new Error(`sent ${String(done?.sent)} of ${String(gym.people)}`);
   };
   const inbox = async (gym: Gym): Promise<void> => {
@@ -176,6 +180,9 @@ try {
   const nextDay = (): void => {
     day += 1;
   };
+  const nextWeek = (): void => {
+    day += 7;
+  };
 
   const first = others[0] ?? big;
   const cpu = os.cpus()[0];
@@ -184,12 +191,19 @@ try {
   console.log(`  the big gym's box is ${String(await box(big))} characters`);
   // Each gym's box once, so every press below sends back who its box named.
   for (const gym of others) await box(gym);
-  await measure("the big gym's box, everybody selected", () => box(big));
-  await measure("the big gym's send to everybody", () => send(big), nextDay);
+  // Two offers this week to everybody, on two days, so the box reads two copies a person.
+  await send(big);
+  await send(first);
+  nextDay();
+  await send(big);
+  await send(first);
+  await measure("the big gym's box, two offers each this week", () => box(big));
+  await measure("the big gym's offer to everybody", () => send(big), nextWeek);
+  await measure("the big gym's notice to everybody", () => send(big, "notice"), nextDay);
   await measure("a member's inbox after those sends", () => inbox(big));
   await measure("a gym of 200, the box", () => box(first));
-  await measure("a gym of 200, the send", () => send(first), nextDay);
-  await measure("all 20 gyms send at the same moment", () => Promise.all([send(big), ...others.map((gym) => send(gym))]), nextDay);
+  await measure("a gym of 200, the send", () => send(first), nextWeek);
+  await measure("all 20 gyms send at the same moment", () => Promise.all([send(big), ...others.map((gym) => send(gym))]), nextWeek);
   const rows = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM gym_member_messages WHERE gym_id = ${big.gymId}`;
   console.log(`  the big gym's people now hold ${String(rows[0]?.n ?? 0)} message rows`);
 } finally {

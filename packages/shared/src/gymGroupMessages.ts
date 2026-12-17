@@ -9,8 +9,22 @@ import { memberListSelectionSchema } from "./memberList.js";
 import { GYM_MESSAGE_BODY_MAX, gymMessageLength } from "./gymMessages.js";
 import { instantSchema } from "./time.js";
 
-/** How many group messages a gym may send on one day of its own calendar. */
+/** How many offers or greetings a gym may send to groups on one day of its own calendar. */
 export const GYM_GROUP_MESSAGES_A_DAY = 3;
+
+// ── TWO KINDS (28b; spec Part 3 §16.10) ──
+
+/** A `notice` is what a member needs to know (closed, a class cancelled or moved, fees due):
+ *  it always goes. Everything else is `news`, an offer or greeting, of which one member gets
+ *  at most `GYM_OFFERS_A_WEEK` a week from one business. A message sent before 28b is news. */
+export const GYM_GROUP_MESSAGE_KINDS = ["notice", "news"] as const;
+export const gymGroupMessageKindSchema = z.enum(GYM_GROUP_MESSAGE_KINDS);
+export type GymGroupMessageKind = z.infer<typeof gymGroupMessageKindSchema>;
+/** Offers or greetings one member may get from one business in a week, Monday to Sunday on
+ *  the business's own calendar (Kd, 2026-12-08). A notice is never counted. */
+export const GYM_OFFERS_A_WEEK = 3;
+/** Notices a gym may send on one day of its own calendar, beside its offers and greetings. */
+export const GYM_NOTICES_A_DAY = 5;
 /** How many names of each kind the box carries; the rest are counted. */
 export const GYM_GROUP_MESSAGE_BOX_NAMES_MAX = 100;
 
@@ -90,6 +104,36 @@ export function groupMessageProblem(tidied: string): GymGroupMessageProblem | nu
   return null;
 }
 
+// ── A BLANK IS NEVER SENT (28b) ──
+
+const PAIR = /\[[^[\]{}\n]*\]|\{[^[\]{}\n]*\}/gu;
+
+/** The words left for staff to fill in, each as written and once, in order: a "[day]" of a
+ *  ready-made message, or a "{name}" copied from somewhere else. A bracket on its own ("[day")
+ *  is named as the bracket. Read after `tidyGroupMessage`, on the copy the checks read, so a
+ *  full-width "［day］" is a blank too. Empty when there is none. The box and the server read
+ *  this one rule. */
+export function groupMessageBlanks(tidied: string): string[] {
+  const read = forChecks(tidied);
+  const found: string[] = [];
+  const add = (blank: string): void => {
+    if (!found.includes(blank)) found.push(blank);
+  };
+  for (const match of read.matchAll(PAIR)) add(match[0]);
+  for (const c of read.replace(PAIR, "")) if (c === "[" || c === "]" || c === "{" || c === "}") add(c);
+  return found;
+}
+
+const listed = (items: readonly string[]): string =>
+  items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1] ?? ""}`;
+
+/** What staff read when a blank is left: the words to fill in, or the bracket to take out. */
+export function groupMessageBlankWords(blanks: readonly string[]): string {
+  const pairs = blanks.filter((blank) => blank.length > 1);
+  if (pairs.length > 0) return `Replace ${listed(pairs)} with your own words, then send.`;
+  return `Take the ${listed(blanks)} out of your message, then send.`;
+}
+
 /** What staff read under the box when the words cannot go. */
 export const GYM_GROUP_MESSAGE_PROBLEM_WORDS: Record<GymGroupMessageProblem, string> = {
   empty: "Write your message first.",
@@ -104,7 +148,8 @@ export const GYM_GROUP_MESSAGE_WORDS = {
     words.length === 1
       ? `We can't send a message with this word in it: ${words[0] ?? ""}. Take it out and try again.`
       : `We can't send a message with these words in it: ${words.join(", ")}. Take them out and try again.`,
-  day_full: `You've sent ${String(GYM_GROUP_MESSAGES_A_DAY)} messages to groups today, which is the most for one day. You can send again tomorrow.`,
+  day_full: `You've sent ${String(GYM_GROUP_MESSAGES_A_DAY)} offers or greetings today, which is the most for one day. You can send another tomorrow.`,
+  notices_day_full: `You've sent ${String(GYM_NOTICES_A_DAY)} notices today, which is the most for one day. You can send another tomorrow.`,
   people_changed: "The people who will get this changed while you were writing. Nothing was sent. Check the names again, then send.",
   nobody: "Nobody you selected can get a message, so nothing was sent.",
   earlier_sent: (people: number): string =>
@@ -114,8 +159,9 @@ export const GYM_GROUP_MESSAGE_WORDS = {
 // ── WHO GETS IT, AND WHO DOESN'T ──
 
 /** Why somebody selected is sent nothing. `gone`: the record is no longer on this gym's
- *  list at all, so it has no name to show. */
-export const GYM_GROUP_MESSAGE_KEPT_REASONS = ["not_in_app", "switched_off", "shared", "former", "gone"] as const;
+ *  list at all, so it has no name to show. `week_full`: an offer or greeting only, to
+ *  somebody who already had `GYM_OFFERS_A_WEEK` from this gym this week. */
+export const GYM_GROUP_MESSAGE_KEPT_REASONS = ["not_in_app", "switched_off", "shared", "former", "week_full", "gone"] as const;
 export const gymGroupMessageKeptReasonSchema = z.enum(GYM_GROUP_MESSAGE_KEPT_REASONS);
 export type GymGroupMessageKeptReason = z.infer<typeof gymGroupMessageKeptReasonSchema>;
 
@@ -125,26 +171,39 @@ export type GymGroupMessagePerson = z.infer<typeof gymGroupMessagePersonSchema>;
 export const gymGroupMessagePreviewRequestSchema = z.object({ selection: memberListSelectionSchema }).strict();
 export type GymGroupMessagePreviewRequest = z.infer<typeof gymGroupMessagePreviewRequestSchema>;
 
+const keptGroupSchema = z
+  .object({
+    reason: gymGroupMessageKeptReasonSchema,
+    count: z.number().int().min(1),
+    people: z.array(gymGroupMessagePersonSchema).max(GYM_GROUP_MESSAGE_BOX_NAMES_MAX),
+  })
+  .strict();
+
 export const gymGroupMessagePreviewSchema = z
   .object({
     selected: z.number().int().min(0),
-    /** Everybody who will get it, and the first of their names. */
+    /** Everybody who will get a NOTICE, and the first of their names: everybody selected
+     *  who can get a message. */
     sendCount: z.number().int().min(0),
     send: z.array(gymGroupMessagePersonSchema).max(GYM_GROUP_MESSAGE_BOX_NAMES_MAX),
-    kept: z.array(
-      z
-        .object({
-          reason: gymGroupMessageKeptReasonSchema,
-          count: z.number().int().min(1),
-          people: z.array(gymGroupMessagePersonSchema).max(GYM_GROUP_MESSAGE_BOX_NAMES_MAX),
-        })
-        .strict(),
-    ),
-    /** How many more group messages the gym can send today. */
-    leftToday: z.number().int().min(0).max(GYM_GROUP_MESSAGES_A_DAY),
-    /** Who exactly will get it, as a fingerprint the press sends back: anybody else, and
-     *  nothing is sent. */
+    kept: z.array(keptGroupSchema),
+    /** Who exactly will get a notice, as a fingerprint the press sends back: anybody else,
+     *  and nothing is sent. */
     sendDigest: z.string().max(128),
+    /** Who will get an OFFER OR GREETING: the same people but those who already had
+     *  `GYM_OFFERS_A_WEEK` from this gym this week (`weekFull`). */
+    news: z
+      .object({
+        sendCount: z.number().int().min(0),
+        send: z.array(gymGroupMessagePersonSchema).max(GYM_GROUP_MESSAGE_BOX_NAMES_MAX),
+        weekFull: z.object({ count: z.number().int().min(0), people: z.array(gymGroupMessagePersonSchema).max(GYM_GROUP_MESSAGE_BOX_NAMES_MAX) }).strict(),
+        sendDigest: z.string().max(128),
+      })
+      .strict(),
+    /** How many more offers or greetings the gym can send today. */
+    leftToday: z.number().int().min(0).max(GYM_GROUP_MESSAGES_A_DAY),
+    /** How many more notices the gym can send today. */
+    noticesLeftToday: z.number().int().min(0).max(GYM_NOTICES_A_DAY),
   })
   .strict();
 export type GymGroupMessagePreview = z.infer<typeof gymGroupMessagePreviewSchema>;
@@ -152,11 +211,12 @@ export type GymGroupMessagePreview = z.infer<typeof gymGroupMessagePreviewSchema
 export const gymGroupMessagePreviewResponseSchema = z.object({ preview: gymGroupMessagePreviewSchema }).strict();
 
 /** The press. `sendCount` is the number the box's button named and `sendDigest` who
- *  they are: different people now and nothing is sent. `key` is made once for a box, so a second press of it
+ *  they are, for this `kind`: different people now and nothing is sent. `key` is made once for a box, so a second press of it
  *  sends nothing more. */
 export const gymGroupMessageSendRequestSchema = z
   .object({
     selection: memberListSelectionSchema,
+    kind: gymGroupMessageKindSchema,
     // Longer than a message, so that one over the limit is told so in a sentence.
     body: z.string().max(GYM_MESSAGE_BODY_MAX * 8),
     sendCount: z.number().int().min(1),
@@ -171,6 +231,7 @@ export const gymGroupMessageDoneSchema = z
     sent: z.number().int().min(0),
     kept: z.array(z.object({ reason: gymGroupMessageKeptReasonSchema, count: z.number().int().min(1) }).strict()),
     leftToday: z.number().int().min(0).max(GYM_GROUP_MESSAGES_A_DAY),
+    noticesLeftToday: z.number().int().min(0).max(GYM_NOTICES_A_DAY),
   })
   .strict();
 export type GymGroupMessageDone = z.infer<typeof gymGroupMessageDoneSchema>;
@@ -199,11 +260,18 @@ export const GYM_SENT_MESSAGES_KEPT_WORDS = "A message is kept here for a year, 
 export const gymSentMessagesQuerySchema = z.object({ after: z.uuid().optional() }).strict();
 export type GymSentMessagesQuery = z.infer<typeof gymSentMessagesQuerySchema>;
 
+/** What a sent message was: a notice, an offer or greeting, or a come-back message written
+ *  to one person from At risk. */
+export const GYM_SENT_MESSAGE_KINDS = ["notice", "news", "come_back"] as const;
+export type GymSentMessageKind = (typeof GYM_SENT_MESSAGE_KINDS)[number];
+
 /** One message as the gym sent it. Who got it is a count here; the names are asked for
- *  one message at a time. `sentByName` is null when that member of staff's account is gone. */
+ *  one message at a time. `sentByName` is null when that member of staff's account is gone;
+ *  `kind` is null for a message sent before kinds were kept (28b), which nobody said. */
 export const gymSentMessageSchema = z
   .object({
     id: z.uuid(),
+    kind: z.enum(GYM_SENT_MESSAGE_KINDS).nullable(),
     body: z.string().min(1),
     sentByName: z.string().nullable(),
     sentAt: instantSchema,
@@ -217,8 +285,9 @@ export const gymSentMessagesPageSchema = z
     messages: z.array(gymSentMessageSchema).max(GYM_SENT_MESSAGES_PAGE),
     /** The id to ask the next page after, or null when this is the last. */
     next: z.uuid().nullable(),
-    /** How many more group messages the gym can send today. */
+    /** How many more offers or greetings, and notices, the gym can send today. */
     leftToday: z.number().int().min(0).max(GYM_GROUP_MESSAGES_A_DAY),
+    noticesLeftToday: z.number().int().min(0).max(GYM_NOTICES_A_DAY),
   })
   .strict();
 export type GymSentMessagesPage = z.infer<typeof gymSentMessagesPageSchema>;
