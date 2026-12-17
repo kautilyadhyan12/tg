@@ -215,7 +215,14 @@ export interface BuySaid extends PaySaid {
   reread?: boolean;
   /** An Update card button beside it: the card is what stands in the way. */
   updateCard?: boolean;
+  /** Its words ask for a card to be added; the list, read again, offers Add card. */
+  addCard?: boolean;
 }
+
+/** On an iPhone where no card is added or updated in the app (41l-ii), in place of a sentence that asks for one. */
+export const CARD_NOT_USED = "This card couldn’t be used. You weren’t charged.";
+/** What happened, as it is said beside Pay. `cardKeptOff`: no card is added or updated in the app here. */
+export const saidLine = (said: BuySaid, cardKeptOff: boolean): string => (cardKeptOff && (said.updateCard === true || said.addCard === true) ? CARD_NOT_USED : said.line);
 
 /** How a page ended that was not paid; null while Square has not said, and for paid, which the page says in full. */
 export function endedBuySaid(p: Pick<AppPurchase, "state">, card = false): BuySaid | null {
@@ -265,7 +272,7 @@ const UPDATE_CARD_CODES = new Set(["app_purchase_declined", "app_purchase_card_s
  *  owed here is paid on My membership. */
 export function buyRefusalSaid(code: string, serverWords: string): BuySaid {
   const line = serverWords === "" ? PAY_NOT_OPENED : serverWords;
-  if (REREAD.has(code)) return { tone: "warn", line, reread: true, ...(UPDATE_CARD_CODES.has(code) ? { updateCard: true } : {}) };
+  if (REREAD.has(code)) return { tone: "warn", line, reread: true, ...(UPDATE_CARD_CODES.has(code) ? { updateCard: true } : {}), ...(code === "app_purchase_card_needed" ? { addCard: true } : {}) };
   if (UPDATE_CARD_CODES.has(code)) return { tone: "bad", line, updateCard: true };
   if (code === "app_purchase_owed") return { tone: "bad", line, toMembership: true };
   if (code === "app_payment_check") return { tone: "warn", line };

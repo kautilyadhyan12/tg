@@ -65,6 +65,7 @@ import {
   payLabel,
   promoApplied,
   promoLine,
+  saidLine,
   sellsHere,
   signerOf,
   todayLine,
@@ -727,7 +728,7 @@ function LineBody({
           </Txt>
         ) : said !== null ? (
           <View style={styles.said}>
-            <SaidBox testID="buy-said" tone={said.tone} line={said.line} />
+            <SaidBox testID="buy-said" tone={said.tone} line={saidLine(said, cardKeptOff)} />
             {said.again === true ? <Button label={CHECK_AGAIN} kind="link" small onPress={buy.checkAgain} /> : null}
           </View>
         ) : null}
@@ -773,7 +774,7 @@ function LineBody({
     <CoverPage open title={line?.name ?? ""} onClose={onClose} foot={foot}>
       {line === null ? (
         <Card testID="buy-gone" style={styles.paper}>
-          {said === null ? null : <SaidBox testID="buy-said" tone={said.tone} line={said.line} />}
+          {said === null ? null : <SaidBox testID="buy-said" tone={said.tone} line={saidLine(said, cardKeptOff)} />}
           <Txt colour="text">{view === null ? couldNotLoadForSale(null, place.name) : view.items.length === 0 ? nothingForSale(view.gym.name) : notSoldNow(view.gym.name)}</Txt>
         </Card>
       ) : (

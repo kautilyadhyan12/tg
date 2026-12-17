@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { APP_PURCHASE_WORDS, PROMO_CODE_WORDS, forSaleQuerySchema, formatMinor, appPurchaseRequestSchema, appPurchaseSchema, iphoneQuerySchema, type AppPaymentState, type ForSaleLine, type ForSaleResponse } from "@app/shared";
 import { myCancelAskPath } from "../src/screens/gym/cancelView";
-import { myCardReadPath } from "../src/screens/gym/cardView";
+import { myCardReadPath, myCardRemovePath } from "../src/screens/gym/cardView";
 import { myMembershipReadPath } from "../src/screens/gym/membershipView";
 import {
   CARD_NOT_TAKEN,
@@ -16,6 +16,9 @@ import {
   buyRefusalSaid,
   buySay,
   codeOf,
+  CARD_NOT_USED,
+  bankSaid,
+  saidLine,
   forSaleListPath,
   purchasePostPath,
   promoLine,
@@ -250,8 +253,34 @@ describe("an iPhone asks what Apple's rule keeps out of the app (41l-ii)", () =>
     // The card, and Pay (round one, H1 and H2).
     expect(myCardReadPath("g1", true)).toBe("/v1/orgs/g1/my-card?iphone=true");
     expect(myCardReadPath("g1", false)).toBe("/v1/orgs/g1/my-card");
+    expect(myCardRemovePath("g1", true)).toBe("/v1/orgs/g1/my-card/remove?iphone=true");
+    expect(myCardRemovePath("g1", false)).toBe("/v1/orgs/g1/my-card/remove");
     expect(purchasePostPath("g1", true)).toBe("/v1/orgs/g1/for-sale/purchases?iphone=true");
     expect(purchasePostPath("g1", false)).toBe("/v1/orgs/g1/for-sale/purchases");
-    for (const path of [myCardReadPath("g1", true), purchasePostPath("g1", true), myCancelAskPath("g1", "m1", true)]) expect(iphoneQuerySchema.safeParse(queryOf(path)).success, path).toBe(true);
+    for (const path of [myCardReadPath("g1", true), purchasePostPath("g1", true), myCancelAskPath("g1", "m1", true), myCardRemovePath("g1", true)]) expect(iphoneQuerySchema.safeParse(queryOf(path)).success, path).toBe(true);
+  });
+
+  // Where no card is added or updated in the app, no sentence asks for one (the re-check, L5): every refusal of Pay, and
+  // every way the bank's check ends, as the server and the phone word them.
+  const REFUSED = [
+    ["app_purchase_declined", APP_PURCHASE_WORDS.declined("Visa ending 1111"), true],
+    ["app_purchase_card_stopped", APP_PURCHASE_WORDS.card_stopped, true],
+    ["app_purchase_card_expired", APP_PURCHASE_WORDS.card_expired, true],
+    ["app_purchase_card_needed", APP_PURCHASE_WORDS.card_needed, true],
+    ["app_purchase_card_changed", APP_PURCHASE_WORDS.card_changed, false],
+    ["app_purchase_card_refused", APP_PURCHASE_WORDS.card_refused, false],
+    ["app_purchase_verification", APP_PURCHASE_WORDS.verification, false],
+    ["app_purchase_charging", APP_PURCHASE_WORDS.charging, false],
+    ["app_purchase_owed", APP_PURCHASE_WORDS.owed_iphone("£49.00", "Iron House"), false],
+  ] as const;
+  it.each(REFUSED)("%s: says to add or update a card only where the app takes one", (code, words, asksForCard) => {
+    const said = buyRefusalSaid(code, words);
+    expect(saidLine(said, false)).toBe(words);
+    expect(saidLine(said, true)).toBe(asksForCard ? CARD_NOT_USED : words);
+    expect(saidLine(said, true)).not.toMatch(/update your card|add a card/i);
+  });
+  it.each(["bank_no", "card_refused", "closed", "not_reached"] as const)("the bank's check ended %s: never asks for a card where the app takes none", (outcome) => {
+    expect(saidLine(bankSaid(outcome), false)).toBe(bankSaid(outcome).line);
+    expect(saidLine(bankSaid(outcome), true)).not.toMatch(/update your card|add a card/i);
   });
 });

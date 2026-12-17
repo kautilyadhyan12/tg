@@ -2,10 +2,11 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { AppState, Platform, type AppStateStatus } from "react-native";
 import { APP_PURCHASE_WORDS, myCardViewSchema, myMembershipResponseSchema, type ForSaleLine } from "@app/shared";
 import { App } from "../../src/App";
-import { NOT_FOR_SALE_IN_APP } from "../../src/screens/gym/buyView";
+import { CARD_NOT_USED, NOT_FOR_SALE_IN_APP } from "../../src/screens/gym/buyView";
 import { ADD_CARD, UPDATE_CARD } from "../../src/screens/gym/cardView";
 import { NOT_PAID_IN_APP } from "../../src/screens/gym/payView";
 import type { Ask } from "../../src/session/calls";
+import { forgetBankPages, listCard, passTheBank } from "../bankCheck";
 import { fakeServer, kept, memoryStore, refusal, tokens, type Reply } from "../kit";
 import { DAY_TYPE, GOLD_TYPE, PACK_ID, PACK_TYPE, lineOf } from "../forSaleLines";
 
@@ -34,6 +35,10 @@ const appIs = async (state: AppStateStatus) => {
   });
 };
 
+beforeEach(() => {
+  forgetBankPages();
+});
+
 const extra = { copyName: "Feature 2", apiUrl: "http://localhost:3000" };
 const noWait = () => Promise.resolve();
 const ok = (body: unknown) => (): Reply => ({ status: 200, body });
@@ -50,7 +55,7 @@ const paymentsPath = `${membershipPath}/payments`;
 /** The server as it answers: a line Apple's rule keeps out is marked only where an iPhone asks; so is a card kept out
  *  (`cardKeptOff`), and the reader's record is their own unless said. */
 const forSale =
-  (lines: { line: ForSaleLine; keptOut: boolean }[], over: { cardKeptOff?: boolean; record?: string } = {}) =>
+  (lines: { line: ForSaleLine; keptOut: boolean }[], over: { cardKeptOff?: boolean; record?: string; card?: object } = {}) =>
   (_body: unknown, search?: string): Reply => {
     const iphone = (search ?? "").includes("iphone=true");
     return {
@@ -60,6 +65,7 @@ const forSale =
         record: over.record ?? "own",
         signer: "person",
         items: lines.map(({ line, keptOut }) => (keptOut && iphone ? { ...line, notOnIphone: true } : line)),
+        ...(over.card === undefined ? {} : { card: over.card }),
         ...(over.cardKeptOff === true && iphone ? { cardNotOnIphone: true } : {}),
       },
     };
@@ -155,6 +161,28 @@ describe("Buy on an iPhone (41l-ii)", () => {
     expect(screen.queryByText(ADD_CARD)).toBeNull();
     expect(screen.queryByText(UPDATE_CARD)).toBeNull();
     expect(screen.queryByLabelText(/^Pay /)).toBeNull();
+  });
+
+  it("a saved card the bank declines, where no card is updated in the app: said without Update your card, and with no such button (the re-check, L5)", async () => {
+    const VISA = { brand: "VISA", last4: "1111" };
+    const gold = lineOf(GOLD_TYPE, { agreement: false, card: VISA });
+    const declined = APP_PURCHASE_WORDS.declined("Visa ending 1111");
+    const server = fakeServer({
+      "/v1/auth/refresh": ok({ tokens: tokens(2) }),
+      "/v1/orgs/mine": mine,
+      [forSalePath]: forSale([{ line: gold, keptOut: false }], { cardKeptOff: true, card: listCard(VISA) }),
+      [`${forSalePath}/purchases`]: () => refusal(409, "app_purchase_declined", declined),
+    });
+    await openGym(server.ask);
+    await fireEvent.press(await screen.findByLabelText(`Buy a membership or pack at ${IRON.name}`));
+    await fireEvent.press(await onBuy().findByLabelText("Buy Gold Monthly, $49.99"));
+    await fireEvent.press(await screen.findByLabelText(gold.charge ?? ""));
+    await fireEvent.press(screen.getByLabelText("Pay $49.99 for Gold Monthly"));
+    // The bank's check passes; the charge itself is declined.
+    await passTheBank();
+    expect(await screen.findByText(CARD_NOT_USED)).toBeTruthy();
+    expect(screen.queryByText(declined)).toBeNull();
+    expect(screen.queryByText(UPDATE_CARD)).toBeNull();
   });
 
   it("a record two accounts share: its front desk line shows over a line still sold, and goes once every line is kept out (round one, L1)", async () => {

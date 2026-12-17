@@ -4,6 +4,7 @@
 import type { Sql, TransactionSql } from "postgres";
 import { z } from "zod";
 import { booksAnOnlineClass, membershipAccessSchema, type ClassCover, type OnlineClassType } from "@app/shared";
+import { renewing } from "../payments/cardExpiryRepo.js";
 
 type SqlOrTx = Sql | TransactionSql;
 
@@ -58,13 +59,29 @@ export async function typesBookingOnline(sql: SqlOrTx, gymId: string, typeIds: r
   return new Set(rows.map(coverOf).flatMap((t) => (booksAnOnlineClass(t.cover, online) ? [t.id] : [])));
 }
 
-/** Do these records hold, in use (running or frozen), a membership whose type can book an online class on the business's
- *  timetable now? What a card saved on them would pay for, and what Buy's "you owe" stands for. */
-export async function recordsBookingOnline(sql: SqlOrTx, gymId: string, entryIds: readonly string[], now: Date, today: string): Promise<boolean> {
+/** A held membership (alias `h`) with a bill still open, whatever became of the membership since: one that has ended is
+ *  still owed for (`overdueOwed`), and staff can still charge a saved card for it. A fee is no such bill: it buys nothing. */
+const billOpen = (sql: SqlOrTx) => sql`
+      EXISTS (
+        SELECT 1 FROM gym_member_bills b
+        WHERE b.gym_id = h.gym_id AND b.held_membership_id = h.id AND b.status = 'open' AND b.fee IS NULL)`;
+
+/** Would a card saved for these records pay for a membership that can book an online class on the business's timetable now:
+ *  one that renews, as the app's own charges and reminders read it (`renewing`), or one with a bill still open? A pack paid
+ *  in full is neither, so it keeps no card out. */
+export async function cardPaysForOnline(sql: SqlOrTx, gymId: string, entryIds: readonly string[], now: Date, today: string): Promise<boolean> {
   if (entryIds.length === 0) return false;
   const rows = await sql<{ id: string }[]>`
     SELECT h.id FROM gym_held_memberships h
-    WHERE h.gym_id = ${gymId} AND h.entry_id = ANY(${[...entryIds]}::uuid[]) AND h.status IN ('active', 'frozen')`;
+    WHERE h.gym_id = ${gymId} AND h.entry_id = ANY(${[...entryIds]}::uuid[]) AND ((${renewing(sql, now)}) OR ${billOpen(sql)})`;
+  return (await heldBookingOnline(sql, gymId, rows.map((r) => r.id), now, today)).size > 0;
+}
+
+/** Does this record still owe for a membership that can book an online class on the business's timetable now? */
+export async function owesForOnline(sql: SqlOrTx, gymId: string, entryId: string, now: Date, today: string): Promise<boolean> {
+  const rows = await sql<{ id: string }[]>`
+    SELECT h.id FROM gym_held_memberships h
+    WHERE h.gym_id = ${gymId} AND h.entry_id = ${entryId} AND ${billOpen(sql)}`;
   return (await heldBookingOnline(sql, gymId, rows.map((r) => r.id), now, today)).size > 0;
 }
 

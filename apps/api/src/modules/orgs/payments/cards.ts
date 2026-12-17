@@ -56,7 +56,7 @@ import {
 } from "@app/shared";
 import type { Sql, TransactionSql } from "postgres";
 import { dayInTz } from "../../gamification/streak.js";
-import { recordsBookingOnline } from "../classes/onlineSalesRepo.js";
+import { cardPaysForOnline } from "../classes/onlineSalesRepo.js";
 import { lockGym } from "../memberList/repo.js";
 import { heldOnListOf } from "../memberships/onList.js";
 import { readerOf } from "../myMembership/repo.js";
@@ -315,7 +315,7 @@ async function ownRecord(deps: PaymentsDeps, gymId: string, userId: string): Pro
 export async function cardKeptOffIphone(sql: Sql | TransactionSql, gymId: string, entryId: string, country: string | null, now: Date, today: string): Promise<boolean> {
   if (!iphoneKeepsOnlineOut(country)) return false;
   const paysFor = await paidForBy(sql, gymId, entryId);
-  return await recordsBookingOnline(sql, gymId, [entryId, ...paysFor.map((p) => p.entryId)], now, today);
+  return await cardPaysForOnline(sql, gymId, [entryId, ...paysFor.map((p) => p.entryId)], now, today);
 }
 
 async function myView(deps: PaymentsDeps, gymId: string, mine: { own: string | null; record: "own" | "none" | "shared" }, iphone = false): Promise<MyCardResponse> {
@@ -381,7 +381,7 @@ type Removed = { kind: "gone" } | { kind: "changed" } | { kind: "off" } | { kind
 /** Remove card, in the app: the card the screen showed, under the gym's lock, only while `removalOf` lets it go, in
  *  the same transaction as Square's stop is owed; Square is told now, and by the worker where it does not answer.
  *  Pressed twice, removed once: a card already gone answers as it is now. */
-export async function removeMyCard(deps: PaymentsDeps, userId: string, gymId: string, body: RemoveMyCardRequest, limit: Limit): Promise<MyCardResponse | null> {
+export async function removeMyCard(deps: PaymentsDeps, userId: string, gymId: string, body: RemoveMyCardRequest, limit: Limit, iphone = false): Promise<MyCardResponse | null> {
   const mine = await ownRecord(deps, gymId, userId);
   if (!(await limit())) return null;
   const entryId = mine.own;
@@ -389,7 +389,7 @@ export async function removeMyCard(deps: PaymentsDeps, userId: string, gymId: st
   const gym = await repo.readGym(deps.sql, gymId);
   const square = deps.square;
   if (gym === null) throw orgNotFound();
-  if (square === null) return await myView(deps, gymId, mine);
+  if (square === null) return await myView(deps, gymId, mine, iphone);
   const now = deps.now();
   const outcome = await deps.sql.begin(async (tx): Promise<Removed> => {
     await lockGym(tx, gymId);
@@ -424,10 +424,10 @@ export async function removeMyCard(deps: PaymentsDeps, userId: string, gymId: st
   if (outcome.kind === "changed") throw new OrgsError(409, "card_changed", MEMBER_CARD_WORDS.card_changed);
   if (outcome.kind === "paid_by") throw paidBy(outcome.payer, "");
   if (outcome.kind === "stays" && outcome.removal.stays !== null) {
-    const view = await myView(deps, gymId, mine);
+    const view = await myView(deps, gymId, mine, iphone);
     throw new OrgsError(409, "card_stays", myCardStaysLine(outcome.removal.stays, outcome.removal.paysFor, view.myCard.canSave));
   }
-  return await myView(deps, gymId, mine);
+  return await myView(deps, gymId, mine, iphone);
 }
 
 /** The member's own card, for the phone. Membership first and the limit after it: a stranger's

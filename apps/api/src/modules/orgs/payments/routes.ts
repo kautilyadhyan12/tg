@@ -666,7 +666,9 @@ export function registerPaymentRoutes(app: FastifyInstance, deps: Omit<service.P
     if (params === null) return;
     const body = parseOr400(removeMyCardRequestSchema, req.body, req, reply);
     if (body === null) return;
-    const mine = await cards.removeMyCard(paymentsDeps, callerId(req), params.gymId, body, gate(myCardWriteLimit, req, reply));
+    const query = parseOr400(iphoneQuerySchema, req.query, req, reply);
+    if (query === null) return;
+    const mine = await cards.removeMyCard(paymentsDeps, callerId(req), params.gymId, body, gate(myCardWriteLimit, req, reply), query.iphone === "true");
     if (mine === null) return;
     return reply.status(200).send(mine);
   });

@@ -219,15 +219,15 @@ d("what the iPhone app does not sell (real Postgres)", { timeout: T }, () => {
   /** The price list's lines, each with whether an iPhone may sell it: "sold" or "not on iPhone". */
   const sold = async (s: Studio, who: Person, query = "?repeating=true&iphone=true"): Promise<Record<string, string>> =>
     Object.fromEntries((await forSale(s, who, query)).items.map((i) => [i.name, i.notOnIphone === true ? "not on iPhone" : "sold"]));
-  /** Staff give the member that line, paid at the desk later, as the price list words its first payment. */
-  const give = async (s: Studio, who: Member, typeName: string): Promise<string> => {
+  /** Staff give the member that line, as the price list words its first payment: paid at the desk later, or now in cash. */
+  const give = async (s: Studio, who: Member, typeName: string, paidNow = false): Promise<string> => {
     const item = (await forSale(s, who, "?repeating=true")).items.find((i) => i.name === typeName);
     if (item === undefined) throw new Error(`${typeName} is not for sale`);
     const res = await send("POST", s.path(`/member-list/entries/${who.entryId}/memberships`), s.owner.cookies, {
       requestKey: randomUUID(),
       typeId: item.typeId,
       startsOn: await todayOf(s),
-      paid: false,
+      ...(paidNow ? { paid: true, method: "cash" } : { paid: false }),
       priceMinor: item.priceMinor,
       totalMinor: item.firstPayment.amountMinor,
       fullFrom: null,
@@ -407,6 +407,86 @@ d("what the iPhone app does not sell (real Postgres)", { timeout: T }, () => {
     expect(payer.statusCode, payer.body).toBe(200);
     expect(await card(priya, "?iphone=true")).toMatchObject({ canSave: false, notOnIphone: true });
     expect((await send("GET", s.path("/my-card?iphone=yes"), priya.cookies)).statusCode).toBe(400);
+  });
+
+  it("a card is kept out only for what it would pay for: a renewal, or a bill still open; never a pack paid in full (the re-check, H4)", async () => {
+    clock = T0;
+    const { s } = await hybridStudio("Paid Studio", UK);
+    await line(s, "Gym floor monthly", { kind: "recurring", access: "gym_only" });
+    await line(s, "Unlimited monthly", { kind: "recurring" });
+    /** On an iPhone: may they save a card, and does Buy say so too, the gym floor monthly being sold to them? */
+    const mayAddCard = async (who: Person): Promise<boolean> => {
+      const res = await send("GET", s.path("/my-card?iphone=true"), who.cookies);
+      expect(res.statusCode, res.body).toBe(200);
+      const card = myCardResponseSchema.parse(JSON.parse(res.body)).myCard;
+      expect(card.notOnIphone === true).toBe(!card.canSave);
+      const list = await forSale(s, who, "?repeating=true&iphone=true");
+      expect(list.items.find((i) => i.name === "Gym floor monthly")?.notOnIphone).toBeUndefined();
+      expect(list.cardNotOnIphone === true).toBe(!card.canSave);
+      return card.canSave;
+    };
+    const ada = await member(s, "Ada Owen");
+    await give(s, ada, "Yoga 10-class pack", true);
+    expect(await mayAddCard(ada)).toBe(true);
+    // Somebody who pays for a member holding a pack paid in full.
+    const ben = await member(s, "Ben Owen");
+    const payer = await send("PUT", s.path(`/member-list/entries/${ada.entryId}/payer`), s.owner.cookies, { payerEntryId: ben.entryId });
+    expect(payer.statusCode, payer.body).toBe(200);
+    expect(await mayAddCard(ben)).toBe(true);
+    // The same pack not paid for: staff can charge a saved card for it.
+    const cat = await member(s, "Cat Reid");
+    await give(s, cat, "Yoga 10-class pack");
+    expect(await mayAddCard(cat)).toBe(false);
+    // A monthly one paid up to date renews on the card; told to end, and paid, it takes nothing more.
+    const dev = await member(s, "Dev Anand");
+    const monthly = await give(s, dev, "Unlimited monthly", true);
+    expect(await mayAddCard(dev)).toBe(false);
+    const ends = await send("POST", s.path(`/member-list/entries/${dev.entryId}/memberships/${monthly}/cancel`), s.owner.cookies, { when: "period_end" });
+    expect(ends.statusCode, ends.body).toBe(200);
+    expect(await mayAddCard(dev)).toBe(true);
+  });
+
+  it("a membership that has ended unpaid still stands behind 'you owe' and the card; one paid up does not (the re-check, H2)", async () => {
+    clock = T0;
+    const { s } = await hybridStudio("Ended Studio", UK);
+    await line(s, "Unlimited monthly", { kind: "recurring" });
+    const owedSaid = async (who: Member, name: string): Promise<string> => {
+      const floor = (await forSale(s, who, "?repeating=true&iphone=true")).items.find((i) => i.name === "Gym floor");
+      if (floor === undefined) throw new Error("the gym floor is not for sale");
+      const res = await send("POST", s.path("/for-sale/purchases?iphone=true"), who.cookies, {
+        requestKey: randomUUID(),
+        typeId: floor.typeId,
+        amountMinor: floor.firstPayment.amountMinor,
+        factsKey: floor.factsKey,
+        agreement: floor.agreement === null ? null : { agreementId: floor.agreement.id, signer: "person", name },
+      });
+      expect(res.statusCode, res.body).toBe(409);
+      const said = JSON.parse(res.body) as { error: string; message: string };
+      expect(said.error).toBe("app_purchase_owed");
+      return said.message;
+    };
+    const eve = await member(s, "Eve Hart");
+    await give(s, eve, "Unlimited classes");
+    // Owing on the Spin pack alone, with an unlimited monthly paid up to date beside it: that bill is paid in the app.
+    const finn = await member(s, "Finn Cole");
+    await give(s, finn, "Unlimited monthly", true);
+    const spinPack = await give(s, finn, "Spin 10-class pack");
+    await sql`UPDATE gym_member_bills SET due_on = due_on - 30 WHERE gym_id = ${s.id} AND held_membership_id = ${spinPack}`;
+    expect(await owedSaid(finn, "Finn Cole")).toBe(APP_PURCHASE_WORDS.owed("£3,000.00", "Ended Studio"));
+
+    for (const days of [20, 40]) {
+      clock = T0 + days * 24 * 60 * MIN;
+      expect(await owedSaid(eve, "Eve Hart"), `day ${String(days)}`).toBe("You owe £2,500.00 at Ended Studio. It must be paid before you buy this.");
+      const card = await send("GET", s.path("/my-card?iphone=true"), eve.cookies);
+      expect(myCardResponseSchema.parse(JSON.parse(card.body)).myCard, `day ${String(days)}`).toMatchObject({ canSave: false, notOnIphone: true });
+      expect(paid((await myMembership(s, eve, "?iphone=true")).memberships), `day ${String(days)}`).toEqual({ "Unlimited classes": "not on iPhone" });
+    }
+    // Remove card answers as the read does (the re-check, L4): here the card is gone already.
+    const removed = async (query: string) =>
+      await send("POST", s.path(`/my-card/remove${query}`), eve.cookies, { last4: "1111", savedAt: "2026-12-14T04:30:00.000Z" });
+    expect(myCardResponseSchema.parse(JSON.parse((await removed("?iphone=true")).body)).myCard).toMatchObject({ canSave: false, notOnIphone: true });
+    expect(myCardResponseSchema.parse(JSON.parse((await removed("")).body)).myCard.canSave).toBe(true);
+    expect((await removed("?iphone=yes")).statusCode).toBe(400);
   });
 
   it("Buy's 'you owe' on an iPhone names no way to pay where the record holds what books the online yoga (round one, H2)", async () => {

@@ -30,7 +30,7 @@ import {
   type AppPurchaseResponse,
 } from "@app/shared";
 import { dayInTz } from "../../gamification/streak.js";
-import { recordsBookingOnline } from "../classes/onlineSalesRepo.js";
+import { owesForOnline } from "../classes/onlineSalesRepo.js";
 import { appMemberValues } from "../memberList/placeOnList.js";
 import { memberContact } from "../memberList/repo.js";
 import { readerOf } from "../myMembership/repo.js";
@@ -189,8 +189,8 @@ function refusalOf(outcome: Exclude<buys.PurchasableOutcome, { kind: "ok" }>, gy
   }
 }
 
-/** `refusalOf`, from an iPhone (41l-ii): money owed on a record holding what Apple's rule keeps out of the app is said
- *  without where to pay it, as nowhere in the app may name another way to pay for it. */
+/** `refusalOf`, from an iPhone (41l-ii): money owed on a record still owing for what Apple's rule keeps out of the app is
+ *  said without where to pay it, as nowhere in the app may name another way to pay for it. */
 async function refusalOn(
   deps: PaymentsDeps,
   gymId: string,
@@ -203,7 +203,7 @@ async function refusalOn(
   if (outcome.kind === "owed" && iphone) {
     const gym = await repo.readGym(deps.sql, gymId);
     const now = deps.now();
-    if (gym !== null && iphoneKeepsOnlineOut(gym.country) && (await recordsBookingOnline(deps.sql, gymId, [outcome.entryId], now, dayInTz(now, gym.timezone)))) {
+    if (gym !== null && iphoneKeepsOnlineOut(gym.country) && (await owesForOnline(deps.sql, gymId, outcome.entryId, now, dayInTz(now, gym.timezone)))) {
       throw new OrgsError(409, "app_purchase_owed", APP_PURCHASE_WORDS.owed_iphone(formatMinor(outcome.amountMinor, outcome.currency), gymName));
     }
   }

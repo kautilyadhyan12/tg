@@ -17,7 +17,7 @@ import { AgreementPage, type AgreementPlace } from "./Agreement";
 import { membershipAgreementRow } from "./agreementView";
 import { CancelBox, KeepBox, type BoxFor } from "./CancelBox";
 import { CardNotHere, CardOnFile } from "./CardOnFile";
-import { CARD_NOT_IN_APP, CARD_NOT_READ, askedCardStep, cardBox, cardRemovedLine, cardSavedLine, cardsNotSavedLine, myCardPath, myCardReadPath, myCardRemovePath, removeRefusalLine } from "./cardView";
+import { CARD_NOT_IN_APP, CARD_NOT_READ, askedCardStep, cardBox, cardRemovedLine, cardSavedLine, cardsNotSavedLine, myCardReadPath, myCardRemovePath, removeRefusalLine } from "./cardView";
 import { RemoveCardAsk, type RemoveAsk } from "./RemoveCardAsk";
 import { BUY_A_MEMBERSHIP } from "./buyView";
 import { NotPaidInApp, PayButton, PayLines } from "./PayPart";
@@ -217,7 +217,7 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
     if (shown === null || removing === null || removing.busy) return;
     setRemoving({ ...removing, busy: true, problem: null });
     cardStarted.current += 1;
-    const answer = await session.signedIn({ method: "POST", path: myCardRemovePath(place.id), body: { last4: shown.last4, savedAt: shown.savedAt } }, myCardResponseSchema);
+    const answer = await session.signedIn({ method: "POST", path: myCardRemovePath(place.id, Platform.OS === "ios"), body: { last4: shown.last4, savedAt: shown.savedAt } }, myCardResponseSchema);
     if (!live.current) return;
     const done = (now: MyCardView) => {
       setCard(now);
@@ -237,7 +237,7 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
     }
     if (answer.kind === "no_answer") {
       // The press may have gone through before the answer was lost: read the card again.
-      const now = await session.signedIn({ method: "GET", path: myCardPath(place.id) }, myCardResponseSchema);
+      const now = await session.signedIn({ method: "GET", path: myCardReadPath(place.id, Platform.OS === "ios") }, myCardResponseSchema);
       // The page may have closed while it read: a ref read again after an await.
       if (closed()) return;
       if (now.kind === "ok" && gone(now.data.myCard)) done(now.data.myCard);
