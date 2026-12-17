@@ -85,9 +85,9 @@ class Phone {
   }
 
   /** The set the camera counts, done after 20 s, with what the camera's coach says of it. */
-  cameraSet(say: Say = PLAIN): this {
+  cameraSet(say: Say = PLAIN, reps = 10): this {
     this.wait(20);
-    return this.press({ kind: "cameraDone", of: cameraSetOf(this.run) ?? "", end: { reps: 10, heldMs: 0, summary: null }, say });
+    return this.press({ kind: "cameraDone", of: cameraSetOf(this.run) ?? "", end: { reps, heldMs: 0, summary: null }, say });
   }
 
   /** What was said since the last look: each line's id, and what was left of its rest. */
@@ -188,6 +188,15 @@ describe("with the camera", () => {
     phone.wait(61);
     phone.heard();
     expect(ids(phone.cameraSet(PLAIN))).toEqual(["set_complete", "rest", "encourage"]);
+  });
+
+  it("a set ended with no rep done has no \"Good work.\": its end and the rest alone (the walk on the phone)", () => {
+    const phone = new Phone([cameraSquat(3)]).press({ kind: "way", way: "camera" }).cameraSet(PLAIN, 0);
+    expect(phone.run.done[0]?.done).toBe(0);
+    expect(ids(phone)).toEqual(["set_complete", "rest"]);
+    phone.wait(61);
+    phone.heard();
+    expect(ids(phone.cameraSet(PLAIN, 1))).toEqual(["set_complete", "rest", "encourage"]);
   });
 
   it("the how-to said as the camera's first set was set up is not said again in the rest after it", () => {

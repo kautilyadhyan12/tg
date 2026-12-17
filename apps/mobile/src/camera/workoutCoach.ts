@@ -12,7 +12,7 @@ import { COACH_WORDS, clipOf, wordsFor, type Clip } from "./voice";
 // set's own end where the camera judged it ("Great form.").
 //
 //   - a set ends: "Set complete.", then, where a rest of 30 s or more follows, "Rest." and one line of encouragement; after
-//     "Great form." no more praise. The workout's last set: "Workout complete.". Then quiet.
+//     "Great form.", or a set ended with nothing done, no encouragement. The workout's last set: "Workout complete.". Then quiet.
 //   - near the rest's end: before another exercise "Next exercise."; how to do the exercise coming, where one is recorded and
 //     it is still to be said (`howTos.ts`); then "Get ready.", where the next set begins by itself.
 //   - a shorter rest has the set's end and one line near its own: "Get ready.", or "Next exercise." where the workout will
@@ -88,7 +88,7 @@ export class WorkoutCoach {
     const last = after.done[after.done.length - 1];
     if (last !== undefined && after.done.length > before.done.length) {
       this.howTos.done(last.exercise, this.workoutId, now);
-      return sound && !late ? { hush: false, clips: this.setEnd(before, after, p), lasting: true } : NOTHING;
+      return sound && !late ? { hush: false, clips: this.setEnd(before, after, p, last.done > 0), lasting: true } : NOTHING;
     }
     // Paused, ended, or the rest cut short: what is being said of it stops.
     if (p.kind !== "tick" && (p.kind === "pause" || after.phase !== before.phase || after.ex !== before.ex)) return HUSH;
@@ -96,7 +96,7 @@ export class WorkoutCoach {
     return { hush: false, clips: this.restNears(before, after, last.exercise, now), lasting: false };
   }
 
-  private setEnd(before: WorkoutRun, after: WorkoutRun, p: Press): Clip[] {
+  private setEnd(before: WorkoutRun, after: WorkoutRun, p: Press, worked: boolean): Clip[] {
     if (after.phase === "done") return this.clips(this.line("workout complete"));
     // Follow along's own timer has said its set is complete.
     const judged = p.kind === "cameraDone" ? (p.say ?? null) : null;
@@ -105,7 +105,7 @@ export class WorkoutCoach {
     if (after.paused) return this.clips(complete);
     if (after.phase !== "rest") return this.clips(complete, after.ex !== before.ex ? this.line("next exercise") : null);
     if (left(after) < SHORT_REST_MS) return this.clips(complete);
-    return this.clips(complete, this.line("rest"), judged?.words === COACH_WORDS.greatSet ? null : this.line("encourage"));
+    return this.clips(complete, this.line("rest"), worked && judged?.words !== COACH_WORDS.greatSet ? this.line("encourage") : null);
   }
 
   private restNears(before: WorkoutRun, after: WorkoutRun, lastExercise: string, now: number): Clip[] {

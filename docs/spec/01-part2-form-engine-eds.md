@@ -4343,7 +4343,7 @@ every set has many wordings, not two or three, since a member who trains every d
 - **The rest's lines go by the workout's clock** (`WorkoutCoach`, `apps/mobile/src/camera/workoutCoach.ts`, pure), however the set
   was counted: from each press and tick of the workout (`RunStoreSetup.heard`), its screen up or put away. As a set ends: "Set
   complete." (or the camera's "Set complete. Great form."), then, where a rest of 30 s or more follows, "Rest." and one line of
-  encouragement (none after "Great form."); the workout's last set "Workout complete." alone. Near the rest's end: 16.5 s before it
+  encouragement (none after "Great form.", nor after a set ended with nothing done); the workout's last set "Workout complete." alone. Near the rest's end: 16.5 s before it
   "Next exercise." where another comes, then how to do it; 14 s before it how to do the same exercise; 5.5 s before it "Get ready.",
   where the next set begins by itself (not before the question how an exercise is counted, nor before Follow along, whose own
   timer says it). Between them nothing. A rest under 30 s has the set's end and one line near its own: "Get ready.", or "Next
