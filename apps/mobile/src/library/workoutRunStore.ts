@@ -118,6 +118,11 @@ export function createRunStore(setup: RunStoreSetup): RunStore {
     }
   };
 
+  /** A workout ended with sets done: its exercises are noted as done (53m-ii), as it ends or as the app opens on it ended. */
+  const noteDone = (done: WorkoutRun) => {
+    if (done.done.length > 0) setup.exercisesDone?.([...new Set(done.done.map((s) => s.exercise))], setup.clock());
+  };
+
   const finish = (done: WorkoutRun) => {
     run = null;
     pending = done;
@@ -133,7 +138,7 @@ export function createRunStore(setup: RunStoreSetup): RunStore {
       plan: done.exercises,
     };
     keep(done);
-    if (done.done.length > 0) setup.exercisesDone?.([...new Set(done.done.map((s) => s.exercise))], setup.clock());
+    noteDone(done);
     void handOver();
   };
 
@@ -146,6 +151,8 @@ export function createRunStore(setup: RunStoreSetup): RunStore {
         if (kept === null || run !== null) return;
         if (kept.phase === "done") {
           pending = kept;
+          // Closed between ending and handing over: noted here, or nothing would keep its exercises once the server has it.
+          noteDone(kept);
           void handOver();
           return;
         }

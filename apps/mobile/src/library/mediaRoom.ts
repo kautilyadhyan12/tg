@@ -10,9 +10,9 @@ import type { TextStore } from "../screens/food/outbox";
 // anybody who has used the app on this phone; and a file shown since the app was opened, or being downloaded. A file removed
 // comes back the next time a screen asks for it. Pure: the phone's files are read and written by `media.ts` and `files.ts`.
 
-/** The room every exercise download on a phone may take together: 40 MB as the phone's own Settings count it, a million bytes
- *  to a MB (Kd, 2026-12-18). At 2000 exercises the lists' small pictures are about 12 MB of it, and each exercise opened about
- *  0.35 MB more (its picture, clip, voice and question picture, measured on the 13 published that day). */
+/** The room every exercise download on a phone may take together: 40 MB of the files' own bytes, a million bytes to a MB (Kd,
+ *  2026-12-18). At 2000 exercises the lists' small pictures are about 12 MB of it, and each exercise opened about 0.35 MB more
+ *  (its picture, clip, voice and question picture, measured on the 13 published that day). */
 export const ROOM_BYTES = 40_000_000;
 /** An exercise done in a workout this recently keeps every file of it (Kd, 2026-12-18: done, never only looked at, which would let
  *  a member's browsing fill the room and keep it full). */
@@ -103,24 +103,46 @@ export function exercisesInUse(files: readonly { name: string; text: string }[],
 
 let noting: Promise<void> = Promise.resolve();
 
-/** A workout ended with a set of each of these exercises done: kept in the person's own note, which drops what is older than 90
- *  days as it is written. One note at a time, so two workouts ended together both stand. Never throws. */
-export function noteExercisesDone(file: TextStore, exercises: readonly string[], at: number): Promise<void> {
-  const ids = exerciseIdsIn(exercises);
-  if (ids.length === 0) return noting;
+/** The person's own note, changed by `change` and written where it changed. One change at a time, so two workouts ended together
+ *  both stand. A note that cannot be read starts again. Never throws. */
+function changeNote(file: TextStore, change: (done: Map<string, number>) => void): Promise<void> {
   noting = noting
     .then(async () => {
+      const before = await file.read();
       let raw: unknown = null;
       try {
-        raw = JSON.parse((await file.read()) ?? "null");
+        raw = JSON.parse(before ?? "null");
       } catch {
-        // A note that cannot be read starts again.
+        // Read as nothing.
       }
       const done = readExercisesDone(raw);
-      for (const id of ids) done.set(id, Math.max(at, done.get(id) ?? 0));
-      const kept = [...done].filter(([, when]) => at - when < USED_FOR_MS);
-      await file.write(JSON.stringify(Object.fromEntries(kept)));
+      change(done);
+      const text = JSON.stringify(Object.fromEntries(done));
+      if (text !== (before ?? "{}")) await file.write(text);
     })
     .catch(() => undefined);
   return noting;
+}
+
+/** A workout ended with a set of each of these exercises done: kept in the person's own note, which drops what is 90 days old by
+ *  then. */
+export function noteExercisesDone(file: TextStore, exercises: readonly string[], at: number): Promise<void> {
+  const ids = exerciseIdsIn(exercises);
+  if (ids.length === 0) return noting;
+  return changeNote(file, (done) => {
+    for (const id of ids) done.set(id, Math.max(at, done.get(id) ?? 0));
+    for (const [id, when] of [...done]) if (at - when >= USED_FOR_MS) done.delete(id);
+  });
+}
+
+/** Each time the app opens for the person: every date 90 days old or more is removed from their note, as the privacy policy says,
+ *  even if they never work out again; a date ahead of the phone's clock (written while it ran ahead) is taken as now, so that it
+ *  too goes 90 days on. */
+export function pruneExercisesDone(file: TextStore, now: number): Promise<void> {
+  return changeNote(file, (done) => {
+    for (const [id, when] of [...done]) {
+      if (now - when >= USED_FOR_MS) done.delete(id);
+      else if (when > now) done.set(id, now);
+    }
+  });
 }

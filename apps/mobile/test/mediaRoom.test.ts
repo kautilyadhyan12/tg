@@ -1,9 +1,12 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { keptSavedEntrySchema, keptSavedFrameSchema, type PlannedExercise, type RunExercise } from "@app/shared";
+import { keptSavedEntrySchema, keptSavedFrameSchema, readPhoneLibrary, type PhoneLibrary, type PlannedExercise, type RunExercise } from "@app/shared";
 import { createHowTos } from "../src/camera/howTos";
-import { dayOf, exercisesInUse, keepsExercises, noteExercisesDone, ROOM_BYTES, toRemove, USED_FOR_MS, type KeptOne } from "../src/library/mediaRoom";
+import { dayOf, exercisesInUse, keepsExercises, noteExercisesDone, pruneExercisesDone, ROOM_BYTES, toRemove, USED_FOR_MS, type KeptOne } from "../src/library/mediaRoom";
 import { forgetStores, idsOf, readWorkout, storeFor } from "../src/library/myWorkout";
 import { createSavedStore, entryOf } from "../src/library/savedWorkouts";
+import { exerciseMedia, mediaOfExercises } from "../src/library/store";
+import { startRun, press } from "../src/library/workoutRun";
 import { createRunStore } from "../src/library/workoutRunStore";
 import { workoutWaiting } from "../src/library/workoutSaving";
 
@@ -39,6 +42,14 @@ function memory(text: string | null = null) {
   };
 }
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+const FOLDER = new URL("../../../packages/shared/library/exercises/", import.meta.url);
+/** A Library copy as the phone keeps it, of these real exercises, each changed as `change` says (another channel's own files). */
+function libraryOf(ids: readonly string[], change: (e: Record<string, unknown>) => Record<string, unknown> = (e) => e): PhoneLibrary {
+  const exercises = ids.map((id) => change({ ...(JSON.parse(readFileSync(new URL(`${id}.json`, FOLDER), "utf8")) as Record<string, unknown>), status: "live", met: 5 }));
+  const library = readPhoneLibrary({ fingerprint: "a".repeat(64), version: 1, list: { exercises, camera: [] } });
+  if (library === null) throw new Error("the Library copy does not read");
+  return library;
+}
 const planned = (exercise: string): PlannedExercise => ({ exercise, measuredIn: "reps", sets: [{ target: 10, weightGrams: null, restSeconds: 60 }] });
 
 describe("the worst thing first: a saved workout made with no signal keeps its exercise's files past the room", () => {
@@ -52,18 +63,26 @@ describe("the worst thing first: a saved workout made with no signal keeps its e
     saved.stop();
     const used = exercisesInUse([{ name: `saved-changes-${ME}.json`, text: waiting.text() }], NOW);
     expect([...used]).toEqual(["kettlebell_goblet_squat"]);
+    // Its files, as the Library kept on the phone names them: its picture, small picture, question picture, clip and voice.
+    const library = libraryOf(["kettlebell_goblet_squat", "sumo_squat", "prisoner_squat"], (e) =>
+      e.id === "kettlebell_goblet_squat" ? { ...e, voice: { name: file("a", "m4a"), howTo: file("b", "m4a") } } : e,
+    );
+    const goblet = library.exercises.find((e) => e.id === "kettlebell_goblet_squat");
+    const sumo = library.exercises.find((e) => e.id === "sumo_squat");
+    if (goblet === undefined || sumo === undefined || goblet.clip === null || sumo.clip === null) throw new Error("no clip");
+    const keep = mediaOfExercises([library], used);
+    expect([...keep].sort()).toEqual(exerciseMedia(goblet).sort());
+    expect(keep.has(goblet.clip.file) && keep.has(file("a", "m4a")) && keep.has(file("b", "m4a"))).toBe(true);
     // Its clip and voice were shown longest ago of all: without the save they would go first.
-    const goblet = [file("a", "mp4"), file("b", "m4a")];
     const files: KeptOne[] = [
-      { name: goblet[0] ?? "", bytes: 20 * MB, shownDay: TODAY - 300 },
-      { name: goblet[1] ?? "", bytes: 1 * MB, shownDay: TODAY - 300 },
-      { name: file("c", "mp4"), bytes: 15 * MB, shownDay: TODAY - 40 },
+      { name: goblet.clip.file, bytes: 20 * MB, shownDay: TODAY - 300 },
+      { name: file("a", "m4a"), bytes: 1 * MB, shownDay: TODAY - 300 },
+      { name: sumo.clip.file, bytes: 15 * MB, shownDay: TODAY - 40 },
       { name: file("d", "mp4"), bytes: 15 * MB, shownDay: TODAY - 20 },
     ];
-    const keep = new Set(goblet);
-    expect(toRemove(files, (n) => keep.has(n))).toEqual([file("c", "mp4")]);
+    expect(toRemove(files, (n) => keep.has(n))).toEqual([sumo.clip.file]);
     // Nothing keeping it: the goblet squat's clip is the first to go.
-    expect(toRemove(files, () => false)).toEqual([goblet[0]]);
+    expect(toRemove(files, () => false)).toEqual([goblet.clip.file]);
   });
 });
 
@@ -242,6 +261,56 @@ describe("which exercises are in use, from each person's own files as the app wr
       NOW,
     );
     expect([...used]).toEqual(["plank"]);
+  });
+
+  it("two Library copies on one phone (the live channel's and a beta tester's) naming other files for one exercise: both copies' files are kept", () => {
+    const live = libraryOf(["kettlebell_goblet_squat", "sumo_squat"]);
+    const beta = libraryOf(["kettlebell_goblet_squat", "sumo_squat"], (e) => (e.id === "kettlebell_goblet_squat" ? { ...e, clip: { ...(e.clip as object), file: file("e", "mp4") } } : e));
+    const keep = mediaOfExercises([live, beta], new Set(["kettlebell_goblet_squat"]));
+    const liveClip = live.exercises.find((e) => e.id === "kettlebell_goblet_squat")?.clip?.file;
+    expect(liveClip).toBeDefined();
+    expect(keep.has(liveClip ?? "")).toBe(true);
+    expect(keep.has(file("e", "mp4"))).toBe(true);
+    const sumo = live.exercises.find((e) => e.id === "sumo_squat");
+    if (sumo === undefined) throw new Error("no sumo squat");
+    expect(exerciseMedia(sumo).some((f) => keep.has(f))).toBe(false);
+  });
+
+  it("each time the app opens for the person, dates 90 days old leave the note, even with no workout since; one ahead of the clock is taken as now", async () => {
+    const note = memory(JSON.stringify({ squat: NOW - USED_FOR_MS, plank: NOW - USED_FOR_MS + 1, sumo_squat: NOW + 30 * 86_400_000 }));
+    await pruneExercisesDone(note, NOW);
+    expect(JSON.parse(note.text())).toEqual({ plank: NOW - USED_FOR_MS + 1, sumo_squat: NOW });
+    // The date taken as now goes 90 days on, as any other.
+    await pruneExercisesDone(note, NOW + USED_FOR_MS);
+    expect(JSON.parse(note.text())).toEqual({});
+  });
+
+  it("a note with nothing to remove is not written again, and nobody's note is made where there is none", async () => {
+    let writes = 0;
+    const kept = JSON.stringify({ squat: NOW - 1000 });
+    const note = { read: () => Promise.resolve(kept), write: () => ((writes += 1), Promise.resolve()) };
+    await pruneExercisesDone(note, NOW);
+    const none = { read: () => Promise.resolve(null), write: () => ((writes += 1), Promise.resolve()) };
+    await pruneExercisesDone(none, NOW);
+    expect(writes).toBe(0);
+  });
+
+  it("the app opened on a workout that ended as it closed: its exercises are noted as done then", async () => {
+    const run = startRun({ workoutId: WORKOUT_ID, name: "Legs", now: NOW, timeZone: "UTC", exercises: [goblet] });
+    if (run === null) throw new Error("no run");
+    const ended = press(run, { kind: "main" }, NOW + 30_000);
+    if (ended.kind !== "on" || ended.run.phase !== "done") throw new Error("not ended");
+    const done: { exercises: readonly string[]; at: number }[] = [];
+    const store = createRunStore({
+      file: memory(JSON.stringify(ended.run)),
+      waiting: workoutWaiting(memory(), () => Promise.resolve({ kind: "later" as const })),
+      platform: "android",
+      appVersion: "1",
+      clock: () => NOW + 60_000,
+      exercisesDone: (exercises, at) => done.push({ exercises, at }),
+    });
+    await store.ready;
+    expect(done).toEqual([{ exercises: ["kettlebell_goblet_squat"], at: NOW + 60_000 }]);
   });
 
   it("only a person's own files that keep exercises are read: never the Library, a figure, or another note", () => {

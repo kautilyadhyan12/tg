@@ -4957,7 +4957,7 @@ exercises).** Two more files of each exercise, made in the clip's own step so th
 on a phone (`library-media`: pictures, the lists' small pictures, the question pictures, clips and voice clips) are kept within a
 room of their own, so that the whole app stays under Kd's 200 MB on a member's phone (the app alone read 107 MB on his after
 21h-i) and something else growing never costs a member an exercise they use.
-- **The room is 40 MB** (Kd), a million bytes to a MB as the phone's Settings count them (`mediaRoom.ts`, `ROOM_BYTES`). At 2000
+- **The room is 40 MB** (Kd) of the files' own bytes, a million bytes to a MB (`mediaRoom.ts`, `ROOM_BYTES`). At 2000
   exercises the lists' small pictures are about 12 MB of it, and each exercise opened about 0.35 MB more (measured on the 13 published).
 - **Past it, the file shown on a screen longest ago goes first**, then the next, until the folder fits; of one day, by name. The
   day each file was last shown is a note in the same folder (`shown.json`, by file; it names nobody): a file is marked the first time
@@ -4967,7 +4967,8 @@ room of their own, so that the whole app stays under Kd's 200 MB on a member's p
   save not yet on the server), in the workout being done or a finished one not yet on the server, or done in a workout in the last
   90 days, of anybody who has used the app on this phone; a file shown since the app was opened; a download in flight. "Done" is a
   workout ended with a set of it (Kd: never "opened", which would let a member's browsing fill the room and keep it full), noted in
-  the person's own `exercises-done-<id>.json` (removed with the account; on the phone alone) and, for camera sets before this job,
+  the person's own `exercises-done-<id>.json` (on the phone alone, removed with the account; each time the app opens for the
+  person every date 90 days old is removed from it, and one ahead of the phone's clock taken as now) and, for camera sets before this job,
   read from the coach's note (53j). All of those past 40 MB together: the folder stays over and nothing is removed. A removed file
   comes back the next time a screen asks for it.
 - **When:** after the clean-up, once for each fresh answer of the Library. Under 40 MB it is one look at the folder's whole size;

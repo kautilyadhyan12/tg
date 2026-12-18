@@ -10,7 +10,7 @@ import { Modal } from "../../look/Modal";
 import { fonts, Txt } from "../../look/Txt";
 import { heartQueue, holdHeart, loadMonitor } from "../../heart/monitor";
 import { effortWaitingFile, exercisesDoneFile, howTosFile, ownSetsFile, savedCopyFile, savedWaitingFile, workoutRunFile, workoutSoundsFile, workoutsWaitingFile } from "../../library/files";
-import { noteExercisesDone } from "../../library/mediaRoom";
+import { noteExercisesDone, pruneExercisesDone } from "../../library/mediaRoom";
 import { createHowTos } from "../../camera/howTos";
 import { createOwnSetsStore, type OwnSetsStore, type OwnSetsView } from "../../library/ownSets";
 import { createSavedStore, type SavedStore, type SavedView } from "../../library/savedWorkouts";
@@ -171,6 +171,8 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
       () => undefined,
     );
     const keep = createCameraKeep(createHowTos(files.howTos?.(me) ?? null));
+    const doneFile = files.exercisesDone?.(me) ?? null;
+    if (doneFile !== null) void pruneExercisesDone(doneFile, Date.now());
     const waiting = workoutWaiting(files.waiting(me), workoutSender((request, shape) => session.signedIn(request, shape)));
     const store = createRunStore({
       file: files.run(me),
@@ -194,7 +196,6 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
         });
       },
       exercisesDone: (exercises, at) => {
-        const doneFile = files.exercisesDone?.(me) ?? null;
         if (doneFile !== null) void noteExercisesDone(doneFile, exercises, at);
       },
     });

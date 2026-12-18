@@ -1032,6 +1032,16 @@ describe("53m-ii: the downloads kept within 40 MB, never an exercise somebody on
     });
   });
 
+  it("as the app opens, a date 90 days old leaves the person's note of exercises done, as the privacy policy says; a recent one stays", async () => {
+    const day = 86_400_000;
+    write(`exercises-done-${RAVI.id}.json`, JSON.stringify({ squat: Date.now() - 91 * day, plank: Date.now() - 10 * day }));
+    await openLibrary(server().ask);
+    await cardsListed(6);
+    await waitFor(async () => {
+      expect(Object.keys(JSON.parse(await new File(Paths.document, `exercises-done-${RAVI.id}.json`).text()) as object)).toEqual(["plank"]);
+    });
+  });
+
   it("a note that cannot be read: each file counts from the day it came, the oldest going first", async () => {
     fill([
       [clipOf(goblet), 15, 0],
