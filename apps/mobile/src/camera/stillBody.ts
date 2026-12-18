@@ -69,6 +69,9 @@ export function cornersPath(box: BodyBox, arm: number): string {
 
 /** The most the picture is made larger than it must be to fill its band: past it, a 720-wide frame is soft on a phone. */
 export const STILL_ZOOM_MOST = 1.3;
+/** The least share of the band's height the picture is made, for a body too tall for its room at the band's height (a calf
+ *  raise standing at full height at the largest text on a small phone): smaller than this and it is a thumbnail. */
+export const STILL_SHRINK_LEAST = 0.7;
 
 /** Where the picture sits in its band: `scale` (screen points a picture pixel), and its top-left corner in the band. */
 export interface StillPlace {
@@ -79,31 +82,34 @@ export interface StillPlace {
   readonly height: number;
 }
 
-/** Where the question's picture sits in its band (`width` × `height`), the body whole in the room between `clearTop` (the
+/** Where the question's picture sits in its band (`width` × `height`), the body whole in the room between `clearTop` (under the
  *  phone's clock) and `clearFoot` (where the band darkens into the words), as large as that room lets it be:
- *  - the picture always fills the band's height, so no edge of it shows above or below the body;
- *  - it fills the band's width too where the body still fits (a phone held upright, as Kd's drawing), else it is narrower
- *    and its sides melt into the page (an opened folding phone, a tall standing body), never cutting the body to fill it;
- *  - never past `STILL_ZOOM_MOST` of filling the band, and the body set in the middle of the room, held so that no edge of the
- *    picture comes inside the band where it fills it.
+ *  - as large as the body fits the room, never past `STILL_ZOOM_MOST` of filling the band, nor under `STILL_SHRINK_LEAST` of
+ *    its height;
+ *  - the body in the middle of the room, across and down;
+ *  - wherever the picture is as wide or as tall as the band, no edge of it comes inside the band on that side (as Kd's drawing:
+ *    a squat runs edge to edge from the top of the phone), but that a body whose head is near its picture's own top may bring
+ *    the picture down to the room's top, and one whose feet are near its foot (the Romanian deadlift's) may lift its foot into
+ *    the band's darkened foot, where it melts;
+ *  - where it is narrower or shorter (an opened folding phone, a body standing at full height), its edges melt into the page
+ *    (`QuestionPicture`): never the body cut to fill the band.
  *  `body` is the corners' box in the picture's own pixels; with none, the picture fills the band from its top, centred. */
 export function stillPlace(band: { width: number; height: number; clearTop: number; clearFoot: number }, picture: { width: number; height: number }, body: BodyBox | null): StillPlace {
   const byHeight = band.height / picture.height;
   const cover = Math.max(byHeight, band.width / picture.width);
-  let scale = cover;
-  if (body !== null) {
-    const roomHigh = Math.max(1, band.height - band.clearTop - band.clearFoot);
-    const fits = Math.min(band.width / Math.max(1, body.right - body.left), roomHigh / Math.max(1, body.bottom - body.top));
-    scale = Math.max(byHeight, Math.min(fits, cover * STILL_ZOOM_MOST));
-  }
+  const roomHigh = Math.max(1, band.height - band.clearTop - band.clearFoot);
+  const fits = body === null ? cover : Math.min(band.width / Math.max(1, body.right - body.left), roomHigh / Math.max(1, body.bottom - body.top));
+  const scale = Math.max(byHeight * STILL_SHRINK_LEAST, Math.min(fits, cover * STILL_ZOOM_MOST));
   const width = picture.width * scale;
   const height = picture.height * scale;
   // Across: the body in the middle; where the picture is wider than the band, held so no edge comes inside it.
   const middle = body === null ? picture.width / 2 : (body.left + body.right) / 2;
-  let left = band.width / 2 - middle * scale;
-  left = width >= band.width ? Math.min(0, Math.max(band.width - width, left)) : (band.width - width) / 2;
-  // Down: the body in the middle of its room; held so no edge comes inside the band.
-  const roomMiddle = band.clearTop + (band.height - band.clearTop - band.clearFoot) / 2;
-  const top = body === null ? 0 : Math.min(0, Math.max(band.height - height, roomMiddle - ((body.top + body.bottom) / 2) * scale));
+  const across = band.width / 2 - middle * scale;
+  const left = width >= band.width ? Math.min(0, Math.max(band.width - width, across)) : (band.width - width) / 2;
+  // Down: the body in the middle of its room (at the least size, a body still taller starts at the room's top); its top no lower
+  // than the room's top, and where the picture is as tall as the band, its foot no higher than the band's darkened foot.
+  const down =
+    body === null ? 0 : (body.bottom - body.top) * scale <= roomHigh ? band.clearTop + roomHigh / 2 - ((body.top + body.bottom) / 2) * scale : band.clearTop - body.top * scale;
+  const top = height >= band.height ? Math.max(band.height - band.clearFoot - height, Math.min(down, band.clearTop)) : Math.min(down, band.clearTop);
   return { scale, left, top, width, height };
 }

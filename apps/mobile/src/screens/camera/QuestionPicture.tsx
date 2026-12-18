@@ -7,8 +7,10 @@ import { colours, stillFade } from "../../look/colours";
 
 export type Tracked = NonNullable<PhoneLibraryEntry["tracked"]>;
 
-/** How far a picture narrower than its band melts into the page at its sides. */
-const SOFT_SIDE = 18;
+/** How far a picture narrower than its band melts into the page at its sides: a share of its width, so on a wide screen (an
+ *  opened folding phone, 53m-i's walk) its edge never reads as a column's; never under the look's 18. */
+const SOFT_SHARE = 0.14;
+const SOFT_LEAST = 18;
 
 /** The camera question's picture (53m-i; Kd's drawing `docs/design/phone/pages/camera-question.webp`): the exercise's own frame
  *  edge to edge from the top of the phone, the body whole in the room between the phone's clock and the question's words, dimmed
@@ -20,14 +22,21 @@ export function QuestionPicture({ uri, tracked, width, height, clearTop, clearFo
   const place = stillPlace({ width, height, clearTop, clearFoot }, tracked, inPicture?.box ?? null);
   const body = points === null ? null : bodyShapes(points, BODY_RULES, ([x, y]) => [place.left + x * place.width, place.top + y * place.height]);
   const narrow = place.width < width - 1;
+  const soft = Math.round(Math.max(SOFT_LEAST, place.width * SOFT_SHARE));
   return (
     <View testID="camera-ask-picture" style={[styles.band, { width, height }]}>
       {/* Told its exact size and place: an Image laid out by its four edges alone keeps its own size on Android. */}
       <Image source={{ uri }} style={{ position: "absolute", left: place.left, top: place.top, width: place.width, height: place.height }} accessible={false} />
+      {place.top > 0.5 ? (
+        <View testID="camera-ask-top" style={[styles.across, { top: place.top, height: soft, experimental_backgroundImage: `linear-gradient(to bottom, ${colours.page}, ${colours.cameraShadeClear})` }]} />
+      ) : null}
+      {place.top + place.height < height - 0.5 ? (
+        <View testID="camera-ask-foot" style={[styles.across, { top: place.top + place.height - soft, height: soft, experimental_backgroundImage: `linear-gradient(to top, ${colours.page}, ${colours.cameraShadeClear})` }]} />
+      ) : null}
       {narrow ? (
         <>
-          <View testID="camera-ask-side" style={[styles.side, { left: place.left, experimental_backgroundImage: `linear-gradient(to right, ${colours.page}, ${colours.cameraShadeClear})` }]} />
-          <View testID="camera-ask-side" style={[styles.side, { left: place.left + place.width - SOFT_SIDE, experimental_backgroundImage: `linear-gradient(to left, ${colours.page}, ${colours.cameraShadeClear})` }]} />
+          <View testID="camera-ask-side" style={[styles.side, { left: place.left, width: soft, experimental_backgroundImage: `linear-gradient(to right, ${colours.page}, ${colours.cameraShadeClear})` }]} />
+          <View testID="camera-ask-side" style={[styles.side, { left: place.left + place.width - soft, width: soft, experimental_backgroundImage: `linear-gradient(to left, ${colours.page}, ${colours.cameraShadeClear})` }]} />
         </>
       ) : null}
       <View style={[StyleSheet.absoluteFill, styles.dim]} />
@@ -62,7 +71,8 @@ export function QuestionPicture({ uri, tracked, width, height, clearTop, clearFo
 
 const styles = StyleSheet.create({
   band: { overflow: "hidden", backgroundColor: colours.page },
-  side: { position: "absolute", top: 0, bottom: 0, width: SOFT_SIDE },
+  side: { position: "absolute", top: 0, bottom: 0 },
+  across: { position: "absolute", left: 0, right: 0 },
   dim: { backgroundColor: colours.stillDim },
   fade: { experimental_backgroundImage: stillFade },
 });

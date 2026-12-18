@@ -4923,10 +4923,14 @@ exercises).** Two more files of each exercise, made in the clip's own step so th
   the phone as the question opens: a page of its own, the picture from the top of the phone, dimmed a little, its body whole and
   as large as the room between the phone's clock and the words lets it be, the camera's own lines, rings and gold corners drawn
   on it by the phone (`BODY_RULES`, `BODY_SIZES`, the camera's own numbers), darkening into the page; then the exercise's name
-  alone, the same words and buttons as the box. A tall standing body (the calf raises) is shown narrower than the screen, its
-  sides melting into the page, never cut to fill it. Not on the phone yet, or none: 53l's box. Looked for once as each question
-  opens, so a picture that comes while it is read never changes the screen. The workout asks for every exercise's small and
-  question picture as it opens, with its picture, clip and voice, and the clean-up keeps them while the Library names them.
+  alone, the same words and buttons as the box, the drawing's small white lock (every other camera screen keeps 53l's orange
+  one). The body always lies in the room between the clock and the darkened foot (`stillPlace`): a body standing at full height
+  (the calf raises) is shown a little smaller than the screen, its edges melting into the page, never cut to fill it. The
+  picture's band is held at the size it opened with, so words that change (KWAZO Pro's line) never move it. Not on the phone
+  yet, or none: 53l's box. Looked for once as each question opens, so a picture that comes while it is read never changes the
+  screen. It is asked for ahead, with the exercise's voice: as its page opens and for every exercise in My Workout (asked for
+  only as the workout opened, a member's first camera workout met the box, found on Kd's phone); the workout asks for every
+  exercise's small and question picture as it opens too, and the clean-up keeps them while the Library names them.
 - **The server** sends both only where a published exercise names them. It keeps the files the Library names in memory and
   reads them again only when a publish has added a copy (one numbering for both channels): read on every request, the check went
   through every exercise's row, 67 ms of the database's time a picture at 2000 exercises before this job and 110 ms with the two

@@ -127,8 +127,8 @@ export function ExercisePage({
   // Its own picture (62a), once it has come: shown whole, the name under it. Until then, and for an exercise with none,
   // the app's picture of its kind with the name over its foot, as before.
   const ownUri = useOwnPicture(entry.picture);
-  // Its voice (53k), asked for as its page opens: Start is on this page.
-  useKeepMedia(voiceFiles(entry.voice));
+  // Its voice (53k) and its camera question's picture (53m-i), asked for as its page opens: Start is on this page.
+  useKeepMedia(entry.tracked === null ? voiceFiles(entry.voice) : [...voiceFiles(entry.voice), entry.tracked.file]);
   const own = entry.picture !== null && ownUri !== null ? { ...entry.picture, uri: ownUri } : null;
   // Its clip (62b), once it has come, plays over the picture, looping with no sound; the button at the band's corner
   // stops and starts it. With the phone's Remove animations on it waits for that button.

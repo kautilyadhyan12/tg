@@ -2,7 +2,7 @@ import { KP, readPhoneLibrary } from "@app/shared";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BODY_RULES, BODY_SIZES } from "../src/camera/skeleton";
-import { bodyShapes, cornersPath, STILL_ZOOM_MOST, stillPlace, type StillPoint } from "../src/camera/stillBody";
+import { bodyShapes, cornersPath, STILL_SHRINK_LEAST, STILL_ZOOM_MOST, stillPlace, type StillPoint } from "../src/camera/stillBody";
 import { listFile, mediaNames } from "../src/library/store";
 
 // The camera question's picture (ROADMAP Stage 5 53m-i; Kd's drawing docs/design/phone/pages/camera-question.webp), the rules
@@ -70,7 +70,7 @@ describe("the picture sits so the body is seen whole, on every phone (the Librar
     expect(REAL.every((r) => r.points !== null)).toBe(true);
   });
 
-  it.each(PHONES)("%s: the picture fills the band top to bottom, and every joint and the head lie inside it, under the clock", (_, width, tall) => {
+  it.each(PHONES)("%s: every joint and the head lie in the room, under the clock and over the darkened foot; the picture runs to the band's edges wherever it is as large", (_, width, tall) => {
     for (const share of SHARES) {
       const height = Math.round(tall * share);
       const clearTop = 36;
@@ -80,17 +80,20 @@ describe("the picture sits so the body is seen whole, on every phone (the Librar
         const box = bodyShapes(points, BODY_RULES, ([x, y]) => [x * real.width, y * real.height]).box;
         const place = stillPlace({ width, height, clearTop, clearFoot }, real, box);
         const why = `${real.id} on ${String(width)}×${String(height)}`;
-        expect(place.top, why).toBeLessThanOrEqual(0);
-        expect(place.top + place.height, why).toBeGreaterThanOrEqual(height - 0.5);
+        expect(place.top, why).toBeLessThanOrEqual(clearTop);
+        // As tall as the band: its foot reaches the band's darkened foot, and it comes down from the top only for a head near its own top.
+        if (place.height >= height) expect(place.top + place.height, why).toBeGreaterThanOrEqual(height - clearFoot - 1e-9);
+        if (place.height >= height && place.top > 0 && box !== null) expect(place.top + box.top * place.scale, why).toBeCloseTo(clearTop, 6);
         expect(place.scale, why).toBeLessThanOrEqual(Math.max(width / real.width, height / real.height) * STILL_ZOOM_MOST + 1e-9);
+        expect(place.scale, why).toBeGreaterThanOrEqual((height / real.height) * STILL_SHRINK_LEAST - 1e-9);
         const drawn = bodyShapes(points, BODY_RULES, ([x, y]) => [place.left + x * place.width, place.top + y * place.height]);
         const head = points[KP.nose];
         const all = [...drawn.joints, ...(head === null || head === undefined ? [] : [[place.left + head[0] * place.width, place.top + head[1] * place.height] as const])];
         for (const [x, y] of all) {
           expect(x, why).toBeGreaterThanOrEqual(0);
           expect(x, why).toBeLessThanOrEqual(width);
-          expect(y, why).toBeGreaterThanOrEqual(clearTop * 0.5);
-          expect(y, why).toBeLessThanOrEqual(height - clearFoot * 0.5);
+          expect(y, why).toBeGreaterThanOrEqual(clearTop);
+          expect(y, why).toBeLessThanOrEqual(height - clearFoot);
         }
       }
     }
@@ -114,6 +117,24 @@ describe("the picture sits so the body is seen whole, on every phone (the Librar
     const box = bodyShapes(squat.points ?? [], BODY_RULES, ([x, y]) => [x * squat.width, y * squat.height]).box;
     const place = stillPlace({ width: 411, height: 567, clearTop: 36, clearFoot: 102 }, squat, box);
     expect([place.left <= 0, place.left + place.width >= 411]).toEqual([true, true]);
+  });
+
+  it("a body taller than its room (the calf raises standing at full height): its corners, body and head start under the clock", () => {
+    for (const id of ["calf_raise", "smith_machine_standing_calf_raise", "standing_dumbbell_calf_raise"]) {
+      const real = REAL.find((r) => r.id === id);
+      if (real === undefined) throw new Error(`${id} has no picture`);
+      const box = bodyShapes(real.points ?? [], BODY_RULES, ([x, y]) => [x * real.width, y * real.height]).box;
+      if (box === null) throw new Error(`${id} has no body`);
+      for (const [, width, tall] of PHONES) {
+        const height = Math.round(tall * 0.62);
+        const place = stillPlace({ width, height, clearTop: 36, clearFoot: Math.round(height * 0.18) }, real, box);
+        expect(place.top + box.top * place.scale, `${id}'s corners on ${String(width)}`).toBeGreaterThanOrEqual(36 - 1e-9);
+        const drawn = bodyShapes(real.points ?? [], BODY_RULES, ([x, y]) => [place.left + x * place.width, place.top + y * place.height]);
+        const nose = real.points?.[KP.nose];
+        const ys = [...drawn.joints.map(([, y]) => y), ...(nose === null || nose === undefined ? [] : [place.top + nose[1] * place.height])];
+        expect(Math.min(...ys), `${id}'s body on ${String(width)}`).toBeGreaterThanOrEqual(36);
+      }
+    }
   });
 
   it("with no points (lines that read wrong): the picture fills the band from its top, centred across", () => {

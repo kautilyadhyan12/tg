@@ -27,7 +27,7 @@ import { ExercisePage } from "./ExercisePage";
 import { SavedPart } from "./SavedPart";
 import { SetUpSheet } from "./SetUpSheet";
 import { useKeeper } from "./useKeeper";
-import { useMyWorkoutVoices } from "./useMyWorkoutVoices";
+import { useMyWorkoutMedia } from "./useMyWorkoutMedia";
 import { useLibrary, useMyWorkout, useSetupFacts } from "./useLibrary";
 import { useCameraReach } from "./useCameraReach";
 import { useAskFirst } from "../askFirst";
@@ -53,7 +53,7 @@ export function MyWorkoutPart({ parts, units, onBrowse, file }: { parts: ReactNo
   const library = state.kind === "ready" ? state.library : null;
   // Every change to a named workout saves itself (64c).
   const keeper = useKeeper(library);
-  useMyWorkoutVoices(library, mine?.list ?? NO_LIST);
+  useMyWorkoutMedia(library, mine?.list ?? NO_LIST);
   const entryOf = (id: string): PhoneLibraryEntry | null => library?.exercises.find((e) => e.id === id) ?? null;
   const liveOf = (id: string): PhoneLibraryEntry | null => {
     const e = entryOf(id);

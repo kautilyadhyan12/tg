@@ -376,16 +376,30 @@ describe("the question with the exercise's own picture (53m-i, Kd's drawing)", (
   const named = (id: string) => `${sha(FRAMES[id] ?? id)}.webp`;
   const withFrames = () => download((e) => (typeof e["id"] === "string" && e["id"] in FRAMES ? { ...e, tracked: { ...(e["tracked"] as Record<string, unknown>), file: named(e["id"]) } } : e));
   const landed = jest.mocked(File.downloadFileAsync).getMockImplementation();
-  const serveFrames = () => {
-    jest.mocked(File.downloadFileAsync).mockImplementation((url, to) => {
+  /** Downloads held back until `release` (no internet yet as the question opens); null: each lands at once. */
+  let gate: (() => void)[] | null = null;
+  const serveFrames = (held = false) => {
+    gate = held ? [] : null;
+    jest.mocked(File.downloadFileAsync).mockImplementation(async (url, to) => {
       const name = url.slice(url.lastIndexOf("/") + 1);
       const body = Object.values(FRAMES).find((text) => `${sha(text)}.webp` === name);
-      if (body === undefined) return Promise.reject(new Error("UnableToDownload: 404"));
+      if (body === undefined) throw new Error("UnableToDownload: 404");
+      const waiting = gate;
+      if (waiting !== null) await new Promise<void>((go) => waiting.push(go));
       (to as File).write(body);
-      return Promise.resolve(to as File);
+      return to as File;
+    });
+  };
+  const release = async () => {
+    const waiting = gate ?? [];
+    gate = null;
+    await act(async () => {
+      for (const go of waiting) go();
+      await new Promise((resolve) => setTimeout(resolve, 20));
     });
   };
   afterEach(() => {
+    gate = null;
     if (landed !== undefined) jest.mocked(File.downloadFileAsync).mockImplementation(landed);
   });
 
@@ -416,33 +430,46 @@ describe("the question with the exercise's own picture (53m-i, Kd's drawing)", (
     expect(await screen.findByTestId("pose-camera")).toBeTruthy();
   });
 
-  it("not on the phone yet: 53l's box, and the workout asks for it as it opens; come while the question is read, the box stays", async () => {
+  it("a member's first workout: asked for with My Workout's voices before Start is pressed, the first question is already the picture", async () => {
     serveFrames();
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }, { id: "kettlebell_goblet_squat", sets: 1, reps: 3, rest: null }]);
+    await start(server(withFrames()).ask);
+    expect(within(await screen.findByTestId("camera-ask")).getByTestId("camera-ask-picture")).toBeTruthy();
+    const asked = jest.mocked(File.downloadFileAsync).mock.calls.map((c) => c[0].slice(c[0].lastIndexOf("/") + 1));
+    expect(asked).toEqual(expect.arrayContaining([named("squat"), named("kettlebell_goblet_squat")]));
+  });
+
+  it("not come yet as the question opens (no internet till then): 53l's box; come while it is read, the box stays; the next question is the picture", async () => {
+    serveFrames(true);
     keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }, { id: "kettlebell_goblet_squat", sets: 1, reps: 3, rest: null }]);
     await start(server(withFrames()).ask);
     expect(await screen.findByTestId("camera-ask")).toBeTruthy();
     expect(screen.queryByTestId("camera-ask-picture")).toBeNull();
-    await settle(50);
-    const asked = jest.mocked(File.downloadFileAsync).mock.calls.map((c) => c[0].slice(c[0].lastIndexOf("/") + 1));
-    expect(asked).toEqual(expect.arrayContaining([named("squat"), named("kettlebell_goblet_squat")]));
+    await release();
     expect(inFolder(named("squat")).exists).toBe(true);
     // Come since: the question in front of the person is not changed under them.
     expect(screen.queryByTestId("camera-ask-picture")).toBeNull();
     expect(screen.getByRole("button", { name: "Start with camera" })).toBeTruthy();
-  });
-
-  it("the next exercise's question, its picture on the phone by then, is the picture (each question looks once, as it opens)", async () => {
-    serveFrames();
-    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }, { id: "kettlebell_goblet_squat", sets: 1, reps: 3, rest: null }]);
-    await start(server(withFrames()).ask);
-    expect(await screen.findByTestId("camera-ask")).toBeTruthy();
-    expect(screen.queryByTestId("camera-ask-picture")).toBeNull();
-    await settle(50);
-    // Skipped unanswered, the next exercise the camera counts asks, its picture come with the workout's other files.
+    // Skipped unanswered, the next exercise the camera counts asks: its picture is on the phone by then, so it is the picture.
     await fireEvent.press(screen.getByRole("button", { name: "Skip exercise" }));
     const next = within(await screen.findByTestId("camera-ask"));
     expect(next.getByText("Kettlebell Goblet Squat")).toBeTruthy();
     expect(next.getByTestId("camera-ask-picture")).toBeTruthy();
+  });
+
+  it("an exercise's own page asks for its picture as it opens (Start is on it): its first question is the picture", async () => {
+    serveFrames();
+    const from = jest.mocked(File.downloadFileAsync).mock.calls.length;
+    await render(<App extra={extra} store={memoryStore(kept(1))} ask={server(withFrames()).ask} />);
+    await fireEvent.press(await screen.findByRole("tab", { name: "Workout" }));
+    await fireEvent.press(await screen.findByRole("button", { name: /^Squat,/ }));
+    await settle(50);
+    const asked = jest.mocked(File.downloadFileAsync).mock.calls.slice(from).map((c) => c[0].slice(c[0].lastIndexOf("/") + 1));
+    expect(asked).toContain(named("squat"));
+    // Not the goblet squat's: only the exercise about to be done.
+    expect(asked).not.toContain(named("kettlebell_goblet_squat"));
+    await fireEvent.press(await screen.findByRole("button", { name: "Start Squat now" }));
+    expect(within(await screen.findByTestId("camera-ask")).getByTestId("camera-ask-picture")).toBeTruthy();
   });
 
   it("an exercise with no picture for the question (the Library's before 53m-i, or the curl's): the box", async () => {

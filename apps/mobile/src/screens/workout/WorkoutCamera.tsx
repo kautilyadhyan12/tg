@@ -158,7 +158,7 @@ export function CameraAsk({ run, press, tracked }: { run: WorkoutRun; press: (p:
       {off || pro ? null : (
         <>
           <View style={page ? styles.pageSplit : styles.askSplit} />
-          {page ? <CameraPrivacy /> : <CameraPrivacy column={ASK_COLUMN} gap={ASK_GAP} />}
+          {page ? <CameraPrivacy small gap={ASK_GAP} /> : <CameraPrivacy column={ASK_COLUMN} gap={ASK_GAP} />}
         </>
       )}
       <View style={page ? styles.pageFoot : styles.askFoot}>
@@ -233,7 +233,10 @@ function AskPage({ uri, tracked, children }: { uri: string; tracked: Tracked; ch
         <View
           testID="camera-ask-words"
           onLayout={(e) => {
-            setWordsTall(Math.round(e.nativeEvent.layout.height));
+            // Measured once, as the page opens: words that change later (KWAZO Pro's line, the camera found off) never move the
+            // picture under the person (53m-i's walk: Start with camera on the free plan made it jump larger).
+            const tall = Math.round(e.nativeEvent.layout.height);
+            setWordsTall((was) => was ?? tall);
           }}
           style={[styles.pageWords, { marginTop: -PAGE_OVERLAP, paddingBottom: insets.bottom + 24 }]}
         >
