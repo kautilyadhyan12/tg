@@ -4983,6 +4983,23 @@ room of their own, so that the whole app stays under Kd's 200 MB on a member's p
 - **Found, not this job's:** the clean-up reads every Library copy kept on the phone again at each fresh answer (since 53h); a
   2000-exercise copy held the app 2.2 s there on Kd's phone.
 
+**As built in 53m-iii (2026-12-19; `rulings/2026-12-19-53m-iii.md`; planned for 1000 to 2000 exercises).** The Library kept on
+the phone is read once while its file stays as it is, and a slice at a time.
+- **One reading for every page** (`store.ts`, `readKept`): the Library, My Workout, a workout and the camera's question, its
+  summary, History and the share card all share the copy read from the person's file, held until the file's size or time
+  changes. A newer copy from the server is held as it is written, so no page reads the file again for it; its exercises are
+  checked once (until then twice: once to accept the reply, once to read it).
+- **A slice at a time:** a reading gives the phone back for a moment after each 12 ms (`slices`), so a finger is answered while a
+  2000-exercise copy is read. Measured on the laptop with 2000 exercises (9.4 MB): read whole, the thread was held 150 to 210 ms in
+  one piece; read in slices, 12 to 19 ms at most, and the whole reading 50 to 70 ms longer.
+- **Kept one exercise to a line:** a first line with the download's frame and how many exercises follow, then each exercise as it
+  came, so a newer phone still reads facts this one skips. A copy kept before (the download on one line) is still read. A copy
+  with a line lost or broken is none, never a Library short of exercises, as its fingerprint would keep the whole one from coming
+  again.
+- **Held:** one copy whole at a time, the person signed in's (about 27 MB at 2000 exercises on the laptop; before, each page held
+  its own). The clean-up and the room (53m-ii) read each other copy on the phone once while its file stays as it is, and hold only
+  its exercises' file names (0.26 MB for 2000 exercises of 6 files each, on the laptop).
+
 ### 13.5 What a workout keeps (job 61)
 
 - **The save** is one whole workout under the id the phone made. Sent twice it is one

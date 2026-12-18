@@ -103,7 +103,7 @@ export async function readCopy(text: string, step: Step = slices()): Promise<Pho
 }
 
 /** The copy read last, by its file as it was then: read again only once the file has changed (53m-iii). One at a time, the
- *  person signed in's: a 2000-exercise copy is about 27 MB held. */
+ *  person signed in's: a 2000-exercise copy held is about 27 MB (measured on the laptop). */
 let held: (Stamp & { copy: Promise<PhoneLibrary | null> }) | null = null;
 
 const stampOf = (file: LibraryFile): Stamp | null => {
@@ -205,7 +205,7 @@ export function mediaNames(library: PhoneLibrary): Set<string> {
 }
 
 /** Each exercise's files by its id, as one Library copy names them (53m-iii): all the clean-up and the room read of a copy,
- *  small beside the copy itself (about 1 MB at 2000 exercises), so another person's copy is not held whole. */
+ *  small beside the copy itself (0.26 MB at 2000 exercises, measured on the laptop), so another person's copy is not held whole. */
 export type CopyFiles = ReadonlyMap<string, readonly string[]>;
 
 const filesMade = new WeakMap<PhoneLibrary, CopyFiles>();
