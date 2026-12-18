@@ -399,6 +399,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "The settings you choose for an exercise on its page.",
             "A workout in progress, which is saved on your device at every step.",
             "The date you last did each exercise in a workout, for 90 days, so that the exercise's pictures, video, and voice instructions stay on your device while you use it.",
+            "How many workouts the coach has told you how to do each exercise in, and when, so that the instructions are not repeated in every workout.",
           ),
           p("A workout you finish, with the effort you report for it, and any saved workout you add or delete or exercise setting you change, is kept on your device until it reaches our servers, so that nothing you record is lost when the Application closes or there is no internet connection."),
           h3("3.6. Camera-Based Exercise Analysis"),
