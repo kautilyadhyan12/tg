@@ -9,7 +9,8 @@ import { colours, shadows, sizes } from "../../look/colours";
 import { Modal } from "../../look/Modal";
 import { fonts, Txt } from "../../look/Txt";
 import { heartQueue, holdHeart, loadMonitor } from "../../heart/monitor";
-import { effortWaitingFile, howTosFile, ownSetsFile, savedCopyFile, savedWaitingFile, workoutRunFile, workoutSoundsFile, workoutsWaitingFile } from "../../library/files";
+import { effortWaitingFile, exercisesDoneFile, howTosFile, ownSetsFile, savedCopyFile, savedWaitingFile, workoutRunFile, workoutSoundsFile, workoutsWaitingFile } from "../../library/files";
+import { noteExercisesDone } from "../../library/mediaRoom";
 import { createHowTos } from "../../camera/howTos";
 import { createOwnSetsStore, type OwnSetsStore, type OwnSetsView } from "../../library/ownSets";
 import { createSavedStore, type SavedStore, type SavedView } from "../../library/savedWorkouts";
@@ -102,6 +103,8 @@ export interface WorkoutFiles {
   ownSets?: (userId: string) => TextStore;
   /** How often the coach has said how to do each exercise (53j); absent in a test that never asks. */
   howTos?: (userId: string) => TextStore;
+  /** When each exercise was last done in a workout (53m-ii); absent in a test that never asks. */
+  exercisesDone?: (userId: string) => TextStore;
 }
 
 const PHONE_FILES: WorkoutFiles = {
@@ -113,6 +116,7 @@ const PHONE_FILES: WorkoutFiles = {
   sounds: workoutSoundsFile,
   ownSets: ownSetsFile,
   howTos: howTosFile,
+  exercisesDone: exercisesDoneFile,
 };
 
 /** The workout's sounds on or off, and the press that changes it (64a-vi). */
@@ -188,6 +192,10 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
         soundNative?.speak(clips, waits, (clip, heard) => {
           coach.told(clip, heard, Date.now());
         });
+      },
+      exercisesDone: (exercises, at) => {
+        const doneFile = files.exercisesDone?.(me) ?? null;
+        if (doneFile !== null) void noteExercisesDone(doneFile, exercises, at);
       },
     });
     soundFiles.current = soundFile;

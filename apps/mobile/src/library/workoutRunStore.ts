@@ -68,6 +68,8 @@ export interface RunStoreSetup {
   /** Each press, with the workout before and after it (null when it ended with nothing to keep): the coach speaks from it
    *  (53j). */
   heard?: (before: WorkoutRun, after: WorkoutRun | null, p: Press, now: number) => void;
+  /** A workout ended with a set of each of these exercises done (53m-ii): their downloads are kept for 90 days. */
+  exercisesDone?: (exercises: readonly string[], at: number) => void;
 }
 
 const placeOf = (r: WorkoutRun): string => `${r.phase}/${String(r.ex)}/${String(r.set)}/${String(r.paused)}/${String(r.done.length)}`;
@@ -131,6 +133,7 @@ export function createRunStore(setup: RunStoreSetup): RunStore {
       plan: done.exercises,
     };
     keep(done);
+    if (done.done.length > 0) setup.exercisesDone?.([...new Set(done.done.map((s) => s.exercise))], setup.clock());
     void handOver();
   };
 
