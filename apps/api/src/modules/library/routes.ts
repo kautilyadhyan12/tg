@@ -7,11 +7,14 @@
 // checked: a download costs two small reads and no parsing.
 //
 // An exercise's picture, clip (job 62a) and voice (53k): GET /v1/library/media/<sha256>.<webp|mp4|m4a>, for a signed-in person. Only a
-// file a published exercise names is sent, and only when its bytes are the ones its name names; anything else is 404.
+// file a published exercise names is sent, and only when its bytes are the ones its name names; anything else is 404. Since 53m-i the
+// files named are kept in memory and read again only after a publish: read on every request, the check went through every
+// exercise's row, about 67 ms of the database's time a picture at 2000 exercises (measured 2026-12-18), and a phone scrolling
+// the Library asks for one a card.
 import type { FastifyInstance } from "fastify";
 import type { Sql } from "postgres";
 import { z } from "zod";
-import { libraryMediaFileSchema } from "@app/shared";
+import { libraryMediaFileSchema, type LibraryMediaFile } from "@app/shared";
 import { holdsItsName, mediaType, type LibraryMediaStore } from "./media.js";
 import * as repo from "./repo.js";
 
@@ -34,6 +37,24 @@ export function holdsCopy(ifNoneMatch: string | undefined, etag: string): boolea
 
 export function registerLibraryRoutes(app: FastifyInstance, deps: { sql: Sql; media: LibraryMediaStore }): void {
   const kept = new Map<number, string>();
+
+  /** The files the Library names, as of the newest copy's number when they were read. */
+  let named: { copy: number; files: Promise<Set<string>> } | null = null;
+  /** Whether a published exercise names this file: from memory, read again once a publish has added a copy. The number is read
+   *  before the rows, so the rows are never older than the number they are kept under. */
+  async function namesMedia(file: LibraryMediaFile): Promise<boolean> {
+    const copy = await repo.newestCopyNumber(deps.sql);
+    if (named === null || named.copy !== copy) {
+      const files = repo.namedMedia(deps.sql);
+      const held = { copy, files };
+      named = held;
+      // A read that failed is not kept: the next request reads again.
+      files.catch(() => {
+        if (named === held) named = null;
+      });
+    }
+    return (await named.files).has(file);
+  }
 
   /** The checked text of one copy, from memory or from the database. */
   async function copyText(version: number): Promise<string> {
@@ -72,7 +93,7 @@ export function registerLibraryRoutes(app: FastifyInstance, deps: { sql: Sql; me
     const { file } = params.data;
     const notHere = () => reply.status(404).send({ error: "not_found", message: "no such picture, clip or voice", requestId: req.id });
 
-    if (!(await repo.namesMedia(deps.sql, file))) return notHere();
+    if (!(await namesMedia(file))) return notHere();
     // A file never changes under its name, so a phone that holds it is told so before it is read.
     const etag = `"${file.slice(0, 64)}"`;
     if (holdsCopy(req.headers["if-none-match"], etag)) return reply.status(304).header("etag", etag).send();

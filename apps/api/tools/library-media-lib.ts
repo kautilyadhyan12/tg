@@ -1,8 +1,19 @@
 // The pure parts of the clip line's laptop command (job 62a, `tools/library-media.ts`): which folder of Kd's is read,
 // the size a clip and a picture are made, the colour of a picture's top and how its edges melt into it, and an
-// exercise's file with its picture and clip written in. Tested in `test/library.media.unit.test.ts`.
-import { basename, join } from "node:path";
-import { exerciseFileSchema, type ExerciseClip, type ExerciseFloor, type ExercisePicture, type ExerciseWall } from "@app/shared";
+// exercise's file with its picture and clip written in; since 53m-i the picture made small for the lists, and the frame the
+// camera's question shows with the body's points in it. Tested in `test/library.media.unit.test.ts`.
+import { basename, join, resolve } from "node:path";
+import {
+  exerciseFileSchema,
+  KEYPOINT_COUNT,
+  KP,
+  SMALL_PICTURE_SIDE,
+  type ExerciseClip,
+  type ExerciseFloor,
+  type ExercisePicture,
+  type ExerciseTracked,
+  type ExerciseWall,
+} from "@app/shared";
 
 /** The long side a clip and a picture are made at (measured 2026-11-24: a clip 188 to 298 KB, a picture 30 to 58 KB,
  *  each as like its original as the eye can tell). A smaller original is never made larger. */
@@ -15,8 +26,14 @@ export const LONG_SIDE = 1280;
 export function finalFiles(given: string): { clip: string; picture: string } {
   const trimmed = given.replace(/[\\/]+$/, "");
   const folder = /^final(?:_[a-z0-9-]+)?$/i.test(basename(trimmed)) ? trimmed : join(trimmed, "final");
+  if (REAL_PEOPLE.test(resolve(folder))) throw new Error(`${folder} is among videos of real people: only a final folder of Kd's made clips is ever read`);
   return { clip: join(folder, "final.mp4"), picture: join(folder, "final.png") };
 }
+
+/** Kd's videos of real people filmed in real gyms (`D:\\vidoe referene\\exercise video collection`) and what is measured
+ *  from them (`measured/`) are never read by this command, whatever folder in them is named `final`: a real person must never
+ *  be shown in the app (53m-i's worst thing). */
+const REAL_PEOPLE = /(?:^|[\\/])(?:exercise video collection|measured)(?:[\\/]|$)/i;
 
 /** The size a clip or picture is made at: its own shape, the long side at most `LONG_SIDE`, both sides even (H.264
  *  needs them so). */
@@ -312,15 +329,120 @@ function parts(c: string): readonly [number, number, number] {
   return [parseInt(m[1] ?? "0", 16), parseInt(m[2] ?? "0", 16), parseInt(m[3] ?? "0", 16)];
 }
 
-/** An exercise's file with its picture and clip written in, as the files are written (two spaces, a last newline).
- *  The file must be a whole exercise's before and after; the picture and the clip must be the same shape. */
-export function withMedia(fileText: string, id: string, picture: ExercisePicture, clip: ExerciseClip): string {
+/** An exercise's file with its picture and clip written in, as the files are written (two spaces, a last newline), and since
+ *  53m-i the camera question's picture (`tracked`; null: none). The file must be a whole exercise's before and after; the
+ *  picture and the clip must be the same shape. A picture or clip the file already names keeps its name unless `replace`:
+ *  the command makes the same bytes from the same folder, and a new name would have every phone download it again. */
+export function withMedia(fileText: string, id: string, picture: ExercisePicture, clip: ExerciseClip, more: { tracked: ExerciseTracked | null; replace: boolean }): string {
   const before = exerciseFileSchema.safeParse(JSON.parse(fileText));
   if (!before.success) throw new Error(`${id}.json is not a whole exercise's file: fix it first (corepack pnpm --filter @app/shared test)`);
   if (before.data.id !== id) throw new Error(`the file's id is "${before.data.id}", not "${id}"`);
   if (picture.width > picture.height !== clip.width > clip.height) throw new Error("the clip and the picture are not the same shape: they come from one final folder");
-  const after = exerciseFileSchema.parse({ ...before.data, picture, clip });
+  for (const [what, was, now] of [["picture", before.data.picture?.file, picture.file], ["clip", before.data.clip?.file, clip.file]] as const) {
+    if (!more.replace && was !== undefined && was !== now) {
+      throw new Error(`${id}.json already names another ${what} (${was}), made from another folder or by another ffmpeg: every phone would download it again; --replace if that is meant`);
+    }
+  }
+  const rest = { ...before.data };
+  delete rest.tracked;
+  const after = exerciseFileSchema.parse({ ...rest, picture, clip, ...(more.tracked === null ? {} : { tracked: more.tracked }) });
   return `${JSON.stringify(after, null, 2)}\n`;
+}
+
+/** The size the picture is made small at for the lists (53m-i): its own shape, its long side at most `SMALL_PICTURE_SIDE`
+ *  (sharp in the Library card's box, 124 points tall, on a phone of 3.5 dots a point), both sides even. */
+export function smallSize(width: number, height: number): { width: number; height: number } {
+  const scale = Math.min(1, SMALL_PICTURE_SIDE / Math.max(width, height));
+  const even = (n: number) => Math.max(16, Math.min(SMALL_PICTURE_SIDE, Math.round((n * scale) / 2) * 2));
+  return { width: even(width), height: even(height) };
+}
+
+/** One of the 33 points as the phone's model gives it: x and y as shares of the picture, how sure it is that the point is
+ *  seen, and that it is in the picture. */
+export type ModelPoint = readonly [number, number, number, number];
+/** One frame of a clip as the model read it: its number in the clip, and its 33 points, or null where it found nobody. */
+export interface ClipFrame {
+  readonly n: number;
+  readonly points: readonly ModelPoint[] | null;
+}
+
+/** The phone's own SURE (apps/mobile/src/camera/skeleton.ts): a point it is less than even sure of is not drawn. */
+export const SURE = 0.5;
+/** The joints the camera rings (apps/mobile/src/camera/skeleton.ts BODY_JOINTS). */
+export const RINGED: readonly number[] = [
+  KP.left_shoulder, KP.right_shoulder, KP.left_elbow, KP.right_elbow, KP.left_wrist, KP.right_wrist,
+  KP.left_hip, KP.right_hip, KP.left_knee, KP.right_knee, KP.left_ankle, KP.right_ankle,
+];
+/** The phone's own pose model (53m-i): the file the phone runs (`PoseCameraView.kt`'s MODEL), as the phone test fetched and
+ *  pinned it (`packages/movement/scripts/phoneRun.ts`, MODELS); `test/library.media.unit.test.ts` holds the three together. */
+export const POSE_MODEL = "pose_landmarker_full.task";
+export const POSE_MODEL_SHA256 = "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1";
+/** A frame's body is drawn whole enough for the question with this many of its 12 joints seen: side-on, the far arm, and at
+ *  the bottom of a squat the far knee, are hidden behind the body, and neither the model nor the camera draws them (measured
+ *  2026-12-18 on four of Kd's clips, every frame: 8 to 12 seen, the far elbow and wrist unsure in most). */
+export const SEEN_JOINTS_LEAST = 8;
+
+const isSure = (p: ModelPoint | undefined): p is ModelPoint => p !== undefined && p[2] >= SURE && p[3] >= SURE;
+const seenJoints = (points: readonly ModelPoint[] | null): number => (points === null ? 0 : RINGED.filter((k) => isSure(points[k])).length);
+
+/** The bends read for the deepest moment: each elbow, hip and knee, as the three points that make its angle. The shoulders
+ *  are not among them: an arm hanging by the side reads as a shoulder bent shut. */
+const BENDS: readonly (readonly [number, number, number])[] = [
+  [KP.left_shoulder, KP.left_elbow, KP.left_wrist],
+  [KP.right_shoulder, KP.right_elbow, KP.right_wrist],
+  [KP.left_shoulder, KP.left_hip, KP.left_knee],
+  [KP.right_shoulder, KP.right_hip, KP.right_knee],
+  [KP.left_hip, KP.left_knee, KP.left_ankle],
+  [KP.right_hip, KP.right_knee, KP.right_ankle],
+];
+
+/** How bent a body is: the mean, over its elbows, hips and knees seen, of how far each is from straight, in degrees, on the
+ *  screen. Null with fewer than two of them seen. */
+export function bentness(points: readonly ModelPoint[], size: { width: number; height: number }): number | null {
+  let sum = 0;
+  let count = 0;
+  for (const [a, b, c] of BENDS) {
+    const pa = points[a];
+    const pb = points[b];
+    const pc = points[c];
+    if (!isSure(pa) || !isSure(pb) || !isSure(pc)) continue;
+    const ux = (pa[0] - pb[0]) * size.width;
+    const uy = (pa[1] - pb[1]) * size.height;
+    const vx = (pc[0] - pb[0]) * size.width;
+    const vy = (pc[1] - pb[1]) * size.height;
+    const lengths = Math.hypot(ux, uy) * Math.hypot(vx, vy);
+    if (lengths === 0) continue;
+    const angle = (Math.acos(Math.max(-1, Math.min(1, (ux * vx + uy * vy) / lengths))) * 180) / Math.PI;
+    sum += 180 - angle;
+    count += 1;
+  }
+  return count < 2 ? null : sum / count;
+}
+
+/** The frame the camera's question shows (53m-i): the movement's deepest moment, where the body's elbows, hips and knees are
+ *  bent the most (a squat's bottom, as Kd's drawing shows it; a curl's top), wherever the clip starts: Kd's squat jump starts
+ *  at its bottom, and the frame furthest from its first was the jump, its legs one line. Only a frame with at least
+ *  `SEEN_JOINTS_LEAST` joints seen is chosen; of two as bent, the first. Null where none is seen whole enough: the terminal
+ *  gives the moment (--at). */
+export function deepestFrame(frames: readonly ClipFrame[], size: { width: number; height: number }): number | null {
+  let best: { n: number; bent: number } | null = null;
+  for (const f of frames) {
+    if (f.points === null || seenJoints(f.points) < SEEN_JOINTS_LEAST) continue;
+    const bent = bentness(f.points, size);
+    if (bent !== null && (best === null || bent > best.bent)) best = { n: f.n, bent };
+  }
+  return best?.n ?? null;
+}
+/** The points kept with the question's picture: each of the 33 the phone would draw (sure, and in the picture) as its x and
+ *  y rounded to a thousandth, the rest none. Refused where fewer than `SEEN_JOINTS_LEAST` of the camera's joints are kept,
+ *  or the model found nobody: the terminal gives another moment, or publishes the picture with no lines. */
+export function trackedPoints(points: readonly ModelPoint[] | null): NonNullable<ExerciseTracked["points"]> {
+  if (points === null) throw new Error("the model finds nobody in that frame: give another moment (--at), or --no-lines");
+  if (points.length !== KEYPOINT_COUNT) throw new Error(`the model gave ${String(points.length)} points, not ${String(KEYPOINT_COUNT)}`);
+  const kept = points.map((p): [number, number] | null => (isSure(p) && p[0] >= 0 && p[0] <= 1 && p[1] >= 0 && p[1] <= 1 ? [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000] : null));
+  const joints = RINGED.filter((k) => kept[k] !== null && kept[k] !== undefined).length;
+  if (joints < SEEN_JOINTS_LEAST) throw new Error(`only ${String(joints)} of the camera's ${String(RINGED.length)} joints are seen in that frame: give another moment (--at), or --no-lines`);
+  return kept;
 }
 
 /** The mean of colours written as #RRGGBB. */

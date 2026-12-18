@@ -105,7 +105,7 @@ describe("an exercise's own picture and clip (62a)", () => {
 
   it("each is read as the server sends it", () => {
     const read = readPhoneLibrary(download([{ ...plank(), picture, clip }]));
-    expect(read?.exercises[0]?.picture).toEqual({ file: `${hash}.webp`, width: 720, height: 1280, ground: "#D5D5D5", wall: null, floor: null });
+    expect(read?.exercises[0]?.picture).toEqual({ file: `${hash}.webp`, width: 720, height: 1280, ground: "#D5D5D5", wall: null, floor: null, small: null });
     expect(read?.exercises[0]?.clip).toEqual({ file: `${hash}.mp4`, width: 720, height: 1280, seconds: 4, mark: "left", wall: null, floor: null });
   });
 
@@ -146,6 +146,51 @@ describe("an exercise's own picture and clip (62a)", () => {
     const read = readPhoneLibrary(download([old]));
     expect(read?.exercises[0]?.picture).toBeNull();
     expect(read?.exercises[0]?.clip).toBeNull();
+  });
+});
+
+describe("the picture made small for the lists, and the camera question's picture (53m-i)", () => {
+  const hash = (c: string) => c.repeat(64);
+  const picture = { file: `${hash("c")}.webp`, width: 720, height: 1280, bytes: 30_000, ground: "#D5D5D5" };
+  const small = { file: `${hash("d")}.webp`, width: 244, height: 432, bytes: 6_000 };
+  const points = Array.from({ length: 33 }, (_, i) => (i < 11 ? null : [0.42, 0.61]));
+  const tracked = { file: `${hash("e")}.webp`, width: 720, height: 1280, bytes: 20_000, points };
+  const read = (entry: Record<string, unknown>) => readPhoneLibrary(download([{ ...plank(), ...entry }]))?.exercises[0];
+
+  it("each is read as the server sends it", () => {
+    const one = read({ picture: { ...picture, small }, tracked });
+    expect(one?.picture?.small).toEqual({ file: `${hash("d")}.webp`, width: 244, height: 432 });
+    expect(one?.tracked).toEqual({ file: `${hash("e")}.webp`, width: 720, height: 1280, points });
+  });
+
+  it("an entry published before them has neither: the lists show the full picture and the question is 53l's box", () => {
+    const one = read({ picture });
+    expect(one?.picture).toMatchObject({ file: `${hash("c")}.webp`, small: null });
+    expect(one?.tracked).toBeNull();
+  });
+
+  it("one the phone cannot read is none, and the exercise and its picture are still shown", () => {
+    for (const bad of [{ ...small, file: "../small.webp" }, { ...small, file: `${hash("d")}.png` }, { ...small, width: "244" }, "small.webp"]) {
+      const one = read({ picture: { ...picture, small: bad }, tracked: { ...tracked, file: bad } });
+      expect([one?.id, one?.picture?.file, one?.picture?.small, one?.tracked], JSON.stringify(bad)).toEqual(["plank", `${hash("c")}.webp`, null, null]);
+    }
+  });
+
+  it("points that cannot be read as 33 are none (the picture with no lines); one point that cannot be read is not drawn", () => {
+    expect(read({ tracked: { ...tracked, points: points.slice(1) } })?.tracked).toMatchObject({ file: `${hash("e")}.webp`, points: null });
+    expect(read({ tracked: { ...tracked, points: "33" } })?.tracked?.points).toBeNull();
+    expect(read({ tracked: { ...tracked, points: undefined } })?.tracked?.points).toBeNull();
+    const oneOff = points.map((p, i) => (i === 12 ? [1.4, 0.5] : i === 13 ? ["0.4", 0.5] : p));
+    const got = read({ tracked: { ...tracked, points: oneOff } })?.tracked?.points;
+    expect(got?.[11]).toEqual([0.42, 0.61]);
+    expect([got?.[12], got?.[13]]).toEqual([null, null]);
+  });
+
+  it("a fact the phone does not know, inside the picture or the question's picture, is ignored (as a copy installed before reads these two)", () => {
+    const one = read({ picture: { ...picture, small: { ...small, sharper: true }, larger: { file: "x" } }, tracked: { ...tracked, seenBy: "a later model" } });
+    expect(one?.picture?.small).toEqual({ file: `${hash("d")}.webp`, width: 244, height: 432 });
+    expect(one?.picture).not.toHaveProperty("larger");
+    expect(one?.tracked).not.toHaveProperty("seenBy");
   });
 });
 

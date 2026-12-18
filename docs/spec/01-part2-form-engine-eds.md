@@ -4898,6 +4898,40 @@ next exercise folder 1 made (54f, 54g, 54h).
   clip's first frame (her hair's top 9.4 % down and its middle 59.2 % across; the plain wall's top row carried up 85 rows and the
   floor's foot row down 62, then cut 612×1088), and his `calf_raise_final.mp4` (360×640) sharpened as his other finals are
   (Lanczos to 1080×1920, unsharp 5:5:0.8:3:3:0.3, CRF 17). The clip's desk is not the picture's table.
+
+**As built in 53m-i (2026-12-18; `rulings/2026-12-18-53m-plan.md`, `rulings/2026-12-18-53m-i.md`; planned for 1000 to 2000
+exercises).** Two more files of each exercise, made in the clip's own step so that nobody has to remember them.
+- **The picture small for the lists** (`picture.small`: file, width, height, bytes), the made picture scaled to 432 on its long
+  side (244×432 for Kd's tall pictures, sharp in the Library card's 124-point box at 3.5 dots a point), WebP quality 80, 3 to 13 KB
+  (the squat's 4 KB against its 34 KB picture). The Library's list, My Workout, the saved workouts, the calendar and a workout's
+  own list show it, at the picture's shape on the picture's own wall and floor; the exercise's page and the camera's corner show
+  the picture. An exercise published before shows its picture in the lists, as before. At 2000 exercises the lists' pictures are
+  about 12 MB downloaded instead of 84 (both measured from the 13 made that day).
+- **The camera question's picture** (`tracked`: file, width, height, bytes, points): one frame of `final.mp4` at the clip's own
+  size, WebP quality 80 (11 to 42 KB), with no mark and no lines, at the movement's deepest moment (`deepestFrame`: the frame
+  whose elbows, hips and knees seen are bent the most on the screen, of those with 8 of the camera's 12 joints seen; a squat's
+  bottom, a curl's top, wherever the clip starts); `--at <seconds>` where that reads badly, as for a calf raise, which bends
+  2 to 23 degrees over its whole clip against 32 to 113 for a squat, and is given its top. Its 33 points are read again in that
+  very frame as made, by the phone's own model (`pose_landmarker_full.task`, its sha256 pinned with the phone test's), each kept to
+  a thousandth where the camera would draw it (seen and in the picture, 0.5) and none where not; `--no-lines` publishes it with
+  none where the second sheet shows them wrong. A real person is never read: a folder among Kd's videos of real people or in
+  `measured/` is refused, final or not. About 0.55 KB of the Library's download an exercise.
+- **An exercise published before** is made with `--keep`: its clip and picture kept as published (the command makes the same
+  bytes from the same folder, and refuses a new name for either without `--replace`, or every phone would download it again),
+  the small picture from the published picture's own bytes (`--from` another exercise folder's media, checked by its sha256).
+- **The question** is Kd's drawing (`docs/design/phone/pages/camera-question.webp`) where the exercise's question picture is on
+  the phone as the question opens: a page of its own, the picture from the top of the phone, dimmed a little, its body whole and
+  as large as the room between the phone's clock and the words lets it be, the camera's own lines, rings and gold corners drawn
+  on it by the phone (`BODY_RULES`, `BODY_SIZES`, the camera's own numbers), darkening into the page; then the exercise's name
+  alone, the same words and buttons as the box. A tall standing body (the calf raises) is shown narrower than the screen, its
+  sides melting into the page, never cut to fill it. Not on the phone yet, or none: 53l's box. Looked for once as each question
+  opens, so a picture that comes while it is read never changes the screen. The workout asks for every exercise's small and
+  question picture as it opens, with its picture, clip and voice, and the clean-up keeps them while the Library names them.
+- **The server** sends both only where a published exercise names them. It keeps the files the Library names in memory and
+  reads them again only when a publish has added a copy (one numbering for both channels): read on every request, the check went
+  through every exercise's row, 67 ms of the database's time a picture at 2000 exercises before this job and 110 ms with the two
+  new places, where a phone scrolling the Library asks for one a card; now 0.015 to 0.07 ms a picture, and one read of about
+  105 ms after a publish (all measured 2026-12-18 on the laptop's Postgres, 2000 entries the size of the squat's).
 - **Published as Kd made them** (2026-12-05): the Smith squat's clip bends the knees to 104 degrees where its reference video
   bends to 55, and the hips to 121 where it bends to 87 (Kd's `motion_check.py`), in a lifelike room with trainers on the
   barefoot man; the split squat's shows a tattoo, the hip thrust's another bench, both more lifelike than their pictures.
@@ -5440,7 +5474,7 @@ The camera in the workout (§11.8 steps 3 to 6):
   Squat, judged by its camera file, and the Kettlebell Goblet Squat, counted by the squat's movement with no form rules of its
   own), marked as Start workout is pressed (`RunExercise.camera`); a phone without the camera's module marks none.
 - **The question,** once a workout, as the first such exercise starts (`asking`; the set, or a hold's get-ready, waits
-  for it): a box at the foot, headed by the exercise's name alone (Kd, 2026-12-17, 53l; "Live form check" until then), "Your camera checks your form, counts your reps and
+  for it): a box at the foot (since 53m-i, Kd's drawing where the exercise's question picture is on the phone: "As built in 53m-i"), headed by the exercise's name alone (Kd, 2026-12-17, 53l; "Live form check" until then), "Your camera checks your form, counts your reps and
   gives feedback." (Kd, 2026-12-17, 53l; "Your camera counts your reps and gives feedback." where it has no form rules), "Your phone processes the camera feed. KWAZO never saves the video or sends it to servers or any third
   party.", Start with camera, Count manually. An exercise with no form rules is never promised a
   form check (Kd, of a title "Live rep count": *"remove it"*).
