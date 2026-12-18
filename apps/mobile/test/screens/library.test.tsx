@@ -895,7 +895,8 @@ describe("53h: kept pictures and clips cleaned up, and fetched two at a time", (
     landAtOnce();
     const other = new File(Paths.document, "library-another-person.json");
     other.create();
-    other.write(JSON.stringify(download([gobletWith(before)], "c".repeat(64))));
+    const theirs = async (picture: string, fingerprint: string) => await keptText(download([gobletWith(picture)], fingerprint.repeat(64)));
+    other.write(await theirs(before, "c"));
     put(before);
     const server = libraryServer({ library: () => ({ status: 200, body: download([gobletWith(ours)]) }) });
     await openLibrary(server.ask);
@@ -905,7 +906,9 @@ describe("53h: kept pictures and clips cleaned up, and fetched two at a time", (
     await screen.unmount();
     // Their copy is written again behind the app's back, the same size (a picture's name is always 64 letters): only its time
     // says it changed. Its new picture has come; its old one is named by nobody now.
-    other.write(await keptText(download([gobletWith(now)], "d".repeat(64))));
+    const again = await theirs(now, "d");
+    expect(again.length).toBe((await other.text()).length);
+    other.write(again);
     put(now);
     await openLibrary(server.ask);
     await cardsListed(4);
