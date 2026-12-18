@@ -107,6 +107,9 @@ describe('every text colour is readable on every surface, in both looks', () => 
     ['--warn', '--warn-bg'],
     ['--bad', '--bad-bg'],
     ['--soft-t', '--soft'],
+    // Your card's box (Q4): its words on the soft orange.
+    ['--t1', '--soft'],
+    ['--t2', '--soft'],
     ['--on-accent', '--accent'],
     ['--on-sel', '--sel'],
     ['--info', '--info-bg'],

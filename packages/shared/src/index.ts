@@ -108,6 +108,7 @@ export * from "./iphoneSales.js";
 export * from "./appPayments.js";
 export * from "./appPurchases.js";
 export * from "./websiteJoin.js";
+export * from "./websiteVisits.js";
 export * from "./appPaymentChecks.js";
 export * from "./appPurchaseStaff.js";
 export * from "./leaderboard.js";

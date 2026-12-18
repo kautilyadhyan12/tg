@@ -21,6 +21,7 @@ import { gymClockFormatSchema, gymHoursSchema, orgTypeSchema } from "./orgs.js";
 import { GYM_PAGE_LINK_MAX_CHARS, GYM_PAGE_NO_LINKS, gymPageLinksSchema } from "./pageLinks.js";
 import { paymentDetailInAny, type PaymentDetail } from "./paymentDetails.js";
 import { ROBOT_CHECK_TOKEN_MAX_CHARS } from "./robotCheck.js";
+import { websiteFromSchema } from "./websiteVisits.js";
 
 /** The facilities a gym may tick, in the order the page lists them. The amenity
  *  lists of gym directories (ClassPass, Google's business profile) name the same. */
@@ -892,6 +893,8 @@ export const gymEnquiryRequestSchema = z
     robotToken: z.string().min(1).max(ROBOT_CHECK_TOKEN_MAX_CHARS),
     /** Sent from Join (Q1); an email address is needed with it. */
     ask: gymEnquiryAskSchema.optional(),
+    /** The word the website was opened with (Q5): a Join or trial sent counts as asked to join, from there. */
+    from: websiteFromSchema,
   })
   .strict();
 export type GymEnquiryRequest = z.infer<typeof gymEnquiryRequestSchema>;

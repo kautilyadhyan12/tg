@@ -112,6 +112,7 @@ import * as referralsRepo from "../referrals/repo.js";
 import { priceListForPage, shownOnPage, shownOnPageLine, type SoldLine } from "../payments/forSaleRepo.js";
 import { taxIncludedOf } from "../register/taxRepo.js";
 import type { RobotCheck } from "./robotCheck.js";
+import { countAsked } from "./visits.js";
 
 export interface GymPageDeps {
   sql: Sql;
@@ -1186,6 +1187,8 @@ export async function takeEnquiry(
       leadId = inserted.id;
     }
     await leadsRepo.addEnquiry(tx, target.gymId, leadId, { ...contact, source, message, mayEmail, ask: asked }, at, GYM_ENQUIRIES_KEPT_PER_LEAD);
+    // A Join or trial sent from the website is an asked to join, from where the website was opened (Q5).
+    if (asked !== null && target.referrerId === null) await countAsked(tx, target.gymId, target.timezone, body.from, at);
     await insertAudit(tx, {
       actorUserId: null,
       gymId: target.gymId,

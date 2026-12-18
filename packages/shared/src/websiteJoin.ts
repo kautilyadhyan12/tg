@@ -11,6 +11,7 @@ import { authEmailSchema, signInCodeSchema } from "./auth.js";
 import { forSaleAgreementSchema, forSaleItemSchema } from "./forSale.js";
 import { MEMBER_LIST_MAX_NAME_CHARS, MEMBER_LIST_MAX_TYPED_PHONE_CHARS } from "./memberList.js";
 import { factsKeySchema } from "./membershipAgreement.js";
+import { websiteFromSchema } from "./websiteVisits.js";
 
 const minorSchema = z.number().int().min(0).max(99_999_999);
 
@@ -45,6 +46,8 @@ export const websiteJoinPayRequestSchema = z
     code: signInCodeSchema,
     adult: z.literal(true),
     agreement: z.object({ agreementId: z.uuid() }).strict().nullable(),
+    /** The word the website was opened with (Q5): read only to count an asked to join, never by the payment. */
+    from: websiteFromSchema,
   })
   .strict();
 export type WebsiteJoinPayRequest = z.infer<typeof websiteJoinPayRequestSchema>;

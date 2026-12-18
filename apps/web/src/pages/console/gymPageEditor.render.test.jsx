@@ -25,6 +25,8 @@ const api = {
   removeGymPageLogo: vi.fn(),
   getHours: vi.fn(),
   updateOrg: vi.fn(),
+  getWebsiteVisits: vi.fn(),
+  getPublicGymPage: vi.fn(),
 };
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -76,6 +78,7 @@ const LEAVE_LINE = 'Your changes to your website are not saved. If you leave now
 beforeEach(() => {
   for (const fn of Object.values(api)) fn.mockReset();
   api.getHours.mockResolvedValue({ data: { hours: null } });
+  api.getWebsiteVisits.mockResolvedValue({ data: { visits: { from: '2026-11-20', to: '2026-12-19', rows: [] } } });
 });
 afterEach(() => cleanup());
 
@@ -313,7 +316,8 @@ describe('the worst thing: a website or a change put online that was never publi
     expect(screen.queryByRole('radiogroup', { name: 'Look' })).toBeNull();
     expect(screen.queryByRole('radiogroup', { name: 'Colour' })).toBeNull();
     expect(screen.queryByTestId('page-setup')).toBeNull();
-    expect(screen.getByLabelText('Link to your website').value).toBe(`${window.location.origin}/gyms/canal-street-gym`);
+    // The link to copy carries its word, so its visits are counted as Your link's (Q5).
+    expect(screen.getByLabelText('Link to your website').value).toBe(`${window.location.origin}/gyms/canal-street-gym?from=link`);
     expect(screen.getByRole('button', { name: 'Copy link' })).toBeTruthy();
     // The contact form's code, to copy, as the old panel gave everyone who could open it (round one, L9).
     expect(screen.getByLabelText('Code for another website').value).toContain('canal-street-gym');
@@ -1894,7 +1898,7 @@ describe('the website on its own address, safe (Q6)', () => {
     api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, shown: true, address: 'https://kwazo.fyi/canal-street-gym', takenDownAt: null } } });
     drawPage();
     const link = await screen.findByLabelText('Link to your website');
-    expect(link.value).toBe('https://kwazo.fyi/canal-street-gym');
+    expect(link.value).toBe('https://kwazo.fyi/canal-street-gym?from=link');
     expect(screen.getByRole('link', { name: 'Open' }).getAttribute('href')).toBe('https://kwazo.fyi/canal-street-gym');
     expect(screen.getByText(/On your Google Business Profile, add it as your website, so people who search for you on Google find it\./)).toBeTruthy();
   });

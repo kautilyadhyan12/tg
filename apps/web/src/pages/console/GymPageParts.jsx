@@ -138,8 +138,9 @@ export function CopyButton({ text, label }) {
   );
 }
 
-/** The website's link, to copy, and to open while it is live. */
-export function LinkRow({ link, shown }) {
+/** The website's link, to copy, and to open while it is live. `link`: the one shown and copied (with its word, Q5);
+ *  `open`: the website's own address, opened. */
+export function LinkRow({ link, open = link, shown }) {
   return (
     <div className="c-field">
       <span className="c-label">Link to your website</span>
@@ -147,7 +148,7 @@ export function LinkRow({ link, shown }) {
         <input aria-label="Link to your website" readOnly value={link} className="c-input flex-grow min-w-0" style={{ width: 'auto' }} onFocus={(e) => e.target.select()} />
         <CopyButton text={link} label="Copy link" />
         {shown ? (
-          <a href={link} target="_blank" rel="noopener noreferrer" className="c-btn c-btn-sm c-btn-s">
+          <a href={open} target="_blank" rel="noopener noreferrer" className="c-btn c-btn-sm c-btn-s">
             <ExternalLink aria-hidden="true" className="w-4 h-4" /> Open
           </a>
         ) : null}

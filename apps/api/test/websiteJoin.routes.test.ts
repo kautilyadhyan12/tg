@@ -837,4 +837,31 @@ d("Pay online when joining from the website: given once, on the right record, on
     expect(lead?.status).toBe("joined");
     expect(lead?.entry_id).toBe((await recordsWith(gym.id, zoe.email))[0]?.id);
   });
+
+  it("a payment page opened from the card posted online counts one asked to join from it (Q5), however often Pay is pressed again, and changes nothing else", async () => {
+    clock = new Date();
+    const gym = await makeGym("Web Join Source", account(`WJSO${uniq().slice(-6)}`));
+    const pack = await addType(gym, { name: "10-class pack" });
+    await showOnPage(gym, [pack]);
+    const asked = async () =>
+      await sql<{ source: string; opened: number; asked: number }[]>`SELECT source, opened, asked FROM website_visit_days WHERE gym_id = ${gym.id} ORDER BY source`;
+    const ada = { name: "Ada Low", email: visitor() };
+    const q = await quote(gym, pack, ada.name);
+    const code = await askCode(gym, ada.email);
+    const key = randomUUID();
+    const first = parsed(await pay(gym, q, { ...ada, code }, { requestKey: key, from: "post" }));
+    const again = parsed(await pay(gym, q, { ...ada, code }, { requestKey: key, from: "post" }));
+    expect(again.payment.id).toBe(first.payment.id);
+    expect(await asked()).toEqual([{ source: "post", opened: 0, asked: 1 }]);
+    // The word is read only to count: a word it does not know is "other", and the payment is the same as without one.
+    const bo = { name: "Bo Tan", email: visitor() };
+    const other = parsed(await pay(gym, await quote(gym, pack, bo.name), { ...bo, code: await askCode(gym, bo.email) }, { from: "<script>" }));
+    expect(other.payment.state).toBe("open");
+    expect(await asked()).toEqual([
+      { source: "other", opened: 0, asked: 1 },
+      { source: "post", opened: 0, asked: 1 },
+    ]);
+    const tooLong = await pay(gym, q, { ...ada, code }, { from: "x".repeat(41) });
+    expect(tooLong.statusCode).toBe(400);
+  });
 });
