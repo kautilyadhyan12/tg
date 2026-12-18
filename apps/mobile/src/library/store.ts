@@ -88,12 +88,24 @@ export const listFile = (picture: PhoneLibraryEntry["picture"]): string | null =
  *  picture for the lists and the camera question's picture too (53m-i), or the clean-up would delete them. */
 export function mediaNames(library: PhoneLibrary): Set<string> {
   const names = new Set<string>();
-  for (const e of library.exercises) {
-    if (e.picture !== null) names.add(e.picture.file);
-    if (e.picture !== null && e.picture.small !== null) names.add(e.picture.small.file);
-    if (e.tracked !== null) names.add(e.tracked.file);
-    if (e.clip !== null) names.add(e.clip.file);
-    for (const file of voiceFiles(e.voice)) names.add(file);
-  }
+  for (const e of library.exercises) for (const file of exerciseMedia(e)) names.add(file);
+  return names;
+}
+
+/** Every file of one exercise the phone may download: its picture, its small one, its question picture, its clip and its voice. */
+export function exerciseMedia(e: PhoneLibraryEntry): string[] {
+  const files: string[] = [];
+  if (e.picture !== null) files.push(e.picture.file);
+  if (e.picture !== null && e.picture.small !== null) files.push(e.picture.small.file);
+  if (e.tracked !== null) files.push(e.tracked.file);
+  if (e.clip !== null) files.push(e.clip.file);
+  files.push(...voiceFiles(e.voice));
+  return files;
+}
+
+/** Every file of these exercises that any of these Library copies names (53m-ii): what the room never removes. */
+export function mediaOfExercises(libraries: readonly PhoneLibrary[], exercises: ReadonlySet<string>): Set<string> {
+  const names = new Set<string>();
+  for (const library of libraries) for (const e of library.exercises) if (exercises.has(e.id)) for (const file of exerciseMedia(e)) names.add(file);
   return names;
 }

@@ -1,9 +1,10 @@
-import { readPhoneLibrary } from "@app/shared";
+import { readPhoneLibrary, type PhoneLibrary } from "@app/shared";
 import { File, Paths } from "expo-file-system";
 import { isForgotten } from "../session/personFiles";
 import type { Sex } from "./figure";
+import { keepsExercises } from "./mediaRoom";
 import { myWorkoutFileName, type ListFile } from "./myWorkout";
-import { mediaNames, type LibraryFile } from "./store";
+import type { LibraryFile } from "./store";
 import type { TextStore } from "../screens/food/outbox";
 
 /** The kept Library: one file for each person on this phone, since the server gives each person their own channel's
@@ -29,28 +30,50 @@ export function libraryFile(userId: string): LibraryFile {
   };
 }
 
-/** Every picture and clip named by a Library copy kept on this phone, anybody's: each person may have another channel's
- *  copy (beta or live), and a newest copy that could not be written leaves the one before kept. A clean-up keeps all of
- *  them, so every kept copy still finds its files with no internet. Never throws. */
-export async function keptLibraryMedia(): Promise<Set<string>> {
-  const names = new Set<string>();
+/** Every Library copy kept on this phone, anybody's: each person may have another channel's copy (beta or live), and a newest
+ *  copy that could not be written leaves the one before kept. A clean-up keeps every file they name, so every kept copy still
+ *  finds its files with no internet; and the room keeps every file of an exercise in use that any of them names (53m-ii). Never
+ *  throws: a copy that cannot be read is left out. */
+export async function keptLibraries(): Promise<PhoneLibrary[]> {
+  const libraries: PhoneLibrary[] = [];
   let inside: ReturnType<typeof Paths.document.list>;
   try {
     inside = Paths.document.list();
   } catch {
-    return names;
+    return libraries;
   }
   for (const one of inside) {
     if (!(one instanceof File) || !/^library-.+\.json(?:\.next)?$/.test(one.name)) continue;
     try {
       const raw: unknown = JSON.parse(await one.text());
       const library = readPhoneLibrary(raw);
-      if (library !== null) for (const name of mediaNames(library)) names.add(name);
+      if (library !== null) libraries.push(library);
     } catch {
       // A copy that cannot be read names nothing.
     }
   }
-  return names;
+  return libraries;
+}
+
+/** Each person's own files that may keep exercises in use (53m-ii; `mediaRoom.ts` says which), with their text; read only when
+ *  the downloads are past their room. Never throws: a file that cannot be read is left out. */
+export async function keptPersonTexts(): Promise<{ name: string; text: string }[]> {
+  const texts: { name: string; text: string }[] = [];
+  let inside: ReturnType<typeof Paths.document.list>;
+  try {
+    inside = Paths.document.list();
+  } catch {
+    return texts;
+  }
+  for (const one of inside) {
+    if (!(one instanceof File) || !keepsExercises(one.name)) continue;
+    try {
+      texts.push({ name: one.name, text: await one.text() });
+    } catch {
+      // Unread: it keeps nothing.
+    }
+  }
+  return texts;
 }
 
 /** The figure a person's setup answer chose (male or female), as the server last said it: kept on the phone so
@@ -150,6 +173,11 @@ export const workoutSoundsFile = (userId: string): TextStore => personFile(userI
 /** How often the coach has said how to do each exercise (53j), so that a member who does it every week is not told every time;
  *  on this phone alone, and removed with the account (`forgetPersonFiles`), as its name names them. */
 export const howTosFile = (userId: string): TextStore => personFile(userId, `workout-how-tos-${userId}.json`);
+
+/** When the person last ended a workout with a set of each exercise done (53m-ii): an exercise done in the last 90 days keeps its
+ *  downloads, whatever room they take. On this phone alone, and removed with the account (`forgetPersonFiles`), as its name names
+ *  them. */
+export const exercisesDoneFile = (userId: string): TextStore => personFile(userId, `exercises-done-${userId}.json`);
 
 /** Whether the person has been told what the camera keeps private (53a, spec Part 2 §11.8 step 7), `{"told":true}` once
  *  they have: told on the screen before the phone first asks for the camera, and never again. */

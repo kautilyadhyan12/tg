@@ -26,7 +26,7 @@ export const LEGAL_PATHS = {
 } as const;
 
 /** The day the words below last changed, `YYYY-MM-DD`. */
-export const LEGAL_UPDATED_ON = "2026-12-16";
+export const LEGAL_UPDATED_ON = "2026-12-19";
 
 /** A report made with Report this page on a business's website is deleted this many days after it was sent, looked at or
  *  not (round one of Q6, H2): the 180 days India's IT Rules (rule 3(1)(g)) keep the records behind a removed page. */
@@ -398,6 +398,8 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "A copy of the workouts you save to do again.",
             "The settings you choose for an exercise on its page.",
             "A workout in progress, which is saved on your device at every step.",
+            "The date you last did each exercise in a workout, so that the exercise's pictures, video, and voice instructions stay on your device while you use it. Each date is removed the first time you open the Application 90 days or more after it.",
+            "How many workouts the coach has told you how to do each exercise in, and when, so that the instructions are not repeated in every workout.",
           ),
           p("A workout you finish, with the effort you report for it, and any saved workout you add or delete or exercise setting you change, is kept on your device until it reaches our servers, so that nothing you record is lost when the Application closes or there is no internet connection."),
           h3("3.6. Camera-Based Exercise Analysis"),

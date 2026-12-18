@@ -68,6 +68,8 @@ export interface RunStoreSetup {
   /** Each press, with the workout before and after it (null when it ended with nothing to keep): the coach speaks from it
    *  (53j). */
   heard?: (before: WorkoutRun, after: WorkoutRun | null, p: Press, now: number) => void;
+  /** A workout ended with a set of each of these exercises done (53m-ii): their downloads are kept for 90 days. */
+  exercisesDone?: (exercises: readonly string[], at: number) => void;
 }
 
 const placeOf = (r: WorkoutRun): string => `${r.phase}/${String(r.ex)}/${String(r.set)}/${String(r.paused)}/${String(r.done.length)}`;
@@ -116,6 +118,11 @@ export function createRunStore(setup: RunStoreSetup): RunStore {
     }
   };
 
+  /** A workout ended with sets done: its exercises are noted as done (53m-ii), as it ends or as the app opens on it ended. */
+  const noteDone = (done: WorkoutRun) => {
+    if (done.done.length > 0) setup.exercisesDone?.([...new Set(done.done.map((s) => s.exercise))], setup.clock());
+  };
+
   const finish = (done: WorkoutRun) => {
     run = null;
     pending = done;
@@ -131,6 +138,7 @@ export function createRunStore(setup: RunStoreSetup): RunStore {
       plan: done.exercises,
     };
     keep(done);
+    noteDone(done);
     void handOver();
   };
 
@@ -143,6 +151,8 @@ export function createRunStore(setup: RunStoreSetup): RunStore {
         if (kept === null || run !== null) return;
         if (kept.phase === "done") {
           pending = kept;
+          // Closed between ending and handing over: noted here, or nothing would keep its exercises once the server has it.
+          noteDone(kept);
           void handOver();
           return;
         }

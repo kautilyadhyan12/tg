@@ -12,6 +12,7 @@ import {
   xmlResources,
   type StoreFacts,
 } from "../scripts/storeCheck.mjs";
+import { NEEDED_BY_NAME } from "../scripts/shrinkCheck.mjs";
 import { STORE, STORE_BLOCKED_PERMISSIONS } from "../app.config";
 
 /** A native library's header as the linker writes it: 64-bit (arm64-v8a, x86_64) or 32-bit, with its program
@@ -164,6 +165,16 @@ const good: StoreFacts = {
     { name: "base/lib/arm64-v8a/libhermesvm.so", alignments: [16384, 16384] },
     { name: "base/lib/arm64-v8a/libreactnative.so", alignments: [65536] },
   ],
+  shrink: {
+    classes: NEEDED_BY_NAME.map((n) => n.name),
+    members: NEEDED_BY_NAME.flatMap((n) => (n.members ?? []).map((m) => `${n.name}#${m}`)),
+    libraries: [{ name: "base/lib/arm64-v8a/libreactnative.so", names: ["com.facebook.jni.HybridData"] }],
+    manifest: ["expo.modules.notifications.service.ExpoFirebaseMessagingService"],
+    mapping: "# compiler: R8\n",
+    usage: "",
+    kept: [],
+    resources: [],
+  },
 };
 
 describe("the files Google Play gets", () => {
@@ -200,6 +211,8 @@ describe("the files Google Play gets", () => {
     ["a library on 4 KB pages", { libraries: [...good.libraries, { name: "base/lib/arm64-v8a/libold.so", alignments: [16384, 4096] }] }, /libold\.so is not ready/],
     ["a library with no loaded part", { libraries: [{ name: "base/lib/x86_64/libempty.so", alignments: [] }] }, /libempty\.so is not ready/],
     ["a library that cannot be read", { libraries: [{ name: "base/lib/arm64-v8a/libbroken.so", alignments: null }] }, /libbroken\.so could not be read/],
+    ["code not shrunk", { shrink: { ...good.shrink, mapping: null } }, /no deobfuscation file/],
+    ["the camera's pose model lost to the shrinking", { shrink: { ...good.shrink, classes: good.shrink.classes.slice(1) } }, /PoseLandmarker is not in the app/],
   ])("refuses %s", (_case, change, said) => {
     const faults = storeFaults({ ...good, ...change });
     expect(faults.length).toBe(1);

@@ -17,7 +17,9 @@ import { FIGURES, type FigureName } from "../../src/library/figures";
 import { DOUBLE_TAP_ZOOM, toStage, WHOLE, zoomAbout, type View as Zoom } from "../../src/library/stage";
 import { forgetStores } from "../../src/library/myWorkout";
 import { keepTiming } from "../../src/library/keeper";
-import { cleanMedia, fetchMedia, forgetAskedMedia, keptMedia } from "../../src/library/media";
+import { cleanMedia, fetchMedia, forgetAskedMedia, keptMedia, shownTiming } from "../../src/library/media";
+import * as libraryFiles from "../../src/library/files";
+import { entryOf } from "../../src/library/savedWorkouts";
 import type { PhotoSignIn } from "../../src/screens/gym/photoFiles";
 import { heartNative } from "../../src/heart/heartNative";
 import { loadMonitor, resetHeart, saveMonitor } from "../../src/heart/monitor";
@@ -146,7 +148,7 @@ const openExercise = async (name: RegExp) => {
 
 beforeEach(() => {
   // The phone's files outlive a test in the stand-in: each test starts on a phone that never opened the Library.
-  for (const one of Paths.document.list()) if (one.name.startsWith("library-") || one.name.startsWith("figure-") || one.name.startsWith("my-workout-") || one.name.startsWith("workout") || one.name.startsWith("saved-") || one.name.startsWith("own-sets-")) one.delete();
+  for (const one of Paths.document.list()) if (one.name.startsWith("library-") || one.name.startsWith("figure-") || one.name.startsWith("my-workout-") || one.name.startsWith("workout") || one.name.startsWith("saved-") || one.name.startsWith("own-sets-") || one.name.startsWith("exercises-done-")) one.delete();
   forgetStores();
   // A named My Workout saves itself a short pause after each change (64c): short here, so a test waits for it.
   keepTiming.pauseMs = 20;
@@ -734,23 +736,23 @@ describe("53h: kept pictures and clips cleaned up, and fetched two at a time", (
     await act(async () => {
       await Promise.resolve();
     });
-    expect(cleanMedia(new Set([A, B]))).toBe(2);
+    expect(await cleanMedia(new Set([A, B]))).toBe(2);
     expect([A, B, C, `${D}.part`, `${E}.part`].map(has)).toEqual([true, true, false, false, true]);
     void coming.catch(() => undefined);
   });
 
-  it("a folder not made yet: nothing, and no failure", () => {
+  it("a folder not made yet: nothing, and no failure", async () => {
     expect(media().exists).toBe(false);
-    expect(cleanMedia(new Set([A]))).toBe(0);
+    expect(await cleanMedia(new Set([A]))).toBe(0);
   });
 
-  it("a file that cannot be deleted does not stop the rest", () => {
+  it("a file that cannot be deleted does not stop the rest", async () => {
     put(A, C, `${D}.part`);
     // The first file it deletes (C, listed before the cut download) refuses.
     const spy = jest.spyOn(File.prototype, "delete").mockImplementationOnce(() => {
       throw new Error("in use");
     });
-    expect(cleanMedia(new Set([A]))).toBe(1);
+    expect(await cleanMedia(new Set([A]))).toBe(1);
     expect(spy).toHaveBeenCalledTimes(2);
     spy.mockRestore();
     expect([A, C, `${D}.part`].map(has)).toEqual([true, true, false]);
@@ -799,7 +801,7 @@ describe("53h: kept pictures and clips cleaned up, and fetched two at a time", (
     });
     expect([...pictures, ...voice].map(has)).toEqual(Array.from({ length: 6 }, () => true));
     // Kept while the Library names them; a recording made again leaves its old one unnamed.
-    expect(cleanMedia(new Set([...pictures, voice[0] ?? "", voice[1] ?? ""]))).toBe(1);
+    expect(await cleanMedia(new Set([...pictures, voice[0] ?? "", voice[1] ?? ""]))).toBe(1);
     expect(voice.map(has)).toEqual([true, true, false]);
   });
 
@@ -884,6 +886,179 @@ describe("53h: kept pictures and clips cleaned up, and fetched two at a time", (
     await cardsListed(4);
     await settle(500);
     expect([theirs, C].map(has)).toEqual([true, false]);
+  });
+});
+
+describe("53m-ii: the downloads kept within 40 MB, never an exercise somebody on this phone uses", () => {
+  const sizes = jest.requireMock<{ File: { sizes: Map<string, number> } }>("expo-file-system").File.sizes;
+  const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+  const MB = 1_000_000;
+  const media = () => new Directory(Paths.document, "library-media");
+  const has = (name: string) => new File(media(), name).exists;
+  const today = () => Math.floor(Date.now() / 86_400_000);
+  /** Files in the downloads' folder, each this many MB and last shown this many days ago, as the folder's own note says. */
+  const fill = (files: readonly (readonly [string, number, number])[]) => {
+    media().create();
+    const shown: Record<string, number> = {};
+    for (const [name, mb, ago] of files) {
+      const one = new File(media(), name);
+      one.write("bytes");
+      sizes.set(one.uri, mb * MB);
+      shown[name] = today() - ago;
+    }
+    new File(media(), "shown.json").write(JSON.stringify(shown));
+  };
+  const folderBytes = () => media().list().reduce((sum, one) => sum + (one instanceof File ? one.size : 0), 0);
+  const real = (id: string) => ({ ...(JSON.parse(readFileSync(`${FOLDER}${id}.json`, "utf8")) as Record<string, unknown>), status: "live", met: 5 });
+  const clipOf = (e: Record<string, unknown>) => (e.clip as { file: string }).file;
+  const smallOf = (e: Record<string, unknown>) => (e.picture as { small: { file: string } }).small.file;
+  const goblet = { ...real("kettlebell_goblet_squat"), voice: { name: `${sha("Kettlebell goblet squat.")}.m4a`, howTo: `${sha("Hold the bell at your chest.")}.m4a` } };
+  const sumo = real("sumo_squat");
+  const prisoner = real("prisoner_squat");
+  const server = () => libraryServer({ library: () => ({ status: 200, body: download([goblet, sumo, prisoner]) }) });
+  const write = (name: string, text: string) => {
+    const one = new File(Paths.document, name);
+    one.create();
+    one.write(text);
+  };
+  const savedLegs = () => {
+    write(
+      `saved-workouts-${RAVI.id}.json`,
+      JSON.stringify({
+        v: 1,
+        most: 10,
+        exercisesMost: 50,
+        entries: [entryOf("33333333-3333-4333-8333-333333333333", "Legs", "2026-12-01T10:00:00.000Z", [{ exercise: "kettlebell_goblet_squat", measuredIn: "reps", sets: [{ target: 10, weightGrams: null, restSeconds: 60 }] }])],
+      }),
+    );
+  };
+
+  beforeEach(() => {
+    forgetAskedMedia();
+    shownTiming.writeMs = 20;
+    for (const one of Paths.document.list()) if (one.name.startsWith("my-workout-")) one.delete();
+  });
+  afterEach(() => {
+    forgetAskedMedia();
+    shownTiming.writeMs = 5_000;
+  });
+
+  it("the worst thing first: a saved workout on the phone keeps its clip and voice past 40 MB, though shown longest ago; older files of no use go until it fits; with no signal they are still there", async () => {
+    savedLegs();
+    const [gobletClip, gobletName] = [clipOf(goblet), goblet.voice.name];
+    fill([
+      [gobletClip, 20, 300],
+      [gobletName, 1, 300],
+      [clipOf(sumo), 15, 40],
+      [clipOf(prisoner), 15, 20],
+    ]);
+    const library = server();
+    await openLibrary(library.ask);
+    await cardsListed(6);
+    await waitFor(() => {
+      expect(has(clipOf(sumo))).toBe(false);
+    });
+    expect([gobletClip, gobletName, clipOf(prisoner)].map(has)).toEqual([true, true, true]);
+    expect(folderBytes()).toBeLessThanOrEqual(40 * MB);
+    await screen.unmount();
+    library.set(noInternet);
+    await openLibrary(library.ask);
+    await cardsListed(6);
+    expect(keptMedia(gobletClip)).not.toBeNull();
+    expect(keptMedia(gobletName)).not.toBeNull();
+  });
+
+  it("with nothing keeping it, the goblet squat's clip shown longest ago is the first to go", async () => {
+    fill([
+      [clipOf(goblet), 20, 300],
+      [clipOf(sumo), 15, 40],
+      [clipOf(prisoner), 15, 20],
+    ]);
+    await openLibrary(server().ask);
+    await cardsListed(6);
+    await waitFor(() => {
+      expect(has(clipOf(goblet))).toBe(false);
+    });
+    expect([clipOf(sumo), clipOf(prisoner)].map(has)).toEqual([true, true]);
+  });
+
+  it("under 40 MB nothing goes and nobody's files are read, however old the downloads", async () => {
+    const read = jest.spyOn(libraryFiles, "keptPersonTexts");
+    fill([
+      [clipOf(goblet), 13, 900],
+      [clipOf(sumo), 13, 800],
+      [clipOf(prisoner), 13, 700],
+    ]);
+    await openLibrary(server().ask);
+    await cardsListed(6);
+    await settle(300);
+    expect([clipOf(goblet), clipOf(sumo), clipOf(prisoner)].map(has)).toEqual([true, true, true]);
+    expect(read).not.toHaveBeenCalled();
+    read.mockRestore();
+  });
+
+  it("another person's My Workout on this phone keeps their exercise's files", async () => {
+    write("my-workout-another-person.json", JSON.stringify({ v: 2, name: "", items: [{ id: "sumo_squat", plan: null }], from: null, base: null }));
+    fill([
+      [clipOf(sumo), 25, 900],
+      [clipOf(prisoner), 10, 30],
+      [clipOf(goblet), 10, 20],
+    ]);
+    await openLibrary(server().ask);
+    await cardsListed(6);
+    await waitFor(() => {
+      expect(has(clipOf(prisoner))).toBe(false);
+    });
+    expect([clipOf(sumo), clipOf(goblet)].map(has)).toEqual([true, true]);
+  });
+
+  it("a picture on the screen is never removed, though the note says it was shown longest ago; the note then says it was shown today", async () => {
+    fill([
+      [smallOf(sumo), 25, 900],
+      [clipOf(prisoner), 10, 30],
+      [clipOf(goblet), 10, 20],
+    ]);
+    await openLibrary(server().ask);
+    await cardsListed(6);
+    await waitFor(() => {
+      expect(has(clipOf(prisoner))).toBe(false);
+    });
+    expect([smallOf(sumo), clipOf(goblet)].map(has)).toEqual([true, true]);
+    await waitFor(async () => {
+      const note = JSON.parse(await new File(media(), "shown.json").text()) as Record<string, number>;
+      expect(note[smallOf(sumo)]).toBe(today());
+      // What was removed is no longer in the note.
+      expect(note[clipOf(prisoner)]).toBeUndefined();
+    });
+  });
+
+  it("as the app opens, a date 90 days old leaves the person's note of exercises done, as the privacy policy says; a recent one stays", async () => {
+    const day = 86_400_000;
+    write(`exercises-done-${RAVI.id}.json`, JSON.stringify({ squat: Date.now() - 91 * day, plank: Date.now() - 10 * day }));
+    await openLibrary(server().ask);
+    await cardsListed(6);
+    await waitFor(async () => {
+      expect(Object.keys(JSON.parse(await new File(Paths.document, `exercises-done-${RAVI.id}.json`).text()) as object)).toEqual(["plank"]);
+    });
+  });
+
+  it("a note that cannot be read: each file counts from the day it came, the oldest going first", async () => {
+    fill([
+      [clipOf(goblet), 15, 0],
+      [clipOf(sumo), 15, 0],
+      [clipOf(prisoner), 15, 0],
+    ]);
+    new File(media(), "shown.json").write("{ broken");
+    const times = jest.requireMock<{ File: { times: Map<string, number> } }>("expo-file-system").File.times;
+    times.set(new File(media(), clipOf(prisoner)).uri, Date.now() - 200 * 86_400_000);
+    times.set(new File(media(), clipOf(goblet)).uri, Date.now() - 100 * 86_400_000);
+    times.set(new File(media(), clipOf(sumo)).uri, Date.now() - 10 * 86_400_000);
+    await openLibrary(server().ask);
+    await cardsListed(6);
+    await waitFor(() => {
+      expect(has(clipOf(prisoner))).toBe(false);
+    });
+    expect([clipOf(goblet), clipOf(sumo)].map(has)).toEqual([true, true]);
   });
 });
 
@@ -1979,6 +2154,10 @@ describe("doing a workout (64a-ii)", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "End and save" }));
     expect(await screen.findByText("Saved to your account")).toBeTruthy();
     expect(server.saves.map((s) => s.body.sets.length)).toEqual([1]);
+    // 53m-ii: the squat, with a set done, is noted as done for 90 days of keeping its downloads; the plank, never begun, is not.
+    await waitFor(async () => {
+      expect(Object.keys(JSON.parse(await new File(Paths.document, `exercises-done-${RAVI.id}.json`).text()) as object)).toEqual(["squat"]);
+    });
   });
 
   it("End with nothing done keeps nothing; Pause stops every clock", async () => {
