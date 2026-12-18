@@ -40,8 +40,10 @@ const replyShape: Shape<unknown> = {
 /** Asked between two pieces of a long reading: a wait where the phone is given back for a moment, else nothing. */
 export type Step = () => Promise<void> | undefined;
 
-/** How long a reading runs before it gives the phone back: about a frame, so a finger is answered. */
-export const SLICE_MS = 12;
+/** How long a reading runs before it gives the phone back, so a finger is answered well inside the tenth of a second a press
+ *  takes to feel at once. Measured on Kd's phone (moto g35) with 2000 exercises: each give-back costs about a frame, so at 12 ms
+ *  the reading took twice as long in all (4.6 s against 2.4 s read whole). */
+export const SLICE_MS = 50;
 
 /** A `step` that waits once every `SLICE_MS` of reading. A clock that stands still (a test's) never waits. */
 export function slices(now: () => number = Date.now, sliceMs: number = SLICE_MS): Step {
@@ -163,7 +165,8 @@ export function readKept(file: LibraryFile): Promise<PhoneLibrary | null> {
     }
     if (text === null) return null;
     const { library, whole } = await readWords(text, step);
-    if (library !== null && whole !== undefined && stamp !== null) await keepLined(file, stamp, whole, library, step);
+    // Kept again after the pages have the copy, never before: measured on Kd's phone, waiting for it held the first page 6.4 s.
+    if (library !== null && whole !== undefined && stamp !== null) void keepLined(file, stamp, whole, library, slices());
     return library;
   })();
   if (stamp !== null) {

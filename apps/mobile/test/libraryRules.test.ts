@@ -378,7 +378,7 @@ describe("53m-iii: the copy kept on the phone, read once and a slice at a time",
     expect(file.written).toBe(0);
   });
 
-  it("the reading gives the phone back once each slice: never while the clock stands still, then after every 12 ms of reading", async () => {
+  it("the reading gives the phone back once each slice: never while the clock stands still, then after every SLICE_MS of reading", async () => {
     let clock = 0;
     const step = slices(() => clock);
     expect(step()).toBeUndefined();
@@ -455,7 +455,10 @@ describe("53m-iii: the copy kept on the phone, read once and a slice at a time",
     const file = phoneFile(JSON.stringify(raw));
     const library = await readKept(file);
     expect(library).toEqual(readPhoneLibrary(raw));
-    expect(file.written).toBe(1);
+    // Kept again after the page has its copy.
+    await vi.waitFor(() => {
+      expect(file.written).toBe(1);
+    });
     expect(file.text?.split("\n")).toHaveLength(readdirSync(FOLDER).length + 1);
     expect(await readCopy(file.text ?? "")).toEqual(library);
     expect(await readKept(file)).toBe(library);
@@ -475,6 +478,7 @@ describe("53m-iii: the copy kept on the phone, read once and a slice at a time",
       return plain();
     };
     expect((await readKept(file))?.fingerprint).toBe("c".repeat(64));
+    await new Promise((settled) => setTimeout(settled, 50));
     expect(file.text).toBe(newer);
     expect((await readKept(file))?.fingerprint).toBe("c".repeat(64));
     expect(file.reads).toBe(2);

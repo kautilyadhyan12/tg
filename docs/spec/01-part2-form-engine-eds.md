@@ -4989,12 +4989,19 @@ the phone is read once while its file stays as it is, and a slice at a time.
   summary, History and the share card all share the copy read from the person's file, held until the file's size or time
   changes. A newer copy from the server is held as it is written, so no page reads the file again for it; its exercises are
   checked once (until then twice: once to accept the reply, once to read it).
-- **A slice at a time:** a reading gives the phone back for a moment after each 12 ms (`slices`), so a finger is answered while a
-  2000-exercise copy is read. Measured on the laptop with 2000 exercises (9.4 MB): read whole, the thread was held 150 to 210 ms in
-  one piece; read in slices, 12 to 19 ms at most, and the whole reading 50 to 70 ms longer.
+- **A slice at a time:** a reading gives the phone back for a moment after each 50 ms (`slices`, `SLICE_MS`), so a press is
+  answered well inside the tenth of a second it takes to feel at once. Measured on Kd's phone (moto g35, the Exercise 1 copy)
+  with a made person's 2000-exercise copy (9.4 MB), four pages reading it and the clean-up reading every copy twice:
+  - master: every page and every clean-up held the app 2.2 to 2.5 s, each time; the heap grew to 126 MB.
+  - 53m-iii, a usual open: the first page had the copy in 2.7 s with the app held 92 ms at most; the other three pages 18 to 21 ms;
+    the clean-up 37 to 84 ms (held 40 ms at most); the heap 80 MB.
+  - 53m-iii, the first open after the update (a copy kept on one line): the first page 2.8 s, held 286 ms at most (the one-line
+    copy read whole, once), then kept again by line after the pages had it.
+  - Slices of 12 ms were tried first: each give-back cost about a frame on that phone, and the first page took 4.6 s.
 - **Kept one exercise to a line:** a first line with the download's frame and how many exercises follow, then each exercise as it
   came, so a newer phone still reads facts this one skips. A copy kept before (the download on one line) is still read, whole, and
-  kept again one exercise to a line once read, while its file is still the one read. A copy
+  kept again one exercise to a line after the pages have it, while its file is still the one read. An app from before 53m-iii
+  cannot read a copy kept by line: it asks the server for the whole Library once, as on a first open. A copy
   with a line lost or broken is none, never a Library short of exercises, as its fingerprint would keep the whole one from coming
   again.
 - **Held:** one copy whole at a time, the person signed in's (about 27 MB at 2000 exercises on the laptop; before, each page held
