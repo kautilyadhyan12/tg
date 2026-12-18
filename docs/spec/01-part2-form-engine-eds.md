@@ -4993,7 +4993,8 @@ the phone is read once while its file stays as it is, and a slice at a time.
   2000-exercise copy is read. Measured on the laptop with 2000 exercises (9.4 MB): read whole, the thread was held 150 to 210 ms in
   one piece; read in slices, 12 to 19 ms at most, and the whole reading 50 to 70 ms longer.
 - **Kept one exercise to a line:** a first line with the download's frame and how many exercises follow, then each exercise as it
-  came, so a newer phone still reads facts this one skips. A copy kept before (the download on one line) is still read. A copy
+  came, so a newer phone still reads facts this one skips. A copy kept before (the download on one line) is still read, whole, and
+  kept again one exercise to a line once read, while its file is still the one read. A copy
   with a line lost or broken is none, never a Library short of exercises, as its fingerprint would keep the whole one from coming
   again.
 - **Held:** one copy whole at a time, the person signed in's (about 27 MB at 2000 exercises on the laptop; before, each page held
