@@ -9,7 +9,13 @@
 //   · the deobfuscation file is inside the store file (Google Play reads crash reports with it), and the list of what
 //     was removed came with the build;
 //   · every picture, font and sound Expo lists as the screens' own is in the phone file, none of them emptied by the
-//     shrinking of resources (the screens find them by name too).
+//     shrinking of resources (the screens find them by name too; the Android build of 2026-12 deletes what it removes, so
+//     "not in the store file" is the case met there, and an empty stand-in is checked in case another way of shrinking
+//     leaves one).
+// What it does not check: a method or field a native library looks up by name (JNI's GetMethodID) inside a class it keeps.
+// Those are kept by each library's own rules (React Native's and fbjni's @DoNotStrip, Expo's, MapLibre's); a name match
+// alone cannot tell such a lookup from the hundreds of members those classes lose harmlessly. A screen that uses such a
+// library is walked on the store file itself before testers get it (RUNBOOK/google-play.md).
 // Pure functions; storeCheck.mjs gathers the files and calls shrinkFaults.
 
 /** What the app reaches by name, each line with what a member would lose without it. A class is checked by its own
@@ -139,8 +145,13 @@ export function namedClasses(bytes) {
  *  list of the app's and so are never a fault. Android's and Java's own names are left out. */
 export function manifestClasses(xmltree) {
   const names = new Set();
-  for (const m of xmltree.matchAll(/="([a-z][a-z0-9_]*(?:\.[A-Za-z0-9_$]+){2,})"/g)) {
-    if (!/^(java|javax|android|dalvik|sun|libcore)\./.test(m[1])) names.add(m[1]);
+  // A value is a name alone, or a key and a name ("com.google.firebase.components:<class>", Firebase's and ML Kit's
+  // starters, each started by that name): the part after the last colon is read too.
+  for (const m of xmltree.matchAll(/="([^"]+)"/g)) {
+    for (const part of new Set([m[1], m[1].slice(m[1].lastIndexOf(":") + 1)])) {
+      if (!/^[a-z][a-z0-9_]*(?:\.[A-Za-z0-9_$]+){2,}$/.test(part)) continue;
+      if (!/^(java|javax|android|dalvik|sun|libcore)\./.test(part)) names.add(part);
+    }
   }
   return [...names].sort();
 }
@@ -206,6 +217,12 @@ export function standIn(bytes) {
 /** Every fault in a shrunk store file; none means nothing the app reaches by name was lost. */
 export function shrinkFaults(f) {
   const faults = [];
+  // What was read is never empty in a real store file: an empty read is a fault, never a pass with nothing checked.
+  if (f.classes.length === 0) faults.push("The store file's code could not be read.");
+  if (f.libraries.length === 0 || f.libraries.every((l) => l.names.length === 0)) {
+    faults.push("The class names the 64-bit native libraries hold could not be read.");
+  }
+  if (f.manifest.length === 0) faults.push("The class names the app's manifest holds could not be read.");
   if (f.kept === null) {
     faults.push("Expo's list of the pictures, fonts and sounds the screens use (keep.xml) did not come with the build.");
   } else {

@@ -19,16 +19,22 @@ where they live, never by value: the reviewers' pair is `~/.kwazo/review.txt` on
 1. Build it on the laptop with no other folder testing or building (its bundler and Gradle each took up to 2.2 GB on 2026-12-05, and another folder's tests took free memory under 1 GB): `corepack pnpm --filter mobile store-version` (about 40 minutes; refuses uncommitted changes; the
    files land in `apps/mobile/store-builds/<build number>/`). Its check (`scripts/storeCheck.mjs`) stops a build with the wrong
    id, below Android 16, built-in settings other than the online server, plain http, debugging, another key, a library not on
-   16 KB pages, **a permission the Data safety answers do not cover**, or (21h-i) code shrunk with something the app reaches by
-   name lost, no deobfuscation file inside, or a picture, font or sound the screens use emptied (`scripts/shrinkCheck.mjs`: it
-   names the class; keep it in `apps/mobile/keep-rules.pro`, with its reason). Since 21h-i Gradle takes up to 3 GB for the
+   16 KB pages, **a permission the Data safety answers do not cover**, or (21h-i) code shrunk with a class a native library or
+   the manifest names, or anything on the check's own list, renamed or removed, no deobfuscation file inside, or a picture,
+   font or sound the screens use missing or emptied (`scripts/shrinkCheck.mjs`: it names the class; keep it in
+   `apps/mobile/keep-rules.pro`, with its reason). It does not check a method a native library looks up by name inside a
+   class it keeps: the walk below does. Since 21h-i Gradle takes up to 3 GB for the
    shrinking: start it as a program of its own (PowerShell `Start-Process`), or a low-memory moment can close the window and
    cancel the build. The deobfuscation file of each version is also kept in `~/.kwazo/mappings/<build number>/`, never in git.
 2. Play Console → **Test and release** → **Testing** → **Closed testing** → **Alpha** → **Create new release** → upload the
    `.aab` → release notes `<en-US>` … `</en-US>` → **Next** → **Save**. Google Play reads the deobfuscation file from inside the
    `.aab` since 21h-i, so its old "no deobfuscation file" warning should not show; if it does, upload
    `~/.kwazo/mappings/<build number>/mapping.txt` on the version's **App bundle explorer** → **Downloads** page.
-   Before step 2, walk the store file itself on a phone (21h-i): a version shrunk differs from every folder's copy.
+   Before step 2, walk the store file itself on a phone (21h-i): a version shrunk differs from every folder's copy. Every
+   screen that reaches the phone's own parts: sign-in (code and Google), the camera and Follow along, an outdoor run with the
+   screen locked a few minutes and its route on the map, an indoor run, the strap search, Health Connect, a notification with
+   the app closed, the meal photo and the barcode, the pass, Add card, a share card to Photos and Instagram, the plans page's
+   prices, a link that opens the app; the phone's log read throughout (`adb logcat`, no ClassNotFound, NoSuchMethod, crash).
 3. **Publishing overview** → **Submit N changes for review**. Managed publishing is off: an approved change reaches testers by
    itself. Google: *"Review usually takes seven days or less"*.
 

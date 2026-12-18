@@ -168,8 +168,8 @@ const good: StoreFacts = {
   shrink: {
     classes: NEEDED_BY_NAME.map((n) => n.name),
     members: NEEDED_BY_NAME.flatMap((n) => (n.members ?? []).map((m) => `${n.name}#${m}`)),
-    libraries: [],
-    manifest: [],
+    libraries: [{ name: "base/lib/arm64-v8a/libreactnative.so", names: ["com.facebook.jni.HybridData"] }],
+    manifest: ["expo.modules.notifications.service.ExpoFirebaseMessagingService"],
     mapping: "# compiler: R8\n",
     usage: "",
     kept: [],

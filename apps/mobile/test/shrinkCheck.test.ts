@@ -87,7 +87,7 @@ org.maplibre.android.Gone
 const good: ShrinkFacts = {
   ...whole,
   libraries: [{ name: "base/lib/arm64-v8a/libmediapipe_tasks_jni.so", names: ["com.google.mediapipe.framework.Packet", "com.opencv.opencv.issues"] }],
-  manifest: [],
+  manifest: ["expo.modules.notifications.service.ExpoFirebaseMessagingService"],
   mapping: MAPPING,
   usage: USAGE,
   kept: ["drawable/assets_bands_c_food_days", "raw/assets_voice_coach_good_form"],
@@ -259,6 +259,9 @@ describe("a class the app's manifest names", () => {
     '          A: http://schemas.android.com/apk/res/android:permission(0x01010006)="android.permission.BIND_JOB_SERVICE" (Raw: "android.permission.BIND_JOB_SERVICE")',
     "            E: action (line=86)",
     '              A: http://schemas.android.com/apk/res/android:name(0x01010003)="com.google.firebase.MESSAGING_EVENT" (Raw: "com.google.firebase.MESSAGING_EVENT")',
+    "            E: meta-data (line=120)",
+    '              A: http://schemas.android.com/apk/res/android:name(0x01010003)="com.google.firebase.components:com.google.mlkit.vision.barcode.internal.BarcodeRegistrar" (Raw: "com.google.firebase.components:com.google.mlkit.vision.barcode.internal.BarcodeRegistrar")',
+    '              A: http://schemas.android.com/apk/res/android:value(0x01010024)="com.google.firebase.components.ComponentRegistrar" (Raw: "com.google.firebase.components.ComponentRegistrar")',
   ].join("\r\n");
 
   it("is refused once the shrinking removed it, as build 506079 removed Expo's background loader", () => {
@@ -270,12 +273,37 @@ describe("a class the app's manifest names", () => {
     expect(shrinkFaults({ ...good, classes: [...withPacket, LOADER], manifest, usage: USAGE })).toEqual([]);
   });
 
+  it("refuses a Firebase or ML Kit starter the shrinking renamed: its name is the part after the key's colon", () => {
+    const barcode = "com.google.mlkit.vision.barcode.internal.BarcodeRegistrar";
+    const faults = shrinkFaults({
+      ...good,
+      classes: [...good.classes, "com.google.mediapipe.framework.Packet"],
+      manifest: manifestClasses(MANIFEST),
+      mapping: `${MAPPING}${barcode} -> q8.c:\n`,
+    });
+    expect(faults).toEqual([`The app's manifest calls ${barcode} by name, and the shrinking renamed it q8.c.`]);
+  });
+
   it("reads every value that could be a class, never Android's own names", () => {
     expect(manifestClasses(MANIFEST)).toEqual([
       "com.google.firebase.MESSAGING_EVENT",
+      "com.google.firebase.components.ComponentRegistrar",
+      "com.google.mlkit.vision.barcode.internal.BarcodeRegistrar",
       "expo.modules.adapters.react.apploader.RNHeadlessAppLoader",
       "expo.modules.notifications.service.ExpoFirebaseMessagingService",
     ]);
+  });
+});
+
+describe("an empty read, never a pass with nothing checked", () => {
+  const withPacket = [...good.classes, "com.google.mediapipe.framework.Packet"];
+  it.each<[string, Partial<ShrinkFacts>, string]>([
+    ["no code", { classes: [] }, "The store file's code could not be read."],
+    ["no native library", { libraries: [] }, "The class names the 64-bit native libraries hold could not be read."],
+    ["libraries naming nothing", { libraries: [{ name: "base/lib/arm64-v8a/libreactnative.so", names: [] }] }, "The class names the 64-bit native libraries hold could not be read."],
+    ["a manifest naming nothing", { manifest: [] }, "The class names the app's manifest holds could not be read."],
+  ])("refuses a build where %s was read", (_case, change, said) => {
+    expect(shrinkFaults({ ...good, classes: withPacket, ...change })).toContain(said);
   });
 });
 
