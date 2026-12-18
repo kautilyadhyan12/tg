@@ -4,6 +4,7 @@ import { Image, StyleSheet, View, type ImageStyle, type StyleProp } from "react-
 import { pictures } from "../../look/pictures";
 import { PictureGround } from "../../look/PictureGround";
 import { fetchMedia, keptMedia } from "../../library/media";
+import { listFile } from "../../library/store";
 import { exercisePicture } from "../../library/pictures";
 import { useSession } from "../../session/SessionProvider";
 import { CopyContext } from "../ThisCopy";
@@ -43,6 +44,11 @@ export function useOwnPicture(picture: OwnPicture | null): string | null {
   return useKeptFile(picture?.file ?? null);
 }
 
+/** The list's picture on this phone (53m-i); null until it has come, and for an exercise with none. */
+export function useListPicture(picture: OwnPicture | null): string | null {
+  return useKeptFile(listFile(picture));
+}
+
 /** The exercise's own clip on this phone (62b); null until it has come, and for an exercise with none. It is played from
  *  the file kept on the phone, so it plays with no internet once it has come. */
 export function useOwnClip(clip: OwnClip | null): string | null {
@@ -65,9 +71,10 @@ export function useKeepMedia(files: readonly string[], again = 0): void {
 }
 
 /** An exercise's small picture, in a box the caller sizes: its own picture whole on its own wall and floor once it has
- *  come (65a), the app's picture of its kind until then (and for an exercise with none). */
+ *  come (65a), the app's picture of its kind until then (and for an exercise with none). Every list's (53m-i): the small one
+ *  made for the lists where there is one, drawn at the picture's own shape. */
 export function ExerciseThumb({ id, kind, picture, fit = "contain", style }: { id: string; kind: string; picture: OwnPicture | null; fit?: "contain" | "cover"; style: StyleProp<ImageStyle> }) {
-  const uri = useOwnPicture(picture);
+  const uri = useListPicture(picture);
   if (picture !== null && uri !== null) {
     return (
       <View style={[style, styles.clip]}>

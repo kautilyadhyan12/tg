@@ -137,6 +137,50 @@ describe("62a's worst thing: another exercise's picture or clip shown, so somebo
   });
 });
 
+describe("53m-i: the picture made small for the lists, and the camera question's picture, are each exercise's own", () => {
+  const HASH_C = "c".repeat(63) + "3";
+  const HASH_D = "d".repeat(63) + "4";
+  const SMALL_A = { file: `${HASH_C}.webp`, width: 244, height: 432, bytes: 6_200 };
+  const POINTS = Array.from({ length: 33 }, (_, i) => (i % 3 === 0 ? null : [0.5, 0.4]));
+  const TRACKED_A = { file: `${HASH_D}.webp`, width: 720, height: 1280, bytes: 19_800, points: POINTS };
+  const whole = (base = squat()) => changed("tracked", TRACKED_A, changed("clip", CLIP_A, changed("picture", { ...PICTURE_A, small: SMALL_A }, base)));
+
+  it("an exercise with both passes; one with neither (published before) passes too", () => {
+    expect(faultsOf([file(whole())])).toEqual([]);
+    expect(faultsOf([file(changed("clip", CLIP_A, changed("picture", PICTURE_A)))])).toEqual([]);
+  });
+
+  it("another exercise's small picture or question picture is refused, as its picture is", () => {
+    const second = changed("clip", { ...CLIP_A, file: `${HASH_B}.mp4` }, changed("picture", { ...PICTURE_A, file: `${HASH_B}.webp`, small: SMALL_A }, changed("tracked", TRACKED_A, plank())));
+    expect(faultsOf([file(whole()), file(second)]).map(faultLine)).toEqual([
+      `squat.json · picture.small.file: ${HASH_C}.webp is already named by plank.json (picture.small.file); each exercise has its own picture and clip`,
+      `squat.json · tracked.file: ${HASH_D}.webp is already named by plank.json (tracked.file); each exercise has its own picture and clip`,
+    ]);
+  });
+
+  it("one file named twice in one exercise is refused (the small picture named as the picture)", () => {
+    const twice = changed("picture.small.file", PICTURE_A.file, whole());
+    expect(faultsOf([file(twice)]).map((f) => f.at)).toEqual(["picture.small.file"]);
+  });
+
+  it("a small picture of another shape, or past its side, is refused", () => {
+    expect(faultsOf([file(changed("picture.small", { ...SMALL_A, width: 432, height: 244 }, whole()))]).map((f) => f.at)).toEqual(["picture"]);
+    expect(faultsOf([file(changed("picture.small", { ...SMALL_A, width: 488, height: 864 }, whole()))]).map((f) => f.at)).toEqual(["picture.small.width", "picture.small.height"]);
+  });
+
+  it("the question's picture is a frame of the exercise's own clip: none without a clip, and the clip's size", () => {
+    expect(faultsOf([file(changed("clip", null, whole()))]).map((f) => f.at)).toEqual(["tracked"]);
+    expect(faultsOf([file(changed("tracked.width", 1080, whole()))]).map((f) => f.at)).toEqual(["tracked"]);
+  });
+
+  it("its points are 33, each two shares of the picture or none, and may be none at all (lines that read wrong)", () => {
+    expect(faultsOf([file(changed("tracked.points", null, whole()))])).toEqual([]);
+    expect(faultsOf([file(changed("tracked.points", POINTS.slice(1), whole()))]).map((f) => f.at)).toEqual(["tracked.points"]);
+    expect(faultsOf([file(changed("tracked.points.1", [1.2, 0.4], whole()))]).map((f) => f.at)).toEqual(["tracked.points.1.0"]);
+    expect(faultsOf([file(changed("tracked.points.1", [0.5, 0.4, 0.9], whole()))]).map((f) => f.at)).toEqual(["tracked.points.1"]);
+  });
+});
+
 describe("the calorie number cannot be typed wrong (the worst thing: ten times the calories shown)", () => {
   it.each([
     ["80 typed for 8.0", 80],

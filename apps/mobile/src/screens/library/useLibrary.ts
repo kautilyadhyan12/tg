@@ -73,8 +73,14 @@ export function useKeptEntries(on = true): readonly PhoneLibraryEntry[] | null {
 /** Exercises named from the Library kept on the phone, so History names them with no internet (64a-v); an exercise it
  *  does not hold, and every one until the copy is read, by its id word made readable. */
 export function useNamed(): Named {
+  return useNamedRead().named;
+}
+
+/** The same, and whether the Library kept on the phone has been read yet: until it has, every exercise is named by its id and
+ *  has no picture, which a screen that decides once (the camera's question, 53m-i) must not take for the answer. */
+export function useNamedRead(): { named: Named; read: boolean } {
   const entries = useKeptEntries();
-  return useMemo(() => namedFrom(entries), [entries]);
+  return useMemo(() => ({ named: namedFrom(entries), read: entries !== null }), [entries]);
 }
 
 /** What the Library reads of the person's setup answers, asked once for both. `sex`: whose body the figures show, the

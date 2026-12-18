@@ -9,8 +9,9 @@ export const workoutPath = (workoutId: string): string => `/v1/training/workouts
 type OwnPicture = PhoneLibraryEntry["picture"];
 type OwnClip = PhoneLibraryEntry["clip"];
 
-/** An exercise's name, kind, own picture and clip, from the Library kept on the phone. */
-export type Named = (exercise: string) => { name: string; kind: string; picture: OwnPicture; clip: OwnClip };
+/** An exercise's name, kind, own picture and clip, from the Library kept on the phone, and the camera question's picture
+ *  (53m-i), none where it has none. */
+export type Named = (exercise: string) => { name: string; kind: string; picture: OwnPicture; clip: OwnClip; tracked?: PhoneLibraryEntry["tracked"] };
 
 /** An exercise the Library on the phone does not hold, by its id word made readable: "barbell_curl" → "Barbell curl". */
 export function idWords(id: string): string {
@@ -23,7 +24,7 @@ export function namedFrom(entries: readonly PhoneLibraryEntry[] | null): Named {
   const byId = new Map((entries ?? []).map((e) => [e.id, e]));
   return (exercise) => {
     const e = byId.get(exercise);
-    return e === undefined ? { name: idWords(exercise), kind: "strength", picture: null, clip: null } : { name: e.text.en.name, kind: e.kind, picture: e.picture, clip: e.clip };
+    return e === undefined ? { name: idWords(exercise), kind: "strength", picture: null, clip: null } : { name: e.text.en.name, kind: e.kind, picture: e.picture, clip: e.clip, tracked: e.tracked };
   };
 }
 

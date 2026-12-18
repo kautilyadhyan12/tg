@@ -3,6 +3,7 @@
 // input: it crosses into the app through these schemas and nothing else. Every object is strict,
 // so a misspelt fact ("equipmnt") is refused, never quietly ignored.
 import { z } from "zod";
+import { KEYPOINT_COUNT } from "../pose.js";
 import {
   EXERCISE_EQUIPMENT,
   EXERCISE_KINDS,
@@ -104,20 +105,59 @@ const wallSideSchema = z.array(colourSchema).min(2).max(17);
 export const exerciseWallSchema = z.object({ left: wallSideSchema, right: wallSideSchema }).strict();
 export type ExerciseWall = z.infer<typeof exerciseWallSchema>;
 
+const webpFileSchema = z.string().regex(/^[0-9a-f]{64}\.webp$/, { message: "a picture is named by its sha256, then .webp" });
+
+/** The same picture made small for the lists (53m-i): the Library's, My Workout's, the saved workouts' and the calendar's,
+ *  where a list of 2000 exercises asked for every full picture is about 84 MB on a phone (measured 2026-12-18). Its long
+ *  side `SMALL_PICTURE_SIDE`, its shape the picture's, so the picture's own ground, wall and floor are drawn round it. */
+export const SMALL_PICTURE_SIDE = 432;
+export const exerciseSmallPictureSchema = z
+  .object({
+    file: webpFileSchema,
+    width: z.number().int().min(16).max(SMALL_PICTURE_SIDE),
+    height: z.number().int().min(16).max(SMALL_PICTURE_SIDE),
+    bytes: z.number().int().min(1).max(200_000),
+  })
+  .strict();
+export type ExerciseSmallPicture = z.infer<typeof exerciseSmallPictureSchema>;
+
 /** The exercise's still picture, made small from Kd's `final.png` by `tools/library-media.ts` (job 62a). `ground` is
  *  the colour round its edge, measured from the picture (since 65a its top's), so the phone runs it to the screen's edges. */
 export const exercisePictureSchema = z
   .object({
-    file: z.string().regex(/^[0-9a-f]{64}\.webp$/, { message: "a picture is named by its sha256, then .webp" }),
+    file: webpFileSchema,
     width: sideSchema,
     height: sideSchema,
     bytes: z.number().int().min(1).max(2_000_000),
     ground: colourSchema,
     wall: exerciseWallSchema.optional(),
     floor: exerciseFloorSchema.optional(),
+    small: exerciseSmallPictureSchema.optional(),
+  })
+  .strict()
+  .refine((p) => p.small === undefined || Math.abs(p.small.width / p.small.height - p.width / p.height) < 0.01, { message: "the small picture is the picture's own shape" });
+export type ExercisePicture = z.infer<typeof exercisePictureSchema>;
+
+/** Where the phone's own pose model sees one of the body's 33 points in the tracked picture, as shares of its width and
+ *  height; null where the model is less than even sure of it, as the camera itself would not draw it. */
+const shareSchema = z.number().min(0).max(1);
+export const trackedPointSchema = z.tuple([shareSchema, shareSchema]).nullable();
+
+/** The picture the camera's question shows (53m-i; Kd's drawing `docs/design/phone/pages/camera-question.webp`): one frame
+ *  of the exercise's own clip at the movement's deepest moment, with no mark and no lines, and the body's 33 points read in that
+ *  very frame by the phone's own model, so that the phone draws the camera's lines, joints and corners over it by the
+ *  camera's own rules. `points` is null where the terminal, looking at them drawn, found they read wrong: the picture is
+ *  shown with no lines. */
+export const exerciseTrackedSchema = z
+  .object({
+    file: webpFileSchema,
+    width: sideSchema,
+    height: sideSchema,
+    bytes: z.number().int().min(1).max(500_000),
+    points: z.array(trackedPointSchema).length(KEYPOINT_COUNT).nullable(),
   })
   .strict();
-export type ExercisePicture = z.infer<typeof exercisePictureSchema>;
+export type ExerciseTracked = z.infer<typeof exerciseTrackedSchema>;
 
 /** The exercise's clip, made small from Kd's `final.mp4` by the same command: no sound, H.264 (job 62a). */
 export const exerciseClipSchema = z
@@ -165,6 +205,8 @@ export const exerciseFileSchema = z
     /** Made by `tools/library-media.ts` from Kd's `final` folder (job 62a); null until it is. */
     clip: exerciseClipSchema.nullable(),
     picture: exercisePictureSchema.nullable(),
+    /** Made by the same command from the same folder (53m-i); missing for an exercise with no clip. */
+    tracked: exerciseTrackedSchema.optional(),
     /** Its movement's starter exercise (ROADMAP Stage 5 21e-iv-b; Kd, rulings/2026-12-14-21e-iv-b.md): the camera counts
      *  it on the free plan too, and every other exercise only on KWAZO Pro. One a movement, named in the plan of the job
      *  that first brings the movement into the Library; a movement with none marked has none. Missing: not a starter. */

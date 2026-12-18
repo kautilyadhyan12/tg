@@ -58,7 +58,7 @@ describe("every page lies inside the phone's sides", () => {
       if (/Dimensions\.get\("window"\)\.width/.test(file.text)) readers.push(file.name);
     }
     expect(readers).toEqual([]);
-    // And the page's width is what they read: the 17 that size themselves from it.
-    expect(all.reduce((count, file) => count + (file.text.match(/= usePageSize\(\)/g) ?? []).length, 0)).toBe(17);
+    // And the page's width is what they read: the 18 that size themselves from it (the camera question's page, 53m-i, the 18th).
+    expect(all.reduce((count, file) => count + (file.text.match(/= usePageSize\(\)/g) ?? []).length, 0)).toBe(18);
   });
 });

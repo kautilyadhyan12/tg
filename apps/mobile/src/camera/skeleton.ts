@@ -55,3 +55,8 @@ export interface BodyRules {
 }
 
 export const BODY_RULES: BodyRules = { lines: BODY_LINES.flat(), joints: BODY_JOINTS, nose: KP.nose, sure: SURE, room: ROOM };
+
+/** The camera's own sizes for the drawing, in the screen's points, as modules/pose-camera's BodyOverlay draws them (HALO_DP
+ *  and the rest, its own numbers; test/bodyDrawing.test.ts holds the two together): the camera question's picture (53m-i)
+ *  draws the body as the camera does. */
+export const BODY_SIZES = { halo: 16, glow: 7, line: 2.5, ring: 7, ringLine: 2, dot: 2.5, corner: 3, arm: 26 } as const;

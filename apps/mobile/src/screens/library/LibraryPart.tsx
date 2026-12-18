@@ -26,7 +26,7 @@ import { MyWorkoutFull } from "./MyWorkoutFull";
 import type { Units } from "../../library/records";
 import { useWorkoutLayer } from "../workout/WorkoutLayer";
 import { useKeeper } from "./useKeeper";
-import { useMyWorkoutVoices } from "./useMyWorkoutVoices";
+import { useMyWorkoutMedia } from "./useMyWorkoutMedia";
 import { useLibrary, useMyWorkout, useSetupFacts, type MyWorkoutHook } from "./useLibrary";
 import { useCameraReach } from "./useCameraReach";
 
@@ -52,7 +52,7 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
   const mine = useMyWorkout();
   // A change made here, with a card's plus or an exercise's page, saves a named workout by itself too (64c).
   useKeeper(state.kind === "ready" ? state.library : null);
-  useMyWorkoutVoices(state.kind === "ready" ? state.library : null, mine?.list ?? NO_LIST);
+  useMyWorkoutMedia(state.kind === "ready" ? state.library : null, mine?.list ?? NO_LIST);
   const ownSets = useWorkoutLayer()?.ownSets ?? null;
   const ownStore = ownSets?.store ?? null;
   // The person's own numbers as their account holds them now, so a change made on another phone shows here (63g): read when
