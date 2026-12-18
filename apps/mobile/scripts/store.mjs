@@ -10,12 +10,12 @@
 // the last ten years has (arm64-v8a, armeabi-v7a). Each file is checked by storeCheck.mjs before it is called
 // ready. The Android project made for it is removed afterwards, so this folder's copy is made afresh by `phone`.
 import { randomBytes } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { gather, storeFaults } from "./storeCheck.mjs";
+import { SHRINKING_FOLDER, gather, storeFaults } from "./storeCheck.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const windows = process.platform === "win32";
@@ -127,7 +127,24 @@ mkdirSync(out, { recursive: true });
 const name = `kwazo-${versionName}-${versionCode}`;
 copyFileSync(join(root, "android", "app", "build", "outputs", "bundle", "release", "app-release.aab"), join(out, `${name}.aab`));
 copyFileSync(join(root, "android", "app", "build", "outputs", "apk", "release", "app-release.apk"), join(out, `${name}.apk`));
-writeFileSync(join(out, "BUILT.txt"), `${config.name} ${versionName} (${versionCode})\n${config.android.package}\ncommit ${commit}\nbuilt ${new Date().toISOString()}\n`);
+const built = `${config.name} ${versionName} (${versionCode})\n${config.android.package}\ncommit ${commit}\nbuilt ${new Date().toISOString()}\n`;
+writeFileSync(join(out, "BUILT.txt"), built);
+
+// The shrinking tool's own files (21h-i), and Expo's list of the pictures, fonts and sounds the screens use, beside the
+// build for its check. The deobfuscation file is also kept beside the upload key under the build's number, never in git:
+// Google Play holds the copy inside the store file, and a crash report from a member's phone is read with it.
+const shrinking = join(out, SHRINKING_FOLDER);
+mkdirSync(shrinking, { recursive: true });
+const shrinkingFrom = join(root, "android", "app", "build", "outputs", "mapping", "release");
+for (const file of existsSync(shrinkingFrom) ? readdirSync(shrinkingFrom) : []) copyFileSync(join(shrinkingFrom, file), join(shrinking, file));
+const keepList = join(root, "android", "app", "build", "generated", "res", "react", "release", "raw", "keep.xml");
+if (existsSync(keepList)) copyFileSync(keepList, join(shrinking, "keep.xml"));
+if (existsSync(join(shrinking, "mapping.txt"))) {
+  const kept = join(dirname(keySettings), "mappings", versionCode);
+  mkdirSync(kept, { recursive: true });
+  copyFileSync(join(shrinking, "mapping.txt"), join(kept, "mapping.txt"));
+  writeFileSync(join(kept, "BUILT.txt"), built);
+}
 
 // The Android project is the store's now: removed, so this folder's copy is made afresh by `phone`.
 rmSync(join(root, "android"), { recursive: true, force: true });

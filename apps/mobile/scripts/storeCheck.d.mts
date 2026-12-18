@@ -1,4 +1,8 @@
+import type { ShrinkFacts } from "./shrinkCheck.mjs";
+
 export const STORE_ID: string;
+export const MAPPING_IN_BUNDLE: string;
+export const SHRINKING_FOLDER: string;
 export const ANDROID_16: number;
 export const PAGE_16_KB: number;
 export const NEVER_IN_THE_STORE: string[];
@@ -23,6 +27,7 @@ export interface StoreFacts {
   aabSigners: string[];
   apkAligned: boolean;
   libraries: { name: string; alignments: number[] | null }[];
+  shrink: ShrinkFacts;
 }
 
 export function loadAlignments(bytes: Uint8Array): number[] | null;

@@ -6,7 +6,9 @@
 //   · every permission it asks for answered in Google Play's Data safety form (playDataSafety.mjs, 21c-ii);
 //   · both files signed with KWAZO's upload key, never the development one;
 //   · every 64-bit native library ready for phones with 16 KB memory pages (Google Play refuses updates without
-//     it from 2027-02-01), and the phone file aligned for them.
+//     it from 2027-02-01), and the phone file aligned for them;
+//   · its code shrunk with nothing lost that the app reaches by name, and the deobfuscation file inside (shrinkCheck.mjs,
+//     21h-i).
 //   node scripts/storeCheck.mjs <folder holding the .aab and the .apk>
 // The rules are the functions below; main() only gathers what the Android tools say.
 import { spawnSync } from "node:child_process";
@@ -15,6 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { dataSafetyFaults } from "./playDataSafety.mjs";
+import { keptResources, namedClasses, readDex, resourceFiles, shrinkFaults, standIn } from "./shrinkCheck.mjs";
 
 export const STORE_ID = "com.kwazo.app";
 export const ANDROID_16 = 36;
@@ -131,6 +134,7 @@ export function storeFaults(f) {
     if (lib.alignments === null) faults.push(`${lib.name} could not be read as a native library.`);
     else if (lib.alignments.length === 0 || lib.alignments.some((a) => a < PAGE_16_KB)) faults.push(`${lib.name} is not ready for 16 KB memory pages.`);
   }
+  faults.push(...shrinkFaults(f.shrink));
   return faults;
 }
 
@@ -193,6 +197,50 @@ function networkConfigs(t, apkPath, unpacked, manifest) {
   );
 }
 
+/** Where the store file keeps its deobfuscation file, and where store.mjs puts the shrinking tool's other files. */
+export const MAPPING_IN_BUNDLE = "BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map";
+export const SHRINKING_FOLDER = "shrinking";
+
+function readOrNull(path) {
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+/** The shrink check's facts from the unpacked store file: its dex files' classes and members, the classes each 64-bit
+ *  library names, its deobfuscation file, the build's list of what was removed, and each of the screens' own pictures,
+ *  fonts and sounds as the phone file holds them. */
+function shrinkFacts(t, folder, unpackedAab, libraryFiles, apkPath, unpackedApk) {
+  const keepXml = readOrNull(join(folder, SHRINKING_FOLDER, "keep.xml"));
+  const kept = keepXml === null ? null : keptResources(keepXml);
+  const files = resourceFiles(tool(t.aapt2, ["dump", "resources", apkPath]).text);
+  const resources = (kept ?? []).flatMap((name) => {
+    const paths = files.get(name);
+    if (paths === undefined) return [];
+    return [{ name, files: paths.map((path) => ({ path, standIn: standIn(readFileSync(join(unpackedApk, ...path.split("/")))) })) }];
+  });
+  const classes = [];
+  const members = [];
+  const dexFolder = join(unpackedAab, "base", "dex");
+  for (const name of readdirSync(dexFolder).filter((n) => n.endsWith(".dex"))) {
+    const read = readDex(readFileSync(join(dexFolder, name)));
+    if (read === null) throw new Error(`${name} in the store file is not a dex file.`);
+    classes.push(...read.classes);
+    members.push(...read.members);
+  }
+  return {
+    classes,
+    members,
+    libraries: libraryFiles.map((p) => ({ name: p.slice(unpackedAab.length + 1).replaceAll("\\", "/"), names: namedClasses(readFileSync(p)) })),
+    mapping: readOrNull(join(unpackedAab, ...MAPPING_IN_BUNDLE.split("/"))),
+    usage: readOrNull(join(folder, SHRINKING_FOLDER, "usage.txt")),
+    kept,
+    resources,
+  };
+}
+
 /** Gathers the facts of one build folder. The upload key's fingerprint is read from its key store with the
  *  password in KWAZO_UPLOAD_STORE_PASSWORD, as Gradle had it. */
 export function gather({ folder, versionCode, versionName, keyStore, keyAlias }) {
@@ -216,9 +264,8 @@ export function gather({ folder, versionCode, versionName, keyStore, keyAlias })
     } catch {
       builtIn = null;
     }
-    const libraries = filesUnder(unpackedAab)
-      .filter((p) => /[\\/]lib[\\/](arm64-v8a|x86_64)[\\/][^\\/]+\.so$/.test(p))
-      .map((p) => ({ name: p.slice(unpackedAab.length + 1).replaceAll("\\", "/"), alignments: loadAlignments(readFileSync(p)) }));
+    const libraryFiles = filesUnder(unpackedAab).filter((p) => /[\\/]lib[\\/](arm64-v8a|x86_64)[\\/][^\\/]+\.so$/.test(p));
+    const libraries = libraryFiles.map((p) => ({ name: p.slice(unpackedAab.length + 1).replaceAll("\\", "/"), alignments: loadAlignments(readFileSync(p)) }));
     return {
       versionCode,
       versionName,
@@ -231,6 +278,7 @@ export function gather({ folder, versionCode, versionName, keyStore, keyAlias })
       aabSigners: [...new Set(fingerprintsIn(tool(javaTool("keytool"), ["-printcert", "-jarfile", join(folder, aab)]).text))],
       apkAligned: tool(t.zipalign, ["-c", "-P", "16", "4", join(folder, apk)]).ok,
       libraries,
+      shrink: shrinkFacts(t, folder, unpackedAab, libraryFiles, join(folder, apk), unpackedApk),
     };
   } finally {
     rmSync(unpackedApk, { recursive: true, force: true });
