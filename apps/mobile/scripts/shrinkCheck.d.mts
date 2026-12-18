@@ -1,6 +1,8 @@
 export interface NeededByName {
   name: string;
   members?: string[];
+  /** Only its members are reached by name: it may carry the name the deobfuscation file gives it. */
+  renamable?: boolean;
   for: string;
 }
 

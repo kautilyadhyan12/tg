@@ -113,7 +113,9 @@ run(
     "bundleRelease",
     "assembleRelease",
     "-PreactNativeArchitectures=armeabi-v7a,arm64-v8a",
-    '"-Dorg.gradle.jvmargs=-Xmx1536m -XX:MaxMetaspaceSize=512m"',
+    // 3 GB: the code shrinking (21h-i) runs inside Gradle and stopped at 1.5 GB ("OutOfMemoryError: Java heap space",
+    // build 506079); it comes after the bundler has finished, so the two never hold their memory at once.
+    '"-Dorg.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=512m"',
     "-Pkotlin.compiler.execution.strategy=in-process",
     "--max-workers=1",
     "--console=plain",

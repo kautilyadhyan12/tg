@@ -12,7 +12,9 @@
 // Pure functions; storeCheck.mjs gathers the files and calls shrinkFaults.
 
 /** What the app reaches by name, each line with what a member would lose without it. A class is checked by its own
- *  name, so one that was renamed counts as missing; a member is checked as a method or field of that class. */
+ *  name, so one that was renamed counts as missing, unless it is `renamable` (only its members are reached by name:
+ *  then it must still be there under the name the deobfuscation file gives it). A member is checked as a method or field
+ *  of that class. */
 export const NEEDED_BY_NAME = [
   {
     name: "com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker",
@@ -42,6 +44,8 @@ export const NEEDED_BY_NAME = [
   {
     name: "com.reactnativecommunity.webview.RNCWebView$RNCWebViewBridge",
     members: ["postMessage"],
+    // The web view hands the page this object and the page calls its method by name; the class's own name is never read.
+    renamable: true,
     for: "Add card, the bank's check and the robot check: the page sends its answer to the app through it",
   },
   {
@@ -205,17 +209,18 @@ export function shrinkFaults(f) {
   if (f.usage === null) faults.push("The shrinking tool's list of what it removed (usage.txt) did not come with the build.");
   const classes = new Set(f.classes);
   const members = new Set(f.members);
+  const renamed = f.mapping === null ? new Map() : renamedClasses(f.mapping);
+  const removed = f.usage === null ? new Set() : removedClasses(f.usage);
   for (const needed of NEEDED_BY_NAME) {
-    if (!classes.has(needed.name)) {
+    const now = classes.has(needed.name) ? needed.name : needed.renamable === true ? renamed.get(needed.name) : undefined;
+    if (now === undefined || !classes.has(now)) {
       faults.push(`${needed.name} is not in the app under its own name (${needed.for}).`);
       continue;
     }
     for (const member of needed.members ?? []) {
-      if (!members.has(`${needed.name}#${member}`)) faults.push(`${needed.name}.${member} is not in the app under its own name (${needed.for}).`);
+      if (!members.has(`${now}#${member}`)) faults.push(`${needed.name}.${member} is not in the app under its own name (${needed.for}).`);
     }
   }
-  const renamed = f.mapping === null ? new Map() : renamedClasses(f.mapping);
-  const removed = f.usage === null ? new Set() : removedClasses(f.usage);
   for (const library of f.libraries) {
     for (const name of library.names) {
       if (classes.has(name)) continue;

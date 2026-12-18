@@ -127,6 +127,34 @@ describe("the worst thing: a store file whose camera or sign-in lost a part it r
     expect(faults[0]).toContain(`${name}.${member} is not in the app under its own name`);
   });
 
+  it("passes the web view's bridge under the short name the shrinking gave it, while its method keeps its own name", () => {
+    const bridge = "com.reactnativecommunity.webview.RNCWebView$RNCWebViewBridge";
+    // As build 506079 had it: the class renamed, postMessage kept by the JavascriptInterface rule.
+    const renamedBridge = {
+      ...good,
+      classes: [...good.classes.filter((c) => c !== bridge), "com.reactnativecommunity.webview.d$e", "com.google.mediapipe.framework.Packet"],
+      members: [...good.members.filter((m) => !m.startsWith(bridge)), "com.reactnativecommunity.webview.d$e#postMessage"],
+      mapping: `${MAPPING}${bridge} -> com.reactnativecommunity.webview.d$e:\n`,
+    };
+    expect(shrinkFaults(renamedBridge)).toEqual([]);
+    expect(shrinkFaults({ ...renamedBridge, members: renamedBridge.members.filter((m) => !m.endsWith("#postMessage")) })).toEqual([
+      `${bridge}.postMessage is not in the app under its own name (Add card, the bank's check and the robot check: the page sends its answer to the app through it).`,
+    ]);
+    // Renamed in the deobfuscation file, but no such class in the app: refused.
+    expect(shrinkFaults({ ...renamedBridge, classes: renamedBridge.classes.filter((c) => c !== "com.reactnativecommunity.webview.d$e") })).toHaveLength(1);
+  });
+
+  it("never lets a class that is reached by its own name go under another, however its members are", () => {
+    const pose = "com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker";
+    const faults = shrinkFaults({
+      ...good,
+      classes: [...good.classes.filter((c) => c !== pose), "a.b.c", "com.google.mediapipe.framework.Packet"],
+      members: [...good.members, "a.b.c#createFromOptions", "a.b.c#detectAsync"],
+      mapping: `${MAPPING}${pose} -> a.b.c:\n`,
+    });
+    expect(faults).toEqual([`${pose} is not in the app under its own name (the camera counting reps: the pose model).`]);
+  });
+
   it("names the camera and Google's sign-in among what it checks", () => {
     const needs = NEEDED_BY_NAME.map((n) => n.for).join(" ");
     expect(needs).toContain("the camera counting reps");
