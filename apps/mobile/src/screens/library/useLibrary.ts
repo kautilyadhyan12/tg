@@ -2,11 +2,11 @@ import { onboardingResponseSchema, type PhoneLibraryEntry } from "@app/shared";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useSession } from "../../session/SessionProvider";
 import type { Sex } from "../../library/figure";
-import { figureFile, keptLibraries, keptPersonTexts, libraryFile, myWorkoutFile } from "../../library/files";
+import { figureFile, keptCopyFiles, keptPersonTexts, libraryFile, myWorkoutFile } from "../../library/files";
 import { EMPTY, storeFor, type MyWorkout, type MyWorkoutStore } from "../../library/myWorkout";
 import { cleanMedia, keepToRoom } from "../../library/media";
 import { exercisesInUse } from "../../library/mediaRoom";
-import { mediaNames, mediaOfExercises, readKept, refreshLibrary, type LibraryFile, type LibraryState } from "../../library/store";
+import { filesOf, mediaOfExercises, namesOf, readKept, refreshLibrary, type LibraryFile, type LibraryState } from "../../library/store";
 import { setupPath } from "../setup/useSetupAnswers";
 import { namedFrom, type Named } from "../workout/pastWords";
 
@@ -41,12 +41,10 @@ export function useLibrary(file?: LibraryFile): { state: LibraryState; again: ()
   useEffect(() => {
     if (state.kind !== "ready" || !state.fresh) return;
     const fresh = state.library;
-    void keptLibraries().then(async (kept) => {
-      const libraries = [fresh, ...kept];
-      const named = new Set<string>();
-      for (const library of libraries) for (const name of mediaNames(library)) named.add(name);
-      await cleanMedia(named);
-      await keepToRoom(async () => mediaOfExercises(libraries, exercisesInUse(await keptPersonTexts(), Date.now())));
+    void keptCopyFiles().then(async (kept) => {
+      const copies = [filesOf(fresh), ...kept];
+      await cleanMedia(namesOf(copies));
+      await keepToRoom(async () => mediaOfExercises(copies, exercisesInUse(await keptPersonTexts(), Date.now())));
     });
   }, [state]);
   const again = useCallback(() => {

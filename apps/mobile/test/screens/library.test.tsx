@@ -24,7 +24,7 @@ import type { PhotoSignIn } from "../../src/screens/gym/photoFiles";
 import { heartNative } from "../../src/heart/heartNative";
 import { loadMonitor, resetHeart, saveMonitor } from "../../src/heart/monitor";
 import { startRun } from "../../src/library/workoutRun";
-import { LIBRARY_PATH } from "../../src/library/store";
+import { forgetHeldCopy, keptText, LIBRARY_PATH } from "../../src/library/store";
 import { keptFrom } from "../../src/look/Page";
 import type { Ask } from "../../src/session/calls";
 import { dayKey, fakeServer, kept, lost, memoryStore, never, RAVI, refusal, setupAnswers, tokens, type Reply, type Route } from "../kit";
@@ -886,6 +886,61 @@ describe("53h: kept pictures and clips cleaned up, and fetched two at a time", (
     await cardsListed(4);
     await settle(500);
     expect([theirs, C].map(has)).toEqual([true, false]);
+  });
+
+  it("53m-iii, the worst thing first: another person's copy that changed after it was read once is read again, and the files it names now stay", async () => {
+    const before = named("a picture the beta copy named before", "webp");
+    const now = named("a picture the beta copy names now", "webp");
+    const ours = named("the goblet squat's own picture, live, 53m-iii", "webp");
+    landAtOnce();
+    const other = new File(Paths.document, "library-another-person.json");
+    other.create();
+    other.write(JSON.stringify(download([gobletWith(before)], "c".repeat(64))));
+    put(before);
+    const server = libraryServer({ library: () => ({ status: 200, body: download([gobletWith(ours)]) }) });
+    await openLibrary(server.ask);
+    await cardsListed(4);
+    await settle(500);
+    expect(has(before)).toBe(true);
+    await screen.unmount();
+    // Their copy is written again behind the app's back, the same size (a picture's name is always 64 letters): only its time
+    // says it changed. Its new picture has come; its old one is named by nobody now.
+    other.write(await keptText(download([gobletWith(now)], "d".repeat(64))));
+    put(now);
+    await openLibrary(server.ask);
+    await cardsListed(4);
+    await settle(500);
+    expect([now, before].map(has)).toEqual([true, false]);
+  });
+
+  it("53m-iii: the copy kept on the phone is read once while it stays as it is, however often the Library and My Workout open", async () => {
+    landAtOnce();
+    // A copy kept by an earlier open of the app, which has just opened again.
+    await libraryFiles.libraryFile(RAVI.id).write(await keptText(download()));
+    forgetHeldCopy();
+    const read = Reflect.get(File.prototype, "text");
+    let reads = 0;
+    const spy = jest.spyOn(File.prototype, "text").mockImplementation(function counted(this: File) {
+      if (this.name.startsWith("library-")) reads += 1;
+      return read.call(this);
+    });
+    try {
+      const server = libraryServer();
+      await openLibrary(server.ask);
+      await cardsListed(3);
+      await settle(300);
+      await fireEvent.press(await screen.findByRole("button", { name: /^My Workout/ }));
+      await settle(300);
+      await screen.unmount();
+      await openLibrary(server.ask);
+      await cardsListed(3);
+      await settle(300);
+      // Asked of the server each time, "not changed" each time: the copy was never written again.
+      expect(server.libraryAsks).toEqual([`"${"a".repeat(64)}"`, `"${"a".repeat(64)}"`, `"${"a".repeat(64)}"`]);
+      expect(reads).toBe(1);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 
