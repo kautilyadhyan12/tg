@@ -41,12 +41,12 @@ export function useLibrary(file?: LibraryFile): { state: LibraryState; again: ()
   useEffect(() => {
     if (state.kind !== "ready" || !state.fresh) return;
     const fresh = state.library;
-    void keptLibraries().then((kept) => {
+    void keptLibraries().then(async (kept) => {
       const libraries = [fresh, ...kept];
       const named = new Set<string>();
       for (const library of libraries) for (const name of mediaNames(library)) named.add(name);
-      cleanMedia(named);
-      return keepToRoom(async () => mediaOfExercises(libraries, exercisesInUse(await keptPersonTexts(), Date.now())));
+      await cleanMedia(named);
+      await keepToRoom(async () => mediaOfExercises(libraries, exercisesInUse(await keptPersonTexts(), Date.now())));
     });
   }, [state]);
   const again = useCallback(() => {

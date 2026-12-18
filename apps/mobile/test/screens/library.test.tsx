@@ -736,23 +736,23 @@ describe("53h: kept pictures and clips cleaned up, and fetched two at a time", (
     await act(async () => {
       await Promise.resolve();
     });
-    expect(cleanMedia(new Set([A, B]))).toBe(2);
+    expect(await cleanMedia(new Set([A, B]))).toBe(2);
     expect([A, B, C, `${D}.part`, `${E}.part`].map(has)).toEqual([true, true, false, false, true]);
     void coming.catch(() => undefined);
   });
 
-  it("a folder not made yet: nothing, and no failure", () => {
+  it("a folder not made yet: nothing, and no failure", async () => {
     expect(media().exists).toBe(false);
-    expect(cleanMedia(new Set([A]))).toBe(0);
+    expect(await cleanMedia(new Set([A]))).toBe(0);
   });
 
-  it("a file that cannot be deleted does not stop the rest", () => {
+  it("a file that cannot be deleted does not stop the rest", async () => {
     put(A, C, `${D}.part`);
     // The first file it deletes (C, listed before the cut download) refuses.
     const spy = jest.spyOn(File.prototype, "delete").mockImplementationOnce(() => {
       throw new Error("in use");
     });
-    expect(cleanMedia(new Set([A]))).toBe(1);
+    expect(await cleanMedia(new Set([A]))).toBe(1);
     expect(spy).toHaveBeenCalledTimes(2);
     spy.mockRestore();
     expect([A, C, `${D}.part`].map(has)).toEqual([true, true, false]);
@@ -801,7 +801,7 @@ describe("53h: kept pictures and clips cleaned up, and fetched two at a time", (
     });
     expect([...pictures, ...voice].map(has)).toEqual(Array.from({ length: 6 }, () => true));
     // Kept while the Library names them; a recording made again leaves its old one unnamed.
-    expect(cleanMedia(new Set([...pictures, voice[0] ?? "", voice[1] ?? ""]))).toBe(1);
+    expect(await cleanMedia(new Set([...pictures, voice[0] ?? "", voice[1] ?? ""]))).toBe(1);
     expect(voice.map(has)).toEqual([true, true, false]);
   });
 

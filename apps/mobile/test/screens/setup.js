@@ -194,6 +194,30 @@ jest.mock("expo-file-system", () => {
   }
   return { File, Directory, Paths: { document: new Directory({ uri: "documents" }), cache: new Directory({ uri: "cache" }) } };
 });
+// Expo's older file calls, by name (53m-ii reads the downloads' folder through them): the same files as the newer ones above.
+// A folder's size is every file's inside it, as the phone counts it; a time is in seconds, as these calls give it.
+jest.mock("expo-file-system/legacy", () => {
+  const { File, Directory } = jest.requireMock("expo-file-system");
+  return {
+    readDirectoryAsync: jest.fn(async (uri) => {
+      const here = new Directory(uri);
+      if (!here.exists) throw new Error(`no such folder: ${uri}`);
+      return here.list().map((one) => one.name);
+    }),
+    getInfoAsync: jest.fn(async (uri) => {
+      const here = new Directory(uri);
+      if (here.exists) return { exists: true, isDirectory: true, uri, size: here.size, modificationTime: 0 };
+      const info = new File(uri).info();
+      if (!info.exists) return { exists: false, isDirectory: false, uri };
+      return { exists: true, isDirectory: false, uri, size: info.size, modificationTime: (info.modificationTime ?? 0) / 1000 };
+    }),
+    deleteAsync: jest.fn(async (uri, options) => {
+      const one = new File(uri);
+      if (one.exists) one.delete();
+      else if (options?.idempotent !== true) throw new Error(`no such file: ${uri}`);
+    }),
+  };
+});
 // The phone's own Share box (19b): it takes a file's address; a test reads what it was given
 // (`shareAsync.mock.calls`) or says it fails (`mockRejectedValueOnce`, `isAvailableAsync.mockResolvedValueOnce(false)`).
 jest.mock("expo-sharing", () => ({
