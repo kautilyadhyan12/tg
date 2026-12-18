@@ -4953,6 +4953,35 @@ exercises).** Two more files of each exercise, made in the clip's own step so th
   presses went to another (round one's review). A press made 0.3 s after a flick down lands on the fixed bar's chip, and one
   after a flick up on the bar in the page (recorded).
 
+**As built in 53m-ii (2026-12-18; `rulings/2026-12-18-53m-ii.md`; planned for 1000 to 2000 exercises).** The exercises' downloads
+on a phone (`library-media`: pictures, the lists' small pictures, the question pictures, clips and voice clips) are kept within a
+room of their own, so that the whole app stays under Kd's 200 MB on a member's phone (the app alone read 107 MB on his after
+21h-i) and something else growing never costs a member an exercise they use.
+- **The room is 40 MB** (Kd), a million bytes to a MB as the phone's Settings count them (`mediaRoom.ts`, `ROOM_BYTES`). At 2000
+  exercises the lists' small pictures are about 12 MB of it, and each exercise opened about 0.35 MB more (measured on the 13 published).
+- **Past it, the file shown on a screen longest ago goes first**, then the next, until the folder fits; of one day, by name. The
+  day each file was last shown is a note in the same folder (`shown.json`, by file; it names nobody): a file is marked the first time
+  a screen shows it (or it lands) each time the app is opened, never at each drawing, and the note is written 5 seconds after the first
+  mark. A file the note does not hold counts from the day it came; a note that cannot be read, the same.
+- **Never removed, whatever room they take:** every file of an exercise in My Workout, in a saved workout (the phone's copy, and a
+  save not yet on the server), in the workout being done or a finished one not yet on the server, or done in a workout in the last
+  90 days, of anybody who has used the app on this phone; a file shown since the app was opened; a download in flight. "Done" is a
+  workout ended with a set of it (Kd: never "opened", which would let a member's browsing fill the room and keep it full), noted in
+  the person's own `exercises-done-<id>.json` (removed with the account; on the phone alone) and, for camera sets before this job,
+  read from the coach's note (53j). All of those past 40 MB together: the folder stays over and nothing is removed. A removed file
+  comes back the next time a screen asks for it.
+- **When:** after the clean-up, once for each fresh answer of the Library. Under 40 MB it is one look at the folder's whole size;
+  only past it are the folder's files and everybody's own files read.
+- **Read by name, through Expo's older file calls** (`expo-file-system/legacy`: the folder's size, its names, each file's size and
+  date, and the deletes), the clean-up's listing too: the newer calls make an object of each file on the app's own thread.
+  Measured on Kd's phone (moto g35, the Exercise 1 copy), with a made person's Library of 2000 exercises and 2,662 files (60.5 MB):
+  built first with the newer calls, the clean-up's listing held the app 5.4 s and the room's 12.6 s; with the older calls, past
+  40 MB the room removed 1,333 files in 4.9 s with the app never held more than 104 ms, the clean-up took 99 ms, and under 40 MB
+  the room took 119 ms (held at most 46 ms). The 90 files of the made person's 15 exercises in use, shown longest ago of all, all
+  stayed; the folder ended at 39.89 MB; Kd's own 61 files were untouched.
+- **Found, not this job's:** the clean-up reads every Library copy kept on the phone again at each fresh answer (since 53h); a
+  2000-exercise copy held the app 2.2 s there on Kd's phone.
+
 ### 13.5 What a workout keeps (job 61)
 
 - **The save** is one whole workout under the id the phone made. Sent twice it is one
