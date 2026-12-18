@@ -809,7 +809,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 21f. [x] **Minutes in the app** · merged 2026-11-09 · PR #512
     - 21g. [x] **The KWAZO wizard: the app's icon, opening screen and store pictures** · merged 2026-11-15 · PR #556
     - 21h. **Google Play's three notes for the next version** (Kd, 2026-12-05, `rulings/2026-12-05-release-487003.md`); none stops production; 21h-i before 21e-vi.
-      - 21h-i. [ ] **The store version's code shrunk and scrambled** (Google's deadline Feb 2027), with its deobfuscation file; every native feature walked on the store version.
+      - 21h-i. [x] **The store version's code shrunk and scrambled** · merged 2026-12-18 · PR #855
       - 21h-ii. [ ] **No old Android 15 window settings**: ours changed, a library's patched until it ships its own fix.
       - 21h-iii. [ ] **KWAZO on big screens**: every screen sideways on a tablet and an opened folding phone, then no upright lock there.
     - 21i. **Extra photo scans for a member of an Indian business** (Kd, 2026-12-09, `rulings/2026-12-09-business-prices-plan.md`; the plan in `handoff/2026-12-09-business-prices-plan.md`): 100 scans for ₹49, paid once through the store. After 21e-i, 21e-ii and Stage 3's 4b; its two extra passes ride 21e-v if that has not run.
