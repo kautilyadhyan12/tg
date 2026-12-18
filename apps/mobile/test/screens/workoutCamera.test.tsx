@@ -20,7 +20,7 @@ import type { PoseEvent } from "../../src/camera/poseFrame";
 import { CAMERA_OFF, CAMERA_PRIVACY } from "../../src/look/cameraWords";
 import { colours } from "../../src/look/colours";
 import { forgetStores } from "../../src/library/myWorkout";
-import { LIBRARY_PATH } from "../../src/library/store";
+import { forgetHeldCopy, LIBRARY_PATH } from "../../src/library/store";
 import { PAUSED_WORDS, SET_UP_WORDS, STOPPED_WORDS } from "../../src/screens/camera/CameraSet";
 import { ASK_ONCE, RESUMES_WORDS } from "../../src/screens/workout/cameraWords";
 import type { Ask } from "../../src/session/calls";
@@ -478,7 +478,9 @@ describe("the question with the exercise's own picture (53m-i, Kd's drawing)", (
     await render(<App extra={extra} store={memoryStore(kept(1))} ask={server().ask} />);
     await fireEvent.press(await screen.findByRole("tab", { name: "Workout" }));
     await fireEvent.press(await screen.findByRole("button", { name: /^My Workout/ }));
-    // From here every read of the Library kept on the phone waits until let go.
+    // From here every read of the Library kept on the phone waits until let go. My Workout has read it already, and every page
+    // shares that reading (53m-iii): it is forgotten, as when the app has just opened and nothing has read it yet.
+    forgetHeldCopy();
     const waiting: (() => void)[] = [];
     const read = Reflect.get(File.prototype, "text");
     const spy = jest.spyOn(File.prototype, "text").mockImplementation(function held(this: File) {

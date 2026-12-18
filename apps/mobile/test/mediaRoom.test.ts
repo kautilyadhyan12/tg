@@ -5,7 +5,7 @@ import { createHowTos } from "../src/camera/howTos";
 import { dayOf, exercisesInUse, keepsExercises, noteExercisesDone, pruneExercisesDone, ROOM_BYTES, toRemove, USED_FOR_MS, type KeptOne } from "../src/library/mediaRoom";
 import { forgetStores, idsOf, readWorkout, storeFor } from "../src/library/myWorkout";
 import { createSavedStore, entryOf } from "../src/library/savedWorkouts";
-import { exerciseMedia, mediaOfExercises } from "../src/library/store";
+import { exerciseMedia, filesOf, mediaOfExercises } from "../src/library/store";
 import { startRun, press } from "../src/library/workoutRun";
 import { createRunStore } from "../src/library/workoutRunStore";
 import { workoutWaiting } from "../src/library/workoutSaving";
@@ -70,7 +70,7 @@ describe("the worst thing first: a saved workout made with no signal keeps its e
     const goblet = library.exercises.find((e) => e.id === "kettlebell_goblet_squat");
     const sumo = library.exercises.find((e) => e.id === "sumo_squat");
     if (goblet === undefined || sumo === undefined || goblet.clip === null || sumo.clip === null) throw new Error("no clip");
-    const keep = mediaOfExercises([library], used);
+    const keep = mediaOfExercises([filesOf(library)], used);
     expect([...keep].sort()).toEqual(exerciseMedia(goblet).sort());
     expect(keep.has(goblet.clip.file) && keep.has(file("a", "m4a")) && keep.has(file("b", "m4a"))).toBe(true);
     // Its clip and voice were shown longest ago of all: without the save they would go first.
@@ -266,7 +266,7 @@ describe("which exercises are in use, from each person's own files as the app wr
   it("two Library copies on one phone (the live channel's and a beta tester's) naming other files for one exercise: both copies' files are kept", () => {
     const live = libraryOf(["kettlebell_goblet_squat", "sumo_squat"]);
     const beta = libraryOf(["kettlebell_goblet_squat", "sumo_squat"], (e) => (e.id === "kettlebell_goblet_squat" ? { ...e, clip: { ...(e.clip as object), file: file("e", "mp4") } } : e));
-    const keep = mediaOfExercises([live, beta], new Set(["kettlebell_goblet_squat"]));
+    const keep = mediaOfExercises([filesOf(live), filesOf(beta)], new Set(["kettlebell_goblet_squat"]));
     const liveClip = live.exercises.find((e) => e.id === "kettlebell_goblet_squat")?.clip?.file;
     expect(liveClip).toBeDefined();
     expect(keep.has(liveClip ?? "")).toBe(true);

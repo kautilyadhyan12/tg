@@ -1,10 +1,9 @@
-import { readPhoneLibrary, type PhoneLibrary } from "@app/shared";
 import { File, Paths } from "expo-file-system";
 import { isForgotten } from "../session/personFiles";
 import type { Sex } from "./figure";
 import { keepsExercises } from "./mediaRoom";
 import { myWorkoutFileName, type ListFile } from "./myWorkout";
-import type { LibraryFile } from "./store";
+import { filesOf, heldCopy, readCopy, type CopyFiles, type LibraryFile } from "./store";
 import type { TextStore } from "../screens/food/outbox";
 
 /** The kept Library: one file for each person on this phone, since the server gives each person their own channel's
@@ -13,6 +12,14 @@ import type { TextStore } from "../screens/food/outbox";
 export function libraryFile(userId: string): LibraryFile {
   const name = `library-${userId}.json`;
   return {
+    // The file `read` reads: the copy, else the one written beside it.
+    stamp: () => {
+      for (const one of [name, `${name}.next`]) {
+        const mark = markOf(new File(Paths.document, one));
+        if (mark !== null) return { name: one, mark };
+      }
+      return null;
+    },
     read: async () => {
       const file = new File(Paths.document, name);
       if (file.exists) return await file.text();
@@ -30,29 +37,49 @@ export function libraryFile(userId: string): LibraryFile {
   };
 }
 
-/** Every Library copy kept on this phone, anybody's: each person may have another channel's copy (beta or live), and a newest
- *  copy that could not be written leaves the one before kept. A clean-up keeps every file they name, so every kept copy still
- *  finds its files with no internet; and the room keeps every file of an exercise in use that any of them names (53m-ii). Never
- *  throws: a copy that cannot be read is left out. */
-export async function keptLibraries(): Promise<PhoneLibrary[]> {
-  const libraries: PhoneLibrary[] = [];
+/** A kept file's size and time, which change whenever it is written; null when it is not there. */
+function markOf(file: File): string | null {
+  const info = file.info();
+  return info.exists ? `${String(info.size ?? "")}:${String(info.modificationTime ?? "")}` : null;
+}
+
+/** What each Library copy kept on this phone names, by file, as it was when read (53m-iii). */
+const copiesRead = new Map<string, { mark: string; files: Promise<CopyFiles | null> }>();
+
+/** The files each Library copy kept on this phone names, anybody's: each person may have another channel's copy (beta or live),
+ *  and a newest copy that could not be written leaves the one before kept. A clean-up keeps every file they name, so every kept
+ *  copy still finds its files with no internet; and the room keeps every file of an exercise in use that any of them names
+ *  (53m-ii). Each copy is read once while its file stays as it is (53m-iii), the copy the person's own pages hold not even once.
+ *  Never throws: a copy that cannot be read is left out. */
+export async function keptCopyFiles(): Promise<CopyFiles[]> {
+  const copies: CopyFiles[] = [];
   let inside: ReturnType<typeof Paths.document.list>;
   try {
     inside = Paths.document.list();
   } catch {
-    return libraries;
+    return copies;
   }
+  const here = new Set<string>();
   for (const one of inside) {
     if (!(one instanceof File) || !/^library-.+\.json(?:\.next)?$/.test(one.name)) continue;
     try {
-      const raw: unknown = JSON.parse(await one.text());
-      const library = readPhoneLibrary(raw);
-      if (library !== null) libraries.push(library);
+      const mark = markOf(one);
+      if (mark === null) continue;
+      here.add(one.name);
+      let read = copiesRead.get(one.name);
+      if (read === undefined || read.mark !== mark) {
+        const copy = heldCopy({ name: one.name, mark }) ?? one.text().then((text) => readCopy(text));
+        read = { mark, files: copy.then((library) => (library === null ? null : filesOf(library))).catch(() => null) };
+        copiesRead.set(one.name, read);
+      }
+      const files = await read.files;
+      if (files !== null) copies.push(files);
     } catch {
       // A copy that cannot be read names nothing.
     }
   }
-  return libraries;
+  for (const name of [...copiesRead.keys()]) if (!here.has(name)) copiesRead.delete(name);
+  return copies;
 }
 
 /** Each person's own files that may keep exercises in use (53m-ii; `mediaRoom.ts` says which), with their text; read only when
