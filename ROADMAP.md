@@ -589,6 +589,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
      - Q13-b. [ ] **Four more styles**: x-ray cursor, paper cutout collage, liquid gradient, pull-back reveal. After Q13-a.
      - Q13-c. [ ] **Three styles with depth**: isometric flyover, draggable 3D gallery, point cloud portrait. After Q13-b.
      - Q13-d. [ ] **The two 3D worlds**: drivable world, walk-in showroom. After Q13-c.
+   - Q14. [ ] **Every business's website stays fast with 2000 businesses on it** (Kd, 2026-12-18: people scan a card to these pages, and Join and pay are on them, so a slow or lagging page hurts the business). Fable's advice first, in a planning terminal on his own laptop: Q6's light page, Cloudflare cache and sized pictures checked at that size; the eight moving designs measured on a cheap phone on slow mobile data (only the business's own design sent, a lighter version for weak phones, Join and pay never waiting on a moving picture). The designs' demo is on the second laptop, untracked (`apps/api/.cost/q13a/demo`), so measuring runs there. Its plan says whether Q13-a's app build waits for it.
 
 ## Stage 3 — Money
 
