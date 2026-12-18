@@ -1,6 +1,22 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import type { ExpoConfig } from "expo/config";
 import { phoneAppExtraSchema } from "@app/shared";
-import { COPY_KEYS, MOST_VERSION_CODE, PHOTO_READ_PERMISSIONS, SCREENSHOT_PERMISSIONS, STORE, STORE_BLOCKED_PERMISSIONS, configFor, copyFor, firebaseAppsIn, storeConfig, withServer } from "../app.config";
+import {
+  COPY_KEYS,
+  MOST_VERSION_CODE,
+  PHOTO_READ_PERMISSIONS,
+  SCREENSHOT_PERMISSIONS,
+  STORE,
+  STORE_BLOCKED_PERMISSIONS,
+  configFor,
+  copyFor,
+  firebaseAppsIn,
+  iphoneStoreConfig,
+  storeConfig,
+  withServer,
+} from "../app.config";
 
 describe("a folder's copy of the app", () => {
   it("each folder has its own name, application id, api and bundler port", () => {
@@ -107,6 +123,30 @@ describe("the store's app, KWAZO (21c-i)", () => {
     expect(copy.android?.blockedPermissions).toEqual([...SCREENSHOT_PERMISSIONS, ...PHOTO_READ_PERMISSIONS]);
     expect(copy.plugins).not.toContain("./plugins/storeSigning.js");
     expect(copy.android?.versionCode).toBeUndefined();
+  });
+
+  // 21h-i: Android's shrinking tool, with keep-rules.pro for what it cannot see is used; scripts/shrinkCheck.mjs reads the
+  // built file. A folder's copy is built as before, and an iPhone has no such tool.
+  it("has its code and unused pictures shrunk away with the app's keep rules, and no other build has", () => {
+    const settings = (config: ExpoConfig): unknown[] =>
+      (config.plugins ?? []).flatMap((plugin): unknown[] => {
+        if (!Array.isArray(plugin)) return [];
+        const entry: readonly unknown[] = plugin;
+        return entry[0] === "expo-build-properties" ? [entry[1]] : [];
+      });
+    expect(settings(storeConfig(env, firebase))).toEqual([
+      {
+        ios: { enableSceneSupport: true, usePrecompiledModules: true },
+        android: {
+          enableMinifyInReleaseBuilds: true,
+          enableShrinkResourcesInReleaseBuilds: true,
+          extraProguardRules: readFileSync(join(__dirname, "..", "keep-rules.pro"), "utf8"),
+        },
+      },
+    ]);
+    for (const other of [configFor(copyFor("feature1"), true), iphoneStoreConfig({})]) {
+      expect(settings(other)).toEqual([{ ios: { enableSceneSupport: true, usePrecompiledModules: true } }]);
+    }
   });
 
   it.each(["", "0", "01", "12a", "1.5", "-3", String(MOST_VERSION_CODE + 1), "99999999999"])("refuses the build number %j", (written) => {
