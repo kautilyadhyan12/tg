@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { dataSafetyFaults } from "./playDataSafety.mjs";
-import { keptResources, namedClasses, readDex, resourceFiles, shrinkFaults, standIn } from "./shrinkCheck.mjs";
+import { keptResources, manifestClasses, namedClasses, readDex, resourceFiles, shrinkFaults, standIn } from "./shrinkCheck.mjs";
 
 export const STORE_ID = "com.kwazo.app";
 export const ANDROID_16 = 36;
@@ -212,7 +212,7 @@ function readOrNull(path) {
 /** The shrink check's facts from the unpacked store file: its dex files' classes and members, the classes each 64-bit
  *  library names, its deobfuscation file, the build's list of what was removed, and each of the screens' own pictures,
  *  fonts and sounds as the phone file holds them. */
-function shrinkFacts(t, folder, unpackedAab, libraryFiles, apkPath, unpackedApk) {
+function shrinkFacts(t, folder, unpackedAab, libraryFiles, apkPath, unpackedApk, manifest) {
   const keepXml = readOrNull(join(folder, SHRINKING_FOLDER, "keep.xml"));
   const kept = keepXml === null ? null : keptResources(keepXml);
   const files = resourceFiles(tool(t.aapt2, ["dump", "resources", apkPath]).text);
@@ -236,6 +236,7 @@ function shrinkFacts(t, folder, unpackedAab, libraryFiles, apkPath, unpackedApk)
     libraries: libraryFiles.map((p) => ({ name: p.slice(unpackedAab.length + 1).replaceAll("\\", "/"), names: namedClasses(readFileSync(p)) })),
     mapping: readOrNull(join(unpackedAab, ...MAPPING_IN_BUNDLE.split("/"))),
     usage: readOrNull(join(folder, SHRINKING_FOLDER, "usage.txt")),
+    manifest: manifestClasses(manifest),
     kept,
     resources,
   };
@@ -278,7 +279,7 @@ export function gather({ folder, versionCode, versionName, keyStore, keyAlias })
       aabSigners: [...new Set(fingerprintsIn(tool(javaTool("keytool"), ["-printcert", "-jarfile", join(folder, aab)]).text))],
       apkAligned: tool(t.zipalign, ["-c", "-P", "16", "4", join(folder, apk)]).ok,
       libraries,
-      shrink: shrinkFacts(t, folder, unpackedAab, libraryFiles, join(folder, apk), unpackedApk),
+      shrink: shrinkFacts(t, folder, unpackedAab, libraryFiles, join(folder, apk), unpackedApk, manifest.text),
     };
   } finally {
     rmSync(unpackedApk, { recursive: true, force: true });

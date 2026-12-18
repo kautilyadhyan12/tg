@@ -3,8 +3,9 @@
 // else: a native library's C++ calling Java, a page in the app's web view calling the app, a library finding a part of
 // itself by name. keep-rules.pro keeps those; this check reads the built file and refuses it when one was lost anyway:
 //   · every class and member in NEEDED_BY_NAME is in the app under its own name;
-//   · every app class a 64-bit native library names (JNI finds a class by its name) is still there under that name:
-//     the shrinking tool's own lists say whether a name it lacks was renamed (mapping.txt) or removed (usage.txt);
+//   · every app class a 64-bit native library names (JNI finds a class by its name), or the app's manifest names, is
+//     still there under that name: the shrinking tool's own lists say whether a name it lacks was renamed (mapping.txt)
+//     or removed (usage.txt);
 //   · the deobfuscation file is inside the store file (Google Play reads crash reports with it), and the list of what
 //     was removed came with the build;
 //   · every picture, font and sound Expo lists as the screens' own is in the phone file, none of them emptied by the
@@ -132,6 +133,18 @@ export function namedClasses(bytes) {
   return [...names].sort();
 }
 
+/** The class names the app's manifest holds as values, from `aapt2 dump xmltree --file AndroidManifest.xml`: a library
+ *  may name a class there and find it by that name (Expo's background tasks name their loader in a meta-data's value;
+ *  build 506079 removed it). Most values are not classes (an action, a permission, a meta-data's own key): those are in no
+ *  list of the app's and so are never a fault. Android's and Java's own names are left out. */
+export function manifestClasses(xmltree) {
+  const names = new Set();
+  for (const m of xmltree.matchAll(/="([a-z][a-z0-9_]*(?:\.[A-Za-z0-9_$]+){2,})"/g)) {
+    if (!/^(java|javax|android|dalvik|sun|libcore)\./.test(m[1])) names.add(m[1]);
+  }
+  return [...names].sort();
+}
+
 /** The classes the shrinking tool renamed, original name to new, from its mapping file ("a.b.C -> x.y:"). */
 export function renamedClasses(mapping) {
   const renamed = new Map();
@@ -221,7 +234,7 @@ export function shrinkFaults(f) {
       if (!members.has(`${now}#${member}`)) faults.push(`${needed.name}.${member} is not in the app under its own name (${needed.for}).`);
     }
   }
-  for (const library of f.libraries) {
+  for (const library of [...f.libraries, { name: "The app's manifest", names: f.manifest }]) {
     for (const name of library.names) {
       if (classes.has(name)) continue;
       const now = renamed.get(name);

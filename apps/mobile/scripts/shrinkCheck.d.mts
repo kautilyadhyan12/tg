@@ -15,6 +15,8 @@ export interface ShrinkFacts {
   members: string[];
   /** Each 64-bit native library and the classes it names. */
   libraries: { name: string; names: string[] }[];
+  /** The class names the app's manifest holds as values. */
+  manifest: string[];
   /** The deobfuscation file inside the store file, or null when it holds none. */
   mapping: string | null;
   /** The shrinking tool's list of what it removed, or null when the build brought none. */
@@ -31,6 +33,7 @@ export function standIn(bytes: Uint8Array): boolean;
 
 export function readDex(bytes: Uint8Array): { classes: string[]; members: string[] } | null;
 export function namedClasses(bytes: Uint8Array): string[];
+export function manifestClasses(xmltree: string): string[];
 export function renamedClasses(mapping: string): Map<string, string>;
 export function removedClasses(usage: string): Set<string>;
 export function shrinkFaults(facts: ShrinkFacts): string[];

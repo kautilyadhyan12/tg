@@ -33,6 +33,12 @@
 # starts with none. Its own rule keeps the list's methods but not its name (seen renamed in build 506079).
 -keep class expo.modules.ExpoModulesPackageList { *; }
 
+# A run with the screen locked, and anything Expo's background tasks start while the app is closed: Expo's task manager
+# finds the loader that starts the app's code in the background by the name the app's manifest gives it (a meta-data's
+# value), which no rule keeps. Build 506079 removed it, and the phone's log said "Cannot initialize app loader" at every
+# start.
+-keep class expo.modules.adapters.react.apploader.RNHeadlessAppLoader { *; }
+
 # React Native's and Expo's C++ name these by their names, and their own rules miss them (build 506079 renamed or removed
 # each): the debugger's reload, the C++ packages the app has none of, and a class Expo registers only in its own unit
 # tests. Nothing a member does reaches them today; they are kept, with their fields (C++ reads mHybridData by name), so

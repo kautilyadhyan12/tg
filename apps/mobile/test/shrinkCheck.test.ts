@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   NEEDED_BY_NAME,
   keptResources,
+  manifestClasses,
   namedClasses,
   readDex,
   removedClasses,
@@ -86,6 +87,7 @@ org.maplibre.android.Gone
 const good: ShrinkFacts = {
   ...whole,
   libraries: [{ name: "base/lib/arm64-v8a/libmediapipe_tasks_jni.so", names: ["com.google.mediapipe.framework.Packet", "com.opencv.opencv.issues"] }],
+  manifest: [],
   mapping: MAPPING,
   usage: USAGE,
   kept: ["drawable/assets_bands_c_food_days", "raw/assets_voice_coach_good_form"],
@@ -241,6 +243,39 @@ describe("the screens' own pictures, fonts and sounds", () => {
     expect(standIn(png(1, 24))).toBe(false);
     expect(standIn(Buffer.from("RIFF\0\0\0\0WEBPVP8 "))).toBe(false);
     expect(standIn(Buffer.from([0x00, 0x01, 0x00, 0x00, 0x00, 0x10]))).toBe(false);
+  });
+});
+
+describe("a class the app's manifest names", () => {
+  // As `aapt2 dump xmltree --file AndroidManifest.xml` printed store version 506079's manifest, shortened: Expo's background
+  // tasks name their loader in a meta-data's value, and that build had removed it.
+  const LOADER = "expo.modules.adapters.react.apploader.RNHeadlessAppLoader";
+  const MANIFEST = [
+    "        E: meta-data (line=78)",
+    '          A: http://schemas.android.com/apk/res/android:name(0x01010003)="org.unimodules.core.AppLoader#react-native-headless" (Raw: "org.unimodules.core.AppLoader#react-native-headless")',
+    `          A: http://schemas.android.com/apk/res/android:value(0x01010024)="${LOADER}" (Raw: "${LOADER}")`,
+    "        E: service (line=82)",
+    '          A: http://schemas.android.com/apk/res/android:name(0x01010003)="expo.modules.notifications.service.ExpoFirebaseMessagingService" (Raw: "expo.modules.notifications.service.ExpoFirebaseMessagingService")',
+    '          A: http://schemas.android.com/apk/res/android:permission(0x01010006)="android.permission.BIND_JOB_SERVICE" (Raw: "android.permission.BIND_JOB_SERVICE")',
+    "            E: action (line=86)",
+    '              A: http://schemas.android.com/apk/res/android:name(0x01010003)="com.google.firebase.MESSAGING_EVENT" (Raw: "com.google.firebase.MESSAGING_EVENT")',
+  ].join("\r\n");
+
+  it("is refused once the shrinking removed it, as build 506079 removed Expo's background loader", () => {
+    const withPacket = [...good.classes, "com.google.mediapipe.framework.Packet"];
+    const manifest = manifestClasses(MANIFEST);
+    expect(shrinkFaults({ ...good, classes: withPacket, manifest, usage: `${USAGE}${LOADER}\n` })).toEqual([
+      `The app's manifest calls ${LOADER} by name, and the shrinking removed it.`,
+    ]);
+    expect(shrinkFaults({ ...good, classes: [...withPacket, LOADER], manifest, usage: USAGE })).toEqual([]);
+  });
+
+  it("reads every value that could be a class, never Android's own names", () => {
+    expect(manifestClasses(MANIFEST)).toEqual([
+      "com.google.firebase.MESSAGING_EVENT",
+      "expo.modules.adapters.react.apploader.RNHeadlessAppLoader",
+      "expo.modules.notifications.service.ExpoFirebaseMessagingService",
+    ]);
   });
 });
 

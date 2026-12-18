@@ -169,6 +169,7 @@ const good: StoreFacts = {
     classes: NEEDED_BY_NAME.map((n) => n.name),
     members: NEEDED_BY_NAME.flatMap((n) => (n.members ?? []).map((m) => `${n.name}#${m}`)),
     libraries: [],
+    manifest: [],
     mapping: "# compiler: R8\n",
     usage: "",
     kept: [],
