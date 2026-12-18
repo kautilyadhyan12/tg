@@ -311,7 +311,7 @@ function Website({ org }) {
       <div className="flex flex-col gap-5">
         <div className="c-field">
           <span className="c-label">Look</span>
-          <LookPicker value={draft.look} colour={draft.colour} disabled={off} onChange={(look) => g.edit({ ...draft, look })} />
+          <LookPicker value={draft.look} colour={draft.colour} orgType={org.orgType} disabled={off} onChange={(look) => g.edit({ ...draft, look })} />
         </div>
         <div className="c-field">
           <span className="c-label">Colour</span>

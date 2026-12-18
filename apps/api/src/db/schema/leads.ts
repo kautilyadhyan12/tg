@@ -222,7 +222,7 @@ export const gymPages = pgTable(
   },
   (t) => [
     check("gym_pages_about_len_check", sql`char_length(${t.about}) <= 1000`),
-    check("gym_pages_look_check", sql`${t.look} IN ('clean','bold','photo','calm')`),
+    check("gym_pages_look_check", sql`${t.look} IN ('clean','bold','photo','calm','comic')`),
     check("gym_pages_colour_check", sql`${t.colour} IN ('orange','red','pink','purple','blue','teal','green','yellow','black')`),
     // The six named parts and the business's own sections by their ids, each once, at most twelve: the function is
     // `0275_page_own_sections.sql`'s (a CHECK takes no subquery).

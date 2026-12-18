@@ -23,6 +23,7 @@ import { errorCode, errorStatus, errorText } from '../api/apiErrors';
 import { websiteApi } from '../api/publicPageApi';
 import { EMPTY_ENQUIRY, dayWords, drawnPhoto, enquiryBody, enquiryProblem, facilityLines, hoursView, offerEndsWords, pageLinkList, weekView } from './gymPublicView';
 import { lookOf, menuPlan, pageColours, pageParts, robotCheckTheme } from './gymPageLooks';
+import { PHONE_MEDIA, comicPanels } from './websiteArt';
 import { useRobotCheck } from './useRobotCheck';
 import PhotoViewer from '../components/common/PhotoViewer';
 import PageLinkIcon from './PageLinkIcon';
@@ -641,6 +642,23 @@ function ReachLines({ page, preview }) {
  *  one to three across the page's width, the top's up to the page's whole width on a phone and half of it on a computer. */
 const PART_SIZES = '(min-width: 1000px) 380px, (min-width: 640px) 50vw, 100vw';
 const MAIN_SIZES = '(min-width: 1000px) 560px, 100vw';
+/** How wide the comic's drawings are drawn on a computer: the first two thirds of the top, beside its caption, the others
+ *  beside a part (gymPage.css). */
+const SPLASH_SIZES = '(min-width: 1000px) 700px, 100vw';
+const PANEL_SIZES = '(min-width: 1000px) 480px, 100vw';
+
+/** One of KWAZO's drawings in the comic look (Q13-a). It is not the business's own place, so it is not read out and does
+ *  not open full size. A phone is sent the smaller drawing; the first is asked for at once, the others as they come near. */
+function Panel({ art, first = false, className = '' }) {
+  return (
+    <figure className={`pg-panel ${className}`} aria-hidden="true" data-testid="comic-panel">
+      <picture>
+        <source media={PHONE_MEDIA} srcSet={art.phone} />
+        <img src={art.src} srcSet={art.srcSet} sizes={first ? SPLASH_SIZES : PANEL_SIZES} alt="" width={720} height={480} loading={first ? 'eager' : 'lazy'} decoding="async" />
+      </picture>
+    </figure>
+  );
+}
 
 export function GymPageView({ page, photos, logoSrc, send, preview = false, editor = null, report = null, join = null, overlay = null }) {
   const [viewing, setViewing] = useState(null);
@@ -695,6 +713,18 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
     );
   };
   const drawn = shows.filter((part) => has[part] || editor !== null);
+  // The comic (Q13-a): its first drawing across the top, the next four beside the first four parts visitors see, the last
+  // beside Get in touch. Memberships and Classes take the page's whole width, so no drawing sits beside them. Picked from the
+  // parts visitors see, so Your website draws them where visitors will.
+  const panels = look === 'comic' ? comicPanels(page.orgType) : null;
+  const story = new Map(
+    panels === null
+      ? []
+      : shows
+          .filter((part) => has[part] && part !== 'memberships' && part !== 'classes')
+          .slice(0, 4)
+          .map((part, i) => [part, { art: panels[i + 1], side: i % 2 === 0 ? 'left' : 'right' }]),
+  );
   // The photos the full-size view steps through: only those drawn, in the order they are drawn, the big one first (Q3).
   const viewable = [
     ...(main === undefined ? [] : [main]),
@@ -811,6 +841,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
         <h2 className="pg-h2">Get in touch</h2>
         <p className="pg-contact-line">Have a question? Send a message and {page.name} will get back to you.</p>
         <ReachLines page={page} preview={preview} />
+        {panels !== null ? <Panel art={panels[5]} className="pg-panel-end" /> : null}
       </div>
       <div className="pg-contact-form">
         <EnquiryForm page={page} send={send} preview={preview} wide />
@@ -826,6 +857,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
   const year = new Date().getFullYear();
   const top = (
     <header id="pg-top" className="pg-top">
+      {panels !== null ? <Panel art={panels[0]} first className="pg-panel-splash" /> : null}
       <div className={main !== undefined ? 'pg-hero pg-has-photo' : 'pg-hero'}>
         <div className="pg-hero-text">
           {/* The headline is the big line, with the business's name over it; with none, the name is (Q3). */}
@@ -909,9 +941,21 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
         {editor === null ? top : editor.top(top)}
 
         <main className="pg-wrap">
-          {drawn.map((name) => (
-            <Fragment key={name}>{part(name)}</Fragment>
-          ))}
+          {drawn.map((name) => {
+            const beside = story.get(name);
+            return (
+              <Fragment key={name}>
+                {beside === undefined ? (
+                  part(name)
+                ) : (
+                  <div className="pg-story" data-side={beside.side}>
+                    <Panel art={beside.art} />
+                    {part(name)}
+                  </div>
+                )}
+              </Fragment>
+            );
+          })}
           {contact}
         </main>
 

@@ -96,6 +96,26 @@ export const PAGE_LOOKS = {
     plate: '#FFFFFF',
     shadow: 'rgba(60, 40, 10, 0.06)',
   },
+  // The first style of Kd's video (Q13-a): the website told as a comic of a first visit, in KWAZO's drawings for the
+  // business's kind (`websiteArt.js`). The paper is the drawings' own, the lines their ink; the colour the business picks
+  // is its buttons and the captions over each part.
+  comic: {
+    shade: 'light',
+    line: 'A hand-drawn comic of a first visit, drawn for your kind of business. It moves as visitors scroll.',
+    bg: '#F7EEE2',
+    surface: '#FFFBF5',
+    plan: '#FFFFFF',
+    field: '#FFFFFF',
+    footer: '#EFE3D2',
+    edge: '#BCAA92',
+    fieldLine: '#7A6A55',
+    ink: '#1E1812',
+    muted: '#4A3D2F',
+    bad: '#9B1C14',
+    // The plate behind a logo on a dark look, and a box's soft shadow on Calm: never written into the styles.
+    plate: '#FFFFFF',
+    shadow: 'rgba(60, 40, 10, 0.06)',
+  },
 };
 
 /** The looks and colours in the order the business picks from, with their names. */
