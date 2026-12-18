@@ -266,8 +266,8 @@ function Website({ org }) {
     }
   }, [link, page]);
   /** Get your card (Q4): its choices in the panel, the card in the view beside it. */
-  const card = useWebsiteCard({ org, slug: page?.slug ?? null, address: link, saved: page });
-  const sketch = useCardSketch({ org, slug: page?.slug ?? null, address: link, live: Boolean(page?.shown && !page.takenDownAt), saved: page });
+  const card = useWebsiteCard({ org, slug: page?.slug ?? null, address: link, saved: page ?? null });
+  const sketch = useCardSketch({ org, slug: page?.slug ?? null, address: link, live: Boolean(page?.shown && !page.takenDownAt), saved: page ?? null });
   /** A Change button on the card opens that part of the website; its way back and Done come back to the card. */
   const [backToCard, setBackToCard] = useState(false);
   const openPart = (name) => {

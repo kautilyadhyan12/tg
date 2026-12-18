@@ -1186,9 +1186,11 @@ export async function takeEnquiry(
       );
       leadId = inserted.id;
     }
+    // A Join or trial sent from the website is an asked to join, from where the website was opened (Q5): each person once on
+    // the business's day, however often they send it. The invite page's form carries no Join.
+    const askedBefore = asked !== null && lead !== null && (await leadsRepo.askedOnDay(tx, target.gymId, leadId, target.timezone, at));
     await leadsRepo.addEnquiry(tx, target.gymId, leadId, { ...contact, source, message, mayEmail, ask: asked }, at, GYM_ENQUIRIES_KEPT_PER_LEAD);
-    // A Join or trial sent from the website is an asked to join, from where the website was opened (Q5).
-    if (asked !== null && target.referrerId === null) await countAsked(tx, target.gymId, target.timezone, body.from, at);
+    if (asked !== null && !askedBefore && target.referrerId === null) await countAsked(tx, target.gymId, target.timezone, body.from, at);
     await insertAudit(tx, {
       actorUserId: null,
       gymId: target.gymId,

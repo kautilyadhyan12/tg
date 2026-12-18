@@ -610,6 +610,15 @@ export function previewPage(draft, page, gym, hours) {
   };
 }
 
+/** The website as visitors see it now, from the business's saved page as staff read it (Q4): what Your card is made from,
+ *  so a card never prints what the website hides. Its photos as the server shows them: the top photo, and a part's while the
+ *  part is shown; its logo. */
+export function livePage(page, gym) {
+  const seen = previewPage(pageDraft(page), page, gym, null);
+  const photos = (page?.photos ?? []).filter((photo) => photo.place === 'main' || seen.parts.includes(photo.place));
+  return { ...seen, photos, logo: page?.logo ? { id: page.logo.id } : null };
+}
+
 // ── THE LOGO (Q2) ─────────────────────────────────────────────────────────────
 
 export function chooseLogo(draft, prepared) {
@@ -650,13 +659,21 @@ export function keptLogo(draft, serverPage) {
 export const PAY_ONLINE_TAG = 'Visitors can pay online';
 
 /** Above the ticks: what the button does, for the lines paid online and for the rest. */
+/** A membership's line on Your website's list: its price, and whether visitors pay online or only sign up there (Kd,
+ *  2026-12-19). Free, nothing is paid. */
+export const SIGN_UP_ONLY_TAG = 'Sign-up only: they pay when they visit';
+export function membershipLineHint(m) {
+  if (m.online) return `${m.price} · ${PAY_ONLINE_TAG}`;
+  return m.free ? `${m.price} · Sign-up only` : `${m.price} · ${SIGN_UP_ONLY_TAG}`;
+}
+
 export function membershipsHint(lines) {
   const shown = 'Ticked ones show on your website, each with a button to join or book a trial.';
   const desk = 'People who press it are added to your leads. They pay when they visit.';
   if (lines.some((m) => m.online)) {
-    return `${shown} Where it says ${PAY_ONLINE_TAG}, they pay online and join at once. For the rest, they are added to your leads and pay when they visit.`;
+    return `${shown} Where it says ${PAY_ONLINE_TAG}, they pay online and join at once. For the rest, they are added to your leads and pay when they visit. Change opens the membership, where Sell in the app decides it.`;
   }
-  return `${shown} ${desk} Memberships you sell in the app can be paid for online here while Square takes your payments.`;
+  return `${shown} ${desk} A membership you sell in the app can be paid for online here while Square takes your payments: Change opens it.`;
 }
 
 export function toggleMembership(draft, typeId) {

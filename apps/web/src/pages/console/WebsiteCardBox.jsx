@@ -1,6 +1,6 @@
 // YOUR CARD AND YOUR VISITS (ROADMAP Stage 2 item 29, Q4 with Q5; spec Part 3 §16.11), in Your website's side panel. The card
 // is a poster with a QR that opens the website: one of three designs (Kd, 2026-12-18), in a size to print and a square to
-// post. What it says is read from the website as visitors see it, and the business picks among it, never types (Kd,
+// post. What it says is read from the website as it is saved, which is what visitors see, and the business picks among it, never types (Kd,
 // 2026-12-18): the big line, the photo, which of Why choose us, the address and the phone. Its QR is read back before it is
 // shown, so a card that does not open its own website is never downloaded. The visits box says how many opened the website,
 // and asked to join, from the printed card, the card posted, the link, and anywhere else, in the last 30 days.
@@ -16,7 +16,7 @@ const DESIGN_WORDS = { photo: 'Big photo', clean: 'Clean', calm: 'Calm' };
 
 /** The card's choices, in the side panel. `onChange(part)` opens a part of the website to change what the card reads. */
 export function CardPanel({ state, changed, onBack, onChange }) {
-  const { read, design, size, picks, card } = state;
+  const { design, size, picks, card } = state;
   return (
     <div className="flex flex-col gap-6" data-testid="card-panel">
       <div className="c-wb-partbar">
@@ -33,18 +33,7 @@ export function CardPanel({ state, changed, onBack, onChange }) {
           <p className="c-s15 m-0">Your card shows your website as it is live. Save your changes to see them on your card.</p>
         </div>
       ) : null}
-      {read.loading ? (
-        <p className="c-s15 c-t2 flex items-center gap-2">
-          <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> Loading…
-        </p>
-      ) : read.error !== null ? (
-        <div className="flex flex-col items-start gap-3">
-          <p className="c-s15 c-t1">{read.error}</p>
-          <button type="button" onClick={state.start} className="c-btn c-btn-s c-btn-sm">
-            Try again
-          </button>
-        </div>
-      ) : picks !== null ? (
+      {picks !== null && state.read !== null ? (
         <>
           <div className="c-field">
             <span className="c-label" id="card-design">
@@ -81,7 +70,7 @@ export function CardPanel({ state, changed, onBack, onChange }) {
           <LineChoice state={state} onChange={onChange} />
           <PhotoChoice state={state} onChange={onChange} />
           <ShowChoice state={state} onChange={onChange} />
-          <CardActions card={card} drawn={state.drawn} />
+          <CardActions card={card} drawn={state.drawn} missing={state.missing} onRetry={state.retryPictures} />
         </>
       ) : null}
     </div>
@@ -141,7 +130,7 @@ function PhotoChoice({ state, onChange }) {
                 onClick={() => pick(photo.id)}
                 className={`c-card-thumb${on ? ' c-card-thumb-on' : ''}`}
               >
-                <img src={`${gymPhotoUrl({ slug: state.slug, photoId: photo.id })}${photo.small ? '/small' : ''}`} alt="" loading="lazy" />
+                <img src={gymPhotoUrl({ gymId: state.gymId, photoId: photo.id })} alt="" loading="lazy" />
                 {on ? (
                   <span className="c-card-thumb-tick">
                     <Check aria-hidden="true" className="w-3.5 h-3.5" strokeWidth={3} />
@@ -237,7 +226,7 @@ function ChangeButton({ label, onClick }) {
 }
 
 /** Download, and Print for the size to print, once the card is drawn and its QR read back. */
-function CardActions({ card, drawn }) {
+function CardActions({ card, drawn, missing, onRetry }) {
   const [printing, setPrinting] = useState(null);
   const [problem, setProblem] = useState(null);
   const ready = card !== null && drawn !== null && drawn.canvas !== null;
@@ -288,6 +277,14 @@ function CardActions({ card, drawn }) {
             ? `Checked: its QR code opens ${printedAddress(card.address)}.`
             : 'Making your card…'}
       </p>
+      {missing !== null ? (
+        <div className="flex flex-wrap items-center gap-3" data-testid="card-picture-missing">
+          <p className="c-s14 c-t1 m-0">{missing === 'photo' ? 'Your photo could not be loaded, so your card shows your colour.' : 'Your logo could not be loaded, so your card shows your name alone.'}</p>
+          <button type="button" onClick={onRetry} className="c-btn c-btn-s c-btn-sm">
+            Try again
+          </button>
+        </div>
+      ) : null}
       {problem !== null ? <p className="c-err m-0">{problem}</p> : null}
       {printing !== null
         ? createPortal(
@@ -322,11 +319,11 @@ export function CardPreview({ state }) {
     shown.getContext('2d')?.drawImage(drawn.canvas, 0, 0, shown.width, shown.height);
   }, [drawn]);
   if (card === null) {
-    return state.read.error === null ? (
+    return (
       <p className="c-s15 c-t2 flex items-center gap-2">
         <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> Loading…
       </p>
-    ) : null;
+    );
   }
   const { width, height } = cardSize(card.size, card.country);
   const words = card.size === 'print' ? `Your card to print · ${paperOf(card.country)}` : `Your card to post · Square, ${width} × ${height}`;
@@ -467,7 +464,7 @@ export function VisitsBox({ gymId }) {
           <p className="c-s14 c-t2 m-0">
             {total.opened === 0 && total.asked === 0
               ? 'No visits yet. Share your card or your link, and you will see here where your visitors come from.'
-              : 'Asked to join counts Join and Book a trial sent from your website, and payments started on it. Other is anyone who found your website another way, such as on Google.'}
+              : 'Asked to join counts each person who sent Join or Book a trial from your website, once a day, and payments started on it. Other is anyone who found your website another way, such as on Google.'}
           </p>
         </>
       )}

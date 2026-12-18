@@ -26,7 +26,6 @@ const api = {
   getHours: vi.fn(),
   updateOrg: vi.fn(),
   getWebsiteVisits: vi.fn(),
-  getPublicGymPage: vi.fn(),
 };
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -933,6 +932,7 @@ describe('the parts of the website that are not sections', () => {
     const part = await open('memberships');
     expect(part.textContent).toContain('Where it says Visitors can pay online, they pay online and join at once. For the rest, they are added to your leads and pay when they visit.');
     expect(part.textContent).toContain('£45.00 every month · Visitors can pay online');
+    expect(part.textContent).toContain('£45.00 every month · Sign-up only: they pay when they visit');
     expect(part.textContent).not.toContain('They pay when they visit.');
     const page = await screen.findByTestId('page-frame');
     const gold = within(page).getAllByTestId('page-membership').find((li) => within(li).queryByRole('heading', { name: 'Gold Monthly' }) !== null);
@@ -955,9 +955,37 @@ describe('the parts of the website that are not sections', () => {
     drawPage();
     const part = await open('memberships');
     expect(part.textContent).toContain(
-      'People who press it are added to your leads. They pay when they visit. Memberships you sell in the app can be paid for online here while Square takes your payments.',
+      'People who press it are added to your leads. They pay when they visit. A membership you sell in the app can be paid for online here while Square takes your payments: Change opens it.',
     );
     expect(part.textContent).not.toContain('Visitors can pay online');
+  });
+
+  it('every membership says whether visitors pay online or only sign up, with Change opening that membership on Memberships; staff who cannot open Memberships get no Change', async () => {
+    const GOLD = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+    const DESK = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+    const TRIAL = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+    const LINES = [
+      line(GOLD, 'Gold Monthly', { online: true }),
+      line(DESK, 'Desk Pack', { online: false }),
+      line(TRIAL, 'Free trial', { ask: 'trial', free: true, price: 'Free', amount: null, per: null }),
+    ];
+    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: LINES } } });
+    drawPage({ privileges: ['org.manage', 'members.confirm', 'memberships.manage'] });
+    const part = await open('memberships');
+    const row = (id) => part.querySelector(`[data-membership-line="${id}"]`);
+    expect(row(GOLD).textContent).toContain('£45.00 every month · Visitors can pay online');
+    expect(row(DESK).textContent).toContain('£45.00 every month · Sign-up only: they pay when they visit');
+    expect(row(TRIAL).textContent).toContain('Free · Sign-up only');
+    expect(row(TRIAL).textContent).not.toContain('they pay');
+    for (const [id, name] of [[GOLD, 'Gold Monthly'], [DESK, 'Desk Pack'], [TRIAL, 'Free trial']]) {
+      expect(within(row(id)).getByRole('link', { name: `Change ${name}` }).getAttribute('href')).toBe(`/console/canal-street/memberships?change=${id}`);
+    }
+    cleanup();
+    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: LINES, mayChange: true } } });
+    drawPage({ privileges: ['members.confirm', 'page.manage'] });
+    const theirs = await open('memberships');
+    expect(within(theirs).queryByRole('link', { name: /^Change / })).toBeNull();
+    expect(theirs.textContent).toContain('Sign-up only: they pay when they visit');
   });
 });
 
@@ -1259,7 +1287,7 @@ describe('memberships on the website (Q1)', () => {
     let box = await open('memberships');
     expect(tick('Gold Monthly', box).getAttribute('aria-checked')).toBe('true');
     expect(tick('7-day trial', box).getAttribute('aria-checked')).toBe('false');
-    expect(within(box).getByText('£45.00 every month')).toBeTruthy();
+    expect(within(box).getByText('£45.00 every month · Sign-up only: they pay when they visit')).toBeTruthy();
     fireEvent.change(within(await open('about')).getByLabelText('About us'), { target: { value: 'Open late.' } });
     save();
     await screen.findByText(SAVED_OFF);

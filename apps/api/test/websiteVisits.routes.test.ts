@@ -11,8 +11,10 @@ import postgres from "postgres";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { VISITS_PER_ADDRESS, VISITS_PER_ADDRESS_PAGE } from "../src/modules/orgs/gymPage/routes.js";
+import { countAsked, countJoinAsked, countJoinAskedOnce } from "../src/modules/orgs/gymPage/visits.js";
+import { createMemoryRedis, type RedisLike } from "../src/redis.js";
 import type { RobotCheck } from "../src/modules/orgs/gymPage/robotCheck.js";
-import { gymMembershipTypesResponseSchema, websiteVisitsResponseSchema } from "@app/shared";
+import { gymMembershipTypesResponseSchema, inviteEnquiryRequestSchema, WEBSITE_OWN_LOOK, websiteVisitsResponseSchema } from "@app/shared";
 import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
@@ -43,6 +45,20 @@ let ipCounter = 0;
 const nextIp = () => `10.72.${String(Math.floor(ipCounter / 250) % 250)}.${String((ipCounter++ % 250) + 1)}`;
 const cookieMap = (res: { cookies: { name: string; value: string }[] }): Cookies => Object.fromEntries(res.cookies.map((c) => [c.name, c.value]));
 const fakeRobotCheck: RobotCheck = { siteKey: "test-site-key", verify: () => Promise.resolve("passed") };
+
+/** The app's Redis, which a test can take down: every call then answers as a Redis out of reach does. */
+const memory = createMemoryRedis();
+const redisState = { down: false };
+const redis: RedisLike = {
+  incrWithTtl: (key, ttl) => (redisState.down ? Promise.resolve(null) : memory.incrWithTtl(key, ttl)),
+  decrIfPositive: (key) => (redisState.down ? Promise.resolve(null) : memory.decrIfPositive(key)),
+  get: (key) => (redisState.down ? Promise.resolve(null) : memory.get(key)),
+  setex: (key, ttl, value) => (redisState.down ? Promise.resolve(false) : memory.setex(key, ttl, value)),
+  setNx: (key, ttl, value) => (redisState.down ? Promise.resolve(null) : memory.setNx(key, ttl, value)),
+  take: (key) => (redisState.down ? Promise.resolve(null) : memory.take(key)),
+  del: (key) => memory.del(key),
+  close: () => memory.close(),
+};
 
 d("Where a website's visitors came from (real Postgres)", () => {
   const sql = postgres(url ?? "", { prepare: false, max: 5 });
@@ -112,6 +128,7 @@ d("Where a website's visitors came from (real Postgres)", () => {
       orgs: { gymLimits: { perAccount: 1000, perAddress: 1000, unpaid: 1000 }, now: () => clock },
       emailSender: { sendVerificationEmail: () => Promise.resolve(), sendPasswordResetEmail: () => Promise.resolve(), sendSignInCodeEmail: () => Promise.resolve() },
       robotCheck: fakeRobotCheck,
+      redis,
     });
     await api().ready();
   }, TIMEOUT_MS);
@@ -219,6 +236,120 @@ d("Where a website's visitors came from (real Postgres)", () => {
       expect((await visit(gym.org.slug, { from: "post" })).statusCode).toBe(204);
       expect((await counted(gym.org.id))[0]?.opened).toBe(VISITS_PER_ADDRESS_PAGE + 1);
       expect(VISITS_PER_ADDRESS).toBeGreaterThan(VISITS_PER_ADDRESS_PAGE);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    `one address counts at most ${String(VISITS_PER_ADDRESS)} an hour across every website: past it a new website's visit from it counts nothing, another address's still counts`,
+    async () => {
+      const owner = await makeUser("allcap");
+      const gym = await makeOrg(owner.cookies, `Fresh Gym ${RUN}`);
+      await publish(gym, owner.cookies);
+      const busy = nextIp();
+      // The address has already sent its hour's visits to other websites (counted ahead, as the limit tests here do).
+      for (let i = 0; i < VISITS_PER_ADDRESS; i += 1) await redis.incrWithTtl(`rl:website_visit:ip:${busy}`, 3600);
+      expect((await visit(gym.org.slug, { from: "print" }, busy)).statusCode).toBe(204);
+      expect(await counted(gym.org.id)).toEqual([]);
+      expect((await visit(gym.org.slug, { from: "print" })).statusCode).toBe(204);
+      expect(await counted(gym.org.id)).toEqual([{ day: "2026-12-18", source: "print", opened: 1, asked: 0 }]);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    "Redis down: a visit still counts, as every limit lets through; a payment page counts nothing, never twice; with Redis it counts once however often it is asked for",
+    async () => {
+      const owner = await makeUser("redis");
+      const gym = await makeOrg(owner.cookies, `Redis Gym ${RUN}`);
+      await publish(gym, owner.cookies);
+      const paymentId = crypto.randomUUID();
+      redisState.down = true;
+      try {
+        expect((await visit(gym.org.slug, { from: "link" })).statusCode).toBe(204);
+        expect(await countJoinAskedOnce({ sql, redis }, gym.org.slug, paymentId, "post", clock)).toBe(false);
+      } finally {
+        redisState.down = false;
+      }
+      expect(await counted(gym.org.id)).toEqual([{ day: "2026-12-18", source: "link", opened: 1, asked: 0 }]);
+      expect(await countJoinAskedOnce({ sql, redis }, gym.org.slug, paymentId, "post", clock)).toBe(true);
+      expect(await countJoinAskedOnce({ sql, redis }, gym.org.slug, paymentId, "post", clock)).toBe(false);
+      expect(await counted(gym.org.id)).toEqual([
+        { day: "2026-12-18", source: "link", opened: 1, asked: 0 },
+        { day: "2026-12-18", source: "post", opened: 0, asked: 1 },
+      ]);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    "asked to join is on the business's own day too: a Join late in the evening in its time zone is that day's, a minute later the next day's",
+    async () => {
+      const owner = await makeUser("askday");
+      const kolkata = await makeOrg(owner.cookies, `Pune Fit ${RUN}`, "Asia/Kolkata");
+      await sql.begin(async (tx) => {
+        await countAsked(tx, kolkata.org.id, "Asia/Kolkata", "print", new Date("2026-12-18T18:29:00Z"));
+        await countAsked(tx, kolkata.org.id, "Asia/Kolkata", "print", new Date("2026-12-18T18:30:00Z"));
+      });
+      await countJoinAsked(sql, kolkata.org.slug, "post", new Date("2026-12-18T18:29:00Z"));
+      await countJoinAsked(sql, kolkata.org.slug, "post", new Date("2026-12-18T18:30:00Z"));
+      expect(await counted(kolkata.org.id)).toEqual([
+        { day: "2026-12-18", source: "post", opened: 0, asked: 1 },
+        { day: "2026-12-18", source: "print", opened: 0, asked: 1 },
+        { day: "2026-12-19", source: "post", opened: 0, asked: 1 },
+        { day: "2026-12-19", source: "print", opened: 0, asked: 1 },
+      ]);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    "the business's own look, from Your website's Open, counts nothing: no visit, no asked to join from a Join, none from a payment page",
+    async () => {
+      const owner = await makeUser("own");
+      const gym = await makeOrg(owner.cookies, `Own Look Gym ${RUN}`);
+      const add = await send("POST", `/v1/orgs/${gym.org.id}/membership-types`, { name: "Gold Monthly", description: null, kind: "recurring", priceMinor: 4500, termCount: 1, termUnit: "month", packClasses: null, packDays: null, access: "all_classes", bookingsLimit: null, bookingsPeriod: null, classTypeIds: null, includesPt: false, ptLimit: null, ptPeriod: null }, owner.cookies);
+      expect(add.statusCode, add.body).toBe(201);
+      const gold = gymMembershipTypesResponseSchema.parse(JSON.parse(add.body)).types.find((t) => t.name === "Gold Monthly")?.id ?? "";
+      await publish(gym, owner.cookies, true, { shownMemberships: [gold] });
+      expect((await visit(gym.org.slug, { from: WEBSITE_OWN_LOOK })).statusCode).toBe(204);
+      const join = await send("POST", `/v1/public/gyms/${gym.org.slug}/enquiries`, { fullName: "Owner Trying", email: `own-${RUN}@example.com`, robotToken: "ok", ask: { kind: "join", typeId: gold }, from: WEBSITE_OWN_LOOK });
+      expect(join.statusCode, join.body).toBe(202);
+      expect(await countJoinAskedOnce({ sql, redis }, gym.org.slug, crypto.randomUUID(), WEBSITE_OWN_LOOK, clock)).toBe(false);
+      expect(await counted(gym.org.id)).toEqual([]);
+      // The Join itself is kept: the business's lead list has it.
+      expect((await sql`SELECT count(*)::int AS n FROM gym_leads WHERE gym_id = ${gym.org.id}`)[0]?.n).toBe(1);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    "each person who asks to join counts once on the business's day, however often they send it; the next day again",
+    async () => {
+      const owner = await makeUser("once");
+      const gym = await makeOrg(owner.cookies, `Once Gym ${RUN}`);
+      const add = await send("POST", `/v1/orgs/${gym.org.id}/membership-types`, { name: "Gold Monthly", description: null, kind: "recurring", priceMinor: 4500, termCount: 1, termUnit: "month", packClasses: null, packDays: null, access: "all_classes", bookingsLimit: null, bookingsPeriod: null, classTypeIds: null, includesPt: false, ptLimit: null, ptPeriod: null }, owner.cookies);
+      expect(add.statusCode, add.body).toBe(201);
+      const gold = gymMembershipTypesResponseSchema.parse(JSON.parse(add.body)).types.find((t) => t.name === "Gold Monthly")?.id ?? "";
+      await publish(gym, owner.cookies, true, { shownMemberships: [gold] });
+      const join = (message: string) =>
+        send("POST", `/v1/public/gyms/${gym.org.slug}/enquiries`, { fullName: "Pat Again", email: `pat-${RUN}@example.com`, robotToken: "ok", ask: { kind: "join", typeId: gold }, message, from: "print" });
+      expect((await join("First try")).statusCode).toBe(202);
+      expect((await join("Second try")).statusCode).toBe(202);
+      clock = new Date("2026-12-19T12:00:00Z");
+      try {
+        expect((await join("The next day")).statusCode).toBe(202);
+      } finally {
+        clock = new Date("2026-12-18T12:00:00Z");
+      }
+      expect(await counted(gym.org.id)).toEqual([
+        { day: "2026-12-18", source: "print", opened: 0, asked: 1 },
+        { day: "2026-12-19", source: "print", opened: 0, asked: 1 },
+      ]);
+      // The invite page's form carries no Join and no word, so a friend invited by a member is never counted here.
+      const invite = { fullName: "Friend", email: "friend@example.com", robotToken: "ok" };
+      expect(inviteEnquiryRequestSchema.safeParse({ ...invite, ask: { kind: "join", typeId: gold } }).success).toBe(false);
+      expect(inviteEnquiryRequestSchema.safeParse({ ...invite, from: "print" }).success).toBe(false);
     },
     TIMEOUT_MS,
   );

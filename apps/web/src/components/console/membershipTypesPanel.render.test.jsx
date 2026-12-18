@@ -988,7 +988,7 @@ describe('sell in the app (18k-i)', () => {
     type_('Name', 'Quarter');
     type_('Price (GBP)', '120');
     const tick = await screen.findByRole('checkbox', { name: /Sell in the app/ });
-    await waitFor(() => expect(screen.getByText('Members can buy it in the app and pay by card through Square.')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Members can buy it in the app and pay by card through Square. Where your website shows it, visitors can pay for it there too.')).toBeTruthy());
     expect(tick.disabled).toBe(false);
     fireEvent.click(tick);
     fireEvent.click(screen.getByRole('button', { name: 'Add membership type' }));
@@ -1017,7 +1017,7 @@ describe('sell in the app (18k-i)', () => {
     await waitFor(() => expect(orgService.getGymPayments).toHaveBeenCalled());
     expect(screen.getByRole('radio', { name: /Recurring/ }).checked).toBe(true);
     expect(screen.getByRole('checkbox', { name: /Sell in the app/ })).toBeTruthy();
-    expect(await screen.findByText('Members can buy it in the app with a card they save there. It renews on that card.')).toBeTruthy();
+    expect(await screen.findByText('Members can buy it in the app with a card they save there. It renews on that card. Where your website shows it, visitors can pay for it there too.')).toBeTruthy();
     fireEvent.click(screen.getByRole('radio', { name: /Trial/ }));
     expect(screen.queryByRole('checkbox', { name: /Sell in the app/ })).toBeNull();
     fireEvent.click(screen.getByRole('radio', { name: /Class pack/ }));
@@ -1033,7 +1033,7 @@ describe('sell in the app (18k-i)', () => {
     await addPaidOnce();
     type_('Price (GBP)', '49.99');
     expect(screen.getByRole('checkbox', { name: /Sell in the app/ }).disabled).toBe(true);
-    expect(screen.getByText('Connect Square to sell in the app.')).toBeTruthy();
+    expect(screen.getByText('Connect Square to sell in the app and on your website.')).toBeTruthy();
     // Inside the form the button asks first: what was typed would be lost.
     fireEvent.click(screen.getByRole('button', { name: 'Connect Square' }));
     expect(screen.getByRole('link', { name: 'Leave this page' }).getAttribute('href')).toBe('/console/iron-house/settings#payments');
@@ -1056,8 +1056,8 @@ describe('sell in the app (18k-i)', () => {
     expect(within(row).getByText('Sell in the app: on')).toBeTruthy();
     expect(within(row).queryByText('Sold in the app')).toBeNull();
     await addPaidOnce();
-    expect(screen.getByText('Lets members buy it in the app.')).toBeTruthy();
-    expect(screen.queryByText('Members can buy it in the app and pay by card through Square.')).toBeNull();
+    expect(screen.getByText('Lets members buy it in the app, and visitors pay for it on your website.')).toBeTruthy();
+    expect(screen.queryByText('Members can buy it in the app and pay by card through Square. Where your website shows it, visitors can pay for it there too.')).toBeNull();
     expect(screen.getByRole('checkbox', { name: /Sell in the app/ }).disabled).toBe(false);
   });
 
@@ -1096,7 +1096,7 @@ describe('sell in the app (18k-i)', () => {
     fireEvent.click(screen.getByRole('radio', { name: /Day pass/ }));
     type_('Name', 'Drop-in');
     type_('Price (GBP)', '0');
-    await waitFor(() => expect(screen.getByText('Members can buy it in the app and pay by card through Square.')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Members can buy it in the app and pay by card through Square. Where your website shows it, visitors can pay for it there too.')).toBeTruthy());
     fireEvent.click(screen.getByRole('checkbox', { name: /Sell in the app/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Add membership type' }));
     expect(await screen.findByText("A free membership can't be sold in the app. Untick Sell in the app.")).toBeTruthy();

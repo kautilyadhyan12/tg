@@ -303,17 +303,20 @@ export function squareSellState(payments) {
   return square.state === 'choose_location' ? 'location' : 'ready';
 }
 
+const SELL_ON_WEBSITE = 'Where your website shows it, visitors can pay for it there too.';
+
 /** What the form says under Sell in the app, and the button to the place to fix it, by the state of Square. */
 export function sellInAppHint(state, canConnect, choice = null) {
-  if (state === 'connect') return canConnect ? { text: 'Connect Square to sell in the app.', button: 'Connect Square' } : { text: 'Only the owner can connect Square.', button: null };
+  if (state === 'connect') return canConnect ? { text: 'Connect Square to sell in the app and on your website.', button: 'Connect Square' } : { text: 'Only the owner can connect Square.', button: null };
   if (state === 'location') return canConnect ? { text: 'Choose your Square location to sell in the app.', button: 'Choose location' } : { text: 'Only the owner can choose the Square location.', button: null };
   if (state === 'country') return { text: "Selling in the app isn't available in your country yet.", button: null };
   if (state === 'off') return { text: "Selling in the app isn't available yet.", button: null };
   // A repeating one is paid with the card the member saves in the app, and renews on it (18k-iv).
-  if (state === 'ready' && choice === 'recurring') return { text: 'Members can buy it in the app with a card they save there. It renews on that card.', button: null };
-  if (state === 'ready') return { text: 'Members can buy it in the app and pay by card through Square.', button: null };
+  // Where the website shows it, its Join is paid online too (Q7), so the tick says so (Kd, 2026-12-19).
+  if (state === 'ready' && choice === 'recurring') return { text: `Members can buy it in the app with a card they save there. It renews on that card. ${SELL_ON_WEBSITE}`, button: null };
+  if (state === 'ready') return { text: `Members can buy it in the app and pay by card through Square. ${SELL_ON_WEBSITE}`, button: null };
   // Square's state not known yet (still loading, or its read failed): what the tick does, and no more.
-  return { text: 'Lets members buy it in the app.', button: null };
+  return { text: 'Lets members buy it in the app, and visitors pay for it on your website.', button: null };
 }
 
 /** The row's word for a line sold in the app: the tag while members can buy it, a sentence while Square still has to

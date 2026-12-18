@@ -39,7 +39,7 @@ import PhotoViewer from '../../components/common/PhotoViewer';
 import DatePick from '../../components/console/DatePick';
 import PlaceLink from '../../components/console/PlaceLink';
 import { viewerPrivileges } from './consoleView';
-import { placeFor } from './consolePlaces';
+import { membershipChangeTo, placeFor } from './consolePlaces';
 import { closureDateLabel } from './hoursView';
 import { PUBLIC_PAGE_BACKGROUND, PUBLIC_PAGE_INK } from '../gymPublicView';
 import {
@@ -86,7 +86,7 @@ import {
   toggleFacility,
   toggleMembership,
   membershipsHint,
-  PAY_ONLINE_TAG,
+  membershipLineHint,
   toggleReach,
   websiteNote,
   whatsappDigits,
@@ -441,14 +441,12 @@ export function MembershipControls({ g, gym, off, guard }) {
       {lines.length > 0 ? (
         <div className="flex flex-col" role="group" aria-label="Memberships">
           {lines.map((m) => (
-            <Tick
-              key={m.typeId}
-              checked={g.draft.memberships.includes(m.typeId)}
-              label={m.name}
-              hint={m.online ? `${m.price} · ${PAY_ONLINE_TAG}` : m.price}
-              disabled={off}
-              onChange={() => g.edit(toggleMembership(g.draft, m.typeId))}
-            />
+            <div key={m.typeId} className="flex items-start justify-between gap-3" data-membership-line={m.typeId}>
+              <Tick checked={g.draft.memberships.includes(m.typeId)} label={m.name} hint={membershipLineHint(m)} disabled={off} onChange={() => g.edit(toggleMembership(g.draft, m.typeId))} />
+              <PlaceLink to={membershipChangeTo(gym?.slug, viewerPrivileges(gym), m.typeId)} guard={guard} className="c-btn c-btn-s c-btn-sm shrink-0 mt-1" aria-label={`Change ${m.name}`}>
+                Change
+              </PlaceLink>
+            </div>
           ))}
         </div>
       ) : (

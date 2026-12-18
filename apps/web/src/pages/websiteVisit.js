@@ -9,7 +9,8 @@ const FROM_MAX = 40;
 const keyOf = (slug) => `kwazo.visit.${slug}`;
 
 /** This tab's visit to the website at `slug`: `from`, the word it came with or null; `counted`, whether it was sent already;
- *  `own`, the business itself, from Your website's Open, kept in the tab and never sent. */
+ *  `own`, the business itself, from Your website's Open: kept in the tab, never sent as a visit, and sent with a Join so the
+ *  server counts none of it. */
 export function visitOf(slug, href, storage) {
   let kept = null;
   try {
@@ -17,9 +18,9 @@ export function visitOf(slug, href, storage) {
   } catch {
     // Storage refused (a private window): counted from the address alone.
   }
-  if (kept !== null) return { from: kept === '' ? null : kept, counted: true, own: false };
+  if (kept !== null) return { from: kept === '' ? null : kept, counted: true, own: kept === WEBSITE_OWN_LOOK };
   const word = new URL(href).searchParams.get('from');
-  if (word === WEBSITE_OWN_LOOK) return { from: null, counted: false, own: true };
+  if (word === WEBSITE_OWN_LOOK) return { from: WEBSITE_OWN_LOOK, counted: false, own: true };
   return { from: word === null || word === '' ? null : word.slice(0, FROM_MAX), counted: false, own: false };
 }
 

@@ -1075,7 +1075,7 @@ export function WebsiteNotShowing({ website, ticked, to }) {
   );
 }
 
-export default function MembershipTypesPanel({ org, readOnly, openBox = null, onBoxOpened, section = null, typePage = null }) {
+export default function MembershipTypesPanel({ org, readOnly, openBox = null, onBoxOpened, openChange = null, onChangeMissing, section = null, typePage = null }) {
   const gymId = org.id;
   const tabsId = useId();
   const asked = { key: section?.key ?? null, tab: section?.tab ?? 'price' };
@@ -1310,6 +1310,23 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, on
     // closeForm and typePage are drawn again each time; what matters is the address and the page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [typePage?.open, formOpen, list]);
+
+  // A button on another page led here to change one membership (Your website's Change): its page opens, once. One that has
+  // gone, or a console that cannot change memberships now, says so and the address is tidied.
+  const changeLed = useRef(false);
+  useEffect(() => {
+    if (openChange === null || changeLed.current || list === null) return;
+    changeLed.current = true;
+    const type = list.types.find((t) => t.id === openChange) ?? null;
+    if (!readOnly && type !== null) {
+      void Promise.resolve().then(() => startDraft(draftFromType(type)));
+      return;
+    }
+    if (!readOnly) void Promise.resolve().then(() => setActionError('That membership is not on this page now.'));
+    onChangeMissing?.();
+    // Once: `changeLed` holds it, whatever the page draws again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openChange, list, readOnly]);
   const formWords = draftWord === null ? null : formWordsFor(draftWord);
   const leaveForm = () => {
     if (!busy) closeForm();

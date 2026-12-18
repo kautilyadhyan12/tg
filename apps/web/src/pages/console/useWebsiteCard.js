@@ -1,9 +1,9 @@
 // Your card's state (ROADMAP Stage 2 item 29, Q4): shared by Your website's side panel, which holds its choices, and the view
 // beside it, which shows the card drawn (`WebsiteCardBox.jsx`).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { gymLogoUrl, gymPhotoUrl, orgService } from '../../api/orgsApi';
-import { errorText } from '../../api/apiErrors';
+import { gymLogoUrl, gymPhotoUrl } from '../../api/orgsApi';
 import { cardChoices, cardWords, firstDesign, firstPicks } from './websiteCard';
+import { livePage } from './gymPageView';
 
 /** The QR maker and reader and the drawing, loaded once, when a card is first opened. */
 let drawing = null;
@@ -12,9 +12,10 @@ const drawer = () => {
   return drawing;
 };
 
-/** A picture of the website's, as the card draws it: fetched without the sign-in, so the drawing can be read back. */
+/** A picture of the website's, as the card draws it: read signed in, as staff read their website's photos, and made into a
+ *  picture from its bytes, so the drawing can be read back. */
 async function pictureOf(url) {
-  const res = await fetch(url, { credentials: 'omit' });
+  const res = await fetch(url, { credentials: 'include' });
   if (!res.ok) throw new Error(`picture ${res.status}`);
   return createImageBitmap(await res.blob());
 }
@@ -29,21 +30,20 @@ const SKETCH_SIDE = 240;
  *  could not be, while the website is not live, and in a browser that cannot draw a card. */
 export function useCardSketch({ org, slug, address, live, saved }) {
   const [sketch, setSketch] = useState(null);
-  const country = org.country ?? null;
   useEffect(() => {
-    if (!live || slug === null || !address || typeof window.createImageBitmap !== 'function') return undefined;
+    if (!live || slug === null || !address || saved === null || typeof window.createImageBitmap !== 'function') return undefined;
     let gone = false;
     const timer = window.setTimeout(async () => {
       try {
-        const page = (await orgService.getPublicGymPage(slug)).data.page;
+        const page = livePage(saved, org);
         const choices = cardChoices(page, new Date());
         const picks = firstPicks(choices);
         const logoId = page.logo?.id ?? null;
         const [photo, logo] = await Promise.all([
-          picks.photoId === null ? null : pictureOf(gymPhotoUrl({ slug, photoId: picks.photoId })).catch(() => null),
-          logoId === null ? null : pictureOf(gymLogoUrl({ slug, logoId })).catch(() => null),
+          picks.photoId === null ? null : pictureOf(gymPhotoUrl({ gymId: org.id, photoId: picks.photoId })).catch(() => null),
+          logoId === null ? null : pictureOf(gymLogoUrl({ gymId: org.id, logoId })).catch(() => null),
         ]);
-        const card = { design: firstDesign(page.look), size: 'post', country, colour: page.colour, name: page.name, words: cardWords(choices, picks), photo, logo, address, slug, sketch: true };
+        const card = { design: firstDesign(page.look), size: 'post', country: org.country ?? null, colour: page.colour, name: page.name, words: cardWords(choices, picks), photo, logo, address, slug, sketch: true };
         const full = document.createElement('canvas');
         await (await drawer()).makeCard(full, card);
         photo?.close?.();
@@ -61,91 +61,87 @@ export function useCardSketch({ org, slug, address, live, saved }) {
       gone = true;
       window.clearTimeout(timer);
     };
-  }, [live, slug, address, country, saved]);
+  }, [live, slug, address, org, saved]);
   return live ? sketch : null;
 }
 
-/** The card's state, shared by the side panel (its choices) and the view beside it (the card drawn). Loaded when the box is
- *  opened, from the website as visitors see it; read again after a save, the business's picks kept. */
+/** The card's state, shared by the side panel (its choices) and the view beside it (the card drawn). Made from the website as
+ *  it is saved, which is what visitors see; made again after a save, the business's picks kept. */
 export function useWebsiteCard({ org, slug, address, saved }) {
   const [open, setOpen] = useState(false);
-  const [read, setRead] = useState({ loading: false, page: null, choices: null, error: null });
   const [design, setDesign] = useState('photo');
   const [size, setSize] = useState('print');
   const [picks, setPicks] = useState(null);
-  /** Pictures by key (a photo's id, or `logo`): undefined while loading, null when they could not be loaded. */
+  /** Pictures by key (a photo's id, or `logo:` and its id): undefined while loading, null when they could not be loaded. */
   const [pictures, setPictures] = useState({});
-  const asked = useRef(0);
 
-  const load = useCallback(
-    (first) => {
-      const ask = ++asked.current;
-      orgService.getPublicGymPage(slug).then(
-        (res) => {
-          if (asked.current !== ask) return;
-          const page = res.data.page;
-          const choices = cardChoices(page, new Date());
-          setRead({ loading: false, page, choices, error: null });
-          if (first) setDesign(firstDesign(page.look));
-          setPicks((was) => (first || was === null ? firstPicks(choices) : was));
-        },
-        (err) => {
-          if (asked.current !== ask) return;
-          setRead({ loading: false, page: null, choices: null, error: errorText(err, 'Your card could not be loaded. Please try again.') });
-        },
-      );
-    },
-    [slug],
-  );
+  const read = useMemo(() => {
+    if (saved === null) return null;
+    const page = livePage(saved, org);
+    return { page, choices: cardChoices(page, new Date()) };
+  }, [saved, org]);
 
   const start = useCallback(() => {
+    if (read === null) return;
     setOpen(true);
-    setRead({ loading: true, page: null, choices: null, error: null });
-    setPicks(null);
-    load(true);
-  }, [load]);
-  const close = useCallback(() => {
-    asked.current += 1;
-    setOpen(false);
-  }, []);
-  /** Back on the card from a part of the website: the business's picks kept, the website read again. */
+    setDesign(firstDesign(read.page.look));
+    setPicks(firstPicks(read.choices));
+  }, [read]);
+  const close = useCallback(() => setOpen(false), []);
+  /** Back on the card from a part of the website: the business's picks kept. */
   const resume = useCallback(() => {
     setOpen(true);
-    load(false);
-  }, [load]);
+    setPicks((was) => (was === null && read !== null ? firstPicks(read.choices) : was));
+  }, [read]);
 
-  // Saved while the box is open: the card reads the website again, so what was just saved is on it.
-  const seen = useRef(saved);
+  // The photo picked, while the website still has it, and the logo: each fetched once, however often the card is drawn.
+  const photoId = picks !== null && read !== null && read.choices.photos.some((photo) => photo.id === picks.photoId) ? picks.photoId : null;
+  const logoId = read?.page.logo?.id ?? null;
+  const asked = useRef(new Set());
+  const mounted = useRef(true);
+  const kept = useRef({});
   useEffect(() => {
-    if (seen.current === saved) return;
-    seen.current = saved;
-    if (open) load(false);
-  }, [saved, open, load]);
-
-  // The photo picked, and the logo, fetched once each.
-  const photoId = picks?.photoId ?? null;
-  const logoId = read.page?.logo?.id ?? null;
+    kept.current = pictures;
+  }, [pictures]);
   useEffect(() => {
-    if (!open) return undefined;
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      for (const picture of Object.values(kept.current)) picture?.close?.();
+    };
+  }, []);
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    if (!open) return;
     const wanted = [
-      ...(photoId !== null ? [{ key: photoId, url: gymPhotoUrl({ slug, photoId }) }] : []),
-      ...(logoId !== null ? [{ key: `logo:${logoId}`, url: gymLogoUrl({ slug, logoId }) }] : []),
-    ].filter((one) => !Object.hasOwn(pictures, one.key));
-    let gone = false;
+      ...(photoId !== null ? [{ key: photoId, url: gymPhotoUrl({ gymId: org.id, photoId }) }] : []),
+      ...(logoId !== null ? [{ key: `logo:${logoId}`, url: gymLogoUrl({ gymId: org.id, logoId }) }] : []),
+    ];
     for (const one of wanted) {
+      if (asked.current.has(one.key)) continue;
+      asked.current.add(one.key);
       pictureOf(one.url).then(
-        (picture) => !gone && setPictures((was) => ({ ...was, [one.key]: picture })),
-        () => !gone && setPictures((was) => ({ ...was, [one.key]: null })),
+        (picture) => {
+          if (mounted.current) setPictures((was) => ({ ...was, [one.key]: picture }));
+          else picture.close?.();
+        },
+        () => mounted.current && setPictures((was) => ({ ...was, [one.key]: null })),
       );
     }
-    return () => {
-      gone = true;
-    };
-  }, [open, slug, photoId, logoId, pictures]);
+  }, [open, org.id, photoId, logoId, tries]);
 
   const photo = photoId === null ? null : pictures[photoId];
   const logo = logoId === null ? null : pictures[`logo:${logoId}`];
-  const waiting = read.page === null || picks === null || photo === undefined || logo === undefined;
+  /** A photo or logo that could not be loaded is fetched again. */
+  const retryPictures = useCallback(() => {
+    const failed = Object.keys(pictures).filter((key) => pictures[key] === null);
+    for (const key of failed) asked.current.delete(key);
+    setPictures((was) => Object.fromEntries(Object.entries(was).filter(([, picture]) => picture !== null)));
+    setTries((n) => n + 1);
+  }, [pictures]);
+  const missing = photo === null && photoId !== null ? 'photo' : logo === null && logoId !== null ? 'logo' : null;
+
+  const waiting = read === null || picks === null || photo === undefined || logo === undefined;
   const card = useMemo(
     () =>
       waiting
@@ -183,5 +179,5 @@ export function useWebsiteCard({ org, slug, address, saved }) {
   }, [card]);
   const shown = drawn !== null && drawn.card === card ? drawn : null;
 
-  return { open, start, close, resume, slug, read, design, setDesign, size, setSize, picks, setPicks, card, drawn: shown };
+  return { open, start, close, resume, gymId: org.id, slug, read, design, setDesign, size, setSize, picks, setPicks, card, drawn: shown, missing, retryPictures };
 }

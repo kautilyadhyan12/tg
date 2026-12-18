@@ -14,7 +14,6 @@ const api = {
   setGymPage: vi.fn(),
   getHours: vi.fn(),
   getWebsiteVisits: vi.fn(),
-  getPublicGymPage: vi.fn(),
 };
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -39,18 +38,25 @@ const ConsoleGymPage = (await import('./GymPageEditor')).default;
 const GYM = '11111111-1111-4111-8111-111111111111';
 const ORG = { id: GYM, name: 'Iron House', slug: 'iron-house', city: 'Leeds', country: 'GB', orgType: 'gym', timezone: 'Europe/London', privileges: ['org.manage', 'members.confirm'] };
 const ADDRESS = 'https://kwazo.fyi/iron-house';
-const PAGE = { shown: true, headline: 'Train hard, feel strong', about: '', facilities: [], ownFacilities: [], photos: [], slug: 'iron-house', address: ADDRESS, mayChange: true, setUp: true };
-/** The website as visitors see it, which the card reads. */
-const PUBLIC = {
-  name: 'Iron House',
-  city: 'Leeds',
-  orgType: 'gym',
+const PHOTO = '33333333-3333-4333-8333-333333333333';
+const HIDDEN_PHOTO = '44444444-4444-4444-8444-444444444444';
+const LOGO = '55555555-5555-4555-8555-555555555555';
+/** The business's saved website, as staff read it signed in: what the card is made from. */
+const PAGE = {
+  shown: true,
   headline: 'Train hard, feel strong',
+  about: '',
+  facilities: [],
+  ownFacilities: [],
+  photos: [],
+  logo: null,
+  slug: 'iron-house',
+  address: ADDRESS,
+  mayChange: true,
+  setUp: true,
   look: 'calm',
   colour: 'teal',
   parts: ['highlights', 'contact'],
-  photos: [],
-  logo: null,
   memberships: [],
   offer: { title: 'First month half price', line: '', ends: '2099-01-31' },
   highlights: [
@@ -59,7 +65,20 @@ const PUBLIC = {
     { title: 'Personal training', line: '' },
     { title: 'Sauna', line: '' },
   ],
-  reach: { address: '12 Mill Road, Leeds', phone: '0113 496 0000', email: null, whatsapp: null },
+  reach: { address: true, phone: true, whatsapp: false, email: false },
+  contact: { address: '12 Mill Road, Leeds', phone: '0113 496 0000', email: 'hello@ironhouse.example', whatsapp: null },
+};
+/** Pictures fetched for the card: by address, what each answers (a picture, or a failure). */
+const fetched = vi.hoisted(() => ({ urls: [], fail: new Set() }));
+const stubPictures = () => {
+  fetched.urls = [];
+  fetched.fail = new Set();
+  vi.spyOn(globalThis, 'fetch').mockImplementation((url, init) => {
+    fetched.urls.push({ url: String(url), credentials: init?.credentials });
+    const fail = [...fetched.fail].some((part) => String(url).includes(part));
+    return Promise.resolve({ ok: !fail, status: fail ? 500 : 200, blob: () => Promise.resolve(new Blob(['x'])) });
+  });
+  window.createImageBitmap = vi.fn(() => Promise.resolve({ width: 1200, height: 800, close: vi.fn() }));
 };
 const VISITS = {
   from: '2026-11-20',
@@ -78,12 +97,12 @@ beforeEach(() => {
   drawn.room = null;
   api.getHours.mockResolvedValue({ data: { hours: null } });
   api.getWebsiteVisits.mockResolvedValue({ data: { visits: VISITS } });
-  api.getPublicGymPage.mockResolvedValue({ data: { page: PUBLIC } });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: vi.fn() });
 });
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  delete window.createImageBitmap;
 });
 
 const drawPage = (page = PAGE, org = {}) => {
@@ -108,7 +127,6 @@ describe('the worst thing: a card for another website, or saying what the websit
   it('draws the card for this business’s own address, from its website as visitors see it, and Download waits for the drawing', async () => {
     drawPage();
     const panel = await openCard();
-    expect(api.getPublicGymPage).toHaveBeenCalledWith('iron-house');
     await waitFor(() => expect(lastCard()).toBeDefined());
     expect(lastCard()).toMatchObject({ address: ADDRESS, slug: 'iron-house', design: 'calm', size: 'print', name: 'Iron House', colour: 'teal', country: 'GB' });
     expect(lastCard().words).toEqual({
@@ -123,6 +141,57 @@ describe('the worst thing: a card for another website, or saying what the websit
     expect(within(panel).getByText('Checked: its QR code opens kwazo.fyi/iron-house.')).toBeTruthy();
     expect(screen.getAllByTestId('card-preview').length).toBeGreaterThan(0);
     expect(within(panel).queryByTestId('card-left-off')).toBeNull();
+  });
+
+  it('what the website hides is never on the card: a photo of a part not shown, the email, a hidden phone, an offer that ended', async () => {
+    stubPictures();
+    drawPage({
+      ...PAGE,
+      photos: [
+        { id: HIDDEN_PHOTO, place: 'facilities', width: 1200, height: 800, small: null, uploadKey: HIDDEN_PHOTO },
+        { id: PHOTO, place: 'main', width: 1200, height: 800, small: null, uploadKey: PHOTO },
+      ],
+      reach: { address: true, phone: false, whatsapp: false, email: true },
+      offer: { title: 'Summer deal', line: '', ends: '2020-08-31' },
+    });
+    const panel = await openCard();
+    await waitFor(() => expect(lastCard()).toBeDefined());
+    expect(within(panel).getAllByRole('button', { name: /^Photo \d of \d$/ })).toHaveLength(1);
+    expect(lastCard().words).toMatchObject({ hook: { title: 'Train hard, feel strong', sub: null }, place: '12 Mill Road, Leeds', phone: null });
+    expect(JSON.stringify(lastCard().words)).not.toMatch(/hello@ironhouse|Summer deal/);
+    expect(fetched.urls.map((one) => one.url).join(' ')).not.toContain(HIDDEN_PHOTO);
+  });
+
+  it('the photo and logo are read through the business’s own signed-in address, never the website’s, once each however often the card is drawn', async () => {
+    stubPictures();
+    drawPage({ ...PAGE, photos: [{ id: PHOTO, place: 'main', width: 1200, height: 800, small: null, uploadKey: PHOTO }], logo: { id: LOGO, width: 400, height: 200 } });
+    const panel = await openCard();
+    await waitFor(() => expect(lastCard()?.photo).toBeTruthy());
+    fireEvent.click(within(panel).getByRole('radio', { name: 'To post' }));
+    fireEvent.click(within(panel).getByRole('radio', { name: 'Clean' }));
+    await waitFor(() => expect(lastCard()).toMatchObject({ design: 'clean', size: 'post' }));
+    const photoReads = fetched.urls.filter((one) => one.url.endsWith(`/v1/orgs/${GYM}/page/photos/${PHOTO}`));
+    const logoReads = fetched.urls.filter((one) => one.url.endsWith(`/v1/orgs/${GYM}/page/logo/${LOGO}`));
+    // The small picture beside Get your card reads them once too: twice each at most, never once per drawing.
+    expect(photoReads.length).toBeGreaterThanOrEqual(1);
+    expect(photoReads.length).toBeLessThanOrEqual(2);
+    expect(logoReads.length).toBeLessThanOrEqual(2);
+    expect(fetched.urls.every((one) => one.credentials === 'include' && !one.url.includes('/v1/public/'))).toBe(true);
+    expect(within(panel).getByRole('button', { name: 'Photo 1 of 1' }).querySelector('img').getAttribute('src')).toContain(`/v1/orgs/${GYM}/page/photos/${PHOTO}`);
+  });
+
+  it('a photo that could not be loaded says so, with Try again, which reads it again', async () => {
+    stubPictures();
+    fetched.fail.add(PHOTO);
+    drawPage({ ...PAGE, photos: [{ id: PHOTO, place: 'main', width: 1200, height: 800, small: null, uploadKey: PHOTO }] });
+    const panel = await openCard();
+    const missing = await within(panel).findByTestId('card-picture-missing');
+    expect(missing.textContent).toContain('Your photo could not be loaded, so your card shows your colour.');
+    expect(lastCard().photo).toBeNull();
+    fetched.fail.clear();
+    fireEvent.click(within(missing).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(lastCard().photo).toBeTruthy());
+    expect(within(panel).queryByTestId('card-picture-missing')).toBeNull();
   });
 
   it('a point ticked that the design has no room for is named, never left off without a word', async () => {
@@ -209,8 +278,8 @@ describe('the business picks, never types', () => {
 
 describe('Your card is seen first: a box of its own at the top, with a picture of the business’s own card', () => {
   it('above the link, with the picture drawn from its own website, square, for its own address', async () => {
-    window.createImageBitmap = vi.fn();
-    try {
+    stubPictures();
+    {
       drawPage();
       const box = await screen.findByTestId('your-card');
       const link = screen.getByLabelText('Link to your website');
@@ -221,8 +290,6 @@ describe('Your card is seen first: a box of its own at the top, with a picture o
       const sketch = drawn.cards.find((card) => card.sketch);
       expect(sketch).toMatchObject({ address: ADDRESS, slug: 'iron-house', design: 'calm', size: 'post', name: 'Iron House' });
       expect(sketch.words.hook.title).toBe('First month half price');
-    } finally {
-      delete window.createImageBitmap;
     }
   });
 

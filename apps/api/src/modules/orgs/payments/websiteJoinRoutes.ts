@@ -20,7 +20,7 @@ import type { RobotCheck } from "../gymPage/robotCheck.js";
 import { parseOr400 } from "../posts/routes.js";
 import type { PaymentsDeps } from "./service.js";
 import * as join from "./websiteJoin.js";
-import { countJoinAsked } from "../gymPage/visits.js";
+import { countJoinAskedOnce } from "../gymPage/visits.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 /** A whole gym on its own wi-fi is ONE internet address: 200 people joining in an hour (ROADMAP Stage 4 item 10) are all
@@ -71,8 +71,7 @@ export function registerWebsiteJoinRoutes(app: FastifyInstance, deps: WebsiteJoi
    *  often Pay is pressed again for it. Never in the way of the payment: Redis down, or the count failing, counts nothing. */
   const countPaymentPage = async (req: FastifyRequest, slug: string, paymentId: string, from: unknown): Promise<void> => {
     try {
-      if ((await deps.redis.setNx(`website_join_asked:${paymentId}`, 7 * 24 * 60 * 60, "1")) !== true) return;
-      await countJoinAsked(deps.sql, slug, from, deps.now());
+      await countJoinAskedOnce(deps, slug, paymentId, from, deps.now());
     } catch (err) {
       req.log.warn({ event: "website_visit.asked_not_counted", err }, "a join's visit was not counted");
     }
