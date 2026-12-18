@@ -1,6 +1,9 @@
+import { MEDIA_FILE, readMediaShown } from "@app/shared";
 import * as Crypto from "expo-crypto";
 import { Directory, File, Paths } from "expo-file-system";
+import { deleteAsync, getInfoAsync, readDirectoryAsync } from "expo-file-system/legacy";
 import type { PhotoSignIn } from "../screens/gym/photoFiles";
+import { dayOf, ROOM_BYTES, toRemove, type KeptOne } from "./mediaRoom";
 
 /** An exercise's own picture, clip (62a) and voice (53k) on the phone. Each is the app's content, named by its own sha256, so it is
  *  kept by that name in the app's documents folder, for everybody signed in on this phone, and never asked for again.
@@ -12,16 +15,140 @@ import type { PhotoSignIn } from "../screens/gym/photoFiles";
 export const mediaPath = (file: string): string => `/v1/library/media/${file}`;
 
 const folder = () => new Directory(Paths.document, "library-media");
-const NAMED = /^[0-9a-f]{64}\.(?:webp|mp4|m4a)$/;
+const NAMED = MEDIA_FILE;
 
-/** The file's address on this phone when it has come; null until then, and for a name that is not one. */
+// The whole folder is read through Expo's older file calls, by name (53m-ii, measured on Kd's phone with 1,329 files): the newer
+// calls make an object of each file on the app's own thread, and listing the folder that way held the app 1,519 ms and its names
+// 698 ms more, each file's size and date 0.8 ms a file; the older calls listed it in 21 ms and read its whole size in 40 ms, on
+// the phone's own threads, the app free meanwhile. A file by itself (shown, downloaded, deleted) keeps the newer calls.
+const folderUri = (here: Directory): string => here.uri.replace(/\/+$/, "");
+
+/** The file's address on this phone when it has come; null until then, and for a name that is not one. Every screen that shows
+ *  a kept file looks it up here, so this is where it is marked shown (53m-ii). */
 export function keptMedia(file: string): string | null {
   if (!NAMED.test(file)) return null;
   try {
     const kept = new File(folder(), file);
-    return kept.exists ? kept.uri : null;
+    if (!kept.exists) return null;
+    markShown(file);
+    return kept.uri;
   } catch {
     return null;
+  }
+}
+
+/** The day each kept file was last shown (53m-ii), in one small note in the same folder: past the room, the file shown longest
+ *  ago goes first. It names nobody. A file is marked once each time the app is opened, never at each drawing of a screen, and
+ *  the note is written a few seconds after the first mark, with every mark made by then. */
+const SHOWN_NOTE = "shown.json";
+/** How long after the first mark the note is written: short in a test that waits for it. */
+export const shownTiming = { writeMs: 5_000 };
+let shown = new Map<string, number>();
+/** Shown since the app was opened: never removed while it stays open, as a screen may be showing it. */
+let shownNow = new Set<string>();
+let shownRead: Promise<void> | null = null;
+let shownChanged = false;
+let shownTimer: ReturnType<typeof setTimeout> | null = null;
+let shownWriting: Promise<void> = Promise.resolve();
+const today = () => dayOf(Date.now());
+
+function readShown(): Promise<void> {
+  shownRead ??= (async () => {
+    let raw: unknown = null;
+    try {
+      const note = new File(folder(), SHOWN_NOTE);
+      if (note.exists) raw = JSON.parse(await note.text());
+    } catch {
+      // A note that cannot be read: every file counts from the day it came.
+    }
+    // A mark made while the note was read stands.
+    shown = new Map([...readMediaShown(raw), ...shown]);
+  })();
+  return shownRead;
+}
+
+function markShown(file: string): void {
+  if (shownNow.has(file)) return;
+  shownNow.add(file);
+  const day = today();
+  if (shown.get(file) === day) return;
+  shown.set(file, day);
+  shownChanged = true;
+  shownTimer ??= setTimeout(() => {
+    shownTimer = null;
+    void writeShown();
+  }, shownTiming.writeMs);
+}
+
+/** Writes the note of what was shown, where it changed: to a second file moved over the first, so a phone that dies between the
+ *  two still reads a whole note. Never throws. */
+export function writeShown(): Promise<void> {
+  shownWriting = shownWriting
+    .then(async () => {
+      await readShown();
+      if (!shownChanged) return;
+      shownChanged = false;
+      const here = folder();
+      if (!here.exists) return;
+      const next = new File(here, `${SHOWN_NOTE}.next`);
+      if (next.exists) next.delete();
+      next.create();
+      next.write(JSON.stringify(Object.fromEntries(shown)));
+      await next.move(new File(here, SHOWN_NOTE), { overwrite: true });
+    })
+    .catch(() => undefined);
+  return shownWriting;
+}
+
+/** How many files' sizes are asked for together: the phone answers each on its own threads. */
+const INFO_AT_ONCE = 64;
+
+/** Keeps the downloads within their room (53m-ii): under it, one look at the folder's size and nothing more. Past it, the files
+ *  are listed and the one shown longest ago goes, then the next, until it fits; never one `protect` names (read only past the
+ *  room: every file of an exercise someone on this phone uses), one shown since the app was opened, or one being downloaded.
+ *  Returns how many it removed; never throws. */
+export async function keepToRoom(protect: () => Promise<ReadonlySet<string>>, room: number = ROOM_BYTES): Promise<number> {
+  try {
+    const here = folder();
+    if (!here.exists) return 0;
+    const base = folderUri(here);
+    const whole = await getInfoAsync(base);
+    if (!whole.exists || whole.size <= room) return 0;
+    const [kept, names] = await Promise.all([protect(), readDirectoryAsync(base), readShown()]);
+    const files: KeptOne[] = [];
+    for (let at = 0; at < names.length; at += INFO_AT_ONCE) {
+      const some = names.slice(at, at + INFO_AT_ONCE);
+      const infos = await Promise.all(some.map((name) => getInfoAsync(`${base}/${name}`).catch(() => null)));
+      some.forEach((name, i) => {
+        const info = infos[i];
+        if (info === undefined || info === null || !info.exists || info.isDirectory) return;
+        // Its time in seconds, as the older calls give it.
+        files.push({ name, bytes: info.size, shownDay: shown.get(name) ?? dayOf(info.modificationTime * 1000) });
+      });
+    }
+    let removed = 0;
+    for (const name of toRemove(files, (name) => kept.has(name) || shownNow.has(name) || asked.has(name), room)) {
+      // A screen may have shown it, or asked for it again, while the folder was read.
+      if (shownNow.has(name) || asked.has(name)) continue;
+      try {
+        await deleteAsync(`${base}/${name}`, { idempotent: true });
+        removed += 1;
+        if (shown.delete(name)) shownChanged = true;
+      } catch {
+        // Left for the next look.
+      }
+    }
+    // What is no longer in the folder is no longer noted.
+    const present = new Set(files.map((f) => f.name));
+    for (const name of [...shown.keys()]) {
+      if (present.has(name)) continue;
+      shown.delete(name);
+      shownChanged = true;
+    }
+    await writeShown();
+    return removed;
+  } catch {
+    return 0;
   }
 }
 
@@ -76,35 +203,41 @@ function inTurn<T>(lane: Lane, job: () => Promise<T>): Promise<T> {
   });
 }
 
-/** Forgets the downloads in flight and waiting (a test's fresh start). */
+/** Forgets the downloads in flight and waiting, and what was shown (a test's fresh start, as a new open of the app). */
 export function forgetAskedMedia(): void {
   asked.clear();
   pictures = newLane();
   voices = newLane();
+  if (shownTimer !== null) clearTimeout(shownTimer);
+  shownTimer = null;
+  shown = new Map();
+  shownNow = new Set();
+  shownRead = null;
+  shownChanged = false;
 }
 
 /** Deletes every kept picture, clip and voice clip the Library no longer names, and every unfinished download nobody is making. A
  *  file being downloaded now is never touched. `named`: every file the newest Library names. Never throws; returns how
  *  many it removed. */
-export function cleanMedia(named: ReadonlySet<string>): number {
-  let inside: (Directory | File)[];
+export async function cleanMedia(named: ReadonlySet<string>): Promise<number> {
+  let names: string[];
+  let base: string;
   try {
     const here = folder();
     if (!here.exists) return 0;
-    inside = here.list();
+    base = folderUri(here);
+    names = await readDirectoryAsync(base);
   } catch {
     return 0;
   }
   let removed = 0;
-  for (const one of inside) {
-    if (!(one instanceof File)) continue;
-    const name = one.name;
+  for (const name of names) {
     const unfinished = name.endsWith(".part");
     const of = unfinished ? name.slice(0, -".part".length) : name;
     if (asked.has(of)) continue;
     if (!unfinished && (!NAMED.test(name) || named.has(name))) continue;
     try {
-      one.delete();
+      await deleteAsync(`${base}/${name}`, { idempotent: true });
       removed += 1;
     } catch {
       // Left for the next clean-up.
@@ -157,5 +290,6 @@ async function download(apiUrl: string, file: string, signIn: PhotoSignIn, hash:
   }
   const kept = new File(here, file);
   await part.move(kept, { overwrite: true });
+  markShown(file);
   return kept.uri;
 }
