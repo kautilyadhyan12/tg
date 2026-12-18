@@ -199,6 +199,9 @@ export const colours = {
   /** The camera's picture under the words at its foot and top, so they read over any room. */
   cameraShade: "rgba(10,9,8,0.75)",
   cameraShadeClear: "rgba(10,9,8,0)",
+  /** Over the camera question's picture (53m-i, Kd's drawing): the frame dimmed, so the camera's white lines read on its light
+   *  wall as they do on a room. */
+  stillDim: "rgba(10,9,8,0.3)",
   /** A share card (39a, Kd's drawing of 2026-12-06): the near-black its corners and a poster's foot are shaded with (the
    *  card sets how clear), the black over its top, the dark edge round its words and its route, the day after its title,
    *  the KWAZO mark's cream, and the grey squares that show where a sticker is clear. */
@@ -308,6 +311,10 @@ export function clockShade(clock: number, below: number): string {
  *  and running into the page's black at its foot; never over the person. */
 export const wholePictureFade =
   "linear-gradient(to bottom, rgba(10,9,8,0.55) 0%, rgba(10,9,8,0) 12%, rgba(10,9,8,0) 94%, rgba(10,9,8,1) 100%)";
+/** Over the camera question's picture (53m-i, Kd's drawing): darker under the phone's clock, clear over the body, and running
+ *  into the page's black under the question's words. */
+export const stillFade =
+  "linear-gradient(to bottom, rgba(10,9,8,0.55) 0%, rgba(10,9,8,0) 18%, rgba(10,9,8,0) 80%, rgba(10,9,8,0.86) 92%, rgba(10,9,8,1) 100%)";
 /** How much of a whole picture's height its fade takes from clear to the page's black: its last 6%. */
 export const wholePictureBlackFoot = 0.06;
 /** The same at the top of a workout (62b): darker and deeper at the top, where the workout's name, its time, Pause and End

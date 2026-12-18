@@ -1,8 +1,8 @@
 import type { Say } from "@app/movement";
 import type { SavedSet, WorkoutRun } from "@app/shared";
 import { useCameraPermissions } from "expo-camera";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Linking, StyleSheet, View, useWindowDimensions } from "react-native";
+import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { AppState, Linking, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cameraFor, cameraLocked, coaches, type CameraExercise } from "../../camera/cameraExercises";
 import { FOLLOW_TICK_MS, followPress, followSounds, startFollow, type Follow, type FollowPress } from "../../camera/followAlong";
@@ -20,12 +20,14 @@ import { Button } from "../../look/Button";
 import { CAMERA_OFF } from "../../look/cameraWords";
 import { colours, shadows, sizes } from "../../look/colours";
 import { Icon } from "../../look/Icon";
+import { usePageSize } from "../../look/Sides";
 import { followDigits } from "../../look/sizing";
 import { fonts, Txt } from "../../look/Txt";
 import { soundNative } from "../../sound/soundNative";
 import { Led } from "../library/Records";
 import { BoxFoot, BoxPills, BoxRows, BoxSheet, CameraBox, Pill, Row, type BoxPlan } from "../camera/CameraBox";
 import { CameraPrivacy } from "../camera/CameraPrivacy";
+import { QuestionPicture, type Tracked } from "../camera/QuestionPicture";
 import { CameraSet, REPS_BOX_WORDS, TIME_BOX_WORDS } from "../camera/CameraSet";
 import { CAMERA_OFF_WORDS, FollowAlong, FollowBox, FollowDone } from "../camera/FollowAlong";
 import { useReference } from "../camera/Reference";
@@ -109,8 +111,13 @@ const proWordsOf = (camera: CameraExercise | null): string => cameraWithProWords
  *  own screen; asked once a workout, its answer kept for the exercises after it, which the box says where there are any (53j; Kd,
  *  2026-12-17). On the free plan, for an exercise that is not its movement's starter
  *  (21e-iv-b), it is asked as for everybody, and choosing the camera says, in this box, that it comes with KWAZO Pro, with See
- *  KWAZO Pro and Count manually (Kd's click-through: "option should as before when tap camera option shows see kwazo pro"). */
-export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) => void }) {
+ *  KWAZO Pro and Count manually (Kd's click-through: "option should as before when tap camera option shows see kwazo pro").
+ *  Since 53m-i, where the exercise's own picture for the question is on the phone, the question is Kd's drawing
+ *  (`docs/design/phone/pages/camera-question.webp`): the picture from the top of the phone with the camera's lines on the body,
+ *  the same words under it. Whether it is the picture or the box is decided once for each exercise, as the question opens, so
+ *  a picture that comes while it is read never changes the screen under the person; `tracked` is "reading" until the Library
+ *  kept on the phone has been read. */
+export function CameraAsk({ run, press, tracked }: { run: WorkoutRun; press: (p: Press) => void; tracked: Tracked | null | "reading" }) {
   const insets = useSafeAreaInsets();
   const { exercise } = setOf(run);
   const camera = cameraFor(exercise.exercise, exercise.measuredIn);
@@ -126,58 +133,113 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
   });
   // The camera's own settings matter only where it can start.
   const off = start.off && !locked;
+  const picture = useQuestionPicture(tracked);
+  if (picture === "reading") return <View style={StyleSheet.absoluteFill} />;
+  const page = picture !== null;
+  const words = (
+    <>
+      {/* The title, what the camera does and what stays private start on one line down the box, each icon in the column beside it
+          (Kd, 2026-12-17: "scatered arouund not propel allignment"); the buttons and what the answer holds for are in its middle.
+          On the page of Kd's drawing (53m-i) there is no icon beside the title: the picture is the camera's. */}
+      <View style={page ? styles.pageHead : styles.askHead}>
+        {page ? null : (
+          <View style={styles.askIcon}>
+            <Icon name={off ? "cameraOff" : "camera"} size={24} colour="orangeLight" />
+          </View>
+        )}
+        <View style={styles.grow}>
+          {off ? <Txt kind="eyebrow">{exercise.name.toUpperCase()}</Txt> : null}
+          <Txt kind={page ? "h1" : "h2"}>{off ? CAMERA_OFF.title : exercise.name}</Txt>
+        </View>
+      </View>
+      <Txt kind="strong" style={page ? styles.pageLine : styles.askLine}>
+        {pro ? proWordsOf(camera) : off ? CAMERA_OFF.line : askLine(exercise.measuredIn, camera !== null && coaches(camera))}
+      </Txt>
+      {off || pro ? null : (
+        <>
+          <View style={page ? styles.pageSplit : styles.askSplit} />
+          {page ? <CameraPrivacy /> : <CameraPrivacy column={ASK_COLUMN} gap={ASK_GAP} />}
+        </>
+      )}
+      <View style={page ? styles.pageFoot : styles.askFoot}>
+        {pro ? (
+          <SeeProButton />
+        ) : (
+          <Button
+            label={off ? OPEN_SETTINGS : START_WITH_CAMERA}
+            raised
+            wide
+            onPress={locked ? () => { setProFor(run.ex); } : off ? () => void Linking.openSettings() : start.go}
+          />
+        )}
+        <Button
+          label={COUNT_MANUALLY}
+          kind="link"
+          style={styles.askSecond}
+          onPress={() => {
+            // The camera wanted, and this exercise's left to KWAZO Pro: the ones the camera may count are still counted by it.
+            press(pro ? { kind: "way", way: "hand", choice: "camera" } : { kind: "way", way: "hand" });
+          }}
+        />
+        {off || pro || !more ? null : (
+          <Txt kind="small" style={styles.centre}>
+            {ASK_ONCE}
+          </Txt>
+        )}
+      </View>
+    </>
+  );
+  if (picture !== null) return <AskPage uri={picture.uri} tracked={picture.tracked}>{words}</AskPage>;
   return (
     <View style={StyleSheet.absoluteFill}>
       <View style={styles.scrim} />
       <View testID="camera-ask" accessibilityViewIsModal style={[styles.sheet, { paddingBottom: insets.bottom + 24 }]}>
         <View style={styles.grab} />
-        <View style={styles.askHead}>
-          <View style={styles.askIcon}>
-            <Icon name={off ? "cameraOff" : "camera"} size={24} colour="orangeLight" />
-          </View>
-          <View style={styles.grow}>
-            {off ? <Txt kind="eyebrow">{exercise.name.toUpperCase()}</Txt> : null}
-            <Txt kind="h2">{off ? CAMERA_OFF.title : exercise.name}</Txt>
-          </View>
-        </View>
-        {/* The title, what the camera does and what stays private start on one line down the box, each icon in the column beside it
-            (Kd, 2026-12-17: "scatered arouund not propel allignment"); the buttons and what the answer holds for are in its middle. */}
-        <Txt kind="strong" style={styles.askLine}>
-          {pro ? proWordsOf(camera) : off ? CAMERA_OFF.line : askLine(exercise.measuredIn, camera !== null && coaches(camera))}
-        </Txt>
-        {off || pro ? null : (
-          <>
-            <View style={styles.askSplit} />
-            <CameraPrivacy column={ASK_COLUMN} gap={ASK_GAP} />
-          </>
-        )}
-        <View style={styles.askFoot}>
-          {pro ? (
-            <SeeProButton />
-          ) : (
-            <Button
-              label={off ? OPEN_SETTINGS : START_WITH_CAMERA}
-              raised
-              wide
-              onPress={locked ? () => { setProFor(run.ex); } : off ? () => void Linking.openSettings() : start.go}
-            />
-          )}
-          <Button
-            label={COUNT_MANUALLY}
-            kind="link"
-            style={styles.askSecond}
-            onPress={() => {
-              // The camera wanted, and this exercise's left to KWAZO Pro: the ones the camera may count are still counted by it.
-              press(pro ? { kind: "way", way: "hand", choice: "camera" } : { kind: "way", way: "hand" });
-            }}
-          />
-          {off || pro || !more ? null : (
-            <Txt kind="small" style={styles.centre}>
-              {ASK_ONCE}
-            </Txt>
-          )}
-        </View>
+        {words}
       </View>
+    </View>
+  );
+}
+
+/** The question's picture, looked for once, as the question opens (it is made again for each exercise): on the phone, or none
+ *  (53l's box), and held so: a picture that comes while the question is read changes nothing. "reading" until the Library kept
+ *  on the phone has been read. */
+function useQuestionPicture(tracked: Tracked | null | "reading"): { uri: string; tracked: Tracked } | null | "reading" {
+  const look = (t: Tracked | null) => (t === null ? null : keptMedia(t.file));
+  const [held, setHeld] = useState<{ uri: string | null } | null>(() => (tracked === "reading" ? null : { uri: look(tracked) }));
+  useEffect(() => {
+    if (held === null && tracked !== "reading") setHeld({ uri: look(tracked) });
+  }, [held, tracked]);
+  if (held === null || tracked === "reading") return "reading";
+  return held.uri === null || tracked === null ? null : { uri: held.uri, tracked };
+}
+
+/** The room the question's words reach up into the picture, over its darkened foot (Kd's drawing). */
+const PAGE_OVERLAP = 28;
+/** The picture's band is never shorter than this share of the screen: on a small phone at its largest text the page scrolls. */
+const PAGE_BAND_LEAST = 0.38;
+
+/** The question as Kd's drawing has it (53m-i): a page of its own over the workout, the exercise's picture from the top of the
+ *  phone and the question's words under it, reaching up into its darkened foot; on a phone too short for both, it scrolls. */
+function AskPage({ uri, tracked, children }: { uri: string; tracked: Tracked; children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  const { width, height } = usePageSize();
+  const [wordsTall, setWordsTall] = useState<number | null>(null);
+  const band = Math.round(Math.max(height * PAGE_BAND_LEAST, height - (wordsTall ?? height * (1 - PAGE_BAND_LEAST * 1.5)) + PAGE_OVERLAP));
+  return (
+    <View testID="camera-ask" accessibilityViewIsModal style={[StyleSheet.absoluteFill, styles.page]}>
+      <ScrollView bounces={false} overScrollMode="never" contentContainerStyle={styles.pageScroll}>
+        <QuestionPicture uri={uri} tracked={tracked} width={width} height={band} clearTop={insets.top + 12} clearFoot={Math.round(band * 0.18)} />
+        <View
+          testID="camera-ask-words"
+          onLayout={(e) => {
+            setWordsTall(Math.round(e.nativeEvent.layout.height));
+          }}
+          style={[styles.pageWords, { marginTop: -PAGE_OVERLAP, paddingBottom: insets.bottom + 24 }]}
+        >
+          {children}
+        </View>
+      </ScrollView>
     </View>
   );
 }
@@ -705,6 +767,13 @@ const styles = StyleSheet.create({
   askSplit: { height: 1, backgroundColor: colours.lineStrong, marginLeft: ASK_COLUMN + ASK_GAP, marginVertical: 6 },
   // The main button as wide as the box on every phone, Count manually under it: one shape, whatever the phone's width or text.
   askFoot: { alignItems: "center", gap: 2, marginTop: 14 },
+  // The page of Kd's drawing (53m-i): its words in one column from the page's edge, the title alone on its line.
+  pageScroll: { flexGrow: 1 },
+  pageWords: { paddingHorizontal: sizes.edge + 4, gap: 10 },
+  pageHead: { flexDirection: "row" },
+  pageLine: { fontFamily: fonts.medium, marginTop: -2 },
+  pageSplit: { height: 1, backgroundColor: colours.lineStrong, marginVertical: 8 },
+  pageFoot: { alignItems: "center", gap: 2, marginTop: 14 },
   // A button of words stands at its own left unless told otherwise.
   askSecond: { alignSelf: "center" },
   centre: { textAlign: "center" },

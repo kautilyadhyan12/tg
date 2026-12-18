@@ -205,8 +205,9 @@ describe("62a: each exercise's own picture", () => {
     // An exercise with no picture of its own keeps the app's picture of its kind; one whose picture has not come keeps it too.
     expect(screen.getByTestId("kind-picture-plank")).toBeTruthy();
     expect(screen.getByTestId("kind-picture-squat")).toBeTruthy();
-    // Only what the list's own files name is asked for: the squat's real picture (65a) among them, never a guess.
-    const squatPicture = (JSON.parse(readFileSync(`${FOLDER}squat.json`, "utf8")) as { picture: { file: string } }).picture.file;
+    // Only what the list's own files name is asked for: the squat's real picture (65a) among them, never a guess; since 53m-i
+    // the small one made for the lists.
+    const squatPicture = (JSON.parse(readFileSync(`${FOLDER}squat.json`, "utf8")) as { picture: { small: { file: string } } }).picture.small.file;
     expect(asked.map((a) => a.url).sort()).toEqual([rdlFile, gobletFile, squatPicture].map((f) => `${extra.apiUrl}/v1/library/media/${f}`).sort());
     expect(asked.every((a) => a.auth?.startsWith("Bearer ") === true)).toBe(true);
   });
@@ -279,6 +280,34 @@ describe("62a: each exercise's own picture", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Add to workout" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Open My Workout" }));
     expect((await screen.findAllByTestId("own-picture-kettlebell_goblet_squat")).length).toBeGreaterThan(0);
+  });
+
+  it("53m-i: the lists show the small picture made for them, never asking for the full one; the exercise's page shows the full one", async () => {
+    const SMALL = "the goblet squat's small picture";
+    const smallFile = `${sha(SMALL)}.webp`;
+    served.set(gobletFile, GOBLET);
+    served.set(smallFile, SMALL);
+    served.set(rdlFile, RDL);
+    const goblet = withOwn("kettlebell_goblet_squat.json", gobletFile, "#D5D5D5");
+    const small = { ...goblet, picture: { ...(goblet.picture as Record<string, unknown>), small: { file: smallFile, width: 244, height: 432, bytes: 30 } } };
+    // The deadlift's was published before: its list shows its full picture, as before.
+    const body = download([small, withOwn("dumbbell_romanian_deadlift.json", rdlFile, "#D1D1D1")]);
+    await openLibrary(libraryServer({ library: () => ({ status: 200, body }) }).ask);
+    const card = await screen.findByTestId("own-picture-kettlebell_goblet_squat");
+    expect(uriOf(card).endsWith(smallFile)).toBe(true);
+    expect(uriOf(await screen.findByTestId("own-picture-dumbbell_romanian_deadlift")).endsWith(rdlFile)).toBe(true);
+    await settle(50);
+    const urls = () => asked.map((a) => a.url.slice(a.url.lastIndexOf("/") + 1));
+    expect(urls()).toContain(smallFile);
+    expect(urls()).not.toContain(gobletFile);
+    // Its own page: the picture itself, whole.
+    await openExercise(/^Kettlebell Goblet Squat,/);
+    expect(uriOf(await screen.findByTestId("page-picture-kettlebell_goblet_squat")).endsWith(gobletFile)).toBe(true);
+    // My Workout's row is a list: the small one again.
+    await fireEvent.press(screen.getByRole("button", { name: "Add to workout" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Open My Workout" }));
+    const rows = await screen.findAllByTestId("own-picture-kettlebell_goblet_squat");
+    expect(rows.map(uriOf).every((uri) => uri.endsWith(smallFile))).toBe(true);
   });
 
   // 65a: Kd's later pictures stand the person on a floor before a wall. One colour round them, the wall's, stopped the floor

@@ -2,7 +2,7 @@
 // opens at once and works with no internet after the first open. It is the same list for everybody, so the
 // file names nobody. Each open asks the server for a newer copy with the one it holds; "not changed" costs
 // a few bytes.
-import { readPhoneLibrary, type PhoneLibrary } from "@app/shared";
+import { readPhoneLibrary, type PhoneLibrary, type PhoneLibraryEntry } from "@app/shared";
 import type { Answer, Request, Shape } from "../session/calls";
 
 export const LIBRARY_PATH = "/v1/library";
@@ -79,12 +79,19 @@ export function voiceFiles(voice: { name: string | null; howTo: string | null } 
   return [voice?.name, voice?.howTo].filter((f): f is string => typeof f === "string");
 }
 
+/** The picture a list shows (53m-i): the small one made for the lists, where the Library sends one, else the picture itself
+ *  (an exercise published before). A list of 2000 exercises asked for every full picture was about 84 MB on a phone. */
+export const listFile = (picture: PhoneLibraryEntry["picture"]): string | null => picture?.small?.file ?? picture?.file ?? null;
+
 /** Every picture, clip and voice clip the Library names, of every exercise in it, live or not: a workout in progress may hold an
- *  exercise the Library has since taken off its list, and its files stay while the download still names them. */
+ *  exercise the Library has since taken off its list, and its files stay while the download still names them. The small
+ *  picture for the lists and the camera question's picture too (53m-i), or the clean-up would delete them. */
 export function mediaNames(library: PhoneLibrary): Set<string> {
   const names = new Set<string>();
   for (const e of library.exercises) {
     if (e.picture !== null) names.add(e.picture.file);
+    if (e.picture !== null && e.picture.small !== null) names.add(e.picture.small.file);
+    if (e.tracked !== null) names.add(e.tracked.file);
     if (e.clip !== null) names.add(e.clip.file);
     for (const file of voiceFiles(e.voice)) names.add(file);
   }

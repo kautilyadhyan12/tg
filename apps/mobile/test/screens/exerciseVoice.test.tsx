@@ -41,6 +41,7 @@ function library() {
     ...(JSON.parse(readFileSync(`${FOLDER}${id}.json`, "utf8")) as Record<string, unknown>),
     picture: null,
     clip: null,
+    tracked: null,
     voice: { name: fileOf(id, "name"), howTo: fileOf(id, "howTo") },
     status: "live",
     met: 3,

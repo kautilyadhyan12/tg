@@ -28,7 +28,7 @@ import { ClipOver } from "../library/ExerciseClip";
 import { useCameraReach } from "../library/useCameraReach";
 import { useKeepMedia, useOwnPicture, type OwnClip, type OwnPicture } from "../library/ExerciseImage";
 import { Led } from "../library/Records";
-import { useNamed } from "../library/useLibrary";
+import { useNamedRead } from "../library/useLibrary";
 import { PlateFace } from "../library/WeightPlate";
 import { HeartMonitorSheet } from "../../heart/HeartMonitor";
 import { HeartPill } from "../../heart/HeartPill";
@@ -148,11 +148,16 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
   const last = run.done[run.done.length - 1];
   const done = run.done.length;
   // The exercise's own picture and clip (62b), from the Library kept on the phone: in a rest, the exercise coming up next.
-  // Every exercise's are asked for as the workout opens, so none is missing later with no internet.
-  const named = useNamed();
+  // Every exercise's are asked for as the workout opens, so none is missing later with no internet: its small picture for the
+  // workout's list and the camera question's picture too (53m-i).
+  const { named, read } = useNamedRead();
   const own = named(exercise.exercise);
   const files = useMemo(
-    () => run.exercises.flatMap((e) => { const n = named(e.exercise); return [n.picture?.file, n.clip?.file].filter((f): f is string => f !== undefined); }),
+    () =>
+      run.exercises.flatMap((e) => {
+        const n = named(e.exercise);
+        return [n.picture?.file, n.picture?.small?.file, n.clip?.file, n.tracked?.file].filter((f): f is string => typeof f === "string");
+      }),
     [run.exercises, named],
   );
   useKeepMedia(files);
@@ -444,7 +449,8 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
             to the hand: else nobody would know why the camera did not come on (53j). */}
         {inSet && !run.paused && offerCamera && ((starterOnly && proSaidFor === run.ex) || (run.set === 0 && proOnly(run, starterOnly) && askedAt.current !== run.ex)) ? <CameraProSaid run={run} /> : null}
       </View>
-      {askingWay(run) ? <CameraAsk run={run} press={press} /> : null}
+      {/* Made again for each exercise it asks for: its picture is looked for once, as it opens (53m-i). */}
+      {askingWay(run) ? <CameraAsk key={run.ex} run={run} press={press} tracked={read ? (own.tracked ?? null) : "reading"} /> : null}
       {endSheet}
     </View>
   );

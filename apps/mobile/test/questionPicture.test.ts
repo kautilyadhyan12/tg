@@ -1,0 +1,154 @@
+import { KP, readPhoneLibrary } from "@app/shared";
+import { readdirSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { BODY_RULES, BODY_SIZES } from "../src/camera/skeleton";
+import { bodyShapes, cornersPath, STILL_ZOOM_MOST, stillPlace, type StillPoint } from "../src/camera/stillBody";
+import { listFile, mediaNames } from "../src/library/store";
+
+// The camera question's picture (ROADMAP Stage 5 53m-i; Kd's drawing docs/design/phone/pages/camera-question.webp), the rules
+// that need no screen: the body drawn by the camera's own rules and sizes, where the picture sits so the body is seen whole on
+// every phone, which file a list shows, and that the clean-up keeps both new pictures. The cases are the Library's own 13
+// exercises, their points read by the phone's own model on the laptop, on four phones.
+
+const FOLDER = `${__dirname}/../../../packages/shared/library/exercises/`;
+interface RealTracked {
+  id: string;
+  width: number;
+  height: number;
+  points: StillPoint[] | null;
+}
+const REAL: RealTracked[] = readdirSync(FOLDER).flatMap((name) => {
+  const file = JSON.parse(readFileSync(`${FOLDER}${name}`, "utf8")) as { id: string; tracked?: { width: number; height: number; points: StillPoint[] | null } };
+  return file.tracked === undefined ? [] : [{ id: file.id, ...file.tracked }];
+});
+
+describe("the camera's own drawing, on a still picture", () => {
+  const seen = (given: Partial<Record<number, [number, number]>>): StillPoint[] => Array.from({ length: 33 }, (_, k) => given[k] ?? null);
+  const same = (p: readonly [number, number]) => p;
+
+  it("a line only where both its ends are seen, a ring on each joint seen, none on a point not seen", () => {
+    const shapes = bodyShapes(seen({ [KP.left_shoulder]: [10, 10], [KP.left_elbow]: [10, 20], [KP.left_hip]: [20, 40] }), BODY_RULES, same);
+    // The upper arm (both ends seen) and the trunk's side (shoulder to hip); not the forearm, its wrist unseen.
+    expect(shapes.lines).toEqual([[10, 20, 10, 10], [10, 10, 20, 40]]);
+    expect(shapes.joints).toEqual([[10, 10], [10, 20], [20, 40]]);
+  });
+
+  it("the corners once four joints are seen, standing out a share of the body's height, twice that above, the head inside", () => {
+    expect(bodyShapes(seen({ [KP.left_shoulder]: [10, 10], [KP.left_elbow]: [10, 20], [KP.left_hip]: [20, 40] }), BODY_RULES, same).box).toBeNull();
+    const four = seen({ [KP.nose]: [30, 0], [KP.left_shoulder]: [10, 20], [KP.right_shoulder]: [50, 20], [KP.left_ankle]: [10, 100], [KP.right_ankle]: [50, 100] });
+    const room = 100 * BODY_RULES.room;
+    expect(bodyShapes(four, BODY_RULES, same).box).toEqual({ left: 10 - room, top: 0 - room * 2, right: 50 + room, bottom: 100 + room });
+    // The nose reaches the box up, never across: the camera's own (BodyOverlay).
+    const nosey = seen({ [KP.nose]: [99, 0], [KP.left_shoulder]: [10, 20], [KP.right_shoulder]: [50, 20], [KP.left_ankle]: [10, 100], [KP.right_ankle]: [50, 100] });
+    expect(bodyShapes(nosey, BODY_RULES, same).box?.right).toBe(50 + room);
+  });
+
+  it("each corner's arm is the camera's, never past a quarter of the box's width", () => {
+    expect(cornersPath({ left: 0, top: 0, right: 200, bottom: 300 }, BODY_SIZES.arm)).toBe("M0 26L0 0L26 0M174 0L200 0L200 26M200 274L200 300L174 300M26 300L0 300L0 274");
+    expect(cornersPath({ left: 0, top: 0, right: 40, bottom: 300 }, BODY_SIZES.arm)).toBe("M0 10L0 0L10 0M30 0L40 0L40 10M40 290L40 300L30 300M10 300L0 300L0 290");
+  });
+
+  it("its sizes are the camera's own: the camera screen and the question draw one body", () => {
+    const kotlin = readFileSync(`${__dirname}/../modules/pose-camera/android/src/main/java/expo/modules/posecamera/PoseCameraView.kt`, "utf8");
+    const dp = (name: string) => Number(new RegExp(`private const val ${name} = ([0-9.]+)f`).exec(kotlin)?.[1]);
+    expect(BODY_SIZES).toEqual({ halo: dp("HALO_DP"), glow: dp("GLOW_DP"), line: dp("LINE_DP"), ring: dp("RING_DP"), ringLine: dp("RING_LINE_DP"), dot: dp("DOT_DP"), corner: dp("CORNER_DP"), arm: dp("CORNER_ARM_DP") });
+  });
+});
+
+describe("the picture sits so the body is seen whole, on every phone (the Library's own 13)", () => {
+  // In the screen's points: a phone held upright (411 × 914), Kd's opened folding phone's shape (1812 × 2176 at 420 dpi), a
+  // small phone (720 × 1520 at 320 dpi); the band from its tallest (short words) to the least it is given (the largest text).
+  const PHONES = [
+    ["upright", 411, 914],
+    ["opened folding", 690, 829],
+    ["small", 360, 760],
+  ] as const;
+  const SHARES = [0.62, 0.5, 0.38];
+
+  it("the Library's 13 exercises with a picture each have one, with their points", () => {
+    expect(REAL.map((r) => r.id).sort()).toHaveLength(13);
+    expect(REAL.every((r) => r.points !== null)).toBe(true);
+  });
+
+  it.each(PHONES)("%s: the picture fills the band top to bottom, and every joint and the head lie inside it, under the clock", (_, width, tall) => {
+    for (const share of SHARES) {
+      const height = Math.round(tall * share);
+      const clearTop = 36;
+      const clearFoot = Math.round(height * 0.18);
+      for (const real of REAL) {
+        const points = real.points ?? [];
+        const box = bodyShapes(points, BODY_RULES, ([x, y]) => [x * real.width, y * real.height]).box;
+        const place = stillPlace({ width, height, clearTop, clearFoot }, real, box);
+        const why = `${real.id} on ${String(width)}×${String(height)}`;
+        expect(place.top, why).toBeLessThanOrEqual(0);
+        expect(place.top + place.height, why).toBeGreaterThanOrEqual(height - 0.5);
+        expect(place.scale, why).toBeLessThanOrEqual(Math.max(width / real.width, height / real.height) * STILL_ZOOM_MOST + 1e-9);
+        const drawn = bodyShapes(points, BODY_RULES, ([x, y]) => [place.left + x * place.width, place.top + y * place.height]);
+        const head = points[KP.nose];
+        const all = [...drawn.joints, ...(head === null || head === undefined ? [] : [[place.left + head[0] * place.width, place.top + head[1] * place.height] as const])];
+        for (const [x, y] of all) {
+          expect(x, why).toBeGreaterThanOrEqual(0);
+          expect(x, why).toBeLessThanOrEqual(width);
+          expect(y, why).toBeGreaterThanOrEqual(clearTop * 0.5);
+          expect(y, why).toBeLessThanOrEqual(height - clearFoot * 0.5);
+        }
+      }
+    }
+  });
+
+  it("never narrower than the band but where the body would not fit at its width; Kd's drawing's squat runs edge to edge", () => {
+    for (const [, width, tall] of PHONES) {
+      const height = Math.round(tall * 0.62);
+      const band = { width, height, clearTop: 36, clearFoot: Math.round(height * 0.18) };
+      for (const real of REAL) {
+        const box = bodyShapes(real.points ?? [], BODY_RULES, ([x, y]) => [x * real.width, y * real.height]).box;
+        if (box === null) throw new Error(`${real.id} has no body`);
+        const place = stillPlace(band, real, box);
+        const atWidth = width / real.width;
+        const fitsAtWidth = (box.bottom - box.top) * atWidth <= height - band.clearTop - band.clearFoot && height <= real.height * atWidth;
+        if (fitsAtWidth) expect(place.width, `${real.id} on ${String(width)}`).toBeGreaterThanOrEqual(width - 0.5);
+      }
+    }
+    const squat = REAL.find((r) => r.id === "squat");
+    if (squat === undefined) throw new Error("the squat has no picture");
+    const box = bodyShapes(squat.points ?? [], BODY_RULES, ([x, y]) => [x * squat.width, y * squat.height]).box;
+    const place = stillPlace({ width: 411, height: 567, clearTop: 36, clearFoot: 102 }, squat, box);
+    expect([place.left <= 0, place.left + place.width >= 411]).toEqual([true, true]);
+  });
+
+  it("with no points (lines that read wrong): the picture fills the band from its top, centred across", () => {
+    expect(stillPlace({ width: 411, height: 560, clearTop: 36, clearFoot: 100 }, { width: 720, height: 1280 }, null)).toEqual({ scale: 411 / 720, left: 0, top: 0, width: 411, height: 1280 * (411 / 720) });
+    const wide = stillPlace({ width: 690, height: 400, clearTop: 36, clearFoot: 72 }, { width: 720, height: 1280 }, null);
+    expect([wide.left, wide.top, wide.width]).toEqual([0, 0, 690]);
+  });
+
+  it("a small body far to one side is brought in, but no edge of the picture ever comes inside the band", () => {
+    const place = stillPlace({ width: 411, height: 560, clearTop: 36, clearFoot: 100 }, { width: 720, height: 1280 }, { left: 20, top: 400, right: 120, bottom: 700 });
+    expect(place.scale).toBeCloseTo((411 / 720) * STILL_ZOOM_MOST, 9);
+    expect(place.left).toBe(0);
+    expect(place.top).toBeLessThanOrEqual(0);
+    expect(place.top + place.height).toBeGreaterThanOrEqual(560);
+  });
+});
+
+describe("the lists' picture, and what the clean-up keeps (53m-i)", () => {
+  const sha = (c: string) => c.repeat(64);
+  const picture = { file: `${sha("a")}.webp`, width: 720, height: 1280, ground: "#C0C0C0", wall: null, floor: null };
+
+  it("a list shows the small picture where there is one, else the picture itself (an exercise published before)", () => {
+    expect(listFile({ ...picture, small: { file: `${sha("b")}.webp`, width: 244, height: 432 } })).toBe(`${sha("b")}.webp`);
+    expect(listFile({ ...picture, small: null })).toBe(`${sha("a")}.webp`);
+    expect(listFile(null)).toBeNull();
+  });
+
+  it("every file the Library names stays, the small picture and the question's picture with them, of the real folder too", () => {
+    const real = readdirSync(FOLDER).map((name) => ({ ...(JSON.parse(readFileSync(`${FOLDER}${name}`, "utf8")) as Record<string, unknown>), status: "live", met: 3 }));
+    const library = readPhoneLibrary({ fingerprint: "c".repeat(64), version: 1, list: { exercises: real, camera: [] } });
+    if (library === null) throw new Error("the real folder cannot be read as the phone reads it");
+    const names = mediaNames(library);
+    const smalls = library.exercises.flatMap((e) => (e.picture?.small === null || e.picture?.small === undefined ? [] : [e.picture.small.file]));
+    const questions = library.exercises.flatMap((e) => (e.tracked === null ? [] : [e.tracked.file]));
+    expect([smalls.length, questions.length]).toEqual([13, 13]);
+    for (const file of [...smalls, ...questions]) expect(names.has(file), file).toBe(true);
+  });
+});

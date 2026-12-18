@@ -8,7 +8,8 @@ describe("naming a workout's exercises", () => {
   const named = namedFrom(realLibrary());
 
   it("names an exercise the Library holds by its own name and kind", () => {
-    expect(named("barbell_curl")).toEqual({ name: "Barbell Curl", kind: "strength", picture: null, clip: null });
+    // The curl has no clip, so no picture for the camera's question either (53m-i).
+    expect(named("barbell_curl")).toEqual({ name: "Barbell Curl", kind: "strength", picture: null, clip: null, tracked: null });
     expect(named("plank").name).toBe("Plank");
   });
 

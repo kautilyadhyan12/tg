@@ -7,7 +7,7 @@ import { litMuscles, sideFor, type Sex } from "../../library/figure";
 import type { Plan } from "../../library/myWorkout";
 import { EFFORT_FLAMES, EFFORT_WORDS, effortOf, kindWord, levelPlates, levelWord, muscleNames, targetLine } from "../../library/words";
 import { Flames, Plates } from "./Marks";
-import { ExerciseThumb, useOwnPicture } from "./ExerciseImage";
+import { ExerciseThumb, useListPicture } from "./ExerciseImage";
 import { PictureGround } from "../../look/PictureGround";
 import { MuscleFigure } from "./MuscleFigure";
 
@@ -36,7 +36,7 @@ export function ExerciseCard({
   const level = levelWord(entry.level);
   const muscles = muscleNames(entry.muscles.main);
   // Its own picture (62a) is fitted whole beside the small muscle box, never under it, on the picture's own colour.
-  const own = useOwnPicture(entry.picture) !== null;
+  const own = useListPicture(entry.picture) !== null;
   const say = [en.name, level, muscles, target, effort === null ? null : EFFORT_WORDS[effort]].filter((s) => s !== null && s !== "").join(", ");
   return (
     <View style={styles.card}>

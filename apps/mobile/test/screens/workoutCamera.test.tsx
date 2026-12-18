@@ -361,6 +361,130 @@ describe("the question", () => {
   });
 });
 
+describe("the question with the exercise's own picture (53m-i, Kd's drawing)", () => {
+  /** The squat's own question picture, as the Library sends it: its file and its points. */
+  const squatTracked = () => (JSON.parse(readFileSync(`${FOLDER}squat.json`, "utf8")) as { tracked: { file: string; points: unknown } }).tracked;
+  const inFolder = (file: string) => new File(new Directory(Paths.document, "library-media"), file);
+  /** Downloaded already: this phone keeps the squat's question picture. */
+  const keepPicture = () => {
+    inFolder(squatTracked().file).write("the squat's frame");
+  };
+  /** The squat's and the goblet squat's question pictures as test bytes, each named by their own sha256, and a server that sends
+   *  them: what the phone downloads is kept only when it is the file its name names. */
+  const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+  const FRAMES: Record<string, string> = { squat: "the squat's frame", kettlebell_goblet_squat: "the goblet squat's frame" };
+  const named = (id: string) => `${sha(FRAMES[id] ?? id)}.webp`;
+  const withFrames = () => download((e) => (typeof e["id"] === "string" && e["id"] in FRAMES ? { ...e, tracked: { ...(e["tracked"] as Record<string, unknown>), file: named(e["id"]) } } : e));
+  const landed = jest.mocked(File.downloadFileAsync).getMockImplementation();
+  const serveFrames = () => {
+    jest.mocked(File.downloadFileAsync).mockImplementation((url, to) => {
+      const name = url.slice(url.lastIndexOf("/") + 1);
+      const body = Object.values(FRAMES).find((text) => `${sha(text)}.webp` === name);
+      if (body === undefined) return Promise.reject(new Error("UnableToDownload: 404"));
+      (to as File).write(body);
+      return Promise.resolve(to as File);
+    });
+  };
+  afterEach(() => {
+    if (landed !== undefined) jest.mocked(File.downloadFileAsync).mockImplementation(landed);
+  });
+
+  it("on the phone: the picture from the top with the camera's lines on the body, the exercise's name alone over the same words", async () => {
+    keepPicture();
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }, { id: "squat_jump", sets: 1, reps: 3, rest: null }]);
+    await start(server().ask);
+    const page = within(await screen.findByTestId("camera-ask"));
+    expect(page.getByTestId("camera-ask-picture")).toBeTruthy();
+    expect(page.getByTestId("camera-ask-body")).toBeTruthy();
+    expect(page.getByText("Squat")).toBeTruthy();
+    expect(screen.queryByText(/^(SQUAT|Live form check)$/)).toBeNull();
+    expect(page.getByText("Your camera checks your form, counts your reps and gives feedback.")).toBeTruthy();
+    expect(within(page.getByTestId("camera-privacy")).getByText(CAMERA_PRIVACY)).toBeTruthy();
+    expect(page.getByText(ASK_ONCE)).toBeTruthy();
+    // Count manually: the camera never comes on, as from the box.
+    await fireEvent.press(page.getByRole("button", { name: "Count manually" }));
+    expect(screen.queryByTestId("camera-ask")).toBeNull();
+    expect(cameraOn()).toBe(false);
+    expect(poseCamera.actives).toEqual([]);
+  });
+
+  it("Start with camera from the picture turns the camera on for the set", async () => {
+    keepPicture();
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }]);
+    await start(server().ask);
+    await fireEvent.press(within(await screen.findByTestId("camera-ask")).getByRole("button", { name: "Start with camera" }));
+    expect(await screen.findByTestId("pose-camera")).toBeTruthy();
+  });
+
+  it("not on the phone yet: 53l's box, and the workout asks for it as it opens; come while the question is read, the box stays", async () => {
+    serveFrames();
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }, { id: "kettlebell_goblet_squat", sets: 1, reps: 3, rest: null }]);
+    await start(server(withFrames()).ask);
+    expect(await screen.findByTestId("camera-ask")).toBeTruthy();
+    expect(screen.queryByTestId("camera-ask-picture")).toBeNull();
+    await settle(50);
+    const asked = jest.mocked(File.downloadFileAsync).mock.calls.map((c) => c[0].slice(c[0].lastIndexOf("/") + 1));
+    expect(asked).toEqual(expect.arrayContaining([named("squat"), named("kettlebell_goblet_squat")]));
+    expect(inFolder(named("squat")).exists).toBe(true);
+    // Come since: the question in front of the person is not changed under them.
+    expect(screen.queryByTestId("camera-ask-picture")).toBeNull();
+    expect(screen.getByRole("button", { name: "Start with camera" })).toBeTruthy();
+  });
+
+  it("the next exercise's question, its picture on the phone by then, is the picture (each question looks once, as it opens)", async () => {
+    serveFrames();
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }, { id: "kettlebell_goblet_squat", sets: 1, reps: 3, rest: null }]);
+    await start(server(withFrames()).ask);
+    expect(await screen.findByTestId("camera-ask")).toBeTruthy();
+    expect(screen.queryByTestId("camera-ask-picture")).toBeNull();
+    await settle(50);
+    // Skipped unanswered, the next exercise the camera counts asks, its picture come with the workout's other files.
+    await fireEvent.press(screen.getByRole("button", { name: "Skip exercise" }));
+    const next = within(await screen.findByTestId("camera-ask"));
+    expect(next.getByText("Kettlebell Goblet Squat")).toBeTruthy();
+    expect(next.getByTestId("camera-ask-picture")).toBeTruthy();
+  });
+
+  it("an exercise with no picture for the question (the Library's before 53m-i, or the curl's): the box", async () => {
+    const none = download((e) => {
+      const rest = { ...e };
+      delete rest["tracked"];
+      return rest;
+    });
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }]);
+    await start(server(none).ask);
+    expect(await screen.findByTestId("camera-ask")).toBeTruthy();
+    await settle(50);
+    expect(screen.queryByTestId("camera-ask-picture")).toBeNull();
+  });
+
+  it("its lines read wrong on the laptop (no points): the picture with no lines, the same question", async () => {
+    keepPicture();
+    const noLines = download((e) => (e["id"] === "squat" ? { ...e, tracked: { ...(e["tracked"] as Record<string, unknown>), points: null } } : e));
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }]);
+    await start(server(noLines).ask);
+    const page = within(await screen.findByTestId("camera-ask"));
+    expect(page.getByTestId("camera-ask-picture")).toBeTruthy();
+    expect(page.queryByTestId("camera-ask-body")).toBeNull();
+    expect(page.getByRole("button", { name: "Start with camera" })).toBeTruthy();
+  });
+
+  it("the camera turned off for the app in the phone's settings: the picture's page says so in the box's own words", async () => {
+    keepPicture();
+    camera.permission = BLOCKED;
+    camera.afterAsk = BLOCKED;
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }]);
+    await start(server().ask);
+    const page = within(await screen.findByTestId("camera-ask"));
+    expect(page.getByTestId("camera-ask-picture")).toBeTruthy();
+    expect(await page.findByText(CAMERA_OFF.title)).toBeTruthy();
+    expect(page.getByText(CAMERA_OFF.line)).toBeTruthy();
+    expect(page.getByRole("button", { name: "Open settings" })).toBeTruthy();
+    await fireEvent.press(page.getByRole("button", { name: "Count manually" }));
+    expect(cameraOn()).toBe(false);
+  });
+});
+
 describe("leaving the camera in a set", () => {
   it("Count this set myself: the camera goes off, the set goes on by hand on the workout's own screen, and is kept as the camera's set it was", async () => {
     keptWorkout([{ id: "squat", sets: 1, reps: 5, rest: null }]);
