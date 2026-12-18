@@ -37,7 +37,7 @@ import { useLeaveGuard } from './useLeaveGuard';
 import { askDraft, hiddenParts, hidePart, movePart, previewPage, problemPart, sectionOf, showPart } from './gymPageView';
 import { CardBox, CardPanel, CardPreview, VisitsBox } from './WebsiteCardBox';
 import { useCardSketch, useWebsiteCard } from './useWebsiteCard';
-import { copiedLink } from './websiteCard';
+import { copiedLink, ownLink } from './websiteCard';
 
 // YOUR WEBSITE (ROADMAP Stage 2 item 29, Q3; spec Part 3 §16.11): the business's own website, built full screen, one
 // question at a time, with the real website building beside the questions (Kd, 2026-12-09: "like chatgpt ... it asks the
@@ -252,6 +252,15 @@ function Website({ org }) {
     if (page === null) return '';
     try {
       return copiedLink(link, page.slug);
+    } catch {
+      return link;
+    }
+  }, [link, page]);
+  // Open is the business looking at its own website: never counted as one of its visitors.
+  const own = useMemo(() => {
+    if (page === null) return '';
+    try {
+      return ownLink(link, page.slug);
     } catch {
       return link;
     }
@@ -568,7 +577,7 @@ function Website({ org }) {
         {/* Your card and the visits in boxes of their own, at the top, so a business sees them first (Kd, 2026-12-19). */}
         {page.takenDownAt ? null : <CardBox live={page.shown} onOpen={card.start} sketch={sketch} />}
         {page.setUp ? <VisitsBox gymId={org.id} /> : null}
-        <LinkRow link={shared} open={link} shown={page.shown && !page.takenDownAt} />
+        <LinkRow link={shared} open={own} shown={page.shown && !page.takenDownAt} />
         {/* The contact form's code, for everyone who opens Your website; the owner also finds it in Get in touch's box. */}
         {!mayChange ? <ContactControls code={code} /> : null}
         {mayChange ? (

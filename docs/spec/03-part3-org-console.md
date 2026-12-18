@@ -7456,9 +7456,10 @@ later as data, never as a new page. Ordinary (it saves on the server).
 
 **Q5, where people came from** (built in Q4's job). The printed card's QR, the posted card's and the copied link carry
 a short word (`?from=print`, `post`, `link`); a visit with none, or with any other word, counts as Other. The
-website sends one visit a tab after it has appeared, and takes the word off the address bar. **Visits in the last 30
+website sends one visit a tab after it has appeared, and takes the word off the address bar. Your website's **Open**
+carries `yours`: the business looking at its own website is never counted, as website builders leave out their owners. **Visits in the last 30
 days**, the second box in Your website's side panel, shows the visits and how many asked to join (Join or Book a trial
-sent, or a payment page opened to join) in two big numbers, then each place with a bar, in the business's own days.
+sent, or a payment page opened to join) in two big numbers, then each place with a bar, in the business's own days; read again when staff come back to the window or back to the page.
 Counted as a number a day for each business and source: no address, no device and nothing about a person is kept with
 it; one address counts at most 30 visits an hour to one website. Ordinary.
 

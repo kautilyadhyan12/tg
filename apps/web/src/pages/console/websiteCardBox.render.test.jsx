@@ -248,11 +248,11 @@ describe('Get your card only while the website is live', () => {
     expect(screen.queryByText(/Your card/)).toBeNull();
   });
 
-  it('the link to copy carries its word, and Open opens the website itself', async () => {
+  it('the link to copy carries its word, and Open opens the website with the word that keeps the business’s own look uncounted', async () => {
     drawPage();
     const box = await screen.findByLabelText('Link to your website');
     expect(box.value).toBe(`${ADDRESS}?from=link`);
-    expect(screen.getByRole('link', { name: /Open/ }).getAttribute('href')).toBe(ADDRESS);
+    expect(screen.getByRole('link', { name: /Open/ }).getAttribute('href')).toBe(`${ADDRESS}?from=yours`);
   });
 });
 
@@ -279,6 +279,17 @@ describe('Visits in the last 30 days', () => {
     api.getWebsiteVisits.mockResolvedValue({ data: { visits: { ...VISITS, rows: VISITS.rows.map((row) => ({ ...row, opened: 0, asked: 0 })) } } });
     drawPage();
     expect(await screen.findByText('No visits yet. Share your card or your link, and you will see here where your visitors come from.')).toBeTruthy();
+  });
+
+  it('back from the website in the same tab, the page restored as it was: read again at once', async () => {
+    drawPage();
+    await screen.findByTestId('website-visits');
+    await waitFor(() => expect(api.getWebsiteVisits).toHaveBeenCalledTimes(1));
+    const shown = (persisted) => Object.assign(new Event('pageshow'), { persisted });
+    await act(async () => window.dispatchEvent(shown(false)));
+    expect(api.getWebsiteVisits).toHaveBeenCalledTimes(1);
+    await act(async () => window.dispatchEvent(shown(true)));
+    await waitFor(() => expect(api.getWebsiteVisits).toHaveBeenCalledTimes(2));
   });
 
   it('read again when staff come back to the window', async () => {

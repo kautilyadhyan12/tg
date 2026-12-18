@@ -1106,7 +1106,7 @@ export function Website({ slug, embedded = false, api = consoleApi }) {
     if (visitSent.current) return;
     visitSent.current = true;
     keepVisit(slug, visit.from, sessionStore());
-    api.visit(slug, visit.from);
+    if (!visit.own) api.visit(slug, visit.from);
   }, [embedded, state.page, slug, api, visit]);
 
   if (state.loading) {

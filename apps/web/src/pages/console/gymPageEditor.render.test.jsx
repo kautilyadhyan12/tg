@@ -1899,7 +1899,8 @@ describe('the website on its own address, safe (Q6)', () => {
     drawPage();
     const link = await screen.findByLabelText('Link to your website');
     expect(link.value).toBe('https://kwazo.fyi/canal-street-gym?from=link');
-    expect(screen.getByRole('link', { name: 'Open' }).getAttribute('href')).toBe('https://kwazo.fyi/canal-street-gym');
+    // Open is the business's own look at its website: its word keeps it out of the visits.
+    expect(screen.getByRole('link', { name: 'Open' }).getAttribute('href')).toBe('https://kwazo.fyi/canal-street-gym?from=yours');
     expect(screen.getByText(/On your Google Business Profile, add it as your website, so people who search for you on Google find it\./)).toBeTruthy();
   });
 

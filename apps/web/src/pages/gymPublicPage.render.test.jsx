@@ -226,6 +226,19 @@ describe('where the visit came from (Q5): the word the card or the link put in t
     expect(api.sendGymEnquiry.mock.calls[0][1].from).toBe('print');
   });
 
+  it('opened from Your website’s Open, the business’s own look: never counted, not even when the tab is opened again', async () => {
+    window.history.replaceState(null, '', '/gyms/canal-street-gym?from=yours');
+    draw();
+    await screen.findByRole('heading', { name: 'Canal Street Gym' });
+    expect(`${window.location.pathname}${window.location.search}`).toBe('/gyms/canal-street-gym');
+    cleanup();
+    draw();
+    await screen.findByRole('heading', { name: 'Canal Street Gym' });
+    expect(api.visit).not.toHaveBeenCalled();
+    await sendMessage();
+    expect(api.sendGymEnquiry.mock.calls[0][1].from).toBeUndefined();
+  });
+
   it('with no word, the visit is sent without one and the form sends none', async () => {
     window.history.replaceState(null, '', '/gyms/canal-street-gym');
     draw();

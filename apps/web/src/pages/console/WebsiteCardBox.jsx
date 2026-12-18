@@ -396,11 +396,17 @@ export function VisitsBox({ gymId }) {
     const back = () => {
       if (document.visibilityState === 'visible' && Date.now() - readAt >= 60_000) readNow();
     };
+    // Back from the website in the same tab, the page restored as it was: read again, so the visit just made is in it.
+    const restored = (event) => {
+      if (event.persisted) readNow();
+    };
     readNow();
     document.addEventListener('visibilitychange', back);
+    window.addEventListener('pageshow', restored);
     return () => {
       gone = true;
       document.removeEventListener('visibilitychange', back);
+      window.removeEventListener('pageshow', restored);
     };
   }, [gymId]);
   const { visits } = state;

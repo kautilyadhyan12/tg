@@ -14,6 +14,10 @@ export const WEBSITE_OTHER_SOURCE = "other" as const;
 export type WebsiteVisitSource = WebsiteSource | typeof WEBSITE_OTHER_SOURCE;
 export const WEBSITE_VISIT_SOURCES = [...WEBSITE_SOURCES, WEBSITE_OTHER_SOURCE] as const;
 
+/** The word on Your website's Open button: the business looking at its own website, which is never counted as a visit, as
+ *  website builders leave out their owners' own visits. A visitor who adds it only goes uncounted. */
+export const WEBSITE_OWN_LOOK = "yours" as const;
+
 /** The word in an address's `from`, or "other" for anything not on the list (never an error: a visitor typed it). */
 export function websiteSourceOf(value: unknown): WebsiteVisitSource {
   return WEBSITE_SOURCES.find((word) => word === value) ?? WEBSITE_OTHER_SOURCE;

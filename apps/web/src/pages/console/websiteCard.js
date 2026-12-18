@@ -5,7 +5,7 @@
 // A printed QR is for good, so it holds only the website's own address, as the server sends it, with one word saying which
 // size it is (`?from=print`, Q5), and it is read back from the card as drawn: a QR that does not read as exactly that
 // address is never on a card.
-import { isCoachSpot, WEBSITE_SOURCES } from '@app/shared';
+import { isCoachSpot, WEBSITE_OWN_LOOK, WEBSITE_SOURCES } from '@app/shared';
 import { PAGE_COLOURS, PAGE_LOOKS, lookOf } from '../gymPageLooks';
 import { offerEndsWords } from '../gymPublicView';
 
@@ -44,6 +44,11 @@ export function cardLink(address, slug, size) {
 /** The copied link with its word (Q5). */
 export function copiedLink(address, slug) {
   return withSource(address, slug, 'link');
+}
+
+/** Your website's Open: the business's own look at its website, never counted as a visit. */
+export function ownLink(address, slug) {
+  return withSource(address, slug, WEBSITE_OWN_LOOK);
 }
 
 function withSource(address, slug, word) {
