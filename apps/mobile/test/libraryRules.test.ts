@@ -408,4 +408,81 @@ describe("53m-iii: the copy kept on the phone, read once and a slice at a time",
     expect(asked).toBe(4000);
     expect(gave).toBe(40);
   });
+
+  it("every reader gives the phone back while it reads, under a clock that moves: the kept copy, and the server's newer copy", async () => {
+    forgetHeldCopy();
+    const kept = await keptText(realDownload(), () => undefined);
+    let clock = 0;
+    const now = vi.spyOn(Date, "now").mockImplementation(() => (clock += 5));
+    const timers = vi.spyOn(globalThis, "setTimeout");
+    const gaveBack = () => timers.mock.calls.filter(([, ms]) => ms === 0).length;
+    try {
+      await readKept(phoneFile(kept));
+      const afterKept = gaveBack();
+      expect(afterKept).toBeGreaterThan(0);
+      await refreshLibrary(askWith(realDownload([], "b".repeat(64))), phoneFile(), null);
+      expect(gaveBack()).toBeGreaterThan(afterKept);
+    } finally {
+      now.mockRestore();
+      timers.mockRestore();
+    }
+  });
+
+  it("a reading that failed for a moment is not held: the next page reads the copy again (round one, L1)", async () => {
+    forgetHeldCopy();
+    const file = phoneFile(await keptText(realDownload()));
+    const plain = file.read;
+    file.read = () => {
+      file.read = plain;
+      return Promise.reject(new Error("the phone was busy"));
+    };
+    expect(await readKept(file)).toBeNull();
+    expect((await readKept(file))?.fingerprint).toBe("a".repeat(64));
+  });
+
+  it("a newer copy the phone did not write (an account being deleted) is never held as the file's (round one, L2)", async () => {
+    forgetHeldCopy();
+    const file = phoneFile(await keptText(realDownload()));
+    const kept = await readKept(file);
+    file.write = () => Promise.resolve();
+    await refreshLibrary(askWith(realDownload([], "b".repeat(64))), file, kept);
+    expect((await readKept(file))?.fingerprint).toBe("a".repeat(64));
+  });
+
+  it("a copy kept before 53m-iii is written again one exercise to a line once read, and held as the new file (round one, L3)", async () => {
+    forgetHeldCopy();
+    const raw = realDownload();
+    const file = phoneFile(JSON.stringify(raw));
+    const library = await readKept(file);
+    expect(library).toEqual(readPhoneLibrary(raw));
+    expect(file.written).toBe(1);
+    expect(file.text?.split("\n")).toHaveLength(readdirSync(FOLDER).length + 1);
+    expect(await readCopy(file.text ?? "")).toEqual(library);
+    expect(await readKept(file)).toBe(library);
+    expect(file.reads).toBe(1);
+  });
+
+  it("a file written while it was read: read again at the next page, and an old copy is never written over the newer one (round one, T2)", async () => {
+    forgetHeldCopy();
+    const newer = JSON.stringify(realDownload([], "c".repeat(64)));
+    const file = phoneFile(JSON.stringify(realDownload()));
+    const plain = file.read;
+    file.read = () => {
+      file.read = plain;
+      // Written by somebody else after the file's mark was taken, before its words were read.
+      file.text = newer;
+      file.written += 1;
+      return plain();
+    };
+    expect((await readKept(file))?.fingerprint).toBe("c".repeat(64));
+    expect(file.text).toBe(newer);
+    expect((await readKept(file))?.fingerprint).toBe("c".repeat(64));
+    expect(file.reads).toBe(2);
+  });
+
+  it("a kept copy with a broken line is none, said as none, never thrown (round one, L4)", async () => {
+    const lines = (await keptText(realDownload())).split("\n");
+    await expect(readCopy([...lines.slice(0, -1), "{broken"].join("\n"))).resolves.toBeNull();
+    await expect(readCopy("{broken")).resolves.toBeNull();
+  });
 });

@@ -80,26 +80,35 @@ export async function keptText(raw: unknown, step: Step = slices()): Promise<str
 }
 
 /** Reads a kept copy's words, either way it was kept: one exercise to a line, or (a copy kept before 53m-iii) the download whole.
- *  Null when it cannot be read; a copy with a line missing or unreadable is none, never a Library with exercises lost, as its
- *  fingerprint would then keep the server from sending the whole one again. */
+ *  Null when it cannot be read, never thrown; a copy with a line missing or unreadable is none, never a Library with exercises
+ *  lost, as its fingerprint would then keep the server from sending the whole one again. */
 export async function readCopy(text: string, step: Step = slices()): Promise<PhoneLibrary | null> {
-  const end = text.indexOf("\n");
-  const first: unknown = JSON.parse(end < 0 ? text : text.slice(0, end));
-  if (!isRecord(first) || first.kept !== KEPT_LINES) return end < 0 ? await readPhoneLibraryInSteps(first, step) : null;
-  const { lines, frame } = first;
-  if (typeof lines !== "number" || !isRecord(frame) || !isRecord(frame.list)) return null;
-  const exercises: unknown[] = [];
-  let at = end < 0 ? text.length + 1 : end + 1;
-  while (at <= text.length) {
-    const next = text.indexOf("\n", at);
-    const stop = next < 0 ? text.length : next;
-    exercises.push(JSON.parse(text.slice(at, stop)));
-    at = stop + 1;
-    const wait = step();
-    if (wait !== undefined) await wait;
+  return (await readWords(text, step)).library;
+}
+
+/** The copy read, and the download itself where it was kept whole on one line (a copy kept before 53m-iii), to keep it again. */
+async function readWords(text: string, step: Step): Promise<{ library: PhoneLibrary | null; whole?: unknown }> {
+  try {
+    const end = text.indexOf("\n");
+    const first: unknown = JSON.parse(end < 0 ? text : text.slice(0, end));
+    if (!isRecord(first) || first.kept !== KEPT_LINES) return end < 0 ? { library: await readPhoneLibraryInSteps(first, step), whole: first } : { library: null };
+    const { lines, frame } = first;
+    if (typeof lines !== "number" || !isRecord(frame) || !isRecord(frame.list)) return { library: null };
+    const exercises: unknown[] = [];
+    let at = end < 0 ? text.length + 1 : end + 1;
+    while (at <= text.length) {
+      const next = text.indexOf("\n", at);
+      const stop = next < 0 ? text.length : next;
+      exercises.push(JSON.parse(text.slice(at, stop)));
+      at = stop + 1;
+      const wait = step();
+      if (wait !== undefined) await wait;
+    }
+    if (exercises.length !== lines) return { library: null };
+    return { library: await readPhoneLibraryInSteps({ ...frame, list: { ...frame.list, exercises } }, step) };
+  } catch {
+    return { library: null };
   }
-  if (exercises.length !== lines) return null;
-  return await readPhoneLibraryInSteps({ ...frame, list: { ...frame.list, exercises } }, step);
 }
 
 /** The copy read last, by its file as it was then: read again only once the file has changed (53m-iii). One at a time, the
@@ -133,23 +142,61 @@ export type LibraryState =
   | { kind: "none" };
 
 /** The kept copy, or null when there is none or it cannot be read. Every page asking while its file stays as it is shares one
- *  reading (53m-iii). */
+ *  reading (53m-iii); a reading the phone could not make (the file busy for a moment) is not held, and the next page reads
+ *  again. A copy kept before 53m-iii, on one line, is kept again one exercise to a line once read, so that from then on it too
+ *  is read in slices. */
 export function readKept(file: LibraryFile): Promise<PhoneLibrary | null> {
   const stamp = stampOf(file);
   if (stamp !== null) {
     const had = heldCopy(stamp);
     if (had !== null) return had;
   }
+  const step = slices();
+  const reading = { failed: false };
   const copy = (async () => {
+    let text: string | null;
     try {
-      const text = await file.read();
-      return text === null ? null : await readCopy(text);
+      text = await file.read();
     } catch {
+      reading.failed = true;
       return null;
     }
+    if (text === null) return null;
+    const { library, whole } = await readWords(text, step);
+    if (library !== null && whole !== undefined && stamp !== null) await keepLined(file, stamp, whole, library, step);
+    return library;
   })();
-  if (stamp !== null) held = { ...stamp, copy };
+  if (stamp !== null) {
+    const mine = { ...stamp, copy };
+    held = mine;
+    void copy.then(() => {
+      if (reading.failed && held === mine) held = null;
+    });
+  }
   return copy;
+}
+
+const sameStamp = (a: Stamp | null, b: Stamp | null): boolean => a !== null && b !== null && a.name === b.name && a.mark === b.mark;
+
+/** Writes the copy's words and holds `library` as the file's, only where the file changed: a write the phone skipped (an account
+ *  being deleted) leaves the file as it was, and what was held for it stands. */
+async function writeHeld(file: LibraryFile, text: string, library: PhoneLibrary): Promise<void> {
+  const before = stampOf(file);
+  await file.write(text);
+  const after = stampOf(file);
+  if (after !== null && !sameStamp(before, after)) held = { ...after, copy: Promise.resolve(library) };
+}
+
+/** Keeps a copy read from one line again one exercise to a line, while the file is still the one read: never over a newer copy
+ *  written meanwhile. Not kept this time if it cannot be: it is tried again at the next open. */
+async function keepLined(file: LibraryFile, read: Stamp, whole: unknown, library: PhoneLibrary, step: Step): Promise<void> {
+  try {
+    const text = await keptText(whole, step);
+    if (!sameStamp(read, stampOf(file))) return;
+    await writeHeld(file, text, library);
+  } catch {
+    // Read whole again at the next open, and kept again then.
+  }
 }
 
 /** Asks the server for a newer copy than `kept`, keeps a new one, and says what the phone now holds:
@@ -165,10 +212,8 @@ export async function refreshLibrary(ask: Ask, file: LibraryFile, kept: PhoneLib
     const library = await readPhoneLibraryInSteps(answer.data, step);
     if (library !== null) {
       try {
-        await file.write(await keptText(answer.data, step));
         // The file now holds this copy: every page reads it from here, with no second reading.
-        const stamp = stampOf(file);
-        if (stamp !== null) held = { ...stamp, copy: Promise.resolve(library) };
+        await writeHeld(file, await keptText(answer.data, step), library);
       } catch {
         // Not kept this time; it is asked for again at the next open.
       }
