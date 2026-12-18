@@ -156,7 +156,8 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
     () =>
       run.exercises.flatMap((e) => {
         const n = named(e.exercise);
-        return [n.picture?.file, n.picture?.small?.file, n.clip?.file, n.tracked?.file].filter((f): f is string => typeof f === "string");
+        // The question's picture only for an exercise the camera counts in this workout (53m-i's review, D3).
+        return [n.picture?.file, n.picture?.small?.file, n.clip?.file, e.camera === true ? n.tracked?.file : undefined].filter((f): f is string => typeof f === "string");
       }),
     [run.exercises, named],
   );

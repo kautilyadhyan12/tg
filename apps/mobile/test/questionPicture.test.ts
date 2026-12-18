@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BODY_RULES, BODY_SIZES } from "../src/camera/skeleton";
 import { bodyShapes, cornersPath, STILL_SHRINK_LEAST, STILL_ZOOM_MOST, stillPlace, type StillPoint } from "../src/camera/stillBody";
+import { CAMERA_EXERCISES, questionPictureOf } from "../src/camera/cameraExercises";
 import { listFile, mediaNames } from "../src/library/store";
 
 // The camera question's picture (ROADMAP Stage 5 53m-i; Kd's drawing docs/design/phone/pages/camera-question.webp), the rules
@@ -149,6 +150,24 @@ describe("the picture sits so the body is seen whole, on every phone (the Librar
     expect(place.left).toBe(0);
     expect(place.top).toBeLessThanOrEqual(0);
     expect(place.top + place.height).toBeGreaterThanOrEqual(560);
+  });
+});
+
+describe("the question's picture is asked for ahead only where the camera counts the exercise (review D3)", () => {
+  it("each real exercise with one: its own file where a camera file names it at its measure, none where none does", () => {
+    const real = readdirSync(FOLDER).map((name) => JSON.parse(readFileSync(`${FOLDER}${name}`, "utf8")) as { id: string; set: { measuredIn: string }; tracked?: { file: string } });
+    for (const e of real) {
+      const counted = CAMERA_EXERCISES.some((c) => c.libraryId === e.id && c.measuredIn === e.set.measuredIn);
+      expect(questionPictureOf({ ...e, tracked: e.tracked ?? null }), e.id).toBe(counted && e.tracked !== undefined ? e.tracked.file : null);
+    }
+  });
+
+  it("one the camera does not count (another measure, or no camera file), its picture made all the same: none", () => {
+    const file = `${"a".repeat(64)}.webp`;
+    expect(questionPictureOf({ id: "squat", set: { measuredIn: "reps" }, tracked: { file } })).toBe(file);
+    expect(questionPictureOf({ id: "squat", set: { measuredIn: "time" }, tracked: { file } })).toBeNull();
+    expect(questionPictureOf({ id: "a_count_by_hand_exercise", set: { measuredIn: "reps" }, tracked: { file } })).toBeNull();
+    expect(questionPictureOf({ id: "squat", set: { measuredIn: "reps" }, tracked: null })).toBeNull();
   });
 });
 

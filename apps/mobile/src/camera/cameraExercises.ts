@@ -335,6 +335,13 @@ export function cameraFor(libraryId: string, measuredIn: string): CameraExercise
   return CAMERA_EXERCISES.find((e) => e.libraryId === libraryId && e.measuredIn === measuredIn) ?? null;
 }
 
+/** The camera question's picture of a Library exercise (53m-i), to be asked for ahead: only where the camera counts it, the rule
+ *  the workout asks by, as no other exercise ever opens the question (53m-i's review, D3: at 2000 exercises a count-by-hand
+ *  exercise's 11 to 42 KB would be kept on the phone for nothing). */
+export function questionPictureOf(e: { readonly id: string; readonly set: { readonly measuredIn: string }; readonly tracked: { readonly file: string } | null }): string | null {
+  return e.tracked !== null && cameraFor(e.id, e.set.measuredIn) !== null ? e.tracked.file : null;
+}
+
 /** Where the camera counts for this person, on this phone. `here`: the phone has the camera module. `starterOnly`: the
  *  person is on the free plan, as the server says (ROADMAP Stage 5 21e-iv-b; Kd, rulings/2026-12-14-21e-iv-b.md), so it
  *  counts only each movement's starter exercise; while the plan is not known it counts every one, so nobody who pays is

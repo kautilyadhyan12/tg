@@ -76,7 +76,7 @@ describe("53m-i's worst thing: a real person filmed in a gym shown in the app", 
     expect(() => finalFiles(join("D:", "vidoe referene", "measured squat", "final"))).not.toThrow();
   });
 
-  it("the command takes the question's frame and its points from clipIn alone, the final folder's clip", () => {
+  it("pins the command's two call sites that read a clip (the pose model's and the frame's cut) to clipIn: the guard itself is finalFiles, above", () => {
     const tool = readFileSync(new URL("../tools/library-media.ts", import.meta.url), "utf8");
     expect(tool).toContain('const { clip: clipIn, picture: pictureIn } = finalFiles(given);');
     expect(tool).toContain('python(["clip", "--video", clipIn, "--out", clipPointsFile]);');
@@ -101,8 +101,9 @@ describe("the worst thing: one exercise's clip or picture written into another's
   });
 
   it("changes nothing else in the file, and writes it as the files are written", () => {
-    const out = withMedia(SQUAT, "squat", picture, clip, anew);
     const before = exerciseFileSchema.parse(JSON.parse(SQUAT));
+    // Its own question picture (53m-i) written again as it is, so nothing else changes.
+    const out = withMedia(SQUAT, "squat", picture, clip, { tracked: before.tracked ?? null, replace: true });
     expect(JSON.parse(out)).toEqual({ ...before, picture, clip });
     expect(out.endsWith("}\n")).toBe(true);
     expect(out.split("\n")[1]).toBe('  "id": "squat",');

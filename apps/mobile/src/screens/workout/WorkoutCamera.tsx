@@ -134,7 +134,9 @@ export function CameraAsk({ run, press, tracked }: { run: WorkoutRun; press: (p:
   // The camera's own settings matter only where it can start.
   const off = start.off && !locked;
   const picture = useQuestionPicture(tracked);
-  if (picture === "reading") return <View style={StyleSheet.absoluteFill} />;
+  // While the Library kept on the phone is read (a moment, longer with 2000 exercises): the box's own dim cover over the workout,
+  // seen and taking its presses as the question will, never an invisible one (53m-i's review, D2).
+  if (picture === "reading") return <View testID="camera-ask-reading" style={styles.scrim} />;
   const page = picture !== null;
   const words = (
     <>

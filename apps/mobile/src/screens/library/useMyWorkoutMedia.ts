@@ -1,5 +1,6 @@
 import type { PhoneLibrary } from "@app/shared";
 import { useMemo } from "react";
+import { questionPictureOf } from "../../camera/cameraExercises";
 import { voiceFiles } from "../../library/store";
 import { useKeepMedia } from "./ExerciseImage";
 
@@ -11,7 +12,11 @@ import { useKeepMedia } from "./ExerciseImage";
 export function useMyWorkoutMedia(library: PhoneLibrary | null, list: readonly string[]): void {
   const files = useMemo(() => {
     const wanted = new Set(list);
-    return (library?.exercises ?? []).flatMap((e) => (wanted.has(e.id) ? [...voiceFiles(e.voice), ...(e.tracked === null ? [] : [e.tracked.file])] : []));
+    return (library?.exercises ?? []).flatMap((e) => {
+      if (!wanted.has(e.id)) return [];
+      const question = questionPictureOf(e);
+      return question === null ? voiceFiles(e.voice) : [...voiceFiles(e.voice), question];
+    });
   }, [library, list]);
   useKeepMedia(files);
 }

@@ -472,6 +472,35 @@ describe("the question with the exercise's own picture (53m-i, Kd's drawing)", (
     expect(within(await screen.findByTestId("camera-ask")).getByTestId("camera-ask-picture")).toBeTruthy();
   });
 
+  it("while the Library kept on the phone is still being read: the box's own dim cover over the workout, then the question (review D2)", async () => {
+    keepPicture();
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }]);
+    await render(<App extra={extra} store={memoryStore(kept(1))} ask={server().ask} />);
+    await fireEvent.press(await screen.findByRole("tab", { name: "Workout" }));
+    await fireEvent.press(await screen.findByRole("button", { name: /^My Workout/ }));
+    // From here every read of the Library kept on the phone waits until let go.
+    const waiting: (() => void)[] = [];
+    const read = Reflect.get(File.prototype, "text");
+    const spy = jest.spyOn(File.prototype, "text").mockImplementation(function held(this: File) {
+      const own = read.call(this);
+      return this.name.startsWith("library-") ? new Promise<string>((done) => waiting.push(() => void own.then(done))) : own;
+    });
+    try {
+      await fireEvent.press(await screen.findByRole("button", { name: "Start workout" }));
+      const cover = await screen.findByTestId("camera-ask-reading");
+      expect(StyleSheet.flatten(cover.props.style as StyleProp<ViewStyle>).backgroundColor).toBe(colours.scrim);
+      expect(screen.queryByTestId("camera-ask")).toBeNull();
+      await act(async () => {
+        for (const go of waiting) go();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+      expect(within(await screen.findByTestId("camera-ask")).getByTestId("camera-ask-picture")).toBeTruthy();
+      expect(screen.queryByTestId("camera-ask-reading")).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("an exercise with no picture for the question (the Library's before 53m-i, or the curl's): the box", async () => {
     const none = download((e) => {
       const rest = { ...e };

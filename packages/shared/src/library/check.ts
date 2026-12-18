@@ -108,7 +108,7 @@ export function checkLibrary(input: LibraryInput): CheckedLibrary {
     }
     // The camera question's picture is a frame of the exercise's own clip (53m-i): with no clip it has none, and it is the clip's size.
     if (ex.tracked !== undefined && (ex.clip === null || ex.tracked.width !== ex.clip.width || ex.tracked.height !== ex.clip.height)) {
-      fault("tracked", "the camera question's picture is a frame of this exercise's own clip, at the clip's size");
+      fault("tracked", "the camera question's picture needs this exercise's own clip, and is the clip's size");
     }
     // A floor line is a row of its own picture or clip (65a): one past its foot would run the floor's colour round nothing.
     for (const [at, media] of [["picture.floor.at", ex.picture], ["clip.floor.at", ex.clip]] as const) {

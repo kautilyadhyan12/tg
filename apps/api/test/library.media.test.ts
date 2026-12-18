@@ -278,19 +278,33 @@ d("an exercise's picture and clip (real Postgres)", () => {
     // A row changed with no publish is not read again: only a publish changes what the Library names.
     expect((await media(LATER_FILE)).statusCode).toBe(404);
     // A publish adds a copy (here the newest live copy again, so no phone's download changes): the next request reads again.
-    const [added] = await own<{ version: number }[]>`
-      INSERT INTO library_copies (channel, sha256, body)
-      SELECT channel, sha256, body FROM library_copies WHERE channel = 'live' ORDER BY version DESC LIMIT 1
-      RETURNING version`;
+    const added: number[] = [];
+    const publish = async () => {
+      const [copy] = await own<{ version: number }[]>`
+        INSERT INTO library_copies (channel, sha256, body)
+        SELECT channel, sha256, body FROM library_copies WHERE channel = 'live' ORDER BY version DESC LIMIT 1
+        RETURNING version`;
+      if (copy !== undefined) added.push(copy.version);
+    };
+    const [was] = await own<{ status: string }[]>`SELECT status FROM library_exercises WHERE exercise_id = ${squat.exercise_id}`;
     try {
+      await publish();
       const res = await media(LATER_FILE);
       expect(res.statusCode).toBe(200);
       expect(res.rawPayload.equals(LATER)).toBe(true);
       // The squat's picture and question picture as before are still sent; the removed curl's still are not.
       expect((await media(SQUAT_PICTURE_FILE)).statusCode).toBe(200);
       expect((await media(REMOVED_TRACKED_FILE)).statusCode).toBe(404);
+      // And the other way (53m-i's review, T1): the squat removed by a publish, what was kept for it is never sent again, from the
+      // very next request; a kept set that only ever grew would still send it.
+      await own`UPDATE library_exercises SET status = 'removed' WHERE exercise_id = ${squat.exercise_id}`;
+      await publish();
+      expect((await media(LATER_FILE)).statusCode).toBe(404);
+      expect((await media(SQUAT_PICTURE_FILE)).statusCode).toBe(404);
+      expect((await media(SQUAT_SMALL_FILE)).statusCode).toBe(404);
     } finally {
-      if (added !== undefined) await own`DELETE FROM library_copies WHERE version = ${added.version}`;
+      await own`UPDATE library_exercises SET status = ${was?.status ?? "live"} WHERE exercise_id = ${squat.exercise_id}`;
+      for (const version of added) await own`DELETE FROM library_copies WHERE version = ${version}`;
     }
   });
 
