@@ -415,10 +415,10 @@ class PoseCameraView(context: Context, appContext: AppContext) : ExpoView(contex
   }
 
   override fun onDetachedFromWindow() {
-    displays?.unregisterDisplayListener(turns)
     stop()
     keepOutOfRecents(false)
     super.onDetachedFromWindow()
+    displays?.unregisterDisplayListener(turns)
   }
 
   private val displays = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
@@ -621,7 +621,6 @@ class PoseCameraView(context: Context, appContext: AppContext) : ExpoView(contex
           // the phone grew hot enough after 9 minutes to slow its chip to a third (53a, the 20-minute runs).
           val rotation = display?.rotation ?: Surface.ROTATION_0
           screenTurn = rotation * 90
-          screen = screenNow()?.copy(first = rotation)
           val builder = ImageAnalysis.Builder()
             .setTargetRotation(rotation)
             .setResolutionSelector(
@@ -636,6 +635,8 @@ class PoseCameraView(context: Context, appContext: AppContext) : ExpoView(contex
           frames?.let { Camera2Interop.Extender(builder).setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it) }
           if (debuggable) Log.i(TAG, "frames=${frames ?: "the camera's own"}")
           val analysis = builder.build()
+          // The screen it is set up for, with that same turn: a turn, opening or closing after this sets it up again (`turns`).
+          screen = screenNow()?.copy(first = rotation)
           analysis.setAnalyzer(worker) { proxy -> picture(proxy) }
           useCases = listOf(analysis)
           provider = cameras

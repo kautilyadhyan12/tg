@@ -106,14 +106,15 @@ describe("a phone stays upright, asked on every way the app comes to the screen"
 });
 
 describe("the camera follows a big screen turned while it is on", () => {
-  it("hears the screen change while it is on the screen, and stops hearing when it leaves", () => {
+  it("hears the screen change while it is on the screen, and stops hearing when it leaves, after letting the camera go", () => {
     expect(camera).toContain("displays?.registerDisplayListener(turns, main)");
-    expect(camera).toContain("displays?.unregisterDisplayListener(turns)");
+    expect(camera).toContain("    stop()\n    keepOutOfRecents(false)\n    super.onDetachedFromWindow()\n    displays?.unregisterDisplayListener(turns)\n");
   });
 
   it("sets itself up again, in a new opening, only when the screen is not the one it was set up for", () => {
     expect(camera).toMatch(/val setUp = open\.screen \?: return\n {6}if \(screenNow\(\) == setUp\) return\n {6}stop\(\)\n {6}if \(wanted\) start\(\)/);
-    // Set up for the very turn its pictures are turned by.
-    expect(camera).toMatch(/val rotation = display\?\.rotation \?: Surface\.ROTATION_0\n {10}screenTurn = rotation \* 90\n {10}screen = screenNow\(\)\?\.copy\(first = rotation\)/);
+    // Set up for the very turn its pictures are turned by: read once, then kept with the screen it is for.
+    expect(camera).toMatch(/val rotation = display\?\.rotation \?: Surface\.ROTATION_0\n {10}screenTurn = rotation \* 90\n[^]*?val analysis = builder\.build\(\)\n[^\n]*\n {10}screen = screenNow\(\)\?\.copy\(first = rotation\)/);
+    expect(camera.match(/^\s+screen = /gm)).toHaveLength(1);
   });
 });
