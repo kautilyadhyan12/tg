@@ -817,9 +817,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 21i-ii. [x] **Buy more scans on the phone** · merged 2026-12-16 · PR #833
       - 21i-iii. [ ] **The extra scans proved on Google Play before testers get them** (Kd, 2026-12-16, `rulings/2026-12-15-21i-ii.md`): on the release day of the first version with Buy, that version on internal test first; `kwazo_scans_100` at ₹49, India only; a licence tester's pack bought, a scan used, refunded, RevenueCat's record read each time (21i-i's H2); only then to testers (`RUNBOOK/google-play.md`). Risky.
     - 21j. [x] **The dark bar that comes in at the top as a page scrolls** · merged 2026-12-13 · PR #820
-    - 21k. [ ] **A declined card's third try is never lost** (Kd, 2026-12-19, feature folder 1's): two workers at one bill at once wiped the
-      day-7 try, so a card short of money was tried twice, not three times, and the bill waited for staff (`cardRetries` red on 29 Nov,
-      13 and 18 Dec). Risky: money.
+    - 21k. [x] **A declined card's third try is never lost** · merged 2026-12-19 · PR #860
 
 **Feature folder 2 — `D:\Projects\ai-home-gym-b`: the member's own day.**
 
