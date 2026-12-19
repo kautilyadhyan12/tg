@@ -18,10 +18,13 @@ export const PAGE_MOST = 1040;
 /** A page's column: as wide as the page, up to `PAGE_MOST`, in the middle. */
 export const PAGE_COLUMN = { width: "100%", maxWidth: PAGE_MOST, alignSelf: "center" } as const;
 
+/** A whole page's insides, its head and its list, in the column (a page over the app that draws its own, 21h-iii-a). */
+export const PAGE_FILL = { flex: 1, width: "100%", maxWidth: PAGE_MOST, alignSelf: "center" } as const;
+
 /** How far a page's boxes stand from the page's sides, and words laid over its picture with them: the page's edge on a phone;
- *  on a wide screen, in line with the column, so a title sits over the boxes it heads. */
-export function columnSide(pageWidth: number): number {
-  return Math.max(sizes.edge, (pageWidth - PAGE_MOST) / 2 + sizes.edge);
+ *  on a wide screen, in line with the column (`most` wide: a page's, or a form's), so a title sits over the boxes it heads. */
+export function columnSide(pageWidth: number, most: number = PAGE_MOST): number {
+  return Math.max(sizes.edge, (pageWidth - most) / 2 + sizes.edge);
 }
 
 /** How many boxes a row of the page holds (21h-iii-a): on a phone, as it always has (`phone`); on a wide screen as many as
@@ -54,21 +57,20 @@ export function floorLineIn(box: { width: number; height: number }, shape: { wid
   return (box.height - shape.height * scale) / 2 + at * scale;
 }
 
-/** The least share of a page's own picture its band shows on a wide screen (21h-iii-a): a third, so a wide photo (the Running
- *  page's track, a run's summary) still runs edge to edge, and only a tall one (the camera page's squat) is drawn narrower. */
-export const PICTURE_TOP_LEAST_SHOWN = 1 / 3;
+/** The least share of a page's own picture its band may show drawn across a wide screen (21h-iii-a); under it the picture
+ *  stands whole at the band's right instead (`pictureTopSplit`). */
+export const PICTURE_TOP_LEAST_SHOWN = 0.6;
 
-/** How wide a page's own picture is drawn (21h-iii-a): edge to edge, as on every phone, unless the screen is so wide that
- *  its band, cut to its share of the screen's height, would show less than a third of the picture (a tablet on its side
- *  showed the camera page's squat as the top of a head); then only as wide as shows a third, never narrower than a form's
- *  column, in the middle, its own picture blurred at its sides. `tall` is the picture's own shape for the width, `band` how
- *  much of it the page shows. */
-export function pictureTopWidth(width: number, screenHeight: number, tall: number, band: number): number {
-  if (width <= READABLE_MOST || !(tall > 0)) return width;
-  const shown = (w: number): number => pictureTopHeight(w, screenHeight, band) / (w * tall);
-  if (shown(width) >= PICTURE_TOP_LEAST_SHOWN) return width;
-  const half = (screenHeight * PICTURE_TOP_MOST) / (tall * PICTURE_TOP_LEAST_SHOWN);
-  return Math.round(Math.max(READABLE_MOST, Math.min(width, half)));
+/** On a wide screen, how wide a page's own picture is drawn standing whole at the right of its band (21h-iii-a, Kd: pictures
+ *  cut, pictures in a box): where drawn across the screen its band would show under `PICTURE_TOP_LEAST_SHOWN` of it (the
+ *  camera page's squat showed the top of a head, an exercise's photo a chest). The page's colour runs from the left under the
+ *  page's words, into the picture. Null where it runs edge to edge, as on every phone. `tall` is the picture's own shape for
+ *  the width, `band` how much of it a phone shows. */
+export function pictureTopSplit(width: number, screenHeight: number, tall: number, band: number): number | null {
+  if (!(width > READABLE_MOST) || !(tall > 0)) return null;
+  const bandHeight = pictureTopHeight(width, screenHeight, band);
+  if (bandHeight / (width * tall) >= PICTURE_TOP_LEAST_SHOWN) return null;
+  return Math.round(Math.min(width, bandHeight / tall));
 }
 
 /** How tall a page's own picture is drawn: its shape for the phone's width, but never more than its

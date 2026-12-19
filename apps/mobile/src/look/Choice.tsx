@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { colours, orangeGradient, sizes } from "./colours";
+import { READABLE_MOST } from "./sizing";
 import { Badge } from "./Card";
 import { Icon, type IconName } from "./Icon";
 import { fonts, Txt } from "./Txt";
@@ -297,7 +298,9 @@ const styles = StyleSheet.create({
   cellLabel: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 18, color: colours.text },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { ...box, flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 6, height: sizes.press, paddingHorizontal: 16, borderRadius: sizes.round },
+  // A chooser keeps a phone's width on a wide screen, never a bar across a tablet (21h-iii-a).
   track: {
+    maxWidth: READABLE_MOST,
     flexDirection: "row",
     padding: 3,
     gap: 3,
@@ -313,6 +316,7 @@ const styles = StyleSheet.create({
   segmentInner: { flexDirection: "row", alignItems: "center", gap: 5, flexShrink: 1, maxWidth: "100%" },
   segmentLabelShrink: { flexShrink: 1 },
   greyTrack: {
+    maxWidth: READABLE_MOST,
     flexDirection: "row",
     padding: 3,
     gap: 3,

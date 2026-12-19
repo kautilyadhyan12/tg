@@ -21,7 +21,7 @@ import { CAMERA_OFF } from "../../look/cameraWords";
 import { colours, shadows, sizes } from "../../look/colours";
 import { Icon } from "../../look/Icon";
 import { usePageSize } from "../../look/Sides";
-import { followDigits } from "../../look/sizing";
+import { followDigits, READABLE_MOST } from "../../look/sizing";
 import { fonts, Txt } from "../../look/Txt";
 import { soundNative } from "../../sound/soundNative";
 import { Led } from "../library/Records";
@@ -119,6 +119,8 @@ const proWordsOf = (camera: CameraExercise | null): string => cameraWithProWords
  *  kept on the phone has been read. */
 export function CameraAsk({ run, press, tracked }: { run: WorkoutRun; press: (p: Press) => void; tracked: Tracked | null | "reading" }) {
   const insets = useSafeAreaInsets();
+  // On a wide screen the box keeps a phone's width in the middle, as a box from the bottom does (21h-iii-a).
+  const askSide = Math.max(0, (usePageSize().width - READABLE_MOST) / 2);
   const { exercise } = setOf(run);
   const camera = cameraFor(exercise.exercise, exercise.measuredIn);
   const reach = useCameraReach();
@@ -195,7 +197,7 @@ export function CameraAsk({ run, press, tracked }: { run: WorkoutRun; press: (p:
   return (
     <View style={StyleSheet.absoluteFill}>
       <View style={styles.scrim} />
-      <View testID="camera-ask" accessibilityViewIsModal style={[styles.sheet, { paddingBottom: insets.bottom + 24 }]}>
+      <View testID="camera-ask" accessibilityViewIsModal style={[styles.sheet, { paddingBottom: insets.bottom + 24, left: askSide, right: askSide }]}>
         <View style={styles.grab} />
         {words}
       </View>

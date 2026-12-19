@@ -15,6 +15,7 @@ import { Button } from "../../look/Button";
 import { Card } from "../../look/Card";
 import { Chip } from "../../look/Chip";
 import { colours, sizes } from "../../look/colours";
+import { PAGE_FILL } from "../../look/sizing";
 import { Icon } from "../../look/Icon";
 import { Sheet } from "../../look/Sheet";
 import { Txt } from "../../look/Txt";
@@ -71,7 +72,8 @@ export function PersonalTrainingPage({ place, onClose, onSignAgreement = null, r
   return (
     <Modal visible={place !== null} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <View testID="pt-page" accessibilityViewIsModal style={[styles.page, { paddingTop: insets.top }]}>
-        {place === null ? null : <PtBody key={place.id} place={place} onClose={onClose} bottom={insets.bottom} onSignAgreement={onSignAgreement} readAgain={readAgain} />}
+        {/* On a wide screen the page's insides stay a column in the middle (21h-iii-a). */}
+        <View style={PAGE_FILL}>{place === null ? null : <PtBody key={place.id} place={place} onClose={onClose} bottom={insets.bottom} onSignAgreement={onSignAgreement} readAgain={readAgain} />}</View>
       </View>
     </Modal>
   );

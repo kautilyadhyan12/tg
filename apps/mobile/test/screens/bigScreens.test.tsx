@@ -48,7 +48,7 @@ afterEach(async () => {
 describe("a tab's page on a tablet on its side", () => {
   it("keeps its boxes a column in the middle, and its own picture across the whole screen", async () => {
     await render(
-      <Page top={<PictureTop picture="greekrun" tall={0.62} title="Workout" />}>
+      <Page top={<PictureTop picture="greekrun" tall={0.3} title="Workout" />}>
         <Text>Leg day</Text>
       </Page>,
     );
@@ -56,39 +56,37 @@ describe("a tab's page on a tablet on its side", () => {
     expect(within(screen.getByText("Leg day"), screen.getByTestId("page-boxes"))).toBe(true);
     const top = screen.getByTestId("page-top");
     expect(within(top, screen.getByTestId("page-boxes"))).toBe(false);
-    // Its photo (a wide one, 0.62 of its width) is drawn across the whole screen, from its left edge.
+    // Its photo (a wide one, 0.3 of its width) is drawn across the whole screen, from its left edge.
     const photo = style(screen.getByTestId("picture-top-photo"));
     expect(photo.width).toBe(1280);
     expect(photo.left).toBe(0);
-    expect(screen.queryAllByTestId("picture-top-blur")).toHaveLength(0);
+    expect(screen.queryAllByTestId("picture-top-blend")).toHaveLength(0);
   });
 
-  it("draws a tall photo (the camera page's squat) as wide as shows a third of it, in the middle, its own picture blurred at its sides", async () => {
+  it("stands a tall photo (the camera page's squat) whole at the band's right, the page's colour running into it", async () => {
     await render(
       <Page top={<PictureTop picture="squat" tall={1.775} band={1.25} title="Count with the camera" />}>
         <Text>Squat</Text>
       </Page>,
     );
     const photo = style(screen.getByTestId("picture-top-photo"));
-    expect(photo.width).toBe(744);
-    expect(photo.left).toBe((1280 - 744) / 2);
-    // Its sides are the same picture, across the whole width, blurred; the seams where they meet are softened.
-    const blur = screen.getByTestId("picture-top-blur");
-    expect(blur.props.source).toEqual(screen.getByTestId("picture-top-photo").props.source);
-    expect(style(blur).width).toBe(1280);
-    expect(screen.getAllByTestId("picture-top-seam")).toHaveLength(2);
+    expect(photo.width).toBe(248);
+    expect(photo.height).toBe(440);
+    expect(photo.right).toBe(0);
+    expect(screen.getAllByTestId("picture-top-blend")).toHaveLength(1);
   });
 
-  it("fills the width with the Workout tab's painting, as a banner, where drawn whole it would leave the sides empty", async () => {
+  it("stands the Workout tab's painting whole at the band's right, where in the middle it would leave the sides empty", async () => {
     await render(
       <Page top={<WholePictureTop picture="elder" eyebrow="Exercise Library" title="Exercises" />}>
         <Text>Squat</Text>
       </Page>,
     );
     const painting = style(screen.getByTestId("whole-top-picture"));
-    expect(screen.getByTestId("whole-top-picture").props.resizeMode).toBe("cover");
-    expect(painting.left).toBe(0);
-    expect(painting.width).toBe(1280);
+    expect(painting.right).toBe(0);
+    expect(painting.width).toBe(660);
+    expect(painting.height).toBe(440);
+    expect(screen.getAllByTestId("picture-top-blend")).toHaveLength(1);
     expect(screen.queryAllByTestId("whole-top-side")).toHaveLength(0);
   });
 

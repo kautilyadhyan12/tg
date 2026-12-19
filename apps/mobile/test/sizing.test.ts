@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { sizes } from "../src/look/colours";
-import { acrossFor, columnSide, floorLineIn, PAGE_MOST, pictureTopHeight, pictureTopWidth, modalHeight, READABLE_MOST, sideKept, wholePictureHeight, WHOLE_PICTURE_LEAST, wholeTopFit, workoutPictureHeight } from "../src/look/sizing";
+import { acrossFor, columnSide, floorLineIn, PAGE_MOST, pictureTopHeight, pictureTopSplit, modalHeight, READABLE_MOST, sideKept, wholePictureHeight, WHOLE_PICTURE_LEAST, wholeTopFit, workoutPictureHeight } from "../src/look/sizing";
 
 // 21h-iii-a: on a big screen a page uses the screen, up to a column of PAGE_MOST, its boxes several a row; a phone's page is as
 // it was. The widths are screens' own (Android's list of devices, `sdklib/devices`; Kd's phone by `adb shell wm size`/`wm
@@ -75,53 +75,40 @@ describe("the side the page keeps clear", () => {
   });
 });
 
-// 21h-iii-a: a page's own photo on a wide screen. Drawn to the full width of a tablet on its side, the camera page's squat
-// (its shape 1.775 of its width, its band 1.25) showed the top of a head: 440 of 2,272 points. Now it is drawn only as wide as
-// shows a third of it, never narrower than a form's column; a photo that shows a third or more across the screen stays edge to
-// edge (Kd's click-through: a narrowed Running photo still read as a phone's picture in a box).
+// 21h-iii-a: a page's own photo on a wide screen. Drawn across a tablet on its side, the camera page's squat (its shape 1.775 of
+// its width, its band 1.25) showed the top of a head, an exercise's photo a chest (Kd's click-through: "pic also getting cut").
+// Where across the screen the band would show under 0.6 of it, the photo stands whole at the band's right instead.
 describe("a page's own photo on a wide screen", () => {
-  const shown = (width: number, height: number, tall: number, band: number): number => {
-    const drawn = pictureTopWidth(width, height, tall, band);
-    return pictureTopHeight(drawn, height, band) / (drawn * tall);
-  };
-
   it.each([
     ["Kd's moto g35", 432, 960],
     ["the opened iPhone Duo inside its sides", 382, 678],
     ["Android's Small Phone", 360, 640],
     ["a phone on its side", 915, 412],
   ].filter(([, width]) => Number(width) <= READABLE_MOST))("%s: edge to edge, as before", (_, width, height) => {
-    for (const [tall, band] of [[1.775, 1.25], [0.62, 0.62], [0.7, 0.7], [0.95, 0.95]] as const) {
-      expect(pictureTopWidth(Number(width), Number(height), tall, band)).toBe(width);
+    for (const [tall, band] of [[1.775, 1.25], [0.62, 0.62], [0.7, 0.7], [0.9, 0.9]] as const) {
+      expect(pictureTopSplit(Number(width), Number(height), tall, band)).toBeNull();
     }
   });
 
-  it("the camera page's squat on a tablet on its side: drawn 744 wide, in the middle, a third of the person, not the top of a head", () => {
-    expect(pictureTopWidth(1280, 800, 1.775, 1.25)).toBe(744);
-    // A third of the person, not 440 of 2,272 points (a fifth, the top of a head).
-    expect(shown(1280, 800, 1.775, 1.25)).toBeCloseTo(1 / 3, 2);
-    expect(440 / (1280 * 1.775)).toBeLessThan(0.2);
+  it.each([
+    // [what, width, height, shape, band, drawn whole this wide at the right]
+    ["the camera page's squat, a tablet on its side", 1280, 800, 1.775, 1.25, 248],
+    ["the Running page's track, a tablet on its side", 1280, 800, 0.62, 0.62, 710],
+    ["an exercise's photo, Kd's Redmi Pad on its side", 1142, 685, 0.9, 0.9, 419],
+  ])("%s: whole at the right, %s by %s, %s wide", (_, width, height, tall, band, drawn) => {
+    expect(pictureTopSplit(width, height, tall, band)).toBe(drawn);
+    // Whole: as tall as the band, its own shape.
+    expect(drawn * tall).toBeCloseTo(pictureTopHeight(width, height, band), -1);
   });
 
-  it("a wide photo that shows a third or more across a tablet stays edge to edge (the Running tab's, a run's summary)", () => {
-    expect(pictureTopWidth(1280, 800, 0.3, 0.3)).toBe(1280);
-    expect(pictureTopWidth(1280, 800, 0.62, 0.62)).toBe(1280);
-    expect(pictureTopWidth(1280, 800, 0.7, 0.7)).toBe(1280);
-    expect(pictureTopWidth(1371, 617, 0.62, 0.62)).toBe(1371);
-    expect(pictureTopWidth(829, 690, 0.7, 0.7)).toBe(829);
+  it("a wide photo whose band shows most of it across the screen stays edge to edge", () => {
+    expect(pictureTopSplit(1280, 800, 0.3, 0.3)).toBeNull();
+    expect(pictureTopSplit(2560, 1600, 0.4, 0.4)).toBeNull();
   });
 
-  it("a photo that would show a little under a third is drawn just narrow enough to show a third", () => {
-    // A photo 1.2 of its width across a tablet on its side: 440 of 1,536 points, under a third; drawn 1,100 wide, a third.
-    expect(pictureTopWidth(1280, 800, 1.2, 1.2)).toBe(1100);
-    expect(shown(1280, 800, 1.2, 1.2)).toBeCloseTo(1 / 3, 2);
-  });
-
-  it("never wider than the screen, never narrower than the column, and a shape that is no number keeps the screen's width", () => {
-    expect(pictureTopWidth(1366, 768, 3, 3)).toBe(READABLE_MOST);
-    expect(pictureTopWidth(2560, 1600, 0.2, 0.2)).toBe(2560);
-    expect(pictureTopWidth(1280, 800, 0, 0)).toBe(1280);
-    expect(pictureTopWidth(1280, 800, Number.NaN, 1)).toBe(1280);
+  it("a shape that is no number keeps the picture edge to edge", () => {
+    expect(pictureTopSplit(1280, 800, 0, 0)).toBeNull();
+    expect(pictureTopSplit(1280, 800, Number.NaN, 1)).toBeNull();
   });
 });
 
