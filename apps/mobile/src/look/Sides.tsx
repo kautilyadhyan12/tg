@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets, type EdgeInsets } from "react-native-safe-area-context";
+import { columnSide } from "./sizing";
 
 /** What a phone keeps clear at one side, in points: none unless it says a real amount. */
 const side = (points: number): number => (Number.isFinite(points) && points > 0 ? points : 0);
@@ -18,6 +19,12 @@ export function usePageSize(): { width: number; height: number; fontScale: numbe
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
   return { width: pageWidth(window.width, insets), height: window.height, fontScale: window.fontScale };
+}
+
+/** How far a page's column stands from the page's sides (`columnSide`): a row that runs off the page's side, a row of boxes
+ *  that swipes sideways, reaches this far past the column, to the screen's edge, on a phone and on a tablet alike (21h-iii-a). */
+export function useColumnSide(): number {
+  return columnSide(usePageSize().width);
 }
 
 /** Keeps everything a page draws clear of what the phone keeps at its sides: the opened iPhone Duo's clock and battery run

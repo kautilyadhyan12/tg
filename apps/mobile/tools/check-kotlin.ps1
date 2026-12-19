@@ -7,7 +7,8 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File apps/mobile/tools/check-kotlin.ps1 fast-cores   (53i)
 #   powershell -NoProfile -ExecutionPolicy Bypass -File apps/mobile/tools/check-kotlin.ps1 ahead        (53i)
 #   powershell -NoProfile -ExecutionPolicy Bypass -File apps/mobile/tools/check-kotlin.ps1 story-files  (39d)
-param([Parameter(Mandatory = $true)][ValidateSet("step-queue", "handover", "fast-cores", "ahead", "story-files")][string]$Name)
+#   powershell -NoProfile -ExecutionPolicy Bypass -File apps/mobile/tools/check-kotlin.ps1 screen-way   (21h-iii-a)
+param([Parameter(Mandatory = $true)][ValidateSet("step-queue", "handover", "fast-cores", "ahead", "story-files", "screen-way")][string]$Name)
 $ErrorActionPreference = "Stop"
 
 # Each check: the module's file, its check (outside android/src, so never in the app) and the check's main class.
@@ -36,6 +37,11 @@ $checks = @{
     "modules/instagram-story/android/src/main/java/expo/modules/instagramstory/StoryFiles.kt",
     "modules/instagram-story/check/StoryFilesCheck.kt",
     "expo.modules.instagramstory.StoryFilesCheckKt"
+  )
+  "screen-way" = @(
+    "modules/screen-turn/android/src/main/java/expo/modules/screenturn/ScreenWay.kt",
+    "modules/screen-turn/check/ScreenWayCheck.kt",
+    "expo.modules.screenturn.ScreenWayCheckKt"
   )
 }
 

@@ -1,0 +1,17 @@
+// Which way up the app is held, phone or big screen (ROADMAP Stage 5 21h-iii-a): this app's own Android code, linked by
+// Expo from apps/mobile/modules as any Expo package is.
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.screenturn'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.screenturn"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}

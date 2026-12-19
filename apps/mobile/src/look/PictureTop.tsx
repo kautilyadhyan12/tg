@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { Image, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { pictureFadeLight, pictureFadeUnderWords, pictureShadeUnderWords, sizes } from "./colours";
+import { colours, pictureFadeLight, pictureFadeUnderWords, pictureShadeUnderWords, sizes } from "./colours";
 import { pictures, wholeTops, type PictureName, type WholeTopName } from "./pictures";
-import { pictureTopHeight, wholeTopFit } from "./sizing";
+import { columnSide, pictureTopHeight, pictureTopWidth, wholeTopFit } from "./sizing";
 import { FadesAtTop, OnPicture } from "./TopStrip";
 import { Txt } from "./Txt";
 import { usePageSize } from "./Sides";
@@ -37,12 +37,21 @@ interface PictureTopProps extends TopWords {
  *  screen's height and keeps its foot, where its figures and words are. */
 export function PictureTop({ picture, tall, band, above, eyebrow, title, foot, footLines = false, fade = "words" }: PictureTopProps) {
   const { width, height } = usePageSize();
-  const full = Math.round(width * tall);
+  const drawn = pictureTopWidth(width, height, tall, band ?? tall);
+  const side = Math.round((width - drawn) / 2);
+  const full = Math.round(drawn * tall);
   return (
-    <View style={{ height: pictureTopHeight(width, height, band ?? tall) }}>
+    <View style={{ height: pictureTopHeight(drawn, height, band ?? tall) }}>
       {/* The picture alone is cut to the band; the words and the button on it never are. */}
       <View style={[StyleSheet.absoluteFill, styles.clip]}>
-        <Image source={pictures[picture]} resizeMode="cover" style={[styles.photo, band === undefined ? styles.keepFoot : styles.keepTop, { height: full }]} accessible={false} />
+        <Image testID="picture-top-photo" source={pictures[picture]} resizeMode="cover" style={[styles.photo, band === undefined ? styles.keepFoot : styles.keepTop, { height: full, left: side, width: drawn }]} accessible={false} />
+        {/* Drawn narrower than a wide screen, it fades into the page at its sides (as a whole picture does). */}
+        {side < 1 ? null : (
+          <>
+            <View testID="picture-top-side" style={[styles.photoSide, { left: side, experimental_backgroundImage: `linear-gradient(to right, ${colours.page}, ${colours.page}00)` }]} />
+            <View testID="picture-top-side" style={[styles.photoSide, { right: side, experimental_backgroundImage: `linear-gradient(to left, ${colours.page}, ${colours.page}00)` }]} />
+          </>
+        )}
       </View>
       <Over above={above} eyebrow={eyebrow} title={title} foot={foot} footLines={footLines} fade={fade} />
     </View>
@@ -51,6 +60,8 @@ export function PictureTop({ picture, tall, band, above, eyebrow, title, foot, f
 
 /** How far a whole picture's sides melt into the colour round it. */
 const SOFT_SIDE = 18;
+/** A photo's soft side, where it is drawn narrower than a wide screen: wider than a drawing's, as a photo runs to its edge. */
+const PHOTO_SOFT_SIDE = 64;
 
 /** A page's own picture shown whole on every phone, never cut (31j): its own shape for the phone's width, but never more
  *  than its share of the screen; where that leaves room at its sides (an opened folding phone, a short phone), the picture's
@@ -79,18 +90,19 @@ export function WholePictureTop({ picture, above, eyebrow, title, foot, footLine
  *  near the phone's clock (`FadesAtTop`, 21j). */
 function Over({ above, eyebrow, title, foot, footLines, fade }: TopWords) {
   const insets = useSafeAreaInsets();
+  const side = columnSide(usePageSize().width);
   return (
     <>
       <View style={[StyleSheet.absoluteFill, fade === "words" || fade === undefined ? styles.fade : styles.fadeLight]} />
       {fade === "lightWords" ? <View style={[StyleSheet.absoluteFill, styles.shadeWords]} /> : null}
       {above === undefined ? null : (
-        <FadesAtTop testID="picture-above" style={[styles.above, { top: insets.top + 12 }]}>
+        <FadesAtTop testID="picture-above" style={[styles.above, { top: insets.top + 12, left: side, right: side }]}>
           {above}
         </FadesAtTop>
       )}
       {eyebrow === undefined && title === undefined && foot === undefined ? null : (
         // The title and the foot each fade as themselves near the clock: a button under a title stays while the title goes.
-        <OnPicture testID="picture-words" style={styles.words}>
+        <OnPicture testID="picture-words" style={[styles.words, { left: side, right: side }]}>
           {eyebrow === undefined && title === undefined ? null : (
             <FadesAtTop testID="picture-title" style={styles.titleLines}>
               {eyebrow === undefined ? null : <Txt kind="eyebrow">{eyebrow}</Txt>}
@@ -108,7 +120,8 @@ const styles = StyleSheet.create({
   clip: { overflow: "hidden" },
   // A picture has a size of its own, so it is told its shape for the width; "cover" then cuts it to
   // fit, and a band shorter than it shows its foot.
-  photo: { position: "absolute", left: 0, right: 0, width: "100%" },
+  photo: { position: "absolute" },
+  photoSide: { position: "absolute", top: 0, bottom: 0, width: PHOTO_SOFT_SIDE },
   keepFoot: { bottom: 0 },
   keepTop: { top: 0 },
   whole: { position: "absolute", top: 0 },

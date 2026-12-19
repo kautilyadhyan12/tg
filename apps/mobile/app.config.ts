@@ -426,6 +426,9 @@ function appConfig(build: Build): ExpoConfig {
       ["react-native-nitro-google-signin", { iosUrlScheme: GOOGLE_IPHONE_URL_SCHEME }],
       // The pose library's hidden copy of Google's download helper, taken out so sign-in's own is the one (its file).
       "./plugins/mediapipeFetcher.js",
+      // Android's upright lock taken out (21h-iii-a): a phone is held upright by modules/screen-turn, and a tablet or an
+      // opened folding phone turns, as Google Play asks. `orientation` above still keeps the iPhone upright.
+      "./plugins/screenTurn.js",
     ],
     extra,
   };

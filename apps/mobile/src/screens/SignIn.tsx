@@ -50,6 +50,9 @@ const TOO_SOON = {
 const POSTER = { width: 720, height: 1336, peopleFoot: 0.47 };
 /** The room above the people taken by the app's name and the gap under it. */
 const TOP_ROOM = 52;
+/** The least of the box the first screen shows, under the people: its heading, its line and the first thing to fill in or
+ *  press. On a tablet on its side the people's foot falls below the screen, and the box with it (21h-iii-a). */
+const FIRST_BOX = 360;
 
 /** The server's sentence is written for people; a reply with none gets one plain line. */
 function wordsFor(answer: Exclude<Answer<unknown>, { kind: "ok" }>, fallback: string): string {
@@ -343,7 +346,7 @@ export function SignInScreen({ note, waiting, appleHere }: { note: string | null
         </View>
 
         {/* The people stay in view above the box; while typing the box rises over them, to the keyboard. */}
-        <View style={typing ? styles.typing : { flexGrow: 1, minHeight: Math.max(0, Math.round(posterHeight * POSTER.peopleFoot) - insets.top - TOP_ROOM) }} />
+        <View style={typing ? styles.typing : { flexGrow: 1, minHeight: Math.max(0, Math.min(Math.round(posterHeight * POSTER.peopleFoot) - insets.top - TOP_ROOM, height - FIRST_BOX)) }} />
 
         {restoring ? null : (
           <SignInBox>

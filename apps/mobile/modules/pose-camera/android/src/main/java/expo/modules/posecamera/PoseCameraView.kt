@@ -9,11 +9,13 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Point
 import android.graphics.Path
 import android.graphics.Typeface
 import android.hardware.Sensor
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CaptureRequest
+import android.hardware.display.DisplayManager
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
@@ -408,13 +410,43 @@ class PoseCameraView(context: Context, appContext: AppContext) : ExpoView(contex
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
     keepOutOfRecents(true)
+    displays?.registerDisplayListener(turns, main)
     if (wanted) start()
   }
 
   override fun onDetachedFromWindow() {
+    displays?.unregisterDisplayListener(turns)
     stop()
     keepOutOfRecents(false)
     super.onDetachedFromWindow()
+  }
+
+  private val displays = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+
+  /** The screen as the open camera was set up for it: a tablet or an opened folding phone turned, opened or closed while
+   *  the camera is on sets it up again (21h-iii-a), so the picture, the turn told with each answer and the screen never
+   *  disagree, and what the model read before the turn is never judged by the turn after it. A phone stays upright
+   *  (modules/screen-turn), and its camera is never set up again for this. */
+  private val turns = object : DisplayManager.DisplayListener {
+    override fun onDisplayAdded(displayId: Int) = Unit
+    override fun onDisplayRemoved(displayId: Int) = Unit
+    override fun onDisplayChanged(displayId: Int) {
+      if (displayId != display?.displayId) return
+      val open = session ?: return
+      val setUp = open.screen ?: return
+      if (screenNow() == setUp) return
+      stop()
+      if (wanted) start()
+    }
+  }
+
+  /** The screen's turn and its whole size in pixels, as the camera is set up for it; null with the view on no screen. */
+  private fun screenNow(): Triple<Int, Int, Int>? {
+    val now = display ?: return null
+    val size = Point()
+    @Suppress("DEPRECATION")
+    now.getRealSize(size)
+    return Triple(now.rotation, size.x, size.y)
   }
 
   /** The window marked secure while the camera is on it, on Android 12 and older; null otherwise. */
@@ -500,9 +532,11 @@ class PoseCameraView(context: Context, appContext: AppContext) : ExpoView(contex
     private var nextShown = 0
     /** How the screen is turned from the phone's own axes, in degrees: Android reads gravity in those axes, and the picture
      *  is turned upright for the screen (on a tablet held upright, 90 or 270). Read once, as the camera is set up, and the
-     *  camera turns its pictures by that same reading (`bind`), so the two never disagree; a folding phone opened makes the
-     *  screen anew, and the camera with it. */
+     *  camera turns its pictures by that same reading (`bind`), so the two never disagree; a screen turned, opened or
+     *  closed while the camera is on sets it up again, in a new opening (`turns`). */
     @Volatile private var screenTurn = 0
+    /** The screen this opening's camera was set up for (`screenNow`), once it is. */
+    @Volatile var screen: Triple<Int, Int, Int>? = null
 
     private fun rawOf(proxy: ImageProxy): Bitmap {
       val plane = proxy.planes.firstOrNull()
@@ -587,6 +621,7 @@ class PoseCameraView(context: Context, appContext: AppContext) : ExpoView(contex
           // the phone grew hot enough after 9 minutes to slow its chip to a third (53a, the 20-minute runs).
           val rotation = display?.rotation ?: Surface.ROTATION_0
           screenTurn = rotation * 90
+          screen = screenNow()?.copy(first = rotation)
           val builder = ImageAnalysis.Builder()
             .setTargetRotation(rotation)
             .setResolutionSelector(

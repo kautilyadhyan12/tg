@@ -3,7 +3,7 @@ import { Image, StyleSheet, View } from "react-native";
 import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
 import { colours, floatFade, sizes } from "../../look/colours";
 import { pictures } from "../../look/pictures";
-import { pictureTopHeight } from "../../look/sizing";
+import { columnSide, pictureTopHeight } from "../../look/sizing";
 import { FadesAtTop, OnPicture } from "../../look/TopStrip";
 import { Txt } from "../../look/Txt";
 import { usePageSize } from "../../look/Sides";
@@ -20,6 +20,8 @@ export function FoodTop({ eyebrow, title, foot }: { eyebrow: string; title: stri
   const tall = pictureTopHeight(width, height, TALL);
   const bowlHigh = tall * 0.94;
   const bowlWide = (bowlHigh * BOWL.width) / BOWL.height;
+  // On a wide screen the words stand in line with the page's column and the bowl beside it, as on a phone (21h-iii-a).
+  const side = columnSide(width);
   return (
     <View style={{ height: tall }}>
       <View style={[StyleSheet.absoluteFill, styles.clip]}>
@@ -44,14 +46,14 @@ export function FoodTop({ eyebrow, title, foot }: { eyebrow: string; title: stri
           <Circle cx={width * 0.72} cy={tall * 0.96} r={width * 0.34} fill="url(#foodTomato)" />
         </Svg>
         {/* Still: the bowl never moves (Kd, 2026-11-14). */}
-        <View style={[styles.bowl, { width: bowlWide, height: bowlHigh, top: tall * 0.08, right: -bowlWide * 0.07 }]}>
+        <View style={[styles.bowl, { width: bowlWide, height: bowlHigh, top: tall * 0.08, right: side - sizes.edge - bowlWide * 0.07 }]}>
           <Image source={pictures.foodfloat} resizeMode="contain" style={styles.fill} accessible={false} />
         </View>
       </View>
       <View style={[StyleSheet.absoluteFill, styles.fade]} />
       {/* Scrolled, the words and then the buttons fade as each nears the phone's clock, and take no press there (21j's round
           one, H1). */}
-      <OnPicture testID="food-words" style={styles.words}>
+      <OnPicture testID="food-words" style={[styles.words, { left: side, right: side }]}>
         <FadesAtTop testID="food-title" style={styles.titleLines}>
           <Txt kind="eyebrow">{eyebrow}</Txt>
           <Txt kind="h1" style={styles.title}>
@@ -69,7 +71,7 @@ const styles = StyleSheet.create({
   bowl: { position: "absolute" },
   fill: { width: "100%", height: "100%" },
   fade: { experimental_backgroundImage: floatFade },
-  words: { position: "absolute", left: sizes.edge, right: sizes.edge, bottom: 10, gap: 8 },
+  words: { position: "absolute", bottom: 10, gap: 8 },
   titleLines: { gap: 8 },
   title: { maxWidth: 220, textShadowColor: colours.wordShadow, textShadowRadius: 14 },
 });

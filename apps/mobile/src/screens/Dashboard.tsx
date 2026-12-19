@@ -30,6 +30,7 @@ import { boxShade, colours, orangeGradient, pictureShade, sizes } from "../look/
 import { Icon, type IconName } from "../look/Icon";
 import { Page } from "../look/Page";
 import { pictures, type PictureName } from "../look/pictures";
+import { useColumnSide } from "../look/Sides";
 import { WholePictureTop } from "../look/PictureTop";
 import { Steps } from "../look/Progress";
 import { StatTile } from "../look/StatTile";
@@ -502,10 +503,11 @@ function ThisWeek({ week, now }: { week: Read<ProgressTrend>; now: Date }) {
   );
 }
 
-/** A row of boxes that swipes sideways, running off the right edge of the page. */
+/** A row of boxes that swipes sideways, running off the right edge of the screen: past the column on a tablet (21h-iii-a). */
 function Swipe({ children }: { children: ReactNode }) {
+  const side = useColumnSide();
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.swipe} contentContainerStyle={styles.swipeRow}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginRight: -side }} contentContainerStyle={[styles.swipeRow, { paddingRight: side }]}>
       {children}
     </ScrollView>
   );
@@ -836,8 +838,7 @@ const styles = StyleSheet.create({
   dotDone: { backgroundColor: colours.orange },
   dotNow: { borderWidth: 1.5, borderColor: colours.orange, backgroundColor: colours.orangeFill },
   dayName: { fontFamily: fonts.bold, textTransform: "uppercase" },
-  swipe: { marginRight: -sizes.edge },
-  swipeRow: { gap: 10, paddingRight: sizes.edge, alignItems: "stretch" },
+  swipeRow: { gap: 10, alignItems: "stretch" },
   box: {
     backgroundColor: colours.box,
     borderWidth: 1,

@@ -1,5 +1,82 @@
 import { describe, expect, it } from "vitest";
-import { floorLineIn, pictureTopHeight, modalHeight, wholePictureHeight, WHOLE_PICTURE_LEAST, wholeTopFit, workoutPictureHeight } from "../src/look/sizing";
+import { sizes } from "../src/look/colours";
+import { columnSide, floorLineIn, pictureTopHeight, pictureTopWidth, modalHeight, READABLE_MOST, wholePictureHeight, WHOLE_PICTURE_LEAST, wholeTopFit, workoutPictureHeight } from "../src/look/sizing";
+
+// 21h-iii-a: on a big screen what a page says stays a column in the middle, and a phone's page is as it was. The widths
+// are screens' own (Android's list of devices, `sdklib/devices`; Kd's phone by `adb shell wm size`/`wm density`; the opened
+// iPhone Duo by iOS 27.2, 41j-i), in the phone's own points, each turned either way.
+describe("a page's column on every screen", () => {
+  it.each([
+    ["Kd's moto g35", 432],
+    ["Android's Medium Phone, and Pixel 7 Pro", 411.4],
+    ["Android's Small Phone", 360],
+    ["the opened iPhone Duo, inside its sides", 382],
+    ["the opened iPhone Duo's whole width", 466],
+    ["a folding phone closed", 336.8],
+  ])("%s, %s wide: a phone, so the page's words stand at its edge as before", (_, width) => {
+    expect(width).toBeLessThan(READABLE_MOST);
+    expect(columnSide(width)).toBe(sizes.edge);
+  });
+
+  it.each([
+    ["Android's Pixel Tablet on its side", 1280, 336],
+    ["Android's Pixel Tablet upright", 800, 96],
+    ["Android's 7.6-inch folding phone opened", 673.5, 32.75],
+    ["CLAUDE.md's opened folding phone (1812x2176 at 420)", 690.3, 41.15],
+    ["Android's 7-inch tablet on its side", 1024, 208],
+    ["Android's Small Desktop", 1366, 379],
+  ])("%s, %s wide: the words over the picture line up with the column, %s from the side", (_, width, side) => {
+    expect(columnSide(width)).toBeCloseTo(side, 6);
+    // The column's own edge is the page's edge inside it: the words start where the boxes' insides start.
+    expect(columnSide(width)).toBeCloseTo((width - READABLE_MOST) / 2 + sizes.edge, 6);
+  });
+});
+
+// 21h-iii-a: a page's own photo on a wide screen. Drawn to the full width of a tablet on its side, the camera page's squat
+// (its shape 1.775 of its width, its band 1.25) showed the top of a head: 440 of 2,272 points. Now it is drawn only as wide as
+// shows half of it, never narrower than the column; a photo that shows half or more across the screen stays edge to edge.
+describe("a page's own photo on a wide screen", () => {
+  const shown = (width: number, height: number, tall: number, band: number): number => {
+    const drawn = pictureTopWidth(width, height, tall, band);
+    return pictureTopHeight(drawn, height, band) / (drawn * tall);
+  };
+
+  it.each([
+    ["Kd's moto g35", 432, 960],
+    ["the opened iPhone Duo inside its sides", 382, 678],
+    ["Android's Small Phone", 360, 640],
+    ["a phone on its side", 915, 412],
+  ].filter(([, width]) => Number(width) <= READABLE_MOST))("%s: edge to edge, as before", (_, width, height) => {
+    for (const [tall, band] of [[1.775, 1.25], [0.62, 0.62], [0.7, 0.7], [0.95, 0.95]] as const) {
+      expect(pictureTopWidth(Number(width), Number(height), tall, band)).toBe(width);
+    }
+  });
+
+  it("the camera page's squat on a tablet on its side: the column's width, in the middle, not the top of a head", () => {
+    expect(pictureTopWidth(1280, 800, 1.775, 1.25)).toBe(READABLE_MOST);
+    // Twice as much of the person as drawn across the screen: 440 of 1,136 points, not 440 of 2,272.
+    expect(shown(1280, 800, 1.775, 1.25)).toBeCloseTo(440 / (READABLE_MOST * 1.775), 6);
+    expect(shown(1280, 800, 1.775, 1.25)).toBeCloseTo((2 * 440) / (1280 * 1.775), 6);
+  });
+
+  it("a wide photo that shows half or more across a tablet stays edge to edge (the Running tab's)", () => {
+    expect(pictureTopWidth(1280, 800, 0.3, 0.3)).toBe(1280);
+    expect(pictureTopWidth(829, 690, 0.7, 0.7)).toBe(829);
+  });
+
+  it("a photo that would show a little under half is drawn just narrow enough to show half", () => {
+    // The run's summary (0.7) across a tablet on its side: 440 of 896 points, under half; drawn 1,257 wide it shows half.
+    expect(pictureTopWidth(1280, 800, 0.7, 0.7)).toBe(1257);
+    expect(shown(1280, 800, 0.7, 0.7)).toBeCloseTo(0.5, 2);
+  });
+
+  it("never wider than the screen, never narrower than the column, and a shape that is no number keeps the screen's width", () => {
+    expect(pictureTopWidth(1366, 768, 3, 3)).toBe(READABLE_MOST);
+    expect(pictureTopWidth(2560, 1600, 0.2, 0.2)).toBe(2560);
+    expect(pictureTopWidth(1280, 800, 0, 0)).toBe(1280);
+    expect(pictureTopWidth(1280, 800, Number.NaN, 1)).toBe(1280);
+  });
+});
 
 // Screen shapes in the phone's own points (dp), width by height: shapes, not any one model's measured size.
 describe("a page over the app", () => {
