@@ -7473,6 +7473,10 @@ the server (Stage 5 item 21) before it is built. Risky.
 
 **Q7, pay online when joining.** For a membership or pack the business both shows on its page and sells in the
 app, Join offers **Pay online**.
+- Your website says which (Q4; Kd, 2026-12-19): each membership in the "Your memberships" question and its box reads
+  "Visitors can pay online" or "Sign-up only: they pay when they visit" ("Sign-up only" for a free one), with **Change**
+  opening that membership's own page on Memberships, where the words under Sell in the app say it is paid for on the
+  website too.
 - The visitor gives a name and an email, and proves the email with a code sent to it (hashed, ten minutes, one
   use, the entry points' own limits), so a paid membership never lands on a mistyped or a stranger's address;
   reads the business's agreement and ticks it, as the phone's Buy does; then pays on Square's own page. The
