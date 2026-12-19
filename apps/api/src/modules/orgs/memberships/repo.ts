@@ -450,9 +450,9 @@ export async function updateMembershipType(
   return await sql.begin(async (tx) => {
     await lockOrgRow(tx, input.gymId);
     const [before] = await tx<
-      { name: string; kind: string; price_minor: number; joining_fee_minor: number; contract_periods: number | null; contract_then: string | null; notice_days: number | null; leave_fee_minor: number | null; cooling_off_days: number | null; renewal_reminder_days: number | null; term_reminder_days: number | null; sold_in_app: boolean; updated_at: Date }[]
+      { name: string; kind: string; price_minor: number; joining_fee_minor: number; contract_periods: number | null; contract_then: string | null; notice_days: number | null; leave_fee_minor: number | null; cooling_off_days: number | null; renewal_reminder_days: number | null; term_reminder_days: number | null; sold_in_app: boolean; paid_on_website: boolean; updated_at: Date }[]
     >`
-      SELECT name, kind, price_minor, joining_fee_minor, contract_periods, contract_then, notice_days, leave_fee_minor, cooling_off_days, renewal_reminder_days, term_reminder_days, sold_in_app, updated_at FROM gym_membership_types
+      SELECT name, kind, price_minor, joining_fee_minor, contract_periods, contract_then, notice_days, leave_fee_minor, cooling_off_days, renewal_reminder_days, term_reminder_days, sold_in_app, paid_on_website, updated_at FROM gym_membership_types
       WHERE id = ${input.typeId} AND gym_id = ${input.gymId} AND archived_at IS NULL`;
     if (before === undefined) return { kind: "not_found" };
     // To the millisecond, which is what the list sends and a form can send back.
@@ -468,6 +468,8 @@ export async function updateMembershipType(
     }
     const ratesWrong = await checkTypeRates(tx, input.gymId, input.taxRateIds);
     if (ratesWrong !== null) return ratesWrong;
+    // Made free here, it is no longer paid for online on the website (Q4): set there, kept here while it can be.
+    const paidOnWebsiteAfter = before.paid_on_website && SOLD_IN_APP_KINDS.some((kind) => kind === input.kind) && input.priceMinor > 0;
 
     await tx`
       UPDATE gym_membership_types
@@ -482,8 +484,7 @@ export async function updateMembershipType(
           contract_periods = ${input.contractPeriods}, contract_then = ${input.contractThen},
           notice_days = ${input.noticeDays}, leave_fee_minor = ${input.leaveFeeMinor}, cooling_off_days = ${input.coolingOffDays},
           renewal_reminder_days = ${input.renewalReminderDays}, term_reminder_days = ${input.termReminderDays}, sold_in_app = ${input.soldInApp},
-          -- Made free here, it is no longer paid for online on the website (Q4): set there, kept here while it can be.
-          paid_on_website = paid_on_website AND ${SOLD_IN_APP_KINDS.some((kind) => kind === input.kind) && input.priceMinor > 0},
+          paid_on_website = ${paidOnWebsiteAfter},
           updated_at = ${input.now}
       WHERE id = ${input.typeId} AND gym_id = ${input.gymId}`;
     await writeCoveredClasses(tx, input.gymId, input.typeId, input.classTypeIds);
@@ -524,6 +525,7 @@ export async function updateMembershipType(
             }),
         ...(reminderBefore === reminderAfter ? {} : { renewalReminderBefore: reminderBefore, renewalReminderAfter: reminderAfter }),
         ...(before.sold_in_app === input.soldInApp ? {} : { soldInAppBefore: String(before.sold_in_app), soldInAppAfter: String(input.soldInApp) }),
+        ...(before.paid_on_website === paidOnWebsiteAfter ? {} : { paidOnWebsiteBefore: String(before.paid_on_website), paidOnWebsiteAfter: String(paidOnWebsiteAfter) }),
       },
     });
     // A changed reminder is looked for again today, so the line's box tells the truth (18v-iv).

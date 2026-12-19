@@ -449,7 +449,7 @@ function useSaleState(gymId, wanted) {
       live = false;
     };
   }, [gymId, wanted]);
-  return { state: wanted ? squareSellState(payments) : null, canConnect: payments?.canConnect === true };
+  return { state: wanted ? squareSellState(payments) : null, canConnect: payments?.canConnect === true, reconnect: payments?.allowFor?.includes('app_payments') === true };
 }
 
 export function MembershipControls({ g, gym, off, guard }) {
@@ -469,7 +469,7 @@ export function MembershipControls({ g, gym, off, guard }) {
         <ul className="c-sale-list" aria-label="Memberships">
           {lines.map((m) => {
             const on = g.draft.payOnline.includes(m.typeId);
-            const pay = onlinePayment(m, { on, sale: sale.state, canConnect: sale.canConnect, maySwitch });
+            const pay = onlinePayment(m, { on, sale: sale.state, canConnect: sale.canConnect, reconnect: sale.reconnect, maySwitch });
             return (
               <li key={m.typeId} className="c-sale-box" data-membership-line={m.typeId}>
                 <Tick checked={g.draft.memberships.includes(m.typeId)} label={m.name} hint={m.price} disabled={off} onChange={() => g.edit(toggleMembership(g.draft, m.typeId))} />

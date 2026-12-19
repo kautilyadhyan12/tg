@@ -109,7 +109,7 @@ export interface GymPageRouteDeps {
   /** Where a page's report is emailed (Q6). */
   reportMail: ReportMail;
   /** The lines Join may offer Pay online for now (Q7). */
-  onlineJoin?: (gymId: string) => Promise<ReadonlySet<string>>;
+  onlineJoin?: (gymId: string) => Promise<{ ids: ReadonlySet<string>; currency: string | null }>;
 }
 
 /** An invite link's code; one the schema refuses is the same 404 as one that is not there. */

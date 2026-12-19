@@ -397,7 +397,16 @@ export const GYM_PAGE_LOGO_WORDS = {
 /** A line as staff see it on Your website: whether the page shows it, and whether visitors may pay for it online there, which
  *  Your website's Online payment switch sets, apart from Sell in the app (Q4; Kd, 2026-12-19). `online`: they can now, Square
  *  taking the business's payments in its money. */
-export const gymPageMembershipChoiceSchema = pageMembershipSchema.extend({ shown: z.boolean(), payOnline: z.boolean() }).strict();
+export const gymPageMembershipChoiceSchema = pageMembershipSchema
+  .extend({
+    shown: z.boolean(),
+    payOnline: z.boolean(),
+    /** Switched on and still not paid for online: its price is not in the money Square takes (`currency`), the business has
+     *  no plan with us (`plan`), or Square does not take its payments now (`square`: not connected, no location, a
+     *  permission missing). Null otherwise. */
+    whyNotOnline: z.enum(["currency", "plan", "square"]).nullable(),
+  })
+  .strict();
 export type GymPageMembershipChoice = z.infer<typeof gymPageMembershipChoiceSchema>;
 
 /** Join's own part of the form: what is asked for, and which line. */
@@ -803,12 +812,13 @@ export const setGymPageRequestSchema = z
       .max(MEMBERSHIP_TYPES_MAX)
       .refine((ids) => new Set(ids).size === ids.length, { message: "a membership twice" })
       .optional(),
-    /** The lines visitors may pay for online on the website (Q4; Kd, 2026-12-19): every one named, none other. Sell in the app
-     *  is not changed. Left out, they stay as they are. */
+    /** Online payment on the website switched on or off (Q4; Kd, 2026-12-19): only the lines this Save changed, so a page
+     *  loaded before somebody else's Save never puts back what they switched. Sell in the app is not changed. Left out,
+     *  nothing changes. */
     payOnline: z
-      .array(z.uuid())
-      .max(MEMBERSHIP_TYPES_MAX)
-      .refine((ids) => new Set(ids).size === ids.length, { message: "a membership twice" })
+      .object({ on: z.array(z.uuid()).max(MEMBERSHIP_TYPES_MAX), off: z.array(z.uuid()).max(MEMBERSHIP_TYPES_MAX) })
+      .strict()
+      .refine((c) => new Set([...c.on, ...c.off]).size === c.on.length + c.off.length, { message: "a membership twice" })
       .optional(),
     /** The page's look and colour (Q3). Left out, they stay as they are. */
     look: gymPageLookSchema.optional(),

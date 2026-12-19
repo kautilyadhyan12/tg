@@ -48,7 +48,7 @@ import { OrgsError } from "../service.js";
 import { APP_PAYMENT, lookNow, readyForApp } from "./appPayments.js";
 import * as pays from "./appPaymentsRepo.js";
 import * as buys from "./appPurchasesRepo.js";
-import { shownOnPageLine } from "./forSaleRepo.js";
+import { shownOnPageLine, soldInAppLine } from "./forSaleRepo.js";
 import { accessContext, type PaymentsDeps } from "./service.js";
 
 /** What the business's Square Dashboard lists the payment as: no name of the person goes to Square. */
@@ -118,15 +118,15 @@ async function wordingOf(sql: Sql | TransactionSql, gymId: string, typeId: strin
 
 /** The lines Join may offer Pay online for, of those the page shows: switched on for it on Your website (Q4, never by Sell in
  *  the app), at a price, in the money the business's Square account takes, while Square takes its payments. Read for every
- *  visit of the page. */
-export async function onlineLines(deps: PaymentsDeps, gymId: string): Promise<ReadonlySet<string>> {
+ *  visit of the page. `currency`: the money Square takes for the business; null while Square does not take its payments. */
+export async function onlineLines(deps: PaymentsDeps, gymId: string): Promise<{ ids: ReadonlySet<string>; currency: string | null }> {
   const ready = await readyForApp(deps, gymId);
-  if (ready === null) return new Set();
+  if (ready === null) return { ids: new Set(), currency: null };
   const rows = await deps.sql<{ id: string }[]>`
     SELECT t.id FROM gym_membership_types t
     WHERE t.gym_id = ${gymId} AND t.paid_on_website AND t.archived_at IS NULL AND t.kind <> 'trial'
       AND t.currency = ${ready.row.currency} AND t.price_minor > 0`;
-  return new Set(rows.map((r) => r.id));
+  return { ids: new Set(rows.map((r) => r.id)), currency: ready.row.currency };
 }
 
 /** Join's Pay online box: the line as this visitor would pay for it today, its agreement, and what Square's page takes. */
@@ -217,8 +217,10 @@ function sameOr(row: pays.AppPayRow, body: WebsiteJoinPayRequest, email: string,
 }
 
 /** "Buy this in the app", for a member the app already holds: on Android only, or at the front desk, for a line the iPhone
- *  app does not sell (41l-ii, `iphoneSales.ts`), so nobody is sent to an app that will not sell it. */
+ *  app does not sell (41l-ii, `iphoneSales.ts`), and at the front desk for a line the app does not sell at all (Q4: the
+ *  website's Online payment is its own), so nobody is sent to an app that will not sell it. */
 async function inAppWords(deps: Pick<WebsiteJoinDeps, "sql" | "now">, gym: { gymId: string; name: string; country: string | null }, typeId: string, today: string): Promise<string> {
+  if ((await soldInAppLine(deps.sql, gym.gymId, typeId)) === null) return WEBSITE_JOIN_WORDS.in_app_desk(gym.name);
   const notOnIphone = iphoneKeepsOnlineOut(gym.country) && (await typesBookingOnline(deps.sql, gym.gymId, [typeId], deps.now(), today)).has(typeId);
   return notOnIphone ? WEBSITE_JOIN_WORDS.in_app_online(gym.name) : WEBSITE_JOIN_WORDS.in_app(gym.name);
 }

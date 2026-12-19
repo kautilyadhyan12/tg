@@ -991,7 +991,8 @@ describe('the parts of the website that are not sections', () => {
       fireEvent.click(within(part).getByRole('switch', { name: 'Online payment for Gold Monthly' }));
       save();
       await screen.findByText(SAVED_OFF);
-      expect(api.setGymPage.mock.calls[0][1].payOnline).toEqual([DESK]);
+      // Only the switches changed: a page loaded before somebody else's Save never puts back what they switched.
+      expect(api.setGymPage.mock.calls[0][1].payOnline).toEqual({ on: [DESK], off: [GOLD] });
     });
 
     it('a Save that does not touch a switch sends none, so nothing about online payment is sent', async () => {
@@ -1021,13 +1022,35 @@ describe('the parts of the website that are not sections', () => {
       expect(within(part).getByRole('switch', { name: 'Online payment for Gold Monthly' }).disabled).toBe(false);
     });
 
-    it("sold in the app but its price isn't in Square's currency: it says why it is not working", async () => {
+    it("switched on but its price isn't in Square's currency: it says why it is not working", async () => {
       api.getGymPayments.mockResolvedValue({ data: { payments: payments() } });
-      api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [line(GOLD, 'Gold Monthly', { online: false, payOnline: true })] } } });
+      api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [line(GOLD, 'Gold Monthly', { online: false, payOnline: true, whyNotOnline: 'currency' })] } } });
       drawPage({ privileges: MANAGES });
       const part = await open('memberships');
       await waitFor(() => expect(row(part, GOLD).textContent).toContain('Online paymentNot working'));
       expect(row(part, GOLD).textContent).toContain("its price isn't in your Square account's currency");
+    });
+
+    it('switched on, Square connected but its permission to take payments missing: Reconnect Square, never the currency', async () => {
+      api.getGymPayments.mockResolvedValue({ data: { payments: payments({ allowFor: ['app_payments'] }) } });
+      api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [line(GOLD, 'Gold Monthly', { online: false, payOnline: true, whyNotOnline: 'square' })] } } });
+      drawPage({ privileges: MANAGES });
+      const part = await open('memberships');
+      await waitFor(() => expect(row(part, GOLD).textContent).toContain("Visitors can't pay for it online until you reconnect Square."));
+      expect(row(part, GOLD).textContent).toContain('Online paymentNot working');
+      expect(row(part, GOLD).textContent).not.toContain('currency');
+      expect(within(row(part, GOLD)).getByRole('link', { name: 'Reconnect Square' }).getAttribute('href')).toBe('/console/canal-street/settings#payments');
+    });
+
+    it('Square cannot be read: a line switched on that visitors cannot pay for never says On', async () => {
+      api.getGymPayments.mockRejectedValue(new Error('offline'));
+      api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [line(GOLD, 'Gold Monthly', { online: false, payOnline: true, whyNotOnline: 'square' })] } } });
+      drawPage({ privileges: MANAGES });
+      const part = await open('memberships');
+      await waitFor(() => expect(api.getGymPayments).toHaveBeenCalled());
+      expect(row(part, GOLD).textContent).toContain('Online paymentNot working');
+      expect(row(part, GOLD).textContent).toContain("Visitors can't pay for it online right now.");
+      expect(row(part, GOLD).textContent).not.toContain('Online paymentOn');
     });
 
     it('whoever may change the website has the switch, Memberships\' tick or not; staff who cannot change it get no switch anywhere, and Square is not read for them', async () => {

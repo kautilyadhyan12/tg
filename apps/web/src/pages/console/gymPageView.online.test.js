@@ -31,7 +31,13 @@ describe('what Online payment says (every case)', () => {
     ['ready, on', sold, { on: true, sale: 'ready', canConnect: true, maySwitch: true }, 'On', ON, true, false, null],
     ['ready, switched on in the draft, not saved yet', paid, { on: true, sale: 'ready', canConnect: true, maySwitch: true }, 'On', ON, true, false, null],
     ['ready, switched off in the draft, not saved yet', sold, { on: false, sale: 'ready', canConnect: true, maySwitch: true }, 'Off', OFF, true, false, null],
-    ['ready, switched on but not payable online (currency)', line(GOLD, { payOnline: true, online: false }), { on: true, sale: 'ready', canConnect: true, maySwitch: true }, 'Not working', "Visitors can't pay for it online: its price isn't in your Square account's currency.", true, false, null],
+    ['saved on, its price not in Square\'s money: the true reason', line(GOLD, { payOnline: true, online: false, whyNotOnline: 'currency' }), { on: true, sale: 'ready', canConnect: true, maySwitch: true }, 'Not working', "Visitors can't pay for it online: its price isn't in your Square account's currency.", true, false, null],
+    ['saved on, no plan with us', line(GOLD, { payOnline: true, online: false, whyNotOnline: 'plan' }), { on: true, sale: 'ready', canConnect: true, maySwitch: true }, 'Not working', "Visitors can't pay for it online until this business has a plan.", true, false, null],
+    ['saved on, Square connected but its permission missing, owner', line(GOLD, { payOnline: true, online: false, whyNotOnline: 'square' }), { on: true, sale: 'ready', canConnect: true, reconnect: true, maySwitch: true }, 'Not working', "Visitors can't pay for it online until you reconnect Square.", true, false, 'Reconnect Square'],
+    ['saved on, Square connected but its permission missing, a manager', line(GOLD, { payOnline: true, online: false, whyNotOnline: 'square' }), { on: true, sale: 'ready', canConnect: false, reconnect: true, maySwitch: true }, 'Not working', "Visitors can't pay for it online until the owner reconnects Square.", true, false, null],
+    ['saved on, Square says ready, the server says no: never On, never the currency', line(GOLD, { payOnline: true, online: false, whyNotOnline: 'square' }), { on: true, sale: 'ready', canConnect: true, maySwitch: true }, 'Not working', "Visitors can't pay for it online right now.", true, false, 'Open Payments'],
+    ['saved on, Square not known yet (loading, or its read failed): never On', line(GOLD, { payOnline: true, online: false, whyNotOnline: 'square' }), { on: true, sale: null, canConnect: false, maySwitch: true }, 'Not working', "Visitors can't pay for it online right now.", true, false, null],
+    ['saved on, Square not connected: waiting for it, can still be turned off', line(GOLD, { payOnline: true, online: false, whyNotOnline: 'square' }), { on: true, sale: 'connect', canConnect: true, maySwitch: true }, 'Waiting for Square', "Visitors can't pay online until Square is set up.", true, false, 'Connect Square'],
     ['Square not connected, off, owner', paid, { on: false, sale: 'connect', canConnect: true, maySwitch: true }, 'Off', 'Connect Square to take payments online.', true, true, 'Connect Square'],
     ['Square not connected, off, a manager', paid, { on: false, sale: 'connect', canConnect: false, maySwitch: true }, 'Off', 'The owner can connect Square to take payments online.', true, true, null],
     ['Square not connected, on: can still be turned off', line(GOLD, { payOnline: true }), { on: true, sale: 'connect', canConnect: true, maySwitch: true }, 'Waiting for Square', "Visitors can't pay online until Square is set up.", true, false, 'Connect Square'],
@@ -54,16 +60,18 @@ describe('what Online payment says (every case)', () => {
   });
 
   it('On is never said of a line visitors cannot pay for, whatever the switch, Square or who is reading', () => {
-    const lines = [paid, sold, trial, paidTrial, freeJoin, line(GOLD, { payOnline: true, online: false })];
+    const lines = [paid, sold, trial, paidTrial, freeJoin, ...[null, 'currency', 'plan', 'square'].map((whyNotOnline) => line(GOLD, { payOnline: true, online: false, whyNotOnline }))];
     for (const m of lines) {
       for (const on of [true, false]) {
         for (const sale of [null, 'ready', 'connect', 'location', 'country', 'off']) {
-          for (const maySwitch of [true, false]) {
-            const got = onlinePayment(m, { on, sale, canConnect: true, maySwitch });
+          for (const [maySwitch, reconnect] of [[true, false], [true, true], [false, false]]) {
+            const got = onlinePayment(m, { on, sale, canConnect: true, maySwitch, reconnect });
             if (got.tag?.words !== 'On') continue;
             // Read as saved by staff who cannot switch it: only a line the server says is payable online now.
             if (!maySwitch) expect(m.online).toBe(true);
-            // In the draft: Square ready or not yet known, and never a free line or a trial.
+            // For whoever may switch it: saved, only where the server says visitors can pay now; switched on in the draft and
+            // not saved yet, only while Square is ready or not yet known.
+            else if (m.payOnline === true) expect(m.online).toBe(true);
             else expect([null, 'ready']).toContain(sale);
             expect(payableOnline(m)).toBe(true);
           }
@@ -87,11 +95,13 @@ describe('the switch in the draft and in what Save sends', () => {
     expect(payOnlineChanged(togglePayOnline(on, DESK), page)).toBe(false);
   });
 
-  it('Save sends payOnline only when a switch changed, with exactly the lines switched on', () => {
+  it('Save sends payOnline only when a switch changed, with only the switches changed', () => {
     const draft = pageDraft(page);
     expect(pageRequest(draft, page)).not.toHaveProperty('payOnline');
-    expect(pageRequest(togglePayOnline(draft, GOLD), page).payOnline).toEqual([]);
-    expect(pageRequest(togglePayOnline(draft, DESK), page).payOnline).toEqual([GOLD, DESK]);
+    expect(pageRequest(togglePayOnline(draft, GOLD), page).payOnline).toEqual({ on: [], off: [GOLD] });
+    expect(pageRequest(togglePayOnline(draft, DESK), page).payOnline).toEqual({ on: [DESK], off: [] });
+    // Gold, on as the page loaded, is not named: a Save from a page loaded before somebody switched it off never puts it back.
+    expect(pageRequest(togglePayOnline(draft, DESK), page).payOnline.on).not.toContain(GOLD);
   });
 
   it('a line gone from the price list is dropped from the switch too', () => {

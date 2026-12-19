@@ -183,9 +183,7 @@ d("Pay online when joining from the website: given once, on the right record, on
     expect(squareFinishResponseSchema.parse(JSON.parse(done.body)).outcome).toBe("connected");
     return gym;
   };
-  /** The lines each business's website takes payment online for (Q4: Your website's own switch, apart from Sell in the app). */
-  const paidOnline = new Map<string, string[]>();
-  /** A line, paid for online on the website unless `online: false`. */
+  /** A line, paid for online on the website unless `online: false` (Q4: Your website's own switch, apart from Sell in the app). */
   const addType = async (gym: Gym, over: Record<string, unknown>): Promise<string> => {
     const { online = true, ...rest } = over;
     const res = await send("POST", `/v1/orgs/${gym.id}/membership-types`, gym.owner.cookies, line(rest));
@@ -193,9 +191,7 @@ d("Pay online when joining from the website: given once, on the right record, on
     const found = (JSON.parse(res.body) as GymMembershipTypesResponse).types.find((t) => t.name === over["name"]);
     if (found === undefined) throw new Error("no type");
     if (online === true) {
-      const ids = [...(paidOnline.get(gym.id) ?? []), found.id];
-      paidOnline.set(gym.id, ids);
-      const saved = await send("PUT", `/v1/orgs/${gym.id}/page`, gym.owner.cookies, { shown: true, about: "A friendly gym.", facilities: [], ownFacilities: [], payOnline: ids });
+      const saved = await send("PUT", `/v1/orgs/${gym.id}/page`, gym.owner.cookies, { shown: true, about: "A friendly gym.", facilities: [], ownFacilities: [], payOnline: { on: [found.id], off: [] } });
       expect(saved.statusCode, saved.body).toBe(200);
     }
     return found.id;
@@ -449,6 +445,33 @@ d("Pay online when joining from the website: given once, on the right record, on
     expect(inApp.statusCode, inApp.body).toBe(409);
     expect(errorOf(inApp)).toBe("in_app");
     expect(await pagesOf(gym.id)).toBe(pagesBefore);
+    // A line paid for online on the website that the app does not sell (Q4): the front desk, never "in the app".
+    const deskMonthly = await addType(gym, { name: "Desk Monthly", kind: "recurring", priceMinor: 4500, termCount: 1, termUnit: "month", packClasses: null, packDays: null, soldInApp: false });
+    await showOnPage(gym, [pack, deskMonthly]);
+    const boEmail = visitor();
+    const boEntry = await addRecord(gym, "Bo Lin", boEmail);
+    const bo = await signedIn(boEmail, "Bo Lin");
+    await sql`INSERT INTO gym_members (gym_id, user_id, entry_id) VALUES (${gym.id}, ${bo.userId}, ${boEntry})`;
+    const deskQ = await quote(gym, deskMonthly, "Bo Lin");
+    const notInApp = await pay(gym, deskQ, { name: "Bo Lin", email: boEmail, code: await askCode(gym, boEmail) });
+    expect(notInApp.statusCode, notInApp.body).toBe(409);
+    expect(JSON.parse(notInApp.body)).toMatchObject({ error: "in_app", message: WEBSITE_JOIN_WORDS.in_app_desk("Web Join Records") });
+    expect(WEBSITE_JOIN_WORDS.in_app_desk("Web Join Records")).toBe("You're already a member of Web Join Records in the KWAZO app. Buy this at the front desk.");
+    // And the app does not sell it: not on Bo's list, and a Buy with exactly what the website showed is refused, no page made.
+    const boList = JSON.parse((await send("GET", `/v1/orgs/${gym.id}/for-sale`, bo.cookies)).body) as { items: { typeId: string }[] };
+    expect(boList.items.map((i) => i.typeId)).toContain(pack);
+    expect(boList.items.map((i) => i.typeId)).not.toContain(deskMonthly);
+    const linksBefore = square.links.size;
+    const appBuy = await send("POST", `/v1/orgs/${gym.id}/for-sale/purchases`, bo.cookies, {
+      requestKey: randomUUID(),
+      typeId: deskMonthly,
+      amountMinor: deskQ.line.firstPayment.amountMinor,
+      factsKey: deskQ.line.factsKey,
+      agreement: null,
+    });
+    expect(appBuy.statusCode, appBuy.body).toBe(409);
+    expect(square.links.size).toBe(linksBefore);
+    expect(await pagesOf(gym.id)).toBe(pagesBefore);
 
     // A record whose date of birth says under 18 joins at the front desk with a parent.
     const teenEmail = visitor();
@@ -542,6 +565,25 @@ d("Pay online when joining from the website: given once, on the right record, on
     expect((await status(gym, rioOpen.payment.id)).payment.state).toBe("paid");
     const rioEntry = (await recordsWith(gym.id, rio.email))[0]?.id ?? "";
     expect((await paymentsOn(gym.id, rioEntry)).map((p) => p.method)).toEqual(["cash_app"]);
+
+    // Switched off on Your website between the quote and Pay: no page is made. A page already open is still given once paid,
+    // as it was shown (what it buys is kept with it).
+    const nia = { name: "Nia Cole", email: visitor() };
+    const niaQ = await quote(gym, monthly, nia.name);
+    const niaCode = await askCode(gym, nia.email);
+    const kai = { name: "Kai Dunn", email: visitor() };
+    const kaiQ = await quote(gym, monthly, kai.name);
+    const kaiOpen = parsed(await pay(gym, kaiQ, { ...kai, code: await askCode(gym, kai.email) }));
+    const switchedOff = await send("PUT", `/v1/orgs/${gym.id}/page`, gym.owner.cookies, { shown: true, about: "A friendly gym.", facilities: [], ownFacilities: [], payOnline: { on: [], off: [monthly] } });
+    expect(switchedOff.statusCode, switchedOff.body).toBe(200);
+    const pagesNow = await pagesOf(gym.id);
+    const late = await pay(gym, niaQ, { ...nia, code: niaCode });
+    expect(late.statusCode, late.body).toBe(409);
+    expect(await pagesOf(gym.id)).toBe(pagesNow);
+    expect(square.payLink(linkOf(kaiOpen.payment.id)?.id ?? "")).toBe(true);
+    expect((await status(gym, kaiOpen.payment.id)).payment.state).toBe("paid");
+    const kaiEntry = (await recordsWith(gym.id, kai.email))[0]?.id ?? "";
+    expect((await paymentsOn(gym.id, kaiEntry)).map((p) => p.amount_minor)).toEqual([kaiQ.line.firstPayment.amountMinor]);
 
     // Disconnected from Square: the page offers no Pay online, and no code is sent.
     await freshen(sql, gym.owner.cookies);

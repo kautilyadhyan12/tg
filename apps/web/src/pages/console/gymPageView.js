@@ -668,24 +668,36 @@ const ONLINE_ON = 'Visitors choose: pay online when they join, or pay at the fro
 const ONLINE_OFF = 'Visitors send their details and pay at the front desk.';
 
 /** What a membership's Online payment says on Your website (Q4; Kd, 2026-12-19): its tag, the line under it, whether this
- *  person gets the switch and whether it is held off, and the button to set up Square. The switch is the website's own,
- *  saved with it; Sell in the app is the app's. `on`: the switch in the draft. `sale`: Square's state (`squareSellState`),
- *  null while unknown. `maySwitch`: this person may change the website. */
-export function onlinePayment(m, { on, sale, canConnect, maySwitch }) {
+ *  person gets the switch and whether it is held off, and the button to the place to fix it. The switch is the website's
+ *  own, saved with it; Sell in the app is the app's. `on`: the switch in the draft. `sale`: Square's state
+ *  (`squareSellState`), null while unknown. `reconnect`: Square must be connected again to take payments.
+ *  `maySwitch`: this person may change the website. A saved line says On only when the server says visitors can pay. */
+export function onlinePayment(m, { on, sale, canConnect, maySwitch, reconnect = false }) {
   if (m.free) return { switch: false, tag: null, line: 'Free: nothing to pay.', locked: false, button: null };
   if (m.ask === 'trial') return { switch: false, tag: null, line: 'A trial: visitors book it and pay at the front desk.', locked: false, button: null };
   const tagOf = (yes) => (yes ? { words: 'On', tone: 'good' } : { words: 'Off', tone: 'plain' });
   if (!maySwitch) return { switch: false, tag: tagOf(m.online === true), line: m.online ? ONLINE_ON : ONLINE_OFF, locked: false, button: null };
+  // Saved on, and visitors still cannot pay: the server's reason, never a guess.
+  if (on && m.payOnline && m.online !== true) return notWorking(m.whyNotOnline ?? null, { sale, canConnect, reconnect });
   if (sale !== null && sale !== 'ready') {
     const hint = squareFirst(sale, canConnect);
-    // One already on can still be turned off, whatever Square's state (the price list's own rule).
-    if (on) return { switch: true, tag: { words: 'Waiting for Square', tone: 'warn' }, line: "Visitors can't pay online until Square is set up.", locked: false, button: hint.button };
+    // One already on can still be turned off, whatever Square's state.
+    if (on) return waitingForSquare(hint);
     return { switch: true, tag: tagOf(false), line: hint.text, locked: true, button: hint.button };
   }
-  if (on && m.payOnline && m.online !== true && sale === 'ready') {
-    return { switch: true, tag: { words: 'Not working', tone: 'warn' }, line: "Visitors can't pay for it online: its price isn't in your Square account's currency.", locked: false, button: null };
-  }
   return { switch: true, tag: tagOf(on), line: on ? ONLINE_ON : ONLINE_OFF, locked: false, button: null };
+}
+
+const waitingForSquare = (hint) => ({ switch: true, tag: { words: 'Waiting for Square', tone: 'warn' }, line: "Visitors can't pay online until Square is set up.", locked: false, button: hint.button });
+
+/** A saved line switched on that visitors cannot pay for, by the server's reason (`whyNotOnline`). */
+function notWorking(why, { sale, canConnect, reconnect }) {
+  const said = (line, button = null) => ({ switch: true, tag: { words: 'Not working', tone: 'warn' }, line, locked: false, button });
+  if (why === 'currency') return said("Visitors can't pay for it online: its price isn't in your Square account's currency.");
+  if (why === 'plan') return said("Visitors can't pay for it online until this business has a plan.");
+  if (sale !== null && sale !== 'ready') return waitingForSquare(squareFirst(sale, canConnect));
+  if (reconnect) return canConnect ? said("Visitors can't pay for it online until you reconnect Square.", 'Reconnect Square') : said("Visitors can't pay for it online until the owner reconnects Square.");
+  return said("Visitors can't pay for it online right now.", canConnect ? 'Open Payments' : null);
 }
 
 /** Square still to set up, for Online payment: what it says, and the button to the place to do it for whoever may. */
@@ -704,6 +716,12 @@ export function togglePayOnline(draft, typeId) {
 export function payOnlineChanged(draft, page) {
   const saved = pageDraft(page).payOnline;
   return draft.payOnline.length !== saved.length || draft.payOnline.some((id) => !saved.includes(id));
+}
+
+/** The switches this Save changed, and only those, so a page loaded before another Save never undoes it. */
+export function payOnlineChange(draft, page) {
+  const saved = pageDraft(page).payOnline;
+  return { on: draft.payOnline.filter((id) => !saved.includes(id)), off: saved.filter((id) => !draft.payOnline.includes(id)) };
 }
 
 export function toggleMembership(draft, typeId) {
@@ -853,8 +871,8 @@ export function pageRequest(draft, page = null) {
   };
   // The memberships go only when their ticks changed: a line archived elsewhere never refuses a save of "About us".
   if (page !== null && membershipsChanged(draft, page)) body.shownMemberships = [...draft.memberships];
-  // Online payment, likewise (Q4): the lines paid for online on the website, which the server checks may be.
-  if (page !== null && payOnlineChanged(draft, page)) body.payOnline = [...draft.payOnline];
+  // Online payment, likewise (Q4): only the switches changed, which the server checks may be.
+  if (page !== null && payOnlineChanged(draft, page)) body.payOnline = payOnlineChange(draft, page);
   // The look and colour, likewise only when changed (Q3): the server keeps them when they are left out.
   if (page !== null && lookChanged(draft, page)) {
     body.look = draft.look;
