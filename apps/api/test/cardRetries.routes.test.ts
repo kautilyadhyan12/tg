@@ -539,11 +539,12 @@ d("A declined card tried again, and the cardholder told (real Postgres)", { time
 
     // The first worker's write now: its own checks refuse both, nothing is asked of Square, and day 7 still stands.
     const workDeps = { sql, square: settings, log: quiet, now: () => clock };
-    expect(await chargeDueBill(workDeps, settings, ninaListed, true)).toBeUndefined();
-    expect(await chargeDueBill(workDeps, settings, saraListed, true)).toBeUndefined();
+    expect(await chargeDueBill(workDeps, settings, ninaListed)).toBeUndefined();
+    expect(await chargeDueBill(workDeps, settings, saraListed)).toBeUndefined();
     expect(askedOf(ninaCard)).toHaveLength(2);
     expect(askedOf(saraCard)).toHaveLength(2);
-    for (const h of [nina, sara]) expect((await shown(gym, h))?.cardDeclined, "day 7 is kept").toMatchObject({ next: dateOn(7) });
+    const nextTry = async (h: Holder) => (await shown(gym, h))?.cardDeclined?.next ?? null;
+    expect({ nina: await nextTry(nina), sara: await nextTry(sara) }, "day 7 is kept").toEqual({ nina: dateOn(7), sara: dateOn(7) });
 
     // Through day 14, two workers at once and one more each day: each card is tried a third time on day 7, under the
     // app's next key, and never again.
