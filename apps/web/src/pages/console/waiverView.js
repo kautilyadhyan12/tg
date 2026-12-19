@@ -69,7 +69,8 @@ export function waiverStopWords() {
 }
 
 /** A person's page, under one of the record's people in the app: whether they have signed
- *  the gym's waiver as it is today, and the name they typed. `when` writes the day. */
+ *  the gym's waiver as it is today, and the name typed: theirs, or under 18 their parent's or
+ *  guardian's (14e-ii-b), said as the desk says it. `when` writes the day. */
 export function waiverLine(member, when) {
   const parts = waiverLineParts(member, when);
   return parts.label + parts.rest;
@@ -92,10 +93,13 @@ export function waiverLineParts(member, when, desk = null) {
   if (signed === null) return { tone: 'warn', label: 'Waiver not signed', rest: '' };
   const day = when(signed.at);
   const on = day === '' ? '' : ` on ${day}`;
+  const byParent = signed.signer === 'guardian';
   if (member.sharedEmail === true) {
-    return { tone: 'plain', label: `Signed as ${signed.name}`, rest: `${on}. This email address is shared, so we can't tell which of them signed.` };
+    return byParent
+      ? { tone: 'plain', label: `Signed by ${signed.name}, parent or guardian`, rest: `${on}. This email address is shared, so we can't tell which of them it was for.` }
+      : { tone: 'plain', label: `Signed as ${signed.name}`, rest: `${on}. This email address is shared, so we can't tell which of them signed.` };
   }
-  return { tone: 'good', label: 'Waiver signed', rest: `${on} as ${signed.name}` };
+  return { tone: 'good', label: 'Waiver signed', rest: byParent ? `${on} by ${signed.name}, parent or guardian` : `${on} as ${signed.name}` };
 }
 
 // ── At the desk (3e-ii) ──

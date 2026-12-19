@@ -39,9 +39,12 @@ export const gymWaiverSignatures = pgTable(
       .references(() => users.id),
     signedName: text("signed_name").notNull(),
     signedAt: timestamp("signed_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Who typed `signedName` (`0287`; 14e-ii-b): the member, or under 18 their parent or guardian. */
+    signer: text("signer").notNull().default("person"),
   },
   (t) => [
     check("gym_waiver_signatures_name_check", sql`char_length(${t.signedName}) BETWEEN 2 AND 100`),
+    check("gym_waiver_signatures_signer_check", sql`${t.signer} IN ('person', 'guardian')`),
     foreignKey({ name: "gym_waiver_signatures_waiver_fk", columns: [t.gymId, t.waiverId], foreignColumns: [gymWaivers.gymId, gymWaivers.id] }).onDelete(
       "cascade",
     ),

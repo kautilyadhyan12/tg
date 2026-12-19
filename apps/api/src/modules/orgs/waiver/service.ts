@@ -29,6 +29,7 @@ import { dayInTz } from "../../gamification/streak.js";
 import { getOrgById, insertAudit, isLiveMember, lockOrgRow } from "../repo.js";
 import { OrgsError, requirePrivilege, requireWritablePrivilege } from "../service.js";
 import * as repo from "./repo.js";
+import { signerUnder18 } from "../../users/age.js";
 import { personAge } from "../../users/repo.js";
 
 export interface WaiverDeps {
@@ -100,6 +101,18 @@ export async function stopGymWaiver(deps: WaiverDeps, userId: string, gymId: str
   });
 }
 
+/** Whether a parent or guardian signs this member's waiver (14e-ii-b), by the rule a business's agreements and Join use
+ *  (`signerUnder18`): the person's one answer on their own day (their own date of birth, or the list of a business they
+ *  belong to, this one's included), or their own date of birth on the business's day. */
+async function signsAsMinor(sql: repo.SqlOrTx, userId: string, timezone: string, at: Date): Promise<{ minor: boolean; dateOfBirth: string | null }> {
+  const person = await personAge(sql, userId, at);
+  return { minor: signerUnder18(person, null, dayInTz(at, timezone)) === true, dateOfBirth: person.dateOfBirth };
+}
+
+/** The refusal for a signature by the wrong one: a parent or guardian signs under 18, the person themselves at 18 or over. */
+const wrongSigner = (minor: boolean): OrgsError =>
+  minor ? new OrgsError(409, "guardian_needed", WAIVER_WORDS.guardian_signs) : new OrgsError(409, "person_signs", WAIVER_WORDS.person_signs);
+
 /** The waiver a live app member of the gym is asked for, and their own signature of it;
  *  404 for everybody else. */
 export async function getMyWaiver(deps: WaiverDeps, userId: string, gymId: string, limit: Limit): Promise<MyWaiverResponse | null> {
@@ -113,36 +126,39 @@ export async function getMyWaiver(deps: WaiverDeps, userId: string, gymId: strin
     gymName: org.name,
     timezone: org.timezone,
     waiver: waiver === null ? null : toRead(waiver),
-    signed: signed === undefined ? null : { name: signed.name, at: signed.at.toISOString() },
-    minor: (await personAge(deps.sql, userId)).under18,
+    signed: signed === undefined ? null : repo.signedView(signed),
+    minor: (await signsAsMinor(deps.sql, userId, org.timezone, deps.now())).minor,
   });
 }
 
-/** A live member signs the wording they were shown. A second press answers with the first
+/** A live member signs the wording they were shown, or under 18 their parent or guardian
+ *  does (14e-ii-b), never the other way round. A second press answers with the first
  *  signature; a wording that is no longer the gym's is refused and nothing is written. */
 export async function signMyWaiver(deps: WaiverDeps, userId: string, gymId: string, body: SignWaiverBody, limit: Limit): Promise<SignWaiverResponse | null> {
   const org = await getOrgById(deps.sql, gymId);
   if (org === null || !(await isLiveMember(deps.sql, gymId, userId))) throw notFound();
   if (!(await limit())) return null;
-  // Under 18 (14e-i): a parent or guardian signs at the front desk, as the desk itself asks; nothing is written.
-  const person = await personAge(deps.sql, userId);
-  if (person.under18) throw new OrgsError(409, "guardian_needed", WAIVER_WORDS.guardian_signs(org.name));
   const at = deps.now();
+  // A phone built before 14e-ii-b sends no signer: the person's own signature, which under 18 is refused, as it was then.
+  const signer = body.signer ?? "person";
+  const { minor, dateOfBirth } = await signsAsMinor(deps.sql, userId, org.timezone, at);
+  if (minor !== (signer === "guardian")) throw wrongSigner(minor);
   await deps.sql.begin(async (tx) => {
-    if (!(await repo.signAsMember(tx, { gymId, waiverId: body.waiverId, userId, name: body.name, at, dateOfBirth: person.dateOfBirth }))) return;
-    await insertAudit(tx, { actorUserId: userId, gymId, action: "org.waiver_signed", targetType: "gym_waiver", targetId: body.waiverId, meta: { via: "app" } });
+    if (!(await repo.signAsMember(tx, { gymId, waiverId: body.waiverId, userId, name: body.name, signer, at, dateOfBirth }))) return;
+    await insertAudit(tx, { actorUserId: userId, gymId, action: "org.waiver_signed", targetType: "gym_waiver", targetId: body.waiverId, meta: { via: "app", signer } });
   });
   const waiver = await repo.waiverInUse(deps.sql, gymId);
   if (waiver === null) throw new OrgsError(409, "waiver_not_in_use", WAIVER_WORDS.waiver_not_in_use(org.name));
   if (waiver.id !== body.waiverId) throw new OrgsError(409, "waiver_changed", WAIVER_WORDS.waiver_changed(org.name));
   const signed = (await repo.signaturesOf(deps.sql, gymId, waiver.id, [userId])).get(userId);
   if (signed === undefined) {
-    // Their date of birth changed in Settings between the check above and the write, to under 18 (14e-i-c).
-    if ((await personAge(deps.sql, userId)).under18) throw new OrgsError(409, "guardian_needed", WAIVER_WORDS.guardian_signs(org.name));
+    // Their date of birth changed in Settings between the check above and the write (14e-i-c), across 18.
+    const now = await signsAsMinor(deps.sql, userId, org.timezone, deps.now());
+    if (now.minor !== minor) throw wrongSigner(now.minor);
     // The membership ended between the check above and the write.
     throw notFound();
   }
-  return signWaiverResponseSchema.parse({ signed: { name: signed.name, at: signed.at.toISOString() } });
+  return signWaiverResponseSchema.parse({ signed: repo.signedView(signed) });
 }
 
 // ── AT THE DESK (3e-ii; spec Part 3 §10.10) ──

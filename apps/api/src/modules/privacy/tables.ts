@@ -706,7 +706,8 @@ export const USER_LINKED_NOT_PURGED_TABLES = [
   // (`0103`), on gym_leads' footing: the gym's record; `ON DELETE set null`.
   "gym_waivers",
   // gym_waiver_signatures.user_id — a person's signature of a gym's waiver: the typed
-  // name, the wording and the time (`0103`). KEPT past Day 14 on consent_log's footing:
+  // name, the wording and the time (`0103`); under 18 the name is their parent's or
+  // guardian's, and `signer` says so (`0287`). KEPT past Day 14 on consent_log's footing:
   // it is the gym's proof that the person agreed, wanted exactly when a claim is brought
   // after they have left. It IS in the export (exportRepo.ts). Kd ruled 2026-10-13: the
   // purge deletes it six years after the account's deletion, as the consent log

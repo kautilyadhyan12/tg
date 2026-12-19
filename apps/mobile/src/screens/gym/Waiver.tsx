@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import {
   WAIVER_AGREE_LABEL,
+  WAIVER_GUARDIAN_AGREE_LABEL,
+  WAIVER_GUARDIAN_LINE,
+  WAIVER_GUARDIAN_NAME_LABEL,
   WAIVER_NAME_MAX_CHARS,
   WAIVER_WORDS,
   cleanSignedName,
@@ -23,12 +26,23 @@ import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { placeLine } from "../Invitation";
 import { NO_ANSWER } from "../SignIn";
-import { WAIVER_ASK_TITLE, WAIVER_NOT_READY, signedLine, waiverAskLine, waiverNotRead, waiverPath, waiverSignPath } from "./waiverView";
+import {
+  WAIVER_ASK_TITLE,
+  WAIVER_NOT_READY,
+  WAIVER_NOT_READY_GUARDIAN,
+  signedLine,
+  signedTitle,
+  waiverAskLine,
+  waiverNotRead,
+  waiverPath,
+  waiverSignPath,
+} from "./waiverView";
 
 // A business's waiver for somebody already its member (ROADMAP Stage 5 item 20b; Kd's drawing of
 // 2026-11-07; spec Part 3 §10.10): the line on its card on the Gym tab while they have not signed its
 // words as they are today, and the page it opens — the words in full as one paper, their full name,
-// the tick and Sign held at the foot. Join's own waiver is the Invitation page's.
+// the tick and Sign held at the foot. Join's own waiver is the Invitation page's. Under 18 their
+// parent or guardian signs, typing their own name (14e-ii-b).
 //
 // A page belongs to ONE business: an answer is shown only when it names the business it asked about,
 // and only the newest read stands. What is signed is the wording on the screen; the server refuses any
@@ -98,17 +112,19 @@ function Body({ place, onClose, onSigned }: { place: WaiverPlace; onClose: () =>
   }, [load]);
 
   const view = held.kind === "ok" ? held.view : null;
-  // Under 18 (14e-i): a parent or guardian signs at the front desk; the screen says so in place of the name and Sign.
+  // Under 18 (14e-ii-b): their parent or guardian signs, with their own name.
   const minor = view?.minor === true;
-  const toSign = view !== null && view.waiver !== null && view.signed === null && !minor ? view.waiver : null;
+  const toSign = view !== null && view.waiver !== null && view.signed === null ? view.waiver : null;
   const ready = waiverReadyToSign(name, agreed);
+  // "A parent or guardian signs" is said once: over the parent's box once it shows, at the foot until then.
+  const said = minor && problem === WAIVER_GUARDIAN_LINE ? "" : problem;
 
   const sign = async () => {
     if (toSign === null || !ready || busy) return;
     setBusy(true);
     setProblem("");
     const answer = await session.signedIn(
-      { method: "POST", path: waiverSignPath(place.id), body: { waiverId: toSign.id, name: cleanSignedName(name) } },
+      { method: "POST", path: waiverSignPath(place.id), body: { waiverId: toSign.id, name: cleanSignedName(name), signer: minor ? "guardian" : "person" } },
       signWaiverResponseSchema,
     );
     if (!live.current) return;
@@ -120,9 +136,12 @@ function Body({ place, onClose, onSigned }: { place: WaiverPlace; onClose: () =>
       return;
     }
     setProblem(answer.kind === "refused" ? answer.message : NO_ANSWER);
-    // The business changed or stopped its waiver while this was open: show what it asks now.
-    if (answer.kind === "refused" && (answer.error === "waiver_changed" || answer.error === "waiver_not_in_use")) {
+    // The business changed or stopped its waiver while this was open: show what it asks now. Or who signs changed (a
+    // date of birth changed, or an 18th birthday came): the name was the wrong person's, so it goes too.
+    const resign = answer.kind === "refused" && (answer.error === "guardian_needed" || answer.error === "person_signs");
+    if (answer.kind === "refused" && (answer.error === "waiver_changed" || answer.error === "waiver_not_in_use" || resign)) {
       setAgreed(false);
+      if (resign) setName("");
       void load();
     }
   };
@@ -151,7 +170,7 @@ function Body({ place, onClose, onSigned }: { place: WaiverPlace; onClose: () =>
             <Icon name="check" size={32} colour="goodText" />
           </View>
           <Txt kind="h2" style={styles.centre}>
-            You signed {place.name}’s waiver.
+            {signedTitle(place.name, done.signer)}
           </Txt>
           <Txt style={styles.centre}>{signedLine(done, view?.timezone)}</Txt>
         </View>
@@ -162,11 +181,11 @@ function Body({ place, onClose, onSigned }: { place: WaiverPlace; onClose: () =>
   const foot =
     toSign === null ? undefined : (
       <>
-        {problem === "" ? null : <Txt colour="badText">{problem}</Txt>}
+        {said === "" ? null : <Txt colour="badText">{said}</Txt>}
         <Button label="Sign" wide busy={busy} disabled={busy || !ready} say={`Sign ${place.name}'s waiver`} onPress={() => void sign()} />
         {ready ? null : (
           <Txt kind="tiny" style={styles.centre}>
-            {WAIVER_NOT_READY}
+            {minor ? WAIVER_NOT_READY_GUARDIAN : WAIVER_NOT_READY}
           </Txt>
         )}
       </>
@@ -212,18 +231,22 @@ function Body({ place, onClose, onSigned }: { place: WaiverPlace; onClose: () =>
           <Txt colour="text" style={styles.words}>
             {held.view.waiver.text}
           </Txt>
-          {held.view.signed === null && minor ? (
-            <>
-              <View style={styles.line} />
-              <Txt colour="text">{WAIVER_WORDS.guardian_signs(place.name)}</Txt>
-            </>
-          ) : null}
           {toSign === null ? null : (
             <>
               <View style={styles.line} />
-              <Field label="Full name" value={name} onChange={setName} fills="name" name maxLength={WAIVER_NAME_MAX_CHARS} disabled={busy} />
+              {minor ? <Txt colour="orange">{WAIVER_GUARDIAN_LINE}</Txt> : null}
+              {/* The phone's own saved name is the member's, never the parent's: it is not offered for the parent's. */}
+              <Field
+                label={minor ? WAIVER_GUARDIAN_NAME_LABEL : "Full name"}
+                value={name}
+                onChange={setName}
+                fills={minor ? "off" : "name"}
+                name
+                maxLength={WAIVER_NAME_MAX_CHARS}
+                disabled={busy}
+              />
               <Tick
-                label={WAIVER_AGREE_LABEL}
+                label={minor ? WAIVER_GUARDIAN_AGREE_LABEL : WAIVER_AGREE_LABEL}
                 ticked={agreed}
                 disabled={busy}
                 onPress={() => {
