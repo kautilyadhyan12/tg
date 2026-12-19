@@ -41,7 +41,7 @@ import PlaceLink from '../../components/console/PlaceLink';
 import { viewerPrivileges } from './consoleView';
 import { placeFor } from './consolePlaces';
 import { orgService } from '../../api/orgsApi';
-import { canManageMemberships, squareSellState } from './membershipTypesView';
+import { squareSellState } from './membershipTypesView';
 import { closureDateLabel } from './hoursView';
 import { PUBLIC_PAGE_BACKGROUND, PUBLIC_PAGE_INK } from '../gymPublicView';
 import {
@@ -90,7 +90,7 @@ import {
   MEMBERSHIPS_HINT,
   onlinePayment,
   payableOnline,
-  toggleSoldOnline,
+  togglePayOnline,
   toggleReach,
   websiteNote,
   whatsappDigits,
@@ -456,8 +456,8 @@ export function MembershipControls({ g, gym, off, guard }) {
   const lines = g.page?.memberships ?? [];
   const privileges = viewerPrivileges(gym);
   const place = placeFor(gym?.slug, privileges, 'memberships');
-  // Online payment is Sell in the app, so it is Memberships' own tick that changes it (Q4; Kd, 2026-12-19).
-  const maySwitch = g.page?.mayChange === true && canManageMemberships(privileges);
+  // Online payment is the website's own setting, saved with it (Q4; Kd, 2026-12-19).
+  const maySwitch = g.page?.mayChange === true;
   const anyPayable = lines.some(payableOnline);
   const sale = useSaleState(gym?.id, maySwitch && anyPayable);
   const paymentsTo = placeFor(gym?.slug, privileges, 'payments');
@@ -468,7 +468,7 @@ export function MembershipControls({ g, gym, off, guard }) {
       {lines.length > 0 ? (
         <ul className="c-sale-list" aria-label="Memberships">
           {lines.map((m) => {
-            const on = g.draft.soldOnline.includes(m.typeId);
+            const on = g.draft.payOnline.includes(m.typeId);
             const pay = onlinePayment(m, { on, sale: sale.state, canConnect: sale.canConnect, maySwitch });
             return (
               <li key={m.typeId} className="c-sale-box" data-membership-line={m.typeId}>
@@ -491,7 +491,7 @@ export function MembershipControls({ g, gym, off, guard }) {
                         aria-checked={on}
                         aria-label={`Online payment for ${m.name}`}
                         disabled={off || pay.locked}
-                        onClick={() => g.edit(toggleSoldOnline(g.draft, m.typeId))}
+                        onClick={() => g.edit(togglePayOnline(g.draft, m.typeId))}
                         className={on ? 'c-switch c-switch-on' : 'c-switch'}
                       />
                     ) : null}
@@ -509,7 +509,6 @@ export function MembershipControls({ g, gym, off, guard }) {
       ) : (
         <p className="c-s14 c-t2">You have no memberships yet.</p>
       )}
-      {anyPayable && !maySwitch ? <p className="c-s14 c-t2">The owner, or staff who can change memberships, can turn online payment on or off.</p> : null}
       {lines.length === 0 && place === null ? (
         <p className="c-s14 c-t2">The owner can add them.</p>
       ) : (

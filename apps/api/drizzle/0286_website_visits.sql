@@ -25,4 +25,12 @@ BEGIN
 END;
 $$;--> statement-breakpoint
 CREATE TRIGGER "gyms_slug_never_changes" BEFORE UPDATE OF "slug" ON "gyms"
-FOR EACH ROW WHEN (OLD."slug" IS DISTINCT FROM NEW."slug") EXECUTE FUNCTION "gyms_slug_never_changes"();
+FOR EACH ROW WHEN (OLD."slug" IS DISTINCT FROM NEW."slug") EXECUTE FUNCTION "gyms_slug_never_changes"();--> statement-breakpoint
+--
+-- Online payment on a business's website (Kd, 2026-12-19): the lines visitors may pay for when they join from it, switched on
+-- Your website and never by Sell in the app, which is the app's alone. Only a line with something to pay. What a business has
+-- today is kept: its website took payment online for the lines sold in the app (Q7), and goes on doing so until switched off.
+ALTER TABLE "gym_membership_types" ADD COLUMN "paid_on_website" boolean NOT NULL DEFAULT false;--> statement-breakpoint
+UPDATE "gym_membership_types" SET "paid_on_website" = true WHERE "sold_in_app";--> statement-breakpoint
+ALTER TABLE "gym_membership_types" ADD CONSTRAINT "gym_membership_types_paid_on_website_check"
+  CHECK (NOT "paid_on_website" OR ("kind" IN ('recurring','one_time','pack') AND "price_minor" > 0));

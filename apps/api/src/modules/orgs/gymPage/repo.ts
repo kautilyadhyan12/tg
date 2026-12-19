@@ -712,21 +712,21 @@ export async function liveTypeIds(tx: TransactionSql, gymId: string, ids: readon
   return rows.map((r) => r.id);
 }
 
-/** The business's live lines as Online payment changes them (Q4): each with its name, kind, price and whether it is sold in
- *  the app, locked until the Save commits. */
-export async function saleLines(tx: TransactionSql, gymId: string): Promise<{ id: string; name: string; kind: string; priceMinor: number; soldInApp: boolean }[]> {
-  const rows = await tx<{ id: string; name: string; kind: string; price_minor: number; sold_in_app: boolean }[]>`
-    SELECT id, name, kind, price_minor, sold_in_app FROM gym_membership_types
+/** The business's live lines as Online payment changes them (Q4): each with its name, kind, price and whether visitors may
+ *  pay for it online on the website, locked until the Save commits. */
+export async function saleLines(tx: TransactionSql, gymId: string): Promise<{ id: string; name: string; kind: string; priceMinor: number; payOnline: boolean }[]> {
+  const rows = await tx<{ id: string; name: string; kind: string; price_minor: number; paid_on_website: boolean }[]>`
+    SELECT id, name, kind, price_minor, paid_on_website FROM gym_membership_types
     WHERE gym_id = ${gymId} AND archived_at IS NULL
     ORDER BY id
     FOR UPDATE`;
-  return rows.map((r) => ({ id: r.id, name: r.name, kind: r.kind, priceMinor: r.price_minor, soldInApp: r.sold_in_app }));
+  return rows.map((r) => ({ id: r.id, name: r.name, kind: r.kind, priceMinor: r.price_minor, payOnline: r.paid_on_website }));
 }
 
-/** One line sold in the app, or not. Its `updated_at` moves, as the price list's own Save moves it, so a membership form open
- *  elsewhere is told it changed. */
-export async function setSoldInApp(tx: TransactionSql, gymId: string, typeId: string, on: boolean, at: Date): Promise<void> {
-  await tx`UPDATE gym_membership_types SET sold_in_app = ${on}, updated_at = ${at} WHERE gym_id = ${gymId} AND id = ${typeId} AND archived_at IS NULL`;
+/** One line paid for online on the website, or not. Sell in the app and the line's `updated_at` are the price list's, and
+ *  stay as they are. */
+export async function setPaidOnWebsite(tx: TransactionSql, gymId: string, typeId: string, on: boolean): Promise<void> {
+  await tx`UPDATE gym_membership_types SET paid_on_website = ${on} WHERE gym_id = ${gymId} AND id = ${typeId} AND archived_at IS NULL`;
 }
 
 /** The page shows exactly these live lines, and no other. A line's own \`updated_at\` is not touched: the tick is the page's,

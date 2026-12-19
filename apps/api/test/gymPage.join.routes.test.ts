@@ -636,94 +636,92 @@ d("Join on a business's own page (real Postgres)", () => {
     TIMEOUT_MS,
   );
   // ── ONLINE PAYMENT ON YOUR WEBSITE (Q4; Kd, 2026-12-19) ──
-  // The website's Online payment switch is Sell in the app itself, saved with the website's Save.
-  const soldOf = async (typeId: string) =>
-    (await sql<{ sold: boolean; at: Date }[]>`SELECT sold_in_app AS sold, updated_at AS at FROM gym_membership_types WHERE id = ${typeId}`)[0];
-  const errorOf = (res: { body: string }) => (JSON.parse(res.body) as { error?: string; message?: string });
+  // The website's Online payment switch is the website's own setting, saved with its Save; Sell in the app is the app's.
+  const flagsOf = async (typeId: string) =>
+    (await sql<{ web: boolean; app: boolean; at: Date }[]>`SELECT paid_on_website AS web, sold_in_app AS app, updated_at AS at FROM gym_membership_types WHERE id = ${typeId}`)[0];
+  const errorOf = (res: { body: string }) => JSON.parse(res.body) as { error?: string; message?: string };
 
   it(
-    "THE WORST THING: online payment switched on changes only this business's own membership, with its website, in its history; another business's membership is refused and nothing changes",
+    "THE WORST THING: online payment switched on changes only this business's own membership on its website, never Sell in the app; another business's membership is refused and nothing changes",
     async () => {
       const owner = await makeUser("online-a");
       const other = await makeUser("online-b");
       const gym = await makeOrg(owner.cookies, `Online Pay ${RUN}`);
       const theirs = await makeOrg(other.cookies, `Online Pay Other ${RUN}`);
       const gold = await addType(gym.org.id, owner.cookies);
-      const silver = await addType(gym.org.id, owner.cookies, { name: "Silver Monthly", priceMinor: 3000 });
+      const silver = await addType(gym.org.id, owner.cookies, { name: "Silver Monthly", priceMinor: 3000, soldInApp: true });
       const theirGold = await addType(theirs.org.id, other.cookies);
-      const before = await soldOf(gold);
-      expect(before?.sold).toBe(false);
+      const before = await flagsOf(gold);
+      expect(before).toMatchObject({ web: false, app: false });
 
-      const res = await put(pageUrl(gym.org.id), { ...PAGE_ON, shownMemberships: [gold, silver], soldOnline: [gold] }, owner.cookies);
+      const res = await put(pageUrl(gym.org.id), { ...PAGE_ON, shownMemberships: [gold, silver], payOnline: [gold] }, owner.cookies);
       expect(res.statusCode, res.body).toBe(200);
       const lines = gymPageResponseSchema.parse(JSON.parse(res.body)).page.memberships;
-      expect(lines.map((m) => [m.name, m.soldInApp])).toEqual([["Gold Monthly", true], ["Silver Monthly", false]]);
-      expect((await soldOf(gold))?.sold).toBe(true);
-      expect((await soldOf(silver))?.sold).toBe(false);
-      // A membership form open elsewhere is told it changed.
-      expect((await soldOf(gold))?.at.getTime()).not.toBe(before?.at.getTime());
+      expect(lines.map((m) => [m.name, m.payOnline])).toEqual([["Gold Monthly", true], ["Silver Monthly", false]]);
+      // The website's alone: Gold Monthly is still not sold in the app, and Silver Monthly is still sold there.
+      expect(await flagsOf(gold)).toMatchObject({ web: true, app: false });
+      expect(await flagsOf(silver)).toMatchObject({ web: false, app: true });
+      // The price list's own form is not told it changed: nothing it shows did.
+      expect((await flagsOf(gold))?.at.getTime()).toBe(before?.at.getTime());
       const history = await sql<{ meta: Record<string, string> }[]>`
         SELECT meta FROM audit_log WHERE gym_id = ${gym.org.id} AND action = 'org.membership_type_updated' AND target_id = ${gold}`;
-      expect(history.map((h) => h.meta)).toEqual([{ before: "Gold Monthly", after: "Gold Monthly", soldInAppBefore: "false", soldInAppAfter: "true", from: "website" }]);
+      expect(history.map((h) => h.meta)).toEqual([{ before: "Gold Monthly", after: "Gold Monthly", paidOnWebsiteBefore: "false", paidOnWebsiteAfter: "true", from: "website" }]);
 
       // Another business's membership named: refused, and neither business's changes.
-      const wrong = await put(pageUrl(gym.org.id), { ...PAGE_ON, soldOnline: [gold, theirGold] }, owner.cookies);
+      const wrong = await put(pageUrl(gym.org.id), { ...PAGE_ON, payOnline: [gold, theirGold] }, owner.cookies);
       expect(wrong.statusCode).toBe(409);
       expect(errorOf(wrong).message).toBe(GYM_PAGE_MEMBERSHIP_WORDS.changed);
-      expect((await soldOf(theirGold))?.sold).toBe(false);
-      expect((await soldOf(gold))?.sold).toBe(true);
+      expect(await flagsOf(theirGold)).toMatchObject({ web: false, app: false });
+      expect((await flagsOf(gold))?.web).toBe(true);
       // A stranger's Save changes nothing.
-      expect([403, 404]).toContain((await put(pageUrl(gym.org.id), { ...PAGE_ON, soldOnline: [] }, other.cookies)).statusCode);
-      expect((await soldOf(gold))?.sold).toBe(true);
+      expect([403, 404]).toContain((await put(pageUrl(gym.org.id), { ...PAGE_ON, payOnline: [] }, other.cookies)).statusCode);
+      expect((await flagsOf(gold))?.web).toBe(true);
 
-      // Off again, from the website; a Save that leaves the switch out leaves it as it is.
-      expect((await put(pageUrl(gym.org.id), { ...PAGE_ON, soldOnline: [] }, owner.cookies)).statusCode).toBe(200);
-      expect((await soldOf(gold))?.sold).toBe(false);
-      await sql`UPDATE gym_membership_types SET sold_in_app = true WHERE id = ${gold}`;
+      // Off again; a Save that leaves the switch out leaves it as it is; Sell in the app changed on the price list leaves it too.
+      expect((await put(pageUrl(gym.org.id), { ...PAGE_ON, payOnline: [] }, owner.cookies)).statusCode).toBe(200);
+      expect(await flagsOf(gold)).toMatchObject({ web: false, app: false });
+      expect((await put(pageUrl(gym.org.id), { ...PAGE_ON, payOnline: [silver] }, owner.cookies)).statusCode).toBe(200);
       expect((await put(pageUrl(gym.org.id), { ...PAGE_ON, about: "New words." }, owner.cookies)).statusCode).toBe(200);
-      expect((await soldOf(gold))?.sold).toBe(true);
+      expect(await flagsOf(silver)).toMatchObject({ web: true, app: true });
+      const typeRes = await get(`/v1/orgs/${gym.org.id}/membership-types`, owner.cookies);
+      const silverRow = gymMembershipTypesResponseSchema.parse(JSON.parse(typeRes.body)).types.find((t) => t.id === silver);
+      const changed = await send("PUT", `/v1/orgs/${gym.org.id}/membership-types/${silver}`, { ...typeBody({ name: "Silver Monthly", priceMinor: 3000 }), taxRateIds: [], joiningFeeMinor: 0, contractPeriods: null, contractThen: null, noticeDays: null, leaveFeeMinor: null, coolingOffDays: null, renewalReminderDays: null, termReminderDays: null, soldInApp: false, updatedAt: silverRow?.updatedAt }, owner.cookies);
+      expect(changed.statusCode, changed.body).toBe(200);
+      expect(await flagsOf(silver)).toMatchObject({ web: true, app: false });
     },
     TIMEOUT_MS,
   );
 
   it(
-    "a trial can't be paid for online; staff without Memberships' tick can't switch it; somebody paying for it right now holds it",
+    "a trial or a free membership can't be paid for online; one made free on the price list stops being paid online; whoever may save the website switches it",
     async () => {
       const owner = await makeUser("online-c");
       const helper = await makeUser("online-d");
       const gym = await makeOrg(owner.cookies, `Online Rules ${RUN}`);
       const gold = await addType(gym.org.id, owner.cookies);
       const trial = await addType(gym.org.id, owner.cookies, TRIAL);
+      const freeLine = await addType(gym.org.id, owner.cookies, { name: "Free Monthly", priceMinor: 0 });
 
-      const free = await put(pageUrl(gym.org.id), { ...PAGE_ON, soldOnline: [trial] }, owner.cookies);
-      expect(free.statusCode).toBe(400);
-      expect(errorOf(free)).toMatchObject({ error: "not_payable_online", message: GYM_PAGE_MEMBERSHIP_WORDS.notPayable });
-      expect((await soldOf(trial))?.sold).toBe(false);
+      for (const id of [trial, freeLine]) {
+        const free = await put(pageUrl(gym.org.id), { ...PAGE_ON, payOnline: [id] }, owner.cookies);
+        expect(free.statusCode).toBe(400);
+        expect(errorOf(free)).toMatchObject({ error: "not_payable_online", message: GYM_PAGE_MEMBERSHIP_WORDS.notPayable });
+        expect((await flagsOf(id))?.web).toBe(false);
+      }
 
-      // Somebody who may change the website but not the price list.
+      // Somebody who may change the website but not the price list: the website's own setting is theirs to switch.
       const [helperRow] = await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${helper.email}`;
       await sql`INSERT INTO gym_staff (gym_id, user_id, role, privileges) VALUES (${gym.org.id}, ${helperRow?.id ?? null}, 'manager', ${["members.read", "members.confirm", "org.manage"]})`;
-      const refused = await put(pageUrl(gym.org.id), { ...PAGE_ON, soldOnline: [gold] }, helper.cookies);
-      expect(refused.statusCode, refused.body).toBe(403);
-      expect(errorOf(refused)).toMatchObject({ error: "memberships_not_allowed", message: GYM_PAGE_MEMBERSHIP_WORDS.notAllowed });
-      expect((await soldOf(gold))?.sold).toBe(false);
-      // Their Save of the website alone, the switch sent as it is, is kept.
-      expect((await put(pageUrl(gym.org.id), { ...PAGE_ON, soldOnline: [] }, helper.cookies)).statusCode).toBe(200);
+      const theirs = await put(pageUrl(gym.org.id), { ...PAGE_ON, payOnline: [gold] }, helper.cookies);
+      expect(theirs.statusCode, theirs.body).toBe(200);
+      expect(await flagsOf(gold)).toMatchObject({ web: true, app: false });
 
-      // Somebody is paying for Gold Monthly: the switch waits, as the price list's own Save does.
-      const entry = await addPerson(gym.org.id, owner.cookies, "Pam Paying", `pam-${RUN}@example.com`);
-      await sql`
-        INSERT INTO gym_app_payments (gym_id, entry_id, membership_type_id, bought, amount_minor, currency, environment, account_id, location_id,
-          request_key, opened_at, closes_at, link_key, link_id, order_id, url, state, checked_at)
-        VALUES (${gym.org.id}, ${entry}, ${gold}, '{}'::jsonb, 4500, 'GBP', 'sandbox', 'MONLINE', 'LONLINE', gen_random_uuid(),
-          now(), now() + interval '15 minutes', gen_random_uuid(), 'LINKONLINE', 'ORDERONLINE', 'https://example.invalid/pay', 'open', now())`;
-      const held = await put(pageUrl(gym.org.id), { ...PAGE_ON, soldOnline: [gold] }, owner.cookies);
-      expect(held.statusCode).toBe(409);
-      expect(errorOf(held)).toMatchObject({ error: "type_being_bought", message: GYM_PAGE_MEMBERSHIP_WORDS.buying("Gold Monthly") });
-      expect((await soldOf(gold))?.sold).toBe(false);
-      await sql`DELETE FROM gym_app_payments WHERE gym_id = ${gym.org.id}`;
-      expect((await put(pageUrl(gym.org.id), { ...PAGE_ON, soldOnline: [gold] }, owner.cookies)).statusCode).toBe(200);
-      expect((await soldOf(gold))?.sold).toBe(true);
+      // Made free on the price list: it can no longer be paid for online, and the price list's Save is not refused for it.
+      const typeRes = await get(`/v1/orgs/${gym.org.id}/membership-types`, owner.cookies);
+      const goldRow = gymMembershipTypesResponseSchema.parse(JSON.parse(typeRes.body)).types.find((t) => t.id === gold);
+      const madeFree = await send("PUT", `/v1/orgs/${gym.org.id}/membership-types/${gold}`, { ...typeBody({ priceMinor: 0 }), taxRateIds: [], joiningFeeMinor: 0, contractPeriods: null, contractThen: null, noticeDays: null, leaveFeeMinor: null, coolingOffDays: null, renewalReminderDays: null, termReminderDays: null, soldInApp: false, updatedAt: goldRow?.updatedAt }, owner.cookies);
+      expect(madeFree.statusCode, madeFree.body).toBe(200);
+      expect((await flagsOf(gold))?.web).toBe(false);
     },
     TIMEOUT_MS,
   );

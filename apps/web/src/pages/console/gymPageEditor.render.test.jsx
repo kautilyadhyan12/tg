@@ -66,7 +66,7 @@ const ORG = { id: GYM, name: 'Canal Street Gym', slug: 'canal-street', city: 'Le
 // As the server sends it: a website saved before (`setUp`), not published, its parts in the first order.
 const PAGE = { shown: false, headline: '', about: '', facilities: [], ownFacilities: [], photos: [], slug: 'canal-street-gym', mayChange: true, setUp: true };
 /** A price line as the server sends it to staff (`gymPageMembershipChoiceSchema`). */
-const line = (typeId, name, over = {}) => ({ typeId, name, description: null, ask: 'join', free: false, price: '£45.00 every month', amount: '£45.00', per: 'every month', details: [], shown: true, soldInApp: false, ...over });
+const line = (typeId, name, over = {}) => ({ typeId, name, description: null, ask: 'join', free: false, price: '£45.00 every month', amount: '£45.00', per: 'every month', details: [], shown: true, payOnline: false, ...over });
 /** Square's state as `GET /payments` gives it. */
 const SQUARE_ON = { state: 'connected', businessName: 'Canal Street', locationName: 'Main', locations: [], connectedAt: '2026-10-20T09:00:00.000Z', removedAt: null };
 const payments = (over = {}) => ({ availability: 'square', country: 'GB', canConnect: true, squareReady: true, square: SQUARE_ON, terminals: null, needsAllow: false, allowFor: [], ...over });
@@ -933,7 +933,7 @@ describe('the parts of the website that are not sections', () => {
     const GOLD = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
     const DESK = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
     api.getGymPayments.mockResolvedValue({ data: { payments: payments() } });
-    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [line(GOLD, 'Gold Monthly', { online: true, soldInApp: true }), line(DESK, 'Desk Pack', { online: false })] } } });
+    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [line(GOLD, 'Gold Monthly', { online: true, payOnline: true }), line(DESK, 'Desk Pack', { online: false })] } } });
     drawPage({ privileges: ['org.manage', 'members.confirm', 'memberships.manage'] });
     const part = await open('memberships');
     expect(within(part).getByRole('switch', { name: 'Online payment for Gold Monthly' }).getAttribute('aria-checked')).toBe('true');
@@ -954,13 +954,13 @@ describe('the parts of the website that are not sections', () => {
   });
 
   // ONLINE PAYMENT (Q4; Kd, 2026-12-19): each membership in a box of its own, with an Online payment switch in plain sight,
-  // saved with the website's Save. It is Sell in the app itself, so it is Memberships' own tick that may change it.
+  // saved with the website's Save. It is the website's own setting, apart from Sell in the app.
   describe('online payment on each membership (Q4)', () => {
     const GOLD = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
     const DESK = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
     const TRIAL = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
     const LINES = [
-      line(GOLD, 'Gold Monthly', { online: true, soldInApp: true }),
+      line(GOLD, 'Gold Monthly', { online: true, payOnline: true }),
       line(DESK, 'Desk Pack', { online: false }),
       line(TRIAL, 'Free trial', { ask: 'trial', free: true, price: 'Free', amount: 'Free', per: '' }),
     ];
@@ -975,9 +975,9 @@ describe('the parts of the website that are not sections', () => {
       const part = await open('memberships');
       await waitFor(() => expect(api.getGymPayments).toHaveBeenCalledWith(GYM));
       expect(row(part, GOLD).textContent).toContain('Online paymentOn');
-      expect(row(part, GOLD).textContent).toContain('Visitors pay by card when they join. Members can buy it in the app too.');
+      expect(row(part, GOLD).textContent).toContain('Visitors choose: pay online when they join, or pay at the front desk.');
       expect(row(part, DESK).textContent).toContain('Online paymentOff');
-      expect(row(part, DESK).textContent).toContain('Visitors send their details and pay when they visit.');
+      expect(row(part, DESK).textContent).toContain('Visitors send their details and pay at the front desk.');
       // Free and a trial: nothing to pay, so no switch.
       expect(row(part, TRIAL).textContent).toContain('Free: nothing to pay.');
       expect(within(row(part, TRIAL)).queryByRole('switch')).toBeNull();
@@ -991,10 +991,10 @@ describe('the parts of the website that are not sections', () => {
       fireEvent.click(within(part).getByRole('switch', { name: 'Online payment for Gold Monthly' }));
       save();
       await screen.findByText(SAVED_OFF);
-      expect(api.setGymPage.mock.calls[0][1].soldOnline).toEqual([DESK]);
+      expect(api.setGymPage.mock.calls[0][1].payOnline).toEqual([DESK]);
     });
 
-    it('a Save that does not touch a switch sends none, so somebody without Memberships can still save the website', async () => {
+    it('a Save that does not touch a switch sends none, so nothing about online payment is sent', async () => {
       api.getGymPayments.mockResolvedValue({ data: { payments: payments() } });
       api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: LINES } } });
       api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...PAGE, ...body, memberships: LINES } } }));
@@ -1003,7 +1003,7 @@ describe('the parts of the website that are not sections', () => {
       fireEvent.change(within(about).getByLabelText('About us'), { target: { value: 'Open late.' } });
       save();
       await screen.findByText(SAVED_OFF);
-      expect('soldOnline' in api.setGymPage.mock.calls[0][1]).toBe(false);
+      expect('payOnline' in api.setGymPage.mock.calls[0][1]).toBe(false);
     });
 
     it('Square not connected: Off, the switch held off, and Connect Square opens Payments; one already on can still be turned off', async () => {
@@ -1023,24 +1023,26 @@ describe('the parts of the website that are not sections', () => {
 
     it("sold in the app but its price isn't in Square's currency: it says why it is not working", async () => {
       api.getGymPayments.mockResolvedValue({ data: { payments: payments() } });
-      api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [line(GOLD, 'Gold Monthly', { online: false, soldInApp: true })] } } });
+      api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [line(GOLD, 'Gold Monthly', { online: false, payOnline: true })] } } });
       drawPage({ privileges: MANAGES });
       const part = await open('memberships');
       await waitFor(() => expect(row(part, GOLD).textContent).toContain('Online paymentNot working'));
       expect(row(part, GOLD).textContent).toContain("its price isn't in your Square account's currency");
     });
 
-    it('staff who cannot change memberships read On or Off, with no switch, and who can change it; Square is not read for them', async () => {
+    it('whoever may change the website has the switch, Memberships\' tick or not; staff who cannot change it get no switch anywhere, and Square is not read for them', async () => {
+      api.getGymPayments.mockResolvedValue({ data: { payments: payments() } });
       api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: LINES } } });
       drawPage({ privileges: ['org.manage', 'members.confirm'] });
-      const part = await open('memberships');
-      expect(within(part).queryAllByRole('switch')).toHaveLength(0);
-      expect(row(part, GOLD).textContent).toContain('Online paymentOn');
-      expect(row(part, DESK).textContent).toContain('Online paymentOff');
-      expect(part.textContent).toContain('The owner, or staff who can change memberships, can turn online payment on or off.');
+      const theirs = await open('memberships');
+      expect(within(theirs).getByRole('switch', { name: 'Online payment for Desk Pack' })).toBeTruthy();
+      cleanup();
+      api.getGymPayments.mockClear();
+      api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: LINES, mayChange: false } } });
+      drawPage({ privileges: ['members.confirm'] });
+      await screen.findByTestId('page-frame');
+      expect(screen.queryAllByRole('switch')).toHaveLength(0);
       expect(api.getGymPayments).not.toHaveBeenCalled();
-      // Nothing about a membership's own page on this box: no Change per line.
-      expect(within(part).queryByRole('link', { name: /^Change / })).toBeNull();
     });
   });
 });
@@ -1344,7 +1346,7 @@ describe('memberships on the website (Q1)', () => {
     expect(tick('Gold Monthly', box).getAttribute('aria-checked')).toBe('true');
     expect(tick('7-day trial', box).getAttribute('aria-checked')).toBe('false');
     expect(within(box).getByText('£45.00 every month')).toBeTruthy();
-    expect(within(box).getByText('Visitors send their details and pay when they visit.')).toBeTruthy();
+    expect(within(box).getByText('Visitors send their details and pay at the front desk.')).toBeTruthy();
     fireEvent.change(within(await open('about')).getByLabelText('About us'), { target: { value: 'Open late.' } });
     save();
     await screen.findByText(SAVED_OFF);

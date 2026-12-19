@@ -116,14 +116,15 @@ async function wordingOf(sql: Sql | TransactionSql, gymId: string, typeId: strin
   return row === undefined ? null : { id: row.id, name: row.name, version: row.version, text: row.body };
 }
 
-/** The lines Join may offer Pay online for, of those the page shows: sold in the app, at a price, in the money the
- *  business's Square account takes, while it takes payments in the app. Read for every visit of the page. */
+/** The lines Join may offer Pay online for, of those the page shows: switched on for it on Your website (Q4, never by Sell in
+ *  the app), at a price, in the money the business's Square account takes, while Square takes its payments. Read for every
+ *  visit of the page. */
 export async function onlineLines(deps: PaymentsDeps, gymId: string): Promise<ReadonlySet<string>> {
   const ready = await readyForApp(deps, gymId);
   if (ready === null) return new Set();
   const rows = await deps.sql<{ id: string }[]>`
     SELECT t.id FROM gym_membership_types t
-    WHERE t.gym_id = ${gymId} AND t.sold_in_app AND t.archived_at IS NULL AND t.kind <> 'trial'
+    WHERE t.gym_id = ${gymId} AND t.paid_on_website AND t.archived_at IS NULL AND t.kind <> 'trial'
       AND t.currency = ${ready.row.currency} AND t.price_minor > 0`;
   return new Set(rows.map((r) => r.id));
 }
@@ -136,7 +137,7 @@ export async function quoteWebsiteJoin(deps: PaymentsDeps, slug: string, body: W
   const line = await shownOnPageLine(deps.sql, gym.gymId, body.typeId);
   if (ready === null || line === null || line.kind === "trial") throw notOffered(gym.name);
   const today = dayInTz(deps.now(), ready.timezone);
-  const found = await buys.workedFor(deps.sql, { gymId: gym.gymId, entryId: null, typeId: body.typeId, gymName: gym.name, today, personName: typedName(body.name) });
+  const found = await buys.workedFor(deps.sql, { gymId: gym.gymId, entryId: null, typeId: body.typeId, gymName: gym.name, today, personName: typedName(body.name), via: "website" });
   if (found === null || !found.m.ok) throw notOffered(gym.name);
   const item = found.worked.item;
   if (item.firstPayment.amountMinor <= 0 || item.currency !== ready.row.currency) throw notOffered(gym.name);

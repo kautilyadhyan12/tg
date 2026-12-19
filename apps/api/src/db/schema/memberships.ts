@@ -75,6 +75,9 @@ export const gymMembershipTypes = pgTable(
     soldInApp: boolean("sold_in_app").notNull().default(false),
     /** Listed on the business's own page with Join (0271; Q1): any kind, a trial as a trial. */
     shownOnPage: boolean("shown_on_page").notNull().default(false),
+    // Visitors may pay for it online when they join from the business's website (Q4; Kd, 2026-12-19): set on Your website,
+    // apart from Sell in the app.
+    paidOnWebsite: boolean("paid_on_website").notNull().default(false),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -110,6 +113,7 @@ export const gymMembershipTypes = pgTable(
       sql`(${t.renewalReminderDays} IS NULL OR (${t.renewalReminderDays} IN (3,7,14,30,45,60) AND ${t.kind} = 'recurring' AND ${t.priceMinor} > 0)) AND (${t.termReminderDays} IS NULL OR (${t.termReminderDays} IN (3,7,14,30,45,60) AND ${t.contractPeriods} IS NOT NULL))`,
     ),
     check("gym_membership_types_sold_in_app_check", sql`NOT ${t.soldInApp} OR (${t.kind} IN ('recurring','one_time','pack') AND ${t.priceMinor} > 0)`),
+    check("gym_membership_types_paid_on_website_check", sql`NOT ${t.paidOnWebsite} OR (${t.kind} IN ('recurring','one_time','pack') AND ${t.priceMinor} > 0)`),
     check("gym_membership_types_access_check", sql`${t.access} IN ('all_classes','limited','gym_only')`),
     check(
       "gym_membership_types_limit_check",

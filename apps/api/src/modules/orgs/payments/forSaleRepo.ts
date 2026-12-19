@@ -82,6 +82,15 @@ export async function soldInAppLine(sql: Sql | TransactionSql, gymId: string, ty
   return row === undefined ? null : lineOf(row);
 }
 
+/** One live line visitors may pay for online on the business's website (Q4: switched on Your website, apart from Sell in the
+ *  app), for joining with it; null where it is not one. */
+export async function paidOnWebsiteLine(sql: Sql | TransactionSql, gymId: string, typeId: string): Promise<SoldLine | null> {
+  const [row] = await sql`
+    SELECT ${LINE(sql)} FROM gym_membership_types t
+    WHERE t.gym_id = ${gymId} AND t.id = ${typeId} AND t.paid_on_website AND t.archived_at IS NULL`;
+  return row === undefined ? null : lineOf(row);
+}
+
 function lineOf(raw: unknown): SoldLine {
   const r = rowSchema.parse(raw);
     return {
@@ -133,16 +142,16 @@ export async function shownOnPage(sql: Sql, gymId: string): Promise<SoldLine[]> 
 }
 
 /** Every live line of the price list, with whether the page shows it, for Your page's ticks. */
-export async function priceListForPage(sql: Sql | TransactionSql, gymId: string): Promise<(SoldLine & { shown: boolean; soldInApp: boolean })[]> {
+export async function priceListForPage(sql: Sql | TransactionSql, gymId: string): Promise<(SoldLine & { shown: boolean; payOnline: boolean })[]> {
   const rows = await sql`
-    SELECT ${LINE(sql)}, t.shown_on_page, t.sold_in_app
+    SELECT ${LINE(sql)}, t.shown_on_page, t.paid_on_website
     FROM gym_membership_types t
     WHERE t.gym_id = ${gymId} AND t.archived_at IS NULL
     ORDER BY lower(t.name), t.id
     LIMIT ${MEMBERSHIP_TYPES_MAX}`;
   return rows.map((row) => {
-    const flags = z.object({ shown_on_page: z.boolean(), sold_in_app: z.boolean() }).parse(row);
-    return { ...lineOf(row), shown: flags.shown_on_page, soldInApp: flags.sold_in_app };
+    const flags = z.object({ shown_on_page: z.boolean(), paid_on_website: z.boolean() }).parse(row);
+    return { ...lineOf(row), shown: flags.shown_on_page, payOnline: flags.paid_on_website };
   });
 }
 

@@ -394,9 +394,10 @@ export const GYM_PAGE_LOGO_WORDS = {
 
 /** A live line of the price list in Your page, for its "Show on your page" tick: worded as the page words it, so the
  *  preview (Q3) shows it as visitors will. */
-/** A line as staff see it on Your website: whether the page shows it, and whether it is sold in the app, which is what lets
- *  visitors pay for it online on the website (Q4; Kd, 2026-12-19: the website's Online payment switch is that same setting). */
-export const gymPageMembershipChoiceSchema = pageMembershipSchema.extend({ shown: z.boolean(), soldInApp: z.boolean() }).strict();
+/** A line as staff see it on Your website: whether the page shows it, and whether visitors may pay for it online there, which
+ *  Your website's Online payment switch sets, apart from Sell in the app (Q4; Kd, 2026-12-19). `online`: they can now, Square
+ *  taking the business's payments in its money. */
+export const gymPageMembershipChoiceSchema = pageMembershipSchema.extend({ shown: z.boolean(), payOnline: z.boolean() }).strict();
 export type GymPageMembershipChoice = z.infer<typeof gymPageMembershipChoiceSchema>;
 
 /** Join's own part of the form: what is asked for, and which line. */
@@ -423,12 +424,8 @@ export const JOIN_WORDS = {
 /** What staff read in Your page about its memberships. */
 export const GYM_PAGE_MEMBERSHIP_WORDS = {
   changed: "Your price list was changed somewhere else. Check the memberships ticked and press Save again.",
-  /** A free membership or a trial switched on for online payment: nothing to pay (the price list's own rule). */
-  notPayable: "A free membership or a trial can't be paid for online. Turn its online payment off and press Save again.",
-  /** Online payment switched by staff without Memberships' tick. */
-  notAllowed: "Only staff who can change memberships can turn online payment on or off. Ask the owner.",
-  /** Online payment switched on or off while somebody is paying for that membership. */
-  buying: (name: string): string => `Someone is paying for ${name} right now. Press Save again once their payment is finished.`,
+  /** A free membership or a trial switched on for online payment: nothing to pay. */
+  notPayable: "A free membership or a trial can't be paid for online. Turn its Online payment off and press Save again.",
 } as const;
 
 // ── THE PAGE'S LOOK AND COLOUR (ROADMAP Stage 2 item 29, Q3; spec Part 3 §16.11) ──
@@ -806,9 +803,9 @@ export const setGymPageRequestSchema = z
       .max(MEMBERSHIP_TYPES_MAX)
       .refine((ids) => new Set(ids).size === ids.length, { message: "a membership twice" })
       .optional(),
-    /** The lines visitors may pay for online (Q4; Kd, 2026-12-19): every one named is sold in the app, none other. Left out,
-     *  they stay as they are. */
-    soldOnline: z
+    /** The lines visitors may pay for online on the website (Q4; Kd, 2026-12-19): every one named, none other. Sell in the app
+     *  is not changed. Left out, they stay as they are. */
+    payOnline: z
       .array(z.uuid())
       .max(MEMBERSHIP_TYPES_MAX)
       .refine((ids) => new Set(ids).size === ids.length, { message: "a membership twice" })

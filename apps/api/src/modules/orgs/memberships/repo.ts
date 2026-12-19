@@ -6,7 +6,7 @@
 // row lock first, so the cap, the name check and the classes a type covers are
 // decided against a list nobody else is changing.
 import type { Sql, TransactionSql } from "postgres";
-import { MEMBERSHIP_ARCHIVED_PAGE, MEMBERSHIP_TYPES_MAX, SALES_TAX_PCM_MAX, gymWebsiteStateSchema, memberCurrencyForCountry, type GymWebsiteState } from "@app/shared";
+import { MEMBERSHIP_ARCHIVED_PAGE, MEMBERSHIP_TYPES_MAX, SALES_TAX_PCM_MAX, SOLD_IN_APP_KINDS, gymWebsiteStateSchema, memberCurrencyForCountry, type GymWebsiteState } from "@app/shared";
 import { holdsLine } from "../payments/appPurchasesRepo.js";
 import { insertAudit, lockOrgRow } from "../repo.js";
 import { ratesOf, readRates, taxIncludedOf } from "../register/taxRepo.js";
@@ -481,7 +481,10 @@ export async function updateMembershipType(
           joining_fee_minor = ${input.joiningFeeMinor},
           contract_periods = ${input.contractPeriods}, contract_then = ${input.contractThen},
           notice_days = ${input.noticeDays}, leave_fee_minor = ${input.leaveFeeMinor}, cooling_off_days = ${input.coolingOffDays},
-          renewal_reminder_days = ${input.renewalReminderDays}, term_reminder_days = ${input.termReminderDays}, sold_in_app = ${input.soldInApp}, updated_at = ${input.now}
+          renewal_reminder_days = ${input.renewalReminderDays}, term_reminder_days = ${input.termReminderDays}, sold_in_app = ${input.soldInApp},
+          -- Made free here, it is no longer paid for online on the website (Q4): set there, kept here while it can be.
+          paid_on_website = paid_on_website AND ${SOLD_IN_APP_KINDS.some((kind) => kind === input.kind) && input.priceMinor > 0},
+          updated_at = ${input.now}
       WHERE id = ${input.typeId} AND gym_id = ${input.gymId}`;
     await writeCoveredClasses(tx, input.gymId, input.typeId, input.classTypeIds);
     await writeTypeRates(tx, input.gymId, input.typeId, input.taxRateIds);

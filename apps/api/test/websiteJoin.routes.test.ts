@@ -183,11 +183,21 @@ d("Pay online when joining from the website: given once, on the right record, on
     expect(squareFinishResponseSchema.parse(JSON.parse(done.body)).outcome).toBe("connected");
     return gym;
   };
+  /** The lines each business's website takes payment online for (Q4: Your website's own switch, apart from Sell in the app). */
+  const paidOnline = new Map<string, string[]>();
+  /** A line, paid for online on the website unless `online: false`. */
   const addType = async (gym: Gym, over: Record<string, unknown>): Promise<string> => {
-    const res = await send("POST", `/v1/orgs/${gym.id}/membership-types`, gym.owner.cookies, line(over));
+    const { online = true, ...rest } = over;
+    const res = await send("POST", `/v1/orgs/${gym.id}/membership-types`, gym.owner.cookies, line(rest));
     expect(res.statusCode, res.body).toBe(201);
     const found = (JSON.parse(res.body) as GymMembershipTypesResponse).types.find((t) => t.name === over["name"]);
     if (found === undefined) throw new Error("no type");
+    if (online === true) {
+      const ids = [...(paidOnline.get(gym.id) ?? []), found.id];
+      paidOnline.set(gym.id, ids);
+      const saved = await send("PUT", `/v1/orgs/${gym.id}/page`, gym.owner.cookies, { shown: true, about: "A friendly gym.", facilities: [], ownFacilities: [], payOnline: ids });
+      expect(saved.statusCode, saved.body).toBe(200);
+    }
     return found.id;
   };
   const showOnPage = async (gym: Gym, ids: string[]) => {
@@ -495,16 +505,18 @@ d("Pay online when joining from the website: given once, on the right record, on
     expect(await pagesOf(gym.id)).toBe(1);
   });
 
-  it("Pay online only where the business takes it: the page's flag, a free trial, a line not sold in the app, Cash App outside the US", async () => {
+  it("Pay online only where the business takes it: the page's flag, a free trial, a line not paid online (even sold in the app), Cash App outside the US", async () => {
     clock = new Date();
     const gym = await makeGym("Web Join Offered", account(`WJOF${uniq().slice(-6)}`));
     const pack = await addType(gym, { name: "10-class pack" });
-    const deskOnly = await addType(gym, { name: "Desk pack", soldInApp: false });
-    const monthly = await addType(gym, { name: "Gold Monthly", kind: "recurring", priceMinor: 4500, termCount: 1, termUnit: "month", packClasses: null, packDays: null });
+    // Sold in the app, Online payment off on the website: the website offers no Pay online (Kd, 2026-12-19).
+    const deskOnly = await addType(gym, { name: "Desk pack", online: false });
+    // Not sold in the app, Online payment on: visitors pay for it on the website all the same.
+    const monthly = await addType(gym, { name: "Gold Monthly", kind: "recurring", priceMinor: 4500, termCount: 1, termUnit: "month", packClasses: null, packDays: null, soldInApp: false });
     await showOnPage(gym, [pack, deskOnly, monthly]);
     const shown = publicGymPageResponseSchema.parse(JSON.parse((await send("GET", `/v1/public/gyms/${gym.slug}`, {})).body)).page.memberships;
     expect(Object.fromEntries(shown.map((m) => [m.name, m.online]))).toEqual({ "10-class pack": true, "Desk pack": false, "Gold Monthly": true });
-    // Your website says the same of each line, ticked to show or not: a line sold in the app is paid for online once shown.
+    // Your website says the same of each line, ticked to show or not: a line switched on is paid for online once shown.
     const unshown = await addType(gym, { name: "Silver Pack" });
     const staffPage = gymPageResponseSchema.parse(JSON.parse((await send("GET", `/v1/orgs/${gym.id}/page`, gym.owner.cookies)).body)).page.memberships;
     expect(Object.fromEntries(staffPage.map((m) => [m.name, m.online]))).toEqual({ "10-class pack": true, "Desk pack": false, "Gold Monthly": true, "Silver Pack": true });
@@ -514,7 +526,7 @@ d("Pay online when joining from the website: given once, on the right record, on
     const unshownQ = await send("POST", `${joinUrl(gym.slug)}/quote`, {}, { typeId: unshown, name: "Al Moss" });
     expect(unshownQ.statusCode).toBe(409);
     expect(errorOf(unshownQ)).toBe("not_offered");
-    // A line not sold in the app: no code is sent for it and no page made.
+    // A line not paid online on the website: no code is sent for it and no page made.
     const deskQ = await send("POST", `${joinUrl(gym.slug)}/quote`, {}, { typeId: deskOnly, name: "Al Moss" });
     expect(deskQ.statusCode).toBe(409);
     expect(errorOf(deskQ)).toBe("not_offered");
