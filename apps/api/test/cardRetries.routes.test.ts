@@ -591,7 +591,9 @@ d("A declined card tried again, and the cardholder told (real Postgres)", { time
       if (bill === undefined) throw new Error("a day-3 try was not listed");
       return bill;
     };
-    const write = async (h: Holder) => expect(await chargeDueBill({ sql, square: settings, log: quiet, now: () => clock }, settings, listedFor(h))).toBeUndefined();
+    const write = async (h: Holder) => {
+      expect(await chargeDueBill({ sql, square: settings, log: quiet, now: () => clock }, settings, listedFor(h))).toBeUndefined();
+    };
     await sql`UPDATE gym_member_list_entries SET former_at = now() WHERE gym_id = ${gym.id} AND id = ${paul.entryId}`;
     await write(paul);
     await sql`UPDATE gym_member_list_entries SET former_at = NULL WHERE gym_id = ${gym.id} AND id = ${paul.entryId}`;
