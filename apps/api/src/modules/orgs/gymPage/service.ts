@@ -12,6 +12,7 @@
 // on a trial or a paid plan; anything else is the same 404.
 import { randomUUID } from "node:crypto";
 import {
+  SOLD_IN_APP_KINDS,
   ENQUIRY_WORDS,
   GYM_ENQUIRIES_KEPT_PER_LEAD,
   GYM_PAGE_DEFAULT_COLOUR,
@@ -112,6 +113,7 @@ import * as referralsRepo from "../referrals/repo.js";
 import { priceListForPage, shownOnPage, shownOnPageLine, type SoldLine } from "../payments/forSaleRepo.js";
 import { taxIncludedOf } from "../register/taxRepo.js";
 import type { RobotCheck } from "./robotCheck.js";
+import { countAsked } from "./visits.js";
 
 export interface GymPageDeps {
   sql: Sql;
@@ -125,7 +127,7 @@ export interface GymPageDeps {
   /** The website's own address for a slug (Q6): on the websites' address where the server has one. */
   pageAddress: (slug: string) => string;
   /** The lines Join may offer Pay online for now (Q7); none where it is not given. */
-  onlineJoin?: (gymId: string) => Promise<ReadonlySet<string>>;
+  onlineJoin?: (gymId: string) => Promise<{ ids: ReadonlySet<string>; currency: string | null }>;
 }
 
 type Limit = () => Promise<boolean>;
@@ -165,23 +167,30 @@ function facilitiesFrom(body: SetGymPageRequest): { facilities: GymFacility[]; o
 const worded = (line: SoldLine, taxIncluded: boolean): PageMembership =>
   pageMembership({ type: line.type, included: line.included, taxes: line.taxes, taxIncluded });
 
-type OnlineJoin = (gymId: string) => Promise<ReadonlySet<string>>;
+type OnlineJoin = (gymId: string) => Promise<{ ids: ReadonlySet<string>; currency: string | null }>;
+type OnlineNow = { ids: ReadonlySet<string>; currency: string | null };
 
 /** Pay online (Q7): a line sold in the app, at a price, while the business takes payments in the app; never a free one. */
 const withOnline = (m: PageMembership, online: ReadonlySet<string>): PageMembership => ({ ...m, online: !m.free && m.ask !== "trial" && online.has(m.typeId) });
-const onlineOf = (gymId: string, onlineJoin?: OnlineJoin): Promise<ReadonlySet<string>> => onlineJoin?.(gymId) ?? Promise.resolve(new Set<string>());
+const onlineOf = (gymId: string, onlineJoin?: OnlineJoin): Promise<OnlineNow> => onlineJoin?.(gymId) ?? Promise.resolve({ ids: new Set<string>(), currency: null });
 
 /** The lines the page shows, as anybody reads them. */
 async function pageMemberships(sql: Sql, gymId: string, onlineJoin?: OnlineJoin): Promise<PageMembership[]> {
   const [lines, taxIncluded, online] = await Promise.all([shownOnPage(sql, gymId), taxIncludedOf(sql, gymId), onlineOf(gymId, onlineJoin)]);
-  return taxIncluded === null ? [] : lines.map((line) => withOnline(worded(line, taxIncluded), online));
+  return taxIncluded === null ? [] : lines.map((line) => withOnline(worded(line, taxIncluded), online.ids));
 }
 
 /** Every live line, for Your page's "Show on your page" ticks, each saying whether visitors could pay for it online. */
 async function membershipChoices(sql: Sql, gymId: string, onlineJoin?: OnlineJoin): Promise<GymPageMembershipChoice[]> {
   const [lines, taxIncluded, online] = await Promise.all([priceListForPage(sql, gymId), taxIncludedOf(sql, gymId), onlineOf(gymId, onlineJoin)]);
   if (taxIncluded === null) return [];
-  return lines.map((line) => ({ ...withOnline(worded(line, taxIncluded), online), shown: line.shown }));
+  // Why one switched on is not paid for online, so Your website says the true reason (Q4).
+  const squareOff = online.currency === null && lines.some((line) => line.payOnline) ? ((await gymHasLivePlan(sql, gymId)) ? "square" : "plan") : null;
+  return lines.map((line) => {
+    const m = withOnline(worded(line, taxIncluded), online.ids);
+    const whyNotOnline = !line.payOnline || m.online ? null : (squareOff ?? (online.currency !== line.type.currency ? "currency" : "square"));
+    return { ...m, shown: line.shown, payOnline: line.payOnline, whyNotOnline };
+  });
 }
 
 /** The line a Join names, while the page shows it and it is of the kind asked (a trial for a trial, else a membership or a
@@ -555,6 +564,7 @@ export async function setGymPage(
   )[0];
   if (payment !== undefined) throw new OrgsError(400, "payment_details", paymentDetailWords(payment));
   const shownMemberships = body.shownMemberships ?? null;
+  const payOnline = body.payOnline ?? null;
   const saved = await deps.sql.begin(async (tx) => {
     // The gym's lock, as a Join's own check takes it: a line unticked here, Memberships hidden or the website taken offline
     // is never added to a lead after this commits.
@@ -580,6 +590,7 @@ export async function setGymPage(
       if (live.length !== shownMemberships.length) throw new OrgsError(409, "memberships_changed", GYM_PAGE_MEMBERSHIP_WORDS.changed);
       membershipsChanged = await repo.setShownOnPage(tx, gymId, shownMemberships);
     }
+    const onlineChanged = payOnline === null ? 0 : await writePayOnline(tx, gymId, userId, payOnline);
     const written = await repo.writePage(tx, gymId, { ...page, parts, reach: page.reach === null ? null : withDetails(page.reach, details) }, deps.now());
     await insertAudit(tx, {
       actorUserId: userId,
@@ -600,6 +611,7 @@ export async function setGymPage(
         ...(sections === null ? {} : { sections: String(sections.length), sectionsRemoved: String(own.removed) }),
         ...(coaches === null ? {} : { coaches: String(coaches.length), coachesAgreed: String(team.agreed), coachesRemoved: String(team.removed) }),
         ...(shownMemberships === null ? {} : { memberships: String(shownMemberships.length), membershipsChanged: String(membershipsChanged) }),
+        ...(payOnline === null ? {} : { payOnlineChanged: String(onlineChanged) }),
       },
     });
     return { written, details, files: [...own.files, ...team.files] };
@@ -629,6 +641,35 @@ export async function setGymPage(
     sections: kept,
     ...(await teamAndClasses(deps, gymId)),
   };
+}
+
+/** A line visitors could pay for: neither free nor a trial. */
+const payable = (line: { kind: string; priceMinor: number }): boolean => SOLD_IN_APP_KINDS.some((kind) => kind === line.kind) && line.priceMinor > 0;
+
+/** Online payment on Your website (Q4; Kd, 2026-12-19): the lines visitors may pay for when they join from the website, the
+ *  website's own setting, saved with it by whoever may save it; Sell in the app is the app's and is never changed here. Only
+ *  the switches this Save changed are sent, so a page loaded before another Save never undoes it. Every line named is a live
+ *  one of this business's, and one switched on has something to pay. A payment already started finishes as it began (what it
+ *  buys is kept with it). Each change is in the business's history. Answers how many lines changed. */
+async function writePayOnline(tx: TransactionSql, gymId: string, userId: string, change: { on: readonly string[]; off: readonly string[] }): Promise<number> {
+  const lines = await repo.saleLines(tx, gymId);
+  const on = new Set(change.on);
+  const named = [...change.on, ...change.off];
+  if (named.some((id) => !lines.some((line) => line.id === id))) throw new OrgsError(409, "memberships_changed", GYM_PAGE_MEMBERSHIP_WORDS.changed);
+  if (lines.some((line) => on.has(line.id) && !payable(line))) throw new OrgsError(400, "not_payable_online", GYM_PAGE_MEMBERSHIP_WORDS.notPayable);
+  const changes = lines.filter((line) => named.includes(line.id) && line.payOnline !== on.has(line.id));
+  for (const line of changes) {
+    await repo.setPaidOnWebsite(tx, gymId, line.id, on.has(line.id));
+    await insertAudit(tx, {
+      actorUserId: userId,
+      gymId,
+      action: "org.membership_type_updated",
+      targetType: "gym_membership_type",
+      targetId: line.id,
+      meta: { before: line.name, after: line.name, paidOnWebsiteBefore: String(line.payOnline), paidOnWebsiteAfter: String(on.has(line.id)), from: "website" },
+    });
+  }
+  return changes.length;
 }
 
 /** Under the business's lock: the sections become those sent (null: as they are), each one named removed going with its
@@ -1185,7 +1226,11 @@ export async function takeEnquiry(
       );
       leadId = inserted.id;
     }
+    // A Join or trial sent from the website is an asked to join, from where the website was opened (Q5): each person once on
+    // the business's day, however often they send it. The invite page's form carries no Join.
+    const askedBefore = asked !== null && lead !== null && (await leadsRepo.askedOnDay(tx, target.gymId, leadId, target.timezone, at));
     await leadsRepo.addEnquiry(tx, target.gymId, leadId, { ...contact, source, message, mayEmail, ask: asked }, at, GYM_ENQUIRIES_KEPT_PER_LEAD);
+    if (asked !== null && !askedBefore && target.referrerId === null) await countAsked(tx, target.gymId, target.timezone, body.from, at);
     await insertAudit(tx, {
       actorUserId: null,
       gymId: target.gymId,

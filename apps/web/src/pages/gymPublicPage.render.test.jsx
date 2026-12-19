@@ -1,4 +1,4 @@
-// A gym's own page and its form (ROADMAP 20c-iv-a).
+// A gym's own page and its form (ROADMAP 20c-iv-a), and where its visits came from (Q5).
 //
 // THE WORST THING THIS SCREEN COULD DO: send a person's message to the wrong gym, or
 // tell them something about who a gym already has. So the first test: the form goes to
@@ -9,7 +9,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
-const api = { getPublicGymPage: vi.fn(), sendGymEnquiry: vi.fn(), reportPage: vi.fn() };
+const api = { getPublicGymPage: vi.fn(), sendGymEnquiry: vi.fn(), reportPage: vi.fn(), visit: vi.fn() };
 // The website's own client (Q6): its page and its form stand in; its picture addresses are its own.
 vi.mock('../api/publicPageApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -20,6 +20,7 @@ vi.mock('../api/publicPageApi', async (importOriginal) => {
       getPage: (slug) => api.getPublicGymPage(slug),
       sendEnquiry: (slug, body) => api.sendGymEnquiry(slug, body),
       report: (slug, body) => api.reportPage(slug, body),
+      visit: (slug, from) => api.visit(slug, from),
     }),
   };
 });
@@ -54,6 +55,8 @@ const pass = (token = 'tok-1') => act(() => rendered.callback(token));
 beforeEach(() => {
   rendered = null;
   window.turnstile = turnstile;
+  window.sessionStorage.clear();
+  window.history.replaceState(null, '', '/');
   for (const fn of [...Object.values(api), ...Object.values(turnstile)]) fn.mockClear();
   api.getPublicGymPage.mockResolvedValue({ data: { page: PAGE } });
   api.sendGymEnquiry.mockResolvedValue({ data: { received: true } });
@@ -182,6 +185,84 @@ describe('the worst thing: the wrong gym, or telling who a gym has', () => {
       robotToken: 'tok-1',
     });
     expect(screen.getByText('Canal Street Gym will be in touch.')).toBeTruthy();
+  });
+});
+
+describe('where the visit came from (Q5): the word the card or the link put in the address', () => {
+  const sendMessage = async () => {
+    type('Name', 'Asha Rao');
+    type('Email', 'asha@example.com');
+    await waitFor(() => expect(rendered).not.toBeNull());
+    pass('tok-1');
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await screen.findByText('Thanks, Asha.');
+  };
+
+  it('counts the visit once the page is on the screen, from the printed card, and takes the word off the address bar', async () => {
+    window.history.replaceState(null, '', '/gyms/canal-street-gym?from=print&utm=x#contact');
+    let loaded;
+    api.getPublicGymPage.mockReturnValue(new Promise((resolve) => (loaded = resolve)));
+    draw();
+    await waitFor(() => expect(api.getPublicGymPage).toHaveBeenCalled());
+    expect(api.visit).not.toHaveBeenCalled();
+    await act(async () => loaded({ data: { page: PAGE } }));
+    await screen.findByRole('heading', { name: 'Canal Street Gym' });
+    expect(api.visit).toHaveBeenCalledTimes(1);
+    expect(api.visit).toHaveBeenCalledWith('canal-street-gym', 'print');
+    expect(`${window.location.pathname}${window.location.search}${window.location.hash}`).toBe('/gyms/canal-street-gym?utm=x#contact');
+    await sendMessage();
+    expect(api.sendGymEnquiry.mock.calls[0][1].from).toBe('print');
+  });
+
+  it('opened again in the same tab: not counted again, and a Join sent then still says the printed card', async () => {
+    window.history.replaceState(null, '', '/gyms/canal-street-gym?from=print');
+    draw();
+    await screen.findByRole('heading', { name: 'Canal Street Gym' });
+    cleanup();
+    draw();
+    await screen.findByRole('heading', { name: 'Canal Street Gym' });
+    expect(api.visit).toHaveBeenCalledTimes(1);
+    await sendMessage();
+    expect(api.sendGymEnquiry.mock.calls[0][1].from).toBe('print');
+  });
+
+  it('opened from Your website’s Open, the business’s own look: never counted, not even when the tab is opened again, and a Join sent from it says so', async () => {
+    window.history.replaceState(null, '', '/gyms/canal-street-gym?from=yours');
+    draw();
+    await screen.findByRole('heading', { name: 'Canal Street Gym' });
+    expect(`${window.location.pathname}${window.location.search}`).toBe('/gyms/canal-street-gym');
+    cleanup();
+    draw();
+    await screen.findByRole('heading', { name: 'Canal Street Gym' });
+    expect(api.visit).not.toHaveBeenCalled();
+    await sendMessage();
+    // The server counts nothing sent with this word (websiteVisits.routes.test.ts).
+    expect(api.sendGymEnquiry.mock.calls[0][1].from).toBe('yours');
+  });
+
+  it('with no word, the visit is sent without one and the form sends none', async () => {
+    window.history.replaceState(null, '', '/gyms/canal-street-gym');
+    draw();
+    await screen.findByRole('heading', { name: 'Canal Street Gym' });
+    expect(api.visit).toHaveBeenCalledWith('canal-street-gym', null);
+    await sendMessage();
+    expect(Object.hasOwn(api.sendGymEnquiry.mock.calls[0][1], 'from')).toBe(false);
+  });
+
+  it('the form alone, inside the business’s own website, is no visit', async () => {
+    window.history.replaceState(null, '', '/gyms/canal-street-gym?embed=1&from=post');
+    draw('/gyms/canal-street-gym?embed=1');
+    await screen.findByRole('heading', { name: 'Get in touch with Canal Street Gym' });
+    expect(api.visit).not.toHaveBeenCalled();
+  });
+
+  it('a page that does not open is no visit', async () => {
+    window.history.replaceState(null, '', '/gyms/canal-street-gym?from=print');
+    api.getPublicGymPage.mockRejectedValue({ response: { status: 404, data: { error: 'page_not_found' } } });
+    draw();
+    await waitFor(() => expect(api.getPublicGymPage).toHaveBeenCalled());
+    await screen.findByText(/./, { selector: '.pg-text' });
+    expect(api.visit).not.toHaveBeenCalled();
   });
 });
 

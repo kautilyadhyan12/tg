@@ -183,11 +183,17 @@ d("Pay online when joining from the website: given once, on the right record, on
     expect(squareFinishResponseSchema.parse(JSON.parse(done.body)).outcome).toBe("connected");
     return gym;
   };
+  /** A line, paid for online on the website unless `online: false` (Q4: Your website's own switch, apart from Sell in the app). */
   const addType = async (gym: Gym, over: Record<string, unknown>): Promise<string> => {
-    const res = await send("POST", `/v1/orgs/${gym.id}/membership-types`, gym.owner.cookies, line(over));
+    const { online = true, ...rest } = over;
+    const res = await send("POST", `/v1/orgs/${gym.id}/membership-types`, gym.owner.cookies, line(rest));
     expect(res.statusCode, res.body).toBe(201);
     const found = (JSON.parse(res.body) as GymMembershipTypesResponse).types.find((t) => t.name === over["name"]);
     if (found === undefined) throw new Error("no type");
+    if (online === true) {
+      const saved = await send("PUT", `/v1/orgs/${gym.id}/page`, gym.owner.cookies, { shown: true, about: "A friendly gym.", facilities: [], ownFacilities: [], payOnline: { on: [found.id], off: [] } });
+      expect(saved.statusCode, saved.body).toBe(200);
+    }
     return found.id;
   };
   const showOnPage = async (gym: Gym, ids: string[]) => {
@@ -439,6 +445,35 @@ d("Pay online when joining from the website: given once, on the right record, on
     expect(inApp.statusCode, inApp.body).toBe(409);
     expect(errorOf(inApp)).toBe("in_app");
     expect(await pagesOf(gym.id)).toBe(pagesBefore);
+    // A line paid for online on the website that the app does not sell (Q4): the front desk, never "in the app".
+    // A pack, paid once, so the app could only refuse it for not selling it (a monthly one also needs a card saved in the app).
+    const deskPack = await addType(gym, { name: "Desk 5-class pack", soldInApp: false });
+    await showOnPage(gym, [pack, deskPack]);
+    const boEmail = visitor();
+    const boEntry = await addRecord(gym, "Bo Lin", boEmail);
+    const bo = await signedIn(boEmail, "Bo Lin");
+    await sql`INSERT INTO gym_members (gym_id, user_id, entry_id) VALUES (${gym.id}, ${bo.userId}, ${boEntry})`;
+    const deskQ = await quote(gym, deskPack, "Bo Lin");
+    const notInApp = await pay(gym, deskQ, { name: "Bo Lin", email: boEmail, code: await askCode(gym, boEmail) });
+    expect(notInApp.statusCode, notInApp.body).toBe(409);
+    expect(JSON.parse(notInApp.body)).toMatchObject({ error: "in_app", message: WEBSITE_JOIN_WORDS.in_app_desk("Web Join Records") });
+    expect(WEBSITE_JOIN_WORDS.in_app_desk("Web Join Records")).toBe("You're already a member of Web Join Records in the KWAZO app. Buy this at the front desk.");
+    // And the app does not sell it: not on Bo's list, and a Buy with exactly what the website showed is refused, no page made.
+    const boList = JSON.parse((await send("GET", `/v1/orgs/${gym.id}/for-sale`, bo.cookies)).body) as { items: { typeId: string }[] };
+    expect(boList.items.map((i) => i.typeId)).toContain(pack);
+    expect(boList.items.map((i) => i.typeId)).not.toContain(deskPack);
+    const linksBefore = square.links.size;
+    const appBuy = await send("POST", `/v1/orgs/${gym.id}/for-sale/purchases`, bo.cookies, {
+      requestKey: randomUUID(),
+      typeId: deskPack,
+      amountMinor: deskQ.line.firstPayment.amountMinor,
+      factsKey: deskQ.line.factsKey,
+      agreement: null,
+    });
+    expect(appBuy.statusCode, appBuy.body).toBe(409);
+    expect(errorOf(appBuy)).toBe("app_payment_changed");
+    expect(square.links.size).toBe(linksBefore);
+    expect(await pagesOf(gym.id)).toBe(pagesBefore);
 
     // A record whose date of birth says under 18 joins at the front desk with a parent.
     const teenEmail = visitor();
@@ -495,16 +530,18 @@ d("Pay online when joining from the website: given once, on the right record, on
     expect(await pagesOf(gym.id)).toBe(1);
   });
 
-  it("Pay online only where the business takes it: the page's flag, a free trial, a line not sold in the app, Cash App outside the US", async () => {
+  it("Pay online only where the business takes it: the page's flag, a free trial, a line not paid online (even sold in the app), Cash App outside the US", async () => {
     clock = new Date();
     const gym = await makeGym("Web Join Offered", account(`WJOF${uniq().slice(-6)}`));
     const pack = await addType(gym, { name: "10-class pack" });
-    const deskOnly = await addType(gym, { name: "Desk pack", soldInApp: false });
-    const monthly = await addType(gym, { name: "Gold Monthly", kind: "recurring", priceMinor: 4500, termCount: 1, termUnit: "month", packClasses: null, packDays: null });
+    // Sold in the app, Online payment off on the website: the website offers no Pay online (Kd, 2026-12-19).
+    const deskOnly = await addType(gym, { name: "Desk pack", online: false });
+    // Not sold in the app, Online payment on: visitors pay for it on the website all the same.
+    const monthly = await addType(gym, { name: "Gold Monthly", kind: "recurring", priceMinor: 4500, termCount: 1, termUnit: "month", packClasses: null, packDays: null, soldInApp: false });
     await showOnPage(gym, [pack, deskOnly, monthly]);
     const shown = publicGymPageResponseSchema.parse(JSON.parse((await send("GET", `/v1/public/gyms/${gym.slug}`, {})).body)).page.memberships;
     expect(Object.fromEntries(shown.map((m) => [m.name, m.online]))).toEqual({ "10-class pack": true, "Desk pack": false, "Gold Monthly": true });
-    // Your website says the same of each line, ticked to show or not: a line sold in the app is paid for online once shown.
+    // Your website says the same of each line, ticked to show or not: a line switched on is paid for online once shown.
     const unshown = await addType(gym, { name: "Silver Pack" });
     const staffPage = gymPageResponseSchema.parse(JSON.parse((await send("GET", `/v1/orgs/${gym.id}/page`, gym.owner.cookies)).body)).page.memberships;
     expect(Object.fromEntries(staffPage.map((m) => [m.name, m.online]))).toEqual({ "10-class pack": true, "Desk pack": false, "Gold Monthly": true, "Silver Pack": true });
@@ -514,7 +551,7 @@ d("Pay online when joining from the website: given once, on the right record, on
     const unshownQ = await send("POST", `${joinUrl(gym.slug)}/quote`, {}, { typeId: unshown, name: "Al Moss" });
     expect(unshownQ.statusCode).toBe(409);
     expect(errorOf(unshownQ)).toBe("not_offered");
-    // A line not sold in the app: no code is sent for it and no page made.
+    // A line not paid online on the website: no code is sent for it and no page made.
     const deskQ = await send("POST", `${joinUrl(gym.slug)}/quote`, {}, { typeId: deskOnly, name: "Al Moss" });
     expect(deskQ.statusCode).toBe(409);
     expect(errorOf(deskQ)).toBe("not_offered");
@@ -531,9 +568,42 @@ d("Pay online when joining from the website: given once, on the right record, on
     const rioEntry = (await recordsWith(gym.id, rio.email))[0]?.id ?? "";
     expect((await paymentsOn(gym.id, rioEntry)).map((p) => p.method)).toEqual(["cash_app"]);
 
+    // Switched off on Your website between the quote and Pay: no page is made. A page already open is still given once paid,
+    // as it was shown (what it buys is kept with it).
+    const nia = { name: "Nia Cole", email: visitor() };
+    const niaQ = await quote(gym, monthly, nia.name);
+    const niaCode = await askCode(gym, nia.email);
+    const kai = { name: "Kai Dunn", email: visitor() };
+    const kaiQ = await quote(gym, monthly, kai.name);
+    const kaiOpen = parsed(await pay(gym, kaiQ, { ...kai, code: await askCode(gym, kai.email) }));
+    const switchedOff = await send("PUT", `/v1/orgs/${gym.id}/page`, gym.owner.cookies, { shown: true, about: "A friendly gym.", facilities: [], ownFacilities: [], payOnline: { on: [], off: [monthly] } });
+    expect(switchedOff.statusCode, switchedOff.body).toBe(200);
+    const pagesNow = await pagesOf(gym.id);
+    const late = await pay(gym, niaQ, { ...nia, code: niaCode });
+    expect(late.statusCode, late.body).toBe(409);
+    expect(await pagesOf(gym.id)).toBe(pagesNow);
+    expect(square.payLink(linkOf(kaiOpen.payment.id)?.id ?? "")).toBe(true);
+    expect((await status(gym, kaiOpen.payment.id)).payment.state).toBe("paid");
+    const kaiEntry = (await recordsWith(gym.id, kai.email))[0]?.id ?? "";
+    expect((await paymentsOn(gym.id, kaiEntry)).map((p) => p.amount_minor)).toEqual([kaiQ.line.firstPayment.amountMinor]);
+
+    // Why a line switched on is not paid for online, as Your website reads it from the server: its price in other money than
+    // Square takes; then the plan cancelled; then Square disconnected (below). A line switched off never has a reason.
+    const euroPack = await addType(gym, { name: "Euro pack" });
+    await sql`UPDATE gym_membership_types SET currency = 'EUR' WHERE id = ${euroPack}`;
+    const reasons = async () => {
+      const page = gymPageResponseSchema.parse(JSON.parse((await send("GET", `/v1/orgs/${gym.id}/page`, gym.owner.cookies)).body)).page.memberships;
+      return Object.fromEntries(page.filter((m) => [pack, deskOnly, euroPack].includes(m.typeId)).map((m) => [m.name, [m.online, m.whyNotOnline]]));
+    };
+    expect(await reasons()).toEqual({ "10-class pack": [true, null], "Desk pack": [false, null], "Euro pack": [false, "currency"] });
+    await sql`UPDATE subscriptions SET status = 'canceled' WHERE owner_type = 'gym' AND owner_id = ${gym.id}`;
+    expect(await reasons()).toEqual({ "10-class pack": [false, "plan"], "Desk pack": [false, null], "Euro pack": [false, "plan"] });
+    await sql`UPDATE subscriptions SET status = 'trialing' WHERE owner_type = 'gym' AND owner_id = ${gym.id}`;
+
     // Disconnected from Square: the page offers no Pay online, and no code is sent.
     await freshen(sql, gym.owner.cookies);
     expect((await send("DELETE", `/v1/orgs/${gym.id}/payments/square`, gym.owner.cookies)).statusCode).toBe(200);
+    expect(await reasons()).toEqual({ "10-class pack": [false, "square"], "Desk pack": [false, null], "Euro pack": [false, "square"] });
     const after = publicGymPageResponseSchema.parse(JSON.parse((await send("GET", `/v1/public/gyms/${gym.slug}`, {})).body)).page.memberships;
     expect(after.every((m) => !m.online)).toBe(true);
     const sentBefore = codeMails.length;
@@ -836,5 +906,32 @@ d("Pay online when joining from the website: given once, on the right record, on
     const [lead] = await sql<{ status: string; entry_id: string | null }[]>`SELECT status, entry_id FROM gym_leads WHERE gym_id = ${gym.id} AND email = ${zoe.email}::citext`;
     expect(lead?.status).toBe("joined");
     expect(lead?.entry_id).toBe((await recordsWith(gym.id, zoe.email))[0]?.id);
+  });
+
+  it("a payment page opened from the card posted online counts one asked to join from it (Q5), however often Pay is pressed again, and changes nothing else", async () => {
+    clock = new Date();
+    const gym = await makeGym("Web Join Source", account(`WJSO${uniq().slice(-6)}`));
+    const pack = await addType(gym, { name: "10-class pack" });
+    await showOnPage(gym, [pack]);
+    const asked = async () =>
+      await sql<{ source: string; opened: number; asked: number }[]>`SELECT source, opened, asked FROM website_visit_days WHERE gym_id = ${gym.id} ORDER BY source`;
+    const ada = { name: "Ada Low", email: visitor() };
+    const q = await quote(gym, pack, ada.name);
+    const code = await askCode(gym, ada.email);
+    const key = randomUUID();
+    const first = parsed(await pay(gym, q, { ...ada, code }, { requestKey: key, from: "post" }));
+    const again = parsed(await pay(gym, q, { ...ada, code }, { requestKey: key, from: "post" }));
+    expect(again.payment.id).toBe(first.payment.id);
+    expect(await asked()).toEqual([{ source: "post", opened: 0, asked: 1 }]);
+    // The word is read only to count: a word it does not know is "other", and the payment is the same as without one.
+    const bo = { name: "Bo Tan", email: visitor() };
+    const other = parsed(await pay(gym, await quote(gym, pack, bo.name), { ...bo, code: await askCode(gym, bo.email) }, { from: "<script>" }));
+    expect(other.payment.state).toBe("open");
+    expect(await asked()).toEqual([
+      { source: "other", opened: 0, asked: 1 },
+      { source: "post", opened: 0, asked: 1 },
+    ]);
+    const tooLong = await pay(gym, q, { ...ada, code }, { from: "x".repeat(41) });
+    expect(tooLong.statusCode).toBe(400);
   });
 });

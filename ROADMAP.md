@@ -574,7 +574,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - Q1. [x] **Memberships on the page, Join, and a free trial** · merged 2026-12-08 · PR #774
    - Q2. [x] **The business's logo** · merged 2026-12-09 · PR #777
    - Q3. [x] **Your website, built by questions, with four looks and a colour** · merged 2026-12-10 · PR #781
-   - Q4. [ ] **The card with its QR, and where people came from** (Q5 joined 2026-12-11, `rulings/2026-12-11-web-jobs-joined.md`): the card in four shapes (poster, counter card, square, story); and the page's visits and joins of the last 30 days, by poster, counter card, post, story or link, nothing about a person kept. After Q2 and Q3; its QR prints the pages' own address, `kwazo.fyi/…`, final once Q6 serves it (Kd, 2026-12-12, `rulings/2026-12-12-q6-plan.md`), since a printed QR is for good. Ordinary; Opus xhigh.
+   - Q4. [x] **The card with its QR, and where people came from** (with Q5) · merged 2026-12-19 · PR #858
    - Q5. Joined into Q4 on 2026-12-11 (`rulings/2026-12-11-web-jobs-joined.md`). Nothing dropped.
    - Q6. [x] **The link looks right when shared, Google can read it, and the website is light and safe** · merged 2026-12-12 · PR #807
    - Q7. [x] **Pay online when joining, and bank transfer switched off on Square's payment page** (with M11) · merged 2026-12-13 · PR #812

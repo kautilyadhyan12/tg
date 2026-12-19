@@ -21,6 +21,7 @@ import { gymClockFormatSchema, gymHoursSchema, orgTypeSchema } from "./orgs.js";
 import { GYM_PAGE_LINK_MAX_CHARS, GYM_PAGE_NO_LINKS, gymPageLinksSchema } from "./pageLinks.js";
 import { paymentDetailInAny, type PaymentDetail } from "./paymentDetails.js";
 import { ROBOT_CHECK_TOKEN_MAX_CHARS } from "./robotCheck.js";
+import { websiteFromSchema } from "./websiteVisits.js";
 
 /** The facilities a gym may tick, in the order the page lists them. The amenity
  *  lists of gym directories (ClassPass, Google's business profile) name the same. */
@@ -393,7 +394,19 @@ export const GYM_PAGE_LOGO_WORDS = {
 
 /** A live line of the price list in Your page, for its "Show on your page" tick: worded as the page words it, so the
  *  preview (Q3) shows it as visitors will. */
-export const gymPageMembershipChoiceSchema = pageMembershipSchema.extend({ shown: z.boolean() }).strict();
+/** A line as staff see it on Your website: whether the page shows it, and whether visitors may pay for it online there, which
+ *  Your website's Online payment switch sets, apart from Sell in the app (Q4; Kd, 2026-12-19). `online`: they can now, Square
+ *  taking the business's payments in its money. */
+export const gymPageMembershipChoiceSchema = pageMembershipSchema
+  .extend({
+    shown: z.boolean(),
+    payOnline: z.boolean(),
+    /** Switched on and still not paid for online: its price is not in the money Square takes (`currency`), the business has
+     *  no plan with us (`plan`), or Square does not take its payments now (`square`: not connected, no location, a
+     *  permission missing). Null otherwise. */
+    whyNotOnline: z.enum(["currency", "plan", "square"]).nullable(),
+  })
+  .strict();
 export type GymPageMembershipChoice = z.infer<typeof gymPageMembershipChoiceSchema>;
 
 /** Join's own part of the form: what is asked for, and which line. */
@@ -420,6 +433,8 @@ export const JOIN_WORDS = {
 /** What staff read in Your page about its memberships. */
 export const GYM_PAGE_MEMBERSHIP_WORDS = {
   changed: "Your price list was changed somewhere else. Check the memberships ticked and press Save again.",
+  /** A free membership or a trial switched on for online payment: nothing to pay. */
+  notPayable: "A free membership or a trial can't be paid for online. Turn its Online payment off and press Save again.",
 } as const;
 
 // ── THE PAGE'S LOOK AND COLOUR (ROADMAP Stage 2 item 29, Q3; spec Part 3 §16.11) ──
@@ -797,6 +812,14 @@ export const setGymPageRequestSchema = z
       .max(MEMBERSHIP_TYPES_MAX)
       .refine((ids) => new Set(ids).size === ids.length, { message: "a membership twice" })
       .optional(),
+    /** Online payment on the website switched on or off (Q4; Kd, 2026-12-19): only the lines this Save changed, so a page
+     *  loaded before somebody else's Save never puts back what they switched. Sell in the app is not changed. Left out,
+     *  nothing changes. */
+    payOnline: z
+      .object({ on: z.array(z.uuid()).max(MEMBERSHIP_TYPES_MAX), off: z.array(z.uuid()).max(MEMBERSHIP_TYPES_MAX) })
+      .strict()
+      .refine((c) => new Set([...c.on, ...c.off]).size === c.on.length + c.off.length, { message: "a membership twice" })
+      .optional(),
     /** The page's look and colour (Q3). Left out, they stay as they are. */
     look: gymPageLookSchema.optional(),
     colour: gymPageColourSchema.optional(),
@@ -892,6 +915,8 @@ export const gymEnquiryRequestSchema = z
     robotToken: z.string().min(1).max(ROBOT_CHECK_TOKEN_MAX_CHARS),
     /** Sent from Join (Q1); an email address is needed with it. */
     ask: gymEnquiryAskSchema.optional(),
+    /** The word the website was opened with (Q5): a Join or trial sent counts as asked to join, from there. */
+    from: websiteFromSchema,
   })
   .strict();
 export type GymEnquiryRequest = z.infer<typeof gymEnquiryRequestSchema>;

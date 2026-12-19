@@ -7425,13 +7425,21 @@ later as data, never as a new page. Ordinary (it saves on the server).
   A part's box keeps **All of your website** pinned at the top of the panel while it scrolls. The website's menu bar names its
   parts only where they fit beside the logo and Join (from 1,000 px wide); narrower, the logo and Join.
 
-**Q4, the card.**
-- **Get your card**, in Your website, offered only while the website is published; while it is off, the button that
-  switches it on is there instead. Four shapes: a poster (A4 in India; Letter in the United States and Canada),
-  a counter card, a square picture and a tall story picture. The card is drawn in the page's own look and
-  colour: the logo or the name biggest, one line ("Scan to see our memberships and join"), the QR, the page's
-  address in words under it for a phone that cannot scan, and KWAZO's name small. Downloaded as a picture at
-  print quality, made in the browser from what the console already reads.
+**Q4, the card** (built 2026-12-19, `rulings/2026-12-18-q4.md`; Kd approved each design as pictures first).
+- **Your card**, the first box in Your website's side panel, with a small picture of the business's own card and
+  **Get your card** while the website is published; while it is off, a line to publish it first. Its box opens the
+  card's choices in the panel and the card drawn large beside them (under the design and size on a phone).
+- **Three designs**, which the business picks from, in its own colour whatever its website's look: **Big photo** (the
+  photo clear across the top, the offer on a band of the colour under it), **Clean** (the photo behind, words on it)
+  and **Calm** (the photo in an arch). Each in **two sizes**: **to print**, a page (A4; Letter in the United States and
+  Canada), and **to post**, a square of 1080 for Instagram, Facebook and WhatsApp. Downloaded as a picture, or printed,
+  made in the browser from the website as visitors see it.
+- **What it says comes from the website, and is picked, never typed.** It starts filled in: the big line is the offer
+  with its last day, else "Book a free trial", else "Join today"; the top photo; the first three Why choose us; the
+  address and phone, where the website shows them; and a tab on the QR that says what scanning does. The business picks
+  another big line (or none, or its headline) or photo (or none), ticks up to three Why choose us, the address and the
+  phone. A point the design has no room for is named under the ticks. Each **Change** button opens that part of Your
+  website, and **Back to your card** returns with the picks kept. No prices: a printed price is wrong the day it changes.
 - **One QR on this card**, to the page (*the terminal's own, Kd's to overrule*). The older invite card, for
   people who are already members, with a QR for each app store (RULINGS 2026-09-13; ROADMAP After launch),
   stays a card of its own; its line "never shared on social media" was about the join code it carried, and this
@@ -7440,15 +7448,20 @@ later as data, never as a new page. Ordinary (it saves on the server).
   that address (Stage 4 item 1, as Stage 5's 13b does). A business's `slug` is never changed after it is made:
   nothing changes it today, and Q4 adds the test that keeps it so. A page switched off, or a business gone,
   opens a plain page that says the page is not available, never an error.
-- **The QR is proved by reading it back**, as a phone does (`jsqr`, already the web's, in tests): each shape's
-  QR opens that business's exact address. It is drawn with `qrcode-generator` 2.0.4 (MIT, no dependencies of
-  its own, already the phone app's); adding it to the web needs Kd's yes at Q4's plan.
+- **The QR is proved by reading it back**, as a phone does (`jsqr`), on every card the browser draws, before Download
+  or Print is offered: a coloured QR that does not read back is drawn plain black, and one that still does not is
+  refused. It is drawn with `qrcode-generator` 2.0.4 (MIT, no dependencies of its own, the phone app's version), which
+  Kd took for the web at Q4's plan. The database refuses any change to a business's `slug`.
 - *The worst thing:* a printed card that opens another business's page, or nothing. Ordinary.
 
-**Q5, where people came from.** Each shape's QR and the copied link carry a short word (`?from=poster`, from a
-fixed list; anything else is ignored). Your website says, for the last 30 days, how many times the page was
-opened and how many asked to join, by where they came from ("Poster 14 · Instagram story 31"). Counted as a
-number a day for each business and source: no address, no device and nothing about a person is kept. Ordinary.
+**Q5, where people came from** (built in Q4's job). The printed card's QR, the posted card's and the copied link carry
+a short word (`?from=print`, `post`, `link`); a visit with none, or with any other word, counts as Other. The
+website sends one visit a tab after it has appeared, and takes the word off the address bar. Your website's **Open**
+carries `yours`: the business looking at its own website is never counted, as website builders leave out their owners. **Visits in the last 30
+days**, the second box in Your website's side panel, shows the visits and how many asked to join (Join or Book a trial
+sent, or a payment page opened to join) in two big numbers, then each place with a bar, in the business's own days; read again when staff come back to the window or back to the page.
+Counted as a number a day for each business and source: no address, no device and nothing about a person is kept with
+it; one address counts at most 30 visits an hour to one website. Ordinary.
 
 **Q6, the link looks right when shared, and Google can read it.** The website is drawn in the browser, so a
 link pasted into WhatsApp, Instagram or Messages shows no name or picture, and a search engine reads an empty
@@ -7458,8 +7471,18 @@ plain not-available page otherwise. Everything a business typed is escaped befor
 page. It changes how the website is served (`infra/Caddyfile`), so it is agreed with the folder that releases
 the server (Stage 5 item 21) before it is built. Risky.
 
-**Q7, pay online when joining.** For a membership or pack the business both shows on its page and sells in the
-app, Join offers **Pay online**.
+**Q7, pay online when joining.** For a membership or pack the business shows on its page and has switched on for
+online payment there (Q4; until then, the lines sold in the app), Join offers **Pay online**.
+- Your website turns it on or off (Q4; Kd, 2026-12-19): each membership in the "Your memberships" question and its box
+  is a box of its own, with **Online payment**, On or Off, a switch and one line saying what visitors do ("Visitors
+  choose: pay online when they join, or pay at the front desk." / "Visitors send their details and pay at the front
+  desk."). It is the website's own setting, saved with its Save by whoever may save the website (only the switches
+  changed are sent), never a free line or a trial, in the business's history; Sell in the app is the app's and is not
+  changed by it. A line made free on the price list stops being paid online, in its history too. While Square is not set
+  up, a line that is Off says so with Connect Square, and one that is On says Waiting for Square and can still be turned
+  off. A saved line says On only when visitors can pay for it now; otherwise Not working, with the reason (its price not in
+  Square's money, no plan, Square to reconnect). A member the app holds who pays on the website for a line the app does
+  not sell is sent to the front desk.
 - The visitor gives a name and an email, and proves the email with a code sent to it (hashed, ten minutes, one
   use, the entry points' own limits), so a paid membership never lands on a mistyped or a stranger's address;
   reads the business's agreement and ticks it, as the phone's Buy does; then pays on Square's own page. The

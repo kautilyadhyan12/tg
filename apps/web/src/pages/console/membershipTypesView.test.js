@@ -301,7 +301,7 @@ describe('the form', () => {
     // A repeating line is sold in the app since 18k-iv.
     expect(soldInAppWords(type({ soldInApp: true }), 'ready')).toEqual({ tag: 'Sold in the app', line: null });
     expect(sellInAppHint('ready', true, 'recurring').text).toBe('Members can buy it in the app with a card they save there. It renews on that card.');
-    expect(sellInAppHint('ready', true, 'pack').text).toBe('Members can buy it in the app and pay by card through Square.');
+    expect(sellInAppHint('ready', true, 'pack').text).toBe('Members can buy it in the app and pay through Square.');
     expect(soldInAppWords(sold, 'no_plan', 'studio')).toEqual({ tag: null, line: "Members can't buy it in the app until this studio has a plan." });
     expect(soldInAppWords(sold, 'ready')).toEqual({ tag: 'Sold in the app', line: null });
     expect(soldInAppWords(sold, 'connect')).toEqual({ tag: null, line: "Members can't buy it in the app until Square is connected." });

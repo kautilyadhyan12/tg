@@ -31,6 +31,7 @@ import { Field } from './pageForm';
 import { V, inputClass, inputStyle } from './pageFormLook';
 import { JoinReturn, PayOnline, PayOnlinePreview } from './WebsitePayOnline';
 import { paidParam } from './websiteJoinView';
+import { keepVisit, visitOf, withFrom, withoutFrom } from './websiteVisit';
 import './gymPage.css';
 
 // A gym's own page, `/gyms/{slug}` (ROADMAP 20c-iv-a; spec Part 3 §16.3): a menu bar with the gym's logo (Q2) or name, its
@@ -1014,21 +1015,33 @@ export default function GymPublicPage() {
 
 const consoleApi = websiteApi();
 
+/** This tab's storage, or null where the browser refuses it. */
+function sessionStore() {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
 /** A business's website (`/gyms/{slug}` in the console; `kwazo.fyi/{slug}`, its own bundle, `websiteMain.jsx`). `api`: where
  *  it reads the page from. */
 export function Website({ slug, embedded = false, api = consoleApi }) {
   const [state, setState] = useState({ loading: true, page: null, error: null });
   /** Back from Square's page (Q7): the payment its address names, until the person closes the box. */
   const [paidId, setPaidId] = useState(() => (typeof window === 'undefined' ? null : paidParam(window.location.search)));
+  /** Where this visit came from (Q5), read once: the word in the address, or the one this tab kept. */
+  const [visit] = useState(() => (typeof window === 'undefined' ? { from: null, counted: true } : visitOf(slug, window.location.href, sessionStore())));
+  const visitSent = useRef(visit.counted);
   // Pay online's calls, bound to this business; one object for the page's life, so a box is not reset as the page re-draws.
   const join = useMemo(
     () => ({
       quote: (body) => api.joinQuote(slug, body),
       code: (body) => api.joinCode(slug, body),
-      pay: (body) => api.joinPay(slug, body),
+      pay: (body) => api.joinPay(slug, withFrom(body, visit.from)),
       status: (id) => api.joinStatus(slug, id),
     }),
-    [api, slug],
+    [api, slug, visit],
   );
   const closePaid = () => {
     setPaidId(null);
@@ -1083,6 +1096,19 @@ export function Website({ slug, embedded = false, api = consoleApi }) {
     if (state.page !== null && typeof document !== 'undefined') document.title = state.page.name;
   }, [state.page]);
 
+  // The visit is counted once the page is on the screen, never before and never in the way of it, once in this tab. The word
+  // comes off the address, so a link copied from the address bar is not counted as the card's. The form alone, inside the
+  // business's own website, is no visit.
+  useEffect(() => {
+    if (embedded || state.page === null) return;
+    const bare = withoutFrom(window.location.href);
+    if (bare !== null) window.history.replaceState(window.history.state, '', bare);
+    if (visitSent.current) return;
+    visitSent.current = true;
+    keepVisit(slug, visit.from, sessionStore());
+    if (!visit.own) api.visit(slug, visit.from);
+  }, [embedded, state.page, slug, api, visit]);
+
   if (state.loading) {
     return (
       <Plain>
@@ -1101,7 +1127,7 @@ export function Website({ slug, embedded = false, api = consoleApi }) {
   }
 
   const page = state.page;
-  const send = (body) => api.sendEnquiry(slug, body);
+  const send = (body) => api.sendEnquiry(slug, withFrom(body, visit.from));
   if (embedded) {
     // Inside the business's own website: the form alone, in the page's look.
     const { look, colour } = lookOf(page);

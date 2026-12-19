@@ -317,6 +317,9 @@ importers:
       lucide-react:
         specifier: ^1.14.0
         version: 1.24.0(react@19.2.7)
+      qrcode-generator:
+        specifier: 2.0.4
+        version: 2.0.4
       react:
         specifier: ^19.2.5
         version: 19.2.7

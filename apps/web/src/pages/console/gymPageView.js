@@ -64,6 +64,9 @@ export function pageDraft(page) {
     photos: (page?.photos ?? []).map((photo) => ({ key: photo.id, id: photo.id, place: photo.place })),
     // The price list's lines the page shows, by id (Q1).
     memberships: (page?.memberships ?? []).filter((m) => m.shown).map((m) => m.typeId),
+    // The lines visitors may pay for online on the website: the website's own setting, apart from Sell in the app (Q4; Kd,
+    // 2026-12-19).
+    payOnline: (page?.memberships ?? []).filter((m) => m.payOnline).map((m) => m.typeId),
     // The logo the page has is `{ id }`; one picked here and not yet saved is `{ id: null, base64, preview, width, height }` (Q2).
     logo: page?.logo ? { id: page.logo.id } : null,
     // The page's look and colour (Q3).
@@ -610,6 +613,15 @@ export function previewPage(draft, page, gym, hours) {
   };
 }
 
+/** The website as visitors see it now, from the business's saved page as staff read it (Q4): what Your card is made from,
+ *  so a card never prints what the website hides. Its photos as the server shows them: the top photo, and a part's while the
+ *  part is shown; its logo. */
+export function livePage(page, gym) {
+  const seen = previewPage(pageDraft(page), page, gym, null);
+  const photos = (page?.photos ?? []).filter((photo) => photo.place === 'main' || seen.parts.includes(photo.place));
+  return { ...seen, photos, logo: page?.logo ? { id: page.logo.id } : null };
+}
+
 // ── THE LOGO (Q2) ─────────────────────────────────────────────────────────────
 
 export function chooseLogo(draft, prepared) {
@@ -646,17 +658,70 @@ export function keptLogo(draft, serverPage) {
 
 // ── MEMBERSHIPS ON THE PAGE (Q1) ──────────────────────────────────────────────
 
-/** Beside a line visitors can pay for on the website (Q7). */
-export const PAY_ONLINE_TAG = 'Visitors can pay online';
+/** Above the memberships. */
+export const MEMBERSHIPS_HINT = 'Tick the memberships to show on your website. Turn on Online payment to let visitors pay when they join.';
 
-/** Above the ticks: what the button does, for the lines paid online and for the rest. */
-export function membershipsHint(lines) {
-  const shown = 'Ticked ones show on your website, each with a button to join or book a trial.';
-  const desk = 'People who press it are added to your leads. They pay when they visit.';
-  if (lines.some((m) => m.online)) {
-    return `${shown} Where it says ${PAY_ONLINE_TAG}, they pay online and join at once. For the rest, they are added to your leads and pay when they visit.`;
+/** A line visitors could pay for online: neither free nor a trial. */
+export const payableOnline = (m) => m.ask !== 'trial' && !m.free;
+
+const ONLINE_ON = 'Visitors choose: pay online when they join, or pay at the front desk.';
+const ONLINE_OFF = 'Visitors send their details and pay at the front desk.';
+
+/** What a membership's Online payment says on Your website (Q4; Kd, 2026-12-19): its tag, the line under it, whether this
+ *  person gets the switch and whether it is held off, and the button to the place to fix it. The switch is the website's
+ *  own, saved with it; Sell in the app is the app's. `on`: the switch in the draft. `sale`: Square's state
+ *  (`squareSellState`), null while unknown. `reconnect`: Square must be connected again to take payments.
+ *  `maySwitch`: this person may change the website. A saved line says On only when the server says visitors can pay. */
+export function onlinePayment(m, { on, sale, canConnect, maySwitch, reconnect = false }) {
+  if (m.free) return { switch: false, tag: null, line: 'Free: nothing to pay.', locked: false, button: null };
+  if (m.ask === 'trial') return { switch: false, tag: null, line: 'A trial: visitors book it and pay at the front desk.', locked: false, button: null };
+  const tagOf = (yes) => (yes ? { words: 'On', tone: 'good' } : { words: 'Off', tone: 'plain' });
+  if (!maySwitch) return { switch: false, tag: tagOf(m.online === true), line: m.online ? ONLINE_ON : ONLINE_OFF, locked: false, button: null };
+  // Saved on, and visitors still cannot pay: the server's reason, never a guess.
+  if (on && m.payOnline && m.online !== true) return notWorking(m.whyNotOnline ?? null, { sale, canConnect, reconnect });
+  if (sale !== null && sale !== 'ready') {
+    const hint = squareFirst(sale, canConnect);
+    // One already on can still be turned off, whatever Square's state.
+    if (on) return waitingForSquare(hint);
+    return { switch: true, tag: tagOf(false), line: hint.text, locked: true, button: hint.button };
   }
-  return `${shown} ${desk} Memberships you sell in the app can be paid for online here while Square takes your payments.`;
+  return { switch: true, tag: tagOf(on), line: on ? ONLINE_ON : ONLINE_OFF, locked: false, button: null };
+}
+
+const waitingForSquare = (hint) => ({ switch: true, tag: { words: 'Waiting for Square', tone: 'warn' }, line: "Visitors can't pay online until Square is set up.", locked: false, button: hint.button });
+
+/** A saved line switched on that visitors cannot pay for, by the server's reason (`whyNotOnline`). */
+function notWorking(why, { sale, canConnect, reconnect }) {
+  const said = (line, button = null) => ({ switch: true, tag: { words: 'Not working', tone: 'warn' }, line, locked: false, button });
+  if (why === 'currency') return said("Visitors can't pay for it online: its price isn't in your Square account's currency.");
+  if (why === 'plan') return said("Visitors can't pay for it online until this business has a plan.");
+  if (sale !== null && sale !== 'ready') return waitingForSquare(squareFirst(sale, canConnect));
+  if (reconnect) return canConnect ? said("Visitors can't pay for it online until you reconnect Square.", 'Reconnect Square') : said("Visitors can't pay for it online until the owner reconnects Square.");
+  return said("Visitors can't pay for it online right now.", canConnect ? 'Open Payments' : null);
+}
+
+/** Square still to set up, for Online payment: what it says, and the button to the place to do it for whoever may. */
+function squareFirst(sale, canConnect) {
+  if (sale === 'connect') return canConnect ? { text: 'Connect Square to take payments online.', button: 'Connect Square' } : { text: 'The owner can connect Square to take payments online.', button: null };
+  if (sale === 'location') return canConnect ? { text: 'Choose your Square location to take payments online.', button: 'Choose location' } : { text: 'The owner can choose your Square location to take payments online.', button: null };
+  if (sale === 'country') return { text: "Online payment isn't available in your country yet.", button: null };
+  return { text: "Online payment isn't available yet.", button: null };
+}
+
+export function togglePayOnline(draft, typeId) {
+  const on = draft.payOnline.includes(typeId);
+  return { ...draft, payOnline: on ? draft.payOnline.filter((id) => id !== typeId) : [...draft.payOnline, typeId] };
+}
+
+export function payOnlineChanged(draft, page) {
+  const saved = pageDraft(page).payOnline;
+  return draft.payOnline.length !== saved.length || draft.payOnline.some((id) => !saved.includes(id));
+}
+
+/** The switches this Save changed, and only those, so a page loaded before another Save never undoes it. */
+export function payOnlineChange(draft, page) {
+  const saved = pageDraft(page).payOnline;
+  return { on: draft.payOnline.filter((id) => !saved.includes(id)), off: saved.filter((id) => !draft.payOnline.includes(id)) };
 }
 
 export function toggleMembership(draft, typeId) {
@@ -672,7 +737,7 @@ export function membershipsChanged(draft, page) {
 /** After a refused save, the ticks kept only for lines the price list still has. */
 export function liveMemberships(draft, page) {
   const live = new Set((page?.memberships ?? []).map((m) => m.typeId));
-  return { ...draft, memberships: draft.memberships.filter((id) => live.has(id)) };
+  return { ...draft, memberships: draft.memberships.filter((id) => live.has(id)), payOnline: draft.payOnline.filter((id) => live.has(id)) };
 }
 
 // ── PHOTOS (20c-iv-b; each in its place, Q3) ──────────────────────────────────
@@ -806,6 +871,8 @@ export function pageRequest(draft, page = null) {
   };
   // The memberships go only when their ticks changed: a line archived elsewhere never refuses a save of "About us".
   if (page !== null && membershipsChanged(draft, page)) body.shownMemberships = [...draft.memberships];
+  // Online payment, likewise (Q4): only the switches changed, which the server checks may be.
+  if (page !== null && payOnlineChanged(draft, page)) body.payOnline = payOnlineChange(draft, page);
   // The look and colour, likewise only when changed (Q3): the server keeps them when they are left out.
   if (page !== null && lookChanged(draft, page)) {
     body.look = draft.look;
@@ -849,6 +916,7 @@ export function pageRequest(draft, page = null) {
 export function fieldsChanged(draft, page) {
   return (
     membershipsChanged(draft, page) ||
+    payOnlineChanged(draft, page) ||
     lookChanged(draft, page) ||
     partsChanged(draft, page) ||
     reachChanged(draft, page) ||

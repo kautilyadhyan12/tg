@@ -35,6 +35,9 @@ import { useConsoleOrg } from './useConsoleOrg';
 import { useGymPageDraft } from './useGymPageDraft';
 import { useLeaveGuard } from './useLeaveGuard';
 import { askDraft, hiddenParts, hidePart, movePart, previewPage, problemPart, sectionOf, showPart } from './gymPageView';
+import { CardBox, CardPanel, CardPreview, VisitsBox } from './WebsiteCardBox';
+import { useCardSketch, useWebsiteCard } from './useWebsiteCard';
+import { copiedLink, ownLink } from './websiteCard';
 
 // YOUR WEBSITE (ROADMAP Stage 2 item 29, Q3; spec Part 3 §16.11): the business's own website, built full screen, one
 // question at a time, with the real website building beside the questions (Kd, 2026-12-09: "like chatgpt ... it asks the
@@ -243,6 +246,42 @@ function Website({ org }) {
   // The website's own address, as the server has it (Q6: `kwazo.fyi/{slug}`); this console's own where it sends none.
   const link = page === null ? '' : page.address ? page.address : gymPageUrl(origin, page.slug);
   const code = page === null ? '' : embedCode(link, org.name ?? '');
+  // The link copied carries its word (Q5), so its visits are counted as Your link's; the website's own address where it
+  // cannot (an address this console does not draw cards for).
+  const shared = useMemo(() => {
+    if (page === null) return '';
+    try {
+      return copiedLink(link, page.slug);
+    } catch {
+      return link;
+    }
+  }, [link, page]);
+  // Open is the business looking at its own website: never counted as one of its visitors.
+  const own = useMemo(() => {
+    if (page === null) return '';
+    try {
+      return ownLink(link, page.slug);
+    } catch {
+      return link;
+    }
+  }, [link, page]);
+  /** Get your card (Q4): its choices in the panel, the card in the view beside it. */
+  const card = useWebsiteCard({ org, slug: page?.slug ?? null, address: link, saved: page ?? null });
+  const sketch = useCardSketch({ org, slug: page?.slug ?? null, address: link, live: Boolean(page?.shown && !page.takenDownAt), saved: page ?? null });
+  /** A Change button on the card opens that part of the website; its way back and Done come back to the card. */
+  const [backToCard, setBackToCard] = useState(false);
+  const openPart = (name) => {
+    card.close();
+    setBackToCard(true);
+    setPart(name);
+  };
+  const leavePart = () => {
+    setPart(null);
+    if (backToCard) {
+      setBackToCard(false);
+      card.resume();
+    }
+  };
 
   // A question opens with its suggestion in place where there is nothing yet; Skip puts back the draft from before it.
   // `base`: the draft it opens on, the one a Skip has just put back included (this render's `g.draft` is from before it).
@@ -459,6 +498,13 @@ function Website({ org }) {
         </button>
       </div>
     );
+  } else if (stage === 'site' && card.open) {
+    panel = <CardPanel state={card} changed={mayChange && g.changed} onBack={card.close} onChange={mayChange ? openPart : null} />;
+    if (mayChange) {
+      foot = (
+        <PublishBar g={g} off={off} onOffline={() => setOffline(true)} fixTitle={blockedPart === null ? null : partTitle(blockedPart)} onFix={() => openPart(blockedPart)} />
+      );
+    }
   } else if (part !== null && mayChange) {
     const at = draft.parts.indexOf(part);
     const title = partTitle(part);
@@ -466,8 +512,8 @@ function Website({ org }) {
       <div className="flex flex-col gap-5" role="group" aria-label={`Change ${inSentence(title)}`}>
         {/* The way back stays at the top of the panel while a long box scrolls (Kd, 2026-12-10: "there is no option to go back"). */}
         <div className="c-wb-partbar">
-          <button type="button" onClick={() => setPart(null)} className="c-btn c-btn-s c-btn-sm">
-            <ArrowLeft aria-hidden="true" className="w-4 h-4" /> All of your website
+          <button type="button" onClick={leavePart} className="c-btn c-btn-s c-btn-sm">
+            <ArrowLeft aria-hidden="true" className="w-4 h-4" /> {backToCard ? 'Back to your card' : 'All of your website'}
           </button>
         </div>
         <h1 className="c-h1">{title}</h1>
@@ -487,6 +533,7 @@ function Website({ org }) {
                 disabled={off}
                 onClick={() => {
                   g.edit(hidePart(draft, part));
+                  setBackToCard(false);
                   setPart(null);
                 }}
                 className="c-btn c-btn-s c-btn-sm"
@@ -497,7 +544,7 @@ function Website({ org }) {
             <span className="c-hint">A hidden part and its photos are not shown to visitors. You can show it again here, under Hidden parts.</span>
           </div>
         ) : null}
-        <button type="button" onClick={() => setPart(null)} className="c-btn c-btn-p c-btn-sm self-start">
+        <button type="button" onClick={leavePart} className="c-btn c-btn-p c-btn-sm self-start">
           <Check aria-hidden="true" className="w-4 h-4" /> Done
         </button>
       </div>
@@ -527,7 +574,10 @@ function Website({ org }) {
             <p className="c-s14 c-t2 m-0">{WEBSITE_TAKEN_DOWN_WORDS.ask}</p>
           </div>
         ) : null}
-        <LinkRow link={link} shown={page.shown && !page.takenDownAt} />
+        {/* Your card and the visits in boxes of their own, at the top, so a business sees them first (Kd, 2026-12-19). */}
+        {page.takenDownAt ? null : <CardBox live={page.shown} onOpen={card.start} sketch={sketch} />}
+        {page.setUp ? <VisitsBox gymId={org.id} /> : null}
+        <LinkRow link={shared} open={own} shown={page.shown && !page.takenDownAt} />
         {/* The contact form's code, for everyone who opens Your website; the owner also finds it in Get in touch's box. */}
         {!mayChange ? <ContactControls code={code} /> : null}
         {mayChange ? (
@@ -603,7 +653,11 @@ function Website({ org }) {
           </div>
         </aside>
         <div ref={viewRef} className="c-wb-view">
-          {shown !== null ? (
+          {stage === 'site' && card.open ? (
+            <div className="c-card-wide">
+              <CardPreview state={card} />
+            </div>
+          ) : shown !== null ? (
             <div className="c-pged-frame" data-testid="page-frame" data-size={size}>
               <GymPageView page={shown} photos={g.photos} logoSrc={g.logoSrc} send={null} preview editor={editor} />
             </div>

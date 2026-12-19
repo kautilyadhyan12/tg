@@ -22,6 +22,7 @@ import {
   setGymPageLogoRequestSchema,
   setGymPageRequestSchema,
   websiteReportRequestSchema,
+  websiteVisitRequestSchema,
 } from "@app/shared";
 import type { RedisLike } from "../../../redis.js";
 import { createDualRateLimit } from "../../auth/rateLimit.js";
@@ -35,6 +36,7 @@ import * as service from "./service.js";
 import { pageTurnedAwayKey } from "./service.js";
 import { registerWebsiteRoutes, type WebsiteServing } from "./websiteRoutes.js";
 import { reportWebsite, type ReportMail } from "./reports.js";
+import { countVisit, websiteVisits } from "./visits.js";
 
 /** The slug in a page's address: what `slugifyName` makes, and nothing else. */
 const slugParamsSchema = z.object({ slug: z.string().regex(/^[a-z0-9-]{1,100}$/) }).strict();
@@ -79,6 +81,13 @@ const ENQUIRY_ROBOT_FAILS_MAX = 30;
 
 const ENQUIRY_PAGE_WINDOW_S = 60 * 60;
 
+/** Visits one address may add to one website in an hour (Q5): far over the new people one shared wi-fi sends to a business
+ *  in an hour, so a script reloading a page adds at most this many. */
+export const VISITS_PER_ADDRESS_PAGE = 30;
+/** Visits one address may send to every website in an hour; past it, none is counted and none costs the database. */
+export const VISITS_PER_ADDRESS = 600;
+const VISIT_WINDOW_S = 60 * 60;
+
 /** Report this page: posts from one address in an hour, and reports kept for one page in an hour. */
 const REPORT_ADDRESS_MAX = 10;
 const REPORT_PAGE_MAX = 30;
@@ -100,7 +109,7 @@ export interface GymPageRouteDeps {
   /** Where a page's report is emailed (Q6). */
   reportMail: ReportMail;
   /** The lines Join may offer Pay online for now (Q7). */
-  onlineJoin?: (gymId: string) => Promise<ReadonlySet<string>>;
+  onlineJoin?: (gymId: string) => Promise<{ ids: ReadonlySet<string>; currency: string | null }>;
 }
 
 /** An invite link's code; one the schema refuses is the same 404 as one that is not there. */
@@ -429,6 +438,36 @@ export function registerGymPageRoutes(app: FastifyInstance, deps: GymPageRouteDe
     if (slug === null) return notFound(req, reply);
     const page = await service.publicPage(pageDeps, slug);
     return reply.status(200).header("cache-control", "no-store").send({ page });
+  });
+
+  // ── WHERE VISITORS CAME FROM (Q4 with Q5) ──
+  // Sent by the website once it is on the screen. The same empty answer for every slug, a website that is off or not there
+  // included, counted or not, so it says nothing about which businesses exist. One address counts at most 30 an hour to
+  // one website and 600 to all; past either nothing is written. Redis down: counted, with a log, as the other limits let
+  // through.
+  const visitRoom = async (req: FastifyRequest, slug: string): Promise<boolean> => {
+    const all = await deps.redis.incrWithTtl(`rl:website_visit:ip:${req.ip}`, VISIT_WINDOW_S);
+    if (all !== null && all > VISITS_PER_ADDRESS) return false;
+    const one = await deps.redis.incrWithTtl(`rl:website_visit:${slug}:${req.ip}`, VISIT_WINDOW_S);
+    if (all === null || one === null) {
+      req.log.warn({ event: "ratelimit.open_redis_down", limiter: "website_visit" }, "rate limiter failing open (Redis unavailable)");
+      return true;
+    }
+    return one <= VISITS_PER_ADDRESS_PAGE;
+  };
+  app.post("/v1/public/gyms/:slug/visits", { bodyLimit: 1024 }, async (req, reply) => {
+    const body = parseOr400(websiteVisitRequestSchema, req.body ?? {}, req, reply);
+    if (body === null) return;
+    const slug = slugOf(req);
+    if (slug !== null && (await visitRoom(req, slug))) await countVisit(deps.sql, slug, body.from, pageDeps.now());
+    return reply.status(204).header("cache-control", "no-store").send();
+  });
+  app.get("/v1/orgs/:gymId/page/visits", signedIn, async (req, reply) => {
+    const params = parseOr400(orgParamsSchema, req.params, req, reply);
+    if (params === null) return;
+    const visits = await websiteVisits(pageDeps, requireUserId(req), params.gymId, gate(readLimit)(req, reply));
+    if (visits === null) return;
+    return reply.status(200).header("cache-control", "no-store").send({ visits });
   });
 
   app.post("/v1/public/gyms/:slug/enquiries", async (req, reply) => {

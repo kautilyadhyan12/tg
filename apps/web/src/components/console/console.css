@@ -1423,6 +1423,10 @@
    and button at the right; the gym's own grey, the one picked orange. On a narrow phone, or with
    the largest text, the price and button go under the size, the button the whole width. */
 .c-plan-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+/* Your website's memberships (Q4): each in a box of its own, its Online payment switch in plain sight. */
+.c-sale-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.c-sale-box { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--ctl-line); min-width: 0; }
+.c-sale-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .c-plan-row {
   display: flex;
   flex-wrap: wrap;
@@ -4130,4 +4134,84 @@ button.c-ov-money-who {
 .c-wb-hit:focus-visible .c-wb-chip { opacity: 1; }
 @media (pointer: coarse) {
   .c-wb-chip { opacity: 1; }
+}
+
+/* Your card (Q4): the photos to pick from, the card drawn beside the panel, and the card alone when it is printed. */
+.c-card-thumb {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--ctl-line);
+  border-radius: 12px;
+  background: var(--raise);
+  cursor: pointer;
+}
+.c-card-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.c-card-thumb:hover { border-color: var(--accent); }
+.c-card-thumb-on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.c-card-thumb-tick {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.c-card-view { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 0; }
+.c-card-canvas { display: block; width: auto; height: auto; max-width: 100%; max-height: calc(100vh - 150px); border: 1px solid var(--line); border-radius: 6px; background: var(--sheet); }
+/* Your card and Visits in Your website's side panel: boxes of their own, so a business sees them first (Kd, 2026-12-19). */
+.c-share {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  padding: 16px;
+  border: 1px solid var(--soft-line);
+  border-radius: 16px;
+  background: var(--soft);
+}
+.c-share-pic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 112px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid var(--soft-line);
+  border-radius: 10px;
+  background: var(--sheet);
+  color: var(--accent);
+}
+.c-share-pic canvas { display: block; width: 100%; height: 100%; }
+.c-stat-box {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--raise-line);
+  border-radius: 16px;
+  background: var(--raise);
+}
+.c-visit-bar { display: block; height: 6px; margin-top: 6px; overflow: hidden; border-radius: 999px; background: var(--card); }
+.c-visit-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.c-card-wide { display: none; }
+@media (min-width: 900px) {
+  .c-card-wide { display: block; }
+  .c-card-narrow { display: none; }
+}
+.c-card-print { display: none; }
+@media print {
+  body.c-printing-card > *:not(.c-card-print) { display: none !important; }
+  body.c-printing-card > .c-card-print { display: block !important; }
+  .c-card-print img { display: block; width: 100%; height: 100vh; object-fit: contain; }
 }

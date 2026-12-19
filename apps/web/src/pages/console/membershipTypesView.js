@@ -311,7 +311,7 @@ export function sellInAppHint(state, canConnect, choice = null) {
   if (state === 'off') return { text: "Selling in the app isn't available yet.", button: null };
   // A repeating one is paid with the card the member saves in the app, and renews on it (18k-iv).
   if (state === 'ready' && choice === 'recurring') return { text: 'Members can buy it in the app with a card they save there. It renews on that card.', button: null };
-  if (state === 'ready') return { text: 'Members can buy it in the app and pay by card through Square.', button: null };
+  if (state === 'ready') return { text: 'Members can buy it in the app and pay through Square.', button: null };
   // Square's state not known yet (still loading, or its read failed): what the tick does, and no more.
   return { text: 'Lets members buy it in the app.', button: null };
 }

@@ -62,6 +62,11 @@ export function websiteApi(base = API) {
     joinCode: (slug, body) => read(sendCodeResponseSchema, 'your code', call(`${page(slug)}/join/code`, post(body))),
     joinPay: (slug, body) => read(websiteJoinPaymentResponseSchema, 'your payment', call(`${page(slug)}/join/payments`, post(body))),
     joinStatus: (slug, id) => read(websiteJoinPaymentResponseSchema, 'your payment', call(`${page(slug)}/join/payments/${encodeURIComponent(id)}`)),
+    /** A visit (Q5), with the word the address came with: sent once the page is on the screen, never waited for, and its answer
+     *  never read (it is the same for every page). */
+    visit: (slug, from) => {
+      fetch(at(`${page(slug)}/visits`), { ...post(from === null ? {} : { from }), credentials: 'omit', keepalive: true }).catch(() => {});
+    },
     /** A photo's address; `small` its small copy (the photo where it has none). */
     photoUrl: (slug, photoId, small = false) => at(`${page(slug)}/photos/${encodeURIComponent(photoId)}${small ? '/small' : ''}`),
     logoUrl: (slug, logoId, small = false) => at(`${page(slug)}/logo/${encodeURIComponent(logoId)}${small ? '/small' : ''}`),
