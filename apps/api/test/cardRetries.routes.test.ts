@@ -569,6 +569,33 @@ d("A declined card tried again, and the cardholder told (real Postgres)", { time
     expect(askedOf(saraCard)).toHaveLength(3);
   });
 
+  it("a try the worker's write refuses is staff's from then on, even once what stopped it is gone (21k: the decline it was listed for is the one cleared)", async () => {
+    const gym = await makeGym(`Refused Gym ${uniq()}`);
+    const typeId = await typeOf(gym);
+    const today = (await held(gym, await person(gym, "Clock Reader"))).today;
+    const noon = new Date(`${today}T18:00:00Z`);
+    clock = noon;
+    const paul = await renewingToday(gym, typeId, await person(gym, "Paul Back"));
+    const card = await cardFor(gym, paul.entryId, "insufficient");
+    await work();
+    // Day 3: the worker lists his bill; before its write a member file marks him a past member, so the write refuses it.
+    // A later file lists him again: the try he lost is staff's, never the app's again by itself.
+    clock = new Date(noon.getTime() + 3 * DAY);
+    const settings = squareSettings(config(), squareApi);
+    if (settings === null) throw new Error("the fake Square is not set up");
+    const listed = (await retryBills(sql, { environment: settings.environment, now: clock, limit: 50, after: null, gymIds: [gym.id] })).find((b) => b.membershipId === paul.membershipId);
+    if (listed === undefined) throw new Error("the day-3 try was not listed");
+    await sql`UPDATE gym_member_list_entries SET former_at = now() WHERE gym_id = ${gym.id} AND id = ${paul.entryId}`;
+    expect(await chargeDueBill({ sql, square: settings, log: quiet, now: () => clock }, settings, listed)).toBeUndefined();
+    await sql`UPDATE gym_member_list_entries SET former_at = NULL WHERE gym_id = ${gym.id} AND id = ${paul.entryId}`;
+    expect((await shown(gym, paul))?.cardDeclined).toMatchObject({ reason: "insufficient_funds", next: null });
+    for (const n of [3, 4, 7, 8]) {
+      clock = new Date(noon.getTime() + n * DAY);
+      await work();
+    }
+    expect(askedOf(card)).toHaveLength(1);
+  });
+
   it("the card paying on a later try: paid on day 3, and nothing after", async () => {
     const gym = await makeGym(`Recover Gym ${uniq()}`);
     const typeId = await typeOf(gym);
