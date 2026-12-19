@@ -1,5 +1,15 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import { GYM_CAN_SEE, GYM_NEVER_SEES, GYM_SEES_IF_YOU_ALLOW, INVITATION_WORDS, WAIVER_AGREE_LABEL, WAIVER_WORDS } from "@app/shared";
+import {
+  GYM_CAN_SEE,
+  GYM_NEVER_SEES,
+  GYM_SEES_IF_YOU_ALLOW,
+  INVITATION_WORDS,
+  WAIVER_AGREE_LABEL,
+  WAIVER_GUARDIAN_AGREE_LABEL,
+  WAIVER_GUARDIAN_LINE,
+  WAIVER_GUARDIAN_NAME_LABEL,
+  WAIVER_WORDS,
+} from "@app/shared";
 import { App } from "../../src/App";
 import { NOTE_CHECK_WAIT_MS } from "../../src/screens/BeforeYouStart";
 import { GYM_READ_AGAIN_MS } from "../../src/screens/GymTab";
@@ -150,7 +160,7 @@ describe("the worst thing: nobody is put into a gym they did not press Join for,
     await press("Join Iron House");
     expect(await screen.findByText("You’re a member of Iron House.")).toBeTruthy();
     const sent = server.asked.filter((one) => one.path === accept(IRON_ID));
-    expect(sent.map((one) => one.body)).toEqual([{ waiver: { id: WAIVER.id, name: "Ravi Kumar" } }]);
+    expect(sent.map((one) => one.body)).toEqual([{ waiver: { id: WAIVER.id, name: "Ravi Kumar", signer: "person" } }]);
     expect(sent[0]?.headers.authorization).toBe("Bearer access-1");
   });
 
@@ -180,8 +190,62 @@ describe("the worst thing: nobody is put into a gym they did not press Join for,
     expect(await screen.findByText("You’re a member of Iron House.")).toBeTruthy();
     const bodies = server.asked.filter((one) => one.path === accept(IRON_ID)).map((one) => one.body);
     expect(bodies).toEqual([
-      { waiver: { id: WAIVER.id, name: "Ravi Kumar" } },
-      { waiver: { id: NEW_WAIVER.id, name: "Ravi Kumar" } },
+      { waiver: { id: WAIVER.id, name: "Ravi Kumar", signer: "person" } },
+      { waiver: { id: NEW_WAIVER.id, name: "Ravi Kumar", signer: "person" } },
+    ]);
+  });
+
+  it("under 18 (14e-ii-b): their parent or guardian signs with their own name, never the phone's saved one, and Join sends it as theirs", async () => {
+    const server = await signIn({
+      "/v1/orgs/invitations": waiting(invitation(IRON, { waiver: WAIVER, minor: true })),
+      [accept(IRON_ID)]: () => joinedTo(IRON),
+    });
+    await review("Iron House");
+    expect(await screen.findByText(WAIVER.text)).toBeTruthy();
+    expect(screen.getByText(WAIVER_GUARDIAN_LINE)).toBeTruthy();
+    expect(screen.queryByLabelText("Full name")).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: WAIVER_AGREE_LABEL })).toBeNull();
+    const parentName = screen.getByLabelText(WAIVER_GUARDIAN_NAME_LABEL);
+    expect(parentName.props.autoComplete).toBe("off");
+    expect(disabled("Join Iron House")).toBe(true);
+    expect(screen.getByText("Your parent or guardian enters their full name and ticks the box to join.")).toBeTruthy();
+    await fireEvent.changeText(parentName, "Asha Kumar");
+    await fireEvent.press(screen.getByRole("checkbox", { name: WAIVER_GUARDIAN_AGREE_LABEL }));
+    expect(answers(server)).toEqual([]);
+    await press("Join Iron House");
+    expect(await screen.findByText("You’re a member of Iron House.")).toBeTruthy();
+    const sent = server.asked.filter((one) => one.path === accept(IRON_ID));
+    expect(sent.map((one) => one.body)).toEqual([{ waiver: { id: WAIVER.id, name: "Asha Kumar", signer: "guardian" } }]);
+  });
+
+  it("who signs changed while it was open (a date of birth changed): the name typed goes, the parent's box shows, and Join sends the parent's", async () => {
+    let reads = 0;
+    const server = await signIn({
+      "/v1/orgs/invitations": () => {
+        reads += 1;
+        return waiting(invitation(IRON, { waiver: WAIVER, minor: reads > 1 }))(undefined);
+      },
+      [accept(IRON_ID)]: (body) =>
+        JSON.stringify(body).includes('"guardian"') ? joinedTo(IRON) : refusal(409, "guardian_needed", WAIVER_WORDS.guardian_signs),
+    });
+    await review("Iron House");
+    await screen.findByText(WAIVER.text);
+    await fireEvent.changeText(screen.getByLabelText("Full name"), "Ravi Kumar");
+    await fireEvent.press(screen.getByRole("checkbox", { name: WAIVER_AGREE_LABEL }));
+    await press("Join Iron House");
+    const parentName = await screen.findByLabelText(WAIVER_GUARDIAN_NAME_LABEL);
+    // Said once, over the parent's box, never again at the foot.
+    expect(screen.getAllByText(WAIVER_WORDS.guardian_signs)).toHaveLength(1);
+    expect(parentName.props.value).toBe("");
+    expect(disabled("Join Iron House")).toBe(true);
+    await fireEvent.changeText(parentName, "Asha Kumar");
+    await fireEvent.press(screen.getByRole("checkbox", { name: WAIVER_GUARDIAN_AGREE_LABEL }));
+    await press("Join Iron House");
+    expect(await screen.findByText("You’re a member of Iron House.")).toBeTruthy();
+    const bodies = server.asked.filter((one) => one.path === accept(IRON_ID)).map((one) => one.body);
+    expect(bodies).toEqual([
+      { waiver: { id: WAIVER.id, name: "Ravi Kumar", signer: "person" } },
+      { waiver: { id: WAIVER.id, name: "Asha Kumar", signer: "guardian" } },
     ]);
   });
 

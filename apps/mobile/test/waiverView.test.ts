@@ -1,6 +1,6 @@
 // The Waiver page's words (ROADMAP Stage 5 item 20b): the day a signature was made is the business's own.
 import { describe, expect, it } from "vitest";
-import { signedDay, signedLine, waiverNotRead } from "../src/screens/gym/waiverView";
+import { signedDay, signedLine, signedTitle, waiverNotRead } from "../src/screens/gym/waiverView";
 
 describe("the day signed", () => {
   it("is the business's own calendar day, not the phone's or UTC's", () => {
@@ -18,6 +18,14 @@ describe("the day signed", () => {
 
   it("is said with the name typed", () => {
     expect(signedLine({ name: "Asha Walk", at: "2026-11-07T10:00:00.000Z" }, "Asia/Kolkata")).toBe("Signed on 7 November 2026 as Asha Walk.");
+  });
+
+  it("says a parent or guardian signed, in their own name (14e-ii-b)", () => {
+    expect(signedLine({ name: "Ruth Walk", at: "2026-11-07T10:00:00.000Z", signer: "guardian" }, "Asia/Kolkata")).toBe(
+      "Signed on 7 November 2026 by Ruth Walk, your parent or guardian.",
+    );
+    expect(signedTitle("Lotus Yoga", "guardian")).toBe("Your parent or guardian signed Lotus Yoga’s waiver.");
+    expect(signedTitle("Lotus Yoga", undefined)).toBe("You signed Lotus Yoga’s waiver.");
   });
 });
 

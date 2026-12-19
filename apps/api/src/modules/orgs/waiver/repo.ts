@@ -100,20 +100,33 @@ export interface SignatureRow {
   userId: string;
   name: string;
   at: Date;
+  /** Who typed `name`: the account's person, or their parent or guardian (14e-ii-b). */
+  signer: DeskSigner;
 }
 
 /** These people's signatures of this wording. */
 export async function signaturesOf(sql: SqlOrTx, gymId: string, waiverId: string, userIds: readonly string[]): Promise<Map<string, SignatureRow>> {
   if (userIds.length === 0) return new Map();
-  const rows = await sql<{ user_id: string; signed_name: string; signed_at: Date }[]>`
-    SELECT user_id, signed_name, signed_at FROM gym_waiver_signatures
+  const rows = await sql<{ user_id: string; signed_name: string; signed_at: Date; signer: string }[]>`
+    SELECT user_id, signed_name, signed_at, signer FROM gym_waiver_signatures
     WHERE gym_id = ${gymId} AND waiver_id = ${waiverId} AND user_id = ANY(${[...userIds]}::uuid[])`;
-  return new Map(rows.map((row) => [row.user_id, { userId: row.user_id, name: row.signed_name, at: row.signed_at }]));
+  return new Map(
+    rows.map((row) => [
+      row.user_id,
+      // Text under a CHECK: parsed, so a signer this build does not know fails here.
+      { userId: row.user_id, name: row.signed_name, at: row.signed_at, signer: deskSignerSchema.parse(row.signer) },
+    ]),
+  );
 }
 
-/** A live member signs the wording they were shown, in one statement: written only while
- *  that wording is the one the gym asks for and the person is in the gym. False where
- *  nothing was written, a second press of the same signature included. */
+/** A signature as the person and staff see it: who signed is said only where a parent or guardian did (shared
+ *  `waiverSignedSchema`). */
+export const signedView = (row: SignatureRow): { name: string; at: string; signer?: "guardian" } =>
+  row.signer === "guardian" ? { name: row.name, at: row.at.toISOString(), signer: "guardian" } : { name: row.name, at: row.at.toISOString() };
+
+/** A live member, or their parent or guardian, signs the wording they were shown, in one
+ *  statement: written only while that wording is the one the gym asks for and the person is
+ *  in the gym. False where nothing was written, a second press of the same signature included. */
 export async function signAsMember(
   sql: SqlOrTx,
   input: {
@@ -121,14 +134,15 @@ export async function signAsMember(
     waiverId: string;
     userId: string;
     name: string;
+    signer: DeskSigner;
     at: Date;
     /** Their own date of birth as the under-18 check read it: changed since (Settings, 14e-i-c), nothing is written. */
     dateOfBirth: string | null;
   },
 ): Promise<boolean> {
   const rows = await sql<{ id: string }[]>`
-    INSERT INTO gym_waiver_signatures (gym_id, waiver_id, user_id, signed_name, signed_at)
-    SELECT w.gym_id, w.id, ${input.userId}, ${input.name}, ${input.at}
+    INSERT INTO gym_waiver_signatures (gym_id, waiver_id, user_id, signed_name, signer, signed_at)
+    SELECT w.gym_id, w.id, ${input.userId}, ${input.name}, ${input.signer}, ${input.at}
     FROM gym_waivers w
     WHERE w.gym_id = ${input.gymId} AND w.id = ${input.waiverId} AND w.stopped_at IS NULL
       AND w.version = (SELECT max(version) FROM gym_waivers WHERE gym_id = ${input.gymId})
@@ -143,12 +157,16 @@ export async function signAsMember(
 }
 
 /** The signature Join writes with the membership. The caller holds the gym's row lock and
- *  has read `waiverId` as the wording in use under it. A person who signed it before
- *  keeps that signature: false, and nothing is written. */
-export async function signAtJoin(tx: TransactionSql, input: { gymId: string; waiverId: string; userId: string; name: string; at: Date }): Promise<boolean> {
+ *  has read `waiverId` as the wording in use under it, and holds the account's row, whose
+ *  date of birth decided `signer`. A person who signed it before keeps that signature:
+ *  false, and nothing is written. */
+export async function signAtJoin(
+  tx: TransactionSql,
+  input: { gymId: string; waiverId: string; userId: string; name: string; signer: DeskSigner; at: Date },
+): Promise<boolean> {
   const rows = await tx<{ id: string }[]>`
-    INSERT INTO gym_waiver_signatures (gym_id, waiver_id, user_id, signed_name, signed_at)
-    VALUES (${input.gymId}, ${input.waiverId}, ${input.userId}, ${input.name}, ${input.at})
+    INSERT INTO gym_waiver_signatures (gym_id, waiver_id, user_id, signed_name, signer, signed_at)
+    VALUES (${input.gymId}, ${input.waiverId}, ${input.userId}, ${input.name}, ${input.signer}, ${input.at})
     ON CONFLICT (waiver_id, user_id) DO NOTHING
     RETURNING id`;
   return rows.length > 0;

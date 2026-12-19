@@ -12,6 +12,7 @@ import {
   signWaiverBodySchema,
   waiverReadyToSign,
   waiverSaveAsks,
+  waiverSignedSchema,
 } from "../src/index.js";
 
 const ID = "7d3f5a10-2b4c-4e6d-8f9a-0b1c2d3e4f5a";
@@ -100,6 +101,25 @@ describe("the name a person types", () => {
     for (const body of [{ waiver: { id: ID } }, { waiver: { name: "Alice Stone" } }, { waiver: { id: ID, name: "Alice Stone", agreed: true } }, { other: 1 }]) {
       expect(acceptInvitationBodySchema.safeParse(body).success).toBe(false);
     }
+  });
+
+  it("says who signed: the person or their parent or guardian, and nothing else; a phone from before 14e-ii-b says nothing (14e-ii-b)", () => {
+    for (const signer of ["person", "guardian"] as const) {
+      expect(acceptInvitationBodySchema.parse({ waiver: { id: ID, name: "Ruth Young", signer } })).toEqual({ waiver: { id: ID, name: "Ruth Young", signer } });
+      expect(signWaiverBodySchema.parse({ waiverId: ID, name: "Ruth Young", signer })).toEqual({ waiverId: ID, name: "Ruth Young", signer });
+    }
+    for (const signer of ["parent", "Guardian", "", null, true]) {
+      expect(acceptInvitationBodySchema.safeParse({ waiver: { id: ID, name: "Ruth Young", signer } }).success).toBe(false);
+      expect(signWaiverBodySchema.safeParse({ waiverId: ID, name: "Ruth Young", signer }).success).toBe(false);
+    }
+    expect(signWaiverBodySchema.parse({ waiverId: ID, name: "Uma Young" })).toEqual({ waiverId: ID, name: "Uma Young" });
+  });
+
+  it("a signature read back names a parent or guardian only where one signed, and a later server's field does not break it (14e-ii-b)", () => {
+    expect(waiverSignedSchema.parse({ name: "Ruth Young", at: "2026-12-19T10:00:00.000Z", signer: "guardian" })).toEqual({ name: "Ruth Young", at: "2026-12-19T10:00:00.000Z", signer: "guardian" });
+    expect(waiverSignedSchema.parse({ name: "Ada Grown", at: "2026-12-19T10:00:00.000Z" })).toEqual({ name: "Ada Grown", at: "2026-12-19T10:00:00.000Z" });
+    expect(waiverSignedSchema.parse({ name: "Ada Grown", at: "2026-12-19T10:00:00.000Z", later: 1 })).toEqual({ name: "Ada Grown", at: "2026-12-19T10:00:00.000Z" });
+    expect(waiverSignedSchema.safeParse({ name: "Ada Grown", at: "2026-12-19T10:00:00.000Z", signer: "person" }).success).toBe(false);
   });
 });
 

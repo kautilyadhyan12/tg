@@ -53,8 +53,15 @@ export const waiverToReadSchema = z
   .strict();
 export type WaiverToRead = z.infer<typeof waiverToReadSchema>;
 
-/** A signature as shown to the person who made it, or to the gym's staff. */
-export const waiverSignedSchema = z.object({ name: z.string(), at: z.string() }).strict();
+/** Who signs a business's waiver: the person, or for somebody under 18 their parent or guardian, who types their own
+ *  name. At the desk (3e-ii) and in the app (14e-ii-b). */
+export const deskSignerSchema = z.enum(["person", "guardian"]);
+export type DeskSigner = z.infer<typeof deskSignerSchema>;
+
+/** A signature as shown to the person who made it, or to the gym's staff. `signer` is there only where a parent or
+ *  guardian signed (14e-ii-b): a phone built before it reads the person's own signature as it always has. Not strict, so
+ *  a phone reads a field a later server adds. */
+export const waiverSignedSchema = z.object({ name: z.string(), at: z.string(), signer: z.literal("guardian").optional() });
 export type WaiverSigned = z.infer<typeof waiverSignedSchema>;
 
 // ── The gym's side (Settings, `org.manage`) ──
@@ -91,23 +98,25 @@ export const myWaiverResponseSchema = z
     waiver: waiverToReadSchema.nullable(),
     /** The person's own signature of THAT wording, or null. */
     signed: waiverSignedSchema.nullable(),
-    /** Under 18 by their own date of birth or a business's list (14e-i): a parent or guardian signs for them at
-     *  the front desk, never they alone in the app. */
+    /** Under 18 by their own date of birth or a business's list (14e-i): a parent or guardian signs for them, on the
+     *  phone or at the front desk, never they alone (14e-ii-b). */
     minor: z.boolean().optional(),
   })
   .strict();
 export type MyWaiverResponse = z.infer<typeof myWaiverResponseSchema>;
 
-/** What a person sends to sign: the wording they were shown, and their name as typed. */
-export const signWaiverBodySchema = z.object({ waiverId: z.uuid(), name: signedNameSchema }).strict();
+/** What a person sends to sign: the wording they were shown, the name as typed, and who typed it (14e-ii-b: under 18,
+ *  their parent or guardian). A phone built before 14e-ii-b sends no `signer`: the person's own signature. */
+export const signWaiverBodySchema = z.object({ waiverId: z.uuid(), name: signedNameSchema, signer: deskSignerSchema.optional() }).strict();
 export type SignWaiverBody = z.infer<typeof signWaiverBodySchema>;
 
 export const signWaiverResponseSchema = z.object({ signed: waiverSignedSchema }).strict();
 export type SignWaiverResponse = z.infer<typeof signWaiverResponseSchema>;
 
-/** Join carries the same two things, where the gym has a waiver. */
+/** Join carries the same, where the gym has a waiver. A phone built before 14e-ii-b sends no `signer`; under 18 that
+ *  joins and keeps no signature, as it did then, and a parent or guardian signs on the Gym tab or at the front desk. */
 export const acceptInvitationBodySchema = z
-  .object({ waiver: z.object({ id: z.uuid(), name: signedNameSchema }).strict().optional() })
+  .object({ waiver: z.object({ id: z.uuid(), name: signedNameSchema, signer: deskSignerSchema.optional() }).strict().optional() })
   .strict();
 export type AcceptInvitationBody = z.infer<typeof acceptInvitationBodySchema>;
 
@@ -118,8 +127,10 @@ export const WAIVER_WORDS = {
   waiver_changed: (gymName: string): string => `${gymName} has changed its waiver. Read the new one below, then agree to it.`,
   /** The gym stopped using its waiver after the person's screen loaded. */
   waiver_not_in_use: (gymName: string): string => `${gymName} is not asking for a waiver right now. There is nothing to sign.`,
-  /** Somebody under 18 in the app (14e-i): their parent or guardian signs at the desk. */
-  guardian_signs: (gymName: string): string => `As you're under 18, a parent or guardian signs ${gymName}'s waiver for you at the front desk.`,
+  /** Somebody under 18 sent their own signature (14e-ii-b): their parent or guardian signs for them. */
+  guardian_signs: "As you're under 18, your parent or guardian signs this for you.",
+  /** Somebody 18 or over sent a parent's or guardian's signature: they sign it themselves. */
+  person_signs: "As you're 18 or over, you sign this yourself.",
   not_found: "We couldn't find that.",
   /** Stop, where the gym has no waiver in use. */
   nothing_to_stop: "You have no waiver in use.",
@@ -130,6 +141,12 @@ export const waiverReadyToSign = (name: string, agreed: boolean): boolean => agr
 
 /** The line under the agree box, the same on every screen that signs. */
 export const WAIVER_AGREE_LABEL = "I have read this waiver and I agree to it.";
+
+/** Under 18 (14e-ii-b; Kd, `rulings/2026-12-17-14e-ii.md`): the line over the box, the name's label and the agree box,
+ *  the same at Join and on the Gym tab. The parent or guardian types their own name. */
+export const WAIVER_GUARDIAN_LINE = WAIVER_WORDS.guardian_signs;
+export const WAIVER_GUARDIAN_NAME_LABEL = "Parent or guardian’s full name";
+export const WAIVER_GUARDIAN_AGREE_LABEL = "I’m their parent or guardian and I agree to this waiver for them.";
 
 /** How many people are asked to sign when these words are saved, in Settings' own
  *  sentence; null where saving asks nobody (nothing changed, or nobody is in the app). */
@@ -147,9 +164,6 @@ export function waiverSaveAsks(input: { savedText: string | null; inUse: boolean
 // Staff open a person on the gym's list, hand the screen over, and the person — or, for
 // somebody under 18, a parent or guardian — reads the waiver and types their own name.
 // The signature is the record's, never an app account's.
-
-export const deskSignerSchema = z.enum(["person", "guardian"]);
-export type DeskSigner = z.infer<typeof deskSignerSchema>;
 
 /** A signature made at the desk, as staff see it: who signed, the name typed, when, and
  *  the member of staff who opened the screen (null where they have since left). */

@@ -55,7 +55,7 @@ import { insertAudit, placesFree } from "../repo.js";
 import { joinLeadOnAdd } from "../leads/joinOnAdd.js";
 import { OrgsError, requirePrivilege, requireWritablePrivilege } from "../service.js";
 import { appViewsOf } from "./appViews.js";
-import { deskSignaturesOf, moveDeskSignatures, signaturesOf, waiverInUse, type SignatureRow } from "../waiver/repo.js";
+import { deskSignaturesOf, moveDeskSignatures, signaturesOf, signedView, waiverInUse, type SignatureRow } from "../waiver/repo.js";
 import { appOnDelete, appPeopleIn, endAppOnDelete, removeRecordIn } from "./oneRemove.js";
 import { currentRecordOf, pastRecordOf } from "./whose.js";
 import { applyTyped, EMPTY_VALUES, mergeValues, type EntryValues, type TypedContext } from "./byHand.js";
@@ -178,7 +178,8 @@ async function detailOf(
       visits: row.visits,
       lastVisitOn: row.lastVisitOn,
       sharedEmail: shared.has(row.userId),
-      waiverSigned: ((signed) => (signed === undefined ? null : { name: signed.name, at: signed.at.toISOString() }))(signatures.get(row.userId)),
+      // Who signed: said where a parent or guardian did (14e-ii-b).
+      waiverSigned: ((signed) => (signed === undefined ? null : signedView(signed)))(signatures.get(row.userId)),
     })),
     waiverInUse: waiver !== null,
     waiverDesk: desk === undefined ? null : { name: desk.name, signer: desk.signer, at: desk.at.toISOString(), by: desk.by },

@@ -3,7 +3,14 @@
 // words they were never shown — one business's words under another's name, or older words. Every
 // answer is read through the server's own shape.
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { WAIVER_AGREE_LABEL, WAIVER_WORDS, myWaiverResponseSchema } from "@app/shared";
+import {
+  WAIVER_AGREE_LABEL,
+  WAIVER_GUARDIAN_AGREE_LABEL,
+  WAIVER_GUARDIAN_LINE,
+  WAIVER_GUARDIAN_NAME_LABEL,
+  WAIVER_WORDS,
+  myWaiverResponseSchema,
+} from "@app/shared";
 import { App } from "../../src/App";
 import type { Ask } from "../../src/session/calls";
 import { NO_ANSWER } from "../../src/screens/SignIn";
@@ -80,7 +87,7 @@ describe("the worst thing: a waiver said to be signed that was not, or words sig
     expect(await screen.findByText("You signed Iron House’s waiver.")).toBeTruthy();
     expect(screen.getByText("Signed on 7 November 2026 as Maya Patel.")).toBeTruthy();
     const posts = server.asked.filter((one) => one.method === "POST" && one.path.includes("/waiver/"));
-    expect(posts).toEqual([expect.objectContaining({ path: signPath(IRON), body: { waiverId: IRON_V1.id, name: "Maya Patel" } })]);
+    expect(posts).toEqual([expect.objectContaining({ path: signPath(IRON), body: { waiverId: IRON_V1.id, name: "Maya Patel", signer: "person" } })]);
 
     // Done reads the places again: the ask has gone and Iron's Waiver link is there.
     await fireEvent.press(screen.getByText("Done"));
@@ -98,19 +105,69 @@ describe("the worst thing: a waiver said to be signed that was not, or words sig
     expect(screen.queryByLabelText("Sign Lotus Yoga's waiver")).toBeNull();
   });
 
-  it("under 18 (14e-i): the page shows the words and that a parent or guardian signs at the front desk, with no name box and no Sign", async () => {
+  it("under 18 (14e-ii-b): their parent or guardian signs with their own name, never the phone's saved one, and the page says who signed", async () => {
     const server = fakeServer({
       "/v1/auth/refresh": ok({ tokens: tokens(2) }),
       "/v1/orgs/mine": ok({ orgs: [org(IRON, "to_sign")], formerOrgs: [] }),
       [readPath(IRON)]: ok({ ...mineOf(IRON, IRON_V1), minor: true }),
+      [signPath(IRON)]: ok({ signed: { name: "Ruth Patel", at: AT, signer: "guardian" } }),
     });
     await openGym(server.ask);
     await fireEvent.press(await screen.findByTestId(`waiver-ask-${IRON.id}`));
     expect(await screen.findByText(IRON_V1.text)).toBeTruthy();
-    expect(screen.getByText(WAIVER_WORDS.guardian_signs("Iron House"))).toBeTruthy();
+    expect(screen.getByText(WAIVER_GUARDIAN_LINE)).toBeTruthy();
+    // The member's own name box and agree box are not there; the parent's are.
     expect(screen.queryByLabelText("Full name")).toBeNull();
+    expect(screen.queryByLabelText(WAIVER_AGREE_LABEL)).toBeNull();
+    const parentName = screen.getByLabelText(WAIVER_GUARDIAN_NAME_LABEL);
+    expect(parentName.props.autoComplete).toBe("off");
+    expect(screen.getByLabelText("Sign Iron House's waiver")).toBeDisabled();
+    expect(screen.getByText("Your parent or guardian enters their full name and ticks the box to sign.")).toBeTruthy();
+    await fireEvent.changeText(parentName, "Ruth Patel");
+    await fireEvent.press(screen.getByLabelText(WAIVER_GUARDIAN_AGREE_LABEL));
+    await fireEvent.press(screen.getByLabelText("Sign Iron House's waiver"));
+    expect(await screen.findByText("Your parent or guardian signed Iron House’s waiver.")).toBeTruthy();
+    expect(screen.getByText("Signed on 7 November 2026 by Ruth Patel, your parent or guardian.")).toBeTruthy();
+    const posts = server.asked.filter((one) => one.method === "POST" && one.path.includes("/waiver/"));
+    expect(posts).toEqual([expect.objectContaining({ path: signPath(IRON), body: { waiverId: IRON_V1.id, name: "Ruth Patel", signer: "guardian" } })]);
+  });
+
+  it("a parent's signature read back says so; an adult's own reads as before (14e-ii-b)", async () => {
+    const server = fakeServer({
+      "/v1/auth/refresh": ok({ tokens: tokens(2) }),
+      "/v1/orgs/mine": ok({ orgs: [org(IRON, "signed"), org(LOTUS, "signed")], formerOrgs: [] }),
+      [readPath(IRON)]: ok({ ...mineOf(IRON, IRON_V1, { name: "Ruth Patel", at: AT }), signed: { name: "Ruth Patel", at: AT, signer: "guardian" }, minor: true }),
+      [readPath(LOTUS)]: ok(mineOf(LOTUS, LOTUS_V1, { name: "Maya Patel", at: AT })),
+    });
+    await openGym(server.ask);
+    await fireEvent.press(await screen.findByLabelText("Waiver at Iron House"));
+    const paper = within(await screen.findByTestId("waiver-paper"));
+    expect(paper.getByText("Signed on 7 November 2026 by Ruth Patel, your parent or guardian.")).toBeTruthy();
+    expect(screen.queryByLabelText(WAIVER_GUARDIAN_NAME_LABEL)).toBeNull();
     expect(screen.queryByLabelText("Sign Iron House's waiver")).toBeNull();
-    expect(server.asked.filter((one) => one.method === "POST" && one.path.includes("/waiver/"))).toEqual([]);
+  });
+
+  it("who signs changed while the page was open (an 18th birthday, a date of birth changed): the name typed goes and the right box is shown (14e-ii-b)", async () => {
+    let reads = 0;
+    const server = fakeServer({
+      "/v1/auth/refresh": ok({ tokens: tokens(2) }),
+      "/v1/orgs/mine": ok({ orgs: [org(IRON, "to_sign")], formerOrgs: [] }),
+      [readPath(IRON)]: () => {
+        reads += 1;
+        return { status: 200, body: { ...mineOf(IRON, IRON_V1), minor: reads > 1 } };
+      },
+      [signPath(IRON)]: () => refusal(409, "guardian_needed", WAIVER_WORDS.guardian_signs),
+    });
+    await openGym(server.ask);
+    await fireEvent.press(await screen.findByTestId(`waiver-ask-${IRON.id}`));
+    await signIt("Maya Patel");
+    await fireEvent.press(screen.getByLabelText("Sign Iron House's waiver"));
+    expect(await screen.findByLabelText(WAIVER_GUARDIAN_NAME_LABEL)).toBeTruthy();
+    // Said once, over the parent's box, never again at the foot.
+    expect(screen.getAllByText(WAIVER_WORDS.guardian_signs)).toHaveLength(1);
+    expect(screen.getByLabelText(WAIVER_GUARDIAN_NAME_LABEL).props.value).toBe("");
+    expect(screen.getByLabelText("Sign Iron House's waiver")).toBeDisabled();
+    expect(screen.queryByText("You signed Iron House’s waiver.")).toBeNull();
   });
 
   it("an answer that names another business is never shown, or signed, under this one", async () => {
