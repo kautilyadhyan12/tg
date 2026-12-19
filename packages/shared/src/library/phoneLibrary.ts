@@ -158,6 +158,27 @@ export interface PhoneLibrary {
 
 /** Reads a download, exercise by exercise; null when its frame itself cannot be read. */
 export function readPhoneLibrary(raw: unknown): PhoneLibrary | null {
+  const reading = readEach(raw);
+  let at = reading.next();
+  while (at.done !== true) at = reading.next();
+  return at.value;
+}
+
+/** The same reading, with `step` asked after each exercise: where it gives a wait, the reading waits for it (53m-iii). A phone
+ *  reading 2000 exercises gives itself back to a finger between them, never held for the whole Library at once. */
+export async function readPhoneLibraryInSteps(raw: unknown, step: () => Promise<void> | undefined): Promise<PhoneLibrary | null> {
+  const reading = readEach(raw);
+  let at = reading.next();
+  while (at.done !== true) {
+    const wait = step();
+    if (wait !== undefined) await wait;
+    at = reading.next();
+  }
+  return at.value;
+}
+
+/** One reading for both: it stops after each exercise. */
+function* readEach(raw: unknown): Generator<undefined, PhoneLibrary | null, undefined> {
   const frame = phoneLibraryDownloadSchema.safeParse(raw);
   if (!frame.success) return null;
   const exercises: PhoneLibraryEntry[] = [];
@@ -165,12 +186,12 @@ export function readPhoneLibrary(raw: unknown): PhoneLibrary | null {
   let unread = 0;
   for (const one of frame.data.list.exercises) {
     const entry = phoneLibraryEntrySchema.safeParse(one);
-    if (!entry.success || seen.has(entry.data.id)) {
-      unread += 1;
-      continue;
+    if (!entry.success || seen.has(entry.data.id)) unread += 1;
+    else {
+      seen.add(entry.data.id);
+      exercises.push(entry.data);
     }
-    seen.add(entry.data.id);
-    exercises.push(entry.data);
+    yield undefined;
   }
   return { fingerprint: frame.data.fingerprint, version: frame.data.version, exercises, camera: frame.data.list.camera, unread };
 }
