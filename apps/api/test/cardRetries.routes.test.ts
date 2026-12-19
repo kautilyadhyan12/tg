@@ -22,6 +22,8 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import type { InviteEmail } from "../src/email/resend.js";
 import { openDueBills } from "../src/modules/orgs/memberships/billsRepo.js";
+import { chargeDueBill } from "../src/modules/orgs/payments/cardCharges.js";
+import { retryBills } from "../src/modules/orgs/payments/cardChargesRepo.js";
 import { sendDueCardNotices } from "../src/modules/orgs/payments/cardNotices.js";
 import { squareSettings } from "../src/modules/orgs/payments/settings.js";
 import { createSquareApi, type SquareApi } from "../src/modules/orgs/payments/square.js";
@@ -500,6 +502,70 @@ d("A declined card tried again, and the cardholder told (real Postgres)", { time
     expect(cardChargeResponseSchema.parse(JSON.parse(again.body)).charge.outcome).toBe("paid");
     for (const card of [ezraCard, coraCard, noraCard]) expect(askedOf(card), card).toHaveLength(1);
     expect(askedOf(ninaCard)).toHaveLength(3);
+  });
+
+  // The test above runs two workers at the same instant and only now and then hits the moment between one worker
+  // listing a bill and its write: here that moment is made every time, by listing the bills first, as a worker does.
+  it("THE WORST THING (21k): a worker that finds a bill tried a moment ago keeps the next try that try set, by another worker or by staff; never a fourth, never two in a day", async () => {
+    const gym = await makeGym(`Race Gym ${uniq()}`);
+    const typeId = await typeOf(gym);
+    const today = (await held(gym, await person(gym, "Clock Reader"))).today;
+    const noon = new Date(`${today}T18:00:00Z`);
+    const dayOn = (n: number) => new Date(noon.getTime() + n * DAY);
+    const dateOn = (n: number) => dayOn(n).toISOString().slice(0, 10);
+    clock = noon;
+    const nina = await renewingToday(gym, typeId, await person(gym, "Nina Twice")); // a second worker charges her on day 3
+    const sara = await renewingToday(gym, typeId, await person(gym, "Sara Staff")); // staff press Charge card for her on day 3
+    const ninaCard = await cardFor(gym, nina.entryId, "insufficient");
+    const saraCard = await cardFor(gym, sara.entryId, "insufficient");
+    await work();
+    for (const h of [nina, sara]) expect((await shown(gym, h))?.cardDeclined).toMatchObject({ reason: "insufficient_funds", next: dateOn(3) });
+
+    // Day 3: a worker lists both bills as due again. Before its write, a second worker charges Nina's bill, and staff
+    // press Charge card on file for Sara's; both are declined, and each sets the next try for day 7.
+    clock = dayOn(3);
+    const settings = squareSettings(config(), squareApi);
+    if (settings === null) throw new Error("the fake Square is not set up");
+    const listed = await retryBills(sql, { environment: settings.environment, now: clock, limit: 50, after: null, gymIds: [gym.id] });
+    const ninaListed = listed.find((b) => b.membershipId === nina.membershipId);
+    const saraListed = listed.find((b) => b.membershipId === sara.membershipId);
+    if (ninaListed === undefined || saraListed === undefined) throw new Error("the day-3 tries were not listed");
+    const pressed = await press(gym, sara);
+    expect(pressed.statusCode, pressed.body).toBe(200);
+    expect(cardChargeResponseSchema.parse(JSON.parse(pressed.body)).charge.outcome).toBe("declined");
+    await work();
+    expect(askedOf(ninaCard)).toHaveLength(2);
+    for (const h of [nina, sara]) expect((await shown(gym, h))?.cardDeclined, "the try just made sets day 7").toMatchObject({ next: dateOn(7) });
+
+    // The first worker's write now: its own checks refuse both, nothing is asked of Square, and day 7 still stands.
+    const workDeps = { sql, square: settings, log: quiet, now: () => clock };
+    expect(await chargeDueBill(workDeps, settings, ninaListed, true)).toBeUndefined();
+    expect(await chargeDueBill(workDeps, settings, saraListed, true)).toBeUndefined();
+    expect(askedOf(ninaCard)).toHaveLength(2);
+    expect(askedOf(saraCard)).toHaveLength(2);
+    for (const h of [nina, sara]) expect((await shown(gym, h))?.cardDeclined, "day 7 is kept").toMatchObject({ next: dateOn(7) });
+
+    // Through day 14, two workers at once and one more each day: each card is tried a third time on day 7, under the
+    // app's next key, and never again.
+    for (let n = 4; n <= 14; n++) {
+      clock = dayOn(n);
+      await Promise.all([work(), work()]);
+      await work();
+    }
+    const ninaBill = await secondWeek(nina);
+    const saraBill = await secondWeek(sara);
+    expect(askedOf(ninaCard).map((p) => p.key)).toEqual([ninaBill.id, `${ninaBill.id}:2`, `${ninaBill.id}:3`]);
+    expect(askedOf(saraCard).map((p) => p.key)).toEqual([saraBill.id, expect.not.stringContaining(saraBill.id), `${saraBill.id}:2`]);
+    for (const h of [nina, sara]) {
+      const [tries] = await sql<{ days: string[] }[]>`
+        SELECT array_agg((started_at AT TIME ZONE 'America/Chicago')::date::text ORDER BY started_at) AS days FROM gym_card_charges WHERE held_membership_id = ${h.membershipId}`;
+      expect(tries?.days).toEqual([dateOn(0), dateOn(3), dateOn(7)]);
+      const fourth = await press(gym, h);
+      expect(fourth.statusCode, fourth.body).toBe(409);
+      expect(errorOf(fourth).error).toBe("card_charge_tried_out");
+    }
+    expect(askedOf(ninaCard)).toHaveLength(3);
+    expect(askedOf(saraCard)).toHaveLength(3);
   });
 
   it("the card paying on a later try: paid on day 3, and nothing after", async () => {
