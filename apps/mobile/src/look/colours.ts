@@ -34,6 +34,9 @@ export const colours = {
   overWords: "rgba(16,15,13,0.8)",
   /** A choice over a page's own picture: dark enough to read, clear enough to see the picture through. */
   overPicture: "rgba(16,15,13,0.62)",
+  /** Over a picture's own blurred sides on a wide screen (21h-iii-a): the picture stays the brightest thing. */
+  blurShade: "rgba(10,9,8,0.55)",
+  clearShade: "rgba(10,9,8,0)",
   /** Behind a box from the bottom, and that box's handle. */
   scrim: "rgba(0,0,0,0.66)",
   /** Behind words that lie on a bright picture. */

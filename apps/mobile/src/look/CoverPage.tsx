@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View, type Lay
 import { Modal } from "./Modal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colours, sizes } from "./colours";
-import { READABLE, READABLE_MOST } from "./sizing";
+import { PAGE_COLUMN, PAGE_MOST, READABLE, READABLE_MOST } from "./sizing";
 import { Icon } from "./Icon";
 import type { PictureName, WholeTopName } from "./pictures";
 import { PictureTop, WholePictureTop } from "./PictureTop";
@@ -140,11 +140,12 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: sizes.edge, paddingTop: 8, paddingBottom: 24, gap: 24 },
   underPicture: { paddingTop: 0, gap: 16 },
   // Inside the page's edge already, so as wide as a tab page's boxes inside theirs.
-  column: { ...READABLE, maxWidth: READABLE_MOST - sizes.edge * 2, gap: 24 },
+  column: { ...PAGE_COLUMN, maxWidth: PAGE_MOST - sizes.edge * 2, gap: 24 },
   columnUnderPicture: { gap: 16 },
   bleed: { marginHorizontal: -sizes.edge },
   onPicture: { position: "absolute", left: 8, backgroundColor: colours.veil },
   onPictureEnd: { position: "absolute", right: sizes.edge, minHeight: sizes.press, justifyContent: "center" },
+  // Its one action stays a button's width, never a bar across a tablet.
   footLines: { ...READABLE, maxWidth: READABLE_MOST - sizes.edge * 2, gap: 6 },
   foot: {
     paddingTop: 12,

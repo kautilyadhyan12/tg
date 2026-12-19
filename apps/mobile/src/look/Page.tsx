@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSynthe
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomRoom } from "./BottomRoom";
 import { colours, shadows, sizes } from "./colours";
-import { READABLE, READABLE_MOST } from "./sizing";
+import { PAGE_COLUMN, PAGE_MOST } from "./sizing";
 import { STRIP_THROTTLE, StripPicture, useTopStrip } from "./TopStrip";
 
 /** A tab's page: the near-black page, its boxes one under another. `top` is its own picture, edge to
@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
   bar: { paddingHorizontal: sizes.edge, paddingBottom: BAR_FOOT, borderBottomWidth: 1, borderBottomColor: "transparent" },
   // On a wide screen the bar's lines and the boxes stay a column in the middle; the page's colour and picture run across.
-  barLines: { ...READABLE, maxWidth: READABLE_MOST - sizes.edge * 2, gap: sizes.gap },
+  barLines: { ...PAGE_COLUMN, maxWidth: PAGE_MOST - sizes.edge * 2, gap: sizes.gap },
   kept: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: colours.page, borderBottomColor: colours.line, boxShadow: shadows.lift },
-  boxes: { ...READABLE, paddingHorizontal: sizes.edge, paddingBottom: 24, gap: sizes.gap },
+  boxes: { ...PAGE_COLUMN, paddingHorizontal: sizes.edge, paddingBottom: 24, gap: sizes.gap },
 });

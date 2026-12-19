@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets, type EdgeInsets } from "react-native-safe-area-context";
-import { columnSide } from "./sizing";
+import { columnSide, sideKept } from "./sizing";
 
 /** What a phone keeps clear at one side, in points: none unless it says a real amount. */
 const side = (points: number): number => (Number.isFinite(points) && points > 0 ? points : 0);
@@ -10,7 +10,7 @@ const side = (points: number): number => (Number.isFinite(points) && points > 0 
  *  The opened iPhone Duo keeps 84 points on its right, measured on iOS 27.2 (41j-i); every other phone held upright keeps
  *  none, so a page there is as wide as the window, as before. */
 export function pageWidth(window: number, sides: Pick<EdgeInsets, "left" | "right">): number {
-  return Math.max(0, window - side(sides.left) - side(sides.right));
+  return Math.max(0, window - sideKept(window, side(sides.left)) - sideKept(window, side(sides.right)));
 }
 
 /** The page's own size: its width inside the phone's sides (`pageWidth`), the window's height, the phone's text size. What
@@ -34,10 +34,12 @@ export function useColumnSide(): number {
  *  the page. A button placed on a page's edge lies inside, as it lies inside the page. */
 export function Sides({ children, ground }: { children: ReactNode; ground?: string }) {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  // On a wide screen whose column's margin is already wider than the side kept, the page runs to the edge (`sideKept`).
   return (
     <View
       testID="sides"
-      style={[styles.whole, { paddingLeft: side(insets.left), paddingRight: side(insets.right) }, ground === undefined ? null : { backgroundColor: ground }]}
+      style={[styles.whole, { paddingLeft: sideKept(width, side(insets.left)), paddingRight: sideKept(width, side(insets.right)) }, ground === undefined ? null : { backgroundColor: ground }]}
     >
       <View style={styles.whole}>{children}</View>
     </View>

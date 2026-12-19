@@ -1,40 +1,84 @@
 import { describe, expect, it } from "vitest";
 import { sizes } from "../src/look/colours";
-import { columnSide, floorLineIn, pictureTopHeight, pictureTopWidth, modalHeight, READABLE_MOST, wholePictureHeight, WHOLE_PICTURE_LEAST, wholeTopFit, workoutPictureHeight } from "../src/look/sizing";
+import { acrossFor, columnSide, floorLineIn, PAGE_MOST, pictureTopHeight, pictureTopWidth, modalHeight, READABLE_MOST, sideKept, wholePictureHeight, WHOLE_PICTURE_LEAST, wholeTopFit, workoutPictureHeight } from "../src/look/sizing";
 
-// 21h-iii-a: on a big screen what a page says stays a column in the middle, and a phone's page is as it was. The widths
-// are screens' own (Android's list of devices, `sdklib/devices`; Kd's phone by `adb shell wm size`/`wm density`; the opened
-// iPhone Duo by iOS 27.2, 41j-i), in the phone's own points, each turned either way.
+// 21h-iii-a: on a big screen a page uses the screen, up to a column of PAGE_MOST, its boxes several a row; a phone's page is as
+// it was. The widths are screens' own (Android's list of devices, `sdklib/devices`; Kd's phone by `adb shell wm size`/`wm
+// density`; the opened iPhone Duo by iOS 27.2, 41j-i), in the phone's own points.
 describe("a page's column on every screen", () => {
-  it.each([
+  const phones = [
     ["Kd's moto g35", 432],
     ["Android's Medium Phone, and Pixel 7 Pro", 411.4],
     ["Android's Small Phone", 360],
     ["the opened iPhone Duo, inside its sides", 382],
     ["the opened iPhone Duo's whole width", 466],
     ["a folding phone closed", 336.8],
-  ])("%s, %s wide: a phone, so the page's words stand at its edge as before", (_, width) => {
+  ] as const;
+
+  it.each(phones)("%s, %s wide: a phone, so its words stand at its edge and its rows hold what they always held", (_, width) => {
     expect(width).toBeLessThan(READABLE_MOST);
+    expect(columnSide(width)).toBe(sizes.edge);
+    expect(acrossFor(width, 2, 240, 4)).toBe(2);
+    expect(acrossFor(width, 1, 440, 2)).toBe(1);
+  });
+
+  it.each([
+    ["Android's Pixel Tablet on its side", 1280, 136],
+    ["Android's Small Desktop", 1366, 179],
+    ["a laptop's wide window", 2560, 776],
+  ])("%s, %s wide: the column is PAGE_MOST in the middle, its words %s from the side", (_, width, side) => {
+    expect(columnSide(width)).toBeCloseTo(side, 6);
+    expect(columnSide(width)).toBeCloseTo((width - PAGE_MOST) / 2 + sizes.edge, 6);
+  });
+
+  it.each([
+    ["Android's Pixel Tablet upright", 800],
+    ["Android's 7.6-inch folding phone opened", 673.5],
+    ["CLAUDE.md's opened folding phone on its side", 829],
+    ["Android's 7-inch tablet on its side", 1024],
+  ])("%s, %s wide: narrower than the column, so the page uses all of it, from the page's edge", (_, width) => {
     expect(columnSide(width)).toBe(sizes.edge);
   });
 
   it.each([
-    ["Android's Pixel Tablet on its side", 1280, 336],
-    ["Android's Pixel Tablet upright", 800, 96],
-    ["Android's 7.6-inch folding phone opened", 673.5, 32.75],
-    ["CLAUDE.md's opened folding phone (1812x2176 at 420)", 690.3, 41.15],
-    ["Android's 7-inch tablet on its side", 1024, 208],
-    ["Android's Small Desktop", 1366, 379],
-  ])("%s, %s wide: the words over the picture line up with the column, %s from the side", (_, width, side) => {
-    expect(columnSide(width)).toBeCloseTo(side, 6);
-    // The column's own edge is the page's edge inside it: the words start where the boxes' insides start.
-    expect(columnSide(width)).toBeCloseTo((width - READABLE_MOST) / 2 + sizes.edge, 6);
+    // [screen, width, exercise cards a row (2 on a phone, 240 each, up to 4), boxes side by side (1 on a phone, 440, up to 2)]
+    ["Android's Pixel Tablet on its side", 1280, 4, 2],
+    ["Android's Pixel Tablet upright", 800, 3, 1],
+    ["CLAUDE.md's opened folding phone on its side", 829, 3, 1],
+    ["Android's 7.6-inch folding phone opened", 673.5, 2, 1],
+    ["Android's Small Desktop", 1366, 4, 2],
+  ])("%s, %s wide: %s exercise cards a row, %s boxes side by side", (_, width, cards, boxes) => {
+    expect(acrossFor(width, 2, 240, 4)).toBe(cards);
+    expect(acrossFor(width, 1, 440, 2)).toBe(boxes);
+  });
+
+  it("never fewer a row than a phone holds, never more than the most, and a width that is no number is a phone's", () => {
+    expect(acrossFor(700, 2, 1000, 4)).toBe(2);
+    expect(acrossFor(5000, 2, 100, 4)).toBe(4);
+    expect(acrossFor(Number.NaN, 2, 240, 4)).toBe(2);
+  });
+});
+
+// 21h-iii-a: what the phone keeps clear at a side (a phone-shaped big screen's camera hole, 57 points on Kd's phone made a
+// tablet on its side; the opened iPhone Duo's clock, 84) is kept clear by the page only where the column's margin is narrower.
+describe("the side the page keeps clear", () => {
+  it.each([
+    ["the opened iPhone Duo's clock", 466, 84, 84],
+    ["a phone on its side with its camera's hole", 915, 57, 57],
+    ["an opened folding phone on its side with its camera's hole", 829, 57, 57],
+    ["Kd's phone made a tablet on its side: the margin is wider than the hole", 1280, 57, 0],
+    ["a margin wider than the side but not by the page's edge", 1150, 50, 50],
+    ["nothing kept", 1280, 0, 0],
+    ["a side the phone cannot read", 1280, Number.NaN, 0],
+  ])("%s (%s wide, %s kept by the phone): the page keeps %s", (_, width, inset, kept) => {
+    expect(sideKept(width, inset)).toBe(kept);
   });
 });
 
 // 21h-iii-a: a page's own photo on a wide screen. Drawn to the full width of a tablet on its side, the camera page's squat
 // (its shape 1.775 of its width, its band 1.25) showed the top of a head: 440 of 2,272 points. Now it is drawn only as wide as
-// shows half of it, never narrower than the column; a photo that shows half or more across the screen stays edge to edge.
+// shows a third of it, never narrower than a form's column; a photo that shows a third or more across the screen stays edge to
+// edge (Kd's click-through: a narrowed Running photo still read as a phone's picture in a box).
 describe("a page's own photo on a wide screen", () => {
   const shown = (width: number, height: number, tall: number, band: number): number => {
     const drawn = pictureTopWidth(width, height, tall, band);
@@ -52,22 +96,25 @@ describe("a page's own photo on a wide screen", () => {
     }
   });
 
-  it("the camera page's squat on a tablet on its side: the column's width, in the middle, not the top of a head", () => {
-    expect(pictureTopWidth(1280, 800, 1.775, 1.25)).toBe(READABLE_MOST);
-    // Twice as much of the person as drawn across the screen: 440 of 1,136 points, not 440 of 2,272.
-    expect(shown(1280, 800, 1.775, 1.25)).toBeCloseTo(440 / (READABLE_MOST * 1.775), 6);
-    expect(shown(1280, 800, 1.775, 1.25)).toBeCloseTo((2 * 440) / (1280 * 1.775), 6);
+  it("the camera page's squat on a tablet on its side: drawn 744 wide, in the middle, a third of the person, not the top of a head", () => {
+    expect(pictureTopWidth(1280, 800, 1.775, 1.25)).toBe(744);
+    // A third of the person, not 440 of 2,272 points (a fifth, the top of a head).
+    expect(shown(1280, 800, 1.775, 1.25)).toBeCloseTo(1 / 3, 2);
+    expect(440 / (1280 * 1.775)).toBeLessThan(0.2);
   });
 
-  it("a wide photo that shows half or more across a tablet stays edge to edge (the Running tab's)", () => {
+  it("a wide photo that shows a third or more across a tablet stays edge to edge (the Running tab's, a run's summary)", () => {
     expect(pictureTopWidth(1280, 800, 0.3, 0.3)).toBe(1280);
+    expect(pictureTopWidth(1280, 800, 0.62, 0.62)).toBe(1280);
+    expect(pictureTopWidth(1280, 800, 0.7, 0.7)).toBe(1280);
+    expect(pictureTopWidth(1371, 617, 0.62, 0.62)).toBe(1371);
     expect(pictureTopWidth(829, 690, 0.7, 0.7)).toBe(829);
   });
 
-  it("a photo that would show a little under half is drawn just narrow enough to show half", () => {
-    // The run's summary (0.7) across a tablet on its side: 440 of 896 points, under half; drawn 1,257 wide it shows half.
-    expect(pictureTopWidth(1280, 800, 0.7, 0.7)).toBe(1257);
-    expect(shown(1280, 800, 0.7, 0.7)).toBeCloseTo(0.5, 2);
+  it("a photo that would show a little under a third is drawn just narrow enough to show a third", () => {
+    // A photo 1.2 of its width across a tablet on its side: 440 of 1,536 points, under a third; drawn 1,100 wide, a third.
+    expect(pictureTopWidth(1280, 800, 1.2, 1.2)).toBe(1100);
+    expect(shown(1280, 800, 1.2, 1.2)).toBeCloseTo(1 / 3, 2);
   });
 
   it("never wider than the screen, never narrower than the column, and a shape that is no number keeps the screen's width", () => {

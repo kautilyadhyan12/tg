@@ -30,6 +30,7 @@ import { boxShade, colours, orangeGradient, pictureShade, sizes } from "../look/
 import { Icon, type IconName } from "../look/Icon";
 import { Page } from "../look/Page";
 import { pictures, type PictureName } from "../look/pictures";
+import { Across, useAcross } from "../look/Across";
 import { useColumnSide } from "../look/Sides";
 import { WholePictureTop } from "../look/PictureTop";
 import { Steps } from "../look/Progress";
@@ -221,8 +222,10 @@ export function DashboardScreen() {
         </Card>
       ) : null}
       <Totals overview={overview.read} me={me.read} />
-      <Experience me={me.read} week={week.read} now={now} />
-      <ThisWeek week={week.read} now={now} />
+      <Across least={440} most={2}>
+        <Experience me={me.read} week={week.read} now={now} />
+        <ThisWeek week={week.read} now={now} />
+      </Across>
       <GoalsBox
         read={goals.read}
         onOpen={(on) => {
@@ -365,6 +368,8 @@ function Totals({ overview, me }: { overview: Read<ProgressOverview>; me: Read<G
   }));
   const xp = known(me, (m) => m.xp);
   const overviewFailed = overview.kind === "failed";
+  // Two a row on a phone; four on a tablet, one row (21h-iii-a).
+  const tile = useAcross(2, 200, 4) === 4 ? styles.tileQuarter : undefined;
   return (
     <View style={styles.tight}>
       {totals === null ? null : (
@@ -379,6 +384,7 @@ function Totals({ overview, me }: { overview: Read<ProgressOverview>; me: Read<G
         failed={overviewFailed}
         value={totals === null ? null : count(totals.sessions)}
         label="Total Sessions"
+        style={tile}
       />
       <StatTile
         picture="hourstrained"
@@ -386,6 +392,7 @@ function Totals({ overview, me }: { overview: Read<ProgressOverview>; me: Read<G
         failed={overviewFailed}
         value={totals === null ? null : totals.hours}
         label="Hours Trained"
+        style={tile}
       />
       <StatTile
         picture="caloriesburned"
@@ -393,6 +400,7 @@ function Totals({ overview, me }: { overview: Read<ProgressOverview>; me: Read<G
         failed={overviewFailed}
         value={totals === null ? null : count(totals.kcal)}
         label="Calories Burned"
+        style={tile}
       />
       <StatTile
         picture="currentlevel"
@@ -401,6 +409,7 @@ function Totals({ overview, me }: { overview: Read<ProgressOverview>; me: Read<G
         failed={me.kind === "failed"}
         value={xp === null ? null : `Level ${count(xp.level)}`}
         label={xp === null ? "Current Level" : `${count(xp.total)} XP earned`}
+        style={tile}
       />
       </View>
     </View>
@@ -822,6 +831,7 @@ const styles = StyleSheet.create({
   fill: { position: "absolute", width: "100%", height: "100%" },
   shade: { experimental_backgroundImage: pictureShade },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  tileQuarter: { width: "22%" },
   windowWords: { textAlign: "right" },
   statShade: { experimental_backgroundImage: boxShade },
   split: { flexDirection: "row", padding: 0, gap: 0 },

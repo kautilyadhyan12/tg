@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Image, StyleSheet, View } from "react-native";
+import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colours, pictureFadeLight, pictureFadeUnderWords, pictureShadeUnderWords, sizes } from "./colours";
 import { pictures, wholeTops, type PictureName, type WholeTopName } from "./pictures";
@@ -44,14 +44,10 @@ export function PictureTop({ picture, tall, band, above, eyebrow, title, foot, f
     <View style={{ height: pictureTopHeight(drawn, height, band ?? tall) }}>
       {/* The picture alone is cut to the band; the words and the button on it never are. */}
       <View style={[StyleSheet.absoluteFill, styles.clip]}>
+        {/* Drawn narrower than a wide screen, its sides are its own picture, blurred, so it still runs edge to edge. */}
+        {side < 1 ? null : <BlurredSides source={pictures[picture]} width={width} height={pictureTopHeight(drawn, height, band ?? tall)} />}
         <Image testID="picture-top-photo" source={pictures[picture]} resizeMode="cover" style={[styles.photo, band === undefined ? styles.keepFoot : styles.keepTop, { height: full, left: side, width: drawn }]} accessible={false} />
-        {/* Drawn narrower than a wide screen, it fades into the page at its sides (as a whole picture does). */}
-        {side < 1 ? null : (
-          <>
-            <View testID="picture-top-side" style={[styles.photoSide, { left: side, experimental_backgroundImage: `linear-gradient(to right, ${colours.page}, ${colours.page}00)` }]} />
-            <View testID="picture-top-side" style={[styles.photoSide, { right: side, experimental_backgroundImage: `linear-gradient(to left, ${colours.page}, ${colours.page}00)` }]} />
-          </>
-        )}
+        {side < 1 ? null : <Seams side={side} />}
       </View>
       <Over above={above} eyebrow={eyebrow} title={title} foot={foot} footLines={footLines} fade={fade} />
     </View>
@@ -60,8 +56,6 @@ export function PictureTop({ picture, tall, band, above, eyebrow, title, foot, f
 
 /** How far a whole picture's sides melt into the colour round it. */
 const SOFT_SIDE = 18;
-/** A photo's soft side, where it is drawn narrower than a wide screen: wider than a drawing's, as a photo runs to its edge. */
-const PHOTO_SOFT_SIDE = 64;
 
 /** A page's own picture shown whole on every phone, never cut (31j): its own shape for the phone's width, but never more
  *  than its share of the screen; where that leaves room at its sides (an opened folding phone, a short phone), the picture's
@@ -71,11 +65,18 @@ export function WholePictureTop({ picture, above, eyebrow, title, foot, footLine
   const shape = wholeTops[picture];
   const fit = wholeTopFit(width, height, shape, most);
   const clear = `${shape.ground}00`;
+  const banner = "sides" in shape && fit.side > SOFT_SIDE;
   return (
     <View testID="whole-top" style={[styles.clip, { height: fit.height, backgroundColor: shape.ground }]}>
       {/* Told its exact size and place: an Image laid out by its four edges alone keeps its own size on Android. */}
-      <Image testID="whole-top-picture" source={pictures[picture]} resizeMode="contain" style={[styles.whole, { left: fit.side, width: width - fit.side * 2, height: fit.height }]} accessible={false} />
-      {fit.side < 1 ? null : (
+      {/* A painting to its edges, on a screen so much wider than it that its sides would show, fills the width as a banner,
+          its middle in view (21h-iii-a); a few points short of the width, it stays whole (31j). */}
+      {banner ? (
+        <Image testID="whole-top-picture" source={pictures[picture]} resizeMode="cover" style={[styles.whole, { left: 0, width, height: fit.height }]} accessible={false} />
+      ) : (
+        <Image testID="whole-top-picture" source={pictures[picture]} resizeMode="contain" style={[styles.whole, { left: fit.side, width: width - fit.side * 2, height: fit.height }]} accessible={false} />
+      )}
+      {fit.side < 1 || banner ? null : (
         <>
           <View testID="whole-top-side" style={[styles.side, { left: fit.side, experimental_backgroundImage: `linear-gradient(to right, ${shape.ground}, ${clear})` }]} />
           <View testID="whole-top-side" style={[styles.side, { right: fit.side, experimental_backgroundImage: `linear-gradient(to left, ${shape.ground}, ${clear})` }]} />
@@ -85,6 +86,32 @@ export function WholePictureTop({ picture, above, eyebrow, title, foot, footLine
     </View>
   );
 }
+
+/** A picture's own sides on a screen wider than it is drawn (21h-iii-a): the same picture across the whole width, blurred and
+ *  a little darkened, behind the picture itself, so the top still runs edge to edge and never shows as a box. */
+function BlurredSides({ source, width, height }: { source: ImageSourcePropType; width: number; height: number }) {
+  return (
+    <>
+      {/* Told its exact size: an Image laid out by its four edges alone keeps its own size on Android. */}
+      <Image testID="picture-top-blur" source={source} resizeMode="cover" blurRadius={BLUR} style={[styles.blur, { width, height }]} accessible={false} />
+      <View style={[StyleSheet.absoluteFill, styles.blurShade]} />
+    </>
+  );
+}
+
+/** The two seams where a picture meets its own blurred sides, softened so it never reads as a box. */
+function Seams({ side }: { side: number }) {
+  return (
+    <>
+      <View testID="picture-top-seam" style={[styles.seam, { left: side, experimental_backgroundImage: `linear-gradient(to right, ${colours.blurShade}, ${colours.clearShade})` }]} />
+      <View testID="picture-top-seam" style={[styles.seam, { right: side, experimental_backgroundImage: `linear-gradient(to left, ${colours.blurShade}, ${colours.clearShade})` }]} />
+    </>
+  );
+}
+
+/** How soft a picture's blurred sides are, and how wide the softening at its seams. */
+const BLUR = 28;
+const SEAM = 56;
 
 /** The fade over a top picture, and the words and the button that lie on it: on a page that scrolls, they fade as they
  *  near the phone's clock (`FadesAtTop`, 21j). */
@@ -121,7 +148,9 @@ const styles = StyleSheet.create({
   // A picture has a size of its own, so it is told its shape for the width; "cover" then cuts it to
   // fit, and a band shorter than it shows its foot.
   photo: { position: "absolute" },
-  photoSide: { position: "absolute", top: 0, bottom: 0, width: PHOTO_SOFT_SIDE },
+  blur: { position: "absolute", top: 0, left: 0 },
+  seam: { position: "absolute", top: 0, bottom: 0, width: SEAM },
+  blurShade: { backgroundColor: colours.blurShade },
   keepFoot: { bottom: 0 },
   keepTop: { top: 0 },
   whole: { position: "absolute", top: 0 },

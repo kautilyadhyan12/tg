@@ -1,4 +1,4 @@
-import { Image, StyleSheet, View } from "react-native";
+import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { Badge, Card } from "./Card";
 import { boxShade } from "./colours";
 import type { IconName } from "./Icon";
@@ -7,10 +7,11 @@ import { Txt } from "./Txt";
 import { Shown } from "./Waiting";
 
 /** A number in its box, two to a row, its picture standing on the right behind a shade, as on the
- *  Dashboard: its icon, the number, what it counts, and a note under that where there is one. */
-export function StatTile(props: { picture: PictureName; icon: IconName; tone?: "orange" | "gold"; value: string | null; failed?: boolean; label: string; note?: string; say?: string }) {
+ *  Dashboard: its icon, the number, what it counts, and a note under that where there is one. `style`: its share of a wider
+ *  row (four to a row on a tablet, 21h-iii-a). */
+export function StatTile(props: { picture: PictureName; icon: IconName; tone?: "orange" | "gold"; value: string | null; failed?: boolean; label: string; note?: string; say?: string; style?: StyleProp<ViewStyle> }) {
   return (
-    <Card style={styles.stat}>
+    <Card style={[styles.stat, props.style]}>
       <Image source={pictures[props.picture]} resizeMode="contain" style={styles.art} accessible={false} />
       <View style={[StyleSheet.absoluteFill, styles.shade]} />
       <Badge icon={props.icon} tone={props.tone ?? "orange"} />

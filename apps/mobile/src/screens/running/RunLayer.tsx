@@ -26,8 +26,9 @@ import { Icon, type IconName } from "../../look/Icon";
 import { Modal } from "../../look/Modal";
 import { PictureTop } from "../../look/PictureTop";
 import { Sheet } from "../../look/Sheet";
+import { useAcross } from "../../look/Across";
 import { useColumnSide } from "../../look/Sides";
-import { READABLE, READABLE_MOST } from "../../look/sizing";
+import { PAGE_COLUMN, PAGE_MOST, READABLE, READABLE_MOST } from "../../look/sizing";
 import { STRIP_THROTTLE, StripPicture, useTopStrip } from "../../look/TopStrip";
 import { fonts, Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
@@ -558,6 +559,8 @@ function Live({ run, units, kg, onHide }: { run: LiveRun; units: Units; kg: numb
   const insets = useSafeAreaInsets();
   // On a wide screen the map's panel is a column in the middle, as wide as the page's (21h-iii-a); a phone's runs across.
   const panelSide = useColumnSide() - sizes.edge;
+  // The numbers in two halves on a tablet: one box each way of what a phone shows one under another.
+  const wide = useAcross(1, 400, 2) === 2;
   const { session } = useSession();
   const { now, sums } = useLiveNumbers(run, kg);
   // The time since Go less the pauses, which never goes back; the summary's Moving time leaves out
@@ -751,57 +754,65 @@ function Live({ run, units, kg, onHide }: { run: LiveRun; units: Units; kg: numb
         {top}
         <ScrollView style={styles.grow} contentContainerStyle={styles.liveNumbers}>
           {guide === null ? null : <View style={styles.guideOnNumbers}>{guide}</View>}
-          <Txt kind="eyebrow" colour="textFaint">
-            Time
-          </Txt>
-          <Txt style={[styles.bigTime, isPaused ? styles.dim : null]} fit numberOfLines={1}>
-            {clock(moving)}
-          </Txt>
-          <View style={styles.distanceRow}>
-            <View style={styles.grow}>
+          {/* On a tablet the time and distance stand on the left, the rest on the right (21h-iii-a); one under another on a
+              phone. */}
+          <View style={wide ? styles.liveHalves : null}>
+            <View style={wide ? styles.liveHalf : null}>
               <Txt kind="eyebrow" colour="textFaint">
-                Distance
+                Time
               </Txt>
-              <Txt style={[styles.bigDistance, isPaused ? styles.dim : null]} fit numberOfLines={1}>
-                {distance(metres, units)}
-                <Txt style={styles.unit}> {unitWord(units)}</Txt>
+              <Txt style={[styles.bigTime, isPaused ? styles.dim : null]} fit numberOfLines={1}>
+                {clock(moving)}
               </Txt>
-            </View>
-            {indoor !== null ? (
-              <View style={[styles.stepsArt, isPaused ? styles.stepsArtDim : null]} accessible={false}>
-                <Icon name="footprints" size={44} colour="orange" />
+              <View style={styles.distanceRow}>
+                <View style={styles.grow}>
+                  <Txt kind="eyebrow" colour="textFaint">
+                    Distance
+                  </Txt>
+                  <Txt style={[styles.bigDistance, isPaused ? styles.dim : null]} fit numberOfLines={1}>
+                    {distance(metres, units)}
+                    <Txt style={styles.unit}> {unitWord(units)}</Txt>
+                  </Txt>
+                </View>
+                {indoor !== null ? (
+                  <View style={[styles.stepsArt, isPaused ? styles.stepsArtDim : null]} accessible={false}>
+                    <Icon name="footprints" size={44} colour="orange" />
+                  </View>
+                ) : sums !== null && sums.track.length > 1 ? (
+                  <View style={styles.trace}>
+                    <RouteLine track={sums.track} starts={sums.trackStarts} units={units} height={110} marks={false} live={run.phase === "running"} testID="live-route" />
+                  </View>
+                ) : null}
               </View>
-            ) : sums !== null && sums.track.length > 1 ? (
-              <View style={styles.trace}>
-                <RouteLine track={sums.track} starts={sums.trackStarts} units={units} height={110} marks={false} live={run.phase === "running"} testID="live-route" />
+            </View>
+            <View style={wide ? styles.liveHalf : null}>
+              <View style={[styles.pairs, wide ? styles.pairsFirst : null]}>
+                <Figure
+                  label="Current pace"
+                  value={indoor !== null ? indoorPace(perMinute, run.phase === "running", indoor.basis, units) : currentPace(run.points, pacing(run), units, now - run.startedAt)}
+                  unit={paceWord(units)}
+                  dim={isPaused}
+                />
+                {/* No average until there is ground to average: a standing start reads as no pace. */}
+                <Figure label="Average pace" value={pace(moving, metres < 50 ? 0 : metres, units)} unit={paceWord(units)} dim={isPaused} />
               </View>
-            ) : null}
-          </View>
-          <View style={styles.pairs}>
-            <Figure
-              label="Current pace"
-              value={indoor !== null ? indoorPace(perMinute, run.phase === "running", indoor.basis, units) : currentPace(run.points, pacing(run), units, now - run.startedAt)}
-              unit={paceWord(units)}
-              dim={isPaused}
-            />
-            {/* No average until there is ground to average: a standing start reads as no pace. */}
-            <Figure label="Average pace" value={pace(moving, metres < 50 ? 0 : metres, units)} unit={paceWord(units)} dim={isPaused} />
-          </View>
-          {/* Indoors the steps are the run's own number: under the pace, before the heart rate (seen without a scroll). */}
-          {indoor === null ? null : (
-            <View style={styles.pairs}>
-              <Figure label="Steps" value={indoor.stepsOff && indoor.steps <= 0 ? "Off" : runStepsOf(indoor).toLocaleString("en-US")} dim={isPaused} />
-              <Figure label="Steps a minute" value={indoor.stepsOff || perMinute === null ? "--" : String(perMinute)} dim={isPaused} />
+              {/* Indoors the steps are the run's own number: under the pace, before the heart rate (seen without a scroll). */}
+              {indoor === null ? null : (
+                <View style={styles.pairs}>
+                  <Figure label="Steps" value={indoor.stepsOff && indoor.steps <= 0 ? "Off" : runStepsOf(indoor).toLocaleString("en-US")} dim={isPaused} />
+                  <Figure label="Steps a minute" value={indoor.stepsOff || perMinute === null ? "--" : String(perMinute)} dim={isPaused} />
+                </View>
+              )}
+              {heartNowShown.monitor === null ? null : (
+                <View style={styles.pairs}>
+                  <Figure label="Heart rate" value={heartNowShown.bpm === null ? noSignalWords(heartNowShown.bluetooth) : String(heartNowShown.bpm)} {...(heartNowShown.bpm === null ? {} : { unit: "bpm" })} dim={isPaused} />
+                </View>
+              )}
+              <View style={styles.pairs}>
+                <Figure label="Calories" value={String(sums?.kcal ?? 0)} dim={isPaused} />
+                <Figure label={units === "imperial" ? "This mile" : "This km"} value={distance(metres % per, units)} unit={unitWord(units)} dim={isPaused} />
+              </View>
             </View>
-          )}
-          {heartNowShown.monitor === null ? null : (
-            <View style={styles.pairs}>
-              <Figure label="Heart rate" value={heartNowShown.bpm === null ? noSignalWords(heartNowShown.bluetooth) : String(heartNowShown.bpm)} {...(heartNowShown.bpm === null ? {} : { unit: "bpm" })} dim={isPaused} />
-            </View>
-          )}
-          <View style={styles.pairs}>
-            <Figure label="Calories" value={String(sums?.kcal ?? 0)} dim={isPaused} />
-            <Figure label={units === "imperial" ? "This mile" : "This km"} value={distance(metres % per, units)} unit={unitWord(units)} dim={isPaused} />
           </View>
         </ScrollView>
         {controls}
@@ -1129,7 +1140,10 @@ const styles = StyleSheet.create({
   startNow: { alignSelf: "center" },
   // The run
   livePage: { flex: 1, backgroundColor: colours.page, paddingHorizontal: LIVE_SIDE },
-  liveColumn: { ...READABLE, maxWidth: READABLE_MOST - LIVE_SIDE * 2, flex: 1 },
+  liveColumn: { ...PAGE_COLUMN, maxWidth: PAGE_MOST - LIVE_SIDE * 2, flex: 1 },
+  liveHalves: { flexDirection: "row", gap: 40 },
+  liveHalf: { flex: 1, minWidth: 0 },
+  pairsFirst: { borderTopWidth: 0, marginTop: 0, paddingTop: 0 },
   pausedBar: { position: "absolute", top: 0, left: 0, right: 0, height: 5, backgroundColor: colours.orange, boxShadow: shadows.dotGlow },
   liveTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: sizes.press },
   hide: { width: sizes.press, height: sizes.press, alignItems: "center", justifyContent: "center" },
@@ -1237,7 +1251,7 @@ const styles = StyleSheet.create({
   summaryFoot: { paddingTop: 12, paddingHorizontal: sizes.edge, borderTopWidth: 1, borderTopColor: colours.line, backgroundColor: colours.page },
   // On a wide screen, Save and Discard stay as wide as the figures above them (21h-iii-a).
   summaryFootLines: { ...READABLE, maxWidth: READABLE_MOST - sizes.edge * 2, gap: 8 },
-  summaryColumn: { ...READABLE, maxWidth: READABLE_MOST - sizes.edge * 2, gap: 14 },
+  summaryColumn: { ...PAGE_COLUMN, maxWidth: PAGE_MOST - sizes.edge * 2, gap: 14 },
   summaryActions: { flexDirection: "row", alignItems: "center", gap: 16 },
   centred: { alignSelf: "center" },
   centredWords: { textAlign: "center" },

@@ -2,7 +2,7 @@ import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colours, sizes } from "./colours";
-import { READABLE } from "./sizing";
+import { PAGE_COLUMN } from "./sizing";
 import { Icon, type IconName } from "./Icon";
 import { fonts, Txt } from "./Txt";
 
@@ -58,8 +58,8 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colours.line,
   },
-  // The bar runs across the screen; on a wide one its five tabs stay together in the middle.
-  tabs: { ...READABLE, flex: 1, flexDirection: "row" },
+  // The bar runs across the screen; on a wide one its five tabs spread as wide as the page above them.
+  tabs: { ...PAGE_COLUMN, flex: 1, flexDirection: "row" },
   tab: { flex: 1, minHeight: sizes.press, alignItems: "center", justifyContent: "center", gap: 3 },
   icon: {
     width: 52,

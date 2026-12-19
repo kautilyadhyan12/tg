@@ -2,19 +2,44 @@
 // Pure, so tested alone.
 import { sizes } from "./colours";
 
-/** The widest what a page says and asks is drawn (21h-iii-a): its boxes, a box from the bottom, the tabs. On a tablet or an
- *  opened folding phone, turned either way, a page's own picture still runs edge to edge, and the rest stays this wide in
- *  the middle, never stretched across, as Google's guide for big screens asks (its boxes from the bottom stop at 640 too).
- *  Wider than any phone, so a phone's page is as it was. */
+/** The widest a form is drawn (21h-iii-a): a box from the bottom, the sign-in box, setup's questions, a row of buttons. On a
+ *  tablet or an opened folding phone a form stays this wide in the middle, as Google's boxes from the bottom do (640). Wider
+ *  than any phone, so a phone's form is as it was. */
 export const READABLE_MOST = 640;
 
-/** A page's column: as wide as the page, up to `READABLE_MOST`, in the middle. */
+/** A form's column: as wide as the page, up to `READABLE_MOST`, in the middle. */
 export const READABLE = { width: "100%", maxWidth: READABLE_MOST, alignSelf: "center" } as const;
 
-/** How far words laid over a page's own picture stand from the page's sides: the page's edge on a phone; on a wide screen,
- *  in line with the column under the picture, so the title sits over the boxes it heads. */
+/** The widest a page's boxes are drawn (21h-iii-a, Kd's click-through: a 640 column left half a tablet empty). On a wide
+ *  screen the page uses the screen, its boxes two to four a row (`acrossFor`), with a margin only past this; its own picture
+ *  runs edge to edge. Wider than any phone, so a phone's page is as it was. */
+export const PAGE_MOST = 1040;
+
+/** A page's column: as wide as the page, up to `PAGE_MOST`, in the middle. */
+export const PAGE_COLUMN = { width: "100%", maxWidth: PAGE_MOST, alignSelf: "center" } as const;
+
+/** How far a page's boxes stand from the page's sides, and words laid over its picture with them: the page's edge on a phone;
+ *  on a wide screen, in line with the column, so a title sits over the boxes it heads. */
 export function columnSide(pageWidth: number): number {
-  return Math.max(sizes.edge, (pageWidth - READABLE_MOST) / 2 + sizes.edge);
+  return Math.max(sizes.edge, (pageWidth - PAGE_MOST) / 2 + sizes.edge);
+}
+
+/** How many boxes a row of the page holds (21h-iii-a): on a phone, as it always has (`phone`); on a wide screen as many as
+ *  fit at `least` points each, never fewer than a phone's and never more than `most`. */
+export function acrossFor(pageWidth: number, phone: number, least: number, most: number): number {
+  if (!(pageWidth > READABLE_MOST)) return phone;
+  const inside = Math.min(pageWidth, PAGE_MOST) - sizes.edge * 2;
+  const fit = Math.floor((inside + sizes.gap) / (least + sizes.gap));
+  return Math.max(phone, Math.min(most, fit));
+}
+
+/** How much of what the phone keeps clear at a side (its camera's hole on a phone-shaped big screen, the opened iPhone Duo's
+ *  clock) the page still keeps clear itself: none where the column's own margin is already wider, so the page's colour and
+ *  picture run to the screen's edge there (21h-iii-a: a black band ran down a tablet's side). */
+export function sideKept(windowWidth: number, inset: number): number {
+  if (!(inset > 0)) return 0;
+  const margin = Math.max(0, (windowWidth - PAGE_MOST) / 2);
+  return margin >= inset + sizes.edge ? 0 : inset;
 }
 
 /** The most of the screen's height a page's own picture takes. On a tall phone it never binds; on a
@@ -29,13 +54,15 @@ export function floorLineIn(box: { width: number; height: number }, shape: { wid
   return (box.height - shape.height * scale) / 2 + at * scale;
 }
 
-/** The least share of a page's own picture its band shows on a wide screen (21h-iii-a). */
-export const PICTURE_TOP_LEAST_SHOWN = 0.5;
+/** The least share of a page's own picture its band shows on a wide screen (21h-iii-a): a third, so a wide photo (the Running
+ *  page's track, a run's summary) still runs edge to edge, and only a tall one (the camera page's squat) is drawn narrower. */
+export const PICTURE_TOP_LEAST_SHOWN = 1 / 3;
 
 /** How wide a page's own picture is drawn (21h-iii-a): edge to edge, as on every phone, unless the screen is so wide that
- *  its band, cut to its share of the screen's height, would show less than half the picture (a tablet on its side showed
- *  the camera page's squat as the top of a head); then only as wide as shows half, never narrower than the page's column,
- *  in the middle. `tall` is the picture's own shape for the width, `band` how much of it the page shows. */
+ *  its band, cut to its share of the screen's height, would show less than a third of the picture (a tablet on its side
+ *  showed the camera page's squat as the top of a head); then only as wide as shows a third, never narrower than a form's
+ *  column, in the middle, its own picture blurred at its sides. `tall` is the picture's own shape for the width, `band` how
+ *  much of it the page shows. */
 export function pictureTopWidth(width: number, screenHeight: number, tall: number, band: number): number {
   if (width <= READABLE_MOST || !(tall > 0)) return width;
   const shown = (w: number): number => pictureTopHeight(w, screenHeight, band) / (w * tall);
