@@ -569,31 +569,44 @@ d("A declined card tried again, and the cardholder told (real Postgres)", { time
     expect(askedOf(saraCard)).toHaveLength(3);
   });
 
-  it("a try the worker's write refuses is staff's from then on, even once what stopped it is gone (21k: the decline it was listed for is the one cleared)", async () => {
+  it("a worker's write refused for a past member, no card on file or another currency clears the day of the decline it was listed for, and the app does not try that bill again by itself (21k)", async () => {
     const gym = await makeGym(`Refused Gym ${uniq()}`);
     const typeId = await typeOf(gym);
     const today = (await held(gym, await person(gym, "Clock Reader"))).today;
     const noon = new Date(`${today}T18:00:00Z`);
     clock = noon;
-    const paul = await renewingToday(gym, typeId, await person(gym, "Paul Back"));
-    const card = await cardFor(gym, paul.entryId, "insufficient");
+    const paul = await renewingToday(gym, typeId, await person(gym, "Paul Back")); // made a past member
+    const cara = await renewingToday(gym, typeId, await person(gym, "Cara Card")); // her card not in the connected account
+    const ivan = await renewingToday(gym, typeId, await person(gym, "Ivan Money")); // the account in another currency
+    const cards = [await cardFor(gym, paul.entryId, "insufficient"), await cardFor(gym, cara.entryId, "insufficient"), await cardFor(gym, ivan.entryId, "insufficient")];
     await work();
-    // Day 3: the worker lists his bill; before its write a member file marks him a past member, so the write refuses it.
-    // A later file lists him again: the try he lost is staff's, never the app's again by itself.
+    // Day 3: the worker lists the three bills. Before each write, what the write checks is changed for that one bill, so the
+    // write refuses it; then it is put back as it was. Each try refused is staff's from then on.
     clock = new Date(noon.getTime() + 3 * DAY);
     const settings = squareSettings(config(), squareApi);
     if (settings === null) throw new Error("the fake Square is not set up");
-    const listed = (await retryBills(sql, { environment: settings.environment, now: clock, limit: 50, after: null, gymIds: [gym.id] })).find((b) => b.membershipId === paul.membershipId);
-    if (listed === undefined) throw new Error("the day-3 try was not listed");
+    const listed = await retryBills(sql, { environment: settings.environment, now: clock, limit: 50, after: null, gymIds: [gym.id] });
+    const listedFor = (h: Holder) => {
+      const bill = listed.find((b) => b.membershipId === h.membershipId);
+      if (bill === undefined) throw new Error("a day-3 try was not listed");
+      return bill;
+    };
+    const write = async (h: Holder) => expect(await chargeDueBill({ sql, square: settings, log: quiet, now: () => clock }, settings, listedFor(h))).toBeUndefined();
     await sql`UPDATE gym_member_list_entries SET former_at = now() WHERE gym_id = ${gym.id} AND id = ${paul.entryId}`;
-    expect(await chargeDueBill({ sql, square: settings, log: quiet, now: () => clock }, settings, listed)).toBeUndefined();
+    await write(paul);
     await sql`UPDATE gym_member_list_entries SET former_at = NULL WHERE gym_id = ${gym.id} AND id = ${paul.entryId}`;
-    expect((await shown(gym, paul))?.cardDeclined).toMatchObject({ reason: "insufficient_funds", next: null });
+    await sql`UPDATE gym_member_cards SET account_id = 'ELSEWHERE' WHERE gym_id = ${gym.id} AND entry_id = ${cara.entryId}`;
+    await write(cara);
+    await sql`UPDATE gym_member_cards SET account_id = ${gym.acct.merchantId} WHERE gym_id = ${gym.id} AND entry_id = ${cara.entryId}`;
+    await sql`UPDATE gym_payment_connections SET currency = 'CAD' WHERE gym_id = ${gym.id}`;
+    await write(ivan);
+    await sql`UPDATE gym_payment_connections SET currency = 'USD' WHERE gym_id = ${gym.id}`;
+    for (const h of [paul, cara, ivan]) expect((await shown(gym, h))?.cardDeclined).toMatchObject({ reason: "insufficient_funds", next: null });
     for (const n of [3, 4, 7, 8]) {
       clock = new Date(noon.getTime() + n * DAY);
       await work();
     }
-    expect(askedOf(card)).toHaveLength(1);
+    for (const card of cards) expect(askedOf(card), card).toHaveLength(1);
   });
 
   it("the card paying on a later try: paid on day 3, and nothing after", async () => {
