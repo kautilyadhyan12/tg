@@ -534,6 +534,8 @@ export interface DueBill {
   /** The period it is for, or null for a freeze fee. */
   periodIndex: number | null;
   timezone: string;
+  /** A try again: the decline whose day was reached when the bill was listed. Null: the bill's first charge. */
+  declineId: string | null;
 }
 
 /** What makes a bill (alias `b`, its membership `h`, its gym's day and connection `d`) one the app
@@ -602,8 +604,17 @@ interface DueRow {
   bill_id: string;
   period_index: number | null;
   timezone: string;
+  decline_id: string | null;
 }
-const toDue = (r: DueRow): DueBill => ({ gymId: r.gym_id, entryId: r.entry_id, membershipId: r.held_membership_id, billId: r.bill_id, periodIndex: r.period_index, timezone: r.timezone });
+const toDue = (r: DueRow): DueBill => ({
+  gymId: r.gym_id,
+  entryId: r.entry_id,
+  membershipId: r.held_membership_id,
+  billId: r.bill_id,
+  periodIndex: r.period_index,
+  timezone: r.timezone,
+  declineId: r.decline_id,
+});
 
 export interface DueQuery {
   environment: SquareEnvironment;
@@ -620,7 +631,7 @@ export interface DueQuery {
 export async function dueBills(sql: Sql, q: DueQuery): Promise<DueBill[]> {
   const rows = await sql<DueRow[]>`
     WITH ${gymDay(sql, q)}
-    SELECT b.gym_id, h.entry_id, b.held_membership_id, b.id AS bill_id, b.period_index, d.timezone
+    SELECT b.gym_id, h.entry_id, b.held_membership_id, b.id AS bill_id, b.period_index, d.timezone, NULL::uuid AS decline_id
     FROM gym_day d
     JOIN gym_member_bills b ON b.gym_id = d.gym_id AND b.status = 'open' AND b.due_on BETWEEN d.today - 2 AND d.today
     JOIN gym_held_memberships h ON h.gym_id = b.gym_id AND h.id = b.held_membership_id
@@ -651,7 +662,7 @@ const retryPending = (sql: SqlOrTx) => sql`
 export async function retryBills(sql: Sql, q: DueQuery): Promise<DueBill[]> {
   const rows = await sql<DueRow[]>`
     WITH ${gymDay(sql, q)}
-    SELECT b.gym_id, h.entry_id, b.held_membership_id, b.id AS bill_id, b.period_index, d.timezone
+    SELECT b.gym_id, h.entry_id, b.held_membership_id, b.id AS bill_id, b.period_index, d.timezone, x.id AS decline_id
     FROM gym_card_charges x
     JOIN gym_day d ON d.gym_id = x.gym_id AND d.account_id = x.account_id
     JOIN gym_member_bills b ON b.gym_id = x.gym_id AND b.id = x.bill_id
@@ -664,9 +675,10 @@ export async function retryBills(sql: Sql, q: DueQuery): Promise<DueBill[]> {
   return rows.map(toDue);
 }
 
-/** A try again the worker's write refused: the bill's decline no longer sets a day. */
-export async function clearRetry(sql: Sql, gymId: string, billId: string): Promise<void> {
-  await sql`UPDATE gym_card_charges SET next_try_on = NULL WHERE gym_id = ${gymId} AND bill_id = ${billId} AND next_try_on IS NOT NULL`;
+/** A try again the worker's write refused: the decline it was listed for no longer sets a day. Only that one: a charge of
+ *  the bill made since, by another worker or by staff in that moment, keeps the day its own decline set. */
+export async function clearRetry(sql: Sql, gymId: string, declineId: string): Promise<void> {
+  await sql`UPDATE gym_card_charges SET next_try_on = NULL WHERE gym_id = ${gymId} AND id = ${declineId} AND next_try_on IS NOT NULL`;
 }
 
 /** Each of these bills the app would have charged by itself but for a chargeback or a pause, by the worker's own rule: one standing, or
