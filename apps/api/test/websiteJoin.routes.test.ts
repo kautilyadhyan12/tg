@@ -446,13 +446,14 @@ d("Pay online when joining from the website: given once, on the right record, on
     expect(errorOf(inApp)).toBe("in_app");
     expect(await pagesOf(gym.id)).toBe(pagesBefore);
     // A line paid for online on the website that the app does not sell (Q4): the front desk, never "in the app".
-    const deskMonthly = await addType(gym, { name: "Desk Monthly", kind: "recurring", priceMinor: 4500, termCount: 1, termUnit: "month", packClasses: null, packDays: null, soldInApp: false });
-    await showOnPage(gym, [pack, deskMonthly]);
+    // A pack, paid once, so the app could only refuse it for not selling it (a monthly one also needs a card saved in the app).
+    const deskPack = await addType(gym, { name: "Desk 5-class pack", soldInApp: false });
+    await showOnPage(gym, [pack, deskPack]);
     const boEmail = visitor();
     const boEntry = await addRecord(gym, "Bo Lin", boEmail);
     const bo = await signedIn(boEmail, "Bo Lin");
     await sql`INSERT INTO gym_members (gym_id, user_id, entry_id) VALUES (${gym.id}, ${bo.userId}, ${boEntry})`;
-    const deskQ = await quote(gym, deskMonthly, "Bo Lin");
+    const deskQ = await quote(gym, deskPack, "Bo Lin");
     const notInApp = await pay(gym, deskQ, { name: "Bo Lin", email: boEmail, code: await askCode(gym, boEmail) });
     expect(notInApp.statusCode, notInApp.body).toBe(409);
     expect(JSON.parse(notInApp.body)).toMatchObject({ error: "in_app", message: WEBSITE_JOIN_WORDS.in_app_desk("Web Join Records") });
@@ -460,16 +461,17 @@ d("Pay online when joining from the website: given once, on the right record, on
     // And the app does not sell it: not on Bo's list, and a Buy with exactly what the website showed is refused, no page made.
     const boList = JSON.parse((await send("GET", `/v1/orgs/${gym.id}/for-sale`, bo.cookies)).body) as { items: { typeId: string }[] };
     expect(boList.items.map((i) => i.typeId)).toContain(pack);
-    expect(boList.items.map((i) => i.typeId)).not.toContain(deskMonthly);
+    expect(boList.items.map((i) => i.typeId)).not.toContain(deskPack);
     const linksBefore = square.links.size;
     const appBuy = await send("POST", `/v1/orgs/${gym.id}/for-sale/purchases`, bo.cookies, {
       requestKey: randomUUID(),
-      typeId: deskMonthly,
+      typeId: deskPack,
       amountMinor: deskQ.line.firstPayment.amountMinor,
       factsKey: deskQ.line.factsKey,
       agreement: null,
     });
     expect(appBuy.statusCode, appBuy.body).toBe(409);
+    expect(errorOf(appBuy)).toBe("app_payment_changed");
     expect(square.links.size).toBe(linksBefore);
     expect(await pagesOf(gym.id)).toBe(pagesBefore);
 
