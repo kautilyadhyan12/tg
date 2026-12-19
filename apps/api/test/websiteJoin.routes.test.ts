@@ -587,9 +587,23 @@ d("Pay online when joining from the website: given once, on the right record, on
     const kaiEntry = (await recordsWith(gym.id, kai.email))[0]?.id ?? "";
     expect((await paymentsOn(gym.id, kaiEntry)).map((p) => p.amount_minor)).toEqual([kaiQ.line.firstPayment.amountMinor]);
 
+    // Why a line switched on is not paid for online, as Your website reads it from the server: its price in other money than
+    // Square takes; then the plan cancelled; then Square disconnected (below). A line switched off never has a reason.
+    const euroPack = await addType(gym, { name: "Euro pack" });
+    await sql`UPDATE gym_membership_types SET currency = 'EUR' WHERE id = ${euroPack}`;
+    const reasons = async () => {
+      const page = gymPageResponseSchema.parse(JSON.parse((await send("GET", `/v1/orgs/${gym.id}/page`, gym.owner.cookies)).body)).page.memberships;
+      return Object.fromEntries(page.filter((m) => [pack, deskOnly, euroPack].includes(m.typeId)).map((m) => [m.name, [m.online, m.whyNotOnline]]));
+    };
+    expect(await reasons()).toEqual({ "10-class pack": [true, null], "Desk pack": [false, null], "Euro pack": [false, "currency"] });
+    await sql`UPDATE subscriptions SET status = 'canceled' WHERE owner_type = 'gym' AND owner_id = ${gym.id}`;
+    expect(await reasons()).toEqual({ "10-class pack": [false, "plan"], "Desk pack": [false, null], "Euro pack": [false, "plan"] });
+    await sql`UPDATE subscriptions SET status = 'trialing' WHERE owner_type = 'gym' AND owner_id = ${gym.id}`;
+
     // Disconnected from Square: the page offers no Pay online, and no code is sent.
     await freshen(sql, gym.owner.cookies);
     expect((await send("DELETE", `/v1/orgs/${gym.id}/payments/square`, gym.owner.cookies)).statusCode).toBe(200);
+    expect(await reasons()).toEqual({ "10-class pack": [false, "square"], "Desk pack": [false, null], "Euro pack": [false, "square"] });
     const after = publicGymPageResponseSchema.parse(JSON.parse((await send("GET", `/v1/public/gyms/${gym.slug}`, {})).body)).page.memberships;
     expect(after.every((m) => !m.online)).toBe(true);
     const sentBefore = codeMails.length;
