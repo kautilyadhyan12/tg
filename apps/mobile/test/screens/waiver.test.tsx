@@ -170,6 +170,30 @@ describe("the worst thing: a waiver said to be signed that was not, or words sig
     expect(screen.queryByText("You signed Iron House’s waiver.")).toBeNull();
   });
 
+  it("an 18th birthday while the page was open: the parent's name goes, the member's own box shows and the page says why (14e-ii-b)", async () => {
+    let reads = 0;
+    const server = fakeServer({
+      "/v1/auth/refresh": ok({ tokens: tokens(2) }),
+      "/v1/orgs/mine": ok({ orgs: [org(IRON, "to_sign")], formerOrgs: [] }),
+      [readPath(IRON)]: () => {
+        reads += 1;
+        return { status: 200, body: { ...mineOf(IRON, IRON_V1), minor: reads === 1 } };
+      },
+      [signPath(IRON)]: () => refusal(409, "person_signs", WAIVER_WORDS.person_signs),
+    });
+    await openGym(server.ask);
+    await fireEvent.press(await screen.findByTestId(`waiver-ask-${IRON.id}`));
+    await fireEvent.changeText(await screen.findByLabelText(WAIVER_GUARDIAN_NAME_LABEL), "Ruth Patel");
+    await fireEvent.press(screen.getByLabelText(WAIVER_GUARDIAN_AGREE_LABEL));
+    await fireEvent.press(screen.getByLabelText("Sign Iron House's waiver"));
+    expect(await screen.findByLabelText("Full name")).toBeTruthy();
+    expect(screen.getByText(WAIVER_WORDS.person_signs)).toBeTruthy();
+    expect(screen.queryByText(WAIVER_GUARDIAN_LINE)).toBeNull();
+    expect(screen.getByLabelText("Full name").props.value).toBe("");
+    expect(screen.getByLabelText("Full name").props.autoComplete).toBe("name");
+    expect(screen.getByLabelText("Sign Iron House's waiver")).toBeDisabled();
+  });
+
   it("an answer that names another business is never shown, or signed, under this one", async () => {
     const server = fakeServer({
       "/v1/auth/refresh": ok({ tokens: tokens(2) }),

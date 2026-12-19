@@ -116,6 +116,8 @@ function Body({ place, onClose, onSigned }: { place: WaiverPlace; onClose: () =>
   const minor = view?.minor === true;
   const toSign = view !== null && view.waiver !== null && view.signed === null ? view.waiver : null;
   const ready = waiverReadyToSign(name, agreed);
+  // "A parent or guardian signs" is said once: over the parent's box once it shows, at the foot until then.
+  const said = minor && problem === WAIVER_GUARDIAN_LINE ? "" : problem;
 
   const sign = async () => {
     if (toSign === null || !ready || busy) return;
@@ -133,8 +135,7 @@ function Body({ place, onClose, onSigned }: { place: WaiverPlace; onClose: () =>
       onSigned(place.id);
       return;
     }
-    // "A parent or guardian signs" is the line the box now shows over the parent's name: said there, once.
-    setProblem(answer.kind === "refused" ? (answer.error === "guardian_needed" ? "" : answer.message) : NO_ANSWER);
+    setProblem(answer.kind === "refused" ? answer.message : NO_ANSWER);
     // The business changed or stopped its waiver while this was open: show what it asks now. Or who signs changed (a
     // date of birth changed, or an 18th birthday came): the name was the wrong person's, so it goes too.
     const resign = answer.kind === "refused" && (answer.error === "guardian_needed" || answer.error === "person_signs");
@@ -180,7 +181,7 @@ function Body({ place, onClose, onSigned }: { place: WaiverPlace; onClose: () =>
   const foot =
     toSign === null ? undefined : (
       <>
-        {problem === "" ? null : <Txt colour="badText">{problem}</Txt>}
+        {said === "" ? null : <Txt colour="badText">{said}</Txt>}
         <Button label="Sign" wide busy={busy} disabled={busy || !ready} say={`Sign ${place.name}'s waiver`} onPress={() => void sign()} />
         {ready ? null : (
           <Txt kind="tiny" style={styles.centre}>

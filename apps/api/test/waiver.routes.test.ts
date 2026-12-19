@@ -313,6 +313,8 @@ d("a gym's waiver (real Postgres)", () => {
       expect(await signersAt(gym)).toEqual([{ user_id: uma.userId, signed_name: "Ruth Young", signer: "guardian" }]);
       expect((await myWaiver(gym, uma)).signed).toEqual({ name: "Ruth Young", at: expect.any(String) as string, signer: "guardian" });
       expect((await personPage(gym, umaEntry)).members).toMatchObject([{ userId: uma.userId, waiverSigned: { name: "Ruth Young", signer: "guardian" } }]);
+      // Her own download says who signed it (round one, T3).
+      expect((await buildUserExport({ sql }, uma.userId)).data["gym_waiver_signatures"]).toMatchObject([{ gym_name: "Kids Lift", signed_name: "Ruth Young", signer: "guardian" }]);
 
       // Wes is an adult by his own date of birth, but the one record at his address says 17: a parent signs for it.
       await addInvited(gym, { fullName: "Wes Young", email: addr("worst-wes") });
@@ -338,6 +340,7 @@ d("a gym's waiver (real Postgres)", () => {
       const boOwn = await join(bo, boInvite.id, { waiver: { id: v1, name: "Bo Young", signer: "person" } });
       expect([boOwn.statusCode, errorOf(boOwn).error]).toEqual([409, "guardian_needed"]);
       expect(await isMember(gym, bo)).toBe(false);
+      expect((await join(bo, boInvite.id, { waiver: { id: v1, name: "Jo Young", signer: "guardian" } })).statusCode).toBe(200);
 
       // Vic, 17, joins from a phone built before 14e-ii-b, which sends his own name and no signer: he joins, nothing is
       // kept, and nowhere says he signed. On the Gym tab his own signature is refused, and his father's is kept.
@@ -374,6 +377,17 @@ d("a gym's waiver (real Postgres)", () => {
       const adaPage = (await personPage(gym, adaEntry)).members[0]?.waiverSigned;
       expect(adaPage).toEqual({ name: "Ada Grown", at: expect.any(String) as string });
       const v2 = savedId(await save(gym, CHANGED));
+      // The Gym tab reads Wes (his record says 17) and Bo (another business's list says 17) as Join does (round one, T2).
+      for (const [who, parent] of [
+        [wes, "Pat Young"],
+        [bo, "Jo Young"],
+      ] as const) {
+        expect(await myWaiver(gym, who)).toMatchObject({ minor: true, signed: null });
+        const ownSign = await sign(gym, who, { waiverId: v2, name: "Own Name", signer: "person" });
+        expect([ownSign.statusCode, errorOf(ownSign).error]).toEqual([409, "guardian_needed"]);
+        expect((await sign(gym, who, { waiverId: v2, name: parent, signer: "guardian" })).statusCode).toBe(200);
+        expect((await myWaiver(gym, who)).signed).toMatchObject({ name: parent, signer: "guardian" });
+      }
       const parentForAdult = await sign(gym, ada, { waiverId: v2, name: "Mum Grown", signer: "guardian" });
       expect([parentForAdult.statusCode, errorOf(parentForAdult).error]).toEqual([409, "person_signs"]);
       expect((await signersAt(gym)).filter((row) => row.user_id === ada.userId).map((row) => [row.signed_name, row.signer])).toEqual([["Ada Grown", "person"]]);
@@ -391,6 +405,17 @@ d("a gym's waiver (real Postgres)", () => {
         expect([eveParent.statusCode, errorOf(eveParent).error]).toEqual([409, "person_signs"]);
         expect((await join(eve, eveInvite.id, { waiver: { id: v2, name: "Eve Today", signer: "person" } })).statusCode).toBe(200);
       }
+      // The business's record of each signature says who signed, at Join and on the Gym tab (round one, T5).
+      const noted = await sql<{ actor: string; via: string; signer: string }[]>`
+        SELECT actor_user_id AS actor, meta->>'via' AS via, meta->>'signer' AS signer FROM audit_log
+        WHERE gym_id = ${gym.id} AND action = 'org.waiver_signed' AND actor_user_id = ANY(${[uma.userId, vic.userId, ada.userId]}::uuid[])`;
+      expect(noted.map((row) => [row.actor, row.via, row.signer]).sort()).toEqual(
+        [
+          [uma.userId, "join", "guardian"],
+          [vic.userId, "app", "guardian"],
+          [ada.userId, "join", "person"],
+        ].sort(),
+      );
       // Nobody under 18 has a signature of their own anywhere.
       const minors = [uma.userId, wes.userId, bo.userId, vic.userId];
       expect((await signersAt(gym)).filter((row) => minors.includes(row.user_id) && row.signer !== "guardian")).toEqual([]);

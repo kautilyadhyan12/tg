@@ -249,6 +249,57 @@ describe("the worst thing: nobody is put into a gym they did not press Join for,
     ]);
   });
 
+  it("an 18th birthday while it was open: the parent's name goes, the member's own box shows, the page says why, and Join sends their own", async () => {
+    let reads = 0;
+    const server = await signIn({
+      "/v1/orgs/invitations": () => {
+        reads += 1;
+        return waiting(invitation(IRON, { waiver: WAIVER, minor: reads === 1 }))(undefined);
+      },
+      [accept(IRON_ID)]: (body) =>
+        JSON.stringify(body).includes('"person"') ? joinedTo(IRON) : refusal(409, "person_signs", WAIVER_WORDS.person_signs),
+    });
+    await review("Iron House");
+    await fireEvent.changeText(await screen.findByLabelText(WAIVER_GUARDIAN_NAME_LABEL), "Asha Kumar");
+    await fireEvent.press(screen.getByRole("checkbox", { name: WAIVER_GUARDIAN_AGREE_LABEL }));
+    await press("Join Iron House");
+    const ownName = await screen.findByLabelText("Full name");
+    expect(screen.getByText(WAIVER_WORDS.person_signs)).toBeTruthy();
+    expect(screen.queryByText(WAIVER_GUARDIAN_LINE)).toBeNull();
+    expect(ownName.props.value).toBe("");
+    expect(disabled("Join Iron House")).toBe(true);
+    await fireEvent.changeText(ownName, "Ravi Kumar");
+    await fireEvent.press(screen.getByRole("checkbox", { name: WAIVER_AGREE_LABEL }));
+    await press("Join Iron House");
+    expect(await screen.findByText("You’re a member of Iron House.")).toBeTruthy();
+    const bodies = server.asked.filter((one) => one.path === accept(IRON_ID)).map((one) => one.body);
+    expect(bodies).toEqual([
+      { waiver: { id: WAIVER.id, name: "Asha Kumar", signer: "guardian" } },
+      { waiver: { id: WAIVER.id, name: "Ravi Kumar", signer: "person" } },
+    ]);
+  });
+
+  it("who signs changed and the second read fails: the server's answer alone puts the parent's box up, and its sentence is said once", async () => {
+    let reads = 0;
+    const server = await signIn({
+      "/v1/orgs/invitations": () => {
+        reads += 1;
+        return reads === 1 ? waiting(invitation(IRON, { waiver: WAIVER, minor: false }))(undefined) : refusal(500, "internal", "Something went wrong");
+      },
+      [accept(IRON_ID)]: () => refusal(409, "guardian_needed", WAIVER_WORDS.guardian_signs),
+    });
+    await review("Iron House");
+    await fireEvent.changeText(await screen.findByLabelText("Full name"), "Ravi Kumar");
+    await fireEvent.press(screen.getByRole("checkbox", { name: WAIVER_AGREE_LABEL }));
+    await press("Join Iron House");
+    const parentName = await screen.findByLabelText(WAIVER_GUARDIAN_NAME_LABEL);
+    expect(parentName.props.value).toBe("");
+    expect(screen.getAllByText(WAIVER_WORDS.guardian_signs)).toHaveLength(1);
+    expect(screen.getByText(WAIVER.text)).toBeTruthy();
+    expect(disabled("Join Iron House")).toBe(true);
+    expect(server.asked.filter((one) => one.path === accept(IRON_ID))).toHaveLength(1);
+  });
+
   it("a gym that cannot take members has no Join, says so, and can still be declined", async () => {
     const server = await signIn({
       "/v1/orgs/invitations": waiting(invitation(IRON, { canTakeMembers: false })),

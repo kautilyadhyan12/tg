@@ -183,6 +183,8 @@ function InvitationReview({
   const collapsed = notMe && !mistake;
   const plan = invitation.yourPlan !== null && invitation.canTakeMembers ? yourPlanWords(gym.name, invitation.yourPlan) : null;
   const waiverReady = waiver === null || waiverReadyToSign(signedName, agreed);
+  // "A parent or guardian signs" is said once: over the parent's box once it shows, at the foot until then.
+  const said = minor && waiver !== null && problem === WAIVER_GUARDIAN_LINE ? "" : problem;
   const canJoin = invitation.canTakeMembers && !collapsed;
 
   const join = async () => {
@@ -194,8 +196,7 @@ function InvitationReview({
       setJoined({ name: answer.data.gym.name, featuresOn: answer.data.featuresOn !== false });
       onAnswered("joined");
     } else {
-      // "A parent or guardian signs" is the line the box now shows over the parent's name: said there, once.
-      setProblem(answer.kind === "refused" ? (answer.error === "guardian_needed" ? "" : answer.message) : NO_ANSWER);
+      setProblem(answer.kind === "refused" ? answer.message : NO_ANSWER);
       // The gym wrote or changed its waiver after this was read: its new words are shown to agree to. Or who signs
       // changed (a date of birth changed, or an 18th birthday came): the name was the wrong person's, so it goes too.
       const resign = answer.kind === "refused" && (answer.error === "guardian_needed" || answer.error === "person_signs");
@@ -254,7 +255,7 @@ function InvitationReview({
 
   const foot = (
     <>
-      {problem === "" ? null : <Txt colour="badText">{problem}</Txt>}
+      {said === "" ? null : <Txt colour="badText">{said}</Txt>}
       {canJoin ? (
         <>
           <Button
