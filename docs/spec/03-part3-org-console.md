@@ -7476,10 +7476,13 @@ online payment there (Q4; until then, the lines sold in the app), Join offers **
 - Your website turns it on or off (Q4; Kd, 2026-12-19): each membership in the "Your memberships" question and its box
   is a box of its own, with **Online payment**, On or Off, a switch and one line saying what visitors do ("Visitors
   choose: pay online when they join, or pay at the front desk." / "Visitors send their details and pay at the front
-  desk."). It is the website's own setting, saved with its Save by whoever may save the website, never a free line or a
-  trial, in the business's history; Sell in the app is the app's and is not changed by it. A line made free on the price
-  list stops being paid online. While Square is not set up, a line that is Off says so with Connect Square, and one that
-  is On says Waiting for Square and can still be turned off.
+  desk."). It is the website's own setting, saved with its Save by whoever may save the website (only the switches
+  changed are sent), never a free line or a trial, in the business's history; Sell in the app is the app's and is not
+  changed by it. A line made free on the price list stops being paid online, in its history too. While Square is not set
+  up, a line that is Off says so with Connect Square, and one that is On says Waiting for Square and can still be turned
+  off. A saved line says On only when visitors can pay for it now; otherwise Not working, with the reason (its price not in
+  Square's money, no plan, Square to reconnect). A member the app holds who pays on the website for a line the app does
+  not sell is sent to the front desk.
 - The visitor gives a name and an email, and proves the email with a code sent to it (hashed, ten minutes, one
   use, the entry points' own limits), so a paid membership never lands on a mistyped or a stranger's address;
   reads the business's agreement and ticks it, as the phone's Buy does; then pays on Square's own page. The
