@@ -16,6 +16,7 @@ import {
 import { Button } from "../../look/Button";
 import { Card } from "../../look/Card";
 import { colours, orangeGradient, shadows, sizes } from "../../look/colours";
+import { PAGE_FILL } from "../../look/sizing";
 import { Icon } from "../../look/Icon";
 import { fonts, Txt } from "../../look/Txt";
 import { clearComments, setUpdatesOpen } from "../../notifications/phone";
@@ -75,7 +76,8 @@ export function UpdatesPage({ place, onClose }: { place: UpdatesPlace | null; on
   return (
     <Modal visible={place !== null} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <View testID="updates-page" accessibilityViewIsModal style={[styles.page, { paddingTop: insets.top }]}>
-        {place === null ? null : <UpdatesBody key={`${place.id}:${place.postId ?? ""}`} place={place} onClose={onClose} bottom={insets.bottom} />}
+        {/* On a wide screen the page's insides stay a column in the middle (21h-iii-a). */}
+        <View style={PAGE_FILL}>{place === null ? null : <UpdatesBody key={`${place.id}:${place.postId ?? ""}`} place={place} onClose={onClose} bottom={insets.bottom} />}</View>
       </View>
     </Modal>
   );

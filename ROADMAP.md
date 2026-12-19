@@ -809,7 +809,10 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 21h. **Google Play's three notes for the next version** (Kd, 2026-12-05, `rulings/2026-12-05-release-487003.md`); none stops production; 21h-i before 21e-vi.
       - 21h-i. [x] **The store version's code shrunk and scrambled** · merged 2026-12-18 · PR #855
       - 21h-ii. [ ] **No old Android 15 window settings**: ours changed, a library's patched until it ships its own fix.
-      - 21h-iii. [ ] **KWAZO on big screens**: every screen sideways on a tablet and an opened folding phone, then no upright lock there.
+      - 21h-iii. **KWAZO on every device and shape** (Kd, 2026-12-19: *"it should work in all devices and shapes"*, `rulings/2026-12-19-21h-iii-a.md`; split in three, the line as first written in `handoff/2026-12-19-21h-iii-a.md`): phones upright; tablets, opened folding phones and the iPad turn.
+        - 21h-iii-a. [ ] **The look on big screens, and the main pages sideways**: a phone upright by its size, a big screen turns, pages a column in the middle, the camera set up again when turned; sign-in, setup, the five tabs, the camera and a run walked sideways on a tablet and an opened folding phone.
+        - 21h-iii-b. [ ] **Every other page sideways**: Food's, the Gym's, the Library's, Progress, Achievements, sharing, KWAZO Pro and Running's pages, walked the same way and put right.
+        - 21h-iii-c. [ ] **KWAZO on iPad**: an iPad app too, turning at any window size, the iPhone upright; the iPad on the iPhone walk's list and its App Store pictures; before anything goes to Apple (41m).
     - 21i. **Extra photo scans for a member of an Indian business** (Kd, 2026-12-09, `rulings/2026-12-09-business-prices-plan.md`; the plan in `handoff/2026-12-09-business-prices-plan.md`): 100 scans for ₹49, paid once through the store. After 21e-i, 21e-ii and Stage 3's 4b; its two extra passes ride 21e-v if that has not run.
       - 21i-i. [x] **A pack bought on Google Play reaches the server** · merged 2026-12-15 · PR #831
       - 21i-ii. [x] **Buy more scans on the phone** · merged 2026-12-16 · PR #833

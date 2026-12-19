@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
-import { Image, StyleSheet, View } from "react-native";
+import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { pictureFadeLight, pictureFadeUnderWords, pictureShadeUnderWords, sizes } from "./colours";
+import { colours, pictureFadeLight, pictureFadeUnderWords, pictureShadeUnderWords, sizes } from "./colours";
 import { pictures, wholeTops, type PictureName, type WholeTopName } from "./pictures";
-import { pictureTopHeight, wholeTopFit } from "./sizing";
+import { columnSide, pictureTopHeight, pictureTopSplit, wholeTopFit } from "./sizing";
 import { FadesAtTop, OnPicture } from "./TopStrip";
 import { Txt } from "./Txt";
 import { usePageSize } from "./Sides";
@@ -24,6 +24,8 @@ interface TopWords {
 }
 
 interface PictureTopProps extends TopWords {
+  /** The column the words line up with on a wide screen: a page's, unless what lies under the picture is a form's. */
+  column?: number;
   picture: PictureName;
   /** Its height for the phone's width: 0.6 is a band, 0.9 nearly a square. */
   tall: number;
@@ -35,16 +37,22 @@ interface PictureTopProps extends TopWords {
 /** A page's own picture: edge to edge from the top of the phone, running into the page under it.
  *  Never a box of its own. The page's first words lie over it. On a wide screen it takes part of the
  *  screen's height and keeps its foot, where its figures and words are. */
-export function PictureTop({ picture, tall, band, above, eyebrow, title, foot, footLines = false, fade = "words" }: PictureTopProps) {
+export function PictureTop({ picture, tall, band, above, eyebrow, title, foot, footLines = false, fade = "words", column }: PictureTopProps) {
   const { width, height } = usePageSize();
-  const full = Math.round(width * tall);
+  const bandHeight = pictureTopHeight(width, height, band ?? tall);
+  // On a wide screen where the band would show too little of it, the picture stands whole at the band's right (21h-iii-a).
+  const split = pictureTopSplit(width, height, tall, band ?? tall);
   return (
-    <View style={{ height: pictureTopHeight(width, height, band ?? tall) }}>
+    <View style={[{ height: bandHeight }, split === null ? null : styles.splitGround]}>
       {/* The picture alone is cut to the band; the words and the button on it never are. */}
       <View style={[StyleSheet.absoluteFill, styles.clip]}>
-        <Image source={pictures[picture]} resizeMode="cover" style={[styles.photo, band === undefined ? styles.keepFoot : styles.keepTop, { height: full }]} accessible={false} />
+        {split === null ? (
+          <Image testID="picture-top-photo" source={pictures[picture]} resizeMode="cover" style={[styles.photo, band === undefined ? styles.keepFoot : styles.keepTop, { height: Math.round(width * tall), left: 0, width }]} accessible={false} />
+        ) : (
+          <WholeAtRight source={pictures[picture]} width={split} height={bandHeight} ground={colours.page} />
+        )}
       </View>
-      <Over above={above} eyebrow={eyebrow} title={title} foot={foot} footLines={footLines} fade={fade} />
+      <Over above={above} eyebrow={eyebrow} title={title} foot={foot} footLines={footLines} fade={fade} {...(column === undefined ? {} : { column })} />
     </View>
   );
 }
@@ -60,11 +68,19 @@ export function WholePictureTop({ picture, above, eyebrow, title, foot, footLine
   const shape = wholeTops[picture];
   const fit = wholeTopFit(width, height, shape, most);
   const clear = `${shape.ground}00`;
+  // A painting to its edges, on a screen so much wider than it that its sides would show, stands whole at the band's right,
+  // the page's colour running into it from the left under the words (21h-iii-a); a few points short of the width it stays in
+  // the middle (31j).
+  const atRight = "sides" in shape && fit.side > SOFT_SIDE;
   return (
     <View testID="whole-top" style={[styles.clip, { height: fit.height, backgroundColor: shape.ground }]}>
-      {/* Told its exact size and place: an Image laid out by its four edges alone keeps its own size on Android. */}
-      <Image testID="whole-top-picture" source={pictures[picture]} resizeMode="contain" style={[styles.whole, { left: fit.side, width: width - fit.side * 2, height: fit.height }]} accessible={false} />
-      {fit.side < 1 ? null : (
+      {atRight ? (
+        <WholeAtRight source={pictures[picture]} width={width - fit.side * 2} height={fit.height} ground={shape.ground} testID="whole-top-picture" />
+      ) : (
+        // Told its exact size and place: an Image laid out by its four edges alone keeps its own size on Android.
+        <Image testID="whole-top-picture" source={pictures[picture]} resizeMode="contain" style={[styles.whole, { left: fit.side, width: width - fit.side * 2, height: fit.height }]} accessible={false} />
+      )}
+      {fit.side < 1 || atRight ? null : (
         <>
           <View testID="whole-top-side" style={[styles.side, { left: fit.side, experimental_backgroundImage: `linear-gradient(to right, ${shape.ground}, ${clear})` }]} />
           <View testID="whole-top-side" style={[styles.side, { right: fit.side, experimental_backgroundImage: `linear-gradient(to left, ${shape.ground}, ${clear})` }]} />
@@ -75,22 +91,40 @@ export function WholePictureTop({ picture, above, eyebrow, title, foot, footLine
   );
 }
 
+/** A picture standing whole at the right of a wide screen's band (21h-iii-a): never cut and never a box, the page's colour
+ *  (`ground`) running into it from the left, where the page's words lie. */
+function WholeAtRight({ source, width, height, ground, testID = "picture-top-photo" }: { source: ImageSourcePropType; width: number; height: number; ground: string; testID?: string }) {
+  const blend = Math.round(Math.min(width * BLEND_SHARE, BLEND_MOST));
+  return (
+    <>
+      {/* Told its exact size and place: an Image laid out by its four edges alone keeps its own size on Android. */}
+      <Image testID={testID} source={source} resizeMode="cover" style={[styles.atRight, { width, height }]} accessible={false} />
+      <View testID="picture-top-blend" style={[styles.blend, { right: width - blend, width: blend, experimental_backgroundImage: `linear-gradient(to right, ${ground}, ${ground}00)` }]} />
+    </>
+  );
+}
+
+/** How much of a picture standing at the right melts into the page's colour on its left. */
+const BLEND_SHARE = 0.35;
+const BLEND_MOST = 220;
+
 /** The fade over a top picture, and the words and the button that lie on it: on a page that scrolls, they fade as they
  *  near the phone's clock (`FadesAtTop`, 21j). */
-function Over({ above, eyebrow, title, foot, footLines, fade }: TopWords) {
+function Over({ above, eyebrow, title, foot, footLines, fade, column }: TopWords & { column?: number }) {
   const insets = useSafeAreaInsets();
+  const side = columnSide(usePageSize().width, column);
   return (
     <>
       <View style={[StyleSheet.absoluteFill, fade === "words" || fade === undefined ? styles.fade : styles.fadeLight]} />
       {fade === "lightWords" ? <View style={[StyleSheet.absoluteFill, styles.shadeWords]} /> : null}
       {above === undefined ? null : (
-        <FadesAtTop testID="picture-above" style={[styles.above, { top: insets.top + 12 }]}>
+        <FadesAtTop testID="picture-above" style={[styles.above, { top: insets.top + 12, left: side, right: side }]}>
           {above}
         </FadesAtTop>
       )}
       {eyebrow === undefined && title === undefined && foot === undefined ? null : (
         // The title and the foot each fade as themselves near the clock: a button under a title stays while the title goes.
-        <OnPicture testID="picture-words" style={styles.words}>
+        <OnPicture testID="picture-words" style={[styles.words, { left: side, right: side }]}>
           {eyebrow === undefined && title === undefined ? null : (
             <FadesAtTop testID="picture-title" style={styles.titleLines}>
               {eyebrow === undefined ? null : <Txt kind="eyebrow">{eyebrow}</Txt>}
@@ -108,7 +142,10 @@ const styles = StyleSheet.create({
   clip: { overflow: "hidden" },
   // A picture has a size of its own, so it is told its shape for the width; "cover" then cuts it to
   // fit, and a band shorter than it shows its foot.
-  photo: { position: "absolute", left: 0, right: 0, width: "100%" },
+  photo: { position: "absolute" },
+  atRight: { position: "absolute", top: 0, right: 0 },
+  blend: { position: "absolute", top: 0, bottom: 0 },
+  splitGround: { backgroundColor: colours.page },
   keepFoot: { bottom: 0 },
   keepTop: { top: 0 },
   whole: { position: "absolute", top: 0 },

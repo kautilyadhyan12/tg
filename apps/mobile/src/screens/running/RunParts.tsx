@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HEIGHT_MAP_CREDITS, type RunDistanceFrom, type RunSplit, type Units } from "@app/shared";
+import { useAcross } from "../../look/Across";
 import { colours, orangeGradient, shadows, sizes } from "../../look/colours";
 import { useDoneBar } from "../../look/DoneBar";
 import { Icon } from "../../look/Icon";
@@ -46,6 +47,12 @@ export function RunFigures({ distanceM, movingS, elapsedS, leftOutM, leftOutS, k
   // Pauses and standing with no pause pressed alike: a saved run keeps no difference between them, so
   // the line says Stopped, never Paused (Kd, 37h's walk: 9:23 read as paused where 3:20 was a pause).
   const stoppedS = Math.max(0, elapsedS - movingS - leftOutS);
+  // Two a row on a phone; the four in one row on a tablet (21h-iii-a).
+  const four = useAcross(2, 200, 4) === 4;
+  const moving = <Tile value={clock(movingS)} label="Moving time" />;
+  const total = <Tile value={clock(elapsedS)} label="Total time" />;
+  const avg = <Tile value={pace(movingS, distanceM < 50 ? 0 : distanceM, units)} label={`Avg pace ${paceWord(units)}`} />;
+  const burned = <Tile value={String(kcal)} label="Calories" />;
   return (
     <>
       <Txt style={styles.km} fit numberOfLines={1}>
@@ -59,14 +66,25 @@ export function RunFigures({ distanceM, movingS, elapsedS, leftOutM, leftOutS, k
           <Txt kind="small" colour="textSoft">{`From ${fromApp}`}</Txt>
         </View>
       )}
-      <View style={styles.three}>
-        <Tile value={clock(movingS)} label="Moving time" />
-        <Tile value={clock(elapsedS)} label="Total time" />
-      </View>
-      <View style={styles.three}>
-        <Tile value={pace(movingS, distanceM < 50 ? 0 : distanceM, units)} label={`Avg pace ${paceWord(units)}`} />
-        <Tile value={String(kcal)} label="Calories" />
-      </View>
+      {four ? (
+        <View style={styles.three}>
+          {moving}
+          {total}
+          {avg}
+          {burned}
+        </View>
+      ) : (
+        <>
+          <View style={styles.three}>
+            {moving}
+            {total}
+          </View>
+          <View style={styles.three}>
+            {avg}
+            {burned}
+          </View>
+        </>
+      )}
       {heart === null ? null : (
         <View style={styles.three}>
           <Tile value={`${String(heart.avg)} bpm`} label="Avg heart rate" />

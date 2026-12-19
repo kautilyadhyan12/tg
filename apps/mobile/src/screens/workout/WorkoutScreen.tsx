@@ -9,7 +9,7 @@ import { Icon } from "../../look/Icon";
 import { useReducedMotion } from "../../look/Motion";
 import { PictureTop } from "../../look/PictureTop";
 import { PictureGround } from "../../look/PictureGround";
-import { workoutPictureHeight } from "../../look/sizing";
+import { READABLE, READABLE_MOST, workoutPictureHeight } from "../../look/sizing";
 import { Sheet } from "../../look/Sheet";
 import { FadesAtTop, STRIP_THROTTLE, StripPicture, useStripBlackFoot, useTopStrip } from "../../look/TopStrip";
 import { fonts, Txt } from "../../look/Txt";
@@ -316,6 +316,7 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
               above={top}
               eyebrow={eyebrowWords(run)}
               title={exercise.name}
+              column={READABLE_MOST}
               {...(run.phase === "rest" ? { foot: <Txt kind="body" colour="text">{setLine(run, units)}</Txt> } : {})}
             />
           </StripPicture>
@@ -600,12 +601,13 @@ const styles = StyleSheet.create({
   topPill: { flexDirection: "row", gap: 8, minHeight: TOP, paddingHorizontal: 16, borderRadius: TOP / 2, alignItems: "center", justifyContent: "center", backgroundColor: colours.overWords, borderWidth: 1, borderColor: colours.lineStrong },
   topMiddle: { flex: 1 },
   topEnd: { minHeight: TOP, paddingHorizontal: 18, borderRadius: TOP / 2, alignItems: "center", justifyContent: "center", backgroundColor: colours.overWords, borderWidth: 1, borderColor: colours.lineStrong },
-  body: { paddingHorizontal: 16, paddingTop: 6, gap: 12 },
+  // The counter and its rows keep a phone's width in the middle of a wide screen, never stretched across (21h-iii-a).
+  body: { ...READABLE, paddingHorizontal: 16, paddingTop: 6, gap: 12 },
   ownBand: { paddingBottom: OWN_FOOT },
   ownFill: { width: "100%", height: "100%" },
   ownFade: { experimental_backgroundImage: workoutPictureFade },
   ownAbove: { position: "absolute", left: sizes.edge, right: sizes.edge },
-  ownWords: { paddingHorizontal: sizes.edge, paddingTop: 6, gap: 8 },
+  ownWords: { ...READABLE, paddingHorizontal: sizes.edge, paddingTop: 6, gap: 8 },
   wall: { paddingHorizontal: 14, paddingVertical: 4, borderRadius: 22, borderWidth: 1, borderColor: colours.timerEdge, backgroundColor: colours.timerFace },
   label: { fontFamily: fonts.bold, letterSpacing: 1.1, color: colours.timerWords },
   countRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 12, paddingBottom: 10 },
@@ -634,7 +636,7 @@ const styles = StyleSheet.create({
   plateUnit: { position: "absolute", bottom: 12, left: 0, right: 0, textAlign: "center", fontFamily: fonts.bold, letterSpacing: 1.2 },
   pausedCover: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderRadius: 22, backgroundColor: colours.timerFace, alignItems: "center", justifyContent: "center" },
   next: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 4 },
-  foot: { paddingHorizontal: 16, paddingTop: 10, gap: 2, backgroundColor: colours.page },
+  foot: { ...READABLE, paddingHorizontal: 16, paddingTop: 10, gap: 2, backgroundColor: colours.page },
   links: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", paddingHorizontal: 6 },
   stopped: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 20, backgroundColor: colours.raised, borderWidth: 1, borderColor: colours.lineStrong },
   two: { flexDirection: "row", gap: 10 },

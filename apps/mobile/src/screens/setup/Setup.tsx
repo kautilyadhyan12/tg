@@ -27,6 +27,7 @@ import { colours, orangeGradient, sizes } from "../../look/colours";
 import { Icon } from "../../look/Icon";
 import { pictures } from "../../look/pictures";
 import { Sides } from "../../look/Sides";
+import { READABLE } from "../../look/sizing";
 import { fonts, Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { invitationsPath } from "../Invitation";
@@ -577,17 +578,18 @@ function Bar({
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
   picture: { position: "absolute", top: 0, left: 0, width: "100%", height: "100%", opacity: 0.28 },
-  bar: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 8, paddingTop: 6 },
+  // On a wide screen the steps, the questions and Continue stay a column in the middle (21h-iii-a); the picture runs across.
+  bar: { ...READABLE, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 8, paddingTop: 6 },
   round: { width: sizes.press, height: sizes.press, alignItems: "center", justifyContent: "center", borderRadius: sizes.round },
   steps: { flex: 1, flexDirection: "row", gap: 4 },
   stepBar: { flex: 1, height: 4, borderRadius: 2, backgroundColor: colours.track },
   stepDone: { backgroundColor: colours.orange, experimental_backgroundImage: orangeGradient },
-  body: { paddingHorizontal: sizes.edge, paddingTop: 10, paddingBottom: 28, gap: 18 },
+  body: { ...READABLE, paddingHorizontal: sizes.edge, paddingTop: 10, paddingBottom: 28, gap: 18 },
   middle: { flex: 1, alignItems: "center", justifyContent: "center", gap: 18, padding: sizes.edge },
   centre: { textAlign: "center" },
   self: { alignSelf: "center", minWidth: 150 },
   problem: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: colours.badText, textAlign: "center" },
-  foot: { gap: 8, paddingTop: 10, paddingHorizontal: sizes.edge, alignItems: "flex-end" },
+  foot: { ...READABLE, gap: 8, paddingTop: 10, paddingHorizontal: sizes.edge, alignItems: "flex-end" },
   next: { minWidth: 150, alignSelf: "flex-end" },
   open: { gap: 10, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: colours.line, backgroundColor: colours.overWords },
   openWords: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 20, color: colours.text },

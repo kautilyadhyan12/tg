@@ -168,7 +168,8 @@ export type PictureName = keyof typeof pictures;
 export const wholeTops = {
   greenrunner: { width: 600, height: 900, ground: colours.creamGround },
   fitnessflow: { width: 600, height: 900, ground: colours.paperGround },
-  elder: { width: 900, height: 600, ground: colours.page },
+  // A painting to its edges, so on a screen wider than it its sides are its own picture, blurred (21h-iii-a).
+  elder: { width: 900, height: 600, ground: colours.page, sides: "blur" },
 } as const;
 
 export type WholeTopName = keyof typeof wholeTops;

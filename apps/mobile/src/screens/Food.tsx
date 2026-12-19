@@ -26,6 +26,7 @@ import {
   type WaitingChange,
   missingText,
 } from "@app/shared";
+import { Across } from "../look/Across";
 import { Button } from "../look/Button";
 import { Card } from "../look/Card";
 import { Chip } from "../look/Chip";
@@ -450,7 +451,10 @@ export function FoodScreen() {
             )
           ) : (
             <>
-              {MEAL_TYPES.map(({ type }) => section(type, rows.filter((r) => r.section === type)))}
+              {/* Two a row on a tablet (21h-iii-a). */}
+              <Across least={440} most={2}>
+                {MEAL_TYPES.map(({ type }) => section(type, rows.filter((r) => r.section === type)))}
+              </Across>
               {read.kind === "ok" && read.cut ? <Txt kind="small">Meals this far back couldn’t all be read.</Txt> : null}
               {read.kind === "ok" && read.unreadable > 0 ? <Txt kind="small">{unshownWords(read.unreadable)}</Txt> : null}
             </>

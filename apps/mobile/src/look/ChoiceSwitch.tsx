@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, View } from "react-native";
 import { colours, orangeGradient, shadows, sizes } from "./colours";
+import { READABLE_MOST } from "./sizing";
 import { fonts, Txt } from "./Txt";
 
 /** Whose plan a box shows, as one switch under its title (Recommended For You's Suggested, a gym's plan,
@@ -42,7 +43,9 @@ const SLOP = { top: 6, bottom: 6, left: 0, right: 0 };
 
 const styles = StyleSheet.create({
   box: { gap: 6 },
+  // A phone's width on a wide screen, never a bar across a tablet (21h-iii-a).
   track: {
+    maxWidth: READABLE_MOST,
     flexDirection: "row",
     flexWrap: "wrap",
     padding: 3,

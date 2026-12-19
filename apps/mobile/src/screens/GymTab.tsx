@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, StyleSheet, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import {
@@ -13,6 +13,7 @@ import {
   type MyInvitationsResponse,
   type MyOrgsResponse,
 } from "@app/shared";
+import { Across } from "../look/Across";
 import { Button } from "../look/Button";
 import { Badge, Card, Pill } from "../look/Card";
 import { colours } from "../look/colours";
@@ -286,7 +287,8 @@ export function GymScreen() {
       ) : null}
 
       {joined.map((org) => (
-        <Fragment key={org.id}>
+        // A gym's card and the days you came there, side by side on a tablet (21h-iii-a).
+        <Across key={org.id} least={440} most={2}>
           <Card style={styles.box}>
             <PlaceHead name={org.name} orgType={org.orgType} city={org.city}>
               <Pill label="Member" tone="good" icon="check" />
@@ -434,7 +436,7 @@ export function GymScreen() {
             />
           </Card>
           <DaysYouCame gymId={org.id} read={visitsRead} fetchVisits={fetchVisits} />
-        </Fragment>
+        </Across>
       ))}
       <PassSheet
         open={passOrgType !== null}
