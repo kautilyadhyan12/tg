@@ -26,6 +26,7 @@ const api = {
   getHours: vi.fn(),
   updateOrg: vi.fn(),
   getWebsiteVisits: vi.fn(),
+  getGymPayments: vi.fn(),
 };
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -65,7 +66,10 @@ const ORG = { id: GYM, name: 'Canal Street Gym', slug: 'canal-street', city: 'Le
 // As the server sends it: a website saved before (`setUp`), not published, its parts in the first order.
 const PAGE = { shown: false, headline: '', about: '', facilities: [], ownFacilities: [], photos: [], slug: 'canal-street-gym', mayChange: true, setUp: true };
 /** A price line as the server sends it to staff (`gymPageMembershipChoiceSchema`). */
-const line = (typeId, name, over = {}) => ({ typeId, name, description: null, ask: 'join', free: false, price: '£45.00 every month', amount: '£45.00', per: 'every month', details: [], shown: true, ...over });
+const line = (typeId, name, over = {}) => ({ typeId, name, description: null, ask: 'join', free: false, price: '£45.00 every month', amount: '£45.00', per: 'every month', details: [], shown: true, soldInApp: false, ...over });
+/** Square's state as `GET /payments` gives it. */
+const SQUARE_ON = { state: 'connected', businessName: 'Canal Street', locationName: 'Main', locations: [], connectedAt: '2026-10-20T09:00:00.000Z', removedAt: null };
+const payments = (over = {}) => ({ availability: 'square', country: 'GB', canConnect: true, squareReady: true, square: SQUARE_ON, terminals: null, needsAllow: false, allowFor: [], ...over });
 const HOURS = { mode: 'open_24h', timezone: 'Europe/London', clockFormat: '24h', week: [], savedWeek: [], closures: [] };
 /** What a Save of an unpublished website says, and of a live one. */
 const SAVED_OFF = 'Saved. Your website is not published yet.';
@@ -78,6 +82,7 @@ beforeEach(() => {
   for (const fn of Object.values(api)) fn.mockReset();
   api.getHours.mockResolvedValue({ data: { hours: null } });
   api.getWebsiteVisits.mockResolvedValue({ data: { visits: { from: '2026-11-20', to: '2026-12-19', rows: [] } } });
+  api.getGymPayments.mockResolvedValue({ data: { payments: payments() } });
 });
 afterEach(() => cleanup());
 
@@ -924,16 +929,14 @@ describe('the parts of the website that are not sections', () => {
     expect(api.setGymPage).not.toHaveBeenCalled();
   });
 
-  it('a line visitors can pay for online (Q7): its tick says so, the note says how each is joined, and the preview has the same Pay online box, sending nothing', async () => {
+  it('a line visitors can pay for online (Q7): its switch is on, and the preview has the same Pay online box, sending nothing', async () => {
     const GOLD = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
     const DESK = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
-    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [line(GOLD, 'Gold Monthly', { online: true }), line(DESK, 'Desk Pack', { online: false })] } } });
-    drawPage();
+    api.getGymPayments.mockResolvedValue({ data: { payments: payments() } });
+    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [line(GOLD, 'Gold Monthly', { online: true, soldInApp: true }), line(DESK, 'Desk Pack', { online: false })] } } });
+    drawPage({ privileges: ['org.manage', 'members.confirm', 'memberships.manage'] });
     const part = await open('memberships');
-    expect(part.textContent).toContain('Where it says Visitors can pay online, they pay online and join at once. For the rest, they are added to your leads and pay when they visit.');
-    expect(part.textContent).toContain('£45.00 every month · Visitors can pay online');
-    expect(part.textContent).toContain('£45.00 every month · Sign-up only: they pay when they visit');
-    expect(part.textContent).not.toContain('They pay when they visit.');
+    expect(within(part).getByRole('switch', { name: 'Online payment for Gold Monthly' }).getAttribute('aria-checked')).toBe('true');
     const page = await screen.findByTestId('page-frame');
     const gold = within(page).getAllByTestId('page-membership').find((li) => within(li).queryByRole('heading', { name: 'Gold Monthly' }) !== null);
     fireEvent.click(within(gold).getByRole('button', { name: 'Join' }));
@@ -950,42 +953,95 @@ describe('the parts of the website that are not sections', () => {
     expect(within(box).queryByTestId('pay-online')).toBeNull();
   });
 
-  it('no line paid online: the note says they pay when they visit, and that lines sold in the app can be paid online', async () => {
-    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [line('dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'Gold Monthly')] } } });
-    drawPage();
-    const part = await open('memberships');
-    expect(part.textContent).toContain(
-      'People who press it are added to your leads. They pay when they visit. A membership you sell in the app can be paid for online here while Square takes your payments: Change opens it.',
-    );
-    expect(part.textContent).not.toContain('Visitors can pay online');
-  });
-
-  it('every membership says whether visitors pay online or only sign up, with Change opening that membership on Memberships; staff who cannot open Memberships get no Change', async () => {
+  // ONLINE PAYMENT (Q4; Kd, 2026-12-19): each membership in a box of its own, with an Online payment switch in plain sight,
+  // saved with the website's Save. It is Sell in the app itself, so it is Memberships' own tick that may change it.
+  describe('online payment on each membership (Q4)', () => {
     const GOLD = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
     const DESK = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
     const TRIAL = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
     const LINES = [
-      line(GOLD, 'Gold Monthly', { online: true }),
+      line(GOLD, 'Gold Monthly', { online: true, soldInApp: true }),
       line(DESK, 'Desk Pack', { online: false }),
-      line(TRIAL, 'Free trial', { ask: 'trial', free: true, price: 'Free', amount: null, per: null }),
+      line(TRIAL, 'Free trial', { ask: 'trial', free: true, price: 'Free', amount: 'Free', per: '' }),
     ];
-    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: LINES } } });
-    drawPage({ privileges: ['org.manage', 'members.confirm', 'memberships.manage'] });
-    const part = await open('memberships');
-    const row = (id) => part.querySelector(`[data-membership-line="${id}"]`);
-    expect(row(GOLD).textContent).toContain('£45.00 every month · Visitors can pay online');
-    expect(row(DESK).textContent).toContain('£45.00 every month · Sign-up only: they pay when they visit');
-    expect(row(TRIAL).textContent).toContain('Free · Sign-up only');
-    expect(row(TRIAL).textContent).not.toContain('they pay');
-    for (const [id, name] of [[GOLD, 'Gold Monthly'], [DESK, 'Desk Pack'], [TRIAL, 'Free trial']]) {
-      expect(within(row(id)).getByRole('link', { name: `Change ${name}` }).getAttribute('href')).toBe(`/console/canal-street/memberships?change=${id}`);
-    }
-    cleanup();
-    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: LINES, mayChange: true } } });
-    drawPage({ privileges: ['members.confirm', 'page.manage'] });
-    const theirs = await open('memberships');
-    expect(within(theirs).queryByRole('link', { name: /^Change / })).toBeNull();
-    expect(theirs.textContent).toContain('Sign-up only: they pay when they visit');
+    const MANAGES = ['org.manage', 'members.confirm', 'memberships.manage'];
+    const row = (part, id) => part.querySelector(`[data-membership-line="${id}"]`);
+
+    it('each says On or Off in words, with what visitors do; a switch changes nothing until Save, which sends exactly the lines switched on', async () => {
+      api.getGymPayments.mockResolvedValue({ data: { payments: payments() } });
+      api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: LINES } } });
+      api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...PAGE, ...body, memberships: LINES } } }));
+      drawPage({ privileges: MANAGES });
+      const part = await open('memberships');
+      await waitFor(() => expect(api.getGymPayments).toHaveBeenCalledWith(GYM));
+      expect(row(part, GOLD).textContent).toContain('Online paymentOn');
+      expect(row(part, GOLD).textContent).toContain('Visitors pay by card when they join. Members can buy it in the app too.');
+      expect(row(part, DESK).textContent).toContain('Online paymentOff');
+      expect(row(part, DESK).textContent).toContain('Visitors send their details and pay when they visit.');
+      // Free and a trial: nothing to pay, so no switch.
+      expect(row(part, TRIAL).textContent).toContain('Free: nothing to pay.');
+      expect(within(row(part, TRIAL)).queryByRole('switch')).toBeNull();
+
+      const desk = within(part).getByRole('switch', { name: 'Online payment for Desk Pack' });
+      expect(desk.getAttribute('aria-checked')).toBe('false');
+      fireEvent.click(desk);
+      expect(desk.getAttribute('aria-checked')).toBe('true');
+      expect(row(part, DESK).textContent).toContain('Online paymentOn');
+      expect(api.setGymPage).not.toHaveBeenCalled();
+      fireEvent.click(within(part).getByRole('switch', { name: 'Online payment for Gold Monthly' }));
+      save();
+      await screen.findByText(SAVED_OFF);
+      expect(api.setGymPage.mock.calls[0][1].soldOnline).toEqual([DESK]);
+    });
+
+    it('a Save that does not touch a switch sends none, so somebody without Memberships can still save the website', async () => {
+      api.getGymPayments.mockResolvedValue({ data: { payments: payments() } });
+      api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: LINES } } });
+      api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...PAGE, ...body, memberships: LINES } } }));
+      drawPage({ privileges: MANAGES });
+      const about = await open('about');
+      fireEvent.change(within(about).getByLabelText('About us'), { target: { value: 'Open late.' } });
+      save();
+      await screen.findByText(SAVED_OFF);
+      expect('soldOnline' in api.setGymPage.mock.calls[0][1]).toBe(false);
+    });
+
+    it('Square not connected: Off, the switch held off, and Connect Square opens Payments; one already on can still be turned off', async () => {
+      api.getGymPayments.mockResolvedValue({ data: { payments: payments({ square: null }) } });
+      api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: LINES.map((m) => (m.typeId === GOLD ? { ...m, online: false } : m)) } } });
+      drawPage({ privileges: MANAGES });
+      const part = await open('memberships');
+      await waitFor(() => expect(row(part, DESK).textContent).toContain('Connect Square to take payments online.'));
+      expect(row(part, DESK).textContent).toContain('Online paymentOff');
+      expect(within(part).getByRole('switch', { name: 'Online payment for Desk Pack' }).disabled).toBe(true);
+      // Where this person reaches Payments.
+      expect(within(row(part, DESK)).getByRole('link', { name: 'Connect Square' }).getAttribute('href')).toBe('/console/canal-street/settings#payments');
+      expect(row(part, GOLD).textContent).toContain('Online paymentWaiting for Square');
+      expect(row(part, GOLD).textContent).toContain("Visitors can't pay online until Square is set up.");
+      expect(within(part).getByRole('switch', { name: 'Online payment for Gold Monthly' }).disabled).toBe(false);
+    });
+
+    it("sold in the app but its price isn't in Square's currency: it says why it is not working", async () => {
+      api.getGymPayments.mockResolvedValue({ data: { payments: payments() } });
+      api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [line(GOLD, 'Gold Monthly', { online: false, soldInApp: true })] } } });
+      drawPage({ privileges: MANAGES });
+      const part = await open('memberships');
+      await waitFor(() => expect(row(part, GOLD).textContent).toContain('Online paymentNot working'));
+      expect(row(part, GOLD).textContent).toContain("its price isn't in your Square account's currency");
+    });
+
+    it('staff who cannot change memberships read On or Off, with no switch, and who can change it; Square is not read for them', async () => {
+      api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: LINES } } });
+      drawPage({ privileges: ['org.manage', 'members.confirm'] });
+      const part = await open('memberships');
+      expect(within(part).queryAllByRole('switch')).toHaveLength(0);
+      expect(row(part, GOLD).textContent).toContain('Online paymentOn');
+      expect(row(part, DESK).textContent).toContain('Online paymentOff');
+      expect(part.textContent).toContain('The owner, or staff who can change memberships, can turn online payment on or off.');
+      expect(api.getGymPayments).not.toHaveBeenCalled();
+      // Nothing about a membership's own page on this box: no Change per line.
+      expect(within(part).queryByRole('link', { name: /^Change / })).toBeNull();
+    });
   });
 });
 
@@ -1287,7 +1343,8 @@ describe('memberships on the website (Q1)', () => {
     let box = await open('memberships');
     expect(tick('Gold Monthly', box).getAttribute('aria-checked')).toBe('true');
     expect(tick('7-day trial', box).getAttribute('aria-checked')).toBe('false');
-    expect(within(box).getByText('£45.00 every month · Sign-up only: they pay when they visit')).toBeTruthy();
+    expect(within(box).getByText('£45.00 every month')).toBeTruthy();
+    expect(within(box).getByText('Visitors send their details and pay when they visit.')).toBeTruthy();
     fireEvent.change(within(await open('about')).getByLabelText('About us'), { target: { value: 'Open late.' } });
     save();
     await screen.findByText(SAVED_OFF);

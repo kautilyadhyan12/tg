@@ -12,6 +12,7 @@
 // on a trial or a paid plan; anything else is the same 404.
 import { randomUUID } from "node:crypto";
 import {
+  SOLD_IN_APP_KINDS,
   ENQUIRY_WORDS,
   GYM_ENQUIRIES_KEPT_PER_LEAD,
   GYM_PAGE_DEFAULT_COLOUR,
@@ -99,7 +100,8 @@ import {
 import type { Sql, TransactionSql } from "postgres";
 import { dayInTz } from "../../gamification/streak.js";
 import { getGymHours, gymHasLivePlan, insertAudit } from "../repo.js";
-import { OrgsError, requirePrivilege, requireWritablePrivilege, toGymHours } from "../service.js";
+import { holdsPrivilege, OrgsError, requirePrivilege, requireWritablePrivilege, toGymHours } from "../service.js";
+import { holdsLine } from "../payments/appPurchasesRepo.js";
 import { holdsCard } from "../memberList/byHand.js";
 import { readCountry, readPhone } from "../memberList/phone.js";
 import { lockGym } from "../memberList/repo.js";
@@ -182,7 +184,7 @@ async function pageMemberships(sql: Sql, gymId: string, onlineJoin?: OnlineJoin)
 async function membershipChoices(sql: Sql, gymId: string, onlineJoin?: OnlineJoin): Promise<GymPageMembershipChoice[]> {
   const [lines, taxIncluded, online] = await Promise.all([priceListForPage(sql, gymId), taxIncludedOf(sql, gymId), onlineOf(gymId, onlineJoin)]);
   if (taxIncluded === null) return [];
-  return lines.map((line) => ({ ...withOnline(worded(line, taxIncluded), online), shown: line.shown }));
+  return lines.map((line) => ({ ...withOnline(worded(line, taxIncluded), online), shown: line.shown, soldInApp: line.soldInApp }));
 }
 
 /** The line a Join names, while the page shows it and it is of the kind asked (a trial for a trial, else a membership or a
@@ -556,6 +558,7 @@ export async function setGymPage(
   )[0];
   if (payment !== undefined) throw new OrgsError(400, "payment_details", paymentDetailWords(payment));
   const shownMemberships = body.shownMemberships ?? null;
+  const soldOnline = body.soldOnline ?? null;
   const saved = await deps.sql.begin(async (tx) => {
     // The gym's lock, as a Join's own check takes it: a line unticked here, Memberships hidden or the website taken offline
     // is never added to a lead after this commits.
@@ -581,6 +584,7 @@ export async function setGymPage(
       if (live.length !== shownMemberships.length) throw new OrgsError(409, "memberships_changed", GYM_PAGE_MEMBERSHIP_WORDS.changed);
       membershipsChanged = await repo.setShownOnPage(tx, gymId, shownMemberships);
     }
+    const onlineChanged = soldOnline === null ? 0 : await writeSoldOnline(deps, tx, gymId, userId, soldOnline);
     const written = await repo.writePage(tx, gymId, { ...page, parts, reach: page.reach === null ? null : withDetails(page.reach, details) }, deps.now());
     await insertAudit(tx, {
       actorUserId: userId,
@@ -601,6 +605,7 @@ export async function setGymPage(
         ...(sections === null ? {} : { sections: String(sections.length), sectionsRemoved: String(own.removed) }),
         ...(coaches === null ? {} : { coaches: String(coaches.length), coachesAgreed: String(team.agreed), coachesRemoved: String(team.removed) }),
         ...(shownMemberships === null ? {} : { memberships: String(shownMemberships.length), membershipsChanged: String(membershipsChanged) }),
+        ...(soldOnline === null ? {} : { soldOnline: String(soldOnline.length), soldOnlineChanged: String(onlineChanged) }),
       },
     });
     return { written, details, files: [...own.files, ...team.files] };
@@ -630,6 +635,37 @@ export async function setGymPage(
     sections: kept,
     ...(await teamAndClasses(deps, gymId)),
   };
+}
+
+/** A line visitors could pay for: neither free nor a trial (the price list's own rule for Sell in the app). */
+const payable = (line: { kind: string; priceMinor: number }): boolean => SOLD_IN_APP_KINDS.some((kind) => kind === line.kind) && line.priceMinor > 0;
+
+/** Online payment on Your website (Q4; Kd, 2026-12-19). Visitors pay online for the lines sold in the app, so the website's
+ *  switch is Sell in the app itself, saved with the website. Every line named is a live one of this business's that can be
+ *  paid for; a change needs Memberships' own tick, and waits while somebody is paying for that line, as the price list's own
+ *  Save does. Each change is in the business's history as the price list's is. Answers how many lines changed. */
+async function writeSoldOnline(deps: Pick<GymPageDeps, "sql" | "now">, tx: TransactionSql, gymId: string, userId: string, ids: readonly string[]): Promise<number> {
+  const lines = await repo.saleLines(tx, gymId);
+  const wanted = new Set(ids);
+  if (ids.some((id) => !lines.some((line) => line.id === id))) throw new OrgsError(409, "memberships_changed", GYM_PAGE_MEMBERSHIP_WORDS.changed);
+  const changes = lines.filter((line) => line.soldInApp !== wanted.has(line.id));
+  if (changes.length === 0) return 0;
+  if (changes.some((line) => wanted.has(line.id) && !payable(line))) throw new OrgsError(400, "not_payable_online", GYM_PAGE_MEMBERSHIP_WORDS.notPayable);
+  if (!(await holdsPrivilege(deps, gymId, userId, "memberships.manage"))) throw new OrgsError(403, "memberships_not_allowed", GYM_PAGE_MEMBERSHIP_WORDS.notAllowed);
+  const at = deps.now();
+  for (const line of changes) {
+    if (await holdsLine(tx, gymId, line.id)) throw new OrgsError(409, "type_being_bought", GYM_PAGE_MEMBERSHIP_WORDS.buying(line.name));
+    await repo.setSoldInApp(tx, gymId, line.id, wanted.has(line.id), at);
+    await insertAudit(tx, {
+      actorUserId: userId,
+      gymId,
+      action: "org.membership_type_updated",
+      targetType: "gym_membership_type",
+      targetId: line.id,
+      meta: { before: line.name, after: line.name, soldInAppBefore: String(line.soldInApp), soldInAppAfter: String(wanted.has(line.id)), from: "website" },
+    });
+  }
+  return changes.length;
 }
 
 /** Under the business's lock: the sections become those sent (null: as they are), each one named removed going with its

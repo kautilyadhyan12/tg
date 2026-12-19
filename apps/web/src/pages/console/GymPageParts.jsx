@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Copy, ExternalLink, ImagePlus, Loader2, Plus, Star, Trash2, Undo2 } from 'lucide-react';
 import {
   GYM_CONTACT_EMAIL_MAX_CHARS,
@@ -39,7 +39,9 @@ import PhotoViewer from '../../components/common/PhotoViewer';
 import DatePick from '../../components/console/DatePick';
 import PlaceLink from '../../components/console/PlaceLink';
 import { viewerPrivileges } from './consoleView';
-import { membershipChangeTo, placeFor } from './consolePlaces';
+import { placeFor } from './consolePlaces';
+import { orgService } from '../../api/orgsApi';
+import { canManageMemberships, squareSellState } from './membershipTypesView';
 import { closureDateLabel } from './hoursView';
 import { PUBLIC_PAGE_BACKGROUND, PUBLIC_PAGE_INK } from '../gymPublicView';
 import {
@@ -85,8 +87,10 @@ import {
   toggleCoachAgreed,
   toggleFacility,
   toggleMembership,
-  membershipsHint,
-  membershipLineHint,
+  MEMBERSHIPS_HINT,
+  onlinePayment,
+  payableOnline,
+  toggleSoldOnline,
   toggleReach,
   websiteNote,
   whatsappDigits,
@@ -431,27 +435,81 @@ export function PhotoControls({ g, off, mayChange, place, title = null }) {
   );
 }
 
+/** Square's state for selling, read for whoever may turn Online payment on or off: null until it is known. */
+function useSaleState(gymId, wanted) {
+  const [payments, setPayments] = useState(null);
+  useEffect(() => {
+    if (!wanted || !gymId) return undefined;
+    let live = true;
+    orgService
+      .getGymPayments(gymId)
+      .then((res) => live && setPayments(res.data.payments))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [gymId, wanted]);
+  return { state: wanted ? squareSellState(payments) : null, canConnect: payments?.canConnect === true };
+}
+
 export function MembershipControls({ g, gym, off, guard }) {
   const lines = g.page?.memberships ?? [];
-  const place = placeFor(gym?.slug, viewerPrivileges(gym), 'memberships');
+  const privileges = viewerPrivileges(gym);
+  const place = placeFor(gym?.slug, privileges, 'memberships');
+  // Online payment is Sell in the app, so it is Memberships' own tick that changes it (Q4; Kd, 2026-12-19).
+  const maySwitch = g.page?.mayChange === true && canManageMemberships(privileges);
+  const anyPayable = lines.some(payableOnline);
+  const sale = useSaleState(gym?.id, maySwitch && anyPayable);
+  const paymentsTo = placeFor(gym?.slug, privileges, 'payments');
   return (
     <div className="c-field">
       <span className="c-label">Memberships</span>
-      <span className="c-hint">{membershipsHint(lines)}</span>
+      <span className="c-hint">{MEMBERSHIPS_HINT}</span>
       {lines.length > 0 ? (
-        <div className="flex flex-col" role="group" aria-label="Memberships">
-          {lines.map((m) => (
-            <div key={m.typeId} className="flex items-start justify-between gap-3" data-membership-line={m.typeId}>
-              <Tick checked={g.draft.memberships.includes(m.typeId)} label={m.name} hint={membershipLineHint(m)} disabled={off} onChange={() => g.edit(toggleMembership(g.draft, m.typeId))} />
-              <PlaceLink to={membershipChangeTo(gym?.slug, viewerPrivileges(gym), m.typeId)} guard={guard} className="c-btn c-btn-s c-btn-sm shrink-0 mt-1" aria-label={`Change ${m.name}`}>
-                Change
-              </PlaceLink>
-            </div>
-          ))}
-        </div>
+        <ul className="c-sale-list" aria-label="Memberships">
+          {lines.map((m) => {
+            const on = g.draft.soldOnline.includes(m.typeId);
+            const pay = onlinePayment(m, { on, sale: sale.state, canConnect: sale.canConnect, maySwitch });
+            return (
+              <li key={m.typeId} className="c-sale-box" data-membership-line={m.typeId}>
+                <Tick checked={g.draft.memberships.includes(m.typeId)} label={m.name} hint={m.price} disabled={off} onChange={() => g.edit(toggleMembership(g.draft, m.typeId))} />
+                {pay.tag === null ? (
+                  <p className="c-s14 c-t2 m-0">{pay.line}</p>
+                ) : (
+                  <div className="c-sale-row">
+                    <span className="flex flex-col gap-1 min-w-0">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="c-s15 c-w6 c-t1">Online payment</span>
+                        <span className={`c-tag c-tag-${pay.tag.tone}`}>{pay.tag.words}</span>
+                      </span>
+                      <span className="c-s14 c-t2">{pay.line}</span>
+                    </span>
+                    {pay.switch ? (
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={on}
+                        aria-label={`Online payment for ${m.name}`}
+                        disabled={off || pay.locked}
+                        onClick={() => g.edit(toggleSoldOnline(g.draft, m.typeId))}
+                        className={on ? 'c-switch c-switch-on' : 'c-switch'}
+                      />
+                    ) : null}
+                  </div>
+                )}
+                {pay.button !== null ? (
+                  <PlaceLink to={paymentsTo} guard={guard}>
+                    {pay.button}
+                  </PlaceLink>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
       ) : (
         <p className="c-s14 c-t2">You have no memberships yet.</p>
       )}
+      {anyPayable && !maySwitch ? <p className="c-s14 c-t2">The owner, or staff who can change memberships, can turn online payment on or off.</p> : null}
       {lines.length === 0 && place === null ? (
         <p className="c-s14 c-t2">The owner can add them.</p>
       ) : (

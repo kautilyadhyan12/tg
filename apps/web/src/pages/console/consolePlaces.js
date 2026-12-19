@@ -193,14 +193,6 @@ export function membershipBoxTo(orgSlug, typeId, word) {
   return `${to}?give=${encodeURIComponent(typeId)}&name=${encodeURIComponent(word)}`;
 }
 
-/** Memberships with one membership's own page open, to change it (Q4: from Your website's memberships, where Sell in the app
- *  decides whether visitors pay online); null when this person cannot open Memberships. */
-export function membershipChangeTo(orgSlug, privileges, typeId) {
-  const to = placeFor(orgSlug, privileges, 'memberships');
-  if (to === null || typeof typeId !== 'string' || typeId === '') return null;
-  return `${to}?change=${encodeURIComponent(typeId)}`;
-}
-
 /** The address a button uses, or null when this person cannot open the place: the
  *  sentence then says who can, and has no button. */
 export function placeFor(orgSlug, privileges, place) {

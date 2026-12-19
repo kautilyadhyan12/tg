@@ -1423,6 +1423,10 @@
    and button at the right; the gym's own grey, the one picked orange. On a narrow phone, or with
    the largest text, the price and button go under the size, the button the whole width. */
 .c-plan-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+/* Your website's memberships (Q4): each in a box of its own, its Online payment switch in plain sight. */
+.c-sale-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.c-sale-box { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--ctl-line); min-width: 0; }
+.c-sale-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .c-plan-row {
   display: flex;
   flex-wrap: wrap;

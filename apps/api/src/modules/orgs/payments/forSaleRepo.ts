@@ -133,14 +133,17 @@ export async function shownOnPage(sql: Sql, gymId: string): Promise<SoldLine[]> 
 }
 
 /** Every live line of the price list, with whether the page shows it, for Your page's ticks. */
-export async function priceListForPage(sql: Sql | TransactionSql, gymId: string): Promise<(SoldLine & { shown: boolean })[]> {
+export async function priceListForPage(sql: Sql | TransactionSql, gymId: string): Promise<(SoldLine & { shown: boolean; soldInApp: boolean })[]> {
   const rows = await sql`
-    SELECT ${LINE(sql)}, t.shown_on_page
+    SELECT ${LINE(sql)}, t.shown_on_page, t.sold_in_app
     FROM gym_membership_types t
     WHERE t.gym_id = ${gymId} AND t.archived_at IS NULL
     ORDER BY lower(t.name), t.id
     LIMIT ${MEMBERSHIP_TYPES_MAX}`;
-  return rows.map((row) => ({ ...lineOf(row), shown: z.object({ shown_on_page: z.boolean() }).parse(row).shown_on_page }));
+  return rows.map((row) => {
+    const flags = z.object({ shown_on_page: z.boolean(), sold_in_app: z.boolean() }).parse(row);
+    return { ...lineOf(row), shown: flags.shown_on_page, soldInApp: flags.sold_in_app };
+  });
 }
 
 /** One line the page shows, for a Join sent from it: its kind and name; null where the page does not show it now. */

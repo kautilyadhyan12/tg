@@ -25,9 +25,6 @@ export default function Memberships() {
   const give = searchParams.get('give');
   const name = searchParams.get('name');
   const openBox = give !== null && give !== '' && name !== null && name !== '' ? { typeId: give, word: name } : null;
-  // Or with one membership's own page to open, to change it (`membershipChangeTo`, from Your website).
-  const change = searchParams.get('change');
-  const openChange = change !== null && change !== '' ? change : null;
   // A membership type's page (V4b-ii) is an entry of its own in the browser's history: Back closes it, as Cancel does.
   // Cancel and Save step back off the entry this page added, so one more Back leaves Memberships; an entry it did not
   // add (a reload, Forward) is tidied in place.
@@ -42,13 +39,10 @@ export default function Memberships() {
         return;
       }
       if (on) {
-        // Opened from a tab's address (#discounts), or for one membership from another page, the step back is to the price
-        // list, where its row is: the address that led here is tidied first, so Back never opens it again.
-        const back = new URLSearchParams(searchParams);
-        back.delete('change');
-        const params = new URLSearchParams(back);
+        const params = new URLSearchParams(searchParams);
         params.set('page', 'membership-type');
-        if (location.hash !== '' || searchParams.has('change')) navigate({ pathname: location.pathname, search: back.size > 0 ? `?${back.toString()}` : '' }, { replace: true });
+        // Opened from a tab's address (#discounts), the step back is to the price list, where its row is.
+        if (location.hash !== '') navigate({ pathname: location.pathname, search: location.search }, { replace: true });
         navigate({ pathname: location.pathname, search: `?${params.toString()}` });
         pushed.current = true;
       } else if (pushed.current) {
@@ -66,15 +60,6 @@ export default function Memberships() {
       }
     },
   };
-  const changeTidied = () =>
-    setSearchParams(
-      (was) => {
-        const params = new URLSearchParams(was);
-        params.delete('change');
-        return params;
-      },
-      { replace: true },
-    );
   const boxOpened = () =>
     setSearchParams(
       (was) => {
@@ -130,5 +115,5 @@ export default function Memberships() {
   }
 
   // Keyed on the gym: the address is one route for every gym, and the page holds a form.
-  return <MembershipTypesPanel key={`memberships-${org.id}`} org={org} readOnly={consoleIsReadOnly(org)} openBox={openBox} onBoxOpened={boxOpened} openChange={openChange} onChangeMissing={changeTidied} section={section} typePage={typePage} />;
+  return <MembershipTypesPanel key={`memberships-${org.id}`} org={org} readOnly={consoleIsReadOnly(org)} openBox={openBox} onBoxOpened={boxOpened} section={section} typePage={typePage} />;
 }

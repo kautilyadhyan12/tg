@@ -500,49 +500,6 @@ describe('staff who may', () => {
     expect(await screen.findByText(/Ask the owner to set it in Studio details./)).toBeTruthy();
   });
 
-  it('an address that names one membership to change (Your website’s Change) opens its page, once; Cancel and one Back leave, and nothing opens it again', async () => {
-    function Browser() {
-      const navigate = useNavigate();
-      const at = useLocation();
-      return (
-        <>
-          <button type="button" onClick={() => navigate(-1)}>
-            browser back
-          </button>
-          <span data-testid="at">{at.search}</span>
-          <span data-testid="path">{at.pathname}</span>
-        </>
-      );
-    }
-    const drawAt = (at) => {
-      orgService.getMine.mockResolvedValue({ data: { orgs: [gym()] } });
-      render(
-        <MemoryRouter initialEntries={['/console/iron-house/page', at]} initialIndex={1}>
-          <Browser />
-          <Routes>
-            <Route path="/console/:orgSlug/memberships" element={<ConsoleLayout><Memberships /></ConsoleLayout>} />
-          </Routes>
-        </MemoryRouter>,
-      );
-    };
-    drawAt(`/console/iron-house/memberships?change=${type().id}`);
-    expect(await screen.findByLabelText('Price (USD)')).toBeTruthy();
-    expect(screen.getByLabelText('Price (USD)').value).toBe('49.99');
-    await waitFor(() => expect(screen.getByTestId('at').textContent).toBe('?page=membership-type'));
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.getByTestId('at').textContent).toBe(''));
-    expect(screen.queryByRole('form')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'browser back' }));
-    await waitFor(() => expect(screen.getByTestId('path').textContent).toBe('/console/iron-house/page'));
-    cleanup();
-
-    // One that has gone is said, and the address tidied.
-    drawAt('/console/iron-house/memberships?change=33333333-3333-4333-8333-999999999999');
-    expect(await screen.findByText('That membership is not on this page now.')).toBeTruthy();
-    await waitFor(() => expect(screen.getByTestId('at').textContent).toBe(''));
-    expect(screen.queryByRole('form')).toBeNull();
-  });
-
   it("a membership type's page is an entry of its own: the browser's Back closes it as Cancel does; after Cancel or Save one Back leaves; a reload leaves no mark", async () => {
     function Browser() {
       const navigate = useNavigate();
