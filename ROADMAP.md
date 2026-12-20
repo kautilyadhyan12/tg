@@ -963,7 +963,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 39e. [ ] **Share's two extra passes** (security, data integrity) over 39a to 39d, and their fixes: `reviews/share-security.md` and `share-integrity.md` in feature folder 2, a fresh terminal each (Kd, 2026-12-08: later). Risky.
 43. **What the first testers said** (Kd, 2026-12-20, `rulings/2026-12-20-43-testers-plan.md`; planned with his drawings, feature folder 2's `reviews/2026-12-20-testers-drawing/`, his pictures in its `new/`; `handoff/2026-12-20-43-testers-plan.md` before any plan). Built as drawn, on Opus high, each from its brief in that folder's `reviews/43-briefs/` (`RULES.md` first); in the order Kd gives.
     - 43a. [x] **The Dashboard as drawn** — merged 2026-12-21 (PR #864).
-    - 43b. [ ] **Setup in four screens, one agreement** (`2-setup.png`): About you, Your week, Health, You're all set; a picture on each; no tick after Before you start, whose paragraph moves into the Terms of Use; "How it's worked out" gone; the Your name box starts empty. One terminal. Ordinary.
+    - 43b. [x] **Setup in four screens, one agreement**, merged 2026-12-21 (PR #865).
     - 43c. [ ] **A food is found however it is spelt**: "biriyani" finds biryani; common spellings and near misses, tested on spellings from outside the code. Server. Ordinary.
     - 43d. [ ] **The regional foods the list lacks** (24 of 42 Indian food words found nothing on 2026-12-20): a proper source, its licence Kd's yes in the plan, loaded beside the food table. Server. Ordinary.
     - 43e. [ ] **The Gym tab as drawn** (`3-places.png`): a picture on top, one place at a time, the eight things as boxes with his pictures, one calendar. Ordinary.

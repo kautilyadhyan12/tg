@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { AppState } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -730,6 +732,10 @@ describe("setup on the phone", () => {
       ["a save or a finish away", { busy: true }],
     ] as const;
     expect(held.filter(([, change]) => startReady({ ...ready, ...change })).map(([what]) => what)).toEqual([]);
+    // And setup hands it the health step's own Yes waiting (re-check, Low): Continue holds that Yes earlier, so a screen
+    // walk cannot reach it.
+    const source = readFileSync(join(__dirname, "..", "..", "src", "screens", "setup", "Setup.tsx"), "utf8");
+    expect(source).toMatch(/const canFinish = startReady\(\{[^}]*pendingYes: health\.pendingYes[^}]*\}\)/);
   });
 
   it("the name box starts empty while the name is still the front of the email (Kd, 2026-12-20)", async () => {
