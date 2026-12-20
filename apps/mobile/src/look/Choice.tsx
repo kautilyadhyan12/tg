@@ -191,12 +191,15 @@ export function Segments<V extends string | number>({
   selected,
   onPick,
   disabled = false,
+  fitWords = false,
 }: {
   options: readonly Segment<V>[];
   selected: V | null | undefined;
   onPick: (value: V) => void;
   /** While an answer saves (Health's No and Yes, 43b). */
   disabled?: boolean;
+  /** Each segment as wide as its words, never cut: a small switch beside a label (setup's units, 43b). */
+  fitWords?: boolean;
 }) {
   return (
     <View style={[styles.track, disabled ? styles.off : null]}>
@@ -212,10 +215,10 @@ export function Segments<V extends string | number>({
             onPress={() => {
               onPick(o.value);
             }}
-            style={({ pressed }) => [styles.segment, on ? styles.segmentOn : null, pressed ? styles.pressed : null]}
+            style={({ pressed }) => [styles.segment, fitWords ? styles.segmentFit : null, on ? styles.segmentOn : null, pressed ? styles.pressed : null]}
           >
             <View style={styles.segmentInner}>
-              <Txt numberOfLines={1} fit={o.count !== undefined && o.count > 0} style={[styles.segmentLabel, styles.segmentLabelShrink, on ? styles.segmentLabelOn : null]}>
+              <Txt numberOfLines={1} fit={o.count !== undefined && o.count > 0} style={[styles.segmentLabel, fitWords ? null : styles.segmentLabelShrink, on ? styles.segmentLabelOn : null]}>
                 {o.label}
               </Txt>
               {o.count === undefined || o.count === 0 ? null : (
@@ -347,6 +350,7 @@ const styles = StyleSheet.create({
     borderColor: colours.lineStrong,
   },
   segment: { flex: 1, height: sizes.press - 6, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, borderRadius: sizes.round },
+  segmentFit: { flex: 0, flexShrink: 0, paddingHorizontal: 12 },
   segmentOn: { backgroundColor: colours.orange, experimental_backgroundImage: orangeGradient },
   segmentLabel: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 18, color: colours.textSoft },
   segmentLabelOn: { fontFamily: fonts.semibold, color: colours.onOrange },

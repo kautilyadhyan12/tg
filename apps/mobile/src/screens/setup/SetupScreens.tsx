@@ -158,7 +158,7 @@ export const UNIT_OPTIONS = [
 function UnitSwitch({ units, onChange }: { units: Units; onChange: (units: Units) => void }) {
   return (
     <View style={styles.unitSwitch}>
-      <Segments options={UNIT_OPTIONS} selected={units} onPick={onChange} />
+      <Segments options={UNIT_OPTIONS} selected={units} onPick={onChange} fitWords />
     </View>
   );
 }
@@ -806,6 +806,8 @@ export function AllSetTop({ answers, title }: { answers: SetupAnswers; title: st
   return (
     <View style={styles.allSetTop}>
       {figure === null ? null : <Image testID="all-set-figure" source={figure} resizeMode="contain" accessible={false} style={styles.figure} />}
+      {/* The black behind the figure melts into the page, as drawn. */}
+      <View pointerEvents="none" style={styles.allSetFade} />
       <View style={styles.allSetWords}>
         <Txt kind="eyebrow">Your plan</Txt>
         <Txt kind="h1">{title}</Txt>
@@ -884,12 +886,17 @@ export function AllSetScreen({ answers, units, direction, plan, health }: Screen
   );
 }
 
+const SPLIT_PICTURE = { width: 96, height: 118 } as const;
+
 /** A box with its words on the left and the app's own picture at its right, on black (This Week's, the Goals box's). */
 function SplitBox({ picture, cover = false, children }: { picture: "thisweek" | "goalsbox"; cover?: boolean; children: ReactNode }) {
   return (
     <View style={styles.split}>
       <View style={styles.splitWords}>{children}</View>
-      <Image source={pictures[picture]} resizeMode={cover ? "cover" : "contain"} accessible={false} style={styles.splitPicture} />
+      {/* Its own box, so the picture's size never sets the box's height. */}
+      <View style={styles.splitPicture}>
+        <Image source={pictures[picture]} resizeMode={cover ? "cover" : "contain"} accessible={false} style={styles.splitImage} />
+      </View>
     </View>
   );
 }
@@ -907,7 +914,7 @@ const styles = StyleSheet.create({
   // Every word here at 7 to 1 or more on the page (Kd, 14f's click-through: "color is so dim"): textSoft, never textFaint.
   hint: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colours.textSoft },
   problem: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: colours.badText, marginTop: 4 },
-  unitSwitch: { width: 150 },
+  unitSwitch: { flexShrink: 0 },
   measure: { gap: 8 },
   numberRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   number: { flexGrow: 1, flexBasis: 40, minWidth: 40, paddingHorizontal: 0 },
@@ -927,13 +934,16 @@ const styles = StyleSheet.create({
   answerValue: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 19, color: colours.textSoft },
   answerTitle: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 17, color: colours.textSoft },
   softWords: { flex: 1, fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colours.textSoft },
-  allSetTop: { minHeight: 200, justifyContent: "flex-end", marginHorizontal: -sizes.edge, paddingHorizontal: sizes.edge, paddingBottom: 8 },
+  allSetTop: { minHeight: 200, justifyContent: "flex-end", marginHorizontal: -sizes.edge, marginTop: -10, paddingHorizontal: sizes.edge, paddingBottom: 8, backgroundColor: colours.passDark },
+  allSetFade: { position: "absolute", left: 0, right: 0, bottom: 0, height: 40, experimental_backgroundImage: `linear-gradient(to bottom, ${colours.passDark}00, ${colours.page})` },
   figure: { position: "absolute", right: 0, bottom: 0, width: 150, height: 150 },
   allSetWords: { gap: 4, paddingRight: 130 },
   allSetBox: { backgroundColor: colours.box },
   split: { flexDirection: "row", minHeight: 118, borderRadius: 18, borderWidth: 1, borderColor: colours.line, backgroundColor: colours.box, overflow: "hidden" },
   splitWords: { flex: 1, padding: 14, gap: 2 },
-  splitPicture: { width: 96, alignSelf: "stretch", backgroundColor: colours.passDark },
+  // Told its own size (an Image keeps its own on Android otherwise): the drawing's 118 high.
+  splitPicture: { width: SPLIT_PICTURE.width, justifyContent: "center", backgroundColor: colours.passDark },
+  splitImage: { width: SPLIT_PICTURE.width, height: SPLIT_PICTURE.height },
   arrow: { color: colours.textFaint },
   targetTo: { color: colours.orangeLight },
   dots: { flexDirection: "row", gap: 6, marginTop: 8 },

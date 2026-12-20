@@ -150,7 +150,8 @@ const styles = StyleSheet.create({
   ruler: { gap: 6 },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   right: { flexDirection: "row", alignItems: "center", gap: 10 },
-  label: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 18, color: colours.textSoft },
+  // The question in white, as drawn (43b).
+  label: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colours.text },
   value: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 24 },
   valueOn: { color: colours.orangeLight },
   // Read without leaning in (Kd, 14f's click-through: "scales are too light"): every mark and word at 7 to 1 or more on
