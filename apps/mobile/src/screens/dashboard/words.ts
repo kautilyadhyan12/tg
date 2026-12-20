@@ -69,6 +69,27 @@ export function weekTrained(
   return { trained, days: trained.filter(Boolean).length, workouts };
 }
 
+/** Today's sessions, training time and calories, workouts and runs together, for the Dashboard's four boxes (43a): only
+ *  what the server keyed to `today`, the person's own calendar day. The week's read says how many runs a day had but not
+ *  their time or calories, so those come from the run list; while today has a run the list does not hold yet, they are
+ *  null, never a number short of it. */
+export function todayTotals(
+  week: { points: readonly { date: string; workouts: number; kcal: number; durationMs: number }[]; runDays: readonly { date: string; runs: number }[] },
+  runs: readonly { day: string; durationS: number; kcalPoint: number | null }[] | null,
+  today: string,
+): { sessions: number; durationMs: number | null; kcal: number | null } {
+  const sum = (numbers: number[]) => numbers.reduce((n, one) => n + Math.max(0, one), 0);
+  const workouts = week.points.filter((p) => p.date === today);
+  const ran = sum(week.runDays.filter((r) => r.date === today).map((r) => r.runs));
+  const listed = (runs ?? []).filter((r) => r.day === today);
+  const known = listed.length >= ran;
+  return {
+    sessions: sum(workouts.map((p) => p.workouts)) + ran,
+    durationMs: known ? sum(workouts.map((p) => p.durationMs)) + sum(listed.map((r) => r.durationS * 1000)) : null,
+    kcal: known ? sum(workouts.map((p) => p.kcal)) + sum(listed.map((r) => r.kcalPoint ?? 0)) : null,
+  };
+}
+
 export function activeDaysWords(days: number): string {
   return `${count(days)} of 7 days active`;
 }
@@ -246,6 +267,14 @@ const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 export function clockWords(now: Date): string {
   const h = now.getHours();
   return `${String(h % 12 === 0 ? 12 : h % 12)}:${pad(now.getMinutes())}:${pad(now.getSeconds())} ${h < 12 ? "am" : "pm"}`;
+}
+
+const FULL_WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
+const FULL_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"] as const;
+
+/** Today's date beside "Today": "Sunday 20 December". */
+export function todayWords(now: Date): string {
+  return `${FULL_WEEKDAYS[now.getDay()] ?? ""} ${String(now.getDate())} ${FULL_MONTHS[now.getMonth()] ?? ""}`;
 }
 
 /** The date under it: "Tue, 27 Oct 2026". */

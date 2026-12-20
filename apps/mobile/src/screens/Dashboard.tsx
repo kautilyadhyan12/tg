@@ -7,7 +7,6 @@ import {
   goalsResponseSchema,
   mealPageEachSchema,
   myOrgsResponseSchema,
-  progressOverviewSchema,
   MY_GYM_MEAL_PLANS_PATH,
   progressTrendSchema,
   runPageSchema,
@@ -17,7 +16,6 @@ import {
   type GamificationMe,
   type LeaderboardResponse,
   type MealPage,
-  type ProgressOverview,
   type ProgressTrend,
   type RunPage as RunPageRead,
   type Units,
@@ -48,11 +46,12 @@ import {
   latestBadges,
   noActivityWords,
   recentActivity,
+  todayTotals,
+  todayWords,
   type ActivityKind,
   type ActivityRow,
   weekOf,
   weekTrained,
-  windowWords,
   xpToNext,
 } from "./dashboard/words";
 import { Clock } from "./dashboard/Clock";
@@ -81,7 +80,7 @@ import { rankWords } from "./gym/leaderboardView";
 import { useGymRank } from "./gym/useGymRank";
 import { AchievementsPage } from "./achievements/AchievementsPage";
 import { WORLDWIDE_SHOWN, type TabKey as AchievementsTab } from "./achievements/achievementsRules";
-import { greetingAt } from "./greeting";
+import { greetingAt, typedName } from "./greeting";
 import { COMING_SOON } from "./Soon";
 import { Shown, SoftBar } from "../look/Waiting";
 
@@ -90,14 +89,14 @@ import { Shown, SoftBar } from "../look/Waiting";
 // that is slow or fails never empties another; a number still coming is a soft bar, never a 0 (31h).
 
 export const DASHBOARD_READS = {
-  overview: "/v1/progress/overview?period=all",
   me: "/v1/gamification/me",
   week: "/v1/progress/trend?period=7d",
   challenges: "/v1/gamification/challenges",
   recent: "/v1/workouts?limit=3",
   /** Gym workouts from a watch (40d), as many as Recent Activity shows. */
   appWorkouts: "/v1/training/app-workouts?limit=3",
-  runs: "/v1/geo/runs?limit=3",
+  /** More than Recent Activity shows: today's boxes add up every run of the day (43a). */
+  runs: "/v1/geo/runs?limit=20",
   meals: "/v1/nutrition/meals?limit=3",
   goals: GOALS_READ,
   ideas: IDEAS_READ,
@@ -125,7 +124,6 @@ export function DashboardScreen() {
   // And a gym workout from a watch (40d), brought in or deleted: the streak and Recent Activity read again.
   const { view: watchWorkouts, workouts: watchWorkoutSync } = useWatchWorkouts();
   const fresh = zoneSaved + runsSent.sent + watchRuns + workoutsSent + watchWorkouts.changed;
-  const overview = useRead(DASHBOARD_READS.overview, progressOverviewSchema, fresh);
   const me = useRead(DASHBOARD_READS.me, gamificationMeSchema, fresh);
   const week = useRead(DASHBOARD_READS.week, progressTrendSchema, fresh);
   const challenges = useRead(DASHBOARD_READS.challenges, weeklyChallengesSchema);
@@ -133,7 +131,7 @@ export function DashboardScreen() {
   // Read again whenever a workout or a run reaches the server too (`fresh`): one recorded in KWAZO, or a run, takes a
   // watch's copy's place there, and the copy must leave Recent Activity with it (40d round one, H2).
   const appWorkouts = useRead(DASHBOARD_READS.appWorkouts, appWorkoutsListSchema, fresh);
-  const runs = useRead(DASHBOARD_READS.runs, runPageSchema, runsSent.sent + watchRuns);
+  const runs = useRead(DASHBOARD_READS.runs, runPageSchema, zoneSaved + runsSent.sent + watchRuns);
   // A meal logged from the Recommended box shows in Recent Activity once the server has it.
   const { view: mealsSent } = useMealOutbox();
   // Each meal read on its own: one this app version cannot read is left out, never the whole box (33e, B1).
@@ -168,9 +166,10 @@ export function DashboardScreen() {
       heard.remove();
     };
   }, []);
-  const reads = [overview, me, week, challenges, recent, appWorkouts, runs, meals, goals, places, rank];
+  const reads = [me, week, challenges, recent, appWorkouts, runs, meals, goals, places, rank];
   const failed = reads.some((one) => one.read.kind === "failed");
   const now = new Date();
+  const name = state.kind === "in" ? typedName(state.user) : null;
   // The workout and the Library are the exercise folders' (items 53, 63, 64); their tab says so.
   const toWorkout = () => {
     go.navigate("Workout");
@@ -185,7 +184,7 @@ export function DashboardScreen() {
     <Page
       top={
         <WholePictureTop
-          picture="greenrunner"
+          picture="greenwarrior"
           // Whole on every phone (31j); its light is not dimmed.
           fade="light"
           above={
@@ -193,9 +192,11 @@ export function DashboardScreen() {
               <Txt kind="small" colour="inkOnPicture" style={styles.onPicture}>
                 {greetingAt(now.getHours())}
               </Txt>
-              <Txt kind="h1" numberOfLines={1} colour="inkOnPicture" style={[styles.name, styles.onPicture]}>
-                {state.kind === "in" ? state.user.displayName : ""}
-              </Txt>
+              {name === null ? null : (
+                <Txt kind="h1" numberOfLines={1} colour="inkOnPicture" style={[styles.name, styles.onPicture]}>
+                  {name}
+                </Txt>
+              )}
             </View>
           }
           foot={
@@ -221,44 +222,11 @@ export function DashboardScreen() {
           />
         </Card>
       ) : null}
-      <Totals overview={overview.read} me={me.read} />
+      <Totals week={week.read} runs={runs.read} me={me.read} now={now} />
       <Across least={440} most={2}>
         <Experience me={me.read} week={week.read} now={now} />
         <ThisWeek week={week.read} now={now} />
       </Across>
-      <GoalsBox
-        read={goals.read}
-        onOpen={(on) => {
-          goals.again();
-          setGoalsOpen(on);
-        }}
-      />
-      <Swipe>
-        <Motivation running={focused && awake && goalsOpen === null} />
-        <PictureLink picture="weight" label="Browse Exercises" onPress={toWorkout} />
-        <PictureLink picture="running" label="View Progress" onPress={toMe} />
-      </Swipe>
-      <Swipe>
-        <Challenges
-          read={challenges.read}
-          onPress={() => {
-            setAchievements("challenges");
-          }}
-        />
-        {firstGym !== null ? (
-          <GymRank key={firstGym.id} place={{ id: firstGym.id, name: firstGym.name, clockFormat: firstGym.clockFormat }} read={rank.read} onClosed={rank.again} />
-        ) : places.read.kind === "ok" ? (
-          WORLDWIDE_SHOWN ? <RankBox big={null} /> : null
-        ) : (
-          <RankBox big={null} waiting failed={places.read.kind === "failed"} />
-        )}
-        <Badges
-          me={me.read}
-          onPress={() => {
-            setAchievements("badges");
-          }}
-        />
-      </Swipe>
       <KindTabsContext.Provider value={<KindTabs kind={kind} onPick={setKind} />}>
         {kind === "running" ? (
           <RunRecommended
@@ -294,6 +262,39 @@ export function DashboardScreen() {
           />
         )}
       </KindTabsContext.Provider>
+      <Swipe>
+        <Motivation running={focused && awake && goalsOpen === null} />
+        <PictureLink picture="weight" label="Browse Exercises" onPress={toWorkout} />
+        <PictureLink picture="running" label="View Progress" onPress={toMe} />
+      </Swipe>
+      <Swipe>
+        <Challenges
+          read={challenges.read}
+          onPress={() => {
+            setAchievements("challenges");
+          }}
+        />
+        {firstGym !== null ? (
+          <GymRank key={firstGym.id} place={{ id: firstGym.id, name: firstGym.name, clockFormat: firstGym.clockFormat }} read={rank.read} onClosed={rank.again} />
+        ) : places.read.kind === "ok" ? (
+          WORLDWIDE_SHOWN ? <RankBox big={null} /> : null
+        ) : (
+          <RankBox big={null} waiting failed={places.read.kind === "failed"} />
+        )}
+        <Badges
+          me={me.read}
+          onPress={() => {
+            setAchievements("badges");
+          }}
+        />
+      </Swipe>
+      <GoalsBox
+        read={goals.read}
+        onOpen={(on) => {
+          goals.again();
+          setGoalsOpen(on);
+        }}
+      />
       <Recent workouts={recent.read} appWorkouts={appWorkouts.read} runs={runs.read} meals={meals.read} units={units} onRun={(id) => { setRunDeleted(null); setOpenRun(id); }} onWorkout={setOpenWorkout} onAppWorkout={(id) => { setRunDeleted(null); setOpenAppWorkout(id); }} said={runDeleted} />
       <PastWorkout
         workoutId={openWorkout}
@@ -336,7 +337,6 @@ export function DashboardScreen() {
           // A run deleted: Recent Activity says so, and the sessions, the streak and the XP read again.
           setRunDeleted(`${gone.name} was deleted.`);
           runs.again();
-          overview.again();
           me.again();
           week.again();
         }}
@@ -358,59 +358,43 @@ function known<T, R>(read: Read<T>, pick: (data: T) => R): R | null {
   return read.kind === "ok" ? pick(read.data) : null;
 }
 
-function Totals({ overview, me }: { overview: Read<ProgressOverview>; me: Read<GamificationMe> }) {
-  // Sessions are workouts and runs together (Kd's "Total Sessions"); the server sends them apart.
-  const totals = known(overview, (o) => ({
-    sessions: o.totalWorkouts + o.totalRuns,
-    kcal: o.totalKcal + o.runKcal,
-    hours: hoursWords(o.totalDurationMs + o.runDurationMs),
-    window: windowWords(o.limitedToDays),
-  }));
+/** Today's numbers (43a), by the server's day; the level is the person's own, whatever the day. */
+function Totals({ week, runs, me, now }: { week: Read<ProgressTrend>; runs: Read<RunPageRead>; me: Read<GamificationMe>; now: Date }) {
+  const today = weekOf(now).find((day) => day.today)?.key ?? "";
+  const listed = known(runs, (r) => r.items);
+  // Sessions are workouts and runs together; the server sends them apart.
+  const totals = known(week, (w) => todayTotals(w, listed, today));
   const xp = known(me, (m) => m.xp);
-  const overviewFailed = overview.kind === "failed";
+  const weekFailed = week.kind === "failed";
+  // A day with a run needs the run list for its time and calories.
+  const sumsFailed = weekFailed || (totals !== null && totals.kcal === null && runs.kind === "failed");
   // Two a row on a phone; four on a tablet, one row (21h-iii-a).
   const tile = useAcross(2, 200, 4) === 4 ? styles.tileQuarter : undefined;
   return (
-    <View style={styles.tight}>
-      {totals === null ? null : (
-        <Txt kind="tiny" style={styles.windowWords}>
-          {totals.window}
+    <View style={styles.today}>
+      <View style={styles.todayRow}>
+        <Txt kind="h3">Today</Txt>
+        <Txt kind="small" style={styles.todayDate}>
+          {todayWords(now)}
         </Txt>
-      )}
+      </View>
       <View style={styles.grid}>
-      <StatTile
-        picture="totalworkout"
-        icon="dumbbell"
-        failed={overviewFailed}
-        value={totals === null ? null : count(totals.sessions)}
-        label="Total Sessions"
-        style={tile}
-      />
-      <StatTile
-        picture="hourstrained"
-        icon="clock"
-        failed={overviewFailed}
-        value={totals === null ? null : totals.hours}
-        label="Hours Trained"
-        style={tile}
-      />
-      <StatTile
-        picture="caloriesburned"
-        icon="flame"
-        failed={overviewFailed}
-        value={totals === null ? null : count(totals.kcal)}
-        label="Calories Burned"
-        style={tile}
-      />
-      <StatTile
-        picture="currentlevel"
-        icon="trophy"
-        tone="gold"
-        failed={me.kind === "failed"}
-        value={xp === null ? null : `Level ${count(xp.level)}`}
-        label={xp === null ? "Current Level" : `${count(xp.total)} XP earned`}
-        style={tile}
-      />
+        <StatTile picture="totalworkout" failed={weekFailed} value={totals === null ? null : count(totals.sessions)} label={totals?.sessions === 1 ? "Session" : "Sessions"} style={tile} />
+        <StatTile
+          picture="hourstrained"
+          failed={sumsFailed}
+          value={totals === null || totals.durationMs === null ? null : hoursWords(totals.durationMs)}
+          label="Time trained"
+          style={tile}
+        />
+        <StatTile picture="caloriesburned" failed={sumsFailed} value={totals === null || totals.kcal === null ? null : count(totals.kcal)} label="Calories burned" style={tile} />
+        <StatTile
+          picture="currentlevel"
+          failed={me.kind === "failed"}
+          value={xp === null ? null : `Level ${count(xp.level)}`}
+          label={xp === null ? "Current Level" : `${count(xp.total)} XP earned`}
+          style={tile}
+        />
       </View>
     </View>
   );
@@ -821,18 +805,20 @@ const styles = StyleSheet.create({
   semibold: { fontFamily: fonts.semibold },
   hello: { alignItems: "flex-start" },
   name: { alignSelf: "stretch" },
-  // The greeting lies on a light picture, the runner poster's cream (31j): dark ink with a light glow.
+  // The greeting lies on a light picture, its cream: dark ink with a light glow.
   onPicture: { textShadowColor: colours.glowOnPicture, textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 8 },
-  // At the picture's foot, under the runner's shoes (31j); it was raised beside the old picture's shoes (Kd, 2026-11-19).
+  // At the picture's foot, beside its shoes (43a).
   foot: { paddingBottom: 4 },
   // A title too long for its box goes onto a second line, never past the box's edge (an opened folding phone).
   boxTitle: { flexShrink: 1, fontSize: 14, lineHeight: 18, color: colours.textSoft },
   centre: { textAlign: "center" },
   fill: { position: "absolute", width: "100%", height: "100%" },
   shade: { experimental_backgroundImage: pictureShade },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   tileQuarter: { width: "22%" },
-  windowWords: { textAlign: "right" },
+  today: { gap: 8 },
+  todayRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", columnGap: 8 },
+  todayDate: { fontSize: 12, lineHeight: 16 },
   statShade: { experimental_backgroundImage: boxShade },
   split: { flexDirection: "row", padding: 0, gap: 0 },
   sideArt: { width: 92 },

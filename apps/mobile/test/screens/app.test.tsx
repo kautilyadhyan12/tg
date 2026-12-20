@@ -3,7 +3,7 @@ import { StyleSheet, type StyleProp, type TextStyle, type ViewStyle } from "reac
 import { App, TABS } from "../../src/App";
 import { colours } from "../../src/look/colours";
 import { DASHBOARD_READS } from "../../src/screens/Dashboard";
-import { weekOf } from "../../src/screens/dashboard/words";
+import { todayWords, weekOf } from "../../src/screens/dashboard/words";
 import { monthWords } from "../../src/screens/food/day";
 import { fakeServer, isClockWords, kept, memoryStore, tokens } from "../kit";
 
@@ -90,7 +90,7 @@ describe("the five tabs", () => {
       // week (32c-i) this week's dates too, and its month; their numbers did not load here, so none shows.
       const dates =
         tab.name === "Dashboard" || tab.name === "Food"
-          ? [...weekOf(new Date()).map((day) => String(day.date)), ...(tab.name === "Food" ? [monthWords(new Date())] : [])]
+          ? [...weekOf(new Date()).map((day) => String(day.date)), tab.name === "Food" ? monthWords(new Date()) : todayWords(new Date())]
           : [];
       const withDigits = screen
         .queryAllByText(/\d/)

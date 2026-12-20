@@ -19,6 +19,8 @@ import {
   noActivityWords,
   recentActivity,
   runRow,
+  todayTotals,
+  todayWords,
   weekOf,
   weekTrained,
   windowWords,
@@ -63,6 +65,40 @@ describe("numbers in words", () => {
     expect([barShare(-5), barShare(0), barShare(83.3), barShare(100), barShare(140), barShare(Number.NaN)]).toEqual([
       0, 0, 83.3, 100, 100, 0,
     ]);
+  });
+});
+
+// 43a: the Dashboard's four boxes are today's, and the worst thing they could do is show yesterday's training as today's.
+describe("today's training, by the person's own day", () => {
+  const keyAt = (now: Date) => weekOf(now).find((day) => day.today)?.key ?? "";
+  const point = (date: string, workouts: number, minutes: number, kcal: number) => ({ date, workouts, durationMs: minutes * 60_000, kcal });
+  const ran = (day: string, minutes: number, kcalPoint: number | null) => ({ day, durationS: minutes * 60, kcalPoint });
+
+  it.each([
+    ["a minute after midnight, yesterday's is not today's", new Date(2026, 11, 21, 0, 1), { sessions: 0, durationMs: 0, kcal: 0 }],
+    ["a minute before midnight, it is still today's", new Date(2026, 11, 20, 23, 59), { sessions: 3, durationMs: 73 * 60_000, kcal: 610 }],
+    ["a Monday does not take Sunday's", new Date(2026, 11, 21, 9), { sessions: 0, durationMs: 0, kcal: 0 }],
+  ] as const)("%s", (_name, now, totals) => {
+    const week = { points: [point("2026-12-20", 2, 42, 310)], runDays: [{ date: "2026-12-20", runs: 1 }] };
+    expect(todayTotals(week, [ran("2026-12-20", 31, 300)], keyAt(now))).toEqual(totals);
+  });
+
+  const today = "2026-12-20";
+  it.each([
+    ["nothing today", [], [], [], { sessions: 0, durationMs: 0, kcal: 0 }],
+    ["a workout and no run needs no run list", [point(today, 1, 42, 310)], [], null, { sessions: 1, durationMs: 42 * 60_000, kcal: 310 }],
+    ["a run alone", [], [1], [ran(today, 31, 300)], { sessions: 1, durationMs: 31 * 60_000, kcal: 300 }],
+    ["a run with no calories known counts its time", [], [1], [ran(today, 31, null)], { sessions: 1, durationMs: 31 * 60_000, kcal: 0 }],
+    ["yesterday's workout and run are left out", [point("2026-12-19", 4, 99, 999), point(today, 1, 42, 310)], [], [ran("2026-12-19", 31, 300)], { sessions: 1, durationMs: 42 * 60_000, kcal: 310 }],
+    ["a run the list has not brought yet: no time or calories, never a short number", [point(today, 1, 42, 310)], [1], null, { sessions: 2, durationMs: null, kcal: null }],
+    ["two runs and a list holding one", [], [2], [ran(today, 31, 300)], { sessions: 2, durationMs: null, kcal: null }],
+  ] as const)("%s", (_name, points, runs, list, totals) => {
+    expect(todayTotals({ points, runDays: runs.map((n) => ({ date: today, runs: n })) }, list, today)).toEqual(totals);
+  });
+
+  it("the date beside Today", () => {
+    expect(todayWords(new Date(2026, 11, 20, 19))).toBe("Sunday 20 December");
+    expect(todayWords(new Date(2027, 0, 1))).toBe("Friday 1 January");
   });
 });
 
