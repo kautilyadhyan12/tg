@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { Dimensions, StyleSheet, type ViewStyle } from "react-native";
+import { AppState, Dimensions, StyleSheet, type AppStateStatus, type ViewStyle } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { RUNS_A_DAY_MOST } from "@app/shared";
 import { App } from "../../src/App";
 import { DASHBOARD_READS } from "../../src/screens/Dashboard";
 import { dayWords, weekOf } from "../../src/screens/dashboard/words";
@@ -609,6 +611,197 @@ describe("its buttons open where each thing lives", () => {
     await waitFor(() => {
       expect(weeks()).toBe(2);
     });
+  });
+});
+
+// 43a round one: the four boxes when the reads behind them do not tell the same day.
+describe("today's boxes never show a number that is not today's", () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+    jest.useRealTimers();
+  });
+  const down = () => refusal(503, "unavailable", "Down");
+  const RUN = { ...runRow("5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a", hoursAgo(0.1), "Evening run"), day: today };
+  const trend = (runsToday: number) => ({ points: [], runDays: runsToday === 0 ? [] : [{ date: today, runs: runsToday }], limitedToDays: 90 });
+  const away = async () => {
+    await fireEvent.press(screen.getByRole("tab", { name: "Me" }));
+    await fireEvent.press(screen.getByRole("tab", { name: "Dashboard" }));
+  };
+
+  it.each([
+    // What the two reads say first, then after: null is a read that fails.
+    ["a new run; the week's read fails, the list's works", 0, [], null, [RUN]],
+    ["a run deleted; the week's works, the list's fails", 1, [RUN], 0, null],
+    ["a new run; the week's works, the list's fails", 0, [], 1, null],
+  ] as const)("%s: no number, and Try again reads both again (H1)", async (_name, weekBefore, listBefore, weekAfter, listAfter) => {
+    let week: number | null = weekBefore;
+    let listed: readonly object[] | null = listBefore;
+    await openApp({
+      ...trained,
+      "/v1/progress/trend": () => (week === null ? down() : { status: 200, body: trend(week) }),
+      "/v1/geo/runs": () => (listed === null ? down() : { status: 200, body: runs([...listed]) }),
+    });
+    expect(await screen.findByLabelText(weekBefore === 0 ? "0 Sessions" : "1 Session")).toBeTruthy();
+    week = weekAfter;
+    listed = listAfter;
+    await away();
+    expect(await screen.findByLabelText("Sessions, couldn’t load")).toBeTruthy();
+    expect(screen.getByLabelText("Time trained, couldn’t load")).toBeTruthy();
+    expect(screen.getByLabelText("Calories burned, couldn’t load")).toBeTruthy();
+    const now = weekAfter ?? 1;
+    week = now;
+    listed = now === 1 ? [RUN] : [];
+    await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByLabelText(now === 1 ? "31 min Time trained" : "0 min Time trained")).toBeTruthy();
+    expect(screen.queryByText("Some of your numbers couldn’t load.")).toBeNull();
+  });
+
+  it("the two reads crossing on their way: both are read once more and the numbers come, with nothing to press (H1)", async () => {
+    let asked = 0;
+    const server = await openApp({
+      ...trained,
+      "/v1/progress/trend": () => {
+        asked += 1;
+        return { status: 200, body: trend(asked === 1 ? 0 : 1) };
+      },
+      "/v1/geo/runs": ok(runs([RUN])),
+    });
+    expect(await screen.findByLabelText("1 Session")).toBeTruthy();
+    expect(screen.getByLabelText("31 min Time trained")).toBeTruthy();
+    expect(server.paths().filter((path) => path === "/v1/progress/trend")).toHaveLength(2);
+  });
+
+  /** The phone's zone, as a flight changes it, and the app coming back to the front. */
+  const travel = (first: string) => {
+    const handlers: ((state: AppStateStatus) => void)[] = [];
+    jest.spyOn(AppState, "addEventListener").mockImplementation((_type, handler) => {
+      handlers.push(handler);
+      return { remove: () => undefined };
+    });
+    const real = new Intl.DateTimeFormat().resolvedOptions();
+    const spy = jest.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({ ...real, timeZone: first });
+    return {
+      landIn: async (zone: string) => {
+        spy.mockReturnValue({ ...real, timeZone: zone });
+        await act(async () => {
+          for (const tell of [...handlers]) tell("active");
+          await Promise.resolve();
+        });
+      },
+    };
+  };
+
+  it("the worst thing, after a flight: the new zone is told when the app comes back, and no number of the old zone's days is shown (H2)", async () => {
+    const plane = travel("Asia/Kolkata");
+    let zone = "Asia/Kolkata";
+    let land: (() => void) | null = null;
+    const server = await openApp({
+      ...trained,
+      ...nothingElse,
+      "/v1/users/me": (body) => {
+        const account = () => ({ status: 200, body: { user: { ...profile(true).user, timezone: zone } } });
+        if (body === undefined) return account();
+        return new Promise<Reply>((done) => {
+          land = () => {
+            zone = (body as { timezone: string }).timezone;
+            done(account());
+          };
+        });
+      },
+      // Keyed by India, yesterday evening's workout is "today's"; keyed by Los Angeles it is not.
+      "/v1/progress/trend": () => ({ status: 200, body: zone === "Asia/Kolkata" ? { points: [{ date: today, kcal: 348, workouts: 2, durationMs: 3_600_000 }], runDays: [], limitedToDays: 90 } : trend(0) }),
+    });
+    expect(await screen.findByLabelText(SESSIONS)).toBeTruthy();
+    await plane.landIn("America/Los_Angeles");
+    await waitFor(() => {
+      expect(land).not.toBeNull();
+    });
+    // While the server is being told, the week it keyed by India is no one's "today".
+    expect(screen.getByLabelText("Sessions, loading")).toBeTruthy();
+    await act(async () => {
+      land?.();
+      await Promise.resolve();
+    });
+    expect(await screen.findByLabelText("0 Sessions")).toBeTruthy();
+    expect(server.asked.filter((one) => one.method === "PATCH" && one.path === "/v1/users/me")).toHaveLength(1);
+    // Back to the front again in the same zone: nothing is asked or told.
+    const before = server.paths().filter((path) => path === "/v1/users/me").length;
+    await plane.landIn("America/Los_Angeles");
+    expect(server.paths().filter((path) => path === "/v1/users/me")).toHaveLength(before);
+  });
+
+  it("a zone that could not be saved: the boxes couldn't load; one the server does not know: they show (H2)", async () => {
+    travel("Asia/Kolkata");
+    let says = 503;
+    await openApp({
+      ...trained,
+      "/v1/users/me": (body) => (body === undefined ? { status: 200, body: { user: { ...profile(true).user, timezone: null } } } : refusal(says, "bad_request", "No")),
+    });
+    expect(await screen.findByLabelText("Sessions, couldn’t load")).toBeTruthy();
+    says = 400;
+    await fireEvent.press(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByLabelText(SESSIONS)).toBeTruthy();
+  });
+
+  it("at midnight with the Dashboard left open, yesterday's numbers go and the new day is read (H3)", async () => {
+    // The app in front, as on a phone: the test's own AppState says nothing.
+    const was = AppState.currentState;
+    AppState.currentState = "active";
+    jest.useFakeTimers({ now: new Date(2026, 11, 20, 23, 59, 30) });
+    const server = await openApp({ ...trained, ...nothingElse, "/v1/progress/trend": ok({ points: [{ date: "2026-12-20", kcal: 348, workouts: 2, durationMs: 3_600_000 }], runDays: [], limitedToDays: 90 }) });
+    expect(await screen.findByLabelText(SESSIONS)).toBeTruthy();
+    const reads = () => server.paths().filter((path) => path === "/v1/progress/trend" || path === "/v1/geo/runs").length;
+    const before = reads();
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(60_000);
+    });
+    expect(await screen.findByLabelText("0 Sessions")).toBeTruthy();
+    expect(screen.queryByLabelText(SESSIONS)).toBeNull();
+    expect(reads()).toBe(before + 2);
+    AppState.currentState = was;
+  });
+
+  it("a watch's workout with no calories reads – and is said as not measured, never 0 (H5)", async () => {
+    await openApp({ ...trained, ...nothingElse, "/v1/progress/trend": ok({ points: [{ date: today, kcal: 0, workouts: 1, durationMs: 40 * 60_000 }], runDays: [], limitedToDays: 90 }) });
+    expect(await screen.findByLabelText("40 min Time trained")).toBeTruthy();
+    expect(screen.getByLabelText("Calories burned, not measured")).toBeTruthy();
+    expect(screen.getByText("–")).toBeTruthy();
+    expect(screen.queryByLabelText("0 Calories burned")).toBeNull();
+  });
+
+  it("the run list is asked for as many runs as a day can hold (L1)", () => {
+    expect(Number(new URL(DASHBOARD_READS.runs, "http://localhost").searchParams.get("limit"))).toBe(RUNS_A_DAY_MOST);
+  });
+});
+
+describe("the Dashboard's picture", () => {
+  const was = Dimensions.get("window");
+  const insets = jest.mocked(useSafeAreaInsets);
+  const usual = insets.getMockImplementation();
+  afterEach(async () => {
+    await screen.unmount();
+    if (usual !== undefined) insets.mockImplementation(usual);
+    await act(() => {
+      Dimensions.set({ window: was });
+    });
+  });
+
+  it.each([
+    // [phone, width, height, its strip, where the picture starts, the whole top's height]
+    ["Kd's moto g35", 432, 960, 43, 35, 323],
+    ["an opened folding phone", 690, 829, 43, 35, 415],
+  ])("%s: it starts under the clock and the battery, whole, in half the screen at most", async (_name, width, height, strip, down, tall) => {
+    insets.mockImplementation(() => ({ top: strip, bottom: 0, left: 0, right: 0 }));
+    await act(() => {
+      Dimensions.set({ window: { ...was, width, height } });
+    });
+    await openApp(trained);
+    const own = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style as ViewStyle);
+    await screen.findByLabelText(SESSIONS);
+    expect(own("whole-top-picture").top).toBe(down);
+    expect(own("whole-top").height).toBe(tall);
+    expect(Number(own("whole-top-picture").height)).toBe(tall - down);
+    expect(tall).toBeLessThanOrEqual(Math.ceil(height / 2));
   });
 });
 

@@ -22,6 +22,7 @@ describe("the name under the greeting (43a)", () => {
     ["typed, and the same word as the email", "Ravi", "ravi@gmail.com", "Ravi"],
     ["typed", "Omar Haddad", "omar@gmail.com", "Omar Haddad"],
     ["typed with spaces round it", "  Omar ", "o@gmail.com", "Omar"],
+    ["Apple or Google gave no name: the server's own words", "New User", "xk2@privaterelay.appleid.com", null],
     ["none", " ", "o@gmail.com", null],
     ["an account with no email", "Omar", null, "Omar"],
   ])("%s", (_name, displayName, email, shown) => {

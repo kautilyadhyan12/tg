@@ -1223,6 +1223,18 @@ describe("the gym's meal plan (31g)", () => {
     expect(card.getByText(DIET_LABEL_CAUTION)).toBeTruthy();
   });
 
+  it("43a: on the Dashboard a vegetarian's long gym meal names three foods the app cannot check and counts the rest; its plan and writer keep to two lines", async () => {
+    const names = Array.from({ length: 7 }, (_, i) => `Food ${String(i + 1)}`);
+    const long = planned("breakfast", 900, ...names.map((name, i) => ({ ...item(`usda_${String(i)}`, name, 100, 75), nutritionSource: "usda" as const })));
+    await open(member([gym(IRON, "Iron House", gymPlan([long], null, [], DIET_LABEL_CAUTION))]));
+    await fireEvent.press(screen.getByRole("tab", { name: "Dashboard" }));
+    const card = within(await screen.findByTestId("recommended-box"));
+    expect(await card.findByText("Diet info isn’t available for Food 1, Food 2, Food 3 and 4 more. Ask Iron House if it suits your diet.")).toBeTruthy();
+    expect(card.getByText(DIET_LABEL_CAUTION)).toBeTruthy();
+    expect(card.getByText("Lean week").props.numberOfLines).toBe(2);
+    expect(card.getByText("By Sam · Iron House").props.numberOfLines).toBe(2);
+  });
+
   // The food hunt's F1: only a food of the app's own list carries a diet. A real USDA name, read from this
   // folder's own USDA table.
   const USDA_CHICKEN = "Chicken, broilers or fryers, breast, meat and skin, cooked, roasted";

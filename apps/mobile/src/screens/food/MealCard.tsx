@@ -89,8 +89,7 @@ function DayArrow({ name, say, onPress }: { name: "back" | "go"; say: string; on
   );
 }
 
-/** Whose meal: a round badge, a name and one small line. */
-/** `cut`: a gym's own names, two lines each at most. */
+/** Whose meal: a round badge, a name and one small line. `cut`: a gym's own names, two lines each at most. */
 export function FromRow({ badge, title, sub, cut = false }: { cut?: boolean; badge: { initials: string } | { icon: IconName }; title: string; sub: string | null }) {
   return (
     <View style={styles.from}>
@@ -133,14 +132,14 @@ export function Eyebrow({ words }: { words: string }) {
 
 export interface FoodLine { name: string; amount: string }
 
-/** One food: its name large, its amount beside it. Several: one line each, amounts lined up on the right. */
-/** `most`: at most so many lines, however long a gym's meal is (the Dashboard's box; Kd, 2026-12-21): the last one says how
- *  many more there are and opens them. */
+/** One food: its name large, its amount beside it. Several: one line each, amounts lined up on the right.
+ *  `most`: at most so many lines, however long a gym's meal is (the Dashboard's box; Kd, 2026-12-21): the last one says how
+ *  many more there are and opens them, and one food with a long name is drawn as a line too, so its amount is never cut. */
 export function FoodLines({ foods, list = false, most }: { foods: readonly FoodLine[]; list?: boolean; most?: { lines: number; onMore: () => void } }) {
   const [only] = foods;
   const shown = most !== undefined && foods.length > most.lines ? foods.slice(0, most.lines - 1) : foods;
   const more = foods.length - shown.length;
-  if (!list && foods.length === 1 && only !== undefined) {
+  if (!list && foods.length === 1 && only !== undefined && (most === undefined || only.name.length <= ONE_NAME_MOST)) {
     return (
       <Txt colour="text" style={styles.oneFood}>
         {only.name}{" "}
@@ -171,6 +170,9 @@ export function FoodLines({ foods, list = false, most }: { foods: readonly FoodL
     </View>
   );
 }
+
+/** The longest name drawn large in the Dashboard's box: two lines of it beside the picture. */
+const ONE_NAME_MOST = 40;
 
 const MORE_SLOP = { top: 8, bottom: 14, left: 12, right: 40 };
 

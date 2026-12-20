@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Options } from "./Choice";
 import { colours, orangeGradient, shadows, sizes } from "./colours";
 import { Icon } from "./Icon";
@@ -18,6 +18,7 @@ export function ChoiceSwitch({ said, choices, trouble }: {
   trouble: string | null;
 }) {
   const [open, setOpen] = useState(false);
+  const { height } = useWindowDimensions();
   const places = choices.filter((c) => c.place === true);
   const picked = places.find((c) => c.on);
   const face = places.length > 1 ? (picked ?? places[0]) : undefined;
@@ -28,7 +29,7 @@ export function ChoiceSwitch({ said, choices, trouble }: {
           <Pressable
             key="places"
             accessibilityRole="button"
-            accessibilityLabel={`${face.label}. Choose a place`}
+            accessibilityLabel={`${face.label}${picked === undefined ? ` and ${String(places.length - 1)} more` : ""}. Choose a place`}
             accessibilityState={{ selected: picked !== undefined, expanded: open }}
             hitSlop={SLOP}
             onPress={() => {
@@ -70,6 +71,7 @@ export function ChoiceSwitch({ said, choices, trouble }: {
             setOpen(false);
           }}
         >
+          <ScrollView testID="places-list" style={{ maxHeight: height * 0.62 }}>
           <Options
             options={places.map((c) => ({ value: c.key, label: c.label }))}
             selected={picked?.key}
@@ -78,6 +80,7 @@ export function ChoiceSwitch({ said, choices, trouble }: {
               places.find((c) => c.key === key)?.onPress();
             }}
           />
+          </ScrollView>
         </Sheet>
       )}
     </View>

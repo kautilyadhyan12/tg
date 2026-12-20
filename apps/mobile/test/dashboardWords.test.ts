@@ -7,6 +7,7 @@ import {
   barShare,
   clockDateWords,
   clockWords,
+  msToNextDay,
   msToNextSecond,
   challengeProgress,
   challengeWords,
@@ -20,6 +21,7 @@ import {
   recentActivity,
   runRow,
   todayTotals,
+  waitingToday,
   weekOf,
   weekTrained,
   windowWords,
@@ -73,10 +75,11 @@ describe("today's training, by the person's own day", () => {
   const point = (date: string, workouts: number, minutes: number, kcal: number) => ({ date, workouts, durationMs: minutes * 60_000, kcal });
   const ran = (day: string, minutes: number, kcalPoint: number | null) => ({ day, durationS: minutes * 60, kcalPoint });
 
+  const none = { sessions: 0, sums: { durationMs: 0, kcal: 0 } };
   it.each([
-    ["a minute after midnight, yesterday's is not today's", new Date(2026, 11, 21, 0, 1), { sessions: 0, durationMs: 0, kcal: 0 }],
-    ["a minute before midnight, it is still today's", new Date(2026, 11, 20, 23, 59), { sessions: 3, durationMs: 73 * 60_000, kcal: 610 }],
-    ["a Monday does not take Sunday's", new Date(2026, 11, 21, 9), { sessions: 0, durationMs: 0, kcal: 0 }],
+    ["a minute after midnight, yesterday's is not today's", new Date(2026, 11, 21, 0, 1), none],
+    ["a minute before midnight, it is still today's", new Date(2026, 11, 20, 23, 59), { sessions: 3, sums: { durationMs: 73 * 60_000, kcal: 610 } }],
+    ["a Monday does not take Sunday's", new Date(2026, 11, 21, 9), none],
   ] as const)("%s", (_name, now, totals) => {
     const week = { points: [point("2026-12-20", 2, 42, 310)], runDays: [{ date: "2026-12-20", runs: 1 }] };
     expect(todayTotals(week, [ran("2026-12-20", 31, 300)], keyAt(now))).toEqual(totals);
@@ -84,15 +87,30 @@ describe("today's training, by the person's own day", () => {
 
   const today = "2026-12-20";
   it.each([
-    ["nothing today", [], [], [], { sessions: 0, durationMs: 0, kcal: 0 }],
-    ["a workout and no run needs no run list", [point(today, 1, 42, 310)], [], null, { sessions: 1, durationMs: 42 * 60_000, kcal: 310 }],
-    ["a run alone", [], [1], [ran(today, 31, 300)], { sessions: 1, durationMs: 31 * 60_000, kcal: 300 }],
-    ["a run with no calories known counts its time", [], [1], [ran(today, 31, null)], { sessions: 1, durationMs: 31 * 60_000, kcal: 0 }],
-    ["yesterday's workout and run are left out", [point("2026-12-19", 4, 99, 999), point(today, 1, 42, 310)], [], [ran("2026-12-19", 31, 300)], { sessions: 1, durationMs: 42 * 60_000, kcal: 310 }],
-    ["a run the list has not brought yet: no time or calories, never a short number", [point(today, 1, 42, 310)], [1], null, { sessions: 2, durationMs: null, kcal: null }],
-    ["two runs and a list holding one", [], [2], [ran(today, 31, 300)], { sessions: 2, durationMs: null, kcal: null }],
+    ["nothing today", [], [], [], none],
+    ["a workout and no run needs no run list", [point(today, 1, 42, 310)], [], null, { sessions: 1, sums: { durationMs: 42 * 60_000, kcal: 310 } }],
+    ["a run alone", [], [1], [ran(today, 31, 300)], { sessions: 1, sums: { durationMs: 31 * 60_000, kcal: 300 } }],
+    ["a run nobody measured: its time, and no calories, never 0", [], [1], [ran(today, 31, null)], { sessions: 1, sums: { durationMs: 31 * 60_000, kcal: null } }],
+    ["a watch's workout the server sent as 0 calories: not measured", [point(today, 1, 40, 0)], [], [], { sessions: 1, sums: { durationMs: 40 * 60_000, kcal: null } }],
+    ["yesterday's workout and run are left out", [point("2026-12-19", 4, 99, 999), point(today, 1, 42, 310)], [], [ran("2026-12-19", 31, 300)], { sessions: 1, sums: { durationMs: 42 * 60_000, kcal: 310 } }],
+    ["a run, and no list yet: the session counts, its time and calories wait", [point(today, 1, 42, 310)], [1], null, { sessions: 2, sums: null }],
+    ["the list is behind the week", [], [2], [ran(today, 31, 300)], null],
+    ["the week is behind the list", [], [], [ran(today, 31, 300)], null],
   ] as const)("%s", (_name, points, runs, list, totals) => {
     expect(todayTotals({ points, runDays: runs.map((n) => ({ date: today, runs: n })) }, list, today)).toEqual(totals);
+  });
+
+  it("what waits on the phone counts when it was done today, by the phone's calendar", () => {
+    const now = new Date(2026, 11, 21, 0, 30);
+    const at = (d: Date) => ({ startedAt: d.toISOString() });
+    expect(waitingToday([at(new Date(2026, 11, 21, 0, 5)), at(new Date(2026, 11, 20, 23, 50)), at(new Date(2026, 11, 14, 0, 5))], now)).toBe(1);
+    expect(waitingToday([], now)).toBe(0);
+  });
+
+  it("the time left until the next day", () => {
+    expect(msToNextDay(new Date(2026, 11, 20, 23, 59, 30))).toBe(30_000);
+    expect(msToNextDay(new Date(2026, 11, 31, 12))).toBe(12 * 3_600_000);
+    expect(msToNextDay(new Date(2026, 11, 21))).toBe(24 * 3_600_000);
   });
 });
 

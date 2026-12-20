@@ -45,8 +45,9 @@ import {
   hoursWords,
   latestBadges,
   noActivityWords,
+  NOT_KNOWN,
   recentActivity,
-  todayTotals,
+  waitingToday,
   type ActivityKind,
   type ActivityRow,
   weekOf,
@@ -55,6 +56,7 @@ import {
 } from "./dashboard/words";
 import { Clock } from "./dashboard/Clock";
 import { useRead, type Read } from "./dashboard/useRead";
+import { useDayTurned, useToday, type Today } from "./dashboard/useToday";
 import { IDEAS_READ } from "./food/MealIdeas";
 import { Recommended } from "./food/MealPlan";
 import { ExampleMealPlan, RecommendedFrame } from "./pro/proExamples";
@@ -69,7 +71,7 @@ import { RunRecommended } from "./running/RunRecommended";
 import { AppWorkoutPage } from "./workout/AppWorkoutPage";
 import { PastWorkout } from "./workout/PastWorkout";
 import { useWatchWorkouts } from "../watch/WatchWorkouts";
-import { useSentCount } from "./workout/WorkoutLayer";
+import { useSentCount, useWorkoutLayer } from "./workout/WorkoutLayer";
 import { openRunning } from "./tabs";
 import { KindTabs, KindTabsContext, type RecommendedKind } from "./dashboard/KindTabs";
 import { accountUnits } from "./setup/Setup";
@@ -94,8 +96,9 @@ export const DASHBOARD_READS = {
   recent: "/v1/workouts?limit=3",
   /** Gym workouts from a watch (40d), as many as Recent Activity shows. */
   appWorkouts: "/v1/training/app-workouts?limit=3",
-  /** More than Recent Activity shows: today's boxes add up every run of the day (43a). */
-  runs: "/v1/geo/runs?limit=20",
+  /** More than Recent Activity shows: today's boxes add up every run of the day (43a), and 50 is the most
+   *  KWAZO records in one (RUNS_A_DAY_MOST). */
+  runs: "/v1/geo/runs?limit=50",
   meals: "/v1/nutrition/meals?limit=3",
   goals: GOALS_READ,
   ideas: IDEAS_READ,
@@ -122,7 +125,19 @@ export function DashboardScreen() {
   const workoutsSent = useSentCount();
   // And a gym workout from a watch (40d), brought in or deleted: the streak and Recent Activity read again.
   const { view: watchWorkouts, workouts: watchWorkoutSync } = useWatchWorkouts();
-  const fresh = zoneSaved + runsSent.sent + watchRuns + workoutsSent + watchWorkouts.changed;
+  // The clock and the turn of the day run only while the Dashboard is what the person sees.
+  const focused = useIsFocused();
+  const [awake, setAwake] = useState(AppState.currentState === "active");
+  useEffect(() => {
+    const heard = AppState.addEventListener("change", (next) => {
+      setAwake(next === "active");
+    });
+    return () => {
+      heard.remove();
+    };
+  }, []);
+  const dayTurned = useDayTurned(focused && awake);
+  const fresh = dayTurned + zoneSaved + runsSent.sent + watchRuns + workoutsSent + watchWorkouts.changed;
   const me = useRead(DASHBOARD_READS.me, gamificationMeSchema, fresh);
   const week = useRead(DASHBOARD_READS.week, progressTrendSchema, fresh);
   const challenges = useRead(DASHBOARD_READS.challenges, weeklyChallengesSchema);
@@ -130,7 +145,7 @@ export function DashboardScreen() {
   // Read again whenever a workout or a run reaches the server too (`fresh`): one recorded in KWAZO, or a run, takes a
   // watch's copy's place there, and the copy must leave Recent Activity with it (40d round one, H2).
   const appWorkouts = useRead(DASHBOARD_READS.appWorkouts, appWorkoutsListSchema, fresh);
-  const runs = useRead(DASHBOARD_READS.runs, runPageSchema, zoneSaved + runsSent.sent + watchRuns);
+  const runs = useRead(DASHBOARD_READS.runs, runPageSchema, dayTurned + zoneSaved + runsSent.sent + watchRuns);
   // A meal logged from the Recommended box shows in Recent Activity once the server has it.
   const { view: mealsSent } = useMealOutbox();
   // Each meal read on its own: one this app version cannot read is left out, never the whole box (33e, B1).
@@ -154,20 +169,13 @@ export function DashboardScreen() {
   const places = useRead(PLACES_READ, myOrgsResponseSchema);
   const firstGym = places.read.kind === "ok" ? (places.read.data.orgs.find((org) => org.isMember) ?? null) : null;
   const rank = useGymRank(firstGym?.id ?? null);
-  // The clock ticks only while the Dashboard is what the person sees.
-  const focused = useIsFocused();
-  const [awake, setAwake] = useState(AppState.currentState === "active");
-  useEffect(() => {
-    const heard = AppState.addEventListener("change", (next) => {
-      setAwake(next === "active");
-    });
-    return () => {
-      heard.remove();
-    };
-  }, []);
   const reads = [me, week, challenges, recent, appWorkouts, runs, meals, goals, places, rank];
-  const failed = reads.some((one) => one.read.kind === "failed");
   const now = new Date();
+  const todays = useToday(week, runs, now);
+  const failed = todays.failed || reads.some((one) => one.read.kind === "failed");
+  // What was done today and is still on this phone is not in the server's numbers yet.
+  const layer = useWorkoutLayer();
+  const waiting = waitingToday(runsSent.waiting, now) + waitingToday(layer?.waiting.waiting ?? [], now);
   const name = state.kind === "in" ? typedName(state.user) : null;
   // The workout and the Library are the exercise folders' (items 53, 63, 64); their tab says so.
   const toWorkout = () => {
@@ -185,6 +193,7 @@ export function DashboardScreen() {
         <WholePictureTop
           picture="greenwarrior"
           clear
+          most={0.5}
           // Whole on every phone (31j); its light is not dimmed.
           fade="light"
           above={
@@ -217,12 +226,13 @@ export function DashboardScreen() {
             label="Try again"
             kind="link"
             onPress={() => {
-              for (const one of reads) if (one.read.kind === "failed") one.again();
+              if (todays.failed) todays.again();
+              for (const one of reads) if (one.read.kind === "failed" && !(todays.failed && (one === week || one === runs))) one.again();
             }}
           />
         </Card>
       ) : null}
-      <Totals week={week.read} runs={runs.read} me={me.read} now={now} />
+      <Totals today={todays} waiting={waiting} me={me.read} />
       <Across least={440} most={2}>
         <Experience me={me.read} week={week.read} now={now} />
         <ThisWeek week={week.read} now={now} />
@@ -359,30 +369,29 @@ function known<T, R>(read: Read<T>, pick: (data: T) => R): R | null {
 }
 
 /** Today's numbers (43a), by the server's day; the level is the person's own, whatever the day. */
-function Totals({ week, runs, me, now }: { week: Read<ProgressTrend>; runs: Read<RunPageRead>; me: Read<GamificationMe>; now: Date }) {
-  const today = weekOf(now).find((day) => day.today)?.key ?? "";
-  const listed = known(runs, (r) => r.items);
-  // Sessions are workouts and runs together; the server sends them apart.
-  const totals = known(week, (w) => todayTotals(w, listed, today));
+function Totals({ today, waiting, me }: { today: Today; waiting: number; me: Read<GamificationMe> }) {
+  const { totals, failed, sumsFailed } = today;
+  const sums = totals?.sums ?? null;
   const xp = known(me, (m) => m.xp);
-  const weekFailed = week.kind === "failed";
-  // A day with a run needs the run list for its time and calories.
-  const sumsFailed = weekFailed || (totals !== null && totals.kcal === null && runs.kind === "failed");
   // Two a row on a phone; four on a tablet, one row (21h-iii-a).
   const tile = useAcross(2, 200, 4) === 4 ? styles.tileQuarter : undefined;
   return (
     <View style={styles.today}>
-      <Txt kind="h3">Today</Txt>
+      <View style={styles.between}>
+        <Txt kind="h3">Today</Txt>
+        {waiting === 0 ? null : <Txt kind="small">{`${count(waiting)} waiting to send`}</Txt>}
+      </View>
       <View style={styles.grid}>
-        <StatTile picture="totalworkout" failed={weekFailed} value={totals === null ? null : count(totals.sessions)} label={totals?.sessions === 1 ? "Session" : "Sessions"} style={tile} />
+        <StatTile picture="totalworkout" failed={failed} value={totals === null ? null : count(totals.sessions)} label={totals?.sessions === 1 ? "Session" : "Sessions"} style={tile} />
+        <StatTile picture="hourstrained" failed={sumsFailed} value={sums === null ? null : hoursWords(sums.durationMs)} label="Time trained" style={tile} />
         <StatTile
-          picture="hourstrained"
+          picture="caloriesburned"
           failed={sumsFailed}
-          value={totals === null || totals.durationMs === null ? null : hoursWords(totals.durationMs)}
-          label="Time trained"
+          value={sums === null ? null : sums.kcal === null ? NOT_KNOWN : count(sums.kcal)}
+          label="Calories burned"
+          {...(sums !== null && sums.kcal === null ? { say: "Calories burned, not measured" } : {})}
           style={tile}
         />
-        <StatTile picture="caloriesburned" failed={sumsFailed} value={totals === null || totals.kcal === null ? null : count(totals.kcal)} label="Calories burned" style={tile} />
         <StatTile
           picture="currentlevel"
           failed={me.kind === "failed"}
