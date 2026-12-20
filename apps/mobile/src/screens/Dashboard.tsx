@@ -184,6 +184,7 @@ export function DashboardScreen() {
       top={
         <WholePictureTop
           picture="greenwarrior"
+          clear
           // Whole on every phone (31j); its light is not dimmed.
           fade="light"
           above={
@@ -400,12 +401,12 @@ function Experience({ me, week, now }: { me: Read<GamificationMe>; week: Read<Pr
   const freezes = data?.streak.freezesAvailable ?? null;
   return (
     <Card style={styles.split}>
-      <View style={[styles.grow, styles.inner]}>
+      <View style={[styles.grow, styles.innerShort]}>
         <View style={styles.titleRow}>
           <Icon name="zap" size={16} colour="orange" />
           <Txt kind="h3" style={styles.boxTitle}>Experience Points</Txt>
         </View>
-        <View style={styles.tight}>
+        <View style={styles.xpLine}>
           <Shown kind="tiny" width={140} failed={me.kind === "failed"} value={data === null ? null : xpToNext(data.xp)} />
           <Bar share={data === null ? 0 : barShare(data.xp.progressPct)} />
         </View>
@@ -425,7 +426,7 @@ function Experience({ me, week, now }: { me: Read<GamificationMe>; week: Read<Pr
 function Figure({ value, failed = false, label }: { value: string | null; failed?: boolean; label: string }) {
   return (
     <View style={styles.figure} accessible accessibilityLabel={value !== null ? `${value} ${label}` : failed ? `${label}, couldn’t load` : `${label}, loading`}>
-      <Shown kind="big" colour="orange" width={36} failed={failed} value={value} />
+      <Shown kind="big" colour="orange" style={styles.figureNumber} width={36} failed={failed} value={value} />
       <Txt kind="tiny" style={styles.centre}>
         {label}
       </Txt>
@@ -796,6 +797,10 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   tight: { gap: 6 },
   inner: { padding: 14, gap: 12 },
+  // Experience Points, as short as This Week beside it (43a).
+  innerShort: { paddingHorizontal: 14, paddingVertical: 10, gap: 7 },
+  xpLine: { gap: 4 },
+  figureNumber: { fontSize: 20, lineHeight: 22 },
   semibold: { fontFamily: fonts.semibold },
   hello: { alignItems: "flex-start" },
   name: { alignSelf: "stretch" },

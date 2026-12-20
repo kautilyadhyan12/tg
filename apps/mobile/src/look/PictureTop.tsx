@@ -3,7 +3,7 @@ import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colours, pictureFadeLight, pictureFadeUnderWords, pictureShadeUnderWords, sizes } from "./colours";
 import { pictures, wholeTops, type PictureName, type WholeTopName } from "./pictures";
-import { columnSide, pictureTopHeight, pictureTopSplit, wholeTopFit } from "./sizing";
+import { columnSide, pictureTopHeight, pictureTopSplit, underClock, wholeTopFit } from "./sizing";
 import { FadesAtTop, OnPicture } from "./TopStrip";
 import { Txt } from "./Txt";
 import { usePageSize } from "./Sides";
@@ -62,9 +62,12 @@ const SOFT_SIDE = 18;
 
 /** A page's own picture shown whole on every phone, never cut (31j): its own shape for the phone's width, but never more
  *  than its share of the screen; where that leaves room at its sides (an opened folding phone, a short phone), the picture's
- *  own ground colour fills it and the picture's sides melt into it, so it still runs edge to edge. */
-export function WholePictureTop({ picture, above, eyebrow, title, foot, footLines = false, fade = "words", most }: TopWords & { picture: WholeTopName; most?: number }) {
+ *  own ground colour fills it and the picture's sides melt into it, so it still runs edge to edge. `clear`: it starts under
+ *  the phone's clock and battery, its ground colour behind them, for a picture with a face at its very top. */
+export function WholePictureTop({ picture, above, eyebrow, title, foot, footLines = false, fade = "words", most, clear: startsClear = false }: TopWords & { picture: WholeTopName; most?: number; clear?: boolean }) {
   const { width, height } = usePageSize();
+  const strip = useSafeAreaInsets().top;
+  const down = startsClear ? underClock(strip) : 0;
   const shape = wholeTops[picture];
   const fit = wholeTopFit(width, height, shape, most);
   const clear = `${shape.ground}00`;
@@ -73,12 +76,12 @@ export function WholePictureTop({ picture, above, eyebrow, title, foot, footLine
   // the middle (31j).
   const atRight = "atRight" in shape && fit.side > SOFT_SIDE;
   return (
-    <View testID="whole-top" style={[styles.clip, { height: fit.height, backgroundColor: shape.ground }]}>
+    <View testID="whole-top" style={[styles.clip, { height: fit.height + down, backgroundColor: shape.ground }]}>
       {atRight ? (
         <WholeAtRight source={pictures[picture]} width={width - fit.side * 2} height={fit.height} ground={shape.ground} testID="whole-top-picture" />
       ) : (
         // Told its exact size and place: an Image laid out by its four edges alone keeps its own size on Android.
-        <Image testID="whole-top-picture" source={pictures[picture]} resizeMode="contain" style={[styles.whole, { left: fit.side, width: width - fit.side * 2, height: fit.height }]} accessible={false} />
+        <Image testID="whole-top-picture" source={pictures[picture]} resizeMode="contain" style={[styles.whole, { top: down, left: fit.side, width: width - fit.side * 2, height: fit.height }]} accessible={false} />
       )}
       {fit.side < 1 || atRight ? null : (
         <>
@@ -148,7 +151,7 @@ const styles = StyleSheet.create({
   splitGround: { backgroundColor: colours.page },
   keepFoot: { bottom: 0 },
   keepTop: { top: 0 },
-  whole: { position: "absolute", top: 0 },
+  whole: { position: "absolute" },
   side: { position: "absolute", top: 0, bottom: 0, width: SOFT_SIDE },
   fade: { experimental_backgroundImage: pictureFadeUnderWords },
   fadeLight: { experimental_backgroundImage: pictureFadeLight },

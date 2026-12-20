@@ -89,6 +89,13 @@ export function wholeTopFit(width: number, screenHeight: number, shape: { width:
   return { height, side: Math.max(0, Math.round((width - drawn) / 2)) };
 }
 
+/** How far down a whole picture starts so that what is at its very top (the Dashboard's face) is clear of the phone's clock
+ *  and battery (Kd, 2026-12-21: "fce is geting cuted by the battery"): nearly all of the phone's own strip, whose icons
+ *  end a little above its foot. 0 on a phone with no strip. */
+export function underClock(strip: number): number {
+  return Math.max(0, Math.round(strip - 8));
+}
+
 /** The least height a whole picture is drawn at, however little room is left: a wide screen still shows the person. */
 export const WHOLE_PICTURE_LEAST = 160;
 
