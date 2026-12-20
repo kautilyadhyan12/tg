@@ -968,10 +968,11 @@ export function workoutsLine(a: SetupAnswers): string | null {
   return `${String(a.trainingDays)} ${a.trainingDays === 1 ? "workout" : "workouts"} a week, ${String(a.sessionMinutes)} minutes each`;
 }
 
-/** You're all set's Your week (43b): "3 workouts" and "30 minutes each", or null until both answers are in. */
+/** You're all set's Your week (43b), in the words of the two questions it comes from: "3 days a week" and "30 minutes per
+ *  workout" (Kd, 2026-12-21: "3 workouts" read like the week's whole total). Null until both answers are in. */
 export function workoutsCount(a: SetupAnswers): { count: string; each: string } | null {
   if (!answered(a.trainingDays) || !answered(a.sessionMinutes)) return null;
-  return { count: `${String(a.trainingDays)} ${a.trainingDays === 1 ? "workout" : "workouts"}`, each: `${String(a.sessionMinutes)} minutes each` };
+  return { count: `${String(a.trainingDays)} ${a.trainingDays === 1 ? "day" : "days"} a week`, each: `${String(a.sessionMinutes)} minutes per workout` };
 }
 
 /** The level and the equipment the workouts are for: "Beginner · Dumbbells". */

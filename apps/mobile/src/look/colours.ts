@@ -52,6 +52,8 @@ export const colours = {
   scaleMark: "rgba(255,255,255,0.75)",
   scaleWords: "rgba(255,255,255,0.85)",
   scaleBox: "#17150F",
+  /** Setup's steps still to come, seen over its pictures (43b, as drawn). */
+  stepAhead: "rgba(255,255,255,0.35)",
   line: "rgba(255,255,255,0.06)",
   lineStrong: "rgba(255,255,255,0.10)",
   /** The picked half of a grey switch (Food's 7 days or 30 days, 21e-iv-a): white words on it, no orange. */

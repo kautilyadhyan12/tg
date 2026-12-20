@@ -14,7 +14,7 @@
 // numbers, the ink ones made negative: `runner`, `pushup`, `etch`, `rope`, `steps`, `balance`, `anatomy`, `plank`.
 // `setup` is the browser's setup picture (its Vitruvian figure), its lines drawn light and glowing for the dark page.
 // Setup (43b, Kd 2026-12-20): `setupabout`, `setupweek` and `setuphealth` are his paintings for About you, Your week and
-// Health; `strongman` is the figure You're all set shows for Male, as the goddess is for Female.
+// Health.
 // Achievements (35c-iii, 2026-11-05): `goddess` is Kd's "Greek Goddess Flexing in Classical Attire", cut from its white;
 // `greekyoga`, `vikingbell` and `egyptpush` are his painted posters, cut without their carved words.
 // Running (37a, 2026-11-05): `track` is Kd's "Silhouette Sprint and Long Shadow"; `greekrun` his "Ivory Greek
@@ -84,7 +84,6 @@ import setupweek from "../../assets/pictures/setupweek.webp";
 import signin from "../../assets/pictures/signin.webp";
 import squat from "../../assets/pictures/squat.webp";
 import steps from "../../assets/pictures/steps.webp";
-import strongman from "../../assets/pictures/strongman.webp";
 import texcarbs from "../../assets/pictures/texcarbs.webp";
 import texfat from "../../assets/pictures/texfat.webp";
 import texprotein from "../../assets/pictures/texprotein.webp";
@@ -156,7 +155,6 @@ export const pictures = {
   signin,
   squat,
   steps,
-  strongman,
   texcarbs,
   texfat,
   texprotein,

@@ -447,26 +447,37 @@ function SetupBody({
     screen.id === "gym" ? placeTitle(waiting) : !hub && screen.id === "plan" && firstName !== null ? `${screen.title}, ${firstName}` : screen.title;
   const painting = hub ? undefined : (SETUP_PICTURES as Partial<Record<SetupScreenId, "setupabout" | "setupweek" | "setuphealth">>)[screen.id];
 
+  const bar = (
+    <Bar
+      {...right}
+      onBack={
+        back === undefined || busy
+          ? undefined
+          : () => {
+              goTo(back.id);
+            }
+      }
+      {...(hub ? {} : { step: index, steps: screens.length })}
+    />
+  );
   return (
     <>
-      <Bar
-        {...right}
-        onBack={
-          back === undefined || busy
-            ? undefined
-            : () => {
-                goTo(back.id);
-              }
-        }
-        {...(hub ? {} : { step: index, steps: screens.length })}
-      />
+      {/* In front of the tabs the steps lie over the top of the screen's picture, taking no row of their own (Kd, 2026-12-21). */}
+      {hub ? bar : null}
       {signOutAsk}
       {/* A scroll of its own for each screen: one opened from a scrolled list, or after a long screen, starts at its top. */}
       <ScrollView key={screen.id} testID={`setup-${screen.id}`} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
         {/* The screen's own painting, whole, the title on its foot; nothing drawn behind the questions (43b). */}
-        {painting === undefined ? null : <SetupPicture picture={painting} title={title} />}
+        {painting === undefined ? (
+          hub ? null : bar
+        ) : (
+          <View>
+            <SetupPicture picture={painting} title={title} />
+            <View style={styles.overPicture}>{bar}</View>
+          </View>
+        )}
         <View style={styles.body}>
-        {painting !== undefined ? null : !hub && screen.id === "plan" ? <AllSetTop answers={answers} title={title} /> : <Txt kind="h1">{title}</Txt>}
+        {painting !== undefined ? null : !hub && screen.id === "plan" ? <AllSetTop title={title} /> : <Txt kind="h1">{title}</Txt>}
         {hub ? <PlanBar plan={ob.plan} direction={direction} units={units} targetShown={targetShownValue(direction, answers, units)} /> : null}
         <View_
           answers={answers}
@@ -585,10 +596,11 @@ function Bar({
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
   // On a wide screen the steps, the questions and Continue stay a column in the middle (21h-iii-a); the picture runs across.
+  overPicture: { position: "absolute", top: 0, left: 0, right: 0, paddingBottom: 14, experimental_backgroundImage: `linear-gradient(to bottom, ${colours.scrim}, ${colours.page}00)` },
   bar: { ...READABLE, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 8, paddingTop: 6 },
   round: { width: sizes.press, height: sizes.press, alignItems: "center", justifyContent: "center", borderRadius: sizes.round },
   steps: { flex: 1, flexDirection: "row", gap: 4 },
-  stepBar: { flex: 1, height: 4, borderRadius: 2, backgroundColor: colours.track },
+  stepBar: { flex: 1, height: 4, borderRadius: 2, backgroundColor: colours.stepAhead },
   stepDone: { backgroundColor: colours.orange, experimental_backgroundImage: orangeGradient },
   scroll: { paddingBottom: 28 },
   body: { ...READABLE, paddingHorizontal: sizes.edge, paddingTop: 10, gap: 18 },

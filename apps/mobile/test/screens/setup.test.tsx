@@ -747,19 +747,19 @@ describe("setup on the phone", () => {
     expect(await screen.findByRole("header", { name: "About you" })).toBeTruthy();
   });
 
-  it("You're all set shows the server's plan: the day on the plate, the week, the target and the strongman for Male", async () => {
+  it("You're all set shows the server's plan: the day on the plate, the week and the target, with no figure (Kd, 2026-12-21)", async () => {
     await openSetup({ ...ALL, gender: "male" }, { health: ANSWERED_NO });
     expect(await screen.findByRole("header", { name: "You’re all set, Ravi" })).toBeTruthy();
     expect(screen.getByLabelText("1,267 kcal a day")).toBeTruthy();
     expect(screen.getByText("140 g")).toBeTruthy();
     expect(screen.getByText("98 g")).toBeTruthy();
     expect(screen.getByText("35 g")).toBeTruthy();
-    expect(screen.getByText("3 workouts")).toBeTruthy();
-    expect(screen.getByText("45 minutes each")).toBeTruthy();
+    expect(screen.getByText("3 days a week")).toBeTruthy();
+    expect(screen.getByText("45 minutes per workout")).toBeTruthy();
     expect(screen.getByText("About 0.5 kg a week")).toBeTruthy();
     expect(screen.getByText(/^70\.0/)).toBeTruthy();
     expect(screen.getByText("65.0 kg")).toBeTruthy();
-    expect(screen.getByTestId("all-set-figure")).toBeTruthy();
+    expect(screen.queryByTestId("all-set-figure")).toBeNull();
     expect(screen.getByText(DISCLAIMER_WORDINGS.plan_screen[CURRENT_DISCLAIMER_VERSION.plan_screen] ?? "")).toBeTruthy();
     // GONE (43b): the tick, the answers with Adjust, How it's worked out.
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
@@ -768,7 +768,7 @@ describe("setup on the phone", () => {
     expect(disabled("Start")).toBe(false);
   });
 
-  it("You're all set: no figure for Other or Prefer not to say, and no target for Keep", async () => {
+  it("You're all set: no target for Keep; Lose shows it", async () => {
     await openSetup({ ...ALL, gender: "prefer_not_to_say", weightGoal: "maintain", targetWeightKg: null, pace: null }, { health: ANSWERED_NO });
     await screen.findByRole("header", { name: ALL_SET });
     expect(screen.queryByTestId("all-set-figure")).toBeNull();
@@ -1017,7 +1017,7 @@ describe("the plan screen", () => {
   it("in Safe mode You're all set names no workouts and says why, in place of Your week", async () => {
     await openSetup(EVERYTHING, { health: { hasCondition: true, checkFirst: "not_yet" } });
     await screen.findByRole("header", { name: ALL_SET });
-    expect(screen.queryByText("3 workouts")).toBeNull();
+    expect(screen.queryByText("3 days a week")).toBeNull();
     expect(screen.getByText(/^Safe mode: no workout or run plans/)).toBeTruthy();
   });
 

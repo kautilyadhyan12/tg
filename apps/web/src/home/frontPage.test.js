@@ -308,7 +308,10 @@ describe('what the front page says', () => {
     .replace(/&amp;/g, '&').replace(/&#39;|&rsquo;/g, "'").replace(/\s+/g, ' ');
 
   it("shows the app's own legal notice, word for word", () => {
-    const notice = DISCLAIMER_WORDINGS.sign_up[CURRENT_DISCLAIMER_VERSION.sign_up];
+    // The paragraph Before you start showed until 43b (v5): the app now shows one line (v6) and keeps the paragraph in the
+    // Terms of Use; the front page keeps it whole (Kd, 2026-12-20).
+    expect(CURRENT_DISCLAIMER_VERSION.sign_up).toBe('v6');
+    const notice = DISCLAIMER_WORDINGS.sign_up['v5'];
     // Since 14e-i the notice names no age (16 and over, 18 in some countries: the Terms say so).
     expect(notice).not.toMatch(/\d/);
     expect(text).toContain(notice);

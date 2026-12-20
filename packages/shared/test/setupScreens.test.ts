@@ -264,8 +264,8 @@ describe("You're all set's Your target (43b): the server's own plan, never the p
     expect(targetBox(plan, units)).toEqual(box);
   });
   it("Your week's words", () => {
-    expect(workoutsCount({ trainingDays: 1, sessionMinutes: 30 })).toEqual({ count: "1 workout", each: "30 minutes each" });
-    expect(workoutsCount({ trainingDays: 3, sessionMinutes: 45 })).toEqual({ count: "3 workouts", each: "45 minutes each" });
+    expect(workoutsCount({ trainingDays: 1, sessionMinutes: 30 })).toEqual({ count: "1 day a week", each: "30 minutes per workout" });
+    expect(workoutsCount({ trainingDays: 3, sessionMinutes: 45 })).toEqual({ count: "3 days a week", each: "45 minutes per workout" });
     expect(workoutsCount({ trainingDays: 3, sessionMinutes: null })).toBeNull();
   });
 });

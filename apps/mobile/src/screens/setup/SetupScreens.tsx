@@ -81,7 +81,7 @@ import { pictures, type WholeTopName } from "../../look/pictures";
 import { WholePictureTop } from "../../look/PictureTop";
 import { Ruler } from "../../look/Ruler";
 import { fonts, Txt } from "../../look/Txt";
-import { colours, sizes } from "../../look/colours";
+import { colours } from "../../look/colours";
 import { MacroPlate } from "../food/MacroPlate";
 import { InvitationList } from "../Invitation";
 import type { HealthStep } from "./useHealthStep";
@@ -797,21 +797,12 @@ export function PlanScreen({ answers, units, health, adjust, busy }: ScreenProps
 
 // ── You're all set: the plan, at the end of setup (43b) ─────────────────────
 
-/** The figure beside the title, for the gender picked (Kd, 2026-12-20): none for Other and Prefer not to say. */
-const FIGURE = { male: pictures.strongman, female: pictures.goddess } as const;
-
-/** The top of You're all set: the eyebrow and the title on the left, the figure at the right. */
-export function AllSetTop({ answers, title }: { answers: SetupAnswers; title: string }) {
-  const figure = answers.gender === "male" || answers.gender === "female" ? FIGURE[answers.gender] : null;
+/** The top of You're all set: the eyebrow and the title, with no figure (Kd, 2026-12-21: "the figure beside is not needed"). */
+export function AllSetTop({ title }: { title: string }) {
   return (
-    <View style={styles.allSetTop}>
-      {figure === null ? null : <Image testID="all-set-figure" source={figure} resizeMode="contain" accessible={false} style={styles.figure} />}
-      {/* The black behind the figure melts into the page, as drawn. */}
-      <View pointerEvents="none" style={styles.allSetFade} />
-      <View style={styles.allSetWords}>
-        <Txt kind="eyebrow">Your plan</Txt>
-        <Txt kind="h1">{title}</Txt>
-      </View>
+    <View style={styles.allSetWords}>
+      <Txt kind="eyebrow">Your plan</Txt>
+      <Txt kind="h1">{title}</Txt>
     </View>
   );
 }
@@ -934,10 +925,7 @@ const styles = StyleSheet.create({
   answerValue: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 19, color: colours.textSoft },
   answerTitle: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 17, color: colours.textSoft },
   softWords: { flex: 1, fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colours.textSoft },
-  allSetTop: { minHeight: 200, justifyContent: "flex-end", marginHorizontal: -sizes.edge, marginTop: -10, paddingHorizontal: sizes.edge, paddingBottom: 8, backgroundColor: colours.passDark },
-  allSetFade: { position: "absolute", left: 0, right: 0, bottom: 0, height: 40, experimental_backgroundImage: `linear-gradient(to bottom, ${colours.passDark}00, ${colours.page})` },
-  figure: { position: "absolute", right: 0, bottom: 0, width: 150, height: 150 },
-  allSetWords: { gap: 4, paddingRight: 130 },
+  allSetWords: { gap: 4, paddingTop: 8 },
   allSetBox: { backgroundColor: colours.box },
   split: { flexDirection: "row", minHeight: 118, borderRadius: 18, borderWidth: 1, borderColor: colours.line, backgroundColor: colours.box, overflow: "hidden" },
   splitWords: { flex: 1, padding: 14, gap: 2 },
