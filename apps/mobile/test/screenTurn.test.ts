@@ -22,7 +22,15 @@ const way = text(join(turnCode, "ScreenWay.kt"));
 const camera = text(join(mobile, "modules", "pose-camera", "android", "src", "main", "java", "expo", "modules", "posecamera", "PoseCameraView.kt"));
 
 const require = createRequire(import.meta.url);
-const plugin = require("../plugins/screenTurn.js") as { withoutLock: (manifest: Manifest) => Manifest; LOCK: string };
+const plugin = require("../plugins/screenTurn.js") as {
+  withoutLock: (manifest: Manifest) => Manifest;
+  LOCK: string;
+  WAY: string;
+  WAY_FILES: Record<string, number>;
+  wayFile: (value: number) => string;
+  withUprightFirst: (source: string) => string;
+  FIRST: string;
+};
 
 interface Activity {
   $: Record<string, string>;
@@ -51,14 +59,22 @@ function written(): Manifest {
   };
 }
 
-describe("no build locks Android's way up in its manifest", () => {
-  it("takes the lock off the app's main screen, and nothing else of it", () => {
+describe("the manifest takes the main screen's way up from the screen's size, never a fixed lock", () => {
+  it("sets it to the size's own value, and changes nothing else of the main screen", () => {
     const out = plugin.withoutLock(written());
     const [main, other] = out.manifest.application?.[0]?.activity ?? [];
     expect(plugin.LOCK).toBe("android:screenOrientation");
-    expect(main?.$).toEqual({ "android:name": ".MainActivity", "android:configChanges": "orientation|screenSize|smallestScreenSize" });
+    expect(main?.$).toEqual({ "android:name": ".MainActivity", "android:screenOrientation": "@integer/kwazo_screen_way", "android:configChanges": "orientation|screenSize|smallestScreenSize" });
     // A screen that is not the app's (a library's own) is not this plugin's to change.
     expect(other?.$["android:screenOrientation"]).toBe("portrait");
+  });
+
+  it("upright on a phone, free from Android's big-screen line (sw600dp), as Android reads it before the app's code runs", () => {
+    // Android's own numbers: SCREEN_ORIENTATION_PORTRAIT 1, SCREEN_ORIENTATION_UNSPECIFIED -1.
+    expect(plugin.WAY_FILES).toEqual({ "values/kwazo_screen_way.xml": 1, "values-sw600dp/kwazo_screen_way.xml": -1 });
+    expect(plugin.wayFile(1)).toContain('<integer name="kwazo_screen_way">1</integer>');
+    expect(plugin.wayFile(-1)).toContain('<integer name="kwazo_screen_way">-1</integer>');
+    expect(plugin.WAY).toBe("@integer/kwazo_screen_way");
   });
 
   it("runs twice to the same manifest", () => {
@@ -70,10 +86,45 @@ describe("no build locks Android's way up in its manifest", () => {
     ["a folder's copy", configFor(copyFor("feature1"))],
     ["the store's Android app", storeConfig({ KWAZO_VERSION_CODE: "7" }, [STORE.applicationId])],
     ["the store's iPhone app", iphoneStoreConfig({})],
-  ])("%s takes Android's lock off, and keeps the iPhone upright", (_, config) => {
+  ])("%s takes Android's way up from the screen's size, and keeps the iPhone upright", (_, config) => {
     expect(config.plugins).toContain("./plugins/screenTurn.js");
     // The app's own way up stays: Expo writes it for the iPhone, and an iPhone has no such note (21h-iii-c is the iPad's).
     expect(config.orientation).toBe("portrait");
+  });
+});
+
+/** Expo's own MainActivity, its start as Expo SDK 57 writes it (read from a prebuild, 2026-12-20). */
+const MAIN = `class MainActivity : ReactActivity() {
+  override fun onCreate(savedInstanceState: Bundle?) {
+    // Set the theme to AppTheme BEFORE onCreate to support
+    SplashScreenManager.registerOnActivity(this)
+    super.onCreate(null)
+  }
+}
+`;
+
+describe("upright asked at the first line of the app's start (round one's L3)", () => {
+  // Asked only once the app's own start had run, a phone held on its side showed the opening screen on its side for 3 s.
+  it("the main screen's start asks for upright before anything else, even the opening screen's own setup", () => {
+    const out = plugin.withUprightFirst(MAIN);
+    expect(plugin.FIRST).toBe("expo.modules.screenturn.ScreenTurn.hold(this)");
+    const lines = out.split("\n").map((l) => l.trim());
+    const start = lines.indexOf("override fun onCreate(savedInstanceState: Bundle?) {");
+    const asked = lines.indexOf(plugin.FIRST);
+    expect(asked).toBeGreaterThan(start);
+    expect(lines.slice(start + 1, asked).every((l) => l.startsWith("//"))).toBe(true);
+    expect(asked).toBeLessThan(lines.indexOf("SplashScreenManager.registerOnActivity(this)"));
+    expect(asked).toBeLessThan(lines.indexOf("super.onCreate(null)"));
+  });
+
+  it("runs twice to the same file, and a main screen with no start to ask in stops the build", () => {
+    const once = plugin.withUprightFirst(MAIN);
+    expect(plugin.withUprightFirst(once)).toBe(once);
+    expect(() => plugin.withUprightFirst("class MainActivity : ReactActivity() {}\n")).toThrow(/no onCreate/);
+  });
+
+  it("the call it writes is the package's own, public and callable from the main screen", () => {
+    expect(pkg).toMatch(/^object ScreenTurn \{\n {2}@JvmStatic\n {2}fun hold\(activity: Activity\) = holdWay\(activity\)\n\}/m);
   });
 });
 
@@ -94,7 +145,7 @@ describe("a phone stays upright, asked on every way the app comes to the screen"
   });
 
   it("asks upright where the rule says a phone, and any way the person holds it otherwise", () => {
-    expect(pkg).toMatch(/if \(keepsUpright\(width, height, activity\.resources\.displayMetrics\.density\)\) \{\n {4}ActivityInfo\.SCREEN_ORIENTATION_PORTRAIT\n {2}\} else \{\n {4}ActivityInfo\.SCREEN_ORIENTATION_FULL_USER\n {2}\}/);
+    expect(pkg).toMatch(/private fun holdWay\(activity: Activity\) \{\n[^]*?if \(keepsUpright\(width, height, activity\.resources\.displayMetrics\.density\)\) \{\n {4}ActivityInfo\.SCREEN_ORIENTATION_PORTRAIT\n {2}\} else \{\n {4}ActivityInfo\.SCREEN_ORIENTATION_FULL_USER\n {2}\}/);
     // The whole screen, never the app's share of it: split screen on a tablet does not lock it upright.
     expect(pkg).toContain("activity.windowManager.maximumWindowMetrics.bounds");
   });

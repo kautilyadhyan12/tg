@@ -14,14 +14,16 @@ import expo.modules.core.interfaces.ReactActivityLifecycleListener
 // A phone stays upright; a tablet and an opened folding phone turn with the hand (ROADMAP Stage 5 21h-iii-a). Google Play
 // asks that an app not lock big screens upright (its note on version 487003), and Android 16 ignores such a lock there
 // anyway; so the app's settings lock nothing (plugins/screenTurn.js) and this asks Android for upright on a screen
-// `keepsUpright` calls a phone's, as Google's own guide does. Asked again whenever the screen changes: a folding phone
-// closed is a phone again, and must not turn on its side. Linked by Expo from apps/mobile/modules as any package is.
+// `keepsUpright` calls a phone's, as Google's own guide does. Asked first by the app's main screen itself, at the first line of
+// its start (the plugin writes the call): asked only once the app's own start had run, a phone held on its side showed the
+// opening screen on its side for 3 seconds (round one's L3, filmed on Kd's phone). Asked again whenever the screen changes: a
+// folding phone closed is a phone again, and must not turn on its side. Linked by Expo from apps/mobile/modules.
 class ScreenTurnPackage : Package {
   override fun createReactActivityLifecycleListeners(activityContext: Context): List<ReactActivityLifecycleListener> =
-    listOf(ScreenTurn())
+    listOf(ScreenTurnListener())
 }
 
-private class ScreenTurn : ReactActivityLifecycleListener {
+private class ScreenTurnListener : ReactActivityLifecycleListener {
   private var watching: Pair<Activity, ComponentCallbacks>? = null
 
   override fun onCreate(activity: Activity, savedInstanceState: Bundle?) {
@@ -46,8 +48,16 @@ private class ScreenTurn : ReactActivityLifecycleListener {
   }
 }
 
-/** Upright on a phone's screen, any way the person holds it on a big one; asked only when it changes. */
-private fun hold(activity: Activity) {
+/** Upright on a phone's screen, any way the person holds it on a big one; asked only when it changes. The app's main screen
+ *  calls it at the first line of its start (`ScreenTurn.hold(this)`, written by plugins/screenTurn.js). */
+object ScreenTurn {
+  @JvmStatic
+  fun hold(activity: Activity) = holdWay(activity)
+}
+
+private fun hold(activity: Activity) = holdWay(activity)
+
+private fun holdWay(activity: Activity) {
   val (width, height) = wholeScreen(activity)
   val way = if (keepsUpright(width, height, activity.resources.displayMetrics.density)) {
     ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
