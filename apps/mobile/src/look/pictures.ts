@@ -168,7 +168,9 @@ export type PictureName = keyof typeof pictures;
 export const wholeTops = {
   greenrunner: { width: 600, height: 900, ground: colours.creamGround },
   fitnessflow: { width: 600, height: 900, ground: colours.paperGround },
-  elder: { width: 900, height: 600, ground: colours.page },
+  // A painting to its edges: on a screen much wider than it, it stands whole at the band's right, the page's colour running
+  // into it from the left (21h-iii-a), never two bare strips of ground beside it.
+  elder: { width: 900, height: 600, ground: colours.page, atRight: true },
 } as const;
 
 export type WholeTopName = keyof typeof wholeTops;

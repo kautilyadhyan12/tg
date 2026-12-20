@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import { colours, lightGradient, orangeGradient, raisedOrangeGradient, shadows, sizes, type ColourName } from "./colours";
+import { READABLE_MOST } from "./sizing";
 import { Icon, type IconName } from "./Icon";
 import { fonts, Txt } from "./Txt";
 
@@ -127,7 +128,8 @@ const styles = StyleSheet.create({
   small: { height: sizes.press, paddingHorizontal: 16 },
   compact: { height: 34, paddingHorizontal: 13, gap: 6 },
   words: { paddingHorizontal: 4 },
-  wide: { alignSelf: "stretch" },
+  // As wide as its box on a phone; on a wide screen no wider than a form, never a bar across a tablet (21h-iii-a).
+  wide: { alignSelf: "stretch", maxWidth: READABLE_MOST },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
   disabled: { opacity: 0.45 },
   label: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20 },

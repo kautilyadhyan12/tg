@@ -14,6 +14,7 @@ import {
 import { Button } from "../../look/Button";
 import { Card, Pill } from "../../look/Card";
 import { colours, sizes } from "../../look/colours";
+import { PAGE_FILL } from "../../look/sizing";
 import { Icon } from "../../look/Icon";
 import { Sheet } from "../../look/Sheet";
 import { Txt } from "../../look/Txt";
@@ -80,7 +81,8 @@ export function ClassesPage({ place, onClose, onSignAgreement = null, readAgain 
   return (
     <Modal visible={place !== null} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <View testID="classes-page" accessibilityViewIsModal style={[styles.page, { paddingTop: insets.top }]}>
-        {place === null ? null : <ClassesBody key={`${place.id}:${place.sessionId ?? ""}`} place={place} onClose={onClose} bottom={insets.bottom} onSignAgreement={onSignAgreement} readAgain={readAgain} />}
+        {/* On a wide screen the page's insides stay a column in the middle (21h-iii-a). */}
+        <View style={PAGE_FILL}>{place === null ? null : <ClassesBody key={`${place.id}:${place.sessionId ?? ""}`} place={place} onClose={onClose} bottom={insets.bottom} onSignAgreement={onSignAgreement} readAgain={readAgain} />}</View>
       </View>
     </Modal>
   );

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import { Dimensions, StyleSheet, type ViewStyle } from "react-native";
 import { App } from "../../src/App";
 import { DASHBOARD_READS } from "../../src/screens/Dashboard";
 import { dayWords, weekOf } from "../../src/screens/dashboard/words";
@@ -586,5 +587,57 @@ describe("its buttons open where each thing lives", () => {
     await waitFor(() => {
       expect(overviews()).toBe(2);
     });
+  });
+});
+
+// 21h-iii-a (round one's test gap): on a phone the Dashboard is as it was, its number boxes two a row and Experience above
+// This Week; only a tablet puts the boxes four a row and the two side by side.
+describe("the Dashboard on a phone and on a tablet", () => {
+  const nothingYet = {
+    "/v1/progress/overview": ok({ totalWorkouts: 0, totalKcal: 0, totalDurationMs: 0, avgFormScore: null, currentStreak: 0, longestStreak: 0, consistencyPct: 0, totalRuns: 0, runDurationMs: 0, runKcal: 0, limitedToDays: 90 }),
+    "/v1/gamification/me": ok({ streak: { current: 0, longest: 0, lastActivityDate: null, freezesAvailable: 0 }, xp: { total: 0, level: 1, xpInLevel: 0, xpForNext: 100, progressPct: 0, nextLevelAt: 100 }, achievements: [] }),
+    "/v1/progress/trend": ok({ points: [], runDays: [], limitedToDays: 90 }),
+    "/v1/gamification/challenges": ok({ ...challenges, challenges: [challenge("train_days_3", "training_days", 3, 0)], xpThisWeek: 0 }),
+    "/v1/workouts": ok(page([], false)),
+    "/v1/goals": ok({ goals: [], max: 30 }),
+    "/v1/orgs/mine": ok({ orgs: [], formerOrgs: [] }),
+    ...nothingElse,
+  };
+  /** Every style a drawn thing sits inside, nearest first. */
+  type Drawn = ReturnType<typeof screen.getByText>;
+  /** A drawn thing's own style, empty where it has none (flatten gives nothing for no style, whatever its type says). */
+  const own = (node: Drawn): ViewStyle => (StyleSheet.flatten(node.props.style) as ViewStyle | undefined) ?? {};
+  const around = (node: Drawn): ViewStyle[] => {
+    const out: ViewStyle[] = [];
+    for (let at: Drawn | null = node; at !== null; at = at.parent) out.push(own(at));
+    return out;
+  };
+  const was = Dimensions.get("window");
+  afterEach(async () => {
+    await act(() => {
+      Dimensions.set({ window: was });
+    });
+  });
+
+  it.each([
+    ["Kd's moto g35", 432, 960, "47%", false],
+    ["the opened iPhone Duo inside its sides", 382, 678, "47%", false],
+    ["Android's Pixel Tablet on its side", 1280, 800, "22%", true],
+  ])("%s (%s by %s): each number box %s of a row; Experience beside This Week: %s", async (_, width, height, share, beside) => {
+    await act(() => {
+      Dimensions.set({ window: { ...was, width, height } });
+    });
+    await openApp(nothingYet);
+    expect(await screen.findByText("Level 1")).toBeTruthy();
+    for (const label of ["0 Total Sessions", "0 min Hours Trained", "0 Calories Burned"]) {
+      const widths = around(screen.getByLabelText(label)).map((one) => one.width).filter((w) => typeof w === "string");
+      expect(widths).toContain(share);
+    }
+    const week = screen.getByText("0 of 7 days active");
+    let row: Drawn | null = null;
+    for (let at: Drawn | null = week; at !== null && row === null; at = at.parent) {
+      if (own(at).flexDirection === "row" && within(at).queryByLabelText("0 this week") !== null) row = at;
+    }
+    expect(row !== null).toBe(beside);
   });
 });

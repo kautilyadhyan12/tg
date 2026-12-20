@@ -6,6 +6,7 @@ import { formatMinor, myCardResponseSchema, myMembershipResponseSchema, receiptS
 import { Button } from "../../look/Button";
 import { Card, Pill } from "../../look/Card";
 import { colours, sizes } from "../../look/colours";
+import { PAGE_FILL } from "../../look/sizing";
 import { Icon } from "../../look/Icon";
 import { Sheet } from "../../look/Sheet";
 import { RECEIPT_MOST } from "../../look/sizing";
@@ -80,7 +81,8 @@ export function MembershipPage({ place, onClose, onBuy = null }: { place: Member
   return (
     <Modal visible={place !== null} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <View testID="membership-page" accessibilityViewIsModal style={[styles.page, { paddingTop: insets.top }]}>
-        {place === null ? null : <MembershipBody key={`${place.id}:${place.addCard === true ? "add-card" : ""}`} place={place} onClose={onClose} onBuy={onBuy} bottom={insets.bottom} />}
+        {/* On a wide screen the page's insides stay a column in the middle (21h-iii-a). */}
+        <View style={PAGE_FILL}>{place === null ? null : <MembershipBody key={`${place.id}:${place.addCard === true ? "add-card" : ""}`} place={place} onClose={onClose} onBuy={onBuy} bottom={insets.bottom} />}</View>
       </View>
     </Modal>
   );

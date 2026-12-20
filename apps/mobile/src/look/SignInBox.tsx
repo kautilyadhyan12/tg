@@ -3,10 +3,15 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { colours, shadows, signInGradient } from "./colours";
+import { READABLE, READABLE_MOST } from "./sizing";
 import { Txt } from "./Txt";
 
 export function SignInBox({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <View style={[styles.box, style]}>{children}</View>;
+  return (
+    <View testID="sign-in-column" style={styles.column}>
+      <View style={[styles.box, style]}>{children}</View>
+    </View>
+  );
 }
 
 /** What happened, on the orange box: a white pill, so that red and green read on it. */
@@ -20,9 +25,14 @@ export function Said({ tone, words }: { tone: "bad" | "good"; words: string }) {
   );
 }
 
+/** The box's own room at each side of the screen. */
+const BOX_SIDE = 12;
+
 const styles = StyleSheet.create({
+  // On a wide screen the box stays a column in the middle, as wide as a page's (21h-iii-a), never stretched across.
+  column: { ...READABLE, maxWidth: READABLE_MOST + BOX_SIDE * 2 },
   box: {
-    marginHorizontal: 12,
+    marginHorizontal: BOX_SIDE,
     padding: 16,
     paddingTop: 20,
     gap: 14,
