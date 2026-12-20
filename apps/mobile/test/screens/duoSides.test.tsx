@@ -133,3 +133,43 @@ describe("a page keeps clear of the Duo's clock", () => {
     expect(style(sides).backgroundColor).toBeUndefined();
   });
 });
+
+// 21h-iii-a round one, L1: on a wide screen whose column's margin is wider than the side a phone keeps (its camera's hole), the
+// page's colour runs to the edge (`sideKept`), and a button placed at the screen's edge keeps clear of that side itself.
+describe("a camera's hole at the side of a wide screen", () => {
+  const HOLE = { top: 24, left: 57, bottom: 24, right: 0 };
+
+  it("the page runs to the edge, and a page's ✕ stays clear of the hole", async () => {
+    mockInsets = HOLE;
+    const was = Dimensions.get("window");
+    await act(() => {
+      Dimensions.set({ window: { ...was, width: 1280, height: 800 } });
+    });
+    try {
+      await render(
+        <CoverPage open title="Leg day" picture="greekrun" onClose={() => undefined} pictureAction={<Button label="Share Leg day" onPress={() => undefined} />}>
+          <View />
+        </CoverPage>,
+      );
+      expect(style(screen.getByTestId("sides")).paddingLeft).toBe(0);
+      const closes = screen.getAllByTestId("close-Leg day");
+      expect(closes.length).toBeGreaterThan(0);
+      for (const close of closes) expect(style(close).left).toBe(8 + 57);
+    } finally {
+      await act(() => {
+        Dimensions.set({ window: was });
+      });
+    }
+  });
+
+  it("on the opened iPhone Duo the page keeps the clock's side itself, and its ✕ stands where it always did", async () => {
+    mockInsets = DUO;
+    await render(
+      <CoverPage open title="Leg day" picture="greekrun" onClose={() => undefined}>
+        <View />
+      </CoverPage>,
+    );
+    expect(style(screen.getByTestId("sides")).paddingRight).toBe(84);
+    for (const close of screen.getAllByTestId("close-Leg day")) expect(style(close).left).toBe(8);
+  });
+});

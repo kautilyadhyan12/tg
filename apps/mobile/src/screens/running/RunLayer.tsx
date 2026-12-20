@@ -27,7 +27,7 @@ import { Modal } from "../../look/Modal";
 import { PictureTop } from "../../look/PictureTop";
 import { Sheet } from "../../look/Sheet";
 import { useAcross } from "../../look/Across";
-import { useColumnSide } from "../../look/Sides";
+import { useColumnSide, useFreedSides } from "../../look/Sides";
 import { PAGE_COLUMN, PAGE_MOST, READABLE, READABLE_MOST } from "../../look/sizing";
 import { STRIP_THROTTLE, StripPicture, useTopStrip } from "../../look/TopStrip";
 import { fonts, Txt } from "../../look/Txt";
@@ -559,6 +559,8 @@ function Live({ run, units, kg, onHide }: { run: LiveRun; units: Units; kg: numb
   const insets = useSafeAreaInsets();
   // On a wide screen the map's panel is a column in the middle, as wide as the page's (21h-iii-a); a phone's runs across.
   const panelSide = useColumnSide() - sizes.edge;
+  // The map's top row stays clear of a camera's hole at the screen's edge (round one, L1).
+  const freed = useFreedSides();
   // The numbers in two halves on a tablet: one box each way of what a phone shows one under another.
   const wide = useAcross(1, 400, 2) === 2;
   const { session } = useSession();
@@ -718,7 +720,7 @@ function Live({ run, units, kg, onHide }: { run: LiveRun; units: Units; kg: numb
           </View>
         )}
         {isPaused ? <View style={styles.pausedBar} /> : null}
-        <View pointerEvents="box-none" style={[styles.mapTop, { paddingTop: insets.top + 12 }]}>
+        <View pointerEvents="box-none" style={[styles.mapTop, { paddingTop: insets.top + 12, paddingLeft: 18 + freed.left, paddingRight: 18 + freed.right }]}>
           {top}
           {mapDrawn === false && track.length > 0 ? (
             <View style={[styles.pill, styles.mapNote]}>

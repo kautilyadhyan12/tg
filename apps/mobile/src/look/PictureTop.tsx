@@ -71,7 +71,7 @@ export function WholePictureTop({ picture, above, eyebrow, title, foot, footLine
   // A painting to its edges, on a screen so much wider than it that its sides would show, stands whole at the band's right,
   // the page's colour running into it from the left under the words (21h-iii-a); a few points short of the width it stays in
   // the middle (31j).
-  const atRight = "sides" in shape && fit.side > SOFT_SIDE;
+  const atRight = "atRight" in shape && fit.side > SOFT_SIDE;
   return (
     <View testID="whole-top" style={[styles.clip, { height: fit.height, backgroundColor: shape.ground }]}>
       {atRight ? (

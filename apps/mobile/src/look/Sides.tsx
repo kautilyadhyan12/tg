@@ -27,6 +27,17 @@ export function useColumnSide(): number {
   return columnSide(usePageSize().width);
 }
 
+/** What the phone keeps clear at each side that the page no longer keeps itself (`sideKept`, on a wide screen): a control
+ *  placed at the screen's edge (a page's ✕, the button across from it, a run map's top row) adds it, so it never lies under
+ *  a camera's hole (21h-iii-a round one, L1). None on a phone. */
+export function useFreedSides(): { left: number; right: number } {
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const left = side(insets.left);
+  const right = side(insets.right);
+  return { left: left - sideKept(width, left), right: right - sideKept(width, right) };
+}
+
 /** Keeps everything a page draws clear of what the phone keeps at its sides: the opened iPhone Duo's clock and battery run
  *  down its right edge, over the page, and a press there opens Apple's Control Center instead of the button under it (41j-i;
  *  Apple: "Use safe areas to make sure controls don't cover your content"). Around the app, and inside every page or box that
