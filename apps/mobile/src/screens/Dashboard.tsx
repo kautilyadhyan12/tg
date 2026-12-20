@@ -47,7 +47,6 @@ import {
   noActivityWords,
   recentActivity,
   todayTotals,
-  todayWords,
   type ActivityKind,
   type ActivityRow,
   weekOf,
@@ -372,12 +371,7 @@ function Totals({ week, runs, me, now }: { week: Read<ProgressTrend>; runs: Read
   const tile = useAcross(2, 200, 4) === 4 ? styles.tileQuarter : undefined;
   return (
     <View style={styles.today}>
-      <View style={styles.todayRow}>
-        <Txt kind="h3">Today</Txt>
-        <Txt kind="small" style={styles.todayDate}>
-          {todayWords(now)}
-        </Txt>
-      </View>
+      <Txt kind="h3">Today</Txt>
       <View style={styles.grid}>
         <StatTile picture="totalworkout" failed={weekFailed} value={totals === null ? null : count(totals.sessions)} label={totals?.sessions === 1 ? "Session" : "Sessions"} style={tile} />
         <StatTile
@@ -817,8 +811,6 @@ const styles = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   tileQuarter: { width: "22%" },
   today: { gap: 8 },
-  todayRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", columnGap: 8 },
-  todayDate: { fontSize: 12, lineHeight: 16 },
   statShade: { experimental_backgroundImage: boxShade },
   split: { flexDirection: "row", padding: 0, gap: 0 },
   sideArt: { width: 92 },

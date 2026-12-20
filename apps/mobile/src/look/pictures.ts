@@ -1,7 +1,7 @@
 // The member web's own pictures, made small (spec Part 6 §16.3a): 900 pixels on the
 // long side, WebP. Made by docs/design/phone/compact.py; never the web's full-size files.
 // `cave` is Kd's "prehistoric-cave-brightened" (2026-10-28), its fire made to glow: a person's page in a gym.
-// The tops shown whole on every phone (31j, 2026-12-05): `greenwarrior` is Kd's wide picture for the Dashboard (43a,
+// The tops shown whole on every phone (31j, 2026-12-05): `greenwarrior` is Kd's "Translucent Green Anatomical Figures" for the Dashboard (43a,
 // 2026-12-21), `fitnessflow` his "Connected Fitness Flow Diagram" for Settings, `elder` his "Completing the Elder's Balanced
 // Dumbbell" for the Exercise Library, and `laurel` his "Laurel-Crowned Woman in Classical Style" for Achievements, lifted off
 // her white as the goddess was (docs/design/phone/whole_tops.py). `setting` is no page's top since then; it stays for the

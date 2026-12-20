@@ -269,14 +269,6 @@ export function clockWords(now: Date): string {
   return `${String(h % 12 === 0 ? 12 : h % 12)}:${pad(now.getMinutes())}:${pad(now.getSeconds())} ${h < 12 ? "am" : "pm"}`;
 }
 
-const FULL_WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
-const FULL_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"] as const;
-
-/** Today's date beside "Today": "Sunday 20 December". */
-export function todayWords(now: Date): string {
-  return `${FULL_WEEKDAYS[now.getDay()] ?? ""} ${String(now.getDate())} ${FULL_MONTHS[now.getMonth()] ?? ""}`;
-}
-
 /** The date under it: "Tue, 27 Oct 2026". */
 export function clockDateWords(now: Date): string {
   return `${WEEKDAYS[now.getDay()] ?? ""}, ${String(now.getDate())} ${MONTHS[now.getMonth()] ?? ""} ${String(now.getFullYear())}`;

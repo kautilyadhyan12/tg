@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { Dimensions, StyleSheet, type ViewStyle } from "react-native";
 import { App } from "../../src/App";
 import { DASHBOARD_READS } from "../../src/screens/Dashboard";
-import { dayWords, todayWords, weekOf } from "../../src/screens/dashboard/words";
+import { dayWords, weekOf } from "../../src/screens/dashboard/words";
 import type { Ask } from "../../src/session/calls";
 import { goal } from "../goalFixture";
 import { RAVI, fakeServer, isClockWords, kept, memoryStore, never, profile, refusal, tokens, type Reply, type Route } from "../kit";
@@ -267,9 +267,8 @@ describe("the Dashboard, with the person's own numbers", () => {
     const server = await openApp(trained);
     // The four numbers.
     expect(await screen.findByLabelText(SESSIONS)).toBeTruthy();
-    // Today's, under today's date (43a).
+    // Today's (43a).
     expect(screen.getByText("Today")).toBeTruthy();
-    expect(screen.getByText(todayWords(new Date()))).toBeTruthy();
     expect(screen.getByLabelText("1h Time trained")).toBeTruthy();
     expect(screen.getByLabelText("348 Calories burned")).toBeTruthy();
     expect(screen.queryByText(/^(all time|last \d+ days)$/)).toBeNull();
@@ -538,7 +537,7 @@ describe("a read that fails or is slow never shows a number it does not know", (
     expect(screen.queryAllByTestId("soft-bar")).toHaveLength(0);
     // No figure anywhere but the calendar's own dates and the clock's time.
     const figures = screen.queryAllByText(/\d/).map((one) => String(one.props.children));
-    const dates = [...weekOf(new Date()).map((day) => String(day.date)), todayWords(new Date())];
+    const dates = weekOf(new Date()).map((day) => String(day.date));
     expect(figures.filter((words) => !dates.includes(words) && !isClockWords(words))).toEqual([]);
     expect(label("[A-Z][a-z]{2} \\d+, trained")).toHaveLength(0);
 

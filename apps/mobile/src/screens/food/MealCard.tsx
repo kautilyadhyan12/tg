@@ -90,7 +90,8 @@ function DayArrow({ name, say, onPress }: { name: "back" | "go"; say: string; on
 }
 
 /** Whose meal: a round badge, a name and one small line. */
-export function FromRow({ badge, title, sub }: { badge: { initials: string } | { icon: IconName }; title: string; sub: string | null }) {
+/** `cut`: a gym's own names, two lines each at most. */
+export function FromRow({ badge, title, sub, cut = false }: { cut?: boolean; badge: { initials: string } | { icon: IconName }; title: string; sub: string | null }) {
   return (
     <View style={styles.from}>
       <View style={styles.badge}>
@@ -103,10 +104,10 @@ export function FromRow({ badge, title, sub }: { badge: { initials: string } | {
         )}
       </View>
       <View style={styles.grow}>
-        <Txt kind="small" colour="text" style={styles.fromTitle}>
+        <Txt kind="small" colour="text" style={styles.fromTitle} {...(cut ? { numberOfLines: 2 } : {})}>
           {title}
         </Txt>
-        {sub === null ? null : <Txt kind="tiny">{sub}</Txt>}
+        {sub === null ? null : <Txt kind="tiny" {...(cut ? { numberOfLines: 2 } : {})}>{sub}</Txt>}
       </View>
     </View>
   );
@@ -133,8 +134,12 @@ export function Eyebrow({ words }: { words: string }) {
 export interface FoodLine { name: string; amount: string }
 
 /** One food: its name large, its amount beside it. Several: one line each, amounts lined up on the right. */
-export function FoodLines({ foods, list = false }: { foods: readonly FoodLine[]; list?: boolean }) {
+/** `most`: at most so many lines, however long a gym's meal is (the Dashboard's box; Kd, 2026-12-21): the last one says how
+ *  many more there are and opens them. */
+export function FoodLines({ foods, list = false, most }: { foods: readonly FoodLine[]; list?: boolean; most?: { lines: number; onMore: () => void } }) {
   const [only] = foods;
+  const shown = most !== undefined && foods.length > most.lines ? foods.slice(0, most.lines - 1) : foods;
+  const more = foods.length - shown.length;
   if (!list && foods.length === 1 && only !== undefined) {
     return (
       <Txt colour="text" style={styles.oneFood}>
@@ -147,18 +152,33 @@ export function FoodLines({ foods, list = false }: { foods: readonly FoodLine[];
   }
   return (
     <View style={styles.foods}>
-      {foods.map((f, at) => (
+      {shown.map((f, at) => (
         <View key={String(at)} style={styles.foodLine}>
-          <Txt kind="small" colour="text" style={styles.foodName}>
+          <Txt kind="small" colour="text" style={styles.foodName} {...(most === undefined ? {} : { numberOfLines: 2 })}>
             {f.name}
           </Txt>
           <Leader />
           <Txt kind="tiny">{f.amount}</Txt>
         </View>
       ))}
+      {more === 0 || most === undefined ? null : (
+        <Pressable accessibilityRole="button" accessibilityLabel={`See ${String(more)} more foods`} hitSlop={MORE_SLOP} onPress={most.onMore} style={styles.moreFoods}>
+          <Txt kind="small" colour="orange" style={styles.fromTitle}>
+            and {String(more)} more
+          </Txt>
+        </Pressable>
+      )}
     </View>
   );
 }
+
+const MORE_SLOP = { top: 8, bottom: 14, left: 12, right: 40 };
+
+/** The most lines of foods in the Dashboard's box. */
+export const FOODS_SHOWN = 4;
+
+/** Foods named in a note: all of up to four, else three and how many more, so a long meal never stretches the box. */
+export const fewFoods = (names: readonly string[]): string => (names.length <= FOODS_SHOWN ? names.join(", ") : `${names.slice(0, FOODS_SHOWN - 1).join(", ")} and ${String(names.length - FOODS_SHOWN + 1)} more`);
 
 /** The dotted line from a food to its amount. Android draws no dotted border on one side, so it is dots. */
 function Leader() {
@@ -301,6 +321,7 @@ const styles = StyleSheet.create({
   oneFood: { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 22 },
   foods: { gap: 4 },
   foodLine: { flexDirection: "row", alignItems: "center", gap: 6 },
+  moreFoods: { alignSelf: "flex-start" },
   foodName: { flexShrink: 1 },
   leader: { flex: 1, minWidth: 8, overflow: "hidden" },
   dots: { color: colours.textFaint, fontSize: 12, lineHeight: 16, letterSpacing: 2 },

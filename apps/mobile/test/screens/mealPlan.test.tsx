@@ -1132,15 +1132,44 @@ describe("the gym's meal plan (31g)", () => {
     expect(sheet.getByRole("button", { name: "Log Oatmeal" })).toBeTruthy();
   });
 
-  it("a member of two gyms sees both; picking one sends that gym, and My plan shows their own again", async () => {
+  it("a member of two gyms picks from a box, so the switch stays one line; picking one sends that gym, and My plan shows their own again", async () => {
     const world = member([gym(IRON, "Iron House", gymPlan([OATS])), gym(OAK, "Oak Gym", null)], [SALMON]);
     const box = await open(world);
-    await fireEvent.press(await box.findByRole("radio", { name: "Oak Gym" }));
+    await fireEvent.press(await box.findByRole("button", { name: "Iron House. Choose a place", selected: true }));
+    const list = within(await screen.findByTestId("sheet"));
+    expect(list.getByRole("button", { name: "Iron House", selected: true })).toBeTruthy();
+    await fireEvent.press(list.getByRole("button", { name: "Oak Gym" }));
     expect(await box.findByText("Oak Gym hasn’t given you a meal plan.")).toBeTruthy();
-    expect(box.getByRole("radio", { name: "Oak Gym", selected: true })).toBeTruthy();
+    expect(box.getByRole("button", { name: "Oak Gym. Choose a place", selected: true })).toBeTruthy();
+    // Suggested, the places, My plan: three parts, however many gyms there are.
+    expect(box.queryByRole("radio", { name: "Iron House" })).toBeNull();
     await fireEvent.press(box.getByRole("radio", { name: "My plan" }));
     expect(await box.findByRole("button", { name: "Log Salmon" })).toBeTruthy();
     expect(picks(world)).toEqual([{ choice: "gym", gymId: OAK }, { choice: "mine" }]);
+  });
+
+  it.each([
+    [4, ["Food 1", "Food 2", "Food 3", "Food 4"], null],
+    [5, ["Food 1", "Food 2", "Food 3"], 2],
+    [12, ["Food 1", "Food 2", "Food 3"], 9],
+  ])("the Dashboard's box is no taller for a gym's meal of %i foods: four lines at most, and the rest one press away (43a)", async (many, shown, more) => {
+    const names = Array.from({ length: many }, (_, i) => `Food ${String(i + 1)}`);
+    const long = planned("breakfast", 900, ...names.map((name, i) => item(`food_${String(i)}`, name, 100, 75)));
+    const world = member([gym(IRON, "Iron House", gymPlan([long], null, names))]);
+    await open(world);
+    await fireEvent.press(screen.getByRole("tab", { name: "Dashboard" }));
+    const card = within(await screen.findByTestId("recommended-box"));
+    expect(await card.findByText("Food 1")).toBeTruthy();
+    expect(card.queryAllByText(/^Food \d+$/).map((one) => String(one.props.children))).toEqual(shown);
+    // The note under it names a few and counts the rest, never silent about them.
+    expect(card.getByText(more === null ? `Not in your diet: ${names.join(", ")}.` : `Not in your diet: Food 1, Food 2, Food 3 and ${String(more)} more.`)).toBeTruthy();
+    if (more === null) {
+      expect(card.queryByText(/^and \d+ more$/)).toBeNull();
+      return;
+    }
+    await fireEvent.press(card.getByRole("button", { name: `See ${String(more)} more foods` }));
+    expect(await screen.findByText("Iron House’s meal plan")).toBeTruthy();
+    expect(within(await screen.findByTestId("sheet")).getByText(new RegExp(`Food ${String(many)} 100`))).toBeTruthy();
   });
 
   it("a gym that gave none says so, with Contact the gym opening an email already about the meal plan", async () => {

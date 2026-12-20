@@ -88,5 +88,5 @@ export function RunChoiceRow({ shown, pick, trouble, gyms }: {
     ...gyms.map((g) => ({ key: g.gymId, label: g.name, to: { choice: "gym" as const, gymId: g.gymId } })),
     { key: "mine", label: "My plan", to: { choice: "mine", gymId: null } },
   ];
-  return <ChoiceSwitch said="Whose run plan" trouble={trouble} choices={choices.map((c) => ({ key: c.key, label: c.label, on: same(shown, c.to), onPress: () => { void pick(c.to); } }))} />;
+  return <ChoiceSwitch said="Whose run plan" trouble={trouble} choices={choices.map((c) => ({ key: c.key, label: c.label, place: c.to.choice === "gym", on: same(shown, c.to), onPress: () => { void pick(c.to); } }))} />;
 }

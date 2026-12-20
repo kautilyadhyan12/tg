@@ -20,7 +20,6 @@ import {
   recentActivity,
   runRow,
   todayTotals,
-  todayWords,
   weekOf,
   weekTrained,
   windowWords,
@@ -94,11 +93,6 @@ describe("today's training, by the person's own day", () => {
     ["two runs and a list holding one", [], [2], [ran(today, 31, 300)], { sessions: 2, durationMs: null, kcal: null }],
   ] as const)("%s", (_name, points, runs, list, totals) => {
     expect(todayTotals({ points, runDays: runs.map((n) => ({ date: today, runs: n })) }, list, today)).toEqual(totals);
-  });
-
-  it("the date beside Today", () => {
-    expect(todayWords(new Date(2026, 11, 20, 19))).toBe("Sunday 20 December");
-    expect(todayWords(new Date(2027, 0, 1))).toBe("Friday 1 January");
   });
 });
 

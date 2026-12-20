@@ -38,8 +38,8 @@ export function notCheckedFoods(meal: Pick<DietPlanMeal, "items" | "outsideDiet"
 /** The note under a meal with foods the app has no diet info for: a plain fact and who to ask, as nutrition
  *  apps say it, never a warning against the gym's plan (Kd at 33g's click-through: the first words read as
  *  casual, and as if following the gym were dangerous). */
-export const notCheckedLine = (foods: readonly string[], gymName: string): string | null =>
-  foods.length === 0 ? null : `Diet info isn’t available for ${foods.join(", ")}. Ask ${gymName} if it suits your diet.`;
+export const notCheckedLine = (foods: readonly string[], gymName: string, named: (foods: readonly string[]) => string = (all) => all.join(", ")): string | null =>
+  foods.length === 0 ? null : `Diet info isn’t available for ${named(foods)}. Ask ${gymName} if it suits your diet.`;
 
 /** A gym's day with no meals, on Food and the Dashboard alike (food hunt F2). */
 export const GYM_NOTHING_TODAY = "No meals in this plan today.";
