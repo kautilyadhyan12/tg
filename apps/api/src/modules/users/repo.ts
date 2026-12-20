@@ -10,7 +10,7 @@
 import type { Sql, TransactionSql } from "postgres";
 import { DPDP_RETENTION_DAYS } from "../../retention.js";
 import { currentWeightKg, recordTypedWeight } from "../nutrition/repo.js";
-import { CURRENT_DISCLAIMER_VERSION, CURRENT_PARENT_VERSION } from "./schemas.js";
+import { CURRENT_PARENT_VERSION, SIGN_UP_NOTES_KEPT } from "./schemas.js";
 import { underAgeOn } from "@app/shared";
 import { ageFacts, listUnder18Sql, listUnderSql, personToday, signerUnder18 } from "./age.js";
 import type { PatchOnboardingRequest, UpdateProfileRequest } from "./schemas.js";
@@ -105,6 +105,12 @@ function agreed(sql: SqlOrTx, purpose: string, version: string) {
   return sql`EXISTS (SELECT 1 FROM consent_log c WHERE c.user_id = u.id AND c.purpose = ${purpose} AND c.wording_version = ${version})`;
 }
 
+/** A consent row by the person of the query's `u` for this purpose, in one of these versions: the fitness notice of today
+ *  or v5, which said more (43b). */
+function agreedOneOf(sql: SqlOrTx, purpose: string, versions: readonly string[]) {
+  return sql`EXISTS (SELECT 1 FROM consent_log c WHERE c.user_id = u.id AND c.purpose = ${purpose} AND c.wording_version = ANY(${[...versions]}))`;
+}
+
 /** A consent row by the person of the query's `u` for this purpose, in any version: a later date of the Terms or the
  *  Privacy Policy stops nobody who agreed to an earlier one (Kd, 2026-12-06; Terms 11.5, Privacy 15.3). */
 function agreedAny(sql: SqlOrTx, purpose: string) {
@@ -118,7 +124,7 @@ async function selectProfile(sql: SqlOrTx, userId: string): Promise<ProfileRow |
            COALESCE(f.onboarding_completed, false) AS onboarding_completed,
            u.date_of_birth::text AS date_of_birth,
            ${listUnder18Sql(sql, null)} AS list_under_18,
-           ${agreed(sql, "sign_up", CURRENT_DISCLAIMER_VERSION.sign_up)} AS has_note,
+           ${agreedOneOf(sql, "sign_up", SIGN_UP_NOTES_KEPT)} AS has_note,
            ${agreedAny(sql, "terms")} AS has_terms,
            ${agreedAny(sql, "privacy")} AS has_privacy,
            ${agreed(sql, "parent", CURRENT_PARENT_VERSION)} AS has_parent

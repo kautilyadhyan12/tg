@@ -152,6 +152,8 @@ describe("a mark the phone kept: a later date of the Terms or the Privacy Policy
     ["today's mark", START_VERSION, true],
     ["an earlier date of both documents", `${note ?? ""}|2026-11-08|2026-11-08|${parent ?? ""}`, true],
     ["an earlier date of the Terms only", `${note ?? ""}|2026-01-01|${privacy ?? ""}|${parent ?? ""}`, true],
+    ["v5's paragraph, which said more than today's line (43b)", `v5|${terms ?? ""}|${privacy ?? ""}|${parent ?? ""}`, true],
+    ["a notice this app never showed", `v7|${terms ?? ""}|${privacy ?? ""}|${parent ?? ""}`, false],
     ["the fitness notice's older words", `v4|${terms ?? ""}|${privacy ?? ""}|${parent ?? ""}`, false],
     ["the parent's words of another version", `${note ?? ""}|${terms ?? ""}|${privacy ?? ""}|v0`, false],
     ["the old mark of the note alone", "v4", false],
@@ -228,7 +230,7 @@ describe("Before you start's request and words", () => {
 
   it("the agreement kept on the record is the sentence the person reads above the button", () => {
     expect(AGREEMENT_WORDING).toBe(
-      "By pressing Agree and continue, you agree to the Terms of Use and the Privacy Policy, and confirm you've read the note above.",
+      "By pressing Agree and continue, you agree to the Terms of Use and the Privacy Policy.",
     );
   });
 

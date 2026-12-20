@@ -9,7 +9,7 @@
 // this log, so its tests live here too.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
-import { CURRENT_DISCLAIMER_VERSION, CURRENT_PARENT_VERSION, DISCLAIMER_WORDINGS, PRIVACY_VERSION, TERMS_VERSION } from "@app/shared";
+import { CURRENT_DISCLAIMER_VERSION, CURRENT_PARENT_VERSION, DISCLAIMER_WORDINGS, PRIVACY_VERSION, SIGN_UP_NOTES_KEPT, TERMS_VERSION } from "@app/shared";
 import type { ConsentPurpose } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
@@ -529,7 +529,8 @@ d("health screening + consent routes (real Postgres)", () => {
     const b = await makeUser("hs-note-b@example.com");
 
     // Words the note no longer shows: new words are asked for once more.
-    const older = Object.keys(DISCLAIMER_WORDINGS.sign_up).filter((v) => v !== CURRENT_DISCLAIMER_VERSION.sign_up);
+    // v5 is not among them: it said more than today's line, so it still stands (43b; users.start.routes.test.ts).
+    const older = Object.keys(DISCLAIMER_WORDINGS.sign_up).filter((v) => !SIGN_UP_NOTES_KEPT.includes(v));
     expect(older.length).toBeGreaterThan(0);
     for (const version of older) await keep(a.userId, "sign_up", version);
     expect(await agreedFlag(a.cookies)).toBe(false);
