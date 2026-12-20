@@ -530,7 +530,8 @@ d("health screening + consent routes (real Postgres)", () => {
 
     // Words the note no longer shows: new words are asked for once more.
     // v5 is not among them: it said more than today's line, so it still stands (43b; users.start.routes.test.ts).
-    const older = Object.keys(DISCLAIMER_WORDINGS.sign_up).filter((v) => !SIGN_UP_NOTES_KEPT.includes(v));
+    expect(SIGN_UP_NOTES_KEPT).toEqual(["v5", "v6"]);
+    const older = Object.keys(DISCLAIMER_WORDINGS.sign_up).filter((v) => !["v5", "v6"].includes(v));
     expect(older.length).toBeGreaterThan(0);
     for (const version of older) await keep(a.userId, "sign_up", version);
     expect(await agreedFlag(a.cookies)).toBe(false);

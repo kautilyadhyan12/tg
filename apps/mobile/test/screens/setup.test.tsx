@@ -4,7 +4,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { CHECK_FIRST_PICK, CURRENT_DISCLAIMER_VERSION, DISCLAIMER_WORDINGS, START_VERSION, deriveHealthFlags, missingPlanInputSchema, type OnboardingAnswers } from "@app/shared";
 import { App } from "../../src/App";
 import { SessionProvider, useSession } from "../../src/session/SessionProvider";
-import { Setup } from "../../src/screens/setup/Setup";
+import { NAME_NEEDED, Setup, startReady } from "../../src/screens/setup/Setup";
 import { ANSWER_FAILED } from "../../src/screens/setup/useHealthStep";
 import { LOAD_FAILED, SAVE_FAILED } from "../../src/screens/setup/useSetupAnswers";
 import { RAVI, fakeServer, kept, lost, memoryStore, profile, refusal, tokens, type Reply } from "../kit";
@@ -691,6 +691,45 @@ describe("setup on the phone", () => {
     expect(saves()).toEqual([{ weightGoal: "maintain" }, { fitnessGoals: ["muscle_gain"] }, { gender: "male" }, { heightCm: 171 }, { weightKg: 70.1 }]);
     await press("Back");
     expect(await screen.findByRole("header", { name: "About you" })).toBeTruthy();
+  });
+
+  it("an empty name box, never touched, is asked for on Continue (round one, L1)", async () => {
+    const front = RAVI.email.split("@")[0] ?? "";
+    await openSetup({ ...ALL, displayName: front }, { health: ANSWERED_NO });
+    await screen.findByRole("header", { name: ALL_SET });
+    for (let i = 0; i < 3; i += 1) await press("Back");
+    await screen.findByRole("header", { name: "About you" });
+    await press("Continue");
+    expect(await screen.findByText(NAME_NEEDED)).toBeTruthy();
+    expect(screen.getByRole("header", { name: "About you" })).toBeTruthy();
+  });
+
+  it("a name typed that is the front of the email is kept, and greets on You're all set (round one, L2)", async () => {
+    const front = RAVI.email.split("@")[0] ?? "";
+    const { saves } = await openSetup({ ...ALL, displayName: front }, { health: ANSWERED_NO });
+    await screen.findByRole("header", { name: ALL_SET });
+    for (let i = 0; i < 3; i += 1) await press("Back");
+    await screen.findByRole("header", { name: "About you" });
+    await fireEvent.changeText(screen.getByLabelText("Your name"), front);
+    await press("Continue");
+    expect(await screen.findByRole("header", { name: "Your week" })).toBeTruthy();
+    await press("Continue");
+    await press("Continue");
+    expect(await screen.findByRole("header", { name: `You’re all set, ${front}` })).toBeTruthy();
+    expect(saves()).toEqual([{ displayName: front }]);
+  });
+
+  it("Start waits for every answer, nothing open, no Yes waiting for Check first and nothing away (round one)", () => {
+    const ready = { allAnswered: true, open: 0, pendingYes: false, saving: false, busy: false };
+    expect(startReady(ready)).toBe(true);
+    const held = [
+      ["a Yes waiting for Check first", { pendingYes: true }],
+      ["a screen not answered", { allAnswered: false }],
+      ["an answer the server names as open", { open: 1 }],
+      ["a health answer saving", { saving: true }],
+      ["a save or a finish away", { busy: true }],
+    ] as const;
+    expect(held.filter(([, change]) => startReady({ ...ready, ...change })).map(([what]) => what)).toEqual([]);
   });
 
   it("the name box starts empty while the name is still the front of the email (Kd, 2026-12-20)", async () => {

@@ -27,6 +27,7 @@ import {
 import { Button } from "../../look/Button";
 import { colours, orangeGradient, sizes } from "../../look/colours";
 import { Icon } from "../../look/Icon";
+import type { WholeTopName } from "../../look/pictures";
 import { Sides } from "../../look/Sides";
 import { READABLE } from "../../look/sizing";
 import { fonts, Txt } from "../../look/Txt";
@@ -91,7 +92,13 @@ const SETUP_VIEWS: Partial<Record<SetupScreenId, (props: ScreenProps) => React.J
 };
 
 /** Each screen's own painting (Kd, 2026-12-20); You're all set has its figure instead, the place step none. */
-const SETUP_PICTURES = { about: "setupabout", week: "setupweek", health: "setuphealth" } as const;
+const SETUP_PICTURES: Partial<Record<SetupScreenId, WholeTopName>> = { about: "setupabout", week: "setupweek", health: "setuphealth" };
+
+/** Whether Start may be pressed: every screen answered, nothing the server still names as open, and no Yes on Health
+ *  waiting for "Check first" (the worst thing, 43b), with no save or finish away. */
+export function startReady(at: { allAnswered: boolean; open: number; pendingYes: boolean; saving: boolean; busy: boolean }): boolean {
+  return at.allAnswered && at.open === 0 && !at.pendingYes && !at.saving && !at.busy;
+}
 
 export const NAME_NEEDED = "Type the name we should call you.";
 
@@ -221,6 +228,8 @@ function SetupBody({
   const [picked, setPicked] = useState<SetupScreenId | null>(at);
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
+  /** The name typed and kept in this setup. */
+  const [keptName, setKeptName] = useState<string | null>(null);
   // The account's units once they have been chosen anywhere (Settings, setup, a first setup's own);
   // until then, the very first time, the phone's own country's. The server's own start is kg · cm,
   // so an account in anything else was chosen.
@@ -312,14 +321,16 @@ function SetupBody({
       return false;
     }
     setNameDraft(null);
-    if (trimmed !== typed) ob.save({ displayName: trimmed });
+    setKeptName(trimmed);
+    if (trimmed !== shownName) ob.save({ displayName: trimmed });
     return true;
   };
-  // Empty while the name is still the one the account started with, the front of its email (Kd, 2026-12-20).
+  // Empty while the name is still the one the account started with, the front of its email (Kd, 2026-12-20). A name typed
+  // here is the person's even when it is that front ("ravi" for ravi@…; round one, L2).
   const email = state.kind === "in" ? state.user.email : null;
-  const typed = typedName({ displayName: answers.displayName ?? "", email });
+  const shownName = keptName ?? typedName({ displayName: answers.displayName ?? "", email });
   const name = {
-    text: nameDraft ?? typed ?? "",
+    text: nameDraft ?? shownName ?? "",
     error: nameError,
     change: (text: string) => {
       setNameDraft(text);
@@ -331,6 +342,11 @@ function SetupBody({
   /** On only once every save so far has landed, so a later screen never stands on an answer the server refused. */
   const goOn = async (then: () => void) => {
     if (!commitName() || health.saving) return;
+    // About you asks the name: an empty box, never touched, is asked for too (round one, L1).
+    if (!hub && screen?.id === "about" && (nameDraft ?? shownName ?? "").trim() === "") {
+      setNameError(NAME_NEEDED);
+      return;
+    }
     setBusy(true);
     const saved = await ob.settled();
     setBusy(false);
@@ -370,7 +386,7 @@ function SetupBody({
   // Every screen answered, as the browser asks: the server's own check does not ask for the level,
   // the places or the equipment.
   const allAnswered = screens.every((s) => s.id === "plan" || done(s.id, answers));
-  const canFinish = allAnswered && open.length === 0 && !health.pendingYes && !health.saving && !busy;
+  const canFinish = startReady({ allAnswered, open: open.length, pendingYes: health.pendingYes, saving: health.saving, busy });
 
   const finish = async () => {
     if (!commitName()) return;
@@ -442,10 +458,10 @@ function SetupBody({
 
   const View_ = (hub ? undefined : SETUP_VIEWS[screen.id]) ?? VIEWS[screen.id];
   const answered = done(screen.id, answers);
-  const firstName = typedName({ displayName: answers.displayName ?? "", email });
+  const firstName = shownName;
   const title =
     screen.id === "gym" ? placeTitle(waiting) : !hub && screen.id === "plan" && firstName !== null ? `${screen.title}, ${firstName}` : screen.title;
-  const painting = hub ? undefined : (SETUP_PICTURES as Partial<Record<SetupScreenId, "setupabout" | "setupweek" | "setuphealth">>)[screen.id];
+  const painting = hub ? undefined : SETUP_PICTURES[screen.id];
 
   const bar = (
     <Bar

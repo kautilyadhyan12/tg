@@ -257,6 +257,8 @@ describe("You're all set's Your target (43b): the server's own plan, never the p
     ["the steady pace, in kilograms", PLAN, "metric", { from: "70.0", to: "65.0 kg", rate: "About 0.5 kg a week" }],
     ["the steady pace, in pounds", PLAN, "imperial", { from: "154.3", to: "143.3 lb", rate: "About 1.1 lb a week" }],
     ["slowed by the calorie floor: the plan's own rate, 5 kg in 175 days", { ...PLAN, daysToTarget: 175, flags: [{ code: "calorie_floor_applied", floorKcal: 1200 }] }, "metric", { from: "70.0", to: "65.0 kg", rate: "About 0.2 kg a week" }],
+    ["slowed so far that it is under a tenth a week: 1 kg in 400 days", { ...PLAN, daysToTarget: 400, plannedTargetKg: 69, workings: { ...PLAN.workings, finish: { kgToMove: 1, kcalPerKg: 7700 } }, flags: [{ code: "calorie_floor_applied", floorKcal: 1200 }] }, "metric", { from: "70.0", to: "69.0 kg", rate: "Less than 0.1 kg a week" }],
+    ["the same in pounds", { ...PLAN, daysToTarget: 400, plannedTargetKg: 69, workings: { ...PLAN.workings, finish: { kgToMove: 1, kcalPerKg: 7700 } }, flags: [{ code: "calorie_floor_applied", floorKcal: 1200 }] }, "imperial", { from: "154.3", to: "152.1 lb", rate: "Less than 0.1 lb a week" }],
     ["a plan that keeps the weight (Keep, under 18, a health yes)", keeps, "metric", null],
     ["a plan with no days to its target", { ...PLAN, daysToTarget: null }, "metric", null],
   ];

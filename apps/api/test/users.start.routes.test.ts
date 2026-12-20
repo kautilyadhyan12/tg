@@ -243,9 +243,12 @@ d("Before you start: the date of birth and the agreement (real Postgres)", { tim
     expect([await kept("v5"), await kept("v6"), await kept("v4"), await kept("v3")]).toEqual([true, true, false, false]);
     const ben = await signedIn("Ben Old Phone");
     const today = startBody(bornAgo(30, NEW_YORK), NEW_YORK, "en-US");
-    const old = await start(ben, { ...today, agreed: { ...today.agreed, note: "v5" } });
+    // A phone on the build before 43b sends v5 and an earlier Terms date: it is told to update, never that the words have
+    // just changed, which opening that build again would not cure (round one, H1); nothing is kept.
+    const old = await start(ben, { ...today, agreed: { ...today.agreed, note: "v5", terms: "2026-12-19", privacy: "2026-12-19" } });
     expect(old.statusCode, old.body).toBe(409);
-    expect(JSON.parse(old.body)).toMatchObject({ error: "words_changed" });
+    expect(JSON.parse(old.body)).toMatchObject({ error: "update_needed", message: "Update KWAZO from Google Play to continue." });
+    expect(await consentsOf(ben)).toEqual([]);
   });
 
   it("lets in 16 in New York on the birthday itself, with a parent's tick, and 18 in India; the gate opens only then", async () => {
@@ -339,9 +342,16 @@ d("Before you start: the date of birth and the agreement (real Postgres)", { tim
     const today = startBody(bornAgo(30, NEW_YORK), NEW_YORK, "en-US");
     const old = await start(ana, { ...today, agreed: { ...today.agreed, note: "v4" } });
     expect(old.statusCode).toBe(409);
-    expect(JSON.parse(old.body)).toMatchObject({ error: "words_changed" });
+    expect(JSON.parse(old.body)).toMatchObject({ error: "update_needed" });
     const oldTerms = await start(ana, { ...today, agreed: { ...today.agreed, terms: "2026-01-01" } });
     expect(oldTerms.statusCode).toBe(409);
+    expect(JSON.parse(oldTerms.body)).toMatchObject({ error: "update_needed" });
+    // Words this server never showed, or a later day than its own: not an older app, so the words changed.
+    for (const agreed of [{ ...today.agreed, note: "v9" }, { ...today.agreed, terms: "2099-01-01" }, { ...today.agreed, note: "v5", terms: "2099-01-01" }]) {
+      const newer = await start(ana, { ...today, agreed });
+      expect(newer.statusCode).toBe(409);
+      expect(JSON.parse(newer.body)).toMatchObject({ error: "words_changed" });
+    }
     expect((await start(ana, { ...today, dateOfBirth: "2009-02-30" })).statusCode).toBe(400);
     expect((await start(ana, { ...today, age: 30 })).statusCode).toBe(400);
     const future = await start(ana, startBody(bornAgo(-1, NEW_YORK), NEW_YORK, "en-US"));

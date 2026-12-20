@@ -36,8 +36,8 @@ export interface PlateNumbers {
 
 /** `eaten` is null where a meal of the day has no numbers yet: the plate stays empty, never guessed. `planned`: the day's plan
  *  itself, as You're all set shows it (43b): the plate full, the day's number in its middle and each part's grams. */
-export function MacroPlate({ goal, eaten: had_, left, planned = false }: { goal: PlateNumbers; eaten: PlateNumbers | null; left: ((key: keyof PlateNumbers) => string) | null; planned?: boolean }) {
-  const eaten = planned ? goal : had_;
+export function MacroPlate({ goal, eaten: eatenSoFar, left, planned = false }: { goal: PlateNumbers; eaten: PlateNumbers | null; left: ((key: keyof PlateNumbers) => string) | null; planned?: boolean }) {
+  const eaten = planned ? goal : eatenSoFar;
   const id = useId().replace(/:/g, "");
   const around = 2 * Math.PI * RIM;
   const calShare = plateShare(eaten?.kcal ?? null, goal.kcal);

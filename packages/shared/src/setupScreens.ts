@@ -716,8 +716,11 @@ export function targetBox(plan: PlanNumbers, units: Units): { from: string; to: 
   const one = (kg: number): string => labelValue(kg, units).toFixed(1);
   const unit = units === "imperial" ? "lb" : "kg";
   const slowed = plan.flags.some((f) => f.code === "calorie_floor_applied");
-  const rate = slowed ? `about ${one((finish.kgToMove * 7) / plan.daysToTarget)} ${unit} a week` : paceText(change.pace, units);
-  return { from: one(plan.workings.resting.weightKg), to: `${one(plan.plannedTargetKg)} ${unit}`, rate: `A${rate.slice(1)}` };
+  const weekly = (finish.kgToMove * 7) / plan.daysToTarget;
+  // Under a tenth a week reads "Less than 0.1", never "0.0" (round one, L3).
+  const slow = labelValue(weekly, units) < 0.1 ? `less than 0.1 ${unit} a week` : `about ${one(weekly)} ${unit} a week`;
+  const rate = slowed ? slow : paceText(change.pace, units);
+  return { from: one(plan.workings.resting.weightKg), to: `${one(plan.plannedTargetKg)} ${unit}`, rate: `${rate.charAt(0).toUpperCase()}${rate.slice(1)}` };
 }
 
 const PACE_LABEL: Readonly<Record<PlanPace, string>> = { gentle: "Gentle", steady: "Steady", brisk: "Brisk" };
