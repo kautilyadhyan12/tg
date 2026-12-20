@@ -11,7 +11,10 @@ import { Shown } from "./Waiting";
 export function StatTile(props: { picture: PictureName; value: string | null; failed?: boolean; label: string; note?: string; say?: string; style?: StyleProp<ViewStyle> }) {
   return (
     <Card style={[styles.stat, props.style]}>
-      <Image source={pictures[props.picture]} resizeMode="contain" style={styles.art} accessible={false} />
+      {/* In a View of its own: a picture's "100%" is measured inside the box's padding, which drew it small and high. */}
+      <View style={styles.art}>
+        <Image source={pictures[props.picture]} resizeMode="contain" style={styles.artFill} accessible={false} />
+      </View>
       <View style={[StyleSheet.absoluteFill, styles.shade]} />
       <View accessible accessibilityLabel={props.say ?? `${props.value !== null ? `${props.value} ${props.label}` : props.failed === true ? `${props.label}, couldn’t load` : `${props.label}, loading`}${props.note === undefined ? "" : `, ${props.note}`}`}>
         <Shown kind="big" style={styles.value} width={48} value={props.value} failed={props.failed ?? false} />
@@ -26,7 +29,8 @@ export function StatTile(props: { picture: PictureName; value: string | null; fa
 
 const styles = StyleSheet.create({
   stat: { width: "47%", flexGrow: 1, minHeight: 62, borderRadius: 16, paddingVertical: 9, paddingHorizontal: 12, justifyContent: "center" },
-  art: { position: "absolute", top: 0, right: 0, width: "46%", height: "100%", opacity: 0.95 },
+  art: { position: "absolute", top: 0, bottom: 0, right: 0, width: "46%", opacity: 0.95 },
+  artFill: { width: "100%", height: "100%" },
   shade: { experimental_backgroundImage: boxShade },
   value: { fontSize: 20, lineHeight: 24 },
   label: { fontSize: 12, lineHeight: 16 },
