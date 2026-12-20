@@ -731,16 +731,22 @@ describe("today's boxes never show a number that is not today's", () => {
   });
 
   it("a zone that could not be saved: the boxes couldn't load; one the server does not know: they show (H2)", async () => {
-    travel("Asia/Kolkata");
-    let says = 503;
-    await openApp({
+    const plane = travel("Asia/Kolkata");
+    let up = false;
+    const account = () => ({ status: 200, body: { user: { ...profile(true).user, timezone: null } } });
+    const server = await openApp({
       ...trained,
-      "/v1/users/me": (body) => (body === undefined ? { status: 200, body: { user: { ...profile(true).user, timezone: null } } } : refusal(says, "bad_request", "No")),
+      // A zone the server does not know is answered 200 with the account as it was (users/service.ts).
+      "/v1/users/me": (body) => (body === undefined || up ? account() : down()),
     });
     expect(await screen.findByLabelText("Sessions, couldn’t load")).toBeTruthy();
-    says = 400;
+    up = true;
     await fireEvent.press(await screen.findByRole("button", { name: "Try again" }));
     expect(await screen.findByLabelText(SESSIONS)).toBeTruthy();
+    // Told once and not again at each return, and no second read for a zone that never moved.
+    const told = server.asked.filter((one) => one.method === "PATCH").length;
+    await plane.landIn("Asia/Kolkata");
+    expect(server.asked.filter((one) => one.method === "PATCH")).toHaveLength(told);
   });
 
   it("at midnight with the Dashboard left open, yesterday's numbers go and the new day is read (H3)", async () => {

@@ -7,8 +7,8 @@ import { useSession } from "./SessionProvider";
 export { phoneTimeZone };
 
 /** Whether the server keys this person's days by the zone the phone is in now: "waiting" while it is asked or told,
- *  "failed" when it could not be reached. A zone the server refuses (a name it does not know) is "kept": its days are
- *  the best there are, as on every other page. */
+ *  "failed" when it could not be reached. A zone the server does not know, which it answers by keeping the old one, is
+ *  "kept": its days are the best there are, as on every other page. */
 export type ZoneKept = "waiting" | "kept" | "failed";
 interface Zone { saved: number; kept: ZoneKept; check: () => void }
 
@@ -43,8 +43,10 @@ export function TimeZoneSync({ children }: { children: ReactNode }) {
       const changed = await session.signedIn({ method: "PATCH", path: "/v1/users/me", body: { timezone: zone } }, userProfileResponseSchema);
       if (!live()) return "failed";
       if (changed.kind === "ok") {
-        run.account = zone;
-        setSaved((n) => n + 1);
+        // What the server kept, not what it was asked: a zone it does not know leaves the account as it was.
+        run.account = changed.data.user.timezone;
+        if (zoneToSave(run.account, zone) === null) setSaved((n) => n + 1);
+        else run.refused = zone;
         return "kept";
       }
       if (changed.kind === "refused" && changed.status === 400) {
