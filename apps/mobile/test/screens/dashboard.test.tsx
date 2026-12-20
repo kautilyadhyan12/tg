@@ -753,18 +753,30 @@ describe("today's boxes never show a number that is not today's", () => {
     // The app in front, as on a phone: the test's own AppState says nothing.
     const was = AppState.currentState;
     AppState.currentState = "active";
-    jest.useFakeTimers({ now: new Date(2026, 11, 20, 23, 59, 30) });
-    const server = await openApp({ ...trained, ...nothingElse, "/v1/progress/trend": ok({ points: [{ date: "2026-12-20", kcal: 348, workouts: 2, durationMs: 3_600_000 }], runDays: [], limitedToDays: 90 }) });
-    expect(await screen.findByLabelText(SESSIONS)).toBeTruthy();
-    const reads = () => server.paths().filter((path) => path === "/v1/progress/trend" || path === "/v1/geo/runs").length;
-    const before = reads();
-    await act(async () => {
-      await jest.advanceTimersByTimeAsync(60_000);
-    });
-    expect(await screen.findByLabelText("0 Sessions")).toBeTruthy();
-    expect(screen.queryByLabelText(SESSIONS)).toBeNull();
-    expect(reads()).toBe(before + 2);
-    AppState.currentState = was;
+    // Only the date is faked: a fake clock over the whole app can hang on GitHub (17c-i). The page's own timer to midnight is
+    // found by its delay and fired by hand.
+    jest.useFakeTimers({ now: new Date(2026, 11, 20, 23, 59, 30), doNotFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "setImmediate", "clearImmediate", "nextTick", "queueMicrotask"] });
+    const set = jest.spyOn(global, "setTimeout");
+    try {
+      const server = await openApp({ ...trained, ...nothingElse, "/v1/progress/trend": ok({ points: [{ date: "2026-12-20", kcal: 348, workouts: 2, durationMs: 3_600_000 }], runDays: [], limitedToDays: 90 }) });
+      expect(await screen.findByLabelText(SESSIONS)).toBeTruthy();
+      const midnight = set.mock.calls.find(([, delay]) => typeof delay === "number" && delay > 25_000 && delay <= 30_000);
+      if (midnight === undefined) throw new Error("no timer to midnight");
+      const reads = () => server.paths().filter((path) => path === "/v1/progress/trend" || path === "/v1/geo/runs").length;
+      const before = reads();
+      jest.setSystemTime(new Date(2026, 11, 21, 0, 0, 1));
+      await act(async () => {
+        midnight[0]();
+        await Promise.resolve();
+      });
+      expect(await screen.findByLabelText("0 Sessions")).toBeTruthy();
+      expect(screen.queryByLabelText(SESSIONS)).toBeNull();
+      await waitFor(() => {
+        expect(reads()).toBe(before + 2);
+      });
+    } finally {
+      AppState.currentState = was;
+    }
   });
 
   it("a watch's workout with no calories reads – and is said as not measured, never 0 (H5)", async () => {
