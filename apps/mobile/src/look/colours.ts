@@ -48,6 +48,10 @@ export const colours = {
   glowOnPicture: "rgba(252,245,231,0.9)",
   grab: "rgba(255,255,255,0.18)",
   track: "rgba(255,255,255,0.08)",
+  /** A scale's small marks and its numbers, bright on the page's black (43b, Kd: "make the parallel scales much brighter"). */
+  scaleMark: "rgba(255,255,255,0.75)",
+  scaleWords: "rgba(255,255,255,0.85)",
+  scaleBox: "#17150F",
   line: "rgba(255,255,255,0.06)",
   lineStrong: "rgba(255,255,255,0.10)",
   /** The picked half of a grey switch (Food's 7 days or 30 days, 21e-iv-a): white words on it, no orange. */

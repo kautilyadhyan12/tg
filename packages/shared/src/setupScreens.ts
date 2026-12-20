@@ -207,9 +207,31 @@ export const asksTarget = (weightGoal: string | null | undefined): boolean => di
 export const allScreens = (answers: SetupAnswers): SetupScreen[] =>
   SCREENS.filter((s) => s.id !== "target" || asksTarget(answers.weightGoal));
 
+/** Setup's own screens in front of the tabs, four (43b; Kd, 2026-12-20): About you asks Your goal too and Your week
+ *  asks Your target, so a screen of setup may hold two of "Your plan"'s; You're all set is the plan. The place that
+ *  invited the person comes before it only when an invitation is waiting. */
+export const SETUP_SCREENS: readonly SetupScreen[] = [
+  { id: "about", title: "About you", desc: "" },
+  { id: "week", title: "Your week", desc: "" },
+  { id: "health", title: "Health", desc: "" },
+  { id: "gym", title: `Your ${ORG_TYPES_PHRASE}`, desc: "" },
+  { id: "plan", title: "You’re all set", desc: "" },
+];
+
+/** The questions of "Your plan" each screen of setup asks, in the order it asks them. */
+export const SETUP_PARTS: Readonly<Partial<Record<SetupScreenId, readonly SetupScreenId[]>>> = {
+  about: ["about", "goal"],
+  week: ["target", "week"],
+};
+
+/** The screen of setup that asks one of "Your plan"'s questions. */
+export const setupScreenOf = (id: SetupScreenId): SetupScreenId => (id === "goal" ? "about" : id === "target" ? "week" : id);
+
 /** Setup's own screens, in the order this person meets them. */
-export const visibleScreens = (answers: SetupAnswers): SetupScreen[] =>
-  allScreens(answers).filter((s) => !ASKED_LATER.includes(s.id));
+export const visibleScreens = (): SetupScreen[] => [...SETUP_SCREENS];
+
+/** A screen of setup is answered when every question of "Your plan" it asks is. */
+export const setupAnswered = (id: SetupScreenId, a: SetupAnswers): boolean => (SETUP_PARTS[id] ?? [id]).every((part) => screenAnswered(part, a));
 
 /** A screen is answered when every question it asks has an answer. The goals
  *  beside the weight choice may be none and the push-ups and plank may be "Not
@@ -249,37 +271,37 @@ export function screenAnswered(id: SetupScreenId, a: SetupAnswers): boolean {
     case "gym":
       return true;
     case "plan":
-      return visibleScreens(a).every((s) => s.id === "plan" || screenAnswered(s.id, a));
+      return SETUP_SCREENS.every((s) => s.id === "plan" || setupAnswered(s.id, a));
   }
 }
 
 const lastOf = <T>(list: readonly T[], fallback: T): T => list[list.length - 1] ?? fallback;
-const FIRST_SCREEN: SetupScreen = { id: "goal", title: "Your goal", desc: "" };
+const FIRST_SCREEN: SetupScreen = { id: "about", title: "About you", desc: "" };
 
 /** Where a returning person lands: the first screen still unanswered, or the
  *  last one when every screen has its answer. */
 export function firstOpenScreen(answers: SetupAnswers): SetupScreenId {
-  const screens = visibleScreens(answers);
-  return (screens.find((s) => !screenAnswered(s.id, answers)) ?? lastOf(screens, FIRST_SCREEN)).id;
+  const screens = visibleScreens();
+  return (screens.find((s) => !setupAnswered(s.id, answers)) ?? lastOf(screens, FIRST_SCREEN)).id;
 }
 
 /** Where the step bar may jump: every screen up to the first one still
  *  unanswered. A screen past that would skip a question. */
 export function reachableScreens(answers: SetupAnswers): Set<SetupScreenId> {
-  const screens = visibleScreens(answers);
-  const open = screens.findIndex((s) => !screenAnswered(s.id, answers));
+  const screens = visibleScreens();
+  const open = screens.findIndex((s) => !setupAnswered(s.id, answers));
   return new Set(screens.slice(0, open === -1 ? screens.length : open + 1).map((s) => s.id));
 }
 
-/** The screen that asks each answer the plan can be missing. */
+/** The screen of setup that asks each answer the plan can be missing (43b: four screens). */
 export const SCREEN_OF_MISSING: Readonly<Record<string, SetupScreenId>> = {
-  goal: "goal",
+  goal: "about",
   age: "about",
   gender: "about",
   heightCm: "about",
   weightKg: "about",
-  targetWeightKg: "target",
-  pace: "target",
+  targetWeightKg: "week",
+  pace: "week",
   dayActivity: "week",
   trainingDays: "week",
   sessionMinutes: "week",
@@ -685,6 +707,19 @@ export function targetLine(plan: PlanNumbers, units: Units): string | null {
   return null;
 }
 
+/** You're all set's Your target (43b): from the weight the plan was worked on to where it runs, and how fast; null where the
+ *  plan does not move the weight (Keep, or a flag that keeps it), whose own lines say why. Where the calorie floor slows
+ *  the plan, the rate is the plan's own, never the pace picked. Every number is the server's. */
+export function targetBox(plan: PlanNumbers, units: Units): { from: string; to: string; rate: string } | null {
+  const { change, finish } = plan.workings;
+  if (change === null || finish === null || plan.daysToTarget === null || plan.daysToTarget <= 0) return null;
+  const one = (kg: number): string => labelValue(kg, units).toFixed(1);
+  const unit = units === "imperial" ? "lb" : "kg";
+  const slowed = plan.flags.some((f) => f.code === "calorie_floor_applied");
+  const rate = slowed ? `about ${one((finish.kgToMove * 7) / plan.daysToTarget)} ${unit} a week` : paceText(change.pace, units);
+  return { from: one(plan.workings.resting.weightKg), to: `${one(plan.plannedTargetKg)} ${unit}`, rate: `A${rate.slice(1)}` };
+}
+
 const PACE_LABEL: Readonly<Record<PlanPace, string>> = { gentle: "Gentle", steady: "Steady", brisk: "Brisk" };
 const NO_CUT_REASON: Readonly<Record<NoDeficitReason, string>> = {
   under_18: "you are under 18",
@@ -727,132 +762,6 @@ export function flagLines(
   return lines.filter((line): line is string => line !== null);
 }
 
-/** The note under the live number on the screens that ask: the opening
- *  sentence of the plan screen's disclaimer, word for word. */
-export const PLAN_NOTE = "These numbers are general guidance, not medical advice.";
-
-// ── "How is this worked out?" (Kd, 2026-09-10) ──────────────────────────────
-// Every figure is the server's (`plan.workings`); these are only its words.
-
-const num = (n: number): string => new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(n);
-const sign = (n: number): string => (n < 0 ? "−" : "+");
-
-const DAY_SOURCE: Readonly<Record<DayActivity, string>> = {
-  sitting: "the standard figure for a day spent mostly sitting",
-  on_feet: "the app's own estimate for a day partly on your feet",
-  active: "the app's own estimate for a day mostly on your feet",
-  very_active: "the app's own estimate for a day of hard physical work",
-};
-
-export const WORKING_NOTE = "Each step is rounded to a whole calorie or gram.";
-export const METRIC_NOTE = "The formulas work in kilograms and centimetres.";
-
-const MORTON =
-  "the amount a review of 49 studies suggests for anyone trying to build as much muscle as they can (Morton and colleagues, 2018)";
-const PROTEIN_SOURCE: Readonly<Record<Direction, (g: string) => string>> = {
-  lose: (g) =>
-    `${g} g per kilo for a weight-loss goal: sports nutrition recommends 1.4 to 2.0 g per kilo a day for people who train, and more while eating less, to keep muscle (ISSN, 2017).`,
-  maintain: (g) =>
-    `${g} g per kilo, inside the 1.4 to 2.0 g per kilo a day sports nutrition recommends for people who train (ISSN, 2017).`,
-  gain: (g) =>
-    `${g} g per kilo for a weight-gain goal: the top of the 1.6 to 2.2 g per kilo a day a review recommends for people who lift weights while eating more than they burn (Iraki and colleagues, 2019).`,
-};
-const BUILD_MUSCLE_SOURCE = (g: string): string => `${g} g per kilo because you are building muscle: ${MORTON}.`;
-
-export interface WorkingStep {
-  title: string;
-  sum: string;
-  note: string | null;
-}
-
-/** The steps, in order; `note` names the source. Every number is the plan's own. */
-export function workingSteps(plan: PlanNumbers, direction: Direction | null): WorkingStep[] {
-  const w = plan.workings;
-  const r = w.resting;
-  const t = w.training;
-  const steps: WorkingStep[] = [
-    {
-      title: "Resting burn",
-      sum: `10 × ${num(r.weightKg)} kg + 6.25 × ${num(r.heightCm)} cm − 5 × ${String(r.age)} years ${sign(r.constant)} ${num(Math.abs(r.constant))} = ${kcalText(r.kcal)} kcal`,
-      note: `The Mifflin-St Jeor equation (1990), which the Academy of Nutrition and Dietetics recommends: ${
-        r.formula === "female" ? "its version for women" : "its version for men, which the app uses for every answer but Female"
-      }.`,
-    },
-    {
-      title: "Your day",
-      sum: `${kcalText(r.kcal)} × ${num(w.day.factor)} = ${kcalText(w.day.kcal)} kcal`,
-      note: `${num(w.day.factor)} is ${DAY_SOURCE[w.day.activity]}.`,
-    },
-    {
-      title: "Your training",
-      sum: `${num(t.kcalPerKgHour)} × ${num(t.weightKg)} kg × ${num(t.trainingDays * t.sessionMinutes)} minutes ÷ 60 ÷ 7 days = ${kcalText(t.kcal)} kcal a day`,
-      note: `${String(t.trainingDays)} ${t.trainingDays === 1 ? "session" : "sessions"} of ${String(t.sessionMinutes)} minutes a week. A workout burns about ${num(t.kcalPerKgHour)} kcal per kilo per hour: the app's own estimate.`,
-    },
-    {
-      title: "You burn",
-      sum: `${kcalText(w.day.kcal)} + ${kcalText(t.kcal)} = ${kcalText(plan.dailyBurnKcal)} kcal a day`,
-      note: null,
-    },
-  ];
-  if (w.change) {
-    const muscle = plan.flags.find((f) => f.code === "cut_limits_muscle_gain");
-    steps.push({
-      title: "Your pace",
-      sum: `${num(w.change.kgPerWeek)} kg a week × ${kcalText(w.change.kcalPerKg)} kcal ÷ 7 days = ${kcalText(Math.abs(w.change.kcal))} kcal a day`,
-      note: `${kcalText(w.change.kcalPerKg)} kcal per kilo is the usual planning figure (Wishnofsky). Real weight change is often slower, so the date is an estimate.${
-        muscle
-          ? ` A review of trials that trained while eating less found that a cut of about ${kcalText(muscle.limitKcal)} kcal a day stopped the muscle training builds (Murphy and Koehler, 2022).`
-          : ""
-      }`,
-    });
-  }
-  const floored = w.beforeFloorKcal < w.floorKcal;
-  const eat = w.change
-    ? `${kcalText(plan.dailyBurnKcal)} ${sign(w.change.kcal)} ${kcalText(Math.abs(w.change.kcal))} = ${kcalText(w.beforeFloorKcal)} kcal`
-    : `${kcalText(w.beforeFloorKcal)} kcal`;
-  let eatNote: string | null = null;
-  if (floored) eatNote = `The app never sets fewer than ${kcalText(w.floorKcal)} kcal a day.`;
-  else if (!w.change) eatNote = "The same as you burn, so your weight stays where it is.";
-  steps.push({
-    title: "To eat",
-    sum: floored ? `${eat}, under the floor, so ${kcalText(plan.targetKcal)} kcal a day` : `${eat} a day`,
-    note: eatNote,
-  });
-  const p = w.protein;
-  const source = p.buildMuscle ? BUILD_MUSCLE_SOURCE : direction === null ? null : PROTEIN_SOURCE[direction];
-  const counted =
-    p.referenceBmi === null
-      ? ""
-      : `Counted on ${num(p.weightKg)} kg, the weight at a BMI of ${num(p.referenceBmi)} for your height, rather than your ${num(r.weightKg)} kg, as protein guidance for heavier bodies does (Weijs, 2025). `;
-  steps.push(
-    {
-      title: "Protein",
-      sum:
-        plan.proteinG === p.wantedG
-          ? `${num(p.gPerKg)} g × ${num(p.weightKg)} kg = ${String(p.wantedG)} g`
-          : `${num(p.gPerKg)} g × ${num(p.weightKg)} kg would be ${String(p.wantedG)} g, more than the day's calories leave room for, so ${String(plan.proteinG)} g`,
-      note: `${counted}${source ? source(num(p.gPerKg)) : `${num(p.gPerKg)} g per kilo is the app's own figure for your goal.`}`,
-    },
-    {
-      title: "Fat",
-      sum: `${num(w.fatShare * 100)}% of ${kcalText(plan.targetKcal)} kcal ÷ 9 kcal a gram = ${String(plan.fatG)} g`,
-      note: "The app's own share.",
-    },
-    {
-      title: "Carbohydrates",
-      sum: `The rest of the calories ÷ 4 kcal a gram = ${String(plan.carbsG)} g`,
-      note: `Never under ${String(w.carbsFloorG)} g a day.`,
-    },
-  );
-  if (w.finish && plan.daysToTarget !== null) {
-    steps.push({
-      title: "Your finish date",
-      sum: `${num(w.finish.kgToMove)} kg × ${kcalText(w.finish.kcalPerKg)} kcal ÷ ${kcalText(Math.abs(plan.dailyChangeKcal))} kcal a day = ${kcalText(plan.daysToTarget)} days`,
-      note: "Rounded up to a whole day.",
-    });
-  }
-  return steps;
-}
 
 /** The mark on screen 3's pace card that leaves muscle room to grow, for
  *  someone building muscle while losing weight (Kd, 2026-09-13): only where
@@ -968,8 +877,6 @@ const PLACE_LABEL = labelsOf(PLACES);
 const DIET_LABEL = labelsOf(DIETS);
 
 export const NOT_ANSWERED = "Not answered";
-/** Beside the plan's note until it is ticked. */
-export const FINISH_HINT = "Tick this to finish setup.";
 /** A yes a professional has cleared: the normal plan, and this line with it
  *  (RULINGS 2026-09-09). The clearance is the person's word, so the line says who told it. */
 export const CLEARED_LINE = "You told us a professional has cleared you. Follow their advice.";
@@ -1047,11 +954,10 @@ export interface AnswerRow {
   value: string;
 }
 
-/** The plan screen's rows, each with what it holds: the screens setup asks, in
- *  the order they are met; with `all`, the ones asked later after them, as
- *  "Your plan" lists them once setup is finished. */
-export const answerRows = (a: SetupAnswers, units: Units, all = false): AnswerRow[] =>
-  (all ? allScreens(a) : visibleScreens(a))
+/** "Your plan"'s rows once setup is finished, each with what it holds: every answer, the ones asked later among them
+ *  (setup itself lists none since 43b). */
+export const answerRows = (a: SetupAnswers, units: Units): AnswerRow[] =>
+  allScreens(a)
     .filter((s) => s.id !== "gym" && s.id !== "plan")
     .map((s) => ({ id: s.id, title: s.title, value: answerValue(s.id, a, units) }));
 
@@ -1060,6 +966,12 @@ export const answerRows = (a: SetupAnswers, units: Units, all = false): AnswerRo
 export function workoutsLine(a: SetupAnswers): string | null {
   if (!answered(a.trainingDays) || !answered(a.sessionMinutes)) return null;
   return `${String(a.trainingDays)} ${a.trainingDays === 1 ? "workout" : "workouts"} a week, ${String(a.sessionMinutes)} minutes each`;
+}
+
+/** You're all set's Your week (43b): "3 workouts" and "30 minutes each", or null until both answers are in. */
+export function workoutsCount(a: SetupAnswers): { count: string; each: string } | null {
+  if (!answered(a.trainingDays) || !answered(a.sessionMinutes)) return null;
+  return { count: `${String(a.trainingDays)} ${a.trainingDays === 1 ? "workout" : "workouts"}`, each: `${String(a.sessionMinutes)} minutes each` };
 }
 
 /** The level and the equipment the workouts are for: "Beginner · Dumbbells". */

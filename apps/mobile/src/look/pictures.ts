@@ -13,6 +13,8 @@
 // Progress's chalk drawings are Kd's posters (35c-i, 2026-11-04), cut without their words or made-up
 // numbers, the ink ones made negative: `runner`, `pushup`, `etch`, `rope`, `steps`, `balance`, `anatomy`, `plank`.
 // `setup` is the browser's setup picture (its Vitruvian figure), its lines drawn light and glowing for the dark page.
+// Setup (43b, Kd 2026-12-20): `setupabout`, `setupweek` and `setuphealth` are his paintings for About you, Your week and
+// Health; `strongman` is the figure You're all set shows for Male, as the goddess is for Female.
 // Achievements (35c-iii, 2026-11-05): `goddess` is Kd's "Greek Goddess Flexing in Classical Attire", cut from its white;
 // `greekyoga`, `vikingbell` and `egyptpush` are his painted posters, cut without their carved words.
 // Running (37a, 2026-11-05): `track` is Kd's "Silhouette Sprint and Long Shadow"; `greekrun` his "Ivory Greek
@@ -76,9 +78,13 @@ import runners from "../../assets/pictures/runners.webp";
 import running from "../../assets/pictures/running.webp";
 import setting from "../../assets/pictures/setting.webp";
 import setup from "../../assets/pictures/setup.webp";
+import setupabout from "../../assets/pictures/setupabout.webp";
+import setuphealth from "../../assets/pictures/setuphealth.webp";
+import setupweek from "../../assets/pictures/setupweek.webp";
 import signin from "../../assets/pictures/signin.webp";
 import squat from "../../assets/pictures/squat.webp";
 import steps from "../../assets/pictures/steps.webp";
+import strongman from "../../assets/pictures/strongman.webp";
 import texcarbs from "../../assets/pictures/texcarbs.webp";
 import texfat from "../../assets/pictures/texfat.webp";
 import texprotein from "../../assets/pictures/texprotein.webp";
@@ -144,9 +150,13 @@ export const pictures = {
   running,
   setting,
   setup,
+  setupabout,
+  setuphealth,
+  setupweek,
   signin,
   squat,
   steps,
+  strongman,
   texcarbs,
   texfat,
   texprotein,
@@ -171,6 +181,10 @@ export const wholeTops = {
   // A painting to its edges: on a screen much wider than it, it stands whole at the band's right, the page's colour running
   // into it from the left (21h-iii-a), never two bare strips of ground beside it.
   elder: { width: 900, height: 600, ground: colours.page, atRight: true },
+  // Setup's three paintings (43b, Kd 2026-12-20), shown whole on top of their screens.
+  setupabout: { width: 900, height: 600, ground: colours.page, atRight: true },
+  setupweek: { width: 900, height: 600, ground: colours.page, atRight: true },
+  setuphealth: { width: 900, height: 600, ground: colours.page, atRight: true },
 } as const;
 
 export type WholeTopName = keyof typeof wholeTops;

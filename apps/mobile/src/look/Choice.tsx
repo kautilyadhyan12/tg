@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { colours, orangeGradient, sizes } from "./colours";
 import { READABLE_MOST } from "./sizing";
 import { Badge } from "./Card";
@@ -143,6 +143,36 @@ export function Chip({ label, selected, onPress }: { label: string; selected: bo
   );
 }
 
+/** One small choice of a few, the drawing's pill (43b): orange when picked, no mark; its box grows with its words. */
+export function Pill({
+  label,
+  say,
+  selected,
+  onPress,
+  disabled = false,
+  style,
+}: {
+  label: string;
+  say?: string;
+  selected: boolean;
+  onPress: () => void;
+  disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={say ?? label}
+      accessibilityState={{ selected, disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.pill, selected ? styles.on : null, pressed ? styles.pressed : null, disabled ? styles.off : null, style]}
+    >
+      <Txt style={[styles.cellLabel, styles.pillLabel, selected ? styles.pillLabelOn : null]}>{label}</Txt>
+    </Pressable>
+  );
+}
+
 export function Chips({ children }: { children: ReactNode }) {
   return <View style={styles.chips}>{children}</View>;
 }
@@ -160,13 +190,16 @@ export function Segments<V extends string | number>({
   options,
   selected,
   onPick,
+  disabled = false,
 }: {
   options: readonly Segment<V>[];
   selected: V | null | undefined;
   onPick: (value: V) => void;
+  /** While an answer saves (Health's No and Yes, 43b). */
+  disabled?: boolean;
 }) {
   return (
-    <View style={styles.track}>
+    <View style={[styles.track, disabled ? styles.off : null]}>
       {options.map((o) => {
         const on = o.value === selected;
         return (
@@ -174,7 +207,8 @@ export function Segments<V extends string | number>({
             key={String(o.value)}
             accessibilityRole="button"
             accessibilityLabel={`${o.say ?? o.label}${o.count === undefined || o.count === 0 ? "" : `, ${String(o.count)}`}`}
-            accessibilityState={{ selected: on }}
+            accessibilityState={{ selected: on, disabled }}
+            disabled={disabled}
             onPress={() => {
               onPick(o.value);
             }}
@@ -297,6 +331,9 @@ const styles = StyleSheet.create({
   unseen: { opacity: 0 },
   cellLabel: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 18, color: colours.text },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  pill: { ...box, alignItems: "center", justifyContent: "center", minHeight: sizes.press, paddingHorizontal: 14, paddingVertical: 8, borderRadius: sizes.round },
+  pillLabel: { textAlign: "center" },
+  pillLabelOn: { fontFamily: fonts.semibold, color: colours.orangeLight },
   chip: { ...box, flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 6, height: sizes.press, paddingHorizontal: 16, borderRadius: sizes.round },
   // A chooser keeps a phone's width on a wide screen, never a bar across a tablet (21h-iii-a).
   track: {

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { Image, StyleSheet, View } from "react-native";
 import {
   CHECK_FIRST_HEADING,
   CHECK_FIRST_OPTIONS,
@@ -10,13 +10,11 @@ import {
   DIETS,
   DISCLAIMER_WORDINGS,
   EQUIPMENT,
-  FINISH_HINT,
   FULL_GYM,
   GENDERS,
   GOALS,
   HEALTH_QUESTION_ITEMS,
   HEALTH_QUESTION_LEAD,
-  HEALTH_QUESTION_NOTE,
   HEIGHT_REST,
   LEVELS,
   MEALS_PER_DAY,
@@ -26,7 +24,6 @@ import {
   PLANK_REST,
   PUSH_UPS_REST,
   SESSION_MINUTES,
-  START_WORDS,
   TRAINING_DAYS,
   WEIGHT_GOALS,
   WEIGHT_REST,
@@ -34,6 +31,7 @@ import {
   clampTarget,
   cleanEquipment,
   cmFromParts,
+  flagLines,
   fullGym,
   healthyTargetLine,
   heightCmList,
@@ -49,7 +47,9 @@ import {
   pushUpShown,
   range,
   targetRest,
+  targetBox,
   targetShownRow,
+  targetShownValue,
   targetWholes,
   targetWrongSide,
   toggleEquipment,
@@ -58,6 +58,7 @@ import {
   togglePlace,
   weightParts,
   weightShown,
+  workoutsCount,
   weightWholes,
   workoutsDetail,
   workoutsLine,
@@ -73,13 +74,15 @@ import {
 } from "@app/shared";
 import { Button } from "../../look/Button";
 import { Card } from "../../look/Card";
-import { Chip, Grid, Options, Segments } from "../../look/Choice";
+import { Chip, Chips, Grid, Options, Pill, Segments } from "../../look/Choice";
 import { Field } from "../../look/Field";
 import { Icon } from "../../look/Icon";
+import { pictures, type WholeTopName } from "../../look/pictures";
+import { WholePictureTop } from "../../look/PictureTop";
 import { Ruler } from "../../look/Ruler";
-import { Tick } from "../../look/Tick";
 import { fonts, Txt } from "../../look/Txt";
-import { colours } from "../../look/colours";
+import { colours, sizes } from "../../look/colours";
+import { MacroPlate } from "../food/MacroPlate";
 import { InvitationList } from "../Invitation";
 import type { HealthStep } from "./useHealthStep";
 
@@ -151,34 +154,18 @@ export const UNIT_OPTIONS = [
   { value: "imperial", label: "lb · ft", say: "Pounds, feet and inches" },
 ] as const;
 
+/** Beside Height's label (43b, as drawn): the one switch for the whole app's units. */
 function UnitSwitch({ units, onChange }: { units: Units; onChange: (units: Units) => void }) {
   return (
-    <View style={styles.unitRow}>
-      <Txt style={styles.sectionTitle}>Units</Txt>
-      <View style={styles.unitSwitch}>
-        <Segments options={UNIT_OPTIONS} selected={units} onPick={onChange} />
-      </View>
+    <View style={styles.unitSwitch}>
+      <Segments options={UNIT_OPTIONS} selected={units} onPick={onChange} />
     </View>
   );
 }
 
 // ── The measures ────────────────────────────────────────────────────────────
 
-/** The age, from the date of birth given on Before you start (14e-i): a line to read, never a scale to move. */
-function AgeLine({ age }: { age: number | null }) {
-  if (age === null) return null;
-  return (
-    <View style={styles.measure} accessible accessibilityLabel={`Age, ${String(age)} years, ${START_WORDS.setupAgeNote.toLowerCase()}`}>
-      <View style={styles.ageHead}>
-        <Txt style={styles.ageLabel}>Age</Txt>
-        <Txt kind="strong">{`${String(age)} years`}</Txt>
-      </View>
-      <Txt kind="small">{START_WORDS.setupAgeNote}</Txt>
-    </View>
-  );
-}
-
-function HeightScale({ cm, units, save }: { cm: number | null; units: Units; save: Save }) {
+function HeightScale({ cm, units, save, aside }: { cm: number | null; units: Units; save: Save; aside?: ReactNode }) {
   const isSet = cm !== null;
   const set = (value: number) => {
     if (value !== cm && takes({ heightCm: value })) save({ heightCm: value });
@@ -193,6 +180,7 @@ function HeightScale({ cm, units, save }: { cm: number | null; units: Units; sav
     return (
       <Ruler
         label="Height"
+        aside={aside}
         rows={rows}
         index={Math.max(0, rows.indexOf(here))}
         isSet={isSet}
@@ -212,6 +200,7 @@ function HeightScale({ cm, units, save }: { cm: number | null; units: Units; sav
   return (
     <Ruler
       label="Height"
+      aside={aside}
       rows={rows}
       index={Math.max(0, rows.indexOf(shownCm))}
       isSet={isSet}
@@ -299,18 +288,18 @@ function TargetScale({
   );
 }
 
-// ── Screen 1 ────────────────────────────────────────────────────────────────
+// ── Your goal ───────────────────────────────────────────────────────────────
 
-/** Under "Your weight", the choice's own verb: "Lose weight" reads "Lose". */
-const WEIGHT_WORD: Readonly<Record<Direction, string>> = { lose: "Lose", maintain: "Keep", gain: "Gain" };
+/** The weight choice as its segment reads it (43b, as drawn). */
+const WEIGHT_WORD: Readonly<Record<Direction, string>> = { lose: "Lose weight", maintain: "Keep", gain: "Gain weight" };
 
-/** The ONE weight choice, which alone sets the calories (RULINGS 2026-09-10); under it, any
- *  number of goals, none of which moves them. */
-export function GoalScreen({ answers, save }: ScreenProps) {
+/** The ONE weight choice, which alone sets the calories (RULINGS 2026-09-10); under it, any number of goals, none of
+ *  which moves them. On About you since 43b; alone under its own title on "Your plan". */
+export function GoalScreen({ answers, save, everyAnswer }: ScreenProps) {
   const also = Array.isArray(answers.fitnessGoals) ? answers.fitnessGoals : [];
   return (
     <View style={styles.screen}>
-      <Section title="Your weight">
+      <Section title={everyAnswer ? "Your weight" : "Your goal"}>
         <Segments
           options={WEIGHT_GOALS.map((g) => ({ value: g.value, label: WEIGHT_WORD[g.value], say: g.label }))}
           selected={answers.weightGoal}
@@ -320,24 +309,25 @@ export function GoalScreen({ answers, save }: ScreenProps) {
         />
       </Section>
       <Section title="Also work on" hint="Pick any">
-        <Grid
-          columns={2}
-          cells={GOALS.map((g) => ({
-            key: g.value,
-            label: g.label === "Endurance and running" ? "Endurance" : g.label,
-            say: g.label,
-            selected: also.includes(g.value),
-            onPress: () => {
-              save({ fitnessGoals: toggleGoal(also, g.value) });
-            },
-          }))}
-        />
+        <Chips>
+          {GOALS.map((g) => (
+            <Pill
+              key={g.value}
+              label={g.label === "Endurance and running" ? "Endurance" : g.label}
+              say={g.label}
+              selected={also.includes(g.value)}
+              onPress={() => {
+                save({ fitnessGoals: toggleGoal(also, g.value) });
+              }}
+            />
+          ))}
+        </Chips>
       </Section>
     </View>
   );
 }
 
-// ── Screen 2 ────────────────────────────────────────────────────────────────
+// ── About you ───────────────────────────────────────────────────────────────
 
 export function AboutScreen({ answers, save, units, setUnits, name }: ScreenProps) {
   return (
@@ -347,47 +337,55 @@ export function AboutScreen({ answers, save, units, setUnits, name }: ScreenProp
         <Problem>{name.error}</Problem>
       </View>
       <Section title="Gender">
-        <Grid
-          columns={2}
-          cells={GENDERS.map((g) => ({
-            key: g.value,
-            label: g.label,
-            selected: answers.gender === g.value,
-            onPress: () => {
-              if (answers.gender !== g.value) save({ gender: g.value });
-            },
-          }))}
-        />
+        <Chips>
+          {GENDERS.map((g) => (
+            <Pill
+              key={g.value}
+              label={g.label}
+              selected={answers.gender === g.value}
+              onPress={() => {
+                if (answers.gender !== g.value) save({ gender: g.value });
+              }}
+            />
+          ))}
+        </Chips>
       </Section>
-      <UnitSwitch units={units} onChange={setUnits} />
-      <AgeLine age={answers.age ?? null} />
-      <HeightScale cm={answers.heightCm ?? null} units={units} save={save} />
+      <HeightScale cm={answers.heightCm ?? null} units={units} save={save} aside={<UnitSwitch units={units} onChange={setUnits} />} />
       <WeightScale weightKg={answers.weightKg ?? null} units={units} save={save} />
     </View>
   );
 }
 
-// ── Screen 3 (only for a goal that moves the weight) ────────────────────────
+/** Setup's first screen (43b): About you, then Your goal. */
+export function AboutYouStep(props: ScreenProps) {
+  return (
+    <View style={styles.screen}>
+      <AboutScreen {...props} />
+      <GoalScreen {...props} />
+    </View>
+  );
+}
 
-export function TargetScreen({ answers, save, units, setUnits, direction, plan }: ScreenProps) {
+// ── Your target (only for a goal that moves the weight) ─────────────────────
+
+export function TargetScreen({ answers, save, units, direction, plan }: ScreenProps) {
   const target = answers.targetWeightKg ?? null;
   const weightKg = answers.weightKg ?? null;
   const verb = direction === "gain" ? "Gain" : "Lose";
   const healthy = healthyTargetLine(direction, answers, units);
   const wrong = weightKg !== null && target !== null && targetWrongSide(direction, target, weightKg);
+  const notes = PACES.flatMap((p) => {
+    const note = paceNote(p.value, direction, answers, plan);
+    return note === null ? [] : [`${p.label}: ${note}.`];
+  });
   return (
     <View style={styles.screen}>
-      <UnitSwitch units={units} onChange={setUnits} />
       {weightKg === null ? (
         <Txt style={styles.hint}>Set your weight on About you first.</Txt>
       ) : (
         <View style={styles.measure}>
           <TargetScale target={target} weightKg={weightKg} direction={direction} units={units} save={save} />
-          {wrong ? (
-            <Problem>{wrongSideText(direction, target, weightKg, units)}</Problem>
-          ) : (
-            <Txt style={styles.hint}>You weigh {weightShown(weightParts(weightKg, units), units)}.</Txt>
-          )}
+          {wrong ? <Problem>{wrongSideText(direction, target, weightKg, units)}</Problem> : null}
           {healthy === null ? null : (
             <View style={styles.warn}>
               <Icon name="warn" size={14} colour="gold" />
@@ -397,18 +395,20 @@ export function TargetScreen({ answers, save, units, setUnits, direction, plan }
         </View>
       )}
       <Section title="How fast?">
-        <Options
-          options={PACES.map((p) => ({
-            value: p.value,
-            label: p.label,
-            desc: `${verb} ${paceText(p.value, units)}`,
-            note: paceNote(p.value, direction, answers, plan),
-          }))}
+        <Segments
+          options={PACES.map((p) => ({ value: p.value, label: p.label, say: `${p.label}, ${verb.toLowerCase()} ${paceText(p.value, units)}` }))}
           selected={answers.pace}
           onPick={(value) => {
             if (answers.pace !== value) save({ pace: value });
           }}
         />
+        {/* One line, for the pace picked (43b). */}
+        {answers.pace === null || answers.pace === undefined ? null : <Txt style={styles.hint}>{`${verb} ${paceText(answers.pace, units)}.`}</Txt>}
+        {notes.map((note) => (
+          <Txt key={note} style={styles.warnWords}>
+            {note}
+          </Txt>
+        ))}
       </Section>
     </View>
   );
@@ -491,52 +491,85 @@ export function TrainingScreen({ answers, save }: Pick<ScreenProps, "answers" | 
   );
 }
 
-// ── Your week: how often, for how long, and the day outside workouts (its own screen until 14f) ──
+// ── Your week: how often, for how long, and the day outside workouts ────────
+
+/** One row of numbers to pick one from (43b, as drawn): the days a week, the minutes. */
+function NumberRow({ values, selected, say, onPick }: { values: readonly number[]; selected: number | null | undefined; say: (n: number) => string; onPick: (n: number) => void }) {
+  return (
+    <View style={styles.numberRow}>
+      {values.map((n) => {
+        const on = n === selected;
+        return (
+          <Pill
+            key={String(n)}
+            label={String(n)}
+            say={say(n)}
+            selected={on}
+            style={styles.number}
+            onPress={() => {
+              onPick(n);
+            }}
+          />
+        );
+      })}
+    </View>
+  );
+}
 
 export function WeekScreen({ answers, save }: ScreenProps) {
   // A length an older form stored (75, 105 minutes) is shown among the choices.
   const lengths = [...new Set([...SESSION_MINUTES, answers.sessionMinutes])]
     .filter((m): m is number => typeof m === "number")
     .sort((a, b) => a - b);
+  const day = DAYS.find((d) => d.value === answers.dayActivity);
   return (
     <View style={styles.screen}>
-      <Section title="How many days a week can you train?">
-        <Grid
-          columns={4}
-          cells={TRAINING_DAYS.map((n) => ({
-            key: String(n),
-            label: `${String(n)} ${n === 1 ? "day" : "days"}`,
-            say: `${String(n)} ${n === 1 ? "day" : "days"} a week`,
-            selected: answers.trainingDays === n,
-            onPress: () => {
-              if (answers.trainingDays !== n) save({ trainingDays: n });
-            },
-          }))}
-        />
-      </Section>
-      <Section title="How long is each workout?">
-        <Grid
-          columns={3}
-          cells={lengths.map((m) => ({
-            key: String(m),
-            label: `${String(m)} min`,
-            say: `${String(m)} minutes`,
-            selected: answers.sessionMinutes === m,
-            onPress: () => {
-              if (answers.sessionMinutes !== m) save({ sessionMinutes: m });
-            },
-          }))}
-        />
-      </Section>
-      <Section title="A normal day, not counting workouts">
-        <Options
-          options={DAYS}
-          selected={answers.dayActivity}
-          onPick={(value) => {
-            if (answers.dayActivity !== value) save({ dayActivity: value });
+      <Section title="Days a week you can train">
+        <NumberRow
+          values={TRAINING_DAYS}
+          selected={answers.trainingDays}
+          say={(n) => `${String(n)} ${n === 1 ? "day" : "days"} a week`}
+          onPick={(n) => {
+            if (answers.trainingDays !== n) save({ trainingDays: n });
           }}
         />
       </Section>
+      <Section title="Minutes each workout">
+        <NumberRow
+          values={lengths}
+          selected={answers.sessionMinutes}
+          say={(m) => `${String(m)} minutes`}
+          onPick={(m) => {
+            if (answers.sessionMinutes !== m) save({ sessionMinutes: m });
+          }}
+        />
+      </Section>
+      <Section title="A normal day, not counting workouts">
+        <Chips>
+          {DAYS.map((d) => (
+            <Pill
+              key={d.value}
+              label={d.label}
+              selected={answers.dayActivity === d.value}
+              onPress={() => {
+                if (answers.dayActivity !== d.value) save({ dayActivity: d.value });
+              }}
+            />
+          ))}
+        </Chips>
+        {/* The examples, only under the one picked (43b). */}
+        {day === undefined ? null : <Txt style={styles.hint}>{`${day.desc}.`}</Txt>}
+      </Section>
+    </View>
+  );
+}
+
+/** Setup's second screen (43b): Your target, for Lose or Gain only, then Your week. */
+export function YourWeekStep(props: ScreenProps) {
+  return (
+    <View style={styles.screen}>
+      {props.direction === "maintain" ? null : <TargetScreen {...props} />}
+      <WeekScreen {...props} />
     </View>
   );
 }
@@ -599,11 +632,10 @@ const healthNote = DISCLAIMER_WORDINGS.health_step[CURRENT_DISCLAIMER_VERSION.he
 const CHECK_FIRST: readonly CheckFirst[] = ["cleared", "not_yet"];
 
 /** The one health question (RULINGS 2026-09-07 and 2026-09-10) as a heading and a list, every part
- *  of the browser's sentence in its order, and the words in dark boxes, never on the picture (Kd,
- *  2026-10-28: "looking like a article, text on text"). A yes is
+ *  of the browser's sentence in its order. A yes is
  *  NOT saved until "Check first" is answered: the server refuses a yes with no choice, so Yes opens
  *  the two and stores nothing; until one is picked the screen holds what the server has. "Not yet"
- *  is Safe mode. The note's tick is kept in the consent log the moment it is made. */
+ *  is Safe mode. The note is plain words since 43b: Agree and continue on Before you start agrees to it. */
 export function HealthScreen({ health, healthSaved }: ScreenProps) {
   const screening = health.screening;
   const stored = screening?.answered === true ? screening.hasCondition : null;
@@ -625,31 +657,20 @@ export function HealthScreen({ health, healthSaved }: ScreenProps) {
               <Txt style={styles.itemWords}>{item}</Txt>
             </View>
           ))}
-          <Txt style={styles.boxNote}>{HEALTH_QUESTION_NOTE}</Txt>
         </View>
-        <Grid
-          columns={2}
-          cells={[
-            {
-              key: "no",
-              label: "No",
-              selected: yes === false,
-              disabled: busy,
-              onPress: () => {
-                health.openYes(false);
-                if (stored !== false) void send(false, null);
-              },
-            },
-            {
-              key: "yes",
-              label: "Yes",
-              selected: yes === true,
-              disabled: busy,
-              onPress: () => {
-                if (stored !== true) health.openYes(true);
-              },
-            },
+        <Segments
+          options={[
+            { value: "no", label: "No" },
+            { value: "yes", label: "Yes" },
           ]}
+          selected={yes === true ? "yes" : yes === false ? "no" : null}
+          disabled={busy}
+          onPick={(value) => {
+            if (value === "no") {
+              health.openYes(false);
+              if (stored !== false) void send(false, null);
+            } else if (stored !== true) health.openYes(true);
+          }}
         />
       </Section>
       {yes === true ? (
@@ -667,18 +688,7 @@ export function HealthScreen({ health, healthSaved }: ScreenProps) {
           {stored === true ? null : <Txt style={styles.hint}>{CHECK_FIRST_PICK}</Txt>}
         </Section>
       ) : null}
-      <Card style={[styles.box, styles.note]}>
-        <Txt style={styles.noteWords}>{healthNote}</Txt>
-        <Tick
-          label="I have read and understood this"
-          ticked={health.ticked}
-          disabled={health.ticked}
-          busy={health.ticking}
-          onPress={() => void health.tick()}
-          testID="health-tick-box"
-        />
-        {health.ticked ? null : <Txt style={styles.hint}>Tick this to continue.</Txt>}
-      </Card>
+      <Txt style={styles.noteWords}>{healthNote}</Txt>
     </View>
   );
 }
@@ -726,14 +736,13 @@ export function PlaceScreen({ invitations }: ScreenProps) {
   return <InvitationList invitations={invitations} onAnswered={() => undefined} />;
 }
 
-// ── The last screen: your plan ──────────────────────────────────────────────
+// ── "Your plan", once setup is finished ─────────────────────────────────────
 
 const planNote = DISCLAIMER_WORDINGS.plan_screen[CURRENT_DISCLAIMER_VERSION.plan_screen];
 
-/** The week of workouts, or in Safe mode why there is none (RULINGS 2026-09-07); every answer with
- *  Adjust; the plan's note and its tick, which Finish waits for. No workout is named: those come
- *  with the weekly plan. */
-export function PlanScreen({ answers, units, health, adjust, busy, everyAnswer }: ScreenProps) {
+/** The week of workouts, or in Safe mode why there is none (RULINGS 2026-09-07); every answer with Adjust; the plan's
+ *  note. No workout is named: those come with the weekly plan. */
+export function PlanScreen({ answers, units, health, adjust, busy }: ScreenProps) {
   const screening = health.screening;
   const safeMode = screening?.safeMode === true;
   const cleared = screening?.hasCondition === true && screening.checkFirst === "cleared";
@@ -761,7 +770,7 @@ export function PlanScreen({ answers, units, health, adjust, busy, everyAnswer }
       </Card>
       <Section title="Your answers">
         <View style={[styles.box, styles.rows]}>
-          {answerRows(answers, units, everyAnswer).map((row, i) => (
+          {answerRows(answers, units).map((row, i) => (
             <View key={row.id} style={[styles.answer, i === 0 ? null : styles.answerLine]}>
               <View accessible style={styles.answerWords}>
                 <Txt style={styles.answerTitle}>{row.title}</Txt>
@@ -781,20 +790,113 @@ export function PlanScreen({ answers, units, health, adjust, busy, everyAnswer }
           ))}
         </View>
       </Section>
-      <Card style={[styles.box, styles.note]}>
-        <Txt style={styles.noteWords}>{planNote}</Txt>
-        <Tick
-          label="I have read and understood this"
-          ticked={health.planTicked}
-          disabled={health.planTicked}
-          busy={health.planTicking}
-          onPress={() => void health.tickPlan()}
-          testID="plan-tick-box"
-        />
-        {health.planTicked ? null : <Txt style={styles.hint}>{FINISH_HINT}</Txt>}
-      </Card>
+      <Txt style={styles.noteWords}>{planNote}</Txt>
     </View>
   );
+}
+
+// ── You're all set: the plan, at the end of setup (43b) ─────────────────────
+
+/** The figure beside the title, for the gender picked (Kd, 2026-12-20): none for Other and Prefer not to say. */
+const FIGURE = { male: pictures.strongman, female: pictures.goddess } as const;
+
+/** The top of You're all set: the eyebrow and the title on the left, the figure at the right. */
+export function AllSetTop({ answers, title }: { answers: SetupAnswers; title: string }) {
+  const figure = answers.gender === "male" || answers.gender === "female" ? FIGURE[answers.gender] : null;
+  return (
+    <View style={styles.allSetTop}>
+      {figure === null ? null : <Image testID="all-set-figure" source={figure} resizeMode="contain" accessible={false} style={styles.figure} />}
+      <View style={styles.allSetWords}>
+        <Txt kind="eyebrow">Your plan</Txt>
+        <Txt kind="h1">{title}</Txt>
+      </View>
+    </View>
+  );
+}
+
+/** Seven days, the workouts spread across them as the week reads (43b, as drawn). */
+const weekDots = (days: number): boolean[] => {
+  const on = new Set(Array.from({ length: days }, (_, i) => Math.floor((i * 7) / days)));
+  return Array.from({ length: 7 }, (_, i) => on.has(i));
+};
+
+/** The day, the week and the target from the server's plan, and its note. Nothing here works a number out. */
+export function AllSetScreen({ answers, units, direction, plan, health }: ScreenProps) {
+  const safeMode = health.screening?.safeMode === true;
+  const cleared = health.screening?.hasCondition === true && health.screening.checkFirst === "cleared";
+  const workouts = workoutsCount(answers);
+  const target = plan === null || direction === "maintain" ? null : targetBox(plan, units);
+  const flags = plan === null ? [] : flagLines(plan, direction, units, targetShownValue(direction, answers, units));
+  return (
+    <View style={styles.screen}>
+      {plan === null ? null : (
+        <Card style={[styles.box, styles.allSetBox]}>
+          <Txt kind="eyebrow">Your day</Txt>
+          <MacroPlate goal={{ kcal: plan.targetKcal, proteinG: plan.proteinG, carbsG: plan.carbsG, fatG: plan.fatG }} eaten={null} left={null} planned />
+        </Card>
+      )}
+      {safeMode ? (
+        <Card style={[styles.box, styles.allSetBox]}>
+          <Txt kind="eyebrow">Your week</Txt>
+          <View style={styles.warn}>
+            <Icon name="shield" size={18} colour="gold" />
+            <Txt style={styles.softWords}>{CHECK_FIRST_OPTIONS.not_yet.detail}</Txt>
+          </View>
+        </Card>
+      ) : workouts === null ? null : (
+        <SplitBox picture="thisweek" cover>
+          <Txt kind="eyebrow">Your week</Txt>
+          <Txt kind="big">{workouts.count}</Txt>
+          <Txt kind="small">{workouts.each}</Txt>
+          <View style={styles.dots} accessible={false}>
+            {weekDots(answers.trainingDays ?? 0).map((on, i) => (
+              <View key={i} style={[styles.dot, on ? styles.dotOn : null]}>
+                {on ? <Icon name="check" size={12} colour="onOrange" /> : null}
+              </View>
+            ))}
+          </View>
+          {cleared ? <Txt style={styles.warnWords}>{CLEARED_LINE}</Txt> : null}
+        </SplitBox>
+      )}
+      {target === null ? null : (
+        <SplitBox picture="goalsbox">
+          <Txt kind="eyebrow">Your target</Txt>
+          <Txt kind="big">
+            {target.from}
+            <Txt kind="big" style={styles.arrow}>
+              {" → "}
+            </Txt>
+            <Txt kind="big" style={styles.targetTo}>
+              {target.to}
+            </Txt>
+          </Txt>
+          <Txt kind="small">{target.rate}</Txt>
+        </SplitBox>
+      )}
+      {flags.map((line) => (
+        <View key={line} style={styles.warn}>
+          <Icon name="warn" size={14} colour="gold" />
+          <Txt style={styles.warnWords}>{line}</Txt>
+        </View>
+      ))}
+      <Txt style={styles.noteWords}>{planNote}</Txt>
+    </View>
+  );
+}
+
+/** A box with its words on the left and the app's own picture at its right, on black (This Week's, the Goals box's). */
+function SplitBox({ picture, cover = false, children }: { picture: "thisweek" | "goalsbox"; cover?: boolean; children: ReactNode }) {
+  return (
+    <View style={styles.split}>
+      <View style={styles.splitWords}>{children}</View>
+      <Image source={pictures[picture]} resizeMode={cover ? "cover" : "contain"} accessible={false} style={styles.splitPicture} />
+    </View>
+  );
+}
+
+/** A setup screen's own painting, whole, edge to edge, the title on its foot (43b). */
+export function SetupPicture({ picture, title }: { picture: WholeTopName; title: string }) {
+  return <WholePictureTop picture={picture} foot={<Txt kind="h1">{title}</Txt>} most={0.42} />;
 }
 
 const styles = StyleSheet.create({
@@ -805,17 +907,15 @@ const styles = StyleSheet.create({
   // Every word here at 7 to 1 or more on the page (Kd, 14f's click-through: "color is so dim"): textSoft, never textFaint.
   hint: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colours.textSoft },
   problem: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: colours.badText, marginTop: 4 },
-  unitRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  unitSwitch: { minWidth: 170 },
+  unitSwitch: { width: 150 },
   measure: { gap: 8 },
-  ageHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  ageLabel: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 18, color: colours.textSoft },
+  numberRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  number: { flexGrow: 1, flexBasis: 40, minWidth: 40, paddingHorizontal: 0 },
   warn: { flexDirection: "row", gap: 8, alignItems: "flex-start" },
   box: { gap: 10, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: colours.line, backgroundColor: colours.overWords },
   item: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   bullet: { width: 6, height: 6, borderRadius: 3, marginTop: 7, backgroundColor: colours.orange },
   itemWords: { flex: 1, fontFamily: fonts.medium, fontSize: 15, lineHeight: 20, color: colours.text },
-  boxNote: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colours.textSoft, marginTop: 4 },
   note: { gap: 10 },
   noteWords: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: colours.textSoft },
   warnWords: { flex: 1, fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: colours.gold },
@@ -827,4 +927,16 @@ const styles = StyleSheet.create({
   answerValue: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 19, color: colours.textSoft },
   answerTitle: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 17, color: colours.textSoft },
   softWords: { flex: 1, fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colours.textSoft },
+  allSetTop: { minHeight: 200, justifyContent: "flex-end", marginHorizontal: -sizes.edge, paddingHorizontal: sizes.edge, paddingBottom: 8 },
+  figure: { position: "absolute", right: 0, bottom: 0, width: 150, height: 150 },
+  allSetWords: { gap: 4, paddingRight: 130 },
+  allSetBox: { backgroundColor: colours.box },
+  split: { flexDirection: "row", minHeight: 118, borderRadius: 18, borderWidth: 1, borderColor: colours.line, backgroundColor: colours.box, overflow: "hidden" },
+  splitWords: { flex: 1, padding: 14, gap: 2 },
+  splitPicture: { width: 96, alignSelf: "stretch", backgroundColor: colours.passDark },
+  arrow: { color: colours.textFaint },
+  targetTo: { color: colours.orangeLight },
+  dots: { flexDirection: "row", gap: 6, marginTop: 8 },
+  dot: { width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: colours.track },
+  dotOn: { backgroundColor: colours.orange },
 });
