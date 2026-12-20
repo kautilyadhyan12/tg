@@ -74,6 +74,8 @@ What was done: `handoff/2026-12-20-43-testers-plan.md`. The drawings Kd said yes
   `43f-gym-inside.md`), written at his asking (*"you need to include detial planing and working ethics the opus need to
   follow"*): for item 43 the brief stands in for CLAUDE.md §1's wider reading list, the drawing is built as drawn, only
   the named tests are run, and nothing is explored.
+- 2026-12-21 · **No job of item 43 is split without need.** Kd: *"are we spliting jobs and creating more jobs unnecessarily ?"*.
+  Six jobs, seven terminals: 43b is one terminal, 43f one that draws and one that builds all six pages.
 - 2026-12-20 · The terminal's own, his to overrule: all of item 43 is feature folder 2's, the Gym tab's jobs among them,
   because the drawings and his pictures are in that folder; the answers setup asks that change nothing yet (push-ups,
   plank, where, equipment, the other "Also work on" goals) are put to use by item 36, the weekly plan, not by item 43.

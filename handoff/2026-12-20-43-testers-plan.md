@@ -31,7 +31,7 @@ Kd's decisions and the terminal's own: `rulings/2026-12-20-43-testers-plan.md`. 
 - **The briefs (2026-12-21):** feature folder 2's `reviews/43-briefs/`, not in git: `RULES.md` (how every job of item 43 is
   built on Opus high: what is read, no exploring, the drawing as the contract, the named tests only, one push) and one brief
   for each job with what the person sees, the files, the design and the tests. A job reads `RULES.md` and its own brief.
-  43b is two terminals (43b-i the one agreement, 43b-ii the four screens); the server asks for neither later tick at Finish
-  (searched `apps/api/src` on 2026-12-21), so 43b is Ordinary. 43f starts with a drawing terminal.
+  43b is one terminal (the one agreement, then the four screens); the server asks for neither later tick at Finish
+  (searched `apps/api/src` on 2026-12-21), so 43b is Ordinary. 43f is two terminals: one draws, one builds all six pages.
 - **Open:** nothing is built. Kd has not named the order.
 - **Next here:** 43a to 43f in the order Kd gives; 41k-ii, 21e-v and 41m as before.
