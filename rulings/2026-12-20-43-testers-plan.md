@@ -67,8 +67,13 @@ What was done: `handoff/2026-12-20-43-testers-plan.md`. The drawings Kd said yes
 
 ## How work is done
 
-- 2026-12-20 · **This plan was made on Fable 5.2; every job of item 43 is built on Opus** (Kd: *"the implementation will be
-  done by opus"*).
+- 2026-12-21 · **Every job of item 43 is built on Opus high, and wastes no tokens.** Kd: *"for theses jobs i will be using
+  opus high as i do not have much tokken and waste mtokkens which might be needed later"*; of the plan, *"the implementation
+  will be done by opus"*. A job's plan names Opus high as his setting and does not argue it. Each job has a brief and one
+  set of working rules in feature folder 2's `reviews/43-briefs/` (`RULES.md`, then `43a-dashboard.md` to
+  `43f-gym-inside.md`), written at his asking (*"you need to include detial planing and working ethics the opus need to
+  follow"*): for item 43 the brief stands in for CLAUDE.md §1's wider reading list, the drawing is built as drawn, only
+  the named tests are run, and nothing is explored.
 - 2026-12-20 · The terminal's own, his to overrule: all of item 43 is feature folder 2's, the Gym tab's jobs among them,
   because the drawings and his pictures are in that folder; the answers setup asks that change nothing yet (push-ups,
   plank, where, equipment, the other "Also work on" goals) are put to use by item 36, the weekly plan, not by item 43.
