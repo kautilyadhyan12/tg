@@ -25,9 +25,11 @@ afterEach(() => {
 
 const cases: [string, number, number, WholeTopName, number, number, number][] = [
   // name, phone width, phone height, picture, box height, room at each side, the picture's drawn width
-  ["the runner poster, a phone like Kd's: 55 % of 960 is 528, drawn 352 wide", 432, 960, "greenrunner", 528, 40, 352],
-  ["the runner poster, an opened folding phone", 690, 830, "greenrunner", 457, 193, 304],
-  ["the runner poster, a small phone", 360, 760, "greenrunner", 418, 41, 278],
+  ["the flow diagram, a phone like Kd's: 55 % of 960 is 528, drawn 352 wide", 432, 960, "fitnessflow", 528, 40, 352],
+  ["the flow diagram, an opened folding phone", 690, 830, "fitnessflow", 457, 193, 304],
+  ["the flow diagram, a small phone", 360, 760, "fitnessflow", 418, 41, 278],
+  ["the Dashboard's, a phone like Kd's: Workout's height, edge to edge (43a)", 432, 960, "greenwarrior", 288, 0, 432],
+  ["the Dashboard's, a small phone", 360, 720, "greenwarrior", 240, 0, 360],
   ["the flow diagram, a tablet", 800, 1280, "fitnessflow", 704, 165, 470],
   ["the dumbbell painting, a phone like Kd's: its own shape, edge to edge", 432, 960, "elder", 288, 0, 432],
   ["the dumbbell painting, an opened folding phone", 690, 830, "elder", 457, 2, 686],

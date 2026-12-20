@@ -241,7 +241,7 @@ describe("the worst thing: a button on a page's picture, nearly gone under the c
   it("takes no press once nearly gone, and takes one again back at the top", async () => {
     const start = jest.fn();
     await render(
-      <Page top={<WholePictureTop picture="greenrunner" fade="light" foot={<Button label="Start Training" compact onPress={start} />} />}>
+      <Page top={<WholePictureTop picture="greenwarrior" fade="light" foot={<Button label="Start Training" compact onPress={start} />} />}>
         <Txt>Total Sessions</Txt>
       </Page>,
     );
@@ -404,7 +404,7 @@ describe("the strip behind the phone's clock", () => {
   // A picture's words, wired: they fade as the page takes them toward the clock, and are back at the top.
   it("a tab's page: the picture's greeting fades as it nears the clock and is back at the top", async () => {
     await render(
-      <Page top={<WholePictureTop picture="greenrunner" fade="light" above={<Txt>Good evening</Txt>} />}>
+      <Page top={<WholePictureTop picture="greenwarrior" fade="light" above={<Txt>Good evening</Txt>} />}>
         <Txt>Total Sessions</Txt>
       </Page>,
     );
@@ -623,7 +623,7 @@ describe("the strip behind the phone's clock", () => {
   it("what fades on a picture is measured from the picture's own top: nothing between moves it", async () => {
     const tops: [string, ReactElement][] = [
       ["page-top", <Page top={<PictureTop picture="exhero" tall={0.62} above={<Txt>Hello</Txt>} eyebrow="Library" title="15 Exercises" foot={<Button label="Start" onPress={() => undefined} />} />}><Txt>a</Txt></Page>],
-      ["page-top", <Page top={<WholePictureTop picture="greenrunner" fade="light" above={<Txt>Good evening</Txt>} foot={<Button label="Start Training" onPress={() => undefined} />} />}><Txt>a</Txt></Page>],
+      ["page-top", <Page top={<WholePictureTop picture="greenwarrior" fade="light" above={<Txt>Good evening</Txt>} foot={<Button label="Start Training" onPress={() => undefined} />} />}><Txt>a</Txt></Page>],
       ["page-top", <Page top={<FoodTop eyebrow="Nutrition" title="Fuel Your Training" foot={<Button label="Scan food" onPress={() => undefined} />} />}><Txt>a</Txt></Page>],
       ["cover-top", <CoverPage open title="Progress" onClose={() => undefined} hero={<ProgressHero tab="overview" onTab={() => undefined} />}><Txt>a</Txt></CoverPage>],
       ["cover-top", <CoverPage open title="Achievements" onClose={() => undefined} hero={<AchievementsHero xp={null} badges={null} tabs={ACHIEVEMENT_TABS} tab="badges" onTab={() => undefined} />}><Txt>a</Txt></CoverPage>],

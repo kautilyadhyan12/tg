@@ -1,8 +1,8 @@
 // The member web's own pictures, made small (spec Part 6 §16.3a): 900 pixels on the
 // long side, WebP. Made by docs/design/phone/compact.py; never the web's full-size files.
 // `cave` is Kd's "prehistoric-cave-brightened" (2026-10-28), its fire made to glow: a person's page in a gym.
-// The tops shown whole on every phone (31j, 2026-12-05): `greenrunner` is Kd's "Translucent Runner Fitness Poster" for the
-// Dashboard, `fitnessflow` his "Connected Fitness Flow Diagram" for Settings, `elder` his "Completing the Elder's Balanced
+// The tops shown whole on every phone (31j, 2026-12-05): `greenwarrior` is Kd's "Translucent Green Anatomical Figures" for the Dashboard (43a,
+// 2026-12-21), `fitnessflow` his "Connected Fitness Flow Diagram" for Settings, `elder` his "Completing the Elder's Balanced
 // Dumbbell" for the Exercise Library, and `laurel` his "Laurel-Crowned Woman in Classical Style" for Achievements, lifted off
 // her white as the goddess was (docs/design/phone/whole_tops.py). `setting` is no page's top since then; it stays for the
 // design drawing of Me (docs/design/phone/pages/Me.src.html), which the test ties to the shipped files.
@@ -49,7 +49,7 @@ import goalsbox from "../../assets/pictures/goalsbox.webp";
 import goddess from "../../assets/pictures/goddess.webp";
 import greekrun from "../../assets/pictures/greekrun.webp";
 import greekyoga from "../../assets/pictures/greekyoga.webp";
-import greenrunner from "../../assets/pictures/greenrunner.webp";
+import greenwarrior from "../../assets/pictures/greenwarrior.webp";
 import hero from "../../assets/pictures/hero.webp";
 import highfive from "../../assets/pictures/highfive.webp";
 import hourstrained from "../../assets/pictures/hourstrained.webp";
@@ -117,7 +117,7 @@ export const pictures = {
   goddess,
   greekrun,
   greekyoga,
-  greenrunner,
+  greenwarrior,
   hero,
   highfive,
   hourstrained,
@@ -166,7 +166,7 @@ export type PictureName = keyof typeof pictures;
  *  and should come fully"): its shape, and the colour round it where the phone is wider or shorter than the picture. A
  *  picture whose edges are not one colour has the page's black round it. */
 export const wholeTops = {
-  greenrunner: { width: 600, height: 900, ground: colours.creamGround },
+  greenwarrior: { width: 900, height: 600, ground: colours.creamGround },
   fitnessflow: { width: 600, height: 900, ground: colours.paperGround },
   // A painting to its edges: on a screen much wider than it, it stands whole at the band's right, the page's colour running
   // into it from the left (21h-iii-a), never two bare strips of ground beside it.

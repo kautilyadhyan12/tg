@@ -75,7 +75,7 @@ export function FoodChoiceRow({ shown, pick, trouble, gyms }: {
     <ChoiceSwitch
       said="Whose meals"
       trouble={trouble}
-      choices={choices.map((c) => ({ key: c.key, label: c.label, on: same(shown, c.to), onPress: () => { void pick(c.to); } }))}
+      choices={choices.map((c) => ({ key: c.key, label: c.label, place: c.to.choice === "gym", on: same(shown, c.to), onPress: () => { void pick(c.to); } }))}
     />
   );
 }

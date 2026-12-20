@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { sizes } from "../src/look/colours";
-import { acrossFor, columnSide, floorLineIn, PAGE_MOST, pictureTopHeight, pictureTopSplit, modalHeight, READABLE_MOST, sideKept, wholePictureHeight, WHOLE_PICTURE_LEAST, wholeTopFit, workoutPictureHeight } from "../src/look/sizing";
+import { acrossFor, columnSide, floorLineIn, PAGE_MOST, pictureTopHeight, pictureTopSplit, modalHeight, READABLE_MOST, sideKept, underClock, wholePictureHeight, WHOLE_PICTURE_LEAST, wholeTopFit, workoutPictureHeight } from "../src/look/sizing";
 
 // 21h-iii-a: on a big screen a page uses the screen, up to a column of PAGE_MOST, its boxes several a row; a phone's page is as
 // it was. The widths are screens' own (Android's list of devices, `sdklib/devices`; Kd's phone by `adb shell wm size`/`wm
@@ -235,5 +235,18 @@ describe("where a picture's floor line falls in the box it is shown whole in", (
   it("its first row is the picture's top, its last the picture's foot", () => {
     expect(floorLineIn({ width: 500, height: 400 }, tall, 0)).toBe(0);
     expect(floorLineIn({ width: 500, height: 400 }, tall, 1280)).toBeCloseTo(400, 6);
+  });
+});
+
+// 43a: the face at the top of the Dashboard's picture starts under the clock and the battery. Each phone's own strip.
+describe("a picture that starts clear of the phone's clock", () => {
+  it.each([
+    ["no strip", 0, 0],
+    ["a strip smaller than the room kept", 6, 0],
+    ["an older Android", 24, 16],
+    ["Kd's moto g35", 43, 35],
+    ["an iPhone with the island", 59, 51],
+  ])("%s: %s points of strip, the picture starts %s down", (_name, strip, down) => {
+    expect(underClock(strip)).toBe(down);
   });
 });

@@ -34,7 +34,7 @@ import { dayName, weekLeftLine, weekdayShort } from "./runPlanWords";
 
 /** Whose plan: the writer's initials, the plan's name, who wrote it and where the member is in it. */
 export function GymRunFrom({ gym, plan }: { gym: Pick<MyGymRunPlan, "name">; plan: MemberGymRunPlan }) {
-  return <FromRow badge={{ initials: initialsOf(plan.writtenBy ?? gym.name) }} title={plan.name} sub={gymPlanSub(plan)} />;
+  return <FromRow cut badge={{ initials: initialsOf(plan.writtenBy ?? gym.name) }} title={plan.name} sub={gymPlanSub(plan)} />;
 }
 
 /** How hard to go, as three bars and the talk test: "Hard · only a word or two". */
