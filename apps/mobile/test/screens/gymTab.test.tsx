@@ -120,7 +120,7 @@ describe("the worst thing, where the second place's reads fail", () => {
 });
 
 describe("no ask to sign is hidden behind the switch (43e's review, H1)", () => {
-  it("another place's waiver ask is above the switch, names its place, and opens that place's waiver; the tab does not move", async () => {
+  it("another place's waiver ask is above the switch and names its place; the tab does not move", async () => {
     await openGym({ "/v1/orgs/mine": mine(org(IRON, { waiver: "to_sign" }), org(LOTUS, { waiver: "to_sign" })) });
     // Both ask: the first is shown, and Lotus Yoga's ask is on the screen too.
     expect(await screen.findByTestId(`waiver-ask-${IRON.id}`)).toBeTruthy();
