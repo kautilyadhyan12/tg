@@ -114,7 +114,16 @@ export function nextEventTimer(at: number, now: number): { afterMs: number; read
   return left > LONGEST_TIMER_MS ? { afterMs: LONGEST_TIMER_MS, read: false } : { afterMs: left, read: true };
 }
 
-export const NO_EVENTS = "No upcoming events.";
+export const NO_EVENTS = "No upcoming events";
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+/** An event without a poster shows its first day at its right (43f-ii): "Jan" over "9". Null for a day it cannot read. */
+export function eventDateTile(startsOn: string): { month: string; day: string } | null {
+  const [, month, day] = startsOn.split("-").map(Number);
+  const name = month === undefined ? undefined : MONTHS[month - 1];
+  if (name === undefined || day === undefined || !Number.isInteger(day)) return null;
+  return { month: name, day: String(day) };
+}
 export const EVENTS_NOT_SHOWN = "Events aren’t available right now.";
 export const EVENTS_NOT_READ = "Couldn’t load events.";
 export const EARLIER_BOOKING_GONE = "Your earlier booking was cancelled.";

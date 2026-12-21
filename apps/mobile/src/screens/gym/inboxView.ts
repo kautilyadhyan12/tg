@@ -1,4 +1,4 @@
-import { CARD_REQUEST_MESSAGE_KIND, inboxAge, reviewLinkSchema, unreadBadge, type GymInboxMessage } from "@app/shared";
+import { CARD_REQUEST_MESSAGE_KIND, GYM_MESSAGE_KEPT_DAYS, inboxAge, reviewLinkSchema, unreadBadge, type GymInboxMessage } from "@app/shared";
 
 // A member's inbox from their place, as the phone draws it (spec Part 3 §16.1; ROADMAP Stage 5 item 18a). The words
 // are the browser's own, from @app/shared; this file only adds what the phone draws differently.
@@ -10,6 +10,13 @@ export const inboxSwitchPath = (gymId: string) => `${inboxPath(gymId)}/switches`
 export const INBOX_NOT_READ = "Couldn’t load your messages.";
 export const LINK_NOT_OPENED = "No app on this phone can open that.";
 export const SWITCH_NOT_SAVED = "We couldn’t change that. Please try again.";
+
+/** An inbox with nothing in it (43f-ii): its box's two lines and its button. */
+export const NO_MESSAGES = "No messages yet";
+export const emptyInboxSoft = (gymName: string) => `When ${gymName} sends you one, it shows up here. Messages stay for ${String(GYM_MESSAGE_KEPT_DAYS)} days.`;
+export const CHOOSE_WHAT = "Choose what they can send you";
+/** "just now" under a message reads "Just now". */
+export const whenLine = (when: string) => `${when.charAt(0).toUpperCase()}${when.slice(1)}`;
 
 export interface InboxRow {
   id: string;

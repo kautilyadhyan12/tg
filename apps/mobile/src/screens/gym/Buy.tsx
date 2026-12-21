@@ -12,6 +12,7 @@ import { Icon } from "../../look/Icon";
 import { Modal } from "../../look/Modal";
 import { Sheet } from "../../look/Sheet";
 import { Tick } from "../../look/Tick";
+import { BackOver, StickerTop, useBandScrolled } from "../../look/StickerTop";
 import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { AddCardPage, type CardPlace } from "./AddCard";
@@ -128,7 +129,7 @@ export function BuyPage({ place, onClose, onMembership, onPass }: { place: BuyPl
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={place !== null} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
-      <View testID="buy-page" accessibilityViewIsModal style={[styles.page, { paddingTop: insets.top }]}>
+      <View testID="buy-page" accessibilityViewIsModal style={styles.page}>
         {place === null ? null : <BuyBody key={place.id} place={place} onClose={onClose} onMembership={onMembership} onPass={onPass} bottom={insets.bottom} />}
       </View>
     </Modal>
@@ -299,21 +300,13 @@ function BuyBody({
       void readWith("");
     },
   };
+  const band = useBandScrolled();
 
   return (
     <>
-      <View style={styles.head}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onClose} style={styles.back}>
-          <Icon name="back" size={18} />
-        </Pressable>
-        <View style={styles.grow}>
-          <Txt kind="h2">{BUY}</Txt>
-          <Txt kind="small" numberOfLines={1}>
-            {place.name}
-          </Txt>
-        </View>
-      </View>
-      <ScrollView style={styles.grow} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.list, { paddingBottom: bottom + 24 }]}>
+      <BackOver title={BUY} scrolled={band.scrolled} onClose={onClose} />
+      <ScrollView style={styles.grow} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.list, { paddingBottom: bottom + 24 }]} scrollEventThrottle={32} onScroll={band.onScroll}>
+        <StickerTop sticker="topbuy" eyebrow={place.name} title={BUY} bleed />
         {buy.busy?.at === RESUMED ? <Txt kind="small">{buy.busy.line}</Txt> : null}
         {held.kind === "loading" ? (
           <Txt kind="small">Loading…</Txt>

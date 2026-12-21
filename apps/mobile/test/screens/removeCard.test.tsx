@@ -196,6 +196,8 @@ describe("pressing it", () => {
     });
     expect(removePosts(server.asked)).toHaveLength(0);
     expect(page().getByText("Visa ending 4242")).toBeTruthy();
+    // A saved card says who keeps it (43f-ii, Kd: for trust).
+    expect(page().getByText("Your card details are securely stored by Square.")).toBeTruthy();
   });
 
   it("refused because a membership was given meanwhile: the box says why, only Close is left, and Card on file says it too", async () => {

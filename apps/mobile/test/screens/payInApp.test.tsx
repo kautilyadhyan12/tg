@@ -161,6 +161,9 @@ describe("the worst thing: never Paid unless the server says so, and Pay pays ex
       [closePath(IRON)]: () => ok({ payment: closeAnswer })(),
     });
     await openMembership(server.ask, IRON);
+    // A bill due today shows "Payment due" and its amount, with no day under it.
+    expect(within(await onPage().findByTestId(`owed-${TEEN}`)).getByText("Payment due")).toBeTruthy();
+    expect(within(onPage().getByTestId(`owed-${TEEN}`)).getByText("$29.00")).toBeTruthy();
     await fireEvent.press(await onPage().findByLabelText("Pay $29.00 for Teen Monthly"));
     await waitFor(() => { expect(tab.opened).toHaveLength(1); });
     expect(tab.opened[0]?.url).toBe(SQUARE_URL);
@@ -232,13 +235,23 @@ describe("what has Pay", () => {
     expect(onPage().getByLabelText("Pay $10.00 for No-show fee, Spin")).toBeTruthy();
     expect(onPage().queryByLabelText("Pay $10.00 for No-show fee, Yoga")).toBeNull();
     expect(within(onPage().getByTestId("pay-6e1f3a9f-7c1b-4d2f-8b54-3a7d2e0f8b12-check")).getByText(PAY_CHECK)).toBeTruthy();
-    expect(onPage().getByText("Next payment: $29.00 on 20 Nov 2026")).toBeTruthy();
+    expect(onPage().getByLabelText("Next payment: $29.00 on 20 Nov 2026")).toBeTruthy();
+    // What the rows show: what it is, when, and the amount.
+    const gold = within(onPage().getByTestId(`owed-${GOLD}`));
+    expect(gold.getByText("Overdue")).toBeTruthy();
+    expect(gold.getByText("Due 4 Nov 2026")).toBeTruthy();
+    expect(gold.getByText("$49.00")).toBeTruthy();
+    expect(onPage().getByText("Next payment")).toBeTruthy();
+    expect(onPage().getByText("20 Nov 2026")).toBeTruthy();
+    expect(onPage().getByText("$29.00")).toBeTruthy();
     expect(onPage().queryByLabelText("Pay $29.00 for Off-peak Monthly")).toBeNull();
 
     await fireEvent.press(onPage().getByLabelText("Back"));
     await showPlace(LOTUS.name);
     await fireEvent.press(await screen.findByLabelText(`My membership at ${LOTUS.name}`));
-    expect(await onPage().findByText("Overdue: $49.00 · due 4 Nov 2026")).toBeTruthy();
+    expect(await onPage().findByLabelText("Overdue: $49.00 · due 4 Nov 2026")).toBeTruthy();
+    expect(within(onPage().getByTestId(`owed-${LOTUS_M}`)).getByText("Overdue")).toBeTruthy();
+    expect(within(onPage().getByTestId(`owed-${LOTUS_M}`)).getByText("Due 4 Nov 2026")).toBeTruthy();
     expect(onPage().queryByLabelText(/^Pay /)).toBeNull();
   });
 });

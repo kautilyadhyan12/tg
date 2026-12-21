@@ -22,6 +22,7 @@ import { CoverPage } from "../../look/CoverPage";
 import { Field } from "../../look/Field";
 import { Icon } from "../../look/Icon";
 import { Tick } from "../../look/Tick";
+import { StickerTop } from "../../look/StickerTop";
 import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { placeLine } from "../Invitation";
@@ -147,6 +148,8 @@ function Body({ place, onClose, onSigned }: { place: WaiverPlace; onClose: () =>
   };
 
   const person = orgWords(place.orgType).person;
+  // The black band of the pages inside the Gym tab, with Kd's sticker (43f-ii).
+  const top = <StickerTop sticker="topwaiver" eyebrow={place.name} title="Waiver" />;
   const head = (
     <View style={styles.head}>
       <Avatar name={place.name} size={52} />
@@ -164,7 +167,7 @@ function Body({ place, onClose, onSigned }: { place: WaiverPlace; onClose: () =>
 
   if (done !== null) {
     return (
-      <CoverPage open title="Waiver" onClose={onClose} foot={<Button label="Done" wide onPress={onClose} />}>
+      <CoverPage open title="Waiver" onClose={onClose} hero={top} foot={<Button label="Done" wide onPress={onClose} />}>
         <View testID="waiver-done" style={styles.done}>
           <View style={styles.doneMark}>
             <Icon name="check" size={32} colour="goodText" />
@@ -192,7 +195,7 @@ function Body({ place, onClose, onSigned }: { place: WaiverPlace; onClose: () =>
     );
 
   return (
-    <CoverPage open title="Waiver" onClose={onClose} foot={foot}>
+    <CoverPage open title="Waiver" onClose={onClose} hero={top} foot={foot}>
       {held.kind === "loading" ? (
         <Txt kind="small">Loading…</Txt>
       ) : held.kind === "failed" ? (

@@ -5,7 +5,7 @@ import { Card, Pill } from "../../look/Card";
 import { colours } from "../../look/colours";
 import { Icon } from "../../look/Icon";
 import { Txt } from "../../look/Txt";
-import { CARD_TITLE, REMOVE_CARD, cardBox } from "./cardView";
+import { CARD_BY_SQUARE, CARD_TITLE, REMOVE_CARD, cardBox } from "./cardView";
 
 // Card on file on My membership (ROADMAP Stage 5 item 20d): the card the gym charges, with Update card; or No card on
 // file with Add card; or who pays for them. Nothing where the gym does not take cards in the app. What was just saved
@@ -65,6 +65,7 @@ export function CardOnFile({
                 {box.line}
               </Txt>
             )}
+            <BySquare />
           </>
         ) : (
           <>
@@ -81,6 +82,18 @@ export function CardOnFile({
           </>
         )}
       </Card>
+    </View>
+  );
+}
+
+/** Who keeps the card: said under the card, and on Add card. */
+export function BySquare() {
+  return (
+    <View testID="card-by-square" style={styles.bySquare}>
+      <Icon name="lock" size={14} colour="textSoft" />
+      <Txt kind="small" colour="textSoft">
+        {CARD_BY_SQUARE}
+      </Txt>
     </View>
   );
 }
@@ -107,6 +120,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
   grow: { flex: 1 },
   remove: { alignSelf: "center" },
+  bySquare: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   face: {
     width: 52,
     minHeight: 36,
