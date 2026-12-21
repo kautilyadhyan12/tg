@@ -253,7 +253,7 @@ describe("the worst thing: a card says only what the meal's box says", () => {
 async function addOats() {
   await fireEvent.press(await screen.findByRole("button", { name: "Add to Breakfast" }));
   await fireEvent.changeText(screen.getByLabelText("Search food"), "oats");
-  await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup, USDA" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup" }));
   await fireEvent.press(await screen.findByRole("button", { name: "Add Oats, rolled · 307 kcal" }));
   await fireEvent.press(await screen.findByRole("button", { name: "Save meal to Breakfast" }));
 }
@@ -301,7 +301,7 @@ describe("where Share is", () => {
     // No meal's section is drawn: the person adds from Search, at the top.
     await fireEvent.press(await screen.findByRole("button", { name: "Search" }));
     await fireEvent.changeText(await screen.findByLabelText("Search food"), "oats");
-    await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup, USDA" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Add Oats, rolled · 307 kcal" }));
     await fireEvent.press(await screen.findByRole("button", { name: /^Save meal to / }));
     expect(await screen.findByText("Oats, rolled added.")).toBeTruthy();

@@ -1,4 +1,4 @@
-// ROADMAP 7a-iii-a — writing the two USDA releases into `usda_foods` and
+// ROADMAP 7a-iii-a — writing the two USDA releases (and, since 43d, the UK's table) into `usda_foods` and
 // `usda_food_portions`. Separate from `import-usda.ts` so the tests can drive
 // the upsert with a handful of rows without running that script.
 //
@@ -13,13 +13,16 @@ import type { Sql, TransactionSql } from "postgres";
 import { usdaSearchText, usdaWords } from "../src/modules/nutrition/usdaWords.js";
 import { usdaServing, USDA_NUTRIENTS, type UsdaEntry, type UsdaRelease } from "./usda-files.js";
 
+/** A release of the food table: USDA's two, or the UK's (`cofid`, ROADMAP 43d, `cofid-file.ts`). */
+export type FoodRelease = UsdaRelease | "cofid";
+
 /** The seventeen nutrient columns, per 100 g, null where the release has no
  *  measured figure. */
 type UsdaFigures = Record<(typeof USDA_NUTRIENTS)[number]["column"], number | null>;
 
 export type UsdaFoodRow = UsdaFigures & {
   fdc_id: number;
-  release: UsdaRelease;
+  release: FoodRelease;
   description: string;
   search_text: string;
   first_word: string;
@@ -76,7 +79,7 @@ const figuresOf = (entry: UsdaEntry): UsdaFigures => ({
 /** The row a food becomes, or null for a description with no word in it at all
  *  — `first_word` and the search index would both be empty, so it is skipped
  *  and counted rather than stored as a food nobody can ever find. */
-export function usdaFoodRow(release: UsdaRelease, entry: UsdaEntry): UsdaFoodRow | null {
+export function usdaFoodRow(release: FoodRelease, entry: UsdaEntry): UsdaFoodRow | null {
   const words = usdaWords(entry.description);
   const firstWord = words[0];
   if (firstWord === undefined) return null;
@@ -196,8 +199,8 @@ export async function replaceUsdaPortions(
   return changed;
 }
 
-export interface UsdaReleaseReport {
-  release: UsdaRelease;
+export interface FoodReleaseReport {
+  release: FoodRelease;
   foods: number;
   portions: number;
   changed: number;
@@ -206,7 +209,7 @@ export interface UsdaReleaseReport {
 }
 
 export interface UsdaImportReport {
-  perRelease: UsdaReleaseReport[];
+  perRelease: FoodReleaseReport[];
   foods: number;
   changed: number;
   /** Foods already in the table that this run did not write. They are LEFT
@@ -235,13 +238,13 @@ export async function usdaWordsRefresh(tx: TransactionSql): Promise<void> {
  *  to this pair of releases or none of it does. */
 export async function importUsda(
   sql: Sql,
-  releases: readonly (readonly [UsdaRelease, Iterable<UsdaEntry>])[],
+  releases: readonly (readonly [FoodRelease, Iterable<UsdaEntry>])[],
 ): Promise<UsdaImportReport> {
   return sql.begin(async (tx) => {
-    const perRelease: UsdaReleaseReport[] = [];
+    const perRelease: FoodReleaseReport[] = [];
     const written: number[] = [];
     for (const [release, entries] of releases) {
-      const report: UsdaReleaseReport = { release, foods: 0, portions: 0, changed: 0, skipped: 0 };
+      const report: FoodReleaseReport = { release, foods: 0, portions: 0, changed: 0, skipped: 0 };
       for (const chunk of chunks([...entries], FOOD_CHUNK)) {
         const rows: UsdaFoodRow[] = [];
         const portions: UsdaPortionRow[] = [];

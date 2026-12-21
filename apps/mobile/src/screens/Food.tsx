@@ -52,6 +52,7 @@ import {
   MEAL_TYPES,
   aboutKcal,
   daySums,
+  creditOf,
   dayWords,
   hasEstimate,
   itemMark,
@@ -509,7 +510,7 @@ export function FoodScreen() {
         ) : null}
       </View>
       {/* Where the day's numbers come from, whichever tab is shown. */}
-      {rows === null ? null : <Credits sources={new Set(rows.flatMap((r) => (r.items ?? []).map((i) => i.nutritionSource)))} />}
+      {rows === null ? null : <Credits sources={new Set(rows.flatMap((r) => (r.items ?? []).map((i) => creditOf(i.nutritionSource, i.canonical))))} />}
       <MealPhoto
         open={photoOpen}
         barcode={barcodeFirst}
@@ -1428,7 +1429,7 @@ const SHEET_LIST_LEAST = 120;
 
 
 /** Whose words a search's food shows: USDA's numbers can sit beside Open Food Facts' allergens. */
-const sourcesOf = (f: Pick<FoodSearchItem, "source" | "packaged">): string[] => [f.source, ...(f.packaged?.allergensFrom == null ? [] : [f.packaged.allergensFrom])];
+const sourcesOf = (f: Pick<FoodSearchItem, "source" | "canonical" | "packaged">): string[] => [creditOf(f.source, f.canonical), ...(f.packaged?.allergensFrom == null ? [] : [f.packaged.allergensFrom])];
 
 type Found = { kind: "idle" } | { kind: "looking" } | { kind: "ok"; items: FoodSearchItem[] } | { kind: "failed"; words: string };
 /** A food in the picker: one found by the search, or one the person logged before, with the food as
@@ -1841,7 +1842,7 @@ function AddFood({ type, plan, onClose, onAdded }: { type: MealType | null; plan
                   <Pressable
                     key={f.canonical}
                     accessibilityRole="button"
-                    accessibilityLabel={`${f.name}, ${startWords(f)}, ${SOURCE_WORDS[f.source]}`}
+                    accessibilityLabel={[f.name, startWords(f), SOURCE_WORDS[f.source]].filter((part) => part !== "").join(", ")}
                     onPress={() => {
                       setFood(f);
                       setAmount(startingAmount(f));

@@ -44,7 +44,7 @@ import { useSession } from "../../session/SessionProvider";
 import { NOT_KNOWN } from "../dashboard/words";
 import { newGoalId } from "../goals/words";
 import { AmountPicker, pickedDish, useDishes } from "./AmountPicker";
-import { MEAL_TYPES, kcalWords } from "./day";
+import { MEAL_TYPES, creditOf, kcalWords } from "./day";
 import { useMealOutbox } from "./MealOutbox";
 import { OVER_THE_MOST_WORDS, amountRefusal, loggedAmount, overTheMost, parseAmount, startWords, startingAmount } from "./measures";
 import { typedAmount } from "./rows";
@@ -1080,7 +1080,7 @@ function Review({
               }}
             />
           ) : null}
-          <Credits sources={new Set(rows.map((r) => r.source))} />
+          <Credits sources={new Set(rows.map((r) => creditOf(r.source, r.canonical)))} />
         </View>
       </ScrollView>
       {clockStrip.strip}
@@ -1482,7 +1482,7 @@ function FindFood({
           </Pressable>
         ) : null}
         {list.some((f) => f.packaged !== undefined) ? <Txt kind="tiny">{FOOD_ALLERGY_CAUTION}</Txt> : null}
-        <Credits sources={new Set([...closeList, ...list].flatMap((f) => [f.source, ...(f.packaged?.allergensFrom == null ? [] : [f.packaged.allergensFrom])]))} />
+        <Credits sources={new Set([...closeList, ...list].flatMap((f) => [creditOf(f.source, f.canonical), ...(f.packaged?.allergensFrom == null ? [] : [f.packaged.allergensFrom])]))} />
       </ScrollView>
     </Sheet>
   );

@@ -1,5 +1,6 @@
-// Fills the USDA food table from the two published FoodData Central releases
-// (ROADMAP 7a-iii-a). Run ONCE PER ENVIRONMENT after the migrations, production
+// Fills the food table from the two published USDA FoodData Central releases
+// (ROADMAP 7a-iii-a) and the UK government's McCance and Widdowson's table, 2021
+// (ROADMAP 43d, `cofid-file.ts`). Run ONCE PER ENVIRONMENT after the migrations, production
 // included — it is not a seed and not part of any test.
 //
 //   corepack pnpm --filter api exec tsx tools/import-usda.ts --database-url=postgres://aihg:aihg@localhost:5433/aihg
@@ -24,8 +25,10 @@
 // `usda-table.ts`). A second run prints "nothing changed".
 import postgres from "postgres";
 import { argValue, databaseUrlFrom } from "./import-usda-args.js";
-import { defaultCache, loadUsdaTables, USDA_RELEASE_ORDER, type UsdaEntry, type UsdaRelease } from "./usda-files.js";
-import { importUsda } from "./usda-table.js";
+import { CURATED_FOODS } from "../src/modules/nutrition/foods.js";
+import { loadCofid } from "./cofid-file.js";
+import { defaultCache, loadUsdaTables, USDA_RELEASE_ORDER, type UsdaEntry } from "./usda-files.js";
+import { importUsda, type FoodRelease } from "./usda-table.js";
 
 const arg = (name: string): string | undefined => argValue(process.argv, name);
 
@@ -47,13 +50,18 @@ const databaseUrl = chosen.url;
 const cache = arg("cache") ?? defaultCache();
 console.log(`reading the releases (cache: ${cache})`);
 const tables = await loadUsdaTables(cache);
-const releases: (readonly [UsdaRelease, Iterable<UsdaEntry>])[] = [];
+const releases: (readonly [FoodRelease, Iterable<UsdaEntry>])[] = [];
 for (const release of USDA_RELEASE_ORDER) {
   const table = tables.get(release);
   if (table === undefined) throw new Error(`no table read for ${release}`);
   console.log(`  ${release}: ${String(table.size)} foods`);
   releases.push([release, table.values()]);
 }
+// The UK's foods our own list already cites are left out: the list shows them by its own name.
+const listed = new Set(CURATED_FOODS.flatMap((food) => (food.citation.startsWith("uk-cofid:") ? [food.citation.slice("uk-cofid:".length)] : [])));
+const uk = await loadCofid(cache, listed);
+console.log(`  cofid: ${String(uk.foods.size)} foods (${String(uk.alreadyListed)} already on our list${uk.doubled.length > 0 ? `; codes naming two foods, left out: ${uk.doubled.join(", ")}` : ""})`);
+releases.push(["cofid", uk.foods.values()]);
 
 const sql = postgres(databaseUrl, { prepare: false, max: 2 });
 try {

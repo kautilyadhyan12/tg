@@ -357,6 +357,19 @@ d("the USDA food table (real Postgres)", () => {
   });
 
   describe("the USDA row a scanned food's name finds (ROADMAP 7a-iii-b)", () => {
+    it("never takes a row of the UK's table, which is for the search (ROADMAP 43d)", async () => {
+      await importUsda(sql, [["cofid", [entry(90_000_098, "Zqxfixture ukdish, grilled")]]]);
+      expect(await usdaFoodForScan(sql, "Zqxfixture ukdish, grilled", null)).toBeNull();
+      const found = await searchUsdaFoods(sql, "zqxfixture ukdish", 5);
+      expect(found.map((r) => [r.fdcId, r.release])).toEqual([[90_000_098, "cofid"]]);
+      expect(found.map((r) => usdaCanonical(r))).toEqual(["usda_cofid_90000098"]);
+      expect((await usdaFoodByCanonical(sql, "usda_cofid_90000098"))?.description).toBe("Zqxfixture ukdish, grilled");
+      expect(await usdaFoodByCanonical(sql, "usda_sr_90000098")).toBeNull();
+      // Gone again, so the importer's own counts below read only the catalogue.
+      await sql`DELETE FROM usda_foods WHERE fdc_id = 90000098`;
+      await sql.begin((tx) => usdaWordsRefresh(tx));
+    });
+
     const scanned = async (hint: string, kcalSeen: number | null = null): Promise<[number, string] | null> => {
       const seen = kcalSeen === null ? null : energySeen({ kcal: kcalSeen, proteinG: 0, carbsG: 0, fatG: 0 });
       const found = await usdaFoodForScan(sql, hint, seen);

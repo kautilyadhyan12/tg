@@ -866,13 +866,13 @@ describe("a food the photo got wrong, and one no list has (Kd, 2026-10-30)", () 
     expect(screen.queryByLabelText("Search food")).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Add another food" }));
     await fireEvent.changeText(screen.getByLabelText("Search food"), "milk");
-    await fireEvent.press(await screen.findByRole("button", { name: "Milk, whole, 144 kcal · 240 g, USDA" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Milk, whole, 144 kcal · 240 g" }));
     await fireEvent.press(await screen.findByRole("button", { name: /^Add Milk, whole · / }));
     expect(await screen.findByText("Milk, whole")).toBeTruthy();
     await fireEvent.press(await screen.findByRole("button", { name: "Take Milk, whole off" }));
     await fireEvent.press(screen.getByRole("button", { name: "Add another food" }));
     await fireEvent.changeText(screen.getByLabelText("Search food"), "milk");
-    await fireEvent.press(await screen.findByRole("button", { name: "Milk, whole, 144 kcal · 240 g, USDA" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Milk, whole, 144 kcal · 240 g" }));
     await fireEvent.press(await screen.findByRole("button", { name: /^Add Milk, whole · / }));
     // A food on the meal opened again is changed in its own place.
     await fireEvent.press(await screen.findByRole("button", { name: /^Change Milk, whole, / }));

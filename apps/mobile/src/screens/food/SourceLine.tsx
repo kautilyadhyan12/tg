@@ -1,4 +1,5 @@
-import { Linking, StyleSheet, View } from "react-native";
+import { useState } from "react";
+import { Linking, Pressable, StyleSheet, View } from "react-native";
 import type { FoodSearchItem } from "@app/shared";
 import { Icon } from "../../look/Icon";
 import { Txt } from "../../look/Txt";
@@ -10,9 +11,12 @@ import { creditsFor } from "./day";
 /** Where a food's numbers come from: a list's, the scan's estimate, or the person's own (33b-i). */
 export type FoodSource = FoodSearchItem["source"] | "own";
 
+/** How far to trust a food's numbers, under the food. A government food list is not named there
+ *  (Kd, 2026-12-21: *"no need to show usda uk in each and every food"*): which one it was is in the
+ *  credits behind the ⓘ under the list. */
 export const SOURCE_WORDS: Readonly<Record<FoodSource, string>> = {
   curated: "Verified",
-  usda: "USDA",
+  usda: "",
   openfoodfacts: "Packaged product",
   estimate: "Estimate",
   own: "Your numbers",
@@ -22,27 +26,44 @@ export const SOURCE_WORDS: Readonly<Record<FoodSource, string>> = {
 /** Where a food's numbers come from; the hand-checked foods with a tick. `after`: how much, on the
  *  same line (a meal photo's food, Kd's drawing 2c). */
 export function SourceLine({ source, before = "", after = "" }: { source: FoodSource; before?: string; after?: string }) {
+  const word = SOURCE_WORDS[source];
+  // With no word to follow it, the line before ends at its own words ("94 kcal · 1 apple").
+  const lead = word === "" ? before.replace(/\s*·\s*$/, "") : before;
+  const tail = word === "" && lead === "" ? after : `· ${after}`;
   return (
     <View style={styles.source}>
-      {before === "" ? null : <Txt kind="tiny">{before}</Txt>}
+      {lead === "" ? null : <Txt kind="tiny">{lead}</Txt>}
       {source === "curated" ? <Icon name="check" size={12} colour="goodText" /> : null}
-      {/* USDA in blue under the food, as Kd's drawing 3b has it (32c-ii-a); a packaged product in
-          orange, as drawing 2d has it (32c-iii). */}
-      <Txt kind="tiny" colour={source === "curated" ? "goodText" : source === "usda" ? "blue" : source === "openfoodfacts" ? "orange" : "textFaint"}>
-        {SOURCE_WORDS[source]}
-      </Txt>
-      {after === "" ? null : <Txt kind="tiny">· {after}</Txt>}
+      {/* A packaged product in orange, as Kd's drawing 2d has it (32c-iii). */}
+      {word === "" ? null : (
+        <Txt kind="tiny" colour={source === "curated" ? "goodText" : source === "openfoodfacts" ? "orange" : "textFaint"}>
+          {word}
+        </Txt>
+      )}
+      {after === "" ? null : <Txt kind="tiny">{tail}</Txt>}
     </View>
   );
 }
 
-/** The food data's own credits, for the sources on screen (food/day.ts, `creditsFor`). */
+/** The food data's own credits, for the sources on screen (food/day.ts, `creditsFor`), behind one
+ *  small round ⓘ under the list (Kd, 2026-12-21). Pressed, they open under it; pressed again, they
+ *  close. */
 export function Credits({ sources }: { sources: ReadonlySet<string> }) {
+  const [open, setOpen] = useState(false);
   const credits = creditsFor(sources);
   if (credits.length === 0) return null;
   return (
     <View style={styles.credits}>
-      {credits.map((credit) => (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Where the food data comes from"
+        accessibilityState={{ expanded: open }}
+        onPress={() => { setOpen((was) => !was); }}
+        style={styles.info}
+      >
+        <Icon name="info" size={20} colour={open ? "text" : "textSoft"} />
+      </Pressable>
+      {open ? credits.map((credit) => (
         <Txt key={credit.key} kind="tiny">
           {credit.parts.map((part) =>
             "link" in part ? (
@@ -60,7 +81,7 @@ export function Credits({ sources }: { sources: ReadonlySet<string> }) {
             ),
           )}
         </Txt>
-      ))}
+      )) : null}
     </View>
   );
 }
@@ -68,5 +89,7 @@ export function Credits({ sources }: { sources: ReadonlySet<string> }) {
 const styles = StyleSheet.create({
   source: { flexDirection: "row", alignItems: "center", gap: 4, flexWrap: "wrap" },
   credits: { gap: 6, paddingTop: 4 },
+  // A finger's room around the small round sign.
+  info: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center", alignSelf: "flex-start", marginLeft: -12 },
   link: { textDecorationLine: "underline" },
 });
