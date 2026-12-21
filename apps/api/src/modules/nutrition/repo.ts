@@ -16,6 +16,7 @@ import type { UsdaPortion } from "./measures.js";
 import { decideWeighIns, keptKg } from "./weighInsFromApp.js";
 import { stem } from "./foods.js";
 import { USDA_TIE_KCAL } from "./scanMatch.js";
+import { candidateBand, mayBeRespelt, nearestListWord, type ListWord } from "./usdaSpelling.js";
 import { usdaWords } from "./usdaWords.js";
 import { ownNutritionTargetsSchema, ringTargetsSourceSchema } from "./schemas.js";
 import type {
@@ -1063,9 +1064,10 @@ export const usdaSearchWords = (query: string): string[] => usdaWords(query).sli
  *  nothing rather than everything. */
 export function usdaTsQuery(query: string): string | null {
   const words = usdaSearchWords(query);
-  if (words.length === 0) return null;
-  return words.map((word, at) => (at === words.length - 1 ? `${word}:*` : word)).join(" & ");
+  return words.length === 0 ? null : tsQueryOf(words);
 }
+
+const tsQueryOf = (words: readonly string[]): string => words.map((word, at) => (at === words.length - 1 ? `${word}:*` : word)).join(" & ");
 
 const usdaRow = (r: {
   fdc_id: number; release: string; description: string; kcal: number; protein_g: number;
@@ -1124,8 +1126,46 @@ type UsdaColumns = Parameters<typeof usdaRow>[0];
  *  is Postgres's own, which already reads a plural as its word. */
 export async function searchUsdaFoods(sql: SqlOrTx, query: string, limit: number): Promise<UsdaFoodRow[]> {
   const words = usdaSearchWords(query);
-  const tsQuery = usdaTsQuery(query);
-  if (tsQuery === null || limit < 1) return [];
+  if (words.length === 0 || limit < 1) return [];
+  const found = await usdaFoodsForWords(sql, words, limit);
+  if (found.length > 0) return found;
+  const respelt = await respeltWords(sql, words);
+  return respelt === null ? [] : await usdaFoodsForWords(sql, respelt, limit);
+}
+
+/** A typed word the food list does not know, read as the word it nearly is (ROADMAP 43c):
+ *  "biriyani" searches as "biryani". Asked only when the words as typed find nothing, so a
+ *  search that finds a food is never changed; and of those words, only one that finds
+ *  nothing ALONE (the last as the start of a word, as the search reads it) is respelt, so a
+ *  word the list knows ("ham", "rice", "eggs" by Postgres's own English reading) never is.
+ *  The rule is `usdaSpelling.ts`. Null when no word changed. */
+async function respeltWords(sql: SqlOrTx, words: readonly string[]): Promise<string[] | null> {
+  const asked = words.map((word, at) => ({ word, query: at === words.length - 1 ? `${word}:*` : word })).filter((w) => mayBeRespelt(w.word));
+  if (asked.length === 0) return null;
+  const swaps = new Map<string, string>();
+  for (const { word, query } of asked) {
+    // One word at a time, and COUNTED: the index answers a count, where an EXISTS, or a
+    // tsquery read from a row of the same statement, is planned as a read of every food once
+    // the statement is prepared (20 ms, measured 2026-12-21). A stop word ("with", "from")
+    // is not in the index at all, and reads as known.
+    const [alone] = await sql<{ indexed: boolean; foods: number }[]>`
+      SELECT to_tsvector('english', ${word}) <> ''::tsvector AS indexed, count(*)::int AS foods
+      FROM usda_foods WHERE search @@ to_tsquery('english', ${query})`;
+    if (alone === undefined || !alone.indexed || alone.foods > 0) continue;
+    const band = candidateBand(word);
+    const near = await sql<ListWord[]>`
+      SELECT word, foods FROM usda_words
+      WHERE word = ${band.other ?? ""}
+         OR (left(word, 1) = ${band.first} AND length(word) BETWEEN ${band.shortest} AND ${band.longest})`;
+    const nearest = nearestListWord(word, near);
+    // The list's word goes into the tsquery: it must be one search word, as a typed one is.
+    if (nearest !== null && usdaWords(nearest).join(" ") === nearest) swaps.set(word, nearest);
+  }
+  return swaps.size === 0 ? null : words.map((word) => swaps.get(word) ?? word);
+}
+
+async function usdaFoodsForWords(sql: SqlOrTx, words: readonly string[], limit: number): Promise<UsdaFoodRow[]> {
+  const tsQuery = tsQueryOf(words);
   const typed = words.join(" ");
   const firstWord = words[0] ?? "";
   const single = words.map(stem).join(" ");

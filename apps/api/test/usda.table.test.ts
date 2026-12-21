@@ -17,6 +17,7 @@ import {
   usdaTsQuery,
 } from "../src/modules/nutrition/repo.js";
 import { energySeen } from "../src/modules/nutrition/scanMatch.js";
+import { usdaWords } from "../src/modules/nutrition/usdaWords.js";
 import { importUsda } from "../tools/usda-table.js";
 import { USDA_NUTRIENTS, type UsdaEntry, type UsdaNutrient, type UsdaPortion, type UsdaRelease } from "../tools/usda-files.js";
 
@@ -291,6 +292,18 @@ d("the USDA food table (real Postgres)", () => {
       // word has to find it.
       expect(await found("Zqxdecimal, 3.25% milkfat")).toEqual([90_000_016]);
       expect(await found("zqxdecimal 3.25")).toEqual([90_000_016]);
+    });
+
+    it("writes the list's words as the search cuts them, for a word typed another way (ROADMAP 43c)", async () => {
+      const rows = await sql<{ search_text: string }[]>`
+        SELECT search_text FROM usda_foods WHERE fdc_id BETWEEN ${FIRST_ID} AND ${LAST_ID}
+          AND kcal IS NOT NULL AND protein_g IS NOT NULL AND carbs_g IS NOT NULL AND fat_g IS NOT NULL`;
+      const words = [...new Set(rows.flatMap((r) => usdaWords(r.search_text)))];
+      const kept = new Set((await sql<{ word: string }[]>`SELECT word FROM usda_words WHERE word IN ${sql(words)}`).map((r) => r.word));
+      expect(words.filter((w) => !kept.has(w))).toEqual([]);
+      expect(kept.has("3.25")).toBe(true);
+      expect(kept.has("zqxpate")).toBe(true);
+      expect((await sql`SELECT 1 FROM usda_words WHERE word = 'zqxpâté'`).length).toBe(0);
     });
 
     it("honours the limit it is given, and asks nothing of the database below one", async () => {

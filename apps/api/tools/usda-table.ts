@@ -215,6 +215,22 @@ export interface UsdaImportReport {
   stale: number;
 }
 
+/** The food list's words written again from the foods, in the caller's transaction (ROADMAP
+ *  43c): the words a typed word the list does not know is compared with (`usdaSpelling.ts`).
+ *  The statement is migration 0288's, which filled the table for the rows already there. */
+export async function usdaWordsRefresh(tx: TransactionSql): Promise<void> {
+  // Two imports at once (two test files' fixtures) would each delete what the other cannot
+  // yet see and insert the same words twice: one waits for the other.
+  await tx`LOCK TABLE usda_words IN SHARE ROW EXCLUSIVE MODE`;
+  await tx`DELETE FROM usda_words`;
+  await tx`
+    INSERT INTO usda_words (word, foods)
+    SELECT m[1], count(DISTINCT f.fdc_id)::int
+    FROM usda_foods f, regexp_matches(f.search_text, '([[:alnum:]]+(\\.[[:digit:]]+)*)', 'g') AS m
+    WHERE f.kcal IS NOT NULL AND f.protein_g IS NOT NULL AND f.carbs_g IS NOT NULL AND f.fat_g IS NOT NULL
+    GROUP BY m[1]`;
+}
+
 /** Writes every release given, in ONE transaction: either the whole table moves
  *  to this pair of releases or none of it does. */
 export async function importUsda(
@@ -247,6 +263,7 @@ export async function importUsda(
       }
       perRelease.push(report);
     }
+    await usdaWordsRefresh(tx);
     const [stale] = await tx<{ count: string }[]>`
       SELECT count(*)::text AS count FROM usda_foods WHERE fdc_id <> ALL(${written}::int[])`;
     return {
