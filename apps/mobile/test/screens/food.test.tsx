@@ -3,6 +3,7 @@ import { AppState } from "react-native";
 import { mealTypeAtHour, type Meal, type NutritionTargetsResponse, type RecentFood } from "@app/shared";
 import { mealTypeName } from "../../src/screens/food/day";
 import { App } from "../../src/App";
+import { Credits } from "../../src/screens/food/SourceLine";
 import type { TextStore } from "../../src/screens/food/outbox";
 import type { Ask, AskInit } from "../../src/session/calls";
 import { RAVI, fakeServer, foodWeekReply, kept, lost, memoryStore, setupAnswers, tokens, type Reply, type Route } from "../kit";
@@ -427,14 +428,36 @@ describe("what the numbers are, and where they come from", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Add to Breakfast" }));
     await fireEvent.changeText(screen.getByLabelText("Search food"), "oats");
     await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup, Packaged product" });
-    const infos = screen.getAllByRole("button", { name: "Where the food data comes from" });
-    await fireEvent.press(infos[infos.length - 1] ?? infos[0]);
+    await fireEvent.press(lastInfo());
     expect(await screen.findByRole("link", { name: "Open Database License (ODbL)" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open Food Facts" })).toBeTruthy();
   });
 });
 
+/** The ⓘ under the search's list: the last on screen, under the day's own. */
+function lastInfo(): ReturnType<typeof screen.getByRole> {
+  const last = screen.getAllByRole("button", { name: "Where the food data comes from" }).at(-1);
+  if (last === undefined) throw new Error("no ⓘ on screen");
+  return last;
+}
+
 describe("a dish of the UK's table (43d)", () => {
+  it("brings the credits into view once each time the ⓘ opens them, as they open below the screen's edge", async () => {
+    const onOpen = jest.fn();
+    await render(<Credits sources={new Set(["usda", "uk"])} onOpen={onOpen} />);
+    const info = screen.getByRole("button", { name: "Where the food data comes from" });
+    await fireEvent.press(info);
+    const words = screen.getByText(/^UK food data from/);
+    await fireEvent(words, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 80 } } });
+    await fireEvent(words, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 90 } } });
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    await fireEvent.press(info);
+    expect(screen.queryByText(/^UK food data from/)).toBeNull();
+    await fireEvent.press(info);
+    await fireEvent(screen.getByText(/^UK food data from/), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 80 } } });
+    expect(onOpen).toHaveBeenCalledTimes(2);
+  });
+
   it("names nothing under it and carries the UK's licence behind the ⓘ", async () => {
     const raita = { ...OATS, canonical: "usda_cofid_1101700832", name: "Raita, yogurt and gram flour, homemade", source: "usda" };
     const server = foodServer({ meals: [] }, { "/v1/nutrition/foods": ok({ items: [raita] }) });
@@ -444,8 +467,7 @@ describe("a dish of the UK's table (43d)", () => {
     await fireEvent.changeText(screen.getByLabelText("Search food"), "raita");
     await screen.findByRole("button", { name: "Raita, yogurt and gram flour, homemade, 307 kcal · 1 cup" });
     expect(screen.queryByText("USDA")).toBeNull();
-    const infos = screen.getAllByRole("button", { name: "Where the food data comes from" });
-    await fireEvent.press(infos[infos.length - 1] ?? infos[0]);
+    await fireEvent.press(lastInfo());
     expect(await screen.findByRole("link", { name: "Open Government Licence v3.0" })).toBeTruthy();
     expect(screen.getByText(/Contains public sector information licensed under the/)).toBeTruthy();
     expect(screen.queryByRole("link", { name: "USDA FoodData Central" })).toBeNull();

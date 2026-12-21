@@ -857,6 +857,7 @@ function Review({
   onNewPhoto: () => void;
   onSaved: (type: MealType, name: string, meal: string) => void;
 }) {
+  const creditsScroll = useRef<ScrollView | null>(null);
   const { session } = useSession();
   const { outbox } = useMealOutbox();
   const insets = useSafeAreaInsets();
@@ -972,7 +973,7 @@ function Review({
   const changingGrams = changing === null ? null : (numbers?.items[rows.indexOf(changing)]?.gramsPoint ?? null);
   return (
     <View style={styles.page}>
-      <ScrollView contentContainerStyle={styles.reviewList} keyboardShouldPersistTaps="handled" scrollEventThrottle={STRIP_THROTTLE} onScroll={clockStrip.onScroll}>
+      <ScrollView ref={creditsScroll} contentContainerStyle={styles.reviewList} keyboardShouldPersistTaps="handled" scrollEventThrottle={STRIP_THROTTLE} onScroll={clockStrip.onScroll}>
         <StripPicture strip={clockStrip} style={[styles.band, { height: pictureTopHeight(width, height, PHOTO_TALL) }]}>
           {/* The picture alone is cut to the band, as a page's own picture is (look/PictureTop). */}
           <View style={[StyleSheet.absoluteFill, styles.band]}>
@@ -1080,7 +1081,7 @@ function Review({
               }}
             />
           ) : null}
-          <Credits sources={new Set(rows.map((r) => creditOf(r.source, r.canonical)))} />
+          <Credits onOpen={() => { creditsScroll.current?.scrollToEnd({ animated: true }); }} sources={new Set(rows.map((r) => creditOf(r.source, r.canonical)))} />
         </View>
       </ScrollView>
       {clockStrip.strip}
@@ -1362,6 +1363,7 @@ function FindFood({
   onClose: () => void;
   onPick: (pick: PhotoSheetPick) => void;
 }) {
+  const creditsScroll = useRef<ScrollView | null>(null);
   const { session } = useSession();
   const [typed, setTyped] = useState("");
   const [found, setFound] = useState<Found>({ kind: "idle" });
@@ -1408,7 +1410,7 @@ function FindFood({
   if (own) {
     return (
       <Sheet open title="Your own food" onClose={onClose} onBack={back}>
-        <ScrollView style={styles.findList} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={creditsScroll} style={styles.findList} keyboardShouldPersistTaps="handled">
           <OwnFood start={null} name={typed.trim()} grams={changing === null ? null : grams} action="Add" onDone={(food) => { onPick({ own: food }); }} />
         </ScrollView>
       </Sheet>
@@ -1425,7 +1427,7 @@ function FindFood({
   return (
     <Sheet open title={title} onClose={onClose}>
       <Field label="Search food" bare value={typed} onChange={setTyped} placeholder="Search food" ready maxLength={100} />
-      <ScrollView style={styles.findList} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={creditsScroll} style={styles.findList} keyboardShouldPersistTaps="handled">
         {closeList.length === 0 ? null : (
           <Txt kind="tiny" colour="textSoft" style={styles.label}>
             Close matches
@@ -1482,7 +1484,7 @@ function FindFood({
           </Pressable>
         ) : null}
         {list.some((f) => f.packaged !== undefined) ? <Txt kind="tiny">{FOOD_ALLERGY_CAUTION}</Txt> : null}
-        <Credits sources={new Set([...closeList, ...list].flatMap((f) => [creditOf(f.source, f.canonical), ...(f.packaged?.allergensFrom == null ? [] : [f.packaged.allergensFrom])]))} />
+        <Credits onOpen={() => { creditsScroll.current?.scrollToEnd({ animated: true }); }} sources={new Set([...closeList, ...list].flatMap((f) => [creditOf(f.source, f.canonical), ...(f.packaged?.allergensFrom == null ? [] : [f.packaged.allergensFrom])]))} />
       </ScrollView>
     </Sheet>
   );

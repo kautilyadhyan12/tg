@@ -510,7 +510,7 @@ export function FoodScreen() {
         ) : null}
       </View>
       {/* Where the day's numbers come from, whichever tab is shown. */}
-      {rows === null ? null : <Credits sources={new Set(rows.flatMap((r) => (r.items ?? []).map((i) => creditOf(i.nutritionSource, i.canonical))))} />}
+      {rows === null ? null : <Credits onOpen={() => { scroller.current?.scrollToEnd({ animated: true }); }} sources={new Set(rows.flatMap((r) => (r.items ?? []).map((i) => creditOf(i.nutritionSource, i.canonical))))} />}
       <MealPhoto
         open={photoOpen}
         barcode={barcodeFirst}
@@ -1442,6 +1442,7 @@ type Priced = { kind: "none" } | { kind: "ok"; preview: MealPreview; for: string
  *  one Save keeps them as one meal on the phone and sends it. The server prices each amount before it
  *  goes on the list. A food logged before opens at the amount last had (Kd, 2026-10-29). */
 function AddFood({ type, plan, onClose, onAdded }: { type: MealType | null; plan?: PlanMealTarget; onClose: () => void; onAdded: (type: MealType, name: string, meal: string) => void }) {
+  const creditsScroll = useRef<ScrollView | null>(null);
   const { session } = useSession();
   // Which meal the foods go to: where the box was opened from, and any of the four the person picks
   // (Kd, 2026-11-14: Search opened Snack at one in the morning, with no way to say Dinner).
@@ -1799,7 +1800,7 @@ function AddFood({ type, plan, onClose, onAdded }: { type: MealType | null; plan
       {food === null && !own ? mealChoice : null}
       {food === null && !own ? <Field label="Search food" bare icon="search" iconBare value={query} onChange={setQuery} placeholder="Search food" ready maxLength={100} /> : null}
       {own ? null : (
-      <ScrollView style={{ maxHeight: Math.max(SHEET_LIST_LEAST, height - keyboard - insets.top - (food === null ? SHEET_ABOVE_SEARCH + (basket.length > 0 ? 50 : 0) : SHEET_ABOVE_LIST + (panel ? 0 : SHEET_FOOT))) }} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetList}>
+      <ScrollView ref={creditsScroll} style={{ maxHeight: Math.max(SHEET_LIST_LEAST, height - keyboard - insets.top - (food === null ? SHEET_ABOVE_SEARCH + (basket.length > 0 ? 50 : 0) : SHEET_ABOVE_LIST + (panel ? 0 : SHEET_FOOT))) }} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetList}>
         {food === null ? (
           <>
             {showRecent ? (
@@ -1914,7 +1915,7 @@ function AddFood({ type, plan, onClose, onAdded }: { type: MealType | null; plan
             )}
           </>
         )}
-        <Credits
+        <Credits onOpen={() => { creditsScroll.current?.scrollToEnd({ animated: true }); }}
           sources={
             new Set(food === null ? [...(found.kind === "ok" ? found.items.flatMap(sourcesOf) : []), ...(showRecent ? recent.flatMap(sourcesOf) : [])] : sourcesOf(food))
           }

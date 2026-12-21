@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
 import type { FoodSearchItem } from "@app/shared";
 import { Icon } from "../../look/Icon";
@@ -46,10 +46,13 @@ export function SourceLine({ source, before = "", after = "" }: { source: FoodSo
 }
 
 /** The food data's own credits, for the sources on screen (food/day.ts, `creditsFor`), behind one
- *  small round ⓘ under the list (Kd, 2026-12-21). Pressed, they open under it; pressed again, they
- *  close. */
-export function Credits({ sources }: { sources: ReadonlySet<string> }) {
+ *  small round ⓘ under the list (Kd, 2026-12-21). Pressed, they open under it and `onOpen` brings
+ *  them into view, once they are laid out: at the foot of a list they open below the screen's edge,
+ *  and nobody would know anything opened (Kd's click-through). Pressed again, they close. */
+export function Credits({ sources, onOpen }: { sources: ReadonlySet<string>; onOpen?: () => void }) {
   const [open, setOpen] = useState(false);
+  // Brought into view once for each opening, not again when the list changes under it.
+  const shown = useRef(false);
   const credits = creditsFor(sources);
   if (credits.length === 0) return null;
   return (
@@ -58,12 +61,21 @@ export function Credits({ sources }: { sources: ReadonlySet<string> }) {
         accessibilityRole="button"
         accessibilityLabel="Where the food data comes from"
         accessibilityState={{ expanded: open }}
-        onPress={() => { setOpen((was) => !was); }}
+        onPress={() => { shown.current = false; setOpen((was) => !was); }}
         style={styles.info}
       >
         <Icon name="info" size={20} colour={open ? "text" : "textSoft"} />
       </Pressable>
-      {open ? credits.map((credit) => (
+      {open ? (
+        <View
+          style={styles.creditWords}
+          onLayout={() => {
+            if (shown.current) return;
+            shown.current = true;
+            onOpen?.();
+          }}
+        >
+          {credits.map((credit) => (
         <Txt key={credit.key} kind="tiny">
           {credit.parts.map((part) =>
             "link" in part ? (
@@ -81,7 +93,9 @@ export function Credits({ sources }: { sources: ReadonlySet<string> }) {
             ),
           )}
         </Txt>
-      )) : null}
+      ))}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -89,6 +103,7 @@ export function Credits({ sources }: { sources: ReadonlySet<string> }) {
 const styles = StyleSheet.create({
   source: { flexDirection: "row", alignItems: "center", gap: 4, flexWrap: "wrap" },
   credits: { gap: 6, paddingTop: 4 },
+  creditWords: { gap: 6 },
   // A finger's room around the small round sign.
   info: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center", alignSelf: "flex-start", marginLeft: -12 },
   link: { textDecorationLine: "underline" },
