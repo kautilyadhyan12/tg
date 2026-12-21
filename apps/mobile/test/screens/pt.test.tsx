@@ -485,19 +485,36 @@ describe("the restyled page keeps every button (43f-ii)", () => {
     // The day is 20 days from the day the test runs: said as "DAY" here.
     const names = buttonNames(page().getAllByRole("button")).map((name) => name.replace(/(Today · )?[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}/, "DAY"));
     expect(names).toEqual([
+      "Back",
       "Cancel session: DAY · 10:00 AM – 11:00 AM · with Sam Trainer",
       "Earlier",
       "Later",
       "Book 10:00 AM – 11:00 AM with Sam Trainer, DAY",
       "Book 12:00 PM – 1:00 PM with Sam Trainer, DAY",
       "Book 10:00 AM – 11:00 AM with Priya Coach, DAY",
-      "Back",
     ]);
   });
   it("empty: Back, Earlier, Later and the days", async () => {
     const server = fakeServer({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), "/v1/orgs/mine": mine(IRON), [ptOf(IRON)]: ok(ptWeek(DAY, { trainers: [] })) });
     await openPt(server.ask, IRON);
     await act(() => new Promise<void>((resolve) => setTimeout(resolve, 30)));
-    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Earlier", "Later", "Back"]);
+    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back", "Earlier", "Later"]);
+  });
+});
+
+describe("the membership's box (43f-ii)", () => {
+  it("a limit shows as a box: the membership, how many are left and of how many, and the sentence for a screen reader", async () => {
+    const limit = { membership: "Gold", limit: 4, period: "month", left: 3 };
+    const server = fakeServer({
+      "/v1/auth/refresh": ok({ tokens: tokens(2) }),
+      "/v1/orgs/mine": mine(IRON),
+      [ptOf(IRON)]: ok(ptWeek(DAY, { days: [day(DAY, { pays: { membership: "Gold", sessionsLeft: null }, limit })] })),
+    });
+    await openPt(server.ask, IRON);
+    const box = within(await page().findByTestId("pt-pays"));
+    expect(box.getByText("Gold")).toBeTruthy();
+    expect(box.getByText("3 of 4")).toBeTruthy();
+    expect(box.getByText(/^Sessions left th(is|at) month$/)).toBeTruthy();
+    expect(page().getByLabelText(/^You have Gold: 3 of 4 sessions left th(is|at) month\.$/)).toBeTruthy();
   });
 });

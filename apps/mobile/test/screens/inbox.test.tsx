@@ -416,12 +416,12 @@ describe("the restyled page keeps every button (43f-ii)", () => {
     const server = fakeServer(routes({ [inboxPath(IRON)]: ok(inboxOf(IRON, { messages, unread: 1, contact: { phone: "+91 20 1234 5678", email: null } })) }));
     await openInbox(server.ask);
     await page().findByText("How was your month?");
-    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Leave a review", "Add card at Iron House", "Contact the gym", "Choose what Iron House can send you", "Back"]);
+    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back", "Leave a review", "Add card at Iron House", "Contact the gym", "Choose what Iron House can send you"]);
   });
   it("empty: Back and the switches", async () => {
     const server = fakeServer(routes());
     await openInbox(server.ask);
     await page().findByText("No messages yet");
-    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Choose what Iron House can send you", "Back"]);
+    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back", "Choose what Iron House can send you"]);
   });
 });

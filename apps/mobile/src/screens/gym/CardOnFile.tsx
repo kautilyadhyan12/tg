@@ -79,7 +79,6 @@ export function CardOnFile({
             </View>
             {box.line === null ? null : <Txt colour="text">{box.line}</Txt>}
             {box.button === null ? null : <Button label={box.button} icon="card" kind={box.line === null ? "soft" : "main"} wide onPress={onAdd} />}
-            {box.button === null ? null : <BySquare />}
           </>
         )}
       </Card>

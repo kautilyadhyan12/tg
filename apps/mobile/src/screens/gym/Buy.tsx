@@ -304,6 +304,7 @@ function BuyBody({
 
   return (
     <>
+      <BackOver title={BUY} scrolled={band.scrolled} onClose={onClose} />
       <ScrollView style={styles.grow} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.list, { paddingBottom: bottom + 24 }]} scrollEventThrottle={32} onScroll={band.onScroll}>
         <StickerTop sticker="topbuy" eyebrow={place.name} title={BUY} bleed />
         {buy.busy?.at === RESUMED ? <Txt kind="small">{buy.busy.line}</Txt> : null}
@@ -353,7 +354,6 @@ function BuyBody({
         )}
         {held.kind === "ok" ? <Button label={MY_PURCHASES} kind="link" icon="folder" small say={`${MY_PURCHASES} at ${place.name}`} onPress={toMembership} /> : null}
       </ScrollView>
-      <BackOver title={BUY} scrolled={band.scrolled} onClose={onClose} />
       <LinePage
         open={openLine !== null}
         place={place}

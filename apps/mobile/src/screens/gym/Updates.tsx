@@ -299,6 +299,7 @@ function UpdatesBody({ place, onClose, bottom }: { place: UpdatesPlace; onClose:
 
   return (
     <>
+      <BackOver title="Updates" scrolled={band.scrolled} onClose={onClose} />
       <FlatList
         ref={list}
         testID="updates-list"
@@ -447,7 +448,6 @@ function UpdatesBody({ place, onClose, bottom }: { place: UpdatesPlace; onClose:
           )
         }
       />
-      <BackOver title="Updates" scrolled={band.scrolled} onClose={onClose} />
       {ends.top && ends.end ? null : (
         <View style={[styles.jumps, { bottom: bottom + (mayPost ? 92 : 20) }]}>
           {ends.top ? null : (

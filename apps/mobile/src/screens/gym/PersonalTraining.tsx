@@ -243,6 +243,7 @@ function PtBody({ place, onClose, bottom, onSignAgreement, readAgain }: { place:
 
   return (
     <>
+      <BackOver title="Personal training" scrolled={band.scrolled} onClose={onClose} />
       <ScrollView ref={scroll} style={styles.grow} contentContainerStyle={{ paddingBottom: bottom + 24 }} scrollEventThrottle={32} onScroll={band.onScroll}>
         <StickerTop sticker="toppt" eyebrow={place.name} title="Personal training" />
         <View style={gymPage.list}>
@@ -451,7 +452,6 @@ function PtBody({ place, onClose, bottom, onSignAgreement, readAgain }: { place:
         )}
         </View>
       </ScrollView>
-      <BackOver title="Personal training" scrolled={band.scrolled} onClose={onClose} />
       <Sheet
         open={bookBox !== null}
         place="middle"

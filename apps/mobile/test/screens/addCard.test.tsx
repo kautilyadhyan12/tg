@@ -405,15 +405,15 @@ describe("the page while Square's boxes work", () => {
       [cardPath(IRON)]: ok(cardOf("Iron House", "LOCATIONIRON01")),
     });
     await openMembership(server.ask, IRON);
-    // Who keeps the card is said on Card on file and on Add card (43f-ii, Kd: for trust).
-    expect(within(await page().findByTestId("card-on-file")).getByText("Your card details are securely stored by Square.")).toBeTruthy();
+    // Who keeps the card is said on Add card and under a saved card (43f-ii, Kd: for trust); with no card saved, Card on file
+    // says nothing of card details that are not there (round one, L2).
+    expect(within(await page().findByTestId("card-on-file")).queryByText("Your card details are securely stored by Square.")).toBeNull();
     await fireEvent.press(await page().findByText("Add card"));
     await waitFor(() => {
       expect(cardBoxes()).toHaveLength(1);
     });
-    // Right under Square's card boxes, and still on Card on file behind the page.
+    // Right under Square's card boxes.
     expect(within(screen.getByTestId("add-card")).getByText("Your card details are securely stored by Square.")).toBeTruthy();
-    expect(screen.getAllByText("Your card details are securely stored by Square.")).toHaveLength(2);
     const save = screen.getByLabelText("Save this card for Iron House");
     expect(save).toBeDisabled();
     expect(screen.getByText("Type your card and tick the box to save it.")).toBeTruthy();

@@ -515,18 +515,18 @@ describe("the restyled page keeps every button (43f-ii)", () => {
     await openClasses(server.ask, IRON);
     await screen.findByText("Pilates");
     expect(buttonNames(page().getAllByRole("button"))).toEqual([
+      "Back",
       "Earlier",
       "Later",
       "Book: Spin, 6:30 PM · 45 min",
       "Join waitlist: Yoga, 6:30 PM · 45 min",
       "Cancel booking: Pilates, 6:30 PM · 45 min",
-      "Back",
     ]);
   });
   it("empty: Back, Earlier, Later, and the box's Next week", async () => {
     const server = fakeServer({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), "/v1/orgs/mine": mine(IRON), [classesOf(IRON)]: ok(week([])) });
     await openClasses(server.ask, IRON);
     await screen.findByText(/has no classes/);
-    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Earlier", "Later", "Next week", "Back"]);
+    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back", "Earlier", "Later", "Next week"]);
   });
 });

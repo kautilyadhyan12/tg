@@ -192,6 +192,7 @@ function InboxBody({
 
   return (
     <>
+      <BackOver title="Inbox" scrolled={band.scrolled} onClose={onClose} />
       <ScrollView style={styles.grow} contentContainerStyle={{ paddingBottom: bottom + 24 }} scrollEventThrottle={32} onScroll={band.onScroll}>
         <StickerTop sticker="topinbox" eyebrow={place.name} title="Inbox" />
         <View style={gymPage.list}>
@@ -290,7 +291,6 @@ function InboxBody({
           )}
         </View>
       </ScrollView>
-      <BackOver title="Inbox" scrolled={band.scrolled} onClose={onClose} />
       <Sheet
         open={contactOpen}
         title={contactGymLabel(place.orgType)}

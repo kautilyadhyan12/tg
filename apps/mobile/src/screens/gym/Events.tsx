@@ -9,7 +9,7 @@ import { colours, sizes } from "../../look/colours";
 import { PAGE_FILL } from "../../look/sizing";
 import { posterHeight } from "../../look/sizing";
 import { Sheet } from "../../look/Sheet";
-import { BackOver, EmptyBox, StickerTop, ZoneLine, gymPage, useBandScrolled } from "../../look/StickerTop";
+import { BackOver, EmptyBox, StickerTop, ZoneLine, gymPage, useBackBarHeight, useBandScrolled } from "../../look/StickerTop";
 import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { NO_ANSWER } from "../SignIn";
@@ -213,12 +213,14 @@ function EventsBody({ place, onClose, bottom }: { place: EventsPlace; onClose: (
   const lister = useRef<FlatList<MemberGymEvent>>(null);
   const scrolledTo = useRef(false);
   const retried = useRef(false);
+  // Scrolled to under the Back bar, never behind it.
+  const barHeight = useBackBarHeight();
   const askedIndex = place.eventId === undefined || list === null ? -1 : list.events.findIndex((e) => e.id === place.eventId);
   useEffect(() => {
     if (askedIndex < 0 || scrolledTo.current) return;
     scrolledTo.current = true;
-    lister.current?.scrollToIndex({ index: askedIndex, animated: true });
-  }, [askedIndex]);
+    lister.current?.scrollToIndex({ index: askedIndex, animated: true, viewOffset: barHeight });
+  }, [askedIndex, barHeight]);
   const note = list === null ? null : eventsZoneNote(list.events, place.name, list.timezone, phoneZone());
   const band = useBandScrolled();
   const onWaitlist = list?.events.some((e) => e.going.mine?.status === "waitlisted" && !e.cancelled) ?? false;
@@ -277,14 +279,15 @@ function EventsBody({ place, onClose, bottom }: { place: EventsPlace; onClose: (
 
   return (
     <>
+      <BackOver title="Events" scrolled={band.scrolled} onClose={onClose} />
       <FlatList
         ref={lister}
         onScrollToIndexFailed={(info) => {
           // Not drawn yet: as near as the drawn ones say, then exactly once it is.
-          lister.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: false });
+          lister.current?.scrollToOffset({ offset: Math.max(0, info.averageItemLength * info.index - barHeight), animated: false });
           if (retried.current) return;
           retried.current = true;
-          requestAnimationFrame(() => lister.current?.scrollToIndex({ index: info.index, animated: true }));
+          requestAnimationFrame(() => lister.current?.scrollToIndex({ index: info.index, animated: true, viewOffset: barHeight }));
         }}
         style={styles.grow}
         contentContainerStyle={[styles.list, { paddingBottom: bottom + 24 }]}
@@ -327,7 +330,6 @@ function EventsBody({ place, onClose, bottom }: { place: EventsPlace; onClose: (
           </View>
         )}
       />
-      <BackOver title="Events" scrolled={band.scrolled} onClose={onClose} />
       <Sheet
         open={asking !== null}
         place="middle"
@@ -411,7 +413,8 @@ function EventBox({ event, today, readAt, clock, posterUrl, files, photoRound, b
             {places === null || event.cancelled ? null : <Txt kind="small">{places}</Txt>}
           </View>
           {poster !== null || tile === null ? null : (
-            <View testID={`date-${event.id}`} style={styles.tile}>
+            // The date line above already says it: a screen reader skips the mark.
+            <View testID={`date-${event.id}`} accessible={false} importantForAccessibility="no-hide-descendants" style={styles.tile}>
               <Txt kind="eyebrow">{tile.month}</Txt>
               <Txt kind="big">{tile.day}</Txt>
             </View>

@@ -1741,6 +1741,7 @@ describe("the restyled page keeps every button (43f-ii)", () => {
     await openUpdates(server.ask, IRON);
     await page().findByText("Leg day done!");
     expect(buttonNames(page().getAllByRole("button"))).toEqual([
+      "Back",
       "React to this post",
       "Comment on this post",
       "Report this post by Sam Coach",
@@ -1752,7 +1753,6 @@ describe("the restyled page keeps every button (43f-ii)", () => {
       "Comment on this post",
       "Report this post by Asha W.",
       "Block Asha W.",
-      "Back",
       "Write a post",
     ]);
   });

@@ -9,7 +9,7 @@ import { colours } from "../../look/colours";
 import { PAGE_FILL } from "../../look/sizing";
 import { Sheet } from "../../look/Sheet";
 import { RECEIPT_MOST } from "../../look/sizing";
-import { BackOver, EmptyBox, StickerTop, gymPage, useBandScrolled } from "../../look/StickerTop";
+import { BackOver, EmptyBox, StickerTop, gymPage, useBackBarHeight, useBandScrolled } from "../../look/StickerTop";
 import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { NO_ANSWER } from "../SignIn";
@@ -134,10 +134,13 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
   // Where the box is, and whether Add card's page, opened by the request, has yet to close: a scroll made while that page
   // covers this one can be lost on Android, so it is made again as the page closes.
   const cardY = useRef<number | null>(null);
+  // Card on file is scrolled to under the Back bar, never behind it.
+  const barHeight = useRef(0);
+  barHeight.current = useBackBarHeight();
   const againOnAddClose = useRef(place.addCard === true);
   const cardDrawn = useCallback(
     (e: LayoutChangeEvent) => {
-      cardY.current = Math.max(0, e.nativeEvent.layout.y - 8);
+      cardY.current = Math.max(0, e.nativeEvent.layout.y - 8 - barHeight.current);
       if (scrolledToCard.current) return;
       scrolledToCard.current = true;
       scrollTarget.current = cardY.current;
@@ -260,6 +263,7 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
 
   return (
     <>
+      <BackOver title="My membership" scrolled={band.scrolled} onClose={onClose} />
       <ScrollView
         ref={scroller}
         testID="membership-scroll"
@@ -353,7 +357,6 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
           />
         )}
       </ScrollView>
-      <BackOver title="My membership" scrolled={band.scrolled} onClose={onClose} />
       <ReceiptBox
         opened={opened}
         onAgain={(o) => void openReceipt(o.number, o.refund)}

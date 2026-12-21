@@ -55,7 +55,14 @@ export function useBandScrolled(): { scrolled: boolean; onScroll: (event: Native
   };
 }
 
-/** The Back button over the band, and the page's title in a bar behind it once the band has scrolled away. */
+/** How much of the top of the page the Back bar covers once the band has scrolled away: a place scrolled to for the member
+ *  (a class or an event a notification opened, Card on file) is scrolled this much less, so it shows under the bar. */
+export function useBackBarHeight(): number {
+  return useSafeAreaInsets().top + BACK_BAR;
+}
+
+/** The Back button over the band, and the page's title in a bar behind it once the band has scrolled away. Drawn before the
+ *  list, so a screen reader reaches Back first, and held over it. */
 export function BackOver({ title, scrolled, onClose }: { title: string; scrolled: boolean; onClose: () => void }) {
   const top = useSafeAreaInsets().top;
   return (
@@ -148,6 +155,8 @@ const styles = StyleSheet.create({
   shade: { textShadowColor: colours.wordShadow, textShadowRadius: 8 },
   back: {
     position: "absolute",
+    zIndex: 3,
+    elevation: 3,
     left: sizes.edge,
     width: sizes.press,
     height: sizes.press,
@@ -160,6 +169,8 @@ const styles = StyleSheet.create({
   },
   bar: {
     position: "absolute",
+    zIndex: 2,
+    elevation: 2,
     top: 0,
     left: 0,
     right: 0,

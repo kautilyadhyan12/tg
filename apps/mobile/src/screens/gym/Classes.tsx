@@ -17,7 +17,7 @@ import { colours, sizes } from "../../look/colours";
 import { PAGE_FILL } from "../../look/sizing";
 import { Icon } from "../../look/Icon";
 import { Sheet } from "../../look/Sheet";
-import { BackOver, EmptyBox, StickerTop, ZoneLine, gymPage, useBandScrolled } from "../../look/StickerTop";
+import { BackOver, EmptyBox, StickerTop, ZoneLine, gymPage, useBackBarHeight, useBandScrolled } from "../../look/StickerTop";
 import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { NO_ANSWER } from "../SignIn";
@@ -25,7 +25,6 @@ import { SignToBook } from "./Agreement";
 import {
   EARLIER_CANCELLED,
   MORE_CLASSES,
-  NO_CLASSES,
   actionsOf,
   askedLate,
   byDay,
@@ -34,6 +33,7 @@ import {
   couldNotRead,
   dayHeading,
   emptyWeek,
+  noClassesTitle,
   bookAsk,
   feeLines,
   lateFee,
@@ -102,13 +102,16 @@ function ClassesBody({ place, onClose, bottom, onSignAgreement, readAgain }: { p
   const dayAt = useRef(new Map<string, number>());
   const boxAt = useRef<{ day: string; y: number; first: boolean } | null>(null);
   const scrolledTo = useRef(false);
+  // Scrolled to under the Back bar, never behind it.
+  const barHeight = useRef(0);
+  barHeight.current = useBackBarHeight();
   const toAsked = useCallback(() => {
     const box = boxAt.current;
     const day = box === null ? undefined : dayAt.current.get(box.day);
     if (scrolledTo.current || box === null || day === undefined) return;
     scrolledTo.current = true;
     // The first class of its day keeps the day's heading above it on the screen.
-    scroller.current?.scrollTo({ y: Math.max(0, box.first ? day : day + box.y - 8), animated: true });
+    scroller.current?.scrollTo({ y: Math.max(0, (box.first ? day : day + box.y - 8) - barHeight.current), animated: true });
   }, []);
   const [busyId, setBusyId] = useState<string | null>(null);
   // What the server last said about a class, by its id, over the list as it was read.
@@ -263,6 +266,7 @@ function ClassesBody({ place, onClose, bottom, onSignAgreement, readAgain }: { p
 
   return (
     <>
+      <BackOver title="Classes" scrolled={band.scrolled} onClose={onClose} />
       <ScrollView ref={scroller} style={styles.grow} contentContainerStyle={[gymPage.list, { paddingBottom: bottom + 24 }]} scrollEventThrottle={32} onScroll={band.onScroll}>
         <StickerTop sticker="topclasses" eyebrow={place.name} title="Classes" bleed />
         <View style={[gymPage.box, styles.weekRow]}>
@@ -311,7 +315,7 @@ function ClassesBody({ place, onClose, bottom, onSignAgreement, readAgain }: { p
           </Card>
         ) : days.length === 0 ? (
           <EmptyBox
-            bold={NO_CLASSES}
+            bold={noClassesTitle(week)}
             soft={emptyWeek(week, place.name)}
             button={
               last
@@ -376,7 +380,6 @@ function ClassesBody({ place, onClose, bottom, onSignAgreement, readAgain }: { p
           </>
         )}
       </ScrollView>
-      <BackOver title="Classes" scrolled={band.scrolled} onClose={onClose} />
       <Sheet
         open={bookBox !== null}
         place="middle"

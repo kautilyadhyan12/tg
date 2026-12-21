@@ -529,11 +529,11 @@ describe("the restyled page keeps every button (43f-ii)", () => {
     await openMembership(server.ask, IRON);
     await page().findByText("Ten Classes");
     expect(buttonNames(page().getAllByRole("button"))).toEqual([
+      "Back",
       "View receipt #12 for Gold Monthly",
       "View receipt #11 for Gold Monthly",
       "Cancel membership: Gold Monthly",
       "View receipt #12 for Ten Classes",
-      "Back",
     ]);
   });
   it("empty: Back", async () => {

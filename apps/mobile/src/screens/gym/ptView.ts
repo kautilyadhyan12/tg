@@ -75,7 +75,7 @@ export function payText(view: MemberPtResponse, day: Day, orgType: unknown): Pay
       box: { name: pays.membership, line: `Sessions left ${periodWords(limit.period, day.localDate, view.today)}`, fact: `${String(limit.left)} of ${String(limit.limit)}` },
     };
   }
-  if (pays.sessionsLeft === null) return { text: `Personal training is included in your membership: ${pays.membership}.`, can: true, box: { name: pays.membership, line: "Personal training is included", fact: "Included" } };
+  if (pays.sessionsLeft === null) return { text: `Personal training is included in your membership: ${pays.membership}.`, can: true };
   const left = pays.sessionsLeft === 1 ? "1 session left" : `${String(pays.sessionsLeft)} sessions left`;
   // The pack pays because the membership's own sessions for that week or month are used.
   const why =
