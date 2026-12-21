@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { AGREEMENT_AGREE_LABEL, type ForSaleLine } from "@app/shared";
+import type { ForSaleLine } from "@app/shared";
 import { App } from "../../src/App";
-import { BANK_CARD_REFUSED, BANK_CLOSED, BANK_NO, BANK_NOT_REACHED, BANK_TITLE, CHARGING, CHECKING_BANK, PAID_TITLE } from "../../src/screens/gym/buyView";
+import { BANK_CARD_REFUSED, BANK_CLOSED, BANK_NO, BANK_NOT_REACHED, BANK_TITLE, CHARGING, CHECKING_BANK, PAID_TITLE, agreeAndChargeWords } from "../../src/screens/gym/buyView";
 import { UPDATE_CARD } from "../../src/screens/gym/cardView";
 import type { Ask } from "../../src/session/calls";
 import { fakeServer, kept, memoryStore, tokens, type Reply } from "../kit";
@@ -68,8 +68,7 @@ async function openGoldPage(ask: Ask, gold: ForSaleLine) {
   await fireEvent.press(await screen.findByLabelText("Buy a membership or pack at Iron House"));
   await fireEvent.press(await within(screen.getByTestId("buy-page")).findByLabelText("Buy Gold Monthly, $49.99"));
   await fireEvent.changeText(await screen.findByLabelText("Full name"), "Asha Walk");
-  await fireEvent.press(screen.getByLabelText(AGREEMENT_AGREE_LABEL));
-  await fireEvent.press(screen.getByLabelText(gold.charge ?? ""));
+  await fireEvent.press(screen.getByLabelText(agreeAndChargeWords(gold.charge ?? "")));
 }
 const pay = async () => {
   await fireEvent.press(screen.getByLabelText("Pay $49.99 for Gold Monthly"));

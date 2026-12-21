@@ -42,9 +42,10 @@ export const WHO_SIGNS = "Who is signing?";
 export const SIGNER_LABELS: Readonly<Record<DeskSigner, string>> = { person: "Me", guardian: "My parent or guardian" };
 export const NOT_READY = "Type the full name and tick the box to pay.";
 export const NOT_READY_WHO = "Choose who is signing, type the full name and tick the box to pay.";
-/** A repeating membership with the gym's agreement: two ticks, the agreement's and the card's. */
-export const NOT_READY_BOTH = "Type the full name and tick both boxes to pay.";
-export const NOT_READY_WHO_BOTH = "Choose who is signing, type the full name and tick both boxes to pay.";
+/** A repeating membership with the gym's agreement: ONE tick, whose sentence agrees to the agreement and then, word for
+ *  word the server's, to the card's charges (Kd, 43g). */
+export const AGREE_AND_CHARGE = "I have read and agree to the membership agreement above.";
+export const agreeAndChargeWords = (charge: string): string => `${AGREE_AND_CHARGE} ${charge}`;
 export const NOT_READY_CARD = "Tick the box to pay.";
 export const PAID_WITH = "Paid with";
 export const CHARGING = "Charging your card…";
@@ -188,10 +189,9 @@ export function paidHow(line: Pick<ForSaleLine, "repeats" | "charge">, view: Pic
 }
 
 /** Under Pay while it cannot be pressed yet: what is still to do. */
-export function notReadyLine(agreement: boolean, card: boolean, signerKnown: boolean): string {
+export function notReadyLine(agreement: boolean, signerKnown: boolean): string {
   if (!agreement) return NOT_READY_CARD;
-  if (!card) return signerKnown ? NOT_READY : NOT_READY_WHO;
-  return signerKnown ? NOT_READY_BOTH : NOT_READY_WHO_BOTH;
+  return signerKnown ? NOT_READY : NOT_READY_WHO;
 }
 
 /** "$15.00 paid. Day pass is yours.", where whether an agreement was signed is not known here. */

@@ -6,10 +6,8 @@ import { myMembershipReadPath } from "../src/screens/gym/membershipView";
 import {
   CARD_NOT_TAKEN,
   NOT_READY,
-  NOT_READY_BOTH,
   NOT_READY_CARD,
   NOT_READY_WHO,
-  NOT_READY_WHO_BOTH,
   notReadyLine,
   paidHow,
   buyBody,
@@ -171,11 +169,10 @@ describe("a repeating membership, paid with the card saved in the app (20i-i)", 
   });
 
   it("under Pay: what is still to do, by what the page asks", () => {
-    expect(notReadyLine(false, true, true)).toBe(NOT_READY_CARD);
-    expect(notReadyLine(true, true, true)).toBe(NOT_READY_BOTH);
-    expect(notReadyLine(true, true, false)).toBe(NOT_READY_WHO_BOTH);
-    expect(notReadyLine(true, false, true)).toBe(NOT_READY);
-    expect(notReadyLine(true, false, false)).toBe(NOT_READY_WHO);
+    // One tick, with or without a card to charge (43g): never "both boxes".
+    expect(notReadyLine(false, true)).toBe(NOT_READY_CARD);
+    expect(notReadyLine(true, true)).toBe(NOT_READY);
+    expect(notReadyLine(true, false)).toBe(NOT_READY_WHO);
   });
 });
 
