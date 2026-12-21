@@ -1825,11 +1825,13 @@ export class MovementMatcher {
   }
 
   /** A reading from the rep's deepest frame on, over the way back up and the moment after (`at` "after the bottom", 54s-ii):
-   *  its furthest the way the rule asks, the most for "at least" and the least for "at most". A thruster's arms straighten
-   *  overhead as its squat stands. For a rule the camera must see: seen past its line it stands, whatever went unread; short of
-   *  it, where the readings broke off there (`brokenFrom`), nothing is decided: a proper thruster whose hands rose above the top
-   *  of the picture as the bar locked out was told to straighten its arms (54s-ii's review). A rule read only where seen keeps
-   *  what was seen: another movement's arms that never rose stay another movement, silent. */
+   *  the most it reached there, against either bound. "At least": it got there (a thruster's arms straighten overhead as its
+   *  squat stands). "At most": it never went past (54t-i: a swing's bell rises to the chest or the eyes, never overhead as a
+   *  snatch's does; read as the least there, until 54t-i, which no movement did, a bell that passed the line on its way to
+   *  lockout read as kept under it, from the frames before). For a rule the camera must see: seen past its line it stands,
+   *  whatever went unread; short of it, where the readings broke off there (`brokenFrom`), nothing is decided: a proper thruster
+   *  whose hands rose above the top of the picture as the bar locked out was told to straighten its arms (54s-ii's review). A
+   *  rule read only where seen keeps what was seen: another movement's arms that never rose stay another movement, silent. */
   private afterBottom(rule: MovementRule, samples: readonly Sample[], rep: Rep): number | null {
     let deepest: Sample | null = null;
     for (const s of samples) if (s.drop !== null && (deepest === null || s.drop > (deepest.drop ?? Number.NEGATIVE_INFINITY))) deepest = s;
@@ -1840,8 +1842,9 @@ export class MovementMatcher {
       return s.t >= from && v !== null ? [v] : [];
     });
     if (read.length === 0) return null;
-    const furthest = rule.atLeast !== undefined ? Math.max(...read) : Math.min(...read);
-    const settled = rule.atLeast !== undefined ? furthest >= rule.atLeast : furthest <= (rule.atMost ?? Number.POSITIVE_INFINITY);
+    const furthest = Math.max(...read);
+    // Past its line it is decided whatever more pictures would show; within it, only a reading that did not break off.
+    const settled = rule.atLeast !== undefined ? furthest >= rule.atLeast : furthest > (rule.atMost ?? Number.POSITIVE_INFINITY);
     return settled || !mustSee(rule) || !this.brokenFrom(rule, samples, from, rep) ? furthest : null;
   }
 

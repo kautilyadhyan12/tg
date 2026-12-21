@@ -1097,7 +1097,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
         - 54s-ii. [x] **The squat into a press** — merged 2026-12-12 (PR #806).
     - 54x. [x] **Each replayed video read once** — merged 2026-12-13 (PR #813).
     - 54t. **The fast lifts:**
-        - 54t-i. [ ] **Kettlebell swings and the kettlebell snatch** (3).
+        - 54t-i. [x] **Kettlebell swings and the kettlebell snatch** — merged 2026-12-21 (PR #869).
         - 54t-ii. [ ] **Cleans** (4): clean and jerk, hang power clean, dumbbell power clean, sumo deadlift high pull.
         - 54t-iii. [ ] **Snatches** (4): power, squat, dumbbell squat, snatch balance.
     - 54u. [ ] **The bar-facing burpee** (1).

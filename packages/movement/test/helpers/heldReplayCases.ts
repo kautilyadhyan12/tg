@@ -179,6 +179,21 @@ export const HELD_CASES: readonly HeldCase[] = [
   { name: "thruster", videos: 8, untried: ["nearer: thruster_barbell_4 0.3-7.2 s"] },
   // The Sots press (ROADMAP 54s-ii): Kd's two Sots press videos.
   { name: "sots-press", videos: 2 },
+  // The swing (ROADMAP 54t-i): Kd's two-handed and one-handed swings, six people. One row written on another movement's video:
+  // the bearded man's kettlebell snatch done twice as slowly, his bell locking out after the swing's one second's look, counted
+  // two (scripts/movementVideos.ts says why).
+  { name: "swing", videos: 6, open: ["twice as slow: fresh_snatch_kettlebell"] },
+  // The kettlebell snatch (ROADMAP 54t-i): the bearded man's four snatches, side on; the woman facing the phone is written on
+  // her video, never judged as filmed by the replays. His snatches fill the picture, his feet and his bell beyond it, and cannot
+  // be drawn nearer (the replay grows a body only while it stays whole).
+  // Kd's own floor video ending as he comes to the phone, the body out of the picture in the middle of a rep the snatch had begun
+  // (its standing reads the knees and hips only where seen), told "Keep your whole body in view." under five replays, written on it.
+  {
+    name: "kettlebell-snatch",
+    videos: 1,
+    untried: ["nearer: fresh_snatch_kettlebell"],
+    told: ["farther: usual_v10", "tilted left: usual_v10", "uneven: usual_v10", "passer-by: usual_v10", "passer-by at the bottom: usual_v10"],
+  },
 ];
 
 /** The squat on every other movement's video (helpers/replayProofs.ts): the rows written on them, "<replay>: <label>".

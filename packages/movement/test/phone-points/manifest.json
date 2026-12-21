@@ -740,6 +740,14 @@
    "kept": "ed2eb891d210dd75e5a6344b5c53949234a853c74681f0a0bd5c44bfc0a91c3a",
    "pictures": "679b0f776f327c3d6b8acb1dd08820882bda2d44214fbfb2080c84226c478999"
   },
+  "snatch_kettlebell_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "5fb72e58466c52f6d38912da2c3d156e401022e2a7a6ea49c15b08d726938b4b",
+   "pictures": "ae6fd650ae340ed288be5742509aa36b7b498dd6f45915fe9851b19f669bb992"
+  },
+  "snatch_kettlebell_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "83306e8a09a18997fdb9dad63f0aab0bc2f2553d19283c1d32f828e563a7e195",
+   "pictures": "f602412932ee4147d080793fa0b5695ac12d6c4bb48e50ad08ab5467bf314645"
+  },
   "sots_press_barbell_1.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "98279f959ecddb1969a29b2c1bdb632c367779a270d09232387d0151a3321221",
    "pictures": "4ab8c92c9dcf7aa3e9cf4cb0af60be0599289ea086feed744817e302607e6327"
@@ -891,6 +899,14 @@
   "swing_kettlebell.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "022272884c1bf5d0b7aaabeb62bd536086cdc31c4a88bdb015cb1a8621a62997",
    "pictures": "4d9a446a5b3c479188251626cebcdbf588326f7fa48b4cce50bc665fe9fefeb8"
+  },
+  "swing_one_hand_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "3d8db3e57aeb7d4f4f3cbc9155b85eccf49fdd127b92daea56c89384d7d4121e",
+   "pictures": "5a67c9fa675271f01ea917a70224c1debb0beb0b632df62d1fc956068660d9c2"
+  },
+  "swing_one_hand_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "d6df71cb97b53463895084dd9368ba00df856b14787bf167bb8f910409082813",
+   "pictures": "52f786363ac88c45c15aadfe7cd47865e2522fbfb5363eaca1d3515339bdc19d"
   },
   "thruster_barbell_1.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "5dece79ca848ca4d2c6484285f1e87f0c1c7c0736125aee53645c76e8506a637",

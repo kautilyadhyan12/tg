@@ -8,7 +8,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { FOOT_LEAST, LIFT_CEILING, MOVEMENTS, footDrive, holds, openRow, proofTable, readMovement, replayTable, withNumbers, type Fitted } from "./movementCheck.js";
+import { FOOT_LEAST, LIFT_CEILING, MOVEMENTS, alsoOf, footDrive, holds, openRow, proofTable, readMovement, replayTable, sharedWith, withNumbers, type Fitted } from "./movementCheck.js";
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { write: { type: "boolean", default: false }, replays: { type: "boolean", default: false } } });
 const name = positionals[0] ?? "squat";
@@ -55,6 +55,10 @@ console.log(`\nThe most any set of numbers (all people, or one left out) counted
 
 if (values.write) {
   const people = folds.map((f) => f.person);
+  // A match rule the movement shares with another's people (`alsoFrom`) is set from both (54t-i's review, L4).
+  const also = alsoOf(movement);
+  const alsoPeople = also === null ? 0 : new Set(also.videos.map((v) => v.entry.person)).size;
+  const peopleWords = (n: number): string => `${String(n)} ${n === 1 ? "person's" : "people's"}`;
   const words = (f: Fitted): string => {
     const rule = movement.rules.find((r) => r.name === f.rule);
     if (rule?.standard?.room === "none" && rule.role === "match") {
@@ -79,7 +83,8 @@ if (values.write) {
         : rule?.role === "count" && rule.read.kind === "drop" && footDrive(movement)
           ? `, never under FOOT_LEAST (scripts/movementCheck.ts, ${String(FOOT_LEAST)}: a rep starts above where the heel rests between reps)`
           : "";
-    return `Set by movement-check from ${String(people.length)} people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), ${String(f.reps)} reps: ${how} (${num(Math.round(f.from * 100) / 100)}; standing ${num(Math.round(f.standing * 100) / 100)})${ceiling}.`;
+    const whose = rule !== undefined && also !== null && sharedWith(also, rule) ? `${peopleWords(people.length + alsoPeople)} videos (${String(people.length)} of its own, the ${also.movement.name}'s ${String(alsoPeople)}; scripts/movementVideos.ts)` : `${peopleWords(people.length)} videos (scripts/movementVideos.ts)`;
+    return `Set by movement-check from ${whose}, as filmed and as each replay that sets numbers (scripts/replays.ts), ${String(f.reps)} reps: ${how} (${num(Math.round(f.from * 100) / 100)}; standing ${num(Math.round(f.standing * 100) / 100)})${ceiling}.`;
   };
   const out = withNumbers(movement, fitted);
   const json = { ...out, rules: out.rules.map((r) => ({ ...r, from: words(fitted.find((f) => f.rule === r.name) ?? { rule: r.name, bound: 0, from: 0, standing: 0, reps: 0 }) })) };

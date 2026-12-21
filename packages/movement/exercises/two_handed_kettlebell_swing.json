@@ -1,0 +1,76 @@
+{
+  "format": 1,
+  "id": "two_handed_kettlebell_swing",
+  "version": 1,
+  "movement": "swing",
+  "research": "Kd's research file \"Two-Handed Kettlebell Swing\" (his folder, Kettlebells/Two-Handed Kettlebell Swing), its nine common mistakes; its clip is made from Two-Handed Kettlebell Swing.mp4, filmed side on (54t-i, 2026-12-21).",
+  "cue": {
+    "words": "Hike the bell back between your legs, then snap your hips and let it float to chest height.",
+    "source": "Research file, execution: \"Hike back: let the bell swing back between your legs\"; \"Snap your hips: drive your hips forward explosively\"; \"Float the bell: the bell rises to chest or shoulder height\"."
+  },
+  "mistakes": [
+    {
+      "id": "knees_bend_too_much",
+      "name": "Bending the knees too much",
+      "source": "Research file: \"Squatting the swing: Dropping your hips down and bending your knees too much turns it into a squat, so the bell doesn't gain much momentum. It should be a hip hinge, with a push of your hips back.\"",
+      "camera": "counting",
+      "rule": "hips sink little"
+    },
+    {
+      "id": "arms_lift",
+      "name": "Lifting the bell with the arms",
+      "source": "Research file: \"Lifting the bell with your arms and shoulders: This tires your shoulders and takes work away from your glutes. Let your arms act as ropes, and let the hips send the bell up.\"",
+      "camera": "cannot see",
+      "why": "The camera sees where the arms go, not what lifts them: a bell sent up by the hips and one raised by the shoulders travel the same path, and no video in Kd's folders shows the arms doing the work."
+    },
+    {
+      "id": "leans_back_top",
+      "name": "Leaning back at the top",
+      "source": "Research file: \"Leaning back at the top: Over-extending the lower back strains the spine. Finish in a tall standing plank, with your ribs down and your glutes squeezed.\"",
+      "camera": "not checked",
+      "why": "The camera's lean of the trunk has no direction, so side on a lean back at the top reads as a lean forward (54k-ii); standing tall at the top, the trunk within 20 degrees of upright, is the movement's own, and the lower back's arch is not in what the pose model gives."
+    },
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file: \"Rounding the lower back: This is the most dangerous fault, especially at the bottom of the swing. Keep your back flat and your chest up through the whole rep.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+    },
+    {
+      "id": "heels_lift",
+      "name": "Heels lifting",
+      "source": "Research file: \"Letting the bell pull you forward: This pulls you onto your toes. Keep your weight in your mid-foot and heels, and your shins near vertical.\"",
+      "camera": "cannot see",
+      "why": "On proper squats the heel point alone reads up to 11.5 cm above where it stood, its toes down, from a phone on the floor, and up to 5.1 cm from hip height: a heel lifted less than that cannot be told from the pose model's own wander (measured 2026-11-22). At the bottom of a swing the bell swings back past the feet."
+    },
+    {
+      "id": "swings_too_high",
+      "name": "Swinging the bell too high",
+      "source": "Research file: \"Swinging the bell too high: Raising the bell overhead takes work away from your hips and strains your shoulders. Chest to eye height is plenty.\"",
+      "camera": "counting",
+      "rule": "bell below overhead"
+    },
+    {
+      "id": "no_hike",
+      "name": "Not hiking the bell back",
+      "source": "Research file: \"Not hiking the bell back: Letting the bell drop low or far from your thighs on the backswing pulls your back out of position. Keep the bell high between your legs.\"",
+      "camera": "not checked",
+      "why": "The bell is not a body point: the camera sees the hands that hold it, and Kd's six swingers' hands sit 0.65 to 0.96 of a leg above the floor at the bottom (measured 2026-12-21), proper swings all; no video shows a bell dropped low or held far from the thighs to set a line from."
+    },
+    {
+      "id": "head_drops",
+      "name": "Dropping the head or craning the neck",
+      "source": "Research file: \"Looking down: This rounds your upper back. Look straight ahead.\"",
+      "camera": "cannot see",
+      "why": "No measure reads the head: the pose model's face points are not used for form, and the neck's line against the back is not in what it gives."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Going too heavy: A bell that is too heavy pulls you out of position and puts the load on your lower back. Start light and master the hinge.\"",
+      "camera": "cannot see",
+      "why": "The camera sees the body, not the weight. What a weight too heavy does to the body is under its own name."
+    }
+  ]
+}
