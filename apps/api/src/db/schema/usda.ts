@@ -20,7 +20,7 @@ export const usdaFoods = pgTable(
     /** USDA's own id, unique across both releases — SR Legacy runs from 167512,
      *  the survey release from 2705383 — so it is the importer's upsert key. */
     fdcId: integer("fdc_id").primaryKey(),
-    release: text("release").notNull(), // sr_legacy | fndds
+    release: text("release").notNull(), // sr_legacy | fndds | cofid (the UK's table, ROADMAP 43d)
     description: text("description").notNull(),
     /** The description as the search reads it, accents folded and in lower case
      *  (`usdaSearchText`, which reads a typed query too). The index is built
@@ -56,7 +56,7 @@ export const usdaFoods = pgTable(
     search: tsvector("search").generatedAlwaysAs(sql`to_tsvector('english', "search_text")`),
   },
   (t) => [
-    check("usda_foods_release_check", sql`${t.release} IN ('sr_legacy', 'fndds')`),
+    check("usda_foods_release_check", sql`${t.release} IN ('sr_legacy', 'fndds', 'cofid')`),
     check("usda_foods_word_count_check", sql`${t.wordCount} > 0`),
     check("usda_foods_serving_grams_check", sql`${t.servingGrams} > 0`),
     index("usda_foods_search_idx").using("gin", t.search),

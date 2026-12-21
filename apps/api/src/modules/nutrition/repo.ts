@@ -1186,7 +1186,7 @@ async function usdaFoodsForWords(sql: SqlOrTx, words: readonly string[], limit: 
     ORDER BY (search_text = ${typed} OR search_text LIKE ${`${typed},%`} OR search_text = ${single} OR search_text LIKE ${`${single},%`}) DESC,
              (search_text LIKE ${`${typed}%`} OR search_text LIKE ${`${single}%`}) DESC,
              (first_word = ${firstWord} OR first_word = ${firstSingle}) DESC,
-             (release = 'fndds') DESC, word_count ASC, fdc_id ASC
+             (release = 'fndds') DESC, (release = 'cofid') ASC, word_count ASC, fdc_id ASC
     LIMIT ${limit}`;
   return rows.map(usdaRow);
 }
@@ -1257,6 +1257,10 @@ export async function usdaFoodForScan(
         AND (search_text = ${named} OR search_text LIKE ${`${named},%`}
              OR to_tsvector('english', first_word) @@ to_tsquery('english', ${words.join(" | ")}))
         AND kcal IS NOT NULL AND protein_g IS NOT NULL AND carbs_g IS NOT NULL AND fat_g IS NOT NULL
+        -- USDA's two releases only: the scan's rules were made and checked on their names. The UK's
+        -- table (ROADMAP 43d) is for the search; read by these rules a plate's "Whole chicken" was
+        -- its raw chicken and a "Grilled sausage" its beef sausage.
+        AND release <> 'cofid'
     )
     SELECT fdc_id, release, description, kcal, protein_g, carbs_g, fat_g, fiber_g, serving_grams, serving_unit,
            CASE step WHEN 0 THEN 'name' WHEN 1 THEN 'head' ELSE 'words' END AS match
@@ -1270,13 +1274,15 @@ export async function usdaFoodForScan(
 }
 
 /** The release a canonical names. The table stores SR Legacy as `sr_legacy`;
- *  a canonical spells it `sr`, as the curated list's citations do. */
+ *  a canonical spells it `sr`, as the curated list's citations do. `cofid` is the UK's
+ *  table (ROADMAP 43d), ranked after USDA's two where a search finds both. */
 const CANONICAL_RELEASES: ReadonlyMap<string, string> = new Map([
   ["sr", "sr_legacy"],
   ["fndds", "fndds"],
+  ["cofid", "cofid"],
 ]);
 
-const USDA_CANONICAL = /^usda_(sr|fndds)_(\d{1,10})$/;
+const USDA_CANONICAL = /^usda_(sr|fndds|cofid)_(\d{1,10})$/;
 
 /** `usda_foods.fdc_id` is an `integer` column, so an id past its range is not a
  *  food — and asking anyway is not a miss but a database error ("value
@@ -1287,7 +1293,7 @@ const MAX_FDC_ID = 2_147_483_647;
 /** `usda_sr_167512` / `usda_fndds_2710472`. A saved meal keeps this, and comes
  *  back to the same row for as long as the release carries it. */
 export const usdaCanonical = (row: { fdcId: number; release: string }): string =>
-  `usda_${row.release === "fndds" ? "fndds" : "sr"}_${String(row.fdcId)}`;
+  `usda_${row.release === "fndds" || row.release === "cofid" ? row.release : "sr"}_${String(row.fdcId)}`;
 
 /** A canonical of the USDA table, read: its release and id, or null. */
 function usdaCanonicalParts(canonical: string): { release: string; fdcId: number } | null {

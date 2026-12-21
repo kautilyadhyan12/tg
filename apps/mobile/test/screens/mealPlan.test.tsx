@@ -754,7 +754,7 @@ describe("building your own plan (34e-ii-b)", () => {
   };
   const addOatsFromSearch = async () => {
     await fireEvent.changeText(await screen.findByLabelText("Search food"), "oats");
-    await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup, USDA" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Add Oats, rolled · 307 kcal" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Save to your plan" }));
   };

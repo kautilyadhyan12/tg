@@ -71,6 +71,20 @@ function recordingOff(): FoodSearchProvider & { asked: string[]; silent: string[
 /** ROADMAP 43c's foods: a dish kept under one spelling, and two foods one letter apart. */
 const SPELT = { biryani: 90_000_240, lamb: 90_000_241, lam: 90_000_242, curry: 90_000_243, sauce: 90_000_244, chili: 90_000_245 } as const;
 
+/** ROADMAP 43d: dishes of the UK's table, named as the table names them, each with a word of the
+ *  brief's 25 (words people searched for and found nothing). Raita holds milk. */
+const UK = { raita: 90_000_260, gulab: 90_000_261, vindaloo: 90_000_262, aloo: 90_000_263, bhindi: 90_000_264, korma: 90_000_265 } as const;
+const UK_DISHES: readonly (readonly [number, string, string])[] = [
+  [UK.raita, "Raita, yogurt and gram flour, homemade", "raita"],
+  [UK.gulab, "Gulab jamen/jambu, homemade", "gulab"],
+  [UK.vindaloo, "Curry, lamb vindaloo, homemade", "vindaloo"],
+  [UK.aloo, "Methi aloo, homemade", "aloo"],
+  [UK.bhindi, "Curry, bhindi subji, homemade", "bhindi"],
+  [UK.korma, "Quorn korma", "korma"],
+];
+/** The UK's table gives no household measure: its foods are served by the gram. */
+const ukFixture = (fdcId: number, description: string): UsdaEntry => ({ ...fixture(fdcId, description), portions: [] });
+
 /** More USDA foods for one word than the web's box of 15 holds. */
 const RESERVE_FIXTURES = 16;
 
@@ -123,6 +137,7 @@ d("a USDA food through the food routes (real Postgres)", () => {
           fixture(SPELT.chili, "Zqxchili biryani"),
         ],
       ],
+      ["cofid", UK_DISHES.map(([id, name]) => ukFixture(id, name))],
     ]);
     app = await buildApp(loadConfig(env), { redis: createMemoryRedis(), nutrition: { foodSearchProvider: off } });
     cookieA = await session("usda7a-alice@example.com");
@@ -133,6 +148,42 @@ d("a USDA food through the food routes (real Postgres)", () => {
     if (app !== undefined) await app.close();
     await clean();
     await sql.end({ timeout: 5 });
+  });
+
+  describe("the UK's dishes beside USDA's foods (ROADMAP 43d)", () => {
+    const search = async (query: string): Promise<(FoodReference & { packaged?: unknown })[]> => {
+      const res = await inject("GET", `/v1/nutrition/foods?q=${encodeURIComponent(query)}&limit=10`, cookieA);
+      expect(res.statusCode, res.body).toBe(200);
+      return res.json<{ items: (FoodReference & { packaged?: unknown })[] }>().items;
+    };
+
+    // The worst thing: a dish shown with no allergen when it holds milk, nuts or gluten. The table
+    // gives no allergen list, so a dish carries none, and the phone never reads an empty list as
+    // "No allergens listed": it shows what a USDA food shows.
+    it("never gives a dish that holds milk an empty allergen list", async () => {
+      const raita = (await search("raita")).find((i) => i.canonical === `usda_cofid_${String(UK.raita)}`);
+      expect(raita).toBeDefined();
+      expect(raita).not.toHaveProperty("packaged");
+      expect(JSON.stringify(raita)).not.toMatch(/allergen/i);
+    });
+
+    it("finds five of the words people searched for and found nothing, each a dish of the UK's table", async () => {
+      for (const [id, name, word] of UK_DISHES.slice(1)) {
+        const found = (await search(word)).find((i) => i.canonical === `usda_cofid_${String(id)}`);
+        expect(found, word).toMatchObject({ name, source: "usda", kcal: PER_100G.kcal, proteinG: PER_100G.proteinG, serving: 100, unit: "g" });
+      }
+    });
+
+    it("keeps the dish where it came from, so a meal logged with it comes back to the same row", async () => {
+      const canonical = `usda_cofid_${String(UK.vindaloo)}`;
+      const res = await inject("POST", "/v1/nutrition/meals", cookieA, {
+        mealName: "Zqxroute UK lunch", takenAt: new Date().toISOString(), items: [{ canonical, grams: 150 }],
+      });
+      expect(res.statusCode, res.body).toBe(201);
+      const meal = res.json<{ meal: { items: Record<string, unknown>[] } }>().meal;
+      // 150 g of the fixture: 213 × 1.5 = 319.5 → 320 kcal.
+      expect(meal.items[0]).toMatchObject({ canonical, name: "Curry, lamb vindaloo, homemade", nutritionSource: "usda", gramsPoint: 150, kcalPoint: 320 });
+    });
   });
 
   it("finds the food, names USDA as its source, and gives it the measure USDA lists", async () => {
@@ -200,8 +251,8 @@ d("a USDA food through the food routes (real Postgres)", () => {
       for (const typed of ["biriyani", "briyani", "Biriyani"]) {
         expect(await usdaFor(typed), typed).toContain(canonical(SPELT.biryani));
       }
-      // One word of two misspelt, the other kept.
-      expect(await usdaFor("chilli zqxcurry")).toContain(canonical(SPELT.curry));
+      // One word of two misspelt, the other kept ("chilli" is a word of the UK table since 43d).
+      expect(await usdaFor("chiili zqxcurry")).toContain(canonical(SPELT.curry));
       // The nearest of two list words: one slip, never two.
       const near = await usdaFor("zqxlammb");
       expect(near).toContain(canonical(SPELT.lamb));

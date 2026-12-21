@@ -3,6 +3,7 @@ import { AppState } from "react-native";
 import { mealTypeAtHour, type Meal, type NutritionTargetsResponse, type RecentFood } from "@app/shared";
 import { mealTypeName } from "../../src/screens/food/day";
 import { App } from "../../src/App";
+import { Credits } from "../../src/screens/food/SourceLine";
 import type { TextStore } from "../../src/screens/food/outbox";
 import type { Ask, AskInit } from "../../src/session/calls";
 import { RAVI, fakeServer, foodWeekReply, kept, lost, memoryStore, setupAnswers, tokens, type Reply, type Route } from "../kit";
@@ -226,7 +227,7 @@ async function addOats() {
   await foodTab("Meals");
   await fireEvent.press(await screen.findByRole("button", { name: "Add to Breakfast" }));
   await fireEvent.changeText(screen.getByLabelText("Search food"), "oats");
-  await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup, USDA" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup" }));
   const add = await screen.findByRole("button", { name: "Add Oats, rolled · 307 kcal" });
   await fireEvent.press(add);
   // On the meal's list; then one save keeps the meal (Kd, 2026-10-30).
@@ -381,12 +382,18 @@ describe("what the numbers are, and where they come from", () => {
     expect(screen.queryByText(/USDA FoodData Central/)).toBeNull();
   });
 
-  it("a USDA food on the day carries USDA's credit, and a hand-checked food in the search reads Verified", async () => {
+  it("a USDA food on the day carries USDA's credit behind the ⓘ, and a hand-checked food in the search reads Verified", async () => {
     const meal = savedMeal("44444444-4444-4444-8444-444444444444", { mealName: "Oats, rolled", takenAt: new Date().toISOString(), mealType: "breakfast" });
     const server = foodServer({ meals: [meal] }, { "/v1/nutrition/foods": ok({ items: [{ ...OATS, source: "curated" }] }) });
     await render(<App extra={extra} ask={server.ask} store={memoryStore(kept(1))} wait={noWait} mealStore={files().store} />);
     await fireEvent.press(await screen.findByRole("tab", { name: "Food" }));
+    // Kd, 2026-12-21 (43d): the credit is one small round ⓘ under the list, its words under it once pressed.
+    const info = await screen.findByRole("button", { name: "Where the food data comes from" });
+    expect(screen.queryByRole("link", { name: "USDA FoodData Central" })).toBeNull();
+    await fireEvent.press(info);
     expect(await screen.findByRole("link", { name: "USDA FoodData Central" })).toBeTruthy();
+    await fireEvent.press(info);
+    expect(screen.queryByRole("link", { name: "USDA FoodData Central" })).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Add to Breakfast" }));
     await fireEvent.changeText(screen.getByLabelText("Search food"), "oats");
     expect(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup, Verified" })).toBeTruthy();
@@ -399,7 +406,7 @@ describe("what the numbers are, and where they come from", () => {
     await fireEvent.press(await screen.findByRole("tab", { name: "Food" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Add to Breakfast" }));
     await fireEvent.changeText(screen.getByLabelText("Search food"), "oats");
-    await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup, USDA" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup" }));
   };
 
   it("a product picked in the search says what its barcode says: why to check it, and its allergens", async () => {
@@ -420,8 +427,53 @@ describe("what the numbers are, and where they come from", () => {
     await fireEvent.press(await screen.findByRole("tab", { name: "Food" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Add to Breakfast" }));
     await fireEvent.changeText(screen.getByLabelText("Search food"), "oats");
+    await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup, Packaged product" });
+    await fireEvent.press(lastInfo());
     expect(await screen.findByRole("link", { name: "Open Database License (ODbL)" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open Food Facts" })).toBeTruthy();
+  });
+});
+
+/** The ⓘ under the search's list: the last on screen, under the day's own. */
+function lastInfo(): ReturnType<typeof screen.getByRole> {
+  const last = screen.getAllByRole("button", { name: "Where the food data comes from" }).at(-1);
+  if (last === undefined) throw new Error("no ⓘ on screen");
+  return last;
+}
+
+describe("a dish of the UK's table (43d)", () => {
+  it("brings the credits into view once each time the ⓘ opens them, as they open below the screen's edge", async () => {
+    const onOpen = jest.fn();
+    await render(<Credits sources={new Set(["usda", "uk"])} onOpen={onOpen} />);
+    const info = screen.getByRole("button", { name: "Where the food data comes from" });
+    await fireEvent.press(info);
+    const words = screen.getByText(/^UK food data from/);
+    await fireEvent(words, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 80 } } });
+    await fireEvent(words, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 90 } } });
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    await fireEvent.press(info);
+    expect(screen.queryByText(/^UK food data from/)).toBeNull();
+    await fireEvent.press(info);
+    await fireEvent(screen.getByText(/^UK food data from/), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 80 } } });
+    expect(onOpen).toHaveBeenCalledTimes(2);
+  });
+
+  it("names nothing under it and carries the UK's licence behind the ⓘ", async () => {
+    const raita = { ...OATS, canonical: "usda_cofid_1101700832", name: "Raita, yogurt and gram flour, homemade", source: "usda" };
+    const server = foodServer({ meals: [] }, { "/v1/nutrition/foods": ok({ items: [raita] }) });
+    await render(<App extra={extra} ask={server.ask} store={memoryStore(kept(1))} wait={noWait} mealStore={files().store} />);
+    await fireEvent.press(await screen.findByRole("tab", { name: "Food" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Add to Breakfast" }));
+    await fireEvent.changeText(screen.getByLabelText("Search food"), "raita");
+    await screen.findByRole("button", { name: "Raita, yogurt and gram flour, homemade, 307 kcal · 1 cup" });
+    expect(screen.queryByText("USDA")).toBeNull();
+    // The worst thing: a dish that holds milk never reads as having no allergens (43d round one).
+    expect(screen.queryByText(/No allergens listed/)).toBeNull();
+    expect(screen.getByText("Have a food allergy? Always check the label.")).toBeTruthy();
+    await fireEvent.press(lastInfo());
+    expect(await screen.findByRole("link", { name: "Open Government Licence v3.0" })).toBeTruthy();
+    expect(screen.getByText(/Contains public sector information licensed under the/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "USDA FoodData Central" })).toBeNull();
   });
 });
 
@@ -503,7 +555,7 @@ describe("round one's findings, on the screen", () => {
     await fireEvent.press(await screen.findByRole("tab", { name: "Food" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Add to Breakfast" }));
     await fireEvent.changeText(screen.getByLabelText("Search food"), "oats");
-    await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup, USDA" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Add Oats, rolled" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Save meal to Breakfast" }));
     expect(await screen.findByText("1 meal is waiting for its numbers. They come once it is sent.")).toBeTruthy();
@@ -540,7 +592,7 @@ describe("the re-check's finding", () => {
     const server = await openFood({ meals: [] }, store);
     await fireEvent.press(await screen.findByRole("button", { name: "Add to Breakfast" }));
     await fireEvent.changeText(screen.getByLabelText("Search food"), "oats");
-    await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup, USDA" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Add Oats, rolled · 307 kcal" }));
     const keep = await screen.findByRole("button", { name: "Save meal to Breakfast" });
     await fireEvent.press(keep);
@@ -602,11 +654,12 @@ describe("changing a logged meal (32b-ii-a)", () => {
     await openFood({ meals: [fromPhoto] });
     await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal" }));
     expect(await screen.findByText("Porridge")).toBeTruthy();
-    expect(screen.getByText("Oats, rolled ·")).toBeTruthy();
+    // The food its numbers are from, and no list named after it (43d).
+    expect(screen.getAllByText("Oats, rolled").length).toBeGreaterThan(0);
     await fireEvent.press(screen.getByRole("button", { name: "Change Porridge, Oats, rolled, 1 × cup · 81 g" }));
     expect(await screen.findByText("Logged: 1 × cup · 81 g · 307 kcal")).toBeTruthy();
     expect(screen.getAllByText("Porridge").length).toBeGreaterThan(0);
-    expect(screen.getByText("Oats, rolled ·")).toBeTruthy();
+    expect(screen.getAllByText("Oats, rolled").length).toBeGreaterThan(0);
   });
 
   it("changes a food's amount with the server's numbers, and the day's totals follow", async () => {
@@ -734,7 +787,8 @@ describe("previously logged foods (32b-ii-a)", () => {
       expect(posts(server)).toHaveLength(1);
     });
     expect(posts(server)[0]?.body).toMatchObject({ mealName: "Oats, rolled", mealType: "lunch", items: [{ canonical: "oats_rolled", measure: "usda-1", amount: 1.5 }] });
-    expect(screen.getByText(/^Food data from /)).toBeTruthy();
+    // The credit is behind the ⓘ under the list (43d).
+    expect(screen.getAllByRole("button", { name: "Where the food data comes from" }).length).toBeGreaterThan(0);
   });
 
   it("with no signal, a food logged before is added at the amount last had with its numbers then, and waits to send", async () => {
@@ -855,7 +909,7 @@ describe("the ten figures (34b)", () => {
     await fireEvent.press(await screen.findByRole("tab", { name: "Food" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Add to Breakfast" }));
     await fireEvent.changeText(screen.getByLabelText("Search food"), "oats");
-    await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup, USDA" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Add Oats, rolled" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Save meal to Breakfast" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Nutrients" }));
@@ -1015,7 +1069,7 @@ describe("the Food tab drawn again (32c-i)", () => {
     await fireEvent.press(screen.getByRole("radio", { name: other }));
     expect(await screen.findByText(`Add to ${other}`)).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText("Search food"), "oats");
-    await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup, USDA" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Add Oats, rolled · 307 kcal" }));
     await fireEvent.press(await screen.findByRole("button", { name: `Save meal to ${other}` }));
     await waitFor(() => { expect(posts(server)).toHaveLength(1); });
@@ -1132,7 +1186,7 @@ describe("33e: a food the phone cannot read never jams the diary", () => {
     await foodTab("Meals");
     await fireEvent.press(await screen.findByRole("button", { name: "Add to Breakfast" }));
     await fireEvent.changeText(screen.getByLabelText("Search food"), "oats");
-    expect(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup, USDA" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup" })).toBeTruthy();
     expect(screen.queryByText(/Oats, newer/)).toBeNull();
     expect(screen.queryByText("No connection. Try again.")).toBeNull();
   });
@@ -1190,7 +1244,7 @@ describe("33g: the Food page's small faults (the food hunt, 2026-11-30)", () => 
     expect(await screen.findByText("Your meals couldn’t load.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Search" }));
     await fireEvent.changeText(await screen.findByLabelText("Search food"), "oats");
-    await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup, USDA" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Add Oats, rolled · 307 kcal" }));
     await fireEvent.press(await screen.findByRole("button", { name: `Save meal to ${hourMeal()}` }));
     expect(await screen.findByText("Oats, rolled added.")).toBeTruthy();

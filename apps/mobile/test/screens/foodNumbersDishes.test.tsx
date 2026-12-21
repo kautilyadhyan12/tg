@@ -221,7 +221,7 @@ async function pickOats() {
   await fireEvent.changeText(screen.getByLabelText("Search food"), "oats");
   // Five seconds for the search result: twice on GitHub (runs 43631717949 and 43680633858, a 70-second file on a busy
   // machine) the default second ran out before it was drawn; on the laptop it passes even with the search slowed to 3 s.
-  await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup, USDA" }, { timeout: 5000 }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup" }, { timeout: 5000 }));
 }
 
 describe("32c-ii-a's worst thing: a meal is saved with the amount the bowl showed", () => {
@@ -825,7 +825,7 @@ describe("33g: dishes, amounts and the 30 days (the food hunt, 2026-11-30)", () 
     await fireEvent.press(await screen.findByRole("button", { name: /^Add Oats, rolled · / }, { timeout: 5000 }));
     await fireEvent.press(await screen.findByRole("button", { name: "Add another food" }));
     await fireEvent.changeText(screen.getByLabelText("Search food"), "oats");
-    await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup, USDA" }, { timeout: 5000 }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup" }, { timeout: 5000 }));
     await fireEvent.press(await screen.findByRole("button", { name: "Edit your dishes" }));
     await fireEvent.press(screen.getByRole("button", { name: "Remove My blue bowl" }));
     expect(screen.getByText("A food on this meal uses My blue bowl. Log the meal, then remove the dish.")).toBeTruthy();
