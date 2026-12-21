@@ -115,8 +115,6 @@ export function nextEventTimer(at: number, now: number): { afterMs: number; read
 }
 
 export const NO_EVENTS = "No upcoming events";
-/** Under it, in the empty page's box (43f-ii). */
-export const noEventsSoft = (gymName: string) => `When ${gymName} adds an event, it shows up here.`;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
 /** An event without a poster shows its first day at its right (43f-ii): "Jan" over "9". Null for a day it cannot read. */

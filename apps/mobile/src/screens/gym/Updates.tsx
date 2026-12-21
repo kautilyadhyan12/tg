@@ -36,7 +36,7 @@ import {
   blockedButton,
   canOpenPerson,
   couldNotRead,
-  emptyBoxOf,
+  emptyLine,
   helpLine,
   memberCanPost,
   missingThing,
@@ -290,7 +290,7 @@ function UpdatesBody({ place, onClose, bottom }: { place: UpdatesPlace; onClose:
   const mayPost = feed !== null && memberCanPost(feed);
   const stopped = feed === null ? null : stoppedNote(feed);
   const unsent = kept.draft !== null && kept.draft !== undefined && hasWork(kept.draft);
-  const empty = feed === null ? null : emptyBoxOf(feed, mayPost);
+  const empty = feed === null ? null : emptyLine(feed, mayPost);
   const band = useBandScrolled();
   const blockedLabel = feed === null ? null : blockedButton(feed);
   const help = feed === null ? null : helpLine(feed);
@@ -368,7 +368,7 @@ function UpdatesBody({ place, onClose, bottom }: { place: UpdatesPlace; onClose:
               />
             </Card>
           ) : empty !== null ? (
-            <EmptyBox bold={empty.bold} soft={empty.soft} />
+            <EmptyBox bold={empty} />
           ) : null}
           </View>
         }

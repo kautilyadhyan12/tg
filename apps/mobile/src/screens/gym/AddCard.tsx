@@ -28,6 +28,7 @@ import {
   myCardPath,
   myCardReadPath,
 } from "./cardView";
+import { BySquare } from "./CardOnFile";
 import { newRequestKey } from "./classesView";
 
 // Add card and Update card (ROADMAP Stage 5 item 20d): a page over My membership with Square's own card boxes, the
@@ -184,6 +185,7 @@ function Body({ place, onClose, onSaved }: { place: CardPlace; onClose: () => vo
     <>
       {problem === "" ? null : <Txt colour="badText">{problem}</Txt>}
       <Button label={SAVE_CARD} wide busy={busy} disabled={!ready} say={`Save this card for ${place.name}`} onPress={save} />
+      <BySquare />
       {drawn && agreed ? null : (
         <Txt kind="tiny" style={styles.centre}>
           {CARD_NOT_READY}

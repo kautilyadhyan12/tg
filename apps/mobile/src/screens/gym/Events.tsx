@@ -30,7 +30,6 @@ import {
   eventsZoneNote,
   givingUpAsks,
   givingUpLine,
-  noEventsSoft,
   nextEventChangeAt,
   nextEventTimer,
   waitlistNote,
@@ -273,7 +272,7 @@ function EventsBody({ place, onClose, bottom }: { place: EventsPlace; onClose: (
     ) : list?.status === "paused" ? (
       <EmptyBox bold={EVENTS_NOT_SHOWN} />
     ) : (
-      <EmptyBox bold={NO_EVENTS} soft={noEventsSoft(place.name)} />
+      <EmptyBox bold={NO_EVENTS} />
     );
 
   return (

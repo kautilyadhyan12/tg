@@ -119,8 +119,6 @@ export function owedSplit(m: MyMembership, today: string): { label: string; when
 /** A place that has linked no membership to them (43f-ii): the empty page's two lines. */
 export const NO_MEMBERSHIP_LINKED = "No membership linked yet";
 export const askToLink = (gym: string) => `Ask ${gym} to link your membership, and it shows here.`;
-export const NO_MEMBERSHIP_SHOWN = "Your membership isn’t shown here";
-export const NO_MEMBERSHIP_YET = "No membership yet";
 
 /** A payment's two lines: "₹1,500.00 · Cash", and "Paid 4 Oct 2026 · for 4 Oct – 3 Nov 2026". */
 export function paymentText(p: MyMembership["payments"][number], currency: string): { title: string; line: string } {

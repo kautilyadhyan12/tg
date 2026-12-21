@@ -405,10 +405,14 @@ describe("the page while Square's boxes work", () => {
       [cardPath(IRON)]: ok(cardOf("Iron House", "LOCATIONIRON01")),
     });
     await openMembership(server.ask, IRON);
+    // Who keeps the card is said on Card on file and on Add card (43f-ii, Kd: for trust).
+    expect(within(await page().findByTestId("card-on-file")).getByText("Your card details are securely stored by Square.")).toBeTruthy();
     await fireEvent.press(await page().findByText("Add card"));
     await waitFor(() => {
       expect(cardBoxes()).toHaveLength(1);
     });
+    // Under Save card, at the page's foot, and still on Card on file behind it.
+    expect(screen.getAllByText("Your card details are securely stored by Square.")).toHaveLength(2);
     const save = screen.getByLabelText("Save this card for Iron House");
     expect(save).toBeDisabled();
     expect(screen.getByText("Type your card and tick the box to save it.")).toBeTruthy();

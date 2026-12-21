@@ -329,10 +329,8 @@ describe("the worst thing: nothing is booked twice, no fee is taken that was not
     await openPt(server.ask, IRON);
     await fireEvent.press(await screen.findByLabelText(/^Book .* with Sam Trainer, /));
     expect(await screen.findByText("Book this session?")).toBeTruthy();
-    // On the day, as its membership's box, and again in the box that asks.
-    expect(screen.getByLabelText("You have 10 sessions: 3 sessions left. Each booking uses 1 session.")).toBeTruthy();
-    expect(within(screen.getByTestId("pt-pays")).getByText("10 sessions")).toBeTruthy();
-    expect(screen.getAllByText("You have 10 sessions: 3 sessions left. Each booking uses 1 session.")).toHaveLength(1);
+    // On the day, and again in the box.
+    expect(screen.getAllByText("You have 10 sessions: 3 sessions left. Each booking uses 1 session.")).toHaveLength(2);
     expect(
       screen.getByText(
         "This session starts soon, so it can’t be cancelled for free. If you book and then cancel, Iron House adds a one-time late cancel fee of ₹500.00 to your bill.",

@@ -26,8 +26,6 @@ import { billKeyStart, billTarget, feeKey, feeTarget } from "./payView";
 import { usePayInApp, type PayInApp } from "./usePayInApp";
 import {
   NO_MEMBERSHIP_LINKED,
-  NO_MEMBERSHIP_SHOWN,
-  NO_MEMBERSHIP_YET,
   NO_PAYMENTS,
   askToLink,
   cancelledLine,
@@ -463,7 +461,7 @@ function Sections({
   // at the front desk.
   const buy = onBuy === null ? null : { label: BUY_A_MEMBERSHIP, say: `Buy a membership or pack at ${gym}`, onPress: onBuy };
   if (none !== null) {
-    return view.record === "none" ? <EmptyBox bold={NO_MEMBERSHIP_LINKED} soft={askToLink(gym)} button={buy} /> : <EmptyBox bold={NO_MEMBERSHIP_SHOWN} soft={none} />;
+    return view.record === "none" ? <EmptyBox bold={NO_MEMBERSHIP_LINKED} soft={askToLink(gym)} button={buy} /> : <EmptyBox bold={none} />;
   }
   const fees = feesOf(view.memberships);
   return (
@@ -474,7 +472,7 @@ function Sections({
             {paidByText(view.paidBy, gym)}
           </Txt>
         )}
-        {view.memberships.length === 0 ? <EmptyBox bold={NO_MEMBERSHIP_YET} soft={noMembershipText(gym)} button={view.paidBy === null ? buy : null} /> : null}
+        {view.memberships.length === 0 ? <EmptyBox bold={noMembershipText(gym)} button={view.paidBy === null ? buy : null} /> : null}
         {view.memberships.map((m) => (
           <MembershipCard key={m.id} m={m} gym={gym} paidBy={view.paidBy !== null} receiptButton={receiptButton} pay={pay} today={today} cancels={cancels} onAgreement={onAgreement} />
         ))}

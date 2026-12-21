@@ -80,11 +80,7 @@ export function payText(view: MemberPtResponse, day: Day, orgType: unknown): Pay
   // The pack pays because the membership's own sessions for that week or month are used.
   const why =
     limit === null ? "" : ` ${limit.membership}’s sessions for ${periodWords(limit.period, day.localDate, view.today)} are used, so a booking uses your pack.`;
-  return {
-    text: `You have ${pays.membership}: ${left}. Each booking uses 1 session.${why}`,
-    can: true,
-    box: { name: pays.membership, line: `${pays.sessionsLeft === 1 ? "Session" : "Sessions"} left. Each booking uses 1 session.${why}`, fact: String(pays.sessionsLeft) },
-  };
+  return { text: `You have ${pays.membership}: ${left}. Each booking uses 1 session.${why}`, can: true };
 }
 
 export interface PtDayChip {

@@ -1106,8 +1106,7 @@ describe("posting", () => {
   it("an empty page where members post invites the first one", async () => {
     const server = serverOf({ [postsOf(IRON)]: on(IRON) });
     await openUpdates(server.ask, IRON);
-    expect(await page().findByText("No posts yet")).toBeTruthy();
-    expect(page().getByText("Write the first one.")).toBeTruthy();
+    expect(await page().findByText("No posts yet. Write the first one.")).toBeTruthy();
   });
 
   it("posts the words, under one key, and puts the post on the page", async () => {
