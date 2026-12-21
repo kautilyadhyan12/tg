@@ -4,6 +4,7 @@ import { lateCancelFeeWords } from "@app/shared";
 import { App } from "../../src/App";
 import type { Ask } from "../../src/session/calls";
 import { fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
+import { showPlace } from "./places";
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000" };
 const noWait = () => Promise.resolve();
@@ -60,6 +61,7 @@ async function openClasses(ask: Ask, place: Place) {
   const tab = (await screen.findAllByRole("tab"))[3];
   if (tab === undefined) throw new Error("no fourth tab");
   await fireEvent.press(tab);
+  await showPlace(place.name);
   await fireEvent.press(await screen.findByLabelText(`Classes at ${place.name}`));
 }
 const classBox = (sessionId: string) => within(screen.getByTestId(`class-${sessionId}`));
@@ -365,6 +367,7 @@ describe("the worst thing: nothing is booked twice, no fee is taken that was not
     expect(classBox(S2).getByText("18:30 · 45 min · 4 of 12 places left")).toBeTruthy();
 
     await fireEvent.press(screen.getByLabelText("Back"));
+    await showPlace(IRON.name);
     await fireEvent.press(await screen.findByLabelText(`Classes at ${IRON.name}`));
     expect(await screen.findByText("Iron Spin")).toBeTruthy();
     expect(screen.queryByText("Lotus Flow")).toBeNull();

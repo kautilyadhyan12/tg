@@ -16,9 +16,12 @@ import {
 import { Across } from "../look/Across";
 import { Button } from "../look/Button";
 import { Badge, Card, Pill } from "../look/Card";
+import { ChoiceSwitch } from "../look/ChoiceSwitch";
 import { colours } from "../look/colours";
 import { Icon } from "../look/Icon";
 import { Page } from "../look/Page";
+import { PictureTop } from "../look/PictureTop";
+import { PictureBox } from "../look/StatTile";
 import { Txt } from "../look/Txt";
 import { useTapAsked } from "../notifications/Notifications";
 import { weekOfDay } from "../notifications/phone";
@@ -32,7 +35,7 @@ import { ChallengesPage, type ChallengesPlace } from "./gym/Challenges";
 import { EventsPage, type EventsPlace } from "./gym/Events";
 import { InboxPage, type InboxPlace } from "./gym/Inbox";
 import { InviteFriendPage, InviteLine, type InvitePlace } from "./gym/InviteFriend";
-import { inboxButtonLabel, inboxButtonSay } from "./gym/inboxView";
+import { inboxBoxLine, inboxButtonSay } from "./gym/inboxView";
 import { LeaderboardPage, type LeaderboardPlace } from "./gym/Leaderboard";
 import { MembershipPage, type MembershipPlace } from "./gym/Membership";
 import { BuyPage, useSellsInApp, type BuyPlace } from "./gym/Buy";
@@ -46,7 +49,8 @@ import { makePhonePass, phoneDay } from "./gym/phonePass";
 import { NO_ANSWER } from "./SignIn";
 import { useProState } from "./pro/ProState";
 
-// The Gym tab (docs/design/phone/pages/Gym and GymNone): the places the person joined, each with
+// The Gym tab (docs/design/phone/pages/Gym and GymNone; as drawn in 43e: a picture on top, one place at a time on a switch,
+// its things as boxes with pictures): the places the person joined, each with
 // Show my pass, its waiver to sign where it asks for one, its Inbox, its Updates, its Classes, its Events, its Personal training, My membership, Buy where it sells
 // something in the app (20g), Invite a friend where it
 // has switched Refer a friend on, and the days they came there, a place that removed them, and every invitation still open for their address. It reads again when the
@@ -59,6 +63,8 @@ import { useProState } from "./pro/ProState";
 
 export const GYM_READ_AGAIN_MS = 30_000;
 export const PHONE_KEY_PATH = `${PASS_PATH}/phone-key`;
+/** The page's picture's height for the phone's width, as Leaderboard's. */
+const PICTURE_TALL = 0.6;
 
 type Read<T> = { kind: "ok"; data: T } | { kind: "failed" };
 
@@ -115,6 +121,8 @@ export function GymScreen() {
   const [agreementAt, setAgreementAt] = useState<AgreementPlace | null>(null);
   // Counts the agreement page's closings: Classes and Personal training read again each time (20c).
   const [agreementClosed, setAgreementClosed] = useState(0);
+  // The place picked on the switch (43e), or null until one is: then the first that asks for a signature, else the first.
+  const [pickedId, setPickedId] = useState<string | null>(null);
 
   const fetchPass = useCallback(() => session.signedIn({ method: "GET", path: PASS_PATH }, checkinPassResponseSchema), [session]);
   const makeOwnPass = useMemo(
@@ -250,6 +258,8 @@ export function GymScreen() {
   useEffect(() => {
     if (asked === null || tapAsked === null) return;
     if (asked !== false) {
+      // The tab under the page opened is the same place's.
+      setPickedId(asked.id);
       const at = { id: asked.id, name: asked.name, clockFormat: asked.clockFormat };
       if (tapAsked.kind === "membership") setMembershipAt({ id: asked.id, name: asked.name });
       else if (tapAsked.kind === "buy") setBuyAt({ id: asked.id, name: asked.name, resume: tapAsked.purchaseId });
@@ -261,10 +271,57 @@ export function GymScreen() {
     tapOpened();
   }, [asked, tapAsked, tapOpened]);
 
-  return (
-    <Page>
-      <Txt kind="h1">{placesHeading(joined.map((org) => org.orgType))}</Txt>
+  // A place's asks to sign (its waiver, its agreements), each naming the place and opening its own page.
+  const asksAt = (org: (typeof joined)[number]) => (
+    <>
+      {org.waiver === "to_sign" ? (
+        <WaiverAsk
+          gymId={org.id}
+          gymName={org.name}
+          onOpen={() => {
+            setWaiverAt({ id: org.id, name: org.name, orgType: org.orgType, city: org.city });
+          }}
+        />
+      ) : null}
+      {org.agreementsToSign.length === 1 && org.agreementsToSign[0] !== undefined ? (
+        <AgreementAsk
+          testId={`agreement-ask-${org.agreementsToSign[0].membershipId}`}
+          title={AGREEMENT_ASK_TITLE}
+          line={agreementAskLine(org.name, org.agreementsToSign[0].name)}
+          onOpen={() => {
+            const one = org.agreementsToSign[0];
+            if (one !== undefined) setAgreementAt({ id: org.id, name: org.name, membershipId: one.membershipId, membershipName: one.name });
+          }}
+        />
+      ) : org.agreementsToSign.length > 1 ? (
+        <AgreementAsk
+          testId={`agreements-ask-${org.id}`}
+          title={AGREEMENTS_ASK_TITLE}
+          line={agreementsAskLine(
+            org.name,
+            org.agreementsToSign.map((a) => a.name),
+          )}
+          onOpen={() => {
+            setMembershipAt({ id: org.id, name: org.name });
+          }}
+        />
+      ) : null}
+    </>
+  );
+  const asks = (org: (typeof joined)[number]) => org.waiver === "to_sign" || org.agreementsToSign.length > 0;
 
+  const heading = placesHeading(joined.map((org) => org.orgType));
+  // One place at a time (43e): the one picked on the switch; until then the first that asks for a signature, so no ask is
+  // hidden behind the switch, else the first. A place no longer theirs falls back the same way.
+  const place = joined.find((org) => org.id === pickedId) ?? joined.find(asks) ?? joined[0];
+  // The place shown is kept: signing there never moves the tab to another place under the person.
+  const shownId = place?.id ?? null;
+  useEffect(() => {
+    if (shownId !== null && shownId !== pickedId) setPickedId(shownId);
+  }, [shownId, pickedId]);
+
+  return (
+    <Page top={<PictureTop picture="highfive" tall={PICTURE_TALL} {...(joined.length > 0 ? { eyebrow: "Member" } : {})} title={heading} />}>
       {/* First, so it stays where it was when the failure comes in under it. */}
       {makeOwnPass !== null && ownKeys.some((held) => held.day === phoneDay(Date.now())) && session.belongs() !== false && (mine?.kind === "failed" || (mine === null && placesSlow)) ? (
         <Button label="Show my pass" icon="qr" wide onPress={() => { setPassOrgType("unknown"); }} />
@@ -286,158 +343,156 @@ export function GymScreen() {
         </View>
       ) : null}
 
-      {joined.map((org) => (
-        // A gym's card and the days you came there, side by side on a tablet (21h-iii-a).
-        <Across key={org.id} least={440} most={2}>
-          <Card style={styles.box}>
-            <PlaceHead name={org.name} orgType={org.orgType} city={org.city}>
+      {/* Every other place's asks, above the switch: an ask to sign is never hidden behind it (43e's review, H1). */}
+      {place === undefined
+        ? null
+        : joined
+            .filter((org) => org.id !== place.id && asks(org))
+            .map((org) => (
+              <View key={`asks-${org.id}`} style={styles.place}>
+                {asksAt(org)}
+              </View>
+            ))}
+
+      {joined.length > 1 && place !== undefined ? (
+        <ChoiceSwitch
+          said={heading}
+          trouble={null}
+          even
+          choices={joined.map((org) => ({
+            key: org.id,
+            label: org.name,
+            on: org.id === place.id,
+            // Three or more are one name with an arrow, which opens a box to pick from.
+            ...(joined.length > 2 ? { place: true } : {}),
+            onPress: () => {
+              setPickedId(org.id);
+            },
+          }))}
+        />
+      ) : null}
+
+      {place === undefined ? null : (
+        // The place and the days you came there, side by side on a tablet (21h-iii-a). Keyed by the place, so nothing of
+        // one place is ever drawn under another's name after the switch.
+        <Across key={place.id} least={440} most={2}>
+          <View style={styles.place}>
+            <PlaceHead name={place.name} orgType={place.orgType} city={place.city}>
               <Pill label="Member" tone="good" icon="check" />
             </PlaceHead>
-            {org.waiver === "to_sign" ? (
-              <WaiverAsk
-                gymId={org.id}
-                gymName={org.name}
-                onOpen={() => {
-                  setWaiverAt({ id: org.id, name: org.name, orgType: org.orgType, city: org.city });
-                }}
-              />
-            ) : null}
-            {org.agreementsToSign.length === 1 && org.agreementsToSign[0] !== undefined ? (
-              <AgreementAsk
-                testId={`agreement-ask-${org.agreementsToSign[0].membershipId}`}
-                title={AGREEMENT_ASK_TITLE}
-                line={agreementAskLine(org.name, org.agreementsToSign[0].name)}
-                onOpen={() => {
-                  const one = org.agreementsToSign[0];
-                  if (one !== undefined) setAgreementAt({ id: org.id, name: org.name, membershipId: one.membershipId, membershipName: one.name });
-                }}
-              />
-            ) : org.agreementsToSign.length > 1 ? (
-              <AgreementAsk
-                testId={`agreements-ask-${org.id}`}
-                title={AGREEMENTS_ASK_TITLE}
-                line={agreementsAskLine(
-                  org.name,
-                  org.agreementsToSign.map((a) => a.name),
-                )}
-                onOpen={() => {
-                  setMembershipAt({ id: org.id, name: org.name });
-                }}
-              />
-            ) : null}
+            {asksAt(place)}
             <Txt kind="small">
-              {org.orgType === "personal_trainer" ? "Show your pass to your trainer when you arrive." : "Show your pass at the front desk when you arrive."}
+              {place.orgType === "personal_trainer" ? "Show your pass to your trainer when you arrive." : "Show your pass at the front desk when you arrive."}
             </Txt>
-            <Button label="Show my pass" icon="qr" wide onPress={() => { setPassOrgType(org.orgType); }} />
-            <View style={styles.links}>
-              <Button
-                label={inboxButtonLabel(unreadOf(org))}
-                kind="link"
-                icon="mail"
-                say={inboxButtonSay(org.name, unreadOf(org))}
+            <Button label="Show my pass" wide onPress={() => { setPassOrgType(place.orgType); }} />
+            <View style={styles.boxes}>
+              <PictureBox
+                picture="gyminbox"
+                label="Inbox"
+                {...inboxBoxLine(unreadOf(place))}
+                say={inboxButtonSay(place.name, unreadOf(place))}
                 onPress={() => {
-                  setInboxAt({ id: org.id, name: org.name, orgType: org.orgType, latestCheer: org.latestCheer, latestNudge: org.latestNudge });
+                  setInboxAt({ id: place.id, name: place.name, orgType: place.orgType, latestCheer: place.latestCheer, latestNudge: place.latestNudge });
                 }}
               />
-              <Button
+              <PictureBox
+                picture="gymupdates"
                 label="Updates"
-                kind="link"
-                icon="megaphone"
-                say={`Updates at ${org.name}`}
+                line={`From your ${orgWords(place.orgType).itToMembers}`}
+                say={`Updates at ${place.name}`}
                 onPress={() => {
-                  setUpdatesAt({ id: org.id, name: org.name, clockFormat: org.clockFormat });
+                  setUpdatesAt({ id: place.id, name: place.name, clockFormat: place.clockFormat });
                 }}
               />
-              <Button
+              <PictureBox
+                picture="gymclasses"
                 label="Classes"
-                kind="link"
-                icon="calendar"
-                say={`Classes at ${org.name}`}
+                line="Book a class"
+                say={`Classes at ${place.name}`}
                 onPress={() => {
-                  setClassesAt({ id: org.id, name: org.name, clockFormat: org.clockFormat });
+                  setClassesAt({ id: place.id, name: place.name, clockFormat: place.clockFormat });
                 }}
               />
-              <Button
+              <PictureBox
+                picture="gymevents"
                 label="Events"
-                kind="link"
-                icon="star"
-                say={`Events at ${org.name}`}
+                line="What’s on"
+                say={`Events at ${place.name}`}
                 onPress={() => {
-                  setEventsAt({ id: org.id, name: org.name, clockFormat: org.clockFormat });
+                  setEventsAt({ id: place.id, name: place.name, clockFormat: place.clockFormat });
                 }}
               />
-              <Button
+              <PictureBox
+                picture="gymleaderboard"
                 label="Leaderboard"
-                kind="link"
-                icon="trophy"
-                say={`Leaderboard at ${org.name}`}
+                line="Your rank"
+                say={`Leaderboard at ${place.name}`}
                 onPress={() => {
-                  setBoardAt({ id: org.id, name: org.name, clockFormat: org.clockFormat });
+                  setBoardAt({ id: place.id, name: place.name, clockFormat: place.clockFormat });
                 }}
               />
-              <Button
+              <PictureBox
+                picture="gymchallenges"
                 label="Challenges"
-                kind="link"
-                icon="flag"
-                say={`Challenges at ${org.name}`}
+                line="This month"
+                say={`Challenges at ${place.name}`}
                 onPress={() => {
-                  setChallengesAt({ id: org.id, name: org.name, clockFormat: org.clockFormat });
+                  setChallengesAt({ id: place.id, name: place.name, clockFormat: place.clockFormat });
                 }}
               />
-              <Button
+              <PictureBox
+                picture="gympt"
                 label="Personal training"
-                kind="link"
-                icon="dumbbell"
-                say={`Personal training at ${org.name}`}
+                line="Your sessions"
+                say={`Personal training at ${place.name}`}
                 onPress={() => {
-                  setPtAt({ id: org.id, name: org.name, orgType: org.orgType, clockFormat: org.clockFormat });
+                  setPtAt({ id: place.id, name: place.name, orgType: place.orgType, clockFormat: place.clockFormat });
                 }}
               />
-              <Button
+              <PictureBox
+                picture="gymmembership"
                 label="My membership"
-                kind="link"
-                icon="folder"
-                say={`My membership at ${org.name}`}
+                line="Plan and payments"
+                say={`My membership at ${place.name}`}
                 onPress={() => {
-                  setMembershipAt({ id: org.id, name: org.name });
+                  setMembershipAt({ id: place.id, name: place.name });
                 }}
               />
-              {sellsInApp.has(org.id) ? (
-                <Button
+              {sellsInApp.has(place.id) ? (
+                <PictureBox
+                  picture={null}
                   label="Buy"
-                  kind="link"
-                  icon="bag"
-                  say={`Buy a membership or pack at ${org.name}`}
+                  line="Memberships and packs"
+                  say={`Buy a membership or pack at ${place.name}`}
                   onPress={() => {
-                    setBuyAt({ id: org.id, name: org.name });
+                    setBuyAt({ id: place.id, name: place.name });
                   }}
                 />
               ) : null}
-              {org.waiver === "signed" ? (
-                <Button
+              {place.waiver === "signed" ? (
+                <PictureBox
+                  picture={null}
                   label="Waiver"
-                  kind="link"
-                  icon="book"
-                  say={`Waiver at ${org.name}`}
+                  line="What you signed"
+                  say={`Waiver at ${place.name}`}
                   onPress={() => {
-                    setWaiverAt({ id: org.id, name: org.name, orgType: org.orgType, city: org.city });
+                    setWaiverAt({ id: place.id, name: place.name, orgType: place.orgType, city: place.city });
                   }}
                 />
               ) : null}
             </View>
             <InviteLine
-              key={org.id}
-              gymId={org.id}
-              gymName={org.name}
+              gymId={place.id}
+              gymName={place.name}
               read={visitsRead}
               onOpen={(first) => {
-                setInviteAt({ id: org.id, name: org.name, first });
+                setInviteAt({ id: place.id, name: place.name, first });
               }}
             />
-          </Card>
-          <DaysYouCame gymId={org.id} read={visitsRead} fetchVisits={fetchVisits} />
+          </View>
+          <DaysYouCame gymId={place.id} read={visitsRead} fetchVisits={fetchVisits} />
         </Across>
-      ))}
+      )}
       <PassSheet
         open={passOrgType !== null}
         trainer={passOrgType === "personal_trainer"}
@@ -655,8 +710,10 @@ const styles = StyleSheet.create({
   none: { padding: 18, gap: 10 },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
   grow: { flex: 1 },
-  // Inbox, Updates, Classes, Events, Leaderboard, Personal training and My membership side by side, one under the other where they do not fit.
-  links: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", columnGap: 24 },
+  place: { gap: 12 },
+  // The eight things and Buy and Waiver, two to a row, as the Dashboard's boxes (43e).
+  // Clear of the main button's glow, as drawn.
+  boxes: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
   address: {
     flexDirection: "row",
     alignItems: "center",

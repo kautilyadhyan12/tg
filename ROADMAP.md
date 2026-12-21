@@ -966,7 +966,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 43b. [x] **Setup in four screens, one agreement**, merged 2026-12-21 (PR #865).
     - 43c. [x] **A food is found however it is spelt**, merged 2026-12-21 (PR #866).
     - 43d. [x] **The regional foods the list lacks**, merged 2026-12-21 (PR #867).
-    - 43e. [ ] **The Gym tab as drawn** (`3-places.png`): a picture on top, one place at a time, the eight things as boxes with his pictures, one calendar. Ordinary.
+    - 43e. [x] **The Gym tab as drawn**, merged 2026-12-21 (PR #868).
     - 43f. [ ] **The pages inside the Gym tab**: first a terminal that fills a test studio, pictures every page and draws each new for Kd's yes (top and empty look settled, `4-gym-inside.png`); then all six built in one terminal (43f-i draws, no code; 43f-ii builds).
 42. [x] **Every time zone kept by a name every database knows** — merged 2026-12-08 (PR #773).
 41. **The iPhone version** (Kd, 2026-12-05, `rulings/2026-12-05-iphone-plan.md`; moved here from 21e-vi; `handoff/2026-12-05-iphone-plan.md` keeps the plan: read both before any plan). No iPhone and no Mac: GitHub's Mac builds it and runs Apple's simulator, free while the repository is public; ONE sitting with a borrowed iPhone after 41l; the Apple account ($99 a year, `RUNBOOK/apple-developer-account.md`), approved 2026-12-07; the two extra passes over paying once, after 41l-i, over both phones (21e-v; Kd, 2026-12-16, `rulings/2026-12-16-41l.md`). Built in two folders (Kd, 2026-12-10, `rulings/2026-12-10-41i.md`; since 2026-12-15, `rulings/2026-12-15-41b-iii.md`): feature folder 1 41i, feature folder 2 every other. Thirteen jobs:

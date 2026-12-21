@@ -88,7 +88,8 @@ describe("the icons and the pictures are the design's", () => {
     // nor Your runs' two runners (37c-i), nor sign-in's tall poster (12e), nor Food's bowl, meals and plate (32c-i),
     // nor the four tops from Kd's own pictures, shown whole (31j): the Dashboard's, Achievements', Settings' and the Exercise Library's.
     // nor setup's three paintings, his own (43b).
-    const drawn = [...Object.keys(JSON.parse(read(join(design, "images.json"))) as Record<string, string>), "anatomy", "balance", "cave", "egyptpush", "elder", "etch", "fitnessflow", "foodbowl", "foodfloat", "goals", "goalsbox", "goddess", "greekrun", "greekyoga", "greenwarrior", "highfive", "laurel", "mealbreakfast", "mealdinner", "meallunch", "mealsnack", "motivation", "plank", "pushup", "rope", "runner", "runners", "setup", "setupabout", "setuphealth", "setupweek", "signin", "steps", "texcarbs", "texfat", "texprotein", "track", "vikingbell"].sort();
+    // nor the Gym tab's eight stickers, his own (43e).
+    const drawn = [...Object.keys(JSON.parse(read(join(design, "images.json"))) as Record<string, string>), "anatomy", "balance", "cave", "egyptpush", "elder", "etch", "fitnessflow", "foodbowl", "foodfloat", "goals", "goalsbox", "goddess", "greekrun", "greekyoga", "greenwarrior", "gymchallenges", "gymclasses", "gymevents", "gyminbox", "gymleaderboard", "gymmembership", "gympt", "gymupdates", "highfive", "laurel", "mealbreakfast", "mealdinner", "meallunch", "mealsnack", "motivation", "plank", "pushup", "rope", "runner", "runners", "setup", "setupabout", "setuphealth", "setupweek", "signin", "steps", "texcarbs", "texfat", "texprotein", "track", "vikingbell"].sort();
     const folder = join(here, "assets", "pictures");
     const shipped = readdirSync(folder).sort();
     expect(shipped).toEqual(drawn.map((name) => `${name}.webp`));

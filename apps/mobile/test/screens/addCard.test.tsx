@@ -129,6 +129,10 @@ async function openMembership(ask: Ask, place: Place) {
   const tab = (await screen.findAllByRole("tab"))[3];
   if (tab === undefined) throw new Error("no fourth tab");
   await fireEvent.press(tab);
+  // One place at a time on the Gym tab (43e): the place is picked on the switch where there are two.
+  await screen.findAllByLabelText(/^My membership at /);
+  const other = screen.queryByRole("radio", { name: place.name });
+  if (other !== null) await fireEvent.press(other);
   await fireEvent.press(await screen.findByLabelText(`My membership at ${place.name}`));
 }
 const page = () => within(screen.getByTestId("membership-page"));

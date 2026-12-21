@@ -494,7 +494,8 @@ describe("the Gym tab", () => {
     await press("Join Iron House");
     expect(await screen.findByText("You’re a member of Iron House.")).toBeTruthy();
     await waitFor(() => {
-      expect(screen.getByText("Member")).toBeTruthy();
+      // "Member" over the heading, and the place's green pill (43e).
+      expect(screen.getAllByText("Member")).toHaveLength(2);
     });
     expect(screen.getByText("You’re a member of Iron House.")).toBeTruthy();
     await press("Done");

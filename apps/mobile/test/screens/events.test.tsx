@@ -9,6 +9,7 @@ import { NEAR_THE_SCREEN } from "../../src/screens/gym/Events";
 import { nextEventTimer } from "../../src/screens/gym/eventsView";
 import type { Ask } from "../../src/session/calls";
 import { fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
+import { showPlace } from "./places";
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000" };
 const noWait = () => Promise.resolve();
@@ -100,6 +101,7 @@ async function openEvents(ask: Ask, place: Place) {
   const tab = (await screen.findAllByRole("tab"))[3];
   if (tab === undefined) throw new Error("no fourth tab");
   await fireEvent.press(tab);
+  await showPlace(place.name);
   await fireEvent.press(await screen.findByLabelText(`Events at ${place.name}`));
 }
 const box = (id: string) => within(screen.getByTestId(`event-${id}`));

@@ -1,4 +1,4 @@
-# The Gym tab, and the pass: a box over the tab, pictured once it shows.
+# The Gym tab (43e: its picture on top, its place's boxes), and the pass: a box over the tab, pictured once it shows.
 appId: ${APP_ID}
 ---
 - runFlow: ../start.yaml

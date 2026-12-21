@@ -11,11 +11,13 @@ import { fonts, Txt } from "./Txt";
  *  My plan; spec Part 6 §16.6). The picked one is orange and glows (Kd's drawing, 2026-11-08). It is one line whatever the
  *  names are and however many places there are (Kd, 2026-12-21): a long name ends in "…", and more than one place
  *  (`place`) are one part with an arrow, which opens a box to pick from. */
-export function ChoiceSwitch({ said, choices, trouble }: {
+export function ChoiceSwitch({ said, choices, trouble, even = false }: {
   /** What the switch picks, for a screen reader: "Whose meals". */
   said: string;
   choices: readonly { key: string; label: string; on: boolean; onPress: () => void; place?: boolean }[];
   trouble: string | null;
+  /** Each part an equal share of the switch, a long name ending in "…": two places' names on a small phone (the Gym tab, 43e). */
+  even?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const { height } = useWindowDimensions();
@@ -50,7 +52,7 @@ export function ChoiceSwitch({ said, choices, trouble }: {
             accessibilityState={{ selected: c.on }}
             hitSlop={SLOP}
             onPress={c.onPress}
-            style={({ pressed }) => [styles.part, c.place === true ? styles.place : null, c.on ? styles.on : null, pressed ? styles.pressed : null]}
+            style={({ pressed }) => [styles.part, c.place === true ? styles.place : null, even ? styles.even : null, c.on ? styles.on : null, pressed ? styles.pressed : null]}
           >
             <Txt colour={c.on ? "onOrange" : "textSoft"} style={styles.label} numberOfLines={1}>
               {c.label}
@@ -105,6 +107,7 @@ const styles = StyleSheet.create({
   // A place's name gives way to the words beside it, never the other way round.
   place: { flexDirection: "row", flexShrink: 1, minWidth: 0, gap: 4 },
   placeName: { flexShrink: 1 },
+  even: { flexBasis: 0, flexShrink: 1, minWidth: 0 },
   on: { backgroundColor: colours.orange, experimental_backgroundImage: orangeGradient, boxShadow: shadows.chip },
   pressed: { opacity: 0.85 },
   label: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 17 },

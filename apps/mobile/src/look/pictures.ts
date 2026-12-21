@@ -19,6 +19,8 @@
 // `greekyoga`, `vikingbell` and `egyptpush` are his painted posters, cut without their carved words.
 // Running (37a, 2026-11-05): `track` is Kd's "Silhouette Sprint and Long Shadow"; `greekrun` his "Ivory Greek
 // chiton running poster", cut above its carved words and its numbers.
+// The Gym tab's boxes (43e, 2026-12-21): `gyminbox` to `gymupdates` are Kd's eight stickers on black, one for each thing a
+// place offers, cut to the sticker and shrunk.
 // Invite a friend (20a, 2026-11-06): `highfive` is Kd's poster "High five across the bridge", cut above its words and
 // logo, its sky made the page's black and its people warm black-and-white (Kd: "too much red … match my theme").
 // Your runs (37c-i, 2026-11-07): `runners` is his "Runners in timeless monochrome", cut to its two runners.
@@ -52,6 +54,14 @@ import goddess from "../../assets/pictures/goddess.webp";
 import greekrun from "../../assets/pictures/greekrun.webp";
 import greekyoga from "../../assets/pictures/greekyoga.webp";
 import greenwarrior from "../../assets/pictures/greenwarrior.webp";
+import gymchallenges from "../../assets/pictures/gymchallenges.webp";
+import gymclasses from "../../assets/pictures/gymclasses.webp";
+import gymevents from "../../assets/pictures/gymevents.webp";
+import gyminbox from "../../assets/pictures/gyminbox.webp";
+import gymleaderboard from "../../assets/pictures/gymleaderboard.webp";
+import gymmembership from "../../assets/pictures/gymmembership.webp";
+import gympt from "../../assets/pictures/gympt.webp";
+import gymupdates from "../../assets/pictures/gymupdates.webp";
 import hero from "../../assets/pictures/hero.webp";
 import highfive from "../../assets/pictures/highfive.webp";
 import hourstrained from "../../assets/pictures/hourstrained.webp";
@@ -123,6 +133,14 @@ export const pictures = {
   greekrun,
   greekyoga,
   greenwarrior,
+  gymchallenges,
+  gymclasses,
+  gymevents,
+  gyminbox,
+  gymleaderboard,
+  gymmembership,
+  gympt,
+  gymupdates,
   hero,
   highfive,
   hourstrained,
