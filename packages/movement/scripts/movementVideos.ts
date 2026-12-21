@@ -3423,6 +3423,14 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     view: "between",
     reps: 2,
     sets: true,
+    replayOpen: {
+      replays: ["on the floor"],
+      why:
+        "54t-i: drawn as a phone on the floor would see it (shown, not held), his second swing reads as a squat to the squat, which reads no " +
+        "arms: his knees at 105 degrees, his chest 35 forward and his hips and knees bending together. As filmed and under every held replay " +
+        "the squat counts none of the 13 swings; the bell low between the legs tells a swing apart, and the squat cannot read it, since a sumo " +
+        "squat holds its weight there too (54l's review, H1). The squat's own job (54, the squat's twins) mends it.",
+    },
     sha256: "3d8db3e57aeb7d4f4f3cbc9155b85eccf49fdd127b92daea56c89384d7d4121e",
     seen:
       "2026-12-21 (54t-i; Kd's Kettlebells/One-Handed Kettlebell Swing1): the one man half turned to the phone, a navy T-shirt and black shorts, green shoes, a shuttered window " +

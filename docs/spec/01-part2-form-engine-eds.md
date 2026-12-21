@@ -4404,7 +4404,10 @@ snatch). Written in plain sight: the woman snatching facing the phone (below).
   phone in front is also in the bell's path). Under the swing, the bearded man's snatch done twice as slowly, his lockout past the swing's
   second, counts two. Under the snatch, whose standing reads the knees and hips only where seen, four videos whose body leaves the picture
   mid-rep (two Romanian deadlifts fading out, two of Kd's floor videos ending at the phone) are told "Keep your whole body in view.", never a
-  count; the swing tells the white-room Romanian deadlift so. The snatch rests on one judged man: Kd's call, the camera counts it (*"I
+  count; the swing tells the white-room Romanian deadlift so. Under the squat, drawn from a phone on the floor (shown, not held), the man
+  by the window's second swing reads as a squat (his knees at 105 degrees, his chest 35 forward; the squat reads no arms, and a sumo squat
+  holds its weight between the legs too): written on his video for the squat's own job; as filmed and under every held replay the squat counts
+  none of the 13. The snatch rests on one judged man: Kd's call, the camera counts it (*"I
   recommend yes. yes"*). Try the camera has the three; none has a Library page yet.
 - **Where the phone goes (round one's review, H1 and H2).** Every one-handed swing and snatch in Kd's folders holds the bell in the hand
   nearer the phone. With it in the far hand, side on, the body hides the arm that holds it, and the camera sees only the free arm, another
