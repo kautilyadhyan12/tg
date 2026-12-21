@@ -22,7 +22,8 @@
 // The Gym tab's boxes (43e, 2026-12-21): `gyminbox` to `gymupdates` are Kd's eight stickers on black, one for each thing a
 // place offers, cut to the sticker and shrunk.
 // The pages inside the Gym tab (43f-ii, 2026-12-21): `topinbox` to `topupdates` are the same stickers, made bigger for the
-// black band at the top of each page.
+// black band at the top of each page; `gymbuy`, `gymwaiver`, `topbuy` and `topwaiver` are Kd's two stickers for Buy and
+// Waiver ("Fitness Membership Gift Bag", "Verified Document Signing"), for their boxes and their pages' band.
 // Invite a friend (20a, 2026-11-06): `highfive` is Kd's poster "High five across the bridge", cut above its words and
 // logo, its sky made the page's black and its people warm black-and-white (Kd: "too much red … match my theme").
 // Your runs (37c-i, 2026-11-07): `runners` is his "Runners in timeless monochrome", cut to its two runners.
@@ -56,6 +57,7 @@ import goddess from "../../assets/pictures/goddess.webp";
 import greekrun from "../../assets/pictures/greekrun.webp";
 import greekyoga from "../../assets/pictures/greekyoga.webp";
 import greenwarrior from "../../assets/pictures/greenwarrior.webp";
+import gymbuy from "../../assets/pictures/gymbuy.webp";
 import gymchallenges from "../../assets/pictures/gymchallenges.webp";
 import gymclasses from "../../assets/pictures/gymclasses.webp";
 import gymevents from "../../assets/pictures/gymevents.webp";
@@ -64,6 +66,7 @@ import gymleaderboard from "../../assets/pictures/gymleaderboard.webp";
 import gymmembership from "../../assets/pictures/gymmembership.webp";
 import gympt from "../../assets/pictures/gympt.webp";
 import gymupdates from "../../assets/pictures/gymupdates.webp";
+import gymwaiver from "../../assets/pictures/gymwaiver.webp";
 import hero from "../../assets/pictures/hero.webp";
 import highfive from "../../assets/pictures/highfive.webp";
 import hourstrained from "../../assets/pictures/hourstrained.webp";
@@ -101,12 +104,14 @@ import texfat from "../../assets/pictures/texfat.webp";
 import texprotein from "../../assets/pictures/texprotein.webp";
 import thisweek from "../../assets/pictures/thisweek.webp";
 import totalworkout from "../../assets/pictures/totalworkout.webp";
+import topbuy from "../../assets/pictures/topbuy.webp";
 import topclasses from "../../assets/pictures/topclasses.webp";
 import topevents from "../../assets/pictures/topevents.webp";
 import topinbox from "../../assets/pictures/topinbox.webp";
 import topmembership from "../../assets/pictures/topmembership.webp";
 import toppt from "../../assets/pictures/toppt.webp";
 import topupdates from "../../assets/pictures/topupdates.webp";
+import topwaiver from "../../assets/pictures/topwaiver.webp";
 import track from "../../assets/pictures/track.webp";
 import vikingbell from "../../assets/pictures/vikingbell.webp";
 import weeklychallenges from "../../assets/pictures/weeklychallenges.webp";
@@ -141,6 +146,7 @@ export const pictures = {
   greekrun,
   greekyoga,
   greenwarrior,
+  gymbuy,
   gymchallenges,
   gymclasses,
   gymevents,
@@ -149,6 +155,7 @@ export const pictures = {
   gymmembership,
   gympt,
   gymupdates,
+  gymwaiver,
   hero,
   highfive,
   hourstrained,
@@ -185,12 +192,14 @@ export const pictures = {
   texfat,
   texprotein,
   thisweek,
+  topbuy,
   topclasses,
   topevents,
   topinbox,
   topmembership,
   toppt,
   topupdates,
+  topwaiver,
   totalworkout,
   track,
   vikingbell,

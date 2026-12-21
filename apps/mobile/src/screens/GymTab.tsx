@@ -460,7 +460,7 @@ export function GymScreen() {
               />
               {sellsInApp.has(place.id) ? (
                 <PictureBox
-                  picture={null}
+                  picture="gymbuy"
                   label="Buy"
                   line="Memberships and packs"
                   say={`Buy a membership or pack at ${place.name}`}
@@ -471,7 +471,7 @@ export function GymScreen() {
               ) : null}
               {place.waiver === "signed" ? (
                 <PictureBox
-                  picture={null}
+                  picture="gymwaiver"
                   label="Waiver"
                   line="What you signed"
                   say={`Waiver at ${place.name}`}
