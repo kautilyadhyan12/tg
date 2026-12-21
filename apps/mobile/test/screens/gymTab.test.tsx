@@ -135,7 +135,7 @@ describe("no ask to sign is hidden behind the switch (43e's review, H1)", () => 
     expect(await screen.findByLabelText("Inbox at Iron House")).toBeTruthy();
     expect(screen.queryByTestId(`waiver-ask-${LOTUS.id}`)).toBeNull();
     lotusAsks = true;
-    // Show my pass closing reads the places again, as the tab does.
+    // My membership closing reads the places again, as the tab does.
     await fireEvent.press(screen.getByLabelText("My membership at Iron House"));
     await fireEvent.press(within(await screen.findByTestId("membership-page")).getByLabelText("Back"));
     expect(await screen.findByTestId(`waiver-ask-${LOTUS.id}`)).toBeTruthy();
