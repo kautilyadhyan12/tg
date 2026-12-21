@@ -4416,7 +4416,8 @@ snatch). Written in plain sight: the woman snatching facing the phone (below).
   an exercise's first camera set the coach now says, where it has no picture (`Place.side` in `apps/mobile/src/camera/setUpGuide.ts`,
   `side` in `CAMERA_EXERCISES`): the two-handed swing, "Stand your phone a few steps away, side on to you." (`place_phone_side_on`); the
   one-handed swing and the snatch, "Stand side on to your phone, the bell in the hand nearer it." (`place_phone_near_hand`), two wordings
-  each, Kd's recording; a member changing hands turns round. With a picture, "Place your phone like the picture." as before. Every other
+  each, Kd's recording; a member changing hands turns round, and where no rep has counted after a while (the line "No reps counted
+  yet", 53l) the same line is said again in its place (the re-check's L7: a member who changed hands for the next set). With a picture, "Place your phone like the picture." as before. Every other
   exercise says what it said: the other side-on movements with no picture (the deadlifts, the good morning and others) still hear "facing
   you", for their own jobs.
 

@@ -206,7 +206,9 @@ export function guideWhen(line: Exclude<GuideLine, "how to">, place: Place, pict
     case "start position":
       return picture ? "start position" : "start position alone";
     case "no reps":
-      return picture ? "no reps" : "no reps alone";
+      // No rep after a while: an exercise counted side on is told where the phone goes again, the bell in the hand nearer it for a
+      // one-handed one (54t-i, the re-check's L7: the member changing hands for the next set holds it in the far one, and counts nothing).
+      return picture ? "no reps" : place.side === "near hand" ? "place the phone near hand" : place.side === "side on" ? "place the phone side on" : "no reps alone";
   }
 }
 

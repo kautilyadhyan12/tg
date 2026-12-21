@@ -443,6 +443,13 @@ describe("what is said, and shown", () => {
       ["kettlebell-snatch", "place the phone near hand", "place the phone"],
       ["squat", "place the phone alone", "place the phone"],
     ]);
+    // No rep after a while (the re-check's L7): the same lines, said again, so a member who changed hands for the next set is told.
+    expect(["two-handed-kettlebell-swing", "one-handed-kettlebell-swing", "squat"].map((k) => [k, guideWhen("no reps", placeOf(k), false), guideWhen("no reps", placeOf(k), true)])).toEqual([
+      ["two-handed-kettlebell-swing", "place the phone side on", "no reps"],
+      ["one-handed-kettlebell-swing", "place the phone near hand", "no reps"],
+      ["squat", "no reps alone", "no reps"],
+    ]);
+    expect(adviceWords("no reps", placeOf("kettlebell-snatch"), false)).toBe("Stand side on to your phone, the bell in the hand nearer it.");
     expect(wordsFor("place the phone side on")).toBe("Stand your phone a few steps away, side on to you.");
     expect(wordsFor("place the phone near hand")).toBe("Stand side on to your phone, the bell in the hand nearer it.");
     // Only these three say it yet: every other exercise keeps what it said.
