@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Image, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { Card } from "./Card";
 import { boxShade, colours } from "./colours";
@@ -44,15 +45,7 @@ export function PictureBox(props: { picture: PictureName | null; label: string; 
       )}
       {/* The words keep to the box's left, clear of the picture, on two lines where they need them. */}
       <View style={[styles.boxWords, props.picture === null ? null : styles.besidePicture]}>
-        {/* Each word of the name whole, the next line taking a word that does not fit; a word too long for the box's
-            words on its own grows smaller to fit, never cut in two ("Leaderboa / rd", Kd's click-through of 43e). */}
-        <View style={styles.nameWords}>
-          {props.label.split(" ").filter((word) => word !== "").map((word, at) => (
-            <Txt key={`${String(at)}-${word}`} kind="h3" fit numberOfLines={1} style={styles.nameWord}>
-              {word}
-            </Txt>
-          ))}
-        </View>
+        <BoxName label={props.label} />
         {props.line === undefined ? null : (
           <Txt kind="small" style={styles.boxLine}>
             {props.line}
@@ -62,6 +55,42 @@ export function PictureBox(props: { picture: PictureName | null; label: string; 
     </Pressable>
   );
 }
+
+/** A box's name, each word whole: the next line takes a word that does not fit, and where the widest word is wider than
+ *  the room the whole name grows smaller together, never cut in two ("Leaderboa / rd", Kd's click-through of 43e) and
+ *  never two sizes in one name (its review, L1). The words are measured once, one to a line, where nobody sees them. */
+function BoxName({ label }: { label: string }) {
+  const [room, setRoom] = useState<number | null>(null);
+  const [widest, setWidest] = useState<number | null>(null);
+  const shrink = room === null || widest === null || widest <= room ? 1 : (room / widest) * SHRINK_SPARE;
+  return (
+    <View
+      onLayout={(event) => {
+        setRoom(event.nativeEvent.layout.width);
+      }}
+    >
+      <View style={styles.measure} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Txt
+          kind="h3"
+          onTextLayout={(event) => {
+            setWidest(Math.max(0, ...event.nativeEvent.lines.map((line) => line.width)));
+          }}
+        >
+          {label.split(" ").filter((word) => word !== "").join("\n")}
+        </Txt>
+      </View>
+      <Txt kind="h3" style={shrink < 1 ? { fontSize: NAME_SIZE * shrink, lineHeight: NAME_LINE * shrink } : null}>
+        {label}
+      </Txt>
+    </View>
+  );
+}
+
+/** The box name's own size, the look's `h3`. */
+const NAME_SIZE = 15;
+const NAME_LINE = 20;
+/** A little under the measured room, so a shrunk word is never a hair too wide and cut after all. */
+const SHRINK_SPARE = 0.97;
 
 const styles = StyleSheet.create({
   stat: { width: "47%", flexGrow: 1, minHeight: 62, borderRadius: 16, paddingVertical: 9, paddingHorizontal: 12, justifyContent: "center" },
@@ -84,8 +113,8 @@ const styles = StyleSheet.create({
   boxArt: { position: "absolute", top: 0, bottom: 0, right: 4, width: "40%" },
   boxWords: { gap: 2 },
   besidePicture: { maxWidth: "56%" },
-  nameWords: { flexDirection: "row", flexWrap: "wrap", columnGap: 5 },
-  nameWord: { flexShrink: 1 },
+  // Off the box, never seen: wide enough that no word of a name wraps while it is measured.
+  measure: { position: "absolute", left: 0, top: 0, width: 1000, opacity: 0 },
   boxLine: { fontSize: 12, lineHeight: 16 },
   pressed: { opacity: 0.85 },
 });

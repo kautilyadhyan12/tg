@@ -121,7 +121,7 @@ export function GymScreen() {
   const [agreementAt, setAgreementAt] = useState<AgreementPlace | null>(null);
   // Counts the agreement page's closings: Classes and Personal training read again each time (20c).
   const [agreementClosed, setAgreementClosed] = useState(0);
-  // The place picked on the switch (43e), or null for the first.
+  // The place picked on the switch (43e), or null until one is: then the first that asks for a signature, else the first.
   const [pickedId, setPickedId] = useState<string | null>(null);
 
   const fetchPass = useCallback(() => session.signedIn({ method: "GET", path: PASS_PATH }, checkinPassResponseSchema), [session]);
@@ -271,10 +271,49 @@ export function GymScreen() {
     tapOpened();
   }, [asked, tapAsked, tapOpened]);
 
+  // A place's asks to sign (its waiver, its agreements), each naming the place and opening its own page.
+  const asksAt = (org: (typeof joined)[number]) => (
+    <>
+      {org.waiver === "to_sign" ? (
+        <WaiverAsk
+          gymId={org.id}
+          gymName={org.name}
+          onOpen={() => {
+            setWaiverAt({ id: org.id, name: org.name, orgType: org.orgType, city: org.city });
+          }}
+        />
+      ) : null}
+      {org.agreementsToSign.length === 1 && org.agreementsToSign[0] !== undefined ? (
+        <AgreementAsk
+          testId={`agreement-ask-${org.agreementsToSign[0].membershipId}`}
+          title={AGREEMENT_ASK_TITLE}
+          line={agreementAskLine(org.name, org.agreementsToSign[0].name)}
+          onOpen={() => {
+            const one = org.agreementsToSign[0];
+            if (one !== undefined) setAgreementAt({ id: org.id, name: org.name, membershipId: one.membershipId, membershipName: one.name });
+          }}
+        />
+      ) : org.agreementsToSign.length > 1 ? (
+        <AgreementAsk
+          testId={`agreements-ask-${org.id}`}
+          title={AGREEMENTS_ASK_TITLE}
+          line={agreementsAskLine(
+            org.name,
+            org.agreementsToSign.map((a) => a.name),
+          )}
+          onOpen={() => {
+            setMembershipAt({ id: org.id, name: org.name });
+          }}
+        />
+      ) : null}
+    </>
+  );
+  const asks = (org: (typeof joined)[number]) => org.waiver === "to_sign" || org.agreementsToSign.length > 0;
+
   const heading = placesHeading(joined.map((org) => org.orgType));
   // One place at a time (43e): the one picked on the switch; until then the first that asks for a signature, so no ask is
   // hidden behind the switch, else the first. A place no longer theirs falls back the same way.
-  const place = joined.find((org) => org.id === pickedId) ?? joined.find((org) => org.waiver === "to_sign" || org.agreementsToSign.length > 0) ?? joined[0];
+  const place = joined.find((org) => org.id === pickedId) ?? joined.find(asks) ?? joined[0];
   // The place shown is kept: signing there never moves the tab to another place under the person.
   const shownId = place?.id ?? null;
   useEffect(() => {
@@ -304,6 +343,17 @@ export function GymScreen() {
         </View>
       ) : null}
 
+      {/* Every other place's asks, above the switch: an ask to sign is never hidden behind it (43e's review, H1). */}
+      {place === undefined
+        ? null
+        : joined
+            .filter((org) => org.id !== place.id && asks(org))
+            .map((org) => (
+              <View key={`asks-${org.id}`} style={styles.place}>
+                {asksAt(org)}
+              </View>
+            ))}
+
       {joined.length > 1 && place !== undefined ? (
         <ChoiceSwitch
           said={heading}
@@ -330,38 +380,7 @@ export function GymScreen() {
             <PlaceHead name={place.name} orgType={place.orgType} city={place.city}>
               <Pill label="Member" tone="good" icon="check" />
             </PlaceHead>
-            {place.waiver === "to_sign" ? (
-              <WaiverAsk
-                gymId={place.id}
-                gymName={place.name}
-                onOpen={() => {
-                  setWaiverAt({ id: place.id, name: place.name, orgType: place.orgType, city: place.city });
-                }}
-              />
-            ) : null}
-            {place.agreementsToSign.length === 1 && place.agreementsToSign[0] !== undefined ? (
-              <AgreementAsk
-                testId={`agreement-ask-${place.agreementsToSign[0].membershipId}`}
-                title={AGREEMENT_ASK_TITLE}
-                line={agreementAskLine(place.name, place.agreementsToSign[0].name)}
-                onOpen={() => {
-                  const one = place.agreementsToSign[0];
-                  if (one !== undefined) setAgreementAt({ id: place.id, name: place.name, membershipId: one.membershipId, membershipName: one.name });
-                }}
-              />
-            ) : place.agreementsToSign.length > 1 ? (
-              <AgreementAsk
-                testId={`agreements-ask-${place.id}`}
-                title={AGREEMENTS_ASK_TITLE}
-                line={agreementsAskLine(
-                  place.name,
-                  place.agreementsToSign.map((a) => a.name),
-                )}
-                onOpen={() => {
-                  setMembershipAt({ id: place.id, name: place.name });
-                }}
-              />
-            ) : null}
+            {asksAt(place)}
             <Txt kind="small">
               {place.orgType === "personal_trainer" ? "Show your pass to your trainer when you arrive." : "Show your pass at the front desk when you arrive."}
             </Txt>

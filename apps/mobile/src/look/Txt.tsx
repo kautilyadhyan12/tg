@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { StyleSheet, Text, type StyleProp, type TextStyle } from "react-native";
+import { StyleSheet, Text, type StyleProp, type TextProps, type TextStyle } from "react-native";
 import { colours, type ColourName } from "./colours";
 import { MOST_TEXT_GROWTH } from "./sizing";
 
@@ -30,15 +30,18 @@ interface TxtProps {
   onPress?: () => void;
   /** A number in a fixed space (a ring's): it grows smaller to fit whole, never cut to "1,3…". */
   fit?: boolean;
+  /** Its lines as drawn, for a piece that sizes words by them (the Gym tab's box names, 43e). */
+  onTextLayout?: TextProps["onTextLayout"];
   children: ReactNode;
 }
 
 /** Every word on a screen. No size here is under 11. */
-export function Txt({ kind = "body", colour, style, numberOfLines, onPress, fit = false, children }: TxtProps) {
+export function Txt({ kind = "body", colour, style, numberOfLines, onPress, fit = false, onTextLayout, children }: TxtProps) {
   return (
     <Text
       accessibilityRole={onPress !== undefined ? "link" : kind === "hero" || kind === "h1" || kind === "h2" || kind === "h3" ? "header" : undefined}
       onPress={onPress}
+      onTextLayout={onTextLayout}
       numberOfLines={numberOfLines}
       adjustsFontSizeToFit={fit}
       minimumFontScale={fit ? 0.6 : undefined}

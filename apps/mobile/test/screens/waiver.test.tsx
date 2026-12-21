@@ -301,8 +301,7 @@ describe("the rest", () => {
     expect(await screen.findByText("You're no longer a member of Iron House.")).toBeTruthy();
     expect(within(screen.getByTestId("waiver-paper-failed")).queryByText("Try again")).toBeNull();
     await fireEvent.press(screen.getByLabelText("Close"));
-    // One place at a time on the Gym tab (43e).
-    await fireEvent.press(await screen.findByRole("radio", { name: "Lotus Yoga" }));
+    // Lotus Yoga's ask is above the switch, never hidden behind it (43e's review, H1).
     await fireEvent.press(await screen.findByTestId(`waiver-ask-${LOTUS.id}`));
     expect(await screen.findByText("We couldn't load Lotus Yoga's waiver. Check your connection and try again.")).toBeTruthy();
     // The page's own, over the tab.

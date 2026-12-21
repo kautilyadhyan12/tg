@@ -97,8 +97,9 @@ describe("the worst thing: terms or a price signed that were never shown, or sai
     await openGym(server.ask);
     expect(await screen.findByTestId(`agreement-ask-${M_IRON}`)).toBeTruthy();
     expect(screen.getByText("Iron House asks you to sign the agreement for Gold Monthly.")).toBeTruthy();
-    // One place at a time on the Gym tab (43e): Lotus Yoga's ask is never under Iron House.
-    expect(screen.queryByText("Lotus Yoga asks you to sign the agreement for 10-class pass.")).toBeNull();
+    // One place at a time on the Gym tab (43e), and every other place's ask above the switch, never hidden (its review, H1).
+    expect(screen.getByText("Lotus Yoga asks you to sign the agreement for 10-class pass.")).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Iron House" }).props.accessibilityState).toEqual({ selected: true });
 
     await fireEvent.press(screen.getByTestId(`agreement-ask-${M_IRON}`));
     const paper = within(await screen.findByTestId("agreement-paper"));
@@ -121,9 +122,9 @@ describe("the worst thing: terms or a price signed that were never shown, or sai
     await waitFor(() => {
       expect(screen.queryByTestId(`agreement-ask-${M_IRON}`)).toBeNull();
     });
-    // The tab stays on Iron House; Lotus Yoga's ask is on its own.
+    // The tab stays on Iron House, and Lotus Yoga's ask is still on the screen, without the switch.
     expect(screen.getByLabelText("Inbox at Iron House")).toBeTruthy();
-    await fireEvent.press(await screen.findByRole("radio", { name: "Lotus Yoga" }));
+    expect(screen.getByRole("radio", { name: "Iron House" }).props.accessibilityState).toEqual({ selected: true });
     expect(screen.getByText("Lotus Yoga asks you to sign the agreement for 10-class pass.")).toBeTruthy();
 
     // Lotus Yoga's own page: its own details, words and the agreement's own name.
@@ -143,9 +144,7 @@ describe("the worst thing: terms or a price signed that were never shown, or sai
       [readPath(LOTUS, M_PACK)]: ok(toSign(IRON, M_PACK, IRON_TERMS, "£90.00", KEY_B)),
     });
     await openGym(server.ask);
-    for (const [id, place] of [[M_IRON, "Iron House"], [M_PACK, "Lotus Yoga"]] as const) {
-      // One place at a time on the Gym tab (43e).
-      await fireEvent.press(await screen.findByRole("radio", { name: place }));
+    for (const id of [M_IRON, M_PACK]) {
       await fireEvent.press(await screen.findByTestId(`agreement-ask-${id}`));
       expect(await screen.findByText("We couldn't load the agreement. Please try again.")).toBeTruthy();
       expect(screen.queryByText("£90.00")).toBeNull();
