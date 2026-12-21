@@ -104,6 +104,18 @@ describe("what a booking on a day uses, or why it can't be made", () => {
     expect(pay?.text).toMatch(words);
   });
 
+  it("only a membership's limit shows as a box, its count at the right (43f-ii, as drawn); every other case keeps its sentence", () => {
+    const limited = view({}, [{ limit }]);
+    const day = limited.days[0];
+    if (day === undefined) throw new Error("no day");
+    expect(payText(limited, day, "gym")?.box).toEqual({ name: "Gold", line: "Sessions left this week", fact: "2 of 4" });
+    for (const other of [view(), view({}, [{ pays: { membership: "10 sessions", sessionsLeft: 3 } }])]) {
+      const d = other.days[0];
+      if (d === undefined) throw new Error("no day");
+      expect(payText(other, d, "gym")?.box).toBeUndefined();
+    }
+  });
+
   it("a gym that sells no memberships has nothing to say, and its times can be booked", () => {
     const v = view({ trainers: [{ trainerId: T1, name: null, sessionMinutes: 45, days: [{ localDate: "2030-03-04", free: [600], opensLater: false }] }] }, [
       { pays: { membership: null, sessionsLeft: null } },

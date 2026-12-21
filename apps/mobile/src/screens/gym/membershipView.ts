@@ -106,6 +106,20 @@ export function owedText(m: MyMembership, today: string): { text: string; tone: 
   return { text: `Payment due: ${money}`, tone: "orange" };
 }
 
+/** What is owed as its box's row (43f-ii): what it is and when at the left, the amount at the right, in `owedText`'s words. */
+export function owedSplit(m: MyMembership, today: string): { label: string; when: string | null; amount: string; tone: Tone; say: string } | null {
+  const said = owedText(m, today);
+  if (m.owed === null || said === null) return null;
+  const amount = formatMinor(m.owed.amountMinor, m.currency);
+  if (m.owed.state === "overdue") return { label: "Overdue", when: `Due ${dayText(m.owed.dueOn)}`, amount, tone: "bad", say: said.text };
+  if (m.owed.dueOn > today) return { label: "Next payment", when: dayText(m.owed.dueOn), amount, tone: "plain", say: said.text };
+  return { label: "Payment due", when: null, amount, tone: "orange", say: said.text };
+}
+
+/** A place that has linked no membership to them (43f-ii): the empty page's two lines. */
+export const NO_MEMBERSHIP_LINKED = "No membership linked yet";
+export const askToLink = (gym: string) => `Ask ${gym} to link your membership, and it shows here.`;
+
 /** A payment's two lines: "₹1,500.00 · Cash", and "Paid 4 Oct 2026 · for 4 Oct – 3 Nov 2026". */
 export function paymentText(p: MyMembership["payments"][number], currency: string): { title: string; line: string } {
   const paid = `Paid ${dayText(p.paidOn)}`;

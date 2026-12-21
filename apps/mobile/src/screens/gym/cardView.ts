@@ -4,6 +4,8 @@ import { MEMBER_CARD_WORDS, cardEarlierLine, cardName, myCardStaysLine, type MyC
 // updates their own card on Square's own boxes, and removes it while nothing can be charged to it (20e).
 
 export const CARD_TITLE = MEMBER_CARD_WORDS.title;
+/** Who keeps the card (Kd, 2026-12-21, 43f-ii: for trust), on Card on file and on Add card: the privacy policy says the same. */
+export const CARD_BY_SQUARE = "Your card details are securely stored by Square.";
 export const ADD_CARD = "Add card";
 export const UPDATE_CARD = "Update card";
 export const SAVE_CARD = "Save card";

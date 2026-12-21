@@ -110,7 +110,6 @@ export function PostCard({ post, gymName, posted, photoUrl, files, photoRound, b
           {authorName(post, gymName)}
           {tag === null ? null : <Txt kind="small">{` · ${tag}`}</Txt>}
         </Txt>
-        <Txt kind="small">{posted}</Txt>
       </View>
     </>
   );
@@ -208,6 +207,8 @@ export function PostCard({ post, gymName, posted, photoUrl, files, photoRound, b
         ) : (
           who
         )}
+        {/* Who wrote it at the left, when at the right (43f-ii). */}
+        <Txt kind="small">{posted}</Txt>
         {post.pinned ? <Pill label="Pinned" tone="orange" icon="pin" /> : null}
       </View>
       {inside}

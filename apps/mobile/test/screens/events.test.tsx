@@ -8,7 +8,7 @@ import { POSTER_TALLEST, posterHeight } from "../../src/look/sizing";
 import { NEAR_THE_SCREEN } from "../../src/screens/gym/Events";
 import { nextEventTimer } from "../../src/screens/gym/eventsView";
 import type { Ask } from "../../src/session/calls";
-import { fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
+import { buttonNames, fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
 import { showPlace } from "./places";
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000" };
@@ -275,8 +275,12 @@ describe("what an event says", () => {
     await show([event(E1, "Open day", { place: "Main hall", details: "Bring a towel.", going: going({ coming: 18, can: can({ come: true }) }) })]);
     await screen.findByText("Open day");
     const card = box(E1);
-    expect(card.getByText("Mon 2 Nov · 10:00 AM – 1:00 PM")).toBeTruthy();
-    expect(card.getByText("Main hall")).toBeTruthy();
+    expect(card.getByText("Mon 2 Nov · 10:00 AM – 1:00 PM · Main hall")).toBeTruthy();
+    // Without a poster, its day stands at its right; a screen reader skips it, the line above already says it.
+    const mark = within(screen.getByTestId(`date-${E1}`, { includeHiddenElements: true }));
+    expect(mark.getByText("Nov", { includeHiddenElements: true })).toBeTruthy();
+    expect(mark.getByText("2", { includeHiddenElements: true })).toBeTruthy();
+    expect(mark.queryByText("Nov")).toBeNull();
     expect(card.getByText("12 of 30 places left")).toBeTruthy();
     expect(card.getByText("Bring a towel.")).toBeTruthy();
   });
@@ -339,7 +343,7 @@ describe("what an event says", () => {
 
   it("a gym with nothing coming says so", async () => {
     await show([]);
-    expect(await page().findByText("No upcoming events.")).toBeTruthy();
+    expect(await page().findByText("No upcoming events")).toBeTruthy();
   });
 
   it("a lost read offers Try again and reads again", async () => {
@@ -627,5 +631,24 @@ describe("posters", () => {
     await page().findByText("Event 10");
     await settle();
     expect(download.mock.calls.length).toBe(NEAR_THE_SCREEN);
+  });
+});
+
+describe("the restyled page keeps every button (43f-ii)", () => {
+  it("filled: Back, and each event's Book and Cancel booking", async () => {
+    const server = fakeServer({
+      "/v1/auth/refresh": ok({ tokens: tokens(2) }),
+      "/v1/orgs/mine": mine(IRON),
+      [eventsOf(IRON)]: ok(listOf(IRON, [event(E1, "Open day", { place: "Main hall", details: "Come and try." }), youreComing(E2, "Run club")])),
+    });
+    await openEvents(server.ask, IRON);
+    await screen.findByText("Run club");
+    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back", "Book: Open day", "Cancel booking: Run club"]);
+  });
+  it("empty: Back", async () => {
+    const server = fakeServer({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), "/v1/orgs/mine": mine(IRON), [eventsOf(IRON)]: ok(listOf(IRON, [])) });
+    await openEvents(server.ask, IRON);
+    await screen.findByText("No upcoming events");
+    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back"]);
   });
 });
