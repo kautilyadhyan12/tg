@@ -135,7 +135,7 @@ const looking = async (ms: number) => {
   });
 };
 const setupIsUp = async () => {
-  expect(await screen.findByRole("header", { name: "Your goal" })).toBeTruthy();
+  expect(await screen.findByRole("header", { name: "About you" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
   expect(screen.getAllByRole("button", { name: "Sign out" }).length).toBeGreaterThan(0);
 };
@@ -228,7 +228,7 @@ describe("the worst thing: nobody starts a workout, run, meal or plan before the
     if (startTraining === undefined) throw new Error("no Start Training");
     await fireEvent.press(startTraining);
     expect(await screen.findByRole("button", { name: "Running" })).toBeTruthy();
-    expect(screen.queryByRole("header", { name: "Your goal" })).toBeNull();
+    expect(screen.queryByRole("header", { name: "About you" })).toBeNull();
   });
 });
 
@@ -237,7 +237,7 @@ describe("the look", () => {
     await signIn(notSetUp, 60_000);
     expect(await screen.findByRole("tab", { name: "Dashboard" })).toBeTruthy();
     await looking(SHORT * 2);
-    expect(screen.queryByRole("header", { name: "Your goal" })).toBeNull();
+    expect(screen.queryByRole("header", { name: "About you" })).toBeNull();
   });
 
   it("then setup comes up by itself, with no way to close it", async () => {
@@ -258,7 +258,7 @@ describe("the look", () => {
       await signIn(notSetUp, SHORT);
       await screen.findByRole("tab", { name: "Dashboard" });
       await looking(SHORT * 4);
-      expect(screen.queryByRole("header", { name: "Your goal" })).toBeNull();
+      expect(screen.queryByRole("header", { name: "About you" })).toBeNull();
       await turn("active");
       await setupIsUp();
     } finally {
@@ -276,23 +276,23 @@ describe("the look", () => {
       await looking(300);
       await turn("background");
       await looking(1500);
-      expect(screen.queryByRole("header", { name: "Your goal" })).toBeNull();
+      expect(screen.queryByRole("header", { name: "About you" })).toBeNull();
       await turn("active");
       // About 900 left of 1200: up after 1000, which a look started again from the beginning would not be.
       await looking(1000);
-      expect(screen.queryByRole("header", { name: "Your goal" })).not.toBeNull();
+      expect(screen.queryByRole("header", { name: "About you" })).not.toBeNull();
     });
   });
 
   it("is never given to somebody set up: no setup, and Build my own goes ahead", async () => {
     await signIn(setUp);
     await looking(SHORT * 3);
-    expect(screen.queryByRole("header", { name: "Your goal" })).toBeNull();
+    expect(screen.queryByRole("header", { name: "About you" })).toBeNull();
     await fireEvent.press(await screen.findByRole("tab", { name: "Food" }));
     await fireEvent.press(await screen.findByRole("tab", { name: "What to eat" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Build my own" }));
     await looking(SHORT);
-    expect(screen.queryByRole("header", { name: "Your goal" })).toBeNull();
+    expect(screen.queryByRole("header", { name: "About you" })).toBeNull();
   });
 
   it("is not given again on reopening: setup at once, and no tabs", async () => {
@@ -313,9 +313,9 @@ describe("the look", () => {
       await turn("active");
       // Time for the phone's answer on notifications to be read, which would open the box.
       await looking(600);
-      expect(screen.queryByRole("header", { name: "Your goal" })).toBeNull();
+      expect(screen.queryByRole("header", { name: "About you" })).toBeNull();
       expect(screen.queryByText("Turn on notifications?")).toBeNull();
-      expect(await screen.findByRole("header", { name: "Your goal" }, { timeout: 2 * LOOK_FOR_NOTIFICATIONS })).toBeTruthy();
+      expect(await screen.findByRole("header", { name: "About you" }, { timeout: 2 * LOOK_FOR_NOTIFICATIONS })).toBeTruthy();
       await setupIsUp();
       expect(screen.queryByText("Turn on notifications?")).toBeNull();
       route.me = setUp;
@@ -331,13 +331,13 @@ describe("the look", () => {
     route.me = setUp;
     await turn("active");
     await waitFor(() => {
-      expect(screen.queryByRole("header", { name: "Your goal" })).toBeNull();
+      expect(screen.queryByRole("header", { name: "About you" })).toBeNull();
     });
     await fireEvent.press(await screen.findByRole("tab", { name: "Food" }));
     await fireEvent.press(await screen.findByRole("tab", { name: "What to eat" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Build my own" }));
     await looking(SHORT);
-    expect(screen.queryByRole("header", { name: "Your goal" })).toBeNull();
+    expect(screen.queryByRole("header", { name: "About you" })).toBeNull();
   });
 });
 
@@ -370,6 +370,6 @@ describe("round one: the server has not answered", () => {
     await turn("active");
     await press("Build my own");
     await looking(SHORT);
-    expect(screen.queryByRole("header", { name: "Your goal" })).toBeNull();
+    expect(screen.queryByRole("header", { name: "About you" })).toBeNull();
   });
 });

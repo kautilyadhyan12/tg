@@ -7,7 +7,7 @@
 // anywhere. The person gives a date of birth once, on Before you start, so the age goes up by
 // itself; the server works the age out on the person's own day.
 import { z } from "zod";
-import { CURRENT_DISCLAIMER_VERSION } from "./health.js";
+import { CURRENT_DISCLAIMER_VERSION, SIGN_UP_NOTES_KEPT } from "./health.js";
 import { LEGAL_UPDATED_ON } from "./legal.js";
 import { ADULT_AGE } from "./users.js";
 
@@ -190,7 +190,7 @@ export const START_VERSION = `${CURRENT_DISCLAIMER_VERSION.sign_up}|${TERMS_VERS
 export function startMarkCovers(mark: string | null): boolean {
   if (mark === null) return false;
   const [note, terms, privacy, parent] = mark.split("|");
-  return note === CURRENT_DISCLAIMER_VERSION.sign_up && terms !== undefined && privacy !== undefined && parent === CURRENT_PARENT_VERSION;
+  return note !== undefined && SIGN_UP_NOTES_KEPT.includes(note) && terms !== undefined && privacy !== undefined && parent === CURRENT_PARENT_VERSION;
 }
 
 const versionSchema = z.string().regex(/^v\d{1,4}$/, "expected v<number>");
@@ -319,7 +319,7 @@ export const START_WORDS = {
   terms: "Terms of Use",
   agreeMiddle: " and the ",
   privacy: "Privacy Policy",
-  agreeAfter: ", and confirm you've read the note above.",
+  agreeAfter: ".",
   agreeButton: "Agree and continue",
   parentTitle: "You're under 18",
   parentText: "A parent or guardian needs to agree to the Terms of Use and the Privacy Policy too. Check with them, and with a doctor, before you start.",

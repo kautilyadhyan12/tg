@@ -34,8 +34,10 @@ export interface PlateNumbers {
   fatG: number;
 }
 
-/** `eaten` is null where a meal of the day has no numbers yet: the plate stays empty, never guessed. */
-export function MacroPlate({ goal, eaten, left }: { goal: PlateNumbers; eaten: PlateNumbers | null; left: ((key: keyof PlateNumbers) => string) | null }) {
+/** `eaten` is null where a meal of the day has no numbers yet: the plate stays empty, never guessed. `planned`: the day's plan
+ *  itself, as You're all set shows it (43b): the plate full, the day's number in its middle and each part's grams. */
+export function MacroPlate({ goal, eaten: eatenSoFar, left, planned = false }: { goal: PlateNumbers; eaten: PlateNumbers | null; left: ((key: keyof PlateNumbers) => string) | null; planned?: boolean }) {
+  const eaten = planned ? goal : eatenSoFar;
   const id = useId().replace(/:/g, "");
   const around = 2 * Math.PI * RIM;
   const calShare = plateShare(eaten?.kcal ?? null, goal.kcal);
@@ -46,7 +48,7 @@ export function MacroPlate({ goal, eaten, left }: { goal: PlateNumbers; eaten: P
         <View
           style={styles.plate}
           accessible
-          accessibilityLabel={`Calories, ${eaten === null ? "not known" : count(eaten.kcal)} of ${count(goal.kcal)} kcal`}
+          accessibilityLabel={planned ? `${count(goal.kcal)} kcal a day` : `Calories, ${eaten === null ? "not known" : count(eaten.kcal)} of ${count(goal.kcal)} kcal`}
         >
           <Svg width={SHOWN} height={SHOWN} viewBox={`0 0 ${String(SIZE)} ${String(SIZE)}`}>
             <Defs>
@@ -113,15 +115,26 @@ export function MacroPlate({ goal, eaten, left }: { goal: PlateNumbers; eaten: P
               {eaten === null ? NOT_KNOWN : count(eaten.kcal)}
             </Txt>
             <Txt kind="tiny" colour="textSoft" numberOfLines={1} fit>
-              kcal eaten
+              {planned ? "kcal a day" : "kcal eaten"}
             </Txt>
           </View>
         </View>
         <Knife height={118} />
       </View>
-      <View style={styles.parts}>
+      <View style={[styles.parts, planned ? styles.partsPlanned : null]}>
         {PLATE_PARTS.map((p) => {
           const had = eaten === null ? null : eaten[p.key];
+          if (planned) {
+            return (
+              <View key={p.key} style={styles.named} accessible accessibilityLabel={`${p.name}, ${count(goal[p.key])} g a day`}>
+                <View style={[styles.food, { borderColor: colours[p.colour] }]}>
+                  <Image source={pictures[p.picture]} resizeMode="cover" style={styles.fill} accessible={false} />
+                </View>
+                <Txt kind="small">{p.name}</Txt>
+                <Txt kind="strong" numberOfLines={1}>{`${count(goal[p.key])} g`}</Txt>
+              </View>
+            );
+          }
           return (
             <View key={p.key} style={styles.part} accessible accessibilityLabel={`${p.name}, ${had === null ? "not known" : count(had)} of ${count(goal[p.key])} g`}>
               <View style={styles.named}>
@@ -153,6 +166,7 @@ const styles = StyleSheet.create({
   hubNumber: { fontSize: 16, lineHeight: 20 },
   parts: { flexDirection: "row", gap: 8 },
   part: { flex: 1, alignItems: "center", gap: 1 },
+  partsPlanned: { justifyContent: "space-around", flexWrap: "wrap", rowGap: 6 },
   named: { flexDirection: "row", alignItems: "center", gap: 5 },
   food: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, overflow: "hidden" },
   fill: { width: "100%", height: "100%" },

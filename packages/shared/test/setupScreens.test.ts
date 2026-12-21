@@ -13,6 +13,13 @@ import {
   NOT_ANSWERED,
   SCREENS,
   SCREEN_OF_MISSING,
+  SETUP_PARTS,
+  SETUP_SCREENS,
+  setupAnswered,
+  setupScreenOf,
+  targetBox,
+  workoutsCount,
+  type PlanNumbers,
   allScreens,
   answerRows,
   firstOpenScreen,
@@ -65,19 +72,31 @@ const SHORT: SetupAnswers = {
 const ids = (screens: readonly { id: SetupScreenId }[]): SetupScreenId[] => screens.map((s) => s.id);
 
 describe("the shorter setup", () => {
-  it("asks five screens and the plan of someone changing their weight, four of someone keeping it", () => {
-    expect(ids(visibleScreens(SHORT))).toEqual(["goal", "about", "target", "week", "health", "gym", "plan"]);
-    expect(ids(visibleScreens({ ...SHORT, weightGoal: "gain" }))).toEqual(["goal", "about", "target", "week", "health", "gym", "plan"]);
-    expect(ids(visibleScreens({ ...SHORT, weightGoal: "maintain" }))).toEqual(["goal", "about", "week", "health", "gym", "plan"]);
-    // Before the weight choice the target stays in the list, so the step count does not jump.
-    expect(ids(visibleScreens({}))).toEqual(["goal", "about", "target", "week", "health", "gym", "plan"]);
+  it("is four screens for everybody (43b): About you with Your goal, Your week with Your target, Health, You're all set", () => {
+    for (const weightGoal of ["lose", "gain", "maintain", null] as const) {
+      expect(ids(visibleScreens()), String(weightGoal)).toEqual(["about", "week", "health", "gym", "plan"]);
+    }
+    expect(SETUP_SCREENS.map((s) => s.title)).toEqual(["About you", "Your week", "Health", "Your gym or studio", "You’re all set"]);
+    expect(SETUP_PARTS).toEqual({ about: ["about", "goal"], week: ["target", "week"] });
+    expect([setupScreenOf("goal"), setupScreenOf("target"), setupScreenOf("health")]).toEqual(["about", "week", "health"]);
+    // Every question setup asked before 43b is still asked on one of the four.
+    const asked = SETUP_SCREENS.flatMap((s) => SETUP_PARTS[s.id] ?? [s.id]);
+    for (const id of ["goal", "about", "target", "week", "health"] as const) expect(asked, id).toContain(id);
+  });
+
+  it("Your week is answered for Keep without a target, and for Lose only with one on the right side", () => {
+    expect(setupAnswered("week", { ...SHORT, weightGoal: "maintain", targetWeightKg: null, pace: null })).toBe(true);
+    expect(setupAnswered("week", { ...SHORT, targetWeightKg: null })).toBe(false);
+    expect(setupAnswered("week", { ...SHORT, targetWeightKg: 80 })).toBe(false);
+    expect(setupAnswered("about", { ...SHORT, weightGoal: null })).toBe(false);
+    expect(setupAnswered("about", SHORT)).toBe(true);
   });
 
   it("keeps every screen: the three asked later are listed after the ones setup asks, none dropped", () => {
     expect([...ASKED_LATER]).toEqual(["training", "equipment", "food"]);
     expect(ids(allScreens(SHORT))).toEqual(["goal", "about", "target", "week", "health", "training", "equipment", "food", "gym", "plan"]);
     expect(ids(SCREENS)).toEqual(ids(allScreens(SHORT)));
-    for (const later of ASKED_LATER) expect(ids(visibleScreens(SHORT)), later).not.toContain(later);
+    for (const later of ASKED_LATER) expect(ids(visibleScreens()), later).not.toContain(later);
   });
 
   it("finishes on the short answers alone: the level, the equipment and the food answers hold nothing back", () => {
@@ -108,8 +127,9 @@ describe("the shorter setup", () => {
     const answers = { ...SHORT, ...without };
     expect(screenAnswered(screen, answers)).toBe(false);
     expect(screenAnswered("plan", answers)).toBe(false);
-    expect(firstOpenScreen(answers)).toBe(screen);
-    expect([...reachableScreens(answers)]).toContain(screen);
+    expect(setupAnswered(setupScreenOf(screen), answers)).toBe(false);
+    expect(firstOpenScreen(answers)).toBe(setupScreenOf(screen));
+    expect([...reachableScreens(answers)]).toContain(setupScreenOf(screen));
     expect([...reachableScreens(answers)]).not.toContain("plan");
   });
 
@@ -117,10 +137,11 @@ describe("the shorter setup", () => {
     for (const key of missingSetupAnswerSchema.options) {
       const screen = SCREEN_OF_MISSING[key];
       expect(screen, key).toBeDefined();
-      expect(ids(visibleScreens(SHORT)), key).toContain(screen);
+      expect(ids(visibleScreens()), key).toContain(screen);
     }
     // The normal day is asked on Your week since 14f; the food answers are no part of a finish.
     expect(SCREEN_OF_MISSING["dayActivity"]).toBe("week");
+    expect([SCREEN_OF_MISSING["goal"], SCREEN_OF_MISSING["targetWeightKg"], SCREEN_OF_MISSING["pace"]]).toEqual(["about", "week", "week"]);
     for (const food of ["diet", "mealsPerDay"]) {
       expect(SCREEN_OF_MISSING[food], food).toBeUndefined();
       expect(missingSetupAnswerSchema.safeParse(food).success, food).toBe(false);
@@ -135,15 +156,8 @@ describe("the shorter setup", () => {
     expect(openSetupAnswers(["health"], SHORT)).toEqual([]);
   });
 
-  it("lists setup's own answers while setting up, and every answer once it is finished", () => {
+  it("lists every answer on Your plan once setup is finished (setup itself lists none since 43b)", () => {
     expect(answerRows(SHORT, "metric").map((r) => [r.title, r.value])).toEqual([
-      ["Your goal", "Lose weight"],
-      ["About you", "Asha · 32 years · Female · 173 cm · 70.1 kg"],
-      ["Your target", "65.0 kg · Steady, about 0.5 kg a week"],
-      ["Your week", "4 days a week · 45 minutes · Mostly sitting"],
-      ["Health", "No"],
-    ]);
-    expect(answerRows(SHORT, "metric", true).map((r) => [r.title, r.value])).toEqual([
       ["Your goal", "Lose weight"],
       ["About you", "Asha · 32 years · Female · 173 cm · 70.1 kg"],
       ["Your target", "65.0 kg · Steady, about 0.5 kg a week"],
@@ -154,7 +168,7 @@ describe("the shorter setup", () => {
       ["Food", NOT_ANSWERED],
     ]);
     const later = { ...SHORT, fitnessLevel: "beginner" as const, trainingPlaces: ["gym" as const], availableEquipment: ["dumbbells" as const], diet: "vegetarian" as const, mealsPerDay: 3 };
-    expect(answerRows(later, "metric", true).slice(5).map((r) => [r.title, r.value])).toEqual([
+    expect(answerRows(later, "metric").slice(5).map((r) => [r.title, r.value])).toEqual([
       ["Your training", "Beginner"],
       ["Equipment", "Gym · Dumbbells"],
       ["Food", "Vegetarian, no eggs · 3 meals a day"],
@@ -195,7 +209,7 @@ describe("the equipment and the diets, after Kd's click-through (14f)", () => {
 
   it("a full gym reads as Full gym in Your plan, and anything less names its pieces", () => {
     const row = (kit: readonly (typeof PIECES)[number][]) =>
-      answerRows({ ...SHORT, fitnessLevel: "beginner", trainingPlaces: ["gym"], availableEquipment: [...kit] }, "metric", true).find((r) => r.id === "equipment")?.value;
+      answerRows({ ...SHORT, fitnessLevel: "beginner", trainingPlaces: ["gym"], availableEquipment: [...kit] }, "metric").find((r) => r.id === "equipment")?.value;
     expect(row(PIECES)).toBe(`Gym · ${FULL_GYM}`);
     expect(row(["dumbbells", "barbell", "bench"])).toBe("Gym · Dumbbells · Barbell · Bench");
   });
@@ -207,5 +221,53 @@ describe("the equipment and the diets, after Kd's click-through (14f)", () => {
       ["non_vegetarian", "No restrictions", "Meat, fish, eggs and dairy"],
       ["vegan", "Vegan", "No animal food"],
     ]);
+  });
+});
+
+describe("You're all set's Your target (43b): the server's own plan, never the pace picked where the plan differs", () => {
+  /** The api's golden person (users.onboarding.routes.test.ts): 70 kg to 65 kg at the steady pace. */
+  const PLAN: PlanNumbers = {
+    restingBurnKcal: 1420,
+    dailyBurnKcal: 1817,
+    targetKcal: 1267,
+    dailyChangeKcal: -550,
+    dailyChangeKcalByPace: { gentle: -275, steady: -550, brisk: -617 },
+    proteinG: 140,
+    carbsG: 98,
+    fatG: 35,
+    plannedTargetKg: 65,
+    daysToTarget: 70,
+    finishDate: "2026-11-19",
+    flags: [],
+    workings: {
+      resting: { formula: "female", weightKg: 70, heightCm: 165, age: 30, constant: -161, kcal: 1420 },
+      day: { activity: "sitting", factor: 1.2, kcal: 1704 },
+      training: { kcalPerKgHour: 5, weightKg: 70, trainingDays: 3, sessionMinutes: 45, kcal: 113 },
+      change: { pace: "steady", kgPerWeek: 0.5, kcalPerKg: 7700, kcal: -550 },
+      beforeFloorKcal: 1267,
+      floorKcal: 1200,
+      protein: { gPerKg: 2, weightKg: 70, referenceBmi: null, wantedG: 140, buildMuscle: false },
+      fatShare: 0.25,
+      carbsFloorG: 50,
+      finish: { kgToMove: 5, kcalPerKg: 7700 },
+    },
+  };
+  const keeps: PlanNumbers = { ...PLAN, dailyChangeKcal: 0, plannedTargetKg: 70, daysToTarget: null, finishDate: null, workings: { ...PLAN.workings, change: null, finish: null } };
+  const CASES: [string, PlanNumbers, "metric" | "imperial", ReturnType<typeof targetBox>][] = [
+    ["the steady pace, in kilograms", PLAN, "metric", { from: "70.0", to: "65.0 kg", rate: "About 0.5 kg a week" }],
+    ["the steady pace, in pounds", PLAN, "imperial", { from: "154.3", to: "143.3 lb", rate: "About 1.1 lb a week" }],
+    ["slowed by the calorie floor: the plan's own rate, 5 kg in 175 days", { ...PLAN, daysToTarget: 175, flags: [{ code: "calorie_floor_applied", floorKcal: 1200 }] }, "metric", { from: "70.0", to: "65.0 kg", rate: "About 0.2 kg a week" }],
+    ["slowed so far that it is under a tenth a week: 1 kg in 400 days", { ...PLAN, daysToTarget: 400, plannedTargetKg: 69, workings: { ...PLAN.workings, finish: { kgToMove: 1, kcalPerKg: 7700 } }, flags: [{ code: "calorie_floor_applied", floorKcal: 1200 }] }, "metric", { from: "70.0", to: "69.0 kg", rate: "Less than 0.1 kg a week" }],
+    ["the same in pounds", { ...PLAN, daysToTarget: 400, plannedTargetKg: 69, workings: { ...PLAN.workings, finish: { kgToMove: 1, kcalPerKg: 7700 } }, flags: [{ code: "calorie_floor_applied", floorKcal: 1200 }] }, "imperial", { from: "154.3", to: "152.1 lb", rate: "Less than 0.1 lb a week" }],
+    ["a plan that keeps the weight (Keep, under 18, a health yes)", keeps, "metric", null],
+    ["a plan with no days to its target", { ...PLAN, daysToTarget: null }, "metric", null],
+  ];
+  it.each(CASES)("%s", (_case, plan, units, box) => {
+    expect(targetBox(plan, units)).toEqual(box);
+  });
+  it("Your week's words", () => {
+    expect(workoutsCount({ trainingDays: 1, sessionMinutes: 30 })).toEqual({ count: "1 day a week", each: "30 minutes per workout" });
+    expect(workoutsCount({ trainingDays: 3, sessionMinutes: 45 })).toEqual({ count: "3 days a week", each: "45 minutes per workout" });
+    expect(workoutsCount({ trainingDays: 3, sessionMinutes: null })).toBeNull();
   });
 });

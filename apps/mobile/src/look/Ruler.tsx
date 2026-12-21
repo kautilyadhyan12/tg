@@ -140,7 +140,7 @@ export function Ruler({ label, rows, index, isSet, shown, empty = "Not set", maj
           onMomentumScrollEnd={settle}
           onContentSizeChange={place}
         />
-        <View pointerEvents="none" style={[styles.marker, { left: width / 2 - 1.5 }, isSet || sliding !== null ? styles.markerOn : null]} />
+        <View pointerEvents="none" style={[styles.marker, { left: width / 2 - 2 }, isSet || sliding !== null ? styles.markerOn : null]} />
       </View>
     </View>
   );
@@ -150,18 +150,20 @@ const styles = StyleSheet.create({
   ruler: { gap: 6 },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   right: { flexDirection: "row", alignItems: "center", gap: 10 },
-  label: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 18, color: colours.textSoft },
+  // The question in white, as drawn (43b).
+  label: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colours.text },
   value: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 24 },
   valueOn: { color: colours.orangeLight },
   // Read without leaning in (Kd, 14f's click-through: "scales are too light"): every mark and word at 7 to 1 or more on
   // the page, set or not; "Not set" and the grey marker say it is not set, never a faded scale.
   valueOff: { color: colours.textSoft, fontFamily: fonts.medium, fontSize: 15 },
-  track: { height: HEIGHT, overflow: "hidden" },
+  // A box of its own on the page's black, the marks bright (43b, as drawn): 75% white, the tens full white.
+  track: { height: HEIGHT, overflow: "hidden", borderRadius: 12, borderWidth: 1, borderColor: colours.lineStrong, backgroundColor: colours.scaleBox },
   cell: { width: TICK, height: HEIGHT, alignItems: "center", overflow: "visible" },
-  tick: { width: 1.5, borderRadius: 1, backgroundColor: colours.textSoft },
+  tick: { width: 1.5, borderRadius: 1, backgroundColor: colours.scaleMark },
   short: { height: 12 },
   middle: { height: 18 },
-  long: { height: 26, width: 2, backgroundColor: colours.text },
+  long: { height: 26, width: 2.5, backgroundColor: colours.light },
   tickWords: {
     position: "absolute",
     top: 30,
@@ -171,8 +173,8 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
     fontSize: 13,
     lineHeight: 16,
-    color: colours.textSoft,
+    color: colours.scaleWords,
   },
-  marker: { position: "absolute", top: 0, width: 3, height: 34, borderRadius: 2, backgroundColor: colours.textSoft },
+  marker: { position: "absolute", top: 2, width: 4, height: 34, borderRadius: 2, backgroundColor: colours.textSoft },
   markerOn: { backgroundColor: colours.orange },
 });

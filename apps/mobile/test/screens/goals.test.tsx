@@ -462,12 +462,13 @@ describe("a goal whose number is setup's opens setup on that answer", () => {
   };
   const WANTS_TARGET = goal({ kind: "weight", direction: "at_least", target: null, current: 70, reached: null, needs: "target_weight" });
 
-  it("Set target opens setup on Your target; closing it reads the goals again", async () => {
+  it("Set target opens setup on Your week, where the target is asked (43b); closing it reads the goals again", async () => {
     const server = await openGoals({ list: [WANTS_TARGET] }, setup);
     expect(await screen.findByText("Pick a target weight to set this goal")).toBeTruthy();
     const before = server.paths().filter((p) => p === "/v1/goals").length;
     await fireEvent.press(screen.getByRole("button", { name: "Set target" }));
-    expect(await screen.findByRole("header", { name: "Your target" })).toBeTruthy();
+    expect(await screen.findByRole("header", { name: "Your week" })).toBeTruthy();
+    expect(screen.getByTestId("Target weight scale")).toBeTruthy();
     await fireEvent.press(within(screen.getByTestId("setup")).getByRole("button", { name: "Close" }));
     await waitFor(() => {
       expect(server.paths().filter((p) => p === "/v1/goals").length).toBeGreaterThan(before);
@@ -496,7 +497,7 @@ describe("a goal whose number is setup's opens setup on that answer", () => {
     await fireEvent.press(screen.getByRole("radio", { name: "Weight" }));
     expect(screen.getByText("Your target weight in Your plan sets this goal.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Change target" }));
-    expect(await screen.findByRole("header", { name: "Your target" })).toBeTruthy();
+    expect(await screen.findByRole("header", { name: "Your week" })).toBeTruthy();
   });
 
   it("Protein's number is the plan's: See your plan opens setup", async () => {

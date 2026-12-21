@@ -26,7 +26,7 @@ export const LEGAL_PATHS = {
 } as const;
 
 /** The day the words below last changed, `YYYY-MM-DD`. */
-export const LEGAL_UPDATED_ON = "2026-12-19";
+export const LEGAL_UPDATED_ON = "2026-12-21";
 
 /** A report made with Report this page on a business's website is deleted this many days after it was sent, looked at or
  *  not (round one of Q6, H2): the 180 days India's IT Rules (rule 3(1)(g)) keep the records behind a removed page. */
@@ -881,6 +881,9 @@ export function termsOfUse(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("3.3. If you have an existing medical condition, physical injury, are pregnant, take any medication, or have any specific health-related concerns, you should consult a qualified healthcare professional before making significant modifications to your exercise routine, physical activity, or dietary habits. You should follow the advice and recommendations provided by such professionals."),
           p("3.4. KWAZO is not a medical device and is not intended to diagnose, treat, or prevent any medical condition or disease."),
           p("3.5. If you think you may be experiencing a medical emergency, stop exercising and contact your local emergency services immediately."),
+          p("3.6. Your answers to the health question in setup only make KWAZO more careful in what it suggests. They are not a diagnosis and not medical advice."),
+          p("3.7. The daily calories, protein, carbohydrates, and fat, the weekly pace, and the training plan KWAZO suggests are general guidance, not medical advice. Check them with a doctor or another qualified professional before you follow them, and follow their advice."),
+          p("3.8. By pressing Agree and continue when you start using KWAZO, you agree to this Section, including Sections 3.6 and 3.7, for every screen of the Application."),
         ],
       },
       {

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { Image, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   ASKED_LATER,
-  SCREENS,
   SCREEN_OF_MISSING,
+  SETUP_SCREENS,
   allScreens,
   cleanEquipment,
   defaultUnits,
@@ -14,6 +14,8 @@ import {
   openSetupAnswers,
   orgWords,
   screenAnswered,
+  setupAnswered,
+  setupScreenOf,
   targetShownValue,
   visibleScreens,
   type MyInvitation,
@@ -25,11 +27,12 @@ import {
 import { Button } from "../../look/Button";
 import { colours, orangeGradient, sizes } from "../../look/colours";
 import { Icon } from "../../look/Icon";
-import { pictures } from "../../look/pictures";
+import type { WholeTopName } from "../../look/pictures";
 import { Sides } from "../../look/Sides";
 import { READABLE } from "../../look/sizing";
 import { fonts, Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
+import { typedName } from "../greeting";
 import { invitationsPath } from "../Invitation";
 import { SignOutAsk } from "../SignOutAsk";
 import { useLookOpen } from "../setupFirst";
@@ -37,30 +40,35 @@ import { useAskFirstContext } from "../askFirst";
 import { PlanBar } from "./PlanPanel";
 import {
   AboutScreen,
+  AboutYouStep,
+  AllSetScreen,
+  AllSetTop,
   EquipmentScreen,
   FoodScreen,
   GoalScreen,
   HealthScreen,
   PlaceScreen,
   PlanScreen,
+  SetupPicture,
   TargetScreen,
   TrainingScreen,
   WeekScreen,
+  YourWeekStep,
   type ScreenProps,
 } from "./SetupScreens";
 import { useHealthStep } from "./useHealthStep";
 import { LOAD_FAILED, useSetupAnswers } from "./useSetupAnswers";
 
-// Setup on the phone (ROADMAP Stage 5 items 14a to 14c): one screen at a time, the browser's setup
-// picture glowing behind it. Every answer is saved the moment it is given, and the server's daily
-// number sits on every screen from the moment it exists. In front of the tabs until it is finished
-// ("front"), with Sign out its only way out; opened from Me or a goal after that ("over"), with close.
+// Setup on the phone (ROADMAP Stage 5 items 14a to 14c): one screen at a time. Every answer is saved the moment it is
+// given. In front of the tabs until it is finished ("front"), with Sign out its only way out; opened from Me or a goal
+// after that ("over"), with close.
 //
-// Shorter since 14f: in front of the tabs it asks only what the first plan needs (the goal, about
-// you, the target, the week and the health question). Opened after that it is "Your plan": every
-// answer in one list, the ones setup does not ask among them (your training, equipment, food), each
-// opening its own screen and coming straight back.
+// Four screens since 43b (Kd, 2026-12-20), each with its own painting on top: About you (with Your goal), Your week (with
+// Your target), Health, and You're all set, whose Start finishes setup and opens the app. It asks only what the first plan
+// needs (14f). Opened after that it is "Your plan": every answer in one list, the ones setup does not ask among them (your
+// training, equipment, food), each opening its own screen and coming straight back.
 
+/** "Your plan"'s own screens, one answer each. */
 const VIEWS: Record<SetupScreenId, (props: ScreenProps) => React.JSX.Element> = {
   goal: GoalScreen,
   about: AboutScreen,
@@ -73,6 +81,24 @@ const VIEWS: Record<SetupScreenId, (props: ScreenProps) => React.JSX.Element> = 
   gym: PlaceScreen,
   plan: PlanScreen,
 };
+
+/** Setup's screens in front of the tabs (43b): two of "Your plan"'s on a screen where it asks both. */
+const SETUP_VIEWS: Partial<Record<SetupScreenId, (props: ScreenProps) => React.JSX.Element>> = {
+  about: AboutYouStep,
+  week: YourWeekStep,
+  health: HealthScreen,
+  gym: PlaceScreen,
+  plan: AllSetScreen,
+};
+
+/** Each screen's own painting (Kd, 2026-12-20); You're all set has its figure instead, the place step none. */
+const SETUP_PICTURES: Partial<Record<SetupScreenId, WholeTopName>> = { about: "setupabout", week: "setupweek", health: "setuphealth" };
+
+/** Whether Start may be pressed: every screen answered, nothing the server still names as open, and no Yes on Health
+ *  waiting for "Check first" (the worst thing, 43b), with no save or finish away. */
+export function startReady(at: { allAnswered: boolean; open: number; pendingYes: boolean; saving: boolean; busy: boolean }): boolean {
+  return at.allAnswered && at.open === 0 && !at.pendingYes && !at.saving && !at.busy;
+}
 
 export const NAME_NEEDED = "Type the name we should call you.";
 
@@ -133,7 +159,6 @@ export function Setup({ open, onClose, onSettled, at = null, mode = "over", agai
       {/* Clear of the opened iPhone Duo's clock, as every page is (41j-i): its Sign out lay under it. */}
       <Sides ground={colours.page}>
         <KeyboardAvoidingView accessibilityViewIsModal behavior="padding" style={[styles.page, { paddingTop: insets.top }]}>
-          <Image source={pictures.setup} resizeMode="cover" accessible={false} style={styles.picture} />
           {open ? <SetupBody onClose={onClose} {...(onSettled === undefined ? {} : { onSettled })} leave={leave} bottom={insets.bottom} at={at} mode={mode} again={again} /> : null}
         </KeyboardAvoidingView>
       </Sides>
@@ -182,8 +207,7 @@ function SetupBody({
       void session.keepName(saved.displayName);
     },
   });
-  // The notes' ticks count from when this round of setup began (14f): Start setup again asks them again.
-  const health = useHealthStep(ob.first === null ? null : ob.answers.startedAt);
+  const health = useHealthStep();
   const waiting = useWaiting();
   // Closed by any way (Done, ✕, Start, back), the questions asked where they are needed read the answers again (14f):
   // what was answered or cleared here (Start setup again clears them) is never asked as it stood before.
@@ -204,6 +228,8 @@ function SetupBody({
   const [picked, setPicked] = useState<SetupScreenId | null>(at);
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
+  /** The name typed and kept in this setup. */
+  const [keptName, setKeptName] = useState<string | null>(null);
   // The account's units once they have been chosen anywhere (Settings, setup, a first setup's own);
   // until then, the very first time, the phone's own country's. The server's own start is kg · cm,
   // so an account in anything else was chosen.
@@ -247,7 +273,6 @@ function SetupBody({
   const [adjusting, setAdjusting] = useState(false);
   /** The questions a refused finish named, until the person moves. */
   const [refused, setRefused] = useState<string[] | null>(null);
-  const [finished, setFinished] = useState(false);
   const [askingOut, setAskingOut] = useState(false);
 
   // Screen 8's answer comes from its own route, laid beside the rest as the browser does.
@@ -258,21 +283,21 @@ function SetupBody({
   const hub = mode === "over" && setupDone;
   const screens = hub
     ? allScreens(answers).filter((s) => s.id !== "gym")
-    : visibleScreens(answers).filter((s) => s.id !== "gym" || (waiting ?? []).length > 0);
-  /** The health screen is done with its answer saved, no Yes left waiting for "Check first", and its note ticked. */
-  const done = (id: SetupScreenId, a: SetupAnswers, ticked: boolean = health.ticked): boolean =>
-    screenAnswered(id, a) && (id !== "health" || (ticked && !health.pendingYes));
+    : visibleScreens().filter((s) => s.id !== "gym" || (waiting ?? []).length > 0);
+  /** A screen is done with every answer it asks, and on Health no Yes left waiting for "Check first". */
+  const done = (id: SetupScreenId, a: SetupAnswers): boolean =>
+    (hub ? screenAnswered(id, a) : setupAnswered(id, a)) && (id !== "health" || !health.pendingYes);
   /** The first screen still open in `from`, or the plan when none is. */
-  const openIn = (from: SetupAnswers, ticked: boolean): SetupScreenId =>
-    screens.find((s) => s.id !== "plan" && !done(s.id, from, ticked))?.id ?? "plan";
-  /** Where the person lands, from the answers and the tick as they stood on opening: a tick never moves them on. */
-  const firstOpen = () => openIn(ob.first === null ? answers : { ...ob.first, health: health.first }, health.firstTicked === true);
-  const current = picked ?? (hub ? "plan" : ob.first === null ? "goal" : firstOpen());
+  const openIn = (from: SetupAnswers): SetupScreenId => screens.find((s) => s.id !== "plan" && !done(s.id, from))?.id ?? "plan";
+  /** Where the person lands, from the answers as they stood on opening. */
+  const firstOpen = () => openIn(ob.first === null ? answers : { ...ob.first, health: health.first });
+  // A screen of "Your plan" asked for in front of the tabs is the setup screen that asks it (43b: a goal's target).
+  const current = picked === null ? (hub ? "plan" : ob.first === null ? "about" : firstOpen()) : hub ? picked : setupScreenOf(picked);
   const index = Math.max(0, screens.findIndex((s) => s.id === current));
   const screen = screens[index];
   const direction = directionOf(answers.weightGoal);
   const isPlan = screen?.id === "plan";
-  const nextId = hub ? "plan" : adjusting ? openIn(answers, health.ticked) : (screens[index + 1]?.id ?? "plan");
+  const nextId = hub ? "plan" : adjusting ? openIn(answers) : (screens[index + 1]?.id ?? "plan");
   /** A screen setup does not ask may be left with nothing answered. */
   const askedLater = screen !== undefined && ASKED_LATER.includes(screen.id);
 
@@ -296,11 +321,16 @@ function SetupBody({
       return false;
     }
     setNameDraft(null);
-    if (trimmed !== answers.displayName) ob.save({ displayName: trimmed });
+    setKeptName(trimmed);
+    if (trimmed !== shownName) ob.save({ displayName: trimmed });
     return true;
   };
+  // Empty while the name is still the one the account started with, the front of its email (Kd, 2026-12-20). A name typed
+  // here is the person's even when it is that front ("ravi" for ravi@…; round one, L2).
+  const email = state.kind === "in" ? state.user.email : null;
+  const shownName = keptName ?? typedName({ displayName: answers.displayName ?? "", email });
   const name = {
-    text: nameDraft ?? answers.displayName ?? "",
+    text: nameDraft ?? shownName ?? "",
     error: nameError,
     change: (text: string) => {
       setNameDraft(text);
@@ -312,6 +342,11 @@ function SetupBody({
   /** On only once every save so far has landed, so a later screen never stands on an answer the server refused. */
   const goOn = async (then: () => void) => {
     if (!commitName() || health.saving) return;
+    // About you asks the name: an empty box, never touched, is asked for too (round one, L1).
+    if (!hub && screen?.id === "about" && (nameDraft ?? shownName ?? "").trim() === "") {
+      setNameError(NAME_NEEDED);
+      return;
+    }
     setBusy(true);
     const saved = await ob.settled();
     setBusy(false);
@@ -344,19 +379,14 @@ function SetupBody({
     })();
   }, [finishedElsewhere, onClose, session]);
 
-  // What still stands between the person and Finish, in the server's words: what the plan lacks,
-  // the answers only setup asks, and the health note's tick, each with the way to its screen.
+  // What still stands between the person and Start, in the server's words: what the plan lacks and the answers only
+  // setup asks, each with the way to its screen.
   const open = openSetupAnswers(refused ?? (ob.plan === null ? ob.missing : []), answers);
-  const toAnswer = [
-    ...new Set<SetupScreenId>([
-      ...open.map((k) => SCREEN_OF_MISSING[k]).filter((id): id is SetupScreenId => id !== undefined),
-      ...(health.ticked ? [] : ["health" as const]),
-    ]),
-  ];
+  const toAnswer = [...new Set<SetupScreenId>(open.map((k) => SCREEN_OF_MISSING[k]).filter((id): id is SetupScreenId => id !== undefined))];
   // Every screen answered, as the browser asks: the server's own check does not ask for the level,
   // the places or the equipment.
   const allAnswered = screens.every((s) => s.id === "plan" || done(s.id, answers));
-  const canFinish = allAnswered && open.length === 0 && health.ticked && health.planTicked && !health.pendingYes && !health.saving && !busy;
+  const canFinish = startReady({ allAnswered, open: open.length, pendingYes: health.pendingYes, saving: health.saving, busy });
 
   const finish = async () => {
     if (!commitName()) return;
@@ -364,8 +394,9 @@ function SetupBody({
     const result = await ob.finish({ availableEquipment: cleanEquipment(answers.availableEquipment) });
     if (result.ok) await session.keepSetupDone(true);
     setBusy(false);
+    // Start finishes setup and opens the app: no page of its own after it (43b).
     if (result.ok) {
-      setFinished(true);
+      onClose();
       return;
     }
     if (result.missing !== null) {
@@ -391,20 +422,6 @@ function SetupBody({
       }}
     />
   );
-
-  if (finished) {
-    return (
-      <View style={[styles.middle, { paddingBottom: bottom + 24 }]}>
-        <View style={styles.doneMark}>
-          <Icon name="check" size={30} colour="onOrange" />
-        </View>
-        <Txt kind="h1" style={styles.centre}>
-          You’re all set
-        </Txt>
-        <Button label="Start" style={styles.self} onPress={onClose} />
-      </View>
-    );
-  }
 
   const failed = ob.status === "failed" || health.status === "failed";
   if (
@@ -439,28 +456,45 @@ function SetupBody({
     );
   }
 
-  const View_ = VIEWS[screen.id];
+  const View_ = (hub ? undefined : SETUP_VIEWS[screen.id]) ?? VIEWS[screen.id];
   const answered = done(screen.id, answers);
-  const title = screen.id === "gym" ? placeTitle(waiting) : screen.title;
+  const firstName = shownName;
+  const title =
+    screen.id === "gym" ? placeTitle(waiting) : !hub && screen.id === "plan" && firstName !== null ? `${screen.title}, ${firstName}` : screen.title;
+  const painting = hub ? undefined : SETUP_PICTURES[screen.id];
 
+  const bar = (
+    <Bar
+      {...right}
+      onBack={
+        back === undefined || busy
+          ? undefined
+          : () => {
+              goTo(back.id);
+            }
+      }
+      {...(hub ? {} : { step: index, steps: screens.length })}
+    />
+  );
   return (
     <>
-      <Bar
-        {...right}
-        onBack={
-          back === undefined || busy
-            ? undefined
-            : () => {
-                goTo(back.id);
-              }
-        }
-        {...(hub ? {} : { step: index, steps: screens.length })}
-      />
+      {/* In front of the tabs the steps lie over the top of the screen's picture, taking no row of their own (Kd, 2026-12-21). */}
+      {hub ? bar : null}
       {signOutAsk}
       {/* A scroll of its own for each screen: one opened from a scrolled list, or after a long screen, starts at its top. */}
-      <ScrollView key={screen.id} testID={`setup-${screen.id}`} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
-        <Txt kind="h1">{title}</Txt>
-        <PlanBar plan={ob.plan} direction={direction} units={units} targetShown={targetShownValue(direction, answers, units)} />
+      <ScrollView key={screen.id} testID={`setup-${screen.id}`} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
+        {/* The screen's own painting, whole, the title on its foot; nothing drawn behind the questions (43b). */}
+        {painting === undefined ? (
+          hub ? null : bar
+        ) : (
+          <View>
+            <SetupPicture picture={painting} title={title} />
+            <View style={styles.overPicture}>{bar}</View>
+          </View>
+        )}
+        <View style={styles.body}>
+        {painting !== undefined ? null : !hub && screen.id === "plan" ? <AllSetTop title={title} /> : <Txt kind="h1">{title}</Txt>}
+        {hub ? <PlanBar plan={ob.plan} direction={direction} units={units} targetShown={targetShownValue(direction, answers, units)} /> : null}
         <View_
           answers={answers}
           save={ob.save}
@@ -483,11 +517,10 @@ function SetupBody({
         {isPlan && !setupDone && toAnswer.length > 0 ? (
           <View accessibilityRole="summary" style={styles.open}>
             {open.length > 0 ? <Txt style={styles.openWords}>Before you finish, answer {missingText(open)}.</Txt> : null}
-            {health.ticked ? null : <Txt style={styles.openWords}>Read the note on the Health screen and tick it.</Txt>}
             {toAnswer.map((id) => (
               <Button
                 key={id}
-                label={`Go to ${SCREENS.find((s) => s.id === id)?.title ?? id}`}
+                label={`Go to ${SETUP_SCREENS.find((s) => s.id === id)?.title ?? id}`}
                 kind="soft"
                 small
                 disabled={busy}
@@ -498,6 +531,7 @@ function SetupBody({
             ))}
           </View>
         ) : null}
+        </View>
       </ScrollView>
       <View style={[styles.foot, { paddingBottom: bottom + 12 }]}>
         {/* Said here, under the button, so it is seen on whichever screen the person is on. */}
@@ -505,9 +539,9 @@ function SetupBody({
         {health.problem === null ? null : <Txt style={styles.problem}>{health.problem}</Txt>}
         {isPlan && !setupDone ? (
           <Button
-            label="Finish setup"
+            label="Start"
             kind={canFinish ? "main" : "plain"}
-            style={styles.next}
+            style={styles.start}
             disabled={!canFinish}
             busy={busy}
             onPress={() => void finish()}
@@ -577,29 +611,22 @@ function Bar({
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
-  picture: { position: "absolute", top: 0, left: 0, width: "100%", height: "100%", opacity: 0.28 },
   // On a wide screen the steps, the questions and Continue stay a column in the middle (21h-iii-a); the picture runs across.
+  overPicture: { position: "absolute", top: 0, left: 0, right: 0, paddingBottom: 14, experimental_backgroundImage: `linear-gradient(to bottom, ${colours.scrim}, ${colours.page}00)` },
   bar: { ...READABLE, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 8, paddingTop: 6 },
   round: { width: sizes.press, height: sizes.press, alignItems: "center", justifyContent: "center", borderRadius: sizes.round },
   steps: { flex: 1, flexDirection: "row", gap: 4 },
-  stepBar: { flex: 1, height: 4, borderRadius: 2, backgroundColor: colours.track },
+  stepBar: { flex: 1, height: 4, borderRadius: 2, backgroundColor: colours.stepAhead },
   stepDone: { backgroundColor: colours.orange, experimental_backgroundImage: orangeGradient },
-  body: { ...READABLE, paddingHorizontal: sizes.edge, paddingTop: 10, paddingBottom: 28, gap: 18 },
+  scroll: { paddingBottom: 28 },
+  body: { ...READABLE, paddingHorizontal: sizes.edge, paddingTop: 10, gap: 18 },
   middle: { flex: 1, alignItems: "center", justifyContent: "center", gap: 18, padding: sizes.edge },
   centre: { textAlign: "center" },
   self: { alignSelf: "center", minWidth: 150 },
   problem: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: colours.badText, textAlign: "center" },
   foot: { ...READABLE, gap: 8, paddingTop: 10, paddingHorizontal: sizes.edge, alignItems: "flex-end" },
   next: { minWidth: 150, alignSelf: "flex-end" },
+  start: { alignSelf: "stretch" },
   open: { gap: 10, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: colours.line, backgroundColor: colours.overWords },
   openWords: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 20, color: colours.text },
-  doneMark: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colours.orange,
-    experimental_backgroundImage: orangeGradient,
-  },
 });

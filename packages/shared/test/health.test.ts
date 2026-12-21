@@ -10,6 +10,8 @@ import {
   HEALTH_QUESTION_LEAD,
   HEALTH_QUESTION_NOTE,
   PHOTO_SCAN_CAUTION,
+  SIGN_UP_NOTES_KEPT,
+  termsOfUse,
   UNANSWERED_HEALTH_SCREENING,
   checkFirstSchema,
   consentListResponseSchema,
@@ -176,7 +178,8 @@ describe("consent contract", () => {
         // "Not medical advice", in the words each version says it: Kd's own
         // sign-up words (v3) say "not a substitute for professional medical advice".
         expect(lower, `${purpose} ${version}`).toMatch(/not medical advice|not a substitute for professional medical advice/);
-        expect(lower, `${purpose} ${version}`).toContain("professional");
+        // But the one line of 43b (Kd, 2026-12-20), whose professional is in the Terms of Use it agrees to: the next tests.
+        if (!(purpose === "sign_up" && version === "v6")) expect(lower, `${purpose} ${version}`).toContain("professional");
       }
     }
   });
@@ -185,7 +188,7 @@ describe("consent contract", () => {
     for (const purpose of consentPurposeSchema.options) {
       // v2 is what the health step and the plan show today (the sign-up note
       // has moved on to Kd's own words, v3: the next test)…
-      expect(CURRENT_DISCLAIMER_VERSION[purpose]).toBe(purpose === "sign_up" ? "v5" : "v2");
+      expect(CURRENT_DISCLAIMER_VERSION[purpose]).toBe(purpose === "sign_up" ? "v6" : "v2");
       const v1 = DISCLAIMER_WORDINGS[purpose]["v1"] ?? "";
       const v2 = DISCLAIMER_WORDINGS[purpose]["v2"] ?? "";
       expect(v1, purpose).not.toBe("");
@@ -216,12 +219,22 @@ describe("consent contract", () => {
     }
     // The note today is v3 word for word: v4's age sentence is gone, since Before you start names
     // no age before the date of birth is given (14e-i). v4 stays for the rows that carry it.
-    expect(CURRENT_DISCLAIMER_VERSION.sign_up).toBe("v5");
     expect(DISCLAIMER_WORDINGS.sign_up["v5"]).toBe(v3);
     expect(DISCLAIMER_WORDINGS.sign_up["v5"]).not.toMatch(/\d/);
     expect(DISCLAIMER_WORDINGS.sign_up["v4"]).toBe(`You must be 18 or older to use this app. ${v3}`);
     // The words people ticked before stay, for the rows that carry them.
     expect(DISCLAIMER_WORDINGS.sign_up["v2"]).toContain("Talk to a doctor or another qualified professional before you start");
+  });
+
+  it("the sign-up note is one line since 43b, the paragraph is in the Terms of Use, and an agreement to v5 still stands (Kd, 2026-12-20)", () => {
+    expect(CURRENT_DISCLAIMER_VERSION.sign_up).toBe("v6");
+    expect(DISCLAIMER_WORDINGS.sign_up["v6"]).toBe("KWAZO gives fitness and nutrition guidance, not medical advice.");
+    expect(SIGN_UP_NOTES_KEPT).toEqual(["v5", "v6"]);
+    const terms = termsOfUse().sections.find((one) => one.id === "health-disclaimer");
+    const said = (terms?.blocks ?? []).map((b) => ("text" in b ? b.text : "")).join(" ");
+    for (const part of ["not be considered a substitute for professional medical advice", "consult a qualified healthcare professional", "not a diagnosis and not medical advice", "Check them with a doctor or another qualified professional before you follow them, and follow their advice"]) {
+      expect(said, part).toContain(part);
+    }
   });
 
   it("the request names a screen, a version and a build; nothing else", () => {

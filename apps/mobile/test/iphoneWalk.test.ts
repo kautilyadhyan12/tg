@@ -139,7 +139,7 @@ describe("a screen the walk did not reach is named, never pictured under its nam
   it("expects every page's pictures by the name its part is handed", () => {
     const expected = expectedPictures(flows);
     expect(expected).toEqual(expect.arrayContaining(["53-gym-classes", "53-gym-classes-lower", "20-dashboard-lowest", "65-me-settings-5"]));
-    expect(expected).toEqual(expect.arrayContaining(["10-setup-goal-answered", "14-setup-health-answered", "17-setup-finished"]));
+    expect(expected).toEqual(expect.arrayContaining(["10-setup-about-answered", "12-setup-health-answered", "14-setup-all-set"]));
     // Asked only when the app asks: never missed when absent.
     expect(expected).not.toContain("19-notifications-ask");
     // The weight's keypad inside Log measurements' box, with Done over it, and once Done has put it away (41b-ii).
@@ -177,7 +177,9 @@ describe("a screen the walk did not reach is named, never pictured under its nam
 
   it("answers setup by hand, never through the server before its screens", () => {
     expect(code(flows[3] ?? "")).toContain('- tapOn: "Lose weight"');
-    expect(code(flows[3] ?? "")).toContain('- tapOn: "I have read and understood this"');
+    // No box to tick since 43b: Start on You're all set finishes setup.
+    expect(code(flows[3] ?? "")).not.toContain("I have read and understood this");
+    expect(code(flows[3] ?? "")).toContain('- tapOn: "Start"');
     const order = [...walk.matchAll(/part\("([a-z-]+)\.yaml"|server\("([a-z]+)"\)/g)].map((m) => m[1] ?? m[2]);
     expect(order.indexOf("answers")).toBeGreaterThan(order.indexOf("setup"));
   });
@@ -277,7 +279,11 @@ describe("what the walk keeps and talks to", () => {
       .filter((file) => file.endsWith(".yaml"))
       .map((file) => readFileSync(file, "utf8"));
     expect(ON_IOS_26).toHaveLength(84);
-    expect(expectedPictures(all)).toEqual(expect.arrayContaining(ON_IOS_26));
+    // Setup's six screens and its finished page became four in 43b (Kd, 2026-12-20): their pictures are the four's, and only those.
+    const SETUP_BEFORE_43B = ON_IOS_26.filter((name) => /^1[0-7]-setup-/.test(name) && name !== "15-setup-your-gym");
+    expect(SETUP_BEFORE_43B).toHaveLength(13);
+    const SETUP_43B = ["10-setup-about", "10-setup-about-answered", "11-setup-week", "11-setup-week-answered", "12-setup-health", "12-setup-health-answered", "14-setup-all-set", "14-setup-all-set-lower"];
+    expect(expectedPictures(all)).toEqual(expect.arrayContaining([...ON_IOS_26.filter((name) => !SETUP_BEFORE_43B.includes(name)), ...SETUP_43B]));
     expect(walk.slice(walk.indexOf("const ASKED_ONLY"), walk.indexOf("]);", walk.indexOf("const ASKED_ONLY"))).match(/"[0-9a-z-]+"/g)).toEqual(
       ASKED_ONLY_ON_IOS_26.map((name) => `"${name}"`),
     );

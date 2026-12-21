@@ -690,7 +690,11 @@ export async function startPerson(deps: UsersDeps, userId: string, body: StartRe
     agreed.privacy !== PRIVACY_VERSION ||
     (agreed.parent !== undefined && agreed.parent !== CURRENT_PARENT_VERSION)
   ) {
-    throw new UsersError(409, "words_changed", START_REFUSALS.wordsChanged);
+    // An app older than this server showed words it has since replaced: opening it again shows them again, so the person
+    // is told to update it (43b round one, H1). Words this server does not know are the other way round.
+    throw olderApp(agreed)
+      ? new UsersError(409, "update_needed", START_REFUSALS.updateApp)
+      : new UsersError(409, "words_changed", START_REFUSALS.wordsChanged);
   }
   const note = DISCLAIMER_WORDINGS.sign_up[agreed.note];
   const parentWords = PARENT_WORDINGS[CURRENT_PARENT_VERSION];
@@ -728,6 +732,14 @@ export async function startPerson(deps: UsersDeps, userId: string, body: StartRe
   if (kept === null) throw new UsersError(401, "unauthorized", "authentication required");
   if (kept === "date_differs") throw new UsersError(409, "date_set", START_REFUSALS.dateSet);
   return { result: "started" };
+}
+
+/** Whether every agreement the phone sent is today's or one this server showed before it: an app not yet updated. The
+ *  documents' versions are days, so an earlier day sorts first. */
+function olderApp(agreed: StartRequest["agreed"]): boolean {
+  const note = agreed.note === CURRENT_DISCLAIMER_VERSION.sign_up || DISCLAIMER_WORDINGS.sign_up[agreed.note] !== undefined;
+  const parent = agreed.parent === undefined || agreed.parent === CURRENT_PARENT_VERSION;
+  return note && parent && agreed.terms <= TERMS_VERSION && agreed.privacy <= PRIVACY_VERSION;
 }
 
 /** Settings' Change refusals (14e-i-c), in words a person reads under the box's Save. */
