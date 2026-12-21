@@ -7,6 +7,8 @@
 // "zqxfixture", so these tests find their own rows and nothing else whether or
 // not the machine has had `tools/import-usda.ts` run against it.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import postgres from "postgres";
 import {
   searchUsdaFoods,
@@ -18,7 +20,7 @@ import {
 } from "../src/modules/nutrition/repo.js";
 import { energySeen } from "../src/modules/nutrition/scanMatch.js";
 import { usdaWords } from "../src/modules/nutrition/usdaWords.js";
-import { importUsda } from "../tools/usda-table.js";
+import { importUsda, usdaWordsRefresh } from "../tools/usda-table.js";
 import { USDA_NUTRIENTS, type UsdaEntry, type UsdaNutrient, type UsdaPortion, type UsdaRelease } from "../tools/usda-files.js";
 
 const url = process.env["DATABASE_URL"];
@@ -56,6 +58,8 @@ d("the USDA food table (real Postgres)", () => {
   const clean = async (): Promise<void> => {
     await sql`DELETE FROM usda_food_portions WHERE fdc_id BETWEEN ${FIRST_ID} AND ${LAST_ID}`;
     await sql`DELETE FROM usda_foods WHERE fdc_id BETWEEN ${FIRST_ID} AND ${LAST_ID}`;
+    // The fixtures' words go with their foods, as an import would take them.
+    await sql.begin((tx) => usdaWordsRefresh(tx));
   };
 
   /** The fixture foods the search rule is read off. The fifth member is the
@@ -304,6 +308,46 @@ d("the USDA food table (real Postgres)", () => {
       expect(kept.has("3.25")).toBe(true);
       expect(kept.has("zqxpate")).toBe(true);
       expect((await sql`SELECT 1 FROM usda_words WHERE word = 'zqxpâté'`).length).toBe(0);
+    });
+
+    // Each reads ONE picture of both tables, the words locked first: other files' fixtures
+    // come and go while these run.
+    const onePicture = async <T,>(work: (tx: postgres.TransactionSql) => Promise<T>): Promise<T> =>
+      (await sql.begin("isolation level repeatable read", async (tx) => {
+        await tx`LOCK TABLE usda_words IN SHARE ROW EXCLUSIVE MODE`;
+        return [await work(tx)] as const;
+      }))[0];
+    const priceable = (tx: postgres.TransactionSql) => tx<{ search_text: string }[]>`
+      SELECT search_text FROM usda_foods WHERE kcal IS NOT NULL AND protein_g IS NOT NULL AND carbs_g IS NOT NULL AND fat_g IS NOT NULL`;
+
+    it("writes each word's count of foods, and takes away a word no food uses any more", async () => {
+      const [kept, counted] = await onePicture(async (tx) => {
+        await tx`INSERT INTO usda_words (word, foods) VALUES ('zqxgone', 1) ON CONFLICT (word) DO NOTHING`;
+        await usdaWordsRefresh(tx);
+        const counts = new Map<string, number>();
+        for (const r of await priceable(tx)) for (const w of new Set(usdaWords(r.search_text))) counts.set(w, (counts.get(w) ?? 0) + 1);
+        const words = new Map((await tx<{ word: string; foods: number }[]>`SELECT word, foods FROM usda_words`).map((r) => [r.word, r.foods]));
+        return [words, counts] as const;
+      });
+      expect(kept.has("zqxgone")).toBe(false);
+      expect(kept.get("zqxdecimal")).toBe(1);
+      expect(kept).toEqual(counted);
+    });
+
+    it("migration 0288 fills the words as the importer writes them", async () => {
+      const shipped = readFileSync(join(import.meta.dirname, "..", "drizzle", "0288_usda_words.sql"), "utf8");
+      const fill = shipped.slice(shipped.indexOf('INSERT INTO "usda_words"')).replace('INSERT INTO "usda_words"', 'INSERT INTO "usda_words_0288"');
+      const [byMigration, byImporter] = await onePicture(async (tx) => {
+        await usdaWordsRefresh(tx);
+        await tx`CREATE TEMP TABLE usda_words_0288 (LIKE usda_words INCLUDING ALL) ON COMMIT DROP`;
+        await tx.unsafe(fill);
+        return [
+          await tx<{ word: string; foods: number }[]>`SELECT word, foods FROM usda_words_0288 ORDER BY word`,
+          await tx<{ word: string; foods: number }[]>`SELECT word, foods FROM usda_words ORDER BY word`,
+        ] as const;
+      });
+      expect(byMigration.length).toBeGreaterThan(0);
+      expect(byMigration).toEqual(byImporter);
     });
 
     it("honours the limit it is given, and asks nothing of the database below one", async () => {

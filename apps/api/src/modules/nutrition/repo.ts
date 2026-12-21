@@ -1067,7 +1067,8 @@ export function usdaTsQuery(query: string): string | null {
   return words.length === 0 ? null : tsQueryOf(words);
 }
 
-const tsQueryOf = (words: readonly string[]): string => words.map((word, at) => (at === words.length - 1 ? `${word}:*` : word)).join(" & ");
+const tsQueryOf = (words: readonly string[], lastAsStart = true): string =>
+  words.map((word, at) => (lastAsStart && at === words.length - 1 ? `${word}:*` : word)).join(" & ");
 
 const usdaRow = (r: {
   fdc_id: number; release: string; description: string; kcal: number; protein_g: number;
@@ -1130,16 +1131,22 @@ export async function searchUsdaFoods(sql: SqlOrTx, query: string, limit: number
   const found = await usdaFoodsForWords(sql, words, limit);
   if (found.length > 0) return found;
   const respelt = await respeltWords(sql, words);
-  return respelt === null ? [] : await usdaFoodsForWords(sql, respelt, limit);
+  return respelt === null ? [] : await usdaFoodsForWords(sql, respelt.words, limit, !respelt.lastSwapped);
 }
 
 /** A typed word the food list does not know, read as the word it nearly is (ROADMAP 43c):
  *  "biriyani" searches as "biryani". Asked only when the words as typed find nothing, so a
- *  search that finds a food is never changed; and of those words, only one that finds
- *  nothing ALONE (the last as the start of a word, as the search reads it) is respelt, so a
- *  word the list knows ("ham", "rice", "eggs" by Postgres's own English reading) never is.
- *  The rule is `usdaSpelling.ts`. Null when no word changed. */
-async function respeltWords(sql: SqlOrTx, words: readonly string[]): Promise<string[] | null> {
+ *  search that finds a food is never changed; and of those words, only one the index finds
+ *  no food for ALONE (the last as the start of a word, as the search reads it) is respelt,
+ *  so a word any food's description holds ("ham", "rice", "eggs" by Postgres's own English
+ *  reading) never is, a food that cannot be priced included. The rule is `usdaSpelling.ts`.
+ *
+ *  A swapped last word is searched WHOLE: nothing starts with what was typed, and the list's
+ *  word as a start finds every word it begins ("reis" read as "res" would find fifteen
+ *  Restaurant dishes). Null when no word changed. Two statements for each word asked: a
+ *  query of ten unknown words is 26 ms in all (measured on the full list, 2026-12-21), one that
+ *  finds a food none. */
+async function respeltWords(sql: SqlOrTx, words: readonly string[]): Promise<{ words: string[]; lastSwapped: boolean } | null> {
   const asked = words.map((word, at) => ({ word, query: at === words.length - 1 ? `${word}:*` : word })).filter((w) => mayBeRespelt(w.word));
   if (asked.length === 0) return null;
   const swaps = new Map<string, string>();
@@ -1161,11 +1168,12 @@ async function respeltWords(sql: SqlOrTx, words: readonly string[]): Promise<str
     // The list's word goes into the tsquery: it must be one search word, as a typed one is.
     if (nearest !== null && usdaWords(nearest).join(" ") === nearest) swaps.set(word, nearest);
   }
-  return swaps.size === 0 ? null : words.map((word) => swaps.get(word) ?? word);
+  if (swaps.size === 0) return null;
+  return { words: words.map((word) => swaps.get(word) ?? word), lastSwapped: swaps.has(words.at(-1) ?? "") };
 }
 
-async function usdaFoodsForWords(sql: SqlOrTx, words: readonly string[], limit: number): Promise<UsdaFoodRow[]> {
-  const tsQuery = tsQueryOf(words);
+async function usdaFoodsForWords(sql: SqlOrTx, words: readonly string[], limit: number, lastAsStart = true): Promise<UsdaFoodRow[]> {
+  const tsQuery = tsQueryOf(words, lastAsStart);
   const typed = words.join(" ");
   const firstWord = words[0] ?? "";
   const single = words.map(stem).join(" ");
