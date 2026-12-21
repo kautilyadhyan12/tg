@@ -411,7 +411,8 @@ describe("the page while Square's boxes work", () => {
     await waitFor(() => {
       expect(cardBoxes()).toHaveLength(1);
     });
-    // Under Save card, at the page's foot, and still on Card on file behind it.
+    // Right under Square's card boxes, and still on Card on file behind the page.
+    expect(within(screen.getByTestId("add-card")).getByText("Your card details are securely stored by Square.")).toBeTruthy();
     expect(screen.getAllByText("Your card details are securely stored by Square.")).toHaveLength(2);
     const save = screen.getByLabelText("Save this card for Iron House");
     expect(save).toBeDisabled();

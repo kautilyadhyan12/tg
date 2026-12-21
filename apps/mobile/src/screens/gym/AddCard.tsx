@@ -185,7 +185,6 @@ function Body({ place, onClose, onSaved }: { place: CardPlace; onClose: () => vo
     <>
       {problem === "" ? null : <Txt colour="badText">{problem}</Txt>}
       <Button label={SAVE_CARD} wide busy={busy} disabled={!ready} say={`Save this card for ${place.name}`} onPress={save} />
-      <BySquare />
       {drawn && agreed ? null : (
         <Txt kind="tiny" style={styles.centre}>
           {CARD_NOT_READY}
@@ -292,6 +291,8 @@ function Body({ place, onClose, onSaved }: { place: CardPlace; onClose: () => vo
                   />
                 </View>
               )}
+              {/* Right under Square's card boxes: who keeps what is typed in them. */}
+              <BySquare />
               <Tick
                 testID="card-agree"
                 label={view.agreement}
