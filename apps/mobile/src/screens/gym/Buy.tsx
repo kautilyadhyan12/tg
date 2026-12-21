@@ -886,7 +886,7 @@ function LineBody({
                   other amounts take it away, as does a change to what is signed. */}
               <Tick
                 testID="buy-card-tick"
-                label={line.agreement === null ? how.words : agreeAndChargeWords(how.words)}
+                label={line.agreement === null ? how.words : agreeAndChargeWords(place.name, line.agreement.name, how.words)}
                 ticked={cardAgreed && (line.agreement === null || agreed)}
                 disabled={busy !== null}
                 onPress={() => {

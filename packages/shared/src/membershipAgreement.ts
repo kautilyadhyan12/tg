@@ -241,7 +241,8 @@ export const AGREEMENT_WORDS = {
   not_found: "We couldn't find that.",
 } as const;
 
-/** The line beside the tick, the same on every screen that signs. */
+/** The line beside the tick, the same on every screen that signs, but a monthly line bought on the phone, signed in the
+ *  card's one tick (`agreeAndChargeWords`, 43g). */
 export const AGREEMENT_AGREE_LABEL = "I have read this agreement and I agree to it.";
 
 // ── The details the app fills in ──

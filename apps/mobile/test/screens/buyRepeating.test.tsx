@@ -126,7 +126,7 @@ async function cardPageOpensFrom(button: ReturnType<typeof screen.getByText>) {
   });
 }
 /** The one tick of a repeating line with the gym's agreement (43g): the agreement, then the card's charges. */
-const oneTick = (gold: ForSaleLine) => agreeAndChargeWords(gold.charge ?? "");
+const oneTick = (gold: ForSaleLine) => agreeAndChargeWords("Iron House", gold.agreement?.name ?? null, gold.charge ?? "");
 /** Types the full name and gives the one tick. */
 async function signAndTick(gold: ForSaleLine) {
   await fireEvent.changeText(await screen.findByLabelText("Full name"), "Asha Walk");
@@ -157,7 +157,7 @@ describe("the worst thing: the card is charged only for what was shown and ticke
     expect(screen.getByText(NOT_READY)).toBeTruthy();
     // ONE tick: the agreement's own is not asked for apart, and the one sentence holds both, the card's word for word.
     expect(oneTick(gold)).toBe(
-      "I have read and agree to the membership agreement above. I agree that Iron House may charge my Visa ending 1111 $49.99 today, then $49.99 every month from 12 Dec 2026, until my membership ends or I cancel it.",
+      "I have read and agree to Iron House’s terms above. I agree that Iron House may charge my Visa ending 1111 $49.99 today, then $49.99 every month from 12 Dec 2026, until my membership ends or I cancel it.",
     );
     expect(screen.queryByLabelText(AGREEMENT_AGREE_LABEL)).toBeNull();
     expect(screen.queryByLabelText(gold.charge ?? "")).toBeNull();
@@ -323,6 +323,58 @@ describe("the worst thing: the card is charged only for what was shown and ticke
     // The name typed stays: the one tick, given again, is all that is asked.
     await fireEvent.press(screen.getByLabelText(master));
     expect(disabled(payGold())).toBe(false);
+  });
+});
+
+describe("the one tick goes when what it agrees to changes (43g)", () => {
+  it("choosing who signs after the tick takes the one tick away; given again, Pay signs as the one chosen", async () => {
+    const gold = lineOf(GOLD_TYPE, { card: VISA });
+    const server = fakeServer({
+      "/v1/auth/refresh": ok({ tokens: tokens(2) }),
+      "/v1/orgs/mine": mine(IRON),
+      [forSalePath(IRON)]: forSale([gold], { signer: "either" }),
+      [buyPath(IRON)]: ok({ purchase: purchase() }),
+    });
+    await openBuy(server.ask);
+    await openGold();
+    const line = () => within(screen.getByTestId("buy-line"));
+    await fireEvent.press(line().getByLabelText("Me"));
+    await fireEvent.changeText(screen.getByLabelText("Full name"), "Asha Walk");
+    await fireEvent.press(screen.getByLabelText(oneTick(gold)));
+    expect(disabled(payGold())).toBe(false);
+
+    await fireEvent.press(line().getByLabelText("My parent or guardian"));
+    expect(ticked(screen.getByLabelText(oneTick(gold)))).toBe(false);
+    expect(disabled(payGold())).toBe(true);
+    await fireEvent.press(screen.getByLabelText(oneTick(gold)));
+    expect(disabled(payGold())).toBe(false);
+    await fireEvent.press(payGold());
+    await passTheBank();
+    expect(await screen.findByTestId("buy-paid")).toBeTruthy();
+    expect(posts(server.asked, buyPath(IRON))[0]?.body).toMatchObject({ agreement: { signer: "guardian", name: "Asha Walk" }, charge: { words: gold.charge } });
+  });
+
+  it("new details read again after the tick take the one tick away", async () => {
+    let key = "d";
+    const server = fakeServer({
+      "/v1/auth/refresh": ok({ tokens: tokens(2) }),
+      "/v1/orgs/mine": mine(IRON),
+      [forSalePath(IRON)]: () => forSale([lineOf(GOLD_TYPE, { card: VISA, factsKey: key.repeat(64) })])(),
+    });
+    await openBuy(server.ask);
+    await openGold();
+    const gold = lineOf(GOLD_TYPE, { card: VISA });
+    await signAndTick(gold);
+    expect(disabled(payGold())).toBe(false);
+
+    key = "e";
+    await appIs("background");
+    await appIs("active");
+    await waitFor(() => {
+      expect(ticked(screen.getByLabelText(oneTick(gold)))).toBe(false);
+    });
+    expect(disabled(payGold())).toBe(true);
+    expect(screen.getByText(NOT_READY)).toBeTruthy();
   });
 });
 

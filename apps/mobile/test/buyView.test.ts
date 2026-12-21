@@ -28,6 +28,7 @@ import {
   signerOf,
   todayLine,
   todayParts,
+  agreeAndChargeWords,
 } from "../src/screens/gym/buyView";
 import { NOT_PAID, PAY_CHECK, PAY_WAITING } from "../src/screens/gym/payView";
 import { AGREEMENT_ID, DAY_TYPE, GOLD_TYPE, PACK_ID, PACK_TYPE, SPRING20, SUMMER_TYPE, lineOf, listCard } from "./forSaleLines";
@@ -54,6 +55,20 @@ describe("what Pay sends: exactly the line shown", () => {
     const gifted = lineOf(PACK_TYPE, { friendGift: true });
     expect(buyBody(gifted, null).amountMinor).toBe(gifted.firstPayment.amountMinor);
     expect(gifted.firstPayment.amountMinor).toBe(8000);
+  });
+});
+
+describe("the one tick of a monthly line with the gym's agreement (43g)", () => {
+  it("names the agreement as its heading does, then the card's words as the server sent them", () => {
+    const card = "I agree that Iron House may charge my Visa ending 1111 $49.99 today.";
+    const cases: [string | null, string][] = [
+      [null, "I have read and agree to Iron House’s terms above."],
+      ["Iron House membership agreement", "I have read and agree to the Iron House membership agreement above."],
+      ["Membership Agreement", "I have read and agree to the Membership Agreement above."],
+      ["Iron House's contract", "I have read and agree to Iron House's contract above."],
+      ["The Iron House Agreement", "I have read and agree to The Iron House Agreement above."],
+    ];
+    for (const [name, head] of cases) expect(agreeAndChargeWords("Iron House", name, card)).toBe(`${head} ${card}`);
   });
 });
 

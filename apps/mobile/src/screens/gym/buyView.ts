@@ -1,4 +1,5 @@
 import { APP_PURCHASE_WORDS, PROMO_CODE_WORDS, cardName, coversWords, formatMinor, type AppPurchase, type AppPurchaseRequest, type DeskSigner, type ForSaleLine, type ForSaleResponse, type ForSaleSigner } from "@app/shared";
+import { termsHeading } from "./agreementView";
 import { NOT_PAID, PAY_CHECK, PAY_NOT_OPENED, PAY_WAITING, type PaySaid } from "./payView";
 
 // Buy in the app (ROADMAP Stage 5 item 20g; the server's `/for-sale` and `/for-sale/purchases`, built in 18k-iii). The
@@ -42,10 +43,14 @@ export const WHO_SIGNS = "Who is signing?";
 export const SIGNER_LABELS: Readonly<Record<DeskSigner, string>> = { person: "Me", guardian: "My parent or guardian" };
 export const NOT_READY = "Type the full name and tick the box to pay.";
 export const NOT_READY_WHO = "Choose who is signing, type the full name and tick the box to pay.";
-/** A repeating membership with the gym's agreement: ONE tick, whose sentence agrees to the agreement and then, word for
- *  word the server's, to the card's charges (Kd, 43g). */
-export const AGREE_AND_CHARGE = "I have read and agree to the membership agreement above.";
-export const agreeAndChargeWords = (charge: string): string => `${AGREE_AND_CHARGE} ${charge}`;
+/** A repeating membership with the gym's agreement: ONE tick, whose sentence agrees to the agreement, named as its heading
+ *  above names it, and then, word for word the server's, to the card's charges (Kd, 43g). A name of the gym's own takes
+ *  "the" unless it already says whose it is ("Iron House's contract"). */
+export function agreeAndChargeWords(business: string, agreementName: string | null, charge: string): string {
+  const heading = termsHeading(business, agreementName);
+  const named = agreementName === null || /['’]s\b/.test(heading) || /^the\b/i.test(heading) ? heading : `the ${heading}`;
+  return `I have read and agree to ${named} above. ${charge}`;
+}
 export const NOT_READY_CARD = "Tick the box to pay.";
 export const PAID_WITH = "Paid with";
 export const CHARGING = "Charging your card…";

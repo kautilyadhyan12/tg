@@ -68,7 +68,7 @@ async function openGoldPage(ask: Ask, gold: ForSaleLine) {
   await fireEvent.press(await screen.findByLabelText("Buy a membership or pack at Iron House"));
   await fireEvent.press(await within(screen.getByTestId("buy-page")).findByLabelText("Buy Gold Monthly, $49.99"));
   await fireEvent.changeText(await screen.findByLabelText("Full name"), "Asha Walk");
-  await fireEvent.press(screen.getByLabelText(agreeAndChargeWords(gold.charge ?? "")));
+  await fireEvent.press(screen.getByLabelText(agreeAndChargeWords("Iron House", gold.agreement?.name ?? null, gold.charge ?? "")));
 }
 const pay = async () => {
   await fireEvent.press(screen.getByLabelText("Pay $49.99 for Gold Monthly"));
