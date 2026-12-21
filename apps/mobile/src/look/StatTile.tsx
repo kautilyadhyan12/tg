@@ -42,14 +42,16 @@ export function PictureBox(props: { picture: PictureName | null; label: string; 
           <Image source={pictures[props.picture]} resizeMode="contain" style={styles.artFill} accessible={false} />
         </View>
       )}
-      <Txt kind="h3">
-        {props.label}
-      </Txt>
-      {props.line === undefined ? null : (
-        <Txt kind="small" style={styles.boxLine}>
-          {props.line}
-        </Txt>
-      )}
+      {/* The Dashboard's shade: the words that run onto the picture still read. */}
+      {props.picture === null ? null : <View style={[StyleSheet.absoluteFill, styles.shade]} />}
+      <View style={styles.boxWords}>
+        <Txt kind="h3">{props.label}</Txt>
+        {props.line === undefined ? null : (
+          <Txt kind="small" style={styles.boxLine}>
+            {props.line}
+          </Txt>
+        )}
+      </View>
     </Pressable>
   );
 }
@@ -71,9 +73,10 @@ const styles = StyleSheet.create({
     backgroundColor: colours.pictureBlack,
     overflow: "hidden",
     padding: 12,
-    gap: 2,
   },
   boxArt: { position: "absolute", top: 0, bottom: 0, right: 4, width: "40%" },
+  // The words lie over the picture, never under it, as drawn.
+  boxWords: { zIndex: 1, elevation: 1, gap: 2 },
   boxLine: { fontSize: 12, lineHeight: 16 },
   pressed: { opacity: 0.85 },
 });

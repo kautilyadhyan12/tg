@@ -308,6 +308,7 @@ export function GymScreen() {
         <ChoiceSwitch
           said={heading}
           trouble={null}
+          even
           choices={joined.map((org) => ({
             key: org.id,
             label: org.name,
