@@ -7,6 +7,7 @@ import { memberReferralResponseSchema, referralMemberGiftWords, referralTickets 
 import { App } from "../../src/App";
 import type { Ask } from "../../src/session/calls";
 import { fakeServer, kept, memoryStore, refusal, tokens, type Reply } from "../kit";
+import { showPlace } from "./places";
 
 const WEB = "http://localhost:5173";
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000", webUrl: WEB };
@@ -85,6 +86,8 @@ describe("the worst thing: somebody else's link shared, under their name", () =>
       [pathOf(LOTUS)]: ok(on(LOTUS, LOTUS_CODE, null, "A free class")),
     });
     await openGym(server.ask);
+    // One place at a time on the Gym tab (43e).
+    await showPlace(LOTUS.name);
     await fireEvent.press(await screen.findByLabelText("Invite a friend to Lotus Yoga"));
     expect(await page().findByText(`${WEB}/invite/${LOTUS_CODE}`)).toBeTruthy();
     expect(page().getByText("Lotus Yoga")).toBeTruthy();
@@ -94,6 +97,7 @@ describe("the worst thing: somebody else's link shared, under their name", () =>
     expect(shared).toHaveBeenLastCalledWith({ message: `Join me at Lotus Yoga: ${WEB}/invite/${LOTUS_CODE}` });
 
     await fireEvent.press(page().getByLabelText("Back"));
+    await showPlace(IRON.name);
     await fireEvent.press(await screen.findByLabelText("Invite a friend to Iron House. You get £10.00 off your next membership payment when a friend you invite joins and pays"));
     expect(await page().findByText(`${WEB}/invite/${IRON_CODE}`)).toBeTruthy();
     expect(page().queryByText(new RegExp(LOTUS_CODE))).toBeNull();
@@ -120,9 +124,13 @@ describe("the worst thing: somebody else's link shared, under their name", () =>
     await waitFor(() => {
       expect(server.paths()).toContain(pathOf(IRON));
     });
-    expect(await screen.findAllByText("Show your pass at the front desk when you arrive.")).toHaveLength(2);
+    expect(await screen.findAllByText("Show your pass at the front desk when you arrive.")).toHaveLength(1);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(screen.queryByTestId(`invite-line-${IRON.id}`)).toBeNull();
+    expect(screen.queryByText(/Invite a friend/)).toBeNull();
+    // One place at a time on the Gym tab (43e): Lotus Yoga's switched off.
+    await showPlace(LOTUS.name);
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(screen.queryByTestId(`invite-line-${LOTUS.id}`)).toBeNull();
     expect(screen.queryByText(/Invite a friend/)).toBeNull();
   });
@@ -149,6 +157,7 @@ describe("the worst thing: somebody else's link shared, under their name", () =>
       expect(ironReads).toBe(2);
     });
     await fireEvent.press(page().getByLabelText("Back"));
+    await showPlace(LOTUS.name);
     await fireEvent.press(await screen.findByTestId(`invite-line-${LOTUS.id}`));
     expect(await page().findByText(`${WEB}/invite/${LOTUS_CODE}`)).toBeTruthy();
     await act(async () => {
@@ -169,6 +178,7 @@ describe("the line on a place's card", () => {
       [pathOf(LOTUS)]: ok(on(LOTUS, LOTUS_CODE, null, "A free class")),
     });
     await openGym(server.ask);
+    await showPlace(LOTUS.name);
     const line = await screen.findByTestId(`invite-line-${LOTUS.id}`);
     expect(within(line).getByText("Invite a friend")).toBeTruthy();
     expect(within(line).queryByText(/^You get/)).toBeNull();

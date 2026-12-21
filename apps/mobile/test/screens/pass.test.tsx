@@ -20,6 +20,7 @@ import { passCells, passPath } from "../../src/screens/gym/passView";
 import { makePhonePass, phoneDay } from "../../src/screens/gym/phonePass";
 import type { Answer, Ask } from "../../src/session/calls";
 import { RAVI, fakeServer, kept, lost as lostRoute, memoryStore, never, profile, refusal, tokens, type Reply, type Route } from "../kit";
+import { showPlace } from "./places";
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000" };
 const noWait = () => Promise.resolve();
@@ -172,20 +173,24 @@ describe("Show my pass on the Gym tab", () => {
     });
     await render(<App extra={extra} ask={server.ask} store={memoryStore(kept(1))} wait={noWait} />);
     await fireEvent.press(await gymTab());
-    expect(await screen.findAllByRole("button", { name: "Show my pass" })).toHaveLength(2);
+    expect(await screen.findAllByRole("button", { name: "Show my pass" })).toHaveLength(1);
     expect(screen.getByText("Show your pass at the front desk when you arrive.")).toBeTruthy();
-    expect(screen.getByText("Show your pass to your trainer when you arrive.")).toBeTruthy();
     expect(screen.queryByText("Coming soon")).toBeNull();
     expect(server.paths()).not.toContain(PASS_PATH);
 
-    // The trainer's own button says who scans it; the pass is the same person's.
-    const trainers = screen.getAllByRole("button", { name: "Show my pass" })[1];
+    // One place at a time on the Gym tab (43e): the trainer's own line, and its own button, which says who scans it; the
+    // pass is the same person's.
+    await showPlace(MEERA.name);
+    expect(screen.getByText("Show your pass to your trainer when you arrive.")).toBeTruthy();
+    expect(screen.queryByText("Show your pass at the front desk when you arrive.")).toBeNull();
+    const trainers = screen.getAllByRole("button", { name: "Show my pass" })[0];
     if (trainers === undefined) throw new Error("two buttons were expected");
     await fireEvent.press(trainers);
     expect(await screen.findByText("Hold this up for your trainer to scan.")).toBeTruthy();
     expect(screen.getByRole("image", { name: "Your check-in pass" })).toBeTruthy();
     expect(drawn()).toBe(RAVI_PASS);
     await press("Close");
+    await showPlace(IRON.name);
     await fireEvent.press(screen.getAllByRole("button", { name: "Show my pass" })[0] ?? trainers);
     expect(await screen.findByText("Hold this up to the scanner to check in.")).toBeTruthy();
   });

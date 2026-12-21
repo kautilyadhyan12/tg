@@ -1,6 +1,6 @@
-import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { Image, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { Card } from "./Card";
-import { boxShade } from "./colours";
+import { boxShade, colours } from "./colours";
 import { pictures, type PictureName } from "./pictures";
 import { Txt } from "./Txt";
 import { Shown } from "./Waiting";
@@ -27,6 +27,33 @@ export function StatTile(props: { picture: PictureName; value: string | null; fa
   );
 }
 
+/** A thing to open, two to a row, as the Dashboard's boxes: its name, one short line where there is one, and its own picture
+ *  standing on the right on black (the Gym tab, 43e). `picture` null: a box with no picture yet. */
+export function PictureBox(props: { picture: PictureName | null; label: string; line?: string; say: string; onPress: () => void; style?: StyleProp<ViewStyle> }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={props.say}
+      onPress={props.onPress}
+      style={({ pressed }) => [styles.box, props.style, pressed ? styles.pressed : null]}
+    >
+      {props.picture === null ? null : (
+        <View style={styles.boxArt}>
+          <Image source={pictures[props.picture]} resizeMode="contain" style={styles.artFill} accessible={false} />
+        </View>
+      )}
+      <Txt kind="h3">
+        {props.label}
+      </Txt>
+      {props.line === undefined ? null : (
+        <Txt kind="small" style={styles.boxLine}>
+          {props.line}
+        </Txt>
+      )}
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   stat: { width: "47%", flexGrow: 1, minHeight: 62, borderRadius: 16, paddingVertical: 9, paddingHorizontal: 12, justifyContent: "center" },
   art: { position: "absolute", top: 0, bottom: 0, right: 0, width: "46%", opacity: 0.95 },
@@ -34,4 +61,19 @@ const styles = StyleSheet.create({
   shade: { experimental_backgroundImage: boxShade },
   value: { fontSize: 20, lineHeight: 24 },
   label: { fontSize: 12, lineHeight: 16 },
+  box: {
+    width: "47%",
+    flexGrow: 1,
+    minHeight: 76,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colours.line,
+    backgroundColor: colours.pictureBlack,
+    overflow: "hidden",
+    padding: 12,
+    gap: 2,
+  },
+  boxArt: { position: "absolute", top: 0, bottom: 0, right: 4, width: "40%" },
+  boxLine: { fontSize: 12, lineHeight: 16 },
+  pressed: { opacity: 0.85 },
 });

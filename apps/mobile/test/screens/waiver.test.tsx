@@ -74,7 +74,8 @@ describe("the worst thing: a waiver said to be signed that was not, or words sig
     // Lotus Yoga's was signed: no ask, its Waiver link instead.
     expect(askOf(LOTUS)).toBeNull();
     expect(screen.queryByLabelText("Waiver at Iron House")).toBeNull();
-    expect(screen.getByLabelText("Waiver at Lotus Yoga")).toBeTruthy();
+    // One place at a time on the Gym tab (43e): Lotus Yoga's is on its own.
+    expect(screen.queryByLabelText("Waiver at Lotus Yoga")).toBeNull();
 
     await fireEvent.press(screen.getByTestId(`waiver-ask-${IRON.id}`));
     expect(await screen.findByText(IRON_V1.text)).toBeTruthy();
@@ -97,6 +98,8 @@ describe("the worst thing: a waiver said to be signed that was not, or words sig
     expect(screen.getByLabelText("Waiver at Iron House")).toBeTruthy();
 
     // Lotus Yoga's link opens its own words, with the day and name it was signed under, and no Sign.
+    await fireEvent.press(await screen.findByRole("radio", { name: "Lotus Yoga" }));
+    expect(screen.queryByLabelText("Waiver at Iron House")).toBeNull();
     await fireEvent.press(screen.getByLabelText("Waiver at Lotus Yoga"));
     const paper = within(await screen.findByTestId("waiver-paper"));
     expect(paper.getByText(LOTUS_V1.text)).toBeTruthy();
@@ -298,6 +301,8 @@ describe("the rest", () => {
     expect(await screen.findByText("You're no longer a member of Iron House.")).toBeTruthy();
     expect(within(screen.getByTestId("waiver-paper-failed")).queryByText("Try again")).toBeNull();
     await fireEvent.press(screen.getByLabelText("Close"));
+    // One place at a time on the Gym tab (43e).
+    await fireEvent.press(await screen.findByRole("radio", { name: "Lotus Yoga" }));
     await fireEvent.press(await screen.findByTestId(`waiver-ask-${LOTUS.id}`));
     expect(await screen.findByText("We couldn't load Lotus Yoga's waiver. Check your connection and try again.")).toBeTruthy();
     // The page's own, over the tab.
@@ -376,7 +381,12 @@ describe("the rest", () => {
       "/v1/orgs/mine": ok({ orgs: [plain, org(LOTUS, null)], formerOrgs: [] }),
     });
     await openGym(server.ask);
-    expect(await screen.findAllByText("Show your pass at the front desk when you arrive.")).toHaveLength(2);
+    expect(await screen.findAllByText("Show your pass at the front desk when you arrive.")).toHaveLength(1);
+    expect(screen.queryByText("Read and sign the waiver")).toBeNull();
+    expect(screen.queryByLabelText(/^Waiver at/)).toBeNull();
+    // One place at a time on the Gym tab (43e): Lotus Yoga's the same.
+    await fireEvent.press(await screen.findByRole("radio", { name: "Lotus Yoga" }));
+    expect(await screen.findByLabelText("Inbox at Lotus Yoga")).toBeTruthy();
     expect(screen.queryByText("Read and sign the waiver")).toBeNull();
     expect(screen.queryByLabelText(/^Waiver at/)).toBeNull();
     expect(server.paths().some((path) => path.includes("/waiver/"))).toBe(false);

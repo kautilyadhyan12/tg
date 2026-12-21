@@ -55,6 +55,8 @@ export const colours = {
   /** Setup's steps still to come, seen over its pictures (43b, as drawn). */
   stepAhead: "rgba(255,255,255,0.35)",
   line: "rgba(255,255,255,0.06)",
+  /** A box whose picture stands on black, the black of the picture itself (the Gym tab's boxes, 43e). */
+  pictureBlack: "#000000",
   lineStrong: "rgba(255,255,255,0.10)",
   /** The picked half of a grey switch (Food's 7 days or 30 days, 21e-iv-a): white words on it, no orange. */
   switchOn: "rgba(255,255,255,0.13)",

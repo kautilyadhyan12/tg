@@ -4,6 +4,7 @@ import { myMembershipResponseSchema, receiptSchema } from "@app/shared";
 import { App } from "../../src/App";
 import type { Ask } from "../../src/session/calls";
 import { fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
+import { showPlace } from "./places";
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000" };
 const noWait = () => Promise.resolve();
@@ -105,6 +106,7 @@ async function openMembership(ask: Ask, place: Place) {
   const tab = (await screen.findAllByRole("tab"))[3];
   if (tab === undefined) throw new Error("no fourth tab");
   await fireEvent.press(tab);
+  await showPlace(place.name);
   await fireEvent.press(await screen.findByLabelText(`My membership at ${place.name}`));
 }
 const page = () => within(screen.getByTestId("membership-page"));
@@ -131,6 +133,7 @@ describe("the worst thing: nobody else's money on this phone, and no fee reads P
     await fireEvent.press(screen.getByLabelText("Done"));
 
     await fireEvent.press(page().getByLabelText("Back"));
+    await showPlace(IRON.name);
     await fireEvent.press(await screen.findByLabelText(`My membership at ${IRON.name}`));
     expect(await page().findByText("Iron Gold")).toBeTruthy();
     expect(page().queryByText("Lotus Ten Classes")).toBeNull();
@@ -152,6 +155,7 @@ describe("the worst thing: nobody else's money on this phone, and no fee reads P
       expect(server.paths()).toContain(pathOf(IRON));
     });
     await fireEvent.press(page().getByLabelText("Back"));
+    await showPlace(LOTUS.name);
     await fireEvent.press(await screen.findByLabelText(`My membership at ${LOTUS.name}`));
     expect(await page().findByText("Lotus Ten Classes")).toBeTruthy();
     release({ status: 200, body: answer("Iron House", { memberships: [membership(M1, "Iron Gold")] }) });
@@ -442,6 +446,7 @@ describe("the My membership page", () => {
     await fireEvent.press(page().getByLabelText("Try again"));
     expect(await page().findByText("Gold Monthly")).toBeTruthy();
     await fireEvent.press(page().getByLabelText("Back"));
+    await showPlace(LOTUS.name);
     await fireEvent.press(await screen.findByLabelText(`My membership at ${LOTUS.name}`));
     expect(await page().findByText("Lotus Yoga isn’t showing your membership right now.")).toBeTruthy();
   });

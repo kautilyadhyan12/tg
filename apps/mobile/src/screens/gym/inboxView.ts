@@ -28,10 +28,10 @@ export function inboxRow(message: GymInboxMessage, nowMs: number): InboxRow {
   return { id: message.id, body: message.body, when: inboxAge(message.sentAt, nowMs), isNew: !message.read, link, addCard: message.kind === CARD_REQUEST_MESSAGE_KIND };
 }
 
-/** The Inbox button's words: "Inbox", or "Inbox (3)" with new messages waiting. */
-export function inboxButtonLabel(unread: number): string {
+/** The Inbox box's line (43e): "2 new" with new messages waiting, else none. */
+export function inboxBoxLine(unread: number): { line?: string } {
   const badge = unreadBadge(unread);
-  return badge === null ? "Inbox" : `Inbox (${badge})`;
+  return badge === null ? {} : { line: `${badge} new` };
 }
 
 /** What a screen reader hears for a place's Inbox button. */
