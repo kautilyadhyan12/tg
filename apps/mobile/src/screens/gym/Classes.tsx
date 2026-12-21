@@ -100,8 +100,6 @@ function ClassesBody({ place, onClose, bottom, onSignAgreement, readAgain }: { p
   // The class a notification opened the page on: scrolled to once its day and its box are laid out.
   const scroller = useRef<ScrollView>(null);
   const dayAt = useRef(new Map<string, number>());
-  // Where the list starts under the page's band and its week: a day's place is measured inside it.
-  const listAt = useRef(0);
   const boxAt = useRef<{ day: string; y: number; first: boolean } | null>(null);
   const scrolledTo = useRef(false);
   const toAsked = useCallback(() => {
@@ -110,7 +108,7 @@ function ClassesBody({ place, onClose, bottom, onSignAgreement, readAgain }: { p
     if (scrolledTo.current || box === null || day === undefined) return;
     scrolledTo.current = true;
     // The first class of its day keeps the day's heading above it on the screen.
-    scroller.current?.scrollTo({ y: Math.max(0, listAt.current + (box.first ? day : day + box.y - 8)), animated: true });
+    scroller.current?.scrollTo({ y: Math.max(0, box.first ? day : day + box.y - 8), animated: true });
   }, []);
   const [busyId, setBusyId] = useState<string | null>(null);
   // What the server last said about a class, by its id, over the list as it was read.
@@ -265,10 +263,9 @@ function ClassesBody({ place, onClose, bottom, onSignAgreement, readAgain }: { p
 
   return (
     <>
-      <ScrollView ref={scroller} style={styles.grow} contentContainerStyle={{ paddingBottom: bottom + 24 }} scrollEventThrottle={32} onScroll={band.onScroll}>
-        <StickerTop sticker="topclasses" eyebrow={place.name} title="Classes" />
-        <View style={styles.weekWrap}>
-          <View style={[gymPage.box, styles.weekRow]}>
+      <ScrollView ref={scroller} style={styles.grow} contentContainerStyle={[gymPage.list, { paddingBottom: bottom + 24 }]} scrollEventThrottle={32} onScroll={band.onScroll}>
+        <StickerTop sticker="topclasses" eyebrow={place.name} title="Classes" bleed />
+        <View style={[gymPage.box, styles.weekRow]}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Earlier"
@@ -296,14 +293,7 @@ function ClassesBody({ place, onClose, bottom, onSignAgreement, readAgain }: { p
             >
               <Icon name="go" size={16} />
             </Pressable>
-          </View>
         </View>
-        <View
-          style={gymPage.list}
-          onLayout={(e) => {
-            listAt.current = e.nativeEvent.layout.y;
-          }}
-        >
         {held.kind === "loading" ? (
           <Txt kind="small">Loading…</Txt>
         ) : held.kind === "failed" ? (
@@ -385,7 +375,6 @@ function ClassesBody({ place, onClose, bottom, onSignAgreement, readAgain }: { p
             {held.list.more ? <Txt kind="small">{MORE_CLASSES}</Txt> : null}
           </>
         )}
-        </View>
       </ScrollView>
       <BackOver title="Classes" scrolled={band.scrolled} onClose={onClose} />
       <Sheet
@@ -552,7 +541,6 @@ function ClassBox({ c, clock, gym, busy, blocked, said, onSignAgreement, onTake,
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
-  weekWrap: { paddingHorizontal: sizes.edge, paddingBottom: 10 },
   weekRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 8, paddingHorizontal: 8 },
   arrow: {
     width: sizes.press,

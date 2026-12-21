@@ -18,6 +18,7 @@ import { colours, sizes } from "../../look/colours";
 import { PAGE_FILL } from "../../look/sizing";
 import { Icon } from "../../look/Icon";
 import { Sheet } from "../../look/Sheet";
+import { BackOver, StickerTop, ZoneLine, gymPage, useBandScrolled } from "../../look/StickerTop";
 import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { NO_ANSWER } from "../SignIn";
@@ -29,6 +30,7 @@ import {
   couldNotRead,
   emptyText,
   historyText,
+  initialsOf,
   lateFee,
   ptBookAsk,
   ptCancelAsk,
@@ -38,6 +40,7 @@ import {
   ptFeeText,
   ptZoneNote,
   sessionFeeLines,
+  sessionLines,
   sessionText,
   type BookTime,
   type Pay,
@@ -71,7 +74,7 @@ export function PersonalTrainingPage({ place, onClose, onSignAgreement = null, r
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={place !== null} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
-      <View testID="pt-page" accessibilityViewIsModal style={[styles.page, { paddingTop: insets.top }]}>
+      <View testID="pt-page" accessibilityViewIsModal style={styles.page}>
         {/* On a wide screen the page's insides stay a column in the middle (21h-iii-a). */}
         <View style={PAGE_FILL}>{place === null ? null : <PtBody key={place.id} place={place} onClose={onClose} bottom={insets.bottom} onSignAgreement={onSignAgreement} readAgain={readAgain} />}</View>
       </View>
@@ -236,21 +239,13 @@ function PtBody({ place, onClose, bottom, onSignAgreement, readAgain }: { place:
   const lastWeek = week === MEMBER_PT_WEEKS - 1 || (view !== null && view.to >= view.lastDay);
   const bookBox = choosing === null || view === null ? null : ptBookAsk(view, choosing, choosing.pay, place.clockFormat, Date.now(), place.name);
   const ask = asking === null || view === null ? null : ptCancelAsk(asking, view.timezone, place.clockFormat, place.name);
+  const band = useBandScrolled();
 
   return (
     <>
-      <View style={styles.head}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onClose} style={styles.back}>
-          <Icon name="back" size={18} />
-        </Pressable>
-        <View style={styles.grow}>
-          <Txt kind="h2">Personal training</Txt>
-          <Txt kind="small" numberOfLines={1}>
-            {place.name}
-          </Txt>
-        </View>
-      </View>
-      <ScrollView ref={scroll} style={styles.grow} contentContainerStyle={[styles.list, { paddingBottom: bottom + 24 }]}>
+      <ScrollView ref={scroll} style={styles.grow} contentContainerStyle={{ paddingBottom: bottom + 24 }} scrollEventThrottle={32} onScroll={band.onScroll}>
+        <StickerTop sticker="toppt" eyebrow={place.name} title="Personal training" />
+        <View style={gymPage.list}>
         {held.kind === "loading" ? (
           <Txt kind="small">Loading…</Txt>
         ) : held.kind === "failed" ? (
@@ -277,16 +272,22 @@ function PtBody({ place, onClose, bottom, onSignAgreement, readAgain }: { place:
             )}
             {held.view.sessions.length + held.view.history.length === 0 ? null : (
               <View style={styles.section}>
-                <Txt kind="eyebrow" colour="textFaint">
-                  Your sessions
-                </Txt>
+                <Txt kind="eyebrow">Your sessions</Txt>
                 {held.view.sessions.map((s) => (
-                  <Card key={s.id} testID={`pt-session-${s.id}`} style={styles.box}>
+                  <View key={s.id} testID={`pt-session-${s.id}`} style={gymPage.box}>
                     <View style={styles.row}>
                       <View style={styles.stripe} />
-                      <Txt kind="h3" style={styles.grow}>
-                        {sessionText(s, place.clockFormat)}
-                      </Txt>
+                      <View style={styles.grow}>
+                        <Txt kind="h3">{sessionLines(s, place.clockFormat).when}</Txt>
+                        <Txt kind="small">{sessionLines(s, place.clockFormat).with}</Txt>
+                      </View>
+                      {s.trainerName === null ? null : (
+                        <View style={styles.initials}>
+                          <Txt kind="tiny" colour="orange" style={styles.initialsWords}>
+                            {initialsOf(s.trainerName)}
+                          </Txt>
+                        </View>
+                      )}
                     </View>
                     {s.packCharged ? <Txt kind="small">1 session used from your pack</Txt> : null}
                     {sessionFeeLines(s, held.view.timezone, place.clockFormat, place.name).map((line) => (
@@ -307,12 +308,12 @@ function PtBody({ place, onClose, bottom, onSignAgreement, readAgain }: { place:
                         }}
                       />
                     )}
-                  </Card>
+                  </View>
                 ))}
                 {held.view.history.map((s) => {
                   const fee = ptFeeText(s);
                   return (
-                    <Card key={s.id} testID={`pt-session-${s.id}`} style={styles.box}>
+                    <View key={s.id} testID={`pt-session-${s.id}`} style={gymPage.box}>
                       <Txt colour="textSoft">{sessionText(s, place.clockFormat)}</Txt>
                       <Txt kind="small">{historyText(s)}</Txt>
                       {fee === null ? null : (
@@ -320,12 +321,22 @@ function PtBody({ place, onClose, bottom, onSignAgreement, readAgain }: { place:
                           {fee}
                         </Txt>
                       )}
-                    </Card>
+                    </View>
                   );
                 })}
               </View>
             )}
-            <View style={styles.weekRow}>
+            <Txt kind="eyebrow">Book a session</Txt>
+            {empty === null && day?.notOpen === null && day.pay?.box !== undefined ? (
+              <View testID="pt-pays" accessible accessibilityLabel={day.pay.text} style={[gymPage.box, styles.row]}>
+                <View style={styles.grow}>
+                  <Txt kind="h3">{day.pay.box.name}</Txt>
+                  <Txt kind="small">{day.pay.box.line}</Txt>
+                </View>
+                <Txt kind="big">{day.pay.box.fact}</Txt>
+              </View>
+            ) : null}
+            <View style={[gymPage.box, styles.weekRow]}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Earlier"
@@ -338,7 +349,7 @@ function PtBody({ place, onClose, bottom, onSignAgreement, readAgain }: { place:
               >
                 <Icon name="back" size={16} />
               </Pressable>
-              <Txt kind="small" colour="text" style={styles.weekWords}>
+              <Txt kind="strong" style={styles.weekWords}>
                 {week === 0 ? `Next 7 days · ${weekText(held.view)}` : weekText(held.view)}
               </Txt>
               <Pressable
@@ -370,7 +381,7 @@ function PtBody({ place, onClose, bottom, onSignAgreement, readAgain }: { place:
                     />
                   ))}
                 </ScrollView>
-                {day.notOpen === null && day.pay !== null ? (
+                {day.notOpen === null && day.pay !== null && day.pay.box === undefined ? (
                   day.pay.unsigned === true && onSignAgreement !== null ? (
                     <SignToBook onSign={onSignAgreement} />
                   ) : (
@@ -379,20 +390,23 @@ function PtBody({ place, onClose, bottom, onSignAgreement, readAgain }: { place:
                 ) : null}
                 {day.notOpen !== null ? (
                   <Txt kind="small">{day.notOpen}</Txt>
-                ) : (
-                  <Txt kind="small">{day.can ? "Available times. Press one to book it." : "Available times."}</Txt>
+                ) : day.can ? null : (
+                  <Txt kind="small">Available times.</Txt>
                 )}
                 {day.notOpen === null && day.fees !== null ? <Txt kind="small">{day.fees}</Txt> : null}
-                {note === null ? null : (
-                  <Txt kind="small" colour="orange">
-                    {note}
-                  </Txt>
-                )}
+                {note === null ? null : <ZoneLine words={note} />}
                 {(day.notOpen === null ? day.trainers : []).map((t) => (
-                  <Card key={t.trainerId} testID={`pt-trainer-${t.trainerId}`} style={styles.box}>
-                    <View>
-                      <Txt kind="h3">{t.name}</Txt>
-                      <Txt kind="small">{t.lengthText}</Txt>
+                  <View key={t.trainerId} testID={`pt-trainer-${t.trainerId}`} style={[gymPage.box, styles.trainer]}>
+                    <View style={styles.row}>
+                      <View style={styles.initials}>
+                        <Txt kind="tiny" colour="orange" style={styles.initialsWords}>
+                          {initialsOf(t.name)}
+                        </Txt>
+                      </View>
+                      <View style={styles.grow}>
+                        <Txt kind="h3">{t.name}</Txt>
+                        <Txt kind="small">{day.can && t.times.length > 0 ? `${t.lengthText} · press a time to book it` : t.lengthText}</Txt>
+                      </View>
                     </View>
                     {t.times.length === 0 ? (
                       <Txt kind="small">{t.later ?? "No available times on this day."}</Txt>
@@ -429,13 +443,15 @@ function PtBody({ place, onClose, bottom, onSignAgreement, readAgain }: { place:
                       </View>
                     )}
                     {t.times.length > 0 && t.later !== null ? <Txt kind="small">{t.later}</Txt> : null}
-                  </Card>
+                  </View>
                 ))}
               </>
             )}
           </>
         )}
+        </View>
       </ScrollView>
+      <BackOver title="Personal training" scrolled={band.scrolled} onClose={onClose} />
       <Sheet
         open={bookBox !== null}
         place="middle"
@@ -498,18 +514,7 @@ function PtBody({ place, onClose, bottom, onSignAgreement, readAgain }: { place:
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
-  head: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: sizes.edge, paddingTop: sizes.edge, paddingBottom: 8 },
-  back: {
-    width: sizes.press,
-    height: sizes.press,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colours.lineStrong,
-    backgroundColor: colours.fill,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  weekRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  weekRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 8, paddingHorizontal: 8 },
   arrow: {
     width: sizes.press,
     height: sizes.press,
@@ -522,13 +527,25 @@ const styles = StyleSheet.create({
   },
   off: { opacity: 0.35 },
   weekWords: { flex: 1, textAlign: "center" },
-  list: { paddingHorizontal: sizes.edge, gap: sizes.gap },
   section: { gap: 10 },
   chips: { gap: 8, paddingVertical: 2 },
   box: { padding: 16, gap: 12 },
+  trainer: { gap: 12 },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
   grow: { flex: 1 },
   stripe: { width: 4, alignSelf: "stretch", borderRadius: 999, backgroundColor: colours.orange },
+  initials: {
+    minWidth: 36,
+    minHeight: 36,
+    borderRadius: 18,
+    paddingHorizontal: 4,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colours.orangeFill,
+    borderWidth: 1,
+    borderColor: colours.orangeLine,
+  },
+  initialsWords: { fontSize: 13, lineHeight: 16 },
   times: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   timeOff: {
     minHeight: sizes.press,

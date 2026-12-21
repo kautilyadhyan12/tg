@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
+import { AppState, Platform, ScrollView, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
 import { Modal } from "../../look/Modal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { formatMinor, myCardResponseSchema, myMembershipResponseSchema, receiptSchema, type MyCardView, type MyMembership, type MyMembershipAgreement, type MyMembershipResponse, type Receipt } from "@app/shared";
 import { Button } from "../../look/Button";
 import { Card, Pill } from "../../look/Card";
-import { colours, sizes } from "../../look/colours";
+import { colours } from "../../look/colours";
 import { PAGE_FILL } from "../../look/sizing";
-import { Icon } from "../../look/Icon";
 import { Sheet } from "../../look/Sheet";
 import { RECEIPT_MOST } from "../../look/sizing";
+import { BackOver, EmptyBox, StickerTop, gymPage, useBandScrolled } from "../../look/StickerTop";
 import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { NO_ANSWER } from "../SignIn";
@@ -25,7 +25,11 @@ import { NotPaidInApp, PayButton, PayLines } from "./PayPart";
 import { billKeyStart, billTarget, feeKey, feeTarget } from "./payView";
 import { usePayInApp, type PayInApp } from "./usePayInApp";
 import {
+  NO_MEMBERSHIP_LINKED,
+  NO_MEMBERSHIP_SHOWN,
+  NO_MEMBERSHIP_YET,
   NO_PAYMENTS,
+  askToLink,
   cancelledLine,
   classesText,
   coolingOffAsk,
@@ -41,7 +45,7 @@ import {
   olderMemberships,
   olderPayments,
   olderPurchases,
-  owedText,
+  owedSplit,
   paidByText,
   paymentText,
   paysForText,
@@ -80,7 +84,7 @@ export function MembershipPage({ place, onClose, onBuy = null }: { place: Member
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={place !== null} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
-      <View testID="membership-page" accessibilityViewIsModal style={[styles.page, { paddingTop: insets.top }]}>
+      <View testID="membership-page" accessibilityViewIsModal style={styles.page}>
         {/* On a wide screen the page's insides stay a column in the middle (21h-iii-a). */}
         <View style={PAGE_FILL}>{place === null ? null : <MembershipBody key={`${place.id}:${place.addCard === true ? "add-card" : ""}`} place={place} onClose={onClose} onBuy={onBuy} bottom={insets.bottom} />}</View>
       </View>
@@ -252,27 +256,19 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
   }, [card, removing, session, place.id, place.name, loadCard, closed]);
 
   const receiptButton = (number: number, what: string, refund = false) => (
-    <Button label="Receipt" kind="link" small say={receiptSay(number, what, refund)} onPress={() => void openReceipt(number, refund)} />
+    <Button label="Receipt" kind="plain" compact say={receiptSay(number, what, refund)} onPress={() => void openReceipt(number, refund)} />
   );
+  const band = useBandScrolled();
 
   return (
     <>
-      <View style={styles.head}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onClose} style={styles.back}>
-          <Icon name="back" size={18} />
-        </Pressable>
-        <View style={styles.grow}>
-          <Txt kind="h2">My membership</Txt>
-          <Txt kind="small" numberOfLines={1}>
-            {place.name}
-          </Txt>
-        </View>
-      </View>
       <ScrollView
         ref={scroller}
         testID="membership-scroll"
         style={styles.grow}
-        contentContainerStyle={[styles.list, { paddingBottom: bottom + 24 }]}
+        contentContainerStyle={[gymPage.list, { paddingBottom: bottom + 24 }]}
+        scrollEventThrottle={32}
+        onScroll={band.onScroll}
         onLayout={(e) => {
           pageTall.current.shown = e.nativeEvent.layout.height;
           scrollToCard();
@@ -289,6 +285,7 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
           scrollTarget.current = null;
         }}
       >
+        <StickerTop sticker="topmembership" eyebrow={place.name} title="My membership" bleed />
         {held.kind === "loading" ? (
           <Txt kind="small">Loading…</Txt>
         ) : held.kind === "failed" ? (
@@ -358,6 +355,7 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
           />
         )}
       </ScrollView>
+      <BackOver title="My membership" scrolled={band.scrolled} onClose={onClose} />
       <ReceiptBox
         opened={opened}
         onAgain={(o) => void openReceipt(o.number, o.refund)}
@@ -463,33 +461,20 @@ function Sections({
   const none = noRecordText(view);
   // Where they hold nothing here and the place sells in the app: Buy, under the line saying so (20g). A shared record buys
   // at the front desk.
-  const buyButton = onBuy === null ? null : <Button label={BUY_A_MEMBERSHIP} kind="soft" small icon="bag" say={`Buy a membership or pack at ${gym}`} onPress={onBuy} />;
+  const buy = onBuy === null ? null : { label: BUY_A_MEMBERSHIP, say: `Buy a membership or pack at ${gym}`, onPress: onBuy };
   if (none !== null) {
-    return (
-      <Card style={styles.box}>
-        <Txt colour="text">{none}</Txt>
-        {view.record === "none" ? buyButton : null}
-      </Card>
-    );
+    return view.record === "none" ? <EmptyBox bold={NO_MEMBERSHIP_LINKED} soft={askToLink(gym)} button={buy} /> : <EmptyBox bold={NO_MEMBERSHIP_SHOWN} soft={none} />;
   }
   const fees = feesOf(view.memberships);
   return (
     <>
       <View style={styles.section}>
-        <Txt kind="eyebrow" colour="textFaint">
-          Memberships
-        </Txt>
         {view.paidBy === null ? null : (
           <Txt colour="text">
             {paidByText(view.paidBy, gym)}
           </Txt>
         )}
-        {view.memberships.length === 0 ? (
-          <>
-            <Txt>{noMembershipText(gym)}</Txt>
-            {view.paidBy === null ? buyButton : null}
-          </>
-        ) : null}
+        {view.memberships.length === 0 ? <EmptyBox bold={NO_MEMBERSHIP_YET} soft={noMembershipText(gym)} button={view.paidBy === null ? buy : null} /> : null}
         {view.memberships.map((m) => (
           <MembershipCard key={m.id} m={m} gym={gym} paidBy={view.paidBy !== null} receiptButton={receiptButton} pay={pay} today={today} cancels={cancels} onAgreement={onAgreement} />
         ))}
@@ -500,9 +485,7 @@ function Sections({
 
       {fees.length === 0 ? null : (
         <View style={styles.section}>
-          <Txt kind="eyebrow" colour="textFaint">
-            Fees
-          </Txt>
+          <Txt kind="eyebrow">Fees</Txt>
           {fees.map((item, i) => (
             <FeeCard key={`${item.fee.on}-${String(i)}`} item={item} gym={gym} receiptButton={receiptButton} pay={pay} today={today} />
           ))}
@@ -511,11 +494,9 @@ function Sections({
 
       {view.purchases.length === 0 ? null : (
         <View style={styles.section}>
-          <Txt kind="eyebrow" colour="textFaint">
-            Purchases
-          </Txt>
+          <Txt kind="eyebrow">Purchases</Txt>
           {view.purchases.map((p) => (
-            <Card key={p.receiptNumber} testID={`purchase-${String(p.receiptNumber)}`} style={styles.box}>
+            <Card key={p.receiptNumber} testID={`purchase-${String(p.receiptNumber)}`} style={[gymPage.box, styles.box]}>
               {purchaseLines(p).map((line, i) => (
                 <View key={`${line.label}-${String(i)}`} style={styles.amountRow}>
                   <Txt colour="text" style={styles.grow}>
@@ -558,9 +539,7 @@ function Sections({
         const theirFees = feesOf(person.memberships);
         return (
           <View key={`${person.name}-${String(i)}`} style={styles.section} testID={`pays-for-${String(i)}`}>
-            <Txt kind="eyebrow" colour="textFaint">
-              {person.name}
-            </Txt>
+            <Txt kind="eyebrow">{person.name}</Txt>
             <Txt>{paysForText(person.name)}</Txt>
             {person.memberships.length === 0 ? <Txt>{theirNoMembershipText(person.name, gym)}</Txt> : null}
             {person.memberships.map((m) => (
@@ -599,23 +578,34 @@ function MembershipCard({
   const tag = statusTag(m);
   const dates = datesText(m);
   const classes = classesText(m);
-  const owed = owedText(m, today);
+  const owed = owedSplit(m, today);
   return (
-    <Card testID={`membership-${m.id}`} style={styles.box}>
+    <Card testID={`membership-${m.id}`} style={[gymPage.box, styles.box]}>
       <View style={styles.row}>
-        <Txt kind="h3" style={styles.grow}>
-          {m.name}
-        </Txt>
+        <View style={styles.grow}>
+          <Txt kind="h3">{m.name}</Txt>
+          {dates === null ? null : <Txt kind="small">{dates}</Txt>}
+        </View>
         <Pill label={tag.label} tone={PILL_TONES[tag.tone]} />
       </View>
-      {dates === null ? null : <Txt kind="small">{dates}</Txt>}
       {classes === null ? null : <Txt kind="small">{classes}</Txt>}
       {owed === null ? null : (
-        <View style={styles.row}>
-          <Txt colour={TEXT_TONES[owed.tone]} style={styles.grow}>
-            {owed.text}
-          </Txt>
-          <PayButton target={billTarget(m, today)} pay={pay} keptOut={m.notOnIphone === true} />
+        <View testID={`owed-${m.id}`} style={styles.split}>
+          {/* Read out as one sentence: "Next payment: ₹1,500.00 on 4 Nov 2026". */}
+          <View accessible accessibilityLabel={owed.say} style={styles.row}>
+            <View style={styles.grow}>
+              <Txt kind="small" colour={TEXT_TONES[owed.tone]}>
+                {owed.label}
+              </Txt>
+              {owed.when === null ? null : <Txt kind="strong">{owed.when}</Txt>}
+            </View>
+            <Txt kind="big" colour={owed.tone === "plain" ? "text" : TEXT_TONES[owed.tone]}>
+              {owed.amount}
+            </Txt>
+          </View>
+          <View style={styles.pay}>
+            <PayButton target={billTarget(m, today)} pay={pay} keptOut={m.notOnIphone === true} />
+          </View>
         </View>
       )}
       {owed === null ? null : <NotPaidInApp testID={`not-paid-${m.id}`} target={billTarget(m, today)} pay={pay} keptOut={m.notOnIphone === true} />}
@@ -677,7 +667,7 @@ function CancelRow({ m, cancels }: { m: MyMembership; cancels: Cancels }) {
     <View testID={`cancel-row-${m.id}`} style={styles.cancelRow}>
       {said === null ? null : <Txt colour="goodText">{said}</Txt>}
       {c === null ? null : c.state === "can" ? (
-        <Button label={c.button} kind="soft" small say={`${c.button}: ${m.name}`} onPress={() => {
+        <Button label={c.button} kind="plain" small wide say={`${c.button}: ${m.name}`} onPress={() => {
             cancels.onCancel(m);
           }} />
       ) : c.state === "elsewhere" ? (
@@ -722,7 +712,7 @@ function FeeCard({ item, gym, receiptButton, pay, today }: { item: FeeItem; gym:
   const t = feeText(item, gym);
   const key = feeKey(item.fee.id);
   return (
-    <Card style={styles.box}>
+    <Card style={[gymPage.box, styles.box]}>
       <View style={styles.row}>
         <Txt kind="h3" style={styles.grow}>
           {t.title}
@@ -811,21 +801,11 @@ function ReceiptBox({ opened, onAgain, onClose }: { opened: Opened | null; onAga
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
-  head: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: sizes.edge, paddingTop: sizes.edge, paddingBottom: 8 },
-  back: {
-    width: sizes.press,
-    height: sizes.press,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colours.lineStrong,
-    backgroundColor: colours.fill,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  list: { paddingHorizontal: sizes.edge, gap: sizes.gap },
   section: { gap: 10 },
-  box: { padding: 16, gap: 10 },
+  box: { gap: 10 },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
+  split: { paddingTop: 10, borderTopWidth: 1, borderTopColor: colours.line, gap: 8 },
+  pay: { alignItems: "flex-end" },
   amountRow: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   grow: { flex: 1 },
   payment: { gap: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: colours.line },

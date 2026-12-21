@@ -1106,7 +1106,8 @@ describe("posting", () => {
   it("an empty page where members post invites the first one", async () => {
     const server = serverOf({ [postsOf(IRON)]: on(IRON) });
     await openUpdates(server.ask, IRON);
-    expect(await page().findByText("No posts yet. Write the first one.")).toBeTruthy();
+    expect(await page().findByText("No posts yet")).toBeTruthy();
+    expect(page().getByText("Write the first one.")).toBeTruthy();
   });
 
   it("posts the words, under one key, and puts the post on the page", async () => {
@@ -1741,7 +1742,6 @@ describe("the restyled page keeps every button (43f-ii)", () => {
     await openUpdates(server.ask, IRON);
     await page().findByText("Leg day done!");
     expect(buttonNames(page().getAllByRole("button"))).toEqual([
-      "Back",
       "React to this post",
       "Comment on this post",
       "Report this post by Sam Coach",
@@ -1753,6 +1753,7 @@ describe("the restyled page keeps every button (43f-ii)", () => {
       "Comment on this post",
       "Report this post by Asha W.",
       "Block Asha W.",
+      "Back",
       "Write a post",
     ]);
   });

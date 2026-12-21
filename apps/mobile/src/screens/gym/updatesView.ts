@@ -327,3 +327,11 @@ export function withPost(feed: GymPostsResponse, post: GymPost): GymPostsRespons
   const swap = (p: GymPost) => (p.id === post.id ? post : p);
   return { ...feed, pinned: feed.pinned.map(swap), posts: feed.posts.map(swap) };
 }
+
+/** The empty page's box (43f-ii): `emptyLine` as a bold line and a soft one. */
+export function emptyBoxOf(feed: GymPostsResponse, canWrite: boolean): { bold: string; soft: string | null } | null {
+  const line = emptyLine(feed, canWrite);
+  if (line === null) return null;
+  if (feed.status === "paused") return { bold: line, soft: null };
+  return { bold: "No posts yet", soft: feed.posting !== "on" ? line : canWrite ? "Write the first one." : null };
+}

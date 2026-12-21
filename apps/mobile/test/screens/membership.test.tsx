@@ -250,7 +250,7 @@ describe("the worst thing: nobody else's money on this phone, and no fee reads P
   });
 
   it.each([
-    ["none", "Iron House hasn’t linked a membership to your account yet. Ask them to, and it shows here."],
+    ["none", "Ask Iron House to link your membership, and it shows here."],
     ["shared", "Your membership at Iron House is linked to more than one account, so it isn’t shown here. Ask Iron House to give each person their own."],
   ] as const)("a record %s shows no money and says why", async (record, words) => {
     const server = fakeServer({
@@ -342,7 +342,9 @@ describe("the My membership page", () => {
     await openMembership(server.ask, IRON);
     const card = within(await page().findByTestId(`membership-${M1}`));
     expect(card.getByText("Active")).toBeTruthy();
-    expect(card.getByText("Next payment: ₹1,500.00 on 4 Nov 2026")).toBeTruthy();
+    expect(card.getByLabelText("Next payment: ₹1,500.00 on 4 Nov 2026")).toBeTruthy();
+    expect(card.getByText("Next payment")).toBeTruthy();
+    expect(card.getByText("₹1,500.00")).toBeTruthy();
     expect(card.getByText("₹1,500.00 · Card at the desk")).toBeTruthy();
     expect(card.getByText("Paid 4 Oct 2026 · for 4 Oct – 3 Nov 2026")).toBeTruthy();
     expect(card.getByText("₹500.00 given back · Cash")).toBeTruthy();
@@ -527,11 +529,11 @@ describe("the restyled page keeps every button (43f-ii)", () => {
     await openMembership(server.ask, IRON);
     await page().findByText("Ten Classes");
     expect(buttonNames(page().getAllByRole("button"))).toEqual([
-      "Back",
       "View receipt #12 for Gold Monthly",
       "View receipt #11 for Gold Monthly",
       "Cancel membership: Gold Monthly",
       "View receipt #12 for Ten Classes",
+      "Back",
     ]);
   });
   it("empty: Back", async () => {

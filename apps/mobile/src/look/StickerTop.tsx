@@ -17,13 +17,15 @@ const BACK_TOP = 12;
 const BACK_BAR = BACK_TOP + sizes.press + 8;
 
 /** The band. It grows with its words (the largest text), never cuts them. */
-export function StickerTop({ sticker, eyebrow, title }: { sticker: PictureName; eyebrow: string; title: string }) {
+/** `bleed`: it sits in a list that keeps the page's edge, and runs past that edge to the phone's (a place measured in the
+ *  list, such as a class a notification opened, is then measured from the list's own top). */
+export function StickerTop({ sticker, eyebrow, title, bleed = false }: { sticker: PictureName; eyebrow: string; title: string; bleed?: boolean }) {
   const { width, height } = usePageSize();
   const top = useSafeAreaInsets().top;
   const band = stickerTopHeight(width, height);
   const side = Math.round(band * STICKER_SHARE);
   return (
-    <View testID="sticker-top" style={[styles.band, { minHeight: band, paddingTop: top + BACK_BAR }]}>
+    <View testID="sticker-top" style={[styles.band, bleed ? styles.bleed : null, { minHeight: band, paddingTop: top + BACK_BAR }]}>
       <Image testID="sticker-top-picture" source={pictures[sticker]} resizeMode="contain" style={[styles.sticker, { width: side, height: side }]} accessible={false} />
       <View style={styles.fade} />
       <View testID="picture-title" style={styles.words}>
@@ -136,6 +138,7 @@ export const gymPage = StyleSheet.create({
 
 const styles = StyleSheet.create({
   band: { backgroundColor: colours.pictureBlack, justifyContent: "flex-end", paddingHorizontal: sizes.edge, paddingBottom: 10, overflow: "hidden" },
+  bleed: { marginHorizontal: -sizes.edge },
   sticker: { position: "absolute", right: 0, bottom: 6 },
   fade: { position: "absolute", left: 0, right: 0, bottom: 0, height: 50, experimental_backgroundImage: `linear-gradient(180deg, ${colours.page}00, ${colours.page})` },
   words: { gap: 4 },

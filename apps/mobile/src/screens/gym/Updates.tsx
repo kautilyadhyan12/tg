@@ -18,6 +18,7 @@ import { Card } from "../../look/Card";
 import { colours, orangeGradient, shadows, sizes } from "../../look/colours";
 import { PAGE_FILL } from "../../look/sizing";
 import { Icon } from "../../look/Icon";
+import { BackOver, EmptyBox, StickerTop, useBandScrolled } from "../../look/StickerTop";
 import { fonts, Txt } from "../../look/Txt";
 import { clearComments, setUpdatesOpen } from "../../notifications/phone";
 import { useSession } from "../../session/SessionProvider";
@@ -35,7 +36,7 @@ import {
   blockedButton,
   canOpenPerson,
   couldNotRead,
-  emptyLine,
+  emptyBoxOf,
   helpLine,
   memberCanPost,
   missingThing,
@@ -75,7 +76,7 @@ export function UpdatesPage({ place, onClose }: { place: UpdatesPlace | null; on
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={place !== null} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
-      <View testID="updates-page" accessibilityViewIsModal style={[styles.page, { paddingTop: insets.top }]}>
+      <View testID="updates-page" accessibilityViewIsModal style={styles.page}>
         {/* On a wide screen the page's insides stay a column in the middle (21h-iii-a). */}
         <View style={PAGE_FILL}>{place === null ? null : <UpdatesBody key={`${place.id}:${place.postId ?? ""}`} place={place} onClose={onClose} bottom={insets.bottom} />}</View>
       </View>
@@ -289,7 +290,8 @@ function UpdatesBody({ place, onClose, bottom }: { place: UpdatesPlace; onClose:
   const mayPost = feed !== null && memberCanPost(feed);
   const stopped = feed === null ? null : stoppedNote(feed);
   const unsent = kept.draft !== null && kept.draft !== undefined && hasWork(kept.draft);
-  const empty = feed === null ? null : emptyLine(feed, mayPost);
+  const empty = feed === null ? null : emptyBoxOf(feed, mayPost);
+  const band = useBandScrolled();
   const blockedLabel = feed === null ? null : blockedButton(feed);
   const help = feed === null ? null : helpLine(feed);
   const now = new Date();
@@ -297,28 +299,13 @@ function UpdatesBody({ place, onClose, bottom }: { place: UpdatesPlace; onClose:
 
   return (
     <>
-      <View style={styles.head}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onClose} style={styles.back}>
-          <Icon name="back" size={18} />
-        </Pressable>
-        <View style={styles.grow}>
-          <Txt kind="h2">Updates</Txt>
-          <Txt kind="small" numberOfLines={1}>
-            {place.name}
-          </Txt>
-        </View>
-      </View>
-      {tapNote === null ? null : (
-        <Txt kind="small" style={styles.tapGone}>
-          {tapNote}
-        </Txt>
-      )}
       <FlatList
         ref={list}
         testID="updates-list"
         style={styles.grow}
         scrollEventThrottle={100}
         onScroll={(e) => {
+          band.onScroll(e);
           measure({ y: e.nativeEvent.contentOffset.y, shown: e.nativeEvent.layoutMeasurement.height, all: e.nativeEvent.contentSize.height });
         }}
         // A scroll's last moment can fall between its reports.
@@ -342,6 +329,8 @@ function UpdatesBody({ place, onClose, bottom }: { place: UpdatesPlace; onClose:
         windowSize={NEAR_THE_SCREEN}
         ListHeaderComponent={
           <View style={styles.top}>
+            <StickerTop sticker="topupdates" eyebrow={place.name} title="Updates" bleed />
+            {tapNote === null ? null : <Txt kind="small">{tapNote}</Txt>}
             {stopped === null ? null : (
               <Card testID="post-stopped" style={styles.box}>
                 <Txt>{stopped}</Txt>
@@ -379,9 +368,7 @@ function UpdatesBody({ place, onClose, bottom }: { place: UpdatesPlace; onClose:
               />
             </Card>
           ) : empty !== null ? (
-            <Card style={styles.box}>
-              <Txt>{empty}</Txt>
-            </Card>
+            <EmptyBox bold={empty.bold} soft={empty.soft} />
           ) : null}
           </View>
         }
@@ -460,6 +447,7 @@ function UpdatesBody({ place, onClose, bottom }: { place: UpdatesPlace; onClose:
           )
         }
       />
+      <BackOver title="Updates" scrolled={band.scrolled} onClose={onClose} />
       {ends.top && ends.end ? null : (
         <View style={[styles.jumps, { bottom: bottom + (mayPost ? 92 : 20) }]}>
           {ends.top ? null : (
@@ -625,19 +613,9 @@ function UpdatesBody({ place, onClose, bottom }: { place: UpdatesPlace; onClose:
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
-  head: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: sizes.edge, paddingTop: sizes.edge, paddingBottom: 8 },
-  back: {
-    width: sizes.press,
-    height: sizes.press,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colours.lineStrong,
-    backgroundColor: colours.fill,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+
   list: { paddingHorizontal: sizes.edge, gap: sizes.gap },
-  top: { gap: sizes.gap, marginTop: 8, marginBottom: sizes.gap },
+  top: { gap: sizes.gap, marginBottom: sizes.gap },
   // The way to write, always at hand: at the bottom right, over the list.
   pen: {
     position: "absolute",
@@ -670,7 +648,6 @@ const styles = StyleSheet.create({
   penLabel: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20 },
   box: { padding: 16, gap: 10 },
   grow: { flex: 1 },
-  tapGone: { paddingHorizontal: sizes.edge, paddingBottom: 8 },
   foot: { gap: sizes.gap },
   middle: { alignSelf: "center", alignItems: "center", gap: 8 },
   help: { textAlign: "center" },

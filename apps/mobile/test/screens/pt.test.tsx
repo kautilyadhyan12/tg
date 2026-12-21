@@ -329,8 +329,10 @@ describe("the worst thing: nothing is booked twice, no fee is taken that was not
     await openPt(server.ask, IRON);
     await fireEvent.press(await screen.findByLabelText(/^Book .* with Sam Trainer, /));
     expect(await screen.findByText("Book this session?")).toBeTruthy();
-    // On the day, and again in the box.
-    expect(screen.getAllByText("You have 10 sessions: 3 sessions left. Each booking uses 1 session.")).toHaveLength(2);
+    // On the day, as its membership's box, and again in the box that asks.
+    expect(screen.getByLabelText("You have 10 sessions: 3 sessions left. Each booking uses 1 session.")).toBeTruthy();
+    expect(within(screen.getByTestId("pt-pays")).getByText("10 sessions")).toBeTruthy();
+    expect(screen.getAllByText("You have 10 sessions: 3 sessions left. Each booking uses 1 session.")).toHaveLength(1);
     expect(
       screen.getByText(
         "This session starts soon, so it can’t be cancelled for free. If you book and then cancel, Iron House adds a one-time late cancel fee of ₹500.00 to your bill.",
@@ -485,19 +487,19 @@ describe("the restyled page keeps every button (43f-ii)", () => {
     // The day is 20 days from the day the test runs: said as "DAY" here.
     const names = buttonNames(page().getAllByRole("button")).map((name) => name.replace(/(Today · )?[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}/, "DAY"));
     expect(names).toEqual([
-      "Back",
       "Cancel session: DAY · 10:00 AM – 11:00 AM · with Sam Trainer",
       "Earlier",
       "Later",
       "Book 10:00 AM – 11:00 AM with Sam Trainer, DAY",
       "Book 12:00 PM – 1:00 PM with Sam Trainer, DAY",
       "Book 10:00 AM – 11:00 AM with Priya Coach, DAY",
+      "Back",
     ]);
   });
   it("empty: Back, Earlier, Later and the days", async () => {
     const server = fakeServer({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), "/v1/orgs/mine": mine(IRON), [ptOf(IRON)]: ok(ptWeek(DAY, { trainers: [] })) });
     await openPt(server.ask, IRON);
     await act(() => new Promise<void>((resolve) => setTimeout(resolve, 30)));
-    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back", "Earlier", "Later"]);
+    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Earlier", "Later", "Back"]);
   });
 });
