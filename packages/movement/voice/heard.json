@@ -1219,6 +1219,42 @@
       "lufs": -16.2
     },
     {
+      "file": "place_phone_side_on_1.m4a",
+      "words": "Stand your phone a few steps away, side on to you.",
+      "heard": "Stand your phone a few steps away. Side on to you.",
+      "by": "ggml-base.en",
+      "sha256": "4ca3ffeddff03ed38b8d234ae184856f80d44319f4e0c427fb31cfe1746467ef",
+      "seconds": 3.39,
+      "lufs": -16.2
+    },
+    {
+      "file": "place_phone_side_on_2.m4a",
+      "words": "Place your phone a few steps to your side.",
+      "heard": "Place your phone a few steps to your side.",
+      "by": "ggml-base.en",
+      "sha256": "68277241fa5b32c67f63e0b04cfb5fe67622cc5ce5773090954a29fed9cee67c",
+      "seconds": 2.57,
+      "lufs": -16.1
+    },
+    {
+      "file": "place_phone_near_hand_1.m4a",
+      "words": "Stand side on to your phone, the bell in the hand nearer it.",
+      "heard": "Stand side on to your phone. The bell in the hand nearer it.",
+      "by": "ggml-small.en",
+      "sha256": "0ebe9c6a298524c06580aac8d053657d61d9f3be710ef1b2ffc16bd7b762aed6",
+      "seconds": 3.89,
+      "lufs": -16.1
+    },
+    {
+      "file": "place_phone_near_hand_2.m4a",
+      "words": "Hold the bell in the hand nearer your phone, side on to it.",
+      "heard": "Hold the bell in the hand nearer your phone. Side on to it.",
+      "by": "ggml-base.en",
+      "sha256": "66c6b9c6c234a54da63f1d24b77e15ae9637c94a0bf553b9b5a33c1930ca1567",
+      "seconds": 3.61,
+      "lufs": -16.2
+    },
+    {
       "file": "step_back_whole_1.m4a",
       "words": "Step back until your whole body is in view.",
       "heard": "Step back until your whole body is in view.",

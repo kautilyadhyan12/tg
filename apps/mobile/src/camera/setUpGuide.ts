@@ -23,6 +23,11 @@ import { wordsFor, type OwnWhen } from "./voice";
 export interface Place {
   readonly needs: BodyNeeded;
   readonly spot: "free" | "fixed";
+  /** Where an exercise with no picture of its own is told the phone goes (54t-i): "side on" for one the camera counts only side
+   *  on (a kettlebell swing facing the phone counts nothing); "near hand" for a one-handed one counted side on, the weight in the
+   *  hand nearer the phone (in the far hand the body hides the arm that holds it, and the camera sees another movement). Left
+   *  out: a few steps away, where the phone can see the person. */
+  readonly side?: "side on" | "near hand";
 }
 
 /** The phone has stood this long with nobody, or not enough of them, in its picture: step back. Kd, his phone put down on the
@@ -195,7 +200,7 @@ export class SetUpGuide {
 export function guideWhen(line: Exclude<GuideLine, "how to">, place: Place, picture: boolean): OwnWhen {
   switch (line) {
     case "place":
-      return picture ? "place the phone" : "place the phone alone";
+      return picture ? "place the phone" : place.side === "near hand" ? "place the phone near hand" : place.side === "side on" ? "place the phone side on" : "place the phone alone";
     case "step back":
       return place.spot === "fixed" ? (place.needs === "whole" ? "phone back whole" : "phone back upper") : place.needs === "whole" ? "step back whole" : "step back upper";
     case "start position":

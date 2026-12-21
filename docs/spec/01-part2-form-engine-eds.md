@@ -4404,8 +4404,18 @@ snatch). Written in plain sight: the woman snatching facing the phone (below).
   phone in front is also in the bell's path). Under the swing, the bearded man's snatch done twice as slowly, his lockout past the swing's
   second, counts two. Under the snatch, whose standing reads the knees and hips only where seen, four videos whose body leaves the picture
   mid-rep (two Romanian deadlifts fading out, two of Kd's floor videos ending at the phone) are told "Keep your whole body in view.", never a
-  count; the swing tells the white-room Romanian deadlift so. The snatch rests on one judged man. Try the camera has the three; none has a
-  Library page yet.
+  count; the swing tells the white-room Romanian deadlift so. The snatch rests on one judged man: Kd's call, the camera counts it (*"I
+  recommend yes. yes"*). Try the camera has the three; none has a Library page yet.
+- **Where the phone goes (round one's review, H1 and H2).** Every one-handed swing and snatch in Kd's folders holds the bell in the hand
+  nearer the phone. With it in the far hand, side on, the body hides the arm that holds it, and the camera sees only the free arm, another
+  movement's: measured on three of his videos with the bell arm marked unseen, 0 of 2, 0 of 2 and 0 of 4, nothing said (`swings.test.ts`).
+  And with no picture of its own an exercise was told "Stand your phone a few steps away, facing you.", false for these three. So before
+  an exercise's first camera set the coach now says, where it has no picture (`Place.side` in `apps/mobile/src/camera/setUpGuide.ts`,
+  `side` in `CAMERA_EXERCISES`): the two-handed swing, "Stand your phone a few steps away, side on to you." (`place_phone_side_on`); the
+  one-handed swing and the snatch, "Stand side on to your phone, the bell in the hand nearer it." (`place_phone_near_hand`), two wordings
+  each, Kd's recording; a member changing hands turns round. With a picture, "Place your phone like the picture." as before. Every other
+  exercise says what it said: the other side-on movements with no picture (the deadlifts, the good morning and others) still hear "facing
+  you", for their own jobs.
 
 ### 12.6 The coach's voice (added to §11.8)
 

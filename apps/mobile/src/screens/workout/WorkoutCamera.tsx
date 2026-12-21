@@ -378,6 +378,7 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera, of }: HostPr
       return new LiveSet(camera.counts, camera.camera, run.set + 1, first && coach.howToDue(exercise.exercise, now), coach.said, {
         needs: camera.needs,
         spot: camera.spot,
+        ...(camera.side === undefined ? {} : { side: camera.side }),
         sayPlace: first && coach.placeDue(exercise.exercise, now),
       });
     },

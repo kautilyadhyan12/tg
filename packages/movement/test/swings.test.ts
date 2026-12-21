@@ -8,9 +8,10 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { KP, type ExerciseCamera, type Movement } from "@app/shared/movement";
+import { KP, type ExerciseCamera, type Movement, type MovementRule } from "@app/shared/movement";
 import { MATCH_LIMITS, MEASURE_LIST, MovementMatcher, type MeasureName, type MeasuredBody, type Reading, type SteadyBody, type SteadyPoint } from "../src/index.js";
-import { alsoOf, fit, proofVideos, readExercise, readMovement, runMovement } from "../scripts/movementCheck.js";
+import { alsoOf, asRead, fit, proofVideos, readExercise, readMovement, replayTable, runMovement, type ProofVideo } from "../scripts/movementCheck.js";
+import { REPLAYS } from "../scripts/replays.js";
 import { forMovement } from "../scripts/movementVideos.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
 
@@ -236,12 +237,12 @@ describe("what keeps every other movement out of the swing, each by its own line
   });
 });
 
-describe("a line set from its reason needs no rep to be set (movementCheck.ts `fit`, 54t-i)", () => {
+describe("a line set from its reason needs no rep to be set, with a person left out only (movementCheck.ts `fit`, 54t-i)", () => {
   it("the snatch with its one setting person left out: every line from its reason or from the swing's six people, none from nothing", () => {
     const setting = VIDEOS.filter((v) => v.entry.movement === SNATCH.name && v.video.sets);
     expect(setting.map((v) => v.video.label)).toEqual(["fresh_snatch_kettlebell"]);
     // "hips sink little" is the swing's too (`alsoFrom`): with the bearded man left out, it is set from the swing's six people.
-    const lines = fit(SNATCH, [], alsoOf(SNATCH, VIDEOS), VIDEOS).map((f) => [f.rule, f.rule === "hips sink little" ? f.bound > 0.3 && f.bound < 0.4 : f.bound, f.reps > 0]);
+    const lines = fit(SNATCH, [], alsoOf(SNATCH, VIDEOS), VIDEOS, true).map((f) => [f.rule, f.rule === "hips sink little" ? f.bound > 0.3 && f.bound < 0.4 : f.bound, f.reps > 0]);
     expect(lines).toEqual([
       ["depth", 24, false],
       ["arm hangs", 91, false],
@@ -249,6 +250,79 @@ describe("a line set from its reason needs no rep to be set (movementCheck.ts `f
       ["hands low", 1.13, true],
       ["hips sink little", true, true],
     ]);
+  });
+
+  // Round one's L1 and T2: the shortcut is for a fold alone. The full fit whose people read nothing, and a fitted line with no rep
+  // in a fold, still refuse to set a line from nothing.
+  it("the full fit with no rep of its own refuses, even for a line from its reason; a fold refuses a fitted line with no rep", () => {
+    const also = alsoOf(SNATCH, VIDEOS);
+    expect(() => fit(SNATCH, [], also, VIDEOS)).toThrow(/nothing to set it from/);
+    const fitted: Movement = {
+      ...SNATCH,
+      rules: SNATCH.rules.map((r) => {
+        if (r.name !== "arm hangs") return r;
+        const copy: MovementRule = { ...r };
+        delete copy.standard;
+        return copy;
+      }),
+    };
+    expect(() => fit(fitted, [], also, VIDEOS, true)).toThrow(/No rep of kettlebell-snatch read "arm hangs"/);
+  });
+
+  // Round one's L5: the snatch's depth is the swing's own line, copied: a change to the swing's depth fails here until it is copied.
+  it("the snatch's depth is the swing's, kept equal", () => {
+    const depth = (m: Movement): number | undefined => m.rules.find((r) => r.name === "depth")?.atLeast;
+    expect(depth(SNATCH)).toBe(depth(SWING));
+    expect(SNATCH.rules.find((r) => r.name === "depth")?.standard?.at).toBe(depth(SWING));
+  });
+});
+
+// Round one's T1: a video written as told a movement's words (`told`, under it) is told only what the note promises, the camera's
+// own "Keep your whole body in view." for a rep it lost, and never counted: as filmed and under every replay that must hold.
+describe("each video written as told the swing's or the snatch's words hears only \"Keep your whole body in view.\", never a count", () => {
+  it.each([
+    ["swing", SWING],
+    ["kettlebell-snatch", SNATCH],
+  ] as const)("under the %s", (_name, movement) => {
+    const written = asRead(VIDEOS, movement).filter((v) => v.entry.told !== undefined);
+    expect(written.length).toBeGreaterThanOrEqual(1);
+    for (const v of written) expect([v.video.label, v.entry.told?.includes("Keep your whole body in view.")]).toEqual([v.video.label, true]);
+    const said = (reps: readonly { reason: string | null }[]): string[] => [...new Set(reps.flatMap((r) => (r.reason === null ? [] : [r.reason])))];
+    const filmed = written.map((v) => [v.video.label, runMovement(movement, v.video)] as const);
+    expect(filmed.filter(([, run]) => run.count !== 0 || said(run.reps).some((w) => w !== "Keep your whole body in view.")).map(([label, run]) => [label, run.count, said(run.reps)])).toEqual([]);
+    const rows = replayTable(movement, written, REPLAYS.filter((r) => r.hold));
+    expect(rows.filter((r) => r.count !== 0 || said(r.reps).some((w) => w !== "Keep your whole body in view.")).map((r) => [r.replay.name, r.label, r.count, said(r.reps)])).toEqual([]);
+  });
+});
+
+// Round one's H1 and T3: Kd's one-handed swings and his snatch all hold the bell in the hand nearer the phone. With it in the far
+// hand, side on, the body hides the arm that holds it: drawn here by marking that arm's elbow, wrist and hand unseen, the camera
+// sees only the free arm, another movement's, and counts nothing and says nothing. So the coach tells the member, before the set,
+// to hold the bell in the hand nearer the phone (the phone's set-up, `Place.side` "near hand").
+describe("the bell in the far hand, side on: the camera sees only the free arm, counts nothing and says nothing", () => {
+  const ARM = {
+    left: [KP.left_elbow, KP.left_wrist, KP.left_pinky, KP.left_index, KP.left_thumb],
+    right: [KP.right_elbow, KP.right_wrist, KP.right_pinky, KP.right_index, KP.right_thumb],
+  } as const;
+  const farHand = (v: ProofVideo, side: keyof typeof ARM): ProofVideo => ({
+    ...v,
+    video: {
+      ...v.video,
+      frames: v.video.frames.map((f) => ({ ...f, people: f.people.map((q) => ({ world: q.world, points: q.points.map((x, i): [number, number, number, number, number] => ((ARM[side] as readonly number[]).includes(i) ? [x[0], x[1], x[2], 0.05, 0.9] : [x[0], x[1], x[2], x[3], x[4]])) })) })),
+    },
+  });
+  it.each([
+    ["swing_one_hand_2 0.6-4.16 s", "left", "one_handed_kettlebell_swing", 2],
+    ["swing_one_hand_1", "right", "one_handed_kettlebell_swing", 2],
+    ["fresh_snatch_kettlebell", "right", "kettlebell_snatch", 4],
+  ] as const)("%s, its %s (bell) arm unseen: %s counts 0 of the %i it counts as filmed, nothing said", (label, side, id, reps) => {
+    const v = VIDEOS.find((x) => x.video.label === label);
+    if (v === undefined) throw new Error(label);
+    const movement = id === "kettlebell_snatch" ? SNATCH : SWING;
+    const file = readExercise(id, movement);
+    expect(runMovement(movement, v.video, file).count).toBe(reps);
+    const run = runMovement(movement, farHand(v, side).video, file);
+    expect([run.count, run.reps.flatMap((r) => (r.reason === null ? [] : [r.reason])), saidOf(run.reps, speaking(file, movement)).length]).toEqual([0, [], 0]);
   });
 });
 
@@ -280,7 +354,7 @@ describe("each camera file's version, which a saved set names, is raised wheneve
   it.each([
     ["two_handed_kettlebell_swing", "swing", 1, "a8aa578d36e774259ff3362c6ca14dae34740284ad7587966cfae36eecd63367"],
     ["one_handed_kettlebell_swing", "swing", 1, "a1f2470242eceac8367846fb958535df9300bf2dbdbfe5281dc665c9c71d49cc"],
-    ["kettlebell_snatch", "kettlebell-snatch", 1, "342999978899679c45a0fcd856e7f27875e280111df25c2b381f8582f5041290"],
+    ["kettlebell_snatch", "kettlebell-snatch", 1, "dc6d01c1ce96d9ba6c386ebf27f2ae8b7e6b814851ba22d22be5ab418979aac1"],
   ] as const)("%s on the %s: its file and its movement's are what version %i was made from", (id, movement, version, sha) => {
     const madeOf = createHash("sha256").update(text(`exercises/${id}.json`)).update(text(`movements/${movement}.json`)).digest("hex");
     expect([readExercise(id).version, madeOf]).toEqual([version, sha]);

@@ -3474,8 +3474,8 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     checked: {
       kinds: ["camera"],
       why:
-        "54t-i, 2026-12-21: filmed by a hand that drifts 13 cm over the 8.7 s, slowly, second by second. The snatch is counted from the trunk's lean and read on the arm's lean and " +
-        "the elbow, angles a camera drifting beside him does not change; with his feet below the picture no height is read, and none decides.",
+        "54t-i, 2026-12-21: filmed by a hand that drifts 13 cm over the 8.7 s, slowly, second by second. The snatch is counted from the trunk's lean and read on the arm's lean, " +
+        "angles a camera drifting beside him does not change; with his feet below the picture no height is read, and none decides.",
     },
   },
   {

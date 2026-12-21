@@ -171,7 +171,7 @@ function rowsOf(movement: Movement, exercise: ExerciseCamera, replays: readonly 
     const known = folds.get(person);
     if (known !== undefined) return known;
     const others = setting.filter((v) => v.entry.person !== person);
-    const m = withNumbers(movement, fit(movement, others, also, videos));
+    const m = withNumbers(movement, fit(movement, others, also, videos, true));
     const made = { movement: m, exercise: withFormNumbers(exercise, fitForm(movement, exercise, others)) };
     folds.set(person, made);
     return made;

@@ -64,6 +64,10 @@ import clip_place_phone_4 from "../../assets/voice/place_phone_4.m4a";
 import clip_place_phone_5 from "../../assets/voice/place_phone_5.m4a";
 import clip_place_phone_alone_1 from "../../assets/voice/place_phone_alone_1.m4a";
 import clip_place_phone_alone_2 from "../../assets/voice/place_phone_alone_2.m4a";
+import clip_place_phone_side_on_1 from "../../assets/voice/place_phone_side_on_1.m4a";
+import clip_place_phone_side_on_2 from "../../assets/voice/place_phone_side_on_2.m4a";
+import clip_place_phone_near_hand_1 from "../../assets/voice/place_phone_near_hand_1.m4a";
+import clip_place_phone_near_hand_2 from "../../assets/voice/place_phone_near_hand_2.m4a";
 import clip_step_back_whole_1 from "../../assets/voice/step_back_whole_1.m4a";
 import clip_step_back_whole_2 from "../../assets/voice/step_back_whole_2.m4a";
 import clip_step_back_upper_1 from "../../assets/voice/step_back_upper_1.m4a";
@@ -194,6 +198,8 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   set_complete: [clip_set_complete_1, clip_set_complete_2, clip_set_complete_3, clip_set_complete_4, clip_set_complete_5, clip_set_complete_6],
   place_phone: [clip_place_phone_1, clip_place_phone_2, clip_place_phone_3, clip_place_phone_4, clip_place_phone_5],
   place_phone_alone: [clip_place_phone_alone_1, clip_place_phone_alone_2],
+  place_phone_side_on: [clip_place_phone_side_on_1, clip_place_phone_side_on_2],
+  place_phone_near_hand: [clip_place_phone_near_hand_1, clip_place_phone_near_hand_2],
   step_back_whole: [clip_step_back_whole_1, clip_step_back_whole_2],
   step_back_upper: [clip_step_back_upper_1, clip_step_back_upper_2],
   phone_back_whole: [clip_phone_back_whole_1, clip_phone_back_whole_2],

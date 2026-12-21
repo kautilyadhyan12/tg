@@ -119,6 +119,9 @@ export interface CameraExercise {
    *  the hands that goes wherever they go. */
   readonly needs: Place["needs"];
   readonly spot: Place["spot"];
+  /** Where the phone goes, said where the exercise has no picture: side on, or side on with the weight in the hand nearer the
+   *  phone (54t-i; `Place.side`). Left out: a few steps away. */
+  readonly side?: Place["side"];
 }
 
 function counted(json: unknown): CameraCounts {
@@ -330,9 +333,9 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "barbell-thruster", name: "Barbell Thruster", ...barbellThrusterWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed" },
   { key: "kettlebell-thruster", name: "Kettlebell Thruster", ...kettlebellThrusterWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "free" },
   { key: "barbell-sots-press", name: "Barbell Sots Press", ...barbellSotsPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed" },
-  { key: "two-handed-kettlebell-swing", name: "Two-Handed Kettlebell Swing", ...twoHandedSwingWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "free" },
-  { key: "one-handed-kettlebell-swing", name: "One-Handed Kettlebell Swing", ...oneHandedSwingWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "free" },
-  { key: "kettlebell-snatch", name: "Kettlebell Snatch", ...kettlebellSnatchWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "free" },
+  { key: "two-handed-kettlebell-swing", name: "Two-Handed Kettlebell Swing", ...twoHandedSwingWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "free", side: "side on" },
+  { key: "one-handed-kettlebell-swing", name: "One-Handed Kettlebell Swing", ...oneHandedSwingWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "free", side: "near hand" },
+  { key: "kettlebell-snatch", name: "Kettlebell Snatch", ...kettlebellSnatchWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "free", side: "near hand" },
   { key: "l-sit", name: "L-sit", counts: counted(lSit), camera: null, libraryId: null, picture: null, measuredIn: "time", target: 20, needs: "whole", spot: "fixed" },
 ];
 

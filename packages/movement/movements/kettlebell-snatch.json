@@ -64,7 +64,7 @@
       "standard": {
         "at": 24,
         "room": "none",
-        "source": "The swing's own line, set by movement-check from its six people (130 reps): a snatch hinges as a swing does, and with two of its own people (the third sets none) the snatch sets no line of its own."
+        "source": "The swing's own depth line, set by movement-check from its six people (130 reps) and held equal to it by swings.test.ts: a snatch hinges as a swing does, and with one setting person (the other two set none) the snatch sets no line of its own."
       },
       "short": "Go lower to count.",
       "unseen": "Keep your whole body in view.",
@@ -141,7 +141,7 @@
       },
       "atMost": 0.37,
       "seen": "when-seen",
-      "from": "Set by movement-check from 1 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 94 reps: beyond the furthest rep by half its distance from the middle rep (0.30; standing 0)."
+      "from": "Set by movement-check from 7 people's videos (1 of its own, the swing's 6; scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 94 reps: beyond the furthest rep by half its distance from the middle rep (0.30; standing 0)."
     }
   ]
 }
