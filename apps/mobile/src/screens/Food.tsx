@@ -3,6 +3,7 @@ import { AppState, Image, Keyboard, Pressable, ScrollView, StyleSheet, View, use
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect, useRoute } from "@react-navigation/native";
 import {
+  FOOD_ALLERGY_CAUTION,
   MEAL_MOST_FOODS,
   MORE_NUTRIENTS,
   foodSearchEachSchema,
@@ -52,6 +53,7 @@ import {
   MEAL_TYPES,
   aboutKcal,
   daySums,
+  creditOf,
   dayWords,
   hasEstimate,
   itemMark,
@@ -509,7 +511,7 @@ export function FoodScreen() {
         ) : null}
       </View>
       {/* Where the day's numbers come from, whichever tab is shown. */}
-      {rows === null ? null : <Credits sources={new Set(rows.flatMap((r) => (r.items ?? []).map((i) => i.nutritionSource)))} />}
+      {rows === null ? null : <Credits onOpen={() => { scroller.current?.scrollToEnd({ animated: true }); }} sources={new Set(rows.flatMap((r) => (r.items ?? []).map((i) => creditOf(i.nutritionSource, i.canonical))))} />}
       <MealPhoto
         open={photoOpen}
         barcode={barcodeFirst}
@@ -1428,7 +1430,7 @@ const SHEET_LIST_LEAST = 120;
 
 
 /** Whose words a search's food shows: USDA's numbers can sit beside Open Food Facts' allergens. */
-const sourcesOf = (f: Pick<FoodSearchItem, "source" | "packaged">): string[] => [f.source, ...(f.packaged?.allergensFrom == null ? [] : [f.packaged.allergensFrom])];
+const sourcesOf = (f: Pick<FoodSearchItem, "source" | "canonical" | "packaged">): string[] => [creditOf(f.source, f.canonical), ...(f.packaged?.allergensFrom == null ? [] : [f.packaged.allergensFrom])];
 
 type Found = { kind: "idle" } | { kind: "looking" } | { kind: "ok"; items: FoodSearchItem[] } | { kind: "failed"; words: string };
 /** A food in the picker: one found by the search, or one the person logged before, with the food as
@@ -1441,6 +1443,7 @@ type Priced = { kind: "none" } | { kind: "ok"; preview: MealPreview; for: string
  *  one Save keeps them as one meal on the phone and sends it. The server prices each amount before it
  *  goes on the list. A food logged before opens at the amount last had (Kd, 2026-10-29). */
 function AddFood({ type, plan, onClose, onAdded }: { type: MealType | null; plan?: PlanMealTarget; onClose: () => void; onAdded: (type: MealType, name: string, meal: string) => void }) {
+  const creditsScroll = useRef<ScrollView | null>(null);
   const { session } = useSession();
   // Which meal the foods go to: where the box was opened from, and any of the four the person picks
   // (Kd, 2026-11-14: Search opened Snack at one in the morning, with no way to say Dinner).
@@ -1798,7 +1801,7 @@ function AddFood({ type, plan, onClose, onAdded }: { type: MealType | null; plan
       {food === null && !own ? mealChoice : null}
       {food === null && !own ? <Field label="Search food" bare icon="search" iconBare value={query} onChange={setQuery} placeholder="Search food" ready maxLength={100} /> : null}
       {own ? null : (
-      <ScrollView style={{ maxHeight: Math.max(SHEET_LIST_LEAST, height - keyboard - insets.top - (food === null ? SHEET_ABOVE_SEARCH + (basket.length > 0 ? 50 : 0) : SHEET_ABOVE_LIST + (panel ? 0 : SHEET_FOOT))) }} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetList}>
+      <ScrollView ref={creditsScroll} style={{ maxHeight: Math.max(SHEET_LIST_LEAST, height - keyboard - insets.top - (food === null ? SHEET_ABOVE_SEARCH + (basket.length > 0 ? 50 : 0) : SHEET_ABOVE_LIST + (panel ? 0 : SHEET_FOOT))) }} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetList}>
         {food === null ? (
           <>
             {showRecent ? (
@@ -1841,7 +1844,7 @@ function AddFood({ type, plan, onClose, onAdded }: { type: MealType | null; plan
                   <Pressable
                     key={f.canonical}
                     accessibilityRole="button"
-                    accessibilityLabel={`${f.name}, ${startWords(f)}, ${SOURCE_WORDS[f.source]}`}
+                    accessibilityLabel={[f.name, startWords(f), SOURCE_WORDS[f.source]].filter((part) => part !== "").join(", ")}
                     onPress={() => {
                       setFood(f);
                       setAmount(startingAmount(f));
@@ -1913,7 +1916,9 @@ function AddFood({ type, plan, onClose, onAdded }: { type: MealType | null; plan
             )}
           </>
         )}
-        <Credits
+        {/* A table's food carries no allergen list: the list says what is not known, never that there is none (43d). */}
+        {food === null && found.kind === "ok" && found.items.length > 0 ? <Txt kind="tiny">{FOOD_ALLERGY_CAUTION}</Txt> : null}
+        <Credits onOpen={() => { creditsScroll.current?.scrollToEnd({ animated: true }); }}
           sources={
             new Set(food === null ? [...(found.kind === "ok" ? found.items.flatMap(sourcesOf) : []), ...(showRecent ? recent.flatMap(sourcesOf) : [])] : sourcesOf(food))
           }

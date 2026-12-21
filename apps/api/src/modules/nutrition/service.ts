@@ -265,8 +265,9 @@ export async function consumeRetake(deps: NutritionDeps, userId: string, value: 
 
 const foodRefKey = (canonical: string): string => `food:ref:${digest(canonical.toLowerCase())}`;
 
-/** What a canonical of the USDA table looks like (`usda_sr_...`, `usda_fndds_...`). */
-const USDA_CANONICAL_PREFIX = /^usda_(?:sr|fndds)_/;
+/** What a canonical of the food table looks like (`usda_sr_...`, `usda_fndds_...`, and the UK's
+ *  `usda_cofid_...`, ROADMAP 43d). */
+const USDA_CANONICAL_PREFIX = /^usda_(?:sr|fndds|cofid)_/;
 
 /** Card-5b smoke finding: every food a search RETURNS must stay resolvable by
  *  its canonical afterwards — the manual-log/preview path looks foods up by

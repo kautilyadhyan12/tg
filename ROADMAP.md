@@ -965,7 +965,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 43a. [x] **The Dashboard as drawn** — merged 2026-12-21 (PR #864).
     - 43b. [x] **Setup in four screens, one agreement**, merged 2026-12-21 (PR #865).
     - 43c. [x] **A food is found however it is spelt**, merged 2026-12-21 (PR #866).
-    - 43d. [ ] **The regional foods the list lacks** (24 of 42 Indian food words found nothing on 2026-12-20): a proper source, its licence Kd's yes in the plan, loaded beside the food table. Server. Ordinary.
+    - 43d. [x] **The regional foods the list lacks**, merged 2026-12-21 (PR #867).
     - 43e. [ ] **The Gym tab as drawn** (`3-places.png`): a picture on top, one place at a time, the eight things as boxes with his pictures, one calendar. Ordinary.
     - 43f. [ ] **The pages inside the Gym tab**: first a terminal that fills a test studio, pictures every page and draws each new for Kd's yes (top and empty look settled, `4-gym-inside.png`); then all six built in one terminal (43f-i draws, no code; 43f-ii builds).
 42. [x] **Every time zone kept by a name every database knows** — merged 2026-12-08 (PR #773).
