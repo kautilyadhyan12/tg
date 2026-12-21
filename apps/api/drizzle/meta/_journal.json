@@ -2010,6 +2010,13 @@
       "when": 1791072000287,
       "tag": "0287_waiver_signed_by_a_parent",
       "breakpoints": true
+    },
+    {
+      "idx": 287,
+      "version": "7",
+      "when": 1791072000288,
+      "tag": "0288_usda_words",
+      "breakpoints": true
     }
   ]
 }

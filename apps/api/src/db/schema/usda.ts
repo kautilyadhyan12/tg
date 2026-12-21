@@ -82,3 +82,18 @@ export const usdaFoodPortions = pgTable(
     check("usda_food_portions_gram_weight_check", sql`${t.gramWeight} > 0`),
   ],
 );
+
+/** Every word of the food list's `search_text`, and how many foods that can be priced use it
+ *  (ROADMAP 43c, migration `0288_usda_words.sql`): the words a typed word is compared with
+ *  ("biriyani" read as "biryani", `usdaSpelling.ts`). Whether a typed word is known is the
+ *  index's answer, never this list's (`searchUsdaFoods`). Public data, no
+ *  owner. Written only by `usdaWordsRefresh` (`tools/usda-table.ts`), in the importer's own
+ *  transaction, so it is never a release behind the foods. */
+export const usdaWordList = pgTable(
+  "usda_words",
+  {
+    word: text("word").primaryKey(),
+    foods: integer("foods").notNull(),
+  },
+  (t) => [check("usda_words_foods_check", sql`${t.foods} > 0`)],
+);

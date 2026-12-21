@@ -10,7 +10,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createMemoryRedis } from "../src/redis.js";
 import type { FoodReference, FoodSearchProvider } from "../src/modules/nutrition/openfoodfacts.adapter.js";
-import { importUsda } from "../tools/usda-table.js";
+import { importUsda, usdaWordsRefresh } from "../tools/usda-table.js";
 import { USDA_NUTRIENTS, type UsdaEntry, type UsdaNutrient } from "../tools/usda-files.js";
 
 const sentry = vi.hoisted(() => ({ init: vi.fn(), captureException: vi.fn(), httpIntegration: vi.fn() }));
@@ -68,6 +68,9 @@ function recordingOff(): FoodSearchProvider & { asked: string[]; silent: string[
   };
 }
 
+/** ROADMAP 43c's foods: a dish kept under one spelling, and two foods one letter apart. */
+const SPELT = { biryani: 90_000_240, lamb: 90_000_241, lam: 90_000_242, curry: 90_000_243, sauce: 90_000_244, chili: 90_000_245 } as const;
+
 /** More USDA foods for one word than the web's box of 15 holds. */
 const RESERVE_FIXTURES = 16;
 
@@ -96,6 +99,8 @@ d("a USDA food through the food routes (real Postgres)", () => {
     await sql`DELETE FROM users WHERE email LIKE 'usda7a-%@example.com'`;
     await sql`DELETE FROM usda_food_portions WHERE fdc_id BETWEEN ${FIRST_ID} AND ${LAST_ID}`;
     await sql`DELETE FROM usda_foods WHERE fdc_id BETWEEN ${FIRST_ID} AND ${LAST_ID}`;
+    // The fixtures' words go with their foods, as an import would take them.
+    await sql.begin((tx) => usdaWordsRefresh(tx));
   };
 
   beforeAll(async () => {
@@ -109,6 +114,13 @@ d("a USDA food through the food routes (real Postgres)", () => {
           // reaches the USDA rung with a word a person would really type.
           fixture(90_000_202, "Paneer, zqxroute style"),
           ...Array.from({ length: RESERVE_FIXTURES }, (_, at) => fixture(90_000_210 + at, `Zqxreserve zqxspare ${String(at)}`)),
+          // ROADMAP 43c: a word the list does not know, read as the word it nearly is.
+          fixture(SPELT.biryani, "Biryani with chicken, zqxtag"),
+          fixture(SPELT.lamb, "Zqxlamb stew"),
+          fixture(SPELT.lam, "Zqxlam stew"),
+          fixture(SPELT.curry, "Chili zqxcurry"),
+          fixture(SPELT.sauce, "Zqxchilli zqxsauce"),
+          fixture(SPELT.chili, "Zqxchili biryani"),
         ],
       ],
     ]);
@@ -153,6 +165,57 @@ d("a USDA food through the food routes (real Postgres)", () => {
     expect(sources).not.toContain("estimate");
     return sources;
   };
+
+  describe("a food is found however it is spelt (ROADMAP 43c)", () => {
+    const usdaFor = async (query: string): Promise<string[]> => {
+      const res = await inject("GET", `/v1/nutrition/foods?q=${encodeURIComponent(query)}&limit=15`, cookieA);
+      expect(res.statusCode, res.body).toBe(200);
+      return res.json<{ items: FoodReference[] }>().items.filter((i) => i.source === "usda").map((i) => i.canonical);
+    };
+    const canonical = (fdcId: number): string => `usda_fndds_${String(fdcId)}`;
+
+    it("never reads a word the list knows as another, even one a letter away", async () => {
+      const lamb = await usdaFor("zqxlamb");
+      expect(lamb).toContain(canonical(SPELT.lamb));
+      expect(lamb).not.toContain(canonical(SPELT.lam));
+      const lam = await usdaFor("zqxlam stew");
+      expect(lam).toContain(canonical(SPELT.lam));
+    });
+
+    it("never reads a word the list knows as another when a word beside it is misspelt", async () => {
+      // As typed nothing holds both; "zqxchilli" is one slip from "zqxchili", which is in a
+      // biryani. Only the unknown word is read again, so the search still finds nothing.
+      expect(await usdaFor("zqxchilli biriyani")).toEqual([]);
+      expect(await usdaFor("zqxchili biriyani")).toContain(canonical(SPELT.chili));
+    });
+
+    it("searches a swapped word whole, never as the start of a longer one", async () => {
+      // "zqxlaam" is read as "zqxlam"; as a start it would find Zqxlamb too.
+      const found = await usdaFor("zqxlaam");
+      expect(found).toContain(canonical(SPELT.lam));
+      expect(found).not.toContain(canonical(SPELT.lamb));
+    });
+
+    it("finds the dish typed as people spell it", async () => {
+      for (const typed of ["biriyani", "briyani", "Biriyani"]) {
+        expect(await usdaFor(typed), typed).toContain(canonical(SPELT.biryani));
+      }
+      // One word of two misspelt, the other kept.
+      expect(await usdaFor("chilli zqxcurry")).toContain(canonical(SPELT.curry));
+      // The nearest of two list words: one slip, never two.
+      const near = await usdaFor("zqxlammb");
+      expect(near).toContain(canonical(SPELT.lamb));
+      expect(near).not.toContain(canonical(SPELT.lam));
+    });
+
+    it("finds nothing for a made-up word, and never asks the packaged list for another word", async () => {
+      expect(await usdaFor("xqzvbn")).toEqual([]);
+      // A spelling no earlier search asked, so no answer of the packaged list is kept for it.
+      off.asked.length = 0;
+      expect(await usdaFor("biryanni")).toContain(canonical(SPELT.biryani));
+      expect(off.asked).toEqual(["biryanni"]);
+    });
+  });
 
   it("puts our own list before USDA (Kd, 2026-09-16)", async () => {
     // "paneer" is on the curated list AND in a USDA fixture, so both rungs

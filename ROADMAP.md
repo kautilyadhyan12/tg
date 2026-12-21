@@ -964,7 +964,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 43. **What the first testers said** (Kd, 2026-12-20, `rulings/2026-12-20-43-testers-plan.md`; planned with his drawings, feature folder 2's `reviews/2026-12-20-testers-drawing/`, his pictures in its `new/`; `handoff/2026-12-20-43-testers-plan.md` before any plan). Built as drawn, on Opus high, each from its brief in that folder's `reviews/43-briefs/` (`RULES.md` first); in the order Kd gives.
     - 43a. [x] **The Dashboard as drawn** — merged 2026-12-21 (PR #864).
     - 43b. [x] **Setup in four screens, one agreement**, merged 2026-12-21 (PR #865).
-    - 43c. [ ] **A food is found however it is spelt**: "biriyani" finds biryani; common spellings and near misses, tested on spellings from outside the code. Server. Ordinary.
+    - 43c. [x] **A food is found however it is spelt**, merged 2026-12-21 (PR #866).
     - 43d. [ ] **The regional foods the list lacks** (24 of 42 Indian food words found nothing on 2026-12-20): a proper source, its licence Kd's yes in the plan, loaded beside the food table. Server. Ordinary.
     - 43e. [ ] **The Gym tab as drawn** (`3-places.png`): a picture on top, one place at a time, the eight things as boxes with his pictures, one calendar. Ordinary.
     - 43f. [ ] **The pages inside the Gym tab**: first a terminal that fills a test studio, pictures every page and draws each new for Kd's yes (top and empty look settled, `4-gym-inside.png`); then all six built in one terminal (43f-i draws, no code; 43f-ii builds).
