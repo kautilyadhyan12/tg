@@ -49,9 +49,16 @@ const OTHER_SPELLINGS: Readonly<Record<string, string>> = {
 };
 
 /** Real words, from outside the code, that one named slip would still turn into another
- *  food: the backstop, never the rule. "boules" (bread rolls) is one vowel from DE BOLES, a
- *  gluten-free pasta. */
-const NEVER_RESPELT: ReadonlySet<string> = new Set(["boules"]);
+ *  food: the backstop, never the rule. Each from a sample of packaged products' names
+ *  (2026-12-21): "boules" (bread rolls) is one vowel from DE BOLES, a gluten-free pasta;
+ *  "gardein" (plant-based meat) from garden (shrimp salads); "polo" (mints) from pollo
+ *  (chicken soup); "fritto" (fried seafood) from Fritos; "steack" (steak) from a burger's
+ *  Double Stack; "tourte" (a savoury pie) from torte (a cake); "banania" (a chocolate drink)
+ *  from banana; "chay" (vegetarian, in Vietnamese) from chai (a soy milk); "fruites" (fruity)
+ *  from a cereal; "primae" from prime beef; "tierra" from Terra chips. */
+const NEVER_RESPELT: ReadonlySet<string> = new Set([
+  "boules", "gardein", "polo", "fritto", "steack", "tourte", "banania", "chay", "fruites", "primae", "tierra",
+]);
 
 const SHORTEST = 4;
 

@@ -5,8 +5,8 @@
 // and the foods the list lacks are real dishes it has never heard of. The widest check is
 // `fixtures/packaged-words.csv`: the commonest words of the names of 3% of this folder's
 // Open Food Facts products (2.9 million) that the food list's index finds no food for
-// (round one's reviewer drew them, 2026-12-21), each either left as typed or read as the
-// one word checked by eye below.
+// (round one's reviewer drew two samples, 2026-12-21: 9,046 words), each either left as typed
+// or read as the one word checked by eye below.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -34,6 +34,12 @@ const PACKAGED_SWAPS: Readonly<Record<string, string>> = {
   mayonaise: "mayonnaise", fudgee: "fudge", desert: "dessert",
   // Folded from pêches, spätzle and clásico, as the search folds what is typed.
   peches: "peaches", spatzle: "spaetzle", clasico: "classico",
+  // The re-check's second sample, as the first.
+  celeri: "celery", truffel: "truffle", viena: "vienna", hamburguer: "hamburger", cappucino: "cappuccino",
+  capuccino: "cappuccino", omelette: "omelet", puding: "pudding", flavours: "flavors", peper: "pepper",
+  unflavoured: "unflavored", massala: "masala", yougurt: "yogurt", sandwhich: "sandwich", choy: "choi",
+  foccacia: "focaccia", hummous: "hummus", jerkey: "jerky", mulet: "mullet", waffers: "wafers", brocoli: "broccoli",
+  pickels: "pickles",
 };
 
 /** As the search asks: only for a word the list does not know, over the words in its band. */
@@ -73,7 +79,7 @@ describe("the worst thing: a food typed is never read as another food", () => {
   });
 
   it("a word from packaged products' names is left as typed, or read as the same food", () => {
-    expect(PACKAGED.length).toBeGreaterThan(3000);
+    expect(PACKAGED.length).toBeGreaterThan(9000);
     const wrong = PACKAGED.flatMap((typed) => {
       const read = respell(typed);
       return read === typed || read === PACKAGED_SWAPS[typed] ? [] : [`${typed} → ${String(read)}`];
@@ -81,7 +87,7 @@ describe("the worst thing: a food typed is never read as another food", () => {
     expect(wrong).toEqual([]);
   });
 
-  it("never reads round one's real foods as the foods they are near", () => {
+  it("never reads the review's real foods as the foods they are near", () => {
     // Each was read as another food, most with other allergens, by a rule of any letter.
     for (const typed of [
       "cannellini", "margherita", "margarina", "mylk", "kalamata", "escalope", "pinda", "tout", "triple", "reis",
@@ -89,6 +95,8 @@ describe("the worst thing: a food typed is never read as another food", () => {
       "salat", "brasil", "china", "mano", "nori", "bere", "unsmoked", "salam", "char", "melo", "alla", "pana", "maxi",
       "maki", "mahi", "peri", "peru", "cono", "choco", "three", "pinne", "anchoa", "macaron", "boules", "tendres",
       "alexandre", "leite", "cuore", "boite", "bonne", "reed", "chan", "chups",
+      // and the re-check's
+      "gardein", "polo", "fritto", "steack", "tourte", "banania", "chay", "fruites", "primae", "tierra",
     ]) {
       expect(respell(typed), typed).toBe(typed);
     }
