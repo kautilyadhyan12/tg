@@ -3,7 +3,7 @@ import { AppState } from "react-native";
 import { myMembershipResponseSchema, receiptSchema } from "@app/shared";
 import { App } from "../../src/App";
 import type { Ask } from "../../src/session/calls";
-import { fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
+import { buttonNames, fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
 import { showPlace } from "./places";
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000" };
@@ -514,5 +514,30 @@ describe("the My membership page", () => {
     });
     expect(await page().findByText("Iron House isn’t showing your membership right now.")).toBeTruthy();
     expect(page().queryByText("Gold Monthly")).toBeNull();
+  });
+});
+
+describe("the restyled page keeps every button (43f-ii)", () => {
+  it("filled: Back, each payment's Receipt and Cancel membership", async () => {
+    const server = fakeServer({
+      "/v1/auth/refresh": ok({ tokens: tokens(2) }),
+      "/v1/orgs/mine": mine(IRON),
+      [pathOf(IRON)]: ok(answer("Iron House", { memberships: [membership(M1, "Gold Monthly", { payments: [payment(12), payment(11)], fees: [fee()], owed: { amountMinor: 150_000, dueOn: "2026-11-04", state: "due", periodIndex: 1 }, cancel: { state: "can", button: "Cancel membership" } }), membership(M2, "Ten Classes", { kind: "pack", renewsOn: null, classesLeft: 4, packClasses: 10 })] })),
+    });
+    await openMembership(server.ask, IRON);
+    await page().findByText("Ten Classes");
+    expect(buttonNames(page().getAllByRole("button"))).toEqual([
+      "Back",
+      "View receipt #12 for Gold Monthly",
+      "View receipt #11 for Gold Monthly",
+      "Cancel membership: Gold Monthly",
+      "View receipt #12 for Ten Classes",
+    ]);
+  });
+  it("empty: Back", async () => {
+    const server = fakeServer({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), "/v1/orgs/mine": mine(IRON), [pathOf(IRON)]: ok(answer("Iron House", { record: "none", memberships: [] })) });
+    await openMembership(server.ask, IRON);
+    await page().findByText(/linked/);
+    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back"]);
   });
 });

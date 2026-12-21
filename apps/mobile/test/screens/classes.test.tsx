@@ -3,7 +3,7 @@ import { AppState } from "react-native";
 import { lateCancelFeeWords } from "@app/shared";
 import { App } from "../../src/App";
 import type { Ask } from "../../src/session/calls";
-import { fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
+import { buttonNames, fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
 import { showPlace } from "./places";
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000" };
@@ -500,5 +500,33 @@ describe("the Classes page", () => {
     expect(await page().findByText("Iron House’s classes aren’t available right now.")).toBeTruthy();
     expect(page().queryByText("Spin")).toBeNull();
     expect(page().queryByText("Join class")).toBeNull();
+  });
+});
+
+describe("the restyled page keeps every button (43f-ii)", () => {
+  const S3 = "33333333-3333-4333-8333-333333333333";
+  it("filled: Back, Earlier, Later, and each class's Book, Join waitlist and Cancel booking", async () => {
+    const classes = [
+      klass(S1, "Spin"),
+      klass(S2, "Yoga", { booked: 12, can: can({ joinWaitlist: true }) }),
+      klass(S3, "Pilates", { booked: 9, mine: { status: "booked", waitlistPlace: null, packCharged: false }, can: can({ cancel: "free" }) }),
+    ];
+    const server = fakeServer({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), "/v1/orgs/mine": mine(IRON), [classesOf(IRON)]: ok(week(classes)) });
+    await openClasses(server.ask, IRON);
+    await screen.findByText("Pilates");
+    expect(buttonNames(page().getAllByRole("button"))).toEqual([
+      "Back",
+      "Earlier",
+      "Later",
+      "Book: Spin, 6:30 PM · 45 min",
+      "Join waitlist: Yoga, 6:30 PM · 45 min",
+      "Cancel booking: Pilates, 6:30 PM · 45 min",
+    ]);
+  });
+  it("empty: Back, Earlier, Later", async () => {
+    const server = fakeServer({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), "/v1/orgs/mine": mine(IRON), [classesOf(IRON)]: ok(week([])) });
+    await openClasses(server.ask, IRON);
+    await screen.findByText(/has no classes/);
+    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back", "Earlier", "Later"]);
   });
 });

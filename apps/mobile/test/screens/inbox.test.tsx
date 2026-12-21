@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react-n
 import { AppState, Linking } from "react-native";
 import { App } from "../../src/App";
 import type { Ask } from "../../src/session/calls";
-import { fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply, type Route } from "../kit";
+import { buttonNames, fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply, type Route } from "../kit";
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000" };
 const noWait = () => Promise.resolve();
@@ -405,5 +405,21 @@ describe("Contact the gym", () => {
     );
     await openInbox(server.ask, LOTUS);
     expect(await page().findByText("Contact the studio")).toBeTruthy();
+  });
+});
+
+describe("the restyled page keeps every button (43f-ii)", () => {
+  it("filled: Back, each message's Leave a review and Add card, Contact the gym and the switches", async () => {
+    const messages = [message(M1, "How was your month?", { kind: "review", link: "https://g.page/r/iron-house/review" }), message(M2, "Please add a card.", { kind: "card_request", read: true })];
+    const server = fakeServer(routes({ [inboxPath(IRON)]: ok(inboxOf(IRON, { messages, unread: 1, contact: { phone: "+91 20 1234 5678", email: null } })) }));
+    await openInbox(server.ask);
+    await page().findByText("How was your month?");
+    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back", "Leave a review", "Add card at Iron House", "Contact the gym", "Choose what Iron House can send you"]);
+  });
+  it("empty: Back and the switches", async () => {
+    const server = fakeServer(routes());
+    await openInbox(server.ask);
+    await page().findByText(/No messages/);
+    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back", "Choose what Iron House can send you"]);
   });
 });

@@ -8,7 +8,7 @@ import { POSTER_TALLEST, posterHeight } from "../../src/look/sizing";
 import { NEAR_THE_SCREEN } from "../../src/screens/gym/Events";
 import { nextEventTimer } from "../../src/screens/gym/eventsView";
 import type { Ask } from "../../src/session/calls";
-import { fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
+import { buttonNames, fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
 import { showPlace } from "./places";
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000" };
@@ -627,5 +627,24 @@ describe("posters", () => {
     await page().findByText("Event 10");
     await settle();
     expect(download.mock.calls.length).toBe(NEAR_THE_SCREEN);
+  });
+});
+
+describe("the restyled page keeps every button (43f-ii)", () => {
+  it("filled: Back, and each event's Book and Cancel booking", async () => {
+    const server = fakeServer({
+      "/v1/auth/refresh": ok({ tokens: tokens(2) }),
+      "/v1/orgs/mine": mine(IRON),
+      [eventsOf(IRON)]: ok(listOf(IRON, [event(E1, "Open day", { place: "Main hall", details: "Come and try." }), youreComing(E2, "Run club")])),
+    });
+    await openEvents(server.ask, IRON);
+    await screen.findByText("Run club");
+    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back", "Book: Open day", "Cancel booking: Run club"]);
+  });
+  it("empty: Back", async () => {
+    const server = fakeServer({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), "/v1/orgs/mine": mine(IRON), [eventsOf(IRON)]: ok(listOf(IRON, [])) });
+    await openEvents(server.ask, IRON);
+    await screen.findByText("No upcoming events.");
+    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back"]);
   });
 });

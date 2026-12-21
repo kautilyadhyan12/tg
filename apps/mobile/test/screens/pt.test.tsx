@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { AppState } from "react-native";
 import { App } from "../../src/App";
 import type { Ask } from "../../src/session/calls";
-import { fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
+import { buttonNames, fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
 import { showPlace } from "./places";
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000" };
@@ -474,5 +474,30 @@ describe("the page", () => {
     await waitFor(() => {
       expect(screen.queryByTestId("pt-page")).toBeNull();
     });
+  });
+});
+
+describe("the restyled page keeps every button (43f-ii)", () => {
+  it("filled: Back, Cancel session, Earlier, Later, the days and each trainer's times", async () => {
+    const server = fakeServer({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), "/v1/orgs/mine": mine(IRON), [ptOf(IRON)]: ok(ptWeek(DAY, { sessions: [pt(600, DAY)] })) });
+    await openPt(server.ask, IRON);
+    await page().findByText("Priya Coach");
+    // The day is 20 days from the day the test runs: said as "DAY" here.
+    const names = buttonNames(page().getAllByRole("button")).map((name) => name.replace(/(Today · )?[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}/, "DAY"));
+    expect(names).toEqual([
+      "Back",
+      "Cancel session: DAY · 10:00 AM – 11:00 AM · with Sam Trainer",
+      "Earlier",
+      "Later",
+      "Book 10:00 AM – 11:00 AM with Sam Trainer, DAY",
+      "Book 12:00 PM – 1:00 PM with Sam Trainer, DAY",
+      "Book 10:00 AM – 11:00 AM with Priya Coach, DAY",
+    ]);
+  });
+  it("empty: Back, Earlier, Later and the days", async () => {
+    const server = fakeServer({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), "/v1/orgs/mine": mine(IRON), [ptOf(IRON)]: ok(ptWeek(DAY, { trainers: [] })) });
+    await openPt(server.ask, IRON);
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 30)));
+    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back", "Earlier", "Later"]);
   });
 });
