@@ -359,6 +359,9 @@ export function couldNotRead(status: number | null, name: string): string {
 }
 
 /** The page's line for a week with no classes. */
+/** A week with no classes (43f-ii): its box's bold line, over `emptyWeek`. */
+export const NO_CLASSES = "No classes this week";
+
 export function emptyWeek(week: number, name: string): string {
   return week === 0 ? `${name} has no classes in the next 7 days.` : `${name} has no classes in these 7 days.`;
 }

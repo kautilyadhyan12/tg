@@ -21,6 +21,8 @@
 // chiton running poster", cut above its carved words and its numbers.
 // The Gym tab's boxes (43e, 2026-12-21): `gyminbox` to `gymupdates` are Kd's eight stickers on black, one for each thing a
 // place offers, cut to the sticker and shrunk.
+// The pages inside the Gym tab (43f-ii, 2026-12-21): `topinbox` to `topupdates` are the same stickers, made bigger for the
+// black band at the top of each page.
 // Invite a friend (20a, 2026-11-06): `highfive` is Kd's poster "High five across the bridge", cut above its words and
 // logo, its sky made the page's black and its people warm black-and-white (Kd: "too much red … match my theme").
 // Your runs (37c-i, 2026-11-07): `runners` is his "Runners in timeless monochrome", cut to its two runners.
@@ -99,6 +101,12 @@ import texfat from "../../assets/pictures/texfat.webp";
 import texprotein from "../../assets/pictures/texprotein.webp";
 import thisweek from "../../assets/pictures/thisweek.webp";
 import totalworkout from "../../assets/pictures/totalworkout.webp";
+import topclasses from "../../assets/pictures/topclasses.webp";
+import topevents from "../../assets/pictures/topevents.webp";
+import topinbox from "../../assets/pictures/topinbox.webp";
+import topmembership from "../../assets/pictures/topmembership.webp";
+import toppt from "../../assets/pictures/toppt.webp";
+import topupdates from "../../assets/pictures/topupdates.webp";
 import track from "../../assets/pictures/track.webp";
 import vikingbell from "../../assets/pictures/vikingbell.webp";
 import weeklychallenges from "../../assets/pictures/weeklychallenges.webp";
@@ -178,6 +186,12 @@ export const pictures = {
   texprotein,
   thisweek,
   totalworkout,
+  topclasses,
+  topevents,
+  topinbox,
+  topmembership,
+  toppt,
+  topupdates,
   track,
   vikingbell,
   weeklychallenges,

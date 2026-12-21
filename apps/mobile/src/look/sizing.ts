@@ -73,6 +73,15 @@ export function pictureTopSplit(width: number, screenHeight: number, tall: numbe
   return Math.round(Math.min(width, bandHeight / tall));
 }
 
+/** The black band at the top of a page inside the Gym tab (43f-ii, drawn 230 tall on a 432 phone): its share of the width,
+ *  never more than its share of the screen's height (an opened folding phone), and how tall its sticker stands in it. */
+export const STICKER_TOP_TALL = 0.53;
+export const STICKER_TOP_MOST = 0.34;
+export const STICKER_SHARE = 0.83;
+export function stickerTopHeight(width: number, screenHeight: number): number {
+  return Math.round(Math.min(width * STICKER_TOP_TALL, screenHeight * STICKER_TOP_MOST));
+}
+
 /** How tall a page's own picture is drawn: its shape for the phone's width, but never more than its
  *  share of the screen. */
 export function pictureTopHeight(width: number, screenHeight: number, tall: number): number {

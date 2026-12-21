@@ -275,8 +275,10 @@ describe("what an event says", () => {
     await show([event(E1, "Open day", { place: "Main hall", details: "Bring a towel.", going: going({ coming: 18, can: can({ come: true }) }) })]);
     await screen.findByText("Open day");
     const card = box(E1);
-    expect(card.getByText("Mon 2 Nov · 10:00 AM – 1:00 PM")).toBeTruthy();
-    expect(card.getByText("Main hall")).toBeTruthy();
+    expect(card.getByText("Mon 2 Nov · 10:00 AM – 1:00 PM · Main hall")).toBeTruthy();
+    // Without a poster, its day stands at its right.
+    expect(within(screen.getByTestId(`date-${E1}`)).getByText("Nov")).toBeTruthy();
+    expect(within(screen.getByTestId(`date-${E1}`)).getByText("2")).toBeTruthy();
     expect(card.getByText("12 of 30 places left")).toBeTruthy();
     expect(card.getByText("Bring a towel.")).toBeTruthy();
   });
@@ -339,7 +341,7 @@ describe("what an event says", () => {
 
   it("a gym with nothing coming says so", async () => {
     await show([]);
-    expect(await page().findByText("No upcoming events.")).toBeTruthy();
+    expect(await page().findByText("No upcoming events")).toBeTruthy();
   });
 
   it("a lost read offers Try again and reads again", async () => {
@@ -639,12 +641,12 @@ describe("the restyled page keeps every button (43f-ii)", () => {
     });
     await openEvents(server.ask, IRON);
     await screen.findByText("Run club");
-    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back", "Book: Open day", "Cancel booking: Run club"]);
+    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Book: Open day", "Cancel booking: Run club", "Back"]);
   });
   it("empty: Back", async () => {
     const server = fakeServer({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), "/v1/orgs/mine": mine(IRON), [eventsOf(IRON)]: ok(listOf(IRON, [])) });
     await openEvents(server.ask, IRON);
-    await screen.findByText("No upcoming events.");
+    await screen.findByText("No upcoming events");
     expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back"]);
   });
 });
