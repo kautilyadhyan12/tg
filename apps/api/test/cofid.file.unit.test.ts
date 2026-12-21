@@ -3,7 +3,8 @@
 // a code that names two foods, is left out. The workbook is built here, a few rows in the table's
 // own layout (three sheets, its own titles, the Inorganics sheet's untitled code column).
 import { describe, expect, it } from "vitest";
-import { cofidFoods, cofidId, cofidTable } from "../tools/cofid-file.js";
+import { CURATED_FOODS } from "../src/modules/nutrition/foods.js";
+import { cofidFoods, cofidId, cofidTable, curatedCofidCodes } from "../tools/cofid-file.js";
 import { usdaFoodRow } from "../tools/usda-table.js";
 
 /** A zip of stored (uncompressed) files, as `unzip` reads one. */
@@ -135,6 +136,15 @@ describe("the UK's food table, read for the importer (ROADMAP 43d)", () => {
     expect([...read.foods.keys()]).toEqual([1_101_700_832]);
     expect(read.alreadyListed).toBe(1);
     expect(read.doubled).toEqual(["13-669"]);
+  });
+
+  it("leaves out every code our own list cites, read from the list itself", () => {
+    const codes = curatedCofidCodes(CURATED_FOODS);
+    expect(codes.size).toBe(51);
+    for (const code of codes) expect(code).toMatch(/^\d{2}-\d{3,4}$/);
+    expect(codes.has("11-459")).toBe(true); // Roti / Chapati
+    expect(codes.has("12-495")).toBe(true); // Paneer
+    expect(curatedCofidCodes([{ citation: "usda-sr:174076" }, { citation: "uk-cofid:17-832" }])).toEqual(new Set(["17-832"]));
   });
 
   it("stops when a sheet names a code's food as another, rather than give one food another's figures", () => {

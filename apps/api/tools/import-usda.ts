@@ -26,7 +26,7 @@
 import postgres from "postgres";
 import { argValue, databaseUrlFrom } from "./import-usda-args.js";
 import { CURATED_FOODS } from "../src/modules/nutrition/foods.js";
-import { loadCofid } from "./cofid-file.js";
+import { curatedCofidCodes, loadCofid } from "./cofid-file.js";
 import { defaultCache, loadUsdaTables, USDA_RELEASE_ORDER, type UsdaEntry } from "./usda-files.js";
 import { importUsda, type FoodRelease } from "./usda-table.js";
 
@@ -58,8 +58,7 @@ for (const release of USDA_RELEASE_ORDER) {
   releases.push([release, table.values()]);
 }
 // The UK's foods our own list already cites are left out: the list shows them by its own name.
-const listed = new Set(CURATED_FOODS.flatMap((food) => (food.citation.startsWith("uk-cofid:") ? [food.citation.slice("uk-cofid:".length)] : [])));
-const uk = await loadCofid(cache, listed);
+const uk = await loadCofid(cache, curatedCofidCodes(CURATED_FOODS));
 console.log(`  cofid: ${String(uk.foods.size)} foods (${String(uk.alreadyListed)} already on our list${uk.doubled.length > 0 ? `; codes naming two foods, left out: ${uk.doubled.join(", ")}` : ""})`);
 releases.push(["cofid", uk.foods.values()]);
 

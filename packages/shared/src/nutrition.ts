@@ -3,17 +3,18 @@ import { z } from "zod";
 import { missingPlanInputSchema, noDeficitReasonSchema } from "./plan.js";
 
 export const portionSourceSchema = z.enum(["user_dishware", "regional_prior", "default", "legacy"]);
-/** Where an item's numbers per 100 g came from. `usda` is a food of the USDA
- *  FoodData Central table (ROADMAP 7a-iii-a) — public-domain data the app
- *  credits on screen; `openfoodfacts` is one brand's packaged product;
+/** Where an item's numbers per 100 g came from. `usda` is a food of a government
+ *  food table: USDA FoodData Central (ROADMAP 7a-iii-a), or the UK's McCance and
+ *  Widdowson's table (43d), whose canonicals begin `UK_FOOD_TABLE_PREFIX`; never name
+ *  the table from this value alone. Each is credited on screen; `openfoodfacts` is one brand's packaged product;
  *  `estimate` is the scanner's own figures for a food no table has (RULINGS
  *  2026-09-15), shown marked "estimate". */
 export const nutritionSourceSchema = z.enum(["curated", "openfoodfacts", "usda", "estimate", "label"]);
+export type NutritionSource = z.infer<typeof nutritionSourceSchema>;
 
 /** How a food of the UK's table (ROADMAP 43d) begins its canonical: a `usda` source, kept apart from
  *  USDA's own by this, so the food data's credits name the table it came from. */
 export const UK_FOOD_TABLE_PREFIX = "usda_cofid_";
-export type NutritionSource = z.infer<typeof nutritionSourceSchema>;
 /** Where a saved meal's item has its numbers from: its food's source, or `own` —
  *  the person typed that food's protein, carbs and fat and its calories were
  *  worked out from them (ROADMAP 7a-iv-g). No food the search or the scanner

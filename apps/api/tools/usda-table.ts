@@ -220,7 +220,10 @@ export interface UsdaImportReport {
 
 /** The food list's words written again from the foods, in the caller's transaction (ROADMAP
  *  43c): the words a typed word the list does not know is compared with (`usdaSpelling.ts`).
- *  The statement is migration 0288's, which filled the table for the rows already there. */
+ *  The statement is migration 0288's, which filled the table for the rows already there, but
+ *  for USDA's two releases only: 43c's slips were measured against USDA's words, and the UK's
+ *  table's (ROADMAP 43d) would read "mangue" (mango) as mange-tout and "pastis" as pasties. A
+ *  word the UK's table holds is still found by the search as it is typed. */
 export async function usdaWordsRefresh(tx: TransactionSql): Promise<void> {
   // Two imports at once (two test files' fixtures) would each delete what the other cannot
   // yet see and insert the same words twice: one waits for the other.
@@ -231,6 +234,7 @@ export async function usdaWordsRefresh(tx: TransactionSql): Promise<void> {
     SELECT m[1], count(DISTINCT f.fdc_id)::int
     FROM usda_foods f, regexp_matches(f.search_text, '([[:alnum:]]+(\\.[[:digit:]]+)*)', 'g') AS m
     WHERE f.kcal IS NOT NULL AND f.protein_g IS NOT NULL AND f.carbs_g IS NOT NULL AND f.fat_g IS NOT NULL
+      AND f.release <> 'cofid'
     GROUP BY m[1]`;
 }
 

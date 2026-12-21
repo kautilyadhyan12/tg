@@ -467,6 +467,9 @@ describe("a dish of the UK's table (43d)", () => {
     await fireEvent.changeText(screen.getByLabelText("Search food"), "raita");
     await screen.findByRole("button", { name: "Raita, yogurt and gram flour, homemade, 307 kcal · 1 cup" });
     expect(screen.queryByText("USDA")).toBeNull();
+    // The worst thing: a dish that holds milk never reads as having no allergens (43d round one).
+    expect(screen.queryByText(/No allergens listed/)).toBeNull();
+    expect(screen.getByText("Have a food allergy? Always check the label.")).toBeTruthy();
     await fireEvent.press(lastInfo());
     expect(await screen.findByRole("link", { name: "Open Government Licence v3.0" })).toBeTruthy();
     expect(screen.getByText(/Contains public sector information licensed under the/)).toBeTruthy();

@@ -197,6 +197,11 @@ export function cofidFoods(archive: Buffer, listed: ReadonlySet<string>): CofidF
   return out;
 }
 
+/** The codes our own list cites from the UK's table (`uk-cofid:<code>`): those foods the list
+ *  shows by its own name, so the importer leaves them out. */
+export const curatedCofidCodes = (foods: readonly { citation: string }[]): Set<string> =>
+  new Set(foods.flatMap((food) => (food.citation.startsWith("uk-cofid:") ? [food.citation.slice("uk-cofid:".length)] : [])));
+
 /** The table, downloaded (once) into `cache`, checked against its digest and read. */
 export async function loadCofid(cache: string, listed: ReadonlySet<string>): Promise<CofidFoods> {
   return cofidFoods(await download(COFID_URL, COFID_FILE, cache, COFID_SHA256), listed);

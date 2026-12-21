@@ -3,6 +3,7 @@ import { AppState, Image, Keyboard, Pressable, ScrollView, StyleSheet, View, use
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect, useRoute } from "@react-navigation/native";
 import {
+  FOOD_ALLERGY_CAUTION,
   MEAL_MOST_FOODS,
   MORE_NUTRIENTS,
   foodSearchEachSchema,
@@ -1915,6 +1916,8 @@ function AddFood({ type, plan, onClose, onAdded }: { type: MealType | null; plan
             )}
           </>
         )}
+        {/* A table's food carries no allergen list: the list says what is not known, never that there is none (43d). */}
+        {food === null && found.kind === "ok" && found.items.length > 0 ? <Txt kind="tiny">{FOOD_ALLERGY_CAUTION}</Txt> : null}
         <Credits onOpen={() => { creditsScroll.current?.scrollToEnd({ animated: true }); }}
           sources={
             new Set(food === null ? [...(found.kind === "ok" ? found.items.flatMap(sourcesOf) : []), ...(showRecent ? recent.flatMap(sourcesOf) : [])] : sourcesOf(food))
