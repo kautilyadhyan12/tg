@@ -136,7 +136,8 @@
         "room": "none",
         "source": "Not fitted: half way between the furthest a proper curl moves the trunk, 42.58 as filmed and under every held replay, and the least Kd sitting up on a bed does, 51.91 under every held replay (told the curl's words): the people's own room, 56, let it in."
       },
-      "from": "Set by movement-check from its standard, 47 (its source beside it), used as it is. The people's furthest rep reads 38.93."
+      "from": "Set by movement-check from its standard, 47 (its source beside it), used as it is. The people's furthest rep reads 38.93.",
+      "before": 1000
     },
     {
       "name": "hips stay",
@@ -156,6 +157,26 @@
         "source": "Not fitted: half way between the furthest a proper curl moves the hips up or down the picture, 0.33 of a leg (Kd's dumbbell preacher curler under a tilted phone, the pad hiding his hips), and the least a squat with the arms curled does, 0.42 (his sumo squat, the hands at the chest): the people's own room, 0.45, let that squat in."
       },
       "from": "Set by movement-check from its standard, 0.37 (its source beside it), used as it is. The people's furthest rep reads 0.33."
+    },
+    {
+      "name": "hips stay up",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "sink",
+        "measures": [
+          "hips height"
+        ]
+      },
+      "atMost": 0.21,
+      "before": 1000,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.21,
+        "room": "none",
+        "source": "Half way from the most a curl's hips sink below their highest since the hands were last lowest, 0.185 of a leg (Kd's curlers, as filmed and replayed), to the least a dumbbell power clean's do into its catch, 0.242 (Dumbbell Power Clean1, facing the phone, its trunk unread): a curl moves the arms alone (54t-ii)."
+      },
+      "from": "Set by movement-check from its standard, 0.21 (its source beside it), used as it is."
     },
     {
       "name": "takes its time",

@@ -155,6 +155,25 @@
       "seen": "always",
       "unseen": "Keep your whole body in view.",
       "from": "Set by movement-check from 19 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 388 reps: beyond the furthest rep by half its distance from the middle rep (0.70; standing 1.11)."
+    },
+    {
+      "name": "arms stay down",
+      "role": "match",
+      "at": "after the bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "higher upper arm lean"
+        ]
+      },
+      "atMost": 45,
+      "seen": "when-seen",
+      "from": "Set by movement-check from its standard, 45 (its source beside it), used as it is.",
+      "standard": {
+        "at": 45,
+        "room": "none",
+        "source": "Half way from the most a deadlift raises its arm after its bottom, 39.08 degrees from hanging (19 people, as filmed and replayed), to the least a clean racks it at the shoulders, 52.7 (Dumbbell Power Clean2, facing the phone); a high pull 122 or more (54t-ii)."
+      }
     }
   ]
 }

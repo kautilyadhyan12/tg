@@ -150,6 +150,28 @@
       "atMost": 0.36,
       "seen": "when-seen",
       "from": "Set by movement-check from 6 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 130 reps: beyond the furthest rep by half its distance from the middle rep (0.31; standing 0)."
+    },
+    {
+      "name": "arms straight",
+      "role": "match",
+      "at": "after the bottom",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "forearms lean"
+        ],
+        "less": [
+          "upper arms lean"
+        ]
+      },
+      "atMost": 79,
+      "seen": "when-seen",
+      "from": "Set by movement-check from its standard, 79 (its source beside it), used as it is.",
+      "standard": {
+        "at": 79,
+        "room": "none",
+        "source": "Half way from the most a swing bends its arm at the elbow after its bottom, the forearms 63.39 degrees past the upper arms (Kd's six swingers, as filmed and under the replays that set numbers), to the least a dumbbell power clean does as it racks them on the shoulders, 94.5 (Kd's Dumbbell Power Clean1 and 3): a swing's bell floats on straight arms (measured 2026-12-21, 54t-ii)."
+      }
     }
   ]
 }

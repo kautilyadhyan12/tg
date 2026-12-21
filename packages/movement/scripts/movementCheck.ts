@@ -355,6 +355,7 @@ function step(rule: MovementRule, movement: Movement): number {
       return 0.005;
     case "change":
     case "fall":
+    case "sink":
       // A change of an angle (the sit-up's thighs; a push press's knees bending, 54s-i) to a whole degree, of a height or a
       // width to a hundredth.
       return rule.read.measures.every((n) => unit(n) === "degrees") ? 1 : 0.01;

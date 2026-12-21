@@ -588,6 +588,10 @@ const BOTH_SIDES = [
   // driven by each side (`Movement.drive.sides`), a one-arm preacher curl's other arm resting bent on the pad.
   { name: "forearms lean", unit: "degrees", sides: ["left forearm lean", "right forearm lean"] },
   { name: "both elbows", unit: "degrees", sides: ["left elbow", "right elbow"] },
+  // The clean's weight (54t-ii): both hands' height above the floor, the bar or both dumbbells rising from the thighs or the
+  // floor to the shoulders. Facing the phone the forearm racked at the shoulder is refused on the picture (its 3D points
+  // and the picture 30 degrees or more apart on Kd's dumbbell cleans), where the hands' height is given.
+  { name: "wrists height", unit: "legs", sides: ["left wrist height", "right wrist height"] },
 ] as const satisfies readonly {
   readonly name: string;
   readonly unit: Unit;

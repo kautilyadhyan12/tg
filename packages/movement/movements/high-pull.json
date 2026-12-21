@@ -1,0 +1,229 @@
+{
+  "format": 1,
+  "name": "high-pull",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, half turned or facing you, the whole body and the bar in the picture, the chin included.",
+  "startPosition": "left as the rep begins",
+  "drive": {
+    "measure": "wrists height",
+    "toward": "higher",
+    "read": "either"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atMost": 45,
+      "from": "The arms hanging, the weight at the thighs or on the floor: the forearms within 45 degrees of hanging (a definition, not fitted)."
+    },
+    {
+      "read": {
+        "kind": "least",
+        "measures": [
+          "left elbow",
+          "right elbow"
+        ]
+      },
+      "atLeast": 140,
+      "seen": "when-seen",
+      "from": "The arms straight: the more bent elbow within 40 degrees of straight where the camera sees it (a definition, not fitted)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "hips height"
+        ]
+      },
+      "atLeast": 0.45,
+      "seen": "when-seen",
+      "from": "On the feet, not sitting or lying: the hips at least 0.45 of a leg above the floor where the camera reads them (a definition, not fitted)."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 0.6,
+      "seen": "always",
+      "standard": {
+        "at": 0.6,
+        "room": "none",
+        "source": "The bar pulled up: the hands rise at least 0.6 of a leg from where the pull begins, three quarters of the shallowest high pull, 0.79 (Kd's five people, as filmed and under the replays that set numbers; Barbell Sumo Deadlift High Pull3 at 8 pictures a second), as a fitted depth is set. From its reason: the number tool's own reading merges touch-and-go pulls into one dip."
+      },
+      "short": "Pull the bar up to your chin to count.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from the form standard, 0.6 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 0.34."
+    },
+    {
+      "name": "hands at the chin",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "left wrist height",
+          "right wrist height"
+        ],
+        "less": [
+          "shoulders height",
+          "shoulders height"
+        ]
+      },
+      "atLeast": -0.3,
+      "seen": "or another movement",
+      "standard": {
+        "at": -0.3,
+        "room": "none",
+        "source": "The bar at the chin: both wrists at most 0.3 of a leg below the shoulders at the top. The lowest a high pull reaches is 0.19 below them (Kd's five people, as filmed and under the replays that set numbers); a sumo deadlift with a shrug, its bar never above the belly, 0.50 below (the reported Barbell Sumo Deadlift High Pull2)."
+      },
+      "from": "Set by movement-check from its standard, -0.3 (its source beside it), used as it is. The people's furthest rep reads -0.72."
+    },
+    {
+      "name": "elbows bent",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "both elbows"
+        ]
+      },
+      "atMost": 141,
+      "seen": "or another movement",
+      "standard": {
+        "at": 141,
+        "room": "none",
+        "source": "The elbows lead the pull: the higher arm's elbow at most 141 degrees at the top. Half way from the straightest a high pull's elbow is there, 135.25 (Kd's five people, as filmed and under the replays that set numbers), to a one-handed swing's straight arm, 148.64 (One-Handed Kettlebell Swing2)."
+      },
+      "from": "Set by movement-check from its standard, 141 (its source beside it), used as it is. The people's furthest rep reads 172.70."
+    },
+    {
+      "name": "below overhead",
+      "role": "match",
+      "at": "after the bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "higher upper arm lean"
+        ]
+      },
+      "atMost": 145,
+      "seen": "when-seen",
+      "standard": {
+        "at": 145,
+        "room": "none",
+        "source": "Pulled to the chin, never pressed overhead: the upper arm at most 145 degrees from hanging after the bottom, the clean's line. The highest a high pull's arm rises there is 136.88 (Kd's five people, as filmed and under the replays that set numbers); a jerk's lockout 170.73 (Barbell Split Jerk7, the chip's gap)."
+      },
+      "from": "Set by movement-check from its standard, 145 (its source beside it), used as it is. The people's furthest rep reads 136.88."
+    },
+    {
+      "name": "no catch",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "sink",
+        "measures": [
+          "left knee",
+          "right knee"
+        ]
+      },
+      "atMost": 26,
+      "seen": "when-seen",
+      "standard": {
+        "at": 26,
+        "room": "none",
+        "source": "No catch: the knees bend again at most 26 degrees below their straightest after the pull. Between the most a high pull's knees bend again, 20.70 (Kd's five people, as filmed and under the replays that set numbers; the scoop at the knees), and the least a clean's catch bends them, 35.06 (Kd's eight cleans, the clean's \"catch\"), nearer the pulls."
+      },
+      "before": 1500,
+      "from": "Set by movement-check from its standard, 26 (its source beside it), used as it is. The people's furthest rep reads 16.21."
+    },
+    {
+      "name": "no hips sink",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "sink",
+        "measures": [
+          "hips height"
+        ]
+      },
+      "atMost": 0.17,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.17,
+        "room": "none",
+        "source": "No catch: the hips sink at most 0.17 of a leg after the pull. Half way from the most a high pull's hips sink, 0.13 (Kd's five people, as filmed and under the replays that set numbers), to the least a clean's catch sinks them, 0.22 (Kd's eight cleans, the clean's \"hips sink\")."
+      },
+      "before": 1500,
+      "from": "Set by movement-check from its standard, 0.17 (its source beside it), used as it is. The people's furthest rep reads 0.13."
+    },
+    {
+      "name": "stands tall",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "most",
+        "measures": [
+          "left knee",
+          "right knee"
+        ]
+      },
+      "atLeast": 160,
+      "seen": "or another movement",
+      "standard": {
+        "at": 160,
+        "room": "none",
+        "source": "Standing tall at the top: the straighter knee within 20 degrees of straight (the usual definition, the clean's; not fitted). The least a high pull reads is 173.18 (Kd's five people, as filmed and under the replays that set numbers); Kd kneeling on a chair (usual_v12) 106.03."
+      },
+      "from": "Set by movement-check from its standard, 160 (its source beside it), used as it is. The people's furthest rep reads 135.91."
+    },
+    {
+      "name": "shoulders rise",
+      "role": "match",
+      "at": "before the bottom",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "shoulders height"
+        ]
+      },
+      "atLeast": 0.19,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.19,
+        "room": "none",
+        "source": "The shoulders shrug as the bar comes up: they rise at least 0.19 of a leg in the moment before the top. Half way from the least a high pull's rise, 0.22 (Kd's five people, as filmed and under the replays that set numbers), to a standing EZ-bar curl's, 0.15 (curl_ez_bar), whose shoulders stay where they are."
+      },
+      "before": 1500,
+      "from": "Set by movement-check from its standard, 0.19 (its source beside it), used as it is. The people's furthest rep reads 0.22."
+    },
+    {
+      "name": "upright at the top",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 30,
+      "seen": "or another movement",
+      "standard": {
+        "at": 30,
+        "room": "none",
+        "source": "Standing upright at the top: the trunk within 30 degrees of upright (a definition, not fitted). The most a high pull leans there is 5.75 (Kd's five people, as filmed and under the replays that set numbers); a bent-over kettlebell row, 49.70 (fresh_row_kettlebell)."
+      },
+      "from": "Set by movement-check from its standard, 30 (its source beside it), used as it is. The people's furthest rep reads 42.33."
+    }
+  ]
+}

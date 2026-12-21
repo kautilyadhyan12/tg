@@ -214,13 +214,14 @@ describe("every mistake of each research file is in its camera file, each marked
 
 // A file not yet on master keeps its first version through the job that makes it (no saved set has named it): from its
 // merge on, any change to it or its movement raises its version here (round one, L3). Version 2 (54b): each movement's
-// "feet stay in line", a squat jack's feet never counted as a squat or a squat jump.
+// "feet stay in line", a squat jack's feet never counted as a squat or a squat jump. The squat jump's version 3 (54t-ii): its
+// arms stay low after the bottom, a split jerk's landing with the bar overhead never counted as a squat jump.
 describe("each camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it.each([
     ["prisoner_squat", "squat", 3, "195f3855e56bb80ab673adafa0e44ad1a5b3f486674072da6e8451732e83f52c"],
     ["sumo_squat", "squat", 3, "f5f0cff7f6b63a9ae7a230db6ffbd25d4830e16fa5b5f1cd42d33a9f891e1d4e"],
-    ["squat_jump", "squat-jump", 2, "f5f7bd586331418dae4d28b38302e35184ccbf5f273d20e92c6572e999b5f43d"],
+    ["squat_jump", "squat-jump", 3, "a07f48c4a01e39de3a8e854c862bd279bc3d1a6460b1377ef3f9c7150d5c4ace"],
     ["squat_jack", "squat-jack", 1, "2150a4c33b0f6160040aafff1090d69118c2807326846a28dd112e780bcec0e3"],
   ] as const)("%s: its file and its movement's are what version %s was made from: change either and raise it here", (id, movement, version, sha) => {
     const made = createHash("sha256").update(text(`exercises/${id}.json`)).update(text(`movements/${movement}.json`)).digest("hex");

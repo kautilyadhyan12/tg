@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "barbell_clean_and_jerk",
+  "version": 1,
+  "movement": "clean-and-jerk",
+  "research": "Kd's research file \"Barbell Clean and Jerk\" (his folder, crossfit/Barbell Clean and Jerk), its thirteen common mistakes, seven in the clean and six in the jerk; its clip is made from Barbell Clean and Jerk4.mp4 from 1.70 s, filmed half turned (54t-ii, 2026-12-21).",
+  "cue": {
+    "words": "Pull the bar from the floor to your shoulders and stand tall. Then dip, drive and lock your arms out overhead.",
+    "source": "Research file, Part 1, the clean: floor to shoulders, recovery standing tall; Part 2, the jerk: dip, drive, catch with the arms locked out overhead."
+  },
+  "mistakes": [
+    {
+      "id": "hips_rise_first",
+      "name": "Hips rising before the chest",
+      "source": "Research file, the clean: \"Hips rising faster than shoulders: This turns the first pull into a stiff-leg deadlift and overloads the lower back.\"",
+      "camera": "not checked",
+      "why": "The first pull from the floor raises the hips and the shoulders together on every one of Kd's pulls; no video shows the hips shooting up first, so no line can be set from his videos."
+    },
+    {
+      "id": "weight_swings_away",
+      "name": "Letting the weight swing away from the body",
+      "source": "Research file, the clean: \"Bar drifting away from the body: It swings forward and breaks balance. Keep it brushing the legs.\"",
+      "camera": "not checked",
+      "why": "The weight is not a body point: the camera sees the hands that hold it, and side on the plate or the bells hide them as they pass the thighs; no video in Kd's folders shows the weight swinging away to set a line from."
+    },
+    {
+      "id": "arms_pull_early",
+      "name": "Pulling with the arms early",
+      "source": "Research file, the clean: \"Pulling with the arms early: This kills power. The arms stay straight until the hips finish extending.\"",
+      "camera": "not checked",
+      "why": "The camera sees the elbows bend, not what the hips are doing at that instant: on Kd's cleans the elbows bend as the hips finish their drive, inside a tenth of a second, and no video in his folders shows an early pull to set a line from (measured 2026-12-21)."
+    },
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file, the clean: \"Rounded back: This is a serious injury risk. Keep the spine neutral.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+    },
+    {
+      "id": "leans_back_top",
+      "name": "Leaning back at the top",
+      "source": "Research file, the clean: \"Leaning back or hyperextending at the top: Finish tall, not arched.\"",
+      "camera": "not checked",
+      "why": "The camera's lean of the trunk has no direction, so side on a lean back at the top reads as a lean forward (54k-ii); standing tall at the top is the movement's own, and the lower back's arch is not in what the pose model gives."
+    },
+    {
+      "id": "rack_elbows_drop",
+      "name": "Elbows dropping in the front rack",
+      "source": "Research file, the clean: \"Catching with elbows low or the bar in the hands: This stresses the wrists and elbows. Keep the elbows up and the bar on the shoulders.\"",
+      "camera": "not checked",
+      "why": "The elbows' height is the upper arm's lean from hanging, and in a rack the upper arm points at the phone from the front and half turned: Kd's proper racks read 30 to 112 degrees from hanging (measured 2026-12-21), so no line between a low and a high rack can be set."
+    },
+    {
+      "id": "slow_elbows",
+      "name": "Slow elbows or the weight crashing on the catch",
+      "source": "Research file, the clean: \"Slow turnover or crashing into the catch: Be quick and receive the bar actively.\"",
+      "camera": "cannot see",
+      "why": "The elbows turn under the weight in about a tenth of a second, a speed the camera reads only over a few pictures, and a soft landing and a crash put the hands in the same place; no video shows a slow turnover to set a line from."
+    },
+    {
+      "id": "dip_lean_forward",
+      "name": "Leaning forward in the dip",
+      "source": "Research file, the jerk: \"Dipping forward or letting the heels lift: The bar drifts forward, and you lose drive.\"",
+      "camera": "not checked",
+      "why": "The camera's lean of the trunk has no direction yet (54k-ii): side on, a lean back would read as a lean forward; Kd's three judged lifters are filmed half turned and facing the phone, where a forward lean points at it, and the heel point alone wanders up to 11.5 cm on proper squats from a floor phone (52b-ii-a)."
+    },
+    {
+      "id": "presses_out",
+      "name": "Pressing the bar up instead of dropping under it",
+      "source": "Research file, the jerk: \"Pressing it out: A jerk is a leg drive, not a shoulder press. If the arms push before the legs finish, the lift fails.\"",
+      "camera": "not checked",
+      "why": "Pressed up with no drop under the bar, a jerk still ends overhead, as the push press's twins do (spec §12.3): the camera counts it either way; every one of Kd's lifters splits under the bar, so no video shows a pressed-out jerk to set a line from."
+    },
+    {
+      "id": "soft_lockout",
+      "name": "Soft lockout",
+      "source": "Research file, the jerk: \"Soft elbows at lockout: The bar is unstable and likely to be dropped.\"",
+      "camera": "counting",
+      "rule": "arms straight"
+    },
+    {
+      "id": "bar_off_line",
+      "name": "Bar too far forward or behind the head",
+      "source": "Research file, the jerk: \"Bar too far forward or behind the head: This causes loss of balance.\"",
+      "camera": "not checked",
+      "why": "The bar is not a body point: overhead the camera sees the hands, and Kd's three lifters, half turned and facing the phone, hold them over the head's top; no video shows a bar too far forward or back to set a line from."
+    },
+    {
+      "id": "split_unbalanced",
+      "name": "Unbalanced split",
+      "source": "Research file, the jerk: \"Unbalanced split: If the feet are too short or too wide, or the front knee collapses inward, you lose stability.\"",
+      "camera": "not checked",
+      "why": "The split's length and width are the feet's places, which the model guesses while the back foot lands behind the body, and Kd's three lifters split properly; no video shows an unbalanced split to set a line from."
+    },
+    {
+      "id": "rushed_recovery",
+      "name": "Rushing the recovery",
+      "source": "Research file, the jerk: \"Rushing recovery: Stabilize before moving your feet.\"",
+      "camera": "not checked",
+      "why": "A recovery's pace is a time, and no source gives one; Kd's three lifters hold the bar overhead 0.8 to 1.9 s with their feet together before lowering it (measured 2026-12-21), so no video shows a rushed one to set a line from."
+    }
+  ]
+}
