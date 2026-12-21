@@ -1,5 +1,5 @@
 // Made by voice-cut (packages/movement/scripts/voice-cut.ts) from the coach's lines (packages/movement/voice/lines.json,
-// version 23) and Kd's recording, every clip read back saying its own words: never edited by hand.
+// version 24) and Kd's recording, every clip read back saying its own words: never edited by hand.
 import clip_go_lower_1 from "../../assets/voice/go_lower_1.m4a";
 import clip_go_lower_2 from "../../assets/voice/go_lower_2.m4a";
 import clip_go_lower_3 from "../../assets/voice/go_lower_3.m4a";
@@ -168,7 +168,7 @@ import clip_encourage_16 from "../../assets/voice/encourage_16.m4a";
 import clip_encourage_17 from "../../assets/voice/encourage_17.m4a";
 
 /** The lines file's version the clips were recorded for. */
-export const VOICE_CLIPS_VERSION = 23;
+export const VOICE_CLIPS_VERSION = 24;
 
 /** Each line's clips, one a wording, in the line's own order, by the line's id; an exercise's own lines are not here, but
  *  downloaded with it (53k). */

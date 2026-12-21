@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 23,
+  "version": 24,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -68,6 +68,9 @@
     { "id": "how_thruster", "when": "rule", "wordings": ["Bar on the front of your shoulders, elbows high. Squat to parallel, then drive up and press the bar overhead."] },
     { "id": "how_kettlebell_thruster", "when": "rule", "wordings": ["Hold the bell at your chest with both hands. Squat down, then drive up and press it overhead."] },
     { "id": "how_sots_press", "when": "rule", "wordings": ["Sit in a deep squat, bar on your upper back. Keep your legs still and press the bar overhead."] },
+    { "id": "how_two_handed_kettlebell_swing", "when": "rule", "wordings": ["Hike the bell back between your legs, then snap your hips and let it float to chest height."] },
+    { "id": "how_one_handed_kettlebell_swing", "when": "rule", "wordings": ["One hand on the bell, shoulders square. Hike it back, snap your hips and let it float to chest height."] },
+    { "id": "how_kettlebell_snatch", "when": "rule", "wordings": ["Hike the bell back, snap your hips, and punch your hand through to a straight arm overhead."] },
     { "id": "straight_line_top", "when": "rule", "wordings": ["Stop when your body is in a straight line.", "Rise only until your body is straight."] },
     { "id": "how_barbell_curl", "when": "rule", "wordings": ["Elbows pinned to your sides. Curl the bar to your shoulders, then lower it slowly."] },
     { "id": "how_ez_bar_curl", "when": "rule", "wordings": ["Hold the angled grips, elbows at your sides. Curl to your upper chest and lower it slowly."] },
@@ -192,6 +195,9 @@
     { "id": "name_barbell_thruster", "when": "name", "wordings": ["Barbell thruster."] },
     { "id": "name_kettlebell_thruster", "when": "name", "wordings": ["Kettlebell thruster."] },
     { "id": "name_barbell_sots_press", "when": "name", "wordings": ["Barbell Sots press."] },
+    { "id": "name_two_handed_kettlebell_swing", "when": "name", "wordings": ["Two-handed kettlebell swing."] },
+    { "id": "name_one_handed_kettlebell_swing", "when": "name", "wordings": ["One-handed kettlebell swing."] },
+    { "id": "name_kettlebell_snatch", "when": "name", "wordings": ["Kettlebell snatch."] },
     { "id": "name_plank", "when": "name", "wordings": ["Plank."] },
     { "id": "name_lying_ez_bar_triceps_extension", "when": "name", "wordings": ["Lying easy bar triceps extension."] }
   ]

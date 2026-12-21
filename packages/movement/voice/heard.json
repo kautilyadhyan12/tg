@@ -1,5 +1,5 @@
 {
-  "version": 23,
+  "version": 24,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -667,6 +667,33 @@
       "by": "ggml-base.en",
       "sha256": "92038089636afab34f6f704f4b182ef9eea4870eff5d9f44c6872ccba4b2d5ca",
       "seconds": 6.12,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_two_handed_kettlebell_swing_1.m4a",
+      "words": "Hike the bell back between your legs, then snap your hips and let it float to chest height.",
+      "heard": "Hike the bell back between your legs, then snap your hips and let it float to chest height.",
+      "by": "ggml-base.en",
+      "sha256": "be8c1dd7efb4073cadeca3b7341e440a44b319c5447504c49107e25f9cb81162",
+      "seconds": 5.01,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_one_handed_kettlebell_swing_1.m4a",
+      "words": "One hand on the bell, shoulders square. Hike it back, snap your hips and let it float to chest height.",
+      "heard": "One hand on the bell, shoulders square. Hike it back, snap your hips and let it float to chest height.",
+      "by": "ggml-small.en",
+      "sha256": "e03d893d6f69af515eb7467dd3d9e303fee84b77326cf70409fb4e385789858e",
+      "seconds": 6.53,
+      "lufs": -16.1
+    },
+    {
+      "file": "how_kettlebell_snatch_1.m4a",
+      "words": "Hike the bell back, snap your hips, and punch your hand through to a straight arm overhead.",
+      "heard": "Hike the bell back, snap your hips, and punch your hand through to a straight arm overhead.",
+      "by": "ggml-base.en",
+      "sha256": "df3f2341471b810adb9797667b158015418d07dd82372b6b95a2b58214357126",
+      "seconds": 5.1,
       "lufs": -16.2
     },
     {
@@ -2710,6 +2737,33 @@
       "by": "ggml-base.en",
       "sha256": "6d3e9d7b8df7ae10168409fc528e2bdacaa557c46f4a04decdf56ffffdcd9e28",
       "seconds": 1.74,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_two_handed_kettlebell_swing_1.m4a",
+      "words": "Two-handed kettlebell swing.",
+      "heard": "Two-handed kettlebell swing.",
+      "by": "ggml-base.en",
+      "sha256": "fe70d303e1e3d3e0e27fae11e3849f3d6e88ad7e53e61c89445640da2c45b2e1",
+      "seconds": 1.71,
+      "lufs": -16
+    },
+    {
+      "file": "name_one_handed_kettlebell_swing_1.m4a",
+      "words": "One-handed kettlebell swing.",
+      "heard": "One-handed kettlebell swing.",
+      "by": "ggml-base.en",
+      "sha256": "c41cc81ca5447c04acc12786fad278829e61dc88b106b0d5169dd48463d3241a",
+      "seconds": 1.67,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_kettlebell_snatch_1.m4a",
+      "words": "Kettlebell snatch.",
+      "heard": "kettlebell snatch",
+      "by": "ggml-base.en",
+      "sha256": "10290f7165214ed9831c8d87300c01aac7c1388cac1095b912d24ce0da997129",
+      "seconds": 1.29,
       "lufs": -16.1
     },
     {

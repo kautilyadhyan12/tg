@@ -392,9 +392,9 @@ describe("what is said, and shown", () => {
     expect(CAMERA_EXERCISES.filter((e) => e.spot === "free").map((e) => e.key).sort()).toEqual([
       "barbell-curl", "calf-raise", "dumbbell-calf-raise", "dumbbell-reverse-lunge", "dumbbell-romanian-deadlift", "dumbbell-shoulder-press",
       "goblet", "kettlebell-deadlift", "kettlebell-forward-lunge", "kettlebell-front-squat", "kettlebell-overhead-press", "kettlebell-push-press",
-      "kettlebell-thruster", "lunge", "overhead-triceps-extension", "plate-front-raise", "plate-goblet-squat", "plate-lunge", "plate-overhead-press",
-      "prisoner-squat", "pvc-front-squat", "pvc-overhead-squat", "pvc-snatch-grip-deadlift", "squat", "squat-jack", "squat-jump",
-      "standing-ez-bar-curl", "sumo-squat",
+      "kettlebell-snatch", "kettlebell-thruster", "lunge", "one-handed-kettlebell-swing", "overhead-triceps-extension", "plate-front-raise",
+      "plate-goblet-squat", "plate-lunge", "plate-overhead-press", "prisoner-squat", "pvc-front-squat", "pvc-overhead-squat",
+      "pvc-snatch-grip-deadlift", "squat", "squat-jack", "squat-jump", "standing-ez-bar-curl", "sumo-squat", "two-handed-kettlebell-swing",
     ]);
   });
 

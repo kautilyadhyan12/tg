@@ -554,6 +554,11 @@ export function fitAfresh(movement: Movement, videos: readonly ProofVideo[], als
       const v = r.standing[rule.name] ?? null;
       return v === null ? [] : [v];
     }));
+    // A line set from its stated reason, used as it is, needs no rep to be set (54t-i: the kettlebell snatch's own people, one
+    // of them setting numbers, are all left out in turn); any other needs reps to be placed from.
+    if (values.length === 0 && rule.standard?.room === "none") {
+      return { rule: rule.name, bound: rule.standard.at, from: Number.NaN, standing: Number.NaN, reps: 0 };
+    }
     if (values.length === 0) throw new Error(`No rep of ${movement.name} read "${rule.name}": nothing to set it from.`);
     const atLeast = rule.atLeast !== undefined;
     // The rep furthest the way the rule refuses: for a count rule the shallowest, for a match rule the furthest out.

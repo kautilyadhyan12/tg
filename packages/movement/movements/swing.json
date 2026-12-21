@@ -1,0 +1,155 @@
+{
+  "format": 1,
+  "name": "swing",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, side-on, the whole body and the bell in the picture.",
+  "after": {
+    "ms": 1000,
+    "from": "The swing's bell floats to its top 0.3 to 0.5 s after the trunk stands upright (Kd's six swingers, measured 2026-12-21), and a snatch's locks out 0.6 to 0.8 s after: read for a second, as the thruster's press is, so a snatch's arm overhead is seen before the rep is judged."
+  },
+  "drive": {
+    "measure": "trunk lean",
+    "toward": "higher",
+    "read": "either"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "most",
+        "measures": [
+          "left knee",
+          "right knee"
+        ]
+      },
+      "atLeast": 160,
+      "from": "Standing tall at the top of a swing: the straighter knee within 20 degrees of straight (the usual definition, read on the straighter knee as the deadlift's is; not fitted)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 20,
+      "from": "Standing tall: the trunk within 20 degrees of upright (the usual definition; not fitted). At the top of a swing the bell floats in front, anywhere from the chest to the eyes, so standing asks nothing of the arms."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "hips height"
+        ]
+      },
+      "atLeast": 0.6,
+      "from": "Standing on the feet, not sitting or lying: the hips at least 0.6 of a leg above the floor, the push press's line (54s-i). A sit-up's top, sat upright with the legs straight, holds them 0.1 to 0.2 above it and read as standing tall without it (measured 2026-12-21)."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 24,
+      "seen": "always",
+      "short": "Go lower to count.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from 6 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 130 reps: a quarter of the way back towards standing from the shallowest rep (32.89; standing 0)."
+    },
+    {
+      "name": "bell swings back",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "most",
+        "measures": [
+          "left upper arm lean",
+          "right upper arm lean"
+        ]
+      },
+      "atLeast": 23,
+      "seen": "or another movement",
+      "standard": {
+        "at": 23,
+        "room": "none",
+        "source": "Half way from the arm hanging straight down at the bottom of a hang power clean, 13.1 degrees (the bar at her thighs; a kettlebell deadlift's 16 to 24), to the least a swing's arm points back there, 34.67 (the drawn man with pictures dropped unevenly; six swingers as filmed and replayed): the bell is hiked back between the legs (measured 2026-12-21)."
+      },
+      "from": "Set by movement-check from its standard, 23 (its source beside it), used as it is. The people's furthest rep reads 34.67."
+    },
+    {
+      "name": "bell rises",
+      "role": "match",
+      "at": "after the bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "higher upper arm lean"
+        ]
+      },
+      "atLeast": 58,
+      "seen": "or another movement",
+      "standard": {
+        "at": 58,
+        "room": "none",
+        "source": "Half way from the most a deadlift's arms rise (43, its own \"arms hang\") to the least a swing raises its arm after its bottom (72.80, the man in grey with pictures dropped unevenly; six swingers as filmed and replayed): the research files' bell floats to the chest or the shoulders (measured 2026-12-21)."
+      },
+      "from": "Set by movement-check from its standard, 58 (its source beside it), used as it is. The people's furthest rep reads 72.80."
+    },
+    {
+      "name": "bell below overhead",
+      "role": "match",
+      "at": "after the bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "higher upper arm lean"
+        ]
+      },
+      "atMost": 142,
+      "seen": "or another movement",
+      "standard": {
+        "at": 142,
+        "room": "none",
+        "source": "Half way from the highest a swing raises its arm after its bottom, 124.77 (Kd's six swingers, as filmed and under the replays that set numbers: the blonde woman's bell at her eyes), to the lowest a snatch locks out, 158.73 (his three snatchers, the bearded man shaken): a swing never overhead, a snatch always (measured 2026-12-21)."
+      },
+      "from": "Set by movement-check from its standard, 142 (its source beside it), used as it is. The people's furthest rep reads 124.77."
+    },
+    {
+      "name": "hands low",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "least",
+        "measures": [
+          "left wrist height",
+          "right wrist height"
+        ]
+      },
+      "atMost": 1.13,
+      "seen": "or another movement",
+      "standard": {
+        "at": 1.13,
+        "room": "none",
+        "source": "Half way from the highest a swing's lower hand sits at its bottom, 1.08 of a leg up (the man by the window at 8 pictures a second; six swingers as filmed and replayed), to the lowest another movement holds both hands there, 1.19 (the squat's reference, arms forward; a good morning 1.20): the bell passes between the legs (measured 2026-12-21)."
+      },
+      "from": "Set by movement-check from its standard, 1.13 (its source beside it), used as it is. The people's furthest rep reads 1.08."
+    },
+    {
+      "name": "hips sink little",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "hips height"
+        ]
+      },
+      "atMost": 0.36,
+      "seen": "when-seen",
+      "from": "Set by movement-check from 6 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 130 reps: beyond the furthest rep by half its distance from the middle rep (0.31; standing 0)."
+    }
+  ]
+}

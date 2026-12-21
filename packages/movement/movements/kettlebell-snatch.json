@@ -1,0 +1,147 @@
+{
+  "format": 1,
+  "name": "kettlebell-snatch",
+  "counting": "rep",
+  "alsoFrom": {
+    "movement": "swing",
+    "why": "A snatch begins as a swing: the bell hiked back low between the legs, the hips back and high, so what a swing holds at its bottom is set from the swing's six people as well as from the snatch's (54t-i)."
+  },
+  "phone": "On the floor or a low stand, 2 to 3 metres away, side-on, the whole body and the bell in the picture, overhead included.",
+  "after": {
+    "ms": 1500,
+    "from": "A snatch's bell locks out overhead 0.6 to 0.8 s after the trunk stands upright, and 1.2 to 1.4 s after done twice as slowly (the bearded man, measured 2026-12-21): read for the most a movement may, 1.5 s, so the lockout is seen before the rep is judged and its count comes as the bell drops."
+  },
+  "drive": {
+    "measure": "trunk lean",
+    "toward": "higher",
+    "read": "either"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "most",
+        "measures": [
+          "left knee",
+          "right knee"
+        ]
+      },
+      "atLeast": 160,
+      "seen": "when-seen",
+      "from": "Standing tall at lockout: the straighter knee within 20 degrees of straight where the camera sees it (the usual definition; not fitted): the bearded man's feet are below the picture and his knees are read in few pictures."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 20,
+      "from": "Standing tall: the trunk within 20 degrees of upright (the usual definition; not fitted). At lockout the bell is overhead, so standing asks nothing of the arms."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "hips height"
+        ]
+      },
+      "atLeast": 0.6,
+      "seen": "when-seen",
+      "from": "Standing on the feet, not sitting or lying: the hips at least 0.6 of a leg above the floor where the camera reads them, the push press's line (54s-i), as the swing's."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 24,
+      "seen": "always",
+      "standard": {
+        "at": 24,
+        "room": "none",
+        "source": "The swing's own line, set by movement-check from its six people (130 reps): a snatch hinges as a swing does, and with two of its own people (the third sets none) the snatch sets no line of its own."
+      },
+      "short": "Go lower to count.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from the form standard, 24 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 43.50."
+    },
+    {
+      "name": "arm hangs",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "least",
+        "measures": [
+          "left upper arm lean",
+          "right upper arm lean"
+        ]
+      },
+      "atMost": 91,
+      "seen": "or another movement",
+      "standard": {
+        "at": 91,
+        "room": "none",
+        "source": "Half way from the most a snatch's bell arm points back at its bottom, 45.90 degrees (the bearded man at 8 pictures a second, as filmed and replayed), to a bench presser's arms pressing up as a passer-by jolts his reading, 136.6 (his old reference, filmed from his feet): at the bottom the bell hangs between the legs (measured 2026-12-21)."
+      },
+      "from": "Set by movement-check from its standard, 91 (its source beside it), used as it is. The people's furthest rep reads 45.90."
+    },
+    {
+      "name": "arm overhead",
+      "role": "match",
+      "at": "after the bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "higher upper arm lean"
+        ]
+      },
+      "atLeast": 142,
+      "seen": "or another movement",
+      "standard": {
+        "at": 142,
+        "room": "none",
+        "source": "Half way from the highest a swing raises its arm after its bottom, 124.77 (Kd's six swingers, as filmed and under the replays that set numbers: the blonde woman's bell at her eyes), to the lowest a snatch locks out, 158.73 (his three snatchers, the bearded man shaken): a swing never overhead, a snatch always (measured 2026-12-21)."
+      },
+      "from": "Set by movement-check from its standard, 142 (its source beside it), used as it is. The people's furthest rep reads 158.73."
+    },
+    {
+      "name": "hands low",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "least",
+        "measures": [
+          "left wrist height",
+          "right wrist height"
+        ]
+      },
+      "atMost": 1.13,
+      "seen": "when-seen",
+      "standard": {
+        "at": 1.13,
+        "room": "none",
+        "source": "Half way from the highest a swing's lower hand sits at its bottom, 1.08 of a leg up (the man by the window at 8 pictures a second; six swingers as filmed and replayed), to the lowest another movement holds both hands there, 1.19 (the squat's reference, arms forward; a good morning 1.20): the bell passes between the legs (measured 2026-12-21)."
+      },
+      "from": "Set by movement-check from its standard, 1.13 (its source beside it), used as it is. The people's furthest rep reads 1.08."
+    },
+    {
+      "name": "hips sink little",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "hips height"
+        ]
+      },
+      "atMost": 0.37,
+      "seen": "when-seen",
+      "from": "Set by movement-check from 1 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 94 reps: beyond the furthest rep by half its distance from the middle rep (0.30; standing 0)."
+    }
+  ]
+}

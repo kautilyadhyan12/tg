@@ -222,6 +222,10 @@ describe("the rule, case by case", () => {
       "barbell-thruster": "counts",
       "kettlebell-thruster": "counts",
       "barbell-sots-press": "counts",
+      // 54t-i: the kettlebell swings and the snatch check nothing yet, so the camera counts them only.
+      "two-handed-kettlebell-swing": "counts",
+      "one-handed-kettlebell-swing": "counts",
+      "kettlebell-snatch": "counts",
       "l-sit": "counts",
     });
     // The squat jump has a camera file now, its research file's every mistake marked, none checked yet.

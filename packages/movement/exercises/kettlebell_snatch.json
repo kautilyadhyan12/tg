@@ -1,0 +1,97 @@
+{
+  "format": 1,
+  "id": "kettlebell_snatch",
+  "version": 1,
+  "movement": "kettlebell-snatch",
+  "research": "Kd's research file \"Kettlebell Snatch\" (his folder, Kettlebells/Kettlebell Snatch), its twelve common mistakes; its clip is made from Kettlebell Snatch.mp4, filmed side on (54t-i, 2026-12-21).",
+  "cue": {
+    "words": "Hike the bell back, snap your hips, and punch your hand through to a straight arm overhead.",
+    "source": "Research file, execution: \"Hike back\"; \"Snap your hips\"; \"Punch through: drive your hand up and through the handle\"; \"Lockout: finish with your arm fully straight overhead\"."
+  },
+  "mistakes": [
+    {
+      "id": "arms_lift",
+      "name": "Lifting the bell with the arms",
+      "source": "Research file: \"Lifting with the arm and shoulder: Pulling the bell up by arm strength tires your shoulder and takes work away from your hips. Let the hips send the bell up, and the arm guide it.\"",
+      "camera": "cannot see",
+      "why": "The camera sees where the arm goes, not what lifts it: a bell sent up by the hips and one pulled by the shoulder travel the same path, and no video in Kd's folders shows the arm doing the work."
+    },
+    {
+      "id": "bell_loops",
+      "name": "Looping the bell out wide",
+      "source": "Research file: \"Looping the bell out wide: This swings the bell around in an arc and loads your shoulder. Keep it close to your body on a vertical path.\"",
+      "camera": "not checked",
+      "why": "The bell is not a body point: the camera sees the hand that holds it, and the bearded man's proper snatches swing it out in front of his chest on the way up as every snatch does (measured 2026-12-21); no video shows a wide loop to set a line from."
+    },
+    {
+      "id": "bell_crash",
+      "name": "Bell crashing onto your forearm or wrist",
+      "source": "Research file: \"Bell crashing onto your forearm: This is the most common beginner fault and bruises the wrist. Punch through at the top so that the bell rotates around your hand and lands softly.\"",
+      "camera": "cannot see",
+      "why": "The bell turning over the hand happens within a few centimetres in a tenth of a second at the top of the picture: the pose model gives the wrist, not the bell, and a soft landing and a crash put the wrist in the same place."
+    },
+    {
+      "id": "soft_lockout",
+      "name": "Soft lockout",
+      "source": "Research file: \"Not punching through: Stopping the bell at head height with a bent elbow leaves the weight on your arm. Drive your hand up so your elbow finishes fully straight.\"",
+      "camera": "counting",
+      "rule": "arm overhead"
+    },
+    {
+      "id": "leans_back_top",
+      "name": "Leaning back at the top",
+      "source": "Research file: \"Leaning back at lockout: Over-extending the lower back strains the spine. Finish tall, with your ribs down and your glutes squeezed.\"",
+      "camera": "not checked",
+      "why": "The camera's lean of the trunk has no direction, so side on a lean back at lockout reads as a lean forward (54k-ii); standing tall at lockout, the trunk within 20 degrees of upright, is the movement's own, and the lower back's arch is not in what the pose model gives."
+    },
+    {
+      "id": "knees_bend_too_much",
+      "name": "Bending the knees too much",
+      "source": "Research file: \"Squatting the hike: Dropping your hips down turns the hinge into a squat. Push your hips back, and keep your shins near vertical.\"",
+      "camera": "counting",
+      "rule": "hips sink little"
+    },
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file: \"Rounding the lower back: This is the most dangerous fault, especially at the bottom of the backswing. Keep your back flat and your chest up.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+    },
+    {
+      "id": "wrist_bends",
+      "name": "Bending the wrist back",
+      "source": "Research file: \"Wrist bending back at lockout: Keep your wrist straight and stacked over your forearm.\"",
+      "camera": "cannot see",
+      "why": "The wrist's bend is the hand against the forearm, and at lockout the hand is inside the bell's handle above the head: the pose model's hand points there are its guess, not a joint it sees."
+    },
+    {
+      "id": "shoulders_shrug",
+      "name": "Shrugging the shoulders",
+      "source": "Research file: \"Shrugging heavily at lockout: Tilting your shoulder up toward the bell weakens your overhead position. Pack your shoulder down into the socket, with your biceps by your ear.\"",
+      "camera": "cannot see",
+      "why": "A shrug lifts the shoulder a few centimetres, within the pose model's own error at the shoulder point, and with the arm overhead the shoulder sits under it on the picture."
+    },
+    {
+      "id": "lowers_with_arm",
+      "name": "Lowering the bell with the arm",
+      "source": "Research file: \"Lowering the bell with your arm: Pulling the bell down by hand strains your shoulder. Let it fall and absorb it with your hips.\"",
+      "camera": "cannot see",
+      "why": "The camera sees where the arm goes, not what moves it: a bell let fall and one pulled down travel the same path."
+    },
+    {
+      "id": "grip",
+      "name": "Loose or death grip",
+      "source": "Research file: \"Gripping the handle too tightly: A death grip shreds your hands and tires your forearm. Hold it firmly, and relax your grip at the top.\"",
+      "camera": "cannot see",
+      "why": "How hard a hand grips the handle is not seen: the pose model gives where a hand is, never how hard it holds."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Going too heavy: A bell that is too heavy pulls you out of position and puts the load on your shoulder and back. Start light.\"",
+      "camera": "cannot see",
+      "why": "The camera sees the body, not the weight. What a weight too heavy does to the body is under its own name."
+    }
+  ]
+}

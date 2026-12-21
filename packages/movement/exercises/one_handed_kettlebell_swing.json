@@ -1,0 +1,83 @@
+{
+  "format": 1,
+  "id": "one_handed_kettlebell_swing",
+  "version": 1,
+  "movement": "swing",
+  "research": "Kd's research file \"One-Handed Kettlebell Swing\" (his folder, Kettlebells/One-Handed Kettlebell Swing), its ten common mistakes; its clip is made from One-Handed Kettlebell Swing2.mp4, filmed side on and turned a little (54t-i, 2026-12-21).",
+  "cue": {
+    "words": "One hand on the bell, shoulders square. Hike it back, snap your hips and let it float to chest height.",
+    "source": "Research file, setup and execution: grab the handle with one hand; \"keep both shoulders and hips square to the front\"; \"Hike back\"; \"Snap your hips\"; \"Float the bell: the bell rises to chest or shoulder height\"."
+  },
+  "mistakes": [
+    {
+      "id": "torso_twists",
+      "name": "Twisting the torso or hips toward the bell",
+      "source": "Research file: \"Twisting your torso or hips toward the bell: This is the main fault in the one-handed swing. Keep your shoulders and hips square, and let your core resist the pull.\"",
+      "camera": "not checked",
+      "why": "Side on, where the phone stands, the hips' and shoulders' turn points at the phone and the picture shows little of it; Kd's three one-handed swingers turn with their swing as filmed (a man by the window half turned all through), and no video shows a twist to set a line from."
+    },
+    {
+      "id": "leans_away",
+      "name": "Leaning back or away from the bell",
+      "source": "Research file: \"Leaning sideways away from the bell: This is a sign that the bell is too heavy, or that your core is not braced. Stand tall and drop to a lighter bell if needed.\"",
+      "camera": "not checked",
+      "why": "The camera's lean of the trunk has no direction yet (54k-ii), and a lean to the side would be read only facing the phone, where a swing is not counted: no line can be set from Kd's proper one-handed swingers alone."
+    },
+    {
+      "id": "knees_bend_too_much",
+      "name": "Bending the knees too much",
+      "source": "Research file: \"Squatting the swing: Dropping your hips down and bending your knees too much turns it into a squat. It should be a hip hinge, with a push of your hips back.\"",
+      "camera": "counting",
+      "rule": "hips sink little"
+    },
+    {
+      "id": "arms_lift",
+      "name": "Lifting the bell with the arms",
+      "source": "Research file: \"Lifting the bell with your arm and shoulder: This tires your shoulder and takes work away from your glutes. Let your arm act as a rope, and let the hips send the bell up.\"",
+      "camera": "cannot see",
+      "why": "The camera sees where the arms go, not what lifts them: a bell sent up by the hips and one raised by the shoulders travel the same path, and no video in Kd's folders shows the arms doing the work."
+    },
+    {
+      "id": "leans_back_top",
+      "name": "Leaning back at the top",
+      "source": "Research file: \"Leaning back at the top: Over-extending the lower back strains the spine. Finish in a tall standing plank, with your ribs down and your glutes squeezed.\"",
+      "camera": "not checked",
+      "why": "The camera's lean of the trunk has no direction, so side on a lean back at the top reads as a lean forward (54k-ii); standing tall at the top, the trunk within 20 degrees of upright, is the movement's own, and the lower back's arch is not in what the pose model gives."
+    },
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file: \"Rounding the lower back: This is the most dangerous fault, especially at the bottom of the swing. Keep your back flat and your chest up through the whole rep.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+    },
+    {
+      "id": "shoulder_pulled",
+      "name": "Letting the bell pull the shoulder forward",
+      "source": "Research file: \"Letting the bell pull your shoulder forward: Keep your working shoulder packed down and back, with your lat engaged, so the bell doesn't yank your shoulder out of position.\"",
+      "camera": "cannot see",
+      "why": "A shoulder packed down and one pulled forward a few centimetres lie within the pose model's own error at the shoulder point, and the shoulder blade is not a point it gives."
+    },
+    {
+      "id": "swings_too_high",
+      "name": "Swinging the bell too high",
+      "source": "Research file: \"Swinging the bell too high: Raising the bell overhead takes work away from your hips and strains your shoulder. Chest to eye height is plenty.\"",
+      "camera": "counting",
+      "rule": "bell below overhead"
+    },
+    {
+      "id": "free_arm_flails",
+      "name": "Letting the free arm flail",
+      "source": "Research file: \"Letting your free arm flail: Keep it out to the side for balance or on your hip, so it doesn't pull you off balance.\"",
+      "camera": "not checked",
+      "why": "Kd's two real one-handed swingers throw the free arm back behind them at each bottom and the drawn man lets it hang (measured 2026-12-21): no source gives where balancing ends and flailing begins, so a line would mark proper swings."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Going too heavy: A bell that's too heavy pulls you out of position, twists your spine, and strains your grip. Start light.\"",
+      "camera": "cannot see",
+      "why": "The camera sees the body, not the weight. What a weight too heavy does to the body is under its own name."
+    }
+  ]
+}

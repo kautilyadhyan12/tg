@@ -4341,6 +4341,72 @@ minutes in all, 2,784 checks. **GitHub** runs the proof on eleven machines where
 "camera", "holds-floor" and "rest" as before: on the job's own pull request the proof took 100 machine minutes where it
 took 280, the three replay machines 17, and the whole run 18 minutes from its first part to its last where it took 42.
 
+**As built, the kettlebell swings and the snatch (54t-i, 2026-12-21; `rulings/2026-12-21-54t-i.md`).** Kd's Two-Handed Kettlebell
+Swing, One-Handed Kettlebell Swing and Kettlebell Snatch folders, three exercises on two movements of their own (`movements/swing.json`,
+`movements/kettlebell-snatch.json`), each a camera file of its research file's every mistake with its how-to (voice lines version 24,
+Kd's recording): the Two-Handed Kettlebell Swing (`exercises/two_handed_kettlebell_swing.json`, 9), the One-Handed Kettlebell Swing
+(`one_handed_kettlebell_swing.json`, 10) and the Kettlebell Snatch (`kettlebell_snatch.json`, 12). Their references, each its clip's
+source, all side on: Two-Handed Kettlebell Swing.mp4 (the blonde woman), One-Handed Kettlebell Swing2 (a drawn man, played from 0.6 s, past
+its play button) and Kettlebell Snatch.mp4 (the bearded man, his feet below the picture nearly all through). **The videos:** 9, the 5 kept
+before as every other movement's (54l's) and 4 measured, each counted by eye from pictures three a second and drawn with the model's points
+(16 pictures, the one lifter followed in each). A rep is from standing tall, down, and back up: a swing set begun bent over the bell counts
+from its first top, as a deadlift begun at the floor does. Judged: 6 swing sets of 6 people, 13 swings (the ThinkFit man's video jumps to
+another take at 4.43 s and is played to 4.4; he begins it half bent, his trunk 21 degrees forward and his knees at 129 to 143, so his first
+swing begins low), and 1 snatch set, 4 snatches. Reported, never judged: the man in the beanie, whose hand-held camera follows him closer,
+sliding up to 24 cm a second, so the floor every height stands on moves with it (his hands read 1.79 legs up at the bottom of his first
+snatch). Written in plain sight: the woman snatching facing the phone (below).
+- **Two movements, each counted from the trunk's lean** (`drive` "trunk lean", toward higher, "either"): the hips fold, the trunk bending
+  forward, and stand tall again; read on the picture from the side in every one of the nine videos, the snatch man's feet cut off included
+  (his trunk and his near arm read in 247 of 262 pictures, his hips' height in 36). Counted from the shoulders' height instead, the
+  deadlift's drive, the swing let squats, good mornings and a lunge in (a squat sinks the shoulders too). Standing ready: the straighter
+  knee within 20 degrees of straight, the trunk within 20 of upright and the hips 0.6 of a leg above the floor, the push press's line (two
+  of Kd's own floor videos, sitting up with the legs straight, read as standing tall without it); the snatch reads all three only where the
+  camera sees them. Nothing is asked of the arms: at the top of a swing the bell floats anywhere from the chest to the eyes.
+- **The swing's lines**, each but two set from a stated reason: depth, the trunk at least 24 degrees forward (fitted, a quarter of the way
+  back from the shallowest swing, 32.89; "Go lower to count."); "bell swings back" at the bottom, the arm pointing back at least 23 degrees
+  from hanging (half way from a hang power clean's bar hanging at the thighs, 13.1, to the least a swing's arm points back, 34.67); "bell
+  rises" after the bottom, at least 58 (half way from a deadlift's arms, 43, to the lowest swing top, 72.80); "bell below overhead" after the
+  bottom, at most 142 (half way from the highest swing, 124.77, the blonde woman's bell at her eyes, to the lowest snatch lockout, 158.73);
+  "hands low" at the bottom, the lower hand at most 1.13 of a leg up, which the camera must see or the rep is another movement (half way from
+  the highest swing's, 1.08, to an arms-forward squat's 1.19 and a good morning's 1.20; a good morning's hands hidden behind the head read
+  nothing); and "hips sink little" (fitted, 0.36 of a leg). The arm and hand lines the camera must see, or the rep is another movement, silent (under a passer-by, deadlifts and one of Kd's floor videos whose arms it hid were told to keep the whole body in view). Each line keeps out one movement measured on the videos: the hang power clean,
+  the deadlifts, the good mornings with the hands shown and hidden, the squats, the snatch.
+- **The snatch's lines:** the swing's depth, hands and hips (its "hips sink little" set from the swing's six people too, `alsoFrom`); "arm
+  overhead" after the bottom at least 142, the swing's line the other way; "arm hangs" at the bottom, the bell arm at most 91 from hanging
+  (half way from the most a snatch's points back, 45.90, to a bench presser's arms pressing up as a passer-by jolts his reading, 136.6, his old
+  reference filmed from his feet); both arm lines the camera must see, or the rep is another movement, silent (under a passer-by a swing's arm
+  hidden after its bottom was told "Keep your whole body in view."). With its one setting person every line is from its reason or the swing's
+  people, so his four snatches are counted by lines he set none of.
+- **The moment after:** the swing reads a second past its rep (its bell tops 0.3 to 0.5 s after the trunk stands, a snatch's 0.6 to 0.8), as
+  the thruster does; the snatch 1.5 s, the most a movement may (its bell locks out 1.2 to 1.4 s after the trunk stands done twice as slowly),
+  so its count comes as the bell drops.
+- **What every movement gets:** a reading "after the bottom" with "at most" is the most it reached there (until now the least, which no
+  movement read: a bell passing overhead read as kept under the line, drawn in `swings.test.ts`); and `movement-check` sets a line from its
+  stated reason with no rep of the movement's own to read it (the snatch with its one setting person left out).
+- **What the camera does not check** (each on its page, with why): every mistake of the three files (31 in all), so the camera counts the
+  three and coaches none yet: no folder holds a wrong-form video. Refused by the counting, silent: squatting the swing or the hike (the hips
+  sinking past 0.36), the swing taken overhead, a snatch stopped short of overhead. Not seen or not set from these videos: the back's shape,
+  the head, leaning back at the top (the trunk's lean has no direction standing, 54k-ii), the arms doing the work, the bell's path and its
+  landing on the forearm, the hike, twisting and leaning sideways, the shoulder pulled or shrugged, the wrist, the grip, the free arm and the
+  weight.
+- **Measured:** as filmed every judged set counts by eye under its own files, with each person left out, nothing marked and the coach saying
+  only the count; the two swings' files count each other's sets (twins); under every replay that must hold every swing and snatch counts by
+  eye (a passer-by hides at most the rep it covers, silently: a swing or snatch whose arm the camera cannot see is another movement); each reference exact under every held replay and
+  from a phone on the floor; every other movement's video counts 0 under both, as filmed and under every held replay, but the rows written
+  (below); every swing and snatch counts 0 under the deadlift, the good morning, the hip extension, the squat, the lunge, the push press, the
+  press and the thruster, as filmed. The phone's own reading of all 9 (the 4 new on Kd's phone, 88 s) counts, marks and says what the laptop
+  does under the three files, the deadlift and the good morning.
+- **The lock and the turn:** both movements' sets stay inside the lock's room (0.43 m and 1.15 times at most against 0.95 and 1.35, 104 sets)
+  and are held inside it; the turn's number stays 50 with them (2022 sets, the furthest 31.2 degrees).
+- **Limits, in plain sight, each written on its video:** facing the phone a hinge leans its trunk straight at it, which the picture refuses
+  from about 40 degrees in 3D, and a rep begins only on the picture's own reading of the drive (54l-i's finding), so the woman snatching
+  facing the phone counts 0 of 2, silent: the swing and the snatch are counted side on or half turned, where their clips stand the phone (a
+  phone in front is also in the bell's path). Under the swing, the bearded man's snatch done twice as slowly, his lockout past the swing's
+  second, counts two. Under the snatch, whose standing reads the knees and hips only where seen, four videos whose body leaves the picture
+  mid-rep (two Romanian deadlifts fading out, two of Kd's floor videos ending at the phone) are told "Keep your whole body in view.", never a
+  count; the swing tells the white-room Romanian deadlift so. The snatch rests on one judged man. Try the camera has the three; none has a
+  Library page yet.
+
 ### 12.6 The coach's voice (added to §11.8)
 
 **Amended 2026-12-16 and 2026-12-17 (Kd, `rulings/2026-12-16-53j-plan.md`, `rulings/2026-12-17-53j.md`):** encouragement and an

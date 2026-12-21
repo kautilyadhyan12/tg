@@ -147,6 +147,12 @@ const SQUAT_COUNTS_A_THRUSTER =
   "the bar the camera cannot tell a thruster from a squat whose arms rise overhead as the person stands (Kd's own, usual_v11 30 to 39 s): " +
   "the arm's climb from the bottom, the elbows' straightening, both together and the elbows' bend at the bottom all overlap, and a proper " +
   "squat refused is the counter's fault.";
+/** Under the kettlebell snatch (54t-i), a body lost in the middle of a rep the snatch had begun: its standing reads the knees and the
+ *  hips only where the camera sees them (the bearded man's feet are below the picture), so it begins a rep where the swing does not,
+ *  and the camera says what it says to any rep it loses. Written on each video, never a count. */
+const SNATCH_LOSES = (what: string): string =>
+  `54t-i: ${what}, and the kettlebell snatch, whose drive is the trunk's lean and whose standing reads the knees and hips only where ` +
+  'seen, has begun a rep: the body lost before it is back up, it is told "Keep your whole body in view.", as any rep the camera loses is, and counted 0.';
 const floorOther = (label: string, phone: "floor" | "raised", view: View, seen: string): MovementVideo => ({ ...other(`movement-points/${label}`, FLOOR_PERSON, view, seen), ...(phone === "floor" ? { floor: true } : {}) });
 
 export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
@@ -973,6 +979,14 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     view: "side",
     reps: null,
     sets: false,
+    under: {
+      "kettlebell-snatch": { told: SNATCH_LOSES("the picture fades to white at 5.9 s as she bends again") },
+      swing: {
+        told:
+          "54t-i: the picture fades to white at 5.9 s as she bends again, and the swing, whose drive is the trunk's lean, has begun a rep: the body lost before it " +
+          "is back up, it is told \"Keep your whole body in view.\", as any rep the camera loses is, and counted 0.",
+      },
+    },
     seen:
       "2026-12-10 (54l; Kd's Straight barbell/Barbell Romanian Deadlift1, the reference the clip members are shown was made from): the one woman, side on and a little to the phone, facing right, filmed by a hand. " +
       "She is at the bottom as it begins (0 to 1.7 s), stands (2.0 to 4.0) and is bending again (4.3 to 5.6) as the picture fades to white (5.9): no whole rep from standing, and the camera slides up to 11 cm a second (1.0 to 3.5 s). Reported, never judged.",
@@ -984,6 +998,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     view: "between",
     reps: null,
     sets: false,
+    under: { "kettlebell-snatch": { told: SNATCH_LOSES("the picture fades to black from 12.2 s as he bends again") } },
     seen:
       "2026-12-10 (54l; Kd's Straight barbell/Barbell Romanian Deadlift): the one man, half turned to the phone, green plates, filmed by a hand that slides up to 11 cm a second three times (4.2 to 11.5 s). " +
       "He is bent over as it begins (0 to 2.6 s), stands (3.6 to 4.6), bends (5.0 to 7.0), stands (7.3 to 8.9), bends (9.2 to 10.6), stands (10.9 to 11.9) and is bending as it fades to black (12.2 to 13.5): reported, never judged.",
@@ -3338,8 +3353,169 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "4.6, where it is played from; pressed 5.0 to 5.6, overhead 6.0 to 6.6, lowered 7.0 to 7.3, at rest on his back 7.3 to 8.6, pressed 9.0 to 9.3, overhead 9.5 to 10.0, and back " +
       "on his back 10.6 to 12.0: two.",
   },
+  {
+    file: "movement-points/swing_kettlebell",
+    movement: "swing",
+    person: "woman, two-handed swing, blonde",
+    view: "side",
+    reps: 3,
+    sets: true,
+    sha256: "022272884c1bf5d0b7aaabeb62bd536086cdc31c4a88bdb015cb1a8621a62997",
+    seen:
+      "2026-12-21 (54t-i; Kd's Kettlebells/Two-Handed Kettlebell Swing.mp4, the video the clip members are shown was made from): the one woman side on facing the picture's left, " +
+      "blonde, a blue-grey T-shirt and black shorts, a wooden wall, one kettlebell in both hands, a play button over her as it begins. Bent over the bell on the floor as it begins, " +
+      "she hikes it back (0.9 to 1.7 s) and swings it up: the bell at the top 2.3 to 2.8, between her legs 3.3 to 3.5, at the top 4.1 to 4.4, between her legs 5.0 to 5.1, at the top " +
+      "5.8 to 6.1, between her legs 6.7 to 6.8, at the top 7.4 to 7.7; she swings it back once more (8.3 to 8.5) and parks it on the floor, bent over it to the end: three, from the " +
+      "first top (the first swing begins low, as a video begun bent over is counted).",
+  },
+  {
+    file: "movement-points/fresh_swing_kettlebell_1",
+    movement: "swing",
+    person: "man, two-handed swing, grey T-shirt",
+    view: "between",
+    reps: 2,
+    sets: true,
+    sha256: "e535ac7214152b56f3ab7c90da36b48abbf56f49b21e75d4f74049192f3395bc",
+    seen:
+      "2026-12-21 (54t-i; Kd's Kettlebells/Two-Handed Kettlebell Swing1): the one man half turned to the phone, a grey T-shirt and navy shorts, barefoot, a chequered bench and " +
+      "surfboards behind him, one kettlebell in both hands, a play button over him as it begins. Hiking the bell as it begins (0 to 0.4 s), the bell at the top 0.9 to 1.2, between " +
+      "his legs 1.8 to 1.9, at the top 2.6 to 2.8, between his legs 3.4 to 3.6, and at the top as it ends (4.0 to 4.35): two, from the first top.",
+  },
+  {
+    file: "movement-points/fresh_swing_kettlebell_2",
+    movement: "swing",
+    person: "woman, two-handed swing, pink top",
+    view: "side",
+    reps: 3,
+    sets: true,
+    sha256: "cc779e218e81536f6ac8528338a9bc1ff4510243a54bca4a372d96b45c2dcd04",
+    seen:
+      "2026-12-21 (54t-i; Kd's Kettlebells/Two-Handed Kettlebell Swing2): the one woman side on facing the picture's left, a pink top, olive shorts and white socks, a rack behind " +
+      "her, one kettlebell in both hands, a play button over her as it begins. The bell at the top as it begins (0 to 0.6 s), between her legs 1.2 to 1.4, at the top 1.9 to 2.2, " +
+      "between her legs 2.8 to 2.9, at the top 3.5 to 3.7, between her legs 4.4 to 4.5, and at the top as it ends (5.1 to 5.4): three.",
+  },
+  {
+    file: "movement-points/fresh_swing_one_hand",
+    movement: "swing",
+    cut: [0, 4.4],
+    person: "man, one-handed swing, ThinkFit",
+    view: "side",
+    reps: 1,
+    sets: true,
+    sha256: "82e7e9be5f722088e1e0f3a473fecc2e5c98c77ede329d42ae331e04297daeb9",
+    seen:
+      "2026-12-21 (54t-i; Kd's Kettlebells/One-Handed Kettlebell Swing.mp4): the one man side on facing the picture's right, a black T-shirt and blue shorts, barefoot on green turf " +
+      "before a \"THINKFIT\" wall, one pink kettlebell in his right hand, his free arm thrown back at each bottom, a play button over him at 0.5 to 1.0 s. Half bent over the bell as it " +
+      "begins (0 to 0.37 s: his trunk 21 degrees forward, his knees 129 to 143), between his legs 0.5 to 0.7, at the top 1.3 to 1.5, between his legs 2.2 to 2.3, at the top 3.0 to " +
+      "3.2, and between his legs 4.1 to 4.4; the video jumps to another take at 4.43 s (him facing the phone, the bell on the floor), played to 4.4: one, from the first top (the " +
+      "first swing begins half bent, never standing).",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54t-i, 2026-12-21: filmed by a hand that slides up to 8 cm a second from 1.0 to 2.4 s and drifts 4 cm after, never turning. The swing is counted from the trunk's lean " +
+        "and read on the arms' lean, angles a camera sliding beside him does not change; the heights it reads stand on his own feet in each picture.",
+    },
+  },
+  {
+    file: "movement-points/swing_one_hand_1",
+    movement: "swing",
+    person: "man, one-handed swing, by a window",
+    view: "between",
+    reps: 2,
+    sets: true,
+    sha256: "3d8db3e57aeb7d4f4f3cbc9155b85eccf49fdd127b92daea56c89384d7d4121e",
+    seen:
+      "2026-12-21 (54t-i; Kd's Kettlebells/One-Handed Kettlebell Swing1): the one man half turned to the phone, a navy T-shirt and black shorts, green shoes, a shuttered window " +
+      "behind him, one kettlebell in his right hand, his free arm thrown back at each bottom, a play button over him as it begins. Rising from a swing as it begins (0 to 0.3 s), the " +
+      "bell at the top 0.7 to 0.9, between his legs 1.5 to 1.7, at the top 2.3 to 2.5, between his legs 3.2 to 3.3, and at the top as it ends (3.9 to 4.16): two, from the first top.",
+  },
+  {
+    file: "movement-points/swing_one_hand_2",
+    movement: "swing",
+    cut: [0.6, 4.16],
+    person: "man, one-handed swing, drawn",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "d6df71cb97b53463895084dd9368ba00df856b14787bf167bb8f910409082813",
+    seen:
+      "2026-12-21 (54t-i; Kd's Kettlebells/One-Handed Kettlebell Swing2, the video the clip members are shown was made from): a drawn, computer-made man side on facing the " +
+      "picture's left, turned a little to the phone, a black T-shirt and red shorts, in a white room with windows and a blue ball, one kettlebell in his left hand, the free arm " +
+      "hanging, \"ing\" of a caption at the picture's left, a play button over him to 0.6 s, where it is played from (the model put his head wrong under it). Rising from the bell " +
+      "between his legs at 0.6, the bell at the top 1.0 to 1.2, between his legs 1.8 to 2.0, at the top 2.6 to 2.8, between his legs 3.5 to 3.6, and rising to the top as it ends " +
+      "(4.0 to 4.16): two, from the first top.",
+  },
+  {
+    file: "movement-points/fresh_snatch_kettlebell",
+    movement: "kettlebell-snatch",
+    person: "man, kettlebell snatch, beard",
+    view: "side",
+    reps: 4,
+    sets: true,
+    under: {
+      swing: {
+        replayOpen: {
+          replays: ["twice as slow"],
+          why:
+            "54t-i: done twice as slowly his bell locks out overhead 1.2 to 1.4 s after he stands, past the swing's one second's look after a rep (its own bell " +
+            "tops 0.3 to 0.5 s after), so the swing reads his arm rising to 134 and 138 degrees, under its 142, and counts two of his four. A kettlebell snatch " +
+            "cannot be done twice as slowly: its bell is carried up by the hips' snap (the research file: \"Snap your hips\"); as filmed, and 1.5 times as slowly, " +
+            "every one is another movement under the swing, silent.",
+        },
+      },
+    },
+    sha256: "1164f94d03cb7cae9e8a47a1a05117996c95a858523b72687966662f67c7cee0",
+    seen:
+      "2026-12-21 (54t-i; Kd's Kettlebells/Kettlebell Snatch.mp4, the video the clip members are shown was made from): the one man side on facing the picture's right, a beard " +
+      "and a long bun, a grey T-shirt and black trousers, before a \"SWING THIS KETTLEBELL STUDIO\" banner, one kettlebell in his right hand, a caption \"Swing This KB Snatch Tips\" " +
+      "at the bottom, a play button over him at 0.3 to 0.7 s; his feet below the picture nearly all through, the bell above it at each lockout. Overhead as it begins (0 to 0.6 s), " +
+      "between his legs 1.5 to 1.6, overhead 2.3 to 2.8, between his legs 3.5 to 3.7, overhead 4.4 to 4.7, between his legs 5.5 to 5.6, overhead 6.3 to 6.7, between his legs " +
+      "7.5 to 7.6, overhead 8.3 to 8.7 as it ends: four.",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54t-i, 2026-12-21: filmed by a hand that drifts 13 cm over the 8.7 s, slowly, second by second. The snatch is counted from the trunk's lean and read on the arm's lean and " +
+        "the elbow, angles a camera drifting beside him does not change; with his feet below the picture no height is read, and none decides.",
+    },
+  },
+  {
+    file: "movement-points/snatch_kettlebell_1",
+    movement: "kettlebell-snatch",
+    person: "man, kettlebell snatch, beanie",
+    view: "front",
+    reps: null,
+    sets: false,
+    seen:
+      "2026-12-21 (54t-i; Kd's Kettlebells/Kettlebell Snatch1): the one man facing the phone, shirtless, a red-trimmed black beanie, grey shorts and red shoes, a rack and green " +
+      "plates beside him and people training behind him, one kettlebell in his right hand, a play button over him as it begins. Hiking the bell from the floor as it begins (0 to " +
+      "0.4 s, the first snatch begun low), overhead 1.3 to 2.3, between his legs 2.9 to 3.1, overhead 3.9 to 4.4, between his legs 5.4 to 5.6, overhead 6.3 to 7.0, and between " +
+      "his legs 7.6 to 7.8 as it ends: two by eye. Reported, never judged: the hand-held camera follows him closer, sliding up to 24 cm a second from 0.6 s, and his feet leave " +
+      "the picture at times after 2.5 s, so the floor every height stands on moves with it (his hands read 1.79 legs up at the bottom of his first snatch); the model also finds " +
+      "nobody at 5.53 and 7.93 s.",
+  },
+  {
+    file: "movement-points/snatch_kettlebell_2",
+    movement: "kettlebell-snatch",
+    person: "woman, kettlebell snatch, maroon leggings",
+    view: "front",
+    reps: 2,
+    sets: false,
+    under: {
+      "kettlebell-snatch": {
+        open:
+          "54t-i: facing the phone her trunk leans straight at it, and the picture refuses its lean from 40 degrees in 3D on (the deadlift's finding, 54l-i): a rep " +
+          "begins only on the picture's own reading of the drive, so no snatch begins, and her small sways at lockout, 13 to 14 degrees, are no snatch either (her " +
+          "two counted 0, nothing said). The snatch, as the swing, is counted side on or half turned, where its clip and its reference stand the phone (the bell " +
+          "swung towards a phone in front is also in its path). She sets no number: her sways would set them from nothing.",
+      },
+    },
+    seen:
+      "2026-12-21 (54t-i; Kd's Kettlebells/Kettlebell Snatch2): the one woman facing the phone, a black T-shirt and maroon leggings, windows and plants behind her, one kettlebell " +
+      "in her right hand, the free arm held out to her side, a caption \"THE SNATCH DROP\" at the bottom from 0.3 s, a play button over her as it begins. The bell rising from her " +
+      "shoulder as it begins (0 to 0.3 s), overhead 0.6 to 1.0, between her legs 1.7 to 1.8, overhead 2.6 to 3.1, between her legs 3.8 to 4.0, and overhead 4.7 to 4.9 as it " +
+      "ends: two.",
+  },
   // ── Every other movement: 0 and silence ──────────────────────────────────────────────────────────────
-  other("movement-points/swing_kettlebell", "kettlebell swing", "side", "A two-handed kettlebell swing."),
   other("movement-points/row_barbell", "barbell row", "side", "A bent-over barbell row."),
   {
     file: "movement-points/split_squat_smith",
@@ -3516,10 +3692,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   other("movement-points/halo_kettlebell", "kettlebell halo", "front", "A kettlebell halo."),
   other("movement-points/halo_plate", "weight-plate halo", "front", "2026-12-02 (54d), 16 frames drawn: Kd's Weight-Plate Halo, the one woman facing the phone, the plate circled round her head with her elbows bent, its sides at her chest between circles."),
   other("body-points/bicycle_crunch_reference", "Kd's bicycle crunch", "side", "Kd's bicycle crunch reference, on the floor."),
-  other("movement-points/fresh_swing_kettlebell_1", "fresh: two-handed kettlebell swing, 1", "between", "Fresh: a two-handed kettlebell swing."),
-  other("movement-points/fresh_swing_kettlebell_2", "fresh: two-handed kettlebell swing, 2", "between", "Fresh: a two-handed kettlebell swing."),
-  other("movement-points/fresh_swing_one_hand", "fresh: one-handed kettlebell swing, one", "side", "Fresh: a one-handed kettlebell swing."),
-  other("movement-points/fresh_snatch_kettlebell", "fresh: kettlebell snatch, one", "side", "Fresh: a kettlebell snatch."),
   other("movement-points/fresh_row_kettlebell", "fresh: one-arm kettlebell row, one", "side", "Fresh: a one-arm kettlebell row."),
   other("movement-points/fresh_step_up_dumbbell_0", "fresh: woman rowing a dumbbell by a box", "side", "Fresh (Kd's first Dumbbell Step-Up.mp4, no longer in his folder): a woman bent over beside a box rowing a dumbbell with one arm for most of it, stepping a foot onto the box in its last second."),
   {
@@ -3590,7 +3762,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   },
   {
     ...floorOther("usual_v08", "floor", "side", "The phone on the floor, upright; barefoot: he sits on a chair side on, gets up, sits (a chair squat's movement: 54)."),
-    under: { curl: { told: "Told \"Curl all the way up to count.\" under the curl with 15 or 8 pictures a second, pictures dropped unevenly, the chip's gap, or played slower or twice as slowly, never as filmed: getting up from the chair he swings a forearm up to 63 to 66 degrees from hanging, short of the curl's line, 78 (54m-i's limit, no job yet: its handoff, for Kd)." } },
+    under: { "kettlebell-snatch": { told: SNATCH_LOSES("as the video ends he walks to the phone and bends down to it, out of the picture from 18.1 s") }, curl: { told: "Told \"Curl all the way up to count.\" under the curl with 15 or 8 pictures a second, pictures dropped unevenly, the chip's gap, or played slower or twice as slowly, never as filmed: getting up from the chair he swings a forearm up to 63 to 66 degrees from hanging, short of the curl's line, 78 (54m-i's limit, no job yet: its handoff, for Kd)." } },
     open:
       "54, where the chair squat is made on the squat: sitting down on a chair and getting up is a chair squat's movement, which this list " +
       "counts as a twin of the squat (chair_squat_reference). Drawn 2026-11-25 (52d-i), a picture a second: he walks from the phone, sits at " +
@@ -3616,7 +3788,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     },
   },
   floorOther("usual_v09", "floor", "side", "The phone on the floor, upright: he stands at a chair, one leg lifted and bent."),
-  { ...floorOther("usual_v10", "floor", "side", "The phone on the floor, on its long side: he sits on a chair, gets up, sits (54)."), under: { curl: { told: "Told \"Curl all the way up to count.\" once under the curl with pictures dropped unevenly, or played slower or twice as slowly, never as filmed: as he gets up from the chair a forearm rises to 71 from hanging, the elbow bent, short of the curl's line, 78. No job yet (54m-i's handoff, for Kd)." } } },
+  { ...floorOther("usual_v10", "floor", "side", "The phone on the floor, on its long side: he sits on a chair, gets up, sits (54)."), under: { "kettlebell-snatch": { told: SNATCH_LOSES("as the video ends he comes to the phone, out of the picture from 24.8 s") }, curl: { told: "Told \"Curl all the way up to count.\" once under the curl with pictures dropped unevenly, or played slower or twice as slowly, never as filmed: as he gets up from the chair a forearm rises to 71 from hanging, the elbow bent, short of the curl's line, 78. No job yet (54m-i's handoff, for Kd)." } } },
   { ...floorOther("usual_v12", "raised", "between", "The phone raised, upright: he sits on a chair from the front and the side, stands, puts one knee on the chair."), under: { curl: { open: "Counted 4 under the curl: standing with one knee on the chair he waves his left hand, the forearm rising 79 to 154 degrees with the upper arm still: a curl's movement with no weight, and told \"Curl all the way up to count.\" four times as his hand rises short of the curl's line and \"Keep your upper body in view.\" once (54m-i's limit, no job yet (its handoff, for Kd): the camera cannot see a weight in the hand).", told: "Told \"Curl all the way up to count.\" four times under the curl as he waves his hand, the forearm rising short of the curl's line, and \"Keep your upper body in view.\" once as it goes out of sight (54m-i's limit, no job yet: its handoff, for Kd)." } } },
   {
     ...floorOther("usual_v13", "raised", "side", "The phone raised, on its long side: he lies on a bed, raises a leg, sits up."),
