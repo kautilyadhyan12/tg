@@ -968,7 +968,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 43d. [x] **The regional foods the list lacks**, merged 2026-12-21 (PR #867).
     - 43e. [x] **The Gym tab as drawn**, merged 2026-12-21 (PR #868).
     - 43f. [x] **The pages inside the Gym tab**, merged 2026-12-22 (PR #871).
-    - 43g. [ ] **One tick and one name when buying a monthly membership** (Kd, 2026-12-21, `rulings/2026-12-21-43f-ii.md`): Buy asks today for the agreement's tick and name AND a separate card tick; one tick whose sentence names the agreement, the card, the amount and that it repeats until cancelled. Risky (money, agreements). Feature folder 2.
+    - 43g. [x] **One tick and one name when buying a monthly membership** — merged 2026-12-22, PR #872 (`handoff/2026-12-22-43g.md`).
 42. [x] **Every time zone kept by a name every database knows** — merged 2026-12-08 (PR #773).
 41. **The iPhone version** (Kd, 2026-12-05, `rulings/2026-12-05-iphone-plan.md`; moved here from 21e-vi; `handoff/2026-12-05-iphone-plan.md` keeps the plan: read both before any plan). No iPhone and no Mac: GitHub's Mac builds it and runs Apple's simulator, free while the repository is public; ONE sitting with a borrowed iPhone after 41l; the Apple account ($99 a year, `RUNBOOK/apple-developer-account.md`), approved 2026-12-07; the two extra passes over paying once, after 41l-i, over both phones (21e-v; Kd, 2026-12-16, `rulings/2026-12-16-41l.md`). Built in two folders (Kd, 2026-12-10, `rulings/2026-12-10-41i.md`; since 2026-12-15, `rulings/2026-12-15-41b-iii.md`): feature folder 1 41i, feature folder 2 every other. Thirteen jobs:
     - 41a. [x] **The iPhone app builds and opens** — merged 2026-12-09 (PR #776).

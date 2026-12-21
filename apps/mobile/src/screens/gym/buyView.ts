@@ -45,10 +45,13 @@ export const NOT_READY = "Type the full name and tick the box to pay.";
 export const NOT_READY_WHO = "Choose who is signing, type the full name and tick the box to pay.";
 /** A repeating membership with the gym's agreement: ONE tick, whose sentence agrees to the agreement, named as its heading
  *  above names it, and then, word for word the server's, to the card's charges (Kd, 43g). A name of the gym's own takes
- *  "the" unless it already says whose it is ("Iron House's contract"). */
+ *  "the" unless it starts with "The" or with the business's own name and "'s" ("Iron House's contract"); "Women's
+ *  membership agreement" takes it. */
 export function agreeAndChargeWords(business: string, agreementName: string | null, charge: string): string {
   const heading = termsHeading(business, agreementName);
-  const named = agreementName === null || /['’]s\b/.test(heading) || /^the\b/i.test(heading) ? heading : `the ${heading}`;
+  const start = heading.toLowerCase();
+  const whose = [`${business.toLowerCase()}'s`, `${business.toLowerCase()}’s`].some((own) => start.startsWith(own));
+  const named = agreementName === null || whose || /^the\b/i.test(heading) ? heading : `the ${heading}`;
   return `I have read and agree to ${named} above. ${charge}`;
 }
 export const NOT_READY_CARD = "Tick the box to pay.";

@@ -66,6 +66,8 @@ describe("the one tick of a monthly line with the gym's agreement (43g)", () => 
       ["Iron House membership agreement", "I have read and agree to the Iron House membership agreement above."],
       ["Membership Agreement", "I have read and agree to the Membership Agreement above."],
       ["Iron House's contract", "I have read and agree to Iron House's contract above."],
+      ["Iron House’s contract", "I have read and agree to Iron House’s contract above."],
+      ["Women's membership agreement", "I have read and agree to the Women's membership agreement above."],
       ["The Iron House Agreement", "I have read and agree to The Iron House Agreement above."],
     ];
     for (const [name, head] of cases) expect(agreeAndChargeWords("Iron House", name, card)).toBe(`${head} ${card}`);
