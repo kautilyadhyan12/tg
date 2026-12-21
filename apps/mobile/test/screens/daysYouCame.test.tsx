@@ -7,6 +7,7 @@ import { PASS_PATH } from "../../src/screens/gym/Pass";
 import { dayIn, monthName, shiftMonth } from "../../src/screens/gym/visitsView";
 import type { Answer, Ask } from "../../src/session/calls";
 import { fakeServer, kept, memoryStore, tokens, type Reply } from "../kit";
+import { showPlace } from "./places";
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000" };
 const noWait = () => Promise.resolve();
@@ -96,6 +97,10 @@ describe("the worst thing: a place's days are its own, and a failed read never s
     await fireEvent.press(await gymTab());
     await waitFor(() => {
       expect(cameDays(IRON)).toEqual([dayName(thisMonth, 1, true)]);
+    });
+    // One place at a time on the Gym tab (43e).
+    await showPlace(MEERA.name);
+    await waitFor(() => {
       expect(cameDays(MEERA)).toEqual([dayName(thisMonth, 2, true)]);
     });
     expect(new Set(months.map((m) => m.gymId))).toEqual(new Set([IRON.id, MEERA.id]));

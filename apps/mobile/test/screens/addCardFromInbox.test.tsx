@@ -4,6 +4,7 @@ import { cardAgreementWords, myCardViewSchema, myMembershipResponseSchema } from
 import { App } from "../../src/App";
 import type { Ask } from "../../src/session/calls";
 import { fakeServer, kept, lost, memoryStore, tokens, type Reply, type Route } from "../kit";
+import { showPlace } from "./places";
 
 // Add card from a place's card request (ROADMAP Stage 5 item 20l): the message in the Inbox has Add card under it, which
 // opens My membership at that same place, on Add card where a card can be added there.
@@ -134,6 +135,7 @@ async function openInbox(ask: Ask, place: Place) {
   const tab = (await screen.findAllByRole("tab"))[3];
   if (tab === undefined) throw new Error("no fourth tab");
   await fireEvent.press(tab);
+  await showPlace(place.name);
   await fireEvent.press(await screen.findByLabelText(new RegExp(`^Inbox at ${place.name}`)));
 }
 const inbox = () => within(screen.getByTestId("inbox-page"));

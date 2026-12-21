@@ -225,7 +225,7 @@ describe("the messages", () => {
     );
     await openGym(server.ask);
     expect(await screen.findByLabelText("Inbox at Iron House, 2 new messages")).toBeTruthy();
-    expect(screen.getByText("Inbox (2)")).toBeTruthy();
+    expect(screen.getByText("2 new")).toBeTruthy();
     expect(screen.getByTestId("dot-Gym")).toBeTruthy();
     await fireEvent.press(screen.getByLabelText("Inbox at Iron House, 2 new messages"));
     const first = within(await page().findByTestId(`message-${M1}`));
@@ -267,6 +267,8 @@ describe("the messages", () => {
     expect(pinned.getByText("Pinned · 5 hours ago")).toBeTruthy();
     expect(page().queryByText(/No messages from/)).toBeNull();
     await fireEvent.press(page().getByLabelText("Back"));
+    // One place at a time on the Gym tab (43e).
+    await fireEvent.press(await screen.findByRole("radio", { name: "Lotus Yoga" }));
     await fireEvent.press(await screen.findByLabelText("Inbox at Lotus Yoga"));
     expect(await page().findByText("No messages from Lotus Yoga yet. When they send you one, it shows up here.")).toBeTruthy();
     expect(page().queryByTestId("inbox-pinned")).toBeNull();

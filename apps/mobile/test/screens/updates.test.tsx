@@ -11,6 +11,7 @@ import { GYM_POST_PHONE_PHOTO_MAX_BYTES, gymPostsResponseSchema } from "@app/sha
 import { App } from "../../src/App";
 import type { Ask } from "../../src/session/calls";
 import { RAVI, fakeServer, kept, lost, memoryStore, profile, refusal, tokens, type Reply } from "../kit";
+import { showPlace } from "./places";
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000" };
 const noWait = () => Promise.resolve();
@@ -84,6 +85,7 @@ async function openUpdates(ask: Ask, place: Place) {
   const tab = (await screen.findAllByRole("tab"))[3];
   if (tab === undefined) throw new Error("no fourth tab");
   await fireEvent.press(tab);
+  await showPlace(place.name);
   await fireEvent.press(await screen.findByLabelText(`Updates at ${place.name}`));
 }
 const page = () => within(screen.getByTestId("updates-page"));
@@ -122,6 +124,7 @@ describe("the worst thing: no other place's posts here, a blocked person's posts
     expect(server.paths().filter((path) => path.endsWith("/posts"))).toEqual([postsOf(LOTUS)]);
 
     await fireEvent.press(page().getByLabelText("Back"));
+    await showPlace(IRON.name);
     await fireEvent.press(await screen.findByLabelText(`Updates at ${IRON.name}`));
     expect(await page().findByText("Iron news")).toBeTruthy();
     expect(page().queryByText("Lotus news")).toBeNull();
@@ -155,6 +158,7 @@ describe("the worst thing: no other place's posts here, a blocked person's posts
       expect(server.paths()).toContain(postsOf(IRON));
     });
     await fireEvent.press(page().getByLabelText("Back"));
+    await showPlace(LOTUS.name);
     await fireEvent.press(await screen.findByLabelText(`Updates at ${LOTUS.name}`));
     expect(await page().findByText("Lotus news")).toBeTruthy();
     release({ status: 200, body: feed(IRON, [post(P1, { body: "Iron news" })]) });
@@ -313,6 +317,7 @@ describe("the posts, as the browser shows them", () => {
     await openUpdates(server.ask, IRON);
     expect(await page().findByText("Iron House hasn't posted anything yet.")).toBeTruthy();
     await fireEvent.press(page().getByLabelText("Back"));
+    await showPlace(LOTUS.name);
     await fireEvent.press(await screen.findByLabelText(`Updates at ${LOTUS.name}`));
     expect(await page().findByText("Lotus Yoga's updates aren't showing at the moment.")).toBeTruthy();
   });
@@ -1057,6 +1062,8 @@ describe("the worst thing for posting: a photo never goes up saying where it was
     expect(await page().findByRole("button", { name: "Finish your post" })).toBeTruthy();
     await fireEvent.press(page().getByLabelText("Back"));
 
+    await showPlace(LOTUS.name);
+
     await fireEvent.press(await screen.findByLabelText(`Updates at ${LOTUS.name}`));
     expect(await page().findByRole("button", { name: "Write a post" })).toBeTruthy();
     expect(page().queryByRole("button", { name: "Finish your post" })).toBeNull();
@@ -1074,6 +1081,7 @@ describe("the worst thing for posting: a photo never goes up saying where it was
     const tab = (await screen.findAllByRole("tab"))[3];
     if (tab === undefined) throw new Error("no fourth tab");
     await fireEvent.press(tab);
+    await showPlace(IRON.name);
     await fireEvent.press(await screen.findByLabelText(`Updates at ${IRON.name}`));
     expect(await page().findByRole("button", { name: "Write a post" })).toBeTruthy();
     expect(page().queryByRole("button", { name: "Finish your post" })).toBeNull();

@@ -6,6 +6,7 @@ import { NOT_PAID, PAY_CHECK, PAY_NO_ANSWER, PAY_NOT_OPENED, PAY_WAITING } from 
 import { PAY_AWAY } from "../../src/screens/gym/usePayInApp";
 import type { Ask } from "../../src/session/calls";
 import { fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
+import { showPlace } from "./places";
 
 // Pay what I owe, on the phone (ROADMAP Stage 5 item 20f). The server decides what can be paid and how a page ended
 // (`appPayments.routes.test.ts`); the phone offers Pay beside what is due, sends exactly what it showed to that place,
@@ -133,6 +134,7 @@ async function openMembership(ask: Ask, place: Place) {
   const tabs = (await screen.findAllByRole("tab"))[3];
   if (tabs === undefined) throw new Error("no fourth tab");
   await fireEvent.press(tabs);
+  await showPlace(place.name);
   await fireEvent.press(await screen.findByLabelText(`My membership at ${place.name}`));
 }
 const onPage = () => within(screen.getByTestId("membership-page"));
@@ -234,6 +236,7 @@ describe("what has Pay", () => {
     expect(onPage().queryByLabelText("Pay $29.00 for Off-peak Monthly")).toBeNull();
 
     await fireEvent.press(onPage().getByLabelText("Back"));
+    await showPlace(LOTUS.name);
     await fireEvent.press(await screen.findByLabelText(`My membership at ${LOTUS.name}`));
     expect(await onPage().findByText("Overdue: $49.00 · due 4 Nov 2026")).toBeTruthy();
     expect(onPage().queryByLabelText(/^Pay /)).toBeNull();
