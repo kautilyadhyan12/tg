@@ -365,7 +365,7 @@ export function GymScreen() {
             <Txt kind="small">
               {place.orgType === "personal_trainer" ? "Show your pass to your trainer when you arrive." : "Show your pass at the front desk when you arrive."}
             </Txt>
-            <Button label="Show my pass" icon="qr" wide onPress={() => { setPassOrgType(place.orgType); }} />
+            <Button label="Show my pass" wide onPress={() => { setPassOrgType(place.orgType); }} />
             <View style={styles.boxes}>
               <PictureBox
                 picture="gyminbox"
@@ -693,7 +693,8 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   place: { gap: 12 },
   // The eight things and Buy and Waiver, two to a row, as the Dashboard's boxes (43e).
-  boxes: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  // Clear of the main button's glow, as drawn.
+  boxes: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
   address: {
     flexDirection: "row",
     alignItems: "center",

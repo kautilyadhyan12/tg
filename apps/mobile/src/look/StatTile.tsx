@@ -42,10 +42,17 @@ export function PictureBox(props: { picture: PictureName | null; label: string; 
           <Image source={pictures[props.picture]} resizeMode="contain" style={styles.artFill} accessible={false} />
         </View>
       )}
-      {/* The Dashboard's shade: the words that run onto the picture still read. */}
-      {props.picture === null ? null : <View style={[StyleSheet.absoluteFill, styles.shade]} />}
-      <View style={styles.boxWords}>
-        <Txt kind="h3">{props.label}</Txt>
+      {/* The words keep to the box's left, clear of the picture, on two lines where they need them. */}
+      <View style={[styles.boxWords, props.picture === null ? null : styles.besidePicture]}>
+        {/* Each word of the name whole, the next line taking a word that does not fit; a word too long for the box's
+            words on its own grows smaller to fit, never cut in two ("Leaderboa / rd", Kd's click-through of 43e). */}
+        <View style={styles.nameWords}>
+          {props.label.split(" ").filter((word) => word !== "").map((word, at) => (
+            <Txt key={`${String(at)}-${word}`} kind="h3" fit numberOfLines={1} style={styles.nameWord}>
+              {word}
+            </Txt>
+          ))}
+        </View>
         {props.line === undefined ? null : (
           <Txt kind="small" style={styles.boxLine}>
             {props.line}
@@ -75,8 +82,10 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   boxArt: { position: "absolute", top: 0, bottom: 0, right: 4, width: "40%" },
-  // The words lie over the picture, never under it, as drawn.
-  boxWords: { zIndex: 1, elevation: 1, gap: 2 },
+  boxWords: { gap: 2 },
+  besidePicture: { maxWidth: "56%" },
+  nameWords: { flexDirection: "row", flexWrap: "wrap", columnGap: 5 },
+  nameWord: { flexShrink: 1 },
   boxLine: { fontSize: 12, lineHeight: 16 },
   pressed: { opacity: 0.85 },
 });
