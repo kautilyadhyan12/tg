@@ -334,6 +334,7 @@ function ClassesBody({ place, onClose, bottom, onSignAgreement, readAgain }: { p
             {days.map((d) => (
               <View
                 key={d.day}
+                testID={`day-${d.day}`}
                 style={styles.day}
                 onLayout={(e) => {
                   dayAt.current.set(d.day, e.nativeEvent.layout.y);

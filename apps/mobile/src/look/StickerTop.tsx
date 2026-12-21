@@ -156,7 +156,9 @@ const styles = StyleSheet.create({
   back: {
     position: "absolute",
     zIndex: 3,
+    // Held over the list on Android too; the elevation casts no shadow.
     elevation: 3,
+    shadowColor: "transparent",
     left: sizes.edge,
     width: sizes.press,
     height: sizes.press,
@@ -171,6 +173,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     zIndex: 2,
     elevation: 2,
+    shadowColor: "transparent",
     top: 0,
     left: 0,
     right: 0,

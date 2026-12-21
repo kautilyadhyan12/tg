@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
-import { Platform } from "react-native";
+import { FlatList, Platform, ScrollView } from "react-native";
 import { applePushPayload } from "@app/shared";
 import { App } from "../../src/App";
 import { PUSH_TASK, drawPush, startPushTask } from "../../src/notifications/drawn";
@@ -447,6 +447,24 @@ describe("a tapped notification about a place", () => {
     expect(server.urls.filter((url) => url.includes("/member-classes"))[0]).toContain("week=2");
   });
 
+  it("the class a notification opened lands under the Back bar, never behind it (43f-ii)", async () => {
+    const scrolled = jest.fn();
+    jest.spyOn(ScrollView.prototype as unknown as { scrollTo: (o: unknown) => void }, "scrollTo").mockImplementation(scrolled);
+    notifications.permission = YES;
+    await open(watched());
+    await act(async () => {
+      for (const tap of notifications.taps) tap(placeTap(IRON.id, "class", SESSION, daysOn(15)));
+      await Promise.resolve();
+    });
+    const page = within(await screen.findByTestId("classes-page"));
+    await page.findByText("Morning Flow");
+    // Its day drawn 500 down the list, the class first in it: the day's heading is scrolled to, less the bar's 64 (12 + 44 + 8,
+    // no clock strip in the test).
+    await fireEvent(page.getByTestId("day-2099-11-16"), "layout", { nativeEvent: { layout: { x: 0, y: 500, width: 390, height: 200 } } });
+    await fireEvent(page.getByTestId("classes-asked"), "layout", { nativeEvent: { layout: { x: 0, y: 30, width: 390, height: 120 } } });
+    expect(scrolled.mock.calls).toEqual([[{ y: 436, animated: true }]]);
+  });
+
   it("a second tap while that gym's Classes is open moves it to the second class's week", async () => {
     notifications.permission = YES;
     const server = watched();
@@ -476,6 +494,19 @@ describe("a tapped notification about a place", () => {
     });
     expect(await within(await screen.findByTestId("events-page")).findByText("Saturday Open Day")).toBeTruthy();
     expect(screen.queryByTestId("inbox-page")).toBeNull();
+  });
+
+  it("the event a notification opened lands under the Back bar, never behind it (43f-ii)", async () => {
+    const toIndex = jest.fn();
+    jest.spyOn(FlatList.prototype as unknown as { scrollToIndex: (o: unknown) => void }, "scrollToIndex").mockImplementation(toIndex);
+    notifications.permission = YES;
+    await open(watched());
+    await act(async () => {
+      for (const tap of notifications.taps) tap(placeTap(IRON.id, "event", EVENT));
+      await Promise.resolve();
+    });
+    await within(await screen.findByTestId("events-page")).findByText("Saturday Open Day");
+    expect(toIndex).toHaveBeenCalledWith(expect.objectContaining({ viewOffset: 64 }));
   });
 
   it("the one that opened the app opens its class too", async () => {
