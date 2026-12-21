@@ -29,10 +29,13 @@ export function StickerTop({ sticker, eyebrow, title, bleed = false }: { sticker
       <Image testID="sticker-top-picture" source={pictures[sticker]} resizeMode="contain" style={[styles.sticker, { width: side, height: side }]} accessible={false} />
       <View style={styles.fade} />
       <View testID="picture-title" style={styles.words}>
-        <Txt kind="eyebrow" numberOfLines={1}>
+        {/* A shade behind the words: on a narrow phone the title runs over the sticker's foot. */}
+        <Txt kind="eyebrow" numberOfLines={1} style={styles.shade}>
           {eyebrow}
         </Txt>
-        <Txt kind="h1">{title}</Txt>
+        <Txt kind="h1" style={styles.shade}>
+          {title}
+        </Txt>
       </View>
     </View>
   );
@@ -142,6 +145,7 @@ const styles = StyleSheet.create({
   sticker: { position: "absolute", right: 0, bottom: 6 },
   fade: { position: "absolute", left: 0, right: 0, bottom: 0, height: 50, experimental_backgroundImage: `linear-gradient(180deg, ${colours.page}00, ${colours.page})` },
   words: { gap: 4 },
+  shade: { textShadowColor: colours.wordShadow, textShadowRadius: 8 },
   back: {
     position: "absolute",
     left: sizes.edge,
