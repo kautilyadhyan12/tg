@@ -392,9 +392,9 @@ describe("what is said, and shown", () => {
     expect(CAMERA_EXERCISES.filter((e) => e.spot === "free").map((e) => e.key).sort()).toEqual([
       "barbell-curl", "calf-raise", "dumbbell-calf-raise", "dumbbell-reverse-lunge", "dumbbell-romanian-deadlift", "dumbbell-shoulder-press",
       "goblet", "kettlebell-deadlift", "kettlebell-forward-lunge", "kettlebell-front-squat", "kettlebell-overhead-press", "kettlebell-push-press",
-      "kettlebell-thruster", "lunge", "overhead-triceps-extension", "plate-front-raise", "plate-goblet-squat", "plate-lunge", "plate-overhead-press",
-      "prisoner-squat", "pvc-front-squat", "pvc-overhead-squat", "pvc-snatch-grip-deadlift", "squat", "squat-jack", "squat-jump",
-      "standing-ez-bar-curl", "sumo-squat",
+      "kettlebell-snatch", "kettlebell-thruster", "lunge", "one-handed-kettlebell-swing", "overhead-triceps-extension", "plate-front-raise",
+      "plate-goblet-squat", "plate-lunge", "plate-overhead-press", "prisoner-squat", "pvc-front-squat", "pvc-overhead-squat",
+      "pvc-snatch-grip-deadlift", "squat", "squat-jack", "squat-jump", "standing-ez-bar-curl", "sumo-squat", "two-handed-kettlebell-swing",
     ]);
   });
 
@@ -408,7 +408,11 @@ describe("what is said, and shown", () => {
 
   it("each has a recorded line of its own, and the screen says the coach's first wording, but for the one too long to read", () => {
     const lines = (["place", "step back", "start position", "no reps"] as const).flatMap((line) =>
-      (["whole", "upper"] as const).flatMap((needs) => (["free", "fixed"] as const).flatMap((spot) => [true, false].map((picture) => guideWhen(line, { needs, spot }, picture)))),
+      (["whole", "upper"] as const).flatMap((needs) =>
+        (["free", "fixed"] as const).flatMap((spot) =>
+          ([undefined, "side on", "near hand"] as const).flatMap((side) => [true, false].map((picture) => guideWhen(line, { needs, spot, ...(side === undefined ? {} : { side }) }, picture))),
+        ),
+      ),
     );
     for (const when of lines) expect(VOICE.lines.filter((l) => l.when === when), when).toHaveLength(1);
     expect(adviceWords("no reps", { needs: "whole", spot: "free" }, true)).toBe(NO_REPS_WORDS);
@@ -418,8 +422,41 @@ describe("what is said, and shown", () => {
 
   it("no line says a phone matches a picture, or that the angle is wrong (Kd, 2026-12-17)", () => {
     const words = VOICE.lines.filter((l) => /^(place_phone|step_back|phone_back|start_position|no_reps)/.test(l.id)).flatMap((l) => l.wordings);
-    expect(words.length).toBe(22);
+    expect(words.length).toBe(26);
     for (const w of [...words, NO_REPS_WORDS]) expect(w).not.toMatch(/phone matches|match(es)? the picture|wrong/i);
-    for (const w of VOICE.lines.filter((l) => l.when.endsWith("alone")).flatMap((l) => l.wordings)) expect(w).not.toMatch(/picture/i);
+    for (const w of VOICE.lines.filter((l) => l.when.endsWith("alone") || l.when.endsWith("side on") || l.when.endsWith("near hand")).flatMap((l) => l.wordings)) expect(w).not.toMatch(/picture/i);
+  });
+
+  // 54t-i's round one (H1, H2): with no picture of its own, an exercise counted only side on is told so ("facing you" was false: a
+  // kettlebell snatch facing the phone counts 0 of 2), and a one-handed one counted side on is told to hold the bell in the hand
+  // nearer the phone (in the far hand the body hides the arm that holds it, and the camera counts nothing). With a picture, the
+  // picture shows where the phone goes.
+  it("where the phone goes, with no picture: side on for a swing, side on with the bell in the hand nearer it for a one-handed swing or a snatch", () => {
+    const placeOf = (key: string) => {
+      const e = CAMERA_EXERCISES.find((x) => x.key === key);
+      if (e === undefined) throw new Error(key);
+      return { needs: e.needs, spot: e.spot, ...(e.side === undefined ? {} : { side: e.side }) };
+    };
+    expect(["two-handed-kettlebell-swing", "one-handed-kettlebell-swing", "kettlebell-snatch", "squat"].map((k) => [k, guideWhen("place", placeOf(k), false), guideWhen("place", placeOf(k), true)])).toEqual([
+      ["two-handed-kettlebell-swing", "place the phone side on", "place the phone"],
+      ["one-handed-kettlebell-swing", "place the phone near hand", "place the phone"],
+      ["kettlebell-snatch", "place the phone near hand", "place the phone"],
+      ["squat", "place the phone alone", "place the phone"],
+    ]);
+    // No rep after a while (the re-check's L7): the same lines, said again, so a member who changed hands for the next set is told.
+    expect(["two-handed-kettlebell-swing", "one-handed-kettlebell-swing", "squat"].map((k) => [k, guideWhen("no reps", placeOf(k), false), guideWhen("no reps", placeOf(k), true)])).toEqual([
+      ["two-handed-kettlebell-swing", "place the phone side on", "no reps"],
+      ["one-handed-kettlebell-swing", "place the phone near hand", "no reps"],
+      ["squat", "no reps alone", "no reps"],
+    ]);
+    expect(adviceWords("no reps", placeOf("kettlebell-snatch"), false)).toBe("Stand side on to your phone, the bell in the hand nearer it.");
+    expect(wordsFor("place the phone side on")).toBe("Stand your phone a few steps away, side on to you.");
+    expect(wordsFor("place the phone near hand")).toBe("Stand side on to your phone, the bell in the hand nearer it.");
+    // Only these three say it yet: every other exercise keeps what it said.
+    expect(CAMERA_EXERCISES.filter((e) => e.side !== undefined).map((e) => [e.key, e.side])).toEqual([
+      ["two-handed-kettlebell-swing", "side on"],
+      ["one-handed-kettlebell-swing", "near hand"],
+      ["kettlebell-snatch", "near hand"],
+    ]);
   });
 });

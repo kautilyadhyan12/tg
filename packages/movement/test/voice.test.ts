@@ -141,7 +141,7 @@ describe("the lines file and the movement files agree", () => {
     expect(voiceGaps(VOICE, ruleWords(readFiles()))).toEqual([]);
   });
 
-  it("the sentences the files give, today: each exercise's how-to among them (54a; the squat jack's, 54b; the weight plates', 54c and 54d; the Smith machine's, 54f and 54g; the calf raises', 54h; the squats with a weight's, 54k-i; the overhead presses', 54k-ii; the lunges' and the step-up's, 54k-iii; the hip thrusts' and the decline sit-up's, 54k-iv; the deadlifts', 54l; the good morning's and the hip extension's, with its one correction, 54l-ii; the curls', 54m-i, with their elbows correction, 54m-i-b; the triceps extensions', 54m-ii; the bench presses', 54n-i; the push presses' and the jerks', 54s-i; the thrusters' and the Sots press's, 54s-ii; the upper body in view, for the arm exercises, 53l)", () => {
+  it("the sentences the files give, today: each exercise's how-to among them (54a; the squat jack's, 54b; the weight plates', 54c and 54d; the Smith machine's, 54f and 54g; the calf raises', 54h; the squats with a weight's, 54k-i; the overhead presses', 54k-ii; the lunges' and the step-up's, 54k-iii; the hip thrusts' and the decline sit-up's, 54k-iv; the deadlifts', 54l; the good morning's and the hip extension's, with its one correction, 54l-ii; the curls', 54m-i, with their elbows correction, 54m-i-b; the triceps extensions', 54m-ii; the bench presses', 54n-i; the push presses' and the jerks', 54s-i; the thrusters' and the Sots press's, 54s-ii; the kettlebell swings' and the snatch's, 54t-i; the upper body in view, for the arm exercises, 53l)", () => {
     expect(ruleWords(readFiles())).toEqual([
       "Ankles hooked under the pads. Lower the bar to your lower chest, then press it back up.",
       "Ankles hooked under the pads. Lower the dumbbells beside your lower chest, then press them back up.",
@@ -180,6 +180,8 @@ describe("the lines file and the movement files agree", () => {
       "Hands about shoulder-width apart, elbows tucked. Lower the bar to your lower chest, then press it back up.",
       "Hands behind your head, elbows wide. Push your hips back, chest up.",
       "Hands one and a half shoulder-widths apart. Lower the bar to your mid-chest, then press it back up.",
+      "Hike the bell back between your legs, then snap your hips and let it float to chest height.",
+      "Hike the bell back, snap your hips, and punch your hand through to a straight arm overhead.",
       "Hold a wall for balance if you need to. Rise onto your toes as high as you can, then lower slowly.",
       "Hold the angled grips, elbows at your sides. Curl to your upper chest and lower it slowly.",
       "Hold the bell at your chest with both hands. Squat down, then drive up and press it overhead.",
@@ -196,6 +198,7 @@ describe("the lines file and the movement files agree", () => {
       "Knees soft, weights against your thighs. Push your hips back and keep them close to your legs.",
       "Lie back on the bench, arms hanging straight. Keep your upper arms still and curl up.",
       "Lie back, arms straight up, palms facing in. Lower the weights beside your head, then straighten your arms.",
+      "One hand on the bell, shoulders square. Hike it back, snap your hips and let it float to chest height.",
       "Pad just below your hips, arms crossed. Bend at the hips, then rise until your body is straight.",
       "Pipe across the front of your shoulders, elbows up. Bend your knees and push your hips back together.",
       "Plant your whole foot on the box. Drive through your heel and stand tall on top.",
@@ -241,7 +244,7 @@ describe("the lines file and the movement files agree", () => {
 
   it("the script: every wording once, in parts of at most 12 as even as they can be, a pause written for Eleven v4 between two", () => {
     const parts = scriptParts(VOICE);
-    expect(parts.map((p) => p.length)).toEqual([...Array.from({ length: 25 }, () => 12), 3]);
+    expect(parts.map((p) => p.length)).toEqual([...Array.from({ length: 26 }, () => 12), 1]);
     expect(parts.flat().map((w) => w.words)).toEqual(wordingsOf(VOICE).map((w) => w.words));
     const text = scriptText(parts[0] ?? []);
     expect(text.split(PAUSE).length).toBe(12);

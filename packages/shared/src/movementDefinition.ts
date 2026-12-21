@@ -122,9 +122,10 @@ export const movementRuleSchema = z
      *  jump from the top is seen); or "before the bottom", over the moment before the rep began (`before` long) and the
      *  rep until its bottom, its furthest: a push press dips its knees and drives before the arms reach the top, the dip
      *  begun before the arms rise or as they start to (54s-i: a one-arm kettlebell presser lifts his elbows into the dip). Or
-     *  "after the bottom", from the rep's deepest frame on, over the way back up and the moment after the rep, its furthest
-     *  the way the rule asks (the most for "at least", the least for "at most"): a thruster's press finishes as its squat
-     *  stands, 0.03 s before to 0.30 s after the squat is back up (54s-ii). Or "before the depth", over the moment before the rep
+     *  "after the bottom", from the rep's deepest frame on, over the way back up and the moment after the rep, the most it
+     *  reached there, against either bound: a thruster's press finishes as its squat stands, 0.03 s before to 0.30 s after the
+     *  squat is back up (54s-ii); a swing's bell rises to the chest and never overhead, as a snatch's does (54t-i). Or "before the
+     *  depth", over the moment before the rep
      *  (`before` long) and the rep until it first goes as deep as its depth line, its furthest: a push press's dip is never a
      *  thruster's squat, which is over before the arms pass level (one woman's elbows rise in the rack as she sinks, and her rep
      *  begins in the squat), and a split jerk's own catch, the hips sinking into the split as the bar locks out, is no dip (54s-ii). */
