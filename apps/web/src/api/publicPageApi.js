@@ -29,9 +29,10 @@ function replyError(status, data) {
   return err;
 }
 
-/** The page's data the server wrote into this page before sending it (Q14-a): `{ page }`, its `page` null for a website
+/** The page's data the server wrote into this page before sending it (Q14-a): `{ page, drawn }`, its `page` null for a website
  *  nobody sees. Null when there is none, or none this page can read, or it is another business's: the website then asks for
- *  it, as it always did (the server that writes it was away, or older than the page). */
+ *  it, as it always did (the server that writes it was away, or older than the page). `drawn`: how the server drew the page
+ *  too, null where it did not. */
 export function writtenPage(slug, doc = document) {
   const block = doc.getElementById(WEBSITE_PAGE_DATA_ID);
   if (block === null) return null;
@@ -42,7 +43,7 @@ export function writtenPage(slug, doc = document) {
     return null;
   }
   const parsed = writtenWebsitePageSchema.safeParse(data);
-  return parsed.success && parsed.data.slug === slug ? { page: parsed.data.page } : null;
+  return parsed.success && parsed.data.slug === slug ? { page: parsed.data.page, drawn: parsed.data.drawn ?? null } : null;
 }
 
 /** `base`: where the api is, '' for the page's own address. */

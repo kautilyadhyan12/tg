@@ -1,0 +1,107 @@
+// A business's website drawn by the server before it is sent (Q14-a), beside what draws it (`apps/web/src/websiteDraw.test.jsx`):
+// a website is never stopped by its drawing, a failure tells the log nothing a business typed, and the visitor's language is
+// read from what browsers really send.
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+import type { WrittenWebsitePage } from "@app/shared";
+import { drawnWebsite, visitorLocale, withDrawing } from "../src/modules/orgs/gymPage/websiteDrawing.js";
+
+const folder = mkdtempSync(join(tmpdir(), "q14a-drawing-"));
+afterAll(() => {
+  rmSync(folder, { recursive: true, force: true });
+});
+const PAGE_FILE = join(folder, "gym.html");
+const naming = (file: string) => `<body><div id="root"><!--website-drawn:${file}--></div></body>`;
+const made = (file: string, code: string): string => {
+  writeFileSync(join(folder, file), code);
+  return naming(file);
+};
+const WRITTEN: WrittenWebsitePage = { slug: "iron-house", page: null, drawn: { at: "2026-12-22T10:00:00.000Z", locale: "en", embedded: false } };
+const logged = () => {
+  const said: string[] = [];
+  return { said, log: { error: (obj: object, msg: string) => void said.push(`${JSON.stringify(obj)} ${msg}`) } };
+};
+
+describe("a website drawn by the server", () => {
+  it("is drawn by the file its own page names, given what the page carries", async () => {
+    const { said, log } = logged();
+    const template = made("website-draw-good.mjs", "export const drawWebsite = (given) => `<p>${given.slug} ${given.drawn.locale}</p>`;");
+    expect(await drawnWebsite(template, PAGE_FILE, WRITTEN, log)).toBe("<p>iron-house en</p>");
+    expect(said).toEqual([]);
+  });
+
+  it("two builds at once: each page is drawn by its own build's file, never the other's", async () => {
+    const { log } = logged();
+    const older = made("website-draw-0ld.mjs", "export const drawWebsite = () => '<p>old</p>';");
+    const newer = made("website-draw-new.mjs", "export const drawWebsite = () => '<p>new</p>';");
+    const drawn = [];
+    for (const template of [older, newer, older]) drawn.push(await drawnWebsite(template, PAGE_FILE, WRITTEN, log));
+    expect(drawn).toEqual(["<p>old</p>", "<p>new</p>", "<p>old</p>"]);
+  });
+
+  it.each([
+    ["a page of a build before this", "<body><div id=\"root\"></div></body>"],
+    ["a page as Vite's own server has it", "<body><div id=\"root\"><!--website-drawn--></div></body>"],
+    ["a name that leaves the folder", naming("website-draw-x/../../../etc/passwd.mjs")],
+    ["another file of the site", naming("index.mjs")],
+  ])("is sent undrawn, with nothing said, by %s", async (_why, template) => {
+    const { said, log } = logged();
+    expect(await drawnWebsite(template, PAGE_FILE, WRITTEN, log)).toBeNull();
+    expect(said).toEqual([]);
+  });
+
+  it("is sent undrawn when the file is not there or draws nothing, said once; and drawn as soon as the file is there", async () => {
+    const { said, log } = logged();
+    const template = naming("website-draw-late.mjs");
+    expect(await drawnWebsite(template, PAGE_FILE, WRITTEN, log)).toBeNull();
+    expect(await drawnWebsite(template, PAGE_FILE, WRITTEN, log)).toBeNull();
+    expect(said).toHaveLength(1);
+    expect(said[0]).toContain("website-draw-late.mjs");
+    const other = logged();
+    expect(await drawnWebsite(made("website-draw-0ther.mjs", "export const somethingElse = 1;"), PAGE_FILE, WRITTEN, other.log)).toBeNull();
+    expect(await drawnWebsite(made("website-draw-empty.mjs", "export const drawWebsite = () => '';"), PAGE_FILE, WRITTEN, other.log)).toBeNull();
+    expect(other.said).toHaveLength(2);
+  });
+
+  it("a drawing that fails tells the log which website, and none of the words a business typed", async () => {
+    const { said, log } = logged();
+    const template = made("website-draw-fails.mjs", "export const drawWebsite = () => { throw new TypeError('call Asha on +91 98765 43210'); };");
+    expect(await drawnWebsite(template, PAGE_FILE, WRITTEN, log)).toBeNull();
+    expect(said).toHaveLength(1);
+    expect(said[0]).toContain("iron-house");
+    expect(said[0]).toContain("TypeError");
+    expect(said[0]).not.toContain("Asha");
+  });
+
+  it("is put in its place as it was drawn, a \"$\" only a \"$\", and nothing else of the page moves", () => {
+    expect(withDrawing(`a${naming("website-draw-x1.mjs")}b`, "<p>$& $' $` $1 $$</p>")).toBe(`a<body><div id="root"><p>$& $' $\` $1 $$</p></div></body>b`);
+    expect(withDrawing("<div id=\"root\"></div>", "<p>x</p>")).toBe("<div id=\"root\"></div>");
+  });
+});
+
+// The headers browsers send (MDN, "Accept-Language"; Chrome's, Safari's and Firefox's defaults), a link's preview reader, which
+// sends none, and what no browser sends.
+describe("the visitor's language", () => {
+  it.each([
+    ["en-US,en;q=0.9", "en-US"],
+    ["en-GB,en-US;q=0.9,en;q=0.8", "en-GB"],
+    ["en-IN,en-GB;q=0.9,en-US;q=0.8,en;q=0.7,hi;q=0.6", "en-IN"],
+    ["fr-CH, fr;q=0.9, en;q=0.8, de;q=0.7, *;q=0.5", "fr-CH"],
+    ["de", "de"],
+    ["zh-Hant-TW,zh;q=0.9", "zh-Hant-TW"],
+    ["en;q=0.5, pt-BR", "pt-BR"],
+    ["*", "en"],
+    ["de;q=0, fr", "fr"],
+    [undefined, "en"],
+    ["", "en"],
+    ["qq-QQ", "en"],
+    ["en_US", "en"],
+    [`"><script>alert(1)</script>`, "en"],
+    ["../../etc", "en"],
+    [`${"x".repeat(5000)},de`, "en"],
+  ])("%s", (header, locale) => {
+    expect(visitorLocale(header)).toBe(locale);
+  });
+});

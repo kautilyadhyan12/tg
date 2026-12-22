@@ -31,12 +31,21 @@ const PAGES = "https://pages.example.test";
 const PAGES_HOST = "pages.example.test";
 const TIMEOUT_MS = 180_000;
 
-// The built page as the website's build writes it (`apps/web/gym.html`), with its places to write into.
+// The built page as the website's build writes it (`apps/web/gym.html`), with its places to write into, and the file it names
+// to be drawn with (Q14-a): here a stand-in that says what it was given, its words escaped as React escapes them, and fails for
+// one business. What the real one draws is `apps/web/src/websiteDraw.test.jsx`'s.
 const folder = mkdtempSync(join(tmpdir(), "q6-website-"));
 const PAGE_FILE = join(folder, "gym.html");
 writeFileSync(
   PAGE_FILE,
-  `<!doctype html><html lang="en"><head><meta charset="UTF-8" /><title>Business website</title><!--website-head--></head><body><div id="root"></div><!--website-page--><script type="module" src="/assets/gym-abc.js"></script></body></html>`,
+  `<!doctype html><html lang="en"><head><meta charset="UTF-8" /><title>Business website</title><!--website-head--></head><body><div id="root"><!--website-drawn:website-draw-test.mjs--></div><!--website-page--><script type="module" src="/assets/gym-abc.js"></script></body></html>`,
+);
+writeFileSync(
+  join(folder, "website-draw-test.mjs"),
+  `export function drawWebsite(given) {
+    if (given.page !== null && given.page.headline === "CANNOT BE DRAWN") throw new Error("SECRET IN THE FAILURE " + given.page.name);
+    return "<main>" + JSON.stringify(given).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + "</main>";
+  }`,
 );
 
 const baseEnv = {
@@ -168,6 +177,13 @@ d("a business's website on its own address (real Postgres)", () => {
     return JSON.parse(found[0]?.[1] ?? "null");
   };
 
+  /** What the page was drawn from (Q14-a), as the stand-in wrote it in the page's own place; null when it came undrawn. */
+  const drawnFrom = (html: string): unknown => {
+    const root = /<div id="root">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "";
+    const found = /^<main>([^<]*)<\/main>$/.exec(root);
+    return found === null ? null : JSON.parse((found[1] ?? "").replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&"));
+  };
+
   beforeAll(async () => {
     await cleanup();
     await sql`
@@ -261,7 +277,8 @@ d("a business's website on its own address (real Postgres)", () => {
       expect(off.body).toContain("<title>Page not available</title>");
       expect(off.body).toContain(`<meta name="robots" content="noindex">`);
       for (const word of ["Iron", "Strength", "98765"]) expect(off.body).not.toContain(word);
-      expect(inside(off.body)).toEqual({ slug: gym.org.slug, page: null });
+      expect(inside(off.body)).toMatchObject({ slug: gym.org.slug, page: null });
+      expect(drawnFrom(off.body)).toEqual(inside(off.body));
       // And not on Google's list.
       expect((await get("/v1/public/sitemap.xml", {}, PAGES_HOST)).body).not.toContain(gym.org.slug);
     },
@@ -282,7 +299,9 @@ d("a business's website on its own address (real Postgres)", () => {
           const res = await website(one.org.slug, query);
           expect(res.statusCode).toBe(200);
           expect(res.headers["cache-control"]).toBe("no-store");
-          expect(inside(res.body), `${one.org.slug}${query}`).toEqual({ slug: one.org.slug, page: asked.page });
+          expect(inside(res.body), `${one.org.slug}${query}`).toMatchObject({ slug: one.org.slug, page: asked.page, drawn: { embedded: query === "?embed=1" } });
+          // Drawn from that very answer, so what is seen first can never differ from what the browser then draws.
+          expect(drawnFrom(res.body), `${one.org.slug}${query}`).toEqual(inside(res.body));
         }
         expect(asked.page.name).toBe(one.org.name);
       }
@@ -291,10 +310,38 @@ d("a business's website on its own address (real Postgres)", () => {
       // Not there, or an address no business can have: nothing kept either, and nothing written for a made-up address.
       const none = await website("no-such-business-q14a");
       expect(none.headers["cache-control"]).toBe("no-store");
-      expect(inside(none.body)).toEqual({ slug: "no-such-business-q14a", page: null });
+      expect(inside(none.body)).toMatchObject({ slug: "no-such-business-q14a", page: null });
       const bad = await get("/v1/public/pages/BAD_slug", {}, PAGES_HOST);
       expect(bad.body).not.toContain(`id="${WEBSITE_PAGE_DATA_ID}"`);
       expect(bad.body).not.toContain("BAD_slug");
+      expect(drawnFrom(bad.body)).toBeNull();
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    "a website arrives drawn (Q14-a): as it is saved now, in the visitor's language; one that cannot be drawn still arrives, undrawn, with its data",
+    async () => {
+      const owner = await makeUser("drawn-owner");
+      const gym = await makeOrg(owner.cookies, "Drawn Gym");
+      await saved(gym, owner.cookies, { headline: "The old words" });
+      const visit = (language?: string) =>
+        must(app).inject({ method: "GET", url: `/v1/public/pages/${gym.org.slug}`, remoteAddress: nextIp(), headers: { host: PAGES_HOST, ...(language === undefined ? {} : { "accept-language": language }) } });
+      expect(drawnFrom((await visit("de-DE,de;q=0.9,en;q=0.8")).body)).toMatchObject({ page: { headline: "The old words" }, drawn: { locale: "de-DE" } });
+      // Changed: the next visit is drawn with the new words, nothing of the old kept.
+      await saved(gym, owner.cookies, { headline: "The new words" });
+      const next = await visit();
+      expect(next.body).not.toContain("The old words");
+      expect(drawnFrom(next.body)).toMatchObject({ page: { headline: "The new words" }, drawn: { locale: "en" } });
+
+      await saved(gym, owner.cookies, { headline: "CANNOT BE DRAWN" });
+      const undrawn = await visit();
+      expect(undrawn.statusCode).toBe(200);
+      expect(drawnFrom(undrawn.body)).toBeNull();
+      expect(inside(undrawn.body)).toMatchObject({ slug: gym.org.slug, page: { headline: "CANNOT BE DRAWN" } });
+      // The browser is not told it was drawn, so it draws it; and nothing of the failure is in the page.
+      expect(inside(undrawn.body)).not.toHaveProperty("drawn");
+      expect(undrawn.body).not.toContain("SECRET IN THE FAILURE");
     },
     TIMEOUT_MS,
   );

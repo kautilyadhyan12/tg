@@ -45,7 +45,9 @@ describe('the page’s data inside the page (Q14-a)', () => {
 
   it('is read for this business’s own address, a page nobody sees as null', () => {
     expect(writtenPage('iron-house', holding(JSON.stringify({ slug: 'iron-house', page: PAGE }))).page).toMatchObject({ name: 'Iron House', city: 'Leeds' });
-    expect(writtenPage('iron-house', holding('{"slug":"iron-house","page":null}'))).toEqual({ page: null });
+    expect(writtenPage('iron-house', holding('{"slug":"iron-house","page":null}'))).toEqual({ page: null, drawn: null });
+    const drawn = { at: '2026-12-22T10:00:00.000Z', locale: 'en-GB', embedded: false };
+    expect(writtenPage('iron-house', holding(JSON.stringify({ slug: 'iron-house', page: null, drawn })))).toEqual({ page: null, drawn });
   });
 
   it.each([
@@ -62,7 +64,7 @@ describe('the page’s data inside the page (Q14-a)', () => {
 
   it('the built page keeps the places the server writes into, each once', () => {
     const html = readFileSync(new URL('../../gym.html', import.meta.url), 'utf8');
-    for (const place of ['<!--website-head-->', '<!--website-page-->']) expect(html.split(place), place).toHaveLength(2);
+    for (const place of ['<!--website-head-->', '<!--website-page-->', '<div id="root"><!--website-drawn--></div>']) expect(html.split(place), place).toHaveLength(2);
     expect(html.indexOf('<!--website-page-->')).toBeGreaterThan(html.indexOf('<div id="root">'));
   });
 });

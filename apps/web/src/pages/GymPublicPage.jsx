@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { ArrowRight, ArrowUp, Check, ChevronDown, Clock, Loader2, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import {
@@ -32,6 +32,7 @@ import { V, inputClass, inputStyle } from './pageFormLook';
 import { JoinReturn, PayOnline, PayOnlinePreview } from './WebsitePayOnline';
 import { paidParam } from './websiteJoinView';
 import { keepVisit, visitOf, withFrom, withoutFrom } from './websiteVisit';
+import { joinPlace, placeOf, readerOf, typedEarly, useLive } from './websiteDrawn';
 import './gymPage.css';
 
 // A gym's own page, `/gyms/{slug}` (ROADMAP 20c-iv-a; spec Part 3 §16.3): a menu bar with the gym's logo (Q2) or name, its
@@ -70,6 +71,23 @@ export function EnquiryForm({
   const [previewSaid, setPreviewSaid] = useState(false);
   const [sending, setSending] = useState(false);
   const [sentTo, setSentTo] = useState(null);
+  /** On a page the server drew (Q14-a) the form can be typed in before the code that sends it has come: Send waits for the
+   *  code, and what was typed is read from the boxes as it takes over, before anything is drawn again. */
+  const live = useLive();
+  const formRef = useRef(null);
+  useLayoutEffect(() => {
+    const box = (name) => formRef.current?.elements.namedItem(`${idPrefix}-${name}`);
+    const typed = typedEarly(EMPTY_ENQUIRY, {
+      fullName: box('name'),
+      email: box('email'),
+      phone: box('phone'),
+      source: box('source'),
+      message: box('message'),
+      mayEmail: box('may-email'),
+      trap: box('hp'),
+    });
+    if (typed !== null) setForm((f) => ({ ...f, ...typed }));
+  }, [idPrefix]);
   /** Sent, the form is replaced by a shorter line: it is brought into view, where a long form left the person below it. */
   const doneRef = useRef(null);
   useEffect(() => {
@@ -183,7 +201,7 @@ export function EnquiryForm({
     </Field>
   ) : null;
   return (
-    <form onSubmit={send} noValidate className="flex flex-col gap-4">
+    <form ref={formRef} onSubmit={send} noValidate className="flex flex-col gap-4">
       {/* On the website's Get in touch the four short fields sit two to a row where there is room, so the part is no taller
           than it need be (Kd, 2026-12-11: "now it is way too much big"); elsewhere the name has a row of its own. */}
       {wide ? (
@@ -223,7 +241,7 @@ export function EnquiryForm({
         </Field>
       ) : null}
       <label className="flex items-start gap-3 cursor-pointer">
-        <input type="checkbox" checked={form.mayEmail} onChange={set('mayEmail')} className="mt-1 w-4 h-4" style={{ accentColor: V.accent }} />
+        <input id={`${idPrefix}-may-email`} type="checkbox" checked={form.mayEmail} onChange={set('mayEmail')} className="mt-1 w-4 h-4" style={{ accentColor: V.accent }} />
         <span className="text-[16px]" style={{ color: V.ink }}>
           Happy to hear from {page.name} by email
           {form.mayEmail && noEmail ? (
@@ -252,7 +270,7 @@ export function EnquiryForm({
       ) : null}
       <button
         type="submit"
-        disabled={sending}
+        disabled={sending || !live}
         className="w-full py-3.5 text-[16px] font-semibold flex items-center justify-center gap-2 disabled:cursor-wait"
         style={{ background: V.fill, color: V.onFill, minHeight: 48, borderRadius: V.round }}
       >
@@ -282,10 +300,39 @@ function Jump({ to, className, children }) {
   );
 }
 
+/** A photo on the page. On a page the server drew (Q14-a) its place is kept, at its own shape, until the page's code has come:
+ *  on slow data a photo would take the line from that code, and Join's form would open later. */
+function PagePhoto({ photo, sizes, loading = undefined }) {
+  const live = useLive();
+  const [waited] = useState(!live);
+  const [came, setCame] = useState(false);
+  const { src, srcSet } = live ? photo : placeOf(photo);
+  /** The photo is here, or never will be; the place's own empty picture is neither. */
+  const settled = (e) => {
+    if (!e.currentTarget.currentSrc.startsWith('data:')) setCame(true);
+  };
+  return (
+    <img
+      src={src}
+      srcSet={srcSet}
+      sizes={sizes}
+      alt={photo.alt}
+      loading={loading}
+      className={waited && !came ? 'pg-wait' : undefined}
+      onLoad={waited && !came ? settled : undefined}
+      onError={waited && !came ? settled : undefined}
+    />
+  );
+}
+
 /** The memberships the business shows (Q1), each with its button; the one pressed opens its form under it. Sent, the
  *  form says so in the same place. Nobody becomes a member by it: staff add them, and they pay at the front desk. */
-function Memberships({ page, send, preview, pictures = null, join = null }) {
-  const [open, setOpen] = useState(null);
+function Memberships({ page, send, preview, pictures = null, join = null, pressed = null }) {
+  /** The line whose form is open; until one is opened or closed here, the one whose Join was pressed before the page's code
+   *  came (`pressed`, Q14-a). */
+  const [chosen, setOpen] = useState(undefined);
+  const live = useLive();
+  const open = chosen !== undefined ? chosen : live ? pressed : null;
   /** The line whose form was sent: its box keeps only the done line. */
   const [sent, setSent] = useState(null);
   /** Where a line takes payments online (Q7), its box opens on Pay online; `atDesk` is its other way, the form. */
@@ -302,7 +349,7 @@ function Memberships({ page, send, preview, pictures = null, join = null }) {
           const takesOnline = m.online === true && (join !== null || preview);
           const online = takesOnline && !atDesk;
           return (
-            <li key={m.typeId} className={opened ? 'pg-plan pg-plan-open' : 'pg-plan'} data-testid="page-membership">
+            <li key={m.typeId} id={joinPlace(m.typeId)} className={opened ? 'pg-plan pg-plan-open' : 'pg-plan'} data-testid="page-membership">
               <div className="pg-plan-head">
                 <h3 className="pg-h3">{m.name}</h3>
                 <p className="pg-price">
@@ -365,23 +412,44 @@ function Memberships({ page, send, preview, pictures = null, join = null }) {
                   ) : null}
                 </div>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => {
+                <JoinButton
+                  to={joinPlace(m.typeId)}
+                  onPress={() => {
                     setSent(null);
                     setAtDesk(false);
                     setOpen(m.typeId);
                   }}
-                  className="pg-btn"
                 >
                   {joinButtonWords(m.ask, m.free)}
-                </button>
+                </JoinButton>
               )}
             </li>
           );
         })}
       </ul>
     </section>
+  );
+}
+
+/** A membership's own Join. A link to its membership, so a press before the page's code has come still goes somewhere and is
+ *  remembered in the address (Q14-a); with the code there it is the button it looks like, and leaves the address alone. */
+function JoinButton({ to, onPress, children }) {
+  const press = (e) => {
+    e.preventDefault();
+    onPress();
+  };
+  return (
+    <a
+      href={`#${to}`}
+      role="button"
+      className="pg-btn"
+      onClick={press}
+      onKeyDown={(e) => {
+        if (e.key === ' ') press(e);
+      }}
+    >
+      {children}
+    </a>
   );
 }
 
@@ -407,7 +475,7 @@ function Coaches({ title, coaches, photos, onOpen }) {
             <li key={c.id} className="pg-coach">
               {photo !== undefined ? (
                 <button type="button" className="pg-coach-pic" onClick={() => onOpen(photo)} aria-label={`Open the photo of ${c.name} full size`}>
-                  <img src={photo.src} srcSet={photo.srcSet} sizes="320px" alt={c.name} loading="lazy" />
+                  <PagePhoto photo={{ ...photo, alt: c.name }} sizes="320px" loading="lazy" />
                 </button>
               ) : (
                 <span className="pg-coach-initials" aria-hidden="true">
@@ -429,9 +497,9 @@ function Coaches({ title, coaches, photos, onOpen }) {
 
 /** The next seven days of classes (Q11): a button for each day, today's open, and that day's classes in time order, each with
  *  its time on the business's own clock, how long it runs and its coach where the website shows them. */
-function Timetable({ title, timetable }) {
+function Timetable({ title, timetable, reader }) {
   const [at, setAt] = useState(0);
-  const week = weekView(timetable);
+  const week = weekView(timetable, reader.now, reader);
   const day = week[at] ?? week[0];
   return (
     <section id="pg-classes" className="pg-sec">
@@ -440,11 +508,13 @@ function Timetable({ title, timetable }) {
         {week.map((d, i) => (
           <button key={d.day} type="button" aria-pressed={i === at} aria-label={d.full} onClick={() => setAt(i)} className={i === at ? 'pg-day pg-day-on' : 'pg-day'}>
             <span className="pg-day-name">{d.label}</span>
-            <span className="pg-day-date">{d.date}</span>
+            <span className="pg-day-date" suppressHydrationWarning>
+              {d.date}
+            </span>
           </button>
         ))}
       </div>
-      <h3 className="pg-h3 pg-day-head" aria-live="polite">
+      <h3 className="pg-h3 pg-day-head" aria-live="polite" suppressHydrationWarning>
         {day.full}
       </h3>
       {day.classes.length === 0 ? (
@@ -527,7 +597,7 @@ function EmptyOffer({ unseen }) {
  *  only. The whole band is pressed to act on it, as a website's announcement bar is (Kd, at the click-through: "nothing
  *  happens when cliking in the offer"): `go` is the menu's own button, Join or Book a trial to the memberships, or Ask
  *  about this offer to the form. */
-function OfferBand({ offer, go }) {
+function OfferBand({ offer, go, reader }) {
   return (
     <section id="pg-offer" className="pg-offer" aria-label="Special offer">
       <Jump to={go.to} className="pg-offer-in">
@@ -536,7 +606,9 @@ function OfferBand({ offer, go }) {
           <b>{offer.title}</b>
           {offer.line !== '' ? <span>{offer.line}</span> : null}
         </span>
-        <span className="pg-offer-ends">{offerEndsWords(offer.ends)}</span>
+        <span className="pg-offer-ends" suppressHydrationWarning>
+          {offerEndsWords(offer.ends, reader.now, reader)}
+        </span>
         <span className="pg-offer-go">
           {go.words} <ArrowRight aria-hidden="true" className="pg-ic" />
         </span>
@@ -643,10 +715,14 @@ function ReachLines({ page, preview }) {
 const PART_SIZES = '(min-width: 1000px) 380px, (min-width: 640px) 50vw, 100vw';
 const MAIN_SIZES = '(min-width: 1000px) 560px, 100vw';
 
-export function GymPageView({ page, photos, logoSrc, send, preview = false, editor = null, report = null, join = null, overlay = null }) {
+export function GymPageView({ page, photos, logoSrc, send, preview = false, editor = null, report = null, join = null, overlay = null, drawn: serverDrew = null, pressed = null }) {
   const [viewing, setViewing] = useState(null);
   const { look, colour } = lookOf(page);
-  const hours = hoursView(page.hours);
+  const live = useLive();
+  /** How the page's days are written: the server's way until the page's code has taken over its drawing (Q14-a), then the
+   *  visitor's own. */
+  const reader = readerOf(serverDrew, live);
+  const hours = hoursView(page.hours, reader.now);
   const facilities = facilityLines(page);
   // A part the business hid is drawn nowhere: not its section, not the menu, not the top's buttons (Q3).
   const shows = pageParts(page);
@@ -688,7 +764,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
         {list.map((photo) => (
           <li key={photo.key}>
             <button type="button" onClick={() => setViewing(viewable.indexOf(photo))} aria-label={`Open ${photo.alt} full size`}>
-              <img src={photo.src} srcSet={photo.srcSet} sizes={PART_SIZES} alt={photo.alt} loading="lazy" />
+              <PagePhoto photo={photo} sizes={PART_SIZES} loading="lazy" />
             </button>
           </li>
         ))}
@@ -741,8 +817,8 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
         </ul>
       </section>
     ) : null,
-    memberships: <Memberships page={{ ...page, memberships: lines }} send={send} preview={preview} pictures={pictures('memberships')} join={preview ? null : join} />,
-    classes: has.classes ? <Timetable title={titleOf('classes')} timetable={timetable} /> : null,
+    memberships: <Memberships page={{ ...page, memberships: lines }} send={send} preview={preview} pictures={pictures('memberships')} join={preview ? null : join} pressed={pressed} />,
+    classes: has.classes ? <Timetable title={titleOf('classes')} timetable={timetable} reader={reader} /> : null,
     coaches: has.coaches ? <Coaches title={titleOf('coaches')} coaches={team} photos={teamPhotos} onOpen={(photo) => setViewing(viewable.indexOf(photo))} /> : null,
     faq: has.faq ? (
       <section id="pg-faq" className="pg-sec">
@@ -824,7 +900,6 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
   // The foot's quick links: every part the page draws, those the menu bar has no room for included, then Get in touch, which
   // every page has.
   const quick = [...partLinks, ['pg-contact', 'Get in touch']];
-  const year = new Date().getFullYear();
   const top = (
     <header id="pg-top" className="pg-top">
       <div className={main !== undefined ? 'pg-hero pg-has-photo' : 'pg-hero'}>
@@ -868,7 +943,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
         </div>
         {main !== undefined ? (
           <button type="button" onClick={() => setViewing(viewable.indexOf(main))} className="pg-photo-main" aria-label={`Open ${main.alt} full size`}>
-            <img src={main.src} srcSet={main.srcSet} sizes={MAIN_SIZES} alt={main.alt} />
+            <PagePhoto photo={main} sizes={MAIN_SIZES} />
           </button>
         ) : null}
       </div>
@@ -880,7 +955,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
   // window once it is scrolled past. In Your website its place shows even while there is none.
   // With no membership the menu's own button is Get in touch, just under the band: the band's says what it is for.
   const offerGo = offer !== null ? { to: 'pg-memberships', words: offer } : { to: 'pg-contact', words: 'Ask about this offer' };
-  let offerBand = page.offer ? <OfferBand offer={page.offer} go={offerGo} /> : null;
+  let offerBand = page.offer ? <OfferBand offer={page.offer} go={offerGo} reader={reader} /> : null;
   if (editor !== null) offerBand = editor.offer(offerBand ?? <EmptyOffer unseen={page.offerUnseen ?? null} />);
 
   return (
@@ -974,7 +1049,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
             </div>
             <div className="pg-footer-base">
               <p>
-                © {year} {page.name}
+                © {reader.year} {page.name}
               </p>
               <WebsiteReport page={page} report={preview ? null : report} />
               <Jump to="pg-top" className="pg-footer-a">
@@ -983,8 +1058,8 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
             </div>
           </div>
         </footer>
-        {/* Back from Square's page (Q7): its box, in the page's look. */}
-        {overlay}
+        {/* Back from Square's page (Q7): its box, in the page's look, once there is code to ask how the payment stands. */}
+        {live ? overlay : null}
       </div>
       {/* Opened full size: the photo itself, never its small copy (Q6). */}
       {viewing !== null ? (
@@ -1025,8 +1100,9 @@ function sessionStore() {
 }
 
 /** A business's website (`/gyms/{slug}` in the console; `kwazo.fyi/{slug}`, its own bundle, `websiteMain.jsx`). `api`: where
- *  it reads the page from. `written`: the page's data the server sent inside the page (Q14-a), or null to ask for it. */
-export function Website({ slug, embedded = false, api = consoleApi, written = null }) {
+ *  it reads the page from. `written`: the page's data the server sent inside the page, and how it drew it (Q14-a), or null to
+ *  ask for it. `pressed`: the membership whose Join was pressed before the page's code came. */
+export function Website({ slug, embedded = false, api = consoleApi, written = null, pressed = null }) {
   const [state, setState] = useState(() =>
     written === null ? { loading: true, page: null, error: null } : { loading: false, page: written.page, error: written.page === null ? ENQUIRY_WORDS.not_found : null },
   );
@@ -1148,11 +1224,12 @@ export function Website({ slug, embedded = false, api = consoleApi, written = nu
 
   const photos = page.photos.map((photo) => {
     const coach = isCoachSpot(photo.place) ? ((page.coaches ?? []).find((c) => c.id === coachOfSpot(photo.place))?.name ?? null) : null;
-    if (coach !== null) return { key: photo.id, place: photo.place, ...drawnPhoto(api, slug, photo), alt: coach };
+    const size = { width: photo.width, height: photo.height };
+    if (coach !== null) return { key: photo.id, place: photo.place, ...size, ...drawnPhoto(api, slug, photo), alt: coach };
     const same = page.photos.filter((p) => p.place === photo.place);
     const where = GYM_PAGE_PHOTO_PLACE_WORDS[photo.place] ?? (page.sections ?? []).find((one) => one.id === photo.place)?.title ?? '';
     const alt = photo.place === 'main' ? page.name : `${page.name}, ${where} photo ${same.indexOf(photo) + 1} of ${same.length}`;
-    return { key: photo.id, place: photo.place, ...drawnPhoto(api, slug, photo), alt };
+    return { key: photo.id, place: photo.place, ...size, ...drawnPhoto(api, slug, photo), alt };
   });
   // The logo is drawn a few hundred pixels wide at most: its small copy where it has one (Q6).
   const logoSrc = page.logo ? api.logoUrl(slug, page.logo.id, page.logo.small === true) : null;
@@ -1164,6 +1241,8 @@ export function Website({ slug, embedded = false, api = consoleApi, written = nu
       send={send}
       report={(body) => api.report(slug, body)}
       join={join}
+      drawn={written?.drawn ?? null}
+      pressed={pressed}
       overlay={paidId !== null ? <JoinReturn paymentId={paidId} status={join.status} onClose={closePaid} /> : null}
     />
   );

@@ -3,8 +3,8 @@
 //
 // The websites' own server (`infra/Caddyfile.selfhost`) sends each page here: `kwazo.fyi/{slug}` is the built page
 // (`apps/web/gym.html`, read from the folder the website is served from) with the business's name, words and picture
-// written into its head and the page's own data into its body (`websiteHead.ts`), and its list of pages for Google and its
-// robots.txt are here too. These answer only on the websites' own address once the server has one: a business's page is
+// written into its head, the page itself drawn in its body (`websiteDrawing.ts`) and its data after it (`websiteHead.ts`),
+// and its list of pages for Google and its robots.txt are here too. These answer only on the websites' own address once the server has one: a business's page is
 // never served on the api's.
 //
 // A page that is off, taken down or not there answers 404 with "Page not available", so Google drops it. The server that
@@ -19,6 +19,7 @@ import { createDualRateLimit } from "../../auth/rateLimit.js";
 import { OrgsError } from "../service.js";
 import * as repo from "./repo.js";
 import * as service from "./service.js";
+import { drawnWebsite, visitorLocale, withDrawing } from "./websiteDrawing.js";
 import { websiteHtml, websitePageData, websiteRobots, websiteSitemap, type WebsiteAddresses } from "./websiteHead.js";
 
 /** How the websites are served (config, Q6). */
@@ -100,8 +101,9 @@ export function registerWebsiteRoutes(
     if (!onWebsitesAddress(req)) return notHere(req, reply);
     await pageLimit(req, reply);
     if (reply.sent) return;
-    const template = serving.pageFile === null ? null : await builtPage(serving.pageFile);
-    if (template === null) return reply.status(503).header("cache-control", "no-store").send({ error: "website_unavailable", requestId: req.id });
+    const { pageFile } = serving;
+    const template = pageFile === null ? null : await builtPage(pageFile);
+    if (pageFile === null || template === null) return reply.status(503).header("cache-control", "no-store").send({ error: "website_unavailable", requestId: req.id });
     const params = slugSchema.safeParse(req.params);
     const query = querySchema.safeParse(req.query);
     const embed = query.success && query.data.embed === "1";
@@ -114,7 +116,14 @@ export function registerWebsiteRoutes(
       }
     }
     const head = websiteHtml(template, page, addressesFor(req, params.success ? params.data.slug : ""), embed);
-    const html = params.success ? websitePageData(head, params.data.slug, page) : head;
+    let html = head;
+    if (params.success) {
+      const { slug } = params.data;
+      const drawn = { at: deps.pageDeps.now().toISOString(), locale: visitorLocale(req.headers["accept-language"]), embedded: embed };
+      const drawing = await drawnWebsite(template, pageFile, { slug, page, drawn }, req.log);
+      html = websitePageData(head, slug, page, drawing === null ? null : drawn);
+      if (drawing !== null) html = withDrawing(html, drawing);
+    }
     return reply
       .status(page === null ? 404 : 200)
       .header("content-type", "text/html; charset=utf-8")

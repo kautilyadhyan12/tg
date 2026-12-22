@@ -113,27 +113,28 @@ export function embedCode(address, gymName) {
 
 // ── The special offer (Q9-b) ──
 
-/** A day as the visitor reads dates ("31 January"), with its year when it is not this year's. */
-export function dayWords(day, now = new Date()) {
+/** A day as the visitor reads dates ("31 January"), with its year when it is not this year's. `as`: the `year` and `locale`
+ *  a page drawn by the server was written with (Q14-a); the visitor's own without. */
+export function dayWords(day, now = new Date(), as = {}) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day ?? '');
   if (m === null) return '';
   const date = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
-  const sameYear = Number(m[1]) === now.getFullYear();
-  return new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }), timeZone: 'UTC' }).format(date);
+  const sameYear = Number(m[1]) === (as.year ?? now.getFullYear());
+  return new Intl.DateTimeFormat(as.locale, { day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }), timeZone: 'UTC' }).format(date);
 }
 
 /** A day short, as the visitor reads dates ("31 Jan", or "Jan 31" where the month comes first): the order `dayWords` uses,
  *  so a day's button and its heading never read the other way round from each other. */
-export function shortDayWords(day) {
+export function shortDayWords(day, as = {}) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day ?? '');
   if (m === null) return '';
   const date = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
-  return new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(date);
+  return new Intl.DateTimeFormat(as.locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(date);
 }
 
 /** The offer's last day, as its band says it ("Ends 31 January"). */
-export function offerEndsWords(ends, now = new Date()) {
-  const words = dayWords(ends, now);
+export function offerEndsWords(ends, now = new Date(), as = {}) {
+  const words = dayWords(ends, now, as);
   return words === '' ? '' : `Ends ${words}`;
 }
 
@@ -159,7 +160,7 @@ export function classTime(startMinute, minutes, clockFormat) {
 /** The next seven days of a timetable as the page draws them, from the business's own today: each day's button ("Today",
  *  "Tomorrow", then "Sat" over "13 Dec"), its whole name for the list's heading, whether it has more classes than the page
  *  lists, and its classes in time order. Null when the page has no timetable. */
-export function weekView(timetable, now = new Date()) {
+export function weekView(timetable, now = new Date(), as = {}) {
   if (timetable === null || timetable === undefined) return null;
   const clock = timetable.clockFormat ?? '24h';
   const cut = new Set(timetable.cutDays ?? []);
@@ -170,8 +171,8 @@ export function weekView(timetable, now = new Date()) {
     return {
       day,
       label: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : weekday.short,
-      date: shortDayWords(day),
-      full: `${name}, ${i < 2 ? `${weekday.label} ` : ''}${dayWords(day, now)}`,
+      date: shortDayWords(day, as),
+      full: `${name}, ${i < 2 ? `${weekday.label} ` : ''}${dayWords(day, now, as)}`,
       cut: cut.has(day),
       classes: timetable.classes
         .filter((c) => c.day === day)
