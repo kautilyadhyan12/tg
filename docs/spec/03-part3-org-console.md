@@ -7498,7 +7498,8 @@ page and its drawing are always of one build), writes the page's styles into the
 console, so a visitor fetches none of the console's code. The lettering of the business's own look is asked for as the page
 begins to arrive. When the page's code comes it takes over what is on the screen; nothing is drawn again, and nothing moves.
 - *Until the code has come:* every link works; the menu's Join goes to the prices, and a membership's own Join to that
-  membership, whose form opens by itself once the code is there; words typed in Get in touch are kept, and Send waits.
+  membership, whose form opens by itself once the code is there, the page staying where the press took it (the address is
+  tidied only once the page has finished loading); words typed in Get in touch are kept, and Send waits.
 - *Photos wait for the code*, each in a place of its own shape in the look's line colour: the top's first, the others as the
   visitor nears them.
 - *Days* are written in the language the visitor's browser asks for (`Accept-Language`), for the whole visit; it is read for
