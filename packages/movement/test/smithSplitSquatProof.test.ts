@@ -6,6 +6,7 @@
 //   - The two other split squats judged by eye, filmed from other sides ("the othr direction are also added for your
 //     helfulness ... so that even if there is some chnage counting and analsysis has no effect"), the same way.
 import { describe, expect, it } from "vitest";
+import type { Movement, MovementRule } from "@app/shared/movement";
 import { alsoOf, fit, proofVideos, readExercise, readMovement, replayTable, runMovement } from "../scripts/movementCheck.js";
 import { REPLAYS } from "../scripts/replays.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
@@ -87,13 +88,27 @@ describe("a squat is never counted as a split squat: the nearest ones, Kd's floo
     expect(rows.flatMap((r) => said(r.reps))).toEqual([]);
   });
 
-  it("\"legs split\" sits half way between the split squats' narrowest rep and the nearest squat, where the usual room would have put it far nearer it", () => {
+  // Since 54t-ii the lunge's arms keep that thruster's squat out too ("arms stay low", its arms overhead after the bottom), so the
+  // nearest rep "legs split" alone keeps out is the PVC front squat's again: set from it, the line would come back to 29. It is
+  // written as its standard instead, half way between the split squats' narrowest rep and the thruster's squat, where 54s-ii put it.
+  it("\"legs split\" sits half way between the split squats' narrowest rep and a thruster's squat, its standard, where the usual room would have put it far nearer", () => {
     const setting = VIDEOS.filter((v) => v.entry.movement === "lunge" && v.video.sets);
     const also = alsoOf(LUNGE, VIDEOS);
-    const usual = fit(LUNGE, setting, also).find((f) => f.rule === "legs split");
-    const kept = fit(LUNGE, setting, also, VIDEOS).find((f) => f.rule === "legs split");
-    expect([usual?.bound, kept?.bound, kept?.keptOut?.toFixed(2), kept?.from.toFixed(2)]).toEqual([17, 31, "25.19", "36.61"]);
-    expect(LUNGE.rules.find((r) => r.name === "legs split")?.atLeast).toBe(kept?.bound);
+    const bare: Movement = {
+      ...LUNGE,
+      rules: LUNGE.rules.map((r) => {
+        if (r.name !== "legs split") return r;
+        const copy: MovementRule = { ...r };
+        delete copy.standard;
+        return copy;
+      }),
+    };
+    const usual = fit(bare, setting, also).find((f) => f.rule === "legs split");
+    const kept = fit(bare, setting, also, VIDEOS).find((f) => f.rule === "legs split");
+    const written = fit(LUNGE, setting, also, VIDEOS).find((f) => f.rule === "legs split");
+    expect([usual?.bound, kept?.bound, kept?.keptOut?.toFixed(2), written?.bound, written?.from.toFixed(2)]).toEqual([17, 29, "19.50", 31, "36.61"]);
+    const rule = LUNGE.rules.find((r) => r.name === "legs split");
+    expect([rule?.atLeast, rule?.standard?.at, rule?.standard?.source.includes("36.61"), rule?.standard?.source.includes("25.19")]).toEqual([31, 31, true, true]);
   });
 });
 

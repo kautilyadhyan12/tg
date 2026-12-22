@@ -56,6 +56,15 @@ export const movementReadSchema = z.discriminatedUnion("kind", [
    *  to 0.30 s after the squat is back up, its standing taken with the bar overhead at the top of the thruster before; a
    *  squat's arms stay where they were at its bottom, held overhead in an overhead squat, or come down. */
   z.object({ kind: z.literal("climb"), measures }).strict(),
+  /** How far these measures sank below the highest they had reached since the drive was last at its lowest, from there until
+   *  the rep's deepest frame, each read as "value" reads it (on the picture where the picture gives it, else in 3D; in the
+   *  moment before the rep, on the picture): never against where the person stood. Read over the rep (`at` "rep"), and over
+   *  its moment before (`before`) as well where the drive's lowest came before the rep began. 54t-ii: a clean's knees
+   *  straighten as the weight is pulled from its lowest, at the thighs or on the floor, and bend again as it is caught on the
+   *  shoulders, 29 to 75 degrees on Kd's cleans; a high pull's straighten and stay straight to its top. A clean from the floor
+   *  is begun with the knees bent, so a bend against where the person stood ("fall") reads the catch as none; and from the
+   *  thighs the hips' drive straightens the knees before the hands have risen far enough to begin the rep. */
+  z.object({ kind: z.literal("sink"), measures }).strict(),
   /** How far the body's feet rose on the picture, along "down", above the lowest place each reached during the same
    *  rep: a foot's heel and toes both, and both feet where both are seen (the lesser each time), metres against the
    *  body's size while standing: a hop or a jump, whatever the body's size reading does meanwhile. */
@@ -115,7 +124,12 @@ export const movementRuleSchema = z
       .string()
       .max(60)
       .regex(/^[A-Za-z0-9][A-Za-z0-9 ]*$/),
-    role: z.enum(["count", "match"]),
+    /** What the rule decides: "match", whether the rep is this movement at all; "count", whether it went far enough to count, with
+     *  words when it did not; "words" (54t-ii), only whether a rep another rule refused may be told a mistake's words (`refused`):
+     *  it never changes a count nor names a rep. A clean done with the curl chosen breaks the curl's "upper arm stays" alone, the
+     *  very rep told "Keep your elbows at your sides.", and no line that keeps a clean out of the curl's count spares every proper
+     *  seated curl; its hips sinking into the catch keep it from the words. */
+    role: z.enum(["count", "match", "words"]),
     /** Read at the bottom of the rep (the middle of the frames nearest the deepest), over its lower half (the middle of
      *  the frames at least half as deep as the deepest: a lunge's legs are split all through it, and at the very bottom
      *  the back knee is often hidden), or over the whole rep, its worst frame (the rep includes a moment after it, so a
@@ -158,18 +172,20 @@ export const movementRuleSchema = z
     from,
   })
   .strict()
-  .refine((r) => r.before === undefined || ((r.read.kind === "change" || r.read.kind === "fall") && (r.at === "rep" || r.at === "before the bottom" || r.at === "before the depth")), {
-    message: "only a change or a fall over the whole rep, or up to its bottom, reads the moment before it",
+  .refine((r) => r.before === undefined || ((r.read.kind === "change" || r.read.kind === "fall") && (r.at === "rep" || r.at === "before the bottom" || r.at === "before the depth")) || (r.read.kind === "sink" && r.at === "rep"), {
+    message: "only a change, a fall or a sink over the whole rep, or a change or a fall up to its bottom, reads the moment before it",
   })
   .refine((r) => (r.at !== "before the bottom" && r.at !== "before the depth") || r.before !== undefined, { message: "a rule read before the bottom or the rep says how long before the rep" })
   .refine((r) => r.read.kind !== "fall" || r.at === "before the bottom" || r.at === "before the depth", { message: "a fall is read from the moment before the rep, to its bottom or to its depth" })
   .refine((r) => (r.atLeast === undefined) !== (r.atMost === undefined), { message: "a rule has exactly one bound" })
   .refine((r) => r.read.kind !== "time" || r.at === "rep", { message: "a rep's time is read over the rep" })
   .refine((r) => r.read.kind !== "climb" || r.at === "rep", { message: "a climb from the bottom is read over the rep" })
+  .refine((r) => r.read.kind !== "sink" || r.at === "rep", { message: "a sink below the rep's own highest is read over the rep" })
   .refine((r) => r.at !== "after the bottom" || ["value", "most", "least", "gap"].includes(r.read.kind), { message: "after the bottom reads a body measure as standing ready reads it" })
   .refine((r) => (r.role === "count") === (r.short !== undefined), { message: "a count rule, and only a count rule, says what to do when a rep falls short of it" })
   .refine((r) => (r.seen === "always") === (r.unseen !== undefined), { message: "a rule the camera must see, and only such a rule, says what to do when it could not" })
   .refine((r) => r.seen !== "or another movement" || r.role === "match", { message: "only a match rule makes a rep it cannot see another movement" })
+  .refine((r) => r.role !== "words" || r.seen === "when-seen", { message: "a words rule never changes a count, so what it could not see decides nothing" })
   .refine((r) => r.standard === undefined || r.role === "count" || r.standard.room === "none", {
     message: "only a count rule is set from a form standard moved by the camera's room",
   });
@@ -240,6 +256,11 @@ export const movementSchema = z
      *  after its squat is back up, and up to twice that done twice as slowly, so it reads a second and its count comes as
      *  the bar locks out. */
     after: z.object({ ms: z.number().int().min(400).max(1500), from }).strict().optional(),
+    /** The longest a rep may take before it is another movement, ms: left out, the matcher's own (`MatchLimits.longest`, 15 s).
+     *  54t-ii, a clean and jerk: the bar pulled from the floor, held on the shoulders while the lifter stands and sets for the
+     *  jerk, driven overhead, held there and lowered back to the floor, 7.7 to 13.2 s on Kd's three, the longest with the bar
+     *  4 s on her shoulders. */
+    longest: z.object({ ms: z.number().int().min(15000).max(30000), from }).strict().optional(),
     /** The measure whose move from the start position is the rep, read on the picture: a height (the squat's hips fall,
      *  the hip thrust's rise) or an angle (the sit-up's trunk lean falls as the trunk comes up from lying), `toward` the
      *  way the rep goes. Every rule that reads the drive ("drop") reads how far it went that way. */
