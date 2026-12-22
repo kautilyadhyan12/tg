@@ -13,8 +13,9 @@ import { COACH_WORDS, clipOf, wordsFor, type Clip, type OwnWhen } from "./voice"
 //
 //   - a set ends: "Set complete.", then, where a rest of 30 s or more follows, "Rest." and one line of encouragement; after
 //     "Great form.", or a set ended with nothing done, no encouragement. The workout's last set: "Workout complete.". Then quiet.
-//   - near the rest's end: before another exercise "Next exercise." and its name; how to do the exercise coming, where one is recorded and
-//     it is still to be said (`howTos.ts`); then "Get ready.", where the next set begins by itself.
+//   - near the rest's end: before another exercise "Next exercise.", its name and how to do it, in every workout, since that is where it
+//     starts (Kd, 2026-12-22); before the same exercise how to do it, where its start missed it, or, a first exercise counted by
+//     hand, in the first five workouts with it (`howTos.ts`); then "Get ready.", where the next set begins by itself.
 //   - a shorter rest, before the same exercise: the set's end and "Get ready.". Before another exercise all of it comes at once,
 //     right after the set's end: "Next exercise.", its name, how to do it (from a rest of 15 s), and "Get ready." only where the
 //     how-to leaves room for it (Kd, 2026-12-17: a new exercise is always announced, whatever its rest).
@@ -97,13 +98,27 @@ export class WorkoutCoach {
     return this.next(wordsFor(when));
   }
 
-  /** Whether the exercise's how-to is still to be said in this workout, come to this phone or not: it may come while its set is
-   *  set up. */
+  /** Whether the exercise's how-to is to be said where the exercise starts, its first camera set or the rest that names it, come to this
+   *  phone or not (it may come while the set is set up): in every workout, and in one of the two (53n; Kd, 2026-12-22). */
+  howToAtStart(exercise: string): boolean {
+    return ![...this.asked.values()].includes(exercise) && this.howTos.owed(exercise, this.workoutId);
+  }
+
+  /** Whether the exercise's how-to is still to be said in a rest between its own sets: in the first five workouts with it (`howToBetween`
+   *  says it later too, where its start owed it). */
   howToDue(exercise: string, now: number): boolean {
     return ![...this.asked.values()].includes(exercise) && this.howTos.due(exercise, this.workoutId, now);
   }
 
-  /** Whether where the phone goes for this exercise is still to be said in this workout: as often as its how-to (53l). */
+  /** Whether it is said in this rest between the exercise's own sets. Where its start was to say it, in the rest that named it or as the
+   *  camera began to count it, and it was not heard to its end (Skip rest, Pause, sound off, a short rest, its clip not come yet), in
+   *  every workout (53n's review, L1); a workout's first exercise counted by hand, which no start says, in its first five. */
+  private howToBetween(run: WorkoutRun, exercise: string, now: number): boolean {
+    const started = run.done[0]?.exercise !== exercise || run.done.some((d) => d.exercise === exercise && d.counted === "camera");
+    return started ? this.howToAtStart(exercise) : this.howToDue(exercise, now);
+  }
+
+  /** Whether where the phone goes for this exercise is still to be said in this workout: in the first three with it (53l). */
   placeDue(exercise: string, now: number): boolean {
     return this.howToDue(placeOf(exercise), now);
   }
@@ -126,7 +141,7 @@ export class WorkoutCoach {
     if (last !== undefined && after.done.length > before.done.length) {
       this.howTos.done(last.exercise, this.workoutId, now);
       this.howTos.done(placeOf(last.exercise), this.workoutId, now);
-      return sound && !late ? { hush: false, clips: this.setEnd(after, p, last, now), waits: "lasting" } : NOTHING;
+      return sound && !late ? { hush: false, clips: this.setEnd(after, p, last), waits: "lasting" } : NOTHING;
     }
     // Paused, ended, or the rest cut short: what is being said of it stops.
     if (p.kind !== "tick" && (p.kind === "pause" || after.phase !== before.phase || after.ex !== before.ex)) return HUSH;
@@ -134,7 +149,7 @@ export class WorkoutCoach {
     return { hush: false, clips: this.restNears(before, after, last.exercise, now), waits: "after" };
   }
 
-  private setEnd(after: WorkoutRun, p: Press, last: SavedSet, now: number): Clip[] {
+  private setEnd(after: WorkoutRun, p: Press, last: SavedSet): Clip[] {
     if (after.phase === "done") return this.clips(this.line("workout complete"));
     // Follow along's own timer has said its set is complete.
     const judged = p.kind === "cameraDone" ? (p.say ?? null) : null;
@@ -147,7 +162,7 @@ export class WorkoutCoach {
     const rest = left(after);
     if (rest < SHORT_REST_MS) {
       if (coming === null) return this.clips(complete);
-      const how = rest >= HOW_TO_REST_MS ? this.howTo(coming, now) : null;
+      const how = rest >= HOW_TO_REST_MS && this.howToAtStart(coming.exercise) ? this.ask(coming) : null;
       if (how !== null && rest < READY_REST_MS) this.filled = after.done.length;
       return this.clips(complete, ...this.nextExercise(after, coming), how);
     }
@@ -161,10 +176,10 @@ export class WorkoutCoach {
     // By what is left, not by the moment it is passed: a rest cut to less (−15) still names the exercise coming, and how to do it
     // where there is time for it.
     if (coming !== null && this.nextSaidIn !== after.done.length && left(after) <= NEXT_AT_MS) {
-      return this.clips(...this.nextExercise(after, coming), left(after) >= NAMED_MS ? this.howTo(coming, now) : null);
+      return this.clips(...this.nextExercise(after, coming), left(after) >= NAMED_MS && this.howToAtStart(coming.exercise) ? this.ask(coming) : null);
     }
     const again = after.exercises[after.ex];
-    if (coming === null && again !== undefined && restMs >= SHORT_REST_MS && passed(HOW_TO_AT_MS)) return this.clips(this.howTo(again, now));
+    if (coming === null && again !== undefined && restMs >= SHORT_REST_MS && passed(HOW_TO_AT_MS)) return this.clips(this.howToBetween(after, again.exercise, now) ? this.ask(again) : null);
     if (!passed(READY_AT_MS) || (this.filled === after.done.length && restMs < READY_REST_MS)) return [];
     // Asked how the exercise is counted, the member begins the set by answering; followed, the clip's timer says it.
     if (asking({ ...after, phase: "set" }) || (after.way === "camera" && after.follow === true)) return [];
@@ -176,10 +191,6 @@ export class WorkoutCoach {
     if (this.nextSaidIn === r.done.length) return [];
     this.nextSaidIn = r.done.length;
     return [this.line("next exercise"), this.own(`${NAME}${coming.exercise}`, coming.voice?.name)];
-  }
-
-  private howTo(exercise: RunExercise, now: number): Clip | null {
-    return this.howToDue(exercise.exercise, now) ? this.ask(exercise) : null;
   }
 
   /** The exercise's how-to, asked for; null until its file has come, and then it is still owed. */

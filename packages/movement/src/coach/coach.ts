@@ -23,7 +23,8 @@
 //   - a long silence filled (53j, Kd 2026-12-16): "Keep going." once four counted reps have gone by with nothing said, and
 //     "Keep holding." after 15 s of a hold with nothing said. Neither says how the member did, since nothing need have been
 //     seen; neither is said on a rep in which a checked mistake was made;
-//   - the exercise's how-to, once, as its first set is set up (54a);
+//   - the exercise's how-to, once, as its first set is set up (54a), and once a set after three movements in a row that are not the
+//     exercise (53n, Kd 2026-12-22): never that they were wrong;
 //   - where the phone goes, and the person, as the set is set up, and that no rep has counted yet (53l, `guide`);
 //   - the person lost: once, until they are back, and not again within 10 s;
 //   - the phone moving (53c): "Keep the phone still.", once, until it stands again, and not again within 10 s; it outranks
@@ -209,8 +210,9 @@ export class Coach {
   private unreadSince: number | null = null;
   private holdTold = false;
   private ended = false;
-  /** The exercise's how-to, until it is said; null with none or once said. */
-  private howToWords: string | null;
+  /** The exercise's how-to; null with none. */
+  private readonly howToWords: string | null;
+  private howToSaid = false;
   /** Counted reps in a row in which every checked mistake the camera saw was done right, and how often praise was said. */
   private goodRun = 0;
   private praised = 0;
@@ -242,10 +244,15 @@ export class Coach {
   /** The exercise's how-to (its camera file's `cue`), once: the app asks for it while the exercise's first set is set up,
    *  when nothing else is to be said. */
   howTo(t: number): Say | null {
-    const words = this.howToWords;
-    if (words === null) return null;
-    this.howToWords = null;
-    return this.say(words, "how to", t);
+    return this.howToSaid ? null : this.howToAgain(t);
+  }
+
+  /** The how-to, said before or not (53n): the person has made some other movement three times in a row (`CameraFrame.others`). The
+   *  app asks for it once a set at most. */
+  howToAgain(t: number): Say | null {
+    if (this.howToWords === null) return null;
+    this.howToSaid = true;
+    return this.say(this.howToWords, "how to", t);
   }
 
   /** Where the phone goes, and the person (53l): the app decides which line and when, from what the camera sees of them

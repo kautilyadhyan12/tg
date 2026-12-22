@@ -1454,8 +1454,9 @@ counts, each rep is scored, the set and the workout are summed up.
 
 1. **Count only what matches.** The engine never works from a list of wrong movements. A
    rep counts, and advice is given, only while what the camera sees matches the chosen
-   exercise; every other movement, whatever it is, gets no count and no word (Kd: walking
-   and standing on one leg were *"only the strnge shape"*, not the rule).
+   exercise; every other movement, whatever it is, gets no count and no word (but, since 53n, how to
+   do the exercise after three of them in a row: §12.6). Kd: walking and standing on one leg were *"only the strnge shape"*, not the
+   rule.
 2. **More than angles** (Kd: *"the camera only depend on correct angle … will not be a
    correct judgement"*). An exercise's file says which of these matter for it, and the mix
    differs for every exercise:
@@ -4585,10 +4586,13 @@ every set has many wordings, not two or three, since a member who trains every d
   workout's own, worked out from its id (`wordingAt`). Until 53j each set counted from nothing, so the second wordings of the count's
   lines were never heard.
 - **The how-to** (Kd, 2026-12-17): counted as said only once its clip is heard to the end, so one cut off by Skip rest or Pause is still
-  owed; once in a workout at most, in the first three workouts with that exercise, then no more until it
-  has not been done for 30 days (`howTos.ts`; a file of the person's own on the phone, never sent, removed with the account). Where the
-  camera says it as its first set is set up (54a), the rest after does not say it again; where a rest has said it, the camera does
-  not.
+  owed; once in a workout at most. **Where the exercise starts it is said in every workout** (Kd, 2026-12-22,
+  `rulings/2026-12-22-53n.md`; in the first three alone until 53n): a workout's first exercise as its first camera set is set up (54a),
+  every later one in the rest that names it, after "Next exercise." and its name; said in one of the two, not in the other; missed there (Skip
+  rest, Pause, sound off, a rest too short, its clip not come yet), in the next rest between its sets (round one, L1). A workout's first
+  exercise counted by hand, which has no such start, has it between its sets in the first five workouts with
+  it, then no more until it has not been done for 30 days (`howTos.ts`; a file of the person's own on the phone, never sent, removed with
+  the account).
 - **Later exercises** need nothing: an exercise that joins the Library with a camera file says its `cue` in the rest (a test holds
   each to it); one counted by hand with no how-to recorded has the rest's other lines.
 - **The player** (`VoiceQueue`) says several clips one after the other. A line of the camera's that comes meanwhile is said between two
@@ -4630,7 +4634,7 @@ somebody who has never used the camera, from the moment its screen opens until t
 | When | The coach says (its first wording) | How often |
 |---|---|---|
 | The camera screen opens | "Place your phone like the picture. Match the same angle." | the first camera set of an exercise, in its first three workouts, then again after 30 days without it: counted beside the how-to, by itself (`placeOf`, the same file) |
-| The person is seen | how to do the exercise | as before (53j); never now to an empty room |
+| The person is seen | how to do the exercise | the first camera set of an exercise, in every workout (53n), unless the rest before said it; never now to an empty room |
 | 8 s after the phone stands (or after it was told where to), nobody seen, or a part the exercise needs out of the picture for 2 s | "Step back until your whole body is in view.", or "upper body"; "Move the phone back until ..." where the person cannot step back | once a set |
 | All of them seen, 6 s out of the start position | "Copy the starting position in the picture." | once a set |
 | 20 s in view, moving (`Stillness`), no rep counted | "No reps counted yet. Make sure the camera sees you from the same angle as the person in the picture." | once a set |
@@ -4656,6 +4660,41 @@ somebody who has never used the camera, from the moment its screen opens until t
 - **Where the numbers come from:** on the kept videos of proper reps the longest anybody took to get into position, once in view, was
   4.0 s, and from ready to the first counted rep 10.2 s; Kd stood in his place 3.5 s after putting his phone down.
 - **"Keep the phone still."** waits until 8 s after they were told where the phone goes: it is moving because they are putting it there.
+
+**As built, how to do it after three other movements (53n, 2026-12-22; `rulings/2026-12-22-53n.md`).** Kd: *"after three movements in a row
+that are not the exercise, the coach says how to do it, once a set"*. The one word another movement gets: the exercise's own how-to (its
+`cue`), never that the movement was wrong, and it still counts nothing. For every exercise the camera counts by reps, with nothing of its
+own to set: one that has no how-to recorded fails a test.
+- **The whole body is watched, not the chosen exercise's drive** (`RepeatedMovement`, `packages/movement/src/movement/repeated.ts`;
+  `CameraFrame.others`). The matcher reads one joint: to a squat, somebody curling a bar stands still. Of 2,352 pairs of a kept set of
+  three reps or more and another movement chosen, the matcher saw three others in 508 (22 in 100); this sees them in 2,148 (91). Of
+  the rest, 72 are two calf raise sets, too small (7 to 13 cm) to be told from standing, and one short floor press; most others are made
+  before the camera has read the person standing still, through the chosen exercise's own start position and depth.
+- **What a movement is:** one of the big parts (hips, shoulders, trunk, knees, upper arms, forearms, elbows, hands) goes out at least so far
+  and comes back, in 0.5 s or more, with a second part moving in the same time, since the model guesses at one hidden part alone and
+  no exercise moves only one. An arm goes further than those of somebody at rest: Kd, standing with his hands on the move, swung his
+  upper arms 38 degrees and his forearms 50 (`usual_v02`), so theirs are 50 and 60. **Three in a row:** each at most twice as far and 2.5 times as long as the one before, at most 4 s
+  after it, begun in the same place (30 cm across, 15 in 100 of the body's size), so that a towel, a hand to the face or a walk to the
+  phone is not an exercise done wrongly.
+- **The matcher has the last word.** A rep it judged the exercise's, counted or told why not, ends the run, and nothing is said while a
+  rep is under way. Until it has read the person standing still it judges no rep, their own proper ones neither (round one, H1: walked
+  back from the phone and begun at once, 13 of 98 proper sets were told): a movement from the exercise's start position to its whole
+  depth and back may then be a rep, and ends the run too (`MatchFrame.unjudged`); and after the phone is knocked in a set whose reps
+  counted, all they do is taken for theirs until they are read standing again.
+- **When it is said** (`SetUpGuide`): in any workout, the how-to heard before or not, reps counted before or not; once the voice is quiet and
+  the camera waits for nothing else; movements made while the how-to is said (8 s) are not the three. "No reps counted yet." (53l) comes
+  after it, 8 s later than it would. The screen shows the coach's own words for the same 8 s, sound on or off.
+- **Never to somebody doing it properly whose reps count:** the first picture held a second, as somebody who stands still first: as filmed,
+  one of the 234 kept sets counted by eye, a bench press filmed from the feet of which the camera counts no rep; as a phone sees them (8
+  pictures a second, uneven, shaken, the chip's gap, a passer-by, twice as slowly, from the floor: 1,629 sets), 10, of four sets: three of
+  which the camera counts no rep then, and a kettlebell thruster from the floor, one of three. Begun at once, with no picture held: 2 of
+  234 at 8 pictures a second, 3 at 15 and uneven, 2 of 225 from the floor, no rep counted in any (that bench press, a clean and jerk, a
+  split squat begun in its split stance). The phone knocked between two copies of a set, 98 sets: that bench press alone. Kd's three long
+  videos whole, turning and walking to his phone: never; sitting down on a chair and getting up three times running (`usual_v12`) is
+  three other movements, and is told. A weight picked up from the floor before the exercise is one other movement: counted 0 and told
+  nothing in all 128 sets tried (one pick-up, then a set of each of 23 movements), but where it is the exercise itself. Known open: a dumbbell press done one arm at a time counts nothing (older
+  than this) and is told, fairly, to press both.
+- **A hold** has no reps: it keeps the lines it has.
 
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say
   this line after this line … it should be relevent to the scene"*). A line belongs to one

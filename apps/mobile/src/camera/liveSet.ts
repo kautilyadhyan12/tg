@@ -1,7 +1,7 @@
 import { COACH_LIMITS, CameraSet, Coach, HoldRecord, MATCH_LIMITS, PHONE_LIMITS, SetRecord, Stillness, inPicture, worksOf, type CameraCounts, type MatchFrame, type Say } from "@app/movement";
 import type { EngineSetSummary, ExerciseCamera, SeenPerson } from "@app/shared";
 import { answerOf, frameOf } from "./poseFrame";
-import { SetUpGuide, adviceWords, guideWhen, placeWords, type Place } from "./setUpGuide";
+import { HOW_TO_MS, SetUpGuide, adviceWords, guideWhen, placeWords, type Place } from "./setUpGuide";
 import { COACH_WORDS, wordsFor } from "./voice";
 
 // The camera screen (ROADMAP Stage 5 53a, 53b-i; spec Part 2 §12.1, §12.6; Kd's drawing of 2026-11-26): what the screen
@@ -14,9 +14,10 @@ import { COACH_WORDS, wordsFor } from "./voice";
 // in its movement's own words ("Go lower to count."), what the camera cannot see ("Keep your whole body in view."), that it
 // has lost the person, that it waits for them to stand still in their place, or to hold still before it can count (54a),
 // that the phone itself is moving ("Keep the phone still.", 53c), or the coach's correction or praise as it says it. Every
-// other movement gets no count and no word (§12.1). A wait is said aloud too, and the short "go" sound says when the camera
-// can count, so that a wait is never taken for a fault (Kd, 2026-12-01). From the moment it opens until their reps count, it
-// says where the phone goes, and the person (53l, `setUpGuide.ts`).
+// other movement gets no count and no word (§12.1), but for how to do the exercise after three of them in a row (53n). A
+// wait is said aloud too, and the short "go" sound says when the camera can count, so that a wait is never taken for a fault
+// (Kd, 2026-12-01). From the moment it opens until their reps count, it says where the phone goes, and the person (53l,
+// `setUpGuide.ts`).
 
 /** How long a counted rep's number stays green. */
 export const FLASH_MS = 600;
@@ -172,7 +173,8 @@ export const NO_VIEW: LiveView = { stage: "setUp", reps: 0, heldMs: 0, flash: fa
  *  the camera can count again. */
 const NOT_SEEN: ReadonlySet<string> = new Set([LOST_WORDS, TURN_BACK_WORDS, WAIT_WORDS, SETTLE_WORDS, FACE_WORDS, ASIDE_WORDS]);
 
-/** The coach's lines the foot shows as they are said: what to change, that it is better, and good form. The count is the digits'. */
+/** The coach's lines the foot shows as they are said: what to change, that it is better, and good form (and how to do the exercise
+ *  after three other movements, 53n). The count is the digits'. */
 const SHOWN: ReadonlySet<Say["kind"]> = new Set(["correction", "better", "counts now", "good form"]);
 
 export class LiveSet {
@@ -206,6 +208,8 @@ export class LiveSet {
   private asideSince: number | null = null;
   /** A "go" is owed: a line said the camera did not have the person, or waited for them, or the phone was moving. */
   private owed = false;
+  /** How to do the exercise, said again after three other movements (53n), and until when the screen shows it. */
+  private howTo: { readonly words: string; readonly until: number } | null = null;
   /** Since when the camera has had the person, counting, with nothing to wait for (`HAD_MS`), in a row; null otherwise. */
   private hadSince: number | null = null;
   private view: LiveView = NO_VIEW;
@@ -370,12 +374,24 @@ export class LiveSet {
       begun: reps > 0 || held,
       told: (match?.rep?.reason ?? null) !== null,
       waits: moving || waiting || turnBack || lost || refused || this.settlingSince !== null || this.facingSince !== null || this.asideSince !== null,
+      others: seen.others,
       quiet: say === null && now.speaking !== true,
     });
     const picture = now.picture !== false;
     if (guided.say === "how to") say = this.coach.howTo(t);
-    else if (guided.say !== null) say = this.coach.guide(wordsFor(guideWhen(guided.say, this.setUp, picture)), guided.say, t);
-    const advice = guided.advice === null ? null : adviceWords(guided.advice, this.setUp, picture);
+    else if (guided.say === "how to again") {
+      say = this.coach.howToAgain(t);
+      if (say !== null) {
+        // Shown as well as said, for somebody with the sound off: at the foot, or in the set-up's own words.
+        this.howTo = { words: say.words, until: t + HOW_TO_MS };
+        if (stage === "counting") {
+          line = { words: say.words, tone: "coach" };
+          this.lineUntil = this.howTo.until;
+        }
+      }
+    } else if (guided.say !== null) say = this.coach.guide(wordsFor(guideWhen(guided.say, this.setUp, picture)), guided.say, t);
+    const again = stage === "setUp" && this.howTo !== null && t < this.howTo.until ? this.howTo.words : null;
+    const advice = again ?? (guided.advice === null ? null : adviceWords(guided.advice, this.setUp, picture));
     // At the foot once the set counts, under any line that says what the camera has just seen.
     if (advice !== null && stage === "counting" && line === null) {
       line = { words: advice, tone: "coach" };

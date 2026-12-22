@@ -11,9 +11,11 @@ import { wordsFor, type OwnWhen } from "./voice";
 //   3. 8 s after the phone stands, nobody seen, or a part of the body the exercise needs out of the picture: step back; where the
 //      exercise is done at something that stands still (a bench, a machine, a rack, a loaded bar), the phone is moved back;
 //   4. all of them seen, and not in the exercise's start position: the start position;
-//   5. 20 s in view and no rep counted: the phone's angle. Never that the angle is wrong: the camera cannot be sure of it.
+//   5. 20 s in view and no rep counted: the phone's angle. Never that the angle is wrong: the camera cannot be sure of it;
+//   6. three movements in a row that are not the exercise (53n; Kd, 2026-12-22), in any workout: how to do it, whatever was said
+//      of it before, and never that they were wrong. Said at any time in the set, reps counted or not.
 //
-// Each of the last three is said once a set at most, and none to somebody standing ready or whose reps count. None is said
+// Each of the last four is said once a set at most, and none to somebody standing ready or whose reps count. None is said
 // during a rep, nor over another line: the guide waits until the voice is quiet. The screen shows the same words, sound on or
 // off, for as long as they are true.
 
@@ -46,12 +48,15 @@ export const NO_REPS_MS = 20_000;
 export const REST_MS = 3_000;
 /** How long the screen keeps "No reps counted yet. ...". */
 export const NO_REPS_SHOWN_MS = 8_000;
+/** How to do the exercise takes this long to hear, or to read, the sound off: the longest is 7.44 s (`voiceQueue.ts`). The screen keeps
+ *  it this long after three other movements, and movements made meanwhile are nobody's who has been told and does otherwise. */
+export const HOW_TO_MS = 8_000;
 /** What called for a line is over only once it has been so this long: one picture read otherwise neither starts a wait again nor
  *  makes the screen flicker. */
 export const OVER_MS = 500;
 
 export type Advice = "step back" | "start position" | "no reps";
-export type GuideLine = "place" | "how to" | Advice;
+export type GuideLine = "place" | "how to" | "how to again" | Advice;
 
 /** One answer of the camera, as the guide needs it. */
 export interface GuideSeen {
@@ -78,6 +83,8 @@ export interface GuideSeen {
   /** Another line says what to do (hold still, turn, the person lost), or is about to: it, and not the start position, is what is
    *  wanted of them. How to do the exercise is said all the same. */
   readonly waits: boolean;
+  /** Three movements in a row that are not the exercise: when the first of them began (`CameraFrame.others`); null otherwise. */
+  readonly others: number | null;
   /** Nothing is being said, and nothing else is to be. */
   readonly quiet: boolean;
 }
@@ -122,6 +129,9 @@ export class SetUpGuide {
   /** Time in view, trying, with no rep counted. */
   private trying = 0;
   private noRepsUntil = -1;
+  /** Until when the person hears, or reads, how to do the exercise; and the same of the time they were told it again. */
+  private toldUntil = Number.NEGATIVE_INFINITY;
+  private againUntil = Number.NEGATIVE_INFINITY;
   private readonly said = new Set<GuideLine>();
   private shown: { readonly advice: Advice; readonly over: number | null } | null = null;
 
@@ -163,7 +173,7 @@ export class SetUpGuide {
     const out = this.out.next(t, s.standing && !this.found && s.view === "all" && !s.inPosition && !s.waits);
     this.stillSince = s.still ? (this.stillSince ?? t) : null;
     if (s.told || s.count > 0) this.trying = 0;
-    else if (s.standing && seen && !s.waits && (this.stillSince === null || t - this.stillSince <= REST_MS)) this.trying += passed;
+    else if (s.standing && seen && !s.waits && t >= this.againUntil && (this.stillSince === null || t - this.stillSince <= REST_MS)) this.trying += passed;
 
     const stepBack = missing >= PART_MS && t - this.standsAt >= STEP_BACK_MS;
     const position = out >= START_MS;
@@ -173,6 +183,12 @@ export class SetUpGuide {
     if (say === "place") {
       this.placeAt = t;
       this.standsAt = t;
+    }
+    if (say === "how to" || say === "how to again") this.toldUntil = t + HOW_TO_MS;
+    if (say === "how to again") {
+      this.againUntil = this.toldUntil;
+      // It is no longer owed for the first time either.
+      this.said.add("how to");
     }
     if (say === "no reps") this.noRepsUntil = t + NO_REPS_SHOWN_MS;
     const advice = t < this.noRepsUntil && s.count <= 0 ? "no reps" : stepBack ? "step back" : position ? "start position" : null;
@@ -186,6 +202,9 @@ export class SetUpGuide {
     if (before && s.standing && seen && this.owes("how to")) return "how to";
     if (stepBack && !this.said.has("step back")) return "step back";
     if (position && !this.said.has("start position")) return "start position";
+    // Only movements begun since they heard how to do it: those made while it was said are nobody's who has been told.
+    const others = s.others !== null && s.others >= this.toldUntil && s.standing && !s.inRep && !s.waits;
+    if (others && !this.said.has("how to again")) return "how to again";
     return noReps ? "no reps" : null;
   }
 
@@ -198,7 +217,7 @@ export class SetUpGuide {
 }
 
 /** The recorded line that says it: with a picture of the exercise on the screen, or with none, which is told nothing of a picture. */
-export function guideWhen(line: Exclude<GuideLine, "how to">, place: Place, picture: boolean): OwnWhen {
+export function guideWhen(line: Exclude<GuideLine, "how to" | "how to again">, place: Place, picture: boolean): OwnWhen {
   if (place.side === "in front" && (line === "place" || line === "no reps")) return "place the phone in front";
   switch (line) {
     case "place":
