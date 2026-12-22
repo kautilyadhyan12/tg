@@ -314,6 +314,8 @@ describe("every clip in the app was heard saying its own words", () => {
     if (record === null) throw new Error("nothing recorded");
     const saying = (file: string | null | undefined) => record.clips.find((c) => `${c.sha256}.m4a` === file)?.words ?? null;
     for (const e of readFiles().exercises) {
+      // Every exercise has one: the coach says it after three movements in a row that are not the exercise (53n).
+      expect(e.cue?.words, `${e.id} has no how-to`).toBeDefined();
       const voice = exerciseVoiceOf(record, e.id, e.cue?.words ?? null);
       expect(saying(voice?.name), e.id).toBe(VOICE.lines.find((l) => l.id === `${NAME}${e.id}`)?.wordings[0]);
       expect(saying(voice?.howTo), e.id).toBe(e.cue?.words ?? null);

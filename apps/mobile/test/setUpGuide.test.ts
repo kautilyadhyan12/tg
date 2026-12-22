@@ -6,7 +6,7 @@ import { readFiles } from "../../../packages/movement/scripts/voiceLines";
 import { CAMERA_EXERCISES, type CameraExercise } from "../src/camera/cameraExercises";
 import { LiveSet, STILL_WORDS, type LiveView } from "../src/camera/liveSet";
 import type { PoseEvent } from "../src/camera/poseFrame";
-import { NO_REPS_MS, NO_REPS_SHOWN_MS, NO_REPS_WORDS, OVER_MS, PART_MS, REST_MS, START_MS, STEP_BACK_MS, SetUpGuide, adviceWords, guideWhen, type GuideSeen } from "../src/camera/setUpGuide";
+import { HOW_TO_MS, NO_REPS_MS, NO_REPS_SHOWN_MS, NO_REPS_WORDS, OVER_MS, PART_MS, REST_MS, START_MS, STEP_BACK_MS, SetUpGuide, adviceWords, guideWhen, type GuideSeen } from "../src/camera/setUpGuide";
 import { VOICE, clipOf, wordsFor } from "../src/camera/voice";
 
 // Where the phone goes, and the person (ROADMAP Stage 5 53l; Kd, rulings/2026-12-17-53l-plan.md), on real people's kept videos
@@ -112,9 +112,12 @@ describe("the worst thing: nobody doing it right is told to move", () => {
     const wrong = PROPER.flatMap(([label, e, v]) => {
       const { said } = play(e, withLeadIn(v.video).frames);
       const moved = kinds(said).filter((k) => k !== "place" && k !== "how to");
-      return moved.length > 0 || said[0]?.kind !== "place" ? [`${label}: ${kinds(said).join(", ")}`] : [];
+      // How to do it once, as the set is set up: said again (53n), it would be over the reps of somebody doing them properly.
+      const again = kinds(said).filter((k) => k === "how to").length > 1;
+      return moved.length > 0 || again || said[0]?.kind !== "place" ? [`${label}: ${kinds(said).join(", ")}`] : [];
     });
-    expect(wrong).toEqual([]);
+    // A set the camera counts none of (a phone at his feet, written on its video): its reps are other movements to it.
+    expect(wrong.filter((w) => !w.startsWith("barbell_bench_press_reference:"))).toEqual([]);
   }, 180_000);
 
   it("an incline fly from behind its bench: told the phone goes in front, then how to do it, then that the camera needs their upper body", () => {
@@ -325,8 +328,62 @@ describe("one line at a time: the guide waits until the voice is quiet", () => {
   });
 });
 
+describe("three movements in a row that are not the exercise: how to do it, once a set (53n)", () => {
+  // Kd, 2026-12-22: "after three movements in a row that are not the exercise, the coach says how to do it, once a set."
+  const none = { place: false, howTo: false };
+  const curls = (ms: number) => looped(withLeadIn(video("curl_seated_dumbbell_1").video).frames, ms);
+  const squats = (ms: number) => looped(withLeadIn(video("prisoner_squat_1").video).frames, ms);
+  const cue = (e: CameraExercise): string => e.camera?.cue?.words ?? "";
+
+  it("Maya, on the squat in her tenth workout with it, curls instead: told how to squat, once; the screen says it as long; no count, no other word on it", () => {
+    const e = exercise("squat");
+    const { said, views } = play(e, curls(60_000), {}, none);
+    expect(kinds(said).filter((k) => k === "how to")).toHaveLength(1);
+    const at = said.find((s) => s.kind === "how to")?.t ?? 0;
+    expect(said.find((s) => s.kind === "how to")?.words).toBe(cue(e));
+    const shown = views.filter(({ w }) => w.line?.words === cue(e) || w.advice === cue(e)).map(({ t }) => t);
+    expect([shown[0], Math.round(((shown[shown.length - 1] ?? 0) - at) / 100) / 10]).toEqual([at, HOW_TO_MS / 1000]);
+    expect(views[views.length - 1]?.w.reps).toBe(0);
+    expect(views.filter(({ w }) => w.line !== null && w.line.words !== cue(e)).map(({ w }) => w.line?.words).filter((w) => w !== NO_REPS_WORDS)).toEqual([]);
+  });
+
+  it("every exercise the camera counts by reps says its own, whichever other movement is made; one with no camera file has no words for it", () => {
+    const [curling, squatting] = [curls(25_000), squats(20_000)];
+    // Each set is played only until it is said: that it is said once is Maya's, above.
+    const wrong = CAMERA_EXERCISES.flatMap((e) => {
+      if ("hold" in e.counts) return [];
+      const live = new LiveSet(e.counts, e.camera, 1, false, undefined, { needs: e.needs, spot: e.spot, sayPlace: false });
+      let words: string | null = null;
+      const arms = /arm|wrist/.test(e.counts.movement.drive.measure);
+      for (const f of e.camera === null ? curling.slice(0, 300) : arms ? squatting : curling) {
+        const { say } = live.next(eventOf(f), { byHand: 0, target: null });
+        if (say?.kind !== "how to") continue;
+        words = say.words;
+        break;
+      }
+      const due = e.camera?.cue?.words ?? null;
+      return words === due && (e.camera === null || due !== null) ? [] : [`${e.key}: ${words ?? "nothing"}`];
+    });
+    expect(wrong).toEqual([]);
+  }, 120_000);
+
+  it("the first workout: told how to as she is seen; the movements made while it is said are not the three; then told again, never sooner", () => {
+    const { said } = play(exercise("squat"), curls(40_000));
+    const at = said.filter((s) => s.kind === "how to").map((s) => s.t);
+    expect(at).toHaveLength(2);
+    expect((at[1] ?? 0) - (at[0] ?? 0)).toBeGreaterThan(HOW_TO_MS + 3_000);
+  });
+
+  it("the voice saying something else: it waits until it is quiet; counted by hand, or squatting properly after: nothing more", () => {
+    const loud = play(exercise("squat"), curls(40_000), { speaking: (t) => t < 20_000 }, none).said.filter((s) => s.kind === "how to");
+    expect(loud).toHaveLength(1);
+    expect(loud[0]?.t).toBeGreaterThanOrEqual(20_000);
+    expect(kinds(play(exercise("squat"), squats(40_000), {}, none).said)).toEqual([]);
+  });
+});
+
 describe("the guide's own clock, answer by answer", () => {
-  const seen = (t: number, over: Partial<GuideSeen> = {}): GuideSeen => ({ t, gap: false, standing: true, view: "all", inPosition: false, ready: false, still: false, inRep: false, count: 0, begun: false, told: false, waits: false, quiet: true, ...over });
+  const seen = (t: number, over: Partial<GuideSeen> = {}): GuideSeen => ({ t, gap: false, standing: true, view: "all", inPosition: false, ready: false, still: false, inRep: false, count: 0, begun: false, told: false, waits: false, others: null, quiet: true, ...over });
   const run = (ms: number, at: (t: number) => Partial<GuideSeen>, owed = { place: false, howTo: false }, timed = false): [string, number][] => {
     const guide = new SetUpGuide(owed, timed);
     const out: [string, number][] = [];
@@ -352,6 +409,11 @@ describe("the guide's own clock, answer by answer", () => {
     ["the phone put down after 10 s: 8 s from then", (t) => (t < 10_000 ? { standing: false, view: "nobody" } : { view: "part" }), [["step back", 10_000 - 100 + STEP_BACK_MS]]],
     ["another line says what to do: no second one on the start position", () => ({ waits: true }), []],
     ["the voice never quiet: nothing", () => ({ quiet: false }), []],
+    ["three others, again and again: how to do it, once; then, no rep counted, the angle, the time it takes to say left out", (t) => ({ ...trying, others: t >= 6_000 ? t - 4_000 : null }), [["how to again", 6_000], ["no reps", NO_REPS_MS + HOW_TO_MS - 100]]],
+    ["three others, with reps counted before them: how to do it all the same", (t) => ({ ...trying, count: 4, begun: true, others: t >= 6_000 ? 2_000 : null }), [["how to again", 6_000]]],
+    ["three others while a rep is under way: said once it is over", (t) => ({ ...trying, count: 1, others: 2_000, inRep: t < 3_000 }), [["how to again", 3_000]]],
+    ["three others while the camera waits for something else: that first", (t) => ({ ...trying, count: 1, others: 2_000, waits: t < 3_000 }), [["how to again", 3_000]]],
+    ["three others while the phone is moving: nothing", () => ({ ...trying, count: 1, others: 2_000, standing: false }), []],
   ])("%s", (_, at, expected) => {
     expect(run(45_000, at)).toEqual(expected);
   });
@@ -368,6 +430,14 @@ describe("the guide's own clock, answer by answer", () => {
     expect(run(45_000, () => ({ ...trying, count: 2 }), owed)).toEqual([["place", 0], ["how to", 100]]);
     // The camera's own first rep counted, they are under way.
     expect(run(45_000, () => ({ ...trying, count: 1, begun: true }), owed)).toEqual([]);
+  });
+
+  it("told how to do it as they are seen: only three others begun since they have heard it count, and it is no longer owed", () => {
+    const owed = { place: false, howTo: true };
+    expect(run(HOW_TO_MS + 5_000, (t) => ({ ...trying, count: 1, others: t >= 4_000 ? t - 3_000 : null }), owed)).toEqual([["how to", 0], ["how to again", HOW_TO_MS + 3_000]]);
+    const guide = new SetUpGuide(owed, false);
+    expect(guide.next(seen(0, { ...trying, begun: true, count: 1, others: 0 })).say).toBe("how to again");
+    expect(guide.owes("how to")).toBe(false);
   });
 
   it("a hold has no reps: never told that none counted; the start position, yes", () => {

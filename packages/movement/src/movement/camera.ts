@@ -20,6 +20,7 @@ import { STEADY, SteadyPoints, type SteadySettings } from "../body/steady.js";
 import { HOLD_LIMITS, HoldMatcher, type HoldFrame, type HoldLimits } from "./hold.js";
 import { MATCH_LIMITS, MovementMatcher, type MatchFrame, type MatchLimits } from "./matcher.js";
 import { PHONE_LIMITS, PhoneMotion, type PhoneFrame, type PhoneLimits } from "./phone.js";
+import { RepeatedMovement } from "./repeated.js";
 
 export interface CameraSettings {
   readonly person: PersonLimits;
@@ -48,6 +49,9 @@ export interface CameraFrame {
   readonly match: MatchFrame | null;
   readonly hold: HoldFrame | null;
   readonly phone: PhoneFrame;
+  /** The person has made some other movement than the exercise three times in a row (`RepeatedMovement`): when the first of the
+   *  three began, the frames' own clock, ms. Null otherwise, in a rep, and for a hold, which has no reps to take it for. */
+  readonly others: number | null;
 }
 
 /** What the set counts: a movement counted by reps, with its exercise's camera file (whose mistakes are judged in each
@@ -63,6 +67,7 @@ class Stages {
   readonly measures: BodyMeasures;
   readonly matcher: MovementMatcher | null;
   readonly holder: HoldMatcher | null;
+  readonly repeated = new RepeatedMovement();
 
   /** `countedBefore`: made afresh once the phone stands again in a set that had counted a rep: the new matcher's own count
    *  starts at 0, and its advice must not wait for one more rep (the engine hunt's A5). */
@@ -111,7 +116,7 @@ export class CameraSet {
 
   next(frame: MovementFrame): CameraFrame {
     const phone = this.phone.next(frame.t, frame.spin, frame.down);
-    if (phone.moving) return { person: { t: frame.t, person: null, status: "moving", fresh: false, waiting: false }, match: null, hold: null, phone };
+    if (phone.moving) return { person: { t: frame.t, person: null, status: "moving", fresh: false, waiting: false }, match: null, hold: null, phone, others: null };
     if (phone.again) {
       this.carried = { ...this.given };
       const lock = this.stages.lock;
@@ -125,7 +130,11 @@ export class CameraSet {
     const match = this.carry(s.matcher?.next(steady, measured) ?? null);
     const hold = this.carryHold(s.holder?.next(measured) ?? null);
     if (match?.rep?.verdict === "counted" || hold?.holding === true) s.lock.confirm();
-    return { person, match, hold, phone };
+    s.repeated.next(steady, measured);
+    if (match?.rep != null) s.repeated.judged(match.rep);
+    // In a rep nothing is said of the three before it: it may be the exercise.
+    const others = match === null || match.state === "rep" ? null : s.repeated.since(frame.t);
+    return { person, match, hold, phone, others };
   }
 
   /** The set has ended: a rep held at its far end, or a hold going on, is judged at the last frame. `matches`: every frame
