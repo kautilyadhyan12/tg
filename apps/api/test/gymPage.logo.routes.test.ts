@@ -406,7 +406,8 @@ d("a business's logo on its page (real Postgres, real disk)", () => {
       expect(shown.statusCode).toBe(200);
       expect(shown.headers["x-content-type-options"]).toBe("nosniff");
       expect(shown.headers["content-security-policy"]).toBe("default-src 'none'; sandbox");
-      expect(shown.headers["cache-control"]).toBe("public, max-age=300");
+      expect(shown.headers["cache-control"]).toBe("public, max-age=31536000, s-maxage=300, immutable");
+      expect((await get(staffLogoUrl(gym.org.id, logo.id), owner.cookies)).headers["cache-control"]).toBe("private, no-store");
       // Another business's page never shows this one's logo.
       await switchOn(rivalGym, rival.cookies);
       expect(body(await get(publicLogoUrl(rivalGym.org.slug, logo.id)))).toEqual(notFound);

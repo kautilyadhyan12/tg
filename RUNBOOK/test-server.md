@@ -82,7 +82,9 @@ node tools/check-test-server.mjs --inside   # all must pass
 Caddy is recreated after every new console: it holds the folder it started with, so a folder removed and
 made again answers 404 for every page until then (seen 2026-11-15, 21c-i: 9 of 40 checks failed, all
 passed after the recreate). The folder is emptied in place and the api recreated with it (Q6): the api reads the business
-websites' built page (`gym.html`) from the same folder.
+websites' built page (`gym.html`) from the same folder, and the file that page names, `website-draw-….mjs`, which draws a
+website before it is sent (Q14-a). The build makes both; copy the whole folder, never `gym.html` alone. Without the file the
+websites still open, slower, and the api's log says "websites are sent undrawn".
 
 ## The business websites' own address (Q6, kwazo.fyi)
 

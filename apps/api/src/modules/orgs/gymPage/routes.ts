@@ -132,6 +132,12 @@ const PHOTO_BODY_LIMIT = Math.ceil(GYM_PAGE_PHOTO_MAX_BYTES / 3) * 4 + Math.ceil
 /** A small copy sent with a photo or a logo (Q6), as bytes; null for none. */
 const smallBytesOf = (base64: string | undefined): Uint8Array | null => (base64 === undefined ? null : new Uint8Array(Buffer.from(base64, "base64")));
 
+/** How long a website's photo or logo is kept (Q14-a). Its address is its own for good: a new picture gets a new id, so a
+ *  visitor's browser keeps it a year and never asks again. One the business removes, hides or switches off leaves the page
+ *  at once, and its address answers nobody new. A cache many people share (Cloudflare, once the server moves: ROADMAP Stage 4
+ *  item 30) keeps it five minutes only, until that job can clear one from it. */
+const WEBSITE_PICTURE_KEPT = "public, max-age=31536000, s-maxage=300, immutable";
+
 /** A photo is served as a picture and nothing else: its checked type, never sniffed,
  *  and no script or style can run from it. */
 function sendPhoto(reply: FastifyReply, file: service.PhotoFile, cache: string): FastifyReply {
@@ -384,9 +390,7 @@ export function registerGymPageRoutes(app: FastifyInstance, deps: GymPageRouteDe
       const parsed = publicPhotoParamsSchema.safeParse(req.params);
       if (!parsed.success) return notFound(req, reply);
       const file = await service.publicPhoto(pageDeps, parsed.data.slug, parsed.data.photoId, small);
-      // A few minutes in a browser's cache: a page switched off takes its photos with it
-      // soon after, not only for the next visitor.
-      return sendPhoto(reply, file, "public, max-age=300");
+      return sendPhoto(reply, file, WEBSITE_PICTURE_KEPT);
     });
   }
 
@@ -427,7 +431,7 @@ export function registerGymPageRoutes(app: FastifyInstance, deps: GymPageRouteDe
       const parsed = publicLogoParamsSchema.safeParse(req.params);
       if (!parsed.success) return notFound(req, reply);
       const file = await service.publicLogo(pageDeps, parsed.data.slug, parsed.data.logoId, small);
-      return sendPhoto(reply, file, "public, max-age=300");
+      return sendPhoto(reply, file, WEBSITE_PICTURE_KEPT);
     });
   }
 
