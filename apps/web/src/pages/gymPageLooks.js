@@ -96,31 +96,39 @@ export const PAGE_LOOKS = {
     plate: '#FFFFFF',
     shadow: 'rgba(60, 40, 10, 0.06)',
   },
-  // The first style of Kd's video (Q13-a): the website told as a comic of a first visit, in KWAZO's drawings for the
-  // business's kind (`websiteArt.js`). The paper is the drawings' own, the lines their ink; the colour the business picks
-  // is its buttons and the captions over each part.
+  // The first moving design of Kd's video (Q13-a), in the colours of the demo he approved (2026-12-18): the paper and ink of
+  // the drawings; `note` the strip over each. The colour the business picks is its buttons, its headings and its offer.
   comic: {
     shade: 'light',
     line: 'A hand-drawn comic of a first visit, drawn for your kind of business. It moves as visitors scroll.',
-    bg: '#F7EEE2',
-    surface: '#FFFBF5',
-    plan: '#FFFFFF',
-    field: '#FFFFFF',
-    footer: '#EFE3D2',
-    edge: '#BCAA92',
-    fieldLine: '#7A6A55',
-    ink: '#1E1812',
-    muted: '#4A3D2F',
-    bad: '#9B1C14',
+    bg: '#F6EEDF',
+    surface: '#FFFBF4',
+    plan: '#FFFBF4',
+    field: '#F6EEDF',
+    footer: '#F6EEDF',
+    note: '#FFF6C7',
+    edge: '#1A1612',
+    fieldLine: '#1A1612',
+    ink: '#1A1612',
+    muted: '#3A3026',
+    bad: '#8E1A12',
     // The plate behind a logo on a dark look, and a box's soft shadow on Calm: never written into the styles.
     plate: '#FFFFFF',
     shadow: 'rgba(60, 40, 10, 0.06)',
   },
 };
 
+/** The looks that move (Q13): their own first screen, and the layout under it they share (`websiteMoving.css`). */
+const MOVING_LOOKS = ['comic'];
+export const movingLook = (look) => MOVING_LOOKS.includes(look);
+
 /** The looks and colours in the order the business picks from, with their names. */
 export const LOOK_CHOICES = GYM_PAGE_LOOKS.map((key) => ({ key, name: GYM_PAGE_LOOK_WORDS[key], line: PAGE_LOOKS[key].line }));
 export const COLOUR_CHOICES = GYM_PAGE_COLOURS.map((key) => ({ key, name: GYM_PAGE_COLOUR_WORDS[key], swatch: PAGE_COLOURS[key].light.fill }));
+
+/** A colour's name as this look draws it: Black is drawn white on a dark page, where black could not be seen, so it is called
+ *  what it is (Kd, 2026-12-23: "in white color choosing everything becomes white"). */
+export const colourName = (key, look) => (key === 'black' && PAGE_LOOKS[look].shade === 'dark' ? 'White' : GYM_PAGE_COLOUR_WORDS[key]);
 
 /** The page's look and colour; one this web does not know yet is the first page's. */
 export function lookOf(page) {
@@ -174,6 +182,7 @@ export function pageColours(look, colour) {
     '--pg-accent': c.ink,
     '--pg-plate': l.plate,
     '--pg-shadow': l.shadow,
+    ...(l.note === undefined ? {} : { '--pg-note': l.note }),
   };
 }
 
@@ -199,14 +208,14 @@ export function contrast(a, b) {
 export function wordPairs() {
   const out = [];
   for (const [lookKey, l] of Object.entries(PAGE_LOOKS)) {
-    for (const behind of ['bg', 'surface', 'plan', 'field', 'footer']) {
+    for (const behind of ['bg', 'surface', 'plan', 'field', 'footer', ...(l.note === undefined ? [] : ['note'])]) {
       for (const words of ['ink', 'muted']) out.push([`${lookKey}: ${words} on ${behind}`, l[words], l[behind]]);
     }
     for (const behind of ['bg', 'surface', 'field']) out.push([`${lookKey}: a form's problem on ${behind}`, l.bad, l[behind]]);
     for (const [colourKey, colour] of Object.entries(PAGE_COLOURS)) {
       const c = colour[l.shade];
       out.push([`${lookKey} ${colourKey}: a button's words`, c.on, c.fill]);
-      for (const behind of ['bg', 'surface', 'plan']) out.push([`${lookKey} ${colourKey}: the colour's words on ${behind}`, c.ink, l[behind]]);
+      for (const behind of ['bg', 'surface', 'plan', ...(l.note === undefined ? [] : ['note'])]) out.push([`${lookKey} ${colourKey}: the colour's words on ${behind}`, c.ink, l[behind]]);
     }
   }
   return out;

@@ -1,16 +1,15 @@
-// The comic look on a business's website (ROADMAP Stage 2 item 29, Q13-a): KWAZO's drawings for the business's kind, the
-// first across the top, the next four beside the first four parts visitors see, the last beside Get in touch.
+// The comic look on a business's website (ROADMAP Stage 2 item 29, Q13-a): the moving design Kd approved on 2026-12-18.
 //
 // THE WORST THING THIS JOB COULD DO TO A REAL PERSON: the comic shows a visitor something the business hid or never
 // published (a hidden part, a coach not agreed to be shown, a photo of a hidden part), or loses the prices or Join, so
-// nobody can join. So the first test draws one whole website in Clean and in Comic and asks that a visitor is given exactly
-// the same in both: every word, every photo, every link and every button, no more and no less. That no drawing lies over a
-// price or a Join is measured in the browser (`apps/api/.cost/q13a/comic-walk.mts`): this file cannot lay out a page.
+// nobody can join. So the first tests draw one website in Clean and in Comic, whole and with each part hidden in turn, and
+// ask that a visitor is given exactly the same in both: every word, every photo, every link and every button. What Comic
+// adds for its story is marked (`data-story`), taken out for that comparison, and held to the words visitors see anyway.
+// That a price and a Join are on the screen and pressable is measured in the browser: this file cannot lay out a page.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { closingWords, comicSay, comicWords } from './websiteStory';
 
 const api = { getPublicGymPage: vi.fn(), sendGymEnquiry: vi.fn(), reportPage: vi.fn() };
 vi.mock('../api/publicPageApi', async (importOriginal) => {
@@ -40,6 +39,16 @@ const SAM = '22222222-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const GOLD = { typeId: '33333333-cccc-4ccc-8ccc-cccccccccccc', name: 'Gold Monthly', description: 'Everything, every day.', ask: 'join', free: false, price: '£45.00 every month', amount: '£45.00', per: 'every month', details: ['All classes'] };
 const TRIAL = { typeId: '44444444-dddd-4ddd-8ddd-dddddddddddd', name: 'Free week', description: null, ask: 'trial', free: true, price: 'Free', amount: 'Free', per: '', details: [] };
 const placed = (list) => list.map(([id, place]) => ({ id, width: 2000, height: 1500, place }));
+
+/** Open every day, 6 in the morning to 10 at night. */
+const WEEK = {
+  mode: 'scheduled',
+  timezone: 'Europe/London',
+  clockFormat: '24h',
+  week: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, sessions: [{ opensMinute: 360, closesMinute: 1320 }] })),
+  savedWeek: [],
+  closures: [],
+};
 
 /** A website with every part filled in: its words, photos in each place, two memberships, a coach, classes and an offer. */
 const WHOLE = {
@@ -74,7 +83,7 @@ const WHOLE = {
     [E, KIDS],
     [F, `coach:${SAM}`],
   ]),
-  hours: { mode: 'open_24h', timezone: 'Europe/London', clockFormat: '24h', week: [], savedWeek: [], closures: [] },
+  hours: WEEK,
   robotCheckKey: 'site-key',
 };
 
@@ -100,100 +109,178 @@ const draw = async (page) => {
   await screen.findByRole('navigation', { name: `${page.name} menu` });
 };
 
-/** Everything a visitor is given: the words, the parts, the photos (each by its words and address), the links and buttons. */
-const seen = () => ({
-  words: document.querySelector('.pg').textContent.replace(/\s+/g, ' ').trim(),
-  parts: [...document.querySelectorAll('section[id^="pg-"]')].map((s) => s.id),
-  photos: screen.queryAllByRole('img').map((img) => [img.getAttribute('alt'), img.getAttribute('src')]),
-  links: screen.queryAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')]),
-  buttons: screen.queryAllByRole('button').map((b) => b.textContent || b.getAttribute('aria-label')),
-});
-const drawings = () => screen.queryAllByTestId('comic-panel');
-/** Which part each drawing sits beside, by the part's own id, the top's and Get in touch's included. */
-const besides = () =>
-  drawings().map((figure) => {
-    const story = figure.closest('.pg-story');
-    if (story !== null) return [story.querySelector('section[id^="pg-"]').id, story.dataset.side];
-    return [figure.closest('[id^="pg-"]').id, null];
-  });
+/** What a visitor is given, in any order: the words, a line at a time; the photos, by their words and address; the links and
+ *  the buttons. The comic's own additions are left out (`data-story`), and counted apart (`story`). */
+function given() {
+  const page = document.querySelector('.pg').cloneNode(true);
+  const story = [...page.querySelectorAll('[data-story]')];
+  for (const el of story) el.remove();
+  const said = [];
+  const walk = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) for (const line of walk.currentNode.textContent.split('\n')) if (line.trim() !== '') said.push(line.replace(/\s+/g, ' ').trim());
+  const all = (at, what) => [...page.querySelectorAll(at)].map(what).sort();
+  return {
+    words: said.sort(),
+    parts: all('section[id^="pg-"]', (el) => el.id),
+    photos: all('img:not([alt=""])', (el) => `${el.getAttribute('alt')} ${el.getAttribute('src')}`),
+    links: all('a', (el) => `${el.textContent.replace(/\s+/g, ' ')} ${el.getAttribute('href')}`),
+    buttons: all('button', (el) => el.textContent || el.getAttribute('aria-label')),
+  };
+}
+const both = async (page) => {
+  await draw({ ...page, look: 'clean' });
+  const clean = given();
+  cleanup();
+  await draw({ ...page, look: 'comic' });
+  return { clean, comic: given() };
+};
+const without = (part) => ({ ...WHOLE, parts: WHOLE.parts.filter((one) => one !== part) });
+
+/** Words found in one part of WHOLE and nowhere else, and the photo of it. */
+const ONLY_IN = {
+  about: ['Friendly gym by the canal.', B],
+  highlights: ['Open late', 'Until 11 every night'],
+  memberships: ['Gold Monthly', '£45.00', C],
+  classes: ['Forty-five minutes on the bike.'],
+  facilities: ['Boxing ring', D],
+  coaches: ['Sam O.', 'Head coach', F],
+  [KIDS]: ['Saturday mornings.', E],
+  faq: ['Can I visit first?', 'Yes, ask at the desk.'],
+};
 
 describe('the worst thing: a Comic website gives a visitor exactly what the same website gives in Clean', () => {
-  it('every word, part, photo, link and button the same, no more and no less, and only the six drawings added', async () => {
+  it('the whole website: every word, part, photo, link and button, no more and no less', async () => {
+    const { clean, comic } = await both(WHOLE);
+    expect(comic).toEqual(clean);
+    // The page has what was asked of it: the prices, each Join, the coach, the offer, the hours and the form.
+    expect(comic.words).toEqual(expect.arrayContaining(['£45.00', 'Sam O.', 'No joining fee in January', 'Opening hours']));
+    expect(comic.links).toEqual(expect.arrayContaining([`Join #pg-join-${GOLD.typeId}`, `Book a free trial #pg-join-${TRIAL.typeId}`]));
+    expect(comic.buttons).toContain('Send');
+    expect(comic.parts).toEqual(['pg-offer', 'pg-about', 'pg-highlights', 'pg-memberships', 'pg-classes', 'pg-facilities', 'pg-coaches', `pg-${KIDS}`, 'pg-faq', 'pg-hours', 'pg-contact'].sort());
+  });
+
+  it.each(Object.keys(ONLY_IN))('with %s hidden: the same as Clean, and nothing of that part anywhere on the page, the story included', async (part) => {
+    const { clean, comic } = await both(without(part));
+    expect(comic).toEqual(clean);
+    const html = document.body.innerHTML;
+    for (const words of ONLY_IN[part]) expect(html, words).not.toContain(words);
+  });
+
+  it('with every part hidden, and a coach’s photo sent for a coach who is not shown: the name, the offer and the form alone', async () => {
+    const { clean, comic } = await both({ ...WHOLE, coaches: [], parts: [] });
+    expect(comic).toEqual(clean);
+    expect(comic.parts).toEqual(['pg-contact', 'pg-offer']);
+    expect(document.body.innerHTML).not.toContain(F);
+    for (const list of Object.values(ONLY_IN)) for (const words of list) expect(document.body.innerHTML, words).not.toContain(words);
+  });
+
+  it.each([
+    ['a new business with its name and nothing more', { headline: null, about: '', city: null, facilities: [], ownFacilities: [], memberships: [], highlights: [], questions: [], offer: null, sections: [], coaches: [], timetable: null, photos: [], hours: null, reach: null, links: {} }],
+    ['no memberships', { memberships: [] }],
+    ['About us with no photo', { photos: WHOLE.photos.filter((p) => p.place !== 'about') }],
+    ['About us a photo and no words', { about: '' }],
+    ['the hours not last', { parts: ['hours', ...WHOLE.parts.filter((p) => p !== 'hours')] }],
+    ['the parts the other way round', { parts: [...WHOLE.parts].reverse() }],
+    ['seven memberships', { memberships: Array.from({ length: 7 }, (_, i) => ({ ...GOLD, typeId: `3333333${String(i)}-cccc-4ccc-8ccc-cccccccccccc`, name: `Plan ${String(i)}`, price: `£${String(i)}5.00`, amount: `£${String(i)}5.00` })) }],
+    ['a long About us in paragraphs', { about: 'First words.\n\nSecond words.\nThird words.' }],
+    ['open 24 hours', { hours: { ...WEEK, mode: 'open_24h', week: [] } }],
+  ])('%s: the same as Clean', async (_, change) => {
+    const { clean, comic } = await both({ ...WHOLE, ...change });
+    expect(comic).toEqual(clean);
+  });
+
+  it('what the story adds is the business’s words visitors see anyway, or KWAZO’s own for the drawings', async () => {
     await draw({ ...WHOLE, look: 'clean' });
-    const clean = seen();
-    expect(drawings()).toEqual([]);
+    const page = document.querySelector('.pg').textContent;
     cleanup();
     await draw({ ...WHOLE, look: 'comic' });
-    const comic = seen();
-    expect(comic).toEqual(clean);
-    // The page has what was asked of it: the prices, each Join, the coach, the offer and the form.
-    expect(comic.words).toContain('£45.00');
-    expect(comic.buttons.filter((b) => b === 'Join')).toHaveLength(1);
-    expect(comic.buttons).toContain('Book a free trial');
-    expect(comic.words).toContain('Sam O.');
-    expect(comic.parts).toEqual(['pg-offer', 'pg-about', 'pg-highlights', 'pg-memberships', 'pg-classes', 'pg-facilities', 'pg-coaches', `pg-${KIDS}`, 'pg-faq', 'pg-contact']);
-    // The drawings are KWAZO's, never the business's place: nobody is told of them, and none opens full size.
-    expect(drawings()).toHaveLength(6);
-    for (const figure of drawings()) {
-      expect(figure.getAttribute('aria-hidden')).toBe('true');
-      expect(figure.querySelector('img').getAttribute('alt')).toBe('');
-      expect(figure.closest('button')).toBeNull();
-    }
+    const notes = [...document.querySelectorAll('.pg-note b')].map((b) => b.textContent.replace(/\.$/, ''));
+    expect(notes).toEqual(['Open late', expect.stringMatching(/^Open today 06:00/), 'Facilities', 'No joining fee in January']);
+    for (const words of notes) expect(page, words).toContain(words);
+    expect([...document.querySelectorAll('.pg-say')].map((p) => p.textContent)).toEqual([...comicSay('gym'), 'See you tomorrow!']);
+    // The panels are for the eye: read aloud, the page says each thing once.
+    for (const figure of document.querySelectorAll('figure[data-story]')) expect(figure.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('a part the business hid, a coach not sent and their photos are drawn nowhere, and no drawing stands in for them', async () => {
-    // Every part hidden but the opening hours (which have nothing to show), the words and photos sent anyway, and a coach
-    // photo for a coach the server did not send.
-    await draw({ ...WHOLE, look: 'comic', coaches: [], parts: ['hours'] });
-    const comic = seen();
-    for (const words of ['Friendly gym by the canal.', 'Gold Monthly', 'Open late', 'Boxing ring', 'Kids classes', 'Sam O.', 'Spin', 'Can I visit first?']) {
-      expect(comic.words, words).not.toContain(words);
-    }
-    expect(comic.photos.map(([alt]) => alt)).toEqual(['Canal Street Gym']);
-    expect(document.body.innerHTML).not.toContain(F);
-    expect(comic.parts).toEqual(['pg-offer', 'pg-contact']);
-    // The top's drawing and Get in touch's: nothing beside a part that is not there.
-    expect(besides()).toEqual([
-      ['pg-top', null],
-      ['pg-contact', null],
-    ]);
+  it('the first screen has the way to join, and its button goes to the memberships', async () => {
+    await draw({ ...WHOLE, look: 'comic' });
+    const first = document.querySelector('.pg-panel-a');
+    expect(within(first).getByRole('heading', { level: 1 }).textContent).toBe('Strong starts here');
+    expect(within(first).getByText('Canal Street Gym')).toBeTruthy();
+    expect(within(first).getByRole('link', { name: 'See memberships' }).getAttribute('href')).toBe('#pg-memberships');
+    expect(within(first).getByRole('link', { name: 'Get in touch' }).getAttribute('href')).toBe('#pg-contact');
   });
+});
 
-  it('Join opens its box in Comic as in Clean, under the membership pressed', async () => {
+describe('memberships in the comic', () => {
+  const many = Array.from({ length: 7 }, (_, i) => ({ ...GOLD, typeId: `3333333${String(i)}-cccc-4ccc-8ccc-cccccccccccc`, name: `Plan ${String(i)}` }));
+
+  it('Join opens its box under the membership pressed', async () => {
     await draw({ ...WHOLE, look: 'comic' });
     const gold = screen.getAllByTestId('page-membership').find((li) => within(li).queryByText('Gold Monthly') !== null);
     fireEvent.click(within(gold).getByRole('button', { name: 'Join' }));
     expect(within(gold).getByTestId('join-box')).toBeTruthy();
   });
+
+  it('more than four: a button says how many there are and shows them all; four or fewer: no button', async () => {
+    await draw({ ...WHOLE, look: 'comic', memberships: many });
+    const list = document.querySelector('.pg-plans');
+    expect(list.dataset.all).toBe('no');
+    fireEvent.click(screen.getByRole('button', { name: 'See all 7 memberships' }));
+    expect(list.dataset.all).toBe('yes');
+    expect(screen.queryByRole('button', { name: /See all/ })).toBeNull();
+    cleanup();
+    await draw({ ...WHOLE, look: 'comic', memberships: many.slice(0, 4) });
+    expect(document.querySelector('.pg-plans').dataset.all).toBe('yes');
+    expect(screen.queryByRole('button', { name: /See all/ })).toBeNull();
+  });
+
+  it('only a free one has the star, and no other look has one', async () => {
+    await draw({ ...WHOLE, look: 'comic' });
+    expect([...document.querySelectorAll('.pg-burst')].map((el) => el.closest('li').querySelector('h3').textContent)).toEqual(['Free week']);
+    cleanup();
+    await draw({ ...WHOLE, look: 'calm' });
+    expect(document.querySelector('.pg-burst')).toBeNull();
+  });
 });
 
-describe('where the drawings go', () => {
-  it('the first four parts visitors see, but Memberships and Classes, which take the whole width; sides take turns', async () => {
-    await draw({ ...WHOLE, look: 'comic' });
-    expect(besides()).toEqual([
-      ['pg-top', null],
-      ['pg-about', 'left'],
-      ['pg-highlights', 'right'],
-      ['pg-facilities', 'left'],
-      ['pg-coaches', 'right'],
-      ['pg-contact', null],
-    ]);
-    for (const id of ['pg-memberships', 'pg-classes', `pg-${KIDS}`, 'pg-faq']) expect(document.getElementById(id).closest('.pg-story'), id).toBeNull();
+describe('the words over the drawings', () => {
+  const open = 'Open today 06:00 – 22:00';
+  const late = { title: 'Open late', line: 'Until 11 every night' };
+  const say = comicSay('gym');
+  const facts = (page) => comicWords({ orgType: 'gym', highlights: [], offer: null, facilities: [], today: null, ...page }).map((p) => p.note?.title ?? p.offer?.title ?? null);
+
+  it.each([
+    ['nothing to say', {}, [null, null, null, null]],
+    ['one reason', { highlights: [late] }, ['Open late', null, null, null]],
+    ['four reasons, no offer', { highlights: [1, 2, 3, 4].map((n) => ({ title: `R${String(n)}`, line: '' })) }, ['R1', 'R3', 'R2', 'R4']],
+    ['an offer is always the last drawing’s', { highlights: [late], offer: { title: 'Half price', line: '' } }, ['Open late', null, null, 'Half price']],
+    ['facilities, then today’s hours, after the reasons', { highlights: [late], facilities: ['Pool', 'Sauna'], today: open }, ['Open late', open, 'Facilities', null]],
+  ])('%s', (_, page, want) => expect(facts(page)).toEqual(want));
+
+  it('the desk speaks in the second drawing and the coach in the fourth, whatever else is over them', () => {
+    expect(comicWords({ orgType: 'gym', highlights: [], offer: null, facilities: [], today: null }).map((p) => p.say)).toEqual([say[0], null, say[1], null]);
   });
 
-  it('a part with nothing to show is skipped: the drawing goes to the next part visitors see', async () => {
-    await draw({ ...WHOLE, look: 'comic', about: '', photos: WHOLE.photos.filter((p) => p.place !== 'about'), highlights: [] });
-    expect(besides().map(([id]) => id)).toEqual(['pg-top', 'pg-facilities', 'pg-coaches', `pg-${KIDS}`, 'pg-faq', 'pg-contact']);
+  it('many facilities: the first three and how many more', () => {
+    const [second] = comicWords({ orgType: 'gym', highlights: [], offer: null, facilities: ['A', 'B', 'C', 'D', 'E'], today: null });
+    expect(second.note.line).toBe('A, B, C and 2 more');
   });
 
-  it('in the order the business gave its parts', async () => {
-    await draw({ ...WHOLE, look: 'comic', parts: ['faq', 'memberships', KIDS, 'about'] });
-    expect(besides().map(([id]) => id)).toEqual(['pg-top', 'pg-faq', `pg-${KIDS}`, 'pg-about', 'pg-contact']);
+  it('a first visit is "on us" only where the business has a free trial', () => {
+    const name = 'Canal Street Gym';
+    expect(closingWords({ name, memberships: [GOLD, TRIAL] }).title).toBe('Your first visit is on us.');
+    expect(closingWords({ name, memberships: [GOLD] }).title).toBe('Ready to start?');
+    expect(closingWords({ name, memberships: [GOLD, { ...TRIAL, free: false }] }).title).toBe('Ready to start?');
+    expect(closingWords({ name, memberships: [GOLD, { ...GOLD, free: true }] }).title).toBe('Ready to start?');
+    expect(closingWords({ name, memberships: [] })).toEqual({ title: 'See you soon.', line: null, button: null, to: null });
   });
 });
 
 describe('each kind of business’s own drawings', () => {
-  const sources = () => drawings().map((figure) => figure.querySelector('img').getAttribute('src'));
+  const drawings = (at) => [...document.querySelectorAll(`${at} .pg-panel`)];
+  const sources = (at) => drawings(at).map((panel) => panel.querySelector('img').getAttribute('src'));
+  const files = (kind, order) => order.map((n) => expect.stringContaining(`/website/comic/${kind}/${String(n)}-1100.webp`));
 
   it.each([
     ['gym', 'gym'],
@@ -206,40 +293,43 @@ describe('each kind of business’s own drawings', () => {
     ['clinic', 'personal_trainer'],
     // A kind this web does not know yet is drawn as a gym.
     ['climbing_wall', 'gym'],
-  ])('a %s is drawn with the %s drawings, in the story’s order', async (orgType, kind) => {
+  ])('a %s is drawn with the %s drawings: the story, the strip and the last picture', async (orgType, kind) => {
     await draw({ ...WHOLE, look: 'comic', orgType });
-    expect(sources()).toEqual([1, 2, 3, 4, 5, 6].map((n) => expect.stringContaining(`/website/comic/${kind}/${n}-720.webp`)));
+    expect(sources('.pg-book')).toEqual(files(kind, [1, 2, 3, 4, 5]));
+    expect(sources('.pg-band')).toEqual(files(kind, [1, 2, 5, 4, 3, 6]));
+    expect(sources('.pg-close')).toEqual(files(kind, [6]));
   });
 
-  it('a phone is sent the smaller drawing; a computer picks by width; the first is asked for at once, the rest as they come near', async () => {
+  it('they are KWAZO’s, never the business’s place: nobody is told of them, and none opens full size', async () => {
     await draw({ ...WHOLE, look: 'comic' });
-    const [first, ...rest] = drawings();
-    for (const figure of [first, ...rest]) {
-      const source = figure.querySelector('source');
-      expect(source.getAttribute('media')).toBe('(max-width: 759px)');
-      expect(source.getAttribute('srcset')).toMatch(/\/comic\/gym\/\d-720\.webp$/);
-      expect(figure.querySelector('img').getAttribute('srcset')).toMatch(/-720\.webp 720w, .*-1100\.webp 1100w$/);
+    for (const img of document.querySelectorAll('.pg-art img')) {
+      expect(img.getAttribute('alt')).toBe('');
+      expect(img.closest('button')).toBeNull();
     }
-    expect(first.querySelector('img').getAttribute('loading')).toBe('eager');
-    expect(rest.map((figure) => figure.querySelector('img').getAttribute('loading'))).toEqual(['lazy', 'lazy', 'lazy', 'lazy', 'lazy']);
   });
 
-  it('no box round a drawing hides what spills out: one that hides is a scroll box of its own, the drawing would follow that box, which never scrolls, and never move', async () => {
+  it('one file for a phone and one for a computer, wherever a drawing comes again; all but the first give way to the business’s photos', async () => {
     await draw({ ...WHOLE, look: 'comic' });
-    // Every class on a drawing and on each box it sits in, up to the website's own root.
-    const round = new Set();
-    for (const figure of drawings()) for (let el = figure; el !== null; el = el.parentElement) for (const name of el.classList) round.add(name);
-    expect([...round]).toEqual(expect.arrayContaining(['pg-panel', 'pg-story', 'pg-top', 'pg-comic', 'pg']));
-    const strip = (file) => readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8').replace(/\r\n/g, '\n').replace(/\/\*[\s\S]*?\*\//g, '');
-    const rules = (css) => [...css.matchAll(/([^{};@]+)\{([^{}]*)\}/g)].map((m) => [m[1].trim(), m[2]]);
-    const hiding = /overflow(-[xy])?:\s*(hidden|auto|scroll)/;
-    // A rule whose last part names only classes some box round a drawing has, and that hides.
-    const onRound = (at) => at.split(',').some((one) => { const last = one.trim().split(/[\s>+~]+/).at(-1); const names = [...last.matchAll(/\.([\w-]+)/g)].map((m) => m[1]); return names.length > 0 && names.every((n) => round.has(n)); });
-    expect(rules(strip('./gymPage.css')).filter(([at, body]) => onRound(at) && hiding.test(body)).map(([at]) => at)).toEqual([]);
-    // Your website's frame round the website, too: clipped.
-    const frame = rules(strip('../components/console/console.css')).filter(([at]) => at === '.c-pged-frame').map(([, body]) => body).join(' ');
-    expect(frame).toMatch(/overflow: clip/);
-    expect(frame).not.toMatch(hiding);
+    for (const panel of drawings('.pg')) {
+      const [phone, ...more] = [...panel.querySelectorAll('source')].map((el) => `${el.getAttribute('media')} ${el.getAttribute('srcset')}`);
+      expect(phone).toMatch(/^\(max-width: 759px\) .*\/comic\/gym\/\d-720\.webp$/);
+      for (const other of more) expect(other).toBe(phone);
+      for (const img of panel.querySelectorAll('img')) expect(img.getAttribute('srcset')).toBeNull();
+    }
+    // None waits to be near: the strip's boxes would be seen empty first.
+    for (const img of document.querySelectorAll('.pg-art img')) {
+      expect(img.getAttribute('loading')).toBeNull();
+      expect(img.getAttribute('fetchpriority')).toBe(img.closest('.pg-panel-a') ? null : 'low');
+    }
+  });
+
+  it('the strip goes after the memberships, or after the first part where there are none', async () => {
+    const before = () => document.querySelector('.pg-band').previousElementSibling;
+    await draw({ ...WHOLE, look: 'comic' });
+    expect(before().id).toBe('pg-memberships');
+    cleanup();
+    await draw({ ...WHOLE, look: 'comic', memberships: [], parts: ['faq', 'facilities'] });
+    expect(before().id).toBe('pg-faq');
   });
 
   it('a form put in the business’s own website (?embed=1) is the form alone: no drawing', async () => {
@@ -252,6 +342,6 @@ describe('each kind of business’s own drawings', () => {
       </MemoryRouter>,
     );
     await screen.findByRole('heading', { name: 'Get in touch with Canal Street Gym' });
-    expect(drawings()).toEqual([]);
+    expect(document.querySelector('.pg-art')).toBeNull();
   });
 });

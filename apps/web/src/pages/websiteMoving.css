@@ -1,0 +1,334 @@
+/* THE MOVING DESIGNS OF A BUSINESS'S WEBSITE (ROADMAP Stage 2 item 29, Q13; spec Part 3 §16.11), as Kd approved them in the demo
+   of 2026-12-18. The first half is what every one of them shares (`pg-moving`): one grid under the first screen, every part
+   starting with its heading in the same place, the same space between the parts, boxes side by side sharing their top and
+   bottom edges. The second half is the comic's own. Colours are named, never written, as in gymPage.css. A business's photo
+   fills its frame here, and a press opens it whole. */
+
+@property --rise { syntax: '<number>'; inherits: true; initial-value: 1; }
+
+/* ── shared: the grid ──────────────────────────────────────────────────── */
+.pg-moving { --pg-pad: 18px; --pg-gap: 64px; --pg-bar: 67px; --pg-wide: 1180px; overflow-x: clip; }
+.pg-moving figure { margin: 0; }
+.pg-moving .pg-nav-in, .pg-moving .pg-offer-in, .pg-moving .pg-footer-in, .pg-moving .pg-wrap { max-width: calc(var(--pg-wide) + 2 * var(--pg-pad)); }
+.pg-moving .pg-top { max-width: none; padding: 0; }
+.pg-moving .pg-wrap { padding-top: var(--pg-gap); padding-bottom: var(--pg-gap); gap: var(--pg-gap); }
+.pg-moving .pg-sec { background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: 0; gap: 20px; }
+.pg-moving .pg-sec > .pg-h2 { align-self: flex-start; }
+.pg-moving .pg-words { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.pg-moving .pg-words .pg-text { max-width: 68ch; }
+.pg-moving .pg-words .pg-text:first-child { font-size: 19px; line-height: 1.45; color: var(--pg-ink); }
+
+/* The business's own photos: one, two or three in frames of one height. */
+.pg-moving .pg-frames { display: grid; gap: 16px; min-width: 0; }
+.pg-moving .pg-frames li { min-width: 0; min-height: 0; aspect-ratio: 4 / 3; }
+.pg-moving .pg-frames[data-count='2'], .pg-moving .pg-frames[data-count='3'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pg-moving .pg-frames[data-count='2'] li { aspect-ratio: 4 / 5; }
+.pg-moving .pg-frames[data-count='3'] li { aspect-ratio: 1; }
+.pg-moving .pg-frames[data-count='3'] li:first-child { grid-column: span 2; aspect-ratio: 16 / 10; }
+.pg-moving .pg-frame { position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 0; border-radius: var(--pg-r); overflow: hidden;
+  background: var(--pg-surface); cursor: zoom-in; }
+.pg-moving .pg-frame img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: 50% 30%; }
+/* The main photo, across the page under the first screen. */
+.pg-moving .pg-main { max-width: calc(var(--pg-wide) + 2 * var(--pg-pad)); margin: 0 auto; padding: var(--pg-gap) var(--pg-pad) 0; }
+.pg-moving .pg-main .pg-frame { height: clamp(240px, 46cqw, 540px); }
+
+/* About us with Why choose us under its words. */
+.pg-moving .pg-duo { display: flex; flex-direction: column; gap: 28px; }
+.pg-moving .pg-duo-side { display: flex; flex-direction: column; gap: 40px; min-width: 0; }
+
+/* Memberships: four, then the rest one press away; on a phone they slide sideways, the one whose Join is open as wide as the
+   page. */
+.pg-moving .pg-plans { display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none;
+  margin: 0 calc(-1 * var(--pg-pad)); padding: 14px var(--pg-pad) 8px; scroll-padding: 0 var(--pg-pad); max-width: none; }
+.pg-moving .pg-plan { position: relative; flex: 0 0 84%; scroll-snap-align: start; padding: 22px 20px 20px; }
+.pg-moving .pg-plans > li:only-child { flex-basis: 100%; }
+.pg-moving .pg-plans:has(> .pg-plan-open) { align-items: flex-start; }
+.pg-moving .pg-plans > .pg-plan-open { flex-basis: 100%; }
+.pg-moving .pg-plans[data-all='no'] > li:nth-child(n + 5) { display: none; }
+.pg-moving .pg-more { align-self: center; }
+
+/* The coaches: one row that slides. */
+.pg-moving .pg-row-head { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.pg-moving .pg-arrows { display: none; gap: 8px; }
+.pg-moving .pg-arrows button { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 999px; border: 1px solid var(--pg-line);
+  background: var(--pg-surface); color: var(--pg-ink); cursor: pointer; }
+.pg-moving .pg-team { display: flex; gap: 14px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none;
+  margin: 0 calc(-1 * var(--pg-pad)); padding: 6px var(--pg-pad) 8px; scroll-padding: 0 var(--pg-pad); }
+.pg-moving .pg-coach { flex: 0 0 72%; scroll-snap-align: start; padding: 0 0 18px; gap: 14px; overflow: hidden; }
+.pg-moving .pg-team > li:only-child { flex-basis: 100%; }
+.pg-moving .pg-coach-face { position: relative; display: block; width: 100%; aspect-ratio: 4 / 5; padding: 0; border: 0; overflow: hidden; background: var(--pg-surface); }
+button.pg-coach-face { cursor: zoom-in; }
+/* Nobody has a photo: their initials take less of the page. */
+.pg-moving .pg-team:not(:has(button.pg-coach-face)) .pg-coach-face { aspect-ratio: 2; }
+/* A face is near the top of most photos of a person. */
+.pg-moving .pg-coach-face img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: 50% 22%; }
+.pg-moving .pg-coach-face .pg-coach-initials { position: absolute; inset: 0; width: auto; height: auto; border-radius: 0; font-size: 72px; }
+.pg-moving .pg-coach-text { padding: 0 16px; }
+
+/* Facilities: a tile each. Why choose us: a box each. */
+.pg-moving .pg-facilities { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pg-moving .pg-facilities li { align-items: center; min-height: 56px; padding: 12px 14px; border: 1px solid var(--pg-line); border-radius: var(--pg-r);
+  background: var(--pg-surface); font-weight: 600; overflow-wrap: anywhere; }
+.pg-moving .pg-facilities .pg-ic { margin-top: 0; }
+.pg-moving .pg-highlights { grid-template-columns: 1fr; gap: 12px; }
+.pg-moving .pg-highlight { padding: 14px 16px; border: 1px solid var(--pg-line); border-radius: var(--pg-r); background: var(--pg-surface); }
+.pg-moving .pg-highlight > .pg-ic { display: none; }
+
+/* A part drawn as a box: the classes, the week's hours, how to reach the business, the form. */
+.pg-moving .pg-box { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 20px; border: 1px solid var(--pg-line); border-radius: var(--pg-r); background: var(--pg-surface); }
+.pg-moving .pg-visit-row, .pg-moving .pg-visit-side { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.pg-moving .pg-hours > div > * { padding: 9px 0; border-bottom: 1px solid var(--pg-line); }
+.pg-moving .pg-hours { gap: 0; }
+.pg-moving .pg-hours > div:last-child > * { border-bottom: 0; }
+.pg-moving .pg-hours dd { text-align: right; font-variant-numeric: tabular-nums; }
+.pg-moving .pg-now { margin-left: 8px; padding: 1px 10px; border-radius: 999px; background: var(--pg-fill); color: var(--pg-on-fill); font-size: 14px; font-weight: 700; }
+
+/* The band between two parts, the width of the window. */
+.pg-band { position: relative; height: 230px; width: 100cqw; margin-inline: calc(50% - 50cqw); overflow: hidden; }
+.pg-track { position: absolute; top: 0; bottom: 0; left: 0; display: flex; align-items: center; gap: 18px; will-change: transform; }
+/* The last picture, fading into the words beside it. */
+.pg-close { position: relative; display: grid; border: 1px solid var(--pg-line); border-radius: var(--pg-r); background: var(--pg-surface); overflow: hidden; }
+.pg-close-pic { min-height: 240px; }
+.pg-close-words { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 12px; padding: 24px 22px 28px; min-width: 0; }
+.pg-close-words::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 96px; background: linear-gradient(180deg, transparent, var(--pg-surface)); pointer-events: none; }
+
+/* A held first screen: `--pg-vh` is the window's height, the bar's taken off; never so low that words have no room
+   (`--pg-least`). In a very low window (a phone on its side) nothing is held: the whole page is drawn as it ends. */
+.pg-moving { --pg-least: 560px; --pg-pin: max(var(--pg-least), calc(var(--pg-vh, 100vh) - var(--pg-bar))); }
+@supports (height: 100svh) { .pg-moving { --pg-pin: max(var(--pg-least), calc(var(--pg-vh, 100svh) - var(--pg-bar))); } }
+.pg-editing.pg-moving { --pg-bar: 0px; --pg-vh: calc(100vh - 130px); }
+.pg-tall { height: calc(var(--pg-pin) * 6); }
+.pg-pin { position: sticky; top: var(--pg-bar); height: var(--pg-pin); overflow: hidden; }
+
+/* What comes in as it is reached. */
+[data-rise] { transition: --rise 0.6s ease-out calc(var(--i, 0) * 80ms); opacity: var(--rise); translate: 0 calc((1 - var(--rise)) * 28px); }
+[data-rise='wait'] { --rise: 0; }
+[data-rise='in'] { --rise: 1; }
+
+@container (min-width: 760px) {
+  .pg-moving { --pg-pad: 24px; --pg-gap: 104px; --pg-least: 400px; }
+  .pg-moving .pg-sec { gap: 28px; }
+  .pg-moving .pg-words .pg-text:first-child { font-size: 21px; }
+  .pg-moving .pg-words .pg-text { font-size: 17px; }
+  /* Words beside photos, starting and ending on the same lines; every other section of the business's own the other way round. */
+  .pg-moving .pg-split:has(> .pg-words):has(> .pg-frames) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; align-items: start; }
+  .pg-moving .pg-split:has(> .pg-words):has(> .pg-frames) > .pg-h2 { grid-column: 1 / -1; justify-self: start; }
+  .pg-moving .pg-split[data-flip='yes'] > .pg-words { order: 2; }
+  .pg-moving .pg-split > .pg-frames[data-count='3'], .pg-moving .pg-duo > * > .pg-frames[data-count='3'], .pg-moving .pg-duo > .pg-frames[data-count='3'] {
+    grid-template-columns: 1.5fr 1fr; grid-template-rows: 1fr 1fr; }
+  .pg-moving .pg-split > .pg-frames[data-count='3'] { aspect-ratio: 4 / 3; }
+  .pg-moving .pg-split > .pg-frames[data-count='3'] li { aspect-ratio: auto; }
+  .pg-moving .pg-split > .pg-frames[data-count='3'] li:first-child { grid-column: 1; grid-row: span 2; }
+  /* A part's photos on their own, or under a list: side by side across the page. */
+  .pg-moving .pg-sec:not(.pg-split) > .pg-frames, .pg-moving .pg-split:not(:has(> .pg-words)) > .pg-frames { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; grid-template-rows: 340px; aspect-ratio: auto; }
+  .pg-moving .pg-sec:not(.pg-split) > .pg-frames li, .pg-moving .pg-split:not(:has(> .pg-words)) > .pg-frames li { aspect-ratio: auto; grid-column: auto; grid-row: auto; }
+  /* About us with Why choose us under its words: the photos beside both, level with the words at the top and the last box at
+     the foot. */
+  .pg-moving .pg-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; }
+  .pg-moving .pg-duo-side { justify-content: space-between; gap: 28px; }
+  .pg-moving .pg-duo-pics { display: flex; flex-direction: column; padding-top: var(--pg-head-h, 74px); }
+  /* Beside long words the photos stay in sight as they are read. */
+  .pg-moving .pg-duo-pics .pg-frames { flex: 1 1 auto; min-height: 320px; max-height: 560px; position: sticky; top: calc(var(--pg-bar) + 28px); }
+  .pg-moving .pg-duo-pics .pg-frames li { aspect-ratio: auto; }
+  .pg-moving .pg-duo-pics .pg-frames[data-count='3'] li:first-child { grid-column: 1; grid-row: span 2; }
+  .pg-moving .pg-duo .pg-highlights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pg-moving .pg-duo .pg-highlights[data-count='1'] { grid-template-columns: 1fr; }
+  .pg-moving .pg-duo .pg-highlight:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .pg-moving .pg-sec:not(.pg-split) > .pg-frames[data-count='1'], .pg-moving .pg-split:not(:has(> .pg-words)) > .pg-frames[data-count='1'] { grid-template-rows: clamp(340px, 46cqw, 540px); }
+
+  .pg-moving .pg-plans { display: grid; overflow: visible; margin: 0; padding: 0; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: none; align-items: stretch; }
+  .pg-moving .pg-plans:has(> li:nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pg-moving .pg-plans:has(> li:only-child) { max-width: 420px; }
+  .pg-moving .pg-plans:has(> .pg-plan-open:only-child) { max-width: none; }
+  .pg-moving .pg-team { margin: 0; padding: 0 6px 8px 0; scroll-padding: 0; }
+  .pg-moving .pg-coach { flex-basis: calc((100% - 28px) / 3); }
+  .pg-moving .pg-team > li:only-child { flex-basis: min(100%, 420px); }
+  .pg-moving .pg-coach-face { aspect-ratio: 1; }
+  .pg-moving .pg-arrows { display: flex; }
+  .pg-moving .pg-facilities { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .pg-moving .pg-facilities li { min-height: 64px; padding: 16px; }
+  .pg-moving .pg-sec > .pg-highlights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pg-moving .pg-sec > .pg-highlights[data-count='1'] { grid-template-columns: 1fr; }
+  .pg-moving .pg-sec > .pg-highlights[data-count='3'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pg-moving .pg-box { padding: 24px; }
+  .pg-moving .pg-visit-row[data-side='yes'] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: stretch; }
+  .pg-moving .pg-visit-side > :last-child { flex: 1 1 auto; }
+  .pg-editing.pg-moving .pg-visit-row > *, .pg-editing.pg-moving .pg-visit-side > :last-child { display: grid; }
+  .pg-editing.pg-moving .pg-visit-row > .pg-visit-side { display: flex; }
+  /* The hours on their own: two days to a row. */
+  .pg-moving .pg-box > .pg-hours[data-wide='yes'] { grid-template-columns: auto 1fr auto 1fr; column-gap: 0; }
+  .pg-moving .pg-hours[data-wide='yes'] > div:nth-child(even) > dt { padding-left: 48px; }
+  .pg-band { height: clamp(240px, 24cqw, 340px); }
+  .pg-close { grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: 340px; }
+  .pg-close-words { padding: 40px 48px; }
+  .pg-close-words::before { top: 0; bottom: 0; left: auto; right: 100%; height: auto; width: min(48%, 280px); background: linear-gradient(90deg, transparent, var(--pg-surface)); }
+}
+@container (min-width: 1000px) {
+  .pg-moving .pg-plans { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pg-moving .pg-plans:has(> li:nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 860px; }
+  .pg-moving .pg-plans:has(> li:only-child) { grid-template-columns: 1fr; }
+  .pg-moving .pg-facilities { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .pg-moving .pg-sec > .pg-highlights[data-count='4'] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pg-moving .pg-duo .pg-sec > .pg-highlights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ── THE COMIC (Q13-a) ─────────────────────────────────────────────────────
+   Ink frames with hard ink shadows, names and headings lettered by hand, the business's colour on its buttons, its headings
+   and its offer. Panels land on the page and are inked in; questions are speech bubbles. */
+.pg-comic { --pg-font: 'PG Plus Jakarta Sans', system-ui, sans-serif; --pg-head: 'PG Patrick Hand', 'Comic Sans MS', system-ui, sans-serif; --pg-r: 4px;
+  --pg-r-btn: 6px; --pg-frame-line: 3px solid var(--pg-ink); --pg-thin: 2.5px solid var(--pg-ink); --pg-hard: 4px 4px 0 var(--pg-ink);
+  --pg-dots: radial-gradient(circle, color-mix(in srgb, var(--pg-ink) 12%, transparent) 1px, transparent 1.6px) 0 0 / 9px 9px; }
+.pg-comic .pg-name, .pg-comic .pg-h2, .pg-comic .pg-h3, .pg-comic .pg-kicker, .pg-comic .pg-nav-name, .pg-comic .pg-footer-name, .pg-comic .pg-coach-initials,
+.pg-comic .pg-say, .pg-comic .pg-note b, .pg-comic .pg-qa summary, .pg-comic .pg-burst { font-family: var(--pg-head); font-weight: 400; font-synthesis: none; }
+.pg-comic .pg-name, .pg-comic .pg-h2, .pg-comic .pg-h3, .pg-comic .pg-kicker, .pg-comic .pg-nav-name, .pg-comic .pg-footer-name, .pg-comic .pg-note b { text-transform: uppercase; letter-spacing: 0.02em; }
+.pg-comic .pg-nav-name { font-size: 24px; }
+.pg-comic .pg-footer-name { font-size: 28px; }
+.pg-comic .pg-nav { border-bottom: var(--pg-frame-line); }
+.pg-comic .pg-footer { border-top: var(--pg-frame-line); }
+.pg-in.pg-comic img.pg-wait { background: var(--pg-note); }
+
+/* A panel: its words in a strip over the drawing, never on it. */
+.pg-comic .pg-panel { --ink: 1; position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; border: var(--pg-frame-line); background: var(--pg-surface);
+  box-shadow: 5px 5px 0 var(--pg-ink); overflow: hidden; }
+.pg-comic .pg-strip { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+  padding: 5px 8px; background: var(--pg-note); border-bottom: var(--pg-frame-line); color: var(--pg-ink); }
+.pg-comic .pg-strip-offer { background: var(--pg-fill); color: var(--pg-on-fill); }
+.pg-art { position: relative; flex: 1 1 auto; min-height: 0; }
+.pg-panel-a .pg-art { min-height: 90px; }
+.pg-art img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+.pg-pencil { filter: grayscale(1) contrast(0.45) brightness(1.35); opacity: 0.55; }
+.pg-inked { clip-path: inset(0 0 calc((1 - var(--ink)) * 100%) 0); }
+.pg-comic .pg-say { font-size: 16px; line-height: 1.15; padding: 3px 9px; border: var(--pg-thin); border-radius: 18px; background: var(--pg-surface); color: var(--pg-ink); }
+.pg-comic .pg-note { font-size: 14px; line-height: 1.3; }
+.pg-comic .pg-note b { font-size: 16px; }
+/* The headline is never cut: it is said nowhere else. What is over the other drawings is, on the page below; the name over a
+   headline is at the foot of the page. */
+.pg-comic .pg-title .pg-name { overflow-wrap: anywhere; }
+.pg-comic .pg-say, .pg-comic .pg-note, .pg-comic .pg-title .pg-kicker { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.pg-comic .pg-say { -webkit-line-clamp: 3; }
+/* On a phone's small panels, under somebody speaking, a reason's own name; its line is said on the page below. */
+.pg-comic .pg-say ~ .pg-note span { display: none; }
+.pg-comic .pg-note { -webkit-line-clamp: 3; }
+.pg-comic .pg-title .pg-kicker { -webkit-line-clamp: 1; }
+
+/* The first screen: a page of five panels. */
+.pg-comic .pg-pin { background: var(--pg-bg) var(--pg-dots); }
+.pg-comic .pg-tall { background: var(--pg-bg) var(--pg-dots); }
+.pg-book { position: absolute; top: 10px; bottom: 14px; left: 0; right: 0; margin: 0 auto; width: calc(100% - 24px); display: grid; gap: 10px; transform-origin: 0 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(min-content, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'a a' 'b c' 'd e'; }
+.pg-panel-a { grid-area: a; }
+.pg-panel-b { grid-area: b; }
+.pg-panel-c { grid-area: c; }
+.pg-panel-d { grid-area: d; }
+.pg-panel-e { grid-area: e; }
+.pg-comic .pg-panel:is(.pg-panel-b, .pg-panel-c, .pg-panel-d, .pg-panel-e) { --ink: 0; }
+.pg-panel-a img { object-position: 50% 60%; }
+.pg-panel-b img { object-position: 60% 40%; }
+.pg-panel-e img { object-position: 50% 55%; }
+.pg-comic .pg-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; max-width: 100%; }
+.pg-comic .pg-title .pg-kicker { font-size: 16px; line-height: 1.15; color: var(--pg-accent); }
+.pg-comic .pg-title .pg-name { font-size: 22px; line-height: 1.05; }
+.pg-comic .pg-title .pg-meta { font-size: 14px; gap: 2px 14px; color: var(--pg-muted); }
+.pg-comic .pg-title .pg-ic { width: 16px; height: 16px; }
+.pg-comic .pg-panel-a .pg-actions { flex: 0 1 auto; flex-wrap: wrap; gap: 8px; padding: 0 3px 3px 0; }
+.pg-comic .pg-panel-a .pg-btn { flex: 0 0 auto; min-height: 40px; padding: 0 14px; font-size: 15px; }
+
+/* The smallest phones, and a folding phone closed: what is said, without the reason under it. */
+@container (max-width: 359px) {
+  .pg-moving { --pg-least: 640px; }
+  .pg-comic .pg-book .pg-say { font-size: 14px; padding: 3px 8px; -webkit-line-clamp: 4; }
+  .pg-comic .pg-say ~ .pg-note { display: none; }
+}
+
+/* Under it: each heading a caption in the business's colour, a little turned. */
+.pg-moving.pg-comic .pg-sec > .pg-h2, .pg-comic .pg-row-head > .pg-h2 { padding: 4px 14px 2px; font-size: 30px; line-height: 1.15; background: var(--pg-fill); color: var(--pg-on-fill);
+  border: var(--pg-thin); box-shadow: 3px 3px 0 var(--pg-ink); transform: rotate(-1.2deg); }
+.pg-moving.pg-comic .pg-box > .pg-h2, .pg-moving.pg-comic .pg-duo .pg-sec > .pg-h2-small { padding: 0; font-size: 26px; background: none; color: var(--pg-ink); border: 0; box-shadow: none; transform: none; }
+.pg-comic .pg-h3 { font-size: 22px; line-height: 1.15; }
+.pg-comic .pg-btn { border: var(--pg-thin); box-shadow: 3px 3px 0 var(--pg-ink); font-weight: 750; transition: transform 0.12s ease, box-shadow 0.12s ease; }
+.pg-comic .pg-btn-2 { background: var(--pg-surface); }
+.pg-comic .pg-box form button[type='submit'] { border: var(--pg-thin); box-shadow: 3px 3px 0 var(--pg-ink); }
+.pg-comic .pg-btn:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--pg-ink); }
+.pg-comic .pg-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--pg-ink); }
+.pg-comic .pg-frame, .pg-comic .pg-plan, .pg-comic .pg-coach, .pg-comic .pg-box, .pg-comic .pg-highlight, .pg-comic .pg-facilities li, .pg-comic .pg-close { border: var(--pg-thin); box-shadow: var(--pg-hard); }
+.pg-comic .pg-frames, .pg-comic .pg-facilities, .pg-comic .pg-highlights { padding: 0 4px 4px 0; }
+.pg-comic .pg-highlight, .pg-comic .pg-facilities li { background: var(--pg-note); }
+.pg-comic .pg-highlight-text .pg-h3 { font-size: 20px; }
+.pg-comic .pg-highlight-text .pg-text { line-height: 1.4; }
+.pg-comic .pg-coach-face { border-bottom: var(--pg-thin); }
+.pg-comic .pg-coach-role { color: var(--pg-ink); }
+.pg-comic .pg-arrows button { border: var(--pg-thin); }
+.pg-comic .pg-plan-open { border-color: var(--pg-accent); }
+.pg-comic .pg-day { border-color: var(--pg-ink); }
+.pg-comic .pg-reach-line { border: 2px solid var(--pg-ink); border-radius: 4px; }
+.pg-comic .pg-facilities .pg-ic, .pg-comic .pg-ticks .pg-ic { color: var(--pg-accent); }
+/* The business's photos are printed: the dots of a printed page over them, in ink before they are in colour. */
+.pg-comic .pg-frames .pg-frame::after { content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply;
+  background: radial-gradient(circle, color-mix(in srgb, var(--pg-ink) 20%, transparent) 1.1px, transparent 1.7px) 0 0 / 6px 6px; }
+.pg-comic .pg-frames .pg-frame img { filter: grayscale(calc(1 - var(--rise))) contrast(calc(1.5 - 0.5 * var(--rise))); }
+/* The star on a free membership. */
+.pg-comic .pg-plan:has(> .pg-burst) .pg-plan-head { padding-right: 58px; }
+.pg-burst { position: absolute; top: -12px; right: -8px; z-index: 2; width: 84px; height: 84px; display: grid; place-items: center; font-size: 22px; line-height: 1; rotate: 12deg;
+  background: var(--pg-fill); color: var(--pg-on-fill);
+  clip-path: polygon(50% 0, 59% 14%, 75% 7%, 77% 24%, 93% 25%, 86% 41%, 100% 50%, 86% 59%, 93% 75%, 77% 76%, 75% 93%, 59% 86%, 50% 100%, 41% 86%, 25% 93%, 23% 76%, 7% 75%, 14% 59%, 0 50%, 14% 41%, 7% 25%, 23% 24%, 25% 7%, 41% 14%); }
+/* Questions and answers are said: the question a bubble, its answer one under it. */
+.pg-comic .pg-faq { gap: 16px; }
+.pg-comic .pg-qa, .pg-comic .pg-qa:last-child { border: 0; }
+.pg-comic .pg-qa summary { position: relative; width: fit-content; max-width: min(92%, 720px); min-height: 44px; padding: 8px 16px; border: var(--pg-thin); border-radius: 20px; background: var(--pg-surface);
+  font-size: 20px; line-height: 1.2; gap: 10px; }
+.pg-comic .pg-qa summary::after, .pg-comic .pg-qa > .pg-text::after { content: ''; position: absolute; width: 16px; height: 16px; background: inherit; border-right: var(--pg-thin); border-bottom: var(--pg-thin); }
+.pg-comic .pg-qa summary::after { left: 26px; bottom: -10px; transform: skewX(-25deg) rotate(45deg); }
+.pg-comic .pg-qa > .pg-text { position: relative; width: fit-content; max-width: min(84%, 640px); margin: 14px 0 0 40px; padding: 10px 16px; border: var(--pg-thin); border-radius: 20px;
+  background: var(--pg-note); color: var(--pg-ink); }
+.pg-comic .pg-qa > .pg-text::after { right: 30px; top: -10px; transform: skewX(25deg) rotate(225deg); }
+
+/* The strip and the last picture. */
+.pg-comic .pg-band { background: var(--pg-bg) var(--pg-dots); border-block: var(--pg-frame-line); }
+.pg-comic .pg-track { padding: 0 24px; transform: translateX(calc(8cqw - var(--sp, 0) * (100% - 84cqw))); }
+.pg-comic .pg-panel.pg-cell { flex: 0 0 auto; height: calc(100% - 48px); aspect-ratio: 3 / 2; --ink: clamp(0, calc(var(--sp, 0) * 7.5 - var(--k) * 0.9 - 0.4), 1); }
+.pg-comic .pg-cell:nth-child(odd) { rotate: -1deg; }
+.pg-comic .pg-cell:nth-child(even) { rotate: 0.8deg; }
+.pg-comic .pg-close { border: var(--pg-frame-line); box-shadow: 6px 6px 0 var(--pg-ink); }
+.pg-comic .pg-panel.pg-close-pic { border: 0; box-shadow: none; --ink: var(--rise); }
+.pg-comic .pg-close .pg-h2 { font-size: 32px; line-height: 1.1; }
+
+/* A piece lands on the page, a little bigger and turned, then lies flat. */
+.pg-comic [data-rise] { transition: --rise 0.55s cubic-bezier(0.34, 1.7, 0.6, 1) calc(var(--i, 0) * 70ms); opacity: clamp(0, calc(var(--rise) * 3), 1); translate: none;
+  scale: calc(1.16 - 0.16 * var(--rise)); rotate: calc((1 - var(--rise)) * -2.5deg); }
+
+@container (min-width: 760px) {
+  .pg-comic .pg-strip { padding: 8px 12px; gap: 6px 12px; }
+  .pg-comic .pg-say { font-size: 19px; padding: 4px 12px; -webkit-line-clamp: 2; }
+  .pg-comic .pg-say ~ .pg-note span { display: inline; }
+  .pg-comic .pg-panel-a img { object-position: var(--pg-at, 50% 26%); }
+  .pg-comic .pg-note b { font-size: 17px; }
+  .pg-moving.pg-comic .pg-sec > .pg-h2, .pg-comic .pg-row-head > .pg-h2 { font-size: 32px; }
+  .pg-comic .pg-close .pg-h2 { font-size: 40px; }
+  .pg-comic .pg-title { flex: 0 1 auto; padding: 6px 14px 8px; background: var(--pg-surface); }
+  .pg-comic .pg-title .pg-kicker { font-size: 17px; }
+  .pg-comic .pg-title .pg-name { font-size: 26px; }
+
+  /* On a computer the view starts close on the first panel. Its place is worked out here, by the sums the page's code does
+     (`paintBook`), so the page the server drew starts where the code will have it. `tan(atan2(a, b))` is a over b. */
+  .pg-book { --cw: min(1180px, 100cqw - 48px); --aw: calc((var(--cw) - 28px) * 0.70149 + 14px); --ah: calc((var(--pg-pin) - 54px) * 0.53488);
+    --s: min(2.2, tan(atan2(94cqw, var(--aw))), tan(atan2(calc(var(--pg-pin) * 0.92), var(--ah))));
+    top: 18px; bottom: 22px; width: var(--cw); gap: 14px; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-areas: 'a a b' 'c d e';
+    transform: translate(calc(var(--cw) / 2 - var(--aw) / 2 * var(--s)), calc(var(--pg-pin) / 2 - 18px - var(--ah) / 2 * var(--s))) scale(var(--s)); }
+}
+@container (min-width: 1000px) {
+  .pg-comic .pg-panel-a .pg-strip { flex-wrap: nowrap; }
+  .pg-comic .pg-panel-a .pg-actions { flex: 0 0 auto; }
+}
+@media (max-height: 620px) {
+  .pg-comic .pg-book .pg-note { -webkit-line-clamp: 1; }
+}
+@media print {
+  .pg-in [data-rise] { opacity: 1; translate: none; scale: none; rotate: none; }
+}
+@media (max-height: 479px) {
+  .pg-tall { height: auto; }
+  .pg-pin { position: relative; top: 0; height: 620px; }
+  .pg-moving .pg-book { transform: none !important; }
+  .pg-moving .pg-book .pg-panel { --ink: 1 !important; }
+}

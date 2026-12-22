@@ -8,13 +8,14 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { GYM_PAGE_COLOURS, GYM_PAGE_LOOKS } from '@app/shared';
 import { GYM_PAGE_PART_WORDS, JOIN_WORDS } from '@app/shared';
-import { COLOUR_CHOICES, LOOK_CHOICES, PAGE_COLOURS, PAGE_LOOKS, contrast, fieldEdges, lookOf, menuPlan, pageColours, pageParts, robotCheckTheme, wordPairs } from './gymPageLooks';
+import { COLOUR_CHOICES, LOOK_CHOICES, PAGE_COLOURS, PAGE_LOOKS, colourName, contrast, fieldEdges, lookOf, menuPlan, pageColours, pageParts, robotCheckTheme, wordPairs } from './gymPageLooks';
 
 describe('the worst thing: words a visitor cannot read', () => {
   it('every word on the page is 7 to 1 or more on what it sits on, in every look and every colour', () => {
     const pairs = wordPairs();
-    // Five looks: words and grey words on 5 backgrounds, a problem on 3, and per colour 1 button and 3 page pairs.
-    expect(pairs).toHaveLength(5 * (10 + 3 + 9 * 4));
+    // Five looks: words and grey words on 5 backgrounds, a problem on 3, and per colour 1 button and 3 page pairs; and in
+    // Comic the strip over each drawing: words, grey words and each of the nine colours.
+    expect(pairs).toHaveLength(5 * (10 + 3 + 9 * 4) + 2 + 9);
     const low = pairs.filter(([, words, behind]) => contrast(words, behind) < 7).map(([what, words, behind]) => `${what}: ${contrast(words, behind).toFixed(2)}`);
     expect(low).toEqual([]);
   });
@@ -32,7 +33,7 @@ describe('the worst thing: words a visitor cannot read', () => {
 
   it('the page draws its colours only from the measured lists: each variable is one of them', () => {
     const measured = new Set([
-      ...Object.values(PAGE_LOOKS).flatMap((l) => [l.bg, l.surface, l.plan, l.field, l.footer, l.edge, l.fieldLine, l.ink, l.muted, l.bad, l.plate, l.shadow]),
+      ...Object.values(PAGE_LOOKS).flatMap((l) => [l.bg, l.surface, l.plan, l.field, l.footer, l.edge, l.fieldLine, l.ink, l.muted, l.bad, l.plate, l.shadow, ...(l.note === undefined ? [] : [l.note])]),
       ...Object.values(PAGE_COLOURS).flatMap((c) => [c.light.fill, c.light.on, c.light.ink, c.dark.fill, c.dark.on, c.dark.ink]),
     ]);
     for (const look of GYM_PAGE_LOOKS) {
@@ -49,6 +50,13 @@ describe('the lists', () => {
     expect(Object.keys(PAGE_COLOURS).sort()).toEqual([...GYM_PAGE_COLOURS].sort());
     expect(LOOK_CHOICES.map((c) => c.name)).toEqual(['Clean', 'Bold', 'Big photo', 'Calm', 'Comic']);
     expect(COLOUR_CHOICES.map((c) => c.name)).toEqual(['Orange', 'Red', 'Pink', 'Purple', 'Blue', 'Teal', 'Green', 'Yellow', 'Black']);
+  });
+
+  it('Black is called White on a dark look, which draws it white; every other name is the same on every look (Kd, 2026-12-23)', () => {
+    for (const look of GYM_PAGE_LOOKS) {
+      const names = COLOUR_CHOICES.map((c) => colourName(c.key, look));
+      expect(names, look).toEqual(COLOUR_CHOICES.map((c) => (c.key === 'black' && look === 'bold' ? 'White' : c.name)));
+    }
   });
 
   it('Bold draws the dark shade of a colour, the light looks the light shade', () => {
@@ -68,8 +76,10 @@ describe('the lists', () => {
 });
 
 describe('the page\'s styles (Q3 round one\'s test gaps)', () => {
-  const css = readFileSync(fileURLToPath(new URL('./gymPage.css', import.meta.url)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const markup = readFileSync(fileURLToPath(new URL('./GymPublicPage.jsx', import.meta.url)), 'utf8');
+  const read = (file) => readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  // The still looks' styles, and the moving designs' (Q13-a).
+  const css = read('./gymPage.css') + read('./websiteMoving.css');
+  const markup = read('./GymPublicPage.jsx') + read('./websiteComic.jsx');
 
   it('no words under 14 px (Kd, 2026-11-19): every size in pixels, 14 or more, and none set in the page\'s own markup', () => {
     const sizes = [...css.matchAll(/font-size:\s*([^;}]+)/g)].map((m) => m[1].trim());

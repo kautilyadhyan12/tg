@@ -2,7 +2,7 @@
 // colour picked, and each style shown by its own first drawing for the business's kind.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { LookPicker } from './GymPageLook';
+import { ColourPicker, LookPicker } from './GymPageLook';
 
 afterEach(cleanup);
 
@@ -30,6 +30,16 @@ describe('the looks to pick from', () => {
     expect(img.getAttribute('src')).toMatch(new RegExp(`/comic/${kind}/thumb\\.webp$`));
     // A drawing of the look, not something to be read out: the look's name says it.
     expect(img.getAttribute('alt')).toBe('');
+  });
+
+  it('the last colour is called what it is on the look picked: Black on a light page, White on a dark one (Kd, 2026-12-23)', () => {
+    const { rerender } = render(<ColourPicker value="black" look="clean" disabled={false} onChange={() => {}} />);
+    expect(screen.getByRole('radio', { name: 'Black' })).toBeTruthy();
+    expect(screen.getByText('Colour: Black')).toBeTruthy();
+    rerender(<ColourPicker value="black" look="bold" disabled={false} onChange={() => {}} />);
+    expect(screen.queryByRole('radio', { name: 'Black' })).toBeNull();
+    expect(screen.getByRole('radio', { name: 'White' })).toBeTruthy();
+    expect(screen.getByText('Colour: White')).toBeTruthy();
   });
 
   it('pressing Comic picks it', () => {

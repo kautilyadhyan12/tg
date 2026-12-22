@@ -1,5 +1,5 @@
 import { Check, Monitor, Smartphone } from 'lucide-react';
-import { COLOUR_CHOICES, LOOK_CHOICES, PAGE_COLOURS, PAGE_LOOKS } from '../gymPageLooks';
+import { COLOUR_CHOICES, LOOK_CHOICES, PAGE_COLOURS, PAGE_LOOKS, colourName } from '../gymPageLooks';
 import { comicThumb } from '../websiteArt';
 
 // The look and colour of a business's page, picked on Your page (ROADMAP Stage 2 item 29, Q3; spec Part 3 §16.11): the
@@ -79,8 +79,8 @@ export function ColourPicker({ value, look, disabled, onChange }) {
               type="button"
               role="radio"
               aria-checked={on}
-              aria-label={choice.name}
-              title={choice.name}
+              aria-label={colourName(choice.key, look)}
+              title={colourName(choice.key, look)}
               disabled={disabled}
               onClick={() => onChange(choice.key)}
               className="flex items-center justify-center rounded-full flex-none"
@@ -99,7 +99,7 @@ export function ColourPicker({ value, look, disabled, onChange }) {
           );
         })}
       </div>
-      <span className="c-s14 c-t2">Colour: {COLOUR_CHOICES.find((c) => c.key === value)?.name}</span>
+      <span className="c-s14 c-t2">Colour: {colourName(value, look)}</span>
     </div>
   );
 }

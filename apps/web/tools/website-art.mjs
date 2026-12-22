@@ -28,7 +28,7 @@ const FOLDERS = {
 /** Each style's pictures: which of a kind's pictures are its own (by their size in pixels, in the order Kd made them), how
  *  many, the widths written, and a small one of the first for the place a business picks its style. */
 const STYLES = {
-  comic: { width: 1536, height: 1024, count: 6, widths: [720, 1100], thumb: 240, quality: 60 },
+  comic: { width: 1536, height: 1024, count: 6, widths: [720, 1100], thumb: 240, quality: 56 },
 };
 
 const out = fileURLToPath(new URL('../src/assets/website/', import.meta.url));

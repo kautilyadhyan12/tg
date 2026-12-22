@@ -14,7 +14,7 @@ const FONTS = fileURLToPath(new URL('../assets/fonts/website/', import.meta.url)
 /** Each style's limit per visit, in bytes: what a visitor's browser fetches for the style alone, scrolled to the end. On a
  *  phone, every drawing at the width a phone is sent; on a computer, every drawing at the larger width, the most it may
  *  pick; and the style's own lettering (the Latin letters a page in English needs). */
-const LIMITS = { comic: { phone: 450_000, computer: 900_000, font: ['patrick-hand-400-latin.woff2'] } };
+const LIMITS = { comic: { phone: 450_000, computer: 900_000, font: ['patrick-hand-400-latin.woff2', 'plus-jakarta-sans-400-800-latin.woff2'] } };
 
 /** A WebP picture's width and height, from its header: the plain lossy kind (`VP8 `), lossless (`VP8L`) or extended (`VP8X`). */
 function webpSize(file) {
@@ -73,7 +73,7 @@ describe('the comic’s drawings (Q13-a)', () => {
       expect(panels).toHaveLength(COMIC_PANELS);
       panels.forEach((p, i) => {
         expect(p.phone, `${kind} ${i + 1}`).toMatch(new RegExp(`/comic/${kind}/${i + 1}-720\\.webp$`));
-        expect(p.srcSet).toBe(`${p.src} 720w, ${p.src.replace('-720.webp', '-1100.webp')} 1100w`);
+        expect(p.src, `${kind} ${i + 1}`).toMatch(new RegExp(`/comic/${kind}/${i + 1}-1100\\.webp$`));
       });
       expect(comicThumb(kind)).toMatch(new RegExp(`/comic/${kind}/thumb\\.webp$`));
     }
@@ -96,17 +96,5 @@ describe('whose drawings a business is drawn with', () => {
 
   it('a kind this web does not know, none at all, or a word an object already has, is drawn as a gym', () => {
     for (const kind of ['climbing_wall', '', null, undefined, 'toString', 'constructor', '__proto__']) expect(artKind(kind), String(kind)).toBe('gym');
-  });
-});
-
-describe('the drawings move with the scroll, for whoever has not asked for less motion', () => {
-  const css = readFileSync(fileURLToPath(new URL('./gymPage.css', import.meta.url)), 'utf8').replace(/\r\n/g, '\n').replace(/\/\*[\s\S]*?\*\//g, '');
-
-  it('they move only inside the rules for a visitor who has not asked for less motion, in a browser that moves them with the scroll', () => {
-    const [before, after] = css.split('@media (prefers-reduced-motion: no-preference) {\n  @supports (animation-timeline: view()) {');
-    expect(after, 'the motion rules').toBeDefined();
-    expect(before).not.toMatch(/animation(-timeline|-range)?:/);
-    expect(after).toMatch(/animation-timeline: view\(\)/);
-    for (const name of ['pg-lay', 'pg-ink', 'pg-drift']) expect(after).toMatch(new RegExp(`animation: ${name} `));
   });
 });

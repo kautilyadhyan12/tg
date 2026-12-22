@@ -1294,8 +1294,8 @@ describe('the look and colour (Q3)', () => {
     fireEvent.click(look('Comic'));
     expect(frame().querySelector('.pg-in').className).toContain('pg-comic');
     const drawn = within(frame()).getAllByTestId('comic-panel').map((figure) => figure.querySelector('img').getAttribute('src'));
-    // The top's and Get in touch's: this website has no part with anything in it yet, so none sits beside a part.
-    expect(drawn).toEqual([expect.stringMatching(/\/comic\/yoga_studio\/1-720\.webp$/), expect.stringMatching(/\/comic\/yoga_studio\/6-720\.webp$/)]);
+    // The first screen's five, on a website with nothing in it yet.
+    expect(drawn).toEqual([1, 2, 3, 4, 5].map((n) => expect.stringContaining(`/comic/yoga_studio/${String(n)}-1100.webp`)));
     expect(api.setGymPage).not.toHaveBeenCalled();
     save();
     await screen.findByText(SAVED_OFF);
