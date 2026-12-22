@@ -3,8 +3,9 @@
 //
 // The websites' own server (`infra/Caddyfile.selfhost`) sends each page here: `kwazo.fyi/{slug}` is the built page
 // (`apps/web/gym.html`, read from the folder the website is served from) with the business's name, words and picture
-// written into its head (`websiteHead.ts`), and its list of pages for Google and its robots.txt are here too. These answer
-// only on the websites' own address once the server has one: a business's page is never served on the api's.
+// written into its head and the page's own data into its body (`websiteHead.ts`), and its list of pages for Google and its
+// robots.txt are here too. These answer only on the websites' own address once the server has one: a business's page is
+// never served on the api's.
 //
 // A page that is off, taken down or not there answers 404 with "Page not available", so Google drops it. The server that
 // cannot read the built page, or fails, answers 5xx, and the websites' server then sends the built page as it is: the
@@ -18,7 +19,7 @@ import { createDualRateLimit } from "../../auth/rateLimit.js";
 import { OrgsError } from "../service.js";
 import * as repo from "./repo.js";
 import * as service from "./service.js";
-import { websiteHtml, websiteRobots, websiteSitemap, type WebsiteAddresses } from "./websiteHead.js";
+import { websiteHtml, websitePageData, websiteRobots, websiteSitemap, type WebsiteAddresses } from "./websiteHead.js";
 
 /** How the websites are served (config, Q6). */
 export interface WebsiteServing {
@@ -112,11 +113,14 @@ export function registerWebsiteRoutes(
         if (!(err instanceof OrgsError) || err.statusCode !== 404) throw err;
       }
     }
-    const html = websiteHtml(template, page, addressesFor(req, params.success ? params.data.slug : ""), embed);
+    const head = websiteHtml(template, page, addressesFor(req, params.success ? params.data.slug : ""), embed);
+    const html = params.success ? websitePageData(head, params.data.slug, page) : head;
     return reply
       .status(page === null ? 404 : 200)
       .header("content-type", "text/html; charset=utf-8")
-      .header("cache-control", "no-cache")
+      // Never kept, as the data inside it never is on its own (Q14-a): Back, or a tab opened again, would otherwise show
+      // the browser's old copy, with an offer that has ended or a price since changed.
+      .header("cache-control", "no-store")
       .header("x-content-type-options", "nosniff")
       .header("referrer-policy", "strict-origin-when-cross-origin")
       // A business's own website may frame the form alone (`?embed=1`); nothing else frames a page.

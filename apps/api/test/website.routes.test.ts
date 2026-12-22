@@ -16,7 +16,7 @@ import { createMemoryRedis } from "../src/redis.js";
 import type { RobotCheck } from "../src/modules/orgs/gymPage/robotCheck.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import type { EmailMessage } from "../src/email/resend.js";
-import { gymPageResponseSchema, publicGymPageResponseSchema, REPORT_PAGE_WORDS } from "@app/shared";
+import { gymPageResponseSchema, publicGymPageResponseSchema, REPORT_PAGE_WORDS, WEBSITE_PAGE_DATA_ID } from "@app/shared";
 import { AGREED_TERMS } from "./agreedTerms.js";
 import { proveAddress } from "./proveAddress.js";
 
@@ -31,12 +31,12 @@ const PAGES = "https://pages.example.test";
 const PAGES_HOST = "pages.example.test";
 const TIMEOUT_MS = 180_000;
 
-// The built page as the website's build writes it (`apps/web/gym.html`), with its two places to write into.
+// The built page as the website's build writes it (`apps/web/gym.html`), with its places to write into.
 const folder = mkdtempSync(join(tmpdir(), "q6-website-"));
 const PAGE_FILE = join(folder, "gym.html");
 writeFileSync(
   PAGE_FILE,
-  `<!doctype html><html lang="en"><head><meta charset="UTF-8" /><title>Business website</title><!--website-head--></head><body><div id="root"></div><script type="module" src="/assets/gym-abc.js"></script></body></html>`,
+  `<!doctype html><html lang="en"><head><meta charset="UTF-8" /><title>Business website</title><!--website-head--></head><body><div id="root"></div><!--website-page--><script type="module" src="/assets/gym-abc.js"></script></body></html>`,
 );
 
 const baseEnv = {
@@ -161,6 +161,13 @@ d("a business's website on its own address (real Postgres)", () => {
     return JSON.parse(found?.[1] ?? "{}") as Record<string, unknown>;
   };
 
+  /** The page's own data as the website reads it from inside the page (Q14-a). */
+  const inside = (html: string): unknown => {
+    const found = [...html.matchAll(new RegExp(`<script type="application/json" id="${WEBSITE_PAGE_DATA_ID}">([^<]*)</script>`, "g"))];
+    expect(found).toHaveLength(1);
+    return JSON.parse(found[0]?.[1] ?? "null");
+  };
+
   beforeAll(async () => {
     await cleanup();
     await sql`
@@ -227,8 +234,9 @@ d("a business's website on its own address (real Postgres)", () => {
       expect(res.headers["content-type"]).toContain("text/html");
       expect(res.headers["content-security-policy"]).toBe("frame-ancestors 'none'");
       const html = res.body;
-      // The only scripts are the built page's own and the search engines' block.
-      expect(html.match(/<script\b/g)).toHaveLength(2);
+      // The only scripts are the built page's own, the search engines' block and the page's data, which no browser runs.
+      expect(html.match(/<script\b/g)).toHaveLength(3);
+      expect(JSON.stringify(inside(html))).toContain(JSON.stringify(attack.slice(0, 80)).slice(1, -1));
       expect(html).not.toMatch(/<(img|b)\b/i);
       expect(html).toContain("<title>Iron &#34;House&#34; &#60;b&#62;Gym&#60;/b&#62; · Guwahati</title>");
       const said = details(html);
@@ -253,8 +261,40 @@ d("a business's website on its own address (real Postgres)", () => {
       expect(off.body).toContain("<title>Page not available</title>");
       expect(off.body).toContain(`<meta name="robots" content="noindex">`);
       for (const word of ["Iron", "Strength", "98765"]) expect(off.body).not.toContain(word);
+      expect(inside(off.body)).toEqual({ slug: gym.org.slug, page: null });
       // And not on Google's list.
       expect((await get("/v1/public/sitemap.xml", {}, PAGES_HOST)).body).not.toContain(gym.org.slug);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    "one trip (Q14-a): the page carries exactly what its own address answers, its own business's alone, and is never kept",
+    async () => {
+      const owner = await makeUser("trip-owner");
+      const gym = await makeOrg(owner.cookies, "One Trip Gym");
+      const other = await makeOrg(owner.cookies, "Another Trip Gym");
+      await saved(gym, owner.cookies, { headline: "Open early", about: "ABOUT HIDDEN", parts: ["memberships", "facilities", "hours"], reach: { address: false, phone: false, whatsapp: false, email: false } });
+      await saved(other, owner.cookies, { headline: "Open late" });
+      for (const one of [gym, other]) {
+        const asked = (await get(`/v1/public/gyms/${one.org.slug}`)).json<{ page: { name: string } }>();
+        for (const query of ["", "?embed=1", "?from=print"]) {
+          const res = await website(one.org.slug, query);
+          expect(res.statusCode).toBe(200);
+          expect(res.headers["cache-control"]).toBe("no-store");
+          expect(inside(res.body), `${one.org.slug}${query}`).toEqual({ slug: one.org.slug, page: asked.page });
+        }
+        expect(asked.page.name).toBe(one.org.name);
+      }
+      const page = (await website(gym.org.slug)).body;
+      for (const elsewhere of ["ABOUT HIDDEN", "Another Trip Gym", "Open late", other.org.slug]) expect(page).not.toContain(elsewhere);
+      // Not there, or an address no business can have: nothing kept either, and nothing written for a made-up address.
+      const none = await website("no-such-business-q14a");
+      expect(none.headers["cache-control"]).toBe("no-store");
+      expect(inside(none.body)).toEqual({ slug: "no-such-business-q14a", page: null });
+      const bad = await get("/v1/public/pages/BAD_slug", {}, PAGES_HOST);
+      expect(bad.body).not.toContain(`id="${WEBSITE_PAGE_DATA_ID}"`);
+      expect(bad.body).not.toContain("BAD_slug");
     },
     TIMEOUT_MS,
   );

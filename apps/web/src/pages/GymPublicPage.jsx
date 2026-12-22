@@ -1025,9 +1025,11 @@ function sessionStore() {
 }
 
 /** A business's website (`/gyms/{slug}` in the console; `kwazo.fyi/{slug}`, its own bundle, `websiteMain.jsx`). `api`: where
- *  it reads the page from. */
-export function Website({ slug, embedded = false, api = consoleApi }) {
-  const [state, setState] = useState({ loading: true, page: null, error: null });
+ *  it reads the page from. `written`: the page's data the server sent inside the page (Q14-a), or null to ask for it. */
+export function Website({ slug, embedded = false, api = consoleApi, written = null }) {
+  const [state, setState] = useState(() =>
+    written === null ? { loading: true, page: null, error: null } : { loading: false, page: written.page, error: written.page === null ? ENQUIRY_WORDS.not_found : null },
+  );
   /** Back from Square's page (Q7): the payment its address names, until the person closes the box. */
   const [paidId, setPaidId] = useState(() => (typeof window === 'undefined' ? null : paidParam(window.location.search)));
   /** Where this visit came from (Q5), read once: the word in the address, or the one this tab kept. */
@@ -1051,6 +1053,7 @@ export function Website({ slug, embedded = false, api = consoleApi }) {
   };
 
   useEffect(() => {
+    if (written !== null) return undefined;
     let gone = false;
     api.getPage(slug).then(
       (res) => {
@@ -1068,7 +1071,7 @@ export function Website({ slug, embedded = false, api = consoleApi }) {
     return () => {
       gone = true;
     };
-  }, [slug, api]);
+  }, [slug, api, written]);
 
   // A tab left open, overnight say, reads the page again when the visitor comes back to it, at most once a minute: an offer
   // whose last day has passed comes off as the server sends it (Q9-b). Not read, the page stays as it was.
